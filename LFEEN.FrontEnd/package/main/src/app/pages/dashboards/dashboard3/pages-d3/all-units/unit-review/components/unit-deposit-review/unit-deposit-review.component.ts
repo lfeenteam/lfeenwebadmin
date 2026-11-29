@@ -15,11 +15,12 @@ import { PageBreadcrumbTrailService } from '../../../../../services/page-breadcr
 import { ReviewEmptyStateComponent } from 'src/app/components/dashboard3/review-empty-state/review-empty-state.component';
 import { UnitLoadStateComponent } from 'src/app/components/dashboard3/unit-load-state/unit-load-state.component';
 import { classifyLoadError, LoadFailure } from '../../../../../utils/api-error.util';
+import { AppAmountPipe } from 'src/app/pipes/app-amount.pipe';
 
 @Component({
   selector: 'app-unit-deposit-review',
   standalone: true,
-  imports: [CommonModule, FormsModule, TablerIconsModule, TranslateModule, MaterialModule, ReviewEmptyStateComponent, UnitLoadStateComponent],
+  imports: [CommonModule, FormsModule, TablerIconsModule, TranslateModule, MaterialModule, ReviewEmptyStateComponent, UnitLoadStateComponent, AppAmountPipe],
   templateUrl: './unit-deposit-review.component.html',
   styleUrl: './unit-deposit-review.component.scss'
 })

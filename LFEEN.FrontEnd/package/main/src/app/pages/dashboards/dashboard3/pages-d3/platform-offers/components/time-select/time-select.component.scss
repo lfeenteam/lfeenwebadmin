@@ -28,10 +28,10 @@
   text-align: center;
   height: 36px;
   line-height: 36px;
-  border: 1.5px solid #e3e3de;
+  border: 1.5px solid var(--d3-neutral-200);
   border-radius: 8px;
-  background: #fdfdfc;
-  color: #111110;
+  background: var(--d3-ink-25);
+  color: var(--d3-ink-900);
   font-size: 12px;
   font-weight: 700;
   cursor: pointer;
@@ -41,13 +41,13 @@
     color 0.15s;
 
   &:hover {
-    border-color: #c7c7c0;
+    border-color: var(--d3-ink-400);
   }
 
   &.ts-period-selected {
-    background: #111110;
-    border-color: #111110;
-    color: #fff;
+    background: var(--d3-ink-900);
+    border-color: var(--d3-ink-900);
+    color: var(--d3-ink-0);
   }
 }
 
@@ -67,7 +67,7 @@
   width: 100%;
   box-sizing: border-box;
   padding-top: 12px;
-  border-top: 1px solid #eeeeea;
+  border-top: 1px solid var(--d3-ink-150);
 }
 
 .ts-cell {
@@ -81,16 +81,16 @@
   border-radius: 8px;
   font-size: 12px;
   font-weight: 600;
-  color: #111110;
+  color: var(--d3-ink-900);
   cursor: pointer;
   direction: ltr;
 
   &:hover {
-    background: #f0f0ec;
+    background: var(--d3-ink-100);
   }
 
   &.ts-cell-selected {
-    background: #111110;
-    color: #fff;
+    background: var(--d3-ink-900);
+    color: var(--d3-ink-0);
   }
 }

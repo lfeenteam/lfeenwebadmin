@@ -1,12 +1,14 @@
 <!--
   Executive dashboard — layout in Tailwind (tw- prefix, tailwind.config.js), same design
   language as the LFEEN host dashboard. Ordered by what the CEO needs first:
-    1. overview heading + period → the platform KPIs → 2. growth trend beside what needs a
-    decision → 3. host & guest app performance → 4. detailed analytics.
+    1. overview heading + period → the platform KPIs → 2. what needs a decision (full width,
+    4 cards a page) → 3. growth trend beside revenue sources → 4. host & guest app performance
+    → 5. detailed analytics (comparison, gender split, top cities).
   Every section and widget is gated by DashboardAccessService (services/dashboard-widgets.ts):
   what the admin may not see is not rendered, so it is never requested either, and every grid
   is sized from the widgets actually shown (no empty cells). One 12-column rhythm: KPIs 3·3·3·3,
-  analytics 8·4, apps 6·6, details 4·4·4. Sections rise in once on load (d3Reveal).
+  analytics 8·4, apps 6·6, details 4·4·4. Each section rises in as it scrolls into view and the
+  cards of a `d3-stagger` grid follow one after another (d3Reveal).
 -->
 <div class="ceo-page d3-dash tw-font-cairo tw-w-full tw-max-w-[1600px] tw-mx-auto tw-flex tw-flex-col tw-gap-8 max-md:tw-gap-6"
      [attr.dir]="currentDir">
@@ -25,42 +27,45 @@
       }
     </section>
 
-    <!-- 2. Performance analytics + executive insights -->
+    <!-- 2. What needs a decision now: full width, right under the KPIs -->
+    @if (showDecisions()) {
+      <app-dashboard3-insights part="decisions" class="ceo-decisions" d3Reveal></app-dashboard3-insights>
+    }
+
+    <!-- 3. Growth trend + where the revenue comes from -->
     @if (hasAnalytics()) {
       <section class="tw-flex tw-flex-col tw-gap-4 tw-min-w-0" d3Reveal>
         <header class="tw-min-w-0">
           <h2 [class]="S.sectionTitle">{{ 'd3.sections.performance' | translate }}</h2>
           <p [class]="S.sectionSub">{{ 'd3.sections.performanceHint' | translate }}</p>
         </header>
-        <div [class]="'tw-grid tw-gap-4 tw-items-stretch [&>*]:tw-min-w-0 ' + analyticsGridClass()">
+        <div [class]="'d3-stagger tw-grid tw-gap-4 tw-items-stretch [&>*]:tw-min-w-0 ' + analyticsGridClass()">
           @if (showGrowth()) {
             <app-dashboard3-chart part="growth"></app-dashboard3-chart>
           }
-          @if (showDecisions()) {
-            <app-dashboard3-insights part="decisions" class="ceo-decisions"></app-dashboard3-insights>
+          @if (showRevenueSources()) {
+            <app-dashboard3-insights part="revenue"></app-dashboard3-insights>
           }
         </div>
       </section>
     }
 
-    <!-- 3. Host & guest performance -->
+    <!-- 4. Host & guest performance -->
     @if (hasApps()) {
       <app-cards-top part="apps" d3Reveal></app-cards-top>
     }
 
-    <!-- 4. Detailed analytics -->
+    <!-- 5. Detailed analytics: comparison, guest gender split, top cities -->
     @if (detailsCount() > 0) {
       <section class="tw-flex tw-flex-col tw-gap-4 tw-min-w-0" d3Reveal>
         <header class="tw-min-w-0">
           <h2 [class]="S.sectionTitle">{{ 'd3.sections.detailed' | translate }}</h2>
           <p [class]="S.sectionSub">{{ 'd3.sections.detailedHint' | translate }}</p>
         </header>
-        <div [class]="'tw-grid tw-gap-4 tw-items-stretch [&>*]:tw-min-w-0 ' + detailsGridClass()">
-          @if (showRevenueSources()) {
-            <app-dashboard3-insights part="revenue"></app-dashboard3-insights>
-          }
+        <div [class]="'d3-stagger tw-grid tw-gap-4 tw-items-stretch [&>*]:tw-min-w-0 ' + detailsGridClass()">
           @if (showComparison()) {
             <app-dashboard3-chart part="comparison"></app-dashboard3-chart>
+            <app-dashboard3-chart part="gender"></app-dashboard3-chart>
           }
           @if (showCities()) {
             <app-dashboard3-insights part="cities"></app-dashboard3-insights>

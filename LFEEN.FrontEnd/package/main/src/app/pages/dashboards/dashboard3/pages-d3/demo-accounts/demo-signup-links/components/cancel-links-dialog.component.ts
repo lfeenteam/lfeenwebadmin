@@ -61,7 +61,7 @@ export type CancelLinksDialogData =
     @use '../../demo-accounts';
     .cl-stop {
       display: flex; align-items: flex-start; gap: 10px; padding: 12px 14px; border-radius: 12px;
-      background: #fef2f2; border: 1px solid #fee2e2; color: #991b1b;
+      background: var(--d3-red-50); border: 1px solid var(--d3-red-100); color: var(--d3-red-800);
       i-tabler { flex-shrink: 0; margin-top: 2px; }
       div { display: flex; flex-direction: column; gap: 2px; }
       strong { font-size: 13px; font-weight: 800; }

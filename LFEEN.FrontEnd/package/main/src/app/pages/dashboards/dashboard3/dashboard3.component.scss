@@ -87,7 +87,7 @@
   .content-area {
     height: 100%;
     overflow: hidden;
- background: #FFFFFF;
+ background: var(--d3-ink-0);
     min-width: 0;
     flex: 1 1 auto !important;
     width: auto !important;
@@ -135,7 +135,7 @@
 
 
   .bg-light {
-    background-color: #f4f7fb !important;
+    background-color: var(--d3-slate-100) !important;
   }
 }
 

@@ -18,6 +18,7 @@ import { ar, enUS } from 'date-fns/locale';
 import { ReviewEmptyStateComponent } from 'src/app/components/dashboard3/review-empty-state/review-empty-state.component';
 import { UnitLoadStateComponent } from 'src/app/components/dashboard3/unit-load-state/unit-load-state.component';
 import { classifyLoadError, LoadFailure } from '../../../../../utils/api-error.util';
+import { AppAmountPipe } from 'src/app/pipes/app-amount.pipe';
 
 interface CalendarDay {
   day: number | null;
@@ -66,7 +67,7 @@ interface PlatformPricingRow {
 @Component({
   selector: 'app-unit-pricing-review',
   standalone: true,
-  imports: [CommonModule, FormsModule, TablerIconsModule, TranslateModule, MaterialModule, ReviewEmptyStateComponent, UnitLoadStateComponent],
+  imports: [CommonModule, FormsModule, TablerIconsModule, TranslateModule, MaterialModule, ReviewEmptyStateComponent, UnitLoadStateComponent, AppAmountPipe],
   templateUrl: './unit-pricing-review.component.html',
   styleUrl: './unit-pricing-review.component.scss'
 })

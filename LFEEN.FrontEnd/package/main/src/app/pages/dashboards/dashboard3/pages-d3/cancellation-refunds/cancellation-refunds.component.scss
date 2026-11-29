@@ -1,12 +1,12 @@
 // Stuck cancellation refunds. Classes prefixed "cr-".
 // Black, white and grey; status badges are the only coloured elements.
-$ink:    #111110;
-$body:   #3F3F3C;
-$muted:  #6B6B67;
-$label:  #9E9E9A;
-$line:   #E8E8E4;
-$soft:   #F7F7F5;
-$white:  #FFFFFF;
+$ink:    var(--d3-ink-900);
+$body:   var(--d3-ink-700);
+$muted:  var(--d3-ink-600);
+$label:  var(--d3-ink-500);
+$line:   var(--d3-ink-200);
+$soft:   var(--d3-ink-50);
+$white:  var(--d3-ink-0);
 
 .cr {
   display: flex;
@@ -111,7 +111,7 @@ $white:  #FFFFFF;
   color: $ink;
   transition: background 0.18s ease, border-color 0.18s ease;
 
-  &:hover:not(:disabled) { background: $soft; border-color: #D4D4CF; }
+  &:hover:not(:disabled) { background: $soft; border-color: var(--d3-stone-300); }
   &:disabled { opacity: 0.6; cursor: not-allowed; }
   &:focus-visible { outline: 2px solid $ink; outline-offset: 2px; }
 }
@@ -166,7 +166,7 @@ $white:  #FFFFFF;
   transition: background 0.15s ease;
 
   &:last-child { border-bottom: none; }
-  &:hover { background: #FBFBFA; }
+  &:hover { background: var(--d3-ink-25); }
   &.is-queued { background: $soft; }
 }
 
@@ -300,8 +300,8 @@ $white:  #FFFFFF;
   white-space: nowrap;
 
   // Status badges are the one place colour is used, so the state reads at a glance.
-  &--danger  { color: #B91C1C; background: #FEF2F2; box-shadow: inset 0 0 0 1px #FECACA; }
-  &--pending { color: #B45309; background: #FFFBEB; box-shadow: inset 0 0 0 1px #FDE68A; }
+  &--danger  { color: var(--d3-red-700); background: var(--d3-red-50); box-shadow: inset 0 0 0 1px var(--d3-red-200); }
+  &--pending { color: var(--d3-amber-700); background: var(--d3-amber-50); box-shadow: inset 0 0 0 1px var(--d3-amber-200); }
   // "Manual only" is a note, not a state: grey.
   &--neutral {
     color: $body;
@@ -343,7 +343,7 @@ $white:  #FFFFFF;
   cursor: pointer;
   text-decoration: underline;
   text-underline-offset: 3px;
-  text-decoration-color: #D4D4CF;
+  text-decoration-color: var(--d3-stone-300);
 
   &:hover { text-decoration-color: $ink; }
   &:focus-visible { outline: 2px solid $ink; outline-offset: 2px; border-radius: 4px; }
@@ -406,14 +406,14 @@ $white:  #FFFFFF;
   background: $ink;
   color: $white;
 
-  &:hover:not(:disabled) { background: #2B2B29; }
+  &:hover:not(:disabled) { background: var(--d3-ink-800); }
 }
 
 // Re-sends money to the gateway — secondary, outlined, and behind a confirmation.
 .cr-btn--retry {
   background: $white;
   color: $ink;
-  border: 1px solid #D4D4CF;
+  border: 1px solid var(--d3-stone-300);
 
   &:hover:not(:disabled) { background: $soft; border-color: $label; }
 }
@@ -475,12 +475,17 @@ $white:  #FFFFFF;
 
   .cr-row {
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    // minmax(0, …): a plain 1fr can't shrink below its content's min-content width, so a long guest
+    // or building name pushed the row past the card at 320/360 instead of truncating with "…".
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     border: 1px solid $line !important;
     border-radius: 16px;
     background: $white;
 
-    td { padding: 12px 14px; }
+    td { padding: 12px 14px; min-width: 0; }
+    .cr-guest, .cr-property { max-width: 100%; }
+    // A unit code with no spaces or dashes would otherwise spill past its half of the card.
+    .cr-sub { overflow-wrap: anywhere; }
     .cr-td-amount { text-align: start !important; }
     // Status and actions take the full width.
     .cr-td-status, .cr-td-actions { grid-column: 1 / -1; min-width: 0; width: auto; }

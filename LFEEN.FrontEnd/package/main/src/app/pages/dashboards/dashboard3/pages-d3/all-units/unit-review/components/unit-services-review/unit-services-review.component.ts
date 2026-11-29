@@ -9,6 +9,7 @@ import { UnitsService } from '../../../../../services/units.service';
 import { UnitServicesServiceItem } from '../../../../../interfaces/unit-card.model';
 import { PageBreadcrumbTrailService } from '../../../../../services/page-breadcrumb-trail.service';
 import { ReviewEmptyStateComponent } from 'src/app/components/dashboard3/review-empty-state/review-empty-state.component';
+import { formatAppAmount } from 'src/app/utils/locale-format.util';
 
 interface ServiceItem {
   id: string;
@@ -120,7 +121,7 @@ export class UnitServicesReviewComponent implements OnInit, OnDestroy {
 
   priceDisplay(item: ServiceItem): string {
     if (item.isFree) return this.translate.instant('d3.unitReview.servicesView.badges.free');
-    if (item.cost != null) return String(item.cost);
+    if (item.cost != null) return formatAppAmount(item.cost, this.translate.currentLang);
     return '—';
   }
 

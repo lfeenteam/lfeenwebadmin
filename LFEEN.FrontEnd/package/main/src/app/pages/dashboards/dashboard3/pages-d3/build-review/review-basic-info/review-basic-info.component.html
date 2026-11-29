@@ -1,173 +1,241 @@
-<div class="review-basic-info-container">
+<div class="tw-flex tw-flex-col tw-gap-4 tw-font-cairo">
 
-  <div class="top-grid">
-    <!-- Basic Data -->
-    <div class="info-card data-card">
-      <div class="card-header">
-        <i-tabler name="file-text"></i-tabler>
-        <span class="card-title">{{ 'd3.buildReview.basicInfo.detailsTitle' | translate }}</span>
+  <!-- ===== Key numbers ===== -->
+  <section class="tw-grid tw-grid-cols-2 tw-gap-3 lg:tw-grid-cols-4">
+    @for (s of [
+      { icon: 'stairs', key: 'd3.buildReview.layout.statFloors', value: totalFloors },
+      { icon: 'door', key: 'd3.buildReview.layout.statUnits', value: totalUnits },
+      { icon: 'list-details', key: 'd3.buildReview.layout.statServices', value: amenities.length },
+      { icon: 'eye', key: 'd3.buildReview.layout.statViews', value: viewTypes.length }
+    ]; track s.key; let i = $index) {
+      <div class="bi-stat tw-animate-rise" [style.animation-delay.ms]="60 + i * 70">
+        <span class="tw-grid tw-h-[42px] tw-w-[42px] tw-shrink-0 tw-place-items-center tw-rounded-xl tw-bg-site-ink tw-text-white">
+          <i-tabler [name]="s.icon" class="icon-18"></i-tabler>
+        </span>
+        <div class="tw-min-w-0">
+          <small class="tw-block tw-truncate tw-text-xs tw-font-bold tw-text-site-sub">{{ s.key | translate }}</small>
+          <b class="tw-text-[22px] tw-font-black tw-leading-snug tw-tabular-nums tw-text-site-ink" [appCountUp]="isLoading && !basicData ? '—' : s.value"></b>
+        </div>
       </div>
-      <div class="data-grid">
-        <div class="data-item">
-          <span class="data-label">{{ 'd3.buildReview.basicInfo.nameLabel' | translate }}</span>
-          <span class="data-value">{{ basicData?.name || '-' }}</span>
-        </div>
-        <div class="data-item">
-          <span class="data-label">{{ 'd3.buildReview.basicInfo.typeLabel' | translate }}</span>
-          <span class="data-value with-icon">
-            <app-catalog-icon [iconUrl]="basicData?.propertyTypeIconUrl" [iconKey]="basicData?.propertyTypeIconKey" [size]="18"></app-catalog-icon>
-            {{ (basicData?.propertyTypeName || '-') | translate }}
-          </span>
-        </div>
-        <div class="data-item">
-          <span class="data-label">{{ 'd3.buildReview.basicInfo.districtLabel' | translate }}</span>
-          <span class="data-value">{{ building.district || '-' }}</span>
-        </div>
-        <div class="data-item">
-          <span class="data-label">{{ 'd3.buildReview.basicInfo.viewTypesLabel' | translate }}</span>
-          @if (viewTypes.length > 0) {
-            <span class="data-value view-types">
-              @for (view of viewTypes; track view.name) {
-                <span class="view-chip">
-                  <app-catalog-icon [iconUrl]="view.iconUrl" [iconKey]="view.iconKey" [size]="14"></app-catalog-icon>
-                  {{ view.name }}
-                </span>
-              }
+    }
+  </section>
+
+<div class="tw-grid tw-items-start tw-gap-4 xl:tw-grid-cols-[minmax(0,1fr)_340px]">
+
+  <!-- ===== Content ===== -->
+  <div class="tw-flex tw-min-w-0 tw-flex-col tw-gap-4">
+
+    <!-- Identity + features -->
+    <section class="bi-card tw-animate-rise" style="animation-delay: 120ms">
+      <div class="tw-grid tw-gap-4 lg:tw-grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
+        <div class="tw-min-w-0">
+          <div class="tw-mb-3.5 tw-flex tw-items-center tw-gap-3.5 tw-border-0 tw-border-b tw-border-solid tw-border-site-line tw-pb-3.5">
+            <span class="tw-grid tw-h-14 tw-w-14 tw-shrink-0 tw-place-items-center tw-rounded-2xl tw-border tw-border-solid tw-border-site-line tw-bg-site-canvas tw-animate-pop" style="animation-delay: 200ms">
+              <app-catalog-icon [iconUrl]="basicData?.propertyTypeIconUrl" [iconKey]="basicData?.propertyTypeIconKey" [size]="28"></app-catalog-icon>
             </span>
-          } @else {
-            <span class="data-value">-</span>
+            <div class="tw-min-w-0">
+              <h3 class="tw-m-0 tw-truncate tw-text-[19px] tw-font-black tw-text-site-ink" dir="auto">{{ basicData?.name || '—' }}</h3>
+              <p class="tw-m-0 tw-mt-0.5 tw-flex tw-flex-wrap tw-items-center tw-gap-x-2 tw-gap-y-1 tw-text-[13px] tw-text-site-sub">
+                <span>{{ (basicData?.propertyTypeName || '—') | translate }}</span>
+                @if (building.district) {
+                  <span class="tw-h-1 tw-w-1 tw-rounded-full tw-bg-site-line-strong"></span>
+                  <span class="tw-inline-flex tw-items-center tw-gap-1"><i-tabler name="map-pin" class="icon-14"></i-tabler>{{ building.district }}</span>
+                }
+              </p>
+            </div>
+          </div>
+          <div class="tw-flex tw-flex-col tw-gap-3">
+            <div>
+              <small class="bi-f__label tw-mb-1.5 tw-block">{{ 'd3.buildReview.basicInfo.viewTypesLabel' | translate }}</small>
+              @if (viewTypes.length > 0) {
+                <div class="tw-flex tw-flex-wrap tw-gap-1.5">
+                  @for (view of viewTypes; track view.name; let i = $index) {
+                    <span class="bi-chip tw-animate-rise" [style.animation-delay.ms]="220 + i * 50">
+                      <app-catalog-icon [iconUrl]="view.iconUrl" [iconKey]="view.iconKey" [size]="14"></app-catalog-icon>
+                      {{ view.name }}
+                    </span>
+                  }
+                </div>
+              } @else {
+                <b class="bi-f__value tw-text-site-faint">—</b>
+              }
+            </div>
+            @if (spokenLanguages; as languages) {
+              <div>
+                <small class="bi-f__label tw-mb-1.5 tw-block">{{ 'd3.buildReview.basicInfo.spokenLanguagesLabel' | translate }}</small>
+                @if (languages.length > 0) {
+                  <div class="tw-flex tw-flex-wrap tw-gap-1.5">
+                    @for (language of languages; track language.code; let i = $index) {
+                      <span class="bi-chip tw-animate-rise" [style.animation-delay.ms]="280 + i * 50">{{ language.name }}</span>
+                    }
+                  </div>
+                } @else {
+                  <b class="bi-f__value tw-text-site-faint">—</b>
+                }
+              </div>
+            }
+          </div>
+        </div>
+
+        <!-- Features: a status, not a switch (the admin doesn't change it here) -->
+        <div class="tw-flex tw-flex-col tw-gap-2.5">
+          @for (feature of controlFeatures; track feature.titleKey) {
+            <div class="tw-flex tw-h-full tw-flex-col tw-gap-2.5 tw-rounded-2xl tw-border tw-border-solid tw-border-site-line tw-bg-site-canvas tw-p-3.5">
+              <div class="tw-flex tw-items-center tw-justify-between tw-gap-2">
+                <span class="bi-head__ic tw-h-[38px] tw-w-[38px] tw-bg-white"><i-tabler [name]="feature.icon" class="icon-18"></i-tabler></span>
+                <span class="bi-pill" [ngClass]="feature.enabled ? 'is-ok' : 'is-mute'">
+                  {{ (feature.enabled ? 'd3.buildReview.layout.enabled' : 'd3.buildReview.layout.disabled') | translate }}
+                </span>
+              </div>
+              <b class="tw-text-sm tw-font-black tw-text-site-ink">{{ feature.titleKey | translate }}</b>
+              <p class="tw-m-0 tw-text-xs tw-leading-relaxed tw-text-site-sub">{{ feature.descKey | translate }}</p>
+            </div>
           }
         </div>
-        @if (spokenLanguages; as languages) {
-          <div class="data-item">
-            <span class="data-label">{{ 'd3.buildReview.basicInfo.spokenLanguagesLabel' | translate }}</span>
-            @if (languages.length > 0) {
-              <span class="data-value view-types">
-                @for (language of languages; track language.code) {
-                  <span class="view-chip">{{ language.name }}</span>
-                }
-              </span>
-            } @else {
-              <span class="data-value">-</span>
-            }
-          </div>
+      </div>
+    </section>
+
+    <!-- Floors: a light drawing of the building beside the list; hovering one lights the other -->
+    <section class="bi-card tw-animate-rise" style="animation-delay: 180ms">
+      <div class="bi-head">
+        <span class="bi-head__ic"><i-tabler name="stairs" class="icon-18"></i-tabler></span>
+        <h3 class="bi-head__title">{{ 'd3.buildReview.basicInfo.floorsTitle' | translate }}</h3>
+        <span class="bi-count">{{ 'd3.buildReview.basicInfo.floorsTotalLabel' | translate }} {{ totalFloors }} {{ 'd3.buildReview.basicInfo.floorsUnit' | translate }}</span>
+        @if (floors.length > 0) {
+          <span class="bi-count">{{ 'd3.buildReview.layout.unitsTotal' | translate: { count: totalUnits } }}</span>
         }
       </div>
-    </div>
-
-    <!-- Features & Control -->
-    <div class="info-card control-card">
-      <div class="card-header">
-        <i-tabler name="adjustments-horizontal"></i-tabler>
-        <span class="card-title">{{ 'd3.buildReview.basicInfo.controlTitle' | translate }}</span>
-      </div>
-      <div class="control-list">
-        @for (feature of controlFeatures; track feature.titleKey) {
-          <div class="control-item">
-            <span class="control-icon"><i-tabler [name]="feature.icon"></i-tabler></span>
-            <div class="control-text">
-              <span class="control-item-title">{{ feature.titleKey | translate }}</span>
-              <span class="control-item-desc">{{ feature.descKey | translate }}</span>
+      @if (floors.length > 0) {
+        <div class="tw-grid tw-items-end tw-gap-5 md:tw-grid-cols-[180px_minmax(0,1fr)]">
+          <div class="tw-hidden tw-flex-col tw-items-center md:tw-flex" aria-hidden="true">
+            <span class="bi-tower__roof"></span>
+            <div class="bi-tower">
+              @for (floor of floors; track floor.number; let i = $index) {
+                <div class="bi-tower__floor" [class.is-on]="hoveredFloor === floor.number" [style.animation-delay.ms]="240 + i * 140"
+                  (mouseenter)="hoveredFloor = floor.number" (mouseleave)="hoveredFloor = null">
+                  @for (w of windows(floor.units); track w) {
+                    <i class="bi-tower__win" [style.animation-delay.ms]="420 + i * 140 + w * 50"></i>
+                  }
+                </div>
+              }
             </div>
-            <span class="toggle-switch" [class.on]="feature.enabled">
-              <span class="toggle-knob"></span>
-            </span>
+            <span class="bi-tower__ground"></span>
           </div>
-        }
-      </div>
-    </div>
-  </div>
-
-  <!-- Floors & Units -->
-  <div class="info-card floors-card">
-    <div class="card-header">
-      <i-tabler name="list-details"></i-tabler>
-      <span class="card-title">{{ 'd3.buildReview.basicInfo.floorsTitle' | translate }}</span>
-      <span class="floors-total-badge">
-        {{ 'd3.buildReview.basicInfo.floorsTotalLabel' | translate }}
-        {{ totalFloors }}
-        {{ 'd3.buildReview.basicInfo.floorsUnit' | translate }}
-      </span>
-    </div>
-    @if (floors.length > 0) {
-      <div class="floors-table">
-        <div class="floors-row floors-header-row">
-          <span>{{ 'd3.buildReview.basicInfo.floorNumberLabel' | translate }}</span>
-          <span>{{ 'd3.buildReview.basicInfo.floorNameLabel' | translate }}</span>
-          <span>{{ 'd3.buildReview.basicInfo.unitsCountLabel' | translate }}</span>
-        </div>
-        @for (floor of floors; track floor.number) {
-          <div class="floors-row">
-            <span class="floor-number">{{ floor.number }}</span>
-            <span class="floor-name">{{ floor.name }}</span>
-            <span class="floor-units">{{ 'd3.buildReview.basicInfo.unitsSuffix' | appPlural: floor.units }}</span>
-          </div>
-        }
-      </div>
-    } @else {
-      <app-review-empty-state
-        icon="list-details"
-        titleKey="d3.buildReview.basicInfo.emptyFloorsTitle"
-        descKey="d3.buildReview.basicInfo.emptyFloorsDescription">
-      </app-review-empty-state>
-    }
-  </div>
-
-  <!-- Services & Amenities -->
-  <div class="info-card amenities-card">
-    <div class="card-header">
-      <i-tabler name="list-details"></i-tabler>
-      <span class="card-title">{{ 'd3.buildReview.basicInfo.amenitiesTitle' | translate }}</span>
-    </div>
-    @if (amenities.length > 0) {
-      <div class="amenities-grid">
-        @for (amenity of amenities; track $index) {
-          <div class="amenity-item" [class.amenity-item--highlighted]="amenity.highlighted">
-            <span class="amenity-icon"><app-catalog-icon [iconUrl]="amenity.iconUrl" [iconKey]="amenity.iconKey" [fallback]="amenity.icon"></app-catalog-icon></span>
-            <span class="amenity-label">{{ amenity.label }}</span>
-            @if (amenity.highlighted) {
-              <span class="highlight-badge">
-                <i-tabler name="check"></i-tabler>
-                {{ 'd3.buildReview.basicInfo.highlightedInDescription' | translate }}
-              </span>
+          <div class="tw-flex tw-flex-col-reverse tw-gap-1.5">
+            @for (floor of floors; track floor.number; let i = $index) {
+              <div class="bi-floor tw-animate-rise" [class.is-on]="hoveredFloor === floor.number" [style.animation-delay.ms]="240 + i * 140"
+                (mouseenter)="hoveredFloor = floor.number" (mouseleave)="hoveredFloor = null">
+                <span class="tw-grid tw-h-[30px] tw-place-items-center tw-rounded-[9px] tw-bg-site-ink tw-text-xs tw-font-black tw-tabular-nums tw-text-white">{{ floor.number }}</span>
+                <span class="tw-truncate tw-text-[13px] tw-font-extrabold tw-text-site-ink" dir="auto">{{ floor.name }}</span>
+                <span class="tw-text-xs tw-font-bold tw-text-site-sub">{{ 'd3.buildReview.basicInfo.unitsSuffix' | appPlural: floor.units }}</span>
+              </div>
             }
           </div>
+        </div>
+      } @else {
+        <app-review-empty-state
+          icon="list-details"
+          titleKey="d3.buildReview.basicInfo.emptyFloorsTitle"
+          descKey="d3.buildReview.basicInfo.emptyFloorsDescription">
+        </app-review-empty-state>
+      }
+    </section>
+
+    <!-- Services & amenities as tiles -->
+    <section class="bi-card tw-animate-rise" style="animation-delay: 240ms">
+      <div class="bi-head">
+        <span class="bi-head__ic"><i-tabler name="list-details" class="icon-18"></i-tabler></span>
+        <h3 class="bi-head__title">{{ 'd3.buildReview.basicInfo.amenitiesTitle' | translate }}</h3>
+        @if (highlightedAmenities.length) {
+          <span class="tw-inline-flex tw-items-center tw-gap-1.5 tw-text-xs tw-font-bold tw-text-site-sub">
+            <span class="tw-grid tw-h-4 tw-w-4 tw-place-items-center tw-rounded-full tw-bg-green-600 tw-text-white"><i-tabler name="star" class="icon-10"></i-tabler></span>
+            {{ 'd3.buildReview.basicInfo.highlightedInDescription' | translate }}
+          </span>
         }
       </div>
+      @if (amenities.length > 0) {
+        <div class="tw-grid tw-grid-cols-[repeat(auto-fill,minmax(130px,1fr))] tw-gap-2.5">
+          @for (amenity of highlightedAmenities.concat(otherAmenities); track $index; let i = $index) {
+            <div class="bi-tile tw-animate-rise" [class.is-star]="amenity.highlighted" [style.animation-delay.ms]="300 + i * 45">
+              @if (amenity.highlighted) {
+                <span class="bi-tile__badge tw-animate-pop" [style.animation-delay.ms]="500 + i * 45"><i-tabler name="star" class="icon-12"></i-tabler></span>
+              }
+              <span class="bi-tile__ic">
+                <app-catalog-icon [iconUrl]="amenity.iconUrl" [iconKey]="amenity.iconKey" [fallback]="amenity.icon" [size]="20"></app-catalog-icon>
+              </span>
+              <span class="tw-text-[13px] tw-font-bold tw-leading-snug">{{ amenity.label }}</span>
+            </div>
+          }
+        </div>
+      } @else {
+        <app-review-empty-state
+          icon="list-details"
+          titleKey="d3.buildReview.basicInfo.emptyAmenitiesTitle"
+          descKey="d3.buildReview.basicInfo.emptyAmenitiesDescription">
+        </app-review-empty-state>
+      }
+    </section>
+  </div>
+
+  <!-- ===== Decision, always in reach ===== -->
+  <aside class="tw-flex tw-flex-col tw-gap-4 xl:tw-sticky xl:tw-top-4">
+    @if (!readOnly) {
+      <section class="bi-card tw-animate-rise" style="animation-delay: 120ms">
+        <h3 class="tw-m-0 tw-text-[15px] tw-font-black tw-text-site-ink">{{ 'd3.buildReview.layout.decisionTitle' | translate }}</h3>
+        <p class="tw-m-0 tw-mb-3.5 tw-mt-1 tw-text-xs tw-leading-relaxed tw-text-site-sub">{{ 'd3.buildReview.layout.decisionHint' | translate }}</p>
+        <label for="bi-notes" class="tw-mb-1.5 tw-flex tw-flex-wrap tw-justify-between tw-gap-2 tw-text-[13px] tw-font-extrabold tw-text-site-ink">
+          {{ 'd3.buildReview.basicInfo.notesTitle' | translate }}
+          <small class="tw-font-semibold tw-text-site-faint">{{ 'd3.buildReview.basicInfo.notesOptional' | translate }}</small>
+        </label>
+        <textarea id="bi-notes" rows="4"
+          [(ngModel)]="rejectionReason"
+          [placeholder]="'d3.buildReview.basicInfo.notesPlaceholder' | translate"
+          class="tw-box-border tw-w-full tw-resize-none tw-rounded-xl tw-border tw-border-solid tw-border-site-line tw-px-3 tw-py-2.5 tw-font-cairo tw-text-[13px] tw-leading-relaxed tw-text-site-ink tw-outline-none tw-transition-shadow tw-duration-hover placeholder:tw-text-site-faint focus:tw-border-site-ink focus:tw-shadow-[0_0_0_3px_rgba(17,17,16,0.06)]"></textarea>
+        <div class="tw-mt-3 tw-flex tw-flex-col tw-gap-2 sm:tw-flex-row xl:tw-flex-col">
+          <button type="button" (click)="confirmDecision('Approved')" [disabled]="isLoading || isSubmitting"
+            class="tw-inline-flex tw-h-11 tw-flex-1 tw-cursor-pointer tw-items-center tw-justify-center tw-gap-2 tw-rounded-xl tw-border-0 tw-bg-site-ink tw-font-cairo tw-text-sm tw-font-extrabold tw-text-white tw-transition-colors tw-duration-hover hover:enabled:tw-bg-black disabled:tw-cursor-not-allowed disabled:tw-opacity-40">
+            <i-tabler name="circle-check" class="icon-18"></i-tabler>
+            {{ 'd3.buildReview.basicInfo.approveBtn' | translate }}
+          </button>
+          <button type="button" (click)="confirmDecision('Rejected')" [disabled]="isLoading || isSubmitting"
+            class="tw-inline-flex tw-h-11 tw-flex-1 tw-cursor-pointer tw-items-center tw-justify-center tw-gap-2 tw-rounded-xl tw-border tw-border-solid tw-border-red-200 tw-bg-white tw-font-cairo tw-text-sm tw-font-extrabold tw-text-red-600 tw-transition-colors tw-duration-hover hover:enabled:tw-bg-red-50 disabled:tw-cursor-not-allowed disabled:tw-opacity-40">
+            <i-tabler name="circle-x" class="icon-18"></i-tabler>
+            {{ 'd3.buildReview.basicInfo.rejectBtn' | translate }}
+          </button>
+        </div>
+      </section>
     } @else {
-      <app-review-empty-state
-        icon="list-details"
-        titleKey="d3.buildReview.basicInfo.emptyAmenitiesTitle"
-        descKey="d3.buildReview.basicInfo.emptyAmenitiesDescription">
-      </app-review-empty-state>
+      <section class="bi-card tw-animate-rise" style="animation-delay: 120ms">
+        <div class="tw-flex tw-items-center tw-gap-2.5">
+          <span class="tw-grid tw-h-10 tw-w-10 tw-shrink-0 tw-place-items-center tw-rounded-xl tw-animate-pop"
+            [ngClass]="sectionStatus === 'accepted' ? 'tw-bg-green-50 tw-text-green-600' : sectionStatus === 'rejected' ? 'tw-bg-red-50 tw-text-red-600' : 'tw-bg-site-soft tw-text-site-sub'">
+            <i-tabler [name]="sectionStatus === 'accepted' ? 'circle-check' : sectionStatus === 'rejected' ? 'circle-x' : 'eye'" class="icon-20"></i-tabler>
+          </span>
+          <div>
+            <b class="tw-block tw-text-sm tw-text-site-ink">
+              {{ (sectionStatus === 'accepted' ? 'd3.buildReview.layout.readOnlyAccepted'
+                : sectionStatus === 'rejected' ? 'd3.buildReview.layout.readOnlyRejected' : 'd3.buildReview.layout.readOnlyPending') | translate }}
+            </b>
+            <small class="tw-text-xs tw-text-site-sub">{{ 'd3.buildReview.layout.readOnlyHint' | translate }}</small>
+          </div>
+        </div>
+        @if (sectionStatus === 'rejected' && rejectionReason) {
+          <p class="tw-m-0 tw-mt-3 tw-whitespace-pre-line tw-rounded-xl tw-border tw-border-solid tw-border-red-200 tw-bg-red-50 tw-px-3 tw-py-2.5 tw-text-[13px] tw-leading-relaxed tw-text-site-sub">{{ rejectionReason }}</p>
+        }
+      </section>
     }
-  </div>
 
-  <!-- Notes -->
-  @if (!readOnly) {
-  <div class="notes-section">
-    <div class="notes-header">
-      <span class="notes-title">{{ 'd3.buildReview.basicInfo.notesTitle' | translate }}</span>
-      <span class="notes-required">{{ 'd3.buildReview.basicInfo.notesOptional' | translate }}</span>
-    </div>
-    <textarea
-      class="notes-textarea"
-      [placeholder]="'d3.buildReview.basicInfo.notesPlaceholder' | translate"
-      [(ngModel)]="rejectionReason"
-      rows="4"
-    ></textarea>
-  </div>
-
-  <!-- Actions -->
-  <div class="action-buttons">
-    <button class="btn btn-approve" [disabled]="isLoading || isSubmitting" (click)="confirmDecision('Approved')">
-      <span>{{ 'd3.buildReview.basicInfo.approveBtn' | translate }}</span>
-      <i-tabler name="circle-check"></i-tabler>
-    </button>
-    <button class="btn btn-reject" [disabled]="isLoading || isSubmitting" (click)="confirmDecision('Rejected')">
-      <span>{{ 'd3.buildReview.basicInfo.rejectBtn' | translate }}</span>
-      <i-tabler name="circle-x"></i-tabler>
-    </button>
-  </div>
-  }
+    @if (nextTitleKey) {
+      <button type="button" (click)="next.emit()"
+        class="bi-next tw-flex tw-w-full tw-cursor-pointer tw-items-center tw-justify-between tw-gap-2 tw-rounded-2xl tw-border-0 tw-bg-site-ink tw-px-3.5 tw-py-3 tw-text-start tw-font-cairo tw-text-white tw-transition-colors tw-duration-hover hover:tw-bg-black tw-animate-rise"
+        style="animation-delay: 200ms">
+        <span>
+          <small class="tw-block tw-text-[11px] tw-font-bold tw-text-white/60">{{ 'd3.buildReview.layout.nextSection' | translate }}</small>
+          <span class="tw-text-[13px] tw-font-extrabold">{{ nextTitleKey | translate }}</span>
+        </span>
+        <i-tabler [name]="dir === 'rtl' ? 'arrow-left' : 'arrow-right'" class="icon-18 bi-next__arrow"></i-tabler>
+      </button>
+    }
+  </aside>
+</div>
 </div>

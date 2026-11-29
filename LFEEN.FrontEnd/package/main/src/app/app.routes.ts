@@ -476,6 +476,57 @@ export const routes: Routes = [
                   recreateOnParamChange: true
                 },
               },
+              // Connected systems (LFEEN Connect) + calendar sync (TAS-2609). One sidebar item and one
+              // permission (ConnectivityPartners.View / .Manage); fixed paths stay above ':id'.
+              ...([
+                ['connectivity-partners', 'partners', 'd3.connect.partners.title'],
+                ['connectivity-partners/calendar-health', 'calendar-health', 'd3.connect.calendar.title'],
+                ['connectivity-partners/channel-connections', 'channel-connections', 'd3.connect.connections.title'],
+                ['connectivity-partners/channel-issues', 'channel-issues', 'd3.connect.issues.title'],
+              ] as const).map(([path, page, titleKey]) => ({
+                path,
+                canActivate: [authGuard, pageFlagGuard('connectivity-partners'), pageAccessGuard('connectivityPartners')],
+                loadComponent: () => loadConnectPage(page),
+                data: {
+                  header: 'page',
+                  titleKey,
+                  breadcrumbKey: path === 'connectivity-partners' ? 'd3.header.platform' : 'd3.connect.title',
+                  ...(path === 'connectivity-partners' ? {} : { breadcrumbRoute: 'connectivity-partners' }),
+                  showDate: true
+                },
+              })),
+              ...(['connectivity-partners/new', 'connectivity-partners/:id/edit'].map(path => ({
+                path,
+                canActivate: [authGuard, pageFlagGuard('connectivity-partners'), pageAccessGuard('connectivityPartners'), permissionGuard(p => hasPermission(p, 'connectivitypartners.manage'))],
+                loadComponent: () =>
+                  import(
+                    './pages/dashboards/dashboard3/pages-d3/connectivity-partners/partner-form/partner-form.component'
+                  ).then((m) => m.PartnerFormComponent),
+                data: {
+                  header: 'page',
+                  titleKey: path.endsWith('edit') ? 'd3.connect.form.editTitle' : 'd3.connect.form.createTitle',
+                  breadcrumbKey: 'd3.connect.partners.title',
+                  breadcrumbRoute: 'connectivity-partners',
+                  showBack: true,
+                  recreateOnParamChange: true
+                },
+              }))),
+              {
+                path: 'connectivity-partners/:id',
+                canActivate: [authGuard, pageFlagGuard('connectivity-partners'), pageAccessGuard('connectivityPartners')],
+                loadComponent: () =>
+                  import(
+                    './pages/dashboards/dashboard3/pages-d3/connectivity-partners/partner-details/partner-details.component'
+                  ).then((m) => m.PartnerDetailsComponent),
+                data: {
+                  header: 'page',
+                  titleKey: 'd3.connect.details.title',
+                  breadcrumbKey: 'd3.connect.partners.title',
+                  breadcrumbRoute: 'connectivity-partners',
+                  showBack: true,
+                  recreateOnParamChange: true
+                },
+              },
               {
                 path: 'esim',
                 canActivate: [authGuard, pageFlagGuard('esim'), pageAccessGuard('esim')],
@@ -1128,3 +1179,21 @@ export const routes: Routes = [
     redirectTo: '',
   },
 ];
+
+/** The four tab screens of "Connected systems" — static imports, so each stays its own lazy chunk. */
+function loadConnectPage(page: 'partners' | 'calendar-health' | 'channel-connections' | 'channel-issues') {
+  switch (page) {
+    case 'calendar-health':
+      return import('./pages/dashboards/dashboard3/pages-d3/connectivity-partners/calendar-health/calendar-health.component')
+        .then(m => m.CalendarHealthComponent);
+    case 'channel-connections':
+      return import('./pages/dashboards/dashboard3/pages-d3/connectivity-partners/channel-connections/channel-connections.component')
+        .then(m => m.ChannelConnectionsComponent);
+    case 'channel-issues':
+      return import('./pages/dashboards/dashboard3/pages-d3/connectivity-partners/channel-issues/channel-issues.component')
+        .then(m => m.ChannelIssuesComponent);
+    default:
+      return import('./pages/dashboards/dashboard3/pages-d3/connectivity-partners/partners-list/partners-list.component')
+        .then(m => m.PartnersListComponent);
+  }
+}

@@ -4,7 +4,7 @@
   gap: 34px;
   padding: 16px 30px;
   margin: 0 auto;
-  color: #111110;
+  color: var(--d3-ink-900);
 }
 
 // ─── Header ───────────────────────────────────────────────────────────────────
@@ -15,7 +15,7 @@
   gap: 16px;
   direction: ltr;
   padding-bottom: 18px;
-  border-bottom: 1px solid #E8E8E4;
+  border-bottom: 1px solid var(--d3-ink-200);
 
   .header-text {
     direction: rtl;
@@ -25,12 +25,12 @@
       font-size: 26px;
       font-weight: 700;
       line-height: 1.25;
-      color: #111110;
+      color: var(--d3-ink-900);
       margin: 0 0 3px;
     }
     p {
       font-size: 13px;
-      color: #6B6B67;
+      color: var(--d3-ink-600);
       margin: 0;
     }
   }
@@ -39,8 +39,8 @@
     display: flex;
     align-items: center;
     gap: 14px;
-    background: #fff;
-    border: 1px solid #E8E8E4;
+    background: var(--d3-ink-0);
+    border: 1px solid var(--d3-ink-200);
     border-radius: 16px;
     padding: 12px 16px;
     white-space: nowrap;
@@ -57,7 +57,7 @@
       width: 1px;
       align-self: stretch;
       min-height: 34px;
-      background: #E8E8E4;
+      background: var(--d3-ink-200);
       flex-shrink: 0;
     }
 
@@ -66,13 +66,13 @@
       height: 32px;
       padding: 6px;
       border-radius: 8px;
-      background: #F2F2F0;
-      color: #111110;
+      background: var(--d3-ink-100);
+      color: var(--d3-ink-900);
       flex-shrink: 0;
 
       &--safety {
-        background: #ECFDF3;
-        color: #10B981;
+        background: var(--d3-emerald-50);
+        color: var(--d3-emerald-500);
       }
     }
 
@@ -85,20 +85,20 @@
     .price-label {
       font-size: 11px;
       font-weight: 700;
-      color: #9E9E9A;
+      color: var(--d3-ink-500);
       line-height: 1.1;
     }
 
     .price-value {
       font-size: 20px;
       font-weight: 700;
-      color: #111110;
+      color: var(--d3-ink-900);
       display: flex;
       align-items: center;
       gap: 3px;
 
       &--safety {
-        color: #10B981;
+        color: var(--d3-emerald-500);
       }
 
       .riyal-icon {
@@ -130,15 +130,15 @@
   .section-title {
     font-size: 20px;
     font-weight: 700;
-    color: #111110;
+    color: var(--d3-ink-900);
     margin: 0;
     text-align: start;
   }
 }
 
 .occupancy-table-wrap {
-  background: #fff;
-  border: 1px solid #E8E8E4;
+  background: var(--d3-ink-0);
+  border: 1px solid var(--d3-ink-200);
   border-radius: 16px;
   overflow-x: auto;
 }
@@ -158,15 +158,15 @@
   th {
     font-size: 11px;
     font-weight: 700;
-    color: #9E9E9A;
-    background: #FCFCFB;
-    border-bottom: 1px solid #E8E8E4;
+    color: var(--d3-ink-500);
+    background: var(--d3-ink-25);
+    border-bottom: 1px solid var(--d3-ink-200);
   }
 
   td {
     font-weight: 700;
-    color: #111110;
-    border-bottom: 1px solid #F0F0EE;
+    color: var(--d3-ink-900);
+    border-bottom: 1px solid var(--d3-ink-100);
   }
 
   tbody tr:last-child td {
@@ -175,24 +175,24 @@
 
   // Default (full capacity) row: tinted, with an accent bar on its leading edge.
   tr.is-default td {
-    background: #F7F7F5;
-    border-bottom-color: #E8E8E4;
+    background: var(--d3-ink-50);
+    border-bottom-color: var(--d3-ink-200);
 
     // RTL by default: the first cell sits on the right edge (flipped in the ltr block below).
     &:first-child {
-      box-shadow: inset -4px 0 0 #111110;
+      box-shadow: inset -4px 0 0 var(--d3-ink-900);
     }
   }
 
   .occupancy-type-label {
     font-size: 12px;
     font-weight: 600;
-    color: #9E9E9A;
+    color: var(--d3-ink-500);
   }
 
   // Rows the merchant disabled: grey the values, keep the status badge readable.
   tr.is-inactive td {
-    color: #9E9E9A;
+    color: var(--d3-ink-500);
 
     .occupancy-count,
     .occupancy-price,
@@ -202,7 +202,7 @@
   }
 
   tr.is-suspicious td {
-    background: #FFFBEB;
+    background: var(--d3-amber-50);
   }
 }
 
@@ -231,7 +231,7 @@
 .occupancy-warning {
   width: 16px;
   height: 16px;
-  color: #D97706;
+  color: var(--d3-amber-600);
   flex-shrink: 0;
 }
 
@@ -247,8 +247,8 @@
   &--default {
     gap: 5px;
     padding: 5px 12px;
-    background: #111110;
-    color: #fff;
+    background: var(--d3-ink-900);
+    color: var(--d3-ink-0);
 
     line-height: 1;
 
@@ -271,13 +271,13 @@
   }
 
   &--active {
-    background: #ECFDF3;
-    color: #10B981;
+    background: var(--d3-emerald-50);
+    color: var(--d3-emerald-500);
   }
 
   &--inactive {
-    background: #F2F2F0;
-    color: #6B6B67;
+    background: var(--d3-ink-100);
+    color: var(--d3-ink-600);
   }
 }
 
@@ -290,8 +290,8 @@
 }
 
 .policy-card {
-  background: #fff;
-  border: 1px solid #E8E8E4;
+  background: var(--d3-ink-0);
+  border: 1px solid var(--d3-ink-200);
   border-radius: 16px;
   padding: 18px 20px;
   display: flex;
@@ -319,8 +319,8 @@
     height: 34px;
     padding: 6px;
     border-radius: 10px;
-    background: #F7F7F5;
-    color: #111110;
+    background: var(--d3-ink-50);
+    color: var(--d3-ink-900);
     flex-shrink: 0;
   }
 
@@ -334,12 +334,12 @@
     strong {
       font-size: 15px;
       font-weight: 700;
-      color: #111110;
+      color: var(--d3-ink-900);
     }
 
     span {
       font-size: 12px;
-      color: #6B6B67;
+      color: var(--d3-ink-600);
     }
   }
 }
@@ -354,16 +354,16 @@
   display: flex;
   align-items: center;
   gap: 12px;
-  border: 1px solid #F0F0EE;
+  border: 1px solid var(--d3-ink-100);
   border-radius: 12px;
   padding: 10px 14px;
-  background: #FCFCFB;
+  background: var(--d3-ink-25);
 
   .policy-row-label {
     flex: 1;
     font-size: 13px;
     font-weight: 600;
-    color: #111110;
+    color: var(--d3-ink-900);
     text-align: right;
   }
 
@@ -381,8 +381,8 @@
   align-items: stretch;
   gap: 10px;
   padding: 14px 16px;
-  background: #FAFAFA;
-  border-color: #EFEFEC;
+  background: var(--d3-zinc-50);
+  border-color: var(--d3-ink-100);
 
   .policy-row-label {
     flex: none;
@@ -396,9 +396,9 @@
   .policy-field-group {
     display: flex;
     align-items: stretch;
-    border: 1px solid #E4E4E0;
+    border: 1px solid var(--d3-neutral-200);
     border-radius: 10px;
-    background: #fff;
+    background: var(--d3-ink-0);
     overflow: hidden;
   }
 
@@ -418,7 +418,7 @@
     &--pct {
       min-width: 0;
       justify-content: space-between;
-      border-inline-start: 1px solid #E4E4E0;
+      border-inline-start: 1px solid var(--d3-neutral-200);
     }
 
     .field-riyal {
@@ -434,18 +434,18 @@
   gap: 4px;
   min-height: 34px;
   padding: 0 12px;
-  border: 1px solid #E8E8E4;
+  border: 1px solid var(--d3-ink-200);
   border-radius: 10px;
-  background: #fff;
+  background: var(--d3-ink-0);
   font-size: 13px;
   font-weight: 700;
-  color: #111110;
+  color: var(--d3-ink-900);
   white-space: nowrap;
 
   small {
     font-size: 11px;
     font-weight: 600;
-    color: #9E9E9A;
+    color: var(--d3-ink-500);
   }
 
   .field-prefix {
@@ -478,13 +478,13 @@
   width: 44px;
   height: 24px;
   border-radius: 999px;
-  background: #D1D5DB;
+  background: var(--d3-gray-300);
   position: relative;
   flex-shrink: 0;
   transition: background 0.15s;
 
   &.is-on {
-    background: #111110;
+    background: var(--d3-ink-900);
   }
 
   &::after {
@@ -496,7 +496,7 @@
     width: 18px;
     height: 18px;
     border-radius: 50%;
-    background: #fff;
+    background: var(--d3-ink-0);
     box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
     transition: left 0.15s;
   }
@@ -525,7 +525,7 @@
   .section-title {
     font-size: 20px;
     font-weight: 700;
-    color: #111110;
+    color: var(--d3-ink-900);
     text-align: right;
   }
 }
@@ -542,9 +542,9 @@
 }
 
 .season-card {
-  background: #fff;
-  border: 1px solid #E8E8E4;
-  border-right: 6px solid #10B981;
+  background: var(--d3-ink-0);
+  border: 1px solid var(--d3-ink-200);
+  border-right: 6px solid var(--d3-emerald-500);
   border-radius: 16px;
   min-height: 116px;
   padding: 20px 22px 18px;
@@ -563,16 +563,16 @@
       height: 40px;
       padding: 5px;
       border-radius: 12px;
-      background: #F7F7F5;
-      color: #111110;
+      background: var(--d3-ink-50);
+      color: var(--d3-ink-900);
       flex-shrink: 0;
     }
 
     .period-badge {
       font-size: 11px;
       font-weight: 800;
-      color: #6B6B67;
-      background: #F7F7F5;
+      color: var(--d3-ink-600);
+      background: var(--d3-ink-50);
       border-radius: 20px;
       padding: 5px 11px;
     }
@@ -582,7 +582,7 @@
     margin-top: 6px;
     font-size: 18px;
     font-weight: 700;
-    color: #111110;
+    color: var(--d3-ink-900);
     text-align: right;
     line-height: 1.25;
   }
@@ -590,7 +590,7 @@
   .season-dates {
     font-size: 12px;
     font-weight: 400;
-    color: #6B6B67;
+    color: var(--d3-ink-600);
     text-align: right;
   }
 }
@@ -624,7 +624,7 @@
   }
 
   .occupancy-table tr.is-default td:first-child {
-    box-shadow: inset 4px 0 0 #111110;
+    box-shadow: inset 4px 0 0 var(--d3-ink-900);
   }
 
   .policy-card-head .policy-head-text,
@@ -638,7 +638,7 @@
 
   .season-card {
     border-right-width: 1px;
-    border-left: 6px solid #10B981;
+    border-left: 6px solid var(--d3-emerald-500);
   }
 
   .calendar-header-row {
@@ -692,20 +692,20 @@
     h3 {
       font-size: 20px;
       font-weight: 700;
-      color: #111110;
+      color: var(--d3-ink-900);
       margin: 0 0 3px;
     }
     p {
       font-size: 13px;
-      color: #6B6B67;
+      color: var(--d3-ink-600);
       margin: 0;
     }
   }
 }
 
 .calendar-box {
-  background: #fff;
-  border: 1px solid #E8E8E4;
+  background: var(--d3-ink-0);
+  border: 1px solid var(--d3-ink-200);
   border-radius: 16px;
   padding: 20px;
 }
@@ -714,8 +714,8 @@
   display: flex;
   align-items: center;
   gap: 0;
-  background: #F7F7F5;
-  border: 1px solid #E8E8E4;
+  background: var(--d3-ink-50);
+  border: 1px solid var(--d3-ink-200);
   border-radius: 10px;
   overflow: hidden;
   flex-shrink: 0;
@@ -723,7 +723,7 @@
   .month-label {
     font-size: 14px;
     font-weight: 600;
-    color: #111110;
+    color: var(--d3-ink-900);
     padding: 0 14px;
     white-space: nowrap;
   }
@@ -737,12 +737,12 @@
     align-items: center;
     justify-content: center;
     cursor: pointer;
-    color: #111110;
+    color: var(--d3-ink-900);
     transition: background 0.15s;
     flex-shrink: 0;
 
     &:hover {
-      background: #EDEDEB;
+      background: var(--d3-ink-150);
     }
 
     i-tabler {
@@ -758,7 +758,7 @@
 
 // While a month loads, cells stay blank (no prices, no strike-through) and dimmed.
 .calendar-grid--loading .day-cell:not(.day-cell--empty) {
-  background: #FAFAF8;
+  background: var(--d3-stone-50);
   animation: calendar-pulse 1.2s ease-in-out infinite;
 }
 
@@ -780,14 +780,14 @@
   .calendar-error-icon {
     width: 32px;
     height: 32px;
-    color: #9E9E9A;
+    color: var(--d3-ink-500);
   }
 
   .calendar-error-text {
     margin: 0;
     font-size: 14px;
     font-weight: 600;
-    color: #3D3D3A;
+    color: var(--d3-ink-700);
   }
 
   .calendar-retry-btn {
@@ -796,15 +796,15 @@
     gap: 6px;
     height: 36px;
     padding: 0 16px;
-    border: 1px solid #E8E8E4;
+    border: 1px solid var(--d3-ink-200);
     border-radius: 10px;
-    background: #fff;
-    color: #111110;
+    background: var(--d3-ink-0);
+    color: var(--d3-ink-900);
     font-size: 13px;
     font-weight: 600;
     cursor: pointer;
 
-    &:hover { background: #F7F7F5; }
+    &:hover { background: var(--d3-ink-50); }
 
     i-tabler { width: 16px; height: 16px; }
   }
@@ -818,17 +818,17 @@
   gap: 6px;
   margin-bottom: 8px;
   padding-bottom: 8px;
-  border-bottom: 1px solid #F0F0EE;
+  border-bottom: 1px solid var(--d3-ink-100);
 
   .day-header {
     text-align: center;
     font-size: 12px;
     font-weight: 700;
-    color: #9E9E9A;
+    color: var(--d3-ink-500);
     padding: 4px;
 
     &--weekend {
-      color: #6B6B67;
+      color: var(--d3-ink-600);
     }
   }
 }
@@ -844,14 +844,14 @@
   min-height: 88px;
   min-width: 0;
   overflow: hidden;
-  border: 1px solid #EDEDEA;
+  border: 1px solid var(--d3-ink-150);
   border-radius: 12px;
   padding: 8px;
   position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
-  background: #fff;
+  background: var(--d3-ink-0);
   transition: border-color 0.15s, box-shadow 0.15s;
 
   &--empty {
@@ -860,33 +860,33 @@
   }
 
   &--available {
-    background: #fff;
+    background: var(--d3-ink-0);
 
     &:hover {
-      border-color: #D4D4CF;
+      border-color: var(--d3-stone-300);
       box-shadow: 0 2px 8px rgba(17, 17, 16, 0.06);
     }
   }
 
   &--weekend.day-cell--available {
-    background: #FAFAF8;
+    background: var(--d3-stone-50);
   }
 
   // `&.day-cell--…` (not `&--…`) so these beat the base `.day-number` / `.day-price` rules below.
   &.day-cell--unavailable {
     background: repeating-linear-gradient(
       135deg,
-      #F7F7F5 0,
-      #F7F7F5 6px,
-      #EFEFEC 6px,
-      #EFEFEC 7px
+      var(--d3-ink-50) 0,
+      var(--d3-ink-50) 6px,
+      var(--d3-ink-100) 6px,
+      var(--d3-ink-100) 7px
     );
-    border-color: #EDEDEA;
+    border-color: var(--d3-ink-150);
 
-    .day-number { color: #B5B5B0; }
+    .day-number { color: var(--d3-ink-450); }
 
     .day-price {
-      color: #B5B5B0;
+      color: var(--d3-ink-450);
       text-decoration: line-through;
 
       .price-riyal { opacity: 0.4; }
@@ -894,12 +894,12 @@
   }
 
   &.day-cell--today {
-    border-color: #111110;
-    box-shadow: inset 0 0 0 1px #111110;
+    border-color: var(--d3-ink-900);
+    box-shadow: inset 0 0 0 1px var(--d3-ink-900);
 
     .day-number {
-      background: #111110;
-      color: #fff;
+      background: var(--d3-ink-900);
+      color: var(--d3-ink-0);
     }
   }
 
@@ -916,14 +916,14 @@
     justify-content: center;
     font-size: 12px;
     font-weight: 700;
-    color: #6B6B67;
+    color: var(--d3-ink-600);
     line-height: 1;
   }
 
   .day-price {
     font-size: 15px;
     font-weight: 800;
-    color: #111110;
+    color: var(--d3-ink-900);
     display: flex;
     align-items: center;
     gap: 4px;
@@ -960,7 +960,7 @@
   gap: 8px 18px;
   margin-top: 10px;
   padding-top: 12px;
-  border-top: 1px solid #F0F0EE;
+  border-top: 1px solid var(--d3-ink-100);
 
   .legend-item {
     display: inline-flex;
@@ -968,22 +968,22 @@
     gap: 6px;
     font-size: 12px;
     font-weight: 600;
-    color: #6B6B67;
+    color: var(--d3-ink-600);
   }
 
   .legend-swatch {
     width: 14px;
     height: 14px;
     border-radius: 4px;
-    border: 1px solid #DADAD5;
-    background: #fff;
+    border: 1px solid var(--d3-ink-300);
+    background: var(--d3-ink-0);
 
     &--unavailable {
-      background: repeating-linear-gradient(135deg, #F7F7F5 0, #F7F7F5 3px, #E4E4E0 3px, #E4E4E0 4px);
+      background: repeating-linear-gradient(135deg, var(--d3-ink-50) 0, var(--d3-ink-50) 3px, var(--d3-neutral-200) 3px, var(--d3-neutral-200) 4px);
     }
 
     &--today {
-      border: 2px solid #111110;
+      border: 2px solid var(--d3-ink-900);
     }
   }
 }
@@ -1005,14 +1005,14 @@
   .notes-title {
     font-size: 13px;
     font-weight: 900;
-    color: #9E9E9A;
+    color: var(--d3-ink-500);
   }
 
   .notes-hint {
     padding: 4px 10px;
     border-radius: 999px;
-    background: #FEE2E2;
-    color: #DC2626;
+    background: var(--d3-red-100);
+    color: var(--d3-red-600);
     font-size: 11px;
     font-weight: 900;
   }
@@ -1024,16 +1024,16 @@
   align-items: flex-start;
   direction: rtl;
   min-height: 70px;
-  border: 1px solid #E8E8E4;
+  border: 1px solid var(--d3-ink-200);
   border-radius: 28px;
-  background: #FCFCFB;
+  background: var(--d3-ink-25);
   overflow: hidden;
   padding: 18px 22px;
   gap: 14px;
 
   i-tabler {
     margin: 0;
-    color: #C9C9C6;
+    color: var(--d3-ink-400);
     width: 18px;
     height: 18px;
     flex-shrink: 0;
@@ -1045,7 +1045,7 @@
     outline: none;
     resize: none;
     font-size: 13px;
-    color: #333;
+    color: var(--d3-ink-800);
     padding: 0;
     background: transparent;
     font-family: inherit;
@@ -1054,7 +1054,7 @@
     line-height: 1.8;
 
     &::placeholder {
-      color: #AFAFAC;
+      color: var(--d3-ink-450);
     }
   }
 }
@@ -1099,15 +1099,15 @@
   }
 
   .btn-approve {
-    background: #111110;
-    color: #fff;
+    background: var(--d3-ink-900);
+    color: var(--d3-ink-0);
     border: none;
   }
 
   .btn-reject {
-    background: #fff;
-    color: #F43F5E;
-    border: 1px solid #FFD6DE;
+    background: var(--d3-ink-0);
+    color: var(--d3-rose-500);
+    border: 1px solid var(--d3-rose-200);
   }
 }
 

@@ -41,6 +41,11 @@ export class ReviewTermsComponent implements OnInit {
   @Input() conditionsReadOnly = false;
   @Output() back = new EventEmitter<void>();
   @Output() approve = new EventEmitter<TermsReviewResponse>();
+  /** Decision already on record for this section (shown when read-only). */
+  @Input() sectionStatus: 'pending' | 'accepted' | 'rejected' = 'pending';
+  /** Title of the section after this one; null on the last section. */
+  @Input() nextTitleKey: string | null = null;
+  @Output() next = new EventEmitter<void>();
 
   private buildingService = inject(BuildingReviewService);
   private toastr = inject(ToastrService);
@@ -59,6 +64,14 @@ export class ReviewTermsComponent implements OnInit {
   generalRules: Rule[] = [];
   customRules: string[] = [];
   additionalConditions: AdminAdditionalCondition[] = [];
+
+  get currentDir(): 'rtl' | 'ltr' {
+    return this.translate.currentLang === 'en' ? 'ltr' : 'rtl';
+  }
+
+  get allowedRulesCount(): number {
+    return this.generalRules.filter(r => r.enabled).length;
+  }
 
   get checkInTime(): string {
     return formatTimeOfDay(this.rawCheckInTime, this.translate.currentLang) ?? '-';

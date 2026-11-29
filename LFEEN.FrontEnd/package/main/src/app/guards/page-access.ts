@@ -42,6 +42,8 @@ export const PAGE_ACCESS = {
   roles:            ROLES,
   settlements:      { sidebarKeys: ['settlements'], permissionPrefixes: ['settlements'] },
   demoAccounts:     { sidebarKeys: ['demo-accounts'], permissionPrefixes: ['demoaccounts'] },
+  // Systems, calendar health, channel links and channel issues — all behind ConnectivityPartners.View.
+  connectivityPartners: { sidebarKeys: ['connectivity-partners'], permissionPrefixes: ['connectivitypartners'] },
   esim:             { sidebarKeys: ['esim'], permissionPrefixes: ['esim'] },
   banRefunds:       { sidebarKeys: ['ban-refunds'], permissionPrefixes: ['banrefunds'] },
   accounts:         { sidebarKeys: ['accounts'], permissionPrefixes: ['accounts'] },

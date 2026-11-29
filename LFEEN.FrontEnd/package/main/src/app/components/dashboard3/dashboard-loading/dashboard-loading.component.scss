@@ -9,7 +9,7 @@
   justify-content: center;
   flex-direction: column;
   gap: 16px;
-  color: #050505;
+  color: var(--d3-zinc-950);
 }
 
 .logo-loader__mark {
@@ -25,7 +25,7 @@
   inset: 0;
   border-radius: 50%;
   border: 2px solid rgba(5, 5, 5, 0.08);
-  border-top-color: #050505;
+  border-top-color: var(--d3-zinc-950);
   animation: logoLoaderSpin 1s linear infinite;
 }
 
@@ -33,7 +33,7 @@
   inset: 14px;
   border-width: 1px;
   border-top-color: transparent;
-  border-right-color: #050505;
+  border-right-color: var(--d3-zinc-950);
   animation-duration: 1.55s;
   animation-direction: reverse;
   opacity: 0.65;
@@ -59,7 +59,7 @@
 }
 
 .logo-loader__node {
-  fill: #ffffff;
+  fill: var(--d3-ink-0);
   stroke: currentColor;
   stroke-width: 4.4;
   transform-box: fill-box;
@@ -72,7 +72,7 @@
 }
 
 .logo-loader__label {
-  color: #111827;
+  color: var(--d3-gray-900);
   font-family: Cairo, sans-serif;
   font-size: 14px;
   font-weight: 900;

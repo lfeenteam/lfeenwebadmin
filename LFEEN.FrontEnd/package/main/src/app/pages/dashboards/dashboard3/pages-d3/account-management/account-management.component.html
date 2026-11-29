@@ -1,103 +1,245 @@
-<div class="account-management-container">
+<div class="am">
 
-  <!-- Stats -->
-  <app-stats-row [stats]="stats"></app-stats-row>
-
-  <!-- Search + Filter header (account statuses only) -->
-  @if (!isProfileChangesTab) {
-    <app-account-header
-      [searchQuery]="searchQuery"
-      [activeTab]="accountTab"
-      [newestFirst]="newestFirst"
-      (searchQueryChange)="onSearchChange($event)"
-      (tabChange)="setActiveTab($event)"
-      (sortChange)="onSortChange($event)">
-    </app-account-header>
-  }
-
-  <!-- Tabs -->
-  <div class="border-bottom-gray m-b-24">
-    <app-account-tabs-bar
-      [activeTab]="activeTab"
-      [profileChangesCount]="profileChangesCount"
-      (tabChange)="setActiveTab($event)">
-    </app-account-tabs-bar>
-  </div>
-
-  <!-- Settings change requests (branding / commercial register) -->
-  @if (isProfileChangesTab) {
-    <app-profile-changes [embedded]="true" (countChange)="profileChangesCount = $event"></app-profile-changes>
-  }
-
-  <!-- Loading -->
-  @if (!isProfileChangesTab && isLoading) {
-    <app-dashboard-loading [rows]="6"></app-dashboard-loading>
-  }
-
-  <!-- Cards grid -->
-  @if (!isProfileChangesTab && !isLoading) {
-    <div class="row">
-      @for (account of filteredAccounts; track account.id) {
-        <div class="col-md-6 col-lg-4 m-b-8">
-          <app-account-card [account]="account" [compact]="activeTab === 'under_review'"></app-account-card>
-        </div>
-      }
-      @empty {
-        <div class="col-12">
-          @if (loadError) {
-            <app-dashboard-empty variant="error"
-              [titleKey]="loadForbidden ? 'd3.state.forbidden' : 'd3.state.loadError'" [descKey]="loadForbidden ? 'd3.state.forbiddenDesc' : 'd3.state.loadErrorDesc'"
-              actionKey="d3.state.retry" actionIcon="refresh" (action)="retryLoad()">
-            </app-dashboard-empty>
-          } @else if (searchQuery.trim()) {
-            <app-dashboard-empty variant="search"
-              titleKey="d3.emptyState.noResults.title"
-              descKey="d3.emptyState.noResults.desc"
-              actionKey="d3.emptyState.noResults.clear"
-              actionIcon="x"
-              (action)="onSearchChange('')">
-            </app-dashboard-empty>
-          } @else {
-            <app-dashboard-empty icon="users"
-              [titleKey]="emptyTitleKey"
-              [descKey]="emptyDescKey">
-            </app-dashboard-empty>
+  <!-- Header -->
+  <header class="am-head">
+    <div class="am-head-text">
+      <h1 class="am-title">{{ 'd3.accountManagement.title' | translate }}</h1>
+      <p class="am-sub">{{ 'd3.accountManagement.subtitle' | translate }}</p>
+    </div>
+    @if (!isProfileChangesTab) {
+      <div class="am-head-tools">
+        <label class="am-search">
+          <i-tabler name="search" class="icon-18"></i-tabler>
+          <input type="search" [value]="searchQuery" (input)="onSearchChange($any($event.target).value)"
+            [placeholder]="'d3.accountManagement.searchPlaceholder' | translate"
+            [attr.aria-label]="'d3.accountManagement.searchPlaceholder' | translate" />
+          @if (searchQuery) {
+            <button type="button" class="am-search-clear" (click)="onSearchChange('')" [attr.aria-label]="'d3.accountManagement.close' | translate">
+              <i-tabler name="x" class="icon-14"></i-tabler>
+            </button>
           }
+        </label>
+        <button type="button" class="am-sort" (click)="toggleSort()">
+          <i-tabler [name]="newestFirst ? 'sort-descending' : 'sort-ascending'" class="icon-16"></i-tabler>
+          {{ (newestFirst ? 'd3.accountManagement.filters.newest' : 'd3.accountManagement.filters.oldest') | translate }}
+        </button>
+      </div>
+    }
+  </header>
+
+  <!-- Summary: four numbers + status bar -->
+  <section class="am-summary">
+    <div class="am-stats">
+      <div class="am-stat" style="--i: 0">
+        <span class="am-stat-icon"><i-tabler name="users" class="icon-18"></i-tabler></span>
+        <div>
+          <span class="am-stat-label">{{ 'd3.accountManagement.stats.total' | translate }}</span>
+          <strong class="am-stat-value" [appCountUp]="summary ? summary.total : '—'"></strong>
+        </div>
+      </div>
+      <div class="am-stat" style="--i: 1">
+        <span class="am-stat-icon is-ok"><i-tabler name="circle-check" class="icon-18"></i-tabler></span>
+        <div>
+          <span class="am-stat-label">{{ 'd3.accountManagement.stats.active' | translate }}</span>
+          <strong class="am-stat-value" [appCountUp]="summary ? summary.active : '—'"></strong>
+          @if (summary) { <span class="am-stat-share">{{ share(summary.active) }}%</span> }
+        </div>
+      </div>
+      <div class="am-stat" style="--i: 2">
+        <span class="am-stat-icon is-warn"><i-tabler name="clock" class="icon-18"></i-tabler></span>
+        <div>
+          <span class="am-stat-label">{{ 'd3.accountManagement.stats.underReview' | translate }}</span>
+          <strong class="am-stat-value" [appCountUp]="summary ? summary.underReview : '—'"></strong>
+          @if (summary) { <span class="am-stat-share">{{ share(summary.underReview) }}%</span> }
+        </div>
+      </div>
+      <div class="am-stat" style="--i: 3">
+        <span class="am-stat-icon is-bad"><i-tabler name="circle-x" class="icon-18"></i-tabler></span>
+        <div>
+          <span class="am-stat-label">{{ 'd3.accountManagement.stats.rejected' | translate }}</span>
+          <strong class="am-stat-value" [appCountUp]="summary ? summary.rejected : '—'"></strong>
+          @if (summary) { <span class="am-stat-share">{{ share(summary.rejected) }}%</span> }
+        </div>
+      </div>
+    </div>
+
+    @if (summary && summary.total > 0) {
+      <div class="am-bar" role="img" [attr.aria-label]="'d3.accountManagement.stats.total' | translate">
+        @for (p of summaryParts; track p.key) {
+          @if (p.count > 0) {
+            <span class="am-bar-seg" [style.flex-grow]="p.count" [style.background]="p.color" [title]="(p.label | translate) + ': ' + p.count"></span>
+          }
+        }
+      </div>
+    }
+    @if (summary) {
+      <ul class="am-legend">
+        @for (p of summaryParts; track p.key; let i = $index) {
+          <li [class.is-zero]="p.count === 0" [style.--i]="i">
+            <i [style.background]="p.color"></i>
+            {{ p.label | translate }}
+            <b>{{ p.count }}</b>
+          </li>
+        }
+      </ul>
+    }
+  </section>
+
+  <!-- Board: tabs + view switch + content -->
+  <section class="am-board">
+    <div class="am-board-top">
+      <div class="am-tabs" role="tablist">
+        @for (t of pageTabs; track t.key; let i = $index) {
+          <button type="button" role="tab" class="am-tab" [style.--i]="i" [class.is-active]="activeTab === t.key"
+            [attr.aria-selected]="activeTab === t.key" (click)="setActiveTab(t.key)">
+            {{ t.label | translate }}
+            @if (tabCount(t.key) !== null) {
+              <span class="am-tab-count">{{ tabCount(t.key) }}</span>
+            }
+          </button>
+        }
+      </div>
+
+      @if (!isProfileChangesTab) {
+        <div class="am-views" role="group">
+          <button type="button" [class.is-active]="viewMode === 'cards'" (click)="viewMode = 'cards'"
+            [attr.aria-pressed]="viewMode === 'cards'" [title]="'d3.accountManagement.viewCards' | translate">
+            <i-tabler name="layout-grid" class="icon-16"></i-tabler>
+            <span>{{ 'd3.accountManagement.viewCards' | translate }}</span>
+          </button>
+          <button type="button" [class.is-active]="viewMode === 'table'" (click)="viewMode = 'table'"
+            [attr.aria-pressed]="viewMode === 'table'" [title]="'d3.accountManagement.viewTable' | translate">
+            <i-tabler name="list" class="icon-16"></i-tabler>
+            <span>{{ 'd3.accountManagement.viewTable' | translate }}</span>
+          </button>
         </div>
       }
     </div>
 
-    <!-- Pagination -->
-    @if (totalPages > 1) {
-      <div class="pagination-wrapper">
-        <span class="pagination-total">
-          {{ 'd3.accountManagement.pagination.total' | appPlural: totalCount }}
-        </span>
-        <div class="pagination-controls">
-          <button class="page-nav-btn" [attr.aria-label]="'common.pagination.previousPage' | translate"
-            [disabled]="currentPage === 1"
-            (click)="changePage(currentPage - 1)">
-            <i-tabler [name]="currentDir === 'rtl' ? 'chevron-right' : 'chevron-left'" class="icon-18"></i-tabler>
-          </button>
-          @for (item of visiblePages; track $index) {
-            @if (item === '...') {
-              <span class="page-ellipsis">...</span>
-            } @else {
-              <button class="page-number-btn"
-                [class.active]="currentPage === item"
-                (click)="changePage($any(item))">
-                {{ item }}
-              </button>
-            }
-          }
-          <button class="page-nav-btn" [attr.aria-label]="'common.pagination.nextPage' | translate"
-            [disabled]="currentPage === totalPages"
-            (click)="changePage(currentPage + 1)">
-            <i-tabler [name]="currentDir === 'rtl' ? 'chevron-left' : 'chevron-right'" class="icon-18"></i-tabler>
-          </button>
-        </div>
-      </div>
+    <!-- Settings change requests (branding / commercial register) -->
+    @if (isProfileChangesTab) {
+      <app-profile-changes [embedded]="true" (countChange)="profileChangesCount = $event"></app-profile-changes>
     }
-  }
+
+    @if (!isProfileChangesTab && isLoading) {
+      <app-dashboard-loading [rows]="6"></app-dashboard-loading>
+    }
+
+    @if (!isProfileChangesTab && !isLoading) {
+      @for (k of [activeTab + viewMode]; track k) {
+      <div class="am-content">
+      @if (filteredAccounts.length) {
+        @if (viewMode === 'cards') {
+          <div class="am-grid">
+            @for (account of filteredAccounts; track account.id; let i = $index) {
+              <app-account-card class="am-enter" [style.--i]="i" [account]="account" (open)="goToReview($event)"></app-account-card>
+            }
+          </div>
+        } @else {
+          <div class="am-table-wrap">
+            <table class="am-table">
+              <thead>
+                <tr>
+                  <th>{{ 'd3.accountManagement.colAccount' | translate }}</th>
+                  <th>{{ 'd3.accountManagement.accountType' | translate }}</th>
+                  <th>{{ 'd3.accountManagement.card.idFieldCompany' | translate }} / {{ 'd3.accountManagement.card.idFieldIndividual' | translate }}</th>
+                  <th>{{ 'd3.accountManagement.card.requestDate' | translate }}</th>
+                  <th>{{ 'd3.accountManagement.card.propertyCount' | translate }}</th>
+                  <th>{{ 'd3.accountManagement.colStatus' | translate }}</th>
+                  <th><span class="am-sr">{{ 'd3.accountManagement.openAccount' | translate }}</span></th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (account of filteredAccounts; track account.id; let i = $index) {
+                  <tr class="am-enter" [style.--i]="i" tabindex="0" (click)="goToReview(account)" (keydown.enter)="goToReview(account)">
+                    <td>
+                      <div class="am-who">
+                        @if (account.logoUrl) {
+                          <img class="am-avatar am-avatar--img" [src]="account.logoUrl" alt="" />
+                        } @else {
+                          <span class="am-avatar">{{ initials(account) }}</span>
+                        }
+                        <div class="am-who-text">
+                          <strong dir="auto">{{ account.name }}</strong>
+                          @if (account.tradeName) { <span>{{ account.tradeName }}</span> }
+                        </div>
+                      </div>
+                    </td>
+                    <td class="am-muted">{{ typeLabel(account) }}</td>
+                    <td><span class="am-mono" [class.is-empty]="idValue(account) === '—'" dir="ltr" [title]="idLabel(account)">{{ idValue(account) }}</span></td>
+                    <td class="am-muted">{{ account.joinDate || '—' }}</td>
+                    <td class="am-muted">{{ propertiesValue(account) }}</td>
+                    <td><span class="am-pill" [ngClass]="'is-' + tone(account)"><i></i>{{ statusLabel(account) }}</span></td>
+                    <td class="am-row-end">
+                      @if (canViewWallet) {
+                        <button type="button" class="am-row-btn" (click)="goToWallet(account, $event)"
+                          [attr.aria-label]="'d3.accountManagement.card.walletAction' | translate"
+                          [title]="'d3.accountManagement.card.walletAction' | translate">
+                          <i-tabler name="wallet" class="icon-16"></i-tabler>
+                        </button>
+                      }
+                      <span class="am-row-go"><i-tabler [name]="currentDir === 'rtl' ? 'chevron-left' : 'chevron-right'" class="icon-16"></i-tabler></span>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+      } @else {
+        @if (loadError) {
+          <app-dashboard-empty variant="error"
+            [titleKey]="loadForbidden ? 'd3.state.forbidden' : 'd3.state.loadError'" [descKey]="loadForbidden ? 'd3.state.forbiddenDesc' : 'd3.state.loadErrorDesc'"
+            actionKey="d3.state.retry" actionIcon="refresh" (action)="retryLoad()">
+          </app-dashboard-empty>
+        } @else if (searchQuery.trim()) {
+          <app-dashboard-empty variant="search"
+            titleKey="d3.emptyState.noResults.title"
+            descKey="d3.emptyState.noResults.desc"
+            actionKey="d3.emptyState.noResults.clear"
+            actionIcon="x"
+            (action)="onSearchChange('')">
+          </app-dashboard-empty>
+        } @else {
+          <app-dashboard-empty icon="users" [titleKey]="emptyTitleKey" [descKey]="emptyDescKey"></app-dashboard-empty>
+        }
+      }
+
+      </div>
+      }
+
+      <!-- Pagination -->
+      @if (totalPages > 1) {
+        <div class="pagination-wrapper">
+          <span class="pagination-total">
+            {{ 'd3.accountManagement.pagination.total' | appPlural: totalCount }}
+          </span>
+          <div class="pagination-controls">
+            <button class="page-nav-btn" [attr.aria-label]="'common.pagination.previousPage' | translate"
+              [disabled]="currentPage === 1"
+              (click)="changePage(currentPage - 1)">
+              <i-tabler [name]="currentDir === 'rtl' ? 'chevron-right' : 'chevron-left'" class="icon-18"></i-tabler>
+            </button>
+            @for (item of visiblePages; track $index) {
+              @if (item === '...') {
+                <span class="page-ellipsis">...</span>
+              } @else {
+                <button class="page-number-btn"
+                  [class.active]="currentPage === item"
+                  (click)="changePage($any(item))">
+                  {{ item }}
+                </button>
+              }
+            }
+            <button class="page-nav-btn" [attr.aria-label]="'common.pagination.nextPage' | translate"
+              [disabled]="currentPage === totalPages"
+              (click)="changePage(currentPage + 1)">
+              <i-tabler [name]="currentDir === 'rtl' ? 'chevron-left' : 'chevron-right'" class="icon-18"></i-tabler>
+            </button>
+          </div>
+        </div>
+      }
+    }
+  </section>
 
 </div>

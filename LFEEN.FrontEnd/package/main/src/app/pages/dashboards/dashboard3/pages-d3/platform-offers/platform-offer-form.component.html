@@ -5,7 +5,7 @@
       <div>
         <h1>
           {{
-            (id
+            (id !== undefined
               ? "d3.platformOffers.form.editTitle"
               : "d3.platformOffers.form.createTitle"
             ) | translate
@@ -17,6 +17,13 @@
   </header>
   @if (loading()) {
     <div class="state"><span class="spinner"></span></div>
+  } @else if (notFound()) {
+    <app-dashboard-empty variant="error" icon="discount-off"
+      titleKey="d3.platformOffers.notFoundTitle" descKey="d3.platformOffers.notFoundDesc">
+      <a class="secondary-btn" [routerLink]="listLink()">
+        {{ "d3.platformOffers.backToList" | translate }}
+      </a>
+    </app-dashboard-empty>
   } @else if (error()) {
     <div class="state error">
       <p>{{ error() }}</p>

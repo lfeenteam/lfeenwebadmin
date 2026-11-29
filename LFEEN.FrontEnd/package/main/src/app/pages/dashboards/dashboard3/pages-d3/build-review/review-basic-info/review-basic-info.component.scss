@@ -1,429 +1,286 @@
-.review-basic-info-container {
-    display: flex;
-    flex-direction: column;
-    gap: 20px;
-    font-family: 'Cairo', sans-serif;
+// Basic info review — layout is Tailwind in the template; these are the repeated pieces.
+// Site palette (ink, warm greys); calm hovers only.
+
+$ink: var(--d3-ink-900);
+$sub: var(--d3-ink-600);
+$faint: var(--d3-ink-500);
+$line: var(--d3-ink-200);
+$line-strong: var(--d3-ink-300);
+$canvas: var(--d3-ink-50);
+$ease: cubic-bezier(0.22, 1, 0.36, 1);
+
+:host {
+  display: block;
+  font-family: 'Cairo', sans-serif;
+
+  h3, p, b, small, span, button, textarea, label { font-family: 'Cairo', sans-serif; }
 }
 
-.info-card {
-    background: #FFFFFF;
-    border: 1px solid #E8E8E4;
-    border-radius: 28px;
-    padding: 20px 24px;
-    display: flex;
-    flex-direction: column;
-    gap: 16px;
+.bi-card {
+  padding: 18px;
+  border: 1px solid $line;
+  border-radius: 22px;
+  background: var(--d3-ink-0);
+  transition: border-color 0.3s ease;
+
+  &:hover { border-color: $line-strong; }
 }
 
-.card-header {
-    display: flex;
-    align-items: center;
-    justify-content: flex-start;
-    flex-wrap: wrap;
-    row-gap: 6px;
-    gap: 8px;
+.bi-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 14px;
 
-    .card-title { font-size: 15px; font-weight: 900; color: #111110; }
-
-    i-tabler {
-        width: 18px;
-        height: 18px;
-        color: #9E9E9A;
-        flex-shrink: 0;
-        ::ng-deep svg { width: 18px; height: 18px; }
-    }
-}
-
-.top-grid {
+  &__ic {
+    width: 36px;
+    height: 36px;
     display: grid;
-    grid-template-columns: repeat(2, 1fr);
-    gap: 20px;
-}
-
-// ---- Basic Data Card ----
-.data-grid {
-    display: grid;
-    grid-template-columns: repeat(2, 1fr);
-    gap: 16px;
-
-    .data-item {
-        display: flex;
-        flex-direction: column;
-        gap: 4px;
-        text-align: start;
-
-        .data-label { font-size: 11px; color: #9E9E9A; font-weight: 700; }
-        .data-value { font-size: 14px; font-weight: 900; color: #111110; }
-
-        .data-value.with-icon {
-            display: inline-flex;
-            align-items: center;
-            gap: 6px;
-        }
-
-        .data-value.view-types {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 6px;
-        }
-
-        .view-chip {
-            font-size: 12px;
-            font-weight: 800;
-            color: #6B6B67;
-            background: #F7F7F5;
-            border: 1px solid #E8E8E4;
-            border-radius: 10px;
-            padding: 4px 10px;
-            display: inline-flex;
-            align-items: center;
-            gap: 4px;
-        }
-    }
-}
-
-// ---- Control & Features Card ----
-.control-list {
-    display: flex;
-    flex-direction: column;
-    gap: 14px;
-}
-
-.control-item {
-    background: #FAFAFA;
-    border: 1px solid #F4F4F5;
-    border-radius: 22px;
-    padding: 14px 18px;
-    display: flex;
-    align-items: center;
-    gap: 12px;
-
-    .control-icon {
-        width: 40px;
-        height: 40px;
-        border-radius: 12px;
-        background: #FFFFFF;
-        border: 1px solid #E8E8E4;
-        color: #111110;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        flex-shrink: 0;
-
-        i-tabler { width: 20px; height: 20px; ::ng-deep svg { width: 20px; height: 20px; } }
-    }
-
-    .control-text {
-        display: flex;
-        flex-direction: column;
-        gap: 2px;
-        flex: 1;
-        text-align: start;
-        min-width: 0;
-
-        .control-item-title { font-size: 13px; font-weight: 900; color: #111110; }
-        .control-item-desc { font-size: 11px; color: #9E9E9A; }
-    }
-}
-
-.toggle-switch {
-    width: 38px;
-    height: 22px;
-    border-radius: 20px;
-    background: #E8E8E4;
-    display: inline-flex;
-    align-items: center;
-    padding: 2px;
+    place-items: center;
     flex-shrink: 0;
-    transition: background 0.2s;
+    box-sizing: border-box;
+    border: 1px solid $line;
+    border-radius: 11px;
+    background: $canvas;
+    color: $ink;
+  }
 
-    .toggle-knob {
-        width: 18px;
-        height: 18px;
-        border-radius: 50%;
-        background: #FFFFFF;
-        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.15);
-        transition: transform 0.2s;
-        margin-inline-start: 0;
-    }
-
-    &.on {
-        background: #111110;
-
-        .toggle-knob { margin-inline-start: 16px; }
-    }
+  &__title {
+    flex: 1;
+    margin: 0;
+    color: $ink;
+    font-size: 15px;
+    font-weight: 900;
+  }
 }
 
-// ---- Floors & Units Card ----
-.floors-total-badge {
-    font-size: 11px;
-    font-weight: 800;
-    color: #6B6B67;
-    background: #F7F7F5;
-    border: 1px solid #E8E8E4;
-    border-radius: 10px;
-    padding: 4px 12px;
-    white-space: nowrap;
-    margin-inline-start: auto;
+.bi-count {
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--d3-ink-100);
+  color: $sub;
+  font-size: 12px;
+  font-weight: 800;
+  white-space: nowrap;
 }
 
-.floors-table {
+// Label/value cells with hairlines between them (outer ones clipped by the grid).
+.bi-f {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  padding: 12px 14px;
+  box-shadow: 1px 0 0 $line, 0 1px 0 $line;
+
+  &__label { color: $faint; font-size: 12px; font-weight: 700; }
+  &__value { color: $ink; font-size: 14px; font-weight: 800; overflow-wrap: anywhere; }
+}
+
+.bi-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 10px;
+  border: 1px solid $line;
+  border-radius: 9px;
+  background: $canvas;
+  color: $ink;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.bi-am {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 38px;
+  padding: 0 12px;
+  border-width: 1px;
+  border-style: solid;
+  border-radius: 12px;
+  font-size: 13px;
+  font-weight: 700;
+  transition: transform 0.3s $ease, border-color 0.25s ease;
+
+  &:hover { transform: translateY(-2px); }
+}
+
+.bi-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  padding: 3px 11px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 800;
+  white-space: nowrap;
+
+  &::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+
+  &.is-ok   { color: var(--d3-green-600); background: var(--d3-green-50); border-color: var(--d3-green-200); }
+  &.is-mute { color: $sub;    background: var(--d3-ink-100); border-color: $line; }
+}
+
+.bi-next__arrow { transition: transform 0.3s $ease; }
+.bi-next:hover .bi-next__arrow { transform: translateX(var(--bi-nudge, -3px)); }
+:host-context([dir='ltr']) .bi-next { --bi-nudge: 3px; }
+
+.bi-stat {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid $line;
+  border-radius: 18px;
+  background: var(--d3-ink-0);
+  transition: transform 0.3s $ease, border-color 0.3s ease;
+
+  &:hover { transform: translateY(-2px); border-color: $line-strong; }
+}
+
+.bi-floor {
+  display: grid;
+  grid-template-columns: 46px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid $line;
+  border-radius: 14px;
+  background: var(--d3-ink-0);
+  transition: border-color 0.25s ease, background-color 0.25s ease;
+
+  &.is-on { border-color: $ink; background: $canvas; }
+}
+
+// A light line drawing of the building: white floors, warm-grey windows that turn ink on hover.
+@keyframes bi-build { from { opacity: 0; transform: scaleY(0); } to { opacity: 1; transform: none; } }
+@keyframes bi-win { from { opacity: 0; transform: scale(0.4); } to { opacity: 1; transform: none; } }
+
+.bi-tower {
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 0;
+  width: 100%;
+  overflow: hidden;
+  border: 1.5px solid $line-strong;
+  border-radius: 10px 10px 4px 4px;
+  background: var(--d3-ink-0);
+
+  &__roof {
+    width: 62%;
+    height: 10px;
+    border: 1.5px solid $line-strong;
+    border-bottom: 0;
+    border-radius: 8px 8px 0 0;
+    background: $canvas;
+  }
+
+  &__floor {
     display: flex;
-    flex-direction: column;
-
-    .floors-row {
-        display: grid;
-        grid-template-columns: 1fr 2fr 1fr;
-        align-items: center;
-        padding: 12px 18px;
-        text-align: start;
-
-        &:not(:last-child) { border-bottom: 1px solid #F0F0EC; }
-
-        span { font-size: 12px; color: #111110; min-width: 0; overflow-wrap: anywhere; }
-    }
-
-    .floors-header-row {
-        background: #F7F7F5;
-
-        span { font-size: 11px; font-weight: 800; color: #9E9E9A; }
-    }
-
-    .floor-number { font-weight: 900; }
-    .floor-units { font-weight: 700; color: #6B6B67; }
-}
-
-// ---- Amenities Card ----
-.amenities-grid {
-    display: grid;
-    grid-template-columns: repeat(5, 1fr);
-    gap: 12px;
-
-    .amenity-item {
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        gap: 8px;
-        text-align: center;
-        background: #F7F7F5;
-        border: 1px solid #E8E8E4;
-        border-radius: 16px;
-        padding: 14px 8px;
-
-        .amenity-icon {
-            width: 32px;
-            height: 32px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            color: #111110;
-            i-tabler { width: 20px; height: 20px; ::ng-deep svg { width: 20px; height: 20px; } }
-        }
-
-        .amenity-label { font-size: 10px; font-weight: 700; color: #6B6B67; line-height: 1.4; }
-
-        &--highlighted { border-color: #059669; }
-
-        .highlight-badge {
-            display: inline-flex;
-            align-items: center;
-            gap: 3px;
-            border-radius: 10px;
-            background: #ECFDF5;
-            color: #059669;
-            padding: 2px 6px;
-            font-size: 9px;
-            font-weight: 700;
-            line-height: 1.4;
-            i-tabler { width: 10px; height: 10px; flex-shrink: 0; ::ng-deep svg { width: 10px; height: 10px; } }
-        }
-    }
-}
-
-// ---- Notes ----
-.notes-section {
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-
-    .notes-header {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        .notes-title { font-size: 14px; font-weight: 900; color: #111110; }
-        .notes-required { font-size: 12px; color: #059669; font-weight: 700; }
-    }
-
-    .notes-textarea {
-        width: 100%;
-        border: 1px solid #E8E8E4;
-        background: #FCFCFB;
-        border-radius: 24px;
-        padding: 20px;
-        font-size: 14px;
-        font-family: inherit;
-        color: #111110;
-        resize: none;
-        outline: none;
-        text-align: start;
-
-        &::placeholder { color: #9E9E9A; }
-    }
-}
-
-// ---- Actions ----
-.action-buttons {
-    display: grid;
-    grid-template-columns: 1fr 200px;
-    gap: 16px;
-
-    .btn {
-        height: 60px;
-        border-radius: 20px;
-        border: none;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        gap: 12px;
-        font-size: 16px;
-        font-weight: 900;
-        cursor: pointer;
-        transition: all 0.2s;
-
-        i-tabler { width: 22px; height: 22px; ::ng-deep svg { width: 22px; height: 22px; stroke-width: 2.5; } }
-
-        &.btn-approve { background: #111110; color: #FFFFFF; &:hover { opacity: 0.9; } }
-        &.btn-reject { background: #FFFFFF; color: #DC2626; border: 1px solid #E8E8E4; &:hover { background: #FEF2F2; } }
-    }
-}
-
-// ════════════════════════════════════════
-// Tablet / Mobile
-// ════════════════════════════════════════
-@media (max-width: 900px) {
-  .top-grid {
-    grid-template-columns: 1fr;
-  }
-
-  .amenities-grid {
-    grid-template-columns: repeat(3, 1fr);
-  }
-}
-
-@media (max-width: 768px) {
-  .review-basic-info-container { gap: 16px; }
-
-  .info-card {
-    padding: 16px 18px;
-    border-radius: 22px;
-  }
-
-  .card-header {
-    .card-title { font-size: 14px; }
-  }
-
-  .floors-total-badge {
-    margin-inline-start: 0;
-    flex-basis: 100%;
-    width: fit-content;
-  }
-
-  .data-grid {
-    gap: 12px;
-    .data-item .data-value { font-size: 13px; overflow-wrap: anywhere; }
-  }
-
-  .control-item {
-    padding: 12px 14px;
-    gap: 10px;
-    border-radius: 18px;
-
-    .control-icon {
-      width: 34px;
-      height: 34px;
-      border-radius: 10px;
-      i-tabler { width: 17px; height: 17px; ::ng-deep svg { width: 17px; height: 17px; } }
-    }
-
-    .control-item-title { font-size: 12px; }
-    .control-item-desc { font-size: 10px; }
-  }
-
-  .floors-table .floors-row {
-    padding: 10px 14px;
-    grid-template-columns: 0.8fr 2fr 0.9fr;
-    column-gap: 6px;
-  }
-
-  .amenities-grid {
-    gap: 10px;
-
-    .amenity-item { padding: 12px 6px; }
-  }
-
-  .notes-section .notes-textarea {
-    padding: 16px;
-    border-radius: 18px;
-  }
-
-  .action-buttons {
-    grid-template-columns: 1fr 160px;
-    gap: 10px;
-
-    .btn { height: 52px; font-size: 15px; border-radius: 16px; }
-  }
-}
-
-@media (max-width: 576px) {
-  .data-grid {
-    grid-template-columns: 1fr;
-  }
-
-  .amenities-grid {
-    grid-template-columns: repeat(2, 1fr);
-  }
-
-  .action-buttons {
-    grid-template-columns: 1fr;
-    gap: 8px;
-
-    .btn-approve { order: 1; }
-    .btn-reject  { order: 2; }
-
-    .btn { height: 48px; font-size: 14px; border-radius: 14px; }
-  }
-}
-
-@media (max-width: 420px) {
-  .info-card {
-    padding: 14px;
-    border-radius: 18px;
-  }
-
-  .card-header {
+    flex-wrap: wrap;
+    justify-content: center;
     gap: 6px;
-    i-tabler { width: 16px; height: 16px; ::ng-deep svg { width: 16px; height: 16px; } }
-    .card-title { font-size: 13px; }
+    padding: 10px 8px;
+    transform-origin: bottom;
+    animation: bi-build 0.45s $ease both;
+    transition: background-color 0.25s ease;
+
+    & + & { border-bottom: 1px dashed $line; }
+
+    &.is-on { background: $canvas; }
+    &.is-on .bi-tower__win { background: $ink; }
   }
 
-  .floors-total-badge {
-    font-size: 10px;
-    padding: 4px 10px;
+  &__win {
+    width: 14px;
+    height: 18px;
+    border-radius: 4px 4px 2px 2px;
+    background: $line;
+    animation: bi-win 0.35s $ease both;
+    transition: background-color 0.25s ease;
   }
 
-  .floors-table .floors-row {
-    padding: 8px 10px;
-    grid-template-columns: 0.7fr 2fr 0.9fr;
+  &__ground {
+    width: 118%;
+    height: 6px;
+    margin-top: 4px;
+    border-radius: 999px;
+    background: var(--d3-ink-100);
+  }
+}
 
-    span { font-size: 11px; }
+.bi-tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 16px 10px 14px;
+  border: 1px solid $line;
+  border-radius: 16px;
+  background: var(--d3-ink-0);
+  color: $ink;
+  text-align: center;
+  transition: transform 0.3s $ease, border-color 0.25s ease, box-shadow 0.3s ease;
+
+  &:hover {
+    transform: translateY(-3px);
+    border-color: $line-strong;
+    box-shadow: 0 14px 26px -20px rgba(17, 17, 16, 0.35);
+
+    .bi-tile__ic { border-color: $ink; background: $ink; color: var(--d3-ink-0); }
   }
 
-  .amenities-grid {
-    .amenity-item {
-      padding: 10px 4px;
-
-      .amenity-icon { width: 26px; height: 26px; i-tabler { width: 16px; height: 16px; ::ng-deep svg { width: 16px; height: 16px; } } }
-      .amenity-label { font-size: 9px; }
-    }
+  &__ic {
+    width: 44px;
+    height: 44px;
+    display: grid;
+    place-items: center;
+    box-sizing: border-box;
+    border: 1px solid $line;
+    border-radius: 50%;
+    background: $canvas;
+    color: $ink;
+    transition: background-color 0.3s ease, color 0.3s ease, border-color 0.3s ease;
   }
+
+  &__badge {
+    position: absolute;
+    top: 8px;
+    inset-inline-end: 8px;
+    width: 22px;
+    height: 22px;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    background: var(--d3-green-600);
+    color: var(--d3-ink-0);
+  }
+
+  &.is-star {
+    border-color: var(--d3-green-200);
+    background: linear-gradient(180deg, var(--d3-green-50), var(--d3-ink-0) 70%);
+
+    .bi-tile__ic { border-color: var(--d3-green-200); background: var(--d3-ink-0); color: var(--d3-green-600); }
+  }
+}
+
+// Sized icons: centre them (icon-N classes force a taller line-height).
+i-tabler[class*='icon-'] {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1 !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [class*='tw-animate-'] { animation: none !important; }
+  .bi-am, .bi-next__arrow, .bi-stat, .bi-tile, .bi-tile__ic { transition: none; }
+  .bi-tower__floor, .bi-tower__win { animation: none; }
 }

@@ -43,7 +43,10 @@
                   <td>
                     <span class="code-cell d-inline-flex align-items-center gap-6">
                       <span class="code-text">{{ row.code.code }}</span>
-                      <button type="button" class="copy-btn" [attr.aria-label]="'common.copy' | translate" (click)="copyCode(row)">
+                      <button type="button" class="copy-btn"
+                              [attr.aria-label]="'d3.discountCodes.copyCode' | translate: { code: row.code.code }"
+                              [attr.title]="'d3.discountCodes.copyCode' | translate: { code: row.code.code }"
+                              (click)="copyCode(row)">
                         <i-tabler name="copy" class="icon-14"></i-tabler>
                       </button>
                     </span>

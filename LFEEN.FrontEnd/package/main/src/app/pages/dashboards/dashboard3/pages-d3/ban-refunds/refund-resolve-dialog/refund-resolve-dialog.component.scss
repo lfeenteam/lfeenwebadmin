@@ -1,8 +1,8 @@
 // Same layout as ban-listing-dialog, in green. Classes prefixed "rr-".
-$green: #00A63E;
-$text:  #0F172B;
-$muted: #62748E;
-$label: #90A1B9;
+$green: var(--d3-green-600);
+$text:  var(--d3-slate-900);
+$muted: var(--d3-slate-500);
+$label: var(--d3-slate-400);
 
 :host ::ng-deep .mat-mdc-dialog-container,
 :host ::ng-deep .mdc-dialog__surface {
@@ -15,7 +15,7 @@ $label: #90A1B9;
   width: min(480px, 95vw);
   box-sizing: border-box;
   padding: 32px;
-  background: #fff;
+  background: var(--d3-ink-0);
   font-family: 'Cairo', sans-serif;
 
   * { font-family: 'Cairo', sans-serif !important; }
@@ -36,7 +36,7 @@ $label: #90A1B9;
   height: 48px;
   border-radius: 16px;
   background: $green;
-  color: #fff;
+  color: var(--d3-ink-0);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -60,7 +60,7 @@ $label: #90A1B9;
   width: 40px;
   height: 40px;
   border-radius: 50%;
-  background: #F8FAFC;
+  background: var(--d3-slate-50);
   color: $label;
   display: inline-flex;
   align-items: center;
@@ -89,16 +89,16 @@ $label: #90A1B9;
   width: 100%;
   box-sizing: border-box;
   padding: 16px;
-  border: 1px solid #E2E8F0;
+  border: 1px solid var(--d3-slate-200);
   border-radius: 16px;
-  background: #F8FAFC;
+  background: var(--d3-slate-50);
   outline: none;
   resize: none;
   font-size: 14px;
   color: $text;
   line-height: 1.7;
 
-  &:focus { border-color: #9AA4B2; }
+  &:focus { border-color: var(--d3-gray-400); }
   &::placeholder { color: $label; }
 }
 
@@ -122,8 +122,8 @@ $label: #90A1B9;
   &:hover { filter: brightness(0.95); }
 }
 
-.rr-cancel  { background: #F1F5F9; color: #45556C; }
-.rr-confirm { background: $green; color: #fff; box-shadow: 0 10px 20px -6px rgba(0, 166, 62, 0.4); }
+.rr-cancel  { background: var(--d3-slate-100); color: var(--d3-slate-600); }
+.rr-confirm { background: $green; color: var(--d3-ink-0); box-shadow: 0 10px 20px -6px rgba(0, 166, 62, 0.4); }
 
 @media (max-width: 480px) {
   .rr { padding: 20px; }

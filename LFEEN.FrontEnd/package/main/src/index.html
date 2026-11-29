@@ -5,11 +5,24 @@
   <title>LFEEN</title>
   <base href="/">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- The app has its own light and dark mode: tells the browser not to apply its
+       automatic dark mode (which inverts images and backgrounds) on top of it. -->
+  <meta name="color-scheme" content="light dark">
   <link rel="icon" type="image/svg+xml" href="assets/images/logos/Group 4.svg">
   <link rel="preconnect" href="https://fonts.gstatic.com">
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700&family=Cairo:wght@300;400;500;600;700;800;900&family=IBM+Plex+Sans+Arabic:wght@300;400;500;600;700&display=swap"
     rel="stylesheet">
   <link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet">
+  <!-- Apply light/dark before the app loads so a dark-mode page never flashes white.
+       Same key and rules as ThemeService (src/app/services/theme.service.ts). -->
+  <script>
+    (function () {
+      var pref = 'system';
+      try { pref = localStorage.getItem('lfeen_theme') || 'system'; } catch (e) {}
+      var dark = pref === 'dark' || (pref !== 'light' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+      document.documentElement.classList.add(dark ? 'dark-theme' : 'light-theme');
+    })();
+  </script>
 </head>
 <body class="mat-typography">
   <app-root></app-root>

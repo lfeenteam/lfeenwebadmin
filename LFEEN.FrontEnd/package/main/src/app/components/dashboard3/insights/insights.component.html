@@ -3,51 +3,74 @@
   <!-- ───────────── Needs a CEO decision (backend insights) ───────────── -->
   @if (showDecisions) {
     <section class="d3-surface d3-insights-card d3-decisions-card" [attr.aria-busy]="insights.loading()">
-      <header class="d3-surface-head">
+      <header class="d3-decisions-head">
         <h3 class="d3-surface-title">
           <span class="d3-head-icon d3-mh is-accent"><app-d3-icon [name]="heads.decisions.icon"></app-d3-icon></span>
-          {{ heads.decisions.title | translate }}
+          <span>
+            {{ heads.decisions.title | translate }}
+            @if (decisions().length) {
+              <span class="d3-surface-sub d-block">{{ 'd3.insights.openItems' | appPlural: decisions().length }}</span>
+            }
+          </span>
         </h3>
+
         @if (decisions().length) {
-          <div class="d3-decision-counts">
-            @if (decisionCounts().urgent) {
-              <span class="d3-count-chip type-urgent">{{ decisionCounts().urgent }} · {{ 'd3.insights.severityCritical' | translate }}</span>
-            }
-            @if (decisionCounts().warning) {
-              <span class="d3-count-chip type-warning">{{ decisionCounts().warning }} · {{ 'd3.insights.severityWarning' | translate }}</span>
-            }
-            @if (decisionCounts().success) {
-              <span class="d3-count-chip type-success">{{ decisionCounts().success }} · {{ 'd3.insights.severityOpportunity' | translate }}</span>
+          <div class="d3-decisions-tools">
+            <!-- Severity filters: each also carries its word and count (never colour alone). -->
+            <div class="d3-filter-group" role="group" [attr.aria-label]="'d3.insights.filterBySeverity' | translate">
+              @for (f of filters(); track f.type) {
+                <button type="button" class="d3-filter-chip" [ngClass]="'type-' + f.type"
+                        [attr.aria-pressed]="severityFilter() === f.type" (click)="setFilter(f.type)">
+                  <span class="d3-filter-dot" aria-hidden="true"></span>
+                  <span>{{ f.labelKey | translate }}</span>
+                  <b dir="ltr">{{ f.count }}</b>
+                </button>
+              }
+            </div>
+
+            @if (pageCount() > 1) {
+              <div class="d3-pager">
+                <button type="button" class="d3-pager-btn" [disabled]="currentPage() === 0"
+                        [attr.aria-label]="'d3.insights.prevPage' | translate" (click)="goToPage(currentPage() - 1)">
+                  <app-d3-icon [name]="isRtl ? 'chevron-right' : 'chevron-left'"></app-d3-icon>
+                </button>
+                <span class="d3-pager-label" dir="ltr" aria-live="polite">{{ currentPage() + 1 }} / {{ pageCount() }}</span>
+                <button type="button" class="d3-pager-btn" [disabled]="currentPage() >= pageCount() - 1"
+                        [attr.aria-label]="'d3.insights.nextPage' | translate" (click)="goToPage(currentPage() + 1)">
+                  <app-d3-icon [name]="isRtl ? 'chevron-left' : 'chevron-right'"></app-d3-icon>
+                </button>
+              </div>
             }
           </div>
         }
       </header>
 
-      <div class="d3-decisions-list">
+      <div class="d3-decisions-grid">
         @if (insights.error() && !insights.data()) {
-          <div class="d3-panel-error" role="alert">
+          <div class="d3-panel-error d3-grid-full" role="alert">
             <span>{{ 'd3.state.loadError' | translate }}</span>
             <button type="button" class="d3-retry-btn" (click)="insights.reload()">{{ 'd3.state.retry' | translate }}</button>
           </div>
         } @else if (insights.initialLoading()) {
           @for (i of skeletons; track i) {
-            <div class="d3-skeleton d3-row-skeleton"></div>
+            <div class="d3-skeleton d3-decision-skeleton"></div>
           }
         } @else if (decisions().length === 0) {
-          <div class="d3-all-clear">
+          <div class="d3-all-clear d3-grid-full">
             <span class="d3-all-clear-icon"><app-d3-icon name="check-all"></app-d3-icon></span>
             <span>{{ 'd3.insights.noDecisions' | translate }}</span>
           </div>
         }
 
-        <!-- Severity is a start-side rail + a glyph on the title line + its word (never colour alone). -->
-        @for (item of shownDecisions(); track item.key; let i = $index) {
-          <article class="d3-decision-item" [ngClass]="'type-' + item.type" [style.--d3-i]="i">
-            <div class="d3-decision-title">
-              <app-d3-icon [name]="item.icon" class="d3-decision-glyph"></app-d3-icon>
-              <span class="d3-decision-name">{{ item.title }}</span>
+        <!-- One card per insight, same layout for all: severity, title, description, action.
+             Cards of a new page / filter are new elements, so they rise in one after another. -->
+        @for (item of pagedDecisions(); track item.key; let i = $index) {
+          <article class="d3-decision-card" [ngClass]="'type-' + item.type" [style.--d3-i]="i">
+            <div class="d3-decision-top">
+              <span class="d3-decision-glyph"><app-d3-icon [name]="item.icon"></app-d3-icon></span>
               <span class="d3-decision-severity">{{ item.severityLabel | translate }}</span>
             </div>
+            <h4 class="d3-decision-name">{{ item.title }}</h4>
             <p class="d3-decision-desc">{{ item.description }}</p>
             @if (item.actionPath) {
               <button type="button" class="d3-decision-action" (click)="open(item.actionPath)">
@@ -59,14 +82,13 @@
         }
       </div>
 
-      @if (hiddenDecisions() > 0) {
-        <button type="button" class="d3-decisions-more" [attr.aria-expanded]="decisionsExpanded()"
-                (click)="decisionsExpanded.set(!decisionsExpanded())">
-          {{ decisionsExpanded()
-              ? ('d3.insights.showLess' | translate)
-              : ('d3.insights.showAll' | translate: { count: decisions().length }) }}
-          <app-d3-icon [name]="decisionsExpanded() ? 'chevron-up' : 'chevron-down'" class="d3-decisions-more-icon"></app-d3-icon>
-        </button>
+      @if (pageCount() > 1) {
+        <div class="d3-pager-dots">
+          @for (p of pageDots(); track p) {
+            <button type="button" class="d3-pager-dot" [attr.aria-pressed]="currentPage() === p"
+                    [attr.aria-label]="'d3.insights.pageN' | translate: { n: p + 1 }" (click)="goToPage(p)"></button>
+          }
+        </div>
       }
     </section>
   }

@@ -31,133 +31,214 @@
 .type-neutral { --sev: var(--d3-text-3); --sev-soft: var(--d3-surface-hover); }
 
 // ───────────────────────── Decisions ─────────────────────────
-.d3-decision-counts {
+// Full-width card: header (title + filters + pager), then a grid of equal cards.
+.d3-decisions-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--d3-space-3) var(--d3-space-4);
+  margin-bottom: var(--d3-space-5);
+}
+
+.d3-decisions-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--d3-space-3);
+}
+
+.d3-filter-group {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
 }
 
-// Header summary: plain counts with a severity dot — no row of pastel pills.
-.d3-count-chip {
+.d3-filter-chip {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 0;
+  min-height: 36px;
+  padding: 0 12px;
+  border: 1px solid var(--d3-border);
+  border-radius: var(--d3-radius-pill);
+  background: var(--d3-surface);
   color: var(--d3-text-2);
+  font: inherit;
   font-size: var(--d3-fs-xs);
   font-weight: 700;
+  cursor: pointer;
+  transition: background-color var(--d3-dur-fast) ease, border-color var(--d3-dur-fast) ease, color var(--d3-dur-fast) ease;
 
-  &::before {
-    content: "";
-    width: 7px;
-    height: 7px;
-    border-radius: 50%;
-    background: var(--sev);
-  }
+  &.type-all { --sev: var(--d3-navy-900); --sev-soft: var(--d3-surface-muted); }
+
+  b { font-weight: 800; color: var(--d3-text); }
+  &:hover { border-color: var(--d3-border-strong); }
+  &[aria-pressed='true'] { background: var(--sev-soft); border-color: var(--sev); color: var(--d3-text); }
+  &:focus-visible { outline: none; box-shadow: var(--d3-focus-ring); }
 }
 
-.d3-decision-counts { gap: var(--d3-space-3); }
+.d3-filter-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--sev);
+}
 
-.d3-decisions-list {
+.d3-pager {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding-inline-start: var(--d3-space-3);
+  border-inline-start: 1px solid var(--d3-border);
+}
+
+.d3-pager-btn {
+  --d3-icon-size: 16px;
+  width: 36px;
+  height: 36px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--d3-border);
+  border-radius: var(--d3-radius-md);
+  background: var(--d3-surface);
+  color: var(--d3-text);
+  cursor: pointer;
+  transition: background-color var(--d3-dur-fast) ease, border-color var(--d3-dur-fast) ease;
+
+  &:hover:not(:disabled) { background: var(--d3-surface-muted); border-color: var(--d3-border-strong); }
+  &:disabled { opacity: .4; cursor: default; }
+  &:focus-visible { outline: none; box-shadow: var(--d3-focus-ring); }
+}
+
+.d3-pager-label {
+  min-width: 44px;
+  text-align: center;
+  font-size: var(--d3-fs-sm);
+  font-weight: 700;
+  color: var(--d3-text-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.d3-decisions-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--d3-space-4);
+
+  @media (max-width: 1279px) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  @media (max-width: 575px) { grid-template-columns: minmax(0, 1fr); }
+}
+
+.d3-grid-full { grid-column: 1 / -1; }
+
+.d3-decision-skeleton {
+  height: 220px;
+  border-radius: var(--d3-radius-lg);
+}
+
+// Every card has the same parts in the same place; the action sits on the bottom edge,
+// so a row of cards lines up whatever the text length.
+.d3-decision-card {
+  position: relative;
   display: flex;
   flex-direction: column;
-}
+  gap: 10px;
+  min-width: 0;
+  padding: var(--d3-space-5);
+  border: 1px solid var(--d3-border);
+  border-radius: var(--d3-radius-lg);
+  background: var(--d3-surface);
+  overflow: hidden;
+  animation: d3-card-in var(--d3-dur-enter) var(--d3-ease-out) backwards;
+  animation-delay: calc(var(--d3-i, 0) * 80ms);
+  transition: transform var(--d3-dur-card) var(--d3-ease-out), box-shadow var(--d3-dur-card) var(--d3-ease-out), border-color var(--d3-dur-card) ease;
 
-// One row per insight. Severity: a 3px rail on the start edge, a glyph on the title
-// line and its word — every element of the row sits on one text column.
-.d3-decision-item {
-  position: relative;
-  padding: 14px 0 14px 0;
-  padding-inline-start: var(--d3-space-4);
-
+  // Severity accent along the top edge.
   &::before {
     content: "";
     position: absolute;
-    inset-inline-start: 0;
-    top: 16px;
-    bottom: 16px;
-    width: 3px;
-    border-radius: 3px;
+    inset: 0 0 auto;
+    height: 3px;
     background: var(--sev);
   }
 
-  & + & { border-top: 1px solid var(--d3-border); }
+  @media (hover: hover) {
+    &:hover {
+      transform: translateY(-3px);
+      border-color: var(--d3-border-strong);
+      box-shadow: 0 18px 44px rgba(15, 23, 42, 0.08);
+
+      .d3-decision-glyph { transform: scale(1.08) rotate(-4deg); }
+    }
+  }
 }
 
-.d3-decision-title {
+.d3-decision-top {
   display: flex;
   align-items: center;
   gap: var(--d3-space-2);
-  min-width: 0;
-  font-size: var(--d3-fs-md);
-  font-weight: 700;
-  color: var(--d3-text);
-  line-height: 22px;
 }
 
-// Glyph sized to the title line and centred on it.
 .d3-decision-glyph {
-  --d3-icon-size: 18px;
+  --d3-icon-size: 19px;
   --d3-icon-fill: .18;
+  width: 38px;
+  height: 38px;
   flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 12px;
+  background: var(--sev-soft);
   color: var(--sev);
+  transition: transform var(--d3-dur-icon) var(--d3-ease-out);
 }
-
-.d3-decision-name { flex: 1; min-width: 0; }
 
 .d3-decision-severity {
-  flex: none;
+  padding: 2px 10px;
+  border-radius: var(--d3-radius-pill);
+  background: var(--sev-soft);
   color: var(--sev);
-  font-size: 11px;
+  font-size: var(--d3-fs-xs);
   font-weight: 800;
 }
 
-.d3-decision-desc {
+// Title and description keep fixed line counts so cards in a row stay aligned.
+.d3-decision-name {
   margin: 4px 0 0;
+  font-size: var(--d3-fs-md);
+  font-weight: 800;
+  line-height: 1.6;
+  color: var(--d3-text);
+  min-height: calc(2 * 1.6em);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.d3-decision-desc {
+  margin: 0;
   font-size: var(--d3-fs-sm);
   color: var(--d3-text-2);
-  line-height: 1.65;
+  line-height: 1.7;
+  min-height: calc(3 * 1.7em);
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
 }
 
-// "View details": a text link aligned with the title and description.
+// Full-width action button pinned to the bottom of the card.
 .d3-decision-action {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  margin-top: 8px;
-  padding: 2px 0;
-  border: 0;
-  background: transparent;
-  color: var(--d3-text);
-  font: inherit;
-  font-size: var(--d3-fs-sm);
-  font-weight: 700;
-  cursor: pointer;
-  text-decoration: underline;
-  text-decoration-color: transparent;
-  text-underline-offset: 4px;
-  transition: text-decoration-color var(--d3-dur-fast) ease;
-
-  &:hover {
-    text-decoration-color: currentColor;
-
-    .d3-decision-action-icon { transform: translateX(calc(2px * var(--d3-flip, 1))); }
-  }
-
-  &:focus-visible { outline: none; box-shadow: var(--d3-focus-ring); border-radius: 4px; }
-
-  :host-context([dir="rtl"]) & { --d3-flip: -1; }
-}
-
-// "Show all (n)" / "Show less": expands the list in place, no inner scroll.
-.d3-decisions-more {
   margin-top: auto;
-  display: inline-flex;
+  display: flex;
   align-items: center;
   justify-content: center;
   gap: 6px;
   width: 100%;
-  padding: 10px;
+  min-height: 42px;
   border: 1px solid var(--d3-border);
   border-radius: var(--d3-radius-md);
   background: var(--d3-surface);
@@ -166,18 +247,76 @@
   font-size: var(--d3-fs-sm);
   font-weight: 700;
   cursor: pointer;
-  transition: background-color var(--d3-dur-fast) ease, border-color var(--d3-dur-fast) ease;
+  transition: background-color var(--d3-dur-base) var(--d3-ease), color var(--d3-dur-base) var(--d3-ease), border-color var(--d3-dur-base) var(--d3-ease);
 
-  &:hover { background: var(--d3-surface-muted); border-color: var(--d3-border-strong); }
+  &:hover {
+    background: var(--d3-navy-900);
+    border-color: var(--d3-navy-900);
+    color: var(--d3-ink-0);
+
+    .d3-decision-action-icon { transform: translateX(calc(3px * var(--d3-flip, 1))); }
+  }
+
   &:focus-visible { outline: none; box-shadow: var(--d3-focus-ring); }
+
+  :host-context([dir="rtl"]) & { --d3-flip: -1; }
 }
-
-.d3-decisions-more-icon { --d3-icon-size: 16px; }
-
 
 .d3-decision-action-icon {
   --d3-icon-size: 14px;
   transition: transform var(--d3-dur-base) var(--d3-ease);
+}
+
+.d3-pager-dots {
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+  margin-top: var(--d3-space-4);
+}
+
+.d3-pager-dot {
+  width: 8px;
+  height: 8px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: var(--d3-border-strong);
+  cursor: pointer;
+  transition: width var(--d3-dur-card) var(--d3-ease-out), background-color var(--d3-dur-card) ease;
+
+  &[aria-pressed='true'] { width: 24px; background: var(--d3-navy-900); }
+  &:focus-visible { outline: none; box-shadow: var(--d3-focus-ring); }
+}
+
+// Critical only: a soft ring keeps pulsing out of the icon, so the one thing that needs
+// action now stands out. Warnings and opportunities stay still.
+.d3-decision-card.type-urgent .d3-decision-glyph {
+  position: relative;
+
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    border: 2px solid var(--sev);
+    opacity: 0;
+    animation: d3-urgent-ring 2.4s var(--d3-ease-out) 1.2s infinite;
+    pointer-events: none;
+  }
+}
+
+@keyframes d3-card-in {
+  from { opacity: 0; transform: translateY(14px); }
+}
+
+@keyframes d3-urgent-ring {
+  0% { opacity: .55; transform: scale(1); }
+  70%, 100% { opacity: 0; transform: scale(1.45); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .d3-decision-card,
+  .d3-decision-card.type-urgent .d3-decision-glyph::after { animation: none; }
 }
 
 .d3-all-clear {
@@ -424,7 +563,7 @@
   overflow: hidden;
 }
 
-.d3-city-bar { background: #94A3B8; }
+.d3-city-bar { background: var(--d3-slate-400); }
 
 .d3-city-meta {
   font-size: var(--d3-fs-xs);

@@ -48,6 +48,7 @@ import {
   discountValueMaxValidator,
   exclusionRowValidator,
   happyHourWindow,
+  isOfferId,
   offerCodeValidator,
   offerFormValidator,
   timeValidator,
@@ -56,6 +57,7 @@ import {
 import { maxValueValidator, wholeNumberValidator } from '../../utils/number-validators';
 import { AppPluralPipe } from 'src/app/pipes/app-plural.pipe';
 import { FieldErrorDirective } from '../../directives/field-error.directive';
+import { DashboardEmptyComponent } from 'src/app/components/dashboard3/dashboard-empty/dashboard-empty.component';
 
 /** A whole number from 0 to `max` (the API binds these fields as int). */
 const wholeCount = (max: number) => [Validators.min(0), maxValueValidator(max), wholeNumberValidator];
@@ -73,7 +75,8 @@ const wholeCount = (max: number) => [Validators.min(0), maxValueValidator(max), 
     SingleDateCalendarComponent,
     TimeSelectComponent,
     AppPluralPipe,
-    FieldErrorDirective
+    FieldErrorDirective,
+    DashboardEmptyComponent
   ],
   templateUrl: './platform-offer-form.component.html',
   styleUrl: './platform-offers.component.scss',
@@ -99,6 +102,8 @@ export class PlatformOfferFormComponent implements OnInit {
   loading = signal(false);
   saving = signal(false);
   error = signal('');
+  /** BUG-2991: /:id/edit for an id that is not an offer (bad id, or the server answered 404). */
+  notFound = signal(false);
   open = signal(new Set(['basics']));
   banner?: File;
   preview = signal('');
@@ -252,9 +257,15 @@ export class PlatformOfferFormComponent implements OnInit {
         // A newer id cancels the request of the previous one, so a late answer
         // for the old offer never fills the form of the new one.
         switchMap((id) => {
-          if (!id) return EMPTY;
-          this.loading.set(true);
+          if (id === undefined) return EMPTY; // /create
           this.error.set('');
+          this.notFound.set(false);
+          // BUG-2991: a non-numeric id (e.g. a GUID) can't be an offer — don't ask for "NaN".
+          if (!isOfferId(id)) {
+            this.notFound.set(true);
+            return EMPTY;
+          }
+          this.loading.set(true);
           return this.service.get(id).pipe(
             tap({
               next: (d) => {
@@ -262,6 +273,11 @@ export class PlatformOfferFormComponent implements OnInit {
                 this.loading.set(false);
               },
               error: (e) => {
+                if (e?.status === 404) {
+                  this.notFound.set(true);
+                  this.loading.set(false);
+                  return;
+                }
                 this.error.set(
                   extractApiErrorMessage(
                     e,
@@ -284,6 +300,7 @@ export class PlatformOfferFormComponent implements OnInit {
     this.id = id;
     this.loading.set(false);
     this.error.set('');
+    this.notFound.set(false);
     this.submitted = false;
     this.banner = undefined;
     this.preview.set('');
@@ -715,15 +732,15 @@ export class PlatformOfferFormComponent implements OnInit {
     const id = this.id;
     const value = this.form.getRawValue() as unknown as OfferFormValue;
     const onDone = (newId?: number) => {
-      this.saving.set(false);
       this.toast.success(this.tr.instant('d3.platformOffers.saved'));
-      this.router.navigate([
-        '/',
-        this.lang(),
-        'd3',
-        'platform-offers',
-        id || newId,
-      ]);
+      // BUG-2601: the button stays locked on "Saving…" until the page is left — enabling it
+      // before the (async) navigation lands would let one more click create a duplicate offer.
+      const savedId = id || (typeof newId === 'number' && newId > 0 ? newId : undefined);
+      const target = savedId ? [...this.listLink(), savedId] : this.listLink();
+      this.router.navigate(target).then(
+        (ok) => !ok && this.saving.set(false),
+        () => this.saving.set(false),
+      );
     };
     const onErr = (e: unknown) => {
       this.saving.set(false);

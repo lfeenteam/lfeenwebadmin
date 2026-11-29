@@ -19,14 +19,14 @@
   overflow: hidden;
   isolation: isolate;
   border-radius: 24px;
-  border: 1px solid #EDEDE9 !important;
-  background: #fff;
+  border: 1px solid var(--d3-ink-150) !important;
+  background: var(--d3-ink-0);
   box-shadow: 0 1px 2px rgba(17, 17, 16, 0.04), 0 8px 24px -18px rgba(17, 17, 16, 0.25);
   transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.35s ease, border-color 0.35s ease;
 
   &:hover {
     transform: translateY(-4px);
-    border-color: #DCDCD6 !important;
+    border-color: var(--d3-ink-300) !important;
     box-shadow: 0 18px 36px -22px rgba(17, 17, 16, 0.35);
 
     .stat-icon-wrapper { transform: scale(1.06); }
@@ -37,7 +37,7 @@
     height: 54px;
     border-radius: 16px;
     flex-shrink: 0;
-    border: 1px solid rgba(0, 0, 0, 0.04);
+    border: 1px solid color-mix(in srgb, var(--d3-ink-900) 4%, transparent);
     transition: transform 0.4s cubic-bezier(0.22, 1, 0.36, 1);
     animation: statIconPop 0.6s cubic-bezier(0.22, 1, 0.36, 1) both;
     animation-delay: calc(0.1s + var(--i, 0) * 0.07s);
@@ -52,7 +52,7 @@
     font-weight: 700;
     font-size: 12px;
     line-height: 18px;
-    color: #6B6B67;
+    color: var(--d3-ink-600);
     text-align: start;
   }
 
@@ -114,13 +114,13 @@
   }
 }
 
-.bg-light-primary { background-color: #eff6ff; }
-.text-primary { color: #3b82f6; }
-.bg-light-accent { background-color: #f8fafc; }
-.text-accent { color: #64748b; }
-.bg-light-success { background-color: #f0fdf4; }
-.text-success { color: #16a34a; }
-.bg-light-warning { background-color: #fffbeb; }
-.text-warning { color: #d97706; }
-.bg-light-danger { background-color: #fef2f2 !important; }
-.text-danger { color: #ef4444 !important; }
+.bg-light-primary { background-color: var(--d3-blue-50); }
+.text-primary { color: var(--d3-blue-500); }
+.bg-light-accent { background-color: var(--d3-slate-50); }
+.text-accent { color: var(--d3-slate-500); }
+.bg-light-success { background-color: var(--d3-green-50); }
+.text-success { color: var(--d3-green-600); }
+.bg-light-warning { background-color: var(--d3-amber-50); }
+.text-warning { color: var(--d3-amber-600); }
+.bg-light-danger { background-color: var(--d3-red-50) !important; }
+.text-danger { color: var(--d3-red-500) !important; }

@@ -8,13 +8,13 @@
     font-size: 12px;
     line-height: 16px;
     text-align: start;
-    color: #6B6B67;
+    color: var(--d3-ink-600);
   }
 
   .header-card {
     border-radius: 20px;
-    background-color: #FCFCFB;
-    border: 1px solid #E8E8E4;
+    background-color: var(--d3-ink-25);
+    border: 1px solid var(--d3-ink-200);
 
     .header-content {
       display: flex;
@@ -45,18 +45,18 @@
     .dept-icon-wrapper {
       width: 56px;
       height: 56px;
-      background-color: #FFFFFF;
-      border: 1px solid #E8E8E4 !important;
+      background-color: var(--d3-ink-0);
+      border: 1px solid var(--d3-ink-200) !important;
       border-radius: 16px !important;
       flex: 0 0 56px;
     }
   }
 
   .add-group-btn {
-    --mdc-filled-button-container-color: #111110;
-    --mdc-filled-button-label-text-color: #fff;
-    background-color: #111110 !important;
-    color: #fff !important;
+    --mdc-filled-button-container-color: var(--d3-ink-900);
+    --mdc-filled-button-label-text-color: var(--d3-ink-0);
+    background-color: var(--d3-ink-900) !important;
+    color: var(--d3-ink-0) !important;
     height: 48px;
     border-radius: 14px !important;
     padding: 0 20px;
@@ -67,16 +67,16 @@
     flex: 0 0 auto;
 
     ::ng-deep .mdc-button__label {
-      color: #fff !important;
+      color: var(--d3-ink-0) !important;
     }
 
     &:hover {
-      background-color: #2b2b28 !important;
+      background-color: var(--d3-ink-800) !important;
     }
   }
 
   .table-card {
-    border: 1px solid #E8E8E4 !important;
+    border: 1px solid var(--d3-ink-200) !important;
     border-radius: 24px !important;
     overflow: hidden;
   }
@@ -88,8 +88,8 @@
     tbody td .f-s-14 { font-size: 13px !important; }
 
     thead {
-      background-color: #FCFCFB;
-      border-bottom: 1px solid #E8E8E4;
+      background-color: var(--d3-ink-25);
+      border-bottom: 1px solid var(--d3-ink-200);
 
       th {
         font-weight: 900;
@@ -99,7 +99,7 @@
         text-align: start;
         vertical-align: middle;
         text-transform: uppercase;
-        color: #9E9E9A;
+        color: var(--d3-ink-500);
         padding: 24px;
       }
     }
@@ -109,10 +109,10 @@
     }
 
     tr {
-      border-bottom: 1px solid #f1f5f9;
+      border-bottom: 1px solid var(--d3-slate-100);
 
       &:last-child {
-        border-bottom: 1px solid #E8E8E4;
+        border-bottom: 1px solid var(--d3-ink-200);
       }
     }
   }
@@ -123,7 +123,7 @@
     line-height: 16px;
     text-align: start;
     vertical-align: middle;
-    color: #6B6B67;
+    color: var(--d3-ink-600);
     display: inline-block;
   }
 
@@ -131,7 +131,7 @@
     width: 36px;
     height: 36px;
     border-radius: 12px;
-    background: #F7F7F5;
+    background: var(--d3-ink-50);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -150,7 +150,7 @@
   .actions-col-wide { width: 120px; }
 
   .action-dots-btn {
-    color: #9E9E9A;
+    color: var(--d3-ink-500);
     width: 36px !important;
     height: 36px !important;
     padding: 0 !important;
@@ -177,13 +177,13 @@
     }
 
     &:hover {
-      color: #111110;
-      background-color: #F7F7F5 !important;
+      color: var(--d3-ink-900);
+      background-color: var(--d3-ink-50) !important;
     }
   }
 
   .pagination-wrapper {
-    border-top: 1px solid #E8E8E4;
+    border-top: 1px solid var(--d3-ink-200);
 
     @media (max-width: 767.98px) {
       padding: 12px 16px !important;
@@ -196,9 +196,9 @@
       width: 36px;
       height: 36px;
       border-radius: 8px;
-      border: 1px solid #E8E8E4;
-      background: #fff;
-      color: #444;
+      border: 1px solid var(--d3-ink-200);
+      background: var(--d3-ink-0);
+      color: var(--d3-neutral-700);
       display: flex;
       align-items: center;
       justify-content: center;
@@ -216,17 +216,17 @@
       width: 36px;
       height: 36px;
       border-radius: 8px;
-      border: 1px solid #E8E8E4;
-      background: #fff;
-      color: #444;
+      border: 1px solid var(--d3-ink-200);
+      background: var(--d3-ink-0);
+      color: var(--d3-neutral-700);
       font-family: 'Cairo', sans-serif;
       font-size: 13px;
       font-weight: 600;
       cursor: pointer;
       transition: background 0.15s, color 0.15s;
 
-      &:hover { background: #F7F7F5; }
-      &.active { background: #111110; color: #fff; border-color: #111110; }
+      &:hover { background: var(--d3-ink-50); }
+      &.active { background: var(--d3-ink-900); color: var(--d3-ink-0); border-color: var(--d3-ink-900); }
 
       @media (max-width: 767.98px) {
         width: 32px;
@@ -254,7 +254,7 @@
   .role-row-menu {
     border-radius: 16px !important;
     box-shadow: 0 4px 24px rgba(0, 0, 0, 0.10) !important;
-    border: 1px solid #E8E8E4 !important;
+    border: 1px solid var(--d3-ink-200) !important;
     min-width: 130px !important;
     padding: 6px !important;
     font-family: 'Cairo', sans-serif !important;
@@ -266,7 +266,7 @@
       border-radius: 10px;
       height: 40px;
       min-height: 40px;
-      color: #111110;
+      color: var(--d3-ink-900);
 
       // mat-menu-item wraps projected content in its own inline <span>, so the
       // icon + label need their own explicit flex row to sit side by side
@@ -286,16 +286,16 @@
       }
 
       &.delete-item {
-        color: #e53935;
+        color: var(--d3-red-500);
 
         .delete-icon {
-          color: #e53935;
-          ::ng-deep svg { stroke: #e53935; }
+          color: var(--d3-red-500);
+          ::ng-deep svg { stroke: var(--d3-red-500); }
         }
       }
 
       &:hover {
-        background-color: #F7F7F5;
+        background-color: var(--d3-ink-50);
       }
     }
   }

@@ -9,7 +9,7 @@
 .acp-views {
   display: flex;
   gap: 24px;
-  border-bottom: 1px solid #E8E8E4;
+  border-bottom: 1px solid var(--d3-ink-200);
 }
 
 .acp-view {
@@ -22,10 +22,10 @@
   font-family: inherit;
   font-size: 14px;
   font-weight: 700;
-  color: #9E9E9A;
+  color: var(--d3-ink-500);
   cursor: pointer;
 
-  &.active { color: #111110; border-bottom-color: #111110; }
+  &.active { color: var(--d3-ink-900); border-bottom-color: var(--d3-ink-900); }
 }
 
 .acp-toolbar {
@@ -39,7 +39,7 @@
 .acp-tabs {
   display: flex;
   gap: 6px;
-  background: #F7F7F5;
+  background: var(--d3-ink-50);
   border-radius: 14px;
   padding: 4px;
 }
@@ -56,18 +56,18 @@
   font-family: inherit;
   font-size: 13px;
   font-weight: 700;
-  color: #6B6B66;
+  color: var(--d3-ink-600);
   cursor: pointer;
 
-  &.active { background: #FFFFFF; color: #111110; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06); }
+  &.active { background: var(--d3-ink-0); color: var(--d3-ink-900); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06); }
 
   &__count {
     min-width: 20px;
     height: 20px;
     padding: 0 6px;
     border-radius: 100px;
-    background: #FFFBEB;
-    color: #B45309;
+    background: var(--d3-amber-50);
+    color: var(--d3-amber-700);
     font-size: 11px;
     display: inline-flex;
     align-items: center;
@@ -82,10 +82,10 @@
   height: 40px;
   min-width: 260px;
   padding: 0 14px;
-  border: 1px solid #E8E8E4;
+  border: 1px solid var(--d3-ink-200);
   border-radius: 12px;
-  background: #FFFFFF;
-  color: #9E9E9A;
+  background: var(--d3-ink-0);
+  color: var(--d3-ink-500);
 
   i-tabler { width: 18px; height: 18px; ::ng-deep svg { width: 18px; height: 18px; } }
 
@@ -96,13 +96,13 @@
     background: transparent;
     font-family: inherit;
     font-size: 13px;
-    color: #111110;
+    color: var(--d3-ink-900);
   }
 }
 
 .acp-hint {
   font-size: 12px;
-  color: #9E9E9A;
+  color: var(--d3-ink-500);
   margin: 0;
 }
 
@@ -112,7 +112,7 @@
   align-items: center;
   gap: 12px;
   padding: 48px 0;
-  color: #9E9E9A;
+  color: var(--d3-ink-500);
   font-size: 14px;
 
   p { margin: 0; }
@@ -127,13 +127,13 @@
   align-self: center;
   height: 40px;
   padding: 0 24px;
-  border: 1px solid #E8E8E4;
+  border: 1px solid var(--d3-ink-200);
   border-radius: 12px;
-  background: #FFFFFF;
+  background: var(--d3-ink-0);
   font-family: inherit;
   font-size: 13px;
   font-weight: 700;
-  color: #111110;
+  color: var(--d3-ink-900);
   cursor: pointer;
 
   &:disabled { opacity: 0.5; cursor: not-allowed; }

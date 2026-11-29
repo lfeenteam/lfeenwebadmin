@@ -134,7 +134,7 @@
   color: var(--d3-text-3);
   font-weight: 600;
   font-size: var(--d3-fs-md);
-  background: rgba(255, 255, 255, 0.86);
+  background: color-mix(in srgb, var(--d3-ink-0) 86%, transparent);
   backdrop-filter: blur(2px);
   border-radius: var(--d3-radius-lg);
   animation: d3-rise var(--d3-dur-panel) var(--d3-ease-out) backwards;
@@ -210,28 +210,45 @@
   border-radius: 50%;
   display: inline-block;
 
-  &.is-guests { background: #059669; }
-  &.is-hosts { background: #2563EB; }
+  &.is-guests { background: var(--d3-emerald-600); }
+  &.is-hosts { background: var(--d3-blue-600); }
 }
 
-// Directly under the table (not pushed to the card bottom), split off by a hairline.
-.d3-distribution {
-  margin-top: var(--d3-space-5);
-  padding-top: var(--d3-space-5);
-  border-top: 1px solid var(--d3-border);
+// ───────────────────────── Gender card ─────────────────────────
+// Its own card: split bar on top, then two tiles that grow to fill the card's height
+// (it sits in a row with taller cards), then the basis note on the bottom edge.
+.d3-gender-card {
+  height: 100%;
+  padding: var(--d3-space-6);
+  display: flex;
+  flex-direction: column;
+
+  @media (max-width: 575px) { padding: var(--d3-space-4); }
 }
 
-.d3-distribution-title {
-  font-size: var(--d3-fs-md);
-  font-weight: 700;
-  color: var(--d3-text);
-  margin-bottom: var(--d3-space-3);
+.d3-head-icon.is-violet {
+  background-color: var(--d3-violet-50);
+  color: var(--d3-violet-600);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--d3-ink-0) 90%, transparent), 0 6px 14px -10px rgba(124, 58, 237, 0.28);
+}
+
+.d3-gender-body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--d3-space-4);
+}
+
+.d3-gender-skeleton {
+  flex: 1;
+  min-height: 220px;
+  border-radius: var(--d3-radius-lg);
 }
 
 .d3-distribution-bar {
   display: flex;
-  gap: 3px;
-  height: 10px;
+  gap: 4px;
+  height: 14px;
   border-radius: var(--d3-radius-pill);
   overflow: hidden;
   background: var(--d3-surface-hover);
@@ -241,28 +258,80 @@
     border-radius: var(--d3-radius-pill);
     transform-origin: left center;
     animation: d3-grow var(--d3-dur-reveal) var(--d3-ease-out) both;
+    animation-delay: calc(200ms + var(--d3-i, 0) * 180ms);
     transition: width var(--d3-dur-reveal) var(--d3-ease-out);
 
     :host-context([dir='rtl']) & { transform-origin: right center; }
   }
 }
 
-.d3-distribution-legend {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--d3-space-4);
-  margin-top: var(--d3-space-3);
+.d3-gender-tiles {
+  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--d3-space-3);
 }
 
-.d3-legend-item {
+.d3-gender-tile {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: var(--d3-space-3);
+  min-height: 150px;
+  padding: var(--d3-space-4);
+  border-radius: var(--d3-radius-lg);
+  background: var(--seg-soft);
+  animation: d3-tile-in var(--d3-dur-enter) var(--d3-ease-out) backwards;
+  animation-delay: calc(150ms + var(--d3-i, 0) * 120ms);
+  transition: transform var(--d3-dur-card) var(--d3-ease-out), box-shadow var(--d3-dur-card) var(--d3-ease-out);
+
+  @media (hover: hover) {
+    &:hover {
+      transform: translateY(-3px);
+      box-shadow: 0 14px 30px -16px var(--seg);
+    }
+  }
+}
+
+.d3-gender-label {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   font-size: var(--d3-fs-sm);
-  color: var(--d3-text-2);
-  font-weight: 600;
+  font-weight: 700;
+  color: var(--seg-ink);
 
-  b { color: var(--d3-text); font-weight: 800; }
+  .d3-legend-dot { background: var(--seg); }
+}
+
+.d3-gender-value {
+  align-self: flex-start;
+  font-size: 30px;
+  font-weight: 800;
+  line-height: 1.1;
+  color: var(--d3-text);
+  font-variant-numeric: tabular-nums;
+}
+
+// Thin meter at the tile's foot: the same share, in the segment's colour.
+.d3-gender-meter {
+  display: block;
+  height: 6px;
+  border-radius: var(--d3-radius-pill);
+  background: color-mix(in srgb, var(--d3-ink-0) 90%, transparent);
+  overflow: hidden;
+
+  span {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: var(--seg);
+    transform-origin: left center;
+    animation: d3-grow var(--d3-dur-reveal) var(--d3-ease-out) both;
+    animation-delay: calc(350ms + var(--d3-i, 0) * 180ms);
+
+    :host-context([dir='rtl']) & { transform-origin: right center; }
+  }
 }
 
 .d3-legend-dot {
@@ -273,14 +342,36 @@
 }
 
 .d3-distribution-note {
-  margin-top: var(--d3-space-3);
+  margin-top: auto;
   font-size: var(--d3-fs-xs);
   color: var(--d3-text-3);
   line-height: 1.6;
 }
 
+.d3-gender-empty {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--d3-space-3);
+  padding: var(--d3-space-6) var(--d3-space-4);
+  text-align: center;
+  color: var(--d3-text-3);
+  font-weight: 600;
+
+  .d3-distribution-note { margin-top: 0; }
+}
+
+@keyframes d3-tile-in {
+  from { opacity: 0; transform: translateY(12px); }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .d3-distribution-bar .d3-seg, .d3-chart-empty { animation: none; }
+  .d3-distribution-bar .d3-seg,
+  .d3-gender-meter span,
+  .d3-gender-tile,
+  .d3-chart-empty { animation: none; }
 }
 
 // Same height as the chart, so deferring its creation never shifts the layout.

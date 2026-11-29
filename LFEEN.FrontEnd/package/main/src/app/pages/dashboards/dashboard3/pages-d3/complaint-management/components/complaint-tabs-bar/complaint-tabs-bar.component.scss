@@ -5,9 +5,9 @@
   align-items: center;
   gap: 2px;
   padding: 3px;
-  border: 1px solid #E8E8E4;
+  border: 1px solid var(--d3-ink-200);
   border-radius: 12px;
-  background: #F7F7F5;
+  background: var(--d3-ink-50);
   direction: rtl;
   max-width: 100%;
 }
@@ -17,7 +17,7 @@
   top: 3px;
   bottom: 3px;
   border-radius: 9px;
-  background: #fff;
+  background: var(--d3-ink-0);
   box-shadow: 0 1px 2px rgba(17, 17, 16, 0.08), 0 4px 10px -4px rgba(17, 17, 16, 0.16);
   opacity: 0;
   pointer-events: none;
@@ -39,7 +39,7 @@
   border: 0;
   border-radius: 9px;
   background: transparent;
-  color: #6B6B67;
+  color: var(--d3-ink-600);
   font-family: 'Cairo', sans-serif;
   font-size: 13px;
   font-weight: 600;
@@ -48,16 +48,16 @@
   transition: color 0.2s ease;
 
   &:hover:not(.active) {
-    color: #111110;
+    color: var(--d3-ink-900);
   }
 
   &.active {
-    color: #111110;
+    color: var(--d3-ink-900);
     font-weight: 800;
   }
 
   &:focus-visible {
-    outline: 2px solid #111110;
+    outline: 2px solid var(--d3-ink-900);
     outline-offset: 1px;
   }
 }
@@ -66,8 +66,8 @@
   min-width: 20px;
   padding: 0 7px;
   border-radius: 999px;
-  background: #E8E8E4;
-  color: #3F3F3C;
+  background: var(--d3-ink-200);
+  color: var(--d3-ink-700);
   font-size: 11px;
   font-weight: 800;
   line-height: 18px;
@@ -76,8 +76,8 @@
   transition: background-color 0.2s ease, color 0.2s ease;
 
   .active & {
-    background: #111110;
-    color: #fff;
+    background: var(--d3-ink-900);
+    color: var(--d3-ink-0);
   }
 }
 

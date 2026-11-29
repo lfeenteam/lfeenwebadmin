@@ -20,6 +20,7 @@ import {
 import { FaqFormField, parseFaqSaveError } from '../../interfaces/faq-error.util';
 import { FaqService } from '../../services/faq.service';
 import { wholeNumberValidator } from '../../../../utils/number-validators';
+import { NumericInputDirective } from '../../../../directives/numeric-input.directive';
 
 /** Length rules on the trimmed text, so whitespace-only input counts as empty. */
 function trimmedText(min: number, max: number): ValidatorFn {
@@ -47,7 +48,7 @@ const REQUIRED_KEYS: Record<Exclude<FaqFormField, 'order'>, string> = {
 @Component({
   selector: 'app-add-faq-dialog',
   standalone: true,
-  imports: [CommonModule, MaterialModule, TablerIconsModule, TranslateModule, ReactiveFormsModule],
+  imports: [CommonModule, MaterialModule, TablerIconsModule, TranslateModule, ReactiveFormsModule, NumericInputDirective],
   templateUrl: './add-faq-dialog.component.html',
   styleUrl: './add-faq-dialog.component.scss'
 })

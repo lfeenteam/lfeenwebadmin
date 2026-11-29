@@ -22,7 +22,7 @@
           <span class="stat-label d-block m-b-8">{{ 'd3.permissions.manager' | translate }}</span>
           <div class="d-flex flex-wrap gap-8">
             @for (mgr of managers; track mgr.id) {
-              <div class="manager-chip d-flex align-items-center gap-6">
+              <div class="manager-chip d-flex align-items-center gap-6" [attr.title]="mgr.fullName">
                 <div class="manager-chip-avatar d-flex align-items-center justify-content-center">
                   {{ mgr.fullName.charAt(0) }}
                 </div>

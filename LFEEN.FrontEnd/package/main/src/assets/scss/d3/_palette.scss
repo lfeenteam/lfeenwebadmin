@@ -1,0 +1,631 @@
+// ─────────────────────────────────────────────────────────────────────────────
+// LFEEN Admin (d3) colour palette — light and dark.
+//
+// Every colour on the admin pages comes from here: write `var(--d3-green-600)`, never
+// `#16A34A`. Tailwind's colours (tailwind.config.js) point at the same variables, so
+// `tw-text-green-600` and `var(--d3-green-600)` are always the same colour.
+//
+// Families
+//   ink              the warm neutral the pages are built on: 900 text, 600 secondary text,
+//                    500 muted, 200 lines, 100 fills, 50 page canvas, 0 cards (white).
+//   slate…stone      Tailwind's neutrals (the shell — sidebar, header, KPI cards — is slate).
+//   red…rose         Tailwind's hues; 50–200 soft backgrounds, 600–800 text and icons.
+//
+// Dark mode (html.dark-theme, set by ThemeService): neutrals invert — cards become dark,
+// text becomes light, 50 stays the level *below* the cards. Soft hue backgrounds become
+// deep tints and strong shades get lighter so they stay readable on dark surfaces.
+// Generated once from the Tailwind palette; adjust a value here and every page follows.
+// ─────────────────────────────────────────────────────────────────────────────
+
+:root {
+  // ink
+  --d3-ink-0: #FFFFFF;
+  --d3-ink-25: #FCFCFB;
+  --d3-ink-50: #F7F7F5;
+  --d3-ink-100: #F0F0EE;
+  --d3-ink-150: #EDEDE9;
+  --d3-ink-200: #E8E8E4;
+  --d3-ink-300: #D6D6D0;
+  --d3-ink-400: #C9C9C6;
+  --d3-ink-450: #B9B9B4;
+  --d3-ink-500: #9E9E9A;
+  --d3-ink-550: #8A8A85;
+  --d3-ink-600: #6B6B67;
+  --d3-ink-700: #3F3F3C;
+  --d3-ink-800: #2B2B29;
+  --d3-ink-900: #111110;
+  --d3-ink-950: #000000;
+
+  // slate
+  --d3-slate-50: #F8FAFC;
+  --d3-slate-100: #F1F5F9;
+  --d3-slate-200: #E2E8F0;
+  --d3-slate-300: #CBD5E1;
+  --d3-slate-400: #94A3B8;
+  --d3-slate-500: #64748B;
+  --d3-slate-600: #475569;
+  --d3-slate-700: #334155;
+  --d3-slate-800: #1E293B;
+  --d3-slate-900: #0F172A;
+  --d3-slate-950: #020617;
+
+  // gray
+  --d3-gray-50: #F9FAFB;
+  --d3-gray-100: #F3F4F6;
+  --d3-gray-200: #E5E7EB;
+  --d3-gray-300: #D1D5DB;
+  --d3-gray-400: #9CA3AF;
+  --d3-gray-500: #6B7280;
+  --d3-gray-600: #4B5563;
+  --d3-gray-700: #374151;
+  --d3-gray-800: #1F2937;
+  --d3-gray-900: #111827;
+  --d3-gray-950: #030712;
+
+  // zinc
+  --d3-zinc-50: #FAFAFA;
+  --d3-zinc-100: #F4F4F5;
+  --d3-zinc-200: #E4E4E7;
+  --d3-zinc-300: #D4D4D8;
+  --d3-zinc-400: #A1A1AA;
+  --d3-zinc-500: #71717A;
+  --d3-zinc-600: #52525B;
+  --d3-zinc-700: #3F3F46;
+  --d3-zinc-800: #27272A;
+  --d3-zinc-900: #18181B;
+  --d3-zinc-950: #09090B;
+
+  // neutral
+  --d3-neutral-50: #FAFAFA;
+  --d3-neutral-100: #F5F5F5;
+  --d3-neutral-200: #E5E5E5;
+  --d3-neutral-300: #D4D4D4;
+  --d3-neutral-400: #A3A3A3;
+  --d3-neutral-500: #737373;
+  --d3-neutral-600: #525252;
+  --d3-neutral-700: #404040;
+  --d3-neutral-800: #262626;
+  --d3-neutral-900: #171717;
+  --d3-neutral-950: #0A0A0A;
+
+  // stone
+  --d3-stone-50: #FAFAF9;
+  --d3-stone-100: #F5F5F4;
+  --d3-stone-200: #E7E5E4;
+  --d3-stone-300: #D6D3D1;
+  --d3-stone-400: #A8A29E;
+  --d3-stone-500: #78716C;
+  --d3-stone-600: #57534E;
+  --d3-stone-700: #44403C;
+  --d3-stone-800: #292524;
+  --d3-stone-900: #1C1917;
+  --d3-stone-950: #0C0A09;
+
+  // red
+  --d3-red-50: #FEF2F2;
+  --d3-red-100: #FEE2E2;
+  --d3-red-200: #FECACA;
+  --d3-red-300: #FCA5A5;
+  --d3-red-400: #F87171;
+  --d3-red-500: #EF4444;
+  --d3-red-600: #DC2626;
+  --d3-red-700: #B91C1C;
+  --d3-red-800: #991B1B;
+  --d3-red-900: #7F1D1D;
+  --d3-red-950: #450A0A;
+
+  // orange
+  --d3-orange-50: #FFF7ED;
+  --d3-orange-100: #FFEDD5;
+  --d3-orange-200: #FED7AA;
+  --d3-orange-300: #FDBA74;
+  --d3-orange-400: #FB923C;
+  --d3-orange-500: #F97316;
+  --d3-orange-600: #EA580C;
+  --d3-orange-700: #C2410C;
+  --d3-orange-800: #9A3412;
+  --d3-orange-900: #7C2D12;
+  --d3-orange-950: #431407;
+
+  // amber
+  --d3-amber-50: #FFFBEB;
+  --d3-amber-100: #FEF3C7;
+  --d3-amber-200: #FDE68A;
+  --d3-amber-300: #FCD34D;
+  --d3-amber-400: #FBBF24;
+  --d3-amber-500: #F59E0B;
+  --d3-amber-600: #D97706;
+  --d3-amber-700: #B45309;
+  --d3-amber-800: #92400E;
+  --d3-amber-900: #78350F;
+  --d3-amber-950: #451A03;
+
+  // yellow
+  --d3-yellow-50: #FEFCE8;
+  --d3-yellow-100: #FEF9C3;
+  --d3-yellow-200: #FEF08A;
+  --d3-yellow-300: #FDE047;
+  --d3-yellow-400: #FACC15;
+  --d3-yellow-500: #EAB308;
+  --d3-yellow-600: #CA8A04;
+  --d3-yellow-700: #A16207;
+  --d3-yellow-800: #854D0E;
+  --d3-yellow-900: #713F12;
+  --d3-yellow-950: #422006;
+
+  // lime
+  --d3-lime-50: #F7FEE7;
+  --d3-lime-100: #ECFCCB;
+  --d3-lime-200: #D9F99D;
+  --d3-lime-300: #BEF264;
+  --d3-lime-400: #A3E635;
+  --d3-lime-500: #84CC16;
+  --d3-lime-600: #65A30D;
+  --d3-lime-700: #4D7C0F;
+  --d3-lime-800: #3F6212;
+  --d3-lime-900: #365314;
+  --d3-lime-950: #1A2E05;
+
+  // green
+  --d3-green-50: #F0FDF4;
+  --d3-green-100: #DCFCE7;
+  --d3-green-200: #BBF7D0;
+  --d3-green-300: #86EFAC;
+  --d3-green-400: #4ADE80;
+  --d3-green-500: #22C55E;
+  --d3-green-600: #16A34A;
+  --d3-green-700: #15803D;
+  --d3-green-800: #166534;
+  --d3-green-900: #14532D;
+  --d3-green-950: #052E16;
+
+  // emerald
+  --d3-emerald-50: #ECFDF5;
+  --d3-emerald-100: #D1FAE5;
+  --d3-emerald-200: #A7F3D0;
+  --d3-emerald-300: #6EE7B7;
+  --d3-emerald-400: #34D399;
+  --d3-emerald-500: #10B981;
+  --d3-emerald-600: #059669;
+  --d3-emerald-700: #047857;
+  --d3-emerald-800: #065F46;
+  --d3-emerald-900: #064E3B;
+  --d3-emerald-950: #022C22;
+
+  // teal
+  --d3-teal-50: #F0FDFA;
+  --d3-teal-100: #CCFBF1;
+  --d3-teal-200: #99F6E4;
+  --d3-teal-300: #5EEAD4;
+  --d3-teal-400: #2DD4BF;
+  --d3-teal-500: #14B8A6;
+  --d3-teal-600: #0D9488;
+  --d3-teal-700: #0F766E;
+  --d3-teal-800: #115E59;
+  --d3-teal-900: #134E4A;
+  --d3-teal-950: #042F2E;
+
+  // cyan
+  --d3-cyan-50: #ECFEFF;
+  --d3-cyan-100: #CFFAFE;
+  --d3-cyan-200: #A5F3FC;
+  --d3-cyan-300: #67E8F9;
+  --d3-cyan-400: #22D3EE;
+  --d3-cyan-500: #06B6D4;
+  --d3-cyan-600: #0891B2;
+  --d3-cyan-700: #0E7490;
+  --d3-cyan-800: #155E75;
+  --d3-cyan-900: #164E63;
+  --d3-cyan-950: #083344;
+
+  // sky
+  --d3-sky-50: #F0F9FF;
+  --d3-sky-100: #E0F2FE;
+  --d3-sky-200: #BAE6FD;
+  --d3-sky-300: #7DD3FC;
+  --d3-sky-400: #38BDF8;
+  --d3-sky-500: #0EA5E9;
+  --d3-sky-600: #0284C7;
+  --d3-sky-700: #0369A1;
+  --d3-sky-800: #075985;
+  --d3-sky-900: #0C4A6E;
+  --d3-sky-950: #082F49;
+
+  // blue
+  --d3-blue-50: #EFF6FF;
+  --d3-blue-100: #DBEAFE;
+  --d3-blue-200: #BFDBFE;
+  --d3-blue-300: #93C5FD;
+  --d3-blue-400: #60A5FA;
+  --d3-blue-500: #3B82F6;
+  --d3-blue-600: #2563EB;
+  --d3-blue-700: #1D4ED8;
+  --d3-blue-800: #1E40AF;
+  --d3-blue-900: #1E3A8A;
+  --d3-blue-950: #172554;
+
+  // indigo
+  --d3-indigo-50: #EEF2FF;
+  --d3-indigo-100: #E0E7FF;
+  --d3-indigo-200: #C7D2FE;
+  --d3-indigo-300: #A5B4FC;
+  --d3-indigo-400: #818CF8;
+  --d3-indigo-500: #6366F1;
+  --d3-indigo-600: #4F46E5;
+  --d3-indigo-700: #4338CA;
+  --d3-indigo-800: #3730A3;
+  --d3-indigo-900: #312E81;
+  --d3-indigo-950: #1E1B4B;
+
+  // violet
+  --d3-violet-50: #F5F3FF;
+  --d3-violet-100: #EDE9FE;
+  --d3-violet-200: #DDD6FE;
+  --d3-violet-300: #C4B5FD;
+  --d3-violet-400: #A78BFA;
+  --d3-violet-500: #8B5CF6;
+  --d3-violet-600: #7C3AED;
+  --d3-violet-700: #6D28D9;
+  --d3-violet-800: #5B21B6;
+  --d3-violet-900: #4C1D95;
+  --d3-violet-950: #2E1065;
+
+  // purple
+  --d3-purple-50: #FAF5FF;
+  --d3-purple-100: #F3E8FF;
+  --d3-purple-200: #E9D5FF;
+  --d3-purple-300: #D8B4FE;
+  --d3-purple-400: #C084FC;
+  --d3-purple-500: #A855F7;
+  --d3-purple-600: #9333EA;
+  --d3-purple-700: #7E22CE;
+  --d3-purple-800: #6B21A8;
+  --d3-purple-900: #581C87;
+  --d3-purple-950: #3B0764;
+
+  // fuchsia
+  --d3-fuchsia-50: #FDF4FF;
+  --d3-fuchsia-100: #FAE8FF;
+  --d3-fuchsia-200: #F5D0FE;
+  --d3-fuchsia-300: #F0ABFC;
+  --d3-fuchsia-400: #E879F9;
+  --d3-fuchsia-500: #D946EF;
+  --d3-fuchsia-600: #C026D3;
+  --d3-fuchsia-700: #A21CAF;
+  --d3-fuchsia-800: #86198F;
+  --d3-fuchsia-900: #701A75;
+  --d3-fuchsia-950: #4A044E;
+
+  // pink
+  --d3-pink-50: #FDF2F8;
+  --d3-pink-100: #FCE7F3;
+  --d3-pink-200: #FBCFE8;
+  --d3-pink-300: #F9A8D4;
+  --d3-pink-400: #F472B6;
+  --d3-pink-500: #EC4899;
+  --d3-pink-600: #DB2777;
+  --d3-pink-700: #BE185D;
+  --d3-pink-800: #9D174D;
+  --d3-pink-900: #831843;
+  --d3-pink-950: #500724;
+
+  // rose
+  --d3-rose-50: #FFF1F2;
+  --d3-rose-100: #FFE4E6;
+  --d3-rose-200: #FECDD3;
+  --d3-rose-300: #FDA4AF;
+  --d3-rose-400: #FB7185;
+  --d3-rose-500: #F43F5E;
+  --d3-rose-600: #E11D48;
+  --d3-rose-700: #BE123C;
+  --d3-rose-800: #9F1239;
+  --d3-rose-900: #881337;
+  --d3-rose-950: #4C0519;
+}
+
+:root.dark-theme {
+  color-scheme: dark;
+  // ink
+  --d3-ink-0: #171717;
+  --d3-ink-25: #191919;
+  --d3-ink-50: #0E0E0D;
+  --d3-ink-100: #20201F;
+  --d3-ink-150: #272724;
+  --d3-ink-200: #2C2B28;
+  --d3-ink-300: #3A3A35;
+  --d3-ink-400: #636361;
+  --d3-ink-450: #757570;
+  --d3-ink-500: #868682;
+  --d3-ink-550: #999993;
+  --d3-ink-600: #A9A9A5;
+  --d3-ink-700: #C9C9C5;
+  --d3-ink-800: #DEDEDB;
+  --d3-ink-900: #F0F0EF;
+  --d3-ink-950: #F5F5F5;
+
+  // slate
+  --d3-slate-50: #0D0E10;
+  --d3-slate-100: #1E2124;
+  --d3-slate-200: #272C32;
+  --d3-slate-300: #323A44;
+  --d3-slate-400: #586475;
+  --d3-slate-500: #7B8799;
+  --d3-slate-600: #9EAABD;
+  --d3-slate-700: #BDCADD;
+  --d3-slate-800: #D3DFF3;
+  --d3-slate-900: #EAF0FE;
+  --d3-slate-950: #F0F5FF;
+
+  // gray
+  --d3-gray-50: #0E0E0F;
+  --d3-gray-100: #202022;
+  --d3-gray-200: #2A2B2E;
+  --d3-gray-300: #36393E;
+  --d3-gray-400: #5D646F;
+  --d3-gray-500: #7F8695;
+  --d3-gray-600: #9FAABA;
+  --d3-gray-700: #BECADD;
+  --d3-gray-800: #D2DFF2;
+  --d3-gray-900: #E9F0FE;
+  --d3-gray-950: #F0F5FE;
+
+  // zinc
+  --d3-zinc-50: #0E0E0E;
+  --d3-zinc-100: #202021;
+  --d3-zinc-200: #2B2B2D;
+  --d3-zinc-300: #39393C;
+  --d3-zinc-400: #62626B;
+  --d3-zinc-500: #85858E;
+  --d3-zinc-600: #A8A8B2;
+  --d3-zinc-700: #C8C8D1;
+  --d3-zinc-800: #DDDDE1;
+  --d3-zinc-900: #F0F0F4;
+  --d3-zinc-950: #F5F5F8;
+
+  // neutral
+  --d3-neutral-50: #0E0E0E;
+  --d3-neutral-100: #202020;
+  --d3-neutral-200: #2B2B2B;
+  --d3-neutral-300: #393939;
+  --d3-neutral-400: #636363;
+  --d3-neutral-500: #868686;
+  --d3-neutral-600: #A9A9A9;
+  --d3-neutral-700: #C9C9C9;
+  --d3-neutral-800: #DEDEDE;
+  --d3-neutral-900: #F0F0F0;
+  --d3-neutral-950: #F5F5F5;
+
+  // stone
+  --d3-stone-50: #0E0E0E;
+  --d3-stone-100: #202020;
+  --d3-stone-200: #2C2B2A;
+  --d3-stone-300: #3B3937;
+  --d3-stone-400: #67625E;
+  --d3-stone-500: #8C857F;
+  --d3-stone-600: #ADA8A3;
+  --d3-stone-700: #CDC8C3;
+  --d3-stone-800: #E2DDDB;
+  --d3-stone-900: #F3EFEC;
+  --d3-stone-950: #F8F4F3;
+
+  // red
+  --d3-red-50: #361917;
+  --d3-red-100: #461B18;
+  --d3-red-200: #5A1F1D;
+  --d3-red-300: #8E322F;
+  --d3-red-400: #FD655F;
+  --d3-red-500: #FF726A;
+  --d3-red-600: #FF857C;
+  --d3-red-700: #FEA198;
+  --d3-red-800: #FEBFB8;
+  --d3-red-900: #FED2CD;
+  --d3-red-950: #FFDFDC;
+
+  // orange
+  --d3-orange-50: #331C11;
+  --d3-orange-100: #41200D;
+  --d3-orange-200: #55260B;
+  --d3-orange-300: #853E12;
+  --d3-orange-400: #EF7831;
+  --d3-orange-500: #FE781F;
+  --d3-orange-600: #FF8948;
+  --d3-orange-700: #FFA476;
+  --d3-orange-800: #FFC1A3;
+  --d3-orange-900: #FED4BF;
+  --d3-orange-950: #FEE1D3;
+
+  // amber
+  --d3-amber-50: #2E200E;
+  --d3-amber-100: #3B2508;
+  --d3-amber-200: #4C2E03;
+  --d3-amber-300: #774A01;
+  --d3-amber-400: #D88B10;
+  --d3-amber-500: #E19007;
+  --d3-amber-600: #ED990A;
+  --d3-amber-700: #FAAB42;
+  --d3-amber-800: #FEC581;
+  --d3-amber-900: #FFD6A8;
+  --d3-amber-950: #FFE3C3;
+
+  // yellow
+  --d3-yellow-50: #2A220D;
+  --d3-yellow-100: #352806;
+  --d3-yellow-200: #443202;
+  --d3-yellow-300: #6C5103;
+  --d3-yellow-400: #C5970A;
+  --d3-yellow-500: #CD9D0A;
+  --d3-yellow-600: #D8A50C;
+  --d3-yellow-700: #E7B63A;
+  --d3-yellow-800: #F4CB6E;
+  --d3-yellow-900: #FBDA92;
+  --d3-yellow-950: #FEE5B1;
+
+  // lime
+  --d3-lime-50: #1B270F;
+  --d3-lime-100: #1E3009;
+  --d3-lime-200: #253E04;
+  --d3-lime-300: #3C6200;
+  --d3-lime-400: #75B418;
+  --d3-lime-500: #78BB09;
+  --d3-lime-600: #7EC600;
+  --d3-lime-700: #93D546;
+  --d3-lime-800: #AEE576;
+  --d3-lime-900: #C2EF98;
+  --d3-lime-950: #D3F5B5;
+
+  // green
+  --d3-green-50: #132818;
+  --d3-green-100: #0F3219;
+  --d3-green-200: #0D401D;
+  --d3-green-300: #146630;
+  --d3-green-400: #36BB60;
+  --d3-green-500: #20C45D;
+  --d3-green-600: #32CE67;
+  --d3-green-700: #5DDC7F;
+  --d3-green-800: #87EB9D;
+  --d3-green-900: #A6F4B5;
+  --d3-green-950: #C0F9C9;
+
+  // emerald
+  --d3-emerald-50: #13281E;
+  --d3-emerald-100: #103123;
+  --d3-emerald-200: #0E3F2C;
+  --d3-emerald-300: #156446;
+  --d3-emerald-400: #38B885;
+  --d3-emerald-500: #24C188;
+  --d3-emerald-600: #35CB91;
+  --d3-emerald-700: #5ED8A4;
+  --d3-emerald-800: #88E8BB;
+  --d3-emerald-900: #A7F1CD;
+  --d3-emerald-950: #C0F7DB;
+
+  // teal
+  --d3-teal-50: #132724;
+  --d3-teal-100: #10302C;
+  --d3-teal-200: #0E3E38;
+  --d3-teal-300: #146259;
+  --d3-teal-400: #36B5A4;
+  --d3-teal-500: #21BDAB;
+  --d3-teal-600: #33C7B4;
+  --d3-teal-700: #5DD5C4;
+  --d3-teal-800: #88E5D6;
+  --d3-teal-900: #A6EFE2;
+  --d3-teal-950: #C0F5EB;
+
+  // cyan
+  --d3-cyan-50: #12262B;
+  --d3-cyan-100: #0E2F37;
+  --d3-cyan-200: #0A3C46;
+  --d3-cyan-300: #0E5F6F;
+  --d3-cyan-400: #2EB0CA;
+  --d3-cyan-500: #0EB8D6;
+  --d3-cyan-600: #27C1E0;
+  --d3-cyan-700: #57D0EB;
+  --d3-cyan-800: #84E1F8;
+  --d3-cyan-900: #A3EBFE;
+  --d3-cyan-950: #BFF2FF;
+
+  // sky
+  --d3-sky-50: #132531;
+  --d3-sky-100: #102D3F;
+  --d3-sky-200: #0E3A51;
+  --d3-sky-300: #165C80;
+  --d3-sky-400: #39A9E6;
+  --d3-sky-500: #28B0F5;
+  --d3-sky-600: #3ABAFE;
+  --d3-sky-700: #70C9FF;
+  --d3-sky-800: #A0D9FF;
+  --d3-sky-900: #BDE4FE;
+  --d3-sky-950: #D1ECFF;
+
+  // blue
+  --d3-blue-50: #172337;
+  --d3-blue-100: #182A48;
+  --d3-blue-200: #1C355D;
+  --d3-blue-300: #2D5493;
+  --d3-blue-400: #619DFF;
+  --d3-blue-500: #6CA4FF;
+  --d3-blue-600: #7DAEFF;
+  --d3-blue-700: #98BFFE;
+  --d3-blue-800: #B7D3FF;
+  --d3-blue-900: #CCDFFE;
+  --d3-blue-950: #DBE9FE;
+
+  // indigo
+  --d3-indigo-50: #1D2038;
+  --d3-indigo-100: #22264A;
+  --d3-indigo-200: #2B2F60;
+  --d3-indigo-300: #464B98;
+  --d3-indigo-400: #8792FE;
+  --d3-indigo-500: #8F9AFF;
+  --d3-indigo-600: #9AA6FE;
+  --d3-indigo-700: #ADB8FF;
+  --d3-indigo-800: #C5CEFF;
+  --d3-indigo-900: #D5DCFF;
+  --d3-indigo-950: #E2E6FF;
+
+  // violet
+  --d3-violet-50: #241E38;
+  --d3-violet-100: #2C2249;
+  --d3-violet-200: #382A60;
+  --d3-violet-300: #594396;
+  --d3-violet-400: #A486FF;
+  --d3-violet-500: #A98FFE;
+  --d3-violet-600: #B19CFF;
+  --d3-violet-700: #C0B1FE;
+  --d3-violet-800: #D2C9FE;
+  --d3-violet-900: #DED8FE;
+  --d3-violet-950: #E8E4FF;
+
+  // purple
+  --d3-purple-50: #281C37;
+  --d3-purple-100: #321F48;
+  --d3-purple-200: #41255D;
+  --d3-purple-300: #673C93;
+  --d3-purple-400: #B97AFE;
+  --d3-purple-500: #BE83FF;
+  --d3-purple-600: #C492FF;
+  --d3-purple-700: #CFAAFE;
+  --d3-purple-800: #DDC4FF;
+  --d3-purple-900: #E6D5FF;
+  --d3-purple-950: #EDE2FF;
+
+  // fuchsia
+  --d3-fuchsia-50: #2F1933;
+  --d3-fuchsia-100: #3C1942;
+  --d3-fuchsia-200: #4E1D56;
+  --d3-fuchsia-300: #7B2E87;
+  --d3-fuchsia-400: #DE5FF2;
+  --d3-fuchsia-500: #E95EFF;
+  --d3-fuchsia-600: #EC75FF;
+  --d3-fuchsia-700: #F195FF;
+  --d3-fuchsia-800: #F6B7FF;
+  --d3-fuchsia-900: #F8CDFE;
+  --d3-fuchsia-950: #FBDCFF;
+
+  // pink
+  --d3-pink-50: #341924;
+  --d3-pink-100: #431A2C;
+  --d3-pink-200: #571E38;
+  --d3-pink-300: #88315A;
+  --d3-pink-400: #F462A6;
+  --d3-pink-500: #FF64AC;
+  --d3-pink-600: #FF7AB5;
+  --d3-pink-700: #FF99C3;
+  --d3-pink-800: #FEBAD4;
+  --d3-pink-900: #FFCFE0;
+  --d3-pink-950: #FFDEE9;
+
+  // rose
+  --d3-rose-50: #36191B;
+  --d3-rose-100: #46191E;
+  --d3-rose-200: #5B1D25;
+  --d3-rose-300: #8F2F3B;
+  --d3-rose-400: #FF6174;
+  --d3-rose-500: #FF6F7E;
+  --d3-rose-600: #FF828C;
+  --d3-rose-700: #FE9FA4;
+  --d3-rose-800: #FFBDC0;
+  --d3-rose-900: #FED1D2;
+  --d3-rose-950: #FFDFE0;
+}

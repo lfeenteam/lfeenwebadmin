@@ -17,7 +17,7 @@
   margin: 0;
   font-size: 12px;
   font-weight: 800;
-  color: #9e9e9a;
+  color: var(--d3-ink-500);
 }
 
 .log-timeline {
@@ -50,13 +50,13 @@
   ::ng-deep svg { width: 14px; height: 14px; stroke-width: 2.5; }
 
   &.log-item-icon--check {
-    background: #ecfdf5;
-    color: #16a34a;
+    background: var(--d3-emerald-50);
+    color: var(--d3-green-600);
   }
 
   &.log-item-icon--payment {
-    background: #eff6ff;
-    color: #1d4ed8;
+    background: var(--d3-blue-50);
+    color: var(--d3-blue-700);
   }
 }
 
@@ -64,7 +64,7 @@
   flex: 1;
   width: 2px;
   min-height: 20px;
-  background: #e8e8e4;
+  background: var(--d3-ink-200);
   margin: 4px 0;
 }
 
@@ -80,12 +80,12 @@
 .log-item-title {
   font-size: 13px;
   font-weight: 700;
-  color: #111110;
+  color: var(--d3-ink-900);
 }
 
 .log-item-meta {
   font-size: 11px;
-  color: #9e9e9a;
+  color: var(--d3-ink-500);
   font-weight: 500;
 }
 
@@ -96,7 +96,7 @@
   justify-content: center;
   gap: 12px;
   padding: 40px 24px;
-  color: #9e9e9a;
+  color: var(--d3-ink-500);
   font-size: 13px;
 
   ::ng-deep svg { width: 24px; height: 24px; stroke-width: 1.5; }
@@ -109,4 +109,60 @@
 @keyframes logTabSpin {
   from { transform: rotate(0deg); }
   to   { transform: rotate(360deg); }
+}
+
+// ── Redesign: marker first, each entry a light card on the line ──
+.detail-section-title {
+  color: var(--d3-slate-400);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.log-timeline { padding-top: 2px; }
+
+.log-item {
+  flex-direction: row-reverse;
+  gap: 12px;
+  animation: logIn 0.45s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+
+  @for $i from 1 through 12 {
+    &:nth-child(#{$i}) { animation-delay: #{($i - 1) * 50}ms; }
+  }
+}
+
+@keyframes logIn { from { opacity: 0; transform: translateY(6px); } }
+
+.log-item-icon {
+  width: 30px;
+  height: 30px;
+  background: var(--d3-slate-100);
+  color: var(--d3-slate-500);
+  box-shadow: 0 0 0 4px var(--d3-ink-0);
+}
+
+.log-item-line {
+  width: 2px;
+  margin: 2px 0;
+  background: var(--d3-slate-100);
+}
+
+.log-item-content {
+  gap: 2px;
+  margin-bottom: 12px;
+  padding: 10px 14px;
+  border: 1px solid var(--d3-slate-100);
+  border-radius: 12px;
+  background: var(--d3-ink-0);
+}
+
+.log-item-title {
+  color: var(--d3-gray-900);
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.log-item-meta { color: var(--d3-slate-400); }
+
+@media (prefers-reduced-motion: reduce) {
+  .log-item { animation: none; }
 }

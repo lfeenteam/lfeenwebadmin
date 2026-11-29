@@ -17,6 +17,10 @@ export const OFFER_LIMITS = {
 
 export const OFFER_DAYS = ['Sat', 'Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri'];
 
+/** Offer ids are positive whole numbers; anything else in the URL can't be an offer (BUG-2991). */
+export const isOfferId = (id: number | undefined): id is number =>
+  Number.isSafeInteger(id) && (id as number) > 0;
+
 const CODE_RE = /^[A-Za-z0-9_-]+$/;
 const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?$/;
 

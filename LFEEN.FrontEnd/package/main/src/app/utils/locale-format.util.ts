@@ -21,6 +21,23 @@ export function formatAppNumber(
   return (value ?? 0).toLocaleString(appLocale(lang), options);
 }
 
+/**
+ * A money amount with thousands separators: whole amounts without decimals ("12,500"),
+ * fractional ones with exactly two ("2,750.50"). null/undefined/non-numbers → "-".
+ */
+export function formatAppAmount(
+  value: number | string | null | undefined,
+  lang: string | null | undefined
+): string {
+  const n = typeof value === 'string' && value.trim() !== '' ? Number(value) : value;
+  if (typeof n !== 'number' || !isFinite(n)) return '-';
+  const digits = Number.isInteger(n) ? 0 : 2;
+  return n.toLocaleString(appLocale(lang), {
+    minimumFractionDigits: digits,
+    maximumFractionDigits: digits,
+  });
+}
+
 /** Named presets for the appDate pipe (mirrors the Angular DatePipe names used in templates). */
 export const APP_DATE_PRESETS: Record<string, Intl.DateTimeFormatOptions> = {
   mediumDate: { day: 'numeric', month: 'long', year: 'numeric' },

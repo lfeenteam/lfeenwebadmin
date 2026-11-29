@@ -87,7 +87,7 @@
                 <div class="info-card">
                   <span class="info-label">{{ 'd3.unitReview.cancelPolicyView.refundValueLabel' | translate }}</span>
                   <span class="info-value-line">
-                    <strong class="info-value">{{ rule.refundFixedAmount ?? 0 }}</strong>
+                    <strong class="info-value">{{ (rule.refundFixedAmount ?? 0) | appAmount }}</strong>
                     <img [src]="currencyIconSrc" alt="ريال" class="riyal-icon" [class.is-text-currency]="currentLang === 'en'">
                   </span>
                   <p class="info-desc">{{ 'd3.unitReview.cancelPolicyView.fixedAmountDesc' | translate }}</p>

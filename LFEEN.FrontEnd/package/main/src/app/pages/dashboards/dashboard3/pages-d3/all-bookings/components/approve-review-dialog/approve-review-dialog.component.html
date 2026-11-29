@@ -28,7 +28,7 @@
           <button
             type="button"
             class="comment-word"
-            [class.picked]="isPicked(token)"
+            [class.picked]="isPicked($index)"
             [disabled]="submitting"
             (click)="pick(token)">{{ token.text }}</button>
         } @else {
@@ -38,7 +38,7 @@
     </div>
 
     <label class="field-label" for="blocked-word-input">{{ 'd3.bookings.reviewReports.approveDialog.blockedWordLabel' | translate }}</label>
-    <div class="input-wrapper">
+    <div class="input-wrapper" [class.invalid]="blockedWordError || serverError">
       <input
         id="blocked-word-input"
         type="text"
@@ -48,15 +48,24 @@
         autocomplete="off"
         [(ngModel)]="blockedWord"
         [disabled]="submitting"
+        [attr.aria-invalid]="blockedWordError || serverError ? 'true' : null"
+        [attr.aria-describedby]="(blockedWordError || serverError) ? 'blocked-word-error blocked-word-hint' : 'blocked-word-hint'"
         [placeholder]="'d3.bookings.reviewReports.approveDialog.blockedWordPlaceholder' | translate"
         (keydown.enter)="confirm()" />
     </div>
-    <p class="field-hint">{{ 'd3.bookings.reviewReports.approveDialog.blockedWordHint' | translate }}</p>
+    @if (serverError) {
+      <p id="blocked-word-error" class="field-error" role="alert">{{ serverError }}</p>
+    } @else if (blockedWordError) {
+      <p id="blocked-word-error" class="field-error" role="alert">
+        {{ 'd3.bookings.reviewReports.approveDialog.errors.' + blockedWordError | translate: { min: minLength } }}
+      </p>
+    }
+    <p id="blocked-word-hint" class="field-hint">{{ 'd3.bookings.reviewReports.approveDialog.blockedWordHint' | translate }}</p>
 
   </div>
 
   <div class="dialog-actions">
-    <button type="button" class="confirm-btn" [disabled]="submitting || !blockedWord.trim()" (click)="confirm()">
+    <button type="button" class="confirm-btn" [disabled]="!canConfirm" (click)="confirm()">
       {{ 'd3.bookings.reviewReports.approveDialog.confirmBtn' | translate }}
     </button>
     <button type="button" class="cancel-btn" [disabled]="submitting" (click)="dialogRef.close()">

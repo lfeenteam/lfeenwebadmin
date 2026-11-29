@@ -277,34 +277,36 @@ export class ComplaintsTableComponent implements OnChanges {
   }
 
   displaySubject(complaint: Complaint): string {
-    if (complaint.subject) {
-      const key = ticketSubjectLabelKey(complaint.subject);
+    const subject = complaint.subject?.trim();
+    if (subject) {
+      const key = ticketSubjectLabelKey(subject);
       if (key) return this.translate.instant(key);
       const text = this.translate.currentLang === 'en'
-        ? complaint.subjectEn ?? complaint.subject
-        : complaint.subject;
+        ? complaint.subjectEn?.trim() || subject
+        : subject;
       return this.truncateWords(text);
     }
 
-    const firstMessage = complaint.messages[0];
-    if (!firstMessage) {
-      return this.currentDir === 'rtl' ? 'تأخري في تسوية دفعات شهر سبتمبر' : 'Delay in September payout settlement';
-    }
+    // BUG-2951: list mappers always send messages: [], so a ticket with no subject must fall
+    // back to a translated "No subject" label — never to placeholder text.
+    const firstMessage = complaint.messages?.[0];
+    const content = (firstMessage
+      ? this.translate.currentLang === 'en'
+        ? firstMessage.contentEn ?? firstMessage.content
+        : firstMessage.content
+      : '')?.trim();
 
-    const content = this.translate.currentLang === 'en'
-      ? firstMessage.contentEn ?? firstMessage.content
-      : firstMessage.content;
-
-    return this.truncateWords(content);
+    return content ? this.truncateWords(content) : this.translate.instant('d3.complaints.subjects.none');
   }
 
   displayResolvedSubject(complaint: Complaint): string {
-    if (complaint.subject) {
-      const key = ticketSubjectLabelKey(complaint.subject);
+    const subject = complaint.subject?.trim();
+    if (subject) {
+      const key = ticketSubjectLabelKey(subject);
       if (key) return this.translate.instant(key);
       const text = this.translate.currentLang === 'en'
-        ? complaint.subjectEn ?? complaint.subject
-        : complaint.subject;
+        ? complaint.subjectEn?.trim() || subject
+        : subject;
       return text.length > 50 ? `${text.slice(0, 50)}...` : text;
     }
     return this.displaySubject(complaint);

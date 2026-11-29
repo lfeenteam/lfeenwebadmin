@@ -3,6 +3,6 @@
 @media (max-width: 1024px) {
   .ar-table .da-row {
     td:nth-child(1) { grid-column: 1 / -1; grid-row: auto; }
-    td:nth-child(2) { grid-column: auto; border-top: 1px solid #F1F5F9; }
+    td:nth-child(2) { grid-column: auto; border-top: 1px solid var(--d3-slate-100); }
   }
 }

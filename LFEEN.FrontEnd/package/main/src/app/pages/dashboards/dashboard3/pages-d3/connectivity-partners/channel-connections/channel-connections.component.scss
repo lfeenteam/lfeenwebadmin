@@ -1,0 +1,27 @@
+@use '../connect';
+
+.cc-busy { opacity: 0.6; }
+.cc-note { margin-top: 4px; }
+
+.cc-flags { display: inline-flex; gap: 4px; }
+.cc-flag {
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--d3-slate-100);
+  color: var(--d3-slate-400);
+
+  &.on { background: var(--d3-green-50); color: var(--d3-green-700); }
+}
+
+.cc-fail { display: inline-flex; align-items: center; gap: 4px; color: var(--d3-red-600); }
+.cc-error {
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--d3-red-600);
+}

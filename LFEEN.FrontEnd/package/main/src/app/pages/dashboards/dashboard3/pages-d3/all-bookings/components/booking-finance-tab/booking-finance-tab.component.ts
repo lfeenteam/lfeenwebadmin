@@ -86,6 +86,13 @@ export class BookingFinanceTabComponent implements OnChanges {
     };
   }
 
+  /** Share of the total already paid, for the progress bar (0–100). */
+  get paidPercent(): number {
+    const total = this.finance?.totalRent ?? 0;
+    if (total <= 0) return 0;
+    return Math.max(0, Math.min(100, ((this.finance?.paidAmount ?? 0) / total) * 100));
+  }
+
   formatAmount(amount: number): string {
     const lang = this.translate.currentLang || this.translate.defaultLang || 'ar';
     return amount.toLocaleString(appLocale(lang));

@@ -88,6 +88,7 @@
   <button
     type="button"
     class="chat-fab-btn"
+    [class.has-unread]="badgeCount() > 0 && !panelOpen()"
     (click)="togglePanel()"
     [attr.aria-label]="'d3.chatFab.title' | translate">
     @if (badgeCount() > 0) {

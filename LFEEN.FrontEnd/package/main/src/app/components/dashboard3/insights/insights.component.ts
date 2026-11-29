@@ -15,10 +15,12 @@ import {
 import { AppPluralPipe } from '../../../pipes/app-plural.pipe';
 import { formatInteger, formatMoney, formatRate } from '../../../pages/dashboards/dashboard3/pages-d3/ceo-page/dashboard-format';
 import { D3IconComponent, D3IconName } from '../d3-icon/d3-icon.component';
+import { ThemeService } from '../../../services/theme.service';
 
 // Severity is never shown by color alone: each level also has an icon and a text label.
-/** Insights shown before "show all" in the decisions card. */
-const DECISIONS_PREVIEW = 3;
+/** Decision cards per page (one row on a wide screen). */
+const DECISIONS_PER_PAGE = 4;
+type SeverityFilter = 'all' | 'urgent' | 'warning' | 'success';
 const SEVERITY_ORDER: Record<string, number> = { urgent: 0, warning: 1, success: 2, neutral: 3 };
 
 const SEVERITY_META: Record<string, { icon: D3IconName; type: string; labelKey: string }> = {
@@ -28,12 +30,13 @@ const SEVERITY_META: Record<string, { icon: D3IconName; type: string; labelKey: 
   info: { icon: 'info', type: 'neutral', labelKey: 'd3.insights.severityInfo' },
 };
 
+// Palette variables (_palette.scss), resolved to real colours for ApexCharts — see donut.
 const REVENUE_META: Record<string, { label: string; color: string }> = {
-  bookingCommissions: { label: 'd3.insights.revenueBookingCommission', color: '#2563EB' },
-  subscriptions: { label: 'd3.insights.revenueMonthlySubscriptions', color: '#059669' },
-  usageServices: { label: 'd3.insights.revenueAdditionalServices', color: '#D97706' },
+  bookingCommissions: { label: 'd3.insights.revenueBookingCommission', color: '--d3-blue-600' },
+  subscriptions: { label: 'd3.insights.revenueMonthlySubscriptions', color: '--d3-emerald-600' },
+  usageServices: { label: 'd3.insights.revenueAdditionalServices', color: '--d3-amber-600' },
 };
-const REVENUE_FALLBACK_COLORS = ['#7C3AED', '#DC2626', '#111827'];
+const REVENUE_FALLBACK_COLORS = ['--d3-violet-600', '--d3-red-600', '--d3-gray-900'];
 
 const SUPPORTED_LANGS = ['ar', 'en'];
 
@@ -81,6 +84,7 @@ export class InsightsComponent {
   private readonly dashboard = inject(DashboardService);
   private readonly router = inject(Router);
   private readonly translate = inject(TranslateService);
+  private readonly theme = inject(ThemeService);
 
   /** Which card(s) this instance renders; 'all' keeps the original three-card row. */
   readonly part = dashboardPart<InsightsPart>();
@@ -131,8 +135,9 @@ export class InsightsComponent {
     }))
   );
 
-  readonly revenueSources = computed(() =>
-    (this.summary.data()?.revenueSources ?? []).map((s, i) => {
+  readonly revenueSources = computed(() => {
+    this.theme.resolved(); // colours change with light / dark
+    return (this.summary.data()?.revenueSources ?? []).map((s, i) => {
       const meta = REVENUE_META[s.key];
       return {
         key: s.key,
@@ -142,10 +147,10 @@ export class InsightsComponent {
         amountText: formatMoney(s.amount, this.lang()),
         percent: s.percentage,
         text: formatRate(s.percentage, this.lang()),
-        color: meta?.color ?? REVENUE_FALLBACK_COLORS[i % REVENUE_FALLBACK_COLORS.length],
+        color: this.theme.color(meta?.color ?? REVENUE_FALLBACK_COLORS[i % REVENUE_FALLBACK_COLORS.length]),
       };
-    })
-  );
+    });
+  });
 
   /** Sum of the sources' own amounts (the donut's center); null when nothing was earned. */
   readonly revenueTotal = computed(() => {
@@ -175,7 +180,8 @@ export class InsightsComponent {
       plotOptions: { pie: { expandOnClick: false, donut: { size: '80%' } } } as ApexPlotOptions,
       dataLabels: { enabled: false } as ApexDataLabels,
       legend: { show: false } as ApexLegend,
-      stroke: { width: 3, colors: ['#FFFFFF'] } as ApexStroke,
+      // Gaps between slices in the card's own colour.
+      stroke: { width: 3, colors: [this.theme.color('--d3-ink-0', '#FFFFFF')] } as ApexStroke,
       states: { hover: { filter: { type: 'none' } }, active: { filter: { type: 'none' } } } as ApexStates,
       tooltip: {
         enabled: true,
@@ -214,17 +220,7 @@ export class InsightsComponent {
     .sort((a, b) => (SEVERITY_ORDER[a.type] ?? 9) - (SEVERITY_ORDER[b.type] ?? 9))
   );
 
-  /**
-   * The card shows the first DECISIONS_PREVIEW insights and expands in place for the
-   * rest — no scrolling box inside the card.
-   */
-  readonly decisionsExpanded = signal(false);
-  readonly shownDecisions = computed(() =>
-    this.decisionsExpanded() ? this.decisions() : this.decisions().slice(0, DECISIONS_PREVIEW)
-  );
-  readonly hiddenDecisions = computed(() => Math.max(0, this.decisions().length - DECISIONS_PREVIEW));
-
-  /** How many insights of each tone, for the summary chips in the card header. */
+  /** How many insights of each tone, for the filter chips in the card header. */
   readonly decisionCounts = computed(() => {
     const counts = { urgent: 0, warning: 0, success: 0 };
     for (const d of this.decisions()) {
@@ -232,6 +228,47 @@ export class InsightsComponent {
     }
     return counts;
   });
+
+  /**
+   * Cards are shown DECISIONS_PER_PAGE at a time with a pager, so any number of insights
+   * keeps one tidy row; the severity chips filter them.
+   */
+  readonly severityFilter = signal<SeverityFilter>('all');
+  readonly page = signal(0);
+
+  /** "All" plus one chip per severity that actually has insights. */
+  readonly filters = computed(() => {
+    const c = this.decisionCounts();
+    const chips: { type: SeverityFilter; labelKey: string; count: number }[] = [
+      { type: 'all', labelKey: 'd3.insights.filterAll', count: this.decisions().length },
+      { type: 'urgent', labelKey: 'd3.insights.severityCritical', count: c.urgent },
+      { type: 'warning', labelKey: 'd3.insights.severityWarning', count: c.warning },
+      { type: 'success', labelKey: 'd3.insights.severityOpportunity', count: c.success },
+    ];
+    return chips.filter((chip) => chip.type === 'all' || chip.count > 0);
+  });
+
+  readonly filteredDecisions = computed(() => {
+    const f = this.severityFilter();
+    return f === 'all' ? this.decisions() : this.decisions().filter((d) => d.type === f);
+  });
+  readonly pageCount = computed(() => Math.max(1, Math.ceil(this.filteredDecisions().length / DECISIONS_PER_PAGE)));
+  /** Clamped, so a refresh that returns fewer insights never leaves an empty page. */
+  readonly currentPage = computed(() => Math.min(this.page(), this.pageCount() - 1));
+  readonly pagedDecisions = computed(() => {
+    const start = this.currentPage() * DECISIONS_PER_PAGE;
+    return this.filteredDecisions().slice(start, start + DECISIONS_PER_PAGE);
+  });
+  readonly pageDots = computed(() => Array.from({ length: this.pageCount() }, (_, i) => i));
+
+  setFilter(filter: SeverityFilter): void {
+    this.severityFilter.set(filter);
+    this.page.set(0);
+  }
+
+  goToPage(index: number): void {
+    this.page.set(Math.max(0, Math.min(index, this.pageCount() - 1)));
+  }
 
   constructor() {
     this.translate.onLangChange

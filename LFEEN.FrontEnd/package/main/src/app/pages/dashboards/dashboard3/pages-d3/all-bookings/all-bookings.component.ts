@@ -9,7 +9,7 @@ import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { MaterialModule } from 'src/app/material.module';
 import { MatDialog } from '@angular/material/dialog';
 import { ToastrService } from 'ngx-toastr';
-import { Subject, catchError, debounceTime, distinctUntilChanged, of, switchMap, tap } from 'rxjs';
+import { Subject, catchError, debounceTime, distinctUntilChanged, from, map, mergeMap, of, switchMap, tap, toArray } from 'rxjs';
 import { BookingService } from './services/booking.service';
 import { Booking, BookingApiStatus, BookingListResponse, BookingOrigin, BookingStats, BOOKINGS_PAGE_SIZE, BOOKING_ORIGIN_OPTIONS, BOOKING_STATUS_OPTIONS } from './interfaces/booking.model';
 import { SingleDateCalendarComponent } from './components/single-date-calendar/single-date-calendar.component';
@@ -236,6 +236,7 @@ export class AllBookingsComponent implements OnInit {
         this.cdr.markForCheck();
       });
 
+    this.initCalendar();
     this.reload();
 
     // On the bookings tab the queue component isn't mounted, so fetch once for the badge.
@@ -249,6 +250,8 @@ export class AllBookingsComponent implements OnInit {
     }
     this.bookingsStale = false;
     this.reload$.next();
+    // Same filters drive the calendar; it refetches only when they (or the month/mode) change.
+    this.loadCalendar();
   }
 
   // ── Page tabs ─────────────────────────────────────────────────────────────
@@ -421,6 +424,12 @@ export class AllBookingsComponent implements OnInit {
       this.toastr.info(this.translate.instant('d3.bookings.filters.checkOutClearedHint'));
     }
     this.currentPage = 1;
+    // In the calendar, jump to the picked day so the range is on screen.
+    const [y, m, d] = date.split('-').map(Number);
+    if (y && m && d) {
+      this.calSelected = new Date(y, m - 1, d);
+      this.calMonth = new Date(y, m - 1, 1);
+    }
     this.reload();
   }
 
@@ -432,6 +441,224 @@ export class AllBookingsComponent implements OnInit {
     this.checkOutDate = date;
     this.currentPage = 1;
     this.reload();
+  }
+
+  // ── Calendar view ─────────────────────────────────────────────────────────
+  // Built on the same list endpoint and filters as the table: one request per day of the
+  // shown month (checkInDate or checkOutDate = that day), then only the bookings whose
+  // date is exactly that day are kept, so it is correct whether the API filter means
+  // "on this day" or "from this day". Requests run four at a time; a month is cached
+  // until a filter changes.
+
+  viewMode: 'table' | 'calendar' = 'table';
+  calMode: 'in' | 'out' = 'in';
+  calMonth = this.startOfMonth(new Date());
+  calSelected: Date = this.startOfDay(new Date());
+  calLoading = false;
+  calError = false;
+  /** 'YYYY-MM-DD' → bookings arriving (or leaving) that day. */
+  private calDays = new Map<string, Booking[]>();
+  /** Days whose request hit the page cap (more bookings than were fetched). */
+  private calCapped = new Set<string>();
+  private calCacheKey = '';
+  private calLoad$ = new Subject<void>();
+  private readonly calPageSize = 50;
+
+  readonly calStatusColor: Record<string, string> = {
+    confirmed: 'var(--d3-green-500)', checked_in: 'var(--d3-blue-500)', awaiting_checkin: 'var(--d3-amber-500)', awaiting_checkout: 'var(--d3-amber-500)',
+    completed: 'var(--d3-ink-500)', cancelled: 'var(--d3-red-500)', no_show: 'var(--d3-red-500)', blocked: 'var(--d3-red-500)',
+    on_hold: 'var(--d3-purple-500)', awaiting_ack: 'var(--d3-purple-500)', pending: 'var(--d3-yellow-500)', unconfirmed: 'var(--d3-yellow-500)',
+    expired: 'var(--d3-ink-500)', unknown: 'var(--d3-ink-500)',
+  };
+
+  setViewMode(mode: 'table' | 'calendar'): void {
+    if (mode === this.viewMode) return;
+    this.viewMode = mode;
+    if (mode === 'calendar') this.loadCalendar();
+  }
+
+  setCalMode(mode: 'in' | 'out'): void {
+    if (mode === this.calMode) return;
+    this.calMode = mode;
+    this.loadCalendar();
+  }
+
+  shiftMonth(step: number): void {
+    this.calMonth = new Date(this.calMonth.getFullYear(), this.calMonth.getMonth() + step, 1);
+    const sameMonth = this.calSelected.getFullYear() === this.calMonth.getFullYear()
+      && this.calSelected.getMonth() === this.calMonth.getMonth();
+    if (!sameMonth) this.calSelected = new Date(this.calMonth);
+    this.loadCalendar();
+  }
+
+  goToToday(): void {
+    const today = this.startOfDay(new Date());
+    this.calSelected = today;
+    if (this.calMonth.getTime() !== this.startOfMonth(today).getTime()) {
+      this.calMonth = this.startOfMonth(today);
+      this.loadCalendar();
+    }
+  }
+
+  selectDay(day: Date): void {
+    this.calSelected = day;
+  }
+
+  /** Grid cells for the month: leading blanks so the 1st lands on its weekday (week starts Sunday). */
+  get calCells(): (Date | null)[] {
+    const y = this.calMonth.getFullYear(), m = this.calMonth.getMonth();
+    const days = new Date(y, m + 1, 0).getDate();
+    const cells: (Date | null)[] = Array(new Date(y, m, 1).getDay()).fill(null);
+    for (let d = 1; d <= days; d++) cells.push(new Date(y, m, d));
+    return cells;
+  }
+
+  /** Weekday headers, Sunday first (Arabic uses the usual one-letter initials). */
+  get calWeekdays(): string[] {
+    if (this.currentLang === 'ar') return ['ح', 'ن', 'ث', 'ر', 'خ', 'ج', 'س'];
+    const fmt = new Intl.DateTimeFormat(appLocale(this.currentLang), { weekday: 'short' });
+    return Array.from({ length: 7 }, (_, i) => fmt.format(new Date(2023, 0, 1 + i))); // 2023-01-01 was a Sunday
+  }
+
+  get calMonthTitle(): string {
+    return this.calMonth.toLocaleDateString(appLocale(this.currentLang), { month: 'long', year: 'numeric' });
+  }
+
+  get calSelectedTitle(): string {
+    return this.calSelected.toLocaleDateString(appLocale(this.currentLang), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+  }
+
+  get calSelectedMonthShort(): string {
+    return this.calSelected.toLocaleDateString(appLocale(this.currentLang), { month: 'long' });
+  }
+
+  dayBookings(day: Date | null): Booking[] {
+    return day ? this.calDays.get(this.dayKey(day)) ?? [] : [];
+  }
+
+  isCapped(day: Date): boolean {
+    return this.calCapped.has(this.dayKey(day));
+  }
+
+  get selectedDayBookings(): Booking[] {
+    const time = (b: Booking) => (this.calMode === 'in' ? b.checkIn : b.checkOut)?.getTime() ?? 0;
+    return [...this.dayBookings(this.calSelected)].sort((a, b) => time(a) - time(b));
+  }
+
+  get calMonthTotal(): number {
+    let n = 0;
+    this.calDays.forEach(list => n += list.length);
+    return n;
+  }
+
+  /** Statuses present this month with their counts and the API's own labels. */
+  get calLegend(): { status: string; label: string; count: number }[] {
+    const map = new Map<string, { status: string; label: string; count: number }>();
+    this.calDays.forEach(list => list.forEach(b => {
+      const entry = map.get(b.status) ?? { status: b.status, label: b.statusLabel, count: 0 };
+      entry.count++;
+      map.set(b.status, entry);
+    }));
+    return [...map.values()].sort((a, b) => b.count - a.count);
+  }
+
+  isToday(day: Date): boolean {
+    return day.getTime() === this.startOfDay(new Date()).getTime();
+  }
+
+  isPast(day: Date): boolean {
+    return day.getTime() < this.startOfDay(new Date()).getTime();
+  }
+
+  /** Inside the table's date filter (from check-in date to check-out date); no filter = every day. */
+  inDateRange(day: Date): boolean {
+    const key = this.dayKey(day);
+    return (!this.checkInDate || key >= this.checkInDate) && (!this.checkOutDate || key <= this.checkOutDate);
+  }
+
+  isSelected(day: Date): boolean {
+    return day.getTime() === this.calSelected.getTime();
+  }
+
+  bookingTime(b: Booking): string {
+    const d = this.calMode === 'in' ? b.checkIn : b.checkOut;
+    return d ? d.toLocaleTimeString(appLocale(this.currentLang), { hour: 'numeric', minute: '2-digit' }) : '';
+  }
+
+  /** Called from reload() and the mode/month controls; cached per month + mode + filters. */
+  private loadCalendar(force = false): void {
+    if (this.viewMode !== 'calendar' || this.activeView !== 'bookings') return;
+    const key = [this.dayKey(this.calMonth), this.calMode, this.searchQuery.trim(), this.selectedStatus, this.selectedOrigin, this.checkInDate, this.checkOutDate, this.currentLang].join('|');
+    if (!force && key === this.calCacheKey && !this.calError) return;
+    this.calCacheKey = key;
+    this.calLoad$.next();
+  }
+
+  retryCalendar(): void {
+    this.loadCalendar(true);
+  }
+
+  private initCalendar(): void {
+    this.calLoad$
+      .pipe(
+        tap(() => {
+          this.calLoading = true;
+          this.calError = false;
+          this.calDays = new Map();
+          this.calCapped = new Set();
+          this.cdr.markForCheck();
+        }),
+        switchMap(() => {
+          // Only the days inside the date filter are fetched (and shown with bookings).
+          const days = this.calCells.filter((d): d is Date => !!d && this.inDateRange(d));
+          return from(days).pipe(
+            mergeMap(day => this.bookingService.getBookings({
+              pageNumber: 1,
+              pageSize: this.calPageSize,
+              search: this.searchQuery.trim() || undefined,
+              status: this.selectedStatus !== 'all' ? this.selectedStatus : undefined,
+              origin: this.selectedOrigin !== 'all' ? this.selectedOrigin : undefined,
+              ...(this.calMode === 'in' ? { checkInDate: this.dayKey(day) } : { checkOutDate: this.dayKey(day) }),
+            }).pipe(map(res => ({ day, res }))), 4),
+            toArray(),
+            catchError(() => of(null)),
+          );
+        }),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe(results => {
+        this.calLoading = false;
+        if (!results) {
+          this.calError = true;
+          this.calCacheKey = '';
+          this.cdr.markForCheck();
+          return;
+        }
+        for (const { day, res } of results) {
+          const key = this.dayKey(day);
+          const list = res.data
+            .map(item => this.bookingService.mapApiItemToBooking(item, this.currentLang))
+            .filter(b => {
+              const d = this.calMode === 'in' ? b.checkIn : b.checkOut;
+              return !!d && this.dayKey(d) === key;
+            });
+          if (list.length) this.calDays.set(key, list);
+          if (res.totalCount > res.data.length && list.length >= res.data.length) this.calCapped.add(key);
+        }
+        this.cdr.markForCheck();
+      });
+  }
+
+  private dayKey(d: Date): string {
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  }
+
+  private startOfDay(d: Date): Date {
+    return new Date(d.getFullYear(), d.getMonth(), d.getDate());
+  }
+
+  private startOfMonth(d: Date): Date {
+    return new Date(d.getFullYear(), d.getMonth(), 1);
   }
 
   // ── Redesign helpers ─────────────────────────────────────────────────────
@@ -462,12 +689,12 @@ export class AllBookingsComponent implements OnInit {
   statusDot(status: BookingApiStatus | 'all'): string {
     // Same colours as the .status-badge dots in the table.
     const colors: Partial<Record<BookingApiStatus, string>> = {
-      Confirmed: '#22c55e', CheckedIn: '#3b82f6', AwaitingCheckIn: '#f59e0b', AwaitingCheckOut: '#f59e0b',
-      Completed: '#9e9e9a', Cancelled: '#ef4444', NoShow: '#ef4444', Blocked: '#ef4444',
-      OnHold: '#a855f7', AwaitingCustomerAcknowledgement: '#a855f7', Pending: '#eab308', Unconfirmed: '#eab308',
-      Expired: '#9e9e9a', Unknown: '#9e9e9a',
+      Confirmed: 'var(--d3-green-500)', CheckedIn: 'var(--d3-blue-500)', AwaitingCheckIn: 'var(--d3-amber-500)', AwaitingCheckOut: 'var(--d3-amber-500)',
+      Completed: 'var(--d3-ink-500)', Cancelled: 'var(--d3-red-500)', NoShow: 'var(--d3-red-500)', Blocked: 'var(--d3-red-500)',
+      OnHold: 'var(--d3-purple-500)', AwaitingCustomerAcknowledgement: 'var(--d3-purple-500)', Pending: 'var(--d3-yellow-500)', Unconfirmed: 'var(--d3-yellow-500)',
+      Expired: 'var(--d3-ink-500)', Unknown: 'var(--d3-ink-500)',
     };
-    return status === 'all' ? '' : colors[status] ?? '#94A3B8';
+    return status === 'all' ? '' : colors[status] ?? 'var(--d3-slate-400)';
   }
 
   /** Whole nights between check-in and check-out (null when a date is missing). */

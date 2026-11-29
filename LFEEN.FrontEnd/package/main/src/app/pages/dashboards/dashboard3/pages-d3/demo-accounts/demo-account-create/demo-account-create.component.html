@@ -141,8 +141,8 @@
                         [attr.aria-label]="'d3.demoAccounts.create.decrease' | translate" (click)="stepDays(-1)">
                   <i-tabler name="minus" class="icon-16"></i-tabler>
                 </button>
-                <input id="da-days" name="durationDays" type="number" inputmode="numeric"
-                       [min]="limits.minDays" [max]="limits.maxDays" step="1"
+                <!-- text + appNumericInput, not type=number: that drops Arabic digits «١٤» (BUG-2958) -->
+                <input id="da-days" name="durationDays" type="text" inputmode="numeric" appNumericInput maxlength="3"
                        [disabled]="submitting" [(ngModel)]="durationDays"
                        [appFieldError]="errors.durationDays" fieldErrorId="da-days-err"
                        (blur)="onBlur('durationDays')" (ngModelChange)="onInput('durationDays')" />

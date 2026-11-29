@@ -12,20 +12,20 @@
   align-items: center;
   gap: 12px;
   padding: 10px 16px;
-  border: 1.5px dashed #CBD5E1;
+  border: 1.5px dashed var(--d3-slate-300);
   border-radius: 14px;
-  background: #fff;
+  background: var(--d3-ink-0);
   cursor: pointer;
   text-align: start;
   transition: border-color 0.15s ease, background 0.15s ease;
 
   &:hover, &.is-dragging {
-    border-color: #16a34a;
-    background: #f0fdf4;
+    border-color: var(--d3-green-600);
+    background: var(--d3-green-50);
   }
 }
 
-.upload-icon { color: #9E9E9A; flex-shrink: 0; }
+.upload-icon { color: var(--d3-ink-500); flex-shrink: 0; }
 
 .upload-texts {
   display: flex;
@@ -37,13 +37,13 @@
 .upload-text {
   font-size: 12px;
   font-weight: 700;
-  color: #111110;
+  color: var(--d3-ink-900);
 }
 
 .upload-subtext {
   font-size: 11px;
   font-weight: 500;
-  color: #9E9E9A;
+  color: var(--d3-ink-500);
 }
 
 .uploaded-file-chip {
@@ -51,10 +51,10 @@
   align-items: center;
   gap: 8px;
   padding: 10px 14px;
-  border: 1px solid #dcfce7;
+  border: 1px solid var(--d3-green-100);
   border-radius: 14px;
-  background: #f0fdf4;
-  color: #16a34a;
+  background: var(--d3-green-50);
+  color: var(--d3-green-600);
 }
 
 .file-name {
@@ -62,7 +62,7 @@
   min-width: 0;
   font-size: 12px;
   font-weight: 700;
-  color: #111110;
+  color: var(--d3-ink-900);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -72,7 +72,7 @@
   flex-shrink: 0;
   font-size: 11px;
   font-weight: 600;
-  color: #6B6B67;
+  color: var(--d3-ink-600);
   direction: ltr;
 }
 
@@ -83,14 +83,14 @@
   width: 22px;
   height: 22px;
   border-radius: 50%;
-  background: #fff;
-  color: #6B6B67;
+  background: var(--d3-ink-0);
+  color: var(--d3-ink-600);
   display: flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
   transition: background 0.2s ease;
 
-  &:hover { background: #dcfce7; }
+  &:hover { background: var(--d3-green-100); }
   &:disabled { opacity: 0.5; cursor: not-allowed; }
 }

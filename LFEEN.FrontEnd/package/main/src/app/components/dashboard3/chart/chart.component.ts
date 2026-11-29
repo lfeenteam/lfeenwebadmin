@@ -15,7 +15,9 @@ import {
   ApexDataLabels,
   ApexTooltip,
   ApexMarkers,
+  ApexPlotOptions,
 } from 'ng-apexcharts';
+import { ThemeService } from '../../../services/theme.service';
 import { AppPluralPipe } from '../../../pipes/app-plural.pipe';
 import { DashboardService } from '../../../pages/dashboards/dashboard3/services/dashboard.service';
 import { createDashboardPanel, dashboardPart, inertPanel } from '../../../pages/dashboards/dashboard3/services/dashboard-panel';
@@ -41,6 +43,7 @@ export type ChartOptions = {
   dataLabels: ApexDataLabels;
   tooltip: ApexTooltip;
   markers: ApexMarkers;
+  plotOptions: ApexPlotOptions;
   colors: string[];
 };
 
@@ -58,20 +61,24 @@ interface GrowthTab {
   key: GrowthSeriesKey;
   label: string;
   icon: D3IconName;
-  /** Monochrome shade per series (black → slate), matching the dashboard's white/black/gray palette. */
+  /** Palette variable (_palette.scss) — follows light / dark mode. */
+  token: string;
+  /** The same colour for CSS (template bindings). */
   color: string;
 }
 
 const TABS: GrowthTab[] = [
   // Each series in its own colour, the same as on the rest of the page:
   // guests = guest app green, hosts = host app blue, bookings = navy.
-  { key: 'newGuests', label: 'd3.chart.tabNewGuests', icon: 'guests', color: '#059669' },
-  { key: 'newMerchants', label: 'd3.chart.tabNewHosts', icon: 'hosts', color: '#2563EB' },
-  { key: 'bookings', label: 'd3.chart.tabBookings', icon: 'bookings', color: '#111827' },
+  { key: 'newGuests', label: 'd3.chart.tabNewGuests', icon: 'guests', token: '--d3-emerald-600', color: 'var(--d3-emerald-600)' },
+  { key: 'newMerchants', label: 'd3.chart.tabNewHosts', icon: 'hosts', token: '--d3-blue-600', color: 'var(--d3-blue-600)' },
+  { key: 'bookings', label: 'd3.chart.tabBookings', icon: 'bookings', token: '--d3-gray-900', color: 'var(--d3-gray-900)' },
 ];
 
-const AXIS_COLOR = '#90A1B9';
-const GRID_COLOR = '#EEF2F7';
+// ApexCharts draws SVG from JS, so these palette variables are resolved to real colours
+// (ThemeService.color) each time the options are built — and rebuilt on a light/dark switch.
+const AXIS_TOKEN = '--d3-slate-400';
+const GRID_TOKEN = '--d3-slate-100';
 /** Most date labels under the chart; the rest are skipped so they never overlap. */
 const MAX_X_LABELS = 6;
 /** dataQuality code: male/female percentages cover identity-verified guests only. */
@@ -116,16 +123,18 @@ export class ChartComponent {
   private readonly destroyRef = inject(DestroyRef);
   private readonly dashboard = inject(DashboardService);
   private readonly translate = inject(TranslateService);
+  private readonly theme = inject(ThemeService);
 
-  /** 'growth' = the growth chart, 'comparison' = hosts vs guests table + gender split. */
-  readonly part = dashboardPart<'growth' | 'comparison'>();
-  readonly showGrowth = this.part !== 'comparison';
-  readonly showComparison = this.part !== 'growth';
+  /** 'growth' = the growth chart, 'comparison' = hosts vs guests table, 'gender' = guest gender split. */
+  readonly part = dashboardPart<'growth' | 'comparison' | 'gender'>();
+  readonly showGrowth = this.part === 'all' || this.part === 'growth';
+  readonly showComparison = this.part === 'all' || this.part === 'comparison';
+  readonly showGender = this.part === 'all' || this.part === 'gender';
 
   readonly growth = this.showGrowth
     ? createDashboardPanel(this.dashboard.filters, (f) => this.dashboard.getGrowth(f))
     : inertPanel<DashboardGrowth>();
-  readonly summary = this.showComparison
+  readonly summary = this.showComparison || this.showGender
     ? createDashboardPanel(this.dashboard.filters, (f) => this.dashboard.getSummary(f))
     : inertPanel<DashboardSummary>();
   readonly lang = signal(this.translate.currentLang || 'ar');
@@ -156,6 +165,7 @@ export class ChartComponent {
   readonly chartOptions = computed<ChartOptions>(() => {
     const growth = this.growth.data();
     const lang = this.lang();
+    this.theme.resolved(); // colours change with light / dark
     return this.buildOptions(growth, lang, untracked(this.activeTab));
   });
 
@@ -182,8 +192,8 @@ export class ChartComponent {
 
     return {
       segments: [
-        { label: 'd3.chart.segMale', value: male, color: '#2563EB' },
-        { label: 'd3.chart.segFemale', value: female, color: '#7C3AED' },
+        { label: 'd3.chart.segMale', value: male, color: 'var(--d3-blue-600)', soft: 'var(--d3-blue-50)', ink: 'var(--d3-blue-700)' },
+        { label: 'd3.chart.segFemale', value: female, color: 'var(--d3-violet-600)', soft: 'var(--d3-violet-50)', ink: 'var(--d3-violet-700)' },
       ],
       // No known-gender guests → a 0%/0% bar would be meaningless, show a note instead.
       hasKnownData: knownCount !== 0 && male + female > 0,
@@ -208,7 +218,7 @@ export class ChartComponent {
     const next = this.buildOptions(this.growth.data(), this.lang(), idx);
     // Animate the switch on the live chart instead of re-creating it.
     this.apex()?.updateOptions(
-      { series: next.series, colors: next.colors, yaxis: next.yaxis, markers: next.markers, fill: next.fill, tooltip: next.tooltip },
+      { series: next.series, colors: next.colors, yaxis: next.yaxis, fill: next.fill, tooltip: next.tooltip },
       false,
       !reducedMotion(),
     );
@@ -236,6 +246,9 @@ export class ChartComponent {
     return formatRate(value, this.lang());
   }
 
+  /** For the count-up on the gender tiles. */
+  readonly formatPercentFn = (value: number) => formatRate(value, this.lang());
+
   formatCount(value: number): string {
     return formatInteger(value, this.lang());
   }
@@ -251,11 +264,16 @@ export class ChartComponent {
     const yTicks = Math.min(4, Math.ceil(max));
     const seriesName = this.translate.instant(tab.label);
     const animate = !reducedMotion();
+    const seriesColor = this.theme.color(tab.token);
+    const axisColor = this.theme.color(AXIS_TOKEN);
+    const gridColor = this.theme.color(GRID_TOKEN);
 
     return {
       series: [{ name: seriesName, data: values }],
+      // Daily counts are discrete, so bars: a smoothed line invented dips and peaks
+      // between days (and could dip below zero). Bars rise one after another on load.
       chart: {
-        type: 'area',
+        type: 'bar',
         height: 300,
         toolbar: { show: false },
         zoom: { enabled: false },
@@ -263,42 +281,32 @@ export class ChartComponent {
         parentHeightOffset: 0,
         animations: {
           enabled: animate,
-          speed: 1100,
-          animateGradually: { enabled: false, delay: 0 },
+          speed: 700,
+          animateGradually: { enabled: animate, delay: 25 },
           dynamicAnimation: { enabled: animate, speed: 450 },
         },
       },
-      colors: [tab.color],
-      stroke: { curve: 'smooth', width: 2.75, lineCap: 'round' },
-      fill: {
-        type: 'gradient',
-        gradient: {
-          shade: 'light',
-          type: 'vertical',
-          shadeIntensity: 0,
-          opacityFrom: 0.22,
-          opacityTo: 0,
-          stops: [0, 95],
+      colors: [seriesColor],
+      plotOptions: {
+        bar: {
+          columnWidth: '58%',
+          borderRadius: 5,
+          borderRadiusApplication: 'end',
         },
       },
+      stroke: { show: false, width: 0 },
+      fill: { type: 'solid', opacity: 1 },
       // Light dashed horizontal lines only, so the values can be read without clutter.
       grid: {
         show: true,
-        borderColor: GRID_COLOR,
+        borderColor: gridColor,
         strokeDashArray: 4,
         xaxis: { lines: { show: false } },
         yaxis: { lines: { show: true } },
         padding: { left: 8, right: 16, top: 4, bottom: 0 },
       },
       dataLabels: { enabled: false },
-      // A dot only on the hovered bucket — fixed decorative dots looked like data points.
-      markers: {
-        size: 0,
-        colors: ['#FFFFFF'],
-        strokeColors: tab.color,
-        strokeWidth: 2.5,
-        hover: { size: 6 },
-      },
+      markers: { size: 0 },
       tooltip: {
         enabled: true,
         // Custom card: period on top, colored dot + series + value below.
@@ -308,7 +316,7 @@ export class ChartComponent {
           return `<div class="d3-apx-tip">
             <div class="d3-apx-tip-date">${escapeHtml(date)}</div>
             <div class="d3-apx-tip-row">
-              <span class="d3-apx-tip-dot" style="background:${tab.color}"></span>
+              <span class="d3-apx-tip-dot" style="background:${seriesColor}"></span>
               <span class="d3-apx-tip-name">${escapeHtml(seriesName)}</span>
               <span class="d3-apx-tip-value">${escapeHtml(value == null ? EM_DASH : formatInteger(value, lang))}</span>
             </div>
@@ -322,11 +330,11 @@ export class ChartComponent {
           show: true,
           rotate: 0,
           hideOverlappingLabels: true,
-          style: { colors: AXIS_COLOR, fontSize: '11px', fontWeight: 600 },
+          style: { colors: axisColor, fontSize: '11px', fontWeight: 600 },
         },
         axisBorder: { show: false },
         axisTicks: { show: false },
-        crosshairs: { show: true, stroke: { color: '#CBD5E1', width: 1, dashArray: 3 } },
+        crosshairs: { show: true, fill: { type: 'solid', color: this.theme.color('--d3-slate-100') } },
         tooltip: { enabled: false },
       },
       yaxis: {
@@ -336,7 +344,7 @@ export class ChartComponent {
         forceNiceScale: true,
         labels: {
           show: true,
-          style: { colors: AXIS_COLOR, fontSize: '11px', fontWeight: 600 },
+          style: { colors: axisColor, fontSize: '11px', fontWeight: 600 },
           formatter: (v) => formatInteger(v, lang),
         },
         axisBorder: { show: false },

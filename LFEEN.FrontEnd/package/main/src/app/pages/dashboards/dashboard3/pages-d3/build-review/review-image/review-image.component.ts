@@ -1,4 +1,4 @@
-import { Component, DestroyRef, EventEmitter, Input, OnInit, Output, inject } from '@angular/core';
+import { Component, DestroyRef, EventEmitter, HostListener, Input, OnInit, Output, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { TablerIconsModule } from 'angular-tabler-icons';
@@ -13,6 +13,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { DashboardLoadingComponent } from 'src/app/components/dashboard3/dashboard-loading/dashboard-loading.component';
 import { ReviewEmptyStateComponent } from 'src/app/components/dashboard3/review-empty-state/review-empty-state.component';
 import { AppPluralPipe } from 'src/app/pipes/app-plural.pipe';
+import { CountUpDirective } from '../../../directives/count-up.directive';
 
 interface LocalPhoto {
   mediaId: number;
@@ -38,7 +39,7 @@ interface LocalGroup {
 @Component({
   selector: 'app-review-image',
   standalone: true,
-  imports: [CommonModule, FormsModule, TablerIconsModule, TranslateModule, DashboardLoadingComponent, ReviewEmptyStateComponent, AppPluralPipe],
+  imports: [CommonModule, FormsModule, TablerIconsModule, TranslateModule, DashboardLoadingComponent, ReviewEmptyStateComponent, AppPluralPipe, CountUpDirective],
   templateUrl: './review-image.component.html',
   styleUrl: './review-image.component.scss'
 })
@@ -47,6 +48,11 @@ export class ReviewImageComponent implements OnInit {
   @Input() readOnly = false;
   @Output() back    = new EventEmitter<void>();
   @Output() approve = new EventEmitter<PhotoReviewResponse>();
+  /** Decision already on record for this section (shown when read-only). */
+  @Input() sectionStatus: 'pending' | 'accepted' | 'rejected' = 'pending';
+  /** Title of the section after this one; null on the last section. */
+  @Input() nextTitleKey: string | null = null;
+  @Output() next = new EventEmitter<void>();
 
   private buildingService = inject(BuildingReviewService);
   private toastr = inject(ToastrService);
@@ -120,6 +126,57 @@ export class ReviewImageComponent implements OnInit {
       }
     }
     return result;
+  }
+
+  get dir(): 'rtl' | 'ltr' {
+    return this.translate.currentLang === 'en' ? 'ltr' : 'rtl';
+  }
+
+  get approvedCount(): number { return this.allPhotos.filter(p => p.decision === 'Approved').length; }
+  get rejectedCount(): number { return this.allPhotos.filter(p => p.decision === 'Rejected').length; }
+  get pendingCount(): number { return this.allPhotos.filter(p => p.decision === 'Pending').length; }
+
+  readonly ringLength = 2 * Math.PI * 24;
+
+  get ringOffset(): number {
+    const total = this.allPhotos.length || 1;
+    return this.ringLength * (1 - (this.approvedCount + this.rejectedCount) / total);
+  }
+
+  get ringColor(): string {
+    if (this.rejectedCount) return 'var(--d3-red-600)';
+    return this.pendingCount ? 'var(--d3-ink-900)' : 'var(--d3-green-600)';
+  }
+
+  /** Rejected photos with where they sit, for the side summary. */
+  get rejectedPhotos(): { label: string; reason: string }[] {
+    return this.photoGroups.flatMap(g => g.photos
+      .map((p, i) => ({ p, i }))
+      .filter(x => x.p.decision === 'Rejected')
+      .map(x => ({ label: `${g.groupLabel} · ${x.i + 1}`, reason: x.p.rejectionReason })));
+  }
+
+  /** Clicking the chosen decision again clears it back to pending. */
+  toggleDecision(photo: LocalPhoto, decision: 'Approved' | 'Rejected'): void {
+    if (this.readOnly || !photo.canReview) return;
+    if (photo.decision === decision) {
+      photo.decision = 'Pending';
+      photo.rejectionReason = '';
+      return;
+    }
+    this.setDecision(photo, decision);
+  }
+
+  // Full-size preview
+  previewPhoto: LocalPhoto | null = null;
+
+  openPreview(photo: LocalPhoto): void {
+    if (!photo.loadFailed) this.previewPhoto = photo;
+  }
+
+  @HostListener('document:keydown.escape')
+  closePreview(): void {
+    this.previewPhoto = null;
   }
 
   setDecision(photo: LocalPhoto, decision: 'Approved' | 'Rejected'): void {

@@ -110,6 +110,8 @@ export class DemoAccountDetailsComponent implements OnInit, OnDestroy {
   account: DemoAccount | null = null;
   loading = false;
   loadError: string | null = null;
+  /** BUG-2991: the server has no account with this id — shown in the page with a way back. */
+  notFound = false;
   demoDisabled = false;
   /** An action dialog is open or its result is being applied — every action button is off. */
   busy = false;
@@ -187,6 +189,7 @@ export class DemoAccountDetailsComponent implements OnInit, OnDestroy {
     this.loadRequest?.unsubscribe();
     this.loading = true;
     this.loadError = null;
+    this.notFound = false;
 
     this.loadRequest = this.service.get(this.id).subscribe({
       next: account => {
@@ -198,7 +201,7 @@ export class DemoAccountDetailsComponent implements OnInit, OnDestroy {
         this.loading = false;
         const e = readDemoError(err);
         if (this.isNotFound(e)) {
-          this.goBackNotFound();
+          this.showNotFound();
           return;
         }
         this.demoDisabled = e.code === 'DEMO_DISABLED';
@@ -458,8 +461,24 @@ export class DemoAccountDetailsComponent implements OnInit, OnDestroy {
     });
   }
 
+  /**
+   * Any 404 on GET/acting on demo-accounts/{id} means the account is gone, whatever errorCode
+   * comes with it (DEMO_ACCOUNT_NOT_FOUND, a generic NOT_FOUND, or none) — BUG-2991.
+   */
   private isNotFound(e: DemoApiError): boolean {
-    return e.code === 'DEMO_ACCOUNT_NOT_FOUND' || (!e.code && e.status === 404);
+    return e.code === 'DEMO_ACCOUNT_NOT_FOUND' || e.status === 404;
+  }
+
+  /** Opened with an id that isn't an account: say so in the page, with the way back to the list. */
+  private showNotFound(): void {
+    this.account = null;
+    this.notFound = true;
+    this.pageTitle.clear();
+  }
+
+  /** The list button in the not-found state — same as the header's back. */
+  backToListClick(): void {
+    this.backToList();
   }
 
   private goBackNotFound(): void {

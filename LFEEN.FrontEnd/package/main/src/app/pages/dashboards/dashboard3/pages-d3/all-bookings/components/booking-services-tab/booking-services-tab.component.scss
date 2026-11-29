@@ -17,7 +17,7 @@
   margin: 0;
   font-size: 12px;
   font-weight: 800;
-  color: #9e9e9a;
+  color: var(--d3-ink-500);
 }
 
 .service-items {
@@ -32,9 +32,9 @@
   justify-content: space-between;
   gap: 10px;
   padding: 12px;
-  border: 1px solid #e8e8e4;
+  border: 1px solid var(--d3-ink-200);
   border-radius: 14px;
-  background: #fdfdfb;
+  background: var(--d3-ink-25);
 }
 
 .service-item-info {
@@ -49,8 +49,8 @@
   width: 32px;
   height: 32px;
   border-radius: 10px;
-  background: #f3f3ef;
-  color: #6b6b67;
+  background: var(--d3-stone-100);
+  color: var(--d3-ink-600);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -68,7 +68,7 @@
 .service-item-name {
   font-size: 13px;
   font-weight: 700;
-  color: #111110;
+  color: var(--d3-ink-900);
 }
 
 .service-item-head {
@@ -84,7 +84,7 @@
   flex-wrap: wrap;
   gap: 4px;
   font-size: 11px;
-  color: #9e9e9a;
+  color: var(--d3-ink-500);
   font-weight: 500;
 }
 
@@ -92,9 +92,9 @@
   display: inline-flex;
   align-items: center;
   gap: 3px;
-  color: #6b6b67;
+  color: var(--d3-ink-600);
 
-  i-tabler { color: #f5a623; display: inline-flex; }
+  i-tabler { color: var(--d3-amber-500); display: inline-flex; }
   ::ng-deep svg { width: 12px; height: 12px; }
 }
 
@@ -113,13 +113,13 @@
   line-height: 1.5;
   white-space: nowrap;
 
-  &--done   { background: #e7f6ec; color: #1e7b3c; }
-  &--closed { background: #fdecec; color: #c0392b; }
-  &--open   { background: #fff4e0; color: #a15c00; }
+  &--done   { background: var(--d3-ink-100); color: var(--d3-green-700); }
+  &--closed { background: var(--d3-rose-50); color: var(--d3-orange-700); }
+  &--open   { background: var(--d3-orange-50); color: var(--d3-yellow-700); }
 }
 
 .service-amount-free {
-  color: #1e7b3c;
+  color: var(--d3-green-700);
   font-size: 13px;
 }
 
@@ -130,7 +130,7 @@
   gap: 5px;
   font-size: 14px;
   font-weight: 800;
-  color: #111110;
+  color: var(--d3-ink-900);
   direction: ltr;
 }
 
@@ -167,14 +167,14 @@
   justify-content: space-between;
   gap: 12px;
   padding: 12px 4px 4px;
-  border-top: 1px solid #e8e8e4;
+  border-top: 1px solid var(--d3-ink-200);
   margin-top: 4px;
 }
 
 .service-total-label {
   font-size: 13px;
   font-weight: 700;
-  color: #111110;
+  color: var(--d3-ink-900);
 }
 
 .finance-placeholder {
@@ -184,7 +184,7 @@
   justify-content: center;
   gap: 12px;
   padding: 40px 24px;
-  color: #9e9e9a;
+  color: var(--d3-ink-500);
   font-size: 13px;
 
   ::ng-deep svg { width: 24px; height: 24px; stroke-width: 1.5; }
@@ -197,4 +197,65 @@
 @keyframes servicesTabSpin {
   from { transform: rotate(0deg); }
   to   { transform: rotate(360deg); }
+}
+
+// ── Redesign: one grouped list with the total as its footer ──
+.detail-section-title {
+  color: var(--d3-slate-400);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.service-items {
+  gap: 0;
+  overflow: hidden;
+  border: 1px solid var(--d3-slate-100);
+  border-radius: 14px 14px 0 0;
+  background: var(--d3-ink-0);
+}
+
+.service-item {
+  padding: 13px 16px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  transition: background-color 0.26s ease;
+  animation: svcIn 0.45s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+
+  & + & { border-top: 1px solid var(--d3-slate-100); }
+
+  @for $i from 1 through 10 {
+    &:nth-child(#{$i}) { animation-delay: #{($i - 1) * 40}ms; }
+  }
+
+  @media (hover: hover) {
+    &:hover { background: var(--d3-gray-50); }
+  }
+}
+
+@keyframes svcIn { from { opacity: 0; transform: translateY(6px); } }
+
+.service-item-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: var(--d3-slate-100);
+  color: var(--d3-slate-500);
+}
+
+.service-item-name { color: var(--d3-gray-900); }
+
+.service-total-row {
+  margin-top: 0;
+  padding: 13px 16px;
+  border: 1px solid var(--d3-slate-100);
+  border-top: 0;
+  border-radius: 0 0 14px 14px;
+  background: var(--d3-slate-50);
+}
+
+.service-total-label { color: var(--d3-gray-900); }
+
+@media (prefers-reduced-motion: reduce) {
+  .service-item { animation: none; }
 }

@@ -1,0 +1,65 @@
+@use '../connect';
+
+.pd { display: flex; flex-direction: column; gap: 16px; }
+
+.pd__identity { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.pd__logo { width: 56px; height: 56px; border-radius: 14px; }
+.pd__titles { flex: 1 1 auto; min-width: 0; }
+.pd__titles h2 { margin: 0 0 4px; font-size: 20px; font-weight: 800; color: var(--d3-ink-900); }
+.pd__meta { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 13px; }
+.pd__edit { margin-inline-start: auto; }
+
+.pd__desc { margin: 0; font-size: 13px; font-weight: 600; color: var(--d3-slate-600); line-height: 1.8; white-space: pre-line; }
+
+.pd__facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 12px 20px;
+  margin: 0;
+
+  dt { font-size: 11px; font-weight: 700; color: var(--d3-ink-500); margin-bottom: 2px; }
+  dd { margin: 0; font-size: 13px; font-weight: 700; color: var(--d3-ink-900); min-width: 0; }
+}
+
+.pd__wide { grid-column: 1 / -1; }
+.pd__break { word-break: break-all; }
+.pd__link { color: var(--d3-blue-700); text-decoration: none; word-break: break-all; &:hover { text-decoration: underline; } }
+
+.pd__scopes { display: flex; flex-direction: column; gap: 8px; }
+.pd__label { font-size: 11px; font-weight: 700; color: var(--d3-ink-500); }
+.pd__chips { display: flex; flex-wrap: wrap; gap: 6px; }
+
+.pd__tabs {
+  display: inline-flex;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 12px;
+  background: var(--d3-slate-100);
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+  align-self: flex-start;
+
+  &::-webkit-scrollbar { display: none; }
+}
+
+.pd__tab {
+  all: unset;
+  box-sizing: border-box;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 16px;
+  border-radius: 9px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--d3-ink-600);
+  white-space: nowrap;
+  flex-shrink: 0;
+
+  &:hover { color: var(--d3-ink-900); }
+  &:focus-visible { outline: 2px solid var(--d3-slate-400); }
+  &.active { background: var(--d3-ink-0); color: var(--d3-ink-900); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08); }
+}

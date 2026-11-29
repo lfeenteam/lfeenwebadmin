@@ -1,9 +1,9 @@
 // Retry-only overrides on top of refund-resolve-dialog.component.scss. Black-and-white only.
-$ink:   #111110;
-$body:  #3F3F3C;
-$muted: #6B6B67;
-$line:  #E8E8E4;
-$soft:  #F7F7F5;
+$ink:   var(--d3-ink-900);
+$body:  var(--d3-ink-700);
+$muted: var(--d3-ink-600);
+$line:  var(--d3-ink-200);
+$soft:  var(--d3-ink-50);
 
 .rr-icon--retry {
   background: $ink;
@@ -14,7 +14,7 @@ $soft:  #F7F7F5;
   background: $ink;
   box-shadow: none;
 
-  &:hover { filter: none; background: #2B2B29; }
+  &:hover { filter: none; background: var(--d3-ink-800); }
 }
 
 .rt-summary {
@@ -44,7 +44,7 @@ $soft:  #F7F7F5;
   gap: 10px;
   padding: 12px 14px;
   border-radius: 14px;
-  background: #fff;
+  background: var(--d3-ink-0);
   border: 1px solid $ink;
   color: $body;
   font-size: 13px;

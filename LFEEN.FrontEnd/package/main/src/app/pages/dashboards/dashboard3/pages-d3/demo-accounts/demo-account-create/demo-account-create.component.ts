@@ -34,6 +34,8 @@ import { InvitationEditorComponent } from '../components/invitation-editor/invit
 import { InvitationPreviewComponent } from '../components/invitation-editor/invitation-preview.component';
 import { CredentialsDialogComponent, CredentialsDialogData } from '../components/credentials-dialog/credentials-dialog.component';
 import { FieldErrorDirective } from '../../../directives/field-error.directive';
+import { NumericInputDirective } from '../../../directives/numeric-input.directive';
+import { sanitizeNumericText } from '../../../utils/digits.util';
 
 type CreateSection = 'account' | 'trial' | 'message';
 type CreateField ='fullName' | 'channel' | 'email' | 'phoneNumber' | 'durationDays' | 'pin' | 'note';
@@ -51,7 +53,7 @@ const TRIAL_FIELDS: CreateField[] = ['durationDays', 'pin', 'note'];
   imports: [
     CommonModule, FormsModule, TablerIconsModule, TranslateModule,
     DemoAttachmentsComponent, InvitationEditorComponent, InvitationPreviewComponent, AppPluralPipe,
-    FieldErrorDirective,
+    FieldErrorDirective, NumericInputDirective,
   ],
   providers: [InvitationEditorStore],
   templateUrl: './demo-account-create.component.html',
@@ -256,9 +258,10 @@ export class DemoAccountCreateComponent implements OnInit {
     if (field === 'fullName' || field === 'durationDays') this.invitation.refresh();
   }
 
-  // Digits only; the input is rewritten so pasted spaces/letters don't linger on screen.
+  // Digits only (Arabic ones become 0-9 first, BUG-2958); the input is rewritten so pasted
+  // spaces/letters don't linger on screen.
   onPinInput(value: string, input: HTMLInputElement): void {
-    this.pin = (value ?? '').replace(/\D/g, '').slice(0, 6);
+    this.pin = sanitizeNumericText(value).slice(0, 6);
     if (input.value !== this.pin) input.value = this.pin;
     this.onInput('pin');
   }

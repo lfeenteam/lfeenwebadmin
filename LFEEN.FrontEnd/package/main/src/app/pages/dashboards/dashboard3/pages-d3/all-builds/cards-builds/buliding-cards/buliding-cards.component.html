@@ -28,7 +28,7 @@
   </div>
 
   <div class="card-main">
-    <h3 class="building-title">{{ building.title | translate }}</h3>
+    <h3 class="building-title" [title]="building.title | translate">{{ building.title | translate }}</h3>
     <p class="building-host" *ngIf="building.host">{{ building.host | translate }}</p>
     <p class="building-location" *ngIf="viewMode === 'grid'">
       <i-tabler name="map-pin" class="location-icon"></i-tabler>

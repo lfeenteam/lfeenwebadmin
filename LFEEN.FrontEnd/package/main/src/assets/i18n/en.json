@@ -135,10 +135,439 @@
     "noInternet": "No internet connection, please try again"
   },
   "d3": {
+    "connect": {
+      "title": "Connected systems",
+      "tabs": {
+        "partners": "Connected systems",
+        "calendarHealth": "Calendar health",
+        "connections": "Channel links",
+        "issues": "Channel issues"
+      },
+      "actions": {
+        "cancel": "Cancel",
+        "copy": "Copy",
+        "more": "More",
+        "details": "View details",
+        "edit": "Edit",
+        "retry": "Retry",
+        "save": "Save changes",
+        "refresh": "Refresh",
+        "close": "Close",
+        "confirm": "Confirm",
+        "clearFilter": "Clear filter"
+      },
+      "confirm": {
+        "typeToConfirm": "Type {{word}} to confirm"
+      },
+      "validation": {
+        "required": "This field is required",
+        "code": "2–40 characters: lower-case letters, digits and \"-\", starting with a letter",
+        "email": "Invalid email address",
+        "https": "Must be a full link starting with https://",
+        "max": "At most {{max}} characters"
+      },
+      "empty": {
+        "errorTitle": "Couldn’t load the data",
+        "noMatch": "No matching results"
+      },
+      "pagination": {
+        "total": "Total: {{count}}"
+      },
+      "partnerStatus": {
+        "Sandbox": "Sandbox",
+        "Certified": "Certified",
+        "Live": "Live for hosts",
+        "Suspended": "Suspended"
+      },
+      "partners": {
+        "title": "Connected systems",
+        "subtitle": "External systems that link hosts’ units to Lfeen and send rates and availability",
+        "add": "Add system",
+        "search": "Search by name, code or email",
+        "emptyTitle": "No connected systems yet",
+        "emptyDesc": "Add the first system; it starts in Sandbox.",
+        "table": {
+          "name": "System",
+          "code": "Code",
+          "status": "Status",
+          "connections": "Host links",
+          "units": "Mapped units",
+          "lastUsed": "Last used"
+        }
+      },
+      "form": {
+        "createTitle": "Add system",
+        "editTitle": "Edit system",
+        "subtitle": "The system’s details and scopes. A new system starts in Sandbox.",
+        "identity": "System details",
+        "code": "Code",
+        "codeHelp": "Lower-case letters, digits and \"-\". Can’t be changed later.",
+        "codeLocked": "The code can’t be changed.",
+        "name": "Name (English)",
+        "nameAr": "Name (Arabic)",
+        "description": "Description (English)",
+        "descriptionAr": "Description (Arabic)",
+        "contactEmail": "Contact email",
+        "links": "Links",
+        "linksHelp": "https links only.",
+        "linksHelpEdit": "https links only. Clear a link and save to remove it.",
+        "websiteUrl": "Website",
+        "logoUrl": "Logo URL",
+        "webhookUrl": "Webhook URL",
+        "webhookHelp": "With no webhook URL (or no secret), reservations wait for the system to pull them.",
+        "scopes": "Scopes",
+        "guestContactWarning": "Guest contact details need a signed data-processing agreement with the system."
+      },
+      "scopes": {
+        "properties_read": "Read properties",
+        "units_map": "Map units",
+        "availability_write": "Availability",
+        "rates_write": "Rates",
+        "reservations_read": "Reservations",
+        "reservations_guest_contact": "Guest contact details"
+      },
+      "details": {
+        "title": "System details",
+        "createdAt": "Added on",
+        "noScopes": "No scopes",
+        "tabsLabel": "System sections",
+        "tabs": {
+          "status": "Status",
+          "credentials": "Credentials",
+          "certification": "Certification",
+          "units": "Units"
+        }
+      },
+      "status": {
+        "title": "System status",
+        "hints": {
+          "Sandbox": "Sees demo accounts only",
+          "Certified": "Passed certification, not open to hosts yet",
+          "Live": "Available to every host",
+          "Suspended": "Tokens refused; units go back to Lfeen pricing"
+        },
+        "apply": "Apply status",
+        "reason": "Suspension reason",
+        "suspendedSince": "Suspended since {{date}}",
+        "suspendTitle": "Suspend system",
+        "suspendConfirm": "The system stops at once and all its units go back to Lfeen pricing. Host links are kept.",
+        "suspendAction": "Suspend system",
+        "unsuspendWarning": "Units don’t go back Live on their own; switch them from the Units tab.",
+        "notCertifiedTitle": "Certification report incomplete",
+        "notCertifiedDesc": "Missing steps, as reported by the server:",
+        "openReport": "Open the report",
+        "skipCheck": "Certify at our own risk",
+        "revokeTitle": "End all links",
+        "revokeDesc": "Closes every link this system has with hosts (end of contract); their properties and units go back to them at once. Can’t be undone.",
+        "revokeConfirm": "Every link of this system with hosts will be closed at once. This can’t be undone.",
+        "revokeAction": "End all links"
+      },
+      "credentials": {
+        "title": "Credentials",
+        "new": "New key",
+        "rotateHint": "Two keys can work at the same time: create a new one, let the system switch, then revoke the old one.",
+        "clientId": "Client ID",
+        "secretHint": "Secret starts with",
+        "createdAt": "Created",
+        "lastUsed": "Last used",
+        "state": "State",
+        "active": "Active",
+        "revoked": "Revoked",
+        "revoke": "Revoke",
+        "revokeTitle": "Revoke key",
+        "revokeConfirm": "Current tokens keep working until they expire (up to 60 minutes); no new token is issued with this key.",
+        "empty": "No keys yet"
+      },
+      "webhook": {
+        "title": "Webhook secret",
+        "desc": "The system uses it to check X-Lfeen-Signature on every webhook.",
+        "noUrl": "This system has no webhook URL — reservations wait for it to pull them.",
+        "rotate": "New secret",
+        "rotateTitle": "Issue a new webhook secret",
+        "rotateConfirm": "The old secret stops at once. The system must use the new one right away."
+      },
+      "secret": {
+        "credentialTitle": "New credentials",
+        "webhookTitle": "New webhook secret",
+        "clientSecret": "Client Secret",
+        "webhookSecret": "Secret",
+        "onceWarning": "The secret won’t be shown again. Copy it now and send it to the system securely.",
+        "webhookHint": "The old secret has stopped.",
+        "confirmClose": "Copied, close"
+      },
+      "certification": {
+        "ready": "Ready for certification",
+        "notReady": "Incomplete — not every required automatic step has passed",
+        "steps": "Certification steps",
+        "passed": "Passed",
+        "notPassed": "Not passed",
+        "manual": "Manual — checked by operations",
+        "optional": "Optional",
+        "stepTitles": {
+          "token": "Gets an access token",
+          "unit_mapped": "Maps a unit",
+          "unit_unmapped": "Unmaps a unit",
+          "full_sync": "Sends a full year of rates in one request",
+          "single_day_update": "Updates one night’s rate",
+          "range_update": "Updates a date range’s rate",
+          "restrictions": "Sends restrictions",
+          "availability": "Sends availability",
+          "reservation_created": "Receives and confirms a new reservation",
+          "reservation_modified": "Receives and confirms a modification",
+          "reservation_cancelled": "Receives and confirms a cancellation",
+          "webhook_delivered": "Receives reservations by webhook",
+          "managed_elsewhere": "Handles a unit linked to a channel manager",
+          "token_refresh": "Refreshes the token before it expires",
+          "signature_check": "Rejects a webhook with a wrong signature"
+        },
+        "testTitle": "Send test reservations",
+        "testDesc": "Sends the system 3 events in order (created, modified, cancelled) with no real booking. Demo account units only.",
+        "unit": "Unit",
+        "noUnits": "This system has no mapped units yet.",
+        "testAction": "Send test reservations",
+        "testSent": "Sent. Event numbers:"
+      },
+      "mode": {
+        "Shadow": "Shadow pricing",
+        "Live": "Sells at the system’s rates"
+      },
+      "units": {
+        "desc": "A mapped unit starts in Shadow: the system’s rates are only stored and Lfeen sells at its own. Open a unit to compare night by night and switch it.",
+        "period": "Comparison period",
+        "days": "{{n}} days",
+        "largest": "Largest",
+        "ready": "Ready",
+        "notReady": "Not ready",
+        "emptyTitle": "No mapped units",
+        "emptyDesc": "Units show here once the system maps them.",
+        "table": {
+          "unit": "Unit",
+          "room": "System room",
+          "mode": "Mode",
+          "priced": "Priced nights",
+          "missing": "Missing",
+          "held": "Held",
+          "closed": "Closed",
+          "difference": "Price difference",
+          "ready": "Ready"
+        }
+      },
+      "nights": {
+        "legend": {
+          "held": "Held rate waiting for the host",
+          "closed": "Closed",
+          "missing": "No rate from the system"
+        },
+        "date": "Night",
+        "lfeenRate": "Lfeen rate",
+        "partnerRate": "System rate",
+        "difference": "Difference",
+        "heldRate": "Held rate",
+        "available": "Available",
+        "minStay": "Min stay",
+        "noRate": "Missing",
+        "closed": "Closed",
+        "empty": "No nights in this period",
+        "notReadyDetail": "Missing nights: {{missing}} — held nights: {{held}}",
+        "allowOffers": "Allow Lfeen offers and coupons on top of the system’s rate",
+        "goLive": "Go Live",
+        "goLiveAnyway": "Go Live anyway",
+        "backToShadow": "Back to Lfeen pricing",
+        "backToShadowConfirm": "The unit goes back to Lfeen pricing at once; the system’s rates are only stored."
+      },
+      "calendar": {
+        "title": "Calendar sync health",
+        "subtitle": "How iCal calendars are being read, per platform. No live updates — press Refresh.",
+        "emptyTitle": "No linked calendars",
+        "emptyDesc": "Platforms show here once hosts link their calendars.",
+        "failingShare": "Share failing among the calendars being read",
+        "platformAlert": "Half or more of the calendars are failing — most likely a problem with the platform itself, not the hosts.",
+        "total": "Total",
+        "healthy": "Healthy",
+        "failing": "Failing",
+        "pending": "Pending",
+        "held": "Held",
+        "paused": "Paused",
+        "heldHint": "Held: many days disappeared at once; waiting for review.",
+        "lastSuccess": "Last successful read",
+        "topError": "Top failure reason"
+      },
+      "platforms": {
+        "gathern": "Gathern",
+        "airbnb": "Airbnb",
+        "booking": "Booking.com",
+        "other": "Other"
+      },
+      "feedErrors": {
+        "unreachable": "The platform doesn’t respond",
+        "gone": "The link expired or is blocked",
+        "notIcal": "The link isn’t a calendar",
+        "tooLarge": "Calendar too large or too many redirects",
+        "readError": "The calendar couldn’t be processed"
+      },
+      "kinds": {
+        "ChannelManager": "Channel manager",
+        "CalendarSync": "iCal calendar",
+        "DirectConnect": "Direct connect"
+      },
+      "connectionStatus": {
+        "Shadow": "Shadow",
+        "Active": "Active",
+        "Paused": "Paused"
+      },
+      "environments": {
+        "Live": "Production",
+        "Test": "Test"
+      },
+      "connections": {
+        "title": "Channel links",
+        "subtitle": "Properties linked to channel managers, calendars and direct connections",
+        "search": "Search by name, property ID or account",
+        "allKinds": "All kinds",
+        "retryReservations": "Retry reservations",
+        "retryHint": "Retries refused reservations on every link",
+        "hostManaged": "Managed by the host from their screen — view only",
+        "noProperty": "No property linked",
+        "on": "On",
+        "off": "Off",
+        "flags": {
+          "publishAvailabilityEnabled": "Send availability",
+          "receiveReservationsEnabled": "Receive reservations",
+          "publishRatesEnabled": "Send rates"
+        },
+        "setStatus": "Set status to \"{{status}}\"",
+        "statusTitle": "Change link status",
+        "statusConfirm": "Change \"{{name}}\" to \"{{status}}\"?",
+        "liveTitle": "Activate a production link",
+        "liveConfirm": "This is a real production link; activating it for the first time starts real traffic with the channel. Are you sure?",
+        "liveAction": "Activate anyway",
+        "syncRates": "Send rates now",
+        "fullSync": "Full sync",
+        "pullReservations": "Pull reservations",
+        "emptyTitle": "No channel links",
+        "table": {
+          "name": "Property",
+          "kind": "Kind",
+          "platform": "Platform",
+          "environment": "Environment",
+          "status": "Status",
+          "sync": "Sync",
+          "units": "Units",
+          "lastSync": "Last successful sync"
+        }
+      },
+      "issueTypes": {
+        "MappingMissing": "Unit mapped without a room on the platform",
+        "ReservationConflict": "Reservation conflicts with an existing booking",
+        "ReservationMissingData": "Reservation data from the platform is incomplete",
+        "AvailabilityDrift": "Platform availability differs from what we sent",
+        "StaleEvent": "Reservation event arrived too late to apply",
+        "DeadLetter": "Event failed 10 times and needs manual action",
+        "AuthenticationFailure": "The link’s platform credentials are no longer valid",
+        "PaidButUnitUnavailable": "Guest paid but the unit isn’t available here",
+        "ReservationChangedAfterStay": "Platform changed a reservation after the stay",
+        "GuestLockAccessChanged": "Stay changed for a guest holding a lock code",
+        "ListingBanned": "Reservation for a banned or unapproved unit/property",
+        "CalendarFeedFailing": "Calendar can’t be read",
+        "CalendarFeedMassRemoval": "Many days disappeared from a calendar"
+      },
+      "severity": {
+        "Low": "Low",
+        "Medium": "Medium",
+        "High": "High",
+        "Critical": "Critical"
+      },
+      "issueStatus": {
+        "Open": "Open",
+        "InProgress": "In progress",
+        "Resolved": "Resolved",
+        "Dismissed": "Dismissed"
+      },
+      "issues": {
+        "title": "Channel issues",
+        "subtitle": "Channel and calendar link problems that need follow-up",
+        "accountFilter": "Showing one account’s issues:",
+        "filters": {
+          "open": "Open",
+          "closed": "Closed",
+          "all": "All"
+        },
+        "allTypes": "All types",
+        "table": {
+          "type": "Issue",
+          "severity": "Severity",
+          "status": "Status",
+          "place": "Property / unit",
+          "channel": "Channel",
+          "detectedAt": "Detected"
+        },
+        "message": "Details",
+        "reservationCode": "Platform reservation code",
+        "bookingNumber": "Booking number",
+        "guest": "Guest",
+        "stay": "Stay",
+        "account": "Account",
+        "opsNote": "Operations note",
+        "resolvedAt": "Closed on",
+        "resolvedBy": "Closed",
+        "auto": "Automatically",
+        "manual": "Manually",
+        "resolution": "Resolution",
+        "resolutionPlaceholder": "What was done about it",
+        "resolveTitle": "Resolve issue",
+        "resolveAction": "Resolve",
+        "dismiss": "Dismiss (nothing to do)",
+        "emptyTitle": "No issues"
+      },
+      "toasts": {
+        "copied": "Copied",
+        "copyFailed": "Couldn’t copy",
+        "noChanges": "Nothing to save",
+        "partnerCreated": "System added",
+        "partnerUpdated": "Changes saved",
+        "statusChanged": "System status changed",
+        "connectionsRevoked": "{{count}} link(s) ended",
+        "credentialRevoked": "Key revoked",
+        "testSent": "Test reservations sent",
+        "wentLive": "The unit now sells at the system’s rates",
+        "backToShadow": "The unit is back on Lfeen pricing",
+        "connectionUpdated": "Link updated",
+        "ratesSynced": "Rates sent — queued: {{queued}}, nights sent: {{nights}}, unchanged: {{unchanged}}, failed: {{failed}}",
+        "fullSynced": "Full sync started — availability: {{availability}} (busy: {{busy}}), rates: {{rates}}, units: {{units}}",
+        "reservationsPulled": "Reservation pull requested",
+        "reservationsRetried": "Retried — checked: {{checked}}, applied: {{applied}}, still refused: {{refused}}, skipped: {{skipped}}, failed: {{failed}}",
+        "issueResolved": "Issue resolved",
+        "issueDismissed": "Issue dismissed"
+      },
+      "errors": {
+        "PARTNER_NOT_FOUND": "System not found",
+        "PARTNER_MAPPING_NOT_FOUND": "Unit mapping not found",
+        "PARTNER_MODE_INVALID": "Invalid mode",
+        "PARTNER_CODE_TAKEN": "The code is used by another system",
+        "PARTNER_NOT_CERTIFIED": "Certification report incomplete",
+        "PARTNER_SANDBOX_ONLY": "Available on demo accounts only",
+        "PARTNER_API_OFF": "The connected-systems service is off on the server",
+        "PARTNER_MAPPING_NOT_ACTIVE": "The mapping isn’t active or the system is suspended",
+        "PARTNER_SHADOW_TOO_SHORT": "At least 7 days of Shadow pricing are needed",
+        "PARTNER_UNIT_PRICING_MISSING": "The unit has no pricing set by the host",
+        "PARTNER_NOT_READY_FOR_LIVE": "The comparison isn’t ready (missing or held nights)",
+        "CHANNEL_CONNECTION_KIND_INVALID": "Invalid link kind",
+        "CHANNEL_CONNECTION_STATUS_INVALID": "Invalid link status",
+        "CHANNEL_CONNECTION_LIVE_CONFIRM_REQUIRED": "Activating a production link needs confirmation",
+        "CHANNEL_CONNECTION_NOT_FOUND": "Link not found",
+        "CHANNEL_ISSUE_ALREADY_CLOSED": "The issue is already closed",
+        "CHANNEL_ISSUE_NOT_FOUND": "Issue not found",
+        "forbidden": "You don’t have permission for this action",
+        "unexpected": "Something went wrong, please try again"
+      }
+    },
     "demoAccounts": {
       "title": "Demo Accounts",
       "subtitle": "Trial host accounts for prospective hosts to try Lfeen",
       "detailsTitle": "Demo account details",
+      "notFoundTitle": "Demo account not found",
+      "notFoundDesc": "We couldn't find this demo account. It may have been deleted, or the link is wrong.",
+      "backToList": "Back to demo accounts",
       "searchPlaceholder": "Search by name, email, phone, login number or ID number",
       "days": {
         "one": "{{count}} day",
@@ -748,6 +1177,7 @@
         "DEMO_PHONE_REQUIRED": "This account has no phone. Choose email.",
         "DEMO_DURATION_INVALID": "The length is longer than allowed. Reduce the number of days.",
         "DEMO_ACCOUNT_NOT_FOUND": "Account not found",
+        "detailLoadTitle": "Could not load the demo account",
         "DEMO_ACCOUNT_DISABLED": "The account is disabled and accepts no actions.",
         "DEMO_CREATE_FAILED": "Could not create the account and nothing was saved. Try again.",
         "DEMO_USER_MISSING": "This account's user data is missing. Contact the development team.",
@@ -818,6 +1248,10 @@
       "offlineHint": "No internet connection — the data shown may be out of date",
       "account": "Account menu",
       "unread": "Unread",
+      "theme": "Light / dark mode",
+      "themeLight": "Light",
+      "themeDark": "Dark",
+      "themeSystem": "Same as device",
       "viewAllNotifications": "View all notifications",
       "userName": "Hassan Maghfouri",
       "userRole": "Chief Executive Officer"
@@ -872,6 +1306,7 @@
     },
     "sidebar": {
       "demoAccounts": "Demo Accounts",
+      "connectivityPartners": "Connected Systems",
       "brand": "LFEEN",
       "dashboard": "Dashboard",
       "buildings": "Buildings",
@@ -1478,6 +1913,16 @@
       }
     },
     "profileChanges": {
+      "layout": {
+        "sectionsTitle": "Requested sections",
+        "field": "Field",
+        "changed": "Changed",
+        "unchanged": "No change",
+        "lockedNote": "Core details are fixed and can't be edited by the host from settings",
+        "guestsNote": "Guests keep seeing the current values until approval",
+        "zoom": "Zoom",
+        "certificate": "Register certificate"
+      },
       "reviewTitle": "Review Account Profile Change",
       "queueHint": "Branding and commercial register changes waiting for a decision, oldest first. Guests keep seeing the current values until approval.",
       "queueEmpty": "No changes waiting for review",
@@ -1654,6 +2099,18 @@
     },
     "allBuilds": {
       "title": "All Buildings",
+      "layout": {
+        "subtitle": "Host buildings on the platform: publishing, review and bans",
+        "others": "Other statuses",
+        "viewCards": "Cards",
+        "viewTable": "Table",
+        "view": "View building",
+        "stoppedHint": "The building is published but currently inactive",
+        "clearFilter": "Remove filter",
+        "city": "City",
+        "type": "Type",
+        "sort": "Sort"
+      },
       "cards": {
         "totalBuildings": "Total Buildings",
         "buildingsAvailable": "Available Buildings",
@@ -1777,6 +2234,18 @@
       }
     },
     "allUnits": {
+      "layout": {
+        "subtitle": "Units on the platform, grouped under each building",
+        "others": "Other statuses",
+        "viewCards": "Cards",
+        "viewTable": "Table",
+        "account": "Account",
+        "property": "Building",
+        "sort": "Sort",
+        "clearFilter": "Remove filter",
+        "viewUnit": "View unit",
+        "reviewUnit": "Review unit"
+      },
       "title": "All Units",
       "placeholder": "Units content under development...",
       "cards": {
@@ -1901,9 +2370,9 @@
       "appsPerformance": "Apps Performance",
       "appsPerformanceHint": "Hosts app and guests app side by side",
       "performance": "Performance Analytics",
-      "performanceHint": "Growth over the period and what needs your decision now",
+      "performanceHint": "Growth and revenue sources over the period",
       "detailed": "Detailed Analytics",
-      "detailedHint": "Revenue sources, comparisons and top booking cities",
+      "detailedHint": "Comparisons, guest gender split and top booking cities",
       "hostsApp": "Hosts App",
       "guestsApp": "Guests App"
     },
@@ -2014,25 +2483,58 @@
       "severityWarning": "Warning",
       "severityOpportunity": "Opportunity",
       "severityInfo": "Info",
-      "viewDetails": "View details"
+      "viewDetails": "View details",
+      "filterAll": "All",
+      "filterBySeverity": "Filter by severity",
+      "prevPage": "Previous page",
+      "nextPage": "Next page",
+      "pageN": "Page {{n}}",
+      "openItems": {
+        "one": "1 open item, by priority",
+        "other": "{{count}} open items, by priority"
+      }
     },
     "loginPage": {
       "sidebar": {
-        "title1": "Smart Management",
-        "title2": "For the largest booking platform in the Kingdom",
-        "description": "Full control of properties, hosts, and daily operations with artificial intelligence and extreme accuracy."
+        "title1": "Smart management",
+        "title2": "for the Kingdom’s largest booking platform",
+        "description": "Full control over buildings, hosts and daily operations, precise to the detail.",
+        "live": "Live",
+        "activity": {
+          "booking": "New booking confirmed",
+          "unit": "New unit awaiting review",
+          "host": "New host awaiting activation",
+          "refund": "Refund request approved"
+        }
       },
       "form": {
-        "title": "LFEEN Heroes Login",
-        "emailLabel": "Admin Email",
+        "badge": "LFEEN admin console",
+        "title": "Welcome back",
+        "subtitle": "Sign in with your admin account to continue to the dashboard.",
+        "emailLabel": "Email",
         "passwordLabel": "Password",
+        "passwordPlaceholder": "Enter your password",
         "forgotPassword": "Forgot password?",
-        "rememberMe": "Remember login details on this device",
-        "submit": "Enter Control Panel",
+        "rememberMe": "Remember me on this device",
+        "submit": "Sign in",
+        "loading": "Verifying…",
+        "showPassword": "Show password",
+        "hidePassword": "Hide password",
+        "capsLock": "Caps Lock is on",
+        "errorTitle": "Couldn’t sign you in",
+        "errors": {
+          "emailRequired": "Enter your email",
+          "emailInvalid": "Enter a valid email address",
+          "passwordRequired": "Enter your password"
+        },
         "messages": {
           "success": "Login Successful",
           "error": "Login Failed"
         }
+      },
+      "footer": {
+        "secure": "Secure, encrypted connection",
+        "brand": "LFEEN"
       }
     },
     "forgotPasswordPage": {
@@ -2757,6 +3259,62 @@
       }
     },
     "buildReview": {
+      "layout": {
+        "statFloors": "Floors",
+        "statUnits": "Units",
+        "statServices": "Services & amenities",
+        "statViews": "Views",
+        "statPhotos": "Total photos",
+        "photosProgress": "Photo review",
+        "photosRemaining": "{{count}} waiting for your decision",
+        "photosAllReviewed": "All photos reviewed",
+        "photosApproveLocked": "Review every photo ({{count}} left) to approve this section",
+        "acceptPhoto": "Accept",
+        "rejectPhoto": "Reject",
+        "zoom": "Zoom",
+        "close": "Close",
+        "noReasonYet": "No reason yet",
+        "preview": "Photo preview",
+        "rulesSummary": "{{allowed}} allowed · {{blocked}} not allowed",
+        "allowed": "Allowed",
+        "notAllowed": "Not allowed",
+        "licenseDetails": "Licence details",
+        "licenseValidity": "Licence validity",
+        "daysLeft": "{{count}} days left",
+        "expiredDaysAgo": "Expired {{count}} days ago",
+        "sectionOf": "Section {{n}} of {{total}}",
+        "backToSections": "Back to all sections",
+        "decisionTitle": "Decision for this section",
+        "decisionHint": "Accept the section if the details are correct, or reject it with a note telling the host what to fix.",
+        "nextSection": "Next section",
+        "enabled": "On",
+        "disabled": "Off",
+        "highlightedGroup": "Highlighted in the description",
+        "otherGroup": "Other services",
+        "readOnlyAccepted": "This section was accepted",
+        "readOnlyRejected": "This section was rejected",
+        "readOnlyPending": "This section is view only",
+        "readOnlyHint": "Read-only view",
+        "unitsTotal": "Total units: {{count}}",
+        "sectionsTitle": "Section review",
+        "sectionsHint": "Review each section and accept it, or reject it with a note for the host",
+        "remaining": "{{count}} of {{total}} left to review",
+        "allReviewed": "All sections reviewed",
+        "startHere": "Start here",
+        "next": "Next",
+        "startReview": "Start review",
+        "open": "View",
+        "acceptedNote": "Reviewed and accepted by the admin.",
+        "pendingNote": "Not reviewed yet.",
+        "finalTitle": "Final decision",
+        "rejectionHint": "These notes are sent to the host with the rejection",
+        "propertyType": "Building type",
+        "copyId": "Copy building ID",
+        "copied": "Copied",
+        "accepted": "Accepted",
+        "rejected": "Rejected",
+        "pending": "Under review"
+      },
       "title": "Building Review",
       "reviewRequestsBC": "Review Requests",
       "buildingCrumbLabel": "Building",
@@ -2772,8 +3330,8 @@
       "buildingInfo": {
         "imageAlt": "Building Image",
         "orgLabel": "Operating Organization",
-      "operatorLabelEstablishment": "Operating Establishment",
-      "operatorLabelIndividual": "Operator",
+        "operatorLabelEstablishment": "Operating Establishment",
+        "operatorLabelIndividual": "Operator",
         "orgName": "Riyadah Hotel Group",
         "totalUnitsLabel": "Total Units"
       },
@@ -3035,6 +3593,18 @@
       }
     },
     "unitReview": {
+      "layout": {
+        "unitLabel": "Unit",
+        "sectionsTitle": "Section review",
+        "remaining": "{{count}} of {{total}} left to review",
+        "allReviewed": "All sections reviewed",
+        "startHere": "Start here",
+        "next": "Next",
+        "startReview": "Start review",
+        "open": "View",
+        "pending": "Awaiting decision",
+        "lockHint": "Review every section first to approve or reject the unit."
+      },
       "title": "Unit Review",
       "reviewRequestsBC": "Review Requests",
       "unitCrumbLabel": "Unit",
@@ -3774,7 +4344,8 @@
         "complaint": "Complaint",
         "general": "General",
         "technical": "Technical",
-        "account": "Account"
+        "account": "Account",
+        "none": "No subject"
       },
       "customerFilters": {
         "dept": {
@@ -3924,6 +4495,24 @@
     "bookings": {
       "title": "Bookings Record",
       "subtitle": "Every platform booking, from the client portal and hosts, in one place",
+      "calendar": {
+        "viewTable": "Table",
+        "viewCalendar": "Calendar",
+        "arrivals": "Arrivals",
+        "departures": "Departures",
+        "today": "Today",
+        "prevMonth": "Previous month",
+        "nextMonth": "Next month",
+        "monthCount": "Bookings this month: {{count}}",
+        "dayArrivals": "Bookings arriving this day",
+        "dayDepartures": "Bookings leaving this day",
+        "dayCount": "{{count}} bookings",
+        "dayEmpty": "No bookings on this day",
+        "arrival": "Arrival",
+        "departure": "Departure",
+        "capped": "This day has more bookings; use the table with the date filter to see them all",
+        "loadError": "Couldn't load the calendar"
+      },
       "cards": {
         "totalBookings": "Total Bookings",
         "confirmed": "Confirmed Bookings",
@@ -3983,6 +4572,10 @@
           "blockedWordLabel": "Word / phrase to block",
           "blockedWordPlaceholder": "e.g. the offensive word",
           "blockedWordHint": "Only this word or phrase is blocklisted — not the whole comment.",
+          "errors": {
+            "tooShort": "Too short — use at least {{min}} characters.",
+            "notInComment": "This word isn't in the comment — pick a whole word or consecutive words from the comment text."
+          },
           "confirmBtn": "Delete & block word"
         },
         "rejectDialog": {
@@ -4023,7 +4616,7 @@
         "client": "Client",
         "unit": "Unit / Property",
         "dates": "Check-in / Check-out",
-        "nights": { "one":"1 night", "other":"{{count}} nights" },
+        "nights": { "one": "1 night", "other": "{{count}} nights" },
         "amount": "Amount",
         "status": "Status",
         "empty": "No bookings found"
@@ -4153,7 +4746,10 @@
           }
         },
         "loading": "Loading booking details...",
-        "loadError": "Failed to load booking details"
+        "loadError": "Failed to load booking details",
+        "close": "Close",
+        "copyNumber": "Copy booking number",
+        "copied": "Copied"
       }
     },
     "accountManagement": {
@@ -4161,6 +4757,16 @@
       "reviewTitle": "Review Account",
       "noResults": "No matching accounts found",
       "searchPlaceholder": "Search by account name or tax number",
+      "subtitle": "Host accounts on the platform: review, approval and follow-up",
+      "viewCards": "Cards",
+      "viewTable": "Table",
+      "statsOthers": "Other statuses",
+      "colAccount": "Account",
+      "colStatus": "Status",
+      "detailsTitle": "Account details",
+      "accountType": "Account type",
+      "openAccount": "Open account page",
+      "close": "Close",
       "stats": {
         "total": "Total Accounts",
         "active": "Active",
@@ -5244,7 +5850,8 @@
         "total": "Total Subscribers",
         "growth": "growth",
         "growthBadge": "+{{percent}}% growth",
-        "free": "Free subscriptions", "freeDesc": "Currently active"
+        "free": "Free subscriptions",
+        "freeDesc": "Currently active"
       },
       "classification": {
         "hotel": "Hotel",
@@ -5279,7 +5886,8 @@
       "period": {
         "monthly": "Monthly",
         "annual": "Annual",
-        "free": "Free", "noExpiry": "No expiry"
+        "free": "Free",
+        "noExpiry": "No expiry"
       },
       "status": {
         "active": "Active",
@@ -5397,183 +6005,183 @@
         }
       },
       "serviceSettings": {
-      "pageTitle": "Service Settings",
-      "backBtn": "Back to services list",
-      "billingModelLabel": "Service type",
-      "advanced": {
-        "title": "Additional settings",
-        "desc": "Service type and activation, service details, features and tiers",
-        "typeTitle": "Service type and activation",
-        "typeDesc": "Whether the service is paid or free, and whether it activates automatically or needs admin approval"
-      },
-      "usage": {
-        "typeLabel": "Usage fee (per transaction)",
-        "types": {
-          "None": "No usage fee",
-          "PerUnit": "Fixed amount per transaction",
-          "PercentageOfValue": "Percentage of the transaction value"
+        "pageTitle": "Service Settings",
+        "backBtn": "Back to services list",
+        "billingModelLabel": "Service type",
+        "advanced": {
+          "title": "Additional settings",
+          "desc": "Service type and activation, service details, features and tiers",
+          "typeTitle": "Service type and activation",
+          "typeDesc": "Whether the service is paid or free, and whether it activates automatically or needs admin approval"
         },
-        "perUnitLabel": "Amount per transaction",
-        "percentLabel": "Percentage of the transaction value",
-        "capLabel": "Maximum fee per transaction",
-        "hint": "Debited from the merchant's wallet the moment each operation happens — there's no subscription fee. For a percentage, the cap is reserved from the wallet until the real value is known. Changing the price closes the old one, so past charges keep the price they were made at.",
+        "usage": {
+          "typeLabel": "Usage fee (per transaction)",
+          "types": {
+            "None": "No usage fee",
+            "PerUnit": "Fixed amount per transaction",
+            "PercentageOfValue": "Percentage of the transaction value"
+          },
+          "perUnitLabel": "Amount per transaction",
+          "percentLabel": "Percentage of the transaction value",
+          "capLabel": "Maximum fee per transaction",
+          "hint": "Debited from the merchant's wallet the moment each operation happens — there's no subscription fee. For a percentage, the cap is reserved from the wallet until the real value is known. Changing the price closes the old one, so past charges keep the price they were made at.",
+          "errors": {
+            "unitPrice": "The usage fee must be greater than zero",
+            "cap": "A maximum fee per transaction is required and must be greater than zero"
+          }
+        },
+        "billingModelHint": {
+          "Paid": "Has prices; the merchant pays according to the billing method.",
+          "Free": "No prices, period options, tiers or discount codes.",
+          "BuiltIn": "Activated through its own flow (like e-invoicing). No prices."
+        },
+        "billingChange": {
+          "title": "Change the service type?",
+          "toFree": "All of this service's prices, period options and tiers will be deactivated (not deleted). Current subscribers keep their term until it ends.",
+          "toPaid": "Current subscribers stay free, and the service won't accept new subscriptions until you add a price.",
+          "other": "The service type will change, and the service will have no prices or tiers.",
+          "confirm": "Confirm change",
+          "needsPrice": "The service will become paid: set a monthly or yearly price above zero, or it won't accept new subscriptions."
+        },
+        "unsavedDraft": {
+          "title": "Unsaved addition",
+          "message": "You typed a new feature or tier but didn't press its own Save, so it won't be saved with the service settings. Discard it?",
+          "confirm": "Discard it",
+          "leaveMessage": "You typed a new feature or tier but didn't press its own Save. If you leave the page, it won't be saved.",
+          "leaveConfirm": "Leave without saving"
+        },
+        "noChanges": "Nothing was changed",
+        "loading": "Loading...",
+        "notFound": "Service not found.",
+        "saved": "Service settings saved",
+        "saving": "Saving...",
         "errors": {
-          "unitPrice": "The usage fee must be greater than zero",
-          "cap": "A maximum fee per transaction is required and must be greater than zero"
-        }
-      },
-      "billingModelHint": {
-        "Paid": "Has prices; the merchant pays according to the billing method.",
-        "Free": "No prices, period options, tiers or discount codes.",
-        "BuiltIn": "Activated through its own flow (like e-invoicing). No prices."
-      },
-      "billingChange": {
-        "title": "Change the service type?",
-        "toFree": "All of this service's prices, period options and tiers will be deactivated (not deleted). Current subscribers keep their term until it ends.",
-        "toPaid": "Current subscribers stay free, and the service won't accept new subscriptions until you add a price.",
-        "other": "The service type will change, and the service will have no prices or tiers.",
-        "confirm": "Confirm change",
-        "needsPrice": "The service will become paid: set a monthly or yearly price above zero, or it won't accept new subscriptions."
-      },
-      "unsavedDraft": {
-        "title": "Unsaved addition",
-        "message": "You typed a new feature or tier but didn't press its own Save, so it won't be saved with the service settings. Discard it?",
-        "confirm": "Discard it",
-        "leaveMessage": "You typed a new feature or tier but didn't press its own Save. If you leave the page, it won't be saved.",
-        "leaveConfirm": "Leave without saving"
-      },
-      "noChanges": "Nothing was changed",
-      "loading": "Loading...",
-      "notFound": "Service not found.",
-      "saved": "Service settings saved",
-      "saving": "Saving...",
-      "errors": {
-        "negativePrice": "Prices and fees can't be below zero",
-        "invalidPrice": "Paid recurring prices must be greater than zero; setup fees cannot be negative"
-      },
-      "serviceStatusLabel": "Service status",
-      "title": "Settings & customization for {{service}}",
-      "activeNow": "Service currently active",
-      "inactiveNow": "Service currently inactive",
-      "headerDesc": "Customize integration data sources, fee rules by facility classification, free trial terms, and the list of subscribed facilities",
-      "actions": "Actions",
-      "editRow": "Edit",
-      "deleteRow": "Delete",
-      "state": {
-        "title": "Service Status Control",
-        "desc": "Manage the platform's operating status and customize renewal and subscription behavior for all linked facilities.",
-        "currentStatus": "Current status",
-        "stopped": "Permanently stopped",
-        "stoppedDesc": "Fully close the service for all facilities",
-        "renewalStopped": "Renewal stopped",
-        "renewalStoppedDesc": "Prevent auto-renewal of current subscriptions",
-        "suspended": "Temporarily suspended",
-        "suspendedDesc": "Pause the service with the ability to resume",
-        "active": "Fully active",
-        "activeDesc": "The service runs at full capacity for all subscribers",
-        "confirmBtn": "Confirm change",
-        "oneWeek": "One week",
-        "twoWeeks": "Two weeks",
-        "oneMonth": "One month",
-        "durationTitle": "Duration Settings",
-        "durationDesc": "Specify the required period to apply the selected status"
-      },
-      "integration": {
-        "title": "Integration data fields",
-        "desc": "What a merchant must enter before subscribing, so the platform can connect to the third-party service on their behalf (e.g. a username and password). Every value is stored encrypted.",
-        "addField": "Add field",
-        "deactivate": "Deactivate field",
-        "empty": "No integration fields for this service yet.",
-        "labelArPlaceholder": "Field name in Arabic",
-        "labelEnPlaceholder": "Field name in English",
-        "keyPlaceholder": "field_key",
-        "keyInvalid": "Key: English letters, digits and _ only, and not already used",
-        "immutableNote": "A field can't be edited after creation. To change it, deactivate it and create a new one. The values merchants enter are never shown here.",
-        "types": {
-          "Text": "Plain text",
-          "Secret": "Encrypted secret",
-          "Url": "URL"
+          "negativePrice": "Prices and fees can't be below zero",
+          "invalidPrice": "Paid recurring prices must be greater than zero; setup fees cannot be negative"
         },
-        "addBtn": "Add new field",
-        "fieldName": "Field name",
-        "dataType": "Data type",
-        "required": "Required",
-        "optional": "Optional",
-        "dataTypePlaceholder": "Text describing the data type...",
-        "fieldNamePlaceholder": "Enter field name..."
-      },
-      "facilities": {
-        "title": "Service subscribers",
-        "desc": "Every subscription to this service (account-wide or for one property), active and expired.",
-        "searchPlaceholder": "Search for a facility...",
-        "facility": "Facility & classification",
-        "plan": "Tier & period",
-        "startDate": "Start date",
-        "renewalDate": "Expiry date",
-        "amountPaid": "Price",
-        "status": "Status",
-        "planType": {
-          "annualAdvanced": "Annual - advanced",
-          "monthly": "Monthly",
-          "annualTrial": "Annual - trial"
-        },
-        "subscriberStatus": {
-          "active": "Active",
-          "trial": "Trial"
-        },
-        "empty": "No one has subscribed to this service yet."
-      },
-      "pricing": {
-        "title": "Default standard pricing for the service",
-        "desc": "Applied when no custom pricing rules exist above",
-        "monthlyLabel": "Standard monthly price (SAR)",
-        "noPricePlaceholder": "No price set",
-        "setupFeeLabel": "Setup fee (one-time)",
-        "annualLabel": "Standard annual price (SAR)"
-      },
-      "trial": {
-        "title": "Free trial period settings",
-        "desc": "Grant new facilities access to test the service before subscription and billing begin",
-        "durationLabel": "Trial period duration (days)",
-        "days": "days",
-        "recommended": "(Recommended)",
-        "none": "No trial period",
-        "readOnlyNote": "The trial length is set on the service's default tier and is shown here read-only. When a trial applies, the subscription and setup fees are waived for its duration, once per merchant.",
-        "infoNote": "Once the trial ends, automatic sending is stopped and a notice is sent to the facility to pay for the subscription and continue the service without losing integration settings.",
-        "setupFeeLabel": "Setup period amount",
-        "setupFeePlaceholder": "Enter the setup fee..."
-      },
-      "footerNote": "All edits here are saved at the global service level and affect all subscribed accounts.",
-      "misconfigured": {
-        "noPrice": "This paid service has no active price, so it won't accept new subscriptions until you add one.",
-        "leftoverPricing": "This service isn't paid but still has active prices or tiers left over."
-      },
-      "builtInFieldsNote": "Built-in services don't take integration fields.",
-      "steps": {
-        "navLabel": "Service setup steps",
-        "readOnly": "Read-only",
+        "serviceStatusLabel": "Service status",
+        "title": "Settings & customization for {{service}}",
+        "activeNow": "Service currently active",
+        "inactiveNow": "Service currently inactive",
+        "headerDesc": "Customize integration data sources, fee rules by facility classification, free trial terms, and the list of subscribed facilities",
+        "actions": "Actions",
+        "editRow": "Edit",
+        "deleteRow": "Delete",
         "state": {
-          "done": "Done",
-          "todo": "Needs setup",
-          "optional": "Optional",
-          "skipped": "Not needed"
+          "title": "Service Status Control",
+          "desc": "Manage the platform's operating status and customize renewal and subscription behavior for all linked facilities.",
+          "currentStatus": "Current status",
+          "stopped": "Permanently stopped",
+          "stoppedDesc": "Fully close the service for all facilities",
+          "renewalStopped": "Renewal stopped",
+          "renewalStoppedDesc": "Prevent auto-renewal of current subscriptions",
+          "suspended": "Temporarily suspended",
+          "suspendedDesc": "Pause the service with the ability to resume",
+          "active": "Fully active",
+          "activeDesc": "The service runs at full capacity for all subscribers",
+          "confirmBtn": "Confirm change",
+          "oneWeek": "One week",
+          "twoWeeks": "Two weeks",
+          "oneMonth": "One month",
+          "durationTitle": "Duration Settings",
+          "durationDesc": "Specify the required period to apply the selected status"
         },
-        "details": {
-          "title": "Service details",
-          "desc": "The name, description, category and features merchants see on the service card.",
-          "description": "Description",
-          "noDescription": "No description yet"
+        "integration": {
+          "title": "Integration data fields",
+          "desc": "What a merchant must enter before subscribing, so the platform can connect to the third-party service on their behalf (e.g. a username and password). Every value is stored encrypted.",
+          "addField": "Add field",
+          "deactivate": "Deactivate field",
+          "empty": "No integration fields for this service yet.",
+          "labelArPlaceholder": "Field name in Arabic",
+          "labelEnPlaceholder": "Field name in English",
+          "keyPlaceholder": "field_key",
+          "keyInvalid": "Key: English letters, digits and _ only, and not already used",
+          "immutableNote": "A field can't be edited after creation. To change it, deactivate it and create a new one. The values merchants enter are never shown here.",
+          "types": {
+            "Text": "Plain text",
+            "Secret": "Encrypted secret",
+            "Url": "URL"
+          },
+          "addBtn": "Add new field",
+          "fieldName": "Field name",
+          "dataType": "Data type",
+          "required": "Required",
+          "optional": "Optional",
+          "dataTypePlaceholder": "Text describing the data type...",
+          "fieldNamePlaceholder": "Enter field name..."
+        },
+        "facilities": {
+          "title": "Service subscribers",
+          "desc": "Every subscription to this service (account-wide or for one property), active and expired.",
+          "searchPlaceholder": "Search for a facility...",
+          "facility": "Facility & classification",
+          "plan": "Tier & period",
+          "startDate": "Start date",
+          "renewalDate": "Expiry date",
+          "amountPaid": "Price",
+          "status": "Status",
+          "planType": {
+            "annualAdvanced": "Annual - advanced",
+            "monthly": "Monthly",
+            "annualTrial": "Annual - trial"
+          },
+          "subscriberStatus": {
+            "active": "Active",
+            "trial": "Trial"
+          },
+          "empty": "No one has subscribed to this service yet."
         },
         "pricing": {
-          "title": "Pricing"
+          "title": "Default standard pricing for the service",
+          "desc": "Applied when no custom pricing rules exist above",
+          "monthlyLabel": "Standard monthly price (SAR)",
+          "noPricePlaceholder": "No price set",
+          "setupFeeLabel": "Setup fee (one-time)",
+          "annualLabel": "Standard annual price (SAR)"
         },
-        "status": {
-          "title": "Publish the service",
-          "desc": "Once setup is done: Fully active = merchants can subscribe, Temporarily suspended = exists but closed to new subscriptions, Permanently stopped = the service is closed."
-        }
-      },
-      "cancelBtn": "Discard changes",
-      "saveBtn": "Save & update settings"
+        "trial": {
+          "title": "Free trial period settings",
+          "desc": "Grant new facilities access to test the service before subscription and billing begin",
+          "durationLabel": "Trial period duration (days)",
+          "days": "days",
+          "recommended": "(Recommended)",
+          "none": "No trial period",
+          "readOnlyNote": "The trial length is set on the service's default tier and is shown here read-only. When a trial applies, the subscription and setup fees are waived for its duration, once per merchant.",
+          "infoNote": "Once the trial ends, automatic sending is stopped and a notice is sent to the facility to pay for the subscription and continue the service without losing integration settings.",
+          "setupFeeLabel": "Setup period amount",
+          "setupFeePlaceholder": "Enter the setup fee..."
+        },
+        "footerNote": "All edits here are saved at the global service level and affect all subscribed accounts.",
+        "misconfigured": {
+          "noPrice": "This paid service has no active price, so it won't accept new subscriptions until you add one.",
+          "leftoverPricing": "This service isn't paid but still has active prices or tiers left over."
+        },
+        "builtInFieldsNote": "Built-in services don't take integration fields.",
+        "steps": {
+          "navLabel": "Service setup steps",
+          "readOnly": "Read-only",
+          "state": {
+            "done": "Done",
+            "todo": "Needs setup",
+            "optional": "Optional",
+            "skipped": "Not needed"
+          },
+          "details": {
+            "title": "Service details",
+            "desc": "The name, description, category and features merchants see on the service card.",
+            "description": "Description",
+            "noDescription": "No description yet"
+          },
+          "pricing": {
+            "title": "Pricing"
+          },
+          "status": {
+            "title": "Publish the service",
+            "desc": "Once setup is done: Fully active = merchants can subscribe, Temporarily suspended = exists but closed to new subscriptions, Permanently stopped = the service is closed."
+          }
+        },
+        "cancelBtn": "Discard changes",
+        "saveBtn": "Save & update settings"
       }
     },
     "subscriptionLog": {
@@ -5727,7 +6335,8 @@
         "title": "Request details",
         "close": "Close",
         "processedAt": "Processed on",
-        "requestType": "Request type", "lineStatus": "Line status",
+        "requestType": "Request type",
+        "lineStatus": "Line status",
         "tier": "Tier",
         "period": "Period",
         "scope": "Scope",
@@ -5754,6 +6363,7 @@
       "usedTimes": { "one": "{{count}} use", "other": "{{count}} uses" },
       "openEnded": "Open-ended",
       "copied": "Code copied",
+      "copyCode": "Copy code {{code}}",
       "immutableNote": "Codes can't be edited after creation, and can only be deleted if they haven't been used yet. To change a code, deactivate or delete it and create a new one.",
       "deleteBtn": "Delete code",
       "deleted": "Discount code deleted",
@@ -5963,6 +6573,21 @@
         "Approved": "Approved",
         "Rejected": "Rejected"
       },
+      "layout": {
+        "copyRef": "Copy reference code",
+        "copied": "Copied",
+        "progressTitle": "Review progress",
+        "progressCount": "{{done}} of {{total}} sections approved",
+        "filledCount": "{{done}} of {{total}} added",
+        "notAdded": "Not added",
+        "notAttached": "Not attached",
+        "sectionBusiness": "Business details",
+        "sectionBank": "Bank account",
+        "sectionTax": "Tax details",
+        "bankName": "Bank",
+        "disabledNote": "The review status “{{status}}” means the account request was approved, but the account itself is currently disabled by an admin.",
+        "sectionDocuments": "Documents"
+      },
       "notSubmittedNotice": {
         "title": "Registration incomplete",
         "desc": "The account owner hasn't submitted their details for review yet, so the account can't be accepted or rejected. It will appear under \"Under Review\" once it's submitted."
@@ -6126,7 +6751,29 @@
       }
     },
     "platformOffers": {
-      "title": "Platform Offers", "subtitle": "Admin-owned offers that apply platform-wide, to any unit regardless of merchant", "add": "Add Offer", "cancel": "Cancel", "edit": "Edit", "viewDetails": "View Details", "activate": "Activate", "deactivate": "Deactivate", "delete": "Delete", "retry": "Try again", "total": { "one": "{{count}} offer", "other": "{{count}} offers" }, "automatic": "Automatic", "saved": "Offer saved successfully", "deleted": "Offer deleted successfully", "confirmStatus": "Are you sure you want to change this offer's status?", "confirmDelete": "Are you sure you want to delete this offer? This cannot be undone.", "allUnits": "Applies to all units", "noData": "No data yet", "pickDate": "Pick a date", "pickTime": "Pick a time",
+      "title": "Platform Offers",
+      "subtitle": "Admin-owned offers that apply platform-wide, to any unit regardless of merchant",
+      "add": "Add Offer",
+      "cancel": "Cancel",
+      "edit": "Edit",
+      "viewDetails": "View Details",
+      "activate": "Activate",
+      "deactivate": "Deactivate",
+      "delete": "Delete",
+      "retry": "Try again",
+      "notFoundTitle": "Offer not found",
+      "notFoundDesc": "We couldn't find this offer. It may have been deleted, or the link is wrong.",
+      "backToList": "Back to platform offers",
+      "total": { "one": "{{count}} offer", "other": "{{count}} offers" },
+      "automatic": "Automatic",
+      "saved": "Offer saved successfully",
+      "deleted": "Offer deleted successfully",
+      "confirmStatus": "Are you sure you want to change this offer's status?",
+      "confirmDelete": "Are you sure you want to delete this offer? This cannot be undone.",
+      "allUnits": "Applies to all units",
+      "noData": "No data yet",
+      "pickDate": "Pick a date",
+      "pickTime": "Pick a time",
       "filters": { "search": "Search by name or code", "allTriggers": "All trigger types", "allStatuses": "All statuses", "min": "Min discount", "max": "Max discount", "reset": "Reset filters" },
       "status": { "active": "Active", "inactive": "Inactive", "expired": "Expired", "scheduled": "Scheduled" },
       "confirm": { "deleteTitle": "Delete this offer?", "deleteMessage": "This offer will be permanently deleted. This action cannot be undone.", "deleteAction": "Delete offer", "activateTitle": "Activate this offer?", "activateMessage": "The offer will become available whenever its configured rules and dates are met.", "activateAction": "Activate offer", "deactivateTitle": "Deactivate this offer?", "deactivateMessage": "The offer will stop applying to new bookings until it is activated again.", "deactivateAction": "Deactivate offer" },
@@ -6134,7 +6781,7 @@
       "table": { "offer": "Offer", "code": "Code", "discount": "Discount", "validity": "Validity", "status": "Status", "uses": "uses", "actions": "Actions" },
       "empty": { "title": "No offers yet", "text": "Platform offers you create will appear here." },
       "errors": { "title": "We couldn't load the offers", "load": "Unable to load platform offers.", "detail": "Unable to load offer details.", "action": "Unable to complete this action.", "save": "Unable to save this offer." },
-      "validation": { "required": "This field is required.", "positive": "Value must be greater than zero.", "rowIncomplete": "Complete every field in this row or remove it.", "fixErrors": "Please complete the required fields highlighted in red.", "maxLength": "Maximum {{max}} characters.", "notNegative": "Value cannot be negative.", "wholeNumber": "Value must be a whole number.", "invalidValue": "This value is not valid.", "serverFieldErrors": "The offer was not saved. Check the fields highlighted in red.","maxValue": "Value must not exceed {{max}}.", "codePattern": "Use English letters, numbers, - and _ only, with no spaces.", "days": "Use comma-separated weekdays only: Sat,Sun,Mon,Tue,Wed,Thu,Fri", "time": "Offer time must be between 00:00 and 23:59.", "happyHourBoth": "Set both the offer start and end time.", "happyHourSame": "Offer start time must differ from the end time.", "endBeforeStart": "End date must be after the start date.", "endInPast": "End date cannot be in the past.", "tooFar": "Date cannot be more than {{years}} years from today.", "minGtMax": "Maximum stay must be greater than or equal to the minimum stay.", "dailyGtTotal": "Daily limit cannot exceed the total limit.", "userGtTotal": "Per-customer total cannot exceed the total usage limit.", "unitsRequired": "Select at least one unit.", "exclusionRange": "Exclusion end must be after its start.", "exclusionOutside": "Exclusion period must be inside the offer period." },
+      "validation": { "required": "This field is required.", "positive": "Value must be greater than zero.", "rowIncomplete": "Complete every field in this row or remove it.", "fixErrors": "Please complete the required fields highlighted in red.", "maxLength": "Maximum {{max}} characters.", "notNegative": "Value cannot be negative.", "wholeNumber": "Value must be a whole number.", "invalidValue": "This value is not valid.", "serverFieldErrors": "The offer was not saved. Check the fields highlighted in red.", "maxValue": "Value must not exceed {{max}}.", "codePattern": "Use English letters, numbers, - and _ only, with no spaces.", "days": "Use comma-separated weekdays only: Sat,Sun,Mon,Tue,Wed,Thu,Fri", "time": "Offer time must be between 00:00 and 23:59.", "happyHourBoth": "Set both the offer start and end time.", "happyHourSame": "Offer start time must differ from the end time.", "endBeforeStart": "End date must be after the start date.", "endInPast": "End date cannot be in the past.", "tooFar": "Date cannot be more than {{years}} years from today.", "minGtMax": "Maximum stay must be greater than or equal to the minimum stay.", "dailyGtTotal": "Daily limit cannot exceed the total limit.", "userGtTotal": "Per-customer total cannot exceed the total usage limit.", "unitsRequired": "Select at least one unit.", "exclusionRange": "Exclusion end must be after its start.", "exclusionOutside": "Exclusion period must be inside the offer period." },
       "happyHour": { "hint": "From {{start}} to {{end}}", "hintNextDay": "From {{start}} to {{end}} (next day)", "summary": "Available from {{start}} to {{end}}", "summaryNextDay": "Available from {{start}} to {{end}} (next day)", "from": "From {{start}}", "until": "Until {{end}}" },
       "weekDays": { "Sat": "Saturday", "Sun": "Sunday", "Mon": "Monday", "Tue": "Tuesday", "Wed": "Wednesday", "Thu": "Thursday", "Fri": "Friday" },
       "yes": "Yes",
@@ -6148,7 +6795,16 @@
       "form": { "createTitle": "Create Platform Offer", "editTitle": "Edit Platform Offer", "subtitle": "Configure an offer that applies across the platform, regardless of merchant.", "preview": "Preview", "unnamed": "Unnamed offer", "save": "Save Offer", "saving": "Saving…", "addExclusion": "Add Exclusion Period", "addMessage": "Add Message", "addTerm": "Add Term" }
     },
     "contactUs": {
-      "title": "Contact Us", "subtitle": "Review and resolve messages received from visitors", "total": { "one": "message", "other": "messages" }, "search": "Search by name, phone, email or subject", "filterLabel": "Filter by status", "retry": "Try again", "closePanel": "Close details", "previousPage": "Previous page", "nextPage": "Next page", "pagination": "Showing {{from}}–{{to}} of {{total}}",
+      "title": "Contact Us",
+      "subtitle": "Review and resolve messages received from visitors",
+      "total": { "one": "message", "other": "messages" },
+      "search": "Search by name, phone, email or subject",
+      "filterLabel": "Filter by status",
+      "retry": "Try again",
+      "closePanel": "Close details",
+      "previousPage": "Previous page",
+      "nextPage": "Next page",
+      "pagination": "Showing {{from}}–{{to}} of {{total}}",
       "status": { "all": "All", "new": "New", "viewed": "Viewed", "closed": "Closed" },
       "table": { "sender": "Sender", "subject": "Subject", "attachments": "Files", "date": "Received", "status": "Status" },
       "empty": { "title": "No messages found", "text": "New contact messages will appear here." },

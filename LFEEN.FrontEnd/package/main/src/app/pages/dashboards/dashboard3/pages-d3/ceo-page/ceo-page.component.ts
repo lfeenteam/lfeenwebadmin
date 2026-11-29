@@ -23,7 +23,7 @@ const PAGE_STYLES = {
     'focus-visible:tw-outline-none focus-visible:tw-ring-2 focus-visible:tw-ring-ink/25',
 } as const;
 
-/** Analytics row: chart 8 / decisions 4, or one full-width card when only one is allowed. */
+/** Analytics row: growth chart 8 / revenue sources 4, or one full-width card when only one is allowed. */
 const ANALYTICS_GRID = {
   pair: 'tw-grid-cols-[minmax(0,2fr)_minmax(0,1fr)] max-[1199px]:tw-grid-cols-1',
   single: 'tw-grid-cols-1',
@@ -65,19 +65,21 @@ export class CeoPageComponent {
   readonly hasOverview = computed(() => this.access.inSection('overview').length > 0);
   readonly showGrowth = computed(() => this.access.can('growthChart'));
   readonly showDecisions = computed(() => this.access.can('executiveInsights'));
-  readonly hasAnalytics = computed(() => this.showGrowth() || this.showDecisions());
+  readonly showRevenueSources = computed(() => this.access.can('revenueSources'));
+  /** Growth chart beside revenue sources (the decisions have their own full-width row). */
+  readonly hasAnalytics = computed(() => this.showGrowth() || this.showRevenueSources());
   readonly hasApps = computed(() =>
     this.access.inSection('hosts').length > 0 || this.access.inSection('guests').length > 0
   );
-  readonly showRevenueSources = computed(() => this.access.can('revenueSources'));
   readonly showComparison = computed(() => this.access.can('hostGuestComparison'));
   readonly showCities = computed(() => this.access.can('topCities'));
-  readonly detailsCount = computed(() => this.access.inSection('details').length);
+  /** Cards in the details row: the comparison brings the gender card with it (same data). */
+  readonly detailsCount = computed(() => (this.showComparison() ? 2 : 0) + (this.showCities() ? 1 : 0));
   readonly hasAny = computed(() => this.access.visible().length > 0);
 
   readonly S = PAGE_STYLES;
   readonly analyticsGridClass = computed(() =>
-    this.showGrowth() && this.showDecisions() ? ANALYTICS_GRID.pair : ANALYTICS_GRID.single
+    this.showGrowth() && this.showRevenueSources() ? ANALYTICS_GRID.pair : ANALYTICS_GRID.single
   );
   readonly detailsGridClass = computed(() => DETAILS_GRID[this.detailsCount()] ?? DETAILS_GRID[3]);
 

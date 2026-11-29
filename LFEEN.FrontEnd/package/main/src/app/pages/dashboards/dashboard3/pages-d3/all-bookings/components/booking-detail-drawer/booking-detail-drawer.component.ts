@@ -139,6 +139,20 @@ export class BookingDetailDrawerComponent implements OnChanges, OnDestroy {
     this.closed.emit();
   }
 
+  /** Header "copy" button: puts the booking number on the clipboard and shows a tick briefly. */
+  numberCopied = false;
+  private copiedTimer?: ReturnType<typeof setTimeout>;
+
+  copyNumber(): void {
+    const number = this.bookingDetail?.number;
+    if (!number || !navigator.clipboard) return;
+    navigator.clipboard.writeText(number).then(() => {
+      this.numberCopied = true;
+      clearTimeout(this.copiedTimer);
+      this.copiedTimer = setTimeout(() => (this.numberCopied = false), 1400);
+    }).catch(() => { /* clipboard blocked: nothing to show */ });
+  }
+
   private setBodyScrollLock(lock: boolean): void {
     if (lock === this.scrollLocked) return;
     this.scrollLocked = lock;

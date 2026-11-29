@@ -12,6 +12,8 @@ import { MaterialModule } from 'src/app/material.module';
 import { CoreService } from 'src/app/services/core.service';
 import { LoginService } from '../../services/login/login.service';
 import { extractApiErrorMessage } from '../../utils/api-error.util';
+import { ThemeToggleComponent } from '../../../../../components/dashboard3/theme-toggle/theme-toggle.component';
+import { AuthShowcaseComponent } from '../login/auth-showcase/auth-showcase.component';
 
 interface ApiFieldError {
   field?: string;
@@ -41,7 +43,7 @@ function passwordsMatchValidator(group: AbstractControl): ValidationErrors | nul
 @Component({
   selector: 'app-reset-password',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, RouterModule, MaterialModule, TablerIconsModule, TranslateModule],
+  imports: [CommonModule, ReactiveFormsModule, RouterModule, MaterialModule, TablerIconsModule, TranslateModule, AuthShowcaseComponent, ThemeToggleComponent],
   templateUrl: './reset-password.component.html',
   styleUrls: ['../login/login.component.scss', '../login/auth-pages.scss']
 })

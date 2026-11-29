@@ -11,7 +11,7 @@
   justify-content: space-between;
   gap: var(--d3-space-4);
   padding: 0 var(--d3-space-6);
-  background: rgba(255, 255, 255, 0.92);
+  background: color-mix(in srgb, var(--d3-ink-0) 92%, transparent);
   backdrop-filter: saturate(1.4) blur(10px);
   border-bottom: 1px solid var(--d3-border);
   box-sizing: border-box;
@@ -88,7 +88,7 @@
   &:focus-visible { outline: none; box-shadow: var(--d3-focus-ring); }
 
   &.is-offline {
-    border-color: #FECACA;
+    border-color: var(--d3-red-200);
     background: var(--d3-danger-soft);
     color: var(--d3-danger);
 
@@ -105,8 +105,23 @@
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: #00C950;
+  background: var(--d3-green-500);
   box-shadow: 0 0 0 3px rgba(0, 201, 80, 0.18);
+}
+
+// Live: a calm pulse around the dot says the data is live. Stops when offline
+// (the dot turns red and still) and under prefers-reduced-motion.
+.d3-conn:not(.is-offline) .d3-conn-dot {
+  animation: d3-live-pulse 2.4s ease-out infinite;
+}
+
+@keyframes d3-live-pulse {
+  0% { box-shadow: 0 0 0 0 rgba(0, 201, 80, 0.45); }
+  70%, 100% { box-shadow: 0 0 0 8px rgba(0, 201, 80, 0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .d3-conn .d3-conn-dot { animation: none; }
 }
 
 
@@ -142,7 +157,7 @@
   &[aria-expanded='true'] {
     background: var(--d3-navy-900);
     border-color: var(--d3-navy-900);
-    color: #FFFFFF;
+    color: var(--d3-ink-0);
   }
 }
 

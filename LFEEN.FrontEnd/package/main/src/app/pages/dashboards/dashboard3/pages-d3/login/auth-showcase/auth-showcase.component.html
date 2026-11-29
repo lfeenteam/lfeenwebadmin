@@ -1,0 +1,32 @@
+<div class="hero">
+  <div class="orbit orbit--outer">
+    <span class="sat sat--green sat--top"><i-tabler name="calendar-event"></i-tabler></span>
+    <span class="sat sat--blue sat--right"><i-tabler name="building"></i-tabler></span>
+    <span class="sat sat--amber sat--left"><i-tabler name="receipt-refund"></i-tabler></span>
+  </div>
+  <div class="orbit orbit--inner">
+    <span class="pip pip--start"></span>
+    <span class="pip pip--ink pip--end"></span>
+    <span class="sat sat--bottom"><i-tabler name="user"></i-tabler></span>
+  </div>
+  <span class="hero-shadow"></span>
+  <img src="assets/images/backgrounds/login_image1.png" alt="" class="illustration is-light" />
+  <img src="assets/images/backgrounds/login_image1-dark.png" alt="" class="illustration is-dark" />
+</div>
+
+<div class="headline">
+  <h2 class="headline-title">
+    <span>{{ 'd3.loginPage.sidebar.title1' | translate }}</span>
+    <span>{{ 'd3.loginPage.sidebar.title2' | translate }}</span>
+  </h2>
+  <p class="headline-text">{{ 'd3.loginPage.sidebar.description' | translate }}</p>
+</div>
+
+<div class="ticker">
+  <span class="live-dot"></span>
+  <span class="ticker-tag">{{ 'd3.loginPage.sidebar.live' | translate }}</span>
+  <span class="ticker-sep"></span>
+  @for (key of [activityKey]; track key) {
+    <span class="ticker-text">{{ key | translate }}</span>
+  }
+</div>

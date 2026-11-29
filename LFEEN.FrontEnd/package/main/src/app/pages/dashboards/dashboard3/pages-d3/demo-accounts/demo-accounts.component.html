@@ -98,8 +98,8 @@
           <tbody>
             @for (item of items; track item.id) {
               <tr class="da-row" tabindex="0" (click)="open(item)" (keydown.enter)="open(item)">
-                <td>
-                  <span class="da-name">{{ item.fullName }}</span>
+                <td class="da-name-cell">
+                  <span class="da-name" [title]="item.fullName">{{ item.fullName }}</span>
                   <!-- Latest activation request, coloured by its status -->
                   @if (item.activationRequestStatus; as rs) {
                     <span class="ar-status da-req-badge" [ngClass]="'ar-' + rs.toLowerCase()"

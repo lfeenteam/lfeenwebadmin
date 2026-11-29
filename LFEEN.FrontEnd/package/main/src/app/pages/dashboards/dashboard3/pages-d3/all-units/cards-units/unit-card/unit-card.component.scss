@@ -1,12 +1,14 @@
+@use '../unit-card' as *;
+
 :host {
   display: block;
   height: 100%;
 }
 
 .unit-card {
-  background: #ffffff;
+  background: var(--d3-ink-0);
   border-radius: 40px;
-  border: 1px solid #E8E8E4;
+  border: 1px solid var(--d3-ink-200);
   padding: 24px;
   height: 100%;
   box-sizing: border-box;
@@ -51,56 +53,56 @@
     }
 
     &--active {
-      background: #F0FDF4;
-      .status-dot  { background: #16A34A; }
-      .status-text { color: #16A34A; }
+      background: var(--d3-green-50);
+      .status-dot  { background: var(--d3-green-600); }
+      .status-text { color: var(--d3-green-600); }
     }
 
     &--pending {
-      background: #FFFBEB;
-      .status-dot  { background: #D97706; }
-      .status-text { color: #D97706; }
+      background: var(--d3-amber-50);
+      .status-dot  { background: var(--d3-amber-600); }
+      .status-text { color: var(--d3-amber-600); }
     }
 
     &--underReview {
-      background: #EFF6FF;
-      .status-dot  { background: #2563EB; }
-      .status-text { color: #2563EB; }
+      background: var(--d3-blue-50);
+      .status-dot  { background: var(--d3-blue-600); }
+      .status-text { color: var(--d3-blue-600); }
     }
 
     &--pendingChanges {
-      background: #FFF7ED;
-      .status-dot  { background: #EA580C; }
-      .status-text { color: #EA580C; }
+      background: var(--d3-orange-50);
+      .status-dot  { background: var(--d3-orange-600); }
+      .status-text { color: var(--d3-orange-600); }
     }
 
     &--pendingAfterRejection {
-      background: #FFF1F2;
-      .status-dot  { background: #E11D48; }
-      .status-text { color: #E11D48; }
+      background: var(--d3-rose-50);
+      .status-dot  { background: var(--d3-rose-600); }
+      .status-text { color: var(--d3-rose-600); }
     }
 
     &--stopped {
-      background: #F7F7F5;
-      .status-dot  { background: #9E9E9A; }
-      .status-text { color: #9E9E9A; }
+      background: var(--d3-ink-50);
+      .status-dot  { background: var(--d3-ink-500); }
+      .status-text { color: var(--d3-ink-500); }
     }
 
     &--draft {
-      background: #F4F4F4;
-      .status-dot  { background: #9E9E9A; }
-      .status-text { color: #6b6b67; }
+      background: var(--d3-zinc-100);
+      .status-dot  { background: var(--d3-ink-500); }
+      .status-text { color: var(--d3-ink-600); }
     }
   }
 
   &__id {
     font-size: 14px;
     font-weight: 800;
-    color: #111110;
-    background: #F0FDF4;
+    color: var(--d3-ink-900);
+    background: var(--d3-green-50);
     padding: 4px 12px;
     border-radius: 14px;
-    border: 1px solid #E8E8E4;
+    border: 1px solid var(--d3-ink-200);
     min-width: 42px;
     text-align: center;
     display: inline-flex;
@@ -120,7 +122,7 @@
     margin: 0;
     font-size: 16px;
     font-weight: 800;
-    color: #111110;
+    color: var(--d3-ink-900);
     direction: rtl;
   }
 
@@ -131,7 +133,7 @@
     gap: 4px;
     font-size: 12px;
     font-weight: 600;
-    color: #9E9E9A;
+    color: var(--d3-ink-500);
     direction: rtl;
 
     .location-icon {
@@ -152,14 +154,14 @@
   &__details {
     margin: 0;
     font-size: 12px;
-    color: #9E9E9A;
+    color: var(--d3-ink-500);
     font-weight: 600;
     direction: rtl;
   }
 
   &__info-container {
     margin-top: 20px;
-    background: #F7F7F5;
+    background: var(--d3-ink-50);
     border-radius: 16px;
     padding: 12px 16px;
     display: flex;
@@ -179,7 +181,7 @@
     display: flex;
     align-items: center;
     gap: 8px;
-    color: #9E9E9A;
+    color: var(--d3-ink-500);
 
     .info-label {
       font-size: 12px;
@@ -196,7 +198,7 @@
 
   .info-value {
     font-size: 14px;
-    color: #111110;
+    color: var(--d3-ink-900);
     font-weight: 800;
 
     &--clamp {
@@ -223,12 +225,12 @@
     align-items: center;
     gap: 8px;
     padding-top: 16px;
-    border-top: 1px solid #F0F0EE;
+    border-top: 1px solid var(--d3-ink-100);
 
     .footer-btn {
       all: unset;
       cursor: pointer;
-      color: #111110;
+      color: var(--d3-ink-900);
       display: flex;
       align-items: center;
       justify-content: center;
@@ -247,11 +249,11 @@
       }
 
       &.menu-btn {
-        color: #9E9E9A;
+        color: var(--d3-ink-500);
       }
 
       &.eye-btn {
-        background: #F7F7F5;
+        background: var(--d3-ink-50);
         width: 36px;
         height: 36px;
         border-radius: 12px;
@@ -289,9 +291,9 @@
   height: 72px;
   border-radius: 0;
   border: none;
-  border-bottom: 1px solid #E8E8E4;
+  border-bottom: 1px solid var(--d3-ink-200);
   box-shadow: none;
-  background: #ffffff;
+  background: var(--d3-ink-0);
   flex-direction: unset;
 
   &:last-child {
@@ -299,7 +301,7 @@
   }
 
   &:hover {
-    background: #FAFAFA;
+    background: var(--d3-zinc-50);
     transform: none;
     box-shadow: none;
   }
@@ -313,9 +315,9 @@
   .unit-num-badge {
     font-size: 12px;
     font-weight: 800;
-    color: #111110;
-    background: #F7F7F5;
-    border: 1px solid #E8E8E4;
+    color: var(--d3-ink-900);
+    background: var(--d3-ink-50);
+    border: 1px solid var(--d3-ink-200);
     padding: 3px 10px;
     border-radius: 8px;
     white-space: nowrap;
@@ -332,7 +334,7 @@
     .list-title {
       font-size: 13px;
       font-weight: 900;
-      color: #111110;
+      color: var(--d3-ink-900);
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
@@ -341,14 +343,14 @@
     .list-sub {
       font-size: 11px;
       font-weight: 600;
-      color: #9E9E9A;
+      color: var(--d3-ink-500);
     }
   }
 
   .list-type-col {
     font-size: 12px;
     font-weight: 700;
-    color: #111110;
+    color: var(--d3-ink-900);
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -358,7 +360,7 @@
   .list-desc-col {
     font-size: 12px;
     font-weight: 600;
-    color: #9E9E9A;
+    color: var(--d3-ink-500);
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -379,15 +381,15 @@
   }
 
   &.stopped {
-    background: #FCFCFB;
+    background: var(--d3-ink-25);
 
     .unit-num-badge {
-      color: #C8C8C4;
-      border-color: #F0F0EE;
+      color: var(--d3-ink-400);
+      border-color: var(--d3-ink-100);
     }
 
     .list-title {
-      color: #C8C8C4;
+      color: var(--d3-ink-400);
     }
   }
 }
@@ -412,52 +414,52 @@
   }
 
   &--active {
-    background: #F0FDF4;
-    border: 1px solid #BBF7D0;
-    color: #16A34A;
-    .status-dot { background: #16A34A; }
+    background: var(--d3-green-50);
+    border: 1px solid var(--d3-green-200);
+    color: var(--d3-green-600);
+    .status-dot { background: var(--d3-green-600); }
   }
 
   &--pending {
-    background: #FFFBEB;
-    border: 1px solid #FDE68A;
-    color: #D97706;
-    .status-dot { background: #D97706; }
+    background: var(--d3-amber-50);
+    border: 1px solid var(--d3-amber-200);
+    color: var(--d3-amber-600);
+    .status-dot { background: var(--d3-amber-600); }
   }
 
   &--underReview {
-    background: #EFF6FF;
-    border: 1px solid #BFDBFE;
-    color: #2563EB;
-    .status-dot { background: #2563EB; }
+    background: var(--d3-blue-50);
+    border: 1px solid var(--d3-blue-200);
+    color: var(--d3-blue-600);
+    .status-dot { background: var(--d3-blue-600); }
   }
 
   &--pendingChanges {
-    background: #FFF7ED;
-    border: 1px solid #FED7AA;
-    color: #EA580C;
-    .status-dot { background: #EA580C; }
+    background: var(--d3-orange-50);
+    border: 1px solid var(--d3-orange-200);
+    color: var(--d3-orange-600);
+    .status-dot { background: var(--d3-orange-600); }
   }
 
   &--pendingAfterRejection {
-    background: #FFF1F2;
-    border: 1px solid #FECDD3;
-    color: #E11D48;
-    .status-dot { background: #E11D48; }
+    background: var(--d3-rose-50);
+    border: 1px solid var(--d3-rose-200);
+    color: var(--d3-rose-600);
+    .status-dot { background: var(--d3-rose-600); }
   }
 
   &--stopped {
-    background: #F7F7F5;
-    border: 1px solid #E8E8E4;
-    color: #9E9E9A;
-    .status-dot { background: #9E9E9A; }
+    background: var(--d3-ink-50);
+    border: 1px solid var(--d3-ink-200);
+    color: var(--d3-ink-500);
+    .status-dot { background: var(--d3-ink-500); }
   }
 
   &--draft {
-    background: #F4F4F4;
-    border: 1px solid #E8E8E4;
-    color: #6b6b67;
-    .status-dot { background: #9E9E9A; }
+    background: var(--d3-zinc-100);
+    border: 1px solid var(--d3-ink-200);
+    color: var(--d3-ink-600);
+    .status-dot { background: var(--d3-ink-500); }
   }
 }
 
@@ -471,12 +473,12 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  color: #9E9E9A;
+  color: var(--d3-ink-500);
   transition: color 0.2s ease, background 0.2s ease;
 
   &:hover {
-    color: #111110;
-    background: #F7F7F5;
+    color: var(--d3-ink-900);
+    background: var(--d3-ink-50);
   }
 
   ::ng-deep svg {
@@ -499,13 +501,13 @@
     height: auto;
     padding: 18px 20px;
     border-radius: 20px;
-    border: 1px solid #E8E8E4;
+    border: 1px solid var(--d3-ink-200);
     box-shadow: 0px 1px 3px 0px #0000000D;
     gap: 0;
     column-gap: 8px;
 
-    &:last-child { border-bottom: 1px solid #E8E8E4; }
-    &:hover { background: #FAFAFA; }
+    &:last-child { border-bottom: 1px solid var(--d3-ink-200); }
+    &:hover { background: var(--d3-zinc-50); }
 
     .list-num-col    { grid-area: num;    align-self: center; }
     .list-status-col { grid-area: status; justify-content: flex-end; align-self: center; }
@@ -523,7 +525,7 @@
       padding-top: 6px;
       font-size: 11px;
       font-weight: 700;
-      color: #111110;
+      color: var(--d3-ink-900);
       white-space: nowrap;
     }
 
@@ -534,7 +536,7 @@
       padding-top: 6px;
       font-size: 11px;
       font-weight: 600;
-      color: #9E9E9A;
+      color: var(--d3-ink-500);
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
@@ -545,7 +547,7 @@
       justify-content: flex-end;
       margin-top: 12px;
       padding-top: 12px;
-      border-top: 1px solid #F0F0EE;
+      border-top: 1px solid var(--d3-ink-100);
     }
   }
 }
@@ -577,4 +579,17 @@
     order: 2;
     text-align: right;
   }
+}
+
+
+// ── Redesigned grid card (see _unit-card.scss) ──────────────────────────────
+// The grid card is the inner .uc box now, so the old outer card frame is cleared.
+.unit-card:not(.unit-card--list) {
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  transform: none !important;
+  gap: 0 !important;
 }

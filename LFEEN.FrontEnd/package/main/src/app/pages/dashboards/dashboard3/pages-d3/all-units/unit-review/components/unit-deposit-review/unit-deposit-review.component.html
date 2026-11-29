@@ -23,7 +23,7 @@
     <span class="deposit-label">{{ 'd3.unitReview.depositView.amountLabel' | translate }}</span>
 
     <div class="deposit-amount">
-      <strong>{{ depositAmount }}</strong>
+      <strong>{{ depositAmount | appAmount }}</strong>
       <img [src]="currencyIconSrc" alt="ريال" class="riyal-icon" [class.is-text-currency]="currentLang === 'en'">
 
     </div>

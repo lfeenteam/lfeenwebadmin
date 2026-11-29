@@ -17,6 +17,7 @@ import { PermissionService } from '../../../../services/permission.service';
 import { AdditionalConditionsReviewComponent } from 'src/app/components/dashboard3/additional-conditions-review/additional-conditions-review.component';
 import { AdminAdditionalCondition } from '../../../../interfaces/additional-condition.model';
 
+import { LoginService } from '../../../../services/login/login.service';
 import { AppDatePipe } from 'src/app/pipes/app-date.pipe';
 import { ReviewEmptyStateComponent } from 'src/app/components/dashboard3/review-empty-state/review-empty-state.component';
 
@@ -37,6 +38,7 @@ export class ReviewAccountComponent implements OnInit, OnDestroy {
   private destroyRef = inject(DestroyRef);
   private pageTitleOverride = inject(PageTitleOverrideService);
   private perms = inject(PermissionService);
+  private login = inject(LoginService);
 
   /** BUG-2739: a view-only admin sees the account but not the accept/reject decision. */
   readonly canManage = computed(() => this.perms.canWrite('accounts'));
@@ -142,6 +144,7 @@ export class ReviewAccountComponent implements OnInit, OnDestroy {
 
   ngOnDestroy(): void {
     this.loadSub?.unsubscribe();
+    clearTimeout(this.refCopiedTimer);
     this.pageTitleOverride.clear();
   }
 
@@ -293,6 +296,87 @@ export class ReviewAccountComponent implements OnInit, OnDestroy {
     const key = `d3.reviewAccount.sectionStatus.${status}`;
     const translated = this.translate.instant(key);
     return translated !== key ? translated : status;
+  }
+
+  // ── Layout helpers ─────────────────────────────────────────────────────
+
+  /** Overall status pill in the header — same labels and colours as the accounts list. */
+  get statusPill(): { key: string; tone: 'ok' | 'warn' | 'bad' | 'mute' } {
+    if (this.isDraft) return { key: 'd3.accountManagement.card.statusIncomplete', tone: 'mute' };
+    switch (this.account?.onboardingStatus) {
+      case 'Approved':      return { key: 'd3.accountManagement.card.statusActive',   tone: 'ok' };
+      case 'Rejected':      return { key: 'd3.accountManagement.card.statusRejected', tone: 'bad' };
+      case 'PendingReview': return { key: 'd3.accountManagement.card.statusPending',  tone: 'warn' };
+      default:              return { key: '', tone: 'mute' };
+    }
+  }
+
+  get typeLabelKey(): string {
+    switch (this.account?.businessType) {
+      case 'RegisteredEntity':   return 'd3.accountManagement.card.actionCompany';
+      case 'SoleProprietorship': return 'd3.accountManagement.card.actionSoleProprietorship';
+      default:                   return 'd3.accountManagement.card.actionIndividual';
+    }
+  }
+
+  /** The four review sections, in the order the host fills them. */
+  get reviewSteps(): { labelKey: string; status: string; tone: 'ok' | 'warn' | 'bad' | 'mute'; icon: string }[] {
+    const a = this.account;
+    if (!a) return [];
+    const toneOf = (st: string) => st === 'Approved' ? 'ok' : st === 'PendingReview' ? 'warn' : st === 'Rejected' ? 'bad' : 'mute';
+    const iconOf = { ok: 'check', warn: 'clock', bad: 'x', mute: 'pencil' } as const;
+    return [
+      { labelKey: 'd3.reviewAccount.layout.sectionBusiness',  status: a.businessInfoStatus },
+      { labelKey: 'd3.reviewAccount.layout.sectionBank',      status: a.bankInfoStatus },
+      { labelKey: 'd3.reviewAccount.layout.sectionTax',       status: a.taxInfoStatus },
+      { labelKey: 'd3.reviewAccount.layout.sectionDocuments', status: a.documentsStatus },
+    ].map(step => {
+      const tone = toneOf(step.status) as 'ok' | 'warn' | 'bad' | 'mute';
+      return { ...step, tone, icon: iconOf[tone] };
+    });
+  }
+
+  get approvedSteps(): number {
+    return this.reviewSteps.filter(s => s.tone === 'ok').length;
+  }
+
+  /** How many of the shown facility fields have a value (header hint). */
+  get facilityFilled(): { done: number; total: number } {
+    const b = this.account?.business;
+    const values = [b?.unifiedNationalNumber, b?.businessCategory, b?.companyNumber, b?.legalEntityName,
+      b?.nationalCategory, b?.businessSubcategory, b?.commercialExpiryDate];
+    return { done: values.filter(v => !!v).length, total: values.length };
+  }
+
+  get taxFilled(): { done: number; total: number } {
+    const a = this.account;
+    const values = [a?.business?.taxNumber || a?.tax?.vatNumber, a?.contact?.region, a?.contact?.city, a?.contact?.district,
+      a?.contact?.streetName, a?.contact?.buildingNumber, a?.contact?.postalCode, a?.tax?.vatNumber,
+      a?.business?.taxRate != null ? 'x' : null];
+    return { done: values.filter(v => !!v).length, total: values.length };
+  }
+
+  refCopied = false;
+  private refCopiedTimer?: ReturnType<typeof setTimeout>;
+
+  copyReference(): void {
+    const code = this.account?.referenceCode;
+    if (!code || !navigator.clipboard) return;
+    navigator.clipboard.writeText(code).then(() => {
+      this.refCopied = true;
+      clearTimeout(this.refCopiedTimer);
+      this.refCopiedTimer = setTimeout(() => this.refCopied = false, 1500);
+    }).catch(() => {});
+  }
+
+  get canViewWallet(): boolean {
+    return this.login.permissions().some(p => p.toLowerCase() === 'wallet.view');
+  }
+
+  goToWallet(): void {
+    if (!this.account) return;
+    const lang = this.translate.currentLang || 'ar';
+    this.router.navigate([lang, 'd3', 'wallet', this.account.accountId]);
   }
 
   sectionStatusClass(status: string | null | undefined): string {

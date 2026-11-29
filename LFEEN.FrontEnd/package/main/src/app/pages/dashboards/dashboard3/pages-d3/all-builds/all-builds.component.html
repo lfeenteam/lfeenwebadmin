@@ -1,18 +1,102 @@
-<div class="all-builds-page" [dir]="currentDir">
-<app-dashboard-sub-header
-  [metrics]="metrics"
-  [tabs]="tabs"
-  [filterOptions]="filterOptions"
-  [searchPlaceholder]="searchPlaceholder"
-  [activeTab]="activeTab"
-  [searchQuery]="searchQuery"
-  [activeFilters]="activeFilters"
-  [viewMode]="viewMode"
-  (activeTabChange)="onTabChange($event)"
-  (searchQueryChange)="onSearch($event)"
-  (filtersChange)="onFiltersChange($event)"
-  (viewModeChange)="setViewMode($event)">
-</app-dashboard-sub-header>
+<div class="ab" [dir]="currentDir">
+
+  <!-- Header -->
+  <header class="ab-head ab-rise" style="--d: 0">
+    <div>
+      <h1>{{ 'd3.allBuilds.title' | translate }}</h1>
+      <p>{{ 'd3.allBuilds.layout.subtitle' | translate }}</p>
+    </div>
+    <div class="ab-tools">
+      <label class="ab-search">
+        <i-tabler name="search" class="icon-18"></i-tabler>
+        <input type="search" [value]="searchQuery" (input)="onSearch($any($event.target).value)"
+          [placeholder]="searchPlaceholder | translate" [attr.aria-label]="searchPlaceholder | translate" />
+        @if (searchQuery) {
+          <button type="button" class="ab-search__clear" (click)="onSearch('')" [attr.aria-label]="'d3.allBuilds.layout.clearFilter' | translate">
+            <i-tabler name="x" class="icon-14"></i-tabler>
+          </button>
+        }
+      </label>
+      <ng-container *ngTemplateOutlet="dropdown; context: { id: 'sort', icon: 'arrows-sort', search: false }"></ng-container>
+    </div>
+  </header>
+
+  <!-- Summary: total on the side, the status split across the rest -->
+  <section class="ab-summary ab-rise" style="--d: 1">
+    <div class="ab-total">
+      <small><span><i-tabler name="building" class="icon-16"></i-tabler></span>{{ 'd3.allBuilds.cards.totalBuildings' | translate }}</small>
+      <b [appCountUp]="summary ? summary.total : '—'"></b>
+    </div>
+    <div class="ab-breakdown">
+      @if (summary && summary.total > 0) {
+        <div class="ab-bar" [class.is-focus]="focusedPart !== null" role="img" [attr.aria-label]="'d3.allBuilds.cards.totalBuildings' | translate">
+          @for (p of summary.parts; track p.labelKey; let i = $index) {
+            @if (p.count > 0) {
+              <span [style.flex-grow]="p.count" [style.background]="p.color" [style.--d]="i" [class.is-on]="focusedPart === i"
+                [title]="(p.labelKey | translate) + ': ' + p.count"></span>
+            }
+          }
+        </div>
+      }
+      <div class="ab-parts">
+        @for (p of summary?.parts ?? []; track p.labelKey; let i = $index) {
+          <div class="ab-part" [class.is-zero]="p.count === 0" (mouseenter)="focusedPart = i" (mouseleave)="focusedPart = null">
+            <small><i [style.background]="p.color" [class.is-light]="p.color === '#E8E8E4'"></i>{{ p.labelKey | translate }}</small>
+            <b [appCountUp]="p.count"></b>
+            <em>{{ share(p.count) }}%</em>
+          </div>
+        } @empty {
+          @for (m of metrics; track m.titleKey) {
+            <div class="ab-part is-zero"><small>{{ m.titleKey | translate }}</small><b>{{ m.value }}</b></div>
+          }
+        }
+      </div>
+    </div>
+  </section>
+
+  <!-- Toolbar: tabs + view, then filters -->
+  <section class="ab-toolbar ab-rise" style="--d: 2">
+    <div class="ab-toolbar__row">
+      <div class="ab-seg" role="tablist" #tabsSeg>
+        <span class="ab-seg__thumb" aria-hidden="true"></span>
+        @for (t of tabs; track t.id) {
+          <button type="button" role="tab" [class.is-active]="activeTab === t.id" [attr.aria-selected]="activeTab === t.id" (click)="onTabChange(t.id)">
+            {{ t.labelKey | translate }}
+            @if (t.count) { <span class="ab-seg__count">{{ t.count }}</span> }
+          </button>
+        }
+      </div>
+      @if (activeTab !== 'banned') {
+        <div class="ab-seg" role="group" #viewsSeg [attr.aria-label]="'d3.allBuilds.viewToggle.label' | translate">
+          <span class="ab-seg__thumb" aria-hidden="true"></span>
+          <button type="button" [class.is-active]="viewMode === 'grid'" [attr.aria-pressed]="viewMode === 'grid'" (click)="setViewMode('grid')" [title]="'d3.allBuilds.viewToggle.grid' | translate">
+            <i-tabler name="layout-grid" class="icon-16"></i-tabler><span class="ab-seg__txt">{{ 'd3.allBuilds.layout.viewCards' | translate }}</span>
+          </button>
+          <button type="button" [class.is-active]="viewMode === 'list'" [attr.aria-pressed]="viewMode === 'list'" (click)="setViewMode('list')" [title]="'d3.allBuilds.viewToggle.list' | translate">
+            <i-tabler name="list" class="icon-16"></i-tabler><span class="ab-seg__txt">{{ 'd3.allBuilds.layout.viewTable' | translate }}</span>
+          </button>
+        </div>
+      }
+    </div>
+
+    <div class="ab-filters">
+      <ng-container *ngTemplateOutlet="dropdown; context: { id: 'city', icon: 'map-pin', search: true }"></ng-container>
+      <ng-container *ngTemplateOutlet="dropdown; context: { id: 'type', icon: 'building', search: true }"></ng-container>
+      @for (id of ['city', 'type']; track id) {
+        @if (filterValue(id) !== 'all') {
+          <span class="ab-chip">
+            {{ ('d3.allBuilds.layout.' + id) | translate }}: {{ filterLabel(id) }}
+            <button type="button" (click)="setFilter(id, 'all')" [attr.aria-label]="'d3.allBuilds.layout.clearFilter' | translate">
+              <i-tabler name="x" class="icon-12"></i-tabler>
+            </button>
+          </span>
+        }
+      }
+      @if (!isLoading && !loadError) {
+        <span class="ab-result">{{ 'd3.allBuilds.pagination.total' | appPlural: totalCount }}</span>
+      }
+    </div>
+  </section>
 
 @if (isLoading) {
   <app-dashboard-loading [rows]="6"></app-dashboard-loading>
@@ -22,7 +106,7 @@
     actionKey="d3.state.retry" actionIcon="refresh" (action)="retryLoad()">
   </app-dashboard-empty>
 } @else {
-  <app-cards-builds [buildings]="filteredBuildings" [viewMode]="viewMode" [activeTab]="activeTab"
+  <app-cards-builds class="ab-rise" style="--d: 3" [buildings]="filteredBuildings" [viewMode]="viewMode" [activeTab]="activeTab"
     [hasFilters]="hasFilters" (clearFilters)="clearFilters()"></app-cards-builds>
 }
 
@@ -59,3 +143,40 @@
   </div>
 }
 </div>
+
+<!-- Filter dropdown: ink trigger when a value is set, searchable list, check on the chosen option -->
+<ng-template #dropdown let-id="id" let-icon="icon" let-search="search">
+  <button type="button" class="ab-dd" [class.is-set]="id !== 'sort' && filterValue(id) !== 'all'"
+    [matMenuTriggerFor]="ddMenu" #ddTrigger="matMenuTrigger" (menuOpened)="menuQuery = ''"
+    [class.is-open]="ddTrigger.menuOpen" [attr.aria-label]="('d3.allBuilds.layout.' + id) | translate">
+    <i-tabler [name]="icon" class="icon-16 ab-dd__lead"></i-tabler>
+    <span class="ab-dd__label">{{ ddLabel(id) }}</span>
+    <i-tabler name="chevron-down" class="icon-14 ab-dd__chev"></i-tabler>
+  </button>
+  <mat-menu #ddMenu="matMenu" class="ab-menu" [xPosition]="currentDir === 'rtl' ? 'before' : 'after'">
+    @if (search && filterItems(id).length > 6) {
+      <div class="ab-menu__search" (click)="$event.stopPropagation()" (keydown)="$event.stopPropagation()">
+        <i-tabler name="search" class="icon-16"></i-tabler>
+        <input type="text" [value]="menuQuery" (input)="menuQuery = $any($event.target).value"
+          [placeholder]="'d3.allBuilds.filters.filterSearchPlaceholder' | translate" />
+      </div>
+    }
+    <div class="ab-menu__list">
+      @for (item of menuItems(id); track item.value) {
+        <button mat-menu-item type="button" class="ab-menu__item" [class.is-on]="filterValue(id) === item.value" (click)="setFilter(id, item.value)">
+          <span class="ab-menu__row">
+            @if (id === 'type' && item.value !== 'all') {
+              <app-catalog-icon class="inline" [iconUrl]="item.iconUrl ?? null" [iconKey]="item.iconKey ?? null" [size]="16"></app-catalog-icon>
+            }
+            <span class="ab-menu__text">{{ optionLabel(id, item) }}</span>
+            @if (filterValue(id) === item.value) {
+              <i-tabler name="check" class="icon-16 ab-menu__check"></i-tabler>
+            }
+          </span>
+        </button>
+      } @empty {
+        <p class="ab-menu__empty">{{ 'd3.emptyState.noResults.title' | translate }}</p>
+      }
+    </div>
+  </mat-menu>
+</ng-template>

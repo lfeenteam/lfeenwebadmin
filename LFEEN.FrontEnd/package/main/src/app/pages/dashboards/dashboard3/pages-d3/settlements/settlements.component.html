@@ -130,9 +130,9 @@
           @for (row of pagedSettlements; track row.id) {
             <tr class="settlement-row">
               <td class="p-24">
-                <div class="d-flex align-items-center gap-8">
+                <div class="account-cell d-flex align-items-center gap-8">
                   <span class="account-avatar d-flex align-items-center justify-content-center">{{ row.accountInitials }}</span>
-                  <span class="account-name-text">{{ row.partyName }}</span>
+                  <span class="account-name-text" [title]="row.partyName">{{ row.partyName }}</span>
                 </div>
               </td>
               <td class="p-24">

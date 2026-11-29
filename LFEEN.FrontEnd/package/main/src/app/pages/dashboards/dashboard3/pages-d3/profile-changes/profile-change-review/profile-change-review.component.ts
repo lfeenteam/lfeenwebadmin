@@ -147,6 +147,33 @@ export class ProfileChangeReviewComponent implements OnInit {
     return norm(a) !== norm(b);
   }
 
+  // ── Layout helpers ─────────────────────────────────────────────────────
+
+  /** Header name: the trade name guests see now, falling back to the legal name. */
+  get heroName(): string {
+    const cur = this.profile?.branding?.current;
+    const byLang = this.translate.currentLang === 'en' ? cur?.tradeNameEn : cur?.tradeNameAr;
+    return byLang || cur?.tradeNameAr || cur?.tradeNameEn || this.profile?.locked.legalName || '—';
+  }
+
+  get heroInitials(): string {
+    return this.heroName.trim().slice(0, 2);
+  }
+
+  /** Pill tone for a section status (same palette as the accounts pages). */
+  toneOf(view: AnySectionView | null | undefined): string {
+    switch (view?.status) {
+      case 'PendingReview': return 'warn';
+      case 'Approved':      return 'ok';
+      case 'Rejected':      return 'bad';
+      default:              return 'mute';
+    }
+  }
+
+  scrollToSection(id: string): void {
+    document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
   statusClass(view: AnySectionView): string {
     switch (view.status) {
       case 'PendingReview': return 'pending';

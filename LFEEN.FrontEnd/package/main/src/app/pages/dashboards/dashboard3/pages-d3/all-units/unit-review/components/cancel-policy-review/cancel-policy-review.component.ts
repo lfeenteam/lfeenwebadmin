@@ -20,6 +20,7 @@ import { PageBreadcrumbTrailService } from '../../../../../services/page-breadcr
 import { ReviewEmptyStateComponent } from 'src/app/components/dashboard3/review-empty-state/review-empty-state.component';
 import { UnitLoadStateComponent } from 'src/app/components/dashboard3/unit-load-state/unit-load-state.component';
 import { classifyLoadError } from '../../../../../utils/api-error.util';
+import { AppAmountPipe } from 'src/app/pipes/app-amount.pipe';
 
 interface PeriodView {
   windowKey: string;
@@ -49,7 +50,7 @@ interface SetView {
 @Component({
   selector: 'app-cancel-policy-review',
   standalone: true,
-  imports: [CommonModule, FormsModule, TablerIconsModule, TranslateModule, MaterialModule, ReviewEmptyStateComponent, UnitLoadStateComponent],
+  imports: [CommonModule, FormsModule, TablerIconsModule, TranslateModule, MaterialModule, ReviewEmptyStateComponent, UnitLoadStateComponent, AppAmountPipe],
   templateUrl: './cancel-policy-review.component.html',
   styleUrl: './cancel-policy-review.component.scss'
 })

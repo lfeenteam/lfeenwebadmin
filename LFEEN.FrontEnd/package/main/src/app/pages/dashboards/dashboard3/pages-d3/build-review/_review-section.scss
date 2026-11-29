@@ -1,0 +1,120 @@
+// Shared pieces for the building review sections (location, terms, license).
+// Layout lives in Tailwind in each template; these are the repeated blocks.
+// Site palette (ink, warm greys); calm hovers only.
+
+$ink: var(--d3-ink-900);
+$sub: var(--d3-ink-600);
+$faint: var(--d3-ink-500);
+$line: var(--d3-ink-200);
+$line-strong: var(--d3-ink-300);
+$canvas: var(--d3-ink-50);
+$soft: var(--d3-ink-100);
+$ease: cubic-bezier(0.22, 1, 0.36, 1);
+
+@keyframes rs-pop { 0% { opacity: 0; transform: scale(0.4); } 70% { transform: scale(1.1); } 100% { opacity: 1; transform: scale(1); } }
+@keyframes rs-grow { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+
+:host {
+  display: block;
+  font-family: 'Cairo', sans-serif;
+
+  h3, p, b, small, span, button, a, input, textarea, label, li { font-family: 'Cairo', sans-serif; }
+}
+
+.rs-card {
+  padding: 18px;
+  border: 1px solid $line;
+  border-radius: 22px;
+  background: var(--d3-ink-0);
+  transition: border-color 0.3s ease;
+
+  &:hover { border-color: $line-strong; }
+}
+
+.rs-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 14px;
+
+  &__title { flex: 1; margin: 0; color: $ink; font-size: 15px; font-weight: 900; }
+}
+
+.rs-ic {
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  box-sizing: border-box;
+  border: 1px solid $line;
+  border-radius: 11px;
+  background: $canvas;
+  color: $ink;
+}
+
+.rs-count {
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: $soft;
+  color: $sub;
+  font-size: 12px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.rs-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  padding: 3px 11px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 800;
+  white-space: nowrap;
+
+  &::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+
+  &.is-ok   { color: var(--d3-green-600); background: var(--d3-green-50); border-color: var(--d3-green-200); }
+  &.is-bad  { color: var(--d3-red-600); background: var(--d3-red-50); border-color: var(--d3-red-200); }
+  &.is-mute { color: $sub;    background: $soft;   border-color: $line; }
+}
+
+.rs-mono {
+  font-family: 'IBM Plex Mono', ui-monospace, 'SFMono-Regular', Consolas, monospace !important;
+  font-size: 12.5px;
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+
+.rs-bar {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  transform-origin: right center;
+  animation: rs-grow 0.9s 0.3s $ease both;
+}
+
+:host-context([dir='ltr']) .rs-bar { transform-origin: left center; }
+
+.rs-pop { animation: rs-pop 0.4s $ease both; }
+
+.rs-next__arrow { transition: transform 0.3s $ease; }
+.rs-next:hover .rs-next__arrow { transform: translateX(var(--rs-nudge, -3px)); }
+:host-context([dir='ltr']) .rs-next { --rs-nudge: 3px; }
+
+// Sized icons: centre them (icon-N classes force a taller line-height).
+i-tabler[class*='icon-'] {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1 !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [class*='tw-animate-'], .rs-bar, .rs-pop { animation: none !important; }
+  .rs-card, .rs-next__arrow { transition: none; }
+}

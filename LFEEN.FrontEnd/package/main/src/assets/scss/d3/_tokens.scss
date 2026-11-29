@@ -96,6 +96,66 @@
   --d3-dur-reveal: 600ms;
 }
 
+// Dark mode: the same names, pointed at the palette's dark values (_palette.scss).
+// Navy is the "strong" colour (active tabs, primary buttons, tooltips) — in dark it
+// becomes the light end, and white-on-navy text follows via --d3-text-inverse.
+:root.dark-theme {
+  --d3-navy-950: var(--d3-slate-950);
+  --d3-navy-900: var(--d3-slate-900);
+  --d3-navy-800: var(--d3-slate-800);
+  --d3-navy-700: var(--d3-slate-700);
+  --d3-surface: var(--d3-ink-0);
+  --d3-canvas: var(--d3-ink-50);
+  --d3-surface-muted: var(--d3-slate-50);
+  --d3-surface-hover: var(--d3-slate-100);
+  --d3-border: var(--d3-slate-200);
+  --d3-border-strong: var(--d3-slate-300);
+
+  --d3-text: var(--d3-slate-900);
+  --d3-text-2: var(--d3-slate-600);
+  --d3-text-3: var(--d3-slate-500);
+  --d3-text-muted: var(--d3-slate-400);
+  --d3-text-inverse: var(--d3-ink-0);
+
+  --d3-accent: var(--d3-slate-900);
+  --d3-accent-cyan: var(--d3-slate-500);
+  --d3-accent-soft: var(--d3-slate-100);
+  --d3-success: var(--d3-emerald-600);
+  --d3-success-soft: var(--d3-emerald-50);
+  --d3-danger: var(--d3-red-600);
+  --d3-danger-soft: var(--d3-red-50);
+  --d3-warning: var(--d3-amber-600);
+  --d3-warning-soft: var(--d3-amber-50);
+
+  --d3-focus-ring: 0 0 0 3px rgba(240, 240, 239, 0.28);
+
+  // Shadows barely show on dark surfaces; keep depth with darker, tighter ones.
+  --d3-shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.3);
+  --d3-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3), 0 2px 8px rgba(0, 0, 0, 0.25);
+  --d3-shadow-md: 0 4px 12px rgba(0, 0, 0, 0.35), 0 12px 28px rgba(0, 0, 0, 0.3);
+  --d3-shadow-lg: 0 18px 40px rgba(0, 0, 0, 0.5);
+
+  // Angular Material (dialogs, menus, selects, date pickers) on the same surfaces.
+  --mat-sys-background: var(--d3-ink-50);
+  --mat-sys-on-background: var(--d3-ink-900);
+  --mat-sys-surface: var(--d3-ink-0);
+  --mat-sys-on-surface: var(--d3-ink-900);
+  --mat-sys-on-surface-variant: var(--d3-ink-600);
+  --mat-sys-surface-container: var(--d3-ink-0);
+  --mat-sys-surface-container-low: var(--d3-ink-0);
+  --mat-sys-surface-container-high: var(--d3-ink-100);
+  --mat-sys-surface-container-highest: var(--d3-ink-100);
+  --mat-sys-outline: var(--d3-ink-300);
+  --mat-sys-outline-variant: var(--d3-ink-200);
+  --mdc-elevated-card-container-color: var(--d3-ink-0);
+  --mdc-dialog-container-color: var(--d3-ink-0);
+  --mat-dialog-container-color: var(--d3-ink-0);
+  --mat-menu-container-color: var(--d3-ink-0);
+  --mat-select-panel-background-color: var(--d3-ink-0);
+  --mat-autocomplete-background-color: var(--d3-ink-0);
+  --mat-datepicker-calendar-container-background-color: var(--d3-ink-0);
+}
+
 @media (prefers-reduced-motion: reduce) {
   :root {
     --d3-dur-tooltip: 0ms;

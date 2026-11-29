@@ -1,8 +1,8 @@
 // Classes are prefixed "bh-" so no global style can leak in (see listing-ban-banner).
-$text:   #0F172B;
-$muted:  #62748E;
-$label:  #90A1B9;
-$line:   #E2E8F0;
+$text:   var(--d3-slate-900);
+$muted:  var(--d3-slate-500);
+$label:  var(--d3-slate-400);
+$line:   var(--d3-slate-200);
 
 :host ::ng-deep .mat-mdc-dialog-container,
 :host ::ng-deep .mdc-dialog__surface {
@@ -16,7 +16,7 @@ $line:   #E2E8F0;
   max-height: 80vh;
   display: flex;
   flex-direction: column;
-  background: #fff;
+  background: var(--d3-ink-0);
   font-family: 'Cairo', sans-serif;
 
   * { font-family: 'Cairo', sans-serif !important; }
@@ -28,7 +28,7 @@ $line:   #E2E8F0;
   justify-content: space-between;
   gap: 12px;
   padding: 24px 24px 16px;
-  border-bottom: 1px solid #F1F5F9;
+  border-bottom: 1px solid var(--d3-slate-100);
 }
 
 .bh-heading {
@@ -43,7 +43,7 @@ $line:   #E2E8F0;
   width: 44px;
   height: 44px;
   border-radius: 14px;
-  background: #F1F5F9;
+  background: var(--d3-slate-100);
   color: $text;
   display: inline-flex;
   align-items: center;
@@ -79,14 +79,14 @@ $line:   #E2E8F0;
   width: 36px;
   height: 36px;
   border-radius: 50%;
-  background: #F8FAFC;
+  background: var(--d3-slate-50);
   color: $label;
   display: inline-flex;
   align-items: center;
   justify-content: center;
 
   i-tabler { display: flex; width: 18px; height: 18px; }
-  &:hover { background: #F1F5F9; }
+  &:hover { background: var(--d3-slate-100); }
 }
 
 .bh-body {
@@ -136,9 +136,9 @@ $line:   #E2E8F0;
   i-tabler { display: flex; width: 16px; height: 16px; }
 }
 
-.bh-item--ban .bh-dot   { background: #FEF2F2; color: #E7000B; }
-.bh-item--edit .bh-dot  { background: #FEFCE8; color: #A65F00; }
-.bh-item--unban .bh-dot { background: #F0FDF4; color: #008236; }
+.bh-item--ban .bh-dot   { background: var(--d3-red-50); color: var(--d3-red-600); }
+.bh-item--edit .bh-dot  { background: var(--d3-yellow-50); color: var(--d3-yellow-700); }
+.bh-item--unban .bh-dot { background: var(--d3-green-50); color: var(--d3-green-700); }
 
 .bh-item-body {
   min-width: 0;
@@ -173,7 +173,7 @@ $line:   #E2E8F0;
   margin: 0;
   padding: 10px 12px;
   border-radius: 12px;
-  background: #F7F7F5;
+  background: var(--d3-ink-50);
   font-size: 13px;
   font-weight: 600;
   line-height: 1.7;
@@ -194,8 +194,8 @@ $line:   #E2E8F0;
 .bh-chip {
   padding: 1px 8px;
   border-radius: 999px;
-  background: #FFF7ED;
-  color: #C2410C;
+  background: var(--d3-orange-50);
+  color: var(--d3-orange-700);
   font-size: 11px;
   font-weight: 700;
 }
@@ -234,5 +234,5 @@ $line:   #E2E8F0;
   border: 1px solid $line;
   text-align: center;
 
-  &:hover { background: #F8FAFC; }
+  &:hover { background: var(--d3-slate-50); }
 }

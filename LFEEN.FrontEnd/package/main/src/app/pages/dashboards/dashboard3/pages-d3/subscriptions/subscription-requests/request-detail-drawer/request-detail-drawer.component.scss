@@ -18,7 +18,7 @@
   inset-inline-end: 0;
   width: 580px;
   max-width: 100vw;
-  background: #fff;
+  background: var(--d3-ink-0);
   z-index: 301;
   box-shadow: 0 0 32px rgba(17, 17, 16, 0.14);
   display: flex;
@@ -49,7 +49,7 @@
   align-items: center;
   justify-content: space-between;
   padding: 24px 32px;
-  border-bottom: 1px solid #F1F5F9;
+  border-bottom: 1px solid var(--d3-slate-100);
   flex-shrink: 0;
 }
 
@@ -57,7 +57,7 @@
   margin: 0;
   font-size: 18px;
   font-weight: 800;
-  color: #111110;
+  color: var(--d3-ink-900);
 }
 
 .drawer-close-btn {
@@ -68,9 +68,9 @@
   gap: 4px;
   font-size: 13px;
   font-weight: 700;
-  color: #6B6B67;
+  color: var(--d3-ink-600);
 
-  &:hover { color: #111110; }
+  &:hover { color: var(--d3-ink-900); }
   &:disabled { opacity: 0.5; cursor: not-allowed; }
 }
 
@@ -86,7 +86,7 @@
 // ── Summary ─────────────────────────────────────────────────
 .summary-card,
 .totals-card {
-  background: #F8FAFC;
+  background: var(--d3-slate-50);
   border-radius: 16px;
   padding: 20px;
   display: flex;
@@ -109,14 +109,14 @@
 .summary-merchant {
   font-size: 16px;
   font-weight: 800;
-  color: #111110;
+  color: var(--d3-ink-900);
 }
 
 .summary-date,
 .summary-processed {
   font-size: 12px;
   font-weight: 600;
-  color: #6B6B67;
+  color: var(--d3-ink-600);
 }
 
 .status-pill {
@@ -128,16 +128,16 @@
   font-weight: 700;
   border: 1px solid transparent;
 
-  &.status-pending { background: #fffbeb; color: #b45309; border-color: #fde68a; }
-  &.status-succeeded { background: #f0fdf4; color: #16a34a; border-color: #bbf7d0; }
-  &.status-cancelled { background: #fff7ed; color: #c2410c; border-color: #fed7aa; }
-  &.status-failed { background: #fff1f2; color: #e11d48; border-color: #fecdd3; }
-  &.status-other { background: #f3f3ef; color: #6b6b67; border-color: #e8e8e4; }
+  &.status-pending { background: var(--d3-amber-50); color: var(--d3-amber-700); border-color: var(--d3-amber-200); }
+  &.status-succeeded { background: var(--d3-green-50); color: var(--d3-green-600); border-color: var(--d3-green-200); }
+  &.status-cancelled { background: var(--d3-orange-50); color: var(--d3-orange-700); border-color: var(--d3-orange-200); }
+  &.status-failed { background: var(--d3-rose-50); color: var(--d3-rose-600); border-color: var(--d3-rose-200); }
+  &.status-other { background: var(--d3-stone-100); color: var(--d3-ink-600); border-color: var(--d3-ink-200); }
 }
 
 // ── Items ───────────────────────────────────────────────────
 .item-card {
-  border: 1px solid #E2E8F0;
+  border: 1px solid var(--d3-slate-200);
   border-radius: 16px;
   padding: 20px;
   display: flex;
@@ -155,9 +155,9 @@
   width: 36px;
   height: 36px;
   border-radius: 50%;
-  border: 1px solid #F1F5F9;
-  background: #f0fdf4;
-  color: #16a34a;
+  border: 1px solid var(--d3-slate-100);
+  background: var(--d3-green-50);
+  color: var(--d3-green-600);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -170,7 +170,7 @@
 .item-name {
   font-size: 15px;
   font-weight: 800;
-  color: #111110;
+  color: var(--d3-ink-900);
 }
 
 .item-meta-grid {
@@ -178,7 +178,7 @@
   grid-template-columns: 1fr 1fr;
   gap: 14px 24px;
   padding-bottom: 16px;
-  border-bottom: 1px solid #F1F5F9;
+  border-bottom: 1px solid var(--d3-slate-100);
 }
 
 .meta-cell {
@@ -192,13 +192,13 @@
 .meta-label {
   font-size: 11px;
   font-weight: 600;
-  color: #9E9E9A;
+  color: var(--d3-ink-500);
 }
 
 .meta-value {
   font-size: 13px;
   font-weight: 800;
-  color: #111110;
+  color: var(--d3-ink-900);
 }
 
 .fee-rows {
@@ -206,7 +206,7 @@
   flex-direction: column;
   gap: 10px;
   padding-bottom: 14px;
-  border-bottom: 1px solid #F1F5F9;
+  border-bottom: 1px solid var(--d3-slate-100);
 }
 
 .fee-row {
@@ -216,9 +216,9 @@
   gap: 12px;
   font-size: 13px;
   font-weight: 600;
-  color: #6B6B67;
+  color: var(--d3-ink-600);
 
-  &--discount { color: #059669; }
+  &--discount { color: var(--d3-emerald-600); }
 }
 
 .item-total {
@@ -228,12 +228,12 @@
   gap: 12px;
   font-size: 14px;
   font-weight: 800;
-  color: #111110;
+  color: var(--d3-ink-900);
 }
 
 .totals-card .item-total {
   padding-top: 12px;
-  border-top: 1px solid #E2E8F0;
+  border-top: 1px solid var(--d3-slate-200);
 }
 
 .money {
@@ -242,13 +242,13 @@
   gap: 4px;
   font-size: 13px;
   font-weight: 800;
-  color: #111110;
+  color: var(--d3-ink-900);
   white-space: nowrap;
 
   &--large { font-size: 20px; }
 }
 
-.fee-row--discount .money { color: #059669; }
+.fee-row--discount .money { color: var(--d3-emerald-600); }
 
 .currency-icon {
   display: inline-block;

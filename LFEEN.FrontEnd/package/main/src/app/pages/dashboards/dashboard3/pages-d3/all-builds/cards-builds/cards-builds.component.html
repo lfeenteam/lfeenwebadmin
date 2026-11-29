@@ -16,101 +16,128 @@
   } @else {
     <ng-container *ngTemplateOutlet="emptyState"></ng-container>
   }
-} @else {
-<section class="buildings-grid" [class.list-view]="viewMode === 'list'">
-
-  <!-- ══ Published: normal table header (list only) ══ -->
-  @if (viewMode === 'list' && (activeTab === 'published' || activeTab === 'rejected' || activeTab === 'draft')) {
-    <header class="table-header">
-      <div class="header-col col-info">{{ 'd3.allBuilds.table.buildingHost' | translate }}</div>
-      <div class="header-col col-location">{{ 'd3.allBuilds.table.location' | translate }}</div>
-      <div class="header-col col-update">{{ 'd3.allBuilds.table.lastUpdate' | translate }}</div>
-      <div class="header-col col-units">{{ 'd3.allBuilds.table.units' | translate }}</div>
-      <div class="header-col col-occupancy">{{ 'd3.allBuilds.table.occupancy' | translate }}</div>
-      <div class="header-col col-bookings">{{ 'd3.allBuilds.table.bookings' | translate }}</div>
-      <div class="header-col col-status">{{ 'd3.allBuilds.table.status' | translate }}</div>
-      <div class="header-col col-actions"></div>
-    </header>
-  }
-
-  <!-- ══ Published / Rejected cards ══ -->
-  @for (building of buildings; track building.id) {
-    @if (building.tab !== 'underReview' && building.tab !== 'new' && building.tab !== 'pendingChanges') {
-      <app-buliding-cards [building]="building" [viewMode]="viewMode" />
-    }
-  }
-
-  <!-- ══ Empty state for published / rejected tabs ══ -->
-  @if ((activeTab === 'published' || activeTab === 'rejected' || activeTab === 'draft') && buildings.length === 0) {
-    <div class="empty-state-span">
-      <ng-container *ngTemplateOutlet="emptyState"></ng-container>
-    </div>
-  }
-
-</section>
-
-<!-- ══ Review section (New + UnderReview) — sits OUTSIDE the main grid ══ -->
-@if ((activeTab === 'new' || activeTab === 'underReview' || activeTab === 'pendingChanges') && buildings.length > 0) {
-  <div class="review-section" [class.review-section--list]="viewMode === 'list'">
-
-    <!-- Title row (always visible, above the table) -->
-    <div class="review-section__title">
-      <span class="review-section__bar"></span>
-      <h2 class="review-section__text">
-        {{
-          (activeTab === 'new'
-            ? 'd3.allBuilds.underReview.newSectionTitle'
-            : activeTab === 'pendingChanges'
-              ? 'd3.allBuilds.underReview.pendingChangesSectionTitle'
-              : 'd3.allBuilds.underReview.sectionTitle') | translate
-        }}
-      </h2>
-      @if (activeTab === 'new' || activeTab === 'pendingChanges') {
-        <span class="review-section__badge">
-          <span class="review-section__dot"></span>
-          {{ (activeTab === 'new' ? 'd3.allBuilds.underReview.newBadge' : 'd3.allBuilds.underReview.pendingChangesBadge') | translate }}
-        </span>
-      }
-    </div>
-
-    <!-- List table -->
-    @if (viewMode === 'list') {
-      <div class="review-table">
-        <header class="review-table__header">
-          <div class="rh-col rh-info">{{ 'd3.allBuilds.table.buildingHost' | translate }}</div>
-          <div class="rh-col rh-location">{{ 'd3.allBuilds.table.location' | translate }}</div>
-          <div class="rh-col rh-date">{{ 'd3.allBuilds.table.lastUpdate' | translate }}</div>
-          <div class="rh-col rh-units">{{ 'd3.allBuilds.table.units' | translate }}</div>
-          <div class="rh-col rh-status">{{ 'd3.allBuilds.table.status' | translate }}</div>
-          <div class="rh-col rh-actions"></div>
-        </header>
-
-        @for (building of buildings; track building.id) {
-          @if (building.tab === 'underReview' || building.tab === 'new' || building.tab === 'pendingChanges') {
-            <app-review-cards [building]="building" [viewMode]="viewMode" />
-          }
-        }
-      </div>
-    }
-
-    <!-- Grid cards -->
-    @if (viewMode === 'grid') {
-      <div class="review-grid">
-        @for (building of buildings; track building.id) {
-          @if (building.tab === 'underReview' || building.tab === 'new' || building.tab === 'pendingChanges') {
-            <app-review-cards [building]="building" [viewMode]="viewMode" />
-          }
-        }
-      </div>
-    }
-
-  </div>
-}
-
-<!-- ══ Empty state for review tabs ══ -->
-@if ((activeTab === 'new' || activeTab === 'underReview' || activeTab === 'pendingChanges') && buildings.length === 0) {
+} @else if (buildings.length === 0) {
   <ng-container *ngTemplateOutlet="emptyState"></ng-container>
-}
+} @else if (viewMode === 'grid') {
+
+  <!-- ══ Cards ══ -->
+  <section class="cb-grid">
+    @for (b of buildings; track b.id; let i = $index) {
+      <article class="cb-card" [style.--d]="i < 12 ? i : 12" tabindex="0" role="link"
+        (click)="open(b)" (keydown.enter)="open(b)" [attr.aria-label]="b.title | translate">
+        <div class="cb-cover">
+          @if (hasPhoto(b)) {
+            <img class="cb-cover__img" [src]="b.mainPhotoUrl" alt="" loading="lazy" (error)="onPhotoError(b)" />
+          } @else {
+            <span class="cb-cover__ph">{{ initials(b.title | translate) }}</span>
+          }
+          <span class="cb-pill cb-pill--float" [ngClass]="'is-' + tone(b)" [title]="statusHint(b) | translate">{{ statusKey(b) | translate }}</span>
+          <span class="cb-type">
+            <app-catalog-icon class="inline" [iconUrl]="b.typeIconUrl" [iconKey]="b.typeIconKey" [size]="13"></app-catalog-icon>
+            {{ b.typeLabel | translate }}
+          </span>
+          <div class="cb-cover__title">
+            <h3 dir="auto">{{ b.title | translate }}</h3>
+            <span><i-tabler name="map-pin" class="icon-14"></i-tabler>{{ b.location | translate }}</span>
+          </div>
+        </div>
+
+        <div class="cb-info">
+          <div class="cb-host">
+            <span class="cb-host__av">{{ initials(b.host | translate) }}</span>
+            <span class="cb-host__name" dir="auto">{{ b.host | translate }}</span>
+            <span class="cb-host__date">{{ b.lastUpdate | translate }}</span>
+          </div>
+          <div class="cb-kpis">
+            <div>
+              <small>{{ 'd3.allBuilds.buildingCard.units' | translate }}</small>
+              <b>{{ b.units }}</b>
+            </div>
+            <div>
+              <small>{{ 'd3.allBuilds.buildingCard.occupancy' | translate }}</small>
+              <b>{{ b.occupancy }}%</b>
+              <span class="cb-occ"><i [style.width.%]="occupancyWidth(b)"></i></span>
+            </div>
+            <div>
+              <small>{{ 'd3.allBuilds.buildingCard.bookings' | translate }}</small>
+              <b>{{ b.bookings }}</b>
+            </div>
+          </div>
+          <div class="cb-actions" (click)="$event.stopPropagation()">
+            <button type="button" class="cb-view" (click)="open(b)">
+              {{ 'd3.allBuilds.layout.view' | translate }}
+              <i-tabler [name]="currentDir === 'rtl' ? 'arrow-left' : 'arrow-right'" class="icon-16"></i-tabler>
+            </button>
+            @if (b.canBan) {
+              <app-ban-listing-button kind="property" [listingId]="b.id" [listingName]="b.title" (changed)="onBanChanged()" />
+            }
+          </div>
+        </div>
+      </article>
+    }
+  </section>
+
+} @else {
+
+  <!-- ══ Table ══ -->
+  <div class="cb-table-wrap">
+    <table class="cb-table">
+      <thead>
+        <tr>
+          <th>{{ 'd3.allBuilds.table.buildingHost' | translate }}</th>
+          <th>{{ 'd3.allBuilds.table.location' | translate }}</th>
+          <th>{{ 'd3.allBuilds.table.lastUpdate' | translate }}</th>
+          <th>{{ 'd3.allBuilds.table.units' | translate }}</th>
+          <th>{{ 'd3.allBuilds.table.occupancy' | translate }}</th>
+          <th>{{ 'd3.allBuilds.table.bookings' | translate }}</th>
+          <th>{{ 'd3.allBuilds.table.status' | translate }}</th>
+          <th><span class="cb-sr">{{ 'd3.allBuilds.layout.view' | translate }}</span></th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (b of buildings; track b.id; let i = $index) {
+          <tr [style.--d]="i < 15 ? i : 15" tabindex="0" (click)="open(b)" (keydown.enter)="open(b)">
+            <td>
+              <div class="cb-who">
+                <span class="cb-thumb">
+                  @if (hasPhoto(b)) {
+                    <img [src]="b.mainPhotoUrl" alt="" loading="lazy" (error)="onPhotoError(b)" />
+                  } @else {
+                    <span>{{ initials(b.title | translate) }}</span>
+                  }
+                </span>
+                <div class="cb-who__text">
+                  <b dir="auto">{{ b.title | translate }}</b>
+                  <span dir="auto">{{ b.host | translate }}</span>
+                </div>
+              </div>
+            </td>
+            <td class="cb-muted"><span class="cb-loc"><i-tabler name="map-pin" class="icon-14"></i-tabler>{{ b.location | translate }}</span></td>
+            <td class="cb-muted">{{ b.lastUpdate | translate }}</td>
+            <td class="cb-num">{{ b.units }}</td>
+            <td>
+              <div class="cb-occ-row">
+                <span class="cb-num">{{ b.occupancy }}%</span>
+                <span class="cb-occ"><i [style.width.%]="occupancyWidth(b)"></i></span>
+              </div>
+            </td>
+            <td class="cb-num">{{ b.bookings }}</td>
+            <td><span class="cb-pill" [ngClass]="'is-' + tone(b)" [title]="statusHint(b) | translate">{{ statusKey(b) | translate }}</span></td>
+            <td class="cb-end">
+              <div class="cb-acts" (click)="$event.stopPropagation()">
+                @if (b.canBan) {
+                  <app-ban-listing-button kind="property" size="sm" [listingId]="b.id" [listingName]="b.title" (changed)="onBanChanged()" />
+                }
+                <button type="button" class="cb-go" (click)="open(b)" [attr.aria-label]="'d3.allBuilds.layout.view' | translate">
+                  <i-tabler [name]="currentDir === 'rtl' ? 'chevron-left' : 'chevron-right'" class="icon-16"></i-tabler>
+                </button>
+              </div>
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
 }
 
 <!-- Searching/filtering with no matches is not the same as an empty tab. -->

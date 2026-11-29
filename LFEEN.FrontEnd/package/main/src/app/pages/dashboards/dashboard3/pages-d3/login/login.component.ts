@@ -1,4 +1,4 @@
-import { Component } from '@angular/core';
+import { Component, signal } from '@angular/core';
 import { MaterialModule } from '../../../../../material.module';
 import { RouterModule } from '@angular/router';
 import { TablerIconsModule } from 'angular-tabler-icons';
@@ -17,15 +17,8 @@ import { TranslateService } from '@ngx-translate/core';
 import { finalize } from 'rxjs';
 import { CoreService } from '../../../../../services/core.service';
 import { extractApiErrorMessage } from '../../utils/api-error.util';
-
-function escapeHtml(text: string): string {
-  return text
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
-}
+import { ThemeToggleComponent } from '../../../../../components/dashboard3/theme-toggle/theme-toggle.component';
+import { AuthShowcaseComponent } from './auth-showcase/auth-showcase.component';
 
 @Component({
   selector: 'app-login',
@@ -38,6 +31,8 @@ function escapeHtml(text: string): string {
     ReactiveFormsModule,
     CommonModule,
     TranslateModule,
+    AuthShowcaseComponent,
+    ThemeToggleComponent,
   ],
   templateUrl: './login.component.html',
   styleUrl: './login.component.scss',
@@ -51,6 +46,13 @@ export class LoginComponent {
   loginForm: FormGroup;
   hide = true;
   loading = this.loginService.loading;
+  readonly year = new Date().getFullYear();
+
+  /** Server reasons shown above the fields: one message, or a list for several field errors. */
+  readonly serverErrors = signal<string[]>([]);
+  readonly capsLock = signal(false);
+  readonly shake = signal(false);
+  private submitted = false;
 
   get currentDir(): 'ltr' | 'rtl' {
     return this.translate.currentLang === 'ar' ? 'rtl' : 'ltr';
@@ -59,6 +61,22 @@ export class LoginComponent {
   get targetLanguage() {
     const targetCode = this.translate.currentLang === 'ar' ? 'en' : 'ar';
     return this.languages.find(language => language.code === targetCode)!;
+  }
+
+  /** Translation key of the email field's error, once the admin has left the field or submitted. */
+  get emailError(): string | null {
+    const control = this.loginForm.controls['email'];
+    if (!(this.submitted || control.touched) || control.valid) return null;
+    return control.hasError('required')
+      ? 'd3.loginPage.form.errors.emailRequired'
+      : 'd3.loginPage.form.errors.emailInvalid';
+  }
+
+  get passwordError(): string | null {
+    const control = this.loginForm.controls['password'];
+    return (this.submitted || control.touched) && control.invalid
+      ? 'd3.loginPage.form.errors.passwordRequired'
+      : null;
   }
 
   constructor(
@@ -99,53 +117,66 @@ export class LoginComponent {
     this.changeLanguage(this.targetLanguage.code);
   }
 
+  checkCapsLock(event: KeyboardEvent): void {
+    this.capsLock.set(!!event.getModifierState?.('CapsLock'));
+  }
+
+  private shakeForm(): void {
+    this.shake.set(false);
+    requestAnimationFrame(() => this.shake.set(true));
+    setTimeout(() => this.shake.set(false), 500);
+  }
+
   onSubmit() {
-    if (this.loginForm.valid) {
-      const { email, password, rememberMe } = this.loginForm.value;
-      const toastOptions = {
-        timeOut: 6000,
-        extendedTimeOut: 1500,
-      };
+    if (this.loading()) return;
+    this.submitted = true;
+    this.serverErrors.set([]);
 
-      this.loginService.login({ email, password }, rememberMe)
-        .pipe(finalize(() => this.loginService.loading.set(false)))
-        .subscribe({
-          next: (response) => {
-            if (rememberMe) {
-              localStorage.setItem('rememberedEmail', email);
-            } else {
-              localStorage.removeItem('rememberedEmail');
-            }
-
-            const successMsg = this.translate.instant('d3.loginPage.form.messages.success');
-            this.toastr.success(successMsg, undefined, toastOptions);
-        
-            this.loginService.setToken(response);
-          
-            // Back to the page that sent the admin here, in the language chosen on this page;
-            // otherwise the first page they may open (BUG-2496 — not always the dashboard).
-            const lang = this.translate.currentLang || 'en';
-            const returnUrl = safeReturnUrl(this.route.snapshot.queryParamMap.get('returnUrl'));
-            this.router.navigateByUrl(returnUrl ? withLang(returnUrl, lang) : this.sidebarService.landingUrl(lang));
-          },
-          error: (err) => {
-            // Several field errors (e.g. password rules) → one toast with a bullet per message.
-            const fieldMessages: string[] = (Array.isArray(err?.error?.errors) ? err.error.errors : [])
-              .map((e: any) => e?.message)
-              .filter(Boolean);
-            if (fieldMessages.length > 1) {
-              // enableHtml renders markup, so the server text is escaped first.
-              const list = `<ul class="toast-list">${fieldMessages.map(m => `<li>${escapeHtml(m)}</li>`).join('')}</ul>`;
-              this.toastr.error(list, undefined, { ...toastOptions, enableHtml: true });
-              return;
-            }
-
-            // Server's localized reason (field error, then message); the generic
-            // "Login Failed" only when there is no response body, e.g. a network failure.
-            const errorMsg = extractApiErrorMessage(err, this.translate.instant('d3.loginPage.form.messages.error'));
-            this.toastr.error(errorMsg, undefined, toastOptions);
-          },
-        });
+    // The button stays enabled so the admin sees why the form can't be sent.
+    if (this.loginForm.invalid) {
+      this.loginForm.markAllAsTouched();
+      this.shakeForm();
+      return;
     }
+
+    const { email, password, rememberMe } = this.loginForm.value;
+
+    this.loginService.login({ email, password }, rememberMe)
+      .pipe(finalize(() => this.loginService.loading.set(false)))
+      .subscribe({
+        next: (response) => {
+          if (rememberMe) {
+            localStorage.setItem('rememberedEmail', email);
+          } else {
+            localStorage.removeItem('rememberedEmail');
+          }
+
+          const successMsg = this.translate.instant('d3.loginPage.form.messages.success');
+          this.toastr.success(successMsg, undefined, { timeOut: 6000, extendedTimeOut: 1500 });
+
+          this.loginService.setToken(response);
+
+          // Back to the page that sent the admin here, in the language chosen on this page;
+          // otherwise the first page they may open (BUG-2496 — not always the dashboard).
+          const lang = this.translate.currentLang || 'en';
+          const returnUrl = safeReturnUrl(this.route.snapshot.queryParamMap.get('returnUrl'));
+          this.router.navigateByUrl(returnUrl ? withLang(returnUrl, lang) : this.sidebarService.landingUrl(lang));
+        },
+        error: (err) => {
+          // Several field errors (e.g. password rules) → a list in the alert above the fields.
+          const fieldMessages: string[] = (Array.isArray(err?.error?.errors) ? err.error.errors : [])
+            .map((e: any) => e?.message)
+            .filter(Boolean);
+
+          // Otherwise the server's localized reason (field error, then message); the generic
+          // "Login Failed" only when there is no response body, e.g. a network failure.
+          this.serverErrors.set(
+            fieldMessages.length > 1
+              ? fieldMessages
+              : [extractApiErrorMessage(err, this.translate.instant('d3.loginPage.form.messages.error'))]
+          );
+          this.shakeForm();
+        },
+      });
   }
 }

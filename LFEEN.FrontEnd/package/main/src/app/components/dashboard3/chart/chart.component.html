@@ -67,6 +67,7 @@
             [dataLabels]="chartOptions().dataLabels"
             [tooltip]="chartOptions().tooltip"
             [markers]="chartOptions().markers"
+            [plotOptions]="chartOptions().plotOptions"
             [colors]="chartOptions().colors">
           </apx-chart>
         } @placeholder {
@@ -131,25 +132,48 @@
       }
     </div>
 
-    @if (genderDistribution(); as gd) {
-      <div class="d3-distribution">
-        <div class="d3-distribution-title">{{ 'd3.chart.distributionTitle' | translate }}</div>
-        @if (gd.hasKnownData) {
+  </section>
+}
+
+<!-- ───────────── Guest gender split (its own card) ───────────── -->
+@if (showGender) {
+  <section class="d3-surface d3-gender-card" [attr.aria-busy]="summary.loading()">
+    <header class="d3-surface-head">
+      <h3 class="d3-surface-title">
+        <span class="d3-head-icon d3-mh is-violet"><app-d3-icon name="guests"></app-d3-icon></span>
+        {{ 'd3.chart.distributionTitle' | translate }}
+      </h3>
+    </header>
+
+    @if (summary.error() && !summary.data()) {
+      <div class="d3-panel-error" role="alert">
+        <span>{{ 'd3.state.loadError' | translate }}</span>
+        <button type="button" class="d3-retry-btn" (click)="summary.reload()">{{ 'd3.state.retry' | translate }}</button>
+      </div>
+    } @else if (summary.initialLoading()) {
+      <div class="d3-skeleton d3-gender-skeleton"></div>
+    } @else {
+      @if (genderDistribution(); as gd) {
+      @if (gd.hasKnownData) {
+        <div class="d3-gender-body">
           <div class="d3-distribution-bar" role="img"
                [attr.aria-label]="('d3.chart.segMale' | translate) + ' ' + formatPercent(gd.segments[0].value) + ', ' + ('d3.chart.segFemale' | translate) + ' ' + formatPercent(gd.segments[1].value)">
-            @for (seg of gd.segments; track seg.label) {
-              <div class="d3-seg" [style.width.%]="seg.value" [style.background-color]="seg.color"></div>
+            @for (seg of gd.segments; track seg.label; let i = $index) {
+              <div class="d3-seg" [style.width.%]="seg.value" [style.background-color]="seg.color" [style.--d3-i]="i"></div>
             }
           </div>
-          <div class="d3-distribution-legend">
-            @for (seg of gd.segments; track seg.label) {
-              <span class="d3-legend-item">
-                <i class="d3-legend-dot" [style.background-color]="seg.color"></i>
-                {{ seg.label | translate }}
-                <b dir="ltr">{{ formatPercent(seg.value) }}</b>
-              </span>
+
+          <!-- Tiles grow to fill the card, so it never ends in an empty block. -->
+          <div class="d3-gender-tiles">
+            @for (seg of gd.segments; track seg.label; let i = $index) {
+              <div class="d3-gender-tile" [style.--seg]="seg.color" [style.--seg-soft]="seg.soft" [style.--seg-ink]="seg.ink" [style.--d3-i]="i">
+                <span class="d3-gender-label"><i class="d3-legend-dot"></i>{{ seg.label | translate }}</span>
+                <span class="d3-gender-value" dir="ltr" [d3CountUp]="seg.value" [d3CountUpFormat]="formatPercentFn"></span>
+                <span class="d3-gender-meter" aria-hidden="true"><span [style.width.%]="seg.value"></span></span>
+              </div>
             }
           </div>
+
           <!-- Male/female above are shares of the known guests only; the unknown count is
                given in this sentence (out of the total) so the two bases are never mixed. -->
           @if (gd.hasUnknownField) {
@@ -159,15 +183,17 @@
           } @else if (gd.verifiedOnlyNote) {
             <div class="d3-distribution-note">{{ 'd3.chart.genderBasisVerifiedOnly' | translate }}</div>
           }
-        } @else {
-          <div class="d3-distribution-note">
-            {{ 'd3.chart.genderNoData' | translate }}
-            @if (gd.hasUnknownField && gd.unknownCount > 0) {
-              · {{ 'd3.chart.segUnknown' | translate }}: {{ formatCount(gd.unknownCount) }} ({{ formatPercent(gd.unknownPercentage) }})
-            }
-          </div>
-        }
-      </div>
+        </div>
+      } @else {
+        <div class="d3-gender-empty" role="status">
+          <span class="d3-head-icon is-violet"><app-d3-icon name="guests"></app-d3-icon></span>
+          <span>{{ 'd3.chart.genderNoData' | translate }}</span>
+          @if (gd.hasUnknownField && gd.unknownCount > 0) {
+            <span class="d3-distribution-note">{{ 'd3.chart.segUnknown' | translate }}: {{ formatCount(gd.unknownCount) }} ({{ formatPercent(gd.unknownPercentage) }})</span>
+          }
+        </div>
+      }
+      }
     }
   </section>
 }

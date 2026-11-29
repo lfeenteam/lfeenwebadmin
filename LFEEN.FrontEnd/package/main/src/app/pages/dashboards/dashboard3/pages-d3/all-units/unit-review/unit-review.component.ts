@@ -34,7 +34,7 @@ interface UnitReviewSection {
   standalone: true,
   imports: [CommonModule, FormsModule, TablerIconsModule, TranslateModule, MaterialModule, DashboardLoadingComponent, ListingBanBannerComponent, BanListingButtonComponent, UnitLoadStateComponent],
   templateUrl: './unit-review.component.html',
-  styleUrl: './unit-review.component.scss'
+  styleUrls: ['./unit-review.component.scss', './unit-review-layout.scss']
 })
 export class UnitReviewComponent implements OnInit, OnDestroy {
   private readonly destroyRef = inject(DestroyRef);
@@ -93,6 +93,36 @@ export class UnitReviewComponent implements OnInit, OnDestroy {
   // in units.service.ts/getAllUnitPages) — so overallStatus alone can't tell a
   // never-submitted Draft apart from a unit genuinely awaiting its first review.
   // originTab (the ?tab= query param the unit lists pass along) disambiguates them.
+  // ── Layout helpers ─────────────────────────────────────────────────────
+
+  /** Pill tone for the header status modifier. */
+  statusTone(mod: string): string {
+    return mod === 'approved' ? 'ok' : mod === 'rejected' ? 'bad' : mod === 'pending' ? 'warn' : 'mute';
+  }
+
+  /** "type · floor · capacity", skipping the empty ones. */
+  get unitFacts(): string {
+    return [this.unit?.type, this.unit?.floor, this.unit?.capacity].filter(Boolean).join(' · ');
+  }
+
+  /** First reviewable section still waiting for a decision (marked "next"). */
+  get nextSectionKey(): string | null {
+    const next = this.visibleSections.find(s => !this.isInformationalSection(s) && !this.isSectionDecided(s.key));
+    return next ? next.key : null;
+  }
+
+  readonly ringLength = 2 * Math.PI * 24;
+
+  get ringOffset(): number {
+    const total = this.totalCount || 1;
+    return this.ringLength * (1 - this.completedCount / total);
+  }
+
+  get ringColor(): string {
+    if (this.hasAnyRejectedSection) return 'var(--d3-red-600)';
+    return this.allSectionsDecided ? 'var(--d3-green-600)' : 'var(--d3-ink-900)';
+  }
+
   get headerStatusConfig(): { labelKey: string; icon: string; mod: string } {
     const status = this.unitDetail?.overallStatus?.trim();
     if (status === 'Banned') return { labelKey: 'd3.listingBan.card.badge', icon: 'ban', mod: 'rejected' };

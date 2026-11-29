@@ -31,14 +31,14 @@ import { TranslateModule, TranslateService } from '@ngx-translate/core';
   styles: [`
     @use '../../demo-accounts';
     :host { display: block; margin-bottom: 20px; }
-    .dt { display: inline-flex; gap: 4px; padding: 4px; border-radius: 12px; background: #F1F5F9; max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+    .dt { display: inline-flex; gap: 4px; padding: 4px; border-radius: 12px; background: var(--d3-slate-100); max-width: 100%; overflow-x: auto; scrollbar-width: none; }
     .dt::-webkit-scrollbar { display: none; }
     .dt__tab {
       display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 16px; border-radius: 9px;
-      font-size: 13px; font-weight: 700; color: #6B6B67; text-decoration: none; white-space: nowrap; flex-shrink: 0;
+      font-size: 13px; font-weight: 700; color: var(--d3-ink-600); text-decoration: none; white-space: nowrap; flex-shrink: 0;
       transition: background 0.2s ease, color 0.2s ease;
-      &:hover { color: #111110; }
-      &.active { background: #fff; color: #111110; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08); }
+      &:hover { color: var(--d3-ink-900); }
+      &.active { background: var(--d3-ink-0); color: var(--d3-ink-900); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08); }
     }
     @media (max-width: 576px) { .dt__tab { padding: 0 12px; } }
   `]

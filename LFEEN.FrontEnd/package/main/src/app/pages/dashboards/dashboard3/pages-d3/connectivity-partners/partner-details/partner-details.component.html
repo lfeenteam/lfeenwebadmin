@@ -1,0 +1,99 @@
+<div class="da-root pd" [dir]="dir">
+  @if (loading) {
+    <app-dashboard-loading variant="table" [rows]="6"></app-dashboard-loading>
+  } @else if (loadError || !partner) {
+    <app-dashboard-empty variant="error" titleKey="d3.connect.empty.errorTitle" descKey="">
+      <p class="cn-load-error">{{ loadError }}</p>
+      <button type="button" class="da-btn sm" (click)="load()">
+        <i-tabler name="refresh" class="icon-16"></i-tabler>{{ 'd3.connect.actions.retry' | translate }}
+      </button>
+    </app-dashboard-empty>
+  } @else {
+    <!-- Summary -->
+    <section class="da-card pd__summary">
+      <div class="pd__identity">
+        @if (partner.logoUrl && !logoBroken) {
+          <img class="cn-logo pd__logo" [src]="partner.logoUrl" alt="" (error)="logoBroken = true" />
+        } @else {
+          <span class="cn-logo pd__logo"><i-tabler name="plug-connected" class="icon-24"></i-tabler></span>
+        }
+        <div class="pd__titles">
+          <h2>{{ name(partner) }}</h2>
+          <div class="pd__meta">
+            <span class="da-mono da-muted" dir="ltr">{{ partner.code }}</span>
+            <span class="cn-badge" [ngClass]="tones[partner.status]">
+              <span class="dot"></span>{{ ('d3.connect.partnerStatus.' + partner.status) | translate }}
+            </span>
+          </div>
+        </div>
+        @if (canManage()) {
+          <button type="button" class="da-btn sm pd__edit" (click)="edit()">
+            <i-tabler name="pencil" class="icon-16"></i-tabler>{{ 'd3.connect.actions.edit' | translate }}
+          </button>
+        }
+      </div>
+
+      @if (description(partner); as d) {
+        <p class="pd__desc" dir="auto">{{ d }}</p>
+      }
+
+      <dl class="pd__facts">
+        <div><dt>{{ 'd3.connect.partners.table.connections' | translate }}</dt><dd>{{ partner.activeConnections }}</dd></div>
+        <div><dt>{{ 'd3.connect.partners.table.units' | translate }}</dt><dd>{{ partner.mappedUnits }}</dd></div>
+        <div><dt>{{ 'd3.connect.form.contactEmail' | translate }}</dt><dd class="da-ltr" dir="ltr">{{ partner.contactEmail || '—' }}</dd></div>
+        <div>
+          <dt>{{ 'd3.connect.form.websiteUrl' | translate }}</dt>
+          <dd>
+            @if (partner.websiteUrl) {
+              <a class="da-ltr pd__link" dir="ltr" [href]="partner.websiteUrl" target="_blank" rel="noopener noreferrer">{{ partner.websiteUrl }}</a>
+            } @else { — }
+          </dd>
+        </div>
+        <div class="pd__wide"><dt>{{ 'd3.connect.form.webhookUrl' | translate }}</dt><dd class="da-ltr pd__break" dir="ltr">{{ partner.webhookUrl || '—' }}</dd></div>
+        <div><dt>{{ 'd3.connect.details.createdAt' | translate }}</dt><dd class="da-ltr" dir="ltr">{{ date(partner.createdAtUtc) }}</dd></div>
+      </dl>
+
+      <div class="pd__scopes">
+        <span class="pd__label">{{ 'd3.connect.form.scopes' | translate }}</span>
+        <div class="pd__chips">
+          @for (s of partner.allowedScopes; track s) {
+            <span class="cn-badge sm" [class.tone-amber]="s === 'reservations.guest_contact'">{{ scopeLabel(s) }}</span>
+          } @empty {
+            <span class="da-muted">{{ 'd3.connect.details.noScopes' | translate }}</span>
+          }
+        </div>
+      </div>
+    </section>
+
+    <!-- Tabs -->
+    <nav class="pd__tabs" role="tablist" [attr.aria-label]="'d3.connect.details.tabsLabel' | translate">
+      @for (t of tabs; track t.key) {
+        <button type="button" class="pd__tab" role="tab" [class.active]="tab === t.key"
+                [attr.aria-selected]="tab === t.key" (click)="selectTab(t.key)">
+          <i-tabler [name]="t.icon" class="icon-16"></i-tabler>
+          {{ ('d3.connect.details.tabs.' + t.key) | translate }}
+        </button>
+      }
+    </nav>
+
+    <div class="pd__panel" role="tabpanel">
+      @switch (tab) {
+        @case ('status') {
+          <app-partner-status-tab [partner]="partner" [canManage]="canManage()"
+                                  (changed)="onPartnerChanged($event)" (openTab)="selectTab($event)"></app-partner-status-tab>
+        }
+        @case ('credentials') {
+          <app-partner-credentials-tab [partner]="partner" [canManage]="canManage()"
+                                       (changed)="onPartnerChanged(null)"></app-partner-credentials-tab>
+        }
+        @case ('certification') {
+          <app-partner-certification-tab [partner]="partner" [canManage]="canManage()"></app-partner-certification-tab>
+        }
+        @case ('units') {
+          <app-partner-units-tab [partner]="partner" [canManage]="canManage()"
+                                 (changed)="onPartnerChanged(null)"></app-partner-units-tab>
+        }
+      }
+    </div>
+  }
+</div>

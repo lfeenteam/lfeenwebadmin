@@ -1,7 +1,7 @@
 .manager-card {
   border-radius: 40px;
-  background-color: #FCFCFB;
-  border: 1px solid #E8E8E4 !important;
+  background-color: var(--d3-ink-25);
+  border: 1px solid var(--d3-ink-200) !important;
 
   @media (max-width: 767.98px) {
     border-radius: 24px;
@@ -13,16 +13,16 @@
 
   .manager-avatar-wrapper {
     img {
-      border: 1px solid #E8E8E4;
+      border: 1px solid var(--d3-ink-200);
       object-fit: cover;
     }
 
     .manager-initials-avatar {
       width: 80px;
       height: 80px;
-      background-color: #F7F7F5;
-      border: 1px solid #E8E8E4;
-      color: #111110;
+      background-color: var(--d3-ink-50);
+      border: 1px solid var(--d3-ink-200);
+      color: var(--d3-ink-900);
       font-size: 22px;
       font-weight: 900;
       letter-spacing: 1px;
@@ -41,21 +41,21 @@
   }
 
   .manager-desc {
-    color: #6B6B67;
+    color: var(--d3-ink-600);
     font-size: 12px;
   }
 
   .crown-icon {
     width: 24px;
     height: 24px;
-    color: #B45309;
+    color: var(--d3-amber-700);
   }
 }
 
 .add-emp-icon {
   width: 20px;
   height: 20px;
-  color: #FFFFFFB2;
+  color: color-mix(in srgb, var(--d3-ink-0) 69.8%, transparent);
   display: inline-flex;
   vertical-align: middle;
 }
@@ -66,8 +66,8 @@
 }
 
 .add-emp-btn {
-  --mdc-filled-button-container-color: #111110;
-  --mdc-filled-button-label-text-color: #fff;
+  --mdc-filled-button-container-color: var(--d3-ink-900);
+  --mdc-filled-button-label-text-color: var(--d3-ink-0);
   position: relative;
   overflow: hidden;
   min-width: 220px;
@@ -75,8 +75,8 @@
   gap: 10px;
   padding: 0 28px;
   border-radius: 14px;
-  background: linear-gradient(145deg, #2b2b29, #111110);
-  color: #fff;
+  background: linear-gradient(145deg, var(--d3-ink-800), var(--d3-ink-900));
+  color: var(--d3-ink-0);
   font-weight: 700;
   opacity: 1;
   box-shadow: 0 12px 24px -14px rgba(17, 17, 16, 0.75) !important;
@@ -89,7 +89,7 @@
     left: 0;
     width: 35%;
     height: 100%;
-    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.2), transparent);
+    background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--d3-ink-0) 20%, transparent), transparent);
     transform: translateX(-120%) skewX(-20deg);
     pointer-events: none;
   }
@@ -99,7 +99,7 @@
     box-shadow: 0 18px 30px -16px rgba(17, 17, 16, 0.85) !important;
 
     &::after { animation: mcShine 0.8s ease; }
-    .add-emp-icon { color: #fff; }
+    .add-emp-icon { color: var(--d3-ink-0); }
   }
 
   &:active { transform: scale(0.98); }

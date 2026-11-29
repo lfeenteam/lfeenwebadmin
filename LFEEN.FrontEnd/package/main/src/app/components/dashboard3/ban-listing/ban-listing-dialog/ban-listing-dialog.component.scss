@@ -1,11 +1,11 @@
 // ── D3 Design Tokens ──────────────────────────────────────────────────────
-$d3-red:     #E7000B;
-$d3-text:    #0F172B;
-$d3-muted:   #62748E;
-$d3-label:   #90A1B9;
-$d3-border:  #E2E8F0;
-$d3-surface: #F8FAFC;
-$d3-gray:    #F1F5F9;
+$d3-red:     var(--d3-red-600);
+$d3-text:    var(--d3-slate-900);
+$d3-muted:   var(--d3-slate-500);
+$d3-label:   var(--d3-slate-400);
+$d3-border:  var(--d3-slate-200);
+$d3-surface: var(--d3-slate-50);
+$d3-gray:    var(--d3-slate-100);
 
 :host ::ng-deep .mat-mdc-dialog-container,
 :host ::ng-deep .mdc-dialog__surface {
@@ -16,7 +16,7 @@ $d3-gray:    #F1F5F9;
 
 .ban-dialog {
   width: min(480px, 95vw);
-  background: #fff;
+  background: var(--d3-ink-0);
   font-family: 'Cairo', sans-serif;
   padding: 32px;
   box-sizing: border-box;
@@ -45,7 +45,7 @@ $d3-gray:    #F1F5F9;
     height: 48px;
     border-radius: 16px;
     background: $d3-red;
-    color: #fff;
+    color: var(--d3-ink-0);
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -117,7 +117,7 @@ $d3-gray:    #F1F5F9;
     line-height: 1.7;
     transition: border-color 0.2s;
 
-    &:focus { border-color: #9AA4B2; }
+    &:focus { border-color: var(--d3-gray-400); }
     &::placeholder { color: $d3-label; font-weight: 400; }
   }
 
@@ -148,7 +148,7 @@ $d3-gray:    #F1F5F9;
 
   .cancel-btn {
     background: $d3-gray;
-    color: #45556C;
+    color: var(--d3-slate-600);
 
     &:hover:not(:disabled) { filter: brightness(0.97); }
     &:disabled { cursor: not-allowed; opacity: 0.6; }
@@ -156,29 +156,29 @@ $d3-gray:    #F1F5F9;
 
   .confirm-btn {
     background: $d3-red;
-    color: #fff;
+    color: var(--d3-ink-0);
     box-shadow: 0 10px 20px -6px rgba(231, 0, 11, 0.4);
 
     &:hover:not(:disabled) { filter: brightness(0.93); }
 
     &:disabled {
-      background: #FCA5A5;
+      background: var(--d3-red-300);
       box-shadow: none;
       cursor: not-allowed;
     }
 
-    .btn-spinner ::ng-deep circle { stroke: #fff !important; }
+    .btn-spinner ::ng-deep circle { stroke: var(--d3-ink-0) !important; }
   }
 
   // ── Unban: same layout, green instead of red ────────────
   &--unban {
     .heading-icon {
-      background: #00A63E;
+      background: var(--d3-green-600);
       box-shadow: 0 8px 16px -4px rgba(0, 166, 62, 0.35);
     }
 
     .confirm-btn {
-      background: #00A63E;
+      background: var(--d3-green-600);
       box-shadow: 0 10px 20px -6px rgba(0, 166, 62, 0.4);
     }
   }

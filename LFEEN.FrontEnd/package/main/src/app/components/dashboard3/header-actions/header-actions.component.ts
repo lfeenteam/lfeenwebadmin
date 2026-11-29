@@ -18,6 +18,7 @@ import {
 } from 'src/app/pages/dashboards/dashboard3/pages-d3/notifications/notification-presentation';
 import { userInitials } from 'src/app/pages/dashboards/dashboard3/utils/user-initials.util';
 import { D3IconComponent } from '../d3-icon/d3-icon.component';
+import { ThemeToggleComponent } from '../theme-toggle/theme-toggle.component';
 
 interface AppLanguage {
   language: string;
@@ -30,14 +31,14 @@ const DROPDOWN_LIMIT = 6;
 
 /**
  * The account cluster at the end of every page header: notifications (badge + dropdown),
- * language, and the account menu (profile, sign out). One component, so the executive
+ * light / dark mode, language, and the account menu (profile, sign out). One component, so the executive
  * dashboard header and every other page's header behave identically — the sidebar no
  * longer repeats any of it.
  */
 @Component({
   selector: 'app-d3-header-actions',
   standalone: true,
-  imports: [CommonModule, MaterialModule, TablerIconsModule, TranslateModule, D3IconComponent],
+  imports: [CommonModule, MaterialModule, TablerIconsModule, TranslateModule, D3IconComponent, ThemeToggleComponent],
   templateUrl: './header-actions.component.html',
   styleUrl: './header-actions.component.scss',
 })

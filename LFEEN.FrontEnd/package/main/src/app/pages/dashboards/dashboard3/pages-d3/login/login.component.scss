@@ -1,22 +1,30 @@
 // Shared by the login, forgot-password and reset-password pages.
+// LFEEN admin palette: ink #111110, lines #E8E8E4, surfaces #F7F7F5, muted #6B6B67.
 
-$ink: #111827;
+$ink: var(--d3-ink-900);
+$muted: var(--d3-ink-600);
+$faint: var(--d3-ink-500);
+$line: var(--d3-ink-200);
+$surface: var(--d3-ink-50);
+$green: var(--d3-green-600);
+$red: var(--d3-red-600);
+$amber: var(--d3-amber-700);
 $ease-out: cubic-bezier(0.22, 1, 0.36, 1);
 
 // ───────── Keyframes ─────────
 @keyframes fadeUp {
-  from { opacity: 0; transform: translateY(18px); }
+  from { opacity: 0; transform: translateY(14px); }
   to   { opacity: 1; transform: translateY(0); }
 }
 
 @keyframes fadeDown {
-  from { opacity: 0; transform: translateY(-12px); }
+  from { opacity: 0; transform: translateY(-10px); }
   to   { opacity: 1; transform: translateY(0); }
 }
 
 @keyframes shine {
-  from { transform: translateX(-120%) skewX(-20deg); }
-  to   { transform: translateX(220%) skewX(-20deg); }
+  0%, 55% { inset-inline-start: -50%; }
+  100%    { inset-inline-start: 130%; }
 }
 
 @keyframes checkPop {
@@ -25,135 +33,111 @@ $ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   100% { transform: scale(1); }
 }
 
-// ───────── Layout ─────────
+@keyframes ping {
+  75%, 100% { transform: scale(2.6); opacity: 0; }
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+@keyframes shake {
+  10%, 90% { transform: translateX(-2px); }
+  20%, 80% { transform: translateX(4px); }
+  30%, 50%, 70% { transform: translateX(-7px); }
+  40%, 60% { transform: translateX(7px); }
+}
+
+// ───────── Layout: exactly one screen, never a page scrollbar ─────────
 .login-container {
   display: flex;
-  flex-direction: row-reverse;
-  min-height: 100vh;
+  flex-direction: row-reverse; // brand panel on the far side, form on the reading side
+  gap: 16px;
   width: 100%;
-  background-color: #fff;
-  font-family: 'Cairo', sans-serif;
+  height: 100vh;
+  height: 100dvh;
+  padding: 16px;
+  box-sizing: border-box;
   overflow: hidden;
+  background-color: var(--d3-ink-0);
+  font-family: 'Cairo', sans-serif;
+  color: $ink;
 
-  // Desktop: exactly one screen tall, never a page scrollbar
-  // (the illustration already shrinks with the screen height).
-  @media (min-width: 992px) {
-    height: 100vh;
-    height: 100dvh;
-    min-height: 0;
-    box-sizing: border-box;
+  @media (max-width: 991px) {
+    height: auto;
+    min-height: 100vh;
+    min-height: 100dvh;
+    overflow: visible;
   }
 }
 
-// ───────── Sidebar (original illustration) ─────────
+// The animated brand panel (app-auth-showcase)
 .login-sidebar {
-  flex: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 30px;
-
-  @media (max-width: 1199px) {
-    padding: 20px;
-  }
+  flex: 1.1 1 0;
+  min-width: 0;
 
   @media (max-width: 991px) {
     display: none;
   }
 }
 
-.sidebar-content {
-  max-width: 600px;
-  text-align: center;
-}
-
-.illustration-wrapper {
-  margin-bottom: 20px;
-  
-  // Shrinks with the screen height so the image + text below it fit without a scrollbar
-  // (~260px is the text, margins and padding around the image).
-  .login-illustration {
-    height: min(580px, calc(100vh - 260px));
-    min-height: 260px;
-    width: auto;
-    max-width: 100%;
-    aspect-ratio: 1;
-    object-fit: contain;
-  }
-}
-
-.sidebar-text {
-  text-align: center;
-  
-  .sidebar-title {
-    font-size: 26px;
-    font-weight: 900;
-    color: #111827;
-    margin: 0;
-    line-height: 1.3;
-    
-    &:last-of-type {
-        margin-top: 4px;
-    }
-  }
-
-  .sidebar-description {
-    font-size: 14px;
-    color: #6B6B67;
-    margin-top: 15px;
-    line-height: 1.6;
-    max-width: 450px;
-    margin-left: auto;
-    margin-right: auto;
-  }
-}
-
 // ───────── Form side ─────────
 .login-form-container {
-  flex: 1;
   position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 84px 32px 12px;
+  box-sizing: border-box;
+  background-color: var(--d3-ink-0);
+
+  @media (max-width: 575px) {
+    padding: 76px 4px 8px;
+  }
+}
+
+// Top corner of the form: light/dark switch + language pill.
+.auth-top-actions {
+  position: absolute;
+  top: 12px;
+  inset-inline-end: 24px;
+  z-index: 10;
   display: flex;
   align-items: center;
-  justify-content: center;
-  padding: 20px;
-  background-color: #fff;
+  gap: 8px;
+  animation: fadeDown 0.6s $ease-out 0.2s backwards;
+
+  @media (max-width: 575px) {
+    inset-inline-end: 4px;
+  }
 }
 
 .language-toggle {
-  position: fixed;
-  top: 24px;
-  right: 28px;
-  z-index: 10;
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  min-height: 42px;
-  padding: 8px 14px;
-  border: 1px solid #e8e8e4;
-  border-radius: 22px;
-  background: rgba(255, 255, 255, 0.85);
-  backdrop-filter: blur(8px);
+  height: 44px;
+  padding: 0 16px;
+  border: 1px solid $line;
+  border-radius: 999px;
+  background: var(--d3-ink-0);
   color: $ink;
   font: inherit;
   font-size: 14px;
   font-weight: 700;
   cursor: pointer;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
-  transition: border-color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease;
-  animation: fadeDown 0.6s $ease-out 0.3s backwards;
+  transition: background-color 0.26s $ease-out, border-color 0.26s ease, transform 0.26s $ease-out;
 
   &:hover {
-    border-color: #cbd5e1;
-    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.1);
-    transform: translateY(-1px);
-
-    .language-flag {
-      transform: rotate(-12deg) scale(1.08);
-    }
+    background: $surface;
+    border-color: var(--d3-stone-300);
   }
 
   &:active {
-    transform: translateY(0) scale(0.97);
+    transform: scale(0.97);
   }
 
   &:focus-visible {
@@ -161,127 +145,169 @@ $ease-out: cubic-bezier(0.22, 1, 0.36, 1);
     outline-offset: 2px;
   }
 
+  .icon-18 {
+    color: $ink;
+  }
+
   .language-flag {
-    width: 22px;
-    height: 22px;
+    width: 20px;
+    height: 20px;
     border-radius: 50%;
     object-fit: cover;
-    transition: transform 0.3s $ease-out;
+  }
+}
+
+// The form, centred in the space left; scrolls inside itself only if a screen is very short.
+.login-form-content {
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
+  max-width: 416px; // 400px form + room for the focus ring and shake, which overflow would clip
+  padding: 8px;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+
+  // Centre vertically without cutting off the top when the content is taller than the space
+  // (the logo is positioned in the top bar, so the first block in the flow is the one after it)
+  > .logo-wrapper + * { margin-top: auto; }
+  > :last-child { margin-bottom: auto; }
+  scrollbar-width: none;
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+// Logo sits in the top bar, across from the language button
+.logo-wrapper {
+  position: absolute;
+  top: 20px;
+  inset-inline-start: 24px;
+  animation: fadeDown 0.6s $ease-out 0.1s backwards;
+
+  .logo {
+    display: block;
+    height: 28px;
+    width: auto;
   }
 
   @media (max-width: 575px) {
-    top: 16px;
-    right: 16px;
-  }
-}
-
-.login-form-content {
-  width: 100%;
-  max-width: 480px;
-}
-
-.logo-wrapper {
-  margin-bottom: 20px;
-  text-align: center;
-  animation: fadeUp 0.7s $ease-out 0.1s backwards;
-
-  .logo {
-    height: 50px;
-    transition: transform 0.4s $ease-out;
-
-    &:hover {
-      transform: scale(1.04);
-    }
+    inset-inline-start: 4px;
   }
 }
 
 .form-header {
-  margin-bottom: 40px;
-  text-align: center;
-  animation: fadeUp 0.7s $ease-out 0.2s backwards;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: clamp(16px, 3vh, 28px);
+  text-align: start;
+  animation: fadeUp 0.7s $ease-out 0.1s backwards;
+
+  .form-badge {
+    align-self: flex-start;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    height: 30px;
+    padding: 0 12px;
+    border-radius: 999px;
+    border: 1px solid $line;
+    background: $surface;
+    font-size: 13px;
+    font-weight: 700;
+  }
 
   .form-title {
-    font-size: 28px;
+    margin: 0;
+    font-size: clamp(26px, 4vh, 32px);
+    line-height: 1.3;
     font-weight: 900;
     color: $ink;
-    margin-bottom: 8px;
   }
 
   .form-subtitle {
-    font-size: 16px;
-    color: #64748b;
+    margin: 0;
+    font-size: 15px;
+    line-height: 1.7;
+    color: $muted;
     font-weight: 500;
   }
 }
 
+.live-dot {
+  position: relative;
+  width: 8px;
+  height: 8px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: $green;
+
+  &::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    background: $green;
+    animation: ping 2s cubic-bezier(0, 0, 0.2, 1) infinite;
+  }
+}
+
 .login-form {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(12px, 2.2vh, 18px);
+
+  &.shake {
+    animation: shake 0.45s cubic-bezier(0.36, 0.07, 0.19, 0.97);
+  }
+
   // Staggered entrance for every row of the form
   > * {
     animation: fadeUp 0.7s $ease-out backwards;
   }
-  > :nth-child(1) { animation-delay: 0.3s; }
-  > :nth-child(2) { animation-delay: 0.38s; }
-  > :nth-child(3) { animation-delay: 0.46s; }
-  > :nth-child(4) { animation-delay: 0.54s; }
-  > :nth-child(5) { animation-delay: 0.62s; }
-  > :nth-child(6) { animation-delay: 0.7s; }
+  > :nth-child(1) { animation-delay: 0.18s; }
+  > :nth-child(2) { animation-delay: 0.24s; }
+  > :nth-child(3) { animation-delay: 0.3s; }
+  > :nth-child(4) { animation-delay: 0.36s; }
+  > :nth-child(5) { animation-delay: 0.42s; }
+  > :nth-child(6) { animation-delay: 0.48s; }
 
   .field-group {
-    margin-bottom: 15px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
     text-align: start;
-
-    &:focus-within .field-label {
-      color: #000;
-    }
   }
 
   .field-label {
     display: block;
-    font-size: 15px;
-    font-weight: 900;
-    color: #111110;
-    margin-bottom: 6px;
-    transition: color 0.2s ease;
+    font-size: 14px;
+    font-weight: 800;
+    color: $ink;
   }
 
   .label-row {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    margin-bottom: 6px;
-
-    .field-label {
-      margin-bottom: 0;
-    }
+    gap: 12px;
 
     .forgot-password {
-      position: relative;
       font-size: 13px;
-      color: #94a3b8;
+      font-weight: 700;
+      color: $ink;
       text-decoration: none;
-      font-weight: 500;
-      transition: color 0.2s ease;
-
-      // Underline that grows from the reading side
-      &::after {
-        content: '';
-        position: absolute;
-        inset-inline-start: 0;
-        bottom: -2px;
-        width: 100%;
-        height: 1px;
-        background: currentColor;
-        transform: scaleX(0);
-        transform-origin: var(--underline-origin, left);
-        transition: transform 0.3s $ease-out;
-      }
+      padding-bottom: 2px;
+      background: linear-gradient(currentColor, currentColor) no-repeat;
+      background-size: 0 1px;
+      background-position: var(--underline-origin, 0) 100%;
+      transition: background-size 0.3s $ease-out;
 
       &:hover {
-        color: $ink;
-
-        &::after {
-          transform: scaleX(1);
-        }
+        background-size: 100% 1px;
       }
     }
   }
@@ -291,36 +317,45 @@ $ease-out: cubic-bezier(0.22, 1, 0.36, 1);
     height: 54px;
     display: flex;
     align-items: center;
-    gap: 12px;
+    gap: 10px;
     padding: 0 16px;
-    background-color: #fff;
-    border: 1px solid #e8e8e4;
-    border-radius: 20px;
-    box-shadow:
-      0 1px 2px -1px #0000001a,
-      0 1px 3px 0 #0000001a;
+    background-color: var(--d3-ink-0);
+    border: 1px solid $line;
+    border-radius: 14px;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
     box-sizing: border-box;
-    transition: border-color 0.25s ease, box-shadow 0.25s ease, transform 0.25s $ease-out;
+    transition: border-color 0.26s ease, box-shadow 0.26s ease;
 
-    .icon-20 {
-      transition: color 0.25s ease, transform 0.25s $ease-out;
+    > .icon-20:first-child {
+      flex-shrink: 0;
+      color: $faint;
+      transition: color 0.26s ease;
     }
 
     &:hover {
-      border-color: #d4d4cf;
+      border-color: var(--d3-stone-300);
     }
 
     &:focus-within {
       border-color: $ink;
-      box-shadow:
-        0 0 0 4px rgba(17, 24, 39, 0.07),
-        0 6px 16px -6px rgba(17, 24, 39, 0.18);
-      transform: translateY(-1px);
+      box-shadow: 0 0 0 4px rgba(17, 17, 16, 0.07);
 
       > .icon-20:first-child {
         color: $ink;
-        transform: scale(1.1);
       }
+    }
+
+    &.has-error {
+      border-color: $red !important;
+      box-shadow: 0 0 0 4px rgba(220, 38, 38, 0.08);
+
+      > .icon-20:first-child {
+        color: $red;
+      }
+    }
+
+    &--password {
+      padding-inline-end: 6px;
     }
 
     input {
@@ -334,15 +369,20 @@ $ease-out: cubic-bezier(0.22, 1, 0.36, 1);
       color: $ink;
       font: inherit;
       font-size: 15px;
+      font-weight: 500;
       text-align: start;
 
-      &::placeholder {
-        color: #9e9e9a;
-        transition: opacity 0.2s ease;
+      &[type='email'] {
+        text-align: end; // value is LTR, field sits in the reading direction
       }
 
-      &:focus::placeholder {
-        opacity: 0.5;
+      &::placeholder {
+        color: $faint;
+        font-weight: 400;
+      }
+
+      &:disabled {
+        opacity: 0.55;
       }
 
       // Keep browser autofill from painting the field blue
@@ -350,14 +390,14 @@ $ease-out: cubic-bezier(0.22, 1, 0.36, 1);
       &:-webkit-autofill:hover,
       &:-webkit-autofill:focus {
         -webkit-text-fill-color: $ink;
-        -webkit-box-shadow: 0 0 0 1000px #fff inset;
+        -webkit-box-shadow: 0 0 0 1000px var(--d3-ink-0) inset;
         transition: background-color 9999s ease-in-out 0s;
       }
     }
 
     .password-toggle {
-      width: 32px;
-      height: 32px;
+      width: 42px;
+      height: 42px;
       display: flex;
       align-items: center;
       justify-content: center;
@@ -366,37 +406,87 @@ $ease-out: cubic-bezier(0.22, 1, 0.36, 1);
       border: 0;
       border-radius: 10px;
       background: transparent;
+      color: $faint;
       cursor: pointer;
-      transition: background-color 0.2s ease;
+      transition: background-color 0.2s ease, color 0.2s ease;
 
-      &:hover {
-        background-color: #f3f4f6;
-
-        .icon-20 {
-          color: $ink;
-        }
+      .icon-20 {
+        color: inherit;
       }
 
-      &:active .icon-20 {
-        transform: scale(0.85);
+      &:hover {
+        background-color: $surface;
+        color: $ink;
+      }
+
+      &:focus-visible {
+        outline: 2px solid $ink;
+        outline-offset: 1px;
       }
     }
   }
 
-  .remember-me-row {
-    margin-bottom: 25px;
+  .field-error,
+  .field-hint {
     display: flex;
-    justify-content: flex-start;
     align-items: center;
-    padding: 0 16px;
+    gap: 6px;
+    font-size: 13px;
+    font-weight: 700;
+    color: $red;
+    animation: fadeUp 0.3s ease;
+
+    .icon-16 {
+      color: inherit;
+    }
+  }
+
+  .field-hint {
+    color: $amber;
+  }
+
+  .form-alert {
+    display: flex;
+    gap: 10px;
+    align-items: flex-start;
+    padding: 12px 14px;
+    border-radius: 14px;
+    border: 1px solid var(--d3-red-100);
+    background: var(--d3-red-50);
+    color: var(--d3-red-900);
+    font-size: 14px;
+    line-height: 1.6;
+    text-align: start;
+
+    .icon-20 {
+      flex-shrink: 0;
+      margin-top: 2px;
+      color: $red;
+    }
+
+    strong {
+      display: block;
+      color: $red;
+    }
+
+    ul {
+      margin: 4px 0 0;
+      padding-inline-start: 18px;
+    }
+  }
+
+  .remember-me-row {
+    display: flex;
+    align-items: center;
 
     .remember-checkbox {
       display: inline-flex;
       align-items: center;
       gap: 10px;
-      color: #6b6b67;
+      min-height: 44px;
+      color: $muted;
       font-size: 14px;
-      font-weight: 500;
+      font-weight: 600;
       line-height: 1.4;
       cursor: pointer;
       user-select: none;
@@ -417,10 +507,10 @@ $ease-out: cubic-bezier(0.22, 1, 0.36, 1);
         justify-content: center;
         flex: 0 0 20px;
         box-sizing: border-box;
-        border: 2px solid #767676;
+        border: 2px solid var(--d3-ink-400);
         border-radius: 6px;
-        background-color: #fff;
-        color: #fff;
+        background-color: var(--d3-ink-0);
+        color: var(--d3-ink-0);
         transition: background-color 0.2s ease, border-color 0.2s ease;
       }
 
@@ -429,8 +519,8 @@ $ease-out: cubic-bezier(0.22, 1, 0.36, 1);
       }
 
       .check-icon {
-        width: 15px;
-        height: 15px;
+        width: 14px;
+        height: 14px;
         opacity: 0;
         transform: scale(0.6);
         transition: opacity 0.15s ease;
@@ -448,12 +538,8 @@ $ease-out: cubic-bezier(0.22, 1, 0.36, 1);
       }
 
       input:focus-visible + .checkmark {
-        outline: 2px solid #94a3b8;
+        outline: 2px solid $ink;
         outline-offset: 2px;
-      }
-
-      .remember-label {
-        display: inline-block;
       }
     }
   }
@@ -462,41 +548,36 @@ $ease-out: cubic-bezier(0.22, 1, 0.36, 1);
     position: relative;
     overflow: hidden;
     width: 100%;
-    height: 56px;
-    background-color: #0c0d0d !important;
-    color: #fff !important;
-    border-radius: 28px;
-    font-size: 18px;
-    font-weight: 700;
+    height: 54px;
+    background-color: $ink !important;
+    color: var(--d3-ink-0) !important;
+    border-radius: 14px;
+    font-size: 16px;
+    font-weight: 800;
     display: flex;
     align-items: center;
     justify-content: center;
-    box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.12), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
-    transition: transform 0.3s $ease-out, box-shadow 0.3s ease, opacity 0.3s ease;
+    box-shadow: 0 10px 24px -12px rgba(17, 17, 16, 0.5);
+    transition: transform 0.26s $ease-out, box-shadow 0.26s ease, opacity 0.3s ease;
     border: none;
-    margin-top: 32px;
 
-    // Light sweep on hover
+    // Light sweep that keeps passing over the button
     &::after {
       content: '';
       position: absolute;
       top: 0;
-      left: 0;
+      bottom: 0;
       width: 40%;
-      height: 100%;
-      background: linear-gradient(90deg, rgba(255, 255, 255, 0) 0%, rgba(255, 255, 255, 0.22) 50%, rgba(255, 255, 255, 0) 100%);
-      transform: translateX(-120%) skewX(-20deg);
+      inset-inline-start: -50%;
+      background: linear-gradient(100deg, transparent 0%, color-mix(in srgb, var(--d3-ink-0) 16%, transparent) 50%, transparent 100%);
+      transform: skewX(-20deg);
       pointer-events: none;
+      animation: shine 5s ease-in-out infinite;
     }
 
     &:not(:disabled):hover {
-      background-color: #000 !important;
-      transform: translateY(-2px);
-      box-shadow: 0 18px 30px -10px rgba(0, 0, 0, 0.35), 0 6px 10px -4px rgba(0, 0, 0, 0.12);
-
-      &::after {
-        animation: shine 0.9s ease;
-      }
+      transform: translateY(-1px);
+      box-shadow: 0 16px 30px -14px rgba(17, 17, 16, 0.55);
 
       .button-content i-tabler {
         transform: translateX(var(--arrow-shift, 4px));
@@ -504,7 +585,7 @@ $ease-out: cubic-bezier(0.22, 1, 0.36, 1);
     }
 
     &:not(:disabled):active {
-      transform: translateY(0) scale(0.98);
+      transform: scale(0.985);
     }
 
     &:disabled {
@@ -513,40 +594,77 @@ $ease-out: cubic-bezier(0.22, 1, 0.36, 1);
       cursor: not-allowed;
     }
 
+    &[aria-busy='true'] {
+      cursor: progress;
+    }
+
     .button-content {
       display: flex;
       align-items: center;
-      justify-content: space-between;
+      justify-content: center;
       width: 100%;
-      position: relative;
-      gap: 12px;
+      gap: 10px;
     }
 
     i-tabler {
-      width: 22px;
-      height: 22px;
+      width: 20px;
+      height: 20px;
       flex-shrink: 0;
+      color: var(--d3-ink-0);
       transition: transform 0.3s $ease-out;
     }
+
+    .button-spinner {
+      width: 18px;
+      height: 18px;
+      border: 2px solid color-mix(in srgb, var(--d3-ink-0) 30%, transparent);
+      border-top-color: var(--d3-ink-0);
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+    }
+  }
+}
+
+.auth-footer {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding-top: 12px;
+  font-size: 13px;
+  color: $faint;
+
+  .icon-16 {
+    color: inherit;
   }
 }
 
 // Direction-aware details (underline origin, arrow nudge)
 .login-container[dir='rtl'] {
-  --underline-origin: right;
+  --underline-origin: 100%;
   --arrow-shift: -4px;
 }
 
 // Pages that put extra elements after the form (back link, state view)
 .back-link,
 .auth-state {
-  animation: fadeUp 0.7s $ease-out 0.6s backwards;
+  animation: fadeUp 0.7s $ease-out 0.5s backwards;
 }
 
 .icon-20 {
   width: 20px;
   height: 20px;
-  color: #94a3b8;
+  color: $faint;
+}
+
+.icon-18 {
+  width: 18px;
+  height: 18px;
+}
+
+.icon-16 {
+  width: 16px;
+  height: 16px;
 }
 
 .w-100 {

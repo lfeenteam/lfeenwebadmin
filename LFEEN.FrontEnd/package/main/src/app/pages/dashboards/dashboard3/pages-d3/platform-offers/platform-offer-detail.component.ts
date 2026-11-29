@@ -22,13 +22,14 @@ import {
   normalizeDisplayChannel,
 } from './interfaces/platform-offer.model';
 import { PlatformOffersService } from './services/platform-offers.service';
-import { OFFER_DAYS, happyHourWindow, toHhmm } from './platform-offer.validators';
+import { OFFER_DAYS, happyHourWindow, isOfferId, toHhmm } from './platform-offer.validators';
+import { DashboardEmptyComponent } from 'src/app/components/dashboard3/dashboard-empty/dashboard-empty.component';
 import { appLocale } from 'src/app/utils/locale-format.util';
 import { PermissionService } from '../../services/permission.service';
 @Component({
   selector: 'app-platform-offer-detail',
   standalone: true,
-  imports: [CommonModule, RouterModule, TranslateModule, TablerIconsModule],
+  imports: [CommonModule, RouterModule, TranslateModule, TablerIconsModule, DashboardEmptyComponent],
   templateUrl: './platform-offer-detail.component.html',
   styleUrl: './platform-offers.component.scss',
 })
@@ -47,6 +48,8 @@ export class PlatformOfferDetailComponent implements OnInit {
   stats = signal<PlatformOfferStatistics | null>(null);
   loading = signal(true);
   error = signal('');
+  /** BUG-2991: the id is not an offer (bad id in the URL, or the server answered 404). */
+  notFound = signal(false);
   tab = signal('overview');
   private destroyRef = inject(DestroyRef);
   private reload$ = new Subject<void>();
@@ -70,8 +73,16 @@ export class PlatformOfferDetailComponent implements OnInit {
         // A newer id cancels the requests of the previous one, so a late answer
         // for the old offer never lands on the new one.
         switchMap((id) => {
-          this.loading.set(true);
           this.error.set('');
+          this.notFound.set(false);
+          // Offer ids are whole numbers: anything else (e.g. a GUID) can't be an offer,
+          // so don't ask the server for "platform-offers/NaN".
+          if (!isOfferId(id)) {
+            this.notFound.set(true);
+            this.loading.set(false);
+            return EMPTY;
+          }
+          this.loading.set(true);
           return this.service.get(id).pipe(
             tap({
               next: (o) => {
@@ -79,6 +90,11 @@ export class PlatformOfferDetailComponent implements OnInit {
                 this.loading.set(false);
               },
               error: (e) => {
+                this.loading.set(false);
+                if (e?.status === 404) {
+                  this.notFound.set(true);
+                  return;
+                }
                 this.error.set(
                   extractApiErrorMessage(
                     e,
@@ -113,6 +129,9 @@ export class PlatformOfferDetailComponent implements OnInit {
   }
   editLink() {
     return ['/', this.lang(), 'd3', 'platform-offers', this.id, 'edit'];
+  }
+  listLink() {
+    return ['/', this.lang(), 'd3', 'platform-offers'];
   }
   formatDateTime(value?: string | null): string { return this.formatDate(value, true); }
   formatMediumDate(value?: string | null): string { return this.formatDate(value, false); }

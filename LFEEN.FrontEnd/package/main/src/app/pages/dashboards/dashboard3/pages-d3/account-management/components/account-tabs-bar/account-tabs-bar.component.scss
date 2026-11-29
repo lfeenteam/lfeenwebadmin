@@ -28,7 +28,7 @@
   .tab-btn {
     font-size: 14px;
     font-weight: 500;
-    color: #9E9E9A;
+    color: var(--d3-ink-500);
     padding: 0 4px;
     height: 48px;
     display: inline-flex;
@@ -42,16 +42,16 @@
     transition: color 0.15s, border-color 0.15s;
 
     &.active {
-      color: #111110;
+      color: var(--d3-ink-900);
       font-weight: 900;
-      border-bottom-color: #111110;
+      border-bottom-color: var(--d3-ink-900);
     }
 
     .tab-dot {
       width: 7px;
       height: 7px;
       border-radius: 50%;
-      background: #f97316;
+      background: var(--d3-orange-500);
       flex-shrink: 0;
     }
 
@@ -60,8 +60,8 @@
       height: 20px;
       padding: 0 6px;
       border-radius: 100px;
-      background: #FFFBEB;
-      color: #B45309;
+      background: var(--d3-amber-50);
+      color: var(--d3-amber-700);
       font-size: 11px;
       font-weight: 700;
       display: inline-flex;
@@ -88,13 +88,13 @@
 .tabs-scroll::before {
   @extend %tabs-scroll-fade;
   inset-inline-start: 0;
-  background: linear-gradient(to left, #ffffff 45%, rgba(255, 255, 255, 0) 100%);
+  background: linear-gradient(to left, var(--d3-ink-0) 45%, transparent 100%);
 }
 
 .tabs-scroll::after {
   @extend %tabs-scroll-fade;
   inset-inline-end: 0;
-  background: linear-gradient(to right, #ffffff 45%, rgba(255, 255, 255, 0) 100%);
+  background: linear-gradient(to right, var(--d3-ink-0) 45%, transparent 100%);
 }
 
 .tabs-scroll-arrow {
@@ -107,10 +107,10 @@
   width: 26px;
   height: 26px;
   border-radius: 50%;
-  background: #ffffff;
-  border: 1px solid #E8E8E4;
+  background: var(--d3-ink-0);
+  border: 1px solid var(--d3-ink-200);
   box-shadow: 0 1px 5px rgba(17, 17, 16, 0.16);
-  color: #111110;
+  color: var(--d3-ink-900);
   cursor: pointer;
   line-height: 0;
   display: none;
@@ -155,11 +155,11 @@
 
 :host-context([dir='ltr']) {
   .tabs-scroll::before {
-    background: linear-gradient(to right, #ffffff 45%, rgba(255, 255, 255, 0) 100%);
+    background: linear-gradient(to right, var(--d3-ink-0) 45%, transparent 100%);
   }
 
   .tabs-scroll::after {
-    background: linear-gradient(to left, #ffffff 45%, rgba(255, 255, 255, 0) 100%);
+    background: linear-gradient(to left, var(--d3-ink-0) 45%, transparent 100%);
   }
 
   .tabs-scroll-arrow--start i-tabler { transform: none; }

@@ -12,7 +12,7 @@
         <div class="badge-text">
           <span class="price-label">{{ 'd3.unitReview.pricingView.basePrice' | translate }}</span>
           <span class="price-value">
-            {{ basePrice ?? '-' }}
+            {{ basePrice | appAmount }}
             <img [src]="currencyIconSrc" alt="ريال" class="riyal-icon" [class.is-text-currency]="currentLang === 'en'">
           </span>
         </div>
@@ -23,7 +23,7 @@
         <div class="badge-text">
           <span class="price-label">{{ 'd3.unitReview.pricingView.safetyFloor' | translate }}</span>
           <span class="price-value price-value--safety">
-            {{ safetyFloorPrice ?? '-' }}
+            {{ safetyFloorPrice | appAmount }}
             <img [src]="currencyIconSrc" alt="ريال" class="riyal-icon riyal-icon--safety" [class.is-text-currency]="currentLang === 'en'">
           </span>
         </div>
@@ -81,7 +81,7 @@
               </td>
               <td>
                 <span class="occupancy-price">
-                  {{ row.basePricePerNight }}
+                  {{ row.basePricePerNight | appAmount }}
                   <img [src]="currencyIconSrc" alt="ريال" class="field-riyal" [class.is-text-currency]="currentLang === 'en'">
                   @if (row.suspicious) {
                     <i-tabler name="alert-triangle" class="occupancy-warning"
@@ -91,7 +91,7 @@
               </td>
               <td>
                 <span class="occupancy-price">
-                  {{ row.minimumPricePerNight }}
+                  {{ row.minimumPricePerNight | appAmount }}
                   <img [src]="currencyIconSrc" alt="ريال" class="field-riyal" [class.is-text-currency]="currentLang === 'en'">
                 </span>
               </td>
@@ -160,7 +160,7 @@
                 {{ row.discount }}<small>%</small>
               </span>
               <span class="policy-field policy-field--price">
-                {{ row.price }}
+                {{ row.price | appAmount }}
                 <img [src]="currencyIconSrc" alt="ريال" class="field-riyal" [class.is-text-currency]="currentLang === 'en'">
               </span>
           
@@ -251,7 +251,7 @@
                   <span class="day-number">{{ cell.day }}</span>
                   @if (cell.price) {
                     <span class="day-price">
-                      <span class="day-price-value">{{ cell.price }}</span>
+                      <span class="day-price-value">{{ cell.price | appAmount }}</span>
                       <img [src]="currencyIconSrc" alt="ريال" class="price-riyal" [class.is-text-currency]="currentLang === 'en'">
                     </span>
                   }

@@ -1,11 +1,11 @@
 // ── D3 Design Tokens ──────────────────────────────────────────────────────
-$d3-red:     #E7000B;
-$d3-text:    #0F172B;
-$d3-muted:   #62748E;
-$d3-label:   #90A1B9;
-$d3-border:  #E2E8F0;
-$d3-surface: #F8FAFC;
-$d3-gray:    #F1F5F9;
+$d3-red:     var(--d3-red-600);
+$d3-text:    var(--d3-slate-900);
+$d3-muted:   var(--d3-slate-500);
+$d3-label:   var(--d3-slate-400);
+$d3-border:  var(--d3-slate-200);
+$d3-surface: var(--d3-slate-50);
+$d3-gray:    var(--d3-slate-100);
 
 :host ::ng-deep .mat-mdc-dialog-container,
 :host ::ng-deep .mdc-dialog__surface {
@@ -19,7 +19,7 @@ $d3-gray:    #F1F5F9;
   // Fallback only for short screens — on a normal desktop everything fits without scrolling.
   max-height: 92vh;
   overflow-y: auto;
-  background: #fff;
+  background: var(--d3-ink-0);
   font-family: 'Cairo', sans-serif;
   padding: 24px 28px;
   box-sizing: border-box;
@@ -48,7 +48,7 @@ $d3-gray:    #F1F5F9;
     height: 48px;
     border-radius: 16px;
     background: $d3-text;
-    color: #fff;
+    color: var(--d3-ink-0);
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -146,6 +146,24 @@ $d3-gray:    #F1F5F9;
     min-width: 0;
   }
 
+  // Both fields share the grid's rows (label / hint / input / error / example), so the inputs
+  // line up even when one hint wraps to more lines and the other's example does.
+  @supports (grid-template-rows: subgrid) {
+    .fields-grid { row-gap: 0; }
+
+    .field {
+      display: grid;
+      grid-row: span 5;
+      grid-template-rows: subgrid;
+      align-content: start;
+    }
+
+    .field-hint { align-self: start; }
+
+    // Stacked on small screens: keep a gap between the two fields.
+    @media (max-width: 600px) { .field + .field { margin-top: 16px; } }
+  }
+
   .field-label {
     display: block;
     font-size: 14px;
@@ -174,7 +192,7 @@ $d3-gray:    #F1F5F9;
     background: $d3-surface;
     transition: border-color 0.2s;
 
-    &:focus-within { border-color: #9AA4B2; }
+    &:focus-within { border-color: var(--d3-gray-400); }
     &.invalid { border-color: $d3-red; }
 
     input {
@@ -213,13 +231,13 @@ $d3-gray:    #F1F5F9;
   }
 
   .field-error { color: $d3-red; }
-  .field-example { color: #00A63E; }
+  .field-example { color: var(--d3-green-600); }
 
   .rules-box {
     padding: 12px 16px;
     border-radius: 16px;
-    background: #FFFBEB;
-    border: 1px solid #FDE68A;
+    background: var(--d3-amber-50);
+    border: 1px solid var(--d3-amber-200);
 
     .rules-title {
       display: flex;
@@ -227,7 +245,7 @@ $d3-gray:    #F1F5F9;
       gap: 6px;
       font-size: 13px;
       font-weight: 800;
-      color: #92400E;
+      color: var(--d3-amber-800);
       margin-bottom: 6px;
     }
 
@@ -240,7 +258,7 @@ $d3-gray:    #F1F5F9;
       font-size: 12px;
       font-weight: 500;
       line-height: 1.7;
-      color: #78350F;
+      color: var(--d3-amber-900);
     }
   }
 
@@ -271,7 +289,7 @@ $d3-gray:    #F1F5F9;
 
   .cancel-btn {
     background: $d3-gray;
-    color: #45556C;
+    color: var(--d3-slate-600);
 
     &:hover:not(:disabled) { filter: brightness(0.97); }
     &:disabled { cursor: not-allowed; opacity: 0.6; }
@@ -279,18 +297,18 @@ $d3-gray:    #F1F5F9;
 
   .confirm-btn {
     background: $d3-text;
-    color: #fff;
+    color: var(--d3-ink-0);
     box-shadow: 0 10px 20px -6px rgba(15, 23, 43, 0.35);
 
     &:hover:not(:disabled) { filter: brightness(1.2); }
 
     &:disabled {
-      background: #CAD5E2;
+      background: var(--d3-slate-300);
       box-shadow: none;
       cursor: not-allowed;
     }
 
-    .btn-spinner ::ng-deep circle { stroke: #fff !important; }
+    .btn-spinner ::ng-deep circle { stroke: var(--d3-ink-0) !important; }
   }
 
   @media (max-width: 600px) {

@@ -11,7 +11,7 @@
 .settings-hero-title {
   font-size: 24px;
   font-weight: 700;
-  color: #111110;
+  color: var(--d3-ink-900);
   margin: 0 0 4px;
   line-height: 1.3;
 }
@@ -19,14 +19,14 @@
 .settings-subtitle {
   font-weight: 400;
   font-size: 16px;
-  color: #6B6B67;
+  color: var(--d3-ink-600);
   margin: 0 0 14px;
 }
 
 .settings-tabs-save-row {
   display: flex;
   align-items: center;
-  border-bottom: 1px solid #E5E7EB;
+  border-bottom: 1px solid var(--d3-gray-200);
 }
 
 .settings-tabs {
@@ -42,15 +42,15 @@
   font-family: 'Cairo', sans-serif;
   font-size: 14px;
   font-weight: 700;
-  color: #111110;
+  color: var(--d3-ink-900);
   cursor: pointer;
   margin-bottom: -1px;
   transition: border-color 0.18s;
   opacity: 0.5;
 
   &.active {
-    color: #111110;
-    border-bottom-color: #111110;
+    color: var(--d3-ink-900);
+    border-bottom-color: var(--d3-ink-900);
     opacity: 1;
   }
 
@@ -66,8 +66,8 @@
   height: 38px;
   padding: 8px 16px;
   margin-bottom: 6px;
-  background-color: #111110 !important;
-  color: #fff !important;
+  background-color: var(--d3-ink-900) !important;
+  color: var(--d3-ink-0) !important;
   border-radius: 8px;
 
   ::ng-deep .mdc-button__label {
@@ -79,8 +79,8 @@
 
 // ─── Shared card ───
 .settings-card {
-  background: #fff;
-  border: 1px solid #E8E8E4;
+  background: var(--d3-ink-0);
+  border: 1px solid var(--d3-ink-200);
   border-radius: 16px;
   padding: 22px 24px;
   margin-bottom: 16px;
@@ -96,15 +96,15 @@
   margin-bottom: 20px;
   margin-inline-start: -24px;
   margin-inline-end: -24px;
-  border-bottom: 1px solid #E5E7EB;
+  border-bottom: 1px solid var(--d3-gray-200);
 }
 
 .card-icon-box {
   width: 40px;
   height: 40px;
   border-radius: 6px;
-  background: #F9FAFB;
-  border: 1px solid #E8E8E4;
+  background: var(--d3-gray-50);
+  border: 1px solid var(--d3-ink-200);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -119,7 +119,7 @@
   h3 {
     font-size: 18px;
     font-weight: 700;
-    color: #111827;
+    color: var(--d3-gray-900);
     margin: 0;
     line-height: 1.4;
   }
@@ -127,12 +127,12 @@
 
 .card-head-sub {
   font-size: 12px;
-  color: #6B6B67 !important;
+  color: var(--d3-ink-600) !important;
   margin: 2px 0 0;
 }
 
 .bell-icon {
-  color: #9CA3AF;
+  color: var(--d3-gray-400);
 }
 
 // ─── Info grid ───
@@ -149,17 +149,17 @@
 
   label {
     font-size: 14px;
-    color: #111110;
+    color: var(--d3-ink-900);
     font-weight: 700;
   }
 }
 
 .info-val {
   font-size: 14px;
-  color: #111110;
+  color: var(--d3-ink-900);
   font-weight: 400;
-  background: #FDFDFD;
-  border: 1px solid #E5E7EB;
+  background: var(--d3-ink-25);
+  border: 1px solid var(--d3-gray-200);
   border-radius: 12px;
   padding: 12px 16px;
   display: flex;
@@ -172,7 +172,7 @@
 }
 
 .tz-icon {
-  color: #9CA3AF;
+  color: var(--d3-gray-400);
   flex-shrink: 0;
 }
 
@@ -183,17 +183,17 @@
   outline: none;
 
   &:focus {
-    border-color: #111110;
+    border-color: var(--d3-ink-900);
   }
 
   &:disabled {
-    background: #F5F5F4;
-    color: #6B6B67;
+    background: var(--d3-stone-100);
+    color: var(--d3-ink-600);
     cursor: default;
   }
 
   &.has-error {
-    border-color: #DC2626;
+    border-color: var(--d3-red-600);
   }
 }
 
@@ -204,13 +204,13 @@ select.info-input {
 
 .field-error {
   font-size: 12px;
-  color: #DC2626;
+  color: var(--d3-red-600);
   margin: 0;
 }
 
 .defaults-note {
   font-size: 12px;
-  color: #6B6B67;
+  color: var(--d3-ink-600);
   margin: 16px 0 0;
 }
 
@@ -225,9 +225,9 @@ select.info-input {
 .soon-badge {
   font-size: 11px;
   font-weight: 600;
-  color: #B45309;
-  background: #FEF3C7;
-  border: 1px solid #FDE68A;
+  color: var(--d3-amber-700);
+  background: var(--d3-amber-100);
+  border: 1px solid var(--d3-amber-200);
   border-radius: 20px;
   padding: 1px 8px;
   margin-inline-start: 6px;
@@ -236,7 +236,7 @@ select.info-input {
 
 .notif-scope {
   font-size: 12px;
-  color: #2563EB;
+  color: var(--d3-blue-600);
 }
 
 // ─── Notifications ───
@@ -258,12 +258,12 @@ select.info-input {
 .notif-name {
   font-size: 14px;
   font-weight: 700;
-  color: #111110;
+  color: var(--d3-ink-900);
 }
 
 .notif-desc {
   font-size: 12px;
-  color: #6B6B67;
+  color: var(--d3-ink-600);
   line-height: 1.5;
 }
 
@@ -278,7 +278,7 @@ select.info-input {
 .reward-switch-lbl {
   font-size: 13px;
   font-weight: 600;
-  color: #111110;
+  color: var(--d3-ink-900);
 }
 
 .reward-field {
@@ -288,7 +288,7 @@ select.info-input {
 .reward-points {
   font-size: 13px;
   font-weight: 600;
-  color: #16803A;
+  color: var(--d3-green-700);
 }
 
 .reward-note {
@@ -296,7 +296,7 @@ select.info-input {
   align-items: flex-start;
   gap: 6px;
   font-size: 12px;
-  color: #6B6B67;
+  color: var(--d3-ink-600);
   line-height: 1.6;
   margin: 16px 0 0;
 
@@ -315,7 +315,7 @@ select.info-input {
 
 .reward-unsaved {
   font-size: 12px;
-  color: #B45309;
+  color: var(--d3-amber-700);
 }
 
 // ─── API Keys ───
@@ -323,9 +323,9 @@ select.info-input {
   font-family: 'Cairo', sans-serif;
   font-size: 12px;
   font-weight: 600;
-  color: #B45309;
-  background: #FEF3C7;
-  border: 1px solid #FDE68A;
+  color: var(--d3-amber-700);
+  background: var(--d3-amber-100);
+  border: 1px solid var(--d3-amber-200);
   border-radius: 20px;
   padding: 4px 12px;
   white-space: nowrap;
@@ -343,7 +343,7 @@ select.info-input {
 .api-label {
   font-size: 14px;
   font-weight: 700;
-  color: #111110;
+  color: var(--d3-ink-900);
 }
 
 .api-input-row {
@@ -354,9 +354,9 @@ select.info-input {
 
 .api-value {
   font-size: 13px;
-  color: #374151;
-  background: #FDFDFD;
-  border: 1px solid #E5E7EB;
+  color: var(--d3-gray-700);
+  background: var(--d3-ink-25);
+  border: 1px solid var(--d3-gray-200);
   border-radius: 12px;
   padding: 12px 16px;
 
@@ -371,15 +371,15 @@ select.info-input {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  background: #FDFDFD;
-  border: 1px solid #E5E7EB;
+  background: var(--d3-ink-25);
+  border: 1px solid var(--d3-gray-200);
   border-radius: 12px;
   padding: 10px 16px;
 }
 
 .api-key-text {
   font-size: 13px;
-  color: #374151;
+  color: var(--d3-gray-700);
   font-family: monospace;
   letter-spacing: 1px;
   flex: 1;
@@ -395,20 +395,20 @@ select.info-input {
   border: none;
   border-radius: 6px;
   cursor: pointer;
-  color: #6B7280;
+  color: var(--d3-gray-500);
   flex-shrink: 0;
   padding: 0;
 
   &:hover {
-    background: #F3F4F6;
-    color: #374151;
+    background: var(--d3-gray-100);
+    color: var(--d3-gray-700);
   }
 }
 
 .api-icon-btn {
   width: 36px;
   height: 36px;
-  color: #6B7280;
+  color: var(--d3-gray-500);
 }
 
 .api-gen-btn {
@@ -417,13 +417,13 @@ select.info-input {
   font-weight: 600;
   border-radius: 8px;
   white-space: nowrap;
-  color: #111110 !important;
-  border-color: #E5E7EB !important;
+  color: var(--d3-ink-900) !important;
+  border-color: var(--d3-gray-200) !important;
 }
 
 .webhook-note {
   font-size: 12px;
-  color: #9CA3AF;
+  color: var(--d3-gray-400);
   margin: 10px 0 0;
   line-height: 1.6;
 }
@@ -432,13 +432,13 @@ select.info-input {
 .sec-title {
   font-size: 20px;
   font-weight: 700;
-  color: #111110;
+  color: var(--d3-ink-900);
   margin: 0 0 6px;
 }
 
 .sec-sub {
   font-size: 13px;
-  color: #6B7280;
+  color: var(--d3-gray-500);
   margin: 0 0 20px;
 }
 
@@ -452,7 +452,7 @@ select.info-input {
 .twofa-status-lbl {
   font-size: 13px;
   font-weight: 600;
-  color: #111110;
+  color: var(--d3-ink-900);
 }
 
 // 2FA card
@@ -460,8 +460,8 @@ select.info-input {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  background: #F9FAFB;
-  border: 1px solid #E5E7EB;
+  background: var(--d3-gray-50);
+  border: 1px solid var(--d3-gray-200);
   border-radius: 12px;
   padding: 16px 20px;
   gap: 16px;
@@ -481,17 +481,17 @@ select.info-input {
   width: 40px;
   height: 40px;
   border-radius: 10px;
-  background: #E5E7EB;
+  background: var(--d3-gray-200);
   display: flex;
   align-items: center;
   justify-content: center;
-  color: #6B7280;
+  color: var(--d3-gray-500);
   flex-shrink: 0;
   transition: background 0.2s, color 0.2s;
 
   &.enabled {
-    background: #DCFCE7;
-    color: #16803A;
+    background: var(--d3-green-100);
+    color: var(--d3-green-700);
   }
 }
 
@@ -506,7 +506,7 @@ select.info-input {
 .twofa-name {
   font-size: 18px;
   font-weight: 700;
-  color: #111110;
+  color: var(--d3-ink-900);
 }
 
 .twofa-badge {
@@ -514,18 +514,18 @@ select.info-input {
   font-weight: 600;
   padding: 2px 10px;
   border-radius: 20px;
-  background: #FEE2E2;
-  color: #DC2626;
+  background: var(--d3-red-100);
+  color: var(--d3-red-600);
 
   &.enabled {
-    background: #DCFCE7;
-    color: #16803A;
+    background: var(--d3-green-100);
+    color: var(--d3-green-700);
   }
 }
 
 .twofa-desc {
   font-size: 12px;
-  color: #6B7280;
+  color: var(--d3-gray-500);
   margin: 0;
   line-height: 1.7;
 }
@@ -545,14 +545,14 @@ select.info-input {
 .sessions-title {
   font-size: 15px;
   font-weight: 700;
-  color: #111827;
+  color: var(--d3-gray-900);
   margin: 0;
 }
 
 .logout-all-btn {
   background: transparent;
   border: none;
-  color: #DC2626;
+  color: var(--d3-red-600);
   font-family: 'Cairo', sans-serif;
   font-size: 13px;
   font-weight: 600;
@@ -562,7 +562,7 @@ select.info-input {
 }
 
 .sessions-table {
-  border: 1px solid #E5E7EB;
+  border: 1px solid var(--d3-gray-200);
   border-radius: 12px;
   overflow: hidden;
 }
@@ -572,7 +572,7 @@ select.info-input {
   align-items: center;
   justify-content: space-between;
   padding: 14px 18px;
-  border-bottom: 1px solid #F3F4F6;
+  border-bottom: 1px solid var(--d3-gray-100);
 
   &:last-child { border-bottom: none; }
 }
@@ -590,7 +590,7 @@ select.info-input {
 }
 
 .session-device {
-  color: #6B7280;
+  color: var(--d3-gray-500);
   flex-shrink: 0;
 }
 
@@ -609,7 +609,7 @@ select.info-input {
 .session-name {
   font-size: 14px;
   font-weight: 600;
-  color: #111827;
+  color: var(--d3-gray-900);
 }
 
 .session-current {
@@ -617,19 +617,19 @@ select.info-input {
   font-weight: 600;
   padding: 2px 8px;
   border-radius: 20px;
-  background: #DCFCE7;
-  color: #16803A;
+  background: var(--d3-green-100);
+  color: var(--d3-green-700);
 }
 
 .session-detail {
   font-size: 12px;
-  color: #6B7280;
+  color: var(--d3-gray-500);
 }
 
 .session-now-lbl {
   font-size: 12px;
   font-weight: 600;
-  color: #16803A;
+  color: var(--d3-green-700);
 }
 
 .session-logout-btn {
@@ -642,10 +642,10 @@ select.info-input {
   border: none;
   border-radius: 6px;
   cursor: pointer;
-  color: #9CA3AF;
+  color: var(--d3-gray-400);
   padding: 0;
 
-  &:hover { background: #F3F4F6; color: #374151; }
+  &:hover { background: var(--d3-gray-100); color: var(--d3-gray-700); }
 }
 
 // Login Log Table
@@ -656,12 +656,12 @@ select.info-input {
 .log-title {
   font-size: 15px;
   font-weight: 700;
-  color: #111827;
+  color: var(--d3-gray-900);
   margin: 0 0 14px;
 }
 
 .login-log-table {
-  border: 1px solid #E5E7EB;
+  border: 1px solid var(--d3-gray-200);
   border-radius: 12px;
   overflow: hidden;
 
@@ -670,14 +670,14 @@ select.info-input {
       font-family: 'Cairo', sans-serif;
       font-size: 13px;
       font-weight: 600;
-      color: #6B7280;
-      background: #F9FAFB;
+      color: var(--d3-gray-500);
+      background: var(--d3-gray-50);
     }
 
     .mat-mdc-cell {
       font-family: 'Cairo', sans-serif;
       font-size: 13px;
-      color: #374151;
+      color: var(--d3-gray-700);
     }
 
     .mat-mdc-row:last-child .mat-mdc-cell {
@@ -694,9 +694,9 @@ select.info-input {
   margin-inline-end: 8px;
   vertical-align: middle;
 
-  &.dot-success { background: #22C55E; }
-  &.dot-warning { background: #3B82F6; }
-  &.dot-error   { background: #EF4444; }
+  &.dot-success { background: var(--d3-green-500); }
+  &.dot-warning { background: var(--d3-blue-500); }
+  &.dot-error   { background: var(--d3-red-500); }
 }
 
 // ─── Responsive ───
@@ -820,7 +820,7 @@ select.info-input {
 
   ::ng-deep .login-log-table {
     .mat-mdc-header-row { display: none !important; }
-    border: 1px solid #E5E7EB !important;
+    border: 1px solid var(--d3-gray-200) !important;
     border-radius: 12px !important;
     overflow: hidden;
 
@@ -835,8 +835,8 @@ select.info-input {
       gap: 2px 8px;
       height: auto !important;
       align-items: start;
-      border-bottom: 1px solid #F3F4F6;
-      background: #fff;
+      border-bottom: 1px solid var(--d3-gray-100);
+      background: var(--d3-ink-0);
 
       &:last-child { border-bottom: none; }
     }
@@ -853,7 +853,7 @@ select.info-input {
       grid-area: event;
       font-weight: 600;
       font-size: 13px;
-      color: #111110;
+      color: var(--d3-ink-900);
       gap: 6px;
       padding-bottom: 4px !important;
     }
@@ -861,20 +861,20 @@ select.info-input {
     .mat-column-dateTime {
       grid-area: date;
       font-size: 11px;
-      color: #6B7280;
+      color: var(--d3-gray-500);
     }
 
     .mat-column-location {
       grid-area: loc;
       font-size: 11px;
-      color: #6B7280;
+      color: var(--d3-gray-500);
       justify-content: flex-end;
     }
 
     .mat-column-ip {
       grid-area: ip;
       font-size: 11px;
-      color: #9CA3AF;
+      color: var(--d3-gray-400);
       padding-top: 2px !important;
     }
   }
@@ -883,17 +883,17 @@ select.info-input {
 // ─── Toggle color override → #111110 ───
 ::ng-deep .settings-page {
   .mat-mdc-slide-toggle {
-    --mdc-switch-selected-track-color: #111110;
-    --mdc-switch-selected-hover-track-color: #333330;
-    --mdc-switch-selected-focus-track-color: #111110;
-    --mdc-switch-selected-pressed-track-color: #111110;
-    --mdc-switch-selected-handle-color: #ffffff;
-    --mdc-switch-selected-hover-handle-color: #ffffff;
-    --mdc-switch-selected-focus-handle-color: #ffffff;
-    --mdc-switch-selected-pressed-handle-color: #ffffff;
-    --mdc-switch-selected-icon-color: #111110;
-    --mdc-switch-selected-focus-state-layer-color: #111110;
-    --mdc-switch-selected-hover-state-layer-color: #111110;
-    --mdc-switch-selected-pressed-state-layer-color: #111110;
+    --mdc-switch-selected-track-color: var(--d3-ink-900);
+    --mdc-switch-selected-hover-track-color: var(--d3-ink-800);
+    --mdc-switch-selected-focus-track-color: var(--d3-ink-900);
+    --mdc-switch-selected-pressed-track-color: var(--d3-ink-900);
+    --mdc-switch-selected-handle-color: var(--d3-ink-0);
+    --mdc-switch-selected-hover-handle-color: var(--d3-ink-0);
+    --mdc-switch-selected-focus-handle-color: var(--d3-ink-0);
+    --mdc-switch-selected-pressed-handle-color: var(--d3-ink-0);
+    --mdc-switch-selected-icon-color: var(--d3-ink-900);
+    --mdc-switch-selected-focus-state-layer-color: var(--d3-ink-900);
+    --mdc-switch-selected-hover-state-layer-color: var(--d3-ink-900);
+    --mdc-switch-selected-pressed-state-layer-color: var(--d3-ink-900);
   }
 }

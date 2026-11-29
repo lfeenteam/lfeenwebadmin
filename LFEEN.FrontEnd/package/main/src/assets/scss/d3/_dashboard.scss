@@ -32,14 +32,14 @@
     font-size: 20px;
     font-weight: 800;
     line-height: 1.35;
-    color: #111827;
+    color: var(--d3-gray-900);
   }
 
   .d3-block-sub {
     margin: 2px 0 0;
     font-size: 12px;
     font-weight: 600;
-    color: #94A3B8;
+    color: var(--d3-slate-400);
     line-height: 1.5;
   }
 
@@ -51,8 +51,8 @@
   // One card anatomy for every panel on the page (KPI strip and app panels included):
   // same radius, border, shadow and 24px padding.
   .d3-surface {
-    background: #FFFFFF;
-    border: 1px solid #EEF2F7;
+    background: var(--d3-ink-0);
+    border: 1px solid var(--d3-slate-100);
     border-radius: 18px;
     box-shadow: 0 14px 40px rgba(15, 23, 42, 0.04);
     min-width: 0;
@@ -95,10 +95,10 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    background-color: #F1F5F9;
-    background-image: linear-gradient(150deg, rgba(255, 255, 255, 0.85) 0%, rgba(255, 255, 255, 0) 60%);
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 6px 14px -10px rgba(17, 24, 39, 0.28);
-    color: #111827;
+    background-color: var(--d3-slate-100);
+    background-image: linear-gradient(150deg, color-mix(in srgb, var(--d3-ink-0) 85%, transparent) 0%, transparent 60%);
+    box-shadow: inset 0 1px 0 color-mix(in srgb, var(--d3-ink-0) 90%, transparent), 0 6px 14px -10px rgba(17, 24, 39, 0.28);
+    color: var(--d3-gray-900);
     flex-shrink: 0;
   }
 
@@ -125,7 +125,7 @@
 
   // Loading placeholder.
   .d3-skeleton {
-    background: linear-gradient(90deg, #F1F5F9 25%, #E7EDF4 37%, #F1F5F9 63%);
+    background: linear-gradient(90deg, var(--d3-slate-100) 25%, var(--d3-slate-200) 37%, var(--d3-slate-100) 63%);
     background-size: 400% 100%;
     animation: d3-shimmer 1.4s ease infinite;
     border: 0 !important;
@@ -145,18 +145,18 @@
     justify-content: space-between;
     gap: var(--d3-space-3);
     padding: var(--d3-space-3) var(--d3-space-4);
-    border: 1px solid #FECACA;
+    border: 1px solid var(--d3-red-200);
     background: var(--d3-danger-soft);
-    color: #B91C1C;
+    color: var(--d3-red-700);
     border-radius: var(--d3-radius-md);
     font-size: var(--d3-fs-md);
     font-weight: 600;
   }
 
   .d3-retry-btn {
-    border: 1px solid #B91C1C;
-    background: #FFFFFF;
-    color: #B91C1C;
+    border: 1px solid var(--d3-red-700);
+    background: var(--d3-ink-0);
+    color: var(--d3-red-700);
     border-radius: var(--d3-radius-sm);
     padding: 4px 12px;
     font: inherit;
@@ -164,7 +164,7 @@
     cursor: pointer;
     transition: background-color var(--d3-dur-fast) ease;
 
-    &:hover { background: #FFF5F5; }
+    &:hover { background: var(--d3-red-50); }
     &:focus-visible { outline: none; box-shadow: var(--d3-focus-ring); }
   }
 
@@ -211,7 +211,7 @@
     padding: 10px 12px;
     border-radius: var(--d3-radius-md);
     background: var(--d3-navy-900);
-    color: #FFFFFF;
+    color: var(--d3-ink-0);
     box-shadow: var(--d3-shadow-lg);
     font-family: var(--d3-font);
     text-align: start;
@@ -222,7 +222,7 @@
   .d3-apx-tip-date {
     font-size: 11px;
     font-weight: 600;
-    color: rgba(255, 255, 255, 0.65);
+    color: color-mix(in srgb, var(--d3-ink-0) 65%, transparent);
     margin-bottom: 6px;
   }
 
@@ -237,12 +237,12 @@
     width: 8px;
     height: 8px;
     border-radius: 50%;
-    box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.25);
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--d3-ink-0) 25%, transparent);
   }
 
   .d3-apx-tip-name {
     flex: 1;
-    color: rgba(255, 255, 255, 0.85);
+    color: color-mix(in srgb, var(--d3-ink-0) 85%, transparent);
     font-weight: 600;
   }
 
@@ -286,19 +286,39 @@
   .d3-dash .d3-refreshing-dot { animation: none; }
 }
 
-// ───────────────────────── Page entrance (see RevealDirective) ─────────────────────────
-// Host dashboard motion: each section rises 10px and fades in over 600ms on the calm
-// ease-out, sections and KPI cards 120ms apart. Plays once, on load; nothing waits for
-// scrolling, nothing loops. Opacity/transform only; off under prefers-reduced-motion.
+// ───────────────────────── Section entrance (see RevealDirective) ─────────────────────────
+// Each section fades in and rises 18px when it scrolls into view (the directive adds
+// .is-in); the cards of a .d3-stagger grid inside it then follow 120ms apart. Sections
+// on screen at load play straight away. Plays once, nothing loops. Opacity/transform
+// only; off under prefers-reduced-motion.
 .d3-dash {
   .d3-reveal {
-    animation: d3-enter var(--d3-dur-enter) var(--d3-ease-out) backwards;
+    opacity: 0;
+    transform: translateY(18px);
+    transition:
+      opacity var(--d3-dur-enter) var(--d3-ease-out),
+      transform var(--d3-dur-enter) var(--d3-ease-out);
+
+    &.is-in { opacity: 1; transform: none; }
   }
 
-  > .d3-reveal:nth-child(2) { animation-delay: calc(var(--d3-stagger) * 1); }
-  > .d3-reveal:nth-child(3) { animation-delay: calc(var(--d3-stagger) * 2); }
-  > .d3-reveal:nth-child(4) { animation-delay: calc(var(--d3-stagger) * 3); }
-  > .d3-reveal:nth-child(n + 5) { animation-delay: calc(var(--d3-stagger) * 4); }
+  .d3-reveal .d3-stagger > * {
+    opacity: 0;
+    transform: translateY(16px);
+    transition:
+      opacity var(--d3-dur-enter) var(--d3-ease-out),
+      transform var(--d3-dur-enter) var(--d3-ease-out);
+  }
+
+  .d3-reveal.is-in .d3-stagger > * {
+    opacity: 1;
+    transform: none;
+
+    &:nth-child(1) { transition-delay: 120ms; }
+    &:nth-child(2) { transition-delay: calc(120ms + var(--d3-stagger) * 1); }
+    &:nth-child(3) { transition-delay: calc(120ms + var(--d3-stagger) * 2); }
+    &:nth-child(n + 4) { transition-delay: calc(120ms + var(--d3-stagger) * 3); }
+  }
 
   // KPI cards animate themselves (tw-animate-enter, delay set inline in cards-top).
 }
@@ -308,5 +328,10 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .d3-dash .d3-reveal { animation: none; }
+  .d3-dash .d3-reveal,
+  .d3-dash .d3-reveal .d3-stagger > * {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
 }

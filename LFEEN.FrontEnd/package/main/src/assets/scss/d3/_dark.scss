@@ -1,0 +1,27 @@
+// ─────────────────────────────────────────────────────────────────────────────
+// Dark-mode fixes the palette variables can't express on their own (images, third-party).
+// Colours themselves never go here — they switch through _palette.scss / _tokens.scss.
+// ─────────────────────────────────────────────────────────────────────────────
+
+// Light mode says so explicitly: with <meta name="color-scheme" content="light dark"> the
+// browser would otherwise follow the device's dark setting for scrollbars and form controls.
+:root.light-theme {
+  color-scheme: light;
+}
+
+:root.dark-theme {
+  body {
+    background: var(--d3-ink-50);
+    color: var(--d3-ink-900);
+  }
+
+  // The LFEEN wordmark is a black PNG: show it white.
+  img[src*='logos/Layer_x0020_1'] {
+    filter: invert(1);
+  }
+
+  // Toasts (ngx-toastr) keep their coloured backgrounds; only the shadow is too light.
+  .toast-container .ngx-toastr {
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+  }
+}

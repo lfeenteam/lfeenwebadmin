@@ -145,10 +145,10 @@ ul { list-style: none; margin: 0; padding: 0; }
 
   // Active page: navy pill, white icon + text, cyan rail on the inline-start edge.
   &.active-link:not(.has-children) {
-    --item-fg: #FFFFFF;
-    --item-icon: #FFFFFF;
+    --item-fg: var(--d3-ink-0);
+    --item-icon: var(--d3-ink-0);
     background: var(--d3-navy-900);
-    color: #FFFFFF;
+    color: var(--d3-ink-0);
     box-shadow: 0 6px 14px rgba(15, 23, 43, 0.18);
 
     &::before {
@@ -259,7 +259,7 @@ ul { list-style: none; margin: 0; padding: 0; }
 
   .d3-item-icon ::ng-deep svg { width: 17px; height: 17px; }
 
-  &:not(.active-link):hover { background: #EBF0F6; }
+  &:not(.active-link):hover { background: var(--d3-ink-100); }
 
   // Inside the clipping submenu the edge rail would be cut off — the navy pill marks it.
   &.active-link::before { display: none; }
@@ -291,8 +291,8 @@ ul { list-style: none; margin: 0; padding: 0; }
 
   // A group holding the current page shows as active in the rail.
   .d3-menu-item.has-children.active-link {
-    --item-fg: #FFFFFF;
-    --item-icon: #FFFFFF;
+    --item-fg: var(--d3-ink-0);
+    --item-icon: var(--d3-ink-0);
     background: var(--d3-navy-900);
   }
 
@@ -357,7 +357,7 @@ ul { list-style: none; margin: 0; padding: 0; }
     &.is-active {
       background: var(--d3-navy-900);
 
-      .mat-mdc-menu-item-text, svg { color: #FFFFFF; }
+      .mat-mdc-menu-item-text, svg { color: var(--d3-ink-0); }
     }
   }
 }

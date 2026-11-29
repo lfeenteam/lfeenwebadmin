@@ -1,0 +1,27 @@
+@use '../connect';
+
+.ci-status { width: 320px; max-width: 100%; }
+.ci-busy { opacity: 0.6; }
+.ci-tag { margin-inline-start: 6px; vertical-align: middle; }
+
+.ci-detail td { background: var(--d3-slate-50); }
+
+.ci-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 10px 20px;
+  margin: 0;
+
+  dt { font-size: 11px; font-weight: 700; color: var(--d3-ink-500); margin-bottom: 2px; }
+  dd { margin: 0; font-size: 13px; font-weight: 600; color: var(--d3-ink-900); white-space: pre-line; word-break: break-word; }
+}
+
+.ci-wide { grid-column: 1 / -1; }
+
+@media (max-width: 1024px) {
+  .table-box.cards-on-mobile tbody tr.ci-detail {
+    display: block;
+    margin-top: -6px;
+    td { display: block; }
+  }
+}

@@ -1,10 +1,10 @@
-$red:        #E7000B;
-$red-light:  #FEF2F2;
-$text:       #0F172B;
-$muted:      #62748E;
-$label:      #90A1B9;
-$border:     #E8E8E4;
-$surface:    #F8FAFC;
+$red:        var(--d3-red-600);
+$red-light:  var(--d3-red-50);
+$text:       var(--d3-slate-900);
+$muted:      var(--d3-slate-500);
+$label:      var(--d3-slate-400);
+$border:     var(--d3-ink-200);
+$surface:    var(--d3-slate-50);
 
 :host {
   display: block;
@@ -18,7 +18,7 @@ $surface:    #F8FAFC;
   height: 100%;
   box-sizing: border-box;
   padding: 24px;
-  background: #fff;
+  background: var(--d3-ink-0);
   border: 1px solid $border;
   border-radius: 32px;
   box-shadow: 0 1px 3px rgba(15, 23, 43, 0.06);
@@ -26,12 +26,12 @@ $surface:    #F8FAFC;
   transition: box-shadow 0.2s ease, border-color 0.2s ease;
 
   &:hover {
-    border-color: #D6D6D2;
+    border-color: var(--d3-ink-300);
     box-shadow: 0 6px 18px -8px rgba(15, 23, 43, 0.18);
   }
 
   &:focus-visible {
-    outline: 2px solid #0F172B;
+    outline: 2px solid var(--d3-slate-900);
     outline-offset: 2px;
   }
   font-family: 'Cairo', sans-serif;
@@ -104,7 +104,7 @@ $surface:    #F8FAFC;
   width: 30px;
   height: 30px;
   border-radius: 10px;
-  background: #F8FAFC;
+  background: var(--d3-slate-50);
   color: $muted;
   display: inline-flex;
   align-items: center;
@@ -113,7 +113,7 @@ $surface:    #F8FAFC;
 
   i-tabler { display: flex; width: 16px; height: 16px; }
 
-  &:hover { background: #F1F5F9; color: $text; }
+  &:hover { background: var(--d3-slate-100); color: $text; }
   &:focus-visible { outline: 2px solid $text; outline-offset: 2px; }
 }
 
@@ -134,8 +134,8 @@ $surface:    #F8FAFC;
   gap: 4px;
   padding: 3px 10px;
   border-radius: 999px;
-  background: #FFF7ED;
-  color: #C2410C;
+  background: var(--d3-orange-50);
+  color: var(--d3-orange-700);
   font-size: 11px;
   font-weight: 700;
 
@@ -149,7 +149,7 @@ $surface:    #F8FAFC;
   gap: 16px;
   padding: 20px;
   border-radius: 32px;
-  background: #F7F7F5;
+  background: var(--d3-ink-50);
 }
 
 .detail-row {
@@ -181,7 +181,7 @@ $surface:    #F8FAFC;
   flex-direction: column;
   gap: 6px;
   padding-top: 16px;
-  border-top: 1px solid #E2E8F0;
+  border-top: 1px solid var(--d3-slate-200);
 }
 
 .reason-text {
@@ -240,11 +240,11 @@ $surface:    #F8FAFC;
 }
 
 .edit-btn {
-  background: #FEFCE8;
-  color: #A65F00;
+  background: var(--d3-yellow-50);
+  color: var(--d3-yellow-700);
 }
 
 .unban-btn {
-  background: #F0FDF4;
-  color: #008236;
+  background: var(--d3-green-50);
+  color: var(--d3-green-700);
 }

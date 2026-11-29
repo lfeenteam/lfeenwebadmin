@@ -8,7 +8,7 @@
   width: 100%;
   max-width: 480px;
   padding: 24px;
-  background: #fff;
+  background: var(--d3-ink-0);
   font-family: 'Cairo', sans-serif;
 
   h2, p, span, div, button, label, textarea, input {
@@ -28,21 +28,21 @@
   width: 44px;
   height: 44px;
   border-radius: 50%;
-  background: #eef2ff;
-  color: #4338ca;
+  background: var(--d3-indigo-50);
+  color: var(--d3-indigo-700);
   display: flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
 
   &.badge-success {
-    background: #f0fdf4;
-    color: #16a34a;
+    background: var(--d3-green-50);
+    color: var(--d3-green-600);
   }
 
   &.badge-danger {
-    background: #fef2f2;
-    color: #dc2626;
+    background: var(--d3-red-50);
+    color: var(--d3-red-600);
   }
 }
 
@@ -54,14 +54,14 @@
     margin: 0 0 2px;
     font-size: 16px;
     font-weight: 800;
-    color: #111110;
+    color: var(--d3-ink-900);
   }
 
   p {
     margin: 0;
     font-size: 12px;
     font-weight: 600;
-    color: #9E9E9A;
+    color: var(--d3-ink-500);
   }
 }
 
@@ -72,15 +72,15 @@
   width: 32px;
   height: 32px;
   border-radius: 50%;
-  background: #F1F5F9;
-  color: #6B6B67;
+  background: var(--d3-slate-100);
+  color: var(--d3-ink-600);
   display: flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
   transition: background 0.2s ease;
 
-  &:hover { background: #E2E8F0; }
+  &:hover { background: var(--d3-slate-200); }
 }
 
 // ── Detail cards ────────────────────────────────────────────
@@ -88,8 +88,8 @@
   display: flex;
   flex-direction: column;
   gap: 16px;
-  background: #F8FAFC;
-  border: 1px solid #F1F5F9;
+  background: var(--d3-slate-50);
+  border: 1px solid var(--d3-slate-100);
   border-radius: 24px;
   padding: 24px;
   margin-bottom: 16px;
@@ -155,9 +155,9 @@
   gap: 8px;
   padding: 12px 14px;
   border-radius: 14px;
-  background: #eff6ff;
-  border: 1px solid #dbeafe;
-  color: #1d4ed8;
+  background: var(--d3-blue-50);
+  border: 1px solid var(--d3-blue-100);
+  color: var(--d3-blue-700);
   font-size: 12px;
   font-weight: 600;
 }
@@ -169,13 +169,13 @@
   border-radius: 20px;
   font-size: 11px;
   font-weight: 700;
-  background: #f1f5f9;
-  color: #475569;
-  border: 1px solid #e2e8f0;
+  background: var(--d3-slate-100);
+  color: var(--d3-slate-600);
+  border: 1px solid var(--d3-slate-200);
 
-  &.status-approved { background: #f0fdf4; color: #16a34a; border-color: #dcfce7; }
-  &.status-pending  { background: #fffbeb; color: #b45309; border-color: #fef3c7; }
-  &.status-rejected { background: #fef2f2; color: #dc2626; border-color: #fee2e2; }
+  &.status-approved { background: var(--d3-green-50); color: var(--d3-green-600); border-color: var(--d3-green-100); }
+  &.status-pending  { background: var(--d3-amber-50); color: var(--d3-amber-700); border-color: var(--d3-amber-100); }
+  &.status-rejected { background: var(--d3-red-50); color: var(--d3-red-600); border-color: var(--d3-red-100); }
 }
 
 .receipt-link {
@@ -184,7 +184,7 @@
   gap: 4px;
   font-size: 13px;
   font-weight: 700;
-  color: #2563eb;
+  color: var(--d3-blue-600);
   text-decoration: none;
 
   &:hover { text-decoration: underline; }
@@ -206,7 +206,7 @@
   gap: 6px;
   font-size: 12px;
   font-weight: 700;
-  color: #6B6B67;
+  color: var(--d3-ink-600);
 }
 
 .verified-badge {
@@ -215,9 +215,9 @@
   gap: 4px;
   padding: 3px 10px;
   border-radius: 20px;
-  background: #f0fdf4;
-  color: #16a34a;
-  border: 1px solid #dcfce7;
+  background: var(--d3-green-50);
+  color: var(--d3-green-600);
+  border: 1px solid var(--d3-green-100);
   font-size: 11px;
   font-weight: 700;
 }
@@ -234,7 +234,7 @@
   font-weight: 400;
   line-height: 16px;
   letter-spacing: 0;
-  color: #62748E;
+  color: var(--d3-slate-500);
   text-align: right;
   white-space: nowrap;
 
@@ -248,7 +248,7 @@
 .row-value {
   font-size: 13px;
   font-weight: 700;
-  color: #111110;
+  color: var(--d3-ink-900);
   text-align: end;
 }
 
@@ -263,42 +263,70 @@
 }
 
 // ── Covered bookings ────────────────────────────────────────
+// The columns live on the table and every row reuses them (subgrid), so an
+// amount column grows to its widest figure and stays aligned across rows.
+// The booking number column is the one that gives way (it wraps).
 .entries-table {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) repeat(3, minmax(max-content, 1fr));
+  column-gap: 12px;
+  align-content: start;
   max-height: 180px;
   overflow-y: auto;
-  background: #fff;
-  border: 1px solid #E2E8F0;
+  background: var(--d3-ink-0);
+  border: 1px solid var(--d3-slate-200);
   border-radius: 12px;
 }
 
 .entries-row {
+  grid-column: 1 / -1;
   display: grid;
-  // Each row is its own grid, so tracks must ignore content min-width
-  // (minmax(0, …)) or a wider cell (e.g. the refund tag) shifts that row's columns.
+  // Fallback when subgrid isn't supported: a per-row grid whose tracks ignore
+  // content min-width, so a wider cell can't shift that row's columns.
   grid-template-columns: minmax(0, 1.3fr) repeat(3, minmax(0, 1fr));
-  gap: 8px;
+  grid-template-columns: subgrid;
   padding: 10px 12px;
   font-size: 12px;
   font-weight: 600;
-  color: #111110;
-  border-top: 1px solid #F1F5F9;
+  color: var(--d3-ink-900);
+  border-top: 1px solid var(--d3-slate-100);
 
   &.entries-row--head {
     position: sticky;
     top: 0;
-    background: #fff;
+    background: var(--d3-ink-0);
     border-top: 0;
     font-size: 11px;
     font-weight: 400;
-    color: #62748E;
+    color: var(--d3-slate-500);
+  }
+
+  // Booking number column (header included) may wrap when space is tight.
+  > span:first-child {
+    min-width: 0;
+    overflow-wrap: anywhere;
   }
 
   // Amount cells: keep each figure on one line with aligned digits.
-  > span:not(.entry-booking) {
+  > span:not(:first-child) {
     white-space: nowrap;
     font-variant-numeric: tabular-nums;
+  }
+}
+
+// Phones: four columns don't fit, so the booking number takes its own line and
+// the three amounts share the full width underneath it.
+@media (max-width: 480px) {
+  .entries-table {
+    grid-template-columns: repeat(3, minmax(max-content, 1fr));
+  }
+
+  .entries-row {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: subgrid;
+    row-gap: 6px;
+
+    > span:first-child { grid-column: 1 / -1; }
   }
 }
 
@@ -324,7 +352,7 @@
   align-items: flex-start;
   gap: 4px;
   padding-top: 12px;
-  border-top: 1px solid #E8E8E4;
+  border-top: 1px solid var(--d3-ink-200);
 }
 
 .amount-value {
@@ -333,16 +361,16 @@
   gap: 6px;
   font-size: 22px;
   font-weight: 900;
-  color: #111110;
+  color: var(--d3-ink-900);
 
   &.amount-value--accent {
     font-size: 15px;
-    color: #16a34a;
+    color: var(--d3-green-600);
   }
 
   &.amount-value--danger {
     font-size: 15px;
-    color: #dc2626;
+    color: var(--d3-red-600);
   }
 }
 
@@ -351,7 +379,7 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  color: #6B6B67;
+  color: var(--d3-ink-600);
 }
 
 // ── IBAN copy row ───────────────────────────────────────────
@@ -372,16 +400,16 @@
   width: 26px;
   height: 26px;
   border-radius: 8px;
-  background: #fff;
-  border: 1px solid #E2E8F0;
-  color: #6B6B67;
+  background: var(--d3-ink-0);
+  border: 1px solid var(--d3-slate-200);
+  color: var(--d3-ink-600);
   display: flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
   transition: background 0.2s ease;
 
-  &:hover { background: #F1F5F9; }
+  &:hover { background: var(--d3-slate-100); }
 }
 
 .riyal-icon {
@@ -420,8 +448,8 @@
   }
 }
 
-.riyal-icon--accent { background-color: #16a34a; }
-.riyal-icon--danger { background-color: #dc2626; }
+.riyal-icon--accent { background-color: var(--d3-green-600); }
+.riyal-icon--danger { background-color: var(--d3-red-600); }
 
 // ── IBAN ────────────────────────────────────────────────────
 .iban-block {
@@ -434,12 +462,12 @@
   width: 100%;
   box-sizing: border-box;
   padding: 12px 14px;
-  background: #fff;
-  border: 1px solid #E2E8F0;
+  background: var(--d3-ink-0);
+  border: 1px solid var(--d3-slate-200);
   border-radius: 12px;
   font-size: 13px;
   font-weight: 700;
-  color: #111110;
+  color: var(--d3-ink-900);
   letter-spacing: 0.5px;
   direction: ltr;
   text-align: center;
@@ -455,7 +483,7 @@
 .field-label {
   font-size: 12px;
   font-weight: 700;
-  color: #111110;
+  color: var(--d3-ink-900);
 }
 
 .field-input-wrap {
@@ -470,17 +498,17 @@
   height: 48px;
   padding: 0 44px 0 14px;
   border-radius: 12px;
-  border: 1px solid #E2E8F0;
-  background: #fff;
+  border: 1px solid var(--d3-slate-200);
+  background: var(--d3-ink-0);
   font-family: 'Cairo', sans-serif;
   font-size: 13px;
   font-weight: 600;
-  color: #111110;
+  color: var(--d3-ink-900);
   outline: none;
   transition: border-color 0.15s ease;
 
-  &::placeholder { color: #9E9E9A; font-weight: 500; }
-  &:focus { border-color: #16a34a; }
+  &::placeholder { color: var(--d3-ink-500); font-weight: 500; }
+  &:focus { border-color: var(--d3-green-600); }
 
   // Hide native number spinners so the currency icon has a clean edge to sit against.
   &[type='number'] {
@@ -495,7 +523,7 @@
   right: 14px;
   top: 50%;
   transform: translateY(-50%);
-  color: #9E9E9A;
+  color: var(--d3-ink-500);
   pointer-events: none;
 }
 
@@ -517,24 +545,24 @@
   box-sizing: border-box;
   padding: 14px;
   border-radius: 14px;
-  border: 1px solid #E2E8F0;
-  background: #fff;
+  border: 1px solid var(--d3-slate-200);
+  background: var(--d3-ink-0);
   font-family: 'Cairo', sans-serif;
   font-size: 13px;
   font-weight: 500;
-  color: #111110;
+  color: var(--d3-ink-900);
   outline: none;
   resize: none;
   transition: border-color 0.15s ease;
 
-  &::placeholder { color: #9E9E9A; }
-  &:focus { border-color: #dc2626; }
+  &::placeholder { color: var(--d3-ink-500); }
+  &:focus { border-color: var(--d3-red-600); }
 }
 
 .reject-reason-hint {
   font-size: 11px;
   font-weight: 500;
-  color: #9E9E9A;
+  color: var(--d3-ink-500);
 }
 
 // Why the transfer action is locked (no IBAN on file / IBAN changed mid-review).
@@ -543,7 +571,7 @@
   margin-bottom: 8px;
   font-size: 12px;
   font-weight: 500;
-  color: #DC2626;
+  color: var(--d3-red-600);
 }
 
 .action-blocked-alert {
@@ -551,10 +579,10 @@
   align-items: flex-start;
   gap: 8px;
   padding: 12px 14px;
-  border: 1px solid #FECACA;
+  border: 1px solid var(--d3-red-200);
   border-radius: 12px;
-  background: #FEF2F2;
-  color: #B91C1C;
+  background: var(--d3-red-50);
+  color: var(--d3-red-700);
   font-size: 13px;
   font-weight: 500;
   line-height: 1.6;
@@ -567,9 +595,9 @@
   margin-bottom: 12px;
 
   &.is-warning {
-    border-color: #fde68a;
-    background: #fffbeb;
-    color: #b45309;
+    border-color: var(--d3-amber-200);
+    background: var(--d3-amber-50);
+    color: var(--d3-amber-700);
   }
 }
 
@@ -615,19 +643,19 @@
   height: 34px;
   padding: 0 14px;
   border-radius: 10px;
-  background: #fff;
+  background: var(--d3-ink-0);
   border: 1px solid currentColor;
   font-size: 12px;
   font-weight: 700;
 
-  &:hover:not(:disabled) { filter: brightness(0.95); background: #fff7f7; }
+  &:hover:not(:disabled) { filter: brightness(0.95); background: var(--d3-stone-50); }
   &:disabled { opacity: 0.5; cursor: not-allowed; }
 }
 
 // Booking refunded after its payout was settled — clawed back by this payout.
 .entries-row--refund {
-  background: #fffbeb;
-  color: #92400e;
+  background: var(--d3-amber-50);
+  color: var(--d3-amber-800);
 }
 
 .refund-tag {
@@ -635,9 +663,9 @@
   max-width: 100%;
   padding: 1px 8px;
   border-radius: 20px;
-  border: 1px solid #fde68a;
-  background: #fff;
-  color: #b45309;
+  border: 1px solid var(--d3-amber-200);
+  background: var(--d3-ink-0);
+  color: var(--d3-amber-700);
   font-size: 10px;
   font-weight: 700;
   white-space: normal;
@@ -652,33 +680,33 @@
   justify-content: center;
   gap: 6px;
   padding: 24px 16px;
-  border: 1.5px dashed #CBD5E1;
+  border: 1.5px dashed var(--d3-slate-300);
   border-radius: 14px;
-  background: #fff;
+  background: var(--d3-ink-0);
   cursor: pointer;
   text-align: center;
   transition: border-color 0.15s ease, background 0.15s ease;
 
   &:hover, &.is-dragging {
-    border-color: #16a34a;
-    background: #f0fdf4;
+    border-color: var(--d3-green-600);
+    background: var(--d3-green-50);
   }
 }
 
 .upload-icon {
-  color: #9E9E9A;
+  color: var(--d3-ink-500);
 }
 
 .upload-text {
   font-size: 12px;
   font-weight: 700;
-  color: #111110;
+  color: var(--d3-ink-900);
 }
 
 .upload-subtext {
   font-size: 11px;
   font-weight: 500;
-  color: #9E9E9A;
+  color: var(--d3-ink-500);
 }
 
 .uploaded-file-chip {
@@ -686,10 +714,10 @@
   align-items: center;
   gap: 8px;
   padding: 12px 14px;
-  border: 1px solid #dcfce7;
+  border: 1px solid var(--d3-green-100);
   border-radius: 14px;
-  background: #f0fdf4;
-  color: #16a34a;
+  background: var(--d3-green-50);
+  color: var(--d3-green-600);
 }
 
 .file-name {
@@ -697,7 +725,7 @@
   min-width: 0;
   font-size: 12px;
   font-weight: 700;
-  color: #111110;
+  color: var(--d3-ink-900);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -710,15 +738,15 @@
   width: 22px;
   height: 22px;
   border-radius: 50%;
-  background: #fff;
-  color: #6B6B67;
+  background: var(--d3-ink-0);
+  color: var(--d3-ink-600);
   display: flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
   transition: background 0.2s ease;
 
-  &:hover { background: #dcfce7; }
+  &:hover { background: var(--d3-green-100); }
 }
 
 // ── Actions ─────────────────────────────────────────────────
@@ -747,24 +775,24 @@
 
 .btn-reject {
   flex: 0 0 34%;
-  background: #fff;
-  color: #dc2626;
-  border: 1px solid #fecaca;
-  &:hover { background: #fef2f2; }
+  background: var(--d3-ink-0);
+  color: var(--d3-red-600);
+  border: 1px solid var(--d3-red-200);
+  &:hover { background: var(--d3-red-50); }
 }
 
 .btn-outline {
   flex: 0 0 34%;
-  background: #fff;
-  color: #111110;
-  border: 1px solid #E2E8F0;
-  &:hover { background: #F8FAFC; }
+  background: var(--d3-ink-0);
+  color: var(--d3-ink-900);
+  border: 1px solid var(--d3-slate-200);
+  &:hover { background: var(--d3-slate-50); }
 }
 
 .btn-accept {
   flex: 1 1 auto;
-  background: #16a34a;
-  color: #fff;
+  background: var(--d3-green-600);
+  color: var(--d3-ink-0);
   box-shadow:
     0 8px 10px -6px rgba(0, 153, 102, 0.2),
     0 20px 25px -5px rgba(0, 153, 102, 0.2);
@@ -780,8 +808,8 @@
 
 .btn-danger {
   flex: 1 1 auto;
-  background: #dc2626;
-  color: #fff;
+  background: var(--d3-red-600);
+  color: var(--d3-ink-0);
   box-shadow:
     0 8px 10px -6px rgba(220, 38, 38, 0.2),
     0 20px 25px -5px rgba(220, 38, 38, 0.2);
@@ -829,7 +857,7 @@
   width: 72px;
   height: 72px;
   border-radius: 50%;
-  background: #f0fdf4;
+  background: var(--d3-green-50);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -842,7 +870,7 @@
   overflow: visible;
 
   .check-circle {
-    stroke: #16a34a;
+    stroke: var(--d3-green-600);
     stroke-width: 2.5;
     fill: none;
     stroke-dasharray: 140;
@@ -851,7 +879,7 @@
   }
 
   .check-mark {
-    stroke: #16a34a;
+    stroke: var(--d3-green-600);
     stroke-width: 4;
     stroke-linecap: round;
     stroke-linejoin: round;
@@ -866,7 +894,7 @@
   margin: 0 0 6px;
   font-size: 18px;
   font-weight: 800;
-  color: #111110;
+  color: var(--d3-ink-900);
   animation: settlementFadeUp 0.35s 0.2s both;
 }
 
@@ -874,7 +902,7 @@
   margin: 0 0 20px;
   font-size: 12px;
   font-weight: 600;
-  color: #9E9E9A;
+  color: var(--d3-ink-500);
   line-height: 1.7;
   animation: settlementFadeUp 0.35s 0.28s both;
 }
@@ -888,8 +916,8 @@
 .btn-close-window {
   width: 100%;
   margin-top: 20px;
-  background: #111110;
-  color: #fff;
+  background: var(--d3-ink-900);
+  color: var(--d3-ink-0);
   &:hover { filter: brightness(1.15); }
 }
 
@@ -905,8 +933,8 @@
   width: 100%;
   height: 100%;
   border-radius: 50%;
-  background: #fef2f2;
-  color: #dc2626;
+  background: var(--d3-red-50);
+  color: var(--d3-red-600);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -920,8 +948,8 @@
   width: 32px;
   height: 32px;
   border-radius: 12px;
-  background: #fff;
-  color: #dc2626;
+  background: var(--d3-ink-0);
+  color: var(--d3-red-600);
   box-shadow: 0 4px 10px rgba(0, 0, 0, 0.1), 0 2px 4px rgba(0, 0, 0, 0.06);
   display: flex;
   align-items: center;
@@ -936,12 +964,12 @@
   width: 100%;
   box-sizing: border-box;
   padding: 12px 14px;
-  background: #fff;
-  border: 1px solid #E2E8F0;
+  background: var(--d3-ink-0);
+  border: 1px solid var(--d3-slate-200);
   border-radius: 12px;
   font-size: 12px;
   font-weight: 600;
-  color: #111110;
+  color: var(--d3-ink-900);
   line-height: 1.7;
   text-align: start;
 }

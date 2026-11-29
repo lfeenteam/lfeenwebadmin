@@ -1,12 +1,12 @@
 // Add role page. Layout and the summary use Tailwind (tw-, project config) in the
 // template; this file covers fields, interactive states and the toggle colours.
 
-$ink: #111827;
-$body: #475569;
-$muted: #64748B;
-$faint: #94A3B8;
-$line: #EEF2F7;
-$line-strong: #E5E9F0;
+$ink: var(--d3-gray-900);
+$body: var(--d3-slate-600);
+$muted: var(--d3-slate-500);
+$faint: var(--d3-slate-400);
+$line: var(--d3-slate-100);
+$line-strong: var(--d3-slate-200);
 $ease: cubic-bezier(0.22, 1, 0.36, 1);
 
 .ar-page {
@@ -40,7 +40,7 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .ar-card {
-  background: #fff;
+  background: var(--d3-ink-0);
   border: 1px solid $line-strong;
   border-radius: 20px;
   box-shadow: 0 14px 40px rgba(15, 23, 42, 0.04);
@@ -54,7 +54,7 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
   flex-shrink: 0;
   border-radius: 50%;
   background: $ink;
-  color: #fff;
+  color: var(--d3-ink-0);
   font-size: 12px;
   font-weight: 900;
 }
@@ -65,7 +65,7 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
   flex-shrink: 0;
   background: var(--tone-soft);
   color: var(--tone);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 6px 14px -10px var(--tone-shadow);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--d3-ink-0) 90%, transparent), 0 6px 14px -10px var(--tone-shadow);
 }
 
 .ar-label {
@@ -83,7 +83,7 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
   padding: 0 14px;
   border: 1px solid $line-strong;
   border-radius: 12px;
-  background: #F8FAFC;
+  background: var(--d3-slate-50);
   color: $ink;
   font-family: inherit;
   font-size: 14px;
@@ -96,13 +96,13 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
   &:focus,
   &:focus-within {
     border-color: $ink;
-    background: #fff;
+    background: var(--d3-ink-0);
     box-shadow: 0 0 0 4px rgba(17, 24, 39, 0.06);
   }
 
   &.is-invalid {
-    border-color: #EF4444;
-    background: #FEF2F2;
+    border-color: var(--d3-red-500);
+    background: var(--d3-red-50);
   }
 }
 
@@ -130,7 +130,7 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
 
 .ar-error {
   margin: 6px 2px 0;
-  color: #DC2626;
+  color: var(--d3-red-600);
   font-size: 12px;
   font-weight: 600;
 }
@@ -145,7 +145,7 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
   line-height: 1;
   border: 1px solid $line-strong;
   border-radius: 999px;
-  background: #fff;
+  background: var(--d3-ink-0);
   color: $muted;
   font-family: inherit;
   font-size: 11px;
@@ -153,12 +153,12 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
   cursor: pointer;
   transition: background-color 0.26s ease, color 0.26s ease, border-color 0.26s ease;
 
-  &:hover { color: $ink; border-color: #CBD5E1; }
+  &:hover { color: $ink; border-color: var(--d3-slate-300); }
 
   &.is-on {
     border-color: $ink;
     background: $ink;
-    color: #fff;
+    color: var(--d3-ink-0);
   }
 
   // icon-12 forces a 20px line-height; inside this 22px pill that pushes the glyph down.
@@ -181,13 +181,13 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
   padding: 14px 16px;
   border: 1px solid $line;
   border-radius: 14px;
-  background: #F8FAFC;
+  background: var(--d3-slate-50);
   cursor: pointer;
   transition: border-color 0.26s ease, background-color 0.26s ease;
 
   &.is-on {
-    border-color: #FCD34D;
-    background: #FFFBEB;
+    border-color: var(--d3-amber-300);
+    background: var(--d3-amber-50);
   }
 }
 
@@ -200,7 +200,7 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
   padding: 0;
   border: 0;
   border-radius: 999px;
-  background: #CBD5E1;
+  background: var(--d3-slate-300);
   cursor: pointer;
   transition: background-color 0.26s ease;
 
@@ -212,7 +212,7 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
     width: 16px;
     height: 16px;
     border-radius: 50%;
-    background: #fff;
+    background: var(--d3-ink-0);
     box-shadow: 0 1px 3px rgba(15, 23, 42, 0.25);
     transition: transform 0.3s $ease;
   }
@@ -238,7 +238,7 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
   padding: 0 12px;
   border: 1px solid $line-strong;
   border-radius: 10px;
-  background: #fff;
+  background: var(--d3-ink-0);
   color: $body;
   font-family: inherit;
   font-size: 13px;
@@ -246,7 +246,7 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
   cursor: pointer;
   transition: background-color 0.26s ease, border-color 0.26s ease;
 
-  &:hover:not(:disabled) { background: #F8FAFC; border-color: #CBD5E1; }
+  &:hover:not(:disabled) { background: var(--d3-slate-50); border-color: var(--d3-slate-300); }
   &:disabled { opacity: 0.5; cursor: not-allowed; }
 }
 
@@ -268,7 +268,7 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
   border: 0;
   border-radius: 12px;
   background: $ink;
-  color: #fff;
+  color: var(--d3-ink-0);
   font-family: inherit;
   font-size: 14px;
   font-weight: 700;
@@ -277,14 +277,14 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
   transition: background-color 0.26s ease, transform 0.26s $ease, box-shadow 0.26s ease;
 
   &:hover:not(:disabled) {
-    background: #000;
+    background: var(--d3-ink-950);
     transform: translateY(-1px);
     box-shadow: 0 14px 22px -12px rgba(17, 24, 39, 0.9);
   }
 
   &:disabled { opacity: 0.55; cursor: not-allowed; box-shadow: none; }
 
-  ::ng-deep .mat-mdc-progress-spinner circle { stroke: #fff !important; }
+  ::ng-deep .mat-mdc-progress-spinner circle { stroke: var(--d3-ink-0) !important; }
 }
 
 .ar-cancel {
@@ -292,7 +292,7 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
   padding: 0 16px;
   border: 1px solid $line-strong;
   border-radius: 12px;
-  background: #fff;
+  background: var(--d3-ink-0);
   color: $body;
   font-family: inherit;
   font-size: 14px;
@@ -300,7 +300,7 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
   cursor: pointer;
   transition: background-color 0.26s ease;
 
-  &:hover { background: #F8FAFC; }
+  &:hover { background: var(--d3-slate-50); }
 }
 
 .ar-save,
@@ -320,28 +320,28 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
 ::ng-deep .add-role-container {
   // Group-level toggle in "partially selected" state
   .mat-mdc-slide-toggle.is-indeterminate {
-    --mdc-switch-unselected-track-color: #C9C9C4;
-    --mdc-switch-unselected-hover-track-color: #C9C9C4;
+    --mdc-switch-unselected-track-color: var(--d3-ink-400);
+    --mdc-switch-unselected-hover-track-color: var(--d3-ink-400);
 
     .mdc-switch:enabled:not(.mdc-switch--selected) .mdc-switch__track::before {
-      background-color: #C9C9C4 !important;
-      border-color: #C9C9C4;
+      background-color: var(--d3-ink-400) !important;
+      border-color: var(--d3-ink-400);
     }
   }
 
   .mat-mdc-slide-toggle.mat-primary {
-    --mdc-switch-selected-track-color: #111110;
-    --mdc-switch-selected-handle-color: #fff;
-    --mdc-switch-unselected-track-color: #EDEDEB;
-    --mdc-switch-unselected-handle-color: #fff;
+    --mdc-switch-selected-track-color: var(--d3-ink-900);
+    --mdc-switch-selected-handle-color: var(--d3-ink-0);
+    --mdc-switch-unselected-track-color: var(--d3-ink-150);
+    --mdc-switch-unselected-handle-color: var(--d3-ink-0);
 
     .mdc-switch:enabled .mdc-switch__track::after {
-      background-color: #111110 !important;
+      background-color: var(--d3-ink-900) !important;
     }
 
     .mdc-switch:enabled:not(.mdc-switch--selected) .mdc-switch__track::before {
-      background-color: #EDEDEB !important;
-      border: 1px solid #E8E8E4;
+      background-color: var(--d3-ink-150) !important;
+      border: 1px solid var(--d3-ink-200);
     }
   }
 }
@@ -354,4 +354,15 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
       flex-shrink: 0;
     }
   }
+}
+
+// Icon size classes (icon-12…icon-24) also force a line-height taller than the icon
+// (e.g. 26px for 18px), which drops the glyph below the centre of its button.
+// Centre every sized icon on this page instead.
+i-tabler[class*='icon-'] {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1 !important;
+  vertical-align: middle;
 }

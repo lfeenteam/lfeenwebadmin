@@ -3,13 +3,20 @@
   @if (loading && !account) {
     <app-dashboard-loading variant="review" [rows]="4"></app-dashboard-loading>
   } @else if (!account) {
-    @if (demoDisabled) {
+    @if (notFound) {
+      <app-dashboard-empty variant="error" icon="user-off"
+        titleKey="d3.demoAccounts.notFoundTitle" descKey="d3.demoAccounts.notFoundDesc">
+        <button type="button" class="da-btn sm" (click)="backToListClick()">
+          {{ 'd3.demoAccounts.backToList' | translate }}
+        </button>
+      </app-dashboard-empty>
+    } @else if (demoDisabled) {
       <div class="da-alert info">
         <i-tabler name="info-circle" class="icon-18"></i-tabler>
         <p>{{ 'd3.demoAccounts.errors.DEMO_DISABLED' | translate }}</p>
       </div>
     } @else {
-      <app-dashboard-empty variant="error" icon="cloud-off" titleKey="d3.demoAccounts.empty.errorTitle" descKey="">
+      <app-dashboard-empty variant="error" icon="cloud-off" titleKey="d3.demoAccounts.errors.detailLoadTitle" descKey="">
         <p class="da-load-error">{{ loadError }}</p>
         <button type="button" class="da-btn sm" (click)="load()">
           <i-tabler name="refresh" class="icon-16"></i-tabler>

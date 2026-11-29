@@ -14,11 +14,25 @@ import { DashboardSummary } from '../pages-d3/ceo-page/interfaces/dashboard.mode
  * visible is never rendered, so its component is never created and its data is never
  * requested.
  *
- * SECURITY: this is UX only. The admin API must refuse every dataset the caller may not
- * see. Today the backend authorizes /api/dashboard/* as a whole (summary bundles revenue,
- * bookings, host and guest stats in one response), so finer gating here cannot keep that
- * data out of the browser — see the audit report for the backend change it needs.
+ * SECURITY: this is UX only — the admin API is the authority (TAS-2508). It sends every
+ * /summary group the caller may not see as null, answers 403 on /growth and /top-cities
+ * without Dashboard.ViewBookings, and drops finance/bookings insights the caller may not
+ * see. Gating here only keeps the page from requesting or drawing what would be refused.
  */
+
+/** Statistic permissions (children of Dashboard.View), as returned by GET /api/permissions. */
+export const DASHBOARD_PERMISSIONS = {
+  /** platform.revenue, platform.averageBookingValue, revenueSources. */
+  finance: 'Dashboard.ViewFinance',
+  /** platform.completedBookings, platform.cancellationRate, /growth, /top-cities. */
+  bookings: 'Dashboard.ViewBookings',
+  /** summary.merchantApp. */
+  merchants: 'Dashboard.ViewMerchants',
+  /** summary.guestApp. */
+  guests: 'Dashboard.ViewGuests',
+} as const;
+
+const { finance: FIN, bookings: BOOK, merchants: HOST, guests: GUEST } = DASHBOARD_PERMISSIONS;
 
 /** The /api/dashboard endpoint a widget's data comes from. */
 export type DashboardSource = 'summary' | 'growth' | 'insights' | 'topCities';
@@ -45,36 +59,39 @@ export interface DashboardWidget {
   priority: number;
   /**
    * Exact backend permission names, any one of which grants this widget.
-   * `null` = the backend has no permission finer than dashboard access for this data
-   * yet, so dashboard access alone grants it (that is what /api/dashboard enforces).
-   * Fill these in only with names that exist on the server (GET /api/permissions);
-   * never invent them here.
+   * `null` = dashboard access alone grants it (the server scopes the data itself, e.g.
+   * /insights filters by category). Use only names that exist on the server
+   * (GET /api/permissions); never invent them here.
    */
   anyOf: string[] | null;
+  /** Backend permission names that must ALL be held (on top of `anyOf`), for widgets fed by several groups. */
+  allOf?: string[];
 }
 
 export const DASHBOARD_WIDGETS: readonly DashboardWidget[] = [
-  { id: 'revenue',             section: 'overview',  source: 'summary',   priority: 10, anyOf: null },
-  { id: 'completedBookings',   section: 'overview',  source: 'summary',   priority: 20, anyOf: null },
-  { id: 'averageBookingValue', section: 'overview',  source: 'summary',   priority: 30, anyOf: null },
-  { id: 'cancellationRate',    section: 'overview',  source: 'summary',   priority: 40, anyOf: null },
+  { id: 'revenue',             section: 'overview',  source: 'summary',   priority: 10, anyOf: [FIN] },
+  { id: 'completedBookings',   section: 'overview',  source: 'summary',   priority: 20, anyOf: [BOOK] },
+  { id: 'averageBookingValue', section: 'overview',  source: 'summary',   priority: 30, anyOf: [FIN] },
+  { id: 'cancellationRate',    section: 'overview',  source: 'summary',   priority: 40, anyOf: [BOOK] },
 
-  { id: 'growthChart',         section: 'analytics', source: 'growth',    priority: 10, anyOf: null },
+  { id: 'growthChart',         section: 'analytics', source: 'growth',    priority: 10, anyOf: [BOOK] },
+  // The server drops the finance/bookings insights the admin may not see; the rest only need Dashboard.View.
   { id: 'executiveInsights',   section: 'analytics', source: 'insights',  priority: 20, anyOf: null },
 
-  { id: 'activeHosts',         section: 'hosts',     source: 'summary',   priority: 10, anyOf: null },
-  { id: 'listedUnits',         section: 'hosts',     source: 'summary',   priority: 20, anyOf: null },
-  { id: 'occupancyRate',       section: 'hosts',     source: 'summary',   priority: 30, anyOf: null },
-  { id: 'hostRetention',       section: 'hosts',     source: 'summary',   priority: 40, anyOf: null },
+  { id: 'activeHosts',         section: 'hosts',     source: 'summary',   priority: 10, anyOf: [HOST] },
+  { id: 'listedUnits',         section: 'hosts',     source: 'summary',   priority: 20, anyOf: [HOST] },
+  { id: 'occupancyRate',       section: 'hosts',     source: 'summary',   priority: 30, anyOf: [HOST] },
+  { id: 'hostRetention',       section: 'hosts',     source: 'summary',   priority: 40, anyOf: [HOST] },
 
-  { id: 'registeredGuests',    section: 'guests',    source: 'summary',   priority: 10, anyOf: null },
-  { id: 'returningGuests',     section: 'guests',    source: 'summary',   priority: 20, anyOf: null },
-  { id: 'appDownloads',        section: 'guests',    source: 'summary',   priority: 30, anyOf: null },
-  { id: 'guestAppRating',      section: 'guests',    source: 'summary',   priority: 40, anyOf: null },
+  { id: 'registeredGuests',    section: 'guests',    source: 'summary',   priority: 10, anyOf: [GUEST] },
+  { id: 'returningGuests',     section: 'guests',    source: 'summary',   priority: 20, anyOf: [GUEST] },
+  { id: 'appDownloads',        section: 'guests',    source: 'summary',   priority: 30, anyOf: [GUEST] },
+  { id: 'guestAppRating',      section: 'guests',    source: 'summary',   priority: 40, anyOf: [GUEST] },
 
-  { id: 'revenueSources',      section: 'details',   source: 'summary',   priority: 10, anyOf: null },
-  { id: 'hostGuestComparison', section: 'details',   source: 'summary',   priority: 20, anyOf: null },
-  { id: 'topCities',           section: 'details',   source: 'topCities', priority: 30, anyOf: null },
+  { id: 'revenueSources',      section: 'details',   source: 'summary',   priority: 10, anyOf: [FIN] },
+  // Compares merchantApp with guestApp, so it needs both groups.
+  { id: 'hostGuestComparison', section: 'details',   source: 'summary',   priority: 20, anyOf: null, allOf: [HOST, GUEST] },
+  { id: 'topCities',           section: 'details',   source: 'topCities', priority: 30, anyOf: [BOOK] },
 ];
 
 @Injectable({ providedIn: 'root' })
@@ -170,8 +187,8 @@ export function withheldWidgets(s: DashboardSummary): DashboardWidgetId[] {
 
 /**
  * The visibility rule, kept pure so every role combination can be unit-tested:
- * dashboard access (same rule as the route guard) AND the widget's own permission
- * (when it has one) AND its endpoint hasn't answered 403.
+ * dashboard access (same rule as the route guard) AND the widget's own permissions
+ * (`anyOf` / `allOf`, when set) AND its endpoint hasn't answered 403.
  */
 export function visibleWidgets(
   registry: readonly DashboardWidget[],
@@ -183,6 +200,7 @@ export function visibleWidgets(
   return registry
     .filter(w => !forbidden.has(w.source))
     .filter(w => w.anyOf == null || w.anyOf.some(p => hasPermission(permissions, p)))
+    .filter(w => !w.allOf?.length || w.allOf.every(p => hasPermission(permissions, p)))
     .slice()
     .sort((a, b) => SECTION_ORDER[a.section] - SECTION_ORDER[b.section] || a.priority - b.priority);
 }

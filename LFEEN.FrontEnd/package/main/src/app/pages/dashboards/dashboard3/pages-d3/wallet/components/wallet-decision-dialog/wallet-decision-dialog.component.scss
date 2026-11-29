@@ -13,8 +13,8 @@
   gap: 12px;
   margin-bottom: 20px;
 
-  h2 { margin: 0; font-size: 18px; font-weight: 800; color: #111110; }
-  p { margin: 2px 0 0; font-size: 12px; color: #6B6B67; }
+  h2 { margin: 0; font-size: 18px; font-weight: 800; color: var(--d3-ink-900); }
+  p { margin: 2px 0 0; font-size: 12px; color: var(--d3-ink-600); }
 }
 
 .header-icon {
@@ -25,14 +25,14 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  background: #f0fdf4;
-  color: #16a34a;
+  background: var(--d3-green-50);
+  color: var(--d3-green-600);
 
-  &.is-reject { background: #fef2f2; color: #dc2626; }
+  &.is-reject { background: var(--d3-red-50); color: var(--d3-red-600); }
 }
 
 .decision-card {
-  border: 1px solid #E2E8F0;
+  border: 1px solid var(--d3-slate-200);
   border-radius: 14px;
   padding: 6px 16px;
   margin-bottom: 16px;
@@ -44,21 +44,21 @@
   gap: 12px;
   padding: 10px 0;
 
-  & + & { border-top: 1px solid #F1F5F9; }
+  & + & { border-top: 1px solid var(--d3-slate-100); }
 }
 
-.row-label { font-size: 12px; font-weight: 700; color: #6B6B67; }
-.row-value { font-size: 13px; font-weight: 700; color: #111110; text-align: end; word-break: break-word; }
+.row-label { font-size: 12px; font-weight: 700; color: var(--d3-ink-600); }
+.row-value { font-size: 13px; font-weight: 700; color: var(--d3-ink-900); text-align: end; word-break: break-word; }
 
-.amount-credit { color: #16a34a; }
-.amount-debit { color: #dc2626; }
+.amount-credit { color: var(--d3-green-600); }
+.amount-debit { color: var(--d3-red-600); }
 
 .field-label {
   display: block;
   margin-bottom: 6px;
   font-size: 12px;
   font-weight: 700;
-  color: #45556C;
+  color: var(--d3-slate-600);
 }
 
 .reason-textarea {
@@ -66,8 +66,8 @@
   box-sizing: border-box;
   padding: 10px 14px;
   border-radius: 12px;
-  border: 1px solid #E2E8F0;
-  background: #F8FAFC;
+  border: 1px solid var(--d3-slate-200);
+  background: var(--d3-slate-50);
   font-size: 13px;
   resize: vertical;
   outline: none;
@@ -79,7 +79,7 @@
   gap: 6px;
   margin: 0;
   font-size: 12px;
-  color: #d97706;
+  color: var(--d3-amber-600);
 }
 
 .decision-actions {
@@ -103,6 +103,6 @@
   justify-content: center;
 }
 
-.btn-outline { border: 1px solid #E2E8F0; color: #111110; background: #fff; }
-.btn-accept { background: #16a34a; color: #fff; }
-.btn-danger { background: #dc2626; color: #fff; }
+.btn-outline { border: 1px solid var(--d3-slate-200); color: var(--d3-ink-900); background: var(--d3-ink-0); }
+.btn-accept { background: var(--d3-green-600); color: var(--d3-ink-0); }
+.btn-danger { background: var(--d3-red-600); color: var(--d3-ink-0); }

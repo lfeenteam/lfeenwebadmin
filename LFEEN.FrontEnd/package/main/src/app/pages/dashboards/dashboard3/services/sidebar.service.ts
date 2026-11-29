@@ -177,7 +177,8 @@ export class SidebarService {
       'additional-conditions': 'list-check',
       'esim':             'device-sim',
       'subscriptions':    'credit-card',
-      'demo-accounts':    'flask'
+      'demo-accounts':    'flask',
+      'connectivity-partners': 'plug-connected'
     };
 
     const exactRouteMap: { [key: string]: string } = {
@@ -210,7 +211,9 @@ export class SidebarService {
       'esim':            '/d3/esim',
       'additional-conditions': '/d3/additional-conditions',
       // Sent only to admins holding DemoAccounts.View (the payload's own route is /admin/demo-accounts).
-      'demo-accounts':   '/d3/demo-accounts'
+      'demo-accounts':   '/d3/demo-accounts',
+      // Sent only to admins holding ConnectivityPartners.View — its four screens are tabs of one page.
+      'connectivity-partners': '/d3/connectivity-partners'
     };
 
     // Labels come from the payload's title; these keys are only the fallback for an
@@ -235,7 +238,8 @@ export class SidebarService {
       'additional-conditions': 'd3.sidebar.additionalConditions',
       'esim':            'd3.sidebar.esim',
       'subscriptions':   'd3.sidebar.subscriptions',
-      'demo-accounts':   'd3.sidebar.demoAccounts'
+      'demo-accounts':   'd3.sidebar.demoAccounts',
+      'connectivity-partners': 'd3.sidebar.connectivityPartners'
     };
 
     // The payload's titles for these arrive mis-cased ("Esim", "Client Faq"), so the

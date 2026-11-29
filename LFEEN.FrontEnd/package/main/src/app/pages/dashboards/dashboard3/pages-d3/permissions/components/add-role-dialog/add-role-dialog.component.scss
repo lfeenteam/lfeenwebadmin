@@ -1,16 +1,16 @@
 // Add / edit role dialog — same field, switch and button look as the add-role page.
 
-$ink: #111827;
-$body: #475569;
-$muted: #64748B;
-$faint: #94A3B8;
-$line: #EEF2F7;
-$line-strong: #E5E9F0;
+$ink: var(--d3-gray-900);
+$body: var(--d3-slate-600);
+$muted: var(--d3-slate-500);
+$faint: var(--d3-slate-400);
+$line: var(--d3-slate-100);
+$line-strong: var(--d3-slate-200);
 $ease: cubic-bezier(0.22, 1, 0.36, 1);
 
 .rd {
   font-family: 'Cairo', sans-serif;
-  background: #fff;
+  background: var(--d3-ink-0);
 }
 
 .rd-icon {
@@ -19,7 +19,7 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
   flex-shrink: 0;
   background: var(--tone-soft);
   color: var(--tone);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 6px 14px -10px var(--tone-shadow);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--d3-ink-0) 90%, transparent), 0 6px 14px -10px var(--tone-shadow);
 }
 
 .rd-close {
@@ -30,12 +30,12 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
   flex-shrink: 0;
   border: 1px solid $line-strong;
   border-radius: 10px;
-  background: #fff;
+  background: var(--d3-ink-0);
   color: $muted;
   cursor: pointer;
   transition: background-color 0.26s ease, color 0.26s ease;
 
-  &:hover { background: #F8FAFC; color: $ink; }
+  &:hover { background: var(--d3-slate-50); color: $ink; }
 }
 
 // Scrolls on short screens; header and actions stay put.
@@ -58,7 +58,7 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
   padding: 0 14px;
   border: 1px solid $line-strong;
   border-radius: 12px;
-  background: #F8FAFC;
+  background: var(--d3-slate-50);
   color: $ink;
   font-family: inherit;
   font-size: 14px;
@@ -70,13 +70,13 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
 
   &:focus {
     border-color: $ink;
-    background: #fff;
+    background: var(--d3-ink-0);
     box-shadow: 0 0 0 4px rgba(17, 24, 39, 0.06);
   }
 
   &.is-invalid {
-    border-color: #EF4444;
-    background: #FEF2F2;
+    border-color: var(--d3-red-500);
+    background: var(--d3-red-50);
   }
 }
 
@@ -90,7 +90,7 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
 
 .rd-error {
   margin: 6px 2px 0;
-  color: #DC2626;
+  color: var(--d3-red-600);
   font-size: 12px;
   font-weight: 600;
 }
@@ -103,7 +103,7 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
   padding: 0 8px;
   border: 1px solid $line-strong;
   border-radius: 999px;
-  background: #fff;
+  background: var(--d3-ink-0);
   color: $muted;
   font-family: inherit;
   font-size: 11px;
@@ -112,12 +112,12 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
   cursor: pointer;
   transition: background-color 0.26s ease, color 0.26s ease, border-color 0.26s ease;
 
-  &:hover { color: $ink; border-color: #CBD5E1; }
+  &:hover { color: $ink; border-color: var(--d3-slate-300); }
 
   &.is-on {
     border-color: $ink;
     background: $ink;
-    color: #fff;
+    color: var(--d3-ink-0);
   }
 
   // icon-12 forces a 20px line-height; centre the glyph inside the 22px pill.
@@ -139,13 +139,13 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
   padding: 14px 16px;
   border: 1px solid $line;
   border-radius: 14px;
-  background: #F8FAFC;
+  background: var(--d3-slate-50);
   cursor: pointer;
   transition: border-color 0.26s ease, background-color 0.26s ease;
 
   &.is-on {
-    border-color: #FCD34D;
-    background: #FFFBEB;
+    border-color: var(--d3-amber-300);
+    background: var(--d3-amber-50);
   }
 }
 
@@ -158,7 +158,7 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
   padding: 0;
   border: 0;
   border-radius: 999px;
-  background: #CBD5E1;
+  background: var(--d3-slate-300);
   cursor: pointer;
   transition: background-color 0.26s ease;
 
@@ -170,7 +170,7 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
     width: 16px;
     height: 16px;
     border-radius: 50%;
-    background: #fff;
+    background: var(--d3-ink-0);
     box-shadow: 0 1px 3px rgba(15, 23, 42, 0.25);
     transition: transform 0.3s $ease;
   }
@@ -196,7 +196,7 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
   border: 0;
   border-radius: 12px;
   background: $ink;
-  color: #fff;
+  color: var(--d3-ink-0);
   font-family: inherit;
   font-size: 14px;
   font-weight: 700;
@@ -205,13 +205,13 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
   transition: background-color 0.26s ease, transform 0.26s $ease, box-shadow 0.26s ease;
 
   &:hover:not(:disabled) {
-    background: #000;
+    background: var(--d3-ink-950);
     transform: translateY(-1px);
   }
 
   &:disabled { opacity: 0.55; cursor: not-allowed; box-shadow: none; }
 
-  ::ng-deep .mat-mdc-progress-spinner circle { stroke: #fff !important; }
+  ::ng-deep .mat-mdc-progress-spinner circle { stroke: var(--d3-ink-0) !important; }
 }
 
 .rd-cancel {
@@ -219,7 +219,7 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
   padding: 0 18px;
   border: 1px solid $line-strong;
   border-radius: 12px;
-  background: #fff;
+  background: var(--d3-ink-0);
   color: $body;
   font-family: inherit;
   font-size: 14px;
@@ -227,7 +227,7 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
   cursor: pointer;
   transition: background-color 0.26s ease;
 
-  &:hover { background: #F8FAFC; }
+  &:hover { background: var(--d3-slate-50); }
 }
 
 .rd-close,
@@ -246,4 +246,15 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
   .rd .tw-animate-enter { animation: none !important; }
   .rd-switch::after,
   .rd-save { transition: none; }
+}
+
+// Icon size classes (icon-12…icon-24) also force a line-height taller than the icon
+// (e.g. 26px for 18px), which drops the glyph below the centre of its button.
+// Centre every sized icon on this page instead.
+i-tabler[class*='icon-'] {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1 !important;
+  vertical-align: middle;
 }

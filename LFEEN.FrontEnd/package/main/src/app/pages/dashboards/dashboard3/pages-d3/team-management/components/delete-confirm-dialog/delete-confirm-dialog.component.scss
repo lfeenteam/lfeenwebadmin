@@ -1,9 +1,9 @@
 // ── D3 Design Tokens ──────────────────────────────────────────────────────
-$d3-red:      #FB2C36;
+$d3-red:      var(--d3-red-500);
 $d3-red-light: rgba(251, 44, 54, 0.10);
-$d3-text:     #0F172B;
-$d3-muted:    #62748E;
-$d3-surface:  #F8FAFC;
+$d3-text:     var(--d3-slate-900);
+$d3-muted:    var(--d3-slate-500);
+$d3-surface:  var(--d3-slate-50);
 
 // ── Keyframes ─────────────────────────────────────────────────────────────
 @keyframes d3IconBounce {
@@ -38,7 +38,7 @@ $d3-surface:  #F8FAFC;
   align-items: center;
   text-align: center;
   font-family: 'Cairo', sans-serif;
-  background: #fff;
+  background: var(--d3-ink-0);
 
   h2, h3, p, button, span, div {
     font-family: 'Cairo', sans-serif !important;
@@ -110,7 +110,7 @@ $d3-surface:  #F8FAFC;
     font-weight: 800 !important;
     font-size: 15px !important;
     background: $d3-red !important;
-    color: #fff !important;
+    color: var(--d3-ink-0) !important;
     border: none;
     cursor: pointer;
     transition: filter 0.18s ease, transform 0.12s ease;

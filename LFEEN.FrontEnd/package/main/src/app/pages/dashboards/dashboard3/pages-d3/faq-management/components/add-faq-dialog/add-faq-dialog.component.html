@@ -77,7 +77,8 @@
 
         <div class="meta-col order-col">
           <label class="meta-label">{{ 'd3.faq.dialog.order' | translate }}</label>
-          <input class="faq-input order-input" type="number" min="1" [attr.max]="orderMax" step="1" formControlName="order"
+          <!-- text + appNumericInput, not type=number: that drops Arabic digits «١٤» (BUG-2958) -->
+          <input class="faq-input order-input" type="text" inputmode="numeric" appNumericInput formControlName="order"
             [class.is-invalid]="showError('order')">
           @if (showError('order')) {
             <span class="field-error-msg">{{ orderError() }}</span>

@@ -1,0 +1,21 @@
+<button type="button" class="tt-btn" [class.is-auth]="variant() === 'auth'"
+        [matMenuTriggerFor]="themeMenu"
+        [attr.aria-label]="'d3.header.theme' | translate"
+        [attr.title]="'d3.header.theme' | translate">
+  <i-tabler [name]="theme.isDark() ? 'moon' : 'sun'"></i-tabler>
+</button>
+
+<mat-menu #themeMenu="matMenu" class="d3-theme-menu" xPosition="before">
+  @for (opt of options; track opt.value) {
+    <button mat-menu-item type="button" class="d3-theme-item" role="menuitemradio"
+            [class.d3-theme-active]="theme.preference() === opt.value"
+            [attr.aria-checked]="theme.preference() === opt.value"
+            (click)="theme.setPreference(opt.value)">
+      <i-tabler [name]="opt.icon"></i-tabler>
+      <span>{{ opt.label | translate }}</span>
+      @if (theme.preference() === opt.value) {
+        <i-tabler name="check" class="d3-theme-check"></i-tabler>
+      }
+    </button>
+  }
+</mat-menu>

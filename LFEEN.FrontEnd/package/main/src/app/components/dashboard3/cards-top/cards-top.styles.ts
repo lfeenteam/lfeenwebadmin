@@ -86,7 +86,7 @@ export const TILE_GRID_CLASS: Record<number, string> = {
 };
 
 export const TREND_CHIP_CLASS = {
-  up: 'tw-bg-[#ECFDF5] tw-text-[#059669]',
-  warn: 'tw-bg-[#FEF2F2] tw-text-[#DC2626]',
+  up: 'tw-bg-emerald-50 tw-text-emerald-600',
+  warn: 'tw-bg-red-50 tw-text-red-600',
   flat: 'tw-bg-divider tw-text-body',
 } as const;

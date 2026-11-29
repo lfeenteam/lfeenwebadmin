@@ -1,10 +1,10 @@
 // ── D3 Design Tokens ──────────────────────────────────────────────────────
-$d3-red:       #FB2C36;
+$d3-red:       var(--d3-red-500);
 $d3-red-light: rgba(251, 44, 54, 0.08);
-$d3-text:      #0F172B;
-$d3-muted:     #62748E;
-$d3-border:    #E8E8E4;
-$d3-surface:   #F8FAFC;
+$d3-text:      var(--d3-slate-900);
+$d3-muted:     var(--d3-slate-500);
+$d3-border:    var(--d3-ink-200);
+$d3-surface:   var(--d3-slate-50);
 
 :host ::ng-deep .mat-mdc-dialog-container,
 :host ::ng-deep .mdc-dialog__surface {
@@ -15,7 +15,7 @@ $d3-surface:   #F8FAFC;
 
 .cancel-booking-dialog {
   width: min(512px, 95vw);
-  background: #fff;
+  background: var(--d3-ink-0);
   font-family: 'Cairo', sans-serif;
   position: relative;
 
@@ -32,7 +32,7 @@ $d3-surface:   #F8FAFC;
     display: inline-flex !important;
     align-items: center !important;
     justify-content: center !important;
-    color: #9AA4B2;
+    color: var(--d3-gray-400);
     z-index: 2;
     --mdc-icon-button-state-layer-size: 36px;
 
@@ -125,10 +125,10 @@ $d3-surface:   #F8FAFC;
     padding: 12px 14px;
     border: 1px solid $d3-border;
     border-radius: 14px;
-    background: #fff;
+    background: var(--d3-ink-0);
     transition: border-color 0.2s;
 
-    &:focus-within { border-color: #9AA4B2; }
+    &:focus-within { border-color: var(--d3-gray-400); }
   }
 
   .reason-textarea {
@@ -142,7 +142,7 @@ $d3-surface:   #F8FAFC;
     color: $d3-text;
     line-height: 1.7;
 
-    &::placeholder { color: #9AA4B2; font-weight: 400; }
+    &::placeholder { color: var(--d3-gray-400); font-weight: 400; }
   }
 
   .dialog-actions {
@@ -151,7 +151,7 @@ $d3-surface:   #F8FAFC;
     gap: 12px;
     padding: 24px;
     background: $d3-surface;
-    border-top: 1px solid #F1F5F9;
+    border-top: 1px solid var(--d3-slate-100);
   }
 
   .cancel-btn,
@@ -168,23 +168,23 @@ $d3-surface:   #F8FAFC;
   }
 
   .cancel-btn {
-    background: #fff;
+    background: var(--d3-ink-0);
     color: $d3-muted;
-    border: 1px solid #E2E8F0;
+    border: 1px solid var(--d3-slate-200);
 
     &:hover { filter: brightness(0.97); }
   }
 
   .confirm-btn {
-    background: #EF4444;
-    color: #fff;
-    box-shadow: 0 4px 6px -4px #E0E7FF, 0 10px 15px -3px #E0E7FF;
+    background: var(--d3-red-500);
+    color: var(--d3-ink-0);
+    box-shadow: 0 4px 6px -4px var(--d3-indigo-100), 0 10px 15px -3px var(--d3-indigo-100);
 
     &:hover { filter: brightness(0.93); }
 
     &:disabled {
-      background: #64748B;
-      color: #fff;
+      background: var(--d3-slate-500);
+      color: var(--d3-ink-0);
       cursor: not-allowed;
     }
   }

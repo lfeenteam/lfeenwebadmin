@@ -16,13 +16,31 @@
  */
 const plugin = require('tailwindcss/plugin');
 
+// Every colour is a CSS variable from src/assets/scss/d3/_palette.scss, so utilities switch
+// with dark mode on their own (no `dark:` variants needed). `/25`-style opacity still works.
+const v = (name) => `color-mix(in srgb, var(--d3-${name}) calc(<alpha-value> * 100%), transparent)`;
+const STEPS = [50, 100, 200, 300, 400, 500, 600, 700, 800, 900, 950];
+const FAMILIES = ['slate', 'gray', 'zinc', 'neutral', 'stone', 'red', 'orange', 'amber', 'yellow', 'lime', 'green',
+  'emerald', 'teal', 'cyan', 'sky', 'blue', 'indigo', 'violet', 'purple', 'fuchsia', 'pink', 'rose'];
+const scale = (fam, steps = STEPS) => Object.fromEntries(steps.map((s) => [s, v(`${fam}-${s}`)]));
+const PALETTE = {
+  transparent: 'transparent',
+  current: 'currentColor',
+  inherit: 'inherit',
+  white: v('ink-0'),
+  black: v('ink-950'),
+  // the admin pages' warm neutral (ink-900 text … ink-0 cards)
+  'warm': scale('ink', [0, 25, 50, 100, 150, 200, 300, 400, 450, 500, 550, 600, 700, 800, 900, 950]),
+  ...Object.fromEntries(FAMILIES.map((f) => [f, scale(f)])),
+};
+
 const TONES = {
-  navy: ['#111827', '#F1F5F9', 'rgba(17, 24, 39, 0.28)'],
-  green: ['#059669', '#ECFDF5', 'rgba(5, 150, 105, 0.3)'],
-  blue: ['#2563EB', '#EFF6FF', 'rgba(37, 99, 235, 0.28)'],
-  red: ['#DC2626', '#FEF2F2', 'rgba(220, 38, 38, 0.28)'],
-  amber: ['#D97706', '#FFFBEB', 'rgba(217, 119, 6, 0.28)'],
-  violet: ['#7C3AED', '#F5F3FF', 'rgba(124, 58, 237, 0.28)'],
+  navy: ['gray-900', 'slate-100'],
+  green: ['emerald-600', 'emerald-50'],
+  blue: ['blue-600', 'blue-50'],
+  red: ['red-600', 'red-50'],
+  amber: ['amber-600', 'amber-50'],
+  violet: ['violet-600', 'violet-50'],
 };
 
 module.exports = {
@@ -30,18 +48,30 @@ module.exports = {
   content: ['./src/**/*.{html,ts}'],
   corePlugins: { preflight: false },
   theme: {
+    colors: PALETTE,
     extend: {
       fontFamily: { cairo: ['Cairo', 'sans-serif'] },
       colors: {
-        ink: '#111827',
-        body: '#475569',
-        muted: '#64748B',
-        faint: '#94A3B8',
-        line: '#EEF2F7',
-        'line-strong': '#E5E9F0',
-        divider: '#F1F5F9',
-        tile: '#F8FAFC',
+        ink: v('gray-900'),
+        body: v('slate-600'),
+        muted: v('slate-500'),
+        faint: v('slate-400'),
+        line: v('slate-100'),
+        'line-strong': v('slate-200'),
+        divider: v('slate-100'),
+        tile: v('slate-50'),
         tone: { DEFAULT: 'var(--tone)', soft: 'var(--tone-soft)' },
+        // Admin site palette (warm greys) used by the redesigned admin pages: tw-text-site-ink, tw-border-site-line…
+        // Palette variables like every other colour here, so they follow dark mode — never hex.
+        site: {
+          ink: v('ink-900'),
+          sub: v('ink-600'),
+          faint: v('ink-500'),
+          line: v('ink-200'),
+          'line-strong': v('ink-300'),
+          canvas: v('ink-50'),
+          soft: v('ink-100'),
+        },
       },
       borderRadius: { card: '18px', tile: '14px', icon: '14px', 'icon-sm': '11px' },
       boxShadow: {
@@ -59,9 +89,16 @@ module.exports = {
       transitionDuration: { hover: '260ms', icon: '420ms', enter: '600ms' },
       keyframes: {
         enter: { from: { opacity: '0', transform: 'translateY(10px)' } },
+        rise: { from: { opacity: '0', transform: 'translateY(12px)' }, to: { opacity: '1', transform: 'none' } },
+        pop: { '0%': { opacity: '0', transform: 'scale(0.6)' }, '70%': { transform: 'scale(1.08)' }, '100%': { opacity: '1', transform: 'scale(1)' } },
+        fade: { from: { opacity: '0' }, to: { opacity: '1' } },
       },
       animation: {
         enter: 'enter 600ms cubic-bezier(0.22, 1, 0.36, 1) backwards',
+        // Stagger with an inline animation-delay.
+        rise: 'rise 600ms cubic-bezier(0.22, 1, 0.36, 1) both',
+        pop: 'pop 500ms cubic-bezier(0.22, 1, 0.36, 1) both',
+        fade: 'fade 250ms ease both',
       },
     },
   },
@@ -69,9 +106,13 @@ module.exports = {
     plugin(({ addUtilities, addVariant }) => {
       addUtilities(
         Object.fromEntries(
-          Object.entries(TONES).map(([name, [tone, soft, shadow]]) => [
+          Object.entries(TONES).map(([name, [tone, soft]]) => [
             `.tone-${name}`,
-            { '--tone': tone, '--tone-soft': soft, '--tone-shadow': shadow },
+            {
+              '--tone': `var(--d3-${tone})`,
+              '--tone-soft': `var(--d3-${soft})`,
+              '--tone-shadow': `color-mix(in srgb, var(--d3-${tone}) 28%, transparent)`,
+            },
           ]),
         ),
       );

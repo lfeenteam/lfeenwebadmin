@@ -59,12 +59,12 @@ export class RolesComponent implements OnInit, OnDestroy {
   readonly NO_DEPT = '__none';
 
   private readonly deptTones = [
-    { soft: '#EFF6FF', text: '#1D4ED8', dot: '#3B82F6' },
-    { soft: '#F5F3FF', text: '#6D28D9', dot: '#8B5CF6' },
-    { soft: '#ECFDF5', text: '#047857', dot: '#10B981' },
-    { soft: '#FFF7ED', text: '#C2410C', dot: '#F97316' },
-    { soft: '#FDF2F8', text: '#BE185D', dot: '#EC4899' },
-    { soft: '#ECFEFF', text: '#0E7490', dot: '#06B6D4' },
+    { soft: 'var(--d3-blue-50)', text: 'var(--d3-blue-700)', dot: 'var(--d3-blue-500)' },
+    { soft: 'var(--d3-violet-50)', text: 'var(--d3-violet-700)', dot: 'var(--d3-violet-500)' },
+    { soft: 'var(--d3-emerald-50)', text: 'var(--d3-emerald-700)', dot: 'var(--d3-emerald-500)' },
+    { soft: 'var(--d3-orange-50)', text: 'var(--d3-orange-700)', dot: 'var(--d3-orange-500)' },
+    { soft: 'var(--d3-pink-50)', text: 'var(--d3-pink-700)', dot: 'var(--d3-pink-500)' },
+    { soft: 'var(--d3-cyan-50)', text: 'var(--d3-cyan-700)', dot: 'var(--d3-cyan-500)' },
   ];
 
   /** Summary over every loaded role (the API returns them all; paging is client-side). */
@@ -124,7 +124,7 @@ export class RolesComponent implements OnInit, OnDestroy {
 
   /** Stable colour per department, so the same department always reads the same. */
   deptTone(departmentId: string | null): { soft: string; text: string; dot: string } {
-    if (!departmentId) return { soft: '#F1F5F9', text: '#475569', dot: '#94A3B8' };
+    if (!departmentId) return { soft: 'var(--d3-slate-100)', text: 'var(--d3-slate-600)', dot: 'var(--d3-slate-400)' };
     let hash = 0;
     for (let i = 0; i < departmentId.length; i++) hash = (hash * 31 + departmentId.charCodeAt(i)) >>> 0;
     return this.deptTones[hash % this.deptTones.length];

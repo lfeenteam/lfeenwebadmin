@@ -28,6 +28,11 @@ export class ReviewLicenseComponent implements OnInit {
   @Input() readOnly = false;
   @Output() back = new EventEmitter<void>();
   @Output() approve = new EventEmitter<LicenseReviewResponse>();
+  /** Decision already on record for this section (shown when read-only). */
+  @Input() sectionStatus: 'pending' | 'accepted' | 'rejected' = 'pending';
+  /** Title of the section after this one; null on the last section. */
+  @Input() nextTitleKey: string | null = null;
+  @Output() next = new EventEmitter<void>();
 
   private buildingService = inject(BuildingReviewService);
   private toastr = inject(ToastrService);
@@ -79,6 +84,21 @@ export class ReviewLicenseComponent implements OnInit {
         this.toastr.error(this.translate.instant('d3.toast.errorOp'));
       }
     });
+  }
+
+  get currentDir(): 'rtl' | 'ltr' {
+    return this.translate.currentLang === 'en' ? 'ltr' : 'rtl';
+  }
+
+  /** Days left and how much of the licence period has passed (null without both dates). */
+  get validity(): { daysLeft: number; percent: number } | null {
+    const issue = this.license?.issueDate ? new Date(this.license.issueDate).getTime() : NaN;
+    const expiry = this.license?.expiryDate ? new Date(this.license.expiryDate).getTime() : NaN;
+    if (isNaN(issue) || isNaN(expiry) || expiry <= issue) return null;
+    const now = Date.now();
+    const daysLeft = Math.ceil((expiry - now) / 86_400_000);
+    const remaining = Math.min(1, Math.max(0, (expiry - now) / (expiry - issue)));
+    return { daysLeft, percent: daysLeft < 0 ? 100 : Math.max(3, Math.round(remaining * 100)) };
   }
 
   get isExpired(): boolean {

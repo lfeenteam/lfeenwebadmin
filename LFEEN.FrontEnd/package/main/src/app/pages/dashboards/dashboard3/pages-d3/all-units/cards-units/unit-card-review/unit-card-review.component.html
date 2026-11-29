@@ -5,55 +5,51 @@
   (click)="!isLockedDisplay && goToReview()">
 
   @if (viewMode === 'grid') {
-    <div class="unit-card__top">
-      <div class="unit-card__id">{{ unit.unitNumber }}</div>
-      <div class="unit-card__status" [ngClass]="'unit-card__status--' + badgeConfig.mod">
-        <span class="status-text">{{ badgeConfig.labelKey | translate }}</span>
+    <div class="uc" [class.is-wide]="wide" [class.is-locked]="isLockedDisplay" [class.is-clickable]="!isLockedDisplay"
+      [style.animation-delay.ms]="index * 60">
+      <div class="uc-top">
+        <span class="uc-no">{{ unit.unitNumber }}</span>
+        <div class="uc-title">
+          <h3 [title]="unit.title" dir="auto">{{ unit.title }}</h3>
+          <small>{{ unit.floor }} · {{ unit.capacity }}</small>
+        </div>
+        <span class="uc-pill" [ngClass]="'is-' + tone">{{ badgeConfig.labelKey | translate }}</span>
       </div>
-    </div>
 
-    <div class="unit-card__body">
-      <h3 class="unit-card__title">{{ unit.title }}</h3>
-      <p class="unit-card__details">{{ unit.floor }} · {{ unit.capacity }}</p>
+      @if (!isLockedDisplay) {
+        <div class="uc-facts">
+          <span><i-tabler name="stairs" class="icon-14"></i-tabler><span class="uc-fact__text">{{ unit.floor }}</span></span>
+          <span><i-tabler name="users" class="icon-14"></i-tabler><span class="uc-fact__text">{{ unit.capacity }}</span></span>
+          <span [title]="'d3.allUnits.unitCard.type' | translate">
+            <app-catalog-icon class="inline" [iconUrl]="unit.typeIconUrl" [iconKey]="unit.typeIconKey" [size]="14"></app-catalog-icon>
+            <span class="uc-fact__text">{{ unit.type }}</span>
+          </span>
+        </div>
 
-      <div class="unit-card__info-container" *ngIf="!isLockedDisplay">
-        <div class="info-row">
-          <div class="info-right">
-            <i-tabler name="info-circle" class="info-icon"></i-tabler>
-            <span class="info-label">{{ 'd3.allUnits.unitCard.type' | translate }}</span>
-          </div>
-          <span class="info-value"><app-catalog-icon class="inline" [iconUrl]="unit.typeIconUrl" [iconKey]="unit.typeIconKey" [size]="16"></app-catalog-icon>{{ unit.type }}</span>
-        </div>
-        <div class="info-row info-row--desc">
-          <div class="info-right">
-            <i-tabler name="layout-list" class="info-icon"></i-tabler>
-            <span class="info-label">{{ 'd3.allUnits.unitCard.description' | translate }}</span>
-          </div>
-          <span class="info-value info-value--clamp">{{ unit.description || '—' }}</span>
-        </div>
-        <div class="info-row" *ngIf="unit.servicesPricingType">
-          <div class="info-right">
-            <i-tabler name="settings" class="info-icon"></i-tabler>
-            <span class="info-label">{{ 'd3.allUnits.unitCard.servicesPricing' | translate }}</span>
-          </div>
-          <span class="info-value service-type" [class.service-type--free]="isFreeServices">{{ servicesPricingKey | translate }}</span>
-        </div>
-      </div>
-    </div>
+        <p class="uc-desc" [title]="unit.description || ''">{{ unit.description || '—' }}</p>
 
-    <div class="unit-card__footer">
-      @if (unit.canBan) {
-        <app-ban-listing-button
-          kind="unit"
-          [listingId]="unit.id"
-          [listingName]="unit.title"
-          (changed)="onBanChanged()" />
+        @if (unit.servicesPricingType) {
+          <div class="uc-extra">
+            <span>{{ 'd3.allUnits.unitCard.servicesPricing' | translate }}</span>
+            <b [class.is-free]="isFreeServices">{{ servicesPricingKey | translate }}</b>
+          </div>
+        }
       }
-      <button type="button" class="footer-btn arrow-btn" *ngIf="!isLockedDisplay" [attr.aria-label]="'d3.unitReview.title' | translate">
-        <i-tabler [name]="currentDir === 'rtl' ? 'arrow-left' : 'arrow-right'"></i-tabler>
-      </button>
-      <div class="stopped-lock" *ngIf="isLockedDisplay">
-        <i-tabler name="lock"></i-tabler>
+
+      <div class="uc-foot">
+        @if (isLockedDisplay) {
+          <span class="uc-locked"><i-tabler name="lock" class="icon-14"></i-tabler>{{ badgeConfig.labelKey | translate }}</span>
+        } @else {
+          <button class="uc-view" type="button" (click)="$event.stopPropagation(); goToReview()">
+            {{ 'd3.allUnits.layout.reviewUnit' | translate }}
+            <i-tabler [name]="currentDir === 'rtl' ? 'arrow-left' : 'arrow-right'" class="icon-16"></i-tabler>
+          </button>
+        }
+        @if (unit.canBan) {
+          <span (click)="$event.stopPropagation()">
+            <app-ban-listing-button kind="unit" [listingId]="unit.id" [listingName]="unit.title" (changed)="onBanChanged()" />
+          </span>
+        }
       </div>
     </div>
   }

@@ -6,9 +6,9 @@
   margin: 0;
   font-size: 13px;
   font-weight: 600;
-  color: #45556C;
+  color: var(--d3-slate-600);
 
-  strong { color: #111110; font-weight: 800; }
+  strong { color: var(--d3-ink-900); font-weight: 800; }
 }
 
 input[type='number'] {

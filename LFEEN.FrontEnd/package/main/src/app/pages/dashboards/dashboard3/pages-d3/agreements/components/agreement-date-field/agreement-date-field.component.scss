@@ -7,46 +7,46 @@
   width: 100%;
   height: 52px;
   padding: 0 16px;
-  border: 1px solid #e5e7eb;
+  border: 1px solid var(--d3-gray-200);
   border-radius: 12px;
-  background: #fff;
-  color: #111;
+  background: var(--d3-ink-0);
+  color: var(--d3-ink-900);
   font: 600 14px 'Cairo', sans-serif;
   text-align: start;
   cursor: pointer;
   box-sizing: border-box;
 
-  &:focus-visible { outline: 2px solid #111; outline-offset: 2px; }
-  &.is-invalid { border-color: #d70a0a; }
-  &.is-disabled { background: #ececec; border-color: #ececec; cursor: default; }
+  &:focus-visible { outline: 2px solid var(--d3-ink-900); outline-offset: 2px; }
+  &.is-invalid { border-color: var(--d3-red-600); }
+  &.is-disabled { background: var(--d3-ink-150); border-color: var(--d3-ink-150); cursor: default; }
 }
 
-.adf-icon { width: 18px; height: 18px; color: #6b7280; flex-shrink: 0; }
+.adf-icon { width: 18px; height: 18px; color: var(--d3-gray-500); flex-shrink: 0; }
 .adf-text { flex: 1; }
-.adf-muted { color: #6b7280; font-weight: 500; }
+.adf-muted { color: var(--d3-gray-500); font-weight: 500; }
 
 .adf-clear {
   display: inline-flex;
   padding: 4px;
   border-radius: 8px;
-  color: #6b7280;
+  color: var(--d3-gray-500);
   i-tabler { width: 16px; height: 16px; }
-  &:hover { background: #f3f4f6; color: #111; }
+  &:hover { background: var(--d3-gray-100); color: var(--d3-ink-900); }
 }
 
 .adf-calendar {
   margin-top: 12px;
   padding: 8px;
-  border: 1px solid #e5e7eb;
+  border: 1px solid var(--d3-gray-200);
   border-radius: 16px;
-  background: #fff;
+  background: var(--d3-ink-0);
 
   ::ng-deep {
     .mat-calendar-body-selected {
-      background: #000 !important;
-      color: #fff !important;
+      background: var(--d3-ink-950) !important;
+      color: var(--d3-ink-0) !important;
     }
     .mat-calendar-body-cell-content { font-family: 'Cairo', sans-serif; border-radius: 10px !important; }
-    .mat-calendar-body-today:not(.mat-calendar-body-selected) { border-color: #9ca3af; }
+    .mat-calendar-body-today:not(.mat-calendar-body-selected) { border-color: var(--d3-gray-400); }
   }
 }

@@ -16,6 +16,7 @@ import {
 } from '../../interfaces/subscription.model';
 import { resolveSubscriptionError } from '../../interfaces/subscription-error.util';
 import { appLocale } from 'src/app/utils/locale-format.util';
+import { NumericInputDirective } from '../../../../directives/numeric-input.directive';
 
 export interface CreateDiscountCodeDialogData {
   services: SubscriptionCatalogItem[];
@@ -34,7 +35,7 @@ const GENERATED_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 @Component({
   selector: 'app-create-discount-code-dialog',
   standalone: true,
-  imports: [CommonModule, FormsModule, MaterialModule, TranslateModule, TablerIconsModule, SingleDateCalendarComponent],
+  imports: [CommonModule, FormsModule, MaterialModule, TranslateModule, TablerIconsModule, SingleDateCalendarComponent, NumericInputDirective],
   templateUrl: './create-discount-code-dialog.component.html',
   styleUrl: './create-discount-code-dialog.component.scss'
 })

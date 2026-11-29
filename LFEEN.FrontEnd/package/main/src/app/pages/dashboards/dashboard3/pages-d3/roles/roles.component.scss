@@ -1,12 +1,12 @@
 // Roles page. Layout and tiles use Tailwind (tw-, project config) in the template;
 // this file covers interactive states and the edit/delete menu.
 
-$ink: #111827;
-$body: #475569;
-$muted: #64748B;
-$faint: #94A3B8;
-$line: #EEF2F7;
-$line-strong: #E5E9F0;
+$ink: var(--d3-gray-900);
+$body: var(--d3-slate-600);
+$muted: var(--d3-slate-500);
+$faint: var(--d3-slate-400);
+$line: var(--d3-slate-100);
+$line-strong: var(--d3-slate-200);
 $ease: cubic-bezier(0.22, 1, 0.36, 1);
 
 :host {
@@ -24,7 +24,7 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
   flex-shrink: 0;
   background: var(--tone-soft);
   color: var(--tone);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 6px 14px -10px var(--tone-shadow);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--d3-ink-0) 90%, transparent), 0 6px 14px -10px var(--tone-shadow);
 }
 
 .rp-primary {
@@ -36,7 +36,7 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
   border: 0;
   border-radius: 12px;
   background: $ink;
-  color: #fff;
+  color: var(--d3-ink-0);
   font-family: inherit;
   font-size: 14px;
   font-weight: 700;
@@ -45,7 +45,7 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
   transition: transform 0.26s $ease, background-color 0.26s ease, box-shadow 0.26s ease;
 
   &:hover {
-    background: #000;
+    background: var(--d3-ink-950);
     transform: translateY(-1px);
     box-shadow: 0 14px 22px -12px rgba(17, 24, 39, 0.9);
   }
@@ -66,7 +66,7 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
   padding: 16px;
   border: 1px solid $line;
   border-radius: 14px;
-  background: #fff;
+  background: var(--d3-ink-0);
   transition: box-shadow 0.26s ease, transform 0.26s $ease;
 
   @media (hover: hover) and (pointer: fine) {
@@ -87,12 +87,12 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
   padding: 0 12px;
   border: 1px solid $line-strong;
   border-radius: 12px;
-  background: #F8FAFC;
+  background: var(--d3-slate-50);
   transition: border-color 0.26s ease, background-color 0.26s ease, box-shadow 0.26s ease;
 
   &:focus-within {
     border-color: $ink;
-    background: #fff;
+    background: var(--d3-ink-0);
     box-shadow: 0 0 0 4px rgba(17, 24, 39, 0.06);
   }
 
@@ -120,7 +120,7 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
   padding: 0 12px;
   border: 1px solid $line-strong;
   border-radius: 10px;
-  background: #fff;
+  background: var(--d3-ink-0);
   color: $body;
   font-family: inherit;
   font-size: 13px;
@@ -129,12 +129,12 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
   cursor: pointer;
   transition: background-color 0.26s ease, color 0.26s ease, border-color 0.26s ease;
 
-  &:hover { background: #F8FAFC; }
+  &:hover { background: var(--d3-slate-50); }
 
   &.is-on {
     border-color: $ink;
     background: $ink;
-    color: #fff;
+    color: var(--d3-ink-0);
   }
 
   &:focus-visible { outline: 2px solid $ink; outline-offset: 2px; }
@@ -143,15 +143,15 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
 .rp-chip-count {
   padding: 0 6px;
   border-radius: 999px;
-  background: #F1F5F9;
+  background: var(--d3-slate-100);
   color: $body;
   font-size: 11px;
   font-weight: 800;
   line-height: 18px;
 
   .is-on & {
-    background: rgba(255, 255, 255, 0.18);
-    color: #fff;
+    background: color-mix(in srgb, var(--d3-ink-0) 18%, transparent);
+    color: var(--d3-ink-0);
   }
 }
 
@@ -166,7 +166,7 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
   min-width: 220px !important;
   max-height: 320px !important;
   padding: 6px !important;
-  border: 1px solid #E5E9F0 !important;
+  border: 1px solid var(--d3-slate-200) !important;
   border-radius: 14px !important;
   box-shadow: 0 16px 32px -12px rgba(15, 23, 42, 0.25) !important;
 
@@ -197,7 +197,7 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
   th {
     height: 40px;
     padding: 0 16px;
-    background: #F8FAFC;
+    background: var(--d3-slate-50);
     border-bottom: 1px solid $line;
     color: $muted;
     font-size: 12px;
@@ -208,7 +208,7 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
 
   td {
     padding: 16px;
-    border-bottom: 1px solid #F1F5F9;
+    border-bottom: 1px solid var(--d3-slate-100);
     vertical-align: middle;
   }
 
@@ -222,7 +222,7 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
 .rp-row {
   transition: background-color 0.26s ease;
 
-  &:hover { background: #FAFBFC; }
+  &:hover { background: var(--d3-gray-50); }
 }
 
 // "Permissions" button: outline, fills ink on hover
@@ -234,7 +234,7 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
   padding: 0 12px;
   border: 1px solid $line-strong;
   border-radius: 10px;
-  background: #fff;
+  background: var(--d3-ink-0);
   color: $ink;
   font-family: inherit;
   font-size: 13px;
@@ -246,7 +246,7 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
   &:hover {
     border-color: $ink;
     background: $ink;
-    color: #fff;
+    color: var(--d3-ink-0);
   }
 
   &:focus-visible { outline: 2px solid $ink; outline-offset: 2px; }
@@ -266,7 +266,7 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
 
   &:hover,
   &[aria-expanded='true'] {
-    background: #F1F5F9;
+    background: var(--d3-slate-100);
     color: $ink;
   }
 
@@ -281,7 +281,7 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
   place-items: center;
   border: 1px solid $line-strong;
   border-radius: 8px;
-  background: #fff;
+  background: var(--d3-ink-0);
   color: $body;
   font-family: inherit;
   font-size: 12px;
@@ -289,13 +289,13 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
   cursor: pointer;
   transition: background-color 0.2s ease;
 
-  &:hover:not(:disabled):not(.is-on) { background: #F8FAFC; }
+  &:hover:not(:disabled):not(.is-on) { background: var(--d3-slate-50); }
   &:disabled { opacity: 0.4; cursor: not-allowed; }
 
   &.is-on {
     border-color: $ink;
     background: $ink;
-    color: #fff;
+    color: var(--d3-ink-0);
   }
 }
 
@@ -328,7 +328,7 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
   .role-row-menu {
     border-radius: 16px !important;
     box-shadow: 0 4px 24px rgba(0, 0, 0, 0.10) !important;
-    border: 1px solid #E8E8E4 !important;
+    border: 1px solid var(--d3-ink-200) !important;
     min-width: 130px !important;
     padding: 6px !important;
     font-family: 'Cairo', sans-serif !important;
@@ -340,7 +340,7 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
       border-radius: 10px;
       height: 40px;
       min-height: 40px;
-      color: #111110;
+      color: var(--d3-ink-900);
 
       // mat-menu-item wraps projected content in its own inline <span>, so the
       // icon + label need their own explicit flex row to sit side by side
@@ -360,17 +360,28 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
       }
 
       &.delete-item {
-        color: #e53935;
+        color: var(--d3-red-500);
 
         .delete-icon {
-          color: #e53935;
-          ::ng-deep svg { stroke: #e53935; }
+          color: var(--d3-red-500);
+          ::ng-deep svg { stroke: var(--d3-red-500); }
         }
       }
 
       &:hover {
-        background-color: #F7F7F5;
+        background-color: var(--d3-ink-50);
       }
     }
   }
+}
+
+// Icon size classes (icon-12…icon-24) also force a line-height taller than the icon
+// (e.g. 26px for 18px), which drops the glyph below the centre of its button.
+// Centre every sized icon on this page instead.
+i-tabler[class*='icon-'] {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1 !important;
+  vertical-align: middle;
 }

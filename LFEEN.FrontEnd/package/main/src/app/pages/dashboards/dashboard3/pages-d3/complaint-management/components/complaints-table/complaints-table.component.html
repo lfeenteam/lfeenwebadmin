@@ -88,7 +88,7 @@
               {{ c.clientInitials }}
             </div>
             <div class="client-info">
-              <span class="client-name">{{ displayClientName(c) }}</span>
+              <span class="client-name" dir="auto" [title]="displayClientName(c)">{{ displayClientName(c) }}</span>
             </div>
           </div>
 
@@ -139,7 +139,7 @@
             </div>
             <div class="client-info">
               <span class="client-name-row">
-                <span class="client-name">{{ displayClientName(c) }}</span>
+                <span class="client-name" dir="auto" [title]="displayClientName(c)">{{ displayClientName(c) }}</span>
                 @if (c.isFromWorker) {
                   <span class="worker-badge">{{ c.sourceName || ('d3.complaints.hostFilters.source.worker' | translate) }}</span>
                 }
@@ -150,9 +150,9 @@
 
           <div class="col-subject">{{ displaySubject(c) }}</div>
 
-          <div class="col-property">{{ displayPropertyName(c) }}</div>
+          <div class="col-property" dir="auto" [title]="displayPropertyName(c)">{{ displayPropertyName(c) }}</div>
 
-          <div class="col-department">{{ displayDepartmentName(c) }}</div>
+          <div class="col-department" dir="auto" [title]="displayDepartmentName(c)">{{ displayDepartmentName(c) }}</div>
 
           <div class="col-status">
             <span class="status-badge" [class]="'status-' + c.status">
@@ -200,7 +200,7 @@
               {{ c.clientInitials }}
             </div>
             <div class="client-info">
-              <span class="client-name">{{ displayClientName(c) }}</span>
+              <span class="client-name" dir="auto" [title]="displayClientName(c)">{{ displayClientName(c) }}</span>
               <span class="client-code">{{ c.clientCode }}</span>
             </div>
           </div>
