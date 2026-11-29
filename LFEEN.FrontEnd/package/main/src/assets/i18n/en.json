@@ -3598,6 +3598,7 @@
         "sectionsTitle": "Section review",
         "remaining": "{{count}} of {{total}} left to review",
         "allReviewed": "All sections reviewed",
+        "infoOnly": "View only",
         "startHere": "Start here",
         "next": "Next",
         "startReview": "Start review",

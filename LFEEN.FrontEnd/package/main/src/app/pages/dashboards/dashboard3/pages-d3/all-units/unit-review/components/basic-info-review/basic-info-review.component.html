@@ -8,274 +8,222 @@
     <app-unit-load-state [state]="loadState" (retry)="loadData()"></app-unit-load-state>
   } @else {
 
-  <section class="unit-hero">
-    <div class="unit-title-block">
-      <h2>{{ unitTitle }}</h2>
-      <p>{{ unitLocation }}</p>
-    </div>
+  <app-unit-review-stepper current="basicInfo"></app-unit-review-stepper>
 
-    <div class="unit-stats-row">
-      <div class="unit-stat-chip">
-        <span>{{ 'd3.unitReview.unitInfo.unitNumberLabel' | translate }}</span>
-        <strong>{{ unitNumber }}</strong>
+  <div class="tw-flex tw-flex-col tw-gap-4 tw-font-cairo">
+
+  <!-- ===== Key numbers ===== -->
+  <section class="tw-grid tw-grid-cols-2 tw-gap-2.5 sm:tw-grid-cols-3 xl:tw-grid-cols-6">
+    @for (s of [
+      { icon: 'hash', key: 'd3.unitReview.unitInfo.unitNumberLabel', value: unitNumber },
+      { icon: 'stairs', key: 'd3.unitReview.basicInfoView.stats.floor', value: unitFloor },
+      { icon: 'ruler-measure', key: 'd3.unitReview.basicInfoView.stats.area', value: unitArea },
+      { icon: 'users', key: 'd3.unitReview.basicInfoView.stats.adults', value: adultCapacity },
+      { icon: 'mood-kid', key: 'd3.unitReview.basicInfoView.stats.children', value: '' + childrenCapacity }
+    ]; track s.key; let i = $index) {
+      <div class="bi-stat tw-animate-rise" [style.animation-delay.ms]="60 + i * 50">
+        <span class="bi-stat__ic"><i-tabler [name]="s.icon" class="icon-18"></i-tabler></span>
+        <div class="tw-min-w-0">
+          <small>{{ s.key | translate }}</small>
+          <b>{{ s.value || '—' }}</b>
+        </div>
       </div>
-      <div class="unit-stat-chip">
-        <span>{{ 'd3.unitReview.basicInfoView.stats.type' | translate }}</span>
-        <strong class="stat-with-icon">
-          <app-catalog-icon [iconUrl]="unitTypeIconUrl" [iconKey]="unitTypeIconKey" [size]="16"></app-catalog-icon>
-          {{ unitType }}
-        </strong>
-      </div>
-      <div class="unit-stat-chip">
-        <span>{{ 'd3.unitReview.basicInfoView.stats.floor' | translate }}</span>
-        <strong>{{ unitFloor }}</strong>
-      </div>
-      <div class="unit-stat-chip">
-        <span>{{ 'd3.unitReview.basicInfoView.stats.area' | translate }}</span>
-        <strong>{{ unitArea }}</strong>
-      </div>
-      <div class="unit-stat-chip">
-        <span>{{ 'd3.unitReview.basicInfoView.stats.adults' | translate }}</span>
-        <strong>{{ adultCapacity }}</strong>
-      </div>
-      <div class="unit-stat-chip">
-        <span>{{ 'd3.unitReview.basicInfoView.stats.children' | translate }}</span>
-        <strong>{{ childrenCapacity }}</strong>
-      </div>
-      <div class="unit-stat-chip">
-        <span>{{ 'd3.unitReview.basicInfoView.stats.maxChildAge' | translate }}</span>
+    }
+    <div class="bi-stat tw-animate-rise" [class.is-flag]="!childrenAllowed" style="animation-delay: 310ms">
+      <span class="bi-stat__ic"><i-tabler name="baby-carriage" class="icon-18"></i-tabler></span>
+      <div class="tw-min-w-0">
+        <small>{{ 'd3.unitReview.basicInfoView.stats.maxChildAge' | translate }}</small>
         @if (childrenAllowed && maxChildAge != null) {
-          <strong>{{ 'd3.unitReview.basicInfoView.stats.maxChildAgeValue' | translate: { age: maxChildAge } }}</strong>
+          <b>{{ 'd3.unitReview.basicInfoView.stats.maxChildAgeValue' | translate: { age: maxChildAge } }}</b>
         } @else if (childrenAllowed) {
-          <strong>{{ 'd3.unitReview.basicInfoView.stats.maxChildAgeNotSet' | translate }}</strong>
+          <b>{{ 'd3.unitReview.basicInfoView.stats.maxChildAgeNotSet' | translate }}</b>
         } @else {
-          <strong>{{ 'd3.unitReview.basicInfoView.stats.childrenNotAllowed' | translate }}</strong>
+          <b>{{ 'd3.unitReview.basicInfoView.stats.childrenNotAllowed' | translate }}</b>
         }
       </div>
     </div>
   </section>
 
+  <div class="tw-grid tw-items-start tw-gap-4 xl:tw-grid-cols-[minmax(0,1fr)_340px]">
 
-  @if (unitDescription) {
-    <section class="description-card">
-      <header class="room-header">
-        <span class="room-icon">
-          <i-tabler name="file-text"></i-tabler>
-        </span>
-        <div>
-          <h3>{{ 'd3.unitReview.basicInfoView.descriptionTitle' | translate }}</h3>
-          <p>{{ 'd3.unitReview.basicInfoView.descriptionHint' | translate }}</p>
+    <!-- ===== Content ===== -->
+    <div class="tw-flex tw-min-w-0 tw-flex-col tw-gap-4">
+
+      <!-- Type + description -->
+      <section class="bi-card tw-animate-rise" style="animation-delay: 120ms">
+        <div class="bi-head">
+          <span class="bi-head__ic"><app-catalog-icon [iconUrl]="unitTypeIconUrl" [iconKey]="unitTypeIconKey" [size]="20"></app-catalog-icon></span>
+          <div class="tw-min-w-0 tw-flex-1">
+            <h3 class="bi-head__title" dir="auto">{{ unitTitle }}</h3>
+            <small class="tw-text-xs tw-text-[var(--d3-ink-500)]">{{ unitType }} · {{ unitLocation }}</small>
+          </div>
         </div>
-      </header>
-      <p class="description-text">{{ unitDescription }}</p>
-    </section>
-  }
+        @if (unitDescription) {
+          <p class="bi-desc" dir="auto">{{ unitDescription }}</p>
+          <p class="bi-note"><i-tabler name="info-circle" class="icon-14"></i-tabler>{{ 'd3.unitReview.basicInfoView.descriptionHint' | translate }}</p>
+        }
+      </section>
 
-  <section class="section-title-row">
-    <h2>{{ 'd3.unitReview.basicInfoView.heading' | translate }}</h2>
-  </section>
+      <!-- Rooms and contents -->
+      <section class="bi-card tw-animate-rise" style="animation-delay: 180ms">
+        <div class="bi-head">
+          <span class="bi-head__ic"><i-tabler name="sofa" class="icon-18"></i-tabler></span>
+          <h3 class="bi-head__title tw-flex-1">{{ 'd3.unitReview.basicInfoView.heading' | translate }}</h3>
+          @if (hasRoomsData) {
+            <span class="bi-count">{{ dynamicRooms.length }}</span>
+          }
+        </div>
 
-  @if (!hasRoomsData) {
-    <app-review-empty-state
-      icon="home-off"
-      titleKey="d3.unitReview.basicInfoView.emptyTitle"
-      descKey="d3.unitReview.basicInfoView.emptyDescription">
-    </app-review-empty-state>
-  }
-
-  @if (hasRoomsData) {
-  <div class="rooms-list">
-    @for (room of dynamicRooms; track $index) {
-      <article class="room-card" [class.room-card--closed]="!room.isOpen">
-        <button class="room-toggle" type="button" (click)="toggleRoom(room)">
-          <i-tabler [name]="room.isOpen ? 'chevron-up' : 'chevron-down'"></i-tabler>
-        </button>
-
-        <div class="room-content">
-          <header class="room-header">
-            <span class="room-icon">
-              <app-catalog-icon [iconUrl]="room.iconUrl" [iconKey]="room.iconKey" [fallback]="room.icon" [size]="21"></app-catalog-icon>
-            </span>
-            <div>
-              <h3>
-                {{ room.title }}
-                @for (bed of room.beds; track $index) {
-                  <span class="room-badge"><app-catalog-icon class="inline" [iconUrl]="bed.iconUrl" [iconKey]="bed.iconKey" [size]="12"></app-catalog-icon>{{ bed.label }}</span>
-                }
-              </h3>
-              @if (room.desc) {
-                <p>{{ room.desc }}</p>
-              }
-            </div>
-          </header>
-
-          @if (room.isOpen) {
-            <div class="room-body">
-              @if (room.amenities.length > 0) {
-                <div class="detail-group">
-                  <span class="group-label">{{ 'd3.unitReview.basicInfoView.contentsLabel' | translate }}</span>
-                  <div class="amenity-chips">
-                    @for (item of room.amenities; track item.label) {
-                      <span class="amenity-chip" [class.amenity-chip--highlighted]="item.highlighted">
-                        <app-catalog-icon [iconUrl]="item.iconUrl" [iconKey]="item.iconKey" [fallback]="item.icon"></app-catalog-icon>
-                        {{ item.label }}
-                        @if (item.highlighted) {
-                          <span class="highlight-badge">
-                            <i-tabler name="check"></i-tabler>
-                            {{ 'd3.unitReview.basicInfoView.highlightedInDescription' | translate }}
+        @if (!hasRoomsData) {
+          <app-review-empty-state
+            icon="home-off"
+            titleKey="d3.unitReview.basicInfoView.emptyTitle"
+            descKey="d3.unitReview.basicInfoView.emptyDescription">
+          </app-review-empty-state>
+        } @else {
+          <div class="tw-grid tw-grid-cols-[repeat(auto-fill,minmax(300px,1fr))] tw-gap-3">
+            @for (room of dynamicRooms; track $index; let i = $index) {
+              <article class="bi-room tw-animate-rise" [style.animation-delay.ms]="220 + i * 70">
+                <header class="bi-room__head">
+                  <span class="bi-room__ic">
+                    <app-catalog-icon [iconUrl]="room.iconUrl" [iconKey]="room.iconKey" [fallback]="room.icon" [size]="20"></app-catalog-icon>
+                  </span>
+                  <div class="tw-min-w-0 tw-flex-1">
+                    <b dir="auto">{{ room.title }}</b>
+                    @if (room.desc) { <small dir="auto">{{ room.desc }}</small> }
+                  </div>
+                </header>
+                <div class="bi-room__body">
+                  @if (room.beds.length) {
+                    <div class="bi-chips">
+                      @for (bed of room.beds; track $index) {
+                        <span class="bi-chip is-ink"><app-catalog-icon class="inline" [iconUrl]="bed.iconUrl" [iconKey]="bed.iconKey" [size]="13"></app-catalog-icon>{{ bed.label }}</span>
+                      }
+                    </div>
+                  }
+                  @if (room.amenities.length) {
+                    <small class="bi-group">{{ 'd3.unitReview.basicInfoView.contentsLabel' | translate }}</small>
+                    <div class="bi-chips">
+                      @for (item of room.amenities; track item.label) {
+                        <span class="bi-chip" [class.is-star]="item.highlighted" [title]="item.highlighted ? ('d3.unitReview.basicInfoView.highlightedInDescription' | translate) : ''">
+                          <app-catalog-icon [iconUrl]="item.iconUrl" [iconKey]="item.iconKey" [fallback]="item.icon" [size]="14"></app-catalog-icon>
+                          {{ item.label }}
+                          @if (item.highlighted) { <i-tabler name="star" class="icon-12"></i-tabler> }
+                        </span>
+                      }
+                    </div>
+                  }
+                  @if (room.services.length) {
+                    <small class="bi-group">{{ 'd3.unitReview.basicInfoView.servicesLabel' | translate }}</small>
+                    <div class="bi-chips">
+                      @for (item of room.services; track item.label) {
+                        <span class="bi-chip"><app-catalog-icon [iconUrl]="item.iconUrl" [iconKey]="item.iconKey" [fallback]="item.icon" [size]="14"></app-catalog-icon>{{ item.label }}</span>
+                      }
+                    </div>
+                  }
+                  @for (sub of room.subAreas ?? []; track sub.label) {
+                    <div class="bi-sub">
+                      <small class="bi-group">
+                        {{ 'd3.unitReview.basicInfoView.privateFacilitiesLabel' | translate }}:
+                        <b><app-catalog-icon class="inline" [iconUrl]="sub.iconUrl" [iconKey]="sub.iconKey" [size]="13"></app-catalog-icon>{{ sub.label }}</b>
+                      </small>
+                      <div class="bi-chips">
+                        @for (item of sub.amenities; track item.label) {
+                          <span class="bi-chip" [class.is-star]="item.highlighted">
+                            <app-catalog-icon [iconUrl]="item.iconUrl" [iconKey]="item.iconKey" [fallback]="item.icon" [size]="14"></app-catalog-icon>
+                            {{ item.label }}
+                            @if (item.highlighted) { <i-tabler name="star" class="icon-12"></i-tabler> }
                           </span>
                         }
-                      </span>
-                    }
-                  </div>
-                </div>
-              }
-
-              @if (room.services.length > 0) {
-                <div class="detail-group">
-                  <span class="group-label">{{ 'd3.unitReview.basicInfoView.servicesLabel' | translate }}</span>
-                  <div class="amenity-chips">
-                    @for (item of room.services; track item.label) {
-                      <span class="amenity-chip">
-                        <app-catalog-icon [iconUrl]="item.iconUrl" [iconKey]="item.iconKey" [fallback]="item.icon"></app-catalog-icon>
-                        {{ item.label }}
-                      </span>
-                    }
-                  </div>
-                </div>
-              }
-
-              @for (sub of room.subAreas ?? []; track sub.label) {
-                <div class="private-title">
-                  <span>{{ 'd3.unitReview.basicInfoView.privateFacilitiesLabel' | translate }}</span>
-                  <strong class="stat-with-icon">
-                    <app-catalog-icon [iconUrl]="sub.iconUrl" [iconKey]="sub.iconKey" [size]="16"></app-catalog-icon>
-                    {{ sub.label }}
-                  </strong>
-                </div>
-
-                @if (sub.amenities.length > 0) {
-                  <div class="detail-group detail-group--inline">
-                    <span class="group-label">{{ 'd3.unitReview.basicInfoView.contentsLabel' | translate }}</span>
-                    <div class="amenity-chips amenity-chips--compact">
-                      @for (item of sub.amenities; track item.label) {
-                        <span class="plain-feature">
-                          <app-catalog-icon [iconUrl]="item.iconUrl" [iconKey]="item.iconKey" [fallback]="item.icon"></app-catalog-icon>
-                          {{ item.label }}
-                          @if (item.highlighted) {
-                            <span class="highlight-badge">
-                              <i-tabler name="check"></i-tabler>
-                              {{ 'd3.unitReview.basicInfoView.highlightedInDescription' | translate }}
-                            </span>
-                          }
-                        </span>
-                      }
+                        @for (item of sub.services; track item.label) {
+                          <span class="bi-chip"><app-catalog-icon [iconUrl]="item.iconUrl" [iconKey]="item.iconKey" [fallback]="item.icon" [size]="14"></app-catalog-icon>{{ item.label }}</span>
+                        }
+                      </div>
                     </div>
-                  </div>
-                }
+                  }
+                </div>
+              </article>
+            }
+          </div>
+        }
+      </section>
 
-                @if (sub.services.length > 0) {
-                  <div class="detail-group detail-group--inline">
-                    <span class="group-label">{{ 'd3.unitReview.basicInfoView.servicesLabel' | translate }}</span>
-                    <div class="amenity-chips amenity-chips--compact">
-                      @for (item of sub.services; track item.label) {
-                        <span class="plain-feature">
-                          <app-catalog-icon [iconUrl]="item.iconUrl" [iconKey]="item.iconKey" [fallback]="item.icon"></app-catalog-icon>
-                          {{ item.label }}
-                        </span>
-                      }
-                    </div>
-                  </div>
+      <!-- Whole-unit facilities and services -->
+      @if (unitFacilities.length > 0 || unitServices.length > 0) {
+        <section class="bi-card tw-animate-rise" style="animation-delay: 240ms">
+          <div class="bi-head">
+            <span class="bi-head__ic"><i-tabler name="shield-check" class="icon-18"></i-tabler></span>
+            <div class="tw-min-w-0 tw-flex-1">
+              <h3 class="bi-head__title">{{ 'd3.unitReview.basicInfoView.facilitiesSummary.title' | translate }}</h3>
+              <small class="tw-text-xs tw-text-[var(--d3-ink-500)]">{{ 'd3.unitReview.basicInfoView.facilitiesSummary.desc' | translate }}</small>
+            </div>
+          </div>
+          @if (unitFacilities.length > 0) {
+            <small class="bi-group">{{ 'd3.unitReview.basicInfoView.contentsLabel' | translate }}</small>
+            <div class="bi-chips tw-mb-3">
+              @for (facility of unitData!.facilities; track facility.facilityId) {
+                <span class="bi-chip" [class.is-star]="facility.isHighlightedInDescription === true">
+                  <app-catalog-icon [iconUrl]="facility.iconUrl" [iconKey]="facility.iconKey" [fallback]="getFacilityIcon(facility.facilityTypeName)" [size]="14"></app-catalog-icon>
+                  {{ facility.facilityTypeName }}
+                  @if (facility.isHighlightedInDescription === true) { <i-tabler name="star" class="icon-12"></i-tabler> }
+                </span>
+                @if (facility === wifiFacility) {
+                  <span class="bi-chip"><i-tabler name="wifi" class="icon-14"></i-tabler>{{ 'd3.unitReview.servicesView.wifi.networkTitle' | translate }}: <b dir="ltr">{{ facility.wifiSsid || '—' }}</b></span>
+                  <span class="bi-chip"><i-tabler name="key" class="icon-14"></i-tabler>{{ 'd3.unitReview.servicesView.wifi.passwordTitle' | translate }}: <b dir="ltr">{{ facility.wifiPassword || '—' }}</b></span>
                 }
               }
             </div>
           }
-        </div>
-      </article>
-    }
-
-    <article class="summary-card">
-      <header class="room-header">
-        <span class="room-icon">
-          <i-tabler name="shield-check"></i-tabler>
-        </span>
-        <div>
-          <h3>{{ 'd3.unitReview.basicInfoView.facilitiesSummary.title' | translate }}</h3>
-          <p>{{ 'd3.unitReview.basicInfoView.facilitiesSummary.desc' | translate }}</p>
-        </div>
-      </header>
-
-      @if (unitFacilities.length > 0) {
-        <div class="detail-group">
-          <span class="group-label">{{ 'd3.unitReview.basicInfoView.contentsLabel' | translate }}</span>
-          <div class="amenity-chips">
-            @for (facility of unitData!.facilities; track facility.facilityId) {
-              <span class="amenity-chip" [class.amenity-chip--highlighted]="facility.isHighlightedInDescription === true">
-                <app-catalog-icon [iconUrl]="facility.iconUrl" [iconKey]="facility.iconKey" [fallback]="getFacilityIcon(facility.facilityTypeName)"></app-catalog-icon>
-                {{ facility.facilityTypeName }}
-                @if (facility.isHighlightedInDescription === true) {
-                  <span class="highlight-badge">
-                    <i-tabler name="check"></i-tabler>
-                    {{ 'd3.unitReview.basicInfoView.highlightedInDescription' | translate }}
-                  </span>
-                }
-              </span>
-              @if (facility === wifiFacility) {
-                <span class="amenity-chip">
-                  <i-tabler name="wifi"></i-tabler>
-                  {{ 'd3.unitReview.servicesView.wifi.networkTitle' | translate }}: {{ facility.wifiSsid || '—' }}
-                </span>
-                <span class="amenity-chip">
-                  <i-tabler name="key"></i-tabler>
-                  {{ 'd3.unitReview.servicesView.wifi.passwordTitle' | translate }}: {{ facility.wifiPassword || '—' }}
-                </span>
+          @if (unitServices.length > 0) {
+            <small class="bi-group">{{ 'd3.unitReview.basicInfoView.servicesLabel' | translate }}</small>
+            <div class="bi-chips">
+              @for (service of unitServices; track service.serviceExternalId) {
+                <span class="bi-chip"><app-catalog-icon [iconUrl]="service.iconUrl" [iconKey]="service.iconKey" [fallback]="getServiceIcon(service.displayName)" [size]="14"></app-catalog-icon>{{ getServiceLabel(service) }}</span>
               }
-            }
-          </div>
-        </div>
+            </div>
+          }
+        </section>
       }
+    </div>
 
-      @if (unitServices.length > 0) {
-        <div class="detail-group">
-          <span class="group-label">{{ 'd3.unitReview.basicInfoView.servicesLabel' | translate }}</span>
-          <div class="amenity-chips">
-            @for (service of unitServices; track service.serviceExternalId) {
-              <span class="amenity-chip">
-                <app-catalog-icon [iconUrl]="service.iconUrl" [iconKey]="service.iconKey" [fallback]="getServiceIcon(service.displayName)"></app-catalog-icon>
-                {{ getServiceLabel(service) }}
-              </span>
-            }
+    <!-- ===== Decision, always in reach ===== -->
+    <aside class="tw-flex tw-flex-col tw-gap-4 xl:tw-sticky xl:tw-top-4">
+      @if (!isReadOnly) {
+        <section class="bi-card tw-animate-rise" style="animation-delay: 120ms">
+          <h3 class="tw-m-0 tw-text-[15px] tw-font-black tw-text-[var(--d3-ink-900)]">{{ 'd3.buildReview.layout.decisionTitle' | translate }}</h3>
+          <p class="tw-m-0 tw-mt-1 tw-text-xs tw-leading-relaxed tw-text-[var(--d3-ink-600)]">{{ 'd3.buildReview.layout.decisionHint' | translate }}</p>
+          <label for="ubi-notes" class="tw-mb-1.5 tw-mt-3 tw-flex tw-flex-wrap tw-justify-between tw-gap-2 tw-text-[13px] tw-font-extrabold tw-text-[var(--d3-ink-900)]">
+            {{ 'd3.unitReview.finalNotes.label' | translate }}
+            <small class="tw-font-semibold tw-text-[var(--d3-ink-500)]">{{ 'd3.unitReview.finalNotes.requiredHint' | translate }}</small>
+          </label>
+          <textarea id="ubi-notes" rows="4" class="bi-textarea" [(ngModel)]="finalNotes" [placeholder]="'d3.unitReview.finalNotes.placeholder' | translate"></textarea>
+          <div class="tw-mt-3 tw-flex tw-flex-col tw-gap-2 sm:tw-flex-row xl:tw-flex-col">
+            <button class="bi-btn bi-btn--ok" type="button" [disabled]="!!finalNotes.trim()" (click)="submitDecision('approved')">
+              <i-tabler name="circle-check" class="icon-18"></i-tabler>
+              {{ 'd3.unitReview.actions.approve' | translate }}
+            </button>
+            <button class="bi-btn bi-btn--no" type="button" [disabled]="!finalNotes.trim()" (click)="submitDecision('rejected')">
+              <i-tabler name="circle-x" class="icon-18"></i-tabler>
+              {{ 'd3.unitReview.actions.reject' | translate }}
+            </button>
           </div>
-        </div>
+        </section>
+      } @else {
+        <section class="bi-card tw-animate-rise" style="animation-delay: 120ms">
+          <div class="tw-flex tw-items-center tw-gap-2.5">
+            <span class="tw-grid tw-h-10 tw-w-10 tw-shrink-0 tw-place-items-center tw-rounded-xl tw-bg-[var(--d3-ink-100)] tw-text-[var(--d3-ink-600)]">
+              <i-tabler name="eye" class="icon-20"></i-tabler>
+            </span>
+            <div>
+              <b class="tw-block tw-text-sm tw-text-[var(--d3-ink-900)]">{{ 'd3.buildReview.layout.readOnlyPending' | translate }}</b>
+              <small class="tw-text-xs tw-text-[var(--d3-ink-600)]">{{ 'd3.buildReview.layout.readOnlyHint' | translate }}</small>
+            </div>
+          </div>
+        </section>
       }
-    </article>
+    </aside>
   </div>
-  }
-
-  @if (!isReadOnly) {
-    <section class="final-notes-section">
-      <div class="notes-label-row">
-        <span class="input-label">{{ 'd3.unitReview.finalNotes.label' | translate }}</span>
-        <small class="notes-hint">{{ 'd3.unitReview.finalNotes.requiredHint' | translate }}</small>
-      </div>
-      <textarea
-        [(ngModel)]="finalNotes"
-        [placeholder]="'d3.unitReview.finalNotes.placeholder' | translate"
-        rows="3">
-      </textarea>
-    </section>
-
-    <footer class="action-buttons">
-      <button class="btn btn-approve" type="button" [disabled]="!!finalNotes.trim()" (click)="submitDecision('approved')">
-        <span>{{ 'd3.unitReview.actions.approve' | translate }}</span>
-        <i-tabler name="circle-check" class="btn-icon"></i-tabler>
-      </button>
-      <button class="btn btn-reject" type="button" [disabled]="!finalNotes.trim()" (click)="submitDecision('rejected')">
-        <span>{{ 'd3.unitReview.actions.reject' | translate }}</span>
-        <i-tabler name="x" class="btn-icon"></i-tabler>
-      </button>
-    </footer>
-  }
+  </div>
 
   } <!-- end @else -->
 </div>

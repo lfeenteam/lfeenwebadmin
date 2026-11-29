@@ -6093,6 +6093,7 @@
         "sectionsTitle": "مراجعة الأقسام",
         "remaining": "باقي {{count}} من {{total}} للمراجعة",
         "allReviewed": "تمت مراجعة كل الأقسام",
+        "infoOnly": "للاطلاع فقط",
         "startHere": "ابدأ من هنا",
         "next": "التالي",
         "startReview": "ابدأ المراجعة",

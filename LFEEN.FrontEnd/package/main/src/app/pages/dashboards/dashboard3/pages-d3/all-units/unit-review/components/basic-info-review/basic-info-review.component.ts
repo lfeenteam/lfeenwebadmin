@@ -24,15 +24,16 @@ import { PageBreadcrumbTrailService } from '../../../../../services/page-breadcr
 import { ReviewEmptyStateComponent } from 'src/app/components/dashboard3/review-empty-state/review-empty-state.component';
 import { CatalogIconComponent } from 'src/app/components/dashboard3/catalog-icon/catalog-icon.component';
 import { UnitLoadStateComponent } from 'src/app/components/dashboard3/unit-load-state/unit-load-state.component';
+import { UnitReviewStepperComponent } from '../unit-review-stepper/unit-review-stepper.component';
 import { classifyLoadError, extractApiErrorMessage, LoadFailure } from '../../../../../utils/api-error.util';
 import { ToastrService } from 'ngx-toastr';
 
 @Component({
   selector: 'app-basic-info-review',
   standalone: true,
-  imports: [CommonModule, FormsModule, TablerIconsModule, TranslateModule, MaterialModule, ReviewEmptyStateComponent, CatalogIconComponent, UnitLoadStateComponent],
+  imports: [CommonModule, FormsModule, TablerIconsModule, TranslateModule, MaterialModule, ReviewEmptyStateComponent, CatalogIconComponent, UnitLoadStateComponent, UnitReviewStepperComponent],
   templateUrl: './basic-info-review.component.html',
-  styleUrl: './basic-info-review.component.scss'
+  styleUrls: ['./basic-info-review.component.scss', './basic-info-layout.scss']
 })
 export class BasicInfoReviewComponent implements OnInit, OnDestroy {
   private langSub?: Subscription;
