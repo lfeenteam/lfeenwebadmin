@@ -7,9 +7,10 @@ import { ToastrService } from 'ngx-toastr';
 import { filter } from 'rxjs';
 import { PayoutRecalculation, RecalculationAdjustment } from '../../interfaces/settlement.model';
 import { resolveSettlementError } from '../../interfaces/settlement-error.util';
-import { adjustmentKindKey, rawBlockerTexts, settlementStatusKey } from '../../interfaces/settlement-labels.util';
+import { adjustmentKindKey, blockerViews, settlementStatusKey } from '../../interfaces/settlement-labels.util';
 import { SettlementsService } from '../../services/settlements.service';
 import { appLocale } from 'src/app/utils/locale-format.util';
+import { PayoutBlockersComponent } from '../payout-blockers/payout-blockers.component';
 
 export interface RecalculationDialogData {
   id: string;
@@ -38,7 +39,7 @@ const EMPTY = '-';
 @Component({
   selector: 'app-recalculation-dialog',
   standalone: true,
-  imports: [CommonModule, TranslateModule, TablerIconsModule],
+  imports: [CommonModule, TranslateModule, TablerIconsModule, PayoutBlockersComponent],
   templateUrl: './recalculation-dialog.component.html',
   styleUrl: './recalculation-dialog.component.scss'
 })
@@ -110,22 +111,21 @@ export class RecalculationDialogComponent {
   }
 
   /**
-   * The core's raw blocker texts (technical English). The admin reads one fixed summary;
-   * these only go under a collapsed "Details". Non-empty = Apply stays locked — the backend
-   * doesn't refuse the POST itself, so the lock is ours.
+   * A refund still open on one of the payout's bookings (legacy texts or structured details).
+   * Apply stays locked while there is one — the backend doesn't refuse the POST itself, so the lock is ours.
    */
-  get blockers(): string[] {
-    return rawBlockerTexts(this.preview?.blockers);
+  get hasBlockers(): boolean {
+    return !!this.preview && blockerViews(this.preview.blockers, this.preview.blockerDetails).length > 0;
   }
 
   /** Nothing to recalculate, yet something holds the payout (e.g. a refund under manual review). */
   get isOnHold(): boolean {
-    return !!this.preview && !this.preview.hasChanges && this.blockers.length > 0;
+    return !!this.preview && !this.preview.hasChanges && this.hasBlockers;
   }
 
   /** Nothing to change and nothing blocking — "No changes", and no Apply button at all (guide §6.2). */
   get hasNothingToApply(): boolean {
-    return !!this.preview && !this.applied && !this.preview.hasChanges && !this.blockers.length;
+    return !!this.preview && !this.applied && !this.preview.hasChanges && !this.hasBlockers;
   }
 
   statusKey(status: string | null | undefined): string | null {
@@ -137,7 +137,7 @@ export class RecalculationDialogComponent {
   }
 
   get canApply(): boolean {
-    return !!this.preview && !this.applied && this.preview.hasChanges && !this.blockers.length && !this.applying;
+    return !!this.preview && !this.applied && this.preview.hasChanges && !this.hasBlockers && !this.applying;
   }
 
   adjustmentKindKey(kind: string): string {

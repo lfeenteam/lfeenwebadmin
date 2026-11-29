@@ -1,6 +1,13 @@
+/** Where the session runs. The server keeps one web session per admin; mobile sessions are per device. */
+export type LoginChannel = 'web' | 'mobile';
+
 export interface LoginRequest {
   email: string;
   password: string;
+  /** Optional on the server (defaults to web when there's no deviceId); LoginService always sends 'web'. */
+  channel?: LoginChannel;
+  /** Mobile only: a stable id per device. The web never sends it. */
+  deviceId?: string;
 }
 
 export interface SidebarItem {

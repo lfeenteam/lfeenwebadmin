@@ -1,151 +1,200 @@
 <div class="unit-access-review" [dir]="currentDir">
+  <app-unit-review-stepper current="access"></app-unit-review-stepper>
 
   @if (isLoading) {
     <app-dashboard-loading variant="review" [rows]="3"></app-dashboard-loading>
   } @else if (loadState !== 'loaded') {
     <app-unit-load-state [state]="loadState" (retry)="loadAccess()"></app-unit-load-state>
   } @else {
+  <div class="uss-cols">
+  <div class="uss-main">
 
-  <section class="unit-summary-card">
-    <div class="summary-unit">
+    <!-- Unit strip -->
+    <section class="sx-card sx-unit" style="--d: 0">
       @if (accessData?.mainPhotoUrl && !mainPhotoLoadFailed) {
-        <img [src]="accessData!.mainPhotoUrl" [alt]="unit?.title || ('d3.unitReview.accessView.unitAlt' | translate)" (error)="mainPhotoLoadFailed = true">
+        <img class="sx-unit__ph" [src]="accessData!.mainPhotoUrl" [alt]="unit?.title || ('d3.unitReview.accessView.unitAlt' | translate)" (error)="mainPhotoLoadFailed = true">
       } @else {
-        <div class="unit-avatar">{{ unitInitials }}</div>
+        <span class="sx-unit__ph sx-unit__avatar">{{ unitInitials }}</span>
       }
-      <div>
+      <div class="sx-unit__text">
         <h2>{{ unit?.title || unitDetail?.name || unitDetail?.propertyName }}</h2>
-        <p>
-          <i-tabler name="map-pin"></i-tabler>
-          {{unit?.district || '-' }}
-        </p>
+        <small><i-tabler name="map-pin" class="icon-14"></i-tabler>{{ unit?.district || '-' }}</small>
       </div>
-    </div>
-
-    <div class="summary-stats">
-      <div>
-        <span>{{ 'd3.unitReview.accessView.unitNumber' | translate }}</span>
-        <strong>{{ accessData?.unitNumber ?? '-' }}</strong>
+      <div class="sx-kv">
+        <div><small>{{ 'd3.unitReview.accessView.unitNumber' | translate }}</small><b>{{ accessData?.unitNumber ?? '-' }}</b></div>
+        <div><small>{{ 'd3.unitReview.accessView.floor' | translate }}</small><b>{{ accessData?.floorNumber ?? '-' }}</b></div>
       </div>
-      <div>
-        <span>{{ 'd3.unitReview.accessView.floor' | translate }}</span>
-        <strong>{{ accessData?.floorNumber ?? '-' }}</strong>
+    </section>
+
+    <!-- Access route photos -->
+    <section class="sx-card" style="--d: 1">
+      <div class="sx-head">
+        <span class="sx-head__ic"><i-tabler name="camera" class="icon-18"></i-tabler></span>
+        <div class="sx-head__text">
+          <h3>{{ 'd3.unitReview.sectionsLayout.routeTitle' | translate }}</h3>
+          <small>{{ 'd3.unitReview.sectionsLayout.routeHint' | translate }}</small>
+        </div>
+        @if (!hasNoPhotos) {
+          <span class="sx-pill sx-head__end" [ngClass]="allReviewed ? (hasRejectedPhoto ? 'is-bad' : 'is-ok') : ''">
+            {{ 'd3.unitReview.sectionsLayout.reviewedOf' | translate: { done: reviewedCount, total: accessPhotos.length } }}
+          </span>
+        }
       </div>
-    </div>
-  </section>
 
-  <section class="access-photos-section">
-    <header class="section-heading">
-      <i-tabler name="camera"></i-tabler>
-      <h3>{{ 'd3.unitReview.accessView.photosTitle' | translate }}</h3>
-    </header>
-
-    <p class="section-hint">{{ 'd3.unitReview.accessView.photosHint' | translate }}</p>
-
-    @if (hasStartedReview && pendingCount > 0) {
-      <div class="validation-banner">
-        <i-tabler name="alert-triangle"></i-tabler>
-        <span>{{ 'd3.unitReview.accessView.pendingPhotosWarning' | appPlural: pendingCount }}</span>
-      </div>
-    }
-
-    @if (allPhotosFailedToLoad) {
-      <div class="validation-banner">
-        <i-tabler name="alert-triangle"></i-tabler>
-        <span>{{ 'd3.unitReview.accessView.photosFailedToLoadWarning' | translate }}</span>
-      </div>
-    }
-
-    @if (hasNoPhotos) {
-      <app-review-empty-state
-        icon="camera-off"
-        titleKey="d3.unitReview.accessView.emptyTitle"
-        descKey="d3.unitReview.accessView.emptyDescription">
-      </app-review-empty-state>
-    } @else {
-    <div class="access-photos-grid">
-      @for (photo of accessPhotos; track photo.titleKey) {
-        <article class="access-photo-card" [class.is-rejected]="photo.decision === 'rejected'">
-          <div class="photo-frame">
-            @if (!photo.loadFailed) {
-              <img [src]="photo.image" [alt]="photo.titleKey | translate" (error)="photo.loadFailed = true">
-            } @else {
-              <div class="photo-load-error">
-                <i-tabler name="photo-off"></i-tabler>
-                <span>{{ 'd3.unitReview.accessView.noImageLabel' | translate }}</span>
-              </div>
-            }
-            <span class="photo-tag">{{ photo.tagKey | translate }}</span>
-            <div class="photo-actions">
-              <button class="photo-action photo-action--reject" type="button" [class.active]="photo.decision === 'rejected'" [disabled]="isReadOnly || !photo.canReview" (click)="setPhotoDecision(photo, 'rejected')">
-                <i-tabler name="x"></i-tabler>
-              </button>
-              <button class="photo-action photo-action--approve" type="button" [class.active]="photo.decision === 'approved'" [disabled]="isReadOnly || !photo.canReview" (click)="setPhotoDecision(photo, 'approved')">
-                <i-tabler name="check"></i-tabler>
-              </button>
-            </div>
-          </div>
-
-          <strong>{{ photo.titleKey | translate }}</strong>
-
-          <div class="photo-note">
-            <span>{{ 'd3.unitReview.accessView.photoNote' | translate }}</span>
-            <p [class.photo-note--empty]="!photo.note">
-              {{ photo.note || ('d3.unitReview.accessView.noPhotoNote' | translate) }}
-            </p>
-          </div>
-
-          @if (photo.decision === 'rejected') {
-            <div class="rejection-fields">
-              <input type="text" [(ngModel)]="photo.rejectionReason" [readonly]="isReadOnly || !photo.canReview" [placeholder]="'d3.unitReview.imagesView.rejectionReasonPlaceholder' | translate">
-            </div>
-          }
-        </article>
+      @if (hasStartedReview && pendingCount > 0) {
+        <div class="sx-warn">
+          <i-tabler name="alert-triangle" class="icon-18"></i-tabler>
+          <p>{{ 'd3.unitReview.accessView.pendingPhotosWarning' | appPlural: pendingCount }}</p>
+        </div>
       }
-    </div>
+      @if (allPhotosFailedToLoad) {
+        <div class="sx-warn">
+          <i-tabler name="alert-triangle" class="icon-18"></i-tabler>
+          <p>{{ 'd3.unitReview.accessView.photosFailedToLoadWarning' | translate }}</p>
+        </div>
+      }
+
+      @if (hasNoPhotos) {
+        <app-review-empty-state
+          icon="camera-off"
+          titleKey="d3.unitReview.accessView.emptyTitle"
+          descKey="d3.unitReview.accessView.emptyDescription">
+        </app-review-empty-state>
+      } @else {
+        <div class="sx-route">
+          @for (photo of accessPhotos; track photo.titleKey; let i = $index) {
+            <article class="sx-stop" [style.--d]="i"
+              [class.is-ok]="photo.decision === 'approved'"
+              [class.is-no]="photo.decision === 'rejected'">
+              <div class="sx-stop__photo">
+                @if (!photo.loadFailed) {
+                  <img [src]="photo.image" [alt]="photo.titleKey | translate" (error)="photo.loadFailed = true">
+                } @else {
+                  <div class="sx-stop__err">
+                    <i-tabler name="photo-off" class="icon-24"></i-tabler>
+                    <span>{{ 'd3.unitReview.accessView.noImageLabel' | translate }}</span>
+                  </div>
+                }
+                <span class="sx-stop__num">{{ i + 1 }}</span>
+                <span class="sx-stop__tag">
+                  @if (photo.decision === 'approved') {
+                    <span class="sx-pill is-ok">{{ 'd3.unitReview.sectionsLayout.accepted' | translate }}</span>
+                  } @else if (photo.decision === 'rejected') {
+                    <span class="sx-pill is-bad">{{ 'd3.unitReview.sectionsLayout.rejected' | translate }}</span>
+                  } @else {
+                    <span class="sx-pill is-glass">{{ photo.tagKey | translate }}</span>
+                  }
+                </span>
+              </div>
+              <div class="sx-stop__body">
+                <b>{{ photo.titleKey | translate }}</b>
+                <small [class.is-empty]="!photo.note">
+                  {{ 'd3.unitReview.accessView.photoNote' | translate }}: {{ photo.note || ('d3.unitReview.accessView.noPhotoNote' | translate) }}
+                </small>
+                @if (photo.decision === 'rejected') {
+                  <input type="text" class="sx-stop__reason" [(ngModel)]="photo.rejectionReason" [readonly]="isReadOnly || !photo.canReview" [placeholder]="'d3.unitReview.imagesView.rejectionReasonPlaceholder' | translate">
+                }
+                <div class="sx-seg">
+                  <button type="button" class="is-ok" [attr.aria-pressed]="photo.decision === 'approved'" [disabled]="isReadOnly || !photo.canReview" (click)="setPhotoDecision(photo, 'approved')">
+                    <i-tabler name="check" class="icon-14"></i-tabler>{{ 'd3.unitReview.sectionsLayout.accept' | translate }}
+                  </button>
+                  <button type="button" class="is-no" [attr.aria-pressed]="photo.decision === 'rejected'" [disabled]="isReadOnly || !photo.canReview" (click)="setPhotoDecision(photo, 'rejected')">
+                    <i-tabler name="x" class="icon-14"></i-tabler>{{ 'd3.unitReview.sectionsLayout.reject' | translate }}
+                  </button>
+                </div>
+              </div>
+            </article>
+          }
+        </div>
+      }
+    </section>
+
+    @if (accessData?.accessDescription) {
+      <section class="sx-card" style="--d: 2">
+        <div class="sx-head">
+          <span class="sx-head__ic"><i-tabler name="key" class="icon-18"></i-tabler></span>
+          <div class="sx-head__text">
+            <h3>{{ 'd3.unitReview.accessView.hostGuideTitle' | translate }}</h3>
+            <small>{{ 'd3.unitReview.sectionsLayout.hostGuideHint' | translate }}</small>
+          </div>
+        </div>
+        <p class="sx-guide">{{ accessData!.accessDescription }}</p>
+      </section>
     }
-  </section>
+  </div>
 
-  @if (accessData?.accessDescription) {
-    <section class="host-guide-section">
-      <header class="section-heading">
-        <i-tabler name="info-circle"></i-tabler>
-        <h3>{{ 'd3.unitReview.accessView.hostGuideTitle' | translate }}</h3>
-      </header>
-
-      <article class="host-guide-card">
-        <p>{{ accessData!.accessDescription }}</p>
-      </article>
-    </section>
-  }
-
+  <!-- Decision, always in reach -->
+  <aside class="uss-side">
   @if (!isReadOnly) {
-    <section class="notes-section">
-      <div class="notes-label-row">
-        <span class="notes-title">{{ 'd3.unitReview.accessView.notesTitle' | translate }}</span>
-        <small class="notes-hint">{{ 'd3.unitReview.accessView.notesRequiredHint' | translate }}</small>
-      </div>
-      <div class="notes-input-wrap">
-        <i-tabler name="message-2"></i-tabler>
-        <textarea
-          [(ngModel)]="rejectionNote"
-          [placeholder]="'d3.unitReview.accessView.notesPlaceholder' | translate"
-          rows="3">
-        </textarea>
-      </div>
-    </section>
+    <div class="uss-decision">
+      <h3 class="uss-decision__title">{{ 'd3.buildReview.layout.decisionTitle' | translate }}</h3>
 
-    <footer class="action-buttons">
-      <button class="btn btn-reject" type="button" [disabled]="!allReviewed || (!hasRejectedPhoto && !rejectionNote.trim())" (click)="submitDecision('rejected')">
-        <span>{{ 'd3.unitReview.actions.reject' | translate }}</span>
-        <i-tabler name="circle-x"></i-tabler>
-      </button>
-      <button class="btn btn-approve" type="button" [disabled]="!allReviewed || hasRejectedPhoto || !!rejectionNote.trim()" (click)="submitDecision('approved')">
-        <span>{{ 'd3.unitReview.accessView.approveBtn' | translate }}</span>
-        <i-tabler name="circle-check"></i-tabler>
-      </button>
-    </footer>
+      @if (!hasNoPhotos) {
+        <div class="sx-ring-row">
+          <svg class="sx-ring" viewBox="0 0 54 54" aria-hidden="true">
+            <circle class="bg" cx="27" cy="27" r="22"></circle>
+            <circle class="fg" cx="27" cy="27" r="22" [class.is-bad]="hasRejectedPhoto"
+              [style.stroke-dashoffset]="138.23 * (1 - reviewedCount / accessPhotos.length)"></circle>
+          </svg>
+          <div>
+            <b>{{ 'd3.unitReview.sectionsLayout.photosOf' | translate: { done: reviewedCount, total: accessPhotos.length } }}</b>
+            <small>
+              @if (hasRejectedPhoto) {
+                {{ 'd3.unitReview.sectionsLayout.rejectedCount' | translate: { count: rejectedCount } }}
+              } @else if (allReviewed) {
+                {{ 'd3.unitReview.sectionsLayout.allAccepted' | translate }}
+              } @else {
+                {{ 'd3.unitReview.sectionsLayout.reviewEach' | translate }}
+              }
+            </small>
+          </div>
+        </div>
+      }
+
+      <section class="notes-section">
+        <div class="notes-label-row">
+          <span class="notes-title">{{ 'd3.unitReview.accessView.notesTitle' | translate }}</span>
+          <small class="notes-hint">{{ 'd3.unitReview.accessView.notesRequiredHint' | translate }}</small>
+        </div>
+        <div class="notes-input-wrap">
+          <i-tabler name="message-2"></i-tabler>
+          <textarea
+            [(ngModel)]="rejectionNote"
+            [placeholder]="'d3.unitReview.accessView.notesPlaceholder' | translate"
+            rows="3">
+          </textarea>
+        </div>
+      </section>
+      <footer class="action-buttons">
+        <button class="btn btn-reject" type="button" [disabled]="!allReviewed || (!hasRejectedPhoto && !rejectionNote.trim())" (click)="submitDecision('rejected')">
+          <span>{{ 'd3.unitReview.actions.reject' | translate }}</span>
+          <i-tabler name="circle-x"></i-tabler>
+        </button>
+        <button class="btn btn-approve" type="button" [disabled]="!allReviewed || hasRejectedPhoto || !!rejectionNote.trim()" (click)="submitDecision('approved')">
+          <span>{{ 'd3.unitReview.accessView.approveBtn' | translate }}</span>
+          <i-tabler name="circle-check"></i-tabler>
+        </button>
+      </footer>
+      <p class="sx-hint">
+        @if (!allReviewed) {
+          {{ 'd3.unitReview.sectionsLayout.reviewFirst' | translate }}
+        } @else if (hasRejectedPhoto) {
+          {{ 'd3.unitReview.sectionsLayout.willReject' | translate }}
+        } @else {
+          {{ 'd3.unitReview.sectionsLayout.ready' | translate }}
+        }
+      </p>
+    </div>
+  } @else {
+    <div class="uss-decision uss-decision--ro">
+      <span class="uss-ro-ic"><i-tabler name="eye" class="icon-20"></i-tabler></span>
+      <div>
+        <b>{{ 'd3.buildReview.layout.readOnlyPending' | translate }}</b>
+        <small>{{ 'd3.buildReview.layout.readOnlyHint' | translate }}</small>
+      </div>
+    </div>
   }
-
+  </aside>
+  </div>
   } <!-- end @else -->
 </div>

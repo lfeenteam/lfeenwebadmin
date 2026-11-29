@@ -62,7 +62,10 @@ export class LoginService {
 
   login(credentials: LoginRequest, rememberMe: boolean = false): Observable<LoginResponse> {
     this.loading.set(true);
-    return this.http.post<LoginResponse>(this.apiUrl, credentials).pipe(
+    // This app is always the web channel: the server then keeps a single web session
+    // (a new login here ends the admin's other web sessions) — TAS-2642.
+    const body: LoginRequest = { email: credentials.email, password: credentials.password, channel: 'web' };
+    return this.http.post<LoginResponse>(this.apiUrl, body).pipe(
       tap((response) => {
         this.setRememberMe(rememberMe);
         this.handleAuthentication(response);

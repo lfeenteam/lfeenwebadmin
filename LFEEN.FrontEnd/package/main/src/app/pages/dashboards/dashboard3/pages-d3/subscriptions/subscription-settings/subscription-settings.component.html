@@ -92,12 +92,12 @@
               @if (offer.trialDays) {
                 <span class="offer-badge tone-amber">
                   <i-tabler name="gift" class="icon-13"></i-tabler>
-                  {{ 'd3.subscriptions.settings.trialBadge' | translate: { days: fmt(offer.trialDays) } }}
+                  {{ 'd3.subscriptions.settings.trialBadge' | appPlural: offer.trialDays }}
                 </span>
               } @else if (offer.trialTransactions) {
                 <span class="offer-badge tone-amber">
                   <i-tabler name="gift" class="icon-13"></i-tabler>
-                  {{ 'd3.subscriptions.settings.trialOpsBadge' | translate: { count: fmt(offer.trialTransactions) } }}
+                  {{ 'd3.subscriptions.settings.trialOpsBadge' | appPlural: offer.trialTransactions }}
                 </span>
               } @else if (offer.billingModel) {
                 <span class="offer-badge" [class.tone-purple]="offer.billingModel === 'Free'" [class.tone-blue]="offer.billingModel === 'Paid'" [class.tone-slate]="offer.billingModel === 'BuiltIn'">

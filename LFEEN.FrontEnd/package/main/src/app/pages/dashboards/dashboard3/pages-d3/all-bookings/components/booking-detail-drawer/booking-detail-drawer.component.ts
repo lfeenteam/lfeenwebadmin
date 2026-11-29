@@ -195,7 +195,8 @@ export class BookingDetailDrawerComponent implements OnChanges, OnDestroy {
       .filter((name): name is string => !!name);
 
     return {
-      number: item.bookingNumber ? `#${item.bookingNumber}` : '-',
+      // Bare number: the template adds the "#" and the copy button copies it as is.
+      number: item.bookingNumber?.toString().trim() ?? '',
       status: this.bookingService.mapStatus(item.displayStatusKey),
       guest: {
         initials: this.bookingService.getInitials(item.customerName),

@@ -61,7 +61,7 @@
           @for (rule of customRules; track rule; let i = $index) {
             <li class="tw-flex tw-gap-3 tw-rounded-[14px] tw-border tw-border-solid tw-border-site-line tw-bg-site-canvas tw-px-3.5 tw-py-3 tw-animate-rise" [style.animation-delay.ms]="240 + i * 60">
               <span class="tw-grid tw-h-[26px] tw-w-[26px] tw-shrink-0 tw-place-items-center tw-rounded-full tw-bg-site-ink tw-text-xs tw-font-black tw-text-white">{{ i + 1 }}</span>
-              <p class="tw-m-0 tw-whitespace-pre-line tw-text-[13px] tw-leading-loose tw-text-site-ink" dir="auto">{{ rule }}</p>
+              <p class="tw-m-0 tw-whitespace-pre-line tw-text-[13px] tw-leading-loose tw-text-site-ink">{{ rule }}</p>
             </li>
           }
         </ol>

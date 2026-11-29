@@ -62,12 +62,12 @@
 
   @if (isDetailsStep) {
 
-    <div class="details-grid">
+    <div class="sd">
 
     <!-- Leftover of a partial transfer: it carries no bookings of its own -->
     @if (data.isRemainder) {
-      <div class="detail-notice">
-        <i-tabler name="info-circle" class="icon-18"></i-tabler>
+      <div class="sd-note">
+        <i-tabler name="info-circle" class="icon-16"></i-tabler>
         <span>
           @if (data.originatingReference) {
             {{ 'd3.settlements.detail.remainderOf' | translate: { ref: data.originatingReference } }}
@@ -78,228 +78,140 @@
       </div>
     }
 
+    <!-- Amount first: what is owed, how it adds up, who asked -->
+    <section class="sd-hero">
+      <div class="sd-hero__main">
+        <!-- Once executed this is what was owed, not what was sent — the execution card shows the transferred amount -->
+        <small>{{ (data.isExecuted ? 'd3.settlements.detail.settlementAmount' : 'd3.settlements.detail.requestedAmount') | translate }}</small>
+        <div class="sd-big">
+          {{ data.amountFormatted }}
+          <img [src]="data.currencyIconSrc" alt="" class="sd-sar" [class.is-text-currency]="data.isTextCurrency">
+        </div>
+        <div class="sd-meta">
+          <span class="sd-pill" [ngClass]="data.statusClass">{{ data.statusKey ? (data.statusKey | translate) : data.statusLabel }}</span>
+          <span><i-tabler name="hash" class="icon-14"></i-tabler><bdi class="sd-mono">{{ data.payoutReference }}</bdi></span>
+          <span><i-tabler name="calendar" class="icon-14"></i-tabler>{{ data.periodLabel }}</span>
+          <span><i-tabler name="clock" class="icon-14"></i-tabler>{{ data.requestDateLabel }}</span>
+        </div>
+        <div class="sd-host">
+          <span><i-tabler name="user" class="icon-14"></i-tabler>{{ data.hostName }}</span>
+          <span class="sd-muted">{{ 'd3.settlements.detail.accountName' | translate }}: {{ data.accountName }}</span>
+          <span><i-tabler name="phone" class="icon-14"></i-tabler><bdi dir="ltr">{{ data.phone }}</bdi></span>
+        </div>
+      </div>
+      <div class="sd-flow">
+        <div>
+          <small>{{ 'd3.settlements.detail.grossAmount' | translate }}</small>
+          <b>{{ data.grossFormatted }}<img [src]="data.currencyIconSrc" alt="" class="sd-sar sd-sar--sm" [class.is-text-currency]="data.isTextCurrency"></b>
+        </div>
+        <div>
+          <small>{{ 'd3.settlements.detail.platformFee' | translate }}</small>
+          <b>{{ data.feeFormatted }}<img [src]="data.currencyIconSrc" alt="" class="sd-sar sd-sar--sm" [class.is-text-currency]="data.isTextCurrency"></b>
+        </div>
+        <div class="is-net">
+          <small>{{ 'd3.settlements.detail.entryNet' | translate }}</small>
+          <b>{{ data.amountFormatted }}<img [src]="data.currencyIconSrc" alt="" class="sd-sar sd-sar--sm" [class.is-text-currency]="data.isTextCurrency"></b>
+        </div>
+      </div>
+    </section>
+
     <!-- What was actually transferred — Completed / PartiallyCompleted -->
     @if (data.isExecuted) {
-      <div class="detail-card detail-card--execution">
-        <div class="detail-card-head">
-          <div class="head-title">
-            <span>{{ 'd3.settlements.detail.executionSection' | translate }}</span>
-            <i-tabler name="circle-check" class="icon-16"></i-tabler>
-          </div>
-        </div>
-
-        <div class="execution-grid">
-          <div class="detail-row">
-            <span class="row-label">{{ 'd3.settlements.detail.transferredAmount' | translate }}</span>
-            <span class="amount-value amount-value--accent">
-              {{ data.transferredFormatted }}
-              <span class="riyal-icon riyal-icon--accent"
-                    [class.is-text-currency]="data.isTextCurrency"
-                    [style.-webkit-mask-image]="'url(' + data.currencyIconSrc + ')'"
-                    [style.mask-image]="'url(' + data.currencyIconSrc + ')'"></span>
-            </span>
-          </div>
+      <section class="sd-box sd-box--ok">
+        <h3><i-tabler name="circle-check" class="icon-16"></i-tabler>{{ 'd3.settlements.detail.executionSection' | translate }}</h3>
+        <dl class="sd-kv sd-kv--2">
+          <div><dt>{{ 'd3.settlements.detail.transferredAmount' | translate }}</dt>
+            <dd class="sd-strong">{{ data.transferredFormatted }}<img [src]="data.currencyIconSrc" alt="" class="sd-sar sd-sar--sm" [class.is-text-currency]="data.isTextCurrency"></dd></div>
           @if (data.isPartial) {
-            <div class="detail-row">
-              <span class="row-label">{{ 'd3.settlements.detail.remainingAmount' | translate }}</span>
-              <span class="amount-value amount-value--danger">
-                {{ data.remainingFormatted }}
-                <span class="riyal-icon riyal-icon--danger"
-                      [class.is-text-currency]="data.isTextCurrency"
-                      [style.-webkit-mask-image]="'url(' + data.currencyIconSrc + ')'"
-                      [style.mask-image]="'url(' + data.currencyIconSrc + ')'"></span>
-              </span>
-            </div>
+            <div><dt>{{ 'd3.settlements.detail.remainingAmount' | translate }}</dt>
+              <dd class="sd-strong sd-red">{{ data.remainingFormatted }}<img [src]="data.currencyIconSrc" alt="" class="sd-sar sd-sar--sm" [class.is-text-currency]="data.isTextCurrency"></dd></div>
           }
-          <div class="detail-row">
-            <span class="row-label">{{ 'd3.settlements.detail.trxNumber' | translate }}</span>
-            <span class="row-value row-value--ltr" dir="ltr">{{ data.bankTransferReference }}</span>
-          </div>
-          <div class="detail-row">
-            <span class="row-label">{{ 'd3.settlements.detail.executionTime' | translate }}</span>
-            <span class="row-value">{{ data.processedAtLabel }}</span>
-          </div>
-          <div class="detail-row">
-            <span class="row-label">{{ 'd3.settlements.detail.processedBy' | translate }}</span>
-            <span class="row-value">{{ data.processedBy }}</span>
-          </div>
-          <div class="detail-row">
-            <span class="row-label">{{ 'd3.settlements.detail.receipt' | translate }}</span>
-            @if (data.receiptUrl) {
-              <a class="receipt-link" [href]="data.receiptUrl" target="_blank" rel="noopener noreferrer">
-                <i-tabler name="file-text" class="icon-16"></i-tabler>
-                {{ 'd3.settlements.detail.viewReceipt' | translate }}
-              </a>
-            } @else {
-              <span class="row-value">{{ emptyValue }}</span>
-            }
-          </div>
-        </div>
-
+          <div><dt>{{ 'd3.settlements.detail.trxNumber' | translate }}</dt><dd><bdi class="sd-mono" dir="ltr">{{ data.bankTransferReference }}</bdi></dd></div>
+          <div><dt>{{ 'd3.settlements.detail.executionTime' | translate }}</dt><dd>{{ data.processedAtLabel }}</dd></div>
+          <div><dt>{{ 'd3.settlements.detail.processedBy' | translate }}</dt><dd>{{ data.processedBy }}</dd></div>
+          <div><dt>{{ 'd3.settlements.detail.receipt' | translate }}</dt>
+            <dd>
+              @if (data.receiptUrl) {
+                <a class="sd-link" [href]="data.receiptUrl" target="_blank" rel="noopener noreferrer">
+                  <i-tabler name="file-text" class="icon-14"></i-tabler>{{ 'd3.settlements.detail.viewReceipt' | translate }}
+                </a>
+              } @else { {{ emptyValue }} }
+            </dd></div>
+        </dl>
         @if (data.isPartial) {
-          <div class="form-field">
-            <span class="row-label">{{ 'd3.settlements.detail.partialReasonLabel' | translate }}</span>
-            <div class="recorded-reason-box">{{ data.partialReason }}</div>
+          <div class="sd-reason">
+            <b>{{ 'd3.settlements.detail.partialReasonLabel' | translate }}</b>
+            <span>{{ data.partialReason }}</span>
           </div>
         }
-      </div>
+      </section>
     }
 
     <!-- Failed: the reason the admin recorded -->
     @if (data.rejectionReason) {
-      <div class="detail-card detail-card--execution">
-        <div class="form-field">
-          <span class="row-label">{{ 'd3.settlements.detail.recordedReason' | translate }}</span>
-          <div class="recorded-reason-box">{{ data.rejectionReason }}</div>
-        </div>
+      <div class="sd-reason sd-reason--red">
+        <b>{{ 'd3.settlements.detail.recordedReason' | translate }}</b>
+        <span>{{ data.rejectionReason }}</span>
       </div>
     }
 
-    <!-- Host details -->
-    <div class="detail-card detail-card--host">
-      <div class="detail-card-head">
-        <div class="head-title">
-          <span>{{ 'd3.settlements.detail.hostSection' | translate }}</span>
-          <i-tabler name="user" class="icon-16"></i-tabler>
-        </div>
-      </div>
-
-      <div class="detail-row">
-        <span class="row-label">{{ 'd3.settlements.detail.accountName' | translate }}</span>
-        <span class="row-value">{{ data.accountName }}</span>
-      </div>
-      <div class="detail-row">
-        <span class="row-label">{{ 'd3.settlements.detail.hostName' | translate }}</span>
-        <span class="row-value">{{ data.hostName }}</span>
-      </div>
-      <div class="detail-row">
-        <span class="row-label">{{ 'd3.settlements.detail.phone' | translate }}</span>
-        <span class="row-value row-value--ltr" dir="ltr">{{ data.phone }}</span>
-      </div>
-
-      <div class="amount-row">
-        <!-- Once executed this is what was owed, not what was sent — the execution card shows the transferred amount -->
-        <span class="row-label">{{ (data.isExecuted ? 'd3.settlements.detail.settlementAmount' : 'd3.settlements.detail.requestedAmount') | translate }}</span>
-        <span class="amount-value">
-          {{ data.amountFormatted }}
-          <img [src]="data.currencyIconSrc" alt="" class="riyal-icon" [class.is-text-currency]="data.isTextCurrency">
-        </span>
-      </div>
-    </div>
-
-    <!-- Settlement summary -->
-    <div class="detail-card">
-      <div class="detail-card-head">
-        <div class="head-title">
-          <span>{{ 'd3.settlements.detail.summarySection' | translate }}</span>
-          <i-tabler name="hash" class="icon-16"></i-tabler>
-        </div>
-      </div>
-
-      <div class="detail-row">
-        <span class="row-label">{{ 'd3.settlements.detail.status' | translate }}</span>
-        <span class="status-chip" [ngClass]="data.statusClass">
-          {{ data.statusKey ? (data.statusKey | translate) : data.statusLabel }}
-        </span>
-      </div>
-      <div class="detail-row">
-        <span class="row-label">{{ 'd3.settlements.detail.payoutReference' | translate }}</span>
-        <span class="row-value row-value--ltr">{{ data.payoutReference }}</span>
-      </div>
-      <div class="detail-row">
-        <span class="row-label">{{ 'd3.settlements.detail.requestDate' | translate }}</span>
-        <span class="row-value">{{ data.requestDateLabel }}</span>
-      </div>
-      <div class="detail-row">
-        <span class="row-label">{{ 'd3.settlements.detail.period' | translate }}</span>
-        <span class="row-value">{{ data.periodLabel }}</span>
-      </div>
-      <div class="detail-row">
-        <span class="row-label">{{ 'd3.settlements.detail.grossAmount' | translate }}</span>
-        <span class="row-value row-amount">
-          {{ data.grossFormatted }}
-          <img [src]="data.currencyIconSrc" alt="" class="riyal-icon riyal-icon--sm" [class.is-text-currency]="data.isTextCurrency">
-        </span>
-      </div>
-      <div class="detail-row">
-        <span class="row-label">{{ 'd3.settlements.detail.platformFee' | translate }}</span>
-        <span class="row-value row-amount">
-          {{ data.feeFormatted }}
-          <img [src]="data.currencyIconSrc" alt="" class="riyal-icon riyal-icon--sm" [class.is-text-currency]="data.isTextCurrency">
-        </span>
-      </div>
-    </div>
-
-    <!-- Bookings covered by this payout -->
-    @if (data.entries.length) {
-      <div class="detail-card">
-        <div class="detail-card-head">
-          <div class="head-title">
-            <span>{{ 'd3.settlements.detail.entriesSection' | translate }} ({{ data.entries.length }})</span>
-            <i-tabler name="file-check" class="icon-16"></i-tabler>
-          </div>
-        </div>
-
-        <div class="entries-table">
-          <div class="entries-row entries-row--head">
-            <span>{{ 'd3.settlements.detail.bookingNumber' | translate }}</span>
-            <span>{{ 'd3.settlements.detail.entryGross' | translate }}</span>
-            <span>{{ 'd3.settlements.detail.entryFee' | translate }}</span>
-            <span>{{ 'd3.settlements.detail.entryNet' | translate }}</span>
-          </div>
-          @for (entry of data.entries; track $index) {
-            <div class="entries-row" [class.entries-row--refund]="entry.isRefundAfterSettlement">
-              <span class="entry-booking">
-                {{ entry.bookingNumber }}
-                @if (entry.isRefundAfterSettlement) {
-                  <span class="refund-tag" [attr.dir]="currentDir">{{ 'd3.settlements.recalc.kind.refundAfterSettlement' | translate }}</span>
-                }
-              </span>
-              <span>{{ entry.gross }}</span>
-              <span>{{ entry.fee }}</span>
-              <span class="entry-net">{{ entry.net }}</span>
+    <div class="sd-grid">
+      <!-- Bookings covered by this payout -->
+      @if (data.entries.length) {
+        <section class="sd-box">
+          <h3>
+            <i-tabler name="file-check" class="icon-16"></i-tabler>{{ 'd3.settlements.detail.entriesSection' | translate }}
+            <span class="sd-count">{{ data.entries.length }}</span>
+          </h3>
+          <div class="sd-entries">
+            <div class="sd-entry sd-entry--head">
+              <span>{{ 'd3.settlements.detail.bookingNumber' | translate }}</span>
+              <span class="is-num">{{ 'd3.settlements.detail.entryGross' | translate }}</span>
+              <span class="is-num">{{ 'd3.settlements.detail.entryFee' | translate }}</span>
+              <span class="is-num">{{ 'd3.settlements.detail.entryNet' | translate }}</span>
             </div>
+            @for (entry of data.entries; track $index) {
+              <div class="sd-entry" [class.is-refund]="entry.isRefundAfterSettlement">
+                <span class="sd-entry__no">
+                  <bdi class="sd-mono">{{ entry.bookingNumber }}</bdi>
+                  @if (entry.isRefundAfterSettlement) {
+                    <span class="sd-tag">{{ 'd3.settlements.recalc.kind.refundAfterSettlement' | translate }}</span>
+                  }
+                </span>
+                <span class="is-num"><bdi>{{ entry.gross }}</bdi></span>
+                <span class="is-num"><bdi>{{ entry.fee }}</bdi></span>
+                <span class="is-num sd-entry__net"><bdi>{{ entry.net }}</bdi></span>
+              </div>
+            }
+          </div>
+        </section>
+      }
+
+      <!-- Bank details -->
+      <section class="sd-box">
+        <h3>
+          <i-tabler name="building-bank" class="icon-16"></i-tabler>{{ 'd3.settlements.detail.bankSection' | translate }}
+          @if (data.bankVerified) {
+            <span class="sd-pill status-approved sd-end"><i-tabler name="shield-check" class="icon-12"></i-tabler>{{ 'd3.settlements.detail.verified' | translate }}</span>
           }
+        </h3>
+        <dl class="sd-kv">
+          <div><dt>{{ 'd3.settlements.detail.accountHolder' | translate }}</dt><dd>{{ data.bankAccountHolder }}</dd></div>
+          <div><dt>{{ 'd3.settlements.detail.bankName' | translate }}</dt><dd>{{ data.bankName }}</dd></div>
+          <div><dt>{{ 'd3.settlements.detail.swiftCode' | translate }}</dt><dd><bdi class="sd-mono">{{ data.swiftCode }}</bdi></dd></div>
+        </dl>
+        <div class="sd-iban">
+          <small>{{ 'd3.settlements.detail.iban' | translate }}</small>
+          <div class="sd-iban__row">
+            <code dir="ltr">{{ ibanGrouped }}</code>
+            @if (data.hasIban) {
+              <button type="button" class="sd-ico" [attr.aria-label]="'common.copy' | translate" (click)="copyIban()">
+                <i-tabler name="copy" class="icon-14"></i-tabler>
+              </button>
+            }
+          </div>
         </div>
-      </div>
-    }
-
-    <!-- Bank details -->
-    <div class="detail-card detail-card--bank">
-      <div class="detail-card-head">
-        <div class="head-title">
-          <span>{{ 'd3.settlements.detail.bankSection' | translate }}</span>
-          <i-tabler name="building-bank" class="icon-16"></i-tabler>
-        </div>
-        @if (data.bankVerified) {
-          <span class="verified-badge">
-            <i-tabler name="circle-check" class="icon-14"></i-tabler>
-            {{ 'd3.settlements.detail.verified' | translate }}
-          </span>
-        }
-      </div>
-
-      <div class="detail-row">
-        <span class="row-label">{{ 'd3.settlements.detail.accountHolder' | translate }}</span>
-        <span class="row-value">{{ data.bankAccountHolder }}</span>
-      </div>
-      <div class="detail-row">
-        <span class="row-label">{{ 'd3.settlements.detail.bankName' | translate }}</span>
-        <span class="row-value">{{ data.bankName }}</span>
-      </div>
-      <div class="detail-row">
-        <span class="row-label">{{ 'd3.settlements.detail.accountNumber' | translate }}</span>
-        <span class="row-value">{{ data.bankAccountNumber }}</span>
-      </div>
-      <div class="detail-row">
-        <span class="row-label">{{ 'd3.settlements.detail.swiftCode' | translate }}</span>
-        <span class="row-value row-value--ltr">{{ data.swiftCode }}</span>
-      </div>
-
-      <div class="iban-block">
-        <span class="row-label">{{ 'd3.settlements.detail.iban' | translate }}</span>
-        <div class="iban-box">{{ data.iban }}</div>
-      </div>
+      </section>
     </div>
 
     </div>
@@ -566,15 +478,7 @@
       <i-tabler name="clock-pause" class="icon-18"></i-tabler>
       <div class="payout-block-body">
         <strong>{{ 'd3.settlements.recalc.onHoldTitle' | translate }}</strong>
-        <span>{{ 'd3.settlements.recalc.blockerSummary' | translate }}</span>
-        @if (holdReasons.length) {
-          <details class="blocker-details">
-            <summary>{{ 'd3.settlements.recalc.blockerDetails' | translate }}</summary>
-            <ul class="hold-reasons" dir="ltr">
-              @for (reason of holdReasons; track $index) { <li>{{ reason }}</li> }
-            </ul>
-          </details>
-        }
+        <app-payout-blockers [blockers]="holdBlockers" [blockerDetails]="holdBlockerDetails"></app-payout-blockers>
       </div>
     </div>
   } @else if (mustRecalculate) {

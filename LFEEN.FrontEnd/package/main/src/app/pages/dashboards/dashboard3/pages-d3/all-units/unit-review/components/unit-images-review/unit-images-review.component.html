@@ -4,200 +4,241 @@
     <app-unit-load-state [state]="loadState" (retry)="loadPhotos()"></app-unit-load-state>
   } @else {
 
-  <section class="review-context">
-    <div>
-      <h2>{{ 'd3.unitReview.imagesView.heading' | translate }}</h2>
-      <p>
-        {{ unitTitle }}
-        <span>{{ 'd3.unitReview.unitInfo.unitNumberLabel' | translate }}: {{ unitNumber }}</span>
-      </p>
-    </div>
-    <span class="review-state">{{ 'd3.unitReview.imagesView.reviewState' | appPlural: totalPhotoCount }}</span>
-  </section>
+  <app-unit-review-stepper current="photos"></app-unit-review-stepper>
 
   @if (isLoading) {
-    <div class="loading-state">
-      <i-tabler name="loader-2" class="spin"></i-tabler>
+    <div class="tw-flex tw-justify-center tw-p-12"><i-tabler name="loader-2" class="icon-24 ri-spin"></i-tabler></div>
+  } @else {
+
+  <div class="tw-flex tw-flex-col tw-gap-4 tw-font-cairo">
+
+    <!-- ===== Key numbers (live while reviewing) ===== -->
+    @if (!hasNoPhotos) {
+      <section class="tw-grid tw-grid-cols-2 tw-gap-3 lg:tw-grid-cols-4">
+        <div class="ri-stat tw-animate-rise" style="animation-delay: 60ms">
+          <span class="ri-stat__ic tw-bg-[var(--d3-ink-900)] tw-text-[var(--d3-ink-0)]"><i-tabler name="photo" class="icon-18"></i-tabler></span>
+          <div><small>{{ 'd3.buildReview.layout.statPhotos' | translate }}</small><b [appCountUp]="allPhotos.length"></b></div>
+        </div>
+        <div class="ri-stat tw-animate-rise" style="animation-delay: 130ms">
+          <span class="ri-stat__ic tw-bg-[var(--d3-green-50)] tw-text-[var(--d3-green-600)]"><i-tabler name="circle-check" class="icon-18"></i-tabler></span>
+          <div><small>{{ 'd3.unitReview.status.approved' | translate }}</small><b [appCountUp]="approvedCount"></b></div>
+        </div>
+        <div class="ri-stat tw-animate-rise" style="animation-delay: 200ms">
+          <span class="ri-stat__ic tw-bg-[var(--d3-red-50)] tw-text-[var(--d3-red-600)]"><i-tabler name="circle-x" class="icon-18"></i-tabler></span>
+          <div><small>{{ 'd3.unitReview.status.rejected' | translate }}</small><b [appCountUp]="rejectedPhotos.length"></b></div>
+        </div>
+        <div class="ri-stat tw-animate-rise" style="animation-delay: 270ms">
+          <span class="ri-stat__ic tw-bg-[var(--d3-ink-100)] tw-text-[var(--d3-ink-600)]"><i-tabler name="clock" class="icon-18"></i-tabler></span>
+          <div><small>{{ 'd3.unitReview.layout.pending' | translate }}</small><b [appCountUp]="pendingCount"></b></div>
+        </div>
+      </section>
+    }
+
+    <div class="tw-grid tw-items-start tw-gap-4 xl:tw-grid-cols-[minmax(0,1fr)_340px]">
+
+      <!-- ===== Photos ===== -->
+      <div class="tw-flex tw-min-w-0 tw-flex-col tw-gap-4">
+        @if (hasNoPhotos) {
+          <section class="ri-card">
+            <app-review-empty-state
+              icon="photo-off"
+              titleKey="d3.unitReview.imagesView.emptyTitle"
+              descKey="d3.unitReview.imagesView.emptyDescription">
+            </app-review-empty-state>
+          </section>
+        } @else {
+
+          @if (mainPhoto) {
+            <section class="ri-card tw-animate-rise" style="animation-delay: 120ms">
+              <div class="ri-head">
+                <span class="ri-head__ic tw-text-[var(--d3-amber-700)]"><i-tabler name="crown" class="icon-18"></i-tabler></span>
+                <h3 class="ri-head__title">{{ 'd3.unitReview.imagesView.mainPhoto.badge' | translate }}</h3>
+              </div>
+              <button type="button" class="ri-hero" (click)="openPreview(mainPhoto)" [disabled]="mainPhoto.loadFailed" [attr.aria-label]="'d3.buildReview.layout.preview' | translate">
+                @if (!mainPhoto.loadFailed) {
+                  <img class="ri-img" [src]="mainPhoto.url" [alt]="mainPhoto.title" (error)="mainPhoto.loadFailed = true">
+                } @else {
+                  <span class="ri-broken"><i-tabler name="photo-off" class="icon-24"></i-tabler>{{ 'd3.unitReview.imagesView.noImageLabel' | translate }}</span>
+                }
+                <span class="ri-hero__tag"><i-tabler name="crown" class="icon-14 tw-text-[var(--d3-amber-700)]"></i-tabler>{{ 'd3.unitReview.imagesView.mainPhoto.badge' | translate }}</span>
+                <span class="ri-hero__cap">
+                  <span class="tw-min-w-0">
+                    <b class="tw-block tw-truncate tw-text-lg tw-font-black">{{ mainPhoto.title }}</b>
+                    @if (mainPhoto.isPendingDeletion) {
+                      <small class="tw-text-xs tw-opacity-80">{{ 'd3.unitReview.imagesView.pendingDeleteReview' | translate }}</small>
+                    } @else if (mainPhoto.pendingIsMain !== null) {
+                      <small class="tw-text-xs tw-opacity-80">{{ 'd3.unitReview.imagesView.pendingMainPhotoReview' | translate }}</small>
+                    }
+                  </span>
+                  @if (!mainPhoto.loadFailed) {
+                    <span class="ri-zoom"><i-tabler name="zoom-in" class="icon-14"></i-tabler>{{ 'd3.buildReview.layout.zoom' | translate }}</span>
+                  }
+                </span>
+              </button>
+            </section>
+          }
+
+          @for (group of photoGroups; track group.key; let gi = $index) {
+            <section class="ri-card tw-animate-rise" [style.animation-delay.ms]="180 + gi * 60">
+              <div class="ri-head">
+                <span class="ri-head__ic"><i-tabler [name]="group.icon" class="icon-18"></i-tabler></span>
+                <h3 class="ri-head__title">{{ group.title }}</h3>
+                <span class="ri-count tw-tabular-nums">{{ group.photos.length }}</span>
+              </div>
+              <div class="tw-grid tw-grid-cols-[repeat(auto-fill,minmax(220px,1fr))] tw-gap-3">
+                @for (photo of group.photos; track photo.id; let i = $index) {
+                  <article class="ri-photo tw-animate-rise" [attr.id]="photoCardId(photo)" [style.animation-delay.ms]="240 + i * 60"
+                    [class.is-ok]="photo.decision === 'approved'" [class.is-bad]="photo.decision === 'rejected'">
+                    <button type="button" class="ri-thumb" (click)="openPreview(photo)" [disabled]="photo.loadFailed" [attr.aria-label]="'d3.buildReview.layout.preview' | translate">
+                      @if (!photo.loadFailed) {
+                        <img class="ri-img" [src]="photo.url" [alt]="photo.title" (error)="photo.loadFailed = true">
+                      } @else {
+                        <span class="ri-broken"><i-tabler name="photo-off" class="icon-20"></i-tabler>{{ 'd3.unitReview.imagesView.noImageLabel' | translate }}</span>
+                      }
+                      <span class="ri-index">{{ photo.displayIndex }}</span>
+                      @if (photo.isMainPhoto) {
+                        <span class="ri-crown" [title]="'d3.unitReview.imagesView.mainPhoto.badge' | translate"><i-tabler name="crown" class="icon-14"></i-tabler></span>
+                      }
+                      @if (photo.decision === 'approved') {
+                        <span class="ri-state tw-bg-[var(--d3-green-600)]"><i-tabler name="check" class="icon-14"></i-tabler></span>
+                      } @else if (photo.decision === 'rejected') {
+                        <span class="ri-state tw-bg-[var(--d3-red-600)]"><i-tabler name="x" class="icon-14"></i-tabler></span>
+                      }
+                    </button>
+
+                    <div class="tw-flex tw-flex-col tw-gap-2.5 tw-px-3 tw-pb-3 tw-pt-2.5">
+                      <div class="tw-min-w-0">
+                        <b class="tw-block tw-truncate tw-text-[13px] tw-font-extrabold tw-text-[var(--d3-ink-900)]">{{ photo.title }}</b>
+                        @if (photo.category && photo.category !== photo.title) {
+                          <small class="tw-text-xs tw-text-[var(--d3-ink-500)]">{{ photo.category }}</small>
+                        }
+                      </div>
+                      @if (photo.isPendingDeletion) {
+                        <span class="ri-change"><i-tabler name="trash" class="icon-12"></i-tabler>{{ 'd3.unitReview.imagesView.pendingDeleteReview' | translate }}</span>
+                      } @else if (photo.pendingIsMain !== null) {
+                        <span class="ri-change"><i-tabler name="arrows-exchange" class="icon-12"></i-tabler>{{ 'd3.unitReview.imagesView.pendingMainPhotoReview' | translate }}</span>
+                      }
+
+                      @if (!isReadOnly) {
+                        <div class="tw-grid tw-grid-cols-2 tw-gap-1.5">
+                          <button type="button" class="ri-seg ri-seg--ok" [class.is-on]="photo.decision === 'approved'" [disabled]="!photo.canReview"
+                            [attr.aria-pressed]="photo.decision === 'approved'" (click)="toggleDecision(photo, 'approved')">
+                            <i-tabler name="check" class="icon-14"></i-tabler>{{ 'd3.buildReview.layout.acceptPhoto' | translate }}
+                          </button>
+                          <button type="button" class="ri-seg ri-seg--bad" [class.is-on]="photo.decision === 'rejected'" [disabled]="!photo.canReview"
+                            [attr.aria-pressed]="photo.decision === 'rejected'" (click)="toggleDecision(photo, 'rejected')">
+                            <i-tabler name="x" class="icon-14"></i-tabler>{{ 'd3.buildReview.layout.rejectPhoto' | translate }}
+                          </button>
+                        </div>
+                        @if (photo.decision === 'rejected') {
+                          <input type="text" class="ri-reason rejection-input tw-animate-rise" [(ngModel)]="photo.rejectionReason"
+                            [placeholder]="'d3.unitReview.imagesView.rejectionReasonPlaceholder' | translate">
+                        }
+                      } @else {
+                        <span class="ri-pill tw-self-start" [ngClass]="photo.decision === 'approved' ? 'is-ok' : photo.decision === 'rejected' ? 'is-bad' : 'is-mute'">
+                          {{ (photo.decision === 'approved' ? 'd3.unitReview.status.approved'
+                            : photo.decision === 'rejected' ? 'd3.unitReview.status.rejected' : 'd3.unitReview.layout.pending') | translate }}
+                        </span>
+                        @if (photo.decision === 'rejected' && photo.rejectionReason) {
+                          <p class="tw-m-0 tw-rounded-[10px] tw-bg-[var(--d3-red-50)] tw-px-2.5 tw-py-2 tw-text-xs tw-leading-relaxed tw-text-[var(--d3-ink-600)]">{{ photo.rejectionReason }}</p>
+                        }
+                      }
+                    </div>
+                  </article>
+                }
+              </div>
+            </section>
+          }
+        }
+      </div>
+
+      <!-- ===== Side: progress + decision ===== -->
+      <aside class="tw-flex tw-flex-col tw-gap-4 xl:tw-sticky xl:tw-top-4">
+        @if (!hasNoPhotos) {
+          <section class="ri-card tw-animate-rise" style="animation-delay: 120ms">
+            <div class="tw-flex tw-items-center tw-gap-3.5">
+              <div class="tw-relative tw-h-[58px] tw-w-[58px] tw-shrink-0">
+                <svg viewBox="0 0 58 58" class="tw-h-full tw-w-full -tw-rotate-90">
+                  <circle cx="29" cy="29" r="24" fill="none" stroke="var(--d3-ink-100)" stroke-width="5"></circle>
+                  <circle cx="29" cy="29" r="24" fill="none" stroke-width="5" stroke-linecap="round" class="ri-ring"
+                    [attr.stroke]="ringColor" [attr.stroke-dasharray]="ringLength" [attr.stroke-dashoffset]="ringOffset"></circle>
+                </svg>
+                <span class="tw-absolute tw-inset-0 tw-grid tw-place-items-center tw-text-[13px] tw-font-black tw-tabular-nums tw-text-[var(--d3-ink-900)]">{{ allPhotos.length - pendingCount }}/{{ allPhotos.length }}</span>
+              </div>
+              <div class="tw-min-w-0">
+                <b class="tw-block tw-text-[15px] tw-font-black tw-text-[var(--d3-ink-900)]">{{ 'd3.buildReview.layout.photosProgress' | translate }}</b>
+                <small class="tw-text-xs tw-text-[var(--d3-ink-600)]">
+                  {{ pendingCount ? ('d3.buildReview.layout.photosRemaining' | translate: { count: pendingCount }) : ('d3.buildReview.layout.photosAllReviewed' | translate) }}
+                </small>
+              </div>
+            </div>
+            <div class="tw-mt-3.5 tw-flex tw-h-2 tw-gap-0.5 tw-overflow-hidden tw-rounded-full tw-bg-[var(--d3-ink-100)]">
+              <i class="ri-split tw-bg-[var(--d3-green-600)]" [style.flex-grow]="approvedCount"></i>
+              <i class="ri-split tw-bg-[var(--d3-red-600)]" [style.flex-grow]="rejectedPhotos.length"></i>
+              <i class="ri-split tw-bg-[var(--d3-ink-300)]" [style.flex-grow]="pendingCount"></i>
+            </div>
+            @if (rejectedPhotos.length) {
+              <ul class="tw-m-0 tw-mt-3 tw-flex tw-list-none tw-flex-col tw-gap-1.5 tw-p-0">
+                @for (photo of rejectedPhotos; track photo.id) {
+                  <li>
+                    <button type="button" class="ri-rej tw-animate-rise" (click)="scrollToPhoto(photo)">
+                      <i-tabler name="circle-x" class="icon-14 tw-mt-0.5 tw-text-[var(--d3-red-600)]"></i-tabler>
+                      <span class="tw-min-w-0 tw-text-start">
+                        <b class="tw-block tw-truncate tw-text-xs tw-text-[var(--d3-ink-900)]">{{ 'd3.unitReview.imagesView.photoLabel' | translate : { index: photo.displayIndex, group: photo.groupTitle } }}</b>
+                        <span class="tw-text-xs tw-text-[var(--d3-ink-600)]">{{ photo.rejectionReason.trim() || ('d3.unitReview.imagesView.rejectionReasonMissing' | translate) }}</span>
+                      </span>
+                    </button>
+                  </li>
+                }
+              </ul>
+            }
+          </section>
+        }
+
+        @if (!isReadOnly) {
+          <section class="ri-card tw-animate-rise" style="animation-delay: 180ms">
+            <h3 class="tw-m-0 tw-text-[15px] tw-font-black tw-text-[var(--d3-ink-900)]">{{ 'd3.buildReview.layout.decisionTitle' | translate }}</h3>
+            <label for="uir-notes" class="tw-mb-1.5 tw-mt-3 tw-flex tw-flex-wrap tw-justify-between tw-gap-2 tw-text-[13px] tw-font-extrabold tw-text-[var(--d3-ink-900)]">
+              {{ 'd3.unitReview.finalNotes.label' | translate }}
+              <small class="tw-font-semibold tw-text-[var(--d3-ink-500)]">{{ hasRejections ? ('d3.unitReview.imagesView.requiredOnReject' | translate) : ('d3.unitReview.imagesView.optionalOnApprove' | translate) }}</small>
+            </label>
+            <textarea id="uir-notes" rows="3" class="ri-textarea" [(ngModel)]="finalNotes" [placeholder]="'d3.unitReview.finalNotes.placeholder' | translate"></textarea>
+            <div class="tw-mt-3 tw-flex tw-flex-col tw-gap-2 sm:tw-flex-row xl:tw-flex-col">
+              <button type="button" class="ri-btn ri-btn--ok" [disabled]="!allReviewed || hasRejections || hasNoPhotos || isSubmitting" (click)="submitDecision('approved')">
+                <i-tabler name="circle-check" class="icon-18"></i-tabler>
+                {{ 'd3.unitReview.imagesView.approveBtn' | translate }}
+              </button>
+              <button type="button" class="ri-btn ri-btn--no" [disabled]="!allReviewed || (!hasRejections && !hasNoPhotos) || isSubmitting" (click)="submitDecision('rejected')">
+                <i-tabler name="circle-x" class="icon-18"></i-tabler>
+                {{ 'd3.unitReview.actions.reject' | translate }}
+              </button>
+            </div>
+            @if (pendingCount > 0) {
+              <p class="tw-m-0 tw-mt-2 tw-flex tw-items-center tw-gap-1.5 tw-text-xs tw-text-[var(--d3-ink-500)]">
+                <i-tabler name="lock" class="icon-14"></i-tabler>
+                {{ 'd3.buildReview.layout.photosApproveLocked' | translate: { count: pendingCount } }}
+              </p>
+            }
+          </section>
+        }
+      </aside>
     </div>
+  </div>
   }
 
-  @if (!isLoading) {
-
-    @if (pendingCount > 0) {
-      <div class="validation-banner">
-        <i-tabler name="alert-triangle"></i-tabler>
-        <span>{{ 'd3.unitReview.imagesView.pendingPhotosWarning' | appPlural: pendingCount }}</span>
-      </div>
-    }
-
-    @if (hasNoPhotos) {
-      <app-review-empty-state
-        icon="photo-off"
-        titleKey="d3.unitReview.imagesView.emptyTitle"
-        descKey="d3.unitReview.imagesView.emptyDescription">
-      </app-review-empty-state>
-    }
-
-    @if (!hasNoPhotos) {
-
-    @if (mainPhoto) {
-      <section class="main-photo-section">
-        <div class="main-photo-card" [class.rejected]="mainPhoto.decision === 'rejected'" [class.accepted]="mainPhoto.decision === 'approved'">
-          <div class="main-photo-frame">
-            @if (!mainPhoto.loadFailed) {
-              <img [src]="mainPhoto.url" [alt]="mainPhoto.title" (error)="mainPhoto.loadFailed = true">
-            } @else {
-              <div class="photo-load-error">
-                <i-tabler name="photo-off"></i-tabler>
-                <span>{{ 'd3.unitReview.imagesView.noImageLabel' | translate }}</span>
-              </div>
-            }
-            <span class="main-photo-badge">{{ 'd3.unitReview.imagesView.mainPhoto.badge' | translate }}</span>
-          </div>
-
-          @if (mainPhoto.isPendingDeletion || mainPhoto.pendingIsMain !== null) {
-            <div class="photo-meta photo-meta--main">
-              @if (mainPhoto.isPendingDeletion) {
-                <span>{{ 'd3.unitReview.imagesView.pendingDeleteReview' | translate }}</span>
-              } @else if (mainPhoto.pendingIsMain !== null) {
-                <span>{{ 'd3.unitReview.imagesView.pendingMainPhotoReview' | translate }}</span>
-              }
-            </div>
-          }
-        </div>
-      </section>
-    }
-
-    @for (group of photoGroups; track group.key) {
-      <section class="photo-section">
-        <header class="section-heading">
-          <i-tabler [name]="group.icon"></i-tabler>
-          <h3>{{ group.title }}</h3>
-        </header>
-
-        <div class="photos-grid">
-          @for (photo of group.photos; track photo.id) {
-            <article class="photo-card" [attr.id]="photoCardId(photo)" [class.rejected]="photo.decision === 'rejected'" [class.accepted]="photo.decision === 'approved'">
-              <div class="photo-frame">
-                <span class="photo-index-badge">{{ photo.displayIndex }}</span>
-                @if (!photo.loadFailed) {
-                  <img [src]="photo.url" [alt]="photo.title" (error)="photo.loadFailed = true">
-                } @else {
-                  <div class="photo-load-error">
-                    <i-tabler name="photo-off"></i-tabler>
-                    <span>{{ 'd3.unitReview.imagesView.noImageLabel' | translate }}</span>
-                  </div>
-                }
-                  @if (photo.isMainPhoto) {
-                    <span class="main-photo-crown" [title]="'d3.unitReview.imagesView.mainPhoto.badge' | translate">
-                      <i-tabler name="crown"></i-tabler>
-                    </span>
-                  }
-                  <div class="photo-actions">
-                    <button class="photo-action photo-action--reject" type="button" [class.active]="photo.decision === 'rejected'" [disabled]="isReadOnly || !photo.canReview" (click)="setDecision(photo, 'rejected')">
-                      <i-tabler name="x"></i-tabler>
-                    </button>
-                    <button class="photo-action photo-action--approve" type="button" [class.active]="photo.decision === 'approved'" [disabled]="isReadOnly || !photo.canReview" (click)="setDecision(photo, 'approved')">
-                      <i-tabler name="check"></i-tabler>
-                    </button>
-                  </div>
-              </div>
-
-              <div class="photo-meta">
-                <strong>{{ photo.title }}</strong>
-                <span>{{ photo.category }}</span>
-                @if (photo.isPendingDeletion) {
-                  <span>{{ 'd3.unitReview.imagesView.pendingDeleteReview' | translate }}</span>
-                } @else if (photo.pendingIsMain !== null) {
-                  <span>{{ 'd3.unitReview.imagesView.pendingMainPhotoReview' | translate }}</span>
-                }
-              </div>
-
-              @if (photo.decision === 'rejected') {
-                <div class="rejection-fields">
-                  <input type="text" [(ngModel)]="photo.rejectionReason" [readonly]="isReadOnly" [placeholder]="'d3.unitReview.imagesView.rejectionReasonPlaceholder' | translate">
-                </div>
-              }
-            </article>
-          }
-        </div>
-      </section>
-    }
-
-    }
-
-    @if (hasRejections) {
-      <section class="rejection-summary">
-        <div class="summary-header">
-          <span class="summary-icon"><i-tabler name="clipboard-x"></i-tabler></span>
-          <div>
-            <h3>{{ 'd3.unitReview.imagesView.rejectionSummaryTitle' | translate }}</h3>
-            <p>{{ 'd3.unitReview.imagesView.rejectionSummarySubtitle' | translate }}</p>
-          </div>
-        </div>
-
-        <div class="rejection-list">
-          @for (photo of rejectedPhotos; track photo.id) {
-            <div
-              class="rejection-item"
-              role="button"
-              tabindex="0"
-              (click)="scrollToPhoto(photo)"
-              (keydown.enter)="scrollToPhoto(photo)">
-              <span class="rejection-index">{{ photo.displayIndex }}</span>
-              <div class="rejection-thumb">
-                @if (!photo.loadFailed) {
-                  <img [src]="photo.url" [alt]="photo.title">
-                } @else {
-                  <i-tabler name="photo-off"></i-tabler>
-                }
-              </div>
-              <div class="rejection-body">
-                <strong>{{ 'd3.unitReview.imagesView.photoLabel' | translate : { index: photo.displayIndex, group: photo.groupTitle } }}</strong>
-                @if (photo.title && photo.title !== photo.groupTitle) {
-                  <small>{{ photo.title }}</small>
-                }
-                @if (photo.rejectionReason.trim()) {
-                  <p>{{ photo.rejectionReason }}</p>
-                } @else {
-                  <p class="reason-missing">{{ 'd3.unitReview.imagesView.rejectionReasonMissing' | translate }}</p>
-                }
-              </div>
-            </div>
-          }
-        </div>
-      </section>
-    }
-
-    @if (!isReadOnly) {
-      <section class="final-notes-section">
-        <div class="notes-header">
-          <span>{{ 'd3.unitReview.finalNotes.label' | translate }}</span>
-          <small>{{ hasRejections ? ('d3.unitReview.imagesView.requiredOnReject' | translate) : ('d3.unitReview.imagesView.optionalOnApprove' | translate) }}</small>
-        </div>
-        <textarea [(ngModel)]="finalNotes" [placeholder]="'d3.unitReview.finalNotes.placeholder' | translate" rows="3"></textarea>
-      </section>
-
-      <footer class="action-buttons">
-        <button
-          class="btn btn-approve"
-          type="button"
-          [disabled]="!allReviewed || hasRejections || hasNoPhotos || isSubmitting"
-          (click)="submitDecision('approved')">
-          <span>{{ 'd3.unitReview.imagesView.approveBtn' | translate }}</span>
-          <i-tabler name="circle-check" class="btn-icon"></i-tabler>
-        </button>
-        <button
-          class="btn btn-reject"
-          type="button"
-          [disabled]="!allReviewed || (!hasRejections && !hasNoPhotos) || isSubmitting"
-          (click)="submitDecision('rejected')">
-          <span>{{ 'd3.unitReview.actions.reject' | translate }}</span>
-          <i-tabler name="circle-x" class="btn-icon"></i-tabler>
-        </button>
-      </footer>
-    }
-
+  <!-- Full-size preview -->
+  @if (previewPhoto; as p) {
+    <div class="ri-lb" (click)="closePreview()" role="dialog" aria-modal="true" [attr.aria-label]="'d3.buildReview.layout.preview' | translate">
+      <figure class="ri-lb__fig" (click)="$event.stopPropagation()">
+        <img [src]="p.url" [alt]="p.title">
+        <figcaption>
+          <span class="tw-truncate">{{ p.title }}</span>
+          <button type="button" (click)="closePreview()" [attr.aria-label]="'d3.buildReview.layout.close' | translate">
+            <i-tabler name="x" class="icon-18"></i-tabler>
+          </button>
+        </figcaption>
+      </figure>
+    </div>
   }
 
   } <!-- end loadState @else -->

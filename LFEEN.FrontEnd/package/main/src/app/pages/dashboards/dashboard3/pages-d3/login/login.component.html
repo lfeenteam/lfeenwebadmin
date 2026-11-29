@@ -29,6 +29,17 @@
       </div>
 
       <form class="login-form" [class.shake]="shake()" [formGroup]="loginForm" (ngSubmit)="onSubmit()" novalidate>
+        <!-- Why the admin was signed out (BUG-3003) -->
+        @if (sessionNotice(); as notice) {
+          <div class="form-alert form-alert--notice" role="status" aria-live="polite">
+            <i-tabler [name]="sessionNoticeIcons[notice]" class="icon-20"></i-tabler>
+            <div>
+              <strong>{{ 'd3.loginPage.form.sessionNotice.' + notice + 'Title' | translate }}</strong>
+              <span>{{ 'd3.loginPage.form.sessionNotice.' + notice + 'Body' | translate }}</span>
+            </div>
+          </div>
+        }
+
         <!-- Server error -->
         @if (serverErrors().length) {
           <div class="form-alert" role="alert">
@@ -55,6 +66,7 @@
             <i-tabler name="mail" class="icon-20"></i-tabler>
             <input
               id="login-email"
+              name="email"
               type="email"
               dir="ltr"
               placeholder="admin@lfeen.sa"
@@ -62,7 +74,7 @@
               autocomplete="username"
               [attr.aria-invalid]="!!emailError"
               aria-describedby="login-email-error"
-              (input)="serverErrors.set([])" />
+              (input)="clearMessages()" />
           </div>
           @if (emailError) {
             <span class="field-error" id="login-email-error">
@@ -82,13 +94,14 @@
             <i-tabler name="lock" class="icon-20"></i-tabler>
             <input
               id="login-password"
+              name="password"
               [type]="hide ? 'password' : 'text'"
               [placeholder]="'d3.loginPage.form.passwordPlaceholder' | translate"
               formControlName="password"
               autocomplete="current-password"
               [attr.aria-invalid]="!!passwordError"
               aria-describedby="login-password-error login-caps-lock"
-              (input)="serverErrors.set([])"
+              (input)="clearMessages()"
               (keydown)="checkCapsLock($event)"
               (keyup)="checkCapsLock($event)"
               (blur)="capsLock.set(false)" />

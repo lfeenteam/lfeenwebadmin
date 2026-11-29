@@ -52,14 +52,14 @@
       <!-- Type + description -->
       <section class="bi-card tw-animate-rise" style="animation-delay: 120ms">
         <div class="bi-head">
-          <span class="bi-head__ic"><app-catalog-icon [iconUrl]="unitTypeIconUrl" [iconKey]="unitTypeIconKey" [size]="20"></app-catalog-icon></span>
+          <span class="bi-head__ic"><app-catalog-icon [iconUrl]="unitTypeIconUrl" [iconKey]="unitTypeIconKey" fallback="home" [size]="20"></app-catalog-icon></span>
           <div class="tw-min-w-0 tw-flex-1">
-            <h3 class="bi-head__title" dir="auto">{{ unitTitle }}</h3>
+            <h3 class="bi-head__title">{{ unitTitle }}</h3>
             <small class="tw-text-xs tw-text-[var(--d3-ink-500)]">{{ unitType }} · {{ unitLocation }}</small>
           </div>
         </div>
         @if (unitDescription) {
-          <p class="bi-desc" dir="auto">{{ unitDescription }}</p>
+          <p class="bi-desc">{{ unitDescription }}</p>
           <p class="bi-note"><i-tabler name="info-circle" class="icon-14"></i-tabler>{{ 'd3.unitReview.basicInfoView.descriptionHint' | translate }}</p>
         }
       </section>
@@ -89,8 +89,8 @@
                     <app-catalog-icon [iconUrl]="room.iconUrl" [iconKey]="room.iconKey" [fallback]="room.icon" [size]="20"></app-catalog-icon>
                   </span>
                   <div class="tw-min-w-0 tw-flex-1">
-                    <b dir="auto">{{ room.title }}</b>
-                    @if (room.desc) { <small dir="auto">{{ room.desc }}</small> }
+                    <b>{{ room.title }}</b>
+                    @if (room.desc) { <small>{{ room.desc }}</small> }
                   </div>
                 </header>
                 <div class="bi-room__body">

@@ -13,6 +13,7 @@ import { formatApiDateLocal } from 'src/app/utils/date-format.util';
 import { getVisiblePages, formatLocalizedNumber } from 'src/app/utils/pagination.util';
 import { appLocale } from 'src/app/utils/locale-format.util';
 import { MatDialog } from '@angular/material/dialog';
+import { ActivatedRoute, Router } from '@angular/router';
 import { LoginService } from '../../services/login/login.service';
 import { transportErrorMessage } from '../../utils/transport-error.util';
 import {
@@ -61,6 +62,8 @@ export class CancellationRefundsComponent implements OnInit {
   private translate = inject(TranslateService);
   private toastr = inject(ToastrService);
   private dialog = inject(MatDialog);
+  private route = inject(ActivatedRoute);
+  private router = inject(Router);
 
   readonly canManage = computed(() =>
     hasCancellationRefundPermission(this.login, CANCELLATION_REFUND_PERMISSIONS.manage));
@@ -94,7 +97,34 @@ export class CancellationRefundsComponent implements OnInit {
   get visiblePages(): (number | '...')[] {
     return getVisiblePages(this.currentPage, this.totalPages);
   }
+  /**
+   * `?bookingNumber=` — opened from a settlement held by this refund (BUG-2205): its row is
+   * highlighted and scrolled to. The list has no server-side search, so it's matched on the page.
+   */
+  focusBooking: string | null = null;
+  private focusScrolled = false;
+
+  isFocused(row: CancellationRefund): boolean {
+    return !!this.focusBooking && (row.bookingNumber ?? '').trim().toLowerCase() === this.focusBooking.toLowerCase();
+  }
+
+  get focusFound(): boolean {
+    return this.rows.some(r => this.isFocused(r));
+  }
+
+  clearFocus(): void {
+    this.focusBooking = null;
+    this.router.navigate([], { relativeTo: this.route, queryParams: { bookingNumber: null, status: null }, queryParamsHandling: 'merge', replaceUrl: true });
+  }
+
+  private scrollToFocused(): void {
+    if (this.focusScrolled || !this.focusFound) return;
+    this.focusScrolled = true;
+    setTimeout(() => document.querySelector('.cr-row.is-focused')?.scrollIntoView({ block: 'center', behavior: 'smooth' }));
+  }
+
   ngOnInit(): void {
+    this.focusBooking = this.route.snapshot.queryParamMap.get('bookingNumber')?.trim() || null;
     this.load();
     // Error messages come back localized (Accept-Language), so refetch on language change.
     this.translate.onLangChange
@@ -126,6 +156,7 @@ export class CancellationRefundsComponent implements OnInit {
           }
           // The last row of a page can disappear after a retry.
           if (this.currentPage > this.totalPages) this.changePage(this.totalPages);
+          this.scrollToFocused();
         },
         error: () => {
           this.rows = [];

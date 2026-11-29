@@ -77,8 +77,8 @@
                 <span>{{ 'd3.buildReview.layout.licenseValidity' | translate }}</span>
                 <span [ngClass]="{ 'tw-text-red-600': v.daysLeft < 0 }">
                   {{ v.daysLeft >= 0
-                    ? ('d3.buildReview.layout.daysLeft' | translate: { count: v.daysLeft })
-                    : ('d3.buildReview.layout.expiredDaysAgo' | translate: { count: -v.daysLeft }) }}
+                    ? ('d3.buildReview.layout.daysLeft' | appPlural: v.daysLeft)
+                    : ('d3.buildReview.layout.expiredDaysAgo' | appPlural: -v.daysLeft) }}
                 </span>
               </div>
               <span class="tw-mt-2 tw-block tw-h-2 tw-overflow-hidden tw-rounded-full tw-bg-site-soft">

@@ -30,9 +30,9 @@
           <span class="pcr-avatar">{{ heroInitials }}</span>
         }
         <div class="pcr-who">
-          <h1 dir="auto">{{ heroName }}</h1>
+          <h1>{{ heroName }}</h1>
           @if (profile.locked.legalName && profile.locked.legalName !== heroName) {
-            <p dir="auto">{{ profile.locked.legalName }}</p>
+            <p>{{ profile.locked.legalName }}</p>
           }
         </div>
         <span class="pcr-pill is-mute">{{ businessTypeLabel(profile.businessType) }}</span>
@@ -41,7 +41,7 @@
       <dl class="pcr-locked">
         <div>
           <dt><i-tabler name="lock" class="icon-14"></i-tabler>{{ 'd3.profileChanges.locked.legalName' | translate }}</dt>
-          <dd [class.is-empty]="!profile.locked.legalName" dir="auto">{{ profile.locked.legalName || ('d3.reviewAccount.layout.notAdded' | translate) }}</dd>
+          <dd [class.is-empty]="!profile.locked.legalName">{{ profile.locked.legalName || ('d3.reviewAccount.layout.notAdded' | translate) }}</dd>
         </div>
         <div>
           <dt><i-tabler name="lock" class="icon-14"></i-tabler>{{ 'd3.profileChanges.locked.companyNumber' | translate }}</dt>

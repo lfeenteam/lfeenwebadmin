@@ -15,13 +15,21 @@ import {
 } from '../../../../interfaces/demo-account.model';
 import { DemoApiError, demoErrorMessage, formatRiyadhDate, readDemoError } from '../../demo-accounts.util';
 import { AppPluralPipe } from 'src/app/pipes/app-plural.pipe';
+import { MatDialog } from '@angular/material/dialog';
+import {
+  CloseActivationRequestDialogComponent,
+  CloseActivationRequestDialogData
+} from '../close-activation-request-dialog/close-activation-request-dialog.component';
 
-/** The follow-up buttons, in display order. */
-const FOLLOW_UPS: { status: ActivationRequestStatus; icon: string; primary?: boolean }[] = [
+/**
+ * The follow-up buttons, in display order. Closing comes last, set apart and in red, and asks
+ * first — so it is never mistaken for the dialog's own close button.
+ */
+const FOLLOW_UPS: { status: ActivationRequestStatus; icon: string; primary?: boolean; danger?: boolean }[] = [
   { status: 'Contacted', icon: 'phone-check', primary: true },
   { status: 'Converted', icon: 'user-check' },
-  { status: 'Closed', icon: 'circle-x' },
   { status: 'New', icon: 'arrow-back-up' },
+  { status: 'Closed', icon: 'circle-x', danger: true },
 ];
 
 // One activation request: contact data, the trial summary and the follow-up actions.
@@ -37,6 +45,7 @@ export class ActivationRequestPanelComponent {
   private readonly service = inject(DemoAccountsService);
   private readonly translate = inject(TranslateService);
   private readonly toastr = inject(ToastrService);
+  private readonly dialog = inject(MatDialog);
 
   @Input({ required: true }) request!: ActivationRequest;
   /** Without DemoAccounts.Manage the follow-up buttons are hidden. */
@@ -73,6 +82,23 @@ export class ActivationRequestPanelComponent {
       { key: 'customers', value: t.customersCount },
       { key: 'services', value: t.servicesCount },
     ];
+  }
+
+  /** A follow-up button: Closed is confirmed first, the others go straight away. */
+  onFollowUp(status: ActivationRequestStatus): void {
+    if (this.saving || !this.canManage) return;
+    if (status !== 'Closed') {
+      this.setStatus(status);
+      return;
+    }
+    this.dialog.open<CloseActivationRequestDialogComponent, CloseActivationRequestDialogData, boolean>(
+      CloseActivationRequestDialogComponent, {
+        width: '440px',
+        maxWidth: '94vw',
+        autoFocus: false,
+        direction: this.lang === 'en' ? 'ltr' : 'rtl',
+        data: { contactName: this.request.contactName },
+      }).afterClosed().subscribe(ok => { if (ok) this.setStatus('Closed'); });
   }
 
   setStatus(status: ActivationRequestStatus): void {

@@ -96,7 +96,8 @@
                   <span class="mobile-field-label">{{ 'd3.subscriptions.table.activeServices' | translate }}</span>
                   <div class="d-flex align-items-center flex-wrap gap-6">
                     @for (svc of account.services.slice(0, maxServiceIcons); track $index) {
-                      <span class="service-chip d-inline-flex align-items-center gap-6" [class.service-chip--expired]="svc.expired">
+                      <span class="service-chip d-inline-flex align-items-center gap-6" [class.service-chip--expired]="svc.expired"
+                            [matTooltip]="svc.name" [attr.aria-label]="svc.name">
                         <span class="service-mini-icon d-flex align-items-center justify-content-center">
                           <i-tabler [name]="svc.icon" class="icon-14"></i-tabler>
                         </span>

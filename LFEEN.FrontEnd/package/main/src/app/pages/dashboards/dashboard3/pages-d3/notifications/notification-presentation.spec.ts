@@ -1,5 +1,6 @@
 import { AdminNotification } from '../../interfaces/admin-notification.model';
-import { categoryOf, iconOf, isKnownType, routeFor, severityOf } from './notification-presentation';
+import { appLocale } from 'src/app/utils/locale-format.util';
+import { categoryOf, iconOf, isKnownType, relativeTime, routeFor, severityOf } from './notification-presentation';
 
 const notification = (overrides: Partial<AdminNotification>): AdminNotification => ({
   id: 'n1',
@@ -44,10 +45,63 @@ describe('notification presentation — MerchantSettlementDebt (BUG-2312)', () =
     expect(routeFor(item)).toEqual({ commands: ['settlements'] });
   });
 
+  it('shows a stored DemoSignupCompleted under Reviews with its own icon (BUG-2876)', () => {
+    expect(isKnownType('DemoSignupCompleted')).toBeTrue();
+    expect(categoryOf('DemoSignupCompleted')).toBe('reviews');
+    expect(severityOf('DemoSignupCompleted')).toBe('info');
+    expect(iconOf('DemoSignupCompleted')).toBe('user-plus');
+    const item = notification({ type: 'DemoSignupCompleted', referenceType: 'DemoInvitation', referenceId: 'd7' });
+    expect(routeFor(item)).toEqual({ commands: ['demo-accounts', 'd7'] });
+  });
+
   it('still falls back for unknown types', () => {
     expect(isKnownType('SomethingNew')).toBeFalse();
     expect(categoryOf('SomethingNew')).toBeNull();
     expect(iconOf('SomethingNew')).toBe('bell');
     expect(severityOf('SomethingNew')).toBe('neutral');
+  });
+});
+
+describe('relativeTime — Riyadh calendar days (BUG-2656)', () => {
+  const at = (iso: string) => new Date(iso).getTime();
+
+  it('reads two calendar days back as "2 days ago", not "yesterday", after only 39 hours', () => {
+    // 21 Nov 7:31 pm Riyadh → 23 Nov 10:41 am Riyadh
+    const now = at('2026-11-23T07:41:00Z');
+    expect(relativeTime('2026-11-21T16:31:14Z', 'en', now)).toBe('2 days ago');
+    expect(relativeTime('2026-11-21T16:31:14Z', 'ar', now)).toBe(
+      new Intl.RelativeTimeFormat(appLocale('ar'), { numeric: 'always' }).format(-2, 'day'),
+    );
+  });
+
+  it('reads last night 11 pm as "yesterday" the next morning, not "10 hours ago"', () => {
+    const now = at('2026-11-23T07:00:00Z'); // 10 am Riyadh
+    expect(relativeTime('2026-11-22T20:00:00Z', 'en', now)).toBe('yesterday');
+    expect(relativeTime('2026-11-22T20:00:00Z', 'ar', now)).toBe(
+      new Intl.RelativeTimeFormat(appLocale('ar'), { numeric: 'auto' }).format(-1, 'day'),
+    );
+  });
+
+  it('switches day at Riyadh midnight, not UTC midnight', () => {
+    // 22 Nov 11:30 pm Riyadh vs 23 Nov 12:30 am Riyadh — same UTC date, different Riyadh dates
+    expect(relativeTime('2026-11-22T20:30:00Z', 'en', at('2026-11-22T21:30:00Z'))).toBe('yesterday');
+  });
+
+  it('uses hours and minutes within the same day', () => {
+    const now = at('2026-11-23T09:00:00Z');
+    expect(relativeTime('2026-11-23T07:00:00Z', 'en', now)).toBe('2 hours ago');
+    expect(relativeTime('2026-11-23T08:55:00Z', 'en', now)).toBe('5 minutes ago');
+    expect(relativeTime('2026-11-23T08:59:30Z', 'en', now)).toBe('this minute');
+  });
+
+  it('never says "tomorrow" or "in …" for a timestamp slightly ahead of the clock', () => {
+    expect(relativeTime('2026-11-23T09:01:00Z', 'en', at('2026-11-23T09:00:00Z'))).toBe('this minute');
+  });
+
+  it('counts weeks, months and years from calendar days', () => {
+    const now = at('2026-11-23T09:00:00Z');
+    expect(relativeTime('2026-11-16T09:00:00Z', 'en', now)).toBe('1 week ago');
+    expect(relativeTime('2026-10-01T09:00:00Z', 'en', now)).toBe('1 month ago');
+    expect(relativeTime('2025-11-01T09:00:00Z', 'en', now)).toBe('1 year ago');
   });
 });

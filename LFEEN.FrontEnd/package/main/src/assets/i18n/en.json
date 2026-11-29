@@ -632,9 +632,9 @@
           "linkValidDays": "Link validity (days)",
           "linkValidHelp": "How long the link can be opened for the first time. After the first open the data stays visible until the trial ends.",
           "openBefore": "Must be opened before",
-          "linkValidSummary": "Open within {{days}} days",
+          "linkValidSummary": { "one": "Open within 1 day", "other": "Open within {{count}} days" },
           "standardWelcome": "Standard welcome message",
-          "trialDays": "{{days}}-day trial",
+          "trialDays": { "one": "1-day trial", "other": "{{count}}-day trial" },
           "created": "{{links}} created",
           "resultTitle": "{{links}} created ✅",
           "noPageUrl": "The link page URL is not set on the server (Demo:SelfSignup:PageUrl), so only the link code is shown. Set it, then copy the links from the tracking table.",
@@ -656,7 +656,7 @@
           "title": "Link page preview",
           "subtitle": "What the organisation sees when it opens the link",
           "ready": "Your demo account is ready",
-          "daysLeft": "{{days}} days left",
+          "daysLeft": { "one": "1 day left", "other": "{{count}} days left" },
           "copyAll": "Copy all details",
           "signIn": "Sign in now →",
           "keep": "Keep this link: your details are here any time until the trial ends.",
@@ -863,8 +863,15 @@
         "actions": {
           "Contacted": "Contacted",
           "Converted": "Signed up",
-          "Closed": "Close",
+          "Closed": "Close request",
           "New": "Back to new"
+        },
+        "closeDialog": "Close dialog",
+        "closeConfirm": {
+          "title": "Close this request?",
+          "body": "The status of {{name}}'s request will change to “Closed”. You can move it back to “New” later.",
+          "keep": "Cancel",
+          "confirm": "Close request"
         },
         "updated": "Request updated: {{status}}"
       },
@@ -896,7 +903,11 @@
         "invalid": "Fix the marked problems in the text before sending.",
         "sendTest": "Send a copy to my email",
         "testSent": "Sent to {{recipient}}",
-        "testLimit": "The test-copy limit has been reached. Try again shortly."
+        "testLimit": "The test-copy limit has been reached. Try again shortly.",
+        "issues": {
+          "UNKNOWN_VARIABLE": "{{text}} is not a field. Pick a field from the buttons above.",
+          "UNKNOWN_VARIABLE_SUGGEST": "{{text}} is not a field. Did you mean “{{suggestion}}”?"
+        }
       },
       "neverDelivered": "No invitation delivered yet",
       "filters": {
@@ -1480,10 +1491,37 @@
       }
     },
     "banRefunds": {
+      "layout": {
+        "title": "Ban refunds",
+        "searchPlaceholder": "Booking number or guest name",
+        "searchPageHint": "Search looks in the current page only. Try another page or status.",
+        "total": "All refunds",
+        "totalHint": "From building or unit bans",
+        "needsYou": "Need your decision",
+        "showThem": "Show them",
+        "nothingWaiting": "Nothing waiting for a decision",
+        "actions": "Actions",
+        "details": "Details",
+        "attempts": "Attempts: {{count}}",
+        "whyFailed": "Why it failed",
+        "doneHint": "The amount went back to the payment method the guest used.",
+        "noNote": "No note",
+        "timeline": "Timeline",
+        "stepStarted": "Automatic refund started",
+        "stepLast": "Last attempt ({{count}})",
+        "stepNext": "Next attempt",
+        "stepRefunded": "Refunded to the guest",
+        "stepResolved": "Closed manually"
+      },
       "title": "Ban Refunds",
       "currencySar": "SAR",
       "intro": "Guest refunds for bookings cancelled because a building or unit was banned. Refunds run automatically; failures land here under “Needs manual review”.",
       "refresh": "Refresh",
+      "focus": {
+        "showing": "The refund for booking {{number}} is highlighted below.",
+        "notFound": "The refund for booking {{number}} isn't on this page — it may already be resolved or on another page.",
+        "clear": "Clear highlight"
+      },
       "failureReasons": {
         "gatewayError": "The payment gateway refund failed",
         "requiresManualReview": "The payment gateway requires a manual review",
@@ -1765,6 +1803,11 @@
       "currencySar": "SAR",
       "intro": "Guest refunds for cancelled bookings that stopped for review: either the automatic refund failed after several attempts, or it needs a manual refund (cash or bank transfer with no payment gateway). “Retry” puts the refund back in the queue.",
       "refresh": "Refresh",
+      "focus": {
+        "showing": "The refund for booking {{number}} is highlighted below.",
+        "notFound": "The refund for booking {{number}} isn't on this page — it may already be resolved or on another page.",
+        "clear": "Clear highlight"
+      },
       "cancelledAt": "Opened {{date}}",
       "technicalDetails": "Technical details",
       "technicalDetailsHide": "Hide technical details",
@@ -1839,6 +1882,39 @@
       }
     },
     "additionalConditions": {
+      "layout": {
+        "subtitle": "Terms written by hosts; each one gets its own decision.",
+        "total": "All conditions",
+        "totalIn": {
+          "account": "In accounts",
+          "property": "In buildings",
+          "unit": "In units"
+        },
+        "status": {
+          "pending": "Awaiting review",
+          "approved": "Approved",
+          "rejected": "Rejected"
+        },
+        "scopes": {
+          "account": "Accounts",
+          "property": "Buildings",
+          "unit": "Units"
+        },
+        "order": "Oldest edit first",
+        "conditionsCount": "{{count}} conditions",
+        "approveGroup": "Approve all ({{count}})",
+        "approveEdit": "Approve edit",
+        "diffHint": "The edit compared with the text guests see now",
+        "added": "Added",
+        "removed": "Removed",
+        "missingTranslation": "The host wrote this condition in one language only",
+        "empty": {
+          "pending": "No conditions awaiting review here",
+          "approved": "No approved conditions here",
+          "rejected": "No rejected conditions here"
+        },
+        "emptyHint": "Try another level or status above."
+      },
       "title": "Additional Conditions",
       "pendingTitle": "Additional Conditions Awaiting Review",
       "awaitingCount": "{{count}} awaiting review",
@@ -2522,6 +2598,18 @@
         "hidePassword": "Hide password",
         "capsLock": "Caps Lock is on",
         "errorTitle": "Couldn’t sign you in",
+        "sessionNotice": {
+          "expiredTitle": "Your session has expired",
+          "expiredBody": "Sign in again to pick up where you left off.",
+          "elsewhereTitle": "Security alert",
+          "elsewhereBody": "Your account was signed in on another device, so this session was ended. Sign in again to continue.",
+          "passwordChangedTitle": "Password changed",
+          "passwordChangedBody": "Your account's password was changed, so this session was ended. Sign in with the new password.",
+          "revokedTitle": "Session ended",
+          "revokedBody": "This session was signed out. Sign in again to continue.",
+          "inactiveTitle": "Account deactivated",
+          "inactiveBody": "Your account has been deactivated. Contact your administrator to reactivate it."
+        },
         "errors": {
           "emailRequired": "Enter your email",
           "emailInvalid": "Enter a valid email address",
@@ -3280,8 +3368,8 @@
         "notAllowed": "Not allowed",
         "licenseDetails": "Licence details",
         "licenseValidity": "Licence validity",
-        "daysLeft": "{{count}} days left",
-        "expiredDaysAgo": "Expired {{count}} days ago",
+        "daysLeft": { "one": "1 day left", "other": "{{count}} days left" },
+        "expiredDaysAgo": { "one": "Expired 1 day ago", "other": "Expired {{count}} days ago" },
         "sectionOf": "Section {{n}} of {{total}}",
         "backToSections": "Back to all sections",
         "decisionTitle": "Decision for this section",
@@ -3599,6 +3687,11 @@
         "remaining": "{{count}} of {{total}} left to review",
         "allReviewed": "All sections reviewed",
         "infoOnly": "View only",
+        "standardTime": "Standard time",
+        "allowed": "Allowed",
+        "rulesApplied": "Apply to this unit",
+        "rulesNotApplied": "Don't apply",
+        "rulesSummary": "{{on}} apply · {{off}} don't",
         "startHere": "Start here",
         "next": "Next",
         "startReview": "Start review",
@@ -3822,6 +3915,74 @@
         "approveBtn": "Approve Access Method",
         "pendingPhotosWarning": { "one": "1 photo is still pending review. Please review all photos before submitting.", "other": "{{count}} photos are still pending review. Please review all photos before submitting." },
         "photosFailedToLoadWarning": "Access photos were uploaded but could not be loaded. Review each one and make your decision — it must still be submitted even if the image doesn't display."
+      },
+      "sectionsLayout": {
+        "allServices": "All services",
+        "inGroups": "In {{count}} groups",
+        "free": "Free",
+        "freeHint": "Shown to the guest at no cost",
+        "paid": "Paid",
+        "paidHint": "Added to the booking",
+        "topCost": "Highest cost",
+        "servicesCount": "{{count}} services",
+        "infoOnlyTitle": "Information only",
+        "infoOnlyHint": "Services need no decision. Review them with the other sections before the unit’s final decision.",
+        "backToSummary": "Back to review summary",
+        "rulesCount": "{{count}} rules",
+        "reasonsCount": "{{count}} linked cancellation reasons",
+        "topRefund": "Highest refund",
+        "rulesTitle": "Refund rules",
+        "rulesHint": "Applied in priority order",
+        "byTime": "By cancellation time",
+        "periodsCount": "{{count}} periods",
+        "ofBooking": "of the booking",
+        "fixedRate": "Fixed rate",
+        "exampleBooking": "Example: a booking of",
+        "exampleRefund": "refunds the guest",
+        "checkRulesOk": "Every rule has a refund value",
+        "checkRulesBad": "A rule has no refund value",
+        "routeTitle": "Access route",
+        "routeHint": "Review each photo in order, from the street to the unit door",
+        "reviewedOf": "{{done}} of {{total}} reviewed",
+        "accept": "Accept",
+        "reject": "Reject",
+        "accepted": "Accepted",
+        "rejected": "Rejected",
+        "photosOf": "{{done}} of {{total}} photos",
+        "reviewEach": "Accept or reject each photo",
+        "rejectedCount": "{{count}} rejected",
+        "allAccepted": "All photos accepted",
+        "reviewFirst": "Review all photos first",
+        "willReject": "Some photos are rejected, so the section will be rejected",
+        "ready": "Ready to approve",
+        "hostGuideHint": "As written by the host"
+      },
+      "pricingLayout": {
+        "perNight": "per night",
+        "floorHint": "A night is never priced below this",
+        "highest": "Highest price this month",
+        "peakNights": "{{count}} nights · show in calendar",
+        "allBase": "All nights at the base price",
+        "available": "Available nights",
+        "ofDays": "{{count}} of {{total}}",
+        "average": "Average",
+        "filterByPrice": "Filter by price",
+        "nights": "{{count}} nights",
+        "week": "Week {{n}}",
+        "nightOff": "This night is not bookable",
+        "nightAbove": "{{pct}}% above the base price",
+        "nightBelow": "{{pct}}% below the base price",
+        "nightBase": "At the base price",
+        "weekend": "Weekend",
+        "legendBase": "Base price",
+        "legendDiff": "Different price",
+        "policiesTitle": "Pricing policies and seasons",
+        "on": "On",
+        "off": "Off",
+        "checkBaseOk": "Base price is above the safety floor",
+        "checkBaseBad": "Base price is below the safety floor",
+        "checkNightsOk": "No nights below the safety floor this month",
+        "checkNightsBad": "{{count}} nights below the safety floor this month"
       },
       "pricingView": {
         "pageTitle": "Pricing Policy Review",
@@ -4457,7 +4618,10 @@
           "Worker": "Worker"
         },
         "reason": {
-          "Other": "Other"
+          "NoService": "No service",
+          "InappropriateManner": "Inappropriate manner",
+          "Other": "Other",
+          "Unknown": "Unspecified reason"
         }
       },
       "assignDialog": {
@@ -4678,7 +4842,7 @@
           "finance": "Finance",
           "details": "Details"
         },
-        "bookingNumberLabel": "Booking #",
+        "bookingNumberLabel": "Booking number",
         "guestInfoTitle": "Guest Information",
         "guestSection": {
           "guestName": "Guest Name",
@@ -5037,7 +5201,7 @@
       "stats": {
         "totalSales": "Total Sales",
         "salesDelta": "{{value}} SAR vs last month",
-        "salesDeltaSuffix": "vs last month",
+        "salesDeltaSuffix": "this month vs last",
         "totalUsers": "Total Users",
         "newUsers": "{{value}} new users",
         "activeSims": "Active SIMs",
@@ -5112,7 +5276,7 @@
         "country": "Country",
         "scope": "Scope",
         "validity": "Plan Duration",
-        "simsCount": "Number of SIMs",
+        "userSims": "Customer's SIMs: {{count}}",
         "carrier": "Network Provider",
         "planPrice": "Plan Price"
       },
@@ -5239,7 +5403,7 @@
       },
       "empty": {
         "title": "No SIMs",
-        "desc": "There are no SIMs matching your search"
+        "desc": "There are no SIMs in this tab yet"
       },
       "noResults": {
         "title": "No matching results",
@@ -5253,6 +5417,30 @@
       }
     },
     "settlements": {
+      "layout": {
+        "title": "Settlements",
+        "subtitle": "Host payout requests and merchant balances.",
+        "totalPendingHint": "Waiting to be transferred",
+        "avgHint": "Net after the platform fee",
+        "oldest": "Oldest pending request",
+        "needsFollowUp": "needs follow-up",
+        "days": "{{count}} days",
+        "daysAgo": "{{count}} days ago",
+        "late": "Late",
+        "transferred": "Transferred",
+        "transferRef": "Transfer ref.",
+        "remaining": "Remaining",
+        "debts": {
+          "owedBy": "Owed by merchants",
+          "owedByHint": "Refunds after settlement not yet deducted",
+          "owedTo": "Owed to merchants",
+          "owedToHint": "Earnings not yet settled",
+          "net": "Net balance",
+          "onThem": "Owed by",
+          "forThem": "Owed to",
+          "onlyClaims": "Claims only"
+        }
+      },
       "title": "Settlements",
       "subtitle": "Track payment settlement requests with accounts",
       "tabs": {
@@ -5348,6 +5536,9 @@
         "onHoldTitle": "This payout is on hold and can't be executed yet",
         "blockerSummary": "A refund on this settlement's bookings hasn't completed yet — finish the refund, then try again.",
         "blockerDetails": "Details",
+        "blockerBooking": "Booking:",
+        "openCancellationRefund": "Open cancellation refunds",
+        "openBanRefund": "Open ban refunds",
         "blockedTitle": "The recalculation can't be applied yet",
         "applyBtn": "Apply",
         "applied": "The payout was recalculated",
@@ -5690,8 +5881,8 @@
       "summary": {
         "setupFee": "one-time setup fee of {{amount}} SAR",
         "noSetupFee": "no setup fee",
-        "trialDays": "{{count}}-day free trial",
-        "trialCount": "first {{count}} operations free",
+        "trialDays": { "one": "1-day free trial", "other": "{{count}}-day free trial" },
+        "trialCount": { "one": "first operation free", "other": "first {{count}} operations free" },
         "noTrial": "no free trial"
       },
       "noPricing": {
@@ -5929,8 +6120,8 @@
         "subtitle": "Enable or disable each service, and adjust its details and prices set in Saudi Riyal",
         "searchPlaceholder": "Search for a service name...",
         "configureBtn": "Service settings",
-        "trialBadge": "{{days}}-day free trial",
-        "trialOpsBadge": "{{count}} free operations",
+        "trialBadge": { "one": "1-day free trial", "other": "{{count}}-day free trial" },
+        "trialOpsBadge": { "one": "1 free operation", "other": "{{count}} free operations" },
         "typeBadge": {
           "Paid": "Paid subscription",
           "Free": "Always free",
@@ -6748,10 +6939,58 @@
         "SystemAlert": "System alert",
         "DemoActivationRequested": "Demo activation request",
         "DemoSignupOpened": "Demo link opened for the first time",
+        "DemoSignupCompleted": "New signup from a demo link",
         "default": "Notification"
       }
     },
     "platformOffers": {
+      "layout": {
+        "total": "All offers",
+        "activeNow": "{{count}} active now",
+        "all": "All",
+        "discountRange": "Discount value",
+        "activation": "Activation",
+        "copyCode": "Copy code",
+        "codeCopied": "Code copied",
+        "upTo": "up to",
+        "ended": "Ended",
+        "stopped": "Stopped manually",
+        "startsIn": "Starts in {{count}} days",
+        "daysLeft": "{{count}} days left",
+        "noEnd": "No end date",
+        "ofLimit": "of {{limit}}",
+        "remaining": "{{count}} remaining",
+        "inUnits": "in {{count}} units",
+        "monthCompare": "This month vs last month",
+        "thisMonth": "This month",
+        "lastMonth": "Last month",
+        "topPayment": "Most used payment method: {{method}}",
+        "stepsLabel": "Form sections",
+        "steps": {
+          "basics": "Basics",
+          "basicsHint": "Name, description, banner",
+          "discountScope": "Discount & scope",
+          "discountScopeHint": "Value, code, units",
+          "timingStay": "Timing & stay",
+          "timingStayHint": "Period, days, stay",
+          "limitsSettings": "Limits & settings",
+          "limitsSettingsHint": "Usage and channel",
+          "content": "Content",
+          "contentHint": "Exclusions, messages, terms"
+        },
+        "stepHasErrors": "Has invalid fields",
+        "optional": "Optional",
+        "sectionDone": "Section complete",
+        "daysHint": "Leave all days unselected to run the offer every day.",
+        "checks": {
+          "names": "Internal name in Arabic and English",
+          "value": "Discount value",
+          "code": "An available coupon code",
+          "units": "At least one unit"
+        },
+        "missing": "{{count}} required fields left",
+        "readyToSave": "All required fields are filled"
+      },
       "title": "Platform Offers",
       "subtitle": "Admin-owned offers that apply platform-wide, to any unit regardless of merchant",
       "add": "Add Offer",
@@ -6796,6 +7035,20 @@
       "form": { "createTitle": "Create Platform Offer", "editTitle": "Edit Platform Offer", "subtitle": "Configure an offer that applies across the platform, regardless of merchant.", "preview": "Preview", "unnamed": "Unnamed offer", "save": "Save Offer", "saving": "Saving…", "addExclusion": "Add Exclusion Period", "addMessage": "Add Message", "addTerm": "Add Term" }
     },
     "contactUs": {
+      "layout": {
+        "total": "All messages",
+        "totalHint": "Sent through the contact form",
+        "newMessages": "New messages",
+        "awaitingReview": "Awaiting review",
+        "noNew": "No new messages",
+        "previousMessage": "Previous message",
+        "nextMessage": "Next message",
+        "copy": "Copy",
+        "copied": "Copied",
+        "stages": "Request stages",
+        "notYet": "Not yet",
+        "closeHint": "After replying to the sender, close the request."
+      },
       "title": "Contact Us",
       "subtitle": "Review and resolve messages received from visitors",
       "total": { "one": "message", "other": "messages" },
@@ -6971,8 +7224,8 @@
           "titleEnRequired": "English title is required",
           "contentArRequired": "Arabic answer is required",
           "contentEnRequired": "English answer is required",
-          "minLength": "Must be at least {{min}} characters",
-          "maxLength": "Maximum {{max}} characters",
+          "minLength": { "one": "Must be at least 1 character", "other": "Must be at least {{count}} characters" },
+          "maxLength": { "one": "Maximum 1 character", "other": "Maximum {{count}} characters" },
           "orderRequired": "Order is required",
           "orderMin": "Order must be 1 or higher",
           "orderMax": "Order must not exceed {{max}}",
@@ -7044,6 +7297,7 @@
         "audioUrlPlaceholder": "https://cdn.lfeen.com/ivr/script.mp3",
         "optionsSection": "Menu Options (DTMF)",
         "addOption": "Add Option",
+        "removeOption": "Remove option",
         "digit": "Digit",
         "digitPlaceholder": "1",
         "description": "Description",

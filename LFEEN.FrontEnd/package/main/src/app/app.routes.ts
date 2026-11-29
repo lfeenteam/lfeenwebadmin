@@ -8,6 +8,7 @@ import { appRuntimeViewGuard } from './guards/app-runtime-view.guard';
 import { settingsViewGuard } from './guards/settings-view.guard';
 import { cancellationRefundsViewGuard } from './guards/cancellation-refunds-view.guard';
 import { settlementDebtsRedirectGuard } from './guards/settlement-debts-redirect.guard';
+import { serviceFaqRedirectGuard } from './guards/service-faq-redirect.guard';
 import { pageAccessGuard, pageWriteGuard, permissionGuard } from './guards/page-access.guard';
 import { canOpenDemoSignupLinks, canOpenWalletApprovals, hasPermission } from './guards/page-access';
 import { unsavedChangesGuard } from './guards/unsaved-changes.guard';
@@ -984,8 +985,10 @@ export const routes: Routes = [
                 // Service (worker) app FAQ — BUG-2453 / TAS-2317.
                 // The service (worker) app FAQ is a tab of the FAQ page (TAS-2317); old links land on it.
                 path: 'service-faq',
+                // A string redirectTo drops its ?tab=service (BUG-3008), so a guard builds the UrlTree.
                 pathMatch: 'full',
-                redirectTo: 'client-faq?tab=service',
+                canActivate: [serviceFaqRedirectGuard],
+                children: [],
               },
               {
                 path: 'call-scripts',

@@ -1,8 +1,9 @@
-import { Component, DestroyRef, OnInit, computed, inject } from '@angular/core';
+import { Component, DestroyRef, ElementRef, HostListener, OnInit, QueryList, ViewChildren, afterNextRender, computed, inject, NgZone } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { MatDialog } from '@angular/material/dialog';
+import { ActivatedRoute, Router } from '@angular/router';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { TablerIconsModule } from 'angular-tabler-icons';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
@@ -53,7 +54,7 @@ const ERROR_KEYS: Record<string, string> = {
   standalone: true,
   imports: [CommonModule, TablerIconsModule, TranslateModule, MatTooltipModule, DashboardEmptyComponent, DashboardLoadingComponent, AppPluralPipe],
   templateUrl: './ban-refunds.component.html',
-  styleUrl: './ban-refunds.component.scss'
+  styleUrls: ['./ban-refunds.component.scss', './ban-refunds-layout.scss']
 })
 export class BanRefundsComponent implements OnInit {
   private destroyRef = inject(DestroyRef);
@@ -62,6 +63,8 @@ export class BanRefundsComponent implements OnInit {
   private translate = inject(TranslateService);
   private toastr = inject(ToastrService);
   private dialog = inject(MatDialog);
+  private route = inject(ActivatedRoute);
+  private router = inject(Router);
 
   readonly canManage = computed(() => this.login.permissions().some(p => p.toLowerCase() === 'banrefunds.manage'));
 
@@ -86,6 +89,131 @@ export class BanRefundsComponent implements OnInit {
 
   private loadSub?: Subscription;
   private refreshSub?: Subscription;
+  private countSubs: Subscription[] = [];
+
+  // ── Layout state (display only) ──
+
+  /** Total per tab, for the summary and the tab badges; null until known. */
+  counts: Record<RefundTab, number | null> = { All: null, ManualReview: null, Pending: null, Succeeded: null, Resolved: null };
+
+  readonly statusParts: { id: RefundStatus; labelKey: string; tone: string }[] = [
+    { id: 'ManualReview', labelKey: 'd3.banRefunds.status.manualReview', tone: 'red'   },
+    { id: 'Pending',      labelKey: 'd3.banRefunds.status.pending',      tone: 'amber' },
+    { id: 'Succeeded',    labelKey: 'd3.banRefunds.status.succeeded',    tone: 'green' },
+    { id: 'Resolved',     labelKey: 'd3.banRefunds.status.resolved',     tone: 'grey'  },
+  ];
+
+  /** Filters the loaded page only — the endpoint has no search. */
+  searchQuery = '';
+  /** Rows whose detail strip is open. */
+  openIds = new Set<number>();
+
+  @ViewChildren('tabBtn') private tabBtns!: QueryList<ElementRef<HTMLButtonElement>>;
+  thumb: { width: number; height: number; x: number; y: number } | null = null;
+  /** False for the first placement, so the thumb appears in place instead of sliding in. */
+  thumbReady = false;
+
+  constructor() {
+    afterNextRender(() => {
+      this.observeTabs();
+      this.moveThumb();
+      this.tabBtns?.changes.subscribe(() => this.observeTabs());
+    });
+    inject(DestroyRef).onDestroy(() => this.tabsObserver?.disconnect());
+  }
+
+  private readonly thumbZone = inject(NgZone);
+
+  private tabsObserver?: ResizeObserver;
+
+
+  /** Watches every tab's size so the thumb always matches the active tab. */
+
+  private observeTabs() {
+
+    this.tabsObserver?.disconnect();
+
+    if (typeof ResizeObserver === 'undefined') return;
+
+    this.tabsObserver = new ResizeObserver(() => this.thumbZone.run(() => this.moveThumb()));
+
+    this.tabBtns?.forEach((b) => this.tabsObserver!.observe(b.nativeElement));
+
+  }
+
+
+  @HostListener('window:resize')
+  moveThumb(): void {
+    const btn = this.tabBtns?.find(b => b.nativeElement.dataset['tab'] === this.activeTab)?.nativeElement;
+    if (!btn) return;
+    const first = !this.thumb;
+    this.thumb = { width: btn.offsetWidth, height: btn.offsetHeight, x: btn.offsetLeft, y: btn.offsetTop };
+    if (first) {
+      // Tab widths change once the web font is in: measure again (still without sliding).
+      document.fonts?.ready.then(() => this.moveThumb());
+    }
+  }
+
+  /** Rows to show: the search filter, and in "All" the ones waiting for a decision first. */
+  get visibleRows(): ListingBanRefund[] {
+    const q = this.searchQuery.trim().toLowerCase();
+    const rows = q
+      ? this.rows.filter(r => `${r.bookingNumber ?? ''} ${r.guestName ?? ''}`.toLowerCase().includes(q))
+      : this.rows;
+    if (this.activeTab !== 'All') return rows;
+    return [...rows].sort((a, b) => Number(b.status === 'ManualReview') - Number(a.status === 'ManualReview'));
+  }
+
+  onSearch(value: string): void {
+    this.searchQuery = value;
+  }
+
+  canExpand(row: ListingBanRefund): boolean {
+    return !this.isNothingToRefund(row);
+  }
+
+  isOpen(row: ListingBanRefund): boolean {
+    return this.openIds.has(row.id) && this.canExpand(row);
+  }
+
+  toggleRow(row: ListingBanRefund): void {
+    if (!this.canExpand(row)) return;
+    if (this.openIds.has(row.id)) this.openIds.delete(row.id);
+    else this.openIds.add(row.id);
+  }
+
+  isRetrying(row: ListingBanRefund): boolean {
+    return this.retryingIds.has(row.id) && row.status === 'Pending';
+  }
+
+  pillTone(row: ListingBanRefund): string {
+    if (this.isNothingToRefund(row)) return '';
+    switch (row.status) {
+      case 'ManualReview': return 'is-red';
+      case 'Pending':      return 'is-amber';
+      case 'Succeeded':    return 'is-green';
+      default:             return '';
+    }
+  }
+
+  /** The list and every tab count — the refresh button and after a decision. */
+  refreshAll(): void {
+    this.load();
+    this.loadCounts();
+  }
+
+  /** One small request per status (page size 1) — the list endpoint returns only the active tab's total. */
+  private loadCounts(): void {
+    this.countSubs.forEach(s => s.unsubscribe());
+    this.countSubs = this.tabs.map(tab =>
+      this.banService.getRefunds(tab.id === 'All' ? null : tab.id, 1, 1)
+        .pipe(takeUntilDestroyed(this.destroyRef))
+        .subscribe({
+          next: res => { this.counts[tab.id] = res.totalCount; setTimeout(() => this.moveThumb()); },
+          error: () => { this.counts[tab.id] = null; },
+        })
+    );
+  }
 
   get currentDir(): 'rtl' | 'ltr' {
     return this.translate.currentLang === 'en' ? 'ltr' : 'rtl';
@@ -99,8 +227,40 @@ export class BanRefundsComponent implements OnInit {
     return getVisiblePages(this.currentPage, this.totalPages);
   }
 
+  /**
+   * `?bookingNumber=` (+ `?status=`) — opened from a settlement held by this refund (BUG-2205):
+   * the matching tab opens and the row is highlighted. No server-side search, so it's matched on the page.
+   */
+  focusBooking: string | null = null;
+  private focusScrolled = false;
+
+  isFocused(row: ListingBanRefund): boolean {
+    return !!this.focusBooking && (row.bookingNumber ?? '').trim().toLowerCase() === this.focusBooking.toLowerCase();
+  }
+
+  get focusFound(): boolean {
+    return this.rows.some(r => this.isFocused(r));
+  }
+
+  clearFocus(): void {
+    this.focusBooking = null;
+    this.router.navigate([], { relativeTo: this.route, queryParams: { bookingNumber: null, status: null }, queryParamsHandling: 'merge', replaceUrl: true });
+  }
+
+  private scrollToFocused(): void {
+    if (this.focusScrolled || !this.focusFound) return;
+    this.focusScrolled = true;
+    setTimeout(() => document.querySelector('.br-row.is-focused')?.scrollIntoView({ block: 'center', behavior: 'smooth' }));
+  }
+
   ngOnInit(): void {
+    const params = this.route.snapshot.queryParamMap;
+    this.focusBooking = params.get('bookingNumber')?.trim() || null;
+    const status = params.get('status')?.trim();
+    const tab = this.tabs.find(t => t.id.toLowerCase() === status?.toLowerCase());
+    if (tab) this.activeTab = tab.id;
     this.load();
+    this.loadCounts();
     // failureReason comes back localized (Accept-Language), so the rows must be refetched.
     this.translate.onLangChange
       .pipe(takeUntilDestroyed(this.destroyRef))
@@ -108,9 +268,13 @@ export class BanRefundsComponent implements OnInit {
   }
 
   setTab(tab: RefundTab): void {
+    // The thumb slides only when the user changes tab.
+    this.thumbReady = true;
     if (tab === this.activeTab) return;
     this.activeTab = tab;
     this.currentPage = 1;
+    this.openIds.clear();
+    setTimeout(() => this.moveThumb());
     this.load();
   }
 
@@ -131,11 +295,13 @@ export class BanRefundsComponent implements OnInit {
         next: res => {
           this.rows = res.items;
           this.totalCount = res.totalCount;
+          this.counts[this.activeTab] = res.totalCount;
           this.loading = false;
           // A row that finished its background attempt is no longer "retrying".
           for (const r of res.items) {
             if (r.status !== 'Pending') this.retryingIds.delete(r.id);
           }
+          this.scrollToFocused();
         },
         error: () => {
           this.rows = [];
@@ -200,7 +366,7 @@ export class BanRefundsComponent implements OnInit {
           next: () => {
             this.busyIds.delete(row.id);
             this.toastr.success(this.translate.instant('d3.banRefunds.toast.resolved'));
-            this.load();
+            this.refreshAll();
           },
           error: err => {
             this.busyIds.delete(row.id);
@@ -215,7 +381,7 @@ export class BanRefundsComponent implements OnInit {
     this.refreshSub?.unsubscribe();
     this.refreshSub = timer(RETRY_REFRESH_DELAY_MS)
       .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe(() => this.load());
+      .subscribe(() => this.refreshAll());
   }
 
   private replaceRow(updated: ListingBanRefund): void {

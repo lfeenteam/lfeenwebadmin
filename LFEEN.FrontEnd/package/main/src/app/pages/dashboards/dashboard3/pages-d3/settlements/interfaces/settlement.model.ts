@@ -146,13 +146,35 @@ export interface PayoutRecalculation {
   newFee: number;
   newNet: number;
   adjustments: RecalculationAdjustment[];
-  /** Non-empty = the recalculation can't be applied yet (a plain reason, a code, or both). */
+  /**
+   * Non-empty = the recalculation can't be applied yet. Legacy technical texts
+   * ("CancellationRefundJob 62 (ManualReview) on booking <GUID>") — kept by the core for
+   * compatibility; `blockerDetails` carries the same blockers, structured and localized.
+   */
   blockers: RecalculationBlocker[];
+  /** Structured blockers (TAS-2255 / BUG-2205); absent on an older core. */
+  blockerDetails?: PayoutBlocker[] | null;
   applied: boolean;
   hasChanges: boolean;
 }
 
 export type RecalculationBlocker = string | { message?: string | null; code?: string | null };
+
+/**
+ * A refund still open on one of the payout's bookings. `message` comes localized by
+ * Accept-Language (PAYOUT_BLOCKER_{TYPE}_{STATUS}) and names the booking number, not its GUID.
+ */
+export interface PayoutBlocker {
+  code?: string | null;
+  /** e.g. Cancellation / ListingBan — which refunds page resolves it. */
+  refundType?: string | null;
+  /** Refund job status, e.g. ManualReview / Pending. */
+  status?: string | null;
+  refundJobId?: number | null;
+  bookingId?: string | null;
+  bookingNumber?: string | null;
+  message?: string | null;
+}
 
 /**
  * One payout returned by GET recalculation-preview. When the item carries its dry-run
@@ -164,6 +186,7 @@ export interface RecalculationPreviewItem {
   payoutReference?: string | null;
   hasChanges?: boolean | null;
   blockers?: RecalculationBlocker[] | null;
+  blockerDetails?: PayoutBlocker[] | null;
 }
 
 /**
@@ -176,8 +199,13 @@ export interface RecalculationPreviewItem {
  */
 export type RecalculationState = 'needed' | 'onHold' | 'none';
 
-export function recalculationStateOf(result: { hasChanges?: boolean | null; blockers?: RecalculationBlocker[] | null }): RecalculationState {
-  const blocked = (result.blockers ?? []).some(b => !!(typeof b === 'string' ? b.trim() : (b?.message || b?.code)));
+export function recalculationStateOf(result: {
+  hasChanges?: boolean | null;
+  blockers?: RecalculationBlocker[] | null;
+  blockerDetails?: PayoutBlocker[] | null;
+}): RecalculationState {
+  const blocked = (result.blockers ?? []).some(b => !!(typeof b === 'string' ? b.trim() : (b?.message || b?.code)))
+    || (result.blockerDetails ?? []).some(b => !!(b?.message || b?.code || b?.refundJobId));
   if (result.hasChanges === true) return 'needed';
   if (blocked) return 'onHold';
   return result.hasChanges === false ? 'none' : 'needed';

@@ -292,6 +292,20 @@ html .cdk-overlay-container .team-filter-panel.mat-mdc-select-panel {
   }
 }
 
+// Subscription-log service filter: panel sized to its options, not to the trigger,
+// so long service names stay on one line.
+html .cdk-overlay-container .team-filter-panel.subs-log-filter-panel.mat-mdc-select-panel {
+  width: auto !important;
+  min-width: 240px !important;
+  max-width: min(360px, calc(100vw - 32px)) !important;
+
+  .mat-mdc-option .mdc-list-item__primary-text {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+
 // Ops-log action-type filter: long labels grouped by section.
 html .cdk-overlay-container .team-filter-panel.ops-log-action-panel.mat-mdc-select-panel {
   width: auto !important;
@@ -422,4 +436,79 @@ html[dir="rtl"] .dir-icon {
 .audit-drawer-backdrop {
   background: rgba(17, 17, 16, 0.32);
   backdrop-filter: blur(2px);
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Print / "Save as PDF" (Ctrl+P).
+// On screen only .page-content scrolls, inside a 100vh wrapper with overflow: hidden, so
+// printing kept one viewport's height and dropped the rest. Here every layout layer goes
+// back to normal flow so the page runs over as many A4 pages as it needs, and the chrome
+// (sidebar, header buttons, floating buttons, page actions) is left out. Mark any other
+// screen-only control with .d3-no-print.
+// ─────────────────────────────────────────────────────────────────────────────
+@media print {
+  @page {
+    size: A4;
+    margin: 12mm;
+  }
+
+  html,
+  body {
+    height: auto !important;
+    overflow: visible !important;
+  }
+
+  .mat-drawer-container,
+  .mat-sidenav-container,
+  .mat-drawer-content,
+  .dashboard-wrapper,
+  .dashboard-wrapper .content-area,
+  .dashboard-wrapper .page-content {
+    display: block !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    overflow: visible !important;
+    flex: none !important;
+  }
+
+  .dashboard-wrapper .page-content {
+    padding-bottom: 0 !important;
+  }
+
+  // Chrome and controls that mean nothing on paper.
+  app-dashboard3-sidebar,
+  .sidebar-overlay,
+  app-client-chat-fab,
+  app-d3-header-actions,
+  body > [data-html2canvas-ignore], // Flow "report an issue" button + its box (test builds)
+  .d3-sidebar-toggle,
+  .d3-page-sidebar-toggle,
+  .d3-page-back-btn,
+  .d3-page-action-btn,
+  app-host-complaint-detail .resolve-btn,
+  app-host-complaint-detail .reply-section,
+  .cdk-overlay-container,
+  .d3-no-print {
+    display: none !important;
+  }
+
+  // Screen-height minimums would only add blank space on paper.
+  app-host-complaint-detail .host-detail-page {
+    min-height: 0 !important;
+  }
+
+  // Keep a card on one page instead of cutting it across two.
+  // Only small, self-contained cards: a page-sized wrapper card would be pushed whole onto
+  // the next page and leave a blank one behind.
+  .summary-strip,
+  .support-reply-card {
+    break-inside: avoid;
+  }
+
+  // Print backgrounds, badges and status colours as they look on screen.
+  * {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
 }

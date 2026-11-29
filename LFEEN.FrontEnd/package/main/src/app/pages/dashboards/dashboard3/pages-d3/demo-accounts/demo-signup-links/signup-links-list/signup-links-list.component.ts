@@ -26,6 +26,7 @@ import {
 import { formatRiyadhDate, readDemoError } from '../../demo-accounts.util';
 import { DEMO_DEFAULT_PAGE_SIZE, DEMO_PAGE_SIZES } from '../../demo-list-state';
 import { DemoTabsComponent } from '../../components/demo-tabs/demo-tabs.component';
+import { AppPluralPipe } from 'src/app/pipes/app-plural.pipe';
 import { CancelLinksDialogComponent, CancelLinksDialogData } from '../components/cancel-links-dialog.component';
 import {
   EditLinkMetaDialogComponent,
@@ -54,7 +55,7 @@ const BATCH_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$
 @Component({
   selector: 'app-signup-links-list',
   standalone: true,
-  imports: [CommonModule, MaterialModule, TablerIconsModule, TranslateModule, DashboardEmptyComponent, DashboardLoadingComponent, DemoTabsComponent],
+  imports: [CommonModule, MaterialModule, TablerIconsModule, TranslateModule, DashboardEmptyComponent, DashboardLoadingComponent, DemoTabsComponent, AppPluralPipe],
   templateUrl: './signup-links-list.component.html',
   styleUrls: ['../../demo-accounts.component.scss', './signup-links-list.component.scss']
 })

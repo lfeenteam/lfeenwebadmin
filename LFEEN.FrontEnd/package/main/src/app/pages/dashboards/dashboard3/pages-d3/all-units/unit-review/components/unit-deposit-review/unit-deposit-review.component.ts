@@ -16,13 +16,14 @@ import { ReviewEmptyStateComponent } from 'src/app/components/dashboard3/review-
 import { UnitLoadStateComponent } from 'src/app/components/dashboard3/unit-load-state/unit-load-state.component';
 import { classifyLoadError, LoadFailure } from '../../../../../utils/api-error.util';
 import { AppAmountPipe } from 'src/app/pipes/app-amount.pipe';
+import { UnitReviewStepperComponent } from '../unit-review-stepper/unit-review-stepper.component';
 
 @Component({
   selector: 'app-unit-deposit-review',
   standalone: true,
-  imports: [CommonModule, FormsModule, TablerIconsModule, TranslateModule, MaterialModule, ReviewEmptyStateComponent, UnitLoadStateComponent, AppAmountPipe],
+  imports: [CommonModule, FormsModule, TablerIconsModule, TranslateModule, MaterialModule, ReviewEmptyStateComponent, UnitLoadStateComponent, AppAmountPipe, UnitReviewStepperComponent],
   templateUrl: './unit-deposit-review.component.html',
-  styleUrl: './unit-deposit-review.component.scss'
+  styleUrls: ['./unit-deposit-review.component.scss', '../../unit-section-shell.scss']
 })
 export class UnitDepositReviewComponent implements OnInit, OnDestroy {
   private readonly destroyRef = inject(DestroyRef);

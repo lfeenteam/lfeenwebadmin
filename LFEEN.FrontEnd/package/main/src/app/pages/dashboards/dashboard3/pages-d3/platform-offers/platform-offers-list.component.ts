@@ -1,12 +1,5 @@
 import { CommonModule } from '@angular/common';
-import {
-  Component,
-  OnDestroy,
-  OnInit,
-  computed,
-  inject,
-  signal,
-} from '@angular/core';
+import { Component, ElementRef, HostListener, OnDestroy, OnInit, QueryList, ViewChildren, afterNextRender, computed, inject, signal, DestroyRef, NgZone } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterModule } from '@angular/router';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
@@ -45,7 +38,7 @@ import { AppPluralPipe } from 'src/app/pipes/app-plural.pipe';
     AppPluralPipe
   ],
   templateUrl: './platform-offers-list.component.html',
-  styleUrl: './platform-offers.component.scss',
+  styleUrls: ['./platform-offers.component.scss', './platform-offers-layout.scss'],
 })
 export class PlatformOffersListComponent implements OnInit, OnDestroy {
   private service = inject(PlatformOffersService);
@@ -80,7 +73,124 @@ export class PlatformOffersListComponent implements OnInit, OnDestroy {
   pageSize = 20;
   total = signal(0);
   pages = signal(1);
+  // ── Layout state (display only) ──
+
+  readonly statusTabs = ['', 'active', 'scheduled', 'expired', 'inactive'] as const;
+  readonly statusParts = ['active', 'scheduled', 'expired', 'inactive'] as const;
+  /** Total per status (one page-size-1 request each; "inactive" = stopped by hand, not yet expired). */
+  counts = signal<Record<string, number | null>>({ all: null, active: null, scheduled: null, expired: null, inactive: null });
+
+  @ViewChildren('tabBtn') private tabBtns!: QueryList<ElementRef<HTMLButtonElement>>;
+  thumb: { width: number; height: number; x: number; y: number } | null = null;
+  /** False for the first placement, so the thumb appears in place instead of sliding in. */
+  thumbReady = false;
+
+  constructor() {
+    afterNextRender(() => {
+      this.observeTabs();
+      this.moveThumb();
+      this.tabBtns?.changes.subscribe(() => this.observeTabs());
+    });
+    inject(DestroyRef).onDestroy(() => this.tabsObserver?.disconnect());
+  }
+
+  private readonly thumbZone = inject(NgZone);
+
+  private tabsObserver?: ResizeObserver;
+
+
+  /** Watches every tab's size so the thumb always matches the active tab. */
+
+  private observeTabs() {
+
+    this.tabsObserver?.disconnect();
+
+    if (typeof ResizeObserver === 'undefined') return;
+
+    this.tabsObserver = new ResizeObserver(() => this.thumbZone.run(() => this.moveThumb()));
+
+    this.tabBtns?.forEach((b) => this.tabsObserver!.observe(b.nativeElement));
+
+  }
+
+
+  @HostListener('window:resize')
+  moveThumb() {
+    const btn = this.tabBtns?.find(b => (b.nativeElement.dataset['tab'] ?? '') === this.offerStatus)?.nativeElement;
+    if (!btn) return;
+    const first = !this.thumb;
+    this.thumb = { width: btn.offsetWidth, height: btn.offsetHeight, x: btn.offsetLeft, y: btn.offsetTop };
+    if (first) {
+      // Tab widths change once the web font is in: measure again (still without sliding).
+      document.fonts?.ready.then(() => this.moveThumb());
+    }
+  }
+
+  loadCounts() {
+    for (const s of this.statusTabs) {
+      this.service.list({ offerStatus: s || undefined, pageNumber: 1, pageSize: 1 }).subscribe({
+        next: r => { this.counts.update(c => ({ ...c, [s || 'all']: r.totalCount ?? 0 })); setTimeout(() => this.moveThumb()); },
+        error: () => this.counts.update(c => ({ ...c, [s || 'all']: null })),
+      });
+    }
+  }
+
+  setStatus(s: string) {
+    // The thumb slides only when the user changes tab.
+    this.thumbReady = true;
+    if (s === this.offerStatus) return;
+    this.offerStatus = s;
+    setTimeout(() => this.moveThumb());
+    this.apply();
+  }
+
+  setTrigger(t: string) {
+    if (t === this.triggerType) return;
+    this.triggerType = t;
+    this.apply();
+  }
+
+  get hasRange(): boolean {
+    const set = (v: number | null | undefined) => v !== undefined && v !== null && `${v}` !== '';
+    return set(this.minDiscount) || set(this.maxDiscount);
+  }
+
+  get currencyIconSrc(): string {
+    return this.dir() === 'ltr' ? './assets/images/logos/saudi-riyal-en.svg' : './assets/images/logos/saudi-riyal.svg';
+  }
+
+  copyCode(code: string) {
+    navigator.clipboard?.writeText(code).then(() => this.toastr.success(this.translate.instant('d3.platformOffers.layout.codeCopied')));
+  }
+
+  private time(v?: string | null): number | null {
+    if (!v) return null;
+    const t = new Date(v).getTime();
+    return Number.isNaN(t) ? null : t;
+  }
+
+  /** How far through its period the offer is (0–100). */
+  periodPct(item: PlatformOfferListItem): number {
+    const start = this.time(item.offerStartDate), end = this.time(item.offerEndDate);
+    if (item.isExpired) return 100;
+    if (start === null || end === null || end <= start) return 0;
+    return Math.max(0, Math.min(100, ((Date.now() - start) / (end - start)) * 100));
+  }
+
+  /** "12 days left" / "Starts in 3 days" / "Ended" / "Stopped". */
+  periodLabel(item: PlatformOfferListItem): string {
+    const t = (k: string, p?: object) => this.translate.instant(`d3.platformOffers.layout.${k}`, p);
+    const day = 86_400_000;
+    const start = this.time(item.offerStartDate), end = this.time(item.offerEndDate), now = Date.now();
+    if (item.isExpired || (end !== null && end < now)) return t('ended');
+    if (!item.isActive) return t('stopped');
+    if (start !== null && start > now) return t('startsIn', { count: Math.ceil((start - now) / day) });
+    if (end !== null) return t('daysLeft', { count: Math.max(1, Math.ceil((end - now) / day)) });
+    return t('noEnd');
+  }
+
   ngOnInit() {
+    this.loadCounts();
     this.load$
       .pipe(
         tap(() => {
@@ -148,6 +258,7 @@ export class PlatformOffersListComponent implements OnInit, OnDestroy {
     this.search = '';
     this.triggerType = '';
     this.offerStatus = '';
+    setTimeout(() => this.moveThumb());
     this.minDiscount = undefined;
     this.maxDiscount = undefined;
     this.startDateFrom = '';
@@ -225,6 +336,7 @@ export class PlatformOffersListComponent implements OnInit, OnDestroy {
       next: () => {
         this.busyId.set(null);
         this.load();
+        this.loadCounts();
         this.toastr.success(this.translate.instant('d3.platformOffers.saved'));
       },
       error: (e) => {
@@ -262,6 +374,7 @@ export class PlatformOffersListComponent implements OnInit, OnDestroy {
       next: () => {
         this.busyId.set(null);
         this.load();
+        this.loadCounts();
         this.toastr.success(
           this.translate.instant('d3.platformOffers.deleted'),
         );

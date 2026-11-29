@@ -21,6 +21,7 @@ import { ReviewEmptyStateComponent } from 'src/app/components/dashboard3/review-
 import { UnitLoadStateComponent } from 'src/app/components/dashboard3/unit-load-state/unit-load-state.component';
 import { classifyLoadError } from '../../../../../utils/api-error.util';
 import { AppAmountPipe } from 'src/app/pipes/app-amount.pipe';
+import { UnitReviewStepperComponent } from '../unit-review-stepper/unit-review-stepper.component';
 
 interface PeriodView {
   windowKey: string;
@@ -50,9 +51,9 @@ interface SetView {
 @Component({
   selector: 'app-cancel-policy-review',
   standalone: true,
-  imports: [CommonModule, FormsModule, TablerIconsModule, TranslateModule, MaterialModule, ReviewEmptyStateComponent, UnitLoadStateComponent, AppAmountPipe],
+  imports: [CommonModule, FormsModule, TablerIconsModule, TranslateModule, MaterialModule, ReviewEmptyStateComponent, UnitLoadStateComponent, AppAmountPipe, UnitReviewStepperComponent],
   templateUrl: './cancel-policy-review.component.html',
-  styleUrl: './cancel-policy-review.component.scss'
+  styleUrls: ['./cancel-policy-review.component.scss', '../../unit-section-shell.scss', '../../unit-sections-layout.scss']
 })
 export class CancelPolicyReviewComponent implements OnInit, OnDestroy {
   private readonly destroyRef = inject(DestroyRef);
@@ -131,6 +132,44 @@ export class CancelPolicyReviewComponent implements OnInit, OnDestroy {
 
   retry(): void {
     this.loadPolicy(true);
+  }
+
+  // ── Layout helpers (display only) ──
+  /** Selected rule tab per policy set (current vs pending can differ). */
+  private readonly ruleTab = new WeakMap<SetView, number>();
+
+  ruleIdx(set: SetView): number {
+    const i = this.ruleTab.get(set) ?? 0;
+    return i < set.rules.length ? i : 0;
+  }
+
+  pickRule(set: SetView, i: number): void {
+    this.ruleTab.set(set, i);
+  }
+
+  /** Highest refund % any rule can give; null when only fixed amounts exist. */
+  maxRefund(set: SetView): number | null {
+    const values = set.rules.flatMap(r =>
+      r.isFlexible ? r.periods.map(p => p.refundPercentage ?? 0)
+        : r.isPercentage ? [r.refundPercentage ?? 0]
+        : r.ruleType === 'NonRefundable' ? [0] : []);
+    return values.length ? Math.max(...values) : null;
+  }
+
+  reasonsCount(set: SetView): number {
+    return new Set(set.rules.flatMap(r => r.reasons)).size;
+  }
+
+  periodTone(pct: number | null): string {
+    const v = pct ?? 0;
+    return v >= 75 ? 'is-ok' : v > 0 ? 'is-warn' : 'is-bad';
+  }
+
+  /** Every rule carries a refund value (a %, an amount, or periods). */
+  get rulesComplete(): boolean {
+    return (this.viewSet?.rules ?? []).every(r =>
+      r.ruleType === 'NonRefundable'
+      || (r.isFlexible ? r.periods.length > 0 : r.isPercentage ? r.refundPercentage != null : r.refundFixedAmount != null));
   }
 
   ngOnInit(): void {

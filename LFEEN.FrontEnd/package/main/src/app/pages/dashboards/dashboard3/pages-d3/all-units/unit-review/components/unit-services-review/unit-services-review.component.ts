@@ -10,6 +10,7 @@ import { UnitServicesServiceItem } from '../../../../../interfaces/unit-card.mod
 import { PageBreadcrumbTrailService } from '../../../../../services/page-breadcrumb-trail.service';
 import { ReviewEmptyStateComponent } from 'src/app/components/dashboard3/review-empty-state/review-empty-state.component';
 import { formatAppAmount } from 'src/app/utils/locale-format.util';
+import { UnitReviewStepperComponent } from '../unit-review-stepper/unit-review-stepper.component';
 
 interface ServiceItem {
   id: string;
@@ -28,9 +29,9 @@ interface ServiceGroup {
 @Component({
   selector: 'app-unit-services-review',
   standalone: true,
-  imports: [CommonModule, TablerIconsModule, TranslateModule, MaterialModule, ReviewEmptyStateComponent],
+  imports: [CommonModule, TablerIconsModule, TranslateModule, MaterialModule, ReviewEmptyStateComponent, UnitReviewStepperComponent],
   templateUrl: './unit-services-review.component.html',
-  styleUrl: './unit-services-review.component.scss'
+  styleUrls: ['./unit-services-review.component.scss', '../../unit-section-shell.scss', '../../unit-sections-layout.scss']
 })
 export class UnitServicesReviewComponent implements OnInit, OnDestroy {
   private readonly destroyRef = inject(DestroyRef);
@@ -127,6 +128,25 @@ export class UnitServicesReviewComponent implements OnInit, OnDestroy {
 
   showCurrency(item: ServiceItem): boolean {
     return !item.isFree && item.cost != null;
+  }
+
+  get allServices(): ServiceItem[] {
+    return this.serviceGroups.flatMap(g => g.items);
+  }
+
+  get freeCount(): number {
+    return this.allServices.filter(s => s.isFree).length;
+  }
+
+  get paidCount(): number {
+    return this.allServices.length - this.freeCount;
+  }
+
+  /** The paid service with the highest cost (null when none has a cost). */
+  get topCostItem(): ServiceItem | null {
+    return this.allServices
+      .filter(s => !s.isFree && s.cost != null)
+      .reduce<ServiceItem | null>((top, s) => (!top || (s.cost as number) > (top.cost as number) ? s : top), null);
   }
 
   onBack(): void {

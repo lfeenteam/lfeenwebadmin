@@ -11,7 +11,7 @@
           <p>
             @if (batch.area) { <strong class="sl-area"><bdi>{{ batch.area }}</bdi></strong> · }
             {{ ('d3.demoAccounts.kinds.' + batch.kind) | translate }} ·
-            {{ 'd3.demoAccounts.signupLinks.create.trialDays' | translate: { days: batch.durationDays } }}
+            {{ 'd3.demoAccounts.signupLinks.create.trialDays' | appPlural: batch.durationDays }}
             @if (batch.linksExpireAt) {
               · {{ 'd3.demoAccounts.signupLinks.create.openBefore' | translate }}
               <span class="da-ltr" dir="ltr">{{ date(batch.linksExpireAt) }}</span>

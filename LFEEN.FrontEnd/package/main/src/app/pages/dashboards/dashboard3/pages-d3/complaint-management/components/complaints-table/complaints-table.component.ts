@@ -174,14 +174,23 @@ export class ComplaintsTableComponent implements OnChanges {
     const formatter = new Intl.NumberFormat(appLocale(this.currentDir === 'rtl' ? 'ar' : 'en'));
 
     if (this.serverMode) {
+      // BUG-2602: the range of rows on this page ("21–22 of 22"), not a fixed/cumulative count.
       const totalCount = this.serverTotalCount ?? 0;
       const pageSize = this.serverPageSize ?? this.pageSize;
-      const shownCount = Math.min(((this.currentPage - 1) * pageSize) + this.complaints.length, totalCount);
       const total = formatter.format(totalCount);
-      const shown = formatter.format(shownCount);
+      if (this.complaints.length === 0) {
+        return this.currentDir === 'rtl'
+          ? `عرض ${formatter.format(0)} من أصل ${total} تذكرة`
+          : `Showing ${formatter.format(0)} of ${total} tickets`;
+      }
+      const startCount = Math.min((this.currentPage - 1) * pageSize + 1, totalCount);
+      const endCount = Math.min(startCount + this.complaints.length - 1, totalCount);
+      const range = startCount === endCount
+        ? formatter.format(startCount)
+        : `${formatter.format(startCount)}–${formatter.format(endCount)}`;
       return this.currentDir === 'rtl'
-        ? `عرض ${shown} من أصل ${total} تذكرة`
-        : `Showing ${shown} of ${total} tickets`;
+        ? `عرض ${range} من أصل ${total} تذكرة`
+        : `Showing ${range} of ${total} tickets`;
     }
 
     const total = formatter.format(this.filtered.length);

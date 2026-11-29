@@ -188,8 +188,10 @@ export class AppDashboard3Component implements OnInit, OnDestroy {
       // Carry the current page's own `tab` query param (e.g. complaints/:id?tab=hosts)
       // into the breadcrumb link — otherwise clicking it always lands back on the
       // complaints list's default 'customers' tab, regardless of which tab you came from.
+      // BUG-2602: the list page travels with it, so the breadcrumb returns to that page too.
       const tab = child?.snapshot.queryParamMap.get('tab');
-      this.pageBreadcrumbQueryParams = tab ? { tab } : null;
+      const page = child?.snapshot.queryParamMap.get('page');
+      this.pageBreadcrumbQueryParams = tab ? { tab, ...(page ? { page } : {}) } : null;
     } else {
       this.pageBreadcrumbRoute = null;
       this.pageBreadcrumbQueryParams = null;

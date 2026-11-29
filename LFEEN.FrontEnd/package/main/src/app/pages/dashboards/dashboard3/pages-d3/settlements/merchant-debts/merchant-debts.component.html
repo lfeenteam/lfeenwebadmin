@@ -1,23 +1,53 @@
-<div class="debts-container" [dir]="currentDir">
+<div class="debts-container md" [dir]="currentDir">
 
-  <div class="debts-toolbar">
-    <div class="search-wrapper">
-      <i-tabler name="search" class="icon-18 search-icon"></i-tabler>
+  <!-- Totals across all merchants -->
+  @if (!loading && !loadError) {
+    <section class="md-sum">
+      <div class="md-bal is-red" style="--d: 0">
+        <small><i-tabler name="arrow-up-right" class="icon-14"></i-tabler>{{ 'd3.settlements.layout.debts.owedBy' | translate }}</small>
+        <b>{{ fmtAmount(totalOwedByMerchants) }}<img [src]="currencyIconSrc" alt="" class="md-sar" [class.is-text-currency]="currentLang === 'en'"></b>
+        <em>{{ 'd3.settlements.layout.debts.owedByHint' | translate }}</em>
+      </div>
+      <div class="md-bal" style="--d: 1">
+        <small><i-tabler name="arrow-down-left" class="icon-14"></i-tabler>{{ 'd3.settlements.layout.debts.owedTo' | translate }}</small>
+        <b>{{ fmtAmount(totalOwedToMerchants) }}<img [src]="currencyIconSrc" alt="" class="md-sar" [class.is-text-currency]="currentLang === 'en'"></b>
+        <em>{{ 'd3.settlements.layout.debts.owedToHint' | translate }}</em>
+      </div>
+      <div class="md-bal" style="--d: 2" [class.is-red]="totalBalance < 0">
+        <small><i-tabler name="scale" class="icon-14"></i-tabler>{{ 'd3.settlements.layout.debts.net' | translate }}</small>
+        <b>{{ fmtAmount(totalBalance) }}<img [src]="currencyIconSrc" alt="" class="md-sar" [class.is-text-currency]="currentLang === 'en'"></b>
+        <div class="md-scale">
+          <span>{{ 'd3.settlements.layout.debts.onThem' | translate }}</span>
+          <div class="md-track"><i [class.is-neg]="totalBalance < 0" [style.width.%]="totalBalanceWidth"></i></div>
+          <span>{{ 'd3.settlements.layout.debts.forThem' | translate }}</span>
+        </div>
+      </div>
+    </section>
+  }
+
+  <div class="md-tools">
+    <label class="md-search">
+      <i-tabler name="search" class="icon-16"></i-tabler>
       <input
         type="text"
-        class="search-input"
         [placeholder]="'d3.settlements.debts.searchPlaceholder' | translate"
         [attr.aria-label]="'d3.settlements.debts.searchPlaceholder' | translate"
         [value]="searchQuery"
         (input)="onSearchChange($any($event.target).value)" />
-    </div>
+    </label>
+    @if (hasClaims) {
+      <button type="button" class="md-chip" [attr.aria-pressed]="onlyClaims" (click)="toggleClaims()">
+        <i-tabler [name]="onlyClaims ? 'check' : 'filter'" class="icon-14"></i-tabler>
+        {{ 'd3.settlements.layout.debts.onlyClaims' | translate }}
+      </button>
+    }
   </div>
 
   @if (accountFilter) {
-    <div class="filter-chip">
+    <div class="md-filter">
       <i-tabler name="filter" class="icon-14"></i-tabler>
       <span>{{ 'd3.settlements.debts.filteredBy' | translate }}: <strong>{{ filteredMerchantName }}</strong></span>
-      <button type="button" class="chip-clear" [attr.aria-label]="'d3.settlements.debts.showAll' | translate" (click)="clearAccountFilter()">
+      <button type="button" [attr.aria-label]="'d3.settlements.debts.showAll' | translate" (click)="clearAccountFilter()">
         {{ 'd3.settlements.debts.showAll' | translate }}
         <i-tabler name="x" class="icon-14"></i-tabler>
       </button>
@@ -27,12 +57,12 @@
   @if (loading) {
     <app-dashboard-loading variant="table" [rows]="6"></app-dashboard-loading>
   } @else {
-    <div class="table-box">
-      <div class="table-responsive">
-        <table class="table debts-table m-0">
+    <section class="md-card">
+      <div class="md-scroll">
+        <table class="md-table">
           <thead>
             <tr>
-              <th class="col-toggle"></th>
+              <th class="md-col-toggle"><span class="md-hidden">{{ 'd3.settlements.debts.lines' | translate }}</span></th>
               <th>{{ 'd3.settlements.debts.merchant' | translate }}</th>
               <th>{{ 'd3.settlements.debts.owedByMerchant' | translate }}</th>
               <th>{{ 'd3.settlements.debts.owedToMerchant' | translate }}</th>
@@ -41,56 +71,60 @@
             </tr>
           </thead>
           <tbody>
-            @for (row of visibleRows; track row.accountId) {
-              <tr class="debt-row" [class.is-open]="expanded.has(row.accountId)">
-                <td class="col-toggle">
-                  <button type="button" class="toggle-btn"
-                          [disabled]="!row.lines.length"
-                          [attr.aria-expanded]="expanded.has(row.accountId)"
-                          [attr.aria-label]="'d3.settlements.debts.lines' | translate"
-                          (click)="toggle(row)">
-                    <i-tabler [name]="expanded.has(row.accountId) ? 'chevron-up' : 'chevron-down'" class="icon-16"></i-tabler>
+            @for (row of visibleRows; track row.accountId; let i = $index) {
+              <tr class="md-row" [style.--d]="i" [class.is-open]="expanded.has(row.accountId)" (click)="row.lines.length && toggle(row)">
+                <td class="md-col-toggle">
+                  <button type="button" class="md-toggle"
+                    [disabled]="!row.lines.length"
+                    [attr.aria-expanded]="expanded.has(row.accountId)"
+                    [attr.aria-label]="'d3.settlements.debts.lines' | translate"
+                    (click)="$event.stopPropagation(); toggle(row)">
+                    <i-tabler name="chevron-down" class="icon-16"></i-tabler>
                   </button>
                 </td>
                 <td>
-                  <div class="merchant-cell">
-                    <span class="merchant-name">{{ row.merchant }}</span>
-                    @if (row.isClaim) {
-                      <span class="claim-badge">{{ 'd3.settlements.debts.claim' | translate }}</span>
-                    } @else {
-                      <span class="claim-badge claim-badge--alert">{{ 'd3.settlements.debts.alert' | translate }}</span>
-                    }
+                  <div class="md-who">
+                    <span class="md-av">{{ initials(row.merchant) }}</span>
+                    <div>
+                      <b>
+                        {{ row.merchant }}
+                        @if (row.isClaim) {
+                          <span class="md-tag is-red">{{ 'd3.settlements.debts.claim' | translate }}</span>
+                        } @else {
+                          <span class="md-tag">{{ 'd3.settlements.debts.alert' | translate }}</span>
+                        }
+                      </b>
+                      <small>{{ row.accountId }}</small>
+                    </div>
                   </div>
                 </td>
                 <td>
-                  <span class="mobile-field-label">{{ 'd3.settlements.debts.owedByMerchant' | translate }}</span>
-                  <span class="amount amount--danger">
-                    {{ fmtAmount(row.outstandingClawbackNet) }}
-                    <img [src]="currencyIconSrc" alt="" class="riyal-icon-sm" [class.is-text-currency]="currentLang === 'en'">
-                  </span>
+                  <span class="md-mlabel">{{ 'd3.settlements.debts.owedByMerchant' | translate }}</span>
+                  @if (row.outstandingClawbackNet) {
+                    <span class="md-amt is-red">{{ fmtAmount(row.outstandingClawbackNet) }}<img [src]="currencyIconSrc" alt="" class="md-sar" [class.is-text-currency]="currentLang === 'en'"></span>
+                  } @else { <span class="md-muted">—</span> }
                 </td>
                 <td>
-                  <span class="mobile-field-label">{{ 'd3.settlements.debts.owedToMerchant' | translate }}</span>
-                  <span class="amount">
-                    {{ fmtAmount(row.unsettledDuesNet) }}
-                    <img [src]="currencyIconSrc" alt="" class="riyal-icon-sm" [class.is-text-currency]="currentLang === 'en'">
-                  </span>
+                  <span class="md-mlabel">{{ 'd3.settlements.debts.owedToMerchant' | translate }}</span>
+                  @if (row.unsettledDuesNet) {
+                    <span class="md-amt">{{ fmtAmount(row.unsettledDuesNet) }}<img [src]="currencyIconSrc" alt="" class="md-sar" [class.is-text-currency]="currentLang === 'en'"></span>
+                  } @else { <span class="md-muted">—</span> }
                 </td>
                 <td>
-                  <span class="mobile-field-label">{{ 'd3.settlements.debts.balance' | translate }}</span>
-                  <span class="amount amount--strong" [class.amount--danger]="row.balance < 0">
-                    {{ fmtAmount(row.balance) }}
-                    <img [src]="currencyIconSrc" alt="" class="riyal-icon-sm" [class.is-text-currency]="currentLang === 'en'">
-                  </span>
+                  <span class="md-mlabel">{{ 'd3.settlements.debts.balance' | translate }}</span>
+                  <div class="md-balcell">
+                    <span class="md-amt" [class.is-red]="row.balance < 0">{{ fmtAmount(row.balance) }}<img [src]="currencyIconSrc" alt="" class="md-sar" [class.is-text-currency]="currentLang === 'en'"></span>
+                    <div class="md-track md-track--sm" aria-hidden="true"><i [class.is-neg]="row.balance < 0" [style.width.%]="balanceWidth(row)"></i></div>
+                  </div>
                 </td>
                 <td>
-                  <span class="mobile-field-label">{{ 'd3.settlements.debts.since' | translate }}</span>
-                  <span class="date">{{ row.since }}</span>
+                  <span class="md-mlabel">{{ 'd3.settlements.debts.since' | translate }}</span>
+                  <span class="md-muted">{{ row.since }}</span>
                 </td>
               </tr>
 
               @if (expanded.has(row.accountId) && row.lines.length) {
-                <tr class="lines-row">
+                <tr class="lines-row md-lines">
                   <td colspan="6">
                     <div class="lines-table" [style.--line-cols]="row.lineColumns">
                       <div class="line line--head">
@@ -132,7 +166,7 @@
                             <span class="mobile-field-label">{{ 'd3.settlements.recalc.fee' | translate }}</span>
                             <span class="ltr">{{ fmtAmount(line.fee) }}</span>
                           </span>
-                          <span class="line-net">
+                          <span class="line-net" [class.is-neg]="(line.net ?? 0) < 0">
                             <span class="mobile-field-label">{{ 'd3.settlements.recalc.net' | translate }}</span>
                             <span class="ltr">{{ fmtAmount(line.net) }}</span>
                           </span>
@@ -147,8 +181,8 @@
                 </tr>
               }
             } @empty {
-              <tr>
-                <td colspan="6" class="p-0">
+              <tr class="md-empty-row">
+                <td colspan="6">
                   @if (loadError) {
                     <app-dashboard-empty variant="error" icon="cloud-off" titleKey="d3.settlements.debts.loadTitle" [descKey]="loadError">
                       <button type="button" class="retry-btn" (click)="load()">
@@ -165,7 +199,7 @@
           </tbody>
         </table>
       </div>
-    </div>
+    </section>
   }
 
 </div>

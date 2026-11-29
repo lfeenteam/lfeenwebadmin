@@ -1,4 +1,4 @@
-import { Component, DestroyRef, OnInit, computed, inject } from '@angular/core';
+import { Component, DestroyRef, ElementRef, HostListener, OnInit, QueryList, ViewChildren, afterNextRender, computed, inject, NgZone } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -51,11 +51,16 @@ interface SettlementRow {
   statusKey: string | null;
   statusClass: StatusClass;
   searchText: string;
+  /** Previous tab: what was actually transferred, and the bank transfer reference (TRX). */
+  transferredAmount: number | null;
+  transferRef: string;
   /** undefined = not fetched yet, null = fetched but the backend has no reason on file. */
   rejectionReason?: string | null;
 }
 
 const PAGE_SIZE = 8;
+/** A pending request older than this many days is flagged as late. */
+const LATE_AFTER_DAYS = 3;
 const EMPTY = '-';
 
 // Backend status → the existing status pill styles + translation keys.
@@ -75,7 +80,7 @@ const STATUS_META: Record<string, { key: string; cls: StatusClass }> = {
   standalone: true,
   imports: [CommonModule, FormsModule, MaterialModule, TablerIconsModule, TranslateModule, DashboardEmptyComponent, DashboardLoadingComponent, MerchantDebtsComponent, AppPluralPipe],
   templateUrl: './settlements.component.html',
-  styleUrl: './settlements.component.scss'
+  styleUrls: ['./settlements.component.scss', './settlements-layout.scss']
 })
 export class SettlementsComponent implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
@@ -133,7 +138,91 @@ export class SettlementsComponent implements OnInit {
   constructor() {
     this.translate.onLangChange
       .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe(event => { this.currentLang = event.lang; });
+      .subscribe(event => { this.currentLang = event.lang; setTimeout(() => this.moveThumb()); });
+    afterNextRender(() => {
+      this.observeTabs();
+      this.moveThumb();
+      this.tabBtns?.changes.subscribe(() => this.observeTabs());
+    });
+    inject(DestroyRef).onDestroy(() => this.tabsObserver?.disconnect());
+  }
+
+  // ── Layout helpers (display only) ──
+
+  /** Sliding thumb under the active tab, measured so it fits any label width / RTL. */
+  @ViewChildren('tabBtn') private tabBtns!: QueryList<ElementRef<HTMLButtonElement>>;
+  thumb: { width: number; height: number; x: number; y: number } | null = null;
+  /** False for the first placement, so the thumb appears in place instead of sliding in. */
+  thumbReady = false;
+
+  private readonly thumbZone = inject(NgZone);
+
+  private tabsObserver?: ResizeObserver;
+
+
+  /** Watches every tab's size so the thumb always matches the active tab. */
+
+  private observeTabs() {
+
+    this.tabsObserver?.disconnect();
+
+    if (typeof ResizeObserver === 'undefined') return;
+
+    this.tabsObserver = new ResizeObserver(() => this.thumbZone.run(() => this.moveThumb()));
+
+    this.tabBtns?.forEach((b) => this.tabsObserver!.observe(b.nativeElement));
+
+  }
+
+
+  @HostListener('window:resize')
+  moveThumb(): void {
+    const btn = this.tabBtns?.find(b => b.nativeElement.dataset['tab'] === this.activeTab)?.nativeElement;
+    if (!btn) return;
+    const first = !this.thumb;
+    this.thumb = { width: btn.offsetWidth, height: btn.offsetHeight, x: btn.offsetLeft, y: btn.offsetTop };
+    if (first) {
+      // Tab widths change once the web font is in: measure again (still without sliding).
+      document.fonts?.ready.then(() => this.moveThumb());
+    }
+  }
+
+  pillTone(row: SettlementRow): string {
+    switch (row.status) {
+      case 'Completed': return 'is-green';
+      case 'PartiallyCompleted': return 'is-amber';
+      case 'Failed': return 'is-red';
+      case 'OnHold': return '';
+      default: return 'is-amber';
+    }
+  }
+
+  private ageDays(date: Date | null): number {
+    return date ? Math.floor((Date.now() - date.getTime()) / 86_400_000) : 0;
+  }
+
+  isLate(row: SettlementRow): boolean {
+    return this.ageDays(row.requestDate) > LATE_AFTER_DAYS;
+  }
+
+  /** "Today" / "1 day ago" / "5 days ago" for a pending request. */
+  ageLabel(row: SettlementRow): string {
+    const days = this.ageDays(row.requestDate);
+    if (days < 1) return this.translate.instant('d3.settlements.dateLabels.today');
+    return this.translate.instant('d3.settlements.layout.daysAgo', { count: this.fmt(days) });
+  }
+
+  get oldestIsLate(): boolean {
+    const h = this.summary?.oldestOutstandingPayoutAgeHours;
+    return h != null && h / 24 > LATE_AFTER_DAYS;
+  }
+
+  /** Oldest pending request in days (hours under a day). */
+  get oldestAgeLabel(): string {
+    const h = this.summary?.oldestOutstandingPayoutAgeHours;
+    if (h == null) return EMPTY;
+    if (h < 24) return `${this.fmtHours(h)} ${this.translate.instant('d3.settlements.stats.hoursUnit')}`;
+    return this.translate.instant('d3.settlements.layout.days', { count: this.fmt(Math.floor(h / 24)) });
   }
 
   ngOnInit(): void {
@@ -232,10 +321,13 @@ export class SettlementsComponent implements OnInit {
   }
 
   private applyTab(tab: SettlementTab): void {
+    // The thumb slides only when the user changes tab.
+    this.thumbReady = true;
     // Only ?accountId= changed (debts filter) — the tab itself is already showing.
     if (this.tabResolved && tab === this.activeTab) return;
     this.tabResolved = true;
     this.activeTab = tab;
+    setTimeout(() => this.moveThumb());
     this.currentPage = 1;
     if (tab === 'debts') {
       this.listRequest?.unsubscribe();
@@ -255,7 +347,7 @@ export class SettlementsComponent implements OnInit {
     const unchecked: string[] = [];
     for (const p of preview) {
       const id = p.payoutId ?? p.id ?? '';
-      const known = p.hasChanges != null || p.blockers != null;
+      const known = p.hasChanges != null || p.blockers != null || p.blockerDetails != null;
       this.setRecalcState(id, p.payoutReference, known ? recalculationStateOf(p) : 'needed');
       if (!known && id) unchecked.push(id);
     }
@@ -511,6 +603,9 @@ export class SettlementsComponent implements OnInit {
       statusKey: meta ? `d3.settlements.status.${meta.key}` : null,
       statusClass: meta?.cls ?? '',
       searchText: `${name} ${s.payoutReference ?? ''} ${s.bankTransferReference ?? ''}`.toLowerCase(),
+      transferredAmount: typeof s.transferredAmount === 'number' ? s.transferredAmount
+        : s.status === 'Completed' && typeof s.netAmount === 'number' ? s.netAmount : null,
+      transferRef: s.bankTransferReference?.trim() || '',
       rejectionReason: cached,
     };
   }

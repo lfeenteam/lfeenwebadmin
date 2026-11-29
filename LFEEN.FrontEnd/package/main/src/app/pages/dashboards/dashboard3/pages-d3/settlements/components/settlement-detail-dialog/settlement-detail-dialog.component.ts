@@ -11,9 +11,11 @@ import { filter } from 'rxjs';
 import { format } from 'date-fns';
 import { ar, enUS } from 'date-fns/locale';
 import { parseApiUtc } from 'src/app/utils/date-format.util';
-import { RECEIPT_ALLOWED_TYPES, RECEIPT_MAX_BYTES, RecalculationState, SettlementActionResult, recalculationStateOf } from '../../interfaces/settlement.model';
+import {
+  PayoutBlocker, RECEIPT_ALLOWED_TYPES, RECEIPT_MAX_BYTES, RecalculationBlocker, RecalculationState, SettlementActionResult, recalculationStateOf,
+} from '../../interfaces/settlement.model';
 import { isIbanMismatchError, isReceiptRequiredError, isStaleStateError, PayoutBlock, payoutBlockOf, resolveSettlementError } from '../../interfaces/settlement-error.util';
-import { rawBlockerTexts } from '../../interfaces/settlement-labels.util';
+import { PayoutBlockersComponent } from '../payout-blockers/payout-blockers.component';
 import { SettlementsService } from '../../services/settlements.service';
 import { appLocale } from 'src/app/utils/locale-format.util';
 import { RecalculationDialogComponent, RecalculationDialogData, RecalculationDialogResult } from '../recalculation-dialog/recalculation-dialog.component';
@@ -113,9 +115,9 @@ const round2 = (value: number): number => Math.round(value * 100) / 100;
 @Component({
   selector: 'app-settlement-detail-dialog',
   standalone: true,
-  imports: [CommonModule, FormsModule, MaterialModule, TranslateModule, TablerIconsModule],
+  imports: [CommonModule, FormsModule, MaterialModule, TranslateModule, TablerIconsModule, PayoutBlockersComponent],
   templateUrl: './settlement-detail-dialog.component.html',
-  styleUrl: './settlement-detail-dialog.component.scss'
+  styleUrls: ['./settlement-detail-dialog.component.scss', './settlement-detail-layout.scss']
 })
 export class SettlementDetailDialogComponent {
   private translate = inject(TranslateService);
@@ -132,8 +134,9 @@ export class SettlementDetailDialogComponent {
 
   /** Dry-run verdict for a payout listed by recalculation-preview; null = not listed / not checked yet. */
   recalcState: RecalculationState | null = null;
-  /** The core's raw (technical, English) blocker texts — shown only under a collapsed "Details". */
-  holdReasons: string[] = [];
+  /** What holds the payout, from the dry run — rendered by <app-payout-blockers>. */
+  holdBlockers: RecalculationBlocker[] = [];
+  holdBlockerDetails: PayoutBlocker[] | null = null;
   checkingRecalc = false;
   readonly trxReferenceMax = TRX_REFERENCE_MAX;
   readonly rejectReasonMax = REJECT_REASON_MAX;
@@ -191,7 +194,8 @@ export class SettlementDetailDialogComponent {
       next: res => {
         this.checkingRecalc = false;
         this.recalcState = recalculationStateOf(res);
-        this.holdReasons = rawBlockerTexts(res.blockers);
+        this.holdBlockers = res.blockers ?? [];
+        this.holdBlockerDetails = res.blockerDetails ?? null;
       },
       // Can't tell — keep the safe default; a refused execute still explains itself.
       error: () => {
@@ -297,6 +301,11 @@ export class SettlementDetailDialogComponent {
     // A refused execute may mean the list's "needs recalculation" badges are out of date.
     if (this.block) return this.dialogRef.close({ decision: 'refresh' });
     this.dialogRef.close(undefined);
+  }
+
+  /** IBAN in groups of four for reading aloud / checking against the bank app (copy still sends the raw value). */
+  get ibanGrouped(): string {
+    return this.data.hasIban ? this.data.iban.replace(/\s+/g, '').replace(/(.{4})(?=.)/g, '$1 ') : this.data.iban;
   }
 
   copyIban(): void {

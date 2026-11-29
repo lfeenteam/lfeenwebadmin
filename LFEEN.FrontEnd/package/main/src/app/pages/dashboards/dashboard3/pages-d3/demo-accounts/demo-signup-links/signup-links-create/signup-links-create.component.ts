@@ -238,7 +238,7 @@ export class SignupLinksCreateComponent implements OnInit {
 
   /** Folded ④ header: the first-open window. */
   get extrasSummary(): string {
-    return this.translate.instant('d3.demoAccounts.signupLinks.create.linkValidSummary', { days: Number(this.linkValidDays) || 0 });
+    return translatePlural(this.translate, 'd3.demoAccounts.signupLinks.create.linkValidSummary', Number(this.linkValidDays) || 0);
   }
 
   /** The day the links can no longer be opened for the first time, if made now. */

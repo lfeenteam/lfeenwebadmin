@@ -27,7 +27,7 @@ export type ActivationRequestDialogResult =
       <div class="da-dialog__head">
         <span class="da-dialog__icon"><i-tabler name="user-star" class="icon-20"></i-tabler></span>
         <h2>{{ request.contactName }}</h2>
-        <button type="button" class="da-icon-btn" [attr.aria-label]="'d3.demoAccounts.actions.close' | translate" (click)="close()">
+        <button type="button" class="da-icon-btn" [attr.aria-label]="'d3.demoAccounts.activation.closeDialog' | translate" (click)="close()">
           <i-tabler name="x" class="icon-18"></i-tabler>
         </button>
       </div>

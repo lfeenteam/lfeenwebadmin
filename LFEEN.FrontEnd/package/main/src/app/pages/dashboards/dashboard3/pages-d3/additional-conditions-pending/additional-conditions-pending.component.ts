@@ -1,4 +1,4 @@
-import { Component, DestroyRef, OnInit, inject } from '@angular/core';
+import { Component, DestroyRef, ElementRef, HostListener, OnInit, QueryList, ViewChildren, afterNextRender, inject, NgZone } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
@@ -25,7 +25,13 @@ const SCOPE_ACCESS: Record<AdditionalConditionScope, PageAccessRule> = {
   unit:     PAGE_ACCESS.units
 };
 
-type ConditionsView = 'pending' | 'all';
+type ConditionsView = 'pending' | 'approved' | 'rejected';
+
+const STATUS_FILTER: Record<ConditionsView, 'Pending' | 'Approved' | 'Rejected'> = {
+  pending: 'Pending',
+  approved: 'Approved',
+  rejected: 'Rejected'
+};
 
 // "بانتظار المراجعة" queue for additional conditions (doc section 10, item 10):
 // one tab per level, each listing status=Pending (new conditions + pending edits,
@@ -46,7 +52,9 @@ export class AdditionalConditionsPendingComponent implements OnInit {
   private destroyRef = inject(DestroyRef);
   private login = inject(LoginService);
 
-  readonly views: ConditionsView[] = ['pending', 'all'];
+  readonly views: ConditionsView[] = ['pending', 'approved', 'rejected'];
+  /** Status totals of the active level, from the list response (null until known). */
+  summary: Record<ConditionsView, number> | null = null;
   activeView: ConditionsView = 'pending';
   // Display order stays account → property → unit; the property tab is still the default
   // when the admin can open it. Should none match (page reached through another
@@ -64,6 +72,53 @@ export class AdditionalConditionsPendingComponent implements OnInit {
 
   private search$ = new Subject<string>();
 
+  // Sliding thumb under the active level tab (measured, so it fits any label width / RTL).
+  @ViewChildren('tabBtn') private tabBtns!: QueryList<ElementRef<HTMLButtonElement>>;
+  thumb: { width: number; height: number; x: number; y: number } | null = null;
+  /** False for the first placement, so the thumb appears in place instead of sliding in. */
+  thumbReady = false;
+
+  constructor() {
+    afterNextRender(() => {
+      this.observeTabs();
+      this.moveThumb();
+      this.tabBtns?.changes.subscribe(() => this.observeTabs());
+    });
+    inject(DestroyRef).onDestroy(() => this.tabsObserver?.disconnect());
+  }
+
+  private readonly thumbZone = inject(NgZone);
+
+  private tabsObserver?: ResizeObserver;
+
+
+  /** Watches every tab's size so the thumb always matches the active tab. */
+
+  private observeTabs() {
+
+    this.tabsObserver?.disconnect();
+
+    if (typeof ResizeObserver === 'undefined') return;
+
+    this.tabsObserver = new ResizeObserver(() => this.thumbZone.run(() => this.moveThumb()));
+
+    this.tabBtns?.forEach((b) => this.tabsObserver!.observe(b.nativeElement));
+
+  }
+
+
+  @HostListener('window:resize')
+  moveThumb(): void {
+    const btn = this.tabBtns?.get(this.tabs.indexOf(this.activeTab))?.nativeElement;
+    if (!btn) return;
+    const first = !this.thumb;
+    this.thumb = { width: btn.offsetWidth, height: btn.offsetHeight, x: btn.offsetLeft, y: btn.offsetTop };
+    if (first) {
+      // Tab widths change once the web font is in: measure again (still without sliding).
+      document.fonts?.ready.then(() => this.moveThumb());
+    }
+  }
+
   get dir(): 'rtl' | 'ltr' {
     return this.translate.currentLang === 'en' ? 'ltr' : 'rtl';
   }
@@ -75,7 +130,7 @@ export class AdditionalConditionsPendingComponent implements OnInit {
 
     this.translate.onLangChange
       .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe(() => this.load());
+      .subscribe(() => { this.load(); setTimeout(() => this.moveThumb()); });
 
     this.loadCounts();
     this.load();
@@ -90,6 +145,8 @@ export class AdditionalConditionsPendingComponent implements OnInit {
   }
 
   setView(view: ConditionsView): void {
+    // The thumb slides only when the user changes tab.
+    this.thumbReady = true;
     if (view === this.activeView) return;
     this.activeView = view;
     this.counts = { account: null, property: null, unit: null };
@@ -98,13 +155,21 @@ export class AdditionalConditionsPendingComponent implements OnInit {
   }
 
   setTab(tab: AdditionalConditionScope): void {
+    // The thumb slides only when the user changes tab.
+    this.thumbReady = true;
     if (tab === this.activeTab) return;
     this.activeTab = tab;
+    this.summary = null;
+    this.moveThumb();
     this.load();
   }
 
-  private get statusFilter(): 'Pending' | undefined {
-    return this.activeView === 'pending' ? 'Pending' : undefined;
+  private get statusFilter(): 'Pending' | 'Approved' | 'Rejected' {
+    return STATUS_FILTER[this.activeView];
+  }
+
+  get summaryTotal(): number {
+    return this.summary ? this.summary.pending + this.summary.approved + this.summary.rejected : 0;
   }
 
   onSearch(value: string): void {
@@ -135,11 +200,20 @@ export class AdditionalConditionsPendingComponent implements OnInit {
         this.hasNextPage = res.hasNextPage;
         // Without a search filter the list total is the tab's real count for this view.
         if (!this.search.trim()) this.counts[scope] = this.countFrom(res);
+        if (res.stats) {
+          this.summary = {
+            pending: res.stats.awaitingReview ?? 0,
+            approved: res.stats.approved ?? 0,
+            rejected: res.stats.rejected ?? 0
+          };
+        }
         this.isLoading = false;
+        setTimeout(() => this.moveThumb());
       },
       error: () => {
         if (scope !== this.activeTab || view !== this.activeView) return;
         this.isLoading = false;
+        setTimeout(() => this.moveThumb());
         this.isError = true;
         this.toastr.error(this.translate.instant('d3.toast.errorOp'));
       }
@@ -150,7 +224,7 @@ export class AdditionalConditionsPendingComponent implements OnInit {
     const view = this.activeView;
     this.tabs.filter(t => t !== this.activeTab).forEach(scope => {
       this.service.list(scope, { status: this.statusFilter, pageNumber: 1, pageSize: 1 }).subscribe({
-        next: (res) => { if (view === this.activeView) this.counts[scope] = this.countFrom(res); },
+        next: (res) => { if (view === this.activeView) this.counts[scope] = this.countFrom(res); setTimeout(() => this.moveThumb()); },
         error: () => { if (view === this.activeView) this.counts[scope] = null; }
       });
     });
@@ -160,14 +234,18 @@ export class AdditionalConditionsPendingComponent implements OnInit {
     return this.activeView === 'pending' ? res.stats?.awaitingReview ?? res.totalCount : res.totalCount;
   }
 
-  // In the "all" view a decided row just changes its badge in place (the shared
-  // component already updated it); only the pending queue drops it.
+  // A decided row leaves the list when its new status no longer matches the view
+  // (e.g. approved in the pending view, or an approved one rejected).
   onDecided(condition: AdminAdditionalCondition): void {
-    if (this.activeView === 'all') return;
-    if (condition.decision === 'Pending' || condition.decision === 'PendingUpdate') return;
+    const now: ConditionsView | null = condition.decision === 'Approved' ? 'approved'
+      : condition.decision === 'Rejected' ? 'rejected' : null;
+    if (!now || now === this.activeView) return;
     this.items = this.items.filter(c => c.id !== condition.id);
     const count = this.counts[this.activeTab];
     if (count) this.counts[this.activeTab] = count - 1;
+    if (this.summary) {
+      this.summary = { ...this.summary, [this.activeView]: Math.max(0, this.summary[this.activeView] - 1), [now]: this.summary[now] + 1 };
+    }
   }
 
   openTarget(c: AdminAdditionalCondition): void {

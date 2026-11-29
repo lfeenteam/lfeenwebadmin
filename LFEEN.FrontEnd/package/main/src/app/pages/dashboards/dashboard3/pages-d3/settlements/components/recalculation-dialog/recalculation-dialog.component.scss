@@ -270,24 +270,6 @@
   min-width: 0;
 }
 
-// Raw core texts, collapsed by default.
-.blocker-details {
-  font-size: 12px;
-
-  summary {
-    cursor: pointer;
-    font-weight: 700;
-    text-decoration: underline;
-  }
-}
-
-.blockers-list {
-  margin: 4px 0 0;
-  padding-inline-start: 18px;
-  text-align: left;
-  overflow-wrap: anywhere;
-}
-
 // ── Actions ─────────────────────────────────────────────────
 .recalc-actions {
   display: flex;

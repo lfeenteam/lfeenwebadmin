@@ -63,7 +63,7 @@
       </div>
 
       <div>
-        <h1 class="tw-m-0 tw-text-[26px] tw-font-black tw-leading-snug tw-text-site-ink" dir="auto">{{ building.name | translate }}</h1>
+        <h1 class="tw-m-0 tw-text-[26px] tw-font-black tw-leading-snug tw-text-site-ink">{{ building.name | translate }}</h1>
         @if (building.location) {
           <p class="tw-m-0 tw-mt-1 tw-flex tw-items-center tw-gap-1.5 tw-text-[13px] tw-text-site-sub">
             <i-tabler name="map-pin" class="icon-14"></i-tabler>{{ building.location | translate }}
@@ -82,7 +82,7 @@
           </span>
           <div class="tw-min-w-0">
             <small class="tw-block tw-text-[11px] tw-font-bold tw-text-site-faint">{{ operatorLabelKey | translate }}</small>
-            <b class="tw-block tw-truncate tw-text-sm tw-font-black tw-text-site-ink" dir="auto">{{ building.organization || '—' }}</b>
+            <b class="tw-block tw-truncate tw-text-sm tw-font-black tw-text-site-ink">{{ building.organization || '—' }}</b>
           </div>
         </div>
         <div class="br-fact tw-animate-rise" style="animation-delay: 190ms">

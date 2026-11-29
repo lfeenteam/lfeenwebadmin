@@ -10,7 +10,7 @@
       <div class="uc-top">
         <span class="uc-no">{{ unit.unitNumber }}</span>
         <div class="uc-title">
-          <h3 [title]="unit.title" dir="auto">{{ unit.title }}</h3>
+          <h3 [title]="unit.title">{{ unit.title }}</h3>
           <small>{{ unit.floor }} · {{ unit.capacity }}</small>
         </div>
         <span class="uc-pill" [ngClass]="'is-' + tone">{{ badgeConfig.labelKey | translate }}</span>

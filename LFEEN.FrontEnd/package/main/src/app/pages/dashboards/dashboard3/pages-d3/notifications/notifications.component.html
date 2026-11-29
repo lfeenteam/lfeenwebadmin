@@ -46,6 +46,8 @@
       <div class="empty-state">
         <mat-spinner diameter="32"></mat-spinner>
       </div>
+    } @else if (visibleNotifications().length === 0 && (store.listError() || store.forbidden())) {
+      <!-- Load failed: the banner above (with retry) is the state; an "empty" message would contradict it -->
     } @else if (visibleNotifications().length === 0) {
       <div class="empty-state">
         <i-tabler name="bell-off" class="empty-icon"></i-tabler>

@@ -21,6 +21,7 @@ import { FaqFormField, parseFaqSaveError } from '../../interfaces/faq-error.util
 import { FaqService } from '../../services/faq.service';
 import { wholeNumberValidator } from '../../../../utils/number-validators';
 import { NumericInputDirective } from '../../../../directives/numeric-input.directive';
+import { translatePlural } from 'src/app/pipes/app-plural.pipe';
 
 /** Length rules on the trimmed text, so whitespace-only input counts as empty. */
 function trimmedText(min: number, max: number): ValidatorFn {
@@ -124,10 +125,10 @@ export class AddFaqDialogComponent {
     if (errors['server']) return errors['server'];
     if (errors['required']) return this.translate.instant(REQUIRED_KEYS[name]);
     if (errors['minlength']) {
-      return this.translate.instant('d3.faq.dialog.validation.minLength', { min: errors['minlength'].requiredLength });
+      return translatePlural(this.translate, 'd3.faq.dialog.validation.minLength', errors['minlength'].requiredLength);
     }
     if (errors['maxlength']) {
-      return this.translate.instant('d3.faq.dialog.validation.maxLength', { max: errors['maxlength'].requiredLength });
+      return translatePlural(this.translate, 'd3.faq.dialog.validation.maxLength', errors['maxlength'].requiredLength);
     }
     return '';
   }

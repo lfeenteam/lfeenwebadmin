@@ -11,6 +11,7 @@ import { Observable, throwError } from 'rxjs';
 import { catchError, switchMap } from 'rxjs/operators';
 import { LoginService } from '../pages/dashboards/dashboard3/services/login/login.service';
 import { safeReturnUrl } from './return-url.util';
+import { isSessionClosedError, sessionEndReason } from './session-end.util';
 import { CoreService } from '../services/core.service';
 
 @Injectable()
@@ -46,7 +47,9 @@ export class AuthInterceptor implements HttpInterceptor {
           return this.retry(req, next);
         }
 
-        if (!this.loginService.hasValidRefreshToken()) {
+        // The server closed this session (new sign-in elsewhere, password changed,
+        // signed out): a refresh would be refused too, so end it now (TAS-2657).
+        if (isSessionClosedError(error) || !this.loginService.hasValidRefreshToken()) {
           return this.logoutAndRedirect(error);
         }
 
@@ -100,10 +103,12 @@ export class AuthInterceptor implements HttpInterceptor {
       // The server already refused this session — nothing left to revoke there.
       this.loginService.logout({ revokeOnServer: false });
       const lang = this.coreService.getLanguage() === 'en' ? 'en' : 'ar';
-      // Keep the current page so the admin lands back on it after signing in again.
+      // Keep the current page so the admin lands back on it after signing in again,
+      // and say why they were signed out (BUG-3003).
       const returnUrl = safeReturnUrl(this.router.url);
+      const reason = sessionEndReason(error);
       this.router.navigate(['/', lang, 'd3', 'login'], {
-        queryParams: returnUrl ? { returnUrl } : undefined,
+        queryParams: returnUrl ? { returnUrl, reason } : { reason },
       });
     }
     return throwError(() => error);

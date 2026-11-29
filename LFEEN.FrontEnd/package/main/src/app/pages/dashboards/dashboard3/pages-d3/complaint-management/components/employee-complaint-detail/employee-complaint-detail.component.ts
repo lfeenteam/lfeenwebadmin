@@ -104,12 +104,16 @@ export class EmployeeComplaintDetailComponent implements OnInit {
     return (status ?? '').trim().toLowerCase();
   }
 
-  /** Localized label for a backend enum value; an unknown value is shown as the API sent it. */
+  /**
+   * Localized label for a backend enum value. An unknown reason falls back to a generic
+   * "unspecified reason" label; other unknown values are shown as the API sent them.
+   */
   enumLabel(group: 'status' | 'complainantType' | 'reason' | 'priority', value: string | null | undefined): string {
     const v = value?.trim();
     if (!v) return '-';
     const key = `d3.complaints.employeeDetail.${group}.${v}`;
     const label = this.translate.instant(key);
-    return label === key ? v : label;
+    if (label !== key) return label;
+    return group === 'reason' ? this.translate.instant('d3.complaints.employeeDetail.reason.Unknown') : v;
   }
 }

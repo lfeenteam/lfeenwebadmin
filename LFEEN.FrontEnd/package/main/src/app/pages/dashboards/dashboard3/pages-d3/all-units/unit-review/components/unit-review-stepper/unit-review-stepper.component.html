@@ -1,17 +1,17 @@
-<section class="us tw-font-cairo" [dir]="currentDir">
+<section class="us tw-font-cairo" [dir]="currentDir" [class.is-instant]="instant" [class.is-loading]="!ready">
   <div class="us-top">
     <button type="button" class="us-back" (click)="back()" [attr.aria-label]="'d3.buildReview.layout.backToSections' | translate" [title]="'d3.buildReview.layout.backToSections' | translate">
       <i-tabler [name]="currentDir === 'rtl' ? 'arrow-right' : 'arrow-left'" class="icon-18"></i-tabler>
     </button>
     <div class="us-title">
       <small>
-        {{ 'd3.buildReview.layout.sectionOf' | translate: { n: position, total: steps.length } }}
-        @if (unitName) { · <span dir="auto">{{ unitName }}</span> }
-        @if (propertyName) { · <span dir="auto">{{ propertyName }}</span> }
+        @if (ready) { {{ 'd3.buildReview.layout.sectionOf' | translate: { n: position, total: steps.length } }} }
+        @if (unitName) { · <span>{{ unitName }}</span> }
+        @if (propertyName) { · <span>{{ propertyName }}</span> }
       </small>
       <h2>{{ (currentStep?.titleKey ?? '') | translate }}</h2>
     </div>
-    @if (currentStep; as cur) {
+    @if (ready && currentStep; as cur) {
       <span class="us-pill" [ngClass]="cur.state === 'approved' ? 'is-ok' : cur.state === 'rejected' ? 'is-bad' : 'is-mute'">
         {{ (cur.state === 'approved' ? 'd3.unitReview.status.approved'
           : cur.state === 'rejected' ? 'd3.unitReview.status.rejected'
@@ -36,7 +36,7 @@
               <i-tabler name="x" class="icon-16"></i-tabler>
             } @else if (step.state === 'info') {
               <i-tabler name="eye" class="icon-14"></i-tabler>
-            } @else {
+            } @else if (ready) {
               {{ i + 1 }}
             }
           </span>

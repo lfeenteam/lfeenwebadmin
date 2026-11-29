@@ -89,8 +89,10 @@
                     [class.cs-input-invalid]="option.get('description')?.invalid && option.get('description')?.touched"
                     [placeholder]="'d3.callScripts.dialog.descriptionPlaceholder' | translate">
                 </div>
-                <button class="remove-option-btn" type="button" [disabled]="options.length <= 1" (click)="removeOption($index)">
-                  <i-tabler name="trash" class="icon-16"></i-tabler>
+                <button class="remove-option-btn" type="button" [disabled]="options.length <= 1" (click)="removeOption($index)"
+                  [attr.aria-label]="'d3.callScripts.dialog.removeOption' | translate"
+                  [attr.title]="'d3.callScripts.dialog.removeOption' | translate">
+                  <i-tabler name="trash" class="icon-16" aria-hidden="true"></i-tabler>
                 </button>
               </div>
               <!-- Errors live outside the grid: inside a cell they'd make it taller and push the other cells down (align-items: end). -->
@@ -123,10 +125,10 @@
       <div class="field-section active-section">
         <div class="active-toggle-row">
           <div class="active-toggle-text">
-            <p class="section-label no-margin">{{ 'd3.callScripts.dialog.activeLabel' | translate }}</p>
-            <span class="active-hint">{{ 'd3.callScripts.dialog.activeHint' | translate }}</span>
+            <p class="section-label no-margin" id="cs-active-label">{{ 'd3.callScripts.dialog.activeLabel' | translate }}</p>
+            <span class="active-hint" id="cs-active-hint">{{ 'd3.callScripts.dialog.activeHint' | translate }}</span>
           </div>
-          <mat-slide-toggle formControlName="isActive"></mat-slide-toggle>
+          <mat-slide-toggle formControlName="isActive" aria-labelledby="cs-active-label" aria-describedby="cs-active-hint"></mat-slide-toggle>
         </div>
       </div>
 

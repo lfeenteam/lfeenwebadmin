@@ -24,6 +24,11 @@ const SECTIONS = [
   { key: 'license',      path: 'license',       titleKey: 'd3.unitReview.sections.license.title' },
 ];
 
+// Last loaded unit per id, shared by every section page's stepper. Each section is its own
+// route, so without this the bar redrew all nine sections as pending, then renumbered and
+// recoloured them once the unit arrived. It is refreshed in the background on every visit.
+const lastUnit = new Map<string, UnitApiDetailItem>();
+
 /**
  * Section bar for a unit review section page: back to the overview, "section N of M",
  * the section's status, and connected circles for every section (click to jump).
@@ -47,6 +52,10 @@ export class UnitReviewStepperComponent implements OnInit {
   private destroyRef = inject(DestroyRef);
 
   steps: Step[] = SECTIONS.map(s => ({ ...s, state: 'pending' as StepState }));
+  /** False until the unit is known: steps show as neutral placeholders (no numbers / statuses). */
+  ready = false;
+  /** Drawn from the cache: skip the entrance animations so switching sections feels instant. */
+  instant = false;
   unitName = '';
   propertyName = '';
 
@@ -65,15 +74,25 @@ export class UnitReviewStepperComponent implements OnInit {
   ngOnInit(): void {
     const unitId = this.route.snapshot.paramMap.get('unitId');
     if (!unitId) return;
+    const cached = lastUnit.get(unitId);
+    if (cached) {
+      this.instant = true;
+      this.apply(cached);
+    }
     this.units.getUnitById(unitId)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: d => this.apply(d),
-        error: () => { /* the bar still works without statuses */ }
+        next: d => {
+          lastUnit.set(unitId, d);
+          this.apply(d);
+        },
+        // The bar still works without statuses.
+        error: () => { this.ready = true; }
       });
   }
 
   private apply(d: UnitApiDetailItem): void {
+    this.ready = true;
     this.unitName = d.name ?? `${d.unitTypeName} ${d.apartmentNumberInFloor}`;
     this.propertyName = d.propertyName ?? '';
     const depositInfo = !!d.depositSection && !d.hasSecurityDeposit;

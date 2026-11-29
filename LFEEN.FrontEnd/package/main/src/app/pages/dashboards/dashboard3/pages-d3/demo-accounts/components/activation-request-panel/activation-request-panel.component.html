@@ -116,7 +116,8 @@
 
       <div class="arp-buttons">
         @for (f of followUps; track f.status) {
-          <button type="button" class="da-btn sm" [class.primary]="f.primary" [disabled]="!!saving" (click)="setStatus(f.status)">
+          <button type="button" class="da-btn sm" [class.primary]="f.primary" [class.danger-outline]="f.danger"
+                  [class.arp-end]="f.danger" [disabled]="!!saving" (click)="onFollowUp(f.status)">
             @if (saving === f.status) { <span class="da-spin"></span> } @else { <i-tabler [name]="f.icon" class="icon-16"></i-tabler> }
             {{ ('d3.demoAccounts.activation.actions.' + f.status) | translate }}
           </button>

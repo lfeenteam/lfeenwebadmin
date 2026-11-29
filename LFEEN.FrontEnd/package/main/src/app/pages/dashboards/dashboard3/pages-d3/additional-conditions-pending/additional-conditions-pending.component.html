@@ -1,42 +1,80 @@
 <div class="acp" [dir]="dir">
 
-  <div class="acp-views" role="tablist">
-    @for (view of views; track view) {
-      <button type="button" role="tab" class="acp-view" [class.active]="activeView === view"
-              [attr.aria-selected]="activeView === view" (click)="setView(view)">
-        {{ ('d3.additionalConditions.views.' + view) | translate }}
-      </button>
-    }
-  </div>
+  <!-- Header -->
+  <header class="acp-top">
+    <div class="acp-title">
+      <span class="acp-badge"><i-tabler name="list-check" class="icon-22"></i-tabler></span>
+      <div>
+        <h1>{{ 'd3.additionalConditions.title' | translate }}</h1>
+        <p>{{ 'd3.additionalConditions.layout.subtitle' | translate }}</p>
+      </div>
+    </div>
+    <label class="acp-search">
+      <i-tabler name="search" class="icon-16"></i-tabler>
+      <input type="search" [(ngModel)]="search" (ngModelChange)="onSearch($event)"
+        [placeholder]="'d3.additionalConditions.searchPlaceholder' | translate">
+    </label>
+  </header>
 
-  <div class="acp-toolbar">
+  <!-- Status summary of the active level; each part filters the list -->
+  <section class="acp-summary">
+    <div class="acp-total">
+      <small>{{ 'd3.additionalConditions.layout.total' | translate }}</small>
+      <b>{{ summary ? summaryTotal : '—' }}</b>
+      <em>{{ ('d3.additionalConditions.layout.totalIn.' + activeTab) | translate }}</em>
+    </div>
+    <div class="acp-summary__right">
+      <div class="acp-sbar" aria-hidden="true">
+        @if (summary && summaryTotal) {
+          <i class="is-pending" [style.flex-grow]="summary.pending"></i>
+          <i class="is-approved" [style.flex-grow]="summary.approved"></i>
+          <i class="is-rejected" [style.flex-grow]="summary.rejected"></i>
+        }
+      </div>
+      <div class="acp-parts" role="tablist">
+        @for (view of views; track view) {
+          <button type="button" role="tab" class="acp-part" [attr.aria-selected]="activeView === view" (click)="setView(view)">
+            <i [ngClass]="'is-' + view"></i>
+            <span>{{ ('d3.additionalConditions.layout.status.' + view) | translate }}</span>
+            <b>{{ summary ? summary[view] : '—' }}</b>
+          </button>
+        }
+      </div>
+    </div>
+  </section>
+
+  <!-- Levels -->
+  <div class="acp-bar">
     <div class="acp-tabs" role="tablist">
+      @if (thumb) {
+        <span class="acp-tabs__thumb" aria-hidden="true" [class.is-ready]="thumbReady"
+          [style.width.px]="thumb.width" [style.height.px]="thumb.height"
+          [style.transform]="'translate(' + thumb.x + 'px, ' + thumb.y + 'px)'"></span>
+      }
       @for (tab of tabs; track tab) {
-        <button type="button" role="tab" class="acp-tab" [class.active]="activeTab === tab"
-                [attr.aria-selected]="activeTab === tab" (click)="setTab(tab)">
-          <span>{{ ('d3.additionalConditions.scopes.' + tab) | translate }}</span>
+        <button #tabBtn type="button" role="tab" class="acp-tab" [class.active]="activeTab === tab"
+          [attr.aria-selected]="activeTab === tab" (click)="setTab(tab)">
+          <i-tabler [name]="tab === 'account' ? 'users' : tab === 'property' ? 'building-skyscraper' : 'smart-home'" class="icon-16"></i-tabler>
+          <span>{{ ('d3.additionalConditions.layout.scopes.' + tab) | translate }}</span>
           @if (counts[tab] !== null) {
             <span class="acp-tab__count">{{ counts[tab] }}</span>
           }
         </button>
       }
     </div>
-
-    <label class="acp-search">
-      <i-tabler name="search"></i-tabler>
-      <input type="search" [(ngModel)]="search" (ngModelChange)="onSearch($event)"
-             [placeholder]="'d3.additionalConditions.searchPlaceholder' | translate">
-    </label>
+    <span class="acp-order">
+      <i-tabler name="arrows-sort" class="icon-14"></i-tabler>
+      {{ 'd3.additionalConditions.layout.order' | translate }}
+    </span>
   </div>
-
-  <p class="acp-hint">{{ (activeView === 'pending' ? 'd3.additionalConditions.pendingHint' : 'd3.additionalConditions.allHint') | translate }}</p>
 
   @if (isLoading && !items.length) {
     <div class="acp-state">
-      <i-tabler name="loader-2" class="acp-spin"></i-tabler>
+      <i-tabler name="loader-2" class="acp-spin icon-24"></i-tabler>
     </div>
   } @else if (isError && !items.length) {
     <div class="acp-state">
+      <i-tabler name="alert-circle" class="icon-24"></i-tabler>
       <p>{{ 'd3.additionalConditions.loadError' | translate }}</p>
       <button type="button" class="acp-more" (click)="load()">{{ 'd3.additionalConditions.actions.retry' | translate }}</button>
     </div>
@@ -46,12 +84,14 @@
       actionKey="d3.emptyState.noResults.clear" actionIcon="x" (action)="clearSearch()">
     </app-dashboard-empty>
   } @else if (!items.length) {
-    <div class="acp-state">
-      <i-tabler name="circle-check"></i-tabler>
-      <p>{{ (activeView === 'pending' ? 'd3.additionalConditions.pendingEmpty' : 'd3.additionalConditions.allEmpty') | translate }}</p>
+    <div class="acp-state acp-state--empty">
+      <span class="acp-state__ic"><i-tabler name="checks" class="icon-24"></i-tabler></span>
+      <b>{{ ('d3.additionalConditions.layout.empty.' + activeView) | translate }}</b>
+      <small>{{ 'd3.additionalConditions.layout.emptyHint' | translate }}</small>
     </div>
   } @else {
     <app-additional-conditions-review
+      layout="grouped"
       [scope]="activeTab"
       [(conditions)]="items"
       [showHeader]="false"
@@ -60,7 +100,6 @@
       (openTarget)="openTarget($event)"
       (reloadRequested)="load()">
     </app-additional-conditions-review>
-
     @if (hasNextPage) {
       <button type="button" class="acp-more" [disabled]="isLoading" (click)="load(true)">
         {{ 'd3.additionalConditions.actions.loadMore' | translate }}

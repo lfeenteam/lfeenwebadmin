@@ -91,6 +91,8 @@
         <div class="stack user-copy">
           <strong>{{ sim.userName || '-' }}</strong>
           <small>{{ sim.userEmail || '-' }}</small>
+          <!-- userTotalEsims counts every SIM this customer owns, so it belongs here, not with the plan facts. -->
+          <small>{{ 'd3.esim.detail.userSims' | translate:{ count: fmt(sim.userTotalEsims) } }}</small>
         </div>
         <span class="status-pill" [class]="'status-pill status-' + statusKey">
           {{ 'd3.esim.status.' + statusKey | translate }}
@@ -127,10 +129,6 @@
         <div class="fact">
           <span class="field-label">{{ 'd3.esim.detail.validity' | translate }}</span>
           <strong>{{ durationKey | translate:{ count: fmt(sim.totalDuration), unit: sim.durationUnit } }}</strong>
-        </div>
-        <div class="fact">
-          <span class="field-label">{{ 'd3.esim.detail.simsCount' | translate }}</span>
-          <strong>{{ fmt(sim.userTotalEsims) }}</strong>
         </div>
         <div class="fact">
           <span class="field-label">{{ 'd3.esim.detail.carrier' | translate }}</span>

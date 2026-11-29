@@ -87,4 +87,11 @@
   white-space: pre-line;
 }
 
-.arp-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+.arp-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+
+  // Closing the request sits apart from the other follow-ups.
+  .arp-end { margin-inline-start: auto; }
+}

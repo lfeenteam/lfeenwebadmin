@@ -79,7 +79,7 @@ const wholeCount = (max: number) => [Validators.min(0), maxValueValidator(max), 
     DashboardEmptyComponent
   ],
   templateUrl: './platform-offer-form.component.html',
-  styleUrl: './platform-offers.component.scss',
+  styleUrls: ['./platform-offers.component.scss', './platform-offers-layout.scss'],
 })
 export class PlatformOfferFormComponent implements OnInit {
   readonly messageTypes = ['None', 'NotFound', 'NotStarted', 'Expired', 'UsageLimitReached', 'UserUsageLimitReached', 'InvalidUnit', 'StayPeriodMismatch', 'MinDaysBeforeArrivalNotMet', 'MinStayDaysNotMet', 'MaxStayDaysExceeded', 'PaymentMethodNotAllowed', 'ExclusionPeriodConflict', 'MinAmountNotMet', 'DayOfWeekMismatch', 'HappyHourMismatch', 'ChannelMMismatch', 'StayDayOfWeekMismatch'];
@@ -411,6 +411,139 @@ export class PlatformOfferFormComponent implements OnInit {
   private unitLabel(id: number) {
     return this.unitLabels.get(id) ?? `#${id}`;
   }
+  // ── Steps row + section states (display only) ──
+
+  readonly offerDays = OFFER_DAYS;
+  readonly optionalSections = ['stay', 'usage', 'exclusions', 'messages', 'terms'];
+  readonly stepGroups: { k: string; secs: string[]; optional?: boolean }[] = [
+    { k: 'basics', secs: ['basics'] },
+    { k: 'discountScope', secs: ['discount', 'scope'] },
+    { k: 'timingStay', secs: ['timing', 'stay'] },
+    { k: 'limitsSettings', secs: ['usage', 'settings'] },
+    { k: 'content', secs: ['exclusions', 'messages', 'terms'], optional: true },
+  ];
+  private readonly sectionControls: Record<string, string[]> = {
+    basics: ['internalNameAr', 'internalNameEn', 'externalNameAr', 'externalNameEn', 'descriptionAr', 'descriptionEn'],
+    discount: ['triggerType', 'code', 'discountType', 'discountValue', 'maxDiscountAmount'],
+    scope: ['appliedTo', 'unitIds'],
+    timing: ['offerStartDate', 'offerEndDate', 'offerDaysOfWeek', 'happyHourStart', 'happyHourEnd'],
+    stay: ['stayStartDate', 'stayEndDate', 'stayDaysOfWeek', 'minDaysBeforeArrival', 'minStayDays', 'maxStayDays'],
+    usage: ['maxTotalUsage', 'maxDailyUsage', 'maxDailyUsagePerUser', 'maxTotalUsagePerUser'],
+    settings: ['allowedPaymentMethods', 'minBookingAmount', 'displayChannel', 'expirationPolicy', 'canBeCombined'],
+    exclusions: ['exclusionPeriods'],
+    messages: ['customMessages'],
+    terms: ['offerTerms'],
+  };
+  /** The step whose sections are on screen (scroll-spy). */
+  currentStep = signal(0);
+
+  /** 'err' once a field in it is invalid and touched (or after a save attempt); 'done' when valid. */
+  sectionState(k: string): 'err' | 'done' | 'idle' {
+    const names = this.sectionControls[k] ?? [];
+    const cross = this.form.errors?.['fields'] ?? {};
+    let touched = this.submitted;
+    let bad = false;
+    for (const n of names) {
+      const c = this.form.get(n);
+      if (!c) continue;
+      if (c.touched || c.dirty) touched = true;
+      if (c.invalid || cross[n]) bad = true;
+    }
+    if (k === 'discount' && this.codeState() === 'taken') return 'err';
+    if (bad) return touched ? 'err' : 'idle';
+    // ✓ only once something in the section was actually entered (a value other than the
+    // form's default) — an untouched section with nothing chosen stays neutral.
+    return names.some((n) => this.isFilled(n)) ? 'done' : 'idle';
+  }
+
+  /** Defaults the form starts with: keeping them is not "filling" the field. */
+  private readonly fieldDefaults: Record<string, unknown> = {
+    triggerType: 'Automatic',
+    discountType: 'Percentage',
+    appliedTo: 'AllUnits',
+    displayChannel: 'All',
+    expirationPolicy: 'WhicheverFirst',
+    canBeCombined: false,
+  };
+
+  private isFilled(name: string): boolean {
+    const v = this.form.get(name)?.value;
+    if (Array.isArray(v)) return v.length > 0;
+    if (v === null || v === undefined || `${v}`.trim() === '') return false;
+    return !(name in this.fieldDefaults) || v !== this.fieldDefaults[name];
+  }
+
+  stepState(g: { secs: string[] }): 'err' | 'done' | 'idle' {
+    const states = g.secs.map((k) => this.sectionState(k));
+    if (states.includes('err')) return 'err';
+    return states.includes('done') ? 'done' : 'idle';
+  }
+
+  /** Opens the step's sections and scrolls to the first one. */
+  goStep(i: number) {
+    const g = this.stepGroups[i];
+    if (!g) return;
+    this.open.update((set) => new Set([...set, ...g.secs]));
+    this.currentStep.set(i);
+    setTimeout(() => document.getElementById('po-sec-' + g.secs[0])?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+  }
+
+  private onAnyScroll = () => {
+    if (this.spyQueued) return;
+    this.spyQueued = true;
+    requestAnimationFrame(() => {
+      this.spyQueued = false;
+      let cur = 0;
+      this.stepGroups.forEach((g, i) => {
+        const el = document.getElementById('po-sec-' + g.secs[0]);
+        if (el && el.getBoundingClientRect().top < 220) cur = i;
+      });
+      if (cur !== this.currentStep()) this.currentStep.set(cur);
+    });
+  };
+  private spyQueued = false;
+  /** Listens on every scroll container (capture), since the page may scroll inside the layout. */
+  private readonly scrollSpy = (() => {
+    document.addEventListener('scroll', this.onAnyScroll, true);
+    this.destroyRef.onDestroy(() => document.removeEventListener('scroll', this.onAnyScroll, true));
+    return true;
+  })();
+
+  hasDay(name: 'offerDaysOfWeek' | 'stayDaysOfWeek', day: string): boolean {
+    const v = `${this.form.get(name)?.value ?? ''}`.toLowerCase();
+    return v.split(',').map((p) => p.trim()).includes(day.toLowerCase());
+  }
+
+  /** Writes the same CSV the text input used to take ("Sat,Sun"), in week order. */
+  toggleDay(name: 'offerDaysOfWeek' | 'stayDaysOfWeek', day: string) {
+    const c = this.form.get(name);
+    if (!c) return;
+    const set = new Set(`${c.value ?? ''}`.split(',').map((p) => p.trim().toLowerCase()).filter(Boolean));
+    set.has(day.toLowerCase()) ? set.delete(day.toLowerCase()) : set.add(day.toLowerCase());
+    c.setValue(OFFER_DAYS.filter((d) => set.has(d.toLowerCase())).join(','));
+    c.markAsDirty();
+    c.markAsTouched();
+  }
+
+  requiredChecks(): { label: string; ok: boolean }[] {
+    const ok = (n: string) => !!this.form.get(n)?.valid && `${this.form.get(n)?.value ?? ''}`.trim() !== '';
+    const list = [
+      { label: 'd3.platformOffers.layout.checks.names', ok: ok('internalNameAr') && ok('internalNameEn') },
+      { label: 'd3.platformOffers.layout.checks.value', ok: ok('discountValue') },
+    ];
+    if (this.form.value.triggerType === 'Coupon') {
+      list.push({ label: 'd3.platformOffers.layout.checks.code', ok: ok('code') && this.codeState() !== 'taken' });
+    }
+    if (this.form.value.appliedTo === 'SpecificUnits') {
+      list.push({ label: 'd3.platformOffers.layout.checks.units', ok: (this.form.value.unitIds?.length ?? 0) > 0 });
+    }
+    return list;
+  }
+
+  missingCount(): number {
+    return this.requiredChecks().filter((c) => !c.ok).length;
+  }
+
   toggle(k: string) {
     this.open.update((s) => {
       const n = new Set(s);
@@ -652,7 +785,7 @@ export class PlatformOfferFormComponent implements OnInit {
     return key('rowIncomplete');
   }
 
-  private submitted = false;
+  submitted = false;
 
   /** Opens every section and focuses the first invalid field. */
   private revealErrors() {

@@ -526,6 +526,9 @@ small {
   background: var(--d3-slate-50);
   border-radius: 14px;
   min-width: 0;
+
+  // An odd count leaves the last cell alone on its row — let it fill the row.
+  &:last-child:nth-child(odd) { grid-column: 1 / -1; }
 }
 
 .fact-inline {

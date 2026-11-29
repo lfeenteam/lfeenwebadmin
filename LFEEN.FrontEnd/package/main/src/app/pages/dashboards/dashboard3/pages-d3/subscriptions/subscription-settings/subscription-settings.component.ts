@@ -26,13 +26,14 @@ import { resolveSubscriptionError } from '../interfaces/subscription-error.util'
 import { MatDialog } from '@angular/material/dialog';
 import { ServiceFormDialogComponent, ServiceFormDialogData } from '../service-form-dialog/service-form-dialog.component';
 import { appLocale } from 'src/app/utils/locale-format.util';
+import { AppPluralPipe } from 'src/app/pipes/app-plural.pipe';
 
 type StatusFilter = 'all' | 'enabled' | 'disabled';
 
 @Component({
   selector: 'app-subscription-settings',
   standalone: true,
-  imports: [CommonModule, MaterialModule, TablerIconsModule, TranslateModule, DashboardEmptyComponent, DashboardLoadingComponent],
+  imports: [CommonModule, MaterialModule, TablerIconsModule, TranslateModule, DashboardEmptyComponent, DashboardLoadingComponent, AppPluralPipe],
   templateUrl: './subscription-settings.component.html',
   styleUrl: './subscription-settings.component.scss'
 })

@@ -178,3 +178,13 @@ i-tabler[class*='icon-'] {
   .us, .us-line i, .us-dot { animation: none !important; }
   .us-back i-tabler, .us-dot, .us-label { transition: none; }
 }
+
+// Drawn from the cached unit while switching sections: no entrance replay.
+.us.is-instant,
+.us.is-instant .us-line i,
+.us.is-instant .us-dot.is-approved,
+.us.is-instant .us-dot.is-rejected { animation: none; }
+
+// First load, before the unit arrives: neutral steps, no numbers or statuses yet.
+.us.is-loading .us-dot { color: transparent; }
+.us.is-loading .us-line i { transform: scaleX(0); animation: none; }

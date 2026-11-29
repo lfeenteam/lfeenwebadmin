@@ -4,6 +4,7 @@ import { CommonModule } from '@angular/common';
 import { TablerIconsModule } from 'angular-tabler-icons';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { Subscription } from 'rxjs';
+import { AppPluralPipe } from 'src/app/pipes/app-plural.pipe';
 import { DemoAccountsService } from '../../../../services/demo-accounts.service';
 import { DemoAccountKind, InvitationVariable } from '../../../../interfaces/demo-account.model';
 import { InvitationEditorStore } from '../../components/invitation-editor/invitation-editor.store';
@@ -15,7 +16,7 @@ import { InvitationEditorStore } from '../../components/invitation-editor/invita
 @Component({
   selector: 'app-signup-page-preview',
   standalone: true,
-  imports: [CommonModule, TablerIconsModule, TranslateModule],
+  imports: [CommonModule, TablerIconsModule, TranslateModule, AppPluralPipe],
   template: `
     <aside class="da-root spp" [attr.aria-label]="'d3.demoAccounts.signupLinks.preview.title' | translate">
       <div class="spp__head">
@@ -44,7 +45,7 @@ import { InvitationEditorStore } from '../../components/invitation-editor/invita
                 <strong>{{ 'd3.demoAccounts.signupLinks.preview.ready' | translate }}</strong>
                 <span class="spp__name" dir="auto">{{ accountName }}</span>
               </div>
-              <span class="spp__days">{{ 'd3.demoAccounts.signupLinks.preview.daysLeft' | translate: { days: days || 0 } }}</span>
+              <span class="spp__days">{{ 'd3.demoAccounts.signupLinks.preview.daysLeft' | appPlural: days || 0 }}</span>
             </div>
 
             @if (rows.length) {

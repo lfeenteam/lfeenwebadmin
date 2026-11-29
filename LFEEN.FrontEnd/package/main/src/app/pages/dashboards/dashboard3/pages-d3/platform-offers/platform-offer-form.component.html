@@ -1,8 +1,13 @@
-<section class="offers-page offer-form-page" [dir]="dir()">
-  <header class="page-intro">
-    <div class="page-intro-heading">
-      <span class="title-icon"><i-tabler name="discount"></i-tabler></span>
-      <div>
+<section class="offers-page offer-form-page po" [dir]="dir()">
+  <nav class="po-crumb">
+    <a [routerLink]="listLink()">{{ "d3.platformOffers.title" | translate }}</a>
+    <i-tabler [name]="dir() === 'rtl' ? 'chevron-left' : 'chevron-right'" class="icon-14"></i-tabler>
+    <span>{{ (id !== undefined ? "d3.platformOffers.form.editTitle" : "d3.platformOffers.form.createTitle") | translate }}</span>
+  </nav>
+  <header class="po-top">
+    <div class="po-top__head">
+      <span class="po-badge"><i-tabler name="discount" class="icon-22"></i-tabler></span>
+      <div class="po-top__text">
         <h1>
           {{
             (id !== undefined
@@ -50,14 +55,22 @@
             ];
             track s.k
           ) {
-            <section class="form-section">
-              <button type="button" class="section-head" (click)="toggle(s.k)">
+            <section class="form-section" [id]="'po-sec-' + s.k" [attr.data-state]="sectionState(s.k)">
+              <button type="button" class="section-head" (click)="toggle(s.k)" [attr.aria-expanded]="isOpen(s.k)">
                 <span>
                   <i-tabler [name]="s.i"></i-tabler>
                   <strong>
                     {{ "d3.platformOffers.sections." + s.k | translate }}
                   </strong>
+                  @if (optionalSections.includes(s.k)) {
+                    <small class="po-opt">{{ "d3.platformOffers.layout.optional" | translate }}</small>
+                  }
                 </span>
+                @if (sectionState(s.k) === 'done') {
+                  <span class="po-sec-state is-ok" [attr.aria-label]="'d3.platformOffers.layout.sectionDone' | translate"><i-tabler name="check" class="icon-12"></i-tabler></span>
+                } @else if (sectionState(s.k) === 'err') {
+                  <span class="po-sec-state is-err" [attr.aria-label]="'d3.platformOffers.layout.stepHasErrors' | translate">!</span>
+                }
                 <i-tabler
                   [name]="isOpen(s.k) ? 'chevron-up' : 'chevron-down'"
                 ></i-tabler>
@@ -435,11 +448,12 @@
                         </label>
                         <label>
                           {{ "d3.platformOffers.fields.days" | translate }}
-                          <input
-                            formControlName="offerDaysOfWeek" [appFieldError]="fieldError('offerDaysOfWeek')" fieldErrorId="po-offerDaysOfWeek-err"
-                            placeholder="Sat,Sun,Mon"
-                            dir="ltr"
-                          />
+                          <span class="po-daypick" role="group" [attr.aria-label]="'d3.platformOffers.fields.days' | translate">
+                            @for (d of offerDays; track d) {
+                              <button type="button" [attr.aria-pressed]="hasDay('offerDaysOfWeek', d)" (click)="toggleDay('offerDaysOfWeek', d)">{{ "d3.platformOffers.weekDays." + d | translate }}</button>
+                            }
+                          </span>
+                          <small class="po-sub">{{ "d3.platformOffers.layout.daysHint" | translate }}</small>
                           @if (fieldError("offerDaysOfWeek"); as msg) {
                             <small class="field-error" id="po-offerDaysOfWeek-err">{{ msg }}</small>
                           }
@@ -629,7 +643,12 @@
                         </label>
                         <label>
                           {{ "d3.platformOffers.fields.stayDays" | translate }}
-                          <input placeholder="Fri,Sat" formControlName="stayDaysOfWeek" [appFieldError]="fieldError('stayDaysOfWeek')" fieldErrorId="po-stayDaysOfWeek-err" dir="ltr" />
+                          <span class="po-daypick" role="group" [attr.aria-label]="'d3.platformOffers.fields.stayDays' | translate">
+                            @for (d of offerDays; track d) {
+                              <button type="button" [attr.aria-pressed]="hasDay('stayDaysOfWeek', d)" (click)="toggleDay('stayDaysOfWeek', d)">{{ "d3.platformOffers.weekDays." + d | translate }}</button>
+                            }
+                          </span>
+                          <small class="po-sub">{{ "d3.platformOffers.layout.daysHint" | translate }}</small>
                           @if (fieldError("stayDaysOfWeek"); as msg) {
                             <small class="field-error" id="po-stayDaysOfWeek-err">{{ msg }}</small>
                           }
@@ -977,7 +996,25 @@
             </section>
           }
         </div>
-        <aside class="summary">
+        <aside class="summary po-preview">
+          <nav class="po-steps" [attr.aria-label]="'d3.platformOffers.layout.stepsLabel' | translate">
+            <ol>
+              @for (g of stepGroups; track g.k; let i = $index) {
+                <li [ngClass]="'is-' + (i === currentStep() ? 'cur' : stepState(g))">
+                  <button type="button" (click)="goStep(i)" [attr.aria-current]="i === currentStep() ? 'step' : null"
+                    [attr.aria-label]="('d3.platformOffers.layout.steps.' + g.k | translate)">
+                    @if (i !== currentStep() && stepState(g) === 'done') { <i-tabler name="check" class="icon-16"></i-tabler> }
+                    @else if (i !== currentStep() && stepState(g) === 'err') { ! }
+                    @else { {{ i + 1 }} }
+                  </button>
+                  <span class="po-steps__label">
+                    <b>{{ "d3.platformOffers.layout.steps." + g.k | translate }}</b>
+                    <small>{{ (stepState(g) === 'err' ? "d3.platformOffers.layout.stepHasErrors" : g.optional ? "d3.platformOffers.layout.optional" : "d3.platformOffers.layout.steps." + g.k + "Hint") | translate }}</small>
+                  </span>
+                </li>
+              }
+            </ol>
+          </nav>
           <span>{{ "d3.platformOffers.form.preview" | translate }}</span>
           @if (preview()) {
             <img [src]="preview()" alt="" />
@@ -1014,9 +1051,19 @@
               <strong>{{ hh }}</strong>
             </div>
           }
+          <ul class="po-checks">
+            @for (c of requiredChecks(); track c.label) {
+              <li [class.is-ok]="c.ok"><i></i>{{ c.label | translate }}</li>
+            }
+          </ul>
         </aside>
       </main>
       <footer class="sticky-actions">
+        @if (missingCount(); as n) {
+          <span class="po-foot-hint">{{ "d3.platformOffers.layout.missing" | translate: { count: n } }}</span>
+        } @else {
+          <span class="po-foot-hint is-ok">{{ "d3.platformOffers.layout.readyToSave" | translate }}</span>
+        }
         <a class="secondary-btn" [routerLink]="listLink()">
           {{ "d3.platformOffers.cancel" | translate }}
         </a>

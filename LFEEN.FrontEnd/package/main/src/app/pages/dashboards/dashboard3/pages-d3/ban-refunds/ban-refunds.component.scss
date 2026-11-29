@@ -112,6 +112,35 @@ $line:   var(--d3-slate-200);
 
 .br-row { border-bottom: 1px solid var(--d3-slate-100); }
 .br-row:last-child { border-bottom: none; }
+// The refund a held settlement linked to (?bookingNumber=).
+.br-row.is-focused { background: var(--d3-amber-50); box-shadow: inset 3px 0 0 var(--d3-amber-500); }
+
+.br-focus {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--d3-amber-200);
+  background: var(--d3-amber-50);
+  color: var(--d3-amber-700);
+  font-size: 13px;
+  font-weight: 600;
+
+  &.is-missing { border-color: var(--d3-slate-200); background: var(--d3-slate-50); color: var(--d3-slate-700); }
+}
+
+.br-focus-clear {
+  all: unset;
+  cursor: pointer;
+  margin-inline-start: auto;
+  font-size: 12px;
+  font-weight: 700;
+  text-decoration: underline;
+
+  &:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; border-radius: 4px; }
+}
 
 .br-label { display: none; }
 

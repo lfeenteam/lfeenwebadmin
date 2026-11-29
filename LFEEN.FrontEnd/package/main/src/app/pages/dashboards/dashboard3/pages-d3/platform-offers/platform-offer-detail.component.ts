@@ -26,12 +26,15 @@ import { OFFER_DAYS, happyHourWindow, isOfferId, toHhmm } from './platform-offer
 import { DashboardEmptyComponent } from 'src/app/components/dashboard3/dashboard-empty/dashboard-empty.component';
 import { appLocale } from 'src/app/utils/locale-format.util';
 import { PermissionService } from '../../services/permission.service';
+import { MatDialog } from '@angular/material/dialog';
+import { ToastrService } from 'ngx-toastr';
+import { OfferConfirmDialogComponent } from './components/offer-confirm-dialog/offer-confirm-dialog.component';
 @Component({
   selector: 'app-platform-offer-detail',
   standalone: true,
   imports: [CommonModule, RouterModule, TranslateModule, TablerIconsModule, DashboardEmptyComponent],
   templateUrl: './platform-offer-detail.component.html',
-  styleUrl: './platform-offers.component.scss',
+  styleUrls: ['./platform-offers.component.scss', './platform-offers-layout.scss'],
 })
 export class PlatformOfferDetailComponent implements OnInit {
   private route = inject(ActivatedRoute);
@@ -40,6 +43,10 @@ export class PlatformOfferDetailComponent implements OnInit {
   private core = inject(CoreService);
   private tr = inject(TranslateService);
   private perms = inject(PermissionService);
+  private dialog = inject(MatDialog);
+  private toastr = inject(ToastrService);
+  /** An activate / deactivate / delete request is in flight. */
+  busy = signal(false);
   dir = computed(() => this.core.getOptionsSignal()().dir);
   /** BUG-2739: view-only admins don't get the edit button. */
   readonly canManage = computed(() => this.perms.canWrite(['platformoffers', 'offers']));
@@ -116,6 +123,122 @@ export class PlatformOfferDetailComponent implements OnInit {
   }
   load() {
     this.reload$.next();
+  }
+
+  // ── Actions (same endpoints and confirm dialogs as the list) ──
+
+  toggle(o: PlatformOfferDetail) {
+    if (!this.canManage() || this.busy()) return;
+    const activating = !o.isActive;
+    this.dialog.open(OfferConfirmDialogComponent, {
+      width: '440px',
+      maxWidth: '95vw',
+      panelClass: 'custom-confirm-dialog',
+      data: {
+        title: activating ? 'd3.platformOffers.confirm.activateTitle' : 'd3.platformOffers.confirm.deactivateTitle',
+        message: activating ? 'd3.platformOffers.confirm.activateMessage' : 'd3.platformOffers.confirm.deactivateMessage',
+        confirmLabel: activating ? 'd3.platformOffers.confirm.activateAction' : 'd3.platformOffers.confirm.deactivateAction',
+        icon: activating ? 'player-play' : 'player-pause',
+        tone: activating ? 'success' : 'warning',
+      },
+    }).afterClosed().subscribe((confirmed) => {
+      if (!confirmed) return;
+      this.busy.set(true);
+      this.service.setActive(o.id, activating).subscribe({
+        next: () => { this.busy.set(false); this.toastr.success(this.tr.instant('d3.platformOffers.saved')); this.load(); },
+        error: (e) => { this.busy.set(false); this.toastr.error(extractApiErrorMessage(e, this.tr.instant('d3.platformOffers.errors.action'))); },
+      });
+    });
+  }
+
+  remove() {
+    if (!this.canManage() || this.busy()) return;
+    this.dialog.open(OfferConfirmDialogComponent, {
+      width: '440px',
+      maxWidth: '95vw',
+      panelClass: 'custom-confirm-dialog',
+      data: {
+        title: 'd3.platformOffers.confirm.deleteTitle',
+        message: 'd3.platformOffers.confirm.deleteMessage',
+        confirmLabel: 'd3.platformOffers.confirm.deleteAction',
+        icon: 'trash',
+        tone: 'danger',
+      },
+    }).afterClosed().subscribe((confirmed) => {
+      if (!confirmed) return;
+      this.busy.set(true);
+      this.service.delete(this.id).subscribe({
+        next: () => { this.busy.set(false); this.toastr.success(this.tr.instant('d3.platformOffers.deleted')); this.router.navigate(this.listLink()); },
+        error: (e) => { this.busy.set(false); this.toastr.error(extractApiErrorMessage(e, this.tr.instant('d3.platformOffers.errors.action'))); },
+      });
+    });
+  }
+
+  // ── Layout helpers (display only) ──
+
+  get currencyIconSrc(): string {
+    return this.dir() === 'ltr' ? './assets/images/logos/saudi-riyal-en.svg' : './assets/images/logos/saudi-riyal.svg';
+  }
+
+  copyCode(code: string) {
+    navigator.clipboard?.writeText(code).then(() => this.toastr.success(this.tr.instant('d3.platformOffers.layout.codeCopied')));
+  }
+
+  discountText(o: PlatformOfferDetail): string {
+    return o.discountType === 'Percentage' ? `${o.discountValue}%` : this.amount(o.discountValue);
+  }
+
+  tabIcon(t: string): string {
+    return ({ overview: 'layout-grid', rules: 'adjustments', units: 'home', content: 'file-text', statistics: 'chart-bar' } as Record<string, string>)[t] ?? 'circle';
+  }
+
+  overviewFacts(o: PlatformOfferDetail): { icon: string; label: string; value: string }[] {
+    return [
+      { icon: o.triggerType === 'Coupon' ? 'ticket' : 'bolt', label: 'd3.platformOffers.fields.trigger', value: this.enumLabel(o.triggerType) },
+      { icon: 'discount', label: 'd3.platformOffers.fields.discountType', value: this.enumLabel(o.discountType) },
+      { icon: 'home', label: 'd3.platformOffers.fields.appliedTo', value: this.enumLabel(o.appliedTo) },
+      { icon: 'calendar', label: 'd3.platformOffers.fields.start', value: this.formatDateTime(o.offerStartDate) },
+      { icon: 'calendar-due', label: 'd3.platformOffers.fields.end', value: this.formatDateTime(o.offerEndDate) },
+      { icon: 'share', label: 'd3.platformOffers.fields.channel', value: this.channelLabel(o.displayChannel) },
+    ];
+  }
+
+  /** "Sat,Sun" → ["السبت", "الأحد"] for the day chips. */
+  dayList(value: string | number | null | undefined): string[] {
+    if (value === null || value === undefined || String(value).trim() === '') return [];
+    return String(value).split(',').map((p) => p.trim()).filter(Boolean).map((p) => {
+      const day = OFFER_DAYS.find((d) => d.toLowerCase() === p.toLowerCase());
+      return day ? this.tr.instant(`d3.platformOffers.weekDays.${day}`) : p;
+    });
+  }
+
+  private time(v?: string | null): number | null {
+    if (!v) return null;
+    const t = new Date(v).getTime();
+    return Number.isNaN(t) ? null : t;
+  }
+
+  periodPct(o: PlatformOfferDetail): number {
+    const start = this.time(o.offerStartDate), end = this.time(o.offerEndDate);
+    if (o.isExpired) return 100;
+    if (start === null || end === null || end <= start) return 0;
+    return Math.max(0, Math.min(100, ((Date.now() - start) / (end - start)) * 100));
+  }
+
+  periodLabel(o: PlatformOfferDetail): string {
+    const t = (k: string, p?: object) => this.tr.instant(`d3.platformOffers.layout.${k}`, p);
+    const day = 86_400_000;
+    const start = this.time(o.offerStartDate), end = this.time(o.offerEndDate), now = Date.now();
+    if (o.isExpired || (end !== null && end < now)) return t('ended');
+    if (!o.isActive) return t('stopped');
+    if (start !== null && start > now) return t('startsIn', { count: Math.ceil((start - now) / day) });
+    if (end !== null) return t('daysLeft', { count: Math.max(1, Math.ceil((end - now) / day)) });
+    return t('noEnd');
+  }
+
+  monthPct(s: PlatformOfferStatistics, which: 'current' | 'previous'): number {
+    const max = Math.max(s.currentMonthRedemptions, s.previousMonthRedemptions, 1);
+    return ((which === 'current' ? s.currentMonthRedemptions : s.previousMonthRedemptions) / max) * 100;
   }
   status(o: PlatformOfferDetail) {
     if (o.isExpired) return 'expired';

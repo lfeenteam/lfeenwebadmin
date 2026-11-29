@@ -1,4 +1,5 @@
 <div class="unit-deposit-review" [dir]="currentDir">
+  <app-unit-review-stepper current="deposit"></app-unit-review-stepper>
 
   @if (isLoading) {
     <div class="loading-wrap">
@@ -7,6 +8,8 @@
   } @else if (loadState !== 'loaded') {
     <app-unit-load-state [state]="loadState" (retry)="loadDeposit()"></app-unit-load-state>
   } @else {
+  <div class="uss-cols">
+  <div class="uss-main">
 
   @if (!hasDepositData) {
     <app-review-empty-state
@@ -40,7 +43,13 @@
   </section>
   }
 
+  </div>
+
+  <!-- Decision, always in reach -->
+  <aside class="uss-side">
   @if (!isReadOnly) {
+    <div class="uss-decision">
+    <h3 class="uss-decision__title">{{ 'd3.buildReview.layout.decisionTitle' | translate }}</h3>
   <section class="notes-section">
     <div class="notes-label-row">
       <span class="notes-title">{{ 'd3.unitReview.depositView.notesLabel' | translate }}</span>
@@ -66,7 +75,18 @@
       <i-tabler name="circle-check"></i-tabler>
     </button>
   </div>
+    </div>
+  } @else {
+    <div class="uss-decision uss-decision--ro">
+      <span class="uss-ro-ic"><i-tabler name="eye" class="icon-20"></i-tabler></span>
+      <div>
+        <b>{{ 'd3.buildReview.layout.readOnlyPending' | translate }}</b>
+        <small>{{ 'd3.buildReview.layout.readOnlyHint' | translate }}</small>
+      </div>
+    </div>
   }
+  </aside>
+  </div>
 
   }
 

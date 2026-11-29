@@ -372,8 +372,15 @@ $ease-out: cubic-bezier(0.22, 1, 0.36, 1);
       font-weight: 500;
       text-align: start;
 
-      &[type='email'] {
-        text-align: end; // value is LTR, field sits in the reading direction
+      // The email is always typed LTR (dir="ltr"), so `start`/`end` follow the input, not the
+      // page: align it with the page's reading side explicitly.
+      &[type='email'],
+      &[type='email']::placeholder {
+        text-align: left;
+
+        .login-container[dir='rtl'] & {
+          text-align: right;
+        }
       }
 
       &::placeholder {
@@ -472,6 +479,18 @@ $ease-out: cubic-bezier(0.22, 1, 0.36, 1);
     ul {
       margin: 4px 0 0;
       padding-inline-start: 18px;
+    }
+
+    // Sign-out reason (session expired / signed in elsewhere): a warning, not an error.
+    &--notice {
+      border-color: var(--d3-amber-100);
+      background: var(--d3-amber-50);
+      color: var(--d3-amber-900);
+
+      .icon-20,
+      strong {
+        color: $amber;
+      }
     }
   }
 

@@ -36,6 +36,9 @@ const TYPE_PRESENTATION: Record<string, TypePresentation> = {
   DemoActivationRequested:       { category: 'reviews',    icon: 'user-star',        severity: 'warning' },
   // A demo link was opened for the first time: its account was created and the trial started.
   DemoSignupOpened:              { category: 'reviews',    icon: 'link',             severity: 'info' },
+  // Superseded by DemoSignupOpened (the API no longer sends it) — kept so notifications
+  // already stored with this type still render under Reviews (BUG-2876).
+  DemoSignupCompleted:           { category: 'reviews',    icon: 'user-plus',        severity: 'info' },
 };
 
 const DEFAULT_PRESENTATION = { icon: 'bell', severity: 'neutral' as NotificationSeverity };
@@ -115,21 +118,51 @@ export function unitReviewDestination(unit: { propertyId: number; unitId: number
   return { commands: ['unit-review', String(unit.propertyId), String(unit.unitId)], queryParams: { tab } };
 }
 
-const RELATIVE_UNITS: [Intl.RelativeTimeFormatUnit, number][] = [
-  ['year', 365 * 24 * 3600],
-  ['month', 30 * 24 * 3600],
-  ['week', 7 * 24 * 3600],
-  ['day', 24 * 3600],
-  ['hour', 3600],
-  ['minute', 60],
-];
+const DAY_MS = 24 * 3600 * 1000;
 
-// createdAt is offset-aware ISO-8601 — parse it as-is, never strip the offset.
+// Days are counted on the Riyadh calendar, like the dashboard's period filters,
+// so the result doesn't depend on the viewer's machine timezone.
+const RIYADH_DATE = new Intl.DateTimeFormat('en-CA', {
+  timeZone: 'Asia/Riyadh',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+});
+
+/** Whole days since the epoch for the Riyadh calendar date that contains `time`. */
+function riyadhDayNumber(time: number): number {
+  const [year, month, day] = RIYADH_DATE.format(time).split('-').map(Number);
+  return Date.UTC(year, month - 1, day) / DAY_MS;
+}
+
+/**
+ * "Yesterday" means the previous calendar day, not 24–47 hours ago (BUG-2656):
+ * a notice from yesterday 11 pm reads «أمس» this morning, and one from two
+ * calendar days back reads «قبل يومين» even if only 39 hours have passed.
+ * Within today it falls back to hours and minutes.
+ * createdAt is offset-aware ISO-8601 — parse it as-is, never strip the offset.
+ */
 export function relativeTime(iso: string, lang: string, now = Date.now()): string {
-  const seconds = Math.round((new Date(iso).getTime() - now) / 1000);
-  const rtf = new Intl.RelativeTimeFormat(appLocale(lang === 'ar' ? 'ar' : 'en'), { numeric: 'auto' });
-  for (const [unit, size] of RELATIVE_UNITS) {
-    if (Math.abs(seconds) >= size) return rtf.format(Math.trunc(seconds / size), unit);
+  const locale = appLocale(lang === 'ar' ? 'ar' : 'en');
+  const auto = new Intl.RelativeTimeFormat(locale, { numeric: 'auto' });
+  // 'always' past yesterday: 'auto' would turn -2 days into «أول أمس» and -1 week into "last week".
+  const always = new Intl.RelativeTimeFormat(locale, { numeric: 'always' });
+
+  const created = new Date(iso).getTime();
+  if (Number.isNaN(created)) return auto.format(0, 'minute');
+
+  // A timestamp slightly ahead of the local clock counts as today/now, never "tomorrow".
+  const days = Math.max(0, riyadhDayNumber(now) - riyadhDayNumber(created));
+
+  if (days === 0) {
+    const seconds = Math.max(0, Math.round((now - created) / 1000));
+    if (seconds >= 3600) return auto.format(-Math.trunc(seconds / 3600), 'hour');
+    if (seconds >= 60) return auto.format(-Math.trunc(seconds / 60), 'minute');
+    return auto.format(0, 'minute');
   }
-  return rtf.format(0, 'minute');
+  if (days === 1) return auto.format(-1, 'day');
+  if (days < 7) return always.format(-days, 'day');
+  if (days < 30) return always.format(-Math.trunc(days / 7), 'week');
+  if (days < 365) return always.format(-Math.trunc(days / 30), 'month');
+  return always.format(-Math.trunc(days / 365), 'year');
 }

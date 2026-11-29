@@ -168,6 +168,35 @@ $white:  var(--d3-ink-0);
   &:last-child { border-bottom: none; }
   &:hover { background: var(--d3-ink-25); }
   &.is-queued { background: $soft; }
+  // The refund a held settlement linked to (?bookingNumber=).
+  &.is-focused { background: var(--d3-amber-50); box-shadow: inset 3px 0 0 var(--d3-amber-500); }
+}
+
+.cr-focus {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--d3-amber-200);
+  background: var(--d3-amber-50);
+  color: var(--d3-amber-700);
+  font-size: 13px;
+  font-weight: 600;
+
+  &.is-missing { border-color: $line; background: $soft; color: $body; }
+}
+
+.cr-focus-clear {
+  all: unset;
+  cursor: pointer;
+  margin-inline-start: auto;
+  font-size: 12px;
+  font-weight: 700;
+  text-decoration: underline;
+
+  &:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; border-radius: 4px; }
 }
 
 .cr-label { display: none; }

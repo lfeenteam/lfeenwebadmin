@@ -76,7 +76,7 @@
       </p>
       @for (i of store.issues('Subject'); track $index) {
         <p class="da-error ie-issue">
-          {{ i.message }}
+          {{ store.issueMessage(i) }}
           @if (i.suggestion != null) {
             <button type="button" class="ie-fix" [disabled]="disabled" (click)="store.applySuggestion(i)">
               <i-tabler name="wand" class="icon-14"></i-tabler>
@@ -104,7 +104,7 @@
     </p>
     @for (i of store.issues('Message'); track $index) {
       <p class="da-error ie-issue">
-        {{ i.message }}
+        {{ store.issueMessage(i) }}
         @if (i.suggestion != null) {
           <button type="button" class="ie-fix" [disabled]="disabled" (click)="store.applySuggestion(i)">
             <i-tabler name="wand" class="icon-14"></i-tabler>

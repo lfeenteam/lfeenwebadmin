@@ -13,7 +13,10 @@ export type AdminNotificationType =
   | 'RefundRequested'
   | 'MerchantSettlementDebt'
   | 'BookingIssueReported'
-  | 'SystemAlert';
+  | 'SystemAlert'
+  | 'DemoActivationRequested'
+  | 'DemoSignupOpened'
+  | 'DemoSignupCompleted';
 
 export interface AdminNotification {
   id: string;

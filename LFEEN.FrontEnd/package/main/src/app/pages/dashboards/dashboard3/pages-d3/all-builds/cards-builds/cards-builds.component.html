@@ -37,7 +37,7 @@
             {{ b.typeLabel | translate }}
           </span>
           <div class="cb-cover__title">
-            <h3 dir="auto">{{ b.title | translate }}</h3>
+            <h3>{{ b.title | translate }}</h3>
             <span><i-tabler name="map-pin" class="icon-14"></i-tabler>{{ b.location | translate }}</span>
           </div>
         </div>
@@ -45,7 +45,7 @@
         <div class="cb-info">
           <div class="cb-host">
             <span class="cb-host__av">{{ initials(b.host | translate) }}</span>
-            <span class="cb-host__name" dir="auto">{{ b.host | translate }}</span>
+            <span class="cb-host__name">{{ b.host | translate }}</span>
             <span class="cb-host__date">{{ b.lastUpdate | translate }}</span>
           </div>
           <div class="cb-kpis">
@@ -107,8 +107,8 @@
                   }
                 </span>
                 <div class="cb-who__text">
-                  <b dir="auto">{{ b.title | translate }}</b>
-                  <span dir="auto">{{ b.host | translate }}</span>
+                  <b>{{ b.title | translate }}</b>
+                  <span>{{ b.host | translate }}</span>
                 </div>
               </div>
             </td>

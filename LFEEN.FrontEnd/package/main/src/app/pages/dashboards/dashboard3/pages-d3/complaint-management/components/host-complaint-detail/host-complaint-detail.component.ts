@@ -130,7 +130,14 @@ export class HostComplaintDetailComponent implements OnInit, OnDestroy {
   }
 
   backToList(): void {
-    this.router.navigate(['../'], { relativeTo: this.route });
+    // BUG-2602: return to the tab and page the ticket was opened from.
+    const q = this.route.snapshot.queryParamMap;
+    const tab = q.get('tab');
+    const page = q.get('page');
+    this.router.navigate(['../'], {
+      relativeTo: this.route,
+      queryParams: tab ? { tab, ...(page ? { page } : {}) } : {},
+    });
   }
 
   /** Clears everything tied to the previous ticket so a draft reply, an open close

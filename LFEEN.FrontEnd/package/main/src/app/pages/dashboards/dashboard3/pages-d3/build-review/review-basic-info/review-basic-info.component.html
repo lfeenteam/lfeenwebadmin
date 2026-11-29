@@ -34,7 +34,7 @@
               <app-catalog-icon [iconUrl]="basicData?.propertyTypeIconUrl" [iconKey]="basicData?.propertyTypeIconKey" [size]="28"></app-catalog-icon>
             </span>
             <div class="tw-min-w-0">
-              <h3 class="tw-m-0 tw-truncate tw-text-[19px] tw-font-black tw-text-site-ink" dir="auto">{{ basicData?.name || '—' }}</h3>
+              <h3 class="tw-m-0 tw-truncate tw-text-[19px] tw-font-black tw-text-site-ink">{{ basicData?.name || '—' }}</h3>
               <p class="tw-m-0 tw-mt-0.5 tw-flex tw-flex-wrap tw-items-center tw-gap-x-2 tw-gap-y-1 tw-text-[13px] tw-text-site-sub">
                 <span>{{ (basicData?.propertyTypeName || '—') | translate }}</span>
                 @if (building.district) {
@@ -126,7 +126,7 @@
               <div class="bi-floor tw-animate-rise" [class.is-on]="hoveredFloor === floor.number" [style.animation-delay.ms]="240 + i * 140"
                 (mouseenter)="hoveredFloor = floor.number" (mouseleave)="hoveredFloor = null">
                 <span class="tw-grid tw-h-[30px] tw-place-items-center tw-rounded-[9px] tw-bg-site-ink tw-text-xs tw-font-black tw-tabular-nums tw-text-white">{{ floor.number }}</span>
-                <span class="tw-truncate tw-text-[13px] tw-font-extrabold tw-text-site-ink" dir="auto">{{ floor.name }}</span>
+                <span class="tw-truncate tw-text-[13px] tw-font-extrabold tw-text-site-ink">{{ floor.name }}</span>
                 <span class="tw-text-xs tw-font-bold tw-text-site-sub">{{ 'd3.buildReview.basicInfo.unitsSuffix' | appPlural: floor.units }}</span>
               </div>
             }

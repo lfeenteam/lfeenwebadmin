@@ -12,6 +12,7 @@ import { SidebarService } from '../../services/sidebar.service';
 import { ToastrService } from 'ngx-toastr';
 import { ActivatedRoute, Router } from '@angular/router';
 import { safeReturnUrl, withLang } from '../../../../../guards/return-url.util';
+import { SessionEndReason, parseSessionEndReason } from '../../../../../guards/session-end.util';
 
 import { TranslateService } from '@ngx-translate/core';
 import { finalize } from 'rxjs';
@@ -50,6 +51,15 @@ export class LoginComponent {
 
   /** Server reasons shown above the fields: one message, or a list for several field errors. */
   readonly serverErrors = signal<string[]>([]);
+  /** Why the admin was signed out, from the `reason` the interceptor/guard sent (BUG-3003). */
+  readonly sessionNotice = signal<SessionEndReason | null>(null);
+  readonly sessionNoticeIcons: Record<SessionEndReason, string> = {
+    expired: 'clock-exclamation',
+    elsewhere: 'shield-exclamation',
+    passwordChanged: 'lock',
+    revoked: 'logout',
+    inactive: 'user-off',
+  };
   readonly capsLock = signal(false);
   readonly shake = signal(false);
   private submitted = false;
@@ -95,6 +105,13 @@ export class LoginComponent {
       password: ['', [Validators.required]],
       rememberMe: [!!savedEmail],
     });
+    this.sessionNotice.set(parseSessionEndReason(this.route.snapshot.queryParamMap.get('reason')));
+  }
+
+  /** The admin is acting on the form now: drop the sign-out notice and any server error. */
+  clearMessages(): void {
+    this.serverErrors.set([]);
+    this.sessionNotice.set(null);
   }
 
   changeLanguage(language: string): void {
@@ -117,6 +134,23 @@ export class LoginComponent {
     this.changeLanguage(this.targetLanguage.code);
   }
 
+  /**
+   * The form is sent by Angular (no page load), so the browser can't always tell the login
+   * succeeded and doesn't offer to save the password. After a successful login we hand it the
+   * credentials explicitly; it then shows its own "Save password?" prompt (the admin may decline).
+   * Browsers without the Credential Management API (Firefox, Safari) just skip this.
+   */
+  private offerToSavePassword(email: string, password: string): void {
+    const PasswordCredentialCtor = (window as any).PasswordCredential;
+    if (!PasswordCredentialCtor || !navigator.credentials?.store) return;
+    try {
+      const credential = new PasswordCredentialCtor({ id: email, password, name: email });
+      navigator.credentials.store(credential).catch(() => undefined);
+    } catch {
+      // Not allowed here (e.g. an insecure origin) — nothing to do.
+    }
+  }
+
   checkCapsLock(event: KeyboardEvent): void {
     this.capsLock.set(!!event.getModifierState?.('CapsLock'));
   }
@@ -130,7 +164,7 @@ export class LoginComponent {
   onSubmit() {
     if (this.loading()) return;
     this.submitted = true;
-    this.serverErrors.set([]);
+    this.clearMessages();
 
     // The button stays enabled so the admin sees why the form can't be sent.
     if (this.loginForm.invalid) {
@@ -155,6 +189,7 @@ export class LoginComponent {
           this.toastr.success(successMsg, undefined, { timeOut: 6000, extendedTimeOut: 1500 });
 
           this.loginService.setToken(response);
+          this.offerToSavePassword(email, password);
 
           // Back to the page that sent the admin here, in the language chosen on this page;
           // otherwise the first page they may open (BUG-2496 — not always the dashboard).

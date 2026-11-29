@@ -76,7 +76,7 @@
             {{ 'd3.demoAccounts.signupLinks.batch.createdBy' | translate }} {{ b.createdByAdminName || emptyValue }}
             · <span class="da-ltr" dir="ltr">{{ date(b.createdAt, false) }}</span>
             · {{ ('d3.demoAccounts.kinds.' + b.kind) | translate }}
-            · {{ 'd3.demoAccounts.signupLinks.create.trialDays' | translate: { days: b.durationDays } }}
+            · {{ 'd3.demoAccounts.signupLinks.create.trialDays' | appPlural: b.durationDays }}
           </span>
           @if (b.additionalNotes) {
             <span class="sl-batch__notes" [matTooltip]="b.additionalNotes"><bdi>{{ b.additionalNotes }}</bdi></span>

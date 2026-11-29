@@ -21,7 +21,8 @@
             [value]="serviceFilter"
             [aria-label]="'d3.subscriptionLog.table.service' | translate"
             disableOptionCentering
-            panelClass="subs-log-filter-panel"
+            panelWidth=""
+            panelClass="team-filter-panel subs-log-filter-panel"
             (selectionChange)="onServiceFilterChange($event.value)">
             <mat-select-trigger>
               <span class="d-flex align-items-center gap-6">
