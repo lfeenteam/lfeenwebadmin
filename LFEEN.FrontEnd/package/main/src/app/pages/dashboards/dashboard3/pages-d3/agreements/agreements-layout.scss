@@ -1,0 +1,393 @@
+// Agreements redesign (agx-*), layered on agreements.component.scss: type switch as a segmented
+// control, the current version as a document card, versions as a list with one meta line, and the
+// draft editor beside an outline (clause index + what is missing before publishing).
+
+$ease: cubic-bezier(0.22, 1, 0.36, 1);
+$graphite: linear-gradient(135deg, #5a5853 0%, #34332f 45%, #1a1a19 100%);
+
+@keyframes agx-rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+
+:host i-tabler[class*='icon-'] { display: inline-flex; align-items: center; justify-content: center; line-height: 1 !important; }
+
+.ag > * { animation: agx-rise 0.5s $ease both; }
+.ag > :nth-child(2) { animation-delay: 50ms; }
+.ag > :nth-child(3) { animation-delay: 100ms; }
+
+.ag-head { align-items: flex-end; margin-bottom: 20px; }
+.ag-title { margin-bottom: 4px; font-size: 24px; font-weight: 900; }
+.ag-subtitle { font-size: 13px; }
+
+.ag-btn { border-radius: 11px; transition: background 0.15s, border-color 0.15s, transform 0.2s $ease; }
+.ag-btn:not(:disabled):hover { transform: translateY(-1px); }
+.ag-btn--primary { border-radius: 11px; }
+
+// ── Type switch: a segmented control ──
+.ag-tabs {
+  display: inline-flex;
+  gap: 4px;
+  max-width: 100%;
+  margin-bottom: 20px;
+  padding: 4px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--d3-ink-100);
+}
+
+.ag-tab {
+  height: 36px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 9px;
+  font-size: 13.5px;
+  transition: background 0.25s $ease, color 0.25s $ease;
+
+  &.is-active { border: 0; background: var(--d3-ink-0); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08); }
+}
+
+// ── Cards / badges ──
+.ag-card { border-color: var(--d3-ink-200); border-radius: 20px; }
+
+.ag-badge {
+  min-width: 0;
+  height: 26px;
+  padding: 0 10px;
+  border-radius: 999px;
+
+  &.is-published { background: var(--d3-green-50); color: var(--d3-green-700); }
+  &.is-ended { background: var(--d3-ink-100); color: var(--d3-ink-500); }
+  &.is-draft { border: 1px dashed var(--d3-ink-300); background: var(--d3-ink-50); color: var(--d3-ink-600); }
+  &.is-current { background: var(--d3-ink-900); color: var(--d3-ink-0); }
+}
+
+// ── Current version: a document mark + title + facts as tiles ──
+.ag-current {
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  gap: 16px 20px;
+  margin-bottom: 26px;
+  padding: 18px 20px;
+}
+
+.agx-doc {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  align-items: flex-end;
+  justify-content: center;
+  width: 56px;
+  height: 70px;
+  padding-bottom: 8px;
+  border: 1px solid var(--d3-ink-200);
+  border-radius: 8px 18px 8px 8px;
+  background: var(--d3-ink-50);
+
+  &::before {
+    content: '';
+    position: absolute;
+    top: 14px;
+    inset-inline: 12px;
+    height: 2px;
+    background: var(--d3-ink-200);
+    box-shadow: 0 7px 0 var(--d3-ink-200), 0 14px 0 var(--d3-ink-200);
+  }
+
+  b { font-size: 13px; font-weight: 800; color: var(--d3-ink-700); }
+}
+
+.ag-current-main { gap: 6px; flex: 1 1 220px; min-width: 0; }
+.ag-current-title { font-size: 17px; }
+
+.ag-stats {
+  display: flex;
+  flex: 1 1 100%;
+  flex-wrap: wrap;
+  gap: 10px;
+  max-width: none;
+
+  > div { flex: 1 1 140px; padding: 10px 14px; border-radius: 12px; background: var(--d3-ink-50); }
+  dt { margin-bottom: 4px; font-size: 11.5px; }
+  dd { font-size: 14px; }
+}
+
+@media (min-width: 1100px) { .ag-current .ag-stats { flex: 0 1 auto; > div { flex: 0 0 auto; min-width: 130px; } } }
+
+.ag-section-head h2 { font-size: 17px; }
+
+// ── Versions list ──
+.agx-list {
+  overflow: hidden;
+  border: 1px solid var(--d3-ink-200);
+  border-radius: 20px;
+  background: var(--d3-ink-0);
+}
+
+.agx-v {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 18px;
+  border-top: 1px solid var(--d3-ink-100);
+  cursor: pointer;
+  transition: background 0.2s;
+  outline: none;
+
+  &:first-child { border-top: 0; }
+  &:hover, &:focus-visible { background: var(--d3-ink-50); }
+  &.is-busy { opacity: 0.55; pointer-events: none; }
+
+  &__num {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    border: 1px solid var(--d3-ink-200);
+    border-radius: 12px;
+    background: var(--d3-ink-50);
+    font-size: 14px;
+    font-weight: 800;
+  }
+
+  &.is-draft &__num { border-style: dashed; background: var(--d3-ink-0); color: var(--d3-ink-500); }
+  &.is-current &__num { border: 0; background: $graphite; color: #fff; }
+
+  &__text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+
+  &__title {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 8px;
+
+    .ag-row-title { font-size: 14px; font-weight: 800; }
+  }
+
+  &__cta { height: 36px; padding: 0 14px; font-size: 13px; }
+
+  &__menu .ag-kebab { border: 1px solid transparent; border-radius: 9px; }
+  &:hover &__menu .ag-kebab { border-color: var(--d3-ink-200); background: var(--d3-ink-0); }
+
+  @media (max-width: 700px) {
+    grid-template-columns: 40px minmax(0, 1fr) auto;
+    &__cta { display: none; }
+  }
+}
+
+.agx-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--d3-ink-500);
+
+  b { font-weight: 700; color: var(--d3-ink-800); }
+  em { font-style: normal; }
+}
+
+.ag-pagination { padding-top: 14px; }
+
+// ── Editor ──
+.agv-title { font-size: 22px; font-weight: 900; }
+
+.agx-edit {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 290px;
+  align-items: start;
+  gap: 20px;
+
+  @media (max-width: 1100px) { grid-template-columns: minmax(0, 1fr); }
+
+  &__main { min-width: 0; }
+}
+
+.agv-section { border-radius: 20px; }
+
+.agv-clause {
+  padding: 12px 16px;
+  border-radius: 18px;
+  transition: border-color 0.2s;
+
+  &:hover { border-color: color-mix(in srgb, var(--d3-ink-900) 22%, var(--d3-ink-200)); }
+}
+
+.agv-clause-head { gap: 12px; }
+.agv-chip { min-width: 30px; height: 30px; border-radius: 9px; color: var(--d3-ink-700); }
+
+.agx-clause-text { display: flex; flex-direction: column; min-width: 0; }
+.agv-clause-title { font-size: 14.5px; }
+
+.agx-clause-peek {
+  overflow: hidden;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--d3-ink-500);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+// Clause tools: small, quieter until the card is hovered.
+.agv-clause-tools {
+  gap: 4px;
+  opacity: 0.6;
+  transition: opacity 0.2s;
+}
+.agv-clause:hover .agv-clause-tools, .agv-clause:focus-within .agv-clause-tools { opacity: 1; }
+
+.agv-tool { width: 32px; height: 32px; border-radius: 9px; }
+.agv-link-danger { margin-inline-end: 4px; }
+
+.agv-clause-body {
+  margin: 14px -16px -12px;
+  padding: 14px 16px 16px;
+  border-top: 1px solid var(--d3-ink-100);
+  background: color-mix(in srgb, var(--d3-ink-50) 50%, var(--d3-ink-0));
+  border-radius: 0 0 18px 18px;
+}
+
+.agv-add {
+  width: 100%;
+  border: 1.5px dashed var(--d3-ink-300);
+  border-radius: 16px;
+  background: transparent;
+  &:hover:not(:disabled) { border-color: var(--d3-ink-600); background: var(--d3-ink-0); }
+}
+
+// ── Outline ──
+.agx-outline {
+  position: sticky;
+  top: 88px; // under the pinned editor header
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+
+  @media (max-width: 1100px) { position: static; }
+}
+
+.agx-ob {
+  padding: 14px;
+  border-radius: 18px;
+
+  h3 {
+    display: flex;
+    justify-content: space-between;
+    margin: 0 0 10px;
+    font-size: 13.5px;
+    font-weight: 800;
+
+    span { font-size: 12px; font-weight: 600; color: var(--d3-ink-500); }
+  }
+
+  &__empty { margin: 0; font-size: 12.5px; color: var(--d3-ink-500); }
+}
+
+.agx-ol {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-height: 340px;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+
+  button {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    width: 100%;
+    padding: 7px 8px;
+    border: 0;
+    border-radius: 9px;
+    background: transparent;
+    color: var(--d3-ink-800);
+    font-size: 12.5px;
+    text-align: start;
+    cursor: pointer;
+    transition: background 0.2s;
+
+    &:hover { background: var(--d3-ink-50); }
+    &:focus-visible { outline: 2px solid var(--d3-ink-900); outline-offset: -2px; }
+
+    i {
+      display: inline-flex;
+      flex: none;
+      align-items: center;
+      justify-content: center;
+      width: 22px;
+      height: 22px;
+      border-radius: 7px;
+      background: var(--d3-ink-100);
+      font-size: 11px;
+      font-style: normal;
+      font-weight: 800;
+    }
+
+    span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+    &.is-open { background: var(--d3-ink-50); font-weight: 700; i { background: var(--d3-ink-900); color: var(--d3-ink-0); } }
+    &.has-error i { background: var(--d3-red-50); color: var(--d3-red-600); }
+  }
+}
+
+.agx-chk {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--d3-ink-700); }
+
+  li > i {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: var(--d3-amber-50);
+    color: var(--d3-amber-600);
+  }
+
+  li.is-ok > i { background: var(--d3-green-50); color: var(--d3-green-600); }
+
+  &__link {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--d3-amber-700);
+    font: inherit;
+    text-align: start;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    cursor: pointer;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ag > * { animation: none !important; }
+}
+
+// The header no longer pins (the outline sits right under the page top).
+.agx-outline { top: 16px; }
+
+// Save / publish at the end of the editor.
+.agx-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 16px;
+  margin-top: 16px;
+  padding: 14px 16px;
+  border-radius: 18px;
+
+  &__state { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; color: var(--d3-ink-500); }
+  &__actions { display: flex; flex-wrap: wrap; gap: 10px; }
+
+  @media (max-width: 576px) { &__actions { width: 100%; .ag-btn { flex: 1; } } }
+}

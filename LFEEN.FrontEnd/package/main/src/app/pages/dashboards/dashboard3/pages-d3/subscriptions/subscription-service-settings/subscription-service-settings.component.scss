@@ -1226,7 +1226,7 @@ tr.row-muted { opacity: 0.5; }
   color: var(--d3-slate-500);
 
   &:hover { background: var(--d3-slate-50); }
-  &:focus-visible { outline: 2px solid var(--d3-ink-900); outline-offset: -2px; }
+  &:focus-visible { outline: 2px solid var(--d3-ink-900); outline-offset: -2px !important; }
 
   .section-desc { margin: 0; }
 }

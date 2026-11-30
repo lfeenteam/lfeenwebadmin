@@ -22,7 +22,7 @@ import { LoginService } from '../../services/login/login.service';
 import {
   EMPTY_ESIM_FILTERS, ESIM_NETWORK_OPTIONS, EsimDestinationOption, EsimDetail, EsimFilters, EsimListItem,
   EsimListQuery, EsimScope, EsimStateAction, EsimStatusBucket, EsimSummary,
-  esimDurationKey, esimIsUnlimited, esimStatusKey,
+  esimDurationKey, esimIsClosed, esimIsUnlimited, esimStatusKey,
 } from './interfaces/esim.model';
 import { resolveEsimError } from './interfaces/esim-error.util';
 import { EsimService } from './services/esim.service';
@@ -145,9 +145,12 @@ export class EsimComponent implements OnInit {
   readonly fmtMoney = (n: number) => this.fmtAmount(n);
   readonly fmtPercent = (n: number) => this.fmt(Math.round(n * 10) / 10);
 
-  readonly statusOrder: EsimStatusBucket[] = ['Active', 'PendingActivation', 'Suspended', 'Expired'];
-  /** SIMs per status (no other filter), read from each list's total; null until loaded. */
-  statusCounts: Record<EsimStatusBucket, number | null> = { Active: null, PendingActivation: null, Suspended: null, Expired: null };
+  readonly statusOrder: EsimStatusBucket[] = ['Active', 'PendingActivation', 'Suspended', 'Expired', 'Cancelled'];
+  /**
+   * SIMs per status (no other filter), read from each list's total (pageSize=1); null until loaded.
+   * The API has no per-status counts endpoint yet, hence one light request per status.
+   */
+  statusCounts: Record<EsimStatusBucket, number | null> = { Active: null, PendingActivation: null, Suspended: null, Expired: null, Cancelled: null };
   attentionCount: number | null = null;
   private countsRequest?: Subscription;
 
@@ -160,6 +163,7 @@ export class EsimComponent implements OnInit {
       PendingActivation: total({ statusBucket: 'PendingActivation' }),
       Suspended: total({ statusBucket: 'Suspended' }),
       Expired: total({ statusBucket: 'Expired' }),
+      Cancelled: total({ statusBucket: 'Cancelled' }),
       attention: total({ needsSupportAttention: true }),
     }).subscribe(({ attention, ...byStatus }) => {
       this.statusCounts = byStatus;
@@ -423,7 +427,7 @@ export class EsimComponent implements OnInit {
   }
 
   canRevoke(row: EsimRow): boolean {
-    return row.status !== 'Expired';
+    return !esimIsClosed(row.status);
   }
 
   onChangeState(row: EsimRow, action: EsimStateAction): void {

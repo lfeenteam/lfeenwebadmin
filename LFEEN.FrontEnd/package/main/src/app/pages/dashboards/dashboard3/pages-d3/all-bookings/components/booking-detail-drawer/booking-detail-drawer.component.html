@@ -171,7 +171,7 @@
       }
 
       @if (visitedTabs.finance) {
-        <app-booking-finance-tab [bookingId]="bookingId" [hidden]="activeDetailTab !== 'finance'"></app-booking-finance-tab>
+        <app-booking-finance-tab [bookingId]="bookingId" [bookingStatus]="bookingDetail.status" [hidden]="activeDetailTab !== 'finance'"></app-booking-finance-tab>
       }
       @if (visitedTabs.services) {
         <app-booking-services-tab [bookingId]="bookingId" [hidden]="activeDetailTab !== 'services'"></app-booking-services-tab>

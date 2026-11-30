@@ -26,7 +26,6 @@ export type D3DialogState = 'idle' | 'loading' | 'success' | 'error';
   standalone: true,
   imports: [CommonModule, MaterialModule, TranslateModule, TablerIconsModule],
   templateUrl: './review-confirm-dialog.component.html',
-  styleUrl: './review-confirm-dialog.component.scss'
 })
 export class ReviewConfirmDialogComponent {
   state: D3DialogState = 'idle';

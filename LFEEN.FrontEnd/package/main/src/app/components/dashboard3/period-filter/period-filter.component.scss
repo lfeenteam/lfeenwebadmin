@@ -60,11 +60,6 @@
     color: var(--d3-ink-0);
     box-shadow: 0 4px 10px rgba(15, 23, 43, 0.18);
   }
-
-  &:focus-visible {
-    outline: none;
-    box-shadow: var(--d3-focus-ring);
-  }
 }
 
 .d3-period-sep {
@@ -120,11 +115,6 @@
 
     .date-icon { color: var(--d3-accent); }
   }
-
-  &:focus-visible {
-    outline: none;
-    box-shadow: var(--d3-focus-ring);
-  }
 }
 
 .date-icon {
@@ -163,7 +153,6 @@
   transition: background-color var(--d3-dur-fast) ease;
 
   &:hover { background: var(--d3-border-strong); }
-  &:focus-visible { outline: none; box-shadow: var(--d3-focus-ring); }
 }
 
 .d3-period-clear-icon { --d3-icon-size: 14px; }

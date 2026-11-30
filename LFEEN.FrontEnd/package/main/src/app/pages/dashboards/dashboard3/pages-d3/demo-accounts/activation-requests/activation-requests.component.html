@@ -60,7 +60,7 @@
                 <td>
                   <span class="mobile-field-label">{{ 'd3.demoAccounts.activation.table.email' | translate }}</span>
                   @if (r.contactEmail) {
-                    <span class="da-ltr da-cell-text">{{ r.contactEmail }}</span>
+                    <span class="da-ltr da-cell-text ar-email" [title]="r.contactEmail">{{ r.contactEmail }}</span>
                   } @else { <span class="da-muted">—</span> }
                 </td>
                 <td>
@@ -82,8 +82,8 @@
                 </td>
                 <td>
                   <span class="mobile-field-label">{{ 'd3.demoAccounts.activation.table.bookingsPayments' | translate }}</span>
-                  <span class="da-cell-text">
-                    {{ 'd3.demoAccounts.activation.bookingsCount' | appPlural: r.trial.bookingsCount }} · {{ 'd3.demoAccounts.activation.paymentsCount' | appPlural: r.trial.paymentsCount }}
+                  <span class="da-cell-text ar-bp">
+                    <span class="ar-bp__item">{{ 'd3.demoAccounts.activation.bookingsCount' | appPlural: r.trial.bookingsCount }}</span><span class="ar-bp__sep"> · </span><span class="ar-bp__item">{{ 'd3.demoAccounts.activation.paymentsCount' | appPlural: r.trial.paymentsCount }}</span>
                   </span>
                 </td>
                 <td>
@@ -94,7 +94,9 @@
                 </td>
                 <td>
                   <span class="mobile-field-label">{{ 'd3.demoAccounts.activation.table.lastActivity' | translate }}</span>
-                  <span class="da-ltr da-cell-text" dir="ltr">{{ lastActivity(r) }}</span>
+                  @if (lastActivity(r); as when) {
+                    <span class="da-ltr da-cell-text" dir="ltr" [title]="when.full"><span class="ar-when__day">{{ when.day }}</span> <span class="ar-when__time">{{ when.time }}</span></span>
+                  } @else { <span class="da-muted">—</span> }
                 </td>
               </tr>
             } @empty {

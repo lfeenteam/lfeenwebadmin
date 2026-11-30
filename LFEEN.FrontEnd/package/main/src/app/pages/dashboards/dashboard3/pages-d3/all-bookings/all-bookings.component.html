@@ -572,41 +572,44 @@
     </ng-template>
   </mat-menu>
 
-  <!-- Pagination -->
+  }
+
+  <!-- Pagination: kept outside the loading switch so the focused page button
+       survives a page change instead of being destroyed with the table (BUG-3046). -->
+  @if (viewMode !== 'calendar' && !loadError && (!loading || totalCount > 0)) {
   <div class="table-footer">
       <span class="pagination-total">{{ paginationSummary }}</span>
-    <div class="pagination-controls">
-      <button
+    <nav class="pagination-controls" [attr.aria-label]="'common.pagination.label' | translate">
+      <button type="button"
         class="page-nav-btn" [attr.aria-label]="'common.pagination.previousPage' | translate"
         [disabled]="currentPage === 1"
         (click)="changePage(currentPage - 1)">
         <i-tabler [name]="currentDir === 'rtl' ? 'chevron-right' : 'chevron-left'" class="icon-16"></i-tabler>
       </button>
 
-      @for (page of visiblePages; track $index) {
+      @for (page of visiblePages; track page === '...' ? 'gap-' + $index : page) {
         @if (page === '...') {
-          <span class="page-ellipsis">...</span>
+          <span class="page-ellipsis" aria-hidden="true">...</span>
         } @else {
-          <button
+          <button type="button"
             class="page-number-btn"
             [class.active]="currentPage === page"
+            [attr.aria-current]="currentPage === page ? 'page' : null"
+            [attr.aria-label]="'common.pagination.page' | translate: { page: displayPage(page) }"
             (click)="changePage($any(page))">
             {{ displayPage(page) }}
           </button>
         }
       }
 
-      <button
+      <button type="button"
         class="page-nav-btn" [attr.aria-label]="'common.pagination.nextPage' | translate"
         [disabled]="currentPage === totalPages"
         (click)="changePage(currentPage + 1)">
         <i-tabler [name]="currentDir === 'rtl' ? 'chevron-left' : 'chevron-right'" class="icon-16"></i-tabler>
       </button>
-    </div>
-
-
+    </nav>
   </div>
-
   }
   </div>
 

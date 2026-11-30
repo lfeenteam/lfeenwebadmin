@@ -129,9 +129,13 @@ export class AllBuildsComponent implements OnInit, AfterViewInit, OnDestroy {
       this.isLoading    = this.buildingService.isLoading();
       this.loadError    = this.buildingService.loadFailed();
       this.loadForbidden = this.buildingService.loadForbidden();
-      this.totalPages   = this.buildingService.totalPages();
+      // resource() drops its value while a new page loads; keep the last totals so the
+      // pager stays mounted and the focused page button keeps focus (BUG-3046).
+      if (!this.isLoading) {
+        this.totalPages = this.buildingService.totalPages();
+        this.totalCount = this.buildingService.totalCount();
+      }
       this.currentPage  = this.buildingService.currentPage();
-      this.totalCount   = this.buildingService.totalCount();
       this.pageNumbers  = Array.from({ length: this.totalPages }, (_, i) => i + 1);
 
       const s = this.buildingService.propertyStats();

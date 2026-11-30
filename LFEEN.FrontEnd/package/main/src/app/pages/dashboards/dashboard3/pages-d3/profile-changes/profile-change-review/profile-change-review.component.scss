@@ -552,7 +552,7 @@ i-tabler[class*='icon-'] {
     text-decoration: none;
 
     &:hover { background: color-mix(in srgb, var(--d3-ink-0) 14.1%, transparent); }
-    &:focus-visible { outline: 2px solid var(--d3-ink-0); outline-offset: 2px; }
+    &:focus-visible { outline: 2px solid var(--d3-ink-0) !important; outline-offset: 2px; }
     i-tabler { width: 18px; height: 18px; ::ng-deep svg { width: 18px; height: 18px; } }
   }
 

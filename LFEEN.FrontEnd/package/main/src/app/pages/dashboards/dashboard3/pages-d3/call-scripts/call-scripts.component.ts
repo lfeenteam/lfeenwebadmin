@@ -402,7 +402,7 @@ export class CallScriptsComponent implements OnInit {
 
     const dialogRef = this.dialog.open(DeleteConfirmDialogComponent, {
       width: '440px',
-      data: { title: 'd3.callScripts.activateConfirm.title', message: 'd3.callScripts.activateConfirm.message' },
+      data: { title: 'd3.callScripts.activateConfirm.title', message: 'd3.callScripts.activateConfirm.message', tone: 'success' },
       panelClass: 'custom-confirm-dialog',
     });
 

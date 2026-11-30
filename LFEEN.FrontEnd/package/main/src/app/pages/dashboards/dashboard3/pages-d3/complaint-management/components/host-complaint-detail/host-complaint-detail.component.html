@@ -185,8 +185,9 @@
                 type="button"
                 class="download-btn"
                 [attr.aria-label]="'d3.complaints.hostDetail.removeAttachment' | translate"
+                [title]="'d3.complaints.hostDetail.removeAttachment' | translate"
                 (click)="clearSelectedFile()">
-                <i-tabler name="x" class="icon-16"></i-tabler>
+                <i-tabler name="x" class="icon-16" aria-hidden="true"></i-tabler>
               </button>
             </div>
           }
@@ -205,8 +206,13 @@
               {{ 'd3.complaints.hostDetail.sendReply' | translate }}
             </button>
             <input #fileInput type="file" hidden [accept]="attachmentAccept" (change)="onFileSelected($event)" />
-            <button class="attach-reply-btn" type="button" (click)="fileInput.click()">
-              <i-tabler name="paperclip" class="icon-18"></i-tabler>
+            <button
+              class="attach-reply-btn"
+              type="button"
+              [attr.aria-label]="'d3.complaints.hostDetail.attachFile' | translate"
+              [title]="'d3.complaints.hostDetail.attachFile' | translate"
+              (click)="fileInput.click()">
+              <i-tabler name="paperclip" class="icon-18" aria-hidden="true"></i-tabler>
             </button>
           </div>
         </section>

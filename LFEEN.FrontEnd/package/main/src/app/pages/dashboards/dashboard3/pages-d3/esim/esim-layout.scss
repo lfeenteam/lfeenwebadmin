@@ -251,11 +251,13 @@ $graphite: linear-gradient(135deg, #5a5853 0%, #34332f 45%, #1a1a19 100%);
 .is-pending { --c: var(--d3-amber-500); }
 .is-suspended { --c: var(--d3-red-500); }
 .is-expired { --c: var(--d3-ink-400); }
+.is-cancelled { --c: var(--d3-orange-500); }
 .ez-bar i { background: var(--c); }
 
 .ez-legend {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  // Five statuses: fit as many per row as the card allows instead of leaving one alone on a row.
+  grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));
   gap: 8px;
 
   button {
@@ -449,7 +451,7 @@ $graphite: linear-gradient(135deg, #5a5853 0%, #34332f 45%, #1a1a19 100%);
     transition: background-color 0.2s ease;
 
     &:hover, &:focus-visible { background: var(--d3-ink-25); }
-    &:focus-visible { outline: 2px solid var(--d3-ink-900); outline-offset: -2px; }
+    &:focus-visible { outline: 2px solid var(--d3-ink-900); outline-offset: -2px !important; }
     &.is-flag { background: color-mix(in srgb, var(--d3-amber-50) 60%, transparent); }
     &:hover .ez-ib { opacity: 1; }
     &:hover .ez-av { transform: scale(1.06); }
@@ -540,6 +542,7 @@ $graphite: linear-gradient(135deg, #5a5853 0%, #34332f 45%, #1a1a19 100%);
   &.is-active { border-color: var(--d3-green-200); background: var(--d3-green-50); color: var(--d3-green-700); &::before { animation: ez-pulse 1.8s ease-out infinite; } }
   &.is-pending { border-color: var(--d3-amber-200); background: var(--d3-amber-50); color: var(--d3-amber-800); }
   &.is-suspended { border-color: var(--d3-red-200); background: var(--d3-red-50); color: var(--d3-red-700); }
+  &.is-cancelled { border-color: var(--d3-orange-200); background: var(--d3-orange-50); color: var(--d3-orange-700); }
 }
 
 .ez-warn { display: inline-flex; align-items: center; gap: 4px; margin-top: 4px; color: var(--d3-amber-800); font-size: 11px; font-weight: 800; }

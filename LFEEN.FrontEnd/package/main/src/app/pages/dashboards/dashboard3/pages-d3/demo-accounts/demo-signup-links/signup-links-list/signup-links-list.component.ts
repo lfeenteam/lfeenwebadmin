@@ -57,7 +57,7 @@ const BATCH_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$
   standalone: true,
   imports: [CommonModule, MaterialModule, TablerIconsModule, TranslateModule, DashboardEmptyComponent, DashboardLoadingComponent, DemoTabsComponent, AppPluralPipe],
   templateUrl: './signup-links-list.component.html',
-  styleUrls: ['../../demo-accounts.component.scss', './signup-links-list.component.scss']
+  styleUrls: ['../../demo-accounts.component.scss', './signup-links-list.component.scss', '../../demo-accounts-layout.scss', './signup-links-list-layout.scss']
 })
 export class SignupLinksListComponent implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
@@ -520,6 +520,12 @@ export class SignupLinksListComponent implements OnInit {
   /** "3 روابط" / "رابطين" — counted links with the right Arabic plural. */
   count(n: number): string {
     return countText(n, 'link', this.translate);
+  }
+
+  /** Share of the batch (0–100) for one state in the split bar. */
+  batchShare(b: DemoSignupBatch, n: number): number {
+    const total = b.usedLinks + b.openLinks + b.cancelledLinks + b.expiredLinks;
+    return total > 0 ? (Math.max(0, n) / total) * 100 : 0;
   }
 
   fmt(value: number | null | undefined): string {

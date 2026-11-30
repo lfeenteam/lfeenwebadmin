@@ -3,6 +3,7 @@
 @use "assets/scss/d3/tokens";
 @use "assets/scss/d3/dashboard";
 @use "assets/scss/d3/dark";
+@use "assets/scss/d3/confirm-dialog";
 
 // Tailwind (tailwind.config.js): `tw-` prefixed utilities, preflight off — `base` only adds
 // Tailwind's own --tw-* variables, it resets nothing, so existing pages are unaffected.
@@ -12,6 +13,40 @@
 
 html, body { height: 100%; }
 body { margin: 0; font-family: Roboto, "Helvetica Neue", sans-serif; }
+
+// Keyboard focus ring for every control (BUG-2589).
+// Most d3 buttons reset themselves with `all: unset`, and many controls (mat-select, search
+// inputs) set `outline: none`. Both also remove the browser's own focus outline, so a
+// keyboard user tabbing onto them sees nothing. This puts the outline back on :focus-visible
+// only (keyboard focus, not mouse clicks).
+// - Style, width and colour are !important: they must beat `all: unset` / `outline: none`
+//   however deeply the component nests them (both reset the colour to the text colour, which
+//   is white on dark buttons). A control on a dark surface that needs a light ring sets its
+//   colour with !important in its own :focus-visible rule; being more specific, it wins.
+// - So is the offset (a nested `all: unset` resets it to 0, which hides the ring on a dark
+//   button). Controls inside clipping lists set their inset (negative) offset with !important.
+// - Text inputs are left out on purpose: form fields show focus through their own border.
+//   Only the bare search boxes, which have no other focus style, are included.
+html body :is(
+  button,
+  a[href],
+  summary,
+  [role='button'],
+  [role='tab'],
+  [role='link'],
+  [role='switch'],
+  [role='checkbox'],
+  [role='radio'],
+  .mat-mdc-select,
+  input.search-input,
+  input.es-search-input,
+  :where([tabindex]:not([tabindex='-1']))
+):focus-visible {
+  outline-style: solid !important;
+  outline-width: 2px !important;
+  outline-color: var(--d3-ink-900) !important;
+  outline-offset: 2px !important;
+}
 
 // Test builds only: the Flow "report an issue" button and its confirmation box are appended
 // straight to <body> (marked data-html2canvas-ignore) with an inline right: 20px set once

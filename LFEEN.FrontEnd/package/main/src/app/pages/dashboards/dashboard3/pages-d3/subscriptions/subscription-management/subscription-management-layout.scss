@@ -167,7 +167,7 @@ $graphite: linear-gradient(135deg, #5a5853 0%, #34332f 45%, #1a1a19 100%);
   transition: background-color 0.2s ease;
 
   &:hover { background: var(--d3-ink-25); }
-  &:focus-visible { outline: 2px solid var(--d3-ink-900); outline-offset: -2px; }
+  &:focus-visible { outline: 2px solid var(--d3-ink-900); outline-offset: -2px !important; }
 
   // The picked facility gets an inner ring (no side stripe)
   &[aria-selected='true'] { background: var(--d3-ink-50); }

@@ -202,7 +202,7 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
   cursor: zoom-in;
 
   &:disabled { cursor: default; }
-  &:focus-visible { outline: 2px solid $ink; outline-offset: -2px; }
+  &:focus-visible { outline: 2px solid $ink; outline-offset: -2px !important; }
 }
 
 .ri-crown {

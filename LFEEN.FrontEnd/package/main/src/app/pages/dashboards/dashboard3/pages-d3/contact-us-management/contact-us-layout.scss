@@ -280,7 +280,7 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
 
   &:last-child { border-bottom: 0; }
   &:hover, &.is-current { background: var(--d3-ink-25); }
-  &:focus-visible { outline: 2px solid var(--d3-ink-900); outline-offset: -2px; }
+  &:focus-visible { outline: 2px solid var(--d3-ink-900); outline-offset: -2px !important; }
 }
 
 .cu-who {

@@ -327,7 +327,7 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
       .cb-go { border-color: $line-strong; color: $ink; transform: translateX(var(--cb-nudge, -3px)); }
     }
 
-    &:focus-visible { outline: 2px solid $ink; outline-offset: -2px; }
+    &:focus-visible { outline: 2px solid $ink; outline-offset: -2px !important; }
   }
 }
 

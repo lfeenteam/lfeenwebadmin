@@ -207,22 +207,28 @@
                         [attr.title]="'d3.esim.table.viewDetails' | translate">
                         <i-tabler name="eye" class="icon-16"></i-tabler>
                       </button>
-                      <button type="button" class="ez-ib" [matMenuTriggerFor]="rowMenu"
-                        [disabled]="actingId === row.id" [attr.aria-label]="'d3.esim.table.action' | translate">
-                        @if (actingId === row.id) {
-                          <mat-spinner diameter="16"></mat-spinner>
-                        } @else {
-                          <i-tabler name="dots-vertical" class="icon-16"></i-tabler>
-                        }
-                      </button>
+                      <!-- "View" is the eye button beside it. Only the refund left: a direct button, no one-item menu. -->
+                      @if (canManageState && !canSuspend(row) && !canUnsuspend(row) && !canRevoke(row)) {
+                        <button type="button" class="ez-ib" [disabled]="!!actingId" (click)="onRefundRow(row)"
+                          [attr.aria-label]="'d3.esim.refund.action' | translate" [attr.title]="'d3.esim.refund.action' | translate">
+                          @if (actingId === row.id) {
+                            <mat-spinner diameter="16"></mat-spinner>
+                          } @else {
+                            <i-tabler name="receipt-refund" class="icon-16"></i-tabler>
+                          }
+                        </button>
+                      } @else if (canManageState) {
+                        <button type="button" class="ez-ib" [matMenuTriggerFor]="rowMenu"
+                          [disabled]="actingId === row.id" [attr.aria-label]="'d3.esim.table.action' | translate">
+                          @if (actingId === row.id) {
+                            <mat-spinner diameter="16"></mat-spinner>
+                          } @else {
+                            <i-tabler name="dots-vertical" class="icon-16"></i-tabler>
+                          }
+                        </button>
+                      }
                     </div>
                     <mat-menu #rowMenu="matMenu">
-                      <button mat-menu-item type="button" (click)="onView(row)">
-                        <span class="es-menu-item">
-                          {{ 'd3.esim.table.viewDetails' | translate }}
-                          <i-tabler name="eye" class="icon-16"></i-tabler>
-                        </span>
-                      </button>
                       @if (canManageState) {
                         @if (canSuspend(row)) {
                           <button mat-menu-item type="button" [disabled]="!!actingId" (click)="onChangeState(row, 'suspend')">

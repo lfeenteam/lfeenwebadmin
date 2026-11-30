@@ -1,6 +1,6 @@
 import { Component, ElementRef, Injector, OnInit, computed, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { CommonModule } from '@angular/common';
+import { CommonModule, formatDate } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { Clipboard } from '@angular/cdk/clipboard';
@@ -61,7 +61,7 @@ const FIELD_OF_SERVER_KEY: Record<string, Field | 'welcome'> = {
   imports: [CommonModule, FormsModule, TablerIconsModule, TranslateModule, DemoTabsComponent, InvitationEditorComponent, SignupPagePreviewComponent, AppPluralPipe],
   providers: [InvitationEditorStore],
   templateUrl: './signup-links-create.component.html',
-  styleUrls: ['../../demo-account-create/demo-account-create.component.scss', './signup-links-create.component.scss']
+  styleUrls: ['../../demo-account-create/demo-account-create.component.scss', './signup-links-create.component.scss', '../../demo-account-create/demo-account-create-layout.scss', './signup-links-create-layout.scss']
 })
 export class SignupLinksCreateComponent implements OnInit {
   private readonly router = inject(Router);
@@ -151,6 +151,29 @@ export class SignupLinksCreateComponent implements OnInit {
     return this.translate.instant('d3.demoAccounts.signupLinks.create.submitCount', {
       links: countText(Number(this.count), 'link', this.translate),
     });
+  }
+
+  // ── Header chip + confirmation (display only) ─────────────
+
+  /** «3 links · Host» for the header chip. */
+  get chipTitle(): string {
+    const kind = this.translate.instant(`d3.demoAccounts.kinds.${this.kind}`);
+    if (this.validate('count')) return kind;
+    return `${countText(Number(this.count), 'link', this.translate)} · ${kind}`;
+  }
+
+  /** What will be made, said in one sentence; empty while a required value is wrong. */
+  get confirmSentence(): string {
+    if (this.validate('count') || this.validate('durationDays')) return '';
+    const b = (v: string) => `<b>${v.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</b>`;
+    const end = this.linksEndDate;
+    return this.translate.instant(
+      end ? 'd3.demoAccounts.signupLinks.create.confirm' : 'd3.demoAccounts.signupLinks.create.confirmNoDate', {
+        links: b(countText(Number(this.count), 'link', this.translate)),
+        kind: b(this.translate.instant(`d3.demoAccounts.kinds.${this.kind}`)),
+        days: b(translatePlural(this.translate, 'd3.demoAccounts.days', Number(this.durationDays) || 0)),
+        date: end ? `<b dir="ltr">${formatDate(end, 'dd-MM-yyyy', 'en')}</b>` : '',
+      });
   }
 
   // ── Form ──────────────────────────────────────────────────

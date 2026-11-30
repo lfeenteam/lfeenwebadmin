@@ -39,8 +39,6 @@
     color: var(--d3-text);
   }
 
-  &:focus-visible { outline: none; box-shadow: var(--d3-focus-ring); }
-
   &[aria-expanded='true'] {
     background: var(--d3-navy-900);
     border-color: var(--d3-navy-900);
@@ -107,8 +105,6 @@
   }
 
   &[aria-expanded='true'] .d3-user-chevron { transform: rotate(180deg); }
-
-  &:focus-visible { outline: none; box-shadow: var(--d3-focus-ring); }
 
   @media (max-width: 767px) {
     padding-inline-end: 4px;
@@ -233,7 +229,6 @@
 
     &:hover:not([disabled]) { background: var(--d3-accent-soft); }
     &[disabled] { opacity: 0.5; cursor: default; }
-    &:focus-visible { outline: none; box-shadow: var(--d3-focus-ring); }
   }
 
   .d3-notif-body {

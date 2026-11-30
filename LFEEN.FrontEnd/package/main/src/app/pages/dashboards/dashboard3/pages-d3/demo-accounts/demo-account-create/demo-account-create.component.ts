@@ -1,6 +1,6 @@
 import { Component, ElementRef, Injector, OnInit, ViewChild, computed, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { CommonModule } from '@angular/common';
+import { CommonModule, formatDate } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { MatDialog } from '@angular/material/dialog';
@@ -57,7 +57,7 @@ const TRIAL_FIELDS: CreateField[] = ['durationDays', 'pin', 'note'];
   ],
   providers: [InvitationEditorStore],
   templateUrl: './demo-account-create.component.html',
-  styleUrl: './demo-account-create.component.scss'
+  styleUrls: ['./demo-account-create.component.scss', './demo-account-create-layout.scss']
 })
 export class DemoAccountCreateComponent implements OnInit {
   private readonly router = inject(Router);
@@ -162,6 +162,75 @@ export class DemoAccountCreateComponent implements OnInit {
 
   get trialHasErrors(): boolean {
     return TRIAL_FIELDS.some(f => this.errors[f]);
+  }
+
+  // ── Steps strip (display only) ────────────────────────────
+
+  readonly steps: { key: CreateSection; title: string }[] = [
+    { key: 'account', title: 'd3.demoAccounts.create.accountSection' },
+    { key: 'trial', title: 'd3.demoAccounts.create.trialSection' },
+    { key: 'message', title: 'd3.demoAccounts.create.inviteSection' },
+  ];
+
+  stepInvalid(section: CreateSection): boolean {
+    if (section === 'account') return this.accountHasErrors;
+    if (section === 'trial') return this.trialHasErrors;
+    return !!this.errors.channel || this.invitation.preview?.isValid === false;
+  }
+
+  /** Filled in with nothing flagged — only a hint for the strip, the submit checks stay as they are. */
+  stepDone(section: CreateSection): boolean {
+    if (this.stepInvalid(section)) return false;
+    if (section === 'account') {
+      return !!this.fullName.trim()
+        && (!this.emailRequired || !!this.email.trim())
+        && (!this.phoneRequired || !!this.phoneNumber.trim());
+    }
+    if (section === 'trial') return this.endDate !== null;
+    return !this.invitation.blocked;
+  }
+
+  get allStepsDone(): boolean {
+    return this.steps.every(s => this.stepDone(s.key));
+  }
+
+  stepSummary(section: CreateSection): string {
+    if (section === 'account') return this.accountSummary;
+    if (section === 'trial') return this.trialSummary;
+    return this.messageSummary;
+  }
+
+  // ── Header card + confirmation (display only) ─────────────
+
+  /** Up to two initials of the typed name for the header card. */
+  get initials(): string {
+    const words = this.fullName.trim().split(/\s+/).filter(Boolean);
+    return words.slice(0, 2).map(w => w.charAt(0)).join('').toUpperCase();
+  }
+
+  /** «A host account for X, 14 days until …, and the invitation goes by email.» — typed values are escaped. */
+  get confirmSentence(): string {
+    const esc = (v: string) => v.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    const b = (v: string) => `<b>${esc(v)}</b>`;
+    const end = this.endDate;
+    const params = {
+      kind: b(this.translate.instant(`d3.demoAccounts.kinds.${this.kind}`)),
+      name: b(this.fullName.trim()),
+      days: b(translatePlural(this.translate, 'd3.demoAccounts.days', Number(this.durationDays) || 0)),
+      date: end ? `<b dir="ltr">${formatDate(end, 'dd-MM-yyyy', 'en')}</b>` : '',
+      channel: this.channel ? b(this.translate.instant(`d3.demoAccounts.create.via.${this.channel}`)) : '',
+    };
+    return this.translate.instant(
+      this.channel ? 'd3.demoAccounts.create.confirmSend' : 'd3.demoAccounts.create.confirmCreateOnly', params);
+  }
+
+  /** Opens the part and brings it into view. */
+  goToStep(section: CreateSection): void {
+    this.open[section] = true;
+    setTimeout(() => {
+      this.host.nativeElement.querySelector(`#dc-sec-${section}`)
+        ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
   }
 
   /** One line shown on the folded header: kind · name · contact. */

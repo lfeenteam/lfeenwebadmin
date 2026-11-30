@@ -75,7 +75,6 @@
   b { font-weight: 800; color: var(--d3-text); }
   &:hover { border-color: var(--d3-border-strong); }
   &[aria-pressed='true'] { background: var(--sev-soft); border-color: var(--sev); color: var(--d3-text); }
-  &:focus-visible { outline: none; box-shadow: var(--d3-focus-ring); }
 }
 
 .d3-filter-dot {
@@ -109,7 +108,6 @@
 
   &:hover:not(:disabled) { background: var(--d3-surface-muted); border-color: var(--d3-border-strong); }
   &:disabled { opacity: .4; cursor: default; }
-  &:focus-visible { outline: none; box-shadow: var(--d3-focus-ring); }
 }
 
 .d3-pager-label {
@@ -257,8 +255,6 @@
     .d3-decision-action-icon { transform: translateX(calc(3px * var(--d3-flip, 1))); }
   }
 
-  &:focus-visible { outline: none; box-shadow: var(--d3-focus-ring); }
-
   :host-context([dir="rtl"]) & { --d3-flip: -1; }
 }
 
@@ -285,7 +281,6 @@
   transition: width var(--d3-dur-card) var(--d3-ease-out), background-color var(--d3-dur-card) ease;
 
   &[aria-pressed='true'] { width: 24px; background: var(--d3-navy-900); }
-  &:focus-visible { outline: none; box-shadow: var(--d3-focus-ring); }
 }
 
 // Critical only: a soft ring keeps pulsing out of the icon, so the one thing that needs

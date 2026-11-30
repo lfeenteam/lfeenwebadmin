@@ -13,15 +13,15 @@
 <!-- Total, and how much of it is paid -->
 <section class="fn-hero tw-animate-enter">
   <span class="fn-hero-label">
-    {{ (finance.additionalFees > 0 ? 'd3.bookings.detail.financeTab.totalAmount' : 'd3.bookings.detail.financeTab.totalRent') | translate }}
+    {{ (hasAdjustments ? 'd3.bookings.detail.financeTab.totalAmount' : 'd3.bookings.detail.financeTab.totalRent') | translate }}
   </span>
   <span class="finance-amount fn-hero-amount">
     <span class="finance-amount-value">{{ formatAmount(finance.totalRent) }}</span>
     <span class="finance-amount-currency-icon" [class.is-text-currency]="currencyIconEn"></span>
   </span>
-  <span class="fn-hero-sub">
-    @if (finance.additionalFees > 0) {
-      {{ 'd3.bookings.detail.financeTab.totalBreakdown' | translate: { rent: formatAmount(finance.baseRent), fees: formatAmount(finance.additionalFees) } }}
+  <span class="fn-hero-sub" data-testid="finance-hero-breakdown">
+    @if (hasAdjustments) {
+      {{ heroBreakdown }}
     } @else {
       {{ 'd3.bookings.detail.financeTab.nightsBreakdown' | appPlural: finance.nights : { rate: formatAmount(finance.nightlyRate) } }}
     }
@@ -58,7 +58,7 @@
         <span class="finance-amount-currency-icon" [class.is-text-currency]="currencyIconEn"></span>
       </span>
     </div>
-    @if (finance.additionalFees > 0) {
+    @if (hasAdjustments) {
       <div class="fn-row">
         <span class="fn-row-label">
           {{ 'd3.bookings.detail.financeTab.baseRent' | translate }}
@@ -69,6 +69,17 @@
           <span class="finance-amount-currency-icon" [class.is-text-currency]="currencyIconEn"></span>
         </span>
       </div>
+    }
+    @if (finance.reduction > 0) {
+      <div class="fn-row" data-testid="finance-reduction-row">
+        <span class="fn-row-label">{{ reductionLabelKey | translate }}</span>
+        <span class="finance-amount finance-amount--green">
+          <span class="finance-amount-value">−{{ formatAmount(finance.reduction) }}</span>
+          <span class="finance-amount-currency-icon" [class.is-text-currency]="currencyIconEn"></span>
+        </span>
+      </div>
+    }
+    @if (finance.additionalFees > 0) {
       <div class="fn-row">
         <span class="fn-row-label">{{ 'd3.bookings.detail.financeTab.additionalFees' | translate }}</span>
         <span class="finance-amount">

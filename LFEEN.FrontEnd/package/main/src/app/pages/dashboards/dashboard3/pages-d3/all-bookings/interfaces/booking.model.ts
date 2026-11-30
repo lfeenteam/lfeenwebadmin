@@ -141,7 +141,12 @@ export interface BookingFinancialSummary {
   baseRentAmount?: number;
   /** Fees added to the booking after it was made (e.g. early check-in). */
   additionalFeesAmount?: number;
-  /** Total amount due: baseRentAmount + additionalFeesAmount. */
+  /**
+   * How far the total falls below the base rent (coupon, offer, or a cancellation / no-show
+   * that waived the nights). Never set together with additionalFeesAmount.
+   */
+  discountAmount?: number;
+  /** Total amount due: baseRentAmount − discountAmount + additionalFeesAmount. */
   totalRentAmount: number;
   paidRentAmount: number;
   remainingRentAmount: number;

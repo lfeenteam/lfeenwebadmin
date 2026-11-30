@@ -1,12 +1,13 @@
 import { TranslateService } from '@ngx-translate/core';
 import { JsonObject, asUtc } from './ops-alerts.model';
 
-// The health and settings payloads are owned by the core and still evolving, so the screen
-// reads them generically instead of binding to fixed field names: top-level numbers become
-// metric tiles, the first array of { time, number } points becomes the sparkline, and every
-// scalar in the settings object becomes a form field (nested objects by dotted path). New
-// fields on the server show up without a frontend change; known keys get proper labels from
-// d3.controlCenter.alerts.fields.<key>.
+// GET insights/health returns one entry per app + platform:
+//   { bucketMinutes: 15, items: [{ app, platform, status, requests, errors5xx, errors4xx,
+//     errorRatePercent, p95LatencyMs, activeInstallsToday, series: [...] }] }
+// Each item becomes one block in the app's card: its status, its numbers (known ones first,
+// in HEALTH_METRIC_ORDER) and a sparkline drawn from its own `series`. Settings are read
+// generically: every scalar becomes a form field (nested objects by dotted path). Known keys
+// get proper labels from d3.controlCenter.alerts.fields.<key>.
 
 export interface HealthMetric {
   key: string;
@@ -20,8 +21,11 @@ export interface HealthPoint {
   value: number;
 }
 
-export interface HealthView {
-  /** e.g. "Healthy" / "Degraded" when the payload carries one. */
+/** One app + platform row of the health response. */
+export interface HealthEntry {
+  /** "Android" / "Ios" / "Web", as the API sends it; null when the payload has none. */
+  platform: string | null;
+  /** e.g. "Healthy" / "Degraded". */
   status: string | null;
   metrics: HealthMetric[];
   points: HealthPoint[];
@@ -29,9 +33,20 @@ export interface HealthView {
   seriesKey: string | null;
 }
 
-const TIME_KEYS = ['bucketStartUtc', 'bucketUtc', 'timeUtc', 'atUtc', 'timestamp', 'time', 'bucket', 'hour', 'date', 'from', 'start'];
-const SERIES_PREFERENCE = ['errorRate', 'errorRatePercent', 'errors', 'errorCount', 'failures', 'crashes', 'requests', 'count', 'value', 'total'];
+export interface HealthView {
+  /** Width of one series point, e.g. 15. */
+  bucketMinutes: number | null;
+  entries: HealthEntry[];
+}
+
+const TIME_KEYS = ['bucketStartUtc', 'bucketUtc', 'startUtc', 'timeUtc', 'atUtc', 'timestamp', 'time', 'bucket', 'hour', 'date', 'from', 'start'];
+/** Traffic first: an error series is usually flat at 0 and reads as "no data". */
+const SERIES_PREFERENCE = ['requests', 'count', 'total', 'errors5xx', 'errors', 'errorCount', 'errorRatePercent', 'errorRate', 'value'];
 const STATUS_KEYS = ['status', 'healthStatus', 'state', 'level'];
+/** Shown first and in this order; any other number follows. */
+const HEALTH_METRIC_ORDER = ['requests', 'errorRatePercent', 'errors5xx', 'errors4xx', 'p95LatencyMs', 'activeInstallsToday'];
+/** Numbers that describe the response, not the app's health. */
+const NOT_A_METRIC = /^(bucketMinutes|days|take|id)$/i;
 const MAX_METRICS = 6;
 
 const isNumber = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
@@ -41,9 +56,17 @@ export function isPercentKey(key: string): boolean {
   return /(rate|percent|ratio|pct)$/i.test(key) || /percent/i.test(key);
 }
 
-function findSeries(body: JsonObject): { points: HealthPoint[]; key: string | null } {
-  const arrays = Object.values(body).filter(Array.isArray) as unknown[][];
+/** "errorRatePercent" is already 0–100; a bare "errorRate" may be a 0–1 fraction. */
+export function isAlreadyPercent(key: string): boolean {
+  return /(percent|pct)/i.test(key);
+}
+
+function readSeries(arrays: unknown[][]): { points: HealthPoint[]; key: string | null } {
   for (const arr of arrays) {
+    // A bare list of numbers: one value per bucket, no timestamps.
+    if (arr.length && arr.every(isNumber)) {
+      return { key: null, points: (arr as number[]).map(value => ({ atUtc: null, value })) };
+    }
     const rows = arr.filter(isObject);
     if (!rows.length) continue;
     const sample = rows[0];
@@ -60,25 +83,36 @@ function findSeries(body: JsonObject): { points: HealthPoint[]; key: string | nu
   return { points: [], key: null };
 }
 
-export function readHealth(body: unknown): HealthView {
-  const obj = isObject(body) ? body : {};
-  // Some payloads wrap the numbers in a `summary` / `totals` object.
-  const scope = [obj, obj['summary'], obj['totals']].filter(isObject) as JsonObject[];
-  const metrics: HealthMetric[] = [];
-  for (const source of scope) {
-    for (const [key, value] of Object.entries(source)) {
-      if (!isNumber(value) || metrics.some(m => m.key === key)) continue;
-      metrics.push({ key, value, percent: isPercentKey(key) });
-    }
-  }
-  const statusKey = STATUS_KEYS.find(k => typeof obj[k] === 'string');
-  const series = findSeries(obj);
+function readEntry(item: JsonObject): HealthEntry {
+  const numbers = Object.entries(item).filter(([k, v]) => isNumber(v) && !NOT_A_METRIC.test(k)) as [string, number][];
+  const rank = (k: string) => {
+    const i = HEALTH_METRIC_ORDER.indexOf(k);
+    return i === -1 ? HEALTH_METRIC_ORDER.length : i;
+  };
+  const metrics = numbers
+    .sort(([a], [b]) => rank(a) - rank(b))
+    .slice(0, MAX_METRICS)
+    .map(([key, value]) => ({ key, value, percent: isPercentKey(key) }));
+  const statusKey = STATUS_KEYS.find(k => typeof item[k] === 'string');
+  // The item's own `series` first; any other array of points as a fallback.
+  const arrays = [item['series'], item['points'], ...Object.values(item)].filter(Array.isArray) as unknown[][];
+  const series = readSeries(arrays);
   return {
-    status: statusKey ? obj[statusKey] as string : null,
-    metrics: metrics.slice(0, MAX_METRICS),
+    platform: typeof item['platform'] === 'string' ? item['platform'] as string : null,
+    status: statusKey ? item[statusKey] as string : null,
+    metrics,
     points: series.points,
     seriesKey: series.key,
   };
+}
+
+export function readHealth(body: unknown): HealthView {
+  const obj = isObject(body) ? body : {};
+  const bucketMinutes = isNumber(obj['bucketMinutes']) ? obj['bucketMinutes'] as number : null;
+  const items = Array.isArray(obj['items']) ? (obj['items'] as unknown[]).filter(isObject) : null;
+  // Without `items` the whole response is read as a single entry.
+  const entries = items ? items.map(readEntry) : [readEntry(obj)];
+  return { bucketMinutes, entries: entries.filter(e => e.metrics.length || e.points.length || e.status) };
 }
 
 /** Label for a server field: translated when known, otherwise "errorRateThreshold" → "Error rate threshold". */

@@ -16,7 +16,7 @@ import { OfferConfirmDialogComponent, OfferConfirmDialogData } from '../../platf
 import { parseControlCenterError } from '../interfaces/control-center-error.util';
 import { APP_RUNTIME_PERMISSIONS, hasAppRuntimePermission } from '../interfaces/control-center-permissions';
 import { formatRiyadh } from '../interfaces/riyadh-time.util';
-import { HealthView, fieldLabel, readHealth, sparklinePath } from '../interfaces/health-view.util';
+import { HealthEntry, HealthMetric, HealthView, fieldLabel, isAlreadyPercent, readHealth, sparklinePath } from '../interfaces/health-view.util';
 import {
   HEALTH_APPS, HEALTH_PLATFORMS, HEALTH_RANGES, HealthApp, HealthPlatform, HealthRange, OPS_ALERT_DEFAULT_TAKE,
   OPS_ALERT_SEVERITIES, OPS_ALERT_STATUSES, OPS_ALERT_TAKE_OPTIONS, OpsAlert, OpsAlertFilter, OpsAlertSeverity, OpsAlertStatus,
@@ -244,30 +244,48 @@ export class AlertsHealthComponent implements OnInit {
     return fieldLabel(key, this.translate);
   }
 
-  metricValue(value: number, percent: boolean): string {
-    // A rate may come as 0.12 or as 12 — anything ≤ 1 is read as a fraction.
-    if (percent) return `${this.fmt(Math.abs(value) <= 1 ? value * 100 : value, 1)}%`;
-    return this.fmt(value, Number.isInteger(value) ? 0 : 2);
+  metricValue(m: HealthMetric): string {
+    if (m.percent) {
+      // "errorRatePercent" is 0–100 already; a bare rate of 0.12 is a fraction.
+      const pct = isAlreadyPercent(m.key) || Math.abs(m.value) > 1 ? m.value : m.value * 100;
+      return `${this.fmt(pct, 1)}%`;
+    }
+    return this.fmt(m.value, Number.isInteger(m.value) ? 0 : 2);
   }
 
-  healthTone(view: HealthView): 'good' | 'warn' | 'bad' | 'neutral' {
-    const s = (view.status ?? '').toLowerCase();
-    if (/(healthy|ok|good|normal|running)/.test(s)) return 'good';
+  platformLabel(entry: HealthEntry): string {
+    if (!entry.platform) return '';
+    const key = `d3.controlCenter.platforms.${entry.platform.charAt(0).toUpperCase()}${entry.platform.slice(1).toLowerCase()}`;
+    const translated = this.translate.instant(key);
+    return translated !== key ? translated : entry.platform;
+  }
+
+  healthStatusLabel(entry: HealthEntry): string {
+    const raw = entry.status ?? '';
+    const key = `d3.controlCenter.alerts.health.status.${raw}`;
+    const translated = this.translate.instant(key);
+    return translated !== key ? translated : raw;
+  }
+
+  healthTone(entry: HealthEntry): 'good' | 'warn' | 'bad' | 'neutral' {
+    const s = (entry.status ?? '').toLowerCase();
+    if (/(unhealthy|critical|down|bad|fail)/.test(s)) return 'bad';
     if (/(degraded|warn|elevated)/.test(s)) return 'warn';
-    if (/(unhealthy|critical|down|bad|high|fail)/.test(s)) return 'bad';
+    if (/(healthy|ok|good|normal|running)/.test(s)) return 'good';
     return 'neutral';
   }
 
-  spark(view: HealthView) {
-    return sparklinePath(view.points, 240, 48);
+  spark(entry: HealthEntry) {
+    return sparklinePath(entry.points, 240, 48);
   }
 
-  sparkLabel(view: HealthView): string {
-    if (!view.seriesKey || !view.points.length) return '';
-    const first = view.points[0].atUtc;
-    const last = view.points[view.points.length - 1].atUtc;
-    const name = fieldLabel(view.seriesKey, this.translate);
-    return first && last ? `${name}: ${this.time(first)} – ${this.time(last)}` : name;
+  sparkLabel(entry: HealthEntry): string {
+    if (!entry.points.length) return '';
+    const name = entry.seriesKey ? fieldLabel(entry.seriesKey, this.translate) : '';
+    const first = entry.points[0].atUtc;
+    const last = entry.points[entry.points.length - 1].atUtc;
+    if (first && last) return name ? `${name}: ${this.time(first)} – ${this.time(last)}` : `${this.time(first)} – ${this.time(last)}`;
+    return name;
   }
 
   // ── Delivery channel ────────────────────────────────────────

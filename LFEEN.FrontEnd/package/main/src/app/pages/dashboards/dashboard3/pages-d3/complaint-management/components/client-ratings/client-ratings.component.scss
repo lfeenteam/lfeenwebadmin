@@ -668,7 +668,7 @@ svg.cr-star {
   &:hover,
   &[aria-expanded='true'] { background: var(--d3-slate-50); }
   &.has-value { color: $r-ink; }
-  &:focus-visible { outline: 2px solid $r-ink; outline-offset: -2px; }
+  &:focus-visible { outline: 2px solid $r-ink; outline-offset: -2px !important; }
 }
 
 .cr-range-sep {

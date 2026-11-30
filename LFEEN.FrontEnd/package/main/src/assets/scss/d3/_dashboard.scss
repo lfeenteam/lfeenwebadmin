@@ -165,7 +165,6 @@
     transition: background-color var(--d3-dur-fast) ease;
 
     &:hover { background: var(--d3-red-50); }
-    &:focus-visible { outline: none; box-shadow: var(--d3-focus-ring); }
   }
 
   .d3-empty {

@@ -476,7 +476,7 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
   transition: background-color 0.25s ease;
 
   &:hover { background: var(--d3-ink-25); }
-  &:focus-visible { outline: 2px solid var(--d3-ink-900); outline-offset: -2px; }
+  &:focus-visible { outline: 2px solid var(--d3-ink-900); outline-offset: -2px !important; }
 }
 
 .po-offer {
@@ -992,7 +992,7 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
 
     > span:first-child { flex: 1; min-width: 0; }
     &:hover { background: var(--d3-ink-25); }
-    &:focus-visible { outline: 2px solid var(--d3-ink-900); outline-offset: -2px; }
+    &:focus-visible { outline: 2px solid var(--d3-ink-900); outline-offset: -2px !important; }
   }
 
   .section-body { padding: 4px 18px 20px; animation: po-in 0.25s $ease both; }

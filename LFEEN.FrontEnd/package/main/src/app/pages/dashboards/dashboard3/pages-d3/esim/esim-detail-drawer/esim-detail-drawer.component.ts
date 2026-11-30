@@ -8,7 +8,8 @@ import { ar, enUS } from 'date-fns/locale';
 import { formatLocalizedNumber } from 'src/app/utils/pagination.util';
 import { parseApiUtc } from 'src/app/utils/date-format.util';
 import {
-  EsimAdminActionKey, EsimDetail, EsimStateAction, EsimTimelineKey, esimAdminActionKey, esimDurationKey, esimIsUnlimited, esimStatusKey,
+  EsimAdminActionKey, EsimDetail, EsimStateAction, EsimTimelineKey, esimAdminActionKey, esimDurationKey, esimIsClosed, esimIsUnlimited,
+  esimStatusKey,
 } from '../interfaces/esim.model';
 import { appLocale } from 'src/app/utils/locale-format.util';
 
@@ -16,8 +17,10 @@ interface JourneyStep {
   titleKey: string;
   icon: string;
   date: string | null;
+  /** Translation key shown in place of the date (a step that has no date, e.g. a cancellation). */
+  noteKey?: string;
   done: boolean;
-  /** The last step once the SIM has expired (drawn in red). */
+  /** The last step once the SIM has expired or was cancelled (drawn in red). */
   end?: boolean;
 }
 
@@ -64,7 +67,7 @@ export class EsimDetailDrawerComponent implements OnChanges, OnDestroy {
   /** Same rules as the row menu. */
   get canSuspend(): boolean { return this.sim?.statusBucket === 'Active'; }
   get canUnsuspend(): boolean { return this.sim?.statusBucket === 'Suspended'; }
-  get canRevoke(): boolean { return !!this.sim && this.sim.statusBucket !== 'Expired'; }
+  get canRevoke(): boolean { return !!this.sim && !esimIsClosed(this.sim.statusBucket); }
 
   /** True for a moment after the transaction number is copied (the icon turns into a check). */
   copied = false;
@@ -169,14 +172,31 @@ export class EsimDetailDrawerComponent implements OnChanges, OnDestroy {
     const at = (key: EsimTimelineKey) => s.timeline?.find(t => t.key === key)?.atUtc ?? null;
     const installedAt = at('installed') ?? s.installedAtUtc;
     const activatedAt = at('activated') ?? s.activatedAtUtc;
-    const expiresAt = at('expires') ?? s.expiresAtUtc;
-    const expired = s.statusBucket === 'Expired';
     return [
       { titleKey: 'd3.esim.layout.stepPurchased', icon: 'shopping-cart', date: this.fmtShort(at('purchased') ?? s.createdAtUtc), done: true },
       { titleKey: 'd3.esim.layout.stepInstalled', icon: 'download', date: this.fmtShort(installedAt), done: !!installedAt },
       { titleKey: 'd3.esim.layout.stepActivated', icon: 'bolt', date: this.fmtShort(activatedAt), done: !!activatedAt },
-      { titleKey: 'd3.esim.layout.stepExpires', icon: 'flag', date: this.fmtShort(expiresAt), done: expired, end: expired },
+      this.lastStep(s, at, !!activatedAt),
     ];
+  }
+
+  /**
+   * expiresAtUtc means the plan's end only once the SIM was activated; before that it's the
+   * last day to install / activate it (the API's `installDeadline`), so it's never "ended".
+   */
+  private lastStep(s: EsimDetail, at: (key: EsimTimelineKey) => string | null, activated: boolean): JourneyStep {
+    // The provider cancelled it before activation — the deadline date means nothing any more.
+    if (s.statusBucket === 'Cancelled') {
+      return { titleKey: 'd3.esim.layout.stepCancelled', icon: 'ban', date: null, noteKey: 'd3.esim.layout.cancelledByProvider', done: false, end: true };
+    }
+    const deadline = !!s.timeline?.some(t => t.key === 'installDeadline')
+      || (!activated && !!s.neverActivated);
+    if (deadline) {
+      const date = this.fmtShort(at('installDeadline') ?? at('expires') ?? s.expiresAtUtc);
+      return { titleKey: 'd3.esim.layout.stepInstallDeadline', icon: 'hourglass', date, done: false };
+    }
+    const expired = s.statusBucket === 'Expired';
+    return { titleKey: 'd3.esim.layout.stepExpires', icon: 'flag', date: this.fmtShort(at('expires') ?? s.expiresAtUtc), done: expired, end: expired };
   }
 
   /** Share of the line between the first and the last step that is done (0–100). */

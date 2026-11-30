@@ -68,7 +68,6 @@ ul { list-style: none; margin: 0; padding: 0; }
     border-color: var(--d3-border-strong);
   }
 
-  &:focus-visible { outline: none; box-shadow: var(--d3-focus-ring); }
 }
 
 // ───────────────────────── Navigation ─────────────────────────
@@ -138,10 +137,8 @@ ul { list-style: none; margin: 0; padding: 0; }
     .d3-item-icon { transform: translateX(calc(2px * var(--sb-flip, 1))); }
   }
 
-  &:focus-visible {
-    outline: none;
-    box-shadow: var(--d3-focus-ring);
-  }
+  // Inset: the nav and the submenu clip their overflow, so an outer ring would be cut off.
+  &:focus-visible { outline-offset: -2px !important; }
 
   // Active page: navy pill, white icon + text, cyan rail on the inline-start edge.
   &.active-link:not(.has-children) {
@@ -150,6 +147,9 @@ ul { list-style: none; margin: 0; padding: 0; }
     background: var(--d3-navy-900);
     color: var(--d3-ink-0);
     box-shadow: 0 6px 14px rgba(15, 23, 43, 0.18);
+
+    // The global ring is dark ink, which disappears on the navy pill: use the pill's text colour.
+    &:focus-visible { outline-color: currentColor !important; outline-offset: -4px !important; }
 
     &::before {
       content: '';

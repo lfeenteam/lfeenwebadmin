@@ -99,7 +99,7 @@ $aside: 300px;
 
   &:hover:not(:disabled) { background: rgba(255, 255, 255, 0.16); }
   &:disabled { opacity: 0.5; cursor: not-allowed; }
-  &:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+  &:focus-visible { outline: 2px solid #fff !important; outline-offset: 2px; }
 }
 
 // ── Body: form + sticky preview in one scroll ──

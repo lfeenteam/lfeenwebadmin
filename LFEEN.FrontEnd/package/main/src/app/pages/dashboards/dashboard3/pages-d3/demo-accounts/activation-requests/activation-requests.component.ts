@@ -222,8 +222,14 @@ export class ActivationRequestsComponent implements OnInit {
     return toLocalPhone(value);
   }
 
-  lastActivity(r: ActivationRequest): string | null {
-    return formatRiyadhDate(r.updatedAt ?? r.createdAt, this.currentLang, true);
+  /** "dd/mm/yyyy" and "h:mm AM" apart, so the table can stack them on two lines (BUG-3026). */
+  lastActivity(r: ActivationRequest): { full: string; day: string; time: string } | null {
+    const full = formatRiyadhDate(r.updatedAt ?? r.createdAt, this.currentLang, true);
+    if (!full) return null;
+    const cut = full.indexOf(' ');
+    return cut < 0
+      ? { full, day: full, time: '' }
+      : { full, day: full.slice(0, cut), time: full.slice(cut + 1) };
   }
 
   fmt(value: number): string {

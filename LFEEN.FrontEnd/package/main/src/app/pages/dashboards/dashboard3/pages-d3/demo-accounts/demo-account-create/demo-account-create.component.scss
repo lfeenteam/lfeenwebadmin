@@ -178,7 +178,6 @@ $ring: color-mix(in srgb, var(--d3-ink-900) 8%, transparent);
   transition: border-color 0.2s ease, background 0.2s ease, box-shadow 0.2s ease;
 
   &:hover:not(:disabled):not(.active) { border-color: var(--d3-slate-300); background: $soft; }
-  &:focus-visible { box-shadow: 0 0 0 4px $ring; }
   &:disabled { opacity: 0.5; cursor: not-allowed; }
 
   &__icon {

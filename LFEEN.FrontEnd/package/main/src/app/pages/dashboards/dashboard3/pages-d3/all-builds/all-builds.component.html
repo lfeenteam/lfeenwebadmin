@@ -110,36 +110,39 @@
     [hasFilters]="hasFilters" (clearFilters)="clearFilters()"></app-cards-builds>
 }
 
-@if (!isLoading && !loadError && totalPages > 1) {
+<!-- Pagination: not gated on isLoading, so the focused page button survives a page change (BUG-3046) -->
+@if (!loadError && totalPages > 1) {
   <div class="pagination-wrapper">
     <span class="pagination-total">
       {{ 'd3.allBuilds.pagination.total' | appPlural: totalCount }}
     </span>
-    <div class="pagination-controls">
-      <button class="page-nav-btn" [attr.aria-label]="'common.pagination.previousPage' | translate"
+    <nav class="pagination-controls" [attr.aria-label]="'common.pagination.label' | translate">
+      <button type="button" class="page-nav-btn" [attr.aria-label]="'common.pagination.previousPage' | translate"
         [disabled]="currentPage === 1"
         (click)="changePage(currentPage - 1)">
         <i-tabler [name]="currentDir === 'rtl' ? 'chevron-right' : 'chevron-left'" class="icon-18"></i-tabler>
       </button>
 
-      @for (item of visiblePages; track $index) {
+      @for (item of visiblePages; track item === '...' ? 'gap-' + $index : item) {
         @if (item === '...') {
-          <span class="page-ellipsis">...</span>
+          <span class="page-ellipsis" aria-hidden="true">...</span>
         } @else {
-          <button class="page-number-btn"
+          <button type="button" class="page-number-btn"
             [class.active]="currentPage === item"
+            [attr.aria-current]="currentPage === item ? 'page' : null"
+            [attr.aria-label]="'common.pagination.page' | translate: { page: item }"
             (click)="changePage($any(item))">
             {{ item }}
           </button>
         }
       }
 
-      <button class="page-nav-btn" [attr.aria-label]="'common.pagination.nextPage' | translate"
+      <button type="button" class="page-nav-btn" [attr.aria-label]="'common.pagination.nextPage' | translate"
         [disabled]="currentPage === totalPages"
         (click)="changePage(currentPage + 1)">
         <i-tabler [name]="currentDir === 'rtl' ? 'chevron-left' : 'chevron-right'" class="icon-18"></i-tabler>
       </button>
-    </div>
+    </nav>
   </div>
 }
 </div>

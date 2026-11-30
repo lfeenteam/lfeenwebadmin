@@ -49,6 +49,7 @@
 
       @if (current(); as cur) {
         <section class="ag-card ag-current" [attr.aria-label]="'d3.agreements.currentVersion' | translate">
+          <span class="agx-doc" aria-hidden="true"><b>{{ labels.num(cur.version) }}</b></span>
           <div class="ag-current-main">
             <span class="ag-badge is-current">{{ 'd3.agreements.current' | translate }}</span>
             <h2 class="ag-current-title">
@@ -70,6 +71,10 @@
               <dt>{{ 'd3.agreements.fields.expiresAt' | translate }}</dt>
               <dd>{{ cur.expiresAtUtc ? labels.date(cur.expiresAtUtc) : ('d3.agreements.noExpiry' | translate) }}</dd>
             </div>
+            <div>
+              <dt>{{ 'd3.agreements.table.clauses' | translate }}</dt>
+              <dd>{{ labels.num(cur.clauseCount) }}</dd>
+            </div>
           </dl>
         </section>
       }
@@ -79,99 +84,58 @@
         <span>{{ 'd3.agreements.versionsCount' | appPlural: versions().length }}</span>
       </div>
 
-      <div class="ag-table-box">
-        <table class="ag-table">
-          <thead>
-            <tr>
-              <th>{{ 'd3.agreements.table.version' | translate }}</th>
-              <th>{{ 'd3.agreements.table.title' | translate }}</th>
-              <th>{{ 'd3.agreements.table.status' | translate }}</th>
-              <th>{{ 'd3.agreements.table.current' | translate }}</th>
-              <th>{{ 'd3.agreements.table.clauses' | translate }}</th>
-              <th>{{ 'd3.agreements.table.signers' | translate }}</th>
-              <th>{{ 'd3.agreements.table.published' | translate }}</th>
-              <th>{{ 'd3.agreements.table.expires' | translate }}</th>
-              <th>{{ 'd3.agreements.table.ended' | translate }}</th>
-              <th class="ag-th-actions">{{ 'd3.agreements.table.actions' | translate }}</th>
-            </tr>
-          </thead>
-          <tbody>
-            @for (v of pageRows(); track v.id) {
-              <tr class="ag-row" [class.is-busy]="busyId() === v.id" (click)="open(v)">
-                <td>
-                  <span class="ag-cell-label">{{ 'd3.agreements.table.version' | translate }}</span>
-                  <span class="ag-version">{{ v.status === 'Draft' ? '—' : labels.num(v.version) }}</span>
-                </td>
-                <td>
-                  <span class="ag-cell-label">{{ 'd3.agreements.table.title' | translate }}</span>
-                  <span class="ag-cell-value">
-                    <span class="ag-row-title">{{ labels.title(v) }}</span>
-                    @if (labels.subtitle(v)) {
-                      <span class="ag-sub" [attr.dir]="labels.lang === 'en' ? 'rtl' : 'ltr'">{{ labels.subtitle(v) }}</span>
-                    }
-                  </span>
-                </td>
-                <td>
-                  <span class="ag-cell-label">{{ 'd3.agreements.table.status' | translate }}</span>
-                  <span class="ag-badge" [ngClass]="labels.statusClass(v)">{{ labels.statusLabel(v) }}</span>
-                </td>
-                <td>
-                  <span class="ag-cell-label">{{ 'd3.agreements.table.current' | translate }}</span>
-                  @if (v.isCurrent) {
-                    <span class="ag-badge is-current">{{ 'd3.agreements.current' | translate }}</span>
-                  } @else {
-                    <span class="ag-dash">—</span>
-                  }
-                </td>
-                <td>
-                  <span class="ag-cell-label">{{ 'd3.agreements.table.clauses' | translate }}</span>
-                  <span class="ag-cell-value">{{ labels.num(v.clauseCount) }}</span>
-                </td>
-                <td>
-                  <span class="ag-cell-label">{{ 'd3.agreements.table.signers' | translate }}</span>
-                  <span class="ag-cell-value">{{ labels.num(v.signedCount) }}</span>
-                </td>
-                <td>
-                  <span class="ag-cell-label">{{ 'd3.agreements.table.published' | translate }}</span>
-                  <span class="ag-cell-value">
-                    @if (v.publishedAtUtc) {
-                      <span class="ag-date">{{ labels.date(v.publishedAtUtc) }}</span>
-                      @if (labels.actor(v.publishedBy); as by) { <span class="ag-sub ag-sub--clip" [title]="v.publishedBy">{{ by }}</span> }
-                    } @else {
-                      <span class="ag-dash">—</span>
-                      @if (v.status === 'Draft') { <span class="ag-sub">{{ 'd3.agreements.notPublished' | translate }}</span> }
-                    }
-                  </span>
-                </td>
-                <td>
-                  <span class="ag-cell-label">{{ 'd3.agreements.table.expires' | translate }}</span>
-                  @if (v.expiresAtUtc) {
-                    <span class="ag-date">{{ labels.date(v.expiresAtUtc) }}</span>
-                  } @else {
-                    <span class="ag-dash">—</span>
-                  }
-                </td>
-                <td>
-                  <span class="ag-cell-label">{{ 'd3.agreements.table.ended' | translate }}</span>
-                  <span class="ag-cell-value">
-                    @if (v.endedAtUtc) {
-                      <span class="ag-date">{{ labels.date(v.endedAtUtc) }}</span>
-                      @if (labels.actor(v.endedBy); as by) { <span class="ag-sub ag-sub--clip" [title]="v.endedBy">{{ by }}</span> }
-                    } @else {
-                      <span class="ag-dash">—</span>
-                    }
-                  </span>
-                </td>
-                <td class="ag-actions-cell" (click)="$event.stopPropagation()">
-                  <button type="button" class="ag-kebab" [matMenuTriggerFor]="rowMenu" [matMenuTriggerData]="{ v: v }"
-                    [disabled]="busyId() === v.id" [attr.aria-label]="'d3.agreements.table.actions' | translate">
-                    <i-tabler name="dots-vertical"></i-tabler>
-                  </button>
-                </td>
-              </tr>
+      <!-- One row per version: number, title + state, and one line with its facts (no column of dashes) -->
+      <div class="agx-list">
+        @for (v of pageRows(); track v.id) {
+          <div class="agx-v" role="button" tabindex="0" [class.is-draft]="v.status === 'Draft'" [class.is-current]="v.isCurrent"
+               [class.is-busy]="busyId() === v.id" (click)="open(v)" (keydown.enter)="open(v)">
+            <span class="agx-v__num">{{ v.status === 'Draft' ? '—' : labels.num(v.version) }}</span>
+
+            <div class="agx-v__text">
+              <span class="agx-v__title">
+                <span class="ag-row-title">{{ labels.title(v) }}</span>
+                <span class="ag-badge" [ngClass]="labels.statusClass(v)">{{ labels.statusLabel(v) }}</span>
+                @if (v.isCurrent) { <span class="ag-badge is-current">{{ 'd3.agreements.current' | translate }}</span> }
+              </span>
+              @if (labels.subtitle(v)) {
+                <span class="ag-sub" [attr.dir]="labels.lang === 'en' ? 'rtl' : 'ltr'">{{ labels.subtitle(v) }}</span>
+              }
+              <span class="agx-meta">
+                <span>{{ 'd3.agreements.table.clauses' | translate }} <b>{{ labels.num(v.clauseCount) }}</b></span>
+                <span>{{ 'd3.agreements.table.signers' | translate }} <b>{{ labels.num(v.signedCount) }}</b></span>
+                @if (v.publishedAtUtc) {
+                  <span>{{ 'd3.agreements.table.published' | translate }} <b>{{ labels.date(v.publishedAtUtc) }}</b>
+                    @if (labels.actor(v.publishedBy); as by) { <em [title]="v.publishedBy">· {{ by }}</em> }</span>
+                } @else if (v.status === 'Draft') {
+                  <span>{{ 'd3.agreements.notPublished' | translate }}</span>
+                }
+                @if (v.expiresAtUtc) {
+                  <span>{{ 'd3.agreements.table.expires' | translate }} <b>{{ labels.date(v.expiresAtUtc) }}</b></span>
+                }
+                @if (v.endedAtUtc) {
+                  <span>{{ 'd3.agreements.table.ended' | translate }} <b>{{ labels.date(v.endedAtUtc) }}</b>
+                    @if (labels.actor(v.endedBy); as by) { <em [title]="v.endedBy">· {{ by }}</em> }</span>
+                }
+              </span>
+            </div>
+
+            @if (v.status === 'Draft' && canEdit()) {
+              <button type="button" class="ag-btn agx-v__cta" (click)="$event.stopPropagation(); open(v)">
+                <i-tabler name="pencil" class="ag-btn-icon"></i-tabler>
+                {{ 'd3.agreements.actions.edit' | translate }}
+              </button>
+            } @else {
+              <span></span>
             }
-          </tbody>
-        </table>
+
+            <span class="agx-v__menu" (click)="$event.stopPropagation()" (keydown.enter)="$event.stopPropagation()">
+              <button type="button" class="ag-kebab" [matMenuTriggerFor]="rowMenu" [matMenuTriggerData]="{ v: v }"
+                [disabled]="busyId() === v.id" [attr.aria-label]="'d3.agreements.table.actions' | translate">
+                <i-tabler name="dots-vertical"></i-tabler>
+              </button>
+            </span>
+          </div>
+        }
       </div>
 
       <div class="ag-pagination">
@@ -195,9 +159,10 @@
 <mat-menu #rowMenu="matMenu" class="ag-menu" [xPosition]="dir === 'rtl' ? 'after' : 'before'">
   <ng-template matMenuContent let-v="v">
     <div [dir]="dir">
-      <button mat-menu-item (click)="open(v)">
-        {{ (v.status === 'Draft' && canEdit() ? 'd3.agreements.actions.edit' : 'd3.agreements.actions.view') | translate }}
-      </button>
+      <!-- A draft has its own "Edit" button in the row, so the menu doesn't repeat it -->
+      @if (!(v.status === 'Draft' && canEdit())) {
+        <button mat-menu-item (click)="open(v)">{{ 'd3.agreements.actions.view' | translate }}</button>
+      }
       @if (canEdit()) {
         <button mat-menu-item (click)="copy(v)">{{ 'd3.agreements.actions.copyAsDraft' | translate }}</button>
       }

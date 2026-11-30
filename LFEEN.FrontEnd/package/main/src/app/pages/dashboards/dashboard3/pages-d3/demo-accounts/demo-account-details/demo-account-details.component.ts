@@ -78,7 +78,7 @@ async function parseBlobError(err: any): Promise<any> {
     AppPluralPipe,
   ],
   templateUrl: './demo-account-details.component.html',
-  styleUrl: './demo-account-details.component.scss'
+  styleUrls: ['./demo-account-details.component.scss', './demo-account-details-layout.scss']
 })
 export class DemoAccountDetailsComponent implements OnInit, OnDestroy {
   private readonly destroyRef = inject(DestroyRef);
@@ -289,6 +289,43 @@ export class DemoAccountDetailsComponent implements OnInit, OnDestroy {
    */
   get signupLink(): DemoAccountSignupLink | null {
     return this.account?.signupLink ?? this.linkFromTable;
+  }
+
+  // ── Hero ring + account path (display only) ──────────────
+
+  /** Circumference of the time ring (r = 24). */
+  readonly ringLength = 2 * Math.PI * 24;
+
+  /** Expired or stopped: no time left to show. */
+  get isOver(): boolean {
+    return this.account?.status === 'Expired' || this.account?.status === 'Disabled';
+  }
+
+  /** Three days or fewer left: the ring turns amber. */
+  get isSoon(): boolean {
+    return !this.isOver && (this.account?.daysLeft ?? 0) <= 3;
+  }
+
+  /** Share of the trial still left (0–1), from its creation to its end date. */
+  get leftFraction(): number {
+    const a = this.account;
+    if (!a) return 0;
+    const start = Date.parse(a.createdAt);
+    const end = Date.parse(a.expiresAt);
+    const left = Math.max(0, a.daysLeft ?? 0);
+    if (!isFinite(start) || !isFinite(end) || end <= start) return left > 0 ? 1 : 0;
+    return Math.min(1, left / Math.max(1, Math.round((end - start) / 86_400_000)));
+  }
+
+  /** Second stop of the path: the link was opened, or an invitation went out. */
+  get reachedStep2(): boolean {
+    return this.fromSignupLink ? !!this.signupLink?.firstOpenedAt : !!this.account?.lastSentAt;
+  }
+
+  /** How far the path's line is drawn: 0 (only made) … 3 (ended). */
+  get journeyDone(): number {
+    if (this.account?.status === 'Expired') return 3;
+    return this.reachedStep2 ? 2 : 1;
   }
 
   /** Made by name only (channel "None", not from a demo link): no invitation has ever been sent. */

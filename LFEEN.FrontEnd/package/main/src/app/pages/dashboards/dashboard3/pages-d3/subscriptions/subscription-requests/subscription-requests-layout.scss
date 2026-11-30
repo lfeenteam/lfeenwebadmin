@@ -153,7 +153,7 @@ $graphite: linear-gradient(135deg, #5a5853 0%, #34332f 45%, #1a1a19 100%);
 
     &:hover { background: var(--d3-ink-25); }
     &:hover .rq-go { border-color: var(--d3-ink-900); gap: 10px; }
-    &:focus-visible { outline: 2px solid var(--d3-ink-900); outline-offset: -2px; }
+    &:focus-visible { outline: 2px solid var(--d3-ink-900); outline-offset: -2px !important; }
     &.is-pending { background: color-mix(in srgb, var(--d3-amber-50) 55%, transparent); }
   }
 }

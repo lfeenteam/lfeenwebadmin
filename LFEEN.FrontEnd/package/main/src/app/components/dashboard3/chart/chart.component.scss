@@ -69,8 +69,6 @@
   &:hover { color: var(--d3-text); }
 
   &:focus-visible {
-    outline: none;
-    box-shadow: var(--d3-focus-ring);
     border-radius: var(--d3-radius-sm);
   }
 

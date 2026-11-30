@@ -8,7 +8,7 @@
           <span class="ad-chip" [attr.data-sev]="a.severity">{{ label('severity', a.severity, a.severityRaw) }}</span>
           <span class="ad-chip" [attr.data-status]="a.status">{{ label('status', a.status, a.statusRaw) }}</span>
         </span>
-        <h2 id="ad-title">{{ a.title || a.eventType || ('d3.controlCenter.alerts.drawer.title' | translate) }}</h2>
+        <h2 id="ad-title" dir="auto">{{ a.title || a.eventType || ('d3.controlCenter.alerts.drawer.title' | translate) }}</h2>
       </div>
       <button type="button" class="ad-close" cdkFocusInitial (click)="close()" [attr.aria-label]="'d3.controlCenter.alerts.drawer.close' | translate">
         <i-tabler name="x" class="icon-18"></i-tabler>
@@ -16,7 +16,7 @@
     </header>
 
     <div class="ad-body">
-      @if (a.message) { <p class="ad-message">{{ a.message }}</p> }
+      @if (a.message) { <p class="ad-message" dir="auto">{{ a.message }}</p> }
 
       <dl class="ad-fields">
         <div><dt>{{ 'd3.controlCenter.alerts.cols.eventType' | translate }}</dt><dd><code dir="ltr">{{ a.eventType || '—' }}</code></dd></div>

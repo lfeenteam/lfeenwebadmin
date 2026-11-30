@@ -80,7 +80,7 @@
             <li [class.is-done]="step.done" [class.is-end]="step.end" [style.--i]="i">
               <i><i-tabler [name]="step.icon" class="icon-14"></i-tabler></i>
               <b>{{ step.titleKey | translate }}</b>
-              <small>{{ step.date || ('d3.esim.layout.notYet' | translate) }}</small>
+              <small>{{ step.noteKey ? (step.noteKey | translate) : (step.date || ('d3.esim.layout.notYet' | translate)) }}</small>
             </li>
           }
         </ol>

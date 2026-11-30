@@ -306,7 +306,7 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
   transition: background-color 0.25s ease;
 
   &:hover { background: var(--d3-ink-25); }
-  &:focus-visible { outline: 2px solid var(--d3-ink-900); outline-offset: -2px; }
+  &:focus-visible { outline: 2px solid var(--d3-ink-900); outline-offset: -2px !important; }
 
   &__ic {
     display: inline-flex;
@@ -345,7 +345,7 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
 
   > * { min-width: 0; }
   &:hover, &.is-current { background: var(--d3-ink-25); }
-  &:focus-visible { outline: 2px solid var(--d3-ink-900); outline-offset: -2px; }
+  &:focus-visible { outline: 2px solid var(--d3-ink-900); outline-offset: -2px !important; }
 }
 
 .cx-ver {
@@ -621,7 +621,7 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
     transition: transform 0.2s $ease;
 
     &:hover { transform: scale(1.06); }
-    &:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+    &:focus-visible { outline: 2px solid #fff !important; outline-offset: 3px; }
     &.is-on { animation: cx-pulse 1.4s ease-out infinite; }
   }
 
@@ -725,7 +725,7 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
     cursor: pointer;
 
     &:hover { background: rgba(255, 255, 255, 0.22); }
-    &:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+    &:focus-visible { outline: 2px solid #fff !important; outline-offset: 2px; }
   }
 }
 
@@ -992,3 +992,77 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
   .cx > *, .cx-kpi, .cx-row, .cx-panel, .cx-panel__body > *, .cx-node, .cx-tl::before, .cx-hero__play.is-on, .cx-mini.is-on, .cx-phone, .cx-pill.is-on::before, .cx-pb.is-on, .cx-eq i { animation: none !important; }
   .cx-gbody, .cx-seg__thumb { transition: none !important; }
 }
+
+// ── Lighter tone: black only for the one main action, the play buttons and the phone itself ──
+.cx-badge, .cx-mark {
+  border: 1px solid var(--d3-ink-200);
+  background: var(--d3-ink-50);
+  color: var(--d3-ink-900);
+}
+
+// Summary: the first figure stands out by a soft fill, not a black card.
+.cx-kpi.is-ink {
+  border-color: var(--d3-ink-200);
+  background: var(--d3-ink-50);
+  color: var(--d3-ink-900);
+
+  small, em { color: var(--d3-ink-500); }
+}
+
+// Scenario tabs: a white raised pill on a soft track instead of a black thumb.
+.cx-seg {
+  background: var(--d3-ink-100);
+
+  &__thumb { background: var(--d3-ink-0); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08), 0 0 0 1px var(--d3-ink-200); }
+
+  button[aria-pressed='true'] {
+    color: var(--d3-ink-900);
+    span { background: var(--d3-ink-100); color: var(--d3-ink-900); }
+  }
+}
+
+:host-context(.dark-theme) .cx-seg button[aria-pressed='true'] span { background: var(--d3-ink-100); }
+
+// Main message player: a light card, graphite only on the play button.
+.cx-hero {
+  border: 1px solid var(--d3-ink-200);
+  background: var(--d3-ink-50);
+  color: var(--d3-ink-900);
+
+  &__label { color: var(--d3-ink-500); }
+  &__dur { color: var(--d3-ink-900); }
+  &__times { color: var(--d3-ink-500); }
+
+  &__play {
+    background: linear-gradient(135deg, #5a5853 0%, #34332f 45%, #1a1a19 100%);
+    color: #fff;
+    &:focus-visible { outline-color: var(--d3-ink-900) !important; }
+  }
+
+  &__err {
+    background: var(--d3-red-50);
+    color: var(--d3-red-700);
+    b { color: var(--d3-red-800); }
+    button { background: var(--d3-ink-0); color: var(--d3-ink-900); border: 1px solid var(--d3-ink-200); }
+  }
+
+  .cx-wave i { background: var(--d3-ink-200); }
+  .cx-wave i.is-past { background: var(--d3-ink-900); }
+
+  .cx-file {
+    border: 1px solid var(--d3-ink-200);
+    background: var(--d3-ink-0);
+
+    code { color: var(--d3-ink-600); }
+
+    button, a {
+      background: var(--d3-ink-100);
+      color: var(--d3-ink-700);
+      &:hover { background: var(--d3-ink-200); }
+      &:focus-visible { outline-color: var(--d3-ink-900) !important; }
+    }
+  }
+}
+
+// Key pressed on the path: outline, not a black block.
+.cx-kc.is-ink { border-color: var(--d3-ink-900); background: var(--d3-ink-0); color: var(--d3-ink-900); box-shadow: 0 2px 0 var(--d3-ink-900); }

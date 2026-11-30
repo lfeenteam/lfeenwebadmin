@@ -2,6 +2,7 @@ import { Component, OnInit, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ReactiveFormsModule } from '@angular/forms';
 import { sixDigitCodeControl } from './two-factor-form.util';
+import { renderBrandedQrDataUrl } from './qr-svg.util';
 import { MatDialogRef } from '@angular/material/dialog';
 import { MaterialModule } from 'src/app/material.module';
 import { TablerIconsModule } from 'angular-tabler-icons';
@@ -62,10 +63,10 @@ export class AuthenticatorSetupDialogComponent implements OnInit {
       next: async ({ sharedKey, authenticatorUri }) => {
         this.sharedKey.set(sharedKey);
         try {
-          const { toDataURL } = await import('qrcode');
-          this.qrDataUrl.set(await toDataURL(authenticatorUri, { margin: 1, width: 360, errorCorrectionLevel: 'M' }));
-        } catch {
-          this.qrDataUrl.set(null); // the key below still works
+          this.qrDataUrl.set(await renderBrandedQrDataUrl(authenticatorUri));
+        } catch (err) {
+          console.warn('Authenticator QR could not be drawn; the manual key still works.', err);
+          this.qrDataUrl.set(null);
         }
         this.loading.set(false);
       },

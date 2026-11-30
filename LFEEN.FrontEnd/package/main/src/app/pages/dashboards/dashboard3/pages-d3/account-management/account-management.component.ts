@@ -84,10 +84,14 @@ export class AccountManagementComponent implements OnInit {
   constructor() {
     effect(() => {
       this.accounts    = this.accountService.accounts();
-      this.totalPages  = this.accountService.totalPages();
       this.currentPage = this.accountService.currentPage();
-      this.totalCount  = this.accountService.totalCount();
       this.isLoading   = this.accountService.isLoading();
+      // resource() drops its value while a new page loads; keep the last totals so the
+      // pager stays mounted and the focused page button keeps focus (BUG-3046).
+      if (!this.isLoading) {
+        this.totalPages = this.accountService.totalPages();
+        this.totalCount = this.accountService.totalCount();
+      }
       this.loadError   = this.accountService.loadFailed();
       this.loadForbidden = this.accountService.loadForbidden();
       this.newestFirst = this.accountService.newestFirst();

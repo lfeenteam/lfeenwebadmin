@@ -15,7 +15,7 @@ import { AppPluralPipe } from 'src/app/pipes/app-plural.pipe';
   standalone: true,
   imports: [CommonModule, TablerIconsModule, TranslateModule, AppPluralPipe],
   templateUrl: './invitation-preview.component.html',
-  styleUrl: './invitation-preview.component.scss'
+  styleUrls: ['./invitation-preview.component.scss', './invitation-preview-layout.scss']
 })
 export class InvitationPreviewComponent {
   readonly store = inject(InvitationEditorStore);
@@ -57,8 +57,26 @@ export class InvitationPreviewComponent {
     const html = this.store.preview?.email?.html;
     if (!html) return null;
     if (this.htmlCache?.html !== html) {
-      this.htmlCache = { html, safe: this.sanitizer.bypassSecurityTrustHtml(html) };
+      this.htmlCache = { html, safe: this.sanitizer.bypassSecurityTrustHtml(withPhoneFit(html)) };
     }
     return this.htmlCache.safe;
   }
+}
+
+/**
+ * Preview only (the email that is sent is untouched): the message is shown inside a phone screen,
+ * so fit it to that width, break long links instead of scrolling sideways, and keep only a thin phone-like scrollbar.
+ */
+const PHONE_FIT_CSS =
+  '<style>html,body{margin:0;overflow-x:hidden;scrollbar-width:thin;scrollbar-color:rgba(0,0,0,.28) transparent}' +
+  '::-webkit-scrollbar{width:4px}::-webkit-scrollbar-thumb{background:rgba(0,0,0,.28);border-radius:4px}' +
+  '::-webkit-scrollbar-track{background:transparent}' +
+  'body{padding:12px 14px 20px;overflow-wrap:anywhere;word-break:break-word;font-size:13px;line-height:1.8}' +
+  'img,table,div{max-width:100%!important}img{height:auto!important}table{width:100%!important}' +
+  'a{word-break:break-all}</style>';
+
+function withPhoneFit(html: string): string {
+  const head = /<head[^>]*>/i.exec(html);
+  if (head) return html.slice(0, head.index + head[0].length) + PHONE_FIT_CSS + html.slice(head.index + head[0].length);
+  return PHONE_FIT_CSS + html;
 }

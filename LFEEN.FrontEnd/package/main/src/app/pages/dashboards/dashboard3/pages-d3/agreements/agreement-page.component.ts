@@ -64,7 +64,7 @@ const OPEN_ALL_UP_TO = 5;
     DashboardLoadingComponent,
   ],
   templateUrl: './agreement-page.component.html',
-  styleUrl: './agreements.component.scss',
+  styleUrls: ['./agreements.component.scss', './agreements-layout.scss'],
 })
 export class AgreementPageComponent implements OnInit, HasUnsavedChanges {
   private destroyRef = inject(DestroyRef);
@@ -312,6 +312,30 @@ export class AgreementPageComponent implements OnInit, HasUnsavedChanges {
 
   toggleClause(row: ClauseFormRow): void {
     row.open = !row.open;
+  }
+
+  // ── Outline (display only) ────────────────────────────────
+
+  /** Title and description filled in both languages. */
+  get dataReady(): boolean {
+    const f = this.form;
+    return !!(f.titleAr.trim() && f.titleEn.trim() && f.descriptionAr.trim() && f.descriptionEn.trim());
+  }
+
+  /** Index of the first clause missing a title or text in either language, or -1. */
+  get firstIncompleteClause(): number {
+    return this.clauses.findIndex((c) => !(c.titleAr.trim() && c.titleEn.trim() && c.contentAr.trim() && c.contentEn.trim()));
+  }
+
+  /** Opens the clause and brings its card into view. */
+  goToClause(index: number): void {
+    const row = this.clauses[index];
+    if (!row) return;
+    row.open = true;
+    setTimeout(() => {
+      (this.host.nativeElement as HTMLElement).querySelector(`#agc-card-${row.key}`)
+        ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
   }
 
   /** Clause errors are by index, so they no longer point at the right row after a reorder. */

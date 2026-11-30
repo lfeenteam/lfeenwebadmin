@@ -2,10 +2,10 @@
   <div class="ip-head">
     <span class="ip-head__icon"><i-tabler name="eye" class="icon-16"></i-tabler></span>
     <span class="ip-head__title">{{ 'd3.demoAccounts.invitation.preview' | translate }}</span>
-    <span class="ip-live" [class.loading]="store.previewLoading">
-      @if (store.previewLoading) { <span class="da-spin"></span> } @else { <span class="ip-live__dot"></span> }
-      {{ (store.previewLoading ? 'd3.demoAccounts.invitation.updating' : 'd3.demoAccounts.invitation.live') | translate }}
-    </span>
+    <!-- Only while the server re-renders: no standing "live" badge -->
+    @if (store.previewLoading) {
+      <span class="ip-live loading"><span class="da-spin"></span>{{ 'd3.demoAccounts.invitation.updating' | translate }}</span>
+    }
   </div>
 
   <div class="ip-tabs" role="tablist">
@@ -33,21 +33,23 @@
       @switch (tab) {
         @case ('Email') {
           @if (p.email; as mail) {
-            <div class="ip-mail">
-              <div class="ip-mail__bar" aria-hidden="true"><span></span><span></span><span></span></div>
-              <div class="ip-mail__subject">
+            <!-- The email as it opens in a phone's mail app -->
+            <div class="ip-dev"><div class="ip-phone ip-phone--mail">
+              <div class="ip-phone__top ip-mail__subject">
                 <span class="ip-avatar">L</span>
                 <div class="ip-mail__meta">
-                  <span class="ip-key">{{ 'd3.demoAccounts.invitation.subjectLabel' | translate }}</span>
+                  <span class="ip-key">Lfeen</span>
                   <strong dir="auto">{{ mail.subject }}</strong>
                 </div>
-                <span class="ip-pill da-ltr" dir="ltr" [title]="'d3.demoAccounts.invitation.characters' | translate">{{ mail.subjectLength }}</span>
               </div>
               @if (emailHtml; as html) {
                 <iframe class="ip-frame" sandbox="" [srcdoc]="html" [title]="'d3.demoAccounts.invitation.preview' | translate"></iframe>
               } @else {
                 <div class="ip-text">{{ mail.body }}</div>
               }
+            </div></div>
+            <div class="ip-stats">
+              <span class="ip-pill">{{ 'd3.demoAccounts.invitation.subjectCharacters' | translate }} <b class="da-ltr" dir="ltr">{{ mail.subjectLength }}</b></span>
             </div>
           } @else {
             <p class="ip-empty">{{ 'd3.demoAccounts.invitation.noPreview' | translate }}</p>
@@ -55,13 +57,13 @@
         }
         @case ('WhatsApp') {
           @if (p.whatsApp; as wa) {
-            <div class="ip-phone ip-phone--wa">
+            <div class="ip-dev"><div class="ip-phone ip-phone--wa">
               <div class="ip-phone__top">
                 <span class="ip-avatar">L</span>
                 <strong>Lfeen</strong>
               </div>
               <div class="ip-chat"><div class="ip-bubble">{{ wa.body }}</div></div>
-            </div>
+            </div></div>
             <div class="ip-stats">
               <span class="ip-pill">{{ 'd3.demoAccounts.invitation.characters' | translate }} <b class="da-ltr" dir="ltr">{{ wa.characters }}</b></span>
             </div>
@@ -71,13 +73,13 @@
         }
         @case ('Sms') {
           @if (p.sms; as sms) {
-            <div class="ip-phone ip-phone--sms">
+            <div class="ip-dev"><div class="ip-phone ip-phone--sms">
               <div class="ip-phone__top">
                 <span class="ip-avatar">L</span>
                 <strong>Lfeen</strong>
               </div>
               <div class="ip-chat"><div class="ip-bubble">{{ sms.body }}</div></div>
-            </div>
+            </div></div>
             <div class="ip-stats">
               <span class="ip-pill" [class.warn]="sms.segments > 3">
                 {{ 'd3.demoAccounts.invitation.charactersCount' | appPlural: sms.characters }} · {{ 'd3.demoAccounts.invitation.segmentsCount' | appPlural: sms.segments }}
@@ -89,6 +91,8 @@
           }
         }
       }
+      <!-- The screen scrolls on its own: say so, since a phone screen hides its scrollbar -->
+      <p class="ip-scroll-hint"><i-tabler name="mouse" class="icon-14"></i-tabler>{{ 'd3.demoAccounts.invitation.scrollHint' | translate }}</p>
     </div>
 
     <div class="ip-notes">

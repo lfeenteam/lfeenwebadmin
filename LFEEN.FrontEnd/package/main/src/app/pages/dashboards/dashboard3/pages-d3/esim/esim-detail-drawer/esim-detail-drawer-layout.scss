@@ -89,6 +89,7 @@ $graphite: linear-gradient(135deg, #64625c 0%, #3a3935 40%, #1c1c1b 100%);
   &.is-active { border-color: var(--d3-green-200); background: var(--d3-green-50); color: var(--d3-green-700); &::before { animation: ezd-pulse 1.8s ease-out infinite; } }
   &.is-pending { border-color: var(--d3-amber-200); background: var(--d3-amber-50); color: var(--d3-amber-800); }
   &.is-suspended { border-color: var(--d3-red-200); background: var(--d3-red-50); color: var(--d3-red-700); }
+  &.is-cancelled { border-color: var(--d3-orange-200); background: var(--d3-orange-50); color: var(--d3-orange-700); }
 }
 
 // ── Body ──
@@ -210,7 +211,7 @@ $graphite: linear-gradient(135deg, #64625c 0%, #3a3935 40%, #1c1c1b 100%);
   span { overflow-wrap: anywhere; }
   &:hover:not(:disabled) { color: #fff; }
   &:disabled { cursor: default; }
-  &:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+  &:focus-visible { outline: 2px solid #fff !important; outline-offset: 2px; }
 }
 
 [dir='ltr'] .ezd-copy { align-self: flex-start; }

@@ -30,8 +30,6 @@
     color: var(--d3-text);
   }
 
-  &:focus-visible { outline: none; box-shadow: var(--d3-focus-ring); }
-
   &[aria-expanded='true'] {
     background: var(--d3-navy-900);
     border-color: var(--d3-navy-900);

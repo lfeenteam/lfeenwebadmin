@@ -26,19 +26,53 @@
     }
   } @else {
 
-    <!-- Header: name, status, actions -->
-    <div class="dd-head">
-      <div class="dd-head__title">
-        <h2>{{ account.fullName }}</h2>
-        <span class="da-kind" [ngClass]="'kind-' + kind.toLowerCase()">
-          <i-tabler [name]="kindIcons[kind]" class="icon-14"></i-tabler>
-          {{ ('d3.demoAccounts.kindAccounts.' + kind) | translate }}
+    <!-- Hero: who (icon, name, kind, status, made by) · how long is left · the actions -->
+    <section class="dd-hero">
+      <div class="dd-hero__id">
+        <span class="dd-hero__av" aria-hidden="true"><i-tabler [name]="kindIcons[kind]" class="icon-24"></i-tabler></span>
+        <div class="dd-hero__text">
+          <div class="dd-head__title">
+            <h2>{{ account.fullName }}</h2>
+            <span class="da-kind" [ngClass]="'kind-' + kind.toLowerCase()">
+              <i-tabler [name]="kindIcons[kind]" class="icon-14"></i-tabler>
+              {{ ('d3.demoAccounts.kindAccounts.' + kind) | translate }}
+            </span>
+            <span class="da-status" [ngClass]="statusClass(account.status)">
+              <span class="dot"></span>
+              {{ statusLabel(account.status) }}
+            </span>
+            @if (loading) { <span class="da-spin dd-head__spin"></span> }
+          </div>
+          <p class="dd-hero__meta">
+            {{ 'd3.demoAccounts.details.createdBy' | translate: { name: account.createdByAdminName || emptyValue } }}
+            · <span class="da-ltr" dir="ltr">{{ date(account.createdAt, false) || emptyValue }}</span>
+            @if (fromSignupLink) { · {{ 'd3.demoAccounts.details.fromLink' | translate }} }
+          </p>
+        </div>
+      </div>
+
+      <!-- Time left: a ring that empties with the trial -->
+      <div class="dd-time" [class.is-soon]="isSoon" [class.is-over]="isOver">
+        @if (!isOver) {
+          <svg class="dd-ring" viewBox="0 0 58 58" aria-hidden="true">
+            <circle class="dd-ring__track" cx="29" cy="29" r="24"></circle>
+            <circle class="dd-ring__fill" cx="29" cy="29" r="24"
+                    [attr.stroke-dasharray]="ringLength" [attr.stroke-dashoffset]="ringLength * (1 - leftFraction)"></circle>
+          </svg>
+        }
+        <span class="dd-time__text">
+          <strong>
+            @switch (account.status) {
+              @case ('Expired') { {{ 'd3.demoAccounts.ended' | translate }} }
+              @case ('Disabled') { {{ statusLabel(account.status) }} }
+              @default { {{ 'd3.demoAccounts.days' | appPlural: account.daysLeft }} }
+            }
+          </strong>
+          <small>
+            {{ (isOver ? 'd3.demoAccounts.details.wasUntil' : 'd3.demoAccounts.details.leftUntil') | translate }}
+            <span class="da-ltr" dir="ltr">{{ date(account.expiresAt, false) || emptyValue }}</span>
+          </small>
         </span>
-        <span class="da-status" [ngClass]="statusClass(account.status)">
-          <span class="dot"></span>
-          {{ statusLabel(account.status) }}
-        </span>
-        @if (loading) { <span class="da-spin dd-head__spin"></span> }
       </div>
 
       @if (showActions) {
@@ -57,7 +91,7 @@
           </button>
         </div>
       }
-    </div>
+    </section>
 
     <!-- Banners -->
     <div class="dd-banners">
@@ -103,52 +137,49 @@
     </div>
 
     <div class="dd-grid">
-      <!-- Made from a demo link: who it was for (area / notes, admin only) and how often it was opened -->
-      <!-- From the account response, else from the links table (fallback while the Admin API drops it) -->
-      @if (signupLink; as sl) {
-        <section class="dd-card dd-card--wide dd-link">
-          <div class="dd-link__head">
-            <h3><i-tabler name="link" class="icon-18"></i-tabler>{{ 'd3.demoAccounts.signupLinkInfo.title' | translate }}</h3>
-            <button type="button" class="da-btn sm" (click)="openSignupLink(sl.batchId, sl.code)">
-              <i-tabler name="list-details" class="icon-16"></i-tabler>
-              {{ 'd3.demoAccounts.signupLinkInfo.track' | translate }}
-            </button>
+      <!-- Section 2: login -->
+      <section class="dd-card dd-login">
+        <h3><span class="dd-login__icon" aria-hidden="true"><i-tabler name="key" class="icon-16"></i-tabler></span>{{ 'd3.demoAccounts.sections.login' | translate }}</h3>
+        <dl class="dd-list">
+          <div>
+            <dt>{{ 'd3.demoAccounts.fields.loginSid' | translate }}</dt>
+            <dd class="dd-copy">
+              <span class="da-mono da-ltr" dir="ltr">{{ account.loginSid }}</span>
+              <button type="button" class="da-icon-btn" [class.copied]="copied === 'sid'"
+                      [attr.aria-label]="'d3.demoAccounts.actions.copy' | translate" (click)="copy('sid')">
+                <i-tabler [name]="copied === 'sid' ? 'check' : 'copy'" class="icon-16"></i-tabler>
+              </button>
+            </dd>
           </div>
-          <dl class="dd-list dd-list--cols dd-link__list">
+          <!-- Guest accounts: the guest app asks for it with the ID number -->
+          @if (birthDate) {
             <div>
-              <dt>{{ 'd3.demoAccounts.signupLinkInfo.area' | translate }}</dt>
-              <!-- <bdi>, not dir="auto": a name starting with Latin letters must not pull the line to the left -->
-              <dd>
-                <bdi>{{ sl.area || emptyValue }}</bdi>
-                @if (sl.area && sl.areaFromBatch) { <span class="dd-from-batch">{{ 'd3.demoAccounts.signupLinks.table.fromBatch' | translate }}</span> }
+              <dt>{{ 'd3.demoAccounts.fields.birthDate' | translate }}</dt>
+              <dd class="dd-copy">
+                <span class="da-mono da-ltr" dir="ltr">{{ birthDate }}</span>
+                <button type="button" class="da-icon-btn" [class.copied]="copied === 'birth'"
+                        [attr.aria-label]="'d3.demoAccounts.actions.copy' | translate" (click)="copy('birth')">
+                  <i-tabler [name]="copied === 'birth' ? 'check' : 'copy'" class="icon-16"></i-tabler>
+                </button>
               </dd>
             </div>
-            <div>
-              <dt>{{ 'd3.demoAccounts.signupLinkInfo.notes' | translate }}</dt>
-              <dd class="dd-note">
-                <bdi>{{ sl.additionalNotes || emptyValue }}</bdi>
-                @if (sl.additionalNotes && sl.additionalNotesFromBatch) { <span class="dd-from-batch">{{ 'd3.demoAccounts.signupLinks.table.fromBatch' | translate }}</span> }
-              </dd>
-            </div>
-            <div>
-              <dt>{{ 'd3.demoAccounts.signupLinkInfo.firstOpen' | translate }}</dt>
-              <dd><span class="da-ltr" dir="ltr">{{ date(sl.firstOpenedAt) || emptyValue }}</span></dd>
-            </div>
-            <div>
-              <dt>{{ 'd3.demoAccounts.signupLinkInfo.opens' | translate }}</dt>
-              <dd>{{ 'd3.demoAccounts.signupLinkInfo.opensCount' | appPlural: sl.openCount }}</dd>
-            </div>
-            <div>
-              <dt>{{ 'd3.demoAccounts.signupLinkInfo.code' | translate }}</dt>
-              <dd><span class="da-ltr da-mono" dir="ltr">{{ sl.code }}</span></dd>
-            </div>
-          </dl>
-          <p class="dd-link__hint">
-            <i-tabler name="info-circle" class="icon-14"></i-tabler>
-            {{ 'd3.demoAccounts.signupLinkInfo.hint' | translate }}
-          </p>
-        </section>
-      }
+          }
+          <div>
+            <dt>{{ 'd3.demoAccounts.fields.loginPhone' | translate }}</dt>
+            <dd class="dd-copy">
+              <span class="da-mono da-ltr" dir="ltr">{{ phone(account.loginPhone) }}</span>
+              <button type="button" class="da-icon-btn" [class.copied]="copied === 'phone'"
+                      [attr.aria-label]="'d3.demoAccounts.actions.copy' | translate" (click)="copy('phone')">
+                <i-tabler [name]="copied === 'phone' ? 'check' : 'copy'" class="icon-16"></i-tabler>
+              </button>
+            </dd>
+          </div>
+          <div>
+            <dt>{{ 'd3.demoAccounts.fields.pin' | translate }}</dt>
+            <dd class="da-muted">{{ 'd3.demoAccounts.pinHidden' | translate }}</dd>
+          </div>
+        </dl>
+      </section>
 
       <!-- Section 1: person -->
       <section class="dd-card">
@@ -191,100 +222,94 @@
         </dl>
       </section>
 
-      <!-- Section 2: login -->
-      <section class="dd-card">
-        <h3>{{ 'd3.demoAccounts.sections.login' | translate }}</h3>
-        <dl class="dd-list">
-          <div>
-            <dt>{{ 'd3.demoAccounts.fields.loginSid' | translate }}</dt>
-            <dd class="dd-copy">
-              <span class="da-mono da-ltr" dir="ltr">{{ account.loginSid }}</span>
-              <button type="button" class="da-icon-btn" [class.copied]="copied === 'sid'"
-                      [attr.aria-label]="'d3.demoAccounts.actions.copy' | translate" (click)="copy('sid')">
-                <i-tabler [name]="copied === 'sid' ? 'check' : 'copy'" class="icon-16"></i-tabler>
-              </button>
-            </dd>
+      <!-- Made from a demo link: who it was for (area / notes, admin only) and how often it was opened -->
+      <!-- From the account response, else from the links table (fallback while the Admin API drops it) -->
+      @if (signupLink; as sl) {
+        <section class="dd-card dd-card--wide dd-link">
+          <div class="dd-link__head">
+            <h3><i-tabler name="link" class="icon-18"></i-tabler>{{ 'd3.demoAccounts.signupLinkInfo.title' | translate }}</h3>
+            <span class="dd-link__actions">
+            <span class="dd-link__code da-ltr da-mono" dir="ltr" [title]="'d3.demoAccounts.signupLinkInfo.code' | translate">{{ sl.code }}</span>
+            <button type="button" class="da-btn sm" (click)="openSignupLink(sl.batchId, sl.code)">
+              <i-tabler name="list-details" class="icon-16"></i-tabler>
+              {{ 'd3.demoAccounts.signupLinkInfo.track' | translate }}
+            </button>
+            </span>
           </div>
-          <!-- Guest accounts: the guest app asks for it with the ID number -->
-          @if (birthDate) {
+          <dl class="dd-tiles">
             <div>
-              <dt>{{ 'd3.demoAccounts.fields.birthDate' | translate }}</dt>
-              <dd class="dd-copy">
-                <span class="da-mono da-ltr" dir="ltr">{{ birthDate }}</span>
-                <button type="button" class="da-icon-btn" [class.copied]="copied === 'birth'"
-                        [attr.aria-label]="'d3.demoAccounts.actions.copy' | translate" (click)="copy('birth')">
-                  <i-tabler [name]="copied === 'birth' ? 'check' : 'copy'" class="icon-16"></i-tabler>
-                </button>
+              <dt>{{ 'd3.demoAccounts.signupLinkInfo.area' | translate }}</dt>
+              <!-- <bdi>, not dir="auto": a name starting with Latin letters must not pull the line to the left -->
+              <dd>
+                <bdi>{{ sl.area || emptyValue }}</bdi>
+                @if (sl.area && sl.areaFromBatch) { <span class="dd-from-batch">{{ 'd3.demoAccounts.signupLinks.table.fromBatch' | translate }}</span> }
               </dd>
             </div>
-          }
-          <div>
-            <dt>{{ 'd3.demoAccounts.fields.loginPhone' | translate }}</dt>
-            <dd class="dd-copy">
-              <span class="da-mono da-ltr" dir="ltr">{{ phone(account.loginPhone) }}</span>
-              <button type="button" class="da-icon-btn" [class.copied]="copied === 'phone'"
-                      [attr.aria-label]="'d3.demoAccounts.actions.copy' | translate" (click)="copy('phone')">
-                <i-tabler [name]="copied === 'phone' ? 'check' : 'copy'" class="icon-16"></i-tabler>
-              </button>
-            </dd>
-          </div>
-          <div>
-            <dt>{{ 'd3.demoAccounts.fields.pin' | translate }}</dt>
-            <dd class="da-muted">{{ 'd3.demoAccounts.pinHidden' | translate }}</dd>
-          </div>
-        </dl>
-      </section>
+            <div>
+              <dt>{{ 'd3.demoAccounts.signupLinkInfo.notes' | translate }}</dt>
+              <dd class="dd-note">
+                <bdi>{{ sl.additionalNotes || emptyValue }}</bdi>
+                @if (sl.additionalNotes && sl.additionalNotesFromBatch) { <span class="dd-from-batch">{{ 'd3.demoAccounts.signupLinks.table.fromBatch' | translate }}</span> }
+              </dd>
+            </div>
+            <div>
+              <dt>{{ 'd3.demoAccounts.signupLinkInfo.firstOpen' | translate }}</dt>
+              <dd><span class="da-ltr" dir="ltr">{{ date(sl.firstOpenedAt) || emptyValue }}</span></dd>
+            </div>
+            <div>
+              <dt>{{ 'd3.demoAccounts.signupLinkInfo.opens' | translate }}</dt>
+              <dd>{{ 'd3.demoAccounts.signupLinkInfo.opensCount' | appPlural: sl.openCount }}</dd>
+            </div>
+          </dl>
+          <p class="dd-link__hint">
+            <i-tabler name="info-circle" class="icon-14"></i-tabler>
+            {{ 'd3.demoAccounts.signupLinkInfo.hint' | translate }}
+          </p>
+        </section>
+      }
 
-      <!-- Section 3: period -->
-      <section class="dd-card dd-card--wide">
-        <h3>{{ 'd3.demoAccounts.sections.period' | translate }}</h3>
-        <dl class="dd-list dd-list--cols">
-          <div>
-            <dt>{{ 'd3.demoAccounts.fields.status' | translate }}</dt>
-            <dd>
-              <span class="da-status" [ngClass]="statusClass(account.status)">
-                <span class="dot"></span>
-                {{ statusLabel(account.status) }}
-              </span>
-            </dd>
-          </div>
-          <div>
-            <dt>{{ 'd3.demoAccounts.fields.expiresAt' | translate }}</dt>
-            <dd><span class="da-ltr" dir="ltr">{{ date(account.expiresAt) || emptyValue }}</span></dd>
-          </div>
-          <div>
-            <dt>{{ 'd3.demoAccounts.fields.daysLeft' | translate }}</dt>
-            <dd>
-              @switch (account.status) {
-                @case ('Expired') { {{ 'd3.demoAccounts.ended' | translate }} }
-                @case ('Disabled') { <span class="da-muted">{{ emptyValue }}</span> }
-                @default {
-                  {{ 'd3.demoAccounts.days' | appPlural: account.daysLeft }}
-                }
-              }
-            </dd>
-          </div>
-          <div>
-            <dt>{{ 'd3.demoAccounts.fields.createdBy' | translate }}</dt>
-            <dd>
-              {{ account.createdByAdminName || emptyValue }} —
-              <span class="da-ltr" dir="ltr">{{ date(account.createdAt) || emptyValue }}</span>
-            </dd>
-          </div>
-          <div>
-            <dt>{{ 'd3.demoAccounts.fields.lastSentAt' | translate }}</dt>
-            <dd>
-              @if (date(account.lastSentAt); as sent) {
-                <span class="da-ltr" dir="ltr">{{ sent }}</span>
-              } @else if (fromSignupLink) {
-                <!-- Nothing is sent for a link account: the data is on the link's page -->
-                <span class="da-muted">{{ 'd3.demoAccounts.signupLinkInfo.viaPage' | translate }}</span>
-              } @else {
-                <span class="da-muted">{{ 'd3.demoAccounts.neverDelivered' | translate }}</span>
-              }
-            </dd>
-          </div>
-        </dl>
+      <!-- The account's path: made → sent / opened → running → ends (replaces the period card; same values) -->
+      <section class="dd-card dd-card--wide dd-journey">
+        <h3>{{ 'd3.demoAccounts.details.journey' | translate }}</h3>
+        <ol class="dd-path" [style.--dd-done]="journeyDone">
+          <li class="dd-path__step is-done">
+            <span class="dd-path__dot"><i-tabler name="check" class="icon-14"></i-tabler></span>
+            <strong>{{ 'd3.demoAccounts.details.created' | translate }}</strong>
+            <small>{{ account.createdByAdminName || emptyValue }} · <span class="da-ltr" dir="ltr">{{ date(account.createdAt) || emptyValue }}</span></small>
+          </li>
+          <li class="dd-path__step" [class.is-done]="reachedStep2">
+            <span class="dd-path__dot">@if (reachedStep2) { <i-tabler name="check" class="icon-14"></i-tabler> }</span>
+            @if (fromSignupLink) {
+              <strong>{{ 'd3.demoAccounts.details.opened' | translate }}</strong>
+              <small>
+                @if (date(signupLink?.firstOpenedAt ?? null); as opened) { <span class="da-ltr" dir="ltr">{{ opened }}</span> }
+                @else { {{ 'd3.demoAccounts.signupLinkInfo.viaPage' | translate }} }
+              </small>
+            } @else {
+              <strong>{{ 'd3.demoAccounts.details.sent' | translate }}</strong>
+              <small>
+                @if (date(account.lastSentAt); as sent) { {{ 'd3.demoAccounts.fields.lastSentAt' | translate }} <span class="da-ltr" dir="ltr">{{ sent }}</span> }
+                @else { {{ 'd3.demoAccounts.neverDelivered' | translate }} }
+              </small>
+            }
+          </li>
+          <li class="dd-path__step" [class.is-now]="!isOver" [class.is-done]="account.status === 'Expired'" [class.is-stopped]="account.status === 'Disabled'">
+            <span class="dd-path__dot">
+              @if (account.status === 'Disabled') { <i-tabler name="ban" class="icon-14"></i-tabler> }
+              @else if (account.status === 'Expired') { <i-tabler name="check" class="icon-14"></i-tabler> }
+            </span>
+            <strong>{{ (account.status === 'Disabled' ? 'd3.demoAccounts.details.stopped' : 'd3.demoAccounts.details.running') | translate }}</strong>
+            <small>
+              <span class="da-status dd-path__status" [ngClass]="statusClass(account.status)"><span class="dot"></span>{{ statusLabel(account.status) }}</span>
+            </small>
+          </li>
+          <li class="dd-path__step" [class.is-done]="account.status === 'Expired'">
+            <span class="dd-path__dot">@if (account.status === 'Expired') { <i-tabler name="check" class="icon-14"></i-tabler> }</span>
+            <strong>{{ (account.status === 'Expired' ? 'd3.demoAccounts.details.ended' : 'd3.demoAccounts.details.ends') | translate }}</strong>
+            <small><span class="da-ltr" dir="ltr">{{ date(account.expiresAt) || emptyValue }}</span>
+              @if (!isOver) { · {{ 'd3.demoAccounts.days' | appPlural: account.daysLeft }} }</small>
+          </li>
+        </ol>
       </section>
 
       <!-- Section: the host's latest activation request, with the same follow-up buttons as the tab -->

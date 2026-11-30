@@ -1,0 +1,113 @@
+// Create demo links redesign, on top of the create-account layout (slim header + chip, option
+// cards, confirmation footer): the "how it works" strip, section bodies and the big count.
+
+$ease: cubic-bezier(0.22, 1, 0.36, 1);
+
+.sl-form {
+  > .dc-head, > .sl-steps, > .da-page__grid { animation: dc-rise 0.55s $ease both; }
+  > .sl-steps { animation-delay: 50ms; }
+  > .da-page__grid { animation-delay: 100ms; }
+}
+
+@keyframes dc-rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+
+// ── How it works: one thin strip, the four stages side by side ──
+.sl-steps {
+  gap: 0;
+  padding: 6px;
+  border: 1px solid var(--d3-ink-200);
+  border-radius: 14px;
+  background: var(--d3-ink-0);
+
+  &__item {
+    position: relative;
+    padding: 8px 12px;
+    border: 0;
+    border-radius: 10px;
+    background: transparent;
+
+    &.current { border: 0; }
+
+    & + &::before {
+      content: '';
+      position: absolute;
+      top: 25%;
+      bottom: 25%;
+      inset-inline-start: 0;
+      width: 1px;
+      background: var(--d3-ink-200);
+    }
+
+    @media (max-width: 900px) { &::before { display: none; } }
+  }
+
+  &__icon {
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    background: var(--d3-ink-100);
+    color: var(--d3-ink-700);
+  }
+
+  &__item.current &__icon { background: var(--d3-ink-900); color: var(--d3-ink-0); }
+
+  &__text {
+    strong { font-size: 13px; }
+    small { font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  }
+}
+
+// ── Section bodies (the create layout drops the card padding; these fields sit straight in the body) ──
+.dc-card .da-acc__body {
+  gap: 18px;
+  padding: 18px 24px 22px;
+  border-top: 1px solid var(--d3-ink-100);
+
+  @media (max-width: 576px) { padding: 16px 18px 18px; }
+}
+
+.dc-card .dc-card__head { padding: 18px 24px; }
+
+.dc-divider { margin: 0 -24px; background: var(--d3-ink-100); }
+
+.da-field > label, .da-field > .da-label {
+  font-size: 13.5px;
+  font-weight: 800;
+
+  .req { margin-inline-start: 3px; color: var(--d3-red-600); }
+}
+
+// The number of links: the biggest control.
+.sl-count-hero {
+  border: 0;
+  border-radius: 16px;
+  background: var(--d3-ink-50);
+
+  &.invalid { border: 1px solid var(--d3-red-200); background: var(--d3-red-50); }
+
+  &__text label { font-size: 14px; }
+}
+
+.sl-stepper-lg { background: var(--d3-ink-0); }
+
+.sl-private { border-radius: 12px; }
+
+// ── Confirmation footer: the sentence and the "the link is the key" line under it ──
+.sl-foot__text { display: flex; flex-direction: column; gap: 6px; padding-top: 5px; }
+.sl-foot__text .dc-foot__sentence { padding-top: 0; }
+
+.sl-foot__lock {
+  display: inline-flex;
+  align-items: flex-start;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.6;
+  color: var(--d3-ink-500);
+
+  i-tabler { margin-top: 2px; flex: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sl-form > * { animation: none !important; }
+}

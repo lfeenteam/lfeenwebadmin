@@ -150,8 +150,12 @@ export class AllUnitsComponent implements AfterViewInit, OnDestroy {
       this.isLoading   = this.unitsService.isLoading();
       this.loadError   = this.unitsService.loadFailed();
       this.loadForbidden = this.unitsService.loadForbidden();
-      this.totalCount  = this.unitsService.totalCount();
-      this.totalPages  = this.unitsService.totalBuildingPages();
+      // resource() drops its value while a new page loads; keep the last totals so the
+      // pager stays mounted and the focused page button keeps focus (BUG-3046).
+      if (!this.isLoading) {
+        this.totalCount = this.unitsService.totalCount();
+        this.totalPages = this.unitsService.totalBuildingPages();
+      }
       this.currentPage = this.unitsService.buildingsPage();
 
       const s = this.unitsService.unitStats();

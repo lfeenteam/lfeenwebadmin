@@ -64,26 +64,23 @@
     </section>
   } @else {
     <form class="da-page sl-form" novalidate autocomplete="off" (ngSubmit)="submit()">
-      <!-- Header: title, help, the actions and the "the link is the key" note under them -->
+      <!-- Slim header: title + a small chip saying what will be made (updates while typing) -->
       <header class="dc-head sl-head">
-        <div class="dc-head__text">
-          <h2>{{ 'd3.demoAccounts.signupLinks.create.title' | translate }}</h2>
-          <p>{{ 'd3.demoAccounts.signupLinks.create.help' | translate }}</p>
-        </div>
-        <div class="sl-head__side">
-          <div class="da-page__actions">
-            <button type="button" class="da-btn" [disabled]="submitting" (click)="goToList()">
-              {{ 'd3.demoAccounts.actions.cancel' | translate }}
-            </button>
-            <button type="submit" class="da-btn primary" [disabled]="!canSubmit">
-              @if (submitting) { <span class="da-spin"></span> } @else { <i-tabler name="link-plus" class="icon-16"></i-tabler> }
-              {{ submitLabel }}
-            </button>
+        <div class="dc-head__top">
+          <div class="dc-head__text">
+            <h2>{{ 'd3.demoAccounts.signupLinks.create.title' | translate }}</h2>
+            <p>{{ 'd3.demoAccounts.signupLinks.create.help' | translate }}</p>
           </div>
-          <p class="sl-secure-line">
-            <i-tabler name="lock" class="icon-14"></i-tabler>
-            {{ 'd3.demoAccounts.signupLinks.create.secureNote' | translate }}
-          </p>
+          <div class="dc-who" aria-live="polite">
+            <span class="dc-who__av" aria-hidden="true"><i-tabler name="link" class="icon-16"></i-tabler></span>
+            <span class="dc-who__text">
+              <strong>{{ chipTitle }}</strong>
+              <small>
+                {{ 'd3.demoAccounts.signupLinks.create.trialDays' | appPlural: (+(durationDays ?? 0)) }}
+                @if (linksEndDate) { · {{ 'd3.demoAccounts.signupLinks.create.openBefore' | translate }} <span class="da-ltr" dir="ltr">{{ linksEndDate | date: 'dd-MM-yyyy' }}</span> }
+              </small>
+            </span>
+          </div>
         </div>
       </header>
 
@@ -171,14 +168,17 @@
                 <span class="da-label" id="sl-kind-label">{{ 'd3.demoAccounts.create.kind' | translate }}<span class="req">*</span></span>
                 <div class="dc-options dc-options--2" role="radiogroup" aria-labelledby="sl-kind-label">
                   @for (k of kinds; track k) {
-                    <button type="button" role="radio" class="dc-option dc-option--compact" [class.active]="kind === k" [attr.aria-checked]="kind === k"
+                    <button type="button" role="radio" class="dc-option dc-option--card" [class.active]="kind === k" [attr.aria-checked]="kind === k"
                             [disabled]="submitting" (click)="setKind(k)">
                       <span class="dc-option__icon"><i-tabler [name]="kindIcons[k]" class="icon-18"></i-tabler></span>
-                      <span class="dc-option__text"><strong>{{ ('d3.demoAccounts.create.kindOptions.' + k) | translate }}</strong></span>
+                      <span class="dc-option__text">
+                        <strong>{{ ('d3.demoAccounts.create.kindOptions.' + k) | translate }}</strong>
+                        <small>{{ ('d3.demoAccounts.create.kindHelp.' + k) | translate }}</small>
+                      </span>
+                      <span class="dc-option__check" aria-hidden="true"><i-tabler name="check" class="icon-12"></i-tabler></span>
                     </button>
                   }
                 </div>
-                <p class="da-helper">{{ ('d3.demoAccounts.create.kindHelp.' + kind) | translate }}</p>
               </div>
 
               <div class="dc-divider"></div>
@@ -358,22 +358,39 @@
               </div>
             </div>
           </section>
+
+          <!-- What will be made + the actions, at the end of the page (not sticky) -->
+          <div class="dc-foot">
+            <span class="dc-foot__state" [class.is-ready]="!!confirmSentence">
+              <span class="dc-foot__icon"><i-tabler [name]="confirmSentence ? 'check' : 'info-circle'" class="icon-16"></i-tabler></span>
+              <span class="sl-foot__text">
+                @if (confirmSentence) {
+                  <span class="dc-foot__sentence" [innerHTML]="confirmSentence"></span>
+                } @else {
+                  <span class="dc-foot__sentence">{{ 'd3.demoAccounts.signupLinks.create.confirmMissing' | translate }}</span>
+                }
+                <span class="sl-foot__lock">
+                  <i-tabler name="lock" class="icon-14"></i-tabler>
+                  {{ 'd3.demoAccounts.signupLinks.create.secureNote' | translate }}
+                </span>
+              </span>
+            </span>
+            <div class="dc-foot__actions">
+              <button type="button" class="da-btn" [disabled]="submitting" (click)="goToList()">
+                {{ 'd3.demoAccounts.actions.cancel' | translate }}
+              </button>
+              <button type="submit" class="da-btn primary" [disabled]="!canSubmit">
+                @if (submitting) { <span class="da-spin"></span> } @else { <i-tabler name="link-plus" class="icon-16"></i-tabler> }
+                {{ submitLabel }}
+              </button>
+            </div>
+          </div>
         </div>
 
         <!-- What the organisation sees when it opens a link (always "حساب تجريبي"; the area never shows) -->
         <app-signup-page-preview class="da-page__aside" [kind]="kind" [days]="durationDays"></app-signup-page-preview>
       </div>
 
-      <!-- Small screens: the actions stay at the bottom -->
-      <div class="da-page__footer">
-        <button type="button" class="da-btn" [disabled]="submitting" (click)="goToList()">
-          {{ 'd3.demoAccounts.actions.cancel' | translate }}
-        </button>
-        <button type="submit" class="da-btn primary" [disabled]="!canSubmit">
-          @if (submitting) { <span class="da-spin"></span> }
-          {{ submitLabel }}
-        </button>
-      </div>
     </form>
   }
 </div>

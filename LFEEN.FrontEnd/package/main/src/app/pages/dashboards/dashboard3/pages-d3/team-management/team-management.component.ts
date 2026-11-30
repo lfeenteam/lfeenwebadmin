@@ -421,7 +421,7 @@ export class TeamManagementComponent implements OnInit, OnDestroy {
 
     const dialogRef = this.dialog.open(DeleteConfirmDialogComponent, {
       width: '440px',
-      data: { title: titleKey, message: messageKey },
+      data: { title: titleKey, message: messageKey, tone: isActivating ? 'success' : 'warning' },
       panelClass: 'custom-confirm-dialog'
     });
 

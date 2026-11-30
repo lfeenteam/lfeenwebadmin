@@ -1,13 +1,24 @@
-<section class="offer-confirm" [class]="'offer-confirm ' + data.tone">
-  <span class="confirm-icon"><i-tabler [name]="data.icon"></i-tabler></span>
-  <h2>{{ data.title | translate }}</h2>
-  <p>{{ data.message | translate }}</p>
-  <div class="confirm-actions">
-    <button mat-button type="button" class="cancel-btn" (click)="dialogRef.close(false)">
-      {{ "common.cancel" | translate }}
-    </button>
-    <button mat-flat-button type="button" class="confirm-btn" (click)="dialogRef.close(true)">
+<section class="d3c d3c--{{ data.tone }}" role="alertdialog" aria-labelledby="d3c-offer-title" aria-describedby="d3c-offer-message">
+  <div class="d3c__body">
+    <div class="d3c__head">
+      <span class="d3c__icon"><i-tabler [name]="data.icon"></i-tabler></span>
+      <button type="button" class="d3c__close" (click)="dialogRef.close(false)" [attr.aria-label]="'common.close' | translate">
+        <i-tabler name="x"></i-tabler>
+      </button>
+    </div>
+
+    <div class="d3c__text">
+      <h2 class="d3c__title" id="d3c-offer-title">{{ data.title | translate }}</h2>
+      <p class="d3c__message" id="d3c-offer-message">{{ data.message | translate }}</p>
+    </div>
+  </div>
+
+  <div class="d3c__footer">
+    <button type="button" class="d3c__btn d3c__btn--primary" (click)="dialogRef.close(true)">
       {{ data.confirmLabel | translate }}
+    </button>
+    <button type="button" class="d3c__btn d3c__btn--ghost" cdkFocusInitial (click)="dialogRef.close(false)">
+      {{ 'common.cancel' | translate }}
     </button>
   </div>
 </section>

@@ -32,11 +32,6 @@
           <header class="ah-health-card-head">
             <span class="ah-app-icon"><i-tabler name="device-mobile" class="icon-16"></i-tabler></span>
             <strong>{{ card.labelKey | translate }}</strong>
-            @if (card.view?.status) {
-              <span class="ah-health-status" [attr.data-tone]="healthTone(card.view!)">
-                <span class="dot"></span>{{ card.view!.status }}
-              </span>
-            }
           </header>
 
           @if (card.loading && !card.view) {
@@ -48,28 +43,45 @@
               <button type="button" class="ah-link-btn" (click)="loadHealthCard(card)">{{ 'd3.controlCenter.errors.retry' | translate }}</button>
             </div>
           } @else if (card.view) {
-            <div [class.is-refreshing]="card.loading">
-              @if (card.view.metrics.length) {
-                <dl class="ah-metrics">
-                  @for (m of card.view.metrics; track m.key) {
-                    <div class="ah-metric">
-                      <dt>{{ metricLabel(m.key) }}</dt>
-                      <dd>{{ metricValue(m.value, m.percent) }}</dd>
+            <div class="ah-entries" [class.is-refreshing]="card.loading">
+              <!-- One block per platform the API returned for this app. -->
+              @for (entry of card.view.entries; track $index) {
+                <div class="ah-entry">
+                  @if (entry.platform || entry.status) {
+                    <div class="ah-entry-head">
+                      <span class="ah-entry-platform">{{ platformLabel(entry) }}</span>
+                      @if (entry.status) {
+                        <span class="ah-health-status" [attr.data-tone]="healthTone(entry)">
+                          <span class="dot"></span>{{ healthStatusLabel(entry) }}
+                        </span>
+                      }
                     </div>
                   }
-                </dl>
-              } @else {
+                  @if (entry.metrics.length) {
+                    <dl class="ah-metrics">
+                      @for (m of entry.metrics; track m.key) {
+                        <div class="ah-metric">
+                          <dt>{{ metricLabel(m.key) }}</dt>
+                          <dd>{{ metricValue(m) }}</dd>
+                        </div>
+                      }
+                    </dl>
+                  }
+                  @if (spark(entry); as path) {
+                    <figure class="ah-spark">
+                      <svg viewBox="0 0 240 48" preserveAspectRatio="none" role="img" [attr.aria-label]="sparkLabel(entry)">
+                        <polygon class="ah-spark-area" [attr.points]="path.area"></polygon>
+                        <polyline class="ah-spark-line" [attr.points]="path.line"></polyline>
+                      </svg>
+                      <figcaption>{{ sparkLabel(entry) }}</figcaption>
+                    </figure>
+                  }
+                </div>
+              } @empty {
                 <p class="ah-muted">{{ 'd3.controlCenter.alerts.health.noData' | translate }}</p>
               }
-
-              @if (spark(card.view); as path) {
-                <figure class="ah-spark">
-                  <svg viewBox="0 0 240 48" preserveAspectRatio="none" role="img" [attr.aria-label]="sparkLabel(card.view)">
-                    <polygon class="ah-spark-area" [attr.points]="path.area"></polygon>
-                    <polyline class="ah-spark-line" [attr.points]="path.line"></polyline>
-                  </svg>
-                  <figcaption>{{ sparkLabel(card.view) }}</figcaption>
-                </figure>
+              @if (card.view.bucketMinutes && card.view.entries.length) {
+                <p class="ah-bucket-note">{{ 'd3.controlCenter.alerts.health.bucketNote' | translate:{ minutes: fmt(card.view.bucketMinutes) } }}</p>
               }
             </div>
           }
@@ -201,8 +213,8 @@
                 [attr.aria-label]="('d3.controlCenter.alerts.drawer.open' | translate) + ': ' + (a.title || a.eventType)">
                 <td><span class="ah-sev" [attr.data-sev]="a.severity">{{ severityLabel(a) }}</span></td>
                 <td class="ah-cell-main">
-                  <strong>{{ a.title || '—' }}</strong>
-                  @if (a.message) { <small>{{ a.message }}</small> }
+                  <strong dir="auto">{{ a.title || '—' }}</strong>
+                  @if (a.message) { <small dir="auto">{{ a.message }}</small> }
                 </td>
                 <td><code class="ah-code">{{ a.eventType || '—' }}</code></td>
                 <td>{{ a.project || '—' }}</td>
@@ -239,8 +251,8 @@
                 <span class="ah-status" [attr.data-status]="a.status">{{ statusLabel(a) }}</span>
                 <span class="ah-op" [attr.data-op]="a.operation">{{ operationLabel(a) }}</span>
               </span>
-              <strong class="ah-card-title">{{ a.title || a.eventType || '—' }}</strong>
-              @if (a.message) { <span class="ah-card-msg">{{ a.message }}</span> }
+              <strong class="ah-card-title" dir="auto">{{ a.title || a.eventType || '—' }}</strong>
+              @if (a.message) { <span class="ah-card-msg" dir="auto">{{ a.message }}</span> }
               <span class="ah-card-meta">
                 <code class="ah-code">{{ a.eventType || '—' }}</code>
                 @if (a.project) { <span>· {{ a.project }}</span> }

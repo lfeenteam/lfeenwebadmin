@@ -105,6 +105,8 @@
       "tooManyRequests": "Too many requests in a short time. Please wait a moment and try again."
     },
     "pagination": {
+      "label": "Pagination",
+      "page": "Page {{page}}",
       "previousPage": "Previous page",
       "nextPage": "Next page"
     },
@@ -117,6 +119,9 @@
       "nextYears": "Next years"
     },
     "cancel": "Cancel",
+    "close": "Close",
+    "typeToConfirm": "Type “{{word}}” to confirm",
+    "processing": "Working…",
     "edit": "Edit",
     "delete": "Delete",
     "copy": "Copy",
@@ -616,6 +621,9 @@
           },
           "submit": "Create links",
           "submitCount": "Create {{links}}",
+          "confirm": "{{links}} will be created for a {{kind}} account, a {{days}} trial from the first open; open it before {{date}}.",
+          "confirmNoDate": "{{links}} will be created for a {{kind}} account, a {{days}} trial from the first open.",
+          "confirmMissing": "Fill in the required details to create the links.",
           "secureNote": "Anyone with the link can sign in to the account. Send it only to the person in charge.",
           "linksSection": "Links and account",
           "linksSectionHelp": "Number of links, account kind and trial length",
@@ -783,6 +791,20 @@
           "cancel": "Cancel link"
         }
       },
+      "details": {
+        "createdBy": "Created by {{name}}",
+        "fromLink": "From a demo link",
+        "leftUntil": "left · until",
+        "wasUntil": "Was until",
+        "journey": "Account path",
+        "created": "Created",
+        "opened": "Link opened",
+        "sent": "Invitation sent",
+        "running": "Trial running",
+        "stopped": "Account stopped",
+        "ends": "Ends",
+        "ended": "Ended"
+      },
       "signupLinkInfo": {
         "title": "Made from a demo link",
         "track": "View link",
@@ -890,6 +912,8 @@
         "fix": "Fix:",
         "preview": "Invitation preview",
         "subjectLabel": "Subject:",
+        "subjectCharacters": "Subject characters",
+        "scrollHint": "Scroll inside the screen to see the rest of the message",
         "noPreview": "No preview for this channel.",
         "characters": "Characters",
         "charactersCount": { "one": "{{count}} character", "other": "{{count}} characters" },
@@ -948,7 +972,12 @@
         "status": "Status",
         "daysLeft": "Days left",
         "expiresAt": "Expires on",
-        "createdBy": "Created by"
+        "createdBy": "Created by",
+        "account": "Account",
+        "contact": "Contact",
+        "remaining": "Time left",
+        "until": "Until",
+        "endedOn": "Ended on"
       },
       "pagination": {
         "total": { "one": "{{count}} account", "other": "{{count}} accounts" },
@@ -1038,6 +1067,21 @@
         "attachmentsHelp": "PDF, Word or PNG/JPEG images — up to 5 files and 10 MB in total.",
         "submit": "Create and send invitation",
         "submitCreateOnly": "Create account",
+        "readyAll": "All required details are filled in",
+        "readyMissing": "Fill in the required details in the three parts",
+        "confirmSend": "A {{kind}} account will be created for {{name}} for {{days}} until {{date}}, and the invitation is sent {{channel}}.",
+        "confirmCreateOnly": "A {{kind}} account will be created for {{name}} for {{days}} until {{date}}, with no invitation sent; you copy the details yourself.",
+        "via": { "Email": "by email", "WhatsApp": "on WhatsApp", "Sms": "by SMS" },
+        "rows": {
+          "kind": "Decides which app the person signs in to.",
+          "fullName": "Shown in the invitation.",
+          "contactTitle": "Contact",
+          "duration": "In days, starting today.",
+          "today": "Today",
+          "channel": "Or create the account and copy the details yourself.",
+          "messageTitle": "Invitation text",
+          "message": "Pick a template or write your own, and click a variable to insert it at the cursor."
+        },
         "optional": "(optional)",
         "createOnlyHelp": "The account is created and nothing is sent; then copy the invitation message from the result window and send it yourself."
       },
@@ -1671,6 +1715,13 @@
       }
     },
     "agreements": {
+      "outline": {
+        "title": "Clause index",
+        "ready": "Ready to publish",
+        "data": "Title and description in Arabic and English",
+        "clausesComplete": "Every clause is complete in both languages",
+        "clauseMissing": "Clause {{n}} is missing a title or text"
+      },
       "title": "Agreements",
       "subtitle": "Manage agreement versions and their clauses, from draft to publishing and ending.",
       "breadcrumb": "Breadcrumb",
@@ -4740,6 +4791,7 @@
         "downloadFile": "Download file",
         "fileUnavailable": "This file is unavailable",
         "removeAttachment": "Remove attachment",
+        "attachFile": "Attach file",
         "replyTitle": "Official technical support reply",
         "replyPlaceholder": "Write the official reply to the host here...",
         "sendReply": "Send official reply",
@@ -5078,7 +5130,22 @@
           "baseRent": "Base Rent",
           "additionalFees": "Additional Fees",
           "totalAmount": "Total Amount",
-          "totalBreakdown": "Rent {{rent}} + fees {{fees}}",
+          "breakdown": {
+            "rent": "Rent {{amount}}",
+            "discount": "discount {{amount}}",
+            "cancellation": "{{amount}} waived on cancellation",
+            "noShow": "{{amount}} waived for no-show",
+            "fees": "fees {{amount}}"
+          },
+          "reduction": {
+            "discount": "Discount",
+            "cancellation": "Waived on cancellation",
+            "noShow": "Waived for no-show"
+          },
+          "waivedNote": {
+            "cancellation": "Booking cancelled, nothing is due",
+            "noShow": "Guest did not show up, nothing is due"
+          },
           "remainingAmount": "Remaining Amount",
           "paidAmount": "Paid Amount",
           "depositTitle": "Deposit Amount",
@@ -5397,7 +5464,16 @@
           "platforms": {
             "all": "All platforms"
           },
-          "noData": "No data for this period"
+          "noData": "No data for this period",
+          "bucketNote": "Each chart point covers {{minutes}} minutes",
+          "status": {
+            "Healthy": "Healthy",
+            "Degraded": "Degraded",
+            "Unhealthy": "Unhealthy",
+            "Critical": "Critical",
+            "NoData": "No data",
+            "Unknown": "Unknown"
+          }
         },
         "list": {
           "title": "Ops alerts",
@@ -5489,6 +5565,10 @@
           "errorRateThreshold": "Error rate threshold",
           "errorRateThresholdPercent": "Error rate threshold (%)",
           "errors": "Errors",
+          "errors5xx": "Server errors (5xx)",
+          "errors4xx": "Request errors (4xx)",
+          "activeInstallsToday": "Active installs today",
+          "bucketMinutes": "Bucket size (minutes)",
           "errorCount": "Error count",
           "failures": "Failures",
           "crashes": "Crashes",
@@ -5535,6 +5615,9 @@
         "stepInstalled": "Installed",
         "stepActivated": "Activated",
         "stepExpires": "Expires",
+        "stepInstallDeadline": "Activate by",
+        "stepCancelled": "Cancelled",
+        "cancelledByProvider": "Cancelled by the provider before activation",
         "notYet": "Not yet",
         "remainingAfter": "Left after this refund",
         "refundedBefore": "Refunded before",
@@ -5651,7 +5734,8 @@
         "active": "Active",
         "pending": "Activating",
         "suspended": "Suspended",
-        "expired": "Expired"
+        "expired": "Expired",
+        "cancelled": "Cancelled"
       },
       "actions": {
         "suspend": "Suspend SIM",
@@ -6192,12 +6276,13 @@
       "type": "Fee type",
       "noCap": "No cap",
       "capHintPercent": "A cap is required with a percentage: it's the amount reserved from the merchant's wallet before the real value is known.",
-      "capHintPerUnit": "The cap is optional with a fixed amount.",
+      "capHintPerUnit": "The cap is optional with a fixed amount; if set, it can't be less than the amount per operation.",
       "replacesNote": "This tier already has an active price. Saving closes it and opens a new one; operations already charged are unaffected.",
       "errors": {
         "unitPrice": "The per-operation price must be greater than zero",
         "percentMax": "The percentage can't be over 100%",
-        "cap": "The cap must be greater than zero"
+        "cap": "The cap must be greater than zero",
+        "capBelowPrice": "The fee cap can't be less than the amount per operation"
       }
     },
     "billingFields": {
@@ -7117,6 +7202,7 @@
         "SUBSCRIPTION_PRICING_USAGE_PRICE_REQUIRED": "Enter a per-operation price greater than zero.",
         "SUBSCRIPTION_PRICING_INVALID_USAGE_CAP": "The fee cap can't be negative.",
         "SUBSCRIPTION_PRICING_USAGE_CAP_REQUIRED": "A percentage of value needs a fee cap greater than zero.",
+        "SUBSCRIPTION_PRICING_USAGE_CAP_BELOW_PRICE": "The fee cap can't be less than the amount per operation.",
         "SUBSCRIPTION_PRICING_NOT_TRANSACTION_STYLE": "A per-operation rate only applies to per-operation services.",
         "SUBSCRIPTION_PRICING_PACK_SIZE_REQUIRED": "Enter the number of messages in a pack.",
         "SUBSCRIPTION_PRICING_PACK_NO_USAGE": "A message pack can't have a per-operation rate.",

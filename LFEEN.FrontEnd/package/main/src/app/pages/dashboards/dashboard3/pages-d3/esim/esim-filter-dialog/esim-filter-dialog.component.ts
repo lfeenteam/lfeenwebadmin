@@ -44,6 +44,7 @@ export class EsimFilterDialogComponent implements OnChanges {
     { value: 'PendingActivation', labelKey: 'd3.esim.status.pending' },
     { value: 'Suspended', labelKey: 'd3.esim.status.suspended' },
     { value: 'Expired', labelKey: 'd3.esim.status.expired' },
+    { value: 'Cancelled', labelKey: 'd3.esim.status.cancelled' },
   ];
 
   constructor() {

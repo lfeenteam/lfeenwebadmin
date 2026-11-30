@@ -20,6 +20,10 @@
   gap: 18px;
   padding: 22px 24px;
   min-width: 0;
+  // The form shares the row with the sidebar and the fixed 367px preview, so its width
+  // doesn't follow the viewport (it is narrowest at 992–1365px) — size rules below query it.
+  container-type: inline-size;
+  container-name: cc-form;
 }
 
 .cc-section-head {
@@ -471,6 +475,17 @@
   border: 1px solid var(--d3-red-200);
   background: var(--d3-red-50);
   color: var(--d3-red-600);
+}
+
+// Form footer: keep each button's label on one line; the second button drops to a new row instead.
+.cc-form .cc-actions { flex-wrap: wrap; }
+.cc-form .cc-actions .cc-btn { white-space: nowrap; }
+
+// Two segmented groups side by side need ≈ 2 × (3 × 103 + 16) + 16 ≈ 670px of form width.
+// Below that, stack them and let each segment take its text's width instead of an equal share.
+@container cc-form (max-width: 669.98px) {
+  .cc-segments-row { grid-template-columns: 1fr; }
+  .cc-segmented .cc-segment { flex: 1 1 auto; }
 }
 
 @media (max-width: 991px) {

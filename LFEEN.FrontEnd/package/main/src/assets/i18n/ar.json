@@ -107,6 +107,8 @@
       "tooManyRequests": "طلبات كثيرة في وقت قصير، انتظر قليلاً ثم حاول مرة أخرى."
     },
     "pagination": {
+      "label": "ترقيم الصفحات",
+      "page": "الصفحة {{page}}",
       "previousPage": "الصفحة السابقة",
       "nextPage": "الصفحة التالية"
     },
@@ -119,6 +121,9 @@
       "nextYears": "السنوات التالية"
     },
     "cancel": "إلغاء",
+    "close": "إغلاق",
+    "typeToConfirm": "اكتب «{{word}}» للتأكيد",
+    "processing": "جارٍ التنفيذ…",
     "edit": "تعديل",
     "delete": "حذف",
     "copy": "نسخ",
@@ -622,6 +627,9 @@
           },
           "submit": "إنشاء الروابط",
           "submitCount": "إنشاء {{links}}",
+          "confirm": "سيُنشأ {{links}} لحساب {{kind}}، مدة التجربة {{days}} من أول فتح، ويجب فتح الرابط قبل {{date}}.",
+          "confirmNoDate": "سيُنشأ {{links}} لحساب {{kind}}، مدة التجربة {{days}} من أول فتح.",
+          "confirmMissing": "أكمل البيانات المطلوبة لإنشاء الروابط.",
           "secureNote": "يمكن لأي شخص يملك الرابط الدخول إلى الحساب، لذا أرسله إلى الشخص المسؤول فقط.",
           "linksSection": "الروابط والحساب",
           "linksSectionHelp": "عدد الروابط ونوع الحساب ومدة التجربة",
@@ -789,6 +797,20 @@
           "cancel": "إلغاء الرابط"
         }
       },
+      "details": {
+        "createdBy": "أنشأه {{name}}",
+        "fromLink": "من رابط تجريبي",
+        "leftUntil": "متبقية · حتى",
+        "wasUntil": "كان حتى",
+        "journey": "مسار الحساب",
+        "created": "أُنشئ",
+        "opened": "فُتح الرابط",
+        "sent": "أُرسلت الدعوة",
+        "running": "التجربة جارية",
+        "stopped": "أُوقف الحساب",
+        "ends": "ينتهي",
+        "ended": "انتهى"
+      },
       "signupLinkInfo": {
         "title": "أُنشئ من رابط تجريبي",
         "track": "عرض الرابط",
@@ -902,6 +924,8 @@
         "fix": "إصلاح:",
         "preview": "معاينة الدعوة",
         "subjectLabel": "الموضوع:",
+        "subjectCharacters": "حروف الموضوع",
+        "scrollHint": "مرّر داخل الشاشة لرؤية بقية الرسالة",
         "noPreview": "لا توجد معاينة لهذه الطريقة.",
         "characters": "عدد الحروف",
         "charactersCount": { "one": "حرف واحد", "two": "حرفان", "few": "{{count}} أحرف", "many": "{{count}} حرفًا", "other": "{{count}} حرف" },
@@ -960,7 +984,12 @@
         "status": "الحالة",
         "daysLeft": "الأيام المتبقية",
         "expiresAt": "تاريخ الانتهاء",
-        "createdBy": "أنشئ بواسطة"
+        "createdBy": "أنشئ بواسطة",
+        "account": "الحساب",
+        "contact": "التواصل",
+        "remaining": "المدة المتبقية",
+        "until": "حتى",
+        "endedOn": "انتهى في"
       },
       "pagination": {
         "total": { "one": "حساب واحد", "two": "حسابان", "few": "{{count}} حسابات", "many": "{{count}} حسابًا", "other": "{{count}} حساب" },
@@ -1050,6 +1079,21 @@
         "attachmentsHelp": "PDF أو Word أو صور PNG/JPEG، 5 ملفات بحد أقصى و10 ميجابايت للمجموع.",
         "submit": "إنشاء وإرسال الدعوة",
         "submitCreateOnly": "إنشاء الحساب",
+        "readyAll": "اكتملت البيانات المطلوبة",
+        "readyMissing": "أكمل البيانات المطلوبة في الأقسام الثلاثة",
+        "confirmSend": "سيُنشأ حساب {{kind}} باسم {{name}} لمدة {{days}} حتى {{date}}، وتُرسل الدعوة {{channel}}.",
+        "confirmCreateOnly": "سيُنشأ حساب {{kind}} باسم {{name}} لمدة {{days}} حتى {{date}}، دون إرسال دعوة، وتنسخ البيانات بنفسك.",
+        "via": { "Email": "بالبريد الإلكتروني", "WhatsApp": "عبر واتساب", "Sms": "برسالة نصية" },
+        "rows": {
+          "kind": "يحدد التطبيق الذي يدخل منه الشخص.",
+          "fullName": "يظهر في رسالة الدعوة.",
+          "contactTitle": "التواصل",
+          "duration": "بالأيام، تبدأ من اليوم.",
+          "today": "اليوم",
+          "channel": "أو أنشئ الحساب وانسخ البيانات بنفسك.",
+          "messageTitle": "نص الدعوة",
+          "message": "اختر قالبًا أو اكتب نصك، واضغط متغيرًا ليُضاف في مكان المؤشر."
+        },
         "optional": "(اختياري)",
         "createOnlyHelp": "سيُنشأ الحساب بدون إرسال أي شيء، وبعدها تنسخ رسالة الدعوة من نافذة النتيجة وترسلها بنفسك."
       },
@@ -1683,6 +1727,13 @@
       }
     },
     "agreements": {
+      "outline": {
+        "title": "فهرس البنود",
+        "ready": "جاهزية النشر",
+        "data": "العنوان والوصف بالعربية والإنجليزية",
+        "clausesComplete": "كل البنود مكتملة باللغتين",
+        "clauseMissing": "البند {{n}} ينقصه عنوان أو نص"
+      },
       "title": "الاتفاقيات",
       "subtitle": "إدارة نسخ الاتفاقيات وبنودها، من المسودة حتى النشر والإنهاء.",
       "breadcrumb": "مسار التنقل",
@@ -3787,6 +3838,7 @@
         "downloadFile": "تنزيل الملف",
         "fileUnavailable": "هذا الملف غير متاح",
         "removeAttachment": "إزالة المرفق",
+        "attachFile": "إرفاق ملف",
         "replyTitle": "الرد الرسمي للدعم الفني",
         "replyPlaceholder": "اكتب الرد الرسمي للمضيف هنا...",
         "sendReply": "إرسال الرد الرسمي",
@@ -4129,7 +4181,22 @@
           "baseRent": "الإيجار الأساسي",
           "additionalFees": "الرسوم الإضافية",
           "totalAmount": "المبلغ الإجمالي",
-          "totalBreakdown": "إيجار {{rent}} + رسوم {{fees}}",
+          "breakdown": {
+            "rent": "إيجار {{amount}}",
+            "discount": "خصم {{amount}}",
+            "cancellation": "{{amount}} أُسقطت بالإلغاء",
+            "noShow": "{{amount}} أُسقطت لعدم الحضور",
+            "fees": "رسوم {{amount}}"
+          },
+          "reduction": {
+            "discount": "الخصم",
+            "cancellation": "المُسقَط بسبب الإلغاء",
+            "noShow": "المُسقَط لعدم حضور الضيف"
+          },
+          "waivedNote": {
+            "cancellation": "أُلغي الحجز، فلا يوجد مبلغ مستحق",
+            "noShow": "لم يحضر الضيف، فلا يوجد مبلغ مستحق"
+          },
           "remainingAmount": "المبلغ المتبقي",
           "paidAmount": "المبلغ المدفوع",
           "depositTitle": "مبلغ التأمين",
@@ -4450,7 +4517,16 @@
           "platforms": {
             "all": "كل المنصات"
           },
-          "noData": "لا توجد بيانات لهذه الفترة"
+          "noData": "لا توجد بيانات لهذه الفترة",
+          "bucketNote": "كل نقطة في الرسم تمثل {{minutes}} دقيقة",
+          "status": {
+            "Healthy": "سليم",
+            "Degraded": "أداء متراجع",
+            "Unhealthy": "غير سليم",
+            "Critical": "حرج",
+            "NoData": "لا توجد بيانات",
+            "Unknown": "غير معروف"
+          }
         },
         "list": {
           "title": "تنبيهات التشغيل",
@@ -4542,6 +4618,10 @@
           "errorRateThreshold": "حد نسبة الأخطاء",
           "errorRateThresholdPercent": "حد نسبة الأخطاء (%)",
           "errors": "الأخطاء",
+          "errors5xx": "أخطاء الخادم (5xx)",
+          "errors4xx": "أخطاء الطلبات (4xx)",
+          "activeInstallsToday": "التثبيتات النشطة اليوم",
+          "bucketMinutes": "مدة النقطة (دقائق)",
           "errorCount": "عدد الأخطاء",
           "failures": "حالات الفشل",
           "crashes": "الأعطال",
@@ -4588,6 +4668,9 @@
         "stepInstalled": "التثبيت",
         "stepActivated": "التفعيل",
         "stepExpires": "الانتهاء",
+        "stepInstallDeadline": "آخر موعد للتفعيل",
+        "stepCancelled": "الإلغاء",
+        "cancelledByProvider": "ألغاها المزوّد قبل التفعيل",
         "notYet": "لم يتم بعد",
         "remainingAfter": "المتبقي بعد هذا الاسترداد",
         "refundedBefore": "مسترد سابقًا",
@@ -4704,7 +4787,8 @@
         "active": "نشطة",
         "pending": "قيد التفعيل",
         "suspended": "موقوفة",
-        "expired": "منتهية"
+        "expired": "منتهية",
+        "cancelled": "ملغاة"
       },
       "actions": {
         "suspend": "إيقاف الشريحة",
@@ -5245,12 +5329,13 @@
       "type": "نوع الرسوم",
       "noCap": "بدون حد",
       "capHintPercent": "الحد الأقصى إلزامي مع النسبة: وهو المبلغ الذي يُحجز من محفظة التاجر قبل تحديد القيمة الفعلية.",
-      "capHintPerUnit": "الحد الأقصى اختياري مع المبلغ الثابت.",
+      "capHintPerUnit": "الحد الأقصى اختياري مع المبلغ الثابت، وإن حُدِّد فيجب ألا يقل عن المبلغ لكل عملية.",
       "replacesNote": "يوجد سعر فعّال لهذه الباقة. عند الحفظ سيُغلق ويُنشأ سعر جديد بدلًا منه، ولن تتأثر العمليات التي احتُسبت سابقًا.",
       "errors": {
         "unitPrice": "سعر العملية يجب أن يكون أكبر من صفر",
         "percentMax": "لا يمكن أن تتجاوز النسبة 100%",
-        "cap": "الحد الأقصى يجب أن يكون أكبر من صفر"
+        "cap": "الحد الأقصى يجب أن يكون أكبر من صفر",
+        "capBelowPrice": "يجب ألا يقل الحد الأقصى للرسوم عن المبلغ لكل عملية"
       }
     },
     "billingFields": {
@@ -6180,6 +6265,7 @@
         "SUBSCRIPTION_PRICING_USAGE_PRICE_REQUIRED": "أدخل سعر العملية (أكبر من صفر).",
         "SUBSCRIPTION_PRICING_INVALID_USAGE_CAP": "الحد الأقصى للرسوم لا يمكن أن يكون سالبًا.",
         "SUBSCRIPTION_PRICING_USAGE_CAP_REQUIRED": "النسبة من القيمة تتطلب حدًا أقصى للرسوم أكبر من صفر.",
+        "SUBSCRIPTION_PRICING_USAGE_CAP_BELOW_PRICE": "يجب ألا يقل الحد الأقصى للرسوم عن المبلغ لكل عملية.",
         "SUBSCRIPTION_PRICING_NOT_TRANSACTION_STYLE": "سعر العملية متاح للخدمات المحتسبة لكل عملية فقط.",
         "SUBSCRIPTION_PRICING_PACK_SIZE_REQUIRED": "أدخل عدد الرسائل في الباقة.",
         "SUBSCRIPTION_PRICING_PACK_NO_USAGE": "باقة الرسائل لا تقبل سعرًا لكل عملية.",

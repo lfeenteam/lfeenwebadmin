@@ -134,7 +134,7 @@ $graphite: linear-gradient(135deg, #5a5853 0%, #34332f 45%, #1a1a19 100%);
     &::before { content: ''; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--c); }
     &:hover:not(:disabled) { background: rgba(255, 255, 255, 0.08); }
     &:disabled { cursor: default; }
-    &:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+    &:focus-visible { outline: 2px solid #fff !important; outline-offset: 2px; }
     &[aria-checked='true'] { background: #fff; color: #111110; &::before { animation: ssx-pulse 1.8s ease-out infinite; } }
 
     &.is-active { --c: #22c55e; }
@@ -420,7 +420,7 @@ $graphite: linear-gradient(135deg, #5a5853 0%, #34332f 45%, #1a1a19 100%);
 
     &:hover, &.is-current { background: var(--d3-ink-50); }
     &.is-current { color: var(--d3-ink-900); font-weight: 900; }
-    &:focus-visible { outline: 2px solid var(--d3-ink-900); outline-offset: -2px; }
+    &:focus-visible { outline: 2px solid var(--d3-ink-900); outline-offset: -2px !important; }
 
     > i {
       display: inline-flex;
