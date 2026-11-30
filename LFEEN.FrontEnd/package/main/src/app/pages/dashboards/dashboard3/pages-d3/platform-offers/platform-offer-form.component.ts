@@ -49,6 +49,8 @@ import {
   exclusionRowValidator,
   happyHourWindow,
   isOfferId,
+  normalizeOfferCode,
+  notBlankValidator,
   offerCodeValidator,
   offerFormValidator,
   timeValidator,
@@ -129,8 +131,8 @@ export class PlatformOfferFormComponent implements OnInit {
   days = OFFER_DAYS;
   form = this.fb.group(
     {
-      internalNameAr: ['', [Validators.required, Validators.maxLength(OFFER_LIMITS.nameMax)]],
-      internalNameEn: ['', [Validators.required, Validators.maxLength(OFFER_LIMITS.nameMax)]],
+      internalNameAr: ['', [Validators.required, notBlankValidator, Validators.maxLength(OFFER_LIMITS.nameMax)]],
+      internalNameEn: ['', [Validators.required, notBlankValidator, Validators.maxLength(OFFER_LIMITS.nameMax)]],
       externalNameAr: ['', Validators.maxLength(OFFER_LIMITS.nameMax)],
       externalNameEn: ['', Validators.maxLength(OFFER_LIMITS.nameMax)],
       descriptionAr: ['', Validators.maxLength(OFFER_LIMITS.descriptionMax)],
@@ -681,11 +683,39 @@ export class PlatformOfferFormComponent implements OnInit {
   listLink() {
     return ['/', this.lang(), 'd3', 'platform-offers'];
   }
-  codeChanged(v: string) {
-    if (this.form.value.triggerType === 'Coupon' && v.trim().length > 2) {
+  /**
+   * Shows the code upper-cased as it is typed (the API stores it that way, BUG-0900)
+   * and checks availability for the normalized code, not the raw text.
+   */
+  codeChanged(input: HTMLInputElement) {
+    const upper = input.value.toUpperCase();
+    if (upper !== input.value) {
+      const { selectionStart, selectionEnd } = input;
+      this.form.controls.code.setValue(upper);
+      input.setSelectionRange(selectionStart, selectionEnd);
+    }
+    const code = normalizeOfferCode(upper);
+    if (this.form.value.triggerType === 'Coupon' && code.length > 2) {
       this.codeState.set('checking');
-      this.code$.next(v.trim());
+      this.code$.next(code);
     } else this.codeState.set('idle');
+  }
+
+  /** The form value with text trimmed and the coupon code normalized, as it is sent. */
+  private cleanValue(): OfferFormValue {
+    const trim = (o: Record<string, unknown>) =>
+      Object.fromEntries(
+        Object.entries(o).map(([k, v]) => [k, typeof v === 'string' ? v.trim() : v]),
+      );
+    const raw = this.form.getRawValue() as Record<string, unknown>;
+    const rows = (k: string) => (raw[k] as Record<string, unknown>[]).map(trim);
+    return {
+      ...trim(raw),
+      code: normalizeOfferCode(raw['code']),
+      exclusionPeriods: rows('exclusionPeriods'),
+      customMessages: rows('customMessages'),
+      offerTerms: rows('offerTerms'),
+    } as unknown as OfferFormValue;
   }
   exclusion(v: any = {}) {
     return this.fb.group(
@@ -702,15 +732,15 @@ export class PlatformOfferFormComponent implements OnInit {
     return this.fb.group({
       id: [v.id],
       type: [v.type || 'None', Validators.required],
-      messageAr: [v.messageAr || '', Validators.required],
-      messageEn: [v.messageEn || '', Validators.required],
+      messageAr: [v.messageAr || '', [Validators.required, notBlankValidator]],
+      messageEn: [v.messageEn || '', [Validators.required, notBlankValidator]],
     });
   }
   term(v: any = {}) {
     return this.fb.group({
       id: [v.id],
-      termAr: [v.termAr || '', Validators.required],
-      termEn: [v.termEn || '', Validators.required],
+      termAr: [v.termAr || '', [Validators.required, notBlankValidator]],
+      termEn: [v.termEn || '', [Validators.required, notBlankValidator]],
       order: [
         v.order ?? this.terms.length + 1,
         [
@@ -863,7 +893,7 @@ export class PlatformOfferFormComponent implements OnInit {
     this.saving.set(true);
     // The offer the admin is saving, kept even if the URL moves on while the request runs.
     const id = this.id;
-    const value = this.form.getRawValue() as unknown as OfferFormValue;
+    const value = this.cleanValue();
     const onDone = (newId?: number) => {
       this.toast.success(this.tr.instant('d3.platformOffers.saved'));
       // BUG-2601: the button stays locked on "Saving…" until the page is left — enabling it

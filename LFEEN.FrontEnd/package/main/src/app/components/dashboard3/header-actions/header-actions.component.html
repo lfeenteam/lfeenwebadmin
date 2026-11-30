@@ -1,10 +1,10 @@
 <div class="d3-actions">
   <button class="d3-icon-btn d3-notification-btn d3-mh" type="button"
           [matMenuTriggerFor]="notifMenu" (menuOpened)="onNotificationsOpened()"
-          [attr.aria-label]="('d3.sidebar.notifications' | translate) + (notificationsStore.unreadCount() ? ' (' + unreadBadge() + ')' : '')">
+          [attr.aria-label]="('d3.sidebar.notifications' | translate) + (notificationsStore.unreadCount() ? ' (' + (notificationsStore.unreadCount() > 99 ? ('d3.notifications.unreadOverflow' | translate) : notificationsStore.unreadCount()) + ')' : '')">
     <app-d3-icon name="bell"></app-d3-icon>
     @if (notificationsStore.unreadCount() > 0) {
-      <span class="d3-notification-badge" aria-hidden="true">{{ unreadBadge() }}</span>
+      <span class="d3-notification-badge" dir="ltr" aria-hidden="true">{{ unreadBadge() }}</span>
     }
   </button>
 
@@ -35,7 +35,7 @@
       <div class="d3-notif-head-title">
         <span>{{ 'd3.sidebar.notifications' | translate }}</span>
         @if (notificationsStore.unreadCount() > 0) {
-          <span class="d3-notif-count">{{ unreadBadge() }}</span>
+          <span class="d3-notif-count" dir="ltr">{{ unreadBadge() }}</span>
         }
       </div>
       @if (notificationsStore.unreadCount() > 0) {

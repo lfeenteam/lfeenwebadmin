@@ -178,7 +178,7 @@
                               formControlName="code" [appFieldError]="fieldError('code')" fieldErrorId="po-code-err"
                               dir="ltr"
                               [attr.maxlength]="limits.codeMax"
-                              (input)="codeChanged($any($event.target).value)"
+                              (input)="codeChanged($any($event.target))"
                             />
                             @if (fieldError("code"); as msg) {
                               <small class="field-error" id="po-code-err">{{ msg }}</small>

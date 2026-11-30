@@ -1317,6 +1317,7 @@
       "userCanOptOut": "Each employee can turn it off from their profile"
     },
     "profile": {
+      "noPhone": "Not added",
       "title": "Profile",
       "subtitle": "Manage your personal information and account security preferences",
       "basicInfo": "Basic Information",
@@ -1930,6 +1931,43 @@
       }
     },
     "cancellationRefunds": {
+      "layout": {
+        "waiting": "Waiting for review",
+        "allPages": "Across all pages",
+        "owed": "Owed to guests",
+        "thisPage": "On this page",
+        "oldest": "Oldest stuck case",
+        "days": {
+          "zero": "Today",
+          "one": "{{count}} day",
+          "other": "{{count}} days"
+        },
+        "sinceCancel": "Since the booking was cancelled",
+        "pick": "Pick a refund to see its details",
+        "noGuest": "Unregistered guest",
+        "retryable": "Can be retried",
+        "ago": {
+          "zero": "Today",
+          "one": "{{count}} day ago",
+          "other": "{{count}} days ago"
+        },
+        "owedOne": "Owed to the guest for a cancelled booking",
+        "unit": "Unit",
+        "path": "Refund path",
+        "cancelled": "Booking cancelled",
+        "attempts": "Refund attempts",
+        "lastAt": "Last on {{date}}",
+        "stopped": "Stopped",
+        "owedPage": "Amounts on this page",
+        "guestListing": "Guest and property",
+        "kind": "Type",
+        "sinceCancelShort": "Since cancelled",
+        "details": "Show details",
+        "lastAttempt": "Last attempt",
+        "waitingYou": "Waiting for you",
+        "doManual": "Transfer the amount to the guest yourself, then click “Resolved manually”.",
+        "doRetry": "“Retry” puts the refund back in the queue to run automatically."
+      },
       "title": "Stalled Cancellation Refunds",
       "currencySar": "SAR",
       "intro": "Guest refunds for cancelled bookings that stopped for review: either the automatic refund failed after several attempts, or it needs a manual refund (cash or bank transfer with no payment gateway). “Retry” puts the refund back in the queue.",
@@ -5219,7 +5257,7 @@
         "requestDate": "Request Date",
         "joinDate": "Join Date",
         "propertyCount": "Number of Properties",
-        "propertiesUnit": "Properties",
+        "propertiesCount": { "one": "{{count}} Property", "other": "{{count}} Properties" },
         "statusActive": "Active",
         "statusUnderReview": "Under Review",
         "statusPending": "Pending Review",
@@ -5465,7 +5503,7 @@
             "all": "All platforms"
           },
           "noData": "No data for this period",
-          "bucketNote": "Each chart point covers {{minutes}} minutes",
+          "bucketNote": { "one": "Each chart point covers {{count}} minute", "other": "Each chart point covers {{count}} minutes" },
           "status": {
             "Healthy": "Healthy",
             "Degraded": "Degraded",
@@ -7471,6 +7509,7 @@
     },
     "notifications": {
       "pageTitle": "Notifications & Alerts",
+      "unreadOverflow": "99+",
       "empty": "No notifications",
       "loadMore": "Show older notifications",
       "markAllRead": "Mark all as read",

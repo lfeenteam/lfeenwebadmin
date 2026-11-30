@@ -1,5 +1,6 @@
 import { Component, EventEmitter, HostListener, Input, OnChanges, OnDestroy, Output, SimpleChanges, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { A11yModule } from '@angular/cdk/a11y';
 import { TablerIconsModule } from 'angular-tabler-icons';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { formatApiDateLocal } from 'src/app/utils/date-format.util';
@@ -13,7 +14,7 @@ import { appLocale } from 'src/app/utils/locale-format.util';
 @Component({
   selector: 'app-request-detail-drawer',
   standalone: true,
-  imports: [CommonModule, TablerIconsModule, TranslateModule],
+  imports: [CommonModule, A11yModule, TablerIconsModule, TranslateModule],
   templateUrl: './request-detail-drawer.component.html',
   styleUrl: './request-detail-drawer.component.scss'
 })

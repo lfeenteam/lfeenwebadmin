@@ -20,7 +20,7 @@ import type { TwoFactorPasswordAction } from './two-factor-password-dialog.compo
   standalone: true,
   imports: [CommonModule, MaterialModule, TablerIconsModule, TranslateModule],
   templateUrl: './two-factor-settings.component.html',
-  styleUrls: ['../../profile.component.scss', './two-factor-settings.component.scss'],
+  styleUrls: ['../../profile.component.scss', '../../profile-layout.scss', './two-factor-settings.component.scss'],
 })
 export class TwoFactorSettingsComponent implements OnInit {
   private api = inject(TwoFactorService);

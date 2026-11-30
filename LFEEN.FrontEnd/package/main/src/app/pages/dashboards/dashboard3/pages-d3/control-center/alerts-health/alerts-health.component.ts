@@ -10,6 +10,7 @@ import { ToastrService } from 'ngx-toastr';
 import { Subject, Subscription, debounceTime, filter } from 'rxjs';
 import { DashboardEmptyComponent } from 'src/app/components/dashboard3/dashboard-empty/dashboard-empty.component';
 import { DashboardLoadingComponent } from 'src/app/components/dashboard3/dashboard-loading/dashboard-loading.component';
+import { AppPluralPipe } from 'src/app/pipes/app-plural.pipe';
 import { formatLocalizedNumber } from 'src/app/utils/pagination.util';
 import { LoginService } from '../../../services/login/login.service';
 import { OfferConfirmDialogComponent, OfferConfirmDialogData } from '../../platform-offers/components/offer-confirm-dialog/offer-confirm-dialog.component';
@@ -42,7 +43,7 @@ interface HealthCard {
 @Component({
   selector: 'app-control-center-alerts',
   standalone: true,
-  imports: [CommonModule, FormsModule, MaterialModule, TablerIconsModule, TranslateModule, DashboardEmptyComponent, DashboardLoadingComponent, AlertDetailsDrawerComponent, HealthSettingsComponent],
+  imports: [CommonModule, FormsModule, MaterialModule, TablerIconsModule, TranslateModule, AppPluralPipe, DashboardEmptyComponent, DashboardLoadingComponent, AlertDetailsDrawerComponent, HealthSettingsComponent],
   templateUrl: './alerts-health.component.html',
   styleUrl: './alerts-health.component.scss'
 })

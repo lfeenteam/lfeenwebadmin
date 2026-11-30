@@ -131,9 +131,10 @@ export class AccountService {
 
   private formatDate(dateStr: string, lang: string): string {
     const d = new Date(dateStr);
+    // Short month so the year fits the card's narrow date cell (BUG-3057): "Nov 26, 2026"
     return d.toLocaleDateString(appLocale(lang), {
       day: 'numeric',
-      month: 'long',
+      month: 'short',
       year: 'numeric'
     });
   }

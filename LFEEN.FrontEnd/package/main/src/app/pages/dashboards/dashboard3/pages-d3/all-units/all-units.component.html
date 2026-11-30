@@ -39,7 +39,7 @@
           @for (p of summary.parts; track p.labelKey; let i = $index) {
             @if (p.count > 0) {
               <span [style.flex-grow]="p.count" [style.background]="p.color" [style.--d]="i" [class.is-on]="focusedPart === i"
-                [title]="(p.labelKey | translate) + ': ' + p.count"></span>
+                [title]="(p.labelKey | translate) + ': ' + formatNumber(p.count)"></span>
             }
           }
         </div>
@@ -47,13 +47,13 @@
       <div class="ab-parts">
         @for (p of summary?.parts ?? []; track p.labelKey; let i = $index) {
           <div class="ab-part" [class.is-zero]="p.count === 0" (mouseenter)="focusedPart = i" (mouseleave)="focusedPart = null">
-            <small><i [style.background]="p.color" [class.is-light]="p.color === '#E8E8E4'"></i>{{ p.labelKey | translate }}</small>
+            <small><i [style.background]="p.color" [class.is-light]="p.color === '#E8E8E4'"></i><span [title]="p.labelKey | translate">{{ p.labelKey | translate }}</span></small>
             <b [appCountUp]="p.count"></b>
             <em>{{ share(p.count) }}%</em>
           </div>
         } @empty {
           @for (m of metrics; track m.titleKey) {
-            <div class="ab-part is-zero"><small>{{ m.titleKey | translate }}</small><b>{{ m.value }}</b></div>
+            <div class="ab-part is-zero"><small><span [title]="m.titleKey | translate">{{ m.titleKey | translate }}</span></small><b>{{ m.value }}</b></div>
           }
         }
       </div>

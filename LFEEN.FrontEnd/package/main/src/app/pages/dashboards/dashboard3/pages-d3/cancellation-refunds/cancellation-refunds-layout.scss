@@ -1,0 +1,269 @@
+// Stuck cancellation refunds redesign (crx-*): a summary strip, then a dense work queue — one line
+// per refund with its actions in the row, and the details (reason, path) opening under the row.
+
+$ease: cubic-bezier(0.22, 1, 0.36, 1);
+$cols: 28px minmax(140px, 1.05fr) minmax(170px, 1.4fr) 160px 92px 110px minmax(200px, auto);
+
+@keyframes crx-rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+@keyframes crx-open { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+
+:host i-tabler[class*='icon-'] { display: inline-flex; align-items: center; justify-content: center; line-height: 1 !important; }
+
+.cr > * { animation: crx-rise 0.5s $ease both; }
+.cr > :nth-child(2) { animation-delay: 50ms; }
+.cr > :nth-child(3) { animation-delay: 100ms; }
+
+// ── Header ──
+.cr-head { align-items: flex-end; }
+.cr-head-icon { border: 1px solid var(--d3-ink-200); background: var(--d3-ink-0); color: var(--d3-ink-900); }
+.cr-title { font-size: 22px; font-weight: 900; }
+.cr-count { background: var(--d3-amber-50); color: var(--d3-amber-700); }
+
+// ── Summary strip ──
+.crx-sum {
+  display: flex;
+  flex-wrap: wrap;
+  overflow: hidden;
+  border: 1px solid var(--d3-ink-200);
+  border-radius: 16px;
+  background: var(--d3-ink-0);
+
+  > div {
+    display: flex;
+    flex: 1 1 200px;
+    align-items: baseline;
+    gap: 10px;
+    padding: 12px 16px;
+    border-inline-start: 1px solid var(--d3-ink-100);
+
+    &:first-child { border-inline-start: 0; }
+  }
+
+  span { font-size: 12.5px; font-weight: 600; color: var(--d3-ink-500); }
+  strong { font-size: 18px; font-weight: 900; color: var(--d3-ink-900); font-variant-numeric: tabular-nums; }
+  strong.cr-amount { font-size: 18px; }
+  .is-warn strong { color: var(--d3-red-600); }
+}
+
+.crx-empty { border: 1px solid var(--d3-ink-200); border-radius: 20px; background: var(--d3-ink-0); }
+
+// ── Queue ──
+.crx-list {
+  overflow: hidden;
+  border: 1px solid var(--d3-ink-200);
+  border-radius: 18px;
+  background: var(--d3-ink-0);
+  transition: opacity 0.2s;
+
+  &.is-refreshing { opacity: 0.6; pointer-events: none; }
+}
+
+.crx-lh, .crx-r.cr-row {
+  display: grid;
+  grid-template-columns: $cols;
+  align-items: center;
+  gap: 12px;
+  padding: 0 14px;
+}
+
+.crx-lh {
+  height: 40px;
+  border-bottom: 1px solid var(--d3-ink-200);
+  background: var(--d3-ink-50);
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--d3-ink-500);
+}
+
+.crx-end { text-align: end; }
+
+// The row keeps .cr-row so "opened from a settlement" still scrolls to it.
+.crx-r.cr-row {
+  min-height: 58px;
+  padding-block: 8px;
+  border: 0 !important;
+  border-bottom: 1px solid var(--d3-ink-100) !important;
+  border-radius: 0;
+  background: transparent;
+  font-size: 13px;
+  transition: background 0.15s;
+
+  &:hover { background: color-mix(in srgb, var(--d3-ink-50) 60%, var(--d3-ink-0)); }
+  &.is-focused { background: var(--d3-amber-50); }
+}
+
+.crx-item:last-of-type .crx-r.cr-row { border-bottom: 0 !important; }
+.crx-item.is-open .crx-r.cr-row { border-bottom-color: transparent !important; background: var(--d3-ink-50); }
+
+.crx-tg {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--d3-ink-500);
+  cursor: pointer;
+  transition: transform 0.25s $ease, border-color 0.2s, background 0.2s;
+
+  &:hover { border-color: var(--d3-ink-200); background: var(--d3-ink-0); }
+  &:focus-visible { outline: 2px solid var(--d3-ink-900); outline-offset: 1px; }
+}
+.crx-item.is-open .crx-tg { transform: rotate(180deg); }
+
+.crx-ref, .crx-who {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+
+  strong { overflow: hidden; font-size: 13px; font-weight: 800; color: var(--d3-ink-900); text-overflow: ellipsis; white-space: nowrap; }
+  small { overflow: hidden; font-size: 11.5px; font-weight: 500; color: var(--d3-ink-500); text-overflow: ellipsis; white-space: nowrap; }
+}
+
+.crx-ref strong { letter-spacing: 0.02em; font-variant-numeric: tabular-nums; text-align: start; }
+.crx-who strong { font-weight: 700; }
+
+.crx-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 22px;
+  padding: 0 8px;
+  border: 1px solid var(--d3-ink-200);
+  border-radius: 999px;
+  color: var(--d3-ink-700);
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+
+  &.is-manual { border-color: transparent; background: var(--d3-amber-50); color: var(--d3-amber-700); cursor: help; }
+  &.is-queued { border-color: transparent; background: var(--d3-ink-100); color: var(--d3-ink-700); }
+}
+
+.crx-age {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--d3-ink-600);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+
+  &.is-old { color: var(--d3-red-600); }
+}
+
+.crx-amount.cr-amount { justify-content: flex-end; font-size: 14px; }
+
+.crx-acts { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
+
+.crx-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 12px;
+  border: 1px solid var(--d3-ink-200);
+  border-radius: 9px;
+  background: var(--d3-ink-0);
+  color: var(--d3-ink-900);
+  font-size: 12.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: border-color 0.2s, opacity 0.2s;
+
+  &:not(:disabled):hover { border-color: var(--d3-ink-400); }
+  &:focus-visible { outline: 2px solid var(--d3-ink-900); outline-offset: 2px; }
+  &:disabled { opacity: 0.5; cursor: not-allowed; }
+  &.is-primary { border-color: var(--d3-ink-900); background: var(--d3-ink-900); color: var(--d3-ink-0); }
+}
+
+// ── Details under the row ──
+.crx-det {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+  gap: 12px;
+  padding: 4px 14px 16px;
+  padding-inline-start: 54px;
+  border-bottom: 1px solid var(--d3-ink-100);
+  background: var(--d3-ink-50);
+  animation: crx-open 0.25s $ease;
+
+  @media (max-width: 900px) { grid-template-columns: minmax(0, 1fr); padding-inline-start: 14px; }
+}
+
+.crx-why, .crx-path {
+  padding: 12px 14px;
+  border: 1px solid var(--d3-ink-100);
+  border-radius: 12px;
+  background: var(--d3-ink-0);
+}
+
+.crx-why {
+  strong { display: block; font-size: 13px; font-weight: 800; color: var(--d3-ink-900); }
+  p { margin: 2px 0 0; font-size: 13px; line-height: 1.8; color: var(--d3-ink-700); }
+  &.is-manual { border-color: color-mix(in srgb, var(--d3-amber-500) 25%, transparent); }
+  &__hint { font-size: 12px !important; color: var(--d3-ink-500) !important; }
+  .cr-tech-toggle { margin-top: 6px; }
+  .cr-tech-details { display: block; margin-top: 8px; border-radius: 10px; }
+}
+
+.crx-path {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  list-style: none;
+
+  li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; font-size: 12.5px; color: var(--d3-ink-900); }
+  span { font-weight: 700; }
+  small { color: var(--d3-ink-500); }
+
+  i {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: var(--d3-ink-900);
+    color: var(--d3-ink-0);
+    font-size: 10.5px;
+    font-style: normal;
+    font-weight: 800;
+  }
+
+  li.is-stop i { background: var(--d3-red-50); color: var(--d3-red-600); }
+}
+
+// ── Pager ──
+.crx-pager { border-top: 1px solid var(--d3-ink-200); }
+.cr-page-btn.active { background: var(--d3-ink-900); border-color: var(--d3-ink-900); color: var(--d3-ink-0); }
+
+// ── Narrow: each line becomes a small card ──
+@media (max-width: 1050px) {
+  .crx-lh { display: none; }
+
+  .crx-r.cr-row {
+    grid-template-columns: 28px minmax(0, 1fr) auto;
+    grid-template-areas: 'tg ref amt' 'tg who who' 'tg kind age' 'tg acts acts';
+    gap: 6px 10px;
+    padding: 12px 14px;
+
+    > .crx-tg { grid-area: tg; align-self: start; }
+    > .crx-ref { grid-area: ref; }
+    > .crx-who { grid-area: who; }
+    > .crx-kind { grid-area: kind; }
+    > .crx-age { grid-area: age; text-align: end; }
+    > .crx-amount { grid-area: amt; }
+    > .crx-acts { grid-area: acts; justify-content: stretch; .crx-btn { flex: 1; } }
+    > .crx-acts:empty { display: none; }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cr > *, .crx-det { animation: none !important; }
+  .crx-tg { transition: none; }
+}

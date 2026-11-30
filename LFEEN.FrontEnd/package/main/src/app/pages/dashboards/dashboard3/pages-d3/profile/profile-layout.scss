@@ -1,0 +1,203 @@
+// Profile redesign (pf-*): the person's card (initials, role, details) beside the settings cards.
+// Also used by the two-step card (two-factor-settings), so its card and rows match the page.
+
+$ease: cubic-bezier(0.22, 1, 0.36, 1);
+$graphite: linear-gradient(135deg, #5a5853 0%, #34332f 45%, #1a1a19 100%);
+
+@keyframes pf-rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+
+:host i-tabler[class*='icon-'] { display: inline-flex; align-items: center; justify-content: center; line-height: 1 !important; }
+
+.pf-head { margin-bottom: 18px; }
+
+// One column: the person as a header card on top, the settings under it at full width.
+.pf-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+
+  > * { min-width: 0; animation: pf-rise 0.55s $ease both; }
+  > :nth-child(2) { animation-delay: 80ms; }
+}
+
+// ── The person: a header card ──
+.pf-me {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid var(--d3-ink-200);
+  border-radius: 22px;
+  background: var(--d3-ink-0);
+
+  &__body {
+    position: relative;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas: 'av name role' 'kv kv kv';
+    align-items: end;
+    gap: 14px 18px;
+    margin-top: -40px;
+    padding: 0 22px 18px;
+
+    @media (max-width: 640px) {
+      grid-template-columns: auto minmax(0, 1fr);
+      grid-template-areas: 'av name' 'role role' 'kv kv';
+      align-items: center;
+    }
+  }
+
+  .pf-av { grid-area: av; }
+
+  &__name {
+    grid-area: name;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    padding-bottom: 6px;
+
+    h3 { margin: 0; font-size: 20px; font-weight: 900; color: var(--d3-ink-900); word-break: break-word; }
+  }
+
+  &__email { margin-top: 2px; font-size: 13px; color: var(--d3-ink-500); word-break: break-all; text-align: start; }
+
+  .pf-role { grid-area: role; justify-self: end; margin-bottom: 8px; @media (max-width: 640px) { justify-self: start; margin: 0; } }
+}
+
+.pf-cover {
+  height: 76px;
+  background:
+    radial-gradient(160px 90px at 85% 0%, rgba(255, 255, 255, 0.55), transparent 70%),
+    linear-gradient(135deg, #e9e6df, #d9d5cc 60%, #cfcac0);
+}
+
+.pf-av {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 84px;
+  height: 84px;
+  border-radius: 50%;
+  background: $graphite;
+  color: #fff;
+  font-size: 28px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  box-shadow: 0 0 0 5px var(--d3-ink-0), 0 10px 22px -12px rgba(0, 0, 0, 0.5);
+}
+
+.pf-role {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 12px;
+  border-radius: 999px;
+  background: var(--d3-ink-100);
+  color: var(--d3-ink-700);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+// Details as four tiles across the card.
+.pf-kv {
+  grid-area: kv;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin: 0;
+
+  @media (max-width: 900px) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  @media (max-width: 480px) { grid-template-columns: minmax(0, 1fr); }
+
+  > div {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 0;
+    padding: 11px 14px;
+    border-radius: 14px;
+    background: var(--d3-ink-50);
+  }
+
+  dt { font-size: 12px; color: var(--d3-ink-500); }
+  dd { min-width: 0; margin: 0; overflow: hidden; font-size: 13.5px; font-weight: 700; color: var(--d3-ink-900); text-overflow: ellipsis; white-space: nowrap; text-align: start; }
+}
+
+.pf-muted { color: var(--d3-ink-500) !important; font-weight: 500 !important; }
+
+// ── Settings cards ──
+.pf-side { display: flex; flex-direction: column; gap: 16px; min-width: 0; > * { min-width: 0; } }
+:host ::ng-deep app-two-factor-settings { display: block; min-width: 0; }
+.tf-row-info { min-width: 0 !important; }
+.pf-side .profile-card, .pf-side app-two-factor-settings ::ng-deep .profile-card { margin-bottom: 0; }
+
+.profile-card {
+  padding: 18px;
+  border-color: var(--d3-ink-200);
+  border-radius: 20px;
+}
+
+.card-head { padding-bottom: 14px; margin-bottom: 14px; border-bottom-color: var(--d3-ink-100); }
+.card-head-title h3, .security-title { font-size: 15px; font-weight: 800; }
+
+.card-icon-box {
+  width: 38px;
+  height: 38px;
+  border-radius: 11px;
+  background: var(--d3-ink-100);
+  color: var(--d3-ink-700);
+}
+
+.change-pass-btn {
+  border-radius: 10px !important;
+  transition: border-color 0.2s, transform 0.2s $ease !important;
+  &:hover { transform: translateY(-1px); }
+}
+
+// Notifications: one line each, quiet separators.
+.notif-row { padding-block: 13px; }
+
+// Two-step methods: side by side as small cards (the recovery row takes the full width).
+.tf-rows {
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+
+  @media (max-width: 600px) { grid-template-columns: minmax(0, 1fr); }
+}
+
+.tf-row {
+  display: grid !important;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: 10px 12px;
+  padding: 14px !important;
+  border: 1px solid var(--d3-ink-200) !important;
+  border-radius: 16px;
+  transition: border-color 0.2s;
+
+  &:hover { border-color: var(--d3-ink-400) !important; }
+  &:nth-child(3) { grid-column: 1 / -1; }
+
+  > .change-pass-btn, > .tf-state-on { grid-column: 1 / -1; justify-self: stretch; justify-content: center; }
+}
+
+.tf-row-icon { border-radius: 10px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .pf-grid > * { animation: none !important; }
+}
+
+// The card is a plain block at full width; its text starts at the line start (nothing centred).
+.pf-me { display: block; width: 100%; max-width: none; margin: 0; text-align: start; }
+.pf-me__body { text-align: start; }
+.pf-me__name { align-items: flex-start; h3, .pf-me__email { text-align: start; } }
+.pf-grid { width: 100%; align-items: stretch; }
+
+// Only the avatar rises over the cover; the name and email sit fully on the white part beside it.
+.pf-me__body { margin-top: 0; padding-top: 14px; align-items: center; }
+.pf-me .pf-av { align-self: start; margin-top: -56px; }
+.pf-me__name { padding-bottom: 0; }
+.pf-me .pf-role { margin-bottom: 0; align-self: center; }
+@media (max-width: 640px) { .pf-me .pf-av { width: 72px; height: 72px; font-size: 24px; margin-top: -48px; } }

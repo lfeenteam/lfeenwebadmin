@@ -20,7 +20,7 @@ import { TwoFactorSettingsComponent } from './components/two-factor/two-factor-s
   standalone: true,
   imports: [CommonModule, FormsModule, TablerIconsModule, TranslateModule, MaterialModule, TwoFactorSettingsComponent],
   templateUrl: './profile.component.html',
-  styleUrl: './profile.component.scss'
+  styleUrls: ['./profile.component.scss', './profile-layout.scss']
 })
 export class ProfileComponent implements OnInit {
   private translate = inject(TranslateService);
@@ -49,6 +49,22 @@ export class ProfileComponent implements OnInit {
 
   get currentDir(): 'rtl' | 'ltr' {
     return this.translate.currentLang === 'en' ? 'ltr' : 'rtl';
+  }
+
+  /** Admins have no photo: two initials of the name ("Super Admin" → "SA"). */
+  get initials(): string {
+    const name: string = this.loginService.getUser()?.fullName || this.loginService.getUser()?.email || '';
+    const words = name.trim().split(/\s+/).filter(Boolean);
+    return words.slice(0, 2).map(w => w.charAt(0)).join('').toUpperCase() || '?';
+  }
+
+  /** The signed-in roles, as the header shows them. */
+  get roleLabel(): string | null {
+    const roles = this.loginService.getUser()?.roles;
+    const list = (Array.isArray(roles) ? roles : roles ? [roles] : [])
+      .map((r: any) => (typeof r === 'string' ? r : r?.name ?? r?.roleName ?? ''))
+      .filter(Boolean);
+    return list.length ? list.join(' · ') : null;
   }
 
   get interfaceLanguage(): string {

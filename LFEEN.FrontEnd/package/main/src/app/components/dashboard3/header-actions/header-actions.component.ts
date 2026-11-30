@@ -85,7 +85,8 @@ export class HeaderActionsComponent {
 
   unreadBadge(): string {
     const n = this.notificationsStore.unreadCount();
-    return n > 99 ? '+99' : String(n);
+    // Rendered inside dir="ltr" so "99+" reads the same in RTL and LTR.
+    return n > 99 ? '99+' : String(n);
   }
 
   // ── Notifications dropdown ──

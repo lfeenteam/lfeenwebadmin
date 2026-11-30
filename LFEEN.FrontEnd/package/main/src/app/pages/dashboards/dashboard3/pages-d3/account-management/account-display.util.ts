@@ -1,5 +1,6 @@
 import { TranslateService } from '@ngx-translate/core';
 import { Account } from '../../interfaces/account.model';
+import { translatePlural } from 'src/app/pipes/app-plural.pipe';
 
 /**
  * How an account reads on the page — shared by the card, the table and the side summary so all
@@ -75,7 +76,8 @@ export function accountIdValue(account: Account): string {
 
 export function accountPropertiesValue(account: Account, translate: TranslateService): string {
   if (isPending(account) || account?.propertyCount == null) return '—';
-  return `${account.propertyCount} ${translate.instant('d3.accountManagement.card.propertiesUnit')}`;
+  // Plural forms by count: "1 Property", "مبنيان", "5 مبانٍ" (BUG-3057)
+  return translatePlural(translate, 'd3.accountManagement.card.propertiesCount', account.propertyCount);
 }
 
 export function accountInitials(account: Account): string {

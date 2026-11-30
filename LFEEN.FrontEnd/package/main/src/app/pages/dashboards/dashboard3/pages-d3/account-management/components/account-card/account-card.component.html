@@ -16,15 +16,18 @@
   <div class="ac-meta">
     <div>
       <span class="ac-meta-label">{{ idFieldLabel }}</span>
-      <span class="ac-meta-value ac-mono" [class.is-empty]="idValue === '—'" dir="ltr">{{ idValue }}</span>
+      <span class="ac-meta-value ac-mono" [class.is-empty]="idValue === '—'" dir="ltr"
+        [attr.title]="idValue !== '—' ? idValue : null">{{ idValue }}</span>
     </div>
     <div>
       <span class="ac-meta-label">{{ 'd3.accountManagement.card.requestDate' | translate }}</span>
-      <span class="ac-meta-value" [class.is-empty]="!account.joinDate">{{ account.joinDate || '—' }}</span>
+      <span class="ac-meta-value" [class.is-empty]="!account.joinDate"
+        [attr.title]="account.joinDate || null">{{ account.joinDate || '—' }}</span>
     </div>
     <div>
       <span class="ac-meta-label">{{ 'd3.accountManagement.card.propertyCount' | translate }}</span>
-      <span class="ac-meta-value" [class.is-empty]="propertiesValue === '—'">{{ propertiesValue }}</span>
+      <span class="ac-meta-value" [class.is-empty]="propertiesValue === '—'"
+        [attr.title]="propertiesValue !== '—' ? propertiesValue : null">{{ propertiesValue }}</span>
     </div>
   </div>
 

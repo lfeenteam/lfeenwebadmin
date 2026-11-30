@@ -1,10 +1,11 @@
 @if (order) {
   <div class="drawer-backdrop" (click)="close()"></div>
-  <aside class="request-drawer" [dir]="currentDir" role="dialog" aria-modal="true">
+  <aside class="request-drawer" [dir]="currentDir" role="dialog" aria-modal="true" aria-labelledby="request-detail-title"
+    cdkTrapFocus [cdkTrapFocusAutoCapture]="true">
 
     <header class="drawer-header">
-      <h2 class="drawer-title">{{ 'd3.subscriptionRequests.detail.title' | translate }}</h2>
-      <button type="button" class="drawer-close-btn" (click)="close()">
+      <h2 id="request-detail-title" class="drawer-title">{{ 'd3.subscriptionRequests.detail.title' | translate }}</h2>
+      <button type="button" class="drawer-close-btn" cdkFocusInitial (click)="close()">
         <i-tabler name="x" class="icon-16"></i-tabler>
         <span>{{ 'd3.subscriptionRequests.detail.close' | translate }}</span>
       </button>

@@ -176,6 +176,8 @@ export class AllBuildsComponent implements OnInit, AfterViewInit, OnDestroy {
   summary: { total: number; parts: { labelKey: string; count: number; color: string }[] } | null = null;
   /** Part hovered in the breakdown — its bar segment stays lit, the rest dim. */
   focusedPart: number | null = null;
+  /** Thousands grouping for template strings (bar tooltips). */
+  readonly formatNumber = formatNumber;
 
   share(count: number): number {
     return this.summary?.total ? Math.round((count / this.summary.total) * 100) : 0;

@@ -81,7 +81,7 @@
                 <p class="ah-muted">{{ 'd3.controlCenter.alerts.health.noData' | translate }}</p>
               }
               @if (card.view.bucketMinutes && card.view.entries.length) {
-                <p class="ah-bucket-note">{{ 'd3.controlCenter.alerts.health.bucketNote' | translate:{ minutes: fmt(card.view.bucketMinutes) } }}</p>
+                <p class="ah-bucket-note">{{ 'd3.controlCenter.alerts.health.bucketNote' | appPlural: card.view.bucketMinutes }}</p>
               }
             </div>
           }

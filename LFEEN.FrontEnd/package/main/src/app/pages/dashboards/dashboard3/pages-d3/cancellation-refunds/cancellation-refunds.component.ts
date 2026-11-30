@@ -9,7 +9,7 @@ import { ToastrService } from 'ngx-toastr';
 import { Subscription, timer } from 'rxjs';
 import { DashboardEmptyComponent } from 'src/app/components/dashboard3/dashboard-empty/dashboard-empty.component';
 import { DashboardLoadingComponent } from 'src/app/components/dashboard3/dashboard-loading/dashboard-loading.component';
-import { formatApiDateLocal } from 'src/app/utils/date-format.util';
+import { formatApiDateLocal, parseApiUtc } from 'src/app/utils/date-format.util';
 import { getVisiblePages, formatLocalizedNumber } from 'src/app/utils/pagination.util';
 import { appLocale } from 'src/app/utils/locale-format.util';
 import { MatDialog } from '@angular/material/dialog';
@@ -53,7 +53,7 @@ const FAILURE_REASON_KEYS: Record<string, string> = {
   standalone: true,
   imports: [CommonModule, TablerIconsModule, TranslateModule, MatTooltipModule, DashboardEmptyComponent, DashboardLoadingComponent, AppPluralPipe],
   templateUrl: './cancellation-refunds.component.html',
-  styleUrl: './cancellation-refunds.component.scss'
+  styleUrls: ['./cancellation-refunds.component.scss', './cancellation-refunds-layout.scss']
 })
 export class CancellationRefundsComponent implements OnInit {
   private destroyRef = inject(DestroyRef);
@@ -314,6 +314,41 @@ export class CancellationRefundsComponent implements OnInit {
   initials(name: string | null): string {
     const words = (name ?? '').trim().split(/\s+/).filter(Boolean);
     return words.slice(0, 2).map(w => w.charAt(0)).join('').toUpperCase();
+  }
+
+  // ── Work queue (display only) ─────────────────────────────
+
+  /** Rows whose details are toggled from their default (closed; open for the one opened from a settlement). */
+  private toggledIds = new Set<number>();
+
+  isOpen(row: CancellationRefund): boolean {
+    return this.toggledIds.has(row.id) !== this.isFocused(row);
+  }
+
+  toggleOpen(row: CancellationRefund): void {
+    if (this.toggledIds.has(row.id)) this.toggledIds.delete(row.id);
+    else this.toggledIds.add(row.id);
+  }
+
+  /** Whole days since the booking was cancelled. */
+  ageDays(row: CancellationRefund): number {
+    const d = parseApiUtc(row.createdAtUtc);
+    return d ? Math.max(0, Math.floor((Date.now() - d.getTime()) / 86_400_000)) : 0;
+  }
+
+  get oldestAge(): number {
+    return this.rows.reduce((max, r) => Math.max(max, this.ageDays(r)), 0);
+  }
+
+  /** Every row on this page is in riyals (so the sum can carry the riyal icon). */
+  get pageAllSar(): boolean {
+    return this.rows.every(r => this.isSar(r));
+  }
+
+  /** Sum of the amounts on this page (the API gives no total amount). */
+  get pageAmountText(): string {
+    const sum = this.rows.reduce((t, r) => t + (r.amount ?? 0), 0);
+    return sum.toLocaleString(appLocale(this.translate.currentLang), { minimumFractionDigits: 0, maximumFractionDigits: 2 });
   }
 
   isSar(row: CancellationRefund): boolean {
