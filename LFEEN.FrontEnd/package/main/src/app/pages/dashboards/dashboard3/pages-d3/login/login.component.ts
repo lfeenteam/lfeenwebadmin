@@ -20,6 +20,8 @@ import { CoreService } from '../../../../../services/core.service';
 import { extractApiErrorMessage } from '../../utils/api-error.util';
 import { ThemeToggleComponent } from '../../../../../components/dashboard3/theme-toggle/theme-toggle.component';
 import { AuthShowcaseComponent } from './auth-showcase/auth-showcase.component';
+import { TwoFactorExit, TwoFactorStepComponent } from './two-factor-step/two-factor-step.component';
+import { LoginResponse, TwoFactorChallenge, isTwoFactorChallenge } from '../../interfaces/login.model';
 
 @Component({
   selector: 'app-login',
@@ -34,6 +36,7 @@ import { AuthShowcaseComponent } from './auth-showcase/auth-showcase.component';
     TranslateModule,
     AuthShowcaseComponent,
     ThemeToggleComponent,
+    TwoFactorStepComponent,
   ],
   templateUrl: './login.component.html',
   styleUrl: './login.component.scss',
@@ -62,6 +65,10 @@ export class LoginComponent {
   };
   readonly capsLock = signal(false);
   readonly shake = signal(false);
+  /** Set when the password was right but the account asks for a 2FA code (TAS-2362). Memory only. */
+  readonly twoFactorChallenge = signal<TwoFactorChallenge | null>(null);
+  /** The challenge timed out: shown above the password form once the admin is sent back. */
+  readonly twoFactorExpired = signal(false);
   private submitted = false;
 
   get currentDir(): 'ltr' | 'rtl' {
@@ -112,6 +119,7 @@ export class LoginComponent {
   clearMessages(): void {
     this.serverErrors.set([]);
     this.sessionNotice.set(null);
+    this.twoFactorExpired.set(false);
   }
 
   changeLanguage(language: string): void {
@@ -179,23 +187,12 @@ export class LoginComponent {
       .pipe(finalize(() => this.loginService.loading.set(false)))
       .subscribe({
         next: (response) => {
-          if (rememberMe) {
-            localStorage.setItem('rememberedEmail', email);
-          } else {
-            localStorage.removeItem('rememberedEmail');
+          // Nothing is stored yet: the session starts once the code is verified.
+          if (isTwoFactorChallenge(response)) {
+            this.twoFactorChallenge.set(response);
+            return;
           }
-
-          const successMsg = this.translate.instant('d3.loginPage.form.messages.success');
-          this.toastr.success(successMsg, undefined, { timeOut: 6000, extendedTimeOut: 1500 });
-
-          this.loginService.setToken(response);
-          this.offerToSavePassword(email, password);
-
-          // Back to the page that sent the admin here, in the language chosen on this page;
-          // otherwise the first page they may open (BUG-2496 — not always the dashboard).
-          const lang = this.translate.currentLang || 'en';
-          const returnUrl = safeReturnUrl(this.route.snapshot.queryParamMap.get('returnUrl'));
-          this.router.navigateByUrl(returnUrl ? withLang(returnUrl, lang) : this.sidebarService.landingUrl(lang));
+          this.completeLogin();
         },
         error: (err) => {
           // Several field errors (e.g. password rules) → a list in the alert above the fields.
@@ -213,5 +210,40 @@ export class LoginComponent {
           this.shakeForm();
         },
       });
+  }
+
+  /** The 2FA step verified the code; LoginService has already stored the session. */
+  onTwoFactorCompleted(_response: LoginResponse): void {
+    this.twoFactorChallenge.set(null);
+    this.completeLogin();
+  }
+
+  /** Back to the password form: on request, or because the challenge expired. */
+  onTwoFactorExit(reason: TwoFactorExit): void {
+    this.twoFactorChallenge.set(null);
+    this.loginForm.controls['password'].reset('');
+    this.submitted = false;
+    this.clearMessages();
+    this.twoFactorExpired.set(reason === 'expired');
+  }
+
+  /** The session is stored (by login() or verifyTwoFactor()): remember, greet, and go in. */
+  private completeLogin(): void {
+    const { email, password, rememberMe } = this.loginForm.value;
+    if (rememberMe) {
+      localStorage.setItem('rememberedEmail', email);
+    } else {
+      localStorage.removeItem('rememberedEmail');
+    }
+
+    const successMsg = this.translate.instant('d3.loginPage.form.messages.success');
+    this.toastr.success(successMsg, undefined, { timeOut: 6000, extendedTimeOut: 1500 });
+    this.offerToSavePassword(email, password);
+
+    // Back to the page that sent the admin here, in the language chosen on this page;
+    // otherwise the first page they may open (BUG-2496 — not always the dashboard).
+    const lang = this.translate.currentLang || 'en';
+    const returnUrl = safeReturnUrl(this.route.snapshot.queryParamMap.get('returnUrl'));
+    this.router.navigateByUrl(returnUrl ? withLang(returnUrl, lang) : this.sidebarService.landingUrl(lang));
   }
 }

@@ -109,6 +109,23 @@ export class AuditDetailDrawerComponent implements OnInit {
     }));
   }
 
+  // The list row already carries these; the detail call is only a fallback for older APIs.
+  get errorCode(): string | null {
+    if (this.item.status === 'Succeeded') return null;
+    return this.item.errorCode || this.detail()?.errorCode || null;
+  }
+
+  get httpStatusCode(): number | null {
+    if (this.item.status === 'Succeeded') return null;
+    return this.item.httpStatusCode ?? this.detail()?.httpStatusCode ?? null;
+  }
+
+  /** Plain-language reason for common HTTP statuses (e.g. 404 → "Item not found"). */
+  get httpReason(): string {
+    const code = this.httpStatusCode;
+    return code ? this.translateOr(`${I18N}.httpStatuses.${code}`, '') : '';
+  }
+
   get ipAddress(): string | null {
     return formatAuditIp(this.detail()?.ipAddress ?? null);
   }

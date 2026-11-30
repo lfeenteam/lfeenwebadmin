@@ -1,0 +1,74 @@
+<div class="tf-dialog" [dir]="currentDir">
+  <div class="tf-header">
+    <div class="tf-header-info">
+      <div class="tf-header-icon">
+        <i-tabler name="mail" class="icon-20"></i-tabler>
+      </div>
+      <div>
+        <h2 class="tf-title">{{ 'd3.profile.twoFactor.emailDialog.title' | translate }}</h2>
+        <p class="tf-subtitle">{{ 'd3.profile.twoFactor.emailDialog.subtitle' | translate }}</p>
+      </div>
+    </div>
+    <button class="tf-close-btn" type="button" [disabled]="saving()" (click)="dialogRef.close()"
+      [attr.aria-label]="'d3.profile.twoFactor.close' | translate">
+      <i-tabler name="x" class="icon-18"></i-tabler>
+    </button>
+  </div>
+
+  <mat-dialog-content class="tf-content">
+    <p class="tf-step-text">
+      @if (sending() && !sent()) {
+        {{ 'd3.profile.twoFactor.emailDialog.sending' | translate }}
+      } @else if (sent()) {
+        {{ 'd3.profile.twoFactor.emailDialog.sentTo' | translate }}
+      } @else {
+        {{ 'd3.profile.twoFactor.emailDialog.notSent' | translate }}
+      }
+      @if (data.email) {
+        <bdi dir="ltr"><strong>{{ data.email }}</strong></bdi>
+      }
+    </p>
+
+    <div class="tf-field">
+      <label for="tf-email-code">{{ 'd3.profile.twoFactor.codeLabel' | translate }}</label>
+      <input
+        id="tf-email-code"
+        class="tf-input tf-input--code"
+        [class.has-error]="!!error()"
+        type="text"
+        inputmode="numeric"
+        autocomplete="one-time-code"
+        maxlength="6"
+        placeholder="000000"
+        [formControl]="code"
+        (keydown.enter)="enable()"
+        [attr.aria-invalid]="!!error()" />
+      @if (error()) {
+        <span class="tf-error" role="alert">{{ error() }}</span>
+      }
+      <span class="tf-hint">{{ 'd3.profile.twoFactor.emailDialog.hint' | translate }}</span>
+    </div>
+
+    <div class="tf-resend">
+      @if (sending()) {
+        <span>{{ 'd3.profile.twoFactor.emailDialog.sending' | translate }}</span>
+      } @else if (resendIn() > 0) {
+        <span>{{ 'd3.loginPage.twoFactor.resendIn' | translate: { seconds: resendIn() } }}</span>
+      } @else {
+        <span>{{ 'd3.profile.twoFactor.emailDialog.noCode' | translate }}</span>
+        <button type="button" (click)="sendCode()">
+          {{ (sent() ? 'd3.loginPage.twoFactor.resend' : 'd3.loginPage.twoFactor.send') | translate }}
+        </button>
+      }
+    </div>
+  </mat-dialog-content>
+
+  <mat-dialog-actions class="tf-actions">
+    <button class="tf-primary-btn" type="button" [disabled]="!codeValid || saving()" (click)="enable()">
+      {{ (saving() ? 'd3.profile.twoFactor.enabling' : 'd3.profile.twoFactor.emailDialog.submit') | translate }}
+    </button>
+    <button class="tf-cancel-btn" type="button" [disabled]="saving()" (click)="dialogRef.close()">
+      {{ 'd3.profile.twoFactor.cancel' | translate }}
+    </button>
+  </mat-dialog-actions>
+</div>

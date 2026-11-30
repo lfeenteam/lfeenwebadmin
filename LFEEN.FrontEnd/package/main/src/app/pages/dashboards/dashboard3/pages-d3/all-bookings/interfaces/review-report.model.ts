@@ -25,6 +25,20 @@ export interface ApproveReviewReportRequest {
   blockedWord: string;
 }
 
+/**
+ * One active blocklist entry — GET api/bookings/reviews/blocked-words, newest first.
+ * DELETE api/bookings/reviews/blocked-words/{id} unblocks it (soft, idempotent); an id that is
+ * already gone answers BOOKING_REVIEW_BLOCKED_WORD_NOT_FOUND (see isReviewReportGone).
+ */
+export interface BlockedWordItem {
+  id: number;
+  /** As the admin typed it — the API matches on its normalized form. */
+  word: string;
+  addedAtUtc: string;
+  /** The report it was blocked from; null for words added another way. */
+  sourceReportId: number | null;
+}
+
 /** Bookings.* permissions, lower-cased like the rest of the login permission checks. */
 export const BOOKING_REVIEW_PERMISSIONS = {
   /** GET /reviews/reports */
@@ -78,6 +92,56 @@ export function reviewReportErrorMessage(err: any): string | null {
   const first = Array.isArray(body?.errors) ? body.errors.find((e: any) => e?.message)?.message : null;
   return first || (typeof body?.message === 'string' && body.message.trim() ? body.message : null);
 }
+
+// ── Blocked word — mirrors the API's ReviewTextNormalizer / BookingReviewModerationRules ──
+// Keep these in step with the backend: the dialog must never accept a word the API rejects.
+
+/**
+ * Minimum normalized length the API accepts (BookingReviewModerationRules.MinBlockedWordLength).
+ * 3, not 2: the blocklist matches as a substring, so a fragment like «ال» would reject almost
+ * every Arabic comment.
+ */
+export const MIN_BLOCKED_WORD_LENGTH = 3;
+
+// Tashkeel (U+064B–U+0652), tatweel, superscript alef — dropped.
+const REVIEW_TEXT_DROPPED = /[ً-ْـٰ]/;
+// Separators inserted to dodge the filter ("k.l.b", "k l b") — dropped, not collapsed.
+const REVIEW_TEXT_SEPARATOR = /[\s.\-_*]/;
+const REVIEW_TEXT_LETTERS: Record<string, string> = {
+  'أ': 'ا', // أ → ا
+  'إ': 'ا', // إ → ا
+  'آ': 'ا', // آ → ا
+  'ٱ': 'ا', // ٱ → ا
+  'ة': 'ه', // ة → ه
+  'ى': 'ي', // ى → ي
+  'ؤ': 'و', // ؤ → و
+  'ئ': 'ي', // ئ → ي
+};
+
+/** One UTF-16 unit of review text in comparable form ('' when the API drops it). */
+export function normalizeReviewChar(ch: string): string {
+  if (REVIEW_TEXT_DROPPED.test(ch)) return '';
+  const mapped = REVIEW_TEXT_LETTERS[ch] ?? ch.toLowerCase();
+  return REVIEW_TEXT_SEPARATOR.test(mapped) ? '' : mapped;
+}
+
+/** Same output as the API's ReviewTextNormalizer.Normalize, so matching is a plain substring check. */
+export function normalizeReviewText(text: string | null | undefined): string {
+  if (!text?.trim()) return '';
+  let out = '';
+  for (let i = 0; i < text.length; i++) out += normalizeReviewChar(text[i]);
+  return out;
+}
+
+/** Why a word can't be blocked — also the key under approveDialog.errors. */
+export type BlockedWordError = 'required' | 'tooShort' | 'notInComment';
+
+/** API rejections of the blocked word, shown under the field instead of a toast. */
+export const BLOCKED_WORD_ERROR_BY_CODE: Record<string, BlockedWordError> = {
+  BOOKING_REVIEW_REPORT_BLOCKED_WORD_REQUIRED: 'required',
+  BOOKING_REVIEW_REPORT_BLOCKED_WORD_TOO_SHORT: 'tooShort',
+  BOOKING_REVIEW_REPORT_BLOCKED_WORD_NOT_IN_COMMENT: 'notInComment',
+};
 
 export function reviewReportKey(item: Pick<ReviewReportItem, 'bookingReviewId' | 'targetField'>): string {
   return `${item.bookingReviewId}:${item.targetField}`;

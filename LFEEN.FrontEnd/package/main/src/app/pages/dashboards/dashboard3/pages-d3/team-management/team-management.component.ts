@@ -347,6 +347,7 @@ export class TeamManagementComponent implements OnInit, OnDestroy {
       this.stats = [
         { label: 'd3.teamManagement.stats.totalOps', value: fmt(s?.total), icon: 'database', color: 'primary', valueColor: 'var(--d3-ink-950)' },
         { label: 'd3.teamManagement.stats.successfulOps', value: fmt(s?.succeeded), icon: 'circle-check', color: 'success', valueColor: 'var(--d3-green-600)' },
+        { label: 'd3.teamManagement.stats.userErrorOps', value: fmt(s?.userError), icon: 'alert-circle', color: 'orange', valueColor: 'var(--d3-orange-600)' },
         { label: 'd3.teamManagement.stats.failedOps', value: fmt(s?.failed), icon: 'alert-triangle', color: 'danger', valueColor: 'var(--d3-red-500)' },
         { label: 'd3.teamManagement.stats.rejectedOps', value: fmt(s?.denied), icon: 'circle-x', color: 'warning', valueColor: 'var(--d3-amber-600)' }
       ];

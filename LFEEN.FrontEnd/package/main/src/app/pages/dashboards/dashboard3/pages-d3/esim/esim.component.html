@@ -1,109 +1,124 @@
-<div class="esim-container" [dir]="currentDir">
+<div class="esim-container ez" [dir]="currentDir">
 
-  <!-- Intro -->
-  <header class="es-intro">
-    <h1>{{ 'd3.esim.heading' | translate }}</h1>
-    <p>{{ 'd3.esim.subtitle' | translate }}</p>
+  <!-- Header -->
+  <header class="ez-top">
+    <span class="ez-badge"><i-tabler name="device-sim" class="icon-22"></i-tabler></span>
+    <div class="ez-top__text">
+      <h1>{{ 'd3.esim.heading' | translate }}</h1>
+      <p>{{ 'd3.esim.subtitle' | translate }}</p>
+    </div>
+    <button type="button" class="ez-btn" (click)="load()" [disabled]="loading">
+      <i-tabler name="refresh" class="icon-16" [class.ez-spin]="loading"></i-tabler>
+      {{ 'd3.esim.layout.refresh' | translate }}
+    </button>
   </header>
 
-  <!-- Stats -->
-  <div class="es-stats">
-    <div class="es-stat-card">
-      <div class="es-stat-head">
-        <span class="es-stat-label">{{ 'd3.esim.stats.totalSales' | translate }}</span>
-        <span class="es-stat-icon tone-amber"><i-tabler name="download" class="icon-16"></i-tabler></span>
-      </div>
-      <span class="es-stat-value">
+  <!-- Summary: sales on a graphite card + SIMs by status -->
+  <section class="ez-summary" [attr.aria-label]="'d3.esim.layout.summary' | translate">
+    <div class="ez-sales">
+      <small>{{ 'd3.esim.stats.totalSales' | translate }}</small>
+      <b class="ez-sales__value">
         @if (summary) {
-          {{ fmtAmount(summary.totalSalesSar) }}
-          <img [src]="currencyIconSrc" alt="" class="es-riyal" [class.is-text-currency]="currentLang === 'en'">
-        } @else { - }
-      </span>
-      <span class="es-stat-note es-stat-note--amount">
-        @if (summary) {
+          <span [d3CountUp]="summary.totalSalesSar" [d3CountUpFormat]="fmtMoney"></span>
+          <img [src]="currencyIconSrc" alt="" class="ez-riyal is-light is-lg" [class.is-text-currency]="currentLang === 'en'">
+        } @else { — }
+      </b>
+      @if (summary) {
+        <span class="ez-delta" [class.is-up]="summary.salesDeltaVsLastMonthSar > 0" [class.is-down]="summary.salesDeltaVsLastMonthSar < 0">
+          <i-tabler [name]="summary.salesDeltaVsLastMonthSar >= 0 ? 'trending-up' : 'trending-down'" class="icon-14"></i-tabler>
           <span dir="ltr">{{ fmtSignedAmount(summary.salesDeltaVsLastMonthSar) }}</span>
-          <img [src]="currencyIconSrc" alt="" class="es-riyal-note" [class.is-text-currency]="currentLang === 'en'">
-          <span>{{ 'd3.esim.stats.salesDeltaSuffix' | translate }}</span>
+          <img [src]="currencyIconSrc" alt="" class="ez-riyal is-light" [class.is-text-currency]="currentLang === 'en'">
+          {{ 'd3.esim.stats.salesDeltaSuffix' | translate }}
+        </span>
+      }
+      <div class="ez-sales__mini">
+        <div>
+          <b [d3CountUp]="summary?.totalEsims ?? null" [d3CountUpFallback]="'—'" [d3CountUpFormat]="fmtInt"></b>
+          <span>{{ 'd3.esim.stats.totalSims' | translate }} · {{ summary ? fmtSigned(summary.newEsimsThisMonth) : '—' }} {{ 'd3.esim.layout.thisMonth' | translate }}</span>
+        </div>
+        <div>
+          <b [d3CountUp]="summary?.totalUsers ?? null" [d3CountUpFallback]="'—'" [d3CountUpFormat]="fmtInt"></b>
+          <span>{{ 'd3.esim.stats.totalUsers' | translate }} · {{ summary ? fmtSigned(summary.newUsersThisMonth) : '—' }} {{ 'd3.esim.layout.new' | translate }}</span>
+        </div>
+        <div>
+          <b><span [d3CountUp]="summary?.activePercentage ?? null" [d3CountUpFallback]="'—'" [d3CountUpFormat]="fmtPercent"></span>%</b>
+          <span>{{ 'd3.esim.layout.activeShare' | translate }}</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="ez-dist">
+      <div class="ez-dist__head">
+        <b [d3CountUp]="statusSum" [d3CountUpFormat]="fmtInt"></b>
+        <span>{{ 'd3.esim.layout.byStatus' | translate }}</span>
+        @if (attentionCount) {
+          <em class="is-warn">{{ 'd3.esim.layout.attentionCount' | translate: { count: fmt(attentionCount) } }}</em>
+        } @else if (attentionCount === 0) {
+          <em>{{ 'd3.esim.layout.noAttention' | translate }}</em>
         }
-      </span>
-    </div>
-
-    <div class="es-stat-card">
-      <div class="es-stat-head">
-        <span class="es-stat-label">{{ 'd3.esim.stats.totalUsers' | translate }}</span>
-        <span class="es-stat-icon tone-blue"><i-tabler name="eye" class="icon-16"></i-tabler></span>
       </div>
-      <span class="es-stat-value">{{ summary ? fmt(summary.totalUsers) : '-' }}</span>
-      <span class="es-stat-note">
-        @if (summary) { {{ 'd3.esim.stats.newUsers' | translate:{ value: fmt(summary.newUsersThisMonth) } }} }
-      </span>
-    </div>
-
-    <div class="es-stat-card">
-      <div class="es-stat-head">
-        <span class="es-stat-label">{{ 'd3.esim.stats.activeSims' | translate }}</span>
-        <span class="es-stat-icon tone-green"><i-tabler name="antenna-bars-5" class="icon-16"></i-tabler></span>
+      <div class="ez-bar" role="img" [attr.aria-label]="'d3.esim.layout.byStatus' | translate">
+        @for (s of statusOrder; track s; let i = $index) {
+          @if (statusShare(s) > 0) {
+            <i [class]="'is-' + statusKey(s)" [style.width.%]="statusShare(s)" [style.--d]="i"></i>
+          }
+        }
       </div>
-      <span class="es-stat-value">{{ summary ? fmt(summary.activeEsims) : '-' }}</span>
-      <span class="es-stat-note">
-        @if (summary) { {{ 'd3.esim.stats.activeShare' | translate:{ value: fmt(summary.activePercentage) } }} }
-      </span>
-    </div>
-
-    <div class="es-stat-card">
-      <div class="es-stat-head">
-        <span class="es-stat-label">{{ 'd3.esim.stats.totalSims' | translate }}</span>
-        <span class="es-stat-icon tone-dark"><i-tabler name="device-sim" class="icon-16"></i-tabler></span>
+      <div class="ez-legend">
+        @for (s of statusOrder; track s; let i = $index) {
+          <button type="button" [class]="'is-' + statusKey(s)" [style.--d]="i" [attr.aria-pressed]="filters.status === s" (click)="pickStatus(s)">
+            <span>{{ 'd3.esim.status.' + statusKey(s) | translate }}</span>
+            <b [d3CountUp]="statusCounts[s]" [d3CountUpFormat]="fmtInt"></b>
+          </button>
+        }
       </div>
-      <span class="es-stat-value">{{ summary ? fmt(summary.totalEsims) : '-' }}</span>
-      <span class="es-stat-note">
-        @if (summary) { {{ 'd3.esim.stats.newSims' | translate:{ value: fmtSigned(summary.newEsimsThisMonth) } }} }
-      </span>
     </div>
-  </div>
+  </section>
 
-  <!-- Search + filter -->
-  <div class="es-filter-bar">
-    <div class="es-search">
-      <i-tabler name="search" class="icon-18 es-search-icon"></i-tabler>
-      <input
-        type="text"
-        class="es-search-input"
-        [placeholder]="'d3.esim.searchPlaceholder' | translate"
-        [attr.aria-label]="'d3.esim.searchPlaceholder' | translate"
-        [value]="searchQuery"
-        (input)="onSearchChange($any($event.target).value)" />
-    </div>
-
-    <button type="button" class="es-filter-btn" [class.is-active]="hasActiveFilters"
-      (click)="filterOpen = true" [attr.aria-label]="'d3.esim.filters.title' | translate">
-      <i-tabler name="filter" class="icon-18"></i-tabler>
-    </button>
-  </div>
-
-  <!-- List card -->
-  <section class="es-card">
-    <header class="es-card-head">
-      <h2>{{ 'd3.esim.list.title' | translate }}</h2>
-      <p>{{ 'd3.esim.list.subtitle' | translate }}</p>
-    </header>
-
-    <div class="es-tabs">
+  <!-- Scope tabs, follow-up filter, search, more filters -->
+  <div class="ez-tools">
+    <div class="ez-seg" role="group" [attr.aria-label]="'d3.esim.table.coverage' | translate">
+      @if (thumb) {
+        <span class="ez-seg__thumb" [class.is-ready]="thumbReady" aria-hidden="true"
+          [style.width.px]="thumb.width" [style.height.px]="thumb.height"
+          [style.transform]="'translate(' + thumb.x + 'px,' + thumb.y + 'px)'"></span>
+      }
       @for (tab of tabs; track tab.value) {
-        <button type="button" class="es-tab" [class.active]="activeTab === tab.value" (click)="setActiveTab(tab.value)">
+        <button #tabBtn type="button" [attr.data-tab]="tab.value" [attr.aria-pressed]="activeTab === tab.value" (click)="setActiveTab(tab.value)">
           {{ tab.labelKey | translate }}
-          <span class="es-tab-count">{{ fmt(tabCount(tab.value)) }}</span>
+          <span>{{ fmt(tabCount(tab.value)) }}</span>
         </button>
       }
     </div>
 
+    <button type="button" class="ez-attn" [attr.aria-pressed]="filters.needsAttention" (click)="toggleAttention()">
+      <i-tabler name="alert-triangle" class="icon-16"></i-tabler>
+      {{ 'd3.esim.attention.badge' | translate }}
+      @if (attentionCount) { <b>{{ fmt(attentionCount) }}</b> }
+    </button>
+
+    <label class="ez-search">
+      <i-tabler name="search" class="icon-16"></i-tabler>
+      <input type="text" [placeholder]="'d3.esim.searchPlaceholder' | translate" [attr.aria-label]="'d3.esim.searchPlaceholder' | translate"
+        [value]="searchQuery" (input)="onSearchChange($any($event.target).value)" />
+    </label>
+
+    <button type="button" class="ez-btn is-tall" [class.is-on]="hasActiveFilters" (click)="filterOpen = true">
+      <i-tabler name="filter" class="icon-16"></i-tabler>
+      {{ 'd3.esim.filters.title' | translate }}
+      @if (hasActiveFilters) { <span class="ez-dot" aria-hidden="true"></span> }
+    </button>
+  </div>
+
+  <!-- List -->
+  <section class="ez-card">
     @if (loading) {
       <app-dashboard-loading variant="table" [rows]="5"></app-dashboard-loading>
     } @else {
       <!-- States live outside the scrolling table: inside a 980px row they were centered off-screen on mobile. -->
       @if (loadError) {
         <app-dashboard-empty variant="error" icon="cloud-off" titleKey="d3.esim.errors.loadTitle" descKey="d3.esim.errors.network">
-          <button type="button" class="es-retry-btn" (click)="load()">
+          <button type="button" class="ez-btn" (click)="load()">
             <i-tabler name="refresh" class="icon-16"></i-tabler>
             {{ 'd3.esim.errors.retry' | translate }}
           </button>
@@ -114,78 +129,63 @@
       } @else if (!pagedRows.length) {
         <app-dashboard-empty icon="device-sim" titleKey="d3.esim.empty.title" descKey="d3.esim.empty.desc"></app-dashboard-empty>
       } @else {
-        <div class="es-table-wrap">
-          <table class="es-table">
+        <div class="ez-scroll">
+          <table class="ez-table">
             <thead>
               <tr>
                 <th>{{ 'd3.esim.table.user' | translate }}</th>
                 <th>{{ 'd3.esim.table.coverage' | translate }}</th>
-                <th>{{ 'd3.esim.table.planType' | translate }}</th>
-                <th>{{ 'd3.esim.table.network' | translate }}</th>
                 <th>{{ 'd3.esim.table.plan' | translate }}</th>
+                <th>{{ 'd3.esim.table.network' | translate }}</th>
                 <th>{{ 'd3.esim.table.price' | translate }}</th>
                 <th>{{ 'd3.esim.table.status' | translate }}</th>
-                <th class="es-col-action">{{ 'd3.esim.table.action' | translate }}</th>
+                <th class="ez-col-act"><span class="ez-hidden">{{ 'd3.esim.table.action' | translate }}</span></th>
               </tr>
             </thead>
             <tbody>
               @for (row of pagedRows; track row.id; let i = $index) {
-                <tr>
+                <tr [class.is-flag]="row.needsAttention" [style.--d]="i" tabindex="0"
+                  (click)="onView(row)" (keydown.enter)="onView(row)">
                   <td>
-                    <div class="es-user">
-                      <span class="es-avatar" [class]="'es-avatar tone-' + (i % 5)">{{ row.initials }}</span>
-                      <div class="es-user-copy">
-                        <strong>{{ row.userName }}</strong>
+                    <div class="ez-user">
+                      <span class="ez-av" [class]="'ez-av ' + avatarTone(i)">{{ row.initials }}</span>
+                      <div>
+                        <b>{{ row.userName }}</b>
                         <small>{{ row.email }}</small>
                         <small>{{ 'd3.esim.table.purchased' | translate }} {{ fmtDate(row.purchasedAt) }}</small>
                       </div>
                     </div>
                   </td>
                   <td>
-                    <div class="es-coverage">
-                      <span class="es-code">{{ row.coverageCode }}</span>
-                      <div class="es-stack">
-                        <strong>{{ row.coverageName }}</strong>
+                    <div class="ez-dest">
+                      <span class="ez-code">{{ row.coverageCode }}</span>
+                      <div>
+                        <b>{{ row.coverageName }}</b>
                         <small>{{ 'd3.esim.scope.' + row.scope.toLowerCase() | translate }}</small>
                       </div>
                     </div>
                   </td>
                   <td>
-                    <span class="es-plan-pill" [class.is-unlimited]="row.isUnlimited">{{ row.planLabel }}</span>
-                  </td>
-                  <td>
-                    <div class="es-coverage">
-                      <span class="es-network-icon"><i-tabler name="antenna-bars-5" class="icon-16"></i-tabler></span>
-                      <div class="es-stack">
-                        <strong dir="ltr">{{ row.networkType }}</strong>
-                        <small>{{ row.carrier }}</small>
-                      </div>
-                    </div>
-                  </td>
-                  <td>
-                    <div class="es-stack">
-                      <strong>{{ row.volumeText }}</strong>
+                    <div class="ez-plan">
+                      <b>{{ row.volumeText }} <span class="ez-chip" [class.is-unlimited]="row.isUnlimited">{{ row.planLabel }}</span></b>
                       <small>{{ durationKey(row) | translate:{ count: fmt(row.duration), unit: row.durationUnit } }}</small>
                     </div>
                   </td>
                   <td>
-                    <span class="es-price">
+                    <div class="ez-net">
+                      <b dir="ltr">{{ row.networkType }}</b>
+                      <small>{{ row.carrier }}</small>
+                    </div>
+                  </td>
+                  <td>
+                    <span class="ez-price">
                       {{ fmtAmount(row.price) }}
-                      <img [src]="currencyIconSrc" alt="" class="es-riyal-sm" [class.is-text-currency]="currentLang === 'en'">
+                      <img [src]="currencyIconSrc" alt="" class="ez-riyal" [class.is-text-currency]="currentLang === 'en'">
                     </span>
                   </td>
                   <td>
-                    <div class="es-status-cell">
-                      <span class="es-status" [class]="'es-status status-' + statusKey(row.status)">
-                        {{ 'd3.esim.status.' + statusKey(row.status) | translate }}
-                        <span class="dot"></span>
-                      </span>
-                      @if (row.needsAttention) {
-                        <span class="es-attention" [title]="'d3.esim.attention.hint' | translate">
-                          <i-tabler name="alert-triangle" class="icon-14"></i-tabler>
-                          {{ 'd3.esim.attention.badge' | translate }}
-                        </span>
-                      }
+                    <div class="ez-st">
+                      <span class="ez-pill" [class]="'ez-pill is-' + statusKey(row.status)">{{ 'd3.esim.status.' + statusKey(row.status) | translate }}</span>
                       <!-- The list has no activation date; it's only shown in the detail drawer. -->
                       @if (row.status === 'PendingActivation') {
                         <small>{{ 'd3.esim.dates.activation' | translate }}: {{ 'd3.esim.dates.activationSoon' | translate }}</small>
@@ -194,17 +194,28 @@
                         {{ 'd3.esim.dates.expiry' | translate }}:
                         {{ row.expiresAt ? fmtDate(row.expiresAt) : ('d3.esim.dates.afterActivation' | translate) }}
                       </small>
+                      @if (row.needsAttention) {
+                        <span class="ez-warn" [title]="'d3.esim.attention.hint' | translate">
+                          <i-tabler name="alert-triangle" class="icon-12"></i-tabler>{{ 'd3.esim.attention.badge' | translate }}
+                        </span>
+                      }
                     </div>
                   </td>
-                  <td class="es-col-action">
-                    <button type="button" class="es-action-btn" [matMenuTriggerFor]="rowMenu"
-                      [disabled]="actingId === row.id" [attr.aria-label]="'d3.esim.table.action' | translate">
-                      @if (actingId === row.id) {
-                        <mat-spinner diameter="16"></mat-spinner>
-                      } @else {
-                        <i-tabler name="dots-vertical" class="icon-18"></i-tabler>
-                      }
-                    </button>
+                  <td class="ez-col-act" (click)="$event.stopPropagation()" (keydown.enter)="$event.stopPropagation()">
+                    <div class="ez-acts">
+                      <button type="button" class="ez-ib" (click)="onView(row)" [attr.aria-label]="'d3.esim.table.viewDetails' | translate"
+                        [attr.title]="'d3.esim.table.viewDetails' | translate">
+                        <i-tabler name="eye" class="icon-16"></i-tabler>
+                      </button>
+                      <button type="button" class="ez-ib" [matMenuTriggerFor]="rowMenu"
+                        [disabled]="actingId === row.id" [attr.aria-label]="'d3.esim.table.action' | translate">
+                        @if (actingId === row.id) {
+                          <mat-spinner diameter="16"></mat-spinner>
+                        } @else {
+                          <i-tabler name="dots-vertical" class="icon-16"></i-tabler>
+                        }
+                      </button>
+                    </div>
                     <mat-menu #rowMenu="matMenu">
                       <button mat-menu-item type="button" (click)="onView(row)">
                         <span class="es-menu-item">
@@ -254,24 +265,25 @@
       }
 
       @if (totalCount > 0) {
-        <footer class="es-pagination">
-          <div class="es-pagination-controls">
-            <button type="button" class="es-page-btn" [disabled]="currentPage === 1" (click)="changePage(currentPage - 1)"
+        <footer class="ez-foot">
+          <span>{{ 'd3.esim.layout.showing' | translate: { shown: fmt(pagedRows.length), total: fmt(totalCount) } }}</span>
+          <div class="ez-pager">
+            <button type="button" [disabled]="currentPage === 1" (click)="changePage(currentPage - 1)"
               [attr.aria-label]="'d3.esim.pagination.previous' | translate">
-              <i-tabler [name]="currentDir === 'rtl' ? 'chevron-right' : 'chevron-left'" class="icon-18"></i-tabler>
+              <i-tabler [name]="currentDir === 'rtl' ? 'chevron-right' : 'chevron-left'" class="icon-16"></i-tabler>
             </button>
             @for (item of visiblePages; track $index) {
               @if (item === '...') {
-                <span class="es-page-ellipsis">...</span>
+                <span class="ez-ellipsis">…</span>
               } @else {
-                <button type="button" class="es-page-btn" [class.active]="currentPage === item" (click)="changePage($any(item))">
+                <button type="button" [attr.aria-current]="currentPage === item ? 'page' : null" (click)="changePage($any(item))">
                   {{ fmt($any(item)) }}
                 </button>
               }
             }
-            <button type="button" class="es-page-btn" [disabled]="currentPage === totalPages" (click)="changePage(currentPage + 1)"
+            <button type="button" [disabled]="currentPage === totalPages" (click)="changePage(currentPage + 1)"
               [attr.aria-label]="'d3.esim.pagination.next' | translate">
-              <i-tabler [name]="currentDir === 'rtl' ? 'chevron-left' : 'chevron-right'" class="icon-18"></i-tabler>
+              <i-tabler [name]="currentDir === 'rtl' ? 'chevron-left' : 'chevron-right'" class="icon-16"></i-tabler>
             </button>
           </div>
         </footer>
@@ -280,7 +292,7 @@
   </section>
 
   <app-esim-detail-drawer [sim]="selectedSim" [canRefund]="canManageState" [busy]="!!actingId"
-    (refund)="onRefundSelected()" (closed)="onDrawerClosed()"></app-esim-detail-drawer>
+    (refund)="onRefundSelected()" (stateChange)="onDrawerState($event)" (closed)="onDrawerClosed()"></app-esim-detail-drawer>
 
   <app-esim-filter-dialog
     [open]="filterOpen"

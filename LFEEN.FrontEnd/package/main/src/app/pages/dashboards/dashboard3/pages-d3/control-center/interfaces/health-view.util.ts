@@ -1,0 +1,161 @@
+import { TranslateService } from '@ngx-translate/core';
+import { JsonObject, asUtc } from './ops-alerts.model';
+
+// The health and settings payloads are owned by the core and still evolving, so the screen
+// reads them generically instead of binding to fixed field names: top-level numbers become
+// metric tiles, the first array of { time, number } points becomes the sparkline, and every
+// scalar in the settings object becomes a form field (nested objects by dotted path). New
+// fields on the server show up without a frontend change; known keys get proper labels from
+// d3.controlCenter.alerts.fields.<key>.
+
+export interface HealthMetric {
+  key: string;
+  value: number;
+  /** Rates/ratios (key mentions rate/percent/ratio) are shown with a % sign. */
+  percent: boolean;
+}
+
+export interface HealthPoint {
+  atUtc: string | null;
+  value: number;
+}
+
+export interface HealthView {
+  /** e.g. "Healthy" / "Degraded" when the payload carries one. */
+  status: string | null;
+  metrics: HealthMetric[];
+  points: HealthPoint[];
+  /** Which numeric field of the points is plotted. */
+  seriesKey: string | null;
+}
+
+const TIME_KEYS = ['bucketStartUtc', 'bucketUtc', 'timeUtc', 'atUtc', 'timestamp', 'time', 'bucket', 'hour', 'date', 'from', 'start'];
+const SERIES_PREFERENCE = ['errorRate', 'errorRatePercent', 'errors', 'errorCount', 'failures', 'crashes', 'requests', 'count', 'value', 'total'];
+const STATUS_KEYS = ['status', 'healthStatus', 'state', 'level'];
+const MAX_METRICS = 6;
+
+const isNumber = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+const isObject = (v: unknown): v is JsonObject => !!v && typeof v === 'object' && !Array.isArray(v);
+
+export function isPercentKey(key: string): boolean {
+  return /(rate|percent|ratio|pct)$/i.test(key) || /percent/i.test(key);
+}
+
+function findSeries(body: JsonObject): { points: HealthPoint[]; key: string | null } {
+  const arrays = Object.values(body).filter(Array.isArray) as unknown[][];
+  for (const arr of arrays) {
+    const rows = arr.filter(isObject);
+    if (!rows.length) continue;
+    const sample = rows[0];
+    const numericKeys = Object.keys(sample).filter(k => isNumber(sample[k]));
+    if (!numericKeys.length) continue;
+    const key = SERIES_PREFERENCE.find(k => numericKeys.includes(k)) ?? numericKeys[0];
+    const timeKey = TIME_KEYS.find(k => typeof sample[k] === 'string')
+      ?? Object.keys(sample).find(k => typeof sample[k] === 'string' && !Number.isNaN(Date.parse(sample[k] as string)));
+    return {
+      key,
+      points: rows.map(r => ({ atUtc: timeKey ? asUtc(r[timeKey]) : null, value: isNumber(r[key]) ? r[key] as number : 0 })),
+    };
+  }
+  return { points: [], key: null };
+}
+
+export function readHealth(body: unknown): HealthView {
+  const obj = isObject(body) ? body : {};
+  // Some payloads wrap the numbers in a `summary` / `totals` object.
+  const scope = [obj, obj['summary'], obj['totals']].filter(isObject) as JsonObject[];
+  const metrics: HealthMetric[] = [];
+  for (const source of scope) {
+    for (const [key, value] of Object.entries(source)) {
+      if (!isNumber(value) || metrics.some(m => m.key === key)) continue;
+      metrics.push({ key, value, percent: isPercentKey(key) });
+    }
+  }
+  const statusKey = STATUS_KEYS.find(k => typeof obj[k] === 'string');
+  const series = findSeries(obj);
+  return {
+    status: statusKey ? obj[statusKey] as string : null,
+    metrics: metrics.slice(0, MAX_METRICS),
+    points: series.points,
+    seriesKey: series.key,
+  };
+}
+
+/** Label for a server field: translated when known, otherwise "errorRateThreshold" → "Error rate threshold". */
+export function fieldLabel(path: string, translate: TranslateService): string {
+  const leaf = path.split('.').pop() ?? path;
+  const key = `d3.controlCenter.alerts.fields.${leaf}`;
+  const translated = translate.instant(key);
+  if (translated && translated !== key) return translated;
+  const words = leaf.replace(/([a-z0-9])([A-Z])/g, '$1 $2').replace(/[_-]+/g, ' ').trim().toLowerCase();
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
+/** Path prefix shown above nested settings ("client.android.errorRate" → "client · android"). */
+export function fieldGroup(path: string): string {
+  return path.split('.').slice(0, -1).join(' · ');
+}
+
+// ── Settings form ─────────────────────────────────────────────
+
+export type SettingKind = 'number' | 'boolean' | 'text';
+
+export interface SettingField {
+  path: string;
+  kind: SettingKind;
+  value: number | boolean | string | null;
+}
+
+/** Fields the server owns and the admin must not edit. */
+const READ_ONLY_SETTINGS = /^(id|updatedAt(Utc)?|updatedBy|createdAt(Utc)?|version|etag|rowVersion)$/i;
+
+export function settingFields(body: unknown, prefix = ''): SettingField[] {
+  if (!isObject(body)) return [];
+  const fields: SettingField[] = [];
+  for (const [key, value] of Object.entries(body)) {
+    if (READ_ONLY_SETTINGS.test(key)) continue;
+    const path = prefix ? `${prefix}.${key}` : key;
+    if (isObject(value)) fields.push(...settingFields(value, path));
+    else if (typeof value === 'number') fields.push({ path, kind: 'number', value });
+    else if (typeof value === 'boolean') fields.push({ path, kind: 'boolean', value });
+    else if (typeof value === 'string' || value === null) fields.push({ path, kind: 'text', value });
+    // Arrays are left as they are and sent back untouched.
+  }
+  return fields;
+}
+
+/** Writes the edited values into a deep copy of what the server sent, so unknown fields round-trip. */
+export function applySettings(original: unknown, values: Record<string, number | boolean | string | null>): JsonObject {
+  const copy = structuredClone(isObject(original) ? original : {}) as JsonObject;
+  for (const [path, value] of Object.entries(values)) {
+    const parts = path.split('.');
+    let target = copy;
+    for (const part of parts.slice(0, -1)) {
+      if (!isObject(target[part])) target[part] = {};
+      target = target[part] as JsonObject;
+    }
+    target[parts[parts.length - 1]] = value;
+  }
+  return copy;
+}
+
+// ── Sparkline ─────────────────────────────────────────────────
+
+/** SVG polyline points in a 0..width × 0..height box (y grows downward). */
+export function sparklinePath(points: HealthPoint[], width: number, height: number): { line: string; area: string } | null {
+  if (points.length < 2) return null;
+  const values = points.map(p => p.value);
+  const max = Math.max(...values);
+  const min = Math.min(0, ...values);
+  const span = max - min || 1;
+  const pad = 2;
+  const coords = values.map((v, i) => {
+    const x = (i / (values.length - 1)) * width;
+    const y = pad + (1 - (v - min) / span) * (height - pad * 2);
+    return `${x.toFixed(1)},${y.toFixed(1)}`;
+  });
+  return {
+    line: coords.join(' '),
+    area: `0,${height} ${coords.join(' ')} ${width},${height}`,
+  };
+}

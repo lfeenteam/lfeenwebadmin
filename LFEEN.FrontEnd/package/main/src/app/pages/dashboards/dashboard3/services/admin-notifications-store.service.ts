@@ -68,6 +68,24 @@ export class AdminNotificationsStore {
   private readonly totalPages = signal(0);
   readonly hasMore = computed(() => this.page() < this.totalPages());
 
+  /**
+   * Category tab feed (notifications page): its own list, filtered by the tab's types on
+   * the server and paged separately, so older items of a rare type are reachable. Kept
+   * apart from `items`, which the header dropdown shows as the latest of every type.
+   */
+  readonly categoryItems = signal<AdminNotification[]>([]);
+  readonly categoryLoading = signal(false);
+  readonly categoryLoadingMore = signal(false);
+  readonly categoryListError = signal(false);
+  readonly categoryLoadMoreError = signal(false);
+  private readonly categoryPage = signal(0);
+  private readonly categoryTotalPages = signal(0);
+  readonly categoryHasMore = computed(() => this.categoryPage() < this.categoryTotalPages());
+  private categoryTypes: string[] | null = null;
+  private categorySub: Subscription | null = null;
+  private categoryMoreSub: Subscription | null = null;
+  private liveDuringCategoryRefresh: AdminNotification[] = [];
+
   private connection: signalR.HubConnection | null = null;
   private listSub: Subscription | null = null;
   private loadMoreSub: Subscription | null = null;
@@ -135,7 +153,49 @@ export class AdminNotificationsStore {
 
   refresh(): void {
     this.refreshFirstPage();
+    if (this.categoryTypes) this.refreshCategory();
     this.refreshUnreadCount();
+  }
+
+  /** Switches the category feed to these types (page 1), or stops it with null. */
+  setCategoryTypes(types: string[] | null): void {
+    this.categoryTypes = types?.length ? types : null;
+    this.categorySub?.unsubscribe();
+    this.categoryMoreSub?.unsubscribe();
+    this.categorySub = this.categoryMoreSub = null;
+    this.liveDuringCategoryRefresh = [];
+    this.categoryItems.set([]);
+    this.categoryPage.set(0);
+    this.categoryTotalPages.set(0);
+    this.categoryLoading.set(false);
+    this.categoryLoadingMore.set(false);
+    this.categoryListError.set(false);
+    this.categoryLoadMoreError.set(false);
+    if (this.categoryTypes) this.refreshCategory();
+  }
+
+  loadMoreCategory(): void {
+    const types = this.categoryTypes;
+    if (!types || this.categoryLoadingMore() || this.categoryLoading() || !this.categoryHasMore()) return;
+    this.categoryLoadingMore.set(true);
+    this.categoryLoadMoreError.set(false);
+    this.categoryMoreSub = this.api
+      .getNotifications({ page: this.categoryPage() + 1, pageSize: PAGE_SIZE, types })
+      .subscribe({
+        next: res => {
+          this.categoryItems.update(list => {
+            const ids = new Set(list.map(n => n.id));
+            return [...list, ...res.items.filter(n => !ids.has(n.id))];
+          });
+          this.categoryPage.set(res.page);
+          this.categoryTotalPages.set(res.totalPages);
+          this.categoryLoadingMore.set(false);
+        },
+        error: () => {
+          this.categoryLoadingMore.set(false);
+          this.categoryLoadMoreError.set(true);
+        },
+      });
   }
 
   refreshUnreadCount(): void {
@@ -175,7 +235,7 @@ export class AdminNotificationsStore {
 
   /** Optimistic; on failure the item reverts and the count is re-read from the server. */
   markAsRead(id: string): void {
-    const item = this.items().find(n => n.id === id);
+    const item = this.items().find(n => n.id === id) ?? this.categoryItems().find(n => n.id === id);
     if (!item || item.isRead) return;
 
     this.patchItem(id, { isRead: true, readAt: new Date().toISOString() });
@@ -195,7 +255,9 @@ export class AdminNotificationsStore {
     try {
       await firstValueFrom(this.api.markAllAsRead());
       const readAt = new Date().toISOString();
-      this.items.update(list => list.map(n => (n.isRead ? n : { ...n, isRead: true, readAt })));
+      const markRead = (list: AdminNotification[]) => list.map(n => (n.isRead ? n : { ...n, isRead: true, readAt }));
+      this.items.update(markRead);
+      this.categoryItems.update(markRead);
       this.unreadCount.set(0);
       return true;
     } catch {
@@ -213,6 +275,7 @@ export class AdminNotificationsStore {
       if (!(err instanceof HttpErrorResponse && err.status === 404)) return false;
     }
     this.items.update(list => list.filter(n => n.id !== id));
+    this.categoryItems.update(list => list.filter(n => n.id !== id));
     this.refreshUnreadCount();
     return true;
   }
@@ -222,6 +285,10 @@ export class AdminNotificationsStore {
     // Same event can reach us via REST and SignalR, or across tabs — id is the only safe key.
     this.items.update(list => (list.some(n => n.id === item.id) ? list : [item, ...list]));
     if (this.listSub) this.liveDuringRefresh.push(item);
+    if (this.categoryTypes?.includes(item.type)) {
+      this.categoryItems.update(list => (list.some(n => n.id === item.id) ? list : [item, ...list]));
+      if (this.categorySub) this.liveDuringCategoryRefresh.push(item);
+    }
     this.unreadCount.set(event.unreadCount);
 
     // Inbox + badge always update; only the pop-up honours the flag. Missing flag
@@ -258,6 +325,38 @@ export class AdminNotificationsStore {
     });
   }
 
+  private refreshCategory(): void {
+    const types = this.categoryTypes;
+    if (!types) return;
+    this.categorySub?.unsubscribe();
+    this.categoryMoreSub?.unsubscribe();
+    this.categoryLoadingMore.set(false);
+    this.liveDuringCategoryRefresh = [];
+    this.categoryLoading.set(true);
+    this.categoryListError.set(false);
+
+    const done = () => {
+      this.categorySub = null;
+      this.liveDuringCategoryRefresh = [];
+      this.categoryLoading.set(false);
+    };
+    this.categorySub = this.api.getNotifications({ page: 1, pageSize: PAGE_SIZE, types }).subscribe({
+      next: res => {
+        const ids = new Set(res.items.map(n => n.id));
+        const missed = this.liveDuringCategoryRefresh.filter(n => !ids.has(n.id));
+        this.categoryItems.set([...missed, ...res.items]);
+        this.categoryPage.set(res.page);
+        this.categoryTotalPages.set(res.totalPages);
+        done();
+      },
+      error: (err: HttpErrorResponse) => {
+        if (err.status === 403) this.forbidden.set(true);
+        else this.categoryListError.set(true);
+        done();
+      },
+    });
+  }
+
   private finishRefresh(): void {
     this.listSub = null;
     this.liveDuringRefresh = [];
@@ -283,7 +382,7 @@ export class AdminNotificationsStore {
         .finally(() => {
           if (this.connection === connection) this.refresh();
         });
-    } else if (hiddenFor > STALE_AFTER_HIDDEN_MS || this.listError()) {
+    } else if (hiddenFor > STALE_AFTER_HIDDEN_MS || this.listError() || this.categoryListError()) {
       this.refresh();
     } else if (this.countFailed) {
       this.refreshUnreadCount();
@@ -291,7 +390,9 @@ export class AdminNotificationsStore {
   }
 
   private patchItem(id: string, patch: Partial<AdminNotification>): void {
-    this.items.update(list => list.map(n => (n.id === id ? { ...n, ...patch } : n)));
+    const apply = (list: AdminNotification[]) => list.map(n => (n.id === id ? { ...n, ...patch } : n));
+    this.items.update(apply);
+    this.categoryItems.update(apply);
   }
 
   private reset(): void {
@@ -300,6 +401,7 @@ export class AdminNotificationsStore {
     this.countSub?.unsubscribe();
     this.listSub = this.loadMoreSub = this.countSub = null;
     this.liveDuringRefresh = [];
+    this.setCategoryTypes(null);
     this.countFailed = false;
     this.browserAlertsEnabled.set(true);
     this.items.set([]);

@@ -439,12 +439,12 @@ html[dir="rtl"] .dir-icon {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Print / "Save as PDF" (Ctrl+P).
-// On screen only .page-content scrolls, inside a 100vh wrapper with overflow: hidden, so
-// printing kept one viewport's height and dropped the rest. Here every layout layer goes
-// back to normal flow so the page runs over as many A4 pages as it needs, and the chrome
-// (sidebar, header buttons, floating buttons, page actions) is left out. Mark any other
-// screen-only control with .d3-no-print.
+// Print / "Save as PDF" (Ctrl+P) — the app-wide part.
+// The d3 shell's own print rules (wrapper / content area / page-content back to normal
+// flow, sidebar and chat FAB hidden) live in dashboard3.component.scss, because that
+// component's !important layout rules load after this file and would win over it. Page-
+// specific rules live in each page's own SCSS. Mark any other screen-only control with
+// .d3-no-print.
 // ─────────────────────────────────────────────────────────────────────────────
 @media print {
   @page {
@@ -458,52 +458,25 @@ html[dir="rtl"] .dir-icon {
     overflow: visible !important;
   }
 
+  // The blank layout's Material container (Material's own styles: height 100%, overflow).
   .mat-drawer-container,
   .mat-sidenav-container,
-  .mat-drawer-content,
-  .dashboard-wrapper,
-  .dashboard-wrapper .content-area,
-  .dashboard-wrapper .page-content {
+  .mat-drawer-content {
     display: block !important;
     height: auto !important;
-    min-height: 0 !important;
-    max-height: none !important;
     overflow: visible !important;
-    flex: none !important;
-  }
-
-  .dashboard-wrapper .page-content {
-    padding-bottom: 0 !important;
   }
 
   // Chrome and controls that mean nothing on paper.
-  app-dashboard3-sidebar,
-  .sidebar-overlay,
-  app-client-chat-fab,
   app-d3-header-actions,
   body > [data-html2canvas-ignore], // Flow "report an issue" button + its box (test builds)
   .d3-sidebar-toggle,
   .d3-page-sidebar-toggle,
   .d3-page-back-btn,
   .d3-page-action-btn,
-  app-host-complaint-detail .resolve-btn,
-  app-host-complaint-detail .reply-section,
   .cdk-overlay-container,
   .d3-no-print {
     display: none !important;
-  }
-
-  // Screen-height minimums would only add blank space on paper.
-  app-host-complaint-detail .host-detail-page {
-    min-height: 0 !important;
-  }
-
-  // Keep a card on one page instead of cutting it across two.
-  // Only small, self-contained cards: a page-sized wrapper card would be pushed whole onto
-  // the next page and leave a blank one behind.
-  .summary-strip,
-  .support-reply-card {
-    break-inside: avoid;
   }
 
   // Print backgrounds, badges and status colours as they look on screen.

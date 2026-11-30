@@ -1,0 +1,125 @@
+<div class="form-header">
+  <span class="form-badge">
+    <i-tabler name="shield-lock" class="icon-16"></i-tabler>
+    {{ 'd3.loginPage.twoFactor.badge' | translate }}
+  </span>
+  <h2 class="form-title">{{ 'd3.loginPage.twoFactor.title' | translate }}</h2>
+  <p class="form-subtitle">
+    {{ subtitleKey | translate }}
+    @if (method() === 'Email' && email) {
+      <bdi class="tf-email" dir="ltr">{{ email }}</bdi>
+    }
+  </p>
+</div>
+
+<form class="login-form" [class.shake]="shake()" (submit)="onSubmit($event)" novalidate>
+  @if (error(); as message) {
+    <div class="form-alert" [class.form-alert--notice]="blockedFor() > 0" role="alert">
+      <i-tabler [name]="blockedFor() > 0 ? 'clock-exclamation' : 'alert-circle'" class="icon-20"></i-tabler>
+      <div>
+        <strong>{{ (blockedFor() > 0 ? 'd3.loginPage.twoFactor.errors.tooManyTitle' : 'd3.loginPage.twoFactor.errors.title') | translate }}</strong>
+        <span>{{ message }}</span>
+      </div>
+    </div>
+  }
+
+  <!-- Both live methods on: let the admin pick -->
+  @if (primaryMethods.length > 1 && !isRecovery()) {
+    <div class="tf-tabs" role="tablist" [attr.aria-label]="'d3.loginPage.twoFactor.chooseMethod' | translate">
+      @for (option of primaryMethods; track option) {
+        <button
+          type="button"
+          role="tab"
+          class="tf-tab"
+          [class.active]="method() === option"
+          [attr.aria-selected]="method() === option"
+          (click)="method() !== option && selectMethod(option)">
+          <i-tabler [name]="option === 'Email' ? 'mail' : 'device-mobile'" class="icon-18"></i-tabler>
+          {{ 'd3.loginPage.twoFactor.methods.' + option | translate }}
+        </button>
+      }
+    </div>
+  }
+
+  <div class="field-group">
+    <label class="field-label" for="tf-code">
+      {{ (isRecovery() ? 'd3.loginPage.twoFactor.recoveryLabel' : 'd3.loginPage.twoFactor.codeLabel') | translate }}
+    </label>
+    <div class="input-control" [class.has-error]="!!error() && blockedFor() === 0">
+      <i-tabler [name]="methodIcon" class="icon-20"></i-tabler>
+      <input
+        #codeInput
+        id="tf-code"
+        name="code"
+        type="text"
+        dir="ltr"
+        class="tf-code-input"
+        [class.tf-code-input--digits]="!isRecovery()"
+        [formControl]="code"
+        [attr.inputmode]="isRecovery() ? 'text' : 'numeric'"
+        [attr.maxlength]="isRecovery() ? 32 : 6"
+        [attr.autocomplete]="isRecovery() ? 'off' : 'one-time-code'"
+        autocapitalize="off"
+        spellcheck="false"
+        [placeholder]="isRecovery() ? 'abcde-12345' : '000000'"
+        [attr.aria-invalid]="!!error()"
+        aria-describedby="tf-code-hint" />
+    </div>
+    <span class="tf-hint" id="tf-code-hint">
+      {{ ('d3.loginPage.twoFactor.hints.' + method()) | translate }}
+    </span>
+  </div>
+
+  @if (method() === 'Email') {
+    <div class="tf-resend">
+      @if (sending()) {
+        <span class="tf-muted">{{ 'd3.loginPage.twoFactor.sending' | translate }}</span>
+      } @else if (resendIn() > 0) {
+        <span class="tf-muted">{{ 'd3.loginPage.twoFactor.resendIn' | translate: { seconds: resendIn() } }}</span>
+      } @else {
+        <button type="button" class="tf-link" [disabled]="blockedFor() > 0" (click)="sendEmailCode()">
+          <i-tabler name="refresh" class="icon-16"></i-tabler>
+          {{ (emailSent() ? 'd3.loginPage.twoFactor.resend' : 'd3.loginPage.twoFactor.send') | translate }}
+        </button>
+      }
+    </div>
+  }
+
+  <button
+    class="login-button"
+    type="submit"
+    [disabled]="blockedFor() > 0"
+    [attr.aria-busy]="verifying()">
+    <div class="button-content">
+      @if (verifying()) {
+        <span class="button-spinner" aria-hidden="true"></span>
+        <span>{{ 'd3.loginPage.twoFactor.verifying' | translate }}</span>
+      } @else if (blockedFor() > 0) {
+        <span>{{ 'd3.loginPage.twoFactor.waitSeconds' | translate: { seconds: blockedFor() } }}</span>
+      } @else {
+        <span>{{ 'd3.loginPage.twoFactor.submit' | translate }}</span>
+        <i-tabler [name]="dir === 'rtl' ? 'arrow-left' : 'arrow-right'" class="icon-20"></i-tabler>
+      }
+    </div>
+  </button>
+</form>
+
+<div class="tf-footer-links">
+  @if (isRecovery()) {
+    @if (primaryMethods.length) {
+      <button type="button" class="text-link" (click)="backToLiveCode()">
+        <i-tabler [name]="primaryMethods[0] === 'Email' ? 'mail' : 'device-mobile'" class="icon-18"></i-tabler>
+        {{ 'd3.loginPage.twoFactor.useLiveCode' | translate }}
+      </button>
+    }
+  } @else if (hasRecoveryCodes) {
+    <button type="button" class="text-link" (click)="useRecoveryCode()">
+      <i-tabler name="key" class="icon-18"></i-tabler>
+      {{ 'd3.loginPage.twoFactor.useRecovery' | translate }}
+    </button>
+  }
+  <button type="button" class="back-link" (click)="exit.emit('cancel')">
+    <i-tabler [name]="dir === 'rtl' ? 'arrow-right' : 'arrow-left'" class="icon-18"></i-tabler>
+    {{ 'd3.loginPage.twoFactor.back' | translate }}
+  </button>
+</div>

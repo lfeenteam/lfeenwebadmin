@@ -1,11 +1,14 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
-import { Observable } from 'rxjs';
+import { Observable, map } from 'rxjs';
 import { environment } from 'src/environments/environment';
 import {
   ControlCenterApp, ControlCenterPlatform, ControlCenterSummary, ReleaseConfig, SaveMaintenanceRequest,
   SaveReleaseRequest, SaveThemeRequest, SeasonalTheme, VersionImpact,
 } from '../interfaces/control-center.model';
+import {
+  HealthApp, HealthPlatform, HealthRange, JsonObject, OpsAlert, OpsAlertFilter, normalizeOpsAlert, unwrapList,
+} from '../interfaces/ops-alerts.model';
 
 /**
  * LFEENAdmin.API app-runtime endpoints. The backend talks to the main API, does partial
@@ -77,5 +80,49 @@ export class ControlCenterService {
   /** Returns one entry per platform it changed. */
   saveMaintenance(app: ControlCenterApp, body: SaveMaintenanceRequest): Observable<ReleaseConfig[]> {
     return this.http.put<ReleaseConfig[]>(`${this.apiUrl}/maintenance/${app}`, body);
+  }
+
+  // ── Ops alerts & app health (AppRuntime.View; writes need AppRuntime.ManageAlerts) ──
+
+  /** Newest first, in the API's own order. Empty filters are left out of the query. */
+  getAlerts(filter: OpsAlertFilter): Observable<OpsAlert[]> {
+    let params = new HttpParams().set('take', filter.take);
+    if (filter.status) params = params.set('status', filter.status);
+    if (filter.minSeverity) params = params.set('minSeverity', filter.minSeverity);
+    if (filter.eventType.trim()) params = params.set('eventType', filter.eventType.trim());
+    if (filter.project.trim()) params = params.set('project', filter.project.trim());
+    return this.http.get<unknown>(`${this.apiUrl}/alerts`, { params }).pipe(
+      map(body => unwrapList(body).map(normalizeOpsAlert)),
+    );
+  }
+
+  /** Checks the delivery channel is reachable. */
+  pingAlerts(): Observable<unknown> {
+    return this.http.get<unknown>(`${this.apiUrl}/alerts/ping`);
+  }
+
+  sendTestAlert(): Observable<unknown> {
+    return this.http.post<unknown>(`${this.apiUrl}/alerts/test`, null);
+  }
+
+  getHealth(app: HealthApp, platform: HealthPlatform, range: HealthRange): Observable<JsonObject> {
+    let params = new HttpParams().set('app', app).set('range', range);
+    if (platform) params = params.set('platform', platform);
+    return this.http.get<JsonObject>(`${this.apiUrl}/insights/health`, { params });
+  }
+
+  getHealthSettings(): Observable<JsonObject> {
+    return this.http.get<JsonObject>(`${this.apiUrl}/insights/health/settings`);
+  }
+
+  /** Sends the whole settings object back (unknown fields round-trip unchanged). */
+  saveHealthSettings(body: JsonObject): Observable<JsonObject> {
+    return this.http.put<JsonObject>(`${this.apiUrl}/insights/health/settings`, body);
+  }
+
+  getVersions(app: HealthApp, platform: HealthPlatform, days = 14): Observable<JsonObject> {
+    let params = new HttpParams().set('app', app).set('days', days);
+    if (platform) params = params.set('platform', platform);
+    return this.http.get<JsonObject>(`${this.apiUrl}/insights/versions`, { params });
   }
 }

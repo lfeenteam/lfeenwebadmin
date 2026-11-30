@@ -4,7 +4,15 @@ import { CoreService } from 'src/app/services/core.service';
 import { Observable, Subject, throwError } from 'rxjs';
 import { finalize, shareReplay, tap } from 'rxjs/operators';
 import { signal } from '@angular/core';
-import { LoginRequest, LoginResponse, SidebarItem } from '../../interfaces/login.model';
+import {
+  LoginRequest,
+  LoginResponse,
+  LoginResult,
+  SidebarItem,
+  TwoFactorVerifyRequest,
+  isTwoFactorChallenge,
+} from '../../interfaces/login.model';
+import { TwoFactorMessageResponse } from '../../interfaces/two-factor.model';
 import { environment } from 'src/environments/environment';
 
 @Injectable({
@@ -18,6 +26,9 @@ export class LoginService {
   private forgotPasswordUrl = `${environment.apiBaseUrl}/api/auth/forgot-password`;
   private resetPasswordUrl = `${environment.apiBaseUrl}/api/auth/reset-password`;
   private sidebarUrl = `${environment.apiBaseUrl}/api/auth/sidebar`;
+  // Second sign-in step (TAS-2362): called before there is a session, with the challenge token.
+  private twoFactorSendCodeUrl = `${environment.apiBaseUrl}/api/auth/2fa/send-code`;
+  private twoFactorVerifyUrl = `${environment.apiBaseUrl}/api/auth/2fa/verify`;
   private tokenKey = 'auth_token';
   private refreshTokenKey = 'auth_refresh_token';
   private tokenExpiresKey = 'auth_token_expires_at';
@@ -60,12 +71,32 @@ export class LoginService {
     }
   }
 
-  login(credentials: LoginRequest, rememberMe: boolean = false): Observable<LoginResponse> {
+  /**
+   * Signs in, or — when the account has 2FA on — returns the challenge without storing
+   * anything: the session starts only once verifyTwoFactor() succeeds (TAS-2362).
+   */
+  login(credentials: LoginRequest, rememberMe: boolean = false): Observable<LoginResult> {
     this.loading.set(true);
     // This app is always the web channel: the server then keeps a single web session
     // (a new login here ends the admin's other web sessions) — TAS-2642.
     const body: LoginRequest = { email: credentials.email, password: credentials.password, channel: 'web' };
-    return this.http.post<LoginResponse>(this.apiUrl, body).pipe(
+    return this.http.post<LoginResult>(this.apiUrl, body).pipe(
+      tap((response) => {
+        if (isTwoFactorChallenge(response)) return;
+        this.setRememberMe(rememberMe);
+        this.handleAuthentication(response);
+      })
+    );
+  }
+
+  /** Emails a sign-in code for the challenge (Email method only). */
+  sendTwoFactorCode(twoFactorToken: string): Observable<TwoFactorMessageResponse> {
+    return this.http.post<TwoFactorMessageResponse>(this.twoFactorSendCodeUrl, { twoFactorToken });
+  }
+
+  /** Finishes a 2FA sign-in: the response is a normal login and starts the session. */
+  verifyTwoFactor(request: TwoFactorVerifyRequest, rememberMe: boolean = false): Observable<LoginResponse> {
+    return this.http.post<LoginResponse>(this.twoFactorVerifyUrl, request).pipe(
       tap((response) => {
         this.setRememberMe(rememberMe);
         this.handleAuthentication(response);
@@ -134,9 +165,13 @@ export class LoginService {
     return this.http.post(this.resetPasswordUrl, { email, token, newPassword });
   }
 
-  /** Endpoints for signed-out users: must never carry a (possibly stale) bearer token. */
+  /**
+   * Endpoints for signed-out users: must never carry a (possibly stale) bearer token, and
+   * their 401s (e.g. a wrong 2FA code) are answers for the form, not an ended session.
+   */
   isAnonymousAuthUrl(url: string): boolean {
-    return url.startsWith(this.forgotPasswordUrl) || url.startsWith(this.resetPasswordUrl);
+    return [this.forgotPasswordUrl, this.resetPasswordUrl, this.twoFactorSendCodeUrl, this.twoFactorVerifyUrl]
+      .some((anonymousUrl) => url.startsWith(anonymousUrl));
   }
 
   private setRememberMe(value: boolean): void {

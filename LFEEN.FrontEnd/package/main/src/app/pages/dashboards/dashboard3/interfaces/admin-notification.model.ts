@@ -71,6 +71,8 @@ export interface AdminNotificationQuery {
   pageSize?: number;
   isRead?: boolean | null;
   type?: string | null;
+  /** Matches any of these types; sent as a repeated `types` query param. */
+  types?: string[] | null;
 }
 
 export type NotificationCategory = 'all' | 'complaints' | 'reviews' | 'inquiries' | 'finance' | 'system';

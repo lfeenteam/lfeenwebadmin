@@ -62,7 +62,25 @@ const ACTION_ICONS: Record<string, string> = {
   ClientFaqActivated: 'eye',
   ClientFaqDeactivated: 'eye-off',
   ClientFaqDeleted: 'trash',
-  ReviewRewardSettingsUpdated: 'gift'
+  ReviewRewardSettingsUpdated: 'gift',
+  PlatformGeneralSettingsUpdated: 'settings',
+  PlatformNotificationSettingsUpdated: 'bell-cog',
+  DemoAccountCreated: 'user-plus',
+  DemoAccountDisabled: 'user-off',
+  DemoAccountExtended: 'calendar-plus',
+  DemoAccountPinReset: 'key',
+  DemoAccountUnlocked: 'lock-open',
+  DemoAttachmentsUploaded: 'paperclip',
+  DemoInvitationResent: 'send',
+  AppMaintenanceChanged: 'tool',
+  AppReleaseConfigUpdated: 'rocket',
+  AppThemeApproved: 'palette',
+  AppThemeDeleted: 'trash',
+  AccountProfileChangeApproved: 'user-check',
+  AccountProfileChangeRejected: 'user-x',
+  BookingReviewReportApproved: 'circle-check',
+  BookingReviewReportRejected: 'circle-x',
+  AgreementDraftCreated: 'file-text'
 };
 
 // Unknown (future) action codes get a neutral icon.
@@ -71,9 +89,12 @@ export function auditActionIcon(actionCode: string): string {
 }
 
 // Not "completed": the global todo styles strike that class through.
-export function auditStatusClass(status: AdminAuditStatus): 'succeeded' | 'failed' | 'denied' {
+export type AuditStatusClass = 'succeeded' | 'failed' | 'user-error' | 'denied';
+
+export function auditStatusClass(status: AdminAuditStatus): AuditStatusClass {
   if (status === 'Succeeded') return 'succeeded';
   if (status === 'Denied') return 'denied';
+  if (status === 'UserError') return 'user-error';
   return 'failed';
 }
 

@@ -1,0 +1,98 @@
+<div class="blocked-words" [dir]="currentDir">
+
+  <!-- Toolbar: summary + search + refresh -->
+  <div class="list-toolbar">
+    <div class="list-summary">
+      @if (!loading && !loadError && !forbidden && rows.length) {
+        <span class="summary-total">
+          {{ 'd3.bookings.blockedWords.summary' | appPlural: rows.length }}
+        </span>
+      }
+    </div>
+    <div class="toolbar-actions">
+      @if (!loading && !loadError && !forbidden && rows.length) {
+        <div class="search-box">
+          <i-tabler name="search" class="icon-16 search-icon"></i-tabler>
+          <input
+            type="search"
+            class="search-input"
+            dir="auto"
+            autocomplete="off"
+            [(ngModel)]="search"
+            [placeholder]="'d3.bookings.blockedWords.searchPlaceholder' | translate"
+            [attr.aria-label]="'d3.bookings.blockedWords.searchPlaceholder' | translate" />
+        </div>
+      }
+      <button type="button" class="refresh-btn" [disabled]="loading" (click)="load()">
+        <i-tabler name="refresh" class="icon-16"></i-tabler>
+        <span>{{ 'd3.bookings.reviewReports.refresh' | translate }}</span>
+      </button>
+    </div>
+  </div>
+
+  <p class="list-hint">
+    <i-tabler name="info-circle" class="icon-16"></i-tabler>
+    <span>{{ 'd3.bookings.blockedWords.hint' | translate }}</span>
+  </p>
+
+  @if (loading) {
+    <app-dashboard-loading variant="table" [rows]="4"></app-dashboard-loading>
+  } @else if (forbidden) {
+    <div class="state-box">
+      <i-tabler name="shield-lock" class="icon-40"></i-tabler>
+      <span>{{ 'd3.bookings.blockedWords.forbidden' | translate }}</span>
+    </div>
+  } @else if (loadError) {
+    <div class="state-box">
+      <i-tabler name="alert-triangle" class="icon-40"></i-tabler>
+      <span>{{ 'd3.bookings.blockedWords.loadError' | translate }}</span>
+      <button type="button" class="retry-btn" (click)="load()">{{ 'd3.bookings.reviewReports.retry' | translate }}</button>
+    </div>
+  } @else if (!rows.length) {
+    <div class="state-box">
+      <i-tabler name="list-check" class="icon-40"></i-tabler>
+      <span>{{ 'd3.bookings.blockedWords.empty' | translate }}</span>
+    </div>
+  } @else if (!filteredRows.length) {
+    <div class="state-box">
+      <i-tabler name="search-off" class="icon-40"></i-tabler>
+      <span>{{ 'd3.bookings.blockedWords.noMatch' | translate }}</span>
+      <button type="button" class="retry-btn" (click)="clearSearch()">{{ 'd3.bookings.blockedWords.clearSearch' | translate }}</button>
+    </div>
+  } @else {
+    <ul class="word-list" [attr.aria-label]="'d3.bookings.blockedWords.listLabel' | translate">
+      @for (row of filteredRows; track row.item.id) {
+        <li class="word-row" [class.is-busy]="busyIds.has(row.item.id)">
+          <div class="word-main">
+            <span class="word-chip" dir="auto">{{ row.item.word }}</span>
+            <span class="word-meta">
+              <span [title]="fmtDate(row.item.addedAtUtc)">
+                <i-tabler name="clock" class="icon-14"></i-tabler>
+                {{ 'd3.bookings.blockedWords.addedAt' | translate: { time: fmtRelative(row.item.addedAtUtc) } }}
+              </span>
+              @if (row.item.sourceReportId) {
+                <span>
+                  <i-tabler name="flag" class="icon-14"></i-tabler>
+                  {{ 'd3.bookings.blockedWords.fromReport' | translate }}
+                </span>
+              }
+            </span>
+          </div>
+
+          @if (canModerate) {
+            <button
+              type="button"
+              class="unblock-btn"
+              [disabled]="busyIds.has(row.item.id)"
+              [attr.aria-label]="'d3.bookings.blockedWords.actions.unblockWord' | translate: { word: row.item.word }"
+              (click)="openUnblock(row)">
+              <i-tabler name="lock-open" class="icon-16"></i-tabler>
+              <span>{{ 'd3.bookings.blockedWords.actions.unblock' | translate }}</span>
+            </button>
+          }
+        </li>
+      }
+    </ul>
+  }
+
+</div>

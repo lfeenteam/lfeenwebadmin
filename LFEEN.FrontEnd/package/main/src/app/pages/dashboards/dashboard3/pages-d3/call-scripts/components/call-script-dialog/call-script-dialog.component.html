@@ -1,139 +1,251 @@
-<div class="cs-dialog" [dir]="dirSignal()">
+<div class="cs-dialog cxd" [dir]="dirSignal()">
 
-  <div class="cs-dialog-header">
-    <span class="title-accent"></span>
-    <div class="header-text-block">
+  <div class="cxd-head">
+    <span class="cxd-badge"><i-tabler name="phone-call" class="icon-18"></i-tabler></span>
+    <div class="cxd-head__text">
       <h2 class="dialog-title">{{ (isEditMode ? 'd3.callScripts.dialog.editTitle' : 'd3.callScripts.dialog.addTitle') | translate }}</h2>
-      @if (data.script; as script) {
-        <span class="scenario-badge">
-          <i-tabler name="phone-call" class="icon-12"></i-tabler>
-          {{ scenarioName(script.scenarioType, script.scenarioLabel) }}
-        </span>
-      }
+      <p>
+        @if (data.script; as script) {
+          {{ scenarioName(script.scenarioType, script.scenarioLabel) }} · {{ 'd3.callScripts.layout.version' | translate: { id: script.id } }}
+        } @else {
+          {{ 'd3.callScripts.layout.dialogHint' | translate }}
+        }
+      </p>
     </div>
-    <button class="cancel-link" type="button" [disabled]="submitting()" (click)="close()">
-      {{ 'd3.callScripts.dialog.cancel' | translate }}
+    <div class="cxd-steps" aria-hidden="true">
+      @if (!isEditMode) {
+        <span [class.is-done]="scenarioOk"><i>1</i>{{ 'd3.callScripts.layout.stepScenario' | translate }}</span>
+      }
+      <span [class.is-done]="fileState() === 'ok'"><i>{{ isEditMode ? 1 : 2 }}</i>{{ 'd3.callScripts.layout.stepFile' | translate }}</span>
+      <span [class.is-done]="optionsOk"><i>{{ isEditMode ? 2 : 3 }}</i>{{ 'd3.callScripts.layout.stepOptions' | translate }}</span>
+    </div>
+    <button class="cxd-ico" type="button" [disabled]="submitting()" (click)="close()" [attr.aria-label]="'d3.callScripts.dialog.cancel' | translate">
       <i-tabler name="x" class="icon-16"></i-tabler>
     </button>
   </div>
 
-  <mat-dialog-content class="cs-dialog-body">
-    <form [formGroup]="form">
+  <!-- One scroll for the whole body; the preview column is sticky -->
+  <div class="cxd-main">
+    <form class="cxd-form" [formGroup]="form">
 
       @if (!isEditMode) {
-        <div class="field-section">
-          <p class="section-label">{{ 'd3.callScripts.dialog.scenarioSection' | translate }}</p>
-          <mat-select class="cs-select" formControlName="scenarioType" disableOptionCentering
-            panelClass="cs-scenario-panel"
-            [class.cs-select-invalid]="form.get('scenarioType')?.invalid && form.get('scenarioType')?.touched"
-            [placeholder]="'d3.callScripts.dialog.scenarioPlaceholder' | translate">
-            <mat-select-trigger>
-              <span class="select-trigger">
-                <i-tabler name="phone-call" class="icon-16 trigger-icon"></i-tabler>
-                <span class="trigger-label">{{ scenarioName(form.get('scenarioType')?.value) }}</span>
-              </span>
-            </mat-select-trigger>
-            @for (scenario of data.scenarios; track scenario) {
-              <mat-option [value]="scenario">
-                <span class="scenario-option">
-                  <span class="scenario-option-label">{{ scenarioName(scenario) }}</span>
-                  @if (scenarioHintText(scenario); as hint) {
-                    <span class="scenario-option-hint">{{ hint }}</span>
-                  }
-                </span>
-              </mat-option>
+        <section class="cxd-step" [class.is-ok]="scenarioOk" style="--d: 0">
+          <span class="cxd-n">1</span>
+          <div class="cxd-step__body">
+            <h3>{{ 'd3.callScripts.dialog.scenarioSection' | translate }}</h3>
+            <p class="cxd-sub">{{ 'd3.callScripts.layout.scenarioSub' | translate }}</p>
+            <div class="cxd-choice" role="radiogroup" [attr.aria-label]="'d3.callScripts.dialog.scenarioSection' | translate">
+              @for (scenario of data.scenarios; track scenario) {
+                <button type="button" class="cxd-opt" role="radio" [attr.aria-checked]="form.get('scenarioType')?.value === scenario" (click)="pickScenario(scenario)">
+                  <span class="cxd-opt__ic"><i-tabler [name]="scenarioIcon(scenario)" class="icon-16"></i-tabler></span>
+                  <span class="cxd-opt__tx">
+                    <b>{{ scenarioName(scenario) }}</b>
+                    @if (scenarioHintText(scenario); as hint) { <small>{{ hint }}</small> }
+                  </span>
+                  <span class="cxd-radio"></span>
+                </button>
+              }
+            </div>
+            @if (form.get('scenarioType')?.invalid && form.get('scenarioType')?.touched) {
+              <p class="field-error-msg">{{ 'd3.callScripts.dialog.validation.scenarioRequired' | translate }}</p>
             }
-          </mat-select>
-          @if (form.get('scenarioType')?.invalid && form.get('scenarioType')?.touched) {
-            <p class="field-error-msg">{{ 'd3.callScripts.dialog.validation.scenarioRequired' | translate }}</p>
-          }
-        </div>
+          </div>
+        </section>
       }
 
-      <div class="field-section">
-        <p class="section-label">{{ 'd3.callScripts.dialog.audioSection' | translate }}</p>
-        <input class="cs-input" type="text" dir="ltr" formControlName="audioFileUrl"
-          [class.cs-input-invalid]="form.get('audioFileUrl')?.invalid && form.get('audioFileUrl')?.touched"
-          [placeholder]="'d3.callScripts.dialog.audioUrlPlaceholder' | translate">
-        @if (controlError(form.get('audioFileUrl'), [['required', 'audioUrlRequired'], ['audioUrl', 'audioUrlInvalid']]); as key) {
-          <p class="field-error-msg">{{ 'd3.callScripts.dialog.validation.' + key | translate }}</p>
-        }
-      </div>
-
-      <div class="field-section">
-        <div class="section-head-row">
-          <p class="section-label">{{ 'd3.callScripts.dialog.optionsSection' | translate }}</p>
-          <button class="add-option-btn" type="button" [disabled]="!canAddOption" (click)="addOption()"
-            [attr.title]="canAddOption ? null : ('d3.callScripts.dialog.validation.optionsMax' | translate: { max: optionsMax })">
-            <i-tabler name="plus" class="icon-14"></i-tabler>
-            {{ 'd3.callScripts.dialog.addOption' | translate }}
-          </button>
-        </div>
-
-        <div class="options-list" formArrayName="options">
-          @for (option of options.controls; track $index) {
-            <div class="option-row" [formGroupName]="$index">
-              <div class="option-row-fields">
-                <div class="option-field digit-field">
-                  <label class="lang-label">{{ 'd3.callScripts.dialog.digit' | translate }}</label>
-                  <input class="cs-input" type="text" dir="ltr" formControlName="digit" maxlength="1"
-                    [class.cs-input-invalid]="(option.get('digit')?.invalid && option.get('digit')?.touched) || isDuplicateDigit($index)"
-                    [placeholder]="'d3.callScripts.dialog.digitPlaceholder' | translate">
-                </div>
-                <div class="option-field desc-field">
-                  <div class="label-row">
-                    <label class="lang-label">{{ 'd3.callScripts.dialog.description' | translate }}</label>
-                    <span class="char-count" [class.is-full]="descriptionLength($index) >= descriptionMax">{{ descriptionLength($index) }} / {{ descriptionMax }}</span>
-                  </div>
-                  <input class="cs-input" type="text" formControlName="description" [attr.maxlength]="descriptionMax"
-                    [class.cs-input-invalid]="option.get('description')?.invalid && option.get('description')?.touched"
-                    [placeholder]="'d3.callScripts.dialog.descriptionPlaceholder' | translate">
-                </div>
-                <button class="remove-option-btn" type="button" [disabled]="options.length <= 1" (click)="removeOption($index)"
-                  [attr.aria-label]="'d3.callScripts.dialog.removeOption' | translate"
-                  [attr.title]="'d3.callScripts.dialog.removeOption' | translate">
-                  <i-tabler name="trash" class="icon-16" aria-hidden="true"></i-tabler>
-                </button>
-              </div>
-              <!-- Errors live outside the grid: inside a cell they'd make it taller and push the other cells down (align-items: end). -->
-              @if (controlError(option.get('digit'), [['required', 'digitRequired'], ['digit', 'digitInvalid']]); as key) {
-                <p class="field-error-msg row-error">{{ 'd3.callScripts.dialog.validation.' + key | translate }}</p>
+      <section class="cxd-step" [class.is-ok]="fileState() === 'ok'" style="--d: 1">
+        <span class="cxd-n">{{ isEditMode ? 1 : 2 }}</span>
+        <div class="cxd-step__body">
+          <h3>{{ 'd3.callScripts.dialog.audioSection' | translate }}</h3>
+          <p class="cxd-sub">{{ 'd3.callScripts.layout.audioSub' | translate }}</p>
+          <label class="cxd-in" [class.is-invalid]="(form.get('audioFileUrl')?.invalid && form.get('audioFileUrl')?.touched) || fileState() === 'error'">
+            <i-tabler name="link" class="icon-16"></i-tabler>
+            <input type="text" dir="ltr" formControlName="audioFileUrl" [placeholder]="'d3.callScripts.dialog.audioUrlPlaceholder' | translate">
+            <!-- File check: the browser loads the file's metadata -->
+            @switch (fileState()) {
+              @case ('idle') {
+                <span class="cxd-state"><i-tabler name="volume" class="icon-14"></i-tabler>{{ 'd3.callScripts.layout.stateIdle' | translate }}</span>
               }
-              @if (controlError(option.get('description'), [['required', 'descriptionRequired'], ['maxlength', 'descriptionTooLong']]); as key) {
-                <p class="field-error-msg row-error">{{ 'd3.callScripts.dialog.validation.' + key | translate: { max: descriptionMax } }}</p>
+              @case ('loading') {
+                <span class="cxd-state"><span class="cxd-spin"></span>{{ 'd3.callScripts.layout.stateLoading' | translate }}</span>
               }
-              <div class="option-field response-field">
-                <label class="lang-label">{{ 'd3.callScripts.dialog.responseUrl' | translate }}</label>
-                <input class="cs-input" type="text" dir="ltr" formControlName="responseMessageFileUrl"
-                  [class.cs-input-invalid]="option.get('responseMessageFileUrl')?.invalid && option.get('responseMessageFileUrl')?.touched"
-                  [placeholder]="'d3.callScripts.dialog.responseUrlPlaceholder' | translate">
-                @if (controlError(option.get('responseMessageFileUrl'), [['audioUrl', 'responseUrlInvalid']]); as key) {
-                  <p class="field-error-msg">{{ 'd3.callScripts.dialog.validation.' + key | translate }}</p>
-                }
-              </div>
+              @case ('error') {
+                <span class="cxd-state is-bad"><i-tabler name="alert-triangle" class="icon-14"></i-tabler>{{ 'd3.callScripts.layout.stateError' | translate }}</span>
+              }
+              @case ('ok') {
+                <span class="cxd-state is-ok"><i-tabler name="circle-check" class="icon-14"></i-tabler>{{ 'd3.callScripts.layout.stateOk' | translate: { time: fmtTime(fileDuration()) } }}</span>
+              }
+            }
+          </label>
+          @if (controlError(form.get('audioFileUrl'), [['required', 'audioUrlRequired'], ['audioUrl', 'audioUrlInvalid']]); as key) {
+            <p class="field-error-msg">{{ 'd3.callScripts.dialog.validation.' + key | translate }}</p>
+          } @else if (fileState() === 'error') {
+            <p class="field-error-msg" role="alert">{{ 'd3.callScripts.layout.verifyError' | translate }}</p>
+          }
+
+          @if (fileState() === 'ok') {
+            <div class="cxd-ply" [class.is-on]="previewKey() === 'main'">
+              <button type="button" class="cxd-pb" (click)="togglePreview('main', form.get('audioFileUrl')?.value)"
+                [attr.aria-label]="(previewKey() === 'main' ? 'd3.callScripts.layout.pause' : 'd3.callScripts.layout.play') | translate">
+                <i-tabler [name]="previewKey() === 'main' ? 'player-pause-filled' : 'player-play-filled'" class="icon-16"></i-tabler>
+              </button>
+              <span class="cxd-seek">
+                <span class="cxd-wave">
+                  @for (h of waveBars; track $index) {
+                    <i [style.height.%]="h" [class.is-past]="previewKey() === 'main' && $index < waveBars.length * previewProgress()"></i>
+                  }
+                </span>
+                <input type="range" min="0" max="1000" [value]="previewKey() === 'main' ? previewProgress() * 1000 : 0"
+                  (input)="seekPreview(+$any($event.target).value / 1000)" [attr.aria-label]="'d3.callScripts.layout.seek' | translate">
+              </span>
+              <time>{{ previewKey() === 'main' ? fmtTime(previewTime()) : fmtTime(fileDuration()) }}</time>
             </div>
           }
         </div>
-        @if (options.hasError('duplicateDigit')) {
-          <p class="field-error-msg" role="alert">{{ 'd3.callScripts.dialog.validation.digitDuplicate' | translate }}</p>
-        }
-        @if (options.hasError('maxOptions')) {
-          <p class="field-error-msg">{{ 'd3.callScripts.dialog.validation.optionsMax' | translate: { max: optionsMax } }}</p>
-        }
-      </div>
+      </section>
 
-      <div class="field-section active-section">
-        <div class="active-toggle-row">
-          <div class="active-toggle-text">
-            <p class="section-label no-margin" id="cs-active-label">{{ 'd3.callScripts.dialog.activeLabel' | translate }}</p>
-            <span class="active-hint" id="cs-active-hint">{{ 'd3.callScripts.dialog.activeHint' | translate }}</span>
+      <section class="cxd-step" [class.is-ok]="optionsOk" style="--d: 2">
+        <span class="cxd-n">{{ isEditMode ? 2 : 3 }}</span>
+        <div class="cxd-step__body">
+          <h3>{{ 'd3.callScripts.dialog.optionsSection' | translate }}</h3>
+          <p class="cxd-sub">{{ 'd3.callScripts.layout.optionsSub' | translate }}</p>
+
+          <div class="options-list cxd-opts" formArrayName="options">
+            @for (option of options.controls; track option; let i = $index) {
+              <div class="cxd-row" [formGroupName]="i">
+                <label class="cxd-key" [class.is-invalid]="(option.get('digit')?.invalid && option.get('digit')?.touched) || isDuplicateDigit(i)">
+                  <span class="cxd-hidden">{{ 'd3.callScripts.dialog.digit' | translate }}</span>
+                  <input type="text" dir="ltr" inputmode="numeric" formControlName="digit" maxlength="1" [placeholder]="'d3.callScripts.dialog.digitPlaceholder' | translate">
+                </label>
+                <div class="cxd-row__fields">
+                  <div class="cxd-label"><span>{{ 'd3.callScripts.dialog.description' | translate }}</span><small [class.is-full]="descriptionLength(i) >= descriptionMax">{{ descriptionLength(i) }} / {{ descriptionMax }}</small></div>
+                  <label class="cxd-in is-sm" [class.is-invalid]="option.get('description')?.invalid && option.get('description')?.touched">
+                    <input type="text" formControlName="description" [attr.maxlength]="descriptionMax" [placeholder]="'d3.callScripts.dialog.descriptionPlaceholder' | translate">
+                  </label>
+                  <div class="cxd-label"><span>{{ 'd3.callScripts.dialog.responseUrl' | translate }}</span></div>
+                  <div class="cxd-in is-sm" [class.is-invalid]="option.get('responseMessageFileUrl')?.invalid && option.get('responseMessageFileUrl')?.touched">
+                    <i-tabler name="link" class="icon-16"></i-tabler>
+                    <input type="text" dir="ltr" formControlName="responseMessageFileUrl" [placeholder]="'d3.callScripts.dialog.responseUrlPlaceholder' | translate" [attr.aria-label]="'d3.callScripts.dialog.responseUrl' | translate">
+                    @if (option.get('responseMessageFileUrl')?.value && option.get('responseMessageFileUrl')?.valid) {
+                      <button type="button" class="cxd-mini" [class.is-on]="previewKey() === 'opt' + i" (click)="togglePreview('opt' + i, option.get('responseMessageFileUrl')?.value)"
+                        [attr.aria-label]="(previewKey() === 'opt' + i ? 'd3.callScripts.layout.pause' : 'd3.callScripts.layout.playReply') | translate">
+                        <i-tabler [name]="previewKey() === 'opt' + i ? 'player-pause-filled' : 'player-play-filled'" class="icon-12"></i-tabler>
+                      </button>
+                    }
+                  </div>
+                  @if (controlError(option.get('digit'), [['required', 'digitRequired'], ['digit', 'digitInvalid']]); as key) {
+                    <p class="field-error-msg row-error">{{ 'd3.callScripts.dialog.validation.' + key | translate }}</p>
+                  }
+                  @if (controlError(option.get('description'), [['required', 'descriptionRequired'], ['maxlength', 'descriptionTooLong']]); as key) {
+                    <p class="field-error-msg row-error">{{ 'd3.callScripts.dialog.validation.' + key | translate: { max: descriptionMax } }}</p>
+                  }
+                  @if (controlError(option.get('responseMessageFileUrl'), [['audioUrl', 'responseUrlInvalid']]); as key) {
+                    <p class="field-error-msg">{{ 'd3.callScripts.dialog.validation.' + key | translate }}</p>
+                  }
+                </div>
+                <button class="cxd-ico is-danger" type="button" [disabled]="options.length <= 1" (click)="removeOption(i)"
+                  [attr.aria-label]="'d3.callScripts.dialog.removeOption' | translate" [attr.title]="'d3.callScripts.dialog.removeOption' | translate">
+                  <i-tabler name="trash" class="icon-16" aria-hidden="true"></i-tabler>
+                </button>
+              </div>
+            }
           </div>
-          <mat-slide-toggle formControlName="isActive" aria-labelledby="cs-active-label" aria-describedby="cs-active-hint"></mat-slide-toggle>
+          @if (options.hasError('duplicateDigit')) {
+            <p class="field-error-msg" role="alert">{{ 'd3.callScripts.dialog.validation.digitDuplicate' | translate }}</p>
+          }
+          @if (options.hasError('maxOptions')) {
+            <p class="field-error-msg">{{ 'd3.callScripts.dialog.validation.optionsMax' | translate: { max: optionsMax } }}</p>
+          }
+          <button class="cxd-add" type="button" [disabled]="!canAddOption" (click)="addOption()"
+            [attr.title]="canAddOption ? null : ('d3.callScripts.dialog.validation.optionsMax' | translate: { max: optionsMax })">
+            <i-tabler name="plus" class="icon-16"></i-tabler>
+            {{ 'd3.callScripts.dialog.addOption' | translate }}
+            <small>{{ options.length }} / {{ optionsMax }}</small>
+          </button>
+        </div>
+      </section>
+    </form>
+
+    <!-- Live preview of what the guest hears -->
+    <aside class="cxd-aside" [attr.aria-label]="'d3.callScripts.layout.previewTitle' | translate">
+      <h4>{{ 'd3.callScripts.layout.previewTitle' | translate }}</h4>
+      <div class="cxd-scene" aria-hidden="true">
+        <div class="cxd-device">
+          <div class="cxd-screen" dir="rtl">
+            <span class="cxd-island"></span>
+            <div class="cxd-sbar" dir="ltr">
+              <span>9:41</span>
+              <span class="cxd-sbar__r">
+                <span class="cxd-sig"><i></i><i></i><i></i><i></i></span>
+                <span class="cxd-batt"><i></i></span>
+              </span>
+            </div>
+            <div class="cxd-caller">
+              <span class="cxd-caller__av"><i-tabler name="phone-call" class="icon-20"></i-tabler></span>
+              <b>{{ 'd3.callScripts.layout.callerName' | translate }}</b>
+              <small>{{ currentScenario ? scenarioName(currentScenario) : ('d3.callScripts.dialog.scenarioPlaceholder' | translate) }}</small>
+              <time dir="ltr">{{ callTime }}</time>
+            </div>
+            <div class="cxd-msg" [class.is-on]="previewKey() === 'main'">
+              <i-tabler name="volume" class="icon-14"></i-tabler>
+              <span>
+                {{ 'd3.callScripts.layout.mainMessage' | translate }} ·
+                {{ fileState() === 'ok' ? fmtTime(fileDuration()) : ('d3.callScripts.layout.notVerified' | translate) }}
+              </span>
+              <span class="cxd-eq"><i></i><i></i><i></i></span>
+            </div>
+            <div class="cxd-keys" dir="ltr">
+              @for (k of keypad; track k) {
+                <span [class.is-set]="usedDigits.includes(k)">{{ k }}@if (keyLetters[k]; as l) {<small>{{ l }}</small>}</span>
+              }
+            </div>
+            <span class="cxd-end"><i-tabler name="phone-off" class="icon-18"></i-tabler></span>
+            <span class="cxd-home"></span>
+          </div>
         </div>
       </div>
 
-    </form>
-  </mat-dialog-content>
+      <h4>{{ 'd3.callScripts.layout.readiness' | translate }}</h4>
+      <div class="cxd-rings">
+        <div class="cxd-ring" [class.is-ok]="scenarioOk">
+          <svg viewBox="0 0 52 52" aria-hidden="true"><circle class="bg" cx="26" cy="26" r="22"></circle><circle class="fg" cx="26" cy="26" r="22" [attr.stroke-dasharray]="ringLength" [attr.stroke-dashoffset]="ringOffset(scenarioOk ? 1 : 0)"></circle></svg>
+          <span class="cxd-ring__in">@if (scenarioOk) { <i-tabler name="check" class="icon-16"></i-tabler> } @else { 1 }</span>
+          <b>{{ 'd3.callScripts.layout.stepScenario' | translate }}</b>
+          <small>{{ currentScenario ? scenarioName(currentScenario) : ('d3.callScripts.layout.notChosen' | translate) }}</small>
+        </div>
+        <div class="cxd-ring" [class.is-ok]="fileState() === 'ok'" [class.is-bad]="fileState() === 'error'">
+          <svg viewBox="0 0 52 52" aria-hidden="true"><circle class="bg" cx="26" cy="26" r="22"></circle><circle class="fg" cx="26" cy="26" r="22" [attr.stroke-dasharray]="ringLength" [attr.stroke-dashoffset]="ringOffset(fileRatio)"></circle></svg>
+          <span class="cxd-ring__in">
+            @switch (fileState()) {
+              @case ('ok') { <i-tabler name="check" class="icon-16"></i-tabler> }
+              @case ('error') { ! }
+              @default { 2 }
+            }
+          </span>
+          <b>{{ 'd3.callScripts.layout.stepFile' | translate }}</b>
+          <small>
+            @switch (fileState()) {
+              @case ('ok') { {{ 'd3.callScripts.layout.stateOk' | translate: { time: fmtTime(fileDuration()) } }} }
+              @case ('error') { {{ 'd3.callScripts.layout.stateError' | translate }} }
+              @case ('loading') { {{ 'd3.callScripts.layout.stateLoading' | translate }} }
+              @default { {{ 'd3.callScripts.layout.notVerified' | translate }} }
+            }
+          </small>
+        </div>
+        <div class="cxd-ring" [class.is-ok]="optionsOk" [class.is-bad]="hasDuplicate">
+          <svg viewBox="0 0 52 52" aria-hidden="true"><circle class="bg" cx="26" cy="26" r="22"></circle><circle class="fg" cx="26" cy="26" r="22" [attr.stroke-dasharray]="ringLength" [attr.stroke-dashoffset]="ringOffset(optionsRatio)"></circle></svg>
+          <span class="cxd-ring__in">
+            @if (optionsOk) { <i-tabler name="check" class="icon-16"></i-tabler> } @else if (hasDuplicate) { ! } @else { {{ doneCount }}/{{ options.length }} }
+          </span>
+          <b>{{ 'd3.callScripts.layout.stepOptions' | translate }}</b>
+          <small>
+            @if (hasDuplicate) { {{ 'd3.callScripts.layout.duplicateKey' | translate }} }
+            @else { {{ 'd3.callScripts.layout.optionsDone' | translate: { done: doneCount, total: options.length } }} }
+          </small>
+        </div>
+      </div>
+    </aside>
+  </div>
 
   @if (serverError()) {
     <div class="server-error" role="alert">
@@ -142,16 +254,24 @@
     </div>
   }
 
-  <div class="cs-dialog-footer">
-    <button class="submit-btn" type="button" [disabled]="submitting()" (click)="save()">
-      @if (submitting()) {
-        {{ 'd3.callScripts.dialog.saving' | translate }}
-      } @else {
-        {{ (isEditMode ? 'common.save' : 'd3.callScripts.dialog.create') | translate }}
-      }
-    </button>
-    <button class="clear-btn" type="button" [disabled]="submitting()" (click)="close()">
+  <div class="cxd-foot">
+    <label class="cxd-toggle">
+      <mat-slide-toggle [formControl]="activeCtrl" aria-labelledby="cs-active-label" aria-describedby="cs-active-hint"></mat-slide-toggle>
+      <span>
+        <b id="cs-active-label">{{ 'd3.callScripts.layout.activateOnSave' | translate }}</b>
+        <small id="cs-active-hint">{{ (activeCtrl.value ? 'd3.callScripts.layout.willBeActive' : 'd3.callScripts.layout.willBeInactive') | translate }}</small>
+      </span>
+    </label>
+    <span class="cxd-push"></span>
+    <button class="cxd-btn" type="button" [disabled]="submitting()" (click)="close()">
       {{ 'd3.callScripts.dialog.cancel' | translate }}
+    </button>
+    <button class="cxd-btn is-ink" type="button" [disabled]="submitting()" (click)="save()">
+      @if (submitting()) {
+        <span class="cxd-spin"></span>{{ 'd3.callScripts.dialog.saving' | translate }}
+      } @else {
+        <i-tabler name="check" class="icon-16"></i-tabler>{{ (isEditMode ? 'common.save' : 'd3.callScripts.dialog.create') | translate }}
+      }
     </button>
   </div>
 

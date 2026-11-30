@@ -86,6 +86,11 @@ export interface AccountDetail {
     trademarkDocumentUrl: string | null;
     crCertificateFileId: string | null;
     crCertificateUrl: string | null;
+    // Commercial registry status read from Wathq (BUG-2645); all null when the registry was never checked
+    wathqStatusName?: string | null;
+    wathqConfirmationDate?: string | null;
+    wathqCheckedAtUtc?: string | null;
+    wathqStatusActive?: boolean | null;
   } | null;
   contact: {
     phoneNumber: string | null;

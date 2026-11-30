@@ -348,6 +348,37 @@ export class ReviewAccountComponent implements OnInit, OnDestroy {
     return { done: values.filter(v => !!v).length, total: values.length };
   }
 
+  /** Wathq said the commercial registry is suspended or struck off. Null means "not checked", not inactive. */
+  get wathqInactive(): boolean {
+    return this.account?.business?.wathqStatusActive === false;
+  }
+
+  get wathqChecked(): boolean {
+    const b = this.account?.business;
+    return b?.wathqStatusActive != null || !!b?.wathqStatusName || !!b?.wathqCheckedAtUtc;
+  }
+
+  get wathqTone(): 'ok' | 'bad' | 'mute' {
+    const active = this.account?.business?.wathqStatusActive;
+    return active === true ? 'ok' : active === false ? 'bad' : 'mute';
+  }
+
+  /** Status label from Wathq, or a generic active/inactive label when Wathq sent no name. */
+  get wathqStatusLabel(): string {
+    const name = this.account?.business?.wathqStatusName?.trim();
+    if (name) return name;
+    const active = this.account?.business?.wathqStatusActive;
+    if (active == null) return '';
+    return this.translate.instant(active ? 'd3.reviewAccount.facilityInfo.wathqActive' : 'd3.reviewAccount.facilityInfo.wathqInactive');
+  }
+
+  /** The API sends the check time in UTC; a value without an offset would otherwise be read as local time. */
+  get wathqCheckedAt(): string | null {
+    const v = this.account?.business?.wathqCheckedAtUtc;
+    if (!v) return null;
+    return /(Z|[+-]\d{2}:?\d{2})$/i.test(v) ? v : `${v}Z`;
+  }
+
   get taxFilled(): { done: number; total: number } {
     const a = this.account;
     const values = [a?.business?.taxNumber || a?.tax?.vatNumber, a?.contact?.region, a?.contact?.city, a?.contact?.district,

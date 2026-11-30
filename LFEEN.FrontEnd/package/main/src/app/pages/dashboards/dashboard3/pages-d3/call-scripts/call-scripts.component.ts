@@ -1,4 +1,5 @@
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, ElementRef, HostListener, NgZone, OnInit, QueryList, ViewChildren, afterNextRender, computed, inject, signal } from '@angular/core';
+import { A11yModule } from '@angular/cdk/a11y';
 import { CommonModule } from '@angular/common';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { TablerIconsModule } from 'angular-tabler-icons';
@@ -10,7 +11,7 @@ import { DashboardLoadingComponent } from 'src/app/components/dashboard3/dashboa
 import { DashboardEmptyComponent } from 'src/app/components/dashboard3/dashboard-empty/dashboard-empty.component';
 import { DeleteConfirmDialogComponent } from '../team-management/components/delete-confirm-dialog/delete-confirm-dialog.component';
 import { LoginService } from '../../services/login/login.service';
-import { CALL_SCRIPT_SCENARIOS, CallScript, scenarioDisplayName } from './interfaces/call-script.model';
+import { CALL_SCRIPT_SCENARIOS, CallScript, scenarioDisplayName, scenarioHint } from './interfaces/call-script.model';
 import { resolveCallScriptError } from './interfaces/call-script-error.util';
 import { CallScriptsService } from './services/call-scripts.service';
 import { CallScriptDialogComponent, CallScriptDialogResult } from './components/call-script-dialog/call-script-dialog.component';
@@ -19,9 +20,9 @@ import { appLocale } from 'src/app/utils/locale-format.util';
 @Component({
   selector: 'app-call-scripts',
   standalone: true,
-  imports: [CommonModule, TranslateModule, TablerIconsModule, MaterialModule, DashboardLoadingComponent, DashboardEmptyComponent],
+  imports: [CommonModule, TranslateModule, TablerIconsModule, MaterialModule, DashboardLoadingComponent, DashboardEmptyComponent, A11yModule],
   templateUrl: './call-scripts.component.html',
-  styleUrl: './call-scripts.component.scss'
+  styleUrls: ['./call-scripts.component.scss', './call-scripts-layout.scss']
 })
 export class CallScriptsComponent implements OnInit {
   private dialog = inject(MatDialog);
@@ -52,6 +53,274 @@ export class CallScriptsComponent implements OnInit {
   totalCount = computed(() => this.scripts().length);
   activeCount = computed(() => this.scripts().filter(s => s.isActive).length);
 
+  // ── Filters & grouping (display only) ──
+
+  readonly statusOptions = ['all', 'active', 'inactive'] as const;
+  scenarioFilter = signal<string>('all');
+  statusFilter = signal<'all' | 'active' | 'inactive'>('all');
+  search = signal('');
+  collapsed = signal(new Set<string>());
+  private expanded = signal(new Set<string>());
+  selected = signal<CallScript | null>(null);
+  private static readonly GROUP_PAGE = 8;
+
+  /** The known scenarios plus any other type the API returns, in a stable order. */
+  scenarioTabs = computed(() => {
+    const extra = this.scripts().map(s => s.scenarioType).filter(t => !CALL_SCRIPT_SCENARIOS.includes(t));
+    return [...CALL_SCRIPT_SCENARIOS, ...new Set(extra)];
+  });
+
+  missingScenarios = computed(() => CALL_SCRIPT_SCENARIOS.filter(t => !this.scripts().some(s => s.scenarioType === t && s.isActive)));
+
+  lastUpdated = computed(() => [...this.scripts()].sort((a, b) => +new Date(b.updatedAt) - +new Date(a.updatedAt))[0] ?? null);
+
+  private matches(s: CallScript): boolean {
+    if (this.statusFilter() === 'active' && !s.isActive) return false;
+    if (this.statusFilter() === 'inactive' && s.isActive) return false;
+    const q = this.search().trim().toLowerCase();
+    if (!q) return true;
+    const hay = `#${s.id} ${s.id} ${s.audioFileUrl} ${s.options.map(o => `${o.digit} ${o.description}`).join(' ')}`.toLowerCase();
+    return hay.includes(q);
+  }
+
+  /** One group per scenario: active version first, then the most recently updated. */
+  groups = computed(() => {
+    const types = this.scenarioFilter() === 'all' ? this.scenarioTabs() : [this.scenarioFilter()];
+    return types
+      .map(type => {
+        const items = this.sortedScripts().filter(s => s.scenarioType === type && this.matches(s));
+        return { type, items, hasActive: items.some(s => s.isActive) };
+      })
+      .filter(g => g.items.length);
+  });
+
+  filteredCount = computed(() => this.groups().reduce((n, g) => n + g.items.length, 0));
+
+  countFor(type: string): number {
+    return this.scripts().filter(s => s.scenarioType === type).length;
+  }
+
+  visibleItems(g: { type: string; items: CallScript[] }): CallScript[] {
+    return this.expanded().has(g.type) ? g.items : g.items.slice(0, CallScriptsComponent.GROUP_PAGE);
+  }
+
+  showAll(type: string): void {
+    this.expanded.update(set => new Set(set).add(type));
+  }
+
+  toggleGroup(type: string): void {
+    this.collapsed.update(set => { const n = new Set(set); n.has(type) ? n.delete(type) : n.add(type); return n; });
+  }
+
+  setScenario(type: string): void {
+    this.scenarioFilter.set(type);
+    this.thumbReady = true;
+    setTimeout(() => this.moveThumb());
+  }
+
+  clearFilters(): void {
+    this.statusFilter.set('all');
+    this.search.set('');
+    this.setScenario('all');
+  }
+
+  scenarioLabel(type: string, apiLabel?: string | null): string {
+    const fromData = apiLabel ?? this.scripts().find(s => s.scenarioType === type)?.scenarioLabel;
+    return scenarioDisplayName(this.translate, type, fromData);
+  }
+
+  scenarioHintFor(type: string): string {
+    return scenarioHint(this.translate, type);
+  }
+
+  scenarioIcon(type: string): string {
+    return type === 'ExtensionOfferAvailable' ? 'gift' : type === 'ExtensionNotAvailable' ? 'calendar-x' : 'phone-call';
+  }
+
+  fileName(url: string): string {
+    try { return decodeURIComponent(new URL(url).pathname.split('/').pop() || url); } catch { return url; }
+  }
+
+  relative(value: string): string {
+    const t = new Date(value).getTime();
+    if (isNaN(t)) return '';
+    const days = Math.round((t - Date.now()) / 86_400_000);
+    const rtf = new Intl.RelativeTimeFormat(appLocale(this.translate.currentLang), { numeric: 'auto' });
+    if (Math.abs(days) < 30) return rtf.format(days, 'day');
+    if (Math.abs(days) < 365) return rtf.format(Math.round(days / 30), 'month');
+    return rtf.format(Math.round(days / 365), 'year');
+  }
+
+  openPanel(s: CallScript): void {
+    this.selected.set(s);
+  }
+
+  closePanel(): void {
+    if (this.playingKey() === 'panel' || this.playingKey()?.startsWith('opt')) this.stopAudio();
+    this.selected.set(null);
+  }
+
+  @HostListener('document:keydown.escape')
+  onEscape(): void {
+    if (this.selected() && !this.dialog.openDialogs.length) this.closePanel();
+  }
+
+  // ── Audio: one shared player; plays the real files from their URLs ──
+
+  private readonly zone = inject(NgZone);
+  private readonly audio = typeof Audio !== 'undefined' ? new Audio() : null;
+  playingKey = signal<string | null>(null);
+  progress = signal(0);
+  currentTime = signal(0);
+  audioError = signal<string | null>(null);
+  private durations = signal(new Map<string, number>());
+
+  private initAudio(): void {
+    const a = this.audio;
+    if (!a) return;
+    a.preload = 'metadata';
+    const run = (fn: () => void) => this.zone.run(fn);
+    a.addEventListener('timeupdate', () => run(() => {
+      this.currentTime.set(a.currentTime);
+      this.progress.set(a.duration ? a.currentTime / a.duration : 0);
+    }));
+    a.addEventListener('loadedmetadata', () => run(() => {
+      if (isFinite(a.duration)) this.durations.update(m => new Map(m).set(a.currentSrc || a.src, a.duration));
+    }));
+    a.addEventListener('ended', () => run(() => this.stopAudio()));
+    a.addEventListener('error', () => run(() => {
+      if (!this.playingKey()) return;
+      this.audioError.set(this.playingKey());
+      this.playingKey.set(null);
+      this.toastr.error(this.translate.instant('d3.callScripts.layout.playError'));
+    }));
+    inject(DestroyRef).onDestroy(() => { a.pause(); a.removeAttribute('src'); a.load(); });
+  }
+
+  isPlaying(key: string): boolean {
+    return this.playingKey() === key;
+  }
+
+  togglePlay(key: string, url: string): void {
+    const a = this.audio;
+    if (!a || !url) return;
+    if (this.playingKey() === key) { a.pause(); this.playingKey.set(null); return; }
+    this.audioError.set(null);
+    if (a.src !== url || a.error) { a.src = url; this.progress.set(0); this.currentTime.set(0); }
+    this.playingKey.set(key);
+    a.play().catch(() => {
+      // Autoplay refusal or a missing file: the 'error' handler covers the latter.
+      if (this.playingKey() === key && a.error) this.audioError.set(key);
+      if (this.playingKey() === key) this.playingKey.set(null);
+    });
+  }
+
+  /** Moves playback to a point (0–1) of the file; starts it when it isn't playing yet. */
+  seek(key: string, url: string, ratio: number): void {
+    const a = this.audio;
+    if (!a) return;
+    if (this.playingKey() !== key) this.togglePlay(key, url);
+    const go = () => { if (a.duration) a.currentTime = ratio * a.duration; };
+    a.readyState >= 1 ? go() : a.addEventListener('loadedmetadata', go, { once: true });
+  }
+
+  private stopAudio(): void {
+    this.audio?.pause();
+    this.playingKey.set(null);
+    this.progress.set(0);
+    this.currentTime.set(0);
+  }
+
+  /** Reads each main file's length from its metadata only (no full download), for the list. */
+  private probeDurations(scripts: CallScript[]): void {
+    if (typeof Audio === 'undefined') return;
+    const urls = [...new Set(scripts.flatMap(s => [s.audioFileUrl, ...s.options.map(o => o.responseMessageFileUrl ?? '')]).filter(Boolean))]
+      .filter(u => !this.durations().has(u))
+      .slice(0, 80);
+    for (const url of urls) {
+      const probe = new Audio();
+      probe.preload = 'metadata';
+      probe.addEventListener('loadedmetadata', () => this.zone.run(() => {
+        if (isFinite(probe.duration)) this.durations.update(m => new Map(m).set(url, probe.duration));
+        probe.removeAttribute('src');
+      }), { once: true });
+      probe.src = url;
+    }
+  }
+
+  // ── Panel keypad ──
+
+  readonly keypad = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '*', '0', '#'];
+  /** Digit hovered in the flow or on the keypad; both sides highlight it. */
+  hlDigit = signal<string | null>(null);
+
+  hasDigit(s: CallScript, key: string): boolean {
+    return s.options.some(o => `${o.digit}`.trim() === key);
+  }
+
+  copyUrl(url: string): void {
+    navigator.clipboard?.writeText(url).then(
+      () => this.toastr.success(this.translate.instant('d3.callScripts.layout.copied')),
+      () => {},
+    );
+  }
+
+  durationOf(url: string): string {
+    const d = this.durations().get(url);
+    return d ? this.fmtTime(d) : '—';
+  }
+
+  fmtTime(sec: number): string {
+    const s = Math.max(0, Math.floor(sec));
+    return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+  }
+
+  private waveCache = new Map<number, number[]>();
+  /** Decorative bars (stable per version); the played part is coloured from the real progress. */
+  waveBars(id: number): number[] {
+    let bars = this.waveCache.get(id);
+    if (!bars) {
+      bars = Array.from({ length: 48 }, (_, i) => Math.round((0.25 + Math.abs(Math.sin(id * 3.1 + i * 0.7) * Math.cos(i * 0.23)) * 0.75) * 100));
+      this.waveCache.set(id, bars);
+    }
+    return bars;
+  }
+
+  // ── Sliding scenario thumb ──
+
+  @ViewChildren('tabBtn') private tabBtns!: QueryList<ElementRef<HTMLButtonElement>>;
+  thumb: { width: number; height: number; x: number; y: number } | null = null;
+  /** False for the first placement, so the thumb appears in place instead of sliding in. */
+  thumbReady = false;
+  private tabsObserver?: ResizeObserver;
+
+  constructor() {
+    this.initAudio();
+    afterNextRender(() => {
+      this.tabBtns?.changes.subscribe(() => { this.observeTabs(); this.moveThumb(); });
+      this.observeTabs();
+      this.moveThumb();
+    });
+    inject(DestroyRef).onDestroy(() => this.tabsObserver?.disconnect());
+  }
+
+  private observeTabs(): void {
+    this.tabsObserver?.disconnect();
+    if (typeof ResizeObserver === 'undefined') return;
+    this.tabsObserver = new ResizeObserver(() => this.zone.run(() => this.moveThumb()));
+    this.tabBtns?.forEach(b => this.tabsObserver!.observe(b.nativeElement));
+    // The bar too: a tab can move (another one grew) without its own size changing.
+    const bar = this.tabBtns?.first?.nativeElement.parentElement;
+    if (bar) this.tabsObserver.observe(bar);
+  }
+
+  @HostListener('window:resize')
+  moveThumb(): void {
+    const btn = this.tabBtns?.find(b => b.nativeElement.dataset['tab'] === this.scenarioFilter())?.nativeElement;
+    if (!btn) return;
+    this.thumb = { width: btn.offsetWidth, height: btn.offsetHeight, x: btn.offsetLeft, y: btn.offsetTop };
+  }
+
   ngOnInit(): void {
     this.load();
   }
@@ -65,6 +334,9 @@ export class CallScriptsComponent implements OnInit {
       next: scripts => {
         this.scripts.set(scripts);
         this.loading.set(false);
+        const open = this.selected();
+        if (open) this.selected.set(scripts.find(s => s.id === open.id) ?? null);
+        this.probeDurations(scripts);
       },
       error: err => {
         this.scripts.set([]);
@@ -96,7 +368,7 @@ export class CallScriptsComponent implements OnInit {
     if (!this.canManage()) return;
 
     const dialogRef = this.dialog.open(CallScriptDialogComponent, {
-      width: '620px',
+      width: '960px',
       maxWidth: '95vw',
       data: { scenarios: CALL_SCRIPT_SCENARIOS },
     });
@@ -113,7 +385,7 @@ export class CallScriptsComponent implements OnInit {
     if (!this.canManage()) return;
 
     const dialogRef = this.dialog.open(CallScriptDialogComponent, {
-      width: '620px',
+      width: '960px',
       maxWidth: '95vw',
       data: { scenarios: CALL_SCRIPT_SCENARIOS, script },
     });

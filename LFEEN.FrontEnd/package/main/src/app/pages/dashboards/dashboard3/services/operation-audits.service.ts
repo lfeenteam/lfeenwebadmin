@@ -63,6 +63,7 @@ export class OperationAuditsService {
         total: s.totalOperations ?? undefined,
         succeeded: s.successfulOperations ?? undefined,
         failed: s.failedOperations ?? undefined,
+        userError: s.userErrorOperations ?? undefined,
         denied: s.deniedOperations ?? undefined
       };
     }

@@ -1313,6 +1313,86 @@
         "cancel": "Cancel",
         "success": "Password changed successfully",
         "error": "Failed to change password"
+      },
+      "twoFactor": {
+        "title": "Two-step verification",
+        "description": "Ask for an extra code after your password at every sign-in to protect your account",
+        "statusOn": "On",
+        "statusOff": "Off",
+        "loadError": "Couldn't load two-step verification settings",
+        "authenticatorTitle": "Authenticator app",
+        "authenticatorDesc": "A rotating code from an app such as Google Authenticator or Microsoft Authenticator",
+        "emailTitle": "Code by email",
+        "emailDesc": "A code sent to your registered email at every sign-in",
+        "methodOn": "On",
+        "enable": "Turn on",
+        "recoveryTitle": "Recovery codes",
+        "recoveryRemaining": "{{count}} codes left. Use them to sign in if you can't reach your verification method.",
+        "recoveryLow": "You're running low on codes. Generate new ones and keep them somewhere safe.",
+        "regenerate": "Generate new codes",
+        "disableHint": "Turning off two-step verification removes every method and recovery code.",
+        "disable": "Turn off two-step verification",
+        "disabled": "Two-step verification is off. We sent an alert to your email",
+        "authenticatorEnabled": "Authenticator app turned on",
+        "emailEnabled": "Email verification turned on",
+        "copy": "Copy",
+        "copied": "Copied",
+        "copyFailed": "Couldn't copy. Copy the code by hand.",
+        "close": "Close",
+        "cancel": "Cancel",
+        "enabling": "Turning on…",
+        "processing": "Working…",
+        "codeLabel": "Verification code",
+        "passwordSubtitle": "Confirm it's you with your current password",
+        "authDialog": {
+          "title": "Set up an authenticator app",
+          "subtitle": "Link your account to an authenticator app in three steps",
+          "step1Title": "Install an authenticator app",
+          "step1Text": "Such as Google Authenticator or Microsoft Authenticator on your phone.",
+          "step2Title": "Scan the QR code",
+          "step2Text": "In the app choose Add account, then scan the code below.",
+          "qrAlt": "QR code to link the authenticator app",
+          "manualKey": "Can't scan? Enter this key in the app instead:",
+          "step3Title": "Enter the 6-digit code shown in the app",
+          "submit": "Verify and turn on"
+        },
+        "emailDialog": {
+          "title": "Turn on email verification",
+          "subtitle": "Confirm that codes reach your inbox",
+          "sending": "Sending the setup code…",
+          "sentTo": "We sent a 6-digit code to",
+          "notSent": "The code hasn't been sent yet to",
+          "hint": "Check your inbox and your spam folder.",
+          "noCode": "Didn't get the code?",
+          "submit": "Verify and turn on"
+        },
+        "codesDialog": {
+          "title": "Save your recovery codes",
+          "subtitle": "Use one to sign in if you lose access to your verification method",
+          "warning": "These codes won't be shown again. Save them somewhere safe now; each code works only once.",
+          "copyAll": "Copy all",
+          "download": "Download as text file",
+          "confirmSaved": "I've saved these codes somewhere safe",
+          "done": "Done",
+          "fileTitle": "Two-step verification recovery codes - LFEEN admin console",
+          "fileNote": "Each code works only once. Keep this file somewhere safe."
+        },
+        "disableDialog": {
+          "title": "Turn off two-step verification",
+          "warning": "Your password alone will sign in to your account, and every verification method and recovery code will be deleted. Turning it on again later needs a fresh setup.",
+          "submit": "Turn off two-step verification"
+        },
+        "regenerateDialog": {
+          "title": "Generate new recovery codes",
+          "warning": "Generating new codes cancels all your old codes for good, including unused ones.",
+          "submit": "Generate new codes"
+        },
+        "errors": {
+          "setupFailed": "Couldn't prepare the authenticator app. Try again.",
+          "enableFailed": "Couldn't turn it on. Check the code and try again.",
+          "sendFailed": "Couldn't send the code. Try again.",
+          "tooManyAttempts": "Too many attempts. Try again in {{seconds}} seconds."
+        }
       }
     },
     "sidebar": {
@@ -2620,6 +2700,49 @@
           "error": "Login Failed"
         }
       },
+      "twoFactor": {
+        "badge": "Two-step verification",
+        "title": "Confirm it's you",
+        "subtitle": {
+          "authenticator": "Enter the 6-digit code shown now in your authenticator app.",
+          "emailSending": "Sending a verification code to",
+          "emailSent": "We sent a 6-digit code to",
+          "recovery": "Enter one of the recovery codes you saved when you turned on two-step verification."
+        },
+        "chooseMethod": "Choose a verification method",
+        "methods": {
+          "Authenticator": "Authenticator app",
+          "Email": "Email"
+        },
+        "codeLabel": "Verification code",
+        "recoveryLabel": "Recovery code",
+        "hints": {
+          "Authenticator": "The code changes every 30 seconds. If a correct code is rejected, wait for the next one and enter it.",
+          "Email": "Check your inbox and your spam folder.",
+          "RecoveryCode": "Each recovery code works once and looks like abcde-12345."
+        },
+        "sending": "Sending the code…",
+        "resendIn": "You can resend in {{seconds}} s",
+        "resend": "Resend code",
+        "send": "Send code",
+        "submit": "Verify and sign in",
+        "verifying": "Verifying…",
+        "waitSeconds": "Wait {{seconds}} s",
+        "useRecovery": "Can't get a code? Use a recovery code",
+        "useLiveCode": "Back to the verification code",
+        "back": "Back to sign in",
+        "expiredTitle": "Verification timed out",
+        "expiredBody": "The two-step verification session expired. Sign in again to get a new code.",
+        "errors": {
+          "title": "Couldn't verify",
+          "tooManyTitle": "Too many attempts",
+          "tooManyAttempts": "Too many attempts. Try again in {{seconds}} seconds.",
+          "sendFailed": "Couldn't send the code. Try again.",
+          "verifyFailed": "Couldn't verify the code. Try again.",
+          "codeInvalidFormat": "Enter a 6-digit code",
+          "recoveryRequired": "Enter the recovery code"
+        }
+      },
       "footer": {
         "secure": "Secure, encrypted connection",
         "brand": "LFEEN"
@@ -2663,7 +2786,8 @@
         "departmentCount": "Number of Departments",
         "activeManagers": "Active Managers",
         "pendingActivation": "Inactive",
-        "failedOps": "Failed Operations",
+        "failedOps": "System Errors",
+        "userErrorOps": "Invalid Requests",
         "rejectedOps": "Rejected Operations",
         "successfulOps": "Successful Operations",
         "totalOps": "Total Operations"
@@ -2761,6 +2885,7 @@
         "status": {
           "Succeeded": "Completed",
           "Failed": "System Error",
+          "UserError": "Invalid Request",
           "Denied": "Denied"
         },
         "actions": {
@@ -2823,7 +2948,25 @@
           "ClientFaqActivated": "FAQ article activated",
           "ClientFaqDeactivated": "FAQ article deactivated",
           "ClientFaqDeleted": "FAQ article deleted",
-          "ReviewRewardSettingsUpdated": "Stay review reward updated"
+          "ReviewRewardSettingsUpdated": "Stay review reward updated",
+          "PlatformGeneralSettingsUpdated": "Platform general settings updated",
+          "PlatformNotificationSettingsUpdated": "Platform notification settings updated",
+          "DemoAccountCreated": "Demo account created",
+          "DemoAccountDisabled": "Demo account disabled",
+          "DemoAccountExtended": "Demo account extended",
+          "DemoAccountPinReset": "Demo account PIN reset",
+          "DemoAccountUnlocked": "Demo account unlocked",
+          "DemoAttachmentsUploaded": "Demo account attachments uploaded",
+          "DemoInvitationResent": "Demo account invitation resent",
+          "AppMaintenanceChanged": "Maintenance mode changed",
+          "AppReleaseConfigUpdated": "App release settings updated",
+          "AppThemeApproved": "App theme approved",
+          "AppThemeDeleted": "App theme deleted",
+          "AccountProfileChangeApproved": "Account profile change approved",
+          "AccountProfileChangeRejected": "Account profile change rejected",
+          "BookingReviewReportApproved": "Review report approved",
+          "BookingReviewReportRejected": "Review report rejected",
+          "AgreementDraftCreated": "Agreement draft created"
         },
         "actionGroups": {
           "employees": "Employees & roles",
@@ -2839,7 +2982,12 @@
           "platformOffers": "Platform offers",
           "callScripts": "Call scripts",
           "clientFaq": "FAQ",
-          "platformSettings": "Platform settings"
+          "platformSettings": "Platform settings",
+          "demoAccounts": "Demo accounts",
+          "controlCenter": "Control center",
+          "accounts": "Accounts",
+          "reviews": "Reviews",
+          "agreements": "Agreements"
         },
         "details": {
           "title": "Operation Details",
@@ -2855,6 +3003,19 @@
           "openEntity": "Open related page",
           "trace": "Trace data",
           "errorCode": "Error type",
+          "httpStatuses": {
+            "400": "The submitted data is invalid",
+            "401": "Session expired or not signed in",
+            "403": "The actor isn't allowed to do this",
+            "404": "The requested item doesn't exist",
+            "409": "The request conflicts with the item's current state",
+            "422": "The request couldn't be processed with the submitted data",
+            "429": "Too many requests",
+            "500": "Internal server error",
+            "502": "Couldn't reach an external service",
+            "503": "Service temporarily unavailable",
+            "504": "An external service timed out"
+          },
           "request": "Request",
           "ipAddress": "IP address",
           "userAgent": "User agent",
@@ -4564,10 +4725,19 @@
         "problemAttachmentNote": "I attached a screenshot showing the issue from my dashboard.",
         "attachmentsTitle": "Attached files ({{count}})",
         "attachmentMeta": "Word Document - 1.2 MB",
+        "bytes": "bytes",
         "kb": "KB",
         "mb": "MB",
+        "attachmentErrors": {
+          "type": "The file type of \"{{name}}\" isn't supported. Allowed types: images, PDF, Word and Excel.",
+          "size": "\"{{name}}\" is larger than the {{maxMb}} MB limit.",
+          "name": "The file name is too long. The maximum is {{maxLength}} characters.",
+          "empty": "\"{{name}}\" is empty. Please choose another file."
+        },
         "unknownFile": "Unknown file",
         "openFile": "Open file",
+        "previewFile": "Preview file",
+        "downloadFile": "Download file",
         "fileUnavailable": "This file is unavailable",
         "removeAttachment": "Remove attachment",
         "replyTitle": "Official technical support reply",
@@ -4697,6 +4867,7 @@
       "pageTabs": {
         "bookings": "Bookings",
         "reviews": "Reported Reviews",
+        "blockedWords": "Blocked Words",
         "urgentHint": "Some reported comments are already hidden and awaiting a decision",
         "pendingHint": "Reported comments awaiting review"
       },
@@ -4730,16 +4901,17 @@
         },
         "approveDialog": {
           "title": "Confirm offensive comment",
-          "warningTitle": "This can't be undone",
-          "warningDesc": "The comment is permanently deleted, and the word you pick is added to the blocklist — any future comment containing it will be rejected automatically.",
+          "warningTitle": "The comment can't be restored",
+          "warningDesc": "The comment is permanently deleted, and the word you pick is added to the blocklist — any future comment containing it will be rejected automatically. You can unblock the word later from the Blocked Words tab.",
           "commentLabel": "Reported comment",
           "pickHint": "Click the offending word in the comment, or type it below.",
           "blockedWordLabel": "Word / phrase to block",
           "blockedWordPlaceholder": "e.g. the offensive word",
           "blockedWordHint": "Only this word or phrase is blocklisted — not the whole comment.",
           "errors": {
+            "required": "Enter the word or phrase to block.",
             "tooShort": "Too short — use at least {{min}} characters.",
-            "notInComment": "This word isn't in the comment — pick a whole word or consecutive words from the comment text."
+            "notInComment": "This word or phrase doesn't appear in the comment."
           },
           "confirmBtn": "Delete & block word"
         },
@@ -4752,6 +4924,31 @@
           "approved": "Comment removed and word added to the blocklist.",
           "rejected": "Reports dismissed.",
           "alreadyHandled": "This comment was already handled."
+        }
+      },
+      "blockedWords": {
+        "summary": { "one": "1 blocked word", "other": "{{count}} blocked words" },
+        "hint": "Any new review containing one of these words is rejected automatically. Unblock a word if it was added by mistake.",
+        "searchPlaceholder": "Search for a word...",
+        "listLabel": "Blocked words",
+        "empty": "No blocked words yet.",
+        "noMatch": "No words match your search.",
+        "clearSearch": "Clear search",
+        "loadError": "Couldn't load blocked words.",
+        "forbidden": "You don't have permission to view blocked words.",
+        "addedAt": "Blocked {{time}}",
+        "fromReport": "From a reported comment",
+        "actions": {
+          "unblock": "Unblock",
+          "unblockWord": "Unblock “{{word}}”"
+        },
+        "unblockDialog": {
+          "title": "Unblock this word?",
+          "message": "“{{word}}” will be removed from the blocklist, and new comments containing it will no longer be rejected. Comments deleted earlier are not restored."
+        },
+        "toast": {
+          "unblocked": "“{{word}}” unblocked.",
+          "alreadyUnblocked": "This word was already unblocked."
         }
       },
       "origin": {
@@ -5012,7 +5209,8 @@
       "tabs": {
         "maintenance": "Maintenance mode",
         "updates": "App updates",
-        "themes": "Seasonal themes"
+        "themes": "Seasonal themes",
+        "alerts": "Alerts & app health"
       },
       "maintenance": {
         "title": "Maintenance mode control",
@@ -5185,6 +5383,133 @@
           "dateOrder": "The end date can't be before the start date"
         }
       },
+      "alerts": {
+        "health": {
+          "title": "App health",
+          "subtitle": "Performance and error indicators per app for the selected period",
+          "range": "Period",
+          "platform": "Platform",
+          "ranges": {
+            "LastHour": "Last hour",
+            "Last24Hours": "Last 24 hours",
+            "Last7Days": "Last 7 days"
+          },
+          "platforms": {
+            "all": "All platforms"
+          },
+          "noData": "No data for this period"
+        },
+        "list": {
+          "title": "Ops alerts",
+          "subtitle": "The latest alerts raised by the system, newest first",
+          "count": "{{count}} alerts",
+          "riyadhTime": "Times in Riyadh time",
+          "refresh": "Refresh list",
+          "loadError": "Couldn't load alerts",
+          "emptyTitle": "No alerts",
+          "emptyDesc": "The system hasn't raised any ops alerts yet.",
+          "emptyFiltered": "No alerts match the selected filters."
+        },
+        "filters": {
+          "status": "Status",
+          "minSeverity": "Minimum severity",
+          "eventType": "Type",
+          "project": "Project",
+          "take": "Items",
+          "all": "All",
+          "anyType": "Any type",
+          "anyProject": "Any project",
+          "clear": "Clear filters"
+        },
+        "cols": {
+          "severity": "Severity",
+          "alert": "Alert",
+          "eventType": "Type",
+          "project": "Project",
+          "operation": "Operation",
+          "status": "Status",
+          "attempts": "Attempts",
+          "lastError": "Last error",
+          "createdAt": "Created",
+          "sentAt": "Sent",
+          "task": "Flow task",
+          "openTask": "Open task"
+        },
+        "severity": {
+          "Info": "Info",
+          "Warning": "Warning",
+          "High": "High",
+          "Critical": "Critical"
+        },
+        "status": {
+          "Pending": "Pending",
+          "Sent": "Sent",
+          "Failed": "Failed",
+          "Skipped": "Skipped"
+        },
+        "operation": {
+          "Open": "Open",
+          "Resolve": "Resolve"
+        },
+        "drawer": {
+          "title": "Alert details",
+          "open": "View alert details",
+          "close": "Close",
+          "details": "Details",
+          "raw": "Full record",
+          "copy": "Copy",
+          "copied": "Copied",
+          "noDetails": "This alert has no extra details."
+        },
+        "channel": {
+          "check": "Check delivery channel",
+          "ok": "The alert delivery channel is working.",
+          "notOk": "The alert delivery channel isn't configured or isn't responding."
+        },
+        "test": {
+          "action": "Send test alert",
+          "confirmTitle": "Send a test alert",
+          "confirmMessage": "A test alert will go out through the real alert channel and may reach the on-call team. Continue?",
+          "confirmAction": "Send",
+          "success": "Test alert sent"
+        },
+        "settings": {
+          "title": "Alert thresholds",
+          "subtitle": "The values past which the system raises an app-health alert",
+          "loadError": "Couldn't load alert settings",
+          "empty": "There are no editable settings.",
+          "numberRequired": "Enter a valid number",
+          "save": "Save settings",
+          "reset": "Undo",
+          "saveSuccess": "Alert settings saved"
+        },
+        "fields": {
+          "errorRate": "Error rate",
+          "errorRatePercent": "Error rate",
+          "errorRateThreshold": "Error rate threshold",
+          "errorRateThresholdPercent": "Error rate threshold (%)",
+          "errors": "Errors",
+          "errorCount": "Error count",
+          "failures": "Failures",
+          "crashes": "Crashes",
+          "crashRate": "Crash rate",
+          "requests": "Requests",
+          "totalRequests": "Total requests",
+          "count": "Count",
+          "total": "Total",
+          "value": "Value",
+          "activeUsers": "Active users",
+          "sessions": "Sessions",
+          "minRequests": "Minimum requests to evaluate",
+          "minSamples": "Minimum samples to evaluate",
+          "windowMinutes": "Evaluation window (minutes)",
+          "cooldownMinutes": "Cooldown (minutes)",
+          "enabled": "Enabled",
+          "isEnabled": "Enabled",
+          "p95LatencyMs": "p95 latency (ms)",
+          "avgLatencyMs": "Average latency (ms)"
+        }
+      },
       "errors": {
         "loadTitle": "Couldn't load data",
         "network": "Couldn't connect, please try again",
@@ -5195,6 +5520,37 @@
       }
     },
     "esim": {
+      "layout": {
+        "refresh": "Refresh",
+        "summary": "SIM summary",
+        "thisMonth": "this month",
+        "new": "new",
+        "activeShare": "Active share",
+        "byStatus": "SIMs by status",
+        "attentionCount": "{{count}} need follow-up",
+        "noAttention": "No SIMs need follow-up",
+        "showing": "Showing {{shown}} of {{total}} SIMs",
+        "used": "used",
+        "stepPurchased": "Purchased",
+        "stepInstalled": "Installed",
+        "stepActivated": "Activated",
+        "stepExpires": "Expires",
+        "notYet": "Not yet",
+        "remainingAfter": "Left after this refund",
+        "refundedBefore": "Refunded before",
+        "thisRefund": "This refund",
+        "staysWithGuest": "Not refunded",
+        "maxAmount": "Up to",
+        "fullRemaining": "Everything left",
+        "reasons": {
+          "notReceived": "The guest did not receive the SIM",
+          "installFailed": "The SIM failed to install",
+          "guestCancelled": "The guest asked to cancel the order"
+        },
+        "fixAmount": "Fix the amount to continue.",
+        "willRefund": "Refunds",
+        "toOriginal": "to the original payment method."
+      },
       "title": "Smart SIMs",
       "heading": "eSIM Smart SIMs",
       "subtitle": "An overview of active SIMs and users' data plans",
@@ -5355,7 +5711,7 @@
         "remaining": "Left to refund",
         "sar": "SAR",
         "notRefundable": "This order has nothing left to refund",
-        "amountLabel": "Amount (SAR, optional)",
+        "amountLabel": "Amount (optional)",
         "amountPlaceholder": "Leave empty to refund everything left",
         "amountHint": "Leave empty for a full refund of what hasn't been refunded yet.",
         "reasonLabel": "Reason",
@@ -5368,7 +5724,8 @@
         "panelHint": "Refund the order behind this SIM, in full or in part.",
         "errors": {
           "amountPositive": "Amount must be greater than zero",
-          "amountAboveRemaining": "Amount can't be more than what's left to refund ({{remaining}} SAR)",
+          "amountTooManyDecimals": "Amount can have at most two decimal places (e.g. 5.50)",
+          "amountAboveRemaining": "Amount can't be more than what's left to refund ({{remaining}})",
           "reasonRequired": "Reason is required",
           "uncertain": "No response from the server. The refund may have gone through — refresh and check the order before trying again."
         }
@@ -5960,6 +6317,30 @@
       "Other": "Other"
     },
     "serviceForm": {
+      "layout": {
+        "createHint": "Define the service and its type. Prices are added after saving, from the service settings page.",
+        "editHint": "Name, description, category, logo and display order.",
+        "identity": "Service details",
+        "identityHint": "As merchants see it on the service card",
+        "required": "Required",
+        "logoHint": "Left empty, the category icon is used.",
+        "billing": "Type and billing",
+        "billingHint": "Whether the service is priced, and how merchants pay",
+        "publish": "Publishing",
+        "publishHint": "When merchants can see the service",
+        "availableNow": "Merchants see the service as soon as it’s added.",
+        "previewTitle": "How it will look on the services page",
+        "namePlaceholder": "Service name",
+        "beforeSave": "Before saving",
+        "checkNames": "Arabic and English names",
+        "checkKey": "A valid key",
+        "checkBilling": "Billing is complete",
+        "checkOrder": "A valid display order",
+        "checkLogo": "Logo URL valid or empty",
+        "missing": "Complete {{count}} required item(s) before saving",
+        "ready": "Ready to add",
+        "readyEdit": "Ready to save"
+      },
       "createTitle": "Add service",
       "editTitle": "Edit service details",
       "editBtn": "Edit details",
@@ -6028,6 +6409,21 @@
       "trialHint": "To change the trial length, add a new tier with that length and make it the default."
     },
     "subscriptions": {
+      "layout": {
+        "title": "Subscription management",
+        "activeLines": "Active services",
+        "expiredLines": "Expired services",
+        "openSettings": "Subscription settings",
+        "since": "Since {{date}}",
+        "statement": "Facility subscription statement",
+        "currentFees": "Current fees",
+        "subscribedSince": "Subscribed since",
+        "until": "until {{date}}",
+        "endsToday": "Ends today",
+        "daysLeft": {"one":"1 day left","other":"{{count}} days left"},
+        "monthRevenue": "Month revenue",
+        "yearRevenue": "Year revenue"
+      },
       "pageTitle": "Subscription Management",
       "listTitle": "Subscribers Accounts List",
       "listSubtitle": "Manage active service details and fees for each facility",
@@ -6066,6 +6462,7 @@
         "actions": "Actions",
         "others": "+{{count}} more",
         "servicesCount": {
+          "zero": "No active services",
           "one": "{{count}} service",
           "other": "{{count}} services"
         },
@@ -6115,6 +6512,22 @@
         "page": "Page"
       },
       "settings": {
+        "layout": {
+          "enabledServices": "Enabled services",
+          "ofTotal": "of {{total}}",
+          "available": "Available to merchants",
+          "byType": "Services by type",
+          "types": {
+            "Paid": "Paid",
+            "Free": "Free",
+            "BuiltIn": "Built-in"
+          },
+          "unpricedCount": "Paid services without prices: {{count}}.",
+          "unpricedHint": "Merchants can’t subscribe until prices are added:",
+          "finishSetup": "Finish setup",
+          "noPricesYet": "No prices yet",
+          "addNew": "Add a new service"
+        },
         "pageTitle": "Subscription Settings",
         "title": "Platform Services & Subscriptions Package",
         "subtitle": "Enable or disable each service, and adjust its details and prices set in Saudi Riyal",
@@ -6197,6 +6610,29 @@
         }
       },
       "serviceSettings": {
+        "layout": {
+          "changeBilling": "Change",
+          "showBilling": "View details",
+          "hideBilling": "Hide",
+          "noAddons": "No add-ons",
+          "readyTitle": "Ready for merchants",
+          "notReadyTitle": "Setup incomplete",
+          "readyHint": "The required steps are done",
+          "notReadyHint": "Finish the steps marked with a warning",
+          "merchantView": "As merchants see it",
+          "kpiPrices": "Prices",
+          "kpiFields": "Integration fields",
+          "kpiFeatures": "Features",
+          "stepBilling": "Billing",
+          "stepPricing": "Pricing",
+          "stepIntegration": "Integration",
+          "stepDetails": "Details",
+          "stepSubscribers": "Subscribers",
+          "pricesCount": "{{count}} prices",
+          "fieldsCount": "{{count}} fields",
+          "noDescription": "No description",
+          "report": "Read only"
+        },
         "pageTitle": "Service Settings",
         "backBtn": "Back to services list",
         "billingModelLabel": "Service type",
@@ -6377,6 +6813,12 @@
       }
     },
     "subscriptionLog": {
+      "layout": {
+        "events": {
+          "one": "1 event",
+          "other": "{{count}} events"
+        }
+      },
       "pageTitle": "Subscription Log",
       "title": "Subscription Activity Log",
       "subtitle": "Track all operations and actions performed on the facility's subscriptions",
@@ -6492,6 +6934,13 @@
       }
     },
     "subscriptionRequests": {
+      "layout": {
+        "total": "Total",
+        "moreServices": {
+          "one": "+ 1 more service",
+          "other": "+ {{count}} more services"
+        }
+      },
       "pageTitle": "Subscription Requests",
       "title": "Subscription Requests",
       "subtitle": "Every subscription order merchants placed, with its services and amounts. Orders activate on payment.",
@@ -6543,6 +6992,27 @@
       }
     },
     "discountCodes": {
+      "layout": {
+        "liveNow": "Live now",
+        "redemptions": "Redemptions",
+        "total": "Total codes",
+        "all": "All",
+        "searchPlaceholder": "Search by code",
+        "serviceAndFees": "Service and fees",
+        "percent": "Percent",
+        "upTo": "Up to",
+        "noCap": "No cap",
+        "fixed": "Fixed amount",
+        "used": "used",
+        "unlimited": "times · no limit",
+        "notes": {
+          "active": "Usable now",
+          "scheduled": "Starts later",
+          "exhausted": "All uses taken",
+          "expired": "Expired",
+          "disabled": "Turned off"
+        }
+      },
       "pageTitle": "Discount Codes",
       "title": "Discount Codes",
       "subtitle": "Create and manage discount codes for merchants. Codes apply to period-package services only, never to per-operation ones.",
@@ -6702,7 +7172,16 @@
         "companyNumber": "Commercial Registration Number",
         "nationalCategory": "National Category",
         "businessSubcategory": "Business Subcategory",
-        "commercialExpiryDate": "Commercial Registration Expiry"
+        "commercialExpiryDate": "Commercial Registration Expiry",
+        "wathqStatus": "Wathq Registry Status",
+        "wathqConfirmationDate": "Confirmation Date",
+        "wathqCheckedAt": "Last Checked",
+        "wathqNotChecked": "Not checked yet",
+        "wathqActive": "Active",
+        "wathqInactive": "Inactive",
+        "wathqInactiveTitle": "Commercial registration is inactive in Wathq",
+        "wathqInactiveNote": "Wathq registry status: {{status}}. Please verify the registration before approving this business.",
+        "wathqDecisionNote": "This business's commercial registration is suspended or struck off in Wathq. Please verify it before approving."
       },
       "tradeName": {
         "cardTitle": "Commercial Identity",
@@ -7241,6 +7720,90 @@
       }
     },
     "callScripts": {
+      "layout": {
+        "updated": "Updated",
+        "optionsWord": "options",
+        "messageLength": "Message length",
+        "mainMessageHint": "Main message · the guest hears it when the call starts",
+        "loadErrorTitle": "The file could not be loaded.",
+        "loadErrorBody": "Check the URL and its access.",
+        "retry": "Retry",
+        "copyUrl": "Copy URL",
+        "openFile": "Open file",
+        "copied": "URL copied",
+        "stages": "3 stages",
+        "guestReceives": "The guest receives the booking call",
+        "durationIs": "Duration {{time}}",
+        "waitsForKey": "The system waits for a key press",
+        "waitsHint": "Each key has an action and an optional reply message",
+        "replyWithTime": "Reply message · {{time}}",
+        "keysUsed": "Keys in use",
+        "scenarioVersions": "Scenario versions",
+        "editVersion": "Edit version",
+        "stepScenario": "Scenario",
+        "stepFile": "Audio file",
+        "stepOptions": "Options",
+        "scenarioSub": "When this version plays during the booking call.",
+        "audioSub": "A direct link to an MP3 or WAV file. The file is checked automatically and you can listen before saving.",
+        "optionsSub": "The key the guest presses, the action, and an optional reply message.",
+        "stateIdle": "Waiting for a URL",
+        "stateLoading": "Checking",
+        "stateError": "Could not load",
+        "stateOk": "Valid · {{time}}",
+        "previewTitle": "Preview of what the guest hears",
+        "callerName": "Lfeen · Booking call",
+        "notVerified": "Not checked",
+        "readiness": "Ready to save",
+        "notChosen": "Not chosen",
+        "duplicateKey": "Duplicate key",
+        "optionsDone": "{{done}} of {{total}} complete",
+        "activateOnSave": "Activate on save",
+        "kpiTotal": "Total versions",
+        "kpiTotalHint": "Across {{count}} scenarios",
+        "kpiActive": "Active versions",
+        "kpiActiveHint": "One active version per scenario",
+        "kpiMissing": "Scenarios without an active version",
+        "kpiMissingHint": "No message will play for these scenarios",
+        "kpiMissingNone": "All scenarios are covered",
+        "kpiUpdated": "Last updated",
+        "version": "Version #{{id}}",
+        "allScenarios": "All scenarios",
+        "status": {
+          "all": "All",
+          "active": "Active",
+          "inactive": "Inactive"
+        },
+        "searchPlaceholder": "Search by version, file name or option description",
+        "colVersion": "Version",
+        "versionsCount": "{{count}} versions",
+        "activeFirst": "Active first",
+        "noActive": "No active version",
+        "playingNow": "Playing now",
+        "previousVersion": "Previous version",
+        "showAll": "Show all versions ({{count}})",
+        "noMatch": "No versions match the filters",
+        "clearFilters": "Clear filters",
+        "showing": "Showing {{shown}} of {{total}} versions",
+        "play": "Play",
+        "pause": "Pause",
+        "playReply": "Play reply message",
+        "seek": "Seek in recording",
+        "playError": "The audio file could not be played. Check the URL.",
+        "mainMessage": "Main message",
+        "callFlow": "Call flow",
+        "mainPlays": "The main message plays",
+        "hasReply": "A reply message plays after the choice",
+        "noReply": "No reply message",
+        "created": "Created",
+        "dialogHint": "Choose the scenario, the audio file and the keypad options",
+        "verifyIdle": "Enter the file URL to check it before saving",
+        "verifyLoading": "Checking the file…",
+        "verifyError": "The file could not be loaded. Check the URL and its access.",
+        "verifyOk": "The file plays · duration {{time}}",
+        "footHint": "{{count}} options",
+        "willBeActive": "Will be active once saved",
+        "willBeInactive": "Will be saved as inactive"
+      },
       "title": "Call Scripts",
       "pageTitle": "Call Scripts",
       "pageSubtitle": "IVR audio scripts and DTMF menus played during checkout calls",

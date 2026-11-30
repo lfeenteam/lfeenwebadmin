@@ -16,7 +16,7 @@ export const CONTROL_CENTER_APP_OPTIONS: { value: ControlCenterApp; labelKey: st
   (Object.keys(API_APP) as ControlCenterApp[]).map(value => ({ value, labelKey: `d3.controlCenter.apps.${API_APP[value]}` }));
 export const API_PLATFORM: Record<ControlCenterPlatform, ApiPlatform> = { android: 'Android', ios: 'Ios' };
 
-export type ControlCenterTab = 'maintenance' | 'updates' | 'themes';
+export type ControlCenterTab = 'maintenance' | 'updates' | 'themes' | 'alerts';
 
 // ── Summary ───────────────────────────────────────────────────
 

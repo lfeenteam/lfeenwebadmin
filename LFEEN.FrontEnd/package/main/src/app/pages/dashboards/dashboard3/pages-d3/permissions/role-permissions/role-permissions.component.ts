@@ -295,7 +295,7 @@ export class RolePermissionsComponent implements OnInit, OnDestroy {
     perm.selected = false;
   }
 
-  // ── Save (diff against the original assignment) ─────────────
+  // ── Save (only when the selection differs from the original assignment) ─────────────
   get isDirty(): boolean {
     if (this.permissions.length === 0) return false;
     const current = this.permissions.filter(p => p.selected);
@@ -335,16 +335,11 @@ export class RolePermissionsComponent implements OnInit, OnDestroy {
 
     const backRoute = this.backRoute;
     const currentIds = new Set(this.permissions.filter(p => p.selected).map(p => p.id));
-    const toAdd = [...currentIds].filter(id => !this.originalSelectedIds.has(id));
-    const toRemove = [...this.originalSelectedIds].filter(id => !currentIds.has(id));
 
+    // One atomic request with the full final list: the server applies the whole change or none of it,
+    // so a failed save never leaves the role half-updated.
     this.isSaving = true;
-    const ops = [
-      toAdd.length ? this.departmentService.bulkAssignPermissions(roleId, toAdd) : of(null),
-      ...toRemove.map(id => this.departmentService.deleteRolePermission(roleId, id))
-    ];
-
-    forkJoin(ops).subscribe({
+    this.departmentService.replaceRolePermissions(roleId, [...currentIds]).subscribe({
       next: () => {
         this.isSaving = false;
         this.toastr.success(this.translate.instant('d3.permissions.rolePermsEdit.saveSuccess'));
@@ -356,6 +351,8 @@ export class RolePermissionsComponent implements OnInit, OnDestroy {
       error: (err) => {
         this.isSaving = false;
         this.toastr.error(extractApiErrorMessage(err, this.translate.instant('d3.toast.saveError')));
+        // Nothing was written (the save is atomic). Reload the server's assignment but keep the admin's
+        // edits, so the next save sends the same change against the up-to-date original.
         if (roleId === this.roleId) this.reload$.next();
       }
     });

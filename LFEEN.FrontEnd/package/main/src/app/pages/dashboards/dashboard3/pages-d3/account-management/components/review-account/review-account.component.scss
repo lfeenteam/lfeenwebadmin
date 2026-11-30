@@ -211,6 +211,9 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
   p { margin: 2px 0 0; color: $sub; font-size: 13px; line-height: 1.7; }
 }
 
+// Wathq alert inside a card: space it from the card head / the actions below
+.ra-wathq-alert { margin-block: 0 14px; }
+
 .ra-disabled-ic {
   width: 34px;
   height: 34px;

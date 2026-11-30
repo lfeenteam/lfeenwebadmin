@@ -4,15 +4,19 @@
   height: 100%;
 }
 
-::ng-deep .mat-drawer-container,
-::ng-deep .mat-sidenav-container,
-::ng-deep .mat-drawer-content {
-  background-color: transparent !important;
-  width: 100% !important;
-  height: 100vh !important;
-  padding: 0 !important;
-  margin: 0 !important;
-  overflow: hidden !important;
+// Screen only: this lock is what clipped printing to one page. It loads after the global
+// styles with the same specificity, so a print override there could never beat it.
+@media screen {
+  ::ng-deep .mat-drawer-container,
+  ::ng-deep .mat-sidenav-container,
+  ::ng-deep .mat-drawer-content {
+    background-color: transparent !important;
+    width: 100% !important;
+    height: 100vh !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    overflow: hidden !important;
+  }
 }
 
 .dashboard-wrapper {
@@ -136,6 +140,39 @@
 
   .bg-light {
     background-color: var(--d3-slate-100) !important;
+  }
+}
+
+// Print / "Save as PDF": the shell goes back to normal flow so the page runs over as many
+// A4 pages as it needs. Kept here, after the rules above, so it outranks their own
+// !important values (same encapsulated selectors, later in the file).
+@media print {
+  .dashboard-wrapper {
+    display: block !important;
+    height: auto !important;
+    overflow: visible !important;
+
+    .content-area {
+      display: block !important;
+      height: auto !important;
+      overflow: visible !important;
+      flex: none !important;
+      width: 100% !important;
+    }
+
+    .page-content {
+      height: auto !important;
+      min-height: 0 !important;
+      overflow: visible !important;
+      flex: none !important;
+      padding-bottom: 0 !important;
+    }
+
+    .dashboard-sidebar,
+    .sidebar-overlay,
+    app-client-chat-fab {
+      display: none !important;
+    }
   }
 }
 

@@ -1,0 +1,48 @@
+<div class="tf-dialog" [dir]="currentDir">
+  <div class="tf-header">
+    <div class="tf-header-info">
+      <div class="tf-header-icon tf-header-icon--warning">
+        <i-tabler name="key" class="icon-20"></i-tabler>
+      </div>
+      <div>
+        <h2 class="tf-title">{{ 'd3.profile.twoFactor.codesDialog.title' | translate }}</h2>
+        <p class="tf-subtitle">{{ 'd3.profile.twoFactor.codesDialog.subtitle' | translate }}</p>
+      </div>
+    </div>
+  </div>
+
+  <mat-dialog-content class="tf-content">
+    <div class="tf-alert" role="note">
+      <i-tabler name="alert-triangle" class="icon-18"></i-tabler>
+      <span>{{ 'd3.profile.twoFactor.codesDialog.warning' | translate }}</span>
+    </div>
+
+    <ol class="rc-grid" dir="ltr">
+      @for (code of data.codes; track code) {
+        <li><code>{{ code }}</code></li>
+      }
+    </ol>
+
+    <div class="rc-actions">
+      <button type="button" class="tf-icon-btn" (click)="copyAll()">
+        <i-tabler [name]="copied() ? 'check' : 'copy'" class="icon-16"></i-tabler>
+        {{ (copied() ? 'd3.profile.twoFactor.copied' : 'd3.profile.twoFactor.codesDialog.copyAll') | translate }}
+      </button>
+      <button type="button" class="tf-icon-btn" (click)="download()">
+        <i-tabler name="download" class="icon-16"></i-tabler>
+        {{ 'd3.profile.twoFactor.codesDialog.download' | translate }}
+      </button>
+    </div>
+
+    <label class="rc-confirm">
+      <input type="checkbox" [(ngModel)]="saved" />
+      <span>{{ 'd3.profile.twoFactor.codesDialog.confirmSaved' | translate }}</span>
+    </label>
+  </mat-dialog-content>
+
+  <mat-dialog-actions class="tf-actions">
+    <button class="tf-primary-btn" type="button" [disabled]="!saved" (click)="close()">
+      {{ 'd3.profile.twoFactor.codesDialog.done' | translate }}
+    </button>
+  </mat-dialog-actions>
+</div>

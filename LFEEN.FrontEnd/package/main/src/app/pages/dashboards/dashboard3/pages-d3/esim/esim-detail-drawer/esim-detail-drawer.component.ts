@@ -8,15 +8,17 @@ import { ar, enUS } from 'date-fns/locale';
 import { formatLocalizedNumber } from 'src/app/utils/pagination.util';
 import { parseApiUtc } from 'src/app/utils/date-format.util';
 import {
-  EsimAdminActionKey, EsimDetail, EsimTimelineKey, esimAdminActionKey, esimDurationKey, esimIsUnlimited, esimStatusKey,
+  EsimAdminActionKey, EsimDetail, EsimStateAction, EsimTimelineKey, esimAdminActionKey, esimDurationKey, esimIsUnlimited, esimStatusKey,
 } from '../interfaces/esim.model';
 import { appLocale } from 'src/app/utils/locale-format.util';
 
 interface JourneyStep {
   titleKey: string;
-  descKey: string;
+  icon: string;
   date: string | null;
   done: boolean;
+  /** The last step once the SIM has expired (drawn in red). */
+  end?: boolean;
 }
 
 /** One row of the support-actions log, ready to render. */
@@ -44,7 +46,7 @@ const ADMIN_ACTION_ICONS: Record<EsimAdminActionKey, string> = {
   standalone: true,
   imports: [CommonModule, A11yModule, TablerIconsModule, TranslateModule],
   templateUrl: './esim-detail-drawer.component.html',
-  styleUrl: './esim-detail-drawer.component.scss'
+  styleUrls: ['./esim-detail-drawer.component.scss', './esim-detail-drawer-layout.scss']
 })
 export class EsimDetailDrawerComponent implements OnChanges, OnDestroy {
   private translate = inject(TranslateService);
@@ -55,7 +57,31 @@ export class EsimDetailDrawerComponent implements OnChanges, OnDestroy {
   /** Another action on a SIM is in flight. */
   @Input() busy = false;
   @Output() refund = new EventEmitter<void>();
+  /** Suspend / unsuspend / revoke — the page runs the same flow as the row menu. */
+  @Output() stateChange = new EventEmitter<EsimStateAction>();
   @Output() closed = new EventEmitter<void>();
+
+  /** Same rules as the row menu. */
+  get canSuspend(): boolean { return this.sim?.statusBucket === 'Active'; }
+  get canUnsuspend(): boolean { return this.sim?.statusBucket === 'Suspended'; }
+  get canRevoke(): boolean { return !!this.sim && this.sim.statusBucket !== 'Expired'; }
+
+  /** True for a moment after the transaction number is copied (the icon turns into a check). */
+  copied = false;
+  private copyTimer?: ReturnType<typeof setTimeout>;
+
+  copyTranNo(): void {
+    const value = this.sim?.esimTranNo;
+    if (!value || !navigator.clipboard) return;
+    navigator.clipboard.writeText(value).then(() => {
+      this.copied = true;
+      clearTimeout(this.copyTimer);
+      this.copyTimer = setTimeout(() => (this.copied = false), 1600);
+    }, () => {});
+  }
+
+  /** Gauge geometry (r = 40). */
+  readonly gaugeLength = 2 * Math.PI * 40;
 
   ngOnChanges(changes: SimpleChanges): void {
     if (changes['sim']) {
@@ -65,6 +91,7 @@ export class EsimDetailDrawerComponent implements OnChanges, OnDestroy {
 
   ngOnDestroy(): void {
     document.body.style.overflow = '';
+    clearTimeout(this.copyTimer);
   }
 
   @HostListener('document:keydown.escape')
@@ -135,35 +162,43 @@ export class EsimDetailDrawerComponent implements OnChanges, OnDestroy {
     return iccid ? iccid.replace(/(.{4})(?=.)/g, '$1 ') : '-';
   }
 
-  /** The design shows 3 steps, so the API's `installed` step is skipped. */
+  /** All four API steps, drawn as a horizontal stepper. */
   get journey(): JourneyStep[] {
     const s = this.sim;
     if (!s) return [];
     const at = (key: EsimTimelineKey) => s.timeline?.find(t => t.key === key)?.atUtc ?? null;
+    const installedAt = at('installed') ?? s.installedAtUtc;
     const activatedAt = at('activated') ?? s.activatedAtUtc;
     const expiresAt = at('expires') ?? s.expiresAtUtc;
-    const activated = !!activatedAt;
     const expired = s.statusBucket === 'Expired';
     return [
-      {
-        titleKey: 'd3.esim.detail.journey.purchased',
-        descKey: 'd3.esim.detail.journey.purchasedDesc',
-        date: this.fmtDate(at('purchased') ?? s.createdAtUtc),
-        done: true,
-      },
-      {
-        titleKey: activated ? 'd3.esim.detail.journey.activated' : 'd3.esim.detail.journey.activation',
-        descKey: activated ? 'd3.esim.detail.journey.activatedDesc' : 'd3.esim.detail.journey.activationDesc',
-        date: this.fmtDate(activatedAt),
-        done: activated,
-      },
-      {
-        titleKey: 'd3.esim.detail.journey.expiry',
-        descKey: expired ? 'd3.esim.detail.journey.expiredDesc' : 'd3.esim.detail.journey.expiryDesc',
-        date: this.fmtDate(expiresAt),
-        done: expired,
-      },
+      { titleKey: 'd3.esim.layout.stepPurchased', icon: 'shopping-cart', date: this.fmtShort(at('purchased') ?? s.createdAtUtc), done: true },
+      { titleKey: 'd3.esim.layout.stepInstalled', icon: 'download', date: this.fmtShort(installedAt), done: !!installedAt },
+      { titleKey: 'd3.esim.layout.stepActivated', icon: 'bolt', date: this.fmtShort(activatedAt), done: !!activatedAt },
+      { titleKey: 'd3.esim.layout.stepExpires', icon: 'flag', date: this.fmtShort(expiresAt), done: expired, end: expired },
     ];
+  }
+
+  /** Share of the line between the first and the last step that is done (0–100). */
+  get journeyFill(): number {
+    const steps = this.journey;
+    const last = steps.map(s => s.done).lastIndexOf(true);
+    return steps.length > 1 ? (Math.max(0, last) / (steps.length - 1)) * 100 : 0;
+  }
+
+  get expiryDate(): string | null {
+    return this.fmtDate(this.sim?.expiresAtUtc ?? null);
+  }
+
+  /** Refunded share of the order total, 0–100. */
+  get refundedPercent(): number {
+    const s = this.sim;
+    return s && s.totalSar > 0 ? Math.min(100, (s.refundedSar / s.totalSar) * 100) : 0;
+  }
+
+  private fmtShort(value: string | null): string | null {
+    const date = parseApiUtc(value);
+    return date ? format(date, 'd MMM yyyy', { locale: this.currentLang === 'en' ? enUS : ar }) : null;
   }
 
   /** Support actions (refund / suspend / revoke / SMS…), newest first as the API sends them. */

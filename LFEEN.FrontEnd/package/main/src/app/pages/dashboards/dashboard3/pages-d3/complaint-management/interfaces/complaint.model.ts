@@ -124,10 +124,69 @@ export interface TicketMessage {
 export interface TicketAttachment {
   externalId: string;
   fileName: string;
+  /** Signed link that downloads the file under its name (Content-Disposition: attachment). */
   fileUrl: string;
+  /** BUG-2409: same file signed with Content-Disposition: inline, so the browser shows it. */
+  previewUrl?: string | null;
   contentType: string;
   sizeBytes: number;
   createdAt: string;
+}
+
+/** BUG-2409: ticket attachment links are R2 URLs signed for 15 minutes. After this long
+ * the page fetches the ticket again for a fresh link before opening a file. */
+export const TICKET_ATTACHMENT_URL_FRESH_MS = 12 * 60 * 1000;
+
+/** BUG-2409: same reply-attachment rules the server enforces and the host app checks
+ * (BUG-1926): images, PDF, Word and Excel, at most 10 MB, name at most 255 characters. */
+export const TICKET_ATTACHMENT_MAX_BYTES = 10 * 1024 * 1024;
+export const TICKET_ATTACHMENT_NAME_MAX_LENGTH = 255;
+const TICKET_ATTACHMENT_TYPES: Record<string, string[]> = {
+  jpg: ['image/jpeg'],
+  jpeg: ['image/jpeg'],
+  png: ['image/png'],
+  webp: ['image/webp'],
+  pdf: ['application/pdf'],
+  doc: ['application/msword'],
+  docx: ['application/vnd.openxmlformats-officedocument.wordprocessingml.document'],
+  xls: ['application/vnd.ms-excel'],
+  xlsx: ['application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'],
+};
+
+export const TICKET_ATTACHMENT_ACCEPT = [
+  ...new Set(Object.values(TICKET_ATTACHMENT_TYPES).flat()),
+  ...Object.keys(TICKET_ATTACHMENT_TYPES).map(ext => `.${ext}`),
+].join(',');
+
+/** The extension must be allowed and the MIME type must belong to it, so a renamed file
+ * (video.mp4 → video.pdf) is refused. Some systems send no type: the extension decides then. */
+export function isAllowedTicketAttachment(file: File): boolean {
+  const extension = (file.name.split('.').pop() || '').toLowerCase();
+  const allowedTypes = TICKET_ATTACHMENT_TYPES[extension];
+  if (!allowedTypes || !file.name.includes('.')) return false;
+  const type = (file.type || '').toLowerCase();
+  return !type || allowedTypes.includes(type);
+}
+
+export type TicketAttachmentRejection = 'type' | 'size' | 'name' | 'empty';
+
+/** Why a reply attachment can't be sent, or null when it's fine. */
+export function ticketAttachmentRejection(file: File): TicketAttachmentRejection | null {
+  if (!isAllowedTicketAttachment(file)) return 'type';
+  if (file.name.length > TICKET_ATTACHMENT_NAME_MAX_LENGTH) return 'name';
+  if (file.size <= 0) return 'empty';
+  if (file.size > TICKET_ATTACHMENT_MAX_BYTES) return 'size';
+  return null;
+}
+
+/** Finds an attachment by id anywhere in a ticket (initial message, replies, legacy list). */
+export function findTicketAttachment(ticket: TicketDetail, externalId: string): TicketAttachment | null {
+  const all = [
+    ticket.initialMessage?.attachment,
+    ...(ticket.messages ?? []).map(m => m?.attachment),
+    ...(ticket.attachments ?? []),
+  ];
+  return all.find(a => !!a && a.externalId === externalId) ?? null;
 }
 
 export interface TicketStatusHistory {

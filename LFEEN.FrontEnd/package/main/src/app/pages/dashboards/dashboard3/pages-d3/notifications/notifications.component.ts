@@ -10,11 +10,11 @@ import { NotificationNavigator } from '../../services/notification-navigator.ser
 import { AdminNotification, NotificationCategory } from '../../interfaces/admin-notification.model';
 import {
   NOTIFICATION_CATEGORIES,
-  categoryOf,
   iconOf,
   isKnownType,
   relativeTime,
   severityOf,
+  typesOf,
 } from './notification-presentation';
 
 @Component({
@@ -44,24 +44,39 @@ export class NotificationsComponent implements OnInit {
   // Ticks once a minute so "5 minutes ago" labels stay current while the page is open.
   private readonly now = signal(Date.now());
 
-  // The API filters by one exact type while tabs group several, so categories are
-  // filtered client-side over the pages loaded so far.
-  readonly visibleNotifications = computed(() => {
-    const category = this.activeCategory();
-    const items = this.store.items();
-    return category === 'all' ? items : items.filter(n => categoryOf(n.type) === category);
-  });
+  // "All" shows the shared inbox; a category tab shows the store's category feed, which
+  // the server filters by the tab's types and pages on its own (BUG-2732).
+  private readonly isAll = computed(() => this.activeCategory() === 'all');
+  readonly visibleNotifications = computed(() => (this.isAll() ? this.store.items() : this.store.categoryItems()));
+  readonly listLoading = computed(() =>
+    this.isAll() ? !this.store.initialized() && this.store.loading() : this.store.categoryLoading() && this.store.categoryItems().length === 0,
+  );
+  readonly listError = computed(() => (this.isAll() ? this.store.listError() : this.store.categoryListError()));
+  readonly hasMore = computed(() => (this.isAll() ? this.store.hasMore() : this.store.categoryHasMore()));
+  readonly loadingMore = computed(() => (this.isAll() ? this.store.loadingMore() : this.store.categoryLoadingMore()));
+  readonly loadMoreError = computed(() => (this.isAll() ? this.store.loadMoreError() : this.store.categoryLoadMoreError()));
 
   ngOnInit(): void {
     // Before the first load the shell's connect() already triggers the refresh.
     if (this.store.initialized()) this.store.refresh();
 
     const timer = setInterval(() => this.now.set(Date.now()), 60_000);
-    this.destroyRef.onDestroy(() => clearInterval(timer));
+    this.destroyRef.onDestroy(() => {
+      clearInterval(timer);
+      // Nothing shows the category feed off this page, so stop refreshing it.
+      this.store.setCategoryTypes(null);
+    });
   }
 
   setCategory(category: NotificationCategory): void {
+    if (category === this.activeCategory()) return;
     this.activeCategory.set(category);
+    this.store.setCategoryTypes(category === 'all' ? null : typesOf(category));
+  }
+
+  loadMore(): void {
+    if (this.isAll()) this.store.loadMore();
+    else this.store.loadMoreCategory();
   }
 
   open(item: AdminNotification): void {

@@ -177,7 +177,9 @@
               }
               <div class="attachment-meta">
                 <strong>{{ file.name }}</strong>
-                <span>{{ formatBytes(file.size) }}</span>
+                @if (formatBytes(file.size); as size) {
+                  <span>{{ size }}</span>
+                }
               </div>
               <button
                 type="button"
@@ -202,7 +204,7 @@
               }
               {{ 'd3.complaints.hostDetail.sendReply' | translate }}
             </button>
-            <input #fileInput type="file" hidden (change)="onFileSelected($event)" />
+            <input #fileInput type="file" hidden [accept]="attachmentAccept" (change)="onFileSelected($event)" />
             <button class="attach-reply-btn" type="button" (click)="fileInput.click()">
               <i-tabler name="paperclip" class="icon-18"></i-tabler>
             </button>
@@ -337,21 +339,36 @@
           [alt]="att.fileName"
           class="attachment-thumb"
           (error)="onThumbnailError($event)"
-          (click)="openAttachment(att)" />
+          (click)="openAttachment(att, canPreview(att) ? 'preview' : 'download')" />
       } @else {
         <i-tabler [name]="getFileIcon(att.contentType)" class="icon-24"></i-tabler>
       }
       <div class="attachment-meta">
         <strong>{{ att.fileName || ('d3.complaints.hostDetail.unknownFile' | translate) }}</strong>
-        <span>{{ formatBytes(att.sizeBytes) }}</span>
+        @if (formatBytes(att.sizeBytes); as size) {
+          <span>{{ size }}</span>
+        }
       </div>
+      @if (canPreview(att)) {
+        <button
+          type="button"
+          class="download-btn"
+          [disabled]="refreshingAttachmentId() === att.externalId"
+          [attr.aria-label]="'d3.complaints.hostDetail.previewFile' | translate"
+          [title]="'d3.complaints.hostDetail.previewFile' | translate"
+          (click)="openAttachment(att, 'preview')">
+          <i-tabler name="eye" class="icon-16"></i-tabler>
+        </button>
+      }
       <button
         type="button"
         class="download-btn"
-        [disabled]="!att.fileUrl"
-        [attr.aria-label]="'d3.complaints.hostDetail.openFile' | translate"
+        [title]="'d3.complaints.hostDetail.downloadFile' | translate"
+        [disabled]="!att.fileUrl || refreshingAttachmentId() === att.externalId"
+        [attr.aria-busy]="refreshingAttachmentId() === att.externalId"
+        [attr.aria-label]="'d3.complaints.hostDetail.downloadFile' | translate"
         (click)="openAttachment(att)">
-        <i-tabler name="download" class="icon-16"></i-tabler>
+        <i-tabler [name]="refreshingAttachmentId() === att.externalId ? 'loader-2' : 'download'" class="icon-16"></i-tabler>
       </button>
     </div>
   </ng-template>

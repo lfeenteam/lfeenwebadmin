@@ -1,67 +1,113 @@
-<form class="rf" [dir]="currentDir" (ngSubmit)="submit()" novalidate>
-  <div class="rf-header">
-    <div class="rf-heading">
-      <span class="rf-icon"><i-tabler name="receipt-refund"></i-tabler></span>
-      <h2 class="rf-title">{{ 'd3.esim.refund.title' | translate }}</h2>
+<form class="rf ezr" [dir]="currentDir" (ngSubmit)="submit()" novalidate>
+  <div class="ezr-head">
+    <span class="ezr-badge"><i-tabler name="receipt-refund" class="icon-18"></i-tabler></span>
+    <div class="ezr-head__text">
+      <h2>{{ 'd3.esim.refund.title' | translate }}</h2>
+      <p>{{ data.packageName }}</p>
     </div>
-    <button type="button" class="rf-close" [disabled]="submitting" (click)="close()"
-      [attr.aria-label]="'d3.esim.detail.close' | translate">
-      <i-tabler name="x"></i-tabler>
+    <button type="button" class="ezr-ico" [disabled]="submitting" (click)="close()" [attr.aria-label]="'d3.esim.detail.close' | translate">
+      <i-tabler name="x" class="icon-16"></i-tabler>
     </button>
   </div>
 
-  <p class="rf-desc">{{ 'd3.esim.refund.desc' | translate: { package: data.packageName } }}</p>
-
-  <dl class="rf-figures">
-    <div>
-      <dt>{{ 'd3.esim.refund.total' | translate }}</dt>
-      <dd>{{ fmt(data.totalSar) }} {{ 'd3.esim.refund.sar' | translate }}</dd>
+  <div class="ezr-body">
+    <div class="ezr-note">
+      <i-tabler name="info-circle" class="icon-16"></i-tabler>
+      <span>{{ 'd3.esim.refund.desc' | translate: { package: data.packageName } }}</span>
     </div>
-    <div>
-      <dt>{{ 'd3.esim.refund.refunded' | translate }}</dt>
-      <dd>{{ fmt(data.refundedSar) }} {{ 'd3.esim.refund.sar' | translate }}</dd>
-    </div>
-    <div class="is-main">
-      <dt>{{ 'd3.esim.refund.remaining' | translate }}</dt>
-      <dd>{{ fmt(data.remainingSar) }} {{ 'd3.esim.refund.sar' | translate }}</dd>
-    </div>
-  </dl>
 
-  <label class="rf-label" for="esim-refund-amount">{{ 'd3.esim.refund.amountLabel' | translate }}</label>
-  <input id="esim-refund-amount" name="amount" class="rf-input" type="number" inputmode="decimal" min="0" step="0.01"
-    dir="ltr" [(ngModel)]="amount" [disabled]="submitting"
-    [class.has-error]="submitted && amountError"
-    [placeholder]="'d3.esim.refund.amountPlaceholder' | translate" />
-  @if (submitted && amountError) {
-    <span class="rf-error">{{ amountError | translate: { remaining: fmt(data.remainingSar) } }}</span>
-  } @else {
-    <span class="rf-hint">{{ 'd3.esim.refund.amountHint' | translate }}</span>
-  }
+    <!-- What was refunded, what this refund takes, what stays -->
+    <div class="ezr-meter">
+      <dl class="ezr-meter__nums">
+        <div>
+          <dt>{{ 'd3.esim.refund.total' | translate }}</dt>
+          <dd>{{ fmtMoney(data.totalSar) }}<img [src]="currencyIconSrc" alt="" class="ezr-riyal" [class.is-text-currency]="isEn"></dd>
+        </div>
+        <div>
+          <dt>{{ 'd3.esim.refund.refunded' | translate }}</dt>
+          <dd>{{ fmtMoney(data.refundedSar) }}<img [src]="currencyIconSrc" alt="" class="ezr-riyal" [class.is-text-currency]="isEn"></dd>
+        </div>
+        <div>
+          <dt>{{ 'd3.esim.layout.remainingAfter' | translate }}</dt>
+          <dd>{{ fmtMoney(remainingAfter) }}<img [src]="currencyIconSrc" alt="" class="ezr-riyal" [class.is-text-currency]="isEn"></dd>
+        </div>
+      </dl>
+      <div class="ezr-bar" aria-hidden="true">
+        <span class="is-done" [style.width.%]="sharePct(data.refundedSar)"></span>
+        <span class="is-now" [style.width.%]="sharePct(refundNow)"></span>
+      </div>
+      <div class="ezr-legend" aria-hidden="true">
+        <span class="is-done">{{ 'd3.esim.layout.refundedBefore' | translate }}</span>
+        <span class="is-now">{{ 'd3.esim.layout.thisRefund' | translate }}</span>
+        <span class="is-left">{{ 'd3.esim.layout.staysWithGuest' | translate }}</span>
+      </div>
+    </div>
 
-  <label class="rf-label rf-label--gap" for="esim-refund-reason">{{ 'd3.esim.refund.reasonLabel' | translate }}</label>
-  <textarea id="esim-refund-reason" name="reason" class="rf-textarea" rows="3"
-    [maxlength]="maxLength" [(ngModel)]="reason" [disabled]="submitting"
-    [class.has-error]="submitted && reasonError"
-    [placeholder]="'d3.esim.refund.reasonPlaceholder' | translate"></textarea>
-  <div class="rf-row">
-    @if (submitted && reasonError) {
-      <span class="rf-error">{{ reasonError | translate }}</span>
-    } @else {
-      <span></span>
+    <div class="ezr-field">
+      <div class="ezr-label">
+        <label for="esim-refund-amount">{{ 'd3.esim.refund.amountLabel' | translate }}</label>
+        <small>{{ 'd3.esim.layout.maxAmount' | translate }} {{ fmtMoney(data.remainingSar) }}<img [src]="currencyIconSrc" alt="" class="ezr-riyal" [class.is-text-currency]="isEn"></small>
+      </div>
+      <label class="ezr-amount" [class.is-invalid]="submitted && amountError">
+        <input id="esim-refund-amount" name="amount" type="number" inputmode="decimal" min="0" step="0.01"
+          dir="ltr" [(ngModel)]="amount" [disabled]="submitting"
+          [placeholder]="'d3.esim.refund.amountPlaceholder' | translate" />
+        <img [src]="currencyIconSrc" alt="" class="ezr-riyal is-lg" [class.is-text-currency]="isEn">
+      </label>
+      <div class="ezr-quick" role="group" [attr.aria-label]="'d3.esim.refund.amountLabel' | translate">
+        @for (share of quickShares; track share) {
+          <button type="button" [attr.aria-pressed]="isShare(share)" [disabled]="submitting" (click)="setShare(share)">
+            {{ share === 1 ? ('d3.esim.layout.fullRemaining' | translate) : (share * 100) + '%' }}
+          </button>
+        }
+      </div>
+      @if (submitted && amountError) {
+        <span class="ezr-error">{{ amountError | translate: { remaining: fmt(data.remainingSar) } }}@if (amountError === 'd3.esim.refund.errors.amountAboveRemaining') {<img [src]="currencyIconSrc" alt="" class="ezr-riyal" [class.is-text-currency]="isEn">}</span>
+      } @else {
+        <span class="ezr-hint">{{ 'd3.esim.refund.amountHint' | translate }}</span>
+      }
+    </div>
+
+    <div class="ezr-field">
+      <div class="ezr-label">
+        <label for="esim-refund-reason">{{ 'd3.esim.refund.reasonLabel' | translate }}</label>
+        <small dir="ltr">{{ reason.length }}/{{ maxLength }}</small>
+      </div>
+      <div class="ezr-presets">
+        @for (key of presetReasons; track key) {
+          <button type="button" [disabled]="submitting" (click)="usePreset(key)">{{ 'd3.esim.layout.reasons.' + key | translate }}</button>
+        }
+      </div>
+      <textarea id="esim-refund-reason" name="reason" class="ezr-textarea" rows="3"
+        [maxlength]="maxLength" [(ngModel)]="reason" [disabled]="submitting"
+        [class.is-invalid]="submitted && reasonError"
+        [placeholder]="'d3.esim.refund.reasonPlaceholder' | translate"></textarea>
+      @if (submitted && reasonError) {
+        <span class="ezr-error">{{ reasonError | translate }}</span>
+      }
+    </div>
+
+    @if (serverError) {
+      <div class="ezr-server" role="alert">
+        <i-tabler name="alert-circle" class="icon-16"></i-tabler>
+        <span>{{ serverError }}</span>
+      </div>
     }
-    <span class="rf-count">{{ reason.length }}/{{ maxLength }}</span>
   </div>
 
-  @if (serverError) {
-    <div class="rf-server-error" role="alert">
-      <i-tabler name="alert-circle"></i-tabler>
-      <span>{{ serverError }}</span>
-    </div>
-  }
-
-  <div class="rf-actions">
-    <button type="button" class="rf-cancel" [disabled]="submitting" (click)="close()">{{ 'd3.listingBan.dialog.cancelBtn' | translate }}</button>
-    <button type="submit" class="rf-confirm" [disabled]="submitting">
+  <div class="ezr-foot">
+    <span class="ezr-foot__sum">
+      @if (amountError) {
+        {{ 'd3.esim.layout.fixAmount' | translate }}
+      } @else {
+        {{ 'd3.esim.layout.willRefund' | translate }}
+        <b>{{ fmtMoney(refundNow) }}<img [src]="currencyIconSrc" alt="" class="ezr-riyal" [class.is-text-currency]="isEn"></b>
+        {{ 'd3.esim.layout.toOriginal' | translate }}
+      }
+    </span>
+    <button type="button" class="ezr-btn" [disabled]="submitting" (click)="close()">{{ 'd3.listingBan.dialog.cancelBtn' | translate }}</button>
+    <button type="submit" class="ezr-btn is-ink" [disabled]="submitting">
+      @if (submitting) { <span class="ezr-spin"></span> } @else { <i-tabler name="receipt-refund" class="icon-16"></i-tabler> }
       {{ (submitting ? 'd3.esim.refund.submitting' : 'd3.esim.refund.confirmBtn') | translate }}
     </button>
   </div>

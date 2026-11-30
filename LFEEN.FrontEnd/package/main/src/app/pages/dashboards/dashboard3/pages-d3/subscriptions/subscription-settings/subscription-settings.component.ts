@@ -1,4 +1,5 @@
-import { Component, OnInit, inject } from '@angular/core';
+import { Component, DestroyRef, ElementRef, HostListener, NgZone, OnInit, QueryList, ViewChildren, afterNextRender, inject } from '@angular/core';
+import { CountUpDirective } from 'src/app/components/dashboard3/count-up/count-up.directive';
 import { isForbiddenError } from '../../../utils/transport-error.util';
 import { CommonModule } from '@angular/common';
 import { Router } from '@angular/router';
@@ -28,14 +29,15 @@ import { ServiceFormDialogComponent, ServiceFormDialogData } from '../service-fo
 import { appLocale } from 'src/app/utils/locale-format.util';
 import { AppPluralPipe } from 'src/app/pipes/app-plural.pipe';
 
-type StatusFilter = 'all' | 'enabled' | 'disabled';
+type StatusFilter = 'all' | 'enabled' | 'disabled' | 'soon';
+type BillingType = 'Paid' | 'Free' | 'BuiltIn';
 
 @Component({
   selector: 'app-subscription-settings',
   standalone: true,
-  imports: [CommonModule, MaterialModule, TablerIconsModule, TranslateModule, DashboardEmptyComponent, DashboardLoadingComponent, AppPluralPipe],
+  imports: [CommonModule, MaterialModule, TablerIconsModule, TranslateModule, DashboardEmptyComponent, DashboardLoadingComponent, AppPluralPipe, CountUpDirective],
   templateUrl: './subscription-settings.component.html',
-  styleUrl: './subscription-settings.component.scss'
+  styleUrls: ['./subscription-settings.component.scss', './subscription-settings-layout.scss']
 })
 export class SubscriptionSettingsComponent implements OnInit {
   private subscriptionsService = inject(SubscriptionsService);
@@ -63,6 +65,7 @@ export class SubscriptionSettingsComponent implements OnInit {
     { value: 'all', labelKey: 'd3.subscriptions.settings.filters.all' },
     { value: 'enabled', labelKey: 'd3.subscriptions.settings.status.enabled' },
     { value: 'disabled', labelKey: 'd3.subscriptions.settings.status.disabled' },
+    { value: 'soon', labelKey: 'd3.subscriptions.settings.comingSoon' },
   ];
 
   get selectedFilterLabelKey(): string {
@@ -210,6 +213,8 @@ export class SubscriptionSettingsComponent implements OnInit {
     let list = this.offers;
     if (this.statusFilter === 'enabled') list = list.filter(o => o.active);
     if (this.statusFilter === 'disabled') list = list.filter(o => !o.active);
+    if (this.statusFilter === 'soon') list = list.filter(o => o.active && !o.available);
+    if (this.typeFilter) list = list.filter(o => (o.billingModel ?? 'Paid') === this.typeFilter);
     const q = this.searchQuery.trim();
     if (q) {
       list = list.filter(o => o.nameAr.includes(q) || o.nameEn.includes(q));
@@ -223,6 +228,94 @@ export class SubscriptionSettingsComponent implements OnInit {
 
   onFilterChange(value: StatusFilter): void {
     this.statusFilter = value;
+    this.thumbReady = true;
+    setTimeout(() => this.moveThumb());
+  }
+
+  // ── Layout helpers (display only) ──
+
+  typeFilter: BillingType | null = null;
+  readonly typeOrder: BillingType[] = ['Paid', 'Free', 'BuiltIn'];
+  readonly fmtInt = (n: number) => this.fmt(Math.round(n));
+
+  statusCount(value: StatusFilter): number {
+    const o = this.offers;
+    return value === 'all' ? o.length
+      : value === 'enabled' ? o.filter(x => x.active).length
+      : value === 'disabled' ? o.filter(x => !x.active).length
+      : o.filter(x => x.active && !x.available).length;
+  }
+
+  typeCount(type: BillingType): number {
+    return this.offers.filter(o => (o.billingModel ?? 'Paid') === type).length;
+  }
+
+  typeShare(type: BillingType): number {
+    return this.offers.length ? (this.typeCount(type) / this.offers.length) * 100 : 0;
+  }
+
+  pickType(type: BillingType): void {
+    this.typeFilter = this.typeFilter === type ? null : type;
+  }
+
+  get availableCount(): number {
+    return this.offers.filter(o => o.active && o.available).length;
+  }
+
+  /** A paid service merchants can't buy yet: no period option / rate / pack price on file. */
+  isUnpriced(o: SubscriptionOfferCard): boolean {
+    if (o.priceKind === 'package') return !o.optionsCount;
+    if (o.priceKind === 'transaction') return o.rateAmount === null && o.ratePercent === null;
+    if (o.priceKind === 'messagePack') return o.packPrice === null;
+    return false;
+  }
+
+  get unpricedOffers(): SubscriptionOfferCard[] {
+    return this.offers.filter(o => o.active && this.isUnpriced(o));
+  }
+
+  get unpricedNames(): string {
+    return this.unpricedOffers.map(o => this.offerName(o)).join(this.currencyIconEn ? ', ' : '، ');
+  }
+
+  categoryOf(offer: SubscriptionOfferCard): string {
+    return this.catalogByKey.get(offer.id)?.categoryLabel || '';
+  }
+
+  // Sliding status thumb (same pattern as the other redesigned pages)
+  private readonly zone = inject(NgZone);
+  private readonly destroyRef = inject(DestroyRef);
+  @ViewChildren('tabBtn') private tabBtns?: QueryList<ElementRef<HTMLButtonElement>>;
+  thumb: { width: number; height: number; x: number; y: number } | null = null;
+  /** False for the first placement, so the thumb appears in place instead of sliding in. */
+  thumbReady = false;
+  private tabsObserver?: ResizeObserver;
+
+  private readonly thumbInit = afterNextRender(() => {
+    this.tabBtns?.changes.subscribe(() => { this.observeTabs(); this.moveThumb(); });
+    this.observeTabs();
+    this.moveThumb();
+    this.destroyRef.onDestroy(() => this.tabsObserver?.disconnect());
+  });
+
+  private observeTabs(): void {
+    this.tabsObserver?.disconnect();
+    if (typeof ResizeObserver === 'undefined') return;
+    this.tabsObserver = new ResizeObserver(() => this.zone.run(() => this.moveThumb()));
+    this.tabBtns?.forEach(b => this.tabsObserver!.observe(b.nativeElement));
+
+    // The bar too: a tab can move (another one grew) without its own size changing.
+
+    const bar = this.tabBtns?.first?.nativeElement.parentElement;
+
+    if (bar) this.tabsObserver.observe(bar);
+  }
+
+  @HostListener('window:resize')
+  moveThumb(): void {
+    const btn = this.tabBtns?.find(b => b.nativeElement.dataset['tab'] === this.statusFilter)?.nativeElement;
+    if (!btn) return;
+    this.thumb = { width: btn.offsetWidth, height: btn.offsetHeight, x: btn.offsetLeft, y: btn.offsetTop };
   }
 
   // POST /catalog — the new service gets its key once here; prices, features and the rest are
@@ -230,8 +323,8 @@ export class SubscriptionSettingsComponent implements OnInit {
   openCreateService(): void {
     if (!this.canManageCatalog) return;
     this.dialog.open(ServiceFormDialogComponent, {
-      width: '760px',
-      maxWidth: '94vw',
+      width: '1000px',
+      maxWidth: '95vw',
       data: { mode: 'create' } as ServiceFormDialogData,
     }).afterClosed().subscribe(created => {
       if (!created) return;

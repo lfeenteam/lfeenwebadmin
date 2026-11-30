@@ -1,4 +1,4 @@
-<div class="service-settings-container" [dir]="currentDir">
+<div class="service-settings-container ssx" [dir]="currentDir">
 
   @if (loading) {
     <app-dashboard-loading variant="cards" [rows]="4"></app-dashboard-loading>
@@ -8,72 +8,90 @@
     </div>
   } @else {
 
+  <!-- Hero: the service and its live state (catalog isActive / isAvailable) -->
+  <section class="ssx-hero">
+    <div class="ssx-hero__id">
+      <span class="ssx-hero__logo">
+        @if (logoUrl && !heroLogoBroken) {
+          <img [src]="logoUrl" [alt]="serviceName" (error)="heroLogoBroken = true" />
+        } @else {
+          <i-tabler [name]="serviceIcon" class="icon-26"></i-tabler>
+        }
+      </span>
+      <div class="ssx-hero__text">
+        @if (categoryText) { <small>{{ categoryText }}</small> }
+        <h1>{{ serviceName }}</h1>
+        <div class="ssx-hero__tags">
+          <span>{{ ('d3.subscriptionTypes.' + billing.billingModel) | translate }}@if (isPaidService && billing.billingStyle) { · {{ ('d3.billingFields.styles.' + billing.billingStyle + '.title') | translate }} }</span>
+          <span dir="ltr"><code>{{ catalogItem?.key }}</code></span>
+        </div>
+      </div>
+    </div>
+    <!-- Status: a compact segmented control; the line below explains the chosen state -->
+    <div class="ssx-state" role="radiogroup" [attr.aria-label]="'d3.subscriptions.serviceSettings.state.currentStatus' | translate">
+      @for (opt of stateOptions; track opt.value) {
+        <button type="button" role="radio" [class]="'is-' + opt.value" [attr.aria-checked]="serviceState === opt.value"
+          [disabled]="!canManageCatalog && serviceState !== opt.value" (click)="pickState(opt.value)">
+          {{ opt.labelKey | translate }}
+        </button>
+      }
+    </div>
+    <p class="ssx-hero__hint">{{ stateDescKeys[serviceState] | translate }}</p>
+  </section>
+
   @if (misconfiguredKey; as warningKey) {
-    <div class="configuration-warning">
-      <i-tabler name="alert-triangle" class="icon-20"></i-tabler>
-      {{ warningKey | translate }}
+    <div class="ssx-warn" role="status">
+      <span class="ssx-warn__dot" aria-hidden="true"></span>
+      <span>{{ warningKey | translate }}</span>
     </div>
   }
 
-  <!-- Service state (catalog isActive / isAvailable) -->
-  <div class="section-card state-control-card">
-    <div class="card-head d-flex align-items-center justify-content-between flex-wrap gap-16">
-      <div class="d-flex align-items-center gap-16">
-        <span class="service-badge d-flex align-items-center justify-content-center">
-          @if (logoUrl) {
-            <img [src]="logoUrl" [alt]="serviceName" class="service-badge-logo" />
-          } @else {
-            <i-tabler [name]="serviceIcon" class="icon-20"></i-tabler>
-          }
-        </span>
-        <div>
-          <h3 class="card-title">
-            {{ 'd3.subscriptions.serviceSettings.state.title' | translate }}
-            <span class="card-title-service">{{ serviceName }}</span>
-          </h3>
-          <p class="section-desc">{{ 'd3.subscriptions.serviceSettings.steps.status.desc' | translate }}</p>
-        </div>
-      </div>
-
-      <div class="state-control d-flex align-items-center gap-12">
-        <mat-select
-          class="state-select"
-          [(ngModel)]="serviceState"
-          [disabled]="!canManageCatalog"
-          disableOptionCentering
-          panelClass="duration-select-panel"
-          [attr.aria-label]="'d3.subscriptions.serviceSettings.state.currentStatus' | translate">
-          @for (opt of stateOptions; track opt.value) {
-            <mat-option [value]="opt.value">{{ opt.labelKey | translate }}</mat-option>
-          }
-        </mat-select>
-        <span class="current-status-pill d-flex align-items-center gap-8" [class]="'state-' + serviceState">
-          <span class="dot"></span>
-          {{ currentStateOption.labelKey | translate }}
-        </span>
-      </div>
-    </div>
-  </div>
+  <!-- Two columns: the sections in step order, and a summary column (progress + merchant preview) -->
+  <div class="ssx-cols">
+  <div class="ssx-main">
 
   <!-- Billing: free / paid / built-in, Package vs Transaction, setup fee, trial (PUT /catalog on Save) -->
-  <div class="section-card">
-    <div class="card-head d-flex align-items-center justify-content-between flex-wrap gap-16">
-      <div>
+  <section class="section-card ssx-sec" id="ss-sec-billing">
+    <div class="card-head ssx-sec__head">
+      <span class="ssx-sec__n" [class]="'ssx-sec__n is-' + setupSteps[0].state">@if (setupSteps[0].state === 'ok') { <i-tabler name="check" class="icon-14"></i-tabler> } @else { {{ fmt(1) }} }</span>
+      <div class="ssx-sec__t">
         <h3 class="card-title">{{ 'd3.billingFields.title' | translate }}</h3>
         <p class="section-desc">{{ 'd3.billingFields.desc' | translate }}</p>
       </div>
+      <button type="button" class="ssx-btn is-sm" [attr.aria-expanded]="billingOpen" aria-controls="ss-billing-form" (click)="billingOpen = !billingOpen">
+        <i-tabler [name]="billingOpen ? 'chevron-up' : 'edit'" class="icon-14"></i-tabler>
+        {{ (billingOpen ? 'd3.subscriptions.serviceSettings.layout.hideBilling' : (canManageCatalog ? 'd3.subscriptions.serviceSettings.layout.changeBilling' : 'd3.subscriptions.serviceSettings.layout.showBilling')) | translate }}
+      </button>
     </div>
-
     <div class="card-body-area">
-      <app-billing-fields [value]="billing" [styleLocked]="billingStyleLocked" [showModel]="true"
-        [disabled]="!canManageCatalog" idPrefix="ss-billing"></app-billing-fields>
+      <!-- Summary of the current choice; the full form opens on demand (it stays open while something is missing) -->
+      <div class="ssx-bill">
+        <div><small>{{ 'd3.subscriptions.serviceSettings.billingModelLabel' | translate }}</small><b>{{ ('d3.subscriptionTypes.' + billing.billingModel) | translate }}</b></div>
+        @if (isPaidService) {
+          <div>
+            <small>{{ 'd3.billingFields.style' | translate }}</small>
+            <b>
+              {{ billing.billingStyle ? (('d3.billingFields.styles.' + billing.billingStyle + '.title') | translate) : '—' }}
+              @if (billingStyleLocked) { <i-tabler name="lock" class="icon-14 ssx-bill__lock"></i-tabler> }
+            </b>
+          </div>
+          <div><small>{{ 'd3.billingFields.addonsTitle' | translate }}</small><b>{{ addonsSummary }}</b></div>
+        }
+      </div>
+      @if (billingOpen || billingError) {
+        <div class="ssx-bill__form" id="ss-billing-form">
+          <app-billing-fields [value]="billing" [styleLocked]="billingStyleLocked" [showModel]="true"
+            [disabled]="!canManageCatalog" idPrefix="ss-billing"></app-billing-fields>
+        </div>
+      }
     </div>
-  </div>
+  </section>
 
   <!-- Pricing: the section matches the billing style -->
-  <div class="section-card">
-    <div class="card-head d-flex align-items-center justify-content-between flex-wrap gap-16">
-      <div>
+  <section class="section-card ssx-sec" id="ss-sec-pricing">
+    <div class="card-head ssx-sec__head">
+      <span class="ssx-sec__n" [class]="'ssx-sec__n is-' + setupSteps[1].state">@if (setupSteps[1].state === 'ok') { <i-tabler name="check" class="icon-14"></i-tabler> } @else { {{ fmt(2) }} }</span>
+      <div class="ssx-sec__t">
         <h3 class="card-title">{{ pricingTitleKey | translate }}</h3>
         <p class="section-desc">{{ pricingDescKey | translate }}</p>
       </div>
@@ -95,74 +113,53 @@
     @if (pricingStyle !== 'none') {
     <div class="card-body-area">
     @if (pricingStyle === 'Package') {
-        <div class="table-box m-t-16">
-          <div class="table-responsive">
-            <table class="table section-table m-0">
-              <thead>
-                <tr>
-                  <th>{{ 'd3.periodOption.name' | translate }}</th>
-                  <th>{{ 'd3.periodOption.duration' | translate }}</th>
-                  @if (activeTiers.length > 1) { <th>{{ 'd3.pricingRow.tier' | translate }}</th> }
-                  <th>{{ 'd3.periodOption.price' | translate }}</th>
-                  @if (canManagePricing) { <th class="text-center">{{ 'd3.subscriptions.serviceSettings.actions' | translate }}</th> }
-                </tr>
-              </thead>
-              <tbody>
-                @for (o of periodOptions; track o.id) {
-                  <tr>
-                    <td [attr.data-label]="'d3.periodOption.name' | translate">
-                      <span class="operation-name d-block">{{ optionName(o) }}</span>
-                    </td>
-                    <td [attr.data-label]="'d3.periodOption.duration' | translate">
-                      {{ 'd3.periodOption.daysCount' | appPlural: o.durationInDays }}
-                    </td>
-                    @if (activeTiers.length > 1) {
-                      <td [attr.data-label]="'d3.pricingRow.tier' | translate">{{ optionTierName(o) }}</td>
-                    }
-                    <td [attr.data-label]="'d3.periodOption.price' | translate">
-                      <div class="period-price">
-                        @if (o.originalPrice != null && o.originalPrice > o.price) {
-                          <span class="original-price">{{ fmtAmount(o.originalPrice) }}</span>
-                        }
-                        <ng-container *ngTemplateOutlet="money; context: { $implicit: o.price }"></ng-container>
-                        @if (o.discountPercent != null && o.discountPercent > 0) {
-                          <span class="discount-badge">{{ 'd3.periodOption.discountBadge' | translate: { percent: fmtAmount(o.discountPercent) } }}</span>
-                        }
-                        @if (bestValueOptionId === o.id) {
-                          <span class="best-value-badge">{{ 'd3.periodOption.bestValue' | translate }}</span>
-                        }
-                      </div>
-                    </td>
-                    @if (canManagePricing) {
-                      <td class="text-center mobile-actions-cell">
-                        <button type="button" class="row-action-btn" [attr.aria-label]="'d3.subscriptions.serviceSettings.actions' | translate" [matMenuTriggerFor]="optionMenu">
-                          <i-tabler name="dots-vertical" class="icon-16"></i-tabler>
-                        </button>
-                        <mat-menu #optionMenu="matMenu" xPosition="before">
-                          <button mat-menu-item (click)="openPeriodOption(o)">
-                            <i-tabler name="edit" class="icon-16 menu-icon"></i-tabler>
-                            <span>{{ 'd3.periodOption.edit' | translate }}</span>
-                          </button>
-                          <button mat-menu-item [disabled]="deactivatingOptionId === o.id" (click)="deactivatePeriodOption(o)">
-                            <i-tabler name="player-pause" class="icon-16 menu-icon"></i-tabler>
-                            <span>{{ 'd3.periodOption.deactivate' | translate }}</span>
-                          </button>
-                        </mat-menu>
-                      </td>
-                    }
-                  </tr>
-                } @empty {
-                  <tr>
-                    <td colspan="5" class="text-center text-muted-cell empty-cell">
-                      {{ (periodOptionsLoading ? 'd3.subscriptions.serviceSettings.loading' : 'd3.periodOption.empty') | translate }}
-                    </td>
-                  </tr>
-                }
-              </tbody>
-            </table>
+      <!-- Period options as price cards -->
+      <div class="ssx-plans">
+        @for (o of periodOptions; track o.id; let i = $index) {
+          <div class="ssx-plan" [class.is-best]="bestValueOptionId === o.id" [style.--i]="i">
+            @if (bestValueOptionId === o.id) {
+              <span class="ssx-plan__flag"><i-tabler name="star" class="icon-12"></i-tabler>{{ 'd3.periodOption.bestValue' | translate }}</span>
+            }
+            @if (canManagePricing) {
+              <button type="button" class="ssx-plan__more" [attr.aria-label]="'d3.subscriptions.serviceSettings.actions' | translate" [matMenuTriggerFor]="optionMenu">
+                <i-tabler name="dots-vertical" class="icon-16"></i-tabler>
+              </button>
+              <mat-menu #optionMenu="matMenu" xPosition="before">
+                <button mat-menu-item (click)="openPeriodOption(o)">
+                  <i-tabler name="edit" class="icon-16 menu-icon"></i-tabler>
+                  <span>{{ 'd3.periodOption.edit' | translate }}</span>
+                </button>
+                <button mat-menu-item [disabled]="deactivatingOptionId === o.id" (click)="deactivatePeriodOption(o)">
+                  <i-tabler name="player-pause" class="icon-16 menu-icon"></i-tabler>
+                  <span>{{ 'd3.periodOption.deactivate' | translate }}</span>
+                </button>
+              </mat-menu>
+            }
+            <small>{{ optionName(o) }}</small>
+            <b><ng-container *ngTemplateOutlet="money; context: { $implicit: o.price }"></ng-container></b>
+            @if (o.originalPrice != null && o.originalPrice > o.price) {
+              <s>{{ fmtAmount(o.originalPrice) }}</s>
+            }
+            <span class="ssx-plan__meta">
+              {{ 'd3.periodOption.daysCount' | appPlural: o.durationInDays }}
+              @if (activeTiers.length > 1) { · {{ optionTierName(o) }} }
+            </span>
+            @if (o.discountPercent != null && o.discountPercent > 0) {
+              <span class="ssx-plan__off">{{ 'd3.periodOption.discountBadge' | translate: { percent: fmtAmount(o.discountPercent) } }}</span>
+            }
           </div>
-        </div>
-        <p class="section-desc m-t-12 m-b-0">{{ 'd3.periodOption.historyNote' | translate }}</p>
+        } @empty {
+          <div class="ssx-plans__empty">
+            {{ (periodOptionsLoading ? 'd3.subscriptions.serviceSettings.loading' : 'd3.periodOption.empty') | translate }}
+          </div>
+        }
+        @if (canManagePricing) {
+          <button type="button" class="ssx-plan is-add" (click)="openPeriodOption()">
+            <i-tabler name="plus" class="icon-20"></i-tabler>{{ 'd3.periodOption.add' | translate }}
+          </button>
+        }
+      </div>
+      <p class="section-desc m-t-12 m-b-0">{{ 'd3.periodOption.historyNote' | translate }}</p>
     } @else if (pricingStyle === 'Transaction') {
         <div class="table-box m-t-16">
           <div class="table-responsive">
@@ -361,12 +358,13 @@
     }
     </div>
     }
-  </div>
+  </section>
 
   <!-- Integration fields -->
-  <div class="section-card">
-    <div class="card-head d-flex align-items-center justify-content-between flex-wrap gap-16">
-      <div>
+  <section class="section-card ssx-sec" id="ss-sec-integration">
+    <div class="card-head ssx-sec__head">
+      <span class="ssx-sec__n" [class]="'ssx-sec__n is-' + setupSteps[2].state">@if (setupSteps[2].state === 'ok') { <i-tabler name="check" class="icon-14"></i-tabler> } @else { {{ fmt(3) }} }</span>
+      <div class="ssx-sec__t">
         <h3 class="card-title">{{ 'd3.subscriptions.serviceSettings.integration.title' | translate }}</h3>
         <p class="section-desc">{{ 'd3.subscriptions.serviceSettings.integration.desc' | translate }}</p>
       </div>
@@ -377,9 +375,7 @@
         </button>
       }
     </div>
-
     <div class="card-body-area">
-
     <div class="table-responsive">
       <table class="table section-table section-table--flat m-0">
         <thead>
@@ -439,12 +435,13 @@
 
     <p class="section-desc m-t-16 m-b-0">{{ (isBuiltInService ? 'd3.subscriptions.serviceSettings.builtInFieldsNote' : 'd3.subscriptions.serviceSettings.integration.immutableNote') | translate }}</p>
     </div>
-  </div>
+  </section>
 
   <!-- Service details + catalog card features (PUT /catalog, /features) -->
-  <div class="section-card">
-    <div class="card-head d-flex align-items-center justify-content-between flex-wrap gap-16">
-      <div>
+  <section class="section-card ssx-sec" id="ss-sec-details">
+    <div class="card-head ssx-sec__head">
+      <span class="ssx-sec__n" [class]="'ssx-sec__n is-' + setupSteps[3].state">@if (setupSteps[3].state === 'ok') { <i-tabler name="check" class="icon-14"></i-tabler> } @else { {{ fmt(4) }} }</span>
+      <div class="ssx-sec__t">
         <h3 class="card-title">{{ 'd3.subscriptions.serviceSettings.steps.details.title' | translate }}</h3>
         <p class="section-desc">{{ 'd3.subscriptions.serviceSettings.steps.details.desc' | translate }}</p>
       </div>
@@ -520,37 +517,39 @@
       <p class="section-desc m-t-12 m-b-0">{{ 'd3.serviceFeatures.note' | translate }}</p>
     </div>
     </div>
-  </div>
+  </section>
 
-  <!-- Footer actions — BUG-2739: only for admins who can save the catalog or the pack price -->
+  <!-- Save at the end of the settings — BUG-2739: only for admins who can save the catalog or the pack price -->
   @if (canSaveSettings) {
-  <div class="footer-actions d-flex align-items-center justify-content-between flex-wrap gap-16">
-    <p class="footer-note m-0">{{ 'd3.subscriptions.serviceSettings.footerNote' | translate }}</p>
-    <div class="d-flex gap-12">
-      <button type="button" class="cancel-btn" [disabled]="saving" (click)="goBack()">{{ 'd3.subscriptions.serviceSettings.cancelBtn' | translate }}</button>
-      <button type="button" class="save-btn" [disabled]="saving" (click)="saveSettings()">
-        {{ (saving ? 'd3.subscriptions.serviceSettings.saving' : 'd3.subscriptions.serviceSettings.saveBtn') | translate }}
-      </button>
+    <div class="ssx-save">
+      <p>{{ 'd3.subscriptions.serviceSettings.footerNote' | translate }}</p>
+      <div class="ssx-save__btns">
+        <button type="button" class="ssx-btn" [disabled]="saving" (click)="goBack()">{{ 'd3.subscriptions.serviceSettings.cancelBtn' | translate }}</button>
+        <button type="button" class="ssx-btn is-ink" [disabled]="saving" [attr.title]="'d3.subscriptions.serviceSettings.footerNote' | translate" (click)="saveSettings()">
+          @if (saving) { <span class="ssx-spin"></span> } @else { <i-tabler name="check" class="icon-16"></i-tabler> }
+          {{ (saving ? 'd3.subscriptions.serviceSettings.saving' : 'd3.subscriptions.serviceSettings.saveBtn') | translate }}
+        </button>
+      </div>
     </div>
-  </div>
   }
 
-  <!-- Subscribers (GET /{id}/subscribers): a read-only report, below Save — nothing in it is saved by the button above. -->
-  <div class="section-card m-t-24">
-    <div class="card-head d-flex align-items-center justify-content-between flex-wrap gap-16">
-      <div>
+  <!-- Subscribers (GET /{id}/subscribers): a read-only report — nothing in it is saved by the button above. -->
+  <section class="section-card ssx-sec" id="ss-sec-subscribers">
+    <div class="card-head ssx-sec__head">
+      <span class="ssx-sec__n is-info"><i-tabler name="users" class="icon-14"></i-tabler></span>
+      <div class="ssx-sec__t">
         <h3 class="card-title">{{ 'd3.subscriptions.serviceSettings.facilities.title' | translate }}</h3>
         <p class="section-desc">{{ 'd3.subscriptions.serviceSettings.facilities.desc' | translate }}</p>
       </div>
-      <div class="search-wrapper">
+      <label class="ssx-search">
+        <i-tabler name="search" class="icon-16"></i-tabler>
         <input
           type="text"
-          class="search-input"
           [placeholder]="'d3.subscriptions.serviceSettings.facilities.searchPlaceholder' | translate"
           [attr.aria-label]="'d3.subscriptions.serviceSettings.facilities.searchPlaceholder' | translate"
           [value]="subscriberSearch"
           (input)="onSubscriberSearchChange($any($event.target).value)" />
-      </div>
+      </label>
     </div>
 
     <div class="card-body-area">
@@ -635,6 +634,83 @@
       </div>
     }
     </div>
+  </section>
+
+  </div>
+
+  <!-- Summary column: setup progress (each step jumps to its section) and the card merchants see -->
+  <aside class="ssx-side" [attr.aria-label]="'d3.subscriptions.serviceSettings.steps.navLabel' | translate">
+    <section class="ssx-box">
+      <div class="ssx-prog">
+        <div class="ssx-ring" aria-hidden="true">
+          <svg viewBox="0 0 52 52"><circle class="bg" cx="26" cy="26" r="22"></circle>
+            <circle class="fg" cx="26" cy="26" r="22" [attr.stroke-dasharray]="ringLength" [attr.stroke-dashoffset]="ringLength * (1 - setupDone / 4)"></circle></svg>
+          <span dir="ltr">{{ fmt(setupDone) }}/{{ fmt(4) }}</span>
+        </div>
+        <div>
+          <b>{{ (setupDone === 4 ? 'd3.subscriptions.serviceSettings.layout.readyTitle' : 'd3.subscriptions.serviceSettings.layout.notReadyTitle') | translate }}</b>
+          <small>{{ (setupDone === 4 ? 'd3.subscriptions.serviceSettings.layout.readyHint' : 'd3.subscriptions.serviceSettings.layout.notReadyHint') | translate }}</small>
+        </div>
+      </div>
+      <ul class="ssx-checks">
+        @for (st of setupSteps; track st.id; let i = $index) {
+          <li>
+            <button type="button" [class]="'is-' + st.state" [class.is-current]="activeStep === st.id"
+              [attr.aria-current]="activeStep === st.id ? 'step' : null" (click)="scrollToStep(st.id)">
+              <i>
+                @switch (st.state) {
+                  @case ('ok') { <i-tabler name="check" class="icon-12"></i-tabler> }
+                  @case ('todo') { ! }
+                  @case ('skip') { – }
+                  @default { {{ fmt(i + 1) }} }
+                }
+              </i>
+              {{ st.titleKey | translate }}
+              <em>{{ st.noteKey | translate: st.noteParams }}</em>
+            </button>
+          </li>
+        }
+      </ul>
+    </section>
+
+    <section class="ssx-box">
+      <h4>{{ 'd3.subscriptions.serviceSettings.layout.merchantView' | translate }}</h4>
+      <div class="ssx-mcard">
+        <div class="ssx-mcard__band">
+          <span class="ssx-mcard__logo">
+            @if (logoUrl && !heroLogoBroken) { <img [src]="logoUrl" alt="" /> } @else { <i-tabler [name]="serviceIcon" class="icon-18"></i-tabler> }
+          </span>
+          <div>
+            <b>{{ serviceName }}</b>
+            <small>
+              {{ categoryText }}
+              @if (isPaidService && billing.hasTrial && billing.billingStyle === 'Package' && billing.trialDurationDays) { · {{ 'd3.subscriptions.settings.trialBadge' | appPlural: billing.trialDurationDays }} }
+              @if (isPaidService && billing.hasTrial && billing.billingStyle === 'Transaction' && billing.trialTransactionCount) { · {{ 'd3.subscriptions.settings.trialOpsBadge' | appPlural: billing.trialTransactionCount }} }
+            </small>
+          </div>
+        </div>
+        @if (features.length) {
+          <ul>
+            @for (f of features.slice(0, 3); track f.id) {
+              <li><i-tabler name="check" class="icon-12"></i-tabler>{{ featureText(f) }}</li>
+            }
+          </ul>
+        }
+        <div class="ssx-mcard__price">
+          @if (!isPaidService) {
+            {{ ('d3.subscriptionTypes.' + billing.billingModel) | translate }}
+          } @else if (pricingStyle === 'Package' && lowestOptionPrice !== null) {
+            {{ 'd3.subscriptions.settings.fromPrice' | translate }}
+            <b><ng-container *ngTemplateOutlet="money; context: { $implicit: lowestOptionPrice }"></ng-container></b>
+          } @else if (!priceCount) {
+            <span class="is-warn">{{ 'd3.subscriptions.settings.layout.noPricesYet' | translate }}</span>
+          } @else {
+            {{ ('d3.billingFields.styles.' + (billing.billingStyle ?? 'Package') + '.title') | translate }}
+          }
+        </div>
+      </div>
+    </section>
+  </aside>
   </div>
 
   }

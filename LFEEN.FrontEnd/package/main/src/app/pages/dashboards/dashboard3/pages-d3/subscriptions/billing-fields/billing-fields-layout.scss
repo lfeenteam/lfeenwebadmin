@@ -1,0 +1,80 @@
+// Billing fields: aligned with the redesigned services pages (graphite accents, green switches,
+// a graphite summary). Markup and behaviour unchanged.
+
+$ease: cubic-bezier(0.22, 1, 0.36, 1);
+$graphite: linear-gradient(135deg, #5a5853 0%, #34332f 45%, #1a1a19 100%);
+
+@keyframes bf-rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@keyframes bf-sheen { 0%, 60% { transform: translateX(-130%) skewX(-18deg); } 100% { transform: translateX(260%) skewX(-18deg); } }
+
+.bf-choice {
+  border-width: 1px;
+  border-color: var(--d3-ink-200);
+  transition: border-color 0.2s ease, box-shadow 0.2s ease, transform 0.25s $ease;
+
+  &:hover:not(:disabled) { border-color: var(--d3-ink-400); transform: translateY(-2px); }
+
+  &.active {
+    background: var(--d3-ink-0);
+    box-shadow: inset 0 0 0 1px var(--d3-ink-900);
+
+    .bf-choice-icon { background: $graphite; color: #fff; }
+  }
+}
+
+.bf-choice-icon, .bf-option-icon { transition: background-color 0.25s ease, color 0.25s ease; }
+
+.bf-option {
+  border-color: var(--d3-ink-200);
+  background: var(--d3-ink-25);
+
+  &.on {
+    border-color: var(--d3-ink-900);
+    background: var(--d3-ink-0);
+  }
+}
+
+.bf-input-wrap { animation: bf-rise 0.25s $ease both; }
+
+.bf-switch {
+  width: 42px;
+  height: 24px;
+  background: var(--d3-ink-300);
+  transition: background-color 0.25s ease;
+
+  &::after { width: 18px; height: 18px; transition: inset-inline-start 0.3s $ease; }
+  &:checked { background: var(--d3-green-500); }
+  &:checked::after { inset-inline-start: 21px; }
+}
+
+.bf-summary {
+  position: relative;
+  overflow: hidden;
+  border: 0;
+  background: $graphite;
+
+  &::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 35%;
+    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.09), transparent);
+    animation: bf-sheen 7s ease-in-out infinite;
+    pointer-events: none;
+  }
+}
+
+.bf-summary-label { color: rgba(255, 255, 255, 0.62); }
+.bf-summary-text { color: #fff; }
+
+.bf-note {
+  border-color: var(--d3-ink-200);
+  background: var(--d3-ink-50);
+  color: var(--d3-ink-600);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bf-input-wrap, .bf-summary::after { animation: none !important; }
+  .bf-choice, .bf-switch, .bf-switch::after { transition: none !important; }
+}

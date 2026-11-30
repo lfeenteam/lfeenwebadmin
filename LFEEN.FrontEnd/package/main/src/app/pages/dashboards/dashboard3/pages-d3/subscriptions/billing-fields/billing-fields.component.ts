@@ -19,7 +19,7 @@ import { translatePlural } from 'src/app/pipes/app-plural.pipe';
   standalone: true,
   imports: [CommonModule, FormsModule, TranslateModule, TablerIconsModule],
   templateUrl: './billing-fields.component.html',
-  styleUrl: './billing-fields.component.scss',
+  styleUrls: ['./billing-fields.component.scss', './billing-fields-layout.scss'],
 })
 export class BillingFieldsComponent {
   private translate = inject(TranslateService);

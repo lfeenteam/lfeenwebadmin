@@ -1,4 +1,4 @@
-import { Component, DestroyRef, HostListener, OnInit, inject } from '@angular/core';
+import { Component, DestroyRef, HostListener, NgZone, OnInit, afterNextRender, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -66,7 +66,7 @@ const SUBSCRIBERS_PAGE_SIZE = 10;
   standalone: true,
   imports: [CommonModule, FormsModule, MaterialModule, TablerIconsModule, TranslateModule, BillingFieldsComponent, DashboardLoadingComponent, AppPluralPipe],
   templateUrl: './subscription-service-settings.component.html',
-  styleUrl: './subscription-service-settings.component.scss'
+  styleUrls: ['./subscription-service-settings.component.scss', './subscription-service-settings-layout.scss']
 })
 export class SubscriptionServiceSettingsComponent implements OnInit, HasUnsavedChanges {
   private readonly destroyRef = inject(DestroyRef);
@@ -126,6 +126,7 @@ export class SubscriptionServiceSettingsComponent implements OnInit, HasUnsavedC
 
     this.serviceId = id;
     this.serviceIcon = serviceVisual(id).icon;
+    this.heroLogoBroken = false;
     this.catalogItem = null;
     this.servicePricing = [];
     this.serviceOptions = [];
@@ -357,6 +358,106 @@ export class SubscriptionServiceSettingsComponent implements OnInit, HasUnsavedC
   get isBuiltInService(): boolean {
     return this.catalogItem?.billingModel === 'BuiltIn';
   }
+
+  // ── Layout helpers (display only) ──
+
+  readonly stateDescKeys: Record<ServiceState, string> = {
+    active: 'd3.subscriptions.serviceSettings.state.activeDesc',
+    suspended: 'd3.subscriptions.serviceSettings.state.suspendedDesc',
+    stopped: 'd3.subscriptions.serviceSettings.state.stoppedDesc',
+  };
+
+  pickState(value: ServiceState): void {
+    if (this.canManageCatalog) this.serviceState = value;
+  }
+
+  /** The logo URL failed to load — the hero falls back to the service icon (reset per service). */
+  heroLogoBroken = false;
+
+  get categoryText(): string {
+    return this.catalogItem?.categoryLabel || '';
+  }
+
+  /** How many prices the service has, in the unit its billing style uses. */
+  get priceCount(): number {
+    switch (this.pricingStyle) {
+      case 'Package': return this.periodOptions.length;
+      case 'Transaction': return this.transactionRates.length;
+      case 'MessagePack': return this.packPrice !== null && this.messagesPerPack !== null ? 1 : 0;
+      default: return 0;
+    }
+  }
+
+  /** The sticky step bar: one entry per section, with its setup state. */
+  get setupSteps(): { id: string; titleKey: string; state: 'ok' | 'todo' | 'opt' | 'skip' | 'info'; noteKey: string; noteParams?: object }[] {
+    const s = 'd3.subscriptions.serviceSettings.steps.state.';
+    const l = 'd3.subscriptions.serviceSettings.layout.';
+    const pricing = !this.isPaidService ? { state: 'skip' as const, noteKey: s + 'skipped' }
+      : this.misconfiguredKey === 'd3.subscriptions.serviceSettings.misconfigured.noPrice' || !this.priceCount
+        ? { state: 'todo' as const, noteKey: s + 'todo' }
+        : { state: 'ok' as const, noteKey: l + 'pricesCount', noteParams: { count: this.fmt(this.priceCount) } };
+    return [
+      { id: 'ss-sec-billing', titleKey: l + 'stepBilling', ...(this.billingError ? { state: 'todo' as const, noteKey: s + 'todo' } : { state: 'ok' as const, noteKey: s + 'done' }) },
+      { id: 'ss-sec-pricing', titleKey: l + 'stepPricing', ...pricing },
+      { id: 'ss-sec-integration', titleKey: l + 'stepIntegration',
+        ...(this.integrationFields.length
+          ? { state: 'ok' as const, noteKey: l + 'fieldsCount', noteParams: { count: this.fmt(this.integrationFields.length) } }
+          : { state: (this.isBuiltInService ? 'skip' : 'opt') as 'skip' | 'opt', noteKey: s + (this.isBuiltInService ? 'skipped' : 'optional') }) },
+      { id: 'ss-sec-details', titleKey: l + 'stepDetails',
+        ...(this.serviceDescription
+          ? { state: 'ok' as const, noteKey: s + 'done' }
+          : { state: 'opt' as const, noteKey: l + 'noDescription' }) },
+      { id: 'ss-sec-subscribers', titleKey: l + 'stepSubscribers', state: 'info' as const, noteKey: l + 'report' },
+    ];
+  }
+
+  /** The billing form opens on demand; a summary shows otherwise (it is forced open while billingError is set). */
+  billingOpen = false;
+
+  /** "Setup fee 50 · 14-day trial" style line for the billing summary. */
+  get addonsSummary(): string {
+    const b = this.billing;
+    const t = (key: string) => this.translate.instant(key);
+    const parts: string[] = [];
+    if (b.hasSetupFee) parts.push(`${t('d3.billingFields.setupFee')}${b.setupFeePrice ? ' ' + this.fmtAmount(b.setupFeePrice) : ''}`);
+    if (b.hasTrial) parts.push(t('d3.billingFields.trial'));
+    return parts.length ? parts.join(' · ') : t('d3.subscriptions.serviceSettings.layout.noAddons');
+  }
+
+  /** Steps done (finished or not needed) out of the four setup steps. */
+  get setupDone(): number {
+    return this.setupSteps.slice(0, 4).filter(st => st.state === 'ok' || st.state === 'skip' || st.state === 'opt').length;
+  }
+
+  /** Circumference of the progress ring (r = 22). */
+  readonly ringLength = 2 * Math.PI * 22;
+
+  get lowestOptionPrice(): number | null {
+    return this.periodOptions.length ? Math.min(...this.periodOptions.map(o => o.price)) : null;
+  }
+
+  activeStep = 'ss-sec-billing';
+  private readonly zone = inject(NgZone);
+
+  scrollToStep(id: string): void {
+    this.activeStep = id;
+    const reduce = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    document.getElementById(id)?.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
+  }
+
+  /** Highlights the step whose section is at the top. The page scrolls inside the shell, so listen in the capture phase. */
+  private readonly stepSpy = afterNextRender(() => {
+    const onScroll = () => {
+      let current = this.setupSteps[0].id;
+      for (const st of this.setupSteps) {
+        const el = document.getElementById(st.id);
+        if (el && el.getBoundingClientRect().top < 180) current = st.id;
+      }
+      if (current !== this.activeStep) this.zone.run(() => (this.activeStep = current));
+    };
+    this.zone.runOutsideAngular(() => document.addEventListener('scroll', onScroll, true));
+    this.destroyRef.onDestroy(() => document.removeEventListener('scroll', onScroll, true));
+  });
 
   get billingError(): string | null {
     return billingFieldsError(this.billing);
@@ -741,8 +842,8 @@ export class SubscriptionServiceSettingsComponent implements OnInit, HasUnsavedC
     const item = this.catalogItem;
     if (!item || !this.canManageCatalog) return;
     this.dialog.open(ServiceFormDialogComponent, {
-      width: '760px',
-      maxWidth: '94vw',
+      width: '1000px',
+      maxWidth: '95vw',
       data: { mode: 'edit', item } as ServiceFormDialogData,
     }).afterClosed().subscribe(saved => {
       if (!saved) return;

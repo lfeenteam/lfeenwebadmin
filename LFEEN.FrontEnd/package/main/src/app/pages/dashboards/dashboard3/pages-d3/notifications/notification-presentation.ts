@@ -51,6 +51,11 @@ export function categoryOf(type: string): NotificationCategory | null {
   return TYPE_PRESENTATION[type]?.category ?? null;
 }
 
+/** Every known type grouped under a tab — the server filter that tab requests. */
+export function typesOf(category: Exclude<NotificationCategory, 'all'>): string[] {
+  return Object.keys(TYPE_PRESENTATION).filter(type => TYPE_PRESENTATION[type].category === category);
+}
+
 export function iconOf(type: string): string {
   return TYPE_PRESENTATION[type]?.icon ?? DEFAULT_PRESENTATION.icon;
 }

@@ -35,3 +35,31 @@ export interface LoginResponse {
   permissions: string[];
   sidebar: SidebarItem[];
 }
+
+/** How the admin proves the second step. The server reads them case-insensitively (TAS-2362). */
+export type TwoFactorMethod = 'Authenticator' | 'Email' | 'RecoveryCode';
+
+/**
+ * What /login returns (200) when the password was right but the account has 2FA on.
+ * `twoFactorToken` is not a session token: it only works on 2fa/send-code and 2fa/verify,
+ * lives a few minutes, and is kept in memory only — a page reload starts the login over.
+ */
+export interface TwoFactorChallenge {
+  success: false;
+  requiresTwoFactor: true;
+  message?: string;
+  twoFactorToken: string;
+  twoFactorMethods: TwoFactorMethod[];
+}
+
+export type LoginResult = LoginResponse | TwoFactorChallenge;
+
+export function isTwoFactorChallenge(result: LoginResult | null | undefined): result is TwoFactorChallenge {
+  return !!result && (result as TwoFactorChallenge).requiresTwoFactor === true;
+}
+
+export interface TwoFactorVerifyRequest {
+  twoFactorToken: string;
+  method: TwoFactorMethod;
+  code: string;
+}

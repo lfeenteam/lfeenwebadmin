@@ -3,7 +3,8 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 
 import { LoginService } from './login.service';
-import { LoginResponse } from '../../interfaces/login.model';
+import { LoginResponse, LoginResult, TwoFactorChallenge, isTwoFactorChallenge } from '../../interfaces/login.model';
+import { environment } from 'src/environments/environment';
 
 describe('LoginService', () => {
   let service: LoginService;
@@ -83,5 +84,71 @@ describe('LoginService', () => {
     expect(error?.status).toBe(400);
     expect(error?.error?.errorCode).toBe('ValidationChannelInvalid');
     expect(service.isLoggedIn()).toBeFalse();
+  });
+
+  describe('two-step verification (TAS-2362)', () => {
+    const challenge: TwoFactorChallenge = {
+      success: false,
+      requiresTwoFactor: true,
+      message: 'Two-factor required',
+      twoFactorToken: 'challenge-token',
+      twoFactorMethods: ['Authenticator', 'Email', 'RecoveryCode'],
+    };
+
+    it('returns the challenge from login without storing any session', () => {
+      let result: LoginResult | undefined;
+      service.login({ email: 'admin@example.com', password: 'secret' }, true).subscribe((r) => (result = r));
+      loginReq().flush(challenge);
+
+      expect(isTwoFactorChallenge(result)).toBeTrue();
+      expect(service.getToken()).toBeNull();
+      expect(service.getRefreshToken()).toBeNull();
+      expect(service.isLoggedIn()).toBeFalse();
+      expect(service.getRememberMe()).toBeFalse();
+      // The challenge token is for memory only.
+      expect(JSON.stringify({ ...localStorage })).not.toContain('challenge-token');
+    });
+
+    it('starts the session once the code is verified', () => {
+      service
+        .verifyTwoFactor({ twoFactorToken: 'challenge-token', method: 'Authenticator', code: '123456' }, true)
+        .subscribe();
+
+      const req = http.expectOne((r) => r.method === 'POST' && r.url.endsWith('/api/auth/2fa/verify'));
+      expect(req.request.body).toEqual({ twoFactorToken: 'challenge-token', method: 'Authenticator', code: '123456' });
+      req.flush(response);
+
+      expect(service.getToken()).toBe('access');
+      expect(service.isLoggedIn()).toBeTrue();
+      expect(service.getRememberMe()).toBeTrue();
+    });
+
+    it('keeps the admin signed out when the code is wrong', () => {
+      let error: any;
+      service
+        .verifyTwoFactor({ twoFactorToken: 't', method: 'Email', code: '000000' })
+        .subscribe({ error: (e) => (error = e) });
+
+      http
+        .expectOne((r) => r.url.endsWith('/api/auth/2fa/verify'))
+        .flush({ success: false, message: 'Invalid code' }, { status: 401, statusText: 'Unauthorized' });
+
+      expect(error?.status).toBe(401);
+      expect(service.getToken()).toBeNull();
+      expect(service.isLoggedIn()).toBeFalse();
+    });
+
+    it('sends only the challenge token when asking for an email code', () => {
+      service.sendTwoFactorCode('challenge-token').subscribe();
+      const req = http.expectOne((r) => r.method === 'POST' && r.url.endsWith('/api/auth/2fa/send-code'));
+      expect(req.request.body).toEqual({ twoFactorToken: 'challenge-token' });
+      req.flush({ success: true });
+    });
+
+    it('treats send-code and verify as signed-out endpoints', () => {
+      expect(service.isAnonymousAuthUrl(`${environment.apiBaseUrl}/api/auth/2fa/send-code`)).toBeTrue();
+      expect(service.isAnonymousAuthUrl(`${environment.apiBaseUrl}/api/auth/2fa/verify`)).toBeTrue();
+      expect(service.isAnonymousAuthUrl(`${environment.apiBaseUrl}/api/auth/2fa/status`)).toBeFalse();
+    });
   });
 });

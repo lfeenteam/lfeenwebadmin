@@ -55,20 +55,30 @@
       </div>
     </div>
 
-    @if (detail()?.errorCode) {
-      @let d = detail()!;
-      <div class="error-banner">
+    @if (errorCode || httpStatusCode) {
+      @let correlationId = detail()?.correlationId;
+      <div class="error-banner" [ngClass]="statusClass">
         <i-tabler name="alert-circle" class="icon-18"></i-tabler>
         <div class="min-w-0 flex-1">
           <span class="d-block f-w-700">{{ 'd3.teamManagement.opsLog.details.errorCode' | translate }}</span>
-          <span class="mono" dir="ltr">{{ d.errorCode }}</span>
+          <div class="error-head" dir="ltr">
+            @if (httpStatusCode) {
+              <span class="http-status mono">HTTP {{ httpStatusCode }}</span>
+            }
+            @if (errorCode) {
+              <span class="mono">{{ errorCode }}</span>
+            }
+          </div>
+          @if (httpReason) {
+            <span class="d-block error-reason">{{ httpReason }}</span>
+          }
 
           <!-- Lets the admin hand this exact request to support -->
-          @if (d.correlationId) {
+          @if (correlationId) {
             <div class="error-trace">
               <span>{{ 'd3.teamManagement.opsLog.details.correlationId' | translate }}:</span>
-              <span class="mono" dir="ltr">{{ d.correlationId }}</span>
-              <button type="button" class="copy-btn" (click)="copy(d.correlationId)"
+              <span class="mono" dir="ltr">{{ correlationId }}</span>
+              <button type="button" class="copy-btn" (click)="copy(correlationId)"
                       [attr.aria-label]="'d3.teamManagement.opsLog.details.copy' | translate">
                 <i-tabler name="copy" class="icon-14"></i-tabler>
               </button>

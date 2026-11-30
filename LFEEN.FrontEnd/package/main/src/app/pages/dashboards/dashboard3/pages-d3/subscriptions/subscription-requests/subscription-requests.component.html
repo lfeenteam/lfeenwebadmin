@@ -1,146 +1,146 @@
-<div class="subscription-requests-container" [dir]="currentDir">
+<div class="subscription-requests-container rq" [dir]="currentDir">
 
-  <mat-card class="shadow-none list-card">
-    <mat-card-content class="p-0">
+  <!-- Header with quick figures -->
+  <header class="rq-head">
+    <span class="rq-badge"><i-tabler name="file-invoice" class="icon-22"></i-tabler></span>
+    <div class="rq-head__text">
+      <h1>{{ 'd3.subscriptionRequests.title' | translate }}</h1>
+      <p>{{ 'd3.subscriptionRequests.subtitle' | translate }}</p>
+    </div>
+    <div class="rq-figs">
+      <div class="is-warn"><b>{{ fmt(pendingCount) }}</b><small>{{ 'd3.subscriptionRequests.tabs.pending' | translate }}</small></div>
+      @if (tabCount('succeeded') !== null) { <div class="is-ok"><b>{{ fmt(tabCount('succeeded')!) }}</b><small>{{ 'd3.subscriptionRequests.tabs.succeeded' | translate }}</small></div> }
+      @if (tabCount('all') !== null) { <div><b>{{ fmt(tabCount('all')!) }}</b><small>{{ 'd3.subscriptionRequests.layout.total' | translate }}</small></div> }
+    </div>
+  </header>
 
-      <div class="list-header d-flex align-items-center justify-content-between flex-wrap gap-16">
-        <div>
-          <h3 class="m-0 f-s-18 f-w-800">{{ 'd3.subscriptionRequests.title' | translate }}</h3>
-          <p class="m-0 list-subtitle">{{ 'd3.subscriptionRequests.subtitle' | translate }}</p>
-        </div>
+  <!-- Status tabs with counts -->
+  <div class="rq-tabs" role="tablist" [attr.aria-label]="'d3.subscriptionRequests.table.status' | translate">
+    @if (thumb) {
+      <span class="rq-tabs__thumb" [class.is-ready]="thumbReady" aria-hidden="true"
+        [style.width.px]="thumb.width" [style.height.px]="thumb.height"
+        [style.transform]="'translate(' + thumb.x + 'px,' + thumb.y + 'px)'"></span>
+    }
+    @for (tab of tabs; track tab.value) {
+      <button #tabBtn type="button" role="tab" [attr.data-tab]="tab.value" [class]="'is-' + tab.value"
+        [attr.aria-selected]="activeTab === tab.value" (click)="setTab(tab.value)">
+        @if (tab.value !== 'all') { <i aria-hidden="true"></i> }
+        {{ tab.labelKey | translate }}
+        @if (tabCount(tab.value); as n) {
+          <span [class.is-hot]="tab.value === 'pending'">{{ fmt(n) }}</span>
+        }
+      </button>
+    }
+  </div>
 
-        <div class="tabs-bar d-flex align-items-center gap-8" role="tablist">
-          @for (tab of tabs; track tab.value) {
-            <button type="button" class="tab-btn" role="tab"
-              [class.active]="activeTab === tab.value"
-              [attr.aria-selected]="activeTab === tab.value"
-              (click)="setTab(tab.value)">
-              {{ tab.labelKey | translate }}
-              @if (tab.value === 'pending' && pendingCount > 0) {
-                <span class="tab-count">{{ fmt(pendingCount) }}</span>
-              }
-            </button>
-          }
-        </div>
-      </div>
-
-      @if (loading) {
-        <div class="p-24">
-          <app-dashboard-loading variant="table" [rows]="4"></app-dashboard-loading>
-        </div>
-      } @else {
-
-      <div class="table-box">
-        <div class="table-responsive">
-          <table class="table requests-table m-0">
-            <thead>
-              <tr>
-                <th>{{ 'd3.subscriptionRequests.table.merchant' | translate }}</th>
-                <th>{{ 'd3.subscriptionRequests.table.services' | translate }}</th>
-                <th>{{ 'd3.subscriptionRequests.table.date' | translate }}</th>
-                <th>{{ 'd3.subscriptionRequests.table.total' | translate }}</th>
-                <th>{{ 'd3.subscriptionRequests.table.status' | translate }}</th>
-                <th>{{ 'd3.subscriptionRequests.table.actions' | translate }}</th>
-              </tr>
-            </thead>
-            <tbody>
-              @for (row of rows; track row.order.orderId) {
-                <tr class="request-row">
-                  <td>
-                    <span class="merchant-name">{{ row.merchantName }}</span>
-                  </td>
-                  <td>
-                    <span class="mobile-field-label">{{ 'd3.subscriptionRequests.table.services' | translate }}</span>
-                    <div class="service-list">
+  <section class="rq-card">
+    @if (loading) {
+      <div class="rq-pad"><app-dashboard-loading variant="table" [rows]="4"></app-dashboard-loading></div>
+    } @else {
+      <div class="rq-scroll">
+        <table class="rq-table">
+          <thead>
+            <tr>
+              <th>{{ 'd3.subscriptionRequests.table.merchant' | translate }}</th>
+              <th>{{ 'd3.subscriptionRequests.table.services' | translate }}</th>
+              <th>{{ 'd3.subscriptionRequests.table.date' | translate }}</th>
+              <th>{{ 'd3.subscriptionRequests.table.total' | translate }}</th>
+              <th>{{ 'd3.subscriptionRequests.table.status' | translate }}</th>
+              <th class="rq-col-act"><span class="rq-hidden">{{ 'd3.subscriptionRequests.table.actions' | translate }}</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (row of rows; track row.order.orderId; let i = $index) {
+              <tr [class.is-pending]="row.kind === 'pending'" [style.--d]="i" tabindex="0"
+                (click)="openDetail(row)" (keydown.enter)="openDetail(row)">
+                <td>
+                  <div class="rq-m">
+                    <span class="rq-av">{{ initials(row.merchantName) }}</span>
+                    <div><b>{{ row.merchantName }}</b><small dir="ltr">{{ shortRef(row) }}</small></div>
+                  </div>
+                </td>
+                <td>
+                  <div class="rq-svcs" [matTooltip]="row.services.length > 1 ? moreServicesTooltip(row) : ''">
+                    <span class="rq-stack" aria-hidden="true">
                       @for (svc of row.services.slice(0, maxServiceIcons); track $index) {
-                        <span class="service-line d-flex align-items-center">
-                          <span class="service-icon">
-                            @if (svc.logoUrl && !brokenLogos.has(svc.logoUrl)) {
-                              <img [src]="svc.logoUrl" alt="" (error)="brokenLogos.add(svc.logoUrl)" />
-                            } @else {
-                              <i-tabler [name]="svc.icon" class="icon-14"></i-tabler>
-                            }
-                          </span>
-                          <span class="service-name">{{ svc.name }}</span>
+                        <span>
+                          @if (svc.logoUrl && !brokenLogos.has(svc.logoUrl)) {
+                            <img [src]="svc.logoUrl" alt="" (error)="brokenLogos.add(svc.logoUrl)" />
+                          } @else {
+                            <i-tabler [name]="svc.icon" class="icon-14"></i-tabler>
+                          }
                         </span>
                       }
-                      @if (row.services.length > maxServiceIcons) {
-                        <span class="service-more" [matTooltip]="moreServicesTooltip(row)">+{{ fmt(row.services.length - maxServiceIcons) }}</span>
+                    </span>
+                    <div>
+                      <b>{{ row.services.length ? row.services[0].name : '-' }}</b>
+                      @if (row.services.length > 1) {
+                        <small>{{ 'd3.subscriptionRequests.layout.moreServices' | appPlural: (row.services.length - 1) }}</small>
                       }
                     </div>
-                  </td>
-                  <td>
-                    <span class="mobile-field-label">{{ 'd3.subscriptionRequests.table.date' | translate }}</span>
-                    <span class="request-date">{{ formatDate(row) }}</span>
-                  </td>
-                  <td>
-                    <span class="mobile-field-label">{{ 'd3.subscriptionRequests.table.total' | translate }}</span>
-                    <span class="request-total d-inline-flex align-items-center gap-4">
-                      @if (row.order.totalAmount === 0 && row.order.items.length && row.order.items[0].billingModel === 'Free') { {{ 'd3.subscriptions.detail.free' | translate }} } @else { {{ fmtAmount(row.order.totalAmount) }} }
-                      <span class="currency-icon" [class.currency-icon-en]="currencyIconEn"
-                        [style.-webkit-mask-image]="'url(' + currencyIconSrc + ')'"
-                        [style.mask-image]="'url(' + currencyIconSrc + ')'"
+                  </div>
+                </td>
+                <td>
+                  <div class="rq-dt"><b>{{ formatDate(row) }}</b>@if (formatTime(row); as t) { <small>{{ t }}</small> }</div>
+                </td>
+                <td>
+                  @if (isFree(row)) {
+                    <span class="rq-free">{{ 'd3.subscriptions.detail.free' | translate }}</span>
+                  } @else {
+                    <span class="rq-total">
+                      {{ fmtAmount(row.order.totalAmount) }}
+                      <span class="rq-riyal" [class.is-en]="currencyIconEn"
+                        [style.-webkit-mask-image]="'url(' + currencyIconSrc + ')'" [style.mask-image]="'url(' + currencyIconSrc + ')'"
                         role="img" [attr.aria-label]="row.order.currencyCode"></span>
                     </span>
-                  </td>
-                  <td>
-                    <span class="mobile-field-label">{{ 'd3.subscriptionRequests.table.status' | translate }}</span>
-                    <span class="status-pill" [class]="'status-pill status-' + row.kind">{{ statusLabel(row) }}</span>
-                  </td>
-                  <td>
-                    <button type="button" class="row-action-btn" (click)="openDetail(row)">
-                      {{ 'd3.subscriptionRequests.detailsBtn' | translate }}
-                    </button>
-                  </td>
-                </tr>
-              } @empty {
-                <tr>
-                  <td colspan="6" class="p-0">
-                    @if (loadError) {
-                      <app-dashboard-empty variant="error" icon="alert-circle" titleKey="d3.subscriptionRequests.error.title" descKey="d3.subscriptionRequests.error.desc"></app-dashboard-empty>
-                      <div class="retry-wrap">
-                        <button type="button" class="row-action-btn" (click)="reload()">{{ 'd3.subscriptionRequests.retry' | translate }}</button>
-                      </div>
-                    } @else {
-                      <app-dashboard-empty icon="file-invoice" titleKey="d3.subscriptionRequests.empty.title" descKey="d3.subscriptionRequests.empty.desc"></app-dashboard-empty>
-                    }
-                  </td>
-                </tr>
-              }
-            </tbody>
-          </table>
-        </div>
+                  }
+                </td>
+                <td><span class="rq-pill" [class]="'rq-pill is-' + row.kind">{{ statusLabel(row) }}</span></td>
+                <td class="rq-col-act">
+                  <button type="button" class="rq-go" (click)="$event.stopPropagation(); openDetail(row)">
+                    {{ 'd3.subscriptionRequests.detailsBtn' | translate }}
+                    <i-tabler [name]="currentDir === 'rtl' ? 'chevron-left' : 'chevron-right'" class="icon-12"></i-tabler>
+                  </button>
+                </td>
+              </tr>
+            } @empty {
+              <tr>
+                <td colspan="6" class="rq-empty">
+                  @if (loadError) {
+                    <app-dashboard-empty variant="error" icon="alert-circle" titleKey="d3.subscriptionRequests.error.title" descKey="d3.subscriptionRequests.error.desc"
+                      actionKey="d3.subscriptionRequests.retry" actionIcon="refresh" (action)="reload()"></app-dashboard-empty>
+                  } @else {
+                    <app-dashboard-empty icon="file-invoice" titleKey="d3.subscriptionRequests.empty.title" descKey="d3.subscriptionRequests.empty.desc"></app-dashboard-empty>
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
       </div>
 
       @if (totalPages > 1) {
-        <div class="pagination-wrapper">
-          <span class="pagination-total">
-            {{ 'd3.subscriptionRequests.pagination.total' | appPlural: totalCount }}
-          </span>
-          <div class="pagination-controls">
-            <button class="page-nav-btn" [attr.aria-label]="'common.pagination.previousPage' | translate" [disabled]="currentPage === 1" (click)="changePage(currentPage - 1)">
-              <i-tabler [name]="currentDir === 'rtl' ? 'chevron-right' : 'chevron-left'" class="icon-18"></i-tabler>
+        <footer class="rq-foot">
+          <span>{{ 'd3.subscriptionRequests.pagination.total' | appPlural: totalCount }}</span>
+          <div class="rq-pager">
+            <button type="button" [attr.aria-label]="'common.pagination.previousPage' | translate" [disabled]="currentPage === 1" (click)="changePage(currentPage - 1)">
+              <i-tabler [name]="currentDir === 'rtl' ? 'chevron-right' : 'chevron-left'" class="icon-16"></i-tabler>
             </button>
             @for (item of visiblePages; track $index) {
               @if (item === '...') {
-                <span class="page-ellipsis">...</span>
+                <span class="rq-ellipsis">…</span>
               } @else {
-                <button class="page-number-btn" [class.active]="currentPage === item" (click)="changePage($any(item))">
-                  {{ fmt($any(item)) }}
-                </button>
+                <button type="button" [attr.aria-current]="currentPage === item ? 'page' : null" (click)="changePage($any(item))">{{ fmt($any(item)) }}</button>
               }
             }
-            <button class="page-nav-btn" [attr.aria-label]="'common.pagination.nextPage' | translate" [disabled]="currentPage === totalPages" (click)="changePage(currentPage + 1)">
-              <i-tabler [name]="currentDir === 'rtl' ? 'chevron-left' : 'chevron-right'" class="icon-18"></i-tabler>
+            <button type="button" [attr.aria-label]="'common.pagination.nextPage' | translate" [disabled]="currentPage === totalPages" (click)="changePage(currentPage + 1)">
+              <i-tabler [name]="currentDir === 'rtl' ? 'chevron-left' : 'chevron-right'" class="icon-16"></i-tabler>
             </button>
           </div>
-        </div>
+        </footer>
       }
-
-      }
-
-    </mat-card-content>
-  </mat-card>
+    }
+  </section>
 
   <app-request-detail-drawer
     [order]="selectedOrder"

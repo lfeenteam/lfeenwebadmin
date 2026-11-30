@@ -4,7 +4,7 @@ import { TranslateService } from '@ngx-translate/core';
 import { Observable, map } from 'rxjs';
 import { environment } from 'src/environments/environment';
 import { Booking, BookingActivityLogApiItem, BookingApiItem, BookingDetailApiItem, BookingFinancialSummary, BookingListResponse, BookingQueryParams, BookingServiceRequestListResponse, BookingStatus, BookingUnitOption, ChangeBookingUnitResult, PublishedUnitsPage } from '../interfaces/booking.model';
-import { ApproveReviewReportRequest, ReviewReportItem, ReviewTargetField } from '../interfaces/review-report.model';
+import { ApproveReviewReportRequest, BlockedWordItem, ReviewReportItem, ReviewTargetField } from '../interfaces/review-report.model';
 import { PaginatedUnitResponse } from '../../../interfaces/unit-card.model';
 import { formatLocalizedNumber } from 'src/app/utils/pagination.util';
 import { formatLocalizedDayMonth } from 'src/app/utils/date-format.util';
@@ -161,6 +161,20 @@ export class BookingService {
       `${environment.apiBaseUrl}/api/bookings/reviews/${bookingReviewId}/${targetField}/reject`,
       null,
     );
+  }
+
+  // ── Review blocklist (BUG-2718) ────────────────────────────────────────────
+  getBlockedWords(): Observable<BlockedWordItem[]> {
+    return this.http
+      .get<BlockedWordItem[] | { data?: BlockedWordItem[] } | null>(
+        `${environment.apiBaseUrl}/api/bookings/reviews/blocked-words`,
+      )
+      // Bare array like the rest of review moderation; the { data } envelope is accepted too.
+      .pipe(map(res => (Array.isArray(res) ? res : Array.isArray(res?.data) ? res!.data! : [])));
+  }
+
+  unblockWord(id: number): Observable<boolean> {
+    return this.http.delete<boolean>(`${environment.apiBaseUrl}/api/bookings/reviews/blocked-words/${id}`);
   }
 
   mapApiItemToBooking(item: BookingApiItem, lang: string): Booking {

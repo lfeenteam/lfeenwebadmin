@@ -9,9 +9,15 @@ import { MatDialogRef, MAT_DIALOG_DATA } from '@angular/material/dialog';
 import { ToastrService } from 'ngx-toastr';
 import { BookingService } from '../../services/booking.service';
 import {
+  BLOCKED_WORD_ERROR_BY_CODE,
+  BlockedWordError,
+  MIN_BLOCKED_WORD_LENGTH,
   REVIEW_TARGET_FIELD_LABEL_KEY,
   ReviewReportItem,
   isReviewReportGone,
+  normalizeReviewChar,
+  normalizeReviewText,
+  reviewReportErrorCode,
   reviewReportErrorMessage,
 } from '../../interfaces/review-report.model';
 
@@ -22,36 +28,12 @@ interface CommentToken {
   text: string;
   /** The token with surrounding punctuation stripped — what a click picks. */
   word: string;
-  /** `word` normalized for matching ('' for whitespace/punctuation-only tokens). */
+  /** `word` normalized like the API ('' for whitespace/punctuation-only tokens). */
   norm: string;
 }
 
-/** Why the typed word can't be blocked, or null when it can. */
-export type BlockedWordError = 'tooShort' | 'notInComment';
-
-/** Minimum normalized length (spaces excluded) — Arabic has two-letter offensive words. */
-export const MIN_BLOCKED_WORD_LENGTH = 2;
-
 // Leading/trailing punctuation (Latin + Arabic) dropped when a word is clicked.
 const EDGE_PUNCTUATION = /^[\s.,!?;:"'()[\]{}«»…\-–—،؛؟]+|[\s.,!?;:"'()[\]{}«»…\-–—،؛؟]+$/g;
-// Arabic diacritics (tashkeel, superscript alef) and tatweel — ignored when matching.
-const ARABIC_MARKS = /[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED\u0640]/g;
-// أ إ آ ٱ → ا
-const ALEF_FORMS = /[\u0623\u0625\u0622\u0671]/g;
-
-/** Case-, diacritic- and alef-form-insensitive form of one word, for matching only. */
-function normalizeWord(word: string): string {
-  return word
-    .replace(EDGE_PUNCTUATION, '')
-    .normalize('NFKC')
-    .replace(ARABIC_MARKS, '')
-    .replace(ALEF_FORMS, 'ا')
-    .toLowerCase();
-}
-
-function normalizePhrase(phrase: string): string[] {
-  return phrase.split(/\s+/).map(normalizeWord).filter(Boolean);
-}
 
 @Component({
   selector: 'app-approve-review-dialog',
@@ -68,6 +50,7 @@ export class ApproveReviewDialogComponent {
   private toastr = inject(ToastrService);
 
   readonly targetLabelKey = REVIEW_TARGET_FIELD_LABEL_KEY[this.data.targetField];
+  readonly minLength = MIN_BLOCKED_WORD_LENGTH;
 
   // Whitespace kept as its own tokens so the comment renders with its original spacing.
   readonly tokens: CommentToken[] = (this.data.commentText ?? '')
@@ -75,22 +58,32 @@ export class ApproveReviewDialogComponent {
     .filter(t => t.length)
     .map(text => {
       const word = text.replace(EDGE_PUNCTUATION, '');
-      return { text, word, norm: word ? normalizeWord(word) : '' };
+      return { text, word, norm: normalizeReviewText(word) };
     });
 
-  /** Indices (into `tokens`) of the tokens that carry a word, in comment order. */
-  private readonly wordTokenIndices = this.tokens
-    .map((t, i) => (t.norm ? i : -1))
-    .filter(i => i >= 0);
-
-  readonly minLength = MIN_BLOCKED_WORD_LENGTH;
+  /**
+   * The comment normalized exactly as the API does, plus the token each of its characters came
+   * from — so a substring match (what the API checks) can be highlighted on the comment's words.
+   */
+  private readonly comment = this.tokens.reduce(
+    (acc, token, index) => {
+      for (let i = 0; i < token.text.length; i++) {
+        const ch = normalizeReviewChar(token.text[i]);
+        if (!ch) continue;
+        acc.text += ch;
+        acc.owner.push(index);
+      }
+      return acc;
+    },
+    { text: '', owner: [] as number[] },
+  );
 
   private _blockedWord = '';
-  /** Token indices the typed phrase matches, recomputed only when the input changes. */
+  /** Token indices the typed word matches, recomputed only when the input changes. */
   private matchedTokens = new Set<number>();
   private _blockedWordError: BlockedWordError | null = null;
 
-  /** Validation message the API returned for the typed word; cleared once it's edited. */
+  /** Translated reason the API rejected the typed word; cleared once it's edited. */
   serverError: string | null = null;
   submitting = false;
 
@@ -127,26 +120,22 @@ export class ApproveReviewDialogComponent {
   }
 
   /**
-   * The phrase must be one or more whole, consecutive words of the comment, so a lone
-   * letter or a word the comment doesn't contain can't reach the blocklist.
+   * Mirrors the API's approve check — normalized length ≥ MIN_BLOCKED_WORD_LENGTH and a normalized
+   * substring of the comment — so the button never enables for a word the API will refuse.
    */
   private validate(): void {
     this.matchedTokens = new Set();
     this._blockedWordError = null;
+    if (!this._blockedWord.trim()) return;
 
-    const phrase = normalizePhrase(this._blockedWord);
-    if (!phrase.length) return;
-
-    if (phrase.join('').length < MIN_BLOCKED_WORD_LENGTH) {
+    const phrase = normalizeReviewText(this._blockedWord);
+    if (phrase.length < MIN_BLOCKED_WORD_LENGTH) {
       this._blockedWordError = 'tooShort';
       return;
     }
 
-    const indices = this.wordTokenIndices;
-    for (let start = 0; start + phrase.length <= indices.length; start++) {
-      if (phrase.every((w, k) => this.tokens[indices[start + k]].norm === w)) {
-        for (let k = 0; k < phrase.length; k++) this.matchedTokens.add(indices[start + k]);
-      }
+    for (let at = this.comment.text.indexOf(phrase); at >= 0; at = this.comment.text.indexOf(phrase, at + 1)) {
+      for (let k = at; k < at + phrase.length; k++) this.matchedTokens.add(this.comment.owner[k]);
     }
     if (!this.matchedTokens.size) this._blockedWordError = 'notInComment';
   }
@@ -169,8 +158,17 @@ export class ApproveReviewDialogComponent {
             this.dialogRef.close('gone');
             return;
           }
+          // The API refused the word itself — say why under the field, in the admin's language.
+          const wordError = BLOCKED_WORD_ERROR_BY_CODE[reviewReportErrorCode(err) ?? ''];
+          if (wordError) {
+            this.serverError = this.translate.instant(
+              `d3.bookings.reviewReports.approveDialog.errors.${wordError}`,
+              { min: this.minLength },
+            );
+            return;
+          }
           const message = reviewReportErrorMessage(err);
-          // A 400 is the API rejecting the word itself — say so under the field.
+          // Proxy-level validation ({ errors: [...] }) carries no errorCode — still the field's fault.
           if (err.status === 400 && message) {
             this.serverError = message;
             return;

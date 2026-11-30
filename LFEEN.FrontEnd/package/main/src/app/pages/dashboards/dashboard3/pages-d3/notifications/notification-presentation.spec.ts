@@ -1,6 +1,23 @@
 import { AdminNotification } from '../../interfaces/admin-notification.model';
 import { appLocale } from 'src/app/utils/locale-format.util';
-import { categoryOf, iconOf, isKnownType, relativeTime, routeFor, severityOf } from './notification-presentation';
+import { categoryOf, iconOf, isKnownType, relativeTime, routeFor, severityOf, typesOf } from './notification-presentation';
+
+describe('typesOf — the server filter a category tab requests (BUG-2732)', () => {
+  it('sends every type grouped under the tab', () => {
+    expect(typesOf('complaints').sort()).toEqual(['BookingIssueReported', 'ComplaintCreated']);
+    expect(typesOf('inquiries').sort()).toEqual(['ClientInquiryCreated', 'ContactUsRequestCreated', 'SupportTicketCreated']);
+    expect(typesOf('system')).toEqual(['SystemAlert']);
+  });
+
+  it('matches categoryOf for every type and stays within the API limit of 20', () => {
+    for (const category of ['complaints', 'reviews', 'inquiries', 'finance', 'system'] as const) {
+      const types = typesOf(category);
+      expect(types.length).toBeGreaterThan(0);
+      expect(types.length).toBeLessThanOrEqual(20);
+      types.forEach(type => expect(categoryOf(type)).toBe(category));
+    }
+  });
+});
 
 const notification = (overrides: Partial<AdminNotification>): AdminNotification => ({
   id: 'n1',

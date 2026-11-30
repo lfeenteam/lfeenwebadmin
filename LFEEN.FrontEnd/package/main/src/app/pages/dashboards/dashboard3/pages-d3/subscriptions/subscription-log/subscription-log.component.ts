@@ -37,6 +37,8 @@ interface LogRow {
   /** Every pair as one line, for the "+N" tooltip. */
   detailsTooltip: string;
   detailsText: string;
+  /** Who acted, for the actor chip (system / admin / merchant). */
+  actorKind: string;
 }
 
 interface DetailPair {
@@ -44,6 +46,8 @@ interface DetailPair {
   value: string;
   /** Set when the entry records a change ("Old->New"): the previous value. */
   from?: string;
+  /** An amount in SAR — shown with the riyal mark. */
+  money?: boolean;
 }
 
 /** Most pairs shown in a row before the rest collapses into "+N". */
@@ -57,6 +61,8 @@ const DETAIL_PAIR = /^\s*([A-Za-z][A-Za-z0-9_]*)\s*=\s*(.*?)\s*$/;
 // Values that are names, not amounts: a numeric discount code must stay as typed.
 const TEXT_DETAIL_KEYS = new Set(['Code', 'Name', 'Note', 'Reason', 'Tier', 'Service']);
 const PLAIN_NUMBER = /^-?\d+(\.\d+)?$/;
+// Keys whose values are SAR amounts.
+const MONEY_DETAIL_KEYS = new Set(['Price', 'Setup', 'SetupFee', 'Discount', 'Total', 'Subtotal', 'Tax', 'Amount']);
 
 const PAGE_SIZE = 20;
 
@@ -86,7 +92,7 @@ const ACTION_TONES: Record<string, ActionTone> = {
   standalone: true,
   imports: [CommonModule, MaterialModule, TablerIconsModule, TranslateModule, DashboardEmptyComponent, DashboardLoadingComponent, AppPluralPipe],
   templateUrl: './subscription-log.component.html',
-  styleUrl: './subscription-log.component.scss'
+  styleUrls: ['./subscription-log.component.scss', './subscription-log-layout.scss']
 })
 export class SubscriptionLogComponent implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
@@ -189,6 +195,7 @@ export class SubscriptionLogComponent implements OnInit {
       actionTone: this.actionTone(e.action),
       serviceName: e.serviceName?.trim() || '-',
       actorLabel: actor,
+      actorKind: (e.actorType ?? '').toLowerCase(),
       date: formatApiDateLocal(e.createdAt, this.currentLang) ?? '-',
       time: parseApiUtc(e.createdAt)?.toLocaleTimeString(appLocale(this.currentLang), { hour: 'numeric', minute: '2-digit' }) ?? '',
       ...this.parseDetails(e.details),
@@ -222,10 +229,11 @@ export class SubscriptionLogComponent implements OnInit {
           label: this.detailLabel('detailKeys', key),
           from: this.detailValue(key, from),
           value: this.detailValue(key, to),
+          money: MONEY_DETAIL_KEYS.has(key),
         });
         continue;
       }
-      pairs.push({ label: this.detailLabel('detailKeys', key), value: this.detailValue(key, value) });
+      pairs.push({ label: this.detailLabel('detailKeys', key), value: this.detailValue(key, value), money: MONEY_DETAIL_KEYS.has(key) });
     }
 
     // Every field was unchanged or already shown elsewhere.
@@ -286,6 +294,31 @@ export class SubscriptionLogComponent implements OnInit {
     return this.compactPager
       ? getCompactVisiblePages(this.currentPage, this.totalPages)
       : getVisiblePages(this.currentPage, this.totalPages);
+  }
+
+  // ── Layout helpers (display only) ──
+
+  /** The page's entries grouped by day, keeping the server's order (newest first). */
+  get dayGroups(): { date: string; items: LogRow[] }[] {
+    const groups: { date: string; items: LogRow[] }[] = [];
+    for (const e of this.entries) {
+      const last = groups[groups.length - 1];
+      if (last && last.date === e.date) last.items.push(e);
+      else groups.push({ date: e.date, items: [e] });
+    }
+    return groups;
+  }
+
+  toneIcon(tone: ActionTone): string {
+    return tone === 'add' ? 'plus' : tone === 'renew' ? 'refresh' : tone === 'cancel' ? 'x' : 'coin';
+  }
+
+  get currencyIconSrc(): string {
+    return this.currentLang === 'en' ? './assets/images/logos/saudi-riyal-en.svg' : './assets/images/logos/saudi-riyal.svg';
+  }
+
+  get currencyIconEn(): boolean {
+    return this.currentLang === 'en';
   }
 
   onServiceFilterChange(value: number | 'all'): void {

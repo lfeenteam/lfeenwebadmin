@@ -731,6 +731,15 @@
   flex: 0 0 14px;
 }
 
+/* BUG-2409: download button while a fresh attachment link is being fetched */
+.download-btn[aria-busy="true"] i-tabler {
+  animation: spin 0.8s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .download-btn[aria-busy="true"] i-tabler { animation: none; }
+}
+
 @keyframes spin {
   to { transform: rotate(360deg); }
 }
@@ -1242,6 +1251,38 @@ $hd-ease: cubic-bezier(0.22, 1, 0.36, 1);
     .side-card,
     .support-reply-card {
       animation: none;
+    }
+  }
+}
+
+// Print / "Save as PDF": the whole conversation, without the actions. The shell itself is
+// unclipped in dashboard3.component.scss.
+@media print {
+  .host-detail-page {
+    min-height: 0 !important;
+
+    // Actions that mean nothing on paper.
+    .resolve-btn,
+    .reply-section {
+      display: none !important;
+    }
+
+    // A card caught mid-animation would print half-faded.
+    .detail-head,
+    .convo-card,
+    .side-card,
+    .support-reply-card {
+      animation: none !important;
+    }
+
+    .detail-side {
+      position: static !important;
+    }
+
+    // Keep one reply on one page instead of cutting it across two.
+    .support-reply-card,
+    .side-card {
+      break-inside: avoid;
     }
   }
 }

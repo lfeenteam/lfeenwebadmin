@@ -139,6 +139,16 @@
           <h3>{{ 'd3.reviewAccount.facilityInfo.cardTitle' | translate }}</h3>
           <span class="ra-count">{{ 'd3.reviewAccount.layout.filledCount' | translate: facilityFilled }}</span>
         </div>
+        <!-- BUG-2645: Wathq says the commercial registry is suspended or struck off -->
+        @if (wathqInactive) {
+          <div class="ra-disabled ra-wathq-alert" role="alert">
+            <span class="ra-disabled-ic"><i-tabler name="alert-triangle" class="icon-18"></i-tabler></span>
+            <div>
+              <b>{{ 'd3.reviewAccount.facilityInfo.wathqInactiveTitle' | translate }}</b>
+              <p>{{ 'd3.reviewAccount.facilityInfo.wathqInactiveNote' | translate: { status: wathqStatusLabel } }}</p>
+            </div>
+          </div>
+        }
         <div class="ra-grid">
           <div class="ra-f">
             <small>{{ 'd3.reviewAccount.facilityInfo.unifiedNumber' | translate }}</small>
@@ -168,6 +178,24 @@
             <small>{{ 'd3.reviewAccount.facilityInfo.commercialExpiryDate' | translate }}</small>
             @if (account.business?.commercialExpiryDate) { <span>{{ account.business!.commercialExpiryDate | appDate: 'mediumDate' }}</span> } @else { <ng-container *ngTemplateOutlet="notAdded"></ng-container> }
           </div>
+          <div class="ra-f">
+            <small>{{ 'd3.reviewAccount.facilityInfo.wathqStatus' | translate }}</small>
+            @if (wathqStatusLabel) {
+              <span class="ra-pill" [ngClass]="'is-' + wathqTone">{{ wathqStatusLabel }}</span>
+            } @else {
+              <span class="ra-pill is-mute">{{ 'd3.reviewAccount.facilityInfo.wathqNotChecked' | translate }}</span>
+            }
+          </div>
+          @if (wathqChecked) {
+            <div class="ra-f">
+              <small>{{ 'd3.reviewAccount.facilityInfo.wathqConfirmationDate' | translate }}</small>
+              @if (account.business?.wathqConfirmationDate) { <span>{{ account.business!.wathqConfirmationDate | appDate: 'mediumDate' }}</span> } @else { <ng-container *ngTemplateOutlet="notAdded"></ng-container> }
+            </div>
+            <div class="ra-f">
+              <small>{{ 'd3.reviewAccount.facilityInfo.wathqCheckedAt' | translate }}</small>
+              @if (wathqCheckedAt) { <span>{{ wathqCheckedAt | appDate: 'medium' }}</span> } @else { <ng-container *ngTemplateOutlet="notAdded"></ng-container> }
+            </div>
+          }
           @if (account.business?.nationalCategory) {
             <div class="ra-f">
               <small>{{ 'd3.reviewAccount.facilityInfo.nationalCategory' | translate }}</small>
@@ -345,6 +373,16 @@
               [attr.aria-label]="'d3.reviewAccount.decision.invalidUnifiedNumberLabel' | translate"
               (click)="isUnifiedNumberInvalid = !isUnifiedNumberInvalid"></button>
           </div>
+
+          @if (wathqInactive) {
+            <div class="ra-disabled ra-wathq-alert" role="note">
+              <span class="ra-disabled-ic"><i-tabler name="alert-triangle" class="icon-18"></i-tabler></span>
+              <div>
+                <b>{{ 'd3.reviewAccount.facilityInfo.wathqInactiveTitle' | translate }}</b>
+                <p>{{ 'd3.reviewAccount.facilityInfo.wathqDecisionNote' | translate }}</p>
+              </div>
+            </div>
+          }
 
           <div class="ra-actions">
             <button type="button" class="ra-btn-ok" (click)="accept()" [disabled]="isSubmitting">

@@ -19,6 +19,16 @@
         <img src="assets/images/logos/Layer_x0020_1.png" alt="LFEEN" class="logo" />
       </div>
 
+      @if (twoFactorChallenge(); as challenge) {
+        <!-- Second step: the password was right, the account asks for a code (TAS-2362) -->
+        <app-two-factor-step
+          [challenge]="challenge"
+          [email]="loginForm.value.email"
+          [rememberMe]="!!loginForm.value.rememberMe"
+          [dir]="currentDir"
+          (completed)="onTwoFactorCompleted($event)"
+          (exit)="onTwoFactorExit($event)"></app-two-factor-step>
+      } @else {
       <div class="form-header">
         <span class="form-badge">
           <span class="live-dot" aria-hidden="true"></span>
@@ -36,6 +46,17 @@
             <div>
               <strong>{{ 'd3.loginPage.form.sessionNotice.' + notice + 'Title' | translate }}</strong>
               <span>{{ 'd3.loginPage.form.sessionNotice.' + notice + 'Body' | translate }}</span>
+            </div>
+          </div>
+        }
+
+        <!-- The 2FA step timed out before a code was verified -->
+        @if (twoFactorExpired()) {
+          <div class="form-alert form-alert--notice" role="status" aria-live="polite">
+            <i-tabler name="clock-exclamation" class="icon-20"></i-tabler>
+            <div>
+              <strong>{{ 'd3.loginPage.twoFactor.expiredTitle' | translate }}</strong>
+              <span>{{ 'd3.loginPage.twoFactor.expiredBody' | translate }}</span>
             </div>
           </div>
         }
@@ -152,6 +173,7 @@
           </div>
         </button>
       </form>
+      }
     </div>
 
     <footer class="auth-footer">

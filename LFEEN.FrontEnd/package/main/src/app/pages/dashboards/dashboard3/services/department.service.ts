@@ -227,8 +227,9 @@ export class DepartmentService {
     );
   }
 
-  deleteRolePermission(roleId: string, permissionId: string): Observable<any> {
-    return this.http.delete(`${this.rolesApiUrl}/${roleId}/permissions/${permissionId}`);
+  /** Replaces the role's whole assignment with `permissionIds` in one server-side transaction. */
+  replaceRolePermissions(roleId: string, permissionIds: string[]): Observable<any> {
+    return this.http.put(`${this.rolesApiUrl}/${roleId}/permissions`, { permissionIds });
   }
 
   // ── Permissions ────────────────────────────────────────────

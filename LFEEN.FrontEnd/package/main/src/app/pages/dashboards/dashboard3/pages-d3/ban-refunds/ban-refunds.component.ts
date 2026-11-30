@@ -139,6 +139,15 @@ export class BanRefundsComponent implements OnInit {
 
     this.tabBtns?.forEach((b) => this.tabsObserver!.observe(b.nativeElement));
 
+
+    // The bar too: a tab can move (another one grew) without its own size changing.
+
+
+    const bar = this.tabBtns?.first?.nativeElement.parentElement;
+
+
+    if (bar) this.tabsObserver.observe(bar);
+
   }
 
 

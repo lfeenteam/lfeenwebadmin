@@ -25,6 +25,17 @@ export interface EsimRefundDialogData {
  */
 export type EsimRefundResult = { kind: 'refunded'; order: EsimOrder } | { kind: 'refresh' };
 
+/**
+ * True when the amount fits in halalas (at most two decimal places), the same rule the backend
+ * applies with PrecisionScale(12, 2). The gateways round to two places and the order stores
+ * decimal(18,2), so 5.005 or 0.001 would refund a different amount than the one recorded.
+ * String(n) is used instead of n * 100 so float noise (1.1 * 100 = 110.00000000000001) can't
+ * reject a valid amount; a tiny value like 1e-7 has no plain-decimal form and is rejected.
+ */
+export function hasAtMostTwoDecimals(n: number): boolean {
+  return /^\d+(\.\d{1,2})?$/.test(String(n));
+}
+
 /** Codes that mean our numbers are out of date. */
 const STALE_CODES = new Set(['ESIM_REFUND_IN_PROGRESS', 'ESIM_ORDER_NOT_REFUNDABLE', 'ESIM_REFUND_TOO_LARGE']);
 
@@ -37,7 +48,7 @@ const STALE_CODES = new Set(['ESIM_REFUND_IN_PROGRESS', 'ESIM_ORDER_NOT_REFUNDAB
   standalone: true,
   imports: [FormsModule, TablerIconsModule, TranslateModule],
   templateUrl: './esim-refund-dialog.component.html',
-  styleUrl: './esim-refund-dialog.component.scss'
+  styleUrls: ['./esim-refund-dialog.component.scss', './esim-refund-dialog-layout.scss']
 })
 export class EsimRefundDialogComponent {
   private dialogRef = inject(MatDialogRef<EsimRefundDialogComponent, EsimRefundResult | undefined>);
@@ -78,8 +89,64 @@ export class EsimRefundDialogComponent {
     const n = this.parsedAmount;
     if (n === null) return null;
     if (Number.isNaN(n) || n <= 0) return 'd3.esim.refund.errors.amountPositive';
+    if (!hasAtMostTwoDecimals(n)) return 'd3.esim.refund.errors.amountTooManyDecimals';
     if (n > this.data.remainingSar) return 'd3.esim.refund.errors.amountAboveRemaining';
     return null;
+  }
+
+  // ── Layout helpers (display only) ──
+
+  get currencyIconSrc(): string {
+    return this.translate.currentLang === 'en'
+      ? './assets/images/logos/saudi-riyal-en.svg'
+      : './assets/images/logos/saudi-riyal.svg';
+  }
+
+  get isEn(): boolean {
+    return this.translate.currentLang === 'en';
+  }
+
+  fmtMoney(value: number): string {
+    return (value ?? 0).toLocaleString(appLocale(this.translate.currentLang), {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    });
+  }
+
+  /** What this refund would return: the typed amount, or everything left when empty; 0 while invalid. */
+  get refundNow(): number {
+    const n = this.parsedAmount;
+    if (n === null) return this.data.remainingSar;
+    return this.amountError ? 0 : n;
+  }
+
+  get remainingAfter(): number {
+    return Math.max(0, this.data.remainingSar - this.refundNow);
+  }
+
+  sharePct(value: number): number {
+    return this.data.totalSar > 0 ? Math.min(100, (value / this.data.totalSar) * 100) : 0;
+  }
+
+  readonly quickShares = [1, 0.5, 0.25];
+
+  /** 1 = everything left (an empty amount, as the API expects); otherwise a share rounded to halalas. */
+  setShare(share: number): void {
+    if (this.submitting) return;
+    this.amount = share === 1 ? null : Math.floor(this.data.remainingSar * share * 100) / 100;
+  }
+
+  isShare(share: number): boolean {
+    const n = this.parsedAmount;
+    if (share === 1) return n === null;
+    return n !== null && Math.abs(n - Math.floor(this.data.remainingSar * share * 100) / 100) < 0.001;
+  }
+
+  readonly presetReasons = ['notReceived', 'installFailed', 'guestCancelled'];
+
+  usePreset(key: string): void {
+    if (this.submitting) return;
+    this.reason = this.translate.instant(`d3.esim.layout.reasons.${key}`).slice(0, this.maxLength);
   }
 
   get reasonError(): string | null {

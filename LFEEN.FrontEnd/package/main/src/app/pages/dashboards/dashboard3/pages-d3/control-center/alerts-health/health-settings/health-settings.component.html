@@ -1,0 +1,72 @@
+<section class="hs" [dir]="currentDir" aria-labelledby="hs-title">
+  <header class="cc-section-head">
+    <span class="cc-section-icon"><i-tabler name="adjustments-horizontal" class="icon-18"></i-tabler></span>
+    <div>
+      <h3 id="hs-title">{{ 'd3.controlCenter.alerts.settings.title' | translate }}</h3>
+      <p>{{ 'd3.controlCenter.alerts.settings.subtitle' | translate }}</p>
+    </div>
+  </header>
+
+  @if (loadError) {
+    <app-dashboard-empty variant="error" titleKey="d3.controlCenter.alerts.settings.loadError" [descKey]="loadError"
+      actionKey="d3.controlCenter.errors.retry" actionIcon="refresh" (action)="load()"></app-dashboard-empty>
+  } @else if (loading) {
+    <app-dashboard-loading variant="table" [rows]="2"></app-dashboard-loading>
+  } @else if (!fields.length) {
+    <p class="hs-empty">{{ 'd3.controlCenter.alerts.settings.empty' | translate }}</p>
+  } @else {
+    <form class="hs-form" (ngSubmit)="save()">
+      <div class="hs-grid">
+        @for (f of fields; track trackField($index, f); let i = $index) {
+          @if (startsGroup(i)) {
+            <h4 class="hs-group" dir="ltr">{{ group(f.path) }}</h4>
+          }
+          @switch (f.kind) {
+            @case ('boolean') {
+              <div class="cc-toggle-row hs-toggle">
+                <span class="cc-label">{{ label(f.path) }}</span>
+                <mat-slide-toggle [checked]="!!values[f.path]" (change)="setValue(f.path, $event.checked)"
+                  [attr.aria-label]="label(f.path)"></mat-slide-toggle>
+              </div>
+            }
+            @case ('number') {
+              <label class="cc-field">
+                <span class="cc-label">{{ label(f.path) }}</span>
+                <input type="number" class="cc-input" dir="ltr" step="any" inputmode="decimal" [name]="f.path"
+                  [ngModel]="values[f.path]" (ngModelChange)="setValue(f.path, $event)"
+                  [class.is-invalid]="invalid(f) || fieldError(f.path)" />
+                @if (fieldError(f.path); as err) { <small class="cc-error">{{ err }}</small> }
+                @else if (invalid(f)) { <small class="cc-error">{{ 'd3.controlCenter.alerts.settings.numberRequired' | translate }}</small> }
+              </label>
+            }
+            @default {
+              <label class="cc-field">
+                <span class="cc-label">{{ label(f.path) }}</span>
+                <input type="text" class="cc-input" [name]="f.path" maxlength="500"
+                  [ngModel]="values[f.path] ?? ''" (ngModelChange)="setValue(f.path, $event)"
+                  [class.is-invalid]="fieldError(f.path)" />
+                @if (fieldError(f.path); as err) { <small class="cc-error">{{ err }}</small> }
+              </label>
+            }
+          }
+        }
+      </div>
+
+      @if (generalServerError) {
+        <div class="cc-form-error" role="alert">
+          <i-tabler name="alert-circle" class="icon-16"></i-tabler><span>{{ generalServerError }}</span>
+        </div>
+      }
+
+      <div class="cc-actions">
+        <button type="submit" class="cc-btn cc-btn-primary" [disabled]="!canSave">
+          @if (saving) { <mat-spinner diameter="16"></mat-spinner> }
+          {{ 'd3.controlCenter.alerts.settings.save' | translate }}
+        </button>
+        <button type="button" class="cc-btn cc-btn-outline" [disabled]="!dirty || saving" (click)="reset()">
+          {{ 'd3.controlCenter.alerts.settings.reset' | translate }}
+        </button>
+      </div>
+    </form>
+  }
+</section>

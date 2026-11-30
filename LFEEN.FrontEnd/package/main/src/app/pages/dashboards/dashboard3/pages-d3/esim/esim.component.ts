@@ -1,4 +1,6 @@
-import { Component, DestroyRef, OnInit, inject } from '@angular/core';
+import {
+  Component, DestroyRef, ElementRef, HostListener, NgZone, OnInit, QueryList, ViewChildren, afterNextRender, inject,
+} from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
 import { MatDialog } from '@angular/material/dialog';
@@ -6,7 +8,9 @@ import { MaterialModule } from 'src/app/material.module';
 import { TablerIconsModule } from 'angular-tabler-icons';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { ToastrService } from 'ngx-toastr';
-import { Observable, Subject, Subscription } from 'rxjs';
+import { Observable, Subject, Subscription, forkJoin, of } from 'rxjs';
+import { catchError } from 'rxjs/operators';
+import { CountUpDirective } from 'src/app/components/dashboard3/count-up/count-up.directive';
 import { debounceTime, distinctUntilChanged, filter, map } from 'rxjs/operators';
 import { format } from 'date-fns';
 import { ar, enUS } from 'date-fns/locale';
@@ -60,9 +64,9 @@ const SEARCH_DEBOUNCE_MS = 350;
 @Component({
   selector: 'app-esim',
   standalone: true,
-  imports: [CommonModule, MaterialModule, TablerIconsModule, TranslateModule, DashboardEmptyComponent, DashboardLoadingComponent, EsimDetailDrawerComponent, EsimFilterDialogComponent],
+  imports: [CommonModule, MaterialModule, TablerIconsModule, TranslateModule, DashboardEmptyComponent, DashboardLoadingComponent, EsimDetailDrawerComponent, EsimFilterDialogComponent, CountUpDirective],
   templateUrl: './esim.component.html',
-  styleUrl: './esim.component.scss'
+  styleUrls: ['./esim.component.scss', './esim-layout.scss']
 })
 export class EsimComponent implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
@@ -134,6 +138,99 @@ export class EsimComponent implements OnInit {
     this.load();
   }
 
+  // ── Layout helpers (display only) ──
+
+  /** Formatters handed to the count-up directive. */
+  readonly fmtInt = (n: number) => this.fmt(Math.round(n));
+  readonly fmtMoney = (n: number) => this.fmtAmount(n);
+  readonly fmtPercent = (n: number) => this.fmt(Math.round(n * 10) / 10);
+
+  readonly statusOrder: EsimStatusBucket[] = ['Active', 'PendingActivation', 'Suspended', 'Expired'];
+  /** SIMs per status (no other filter), read from each list's total; null until loaded. */
+  statusCounts: Record<EsimStatusBucket, number | null> = { Active: null, PendingActivation: null, Suspended: null, Expired: null };
+  attentionCount: number | null = null;
+  private countsRequest?: Subscription;
+
+  private loadCounts(): void {
+    this.countsRequest?.unsubscribe();
+    const total = (q: Partial<EsimListQuery>) =>
+      this.service.getList({ page: 1, pageSize: 1, ...q }).pipe(map(r => r.total), catchError(() => of(null)));
+    this.countsRequest = forkJoin({
+      Active: total({ statusBucket: 'Active' }),
+      PendingActivation: total({ statusBucket: 'PendingActivation' }),
+      Suspended: total({ statusBucket: 'Suspended' }),
+      Expired: total({ statusBucket: 'Expired' }),
+      attention: total({ needsSupportAttention: true }),
+    }).subscribe(({ attention, ...byStatus }) => {
+      this.statusCounts = byStatus;
+      this.attentionCount = attention;
+    });
+  }
+
+  get statusSum(): number {
+    return this.statusOrder.reduce((n, s) => n + (this.statusCounts[s] ?? 0), 0);
+  }
+
+  statusShare(bucket: EsimStatusBucket): number {
+    const sum = this.statusSum;
+    return sum ? ((this.statusCounts[bucket] ?? 0) / sum) * 100 : 0;
+  }
+
+  /** Clicking a status in the summary filters the list by it (again = clear). */
+  pickStatus(bucket: EsimStatusBucket): void {
+    this.onFiltersApplied({ ...this.filters, status: this.filters.status === bucket ? 'all' : bucket });
+  }
+
+  toggleAttention(): void {
+    this.onFiltersApplied({ ...this.filters, needsAttention: !this.filters.needsAttention });
+  }
+
+  avatarTone(i: number): string {
+    return `tone-${i % 5}`;
+  }
+
+  // Sliding scope thumb (same pattern as the other redesigned pages)
+  private readonly zone = inject(NgZone);
+  @ViewChildren('tabBtn') private tabBtns?: QueryList<ElementRef<HTMLButtonElement>>;
+  thumb: { width: number; height: number; x: number; y: number } | null = null;
+  /** False for the first placement, so the thumb appears in place instead of sliding in. */
+  thumbReady = false;
+  private tabsObserver?: ResizeObserver;
+
+  private readonly thumbInit = afterNextRender(() => {
+    this.tabBtns?.changes.subscribe(() => { this.observeTabs(); this.moveThumb(); });
+    this.observeTabs();
+    this.moveThumb();
+    this.destroyRef.onDestroy(() => this.tabsObserver?.disconnect());
+  });
+
+  private observeTabs(): void {
+    this.tabsObserver?.disconnect();
+    if (typeof ResizeObserver === 'undefined') return;
+    this.tabsObserver = new ResizeObserver(() => this.zone.run(() => this.moveThumb()));
+    this.tabBtns?.forEach(b => this.tabsObserver!.observe(b.nativeElement));
+    // The bar too: a tab can move (another one grew) without its own size changing.
+    const bar = this.tabBtns?.first?.nativeElement.parentElement;
+    if (bar) this.tabsObserver.observe(bar);
+  }
+
+  @HostListener('window:resize')
+  moveThumb(): void {
+    const btn = this.tabBtns?.find(b => b.nativeElement.dataset['tab'] === this.activeTab)?.nativeElement;
+    if (!btn) return;
+    this.thumb = { width: btn.offsetWidth, height: btn.offsetHeight, x: btn.offsetLeft, y: btn.offsetTop };
+  }
+
+  /** Suspend / unsuspend / revoke from the drawer — same flow as the row menu. */
+  onDrawerState(action: EsimStateAction): void {
+    const sim = this.selectedSim;
+    if (!sim) return;
+    this.onChangeState({
+      ...this.toRow({ ...sim, destinationFlagUrl: null } as EsimListItem),
+      id: sim.esimId,
+    }, action);
+  }
+
   get currentDir(): 'rtl' | 'ltr' {
     return this.currentLang === 'en' ? 'ltr' : 'rtl';
   }
@@ -184,6 +281,7 @@ export class EsimComponent implements OnInit {
   load(): void {
     this.loadSummary();
     this.loadList();
+    this.loadCounts();
   }
 
   private loadSummary(): void {
@@ -241,6 +339,8 @@ export class EsimComponent implements OnInit {
   setActiveTab(tab: ScopeTab): void {
     if (tab === this.activeTab) return;
     this.activeTab = tab;
+    this.thumbReady = true;
+    setTimeout(() => this.moveThumb());
     this.currentPage = 1;
     this.loadList();
   }
@@ -411,7 +511,7 @@ export class EsimComponent implements OnInit {
     const esimId = sim.esimId;
     this.dialog
       .open<EsimRefundDialogComponent, EsimRefundDialogData, EsimRefundResult | undefined>(EsimRefundDialogComponent, {
-        width: '480px',
+        width: '560px',
         maxWidth: '95vw',
         // The dialog owns the request; a stray backdrop click mustn't hide an in-flight refund.
         disableClose: true,

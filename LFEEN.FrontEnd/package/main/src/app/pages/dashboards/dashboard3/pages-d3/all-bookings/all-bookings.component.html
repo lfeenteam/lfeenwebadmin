@@ -37,6 +37,16 @@
           </span>
         }
       </button>
+      <button
+        type="button"
+        role="tab"
+        class="page-tab"
+        [class.active]="activeView === 'blocked-words'"
+        [attr.aria-selected]="activeView === 'blocked-words'"
+        (click)="setView('blocked-words')">
+        <i-tabler name="ban" class="icon-16"></i-tabler>
+        <span>{{ 'd3.bookings.pageTabs.blockedWords' | translate }}</span>
+      </button>
     </div>
   }
 
@@ -600,11 +610,13 @@
   }
   </div>
 
-  } @else {
+  } @else if (activeView === 'reviews') {
     <app-review-reports
       [canModerate]="canModerateReviews()"
       (countChange)="onReviewsCountChange($event)">
     </app-review-reports>
+  } @else {
+    <app-blocked-words [canModerate]="canModerateReviews()"></app-blocked-words>
   }
 
   <!-- Booking Detail Drawer (static mock data) -->

@@ -1,0 +1,65 @@
+@if (alert; as a) {
+  <div class="ad-backdrop" (click)="close()"></div>
+  <aside class="ad-drawer" [dir]="currentDir" role="dialog" aria-modal="true" aria-labelledby="ad-title"
+    cdkTrapFocus [cdkTrapFocusAutoCapture]="true">
+    <header class="ad-head">
+      <div class="ad-head-copy">
+        <span class="ad-chips">
+          <span class="ad-chip" [attr.data-sev]="a.severity">{{ label('severity', a.severity, a.severityRaw) }}</span>
+          <span class="ad-chip" [attr.data-status]="a.status">{{ label('status', a.status, a.statusRaw) }}</span>
+        </span>
+        <h2 id="ad-title">{{ a.title || a.eventType || ('d3.controlCenter.alerts.drawer.title' | translate) }}</h2>
+      </div>
+      <button type="button" class="ad-close" cdkFocusInitial (click)="close()" [attr.aria-label]="'d3.controlCenter.alerts.drawer.close' | translate">
+        <i-tabler name="x" class="icon-18"></i-tabler>
+      </button>
+    </header>
+
+    <div class="ad-body">
+      @if (a.message) { <p class="ad-message">{{ a.message }}</p> }
+
+      <dl class="ad-fields">
+        <div><dt>{{ 'd3.controlCenter.alerts.cols.eventType' | translate }}</dt><dd><code dir="ltr">{{ a.eventType || '—' }}</code></dd></div>
+        <div><dt>{{ 'd3.controlCenter.alerts.cols.project' | translate }}</dt><dd>{{ a.project || '—' }}</dd></div>
+        <div><dt>{{ 'd3.controlCenter.alerts.cols.operation' | translate }}</dt><dd>{{ label('operation', a.operation, a.operationRaw) }}</dd></div>
+        <div><dt>{{ 'd3.controlCenter.alerts.cols.attempts' | translate }}</dt><dd>{{ fmt(a.attempts) }}</dd></div>
+        <div><dt>{{ 'd3.controlCenter.alerts.cols.createdAt' | translate }}</dt><dd>{{ time(a.createdAtUtc) }}</dd></div>
+        <div><dt>{{ 'd3.controlCenter.alerts.cols.sentAt' | translate }}</dt><dd>{{ time(a.sentAtUtc) }}</dd></div>
+        <div class="is-wide">
+          <dt>{{ 'd3.controlCenter.alerts.cols.task' | translate }}</dt>
+          <dd>
+            @if (a.externalUrl) {
+              <a [href]="a.externalUrl" target="_blank" rel="noopener noreferrer" class="ad-link">
+                {{ a.externalCode || a.externalUrl }} <i-tabler name="external-link" class="icon-14"></i-tabler>
+              </a>
+            } @else { {{ a.externalCode || '—' }} }
+          </dd>
+        </div>
+        @if (a.lastError) {
+          <div class="is-wide"><dt>{{ 'd3.controlCenter.alerts.cols.lastError' | translate }}</dt><dd class="ad-error" dir="ltr">{{ a.lastError }}</dd></div>
+        }
+      </dl>
+
+      <div class="ad-json-head">
+        <div class="ad-segmented" role="radiogroup">
+          <button type="button" role="radio" [class.active]="!showRaw" [attr.aria-checked]="!showRaw" (click)="showRaw = false">
+            {{ 'd3.controlCenter.alerts.drawer.details' | translate }}
+          </button>
+          <button type="button" role="radio" [class.active]="showRaw" [attr.aria-checked]="showRaw" (click)="showRaw = true">
+            {{ 'd3.controlCenter.alerts.drawer.raw' | translate }}
+          </button>
+        </div>
+        @if (json) {
+          <button type="button" class="ad-copy" (click)="copy()">
+            <i-tabler name="copy" class="icon-14"></i-tabler>{{ 'd3.controlCenter.alerts.drawer.copy' | translate }}
+          </button>
+        }
+      </div>
+      @if (json) {
+        <pre class="ad-json" dir="ltr" tabindex="0">{{ json }}</pre>
+      } @else {
+        <p class="ad-empty">{{ 'd3.controlCenter.alerts.drawer.noDetails' | translate }}</p>
+      }
+    </div>
+  </aside>
+}

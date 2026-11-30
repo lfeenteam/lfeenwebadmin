@@ -1,11 +1,11 @@
-import { Component, DestroyRef, ElementRef, Inject, Injector, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, ElementRef, Inject, Injector, NgZone, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { Observable } from 'rxjs';
+import { Observable, debounceTime, distinctUntilChanged, interval, startWith } from 'rxjs';
 import { CommonModule } from '@angular/common';
 import { MaterialModule } from 'src/app/material.module';
 import { TablerIconsModule } from 'angular-tabler-icons';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
-import { AbstractControl, FormArray, FormBuilder, FormGroup, ReactiveFormsModule, ValidationErrors, Validators } from '@angular/forms';
+import { AbstractControl, FormArray, FormBuilder, FormControl, FormGroup, ReactiveFormsModule, ValidationErrors, Validators } from '@angular/forms';
 import { MatDialogRef, MAT_DIALOG_DATA } from '@angular/material/dialog';
 import { CoreService } from 'src/app/services/core.service';
 import { CallScript, CallScriptScenarioType, scenarioDisplayName, scenarioHint } from '../../interfaces/call-script.model';
@@ -80,7 +80,7 @@ export type CallScriptDialogResult = CallScript;
   standalone: true,
   imports: [CommonModule, MaterialModule, TablerIconsModule, TranslateModule, ReactiveFormsModule],
   templateUrl: './call-script-dialog.component.html',
-  styleUrl: './call-script-dialog.component.scss'
+  styleUrls: ['./call-script-dialog.component.scss', './call-script-dialog-layout.scss']
 })
 export class CallScriptDialogComponent {
   private translate = inject(TranslateService);
@@ -123,7 +123,166 @@ export class CallScriptDialogComponent {
     this.form.valueChanges
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(() => { if (this.serverError()) this.serverError.set(''); });
+
+    // Check the main file can be played while the admin types its URL.
+    this.form.get('audioFileUrl')!.valueChanges
+      .pipe(startWith(this.form.get('audioFileUrl')!.value), debounceTime(500), distinctUntilChanged(), takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => this.checkMainFile());
+
+    this.destroyRef.onDestroy(() => this.stopPreview());
+
+    // Call timer on the phone preview (decorative).
+    interval(1000).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(n => this.callSec.set(n + 1));
   }
+
+  // ── Phone preview + readiness rings (display only) ──
+
+  readonly keypad = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '*', '0', '#'];
+  readonly keyLetters: Record<string, string> = { '2': 'ABC', '3': 'DEF', '4': 'GHI', '5': 'JKL', '6': 'MNO', '7': 'PQRS', '8': 'TUV', '9': 'WXYZ', '0': '+' };
+  readonly callSec = signal(0);
+  /** Circumference of the readiness rings (r = 22). */
+  readonly ringLength = 2 * Math.PI * 22;
+
+  get activeCtrl(): FormControl {
+    return this.form.get('isActive') as FormControl;
+  }
+
+  get usedDigits(): string[] {
+    return this.options.controls.map(c => `${c.get('digit')?.value ?? ''}`.trim()).filter(Boolean);
+  }
+
+  /** Rows whose digit and description are both valid. */
+  get doneCount(): number {
+    return this.options.controls.filter(c => c.get('digit')?.valid && c.get('description')?.valid).length;
+  }
+
+  get hasDuplicate(): boolean {
+    return this.options.hasError('duplicateDigit');
+  }
+
+  get scenarioOk(): boolean {
+    return !!this.form.getRawValue().scenarioType;
+  }
+
+  get optionsOk(): boolean {
+    return this.doneCount === this.options.length && !this.hasDuplicate;
+  }
+
+  get fileRatio(): number {
+    const st = this.fileState();
+    return st === 'ok' || st === 'error' ? 1 : st === 'loading' ? 0.5 : 0;
+  }
+
+  get optionsRatio(): number {
+    return this.hasDuplicate ? 1 : this.options.length ? this.doneCount / this.options.length : 0;
+  }
+
+  ringOffset(ratio: number): number {
+    return this.ringLength * (1 - ratio);
+  }
+
+  get callTime(): string {
+    const n = this.callSec();
+    return `${String(Math.floor(n / 60)).padStart(2, '0')}:${String(n % 60).padStart(2, '0')}`;
+  }
+
+  // ── Layout helpers (display only) ──
+
+  scenarioIcon(type: string): string {
+    return type === 'ExtensionOfferAvailable' ? 'gift' : type === 'ExtensionNotAvailable' ? 'calendar-x' : 'phone-call';
+  }
+
+  pickScenario(type: CallScriptScenarioType): void {
+    const c = this.form.get('scenarioType');
+    if (!c || c.disabled) return;
+    c.setValue(type);
+    c.markAsTouched();
+  }
+
+  /** Digits typed so far, for the flow summary at the top. */
+  get digits(): string[] {
+    return this.options.controls.map(c => `${c.get('digit')?.value ?? ''}`.trim() || '?');
+  }
+
+  get currentScenario(): string {
+    return this.form.getRawValue().scenarioType || '';
+  }
+
+  // ── File check + preview (plays the real file in an <audio> element) ──
+
+  private readonly zone = inject(NgZone);
+  private readonly player = typeof Audio !== 'undefined' ? new Audio() : null;
+  /** idle = nothing to check · loading · ok · error (the browser could not load the file). */
+  readonly fileState = signal<'idle' | 'loading' | 'ok' | 'error'>('idle');
+  readonly fileDuration = signal(0);
+  readonly previewKey = signal<string | null>(null);
+  readonly previewProgress = signal(0);
+  readonly previewTime = signal(0);
+  private probe?: HTMLAudioElement;
+
+  private checkMainFile(): void {
+    const c = this.form.get('audioFileUrl');
+    const url = `${c?.value ?? ''}`.trim();
+    this.probe?.removeAttribute('src');
+    if (!url || c?.invalid || typeof Audio === 'undefined') { this.fileState.set('idle'); return; }
+    this.fileState.set('loading');
+    const probe = new Audio();
+    probe.preload = 'metadata';
+    probe.addEventListener('loadedmetadata', () => this.zone.run(() => {
+      if (this.probe !== probe) return;
+      this.fileDuration.set(isFinite(probe.duration) ? probe.duration : 0);
+      this.fileState.set('ok');
+    }), { once: true });
+    probe.addEventListener('error', () => this.zone.run(() => { if (this.probe === probe) this.fileState.set('error'); }), { once: true });
+    this.probe = probe;
+    probe.src = url;
+  }
+
+  togglePreview(key: string, url: string | null | undefined): void {
+    const a = this.player;
+    const src = `${url ?? ''}`.trim();
+    if (!a || !src) return;
+    if (this.previewKey() === key) { a.pause(); this.previewKey.set(null); return; }
+    if (!a.dataset['wired']) {
+      a.dataset['wired'] = '1';
+      a.addEventListener('timeupdate', () => this.zone.run(() => {
+        this.previewTime.set(a.currentTime);
+        this.previewProgress.set(a.duration ? a.currentTime / a.duration : 0);
+      }));
+      a.addEventListener('ended', () => this.zone.run(() => this.stopPreview()));
+      a.addEventListener('error', () => this.zone.run(() => {
+        if (this.previewKey() === 'main') this.fileState.set('error');
+        this.previewKey.set(null);
+      }));
+    }
+    a.src = src;
+    this.previewProgress.set(0);
+    this.previewTime.set(0);
+    this.previewKey.set(key);
+    a.play().catch(() => { if (this.previewKey() === key) this.previewKey.set(null); });
+  }
+
+  seekPreview(ratio: number): void {
+    const a = this.player;
+    if (!a) return;
+    if (this.previewKey() !== 'main') this.togglePreview('main', this.form.get('audioFileUrl')?.value);
+    const go = () => { if (a.duration) a.currentTime = ratio * a.duration; };
+    a.readyState >= 1 ? go() : a.addEventListener('loadedmetadata', go, { once: true });
+  }
+
+  private stopPreview(): void {
+    this.player?.pause();
+    this.previewKey.set(null);
+    this.previewProgress.set(0);
+    this.previewTime.set(0);
+  }
+
+  fmtTime(sec: number): string {
+    const s = Math.max(0, Math.floor(sec));
+    return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+  }
+
+  readonly waveBars = Array.from({ length: 44 }, (_, i) => Math.round((0.25 + Math.abs(Math.sin(i * 0.7 + 1.3) * Math.cos(i * 0.23)) * 0.75) * 100));
 
   get isEditMode(): boolean {
     return !!this.data.script;
@@ -227,6 +386,7 @@ export class CallScriptDialogComponent {
 
   close(): void {
     if (this.submitting()) return;
+    this.stopPreview();
     this.dialogRef.close();
   }
 

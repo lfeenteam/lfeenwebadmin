@@ -13,11 +13,12 @@ import { LoginService } from '../../services/login/login.service';
 import { PlatformSettingsService } from '../../services/platform-settings.service';
 import { AdminNotificationsStore } from '../../services/admin-notifications-store.service';
 import { NotificationKeys, UserNotificationPreference } from '../../interfaces/platform-settings.model';
+import { TwoFactorSettingsComponent } from './components/two-factor/two-factor-settings.component';
 
 @Component({
   selector: 'app-profile',
   standalone: true,
-  imports: [CommonModule, FormsModule, TablerIconsModule, TranslateModule, MaterialModule],
+  imports: [CommonModule, FormsModule, TablerIconsModule, TranslateModule, MaterialModule, TwoFactorSettingsComponent],
   templateUrl: './profile.component.html',
   styleUrl: './profile.component.scss'
 })

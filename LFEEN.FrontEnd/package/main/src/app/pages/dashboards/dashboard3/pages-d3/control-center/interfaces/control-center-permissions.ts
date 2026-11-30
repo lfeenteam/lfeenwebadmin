@@ -8,6 +8,8 @@ export const APP_RUNTIME_PERMISSIONS = {
   manageThemes: 'appruntime.managethemes',
   manageReleases: 'appruntime.managereleases',
   manageMaintenance: 'appruntime.managemaintenance',
+  /** PUT insights/health/settings and POST alerts/test. Reading alerts/health needs View only. */
+  manageAlerts: 'appruntime.managealerts',
 } as const;
 
 /**

@@ -32,7 +32,12 @@ export interface SubscriberAccount {
   statusLabel: string;
   /** monthlyEquivalentTotal: Package lines price ÷ (days ÷ 30), Transaction lines the last 30 days' usage. */
   feesAmountValue: number;
+  /** Every line, lapsed ones included — the details table. */
   services: SubscriptionServiceItem[];
+  /** Only the currently-active lines — the "Active services" column (BUG-2416). */
+  activeServices: SubscriptionServiceItem[];
+  /** The API's activeServiceCount (falls back to activeServices.length) — the count under the name. */
+  activeCount: number;
 }
 
 // ── /api/subscriptions/requests (read-only history) ──────────

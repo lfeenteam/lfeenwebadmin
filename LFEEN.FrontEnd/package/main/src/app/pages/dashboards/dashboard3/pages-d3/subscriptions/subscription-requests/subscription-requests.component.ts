@@ -1,10 +1,10 @@
-import { Component, DestroyRef, OnInit, inject } from '@angular/core';
+import { Component, DestroyRef, ElementRef, HostListener, NgZone, OnInit, QueryList, ViewChildren, afterNextRender, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
 import { TablerIconsModule } from 'angular-tabler-icons';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { ToastrService } from 'ngx-toastr';
-import { Subscription, catchError, of } from 'rxjs';
+import { Subscription, catchError, forkJoin, map, of } from 'rxjs';
 import { MaterialModule } from 'src/app/material.module';
 import { DashboardEmptyComponent } from 'src/app/components/dashboard3/dashboard-empty/dashboard-empty.component';
 import { DashboardLoadingComponent } from 'src/app/components/dashboard3/dashboard-loading/dashboard-loading.component';
@@ -56,7 +56,7 @@ const STATUS_BY_TAB: Record<RequestTab, SubscriptionOrderStatus | undefined> = {
   standalone: true,
   imports: [CommonModule, MaterialModule, TablerIconsModule, TranslateModule, DashboardEmptyComponent, DashboardLoadingComponent, RequestDetailDrawerComponent, AppPluralPipe],
   templateUrl: './subscription-requests.component.html',
-  styleUrl: './subscription-requests.component.scss'
+  styleUrls: ['./subscription-requests.component.scss', './subscription-requests-layout.scss']
 })
 export class SubscriptionRequestsComponent implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
@@ -113,6 +113,7 @@ export class SubscriptionRequestsComponent implements OnInit {
       });
     this.load();
     this.loadPendingCount();
+    this.loadTabCounts();
 
     // Service names are picked per language when the rows are built.
     this.translate.onLangChange
@@ -216,6 +217,7 @@ export class SubscriptionRequestsComponent implements OnInit {
   reload(): void {
     this.load();
     this.loadPendingCount();
+    this.loadTabCounts();
   }
 
   setTab(tab: RequestTab): void {
@@ -223,6 +225,84 @@ export class SubscriptionRequestsComponent implements OnInit {
     this.activeTab = tab;
     this.currentPage = 1;
     this.load();
+    this.thumbReady = true;
+    setTimeout(() => this.moveThumb());
+  }
+
+  // ── Layout helpers (display only) ──
+
+  /** Orders per tab (pending comes from pendingCount); null until loaded or when a count failed. */
+  tabCounts: Partial<Record<RequestTab, number | null>> = {};
+  private countsRequest?: Subscription;
+
+  /** One single-row page per status, read for its totalCount — the same way pendingCount is loaded. */
+  private loadTabCounts(): void {
+    this.countsRequest?.unsubscribe();
+    const total = (status?: SubscriptionOrderStatus) =>
+      this.service.getRequests({ status, pageNumber: 1, pageSize: 1 }).pipe(map(p => p.totalCount as number | null), catchError(() => of(null)));
+    this.countsRequest = forkJoin({
+      all: total(undefined),
+      succeeded: total('Succeeded'),
+      cancelled: total('Cancelled'),
+      failed: total('Failed'),
+    }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(c => (this.tabCounts = c));
+  }
+
+  tabCount(tab: RequestTab): number | null {
+    return tab === 'pending' ? this.pendingCount : this.tabCounts[tab] ?? null;
+  }
+
+  initials(name: string): string {
+    const words = name.trim().split(/\s+/).filter(Boolean);
+    if (!words.length) return '-';
+    return (words.length > 1 ? words[0][0] + words[1][0] : words[0].slice(0, 2)).toUpperCase();
+  }
+
+  /** A short reference for the order: the first block of its id. */
+  shortRef(row: RequestRow): string {
+    return `#${`${row.order.orderId ?? ''}`.split('-')[0].slice(0, 8).toUpperCase()}`;
+  }
+
+  formatTime(row: RequestRow): string {
+    return row.requestedAt?.toLocaleTimeString(appLocale(this.currentLang), { hour: 'numeric', minute: '2-digit' }) ?? '';
+  }
+
+  isFree(row: RequestRow): boolean {
+    return row.order.totalAmount === 0 && !!row.order.items.length && row.order.items[0].billingModel === 'Free';
+  }
+
+  // Sliding tab thumb (same pattern as the other redesigned pages)
+  private readonly zone = inject(NgZone);
+  @ViewChildren('tabBtn') private tabBtns?: QueryList<ElementRef<HTMLButtonElement>>;
+  thumb: { width: number; height: number; x: number; y: number } | null = null;
+  thumbReady = false;
+  private tabsObserver?: ResizeObserver;
+
+  private readonly thumbInit = afterNextRender(() => {
+    this.tabBtns?.changes.subscribe(() => { this.observeTabs(); this.moveThumb(); });
+    this.observeTabs();
+    this.moveThumb();
+    this.destroyRef.onDestroy(() => this.tabsObserver?.disconnect());
+  });
+
+  private observeTabs(): void {
+    this.tabsObserver?.disconnect();
+    if (typeof ResizeObserver === 'undefined') return;
+    this.tabsObserver = new ResizeObserver(() => this.zone.run(() => this.moveThumb()));
+    this.tabBtns?.forEach(b => this.tabsObserver!.observe(b.nativeElement));
+
+    // The bar too: a tab can move (another one grew) without its own size changing.
+
+    const bar = this.tabBtns?.first?.nativeElement.parentElement;
+
+    if (bar) this.tabsObserver.observe(bar);
+  }
+
+  @HostListener('window:resize')
+  moveThumb(): void {
+    const btn = this.tabBtns?.find(b => b.nativeElement.dataset['tab'] === this.activeTab)?.nativeElement;
+    if (!btn) return;
+    this.thumb = { width: btn.offsetWidth, height: btn.offsetHeight, x: btn.offsetLeft, y: btn.offsetTop };
   }
 
   private rebuildRows(): void {

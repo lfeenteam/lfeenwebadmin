@@ -21,13 +21,14 @@ import { DashboardEmptyComponent } from 'src/app/components/dashboard3/dashboard
 import { getVisiblePages, formatLocalizedNumber } from 'src/app/utils/pagination.util';
 import { LoginService } from '../../services/login/login.service';
 import { ReviewReportsComponent, ReviewReportsCount } from './components/review-reports/review-reports.component';
+import { BlockedWordsComponent } from './components/blocked-words/blocked-words.component';
 import { BOOKING_REVIEW_PERMISSIONS, hasBookingPermission } from './interfaces/review-report.model';
 import { appLocale } from 'src/app/utils/locale-format.util';
 import { PermissionService } from '../../services/permission.service';
 import { AppPluralPipe } from 'src/app/pipes/app-plural.pipe';
 
-/** Page-level view; the reported-reviews queue lives at ?tab=reviews. */
-type BookingsView = 'bookings' | 'reviews';
+/** Page-level view; the reported-reviews queue lives at ?tab=reviews, the blocklist at ?tab=blocked-words. */
+type BookingsView = 'bookings' | 'reviews' | 'blocked-words';
 
 interface MetricCard {
   titleKey: string;
@@ -40,7 +41,7 @@ interface MetricCard {
 @Component({
   selector: 'app-all-bookings',
   standalone: true,
-  imports: [CommonModule, FormsModule, TablerIconsModule, TranslateModule, MaterialModule, SingleDateCalendarComponent, BookingDetailDrawerComponent, DashboardLoadingComponent, DashboardEmptyComponent, ReviewReportsComponent, AppPluralPipe],
+  imports: [CommonModule, FormsModule, TablerIconsModule, TranslateModule, MaterialModule, SingleDateCalendarComponent, BookingDetailDrawerComponent, DashboardLoadingComponent, DashboardEmptyComponent, ReviewReportsComponent, BlockedWordsComponent, AppPluralPipe],
   // Dialog components are opened imperatively via MatDialog, so they are not
   // listed in `imports`.
   templateUrl: './all-bookings.component.html',
@@ -239,8 +240,8 @@ export class AllBookingsComponent implements OnInit {
     this.initCalendar();
     this.reload();
 
-    // On the bookings tab the queue component isn't mounted, so fetch once for the badge.
-    if (this.activeView === 'bookings') this.loadReviewsCount();
+    // Off the reviews tab the queue component isn't mounted, so fetch once for the badge.
+    if (this.activeView !== 'reviews') this.loadReviewsCount();
   }
 
   private reload(): void {
@@ -257,7 +258,7 @@ export class AllBookingsComponent implements OnInit {
   // ── Page tabs ─────────────────────────────────────────────────────────────
   setView(view: BookingsView): void {
     if (view === this.activeView) return;
-    if (view === 'reviews' && !this.canViewReviews()) return;
+    if (view !== 'bookings' && !this.canViewReviews()) return;
     this.activeView = view;
     this.closeMobileFilter();
     // reload() syncs the query params itself — one navigation either way, so two
@@ -292,7 +293,8 @@ export class AllBookingsComponent implements OnInit {
   private readQueryParams(): void {
     const qp = this.route.snapshot.queryParamMap;
 
-    if (qp.get('tab') === 'reviews' && this.canViewReviews()) this.activeView = 'reviews';
+    const tab = qp.get('tab');
+    if ((tab === 'reviews' || tab === 'blocked-words') && this.canViewReviews()) this.activeView = tab;
 
     this.searchQuery = qp.get('q') ?? '';
     this.checkInDate = qp.get('checkIn') ?? '';
@@ -316,7 +318,7 @@ export class AllBookingsComponent implements OnInit {
     this.router.navigate([], {
       relativeTo: this.route,
       queryParams: {
-        tab: this.activeView === 'reviews' ? 'reviews' : null,
+        tab: this.activeView !== 'bookings' ? this.activeView : null,
         q: this.searchQuery.trim() || null,
         status: this.selectedStatus !== 'all' ? this.selectedStatus : null,
         origin: this.selectedOrigin !== 'all' ? this.selectedOrigin : null,
