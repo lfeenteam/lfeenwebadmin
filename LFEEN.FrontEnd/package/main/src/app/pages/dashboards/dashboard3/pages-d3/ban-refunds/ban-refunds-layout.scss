@@ -506,6 +506,26 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
 .b2-reason { margin: 0; color: var(--d3-red-600); font-size: 13px; font-weight: 700; line-height: 1.7; }
 .b2-text { margin: 0; color: var(--d3-ink-800); font-size: 13px; font-weight: 600; line-height: 1.7; white-space: pre-line; }
 
+// BUG-1481: how a Resolved refund was closed.
+.b2-resolution { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 10px; }
+
+.b2-res-chip,
+.b2-res-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.6;
+
+  i-tabler { display: flex; }
+}
+
+.b2-res-chip { background: var(--d3-green-50); color: var(--d3-green-700); &.is-norefund { background: var(--d3-slate-100); color: var(--d3-ink-700); } }
+.b2-res-link { color: var(--d3-ink-700); border: 1px solid var(--d3-ink-200); text-decoration: none; &:hover { background: var(--d3-slate-50); } }
+
 // Looks like a button: border, fill and a chevron that turns when open.
 .b2-tech-toggle {
   display: inline-flex;

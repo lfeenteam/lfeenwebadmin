@@ -7,8 +7,7 @@ import { SidebarItem } from '../interfaces/login.model';
 import { CoreService } from '../../../../services/core.service';
 import { PAGE_FLAGS } from '../../../../config/page-flags';
 import { SETTINGS_PERMISSIONS, hasSettingsPermission } from '../interfaces/platform-settings.model';
-import { canApproveWalletAdjustments } from '../pages-d3/wallet/interfaces/wallet.model';
-import { PAGE_ACCESS, canAccessPage } from '../../../../guards/page-access';
+import { PAGE_ACCESS, canAccessPage, canOpenWalletApprovals } from '../../../../guards/page-access';
 
 export interface NavItem {
   id?: string;
@@ -105,11 +104,11 @@ export class SidebarService {
       });
     }
 
-    // The wallet approvals queue isn't in the payload; shown only to admins who can approve.
-    // Placed after Settlements, the other money-movement page.
+    // The wallet approvals queue isn't in the payload; shown only to admins who can open it —
+    // same rule as its route guard (BUG-3104). Placed after Settlements, the other money-movement page.
     if (
       PAGE_FLAGS['wallet-approvals']
-      && canApproveWalletAdjustments(this.loginService.permissions())
+      && canOpenWalletApprovals(this.loginService.permissions())
       && !items.find(i => i.link === '/d3/wallet-approvals')
     ) {
       const settlementsIndex = items.findIndex(i => i.link === '/d3/settlements');

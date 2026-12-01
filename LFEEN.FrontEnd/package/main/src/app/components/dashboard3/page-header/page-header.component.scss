@@ -84,8 +84,11 @@
 
   // The heading shrinks into the space the meta badges and account cluster leave
   // (both flex-shrink: 0): the breadcrumb ellipses first, then the title — nothing
-  // spills under the "Online" badge (e.g. en at 1024px).
+  // spills under the "Online" badge (e.g. en at 1024px). It is a size container so the
+  // crumbs can step aside by the room actually left (which depends on the page's meta
+  // and the language), not by the viewport width.
   .d3-page-header-main {
+    container: d3-page-heading / inline-size;
     display: flex;
     align-items: center;
     gap: 8px;
@@ -99,7 +102,8 @@
       font-weight: 500;
       color: var(--d3-ink-500);
       white-space: nowrap;
-      min-width: 0;
+      // Never squeezed to 0px: a visible crumb keeps a few letters + "…" (and its title).
+      min-width: min(3em, 100%);
       flex: 0 100 auto;
       overflow: hidden;
       text-overflow: ellipsis;
@@ -125,7 +129,7 @@
         cursor: pointer;
         transition: color 0.15s ease;
         // `all: unset` above wipes the shared truncation — restore it.
-        min-width: 0;
+        min-width: min(3em, 100%);
         flex: 0 100 auto;
         overflow: hidden;
         text-overflow: ellipsis;
@@ -151,10 +155,19 @@
       line-height: 1.2;
       color: var(--d3-ink-900);
       white-space: nowrap;
-      min-width: 0;
+      // The page name keeps a readable floor; the crumbs give way before it does.
+      min-width: min(7em, 100%);
       flex: 0 1 auto;
       overflow: hidden;
       text-overflow: ellipsis;
+    }
+
+    // Too little room for crumbs + a readable title: drop the crumbs entirely.
+    // display: none also takes the links out of the Tab order (no 0px focus stop);
+    // the page's back button / sidebar still lead to the parent page.
+    @container d3-page-heading (max-width: 340px) {
+      .d3-page-breadcrumb,
+      .d3-breadcrumb-arrow { display: none; }
     }
   }
 
@@ -372,10 +385,44 @@
 .d3-page-header {
   app-d3-header-actions { flex-shrink: 0; }
 
+  // Laptops / tablets: the date pill is the first thing to step aside so the page
+  // name and its crumbs keep their room (the date is not needed to use the page).
+  @media (max-width: 1280px) {
+    .d3-page-date-badge { display: none; }
+  }
+
+  // Tablets: the account trigger collapses to its avatar (the menu still shows the
+  // name and role), as it already does on phones.
+  @media (max-width: 1100px) {
+    app-d3-header-actions ::ng-deep .d3-user-profile {
+      padding-inline-end: 4px;
+
+      .d3-user-info,
+      .d3-user-chevron { display: none; }
+    }
+  }
+
   @media (max-width: 767px) {
     // Room for the account cluster on phones: the date pill and live label step aside.
     .d3-page-date-badge,
     .d3-page-live-text { display: none; }
+  }
+
+  // Small phones: the bar can't fit the menu button, status and account cluster plus
+  // a readable title on one line, so the page name moves to its own full-width row
+  // under them instead of being squeezed to a single letter.
+  @media (max-width: 480px) {
+    flex-wrap: wrap;
+    row-gap: 6px;
+
+    .d3-page-header-right { display: contents; }
+
+    .d3-page-header-meta { margin-inline-start: auto; }
+
+    .d3-page-header-main {
+      order: 10;
+      flex: 1 0 100%;
+    }
   }
 }
 

@@ -77,7 +77,8 @@ export class AllBookingsComponent implements OnInit {
   private searchSubject = new Subject<string>();
   // Every filter/paging change pushes here; switchMap cancels any in-flight
   // request so a slow earlier response can never overwrite a newer one.
-  private reload$ = new Subject<void>();
+  /** Emits `syncUrl`: whether this load should also mirror the filters into the URL. */
+  private reload$ = new Subject<boolean>();
 
   currentLang = this.translate.currentLang || this.translate.defaultLang || 'ar';
   currentDir: 'rtl' | 'ltr' = this.currentLang === 'en' ? 'ltr' : 'rtl';
@@ -184,7 +185,10 @@ export class AllBookingsComponent implements OnInit {
         this.currentDir  = lang === 'en' ? 'ltr' : 'rtl';
         // Property/unit/city text comes back localized by the server based on the
         // Accept-Language header, so a lang switch needs a refetch to pick it up.
-        this.reload();
+        // No URL sync here: the filters didn't change, and languageSyncGuard fires
+        // this mid-navigation — a router.navigate([]) now would cancel the
+        // navigation that switched the language and bounce the user back here.
+        this.reload(false);
       });
 
     this.searchSubject
@@ -197,9 +201,9 @@ export class AllBookingsComponent implements OnInit {
 
     this.reload$
       .pipe(
-        tap(() => {
+        tap(syncUrl => {
           this.loading = true;
-          this.syncQueryParams();
+          if (syncUrl) this.syncQueryParams();
           this.cdr.markForCheck();
         }),
         switchMap(() => this.bookingService.getBookings({
@@ -244,13 +248,13 @@ export class AllBookingsComponent implements OnInit {
     if (this.activeView !== 'reviews') this.loadReviewsCount();
   }
 
-  private reload(): void {
+  private reload(syncUrl = true): void {
     if (this.activeView !== 'bookings') {
       this.bookingsStale = true;
       return;
     }
     this.bookingsStale = false;
-    this.reload$.next();
+    this.reload$.next(syncUrl);
     // Same filters drive the calendar; it refetches only when they (or the month/mode) change.
     this.loadCalendar();
   }

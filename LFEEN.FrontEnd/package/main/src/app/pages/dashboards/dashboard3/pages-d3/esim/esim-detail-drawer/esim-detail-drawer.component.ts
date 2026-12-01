@@ -155,8 +155,9 @@ export class EsimDetailDrawerComponent implements OnChanges, OnDestroy {
     return key === 'other' ? (this.sim?.paymentStatus ?? '') : this.translate.instant(`d3.esim.payment.${key}`);
   }
 
+  // TAS-1816: usedPercent is null on Unlimited plans — that's "no cap", not "0% used".
   get isUnlimited(): boolean {
-    return esimIsUnlimited(this.sim?.dataPlanLabel);
+    return (!!this.sim && this.sim.usedPercent === null) || esimIsUnlimited(this.sim?.dataPlanLabel);
   }
 
   /** "8988240001928473" → "8988 2400 0192 8473". */

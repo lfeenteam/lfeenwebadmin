@@ -4,7 +4,7 @@
   <div class="sfd-head">
     <span class="sfd-head__ic"><i-tabler [name]="isEdit ? 'edit' : 'apps'" class="icon-22"></i-tabler></span>
     <div class="sfd-head__text">
-      <h2 class="dialog-title">{{ (isEdit ? 'd3.serviceForm.editTitle' : 'd3.serviceForm.createTitle') | translate }}</h2>
+      <h2 id="service-form-title" class="dialog-title">{{ (isEdit ? 'd3.serviceForm.editTitle' : 'd3.serviceForm.createTitle') | translate }}</h2>
       <p>{{ (isEdit ? 'd3.serviceForm.layout.editHint' : 'd3.serviceForm.layout.createHint') | translate }}</p>
     </div>
     <button type="button" class="sfd-x" [disabled]="submitting" (click)="close()" [attr.aria-label]="'common.cancel' | translate">

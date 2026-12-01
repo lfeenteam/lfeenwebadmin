@@ -1,7 +1,30 @@
 import {
   TICKET_ATTACHMENT_ACCEPT, TICKET_ATTACHMENT_MAX_BYTES, TicketDetail,
   findTicketAttachment, isAllowedTicketAttachment, ticketAttachmentRejection,
+  normalizeComplaintReason,
 } from './complaint.model';
+
+// TAS-0363: a complaint's reason is shown by its name whichever way the API sends it.
+describe('normalizeComplaintReason', () => {
+  it('keeps a known name, in any case', () => {
+    expect(normalizeComplaintReason('Dissatisfaction')).toBe('Dissatisfaction');
+    expect(normalizeComplaintReason('noservice')).toBe('NoService');
+  });
+
+  it('reads the enum number', () => {
+    expect(normalizeComplaintReason(1)).toBe('NoService');
+    expect(normalizeComplaintReason('3')).toBe('Dissatisfaction');
+  });
+
+  it('reads the client app\'s old "Behavior" as InappropriateManner', () => {
+    expect(normalizeComplaintReason('Behavior')).toBe('InappropriateManner');
+  });
+
+  it('leaves an unknown value as sent and an empty one empty', () => {
+    expect(normalizeComplaintReason('Something')).toBe('Something');
+    expect(normalizeComplaintReason(null)).toBe('');
+  });
+});
 
 /** A File of a given size without allocating it (size is read-only on real Files). */
 function fakeFile(name: string, type: string, size: number): File {

@@ -275,6 +275,15 @@ $graphite: linear-gradient(135deg, #64625c 0%, #3a3935 40%, #1c1c1b 100%);
     b { font-size: 20px; font-weight: 900; font-variant-numeric: tabular-nums; }
     small { color: var(--d3-ink-500); font-size: 10.5px; font-weight: 700; }
   }
+
+  // Unlimited plan: an infinity mark and one short word — sized to sit inside the ring.
+  &.is-unlimited > span {
+    gap: 2px;
+    text-align: center;
+
+    .ezd-gauge__inf { display: flex; width: 28px; height: 28px; color: var(--d3-ink-900); }
+    small { max-width: 64px; line-height: 1.3; }
+  }
 }
 
 .ezd-ufacts {

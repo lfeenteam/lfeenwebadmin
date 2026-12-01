@@ -325,6 +325,7 @@ export class SubscriptionSettingsComponent implements OnInit {
     this.dialog.open(ServiceFormDialogComponent, {
       width: '1000px',
       maxWidth: '95vw',
+      ariaLabelledBy: 'service-form-title',
       data: { mode: 'create' } as ServiceFormDialogData,
     }).afterClosed().subscribe(created => {
       if (!created) return;

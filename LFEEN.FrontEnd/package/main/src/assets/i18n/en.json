@@ -386,6 +386,8 @@
         "emptyTitle": "No linked calendars",
         "emptyDesc": "Platforms show here once hosts link their calendars.",
         "failingShare": "Share failing among the calendars being read",
+        "failingLabel": "Failing",
+        "noData": "No calendars being read for this platform",
         "platformAlert": "Half or more of the calendars are failing — most likely a problem with the platform itself, not the hosts.",
         "total": "Total",
         "healthy": "Healthy",
@@ -1686,10 +1688,49 @@
       },
       "resolveDialog": {
         "title": "Confirm manual handling",
-        "desc": "Use this after {{amount}} for booking {{booking}} was refunded outside the system (e.g. from the payment gateway dashboard). The system won't try to refund it again.",
+        "desc": "Amount due for booking {{booking}}: {{amount}}. Choose how the case was closed — the system won't try to refund it again.",
+        "modeLabel": "How it was closed",
+        "modeGateway": "Refunded through the gateway",
+        "modeNoRefund": "Resolved without a refund",
+        "amountLabel": "Amount refunded",
+        "walletAmountLabel": "Amount credited to the guest's wallet",
+        "walletAmountHint": "This amount is added to the guest's points wallet.",
+        "referenceLabel": "Transaction reference (optional)",
+        "referencePlaceholder": "From the gateway dashboard",
+        "reasonLabel": "Reason for no refund",
+        "reasonPlaceholder": "Choose a reason",
+        "reasons": {
+          "rebooked": "Rebooked",
+          "walletCredit": "Wallet credit",
+          "guestWaived": "Guest waived it",
+          "other": "Other"
+        },
         "noteLabel": "Note (optional)",
         "notePlaceholder": "e.g. Refunded manually from the gateway dashboard",
-        "confirmBtn": "Confirm"
+        "justificationLabel": "Justification",
+        "justificationPlaceholder": "Explain how the case was settled with the guest",
+        "justificationHint": "At least {{min}} characters. Shown in the audit trail.",
+        "attachmentLabel": "Attachment link (optional)",
+        "attachmentHint": "A link to an already-uploaded file, e.g. a screenshot of the guest's agreement.",
+        "confirmBtn": "Confirm",
+        "submitting": "Saving…",
+        "errors": {
+          "amountRequired": "Amount is required",
+          "amountPositive": "The amount must be greater than zero",
+          "amountAbove": "The amount can't exceed what's due: {{amount}} {{currency}}",
+          "reasonRequired": "Please choose a reason",
+          "noteTooShort": "The justification must be at least {{min}} characters",
+          "walletAmountRequired": "Please enter the wallet credit amount",
+          "noClientForWallet": "This booking isn't linked to a guest account, so no wallet credit can be added. Choose another reason.",
+          "recordFailed": "The amount exceeds what's still outstanding on this booking",
+          "attachmentInvalid": "The link must start with http:// or https://",
+          "uncertain": "The connection dropped before a reply came back, and the case may already be closed. Refresh the list before trying again."
+        }
+      },
+      "resolution": {
+        "viaGateway": "Refunded via gateway",
+        "withoutRefund": "Resolved without refund",
+        "attachment": "Attachment"
       },
       "retryDialog": {
         "title": "Confirm retry",
@@ -2335,6 +2376,8 @@
         "parentPropertyBanned": "Unban the building first",
         "bannedByProperty": "Edit the reason from the building",
         "listingBanned": "This item is banned and can't be modified",
+        "unitBannedFinalDecision": "This unit is banned. Unban it first, then give the final decision",
+        "propertyBannedFinalDecision": "This building is banned. Unban it first, then give the final decision",
         "targetUnitBanned": "Can't move to this unit because it or its building is banned",
         "reasonRequired": "Ban reason is required",
         "notFound": "Item not found",
@@ -4587,7 +4630,8 @@
         "customers": "Customer Support",
         "hosts": "Host Support",
         "resolved": "Resolved",
-        "ratings": "Ratings"
+        "ratings": "Ratings",
+        "employees": "Employee complaints"
       },
       "ratings": {
         "views": {
@@ -4880,8 +4924,35 @@
         "reason": {
           "NoService": "No service",
           "InappropriateManner": "Inappropriate manner",
+          "Dissatisfaction": "Dissatisfied with the service",
           "Other": "Other",
           "Unknown": "Unspecified reason"
+        }
+      },
+      "employeeList": {
+        "title": "Complaints against employees",
+        "subtitle": "Complaints filed by clients and hosts against the Lfeen employee who handled their support request.",
+        "filters": {
+          "allStatuses": "All statuses",
+          "allReasons": "All reasons",
+          "allComplainants": "Clients and hosts"
+        },
+        "table": {
+          "status": "Status",
+          "view": "View complaint",
+          "total": { "one": "{{count}} complaint", "other": "{{count}} complaints" }
+        },
+        "empty": {
+          "title": "No complaints against employees",
+          "desc": "Complaints filed by clients or hosts against a support employee will appear here."
+        },
+        "emptyFiltered": {
+          "title": "No matching complaints",
+          "desc": "No complaint matches the selected filters. Change or clear them."
+        },
+        "forbidden": {
+          "title": "You don't have access",
+          "desc": "Viewing complaints against employees needs a permission your account doesn't have."
         }
       },
       "assignDialog": {
@@ -5119,7 +5190,24 @@
         "reasonPlaceholder": "Write the reason for cancellation here...",
         "reasonRequiredError": "Please enter the reason for cancellation.",
         "dismissBtn": "Back",
-        "confirmBtn": "Confirm Cancellation"
+        "confirmBtn": "Confirm Cancellation",
+        "fullRefund": {
+          "toggle": "Cancel with full refund",
+          "hint": "Refunds 100% to the guest, overriding the cancellation policy.",
+          "faultLabel": "Override reason",
+          "faultPlaceholder": "Choose a classification",
+          "faults": {
+            "merchantFault": "Host fault",
+            "technicalIssue": "Technical issue",
+            "forceMajeure": "Force majeure",
+            "goodwill": "Goodwill"
+          },
+          "documentationOnly": "The classification is recorded for documentation only.",
+          "reasonCounter": "{{count}} / at least {{min}} characters",
+          "faultRequired": "Please choose an override reason.",
+          "reasonTooShort": "The cancellation reason must be at least {{min}} characters for a full refund.",
+          "forbidden": "You don't have permission to cancel with a full refund."
+        }
       },
       "detail": {
         "title": "Booking Details",
@@ -5649,6 +5737,8 @@
         "noAttention": "No SIMs need follow-up",
         "showing": "Showing {{shown}} of {{total}} SIMs",
         "used": "used",
+        "unlimited": "Unlimited",
+        "unlimitedUsage": "Unlimited plan with no data cap",
         "stepPurchased": "Purchased",
         "stepInstalled": "Installed",
         "stepActivated": "Activated",
@@ -7016,7 +7106,8 @@
         "IsDefault": "Default",
         "TrialDays": "Trial days",
         "MessagesPerPack": "Messages per pack",
-        "Source": "Source"
+        "Source": "Source",
+        "Instant": "Instant activation"
       },
       "detailValues": {
         "Wallet": "Wallet",
@@ -7033,7 +7124,20 @@
         "Percentage": "Percentage",
         "FixedAmount": "Fixed amount",
         "PerUnit": "Per unit",
-        "PercentageOfValue": "% of value"
+        "PercentageOfValue": "% of value",
+        "Instant": "Instant",
+        "AdminApproval": "Admin approval",
+        "Standard": "Standard",
+        "Monthly": "Monthly",
+        "Yearly": "Yearly",
+        "DurationInDays": "Duration in days",
+        "sender_name": "Sender name"
+      },
+      "detailSentences": {
+        "FreeServiceAppliedInstantly": "Free service applied instantly.",
+        "PaidFromWalletInstantActivated": "Paid from the merchant wallet; the service was activated instantly.",
+        "PaidInstantActivatedOnPayment": "Instant service activated on payment.",
+        "PeriodOptionDeactivated": "Subscription period “{{name}}” deactivated."
       },
       "actor": {
         "Admin": "Admin",

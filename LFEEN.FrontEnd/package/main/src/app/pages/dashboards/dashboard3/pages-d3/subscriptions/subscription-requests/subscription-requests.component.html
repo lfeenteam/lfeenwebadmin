@@ -52,7 +52,7 @@
           <tbody>
             @for (row of rows; track row.order.orderId; let i = $index) {
               <tr [class.is-pending]="row.kind === 'pending'" [style.--d]="i" tabindex="0"
-                (click)="openDetail(row)" (keydown.enter)="openDetail(row)">
+                (click)="openDetail(row)" (keydown.enter)="$event.preventDefault(); openDetail(row)">
                 <td>
                   <div class="rq-m">
                     <span class="rq-av">{{ initials(row.merchantName) }}</span>

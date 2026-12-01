@@ -434,8 +434,12 @@ export class UnitReviewComponent implements OnInit, OnDestroy {
       ADMIN_UNIT_SECTIONS_NOT_ALL_APPROVED: 'd3.unitReview.finalReview.errors.sectionsNotApproved',
       ALREADY_REJECTED: 'd3.unitReview.finalReview.errors.alreadyRejected',
       // Also returned when only the parent property is banned.
-      LISTING_BANNED: 'd3.listingBan.errors.listingBanned'
+      LISTING_BANNED: 'd3.listingBan.errors.listingBanned',
+      // BUG-1288: a final decision no longer lifts a ban — the admin has to unban first.
+      IsBanned: 'd3.listingBan.errors.unitBannedFinalDecision'
     };
+    // Banned while this page was open: reload so the page locks itself and shows the Unban action.
+    if (errorCode === 'IsBanned') this.loadUnit();
     this.toastr.error(this.translate.instant(keyByCode[errorCode ?? ''] ?? 'd3.toast.errorOp'));
   }
 

@@ -2,6 +2,22 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
+  <!-- Anti-clickjacking. GitHub Pages can't send X-Frame-Options or CSP frame-ancestors
+       (and neither works from a <meta> tag), so the page hides itself until a script
+       confirms it is not inside a frame. Inside a frame it tries to move the top window
+       to the admin instead; if the browser blocks that (sandboxed frame) or scripts are
+       disabled in the frame, the page simply stays hidden. -->
+  <style id="anti-clickjack">html{display:none!important}</style>
+  <script>
+    (function () {
+      if (window.self === window.top) {
+        var s = document.getElementById('anti-clickjack');
+        if (s) { s.parentNode.removeChild(s); }
+      } else {
+        try { window.top.location = window.self.location.href; } catch (e) {}
+      }
+    })();
+  </script>
   <title>LFEEN</title>
   <base href="/">
   <meta name="viewport" content="width=device-width, initial-scale=1">

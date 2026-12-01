@@ -78,6 +78,42 @@ export interface ListingBanRefund {
   resolvedByAdminId: string | null;
   resolvedByAdminName: string | null;
   resolutionNote: string | null;
+  // BUG-1481: how a Resolved refund was closed. Absent on rows from before the change.
+  resolvedWithoutRefund?: boolean;
+  /** Comes back as the enum name, not the number sent in the request. */
+  noRefundReasonCategory?: NoRefundReasonName | string | null;
+  noRefundAttachmentUrl?: string | null;
+}
+
+// ── Mark resolved (BUG-1481) ───────────────────────────────────────────────
+
+/** 1 Rebooked · 2 WalletCredit · 3 GuestWaived · 4 Other — what the request takes. */
+export type NoRefundReasonCategory = 1 | 2 | 3 | 4;
+export type NoRefundReasonName = 'Rebooked' | 'WalletCredit' | 'GuestWaived' | 'Other';
+
+export const NO_REFUND_WALLET_CREDIT: NoRefundReasonCategory = 2;
+
+export const NO_REFUND_REASON_OPTIONS: { value: NoRefundReasonCategory; name: NoRefundReasonName; labelKey: string }[] = [
+  { value: 1, name: 'Rebooked',     labelKey: 'd3.banRefunds.resolveDialog.reasons.rebooked'     },
+  { value: 2, name: 'WalletCredit', labelKey: 'd3.banRefunds.resolveDialog.reasons.walletCredit' },
+  { value: 3, name: 'GuestWaived',  labelKey: 'd3.banRefunds.resolveDialog.reasons.guestWaived'  },
+  { value: 4, name: 'Other',        labelKey: 'd3.banRefunds.resolveDialog.reasons.other'        },
+];
+
+/** The backend refuses a shorter justification when nothing was refunded. */
+export const NO_REFUND_NOTE_MIN_LENGTH = 20;
+
+/**
+ * Path A (a refund already made through the gateway dashboard): refundedAmount > 0.
+ * Path B (resolvedWithoutRefund): category + note ≥ 20 chars; refundedAmount only for WalletCredit.
+ */
+export interface MarkBanRefundResolvedRequest {
+  note?: string | null;
+  refundedAmount?: number | null;
+  gatewayReference?: string | null;
+  resolvedWithoutRefund: boolean;
+  noRefundReasonCategory?: NoRefundReasonCategory | null;
+  attachmentUrl?: string | null;
 }
 
 export interface RefundListResponse {

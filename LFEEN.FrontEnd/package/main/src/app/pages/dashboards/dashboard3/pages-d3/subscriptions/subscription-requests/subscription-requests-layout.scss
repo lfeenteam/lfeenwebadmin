@@ -118,7 +118,8 @@ $graphite: linear-gradient(135deg, #5a5853 0%, #34332f 45%, #1a1a19 100%);
 
     i { width: 7px; height: 7px; border-radius: 50%; background: var(--c); }
     span { display: inline-flex; align-items: center; justify-content: center; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px; background: var(--d3-ink-50); font-size: 11px; font-variant-numeric: tabular-nums; }
-    span.is-hot { background: var(--d3-amber-500); color: #fff; animation: rq-pulse 2s ease-out infinite; }
+    // Fixed dark ink: the amber tokens invert in dark mode, white on amber-500 fails 4.5:1 (≈6.96 light / ≈5.85 dark).
+    span.is-hot { background: var(--d3-amber-500); color: #451A03; animation: rq-pulse 2s ease-out infinite; }
 
     &[aria-selected='true'] { color: var(--d3-ink-0); span:not(.is-hot) { background: rgba(255, 255, 255, 0.18); color: var(--d3-ink-0); } }
     &:focus-visible { outline: 2px solid var(--d3-ink-900); outline-offset: 2px; }

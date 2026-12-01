@@ -117,7 +117,7 @@
         </thead>
         <tbody>
           @for (row of pagedSettlements; track row.id; let i = $index) {
-            <tr class="sl-row" [style.--d]="i" (click)="viewingId === null && onView(row)">
+            <tr class="sl-row" [style.--d]="i" (click)="viewingId === null && onView(row, viewBtn)">
               <td>
                 <div class="sl-who">
                   <span class="sl-av">{{ row.accountInitials }}</span>
@@ -185,7 +185,9 @@
                       {{ 'd3.settlements.recalc.openBtn' | translate }}
                     </button>
                   }
-                  <button type="button" class="sl-ico" [attr.aria-label]="'d3.settlements.table.viewDetails' | translate" [disabled]="viewingId !== null" (click)="$event.stopPropagation(); onView(row)">
+                  <!-- aria-disabled, not disabled: a disabled button drops keyboard focus to <body> while the details load,
+                       and the dialog then restores focus there instead of back to this button. onView() guards re-entry. -->
+                  <button #viewBtn type="button" class="sl-ico" [attr.aria-label]="'d3.settlements.table.viewDetails' | translate" [attr.aria-disabled]="viewingId !== null || null" [attr.aria-busy]="viewingId === row.id || null" (click)="$event.stopPropagation(); onView(row, viewBtn)">
                     <i-tabler [name]="viewingId === row.id ? 'loader-2' : 'eye'" class="icon-16" [class.sl-spin]="viewingId === row.id"></i-tabler>
                   </button>
                 </div>

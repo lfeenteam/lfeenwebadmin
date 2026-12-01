@@ -31,6 +31,7 @@ import {
 } from '../../../pages/dashboards/dashboard3/pages-d3/ceo-page/dashboard-format';
 import { D3IconComponent, D3IconName } from '../d3-icon/d3-icon.component';
 import { CountUpDirective } from '../count-up/count-up.directive';
+import { TruncateTitleDirective } from '../truncate-title/truncate-title.directive';
 
 export type ChartOptions = {
   series: ApexAxisChartSeries;
@@ -115,7 +116,7 @@ function reducedMotion(): boolean {
 @Component({
   selector: 'app-dashboard3-chart',
   standalone: true,
-  imports: [CommonModule, NgApexchartsModule, TranslateModule, AppPluralPipe, D3IconComponent, CountUpDirective],
+  imports: [CommonModule, NgApexchartsModule, TranslateModule, AppPluralPipe, D3IconComponent, CountUpDirective, TruncateTitleDirective],
   templateUrl: './chart.component.html',
   styleUrl: './chart.component.scss'
 })

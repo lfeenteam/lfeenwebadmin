@@ -46,9 +46,15 @@ import { feedErrorGroup } from '../connectivity.labels';
             <article class="da-card ch__card" [class.alert]="isAlert(p)">
               <header class="ch__top">
                 <h3><i-tabler name="calendar-event" class="icon-18"></i-tabler>{{ platformLabel(p.platform) }}</h3>
-                <span class="ch__share da-ltr" dir="ltr" [class.alert]="isAlert(p)"
-                      [title]="'d3.connect.calendar.failingShare' | translate">{{ share(p) }}</span>
+                <div class="ch__share" [title]="(hasData(p) ? 'd3.connect.calendar.failingShare' : 'd3.connect.calendar.noData') | translate">
+                  <span class="ch__share-label">{{ 'd3.connect.calendar.failingLabel' | translate }}</span>
+                  <span class="ch__share-value da-ltr" dir="ltr" [class.alert]="isAlert(p)" [class.empty]="!hasData(p)">{{ share(p) }}</span>
+                </div>
               </header>
+
+              @if (!hasData(p)) {
+                <p class="ch__nodata">{{ 'd3.connect.calendar.noData' | translate }}</p>
+              }
 
               @if (isAlert(p)) {
                 <div class="da-alert danger">
@@ -89,7 +95,11 @@ import { feedErrorGroup } from '../connectivity.labels';
     .ch__card.alert { border-color: var(--d3-red-200); }
     .ch__top { display: flex; align-items: center; justify-content: space-between; gap: 10px;
       h3 { margin: 0; display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 800; color: var(--d3-ink-900); } }
-    .ch__share { font-size: 22px; font-weight: 800; color: var(--d3-green-600); &.alert { color: var(--d3-red-600); } }
+    .ch__share { display: flex; flex-direction: column; align-items: flex-end; line-height: 1.1; }
+    .ch__share-label { font-size: 11px; font-weight: 700; color: var(--d3-ink-500); }
+    .ch__share-value { font-size: 22px; font-weight: 800; color: var(--d3-green-600);
+      &.alert { color: var(--d3-red-600); } &.empty { color: var(--d3-ink-500); } }
+    .ch__nodata { margin: 0; font-size: 12px; font-weight: 600; color: var(--d3-ink-500); }
     .ch__nums { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 0;
       > div { padding: 8px 10px; border-radius: 10px; background: var(--d3-slate-50); }
       dt { font-size: 11px; font-weight: 700; color: var(--d3-ink-500); }
@@ -139,11 +149,17 @@ export class CalendarHealthComponent implements OnInit {
     });
   }
 
+  /** failingShare is computed over the calendars being read (paused ones excluded); none read means no data. */
+  hasData(p: CalendarFeedHealth): boolean {
+    return (p.total ?? 0) - (p.paused ?? 0) > 0;
+  }
+
   isAlert(p: CalendarFeedHealth): boolean {
-    return (p.failingShare ?? 0) >= CALENDAR_FAILING_ALERT;
+    return this.hasData(p) && (p.failingShare ?? 0) >= CALENDAR_FAILING_ALERT;
   }
 
   share(p: CalendarFeedHealth): string {
+    if (!this.hasData(p)) return '—';
     return `${Math.round((p.failingShare ?? 0) * 100)}%`;
   }
 

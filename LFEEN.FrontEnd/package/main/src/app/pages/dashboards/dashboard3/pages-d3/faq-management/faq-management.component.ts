@@ -206,6 +206,7 @@ export class FaqManagementComponent implements OnInit {
     const dialogRef = this.dialog.open(AddFaqDialogComponent, {
       width: '560px',
       maxWidth: '95vw',
+      ariaLabelledBy: 'faq-dialog-title',
       data: { nextOrder }
     });
 
@@ -225,6 +226,7 @@ export class FaqManagementComponent implements OnInit {
         const dialogRef = this.dialog.open(AddFaqDialogComponent, {
           width: '560px',
           maxWidth: '95vw',
+          ariaLabelledBy: 'faq-dialog-title',
           data: { article: fresh, nextOrder: fresh.order }
         });
 

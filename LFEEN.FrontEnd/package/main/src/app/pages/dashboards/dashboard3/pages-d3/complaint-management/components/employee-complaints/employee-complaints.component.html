@@ -1,0 +1,139 @@
+<div class="cr tw-font-cairo tw-text-ink" [dir]="currentDir">
+
+  <header class="tw-px-6 tw-pb-4 tw-pt-6 tw-animate-enter">
+    <h2 class="tw-m-0 tw-text-xl tw-font-black">{{ 'd3.complaints.employeeList.title' | translate }}</h2>
+    <p class="tw-m-0 tw-mt-1 tw-text-[13px] tw-text-muted">{{ 'd3.complaints.employeeList.subtitle' | translate }}</p>
+  </header>
+
+  <div class="cr-filters-bar">
+    <app-tabs-filter
+      class="cr-tabs-filter"
+      [tabs]="[]"
+      [showMoreFiltersButton]="filterOptions.length > 0"
+      [filterOptions]="filterOptions"
+      [activeFilters]="activeFilters"
+      (filtersChange)="onFiltersChange($event)">
+    </app-tabs-filter>
+
+    @if (hasActiveFilters) {
+      <div class="cr-dates">
+        <button type="button" class="cr-reset" (click)="resetFilters()">
+          <i-tabler name="x" class="icon-16"></i-tabler>
+          {{ 'd3.complaints.ratings.filters.reset' | translate }}
+        </button>
+      </div>
+    }
+  </div>
+
+  <div class="cr-body">
+    @if (loading && rows.length === 0) {
+      <div class="tw-px-6 tw-py-4"><app-dashboard-loading variant="table" [rows]="6"></app-dashboard-loading></div>
+    } @else {
+      <div class="cr-table-box" [class.is-refreshing]="loading">
+        <table class="cr-table">
+          <thead>
+            <tr>
+              <th>{{ 'd3.complaints.employeeDetail.complainant' | translate }}</th>
+              <th>{{ 'd3.complaints.employeeDetail.accusedEmployee' | translate }}</th>
+              <th>{{ 'd3.complaints.employeeDetail.reasonLabel' | translate }}</th>
+              <th>{{ 'd3.complaints.employeeList.table.status' | translate }}</th>
+              <th>{{ 'd3.complaints.employeeDetail.priorityLabel' | translate }}</th>
+              <th>{{ 'd3.complaints.hostDetail.submittedAt' | translate }}</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (row of rows; track row.id; let i = $index) {
+              <tr class="cr-row ec-row tw-animate-enter" [style.animation-delay.ms]="80 + (i < 12 ? i : 12) * 40"
+                (click)="open(row)">
+                <td>
+                  <span class="cr-label">{{ 'd3.complaints.employeeDetail.complainant' | translate }}</span>
+                  <div class="tw-flex tw-items-center tw-gap-3">
+                    <span class="tw-grid tw-h-9 tw-w-9 tw-shrink-0 tw-place-items-center tw-rounded-full tw-bg-indigo-50 tw-text-xs tw-font-extrabold tw-text-indigo-700">{{ initials(row.complainantName) }}</span>
+                    <div class="tw-min-w-0">
+                      <span class="tw-block tw-truncate tw-text-sm tw-font-extrabold" dir="auto">{{ row.complainantName || '—' }}</span>
+                      <span class="ec-type" [attr.data-type]="statusAttr(row.complainantType)">{{ enumLabel('complainantType', row.complainantType) }}</span>
+                    </div>
+                  </div>
+                </td>
+                <td>
+                  <span class="cr-label">{{ 'd3.complaints.employeeDetail.accusedEmployee' | translate }}</span>
+                  <span class="tw-inline-flex tw-items-center tw-gap-2 tw-text-[13px] tw-text-body">
+                    <span class="tw-grid tw-h-[30px] tw-w-[30px] tw-shrink-0 tw-place-items-center tw-rounded-full tw-bg-ink tw-text-[11px] tw-font-extrabold tw-text-white">{{ initials(row.accusedEmployeeName) }}</span>
+                    <span dir="auto">{{ row.accusedEmployeeName || '—' }}</span>
+                  </span>
+                </td>
+                <td>
+                  <span class="cr-label">{{ 'd3.complaints.employeeDetail.reasonLabel' | translate }}</span>
+                  <span class="ec-reason" [attr.data-reason]="reasonAttr(row.reasonCategory)">{{ enumLabel('reason', row.reasonCategory) }}</span>
+                </td>
+                <td>
+                  <span class="cr-label">{{ 'd3.complaints.employeeList.table.status' | translate }}</span>
+                  <span class="ec-status" [attr.data-status]="statusAttr(row.status)">{{ enumLabel('status', row.status) }}</span>
+                </td>
+                <td>
+                  <span class="cr-label">{{ 'd3.complaints.employeeDetail.priorityLabel' | translate }}</span>
+                  <span class="tw-text-[13px] tw-text-body">{{ enumLabel('priority', row.priority) }}</span>
+                </td>
+                <td>
+                  <span class="cr-label">{{ 'd3.complaints.hostDetail.submittedAt' | translate }}</span>
+                  <span class="tw-block tw-whitespace-nowrap tw-text-[13px] tw-font-semibold">{{ fmtDate(row.createdAt) }}</span>
+                </td>
+                <td class="cr-actions-cell">
+                  <button type="button" class="cr-open-btn" (click)="$event.stopPropagation(); open(row)"
+                    [attr.aria-label]="'d3.complaints.employeeList.table.view' | translate"
+                    [attr.title]="'d3.complaints.employeeList.table.view' | translate">
+                    <i-tabler name="eye" class="icon-16"></i-tabler>
+                    <span class="cr-open-label">{{ 'd3.complaints.employeeList.table.view' | translate }}</span>
+                  </button>
+                </td>
+              </tr>
+            } @empty {
+              <tr>
+                <td colspan="7" class="cr-empty-cell">
+                  @if (forbidden) {
+                    <app-dashboard-empty variant="error" icon="lock" titleKey="d3.complaints.employeeList.forbidden.title" descKey="d3.complaints.employeeList.forbidden.desc"></app-dashboard-empty>
+                  } @else if (loadError) {
+                    <app-dashboard-empty variant="error" icon="cloud-off" titleKey="d3.state.loadError" descKey="d3.state.loadErrorDesc">
+                      <button type="button" class="cr-btn cr-empty-retry" (click)="reload()">
+                        <i-tabler name="refresh" class="cr-btn-icon"></i-tabler>
+                        {{ 'd3.state.retry' | translate }}
+                      </button>
+                    </app-dashboard-empty>
+                  } @else if (hasActiveFilters) {
+                    <app-dashboard-empty icon="filter-off" titleKey="d3.complaints.employeeList.emptyFiltered.title" descKey="d3.complaints.employeeList.emptyFiltered.desc"></app-dashboard-empty>
+                  } @else {
+                    <app-dashboard-empty icon="user-exclamation" titleKey="d3.complaints.employeeList.empty.title" descKey="d3.complaints.employeeList.empty.desc"></app-dashboard-empty>
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+
+    @if (!loading && totalPages > 1) {
+      <div class="cr-pagination">
+        <span class="cr-total">{{ 'd3.complaints.employeeList.table.total' | appPlural: totalCount }}</span>
+        <div class="cr-pages">
+          <button class="cr-page-btn" [disabled]="currentPage === 1" (click)="changePage(currentPage - 1)">
+            <i-tabler [name]="currentDir === 'rtl' ? 'chevron-right' : 'chevron-left'" class="icon-18"></i-tabler>
+          </button>
+          @for (item of visiblePages; track $index) {
+            @if (item === '...') {
+              <span class="cr-ellipsis">...</span>
+            } @else {
+              <button class="cr-page-btn" [class.active]="currentPage === item" (click)="changePage($any(item))">
+                {{ fmt($any(item)) }}
+              </button>
+            }
+          }
+          <button class="cr-page-btn" [disabled]="currentPage === totalPages" (click)="changePage(currentPage + 1)">
+            <i-tabler [name]="currentDir === 'rtl' ? 'chevron-left' : 'chevron-right'" class="icon-18"></i-tabler>
+          </button>
+        </div>
+      </div>
+    }
+  </div>
+</div>

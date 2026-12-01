@@ -145,6 +145,48 @@ $d3-surface:   var(--d3-slate-50);
     &::placeholder { color: var(--d3-gray-400); font-weight: 400; }
   }
 
+  .req { color: $d3-red; }
+
+  .textarea-wrapper.is-invalid { border-color: $d3-red; }
+
+  .reason-counter {
+    margin: 6px 0 0;
+    font-size: 11.5px;
+    font-weight: 600;
+    color: $d3-muted;
+    text-align: end;
+    font-variant-numeric: tabular-nums;
+
+    &.is-short { color: $d3-red; }
+  }
+
+  // ── Full refund override (BUG-1302) ───────────────────────
+  .override-box {
+    padding: 14px 16px;
+    margin-bottom: 20px;
+    border: 1px solid $d3-border;
+    border-radius: 14px;
+    background: $d3-surface;
+    transition: border-color 0.2s, background 0.2s;
+
+    &.is-on { border-color: var(--d3-gray-400); background: var(--d3-ink-0); }
+
+    .override-title { font-size: 14px; font-weight: 800; color: $d3-text; }
+
+    .override-hint,
+    .override-note {
+      margin: 6px 0 0;
+      font-size: 12px;
+      font-weight: 500;
+      line-height: 1.7;
+      color: $d3-muted;
+    }
+
+    .field-label { margin-top: 14px; }
+
+    .fault-field { width: 100%; }
+  }
+
   .dialog-actions {
     display: grid;
     grid-template-columns: 1fr 1fr;

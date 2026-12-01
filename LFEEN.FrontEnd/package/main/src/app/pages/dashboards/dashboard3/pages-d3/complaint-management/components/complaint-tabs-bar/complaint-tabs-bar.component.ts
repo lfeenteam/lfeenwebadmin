@@ -30,6 +30,7 @@ export class ComplaintTabsBarComponent implements AfterViewInit, OnChanges, OnDe
     { key: 'customers', labelKey: 'd3.complaints.tabs.customers' },
     { key: 'resolved',  labelKey: 'd3.complaints.tabs.resolved'  },
     { key: 'ratings',   labelKey: 'd3.complaints.tabs.ratings'   },
+    { key: 'employees', labelKey: 'd3.complaints.tabs.employees' },
   ];
 
   thumb = { left: 0, width: 0, ready: false };

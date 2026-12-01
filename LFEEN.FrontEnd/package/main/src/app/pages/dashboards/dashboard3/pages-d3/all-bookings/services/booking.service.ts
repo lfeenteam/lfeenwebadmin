@@ -3,7 +3,7 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { TranslateService } from '@ngx-translate/core';
 import { Observable, map } from 'rxjs';
 import { environment } from 'src/environments/environment';
-import { Booking, BookingActivityLogApiItem, BookingApiItem, BookingDetailApiItem, BookingFinancialSummary, BookingListResponse, BookingQueryParams, BookingServiceRequestListResponse, BookingStatus, BookingUnitOption, ChangeBookingUnitResult, PublishedUnitsPage } from '../interfaces/booking.model';
+import { Booking, BookingActivityLogApiItem, BookingApiItem, BookingDetailApiItem, BookingFaultClassification, BookingFinancialSummary, BookingListResponse, BookingQueryParams, BookingServiceRequestListResponse, BookingStatus, BookingUnitOption, ChangeBookingUnitResult, PublishedUnitsPage } from '../interfaces/booking.model';
 import { ApproveReviewReportRequest, BlockedWordItem, ReviewReportItem, ReviewTargetField } from '../interfaces/review-report.model';
 import { PaginatedUnitResponse } from '../../../interfaces/unit-card.model';
 import { formatLocalizedNumber } from 'src/app/utils/pagination.util';
@@ -136,9 +136,19 @@ export class BookingService {
       );
   }
 
-  cancelBooking(bookingId: string, cancellationReason: string): Observable<void> {
+  /**
+   * BUG-1302: `fullRefund` forces a 100% refund past the cancellation policy and needs the
+   * Bookings.CancelFullRefund permission plus a fault classification. Left out, the request
+   * body is exactly what a normal cancel always sent.
+   */
+  cancelBooking(
+    bookingId: string,
+    cancellationReason: string,
+    override?: { fullRefund: true; faultClassification: BookingFaultClassification },
+  ): Observable<void> {
     return this.http.post<void>(`${environment.apiBaseUrl}/api/bookings/${bookingId}/cancel`, {
       cancellationReason,
+      ...(override ?? {}),
     });
   }
 

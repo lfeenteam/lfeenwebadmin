@@ -11,7 +11,7 @@
         </svg>
       </div>
 
-      <h2 class="success-title">{{ 'd3.settlements.detail.successTitle' | translate }}</h2>
+      <h2 id="settlement-detail-title" class="success-title">{{ 'd3.settlements.detail.successTitle' | translate }}</h2>
       <p class="success-message">{{ 'd3.settlements.detail.successMessage' | translate }}</p>
 
       <div class="detail-card success-card">
@@ -50,7 +50,7 @@
       <i-tabler [name]="headerIconName" class="icon-20"></i-tabler>
     </div>
     <div class="header-text">
-      <h2>{{ headerTitleKey | translate }}</h2>
+      <h2 id="settlement-detail-title">{{ headerTitleKey | translate }}</h2>
       @if (headerSubtitleKey) {
         <p>{{ headerSubtitleKey | translate }}</p>
       }
@@ -296,7 +296,7 @@
         </span>
       </div>
 
-      <h2 class="success-title">{{ 'd3.settlements.detail.rejectDoneTitle' | translate }}</h2>
+      <h2 id="settlement-detail-title" class="success-title">{{ 'd3.settlements.detail.rejectDoneTitle' | translate }}</h2>
       <p class="success-message">{{ 'd3.settlements.detail.rejectDoneMessage' | translate }}</p>
 
       <div class="detail-card success-card">

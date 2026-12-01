@@ -398,6 +398,12 @@ export interface SubscriptionAuditLog {
   actorType: string | null;
   actorUserId: string | null;
   details: string | null;
+  /**
+   * Structured form of `details` (requested in BUG-2406, not sent yet): a sentence id under
+   * `d3.subscriptionLog.detailSentences` plus its values. Preferred over `details` when present.
+   */
+  actionKey?: string | null;
+  params?: Record<string, string | number | null> | null;
   createdAt: string;
 }
 

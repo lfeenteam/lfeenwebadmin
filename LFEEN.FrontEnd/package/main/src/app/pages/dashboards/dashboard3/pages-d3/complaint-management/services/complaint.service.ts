@@ -1,7 +1,7 @@
 import { Injectable, inject, signal } from '@angular/core';
 import { HttpClient, HttpErrorResponse, HttpParams } from '@angular/common/http';
 import { EMPTY, Observable, delay, expand, map, of, reduce } from 'rxjs';
-import { AssignableEmployee, AssignableEmployeePage, AssignClientTicketRequest, AssignTicketRequest, ChatMessage, ClientChatMessageOption, ClientChatMessageOptions, ClientChat,ClientChatMessage, ClientTicket, ClientTicketDetail, ClientTicketListResponse, ClientTicketMessage, ClientTicketMessagesPage, ClientTicketMessageAttachment, ClientTicketQueryParams, ClientTicketQueueQueryParams, Complaint, ComplaintStatus, AR_DATE_LOCALE, EmployeeComplaintDetail, Ticket, TicketActionResult, TicketDetail, TicketListResponse, ResolvedOutcome, TicketPropertyFilterItem, TicketQueryParams, TicketsOverviewItem, TicketsOverviewQueryParams, TicketsOverviewResponse, UpdateClientTicketStatusRequest, UpdateStatusRequest } from '../interfaces/complaint.model';
+import { AssignableEmployee, AssignableEmployeePage, AssignClientTicketRequest, AssignTicketRequest, ChatMessage, ClientChatMessageOption, ClientChatMessageOptions, ClientChat,ClientChatMessage, ClientTicket, ClientTicketDetail, ClientTicketListResponse, ClientTicketMessage, ClientTicketMessagesPage, ClientTicketMessageAttachment, ClientTicketQueryParams, ClientTicketQueueQueryParams, Complaint, ComplaintStatus, AR_DATE_LOCALE, EmployeeComplaintDetail, EmployeeComplaintListItem, EmployeeComplaintListResponse, EmployeeComplaintQueryParams, Ticket, TicketActionResult, TicketDetail, TicketListResponse, ResolvedOutcome, TicketPropertyFilterItem, TicketQueryParams, TicketsOverviewItem, TicketsOverviewQueryParams, TicketsOverviewResponse, UpdateClientTicketStatusRequest, UpdateStatusRequest } from '../interfaces/complaint.model';
 import { ClientRatingByAgentItem, ClientRatingByAgentQueryParams, ClientRatingListResponse, ClientRatingQueryParams } from '../interfaces/ratings.model';
 import { PaginatedEmployeeResponse } from '../../../interfaces/department.model';
 import { PaginatedPropertyResponse } from '../../../interfaces/building-card.model';
@@ -62,6 +62,46 @@ export class ComplaintService {
   /** A complaint against an employee (ComplaintCreated notifications) — not a ticket. */
   getEmployeeComplaintById(id: string): Observable<EmployeeComplaintDetail> {
     return this.http.get<EmployeeComplaintDetail>(`${environment.apiBaseUrl}/api/complaints/${id}`);
+  }
+
+  /** Complaints filed by clients/hosts against employees (GET /api/complaints). The list's
+   * envelope isn't documented on this side, so a bare array or {data|items, totalCount, …}
+   * are both read. */
+  getEmployeeComplaints(params: EmployeeComplaintQueryParams = {}): Observable<EmployeeComplaintListResponse> {
+    const page = params.page ?? 1;
+    const pageSize = params.pageSize ?? 20;
+    let httpParams = new HttpParams().set('page', String(page)).set('pageSize', String(pageSize));
+    if (params.status)                httpParams = httpParams.set('status', params.status);
+    if (params.reasonCategory)        httpParams = httpParams.set('reasonCategory', params.reasonCategory);
+    if (params.complainantType)       httpParams = httpParams.set('complainantType', params.complainantType);
+    if (params.accusedEmployeeUserId) httpParams = httpParams.set('accusedEmployeeUserId', params.accusedEmployeeUserId);
+
+    return this.http
+      .get<unknown>(`${environment.apiBaseUrl}/api/complaints`, { params: httpParams })
+      .pipe(map(raw => {
+        const body = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
+        const list = Array.isArray(raw) ? raw
+          : Array.isArray(body['data']) ? body['data']
+          : Array.isArray(body['items']) ? body['items']
+          : [];
+        const num = (...keys: string[]) => {
+          for (const k of keys) {
+            const v = Number(body[k]);
+            if (body[k] !== undefined && body[k] !== null && Number.isFinite(v)) return v;
+          }
+          return null;
+        };
+        const totalCount = num('totalCount', 'total', 'count') ?? list.length;
+        return {
+          data: (list as EmployeeComplaintListItem[]).map(c => ({
+            ...c,
+            createdAt: c.createdAt ?? (c as { createdAtUtc?: string }).createdAtUtc ?? '',
+          })),
+          totalCount,
+          page: num('page', 'pageNumber', 'currentPage') ?? page,
+          totalPages: Math.max(1, num('totalPages', 'pageCount') ?? Math.ceil(totalCount / pageSize)),
+        };
+      }));
   }
 
   readonly closeDialogTrigger = signal(0);

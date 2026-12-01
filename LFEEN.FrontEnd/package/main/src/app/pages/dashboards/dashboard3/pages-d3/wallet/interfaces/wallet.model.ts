@@ -105,20 +105,6 @@ export interface WalletUpdateEntryInput {
 
 export const MANUAL_ENTRY_TYPE = 'AdminAdjustment';
 
-/**
- * Permission for the maker-checker queue. The backend name isn't confirmed yet, so any
- * of these (lowercased) grants it — trim the list once it is.
- */
-export const WALLET_APPROVE_PERMISSIONS: readonly string[] = [
-  'wallet.approve',
-  'wallet.approveadjustment',
-  'wallet.approveadjustments',
-];
-
-export function canApproveWalletAdjustments(permissions: readonly string[]): boolean {
-  return permissions.some(p => WALLET_APPROVE_PERMISSIONS.includes(p.toLowerCase()));
-}
-
 export const WALLET_MAX_ATTACHMENTS = 5;
 export const WALLET_MAX_FILE_BYTES = 10 * 1024 * 1024;
 export const WALLET_ALLOWED_EXTENSIONS: readonly string[] = ['.jpg', '.jpeg', '.png', '.webp', '.pdf'];

@@ -10,6 +10,7 @@ import { ComplaintTabsBarComponent } from './components/complaint-tabs-bar/compl
 import { ComplaintsTableComponent } from './components/complaints-table/complaints-table.component';
 import { ComplaintChatComponent } from './components/complaint-chat/complaint-chat.component';
 import { ClientRatingsComponent } from './components/client-ratings/client-ratings.component';
+import { EmployeeComplaintsComponent } from './components/employee-complaints/employee-complaints.component';
 import { TabsFilterComponent, BuildFilterOption } from '../all-builds/tabs-filter/tabs-filter.component';
 import { ComplaintService } from './services/complaint.service';
 import { PermissionService } from '../../services/permission.service';
@@ -29,6 +30,7 @@ import { DashboardEmptyComponent } from 'src/app/components/dashboard3/dashboard
     ComplaintsTableComponent,
     ComplaintChatComponent,
     ClientRatingsComponent,
+    EmployeeComplaintsComponent,
     TabsFilterComponent,
     DashboardEmptyComponent,
   ],
@@ -247,9 +249,12 @@ export class ComplaintManagementComponent implements OnDestroy {
   resolvedSearch      = signal('');
   resolvedType        = signal<'Client' | 'Merchant' | null>(null);
 
+  employeeComplaintsTotal = signal<number | null>(null);
+  employeeComplaintsPage  = signal(1);
+
   constructor() {
     const tab = this.route.snapshot.queryParamMap.get('tab') as ComplaintTab | null;
-    if (tab === 'customers' || tab === 'hosts' || tab === 'resolved' || tab === 'ratings') {
+    if (tab === 'customers' || tab === 'hosts' || tab === 'resolved' || tab === 'ratings' || tab === 'employees') {
       this.activeTab.set(tab);
     }
     // BUG-2602: restore the list page from the URL so coming back from a ticket's detail
@@ -297,6 +302,7 @@ export class ComplaintManagementComponent implements OnDestroy {
       case 'customers': return this.customerPage();
       case 'hosts':     return this.hostPage();
       case 'resolved':  return this.resolvedPage();
+      case 'employees': return this.employeeComplaintsPage();
       default:          return 1;
     }
   }
@@ -305,6 +311,12 @@ export class ComplaintManagementComponent implements OnDestroy {
     if (tab === 'customers') this.customerPage.set(page);
     else if (tab === 'hosts') this.hostPage.set(page);
     else if (tab === 'resolved') this.resolvedPage.set(page);
+    else if (tab === 'employees') this.employeeComplaintsPage.set(page);
+  }
+
+  /** The employee-complaints tab loads its own list; this keeps its page in ?page=. */
+  onEmployeeComplaintsPageChange(page: number): void {
+    this.goToPage('employees', page);
   }
 
   /** Mirrors the list page into `?page=` (dropped on page 1) without adding a history entry.
@@ -426,8 +438,8 @@ export class ComplaintManagementComponent implements OnDestroy {
   });
 
   private loadTabData(tab: ComplaintTab): void {
-    // The ratings tab is a self-contained component that loads its own data.
-    if (tab === 'ratings') {
+    // The ratings and employee-complaints tabs are self-contained and load their own data.
+    if (tab === 'ratings' || tab === 'employees') {
       this.loading.set(false);
       return;
     }

@@ -399,8 +399,10 @@ $graphite: linear-gradient(135deg, #5a5853 0%, #34332f 45%, #1a1a19 100%);
 
   &.is-expired {
     background: var(--d3-ink-25);
-    > :not(.sm-line__price) { opacity: 0.55; }
-    .sm-line__price b { color: var(--d3-ink-400); text-decoration: line-through; }
+    // Fade only the ring; the text keeps readable inks (opacity and ink-400 fell under 3:1 in the dark theme).
+    .sm-ring { opacity: 0.55; }
+    .sm-line__text b { color: var(--d3-ink-600); }
+    .sm-line__price b { color: var(--d3-ink-500); text-decoration: line-through; }
   }
 }
 

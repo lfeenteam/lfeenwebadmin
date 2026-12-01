@@ -674,10 +674,13 @@ export class BuildReviewComponent implements OnInit, OnDestroy {
           ACCOUNT_NOT_APPROVED: 'd3.buildReview.finalDecision.errors.accountNotApproved',
           SECTIONS_NOT_ALL_APPROVED: 'd3.buildReview.finalDecision.errors.sectionsNotApproved',
           ALREADY_REJECTED: 'd3.buildReview.finalDecision.errors.alreadyRejected',
-          LISTING_BANNED: 'd3.listingBan.errors.listingBanned'
+          LISTING_BANNED: 'd3.listingBan.errors.listingBanned',
+          // BUG-1288: a final decision no longer lifts a ban — the admin has to unban first.
+          IsBanned: 'd3.listingBan.errors.propertyBannedFinalDecision'
         };
-        // Banned elsewhere while this page was open: reload so the page locks itself.
-        if (errorCode === 'LISTING_BANNED') this.loadProperty();
+        // Banned elsewhere while this page was open: reload so the page locks itself
+        // and shows the Unban action.
+        if (errorCode === 'LISTING_BANNED' || errorCode === 'IsBanned') this.loadProperty();
         this.toastr.error(this.translate.instant(keyByCode[errorCode] ?? 'd3.toast.errorOp'));
       }
     });

@@ -3,14 +3,15 @@
     <div class="dialog-heading">
       <span class="heading-icon"><i-tabler name="adjustments-horizontal"></i-tabler></span>
       <div>
-        <h2 class="dialog-title">{{ 'd3.allUnits.autoApproval.title' | translate }}</h2>
+        <h2 id="aa-dialog-title" class="dialog-title">{{ 'd3.allUnits.autoApproval.title' | translate }}</h2>
         <span class="updated-at">
           {{ 'd3.allUnits.autoApproval.updatedAt' | translate }}: {{ updatedAtLabel }}
         </span>
       </div>
     </div>
-    <button type="button" class="close-btn" [disabled]="submitting" (click)="close()">
-      <i-tabler name="x"></i-tabler>
+    <button type="button" class="close-btn" [disabled]="submitting" (click)="close()"
+      [attr.aria-label]="'common.close' | translate" [attr.title]="'common.close' | translate">
+      <i-tabler name="x" aria-hidden="true"></i-tabler>
     </button>
   </div>
 

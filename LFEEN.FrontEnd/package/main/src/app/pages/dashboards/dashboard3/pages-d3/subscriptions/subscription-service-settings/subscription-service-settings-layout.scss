@@ -509,8 +509,14 @@ $graphite: linear-gradient(135deg, #5a5853 0%, #34332f 45%, #1a1a19 100%);
 }
 
 @media (max-width: 760px) {
-  .ssx-state { display: flex; width: 100%; }
-  .ssx-state button { flex: 1; justify-content: center; padding: 0 8px; }
+  // Wraps instead of overflowing: nowrap labels can't shrink, and the hero's overflow:hidden clipped the last option.
+  .ssx-state { display: flex; flex-wrap: wrap; width: 100%; }
+  .ssx-state button { flex: 1 1 auto; justify-content: center; padding: 0 10px; }
+}
+
+@media (max-width: 480px) {
+  .ssx-state { flex-direction: column; }
+  .ssx-state button { width: 100%; justify-content: flex-start; }
 }
 
 @media (prefers-reduced-motion: reduce) {

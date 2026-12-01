@@ -844,6 +844,7 @@ export class SubscriptionServiceSettingsComponent implements OnInit, HasUnsavedC
     this.dialog.open(ServiceFormDialogComponent, {
       width: '1000px',
       maxWidth: '95vw',
+      ariaLabelledBy: 'service-form-title',
       data: { mode: 'edit', item } as ServiceFormDialogData,
     }).afterClosed().subscribe(saved => {
       if (!saved) return;

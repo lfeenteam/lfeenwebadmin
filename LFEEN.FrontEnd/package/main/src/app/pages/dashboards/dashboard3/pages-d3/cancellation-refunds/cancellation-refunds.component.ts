@@ -214,6 +214,7 @@ export class CancellationRefundsComponent implements OnInit {
         CancellationResolveDialogComponent, {
           width: '480px',
           maxWidth: '95vw',
+          ariaLabelledBy: 'cancellation-resolve-title',
           // The dialog owns the request; a stray backdrop click mustn't hide one in flight.
           disableClose: true,
           data: { row, currencyLabel: this.currencyLabel(row) },

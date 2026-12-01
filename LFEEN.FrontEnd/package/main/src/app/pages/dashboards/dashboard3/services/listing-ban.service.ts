@@ -7,6 +7,7 @@ import {
   ListingBanRefund,
   ListingBanResult,
   ListingKind,
+  MarkBanRefundResolvedRequest,
   RefundListResponse,
   RefundStatus,
 } from '../interfaces/listing-ban.model';
@@ -56,8 +57,9 @@ export class ListingBanService {
     return this.http.post<ListingBanRefund>(`${this.refundsUrl}/${id}/retry`, {});
   }
 
-  // ManualReview only — after it was settled outside the system (e.g. the gateway dashboard).
-  markRefundResolved(id: number, note: string | null): Observable<ListingBanRefund> {
-    return this.http.post<ListingBanRefund>(`${this.refundsUrl}/${id}/mark-resolved`, note ? { note } : {});
+  // ManualReview only — after it was refunded through the gateway dashboard, or settled
+  // without a refund (BUG-1481: a bare note no longer closes it).
+  markRefundResolved(id: number, body: MarkBanRefundResolvedRequest): Observable<ListingBanRefund> {
+    return this.http.post<ListingBanRefund>(`${this.refundsUrl}/${id}/mark-resolved`, body);
   }
 }

@@ -64,6 +64,22 @@ const PLAIN_NUMBER = /^-?\d+(\.\d+)?$/;
 // Keys whose values are SAR amounts.
 const MONEY_DETAIL_KEYS = new Set(['Price', 'Setup', 'SetupFee', 'Discount', 'Total', 'Subtotal', 'Tax', 'Amount']);
 
+/**
+ * Whole English sentences the backend still writes into `details` instead of an `actionKey`
+ * (BUG-2406). Each maps to the same sentence id the structured field will use, so the
+ * wording lives in the translation files either way. Unknown sentences are shown as sent.
+ */
+const DETAIL_SENTENCES: { pattern: RegExp; key: string; params?: (m: RegExpExecArray) => Record<string, string> }[] = [
+  { pattern: /^Free service applied instantly\.?$/i, key: 'FreeServiceAppliedInstantly' },
+  { pattern: /^Paid from merchant wallet; instant service activated\.?$/i, key: 'PaidFromWalletInstantActivated' },
+  { pattern: /^Paid instant service activated on payment\.?$/i, key: 'PaidInstantActivatedOnPayment' },
+  {
+    pattern: /^PeriodOption '(.+)' \(Id=\d+\) deactivated\.?$/i,
+    key: 'PeriodOptionDeactivated',
+    params: m => ({ name: m[1].trim() }),
+  },
+];
+
 const PAGE_SIZE = 20;
 
 /** Platform-level changes (catalog / pricing edits) carry no merchant. */
@@ -198,8 +214,31 @@ export class SubscriptionLogComponent implements OnInit {
       actorKind: (e.actorType ?? '').toLowerCase(),
       date: formatApiDateLocal(e.createdAt, this.currentLang) ?? '-',
       time: parseApiUtc(e.createdAt)?.toLocaleTimeString(appLocale(this.currentLang), { hour: 'numeric', minute: '2-digit' }) ?? '',
-      ...this.parseDetails(e.details),
+      ...this.rowDetails(e),
     };
+  }
+
+  // A structured sentence id wins; otherwise fall back to parsing the free-text `details`.
+  private rowDetails(e: SubscriptionAuditLog): Pick<LogRow, 'detailPairs' | 'detailsMore' | 'detailsTooltip' | 'detailsText'> {
+    const sentence = e.actionKey ? this.sentence(e.actionKey, e.params ?? {}) : null;
+    if (sentence) return { detailPairs: [], detailsMore: 0, detailsTooltip: '', detailsText: sentence };
+    return this.parseDetails(e.details);
+  }
+
+  /** The translated sentence for an id, or null when the id has no translation. */
+  private sentence(id: string, params: Record<string, unknown>): string | null {
+    const key = `d3.subscriptionLog.detailSentences.${id}`;
+    const translated = this.translate.instant(key, params);
+    return translated === key ? null : translated;
+  }
+
+  /** Translates a known English sentence from `details`; null when it isn't one of them. */
+  private knownSentence(text: string): string | null {
+    for (const rule of DETAIL_SENTENCES) {
+      const m = rule.pattern.exec(text);
+      if (m) return this.sentence(rule.key, rule.params?.(m) ?? {});
+    }
+    return null;
   }
 
   // Splits "Price=100, Setup=0" into labelled pairs. Anything that isn't entirely made of
@@ -208,6 +247,9 @@ export class SubscriptionLogComponent implements OnInit {
     const empty = { detailPairs: [], detailsMore: 0, detailsTooltip: '' };
     const text = raw?.trim() ?? '';
     if (!text) return { ...empty, detailsText: '—' };
+
+    const sentence = this.knownSentence(text);
+    if (sentence) return { ...empty, detailsText: sentence };
 
     const matches = text.split(',').map(part => DETAIL_PAIR.exec(part));
     if (matches.some(m => !m)) return { ...empty, detailsText: text };
@@ -266,10 +308,16 @@ export class SubscriptionLogComponent implements OnInit {
   }
 
   // Known keys/values get a translation; anything else is shown exactly as the backend sent it.
+  // The backend isn't consistent about case ("True"/"true", "Standard"/"standard"), so a
+  // miss is retried with a leading capital.
   private detailLabel(group: 'detailKeys' | 'detailValues', raw: string): string {
-    const key = `d3.subscriptionLog.${group}.${raw}`;
-    const translated = this.translate.instant(key);
-    return translated === key ? raw : translated;
+    const capitalized = raw.charAt(0).toUpperCase() + raw.slice(1);
+    for (const candidate of capitalized === raw ? [raw] : [raw, capitalized]) {
+      const key = `d3.subscriptionLog.${group}.${candidate}`;
+      const translated = this.translate.instant(key);
+      if (translated !== key) return translated;
+    }
+    return raw;
   }
 
   // action/actorType have no label fields — every documented value has a translation, and

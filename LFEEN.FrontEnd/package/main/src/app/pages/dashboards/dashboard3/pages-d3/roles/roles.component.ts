@@ -250,6 +250,7 @@ export class RolesComponent implements OnInit, OnDestroy {
       maxWidth: '600px',
       maxHeight: '100vh',
       panelClass: 'role-dialog-panel',
+      ariaLabelledBy: 'add-role-dialog-title',
       data: { departmentId: role.departmentId, role: role.raw, deptName: role.departmentName }
     });
     ref.afterClosed().subscribe(result => {

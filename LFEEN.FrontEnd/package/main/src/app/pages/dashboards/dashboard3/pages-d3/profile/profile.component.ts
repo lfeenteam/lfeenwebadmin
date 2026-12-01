@@ -127,6 +127,8 @@ export class ProfileComponent implements OnInit {
     this.dialog.open(ChangePasswordDialogComponent, {
       width: '420px',
       panelClass: 'change-password-dialog-panel',
+      ariaLabelledBy: 'cp-title',
+      ariaDescribedBy: 'cp-subtitle',
       direction: this.currentDir
     });
   }

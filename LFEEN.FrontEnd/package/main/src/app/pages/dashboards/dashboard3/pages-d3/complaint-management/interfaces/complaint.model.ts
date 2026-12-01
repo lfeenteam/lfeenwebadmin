@@ -9,7 +9,7 @@ export function isUnengagedStatus(status: ComplaintStatus): boolean {
 
 /** Arabic locale for the complaint screens — the admin-wide one (Gregorian, Latin digits). */
 export const AR_DATE_LOCALE = AR_LOCALE;
-export type ComplaintTab    = 'customers' | 'hosts' | 'resolved' | 'ratings';
+export type ComplaintTab    = 'customers' | 'hosts' | 'resolved' | 'ratings' | 'employees';
 
 export interface Ticket {
   externalId: string;
@@ -642,3 +642,46 @@ export interface EmployeeComplaintDetail {
   /** Offset-aware ISO-8601. */
   createdAt: string;
 }
+
+/** A row of GET /api/complaints — same fields as the detail (the list may omit some). */
+export type EmployeeComplaintListItem = EmployeeComplaintDetail;
+
+export interface EmployeeComplaintListResponse {
+  data: EmployeeComplaintListItem[];
+  totalCount: number;
+  page: number;
+  totalPages: number;
+}
+
+export interface EmployeeComplaintQueryParams {
+  page?: number;
+  pageSize?: number;
+  status?: string;
+  reasonCategory?: string;
+  complainantType?: string;
+  accusedEmployeeUserId?: string;
+}
+
+export const EMPLOYEE_COMPLAINTS_PAGE_SIZE = 20;
+
+/** The reasons a client or host picks when filing (EQAMATIK EmployeeComplaintReasonCategory). */
+export const EMPLOYEE_COMPLAINT_REASONS = ['NoService', 'InappropriateManner', 'Dissatisfaction', 'Other'] as const;
+
+/** The reason enum's numbers, for when the API sends the value instead of the name. */
+const EMPLOYEE_COMPLAINT_REASON_BY_NUMBER: Record<string, string> = {
+  '1': 'NoService', '2': 'InappropriateManner', '3': 'Dissatisfaction', '4': 'Other',
+};
+
+/** Reason as its enum name — accepts the name, its number, or the client app's old "Behavior". */
+export function normalizeComplaintReason(value: string | number | null | undefined): string {
+  const v = String(value ?? '').trim();
+  if (!v) return '';
+  if (EMPLOYEE_COMPLAINT_REASON_BY_NUMBER[v]) return EMPLOYEE_COMPLAINT_REASON_BY_NUMBER[v];
+  const lower = v.toLowerCase();
+  if (lower === 'behavior' || lower === 'behaviour') return 'InappropriateManner';
+  return EMPLOYEE_COMPLAINT_REASONS.find(r => r.toLowerCase() === lower) ?? v;
+}
+
+export const EMPLOYEE_COMPLAINT_STATUSES = ['New', 'UnderInvestigation', 'InProgress', 'Resolved', 'Closed', 'Rejected'] as const;
+
+export const EMPLOYEE_COMPLAINANT_TYPES = ['Client', 'MerchantHost'] as const;

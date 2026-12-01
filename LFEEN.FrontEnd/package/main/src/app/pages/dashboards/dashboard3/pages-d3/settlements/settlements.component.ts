@@ -455,14 +455,14 @@ export class SettlementsComponent implements OnInit {
     return `${format(date, 'd MMMM', { locale })} ${time}`;
   }
 
-  onView(row: SettlementRow): void {
+  onView(row: SettlementRow, trigger?: HTMLElement): void {
     if (this.viewingId) return;
     this.viewingId = row.id;
 
     this.service.get(row.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: detail => {
         this.viewingId = null;
-        this.openDetailDialog(detail);
+        this.openDetailDialog(detail, trigger);
       },
       error: err => {
         this.viewingId = null;
@@ -471,7 +471,7 @@ export class SettlementsComponent implements OnInit {
     });
   }
 
-  private openDetailDialog(detail: SettlementDetail): void {
+  private openDetailDialog(detail: SettlementDetail, trigger?: HTMLElement): void {
     const iban = detail.bank?.iban?.trim() || '';
     const meta = STATUS_META[detail.status];
     const isExecuted = detail.status === 'Completed' || detail.status === 'PartiallyCompleted';
@@ -487,6 +487,7 @@ export class SettlementsComponent implements OnInit {
       maxWidth: '92vw',
       maxHeight: '92vh',
       panelClass: 'settlement-detail-panel',
+      ariaLabelledBy: 'settlement-detail-title',
       data: {
         id: detail.id,
         accountId: detail.accountId,
@@ -542,22 +543,27 @@ export class SettlementsComponent implements OnInit {
     // Any result means the payout changed on the server (or turned out stale) —
     // reload so statuses and the leftover Pending payout of a partial transfer show up.
     dialogRef.afterClosed().subscribe((result?: SettlementDialogResult) => {
+      // MatDialog restores focus to whatever was focused when it opened; if that was <body>
+      // (opened by a row click, or reopened after a recalculation) put it back on the row's eye button.
+      if (trigger?.isConnected && (!document.activeElement || document.activeElement === document.body)) {
+        trigger.focus();
+      }
       if (!result) return;
       this.load();
       this.refreshDebtsCount();
       // Recalculated from inside the dialog: reopen it on the new totals so execute can go ahead.
-      if (result.decision === 'recalculated') this.reopen(detail.id);
+      if (result.decision === 'recalculated') this.reopen(detail.id, trigger);
     });
   }
 
-  private reopen(id: string): void {
+  private reopen(id: string, trigger?: HTMLElement): void {
     this.viewingId = id;
     this.service.get(id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: detail => {
         this.viewingId = null;
         this.recalcStates.delete(detail.id);
         this.recalcStates.delete(detail.payoutReference);
-        this.openDetailDialog(detail);
+        this.openDetailDialog(detail, trigger);
       },
       error: err => {
         this.viewingId = null;

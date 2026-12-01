@@ -35,7 +35,7 @@
                 (click)="setTab(i)">
           <span class="d3-seg-icon"><app-d3-icon [name]="tab.icon"></app-d3-icon></span>
           <span class="d3-seg-text">
-            <span class="d3-seg-label">{{ tab.label | translate }}</span>
+            <span class="d3-seg-label" d3TruncateTitle>{{ tab.label | translate }}</span>
             @if (totalFor(tab.key) !== null) {
               <span class="d3-seg-total" dir="ltr"
                     [d3CountUp]="totalFor(tab.key)" [d3CountUpFormat]="formatTotal"></span>

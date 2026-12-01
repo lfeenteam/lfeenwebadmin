@@ -2,7 +2,7 @@
   <div class="ezr-head">
     <span class="ezr-badge"><i-tabler name="receipt-refund" class="icon-18"></i-tabler></span>
     <div class="ezr-head__text">
-      <h2>{{ 'd3.esim.refund.title' | translate }}</h2>
+      <h2 id="esim-refund-title">{{ 'd3.esim.refund.title' | translate }}</h2>
       <p>{{ data.packageName }}</p>
     </div>
     <button type="button" class="ezr-ico" [disabled]="submitting" (click)="close()" [attr.aria-label]="'d3.esim.detail.close' | translate">

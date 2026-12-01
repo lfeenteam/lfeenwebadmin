@@ -6,7 +6,7 @@ import { Observable, Subject, catchError, combineLatest, map, of, startWith, swi
 import { TablerIconsModule } from 'angular-tabler-icons';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { ComplaintService } from '../../services/complaint.service';
-import { AR_DATE_LOCALE, EmployeeComplaintDetail } from '../../interfaces/complaint.model';
+import { AR_DATE_LOCALE, EmployeeComplaintDetail, normalizeComplaintReason } from '../../interfaces/complaint.model';
 import { DashboardEmptyComponent } from '../../../../../../../components/dashboard3/dashboard-empty/dashboard-empty.component';
 import { TextDirPipe } from '../../../../../../../pipes/text-dir.pipe';
 
@@ -77,7 +77,14 @@ export class EmployeeComplaintDetailComponent implements OnInit {
   }
 
   backToList(): void {
-    this.router.navigate(['../../'], { relativeTo: this.route });
+    // Back to the complaints-against-employees tab (and its page) when opened from it.
+    const q = this.route.snapshot.queryParamMap;
+    const tab = q.get('tab') ?? 'employees';
+    const page = q.get('page');
+    this.router.navigate(['../../'], {
+      relativeTo: this.route,
+      queryParams: { tab, ...(page ? { page } : {}) },
+    });
   }
 
   get currentDir(): 'rtl' | 'ltr' {
@@ -109,7 +116,8 @@ export class EmployeeComplaintDetailComponent implements OnInit {
    * "unspecified reason" label; other unknown values are shown as the API sent them.
    */
   enumLabel(group: 'status' | 'complainantType' | 'reason' | 'priority', value: string | null | undefined): string {
-    const v = value?.trim();
+    // The reason can come as its number or the client app's old "Behavior" name.
+    const v = group === 'reason' ? normalizeComplaintReason(value) : value?.trim();
     if (!v) return '-';
     const key = `d3.complaints.employeeDetail.${group}.${v}`;
     const label = this.translate.instant(key);

@@ -517,6 +517,7 @@ export class EsimComponent implements OnInit {
       .open<EsimRefundDialogComponent, EsimRefundDialogData, EsimRefundResult | undefined>(EsimRefundDialogComponent, {
         width: '560px',
         maxWidth: '95vw',
+        ariaLabelledBy: 'esim-refund-title',
         // The dialog owns the request; a stray backdrop click mustn't hide an in-flight refund.
         disableClose: true,
         data: {

@@ -16,8 +16,8 @@ import { getVisiblePages, formatLocalizedNumber } from 'src/app/utils/pagination
 import { ListingBanService } from '../../services/listing-ban.service';
 import { transportErrorMessage } from '../../utils/transport-error.util';
 import { LoginService } from '../../services/login/login.service';
-import { ListingBanRefund, RefundStatus } from '../../interfaces/listing-ban.model';
-import { RefundResolveDialogComponent, RefundResolveDialogData } from './refund-resolve-dialog/refund-resolve-dialog.component';
+import { ListingBanRefund, NO_REFUND_REASON_OPTIONS, RefundStatus } from '../../interfaces/listing-ban.model';
+import { RefundResolveDialogComponent, RefundResolveDialogData, RefundResolveResult } from './refund-resolve-dialog/refund-resolve-dialog.component';
 import { RefundRetryDialogComponent, RefundRetryDialogData } from './refund-retry-dialog/refund-retry-dialog.component';
 import { appLocale } from 'src/app/utils/locale-format.util';
 import { AppPluralPipe } from 'src/app/pipes/app-plural.pipe';
@@ -357,32 +357,53 @@ export class BanRefundsComponent implements OnInit {
     });
   }
 
+  /**
+   * BUG-1481: the dialog collects how the case was closed (gateway refund or no refund) and sends
+   * the request itself, so a rejected amount or note is fixed in place. The row stays locked meanwhile.
+   */
   resolve(row: ListingBanRefund): void {
     if (this.busyIds.has(row.id)) return;
+    this.busyIds.add(row.id);
+    const currencyLabel = this.isSar(row) ? this.translate.instant('d3.banRefunds.currencySar') : (row.currencyCode ?? '');
     this.dialog
-      .open<RefundResolveDialogComponent, RefundResolveDialogData, string | null | undefined>(RefundResolveDialogComponent, {
+      .open<RefundResolveDialogComponent, RefundResolveDialogData, RefundResolveResult | undefined>(RefundResolveDialogComponent, {
         width: '480px',
         maxWidth: '95vw',
         panelClass: 'refund-resolve-dialog-panel',
-        data: { bookingNumber: row.bookingNumber, amount: this.fmtAmount(row) },
+        data: { row, currencyLabel },
       })
       .afterClosed()
-      .subscribe(note => {
-        // undefined = dismissed; null or text = confirmed (the note is optional).
-        if (note === undefined) return;
-        this.busyIds.add(row.id);
-        this.banService.markRefundResolved(row.id, note).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-          next: () => {
-            this.busyIds.delete(row.id);
-            this.toastr.success(this.translate.instant('d3.banRefunds.toast.resolved'));
-            this.refreshAll();
-          },
-          error: err => {
-            this.busyIds.delete(row.id);
-            this.handleError(err);
-          },
-        });
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(result => {
+        this.busyIds.delete(row.id);
+        if (!result) return;
+        if (result.kind === 'stale') {
+          this.toastr.error(result.message);
+          this.load();
+          return;
+        }
+        this.toastr.success(this.translate.instant('d3.banRefunds.toast.resolved'));
+        this.refreshAll();
       });
+  }
+
+  // ── How a Resolved refund was closed (BUG-1481) ─────────────────────────
+
+  /** Rows from before BUG-1481 carry none of the fields — nothing extra to show for them. */
+  hasResolutionMethod(row: ListingBanRefund): boolean {
+    return row.resolvedWithoutRefund !== undefined && row.resolvedWithoutRefund !== null;
+  }
+
+  resolutionMethodKey(row: ListingBanRefund): string {
+    return row.resolvedWithoutRefund ? 'd3.banRefunds.resolution.withoutRefund' : 'd3.banRefunds.resolution.viaGateway';
+  }
+
+  /** "WalletCredit" → its label; an unknown name is shown as sent. */
+  noRefundReasonLabel(row: ListingBanRefund): string | null {
+    const name = row.noRefundReasonCategory;
+    if (!name) return null;
+    const opt = NO_REFUND_REASON_OPTIONS.find(o => o.name === name);
+    return opt ? this.translate.instant(opt.labelKey) : String(name);
   }
 
   /** Check back once the background attempt has had time to run; one pending refresh covers every retry. */

@@ -251,6 +251,7 @@ export class AllUnitsComponent implements AfterViewInit, OnDestroy {
       width: '720px',
       maxWidth: '95vw',
       autoFocus: 'dialog',
+      ariaLabelledBy: 'aa-dialog-title',
     });
   }
 

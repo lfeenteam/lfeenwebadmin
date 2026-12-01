@@ -209,6 +209,7 @@ export class SubscriptionDiscountCodesComponent implements OnInit {
       width: '520px',
       maxWidth: '94vw',
       panelClass: 'create-discount-code-panel',
+      ariaLabelledBy: 'dc-create-title',
       data: { services: this.catalog, periodOptions: this.periodOptions } as CreateDiscountCodeDialogData,
     });
     ref.afterClosed().subscribe((created?: SubscriptionDiscountCode) => {

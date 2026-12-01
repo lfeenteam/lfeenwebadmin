@@ -371,7 +371,8 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
   cursor: pointer;
   transition: border-color 0.25s ease, background-color 0.25s ease;
 
-  &:disabled { opacity: 0.5; cursor: not-allowed; }
+  &:disabled,
+  &[aria-disabled='true'] { opacity: 0.5; cursor: not-allowed; }
   &:focus-visible { outline: 2px solid var(--d3-ink-900); outline-offset: 2px; }
 }
 
@@ -381,7 +382,7 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
   background: var(--d3-ink-0);
   color: var(--d3-ink-700);
 
-  &:hover:not(:disabled) { border-color: var(--d3-ink-300); }
+  &:hover:not(:disabled):not([aria-disabled='true']) { border-color: var(--d3-ink-300); }
 }
 
 .sl-mini {

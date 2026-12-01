@@ -175,6 +175,23 @@
                       @if (row.status === 'Resolved') {
                         <div class="b2-box">
                           <h4><i-tabler name="user-check" class="icon-14"></i-tabler>{{ 'd3.banRefunds.resolvedBy' | translate: { name: row.resolvedByAdminName || '—' } }}</h4>
+                          <!-- BUG-1481: how the case was closed, not just that it was closed. -->
+                          @if (hasResolutionMethod(row)) {
+                            <div class="b2-resolution">
+                              <span class="b2-res-chip" [class.is-norefund]="row.resolvedWithoutRefund">
+                                <i-tabler [name]="row.resolvedWithoutRefund ? 'receipt-off' : 'credit-card'" class="icon-14"></i-tabler>
+                                {{ resolutionMethodKey(row) | translate }}
+                              </span>
+                              @if (row.resolvedWithoutRefund && noRefundReasonLabel(row); as reason) {
+                                <span class="b2-res-chip">{{ reason }}</span>
+                              }
+                              @if (row.noRefundAttachmentUrl) {
+                                <a class="b2-res-link" [href]="row.noRefundAttachmentUrl" target="_blank" rel="noopener noreferrer">
+                                  <i-tabler name="paperclip" class="icon-14"></i-tabler>{{ 'd3.banRefunds.resolution.attachment' | translate }}
+                                </a>
+                              }
+                            </div>
+                          }
                           <p class="b2-text">{{ row.resolutionNote || ('d3.banRefunds.layout.noNote' | translate) }}</p>
                         </div>
                       } @else if (failureLabel(row) || row.lastError?.trim()) {

@@ -387,8 +387,10 @@
         "subtitle": "حالة قراءة تقاويم iCal لكل منصة. لا يوجد تحديث لحظي — اضغط تحديث.",
         "emptyTitle": "لا توجد تقاويم مربوطة",
         "emptyDesc": "تظهر المنصات هنا بعد أن يربط المضيفون تقاويمهم.",
-        "failingShare": "نسبة الفشل من التقاويم اللي بتتقرا",
-        "platformAlert": "نص التقاويم أو أكثر بيفشل — المشكلة غالباً عند المنصة نفسها، مش عند المضيفين.",
+        "failingShare": "نسبة الفشل بين التقاويم التي تُقرأ",
+        "failingLabel": "نسبة الفشل",
+        "noData": "لا توجد تقاويم تُقرأ لهذه المنصة",
+        "platformAlert": "نصف التقاويم أو أكثر يفشل — والمشكلة غالباً لدى المنصة نفسها لا لدى المضيفين.",
         "total": "الكل",
         "healthy": "سليم",
         "failing": "فاشل",
@@ -1698,10 +1700,49 @@
       },
       "resolveDialog": {
         "title": "تأكيد المعالجة اليدوية",
-        "desc": "استخدم هذا بعد رد مبلغ {{amount}} للحجز {{booking}} خارج النظام (مثلًا من لوحة بوابة الدفع). لن يحاول النظام استرداده مرة أخرى.",
+        "desc": "المبلغ المستحق للحجز {{booking}}: {{amount}}. حدّد طريقة إغلاق الحالة، ولن يحاول النظام استرداده مرة أخرى.",
+        "modeLabel": "طريقة الإغلاق",
+        "modeGateway": "تم الاسترداد عبر بوابة الدفع",
+        "modeNoRefund": "تمت التسوية دون استرداد",
+        "amountLabel": "المبلغ المسترد",
+        "walletAmountLabel": "المبلغ المضاف إلى محفظة الضيف",
+        "walletAmountHint": "يُضاف هذا المبلغ إلى محفظة نقاط الضيف.",
+        "referenceLabel": "الرقم المرجعي للعملية (اختياري)",
+        "referencePlaceholder": "من لوحة بوابة الدفع",
+        "reasonLabel": "سبب التسوية دون استرداد",
+        "reasonPlaceholder": "اختر السبب",
+        "reasons": {
+          "rebooked": "إعادة الحجز",
+          "walletCredit": "رصيد في المحفظة",
+          "guestWaived": "تنازل الضيف",
+          "other": "أخرى"
+        },
         "noteLabel": "ملاحظة (اختياري)",
         "notePlaceholder": "مثلًا: تم الاسترداد يدويًا من لوحة البوابة",
-        "confirmBtn": "تأكيد"
+        "justificationLabel": "المبرر",
+        "justificationPlaceholder": "اشرح كيف سُوّيت الحالة مع الضيف",
+        "justificationHint": "{{min}} حرفًا على الأقل، ويظهر في سجل العمليات.",
+        "attachmentLabel": "رابط المرفق (اختياري)",
+        "attachmentHint": "رابط ملف مرفوع مسبقًا، مثل لقطة شاشة لموافقة الضيف.",
+        "confirmBtn": "تأكيد",
+        "submitting": "جارٍ الحفظ…",
+        "errors": {
+          "amountRequired": "المبلغ مطلوب",
+          "amountPositive": "يجب أن يكون المبلغ أكبر من صفر",
+          "amountAbove": "لا يمكن أن يتجاوز المبلغ المستحق {{amount}} {{currency}}",
+          "reasonRequired": "يُرجى اختيار سبب التسوية",
+          "noteTooShort": "يجب ألا يقل المبرر عن {{min}} حرفًا",
+          "walletAmountRequired": "يُرجى إدخال مبلغ الرصيد المضاف إلى المحفظة",
+          "noClientForWallet": "لا يرتبط هذا الحجز بحساب ضيف، لذا لا يمكن إضافة رصيد إلى المحفظة. اختر سببًا آخر.",
+          "recordFailed": "المبلغ يتجاوز المتبقي المستحق على هذا الحجز",
+          "attachmentInvalid": "يجب أن يبدأ الرابط بـ http:// أو https://",
+          "uncertain": "انقطع الاتصال قبل وصول الرد، وقد تكون الحالة أُغلقت. حدّث القائمة قبل إعادة المحاولة."
+        }
+      },
+      "resolution": {
+        "viaGateway": "استرداد عبر البوابة",
+        "withoutRefund": "تسوية دون استرداد",
+        "attachment": "المرفق"
       },
       "retryDialog": {
         "title": "تأكيد إعادة المحاولة",
@@ -2362,6 +2403,8 @@
         "parentPropertyBanned": "يجب إلغاء حظر المبنى أولًا",
         "bannedByProperty": "عدّل السبب من المبنى",
         "listingBanned": "هذا العنصر محظور ولا يمكن تعديله",
+        "unitBannedFinalDecision": "هذه الوحدة محظورة؛ يُرجى إلغاء حظرها أولًا ثم اتخاذ القرار النهائي",
+        "propertyBannedFinalDecision": "هذا المبنى محظور؛ يُرجى إلغاء حظره أولًا ثم اتخاذ القرار النهائي",
         "targetUnitBanned": "لا يمكن النقل إلى هذه الوحدة لأنها محظورة أو مبناها محظور",
         "reasonRequired": "سبب الحظر مطلوب",
         "notFound": "العنصر غير موجود",
@@ -3640,7 +3683,8 @@
         "customers": "دعم العملاء",
         "hosts": "دعم المضيفين",
         "resolved": "تم الحل",
-        "ratings": "التقييمات"
+        "ratings": "التقييمات",
+        "employees": "شكاوى على الموظفين"
       },
       "ratings": {
         "views": {
@@ -3933,8 +3977,35 @@
         "reason": {
           "NoService": "عدم تقديم الخدمة",
           "InappropriateManner": "أسلوب غير لائق",
+          "Dissatisfaction": "عدم الرضا عن الخدمة",
           "Other": "أخرى",
           "Unknown": "سبب غير محدد"
+        }
+      },
+      "employeeList": {
+        "title": "الشكاوى على الموظفين",
+        "subtitle": "الشكاوى التي قدّمها العملاء والمضيفون على موظف لفين الذي تولّى طلب الدعم الخاص بهم.",
+        "filters": {
+          "allStatuses": "كل الحالات",
+          "allReasons": "كل الأسباب",
+          "allComplainants": "العملاء والمضيفون"
+        },
+        "table": {
+          "status": "الحالة",
+          "view": "عرض الشكوى",
+          "total": { "zero": "لا توجد شكاوى", "one": "شكوى واحدة", "two": "شكويان", "few": "{{count}} شكاوى", "many": "{{count}} شكوى", "other": "{{count}} شكوى" }
+        },
+        "empty": {
+          "title": "لا توجد شكاوى على الموظفين",
+          "desc": "ستظهر هنا الشكاوى التي يقدّمها العملاء أو المضيفون على موظفي الدعم."
+        },
+        "emptyFiltered": {
+          "title": "لا توجد شكاوى مطابقة",
+          "desc": "لا توجد شكوى تطابق عوامل التصفية المحددة. غيّرها أو امسحها."
+        },
+        "forbidden": {
+          "title": "ليست لديك صلاحية",
+          "desc": "يتطلب عرض الشكاوى على الموظفين صلاحية غير متاحة لحسابك."
         }
       },
       "assignDialog": {
@@ -4172,7 +4243,24 @@
         "reasonPlaceholder": "اكتب سبب الإلغاء هنا...",
         "reasonRequiredError": "يرجى كتابة سبب الإلغاء.",
         "dismissBtn": "تراجع",
-        "confirmBtn": "تأكيد الإلغاء"
+        "confirmBtn": "تأكيد الإلغاء",
+        "fullRefund": {
+          "toggle": "إلغاء مع استرداد كامل",
+          "hint": "يُسترد المبلغ للضيف بنسبة ١٠٠٪ متجاوزًا سياسة الإلغاء.",
+          "faultLabel": "تصنيف سبب الاستثناء",
+          "faultPlaceholder": "اختر التصنيف",
+          "faults": {
+            "merchantFault": "خطأ من المضيف",
+            "technicalIssue": "مشكلة تقنية",
+            "forceMajeure": "قوة قاهرة",
+            "goodwill": "مبادرة حسن نية"
+          },
+          "documentationOnly": "يُسجَّل التصنيف لأغراض التوثيق فقط.",
+          "reasonCounter": "{{count}} / {{min}} أحرف على الأقل",
+          "faultRequired": "يُرجى اختيار تصنيف سبب الاستثناء.",
+          "reasonTooShort": "يجب ألا يقل سبب الإلغاء عن {{min}} أحرف عند الاسترداد الكامل.",
+          "forbidden": "لا تملك صلاحية الإلغاء مع الاسترداد الكامل."
+        }
       },
       "detail": {
         "title": "تفاصيل الحجز",
@@ -4708,6 +4796,8 @@
         "noAttention": "لا توجد شرائح تحتاج متابعة",
         "showing": "يُعرض {{shown}} من أصل {{total}} شريحة",
         "used": "مستهلك",
+        "unlimited": "غير محدودة",
+        "unlimitedUsage": "باقة غير محدودة بلا حد للاستهلاك",
         "stepPurchased": "الشراء",
         "stepInstalled": "التثبيت",
         "stepActivated": "التفعيل",
@@ -6082,7 +6172,8 @@
         "IsDefault": "افتراضي",
         "TrialDays": "أيام التجربة",
         "MessagesPerPack": "عدد الرسائل في الباقة",
-        "Source": "المصدر"
+        "Source": "المصدر",
+        "Instant": "تفعيل فوري"
       },
       "detailValues": {
         "Wallet": "المحفظة",
@@ -6099,7 +6190,20 @@
         "Percentage": "نسبة مئوية",
         "FixedAmount": "مبلغ ثابت",
         "PerUnit": "لكل وحدة",
-        "PercentageOfValue": "نسبة من القيمة"
+        "PercentageOfValue": "نسبة من القيمة",
+        "Instant": "فوري",
+        "AdminApproval": "بموافقة الأدمن",
+        "Standard": "أساسية",
+        "Monthly": "شهري",
+        "Yearly": "سنوي",
+        "DurationInDays": "المدة بالأيام",
+        "sender_name": "اسم المرسل"
+      },
+      "detailSentences": {
+        "FreeServiceAppliedInstantly": "تم تطبيق الخدمة المجانية فورًا.",
+        "PaidFromWalletInstantActivated": "تم الدفع من محفظة التاجر، وفُعِّلت الخدمة فورًا.",
+        "PaidInstantActivatedOnPayment": "فُعِّلت الخدمة الفورية عند الدفع.",
+        "PeriodOptionDeactivated": "تم إيقاف مدة الاشتراك «{{name}}»."
       },
       "actor": {
         "Admin": "الأدمن",
