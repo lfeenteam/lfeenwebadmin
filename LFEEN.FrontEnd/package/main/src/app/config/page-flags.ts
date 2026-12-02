@@ -23,7 +23,7 @@ export const PAGE_FLAGS: Record<string, boolean> = {
   'add-department': false,          // departments come seeded from the backend; the admin has no "add department" flow
   'service-faq': true,              // "Service app" tab on the FAQ page, wired to /api/service/faqs (BUG-2453) — needs its migration on the server
   'merchant-sanctions': true,       // TAS-2552: "Merchant actions" log, wired to /api/sanctions
-  clients: false,                   // TAS-2552 phase 2: wired to /api/clients — flip once the core release with client sanctions is on the server
+  clients: true,                    // TAS-2552 phase 2: clients list, details and client actions, wired to /api/clients
 };
 
 export type PageFlagKey = keyof typeof PAGE_FLAGS;

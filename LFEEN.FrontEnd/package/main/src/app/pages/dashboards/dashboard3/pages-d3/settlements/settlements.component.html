@@ -58,7 +58,7 @@
       <small><i-tabler name="clock" class="icon-14"></i-tabler>{{ 'd3.settlements.layout.oldest' | translate }}</small>
       @if (summary?.oldestOutstandingPayoutAgeHours != null) {
         <b>{{ oldestAgeLabel }}</b>
-        <em>{{ fmtHours(summary!.oldestOutstandingPayoutAgeHours!) }} {{ 'd3.settlements.stats.hoursUnit' | translate }}@if (oldestIsLate) { · {{ 'd3.settlements.layout.needsFollowUp' | translate }} }</em>
+        <em>{{ hoursLabel(summary!.oldestOutstandingPayoutAgeHours!) }}@if (oldestIsLate) { · {{ 'd3.settlements.layout.needsFollowUp' | translate }} }</em>
       } @else {
         <b>{{ emptyValue }}</b>
       }

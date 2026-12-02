@@ -134,7 +134,7 @@
           <table class="sd-table">
             <thead>
               <tr>
-                <th>{{ 'd3.searchDemand.table.city' | translate }}</th>
+                <th class="sd-col-city">{{ 'd3.searchDemand.table.city' | translate }}</th>
                 <th class="is-num">{{ 'd3.searchDemand.table.searches' | translate }}</th>
                 <th class="is-num">{{ 'd3.searchDemand.table.zeroResults' | translate }}</th>
                 <th class="sd-col-share">{{ 'd3.searchDemand.table.share' | translate }}</th>
@@ -146,7 +146,7 @@
             <tbody>
               @for (city of cities; track rowKey(city)) {
                 <tr class="sd-row" [class.is-open]="isOpen(city)" (click)="toggle(city)">
-                  <td>
+                  <td class="sd-col-city">
                     <span class="sd-city">
                       <span class="sd-city__ic" [class.is-outside]="isOutside(city)">
                         <i-tabler [name]="isOutside(city) ? 'world' : 'map-pin'" class="icon-16"></i-tabler>
@@ -157,15 +157,15 @@
                       </span>
                     </span>
                   </td>
-                  <td class="is-num"><b>{{ fmt(city.searches) }}</b></td>
-                  <td class="is-num"><b [class.is-red]="city.zeroResultSearches">{{ fmt(city.zeroResultSearches) }}</b></td>
-                  <td>
+                  <td class="is-num sd-c-searches" [attr.data-label]="'d3.searchDemand.table.searches' | translate"><b>{{ fmt(city.searches) }}</b></td>
+                  <td class="is-num sd-c-zero" [attr.data-label]="'d3.searchDemand.table.zeroResults' | translate"><b [class.is-red]="city.zeroResultSearches">{{ fmt(city.zeroResultSearches) }}</b></td>
+                  <td class="sd-c-share" [attr.data-label]="'d3.searchDemand.table.share' | translate">
                     <span class="sd-share" [class.is-high]="city.zeroResultShare >= highShare">
                       <span class="sd-share__bar"><i [style.width.%]="city.zeroResultShare * 100"></i></span>
                       <b>{{ pct(city.zeroResultShare) }}</b>
                     </span>
                   </td>
-                  <td>
+                  <td class="sd-c-causes" [attr.data-label]="'d3.searchDemand.table.causes' | translate">
                     <span class="sd-causes">
                       <span [class.is-zero]="!city.noUnitsInAreaSearches" [matTooltip]="'d3.searchDemand.kpi.noUnits' | translate">
                         <i class="sd-dot is-sales"></i>{{ fmt(city.noUnitsInAreaSearches) }}
@@ -180,7 +180,7 @@
                       }
                     </span>
                   </td>
-                  <td class="is-num sd-muted">{{ avg(city.averageResults) }}</td>
+                  <td class="is-num sd-muted sd-c-avg" [attr.data-label]="'d3.searchDemand.table.avgResults' | translate">{{ avg(city.averageResults) }}</td>
                   <td class="sd-col-chev">
                     <button type="button" class="sd-chev" [attr.aria-expanded]="isOpen(city)"
                       [attr.aria-label]="'d3.searchDemand.table.details' | translate"

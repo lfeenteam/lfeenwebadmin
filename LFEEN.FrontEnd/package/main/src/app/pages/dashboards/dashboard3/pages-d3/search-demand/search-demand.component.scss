@@ -287,7 +287,12 @@ $red: var(--d3-red-700);
 }
 
 // ── Cities table ──
-.sd-cities { overflow: hidden; }
+// Container query, not media query: the card's width depends on the sidebar too (BUG-3198).
+.sd-cities {
+  overflow: hidden;
+  container-type: inline-size;
+  container-name: sd-cities;
+}
 
 .sd-cities__head {
   display: flex;
@@ -330,6 +335,9 @@ $red: var(--d3-red-700);
   td.is-num b { font-weight: 800; }
 }
 
+// The city column is the only flexible one; without a floor it gets squeezed and
+// "Outside Lfeen cities" + its hint break word by word.
+.sd-col-city { min-width: 180px; }
 .sd-col-share { width: 190px; }
 .sd-col-chev { width: 56px; }
 
@@ -553,6 +561,101 @@ $red: var(--d3-red-700);
 }
 
 .sd-none { margin: 6px 0 0; color: var(--d3-ink-600); font-size: 12px; font-weight: 600; }
+
+// ── Narrow card (tablet / mobile / 1024 with the sidebar): cities become cards (BUG-3198) ──
+// Below the table's 900px min-width the table would scroll sideways, and the detail strip
+// (a row of that table) would be 900px wide too, with half of it and the chevron off-screen.
+// As cards, every row and its details take the card's visible width.
+// Child combinators only, so the districts mini-table inside the details is left alone.
+@container sd-cities (max-width: 919.98px) {
+  .sd-scroll:has(> .sd-table) { overflow: visible; }
+
+  .sd-table {
+    display: block;
+    min-width: 0;
+
+    > thead { display: none; }
+
+    > tbody {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      padding: 0 12px 12px;
+    }
+  }
+
+  .sd-table > tbody > tr.sd-row {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr)) auto;
+    grid-template-areas:
+      'city   city   city   chev'
+      'srch   zero   avg    avg'
+      'share  share  share  share'
+      'causes causes causes causes';
+    gap: 12px 14px;
+    padding: 14px;
+    border: 1px solid var(--d3-ink-200);
+    border-radius: 16px;
+    background: var(--d3-ink-0);
+
+    &:hover { background: var(--d3-ink-25); }
+    &.is-open { border-color: var(--d3-ink-300); border-radius: 16px 16px 0 0; background: var(--d3-ink-50); }
+
+    > td {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      min-width: 0;
+      padding: 0;
+      border: 0;
+      text-align: start;
+    }
+
+    > td[data-label]::before {
+      content: attr(data-label);
+      color: var(--d3-ink-600);
+      font-size: 11px;
+      font-weight: 800;
+    }
+
+    > .sd-col-city { grid-area: city; justify-content: center; min-width: 0; }
+    > .sd-c-searches { grid-area: srch; }
+    > .sd-c-zero { grid-area: zero; }
+    > .sd-c-avg { grid-area: avg; }
+    > .sd-c-share { grid-area: share; }
+    > .sd-c-causes { grid-area: causes; }
+    > .sd-col-chev { grid-area: chev; align-self: center; width: auto; }
+
+    > .sd-c-share,
+    > .sd-c-causes { padding-top: 12px; border-top: 1px dashed var(--d3-ink-200); }
+  }
+
+  .sd-causes { flex-wrap: wrap; gap: 8px 12px; }
+
+  .sd-table > tbody > tr.sd-detail {
+    display: block;
+    margin-top: -10px; // sits flush under its open card (cancels the tbody gap)
+
+    > td {
+      display: block;
+      padding: 0 10px 10px;
+      border: 1px solid var(--d3-ink-300);
+      border-top: 0;
+      border-radius: 0 0 16px 16px;
+    }
+  }
+
+  .sd-strip {
+    width: auto;
+    min-width: 0;
+    padding: 14px 12px;
+  }
+
+  .sd-col,
+  .sd-col.is-wide,
+  .sd-chips,
+  .sd-strip__intro { flex: 1 1 100%; }
+}
 
 // Calendar popover — duplicated as in period-filter.component.scss: a component's ::ng-deep
 // rules only load once it has been instantiated.

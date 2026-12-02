@@ -19,6 +19,7 @@ import { resolveSubscriptionError } from '../interfaces/subscription-error.util'
 import { periodText } from '../interfaces/period-text.util';
 import { appLocale } from 'src/app/utils/locale-format.util';
 import { AppPluralPipe } from 'src/app/pipes/app-plural.pipe';
+import { TruncateTitleDirective } from 'src/app/components/dashboard3/truncate-title/truncate-title.directive';
 
 interface SubscriptionStatCard {
   labelKey: string;
@@ -37,7 +38,7 @@ const MAX_SERVICE_ICONS = 2;
 @Component({
   selector: 'app-subscription-management',
   standalone: true,
-  imports: [CommonModule, MaterialModule, TablerIconsModule, TranslateModule, DashboardEmptyComponent, DashboardLoadingComponent, AppPluralPipe],
+  imports: [CommonModule, MaterialModule, TablerIconsModule, TranslateModule, DashboardEmptyComponent, DashboardLoadingComponent, AppPluralPipe, TruncateTitleDirective],
   templateUrl: './subscription-management.component.html',
   styleUrls: ['./subscription-management.component.scss', './subscription-management-layout.scss']
 })

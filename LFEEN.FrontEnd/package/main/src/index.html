@@ -21,6 +21,10 @@
   <title>LFEEN</title>
   <base href="/">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- Internal admin panel: never index it, in any environment (BUG-3135).
+       Kept static in the HTML so crawlers that don't run JavaScript still see it.
+       GitHub Pages can't send an X-Robots-Tag header, so this tag and robots.txt are the only signals. -->
+  <meta name="robots" content="noindex, nofollow">
   <!-- The app has its own light and dark mode: tells the browser not to apply its
        automatic dark mode (which inverts images and backgrounds) on top of it. -->
   <meta name="color-scheme" content="light dark">

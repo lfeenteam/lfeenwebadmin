@@ -369,6 +369,7 @@
                 name="basicNamePrimary"
                 [placeholder]="'d3.reviewAccount.decision.basicNamePlaceholder' | translate">
               <button type="button" class="ra-lang" [class.is-active]="showBasicNameSecondary"
+                [attr.aria-pressed]="showBasicNameSecondary"
                 (click)="showBasicNameSecondary = !showBasicNameSecondary">
                 {{ currentLang === 'ar' ? 'English' : 'عربي' }}
               </button>

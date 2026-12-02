@@ -124,7 +124,7 @@
             @if (item === '...') {
               <span class="cr-ellipsis">...</span>
             } @else {
-              <button class="cr-page-btn" [class.active]="currentPage === item" (click)="changePage($any(item))">
+              <button class="cr-page-btn" [class.active]="currentPage === item" [attr.aria-current]="currentPage === item ? 'page' : null" (click)="changePage($any(item))">
                 {{ fmt($any(item)) }}
               </button>
             }

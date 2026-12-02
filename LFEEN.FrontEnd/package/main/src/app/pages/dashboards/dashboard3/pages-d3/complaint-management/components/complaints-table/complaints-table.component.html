@@ -284,6 +284,7 @@
           <button
             class="page-number-btn"
             [class.active]="currentPage === page"
+            [attr.aria-current]="currentPage === page ? 'page' : null"
             (click)="changePage($any(page))">
             {{ displayPage($any(page)) }}
           </button>

@@ -78,8 +78,9 @@
               <span class="sm-fac__id">
                 <span class="sm-fac__av">{{ initials(account.facilityName) }}</span>
                 <span class="sm-fac__text">
-                  <b>{{ account.facilityName }}</b>
-                  @if (sinceOf(account); as since) { <small>{{ 'd3.subscriptions.layout.since' | translate: { date: since } }}</small> }
+                  <!-- dir=auto: a Latin name in /ar is cut at its end, not its start; title only while cut (BUG-3123) -->
+                  <b dir="auto" d3TruncateTitle>{{ account.facilityName }}</b>
+                  @if (sinceOf(account); as since) { <small d3TruncateTitle>{{ 'd3.subscriptions.layout.since' | translate: { date: since } }}</small> }
                 </span>
               </span>
               <span class="sm-fac__svcs">

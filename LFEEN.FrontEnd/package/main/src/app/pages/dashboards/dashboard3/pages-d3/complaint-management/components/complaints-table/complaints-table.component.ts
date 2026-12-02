@@ -5,6 +5,7 @@ import { MaterialModule } from 'src/app/material.module';
 import { MatMenu } from '@angular/material/menu';
 import { TablerIconsModule } from 'angular-tabler-icons';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { translatePlural } from 'src/app/pipes/app-plural.pipe';
 import { Subject, debounceTime, distinctUntilChanged, finalize } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ToastrService } from 'ngx-toastr';
@@ -400,7 +401,7 @@ export class ComplaintsTableComponent implements OnChanges {
 
   assignButtonTitle(complaint: Complaint): string {
     if (this.isDelayed(complaint)) {
-      return `${complaint.assignedAdminName} · ${this.translate.instant('d3.complaints.table.assignDelayedMsg', { hours: this.delayedHours(complaint) })}`;
+      return `${complaint.assignedAdminName} · ${translatePlural(this.translate, 'd3.complaints.table.assignDelayedMsg', this.delayedHours(complaint))}`;
     }
     if (this.isAssignLocked(complaint)) {
       return `${complaint.assignedAdminName} · ${this.translate.instant('d3.complaints.table.assignLockedMsg')}`;

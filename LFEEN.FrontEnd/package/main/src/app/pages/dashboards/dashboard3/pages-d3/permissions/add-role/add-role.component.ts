@@ -164,7 +164,7 @@ export class AddRoleComponent implements OnInit, OnDestroy {
     this.isLoadingPerms = true;
     this.permsLoadError = false;
     return forkJoin({
-      perms: this.departmentService.getPermissions(500),
+      perms: this.departmentService.getPermissions(),
       groups: this.departmentService.getAllPermissionGroupsForDropdown(),
       ...(deptId
         ? { dept: this.departmentService.getDepartmentById(deptId) }

@@ -145,7 +145,7 @@ export class RolePermissionsComponent implements OnInit, OnDestroy {
     const wasTouched = keepEdits && this.isDirty;
 
     return forkJoin({
-      perms: this.departmentService.getPermissions(500),
+      perms: this.departmentService.getPermissions(),
       groups: this.departmentService.getAllPermissionGroupsForDropdown(),
       rolePerms: this.departmentService.getRolePermissions(roleId),
       role: this.departmentService.getRoleById(roleId),
@@ -298,9 +298,18 @@ export class RolePermissionsComponent implements OnInit, OnDestroy {
   // ── Save (only when the selection differs from the original assignment) ─────────────
   get isDirty(): boolean {
     if (this.permissions.length === 0) return false;
+    // Compare only what the page shows; assigned permissions missing from the catalog aren't edits.
+    const shownIds = new Set(this.permissions.map(p => p.id));
+    const originalShown = [...this.originalSelectedIds].filter(id => shownIds.has(id));
     const current = this.permissions.filter(p => p.selected);
-    if (current.length !== this.originalSelectedIds.size) return true;
+    if (current.length !== originalShown.length) return true;
     return current.some(p => !this.originalSelectedIds.has(p.id));
+  }
+
+  /** Assigned permissions the page couldn't show; a save keeps them so it never strips access it can't see. */
+  private get hiddenAssignedIds(): string[] {
+    const shownIds = new Set(this.permissions.map(p => p.id));
+    return [...this.originalSelectedIds].filter(id => !shownIds.has(id));
   }
 
   save(): void {
@@ -334,7 +343,10 @@ export class RolePermissionsComponent implements OnInit, OnDestroy {
     if (!this.canManage() || this.isSaving || this.isLoading || this.loadError || roleId !== this.roleId) return;
 
     const backRoute = this.backRoute;
-    const currentIds = new Set(this.permissions.filter(p => p.selected).map(p => p.id));
+    const currentIds = new Set([
+      ...this.permissions.filter(p => p.selected).map(p => p.id),
+      ...this.hiddenAssignedIds
+    ]);
 
     // One atomic request with the full final list: the server applies the whole change or none of it,
     // so a failed save never leaves the role half-updated.

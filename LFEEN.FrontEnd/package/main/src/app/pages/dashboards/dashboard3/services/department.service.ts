@@ -1,7 +1,7 @@
 import { Injectable, signal, computed, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { Observable } from 'rxjs';
-import { map } from 'rxjs/operators';
+import { Observable, forkJoin, of } from 'rxjs';
+import { map, switchMap } from 'rxjs/operators';
 import { rxResource } from '@angular/core/rxjs-interop';
 import {
   Department,
@@ -12,7 +12,6 @@ import {
   PaginatedEmployeeResponse,
   DepartmentRole,
   RolePermission,
-  RolePermissionsResponse,
   RolePayload,
   EmployeeFormData,
   UpdateEmployeePayload,
@@ -34,6 +33,40 @@ export class DepartmentService {
   private http = inject(HttpClient);
   private coreService = inject(CoreService);
   private apiUrl = `${environment.apiBaseUrl}/api/departments`;
+
+  /** The Admin API caps pageSize at 100, so a "load everything" list must walk every page. */
+  static readonly MAX_PAGE_SIZE = 100;
+  /** Safety stop so a broken totalPages can never fire an unbounded number of requests. */
+  static readonly MAX_PAGES = 50;
+
+  /**
+   * Loads every page of a paginated list and returns all items in order (duplicates by id dropped,
+   * in case a row moved between pages while they were loading).
+   */
+  private fetchAllPages<T extends { id: string }>(baseUrl: string): Observable<T[]> {
+    const pageSize = DepartmentService.MAX_PAGE_SIZE;
+    const pageUrl = (page: number) => `${baseUrl}?page=${page}&pageSize=${pageSize}`;
+    type Page = { data?: T[] | null; totalPages?: number | null };
+
+    return this.http.get<Page>(pageUrl(1)).pipe(
+      switchMap(first => {
+        const totalPages = Math.min(Math.max(first?.totalPages ?? 1, 1), DepartmentService.MAX_PAGES);
+        if (totalPages <= 1) return of([first]);
+        const rest = Array.from({ length: totalPages - 1 }, (_, i) => this.http.get<Page>(pageUrl(i + 2)));
+        return forkJoin(rest).pipe(map(pages => [first, ...pages]));
+      }),
+      map(pages => {
+        const seen = new Set<string>();
+        const items: T[] = [];
+        for (const item of pages.flatMap(p => p?.data ?? [])) {
+          if (seen.has(item.id)) continue;
+          seen.add(item.id);
+          items.push(item);
+        }
+        return items;
+      })
+    );
+  }
 
   readonly currentPage = signal(1);
   readonly pageSize = signal(9);
@@ -153,9 +186,7 @@ export class DepartmentService {
   }
 
   getAllDepartmentsForDropdown(): Observable<Department[]> {
-    return this.http.get<PaginatedDepartmentResponse>(`${this.apiUrl}?page=1&pageSize=500`).pipe(
-      map(res => res.data)
-    );
+    return this.fetchAllPages<Department>(this.apiUrl);
   }
 
   getDepartmentRoles(id: string): Observable<DepartmentRole[]> {
@@ -165,11 +196,7 @@ export class DepartmentService {
   }
 
   getAllRolesForDropdown(): Observable<DepartmentRole[]> {
-    return this.http.get<{ data: DepartmentRole[] }>(
-      `${this.rolesApiUrl}?page=1&pageSize=500`
-    ).pipe(
-      map(res => res.data)
-    );
+    return this.fetchAllPages<DepartmentRole>(this.rolesApiUrl);
   }
 
   addEmployee(id: string, employeeData: EmployeeFormData): Observable<void> {
@@ -219,12 +246,9 @@ export class DepartmentService {
     return this.http.delete(`${this.rolesApiUrl}/${id}`);
   }
 
-  getRolePermissions(roleId: string, pageSize: number = 500): Observable<RolePermission[]> {
-    return this.http.get<RolePermissionsResponse>(
-      `${this.rolesApiUrl}/${roleId}/permissions?page=1&pageSize=${pageSize}`
-    ).pipe(
-      map(res => res.data)
-    );
+  /** Every permission assigned to the role (all pages). */
+  getRolePermissions(roleId: string): Observable<RolePermission[]> {
+    return this.fetchAllPages<RolePermission>(`${this.rolesApiUrl}/${roleId}/permissions`);
   }
 
   /** Replaces the role's whole assignment with `permissionIds` in one server-side transaction. */
@@ -235,10 +259,9 @@ export class DepartmentService {
   // ── Permissions ────────────────────────────────────────────
   private permissionsApiUrl = `${environment.apiBaseUrl}/api/permissions`;
 
-  getPermissions(pageSize: number = 500): Observable<RolePermission[]> {
-    return this.http.get<RolePermissionsResponse>(`${this.permissionsApiUrl}?page=1&pageSize=${pageSize}`).pipe(
-      map(res => res.data)
-    );
+  /** The whole permission catalog (all pages). */
+  getPermissions(): Observable<RolePermission[]> {
+    return this.fetchAllPages<RolePermission>(this.permissionsApiUrl);
   }
 
   bulkAssignPermissions(roleId: string, permissionIds: string[]): Observable<any> {
@@ -255,9 +278,7 @@ export class DepartmentService {
   }
 
   getAllPermissionGroupsForDropdown(): Observable<PermissionGroup[]> {
-    return this.getPermissionGroups(1, 500).pipe(
-      map(res => res.data)
-    );
+    return this.fetchAllPages<PermissionGroup>(this.permissionGroupsApiUrl);
   }
 
   createPermissionGroup(data: PermissionGroupPayload): Observable<PermissionGroup> {
@@ -280,9 +301,7 @@ export class DepartmentService {
   }
 
   getAllPermissionsForDropdown(): Observable<Permission[]> {
-    return this.getAllPermissions(1, 500).pipe(
-      map(res => res.data)
-    );
+    return this.fetchAllPages<Permission>(this.permissionsApiUrl);
   }
 
   getPermissionById(id: string): Observable<Permission> {

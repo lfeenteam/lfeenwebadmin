@@ -1,5 +1,5 @@
 // TAS-2552: platform actions (warning / suspension / ban) on a merchant account or a client.
-// Both targets share one Sanction shape; only the client adds a bookings choice and sessions,
+// Both targets share one Sanction shape; only the client adds a bookings choice,
 // only the merchant adds the payouts hold.
 
 export type SanctionLevel = 'Warning' | 'Suspension' | 'Ban';
@@ -119,8 +119,6 @@ export interface CreateSanctionRequest {
 export interface SanctionCreated {
   sanction: Sanction;
   replacedSanctionId: number | null;
-  /** Client only: client-app sessions that were ended. */
-  sessionsEnded?: number;
 }
 
 /** What the dialogs and the panel need, whichever the target. */

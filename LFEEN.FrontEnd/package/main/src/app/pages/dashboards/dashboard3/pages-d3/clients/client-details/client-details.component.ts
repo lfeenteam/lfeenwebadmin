@@ -65,6 +65,7 @@ export class ClientDetailsComponent implements OnInit, OnDestroy {
 
   ngOnDestroy(): void {
     this.loadSub?.unsubscribe();
+    clearTimeout(this.copiedTimer);
     this.pageTitle.clear();
   }
 
@@ -129,7 +130,7 @@ export class ClientDetailsComponent implements OnInit, OnDestroy {
     };
   }
 
-  /** After an action: sessions and booking counts change too. */
+  /** After an action: booking counts change too when the bookings were cancelled. */
   onChanged(): void {
     this.load(false);
   }
@@ -154,6 +155,38 @@ export class ClientDetailsComponent implements OnInit, OnDestroy {
     if (abs < 86400) return rtf.format(Math.round(diffSec / 3600), 'hour');
     if (abs < 86400 * 30) return rtf.format(Math.round(diffSec / 86400), 'day');
     return formatAppDate(d, this.lang);
+  }
+
+  /** Two letters from the first two words of the name; nothing when there is no name. */
+  get initials(): string {
+    const n = this.name;
+    if (!n || n === '—') return '';
+    const words = n.trim().split(/\s+/).filter(Boolean);
+    return words.slice(0, 2).map(w => Array.from(w)[0]).join('').toUpperCase();
+  }
+
+  /** "EG" → "مصر" / "Egypt"; anything that isn't a region code is shown as it is. */
+  get nationality(): string {
+    const v = this.detail?.nationality?.trim();
+    if (!v) return '—';
+    if (/^[A-Za-z]{2}$/.test(v)) {
+      try {
+        return new Intl.DisplayNames([this.lang === 'en' ? 'en' : 'ar'], { type: 'region' }).of(v.toUpperCase()) ?? v;
+      } catch { return v; }
+    }
+    return v;
+  }
+
+  copied: 'phone' | 'email' | null = null;
+  private copiedTimer?: ReturnType<typeof setTimeout>;
+
+  copy(value: string | null | undefined, which: 'phone' | 'email'): void {
+    if (!value || !navigator.clipboard) return;
+    navigator.clipboard.writeText(value).then(() => {
+      this.copied = which;
+      clearTimeout(this.copiedTimer);
+      this.copiedTimer = setTimeout(() => (this.copied = null), 1500);
+    }).catch(() => { /* clipboard blocked: nothing to show */ });
   }
 
   get suspensionLine(): string | null {

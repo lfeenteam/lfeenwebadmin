@@ -8,11 +8,7 @@
           [matTooltip]="'d3.sanctions.panel.refresh' | translate" [attr.aria-label]="'d3.sanctions.panel.refresh' | translate">
           <i-tabler name="refresh" class="icon-16" [class.sp-spin]="loading"></i-tabler>
         </button>
-        @if (abilities.act) {
-          <button type="button" class="sp-btn is-ink" (click)="openAction()" [matTooltip]="'d3.sanctions.actionHint' | translate">
-            <i-tabler name="gavel" class="icon-16"></i-tabler>{{ 'd3.sanctions.actionButton' | translate }}
-          </button>
-        }
+        <!-- «اتخاذ إجراء» lives in the host page header (it calls openAction()), so it isn't repeated here. -->
       </div>
     </header>
 

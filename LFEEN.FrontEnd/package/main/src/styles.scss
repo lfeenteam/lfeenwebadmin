@@ -481,6 +481,27 @@ html[dir="rtl"] .dir-icon {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
+// Windows High Contrast / forced-colors (BUG-3167).
+// Selected chips, segmented toggles (table/calendar…) and the current page button
+// show their state with a background colour only, which forced-colors removes, so
+// the selected one looks like the rest. Keyed on the ARIA state every one of them
+// already sets, so new pages are covered as long as they set it too. !important
+// beats the scoped component rules (higher specificity) and only applies here.
+// ─────────────────────────────────────────────────────────────────────────────
+@media (forced-colors: active) {
+  button[aria-pressed='true'],
+  [role='tab'][aria-selected='true'],
+  button[aria-current='page'] {
+    forced-color-adjust: none;
+    background: Highlight !important;
+    border-color: Highlight !important;
+    color: HighlightText !important;
+    outline: 2px solid CanvasText;
+    outline-offset: 1px;
+  }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
 // Print / "Save as PDF" (Ctrl+P) — the app-wide part.
 // The d3 shell's own print rules (wrapper / content area / page-content back to normal
 // flow, sidebar and chat FAB hidden) live in dashboard3.component.scss, because that

@@ -5,6 +5,7 @@ import { MatDialog } from '@angular/material/dialog';
 import { Subscription } from 'rxjs';
 import { TablerIconsModule } from 'angular-tabler-icons';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { AppPluralPipe } from 'src/app/pipes/app-plural.pipe';
 import { DashboardEmptyComponent } from 'src/app/components/dashboard3/dashboard-empty/dashboard-empty.component';
 import { DashboardLoadingComponent } from 'src/app/components/dashboard3/dashboard-loading/dashboard-loading.component';
 import { ConnectivityService } from '../../../../services/connectivity.service';
@@ -15,7 +16,7 @@ import { UnitNightsDialogComponent, UnitNightsDialogData } from '../../component
 @Component({
   selector: 'app-partner-units-tab',
   standalone: true,
-  imports: [CommonModule, TablerIconsModule, TranslateModule, DashboardEmptyComponent, DashboardLoadingComponent],
+  imports: [CommonModule, TablerIconsModule, TranslateModule, AppPluralPipe, DashboardEmptyComponent, DashboardLoadingComponent],
   template: `
     <div class="da-root un">
       <div class="un__bar">
@@ -23,7 +24,7 @@ import { UnitNightsDialogComponent, UnitNightsDialogData } from '../../component
         <div class="da-segmented un__days" role="radiogroup" [attr.aria-label]="'d3.connect.units.period' | translate">
           @for (d of dayOptions; track d) {
             <button type="button" role="radio" [class.active]="days === d" [attr.aria-checked]="days === d" (click)="setDays(d)">
-              {{ 'd3.connect.units.days' | translate: { n: d } }}
+              {{ 'd3.connect.units.days' | appPlural: d }}
             </button>
           }
         </div>

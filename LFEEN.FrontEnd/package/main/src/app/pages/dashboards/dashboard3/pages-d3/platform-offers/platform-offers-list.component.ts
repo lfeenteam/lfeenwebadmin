@@ -21,7 +21,7 @@ import {
 import { PlatformOffersService } from './services/platform-offers.service';
 import { appLocale } from 'src/app/utils/locale-format.util';
 import { PermissionService } from '../../services/permission.service';
-import { AppPluralPipe } from 'src/app/pipes/app-plural.pipe';
+import { AppPluralPipe, translatePlural } from 'src/app/pipes/app-plural.pipe';
 
 @Component({
   selector: 'app-platform-offers-list',
@@ -188,13 +188,14 @@ export class PlatformOffersListComponent implements OnInit, OnDestroy {
 
   /** "12 days left" / "Starts in 3 days" / "Ended" / "Stopped". */
   periodLabel(item: PlatformOfferListItem): string {
-    const t = (k: string, p?: object) => this.translate.instant(`d3.platformOffers.layout.${k}`, p);
+    const t = (k: string) => this.translate.instant(`d3.platformOffers.layout.${k}`);
+    const tn = (k: string, n: number) => translatePlural(this.translate, `d3.platformOffers.layout.${k}`, n);
     const day = 86_400_000;
     const start = this.time(item.offerStartDate), end = this.time(item.offerEndDate), now = Date.now();
     if (item.isExpired || (end !== null && end < now)) return t('ended');
     if (!item.isActive) return t('stopped');
-    if (start !== null && start > now) return t('startsIn', { count: Math.ceil((start - now) / day) });
-    if (end !== null) return t('daysLeft', { count: Math.max(1, Math.ceil((end - now) / day)) });
+    if (start !== null && start > now) return tn('startsIn', Math.ceil((start - now) / day));
+    if (end !== null) return tn('daysLeft', Math.max(1, Math.ceil((end - now) / day)));
     return t('noEnd');
   }
 

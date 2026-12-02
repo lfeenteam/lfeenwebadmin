@@ -10,12 +10,12 @@ import { ToastrService } from 'ngx-toastr';
 import { ActivatedRoute, ParamMap, Router } from '@angular/router';
 import { Subscription, catchError, forkJoin, map, of } from 'rxjs';
 import { PAGE_FLAGS } from 'src/app/config/page-flags';
-import { format, isToday, isYesterday } from 'date-fns';
+import { format } from 'date-fns';
 import { ar, enUS } from 'date-fns/locale';
 import { DashboardEmptyComponent } from 'src/app/components/dashboard3/dashboard-empty/dashboard-empty.component';
 import { DashboardLoadingComponent } from 'src/app/components/dashboard3/dashboard-loading/dashboard-loading.component';
 import { getVisiblePages, formatLocalizedNumber } from 'src/app/utils/pagination.util';
-import { parseApiUtc } from 'src/app/utils/date-format.util';
+import { parseApiUtc, riyadhCalendarDaysBetween } from 'src/app/utils/date-format.util';
 import { LoginService } from '../../services/login/login.service';
 import { SettlementDetailDialogComponent, SettlementDetailDialogData, SettlementDialogResult } from './components/settlement-detail-dialog/settlement-detail-dialog.component';
 import { RecalculationDialogComponent, RecalculationDialogData, RecalculationDialogResult } from './components/recalculation-dialog/recalculation-dialog.component';
@@ -28,7 +28,7 @@ import { resolveSettlementError } from './interfaces/settlement-error.util';
 import { SettlementsService } from './services/settlements.service';
 import { MerchantDebtsComponent } from './merchant-debts/merchant-debts.component';
 import { appLocale } from 'src/app/utils/locale-format.util';
-import { AppPluralPipe } from 'src/app/pipes/app-plural.pipe';
+import { AppPluralPipe, translatePlural } from 'src/app/pipes/app-plural.pipe';
 
 /** Kept in the URL as `?tab=` (absent = current) so a link can open the debts tab directly. */
 type SettlementTab = 'current' | 'previous' | 'debts';
@@ -209,8 +209,9 @@ export class SettlementsComponent implements OnInit {
     }
   }
 
+  /** Calendar days (Riyadh time) since the request, matching the Today / Yesterday date label. */
   private ageDays(date: Date | null): number {
-    return date ? Math.floor((Date.now() - date.getTime()) / 86_400_000) : 0;
+    return date ? Math.max(0, riyadhCalendarDaysBetween(date)) : 0;
   }
 
   isLate(row: SettlementRow): boolean {
@@ -221,7 +222,12 @@ export class SettlementsComponent implements OnInit {
   ageLabel(row: SettlementRow): string {
     const days = this.ageDays(row.requestDate);
     if (days < 1) return this.translate.instant('d3.settlements.dateLabels.today');
-    return this.translate.instant('d3.settlements.layout.daysAgo', { count: this.fmt(days) });
+    return translatePlural(this.translate, 'd3.settlements.layout.daysAgo', days);
+  }
+
+  /** "5 hours" / "1.5 hours", one decimal at most. */
+  hoursLabel(hours: number): string {
+    return translatePlural(this.translate, 'd3.settlements.stats.hours', Math.round(hours * 10) / 10);
   }
 
   get oldestIsLate(): boolean {
@@ -233,8 +239,8 @@ export class SettlementsComponent implements OnInit {
   get oldestAgeLabel(): string {
     const h = this.summary?.oldestOutstandingPayoutAgeHours;
     if (h == null) return EMPTY;
-    if (h < 24) return `${this.fmtHours(h)} ${this.translate.instant('d3.settlements.stats.hoursUnit')}`;
-    return this.translate.instant('d3.settlements.layout.days', { count: this.fmt(Math.floor(h / 24)) });
+    if (h < 24) return this.hoursLabel(h);
+    return translatePlural(this.translate, 'd3.settlements.layout.days', Math.floor(h / 24));
   }
 
   ngOnInit(): void {
@@ -268,10 +274,6 @@ export class SettlementsComponent implements OnInit {
       minimumFractionDigits: 2,
       maximumFractionDigits: 2,
     });
-  }
-
-  fmtHours(value: number): string {
-    return value.toLocaleString(appLocale(this.currentLang), { maximumFractionDigits: 1 });
   }
 
   load(): void {
@@ -468,10 +470,12 @@ export class SettlementsComponent implements OnInit {
       return `${format(date, 'd MMMM yyyy', { locale })} | ${time}`;
     }
 
-    if (isToday(date)) {
+    // Same Riyadh calendar-day count as ageLabel, so the two lines never disagree.
+    const days = riyadhCalendarDaysBetween(date);
+    if (days <= 0) {
       return `${this.translate.instant('d3.settlements.dateLabels.today')} ${time}`;
     }
-    if (isYesterday(date)) {
+    if (days === 1) {
       return `${this.translate.instant('d3.settlements.dateLabels.yesterday')} ${time}`;
     }
     return `${format(date, 'd MMMM', { locale })} ${time}`;

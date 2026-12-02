@@ -207,11 +207,12 @@ export class SanctionActionDialogComponent {
     return n > 0 ? plural(this.translate, 'd3.sanctions.dialog.staysInProgress', n) : null;
   }
 
-  get sessionsLine(): string {
+  /** A suspended / banned client keeps read-only access; never say they are signed out (guide decision 2/12). */
+  get clientAccessLine(): string {
     if (this.level === 'Suspension' && this.endsAtUtc) {
-      return this.translate.instant('d3.sanctions.dialog.sessionsUntil', { date: riyadhDate(this.endsAtUtc, this.lang) });
+      return this.translate.instant('d3.sanctions.dialog.clientAccessUntil', { date: riyadhDate(this.endsAtUtc, this.lang) });
     }
-    return this.translate.instant('d3.sanctions.dialog.sessionsUntilLifted');
+    return this.translate.instant('d3.sanctions.dialog.clientAccessUntilLifted');
   }
 
   get refundTotalLabel(): string {
@@ -285,9 +286,6 @@ export class SanctionActionDialogComponent {
       parts.push(this.translate.instant(`d3.sanctions.toast.${who}.suspended`, { date: riyadhDate(s?.endsAtUtc, this.lang) }));
     } else {
       parts.push(this.translate.instant(`d3.sanctions.toast.${who}.banned`));
-    }
-    if (level !== 'Warning' && typeof created.sessionsEnded === 'number') {
-      parts.push(plural(this.translate, 'd3.sanctions.toast.sessionsEnded', created.sessionsEnded));
     }
     const cancelled = s?.cancelledBookingsCount ?? 0;
     if (level !== 'Warning' && (this.isClient ? s?.bookingsAction === 'Cancel' && cancelled > 0 : true)) {

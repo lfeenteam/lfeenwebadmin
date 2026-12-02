@@ -178,8 +178,22 @@ $graphite: linear-gradient(135deg, #5a5853 0%, #34332f 45%, #1a1a19 100%);
   &__text {
     min-width: 0;
 
-    b { display: block; overflow: hidden; font-size: 13.5px; font-weight: 800; line-height: 1.5; white-space: nowrap; text-overflow: ellipsis; }
-    small { display: block; overflow: hidden; color: var(--d3-ink-500); font-size: 11px; font-weight: 600; white-space: nowrap; text-overflow: ellipsis; }
+    // Narrow laptop widths (1101–1366) leave ~80–115px here: the name gets two lines and the
+    // "since" date may wrap so its year stays visible (BUG-3123). match-parent keeps a dir=auto
+    // Latin name aligned with the column in RTL.
+    b {
+      display: -webkit-box;
+      overflow: hidden;
+      font-size: 13.5px;
+      font-weight: 800;
+      line-height: 1.5;
+      text-align: match-parent;
+      overflow-wrap: anywhere;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 2;
+      line-clamp: 2;
+    }
+    small { display: block; overflow: hidden; color: var(--d3-ink-500); font-size: 11px; font-weight: 600; line-height: 1.45; overflow-wrap: anywhere; }
   }
 
   &__svcs {

@@ -339,7 +339,7 @@
       "units": {
         "desc": "A mapped unit starts in Shadow: the system’s rates are only stored and Lfeen sells at its own. Open a unit to compare night by night and switch it.",
         "period": "Comparison period",
-        "days": "{{n}} days",
+        "days": { "one": "1 day", "other": "{{count}} days" },
         "largest": "Largest",
         "ready": "Ready",
         "notReady": "Not ready",
@@ -1741,7 +1741,7 @@
         "retry": "Try again",
         "warningOnlyMerchant": "The merchant gets a notification with the reason only — no restriction.",
         "warningOnlyClient": "The client gets a notification with the reason only — nothing is blocked.",
-        "merchantHidden": "The merchant can't sign in, and their listings are hidden from clients.",
+        "merchantHidden": "The merchant can't use or even view the account, and their listings are hidden from clients. Their other merchant accounts aren't affected.",
         "noBookingsToCancel": "No upcoming bookings will be cancelled.",
         "noUpcoming": "No upcoming bookings.",
         "bookingsToCancel": {
@@ -1756,8 +1756,8 @@
           "one": "{{count}} guest is staying now and will complete the stay.",
           "other": "{{count}} guests are staying now and will complete their stays."
         },
-        "sessionsUntil": "All their client-app sessions end now, and they can't sign in until {{date}}.",
-        "sessionsUntilLifted": "All their client-app sessions end now, and they can't sign in until the action is lifted.",
+        "clientAccessUntil": "Until {{date}}, the client can only sign in to follow their bookings and refunds and see the reason. They can't book, pay, extend or delete their account.",
+        "clientAccessUntilLifted": "Until the action is lifted, the client can only sign in to follow their bookings and refunds and see the reason. They can't book, pay, extend or delete their account.",
         "payoutsWillBeHeld": "The merchant's payouts will be held until released.",
         "payoutsAlreadyHeld": "The merchant's payouts are already held.",
         "currentSuspension": "an active suspension until {{date}}",
@@ -1786,10 +1786,6 @@
           "warning": "Warning sent to the client",
           "suspended": "Client suspended until {{date}}",
           "banned": "Client banned"
-        },
-        "sessionsEnded": {
-          "one": "{{count}} session ended",
-          "other": "{{count}} sessions ended"
         },
         "bookingsCancelled": {
           "one": "{{count}} booking cancelled",
@@ -1821,13 +1817,13 @@
         "reasonLabel": "Reason for lifting",
         "reasonPlaceholder": "e.g. Appeal accepted",
         "noteMerchantActive": "The account becomes active again, and its listings return to “Under review”.",
-        "noteClientActive": "The client can sign in right away.",
+        "noteClientActive": "The client can book and pay again right away.",
         "noteBookings": "Cancelled bookings won't come back.",
         "notePayouts": "Payouts stay held until you release them.",
         "successMerchantSuspension": "Suspension lifted. Payouts are still held — release them after review.",
         "successMerchantBan": "Ban lifted. Payouts are still held — release them after review.",
-        "successClientSuspension": "Suspension lifted — the client can sign in now.",
-        "successClientBan": "Ban lifted — the client can sign in now."
+        "successClientSuspension": "Suspension lifted — the client can book and pay now.",
+        "successClientBan": "Ban lifted — the client can book and pay now."
       },
       "release": {
         "title": "Release payouts",
@@ -1932,6 +1928,11 @@
       "nationality": "Nationality",
       "lastActivity": "Last activity",
       "activeSessions": "Open sessions",
+      "role": "Client",
+      "profileLabel": { "completed": "Profile complete", "incomplete": "Profile incomplete" },
+      "copy": "Copy",
+      "copied": "Copied",
+      "bookingsTitle": "Bookings",
       "stats": { "upcoming": "Upcoming", "inProgress": "Staying now", "completed": "Completed", "cancelled": "Cancelled" },
       "empty": "No clients",
       "emptyDesc": "Everyone who signs in to the client app shows up here.",
@@ -5069,7 +5070,10 @@
         "resolvedSubject": "Subject",
         "replyDate": "Reply date",
         "assignLockedMsg": "This complaint is already assigned — the assigned employee must reply to it or resolve it",
-        "assignDelayedMsg": "No activity from the assignee for {{hours}} hours — you can reassign this complaint",
+        "assignDelayedMsg": {
+          "one": "No activity from the assignee for 1 hour — you can reassign this complaint",
+          "other": "No activity from the assignee for {{count}} hours — you can reassign this complaint"
+        },
         "assignHint": "Note: sending a reply on an unassigned complaint will automatically assign it to you",
         "lastActivity": "Last activity",
         "allStatuses": "All statuses",
@@ -6338,8 +6342,8 @@
         "avgHint": "Net after the platform fee",
         "oldest": "Oldest pending request",
         "needsFollowUp": "needs follow-up",
-        "days": "{{count}} days",
-        "daysAgo": "{{count}} days ago",
+        "days": { "one": "1 day", "other": "{{count}} days" },
+        "daysAgo": { "one": "1 day ago", "other": "{{count}} days ago" },
         "late": "Late",
         "transferred": "Transferred",
         "transferRef": "Transfer ref.",
@@ -6366,7 +6370,7 @@
         "maxPaymentTime": "Max Payment Time",
         "avgRequestValue": "Average Request Value",
         "totalPending": "Total Pending Amount",
-        "hoursUnit": "hours"
+        "hours": { "one": "1 hour", "other": "{{count}} hours" }
       },
       "filters": {
         "newest": "Newest first",
@@ -8016,8 +8020,8 @@
         "upTo": "up to",
         "ended": "Ended",
         "stopped": "Stopped manually",
-        "startsIn": "Starts in {{count}} days",
-        "daysLeft": "{{count}} days left",
+        "startsIn": { "one": "Starts in 1 day", "other": "Starts in {{count}} days" },
+        "daysLeft": { "one": "1 day left", "other": "{{count}} days left" },
         "noEnd": "No end date",
         "ofLimit": "of {{limit}}",
         "remaining": "{{count}} remaining",

@@ -13,6 +13,7 @@ import {
   tap,
 } from 'rxjs';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { translatePlural } from 'src/app/pipes/app-plural.pipe';
 import { TablerIconsModule } from 'angular-tabler-icons';
 import { CoreService } from 'src/app/services/core.service';
 import { extractApiErrorMessage } from '../../utils/api-error.util';
@@ -226,13 +227,14 @@ export class PlatformOfferDetailComponent implements OnInit {
   }
 
   periodLabel(o: PlatformOfferDetail): string {
-    const t = (k: string, p?: object) => this.tr.instant(`d3.platformOffers.layout.${k}`, p);
+    const t = (k: string) => this.tr.instant(`d3.platformOffers.layout.${k}`);
+    const tn = (k: string, n: number) => translatePlural(this.tr, `d3.platformOffers.layout.${k}`, n);
     const day = 86_400_000;
     const start = this.time(o.offerStartDate), end = this.time(o.offerEndDate), now = Date.now();
     if (o.isExpired || (end !== null && end < now)) return t('ended');
     if (!o.isActive) return t('stopped');
-    if (start !== null && start > now) return t('startsIn', { count: Math.ceil((start - now) / day) });
-    if (end !== null) return t('daysLeft', { count: Math.max(1, Math.ceil((end - now) / day)) });
+    if (start !== null && start > now) return tn('startsIn', Math.ceil((start - now) / day));
+    if (end !== null) return tn('daysLeft', Math.max(1, Math.ceil((end - now) / day)));
     return t('noEnd');
   }
 
