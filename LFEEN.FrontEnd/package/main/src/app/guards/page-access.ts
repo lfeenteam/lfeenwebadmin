@@ -46,7 +46,13 @@ export const PAGE_ACCESS = {
   connectivityPartners: { sidebarKeys: ['connectivity-partners'], permissionPrefixes: ['connectivitypartners'] },
   esim:             { sidebarKeys: ['esim'], permissionPrefixes: ['esim'] },
   banRefunds:       { sidebarKeys: ['ban-refunds'], permissionPrefixes: ['banrefunds'] },
+  // TAS-2854: the module's only permission is SearchDemand.View.
+  searchDemand:     { sidebarKeys: ['search-demand'], permissionPrefixes: ['searchdemand'] },
   accounts:         { sidebarKeys: ['accounts'], permissionPrefixes: ['accounts'] },
+  // TAS-2552: the merchant actions log needs Accounts.View (Sanction / ReleasePayouts include it).
+  merchantSanctions: { sidebarKeys: ['merchant-sanctions'], permissionPrefixes: ['accounts'] },
+  // TAS-2552 phase 2: Clients.View / Clients.Sanction — Accounts.* gives nothing here.
+  clients:          { sidebarKeys: ['clients'], permissionPrefixes: ['clients'] },
   // Its API lives under /api/{accounts|properties|units}/additional-conditions.
   additionalConditions: { sidebarKeys: ['additional-conditions'],
                           permissionPrefixes: ['additionalconditions', 'accounts', 'properties', 'units'] },

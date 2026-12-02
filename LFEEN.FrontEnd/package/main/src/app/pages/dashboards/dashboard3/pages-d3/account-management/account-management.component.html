@@ -19,6 +19,10 @@
             </button>
           }
         </label>
+        <!-- TAS-2552: platform actions (suspension / ban) — on top of the status tab -->
+        <app-sanction-select class="am-sanction" icon="gavel" [options]="sanctionFilters" [value]="sanctionFilter"
+          [highlightWhenSet]="true" ariaLabel="d3.sanctions.filter.label"
+          (valueChange)="onSanctionFilterChange($any($event))"></app-sanction-select>
         <button type="button" class="am-sort" (click)="toggleSort()">
           <i-tabler [name]="newestFirst ? 'sort-descending' : 'sort-ascending'" class="icon-16"></i-tabler>
           {{ (newestFirst ? 'd3.accountManagement.filters.newest' : 'd3.accountManagement.filters.oldest') | translate }}
@@ -162,6 +166,10 @@
                         <div class="am-who-text">
                           <strong>{{ account.name }}</strong>
                           @if (account.tradeName) { <span>{{ account.tradeName }}</span> }
+                          @if (account.sanctionKey || account.payoutsOnHold) {
+                            <app-sanction-badges [sanctionKey]="account.sanctionKey" [endsAtUtc]="account.sanctionEndsAtUtc"
+                              [payoutsOnHold]="account.payoutsOnHold"></app-sanction-badges>
+                          }
                         </div>
                       </div>
                     </td>
@@ -192,13 +200,13 @@
             [titleKey]="loadForbidden ? 'd3.state.forbidden' : 'd3.state.loadError'" [descKey]="loadForbidden ? 'd3.state.forbiddenDesc' : 'd3.state.loadErrorDesc'"
             actionKey="d3.state.retry" actionIcon="refresh" (action)="retryLoad()">
           </app-dashboard-empty>
-        } @else if (searchQuery.trim()) {
+        } @else if (searchQuery.trim() || sanctionFilter) {
           <app-dashboard-empty variant="search"
             titleKey="d3.emptyState.noResults.title"
             descKey="d3.emptyState.noResults.desc"
             actionKey="d3.emptyState.noResults.clear"
             actionIcon="x"
-            (action)="onSearchChange('')">
+            (action)="clearFilters()">
           </app-dashboard-empty>
         } @else {
           <app-dashboard-empty icon="users" [titleKey]="emptyTitleKey" [descKey]="emptyDescKey"></app-dashboard-empty>

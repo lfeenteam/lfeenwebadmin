@@ -1,24 +1,44 @@
-<div class="tabs-wrapper" #track role="tablist">
-  <span
-    class="tab-thumb"
-    [class.ready]="thumb.ready"
-    [style.left.px]="thumb.left"
-    [style.width.px]="thumb.width"
-    aria-hidden="true"></span>
+<div class="tabs-scroll" [class.can-scroll-start]="canScrollStart" [class.can-scroll-end]="canScrollEnd">
+  <div class="tabs-wrapper" #track role="tablist" (scroll)="updateScrollState()">
+    <span
+      class="tab-thumb"
+      [class.ready]="thumb.ready"
+      [style.left.px]="thumb.left"
+      [style.width.px]="thumb.width"
+      aria-hidden="true"></span>
 
-  @for (tab of tabs; track tab.key) {
-    <button
-      #tabBtn
-      type="button"
-      role="tab"
-      class="tab-btn"
-      [class.active]="activeTab === tab.key"
-      [attr.aria-selected]="activeTab === tab.key"
-      (click)="tabChange.emit(tab.key)">
-      <span>{{ tab.labelKey | translate }}</span>
-      @if (countFor(tab.key) !== null) {
-        <span class="tab-count">{{ countFor(tab.key) }}</span>
-      }
-    </button>
-  }
+    @for (tab of tabs; track tab.key) {
+      <button
+        #tabBtn
+        type="button"
+        role="tab"
+        class="tab-btn"
+        [class.active]="activeTab === tab.key"
+        [attr.aria-selected]="activeTab === tab.key"
+        (click)="tabChange.emit(tab.key)">
+        <span>{{ tab.labelKey | translate }}</span>
+        @if (countFor(tab.key) !== null) {
+          <span class="tab-count">{{ countFor(tab.key) }}</span>
+        }
+      </button>
+    }
+  </div>
+
+  <!-- Shown only while that edge still hides tabs, so the user knows the strip scrolls. -->
+  <button
+    type="button"
+    class="scroll-arrow scroll-arrow--start"
+    tabindex="-1"
+    aria-hidden="true"
+    (click)="scrollTabs(-1)">
+    <i-tabler name="chevron-left"></i-tabler>
+  </button>
+  <button
+    type="button"
+    class="scroll-arrow scroll-arrow--end"
+    tabindex="-1"
+    aria-hidden="true"
+    (click)="scrollTabs(1)">
+    <i-tabler name="chevron-left"></i-tabler>
+  </button>
 </div>

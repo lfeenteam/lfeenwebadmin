@@ -216,6 +216,22 @@
 
     </div>
 
+    <!-- TAS-2552: every payout of this merchant is held by a platform suspension / ban (status unchanged) -->
+    @if (data.accountPayoutsOnHold && block?.kind !== 'sanctionHold') {
+      <div class="action-blocked-alert payout-block-alert" role="note">
+        <i-tabler name="lock" class="icon-18"></i-tabler>
+        <div class="payout-block-body">
+          <span>{{ 'd3.settlements.sanctionHold.detail' | translate }}</span>
+          <div class="block-actions">
+            <button type="button" class="block-action-btn" (click)="openMerchantSanctions()">
+              <i-tabler name="external-link" class="icon-16"></i-tabler>
+              {{ 'd3.settlements.sanctionHold.openMerchant' | translate }}
+            </button>
+          </div>
+        </div>
+      </div>
+    }
+
     <!-- Actions — only for a payout the backend still accepts execute/fail on, and only with the Execute permission -->
     @if (data.canExecute) {
       <!-- No IBAN = no transfer, even when bankInfoStatus is Approved; rejecting stays available -->
@@ -228,7 +244,8 @@
         <button type="button" class="btn btn-reject" (click)="goToConfirmReject()">
           {{ 'd3.settlements.detail.rejectBtn' | translate }}
         </button>
-        <button type="button" class="btn btn-accept" [disabled]="!data.hasIban || mustRecalculate || isOnHold || checkingRecalc" (click)="goToConfirmTransfer()">
+        <button type="button" class="btn btn-accept" [disabled]="!data.hasIban || mustRecalculate || isOnHold || checkingRecalc || heldBySanction"
+          [title]="heldBySanction ? ('d3.settlements.sanctionHold.tooltip' | translate) : ''" (click)="goToConfirmTransfer()">
           {{ 'd3.settlements.detail.acceptBtn' | translate }}
         </button>
       </div>
@@ -494,6 +511,14 @@
     <i-tabler [name]="block?.kind === 'refundInProgress' ? 'clock' : 'alert-triangle'" class="icon-18"></i-tabler>
     <div class="payout-block-body">
       <span>{{ blockMessage }}</span>
+      @if (block?.kind === 'sanctionHold') {
+        <div class="block-actions">
+          <button type="button" class="block-action-btn" (click)="openMerchantSanctions()">
+            <i-tabler name="external-link" class="icon-16"></i-tabler>
+            {{ 'd3.settlements.sanctionHold.openMerchant' | translate }}
+          </button>
+        </div>
+      }
       @if (canOfferRecalculation || block?.kind === 'debtOutstanding') {
         <div class="block-actions">
           @if (canOfferRecalculation) {

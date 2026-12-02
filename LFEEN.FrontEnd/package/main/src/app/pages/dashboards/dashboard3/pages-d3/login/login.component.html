@@ -95,7 +95,7 @@
               autocomplete="username"
               [attr.aria-invalid]="!!emailError"
               aria-describedby="login-email-error"
-              (input)="clearMessages()" />
+              (input)="onFieldInput($event)" />
           </div>
           @if (emailError) {
             <span class="field-error" id="login-email-error">
@@ -122,7 +122,7 @@
               autocomplete="current-password"
               [attr.aria-invalid]="!!passwordError"
               aria-describedby="login-password-error login-caps-lock"
-              (input)="clearMessages()"
+              (input)="onFieldInput($event)"
               (keydown)="checkCapsLock($event)"
               (keyup)="checkCapsLock($event)"
               (blur)="capsLock.set(false)" />

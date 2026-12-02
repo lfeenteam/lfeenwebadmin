@@ -1,0 +1,96 @@
+$ink: var(--d3-ink-950);
+$sub: var(--d3-slate-500);
+$line: var(--d3-slate-200);
+
+:host { display: block; }
+
+.cd { display: flex; flex-direction: column; gap: 16px; font-family: 'Cairo', sans-serif; }
+
+.cd-hero {
+  background: var(--d3-ink-0);
+  border: 1px solid $line;
+  border-radius: 22px;
+  padding: 20px;
+}
+
+.cd-hero-top { display: flex; align-items: flex-start; gap: 14px; flex-wrap: wrap; }
+
+.cd-avatar {
+  flex-shrink: 0;
+  width: 54px;
+  height: 54px;
+  border-radius: 16px;
+  background: var(--d3-slate-100);
+  color: var(--d3-slate-600);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  i-tabler { display: flex; }
+}
+
+.cd-who {
+  flex: 1;
+  min-width: 200px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  h1 { margin: 0; font-size: 22px; font-weight: 900; color: $ink; overflow-wrap: anywhere; }
+}
+
+.cd-ends { font-size: 12.5px; color: var(--d3-orange-700); font-weight: 700; }
+
+.cd-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 40px;
+  padding: 0 16px;
+  border-radius: 12px;
+  border: 1px solid $ink;
+  background: $ink;
+  color: var(--d3-ink-0);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 800;
+  cursor: pointer;
+  i-tabler { display: flex; }
+  &.is-ghost { background: var(--d3-ink-0); color: $ink; border-color: $line; }
+  &:focus-visible { outline: 2px solid var(--d3-blue-500); outline-offset: 2px; }
+}
+
+.cd-facts {
+  margin: 18px 0 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 12px 18px;
+  div { min-width: 0; }
+  dt { font-size: 12px; font-weight: 700; color: $sub; margin-bottom: 2px; }
+  dd { margin: 0; font-size: 14px; font-weight: 700; color: $ink; overflow-wrap: anywhere; }
+  dd[dir='ltr'] { text-align: start; unicode-bidi: plaintext; }
+}
+
+.cd-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.cd-stat {
+  background: var(--d3-ink-0);
+  border: 1px solid $line;
+  border-radius: 18px;
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  i-tabler { display: flex; color: $sub; }
+  small { font-size: 12.5px; color: $sub; font-weight: 700; }
+  b { font-size: 22px; font-weight: 900; color: $ink; }
+}
+
+.cd-state { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 32px 16px; }
+.cd-state-actions { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+
+@media (max-width: 760px) {
+  .cd-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

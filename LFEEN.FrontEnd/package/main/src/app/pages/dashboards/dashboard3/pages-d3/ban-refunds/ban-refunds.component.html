@@ -69,7 +69,20 @@
         </button>
       }
     </div>
+    <!-- TAS-2552: listing ban / merchant action / client action -->
+    <app-sanction-select class="b2-source" icon="filter" [options]="sourceOptions" [value]="sourceFilter"
+      [highlightWhenSet]="true" ariaLabel="d3.banRefunds.source.label"
+      (valueChange)="setSource($any($event))"></app-sanction-select>
   </div>
+
+  <!-- Opened from a sanction's "view refunds" (?sanctionId=) or a merchant (?accountId=) -->
+  @if (sanctionIdFilter || accountIdFilter) {
+    <div class="b2-focus" role="status">
+      <i-tabler name="gavel" class="icon-16" aria-hidden="true"></i-tabler>
+      <span>{{ (sanctionIdFilter ? 'd3.banRefunds.source.sanctionChip' : 'd3.banRefunds.source.accountChip') | translate: { id: sanctionIdFilter } }}</span>
+      <button type="button" (click)="clearSanctionFilter()">{{ 'd3.banRefunds.focus.clear' | translate }}</button>
+    </div>
+  }
 
   <!-- Opened from a held settlement (?bookingNumber=) -->
   @if (focusBooking && !loading && !loadError) {
@@ -89,6 +102,7 @@
           <thead>
             <tr>
               <th>{{ 'd3.banRefunds.table.booking' | translate }}</th>
+              <th>{{ 'd3.banRefunds.source.column' | translate }}</th>
               <th>{{ 'd3.banRefunds.table.listing' | translate }}</th>
               <th>{{ 'd3.banRefunds.table.amount' | translate }}</th>
               <th>{{ 'd3.banRefunds.table.status' | translate }}</th>
@@ -106,6 +120,20 @@
                   <span class="b2-mlabel">{{ 'd3.banRefunds.table.booking' | translate }}</span>
                   <b class="b2-bk">{{ row.bookingNumber || '—' }}</b>
                   <small class="b2-sub">{{ row.guestName || '—' }}</small>
+                </td>
+                <td>
+                  <span class="b2-mlabel">{{ 'd3.banRefunds.source.column' | translate }}</span>
+                  <b class="b2-src" [ngClass]="'is-' + (row.source || 'ListingBan')">{{ sourceKey(row) | translate }}</b>
+                  @if (row.source === 'MerchantSanction') {
+                    @if (canOpenSourceAccount(row)) {
+                      <button type="button" class="b2-src-link" (click)="openSourceAccount(row, $event)">{{ row.accountName || '—' }}</button>
+                    } @else {
+                      <small class="b2-sub">{{ row.accountName || '—' }}</small>
+                    }
+                  } @else if (row.source === 'ClientSanction') {
+                    <small class="b2-sub">{{ row.guestName || '—' }}</small>
+                  }
+                  @if (row.sanctionId) { <small class="b2-sub" dir="ltr">#{{ row.sanctionId }}</small> }
                 </td>
                 <td>
                   <span class="b2-mlabel">{{ 'd3.banRefunds.table.listing' | translate }}</span>
@@ -170,7 +198,7 @@
 
               @if (isOpen(row)) {
                 <tr class="b2-detail">
-                  <td colspan="6">
+                  <td colspan="7">
                     <div class="b2-strip">
                       @if (row.status === 'Resolved') {
                         <div class="b2-box">
@@ -242,7 +270,7 @@
               }
             } @empty {
               <tr class="b2-empty-row">
-                <td colspan="6">
+                <td colspan="7">
                   @if (loadError) {
                     <app-dashboard-empty variant="error" icon="cloud-off" titleKey="d3.banRefunds.errors.loadTitle" descKey="d3.banRefunds.errors.loadDesc">
                       <button type="button" class="b2-btn" (click)="load()">

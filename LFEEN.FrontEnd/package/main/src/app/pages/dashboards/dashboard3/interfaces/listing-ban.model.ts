@@ -83,6 +83,24 @@ export interface ListingBanRefund {
   /** Comes back as the enum name, not the number sent in the request. */
   noRefundReasonCategory?: NoRefundReasonName | string | null;
   noRefundAttachmentUrl?: string | null;
+  // TAS-2552: what cancelled the booking. Absent on rows from before the change = ListingBan.
+  source?: RefundSource | null;
+  /** Set when source is MerchantSanction / ClientSanction. */
+  sanctionId?: number | null;
+  accountId?: string | null;
+  /** The merchant account's name in the request language. */
+  accountName?: string | null;
+}
+
+/** TAS-2552: a listing ban (property / unit), or a platform action on a merchant or a client. */
+export type RefundSource = 'ListingBan' | 'MerchantSanction' | 'ClientSanction';
+export const REFUND_SOURCES: readonly RefundSource[] = ['ListingBan', 'MerchantSanction', 'ClientSanction'];
+
+export interface RefundListFilters {
+  status?: RefundStatus | null;
+  source?: RefundSource | null;
+  accountId?: string | null;
+  sanctionId?: number | null;
 }
 
 // ── Mark resolved (BUG-1481) ───────────────────────────────────────────────

@@ -1,0 +1,65 @@
+@if (loading && !detail) {
+  <app-dashboard-loading [rows]="5"></app-dashboard-loading>
+} @else if (!detail) {
+  <div class="cd-state" [attr.dir]="dir">
+    <app-review-empty-state
+      [icon]="loadState === 'notFound' ? 'user-off' : loadState === 'forbidden' ? 'lock' : 'alert-circle'"
+      [titleKey]="loadState === 'notFound' ? 'd3.clients.notFound' : loadState === 'forbidden' ? 'd3.state.forbidden' : 'd3.state.loadError'"
+      [descKey]="loadState === 'notFound' ? 'd3.clients.notFoundDesc' : loadState === 'forbidden' ? 'd3.state.forbiddenDesc' : 'd3.state.loadErrorDesc'">
+    </app-review-empty-state>
+    <div class="cd-state-actions">
+      @if (loadState === 'error') {
+        <button type="button" class="cd-btn" (click)="load(true)">{{ 'd3.state.retry' | translate }}</button>
+      }
+      <button type="button" class="cd-btn is-ghost" (click)="backToList()">{{ 'd3.clients.backToList' | translate }}</button>
+    </div>
+  </div>
+} @else {
+  <div class="cd" [dir]="dir">
+    <!-- Header -->
+    <section class="cd-hero">
+      <div class="cd-hero-top">
+        <span class="cd-avatar"><i-tabler name="user" class="icon-24"></i-tabler></span>
+        <div class="cd-who">
+          <h1 dir="auto">{{ name }}</h1>
+          <app-sanction-badges [sanctionKey]="detail.client.sanctionKey" [endsAtUtc]="detail.client.sanctionEndsAtUtc"
+            [hostMember]="detail.client.isHostMember"></app-sanction-badges>
+          @if (suspensionLine) { <small class="cd-ends">{{ suspensionLine }}</small> }
+        </div>
+        @if (canAct && target) {
+          <button type="button" class="cd-btn" (click)="openAction()" [matTooltip]="'d3.sanctions.actionHint' | translate">
+            <i-tabler name="gavel" class="icon-16"></i-tabler>{{ 'd3.sanctions.actionButton' | translate }}
+          </button>
+        }
+      </div>
+
+      <dl class="cd-facts">
+        <div><dt>{{ 'd3.clients.col.phone' | translate }}</dt><dd dir="ltr">{{ detail.client.phoneNumber || '—' }}</dd></div>
+        <div><dt>{{ 'd3.clients.col.email' | translate }}</dt><dd dir="ltr">{{ detail.client.email || '—' }}</dd></div>
+        <div><dt>{{ 'd3.clients.col.identity' | translate }}</dt><dd dir="ltr">{{ detail.client.identityNumberMasked || '—' }}</dd></div>
+        <div><dt>{{ 'd3.clients.nationality' | translate }}</dt><dd>{{ detail.nationality || '—' }}</dd></div>
+        <div><dt>{{ 'd3.clients.col.profile' | translate }}</dt><dd>{{ ('d3.clients.profile.' + (detail.client.profileStatus === 'Completed' ? 'completed' : 'incomplete')) | translate }}</dd></div>
+        <div><dt>{{ 'd3.clients.col.joined' | translate }}</dt><dd>{{ date(detail.client.createdAtUtc) }}</dd></div>
+        <div>
+          <dt>{{ 'd3.clients.lastActivity' | translate }}</dt>
+          <dd [matTooltip]="date(detail.lastClientActivityUtc, true)">{{ lastActivity }}</dd>
+        </div>
+        <div><dt>{{ 'd3.clients.activeSessions' | translate }}</dt><dd>{{ detail.activeClientSessions }}</dd></div>
+      </dl>
+    </section>
+
+    <!-- Booking numbers -->
+    <section class="cd-stats">
+      <div class="cd-stat"><i-tabler name="calendar-event" class="icon-20"></i-tabler><small>{{ 'd3.clients.stats.upcoming' | translate }}</small><b>{{ detail.upcomingBookings }}</b></div>
+      <div class="cd-stat"><i-tabler name="home-check" class="icon-20"></i-tabler><small>{{ 'd3.clients.stats.inProgress' | translate }}</small><b>{{ detail.staysInProgress }}</b></div>
+      <div class="cd-stat"><i-tabler name="circle-check" class="icon-20"></i-tabler><small>{{ 'd3.clients.stats.completed' | translate }}</small><b>{{ detail.completedBookings }}</b></div>
+      <div class="cd-stat"><i-tabler name="circle-x" class="icon-20"></i-tabler><small>{{ 'd3.clients.stats.cancelled' | translate }}</small><b>{{ detail.cancelledBookings }}</b></div>
+    </section>
+
+    <!-- Platform actions -->
+    @if (target) {
+      <app-sanction-panel [target]="target" [initialState]="initialState"
+        (stateLoaded)="onState($event)" (changed)="onChanged()" (notFound)="backToList()"></app-sanction-panel>
+    }
+  </div>
+}

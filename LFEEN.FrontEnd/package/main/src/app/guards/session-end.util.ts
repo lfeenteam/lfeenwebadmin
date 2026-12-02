@@ -31,8 +31,9 @@ const SESSION_CLOSED_CODES: readonly AuthErrorCode[] = [
  * - passwordChanged: the account's password was changed.
  * - revoked: the session was signed out or closed from the sessions screen.
  * - inactive: the account was deactivated.
+ * - signedOut: the admin signed out in another tab of this browser (BUG-3173).
  */
-export type SessionEndReason = 'expired' | 'elsewhere' | 'passwordChanged' | 'revoked' | 'inactive';
+export type SessionEndReason = 'expired' | 'elsewhere' | 'passwordChanged' | 'revoked' | 'inactive' | 'signedOut';
 
 export const SESSION_END_REASONS: readonly SessionEndReason[] = [
   'expired',
@@ -40,6 +41,7 @@ export const SESSION_END_REASONS: readonly SessionEndReason[] = [
   'passwordChanged',
   'revoked',
   'inactive',
+  'signedOut',
 ];
 
 const REASON_BY_CODE: Partial<Record<AuthErrorCode, SessionEndReason>> = {

@@ -12,7 +12,9 @@ import { DashboardLoadingComponent } from 'src/app/components/dashboard3/dashboa
 import { DashboardEmptyComponent } from 'src/app/components/dashboard3/dashboard-empty/dashboard-empty.component';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { AccountService } from '../../services/account.service';
-import { Account } from '../../interfaces/account.model';
+import { Account, AccountSanctionFilter } from '../../interfaces/account.model';
+import { SanctionBadgesComponent } from 'src/app/components/dashboard3/sanctions/sanction-badges/sanction-badges.component';
+import { SanctionSelectComponent } from 'src/app/components/dashboard3/sanctions/sanction-select/sanction-select.component';
 import { StatItem } from '../../interfaces/stats.model';
 import { getVisiblePages } from 'src/app/utils/pagination.util';
 
@@ -38,7 +40,9 @@ import {
     TranslateModule,
     ProfileChangesComponent,
     AppPluralPipe,
-    CountUpDirective
+    CountUpDirective,
+    SanctionBadgesComponent,
+    SanctionSelectComponent
   ],
   templateUrl: './account-management.component.html',
   styleUrl: './account-management.component.scss'
@@ -95,6 +99,8 @@ export class AccountManagementComponent implements OnInit {
       this.loadError   = this.accountService.loadFailed();
       this.loadForbidden = this.accountService.loadForbidden();
       this.newestFirst = this.accountService.newestFirst();
+      // The service may reset an invalid filter on its own (ACCOUNT_FILTER_SANCTION_INVALID).
+      this.sanctionFilter = this.accountService.sanctionFilter();
       this.pageNumbers = Array.from({ length: this.totalPages }, (_, i) => i + 1);
 
       const s = this.accountService.accountStats();
@@ -177,6 +183,28 @@ export class AccountManagementComponent implements OnInit {
   onSearchChange(query: string): void {
     this.searchQuery = query;
     this.accountService.setSearch(query);
+  }
+
+  // ── TAS-2552: platform action filter ──────────────────────────────────
+
+  sanctionFilter: AccountSanctionFilter = this.accountService.sanctionFilter();
+
+  readonly sanctionFilters: { value: AccountSanctionFilter; label: string }[] = [
+    { value: '',           label: 'd3.sanctions.filter.all' },
+    { value: 'active',     label: 'd3.sanctions.filter.active' },
+    { value: 'suspension', label: 'd3.sanctions.filter.suspension' },
+    { value: 'ban',        label: 'd3.sanctions.filter.ban' },
+    { value: 'none',       label: 'd3.sanctions.filter.none' },
+  ];
+
+  onSanctionFilterChange(value: AccountSanctionFilter): void {
+    this.sanctionFilter = value;
+    this.accountService.setSanctionFilter(value);
+  }
+
+  clearFilters(): void {
+    this.onSearchChange('');
+    if (this.sanctionFilter) this.onSanctionFilterChange('');
   }
 
   onSortChange(value: boolean): void {

@@ -1,0 +1,99 @@
+// Same look as Platform Offers' date pill and date-time popover (platform-offers.component.scss).
+:host { display: flex; flex-direction: column; gap: 8px; font-family: 'Cairo', sans-serif; }
+
+.date-pill {
+  all: unset;
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  height: 46px;
+  padding: 0 13px;
+  border: 1.5px solid var(--d3-neutral-200, var(--d3-slate-200));
+  border-radius: 12px;
+  background: var(--d3-ink-25);
+  cursor: pointer;
+  transition: border-color 0.15s, background-color 0.15s;
+
+  &:hover:not(:disabled) { border-color: var(--d3-ink-400); background: var(--d3-ink-0); }
+  &:focus-visible { outline: 2px solid var(--d3-blue-500); outline-offset: 2px; }
+  &.is-invalid { border-color: var(--d3-red-500); }
+  &:disabled { opacity: 0.7; cursor: not-allowed; }
+}
+
+.date-icon {
+  color: var(--d3-ink-600);
+  flex-shrink: 0;
+  ::ng-deep svg { display: block; width: 18px; height: 18px; stroke-width: 2; }
+}
+
+.date-label {
+  flex: 1 1 auto;
+  min-width: 0;
+  font: 600 13.5px 'Cairo', sans-serif;
+  color: var(--d3-ink-900);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  &.is-placeholder { color: var(--d3-ink-500); font-weight: 500; }
+}
+
+.date-clear {
+  display: inline-flex;
+  padding: 4px;
+  border-radius: 8px;
+  color: var(--d3-ink-500);
+  i-tabler { display: flex; width: 16px; height: 16px; }
+  &:hover { background: var(--d3-ink-100); color: var(--d3-ink-900); }
+}
+
+.date-time-popover {
+  display: flex;
+  align-items: stretch;
+
+  app-single-date-calendar { flex: 0 0 auto; }
+
+  app-time-select {
+    flex: 1 1 42%;
+    min-width: 280px;
+    box-sizing: border-box;
+    overflow-x: hidden;
+    border-inline-start: 1px solid var(--d3-ink-150);
+  }
+}
+
+@media (max-width: 640px) {
+  .date-time-popover {
+    flex-direction: column;
+    app-time-select { min-width: 0; border-inline-start: 0; border-top: 1px solid var(--d3-ink-150); }
+  }
+}
+
+::ng-deep .mat-mdc-menu-panel.single-date-calendar-menu {
+  max-width: none;
+  border-radius: 16px;
+}
+
+::ng-deep .mat-mdc-menu-panel.single-date-calendar-menu .mat-mdc-menu-content {
+  padding: 0;
+}
+
+.sef-presets { display: flex; flex-wrap: wrap; gap: 6px; }
+
+.sef-chip {
+  height: 30px;
+  padding: 0 12px;
+  border: 1px solid var(--d3-slate-200);
+  border-radius: 999px;
+  background: var(--d3-ink-0);
+  color: var(--d3-slate-700);
+  font: 700 12.5px 'Cairo', sans-serif;
+  cursor: pointer;
+  // Hover only lightens an unselected chip — on the selected one it hid the white text.
+  &:hover:not(:disabled):not(.is-active) { background: var(--d3-slate-50); border-color: var(--d3-slate-300); }
+  &.is-active { background: var(--d3-ink-950); border-color: var(--d3-ink-950); color: var(--d3-ink-0); }
+  &.is-active:hover { background: var(--d3-ink-800); border-color: var(--d3-ink-800); }
+  &:focus-visible { outline: 2px solid var(--d3-blue-500); outline-offset: 2px; }
+  &:disabled { opacity: 0.6; cursor: not-allowed; }
+}

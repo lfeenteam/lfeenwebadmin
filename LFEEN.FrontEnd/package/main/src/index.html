@@ -29,6 +29,40 @@
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700&family=Cairo:wght@300;400;500;600;700;800;900&family=IBM+Plex+Sans+Arabic:wght@300;400;500;600;700&display=swap"
     rel="stylesheet">
   <link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet">
+  <!-- Storage fallback (BUG-3182, same idea as the client's BUG-3150). When the browser
+       blocks site data, merely reading window.localStorage / sessionStorage throws a
+       SecurityError, and the first service that reads it at startup kills the bootstrap
+       (blank page). Swap each blocked storage for an in-memory one so the app runs and
+       the session lasts until the tab closes. Must stay before every other script.
+       Only a failing read triggers it: a full storage (QuotaExceededError on write) keeps
+       the real one, so a signed-in admin is never logged out by this. -->
+  <script>
+    (function () {
+      function memoryStorage() {
+        var data = {};
+        var has = function (k) { return Object.prototype.hasOwnProperty.call(data, k); };
+        var store = {
+          getItem: function (k) { k = String(k); return has(k) ? data[k] : null; },
+          setItem: function (k, v) { data[String(k)] = String(v); },
+          removeItem: function (k) { delete data[String(k)]; },
+          clear: function () { data = {}; },
+          key: function (i) { var keys = Object.keys(data); return i >= 0 && i < keys.length ? keys[i] : null; }
+        };
+        Object.defineProperty(store, 'length', { get: function () { return Object.keys(data).length; } });
+        return store;
+      }
+      ['localStorage', 'sessionStorage'].forEach(function (name) {
+        try {
+          window[name].getItem('__lfeen_storage_probe__');
+        } catch (e) {
+          try {
+            Object.defineProperty(window, name, { value: memoryStorage(), configurable: true, writable: true });
+            window.__lfeenMemoryStorage = true;
+          } catch (e2) {}
+        }
+      });
+    })();
+  </script>
   <!-- Apply light/dark before the app loads so a dark-mode page never flashes white.
        Same key and rules as ThemeService (src/app/services/theme.service.ts). -->
   <script>

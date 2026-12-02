@@ -13,6 +13,12 @@
     <span class="ac-pill" [ngClass]="'is-' + tone"><i></i>{{ statusLabel }}</span>
   </div>
 
+  <!-- TAS-2552: platform suspension / ban, payouts held -->
+  @if (account.sanctionKey || account.payoutsOnHold) {
+    <app-sanction-badges class="ac-sanctions" [sanctionKey]="account.sanctionKey" [endsAtUtc]="account.sanctionEndsAtUtc"
+      [payoutsOnHold]="account.payoutsOnHold"></app-sanction-badges>
+  }
+
   <div class="ac-meta">
     <div>
       <span class="ac-meta-label">{{ idFieldLabel }}</span>

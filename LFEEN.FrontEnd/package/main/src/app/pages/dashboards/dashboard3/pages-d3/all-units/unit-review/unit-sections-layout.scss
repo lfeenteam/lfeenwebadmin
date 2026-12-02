@@ -605,7 +605,7 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
     padding: 12px 14px 14px;
 
     > b { color: var(--d3-ink-900); font-size: 14px; font-weight: 900; line-height: 1.5; }
-    > small { color: var(--d3-ink-600); font-size: 12px; font-weight: 600; line-height: 1.6; &.is-empty { color: var(--d3-ink-400); } }
+    > small { color: var(--d3-ink-600); font-size: 12px; font-weight: 600; line-height: 1.6; &.is-empty { color: var(--d3-ink-500); font-style: italic; font-weight: 500; } }
   }
 
   &__reason {

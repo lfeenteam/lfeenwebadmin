@@ -36,6 +36,11 @@ export interface Settlement {
   originatingPayoutId: string | null;
   receiptUrl: string | null;
   receiptUploadedAtUtc: string | null;
+  /**
+   * TAS-2552: every payout of this merchant is held by a platform suspension / ban until an
+   * admin releases them from the merchant's page. Doesn't change `status` — never infer it from there.
+   */
+  accountPayoutsOnHold?: boolean;
 }
 
 export interface SettlementList {
@@ -256,9 +261,11 @@ export const PAYOUT_BLOCK_CODES = {
   needsRecalculation: 'PAYOUT_NEEDS_RECALCULATION',
   refundInProgress: 'PAYOUT_REFUND_IN_PROGRESS',
   debtOutstanding: 'MERCHANT_SETTLEMENT_DEBT_OUTSTANDING',
+  /** TAS-2552: the merchant's payouts are held by a platform suspension / ban. */
+  sanctionHold: 'PAYOUTS_ON_HOLD_BY_SANCTION',
 } as const;
 
-export type PayoutBlockKind = 'needsRecalculation' | 'refundInProgress' | 'debtOutstanding';
+export type PayoutBlockKind = 'needsRecalculation' | 'refundInProgress' | 'debtOutstanding' | 'sanctionHold';
 
 /** Statuses on which execute / fail are accepted by the backend. */
 export const ACTIONABLE_STATUSES: readonly string[] = ['Pending', 'Processing'];

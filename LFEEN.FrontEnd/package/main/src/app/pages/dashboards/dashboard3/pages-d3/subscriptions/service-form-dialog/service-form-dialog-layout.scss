@@ -339,7 +339,8 @@ $aside: 300px;
     -webkit-line-clamp: 3;
     -webkit-box-orient: vertical;
 
-    &.is-empty { color: var(--d3-ink-400); }
+    // Same as the service card: muted by weight and style, not by ink-400 (under 3:1 in the dark theme).
+    &.is-empty { color: var(--d3-ink-500); font-style: italic; font-weight: 500; }
   }
 }
 

@@ -352,6 +352,31 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
   &.is-red { border-color: var(--d3-red-200); background: var(--d3-red-50); color: var(--d3-red-600); }
 }
 
+// TAS-2552: held by a platform action on the merchant
+.sl-held {
+  font-family: inherit;
+  cursor: pointer;
+  &:hover { text-decoration: underline; }
+  &:focus-visible { outline: 2px solid var(--d3-red-500); outline-offset: 2px; }
+}
+
+.sl-held-filter {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 40px;
+  padding: 0 12px;
+  border: 1px solid var(--d3-ink-200);
+  border-radius: 12px;
+  background: var(--d3-ink-0);
+  color: var(--d3-ink-700);
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  input { width: 16px; height: 16px; accent-color: var(--d3-ink-950); margin: 0; }
+  i-tabler { display: flex; color: var(--d3-red-600); }
+}
+
 .sl-reason { display: block; margin-top: 4px; color: var(--d3-ink-500); font-size: 11px; font-weight: 600; }
 
 .sl-actions {

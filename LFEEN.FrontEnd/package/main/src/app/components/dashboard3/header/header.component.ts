@@ -6,6 +6,7 @@ import { CoreService } from 'src/app/services/core.service';
 import { appLocale } from 'src/app/utils/locale-format.util';
 import { D3IconComponent } from '../d3-icon/d3-icon.component';
 import { HeaderActionsComponent } from '../header-actions/header-actions.component';
+import { TruncateTitleDirective } from '../truncate-title/truncate-title.directive';
 
 /**
  * Executive dashboard header: page title + today's date + connection status on the start
@@ -14,7 +15,7 @@ import { HeaderActionsComponent } from '../header-actions/header-actions.compone
 @Component({
   selector: 'app-dashboard3-header',
   standalone: true,
-  imports: [MaterialModule, CommonModule, TranslateModule, D3IconComponent, HeaderActionsComponent],
+  imports: [MaterialModule, CommonModule, TranslateModule, D3IconComponent, HeaderActionsComponent, TruncateTitleDirective],
   templateUrl: './header.component.html',
   styleUrl: './header.component.scss'
 })

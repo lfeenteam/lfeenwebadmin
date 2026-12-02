@@ -164,8 +164,31 @@
     // .filters-row carries a bottom-only padding meant to separate it from the border
     // under it elsewhere — here it just throws the pills off-center against the reset
     // button next to them, since this row already has its own border-bottom.
+    // tabs-filter only wraps / collapses its pills under viewport breakpoints (992 / 768),
+    // but with the sidebar open at ~993–1200px this board is only ~710–800px wide, so the
+    // single non-shrinking row spilled past the board's edge and the last pills (employee,
+    // and priority/property on Host Support with its six filters) were clipped. Wrap by the
+    // space actually available instead, and keep the search box from being squeezed.
+    // ≤768 keeps tabs-filter's own mobile layout (search + "more filters" funnel).
     ::ng-deep .filters-row {
       padding-bottom: 0;
+    }
+
+    @media (min-width: 769px) {
+      ::ng-deep .filters-row {
+        flex-wrap: wrap;
+      }
+
+      ::ng-deep .search-box {
+        flex: 1 1 240px;
+        min-width: 220px;
+      }
+
+      ::ng-deep .filter-dropdowns {
+        flex: 1 1 auto;
+        flex-wrap: wrap;
+        min-width: 0;
+      }
     }
 
     ::ng-deep .tabs-filter-toolbar {
@@ -283,14 +306,9 @@
     display: none;
   }
 
+  // The tab strip scrolls inside app-complaint-tabs-bar (with edge arrows), not here.
   .tabs-row {
     padding: 12px 12px 0;
-    overflow-x: auto;
-    scrollbar-width: none;
-
-    &::-webkit-scrollbar {
-      display: none;
-    }
   }
 
   .content-area.chat-open {

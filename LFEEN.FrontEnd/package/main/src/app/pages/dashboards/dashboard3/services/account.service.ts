@@ -1,10 +1,10 @@
 import { Injectable, signal, computed, inject, ResourceStatus } from '@angular/core';
 import { isForbiddenError } from '../utils/transport-error.util';
 import { HttpClient } from '@angular/common/http';
-import { Observable } from 'rxjs';
-import { map } from 'rxjs/operators';
+import { Observable, throwError } from 'rxjs';
+import { catchError, map } from 'rxjs/operators';
 import { rxResource } from '@angular/core/rxjs-interop';
-import { AccountItem, AccountStats, PaginatedAccountResponse, Account, AccountDetail, AcceptAccountRequest, RejectAccountRequest, isSubmittedForReview } from '../interfaces/account.model';
+import { AccountItem, AccountStats, PaginatedAccountResponse, Account, AccountDetail, AcceptAccountRequest, RejectAccountRequest, AccountSanctionFilter, isSubmittedForReview } from '../interfaces/account.model';
 import { AccountTab } from '../pages-d3/account-management/components/account-tabs-bar/account-tabs-bar.component';
 import { CoreService } from 'src/app/services/core.service';
 import { environment } from 'src/environments/environment';
@@ -21,6 +21,8 @@ export class AccountService {
   readonly searchQuery  = signal('');
   readonly activeTab    = signal<AccountTab>('all');
   readonly newestFirst  = signal(true);
+  /** TAS-2552: platform action filter ('' = all), on top of the status tab. */
+  readonly sanctionFilter = signal<AccountSanctionFilter>('');
 
   private readonly _accountsResource = rxResource({
     request: () => ({
@@ -29,6 +31,7 @@ export class AccountService {
       search:      this.searchQuery(),
       tab:         this.activeTab(),
       newestFirst: this.newestFirst(),
+      sanction:    this.sanctionFilter(),
       lang:        this.coreService.getOptionsSignal()().language,
     }),
     loader: ({ request }) => {
@@ -41,7 +44,16 @@ export class AccountService {
       // Filtered on the server so totalCount/totalPages match the tab (empty = all).
       const statusParam = this.tabToStatusParam(request.tab);
       if (statusParam !== null) params.set('status', statusParam);
-      return this.http.get<PaginatedAccountResponse>(`${this.apiUrl}?${params}`);
+      if (request.sanction) params.set('sanction', request.sanction);
+      return this.http.get<PaginatedAccountResponse>(`${this.apiUrl}?${params}`).pipe(
+        catchError(err => {
+          // ACCOUNT_FILTER_SANCTION_INVALID: back to "all" rather than an error page (guide §9).
+          if (request.sanction && err?.error?.errorCode === 'ACCOUNT_FILTER_SANCTION_INVALID') {
+            queueMicrotask(() => this.setSanctionFilter(''));
+          }
+          return throwError(() => err);
+        }),
+      );
     }
   });
 
@@ -95,6 +107,9 @@ export class AccountService {
       propertyCount:    item.propertyCount,
       avatarInitials:   this.getInitials(displayName),
       logoUrl:          item.logoUrl,
+      sanctionKey:      item.sanctionKey ?? null,
+      sanctionEndsAtUtc: item.sanctionEndsAtUtc ?? null,
+      payoutsOnHold:    !!item.payoutsOnHold,
     };
   }
 
@@ -141,6 +156,11 @@ export class AccountService {
 
   setTab(tab: AccountTab): void {
     this.activeTab.set(tab);
+    this.currentPage.set(1);
+  }
+
+  setSanctionFilter(value: AccountSanctionFilter): void {
+    this.sanctionFilter.set(value);
     this.currentPage.set(1);
   }
 

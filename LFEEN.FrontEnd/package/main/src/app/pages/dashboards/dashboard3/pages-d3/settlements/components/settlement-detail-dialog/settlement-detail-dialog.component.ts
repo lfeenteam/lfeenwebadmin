@@ -80,6 +80,8 @@ export interface SettlementDetailDialogData {
   isRemainder: boolean;
   /** payoutReference of the original payout, when it's in the loaded list; '' otherwise. */
   originatingReference: string;
+  /** TAS-2552: all the merchant's payouts are held by a platform suspension / ban. Hold / release-hold stay available. */
+  accountPayoutsOnHold?: boolean;
 }
 
 /** One booking payment covered by the payout — amounts are pre-formatted by the opener. */
@@ -383,7 +385,7 @@ export class SettlementDetailDialogComponent {
     return !this.submitting
       && this.data.hasIban && !this.ibanMismatch
       // A refund in progress clears by itself, so trying again later is allowed; the other blocks need action first.
-      && !this.mustRecalculate && !this.isOnHold && !this.checkingRecalc
+      && !this.mustRecalculate && !this.isOnHold && !this.checkingRecalc && !this.heldBySanction
       && (!this.block || this.block.kind === 'refundInProgress')
       && amount !== null && amount > 0 && !this.amountExceedsNet
       && !!trx && trx.length <= TRX_REFERENCE_MAX
@@ -539,6 +541,18 @@ export class SettlementDetailDialogComponent {
   }
 
   /** Opens the Settlements "Merchant debts" tab, filtered on this merchant. */
+  /** TAS-2552: known from the list, or learned from a refused execute (409 PAYOUTS_ON_HOLD_BY_SANCTION). */
+  get heldBySanction(): boolean {
+    return !!this.data.accountPayoutsOnHold || this.block?.kind === 'sanctionHold';
+  }
+
+  /** The merchant's page, on the actions tab — where the payouts are released. */
+  openMerchantSanctions(): void {
+    const lang = this.router.url.split('/')[1] || 'ar';
+    this.dialogRef.close(this.block ? { decision: 'refresh' } : undefined);
+    this.router.navigate(['/', lang, 'd3', 'account-management', 'review', this.data.accountId], { queryParams: { tab: 'sanctions' } });
+  }
+
   openDebts(): void {
     const lang = this.router.url.split('/')[1] || 'ar';
     this.dialogRef.close(this.block ? { decision: 'refresh' } : undefined);

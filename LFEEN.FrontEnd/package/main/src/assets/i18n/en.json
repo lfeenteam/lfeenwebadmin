@@ -1445,11 +1445,14 @@
     "sidebar": {
       "demoAccounts": "Demo Accounts",
       "connectivityPartners": "Connected Systems",
+      "searchDemand": "Search Demand",
       "brand": "LFEEN",
       "dashboard": "Dashboard",
       "buildings": "Buildings",
       "units": "Units",
       "accountManagement": "Account Management",
+      "merchantSanctions": "Merchant Actions",
+      "clients": "Clients",
       "bookings": "Bookings",
       "complaints": "Complaints",
       "customers": "Customers",
@@ -1617,6 +1620,331 @@
         }
       }
     },
+    "searchDemand": {
+      "title": "Search Demand",
+      "intro": "Where guests search and find nothing that fits, grouped by city. A search shows up here a few seconds after it happens.",
+      "refresh": "Refresh",
+      "outsideCities": "Outside Lfeen cities",
+      "outsideHint": "Places where Lfeen has no presence",
+      "unknownCity": "Unknown city",
+      "period": {
+        "label": "Period",
+        "from": "From",
+        "to": "To",
+        "hint": "Days in Saudi time; the first and last days are both included. Up to {{max}} days.",
+        "lastDays": { "zero": "Today", "one": "1 day", "other": "{{count}} days" }
+      },
+      "owner": {
+        "sales": "Sales",
+        "merchants": "Merchants"
+      },
+      "kpi": {
+        "searches": "Total searches",
+        "avgResults": "Avg. results {{avg}}",
+        "zeroResults": "Searches with no results",
+        "zeroShare": "of all searches",
+        "noUnits": "No units in the area",
+        "gap": "Units exist but weren't available"
+      },
+      "split": {
+        "title": "Why did guests find nothing?",
+        "count": { "zero": "No searches", "one": "1 search", "other": "{{count}} searches" },
+        "aria": "{{sales}} with no units in the area, {{merchants}} with units that weren't available"
+      },
+      "table": {
+        "title": "Cities",
+        "orderHint": "Most searches with no results first, then most searches",
+        "city": "City",
+        "district": "District",
+        "searches": "Searches",
+        "zeroResults": "No results",
+        "noUnits": "No units",
+        "share": "Share",
+        "avgResults": "Avg. results",
+        "details": "Details",
+        "causes": "No units / unavailable"
+      },
+      "details": {
+        "topPlaces": "Top places",
+        "outsideTitle": "Places guests asked for",
+        "outsideHint": "No Lfeen city there — candidates for expansion.",
+        "topArrival": "Top arrival:",
+        "topCheckIns": "Top check-in dates",
+        "districts": "Districts",
+        "zeroOf": "{{count}} with no results",
+        "noPlaces": "No places in this period.",
+        "noDates": "No check-in dates in this period.",
+        "noDistricts": "Nobody searched a specific district in this city during the period."
+      },
+      "empty": {
+        "title": "No searches in this period",
+        "desc": "No guest searches were recorded in the selected period. Try a longer one."
+      },
+      "errors": {
+        "periodTitle": "Invalid period",
+        "periodDesc": "The start date must be on or before the end date, and the period can't exceed 366 days.",
+        "resetPeriod": "Back to the last 30 days",
+        "forbiddenTitle": "You can't view this report",
+        "forbiddenDesc": "This report needs the Search Demand permission. Contact your administrator.",
+        "loadTitle": "Couldn't load the report",
+        "loadDesc": "Something went wrong while fetching the search data. Try again."
+      }
+    },
+    "sanctions": {
+      "actionButton": "Take action",
+      "actionHint": "Warn, suspend or ban this account",
+      "endField": {
+        "placeholder": "Pick when the suspension ends",
+        "clear": "Clear date",
+        "quick": "Quick durations",
+        "preset": { "1": "1 day", "3": "3 days", "7": "1 week", "14": "2 weeks", "30": "1 month" }
+      },
+      "currencySar": "SAR",
+      "level": { "Warning": "Warning", "Suspension": "Suspension", "Ban": "Ban" },
+      "status": { "Active": "Active", "Expired": "Period ended", "Lifted": "Lifted", "Warning": "Warning" },
+      "badge": {
+        "suspended": "Suspended",
+        "suspendedUntil": "Suspended until {{date}}",
+        "suspensionEnded": "Suspension ended",
+        "banned": "Banned",
+        "payoutsHeld": "Payouts held",
+        "payoutsHeldHint": "This merchant's payouts are held until they're released from the merchant's page"
+      },
+      "tabs": { "details": "Account details", "sanctions": "Actions" },
+      "filter": {
+        "label": "Action status",
+        "all": "All",
+        "active": "Under an active action",
+        "suspension": "Suspended",
+        "ban": "Banned",
+        "none": "No action"
+      },
+      "dialog": {
+        "title": "Take action",
+        "subtitle": "Choose a level and write the reason. The account holder is notified with the reason.",
+        "cancel": "Cancel",
+        "levelLabel": "Level",
+        "levelHint": {
+          "Warning": "A notice of the violation, no restriction",
+          "Suspension": "Blocked for a set period, then restored automatically",
+          "Ban": "Blocked until an admin lifts it"
+        },
+        "endsAtLabel": "Ends on",
+        "endsAtHint": "Riyadh time, at most one year from now.",
+        "reasonLabel": "Reason",
+        "reasonPlaceholder": "State the reason clearly — it's sent to the account holder and kept in the log.",
+        "hostMemberNote": "This client is also a member of a merchant account. The action applies to the client app only; their host app keeps working. To stop the account itself, take action from the merchant's page.",
+        "bookingsKeep": "Keep them",
+        "bookingsCancel": "Cancel them with a full refund to the client ({{amount}})",
+        "impactTitle": "What happens",
+        "previewError": "The impact can't be shown right now.",
+        "retry": "Try again",
+        "warningOnlyMerchant": "The merchant gets a notification with the reason only — no restriction.",
+        "warningOnlyClient": "The client gets a notification with the reason only — nothing is blocked.",
+        "merchantHidden": "The merchant can't sign in, and their listings are hidden from clients.",
+        "noBookingsToCancel": "No upcoming bookings will be cancelled.",
+        "noUpcoming": "No upcoming bookings.",
+        "bookingsToCancel": {
+          "one": "{{count}} booking will be cancelled with a full refund ({{amount}}).",
+          "other": "{{count}} bookings will be cancelled with a full refund ({{amount}})."
+        },
+        "upcomingBookings": {
+          "one": "Upcoming bookings ({{count}} booking, {{amount}})",
+          "other": "Upcoming bookings ({{count}} bookings, {{amount}})"
+        },
+        "staysInProgress": {
+          "one": "{{count}} guest is staying now and will complete the stay.",
+          "other": "{{count}} guests are staying now and will complete their stays."
+        },
+        "sessionsUntil": "All their client-app sessions end now, and they can't sign in until {{date}}.",
+        "sessionsUntilLifted": "All their client-app sessions end now, and they can't sign in until the action is lifted.",
+        "payoutsWillBeHeld": "The merchant's payouts will be held until released.",
+        "payoutsAlreadyHeld": "The merchant's payouts are already held.",
+        "currentSuspension": "an active suspension until {{date}}",
+        "currentBan": "an active ban",
+        "currentReplaced": "There is {{what}}; the {{level}} will replace it.",
+        "currentStays": "There is {{what}}; it stays as it is.",
+        "ack": "I understand these bookings will be cancelled and won't come back.",
+        "confirm": "Confirm",
+        "confirmWarning": "Send warning",
+        "confirmSuspension": "Confirm suspension",
+        "confirmBan": "Confirm ban",
+        "errors": {
+          "reasonRequired": "A reason is required.",
+          "endRequired": "Set when the suspension ends.",
+          "endPast": "The end must be in the future.",
+          "endTooFar": "A suspension can't be longer than one year."
+        }
+      },
+      "toast": {
+        "merchant": {
+          "warning": "Warning sent to the merchant",
+          "suspended": "Merchant suspended until {{date}}",
+          "banned": "Merchant banned"
+        },
+        "client": {
+          "warning": "Warning sent to the client",
+          "suspended": "Client suspended until {{date}}",
+          "banned": "Client banned"
+        },
+        "sessionsEnded": {
+          "one": "{{count}} session ended",
+          "other": "{{count}} sessions ended"
+        },
+        "bookingsCancelled": {
+          "one": "{{count}} booking cancelled",
+          "other": "{{count}} bookings cancelled"
+        },
+        "replaced": "the previous action was closed"
+      },
+      "errors": {
+        "forbidden": "You don't have permission for this.",
+        "network": "Couldn't reach the server.",
+        "inProgress": "Another action is being applied to this account right now. Try again in a moment.",
+        "inProgressClient": "Another action is being applied to this client right now. Try again in a moment.",
+        "unconfirmed": "We couldn't confirm the operation went through. Check the log, then try again.",
+        "demoMerchant": "Demo accounts are disabled from the Demo Accounts page.",
+        "demoClient": "A demo account can't be acted on.",
+        "merchantNotFound": "This account doesn't exist.",
+        "clientNotFound": "This client doesn't exist.",
+        "alreadyLifted": "This action was already lifted.",
+        "notLiftable": "This action can't be lifted.",
+        "notFound": "This action doesn't exist.",
+        "stillActive": "Lift the suspension or ban first.",
+        "payoutsNotOnHold": "The payouts aren't held."
+      },
+      "lift": {
+        "titleSuspension": "Lift suspension",
+        "titleBan": "Lift ban",
+        "confirmSuspension": "Lift suspension",
+        "confirmBan": "Lift ban",
+        "reasonLabel": "Reason for lifting",
+        "reasonPlaceholder": "e.g. Appeal accepted",
+        "noteMerchantActive": "The account becomes active again, and its listings return to “Under review”.",
+        "noteClientActive": "The client can sign in right away.",
+        "noteBookings": "Cancelled bookings won't come back.",
+        "notePayouts": "Payouts stay held until you release them.",
+        "successMerchantSuspension": "Suspension lifted. Payouts are still held — release them after review.",
+        "successMerchantBan": "Ban lifted. Payouts are still held — release them after review.",
+        "successClientSuspension": "Suspension lifted — the client can sign in now.",
+        "successClientBan": "Ban lifted — the client can sign in now."
+      },
+      "release": {
+        "title": "Release payouts",
+        "desc": "All held payouts of {{name}} will be released and become ready to transfer. Make sure you've reviewed them.",
+        "confirm": "Release payouts",
+        "success": "Payouts released."
+      },
+      "panel": {
+        "nowTitle": "Current status",
+        "refresh": "Refresh",
+        "loadError": "Couldn't load the actions.",
+        "none": "No active action",
+        "suspendedUntil": "Suspended until {{date}}",
+        "banned": "Banned",
+        "lift": "Lift",
+        "payoutsHeldSince": "Payouts held since {{date}}",
+        "payoutsHeldHint": "The merchant's payouts aren't transferred until an admin releases them.",
+        "release": "Release payouts",
+        "releaseLocked": "Lift the suspension or ban first",
+        "historyTitle": "Action history",
+        "emptyMerchant": "No actions on this merchant.",
+        "emptyClient": "No actions on this client.",
+        "endsLine": "Suspension ends {{date}} ({{left}})",
+        "daysLeft": {
+          "one": "{{count}} day left",
+          "other": "{{count}} days left"
+        }
+      },
+      "history": {
+        "period": "Period",
+        "periodValue": "{{from}} to {{to}}",
+        "bookings": "Bookings",
+        "bookingsKept": "Bookings kept",
+        "bookingsCancelled": {
+          "one": "{{count}} booking cancelled",
+          "other": "{{count}} bookings cancelled"
+        },
+        "by": "By",
+        "liftAdmin": "Lifted {{date}} by {{name}}: {{reason}}",
+        "liftReplaced": "Replaced by a newer action ({{date}})",
+        "liftAuto": "Lifted automatically when the period ended ({{date}})",
+        "released": "Payouts released by {{name}} on {{date}}",
+        "viewRefunds": "View refunds"
+      },
+      "log": {
+        "merchantTitle": "Merchant Actions",
+        "merchantIntro": "Every warning, suspension and ban on merchants. Lifting and releasing are done from the merchant's page.",
+        "clientTitle": "Client Actions",
+        "clientIntro": "Every warning, suspension and ban on clients.",
+        "searchMerchant": "Search reason, admin, account name or reference code",
+        "searchClient": "Search reason, admin, client name, phone or e-mail",
+        "statusFilter": "Status",
+        "levelFilter": "Level",
+        "statusOption": { "all": "All", "active": "Active", "expired": "Period ended", "lifted": "Lifted", "warning": "Warnings" },
+        "oneMerchant": "Actions on one merchant",
+        "oneClient": "Actions on one client",
+        "clearFilter": "Clear filter",
+        "colMerchant": "Account",
+        "colClient": "Client",
+        "colLevel": "Level",
+        "colStatus": "Status",
+        "colReason": "Reason",
+        "colPeriod": "Period",
+        "colBookings": "Bookings",
+        "colBy": "By",
+        "colLift": "Lifted",
+        "until": "until {{date}}",
+        "bookingsKept": "Kept",
+        "liftedAuto": "Automatically",
+        "empty": "No actions",
+        "emptyDesc": "Every action taken will show up here.",
+        "noResults": "No results",
+        "noResultsDesc": "Try another search or filter.",
+        "resetFilters": "Clear filters",
+        "total": {
+          "one": "{{count}} action",
+          "other": "{{count}} actions"
+        }
+      }
+    },
+    "clients": {
+      "title": "Clients",
+      "detailsTitle": "Client details",
+      "intro": "Everyone who has signed in to the client app at least once.",
+      "tabs": { "clients": "Clients", "sanctions": "Action log" },
+      "searchPlaceholder": "Search name, phone, e-mail or ID number",
+      "searchHint": "Searching by ID needs the full number.",
+      "profileFilter": "Profile",
+      "profile": { "all": "All", "completed": "Complete", "incomplete": "Incomplete" },
+      "hostMember": "Also a host",
+      "hostMemberHint": "A member of a merchant account; their host app isn't affected by client actions.",
+      "col": {
+        "name": "Name",
+        "phone": "Phone",
+        "email": "E-mail",
+        "identity": "ID",
+        "profile": "Profile",
+        "bookings": "Bookings",
+        "joined": "Joined",
+        "status": "Status"
+      },
+      "nationality": "Nationality",
+      "lastActivity": "Last activity",
+      "activeSessions": "Open sessions",
+      "stats": { "upcoming": "Upcoming", "inProgress": "Staying now", "completed": "Completed", "cancelled": "Cancelled" },
+      "empty": "No clients",
+      "emptyDesc": "Everyone who signs in to the client app shows up here.",
+      "noResults": "No results",
+      "noResultsDesc": "Try another search or filter.",
+      "notFound": "Client not found",
+      "notFoundDesc": "The account may have been deleted, or the link is wrong.",
+      "backToList": "Back to clients",
+      "total": {
+        "one": "{{count}} client",
+        "other": "{{count}} clients"
+      }
+    },
     "banRefunds": {
       "layout": {
         "title": "Ban refunds",
@@ -1641,6 +1969,21 @@
         "stepResolved": "Closed manually"
       },
       "title": "Ban Refunds",
+      "source": {
+        "label": "Source",
+        "column": "Source",
+        "all": "All sources",
+        "option": {
+          "ListingBan": "Listing ban",
+          "MerchantSanction": "Merchant action",
+          "ClientSanction": "Client action"
+        },
+        "listingBan": "Listing ban",
+        "merchantSanction": "Merchant action",
+        "clientSanction": "Client action",
+        "sanctionChip": "Refunds of action #{{id}}",
+        "accountChip": "Refunds of this merchant"
+      },
       "currencySar": "SAR",
       "intro": "Guest refunds for bookings cancelled because a building or unit was banned. Refunds run automatically; failures land here under “Needs manual review”.",
       "refresh": "Refresh",
@@ -2820,7 +3163,9 @@
           "revokedTitle": "Session ended",
           "revokedBody": "This session was signed out. Sign in again to continue.",
           "inactiveTitle": "Account deactivated",
-          "inactiveBody": "Your account has been deactivated. Contact your administrator to reactivate it."
+          "inactiveBody": "Your account has been deactivated. Contact your administrator to reactivate it.",
+          "signedOutTitle": "Signed out",
+          "signedOutBody": "You signed out in another tab of this browser. Sign in again to continue."
         },
         "errors": {
           "emailRequired": "Enter your email",
@@ -6076,8 +6421,16 @@
         "block": {
           "needsRecalculation": "This payout must be recalculated before it can be executed.",
           "refundInProgress": "A refund on this payout is still in progress — please try again later.",
-          "debtOutstanding": "This merchant has an outstanding settlement debt."
+          "debtOutstanding": "This merchant has an outstanding settlement debt.",
+          "sanctionHold": "This merchant's payouts are held by a platform suspension or ban. Release them from the account page first."
         }
+      },
+      "sanctionHold": {
+        "badge": "Held by a merchant action",
+        "detail": "All of this merchant's payouts are held by a platform suspension or ban and can't be executed until they're released from the merchant's page. Holding and releasing a single payout still work.",
+        "tooltip": "Release the merchant's payouts from the account page first",
+        "openMerchant": "Open the merchant's page",
+        "filter": "Held by an action only"
       },
       "recalc": {
         "badge": "Needs recalculation",

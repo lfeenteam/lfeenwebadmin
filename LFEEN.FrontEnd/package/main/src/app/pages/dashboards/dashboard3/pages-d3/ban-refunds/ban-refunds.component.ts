@@ -16,11 +16,12 @@ import { getVisiblePages, formatLocalizedNumber } from 'src/app/utils/pagination
 import { ListingBanService } from '../../services/listing-ban.service';
 import { transportErrorMessage } from '../../utils/transport-error.util';
 import { LoginService } from '../../services/login/login.service';
-import { ListingBanRefund, NO_REFUND_REASON_OPTIONS, RefundStatus } from '../../interfaces/listing-ban.model';
+import { ListingBanRefund, NO_REFUND_REASON_OPTIONS, REFUND_SOURCES, RefundListFilters, RefundSource, RefundStatus } from '../../interfaces/listing-ban.model';
 import { RefundResolveDialogComponent, RefundResolveDialogData, RefundResolveResult } from './refund-resolve-dialog/refund-resolve-dialog.component';
 import { RefundRetryDialogComponent, RefundRetryDialogData } from './refund-retry-dialog/refund-retry-dialog.component';
 import { appLocale } from 'src/app/utils/locale-format.util';
 import { AppPluralPipe } from 'src/app/pipes/app-plural.pipe';
+import { SanctionSelectComponent, SanctionSelectOption } from 'src/app/components/dashboard3/sanctions/sanction-select/sanction-select.component';
 
 type RefundTab = RefundStatus | 'All';
 
@@ -52,7 +53,7 @@ const ERROR_KEYS: Record<string, string> = {
 @Component({
   selector: 'app-ban-refunds',
   standalone: true,
-  imports: [CommonModule, TablerIconsModule, TranslateModule, MatTooltipModule, DashboardEmptyComponent, DashboardLoadingComponent, AppPluralPipe],
+  imports: [CommonModule, TablerIconsModule, TranslateModule, MatTooltipModule, DashboardEmptyComponent, DashboardLoadingComponent, AppPluralPipe, SanctionSelectComponent],
   templateUrl: './ban-refunds.component.html',
   styleUrls: ['./ban-refunds.component.scss', './ban-refunds-layout.scss']
 })
@@ -211,11 +212,64 @@ export class BanRefundsComponent implements OnInit {
     this.loadCounts();
   }
 
+  // ── TAS-2552: where the refund came from ────────────────────────────────
+
+  readonly sourceOptions: SanctionSelectOption[] = [
+    { value: '', label: 'd3.banRefunds.source.all' },
+    ...REFUND_SOURCES.map(s => ({ value: s, label: `d3.banRefunds.source.option.${s}` })),
+  ];
+  /** '' = every source. */
+  sourceFilter: RefundSource | '' = '';
+  /** ?sanctionId= — opened from a sanction's "view refunds"; shown as a removable chip. */
+  sanctionIdFilter: number | null = null;
+  /** ?accountId= — refunds of one merchant account. */
+  accountIdFilter: string | null = null;
+
+  private get filterBase(): RefundListFilters {
+    return { source: this.sourceFilter || null, sanctionId: this.sanctionIdFilter, accountId: this.accountIdFilter };
+  }
+
+  setSource(value: RefundSource | ''): void {
+    if (value === this.sourceFilter) return;
+    this.sourceFilter = value;
+    this.currentPage = 1;
+    this.router.navigate([], { relativeTo: this.route, queryParams: { source: value || null }, queryParamsHandling: 'merge', replaceUrl: true });
+    this.refreshAll();
+  }
+
+  clearSanctionFilter(): void {
+    this.sanctionIdFilter = null;
+    this.accountIdFilter = null;
+    this.currentPage = 1;
+    this.router.navigate([], { relativeTo: this.route, queryParams: { sanctionId: null, accountId: null }, queryParamsHandling: 'merge', replaceUrl: true });
+    this.refreshAll();
+  }
+
+  sourceKey(row: ListingBanRefund): string {
+    switch (row.source) {
+      case 'MerchantSanction': return 'd3.banRefunds.source.merchantSanction';
+      case 'ClientSanction':   return 'd3.banRefunds.source.clientSanction';
+      default:                 return 'd3.banRefunds.source.listingBan';
+    }
+  }
+
+  /** Merchant action → the merchant's page (actions tab). Clients carry no id on the row, so no link. */
+  canOpenSourceAccount(row: ListingBanRefund): boolean {
+    return row.source === 'MerchantSanction' && !!row.accountId;
+  }
+
+  openSourceAccount(row: ListingBanRefund, event: Event): void {
+    event.stopPropagation();
+    if (!row.accountId) return;
+    const lang = this.translate.currentLang || 'ar';
+    this.router.navigate([lang, 'd3', 'account-management', 'review', row.accountId], { queryParams: { tab: 'sanctions' } });
+  }
+
   /** One small request per status (page size 1) — the list endpoint returns only the active tab's total. */
   private loadCounts(): void {
     this.countSubs.forEach(s => s.unsubscribe());
     this.countSubs = this.tabs.map(tab =>
-      this.banService.getRefunds(tab.id === 'All' ? null : tab.id, 1, 1)
+      this.banService.getRefunds({ ...this.filterBase, status: tab.id === 'All' ? null : tab.id }, 1, 1)
         .pipe(takeUntilDestroyed(this.destroyRef))
         .subscribe({
           next: res => { this.counts[tab.id] = res.totalCount; setTimeout(() => this.moveThumb()); },
@@ -268,6 +322,11 @@ export class BanRefundsComponent implements OnInit {
     const status = params.get('status')?.trim();
     const tab = this.tabs.find(t => t.id.toLowerCase() === status?.toLowerCase());
     if (tab) this.activeTab = tab.id;
+    const source = REFUND_SOURCES.find(s => s.toLowerCase() === params.get('source')?.trim().toLowerCase());
+    if (source) this.sourceFilter = source;
+    const sanctionId = Number(params.get('sanctionId'));
+    if (Number.isInteger(sanctionId) && sanctionId > 0) this.sanctionIdFilter = sanctionId;
+    this.accountIdFilter = params.get('accountId')?.trim() || null;
     this.load();
     this.loadCounts();
     // failureReason comes back localized (Accept-Language), so the rows must be refetched.
@@ -298,7 +357,7 @@ export class BanRefundsComponent implements OnInit {
     this.loading = true;
     this.loadError = false;
     const status = this.activeTab === 'All' ? null : this.activeTab;
-    this.loadSub = this.banService.getRefunds(status, this.currentPage, PAGE_SIZE)
+    this.loadSub = this.banService.getRefunds({ ...this.filterBase, status }, this.currentPage, PAGE_SIZE)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: res => {
@@ -312,7 +371,13 @@ export class BanRefundsComponent implements OnInit {
           }
           this.scrollToFocused();
         },
-        error: () => {
+        error: err => {
+          // A source the server doesn't know (LISTING_BAN_REFUND_FILTER_SOURCE_INVALID): back to every source.
+          if (this.sourceFilter && err?.error?.errorCode === 'LISTING_BAN_REFUND_FILTER_SOURCE_INVALID') {
+            this.loading = false;
+            this.setSource('');
+            return;
+          }
           this.rows = [];
           this.loading = false;
           this.loadError = true;

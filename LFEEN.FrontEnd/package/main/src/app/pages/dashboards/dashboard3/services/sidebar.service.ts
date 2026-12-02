@@ -159,6 +159,8 @@ export class SidebarService {
       'units':            'smart-home',
       'properties':       'building-skyscraper',
       'accounts':         'users',
+      'merchant-sanctions': 'gavel',
+      'clients':          'user-heart',
       'bookings':         'calendar-time',
       'complaints':       'message-exclamation',
       'client-faq':       'help-circle',
@@ -177,7 +179,8 @@ export class SidebarService {
       'esim':             'device-sim',
       'subscriptions':    'credit-card',
       'demo-accounts':    'flask',
-      'connectivity-partners': 'plug-connected'
+      'connectivity-partners': 'plug-connected',
+      'search-demand':    'map-search'
     };
 
     const exactRouteMap: { [key: string]: string } = {
@@ -188,6 +191,9 @@ export class SidebarService {
       'units':           '/d3/units',
       'properties':      '/d3/buildings',
       'accounts':        '/d3/account-management',
+      // TAS-2552 (the payload's own routes are /admin/merchant-sanctions and /admin/clients).
+      'merchant-sanctions': '/d3/merchant-sanctions',
+      'clients':         '/d3/clients',
       'bookings':        '/d3/bookings',
       'complaints':      '/d3/complaints',
       'client-faq':      '/d3/client-faq',
@@ -212,7 +218,9 @@ export class SidebarService {
       // Sent only to admins holding DemoAccounts.View (the payload's own route is /admin/demo-accounts).
       'demo-accounts':   '/d3/demo-accounts',
       // Sent only to admins holding ConnectivityPartners.View — its four screens are tabs of one page.
-      'connectivity-partners': '/d3/connectivity-partners'
+      'connectivity-partners': '/d3/connectivity-partners',
+      // Sent only to admins holding SearchDemand.View (the payload's own route is /admin/search-demand).
+      'search-demand':   '/d3/search-demand'
     };
 
     // Labels come from the payload's title; these keys are only the fallback for an
@@ -224,6 +232,8 @@ export class SidebarService {
       'complaints':      'd3.sidebar.complaints',
       'bookings':        'd3.sidebar.bookings',
       'accounts':        'd3.sidebar.accountManagement',
+      'merchant-sanctions': 'd3.sidebar.merchantSanctions',
+      'clients':         'd3.sidebar.clients',
       'properties':      'd3.sidebar.buildings',
       'units':           'd3.sidebar.units',
       'control-center':  'd3.sidebar.controlCenter',
@@ -238,7 +248,8 @@ export class SidebarService {
       'esim':            'd3.sidebar.esim',
       'subscriptions':   'd3.sidebar.subscriptions',
       'demo-accounts':   'd3.sidebar.demoAccounts',
-      'connectivity-partners': 'd3.sidebar.connectivityPartners'
+      'connectivity-partners': 'd3.sidebar.connectivityPartners',
+      'search-demand':   'd3.sidebar.searchDemand'
     };
 
     // The payload's titles for these arrive mis-cased ("Esim", "Client Faq"), so the

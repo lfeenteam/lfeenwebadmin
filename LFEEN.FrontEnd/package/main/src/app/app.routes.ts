@@ -559,6 +559,22 @@ export const routes: Routes = [
                 },
               },
               {
+                // TAS-2854: where guests search and find nothing. Needs SearchDemand.View.
+                path: 'search-demand',
+                // authGuard first: it may refresh the token, which reloads the permissions.
+                canActivate: [authGuard, pageFlagGuard('search-demand'), pageAccessGuard('searchDemand')],
+                loadComponent: () =>
+                  import(
+                    './pages/dashboards/dashboard3/pages-d3/search-demand/search-demand.component'
+                  ).then((m) => m.SearchDemandComponent),
+                data: {
+                  header: 'page',
+                  titleKey: 'd3.searchDemand.title',
+                  breadcrumbKey: 'd3.header.platform',
+                  showDate: false
+                },
+              },
+              {
                 path: 'ban-refunds',
                 canActivate: [authGuard, pageAccessGuard('banRefunds')],
                 loadComponent: () =>
@@ -662,6 +678,51 @@ export const routes: Routes = [
                   titleKey: 'd3.profileChanges.reviewTitle',
                   breadcrumbKey: 'd3.accountManagement.title',
                   breadcrumbRoute: 'account-management',
+                  showBack: true
+                },
+              },
+              {
+                // TAS-2552: every warning / suspension / ban on every merchant (Accounts.View).
+                path: 'merchant-sanctions',
+                canActivate: [authGuard, pageFlagGuard('merchant-sanctions'), pageAccessGuard('merchantSanctions')],
+                loadComponent: () =>
+                  import(
+                    './pages/dashboards/dashboard3/pages-d3/merchant-sanctions/merchant-sanctions.component'
+                  ).then((m) => m.MerchantSanctionsComponent),
+                data: {
+                  header: 'page',
+                  titleKey: 'd3.sanctions.log.merchantTitle',
+                  breadcrumbKey: 'd3.header.platform',
+                  showDate: true
+                },
+              },
+              {
+                // TAS-2552 phase 2: client (guest) list + the client actions log tab (Clients.View).
+                path: 'clients',
+                canActivate: [authGuard, pageFlagGuard('clients'), pageAccessGuard('clients')],
+                loadComponent: () =>
+                  import(
+                    './pages/dashboards/dashboard3/pages-d3/clients/clients-list/clients-list.component'
+                  ).then((m) => m.ClientsListComponent),
+                data: {
+                  header: 'page',
+                  titleKey: 'd3.clients.title',
+                  breadcrumbKey: 'd3.header.platform',
+                  showDate: true
+                },
+              },
+              {
+                path: 'clients/:userId',
+                canActivate: [authGuard, pageFlagGuard('clients'), pageAccessGuard('clients')],
+                loadComponent: () =>
+                  import(
+                    './pages/dashboards/dashboard3/pages-d3/clients/client-details/client-details.component'
+                  ).then((m) => m.ClientDetailsComponent),
+                data: {
+                  header: 'page',
+                  titleKey: 'd3.clients.detailsTitle',
+                  breadcrumbKey: 'd3.clients.title',
+                  breadcrumbRoute: 'clients',
                   showBack: true
                 },
               },

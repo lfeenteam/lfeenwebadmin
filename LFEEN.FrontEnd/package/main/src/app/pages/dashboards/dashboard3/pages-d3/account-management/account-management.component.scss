@@ -135,6 +135,12 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
   &:focus-visible { outline: 2px solid $ink; outline-offset: 2px; }
 }
 
+// TAS-2552: platform action filter
+.am-sanction { min-width: 180px; }
+.am-sanction ::ng-deep .ss { height: 40px; }
+
+.am-who-text app-sanction-badges { margin-top: 4px; }
+
 // ── Summary ─────────────────────────────────────────────────────────────────
 .am-summary {
   padding: 18px;

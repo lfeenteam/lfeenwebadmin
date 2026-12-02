@@ -56,6 +56,9 @@ interface SettlementRow {
   transferRef: string;
   /** undefined = not fetched yet, null = fetched but the backend has no reason on file. */
   rejectionReason?: string | null;
+  /** TAS-2552: held by a platform suspension / ban on the merchant (status unchanged). */
+  accountId: string;
+  payoutsHeld: boolean;
 }
 
 const PAGE_SIZE = 8;
@@ -417,6 +420,25 @@ export class SettlementsComponent implements OnInit {
     this.applyFilters();
   }
 
+  /** TAS-2552: only payouts held by a platform action on their merchant. */
+  onlyHeld = false;
+
+  get hasHeldPayouts(): boolean {
+    return this.allSettlements.some(r => r.payoutsHeld);
+  }
+
+  onOnlyHeldChange(value: boolean): void {
+    this.onlyHeld = value;
+    this.currentPage = 1;
+    this.applyFilters();
+  }
+
+  openHeldMerchant(row: SettlementRow, event: Event): void {
+    event.stopPropagation();
+    const lang = this.translate.currentLang || 'ar';
+    this.router.navigate([lang, 'd3', 'account-management', 'review', row.accountId], { queryParams: { tab: 'sanctions' } });
+  }
+
   get totalCount(): number {
     return this.filtered.length;
   }
@@ -494,6 +516,8 @@ export class SettlementsComponent implements OnInit {
         netAmount: detail.netAmount,
         needsRecalculation: this.recalcStateOf(detail.id, detail.payoutReference) !== null,
         canExecute: this.canExecute() && ACTIONABLE_STATUSES.includes(detail.status),
+        accountPayoutsOnHold: !!detail.accountPayoutsOnHold
+          || !!this.allSettlements.find(r => r.id === detail.id)?.payoutsHeld,
         // A Failed / OnHold payout can't be executed here, but can (and may need to) be recalculated.
         canRecalculate: this.canExecute() && RECALCULABLE_STATUSES.includes(detail.status),
         accountName: detail.merchantName?.trim() || EMPTY,
@@ -622,6 +646,8 @@ export class SettlementsComponent implements OnInit {
         : s.status === 'Completed' && typeof s.netAmount === 'number' ? s.netAmount : null,
       transferRef: s.bankTransferReference?.trim() || '',
       rejectionReason: cached,
+      accountId: s.accountId,
+      payoutsHeld: !!s.accountPayoutsOnHold,
     };
   }
 
@@ -633,7 +659,9 @@ export class SettlementsComponent implements OnInit {
 
   private applyFilters(): void {
     const q = this.searchQuery.trim().toLowerCase();
-    const list = q ? this.allSettlements.filter(r => r.searchText.includes(q)) : [...this.allSettlements];
+    let list = q ? this.allSettlements.filter(r => r.searchText.includes(q)) : [...this.allSettlements];
+    // Every page of the tab is already loaded, so this is the same as ?payoutsOnHold=true on the server.
+    if (this.onlyHeld) list = list.filter(r => r.payoutsHeld);
     const time = (r: SettlementRow) => r.requestDate?.getTime() ?? 0;
     list.sort((a, b) => (this.newestFirst ? time(b) - time(a) : time(a) - time(b)));
     this.filtered = list;

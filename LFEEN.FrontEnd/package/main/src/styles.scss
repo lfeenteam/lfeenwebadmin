@@ -461,6 +461,13 @@ html[dir="rtl"] .dir-icon {
   }
 }
 
+// TAS-2552: sanction dialogs (take action / lift / release payouts).
+.sanction-dialog-panel .mat-mdc-dialog-surface {
+  border-radius: 24px !important;
+  overflow: hidden;
+  box-shadow: 0 24px 60px -16px rgba(15, 23, 42, 0.35) !important;
+}
+
 // Operation details drawer (team management → سجل العمليات): full-height side sheet.
 .audit-drawer-panel .mat-mdc-dialog-surface {
   border-radius: 0 !important;

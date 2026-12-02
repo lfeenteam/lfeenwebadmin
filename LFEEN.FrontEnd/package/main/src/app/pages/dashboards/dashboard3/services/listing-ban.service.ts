@@ -8,6 +8,7 @@ import {
   ListingBanResult,
   ListingKind,
   MarkBanRefundResolvedRequest,
+  RefundListFilters,
   RefundListResponse,
   RefundStatus,
 } from '../interfaces/listing-ban.model';
@@ -44,10 +45,17 @@ export class ListingBanService {
 
   // ── Refunds ────────────────────────────────────────────────────────────
 
-  /** Omitting status returns every refund. */
-  getRefunds(status: RefundStatus | null, pageNumber = 1, pageSize = 20): Observable<RefundListResponse> {
+  /**
+   * Omitting status returns every refund. TAS-2552 filters: source (listing ban / merchant
+   * or client action), accountId, and sanctionId (opened from a sanction's "view refunds").
+   */
+  getRefunds(filters: RefundStatus | null | RefundListFilters, pageNumber = 1, pageSize = 20): Observable<RefundListResponse> {
+    const f: RefundListFilters = typeof filters === 'object' && filters !== null ? filters : { status: filters };
     const params = new URLSearchParams({ pageNumber: String(pageNumber), pageSize: String(pageSize) });
-    if (status) params.set('status', status);
+    if (f.status) params.set('status', f.status);
+    if (f.source) params.set('source', f.source);
+    if (f.accountId) params.set('accountId', f.accountId);
+    if (f.sanctionId != null) params.set('sanctionId', String(f.sanctionId));
     return this.http.get<RefundListResponse>(`${this.refundsUrl}?${params}`);
   }
 

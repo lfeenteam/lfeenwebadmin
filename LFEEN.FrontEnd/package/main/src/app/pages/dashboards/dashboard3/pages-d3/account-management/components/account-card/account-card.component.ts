@@ -5,6 +5,7 @@ import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { Router } from '@angular/router';
 import { Account } from '../../account-management.component';
 import { LoginService } from '../../../../services/login/login.service';
+import { SanctionBadgesComponent } from 'src/app/components/dashboard3/sanctions/sanction-badges/sanction-badges.component';
 import {
   accountIdLabel, accountIdValue, accountInitials, accountPropertiesValue, accountReviewLink,
   accountStatusLabel, accountTone, accountTypeLabel, accountWalletLink,
@@ -14,7 +15,7 @@ import {
 @Component({
   selector: 'app-account-card',
   standalone: true,
-  imports: [CommonModule, TablerIconsModule, TranslateModule],
+  imports: [CommonModule, TablerIconsModule, TranslateModule, SanctionBadgesComponent],
   templateUrl: './account-card.component.html',
   styleUrl: './account-card.component.scss'
 })

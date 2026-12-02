@@ -1,0 +1,31 @@
+<!-- Same pill + popover as Platform Offers' start / end dates -->
+<button type="button" class="date-pill" [id]="inputId" [class.is-invalid]="invalid" [disabled]="disabled"
+  [matMenuTriggerFor]="endMenu">
+  <i-tabler name="calendar" class="date-icon"></i-tabler>
+  <span class="date-label" [class.is-placeholder]="!value">{{ value ? label : ('d3.sanctions.endField.placeholder' | translate) }}</span>
+  @if (value && !disabled) {
+    <span class="date-clear" role="button" tabindex="0" [attr.aria-label]="'d3.sanctions.endField.clear' | translate"
+      (click)="clear($event)" (keydown.enter)="clear($event)">
+      <i-tabler name="x"></i-tabler>
+    </span>
+  }
+</button>
+
+<mat-menu #endMenu="matMenu" class="single-date-calendar-menu">
+  <ng-template matMenuContent>
+    <div class="date-time-popover" (click)="$event.stopPropagation()">
+      <app-single-date-calendar [value]="datePart" [minDate]="minDate" [maxDate]="maxDate"
+        (dateSelected)="setDate($event)"></app-single-date-calendar>
+      <app-time-select [value]="timePart" (timeSelected)="setTime($event)"></app-time-select>
+    </div>
+  </ng-template>
+</mat-menu>
+
+<!-- Quick durations from now -->
+<div class="sef-presets" role="group" [attr.aria-label]="'d3.sanctions.endField.quick' | translate">
+  @for (d of presets; track d) {
+    <button type="button" class="sef-chip" [class.is-active]="isPresetActive(d)" [disabled]="disabled" (click)="preset(d)">
+      {{ ('d3.sanctions.endField.preset.' + d) | translate }}
+    </button>
+  }
+</div>

@@ -92,6 +92,14 @@
         <mat-option [value]="opt.value">{{ opt.labelKey | translate }}</mat-option>
       }
     </mat-select>
+    <!-- TAS-2552: payouts held by a platform suspension / ban on the merchant -->
+    @if (hasHeldPayouts || onlyHeld) {
+      <label class="sl-held-filter">
+        <input type="checkbox" [checked]="onlyHeld" (change)="onOnlyHeldChange($any($event.target).checked)" />
+        <i-tabler name="lock" class="icon-14"></i-tabler>
+        {{ 'd3.settlements.sanctionHold.filter' | translate }}
+      </label>
+    }
   </div>
 
   @if (loading) {
@@ -169,6 +177,12 @@
                     <span class="sl-pill is-amber is-plain"><i-tabler name="calculator" class="icon-12"></i-tabler>{{ 'd3.settlements.recalc.badge' | translate }}</span>
                   } @else if (row.recalcState === 'onHold') {
                     <span class="sl-pill is-plain"><i-tabler name="clock-pause" class="icon-12"></i-tabler>{{ 'd3.settlements.recalc.onHoldBadge' | translate }}</span>
+                  }
+                  @if (row.payoutsHeld) {
+                    <button type="button" class="sl-pill is-red is-plain sl-held" (click)="openHeldMerchant(row, $event)"
+                      [title]="'d3.settlements.sanctionHold.tooltip' | translate">
+                      <i-tabler name="lock" class="icon-12"></i-tabler>{{ 'd3.settlements.sanctionHold.badge' | translate }}
+                    </button>
                   }
                 </div>
                 @if (row.status === 'Failed' && row.rejectionReason !== undefined) {

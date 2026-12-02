@@ -1,4 +1,4 @@
-import { Component, OnInit, OnDestroy, inject, DestroyRef, computed } from '@angular/core';
+import { Component, OnInit, OnDestroy, inject, DestroyRef, computed, ViewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -20,11 +20,16 @@ import { AdminAdditionalCondition } from '../../../../interfaces/additional-cond
 import { LoginService } from '../../../../services/login/login.service';
 import { AppDatePipe } from 'src/app/pipes/app-date.pipe';
 import { ReviewEmptyStateComponent } from 'src/app/components/dashboard3/review-empty-state/review-empty-state.component';
+import { SanctionPanelComponent } from 'src/app/components/dashboard3/sanctions/sanction-panel/sanction-panel.component';
+import { SanctionBadgesComponent } from 'src/app/components/dashboard3/sanctions/sanction-badges/sanction-badges.component';
+import { SanctionDialogsService } from 'src/app/components/dashboard3/sanctions/sanction-dialogs.service';
+import { sanctionAbilities } from 'src/app/components/dashboard3/sanctions/sanction-ui.util';
+import { SanctionState, SanctionTarget } from '../../../../interfaces/sanction.model';
 
 @Component({
   selector: 'app-review-account',
   standalone: true,
-  imports: [CommonModule, FormsModule, MaterialModule, TablerIconsModule, TranslateModule, AdditionalConditionsReviewComponent, AppDatePipe, ReviewEmptyStateComponent],
+  imports: [CommonModule, FormsModule, MaterialModule, TablerIconsModule, TranslateModule, AdditionalConditionsReviewComponent, AppDatePipe, ReviewEmptyStateComponent, SanctionPanelComponent, SanctionBadgesComponent],
   templateUrl: './review-account.component.html',
   styleUrl: './review-account.component.scss'
 })
@@ -71,7 +76,88 @@ export class ReviewAccountComponent implements OnInit, OnDestroy {
     else this.basicNameEn = value;
   }
 
+  // ── TAS-2552: platform actions on an approved merchant ─────────────────
+
+  @ViewChild(SanctionPanelComponent) private sanctionPanel?: SanctionPanelComponent;
+  private sanctionDialogs = inject(SanctionDialogsService);
+
+  /** "details" (the review content) or "sanctions" — kept in ?tab= so links and Back land on it. */
+  activeTab: 'details' | 'sanctions' = 'details';
+  /** Built once per loaded account, so the panel isn't reset on every change detection. */
+  sanctionTarget: SanctionTarget | null = null;
+  private sanctionRefreshSub?: Subscription;
+
+  get sanctionAbilities() {
+    return sanctionAbilities('Merchant', this.login.permissions());
+  }
+
+  /** Only an approved account can be acted on — a pending or rejected one has the review decision instead. */
+  get showSanctions(): boolean {
+    return this.account?.onboardingStatus === 'Approved' && this.sanctionAbilities.view;
+  }
+
+  get showSanctionsTab(): boolean {
+    return this.showSanctions && this.activeTab === 'sanctions';
+  }
+
+  setTab(tab: 'details' | 'sanctions'): void {
+    if (tab === this.activeTab) return;
+    this.activeTab = tab;
+    this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { tab: tab === 'sanctions' ? 'sanctions' : null },
+      queryParamsHandling: 'merge',
+      replaceUrl: true,
+    });
+  }
+
+  openSanctionAction(): void {
+    if (!this.sanctionTarget) return;
+    if (this.sanctionPanel) {
+      this.sanctionPanel.openAction();
+      return;
+    }
+    this.sanctionDialogs.openAction(this.sanctionTarget).subscribe(result => {
+      if (result === 'notFound') { this.navigateBack(); return; }
+      if (result) this.refreshSanctionFields();
+    });
+  }
+
+  /** Header badges after an action — without the full-page spinner that would drop the open tab. */
+  refreshSanctionFields(): void {
+    const id = this.accountId;
+    if (!id) return;
+    this.sanctionRefreshSub?.unsubscribe();
+    this.sanctionRefreshSub = this.service.getAccountById(id).subscribe({
+      next: data => {
+        if (!this.account || data.accountId !== this.account.accountId) return;
+        this.account = {
+          ...this.account,
+          sanctionKey: data.sanctionKey ?? null,
+          sanctionEndsAtUtc: data.sanctionEndsAtUtc ?? null,
+          payoutsOnHold: !!data.payoutsOnHold,
+        };
+      },
+      error: () => { /* the panel already shows the new state */ },
+    });
+  }
+
+  /** The panel's state is fresher than the account response — keep the header in step with it. */
+  onSanctionState(state: SanctionState): void {
+    if (!this.account) return;
+    this.account = {
+      ...this.account,
+      sanctionKey: state.sanctionKey,
+      sanctionEndsAtUtc: state.sanctionEndsAtUtc,
+      payoutsOnHold: state.payoutsOnHold,
+    };
+  }
+
   ngOnInit(): void {
+    this.route.queryParamMap
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(q => this.activeTab = q.get('tab') === 'sanctions' ? 'sanctions' : 'details');
+
     // Angular reuses this component when only :id changes (notification, Back, URL edit),
     // so react to every param change instead of reading the snapshot once.
     this.route.paramMap
@@ -94,6 +180,7 @@ export class ReviewAccountComponent implements OnInit, OnDestroy {
   // Clear the previous account so its decision buttons and form input never show under another id
   private resetState(): void {
     this.account = null;
+    this.sanctionTarget = null;
     this.additionalConditions = [];
     this.rejectionReason = '';
     this.isUnifiedNumberInvalid = false;
@@ -121,6 +208,9 @@ export class ReviewAccountComponent implements OnInit, OnDestroy {
         this.basicNameEn ||= business?.basicNameEn || business?.tradeNameEn || '';
         this.isLoading = false;
         this.pageTitleOverride.set(this.tradeName !== '—' ? this.tradeName : null);
+        if (this.sanctionTarget?.id !== data.accountId || this.sanctionTarget.name !== this.tradeName) {
+          this.sanctionTarget = { type: 'Merchant', id: data.accountId, name: this.tradeName };
+        }
       },
       error: (err) => {
         this.isLoading = false;
@@ -144,6 +234,7 @@ export class ReviewAccountComponent implements OnInit, OnDestroy {
 
   ngOnDestroy(): void {
     this.loadSub?.unsubscribe();
+    this.sanctionRefreshSub?.unsubscribe();
     clearTimeout(this.refCopiedTimer);
     this.pageTitleOverride.clear();
   }

@@ -200,6 +200,29 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
   gap: 12px;
 }
 
+// ── TAS-2552: refund source ──
+.b2-source { margin-inline-start: auto; min-width: 190px; }
+
+.b2-src {
+  display: block;
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--d3-slate-700);
+  &.is-MerchantSanction { color: var(--d3-orange-700); }
+  &.is-ClientSanction   { color: var(--d3-blue-700); }
+}
+
+.b2-src-link {
+  all: unset;
+  cursor: pointer;
+  display: block;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--d3-blue-700);
+  &:hover { text-decoration: underline; }
+  &:focus-visible { outline: 2px solid var(--d3-blue-500); border-radius: 4px; }
+}
+
 .b2-tabs {
   position: relative;
   display: inline-flex;

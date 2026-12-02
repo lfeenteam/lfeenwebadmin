@@ -19,8 +19,11 @@ export const PAGE_FLAGS: Record<string, boolean> = {
   'profile-changes': true,          // account-management tab; wired to /api/accounts/profile-changes (branding / commercial register review)
   'demo-accounts': true,            // wired to /api/admin/demo-accounts (list, details, create, resend, new PIN, extend, unlock, disable)
   'connectivity-partners': true,    // wired to /api/admin/connectivity-partners, calendar-feeds/health and channel-connections (TAS-2609); needs PartnerApi / CalendarSync on the server
+  'search-demand': true,            // wired to /api/admin/search-demand (TAS-2854); numbers appear once the backend + migration are deployed
   'add-department': false,          // departments come seeded from the backend; the admin has no "add department" flow
   'service-faq': true,              // "Service app" tab on the FAQ page, wired to /api/service/faqs (BUG-2453) — needs its migration on the server
+  'merchant-sanctions': true,       // TAS-2552: "Merchant actions" log, wired to /api/sanctions
+  clients: false,                   // TAS-2552 phase 2: wired to /api/clients — flip once the core release with client sanctions is on the server
 };
 
 export type PageFlagKey = keyof typeof PAGE_FLAGS;

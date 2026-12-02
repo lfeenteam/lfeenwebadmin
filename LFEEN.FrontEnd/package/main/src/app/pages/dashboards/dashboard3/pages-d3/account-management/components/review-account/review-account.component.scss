@@ -277,6 +277,50 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 // ── Review progress ─────────────────────────────────────────────────────────
+// ── TAS-2552: details / actions tabs ──────────────────────────────────────
+.ra-tabs {
+  display: flex;
+  gap: 6px;
+  padding: 5px;
+  border: 1px solid $line;
+  border-radius: 16px;
+  background: var(--d3-ink-0);
+  align-self: flex-start;
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.ra-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 38px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: $sub;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+  i-tabler { display: flex; }
+
+  &:hover:not(.is-active) { background: var(--d3-ink-100); }
+  &.is-active { background: var(--d3-ink-950); color: var(--d3-ink-0); }
+  &:focus-visible { outline: 2px solid var(--d3-ink-950); outline-offset: 2px; }
+}
+
+.ra-tab-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--d3-red-500);
+}
+
+.ra-btn-act { border-color: var(--d3-ink-950); }
+
 .ra-progress {
   display: flex;
   flex-direction: column;

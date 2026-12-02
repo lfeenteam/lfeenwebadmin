@@ -1,0 +1,168 @@
+<div class="sx-dialog" [class.is-ban]="level === 'Ban'" [dir]="dir">
+  <div class="sx-head">
+    <div class="sx-heading">
+      <span class="sx-icon"><i-tabler name="gavel"></i-tabler></span>
+      <div class="sx-heading-text">
+        <h2 class="sx-title">{{ 'd3.sanctions.dialog.title' | translate }}</h2>
+        <p class="sx-subtitle">{{ 'd3.sanctions.dialog.subtitle' | translate }}</p>
+        <p class="sx-target">
+          <bdi>{{ data.target.name }}</bdi>
+          @if (data.target.type === 'Client' && data.target.phone) {
+            <span class="sx-phone" dir="ltr">{{ data.target.phone }}</span>
+          }
+        </p>
+      </div>
+    </div>
+    <button type="button" class="sx-close" [disabled]="submitting" (click)="close()" [attr.aria-label]="'d3.sanctions.dialog.cancel' | translate">
+      <i-tabler name="x"></i-tabler>
+    </button>
+  </div>
+
+  <!-- Only this part scrolls, and only when it has to (e.g. the calendar is open on a short screen) -->
+  <div class="sx-body">
+
+  @if (formError) {
+    <div class="sx-alert is-red" role="alert">
+      <i-tabler name="alert-circle" class="icon-18"></i-tabler>
+      <span>{{ formError }}</span>
+    </div>
+  }
+
+  <!-- A client who is also a host: only the client app is affected -->
+  @if (preview?.alsoHostMember) {
+    <div class="sx-alert is-blue" role="note">
+      <i-tabler name="info-circle" class="icon-18"></i-tabler>
+      <span>{{ 'd3.sanctions.dialog.hostMemberNote' | translate }}</span>
+    </div>
+  }
+
+  <!-- Level -->
+  <fieldset class="sx-field" [disabled]="submitting">
+    <legend class="sx-label">{{ 'd3.sanctions.dialog.levelLabel' | translate }}</legend>
+    <div class="sx-levels" role="radiogroup">
+      @for (l of levels; track l) {
+        <button type="button" role="radio" class="sx-level" [ngClass]="'is-' + l"
+          [class.is-active]="level === l" [attr.aria-checked]="level === l" (click)="selectLevel(l)">
+          <span class="sx-level-ic">
+            <i-tabler [name]="l === 'Warning' ? 'alert-triangle' : l === 'Suspension' ? 'clock-pause' : 'ban'" class="icon-20"></i-tabler>
+          </span>
+          <span class="sx-level-text">
+            <b>{{ levelKey(l) | translate }}</b>
+            <small>{{ ('d3.sanctions.dialog.levelHint.' + l) | translate }}</small>
+          </span>
+          <span class="sx-level-radio" aria-hidden="true"></span>
+        </button>
+      }
+    </div>
+  </fieldset>
+
+  <!-- End date: suspension only, Riyadh time -->
+  @if (level === 'Suspension') {
+    <div class="sx-field">
+      <label class="sx-label" for="sx-ends">{{ 'd3.sanctions.dialog.endsAtLabel' | translate }}</label>
+      <app-sanction-end-field inputId="sx-ends" [disabled]="submitting" [invalid]="!!endError || (!!endsAtLocal && !!endProblem)"
+        [value]="endsAtLocal" (valueChange)="endsAtLocal = $event; endError = null"></app-sanction-end-field>
+      <small class="sx-hint">{{ 'd3.sanctions.dialog.endsAtHint' | translate }}</small>
+      @if (endError) {
+        <small class="sx-error">{{ endError }}</small>
+      } @else if (endsAtLocal && endProblem) {
+        <small class="sx-error">{{ endProblem | translate }}</small>
+      }
+    </div>
+  }
+
+  <!-- Reason -->
+  <div class="sx-field">
+    <label class="sx-label" for="sx-reason">{{ 'd3.sanctions.dialog.reasonLabel' | translate }}</label>
+    <textarea id="sx-reason" class="sx-textarea" rows="3" [maxlength]="maxLength" [disabled]="submitting"
+      [(ngModel)]="reason" (ngModelChange)="reasonError = null"
+      [placeholder]="'d3.sanctions.dialog.reasonPlaceholder' | translate"></textarea>
+    <div class="sx-row-between">
+      @if (reasonError) { <small class="sx-error">{{ reasonError }}</small> } @else { <span></span> }
+      <small class="sx-counter" dir="ltr">{{ reason.length }}/{{ maxLength }}</small>
+    </div>
+  </div>
+
+  <!-- Client: what happens to upcoming bookings -->
+  @if (isClient && restricting && previewState === 'loading') {
+    <div class="sx-skeleton is-short"></div>
+  }
+  @if (showBookingsChoice) {
+    <fieldset class="sx-field" [disabled]="submitting">
+      <legend class="sx-label">{{ bookingsLine }}</legend>
+      <label class="sx-radio">
+        <input type="radio" name="sx-bookings" value="Keep" [(ngModel)]="bookingsAction" (ngModelChange)="onBookingsActionChange()" />
+        <span>{{ 'd3.sanctions.dialog.bookingsKeep' | translate }}</span>
+      </label>
+      <label class="sx-radio">
+        <input type="radio" name="sx-bookings" value="Cancel" [(ngModel)]="bookingsAction" (ngModelChange)="onBookingsActionChange()" />
+        <span>{{ 'd3.sanctions.dialog.bookingsCancel' | translate: { amount: refundTotalLabel } }}</span>
+      </label>
+      @if (bookingsError) { <small class="sx-error">{{ bookingsError }}</small> }
+    </fieldset>
+  }
+
+  <!-- Impact -->
+  @if (level) {
+    <section class="sx-impact" aria-live="polite">
+      <h3>{{ 'd3.sanctions.dialog.impactTitle' | translate }}</h3>
+      @if (previewState === 'loading') {
+        <div class="sx-skeleton"></div>
+        <div class="sx-skeleton is-short"></div>
+      } @else if (previewState === 'error') {
+        <div class="sx-impact-error">
+          <span>{{ 'd3.sanctions.dialog.previewError' | translate }}</span>
+          <button type="button" class="sx-link" (click)="retryPreview()">{{ 'd3.sanctions.dialog.retry' | translate }}</button>
+        </div>
+      } @else if (preview) {
+        <ul>
+          @if (currentSanctionLine; as line) {
+            <li class="is-warn"><i-tabler name="alert-triangle" class="icon-16"></i-tabler>{{ line }}</li>
+          }
+          @if (level === 'Warning') {
+            <li><i-tabler name="bell" class="icon-16"></i-tabler>{{ (isClient ? 'd3.sanctions.dialog.warningOnlyClient' : 'd3.sanctions.dialog.warningOnlyMerchant') | translate }}</li>
+          } @else {
+            @if (isClient) {
+              <li><i-tabler name="logout" class="icon-16"></i-tabler>{{ sessionsLine }}</li>
+              @if (!showBookingsChoice) {
+                <li><i-tabler name="calendar" class="icon-16"></i-tabler>{{ bookingsLine }}</li>
+              }
+            } @else {
+              <li><i-tabler name="eye-off" class="icon-16"></i-tabler>{{ 'd3.sanctions.dialog.merchantHidden' | translate }}</li>
+              <li><i-tabler name="calendar-x" class="icon-16"></i-tabler>{{ bookingsLine }}</li>
+            }
+            @if (staysLine; as stays) {
+              <li><i-tabler name="home-check" class="icon-16"></i-tabler>{{ stays }}</li>
+            }
+            @if (!isClient) {
+              @if (preview.payoutsAlreadyOnHold) {
+                <li><i-tabler name="lock" class="icon-16"></i-tabler>{{ 'd3.sanctions.dialog.payoutsAlreadyHeld' | translate }}</li>
+              } @else if (preview.payoutsWillBeHeld) {
+                <li><i-tabler name="lock" class="icon-16"></i-tabler>{{ 'd3.sanctions.dialog.payoutsWillBeHeld' | translate }}</li>
+              }
+            }
+          }
+        </ul>
+      }
+    </section>
+  }
+
+  @if (needsAck) {
+    <label class="sx-check">
+      <input type="checkbox" [(ngModel)]="acknowledged" [disabled]="submitting" />
+      <span>{{ 'd3.sanctions.dialog.ack' | translate }}</span>
+    </label>
+  }
+
+  </div>
+
+  <div class="sx-actions">
+    <button type="button" class="sx-cancel" [disabled]="submitting" (click)="close()">
+      {{ 'd3.sanctions.dialog.cancel' | translate }}
+    </button>
+    <button type="button" class="sx-confirm" [class.is-danger]="level === 'Ban'" [disabled]="!canSubmit" (click)="submit()">
+      @if (submitting) { <mat-spinner diameter="18" class="sx-spinner"></mat-spinner> }
+      {{ confirmKey | translate }}
+    </button>
+  </div>
+</div>

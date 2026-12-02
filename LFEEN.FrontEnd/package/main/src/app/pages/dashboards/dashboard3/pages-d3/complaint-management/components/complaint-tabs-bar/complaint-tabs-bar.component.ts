@@ -4,6 +4,7 @@ import {
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { TranslateModule } from '@ngx-translate/core';
+import { TablerIconsModule } from 'angular-tabler-icons';
 import { ComplaintTab } from '../../interfaces/complaint.model';
 
 /**
@@ -13,7 +14,7 @@ import { ComplaintTab } from '../../interfaces/complaint.model';
 @Component({
   selector: 'app-complaint-tabs-bar',
   standalone: true,
-  imports: [CommonModule, TranslateModule],
+  imports: [CommonModule, TranslateModule, TablerIconsModule],
   templateUrl: './complaint-tabs-bar.component.html',
   styleUrl: './complaint-tabs-bar.component.scss'
 })
@@ -35,7 +36,12 @@ export class ComplaintTabsBarComponent implements AfterViewInit, OnChanges, OnDe
 
   thumb = { left: 0, width: 0, ready: false };
 
+  /** Whether tabs are hidden past the start / end edge of the scrolling strip. */
+  canScrollStart = false;
+  canScrollEnd = false;
+
   private resizeObserver?: ResizeObserver;
+  private lastScrolledTab?: ComplaintTab;
 
   constructor(private zone: NgZone) {}
 
@@ -62,10 +68,49 @@ export class ComplaintTabsBarComponent implements AfterViewInit, OnChanges, OnDe
     return typeof value === 'number' ? value : null;
   }
 
+  updateScrollState(): void {
+    const el = this.track?.nativeElement;
+    if (!el) return;
+    const maxScroll = el.scrollWidth - el.clientWidth;
+    if (maxScroll <= 1) {
+      this.canScrollStart = false;
+      this.canScrollEnd = false;
+      return;
+    }
+    // RTL reports a negative scrollLeft in modern browsers — use the distance from start.
+    const scrolled = Math.abs(el.scrollLeft);
+    this.canScrollStart = scrolled > 1;
+    this.canScrollEnd = scrolled < maxScroll - 1;
+  }
+
+  scrollTabs(direction: 1 | -1): void {
+    const el = this.track?.nativeElement;
+    if (!el) return;
+    const isRtl = getComputedStyle(el).direction === 'rtl';
+    el.scrollBy({ left: el.clientWidth * 0.6 * direction * (isRtl ? -1 : 1), behavior: 'smooth' });
+  }
+
   private placeThumb(): void {
     const index = this.tabs.findIndex(t => t.key === this.activeTab);
     const button = this.tabButtons?.get(index)?.nativeElement;
     if (!button) return;
     this.thumb = { left: button.offsetLeft, width: button.offsetWidth, ready: true };
+    this.revealActiveTab(button);
+    this.updateScrollState();
+  }
+
+  /** Bring a newly selected tab fully into the strip if it sits half under an edge. */
+  private revealActiveTab(button: HTMLElement): void {
+    const el = this.track?.nativeElement;
+    if (!el || this.lastScrolledTab === this.activeTab || el.scrollWidth - el.clientWidth <= 1) return;
+    this.lastScrolledTab = this.activeTab;
+    const strip = el.getBoundingClientRect();
+    const tab = button.getBoundingClientRect();
+    const pad = 32; // keep the tab clear of the arrow
+    if (tab.left < strip.left + pad) {
+      el.scrollBy({ left: tab.left - strip.left - pad, behavior: 'smooth' });
+    } else if (tab.right > strip.right - pad) {
+      el.scrollBy({ left: tab.right - strip.right + pad, behavior: 'smooth' });
+    }
   }
 }

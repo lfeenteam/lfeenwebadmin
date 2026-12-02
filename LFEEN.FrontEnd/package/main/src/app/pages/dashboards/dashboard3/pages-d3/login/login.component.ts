@@ -62,6 +62,7 @@ export class LoginComponent {
     passwordChanged: 'lock',
     revoked: 'logout',
     inactive: 'user-off',
+    signedOut: 'logout',
   };
   readonly capsLock = signal(false);
   readonly shake = signal(false);
@@ -113,6 +114,17 @@ export class LoginComponent {
       rememberMe: [!!savedEmail],
     });
     this.sessionNotice.set(parseSessionEndReason(this.route.snapshot.queryParamMap.get('reason')));
+  }
+
+  /**
+   * Typing or pasting in a field drops the messages. A browser's saved-password autofill
+   * also fires `input` — as a plain Event, not an InputEvent — and Chrome only releases
+   * those values on the admin's first press, i.e. on the mousedown of the sign-in button.
+   * Removing the notice then moves the button away before the mouseup, so the click is
+   * lost and a second one is needed. Those events are ignored: submit clears the messages.
+   */
+  onFieldInput(event: Event): void {
+    if (event instanceof InputEvent) this.clearMessages();
   }
 
   /** The admin is acting on the form now: drop the sign-out notice and any server error. */

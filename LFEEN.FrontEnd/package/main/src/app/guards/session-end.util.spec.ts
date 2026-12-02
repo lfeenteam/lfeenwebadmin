@@ -29,6 +29,7 @@ describe('session-end.util', () => {
 
   it('accepts only known reasons from the query param', () => {
     expect(parseSessionEndReason('passwordChanged')).toBe('passwordChanged');
+    expect(parseSessionEndReason('signedOut')).toBe('signedOut');
     expect(parseSessionEndReason('bogus')).toBeNull();
     expect(parseSessionEndReason(null)).toBeNull();
   });
