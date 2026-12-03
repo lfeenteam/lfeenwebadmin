@@ -54,13 +54,24 @@
       }
       <em>{{ 'd3.settlements.layout.avgHint' | translate }}</em>
     </div>
-    <div class="sl-kpi" style="--d: 2" [class.is-warn]="oldestIsLate">
+    <!-- BUG-3222: opens the oldest pending request on the current tab -->
+    <div #oldestCard class="sl-kpi" style="--d: 2" [class.is-warn]="oldestIsLate" [class.is-link]="canOpenOldest"
+      [attr.role]="canOpenOldest ? 'button' : null" [attr.tabindex]="canOpenOldest ? 0 : null"
+      [attr.title]="canOpenOldest ? ('d3.settlements.layout.openOldest' | translate) : null"
+      [attr.aria-busy]="canOpenOldest && viewingId !== null ? true : null"
+      (click)="openOldest(oldestCard)" (keydown.enter)="openOldest(oldestCard)"
+      (keydown.space)="$event.preventDefault(); openOldest(oldestCard)">
       <small><i-tabler name="clock" class="icon-14"></i-tabler>{{ 'd3.settlements.layout.oldest' | translate }}</small>
       @if (summary?.oldestOutstandingPayoutAgeHours != null) {
         <b>{{ oldestAgeLabel }}</b>
         <em>{{ hoursLabel(summary!.oldestOutstandingPayoutAgeHours!) }}@if (oldestIsLate) { · {{ 'd3.settlements.layout.needsFollowUp' | translate }} }</em>
       } @else {
         <b>{{ emptyValue }}</b>
+      }
+      @if (canOpenOldest) {
+        <span class="sl-kpi__go" aria-hidden="true">
+          <i-tabler [name]="currentDir === 'rtl' ? 'arrow-up-left' : 'arrow-up-right'" class="icon-16"></i-tabler>
+        </span>
       }
     </div>
   </section>
@@ -78,7 +89,7 @@
     </label>
     <mat-select
       class="filter-select-native sl-sort"
-      [value]="newestFirst"
+      [value]="sortBy"
       disableOptionCentering
       panelClass="settlements-filter-panel"
       (selectionChange)="onSortChange($event.value)">
@@ -101,6 +112,20 @@
       </label>
     }
   </div>
+
+  <!-- BUG-3222: quick filter chips (current tab) -->
+  @if (activeTab === 'current' && !loading && !loadError) {
+    <div class="sl-chips" role="group" [attr.aria-label]="'d3.settlements.filters.quickLabel' | translate">
+      @for (chip of quickFilters; track chip.value) {
+        <button type="button" class="sl-chip" [class.active]="quickFilter === chip.value"
+          [class.is-late]="chip.value === 'late'" [attr.aria-pressed]="quickFilter === chip.value"
+          (click)="onQuickFilterChange(chip.value)">
+          {{ chip.labelKey | translate }}
+          <span class="sl-chip__count">{{ fmt(quickCounts[chip.value]) }}</span>
+        </button>
+      }
+    </div>
+  }
 
   @if (loading) {
     <app-dashboard-loading variant="table" [rows]="8"></app-dashboard-loading>

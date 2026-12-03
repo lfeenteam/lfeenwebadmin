@@ -2,7 +2,7 @@ import { Component, DestroyRef, OnInit, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, ParamMap, Router } from '@angular/router';
 import { TablerIconsModule } from 'angular-tabler-icons';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { Subject, Subscription, debounceTime, distinctUntilChanged } from 'rxjs';
@@ -59,16 +59,10 @@ export class ClientsListComponent implements OnInit {
   private search$ = new Subject<string>();
   private loadSub?: Subscription;
 
-  ngOnInit(): void {
-    const q = this.route.snapshot.queryParamMap;
-    this.tab = q.get('tab') === 'sanctions' ? 'sanctions' : 'clients';
-    this.search = q.get('search') ?? '';
-    const s = (q.get('sanction') ?? '') as ClientSanctionFilter;
-    this.sanction = SANCTION_VALUES.includes(s) ? s : '';
-    const p = (q.get('profile') ?? '') as ClientProfileFilter;
-    this.profile = PROFILE_VALUES.includes(p) ? p : '';
-    this.currentPage = Math.max(1, Number(q.get('page')) || 1);
+  /** The URL state this page last showed — or wrote itself — so its own navigations aren't re-applied. */
+  private urlKey: string | null = null;
 
+  ngOnInit(): void {
     this.search$
       .pipe(debounceTime(400), distinctUntilChanged(), takeUntilDestroyed(this.destroyRef))
       .subscribe(() => {
@@ -77,7 +71,45 @@ export class ClientsListComponent implements OnInit {
         this.load();
       });
 
-    if (this.tab === 'clients') this.load();
+    // BUG-3220: the page is reused when only its query changes (side menu, an in-app link), so
+    // follow the URL instead of reading it once — otherwise /clients keeps showing the actions log.
+    this.route.queryParamMap
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(q => this.applyUrl(q));
+  }
+
+  private applyUrl(q: ParamMap): void {
+    const tab = q.get('tab') === 'sanctions' ? 'sanctions' : 'clients';
+    // BUG-3233: on the actions tab, search/page belong to the sanctions log — not this list.
+    if (tab === 'sanctions') {
+      const key = this.keyOf('sanctions');
+      if (key === this.urlKey) return;
+      this.urlKey = key;
+      this.tab = 'sanctions';
+      return;
+    }
+
+    const search = q.get('search') ?? '';
+    const s = (q.get('sanction') ?? '') as ClientSanctionFilter;
+    const sanction = SANCTION_VALUES.includes(s) ? s : '';
+    const p = (q.get('profile') ?? '') as ClientProfileFilter;
+    const profile = PROFILE_VALUES.includes(p) ? p : '';
+    const page = Math.max(1, Number(q.get('page')) || 1);
+
+    const key = this.keyOf('clients', search.trim(), sanction, profile, page);
+    if (key === this.urlKey) return;
+    this.urlKey = key;
+    this.tab = 'clients';
+    this.search = search;
+    this.sanction = sanction;
+    this.profile = profile;
+    this.currentPage = page;
+    this.load();
+  }
+
+  /** What the URL holds for a state — a personal search never goes in it (see syncUrl). */
+  private keyOf(tab: 'clients' | 'sanctions', search = '', sanction = '', profile = '', page = 1): string {
+    return tab === 'sanctions' ? 'sanctions' : JSON.stringify([search, sanction, profile, page]);
   }
 
   get lang(): string {
@@ -130,11 +162,13 @@ export class ClientsListComponent implements OnInit {
 
   /** Only the filters and the user id ever go in the URL — no phone, e-mail or ID (guide §11.9). */
   private syncUrl(): void {
+    const search = this.tab === 'clients' && this.search.trim() && !this.looksPersonal(this.search) ? this.search.trim() : '';
+    this.urlKey = this.keyOf(this.tab, search, this.sanction, this.profile, this.currentPage);
     this.router.navigate([], {
       relativeTo: this.route,
       queryParams: {
         tab: this.tab === 'sanctions' ? 'sanctions' : null,
-        search: this.tab === 'clients' && this.search.trim() && !this.looksPersonal(this.search) ? this.search.trim() : null,
+        search: search || null,
         sanction: this.tab === 'clients' ? this.sanction || null : null,
         profile: this.tab === 'clients' ? this.profile || null : null,
         page: this.tab === 'clients' && this.currentPage > 1 ? this.currentPage : null,

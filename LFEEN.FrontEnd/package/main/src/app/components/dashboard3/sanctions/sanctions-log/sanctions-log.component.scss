@@ -94,7 +94,13 @@ $line: var(--d3-slate-200);
   &.is-refreshing { opacity: 0.6; }
 }
 
-.sl2-scroll { overflow-x: auto; }
+// Steps below are measured on the table's own width, not the viewport, so an
+// open sidebar is counted (1024/768 → ~726–742).
+.sl2-scroll {
+  overflow-x: auto;
+  container-type: inline-size;
+  container-name: sanctions-table;
+}
 
 .sl2-table {
   width: 100%;
@@ -207,6 +213,17 @@ $line: var(--d3-slate-200);
 }
 
 .sl2-gap { padding: 0 4px; align-self: center; }
+
+// Table layout only (cards take over at ≤760px below): on a narrow card let the
+// date / bookings / «By» / «Lifted» text wrap instead of pushing the last
+// columns out of the card.
+@media (min-width: 761px) {
+  @container sanctions-table (max-width: 999.98px) {
+    .sl2-table th, .sl2-table td { padding-inline: 10px; }
+    .sl2-small, .sl2-sub { white-space: normal; }
+    .sl2-reason-cell { max-width: 200px; }
+  }
+}
 
 @media (max-width: 760px) {
   .sl2-table thead { display: none; }

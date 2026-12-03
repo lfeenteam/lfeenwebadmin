@@ -122,11 +122,13 @@
       }
     </div>
 
-    <div class="faq-table">
+    <div class="faq-table" [class.no-order]="!showOrderColumn()">
       <div class="table-head">
         <div class="col-title">{{ 'd3.faq.table.articleTitle' | translate }}</div>
         <div class="col-dept">{{ 'd3.faq.table.department' | translate }}</div>
-        <div class="col-order">{{ 'd3.faq.table.order' | translate }}</div>
+        @if (showOrderColumn()) {
+          <div class="col-order">{{ 'd3.faq.table.order' | translate }}</div>
+        }
         <div class="col-status">{{ 'd3.faq.table.status' | translate }}</div>
         <div class="col-actions">{{ 'd3.faq.table.actions' | translate }}</div>
       </div>
@@ -172,9 +174,11 @@
             }
           </div>
 
-          <div class="col-order">
-            <span class="order-badge" [class.order-badge-inactive]="article.status === 'inactive'">{{ article.order }}</span>
-          </div>
+          @if (showOrderColumn()) {
+            <div class="col-order">
+              <span class="order-badge" [class.order-badge-inactive]="article.status === 'inactive'">{{ article.order }}</span>
+            </div>
+          }
 
           <div class="col-status">
             <span class="status-pill" [class.status-active]="article.status === 'active'" [class.status-inactive]="article.status === 'inactive'">

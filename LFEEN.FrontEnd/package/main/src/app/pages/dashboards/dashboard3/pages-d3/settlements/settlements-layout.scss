@@ -171,6 +171,87 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
     small { color: var(--d3-amber-700); }
     em { color: var(--d3-amber-800); font-weight: 800; }
   }
+
+  // BUG-3222: the "oldest pending request" card opens that request.
+  &.is-link {
+    position: relative;
+    cursor: pointer;
+
+    &:focus-visible { outline: 2px solid var(--d3-ink-900); outline-offset: 2px; }
+    &:hover .sl-kpi__go { border-color: var(--d3-ink-300); color: var(--d3-ink-900); }
+    &[aria-busy='true'] { cursor: progress; }
+  }
+
+  &__go {
+    position: absolute;
+    top: 14px;
+    inset-inline-end: 14px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 30px;
+    height: 30px;
+    border: 1px solid var(--d3-ink-200);
+    border-radius: 10px;
+    color: var(--d3-ink-500);
+    transition: border-color 0.25s ease, color 0.25s ease;
+  }
+}
+
+// ── Quick filter chips (BUG-3222) ──
+.sl-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: -6px;
+  animation: sl-rise 0.5s 0.23s $ease both;
+}
+
+.sl-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 36px;
+  padding: 0 8px 0 14px;
+  border: 1px solid var(--d3-ink-200);
+  border-radius: 999px;
+  background: var(--d3-ink-0);
+  color: var(--d3-ink-700);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 800;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: border-color 0.25s ease, background-color 0.25s ease, color 0.25s ease;
+
+  [dir='rtl'] & { padding: 0 14px 0 8px; }
+
+  &:hover:not(.active) { border-color: var(--d3-ink-300); }
+  &:focus-visible { outline: 2px solid var(--d3-ink-900); outline-offset: 2px; }
+
+  &__count {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 22px;
+    height: 22px;
+    padding: 0 7px;
+    border-radius: 999px;
+    background: var(--d3-ink-100);
+    color: var(--d3-ink-700);
+    font-size: 11px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  &.is-late .sl-chip__count { background: var(--d3-amber-50); color: var(--d3-amber-800); }
+
+  &.active {
+    border-color: var(--d3-ink-900);
+    background: var(--d3-ink-900);
+    color: var(--d3-ink-0);
+
+    .sl-chip__count { background: rgba(255, 255, 255, 0.18); color: inherit; }
+  }
 }
 
 // ── Toolbar ──
@@ -506,7 +587,7 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .sl-top, .sl-kpi, .sl-tools, .sl-card, .sl-row, .sl-spin { animation: none; }
+  .sl-top, .sl-kpi, .sl-tools, .sl-chips, .sl-card, .sl-row, .sl-spin { animation: none; }
   .sl-tabs__thumb, .sl-kpi { transition: none; }
 }
 

@@ -26,7 +26,7 @@
                [placeholder]="'d3.globalSearch.placeholder' | translate"
                [value]="query()"
                (input)="onInput($any($event.target).value)"
-               (keydown)="onKeydown($event)" />
+               (keydown)="onFieldKeydown($event)" />
         @if (query()) {
           <button type="button" class="gs-clear" (click)="clear()" [attr.aria-label]="'d3.globalSearch.clear' | translate">
             <i-tabler name="x"></i-tabler>

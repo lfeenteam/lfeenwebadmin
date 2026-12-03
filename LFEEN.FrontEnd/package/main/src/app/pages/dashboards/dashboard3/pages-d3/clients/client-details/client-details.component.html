@@ -86,7 +86,7 @@
         </div>
         <div class="cd-fact">
           <span class="cd-fact-ic"><i-tabler name="world" class="icon-18"></i-tabler></span>
-          <div><small>{{ 'd3.clients.nationality' | translate }}</small><b>{{ nationality }}</b></div>
+          <div><small>{{ 'd3.clients.nationality' | translate }}</small><b [matTooltip]="nationality !== '—' ? nationality : ''">{{ nationality }}</b></div>
         </div>
         <div class="cd-fact">
           <span class="cd-fact-ic"><i-tabler name="calendar-plus" class="icon-18"></i-tabler></span>

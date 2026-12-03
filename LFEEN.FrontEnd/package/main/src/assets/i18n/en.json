@@ -6715,6 +6715,7 @@
         "avgHint": "Net after the platform fee",
         "oldest": "Oldest pending request",
         "needsFollowUp": "needs follow-up",
+        "openOldest": "Open the oldest pending request",
         "days": { "one": "1 day", "other": "{{count}} days" },
         "daysAgo": { "one": "1 day ago", "other": "{{count}} days ago" },
         "late": "Late",
@@ -6747,7 +6748,12 @@
       },
       "filters": {
         "newest": "Newest first",
-        "oldest": "Oldest first"
+        "oldest": "Oldest first",
+        "amountDesc": "Highest amount",
+        "amountAsc": "Lowest amount",
+        "quickLabel": "Filter requests",
+        "all": "All",
+        "late": "Late"
       },
       "searchPlaceholder": "Search by request number, account name...",
       "table": {

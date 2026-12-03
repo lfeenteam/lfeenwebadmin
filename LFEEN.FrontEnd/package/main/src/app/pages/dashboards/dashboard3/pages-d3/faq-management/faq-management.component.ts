@@ -67,8 +67,18 @@ export class FaqManagementComponent implements OnInit {
       list = list.filter(a =>
         [a.titleAr, a.titleEn, a.contentAr, a.contentEn].some(v => (v || '').toLowerCase().includes(term)));
     }
-    return [...list].sort((a, b) => a.order - b.order);
+    // displayOrder is per department (BUG-3222), so "all" keeps each department's articles
+    // together, in the chips' order, instead of interleaving every department's 1, 2, 3…
+    const rank = (a: FaqArticle) => {
+      const i = this.departmentOptions.findIndex(d => d.value === a.department);
+      return i === -1 ? this.departmentOptions.length : i;
+    };
+    return [...list].sort((a, b) =>
+      filter === 'all' ? rank(a) - rank(b) || a.order - b.order : a.order - b.order);
   });
+
+  /** The order number only means something inside one department, so "all" hides the column. */
+  showOrderColumn = computed(() => this.departmentFilter() !== 'all');
 
   totalCount = computed(() => this.articles().length);
   activeCount = computed(() => this.articles().filter(a => a.status === 'active').length);
@@ -203,11 +213,16 @@ export class FaqManagementComponent implements OnInit {
   openAddDialog(): void {
     if (!this.canManage()) return;
     const nextOrder = this.articles().reduce((max, a) => Math.max(max, a.order), 0) + 1;
+    // The order is per department, so the dialog suggests the next one of the department picked.
+    const nextOrderByDept: Record<string, number> = {};
+    for (const a of this.articles()) {
+      if (a.department) nextOrderByDept[a.department] = Math.max(nextOrderByDept[a.department] ?? 1, a.order + 1);
+    }
     const dialogRef = this.dialog.open(AddFaqDialogComponent, {
       width: '560px',
       maxWidth: '95vw',
       ariaLabelledBy: 'faq-dialog-title',
-      data: { nextOrder }
+      data: { nextOrder, nextOrderByDept }
     });
 
     // The dialog saves the article itself and closes only with the saved result.

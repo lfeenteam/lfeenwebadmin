@@ -1307,6 +1307,9 @@ $bk-ease: cubic-bezier(0.22, 1, 0.36, 1);
   }
 }
 
+// Both riyal SVGs paint dark inside <img> (currentColor falls back to black, SAR is #0F172B)
+:host-context(.dark-theme) .bk-riyal { filter: brightness(0) invert(1); }
+
 // One white board for source, filters, table and pages
 .bk-board {
   margin-top: 16px;

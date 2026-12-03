@@ -84,11 +84,14 @@ export class SanctionsLogComponent implements OnInit {
     if ((STATUS_FILTERS as readonly string[]).includes(st)) this.status = st;
     const lv = q.get('level') ?? '';
     if ((SANCTION_LEVELS as readonly string[]).includes(lv)) this.level = lv;
+    this.search = (q.get('search') ?? '').slice(0, this.searchMax);
+    this.currentPage = Math.max(1, Math.floor(Number(q.get('page'))) || 1);
 
     this.search$
       .pipe(debounceTime(400), distinctUntilChanged(), takeUntilDestroyed(this.destroyRef))
       .subscribe(() => {
         this.currentPage = 1;
+        this.syncUrl();
         this.load();
       });
 
@@ -122,17 +125,12 @@ export class SanctionsLogComponent implements OnInit {
 
   onFilterChange(): void {
     this.currentPage = 1;
+    this.syncUrl();
     this.load();
   }
 
   clearTarget(): void {
     this.targetId = null;
-    this.router.navigate([], {
-      relativeTo: this.route,
-      queryParams: { accountId: null, userId: null },
-      queryParamsHandling: 'merge',
-      replaceUrl: true,
-    });
     this.onFilterChange();
   }
 
@@ -147,7 +145,30 @@ export class SanctionsLogComponent implements OnInit {
   changePage(page: number): void {
     if (page < 1 || page > this.totalPages || page === this.currentPage) return;
     this.currentPage = page;
+    this.syncUrl();
     this.load();
+  }
+
+  /**
+   * BUG-3233: keeps the filters and page in the URL so they survive opening a target
+   * and coming back, and can be shared. Merged, so the clients page's `tab` stays.
+   * A phone, e-mail or ID number typed in the search stays out of the URL (guide §11.9).
+   */
+  private syncUrl(): void {
+    const search = this.search.trim();
+    this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: {
+        status: this.status || null,
+        level: this.level || null,
+        search: search && !/@|\d{4,}/.test(search) ? search : null,
+        page: this.currentPage > 1 ? this.currentPage : null,
+        accountId: this.isMerchant ? this.targetId || null : null,
+        userId: this.isMerchant ? null : this.targetId || null,
+      },
+      queryParamsHandling: 'merge',
+      replaceUrl: true,
+    });
   }
 
   load(): void {
@@ -167,12 +188,19 @@ export class SanctionsLogComponent implements OnInit {
         this.totalCount = page.totalCount ?? 0;
         this.totalPages = Math.max(1, page.totalPages ?? 1);
         this.loading = false;
+        // A page from the URL past the end (rows lifted/expired since) — go to the last one.
+        if (this.currentPage > this.totalPages) {
+          this.currentPage = this.totalPages;
+          this.syncUrl();
+          this.load();
+        }
       },
       error: err => {
         this.loading = false;
         if (FILTER_ERRORS.has(sanctionErrorCode(err)) && (this.status || this.level)) {
           this.status = '';
           this.level = '';
+          this.syncUrl();
           this.load();
           return;
         }

@@ -559,6 +559,14 @@ export class GlobalSearchPanelComponent implements AfterViewInit {
     return false;
   }
 
+  /**
+   * The sheet's own field. onKeydown's result is meant for the header field only: returned
+   * from a template listener, false makes Angular cancel the key, so nothing could be typed.
+   */
+  onFieldKeydown(event: KeyboardEvent): void {
+    this.onKeydown(event);
+  }
+
   hover(id: string): void {
     const index = this.options().findIndex(o => o.id === id);
     if (index >= 0 && index !== this.activeIndex()) this.activeIndex.set(index);

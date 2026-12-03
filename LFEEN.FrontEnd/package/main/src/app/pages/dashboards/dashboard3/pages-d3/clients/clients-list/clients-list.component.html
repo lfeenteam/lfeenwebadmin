@@ -50,33 +50,36 @@
             <thead>
               <tr>
                 <th>{{ 'd3.clients.col.name' | translate }}</th>
+                <th>{{ 'd3.clients.col.status' | translate }}</th>
                 <th>{{ 'd3.clients.col.phone' | translate }}</th>
-                <th>{{ 'd3.clients.col.email' | translate }}</th>
-                <th>{{ 'd3.clients.col.identity' | translate }}</th>
+                <th class="cl-col-email">{{ 'd3.clients.col.email' | translate }}</th>
+                <th class="cl-col-identity">{{ 'd3.clients.col.identity' | translate }}</th>
                 <th>{{ 'd3.clients.col.profile' | translate }}</th>
                 <th>{{ 'd3.clients.col.bookings' | translate }}</th>
                 <th>{{ 'd3.clients.col.joined' | translate }}</th>
-                <th>{{ 'd3.clients.col.status' | translate }}</th>
               </tr>
             </thead>
             <tbody>
               @for (c of rows; track c.userId) {
                 <tr tabindex="0" (click)="open(c)" (keydown.enter)="open(c)">
                   <td><span class="cl-mlabel">{{ 'd3.clients.col.name' | translate }}</span><b dir="auto">{{ name(c) }}</b></td>
-                  <td><span class="cl-mlabel">{{ 'd3.clients.col.phone' | translate }}</span><span dir="ltr">{{ c.phoneNumber || '—' }}</span></td>
-                  <td><span class="cl-mlabel">{{ 'd3.clients.col.email' | translate }}</span><span class="cl-email" dir="ltr">{{ c.email || '—' }}</span></td>
-                  <td><span class="cl-mlabel">{{ 'd3.clients.col.identity' | translate }}</span><span dir="ltr">{{ c.identityNumberMasked || '—' }}</span></td>
+                  <td>
+                    <span class="cl-mlabel">{{ 'd3.clients.col.status' | translate }}</span>
+                    <app-sanction-badges [sanctionKey]="c.sanctionKey" [endsAtUtc]="c.sanctionEndsAtUtc" [hostMember]="c.isHostMember"></app-sanction-badges>
+                    @if (!c.sanctionKey && !c.isHostMember) { <span class="cl-muted">—</span> }
+                  </td>
+                  <td>
+                    <span class="cl-mlabel">{{ 'd3.clients.col.phone' | translate }}</span><span dir="ltr">{{ c.phoneNumber || '—' }}</span>
+                    @if (c.email) { <small class="cl-email cl-email-inline" dir="ltr">{{ c.email }}</small> }
+                  </td>
+                  <td class="cl-col-email"><span class="cl-mlabel">{{ 'd3.clients.col.email' | translate }}</span><span class="cl-email" dir="ltr">{{ c.email || '—' }}</span></td>
+                  <td class="cl-col-identity"><span class="cl-mlabel">{{ 'd3.clients.col.identity' | translate }}</span><span dir="ltr">{{ c.identityNumberMasked || '—' }}</span></td>
                   <td>
                     <span class="cl-mlabel">{{ 'd3.clients.col.profile' | translate }}</span>
                     <span class="cl-pill" [class.is-ok]="c.profileStatus === 'Completed'">{{ ('d3.clients.profile.' + (c.profileStatus === 'Completed' ? 'completed' : 'incomplete')) | translate }}</span>
                   </td>
                   <td><span class="cl-mlabel">{{ 'd3.clients.col.bookings' | translate }}</span>{{ c.bookingsCount }}</td>
                   <td><span class="cl-mlabel">{{ 'd3.clients.col.joined' | translate }}</span>{{ date(c.createdAtUtc) }}</td>
-                  <td>
-                    <span class="cl-mlabel">{{ 'd3.clients.col.status' | translate }}</span>
-                    <app-sanction-badges [sanctionKey]="c.sanctionKey" [endsAtUtc]="c.sanctionEndsAtUtc" [hostMember]="c.isHostMember"></app-sanction-badges>
-                    @if (!c.sanctionKey && !c.isHostMember) { <span class="cl-muted">—</span> }
-                  </td>
                 </tr>
               } @empty {
                 <tr class="cl-empty-row">

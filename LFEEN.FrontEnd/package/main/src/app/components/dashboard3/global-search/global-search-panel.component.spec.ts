@@ -196,6 +196,20 @@ describe('GlobalSearchPanelComponent (TAS-2999)', () => {
     expect(component.groups().map(g => g.key)).toEqual(['clients']);
   }));
 
+  it('lets letters and digits be typed in the sheet field, still taking over the arrows (BUG-3243)', fakeAsync(() => {
+    create();
+    const input: HTMLInputElement = fixture.nativeElement.querySelector('.gs-input');
+    const press = (key: string) => {
+      const event = new KeyboardEvent('keydown', { key, cancelable: true, bubbles: true });
+      input.dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+    expect(press('a')).toBeFalse();
+    expect(press('5')).toBeFalse();
+    expect(press('Backspace')).toBeFalse();
+    expect(press('ArrowDown')).toBeTrue(); // the suggestions are listed → the arrow moves through them
+  }));
+
   it('ends the list with "see all results", which opens the results page', fakeAsync(() => {
     create();
     type('احمد');

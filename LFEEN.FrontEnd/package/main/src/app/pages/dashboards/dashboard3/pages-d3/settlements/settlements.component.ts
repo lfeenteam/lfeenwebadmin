@@ -32,6 +32,9 @@ import { AppPluralPipe, translatePlural } from 'src/app/pipes/app-plural.pipe';
 
 /** Kept in the URL as `?tab=` (absent = current) so a link can open the debts tab directly. */
 type SettlementTab = 'current' | 'previous' | 'debts';
+type SettlementSort = 'newest' | 'oldest' | 'amountDesc' | 'amountAsc';
+/** BUG-3222: quick filter chips above the current tab's table. */
+type QuickFilter = 'all' | 'late' | 'pending';
 type StatusClass = 'status-pending' | 'status-approved' | 'status-rejected' | '';
 
 interface SettlementRow {
@@ -112,7 +115,8 @@ export class SettlementsComponent implements OnInit {
   currentLang = this.translate.currentLang || 'ar';
   activeTab: SettlementTab = 'current';
   searchQuery = '';
-  newestFirst = true;
+  sortBy: SettlementSort = 'newest';
+  quickFilter: QuickFilter = 'all';
   currentPage = 1;
 
   loading = false;
@@ -128,10 +132,21 @@ export class SettlementsComponent implements OnInit {
   private readonly rejectionReasons = new Map<string, string | null>();
   private readonly rejectionRequests = new Set<string>();
 
-  readonly sortOptions: { value: boolean; labelKey: string }[] = [
-    { value: true, labelKey: 'd3.settlements.filters.newest' },
-    { value: false, labelKey: 'd3.settlements.filters.oldest' },
+  readonly sortOptions: { value: SettlementSort; labelKey: string }[] = [
+    { value: 'newest', labelKey: 'd3.settlements.filters.newest' },
+    { value: 'oldest', labelKey: 'd3.settlements.filters.oldest' },
+    { value: 'amountDesc', labelKey: 'd3.settlements.filters.amountDesc' },
+    { value: 'amountAsc', labelKey: 'd3.settlements.filters.amountAsc' },
   ];
+
+  readonly quickFilters: { value: QuickFilter; labelKey: string }[] = [
+    { value: 'all', labelKey: 'd3.settlements.filters.all' },
+    { value: 'late', labelKey: 'd3.settlements.filters.late' },
+    { value: 'pending', labelKey: 'd3.settlements.status.pending' },
+  ];
+
+  /** Chip counts, over every loaded row of the tab (before search). */
+  quickCounts: Record<QuickFilter, number> = { all: 0, late: 0, pending: 0 };
 
   readonly emptyValue = EMPTY;
 
@@ -287,7 +302,7 @@ export class SettlementsComponent implements OnInit {
   }
 
   get selectedSortLabelKey(): string {
-    return this.sortOptions.find(o => o.value === this.newestFirst)?.labelKey ?? 'd3.settlements.filters.newest';
+    return this.sortOptions.find(o => o.value === this.sortBy)?.labelKey ?? 'd3.settlements.filters.newest';
   }
 
   fmt(value: number): string {
@@ -370,6 +385,7 @@ export class SettlementsComponent implements OnInit {
     this.activeTab = tab;
     setTimeout(() => { this.moveThumb(); this.revealActiveTab(smooth); });
     this.currentPage = 1;
+    this.quickFilter = 'all';
     if (tab === 'debts') {
       this.listRequest?.unsubscribe();
       this.loading = false;
@@ -443,10 +459,41 @@ export class SettlementsComponent implements OnInit {
     this.applyFilters();
   }
 
-  onSortChange(value: boolean): void {
-    this.newestFirst = value;
+  onSortChange(value: SettlementSort): void {
+    this.sortBy = value;
     this.currentPage = 1;
     this.applyFilters();
+  }
+
+  onQuickFilterChange(value: QuickFilter): void {
+    if (value === this.quickFilter) return;
+    this.quickFilter = value;
+    this.currentPage = 1;
+    this.applyFilters();
+  }
+
+  private matchesQuickFilter(row: SettlementRow, filter: QuickFilter): boolean {
+    if (filter === 'late') return this.isLate(row);
+    if (filter === 'pending') return row.status === 'Pending';
+    return true;
+  }
+
+  /** The "oldest pending request" card can open its request (current tab only, once there is one). */
+  get canOpenOldest(): boolean {
+    return this.activeTab === 'current' && !this.loading && this.summary?.oldestOutstandingPayoutAgeHours != null
+      && this.allSettlements.some(r => r.requestDate);
+  }
+
+  /**
+   * BUG-3222: the summary carries the oldest request's age only, not its id, so the oldest row is
+   * picked from the loaded list (every page of the tab is loaded) and its details are opened.
+   */
+  openOldest(trigger?: HTMLElement): void {
+    if (!this.canOpenOldest || this.viewingId) return;
+    const oldest = this.allSettlements
+      .filter(r => r.requestDate)
+      .reduce((a, b) => (b.requestDate!.getTime() < a.requestDate!.getTime() ? b : a));
+    this.onView(oldest, trigger);
   }
 
   /** TAS-2552: only payouts held by a platform action on their merchant. */
@@ -693,8 +740,25 @@ export class SettlementsComponent implements OnInit {
     let list = q ? this.allSettlements.filter(r => r.searchText.includes(q)) : [...this.allSettlements];
     // Every page of the tab is already loaded, so this is the same as ?payoutsOnHold=true on the server.
     if (this.onlyHeld) list = list.filter(r => r.payoutsHeld);
+    // The chips belong to the current tab only.
+    const quick: QuickFilter = this.activeTab === 'current' ? this.quickFilter : 'all';
+    this.quickCounts = {
+      all: this.allSettlements.length,
+      late: this.allSettlements.filter(r => this.matchesQuickFilter(r, 'late')).length,
+      pending: this.allSettlements.filter(r => this.matchesQuickFilter(r, 'pending')).length,
+    };
+    if (quick !== 'all') list = list.filter(r => this.matchesQuickFilter(r, quick));
     const time = (r: SettlementRow) => r.requestDate?.getTime() ?? 0;
-    list.sort((a, b) => (this.newestFirst ? time(b) - time(a) : time(a) - time(b)));
+    // Rows without an amount go last whichever way the amount is sorted.
+    const amount = (r: SettlementRow, desc: boolean) => r.amount ?? (desc ? -Infinity : Infinity);
+    list.sort((a, b) => {
+      switch (this.sortBy) {
+        case 'oldest': return time(a) - time(b);
+        case 'amountDesc': return amount(b, true) - amount(a, true) || time(b) - time(a);
+        case 'amountAsc': return amount(a, false) - amount(b, false) || time(b) - time(a);
+        default: return time(b) - time(a);
+      }
+    });
     this.filtered = list;
     this.currentPage = Math.min(this.currentPage, this.totalPages);
     this.updatePage();

@@ -194,10 +194,18 @@ $line: var(--d3-slate-200);
     font-size: 14px;
     font-weight: 800;
     color: $ink;
+    // A long value (e.g. "المملكة العربية السعودية") wraps to a second line instead of being cut;
+    // past two lines it ends in "…" and the nationality's full name shows in a tooltip.
+    white-space: normal;
+    overflow-wrap: anywhere;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
     overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
     text-align: start; // follows the page: right in Arabic, left in English; the <bdi dir="ltr"> keeps "+20…" in order
+    // The masked ID number stays on one line so its digits never split.
+    bdi { white-space: nowrap; }
   }
 }
 
@@ -276,8 +284,6 @@ $line: var(--d3-slate-200);
   .cd-hero { padding: 16px; }
   .cd-contact { grid-template-columns: 1fr; }
   .cd-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  // Two narrow columns: a long nationality or date wraps to a second line instead of being cut.
-  .cd-fact b { white-space: normal; overflow-wrap: anywhere; text-overflow: clip; }
   .cd-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .cd-btn { width: 100%; justify-content: center; }
 }
