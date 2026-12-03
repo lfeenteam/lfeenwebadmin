@@ -48,6 +48,8 @@ export interface Booking {
   amountLabel: string;
   statusLabel: string;
   canModify: boolean;
+  /** Still "awaiting check-in" although its check-in day (Riyadh) is already past (BUG-3223). */
+  isOverdueArrival: boolean;
 }
 
 export interface BookingUnitOption {

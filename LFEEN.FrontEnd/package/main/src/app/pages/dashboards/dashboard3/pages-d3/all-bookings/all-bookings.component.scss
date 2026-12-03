@@ -598,6 +598,30 @@ table {
 }
 
 // ── Status badges ─────────────────────────────────────────────────────────────
+.bk-status-cell {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+// "Late": awaiting check-in although the check-in day has passed (BUG-3223).
+.bk-late-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 22px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--d3-amber-300);
+  background: var(--d3-amber-100);
+  color: var(--d3-amber-800);
+  font-size: 11px;
+  font-weight: 800;
+  white-space: nowrap;
+  cursor: help;
+}
+
 .status-badge {
   display: inline-flex;
   align-items: center;
@@ -1227,11 +1251,30 @@ $bk-ease: cubic-bezier(0.22, 1, 0.36, 1);
   background: var(--d3-ink-0);
   transition: box-shadow 0.26s ease, transform 0.26s $bk-ease;
 
+}
+
+// Clickable tiles apply their filter (BUG-3223); only these lift on hover.
+.bk-kpi--action {
+  width: 100%;
+  margin: 0;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+  transition: box-shadow 0.26s ease, transform 0.26s $bk-ease, border-color 0.26s ease;
+
   @media (hover: hover) and (pointer: fine) {
     &:hover {
       box-shadow: 0 10px 24px rgba(15, 23, 42, 0.06);
       transform: translateY(-1px);
     }
+  }
+
+  &:focus-visible { outline: 2px solid var(--tone); outline-offset: 2px; }
+
+  &.is-active {
+    border-color: var(--tone);
+    box-shadow: 0 0 0 1px var(--tone), 0 10px 24px -14px var(--tone-shadow);
   }
 }
 
@@ -1515,7 +1558,8 @@ $bk-ease: cubic-bezier(0.22, 1, 0.36, 1);
 @media (prefers-reduced-motion: reduce) {
   .bookings-page .tw-animate-enter,
   .bk-board table tr.mat-mdc-row { animation: none !important; }
-  .bk-kpi { transition: none; }
+  .bk-kpi, .bk-kpi--action { transition: none; }
+  .bk-kpi--action:hover { transform: none; }
 }
 
 // ── Table / calendar switch ──

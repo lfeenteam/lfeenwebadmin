@@ -276,6 +276,15 @@ $line: var(--d3-slate-200);
   .cd-hero { padding: 16px; }
   .cd-contact { grid-template-columns: 1fr; }
   .cd-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  // Two narrow columns: a long nationality or date wraps to a second line instead of being cut.
+  .cd-fact b { white-space: normal; overflow-wrap: anywhere; text-overflow: clip; }
   .cd-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .cd-btn { width: 100%; justify-content: center; }
+}
+
+// Phones: a tighter card leaves room for the label ("Completed", "إقامة جارية") next to the icon.
+@media (max-width: 420px) {
+  .cd-stat { padding: 12px; gap: 10px; }
+  .cd-stat-ic { width: 38px; height: 38px; border-radius: 12px; }
+  .cd-stat small { overflow-wrap: anywhere; }
 }

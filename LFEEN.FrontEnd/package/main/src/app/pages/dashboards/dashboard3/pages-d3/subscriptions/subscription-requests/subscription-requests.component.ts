@@ -4,7 +4,8 @@ import { CommonModule } from '@angular/common';
 import { TablerIconsModule } from 'angular-tabler-icons';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { ToastrService } from 'ngx-toastr';
-import { Subscription, catchError, forkJoin, map, of } from 'rxjs';
+import { Observable, Subscription, catchError, filter, forkJoin, map, of, switchMap } from 'rxjs';
+import { ActivatedRoute, Router } from '@angular/router';
 import { MaterialModule } from 'src/app/material.module';
 import { DashboardEmptyComponent } from 'src/app/components/dashboard3/dashboard-empty/dashboard-empty.component';
 import { DashboardLoadingComponent } from 'src/app/components/dashboard3/dashboard-loading/dashboard-loading.component';
@@ -38,6 +39,9 @@ interface RequestRow {
 
 const PAGE_SIZE = 10;
 const MAX_SERVICE_ICONS = 3;
+/** Looking an order up by id (there's no GET /requests/{id}): pages of this size, at most this many. */
+const LOOKUP_PAGE_SIZE = 50;
+const LOOKUP_MAX_PAGES = 20;
 
 const STATUS_BY_TAB: Record<RequestTab, SubscriptionOrderStatus | undefined> = {
   all: undefined,
@@ -64,6 +68,8 @@ export class SubscriptionRequestsComponent implements OnInit {
   private toastr = inject(ToastrService);
   private service = inject(SubscriptionsService);
   private breakpoints = inject(BreakpointObserver);
+  private route = inject(ActivatedRoute);
+  private router = inject(Router);
 
   /** Phone width (same 576px breakpoint as the card layout): the pager shows fewer numbers. */
   private compactPager = false;
@@ -119,6 +125,41 @@ export class SubscriptionRequestsComponent implements OnInit {
     this.translate.onLangChange
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(() => this.rebuildRows());
+
+    // ?id=<orderId> (the header search, TAS-2999) opens that order's details over the list.
+    this.route.queryParamMap
+      .pipe(
+        map(p => p.get('id')?.trim() || ''),
+        filter(id => !!id),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe(id => this.openById(id));
+  }
+
+  /** Finds the order through the list (newest first) and opens it; the param is dropped once read. */
+  private openById(orderId: string): void {
+    this.router.navigate([], { relativeTo: this.route, queryParams: { id: null }, queryParamsHandling: 'merge', replaceUrl: true });
+    const wanted = orderId.toLowerCase();
+    const loaded = this.orders.find(o => String(o.orderId).toLowerCase() === wanted);
+    if (loaded) {
+      this.selectedOrder = loaded;
+      return;
+    }
+    const find = (page: number): Observable<SubscriptionOrder | null> =>
+      this.service.getRequests({ pageNumber: page, pageSize: LOOKUP_PAGE_SIZE }).pipe(
+        switchMap(res => {
+          const hit = res.data.find(o => String(o.orderId).toLowerCase() === wanted);
+          if (hit) return of(hit);
+          return page < Math.min(res.totalPages, LOOKUP_MAX_PAGES) ? find(page + 1) : of(null);
+        }),
+      );
+    find(1).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: order => {
+        if (order) this.selectedOrder = order;
+        else this.toastr.error(this.translate.instant('d3.globalSearch.itemNotFound'));
+      },
+      error: err => this.toastr.error(resolveSubscriptionError(err, this.translate)),
+    });
   }
 
   get currentLang(): string {

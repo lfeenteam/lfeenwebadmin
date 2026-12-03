@@ -1,0 +1,55 @@
+:host { display: block; }
+
+.mc { width: 100%; min-height: 1px; }
+
+// ApexCharts draws its tooltip outside Angular's style scoping, so the custom tooltip markup
+// is styled here (same look as the CEO dashboard's charts in _dashboard.scss).
+:host ::ng-deep {
+  .apexcharts-tooltip.apexcharts-theme-light {
+    border: 0 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    overflow: visible;
+  }
+
+  .d3-apx-tip {
+    min-width: 170px;
+    padding: 10px 12px;
+    border-radius: 12px;
+    background: var(--d3-navy-900, #111110);
+    color: var(--d3-ink-0);
+    box-shadow: 0 12px 32px rgba(17, 17, 16, 0.22);
+    font-family: 'Cairo', sans-serif;
+    text-align: start;
+  }
+
+  [dir='rtl'] .d3-apx-tip { direction: rtl; }
+
+  .d3-apx-tip-date {
+    margin-bottom: 6px;
+    color: color-mix(in srgb, var(--d3-ink-0) 65%, transparent);
+    font-size: 11px;
+    font-weight: 600;
+  }
+
+  .d3-apx-tip-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12px;
+
+    + .d3-apx-tip-row { margin-top: 4px; }
+  }
+
+  .d3-apx-tip-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--d3-ink-0) 25%, transparent);
+  }
+
+  .d3-apx-tip-name { flex: 1; color: color-mix(in srgb, var(--d3-ink-0) 85%, transparent); font-weight: 600; }
+  .d3-apx-tip-value { font-weight: 800; font-variant-numeric: tabular-nums; }
+
+  .apexcharts-legend-text { font-family: 'Cairo', sans-serif !important; }
+}

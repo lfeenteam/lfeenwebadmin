@@ -26,6 +26,7 @@ import { ToastrModule } from 'ngx-toastr';
 import { provideToastr } from 'ngx-toastr';
 import { AuthInterceptor } from './guards/auth.interceptor';
 import { ServiceBusyInterceptor } from './guards/service-busy.interceptor';
+import { SidebarCountsInterceptor } from './guards/sidebar-counts.interceptor';
 import { ChunkLoadErrorHandler } from './guards/chunk-load-error.handler';
 import { ParamAwareRouteReuseStrategy } from './guards/param-aware-route-reuse.strategy';
 import { Directionality } from '@angular/cdk/bidi';
@@ -102,6 +103,12 @@ export const appConfig: ApplicationConfig = {
     {
       provide: HTTP_INTERCEPTORS,
       useClass: AuthInterceptor,
+      multi: true,
+    },
+    // Re-reads the sidebar's pending counts after a change on a counted page (TAS-2711).
+    {
+      provide: HTTP_INTERCEPTORS,
+      useClass: SidebarCountsInterceptor,
       multi: true,
     },
     provideAnimationsAsync(),

@@ -48,6 +48,11 @@ export const PAGE_ACCESS = {
   banRefunds:       { sidebarKeys: ['ban-refunds'], permissionPrefixes: ['banrefunds'] },
   // TAS-2854: the module's only permission is SearchDemand.View.
   searchDemand:     { sidebarKeys: ['search-demand'], permissionPrefixes: ['searchdemand'] },
+  // TAS-2944: the module's only permission is Monitoring.View. The sidebar item is also
+  // withheld while Monitoring:Enabled is off — the page then shows "monitoring is off".
+  monitoring:       { sidebarKeys: ['monitoring'], permissionPrefixes: ['monitoring'] },
+  // TAS-2929: FeatureSwitches.View opens the page; FeatureSwitches.Manage shows lock / unlock.
+  featureSwitches:  { sidebarKeys: ['feature-switches'], permissionPrefixes: ['featureswitches'] },
   accounts:         { sidebarKeys: ['accounts'], permissionPrefixes: ['accounts'] },
   // TAS-2552: the merchant actions log needs Accounts.View (Sanction / ReleasePayouts include it).
   merchantSanctions: { sidebarKeys: ['merchant-sanctions'], permissionPrefixes: ['accounts'] },

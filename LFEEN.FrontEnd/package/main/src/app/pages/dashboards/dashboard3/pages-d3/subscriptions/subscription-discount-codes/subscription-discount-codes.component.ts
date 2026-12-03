@@ -5,7 +5,8 @@ import { MatDialog } from '@angular/material/dialog';
 import { TablerIconsModule } from 'angular-tabler-icons';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { ToastrService } from 'ngx-toastr';
-import { catchError, forkJoin, of } from 'rxjs';
+import { catchError, filter, forkJoin, map, of } from 'rxjs';
+import { ActivatedRoute, Router } from '@angular/router';
 import { MaterialModule } from 'src/app/material.module';
 import { DashboardEmptyComponent } from 'src/app/components/dashboard3/dashboard-empty/dashboard-empty.component';
 import { DashboardLoadingComponent } from 'src/app/components/dashboard3/dashboard-loading/dashboard-loading.component';
@@ -43,6 +44,8 @@ export class SubscriptionDiscountCodesComponent implements OnInit {
   private dialog = inject(MatDialog);
   private service = inject(SubscriptionsService);
   private login = inject(LoginService);
+  private route = inject(ActivatedRoute);
+  private router = inject(Router);
 
   loading = true;
   loadError = false;
@@ -54,8 +57,40 @@ export class SubscriptionDiscountCodesComponent implements OnInit {
   /** null when the list couldn't be loaded — the create dialog then leaves the fixed-amount cap to the server. */
   private periodOptions: SubscriptionPeriodOption[] | null = null;
 
+  /** The code opened from the header search (TAS-2999) — its row is highlighted. */
+  focusedId: number | null = null;
+  /** ?id= read before the list arrived; applied once it loads. */
+  private pendingFocusId: string | null = null;
+
   ngOnInit(): void {
     this.load();
+
+    // ?id=<codeId> narrows the list to that code and highlights it; dropped once read.
+    this.route.queryParamMap
+      .pipe(
+        map(p => p.get('id')?.trim() || ''),
+        filter(id => !!id),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe(id => {
+        this.pendingFocusId = id;
+        this.router.navigate([], { relativeTo: this.route, queryParams: { id: null }, queryParamsHandling: 'merge', replaceUrl: true });
+        if (!this.loading) this.applyFocus();
+      });
+  }
+
+  private applyFocus(): void {
+    const id = this.pendingFocusId;
+    if (!id) return;
+    this.pendingFocusId = null;
+    const row = this.rows.find(r => String(r.code.id) === id);
+    if (!row) {
+      this.toastr.error(this.translate.instant('d3.globalSearch.itemNotFound'));
+      return;
+    }
+    this.search = row.code.code;
+    this.focusedId = row.code.id;
+    this.setStateFilter('all');
   }
 
   get currentLang(): string {
@@ -116,6 +151,7 @@ export class SubscriptionDiscountCodesComponent implements OnInit {
         this.periodOptions = periodOptions;
         this.rows = codes.map(c => this.toRow(c));
         this.loading = false;
+        this.applyFocus();
       },
       error: err => {
         this.rows = [];

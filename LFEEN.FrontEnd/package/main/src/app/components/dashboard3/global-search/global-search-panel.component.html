@@ -1,0 +1,185 @@
+<div class="gs" [attr.dir]="isRtl() ? 'rtl' : 'ltr'" (mousedown)="keepFieldFocus($event)">
+  <!-- Search field (full-screen mode; in the dropdown the header field is the input) -->
+  @if (mode() === 'sheet') {
+    <div class="gs-head">
+      <label class="gs-field" [class.is-busy]="hasQuery() && !tooShort() && !settled()">
+        <span class="gs-field-icon" aria-hidden="true">
+          @if (hasQuery() && !tooShort() && !settled()) {
+            <span class="gs-spinner"></span>
+          } @else {
+            <i-tabler name="search"></i-tabler>
+          }
+        </span>
+        <input #searchInput
+               class="gs-input"
+               type="search"
+               [attr.dir]="query() ? 'auto' : (isRtl() ? 'rtl' : 'ltr')"
+               autocomplete="off"
+               spellcheck="false"
+               enterkeyhint="search"
+               role="combobox"
+               aria-autocomplete="list"
+               aria-controls="gs-listbox"
+               [attr.aria-expanded]="groups().length > 0"
+               [attr.aria-activedescendant]="activeId()"
+               [attr.aria-label]="'d3.globalSearch.label' | translate"
+               [placeholder]="'d3.globalSearch.placeholder' | translate"
+               [value]="query()"
+               (input)="onInput($any($event.target).value)"
+               (keydown)="onKeydown($event)" />
+        @if (query()) {
+          <button type="button" class="gs-clear" (click)="clear()" [attr.aria-label]="'d3.globalSearch.clear' | translate">
+            <i-tabler name="x"></i-tabler>
+          </button>
+        }
+      </label>
+      <button type="button" class="gs-close" (click)="close()">{{ 'd3.globalSearch.cancel' | translate }}</button>
+    </div>
+  }
+
+  <!-- Type filters -->
+  @if (hasQuery() && scopes().length) {
+    <div class="gs-scopes" role="tablist" [attr.aria-label]="'d3.globalSearch.scopesLabel' | translate">
+      @for (s of scopes(); track s.scope) {
+        <button type="button" role="tab" class="gs-scope" tabindex="-1"
+                [class.is-on]="scope() === s.scope"
+                [attr.aria-selected]="scope() === s.scope"
+                (click)="setScope(s.scope)">
+          <span>{{ s.labelKey | translate }}</span>
+          <span class="gs-scope-count">{{ fmt(s.count) }}</span>
+        </button>
+      }
+    </div>
+  }
+
+  <!-- Body -->
+  <div class="gs-body">
+    @if (showError()) {
+      <div class="gs-state" role="alert">
+        <span class="gs-state-icon is-danger" aria-hidden="true"><i-tabler name="cloud-off"></i-tabler></span>
+        <p class="gs-state-title">{{ 'd3.globalSearch.error' | translate }}</p>
+        <p class="gs-state-desc">{{ 'd3.globalSearch.errorDesc' | translate }}</p>
+        <button type="button" class="gs-btn" (click)="retry()">
+          <i-tabler name="refresh" aria-hidden="true"></i-tabler>
+          {{ 'd3.globalSearch.retry' | translate }}
+        </button>
+      </div>
+    } @else if (noResults()) {
+      <div class="gs-state" role="status">
+        <span class="gs-state-icon" aria-hidden="true"><i-tabler name="search-off"></i-tabler></span>
+        <p class="gs-state-title">{{ 'd3.globalSearch.noResults' | translate: { q: state().q } }}</p>
+        <p class="gs-state-desc">{{ 'd3.globalSearch.noResultsDesc' | translate }}</p>
+      </div>
+    } @else if (tooShort() && !groups().length) {
+      <div class="gs-state gs-state--compact" role="status">
+        <p class="gs-state-desc">{{ 'd3.globalSearch.minLength' | translate: { n: fmt(minLength) } }}</p>
+      </div>
+    }
+
+    @if (!showError() && groups().length) {
+      <div id="gs-listbox" role="listbox" class="gs-list" [attr.aria-label]="'d3.globalSearch.results' | translate">
+        @for (group of groups(); track group.key) {
+          <div role="group" class="gs-group" [class.is-best]="group.key === 'best'" [attr.aria-labelledby]="'gs-head-' + group.key">
+            <div class="gs-group-head">
+              <span class="gs-group-label" [id]="'gs-head-' + group.key">{{ group.labelKey | translate }}</span>
+              @if (group.total !== null) {
+                <span class="gs-group-count">{{ fmt(group.total) }}</span>
+              }
+              @if (group.clearable) {
+                <button type="button" class="gs-link" (click)="clearRecent()">{{ 'd3.globalSearch.clearRecent' | translate }}</button>
+              }
+            </div>
+
+            @for (row of group.rows; track row.id) {
+              <div role="option"
+                   class="gs-option"
+                   [id]="row.id"
+                   [class.is-active]="activeId() === row.id"
+                   [attr.aria-selected]="activeId() === row.id"
+                   (mousemove)="hover(row.id)"
+                   (click)="run(row.id, $event)">
+                <span class="gs-option-icon" aria-hidden="true"><i-tabler [name]="row.icon"></i-tabler></span>
+                <span class="gs-option-text">
+                  <span class="gs-option-title" dir="auto">@for (part of row.titleParts; track $index) {<span [class.gs-hit]="part.hit">{{ part.text }}</span>}</span>
+                  @if (row.subtitle) {
+                    <span class="gs-option-sub" dir="auto">{{ row.subtitle }}</span>
+                  }
+                </span>
+                @if (row.status || row.meta || row.tagKey) {
+                  <span class="gs-option-end">
+                    @if (row.tagKey) { <span class="gs-tag">{{ row.tagKey | translate }}</span> }
+                    @if (row.status) { <span class="gs-tag">{{ row.status }}</span> }
+                    @if (row.meta) { <span class="gs-meta" dir="auto">{{ row.meta }}</span> }
+                  </span>
+                }
+                <span class="gs-option-enter" aria-hidden="true">
+                  <i-tabler name="corner-down-left" [class.is-flipped]="isRtl()"></i-tabler>
+                </span>
+              </div>
+            }
+
+            @if (group.more; as more) {
+              <div role="option"
+                   class="gs-more"
+                   [id]="more.id"
+                   [class.is-active]="activeId() === more.id"
+                   [attr.aria-selected]="activeId() === more.id"
+                   [attr.aria-busy]="loadingType() === more.type"
+                   (mousemove)="hover(more.id)"
+                   (click)="run(more.id)">
+                @if (loadingType() === more.type) {
+                  <span class="gs-spinner gs-spinner--sm" aria-hidden="true"></span>
+                  <span>{{ 'd3.globalSearch.loading' | translate }}</span>
+                } @else if (more.kind === 'scope') {
+                  <span>{{ 'd3.globalSearch.showInType' | translate: { total: fmt(group.total ?? 0), type: typeLabel(more.type) } }}</span>
+                  <i-tabler [name]="isRtl() ? 'chevron-left' : 'chevron-right'" aria-hidden="true"></i-tabler>
+                } @else {
+                  <span>{{ 'd3.globalSearch.loadMore' | translate }}</span>
+                  <i-tabler name="chevron-down" aria-hidden="true"></i-tabler>
+                }
+              </div>
+            }
+          </div>
+        }
+
+        @if (showAllResults()) {
+          <div role="option"
+               class="gs-all"
+               [id]="allResultsId"
+               [class.is-active]="activeId() === allResultsId"
+               [attr.aria-selected]="activeId() === allResultsId"
+               (mousemove)="hover(allResultsId)"
+               (click)="run(allResultsId, $event)">
+            <i-tabler name="list-search" aria-hidden="true"></i-tabler>
+            <span class="gs-all-text">{{ 'd3.globalSearch.allResults' | translate: { q: state().q } }}</span>
+            <span class="gs-group-count">{{ fmt(resultCount()) }}</span>
+          </div>
+        }
+      </div>
+    }
+
+    @if (showSkeleton() && !showError()) {
+      <div class="gs-skeleton" aria-hidden="true">
+        @for (i of [0, 1, 2, 3]; track i) {
+          <div class="gs-skeleton-row">
+            <span class="gs-skeleton-icon"></span>
+            <span class="gs-skeleton-lines"><span></span><span></span></span>
+          </div>
+        }
+      </div>
+    }
+  </div>
+
+  <!-- Footer: keyboard help (desktop) + result count -->
+  <div class="gs-foot">
+    <span class="gs-foot-keys" aria-hidden="true">
+      <span><kbd class="gs-kbd">↑</kbd><kbd class="gs-kbd">↓</kbd> {{ 'd3.globalSearch.keys.move' | translate }}</span>
+      <span><kbd class="gs-kbd">↵</kbd> {{ 'd3.globalSearch.keys.open' | translate }}</span>
+      <span><kbd class="gs-kbd">{{ isMac ? '⌘' : 'Ctrl' }} ↵</kbd> {{ 'd3.globalSearch.keys.newTab' | translate }}</span>
+      @if (scopes().length) {
+        <span><kbd class="gs-kbd">Tab</kbd> {{ 'd3.globalSearch.keys.scope' | translate }}</span>
+      }
+    </span>
+    <span class="gs-foot-keys gs-foot-esc" aria-hidden="true"><kbd class="gs-kbd">Esc</kbd> {{ 'd3.globalSearch.keys.close' | translate }}</span>
+  </div>
+</div>

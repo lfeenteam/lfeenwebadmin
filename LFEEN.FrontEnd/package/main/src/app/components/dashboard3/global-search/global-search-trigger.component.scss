@@ -1,0 +1,117 @@
+// Sits in the middle of the header (between the page title and the account cluster): as wide
+// as it can up to 460px, shrinking before the title does on narrower screens.
+:host {
+  display: block;
+  flex: 0 1 460px;
+  min-width: 240px;
+
+  @media (max-width: 991px) { flex: 0 0 auto; min-width: 0; }
+}
+
+// ── Field (≥ 992px) ──
+// A real input: typing here opens the result list right under it, edge to edge with it.
+.gs-box {
+  display: flex;
+  align-items: center;
+  gap: var(--d3-space-2);
+  width: 100%;
+  height: 42px;
+  padding-inline: var(--d3-space-3) 6px;
+  border: 1px solid var(--d3-border);
+  border-radius: 12px;
+  background: var(--d3-surface-muted);
+  color: var(--d3-text-3);
+  cursor: text;
+  transition:
+    background-color var(--d3-dur-fast) ease,
+    border-color var(--d3-dur-fast) ease,
+    box-shadow var(--d3-dur-fast) ease;
+
+  &:hover { border-color: var(--d3-border-strong); }
+
+  &:focus-within,
+  &.is-open {
+    background: var(--d3-surface);
+    border-color: var(--d3-text-2);
+    box-shadow: var(--d3-focus-ring);
+    color: var(--d3-text-2);
+  }
+
+  @media (max-width: 991px) { display: none; }
+}
+
+.gs-box-icon {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+}
+
+.gs-box-input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--d3-text);
+  font-family: var(--d3-font);
+  font-size: var(--d3-fs-sm);
+  font-weight: 500;
+
+  &::placeholder { color: var(--d3-text-muted); font-weight: 400; }
+  &::-webkit-search-cancel-button { display: none; }
+}
+
+.gs-box-kbd {
+  flex-shrink: 0;
+  margin-inline-end: 4px;
+  padding: 2px 6px;
+  border: 1px solid var(--d3-border);
+  border-radius: 6px;
+  background: var(--d3-surface-muted);
+  color: var(--d3-text-3);
+  font-family: inherit;
+  font-size: 11px;
+  line-height: 1.4;
+  direction: ltr;
+}
+
+.gs-box-clear {
+  width: 28px;
+  height: 28px;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--d3-text-3);
+  cursor: pointer;
+
+  i-tabler { width: 16px; height: 16px; }
+  &:hover { background: var(--d3-surface-hover); color: var(--d3-text); }
+}
+
+// ── Icon (< 992px): opens the search full screen ──
+.gs-icon-btn {
+  display: none;
+  width: 40px;
+  height: 40px;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 1px solid var(--d3-border);
+  border-radius: var(--d3-radius-md);
+  background: var(--d3-surface);
+  color: var(--d3-text-2);
+  cursor: pointer;
+
+  i-tabler { width: 20px; height: 20px; }
+  &:hover { background: var(--d3-surface-hover); border-color: var(--d3-border-strong); color: var(--d3-text); }
+  &:focus-visible { outline: 0; box-shadow: var(--d3-focus-ring); }
+
+  @media (max-width: 991px) { display: inline-flex; }
+}

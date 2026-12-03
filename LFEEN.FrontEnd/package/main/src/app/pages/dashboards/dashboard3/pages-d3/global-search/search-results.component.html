@@ -1,0 +1,120 @@
+<section class="sr" [attr.dir]="isRtl() ? 'rtl' : 'ltr'">
+  <!-- Field -->
+  <label class="sr-field">
+    <i-tabler name="search" class="sr-field-icon" aria-hidden="true"></i-tabler>
+    <input class="sr-input"
+           type="search"
+           autocomplete="off"
+           spellcheck="false"
+           enterkeyhint="search"
+           [attr.dir]="text() ? 'auto' : (isRtl() ? 'rtl' : 'ltr')"
+           [attr.aria-label]="'d3.globalSearch.label' | translate"
+           [placeholder]="'d3.globalSearch.placeholder' | translate"
+           [value]="text()"
+           (input)="onInput($any($event.target).value)" />
+    @if (text()) {
+      <button type="button" class="sr-clear" (click)="clear()" [attr.aria-label]="'d3.globalSearch.clear' | translate">
+        <i-tabler name="x"></i-tabler>
+      </button>
+    }
+  </label>
+
+  <!-- Tabs -->
+  @if (sections().length) {
+    <div class="sr-tabs" role="tablist">
+      <button type="button" role="tab" class="sr-tab" [class.is-on]="!type()" [attr.aria-selected]="!type()" (click)="setType(null)">
+        {{ 'd3.globalSearch.scopeAll' | translate }}
+        <span class="sr-count">{{ fmt(totalCount()) }}</span>
+      </button>
+      @for (s of sections(); track s.type) {
+        <button type="button" role="tab" class="sr-tab" [class.is-on]="type() === s.type" [attr.aria-selected]="type() === s.type" (click)="setType(s.type)">
+          <i-tabler [name]="icon(s.type)" aria-hidden="true"></i-tabler>
+          {{ 'd3.globalSearch.types.' + s.type | translate }}
+          <span class="sr-count">{{ fmt(s.total) }}</span>
+        </button>
+      }
+    </div>
+  }
+
+  <!-- States -->
+  @if (q().length < 2) {
+    <div class="sr-state">
+      <span class="sr-state-icon" aria-hidden="true"><i-tabler name="search"></i-tabler></span>
+      <p class="sr-state-title">{{ 'd3.globalSearch.pageEmpty' | translate }}</p>
+    </div>
+  } @else if (status() === 'error') {
+    <div class="sr-state" role="alert">
+      <span class="sr-state-icon is-danger" aria-hidden="true"><i-tabler name="cloud-off"></i-tabler></span>
+      <p class="sr-state-title">{{ 'd3.globalSearch.error' | translate }}</p>
+      <p class="sr-state-desc">{{ 'd3.globalSearch.errorDesc' | translate }}</p>
+      <button type="button" class="sr-btn" (click)="retry()">
+        <i-tabler name="refresh" aria-hidden="true"></i-tabler>{{ 'd3.globalSearch.retry' | translate }}
+      </button>
+    </div>
+  } @else if (status() === 'loading') {
+    <div class="sr-card" aria-hidden="true">
+      @for (i of [0, 1, 2, 3, 4]; track i) {
+        <div class="sr-skeleton"><span class="sr-skeleton-icon"></span><span class="sr-skeleton-lines"><span></span><span></span></span></div>
+      }
+    </div>
+  } @else if (!sections().length) {
+    <div class="sr-state" role="status">
+      <span class="sr-state-icon" aria-hidden="true"><i-tabler name="search-off"></i-tabler></span>
+      <p class="sr-state-title">{{ 'd3.globalSearch.noResults' | translate: { q: q() } }}</p>
+      <p class="sr-state-desc">{{ 'd3.globalSearch.noResultsDesc' | translate }}</p>
+    </div>
+  } @else if (!type()) {
+    <!-- All: the first few of every type -->
+    @for (s of sections(); track s.type) {
+      <div class="sr-card">
+        <div class="sr-card-head">
+          <span class="sr-card-icon" aria-hidden="true"><i-tabler [name]="icon(s.type)"></i-tabler></span>
+          <h2 class="sr-card-title">{{ 'd3.globalSearch.types.' + s.type | translate }}</h2>
+          <span class="sr-count">{{ fmt(s.total) }}</span>
+          @if (s.total > s.rows.length) {
+            <button type="button" class="sr-link" (click)="setType(s.type)">
+              {{ 'd3.globalSearch.viewAll' | translate: { total: fmt(s.total) } }}
+              <i-tabler [name]="isRtl() ? 'chevron-left' : 'chevron-right'" aria-hidden="true"></i-tabler>
+            </button>
+          }
+        </div>
+        <ng-container *ngTemplateOutlet="rowsTpl; context: { $implicit: s.rows }"></ng-container>
+      </div>
+    }
+  } @else {
+    <!-- One type -->
+    @if (typeSection(); as s) {
+      <div class="sr-card">
+        <ng-container *ngTemplateOutlet="rowsTpl; context: { $implicit: s.rows }"></ng-container>
+        @if (loadingDetail()) {
+          <div class="sr-note"><span class="sr-spinner" aria-hidden="true"></span>{{ 'd3.globalSearch.loading' | translate }}</div>
+        } @else if (s.total > s.rows.length) {
+          <div class="sr-note">
+            <i-tabler name="info-circle" aria-hidden="true"></i-tabler>
+            {{ 'd3.globalSearch.firstN' | translate: { n: fmt(s.rows.length), total: fmt(s.total) } }}
+          </div>
+        }
+      </div>
+    }
+  }
+</section>
+
+<ng-template #rowsTpl let-rows>
+  <ul class="sr-rows">
+    @for (row of rows; track row.key) {
+      <li>
+        <a class="sr-row" [routerLink]="row.commands" [queryParams]="row.queryParams" (click)="remember()">
+          <span class="sr-row-icon" aria-hidden="true"><i-tabler [name]="row.icon"></i-tabler></span>
+          <span class="sr-row-text">
+            <span class="sr-row-title" dir="auto">@for (part of row.titleParts; track $index) {<span [class.sr-hit]="part.hit">{{ part.text }}</span>}</span>
+            @if (row.subtitle) { <span class="sr-row-sub" dir="auto">{{ row.subtitle }}</span> }
+          </span>
+          @if (row.tagKey) { <span class="sr-tag">{{ row.tagKey | translate }}</span> }
+          @if (row.status) { <span class="sr-tag">{{ row.status }}</span> }
+          @if (row.meta) { <span class="sr-meta" dir="auto">{{ row.meta }}</span> }
+          <i-tabler [name]="isRtl() ? 'chevron-left' : 'chevron-right'" class="sr-row-go" aria-hidden="true"></i-tabler>
+        </a>
+      </li>
+    }
+  </ul>
+</ng-template>

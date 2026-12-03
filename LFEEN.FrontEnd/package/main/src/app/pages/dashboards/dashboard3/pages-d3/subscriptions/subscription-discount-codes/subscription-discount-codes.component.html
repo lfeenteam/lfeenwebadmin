@@ -67,7 +67,7 @@
           </thead>
           <tbody>
             @for (row of visibleRows; track row.code.id; let i = $index) {
-              <tr [class.is-dim]="isDim(row)" [style.--d]="i">
+              <tr [class.is-dim]="isDim(row)" [class.is-focused]="focusedId === row.code.id" [style.--d]="i">
                 <td>
                   <span class="dc-coupon">
                     <code>{{ row.code.code }}</code>

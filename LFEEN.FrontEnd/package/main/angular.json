@@ -39,6 +39,11 @@
           },
           "configurations": {
             "production": {
+              "optimization": {
+                "scripts": true,
+                "styles": { "minify": true, "inlineCritical": false },
+                "fonts": true
+              },
               "fileReplacements": [
                 {
                   "replace": "src/environments/environment.ts",
@@ -60,6 +65,12 @@
               "outputHashing": "all"
             },
             "test": {
+              "index": { "input": "src/index.test.html", "output": "index.html" },
+              "optimization": {
+                "scripts": true,
+                "styles": { "minify": true, "inlineCritical": false },
+                "fonts": true
+              },
               "fileReplacements": [
                 {
                   "replace": "src/environments/environment.ts",
@@ -81,6 +92,7 @@
               "outputHashing": "all"
             },
             "development": {
+              "index": { "input": "src/index.test.html", "output": "index.html" },
               "optimization": false,
               "extractLicenses": false,
               "sourceMap": true,

@@ -1,0 +1,217 @@
+<div class="fs" [dir]="dir">
+
+  <header class="fs-top">
+    <span class="fs-badge"><i-tabler name="toggle-right" class="icon-22"></i-tabler></span>
+    <div class="fs-top__text">
+      <h1>{{ 'd3.featureSwitches.title' | translate }}</h1>
+      <p>{{ 'd3.featureSwitches.intro' | translate }}</p>
+    </div>
+    <div class="fs-top__end">
+      <span class="fs-chip"><i-tabler name="clock-bolt" class="icon-16"></i-tabler>{{ 'd3.featureSwitches.propagation' | translate }}</span>
+      <div class="fs-refresh">
+        @if (updatedAgo) { <small aria-live="polite">{{ updatedAgo }}</small> }
+        <button type="button" class="fs-ico" [class.is-busy]="loading" [disabled]="loading" (click)="load()"
+          [matTooltip]="'d3.featureSwitches.refresh' | translate" [attr.aria-label]="'d3.featureSwitches.refresh' | translate">
+          <i-tabler name="refresh" class="icon-16"></i-tabler>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  @if (loading && !items) {
+    <app-dashboard-loading variant="table" [rows]="6"></app-dashboard-loading>
+  } @else if (loadError) {
+    <section class="fs-card fs-state">
+      <app-dashboard-empty variant="error" [icon]="loadError === 'forbidden' ? 'lock' : 'cloud-off'"
+        [titleKey]="'d3.featureSwitches.errors.' + loadError + 'Title'"
+        [descKey]="'d3.featureSwitches.errors.' + loadError + 'Desc'">
+        @if (errorDetail) { <p class="fs-state__detail">{{ errorDetail }}</p> }
+        @if (loadError === 'generic') {
+          <button type="button" class="fs-btn" (click)="load()">
+            <i-tabler name="refresh" class="icon-14"></i-tabler>{{ 'd3.featureSwitches.refresh' | translate }}
+          </button>
+        }
+      </app-dashboard-empty>
+    </section>
+  } @else if (items) {
+
+    <!-- Health: how many run now, one line segment per feature, the latest change -->
+    <section class="fs-card fs-health" [attr.aria-label]="'d3.featureSwitches.health.aria' | translate">
+      <div class="fs-health__zone">
+        <p class="fs-eyebrow">{{ 'd3.featureSwitches.health.overall' | translate }}</p>
+        <p class="fs-big"><b>{{ fmt(count('Open')) }}</b><span>{{ 'd3.featureSwitches.health.of' | translate: { total: fmt(total) } }}</span></p>
+        <p class="fs-big__sub">{{ 'd3.featureSwitches.health.running' | translate }}</p>
+      </div>
+
+      <div class="fs-health__zone fs-health__zone--line">
+        <p class="fs-eyebrow">{{ 'd3.featureSwitches.health.each' | translate }}</p>
+        <div class="fs-line" role="group" [attr.aria-label]="'d3.featureSwitches.health.lineAria' | translate">
+          @for (f of lineItems; track f.key) {
+            <button type="button" class="fs-line__seg" [attr.data-status]="status(f)"
+              [class.is-dim]="isDimmed(f)" [class.is-applying]="applyingLeft(f) !== null"
+              [matTooltip]="name(f) + ' · ' + ('d3.featureSwitches.status.' + status(f) | translate)"
+              [attr.aria-label]="name(f) + ': ' + ('d3.featureSwitches.status.' + status(f) | translate)"
+              (click)="openDrawer(f)"></button>
+          }
+        </div>
+        <div class="fs-legend" role="group" [attr.aria-label]="'d3.featureSwitches.filterAria' | translate">
+          @for (s of statuses; track s) {
+            <button type="button" [attr.aria-pressed]="filter === s" (click)="setFilter(s)">
+              <i class="fs-dot" [attr.data-status]="s"></i>{{ 'd3.featureSwitches.status.' + s | translate }}<b>{{ fmt(count(s)) }}</b>
+            </button>
+          }
+        </div>
+      </div>
+
+      <div class="fs-health__zone">
+        <p class="fs-eyebrow">{{ 'd3.featureSwitches.health.lastChange' | translate }}</p>
+        @if (lastChanged; as lc) {
+          <button type="button" class="fs-last" (click)="openDrawer(lc)">
+            <i class="fs-dot" [attr.data-status]="lc.isEnabled ? 'Open' : 'Closed'"></i>
+            <span class="fs-last__body">
+              <b>{{ name(lc) }}</b>
+              <small>
+                <span [class.is-on]="lc.isEnabled" [class.is-off]="!lc.isEnabled">
+                  {{ (lc.isEnabled ? 'd3.featureSwitches.action.opened' : 'd3.featureSwitches.action.closed') | translate }}
+                </span>
+                {{ changedDateTime(lc) }}@if (lc.changedByAdminName) { · {{ lc.changedByAdminName }} }
+              </small>
+            </span>
+          </button>
+        } @else {
+          <p class="fs-quiet">{{ 'd3.featureSwitches.health.noChanges' | translate }}</p>
+        }
+      </div>
+    </section>
+
+    @if (notReady.length) {
+      <div class="fs-callout" role="status">
+        <i-tabler name="server-off" class="icon-18"></i-tabler>
+        <p>
+          @if (notReady.length === 1) {
+            {{ 'd3.featureSwitches.callout.one' | translate: { name: name(notReady[0]) } }}
+          } @else {
+            {{ 'd3.featureSwitches.callout.many' | translate: { count: fmt(notReady.length) } }}
+          }
+        </p>
+        <button type="button" class="fs-text-btn" (click)="openDrawer(notReady[0])">
+          {{ 'd3.featureSwitches.callout.show' | translate }}<i-tabler name="chevron-left" class="icon-14 fs-flip"></i-tabler>
+        </button>
+      </div>
+    }
+
+    <section class="fs-toolbar">
+      <label class="fs-search">
+        <span class="fs-hidden">{{ 'd3.featureSwitches.search' | translate }}</span>
+        <i-tabler name="search" class="icon-18"></i-tabler>
+        <input type="search" [(ngModel)]="query" [placeholder]="'d3.featureSwitches.search' | translate" autocomplete="off">
+      </label>
+      <div class="fs-toolbar__end">
+        <div class="fs-seg" role="group" [attr.aria-label]="'d3.featureSwitches.filterAria' | translate">
+          @for (f of filters; track f) {
+            <button type="button" [attr.aria-pressed]="filter === f" (click)="filter = f">
+              {{ 'd3.featureSwitches.filter.' + f | translate }}
+            </button>
+          }
+        </div>
+        <span class="fs-count" aria-live="polite">{{ 'd3.featureSwitches.shown' | translate: { count: fmt(shownCount), total: fmt(total) } }}</span>
+      </div>
+    </section>
+
+    <section class="fs-card fs-table" [class.is-refreshing]="loading">
+      <div class="fs-thead" aria-hidden="true">
+        <span>{{ 'd3.featureSwitches.col.feature' | translate }}</span>
+        <span>{{ 'd3.featureSwitches.col.status' | translate }}</span>
+        <span class="fs-c-last">{{ 'd3.featureSwitches.col.lastChange' | translate }}</span>
+        <span>{{ canManage() ? ('d3.featureSwitches.col.switch' | translate) : '' }}</span>
+      </div>
+
+      @if (!shownCount) {
+        <div class="fs-empty">
+          <span class="fs-empty__ic"><i-tabler name="search-off" class="icon-24"></i-tabler></span>
+          <b>{{ 'd3.featureSwitches.empty.filteredTitle' | translate }}</b>
+          <span>{{ 'd3.featureSwitches.empty.filteredDesc' | translate }}</span>
+          <button type="button" class="fs-btn" (click)="resetFilters()">{{ 'd3.featureSwitches.empty.reset' | translate }}</button>
+        </div>
+      }
+
+      @for (g of groups; track g.id) {
+        <div class="fs-group">
+          <span>{{ 'd3.featureSwitches.groups.' + g.id | translate }}</span><small>{{ fmt(g.items.length) }}</small>
+        </div>
+        @for (f of g.items; track f.key) {
+          <div class="fs-row" role="button" tabindex="0" [class.is-open]="openKey === f.key"
+            [attr.aria-label]="name(f)" (click)="openDrawer(f)" (keydown.enter)="openDrawer(f)" (keydown.space)="$event.preventDefault(); openDrawer(f)">
+            <div class="fs-c-feature">
+              <span class="fs-ic"><i-tabler [name]="icon(f.key)" class="icon-18"></i-tabler></span>
+              <div class="fs-c-feature__body">
+                <div class="fs-c-feature__title"><b>{{ name(f) }}</b><code class="fs-key">{{ f.key }}</code></div>
+                @if (description(f)) { <span class="fs-c-feature__desc" [matTooltip]="description(f)" matTooltipShowDelay="600">{{ description(f) }}</span> }
+              </div>
+            </div>
+
+            <div class="fs-c-status">
+              @if (applyingLeft(f); as left) {
+                <span class="fs-pill is-applying" role="status">
+                  <svg class="fs-ring" viewBox="0 0 16 16" aria-hidden="true">
+                    <circle class="bg" cx="8" cy="8" r="6"></circle>
+                    <circle class="fg" cx="8" cy="8" r="6" [attr.stroke-dashoffset]="37.7 * (1 - applyingProgress(f))"></circle>
+                  </svg>
+                  {{ 'd3.featureSwitches.applying' | translate }}<em>{{ 'd3.featureSwitches.applyingLeft' | translate: { n: fmt(left) } }}</em>
+                </span>
+              } @else {
+                <span class="fs-pill" [attr.data-status]="status(f)"><i></i>{{ 'd3.featureSwitches.status.' + status(f) | translate }}</span>
+              }
+            </div>
+
+            <div class="fs-c-last">
+              @if (changedDate(f); as d) {
+                <span class="fs-last-cell">{{ d }}@if (f.changedByAdminName) { <small>{{ f.changedByAdminName }}</small> }</span>
+              } @else {
+                <span class="fs-last-cell is-none">{{ 'd3.featureSwitches.neverChangedShort' | translate }}</span>
+              }
+            </div>
+
+            <div class="fs-c-ctrl">
+              @if (canManage()) {
+                <span class="fs-sw-wrap" [matTooltip]="!f.isEnabled && !f.serverReady ? ('d3.featureSwitches.unlockNotReady' | translate) : ''">
+                  <button type="button" class="fs-sw" role="switch" [attr.aria-checked]="isChecked(f)" [attr.data-status]="status(f)"
+                    [class.is-busy]="busy.has(f.key)" [disabled]="busy.has(f.key) || (!f.isEnabled && !f.serverReady)"
+                    [attr.aria-label]="(isChecked(f) ? 'd3.featureSwitches.lock' : 'd3.featureSwitches.unlock') | translate: {}"
+                    (click)="onSwitch(f, $event)" (keydown.enter)="$event.stopPropagation()" (keydown.space)="$event.stopPropagation()">
+                    <span class="fs-sw__warn"></span>
+                  </button>
+                </span>
+              }
+              <i-tabler name="chevron-left" class="icon-16 fs-chev fs-flip"></i-tabler>
+            </div>
+          </div>
+        }
+      }
+    </section>
+  }
+</div>
+
+@if (openFeature; as of) {
+  <app-feature-switch-drawer [feature]="of" [canManage]="canManage()" [busy]="busy.has(of.key)"
+    [applyingLeft]="applyingLeft(of)" [refresh]="drawerRefresh" [suspended]="!!lockTarget"
+    (closed)="openKey = null" (lockRequested)="onSwitch($event)" (unlockRequested)="onSwitch($event)">
+  </app-feature-switch-drawer>
+}
+
+@if (lockTarget) {
+  <app-feature-switch-confirm [feature]="lockTarget" (closed)="lockTarget = null" (locked)="onLocked()"></app-feature-switch-confirm>
+}
+
+@if (toast) {
+  <div class="fs-toast" role="status" [dir]="dir">
+    <span class="fs-toast__ic"><i-tabler name="check" class="icon-14"></i-tabler></span>
+    <p>{{ toast.message }}</p>
+    @if (toast.undo) {
+      <button type="button" (click)="runUndo()">{{ 'd3.featureSwitches.toast.undo' | translate }}</button>
+    }
+    <button type="button" class="fs-toast__x" (click)="dismissToast()" [attr.aria-label]="'d3.featureSwitches.close' | translate">
+      <i-tabler name="x" class="icon-14"></i-tabler>
+    </button>
+  </div>
+}

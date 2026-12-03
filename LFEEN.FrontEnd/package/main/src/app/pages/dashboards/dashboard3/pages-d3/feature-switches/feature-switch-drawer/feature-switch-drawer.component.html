@@ -1,0 +1,145 @@
+<div class="fd-backdrop" (click)="close()"></div>
+<aside class="fd" [dir]="dir" role="dialog" aria-modal="true" aria-labelledby="fsd-title"
+  cdkTrapFocus [cdkTrapFocusAutoCapture]="true">
+
+  <header class="fd-head">
+    <div class="fd-head__row">
+      <span class="fd-ic"><i-tabler [name]="icon" class="icon-24"></i-tabler></span>
+      <div class="fd-head__text">
+        <h2 id="fsd-title">{{ name }}</h2>
+        <div class="fd-head__meta">
+          @if (applyingLeft) {
+            <span class="fs-pill fd-applying">{{ 'd3.featureSwitches.applying' | translate }} · {{ 'd3.featureSwitches.applyingLeft' | translate: { n: fmt(applyingLeft) } }}</span>
+          } @else {
+            <span class="fs-pill" [attr.data-status]="status"><i></i>{{ 'd3.featureSwitches.status.' + status | translate }}</span>
+          }
+          <code class="fd-key">{{ feature.key }}</code>
+        </div>
+      </div>
+      <div class="fd-head__ctrl">
+        @if (canManage) {
+          <span class="fs-sw-wrap" [matTooltip]="blocked ? ('d3.featureSwitches.unlockNotReady' | translate) : ''">
+            <button type="button" class="fs-sw" role="switch" [attr.aria-checked]="feature.isEnabled" [attr.data-status]="status"
+              [class.is-busy]="busy" [disabled]="busy || blocked"
+              [attr.aria-label]="(feature.isEnabled ? 'd3.featureSwitches.lock' : 'd3.featureSwitches.unlock') | translate"
+              (click)="toggle()"><span class="fs-sw__warn"></span></button>
+          </span>
+        }
+        <button type="button" class="fd-close" cdkFocusInitial (click)="close()" [attr.aria-label]="'d3.featureSwitches.close' | translate">
+          <i-tabler name="x" class="icon-18"></i-tabler>
+        </button>
+      </div>
+    </div>
+
+    <div class="fd-tabs" role="tablist" [attr.aria-label]="'d3.featureSwitches.drawer.tabsAria' | translate" (keydown)="onTabKey($event)">
+      <button type="button" role="tab" id="fsd-tab-overview" [attr.aria-selected]="tab === 'overview'" aria-controls="fsd-panel"
+        [attr.tabindex]="tab === 'overview' ? 0 : -1" (click)="setTab('overview')">
+        {{ 'd3.featureSwitches.drawer.overview' | translate }}
+      </button>
+      <button type="button" role="tab" id="fsd-tab-history" [attr.aria-selected]="tab === 'history'" aria-controls="fsd-panel"
+        [attr.tabindex]="tab === 'history' ? 0 : -1" (click)="setTab('history')">
+        {{ 'd3.featureSwitches.history' | translate }}@if (history?.length) { <small>{{ fmt(history!.length) }}</small> }
+      </button>
+    </div>
+  </header>
+
+  <div class="fd-body" id="fsd-panel" role="tabpanel" [attr.aria-labelledby]="'fsd-tab-' + tab">
+    @if (tab === 'overview') {
+      @if (description) { <p class="fd-desc">{{ description }}</p> }
+
+      @if (!feature.serverReady) {
+        <div class="fd-box is-amber">
+          <h3><i-tabler name="server-off" class="icon-16"></i-tabler>{{ 'd3.featureSwitches.status.ServerNotReady' | translate }}</h3>
+          {{ (feature.isEnabled ? 'd3.featureSwitches.notReadyOpen' : 'd3.featureSwitches.notReadyClosed') | translate }}
+        </div>
+      }
+
+      <div class="fd-cons">
+        <div class="fd-box is-red">
+          <h3><i-tabler name="player-stop" class="icon-16"></i-tabler>{{ 'd3.featureSwitches.stops' | translate }}</h3>
+          {{ offEffect || ('d3.featureSwitches.confirm.effectFallback' | translate) }}
+        </div>
+        <div class="fd-box is-ink">
+          <h3><i-tabler name="circle-check" class="icon-16"></i-tabler>{{ 'd3.featureSwitches.continues' | translate }}</h3>
+          {{ 'd3.featureSwitches.continuesText' | translate }}
+        </div>
+      </div>
+
+      <section>
+        <p class="fd-eyebrow">{{ 'd3.featureSwitches.confirm.impactTitle' | translate }}</p>
+        @if (impactLoading) {
+          <div class="fd-skel"><span></span><span></span></div>
+        } @else if (impactFailed) {
+          <div class="fd-inline-error">
+            <span>{{ 'd3.featureSwitches.drawer.impactFailed' | translate }}</span>
+            <button type="button" class="fs-btn is-ghost" (click)="loadImpact()">
+              <i-tabler name="refresh" class="icon-14"></i-tabler>{{ 'd3.featureSwitches.retry' | translate }}
+            </button>
+          </div>
+        } @else if (!feature.isEnabled) {
+          <p class="fd-quiet"><i-tabler name="player-pause" class="icon-16"></i-tabler>{{ 'd3.featureSwitches.drawer.closedNow' | translate }}</p>
+        } @else if (impact?.length) {
+          <ul class="fd-tiles">
+            @for (i of impact; track $index) {
+              <li><b>{{ fmt(i.count) }}</b><span>{{ label(i) }}</span></li>
+            }
+          </ul>
+        } @else {
+          <p class="fd-quiet"><i-tabler name="circle-check" class="icon-16"></i-tabler>{{ 'd3.featureSwitches.confirm.impactNone' | translate }}</p>
+        }
+      </section>
+    } @else {
+      @if (historyLoading && !history) {
+        <div class="fd-skel is-list"><span></span><span></span><span></span></div>
+      } @else if (historyError) {
+        <div class="fd-state">
+          <i-tabler name="cloud-off" class="icon-28"></i-tabler>
+          <b>{{ 'd3.featureSwitches.historyDrawer.errorTitle' | translate }}</b>
+          <p>{{ historyError }}</p>
+          <button type="button" class="fs-btn" (click)="loadHistory()">
+            <i-tabler name="refresh" class="icon-14"></i-tabler>{{ 'd3.featureSwitches.retry' | translate }}
+          </button>
+        </div>
+      } @else if (!history?.length) {
+        <div class="fd-state">
+          <i-tabler name="history-off" class="icon-28"></i-tabler>
+          <b>{{ 'd3.featureSwitches.historyDrawer.emptyTitle' | translate }}</b>
+          <p>{{ 'd3.featureSwitches.historyDrawer.emptyDesc' | translate }}</p>
+        </div>
+      } @else {
+        <p class="fd-eyebrow">{{ 'd3.featureSwitches.historyDrawer.hint' | translate: { limit: fmt(historyLimit) } }}</p>
+        <ol class="fd-tl">
+          @for (e of history; track $index) {
+            <li>
+              <div class="fd-tl__date"><b>{{ date(e.changedAtUtc) }}</b><small>{{ time(e.changedAtUtc) }}</small></div>
+              <div class="fd-tl__rail"><span class="fd-tl__dot" [class.is-on]="e.isEnabled"></span></div>
+              <div class="fd-tl__body">
+                <b [class.is-on]="e.isEnabled" [class.is-off]="!e.isEnabled">
+                  {{ (e.isEnabled ? 'd3.featureSwitches.historyDrawer.opened' : 'd3.featureSwitches.historyDrawer.closed') | translate }}
+                </b>
+                @if (e.changedByAdminName) { <span>{{ 'd3.featureSwitches.by' | translate: { name: e.changedByAdminName } }}</span> }
+                @if (e.note) { <p>{{ e.note }}</p> }
+              </div>
+            </li>
+          }
+        </ol>
+      }
+    }
+  </div>
+
+  <footer class="fd-foot">
+    @if (!canManage) {
+      <p class="fd-lock"><i-tabler name="lock" class="icon-18"></i-tabler>{{ 'd3.featureSwitches.drawer.viewOnly' | translate }}</p>
+    } @else if (feature.isEnabled) {
+      <button type="button" class="fs-btn is-danger" [disabled]="busy" (click)="toggle()">
+        <i-tabler name="power" class="icon-16"></i-tabler>{{ 'd3.featureSwitches.lockAll' | translate }}
+      </button>
+      <span class="fd-foot__hint">{{ 'd3.featureSwitches.drawer.lockHint' | translate }}</span>
+    } @else {
+      <button type="button" class="fs-btn is-primary" [class.is-busy]="busy" [disabled]="busy || blocked" (click)="toggle()">
+        <i-tabler [name]="busy ? 'loader-2' : 'player-play'" class="icon-16"></i-tabler>{{ 'd3.featureSwitches.unlock' | translate }}
+      </button>
+      <span class="fd-foot__hint">{{ (blocked ? 'd3.featureSwitches.unlockNotReady' : 'd3.featureSwitches.drawer.unlockHint') | translate }}</span>
+    }
+  </footer>
+</aside>

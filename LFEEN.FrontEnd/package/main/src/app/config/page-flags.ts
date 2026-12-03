@@ -20,6 +20,8 @@ export const PAGE_FLAGS: Record<string, boolean> = {
   'demo-accounts': true,            // wired to /api/admin/demo-accounts (list, details, create, resend, new PIN, extend, unlock, disable)
   'connectivity-partners': true,    // wired to /api/admin/connectivity-partners, calendar-feeds/health and channel-connections (TAS-2609); needs PartnerApi / CalendarSync on the server
   'search-demand': true,            // wired to /api/admin/search-demand (TAS-2854); numbers appear once the backend + migration are deployed
+  monitoring: true,                 // TAS-2944: wired to /api/admin/monitoring; the backend's Monitoring:Enabled flag decides if it shows
+  'feature-switches': true,         // TAS-2929: wired to /api/admin/feature-switches (list, details, switch, history); needs its migration on the server
   'add-department': false,          // departments come seeded from the backend; the admin has no "add department" flow
   'service-faq': true,              // "Service app" tab on the FAQ page, wired to /api/service/faqs (BUG-2453) — needs its migration on the server
   'merchant-sanctions': true,       // TAS-2552: "Merchant actions" log, wired to /api/sanctions

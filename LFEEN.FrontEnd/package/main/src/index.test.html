@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <!-- Content-Security-Policy (BUG-3196). GitHub Pages can't send it as a header, so it
+       lives here and must stay the first thing after charset. This file is the TEST and
+       DEVELOPMENT page (environment.test.ts / environment.ts); index.html is the same page
+       for production — keep the two identical apart from this policy. Adds the Flow
+       report button (flow.roydigi.com), which only these builds load (src/main.ts).
+       Scripts only from this site and Google Maps: an injected <script> can't pull code
+       from anywhere else. connect-src = environment.apiBaseUrl (https + wss for SignalR),
+       catalogIconsUrl and Maps. Images, files and frames come from the API's storage
+       hosts, so those allow any https source. Can't be set from a meta tag:
+       frame-ancestors (see #anti-clickjack below) and reporting. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://maps.googleapis.com https://maps.gstatic.com https://flow.roydigi.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://flow.roydigi.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; media-src 'self' blob: https:; connect-src 'self' https://test-api-admin.lfeen.com wss://test-api-admin.lfeen.com https://test-api.lfeen.com https://maps.googleapis.com https://flow.roydigi.com; frame-src 'self' blob: https:; worker-src 'self' blob:; object-src 'self' blob:; base-uri 'self'; form-action 'self'">
+  <base href="/">
+  <!-- Hides the page until assets/js/boot.js confirms it is not inside a frame (anti-clickjacking). -->
+  <style id="anti-clickjack">html{display:none!important}</style>
+  <!-- Anti-clickjacking, blocked-storage fallback (BUG-3182) and the early light/dark class.
+       Must stay before every other script, synchronous (no async/defer). -->
+  <script src="assets/js/boot.js"></script>
+  <title>LFEEN</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- Internal admin panel: never index it, in any environment (BUG-3135).
+       Kept static in the HTML so crawlers that don't run JavaScript still see it.
+       GitHub Pages can't send an X-Robots-Tag header, so this tag and robots.txt are the only signals. -->
+  <meta name="robots" content="noindex, nofollow">
+  <!-- The app has its own light and dark mode: tells the browser not to apply its
+       automatic dark mode (which inverts images and backgrounds) on top of it. -->
+  <meta name="color-scheme" content="light dark">
+  <link rel="icon" type="image/svg+xml" href="assets/images/logos/Group 4.svg">
+  <link rel="preconnect" href="https://fonts.gstatic.com">
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700&family=Cairo:wght@300;400;500;600;700;800;900&family=IBM+Plex+Sans+Arabic:wght@300;400;500;600;700&display=swap"
+    rel="stylesheet">
+  <link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet">
+</head>
+<body class="mat-typography">
+  <app-root></app-root>
+</body>
+</html>

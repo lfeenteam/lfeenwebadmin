@@ -559,6 +559,21 @@ export const routes: Routes = [
                 },
               },
               {
+                // TAS-2999: all results of the header search. Every type is filtered by the
+                // server (and the page) to what the admin may open, so no page guard here.
+                path: 'search',
+                canActivate: [authGuard],
+                loadComponent: () =>
+                  import(
+                    './pages/dashboards/dashboard3/pages-d3/global-search/search-results.component'
+                  ).then((m) => m.SearchResultsComponent),
+                data: {
+                  header: 'page',
+                  titleKey: 'd3.globalSearch.pageTitle',
+                  showDate: false
+                },
+              },
+              {
                 // TAS-2854: where guests search and find nothing. Needs SearchDemand.View.
                 path: 'search-demand',
                 // authGuard first: it may refresh the token, which reloads the permissions.
@@ -570,6 +585,38 @@ export const routes: Routes = [
                 data: {
                   header: 'page',
                   titleKey: 'd3.searchDemand.title',
+                  breadcrumbKey: 'd3.header.platform',
+                  showDate: false
+                },
+              },
+              {
+                // TAS-2944: API performance (TAS-2941). Needs Monitoring.View; when the backend's
+                // Monitoring:Enabled flag is off the page itself shows "monitoring is off".
+                path: 'monitoring',
+                canActivate: [authGuard, pageFlagGuard('monitoring'), pageAccessGuard('monitoring')],
+                loadComponent: () =>
+                  import(
+                    './pages/dashboards/dashboard3/pages-d3/monitoring/monitoring.component'
+                  ).then((m) => m.MonitoringComponent),
+                data: {
+                  header: 'page',
+                  titleKey: 'd3.monitoring.title',
+                  breadcrumbKey: 'd3.header.platform',
+                  showDate: false
+                },
+              },
+              {
+                // TAS-2929: turn the nine add-on features on / off for everyone.
+                // FeatureSwitches.View to see them, FeatureSwitches.Manage to switch.
+                path: 'feature-switches',
+                canActivate: [authGuard, pageFlagGuard('feature-switches'), pageAccessGuard('featureSwitches')],
+                loadComponent: () =>
+                  import(
+                    './pages/dashboards/dashboard3/pages-d3/feature-switches/feature-switches.component'
+                  ).then((m) => m.FeatureSwitchesComponent),
+                data: {
+                  header: 'page',
+                  titleKey: 'd3.featureSwitches.title',
                   breadcrumbKey: 'd3.header.platform',
                   showDate: false
                 },

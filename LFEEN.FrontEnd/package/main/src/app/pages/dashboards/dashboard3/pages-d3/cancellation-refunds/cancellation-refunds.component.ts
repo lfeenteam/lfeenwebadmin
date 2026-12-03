@@ -126,6 +126,17 @@ export class CancellationRefundsComponent implements OnInit {
   ngOnInit(): void {
     this.focusBooking = this.route.snapshot.queryParamMap.get('bookingNumber')?.trim() || null;
     this.load();
+    // The header search (TAS-2999) can open another refund while this page is showing —
+    // only the query param changes then, so follow it.
+    this.route.queryParamMap
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(params => {
+        const next = params.get('bookingNumber')?.trim() || null;
+        if (!next || next === this.focusBooking) return;
+        this.focusBooking = next;
+        this.focusScrolled = false;
+        this.scrollToFocused();
+      });
     // Error messages come back localized (Accept-Language), so refetch on language change.
     this.translate.onLangChange
       .pipe(takeUntilDestroyed(this.destroyRef))

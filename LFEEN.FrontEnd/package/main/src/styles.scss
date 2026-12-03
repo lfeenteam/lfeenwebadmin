@@ -548,3 +548,16 @@ html[dir="rtl"] .dir-icon {
     print-color-adjust: exact;
   }
 }
+
+// TAS-2999: header global search.
+// Screens under 992px: full screen (MatDialog). Wider screens use the list under the header field.
+.d3-global-search-panel .mat-mdc-dialog-surface {
+  border-radius: 0 !important;
+  padding: 0 !important;
+  background: var(--d3-surface) !important;
+  box-shadow: none !important;
+}
+
+.d3-global-search-backdrop {
+  background: rgba(15, 23, 43, 0.45);
+}

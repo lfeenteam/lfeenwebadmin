@@ -1,18 +1,30 @@
-import { Component, computed, effect, ElementRef, EventEmitter, HostBinding, Input, Output, signal } from '@angular/core';
+import { Component, computed, DestroyRef, effect, ElementRef, EventEmitter, HostBinding, inject, Input, Output, signal } from '@angular/core';
 import { MaterialModule } from 'src/app/material.module';
 import { Router, RouterModule, NavigationEnd } from '@angular/router';
 import { TablerIconsModule } from 'angular-tabler-icons';
 import { CommonModule } from '@angular/common';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { NavItem, SidebarService } from '../../../pages/dashboards/dashboard3/services/sidebar.service';
+import { FOOTER_GROUP_KEY, NavItem, SidebarService } from '../../../pages/dashboards/dashboard3/services/sidebar.service';
 import { LoginService } from '../../../pages/dashboards/dashboard3/services/login/login.service';
+import { SidebarCountsService } from '../../../pages/dashboards/dashboard3/services/sidebar-counts.service';
 import { CoreService } from 'src/app/services/core.service';
 import { filter } from 'rxjs/operators';
 import { PAGE_FLAGS } from 'src/app/config/page-flags';
 import {
   SETTINGS_PERMISSIONS, hasSettingsPermission,
 } from '../../../pages/dashboards/dashboard3/interfaces/platform-settings.model';
+
+/** A titled sidebar section (TAS-2711); `icon` is its first page's, used in the icon-only rail. */
+export interface NavSection {
+  key: string;
+  title: string;
+  icon: string;
+  items: NavItem[];
+}
+
+/** The only count shown in the danger colour; every other count is neutral. */
+const DANGER_COUNT_KEYS = new Set(['complaints']);
 
 @Component({
   selector: 'app-dashboard3-sidebar',
@@ -58,6 +70,34 @@ export class SidebarComponent {
     return this.trimDividers(visible);
   });
 
+  /**
+   * The list split as the design draws it (TAS-2711): ungrouped entries on top with no
+   * heading, the sections in payload order, and the system section pinned to the footer.
+   * A payload without any `group` stays one untitled list, as before.
+   */
+  readonly sections = computed(() => {
+    const items = this.filteredNavItems();
+    if (!items.some(i => !!i.group)) {
+      return { top: [] as NavItem[], groups: [{ key: 'all', title: '', icon: '', items }] as NavSection[], footer: [] as NavItem[] };
+    }
+    const top: NavItem[] = [];
+    const footer: NavItem[] = [];
+    const groups: NavSection[] = [];
+    for (const item of items) {
+      if (item.divider) continue;
+      const group = item.group;
+      if (!group) { top.push(item); continue; }
+      if (group.key === FOOTER_GROUP_KEY) { footer.push(item); continue; }
+      let section = groups.find(g => g.key === group.key);
+      if (!section) {
+        section = { key: group.key, title: group.title || group.key, icon: item.icon || 'point', items: [] };
+        groups.push(section);
+      }
+      section.items.push(item);
+    }
+    return { top, groups, footer };
+  });
+
   get currentLang(): string {
     return this.translate.currentLang || 'ar';
   }
@@ -69,11 +109,20 @@ export class SidebarComponent {
     private loginService: LoginService,
     private settings: CoreService,
     private el: ElementRef,
+    private countsService: SidebarCountsService,
   ) {
+    // Counts load with the layout and refresh on their own (see SidebarCountsService);
+    // a navigation re-reads them only when the last read is stale.
+    this.countsService.start();
+    inject(DestroyRef).onDestroy(() => this.countsService.stop());
+
     this.router.events.pipe(
       filter(event => event instanceof NavigationEnd),
       takeUntilDestroyed()
-    ).subscribe(() => this.currentUrl.set(this.router.url));
+    ).subscribe(() => {
+      this.currentUrl.set(this.router.url);
+      this.countsService.refresh();
+    });
 
     // Open the group holding the current page (e.g. landing straight on a subscriptions page).
     effect(() => {
@@ -235,5 +284,39 @@ export class SidebarComponent {
     this.collapsedChange.emit(this.collapsed);
   }
 
+  // ── Pending counts (TAS-2711) ──
 
+  /** A page's own count; a page with sub-pages adds theirs (shown while it's closed). */
+  itemCount(item: NavItem): number {
+    const own = this.countsService.count(item.key);
+    return (item.children ?? []).reduce((sum, child) => sum + this.itemCount(child), own);
+  }
+
+  isDangerItem(item: NavItem): boolean {
+    if (item.key && DANGER_COUNT_KEYS.has(item.key) && this.countsService.count(item.key) > 0) return true;
+    return !!item.children?.some(child => this.isDangerItem(child));
+  }
+
+  groupCount(group: NavSection): number {
+    return group.items.reduce((sum, item) => sum + this.itemCount(item), 0);
+  }
+
+  groupHasDanger(group: NavSection): boolean {
+    return group.items.some(item => this.isDangerItem(item));
+  }
+
+  isGroupActive(group: NavSection): boolean {
+    return group.items.some(item => this.isActive(item) || this.isChildActive(item));
+  }
+
+  groupAriaLabel(group: NavSection): string {
+    return this.groupCount(group) > 0
+      ? `${group.title}${this.currentLang === 'en' ? ', ' : '، '}${this.translate.instant('d3.sidebar.groupHasPending')}`
+      : group.title;
+  }
+
+  /** Rendered dir="ltr" so "99+" reads the same in both languages. */
+  badgeText(count: number): string {
+    return count > 99 ? '99+' : String(count);
+  }
 }

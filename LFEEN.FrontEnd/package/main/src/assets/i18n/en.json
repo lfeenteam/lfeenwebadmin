@@ -820,7 +820,6 @@
           "other": "{{count}} times"
         },
         "code": "Link code",
-        "hint": "The area and notes are admin only. Any change here (new PIN, extend, stop) shows on the link page right away.",
         "channel": "Demo link",
         "viaPage": "Nothing is sent: the sign-in data shows on the link page"
       },
@@ -1313,6 +1312,64 @@
       "userName": "Hassan Maghfouri",
       "userRole": "Chief Executive Officer"
     },
+    "globalSearch": {
+      "trigger": "Search the dashboard…",
+      "label": "Search the dashboard",
+      "placeholder": "Search by name, number, phone or code…",
+      "minLength": "Type at least {{n}} characters to search",
+      "loading": "Searching…",
+      "noResults": "No results match “{{q}}”",
+      "error": "Search couldn't be completed",
+      "retry": "Retry",
+      "errorDesc": "The server ran into an error while searching. Please try again shortly.",
+      "noResultsDesc": "Check the spelling, or search by name, phone, booking number or code.",
+      "recent": "Recent searches",
+      "suggested": "Jump to",
+      "clearRecent": "Clear",
+      "clear": "Clear search",
+      "cancel": "Cancel",
+      "results": "Search results",
+      "viewAll": "View all ({{total}})",
+      "itemNotFound": "The requested item couldn't be found",
+      "keys": {
+        "move": "to move",
+        "open": "to open",
+        "close": "to close",
+        "newTab": "new tab",
+        "scope": "filter"
+      },
+      "kinds": {
+        "host": "Host",
+        "client": "Client",
+        "code": "Discount code",
+        "request": "Subscription request"
+      },
+      "types": {
+        "pages": "Dashboard pages",
+        "accounts": "Merchants & accounts",
+        "clients": "Clients",
+        "properties": "Buildings",
+        "units": "Units",
+        "bookings": "Bookings",
+        "complaints": "Complaints",
+        "cancellationRefunds": "Cancellation refunds",
+        "contactUsMessages": "Contact us messages",
+        "agreements": "Agreements",
+        "platformOffers": "Platform offers",
+        "employees": "Employees",
+        "settlements": "Settlements",
+        "discountCodes": "Discount codes & subscription requests"
+      },
+      "scopeAll": "All",
+      "scopesLabel": "Filter results",
+      "best": "Best match",
+      "showInType": "Show {{total}} in {{type}}",
+      "loadMore": "Load more",
+      "allResults": "See all results for “{{q}}”",
+      "pageTitle": "Search results",
+      "pageEmpty": "Type what you are looking for in the box above",
+      "firstN": "Showing the first {{n}} of {{total}} results. Narrow the search to reach the rest."
+    },
     "notifPrefs": {
       "comingSoon": "Coming soon",
       "disabledByAdmin": "Turned off by the administration",
@@ -1446,6 +1503,8 @@
       "demoAccounts": "Demo Accounts",
       "connectivityPartners": "Connected Systems",
       "searchDemand": "Search Demand",
+      "monitoring": "Performance Monitoring",
+      "featureSwitches": "Features",
       "brand": "LFEEN",
       "dashboard": "Dashboard",
       "buildings": "Buildings",
@@ -1482,7 +1541,9 @@
       "navLabel": "Main navigation",
       "closeMenu": "Close menu",
       "expand": "Expand sidebar",
-      "collapse": "Collapse sidebar"
+      "collapse": "Collapse sidebar",
+      "pendingCount": "{{count}} awaiting action",
+      "groupHasPending": "items awaiting action"
     },
     "toast": {
       "errorOp": "Error during operation",
@@ -1618,6 +1679,314 @@
           "title": "No rejected accounts",
           "desc": "No accounts have been rejected yet."
         }
+      }
+    },
+    "monitoring": {
+      "title": "Performance Monitoring",
+      "intro": "Speed and errors of every API across all Lfeen apps, so slowness is caught before anyone complains. Times are in Riyadh time.",
+      "refresh": "Refresh",
+      "retry": "Try again",
+      "resetFilters": "Reset filters",
+      "clearSearch": "Clear search",
+      "copied": "Trace ID copied",
+      "copyTrace": "Copy trace ID",
+      "period": {
+        "label": "Period",
+        "h1": "Last hour",
+        "h6": "6 hours",
+        "h24": "24 hours",
+        "h168": "7 days",
+        "h336": "14 days"
+      },
+      "areas": {
+        "label": "App",
+        "all": "All apps",
+        "Host": "Host app",
+        "Client": "Guest app",
+        "Service": "Services app",
+        "Admin": "Admin",
+        "Partner": "Partner API",
+        "Integration": "Integrations (webhooks)",
+        "Other": "Other"
+      },
+      "disabled": {
+        "title": "Performance monitoring is off",
+        "desc": "This feature isn't enabled on the server right now. The screen appears in the sidebar as soon as it is turned on.",
+        "home": "Back to home",
+        "check": "Check again"
+      },
+      "errors": {
+        "disabledTitle": "Performance monitoring is off",
+        "disabledDesc": "This feature isn't enabled on the server right now.",
+        "filterTitle": "Invalid filter",
+        "filterDesc": "The server didn't accept the chosen app, sort or search text. Reset the filters and try again.",
+        "forbiddenTitle": "You can't view this",
+        "forbiddenDesc": "This screen needs the Monitoring.View permission.",
+        "genericTitle": "Couldn't load the data",
+        "genericDesc": "Something went wrong while fetching the measurements. Try again in a moment."
+      },
+      "health": {
+        "healthy": "Healthy",
+        "attention": "Needs attention",
+        "critical": "Critical"
+      },
+      "updatedAt": "Updated",
+      "level": {
+        "latency": { "good": "Fast", "warn": "Acceptable", "bad": "Slow" },
+        "errors": { "good": "Low", "warn": "Acceptable", "bad": "High" }
+      },
+      "kpi": {
+        "requests": "Requests",
+        "avgResponse": "Average response",
+        "errorRate": "Error rate",
+        "server": "Server 5xx",
+        "client": "Client 4xx",
+        "p95": "Response time p95",
+        "p95Hint": "95% of requests took this long or less.",
+        "slow": "Slow requests",
+        "slowAside": "Over 2 seconds",
+        "ofRequests": "of requests",
+        "slowest": "slowest",
+        "viewLog": "View log"
+      },
+      "attention": {
+        "title": "Needs your attention",
+        "areaSlow": "{{app}} is slow",
+        "areaSlowDesc": "p95 is {{p95}}, and {{slow}} requests took over 2 seconds.",
+        "areaErrors": "{{count}} server errors in {{app}}",
+        "areaErrorsDesc": "This app's error rate is {{rate}}.",
+        "slow": "{{count}} requests took over 2 seconds",
+        "slowDesc": "The slowest took {{max}}.",
+        "viewApis": "View APIs",
+        "viewLog": "Slow log",
+        "noneTitle": "No issues",
+        "noneDesc": "Response times are within limits, with no server errors or slow requests in this period."
+      },
+      "apps": {
+        "title": "By app",
+        "hint": "Click an app to filter the page",
+        "share": "Share of requests",
+        "quiet": "No requests in this period: {{apps}}."
+      },
+      "empty": {
+        "title": "No data yet",
+        "desc": "No measurements were recorded in this period. Numbers appear once the first requests reach the server.",
+        "areaDesc": "No requests were recorded for this app in this period. Try a longer period or choose “All apps”."
+      },
+      "chart": {
+        "title": "Requests and response time per hour",
+        "hint": "Red zone is over 2 seconds; the dashed green line is 500 ms",
+        "allAppsNote": "The chart covers all apps",
+        "noPoints": "Nothing to plot in this period.",
+        "requests": "Requests",
+        "p95": "p95",
+        "p95Line": "p95 time",
+        "avg": "Average",
+        "errors": "5xx errors",
+        "slowZone": "Over 2 seconds"
+      },
+      "tabs": {
+        "routes": "Slowest APIs",
+        "slow": "Slow requests"
+      },
+      "routes": {
+        "searchPlaceholder": "Search by route, e.g. bookings",
+        "sortBy": "Sort:",
+        "count": "{{shown}} of {{total}} APIs",
+        "emptyTitle": "No APIs",
+        "emptyDesc": "No API received requests in this period.",
+        "emptySearchDesc": "No API route matches the search.",
+        "openAria": "Show details of {{route}}",
+        "distributionNote": "Time spread: the bar runs from p50 to p95 and the vertical line is the slowest request, on a 10 ms – 10 s scale with ticks at 500 ms and 2 s. Click a row for its details.",
+        "manySql": "Many queries per request, possibly N+1 (average SQL time {{ms}})"
+      },
+      "sort": {
+        "p95": "p95 time",
+        "avg": "Average time",
+        "max": "Slowest request",
+        "requests": "Most used",
+        "errors": "Most errors",
+        "slow": "Most slow requests",
+        "sql": "Most SQL queries"
+      },
+      "sortHint": {
+        "p95": "Sort by the time 95% of requests stayed under",
+        "avg": "Sort by average response time",
+        "max": "Sort by the slowest request",
+        "requests": "Sort by number of requests",
+        "errors": "Sort by errors (5xx, then 4xx)",
+        "slow": "Sort by number of slow requests",
+        "sql": "Sort by average SQL queries per request (spots N+1)"
+      },
+      "cols": {
+        "api": "API",
+        "area": "App",
+        "requests": "Requests",
+        "p95": "p95",
+        "avg": "Avg",
+        "max": "Max",
+        "errors": "Errors",
+        "slow": "Slow",
+        "sql": "Queries/req",
+        "distribution": "Time spread",
+        "time": "Time",
+        "status": "Status",
+        "duration": "Duration"
+      },
+      "slow": {
+        "searchPlaceholder": "Search by route or a full trace ID",
+        "hint": "Requests that took over 2 seconds, newest first",
+        "count": "{{count}} requests",
+        "emptyTitle": "No slow requests",
+        "emptyDesc": "No request took over 2 seconds in this period.",
+        "emptySearchDesc": "No slow request matches the search.",
+        "sqlCell": "{{count}} queries · {{ms}}",
+        "dbBound": "Most of the time was spent in the database",
+        "codeBound": "Most of the time was spent in code or an external service",
+        "causeDb": "Database",
+        "causeCode": "Code or external service"
+      },
+      "drawer": {
+        "diagDb": "Most of this API's time is in the database: average SQL time {{sql}} of {{avg}}.",
+        "diagDbN1": "Most of this API's time is in the database: {{count}} queries per request on average ({{sql}} of {{avg}}). Possibly an N+1.",
+        "diagCode": "Most of this API's time is outside the database (SQL {{sql}} of {{avg}}): in code or an external service.",
+        "close": "Close",
+        "sqlTime": "Average SQL time {{ms}}",
+        "noTraffic": "This API had no requests in this period.",
+        "latestSlow": "Latest slow requests",
+        "noSlow": "No request to this API took over 2 seconds in this period."
+      },
+      "pager": {
+        "label": "Pages",
+        "prev": "Previous page",
+        "next": "Next page"
+      }
+    },
+    "featureSwitches": {
+      "title": "Features",
+      "intro": "Turn add-on features on or off for everyone, on the web and in the apps.",
+      "propagation": "Changes apply within about 30 seconds",
+      "updated": {
+        "now": "Updated just now",
+        "seconds": "Updated {{n}} s ago",
+        "minutes": "Updated {{n}} min ago"
+      },
+      "refresh": "Refresh",
+      "retry": "Try again",
+      "close": "Close",
+      "cancel": "Cancel",
+      "history": "History",
+      "lock": "Turn off",
+      "unlock": "Turn on",
+      "lockAll": "Turn off for everyone",
+      "stops": "Stops when off",
+      "continues": "Carries on as usual",
+      "continuesText": "Bookings, payments and accounts started before it carry on unchanged.",
+      "applying": "Applying",
+      "applyingLeft": "{{n}} s left",
+      "by": "by {{name}}",
+      "undoNote": "Change undone",
+      "status": {
+        "Open": "On",
+        "Closed": "Off",
+        "ServerNotReady": "Server not ready"
+      },
+      "filter": {
+        "all": "All",
+        "Open": "On",
+        "Closed": "Off",
+        "ServerNotReady": "Not ready"
+      },
+      "filterAria": "Filter by status",
+      "search": "Search by name or key",
+      "shown": "{{count}} of {{total}}",
+      "col": {
+        "feature": "Feature",
+        "status": "Status",
+        "lastChange": "Last change",
+        "switch": "Switch"
+      },
+      "groups": {
+        "booking": "Booking & channels",
+        "guests": "Guests & offers",
+        "operations": "Operations & sign-in",
+        "reports": "Reports",
+        "other": "Other features"
+      },
+      "health": {
+        "aria": "Feature health",
+        "overall": "Overall",
+        "of": "of {{total}}",
+        "running": "features running now",
+        "each": "Each feature",
+        "lineAria": "Feature status line",
+        "lastChange": "Last change",
+        "noChanges": "No feature has been changed yet."
+      },
+      "action": {
+        "opened": "Turned on",
+        "closed": "Turned off"
+      },
+      "callout": {
+        "one": "One feature is on but not running: “{{name}}”. The server is missing its settings.",
+        "many": "{{count}} features are on but not running. The server is missing their settings.",
+        "show": "View details"
+      },
+      "notReadyOpen": "Turned on by the admin, but not running: the server is missing the settings or keys it needs.",
+      "notReadyClosed": "This feature can't be turned on until the server has the settings and keys it needs.",
+      "unlockNotReady": "Can't be turned on until the server is ready for this feature",
+      "neverChangedShort": "Never changed",
+      "drawer": {
+        "tabsAria": "Detail sections",
+        "overview": "Overview",
+        "impactFailed": "Couldn't load what's running on it now.",
+        "closedNow": "The feature is off; nothing new starts on it.",
+        "viewOnly": "Turning features on or off needs the FeatureSwitches.Manage permission.",
+        "lockHint": "Turning off asks for confirmation.",
+        "unlockHint": "Turning on applies right away."
+      },
+      "toast": {
+        "locked": "“{{name}}” is off for everyone.",
+        "unlocked": "“{{name}}” is on. Every server picks it up within about 30 seconds.",
+        "undone": "Change to “{{name}}” undone.",
+        "undo": "Undo"
+      },
+      "confirm": {
+        "title": "Turn off “{{name}}” for everyone?",
+        "subtitle": "It applies on the web and in the apps within about 30 seconds.",
+        "effectFallback": "The feature stops accepting any new use.",
+        "impactTitle": "Running on it now",
+        "impactNone": "Nothing is running on this feature right now.",
+        "impactFailed": "Couldn't load what's running on it now. You can still turn it off, or try again.",
+        "noteLabel": "Note",
+        "optional": "(optional)",
+        "notePlaceholder": "e.g. provider outage, off until fixed.",
+        "noteHint": "Shown in the feature's history."
+      },
+      "historyDrawer": {
+        "hint": "Last {{limit}} changes, newest first.",
+        "opened": "Turned on",
+        "closed": "Turned off",
+        "emptyTitle": "No changes yet",
+        "emptyDesc": "Nobody has changed this feature, so it follows the server's settings.",
+        "errorTitle": "Couldn't load the history"
+      },
+      "empty": {
+        "filteredTitle": "No matching features",
+        "filteredDesc": "Change the search or choose “All”.",
+        "reset": "Clear search and filter"
+      },
+      "errors": {
+        "forbiddenTitle": "You can't view features",
+        "forbiddenDesc": "This page needs the FeatureSwitches.View permission.",
+        "genericTitle": "Couldn't load the features",
+        "genericDesc": "Something went wrong while loading the features. Try again.",
+        "generic": "The request couldn't be completed. Try again.",
+        "forbidden": "You don't have permission to turn features on or off.",
+        "notFound": "The server doesn't know this feature.",
+        "invalid": "The request is incomplete, or the note is longer than 500 characters.",
+        "confirmRequired": "Turning off needs a confirmation before it's saved.",
+        "serverNotReady": "This feature can't be turned on: the server isn't ready for it."
       }
     },
     "searchDemand": {
@@ -5362,7 +5731,9 @@
         "totalBookings": "Total Bookings",
         "confirmed": "Confirmed Bookings",
         "awaitingArrival": "Awaiting Arrival",
-        "todayRevenue": "Today's Revenue"
+        "todayRevenue": "Today's Revenue",
+        "filterHint": "Click to show these bookings in the table",
+        "awaitingArrivalHint": "Bookings awaiting check-in that arrive today"
       },
       "filters": {
         "searchPlaceholder": "Search by booking #, client name...",
@@ -5491,7 +5862,9 @@
         "nights": { "one": "1 night", "other": "{{count}} nights" },
         "amount": "Amount",
         "status": "Status",
-        "empty": "No bookings found"
+        "empty": "No bookings found",
+        "overdueArrival": "Late",
+        "overdueArrivalHint": "The check-in date ({{date}}) has passed and the guest hasn't checked in yet"
       },
       "actions": {
         "view": "View Details",

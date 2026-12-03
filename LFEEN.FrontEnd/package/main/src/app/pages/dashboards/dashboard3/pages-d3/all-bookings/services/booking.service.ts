@@ -7,7 +7,7 @@ import { Booking, BookingActivityLogApiItem, BookingApiItem, BookingDetailApiIte
 import { ApproveReviewReportRequest, BlockedWordItem, ReviewReportItem, ReviewTargetField } from '../interfaces/review-report.model';
 import { PaginatedUnitResponse } from '../../../interfaces/unit-card.model';
 import { formatLocalizedNumber } from 'src/app/utils/pagination.util';
-import { formatLocalizedDayMonth } from 'src/app/utils/date-format.util';
+import { formatLocalizedDayMonth, parseApiUtc, riyadhCalendarDaysBetween } from 'src/app/utils/date-format.util';
 
 const BOOKING_STATUS_LABEL_KEY: Record<BookingStatus, string> = {
   blocked:           'd3.bookings.status.blocked',
@@ -189,8 +189,9 @@ export class BookingService {
 
   mapApiItemToBooking(item: BookingApiItem, lang: string): Booking {
     const customerName = item.customerName?.trim() || '-';
-    const checkIn = item.checkIn ? new Date(item.checkIn) : null;
-    const checkOut = item.checkOut ? new Date(item.checkOut) : null;
+    // parseApiUtc reads a zone-less timestamp as UTC (as the labels do), not as browser time.
+    const checkIn = parseApiUtc(item.checkIn);
+    const checkOut = parseApiUtc(item.checkOut);
     const amount = item.amount ?? 0;
     const status = this.mapStatus(item.displayStatusKey);
     const isClientPortalBooking = item.isClientPortalBooking ?? false;
@@ -221,7 +222,18 @@ export class BookingService {
       amountLabel: formatLocalizedNumber(amount, lang),
       statusLabel: status ? this.translate.instant(BOOKING_STATUS_LABEL_KEY[status]) : '-',
       canModify: isClientPortalBooking && MODIFIABLE_STATUSES.has(status),
+      isOverdueArrival: this.isOverdueArrival(status, item.checkIn),
     };
+  }
+
+  /**
+   * Awaiting check-in while its check-in day is already behind us, counted in Riyadh
+   * calendar days — the same day the "dates" column shows (formatLocalizedDayMonth).
+   */
+  private isOverdueArrival(status: BookingStatus, checkInIso: string | null | undefined): boolean {
+    if (status !== 'awaiting_checkin') return false;
+    const checkIn = parseApiUtc(checkInIso);
+    return !!checkIn && riyadhCalendarDaysBetween(checkIn) >= 1;
   }
 
   /** Stable avatar colour bucket (0-4) derived from the booking id, so the same

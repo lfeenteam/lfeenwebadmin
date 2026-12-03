@@ -25,6 +25,7 @@ export class SanctionDialogsService {
         maxWidth: '95vw',
         panelClass: 'sanction-dialog-panel',
         autoFocus: 'dialog',
+        ariaLabelledBy: 'sx-action-title',
         data: { target },
       })
       .afterClosed();
@@ -45,6 +46,7 @@ export class SanctionDialogsService {
         maxWidth: '95vw',
         panelClass: 'sanction-dialog-panel',
         autoFocus,
+        ariaLabelledBy: 'sx-lift-title',
         data,
       })
       .afterClosed();

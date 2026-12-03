@@ -19,74 +19,179 @@
 
   <!-- Main navigation (its own scroll area, so the brand and footer stay put) -->
   <div class="d3-nav-scroll">
-    <ul class="d3-sidebar-list">
-      @for (item of filteredNavItems(); track trackKey(item, $index)) {
-        @if (item.divider) {
-          <li class="d3-menu-divider" role="separator"></li>
-        } @else if (item.children && item.children.length > 0) {
-          <li class="d3-submenu-container" [class.is-expanded]="isExpanded(item) && !isIconOnly" [class.has-active-child]="isChildActive(item)">
-            @if (isIconOnly) {
-              <!-- Icon-only sidebar: the group opens as a flyout instead of forcing the sidebar open. -->
-              <button type="button" class="d3-menu-item has-children"
-                      [class.active-link]="isChildActive(item)"
-                      [matMenuTriggerFor]="groupFlyout" [matMenuTriggerData]="{ item: item }"
-                      [matTooltip]="getItemTitle(item)" matTooltipPosition="after"
-                      [attr.aria-label]="getItemTitle(item)">
-                <span class="d3-item-icon"><i-tabler [name]="item.icon!"></i-tabler></span>
-              </button>
-            } @else {
-              <button type="button" class="d3-menu-item has-children" (click)="toggleSubmenu(item, $event)"
-                      [attr.aria-expanded]="isExpanded(item)">
-                <span class="d3-item-icon"><i-tabler [name]="item.icon!"></i-tabler></span>
-                <span class="d3-menu-title">{{ getItemTitle(item) }}</span>
-                <i-tabler name="chevron-down" class="d3-chevron"></i-tabler>
-              </button>
-              <!-- Always rendered: the grid-rows transition animates the open/close smoothly;
-                   inert keeps a closed group out of the tab order and screen readers. -->
-              <div class="d3-submenu" [attr.inert]="isExpanded(item) ? null : ''">
-                <ul class="d3-submenu-inner">
-                  @for (child of item.children; track trackKey(child, $index)) {
-                    <li>
-                      <a href="#" (click)="navigateTo(child, $event)"
-                         [class.active-link]="isActive(child)"
-                         [attr.aria-current]="isActive(child) ? 'page' : null"
-                         class="d3-menu-item d3-child-item">
-                        <span class="d3-item-icon"><i-tabler [name]="child.icon!"></i-tabler></span>
-                        <span class="d3-menu-title">{{ getItemTitle(child) }}</span>
-                      </a>
-                    </li>
-                  }
-                </ul>
-              </div>
-            }
-          </li>
-        } @else {
-          <li>
-            <a href="#" (click)="navigateTo(item, $event)"
-               [class.active-link]="isActive(item)"
-               [attr.aria-current]="isActive(item) ? 'page' : null"
-               [matTooltip]="tooltipFor(getItemTitle(item))" matTooltipPosition="after"
-               class="d3-menu-item">
-              <span class="d3-item-icon"><i-tabler [name]="item.icon!"></i-tabler></span>
-              <span class="d3-menu-title">{{ getItemTitle(item) }}</span>
-            </a>
-          </li>
+    @if (sections().top.length) {
+      <ul class="d3-sidebar-list">
+        @for (item of sections().top; track trackKey(item, $index)) {
+          <ng-container *ngTemplateOutlet="navItem; context: { $implicit: item, index: $index }"></ng-container>
         }
-      }
-    </ul>
-  </div>
+      </ul>
+    }
 
+    @for (group of sections().groups; track group.key) {
+      @if (group.title && isIconOnly) {
+        <!-- Icon-only sidebar (TAS-2711): one icon per section; its pages open as a flyout. -->
+        <div class="d3-nav-group is-rail">
+          <button type="button" class="d3-menu-item d3-group-trigger"
+                  [class.active-link]="isGroupActive(group)"
+                  [matMenuTriggerFor]="sectionFlyout" [matMenuTriggerData]="{ group: group }"
+                  [matTooltip]="group.title" matTooltipPosition="after"
+                  [attr.aria-label]="groupAriaLabel(group)">
+            <span class="d3-item-icon">
+              <i-tabler [name]="group.icon"></i-tabler>
+              @if (groupCount(group) > 0) {
+                <span class="d3-dot" [class.is-danger]="groupHasDanger(group)" aria-hidden="true"></span>
+              }
+            </span>
+          </button>
+        </div>
+      } @else {
+        <div class="d3-nav-group" [class.is-titled]="!!group.title">
+          @if (group.title) {
+            <p class="d3-group-label" [id]="'d3-sb-group-' + group.key">{{ group.title }}</p>
+          }
+          <ul class="d3-sidebar-list" [attr.aria-labelledby]="group.title ? 'd3-sb-group-' + group.key : null">
+            @for (item of group.items; track trackKey(item, $index)) {
+              <ng-container *ngTemplateOutlet="navItem; context: { $implicit: item, index: $index }"></ng-container>
+            }
+          </ul>
+        </div>
+      }
+    }
+
+    <!-- The system section (Control Center, Settings) closes the list, under a rule, in the
+         same scroll as the rest — a pinned footer made the list above look cut off. The
+         signed-in admin and sign out live in the header's account menu. -->
+    @if (sections().footer.length) {
+      <div class="d3-nav-group is-footer">
+        <ul class="d3-sidebar-list">
+          @for (item of sections().footer; track trackKey(item, $index)) {
+            <ng-container *ngTemplateOutlet="navItem; context: { $implicit: item, index: $index }"></ng-container>
+          }
+        </ul>
+      </div>
+    }
+  </div>
 </nav>
 
-<!-- Collapsed sidebar: a group's pages as a flyout next to its icon -->
+<!-- One sidebar entry: a page link, or a page with sub-pages (expandable / flyout when collapsed) -->
+<ng-template #navItem let-item let-index="index">
+  @if (item.divider) {
+    <li class="d3-menu-divider" role="separator"></li>
+  } @else if (item.children && item.children.length > 0) {
+    <li class="d3-submenu-container" [class.is-expanded]="isExpanded(item) && !isIconOnly" [class.has-active-child]="isChildActive(item)">
+      @if (isIconOnly) {
+        <!-- Icon-only sidebar: the group opens as a flyout instead of forcing the sidebar open. -->
+        <button type="button" class="d3-menu-item has-children"
+                [class.active-link]="isChildActive(item)"
+                [matMenuTriggerFor]="groupFlyout" [matMenuTriggerData]="{ item: item }"
+                [matTooltip]="getItemTitle(item)" matTooltipPosition="after"
+                [attr.aria-label]="getItemTitle(item)">
+          <span class="d3-item-icon">
+            <i-tabler [name]="item.icon!"></i-tabler>
+            @if (itemCount(item) > 0) {
+              <span class="d3-dot" [class.is-danger]="isDangerItem(item)" aria-hidden="true"></span>
+            }
+          </span>
+        </button>
+      } @else {
+        <button type="button" class="d3-menu-item has-children" (click)="toggleSubmenu(item, $event)"
+                [attr.aria-expanded]="isExpanded(item)">
+          <span class="d3-item-icon"><i-tabler [name]="item.icon!"></i-tabler></span>
+          <span class="d3-menu-title">{{ getItemTitle(item) }}</span>
+          @if (!isExpanded(item) && itemCount(item) > 0) {
+            <ng-container *ngTemplateOutlet="badge; context: { $implicit: item }"></ng-container>
+          }
+          <i-tabler name="chevron-down" class="d3-chevron"></i-tabler>
+        </button>
+        <!-- Always rendered: the grid-rows transition animates the open/close smoothly;
+             inert keeps a closed group out of the tab order and screen readers. -->
+        <div class="d3-submenu" [attr.inert]="isExpanded(item) ? null : ''">
+          <ul class="d3-submenu-inner">
+            @for (child of item.children; track trackKey(child, $index)) {
+              <li>
+                <a href="#" (click)="navigateTo(child, $event)"
+                   [class.active-link]="isActive(child)"
+                   [attr.aria-current]="isActive(child) ? 'page' : null"
+                   class="d3-menu-item d3-child-item">
+                  <span class="d3-menu-title">{{ getItemTitle(child) }}</span>
+                  @if (itemCount(child) > 0) {
+                    <ng-container *ngTemplateOutlet="badge; context: { $implicit: child }"></ng-container>
+                  }
+                </a>
+              </li>
+            }
+          </ul>
+        </div>
+      }
+    </li>
+  } @else {
+    <li>
+      <a href="#" (click)="navigateTo(item, $event)"
+         [class.active-link]="isActive(item)"
+         [attr.aria-current]="isActive(item) ? 'page' : null"
+         [matTooltip]="tooltipFor(getItemTitle(item))" matTooltipPosition="after"
+         class="d3-menu-item">
+        <span class="d3-item-icon">
+          <i-tabler [name]="item.icon!"></i-tabler>
+          @if (isIconOnly && itemCount(item) > 0) {
+            <span class="d3-dot" [class.is-danger]="isDangerItem(item)" aria-hidden="true"></span>
+          }
+        </span>
+        <span class="d3-menu-title">{{ getItemTitle(item) }}</span>
+        @if (itemCount(item) > 0) {
+          <ng-container *ngTemplateOutlet="badge; context: { $implicit: item }"></ng-container>
+        }
+      </a>
+    </li>
+  }
+</ng-template>
+
+<!-- Pending-work count (TAS-2711): the danger colour is for complaints only -->
+<ng-template #badge let-item>
+  <span class="d3-badge" [class.is-danger]="isDangerItem(item)" dir="ltr" aria-hidden="true">{{ badgeText(itemCount(item)) }}</span>
+  <span class="d3-sr-only">{{ 'd3.sidebar.pendingCount' | translate: { count: itemCount(item) } }}</span>
+</ng-template>
+
+<!-- Collapsed sidebar: a page's sub-pages as a flyout next to its icon -->
 <mat-menu #groupFlyout="matMenu" class="d3-sidebar-flyout" xPosition="after">
   <ng-template matMenuContent let-item="item">
     <div class="d3-flyout-title">{{ getItemTitle(item) }}</div>
     @for (child of item.children; track trackKey(child, $index)) {
       <button mat-menu-item type="button" (click)="navigateTo(child, $event)" [class.is-active]="isActive(child)">
         <i-tabler [name]="child.icon!"></i-tabler>
-        <span>{{ getItemTitle(child) }}</span>
+        <span class="d3-flyout-label">{{ getItemTitle(child) }}</span>
+        @if (itemCount(child) > 0) {
+          <ng-container *ngTemplateOutlet="badge; context: { $implicit: child }"></ng-container>
+        }
       </button>
+    }
+  </ng-template>
+</mat-menu>
+
+<!-- Collapsed sidebar: a section's pages as a flyout next to its icon (TAS-2711) -->
+<mat-menu #sectionFlyout="matMenu" class="d3-sidebar-flyout" xPosition="after">
+  <ng-template matMenuContent let-group="group">
+    <div class="d3-flyout-title">{{ group.title }}</div>
+    @for (item of group.items; track trackKey(item, $index)) {
+      @if (item.children?.length) {
+        <div class="d3-flyout-subtitle">{{ getItemTitle(item) }}</div>
+        @for (child of item.children; track trackKey(child, $index)) {
+          <button mat-menu-item type="button" class="is-nested" (click)="navigateTo(child, $event)" [class.is-active]="isActive(child)">
+            <span class="d3-flyout-label">{{ getItemTitle(child) }}</span>
+            @if (itemCount(child) > 0) {
+              <ng-container *ngTemplateOutlet="badge; context: { $implicit: child }"></ng-container>
+            }
+          </button>
+        }
+      } @else if (!item.divider) {
+        <button mat-menu-item type="button" (click)="navigateTo(item, $event)" [class.is-active]="isActive(item)">
+          <i-tabler [name]="item.icon!"></i-tabler>
+          <span class="d3-flyout-label">{{ getItemTitle(item) }}</span>
+          @if (itemCount(item) > 0) {
+            <ng-container *ngTemplateOutlet="badge; context: { $implicit: item }"></ng-container>
+          }
+        </button>
+      }
     }
   </ng-template>
 </mat-menu>

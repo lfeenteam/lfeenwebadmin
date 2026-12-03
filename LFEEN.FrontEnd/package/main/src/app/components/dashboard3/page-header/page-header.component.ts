@@ -9,11 +9,12 @@ import { appLocale } from 'src/app/utils/locale-format.util';
 import { TextDirPipe } from 'src/app/pipes/text-dir.pipe';
 import { HeaderActionsComponent } from '../header-actions/header-actions.component';
 import { TruncateTitleDirective } from '../truncate-title/truncate-title.directive';
+import { GlobalSearchTriggerComponent } from '../global-search/global-search-trigger.component';
 
 @Component({
   selector: 'app-dashboard3-page-header',
   standalone: true,
-  imports: [CommonModule, RouterModule, TranslateModule, TablerIconsModule, TextDirPipe, HeaderActionsComponent, TruncateTitleDirective],
+  imports: [CommonModule, RouterModule, TranslateModule, TablerIconsModule, TextDirPipe, HeaderActionsComponent, TruncateTitleDirective, GlobalSearchTriggerComponent],
   templateUrl: './page-header.component.html',
   styleUrl: './page-header.component.scss',
 })

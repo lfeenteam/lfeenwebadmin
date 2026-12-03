@@ -6,6 +6,7 @@ import { CoreService } from 'src/app/services/core.service';
 import { appLocale } from 'src/app/utils/locale-format.util';
 import { D3IconComponent } from '../d3-icon/d3-icon.component';
 import { HeaderActionsComponent } from '../header-actions/header-actions.component';
+import { GlobalSearchTriggerComponent } from '../global-search/global-search-trigger.component';
 import { TruncateTitleDirective } from '../truncate-title/truncate-title.directive';
 
 /**
@@ -15,7 +16,7 @@ import { TruncateTitleDirective } from '../truncate-title/truncate-title.directi
 @Component({
   selector: 'app-dashboard3-header',
   standalone: true,
-  imports: [MaterialModule, CommonModule, TranslateModule, D3IconComponent, HeaderActionsComponent, TruncateTitleDirective],
+  imports: [MaterialModule, CommonModule, TranslateModule, D3IconComponent, HeaderActionsComponent, TruncateTitleDirective, GlobalSearchTriggerComponent],
   templateUrl: './header.component.html',
   styleUrl: './header.component.scss'
 })

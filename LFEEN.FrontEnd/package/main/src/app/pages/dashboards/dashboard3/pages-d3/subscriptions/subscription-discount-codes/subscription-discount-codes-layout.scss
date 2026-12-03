@@ -190,6 +190,8 @@ $graphite: linear-gradient(135deg, #5a5853 0%, #34332f 45%, #1a1a19 100%);
 
     &:hover { background: var(--d3-ink-25); }
     &.is-dim td:not(.dc-col-act) { opacity: 0.55; }
+    // Opened from the header search (TAS-2999).
+    &.is-focused { background: var(--d3-ink-50); box-shadow: inset 3px 0 0 var(--d3-ink-900); }
   }
 }
 

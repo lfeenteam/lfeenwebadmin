@@ -175,6 +175,7 @@ export class TeamManagementComponent implements OnInit, OnDestroy {
           this.pageTitleOverride.clear();
           if (queryParams['tab'] === 'employees') {
             this.setActiveTab('employees');
+            this.focusEmployee(queryParams['employeeId']);
           } else if (queryParams['tab'] === 'logs' && this.canViewAudits()) {
             this.setActiveTab('logs');
           } else {
@@ -187,6 +188,26 @@ export class TeamManagementComponent implements OnInit, OnDestroy {
 
   ngOnDestroy(): void {
     this.pageTitleOverride.clear();
+  }
+
+  /**
+   * ?employeeId=<userId> (the header search, TAS-2999): there's no employee page, so the
+   * employees list is narrowed to that one employee — searched by e-mail, which is unique.
+   * The param is dropped once read; the search box keeps the filter until it's cleared.
+   */
+  private focusEmployee(employeeId: unknown): void {
+    const id = typeof employeeId === 'string' ? employeeId.trim() : '';
+    if (!id) return;
+    this.router.navigate([], { relativeTo: this.route, queryParams: { employeeId: null }, queryParamsHandling: 'merge', replaceUrl: true });
+    this.departmentService.getEmployeeById(id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: employee => {
+        this.departmentService.setEmployeeRoleId(null);
+        this.departmentService.setEmployeeDeptFilter(null);
+        this.departmentService.setEmployeeSearch(employee.email || employee.fullName || '');
+        this.cdr.markForCheck();
+      },
+      error: () => this.toastr.error(this.translate.instant('d3.globalSearch.itemNotFound')),
+    });
   }
 
   loadEmployeeFilterOptions(): void {

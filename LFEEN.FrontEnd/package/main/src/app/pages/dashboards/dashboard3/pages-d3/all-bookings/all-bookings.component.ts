@@ -24,8 +24,10 @@ import { ReviewReportsComponent, ReviewReportsCount } from './components/review-
 import { BlockedWordsComponent } from './components/blocked-words/blocked-words.component';
 import { BOOKING_REVIEW_PERMISSIONS, hasBookingPermission } from './interfaces/review-report.model';
 import { appLocale } from 'src/app/utils/locale-format.util';
+import { riyadhCalendarDaysBetween } from 'src/app/utils/date-format.util';
 import { PermissionService } from '../../services/permission.service';
 import { AppPluralPipe } from 'src/app/pipes/app-plural.pipe';
+import { riyadhToday } from '../control-center/interfaces/riyadh-time.util';
 
 /** Page-level view; the reported-reviews queue lives at ?tab=reviews, the blocklist at ?tab=blocked-words. */
 type BookingsView = 'bookings' | 'reviews' | 'blocked-words';
@@ -36,6 +38,16 @@ interface MetricCard {
   icon: string;
   tone: 'green' | 'gray' | 'black' | 'orange';
   isCurrency?: boolean;
+  /** Filter the card applies when clicked (BUG-3223); no filter = a plain, non-clickable figure. */
+  filter?: MetricFilter;
+  /** Tooltip explaining what the figure counts. */
+  hintKey?: string;
+}
+
+/** A metric card's filter: a status, optionally limited to bookings arriving today (Riyadh). */
+interface MetricFilter {
+  status: BookingApiStatus | 'all';
+  arrivingToday?: boolean;
 }
 
 @Component({
@@ -127,6 +139,11 @@ export class AllBookingsComponent implements OnInit {
 
   closeBookingDetail(): void {
     this.detailDrawerOpen = false;
+    // Opened from ?booking= (the header search, TAS-2999): drop it, so a reload or a filter
+    // change doesn't reopen the drawer.
+    if (this.route.snapshot.queryParamMap.has('booking')) {
+      this.router.navigate([], { relativeTo: this.route, queryParams: { booking: null }, queryParamsHandling: 'merge', replaceUrl: true });
+    }
   }
 
   // ── Change unit dialog ────────────────────────────────────────────────────
@@ -177,6 +194,15 @@ export class AllBookingsComponent implements OnInit {
 
   ngOnInit(): void {
     this.readQueryParams();
+
+    // ?booking=<bookingId> opens that booking's details over the list (TAS-2999). Followed,
+    // not read once: a search from this same page only changes the query params.
+    this.route.queryParamMap
+      .pipe(map(p => p.get('booking')?.trim() || null), distinctUntilChanged(), takeUntilDestroyed(this.destroyRef))
+      .subscribe(id => {
+        if (id) this.openBookingDetail(id);
+        this.cdr.markForCheck();
+      });
 
     this.translate.onLangChange
       .pipe(takeUntilDestroyed(this.destroyRef))
@@ -349,11 +375,42 @@ export class AllBookingsComponent implements OnInit {
     // On a failed load, "—" instead of 0 so the cards never read as real figures.
     const fmt = (v: number | undefined) => this.loadError ? '—' : this.formatMetricNumber(v ?? 0);
     return [
-      { titleKey: 'd3.bookings.cards.totalBookings',  value: fmt(this.stats?.totalCount),   icon: 'calendar',     tone: 'black' },
-      { titleKey: 'd3.bookings.cards.confirmed',       value: fmt(this.stats?.confirmedCount), icon: 'circle-check', tone: 'green' },
-      { titleKey: 'd3.bookings.cards.awaitingArrival', value: fmt(this.stats?.awaitingArrivalCount), icon: 'clock-hour-3', tone: 'orange' },
+      { titleKey: 'd3.bookings.cards.totalBookings',  value: fmt(this.stats?.totalCount),   icon: 'calendar',     tone: 'black',
+        filter: { status: 'all' } },
+      { titleKey: 'd3.bookings.cards.confirmed',       value: fmt(this.stats?.confirmedCount), icon: 'circle-check', tone: 'green',
+        filter: { status: 'Confirmed' } },
+      { titleKey: 'd3.bookings.cards.awaitingArrival', value: fmt(this.stats?.awaitingArrivalCount), icon: 'clock-hour-3', tone: 'orange',
+        filter: { status: 'AwaitingCheckIn', arrivingToday: true }, hintKey: 'd3.bookings.cards.awaitingArrivalHint' },
       { titleKey: 'd3.bookings.cards.todayRevenue',    value: fmt(this.stats?.todayRevenue), icon: 'coin', tone: 'black', isCurrency: !this.loadError },
     ];
+  }
+
+  /**
+   * Whether the table currently shows exactly a card's slice: its status, and its dates
+   * (today as check-in for "awaiting arrival", no date filter for the others).
+   */
+  isMetricActive(card: MetricCard): boolean {
+    const f = card.filter;
+    if (!f || this.selectedStatus !== f.status || this.checkOutDate) return false;
+    return f.arrivingToday ? this.checkInDate === riyadhToday() : !this.checkInDate;
+  }
+
+  /** Card click: apply its filter (search and origin stay); clicking the active card again resets to all. */
+  applyMetric(card: MetricCard): void {
+    const f = card.filter;
+    if (!f) return;
+    const reset = this.isMetricActive(card) && f.status !== 'all';
+    this.selectedStatus = reset ? 'all' : f.status;
+    this.checkInDate = !reset && f.arrivingToday ? riyadhToday() : '';
+    this.checkOutDate = '';
+    this.currentPage = 1;
+    if (this.checkInDate) {
+      // Keep the calendar on the filtered day, as picking the date by hand does.
+      const [y, m, d] = this.checkInDate.split('-').map(Number);
+      this.calSelected = new Date(y, m - 1, d);
+      this.calMonth = new Date(y, m - 1, 1);
+    }
+    this.reload();
   }
 
   retryLoad(): void {
@@ -703,12 +760,14 @@ export class AllBookingsComponent implements OnInit {
     return status === 'all' ? '' : colors[status] ?? 'var(--d3-slate-400)';
   }
 
-  /** Whole nights between check-in and check-out (null when a date is missing). */
+  /**
+   * Whole nights between check-in and check-out (null when a date is missing), counted in
+   * Riyadh calendar days — the same days the check-in/out labels show — so the count never
+   * depends on the viewer's browser time zone.
+   */
   nightsOf(booking: Booking): number | null {
     if (!booking.checkIn || !booking.checkOut) return null;
-    const a = new Date(booking.checkIn); a.setHours(0, 0, 0, 0);
-    const b = new Date(booking.checkOut); b.setHours(0, 0, 0, 0);
-    const n = Math.round((b.getTime() - a.getTime()) / 86_400_000);
+    const n = riyadhCalendarDaysBetween(booking.checkIn, booking.checkOut);
     return n > 0 ? n : null;
   }
 

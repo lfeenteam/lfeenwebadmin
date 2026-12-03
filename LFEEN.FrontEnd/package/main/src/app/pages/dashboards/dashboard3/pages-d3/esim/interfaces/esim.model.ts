@@ -24,6 +24,18 @@ export interface EsimSummary {
   totalSalesSar: number;
   /** Net sales this month minus last month, in SAR — can be negative. */
   salesDeltaVsLastMonthSar: number;
+  /** SIMs per status over all SIMs (no filters) — same buckets as esim/esims' statusBucket. */
+  statusCounts: EsimStatusCounts;
+  /** SIMs flagged needsSupportAttention, over all SIMs (no filters). */
+  needsSupportAttentionCount: number;
+}
+
+export interface EsimStatusCounts {
+  active: number;
+  pendingActivation: number;
+  suspended: number;
+  expired: number;
+  cancelled: number;
 }
 
 /** One physical eSIM (not one order). Text fields come back localized per Accept-Language. */

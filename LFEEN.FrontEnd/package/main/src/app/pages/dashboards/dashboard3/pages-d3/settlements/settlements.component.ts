@@ -141,7 +141,7 @@ export class SettlementsComponent implements OnInit {
   constructor() {
     this.translate.onLangChange
       .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe(event => { this.currentLang = event.lang; setTimeout(() => this.moveThumb()); });
+      .subscribe(event => { this.currentLang = event.lang; setTimeout(() => { this.moveThumb(); this.revealActiveTab(false); }); });
     afterNextRender(() => {
       this.observeTabs();
       this.moveThumb();
@@ -195,8 +195,18 @@ export class SettlementsComponent implements OnInit {
     this.thumb = { width: btn.offsetWidth, height: btn.offsetHeight, x: btn.offsetLeft, y: btn.offsetTop };
     if (first) {
       // Tab widths change once the web font is in: measure again (still without sliding).
-      document.fonts?.ready.then(() => this.moveThumb());
+      document.fonts?.ready.then(() => { this.moveThumb(); this.revealActiveTab(false); });
     }
+  }
+
+  /**
+   * On a narrow screen the tabs scroll sideways, so bring the active one into view
+   * (e.g. a link straight to ?tab=debts). Kept out of moveThumb(), which also runs on every resize.
+   */
+  private revealActiveTab(smooth: boolean): void {
+    const btn = this.tabBtns?.find(b => b.nativeElement.dataset['tab'] === this.activeTab)?.nativeElement;
+    // block: 'nearest' keeps the page itself from scrolling; RTL is handled by the browser.
+    btn?.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: smooth ? 'smooth' : 'auto' });
   }
 
   pillTone(row: SettlementRow): string {
@@ -248,7 +258,22 @@ export class SettlementsComponent implements OnInit {
     if (this.tabFrom(this.route.snapshot.queryParamMap) !== 'debts') this.refreshDebtsCount();
     this.route.queryParamMap
       .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe(params => this.applyTab(this.tabFrom(params)));
+      .subscribe(params => {
+        this.applyTab(this.tabFrom(params));
+        this.openFromUrl(params);
+      });
+  }
+
+  /**
+   * ?settlementId=<id> (the header search, TAS-2999) opens that payout's details over the
+   * list, whatever tab it's on. The param is dropped once read, so a reload doesn't reopen it.
+   */
+  private openFromUrl(params: ParamMap): void {
+    const id = params.get('settlementId')?.trim();
+    if (!id) return;
+    this.router.navigate([], { relativeTo: this.route, queryParams: { settlementId: null }, queryParamsHandling: 'merge', replaceUrl: true });
+    if (this.viewingId) return;
+    this.reopen(id);
   }
 
   get currentDir(): 'rtl' | 'ltr' {
@@ -339,9 +364,11 @@ export class SettlementsComponent implements OnInit {
     this.thumbReady = true;
     // Only ?accountId= changed (debts filter) — the tab itself is already showing.
     if (this.tabResolved && tab === this.activeTab) return;
+    // The first tab appears in place; later changes come from the user, so they scroll smoothly.
+    const smooth = this.tabResolved;
     this.tabResolved = true;
     this.activeTab = tab;
-    setTimeout(() => this.moveThumb());
+    setTimeout(() => { this.moveThumb(); this.revealActiveTab(smooth); });
     this.currentPage = 1;
     if (tab === 'debts') {
       this.listRequest?.unsubscribe();

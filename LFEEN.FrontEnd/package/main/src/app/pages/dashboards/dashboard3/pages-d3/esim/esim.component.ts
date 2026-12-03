@@ -8,8 +8,7 @@ import { MaterialModule } from 'src/app/material.module';
 import { TablerIconsModule } from 'angular-tabler-icons';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { ToastrService } from 'ngx-toastr';
-import { Observable, Subject, Subscription, forkJoin, of } from 'rxjs';
-import { catchError } from 'rxjs/operators';
+import { Observable, Subject, Subscription } from 'rxjs';
 import { CountUpDirective } from 'src/app/components/dashboard3/count-up/count-up.directive';
 import { debounceTime, distinctUntilChanged, filter, map } from 'rxjs/operators';
 import { format } from 'date-fns';
@@ -146,29 +145,21 @@ export class EsimComponent implements OnInit {
   readonly fmtPercent = (n: number) => this.fmt(Math.round(n * 10) / 10);
 
   readonly statusOrder: EsimStatusBucket[] = ['Active', 'PendingActivation', 'Suspended', 'Expired', 'Cancelled'];
-  /**
-   * SIMs per status (no other filter), read from each list's total (pageSize=1); null until loaded.
-   * The API has no per-status counts endpoint yet, hence one light request per status.
-   */
+  /** SIMs per status over all SIMs (no other filter), from the summary; null until it loads. */
   statusCounts: Record<EsimStatusBucket, number | null> = { Active: null, PendingActivation: null, Suspended: null, Expired: null, Cancelled: null };
+  /** SIMs needing support follow-up over all SIMs, from the summary; null until it loads. */
   attentionCount: number | null = null;
-  private countsRequest?: Subscription;
 
-  private loadCounts(): void {
-    this.countsRequest?.unsubscribe();
-    const total = (q: Partial<EsimListQuery>) =>
-      this.service.getList({ page: 1, pageSize: 1, ...q }).pipe(map(r => r.total), catchError(() => of(null)));
-    this.countsRequest = forkJoin({
-      Active: total({ statusBucket: 'Active' }),
-      PendingActivation: total({ statusBucket: 'PendingActivation' }),
-      Suspended: total({ statusBucket: 'Suspended' }),
-      Expired: total({ statusBucket: 'Expired' }),
-      Cancelled: total({ statusBucket: 'Cancelled' }),
-      attention: total({ needsSupportAttention: true }),
-    }).subscribe(({ attention, ...byStatus }) => {
-      this.statusCounts = byStatus;
-      this.attentionCount = attention;
-    });
+  private applyCounts(summary: EsimSummary | null): void {
+    const c = summary?.statusCounts;
+    this.statusCounts = {
+      Active: c?.active ?? null,
+      PendingActivation: c?.pendingActivation ?? null,
+      Suspended: c?.suspended ?? null,
+      Expired: c?.expired ?? null,
+      Cancelled: c?.cancelled ?? null,
+    };
+    this.attentionCount = summary?.needsSupportAttentionCount ?? null;
   }
 
   get statusSum(): number {
@@ -285,14 +276,14 @@ export class EsimComponent implements OnInit {
   load(): void {
     this.loadSummary();
     this.loadList();
-    this.loadCounts();
   }
 
+  /** Also feeds the status bar and follow-up counts, so they refresh after every action too. */
   private loadSummary(): void {
     this.summaryRequest?.unsubscribe();
     this.summaryRequest = this.service.getSummary().subscribe({
-      next: summary => { this.summary = summary; },
-      error: () => { this.summary = null; },
+      next: summary => { this.summary = summary; this.applyCounts(summary); },
+      error: () => { this.summary = null; this.applyCounts(null); },
     });
   }
 

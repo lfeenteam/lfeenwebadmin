@@ -1,5 +1,6 @@
 :host {
-  --sb-width: 264px;
+  // TAS-2711: wide enough for the longest Arabic title at 1024px.
+  --sb-width: 288px;
   --sb-rail: 76px;
   display: block;
   width: var(--sb-width);
@@ -83,7 +84,7 @@ ul { list-style: none; margin: 0; padding: 0; }
 
   &::-webkit-scrollbar { width: 0; }
 
-  // Test builds: keep the last items clear of the fixed Flow "report an issue" button.
+  // Test builds: let the last items scroll clear of the fixed Flow "report an issue" button.
   :host-context(.dashboard-wrapper.with-flow-report) & {
     padding-bottom: 72px;
   }
@@ -103,12 +104,24 @@ ul { list-style: none; margin: 0; padding: 0; }
   gap: 2px;
 }
 
+// ── Sections (TAS-2711) ──
+.d3-nav-scroll > * + * { margin-top: 20px; }
+
+.d3-group-label {
+  margin: 0 0 6px;
+  padding-inline: var(--d3-space-3);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.5;
+  color: var(--d3-text-3);
+}
+
 .d3-menu-item {
   --item-fg: var(--d3-text-2);
   --item-icon: var(--d3-text-3);
   position: relative;
   width: 100%;
-  min-height: 44px;
+  min-height: 40px;
   display: flex;
   align-items: center;
   gap: var(--d3-space-3);
@@ -118,8 +131,8 @@ ul { list-style: none; margin: 0; padding: 0; }
   background: transparent;
   color: var(--item-fg);
   font-family: var(--d3-font);
-  font-size: 15px;
-  font-weight: 600;
+  font-size: 14px;
+  font-weight: 500;
   line-height: 1.35;
   text-align: start;
   text-decoration: none;
@@ -146,7 +159,14 @@ ul { list-style: none; margin: 0; padding: 0; }
     --item-icon: var(--d3-ink-0);
     background: var(--d3-navy-900);
     color: var(--d3-ink-0);
+    font-weight: 700;
     box-shadow: 0 6px 14px rgba(15, 23, 43, 0.18);
+
+    // A neutral count on the navy pill takes the pill's own text colour.
+    .d3-badge:not(.is-danger) {
+      background: color-mix(in srgb, currentColor 18%, transparent);
+      color: inherit;
+    }
 
     // The global ring is dark ink, which disappears on the navy pill: use the pill's text colour.
     &:focus-visible { outline-color: currentColor !important; outline-offset: -4px !important; }
@@ -183,12 +203,73 @@ ul { list-style: none; margin: 0; padding: 0; }
   ::ng-deep svg { width: 20px; height: 20px; stroke-width: 1.75; }
 }
 
+// A long title wraps to a second line instead of being cut (seen at 1024px in Arabic).
 .d3-menu-title {
   flex: 1;
   min-width: 0;
+  padding-block: 8px;
   overflow: hidden;
-  text-overflow: ellipsis;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow-wrap: anywhere;
+}
+
+// ── Pending counts (TAS-2711) ──
+.d3-badge {
+  min-width: 22px;
+  height: 20px;
+  padding: 0 7px;
+  box-sizing: border-box;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  background: var(--d3-surface-hover);
+  color: var(--d3-text-2);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+
+  &.is-danger {
+    background: var(--d3-danger-soft);
+    color: var(--d3-danger);
+  }
+}
+
+// Icon-only sidebar: a dot on the icon stands in for the count.
+.d3-dot {
+  position: absolute;
+  top: -3px;
+  inset-inline-end: -4px;
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--d3-text-3);
+  box-shadow: 0 0 0 2px var(--d3-surface);
+
+  &.is-danger { background: var(--d3-danger); }
+}
+
+.d3-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
   white-space: nowrap;
+  border: 0;
+}
+
+// ── The system pages close the list, under a rule ──
+.d3-nav-group.is-footer {
+  padding-top: var(--d3-space-3);
+  border-top: 1px solid var(--d3-border);
 }
 
 .d3-chevron {
@@ -213,8 +294,6 @@ ul { list-style: none; margin: 0; padding: 0; }
   transition: background-color var(--d3-dur-panel) ease;
 
   &.is-expanded {
-    background: var(--d3-surface-muted);
-
     > .d3-menu-item .d3-chevron { transform: rotate(180deg); }
   }
 
@@ -240,7 +319,10 @@ ul { list-style: none; margin: 0; padding: 0; }
   display: flex;
   flex-direction: column;
   gap: 2px;
-  padding-inline-start: var(--d3-space-5);
+  // Sub-pages hang off a thin line under their parent's icon (per the design).
+  margin-inline-start: 21px;
+  padding-inline-start: 13px;
+  border-inline-start: 1px solid var(--d3-border-strong);
   opacity: 0;
   transform: translateY(-4px);
   transition: opacity var(--d3-dur-panel) ease, transform var(--d3-dur-panel) var(--d3-ease), padding var(--d3-dur-panel) ease;
@@ -253,13 +335,13 @@ ul { list-style: none; margin: 0; padding: 0; }
 }
 
 .d3-child-item {
-  min-height: 38px;
-  font-size: var(--d3-fs-md);
+  min-height: 36px;
+  font-size: 13px;
   font-weight: 500;
 
-  .d3-item-icon ::ng-deep svg { width: 17px; height: 17px; }
+  .d3-menu-title { padding-block: 6px; }
 
-  &:not(.active-link):hover { background: var(--d3-ink-100); }
+  &:not(.active-link):hover { background: var(--d3-surface-hover); }
 
   // Inside the clipping submenu the edge rail would be cut off — the navy pill marks it.
   &.active-link::before { display: none; }
@@ -298,9 +380,38 @@ ul { list-style: none; margin: 0; padding: 0; }
 
   .d3-menu-title,
   .d3-chevron,
+  .d3-badge,
   .d3-submenu { display: none; }
 
   .d3-menu-divider { margin: var(--d3-space-2) auto; width: 32px; }
+
+  // One icon per section, with a short rule between the blocks (per the design).
+  .d3-nav-scroll > * + * {
+    margin-top: 6px;
+    padding-top: 6px;
+    position: relative;
+
+    &::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 50%;
+      width: 24px;
+      height: 1px;
+      margin-left: -12px;
+      background: var(--d3-border);
+    }
+  }
+
+  .d3-nav-group.is-rail + .d3-nav-group.is-rail {
+    margin-top: 2px;
+    padding-top: 0;
+
+    &::before { display: none; }
+  }
+
+  // The rail draws its own short rule between blocks.
+  .d3-nav-group.is-footer { border-top: 0; }
 }
 
 // Mobile drawer: full-width list inside the drawer.
@@ -336,11 +447,54 @@ ul { list-style: none; margin: 0; padding: 0; }
     letter-spacing: 0.02em;
   }
 
+  // A page with sub-pages inside a section flyout: its name, then its sub-pages.
+  .d3-flyout-subtitle {
+    padding: 8px 10px 2px;
+    font-family: var(--d3-font);
+    font-size: var(--d3-fs-xs);
+    font-weight: 600;
+    color: var(--d3-text-3);
+  }
+
+  .d3-flyout-label { flex: 1; min-width: 0; }
+
+  .d3-badge {
+    min-width: 22px;
+    height: 20px;
+    padding: 0 7px;
+    box-sizing: border-box;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 999px;
+    background: var(--d3-surface-hover);
+    color: var(--d3-text-2);
+    font-size: 12px;
+    font-weight: 700;
+
+    &.is-danger { background: var(--d3-danger-soft); color: var(--d3-danger); }
+  }
+
+  .d3-sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+    border: 0;
+  }
+
+  .mat-mdc-menu-item.is-nested { padding-inline-start: 22px; }
+
   .mat-mdc-menu-item {
     min-height: 40px;
     border-radius: var(--d3-radius-md);
 
     .mat-mdc-menu-item-text {
+      flex: 1;
       display: flex;
       align-items: center;
       gap: 10px;
