@@ -205,7 +205,6 @@
   background: var(--d3-ink-0);
   box-shadow: 0px 1px 3px 0px #0000001A;
   box-sizing: border-box;
-  order: 1;
 
   .search-icon {
     flex-shrink: 0;
@@ -251,7 +250,6 @@
   align-items: center;
   gap: 12px;
   flex-shrink: 0;
-  order: 2;
 }
 
 .filter-pill {
@@ -300,7 +298,6 @@
   justify-content: center;
   color: var(--d3-ink-900);
   flex-shrink: 0;
-  order: 3;
   transition: background 0.2s ease, border-color 0.2s ease;
 
   &:hover {

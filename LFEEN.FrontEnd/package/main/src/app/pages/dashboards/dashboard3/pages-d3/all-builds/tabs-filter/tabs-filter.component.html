@@ -35,7 +35,18 @@
       </button>
     </div>
 
+    <!-- DOM order = visual order (search, pills, funnel) so Tab follows what's on screen. -->
     <div class="filters-row">
+
+      <div class="search-box">
+        <i-tabler name="search" class="search-icon"></i-tabler>
+        <input
+          type="search"
+          class="search-input"
+          [placeholder]="searchPlaceholder | translate"
+          [ngModel]="searchQuery"
+          (ngModelChange)="onSearchInput($event)" />
+      </div>
 
       <div class="filter-dropdowns">
         @for (filter of filterOptions; track filter.id) {
@@ -83,16 +94,6 @@
           <i-tabler name="filter"></i-tabler>
         </button>
       }
-
-      <div class="search-box">
-        <i-tabler name="search" class="search-icon"></i-tabler>
-        <input
-          type="search"
-          class="search-input"
-          [placeholder]="searchPlaceholder | translate"
-          [ngModel]="searchQuery"
-          (ngModelChange)="onSearchInput($event)" />
-      </div>
     </div>
   </div>
 
