@@ -45,7 +45,7 @@ interface MetricCard {
   /** i18n key for what the trend is compared against ("vs last month" / "vs previous period") */
   comparisonLabel?: string;
   /** The API's own previous-period value, for the comparison meter. */
-  previous?: number;
+  previous?: number | null;
   currency?: boolean;
   valueTone?: 'up' | 'blue';
   unavailableHint?: string;
@@ -232,25 +232,27 @@ export class CardsTopComponent {
     const int: Formatter = (n) => formatInteger(n, lang);
     const rate: Formatter = (n) => formatRate(n, lang);
     // A metric the server withheld is skipped — never shown as zero (TAS-2508).
+    // A null value inside a sent metric shows an em dash, never zero (BUG-3245).
+    const fallback = EM_DASH;
     const cards: (MetricCard | null)[] = [
       p.revenue ? {
         id: 'revenue', title: isCurrentMonth ? 'd3.cards.monthlyRevenue' : 'd3.cards.revenue', hero: true,
-        raw: p.revenue.value, previous: p.revenue.previousValue, format: money, icon: 'revenue', tone: 'navy',
+        raw: p.revenue.value, previous: p.revenue.previousValue, format: money, fallback, icon: 'revenue', tone: 'navy',
         currency: true, comparisonLabel, trend: relativeTrend(p.revenue, lang), link: this.linkFor('revenue'),
       } : null,
       p.completedBookings ? {
         id: 'completedBookings', title: 'd3.cards.completedBookings',
-        raw: p.completedBookings.value, previous: p.completedBookings.previousValue, format: int, icon: 'bookings', tone: 'green',
+        raw: p.completedBookings.value, previous: p.completedBookings.previousValue, format: int, fallback, icon: 'bookings', tone: 'green',
         comparisonLabel, trend: relativeTrend(p.completedBookings, lang), link: this.linkFor('completedBookings'),
       } : null,
       p.averageBookingValue ? {
         id: 'averageBookingValue', title: 'd3.cards.avgBookingValue',
-        raw: p.averageBookingValue.value, previous: p.averageBookingValue.previousValue, format: money, icon: 'avg-value', tone: 'blue',
+        raw: p.averageBookingValue.value, previous: p.averageBookingValue.previousValue, format: money, fallback, icon: 'avg-value', tone: 'blue',
         currency: true, comparisonLabel, trend: relativeTrend(p.averageBookingValue, lang), link: this.linkFor('averageBookingValue'),
       } : null,
       p.cancellationRate ? {
         id: 'cancellationRate', title: isCurrentMonth ? 'd3.cards.monthlyCancelRate' : 'd3.cards.cancelRate',
-        raw: p.cancellationRate.value, previous: p.cancellationRate.previousValue, format: rate, icon: 'cancel', tone: 'red',
+        raw: p.cancellationRate.value, previous: p.cancellationRate.previousValue, format: rate, fallback, icon: 'cancel', tone: 'red',
         invertTrend: true, trendIsPoints: true, comparisonLabel, trend: pointsTrend(p.cancellationRate, lang), link: this.linkFor('cancellationRate'),
       } : null,
     ];

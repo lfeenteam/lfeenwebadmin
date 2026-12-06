@@ -1,0 +1,238 @@
+import { Component, DestroyRef, OnInit, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { CommonModule } from '@angular/common';
+import { FormsModule } from '@angular/forms';
+import { ActivatedRoute, Router } from '@angular/router';
+import { TablerIconsModule } from 'angular-tabler-icons';
+import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { Subscription } from 'rxjs';
+import { DashboardEmptyComponent } from 'src/app/components/dashboard3/dashboard-empty/dashboard-empty.component';
+import { DashboardLoadingComponent } from 'src/app/components/dashboard3/dashboard-loading/dashboard-loading.component';
+import { formatAppDate, formatAppNumber } from 'src/app/utils/locale-format.util';
+import { LfeenPaymentsService } from '../../../services/lfeen-payments.service';
+import { LoginService } from '../../../services/login/login.service';
+import { isForbiddenError, transportErrorMessage } from '../../../utils/transport-error.util';
+import { LpNavComponent } from '../lp-nav/lp-nav.component';
+import { LpRiyalComponent } from '../lp-riyal/lp-riyal.component';
+import { MatMenuModule } from '@angular/material/menu';
+import { SingleDateCalendarComponent } from '../../all-bookings/components/single-date-calendar/single-date-calendar.component';
+import {
+  LFEEN_PAY_ERRORS, RECON_PENDING_KEYS, Reconciliation, SWEEP_KEYS, SweepResult, isIsoDate, isModuleOff, isUncertainWrite,
+  lfeenAbilities, lpDate, lpErrorCode, lpErrorKey, lpRiyals, riyadhToday, shiftIsoDate,
+} from '../lfeen-payments.model';
+
+/** The ledger accounts the contract names; any other comes back under its own name. */
+const KNOWN_LEDGERS = ['GatewayClearing', 'MerchantPayable', 'GatewayFees'];
+
+/**
+ * TAS-3055 — daily reconciliation (contract §6): pick a Riyadh day and see whether the books
+ * balance, the day's amounts, unbalanced entries and pending work. «تشغيل المراجعة الآن» runs
+ * the sweep that otherwise runs every minute — LfeenPayments.Operations only.
+ */
+@Component({
+  selector: 'app-lp-reconciliation',
+  standalone: true,
+  imports: [CommonModule, FormsModule, TablerIconsModule, TranslateModule, DashboardEmptyComponent, DashboardLoadingComponent, LpNavComponent,
+    LpRiyalComponent, MatMenuModule, SingleDateCalendarComponent],
+  templateUrl: './reconciliation.component.html',
+  styleUrl: './reconciliation.component.scss',
+})
+export class LpReconciliationComponent implements OnInit {
+  private service = inject(LfeenPaymentsService);
+  private translate = inject(TranslateService);
+  private login = inject(LoginService);
+  private route = inject(ActivatedRoute);
+  private router = inject(Router);
+  private destroyRef = inject(DestroyRef);
+
+  readonly pendingKeys = RECON_PENDING_KEYS;
+  readonly sweepKeys = SWEEP_KEYS;
+
+  today = riyadhToday();
+  date = this.today;
+  data: Reconciliation | null = null;
+  loading = false;
+  loadError: 'error' | 'forbidden' | 'off' | 'date' | null = null;
+  private loadSub?: Subscription;
+
+  sweeping = false;
+  sweepResult: SweepResult | null = null;
+  sweepError: string | null = null;
+
+  ngOnInit(): void {
+    this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(q => {
+      const d = q.get('date');
+      const next = isIsoDate(d) && d <= this.today ? d : this.today;
+      if (next === this.date && (this.data || this.loading)) return;
+      this.date = next;
+      this.load();
+    });
+  }
+
+  get lang(): string {
+    return this.translate.currentLang || 'ar';
+  }
+
+  get dir(): 'rtl' | 'ltr' {
+    return this.lang === 'en' ? 'ltr' : 'rtl';
+  }
+
+  get canRun(): boolean {
+    return lfeenAbilities(this.login.permissions()).operations;
+  }
+
+  get isToday(): boolean {
+    return this.date === this.today;
+  }
+
+  get dayLabel(): string {
+    return formatAppDate(`${this.date}T12:00:00Z`, this.lang, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+  }
+
+  setDate(value: string): void {
+    if (!isIsoDate(value) || value > this.today || value === this.date) return;
+    this.date = value;
+    this.router.navigate([], { relativeTo: this.route, queryParams: { date: value === this.today ? null : value }, replaceUrl: true });
+    this.load();
+  }
+
+  shift(days: number): void {
+    this.setDate(shiftIsoDate(this.date, days));
+  }
+
+  load(): void {
+    this.loadSub?.unsubscribe();
+    this.loading = true;
+    this.loadError = null;
+    this.loadSub = this.service.reconciliation(this.date).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: r => {
+        this.data = r;
+        this.loading = false;
+      },
+      error: err => {
+        this.loading = false;
+        this.data = null;
+        this.loadError = isModuleOff(err) ? 'off'
+          : isForbiddenError(err) ? 'forbidden'
+          : lpErrorCode(err) === LFEEN_PAY_ERRORS.dateInvalid ? 'date'
+          : 'error';
+      },
+    });
+  }
+
+  runSweep(): void {
+    if (this.sweeping || !this.canRun) return;
+    this.sweeping = true;
+    this.sweepError = null;
+    this.sweepResult = null;
+    this.service.sweep().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: r => {
+        this.sweeping = false;
+        this.sweepResult = r ?? {};
+        this.load();
+      },
+      error: err => {
+        this.sweeping = false;
+        if (isUncertainWrite(err)) {
+          this.sweepError = this.translate.instant('d3.lfeenPayments.recon.sweepUncertain');
+          return;
+        }
+        const key = lpErrorKey(err, 'recon');
+        this.sweepError = key ? this.translate.instant(key)
+          : transportErrorMessage(err, this.translate) ?? this.translate.instant('d3.lfeenPayments.errors.generic');
+      },
+    });
+  }
+
+  // ===== Display =====
+
+  riyals(h: number | null | undefined): string {
+    return lpRiyals(h, this.lang);
+  }
+
+  num(n: number | null | undefined): string {
+    return formatAppNumber(n ?? 0, this.lang);
+  }
+
+  time(v: string | null | undefined): string {
+    return lpDate(v, this.lang, true);
+  }
+
+  count(key: typeof RECON_PENDING_KEYS[number]): number {
+    return Number(this.data?.[key] ?? 0) || 0;
+  }
+
+  get pendingTotal(): number {
+    return RECON_PENDING_KEYS.reduce((sum, k) => sum + this.count(k), 0);
+  }
+
+  get ledgers(): { key: string; label: string; amount: number }[] {
+    const balances = this.data?.ledgerBalances ?? {};
+    return Object.entries(balances).map(([key, amount]) => ({
+      key,
+      label: KNOWN_LEDGERS.includes(key) ? this.translate.instant(`d3.lfeenPayments.recon.ledger.${key}`) : key,
+      amount: Number(amount) || 0,
+    }));
+  }
+
+  get ledgerTotal(): number {
+    return this.ledgers.reduce((s, l) => s + l.amount, 0);
+  }
+
+  get missingMovements(): string[] {
+    return (this.data?.succeededIntentsWithoutMovement ?? []).map(v => this.itemLabel(v));
+  }
+
+  get unbalanced(): string[] {
+    return (this.data?.unbalancedLedgerGroups ?? []).map(v => this.itemLabel(v));
+  }
+
+  /** The lists hold ids (pi_…) or small objects — show something readable either way. */
+  private itemLabel(v: unknown): string {
+    if (v == null) return '—';
+    if (typeof v === 'string' || typeof v === 'number') return String(v);
+    const o = v as Record<string, unknown>;
+    const id = o['publicId'] ?? o['intentId'] ?? o['groupId'] ?? o['id'];
+    const sum = o['sum'] ?? o['total'] ?? o['amount'];
+    // A plain-text list line: the amount goes without a sign (the riyal symbol is an icon, and few fonts draw U+20C1).
+    const parts = [id != null ? String(id) : null, typeof sum === 'number' ? this.riyals(sum) : null]
+      .filter(Boolean);
+    return parts.length ? parts.join(' · ') : JSON.stringify(v);
+  }
+
+  // ===== Redesign (TAS-3055 mock «التسوية اليومية») =====
+
+  get yesterday(): string {
+    return shiftIsoDate(this.today, -1);
+  }
+
+  /** The four checks behind `healthy`, each with its own pass / fail line. */
+  get checks(): { key: string; ok: boolean }[] {
+    const d = this.data;
+    return [
+      { key: 'match', ok: d?.paymentsMatchIntents !== false },
+      { key: 'balanced', ok: this.unbalanced.length === 0 && this.ledgerTotal === 0 },
+      { key: 'movement', ok: this.missingMovements.length === 0 },
+      { key: 'pending', ok: this.pendingTotal === 0 },
+    ];
+  }
+
+  get balanced(): boolean {
+    return this.unbalanced.length === 0 && this.ledgerTotal === 0;
+  }
+
+  /** Bar length per account, against the largest balance. */
+  barWidth(amount: number): number {
+    const max = Math.max(0, ...this.ledgers.map(l => Math.abs(l.amount)));
+    return max ? Math.max(2, Math.round((Math.abs(amount) / max) * 1000) / 10) : 0;
+  }
+
+  readonly pendingGroups: { key: string; items: typeof RECON_PENDING_KEYS[number][] }[] = [
+    { key: 'refunds', items: ['refundsPending', 'refundsPendingOverAnHour', 'lateRefundsPending', 'lateRefundsFailed'] },
+    { key: 'eventsIntents', items: ['eventsPendingOverAnHour', 'eventsDeadLettered', 'intentsOpenPastTheirTime'] },
+  ];
+
+  sweepValue(key: string): number {
+    return Number(this.sweepResult?.[key as keyof SweepResult] ?? 0) || 0;
+  }
+}

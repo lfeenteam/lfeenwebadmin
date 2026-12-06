@@ -1,0 +1,225 @@
+@if (loading && !client) {
+  <app-dashboard-loading [rows]="4"></app-dashboard-loading>
+} @else if (!client) {
+  <div class="cd-state" [attr.dir]="dir">
+    <app-review-empty-state
+      [icon]="loadState === 'forbidden' ? 'lock' : loadState === 'error' ? 'alert-circle' : 'plug-connected-x'"
+      [titleKey]="loadState === 'notFound' ? 'd3.lfeenPayments.errors.clientNotFound' : loadState === 'forbidden' ? 'd3.state.forbidden' : loadState === 'off' ? 'd3.lfeenPayments.moduleOff' : 'd3.state.loadError'"
+      [descKey]="loadState === 'notFound' ? 'd3.lfeenPayments.clients.notFoundDesc' : loadState === 'forbidden' ? 'd3.state.forbiddenDesc' : loadState === 'off' ? 'd3.lfeenPayments.moduleOffDesc' : 'd3.state.loadErrorDesc'">
+    </app-review-empty-state>
+    <div class="cd-state-actions">
+      @if (loadState === 'error' || loadState === 'off') {
+        <button type="button" class="lp-btn" (click)="load()">{{ 'd3.state.retry' | translate }}</button>
+      }
+      <button type="button" class="lp-btn is-ghost" (click)="backToList()">{{ 'd3.lfeenPayments.clients.backToList' | translate }}</button>
+    </div>
+  </div>
+} @else {
+  <div class="cd" [dir]="dir">
+    @if (notice) {
+      <p class="lp-banner is-ok" role="status"><i-tabler name="circle-check" class="icon-16"></i-tabler>{{ notice }}</p>
+    }
+
+    <!-- ===== Grey header ===== -->
+    <section class="cd-hero">
+      <div class="cd-hero-top">
+        <span class="cd-avatar" aria-hidden="true">{{ initial }}</span>
+        <div class="cd-who">
+          <h1><bdi>{{ client.name || '—' }}</bdi></h1>
+          <div class="cd-meta">
+            <span class="lp-pill" [class.is-ok]="client.status === 'Active'" [class.is-bad]="client.status === 'Suspended'"><i></i>{{ 'd3.lfeenPayments.clientStatus.' + client.status | translate }}</span>
+            <span class="cd-env">{{ (client.liveMode ? 'd3.lfeenPayments.clients.live' : 'd3.lfeenPayments.clients.test') | translate }}</span>
+            @if (lastUsed) {
+              <span class="cd-activity" [class.is-on]="recent"><span></span>{{ 'd3.lfeenPayments.systems.lastRequest' | translate: { when: relative(lastUsed) } }}</span>
+            } @else {
+              <span class="lp-pill is-warn"><i></i>{{ 'd3.lfeenPayments.systems.notConnected' | translate }}</span>
+            }
+          </div>
+        </div>
+        @if (canManage) {
+          <div class="cd-actions">
+            @if (client.status === 'Suspended') {
+              <button type="button" class="lp-btn cd-line" (click)="ask({ kind: 'reactivate' })">
+                <i-tabler name="player-play" class="icon-16"></i-tabler>{{ 'd3.lfeenPayments.clients.reactivate' | translate }}
+              </button>
+            } @else {
+              <button type="button" class="lp-btn cd-red" (click)="ask({ kind: 'suspend' })">
+                <i-tabler name="player-pause" class="icon-16"></i-tabler>{{ 'd3.lfeenPayments.clients.suspend' | translate }}
+              </button>
+            }
+            <button type="button" class="lp-btn cd-black" (click)="editOpen = true">
+              <i-tabler name="pencil" class="icon-16"></i-tabler>{{ 'd3.lfeenPayments.clients.edit' | translate }}
+            </button>
+          </div>
+        }
+      </div>
+      @if (client.status === 'Suspended') {
+        <p class="cd-suspended"><i-tabler name="player-pause" class="icon-16"></i-tabler>
+          <b>{{ 'd3.lfeenPayments.clients.suspendedReason' | translate }}</b> <span><bdi>{{ client.suspendedReason || ('d3.lfeenPayments.detail.noReason' | translate) }}</bdi></span>
+        </p>
+      }
+      <div class="cd-idbar">
+        <span>{{ 'd3.lfeenPayments.secret.clientId' | translate }}</span>
+        <code class="lp-mono" dir="ltr">{{ client.clientId || '—' }}</code>
+        @if (client.clientId) {
+          <button type="button" class="lp-btn is-sm" (click)="copyClientId()">
+            <i-tabler [name]="copied ? 'check' : 'copy'" class="icon-14"></i-tabler>{{ (copied ? 'd3.lfeenPayments.copied' : 'd3.lfeenPayments.systems.copyId') | translate }}
+          </button>
+        }
+      </div>
+    </section>
+
+    <!-- ===== Row 1: keys + overview ===== -->
+    <div class="cd-row">
+      <section class="cd-card">
+        <header class="cd-card-h">
+          <h2><span class="cd-ic"><i-tabler name="key" class="icon-16"></i-tabler></span>{{ 'd3.lfeenPayments.keys.title' | translate }}</h2>
+          @if (canManage) {
+            <button type="button" class="lp-btn is-sm cd-black" (click)="ask({ kind: 'issue' })">
+              <i-tabler name="plus" class="icon-14"></i-tabler>{{ 'd3.lfeenPayments.keys.issue' | translate }}
+            </button>
+          }
+        </header>
+        <div class="cd-card-b">
+          @if (client.secrets && usableCount === 0) {
+            <p class="lp-banner is-bad"><i-tabler name="alert-triangle" class="icon-16"></i-tabler>{{ 'd3.lfeenPayments.keys.noneUsable' | translate }}</p>
+          }
+          @for (s of keys; track s.id) {
+            <article class="cd-key" [attr.data-state]="state(s)">
+              <span class="cd-key-ic"><i-tabler name="key" class="icon-20"></i-tabler></span>
+              <div class="cd-key-text">
+                <span class="cd-key-top">
+                  <bdi class="lp-mono" dir="ltr">{{ s.hint || '—' }}••••••••</bdi>
+                  <span class="lp-pill" [class.is-ok]="state(s) === 'active'" [class.is-warn]="state(s) === 'expiring'" [class.is-bad]="state(s) === 'revoked'"><i></i>{{ 'd3.lfeenPayments.keys.state.' + state(s) | translate }}</span>
+                </span>
+                <small>
+                  {{ 'd3.lfeenPayments.systems.issuedOn' | translate: { date: date(s.createdAtUtc, false) } }}
+                  · {{ s.lastUsedAtUtc ? ('d3.lfeenPayments.detail.lastUsed' | translate: { date: date(s.lastUsedAtUtc) }) : ('d3.lfeenPayments.keys.neverUsed' | translate) }}
+                  · @if (s.revokedAtUtc) { {{ 'd3.lfeenPayments.keys.revokedAt' | translate: { date: date(s.revokedAtUtc) } }} }
+                    @else if (s.expiresAtUtc) { {{ 'd3.lfeenPayments.systems.expiresOn' | translate: { date: date(s.expiresAtUtc) } }} }
+                    @else { {{ 'd3.lfeenPayments.systems.noExpiry' | translate }} }
+                </small>
+              </div>
+              @if (canManage && isUsable(s)) {
+                <button type="button" class="lp-btn is-sm cd-red" (click)="ask({ kind: 'revoke', secret: s })">{{ 'd3.lfeenPayments.systems.revokeKey' | translate }}</button>
+              }
+            </article>
+          } @empty {
+            <p class="cd-hint">{{ 'd3.lfeenPayments.keys.none' | translate }}</p>
+          }
+
+          <div class="cd-rotation">
+            <b>{{ 'd3.lfeenPayments.systems.rotation.title' | translate }}</b>
+            <ol>
+              <li data-step="1"><span></span><b>{{ 'd3.lfeenPayments.systems.rotation.s1' | translate }}</b><small>{{ 'd3.lfeenPayments.systems.rotation.s1d' | translate }}</small></li>
+              <li data-step="2"><span></span><b>{{ 'd3.lfeenPayments.systems.rotation.s2' | translate }}</b><small>{{ 'd3.lfeenPayments.systems.rotation.s2d' | translate }}</small></li>
+              <li data-step="3"><span></span><b>{{ 'd3.lfeenPayments.systems.rotation.s3' | translate }}</b><small>{{ 'd3.lfeenPayments.systems.rotation.s3d' | translate }}</small></li>
+            </ol>
+          </div>
+        </div>
+      </section>
+
+      <section class="cd-card">
+        <header class="cd-card-h">
+          <h2><span class="cd-ic"><i-tabler name="info-circle" class="icon-16"></i-tabler></span>{{ 'd3.lfeenPayments.systems.overview' | translate }}</h2>
+        </header>
+        <dl class="cd-kv">
+          <div><dt>{{ 'd3.lfeenPayments.clients.col.status' | translate }}</dt>
+            <dd><span class="lp-pill" [class.is-ok]="client.status === 'Active'" [class.is-bad]="client.status === 'Suspended'"><i></i>{{ 'd3.lfeenPayments.clientStatus.' + client.status | translate }}</span></dd></div>
+          <div><dt>{{ 'd3.lfeenPayments.systems.col.env' | translate }}</dt><dd>{{ (client.liveMode ? 'd3.lfeenPayments.systems.live' : 'd3.lfeenPayments.systems.test') | translate }}</dd></div>
+          <div><dt>{{ 'd3.lfeenPayments.clients.col.created' | translate }}</dt><dd>{{ date(client.createdAtUtc, false) }}</dd></div>
+          <div><dt>{{ 'd3.lfeenPayments.systems.col.activity' | translate }}</dt><dd>{{ lastUsed ? date(lastUsed) : ('d3.lfeenPayments.systems.notConnected' | translate) }}</dd></div>
+          <div><dt>{{ 'd3.lfeenPayments.systems.col.merchants' | translate }}</dt><dd>{{ merchantsLoaded ? num(merchants.length) + (merchantsLine ? ' · ' + merchantsLine : '') : '—' }}</dd></div>
+          <div><dt>{{ 'd3.lfeenPayments.clients.col.keys' | translate }}</dt><dd>{{ num(usableCount) }}</dd></div>
+        </dl>
+      </section>
+    </div>
+
+    <!-- ===== Row 2: merchants + permissions ===== -->
+    <div class="cd-row">
+      <section class="cd-card">
+        <header class="cd-card-h">
+          <h2>
+            <span class="cd-ic"><i-tabler name="building-store" class="icon-16"></i-tabler></span>{{ 'd3.lfeenPayments.clients.merchantsOf' | translate }}
+            @if (merchantsLoaded) { <span class="cd-count">{{ num(merchants.length) }}</span> }
+          </h2>
+          <a class="lp-btn is-sm" [routerLink]="['/', lang, 'd3', 'lfeen-payments', 'merchants']" [queryParams]="{ system: client.id }">{{ 'd3.lfeenPayments.systems.showInMerchants' | translate }}</a>
+        </header>
+        <div class="cd-merchants">
+          @for (m of merchants; track m.id) {
+            <a class="cd-mrow" [routerLink]="['/', lang, 'd3', 'lfeen-payments', 'merchants', m.id]">
+              <span class="cd-mav" aria-hidden="true">{{ merchantInitial(m) }}</span>
+              <span class="cd-mtext">
+                <b><bdi>{{ merchantName(m) }}</bdi></b>
+                <small>{{ 'd3.lfeenPayments.merchant.cr' | translate }} <bdi dir="ltr">{{ m.crNumber || '—' }}</bdi> · {{ date(m.createdAtUtc, false) }}</small>
+              </span>
+              @switch (merchantDocs(m)) {
+                @case ('complete') { <span class="cd-docs is-ok"><i-tabler name="check" class="icon-14"></i-tabler>{{ 'd3.lfeenPayments.merchants.docs.complete' | translate }}</span> }
+                @case ('forced') { <span class="cd-docs is-warn"><i-tabler name="alert-triangle" class="icon-14"></i-tabler>{{ 'd3.lfeenPayments.merchants.docs.forced' | translate }}</span> }
+                @case ('pending') { <span class="cd-docs is-warn">{{ 'd3.lfeenPayments.systems.docsPending' | translate }}</span> }
+              }
+              <span class="lp-pill" [ngClass]="statusTone(m.status)"><i></i>{{ 'd3.lfeenPayments.merchantStatus.' + m.status | translate }}</span>
+              <i-tabler [name]="dir === 'rtl' ? 'chevron-left' : 'chevron-right'" class="icon-18 cd-chev"></i-tabler>
+            </a>
+          } @empty {
+            <p class="cd-empty">{{ merchantsLoaded ? ('d3.lfeenPayments.systems.noMerchantsYet' | translate) : '—' }}</p>
+          }
+        </div>
+        <p class="cd-foot">{{ 'd3.lfeenPayments.systems.merchantsHint' | translate }}</p>
+      </section>
+
+      <section class="cd-card">
+        <header class="cd-card-h">
+          <h2><span class="cd-ic"><i-tabler name="shield-check" class="icon-16"></i-tabler></span>{{ 'd3.lfeenPayments.clients.scopes' | translate }}</h2>
+          <span class="lp-pill" [class.is-ok]="grantedCount === scopeTotal" [class.is-warn]="grantedCount !== scopeTotal">
+            {{ 'd3.lfeenPayments.systems.scopesOf' | translate: { n: num(grantedCount), total: num(scopeTotal) } }}
+          </span>
+        </header>
+        <ul class="cd-perms">
+          @for (a of areas; track a.key) {
+            <li [class.is-off]="!areaOn(a)">
+              <b>{{ 'd3.lfeenPayments.systems.area.' + a.key | translate }}</b>
+              <span class="cd-perm-tags">
+                @for (s of areaScopes(a); track $index) {
+                  <span [class.is-off]="!s.on">{{ 'd3.lfeenPayments.systems.perm.' + s.label | translate }}</span>
+                }
+              </span>
+              <span class="cd-perm-mark">
+                <i-tabler [name]="areaOn(a) ? 'check' : 'minus'" class="icon-14"></i-tabler>
+              </span>
+            </li>
+          }
+        </ul>
+      </section>
+    </div>
+  </div>
+
+  @if (editOpen) {
+    <app-lp-client-form-dialog [client]="client" [dir]="dir" (updated)="onEdited($event)" (closed)="editOpen = false"></app-lp-client-form-dialog>
+  }
+  @if (pending?.kind === 'suspend') {
+    <app-lp-confirm-dialog titleKey="d3.lfeenPayments.clients.suspendTitle" [titleParams]="{ name: client.name }"
+      descKey="d3.lfeenPayments.clients.suspendDesc" confirmKey="d3.lfeenPayments.clients.suspend" icon="player-pause" tone="bad"
+      reason="required" [dir]="dir" [busy]="busy" [error]="error" (confirmed)="confirm($event)" (closed)="closePending()"></app-lp-confirm-dialog>
+  }
+  @if (pending?.kind === 'reactivate') {
+    <app-lp-confirm-dialog titleKey="d3.lfeenPayments.clients.reactivateTitle" [titleParams]="{ name: client.name }"
+      descKey="d3.lfeenPayments.clients.reactivateDesc" confirmKey="d3.lfeenPayments.clients.reactivate" icon="player-play" tone="ok"
+      [dir]="dir" [busy]="busy" [error]="error" (confirmed)="confirm($event)" (closed)="closePending()"></app-lp-confirm-dialog>
+  }
+  @if (pending?.kind === 'issue') {
+    <app-lp-confirm-dialog titleKey="d3.lfeenPayments.keys.issueTitle" descKey="d3.lfeenPayments.keys.issueDesc"
+      confirmKey="d3.lfeenPayments.keys.issue" icon="key" tone="warn"
+      [dir]="dir" [busy]="busy" [error]="error" (confirmed)="confirm($event)" (closed)="closePending()"></app-lp-confirm-dialog>
+  }
+  @if (pending?.kind === 'revoke') {
+    <app-lp-confirm-dialog titleKey="d3.lfeenPayments.keys.revokeTitle" [titleParams]="{ hint: $any(pending).secret.hint || '' }"
+      [descKey]="usableCount <= 1 ? 'd3.lfeenPayments.keys.revokeLastDesc' : 'd3.lfeenPayments.keys.revokeDesc'"
+      confirmKey="d3.lfeenPayments.keys.revoke" icon="ban" tone="bad"
+      [dir]="dir" [busy]="busy" [error]="error" (confirmed)="confirm($event)" (closed)="closePending()"></app-lp-confirm-dialog>
+  }
+  @if (newSecret) {
+    <app-lp-secret-once-dialog mode="rotated" [secret]="newSecret" [clientId]="client.clientId ?? null" [systemName]="client.name ?? null"
+      [dir]="dir" (closed)="closeSecret()"></app-lp-secret-once-dialog>
+  }
+}

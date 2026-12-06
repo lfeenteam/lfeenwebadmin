@@ -5,7 +5,9 @@ import { categoryOf, iconOf, isKnownType, relativeTime, routeFor, severityOf, ty
 describe('typesOf — the server filter a category tab requests (BUG-2732)', () => {
   it('sends every type grouped under the tab', () => {
     expect(typesOf('complaints').sort()).toEqual(['BookingIssueReported', 'ComplaintCreated']);
-    expect(typesOf('inquiries').sort()).toEqual(['ClientInquiryCreated', 'ContactUsRequestCreated', 'SupportTicketCreated']);
+    expect(typesOf('inquiries').sort()).toEqual([
+      'ClientInquiryCreated', 'ContactUsRequestCreated', 'SupportTicketCreated', 'SupportTicketReplied',
+    ]);
     expect(typesOf('system')).toEqual(['SystemAlert']);
   });
 
@@ -76,6 +78,37 @@ describe('notification presentation — MerchantSettlementDebt (BUG-2312)', () =
     expect(categoryOf('SomethingNew')).toBeNull();
     expect(iconOf('SomethingNew')).toBe('bell');
     expect(severityOf('SomethingNew')).toBe('neutral');
+  });
+});
+
+describe('notification presentation — support inquiries (BUG-3271)', () => {
+  it('opens a new client inquiry (ClientSupportSession) as that client ticket in the customers tab', () => {
+    const item = notification({
+      type: 'ClientInquiryCreated',
+      referenceType: 'ClientSupportSession',
+      referenceId: 'b31f54a6-f212-422b-a65a-646e5fbd09e9',
+    });
+    expect(routeFor(item)).toEqual({
+      commands: ['complaints'],
+      queryParams: { tab: 'customers', type: 'customer', openTicket: 'b31f54a6-f212-422b-a65a-646e5fbd09e9' },
+    });
+  });
+
+  it('has no destination for a ClientSupportSession without a referenceId', () => {
+    const item = notification({ type: 'ClientInquiryCreated', referenceType: 'ClientSupportSession' });
+    expect(routeFor(item)).toBeNull();
+  });
+
+  it('shows a merchant reply under Inquiries with its own icon, not the grey default bell', () => {
+    expect(isKnownType('SupportTicketReplied')).toBeTrue();
+    expect(categoryOf('SupportTicketReplied')).toBe('inquiries');
+    expect(severityOf('SupportTicketReplied')).toBe('info');
+    expect(iconOf('SupportTicketReplied')).toBe('message-reply');
+  });
+
+  it('still opens a merchant reply on its ticket page', () => {
+    const item = notification({ type: 'SupportTicketReplied', referenceType: 'SupportTicket', referenceId: 't9' });
+    expect(routeFor(item)).toEqual({ commands: ['complaints', 't9'] });
   });
 });
 

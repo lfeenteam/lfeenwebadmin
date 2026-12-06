@@ -4,6 +4,7 @@ export type AdminNotificationType =
   | 'UnitReviewRequested'
   | 'MerchantRegistrationRequested'
   | 'SupportTicketCreated'
+  | 'SupportTicketReplied'
   | 'ClientInquiryCreated'
   | 'ContactUsRequestCreated'
   | 'SubscriptionOrderCreated'

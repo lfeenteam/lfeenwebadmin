@@ -51,7 +51,23 @@
   min-width: 0;
 }
 
-.d3-header-start { flex: 1; }
+.d3-header-start {
+  flex: 1;
+
+  // The search field shrinks before the title and date do (TAS-2999).
+  @media (min-width: 992px) { min-width: 240px; }
+}
+
+// Laptops: the account trigger collapses to its avatar (same as the page header), leaving
+// room for the title and the search field.
+@media (max-width: 1440px) {
+  app-d3-header-actions ::ng-deep .d3-user-profile {
+    padding-inline-end: 4px;
+
+    .d3-user-info,
+    .d3-user-chevron { display: none; }
+  }
+}
 
 .d3-header-end {
   flex-shrink: 0;

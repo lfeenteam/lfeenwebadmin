@@ -73,6 +73,32 @@ describe('CardsTopComponent (permission-aware cards)', () => {
     expect(fixture.componentInstance.platformCards().map((k) => k.id)).toEqual(['completedBookings']);
   });
 
+  it('a null value shows an em dash without currency or trend chip, and keeps the previous period (BUG-3245)', () => {
+    const s = {
+      ...SUMMARY,
+      platform: { ...SUMMARY.platform!, averageBookingValue: { value: null, previousValue: 660, changePercentage: null } },
+    } as DashboardSummary;
+    const fixture = setup(['averageBookingValue'], 'platform', s);
+    const card = fixture.componentInstance.platformCards()[0];
+    expect(card.trend).toBeUndefined();
+    const el = (fixture.nativeElement as HTMLElement).querySelector('.d3-kpi')!;
+    expect(el.textContent).toContain('—');
+    expect(el.querySelector('img')).toBeNull();
+    expect(el.textContent).toContain('660');
+  });
+
+  it('a rate with no previous period shows no trend chip, never "0.0 pts" (BUG-3245)', () => {
+    const s = {
+      ...SUMMARY,
+      platform: { ...SUMMARY.platform!, cancellationRate: { value: 61, previousValue: null, changePercentagePoints: null } },
+    } as DashboardSummary;
+    const fixture = setup(['cancellationRate'], 'platform', s);
+    expect(fixture.componentInstance.platformCards()[0].trend).toBeUndefined();
+    const el = (fixture.nativeElement as HTMLElement).querySelector('.d3-kpi')!;
+    expect(el.textContent).not.toContain('d3.cards.points');
+    expect(el.textContent).not.toContain('d3.cards.previousPeriod');
+  });
+
   it('a withheld app group builds no tiles at all', () => {
     const fixture = setup(['activeHosts', 'registeredGuests'], 'apps', { ...SUMMARY, merchantApp: null } as DashboardSummary);
     const hosts = fixture.componentInstance.appPanels().find((p) => p.key === 'hosts')!;

@@ -51,6 +51,9 @@ export const PAGE_ACCESS = {
   // TAS-2944: the module's only permission is Monitoring.View. The sidebar item is also
   // withheld while Monitoring:Enabled is off — the page then shows "monitoring is off".
   monitoring:       { sidebarKeys: ['monitoring'], permissionPrefixes: ['monitoring'] },
+  // TAS-3055: LfeenPayments.View opens the screens; Merchants.Manage / Clients.Manage / Operations
+  // show their buttons. The backend withholds the sidebar item while LfeenPayments:Enabled is off.
+  lfeenPayments:    { sidebarKeys: ['lfeen-payments'], permissionPrefixes: ['lfeenpayments'] },
   // TAS-2929: FeatureSwitches.View opens the page; FeatureSwitches.Manage shows lock / unlock.
   featureSwitches:  { sidebarKeys: ['feature-switches'], permissionPrefixes: ['featureswitches'] },
   accounts:         { sidebarKeys: ['accounts'], permissionPrefixes: ['accounts'] },

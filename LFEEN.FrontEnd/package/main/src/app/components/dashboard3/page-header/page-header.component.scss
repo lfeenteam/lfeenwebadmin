@@ -49,6 +49,10 @@
     gap: 16px;
     min-width: 0;
     flex: 1 1 auto;
+
+    // Wide screens: the search field shrinks before the page name does — the back button
+    // plus a readable title always keep this much (TAS-2999).
+    @media (min-width: 993px) { min-width: 200px; }
   }
 
   .d3-page-back-btn {
@@ -385,15 +389,16 @@
 .d3-page-header {
   app-d3-header-actions { flex-shrink: 0; }
 
-  // Laptops / tablets: the date pill is the first thing to step aside so the page
-  // name and its crumbs keep their room (the date is not needed to use the page).
-  @media (max-width: 1280px) {
+  // Since the header search (TAS-2999) the bar holds title + search + badges + account:
+  // on laptops the date pill steps aside first, so the page name keeps its room (the date
+  // is not needed to use the page).
+  @media (max-width: 1600px) {
     .d3-page-date-badge { display: none; }
   }
 
-  // Tablets: the account trigger collapses to its avatar (the menu still shows the
-  // name and role), as it already does on phones.
-  @media (max-width: 1100px) {
+  // Then the account trigger collapses to its avatar (the menu still shows the name and
+  // role), as it already does on phones.
+  @media (max-width: 1440px) {
     app-d3-header-actions ::ng-deep .d3-user-profile {
       padding-inline-end: 4px;
 

@@ -1,6 +1,7 @@
 import { AdminSearchItem } from '../interfaces/admin-search.model';
 import { searchDestination } from './admin-search-destination';
-import { highlightParts, normalizeSearchText, toLatinDigits } from './search-text.util';
+import { cleanSearchQuery, highlightParts, normalizeSearchText, toLatinDigits } from './search-text.util';
+import { displayMeta, displayStatus } from './admin-search-display';
 
 const item = (ids: AdminSearchItem['ids'], kind?: string): AdminSearchItem => ({ title: 't', ids, kind });
 
@@ -75,5 +76,36 @@ describe('highlightParts', () => {
 
   it('leaves the text whole when nothing matches', () => {
     expect(highlightParts('سارة', 'xyz')).toEqual([{ text: 'سارة', hit: false }]);
+  });
+});
+
+describe('cleanSearchQuery (TAS-2999)', () => {
+  it('drops what the database would match everything with: emoji, RLM / ZWJ, tatweel', () => {
+    expect(cleanSearchQuery('😀')).toBe('');
+    expect(cleanSearchQuery('🙂🙂')).toBe('');
+    expect(cleanSearchQuery('\u200F\u200F')).toBe('');
+    expect(cleanSearchQuery('ـ')).toBe('');
+    expect(cleanSearchQuery('👍🏽')).toBe('');
+  });
+
+  it('keeps the searchable text around them, with Latin digits', () => {
+    expect(cleanSearchQuery('\u200Fأحمد علي\u200F')).toBe('أحمد علي');
+    expect(cleanSearchQuery(' ٠٥٠١٢٣  ')).toBe('050123');
+    expect(cleanSearchQuery('BK-100 😀')).toBe('BK-100');
+  });
+});
+
+describe('result display helpers', () => {
+  it('hides a status the subtitle already shows', () => {
+    expect(displayStatus({ status: 'مكتمل', subtitle: 'تسوية · مكتمل' })).toBeNull();
+    expect(displayStatus({ status: 'مؤكد', subtitle: 'جناح' })).toBe('مؤكد');
+    expect(displayStatus({ status: '  ', subtitle: 'x' })).toBeNull();
+  });
+
+  it('formats an ISO date and leaves other text alone', () => {
+    expect(displayMeta('2026-12-02', 'en')).toBe('December 2, 2026');
+    expect(displayMeta('2026-12-02T00:00:00', 'en')).toContain('2026');
+    expect(displayMeta('800 ر.س', 'ar')).toBe('800 ر.س');
+    expect(displayMeta(null, 'ar')).toBeNull();
   });
 });

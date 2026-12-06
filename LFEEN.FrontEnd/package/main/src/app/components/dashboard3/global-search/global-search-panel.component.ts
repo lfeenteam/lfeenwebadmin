@@ -27,7 +27,8 @@ import {
   isSubscriptionRequest,
   searchDestination,
 } from 'src/app/pages/dashboards/dashboard3/utils/admin-search-destination';
-import { TextPart, highlightParts, normalizeSearchText, toLatinDigits } from 'src/app/pages/dashboards/dashboard3/utils/search-text.util';
+import { TextPart, cleanSearchQuery, highlightParts, normalizeSearchText } from 'src/app/pages/dashboards/dashboard3/utils/search-text.util';
+import { displayMeta, displayStatus } from 'src/app/pages/dashboards/dashboard3/utils/admin-search-display';
 import { formatLocalizedNumber } from 'src/app/utils/pagination.util';
 
 /** Fewer characters than this don't reach the server (pages still match from one). */
@@ -152,7 +153,7 @@ export class GlobalSearchPanelComponent implements AfterViewInit {
   private readonly retry$ = new Subject<void>();
 
   /** The query as sent: trimmed, Arabic digits as Latin. */
-  readonly trimmed = computed(() => toLatinDigits(this.query()).trim());
+  readonly trimmed = computed(() => cleanSearchQuery(this.query()));
 
   constructor() {
     combineLatest([
@@ -384,13 +385,16 @@ export class GlobalSearchPanelComponent implements AfterViewInit {
   /** The server answer for what's in the box has arrived (not a stale or pending one). */
   readonly settled = computed(() => {
     const s = this.state();
-    return s.q === this.trimmed() && (s.status === 'ready' || s.status === 'error');
+    if (s.q !== this.trimmed()) return false;
+    // Typed only emoji / invisible marks: nothing searchable, so nothing to wait for.
+    return s.status === 'ready' || s.status === 'error' || (this.hasQuery() && !this.trimmed());
   });
 
   readonly showError = computed(() => this.settled() && this.state().status === 'error');
 
   /** Nothing matched, neither a page nor anything on the server. */
-  readonly noResults = computed(() => this.settled() && this.state().status === 'ready' && !this.groups().length);
+  readonly noResults = computed(() =>
+    this.settled() && (this.state().status === 'ready' || !this.trimmed()) && !this.groups().length);
 
   readonly tooShort = computed(() => {
     const len = this.trimmed().length;
@@ -426,8 +430,8 @@ export class GlobalSearchPanelComponent implements AfterViewInit {
       titleParts: highlightParts(title, q),
       subtitle: item.subtitle?.trim() || null,
       tagKey: this.tagKey(type, item),
-      status: item.status?.trim() || null,
-      meta: item.meta?.trim() || null,
+      status: displayStatus(item),
+      meta: displayMeta(item.meta, this.lang()),
       icon: SEARCH_TYPE_ICONS[type],
       href: this.hrefOf(destination),
       open: () => this.openDestination(destination),

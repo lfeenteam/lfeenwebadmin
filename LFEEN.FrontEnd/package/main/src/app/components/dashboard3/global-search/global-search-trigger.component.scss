@@ -3,7 +3,10 @@
 :host {
   display: block;
   flex: 0 1 460px;
-  min-width: 240px;
+  min-width: 200px;
+
+  // Laptops: a narrower field, so the page name next to it isn't squeezed.
+  @media (max-width: 1600px) { flex-basis: 360px; }
 
   @media (max-width: 991px) { flex: 0 0 auto; min-width: 0; }
 }

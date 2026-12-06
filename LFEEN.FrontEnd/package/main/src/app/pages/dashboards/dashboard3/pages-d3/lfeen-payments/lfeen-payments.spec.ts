@@ -1,0 +1,258 @@
+import { TestBed } from '@angular/core/testing';
+import { HttpErrorResponse, provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { LfeenPaymentsService } from '../../services/lfeen-payments.service';
+import {
+  PayMerchant, isIsoDate, isModuleOff, lfeenAbilities, looksLikeMerchant, lpErrorKey, merchantDocTiles, merchantDocsSummary,
+  merchantJourney, merchantMatches, merchantName, requiredDocTypes,
+  requirementDocType, riyadhToday, riyalsToHalalas, halalasToRiyals, secretState, shiftIsoDate, unwrapData, unwrapList,
+} from './lfeen-payments.model';
+
+const httpError = (status: number, errorCode?: string) =>
+  new HttpErrorResponse({ status, error: errorCode ? { success: false, errorCode, message: 'English text' } : null });
+
+const merchant = (over: Partial<PayMerchant> = {}): PayMerchant => ({
+  id: '9d1e', status: 'pending_review', displayNameAr: 'متجر اختبار لفين', displayNameEn: 'Lfeen QA Store',
+  legalName: 'متجر اختبار لفين', crNumber: '1010123456', reference: 'lfeen-qa-store', publicId: 'mer_3wlBQr56', ...over,
+});
+
+describe('Lfeen Payments model (TAS-3055)', () => {
+  it('turns riyals typed by the admin into halalas, and refuses anything that is not a positive amount', () => {
+    expect(riyalsToHalalas('50000')).toBe(5000000);
+    expect(riyalsToHalalas('97.12')).toBe(9712);
+    expect(riyalsToHalalas('0.1')).toBe(10);
+    expect(riyalsToHalalas('1,250.5')).toBe(125050);
+    expect(riyalsToHalalas('٥٠٠٠٠')).toBe(5000000);       // Arabic-Indic digits
+    expect(riyalsToHalalas('١٢٫٥')).toBe(1250);           // Arabic decimal separator
+    expect(riyalsToHalalas('0')).toBeNull();
+    expect(riyalsToHalalas('-5')).toBeNull();
+    expect(riyalsToHalalas('1.234')).toBeNull();          // halalas have two decimals at most
+    expect(riyalsToHalalas('abc')).toBeNull();
+    expect(riyalsToHalalas('')).toBeNull();
+    expect(halalasToRiyals(5000000)).toBe(50000);
+    expect(halalasToRiyals(null)).toBeNull();
+  });
+
+  it('keys every message on errorCode, never on the English server text', () => {
+    expect(lpErrorKey(httpError(409, 'PAY_MERCHANT_DOCUMENTS_NOT_ACCEPTED'))).toBe('d3.lfeenPayments.errors.documentsNotAccepted');
+    expect(lpErrorKey(httpError(404, 'PAY_MERCHANT_NOT_FOUND'))).toBe('d3.lfeenPayments.errors.merchantNotFound');
+    expect(lpErrorKey(httpError(400, 'PAY_CLIENT_INVALID'), 'client')).toBe('d3.lfeenPayments.errors.clientInvalid');
+    expect(lpErrorKey(httpError(400, 'LFEEN_PAYMENTS_DATE_INVALID'), 'recon')).toBe('d3.lfeenPayments.errors.dateInvalid');
+    expect(lpErrorKey(httpError(403))).toBe('d3.lfeenPayments.errors.forbidden');
+    expect(lpErrorKey(httpError(500))).toBeNull();
+  });
+
+  it('reads a missing document as "document not available" even though the API sends PAY_MERCHANT_NOT_FOUND', () => {
+    expect(lpErrorKey(httpError(404, 'PAY_MERCHANT_NOT_FOUND'), 'document')).toBe('d3.lfeenPayments.errors.documentNotFound');
+    expect(lpErrorKey(httpError(404, 'PAY_DOCUMENT_NOT_FOUND'), 'document')).toBe('d3.lfeenPayments.errors.documentNotFound');
+  });
+
+  it('tells a closed module (bare 404) from a missing record (404 with our code)', () => {
+    expect(isModuleOff(httpError(404))).toBeTrue();
+    expect(isModuleOff(httpError(404, 'NOT_FOUND'))).toBeTrue();
+    expect(isModuleOff(httpError(404, 'PAY_MERCHANT_NOT_FOUND'))).toBeFalse();
+    expect(isModuleOff(httpError(500))).toBeFalse();
+    expect(lpErrorKey(httpError(404))).toBe('d3.lfeenPayments.errors.moduleOff');
+  });
+
+  it('opens each button by its exact permission only', () => {
+    expect(lfeenAbilities(['LfeenPayments.View'])).toEqual({ manageMerchants: false, manageClients: false, operations: false });
+    expect(lfeenAbilities(['LfeenPayments.View', 'LfeenPayments.Merchants.Manage']).manageMerchants).toBeTrue();
+    expect(lfeenAbilities(['lfeenpayments.clients.manage']).manageClients).toBeTrue();
+    expect(lfeenAbilities(['LfeenPayments.Operations']).operations).toBeTrue();
+    expect(lfeenAbilities(['Accounts.Manage']).manageMerchants).toBeFalse();
+  });
+
+  it('searches merchants by name, commercial registration, reference and public id', () => {
+    const m = merchant();
+    expect(merchantMatches(m, 'اختبار')).toBeTrue();
+    expect(merchantMatches(m, 'qa store')).toBeTrue();
+    expect(merchantMatches(m, '1010123')).toBeTrue();
+    expect(merchantMatches(m, 'LFEEN-QA')).toBeTrue();
+    expect(merchantMatches(m, 'mer_3w')).toBeTrue();
+    expect(merchantMatches(m, 'غير موجود')).toBeFalse();
+    expect(merchantMatches(m, '  ')).toBeTrue();
+  });
+
+  it('shows the merchant name in the admin language with the other one as fallback', () => {
+    expect(merchantName(merchant(), 'ar')).toBe('متجر اختبار لفين');
+    expect(merchantName(merchant(), 'en')).toBe('Lfeen QA Store');
+    expect(merchantName(merchant({ displayNameEn: null }), 'en')).toBe('متجر اختبار لفين');
+    expect(merchantName(merchant({ displayNameAr: '', displayNameEn: '', legalName: 'Legal' }), 'ar')).toBe('Legal');
+  });
+
+  it('reads requirements as document types', () => {
+    expect(requirementDocType('document.iban_letter')).toBe('iban_letter');
+    expect(requirementDocType('other')).toBe('other');
+  });
+
+  it('sorts keys into active / expiring / expired / revoked', () => {
+    const now = Date.parse('2026-12-06T12:00:00Z');
+    expect(secretState({ id: '1', usable: true }, now)).toBe('active');
+    expect(secretState({ id: '2', expiresAtUtc: '2026-12-07T10:00:00Z', usable: true }, now)).toBe('expiring');
+    expect(secretState({ id: '3', expiresAtUtc: '2026-12-05T10:00:00Z' }, now)).toBe('expired');
+    expect(secretState({ id: '4', revokedAtUtc: '2026-12-06T09:00:00Z', usable: false }, now)).toBe('revoked');
+    expect(secretState({ id: '5', usable: false }, now)).toBe('expired');
+  });
+
+  it('works with Riyadh days for the reconciliation', () => {
+    expect(riyadhToday(new Date('2026-12-06T20:59:00Z'))).toBe('2026-12-06');
+    expect(riyadhToday(new Date('2026-12-06T21:00:00Z'))).toBe('2026-12-07'); // midnight in Riyadh
+    expect(shiftIsoDate('2026-12-01', -1)).toBe('2026-11-30');
+    expect(shiftIsoDate('2026-12-31', 1)).toBe('2027-01-01');
+    expect(isIsoDate('2026-12-03')).toBeTrue();
+    expect(isIsoDate('2026-02-30')).toBeFalse();
+    expect(isIsoDate('03/12/2026')).toBeFalse();
+  });
+
+  it('sums up documents for the list the way the real test merchants read', () => {
+    // «متجر اختبار لفين»: active, nothing uploaded, both documents still missing → activated despite missing.
+    const qa = merchantDocsSummary(merchant({
+      status: 'active', documents: [],
+      requirements: ['document.commercial_registration', 'document.iban_letter'],
+      missingAcceptedDocuments: ['commercial_registration', 'iban_letter'],
+    }));
+    expect(qa.kind).toBe('forced');
+    expect(qa.missing).toEqual(['commercial_registration', 'iban_letter']);
+    expect(qa.segments).toEqual(['missing', 'missing']);
+
+    // «مطعم الديرة»: three accepted documents, nothing missing → complete.
+    const deira = merchantDocsSummary(merchant({
+      status: 'active', requirements: [], missingAcceptedDocuments: [],
+      documents: ['commercial_registration', 'iban_letter', 'vat_certificate'].map((type, i) => ({ id: String(i), type, status: 'accepted' })),
+    }));
+    expect(deira.kind).toBe('complete');
+    expect(deira.segments).toEqual(['ok', 'ok', 'ok']);
+  });
+
+  it('tells pending merchants apart: to upload, rejected, ready for review', () => {
+    const doc = (status: string) => ({ id: status, type: 'iban_letter', status });
+    expect(merchantDocsSummary(merchant({ requirements: ['document.iban_letter'], missingAcceptedDocuments: ['commercial_registration', 'iban_letter'],
+      documents: [doc('pending_review')] })).kind).toBe('toUpload');
+    expect(merchantDocsSummary(merchant({ requirements: [], missingAcceptedDocuments: ['iban_letter'],
+      documents: [doc('accepted'), doc('rejected')] })).kind).toBe('rejected');
+    const ready = merchantDocsSummary(merchant({ requirements: [], missingAcceptedDocuments: ['iban_letter'],
+      documents: [doc('accepted'), doc('pending_review')] }));
+    expect(ready.kind).toBe('ready');
+    expect(ready.segments).toEqual(['ok', 'review']);
+    expect(merchantDocsSummary(merchant()).kind).toBe('unknown');
+  });
+
+  it('builds the merchant page tiles and journey for «متجر اختبار لفين» (active, nothing uploaded)', () => {
+    const qa = merchant({
+      status: 'active', vatNumber: null, documents: [],
+      requirements: ['document.commercial_registration', 'document.iban_letter'],
+      missingAcceptedDocuments: ['commercial_registration', 'iban_letter'],
+    });
+    expect(requiredDocTypes(qa)).toEqual(['commercial_registration', 'iban_letter']);
+    expect(merchantDocTiles(qa).map(t => `${t.type}:${t.state}`))
+      .toEqual(['commercial_registration:missing', 'iban_letter:missing', 'vat_certificate:notRequired']);
+    const j = merchantJourney(qa);
+    expect(j.upload).toEqual({ state: 'current', uploaded: 0, total: 2 });
+    expect(j.review.state).toBe('todo');
+    expect(j.activation).toEqual({ state: 'warn', kind: 'forced' });
+  });
+
+  it('builds a complete journey for «مطعم الواحة» (VAT number, three accepted PDFs)', () => {
+    const waha = merchant({
+      status: 'active', vatNumber: '311223344500003', requirements: [], missingAcceptedDocuments: [],
+      documents: ['vat_certificate', 'commercial_registration', 'iban_letter']
+        .map((type, i) => ({ id: String(i), type, status: 'accepted', contentType: 'application/pdf', createdAtUtc: `2026-12-05T13:55:3${i}Z` })),
+    });
+    expect(merchantDocTiles(waha).map(t => t.state)).toEqual(['accepted', 'accepted', 'accepted']);
+    const j = merchantJourney(waha);
+    expect(j.upload.state).toBe('done');
+    expect(j.review).toEqual({ state: 'done', accepted: 3, total: 3, rejected: 0 });
+    expect(j.activation).toEqual({ state: 'done', kind: 'active' });
+  });
+
+  it('shows the newest upload of a type, a rejection, and "ready to activate"', () => {
+    const doc = (id: string, status: string, at: string) => ({ id, type: 'iban_letter', status, createdAtUtc: at });
+    const m = merchant({
+      status: 'pending_review', requirements: ['document.iban_letter'], missingAcceptedDocuments: ['iban_letter'],
+      documents: [doc('old', 'accepted', '2026-12-01T00:00:00Z'), doc('new', 'rejected', '2026-12-04T00:00:00Z'),
+        { id: 'cr', type: 'commercial_registration', status: 'accepted', createdAtUtc: '2026-12-01T00:00:00Z' }],
+    });
+    const iban = merchantDocTiles(m).find(t => t.type === 'iban_letter')!;
+    expect(iban.doc?.id).toBe('new');
+    expect(iban.state).toBe('rejected');
+    expect(merchantJourney(m).review.state).toBe('bad');
+
+    const ready = merchant({ status: 'pending_review', requirements: [], missingAcceptedDocuments: [],
+      documents: [{ id: 'a', type: 'commercial_registration', status: 'accepted' }, { id: 'b', type: 'iban_letter', status: 'accepted' }] });
+    expect(merchantJourney(ready).activation).toEqual({ state: 'current', kind: 'ready' });
+  });
+
+  it('unwraps the relayed body whether it comes as { success, data } or as the payload', () => {
+    expect(unwrapList([{ id: 'a' }])).toEqual([{ id: 'a' }]);
+    expect(unwrapList({ success: true, data: [{ id: 'a' }] })).toEqual([{ id: 'a' }]);
+    expect(unwrapList({ success: true, data: { items: [{ id: 'a' }] } })).toEqual([{ id: 'a' }]);
+    expect(unwrapData({ success: true, data: { id: 'x', status: 'active' } })).toEqual({ id: 'x', status: 'active' });
+    expect(unwrapData({ id: 'x', status: 'active' })).toEqual({ id: 'x', status: 'active' });
+    expect(looksLikeMerchant({ id: 'x', status: 'active' })).toBeTrue();
+    expect(looksLikeMerchant(null)).toBeFalse();
+  });
+});
+
+describe('LfeenPaymentsService (TAS-3055)', () => {
+  let service: LfeenPaymentsService;
+  let http: HttpTestingController;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
+    service = TestBed.inject(LfeenPaymentsService);
+    http = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => http.verify());
+
+  it('filters merchants by the exact status value the API knows', () => {
+    service.merchants('pending_review').subscribe();
+    const req = http.expectOne(r => r.url.endsWith('/api/admin/lfeen-payments/merchants'));
+    expect(req.request.params.get('status')).toBe('pending_review');
+    req.flush({ success: true, data: [] });
+  });
+
+  it('sends force only when asked, with the reason', () => {
+    service.setMerchantStatus('m1', { status: 'active', reason: null, force: true }).subscribe();
+    const req = http.expectOne(r => r.url.endsWith('/merchants/m1/status'));
+    expect(req.request.method).toBe('PUT');
+    expect(req.request.body).toEqual({ status: 'active', reason: null, force: true });
+    req.flush({ success: true, data: null });
+  });
+
+  it('sends a rejection with its reason and an acceptance without one', () => {
+    service.reviewDocument('d1', false, '  الصورة غير واضحة ').subscribe();
+    const rej = http.expectOne(r => r.url.endsWith('/documents/d1/review'));
+    expect(rej.request.body).toEqual({ accept: false, reason: 'الصورة غير واضحة' });
+    rej.flush({ success: true, data: { id: 'm1', status: 'pending_review' } });
+
+    service.reviewDocument('d2', true).subscribe();
+    const acc = http.expectOne(r => r.url.endsWith('/documents/d2/review'));
+    expect(acc.request.body).toEqual({ accept: true });
+    acc.flush({ success: true, data: { id: 'm1', status: 'pending_review' } });
+  });
+
+  it('fetches a document file as a blob (with the token), not as a plain link', () => {
+    service.documentFile('d1').subscribe();
+    const req = http.expectOne(r => r.url.endsWith('/documents/d1/file'));
+    expect(req.request.responseType).toBe('blob');
+    req.flush(new Blob(['%PDF'], { type: 'application/pdf' }));
+  });
+
+  it('hands the one-time secret straight to the caller', () => {
+    let secret = '';
+    service.createClient({ name: 'سبيل', scopes: ['payments.write'] }).subscribe(r => (secret = r.secret));
+    const req = http.expectOne(r => r.url.endsWith('/api/admin/lfeen-payments/clients'));
+    expect(req.request.method).toBe('POST');
+    req.flush({ success: true, data: { client: { id: 'c1', status: 'Active', allowedScopes: [] }, secretId: 's1', secret: 'sk_test_abc' } });
+    expect(secret).toBe('sk_test_abc');
+  });
+
+  it('asks the reconciliation for a Riyadh day', () => {
+    service.reconciliation('2026-12-03').subscribe();
+    const req = http.expectOne(r => r.url.endsWith('/reconciliation'));
+    expect(req.request.params.get('date')).toBe('2026-12-03');
+    req.flush({ success: true, data: { date: '2026-12-03', healthy: true } });
+  });
+});

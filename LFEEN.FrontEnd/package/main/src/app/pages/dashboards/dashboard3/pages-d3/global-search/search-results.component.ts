@@ -18,7 +18,8 @@ import {
   isSubscriptionRequest,
   searchDestination,
 } from '../../utils/admin-search-destination';
-import { TextPart, highlightParts, toLatinDigits } from '../../utils/search-text.util';
+import { TextPart, cleanSearchQuery, highlightParts } from '../../utils/search-text.util';
+import { displayMeta, displayStatus } from '../../utils/admin-search-display';
 
 const MIN_QUERY_LENGTH = 2;
 
@@ -85,16 +86,17 @@ export class SearchResultsComponent {
 
   constructor() {
     this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(p => {
-      const q = (p.get('q') ?? '').trim();
+      // Cleaned here too: a link (or a pasted URL) may carry an RLM or an emoji.
+      const q = cleanSearchQuery(p.get('q'));
       const type = p.get('type') as AdminSearchType | null;
       this.q.set(q);
       this.type.set(type && (ADMIN_SEARCH_TYPES as readonly string[]).includes(type) ? type : null);
-      if (toLatinDigits(this.text()).trim() !== q) this.text.set(q);
+      if (cleanSearchQuery(this.text()) !== q) this.text.set(q);
     });
 
     // Typing in the page's field updates ?q= (and goes back to "All").
     toObservable(this.text)
-      .pipe(map(t => toLatinDigits(t).trim()), debounceTime(300), distinctUntilChanged(), takeUntilDestroyed(this.destroyRef))
+      .pipe(map(t => cleanSearchQuery(t)), debounceTime(300), distinctUntilChanged(), takeUntilDestroyed(this.destroyRef))
       .subscribe(q => {
         if (q === this.q()) return;
         this.router.navigate([], { relativeTo: this.route, queryParams: { q: q || null, type: null }, replaceUrl: true });
@@ -179,8 +181,8 @@ export class SearchResultsComponent {
         : type === 'discountCodes'
           ? (isSubscriptionRequest(item) ? 'd3.globalSearch.kinds.request' : 'd3.globalSearch.kinds.code')
           : null,
-      status: item.status?.trim() || null,
-      meta: item.meta?.trim() || null,
+      status: displayStatus(item),
+      meta: displayMeta(item.meta, this.lang()),
       icon: SEARCH_TYPE_ICONS[type],
       commands: ['/', this.lang(), 'd3', ...destination.commands],
       queryParams: destination.queryParams,

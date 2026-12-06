@@ -1,13 +1,15 @@
+// Any field may be null: no value in the period (e.g. no completed bookings → no average),
+// or no previous period to compare with (BUG-3245). null is never shown as zero.
 export interface MetricComparison {
-  value: number;
-  previousValue: number;
+  value: number | null;
+  previousValue: number | null;
   changePercentage: number | null;
 }
 
 export interface RateComparison {
-  value: number;
-  previousValue: number;
-  changePercentagePoints: number;
+  value: number | null;
+  previousValue: number | null;
+  changePercentagePoints: number | null;
 }
 
 export interface UnavailableMetric {

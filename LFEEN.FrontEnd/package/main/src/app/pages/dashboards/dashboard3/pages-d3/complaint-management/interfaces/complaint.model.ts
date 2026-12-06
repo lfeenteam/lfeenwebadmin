@@ -446,7 +446,7 @@ const KNOWN_TICKET_SUBJECTS: { labelKey: string; aliases: string[] }[] = [
   { labelKey: 'd3.complaints.subjects.payment',    aliases: ['payment', 'payments', 'الدفع', 'المدفوعات'] },
   { labelKey: 'd3.complaints.subjects.refund',     aliases: ['refund', 'refunds', 'الاسترداد', 'الاسترجاع', 'استرداد', 'استرجاع'] },
   { labelKey: 'd3.complaints.subjects.booking',    aliases: ['booking', 'bookings', 'الحجوزات', 'الحجز', 'حجز'] },
-  { labelKey: 'd3.complaints.subjects.generalFaq', aliases: ['generalfaq', 'faq', 'الأسئلة الشائعة', 'الاسئلة الشائعة'] },
+  { labelKey: 'd3.complaints.subjects.generalFaq', aliases: ['generalfaq', 'faq', 'الأسئلة الشائعة', 'الاسئلة الشائعة', 'أسئلة شائعة', 'اسئلة شائعة'] },
   { labelKey: 'd3.complaints.subjects.complaint',  aliases: ['complaint', 'complaints', 'شكوى', 'الشكاوى'] },
   { labelKey: 'd3.complaints.subjects.general',    aliases: ['general', 'عام'] },
   { labelKey: 'd3.complaints.subjects.technical',  aliases: ['technical', 'تقني', 'الدعم الفني'] },
@@ -507,6 +507,8 @@ export interface TicketsOverviewItem {
   userName: string | null;
   accountName?: string | null;
   subject: string;
+  /** English label of a known topic (null for free text) — BUG-2525. */
+  subjectEn?: string | null;
   repliedAtUtc: string | null;
   createdAt: string;
   /** Real final status (e.g. Resolved, ClosedByClient, ClosedByAdmin). */

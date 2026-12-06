@@ -67,7 +67,7 @@
     } @else if (noResults()) {
       <div class="gs-state" role="status">
         <span class="gs-state-icon" aria-hidden="true"><i-tabler name="search-off"></i-tabler></span>
-        <p class="gs-state-title">{{ 'd3.globalSearch.noResults' | translate: { q: state().q } }}</p>
+        <p class="gs-state-title">{{ 'd3.globalSearch.noResults' | translate: { q: query().trim() } }}</p>
         <p class="gs-state-desc">{{ 'd3.globalSearch.noResultsDesc' | translate }}</p>
       </div>
     } @else if (tooShort() && !groups().length) {

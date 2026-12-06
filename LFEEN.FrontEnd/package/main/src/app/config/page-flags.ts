@@ -26,6 +26,7 @@ export const PAGE_FLAGS: Record<string, boolean> = {
   'service-faq': true,              // "Service app" tab on the FAQ page, wired to /api/service/faqs (BUG-2453) — needs its migration on the server
   'merchant-sanctions': true,       // TAS-2552: "Merchant actions" log, wired to /api/sanctions
   clients: true,                    // TAS-2552 phase 2: clients list, details and client actions, wired to /api/clients
+  'lfeen-payments': true,           // TAS-3055: wired to /api/admin/lfeen-payments (contract v1: merchants, systems, return domains, reconciliation)
 };
 
 export type PageFlagKey = keyof typeof PAGE_FLAGS;

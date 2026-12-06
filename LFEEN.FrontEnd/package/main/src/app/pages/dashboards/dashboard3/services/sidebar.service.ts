@@ -214,7 +214,8 @@ export class SidebarService {
       'connectivity-partners': 'plug-connected',
       'search-demand':    'map-search',
       'monitoring':       'activity-heartbeat',
-      'feature-switches': 'toggle-right'
+      'feature-switches': 'toggle-right',
+      'lfeen-payments':   'building-bank'
     };
 
     const exactRouteMap: { [key: string]: string } = {
@@ -294,7 +295,8 @@ export class SidebarService {
       'connectivity-partners': 'd3.sidebar.connectivityPartners',
       'search-demand':   'd3.sidebar.searchDemand',
       'monitoring':      'd3.sidebar.monitoring',
-      'feature-switches': 'd3.sidebar.featureSwitches'
+      'feature-switches': 'd3.sidebar.featureSwitches',
+      'lfeen-payments':   'd3.sidebar.lfeenPayments'
     };
 
     // The payload's titles for these arrive mis-cased ("Esim", "Client Faq"), so the
@@ -313,6 +315,15 @@ export class SidebarService {
       { translationKey: 'd3.sidebar.subscriptionRequests', icon: 'file-invoice', link: '/d3/subscriptions/requests' },
       { translationKey: 'd3.sidebar.discountCodes', icon: 'discount', link: '/d3/subscriptions/discount-codes' },
       { translationKey: 'd3.sidebar.subscriptionLog', icon: 'history', link: '/d3/subscriptions/log' },
+    ];
+
+    // TAS-3055: the payload sends Lfeen Payments as one entry (only while LfeenPayments:Enabled
+    // is on); its four screens are a frontend group. Payments / refunds / events join with TAS-3053.
+    const lfeenPaymentsChildren = (): NavItem[] => [
+      { translationKey: 'd3.lfeenPayments.nav.merchants', icon: 'building-store', link: '/d3/lfeen-payments/merchants' },
+      { translationKey: 'd3.lfeenPayments.nav.clients', icon: 'plug-connected', link: '/d3/lfeen-payments/clients' },
+      { translationKey: 'd3.lfeenPayments.nav.returnDomains', icon: 'world-www', link: '/d3/lfeen-payments/return-domains' },
+      { translationKey: 'd3.lfeenPayments.nav.reconciliation', icon: 'scale', link: '/d3/lfeen-payments/reconciliation' },
     ];
 
     // Driven by page-flags.ts: a page with its flag set to false is hidden from
@@ -336,6 +347,19 @@ export class SidebarService {
             icon: iconMap[item.key],
             link: null,
             children: subscriptionChildren(),
+            group: item.group ?? null
+          };
+        }
+
+        if (item.key === 'lfeen-payments') {
+          return {
+            id: item.id,
+            key: item.key,
+            title: titleFor(item),
+            translationKey: fallbackTranslationMap[item.key],
+            icon: iconMap[item.key],
+            link: null,
+            children: lfeenPaymentsChildren(),
             group: item.group ?? null
           };
         }

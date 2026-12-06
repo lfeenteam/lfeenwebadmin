@@ -220,4 +220,23 @@ describe('GlobalSearchPanelComponent (TAS-2999)', () => {
     expect(navigate).toHaveBeenCalledWith(['/', 'ar', 'd3', 'search'], { queryParams: { q: 'احمد' } });
     tick(1);
   }));
+
+  it('lets letters and digits be typed in the full-screen field (BUG #2279)', fakeAsync(() => {
+    create();
+    const input = fixture.nativeElement.querySelector('input.gs-input') as HTMLInputElement;
+    for (const key of ['a', 'Z', '5', 'ن']) {
+      const e = new KeyboardEvent('keydown', { key, cancelable: true, bubbles: true });
+      input.dispatchEvent(e);
+      expect(e.defaultPrevented).withContext(key).toBeFalse();
+    }
+  }));
+
+  it('sends nothing for a query of emoji / invisible marks, and says there are no results', fakeAsync(() => {
+    create();
+    type('😀‏');
+    tick(SEARCH_DEBOUNCE_MS);
+    fixture.detectChanges();
+    expect(search).not.toHaveBeenCalled();
+    expect(component.noResults()).toBeTrue();
+  }));
 });

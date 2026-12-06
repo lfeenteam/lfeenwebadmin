@@ -1,0 +1,33 @@
+@use '../lfeen-payments-shared' as *;
+
+:host { display: contents; }
+
+.lp-dialog * { font-family: 'Cairo', sans-serif; }
+
+.st-options {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  legend { margin-bottom: 8px; font-size: 13px; font-weight: 800; color: $ink; }
+}
+
+.st-option {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 14px;
+  border: 1px solid $line;
+  border-radius: 14px;
+  cursor: pointer;
+  transition: border-color 0.2s ease, background 0.2s ease;
+  input { margin-top: 5px; accent-color: var(--d3-ink-900); flex: none; }
+  b { display: block; font-size: 14px; font-weight: 900; color: $ink; }
+  small { display: block; font-size: 12px; font-weight: 600; color: $sub; line-height: 1.7; }
+  &:hover { border-color: var(--d3-slate-400); }
+  &.is-on { border-color: var(--d3-ink-900); background: var(--d3-slate-50); }
+  &.is-on[data-s='suspended'] { border-color: var(--d3-red-400); background: var(--d3-red-50); }
+  &.is-on[data-s='active'] { border-color: var(--d3-emerald-200); background: var(--d3-emerald-50); }
+}

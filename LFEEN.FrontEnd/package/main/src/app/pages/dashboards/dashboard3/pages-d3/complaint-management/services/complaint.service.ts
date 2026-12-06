@@ -618,6 +618,7 @@ export class ComplaintService {
       resolved: true,
       messages: [],
       subject: item.subject,
+      subjectEn: item.subjectEn?.trim() || undefined,
       replyDate: repliedAt ? repliedAt.toLocaleDateString(AR_DATE_LOCALE, replyDateOptions) : '-',
       replyDateEn: repliedAt ? repliedAt.toLocaleDateString('en-US', replyDateOptions) : '-',
       resolvedOutcome: this.mapResolvedOutcome(item),

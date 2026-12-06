@@ -20,7 +20,9 @@ const TYPE_PRESENTATION: Record<string, TypePresentation> = {
   UnitReviewRequested:           { category: 'reviews',    icon: 'home',             severity: 'warning' },
   MerchantRegistrationRequested: { category: 'reviews',    icon: 'user-plus',        severity: 'warning' },
   SupportTicketCreated:          { category: 'inquiries',  icon: 'headset',          severity: 'info' },
-  ClientInquiryCreated:          { category: 'inquiries',  icon: 'message-question', severity: 'info' },
+  // A merchant replied on their support ticket (referenceType SupportTicket) — BUG-3271.
+  SupportTicketReplied:          { category: 'inquiries',  icon: 'message-reply',    severity: 'info' },
+  ClientInquiryCreated:         { category: 'inquiries',  icon: 'message-question', severity: 'info' },
   ContactUsRequestCreated:       { category: 'inquiries',  icon: 'mail',             severity: 'info' },
   SubscriptionOrderCreated:      { category: 'finance',    icon: 'receipt',          severity: 'info' },
   SettlementFailed:              { category: 'finance',    icon: 'alert-triangle',   severity: 'error' },
@@ -74,8 +76,8 @@ export interface NotificationDestination {
   queryParams?: Record<string, string>;
 }
 
-// Reference types without a matching admin screen (ClientInquiry, Payment)
-// stay on the notifications page.
+// Reference types without a matching admin screen (e.g. Payment) stay on the
+// notifications page.
 const REFERENCE_ROUTES: Record<string, (id: string) => NotificationDestination> = {
   // ComplaintCreated: referenceId is a complaint against an employee (GET /api/complaints/{id}),
   // not a ticket — it has its own page; complaints/:id only loads tickets (BUG-2813).
@@ -83,6 +85,14 @@ const REFERENCE_ROUTES: Record<string, (id: string) => NotificationDestination> 
   // SupportTicketCreated: referenceId is the merchant ticket's externalId, which the
   // complaints/:id detail page loads directly (GET /api/tickets/{externalId}).
   SupportTicket:     id => ({ commands: ['complaints', id] }),
+  // ClientInquiryCreated: referenceId is the support session's externalId, which is also the
+  // client ticket's externalId (GET /api/client-tickets/{id}). Opened through the list's
+  // openTicket deep link, which needs only view access — complaints/:id/assign is write-only
+  // (BUG-3271).
+  ClientSupportSession: id => ({
+    commands: ['complaints'],
+    queryParams: { tab: 'customers', type: 'customer', openTicket: id },
+  }),
   // Property and Unit notifications carry the GUID (externalId), but the review pages and
   // their section/decision endpoints work with the numeric id, so NotificationsComponent
   // resolves the GUID first (see REFERENCE_RESOLVED_TYPES). These lists are only the

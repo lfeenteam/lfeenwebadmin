@@ -1,0 +1,585 @@
+import { HttpErrorResponse } from '@angular/common/http';
+import { hasPermission } from 'src/app/guards/page-access';
+import { riyadhDate } from 'src/app/components/dashboard3/sanctions/sanction-ui.util';
+import { formatAppAmount } from 'src/app/utils/locale-format.util';
+
+/**
+ * TAS-3055: Lfeen Payments (TAS-3023) — the payment gateway external systems (first one: the
+ * "Sabeel" cashier) use for their merchants. Contract: «عقد لوحة الأدمن — بوابة دفع لفين
+ * (الإصدار 1)», relayed by the Admin API under /api/admin/lfeen-payments (TAS-3054).
+ * Amounts are halalas (long), dates are UTC and shown in Riyadh time, and every message is
+ * keyed on `errorCode` — the server text is always English.
+ */
+
+// ===== Merchants (contract §4) =====
+
+export const MERCHANT_STATUSES = ['pending_review', 'active', 'restricted', 'suspended'] as const;
+export type MerchantStatus = typeof MERCHANT_STATUSES[number];
+
+export const CAPABILITY_STATES = ['active', 'pending', 'inactive'] as const;
+export type CapabilityState = typeof CAPABILITY_STATES[number];
+
+export const CAPABILITIES = ['card', 'mada', 'applePay'] as const;
+export type CapabilityKey = typeof CAPABILITIES[number];
+
+export const DOCUMENT_TYPES = ['commercial_registration', 'iban_letter', 'vat_certificate', 'authorized_person_id'] as const;
+export type DocumentStatus = 'pending_review' | 'accepted' | 'rejected';
+
+export interface MerchantDocument {
+  id: string;
+  publicId?: string | null;
+  type: string;
+  status: DocumentStatus | string;
+  rejectionReason?: string | null;
+  contentType?: string | null;
+  sizeBytes?: number | null;
+  createdAtUtc?: string | null;
+  reviewedAtUtc?: string | null;
+}
+
+export interface PayMerchant {
+  id: string;
+  publicId?: string | null;
+  /** The connected system (client) the merchant belongs to — PayClient.id. */
+  clientKey?: string | null;
+  reference?: string | null;
+  legalName?: string | null;
+  displayNameAr?: string | null;
+  displayNameEn?: string | null;
+  crNumber?: string | null;
+  vatNumber?: string | null;
+  /** The full IBAN never comes back. */
+  ibanLast4?: string | null;
+  bankHolderName?: string | null;
+  contactName?: string | null;
+  contactPhone?: string | null;
+  contactEmail?: string | null;
+  status: MerchantStatus | string;
+  statusReason?: string | null;
+  card?: CapabilityState | string | null;
+  mada?: CapabilityState | string | null;
+  applePay?: CapabilityState | string | null;
+  /** Halalas. */
+  maxAmount?: number | null;
+  /** Halalas, for payment links. */
+  maxAmountLink?: number | null;
+  /** What the merchant still has to upload (`document.<type>`). */
+  requirements?: string[] | null;
+  /** Documents not accepted yet — activation needs this empty (or force). */
+  missingAcceptedDocuments?: string[] | null;
+  documents?: MerchantDocument[] | null;
+  returnDomains?: string[] | null;
+  createdAtUtc?: string | null;
+}
+
+export interface MerchantStatusRequest {
+  status: MerchantStatus;
+  reason: string | null;
+  force: boolean;
+}
+
+export type CapabilitiesRequest = Partial<Record<CapabilityKey, CapabilityState>>;
+
+export interface LimitsRequest {
+  maxAmount?: number;
+  maxAmountLink?: number;
+}
+
+// ===== Connected systems (contract §3) =====
+
+export const CLIENT_SCOPES = [
+  'merchants.read', 'merchants.write', 'payments.read', 'payments.write', 'refunds.write',
+  'customers.write', 'events.read', 'reports.read', 'webhooks.write',
+] as const;
+
+export type PayClientStatus = 'Active' | 'Suspended';
+
+export interface PayClientSecret {
+  id: string;
+  /** Enough to recognise the key — the key itself never comes back here. */
+  hint?: string | null;
+  createdAtUtc?: string | null;
+  /** Set on an older key once a new one is issued (works 24 more hours). */
+  expiresAtUtc?: string | null;
+  revokedAtUtc?: string | null;
+  lastUsedAtUtc?: string | null;
+  usable?: boolean | null;
+}
+
+export interface PayClient {
+  id: string;
+  clientId?: string | null;
+  name?: string | null;
+  status: PayClientStatus | string;
+  allowedScopes?: string[] | null;
+  suspendedReason?: string | null;
+  liveMode?: boolean | null;
+  createdAtUtc?: string | null;
+  secrets?: PayClientSecret[] | null;
+}
+
+/** POST clients / POST clients/{id}/secrets — `secret` is in this reply only, once. */
+export interface PayClientWithSecret {
+  client: PayClient | null;
+  secretId?: string | null;
+  secret: string;
+}
+
+export interface CreateClientRequest {
+  name: string;
+  /** Empty = every scope (contract §3.3) — the form never sends it empty by accident. */
+  scopes: string[];
+}
+
+export interface UpdateClientRequest {
+  name?: string;
+  scopes?: string[];
+  status?: PayClientStatus;
+  suspendedReason?: string | null;
+}
+
+// ===== Return domains (contract §5) =====
+
+export type ReturnDomainStatus = 'pending_review' | 'active';
+
+export interface ReturnDomain {
+  id: string;
+  clientKey?: string | null;
+  merchantPublicId?: string | null;
+  domain: string;
+  status: ReturnDomainStatus | string;
+  createdAtUtc?: string | null;
+}
+
+// ===== Operations (contract §6) =====
+
+export interface Reconciliation {
+  date: string;
+  fromUtc?: string | null;
+  toUtc?: string | null;
+  paymentsAmount?: number | null;
+  intentsPaidAmount?: number | null;
+  paymentsMatchIntents?: boolean | null;
+  succeededIntentsWithoutMovement?: unknown[] | null;
+  unbalancedLedgerGroups?: unknown[] | null;
+  ledgerBalances?: Record<string, number> | null;
+  refundsPending?: number | null;
+  refundsPendingOverAnHour?: number | null;
+  lateRefundsPending?: number | null;
+  lateRefundsFailed?: number | null;
+  eventsPendingOverAnHour?: number | null;
+  eventsDeadLettered?: number | null;
+  intentsOpenPastTheirTime?: number | null;
+  healthy?: boolean | null;
+}
+
+/** The "pending work" counters, in display order. */
+export const RECON_PENDING_KEYS = [
+  'refundsPending', 'refundsPendingOverAnHour', 'lateRefundsPending', 'lateRefundsFailed',
+  'eventsPendingOverAnHour', 'eventsDeadLettered', 'intentsOpenPastTheirTime',
+] as const;
+
+export const SWEEP_KEYS = [
+  'refundsSettled', 'refundsWaiting', 'lateRefundsRecorded', 'lateRefundsResent', 'lateRefundsWaiting',
+  'intentsReconciled', 'intentsWaiting', 'idempotencyKeysDeleted', 'sessionsSettled', 'sessionsWaiting',
+] as const;
+
+export type SweepResult = Partial<Record<typeof SWEEP_KEYS[number], number>>;
+
+// ===== Error codes =====
+
+export const LFEEN_PAY_ERRORS = {
+  clientNotFound: 'PAY_CLIENT_NOT_FOUND',
+  clientInvalid: 'PAY_CLIENT_INVALID',
+  merchantNotFound: 'PAY_MERCHANT_NOT_FOUND',
+  merchantInvalid: 'PAY_MERCHANT_INVALID',
+  documentsNotAccepted: 'PAY_MERCHANT_DOCUMENTS_NOT_ACCEPTED',
+  documentNotFound: 'PAY_DOCUMENT_NOT_FOUND',
+  dateInvalid: 'LFEEN_PAYMENTS_DATE_INVALID',
+} as const;
+
+const KNOWN_CODES = new Set<string>(Object.values(LFEEN_PAY_ERRORS));
+
+/** The API's errorCode (or code), upper-cased; '' when none. */
+export function lpErrorCode(err: unknown): string {
+  const body = (err as HttpErrorResponse)?.error;
+  if (!body || typeof body !== 'object' || body instanceof Blob) return '';
+  return String((body as any).errorCode ?? (body as any).code ?? '').toUpperCase();
+}
+
+/**
+ * The module's switch (LfeenPayments:Enabled) is off: every route answers a bare 404.
+ * A 404 that carries one of our codes is a missing record, not a closed module.
+ */
+export function isModuleOff(err: unknown): boolean {
+  return (err as HttpErrorResponse)?.status === 404 && !KNOWN_CODES.has(lpErrorCode(err));
+}
+
+/**
+ * i18n key for a failed call, or null to fall back to the transport / generic text.
+ * `context` = what the screen was acting on: GET documents/{id}/file answers a missing
+ * document with PAY_MERCHANT_NOT_FOUND today, which must not read "merchant not found".
+ */
+export function lpErrorKey(err: unknown, context: 'merchant' | 'document' | 'client' | 'domain' | 'recon' = 'merchant'): string | null {
+  const code = lpErrorCode(err);
+  const status = (err as HttpErrorResponse)?.status ?? 0;
+  switch (code) {
+    case LFEEN_PAY_ERRORS.clientNotFound: return 'd3.lfeenPayments.errors.clientNotFound';
+    case LFEEN_PAY_ERRORS.clientInvalid: return 'd3.lfeenPayments.errors.clientInvalid';
+    case LFEEN_PAY_ERRORS.merchantNotFound:
+      return context === 'document' ? 'd3.lfeenPayments.errors.documentNotFound' : 'd3.lfeenPayments.errors.merchantNotFound';
+    case LFEEN_PAY_ERRORS.documentNotFound: return 'd3.lfeenPayments.errors.documentNotFound';
+    case LFEEN_PAY_ERRORS.merchantInvalid: return 'd3.lfeenPayments.errors.merchantInvalid';
+    case LFEEN_PAY_ERRORS.documentsNotAccepted: return 'd3.lfeenPayments.errors.documentsNotAccepted';
+    case LFEEN_PAY_ERRORS.dateInvalid: return 'd3.lfeenPayments.errors.dateInvalid';
+  }
+  if (status === 403) return 'd3.lfeenPayments.errors.forbidden';
+  if (status === 404) {
+    if (isModuleOff(err) && context !== 'domain') return 'd3.lfeenPayments.errors.moduleOff';
+    return context === 'domain' ? 'd3.lfeenPayments.errors.domainNotFound'
+      : context === 'document' ? 'd3.lfeenPayments.errors.documentNotFound'
+      : context === 'client' ? 'd3.lfeenPayments.errors.clientNotFound'
+      : 'd3.lfeenPayments.errors.merchantNotFound';
+  }
+  return null;
+}
+
+/** The request may have reached the server before the reply was lost — don't promise it failed. */
+export function isUncertainWrite(err: unknown): boolean {
+  const status = (err as HttpErrorResponse)?.status ?? 0;
+  return status === 0 || status === 408 || status >= 500;
+}
+
+// ===== Who may do what (contract §7) =====
+
+export interface LfeenAbilities {
+  manageMerchants: boolean;
+  manageClients: boolean;
+  operations: boolean;
+}
+
+export function lfeenAbilities(permissions: string[] | null | undefined): LfeenAbilities {
+  return {
+    manageMerchants: hasPermission(permissions, 'lfeenpayments.merchants.manage'),
+    manageClients: hasPermission(permissions, 'lfeenpayments.clients.manage'),
+    operations: hasPermission(permissions, 'lfeenpayments.operations'),
+  };
+}
+
+// ===== Money =====
+
+/** Halalas → riyals (for inputs). */
+export function halalasToRiyals(h: number | null | undefined): number | null {
+  return typeof h === 'number' && Number.isFinite(h) ? h / 100 : null;
+}
+
+/**
+ * What the admin typed in riyals → halalas, or null when it isn't a positive amount with
+ * at most two decimals. Arabic-Indic digits and the Arabic decimal separator are accepted.
+ */
+export function riyalsToHalalas(input: string | number | null | undefined): number | null {
+  if (input == null) return null;
+  const text = String(input).trim()
+    .replace(/[٠-٩]/g, d => String(d.charCodeAt(0) - 0x0660))
+    .replace(/[۰-۹]/g, d => String(d.charCodeAt(0) - 0x06F0))
+    .replace(/[٬,\s]/g, '')
+    .replace('٫', '.');
+  if (!/^\d+(\.\d{1,2})?$/.test(text)) return null;
+  const halalas = Math.round(Number(text) * 100);
+  return halalas > 0 && Number.isSafeInteger(halalas) ? halalas : null;
+}
+
+// ===== Display helpers =====
+
+export function merchantName(m: Pick<PayMerchant, 'displayNameAr' | 'displayNameEn' | 'legalName'> | null | undefined, lang: string): string {
+  if (!m) return '';
+  const first = lang === 'en' ? m.displayNameEn : m.displayNameAr;
+  const second = lang === 'en' ? m.displayNameAr : m.displayNameEn;
+  return (first?.trim() || second?.trim() || m.legalName?.trim() || '');
+}
+
+/** `document.commercial_registration` → `commercial_registration`. */
+export function requirementDocType(req: string): string {
+  return req.startsWith('document.') ? req.slice('document.'.length) : req;
+}
+
+/** i18n key of a document type, or null for one the frontend doesn't know (shown raw). */
+export function documentTypeKey(type: string): string | null {
+  return (DOCUMENT_TYPES as readonly string[]).includes(type) ? `d3.lfeenPayments.docType.${type}` : null;
+}
+
+export function isMerchantStatus(v: unknown): v is MerchantStatus {
+  return (MERCHANT_STATUSES as readonly unknown[]).includes(v);
+}
+
+export function isCapabilityState(v: unknown): v is CapabilityState {
+  return (CAPABILITY_STATES as readonly unknown[]).includes(v);
+}
+
+/** A reply that is a whole merchant (review returns one; status / capabilities / limits may). */
+export function looksLikeMerchant(v: unknown): v is PayMerchant {
+  return !!v && typeof v === 'object' && typeof (v as PayMerchant).id === 'string' && typeof (v as PayMerchant).status === 'string';
+}
+
+export function looksLikeClient(v: unknown): v is PayClient {
+  return !!v && typeof v === 'object' && typeof (v as PayClient).id === 'string'
+    && typeof (v as PayClient).status === 'string' && 'allowedScopes' in (v as object);
+}
+
+/** Key state for the keys table. */
+export function secretState(s: PayClientSecret, now = Date.now()): 'active' | 'expiring' | 'expired' | 'revoked' {
+  if (s.revokedAtUtc) return 'revoked';
+  const expires = s.expiresAtUtc ? Date.parse(s.expiresAtUtc) : NaN;
+  if (!Number.isNaN(expires)) return expires <= now || s.usable === false ? 'expired' : 'expiring';
+  return s.usable === false ? 'expired' : 'active';
+}
+
+/** "6f0c1a2b-…" → "6f0c1a2b" — a short stand-in when a system's name isn't known. */
+export function shortKey(key: string | null | undefined): string {
+  return (key ?? '').split('-')[0] || '—';
+}
+
+/** Today's date in Riyadh as yyyy-MM-dd. */
+export function riyadhToday(now = new Date()): string {
+  return new Date(now.getTime() + 3 * 60 * 60 * 1000).toISOString().slice(0, 10);
+}
+
+/** yyyy-MM-dd ± days. */
+export function shiftIsoDate(date: string, days: number): string {
+  const d = new Date(`${date}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
+}
+
+export function isIsoDate(v: string | null | undefined): v is string {
+  if (!v || !/^\d{4}-\d{2}-\d{2}$/.test(v)) return false;
+  const d = new Date(`${v}T00:00:00Z`);
+  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === v;
+}
+
+/** The Admin API passes the backend body through: `{ success, data }` or the payload itself. */
+export function unwrapData<T>(res: unknown): T {
+  const body = res as { data?: unknown; success?: unknown } | null;
+  return (body && typeof body === 'object' && 'data' in body && ('success' in body || body.data != null)
+    ? body.data
+    : res) as T;
+}
+
+export function unwrapList<T>(res: unknown): T[] {
+  const data = unwrapData<unknown>(res);
+  if (Array.isArray(data)) return data as T[];
+  const items = (data as { items?: unknown } | null)?.items;
+  return Array.isArray(items) ? (items as T[]) : [];
+}
+
+/** Text search over the fields the task names (name, CR, reference) plus the public id. */
+export function merchantMatches(m: PayMerchant, query: string): boolean {
+  const q = query.trim().toLowerCase();
+  if (!q) return true;
+  return [m.displayNameAr, m.displayNameEn, m.legalName, m.crNumber, m.reference, m.publicId]
+    .some(v => (v ?? '').toLowerCase().includes(q));
+}
+
+/** A UTC timestamp in Riyadh time ("3 ديسمبر 2026، 10:40 م"); '—' when missing. */
+export function lpDate(value: string | null | undefined, lang: string, withTime = false): string {
+  return riyadhDate(value, lang, withTime);
+}
+
+/** Halalas shown as riyals with separators ("50,000" / "97.12"); '—' when missing. */
+export function lpRiyals(halalas: number | null | undefined, lang: string): string {
+  const r = halalasToRiyals(halalas);
+  return r == null ? '—' : formatAppAmount(r, lang);
+}
+
+// ===== Documents at a glance (merchants list) =====
+
+export type DocSegment = 'ok' | 'review' | 'bad' | 'missing';
+
+export interface MerchantDocsSummary {
+  /**
+   * complete: nothing left to accept · forced: active although documents aren't accepted ·
+   * toUpload: the merchant still has to upload some · rejected: some were rejected ·
+   * ready: everything uploaded and waiting for review · notAccepted: anything else not accepted ·
+   * unknown: the reply carried no document fields.
+   */
+  kind: 'complete' | 'forced' | 'toUpload' | 'rejected' | 'ready' | 'notAccepted' | 'unknown';
+  /** One per uploaded document, then one per document still to upload. */
+  segments: DocSegment[];
+  missing: string[];
+  toUpload: number;
+  rejected: number;
+}
+
+export function merchantDocsSummary(m: PayMerchant): MerchantDocsSummary {
+  const docs = m.documents ?? [];
+  const requirements = (m.requirements ?? []).filter(r => r.startsWith('document.'));
+  const missing = m.missingAcceptedDocuments ?? null;
+  const rejected = docs.filter(d => d.status === 'rejected').length;
+  const inReview = docs.filter(d => d.status === 'pending_review').length;
+  const segments: DocSegment[] = [
+    ...docs.map((d): DocSegment => (d.status === 'accepted' ? 'ok' : d.status === 'rejected' ? 'bad' : 'review')),
+    ...requirements.map((): DocSegment => 'missing'),
+  ];
+  const base = { segments, missing: missing ?? [], toUpload: requirements.length, rejected };
+
+  if (missing == null && !docs.length && !requirements.length) return { ...base, kind: 'unknown' };
+  if (missing != null && missing.length === 0) return { ...base, kind: 'complete' };
+  if (m.status === 'active') return { ...base, kind: 'forced' };
+  if (requirements.length) return { ...base, kind: 'toUpload' };
+  if (rejected) return { ...base, kind: 'rejected' };
+  if (inReview) return { ...base, kind: 'ready' };
+  return { ...base, kind: 'notAccepted' };
+}
+
+// ===== Merchant page: document tiles and the activation journey =====
+
+/** Always CR + IBAN letter, the VAT certificate when there is a VAT number, plus anything the server asks for. */
+export function requiredDocTypes(m: PayMerchant): string[] {
+  const types = ['commercial_registration', 'iban_letter'];
+  if (m.vatNumber) types.push('vat_certificate');
+  const asked = [
+    ...(m.missingAcceptedDocuments ?? []),
+    ...(m.requirements ?? []).filter(r => r.startsWith('document.')).map(requirementDocType),
+  ];
+  asked.forEach(t => { if (!types.includes(t)) types.push(t); });
+  return types;
+}
+
+export type DocTileState = 'missing' | 'pending_review' | 'accepted' | 'rejected' | 'notRequired';
+
+export interface DocTile {
+  type: string;
+  required: boolean;
+  /** The newest upload of this type, if any. */
+  doc: MerchantDocument | null;
+  state: DocTileState;
+}
+
+/** One tile per document type: the required ones first, then other uploads, then the VAT certificate when not required. */
+export function merchantDocTiles(m: PayMerchant): DocTile[] {
+  const required = requiredDocTypes(m);
+  const latest = new Map<string, MerchantDocument>();
+  [...(m.documents ?? [])]
+    .sort((a, b) => Date.parse(a.createdAtUtc ?? '') - Date.parse(b.createdAtUtc ?? ''))
+    .forEach(d => latest.set(d.type, d));
+  const types = [...required, ...[...latest.keys()].filter(t => !required.includes(t))];
+  if (!types.includes('vat_certificate')) types.push('vat_certificate');
+  const toUpload = new Set((m.requirements ?? []).filter(r => r.startsWith('document.')).map(requirementDocType));
+
+  return types.map(type => {
+    const doc = latest.get(type) ?? null;
+    const isRequired = required.includes(type);
+    let state: DocTileState;
+    if (doc?.status === 'rejected') state = 'rejected';
+    else if (toUpload.has(type) && doc?.status !== 'pending_review') state = 'missing';
+    else if (doc) state = doc.status === 'accepted' ? 'accepted' : 'pending_review';
+    else state = isRequired ? 'missing' : 'notRequired';
+    return { type, required: isRequired, doc, state };
+  });
+}
+
+export type StepState = 'done' | 'current' | 'todo' | 'warn' | 'bad';
+
+export interface MerchantJourney {
+  upload: { state: StepState; uploaded: number; total: number };
+  review: { state: StepState; accepted: number; total: number; rejected: number };
+  activation: { state: StepState; kind: 'active' | 'forced' | 'restricted' | 'suspended' | 'ready' | 'waiting' };
+}
+
+export function merchantJourney(m: PayMerchant): MerchantJourney {
+  const tiles = merchantDocTiles(m).filter(t => t.required);
+  const total = tiles.length;
+  const uploaded = tiles.filter(t => t.state !== 'missing').length;
+  const missing = m.missingAcceptedDocuments ?? tiles.filter(t => t.state !== 'accepted').map(t => t.type);
+  const accepted = Math.max(0, total - missing.length);
+  const rejected = tiles.filter(t => t.state === 'rejected').length;
+
+  const uploadDone = uploaded === total;
+  const reviewDone = missing.length === 0;
+
+  const upload = { state: (uploadDone ? 'done' : 'current') as StepState, uploaded, total };
+  const review = {
+    state: (reviewDone ? 'done' : rejected ? 'bad' : uploadDone ? 'current' : 'todo') as StepState,
+    accepted, total, rejected,
+  };
+
+  let activation: MerchantJourney['activation'];
+  if (m.status === 'active') activation = reviewDone ? { state: 'done', kind: 'active' } : { state: 'warn', kind: 'forced' };
+  else if (m.status === 'restricted') activation = { state: 'warn', kind: 'restricted' };
+  else if (m.status === 'suspended') activation = { state: 'bad', kind: 'suspended' };
+  else activation = reviewDone ? { state: 'current', kind: 'ready' } : { state: 'todo', kind: 'waiting' };
+
+  return { upload, review, activation };
+}
+
+// ===== Connected systems: activity, permission areas, merchants summary =====
+
+/** "منذ 9 ساعات" / "9 hours ago"; '' when missing. */
+export function lpRelative(value: string | null | undefined, lang: string, now = Date.now()): string {
+  if (!value) return '';
+  const t = Date.parse(/(Z|[+-]\d{2}:?\d{2})$/i.test(value) ? value : `${value}Z`);
+  if (Number.isNaN(t)) return '';
+  const diff = Math.round((t - now) / 1000);
+  const abs = Math.abs(diff);
+  const rtf = new Intl.RelativeTimeFormat(lang === 'en' ? 'en' : 'ar', { numeric: 'auto' });
+  if (abs < 60) return rtf.format(diff, 'second');
+  if (abs < 3600) return rtf.format(Math.round(diff / 60), 'minute');
+  if (abs < 86400) return rtf.format(Math.round(diff / 3600), 'hour');
+  if (abs < 86400 * 30) return rtf.format(Math.round(diff / 86400), 'day');
+  return rtf.format(Math.round(diff / (86400 * 30)), 'month');
+}
+
+/** The newest use of any of the system's keys. */
+export function clientLastUsed(c: PayClient | null | undefined): string | null {
+  const times = (c?.secrets ?? []).map(s => s.lastUsedAtUtc).filter((t): t is string => !!t);
+  if (!times.length) return null;
+  return times.reduce((a, b) => (Date.parse(a) >= Date.parse(b) ? a : b));
+}
+
+/** Keys that still work (active, or old ones inside their 24 hours). */
+export function usableSecrets(c: PayClient | null | undefined): PayClientSecret[] {
+  return (c?.secrets ?? []).filter(s => { const st = secretState(s); return st === 'active' || st === 'expiring'; });
+}
+
+/** Never called the gateway with any key. */
+export function neverConnected(c: PayClient | null | undefined): boolean {
+  return !clientLastUsed(c);
+}
+
+/** Empty allowedScopes means every scope (contract §3.3). */
+export function grantedScopes(c: PayClient | null | undefined): string[] {
+  const s = c?.allowedScopes ?? [];
+  return s.length ? s : [...CLIENT_SCOPES];
+}
+
+export interface ScopeArea {
+  key: 'merchants' | 'payments' | 'refunds' | 'customers' | 'events' | 'reports' | 'webhooks';
+  scopes: { scope: string; label: 'read' | 'write' | 'create' | 'run' | 'manage' }[];
+}
+
+export const SCOPE_AREAS: ScopeArea[] = [
+  { key: 'merchants', scopes: [{ scope: 'merchants.read', label: 'read' }, { scope: 'merchants.write', label: 'write' }] },
+  { key: 'payments', scopes: [{ scope: 'payments.read', label: 'read' }, { scope: 'payments.write', label: 'create' }] },
+  { key: 'refunds', scopes: [{ scope: 'refunds.write', label: 'run' }] },
+  { key: 'customers', scopes: [{ scope: 'customers.write', label: 'manage' }] },
+  { key: 'events', scopes: [{ scope: 'events.read', label: 'read' }] },
+  { key: 'reports', scopes: [{ scope: 'reports.read', label: 'read' }] },
+  { key: 'webhooks', scopes: [{ scope: 'webhooks.write', label: 'manage' }] },
+];
+
+export interface ClientMerchantsSummary {
+  total: number;
+  active: number;
+  pending: number;
+  forced: number;
+}
+
+export function clientMerchantsSummary(clientId: string, merchants: PayMerchant[]): ClientMerchantsSummary {
+  const mine = merchants.filter(m => m.clientKey === clientId);
+  return {
+    total: mine.length,
+    active: mine.filter(m => m.status === 'active').length,
+    pending: mine.filter(m => m.status === 'pending_review').length,
+    forced: mine.filter(m => m.status === 'active' && (m.missingAcceptedDocuments?.length ?? 0) > 0).length,
+  };
+}

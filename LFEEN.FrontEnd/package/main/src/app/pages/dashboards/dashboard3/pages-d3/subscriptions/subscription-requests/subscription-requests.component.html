@@ -103,21 +103,22 @@
                   </button>
                 </td>
               </tr>
-            } @empty {
-              <tr>
-                <td colspan="6" class="rq-empty">
-                  @if (loadError) {
-                    <app-dashboard-empty variant="error" icon="alert-circle" titleKey="d3.subscriptionRequests.error.title" descKey="d3.subscriptionRequests.error.desc"
-                      actionKey="d3.subscriptionRequests.retry" actionIcon="refresh" (action)="reload()"></app-dashboard-empty>
-                  } @else {
-                    <app-dashboard-empty icon="file-invoice" titleKey="d3.subscriptionRequests.empty.title" descKey="d3.subscriptionRequests.empty.desc"></app-dashboard-empty>
-                  }
-                </td>
-              </tr>
             }
           </tbody>
         </table>
       </div>
+
+      <!-- Outside .rq-scroll so it centres on the visible card, not the 900px-wide table (BUG-3254). -->
+      @if (!rows.length) {
+        <div class="rq-empty">
+          @if (loadError) {
+            <app-dashboard-empty variant="error" icon="alert-circle" titleKey="d3.subscriptionRequests.error.title" descKey="d3.subscriptionRequests.error.desc"
+              actionKey="d3.subscriptionRequests.retry" actionIcon="refresh" (action)="reload()"></app-dashboard-empty>
+          } @else {
+            <app-dashboard-empty icon="file-invoice" titleKey="d3.subscriptionRequests.empty.title" descKey="d3.subscriptionRequests.empty.desc"></app-dashboard-empty>
+          }
+        </div>
+      }
 
       @if (totalPages > 1) {
         <footer class="rq-foot">

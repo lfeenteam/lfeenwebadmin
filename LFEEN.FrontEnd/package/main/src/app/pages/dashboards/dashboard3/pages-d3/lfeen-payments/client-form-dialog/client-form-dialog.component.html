@@ -1,0 +1,69 @@
+<div class="lp-backdrop" (click)="close()"></div>
+<div class="lp-wrap" [dir]="dir">
+  <section class="lp-dialog" role="dialog" aria-modal="true" aria-labelledby="lpf-title" cdkTrapFocus [cdkTrapFocusAutoCapture]="true">
+    <header class="lp-dlg-head">
+      <span class="lp-dlg-ic"><i-tabler [name]="isEdit ? 'pencil' : 'plug-connected'" class="icon-22"></i-tabler></span>
+      <div class="lp-dlg-copy">
+        <h2 id="lpf-title">{{ (isEdit ? 'd3.lfeenPayments.clients.editTitle' : 'd3.lfeenPayments.clients.createTitle') | translate }}</h2>
+        <p>{{ (isEdit ? 'd3.lfeenPayments.clients.editDesc' : 'd3.lfeenPayments.clients.createDesc') | translate }}</p>
+      </div>
+      <button type="button" class="lp-close" (click)="close()" [disabled]="busy" [attr.aria-label]="'d3.lfeenPayments.close' | translate">
+        <i-tabler name="x" class="icon-18"></i-tabler>
+      </button>
+    </header>
+
+    <form class="lp-dlg-body" (ngSubmit)="submit()" id="lpf-form">
+      <label class="lp-field">
+        <span>{{ 'd3.lfeenPayments.clients.name' | translate }}</span>
+        <input class="lp-input" name="name" dir="auto" [(ngModel)]="name" [disabled]="busy" [attr.maxlength]="nameMax"
+          [class.is-invalid]="touched && nameMissing" [attr.aria-invalid]="touched && nameMissing"
+          [placeholder]="'d3.lfeenPayments.clients.namePlaceholder' | translate" />
+        @if (touched && nameMissing) {
+          <span class="lp-error"><i-tabler name="alert-circle" class="icon-14"></i-tabler>{{ 'd3.lfeenPayments.clients.nameRequired' | translate }}</span>
+        }
+      </label>
+
+      <fieldset class="cf-scopes">
+        <legend>
+          {{ 'd3.lfeenPayments.clients.scopes' | translate }}
+          <button type="button" class="cf-all" (click)="toggleAll()" [disabled]="busy">
+            {{ (allSelected ? 'd3.lfeenPayments.clients.clearAll' : 'd3.lfeenPayments.clients.selectAll') | translate }}
+          </button>
+        </legend>
+        <div class="cf-grid">
+          @for (s of scopes; track s) {
+            <label class="lp-check cf-scope" [class.is-on]="selected.has(s)">
+              <input type="checkbox" [checked]="selected.has(s)" (change)="toggle(s)" [disabled]="busy" />
+              <span>
+                <b>{{ scopeKey(s) | translate }}</b>
+                <bdi class="lp-mono" dir="ltr">{{ s }}</bdi>
+              </span>
+            </label>
+          }
+        </div>
+        @if (unknownScopes.length) {
+          <small class="lp-hint">{{ 'd3.lfeenPayments.clients.unknownScopes' | translate: { scopes: unknownScopes.join('، ') } }}</small>
+        }
+        @if (touched && noScopes) {
+          <span class="lp-error"><i-tabler name="alert-circle" class="icon-14"></i-tabler>{{ 'd3.lfeenPayments.clients.scopesRequired' | translate }}</span>
+        }
+      </fieldset>
+
+      @if (!isEdit) {
+        <p class="lp-banner"><i-tabler name="key" class="icon-16"></i-tabler>{{ 'd3.lfeenPayments.clients.createKeyNote' | translate }}</p>
+      }
+
+      @if (error) {
+        <p class="lp-error" role="alert"><i-tabler name="alert-circle" class="icon-16"></i-tabler>{{ error }}</p>
+      }
+    </form>
+
+    <footer class="lp-dlg-foot">
+      <button type="button" class="lp-btn" (click)="close()" [disabled]="busy">{{ 'd3.lfeenPayments.cancel' | translate }}</button>
+      <button type="submit" form="lpf-form" class="lp-btn is-primary" [class.is-busy]="busy" [disabled]="busy">
+        @if (busy) { <i-tabler name="loader-2" class="icon-16"></i-tabler> }
+        {{ (isEdit ? 'd3.lfeenPayments.save' : 'd3.lfeenPayments.clients.create') | translate }}
+      </button>
+    </footer>
+  </section>
+</div>

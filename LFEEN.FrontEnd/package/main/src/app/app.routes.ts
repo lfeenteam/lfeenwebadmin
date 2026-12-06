@@ -621,6 +621,103 @@ export const routes: Routes = [
                   showDate: false
                 },
               },
+              // TAS-3055: Lfeen Payments (contract v1). LfeenPayments.View opens every screen; with the
+              // backend's LfeenPayments:Enabled off the API answers 404 and the screens say so.
+              {
+                path: 'lfeen-payments',
+                pathMatch: 'full',
+                redirectTo: 'lfeen-payments/merchants',
+              },
+              {
+                path: 'lfeen-payments/merchants',
+                canActivate: [authGuard, pageFlagGuard('lfeen-payments'), pageAccessGuard('lfeenPayments')],
+                loadComponent: () =>
+                  import(
+                    './pages/dashboards/dashboard3/pages-d3/lfeen-payments/merchants-list/merchants-list.component'
+                  ).then((m) => m.LpMerchantsListComponent),
+                data: {
+                  header: 'page',
+                  titleKey: 'd3.lfeenPayments.merchants.title',
+                  breadcrumbKey: 'd3.lfeenPayments.title',
+                  showDate: false
+                },
+              },
+              {
+                path: 'lfeen-payments/merchants/:merchantId',
+                canActivate: [authGuard, pageFlagGuard('lfeen-payments'), pageAccessGuard('lfeenPayments')],
+                loadComponent: () =>
+                  import(
+                    './pages/dashboards/dashboard3/pages-d3/lfeen-payments/merchant-details/merchant-details.component'
+                  ).then((m) => m.LpMerchantDetailsComponent),
+                data: {
+                  header: 'page',
+                  titleKey: 'd3.lfeenPayments.merchant.title',
+                  breadcrumbKey: 'd3.lfeenPayments.merchants.title',
+                  breadcrumbRoute: 'lfeen-payments/merchants',
+                  showBack: true,
+                  showDate: false,
+                  recreateOnParamChange: true
+                },
+              },
+              {
+                path: 'lfeen-payments/clients',
+                canActivate: [authGuard, pageFlagGuard('lfeen-payments'), pageAccessGuard('lfeenPayments')],
+                loadComponent: () =>
+                  import(
+                    './pages/dashboards/dashboard3/pages-d3/lfeen-payments/clients-list/clients-list.component'
+                  ).then((m) => m.LpClientsListComponent),
+                data: {
+                  header: 'page',
+                  titleKey: 'd3.lfeenPayments.clients.title',
+                  breadcrumbKey: 'd3.lfeenPayments.title',
+                  showDate: false
+                },
+              },
+              {
+                path: 'lfeen-payments/clients/:clientId',
+                canActivate: [authGuard, pageFlagGuard('lfeen-payments'), pageAccessGuard('lfeenPayments')],
+                loadComponent: () =>
+                  import(
+                    './pages/dashboards/dashboard3/pages-d3/lfeen-payments/client-details/client-details.component'
+                  ).then((m) => m.LpClientDetailsComponent),
+                data: {
+                  header: 'page',
+                  titleKey: 'd3.lfeenPayments.clients.detailsTitle',
+                  breadcrumbKey: 'd3.lfeenPayments.clients.title',
+                  breadcrumbRoute: 'lfeen-payments/clients',
+                  showBack: true,
+                  showDate: false,
+                  recreateOnParamChange: true
+                },
+              },
+              {
+                path: 'lfeen-payments/return-domains',
+                canActivate: [authGuard, pageFlagGuard('lfeen-payments'), pageAccessGuard('lfeenPayments')],
+                loadComponent: () =>
+                  import(
+                    './pages/dashboards/dashboard3/pages-d3/lfeen-payments/return-domains/return-domains.component'
+                  ).then((m) => m.LpReturnDomainsComponent),
+                data: {
+                  header: 'page',
+                  titleKey: 'd3.lfeenPayments.domains.title',
+                  breadcrumbKey: 'd3.lfeenPayments.title',
+                  showDate: false
+                },
+              },
+              {
+                path: 'lfeen-payments/reconciliation',
+                canActivate: [authGuard, pageFlagGuard('lfeen-payments'), pageAccessGuard('lfeenPayments')],
+                loadComponent: () =>
+                  import(
+                    './pages/dashboards/dashboard3/pages-d3/lfeen-payments/reconciliation/reconciliation.component'
+                  ).then((m) => m.LpReconciliationComponent),
+                data: {
+                  header: 'page',
+                  titleKey: 'd3.lfeenPayments.recon.title',
+                  breadcrumbKey: 'd3.lfeenPayments.title',
+                  showDate: false
+                },
+              },
               {
                 path: 'ban-refunds',
                 canActivate: [authGuard, pageAccessGuard('banRefunds')],

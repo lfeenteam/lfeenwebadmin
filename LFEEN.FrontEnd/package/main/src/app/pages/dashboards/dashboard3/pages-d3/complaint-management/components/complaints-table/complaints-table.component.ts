@@ -289,7 +289,8 @@ export class ComplaintsTableComponent implements OnChanges {
   displaySubject(complaint: Complaint): string {
     const subject = complaint.subject?.trim();
     if (subject) {
-      const key = ticketSubjectLabelKey(subject);
+      // Raw subject first, then the API's English label (covers topics missing from the local list).
+      const key = ticketSubjectLabelKey(subject) ?? ticketSubjectLabelKey(complaint.subjectEn);
       if (key) return this.translate.instant(key);
       const text = this.translate.currentLang === 'en'
         ? complaint.subjectEn?.trim() || subject
@@ -312,7 +313,8 @@ export class ComplaintsTableComponent implements OnChanges {
   displayResolvedSubject(complaint: Complaint): string {
     const subject = complaint.subject?.trim();
     if (subject) {
-      const key = ticketSubjectLabelKey(subject);
+      // Raw subject first, then the API's English label (covers topics missing from the local list).
+      const key = ticketSubjectLabelKey(subject) ?? ticketSubjectLabelKey(complaint.subjectEn);
       if (key) return this.translate.instant(key);
       const text = this.translate.currentLang === 'en'
         ? complaint.subjectEn?.trim() || subject

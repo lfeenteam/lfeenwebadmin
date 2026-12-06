@@ -5,12 +5,32 @@ export function toLatinDigits(value: string): string {
 }
 
 /**
+ * Characters that carry no letters for a search: invisible format marks (RLM / LRM / ZWJ …,
+ * often pasted along with Arabic text), emoji and their variation selectors, and tatweel «ـ».
+ * The database collation gives them no weight, so a query made only of them would match
+ * every row (TAS-2999) — they're dropped before anything is sent or matched.
+ */
+const WEIGHTLESS = /[\p{Cf}\p{Extended_Pictographic}\u{FE00}-\u{FE0F}\u{1F3FB}-\u{1F3FF}ـ]/gu;
+
+/**
+ * The query as it goes to the server: Latin digits, no weightless characters, single spaces,
+ * trimmed. Empty when nothing searchable is left.
+ */
+export function cleanSearchQuery(value: string | null | undefined): string {
+  return toLatinDigits(value ?? '')
+    .replace(WEIGHTLESS, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/**
  * A form of the text for matching only: lower case, Latin digits, no tashkeel / tatweel, and
  * the letters people type interchangeably folded together (أ إ آ ٱ → ا, ة → ه, ى → ي,
  * ؤ → و, ئ → ي), so «احمد» finds «أحمد».
  */
 export function normalizeSearchText(value: string | null | undefined): string {
   return toLatinDigits(value ?? '')
+    .replace(WEIGHTLESS, '')
     .toLowerCase()
     .replace(/[ً-ٰٟـ]/g, '') // tashkeel, superscript alef, tatweel
     .replace(/[آأإٱ]/g, 'ا') // آ أ إ ٱ → ا
