@@ -25,6 +25,8 @@ export class LpConfirmDialogComponent {
   @Input() descKey: string | null = null;
   @Input() descParams: Record<string, unknown> | null = null;
   @Input() confirmKey = 'd3.lfeenPayments.confirm';
+  /** The dismiss button; pass `d3.lfeenPayments.back` when the confirm label itself reads like "cancel". */
+  @Input() cancelKey = 'd3.lfeenPayments.cancel';
   @Input() icon = 'alert-circle';
   @Input() tone: 'bad' | 'warn' | 'ok' | 'ink' = 'ink';
   /** none: no reason box; optional / required: shown, and required blocks confirming while empty. */

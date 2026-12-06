@@ -38,7 +38,7 @@
     }
 
     <footer class="lp-dlg-foot">
-      <button type="button" class="lp-btn" (click)="close()" [disabled]="busy">{{ 'd3.lfeenPayments.cancel' | translate }}</button>
+      <button type="button" class="lp-btn" (click)="close()" [disabled]="busy">{{ cancelKey | translate }}</button>
       <button type="button" class="lp-btn" [class.is-primary]="tone !== 'bad'" [class.is-danger-solid]="tone === 'bad'"
         [class.is-busy]="busy" [disabled]="busy" (click)="confirm()">
         @if (busy) { <i-tabler name="loader-2" class="icon-16"></i-tabler> }

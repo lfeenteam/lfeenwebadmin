@@ -18,7 +18,7 @@ import { LpConfirmDialogComponent } from '../lp-confirm-dialog/lp-confirm-dialog
 import {
   CLIENT_SCOPES, ClientMerchantsSummary, PayClient, PayClientWithSecret, PayMerchant, clientLastUsed, clientMerchantsSummary,
   grantedScopes, isModuleOff, isUncertainWrite, lfeenAbilities, looksLikeClient, lpDate, lpErrorKey, lpRelative, neverConnected,
-  usableSecrets,
+  textMatches, usableSecrets,
 } from '../lfeen-payments.model';
 
 type ClientFilter = '' | 'active' | 'notConnected' | 'suspended';
@@ -122,8 +122,7 @@ export class LpClientsListComponent implements OnInit {
   }
 
   private get searched(): PayClient[] {
-    const q = this.search.trim().toLowerCase();
-    return q ? this.rows.filter(c => [c.name, c.clientId].some(v => (v ?? '').toLowerCase().includes(q))) : this.rows;
+    return this.rows.filter(c => textMatches([c.name, c.clientId], this.search));
   }
 
   get visible(): PayClient[] {

@@ -2,6 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { hasPermission } from 'src/app/guards/page-access';
 import { riyadhDate } from 'src/app/components/dashboard3/sanctions/sanction-ui.util';
 import { formatAppAmount } from 'src/app/utils/locale-format.util';
+import { normalizeSearchText } from '../../utils/search-text.util';
 
 /**
  * TAS-3055: Lfeen Payments (TAS-3023) — the payment gateway external systems (first one: the
@@ -372,12 +373,19 @@ export function unwrapList<T>(res: unknown): T[] {
   return Array.isArray(items) ? (items as T[]) : [];
 }
 
+/**
+ * Whether any of `fields` contains `query`, matched like the rest of the admin search: Arabic and
+ * Persian digits as Latin («١٠١٠» finds «1010», BUG-3300), case and hamza forms folded. An empty
+ * query matches everything.
+ */
+export function textMatches(fields: readonly (string | null | undefined)[], query: string | null | undefined): boolean {
+  const q = normalizeSearchText(query);
+  return !q || fields.some(v => normalizeSearchText(v).includes(q));
+}
+
 /** Text search over the fields the task names (name, CR, reference) plus the public id. */
 export function merchantMatches(m: PayMerchant, query: string): boolean {
-  const q = query.trim().toLowerCase();
-  if (!q) return true;
-  return [m.displayNameAr, m.displayNameEn, m.legalName, m.crNumber, m.reference, m.publicId]
-    .some(v => (v ?? '').toLowerCase().includes(q));
+  return textMatches([m.displayNameAr, m.displayNameEn, m.legalName, m.crNumber, m.reference, m.publicId], query);
 }
 
 /** A UTC timestamp in Riyadh time ("3 ديسمبر 2026، 10:40 م"); '—' when missing. */
@@ -476,6 +484,13 @@ export function merchantDocTiles(m: PayMerchant): DocTile[] {
     else state = isRequired ? 'missing' : 'notRequired';
     return { type, required: isRequired, doc, state };
   });
+}
+
+/** The line under a tile's name: "No VAT number" belongs to the VAT certificate only; any other optional upload is just optional. */
+export function docTileHintKey(t: Pick<DocTile, 'type' | 'required'>): string {
+  const base = 'd3.lfeenPayments.detail.tile.';
+  if (t.required) return base + 'requiredHint';
+  return base + (t.type === 'vat_certificate' ? 'noVatHint' : 'optionalHint');
 }
 
 export type StepState = 'done' | 'current' | 'todo' | 'warn' | 'bad';

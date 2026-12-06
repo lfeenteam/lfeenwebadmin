@@ -21,7 +21,7 @@ import { LpDocumentViewerComponent } from '../document-viewer/document-viewer.co
 import { LpRiyalComponent } from '../lp-riyal/lp-riyal.component';
 import {
   CAPABILITIES, CAPABILITY_STATES, CapabilitiesRequest, CapabilityKey, CapabilityState, DocTile, LfeenAbilities, LimitsRequest,
-  MerchantDocument, MerchantJourney, MerchantStatus, PayClient, PayMerchant, documentTypeKey, halalasToRiyals, isCapabilityState,
+  MerchantDocument, MerchantJourney, MerchantStatus, PayClient, PayMerchant, docTileHintKey, documentTypeKey, halalasToRiyals, isCapabilityState,
   isModuleOff, isUncertainWrite, lfeenAbilities, looksLikeMerchant, lpDate, lpErrorKey, lpRiyals, merchantDocTiles,
   merchantJourney, merchantName, riyalsToHalalas, secretState, shortKey,
 } from '../lfeen-payments.model';
@@ -239,6 +239,10 @@ export class LpMerchantDetailsComponent implements OnInit, OnDestroy {
   docLabel(type: string): string {
     const key = documentTypeKey(type);
     return key ? this.translate.instant(key) : type;
+  }
+
+  tileHint(t: DocTile): string {
+    return docTileHintKey(t);
   }
 
   /** Names of the documents not accepted yet, joined for a sentence. */

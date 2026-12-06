@@ -3,9 +3,9 @@ import { HttpErrorResponse, provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { LfeenPaymentsService } from '../../services/lfeen-payments.service';
 import {
-  PayMerchant, isIsoDate, isModuleOff, lfeenAbilities, looksLikeMerchant, lpErrorKey, merchantDocTiles, merchantDocsSummary,
+  PayMerchant, docTileHintKey, isIsoDate, isModuleOff, lfeenAbilities, looksLikeMerchant, lpErrorKey, merchantDocTiles, merchantDocsSummary,
   merchantJourney, merchantMatches, merchantName, requiredDocTypes,
-  requirementDocType, riyadhToday, riyalsToHalalas, halalasToRiyals, secretState, shiftIsoDate, unwrapData, unwrapList,
+  requirementDocType, riyadhToday, riyalsToHalalas, halalasToRiyals, secretState, shiftIsoDate, textMatches, unwrapData, unwrapList,
 } from './lfeen-payments.model';
 
 const httpError = (status: number, errorCode?: string) =>
@@ -72,6 +72,18 @@ describe('Lfeen Payments model (TAS-3055)', () => {
     expect(merchantMatches(m, 'mer_3w')).toBeTrue();
     expect(merchantMatches(m, 'غير موجود')).toBeFalse();
     expect(merchantMatches(m, '  ')).toBeTrue();
+  });
+
+  it('finds a merchant by digits typed on an Arabic or Persian keyboard (BUG-3300)', () => {
+    const m = merchant();
+    expect(merchantMatches(m, '١٠١٠١٢٣٤٥٦')).toBeTrue();
+    expect(merchantMatches(m, '١٠١٠')).toBeTrue();
+    expect(merchantMatches(m, '۱۰۱۰۱۲۳')).toBeTrue();
+    expect(merchantMatches(m, 'mer_٣wlBQ')).toBeTrue();
+    expect(merchantMatches(m, 'إختبار')).toBeTrue();
+    expect(merchantMatches(m, '٩٩٩٩')).toBeFalse();
+    expect(textMatches(['Sabeel POS', '6f0c1a2b'], '٦f0c')).toBeTrue();
+    expect(textMatches(['Sabeel POS', null], '')).toBeTrue();
   });
 
   it('shows the merchant name in the admin language with the other one as fallback', () => {
@@ -164,6 +176,20 @@ describe('Lfeen Payments model (TAS-3055)', () => {
     expect(j.upload.state).toBe('done');
     expect(j.review).toEqual({ state: 'done', accepted: 3, total: 3, rejected: 0 });
     expect(j.activation).toEqual({ state: 'done', kind: 'active' });
+  });
+
+  it('says "No VAT number" only under the VAT certificate; other optional uploads are just optional (BUG-3293)', () => {
+    const hints = (m: PayMerchant) => merchantDocTiles(m).map(t => `${t.type}:${docTileHintKey(t).split('.').pop()}`);
+    const withVat = merchant({
+      vatNumber: '300000000000003', requirements: [], missingAcceptedDocuments: [],
+      documents: [{ id: 'a', type: 'authorized_person_id', status: 'rejected', createdAtUtc: '2026-12-03T10:40:00Z' }],
+    });
+    expect(hints(withVat)).toEqual([
+      'commercial_registration:requiredHint', 'iban_letter:requiredHint', 'vat_certificate:requiredHint',
+      'authorized_person_id:optionalHint',
+    ]);
+    const noVat = merchant({ requirements: [], missingAcceptedDocuments: [] });
+    expect(hints(noVat)).toContain('vat_certificate:noVatHint');
   });
 
   it('shows the newest upload of a type, a rejection, and "ready to activate"', () => {

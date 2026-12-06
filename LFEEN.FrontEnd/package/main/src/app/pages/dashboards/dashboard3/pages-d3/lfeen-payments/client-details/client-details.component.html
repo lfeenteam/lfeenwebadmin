@@ -215,7 +215,7 @@
   @if (pending?.kind === 'revoke') {
     <app-lp-confirm-dialog titleKey="d3.lfeenPayments.keys.revokeTitle" [titleParams]="{ hint: $any(pending).secret.hint || '' }"
       [descKey]="usableCount <= 1 ? 'd3.lfeenPayments.keys.revokeLastDesc' : 'd3.lfeenPayments.keys.revokeDesc'"
-      confirmKey="d3.lfeenPayments.keys.revoke" icon="ban" tone="bad"
+      confirmKey="d3.lfeenPayments.keys.revoke" cancelKey="d3.lfeenPayments.back" icon="ban" tone="bad"
       [dir]="dir" [busy]="busy" [error]="error" (confirmed)="confirm($event)" (closed)="closePending()"></app-lp-confirm-dialog>
   }
   @if (newSecret) {

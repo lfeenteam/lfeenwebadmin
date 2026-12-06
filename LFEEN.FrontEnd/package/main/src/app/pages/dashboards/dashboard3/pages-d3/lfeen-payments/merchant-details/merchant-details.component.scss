@@ -135,9 +135,9 @@ $soft: var(--d3-slate-100);
 }
 
 .dt-journey li[data-state='warn'] {
-  .dt-bar { background: repeating-linear-gradient(-45deg, #f97316 0 6px, #fed7aa 6px 10px); }
-  .dt-dot { border: 0; background: #f97316; color: #fff; }
-  small { color: #c2410c; font-weight: 700; }
+  .dt-bar { background: repeating-linear-gradient(-45deg, var(--d3-orange-500) 0 6px, var(--d3-orange-200) 6px 10px); }
+  .dt-dot { border: 0; background: var(--d3-orange-500); color: #fff; }
+  small { color: var(--d3-orange-700); font-weight: 700; }
 }
 
 .dt-journey li[data-state='bad'] {
@@ -169,7 +169,7 @@ $soft: var(--d3-slate-100);
   > span { flex: 1 1 380px; min-width: 0; }
   b { font-weight: 900; }
 
-  &.is-warn { border-color: #fed7aa; background: #fff7ed; color: #7c2d12; > i-tabler { color: #c2410c; } }
+  &.is-warn { border-color: var(--d3-orange-200); background: var(--d3-orange-50); color: var(--d3-orange-900); > i-tabler { color: var(--d3-orange-700); } }
   &.is-ok { border-color: var(--d3-emerald-200); background: var(--d3-emerald-50); color: var(--d3-emerald-900); > i-tabler { color: var(--d3-emerald-700); } }
   &.is-bad { border-color: var(--d3-red-200); background: var(--d3-red-50); color: var(--d3-red-900); > i-tabler { color: var(--d3-red-700); } }
   &.is-info { border-color: var(--d3-blue-200, var(--d3-slate-200)); background: var(--d3-blue-50, var(--d3-slate-50)); color: var(--d3-blue-900, $ink); }
@@ -182,7 +182,7 @@ $soft: var(--d3-slate-100);
   font: inherit;
   font-size: 13px;
   font-weight: 800;
-  color: #c2410c;
+  color: var(--d3-orange-700);
   text-decoration: underline;
   text-underline-offset: 3px;
   cursor: pointer;
@@ -290,7 +290,12 @@ $soft: var(--d3-slate-100);
   flex: none;
   &[data-k='card'] { background: #1a1f71; color: #fff; }
   &[data-k='mada'] { background: #e8f5ef; color: #0f6e4a; font-size: 13px; letter-spacing: 0; }
-  &[data-k='applePay'] { background: var(--d3-slate-700); color: #fff; }
+  // Brand colours are fixed on purpose: --d3-slate-* flip to light tones in dark mode.
+  &[data-k='applePay'] { background: #000; color: #fff; }
+}
+
+:host-context(.dark-theme) .dt-brand[data-k='applePay'] {
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.18);
 }
 
 .dt-cap-name { flex: 1; min-width: 0; font-size: 14px; font-weight: 800; }

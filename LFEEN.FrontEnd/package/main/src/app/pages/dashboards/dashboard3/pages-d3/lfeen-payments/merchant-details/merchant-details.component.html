@@ -172,7 +172,7 @@
                       </span>
                       <div>
                         <b>{{ docLabel(t.type) }}</b>
-                        <small>{{ (t.required ? 'd3.lfeenPayments.detail.tile.requiredHint' : 'd3.lfeenPayments.detail.tile.notRequiredHint') | translate }}</small>
+                        <small>{{ tileHint(t) | translate }}</small>
                         @if (t.state === 'rejected' && t.doc?.rejectionReason) {
                           <small class="dt-doc-reason">{{ 'd3.lfeenPayments.documents.rejectionReason' | translate }}: <span><bdi>{{ t.doc?.rejectionReason }}</bdi></span></small>
                         }
