@@ -136,7 +136,7 @@ $fn-line: var(--d3-slate-100);
 
 .detail-section-title {
   margin-bottom: -2px;
-  color: $fn-faint;
+  color: $fn-muted;
   font-size: 12px;
   font-weight: 700;
 }
@@ -168,7 +168,7 @@ $fn-line: var(--d3-slate-100);
 }
 
 .fn-hero-sub {
-  color: $fn-faint;
+  color: $fn-muted;
   font-size: 12px;
 }
 
@@ -244,7 +244,7 @@ $fn-line: var(--d3-slate-100);
   color: $fn-muted;
   font-size: 13px;
 
-  small { color: $fn-faint; font-size: 11px; }
+  small { color: $fn-muted; font-size: 11px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

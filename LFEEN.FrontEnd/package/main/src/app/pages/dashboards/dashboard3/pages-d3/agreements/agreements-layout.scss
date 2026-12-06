@@ -391,3 +391,19 @@ $graphite: linear-gradient(135deg, #5a5853 0%, #34332f 45%, #1a1a19 100%);
 
   @media (max-width: 576px) { &__actions { width: 100%; .ag-btn { flex: 1; } } }
 }
+
+// ≤768: the fixed 36px height above clipped a wrapped tab label ("Service level agreement").
+// Size each tab to its label, and if the screen is still too narrow, let it wrap and grow.
+@media (max-width: 768px) {
+  .ag-tabs { display: flex; width: 100%; }
+  .ag-tab {
+    flex: 1 1 auto;
+    min-width: 0;
+    height: auto;
+    min-height: 36px;
+    padding: 8px 10px;
+    line-height: 1.3;
+    white-space: normal;
+    text-align: center;
+  }
+}

@@ -172,6 +172,7 @@
               [disabled]="!canManage()"
               [matMenuTriggerFor]="assignMenuFor(c)"
               [title]="assignButtonTitle(c)"
+              (menuOpened)="focusAssignSearch()"
               (click)="$event.stopPropagation(); onAssignBtnClick(c)">
               <i-tabler name="user-plus" class="icon-16"></i-tabler>
               <span class="assign-name">{{ displayAssignedAdminName(c) }}</span>
@@ -236,6 +237,7 @@
               [disabled]="!canManage()"
               [matMenuTriggerFor]="assignMenuFor(c)"
               [title]="assignButtonTitle(c)"
+              (menuOpened)="focusAssignSearch()"
               (click)="$event.stopPropagation(); onAssignBtnClick(c)">
               <span class="assign-circle"><i-tabler name="user-plus" class="icon-16"></i-tabler></span>
               @if (c.assignedAdminName) {
@@ -308,9 +310,12 @@
       <div class="assign-popover-search" (click)="$event.stopPropagation()">
         <i-tabler name="search" class="icon-16"></i-tabler>
         <input
+          #assignSearchInput
           type="text"
           [ngModel]="assignSearchTerm"
           (ngModelChange)="onAssignSearchChange($event)"
+          (keydown)="onAssignSearchKeydown($event)"
+          [attr.aria-label]="'d3.complaints.assignDialog.searchPlaceholder' | translate"
           [placeholder]="'d3.complaints.assignDialog.searchPlaceholder' | translate" />
       </div>
 
@@ -318,7 +323,7 @@
         @for (employee of assignEmployees; track employee.userId) {
           <button mat-menu-item type="button" class="assign-popover-item" [class.selected]="isAssignSelected(employee)"
             [class.inactive]="isAssignInactive(employee)" [disabled]="isAssignInactive(employee)"
-            (click)="selectAssignEmployee(employee)">
+            (click)="selectAssignEmployee(employee)" (keydown)="onAssignItemKeydown($event, employee)">
             <span class="assign-popover-row">
               <span class="assign-popover-avatar">{{ getAssignInitials(employee.fullName) }}</span>
               <span class="assign-popover-meta">

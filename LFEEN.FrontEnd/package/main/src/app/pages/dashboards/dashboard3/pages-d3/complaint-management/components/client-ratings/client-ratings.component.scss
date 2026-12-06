@@ -672,7 +672,7 @@ svg.cr-star {
 }
 
 .cr-range-sep {
-  color: $r-faint;
+  color: $r-muted;
   font-size: 12px;
 }
 
@@ -728,7 +728,7 @@ svg.cr-star {
 .cr .cr-session {
   font-family: 'IBM Plex Mono', ui-monospace, 'SFMono-Regular', Consolas, monospace !important;
   font-size: 11px;
-  color: $r-faint;
+  color: $r-muted;
 }
 
 // Rating: stars + number on a soft pill, tinted by how good the rating is

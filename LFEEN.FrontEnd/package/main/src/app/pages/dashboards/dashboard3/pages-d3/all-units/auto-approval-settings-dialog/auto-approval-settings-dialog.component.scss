@@ -69,7 +69,7 @@ $d3-gray:    var(--d3-slate-100);
     margin-top: 2px;
     font-size: 12px;
     font-weight: 600;
-    color: $d3-label;
+    color: $d3-muted;
   }
 
   .close-btn {
@@ -218,7 +218,7 @@ $d3-gray:    var(--d3-slate-100);
     .percent-suffix {
       font-size: 16px;
       font-weight: 800;
-      color: $d3-label;
+      color: $d3-muted;
     }
   }
 

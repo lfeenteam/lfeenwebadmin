@@ -650,7 +650,7 @@ $bd-ease: cubic-bezier(0.22, 1, 0.36, 1);
   display: flex;
   align-items: center;
   gap: 8px;
-  color: $bd-faint;
+  color: $bd-muted;
   font-size: 12px;
   line-height: 1.4;
 
@@ -728,7 +728,7 @@ $bd-ease: cubic-bezier(0.22, 1, 0.36, 1);
 // Grouped lists
 .bd-section-title {
   margin: 0 0 8px;
-  color: $bd-faint;
+  color: $bd-muted;
   font-size: 12px;
   font-weight: 700;
 }
@@ -775,7 +775,7 @@ $bd-ease: cubic-bezier(0.22, 1, 0.36, 1);
   font-weight: 700;
   text-align: end;
 
-  &--muted { color: $bd-faint; font-weight: 500; }
+  &--muted { color: $bd-muted; font-weight: 500; }
 }
 
 .bd-chips {

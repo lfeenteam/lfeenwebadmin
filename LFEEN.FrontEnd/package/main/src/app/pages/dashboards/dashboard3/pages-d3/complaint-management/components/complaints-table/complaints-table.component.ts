@@ -1,4 +1,4 @@
-import { Component, EventEmitter, Input, OnChanges, Output, SimpleChanges, ViewChild, computed, inject } from '@angular/core';
+import { Component, ElementRef, EventEmitter, Input, OnChanges, Output, SimpleChanges, ViewChild, computed, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { MaterialModule } from 'src/app/material.module';
@@ -58,6 +58,7 @@ export class ComplaintsTableComponent implements OnChanges {
   @Output() clearFilters = new EventEmitter<void>();
 
   @ViewChild('assignMenu') assignMenu!: MatMenu;
+  @ViewChild('assignSearchInput') assignSearchInput?: ElementRef<HTMLInputElement>;
 
   private translate = inject(TranslateService);
   private toastr = inject(ToastrService);
@@ -444,6 +445,33 @@ export class ComplaintsTableComponent implements OnChanges {
     this.assigningComplaint = null;
     this.assignEmployees = [];
     this.assignSearchTerm = '';
+  }
+
+  /** BUG-3326: MatMenu focuses its first item once it renders, which leaves the search out of reach
+   * from the keyboard — move focus to the search after that. */
+  focusAssignSearch(): void {
+    setTimeout(() => this.assignSearchInput?.nativeElement.focus());
+  }
+
+  /** Keeps the menu's typeahead and Tab-to-close away from the search; ArrowDown moves to the first
+   * employee and Escape still closes the menu. */
+  onAssignSearchKeydown(event: KeyboardEvent): void {
+    if (event.key === 'Escape') return;
+    event.stopPropagation();
+    if (event.key === 'ArrowDown') {
+      event.preventDefault();
+      this.assignMenu.focusFirstItem('keyboard');
+    }
+  }
+
+  /** ArrowUp on the first selectable employee goes back to the search. */
+  onAssignItemKeydown(event: KeyboardEvent, employee: AssignableEmployee): void {
+    if (event.key !== 'ArrowUp') return;
+    const firstEnabled = this.assignEmployees.find(e => !this.isAssignInactive(e));
+    if (employee !== firstEnabled) return;
+    event.preventDefault();
+    event.stopPropagation();
+    this.assignSearchInput?.nativeElement.focus();
   }
 
   onAssignSearchChange(term: string): void {

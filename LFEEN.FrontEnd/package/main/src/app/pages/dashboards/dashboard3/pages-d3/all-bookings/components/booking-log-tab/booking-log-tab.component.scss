@@ -113,7 +113,7 @@
 
 // ── Redesign: marker first, each entry a light card on the line ──
 .detail-section-title {
-  color: var(--d3-slate-400);
+  color: var(--d3-slate-500);
   font-size: 12px;
   font-weight: 700;
 }
@@ -161,7 +161,7 @@
   font-weight: 800;
 }
 
-.log-item-meta { color: var(--d3-slate-400); }
+.log-item-meta { color: var(--d3-slate-500); }
 
 @media (prefers-reduced-motion: reduce) {
   .log-item { animation: none; }
