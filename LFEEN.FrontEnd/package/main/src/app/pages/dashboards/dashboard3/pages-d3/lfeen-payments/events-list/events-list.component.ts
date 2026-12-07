@@ -14,6 +14,7 @@ import { LpNavComponent } from '../lp-nav/lp-nav.component';
 import { LpListBarComponent } from '../lp-list/lp-list-bar.component';
 import { LpPagerComponent } from '../lp-list/lp-pager.component';
 import { LpEventDialogComponent } from '../event-dialog/event-dialog.component';
+import { AppPluralPipe } from 'src/app/pipes/app-plural.pipe';
 import {
   EMPTY_LIST_STATE, LpListState, hasListFilters, listQuery, listStateKey, listStateParams, readListState,
 } from '../lp-list/lp-list-state';
@@ -32,7 +33,7 @@ import {
   selector: 'app-lp-events-list',
   standalone: true,
   imports: [CommonModule, TablerIconsModule, TranslateModule, DashboardEmptyComponent, DashboardLoadingComponent, LpNavComponent,
-    LpListBarComponent, LpPagerComponent, LpEventDialogComponent],
+    LpListBarComponent, LpPagerComponent, LpEventDialogComponent, AppPluralPipe],
   templateUrl: './events-list.component.html',
   styleUrl: './events-list.component.scss',
 })

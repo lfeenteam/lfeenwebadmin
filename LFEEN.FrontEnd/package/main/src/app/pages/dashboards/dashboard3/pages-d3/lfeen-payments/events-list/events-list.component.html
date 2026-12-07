@@ -64,7 +64,7 @@
                     <span class="lp-mlabel">{{ 'd3.lfeenPayments.events.col.delivery' | translate }}</span>
                     <span class="lp-pill" [ngClass]="tone(e.deliveryStatus)"><i></i>{{ statusKey(e.deliveryStatus) ? (statusKey(e.deliveryStatus)! | translate) : e.deliveryStatus }}</span>
                     <span class="pl-sub">
-                      {{ 'd3.lfeenPayments.events.attemptsN' | translate: { n: e.attempts ?? 0 } }}
+                      {{ 'd3.lfeenPayments.events.attemptsN' | appPlural: (e.attempts ?? 0) }}
                       @if (e.deliveryStatus === 'pending' && e.nextAttemptAtUtc) { · {{ 'd3.lfeenPayments.events.nextIn' | translate: { when: relative(e.nextAttemptAtUtc) } }} }
                     </span>
                   </td>

@@ -297,6 +297,8 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 :host [dir='rtl'] .cu-who small { text-align: end; }
+// The name carries dir="auto" so a Latin name is cut at its own end; keep it aligned with the row in Arabic.
+:host [dir='rtl'] .cu-who b { text-align: right; }
 
 .cu-av {
   position: relative;

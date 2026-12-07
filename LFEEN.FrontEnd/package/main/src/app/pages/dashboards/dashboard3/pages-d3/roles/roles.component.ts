@@ -243,7 +243,19 @@ export class RolesComponent implements OnInit, OnDestroy {
     this.router.navigate([this.currentLang, 'd3', 'roles', role.id]);
   }
 
-  editRole(role: RoleRow): void {
+  /**
+   * MatDialog restores focus to whatever was focused when it opened. Opened straight from a
+   * mat-menu item, that item is gone by the time the dialog closes, so focus lands on <body>;
+   * put it back on the row's «خيارات الدور» button instead (BUG-3417, same as BUG-3102).
+   */
+  private restoreFocusTo(trigger?: HTMLElement): void {
+    const active = document.activeElement;
+    if (trigger?.isConnected && (!active || active === document.body)) {
+      trigger.focus();
+    }
+  }
+
+  editRole(role: RoleRow, trigger?: HTMLElement): void {
     if (!this.canManage()) return;
     const ref = this.dialog.open(AddRoleDialogComponent, {
       width: '560px',
@@ -254,6 +266,7 @@ export class RolesComponent implements OnInit, OnDestroy {
       data: { departmentId: role.departmentId, role: role.raw, deptName: role.departmentName }
     });
     ref.afterClosed().subscribe(result => {
+      this.restoreFocusTo(trigger);
       if (!result) return;
       const index = this.allRoles.findIndex(r => r.id === role.id);
       if (index !== -1) {
@@ -266,15 +279,15 @@ export class RolesComponent implements OnInit, OnDestroy {
     });
   }
 
-  deleteRole(role: RoleRow): void {
+  deleteRole(role: RoleRow, trigger?: HTMLElement): void {
     if (!this.canManage()) return;
     this.departmentService.getEmployeeCountForRole(role.id).subscribe({
-      next: (count) => this.confirmDeleteRole(role, count),
-      error: () => this.confirmDeleteRole(role, 0)
+      next: (count) => this.confirmDeleteRole(role, count, trigger),
+      error: () => this.confirmDeleteRole(role, 0, trigger)
     });
   }
 
-  private confirmDeleteRole(role: RoleRow, employeeCount: number): void {
+  private confirmDeleteRole(role: RoleRow, employeeCount: number, trigger?: HTMLElement): void {
     const dialogRef = this.dialog.open(DeleteConfirmDialogComponent, {
       width: '440px',
       data: {
@@ -287,6 +300,8 @@ export class RolesComponent implements OnInit, OnDestroy {
     });
 
     dialogRef.afterClosed().subscribe(confirmed => {
+      // Delete already worked only because the count request let the menu close first; don't rely on that.
+      this.restoreFocusTo(trigger);
       if (!confirmed) return;
       this.deletingId = role.id;
       this.departmentService.deleteRole(role.id).subscribe({

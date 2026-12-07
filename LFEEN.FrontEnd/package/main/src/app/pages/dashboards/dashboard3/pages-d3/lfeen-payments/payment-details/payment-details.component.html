@@ -63,7 +63,7 @@
             <article class="pd-attempt" [attr.data-status]="a.status">
               <div class="pd-attempt-top">
                 <span class="lp-pill" [ngClass]="tone(a.status)"><i></i>{{ label('attemptStatus', a.status) }}</span>
-                <b>{{ a.method || '—' }}</b>
+                <b><bdi>{{ methodName(a.method) }}</bdi></b>
                 @if (a.amountPaid) { <span class="pd-att-amount">{{ riyals(a.amountPaid) }} <app-lp-riyal></app-lp-riyal></span> }
                 <small>{{ date(a.createdAtUtc) }}</small>
               </div>
@@ -83,7 +83,7 @@
                 <p class="pd-late" [class.is-bad]="a.lateRefundStatus === 'manual' || a.lateRefundStatus === 'failed'">
                   <i-tabler name="alert-triangle" class="icon-14"></i-tabler>
                   {{ 'd3.lfeenPayments.payments.lateRefund' | translate }}: <b>{{ label('lateRefund', a.lateRefundStatus) }}</b>
-                  @if (a.lateRefundAttempts) { · {{ 'd3.lfeenPayments.events.attemptsN' | translate: { n: a.lateRefundAttempts } }} }
+                  @if (a.lateRefundAttempts) { · {{ 'd3.lfeenPayments.events.attemptsN' | appPlural: a.lateRefundAttempts }} }
                 </p>
               }
             </article>
@@ -106,7 +106,7 @@
           @if (detail.intent.paidAtUtc) { <div><dt>{{ 'd3.lfeenPayments.payments.paidAt' | translate }}</dt><dd>{{ date(detail.intent.paidAtUtc) }}</dd></div> }
           @if (detail.intent.canceledAtUtc) { <div><dt>{{ 'd3.lfeenPayments.payments.canceledAt' | translate }}</dt><dd>{{ date(detail.intent.canceledAtUtc) }}</dd></div> }
           @if (detail.intent.expiresAtUtc && !detail.intent.paidAtUtc) { <div><dt>{{ 'd3.lfeenPayments.payments.expiresAt' | translate }}</dt><dd>{{ date(detail.intent.expiresAtUtc) }}</dd></div> }
-          @if (detail.paymentMethods?.length) { <div><dt>{{ 'd3.lfeenPayments.payments.methodsOffered' | translate }}</dt><dd><bdi class="lp-mono" dir="ltr">{{ detail.paymentMethods!.join(', ') }}</bdi></dd></div> }
+          @if (detail.paymentMethods?.length) { <div><dt>{{ 'd3.lfeenPayments.payments.methodsOffered' | translate }}</dt><dd><bdi>{{ methodsOffered }}</bdi></dd></div> }
           @if (detail.description) { <div><dt>{{ 'd3.lfeenPayments.payments.description' | translate }}</dt><dd><bdi>{{ detail.description }}</bdi></dd></div> }
           @if (detail.returnUrl) { <div><dt>{{ 'd3.lfeenPayments.payments.returnUrl' | translate }}</dt><dd><bdi class="lp-mono pd-url" dir="ltr">{{ detail.returnUrl }}</bdi></dd></div> }
         </dl>

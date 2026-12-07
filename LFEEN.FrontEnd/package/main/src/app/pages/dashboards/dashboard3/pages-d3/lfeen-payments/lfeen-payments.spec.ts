@@ -3,7 +3,13 @@ import { HttpErrorResponse, provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { LfeenPaymentsService } from '../../services/lfeen-payments.service';
 import { readListState } from './lp-list/lp-list-state';
-import { ledgerGroups, lpSearchParam, lpTone, prettyJson, unbalancedGroups, unwrapPage } from './lfeen-payments.model';
+import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { translatePlural } from 'src/app/pipes/app-plural.pipe';
+import { formatAppNumber } from 'src/app/utils/locale-format.util';
+import {
+  PayIntent, ledgerGroups, lpIntentMethod, lpMethodKey, lpMethodList, lpMethodName, lpSearchParam, lpTone, prettyJson, unbalancedGroups,
+  unwrapPage,
+} from './lfeen-payments.model';
 import {
   PayMerchant, docTileHintKey, isIsoDate, isModuleOff, lfeenAbilities, looksLikeMerchant, lpErrorKey, merchantDocTiles, merchantDocsSummary,
   merchantJourney, merchantMatches, merchantName, requiredDocTypes,
@@ -393,5 +399,84 @@ describe('Lfeen Payments v2 rules (TAS-3055)', () => {
     expect(s.status).toEqual(['succeeded']);
     expect([s.from, s.to]).toEqual(['2026-12-01', '2026-12-07']); // swapped into order
     expect(s.extra).toBe('');
+  });
+});
+
+describe('Lfeen Payments method names and attempt counts (BUG-3421)', () => {
+  /** The keys as in src/assets/i18n/ar.json and en.json. */
+  const AR = { d3: { lfeenPayments: {
+    methodName: { card: 'بطاقة', mada: 'مدى', applePay: 'Apple Pay', stcPay: 'STC Pay' },
+    events: { attemptsN: { zero: 'لا توجد محاولات', one: 'محاولة واحدة', two: 'محاولتان', few: '{{count}} محاولات', many: '{{count}} محاولة', other: '{{count}} محاولة' } },
+  } } };
+  const EN = { d3: { lfeenPayments: {
+    methodName: { card: 'Card', mada: 'mada', applePay: 'Apple Pay', stcPay: 'STC Pay' },
+    events: { attemptsN: { zero: 'No attempts', one: '1 attempt', other: '{{count}} attempts' } },
+  } } };
+
+  let translate: TranslateService;
+  const t = (k: string): string => translate.instant(k);
+  const attempts = (n: number) => translatePlural(translate, 'd3.lfeenPayments.events.attemptsN', n);
+  const num = (n: number, lang: string) => formatAppNumber(n, lang);
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({ imports: [TranslateModule.forRoot()] });
+    translate = TestBed.inject(TranslateService);
+    translate.setTranslation('ar', AR);
+    translate.setTranslation('en', EN);
+    translate.use('ar');
+  });
+
+  it('keys every payment method the API sends, whatever its spelling', () => {
+    expect(lpMethodKey('card')).toBe('d3.lfeenPayments.methodName.card');
+    expect(lpMethodKey('apple_pay')).toBe('d3.lfeenPayments.methodName.applePay');
+    expect(lpMethodKey('ApplePay')).toBe('d3.lfeenPayments.methodName.applePay');
+    expect(lpMethodKey('MADA')).toBe('d3.lfeenPayments.methodName.mada');
+    expect(lpMethodKey('stc-pay')).toBe('d3.lfeenPayments.methodName.stcPay');
+    expect(lpMethodKey('tabby')).toBeNull();
+    expect(lpMethodKey(null)).toBeNull();
+  });
+
+  it('shows the translated name in the attempt card, never the raw value', () => {
+    expect(lpMethodName('card', t)).toBe('بطاقة');
+    expect(lpMethodName('apple_pay', t)).toBe('Apple Pay');
+    expect(lpMethodName('tabby', t)).toBe('tabby');        // unknown → as sent, not a raw key
+    expect(lpMethodName(null, t)).toBe('—');
+    translate.use('en');
+    expect(lpMethodName('card', t)).toBe('Card');
+  });
+
+  it('joins the offered methods with the comma of the language', () => {
+    expect(lpMethodList(['card', 'apple_pay'], t, 'ar')).toBe('بطاقة، Apple Pay');
+    expect(lpMethodList(['card', null, 'mada'], t, 'ar')).toBe('بطاقة، مدى');
+    expect(lpMethodList(null, t, 'ar')).toBe('');
+    translate.use('en');
+    expect(lpMethodList(['card', 'apple_pay'], t, 'en')).toBe('Card, Apple Pay');
+  });
+
+  it('names the payment method of an intent: card brand, wallet, or method type', () => {
+    const intent = (over: Partial<PayIntent>): PayIntent => ({ id: '1', publicId: 'pi_1', amount: 100, status: 'succeeded', ...over });
+    expect(lpIntentMethod(intent({ cardBrand: 'VISA', cardLast4: '0010', paymentMethodType: 'card' }), t)).toBe('VISA •• 0010');
+    expect(lpIntentMethod(intent({ wallet: 'apple_pay', paymentMethodType: 'card' }), t)).toBe('Apple Pay');
+    expect(lpIntentMethod(intent({ paymentMethodType: 'mada' }), t)).toBe('مدى');
+    expect(lpIntentMethod(intent({ paymentMethodType: 'card' }), t)).toBe('بطاقة');
+    expect(lpIntentMethod(intent({}), t)).toBe('—');
+    expect(lpIntentMethod(null, t)).toBe('—');
+  });
+
+  it('counts attempts in the right Arabic plural form', () => {
+    expect(attempts(0)).toBe('لا توجد محاولات');
+    expect(attempts(1)).toBe('محاولة واحدة');
+    expect(attempts(2)).toBe('محاولتان');
+    expect(attempts(3)).toBe(`${num(3, 'ar')} محاولات`);
+    expect(attempts(10)).toBe(`${num(10, 'ar')} محاولات`);
+    expect(attempts(11)).toBe(`${num(11, 'ar')} محاولة`);
+    expect(attempts(100)).toBe(`${num(100, 'ar')} محاولة`);
+  });
+
+  it('counts attempts in English with one / other', () => {
+    translate.use('en');
+    expect(attempts(0)).toBe('No attempts');
+    expect(attempts(1)).toBe('1 attempt');
+    expect(attempts(3)).toBe(`${num(3, 'en')} attempts`);
   });
 });

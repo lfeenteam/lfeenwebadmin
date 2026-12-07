@@ -17,7 +17,7 @@ import {
   EMPTY_LIST_STATE, LpListState, hasListFilters, listQuery, listStateKey, listStateParams, readListState,
 } from '../lp-list/lp-list-state';
 import {
-  INTENT_CHANNELS, INTENT_FAILURE_CODES, INTENT_STATUSES, PayClient, PayIntent, isModuleOff, lpDate, lpErrorCode,
+  INTENT_CHANNELS, INTENT_FAILURE_CODES, INTENT_STATUSES, PayClient, PayIntent, isModuleOff, lpDate, lpErrorCode, lpIntentMethod,
   lpRiyals, lpServerMessage, lpTone, lpValueKey, LFEEN_PAY_ERRORS,
 } from '../lfeen-payments.model';
 
@@ -160,11 +160,9 @@ export class LpPaymentsListComponent implements OnInit {
     return lpValueKey('failureCode', c, INTENT_FAILURE_CODES);
   }
 
-  /** "VISA •• 0010", "Apple Pay", or the method type. */
+  /** "VISA •• 0010", "Apple Pay", or the method type's name. */
   method(p: PayIntent): string {
-    if (p.wallet) return p.wallet === 'apple_pay' ? 'Apple Pay' : p.wallet;
-    if (p.cardBrand || p.cardLast4) return [p.cardBrand, p.cardLast4 ? `•• ${p.cardLast4}` : ''].filter(Boolean).join(' ');
-    return p.paymentMethodType || '—';
+    return lpIntentMethod(p, k => this.translate.instant(k));
   }
 
   riyals(h: number | null | undefined): string {

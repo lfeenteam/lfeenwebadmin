@@ -15,8 +15,9 @@ import { LpRiyalComponent } from '../lp-riyal/lp-riyal.component';
 import { LpEventDialogComponent } from '../event-dialog/event-dialog.component';
 import {
   DELIVERY_STATUSES, INTENT_CHANNELS, INTENT_FAILURE_CODES, INTENT_STATUSES, PayAttempt, PayEvent, PayIntentDetail, REFUND_REASONS,
-  REFUND_STATUSES, isModuleOff, ledgerGroups, lpDate, lpRiyals, lpTone, lpValueKey,
+  REFUND_STATUSES, isModuleOff, ledgerGroups, lpDate, lpIntentMethod, lpMethodList, lpMethodName, lpRiyals, lpTone, lpValueKey,
 } from '../lfeen-payments.model';
+import { AppPluralPipe } from 'src/app/pipes/app-plural.pipe';
 
 /** Ledger accounts the contract names; others show under their own name. */
 const KNOWN_LEDGERS = ['GatewayClearing', 'MerchantPayable', 'GatewayFees'];
@@ -32,7 +33,7 @@ const LATE_REFUND = ['pending', 'refunded', 'failed', 'manual'] as const;
   selector: 'app-lp-payment-details',
   standalone: true,
   imports: [CommonModule, RouterLink, TablerIconsModule, TranslateModule, DashboardLoadingComponent, ReviewEmptyStateComponent,
-    LpRiyalComponent, LpEventDialogComponent],
+    LpRiyalComponent, LpEventDialogComponent, AppPluralPipe],
   templateUrl: './payment-details.component.html',
   styleUrl: './payment-details.component.scss',
 })
@@ -141,13 +142,21 @@ export class LpPaymentDetailsComponent implements OnInit, OnDestroy {
     return KNOWN_LEDGERS.includes(account) ? this.translate.instant(`d3.lfeenPayments.recon.ledger.${account}`) : account;
   }
 
-  /** "VISA •• 0010", "Apple Pay", or the method type. */
+  private t = (key: string): string => this.translate.instant(key);
+
+  /** "VISA •• 0010", "Apple Pay", or the method type's name. */
   get method(): string {
-    const p = this.detail?.intent;
-    if (!p) return '—';
-    if (p.wallet) return p.wallet === 'apple_pay' ? 'Apple Pay' : p.wallet;
-    if (p.cardBrand || p.cardLast4) return [p.cardBrand, p.cardLast4 ? `•• ${p.cardLast4}` : ''].filter(Boolean).join(' ');
-    return p.paymentMethodType || '—';
+    return lpIntentMethod(this.detail?.intent, this.t);
+  }
+
+  /** "card" → «بطاقة» / "Card"; an unknown value shows as sent. */
+  methodName(v: string | null | undefined): string {
+    return lpMethodName(v, this.t);
+  }
+
+  /** "card, apple_pay" → «بطاقة، Apple Pay». */
+  get methodsOffered(): string {
+    return lpMethodList(this.detail?.paymentMethods, this.t, this.lang);
   }
 
   riyals(h: number | null | undefined): string {

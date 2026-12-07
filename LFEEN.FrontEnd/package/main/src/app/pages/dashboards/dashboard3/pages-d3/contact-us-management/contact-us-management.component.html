@@ -90,7 +90,7 @@
             (click)="open(item, $event)">
             <span class="cu-who">
               <span class="cu-av">{{ item.name.charAt(0) }}@if (item.status === 'New') { <i class="cu-dot"></i> }</span>
-              <span class="cu-who__text"><b>{{ item.name }}</b><small dir="ltr">{{ item.email || item.phone }}</small></span>
+              <span class="cu-who__text"><b dir="auto" [title]="item.name">{{ item.name }}</b><small dir="ltr" [title]="item.email || item.phone">{{ item.email || item.phone }}</small></span>
             </span>
             <span class="cu-subj">
               <span class="cu-subj__text">{{ item.subject }}</span>

@@ -853,6 +853,38 @@ export function lpValueKey(group: string, value: string | null | undefined, know
   return value && known.includes(value) ? `d3.lfeenPayments.${group}.${value}` : null;
 }
 
+/** Payment-method values the API sends (intent.paymentMethodType / wallet, attempt.method, paymentMethods[]) → name key. */
+const METHOD_NAMES: Record<string, string> = {
+  card: 'card', credit_card: 'card', creditcard: 'card', debit_card: 'card',
+  mada: 'mada', apple_pay: 'applePay', applepay: 'applePay', stc_pay: 'stcPay', stcpay: 'stcPay',
+};
+
+/** i18n key of a payment method ("apple_pay" → d3.lfeenPayments.methodName.applePay), or null to show it raw. */
+export function lpMethodKey(value: string | null | undefined): string | null {
+  const k = value ? METHOD_NAMES[value.trim().toLowerCase().replace(/[\s-]+/g, '_')] : undefined;
+  return k ? `d3.lfeenPayments.methodName.${k}` : null;
+}
+
+/** The translated name of a payment method; an unknown value shows as sent, a missing one as "—". */
+export function lpMethodName(value: string | null | undefined, t: (key: string) => string): string {
+  if (!value) return '—';
+  const k = lpMethodKey(value);
+  return k ? t(k) : value;
+}
+
+/** The offered methods as one line, joined with the Arabic comma in Arabic. */
+export function lpMethodList(values: readonly (string | null | undefined)[] | null | undefined, t: (key: string) => string, lang: string): string {
+  return (values ?? []).filter(Boolean).map(v => lpMethodName(v, t)).join(lang === 'en' ? ', ' : '، ');
+}
+
+/** "VISA •• 0010", the wallet's name, or the method type's name. */
+export function lpIntentMethod(p: PayIntent | null | undefined, t: (key: string) => string): string {
+  if (!p) return '—';
+  if (p.wallet) return lpMethodName(p.wallet, t);
+  if (p.cardBrand || p.cardLast4) return [p.cardBrand, p.cardLast4 ? `•• ${p.cardLast4}` : ''].filter(Boolean).join(' ');
+  return lpMethodName(p.paymentMethodType, t);
+}
+
 /** Sum of each ledger group — they must all be zero; the ids of those that aren't. */
 export function unbalancedGroups(entries: readonly PayLedgerEntry[] | null | undefined): string[] {
   const sums = new Map<string, number>();
