@@ -1,9 +1,10 @@
-import { Component, EventEmitter, Input, OnDestroy, Output } from '@angular/core';
+import { Component, EventEmitter, Input, OnDestroy, Output, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { A11yModule } from '@angular/cdk/a11y';
 import { TablerIconsModule } from 'angular-tabler-icons';
 import { TranslateModule } from '@ngx-translate/core';
+import { CopyService } from '../../../services/copy.service';
 
 /**
  * The secret key of a connected system, shown once (contract §3.3 / §3.5). It is never stored,
@@ -18,6 +19,7 @@ import { TranslateModule } from '@ngx-translate/core';
   styleUrl: './secret-once-dialog.component.scss',
 })
 export class LpSecretOnceDialogComponent implements OnDestroy {
+  private readonly copier = inject(CopyService);
   @Input({ required: true }) secret!: string;
   /** The public client id (cli_…), shown next to it for convenience. */
   @Input() clientId: string | null = null;
@@ -47,20 +49,16 @@ export class LpSecretOnceDialogComponent implements OnDestroy {
     const value = which === 'secret' ? this.secret : this.clientId;
     if (!value) return;
     this.copyFailed = false;
-    if (!navigator.clipboard) {
+    // Silent: this dialog explains the failure inline and reveals the value instead of a toast.
+    if (!this.copier.copy(value, { silent: true })) {
+      // Clipboard blocked: show it so the admin can select it by hand.
       this.copyFailed = true;
       this.revealed = true;
       return;
     }
-    navigator.clipboard.writeText(value).then(() => {
-      this.copied = which;
-      clearTimeout(this.timer);
-      this.timer = setTimeout(() => (this.copied = null), 2000);
-    }).catch(() => {
-      // Clipboard blocked: show it so the admin can select it by hand.
-      this.copyFailed = true;
-      this.revealed = true;
-    });
+    this.copied = which;
+    clearTimeout(this.timer);
+    this.timer = setTimeout(() => (this.copied = null), 2000);
   }
 
   close(): void {

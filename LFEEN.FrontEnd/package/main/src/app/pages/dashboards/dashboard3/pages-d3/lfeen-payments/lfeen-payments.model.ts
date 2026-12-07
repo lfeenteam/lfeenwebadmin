@@ -197,6 +197,13 @@ export const LFEEN_PAY_ERRORS = {
   documentsNotAccepted: 'PAY_MERCHANT_DOCUMENTS_NOT_ACCEPTED',
   documentNotFound: 'PAY_DOCUMENT_NOT_FOUND',
   dateInvalid: 'LFEEN_PAYMENTS_DATE_INVALID',
+  // Contract v2 (TAS-3053)
+  filterInvalid: 'LFEEN_PAYMENTS_FILTER_INVALID',
+  intentNotFound: 'PAY_INTENT_NOT_FOUND',
+  eventNotFound: 'PAY_EVENT_NOT_FOUND',
+  eventNotDeadLettered: 'PAY_EVENT_NOT_DEAD_LETTERED',
+  eventNoEndpoint: 'PAY_EVENT_NO_ENDPOINT',
+  eventChanged: 'PAY_EVENT_CHANGED',
 } as const;
 
 const KNOWN_CODES = new Set<string>(Object.values(LFEEN_PAY_ERRORS));
@@ -221,10 +228,19 @@ export function isModuleOff(err: unknown): boolean {
  * `context` = what the screen was acting on: GET documents/{id}/file answers a missing
  * document with PAY_MERCHANT_NOT_FOUND today, which must not read "merchant not found".
  */
-export function lpErrorKey(err: unknown, context: 'merchant' | 'document' | 'client' | 'domain' | 'recon' = 'merchant'): string | null {
+export function lpErrorKey(
+  err: unknown,
+  context: 'merchant' | 'document' | 'client' | 'domain' | 'recon' | 'intent' | 'event' | 'list' = 'merchant',
+): string | null {
   const code = lpErrorCode(err);
   const status = (err as HttpErrorResponse)?.status ?? 0;
   switch (code) {
+    case LFEEN_PAY_ERRORS.filterInvalid: return 'd3.lfeenPayments.errors.filterInvalid';
+    case LFEEN_PAY_ERRORS.intentNotFound: return 'd3.lfeenPayments.errors.intentNotFound';
+    case LFEEN_PAY_ERRORS.eventNotFound: return 'd3.lfeenPayments.errors.eventNotFound';
+    case LFEEN_PAY_ERRORS.eventNotDeadLettered: return 'd3.lfeenPayments.errors.eventNotDeadLettered';
+    case LFEEN_PAY_ERRORS.eventNoEndpoint: return 'd3.lfeenPayments.errors.eventNoEndpoint';
+    case LFEEN_PAY_ERRORS.eventChanged: return 'd3.lfeenPayments.errors.eventChanged';
     case LFEEN_PAY_ERRORS.clientNotFound: return 'd3.lfeenPayments.errors.clientNotFound';
     case LFEEN_PAY_ERRORS.clientInvalid: return 'd3.lfeenPayments.errors.clientInvalid';
     case LFEEN_PAY_ERRORS.merchantNotFound:
@@ -238,6 +254,8 @@ export function lpErrorKey(err: unknown, context: 'merchant' | 'document' | 'cli
   if (status === 404) {
     if (isModuleOff(err) && context !== 'domain') return 'd3.lfeenPayments.errors.moduleOff';
     return context === 'domain' ? 'd3.lfeenPayments.errors.domainNotFound'
+      : context === 'intent' ? 'd3.lfeenPayments.errors.intentNotFound'
+      : context === 'event' ? 'd3.lfeenPayments.errors.eventNotFound'
       : context === 'document' ? 'd3.lfeenPayments.errors.documentNotFound'
       : context === 'client' ? 'd3.lfeenPayments.errors.clientNotFound'
       : 'd3.lfeenPayments.errors.merchantNotFound';
@@ -597,4 +615,267 @@ export function clientMerchantsSummary(clientId: string, merchants: PayMerchant[
     pending: mine.filter(m => m.status === 'pending_review').length,
     forced: mine.filter(m => m.status === 'active' && (m.missingAcceptedDocuments?.length ?? 0) > 0).length,
   };
+}
+
+// =====================================================================================
+// Contract v2 (07/12, TAS-3053): one page shape for lists (§6.3), merchants with pages
+// (§4.1), payment intents (§7), refunds (§8) and events with redelivery (§9).
+// =====================================================================================
+
+/** §6.3 — `totalPages` is 0 when nothing matches; newest first, always. */
+export interface LpPage<T> {
+  items: T[];
+  pageNumber: number;
+  pageSize: number;
+  totalCount: number;
+  totalPages: number;
+  hasNextPage: boolean;
+  hasPreviousPage: boolean;
+}
+
+/** The shared list filters (§6.3); each list adds its own on top. */
+export interface LpListQuery {
+  pageNumber: number;
+  pageSize?: number;
+  search?: string | null;
+  /** System id or cli_… */
+  client?: string | null;
+  /** Merchant id or mer_… */
+  merchant?: string | null;
+  /** yyyy-MM-dd Riyadh days, both included. */
+  from?: string | null;
+  to?: string | null;
+  /** One or more values, sent comma-separated. */
+  status?: readonly string[] | null;
+}
+
+export const LP_PAGE_SIZE = 20;
+export const LP_SEARCH_MAX = 100;
+
+/**
+ * A page from the relay, whatever wraps it. An array (the v1 shape — the server ignored
+ * pageNumber) becomes one page holding everything, so a list keeps working against an older API.
+ */
+export function unwrapPage<T>(res: unknown, query?: Pick<LpListQuery, 'pageNumber' | 'pageSize'>): LpPage<T> & { legacy: boolean } {
+  const data = unwrapData<unknown>(res);
+  if (Array.isArray(data)) {
+    return {
+      items: data as T[], pageNumber: 1, pageSize: data.length, totalCount: data.length,
+      totalPages: data.length ? 1 : 0, hasNextPage: false, hasPreviousPage: false, legacy: true,
+    };
+  }
+  const p = (data ?? {}) as Partial<LpPage<T>>;
+  const items = Array.isArray(p.items) ? p.items : [];
+  const pageSize = p.pageSize ?? query?.pageSize ?? LP_PAGE_SIZE;
+  const totalCount = p.totalCount ?? items.length;
+  const totalPages = p.totalPages ?? (totalCount ? Math.ceil(totalCount / Math.max(1, pageSize)) : 0);
+  const pageNumber = p.pageNumber ?? query?.pageNumber ?? 1;
+  return {
+    items, pageNumber, pageSize, totalCount, totalPages,
+    hasNextPage: p.hasNextPage ?? pageNumber < totalPages,
+    hasPreviousPage: p.hasPreviousPage ?? pageNumber > 1,
+    legacy: false,
+  };
+}
+
+/** The text a list may send as `search` (§6.3: 100 characters at most). */
+export function lpSearchParam(v: string | null | undefined): string {
+  return (v ?? '').trim().slice(0, LP_SEARCH_MAX);
+}
+
+/** The server's own words for a 400 filter error — it names the field (shown under our sentence). */
+export function lpServerMessage(err: unknown): string {
+  const body = (err as HttpErrorResponse)?.error;
+  const m = body && typeof body === 'object' && !(body instanceof Blob) ? (body as any).message : '';
+  return typeof m === 'string' ? m.trim() : '';
+}
+
+// ----- Payment intents (§7) -----
+
+export const INTENT_STATUSES = ['requires_payment', 'processing', 'requires_capture', 'succeeded', 'failed', 'canceled', 'expired'] as const;
+export type IntentStatus = typeof INTENT_STATUSES[number];
+export const INTENT_CHANNELS = ['online', 'pos', 'link'] as const;
+export type IntentChannel = typeof INTENT_CHANNELS[number];
+export const INTENT_FAILURE_CODES = [
+  'card_declined', 'insufficient_funds', 'expired_card', 'authentication_failed', 'suspected_fraud', 'processing_error',
+] as const;
+
+export interface PayIntent {
+  id: string;
+  publicId: string;
+  clientKey?: string | null;
+  clientName?: string | null;
+  merchantKey?: string | null;
+  merchantPublicId?: string | null;
+  merchantName?: string | null;
+  /** Halalas. */
+  amount: number;
+  amountReceived?: number | null;
+  amountRefunded?: number | null;
+  amountRefundReserved?: number | null;
+  currency?: string | null;
+  merchantReference?: string | null;
+  channel?: IntentChannel | string | null;
+  status: IntentStatus | string;
+  failureCode?: string | null;
+  paymentMethodType?: string | null;
+  cardBrand?: string | null;
+  cardLast4?: string | null;
+  wallet?: string | null;
+  fee?: number | null;
+  net?: number | null;
+  expiresAtUtc?: string | null;
+  paidAtUtc?: string | null;
+  canceledAtUtc?: string | null;
+  createdAtUtc?: string | null;
+}
+
+export type AttemptStatus = 'open' | 'succeeded' | 'failed' | 'abandoned';
+
+export interface PayAttempt {
+  id: string;
+  merchantTransactionId?: string | null;
+  method?: string | null;
+  status: AttemptStatus | string;
+  checkoutId?: string | null;
+  /** HyperPay's own result — the first thing support asks for. */
+  resultCode?: string | null;
+  resultDescription?: string | null;
+  gatewayTransactionId?: string | null;
+  amountPaid?: number | null;
+  /** Money taken on an intent that couldn't accept it: pending / refunded / failed / manual. */
+  lateRefundStatus?: string | null;
+  lateRefundAttempts?: number | null;
+  lateRefundAttemptedAtUtc?: string | null;
+  createdAtUtc?: string | null;
+  completedAtUtc?: string | null;
+}
+
+export interface PayLedgerEntry {
+  groupId: string;
+  account: string;
+  /** Halalas; each groupId sums to zero. */
+  amount: number;
+  sourceType?: string | null;
+  sourceId?: string | null;
+  createdAtUtc?: string | null;
+}
+
+export interface PayIntentDetail {
+  intent: PayIntent;
+  description?: string | null;
+  returnUrl?: string | null;
+  paymentMethods?: string[] | null;
+  authorizationCode?: string | null;
+  gatewayTransactionId?: string | null;
+  /** Halalas still refundable now. */
+  refundable?: number | null;
+  attempts?: PayAttempt[] | null;
+  ledger?: PayLedgerEntry[] | null;
+  refunds?: PayRefund[] | null;
+  events?: PayEvent[] | null;
+}
+
+// ----- Refunds (§8) -----
+
+export const REFUND_STATUSES = ['pending', 'succeeded', 'failed'] as const;
+export type RefundStatus = typeof REFUND_STATUSES[number];
+export const REFUND_REASONS = ['requested_by_customer', 'duplicate', 'fraudulent', 'other'] as const;
+
+export interface PayRefund {
+  id: string;
+  publicId: string;
+  clientKey?: string | null;
+  clientName?: string | null;
+  merchantKey?: string | null;
+  merchantPublicId?: string | null;
+  merchantName?: string | null;
+  paymentIntentPublicId?: string | null;
+  amount: number;
+  currency?: string | null;
+  status: RefundStatus | string;
+  reason?: string | null;
+  description?: string | null;
+  merchantReference?: string | null;
+  failureCode?: string | null;
+  gatewayTransactionId?: string | null;
+  gatewayResultCode?: string | null;
+  createdAtUtc?: string | null;
+  completedAtUtc?: string | null;
+}
+
+// ----- Events (§9) -----
+
+export const DELIVERY_STATUSES = ['pending', 'delivered', 'dead_lettered'] as const;
+export type DeliveryStatus = typeof DELIVERY_STATUSES[number];
+
+export interface PayEvent {
+  id: string;
+  publicId: string;
+  clientKey?: string | null;
+  clientName?: string | null;
+  merchantPublicId?: string | null;
+  type: string;
+  objectId?: string | null;
+  deliveryStatus: DeliveryStatus | string;
+  attempts?: number | null;
+  nextAttemptAtUtc?: string | null;
+  deliveredAtUtc?: string | null;
+  lastError?: string | null;
+  /** The system has a working webhook URL registered before the event. */
+  deliverable?: boolean | null;
+  /** «إعادة الإرسال» shows only when true (§9.1). */
+  canRedeliver?: boolean | null;
+  createdAtUtc?: string | null;
+}
+
+export interface PayEventDetail {
+  event: PayEvent;
+  /** The body exactly as the system receives it. */
+  payload?: unknown;
+}
+
+// ----- Display rules for the v2 lists -----
+
+/** Pill tone for any v2 status value. */
+export function lpTone(status: string | null | undefined): '' | 'is-ok' | 'is-warn' | 'is-bad' | 'is-info' {
+  switch (status) {
+    case 'succeeded': case 'delivered': case 'refunded': return 'is-ok';
+    case 'requires_payment': case 'processing': case 'requires_capture': case 'pending': case 'open': return 'is-warn';
+    case 'failed': case 'dead_lettered': case 'manual': return 'is-bad';
+    case 'canceled': case 'expired': case 'abandoned': return '';
+    default: return 'is-info';
+  }
+}
+
+/** i18n key of a known value, or null to show it raw (a value the frontend doesn't know yet). */
+export function lpValueKey(group: string, value: string | null | undefined, known: readonly string[]): string | null {
+  return value && known.includes(value) ? `d3.lfeenPayments.${group}.${value}` : null;
+}
+
+/** Sum of each ledger group — they must all be zero; the ids of those that aren't. */
+export function unbalancedGroups(entries: readonly PayLedgerEntry[] | null | undefined): string[] {
+  const sums = new Map<string, number>();
+  (entries ?? []).forEach(e => sums.set(e.groupId, (sums.get(e.groupId) ?? 0) + (Number(e.amount) || 0)));
+  return [...sums].filter(([, s]) => s !== 0).map(([g]) => g);
+}
+
+/** Ledger entries grouped by groupId, in the order they first appear. */
+export function ledgerGroups(entries: readonly PayLedgerEntry[] | null | undefined): { groupId: string; entries: PayLedgerEntry[]; sum: number }[] {
+  const groups = new Map<string, PayLedgerEntry[]>();
+  (entries ?? []).forEach(e => {
+    const list = groups.get(e.groupId) ?? [];
+    list.push(e);
+    groups.set(e.groupId, list);
+  });
+  return [...groups].map(([groupId, list]) => ({ groupId, entries: list, sum: list.reduce((s, e) => s + (Number(e.amount) || 0), 0) }));
+}
+
+/** A payload as indented JSON for the event viewer. */
+export function prettyJson(v: unknown): string {
+  if (v == null) return '';
+  if (typeof v === 'string') {
+    try { return JSON.stringify(JSON.parse(v), null, 2); } catch { return v; }
+  }
+  try { return JSON.stringify(v, null, 2); } catch { return String(v); }
 }

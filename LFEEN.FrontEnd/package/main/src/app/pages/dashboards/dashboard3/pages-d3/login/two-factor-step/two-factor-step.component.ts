@@ -24,6 +24,7 @@ import { retryAfterSeconds } from '../../../services/two-factor.service';
 import { LoginResponse, TwoFactorChallenge, TwoFactorMethod } from '../../../interfaces/login.model';
 import { normalizeTwoFactorMethods, twoFactorDeadline } from '../../../interfaces/two-factor.model';
 import { extractApiErrorMessage } from '../../../utils/api-error.util';
+import { sanitizeNumericText } from '../../../utils/digits.util';
 
 /** Why the step hands back to the password form. */
 export type TwoFactorExit = 'cancel' | 'expired';
@@ -148,8 +149,8 @@ export class TwoFactorStepComponent implements OnInit, OnDestroy {
   private onCodeChange(value: string): void {
     this.error.set(null);
     if (this.isRecovery()) return;
-    // Live codes are digits only: drop spaces/dashes pasted with them.
-    const digits = value.replace(/\D/g, '').slice(0, 6);
+    // Live codes are digits only: Arabic/Persian digits become 0–9, spaces/dashes pasted with them go.
+    const digits = sanitizeNumericText(value).slice(0, 6);
     if (digits !== value) this.code.setValue(digits, { emitEvent: false });
     if (DIGITS_ONLY.test(digits)) this.verify();
   }

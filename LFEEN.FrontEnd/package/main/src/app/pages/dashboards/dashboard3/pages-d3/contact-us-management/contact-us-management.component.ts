@@ -18,6 +18,7 @@ import { ContactUsAttachment, ContactUsDetail, ContactUsListItem, ContactUsStatu
 import { ContactUsService } from './services/contact-us.service';
 import { appLocale } from 'src/app/utils/locale-format.util';
 import { AppPluralPipe } from 'src/app/pipes/app-plural.pipe';
+import { CopyService } from '../../services/copy.service';
 
 @Component({
   selector: 'app-contact-us-management', standalone: true,
@@ -25,6 +26,7 @@ import { AppPluralPipe } from 'src/app/pipes/app-plural.pipe';
   templateUrl: './contact-us-management.component.html', styleUrls: ['./contact-us-management.component.scss', './contact-us-layout.scss']
 })
 export class ContactUsManagementComponent implements OnInit, OnDestroy {
+  private readonly copier = inject(CopyService);
   private readonly service = inject(ContactUsService);
   private readonly translate = inject(TranslateService);
   private readonly toastr = inject(ToastrService);
@@ -129,7 +131,7 @@ export class ContactUsManagementComponent implements OnInit, OnDestroy {
 
   /** Copies an email / phone from the side panel. */
   copy(value: string): void {
-    navigator.clipboard?.writeText(value).then(() => this.toastr.success(this.translate.instant('d3.contactUs.layout.copied')));
+    this.copier.copy(value, { successKey: 'd3.contactUs.layout.copied' });
   }
 
   private get currentIndex(): number {

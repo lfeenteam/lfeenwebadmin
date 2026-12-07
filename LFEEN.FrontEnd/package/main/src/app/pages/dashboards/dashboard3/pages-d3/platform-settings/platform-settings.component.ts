@@ -1,4 +1,4 @@
-import { Component, inject, OnInit, OnDestroy, ChangeDetectorRef, computed, signal } from '@angular/core';
+import { Component, inject, OnInit, OnDestroy, ChangeDetectorRef, HostListener, computed, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
@@ -24,6 +24,8 @@ import {
   hasSettingsPermission,
 } from '../../interfaces/platform-settings.model';
 import { ReviewConfirmDialogComponent } from '../build-review/review-confirm-dialog/review-confirm-dialog.component';
+import { HasUnsavedChanges } from 'src/app/guards/unsaved-changes.guard';
+import { confirmLeaveUnsaved } from 'src/app/utils/confirm-leave-unsaved.util';
 
 type GeneralField = keyof UpdatePlatformGeneralSettings;
 
@@ -70,7 +72,7 @@ interface LoginLog {
   templateUrl: './platform-settings.component.html',
   styleUrl: './platform-settings.component.scss'
 })
-export class PlatformSettingsComponent implements OnInit, OnDestroy {
+export class PlatformSettingsComponent implements OnInit, OnDestroy, HasUnsavedChanges {
   private translate = inject(TranslateService);
   private cdr = inject(ChangeDetectorRef);
   private toastr = inject(ToastrService);
@@ -91,6 +93,8 @@ export class PlatformSettingsComponent implements OnInit, OnDestroy {
 
   // System info — GET/PUT /api/settings/general
   form: UpdatePlatformGeneralSettings = { platformName: '', platformUrl: '', supportEmail: '', timeZone: '' };
+  /** The last loaded/saved values; null until the first GET answers. */
+  private savedGeneral: UpdatePlatformGeneralSettings | null = null;
   readonly generalUpdatedAt = signal<string | null>(null);
   readonly generalLoading = signal(false);
   readonly generalError = signal(false);
@@ -500,8 +504,37 @@ export class PlatformSettingsComponent implements OnInit, OnDestroy {
       supportEmail: res.supportEmail ?? '',
       timeZone: res.timeZone ?? '',
     };
+    this.savedGeneral = { ...this.form };
     this.generalUpdatedAt.set(res.updatedAt);
     this.fieldErrors = {};
+  }
+
+  // ── Leaving with unsaved edits (BUG-3379) ──────────────────
+  // Notification switches and turning the reward off save at once, so only the
+  // system-info form and the reward amount / switched-on state can be left unsaved.
+
+  /** System info differs from what's saved (surrounding spaces aren't a change: Save trims them). */
+  private get generalDirty(): boolean {
+    const saved = this.savedGeneral;
+    if (!saved) return false;
+    return GENERAL_FIELD_ORDER.some(f => (this.form[f] ?? '').trim() !== (saved[f] ?? '').trim());
+  }
+
+  hasUnsavedChanges(): boolean {
+    if (!this.canManage()) return false;
+    return this.generalDirty || (this.rewardEditable() && this.rewardDirty);
+  }
+
+  confirmDiscard(): Promise<boolean> {
+    return confirmLeaveUnsaved(this.dialog);
+  }
+
+  @HostListener('window:beforeunload', ['$event'])
+  onBeforeUnload(event: BeforeUnloadEvent): void {
+    if (this.hasUnsavedChanges()) {
+      event.preventDefault();
+      event.returnValue = '';
+    }
   }
 
   private errorMessage(err: HttpErrorResponse): string {

@@ -6,7 +6,6 @@ import { Router } from '@angular/router';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { TablerIconsModule } from 'angular-tabler-icons';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
-import { ToastrService } from 'ngx-toastr';
 import { Subject, Subscription, debounceTime, distinctUntilChanged } from 'rxjs';
 import { DashboardEmptyComponent } from 'src/app/components/dashboard3/dashboard-empty/dashboard-empty.component';
 import { DashboardLoadingComponent } from 'src/app/components/dashboard3/dashboard-loading/dashboard-loading.component';
@@ -23,6 +22,7 @@ import {
 import { fmtDecimal, fmtInt, fmtMs, fmtPercent, fmtRiyadhDateTime, fmtRiyadhTime } from './monitoring-format';
 import { MonitoringChartComponent } from './monitoring-chart/monitoring-chart.component';
 import { RouteDetailDrawerComponent } from './route-detail-drawer/route-detail-drawer.component';
+import { CopyService } from '../../services/copy.service';
 
 type Phase = 'checking' | 'disabled' | 'ready' | 'statusError';
 type Tab = 'routes' | 'slow';
@@ -73,10 +73,10 @@ const SORT_COLUMNS: MonitoringSort[] = ['requests', 'p95', 'avg', 'max', 'errors
   styleUrls: ['./monitoring.component.scss'],
 })
 export class MonitoringComponent implements OnInit {
+  private readonly copier = inject(CopyService);
   private destroyRef = inject(DestroyRef);
   private service = inject(MonitoringService);
   private translate = inject(TranslateService);
-  private toastr = inject(ToastrService);
   private router = inject(Router);
 
   readonly hoursOptions = MONITORING_HOURS;
@@ -537,11 +537,7 @@ export class MonitoringComponent implements OnInit {
 
   copy(traceId: string | null | undefined, event?: Event): void {
     event?.stopPropagation();
-    if (!traceId || !navigator.clipboard) return;
-    navigator.clipboard.writeText(traceId).then(
-      () => this.toastr.success(this.translate.instant('d3.monitoring.copied')),
-      () => { /* clipboard blocked */ },
-    );
+    this.copier.copy(traceId, { successKey: 'd3.monitoring.copied' });
   }
 
   trackRoute = (_: number, r: MonitoringRoute) => routeKeyOf(r);

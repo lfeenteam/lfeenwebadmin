@@ -46,7 +46,7 @@
   @if (summary?.pendingReviewThemesCount) {
     <div class="cc-pending-alert" role="status">
       <i-tabler name="alert-triangle" class="icon-18"></i-tabler>
-      <span>{{ 'd3.controlCenter.pendingAlert' | translate:{ count: fmt(summary!.pendingReviewThemesCount) } }}</span>
+      <span>{{ 'd3.controlCenter.pendingAlert' | appPlural: summary!.pendingReviewThemesCount }}</span>
       <button type="button" class="cc-pending-link" (click)="setActiveTab('themes')">
         {{ 'd3.controlCenter.pendingAlertAction' | translate }}
       </button>

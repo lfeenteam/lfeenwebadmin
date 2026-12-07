@@ -57,7 +57,7 @@
         [class.tf-code-input--digits]="!isRecovery()"
         [formControl]="code"
         [attr.inputmode]="isRecovery() ? 'text' : 'numeric'"
-        [attr.maxlength]="isRecovery() ? 32 : 6"
+        [attr.maxlength]="isRecovery() ? 32 : null"
         [attr.autocomplete]="isRecovery() ? 'off' : 'one-time-code'"
         autocapitalize="off"
         spellcheck="false"

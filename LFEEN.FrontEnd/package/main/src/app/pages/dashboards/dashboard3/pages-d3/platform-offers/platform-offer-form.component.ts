@@ -35,8 +35,12 @@ import { BookingService } from '../all-bookings/services/booking.service';
 import { TimeSelectComponent } from './components/time-select/time-select.component';
 import {
   OfferFormValue,
+  PLATFORM_OFFER_BANNER_ACCEPT,
+  PLATFORM_OFFER_BANNER_MAX_BYTES,
+  PlatformOfferBannerRejection,
   PlatformOfferDetail,
   normalizeDisplayChannel,
+  platformOfferBannerRejection,
 } from './interfaces/platform-offer.model';
 import { PlatformOffersService } from './services/platform-offers.service';
 import { appLocale } from 'src/app/utils/locale-format.util';
@@ -109,6 +113,10 @@ export class PlatformOfferFormComponent implements OnInit {
   open = signal(new Set(['basics']));
   banner?: File;
   preview = signal('');
+  /** BUG-3358: why the last picked banner was refused (the previous image stays). */
+  bannerError = signal<PlatformOfferBannerRejection | null>(null);
+  readonly bannerAccept = PLATFORM_OFFER_BANNER_ACCEPT;
+  readonly bannerMaxMb = PLATFORM_OFFER_BANNER_MAX_BYTES / (1024 * 1024);
   codeState = signal<'idle' | 'checking' | 'ok' | 'taken'>('idle');
   /** Units found by the current server search (all loaded pages of it). */
   unitResults = signal<BookingUnitOption[]>([]);
@@ -305,7 +313,8 @@ export class PlatformOfferFormComponent implements OnInit {
     this.notFound.set(false);
     this.submitted = false;
     this.banner = undefined;
-    this.preview.set('');
+    this.setPreview('');
+    this.bannerError.set(null);
     this.codeState.set('idle');
     this.open.set(new Set(['basics']));
     this.exclusions.clear();
@@ -583,7 +592,9 @@ export class PlatformOfferFormComponent implements OnInit {
       // name so editing an offer keeps its channel; only a truly unknown value is cleared.
       displayChannel: normalizeDisplayChannel(d.displayChannel) ?? '',
     } as any);
-    this.preview.set(d.banner || '');
+    this.banner = undefined;
+    this.setPreview(d.banner || '');
+    this.bannerError.set(null);
     // Replace, never append: a retry or another offer must not duplicate the rows.
     this.exclusions.clear();
     this.messages.clear();
@@ -592,12 +603,25 @@ export class PlatformOfferFormComponent implements OnInit {
     d.customMessages.forEach((x) => this.messages.push(this.message(x)));
     d.offerTerms.forEach((x) => this.terms.push(this.term(x)));
   }
+  /** BUG-3358: check the banner as soon as it's picked (same rules as the server), so a
+   * GIF or a >10 MB image is refused here instead of after the five steps and "Save". */
   file(e: Event) {
-    const f = (e.target as HTMLInputElement).files?.[0];
-    if (f) {
-      this.banner = f;
-      this.preview.set(URL.createObjectURL(f));
-    }
+    const input = e.target as HTMLInputElement;
+    const f = input.files?.[0];
+    // Clear the input so picking the same file again (e.g. after fixing it) fires change.
+    input.value = '';
+    if (!f) return;
+    const rejection = platformOfferBannerRejection(f);
+    this.bannerError.set(rejection);
+    if (rejection) return;
+    this.banner = f;
+    this.setPreview(URL.createObjectURL(f));
+  }
+  /** Swaps the preview and frees the previous local (blob:) preview URL. */
+  private setPreview(url: string) {
+    const old = this.preview();
+    if (old && old !== url && old.startsWith('blob:')) URL.revokeObjectURL(old);
+    this.preview.set(url);
   }
   lang() {
     return this.router.url.split('/')[1] || 'ar';

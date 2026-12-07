@@ -9,8 +9,12 @@
     <div class="balance-info">
       <span class="balance-label">{{ 'd3.wallet.balanceLabel' | translate }}</span>
       <span class="balance-value">
-        {{ fmtAmount(balance) }}
-        <img [src]="currencyIconSrc" alt="" class="riyal-icon" [class.is-text-currency]="isTextCurrency">
+        @if (balance !== null && walletReady) {
+          {{ fmtAmount(balance) }}
+          <img [src]="currencyIconSrc" alt="" class="riyal-icon" [class.is-text-currency]="isTextCurrency">
+        } @else {
+          {{ emptyValue }}
+        }
       </span>
       @if (merchantName !== emptyValue) {
         <span class="merchant-name">{{ merchantName }}</span>

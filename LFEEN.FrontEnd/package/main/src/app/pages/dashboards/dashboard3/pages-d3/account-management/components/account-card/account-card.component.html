@@ -27,7 +27,7 @@
     </div>
     <div>
       <span class="ac-meta-label">{{ 'd3.accountManagement.card.requestDate' | translate }}</span>
-      <span class="ac-meta-value" [class.is-empty]="!account.joinDate"
+      <span class="ac-meta-value ac-meta-value--wrap" [class.is-empty]="!account.joinDate"
         [attr.title]="account.joinDate || null">{{ account.joinDate || '—' }}</span>
     </div>
     <div>

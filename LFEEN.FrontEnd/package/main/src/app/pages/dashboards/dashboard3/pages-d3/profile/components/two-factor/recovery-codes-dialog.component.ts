@@ -6,6 +6,7 @@ import { MaterialModule } from 'src/app/material.module';
 import { TablerIconsModule } from 'angular-tabler-icons';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { ToastrService } from 'ngx-toastr';
+import { CopyService } from '../../../../services/copy.service';
 
 export interface RecoveryCodesDialogData {
   codes: string[];
@@ -30,6 +31,7 @@ export class RecoveryCodesDialogComponent {
   private dialogRef = inject(MatDialogRef<RecoveryCodesDialogComponent>);
   private translate = inject(TranslateService);
   private toastr = inject(ToastrService);
+  private copier = inject(CopyService);
 
   saved = false;
   readonly copied = signal(false);
@@ -50,14 +52,14 @@ export class RecoveryCodesDialogComponent {
     ].join('\r\n');
   }
 
-  async copyAll(): Promise<void> {
-    try {
-      await navigator.clipboard.writeText(this.data.codes.join('\n'));
-      this.copied.set(true);
-      setTimeout(() => this.copied.set(false), 2000);
-    } catch {
+  copyAll(): void {
+    // Silent: this dialog has its own "copy the codes by hand" message.
+    if (!this.copier.copy(this.data.codes.join('\n'), { silent: true })) {
       this.toastr.error(this.translate.instant('d3.profile.twoFactor.copyFailed'));
+      return;
     }
+    this.copied.set(true);
+    setTimeout(() => this.copied.set(false), 2000);
   }
 
   download(): void {

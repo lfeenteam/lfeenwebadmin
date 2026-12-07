@@ -718,6 +718,67 @@ export const routes: Routes = [
                   showDate: false
                 },
               },
+              // TAS-3055 / contract v2 (TAS-3053): payment intents, refunds and events. LfeenPayments.View;
+              // redelivering an event needs LfeenPayments.Operations (the button checks it).
+              {
+                path: 'lfeen-payments/payments',
+                canActivate: [authGuard, pageFlagGuard('lfeen-payments'), pageAccessGuard('lfeenPayments')],
+                loadComponent: () =>
+                  import(
+                    './pages/dashboards/dashboard3/pages-d3/lfeen-payments/payments-list/payments-list.component'
+                  ).then((m) => m.LpPaymentsListComponent),
+                data: {
+                  header: 'page',
+                  titleKey: 'd3.lfeenPayments.payments.title',
+                  breadcrumbKey: 'd3.lfeenPayments.title',
+                  showDate: false
+                },
+              },
+              {
+                path: 'lfeen-payments/payments/:intentId',
+                canActivate: [authGuard, pageFlagGuard('lfeen-payments'), pageAccessGuard('lfeenPayments')],
+                loadComponent: () =>
+                  import(
+                    './pages/dashboards/dashboard3/pages-d3/lfeen-payments/payment-details/payment-details.component'
+                  ).then((m) => m.LpPaymentDetailsComponent),
+                data: {
+                  header: 'page',
+                  titleKey: 'd3.lfeenPayments.payments.detailsTitle',
+                  breadcrumbKey: 'd3.lfeenPayments.payments.title',
+                  breadcrumbRoute: 'lfeen-payments/payments',
+                  showBack: true,
+                  showDate: false,
+                  recreateOnParamChange: true
+                },
+              },
+              {
+                path: 'lfeen-payments/refunds',
+                canActivate: [authGuard, pageFlagGuard('lfeen-payments'), pageAccessGuard('lfeenPayments')],
+                loadComponent: () =>
+                  import(
+                    './pages/dashboards/dashboard3/pages-d3/lfeen-payments/refunds-list/refunds-list.component'
+                  ).then((m) => m.LpRefundsListComponent),
+                data: {
+                  header: 'page',
+                  titleKey: 'd3.lfeenPayments.refunds.title',
+                  breadcrumbKey: 'd3.lfeenPayments.title',
+                  showDate: false
+                },
+              },
+              {
+                path: 'lfeen-payments/events',
+                canActivate: [authGuard, pageFlagGuard('lfeen-payments'), pageAccessGuard('lfeenPayments')],
+                loadComponent: () =>
+                  import(
+                    './pages/dashboards/dashboard3/pages-d3/lfeen-payments/events-list/events-list.component'
+                  ).then((m) => m.LpEventsListComponent),
+                data: {
+                  header: 'page',
+                  titleKey: 'd3.lfeenPayments.events.title',
+                  breadcrumbKey: 'd3.lfeenPayments.title',
+                  showDate: false
+                },
+              },
               {
                 path: 'ban-refunds',
                 canActivate: [authGuard, pageAccessGuard('banRefunds')],
@@ -1306,6 +1367,7 @@ export const routes: Routes = [
               {
                 path: 'settings',
                 canActivate: [authGuard, pageFlagGuard('settings'), settingsViewGuard],
+                canDeactivate: [unsavedChangesGuard],
                 loadComponent: () =>
                   import(
                     './pages/dashboards/dashboard3/pages-d3/platform-settings/platform-settings.component'

@@ -2,6 +2,8 @@ import { TestBed } from '@angular/core/testing';
 import { HttpErrorResponse, provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { LfeenPaymentsService } from '../../services/lfeen-payments.service';
+import { readListState } from './lp-list/lp-list-state';
+import { ledgerGroups, lpSearchParam, lpTone, prettyJson, unbalancedGroups, unwrapPage } from './lfeen-payments.model';
 import {
   PayMerchant, docTileHintKey, isIsoDate, isModuleOff, lfeenAbilities, looksLikeMerchant, lpErrorKey, merchantDocTiles, merchantDocsSummary,
   merchantJourney, merchantMatches, merchantName, requiredDocTypes,
@@ -280,5 +282,116 @@ describe('LfeenPaymentsService (TAS-3055)', () => {
     const req = http.expectOne(r => r.url.endsWith('/reconciliation'));
     expect(req.request.params.get('date')).toBe('2026-12-03');
     req.flush({ success: true, data: { date: '2026-12-03', healthy: true } });
+  });
+
+  // ===== Contract v2 (07/12) =====
+
+  it('asks merchants a page at a time, sending only the filters that are set', () => {
+    let page: any;
+    service.merchantsPage({ pageNumber: 2, pageSize: 20, search: '  ١٠١٠  ', client: 'cli_x', status: ['pending_review', 'active'] })
+      .subscribe(p => (page = p));
+    const req = http.expectOne(r => r.url.endsWith('/merchants'));
+    expect(req.request.params.get('pageNumber')).toBe('2');
+    expect(req.request.params.get('pageSize')).toBe('20');
+    expect(req.request.params.get('status')).toBe('pending_review,active');
+    expect(req.request.params.get('client')).toBe('cli_x');
+    expect(req.request.params.get('search')).toBe('١٠١٠'); // trimmed; the server reads Arabic digits itself (§6.3)
+    expect(req.request.params.has('from')).toBeFalse();
+    req.flush({ success: true, data: { items: [{ id: 'm1', status: 'active' }], pageNumber: 2, pageSize: 20, totalCount: 21, totalPages: 2, hasNextPage: false, hasPreviousPage: true } });
+    expect(page.legacy).toBeFalse();
+    expect(page.totalCount).toBe(21);
+    expect(page.items.length).toBe(1);
+  });
+
+  it('falls back to the v1 array when the server ignores pageNumber', () => {
+    let page: any;
+    service.merchantsPage({ pageNumber: 1 }).subscribe(p => (page = p));
+    http.expectOne(r => r.url.endsWith('/merchants')).flush({ success: true, data: [{ id: 'a', status: 'active' }, { id: 'b', status: 'active' }] });
+    expect(page.legacy).toBeTrue();
+    expect(page.totalCount).toBe(2);
+    expect(page.totalPages).toBe(1);
+  });
+
+  it('lists payments with status, channel and dates, and reads one by pi_…', () => {
+    service.paymentIntents({ pageNumber: 1, status: ['succeeded'], from: '2026-12-01', to: '2026-12-07' }, { channel: 'pos' }).subscribe();
+    const list = http.expectOne(r => r.url.endsWith('/payment-intents'));
+    expect(list.request.params.get('status')).toBe('succeeded');
+    expect(list.request.params.get('channel')).toBe('pos');
+    expect(list.request.params.get('from')).toBe('2026-12-01');
+    expect(list.request.params.get('to')).toBe('2026-12-07');
+    list.flush({ success: true, data: { items: [], totalCount: 0, totalPages: 0 } });
+
+    service.paymentIntent('pi_abc').subscribe();
+    http.expectOne(r => r.url.endsWith('/payment-intents/pi_abc')).flush({ success: true, data: { intent: { id: 'x', publicId: 'pi_abc', amount: 5000, status: 'succeeded' } } });
+  });
+
+  it('sends the events filter as deliveryStatus, and redelivers with a POST and no body', () => {
+    service.events({ pageNumber: 1, status: ['dead_lettered'] }, { type: 'payment_intent.succeeded' }).subscribe();
+    const list = http.expectOne(r => r.url.endsWith('/events'));
+    expect(list.request.params.get('deliveryStatus')).toBe('dead_lettered');
+    expect(list.request.params.has('status')).toBeFalse();
+    expect(list.request.params.get('type')).toBe('payment_intent.succeeded');
+    list.flush({ success: true, data: { items: [], totalCount: 0, totalPages: 0 } });
+
+    service.redeliverEvent('evt_1').subscribe();
+    const post = http.expectOne(r => r.url.endsWith('/events/evt_1/redeliver'));
+    expect(post.request.method).toBe('POST');
+    expect(post.request.body).toBeNull();
+    post.flush({ success: true, data: { id: 'e', publicId: 'evt_1', type: 't', deliveryStatus: 'pending' } });
+  });
+});
+
+describe('Lfeen Payments v2 rules (TAS-3055)', () => {
+  it('reads a page whatever wraps it, and counts pages when the server leaves them out', () => {
+    expect(unwrapPage({ success: true, data: { items: [1, 2], totalCount: 45, pageSize: 20 } }).totalPages).toBe(3);
+    expect(unwrapPage({ items: [], totalCount: 0, totalPages: 0 }).totalPages).toBe(0);
+    expect(unwrapPage([1, 2, 3]).legacy).toBeTrue();
+  });
+
+  it('caps the search at 100 characters', () => {
+    expect(lpSearchParam('x'.repeat(150)).length).toBe(100);
+    expect(lpSearchParam('  pi_1  ')).toBe('pi_1');
+  });
+
+  it('maps the v2 error codes, and a bare 404 on an event to "not found" vs. a closed module', () => {
+    const e = (status: number, errorCode?: string) => new HttpErrorResponse({ status, error: errorCode ? { errorCode } : null });
+    expect(lpErrorKey(e(409, 'PAY_EVENT_NOT_DEAD_LETTERED'), 'event')).toBe('d3.lfeenPayments.errors.eventNotDeadLettered');
+    expect(lpErrorKey(e(409, 'PAY_EVENT_NO_ENDPOINT'), 'event')).toBe('d3.lfeenPayments.errors.eventNoEndpoint');
+    expect(lpErrorKey(e(409, 'PAY_EVENT_CHANGED'), 'event')).toBe('d3.lfeenPayments.errors.eventChanged');
+    expect(lpErrorKey(e(404, 'PAY_INTENT_NOT_FOUND'), 'intent')).toBe('d3.lfeenPayments.errors.intentNotFound');
+    expect(lpErrorKey(e(400, 'LFEEN_PAYMENTS_FILTER_INVALID'), 'list')).toBe('d3.lfeenPayments.errors.filterInvalid');
+    expect(isModuleOff(e(404, 'PAY_EVENT_NOT_FOUND'))).toBeFalse();
+    expect(isModuleOff(e(404))).toBeTrue();
+  });
+
+  it('groups ledger entries and finds a group that does not sum to zero', () => {
+    const entries = [
+      { groupId: 'g1', account: 'GatewayClearing', amount: 5000 },
+      { groupId: 'g1', account: 'MerchantPayable', amount: -4856 },
+      { groupId: 'g1', account: 'GatewayFees', amount: -144 },
+      { groupId: 'g2', account: 'MerchantPayable', amount: 2000 },
+      { groupId: 'g2', account: 'GatewayClearing', amount: -1999 },
+    ];
+    expect(ledgerGroups(entries).map(g => [g.groupId, g.sum])).toEqual([['g1', 0], ['g2', 1]]);
+    expect(unbalancedGroups(entries)).toEqual(['g2']);
+  });
+
+  it('tones the v2 statuses and pretty-prints a payload', () => {
+    expect(lpTone('succeeded')).toBe('is-ok');
+    expect(lpTone('dead_lettered')).toBe('is-bad');
+    expect(lpTone('pending')).toBe('is-warn');
+    expect(lpTone('expired')).toBe('');
+    expect(prettyJson('{"a":1}')).toBe('{\n  "a": 1\n}');
+    expect(prettyJson(null)).toBe('');
+  });
+
+  it('keeps list filters the page knows, in order, and drops the rest', () => {
+    const q = (p: Record<string, string>) => ({ get: (k: string) => p[k] ?? null } as any);
+    const s = readListState(q({ page: '3', status: 'succeeded,bogus,succeeded', from: '2026-12-07', to: '2026-12-01', channel: 'fax' }),
+      ['succeeded', 'failed'], 'channel', ['online', 'pos', 'link']);
+    expect(s.page).toBe(3);
+    expect(s.status).toEqual(['succeeded']);
+    expect([s.from, s.to]).toEqual(['2026-12-01', '2026-12-07']); // swapped into order
+    expect(s.extra).toBe('');
   });
 });

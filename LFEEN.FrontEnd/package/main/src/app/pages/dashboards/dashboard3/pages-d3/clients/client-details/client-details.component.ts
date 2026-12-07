@@ -19,6 +19,7 @@ import { PageTitleOverrideService } from '../../../services/page-title-override.
 import { ClientDetail, clientName } from '../../../interfaces/client.model';
 import { SanctionState, SanctionTarget, daysLeft, parseUtc } from '../../../interfaces/sanction.model';
 import { isForbiddenError } from '../../../utils/transport-error.util';
+import { CopyService } from '../../../services/copy.service';
 
 /** TAS-2552 phase 2: one client — who they are, their bookings, and the platform actions on them. */
 @Component({
@@ -30,6 +31,7 @@ import { isForbiddenError } from '../../../utils/transport-error.util';
   styleUrl: './client-details.component.scss',
 })
 export class ClientDetailsComponent implements OnInit, OnDestroy {
+  private readonly copier = inject(CopyService);
   private route = inject(ActivatedRoute);
   private router = inject(Router);
   private service = inject(ClientsService);
@@ -181,12 +183,10 @@ export class ClientDetailsComponent implements OnInit, OnDestroy {
   private copiedTimer?: ReturnType<typeof setTimeout>;
 
   copy(value: string | null | undefined, which: 'phone' | 'email'): void {
-    if (!value || !navigator.clipboard) return;
-    navigator.clipboard.writeText(value).then(() => {
-      this.copied = which;
-      clearTimeout(this.copiedTimer);
-      this.copiedTimer = setTimeout(() => (this.copied = null), 1500);
-    }).catch(() => { /* clipboard blocked: nothing to show */ });
+    if (!this.copier.copy(value)) return;
+    this.copied = which;
+    clearTimeout(this.copiedTimer);
+    this.copiedTimer = setTimeout(() => (this.copied = null), 1500);
   }
 
   get suspensionLine(): string | null {

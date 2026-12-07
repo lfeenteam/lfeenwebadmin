@@ -8,7 +8,6 @@ import { A11yModule } from '@angular/cdk/a11y';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { TablerIconsModule } from 'angular-tabler-icons';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
-import { ToastrService } from 'ngx-toastr';
 import { Subscription } from 'rxjs';
 import { MonitoringService } from '../../../services/monitoring.service';
 import { transportErrorMessage } from '../../../utils/transport-error.util';
@@ -18,6 +17,7 @@ import {
 } from '../monitoring.model';
 import { fmtDecimal, fmtInt, fmtMs, fmtPercent, fmtRiyadhDateTime } from '../monitoring-format';
 import { MonitoringChartComponent } from '../monitoring-chart/monitoring-chart.component';
+import { CopyService } from '../../../services/copy.service';
 
 /** One API's numbers, its hourly chart and its latest slow requests (TAS-2944). */
 @Component({
@@ -28,10 +28,10 @@ import { MonitoringChartComponent } from '../monitoring-chart/monitoring-chart.c
   styleUrl: './route-detail-drawer.component.scss',
 })
 export class RouteDetailDrawerComponent implements OnChanges {
+  private readonly copier = inject(CopyService);
   private destroyRef = inject(DestroyRef);
   private service = inject(MonitoringService);
   private translate = inject(TranslateService);
-  private toastr = inject(ToastrService);
 
   @Input() target: MonitoringRouteKey | null = null;
   @Input() hours = 24;
@@ -119,11 +119,7 @@ export class RouteDetailDrawerComponent implements OnChanges {
 
   copy(traceId: string | null | undefined, event?: Event): void {
     event?.stopPropagation();
-    if (!traceId || !navigator.clipboard) return;
-    navigator.clipboard.writeText(traceId).then(
-      () => this.toastr.success(this.translate.instant('d3.monitoring.copied')),
-      () => { /* clipboard blocked */ },
-    );
+    this.copier.copy(traceId, { successKey: 'd3.monitoring.copied' });
   }
 
   /**

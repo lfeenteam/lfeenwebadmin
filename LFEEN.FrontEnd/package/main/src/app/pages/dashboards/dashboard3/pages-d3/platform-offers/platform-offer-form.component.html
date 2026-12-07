@@ -154,10 +154,20 @@
                         </span>
                         <input
                           type="file"
-                          accept="image/*"
+                          [attr.accept]="bannerAccept"
+                          [attr.aria-invalid]="bannerError() ? true : null"
+                          aria-describedby="po-banner-hint po-banner-err"
                           (change)="file($event)"
                         />
                       </label>
+                      <small class="field-hint" id="po-banner-hint">{{
+                        "d3.platformOffers.fields.bannerHint" | translate: { maxMb: bannerMaxMb }
+                      }}</small>
+                      @if (bannerError(); as reason) {
+                        <small class="field-error" id="po-banner-err" role="alert">{{
+                          "d3.platformOffers.fields.bannerErrors." + reason | translate: { maxMb: bannerMaxMb }
+                        }}</small>
+                      }
                     }
                     @case ("discount") {
                       <div class="fields two">

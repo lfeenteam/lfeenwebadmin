@@ -603,11 +603,11 @@
 .btn-approve {
   flex: 1;
   background: color-mix(in srgb, var(--d3-ink-900) 5.1%, transparent);
-  color: var(--d3-ink-400);
+  color: var(--d3-ink-500);
   transition: background 0.2s, color 0.2s;
 
   ::ng-deep svg {
-    stroke: var(--d3-ink-400);
+    stroke: var(--d3-ink-500);
     transition: stroke 0.2s;
   }
 

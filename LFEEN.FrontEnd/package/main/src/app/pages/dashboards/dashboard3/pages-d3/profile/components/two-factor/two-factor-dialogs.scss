@@ -78,6 +78,14 @@
   text-align: start;
 }
 
+// The shared panel class sets the dialog content to overflow: visible (styles.scss), so a tall
+// dialog (the authenticator one: QR + key + code) spilled under the buttons with no scroll (BUG-3362).
+// This scrolls the content again inside Material's 65vh limit, keeping the buttons below it.
+.tf-content.mat-mdc-dialog-content {
+  overflow-x: hidden !important;
+  overflow-y: auto !important;
+}
+
 .tf-step {
   display: flex;
   gap: 12px;
@@ -138,6 +146,12 @@
     justify-content: center;
 
     img { width: 100%; height: 100%; display: block; }
+
+    // Short screens: a smaller QR so step 3 shows with less scrolling; the image stays at 200px.
+    @media (max-height: 820px) {
+      width: 220px;
+      height: 220px;
+    }
   }
 }
 

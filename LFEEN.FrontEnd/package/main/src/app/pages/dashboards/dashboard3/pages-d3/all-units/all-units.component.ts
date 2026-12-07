@@ -143,6 +143,9 @@ export class AllUnitsComponent implements AfterViewInit, OnDestroy {
 
   constructor() {
     this.applyTabFromUrl();
+    // The service is app-wide and keeps its last list and stats; refetch both on every
+    // visit so they're current, and a network failure shows up (BUG-3353).
+    this.unitsService.reload();
 
     // sync main data
     effect(() => {

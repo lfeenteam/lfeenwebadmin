@@ -12,6 +12,7 @@ import {
   esimStatusKey,
 } from '../interfaces/esim.model';
 import { appLocale } from 'src/app/utils/locale-format.util';
+import { CopyService } from '../../../services/copy.service';
 
 interface JourneyStep {
   titleKey: string;
@@ -52,6 +53,7 @@ const ADMIN_ACTION_ICONS: Record<EsimAdminActionKey, string> = {
   styleUrls: ['./esim-detail-drawer.component.scss', './esim-detail-drawer-layout.scss']
 })
 export class EsimDetailDrawerComponent implements OnChanges, OnDestroy {
+  private readonly copier = inject(CopyService);
   private translate = inject(TranslateService);
 
   @Input() sim: EsimDetail | null = null;
@@ -75,12 +77,10 @@ export class EsimDetailDrawerComponent implements OnChanges, OnDestroy {
 
   copyTranNo(): void {
     const value = this.sim?.esimTranNo;
-    if (!value || !navigator.clipboard) return;
-    navigator.clipboard.writeText(value).then(() => {
-      this.copied = true;
-      clearTimeout(this.copyTimer);
-      this.copyTimer = setTimeout(() => (this.copied = false), 1600);
-    }, () => {});
+    if (!this.copier.copy(value)) return;
+    this.copied = true;
+    clearTimeout(this.copyTimer);
+    this.copyTimer = setTimeout(() => (this.copied = false), 1600);
   }
 
   /** Gauge geometry (r = 40). */

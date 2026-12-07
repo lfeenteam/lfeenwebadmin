@@ -20,6 +20,7 @@ import { isStaleSubscriptionError, resolveSubscriptionError } from '../interface
 import { discountCodeState, isPercentageDiscount } from './discount-code.util';
 import { CreateDiscountCodeDialogComponent, CreateDiscountCodeDialogData } from './create-discount-code-dialog/create-discount-code-dialog.component';
 import { appLocale } from 'src/app/utils/locale-format.util';
+import { CopyService } from '../../../services/copy.service';
 
 interface DiscountCodeRow {
   code: SubscriptionDiscountCode;
@@ -38,6 +39,7 @@ interface DiscountCodeRow {
   styleUrls: ['./subscription-discount-codes.component.scss', './subscription-discount-codes-layout.scss']
 })
 export class SubscriptionDiscountCodesComponent implements OnInit {
+  private readonly copier = inject(CopyService);
   private readonly destroyRef = inject(DestroyRef);
   private translate = inject(TranslateService);
   private toastr = inject(ToastrService);
@@ -163,13 +165,11 @@ export class SubscriptionDiscountCodesComponent implements OnInit {
   }
 
   copyCode(row: DiscountCodeRow): void {
-    navigator.clipboard?.writeText(row.code.code).then(() => {
-      this.toastr.success(this.translate.instant('d3.discountCodes.copied'));
-      // The copy icon turns into a check for a moment.
-      this.copiedId = row.code.id;
-      clearTimeout(this.copiedTimer);
-      this.copiedTimer = setTimeout(() => (this.copiedId = null), 1400);
-    });
+    if (!this.copier.copy(row.code.code, { successKey: 'd3.discountCodes.copied' })) return;
+    // The copy icon turns into a check for a moment.
+    this.copiedId = row.code.id;
+    clearTimeout(this.copiedTimer);
+    this.copiedTimer = setTimeout(() => (this.copiedId = null), 1400);
   }
 
   // ── Layout helpers (display only) ──

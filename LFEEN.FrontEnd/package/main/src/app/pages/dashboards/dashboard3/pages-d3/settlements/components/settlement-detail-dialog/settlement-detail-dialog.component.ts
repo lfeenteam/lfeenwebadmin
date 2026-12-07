@@ -19,6 +19,7 @@ import { PayoutBlockersComponent } from '../payout-blockers/payout-blockers.comp
 import { SettlementsService } from '../../services/settlements.service';
 import { appLocale } from 'src/app/utils/locale-format.util';
 import { RecalculationDialogComponent, RecalculationDialogData, RecalculationDialogResult } from '../recalculation-dialog/recalculation-dialog.component';
+import { CopyService } from '../../../../services/copy.service';
 
 export interface SettlementDetailDialogData {
   id: string;
@@ -122,6 +123,7 @@ const round2 = (value: number): number => Math.round(value * 100) / 100;
   styleUrls: ['./settlement-detail-dialog.component.scss', './settlement-detail-layout.scss']
 })
 export class SettlementDetailDialogComponent {
+  private readonly copier = inject(CopyService);
   private translate = inject(TranslateService);
   private toastr = inject(ToastrService);
   private service = inject(SettlementsService);
@@ -312,9 +314,7 @@ export class SettlementDetailDialogComponent {
 
   copyIban(): void {
     if (!this.data.hasIban) return;
-    navigator.clipboard?.writeText(this.data.iban).then(() => {
-      this.toastr.success(this.translate.instant('d3.settlements.detail.ibanCopied'));
-    });
+    this.copier.copy(this.data.iban, { successKey: 'd3.settlements.detail.ibanCopied' });
   }
 
   // ── Receipt file ────────────────────────────────────────────

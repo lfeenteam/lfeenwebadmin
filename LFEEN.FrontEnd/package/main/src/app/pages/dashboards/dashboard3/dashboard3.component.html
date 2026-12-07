@@ -8,6 +8,7 @@
       (collapsedChange)="onSidebarCollapsedChange($event)"
     
       [mobileMode]="sidebarMobileOpen"
+      [modal]="drawerModal"
       (mobileClose)="closeMobileSidebar()"></app-dashboard3-sidebar>
   }
 
@@ -16,8 +17,9 @@
     <div class="sidebar-overlay" (click)="closeMobileSidebar()"></div>
   }
 
-  <!-- Main Content -->
-  <div class="content-area flex-grow-1 d-flex flex-column" [class.is-canvas]="!isLoginRoute && headerType === 'ceo'">
+  <!-- Main Content (inert behind the open mobile drawer, so Tab can't reach what the backdrop hides) -->
+  <div class="content-area flex-grow-1 d-flex flex-column" [class.is-canvas]="!isLoginRoute && headerType === 'ceo'"
+       [attr.inert]="drawerModal ? '' : null">
     <!-- Header -->
     @if (!isLoginRoute) {
       @if (headerType === 'ceo') {
@@ -51,6 +53,6 @@
 
   <!-- Floating customer-chat button (not on the complaints pages, which show the chats themselves) -->
   @if (!isLoginRoute && !isComplaintsRoute) {
-    <app-client-chat-fab></app-client-chat-fab>
+    <app-client-chat-fab [attr.inert]="drawerModal ? '' : null"></app-client-chat-fab>
   }
 </div>

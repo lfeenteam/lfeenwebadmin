@@ -1,0 +1,88 @@
+<div class="lp-backdrop" (click)="close()"></div>
+<div class="lp-wrap" [dir]="dir">
+  <section class="lp-dialog ev" role="dialog" aria-modal="true" aria-labelledby="ev-title" cdkTrapFocus [cdkTrapFocusAutoCapture]="true">
+    <header class="lp-dlg-head">
+      <span class="lp-dlg-ic" [class.is-bad]="event.deliveryStatus === 'dead_lettered'" [class.is-ok]="event.deliveryStatus === 'delivered'"
+        [class.is-warn]="event.deliveryStatus === 'pending'"><i-tabler name="send" class="icon-22"></i-tabler></span>
+      <div class="lp-dlg-copy">
+        <h2 id="ev-title"><bdi class="lp-mono" dir="ltr">{{ event.type }}</bdi></h2>
+        <p><bdi class="lp-mono" dir="ltr">{{ event.publicId }}</bdi> · {{ date(event.createdAtUtc) }}</p>
+      </div>
+      <button type="button" class="lp-close" (click)="close()" [disabled]="busy" [attr.aria-label]="'d3.lfeenPayments.close' | translate">
+        <i-tabler name="x" class="icon-18"></i-tabler>
+      </button>
+    </header>
+
+    <div class="lp-dlg-body">
+      @if (done) {
+        <p class="lp-banner is-ok" role="status"><i-tabler name="circle-check" class="icon-16"></i-tabler>{{ 'd3.lfeenPayments.events.redelivered' | translate }}</p>
+      }
+
+      <dl class="ev-kv">
+        <div><dt>{{ 'd3.lfeenPayments.events.col.delivery' | translate }}</dt>
+          <dd><span class="lp-pill" [ngClass]="tone(event.deliveryStatus)"><i></i>{{ statusKey(event.deliveryStatus) ? (statusKey(event.deliveryStatus)! | translate) : event.deliveryStatus }}</span></dd></div>
+        <div><dt>{{ 'd3.lfeenPayments.events.col.attempts' | translate }}</dt><dd>{{ event.attempts ?? 0 }}</dd></div>
+        @if (event.nextAttemptAtUtc) {
+          <div><dt>{{ 'd3.lfeenPayments.events.nextAttempt' | translate }}</dt><dd>{{ relative(event.nextAttemptAtUtc) }}</dd></div>
+        }
+        @if (event.deliveredAtUtc) {
+          <div><dt>{{ 'd3.lfeenPayments.events.deliveredAt' | translate }}</dt><dd>{{ date(event.deliveredAtUtc) }}</dd></div>
+        }
+        <div><dt>{{ 'd3.lfeenPayments.events.col.object' | translate }}</dt><dd><bdi class="lp-mono" dir="ltr">{{ event.objectId || '—' }}</bdi></dd></div>
+        <div><dt>{{ 'd3.lfeenPayments.events.col.system' | translate }}</dt><dd><bdi>{{ event.clientName || '—' }}</bdi></dd></div>
+        <div><dt>{{ 'd3.lfeenPayments.events.endpoint' | translate }}</dt>
+          <dd>{{ (event.deliverable ? 'd3.lfeenPayments.events.hasEndpoint' : 'd3.lfeenPayments.events.noEndpoint') | translate }}</dd></div>
+      </dl>
+
+      @if (event.lastError) {
+        <div class="lp-banner is-bad ev-error">
+          <i-tabler name="alert-triangle" class="icon-16"></i-tabler>
+          <div><b>{{ 'd3.lfeenPayments.events.col.lastError' | translate }}</b><bdi class="lp-mono" dir="ltr">{{ event.lastError }}</bdi></div>
+        </div>
+      }
+
+      <div class="ev-payload">
+        <div class="ev-payload-h">
+          <b>{{ 'd3.lfeenPayments.events.payload' | translate }}</b>
+          @if (payload) {
+            <button type="button" class="lp-btn is-sm" (click)="copyPayload()"><i-tabler name="copy" class="icon-14"></i-tabler>{{ 'd3.lfeenPayments.copy' | translate }}</button>
+          }
+        </div>
+        @if (loading) {
+          <div class="ev-pre is-loading" aria-busy="true">{{ 'd3.lfeenPayments.events.loadingPayload' | translate }}</div>
+        } @else if (loadError) {
+          <p class="lp-error" role="alert"><i-tabler name="alert-circle" class="icon-14"></i-tabler>{{ loadError }}
+            <button type="button" class="lp-btn is-sm" (click)="load()">{{ 'd3.state.retry' | translate }}</button></p>
+        } @else {
+          <pre class="ev-pre" dir="ltr" tabindex="0">{{ payload || '{}' }}</pre>
+        }
+      </div>
+
+      @if (confirming) {
+        <div class="lp-banner is-warn" role="alert">
+          <i-tabler name="alert-triangle" class="icon-16"></i-tabler>
+          <div><b>{{ 'd3.lfeenPayments.events.confirmTitle' | translate }}</b><div>{{ 'd3.lfeenPayments.events.confirmBody' | translate }}</div></div>
+        </div>
+      }
+      @if (error) {
+        <p class="lp-error" role="alert"><i-tabler name="alert-circle" class="icon-16"></i-tabler>{{ error }}</p>
+      }
+    </div>
+
+    <footer class="lp-dlg-foot">
+      @if (confirming) {
+        <button type="button" class="lp-btn" (click)="confirming = false" [disabled]="busy">{{ 'd3.lfeenPayments.back' | translate }}</button>
+        <button type="button" class="lp-btn is-primary" [class.is-busy]="busy" [disabled]="busy" (click)="redeliver()">
+          <i-tabler [name]="busy ? 'loader-2' : 'send'" class="icon-16"></i-tabler>{{ 'd3.lfeenPayments.events.confirmButton' | translate }}
+        </button>
+      } @else {
+        <button type="button" class="lp-btn" (click)="close()">{{ 'd3.lfeenPayments.close' | translate }}</button>
+        @if (canRedeliver) {
+          <button type="button" class="lp-btn is-primary" (click)="confirming = true; error = null">
+            <i-tabler name="send" class="icon-16"></i-tabler>{{ 'd3.lfeenPayments.events.redeliver' | translate }}
+          </button>
+        }
+      }
+    </footer>
+  </section>
+</div>

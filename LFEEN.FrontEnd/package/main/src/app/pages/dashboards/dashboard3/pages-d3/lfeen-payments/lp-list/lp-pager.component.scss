@@ -1,0 +1,4 @@
+@use '../lfeen-payments-shared' as *;
+
+:host { display: block; }
+.lp-tz { display: inline-flex; align-items: center; gap: 6px; }

@@ -177,7 +177,7 @@
   <div class="sfd-foot">
     <span class="sfd-foot__state" [class.is-ok]="!missingCount">
       @if (missingCount) {
-        {{ 'd3.serviceForm.layout.missing' | translate: { count: missingCount } }}
+        {{ 'd3.serviceForm.layout.missing' | appPlural: missingCount }}
       } @else {
         <i-tabler name="circle-check" class="icon-16"></i-tabler>{{ (isEdit ? 'd3.serviceForm.layout.readyEdit' : 'd3.serviceForm.layout.ready') | translate }}
       }

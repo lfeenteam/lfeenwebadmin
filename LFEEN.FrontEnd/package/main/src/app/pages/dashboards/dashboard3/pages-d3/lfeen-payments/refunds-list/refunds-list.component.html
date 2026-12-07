@@ -1,0 +1,115 @@
+<div class="lp" [dir]="dir">
+  <header class="lp-top">
+    <span class="lp-badge"><i-tabler name="receipt-refund" class="icon-22"></i-tabler></span>
+    <div class="lp-top-text">
+      <h1>{{ 'd3.lfeenPayments.refunds.title' | translate }}</h1>
+      <p>{{ 'd3.lfeenPayments.refunds.intro' | translate }}</p>
+    </div>
+  </header>
+
+  <app-lp-nav active="refunds"></app-lp-nav>
+
+  @if (loadError === 'off') {
+    <section class="lp-card">
+      <app-dashboard-empty icon="plug-connected-x" titleKey="d3.lfeenPayments.moduleOff" descKey="d3.lfeenPayments.moduleOffDesc"
+        actionKey="d3.state.retry" actionIcon="refresh" (action)="load()"></app-dashboard-empty>
+    </section>
+  } @else {
+    <app-lp-list-bar searchPlaceholderKey="d3.lfeenPayments.refunds.searchPlaceholder" [search]="state.search"
+      [clients]="clients" [client]="state.client" [from]="state.from" [to]="state.to" [canReset]="filtered"
+      (searchChange)="update({ search: $event })" (clientChange)="update({ client: $event })"
+      (rangeChange)="update({ from: $event.from, to: $event.to })" (reset)="resetFilters()">
+      <div class="pl-chips" role="group" [attr.aria-label]="'d3.lfeenPayments.list.status' | translate">
+        @for (s of statuses; track s) {
+          <button type="button" class="pl-chip" [class.is-on]="state.status.includes(s)" [attr.aria-pressed]="state.status.includes(s)"
+            [attr.data-tone]="tone(s)" (click)="toggleStatus(s)">
+            <span class="pl-dot" aria-hidden="true"></span>{{ 'd3.lfeenPayments.refundStatus.' + s | translate }}
+          </button>
+        }
+      </div>
+      @if (state.merchant) {
+        <span class="pl-filter-tag">
+          {{ 'd3.lfeenPayments.list.merchantFilter' | translate }}: <bdi class="lp-mono">{{ state.merchant }}</bdi>
+          <button type="button" (click)="update({ merchant: '' })" [attr.aria-label]="'d3.lfeenPayments.list.removeFilter' | translate"><i-tabler name="x" class="icon-14"></i-tabler></button>
+        </span>
+      }
+    </app-lp-list-bar>
+
+    <p class="lp-banner rf-note"><i-tabler name="info-circle" class="icon-16"></i-tabler>{{ 'd3.lfeenPayments.refunds.pendingNote' | translate }}</p>
+
+    @if (loading && !rows.length) {
+      <app-dashboard-loading variant="table" [rows]="6"></app-dashboard-loading>
+    } @else {
+      <section class="lp-card pl-card" [class.is-refreshing]="loading">
+        <div class="lp-scroll">
+          <table class="lp-table pl-table">
+            <thead>
+              <tr>
+                <th>{{ 'd3.lfeenPayments.refunds.col.refund' | translate }}</th>
+                <th>{{ 'd3.lfeenPayments.refunds.col.payment' | translate }}</th>
+                <th>{{ 'd3.lfeenPayments.payments.col.merchant' | translate }}</th>
+                <th>{{ 'd3.lfeenPayments.payments.col.amount' | translate }}</th>
+                <th>{{ 'd3.lfeenPayments.list.status' | translate }}</th>
+                <th>{{ 'd3.lfeenPayments.refunds.col.reason' | translate }}</th>
+                <th>{{ 'd3.lfeenPayments.list.created' | translate }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (r of rows; track r.id) {
+                <tr [class.is-link]="!!r.paymentIntentPublicId" [attr.tabindex]="r.paymentIntentPublicId ? 0 : null"
+                  (click)="openPayment(r)" (keydown.enter)="openPayment(r)">
+                  <td>
+                    <bdi class="lp-mono pl-id" dir="ltr">{{ r.publicId }}</bdi>
+                    @if (r.merchantReference) { <span class="pl-sub"><bdi dir="ltr">{{ r.merchantReference }}</bdi></span> }
+                  </td>
+                  <td><span class="lp-mlabel">{{ 'd3.lfeenPayments.refunds.col.payment' | translate }}</span><bdi class="lp-mono pl-id" dir="ltr">{{ r.paymentIntentPublicId || '—' }}</bdi></td>
+                  <td>
+                    <span class="lp-mlabel">{{ 'd3.lfeenPayments.payments.col.merchant' | translate }}</span>
+                    @if (r.merchantKey) {
+                      <button type="button" class="pl-link" (click)="openMerchant(r, $event)" (keydown.enter)="$event.stopPropagation()"><bdi>{{ r.merchantName || r.merchantPublicId || '—' }}</bdi></button>
+                    } @else { <bdi>{{ r.merchantName || r.merchantPublicId || '—' }}</bdi> }
+                    @if (r.clientName) { <span class="pl-sub"><bdi>{{ r.clientName }}</bdi></span> }
+                  </td>
+                  <td><span class="lp-mlabel">{{ 'd3.lfeenPayments.payments.col.amount' | translate }}</span><b class="pl-amount">{{ riyals(r.amount) }} <app-lp-riyal></app-lp-riyal></b></td>
+                  <td>
+                    <span class="lp-mlabel">{{ 'd3.lfeenPayments.list.status' | translate }}</span>
+                    <span class="lp-pill" [ngClass]="tone(r.status)"><i></i>{{ statusKey(r.status) ? (statusKey(r.status)! | translate) : r.status }}</span>
+                    @if (r.status === 'failed' && (r.failureCode || r.gatewayResultCode)) {
+                      <span class="pl-sub is-bad"><bdi class="lp-mono" dir="ltr">{{ r.failureCode || r.gatewayResultCode }}</bdi></span>
+                    }
+                  </td>
+                  <td><span class="lp-mlabel">{{ 'd3.lfeenPayments.refunds.col.reason' | translate }}</span>{{ reasonKey(r.reason) ? (reasonKey(r.reason)! | translate) : (r.reason || '—') }}</td>
+                  <td>
+                    <span class="lp-mlabel">{{ 'd3.lfeenPayments.list.created' | translate }}</span>{{ date(r.createdAtUtc) }}
+                    @if (r.completedAtUtc) { <span class="pl-sub">{{ 'd3.lfeenPayments.refunds.completedAt' | translate: { date: date(r.completedAtUtc) } }}</span> }
+                  </td>
+                </tr>
+              } @empty {
+                <tr class="lp-empty-row">
+                  <td colspan="7">
+                    @if (loadError) {
+                      <app-dashboard-empty variant="error" [titleKey]="errorKey()"
+                        [descKey]="loadError === 'forbidden' ? 'd3.state.forbiddenDesc' : loadError === 'filter' ? 'd3.lfeenPayments.list.filterInvalidDesc' : 'd3.state.loadErrorDesc'"
+                        [actionKey]="loadError === 'filter' ? 'd3.lfeenPayments.resetFilters' : 'd3.state.retry'" actionIcon="refresh"
+                        (action)="loadError === 'filter' ? resetFilters() : load()"></app-dashboard-empty>
+                      @if (errorText) { <p class="pl-server">{{ errorText }}</p> }
+                    } @else if (filtered) {
+                      <app-dashboard-empty variant="search" titleKey="d3.lfeenPayments.refunds.noResults" descKey="d3.lfeenPayments.merchants.noResultsDesc"
+                        actionKey="d3.lfeenPayments.resetFilters" actionIcon="x" (action)="resetFilters()"></app-dashboard-empty>
+                    } @else {
+                      <app-dashboard-empty icon="receipt-refund" titleKey="d3.lfeenPayments.refunds.empty" descKey="d3.lfeenPayments.refunds.emptyDesc"></app-dashboard-empty>
+                    }
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+        @if (total) {
+          <app-lp-pager totalKey="d3.lfeenPayments.refunds.total" [page]="state.page" [pages]="pages" [total]="total" [busy]="loading"
+            (pageChange)="update({ page: $event })"></app-lp-pager>
+        }
+      </section>
+    }
+  }
+</div>

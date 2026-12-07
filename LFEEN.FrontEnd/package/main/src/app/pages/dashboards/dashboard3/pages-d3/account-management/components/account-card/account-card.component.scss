@@ -109,7 +109,9 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
 
 .ac-meta {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  // Columns sized by their content, not equal thirds, so a short value («—») leaves room
+  // for the request date and its year (BUG-3382)
+  grid-template-columns: repeat(3, minmax(0, auto));
   margin-top: 16px;
   padding: 12px 0;
   border: 1px solid $line;
@@ -143,6 +145,9 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
   white-space: nowrap;
 
   &.is-empty { color: $faint; font-weight: 600; }
+
+  // The date wraps the year to a second line on a cramped card instead of cutting it off (BUG-3382)
+  &.ac-meta-value--wrap { white-space: normal; }
 }
 
 .ac-mono {

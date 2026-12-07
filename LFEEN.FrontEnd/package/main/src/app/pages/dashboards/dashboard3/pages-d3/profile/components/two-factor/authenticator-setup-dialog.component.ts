@@ -10,6 +10,7 @@ import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { ToastrService } from 'ngx-toastr';
 import { finalize } from 'rxjs';
 import { TwoFactorService, retryAfterSeconds } from '../../../../services/two-factor.service';
+import { CopyService } from '../../../../services/copy.service';
 import { TwoFactorCodesResponse } from '../../../../interfaces/two-factor.model';
 import { extractApiErrorMessage } from '../../../../utils/api-error.util';
 
@@ -28,6 +29,7 @@ export class AuthenticatorSetupDialogComponent implements OnInit {
   private api = inject(TwoFactorService);
   private translate = inject(TranslateService);
   private toastr = inject(ToastrService);
+  private copier = inject(CopyService);
   readonly dialogRef = inject(MatDialogRef<AuthenticatorSetupDialogComponent, TwoFactorCodesResponse>);
 
   readonly loading = signal(true);
@@ -77,14 +79,14 @@ export class AuthenticatorSetupDialogComponent implements OnInit {
     });
   }
 
-  async copyKey(): Promise<void> {
-    try {
-      await navigator.clipboard.writeText(this.sharedKey());
-      this.keyCopied.set(true);
-      setTimeout(() => this.keyCopied.set(false), 2000);
-    } catch {
+  copyKey(): void {
+    // Silent: this dialog has its own "copy the code by hand" message.
+    if (!this.copier.copy(this.sharedKey(), { silent: true })) {
       this.toastr.error(this.translate.instant('d3.profile.twoFactor.copyFailed'));
+      return;
     }
+    this.keyCopied.set(true);
+    setTimeout(() => this.keyCopied.set(false), 2000);
   }
 
   enable(): void {

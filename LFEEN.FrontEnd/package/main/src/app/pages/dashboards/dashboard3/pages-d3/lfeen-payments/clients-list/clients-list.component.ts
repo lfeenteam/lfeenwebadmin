@@ -20,6 +20,7 @@ import {
   grantedScopes, isModuleOff, isUncertainWrite, lfeenAbilities, looksLikeClient, lpDate, lpErrorKey, lpRelative, neverConnected,
   textMatches, usableSecrets,
 } from '../lfeen-payments.model';
+import { CopyService } from '../../../services/copy.service';
 
 type ClientFilter = '' | 'active' | 'notConnected' | 'suspended';
 type RowAction = { kind: 'issue' | 'suspend' | 'reactivate'; client: PayClient };
@@ -38,6 +39,7 @@ type RowAction = { kind: 'issue' | 'suspend' | 'reactivate'; client: PayClient }
   styleUrl: './clients-list.component.scss',
 })
 export class LpClientsListComponent implements OnInit {
+  private readonly copier = inject(CopyService);
   private service = inject(LfeenPaymentsService);
   private translate = inject(TranslateService);
   private login = inject(LoginService);
@@ -69,6 +71,8 @@ export class LpClientsListComponent implements OnInit {
   actionError: string | null = null;
   notice: string | null = null;
   copied: string | null = null;
+  /** Row whose full Client ID is shown because copying it failed. */
+  revealedId: string | null = null;
   private timer?: ReturnType<typeof setTimeout>;
 
   ngOnInit(): void {
@@ -220,12 +224,15 @@ export class LpClientsListComponent implements OnInit {
 
   copy(value: string | null | undefined, id: string, e: Event): void {
     e.stopPropagation();
-    if (!value || !navigator.clipboard) return;
-    navigator.clipboard.writeText(value).then(() => {
-      this.copied = id;
-      clearTimeout(this.timer);
-      this.timer = setTimeout(() => (this.copied = null), 1500);
-    }).catch(() => { /* clipboard blocked */ });
+    if (!value) return;
+    if (!this.copier.copy(value)) {
+      // Blocked clipboard: show the full Client ID (not the short one) so it can be copied by hand.
+      this.revealedId = id;
+      return;
+    }
+    this.copied = id;
+    clearTimeout(this.timer);
+    this.timer = setTimeout(() => (this.copied = null), 1500);
   }
 
   // ===== Row menu =====

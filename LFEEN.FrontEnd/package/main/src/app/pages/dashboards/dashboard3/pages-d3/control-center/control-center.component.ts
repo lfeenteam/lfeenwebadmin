@@ -7,6 +7,7 @@ import { Subscription } from 'rxjs';
 import { DashboardEmptyComponent } from 'src/app/components/dashboard3/dashboard-empty/dashboard-empty.component';
 import { DashboardLoadingComponent } from 'src/app/components/dashboard3/dashboard-loading/dashboard-loading.component';
 import { formatLocalizedNumber } from 'src/app/utils/pagination.util';
+import { AppPluralPipe } from 'src/app/pipes/app-plural.pipe';
 import { API_APP, ControlCenterSummary, ControlCenterTab, SummaryPlatform } from './interfaces/control-center.model';
 import { parseControlCenterError } from './interfaces/control-center-error.util';
 import { formatRiyadh } from './interfaces/riyadh-time.util';
@@ -25,7 +26,7 @@ import { LoginService } from '../../services/login/login.service';
 @Component({
   selector: 'app-control-center',
   standalone: true,
-  imports: [CommonModule, TablerIconsModule, TranslateModule, DashboardEmptyComponent, DashboardLoadingComponent, AppUpdatesComponent, MaintenanceComponent, SeasonalThemesComponent, AlertsHealthComponent],
+  imports: [CommonModule, TablerIconsModule, TranslateModule, AppPluralPipe, DashboardEmptyComponent, DashboardLoadingComponent, AppUpdatesComponent, MaintenanceComponent, SeasonalThemesComponent, AlertsHealthComponent],
   templateUrl: './control-center.component.html',
   styleUrl: './control-center.component.scss'
 })

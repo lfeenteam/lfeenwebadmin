@@ -202,6 +202,11 @@ export class GlobalSearchTriggerComponent {
   @HostListener('window:resize')
   relayout(): void {
     if (!this.overlayRef) return;
+    // The bar got too narrow and the field turned into the icon: drop the list it anchored.
+    if (!this.box().nativeElement.offsetParent) {
+      this.closeList();
+      return;
+    }
     this.overlayRef.updateSize({ width: this.listWidth() });
     this.overlayRef.updatePosition();
   }

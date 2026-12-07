@@ -4,10 +4,10 @@ import { CommonModule } from '@angular/common';
 import { A11yModule } from '@angular/cdk/a11y';
 import { TablerIconsModule } from 'angular-tabler-icons';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
-import { ToastrService } from 'ngx-toastr';
 import { formatLocalizedNumber } from 'src/app/utils/pagination.util';
 import { formatRiyadh } from '../../interfaces/riyadh-time.util';
 import { OpsAlert } from '../../interfaces/ops-alerts.model';
+import { CopyService } from '../../../../services/copy.service';
 
 /** Side drawer with one alert's full record and its `details` as formatted JSON. */
 @Component({
@@ -18,9 +18,9 @@ import { OpsAlert } from '../../interfaces/ops-alerts.model';
   styleUrl: './alert-details-drawer.component.scss'
 })
 export class AlertDetailsDrawerComponent {
+  private readonly copier = inject(CopyService);
   private readonly destroyRef = inject(DestroyRef);
   private translate = inject(TranslateService);
-  private toastr = inject(ToastrService);
 
   @Input() alert: OpsAlert | null = null;
   @Output() closed = new EventEmitter<void>();
@@ -68,10 +68,6 @@ export class AlertDetailsDrawerComponent {
 
   copy(): void {
     const text = this.json;
-    if (!text || !navigator.clipboard) return;
-    navigator.clipboard.writeText(text).then(
-      () => this.toastr.success(this.translate.instant('d3.controlCenter.alerts.drawer.copied')),
-      () => { /* clipboard blocked — nothing to do */ },
-    );
+    this.copier.copy(text, { successKey: 'd3.controlCenter.alerts.drawer.copied' });
   }
 }

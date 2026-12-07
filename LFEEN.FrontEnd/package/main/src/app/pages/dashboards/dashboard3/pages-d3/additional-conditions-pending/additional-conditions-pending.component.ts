@@ -3,7 +3,7 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { Subject, debounceTime, distinctUntilChanged } from 'rxjs';
+import { Subject, Subscription, debounceTime, distinctUntilChanged } from 'rxjs';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { TablerIconsModule } from 'angular-tabler-icons';
 import { ToastrService } from 'ngx-toastr';
@@ -71,6 +71,8 @@ export class AdditionalConditionsPendingComponent implements OnInit {
   isError = false;
 
   private search$ = new Subject<string>();
+  /** The list request in flight — a newer load cancels it, so a late reply can't overwrite (BUG-3376). */
+  private loadSub?: Subscription;
 
   // Sliding thumb under the active level tab (measured, so it fits any label width / RTL).
   @ViewChildren('tabBtn') private tabBtns!: QueryList<ElementRef<HTMLButtonElement>>;
@@ -191,21 +193,25 @@ export class AdditionalConditionsPendingComponent implements OnInit {
   load(append = false): void {
     const scope = this.activeTab;
     const view = this.activeView;
+    // The search as sent: the reply is judged by it, not by what the box holds when it lands.
+    const search = this.search.trim();
+    // Cancel the previous request (older search, "load more", other tab) before sending this one.
+    this.loadSub?.unsubscribe();
     this.pageNumber = append ? this.pageNumber + 1 : 1;
     this.isLoading = true;
     this.isError = false;
-    this.service.list(scope, {
+    this.loadSub = this.service.list(scope, {
       status: this.statusFilter,
-      search: this.search.trim() || undefined,
+      search: search || undefined,
       pageNumber: this.pageNumber,
       pageSize: PAGE_SIZE
-    }).subscribe({
+    }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (res) => {
         if (scope !== this.activeTab || view !== this.activeView) return;
         this.items = append ? [...this.items, ...res.items] : res.items;
         this.hasNextPage = res.hasNextPage;
         // Without a search filter the list total is the tab's real count for this view.
-        if (!this.search.trim()) this.counts[scope] = this.countFrom(res);
+        if (!search) this.counts[scope] = this.countFrom(res);
         if (res.stats) {
           this.summary = {
             pending: res.stats.awaitingReview ?? 0,

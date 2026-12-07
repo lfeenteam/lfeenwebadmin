@@ -13,6 +13,7 @@ import { BookingLogTabComponent } from '../booking-log-tab/booking-log-tab.compo
 import { CatalogIconComponent } from 'src/app/components/dashboard3/catalog-icon/catalog-icon.component';
 import { formatLocalizedDateTime } from 'src/app/utils/date-format.util';
 import { AppPluralPipe } from 'src/app/pipes/app-plural.pipe';
+import { CopyService } from '../../../../services/copy.service';
 
 type BookingDetailTab =   'details' | 'finance' |  'log' | 'services'  ;
 
@@ -54,6 +55,7 @@ interface BookingDetailView {
   styleUrl: './booking-detail-drawer.component.scss'
 })
 export class BookingDetailDrawerComponent implements OnChanges, OnDestroy {
+  private readonly copier = inject(CopyService);
   private translate = inject(TranslateService);
   private bookingService = inject(BookingService);
   private destroyRef = inject(DestroyRef);
@@ -146,12 +148,10 @@ export class BookingDetailDrawerComponent implements OnChanges, OnDestroy {
 
   copyNumber(): void {
     const number = this.bookingDetail?.number;
-    if (!number || !navigator.clipboard) return;
-    navigator.clipboard.writeText(number).then(() => {
-      this.numberCopied = true;
-      clearTimeout(this.copiedTimer);
-      this.copiedTimer = setTimeout(() => (this.numberCopied = false), 1400);
-    }).catch(() => { /* clipboard blocked: nothing to show */ });
+    if (!this.copier.copy(number)) return;
+    this.numberCopied = true;
+    clearTimeout(this.copiedTimer);
+    this.copiedTimer = setTimeout(() => (this.numberCopied = false), 1400);
   }
 
   private setBodyScrollLock(lock: boolean): void {

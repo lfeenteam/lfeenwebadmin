@@ -14,6 +14,13 @@
     </header>
 
     <div class="fc-body">
+      @if (!feature.serverReady) {
+        <div class="fc-box is-amber" role="note">
+          <h3><i-tabler name="server-off" class="icon-16"></i-tabler>{{ 'd3.featureSwitches.confirm.notReadyTitle' | translate }}</h3>
+          {{ 'd3.featureSwitches.confirm.notReadyWarn' | translate }}
+        </div>
+      }
+
       <div class="fc-cons" id="fc-cons">
         <div class="fc-box is-red">
           <h3><i-tabler name="player-stop" class="icon-16"></i-tabler>{{ 'd3.featureSwitches.stops' | translate }}</h3>

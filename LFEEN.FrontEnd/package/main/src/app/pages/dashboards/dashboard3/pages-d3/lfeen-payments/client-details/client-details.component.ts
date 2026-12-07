@@ -22,6 +22,7 @@ import {
   grantedScopes, isModuleOff, isUncertainWrite, lfeenAbilities, looksLikeClient, lpDate, lpErrorKey, lpRelative,
   merchantDocsSummary, merchantName, secretState, usableSecrets,
 } from '../lfeen-payments.model';
+import { CopyService } from '../../../services/copy.service';
 
 type Pending =
   | { kind: 'suspend' }
@@ -44,6 +45,7 @@ type Pending =
   styleUrl: './client-details.component.scss',
 })
 export class LpClientDetailsComponent implements OnInit, OnDestroy {
+  private readonly copier = inject(CopyService);
   private route = inject(ActivatedRoute);
   private router = inject(Router);
   private service = inject(LfeenPaymentsService);
@@ -246,12 +248,10 @@ export class LpClientDetailsComponent implements OnInit, OnDestroy {
 
   copyClientId(): void {
     const v = this.client?.clientId;
-    if (!v || !navigator.clipboard) return;
-    navigator.clipboard.writeText(v).then(() => {
-      this.copied = true;
-      clearTimeout(this.copiedTimer);
-      this.copiedTimer = setTimeout(() => (this.copied = false), 1500);
-    }).catch(() => { /* clipboard blocked */ });
+    if (!this.copier.copy(v)) return;
+    this.copied = true;
+    clearTimeout(this.copiedTimer);
+    this.copiedTimer = setTimeout(() => (this.copied = false), 1500);
   }
 
   private flash(key: string): void {

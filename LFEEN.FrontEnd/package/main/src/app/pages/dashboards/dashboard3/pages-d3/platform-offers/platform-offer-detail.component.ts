@@ -30,6 +30,7 @@ import { PermissionService } from '../../services/permission.service';
 import { MatDialog } from '@angular/material/dialog';
 import { ToastrService } from 'ngx-toastr';
 import { OfferConfirmDialogComponent } from './components/offer-confirm-dialog/offer-confirm-dialog.component';
+import { CopyService } from '../../services/copy.service';
 @Component({
   selector: 'app-platform-offer-detail',
   standalone: true,
@@ -38,6 +39,7 @@ import { OfferConfirmDialogComponent } from './components/offer-confirm-dialog/o
   styleUrls: ['./platform-offers.component.scss', './platform-offers-layout.scss'],
 })
 export class PlatformOfferDetailComponent implements OnInit {
+  private readonly copier = inject(CopyService);
   private route = inject(ActivatedRoute);
   private router = inject(Router);
   private service = inject(PlatformOffersService);
@@ -182,7 +184,7 @@ export class PlatformOfferDetailComponent implements OnInit {
   }
 
   copyCode(code: string) {
-    navigator.clipboard?.writeText(code).then(() => this.toastr.success(this.tr.instant('d3.platformOffers.layout.codeCopied')));
+    this.copier.copy(code, { successKey: 'd3.platformOffers.layout.codeCopied' });
   }
 
   discountText(o: PlatformOfferDetail): string {

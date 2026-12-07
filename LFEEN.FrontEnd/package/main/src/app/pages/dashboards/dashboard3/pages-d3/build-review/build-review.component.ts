@@ -23,6 +23,7 @@ import { BanListingButtonComponent } from 'src/app/components/dashboard3/ban-lis
 import { ReviewEmptyStateComponent } from 'src/app/components/dashboard3/review-empty-state/review-empty-state.component';
 import { HttpErrorResponse } from '@angular/common/http';
 import { PermissionService } from '../../services/permission.service';
+import { CopyService } from '../../services/copy.service';
 
 type SectionView = 'list' | 'basicInfo' | 'images' | 'location' | 'terms' | 'license' | 'final';
 
@@ -34,6 +35,7 @@ type SectionView = 'list' | 'basicInfo' | 'images' | 'location' | 'terms' | 'lic
   styleUrl: './build-review.component.scss'
 })
 export class BuildReviewComponent implements OnInit, OnDestroy {
+  private readonly copier = inject(CopyService);
   private destroyRef = inject(DestroyRef);
   private pageBackOverride = inject(PageBackOverrideService);
   private pageTitleOverride = inject(PageTitleOverrideService);
@@ -534,12 +536,10 @@ export class BuildReviewComponent implements OnInit, OnDestroy {
   private idCopiedTimer?: ReturnType<typeof setTimeout>;
 
   copyId(): void {
-    if (!this.building.id || !navigator.clipboard) return;
-    navigator.clipboard.writeText(this.building.id).then(() => {
-      this.idCopied = true;
-      clearTimeout(this.idCopiedTimer);
-      this.idCopiedTimer = setTimeout(() => this.idCopied = false, 1500);
-    }).catch(() => {});
+    if (!this.copier.copy(this.building.id)) return;
+    this.idCopied = true;
+    clearTimeout(this.idCopiedTimer);
+    this.idCopiedTimer = setTimeout(() => this.idCopied = false, 1500);
   }
 
   // ── Section bar / stepper ──────────────────────────────────────────────

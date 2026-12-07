@@ -5,6 +5,7 @@ import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { TablerIconsModule } from 'angular-tabler-icons';
 import { MaterialModule } from 'src/app/material.module';
+import { AppPluralPipe } from 'src/app/pipes/app-plural.pipe';
 import { SubscriptionsService } from '../../../services/subscriptions.service';
 import {
   SubscriptionBillingModel,
@@ -29,7 +30,7 @@ const URL_PATTERN = /^https?:\/\/\S+$/i;
 @Component({
   selector: 'app-service-form-dialog',
   standalone: true,
-  imports: [CommonModule, FormsModule, MaterialModule, TranslateModule, TablerIconsModule, BillingFieldsComponent],
+  imports: [CommonModule, FormsModule, MaterialModule, TranslateModule, AppPluralPipe, TablerIconsModule, BillingFieldsComponent],
   templateUrl: './service-form-dialog.component.html',
   styleUrls: [
     '../subscription-discount-codes/create-discount-code-dialog/create-discount-code-dialog.component.scss',

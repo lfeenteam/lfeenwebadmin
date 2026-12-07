@@ -1,4 +1,23 @@
 <div class="permissions-container" [dir]="currentLang === 'en' ? 'ltr' : 'rtl'">
+  @if (notFound) {
+  <mat-card class="shadow-none table-card m-b-24">
+    <mat-card-content class="p-0">
+      <app-dashboard-empty variant="error" icon="briefcase-off"
+        titleKey="d3.permissions.notFound.title" descKey="d3.permissions.notFound.desc">
+      </app-dashboard-empty>
+    </mat-card-content>
+  </mat-card>
+  } @else if (loadError) {
+  <mat-card class="shadow-none table-card m-b-24">
+    <mat-card-content class="p-0">
+      <app-dashboard-empty variant="error" [icon]="loadForbidden ? 'lock' : null"
+        [titleKey]="loadForbidden ? 'd3.state.forbidden' : 'd3.state.loadError'"
+        [descKey]="loadForbidden ? 'd3.state.forbiddenDesc' : 'd3.state.loadErrorDesc'"
+        [actionKey]="loadForbidden ? null : 'd3.state.retry'" actionIcon="refresh" (action)="retryLoad()">
+      </app-dashboard-empty>
+    </mat-card-content>
+  </mat-card>
+  } @else {
   <!-- Header Card -->
   <mat-card class="m-b-24 header-card">
     <mat-card-content class="p-24 header-content">
@@ -16,7 +35,7 @@
       <div class="header-stats">
         <div class="stat-item">
           <span class="stat-label d-block">{{ 'd3.permissions.employeeCount' | translate }}</span>
-          <span class="stat-value">{{ employeeCount }}</span>
+          <span class="stat-value">{{ employeeCount ?? '---' }}</span>
         </div>
         <div class="stat-item managers-stat">
           <span class="stat-label d-block m-b-8">{{ 'd3.permissions.manager' | translate }}</span>
@@ -107,7 +126,7 @@
             }
           </tbody>
           <!-- Add Role Row -->
-      @if (canManage()) {
+      @if (canManage() && loaded) {
       <tfoot>
   <tr class="add-role-row">
     <td colspan="3" class="p-16">
@@ -125,6 +144,7 @@
   </mat-card>
 
   <!-- Alert Box -->
+  @if (loaded && employeeCount !== null) {
   <div class="alert-box rounded p-24 m-b-24 d-flex gap-16 align-items-start">
     <i-tabler name="alert-triangle" class="icon-24 text-warning"></i-tabler>
     <div>
@@ -132,4 +152,6 @@
       <p>{{ 'd3.permissions.alert.message' | appPlural: employeeCount : { dept: currentLang === 'ar' ? deptName : deptEnglishName } }}</p>
     </div>
   </div>
+  }
+  }
 </div>

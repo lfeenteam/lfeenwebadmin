@@ -167,6 +167,9 @@ export class AllBuildsComponent implements OnInit, AfterViewInit, OnDestroy {
   }
 
   ngOnInit(): void {
+    // The service is app-wide and keeps its last list; refetch on every visit so the list
+    // and the figures above it are current, and a network failure shows up (BUG-3353).
+    this.buildingService.reload();
     this.loadFilterOptions();
   }
 

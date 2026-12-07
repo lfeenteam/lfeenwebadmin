@@ -3,6 +3,7 @@ import { MaterialModule } from 'src/app/material.module';
 import { Router, RouterModule, NavigationEnd } from '@angular/router';
 import { TablerIconsModule } from 'angular-tabler-icons';
 import { CommonModule } from '@angular/common';
+import { A11yModule } from '@angular/cdk/a11y';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FOOTER_GROUP_KEY, NavItem, SidebarService } from '../../../pages/dashboards/dashboard3/services/sidebar.service';
@@ -29,7 +30,7 @@ const DANGER_COUNT_KEYS = new Set(['complaints']);
 @Component({
   selector: 'app-dashboard3-sidebar',
   standalone: true,
-  imports: [MaterialModule, RouterModule, TablerIconsModule, CommonModule, TranslateModule],
+  imports: [MaterialModule, RouterModule, TablerIconsModule, CommonModule, TranslateModule, A11yModule],
   templateUrl: './sidebar.component.html',
   styleUrl: './sidebar.component.scss'
 })
@@ -39,6 +40,8 @@ export class SidebarComponent {
   @Output() collapsedChange = new EventEmitter<boolean>();
   @Input() mobileMode = false;
   @Output() mobileClose = new EventEmitter<void>();
+  /** Open as the mobile overlay drawer: focus is trapped inside and it's exposed as a modal dialog. */
+  @Input() modal = false;
 
   @HostBinding('class.collapsed') get isCollapsed() {
     return this.collapsed && !this.mobileMode;

@@ -24,6 +24,7 @@ import {
 } from '../ops-log-table/audit-presentation';
 import { appLocale } from 'src/app/utils/locale-format.util';
 import { avatarTone } from '../../../../utils/avatar-tone.util';
+import { CopyService } from '../../../../services/copy.service';
 
 const I18N = 'd3.teamManagement.opsLog.details';
 
@@ -43,6 +44,7 @@ export const AUDIT_DETAIL_NOT_FOUND = 'notFound';
   styleUrl: './audit-detail-drawer.component.scss'
 })
 export class AuditDetailDrawerComponent implements OnInit {
+  private readonly copier = inject(CopyService);
   private readonly auditsService = inject(OperationAuditsService);
   private readonly dialogRef = inject(MatDialogRef<AuditDetailDrawerComponent>);
   private readonly router = inject(Router);
@@ -135,11 +137,7 @@ export class AuditDetailDrawerComponent implements OnInit {
   }
 
   copy(value: string | null): void {
-    if (!value) return;
-    navigator.clipboard?.writeText(value).then(
-      () => this.toastr.success(this.translate.instant(`${I18N}.copied`)),
-      () => undefined
-    );
+    this.copier.copy(value, { successKey: `${I18N}.copied` });
   }
 
   private get locale(): string {

@@ -25,6 +25,7 @@ import {
   isModuleOff, isUncertainWrite, lfeenAbilities, looksLikeMerchant, lpDate, lpErrorKey, lpRiyals, merchantDocTiles,
   merchantJourney, merchantName, riyalsToHalalas, secretState, shortKey,
 } from '../lfeen-payments.model';
+import { CopyService } from '../../../services/copy.service';
 
 type LoadState = 'loaded' | 'notFound' | 'error' | 'forbidden' | 'off';
 
@@ -51,6 +52,7 @@ const GENERIC_NAME_WORDS = new Set([
   styleUrl: './merchant-details.component.scss',
 })
 export class LpMerchantDetailsComponent implements OnInit, OnDestroy {
+  private readonly copier = inject(CopyService);
   private route = inject(ActivatedRoute);
   private router = inject(Router);
   private service = inject(LfeenPaymentsService);
@@ -293,12 +295,10 @@ export class LpMerchantDetailsComponent implements OnInit, OnDestroy {
   }
 
   copy(value: string | null | undefined, which: string): void {
-    if (!value || !navigator.clipboard) return;
-    navigator.clipboard.writeText(value).then(() => {
-      this.copied = which;
-      clearTimeout(this.copiedTimer);
-      this.copiedTimer = setTimeout(() => (this.copied = null), 1500);
-    }).catch(() => { /* clipboard blocked */ });
+    if (!this.copier.copy(value)) return;
+    this.copied = which;
+    clearTimeout(this.copiedTimer);
+    this.copiedTimer = setTimeout(() => (this.copied = null), 1500);
   }
 
   private flash(key: string): void {

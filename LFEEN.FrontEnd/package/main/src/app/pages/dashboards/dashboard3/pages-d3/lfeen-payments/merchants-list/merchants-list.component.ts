@@ -4,7 +4,7 @@ import { CommonModule } from '@angular/common';
 import { ActivatedRoute, ParamMap, Router } from '@angular/router';
 import { TablerIconsModule } from 'angular-tabler-icons';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
-import { Subject, Subscription, debounceTime, distinctUntilChanged } from 'rxjs';
+import { Observable, Subject, Subscription, catchError, debounceTime, distinctUntilChanged, forkJoin, map, of } from 'rxjs';
 import { DashboardEmptyComponent } from 'src/app/components/dashboard3/dashboard-empty/dashboard-empty.component';
 import { DashboardLoadingComponent } from 'src/app/components/dashboard3/dashboard-loading/dashboard-loading.component';
 import { AppPluralPipe, translatePlural } from 'src/app/pipes/app-plural.pipe';
@@ -30,15 +30,17 @@ interface SystemOption {
   id: string;
   label: string;
   live: boolean | null;
-  count: number;
+  /** null when the count isn't known (server pages). */
+  count: number | null;
 }
 
 /**
- * TAS-3055 — merchants the connected systems registered (contract §4.1). v1 of the API answers
- * the newest 500 with no paging or search, so the whole list is loaded once and the status
- * chips (with their counts), the system filter, the search and the pages all run here; they
- * move to the server with TAS-3053. Filters live in the URL so Back from a merchant lands on
- * the same list.
+ * TAS-3055 — merchants the connected systems registered (contract §4.1).
+ * v2: one page at a time from the server (pageNumber, status, search, client); the status chip
+ * counts come from pageSize=1 requests that read only totalCount, and the "awaiting review"
+ * callout from one more over all merchants. If the API still answers the v1 array, the list
+ * falls back to filtering everything here (`mode = 'local'`). Filters live in the URL so Back
+ * from a merchant lands on the same list.
  */
 @Component({
   selector: 'app-lp-merchants-list',
@@ -69,6 +71,17 @@ export class LpMerchantsListComponent implements OnInit {
   clients = new Map<string, PayClient>();
   loading = false;
   loadError: 'error' | 'forbidden' | 'off' | null = null;
+
+  /** 'server' once the API answered a page (v2); 'local' when it answered the v1 array. */
+  mode: 'server' | 'local' | null = null;
+  private pageRows: PayMerchant[] = [];
+  private serverTotal = 0;
+  private serverPages = 0;
+  /** Chip counts for the current search + system ('' = all); null until known. */
+  private counts: Record<string, number | null> = {};
+  private pendingAll: number | null = null;
+  private allCount: number | null = null;
+  private countsSub?: Subscription;
 
   private search$ = new Subject<string>();
   private loadSub?: Subscription;
@@ -113,7 +126,8 @@ export class LpMerchantsListComponent implements OnInit {
     this.clientKey = clientKey;
     this.search = search;
     this.currentPage = page;
-    if (!this.loaded && !this.loading) this.load();
+    // Server pages: every URL change is a new request. Local: the first load holds everything.
+    if (this.mode === 'server' || (!this.loaded && !this.loading)) this.load();
   }
 
   private syncUrl(): void {
@@ -129,20 +143,44 @@ export class LpMerchantsListComponent implements OnInit {
       },
       replaceUrl: true,
     });
+    // Our own navigation is skipped by applyUrl (same key), so a server page is fetched here.
+    if (this.mode === 'server') this.load();
   }
 
   load(): void {
     this.loadSub?.unsubscribe();
     this.loading = true;
     this.loadError = null;
-    this.loadSub = this.service.merchants(null).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: list => {
-        this.all = list ?? [];
-        this.summaries = new Map(this.all.map(m => [m.id, merchantDocsSummary(m)]));
+    // Local mode already holds every merchant: refetch the v1 array as before.
+    const request: Observable<{ legacy: boolean; items: PayMerchant[]; totalCount: number; totalPages: number }> = this.mode === 'local'
+      ? this.service.merchants(null).pipe(map(list => ({ legacy: true, items: list ?? [], totalCount: list?.length ?? 0, totalPages: 1 })))
+      : this.service.merchantsPage({
+          pageNumber: this.currentPage, pageSize: PAGE_SIZE, search: this.search, client: this.clientKey || null,
+          status: this.status ? [this.status] : [],
+        });
+    this.loadSub = request.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: p => {
         this.loaded = true;
         this.loading = false;
-        if (this.currentPage > this.totalPages) {
-          this.currentPage = this.totalPages;
+        if (p.legacy) {
+          this.mode = 'local';
+          this.all = p.items;
+          this.summaries = new Map(this.all.map(m => [m.id, merchantDocsSummary(m)]));
+          if (this.currentPage > this.totalPages) {
+            this.currentPage = this.totalPages;
+            this.syncUrl();
+          }
+          return;
+        }
+        this.mode = 'server';
+        this.pageRows = p.items;
+        this.serverTotal = p.totalCount;
+        this.serverPages = p.totalPages;
+        this.summaries = new Map(p.items.map(m => [m.id, merchantDocsSummary(m)]));
+        this.loadCounts();
+        // A page past the end (merchants removed since): go to the last one.
+        if (!p.items.length && this.currentPage > 1 && p.totalPages > 0) {
+          this.currentPage = p.totalPages;
           this.syncUrl();
         }
       },
@@ -150,8 +188,32 @@ export class LpMerchantsListComponent implements OnInit {
         this.loading = false;
         this.loaded = false;
         this.all = [];
+        this.pageRows = [];
         this.loadError = isModuleOff(err) ? 'off' : isForbiddenError(err) ? 'forbidden' : 'error';
       },
+    });
+  }
+
+  /** totalCount of one filter combination (pageSize=1), or null when it can't be read. */
+  private countOf(status: string, scoped: boolean): Observable<number | null> {
+    return this.service.merchantsPage({
+      pageNumber: 1, pageSize: 1, status: status ? [status] : [],
+      search: scoped ? this.search : null, client: scoped ? this.clientKey || null : null,
+    }).pipe(map(p => (p.legacy ? null : p.totalCount)), catchError(() => of(null)));
+  }
+
+  /** The chip counts follow the search and system; the callout and "all systems" count everything. */
+  private loadCounts(): void {
+    this.countsSub?.unsubscribe();
+    const keys = ['', ...MERCHANT_STATUSES];
+    this.countsSub = forkJoin({
+      scoped: forkJoin(keys.map(s => this.countOf(s, true))),
+      pending: this.countOf('pending_review', false),
+      all: this.countOf('', false),
+    }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(r => {
+      this.counts = Object.fromEntries(keys.map((k, i) => [k, r.scoped[i]]));
+      this.pendingAll = r.pending;
+      this.allCount = r.all;
     });
   }
 
@@ -178,23 +240,47 @@ export class LpMerchantsListComponent implements OnInit {
     return this.status ? scoped.filter(m => m.status === this.status) : scoped;
   }
 
-  statusCount(s: MerchantStatus | ''): number {
+  /** null while a server count is loading or couldn't be read. */
+  statusCount(s: MerchantStatus | ''): number | null {
+    if (this.mode === 'server') return this.counts[s] ?? null;
     const scoped = this.scoped;
     return s ? scoped.filter(m => m.status === s).length : scoped.length;
   }
 
+  countLabel(s: MerchantStatus | ''): string {
+    const n = this.statusCount(s);
+    return n == null ? '–' : this.num(n);
+  }
+
   /** Over the whole list, whatever the filters — for the "awaiting review" callout. */
   get pendingTotal(): number {
+    if (this.mode === 'server') return this.pendingAll ?? 0;
     return this.all.filter(m => m.status === 'pending_review').length;
   }
 
   get rows(): PayMerchant[] {
+    if (this.mode === 'server') return this.pageRows;
     const start = (this.currentPage - 1) * PAGE_SIZE;
     return this.filtered.slice(start, start + PAGE_SIZE);
   }
 
   get totalPages(): number {
+    if (this.mode === 'server') return Math.max(1, this.serverPages);
     return Math.max(1, Math.ceil(this.filtered.length / PAGE_SIZE));
+  }
+
+  /** The total for the footer: what the filters match. */
+  get shownTotal(): number {
+    return this.mode === 'server' ? this.serverTotal : this.filtered.length;
+  }
+
+  /** Every merchant, whatever the filters (the "all systems" option); null when unknown. */
+  get grandTotal(): number | null {
+    return this.mode === 'server' ? this.allCount : this.all.length;
+  }
+
+  get hasData(): boolean {
+    return this.mode === 'server' ? this.pageRows.length > 0 : this.all.length > 0;
   }
 
   get visiblePages(): (number | '...')[] {
@@ -207,7 +293,7 @@ export class LpMerchantsListComponent implements OnInit {
 
   /** The 500 cap of contract v1 — say so instead of pretending the list is complete. */
   get capped(): boolean {
-    return this.all.length >= 500;
+    return this.mode === 'local' && this.all.length >= 500;
   }
 
   /** Systems for the filter: every known one, plus any id seen on a merchant, with counts. */
@@ -220,9 +306,10 @@ export class LpMerchantsListComponent implements OnInit {
         id,
         label: this.systemName(id),
         live: this.clients.has(id) ? !!this.clients.get(id)?.liveMode : null,
-        count: this.all.filter(m => m.clientKey === id).length,
+        // Server pages hold one page only: no per-system count rather than a wrong one.
+        count: this.mode === 'server' ? null : this.all.filter(m => m.clientKey === id).length,
       }))
-      .sort((a, b) => b.count - a.count || a.label.localeCompare(b.label));
+      .sort((a, b) => (b.count ?? 0) - (a.count ?? 0) || a.label.localeCompare(b.label));
   }
 
   get systemLabel(): string {

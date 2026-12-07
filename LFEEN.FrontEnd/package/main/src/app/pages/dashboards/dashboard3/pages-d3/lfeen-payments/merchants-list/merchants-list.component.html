@@ -29,13 +29,13 @@
     <div class="ml-chips" role="tablist" [attr.aria-label]="'d3.lfeenPayments.merchants.statusFilter' | translate">
       <button type="button" role="tab" class="ml-chip" [class.is-on]="status === ''" [attr.aria-selected]="status === ''" (click)="setStatus('')">
         {{ 'd3.lfeenPayments.all' | translate }}
-        <span class="ml-chip-n">{{ num(statusCount('')) }}</span>
+        <span class="ml-chip-n">{{ countLabel('') }}</span>
       </button>
       @for (s of statuses; track s) {
         <button type="button" role="tab" class="ml-chip" [class.is-on]="status === s" [attr.aria-selected]="status === s" [attr.data-s]="s" (click)="setStatus(s)">
           <span class="ml-dot" aria-hidden="true"></span>
           {{ 'd3.lfeenPayments.merchantStatus.' + s | translate }}
-          <span class="ml-chip-n" [class.is-hot]="s === 'pending_review' && statusCount(s) > 0">{{ num(statusCount(s)) }}</span>
+          <span class="ml-chip-n" [class.is-hot]="s === 'pending_review' && (statusCount(s) ?? 0) > 0">{{ countLabel(s) }}</span>
         </button>
       }
     </div>
@@ -44,7 +44,7 @@
       <p class="lp-banner"><i-tabler name="info-circle" class="icon-16"></i-tabler>{{ 'd3.lfeenPayments.merchants.capped' | translate }}</p>
     }
 
-    <section class="lp-card ml-card" [class.is-refreshing]="loading && all.length">
+    <section class="lp-card ml-card" [class.is-refreshing]="loading && hasData">
       <!-- ===== Toolbar ===== -->
       <div class="ml-tools">
         <label class="ml-search">
@@ -66,7 +66,7 @@
               <button type="button" role="option" class="ml-opt" [class.is-on]="!clientKey" [attr.aria-selected]="!clientKey" (click)="pickSystem('')">
                 <span class="ml-check">@if (!clientKey) { <i-tabler name="check" class="icon-16"></i-tabler> }</span>
                 <span class="ml-opt-text"><b>{{ 'd3.lfeenPayments.allSystems' | translate }}</b></span>
-                <span class="ml-opt-n">{{ 'd3.lfeenPayments.merchants.total' | appPlural: all.length }}</span>
+                @if (grandTotal !== null) { <span class="ml-opt-n">{{ 'd3.lfeenPayments.merchants.total' | appPlural: grandTotal }}</span> }
               </button>
               @for (o of systemOptions; track o.id) {
                 <button type="button" role="option" class="ml-opt" [class.is-on]="clientKey === o.id" [attr.aria-selected]="clientKey === o.id" (click)="pickSystem(o.id)">
@@ -75,7 +75,7 @@
                     <b><bdi>{{ o.label }}</bdi></b>
                     @if (o.live !== null) { <small>{{ (o.live ? 'd3.lfeenPayments.clients.live' : 'd3.lfeenPayments.clients.test') | translate }}</small> }
                   </span>
-                  <span class="ml-opt-n">{{ num(o.count) }}</span>
+                  @if (o.count !== null) { <span class="ml-opt-n">{{ num(o.count) }}</span> }
                 </button>
               }
             </div>
@@ -87,7 +87,7 @@
         </button>
       </div>
 
-      @if (loading && !all.length) {
+      @if (loading && !hasData) {
         <app-dashboard-loading variant="table" [rows]="6"></app-dashboard-loading>
       } @else {
         <!-- ===== Table ===== -->
@@ -175,7 +175,7 @@
         <!-- ===== Footer ===== -->
         <div class="lp-foot">
           <span>
-            {{ 'd3.lfeenPayments.merchants.total' | appPlural: filtered.length }}
+            {{ 'd3.lfeenPayments.merchants.total' | appPlural: shownTotal }}
             @if (pendingTotal > 0) { · <b class="ml-foot-hot">{{ 'd3.lfeenPayments.merchants.reviewWaiting' | appPlural: pendingTotal }}</b> }
           </span>
           @if (totalPages > 1) {

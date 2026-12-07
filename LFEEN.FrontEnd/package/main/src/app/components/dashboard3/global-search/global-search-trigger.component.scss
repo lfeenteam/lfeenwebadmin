@@ -11,6 +11,15 @@
   @media (max-width: 991px) { flex: 0 0 auto; min-width: 0; }
 }
 
+// In a page header too narrow for the field (e.g. 1024px with the sidebar open) the search
+// becomes the icon — it opens the same full-screen search — so the account cluster keeps its
+// room (BUG-3374). Only the page header names this container; the dashboard header is unaffected.
+@container d3-page-bar (max-width: 860px) {
+  :host { flex: 0 0 auto; min-width: 0; }
+  .gs-box { display: none; }
+  .gs-icon-btn { display: inline-flex; }
+}
+
 // ── Field (≥ 992px) ──
 // A real input: typing here opens the result list right under it, edge to edge with it.
 .gs-box {

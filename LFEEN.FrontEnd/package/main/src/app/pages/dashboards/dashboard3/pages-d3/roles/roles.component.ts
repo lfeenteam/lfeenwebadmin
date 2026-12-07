@@ -17,7 +17,7 @@ import { extractApiErrorMessage } from '../../utils/api-error.util';
 import { resolveBilingualText } from '../../utils/bilingual.util';
 import { DashboardEmptyComponent } from 'src/app/components/dashboard3/dashboard-empty/dashboard-empty.component';
 import { PermissionService } from '../../services/permission.service';
-import { AppPluralPipe } from 'src/app/pipes/app-plural.pipe';
+import { AppPluralPipe, translatePlural } from 'src/app/pipes/app-plural.pipe';
 import { CountUpDirective } from '../../directives/count-up.directive';
 
 interface RoleRow {
@@ -280,7 +280,7 @@ export class RolesComponent implements OnInit, OnDestroy {
       data: {
         title: this.translate.instant('d3.toast.deleteRoleTitle'),
         message: employeeCount > 0
-          ? this.translate.instant('d3.toast.deleteRoleMessageWithEmployees', { count: employeeCount })
+          ? translatePlural(this.translate, 'd3.toast.deleteRoleMessageWithEmployees', employeeCount)
           : this.translate.instant('d3.toast.deleteRoleMessage')
       },
       panelClass: 'custom-confirm-dialog'

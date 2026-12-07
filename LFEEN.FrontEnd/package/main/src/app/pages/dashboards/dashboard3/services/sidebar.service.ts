@@ -318,10 +318,13 @@ export class SidebarService {
     ];
 
     // TAS-3055: the payload sends Lfeen Payments as one entry (only while LfeenPayments:Enabled
-    // is on); its four screens are a frontend group. Payments / refunds / events join with TAS-3053.
+    // is on); its screens are a frontend group. Payments / refunds / events: contract v2 (TAS-3053).
     const lfeenPaymentsChildren = (): NavItem[] => [
       { translationKey: 'd3.lfeenPayments.nav.merchants', icon: 'building-store', link: '/d3/lfeen-payments/merchants' },
       { translationKey: 'd3.lfeenPayments.nav.clients', icon: 'plug-connected', link: '/d3/lfeen-payments/clients' },
+      { translationKey: 'd3.lfeenPayments.nav.payments', icon: 'receipt-2', link: '/d3/lfeen-payments/payments' },
+      { translationKey: 'd3.lfeenPayments.nav.refunds', icon: 'receipt-refund', link: '/d3/lfeen-payments/refunds' },
+      { translationKey: 'd3.lfeenPayments.nav.events', icon: 'send', link: '/d3/lfeen-payments/events' },
       { translationKey: 'd3.lfeenPayments.nav.returnDomains', icon: 'world-www', link: '/d3/lfeen-payments/return-domains' },
       { translationKey: 'd3.lfeenPayments.nav.reconciliation', icon: 'scale', link: '/d3/lfeen-payments/reconciliation' },
     ];

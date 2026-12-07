@@ -64,7 +64,7 @@
             </div>
             <span class="report-count" [class.is-urgent]="row.item.isHighPriority">
               <i-tabler name="flag" class="icon-14"></i-tabler>
-              {{ 'd3.bookings.reviewReports.reportCount' | translate: { count: fmt(row.item.reportCount) } }}
+              {{ 'd3.bookings.reviewReports.reportCount' | appPlural: row.item.reportCount }}
             </span>
           </header>
 

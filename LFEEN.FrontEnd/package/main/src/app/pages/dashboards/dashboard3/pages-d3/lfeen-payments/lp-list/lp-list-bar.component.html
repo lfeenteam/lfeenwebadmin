@@ -1,0 +1,63 @@
+<div class="lb">
+  <div class="lb-chips"><ng-content></ng-content></div>
+
+  <div class="lb-row">
+    <label class="lb-search">
+      <i-tabler name="search" class="icon-18"></i-tabler>
+      <input type="search" [value]="search" [attr.maxlength]="searchMax" (input)="onType($any($event.target).value)"
+        [placeholder]="searchPlaceholderKey | translate" [attr.aria-label]="searchPlaceholderKey | translate" />
+    </label>
+
+    @if (showClient) {
+      <button type="button" class="lb-btn" [class.is-set]="!!client" [matMenuTriggerFor]="clientMenu">
+        <i-tabler name="plug-connected" class="icon-16 lb-muted"></i-tabler>
+        <span class="lb-btn-label"><span class="lb-muted">{{ 'd3.lfeenPayments.merchants.systemFilter' | translate }}:&nbsp;</span><bdi>{{ clientLabel }}</bdi></span>
+        <i-tabler name="chevron-down" class="icon-16"></i-tabler>
+      </button>
+      <mat-menu #clientMenu="matMenu" class="lb-menu" xPosition="before">
+        <button mat-menu-item type="button" (click)="pickClient('')">
+          <span class="lb-opt">@if (!client) { <i-tabler name="check" class="icon-16"></i-tabler> } @else { <span class="lb-check-gap"></span> }{{ 'd3.lfeenPayments.allSystems' | translate }}</span>
+        </button>
+        @for (c of clients; track c.id) {
+          <button mat-menu-item type="button" (click)="pickClient(c.id)">
+            <span class="lb-opt">@if (client === c.id) { <i-tabler name="check" class="icon-16"></i-tabler> } @else { <span class="lb-check-gap"></span> }<bdi>{{ c.name || c.clientId }}</bdi></span>
+          </button>
+        }
+      </mat-menu>
+    }
+
+    <div class="lb-range" role="group" [attr.aria-label]="dateLabelKey | translate">
+      <span class="lb-muted lb-range-label">{{ dateLabelKey | translate }}</span>
+      <button type="button" class="lb-btn is-date" [class.is-set]="!!from" [matMenuTriggerFor]="fromMenu" #fromTrigger="matMenuTrigger">
+        <i-tabler name="calendar" class="icon-16 lb-muted"></i-tabler>{{ from ? day(from) : ('d3.lfeenPayments.list.from' | translate) }}
+      </button>
+      <mat-menu #fromMenu="matMenu" class="single-date-calendar-menu cardWithShadow" yPosition="below">
+        <ng-template matMenuContent>
+          <app-single-date-calendar (click)="$event.stopPropagation()" [value]="from || null" [maxDate]="to || today"
+            (dateSelected)="setFrom($event); fromTrigger.closeMenu()"></app-single-date-calendar>
+        </ng-template>
+      </mat-menu>
+      <span class="lb-muted" aria-hidden="true">–</span>
+      <button type="button" class="lb-btn is-date" [class.is-set]="!!to" [matMenuTriggerFor]="toMenu" #toTrigger="matMenuTrigger">
+        <i-tabler name="calendar" class="icon-16 lb-muted"></i-tabler>{{ to ? day(to) : ('d3.lfeenPayments.list.to' | translate) }}
+      </button>
+      <mat-menu #toMenu="matMenu" class="single-date-calendar-menu cardWithShadow" yPosition="below">
+        <ng-template matMenuContent>
+          <app-single-date-calendar (click)="$event.stopPropagation()" [value]="to || null" [minDate]="from || null" [maxDate]="today"
+            (dateSelected)="setTo($event); toTrigger.closeMenu()"></app-single-date-calendar>
+        </ng-template>
+      </mat-menu>
+      @if (from || to) {
+        <button type="button" class="lb-x" (click)="clearRange()" [attr.aria-label]="'d3.lfeenPayments.list.clearDates' | translate">
+          <i-tabler name="x" class="icon-14"></i-tabler>
+        </button>
+      }
+    </div>
+
+    @if (canReset) {
+      <button type="button" class="lb-reset" (click)="reset.emit()">
+        <i-tabler name="filter-off" class="icon-16"></i-tabler>{{ 'd3.lfeenPayments.resetFilters' | translate }}
+      </button>
+    }
+  </div>
+</div>

@@ -25,6 +25,7 @@ import { SanctionBadgesComponent } from 'src/app/components/dashboard3/sanctions
 import { SanctionDialogsService } from 'src/app/components/dashboard3/sanctions/sanction-dialogs.service';
 import { sanctionAbilities } from 'src/app/components/dashboard3/sanctions/sanction-ui.util';
 import { SanctionState, SanctionTarget } from '../../../../interfaces/sanction.model';
+import { CopyService } from '../../../../services/copy.service';
 
 @Component({
   selector: 'app-review-account',
@@ -34,6 +35,7 @@ import { SanctionState, SanctionTarget } from '../../../../interfaces/sanction.m
   styleUrl: './review-account.component.scss'
 })
 export class ReviewAccountComponent implements OnInit, OnDestroy {
+  private readonly copier = inject(CopyService);
   private route      = inject(ActivatedRoute);
   private router     = inject(Router);
   private service    = inject(AccountService);
@@ -483,12 +485,10 @@ export class ReviewAccountComponent implements OnInit, OnDestroy {
 
   copyReference(): void {
     const code = this.account?.referenceCode;
-    if (!code || !navigator.clipboard) return;
-    navigator.clipboard.writeText(code).then(() => {
-      this.refCopied = true;
-      clearTimeout(this.refCopiedTimer);
-      this.refCopiedTimer = setTimeout(() => this.refCopied = false, 1500);
-    }).catch(() => {});
+    if (!this.copier.copy(code)) return;
+    this.refCopied = true;
+    clearTimeout(this.refCopiedTimer);
+    this.refCopiedTimer = setTimeout(() => this.refCopied = false, 1500);
   }
 
   get canViewWallet(): boolean {

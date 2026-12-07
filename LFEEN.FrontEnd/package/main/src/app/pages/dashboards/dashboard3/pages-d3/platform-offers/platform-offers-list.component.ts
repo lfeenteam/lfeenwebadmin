@@ -22,6 +22,7 @@ import { PlatformOffersService } from './services/platform-offers.service';
 import { appLocale } from 'src/app/utils/locale-format.util';
 import { PermissionService } from '../../services/permission.service';
 import { AppPluralPipe, translatePlural } from 'src/app/pipes/app-plural.pipe';
+import { CopyService } from '../../services/copy.service';
 
 @Component({
   selector: 'app-platform-offers-list',
@@ -41,6 +42,7 @@ import { AppPluralPipe, translatePlural } from 'src/app/pipes/app-plural.pipe';
   styleUrls: ['./platform-offers.component.scss', './platform-offers-layout.scss'],
 })
 export class PlatformOffersListComponent implements OnInit, OnDestroy {
+  private readonly copier = inject(CopyService);
   private service = inject(PlatformOffersService);
   private core = inject(CoreService);
   private translate = inject(TranslateService);
@@ -169,7 +171,7 @@ export class PlatformOffersListComponent implements OnInit, OnDestroy {
   }
 
   copyCode(code: string) {
-    navigator.clipboard?.writeText(code).then(() => this.toastr.success(this.translate.instant('d3.platformOffers.layout.codeCopied')));
+    this.copier.copy(code, { successKey: 'd3.platformOffers.layout.codeCopied' });
   }
 
   private time(v?: string | null): number | null {

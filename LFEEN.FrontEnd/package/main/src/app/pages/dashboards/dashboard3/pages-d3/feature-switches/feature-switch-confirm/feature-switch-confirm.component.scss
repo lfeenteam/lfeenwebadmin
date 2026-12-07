@@ -123,6 +123,8 @@
   &.is-red h3 { color: var(--d3-red-700); }
   &.is-ink { border: 1px solid var(--d3-ink-200); background: var(--d3-ink-50); color: var(--d3-ink-700); }
   &.is-ink h3 { color: var(--d3-ink-800); }
+  &.is-amber { border: 1px solid var(--d3-amber-300); background: var(--d3-amber-50); color: var(--d3-amber-900); }
+  &.is-amber h3 { color: var(--d3-amber-800); }
 }
 
 .fc-impact {
@@ -192,7 +194,7 @@
     font-size: 13px;
     font-weight: 600;
     line-height: 1.7;
-    resize: vertical;
+    resize: none;
 
     &:focus { border-color: var(--d3-ink-900); outline: none; }
     &.is-invalid { border-color: var(--d3-red-500); }

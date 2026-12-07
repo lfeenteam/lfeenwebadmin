@@ -387,7 +387,18 @@
 
 // The shared account cluster sits at the very end of every page header.
 .d3-page-header {
+  // The bar's own width (not the viewport's) decides what steps aside: with the sidebar open
+  // a 1024px screen leaves the bar ~690px, with it collapsed ~900px (BUG-3374).
+  container: d3-page-bar / inline-size;
+
   app-d3-header-actions { flex-shrink: 0; }
+
+  // A narrow bar can't hold title (200) + search field (200) + badges + account cluster (217):
+  // the search becomes an icon (global-search-trigger) and the title keeps a smaller floor,
+  // so the account trigger — the only way to the profile and sign-out — never leaves the screen.
+  @container d3-page-bar (max-width: 860px) {
+    .d3-page-header-right { min-width: min(140px, 100%); }
+  }
 
   // Since the header search (TAS-2999) the bar holds title + search + badges + account:
   // on laptops the date pill steps aside first, so the page name keeps its room (the date

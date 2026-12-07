@@ -403,7 +403,7 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
 
   small {
     margin-inline-start: auto;
-    color: var(--d3-ink-400);
+    color: var(--d3-ink-600);
     font-size: 11px;
     direction: ltr;
     unicode-bidi: isolate;
@@ -447,7 +447,7 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
   cursor: pointer;
   transition: border-color 0.2s ease, background-color 0.2s ease;
 
-  small { color: var(--d3-ink-400); font-weight: 700; direction: ltr; unicode-bidi: isolate; }
+  small { color: var(--d3-ink-600); font-weight: 700; direction: ltr; unicode-bidi: isolate; }
   &:hover:not(:disabled) { border-color: var(--d3-ink-900); background: var(--d3-ink-25); }
   &:disabled { opacity: 0.45; cursor: not-allowed; }
 }

@@ -71,7 +71,7 @@
           <li [attr.data-state]="journey.upload.state">
             <span class="dt-bar"></span>
             <span class="dt-step">
-              <span class="dt-dot">@if (journey.upload.state === 'done') { <i-tabler name="check" class="icon-14"></i-tabler> } @else { ٢ }</span>
+              <span class="dt-dot">@if (journey.upload.state === 'done') { <i-tabler name="check" class="icon-14"></i-tabler> } @else { {{ num(2) }} }</span>
               {{ 'd3.lfeenPayments.journey.upload' | translate }}
             </span>
             <small>
@@ -82,7 +82,7 @@
           <li [attr.data-state]="journey.review.state">
             <span class="dt-bar"></span>
             <span class="dt-step">
-              <span class="dt-dot">@if (journey.review.state === 'done') { <i-tabler name="check" class="icon-14"></i-tabler> } @else if (journey.review.state === 'bad') { <i-tabler name="x" class="icon-14"></i-tabler> } @else { ٣ }</span>
+              <span class="dt-dot">@if (journey.review.state === 'done') { <i-tabler name="check" class="icon-14"></i-tabler> } @else if (journey.review.state === 'bad') { <i-tabler name="x" class="icon-14"></i-tabler> } @else { {{ num(3) }} }</span>
               {{ 'd3.lfeenPayments.journey.review' | translate }}
             </span>
             <small>
@@ -102,7 +102,7 @@
                   @case ('done') { <i-tabler name="check" class="icon-14"></i-tabler> }
                   @case ('warn') { <i-tabler name="exclamation-mark" class="icon-14"></i-tabler> }
                   @case ('bad') { <i-tabler name="x" class="icon-14"></i-tabler> }
-                  @default { ٤ }
+                  @default { {{ num(4) }} }
                 }
               </span>
               {{ 'd3.lfeenPayments.journey.activation' | translate }}

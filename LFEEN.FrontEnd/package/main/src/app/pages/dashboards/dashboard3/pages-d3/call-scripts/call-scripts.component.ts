@@ -16,6 +16,7 @@ import { resolveCallScriptError } from './interfaces/call-script-error.util';
 import { CallScriptsService } from './services/call-scripts.service';
 import { CallScriptDialogComponent, CallScriptDialogResult } from './components/call-script-dialog/call-script-dialog.component';
 import { appLocale } from 'src/app/utils/locale-format.util';
+import { CopyService } from '../../services/copy.service';
 
 @Component({
   selector: 'app-call-scripts',
@@ -25,6 +26,7 @@ import { appLocale } from 'src/app/utils/locale-format.util';
   styleUrls: ['./call-scripts.component.scss', './call-scripts-layout.scss']
 })
 export class CallScriptsComponent implements OnInit {
+  private readonly copier = inject(CopyService);
   private dialog = inject(MatDialog);
   private toastr = inject(ToastrService);
   private translate = inject(TranslateService);
@@ -259,10 +261,7 @@ export class CallScriptsComponent implements OnInit {
   }
 
   copyUrl(url: string): void {
-    navigator.clipboard?.writeText(url).then(
-      () => this.toastr.success(this.translate.instant('d3.callScripts.layout.copied')),
-      () => {},
-    );
+    this.copier.copy(url, { successKey: 'd3.callScripts.layout.copied' });
   }
 
   durationOf(url: string): string {

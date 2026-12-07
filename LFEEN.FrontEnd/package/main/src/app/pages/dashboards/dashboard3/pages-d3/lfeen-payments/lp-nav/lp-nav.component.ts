@@ -4,12 +4,16 @@ import { RouterLink } from '@angular/router';
 import { TablerIconsModule } from 'angular-tabler-icons';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 
-export type LpSection = 'merchants' | 'clients' | 'return-domains' | 'reconciliation';
+export type LpSection = 'merchants' | 'clients' | 'payments' | 'refunds' | 'events' | 'return-domains' | 'reconciliation';
 
-/** The same four sections as the side menu group, as tabs at the top of each screen. */
+/** The same sections as the side menu group, as tabs at the top of each screen. */
 export const LP_SECTIONS: { key: LpSection; icon: string; label: string }[] = [
   { key: 'merchants', icon: 'building-store', label: 'd3.lfeenPayments.nav.merchants' },
   { key: 'clients', icon: 'plug-connected', label: 'd3.lfeenPayments.nav.clients' },
+  // Contract v2 (TAS-3053)
+  { key: 'payments', icon: 'receipt-2', label: 'd3.lfeenPayments.nav.payments' },
+  { key: 'refunds', icon: 'receipt-refund', label: 'd3.lfeenPayments.nav.refunds' },
+  { key: 'events', icon: 'send', label: 'd3.lfeenPayments.nav.events' },
   { key: 'return-domains', icon: 'world-www', label: 'd3.lfeenPayments.nav.returnDomains' },
   { key: 'reconciliation', icon: 'scale', label: 'd3.lfeenPayments.nav.reconciliation' },
 ];

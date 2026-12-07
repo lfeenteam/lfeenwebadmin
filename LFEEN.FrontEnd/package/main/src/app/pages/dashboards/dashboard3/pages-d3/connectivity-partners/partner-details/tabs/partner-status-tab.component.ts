@@ -6,6 +6,7 @@ import { MatDialog } from '@angular/material/dialog';
 import { TablerIconsModule } from 'angular-tabler-icons';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { ToastrService } from 'ngx-toastr';
+import { translatePlural } from 'src/app/pipes/app-plural.pipe';
 import { ConnectivityService } from '../../../../services/connectivity.service';
 import {
   ConnectivityPartner,
@@ -217,7 +218,7 @@ export class PartnerStatusTabComponent implements OnChanges {
       this.service.revokeConnections(this.partner.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
         next: count => {
           this.revoking = false;
-          this.toastr.success(this.translate.instant('d3.connect.toasts.connectionsRevoked', { count }));
+          this.toastr.success(translatePlural(this.translate, 'd3.connect.toasts.connectionsRevoked', count));
           this.changed.emit(null);
         },
         error: err => {

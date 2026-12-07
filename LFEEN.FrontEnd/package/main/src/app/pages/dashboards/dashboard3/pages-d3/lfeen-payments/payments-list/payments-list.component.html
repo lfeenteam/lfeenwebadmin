@@ -1,0 +1,124 @@
+<div class="lp" [dir]="dir">
+  <header class="lp-top">
+    <span class="lp-badge"><i-tabler name="receipt-2" class="icon-22"></i-tabler></span>
+    <div class="lp-top-text">
+      <h1>{{ 'd3.lfeenPayments.payments.title' | translate }}</h1>
+      <p>{{ 'd3.lfeenPayments.payments.intro' | translate }}</p>
+    </div>
+  </header>
+
+  <app-lp-nav active="payments"></app-lp-nav>
+
+  @if (loadError === 'off') {
+    <section class="lp-card">
+      <app-dashboard-empty icon="plug-connected-x" titleKey="d3.lfeenPayments.moduleOff" descKey="d3.lfeenPayments.moduleOffDesc"
+        actionKey="d3.state.retry" actionIcon="refresh" (action)="load()"></app-dashboard-empty>
+    </section>
+  } @else {
+    <app-lp-list-bar searchPlaceholderKey="d3.lfeenPayments.payments.searchPlaceholder" [search]="state.search"
+      [clients]="clients" [client]="state.client" [from]="state.from" [to]="state.to" [canReset]="filtered"
+      (searchChange)="update({ search: $event })" (clientChange)="update({ client: $event })"
+      (rangeChange)="update({ from: $event.from, to: $event.to })" (reset)="resetFilters()">
+      <div class="pl-chips" role="group" [attr.aria-label]="'d3.lfeenPayments.list.status' | translate">
+        @for (s of statuses; track s) {
+          <button type="button" class="pl-chip" [class.is-on]="state.status.includes(s)" [attr.aria-pressed]="state.status.includes(s)"
+            [attr.data-tone]="tone(s)" (click)="toggleStatus(s)">
+            <span class="pl-dot" aria-hidden="true"></span>{{ 'd3.lfeenPayments.intentStatus.' + s | translate }}
+          </button>
+        }
+      </div>
+      <div class="pl-chips" role="group" [attr.aria-label]="'d3.lfeenPayments.payments.col.channel' | translate">
+        @for (c of channels; track c) {
+          <button type="button" class="pl-chip is-soft" [class.is-on]="state.extra === c" [attr.aria-pressed]="state.extra === c" (click)="setChannel(c)">
+            {{ 'd3.lfeenPayments.channel.' + c | translate }}
+          </button>
+        }
+      </div>
+      @if (state.merchant) {
+        <span class="pl-filter-tag">
+          {{ 'd3.lfeenPayments.list.merchantFilter' | translate }}: <bdi class="lp-mono">{{ state.merchant }}</bdi>
+          <button type="button" (click)="update({ merchant: '' })" [attr.aria-label]="'d3.lfeenPayments.list.removeFilter' | translate"><i-tabler name="x" class="icon-14"></i-tabler></button>
+        </span>
+      }
+    </app-lp-list-bar>
+
+    @if (loading && !rows.length) {
+      <app-dashboard-loading variant="table" [rows]="8"></app-dashboard-loading>
+    } @else {
+      <section class="lp-card pl-card" [class.is-refreshing]="loading">
+        <div class="lp-scroll">
+          <table class="lp-table pl-table">
+            <thead>
+              <tr>
+                <th>{{ 'd3.lfeenPayments.payments.col.payment' | translate }}</th>
+                <th>{{ 'd3.lfeenPayments.payments.col.merchant' | translate }}</th>
+                <th>{{ 'd3.lfeenPayments.payments.col.amount' | translate }}</th>
+                <th>{{ 'd3.lfeenPayments.list.status' | translate }}</th>
+                <th>{{ 'd3.lfeenPayments.payments.col.channel' | translate }}</th>
+                <th>{{ 'd3.lfeenPayments.payments.col.method' | translate }}</th>
+                <th>{{ 'd3.lfeenPayments.list.created' | translate }}</th>
+                <th class="pl-go"><span class="pl-sr">{{ 'd3.lfeenPayments.merchants.open' | translate }}</span></th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (p of rows; track p.id) {
+                <tr class="is-link" tabindex="0" (click)="open(p)" (keydown.enter)="open(p)">
+                  <td>
+                    <bdi class="lp-mono pl-id" dir="ltr">{{ p.publicId }}</bdi>
+                    @if (p.merchantReference) { <span class="pl-sub"><bdi dir="ltr">{{ p.merchantReference }}</bdi></span> }
+                  </td>
+                  <td>
+                    <span class="lp-mlabel">{{ 'd3.lfeenPayments.payments.col.merchant' | translate }}</span>
+                    @if (p.merchantKey) {
+                      <button type="button" class="pl-link" (click)="openMerchant(p, $event)" (keydown.enter)="$event.stopPropagation()"><bdi>{{ p.merchantName || p.merchantPublicId || '—' }}</bdi></button>
+                    } @else { <bdi>{{ p.merchantName || p.merchantPublicId || '—' }}</bdi> }
+                    @if (p.clientName) { <span class="pl-sub"><bdi>{{ p.clientName }}</bdi></span> }
+                  </td>
+                  <td>
+                    <span class="lp-mlabel">{{ 'd3.lfeenPayments.payments.col.amount' | translate }}</span>
+                    <b class="pl-amount">{{ riyals(p.amount) }} <app-lp-riyal></app-lp-riyal></b>
+                    @if (p.amountRefunded) {
+                      <span class="pl-sub is-warn">{{ 'd3.lfeenPayments.payments.refundedPart' | translate: { amount: riyals(p.amountRefunded) } }}</span>
+                    }
+                  </td>
+                  <td>
+                    <span class="lp-mlabel">{{ 'd3.lfeenPayments.list.status' | translate }}</span>
+                    <span class="lp-pill" [ngClass]="tone(p.status)"><i></i>{{ statusKey(p.status) ? (statusKey(p.status)! | translate) : p.status }}</span>
+                    @if (p.status === 'failed' && p.failureCode) {
+                      <span class="pl-sub is-bad">{{ failureKey(p.failureCode) ? (failureKey(p.failureCode)! | translate) : p.failureCode }}</span>
+                    }
+                  </td>
+                  <td><span class="lp-mlabel">{{ 'd3.lfeenPayments.payments.col.channel' | translate }}</span>{{ channelKey(p.channel) ? (channelKey(p.channel)! | translate) : (p.channel || '—') }}</td>
+                  <td><span class="lp-mlabel">{{ 'd3.lfeenPayments.payments.col.method' | translate }}</span><bdi dir="ltr">{{ method(p) }}</bdi></td>
+                  <td><span class="lp-mlabel">{{ 'd3.lfeenPayments.list.created' | translate }}</span>{{ date(p.createdAtUtc) }}</td>
+                  <td class="pl-go"><i-tabler [name]="dir === 'rtl' ? 'chevron-left' : 'chevron-right'" class="icon-18"></i-tabler></td>
+                </tr>
+              } @empty {
+                <tr class="lp-empty-row">
+                  <td colspan="8">
+                    @if (loadError) {
+                      <app-dashboard-empty variant="error" [titleKey]="errorKey()"
+                        [descKey]="loadError === 'forbidden' ? 'd3.state.forbiddenDesc' : loadError === 'filter' ? 'd3.lfeenPayments.list.filterInvalidDesc' : 'd3.state.loadErrorDesc'"
+                        [actionKey]="loadError === 'filter' ? 'd3.lfeenPayments.resetFilters' : 'd3.state.retry'" actionIcon="refresh"
+                        (action)="loadError === 'filter' ? resetFilters() : load()"></app-dashboard-empty>
+                      @if (errorText) { <p class="pl-server">{{ errorText }}</p> }
+                    } @else if (filtered) {
+                      <app-dashboard-empty variant="search" titleKey="d3.lfeenPayments.payments.noResults" descKey="d3.lfeenPayments.merchants.noResultsDesc"
+                        actionKey="d3.lfeenPayments.resetFilters" actionIcon="x" (action)="resetFilters()"></app-dashboard-empty>
+                    } @else {
+                      <app-dashboard-empty icon="receipt-2" titleKey="d3.lfeenPayments.payments.empty" descKey="d3.lfeenPayments.payments.emptyDesc"></app-dashboard-empty>
+                    }
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+        @if (total) {
+          <app-lp-pager totalKey="d3.lfeenPayments.payments.total" [page]="state.page" [pages]="pages" [total]="total" [busy]="loading"
+            (pageChange)="update({ page: $event })"></app-lp-pager>
+        }
+      </section>
+    }
+  }
+</div>

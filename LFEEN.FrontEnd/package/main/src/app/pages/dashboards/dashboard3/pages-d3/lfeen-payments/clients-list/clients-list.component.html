@@ -71,7 +71,12 @@
                       <div class="sl-who-text">
                         <b><bdi>{{ c.name || '—' }}</bdi></b>
                         <span class="sl-id">
-                          <bdi class="lp-mono" dir="ltr">{{ shortId(c.clientId) }}</bdi>
+                          @if (revealedId === c.id) {
+                            <!-- Copy failed: the full Client ID, selectable, without opening the row. -->
+                            <bdi class="lp-mono sl-id-full" dir="ltr" (click)="$event.stopPropagation()">{{ c.clientId }}</bdi>
+                          } @else {
+                            <bdi class="lp-mono" dir="ltr">{{ shortId(c.clientId) }}</bdi>
+                          }
                           @if (c.clientId) {
                             <button type="button" class="sl-copy" (click)="copy(c.clientId, c.id, $event)"
                               [attr.aria-label]="'d3.lfeenPayments.copy' | translate">

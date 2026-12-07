@@ -3,8 +3,10 @@ import { Router } from '@angular/router';
 import { Observable, map } from 'rxjs';
 import { CoreService } from 'src/app/services/core.service';
 import { AdminNotificationsStore } from './admin-notifications-store.service';
-import { UnitsService } from './units.service';
-import { BuildingReviewService } from './building-review.service';
+import { HttpClient } from '@angular/common/http';
+import { environment } from 'src/environments/environment';
+import { UnitApiDetailItem } from '../interfaces/unit-card.model';
+import { PropertyDetailResponse } from '../interfaces/building-card.model';
 import { AdminNotification } from '../interfaces/admin-notification.model';
 import {
   NotificationDestination,
@@ -24,8 +26,10 @@ export class NotificationNavigator {
   private readonly store = inject(AdminNotificationsStore);
   private readonly router = inject(Router);
   private readonly settings = inject(CoreService);
-  private readonly unitsService = inject(UnitsService);
-  private readonly buildingService = inject(BuildingReviewService);
+  // Plain GETs rather than UnitsService / BuildingReviewService: injecting those from the
+  // header would create them at login and fire their list requests on the dashboard (BUG-3353).
+  private readonly http = inject(HttpClient);
+  private readonly apiBase = `${environment.apiBaseUrl}/api`;
 
   private readonly lang = computed(() => this.settings.getOptionsSignal()().language);
 
@@ -66,9 +70,11 @@ export class NotificationNavigator {
     const id = item.referenceId;
     if (!id || !item.referenceType || !REFERENCE_RESOLVED_TYPES.has(item.referenceType)) return null;
     if (item.referenceType === 'Unit') {
-      return this.unitsService.getUnitById(id).pipe(map(unit => unitReviewDestination(unit)));
+      return this.http.get<UnitApiDetailItem>(`${this.apiBase}/units/${id}`).pipe(
+        map(unit => unitReviewDestination(unit)),
+      );
     }
-    return this.buildingService.getPropertyById(id).pipe(
+    return this.http.get<PropertyDetailResponse>(`${this.apiBase}/properties/${id}`).pipe(
       map(property => ({ commands: ['build-review', String(property.propertyId)] })),
     );
   }

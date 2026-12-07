@@ -1,0 +1,95 @@
+@use '../lfeen-payments-shared' as *;
+
+:host { display: block; }
+
+.lb { display: flex; flex-direction: column; gap: 12px; }
+.lb-chips:empty { display: none; }
+.lb-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.lb-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.lb-muted { color: $sub; font-weight: 600; }
+
+.lb-search {
+  flex: 1 1 260px;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 44px;
+  padding: 0 14px;
+  border: 1px solid $line;
+  border-radius: 13px;
+  background: var(--d3-slate-50);
+  color: $sub;
+  input { flex: 1; min-width: 0; border: 0; outline: none; background: transparent; font: inherit; font-size: 14px; color: $ink; }
+  &:focus-within { border-color: var(--d3-slate-400); background: var(--d3-ink-0); }
+}
+
+.lb-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 44px;
+  max-width: 100%;
+  padding: 0 14px;
+  border: 1px solid $line;
+  border-radius: 13px;
+  background: var(--d3-ink-0);
+  color: $ink;
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 700;
+  cursor: pointer;
+  &:hover { border-color: var(--d3-slate-400); }
+  &:focus-visible { outline: 2px solid $ink; outline-offset: 2px; }
+  &.is-set { border-color: $ink; }
+  &.is-date { height: 40px; padding: 0 12px; border-radius: 11px; }
+}
+
+.lb-btn-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 220px; }
+
+.lb-range { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.lb-range-label { font-size: 12.5px; }
+
+.lb-x {
+  width: 30px;
+  height: 30px;
+  border: 0;
+  border-radius: 9px;
+  background: var(--d3-slate-100);
+  color: $sub;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  &:hover { color: $ink; }
+}
+
+.lb-reset {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 40px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 11px;
+  background: transparent;
+  color: $sub;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+  &:hover { color: $ink; background: var(--d3-slate-100); }
+}
+
+.lb-opt { display: inline-flex; align-items: center; gap: 8px; font-family: 'Cairo', sans-serif; font-size: 13.5px; font-weight: 700; }
+.lb-check-gap { width: 16px; display: inline-block; }
+
+// The calendar popover, as in the dashboard period filter (ng-deep rules load per component).
+::ng-deep .mat-mdc-menu-panel.single-date-calendar-menu { max-width: none; border-radius: 16px; }
+::ng-deep .mat-mdc-menu-panel.single-date-calendar-menu .mat-mdc-menu-content { padding: 0; }
+::ng-deep .mat-mdc-menu-panel.lb-menu { border-radius: 14px; min-width: 220px; }
+
+@media (max-width: 760px) {
+  .lb-btn:not(.is-date) { width: 100%; }
+  .lb-btn-label { max-width: none; flex: 1; }
+}

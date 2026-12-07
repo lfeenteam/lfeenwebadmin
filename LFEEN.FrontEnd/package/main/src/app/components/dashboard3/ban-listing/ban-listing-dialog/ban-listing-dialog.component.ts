@@ -8,6 +8,7 @@ import { TablerIconsModule } from 'angular-tabler-icons';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { MatDialogRef, MAT_DIALOG_DATA } from '@angular/material/dialog';
 import { ToastrService } from 'ngx-toastr';
+import { translatePlural } from 'src/app/pipes/app-plural.pipe';
 import { ListingBanService } from 'src/app/pages/dashboards/dashboard3/services/listing-ban.service';
 import { transportErrorMessage } from 'src/app/pages/dashboards/dashboard3/utils/transport-error.util';
 import {
@@ -130,12 +131,12 @@ export class BanListingDialogComponent {
 
     const bookings = result.cancelledBookingsCount ?? 0;
     if (this.mode === 'ban' && bookings > 0) {
-      parts.push(this.translate.instant(`${base}.bookingsDetail`, { count: bookings }));
+      parts.push(translatePlural(this.translate, `${base}.bookingsDetail`, bookings));
     }
 
     const units = result.affectedUnitsCount ?? 0;
     if (this.isProperty && units > 0) {
-      parts.push(this.translate.instant(`${base}.unitsDetail`, { count: units }));
+      parts.push(translatePlural(this.translate, `${base}.unitsDetail`, units));
     }
 
     return parts.join(' · ');

@@ -1,0 +1,117 @@
+<div class="lp" [dir]="dir">
+  <header class="lp-top">
+    <span class="lp-badge"><i-tabler name="send" class="icon-22"></i-tabler></span>
+    <div class="lp-top-text">
+      <h1>{{ 'd3.lfeenPayments.events.title' | translate }}</h1>
+      <p>{{ 'd3.lfeenPayments.events.intro' | translate }}</p>
+    </div>
+  </header>
+
+  <app-lp-nav active="events"></app-lp-nav>
+
+  @if (loadError === 'off') {
+    <section class="lp-card">
+      <app-dashboard-empty icon="plug-connected-x" titleKey="d3.lfeenPayments.moduleOff" descKey="d3.lfeenPayments.moduleOffDesc"
+        actionKey="d3.state.retry" actionIcon="refresh" (action)="load()"></app-dashboard-empty>
+    </section>
+  } @else {
+    <app-lp-list-bar searchPlaceholderKey="d3.lfeenPayments.events.searchPlaceholder" [search]="state.search"
+      [clients]="clients" [client]="state.client" [from]="state.from" [to]="state.to" [canReset]="filtered"
+      (searchChange)="update({ search: $event })" (clientChange)="update({ client: $event })"
+      (rangeChange)="update({ from: $event.from, to: $event.to })" (reset)="resetFilters()">
+      <div class="pl-chips" role="group" [attr.aria-label]="'d3.lfeenPayments.events.col.delivery' | translate">
+        @for (s of statuses; track s) {
+          <button type="button" class="pl-chip" [class.is-on]="state.status.includes(s)" [attr.aria-pressed]="state.status.includes(s)"
+            [attr.data-tone]="tone(s)" (click)="toggleStatus(s)">
+            <span class="pl-dot" aria-hidden="true"></span>{{ 'd3.lfeenPayments.deliveryStatus.' + s | translate }}
+          </button>
+        }
+      </div>
+      <label class="ev-type">
+        <span>{{ 'd3.lfeenPayments.events.typeFilter' | translate }}</span>
+        <input type="text" dir="ltr" [value]="state.extra" (input)="onType($any($event.target).value)"
+          placeholder="payment_intent.succeeded" [attr.aria-label]="'d3.lfeenPayments.events.typeFilter' | translate" />
+      </label>
+    </app-lp-list-bar>
+
+    @if (loading && !rows.length) {
+      <app-dashboard-loading variant="table" [rows]="6"></app-dashboard-loading>
+    } @else {
+      <section class="lp-card pl-card" [class.is-refreshing]="loading">
+        <div class="lp-scroll">
+          <table class="lp-table pl-table">
+            <thead>
+              <tr>
+                <th>{{ 'd3.lfeenPayments.events.col.event' | translate }}</th>
+                <th>{{ 'd3.lfeenPayments.events.col.object' | translate }}</th>
+                <th>{{ 'd3.lfeenPayments.events.col.system' | translate }}</th>
+                <th>{{ 'd3.lfeenPayments.events.col.delivery' | translate }}</th>
+                <th>{{ 'd3.lfeenPayments.events.col.lastError' | translate }}</th>
+                <th>{{ 'd3.lfeenPayments.list.created' | translate }}</th>
+                <th><span class="pl-sr">{{ 'd3.lfeenPayments.detail.col.actions' | translate }}</span></th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (e of rows; track e.id) {
+                <tr class="is-link" [class.ev-dead]="e.deliveryStatus === 'dead_lettered'" tabindex="0" (click)="open(e)" (keydown.enter)="open(e)">
+                  <td>
+                    <bdi class="lp-mono pl-id" dir="ltr">{{ e.type }}</bdi>
+                    <span class="pl-sub"><bdi class="lp-mono" dir="ltr">{{ e.publicId }}</bdi></span>
+                  </td>
+                  <td><span class="lp-mlabel">{{ 'd3.lfeenPayments.events.col.object' | translate }}</span><bdi class="lp-mono pl-id" dir="ltr">{{ e.objectId || '—' }}</bdi></td>
+                  <td><span class="lp-mlabel">{{ 'd3.lfeenPayments.events.col.system' | translate }}</span><bdi>{{ e.clientName || '—' }}</bdi></td>
+                  <td>
+                    <span class="lp-mlabel">{{ 'd3.lfeenPayments.events.col.delivery' | translate }}</span>
+                    <span class="lp-pill" [ngClass]="tone(e.deliveryStatus)"><i></i>{{ statusKey(e.deliveryStatus) ? (statusKey(e.deliveryStatus)! | translate) : e.deliveryStatus }}</span>
+                    <span class="pl-sub">
+                      {{ 'd3.lfeenPayments.events.attemptsN' | translate: { n: e.attempts ?? 0 } }}
+                      @if (e.deliveryStatus === 'pending' && e.nextAttemptAtUtc) { · {{ 'd3.lfeenPayments.events.nextIn' | translate: { when: relative(e.nextAttemptAtUtc) } }} }
+                    </span>
+                  </td>
+                  <td>
+                    <span class="lp-mlabel">{{ 'd3.lfeenPayments.events.col.lastError' | translate }}</span>
+                    @if (e.lastError) { <bdi class="lp-mono ev-err" dir="ltr" [title]="e.lastError">{{ e.lastError }}</bdi> } @else { <span class="lp-muted">—</span> }
+                  </td>
+                  <td><span class="lp-mlabel">{{ 'd3.lfeenPayments.list.created' | translate }}</span>{{ date(e.createdAtUtc) }}</td>
+                  <td>
+                    @if (canRedeliver && e.canRedeliver) {
+                      <button type="button" class="lp-btn is-sm ev-redeliver" (click)="open(e, true, $event)" (keydown.enter)="$event.stopPropagation()">
+                        <i-tabler name="send" class="icon-14"></i-tabler>{{ 'd3.lfeenPayments.events.redeliver' | translate }}
+                      </button>
+                    }
+                  </td>
+                </tr>
+              } @empty {
+                <tr class="lp-empty-row">
+                  <td colspan="7">
+                    @if (loadError) {
+                      <app-dashboard-empty variant="error" [titleKey]="errorKey()"
+                        [descKey]="loadError === 'forbidden' ? 'd3.state.forbiddenDesc' : loadError === 'filter' ? 'd3.lfeenPayments.list.filterInvalidDesc' : 'd3.state.loadErrorDesc'"
+                        [actionKey]="loadError === 'filter' ? 'd3.lfeenPayments.resetFilters' : 'd3.state.retry'" actionIcon="refresh"
+                        (action)="loadError === 'filter' ? resetFilters() : load()"></app-dashboard-empty>
+                      @if (errorText) { <p class="pl-server">{{ errorText }}</p> }
+                    } @else if (filtered) {
+                      <app-dashboard-empty variant="search" titleKey="d3.lfeenPayments.events.noResults" descKey="d3.lfeenPayments.merchants.noResultsDesc"
+                        actionKey="d3.lfeenPayments.resetFilters" actionIcon="x" (action)="resetFilters()"></app-dashboard-empty>
+                    } @else {
+                      <app-dashboard-empty icon="send" titleKey="d3.lfeenPayments.events.empty" descKey="d3.lfeenPayments.events.emptyDesc"></app-dashboard-empty>
+                    }
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+        @if (total) {
+          <app-lp-pager totalKey="d3.lfeenPayments.events.total" [page]="state.page" [pages]="pages" [total]="total" [busy]="loading"
+            (pageChange)="update({ page: $event })"></app-lp-pager>
+        }
+      </section>
+    }
+  }
+</div>
+
+@if (opened) {
+  <app-lp-event-dialog [event]="opened" [dir]="dir" [startConfirming]="openConfirming"
+    (redelivered)="onRedelivered($event)" (closed)="opened = null"></app-lp-event-dialog>
+}
