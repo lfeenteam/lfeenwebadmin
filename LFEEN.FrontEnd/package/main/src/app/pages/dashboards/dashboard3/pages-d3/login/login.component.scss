@@ -155,6 +155,11 @@ $ease-out: cubic-bezier(0.22, 1, 0.36, 1);
     border-radius: 50%;
     object-fit: cover;
   }
+
+  // At 320px the logo, the theme switch and this pill don't fit side by side (BUG-3445)
+  @media (max-width: 374px) {
+    padding: 0 12px;
+  }
 }
 
 // The form, centred in the space left; scrolls inside itself only if a screen is very short.
@@ -195,6 +200,13 @@ $ease-out: cubic-bezier(0.22, 1, 0.36, 1);
 
   @media (max-width: 575px) {
     inset-inline-start: 4px;
+  }
+
+  // Smaller logo on very narrow screens so the theme switch never covers it (BUG-3445)
+  @media (max-width: 374px) {
+    .logo {
+      height: 22px;
+    }
   }
 }
 
