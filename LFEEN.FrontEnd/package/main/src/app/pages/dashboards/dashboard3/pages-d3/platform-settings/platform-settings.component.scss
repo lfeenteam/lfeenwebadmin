@@ -42,20 +42,18 @@
   font-family: 'Cairo', sans-serif;
   font-size: 14px;
   font-weight: 700;
-  color: var(--d3-ink-900);
+  color: var(--d3-ink-500);
   cursor: pointer;
   margin-bottom: -1px;
-  transition: border-color 0.18s;
-  opacity: 0.5;
+  transition: border-color 0.18s, color 0.18s;
 
   &.active {
     color: var(--d3-ink-900);
     border-bottom-color: var(--d3-ink-900);
-    opacity: 1;
   }
 
   &:hover:not(.active) {
-    opacity: 0.75;
+    color: var(--d3-ink-700);
   }
 }
 

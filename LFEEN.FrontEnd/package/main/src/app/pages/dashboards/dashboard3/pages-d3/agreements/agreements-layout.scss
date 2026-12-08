@@ -39,6 +39,7 @@ $graphite: linear-gradient(135deg, #5a5853 0%, #34332f 45%, #1a1a19 100%);
   border: 0;
   border-radius: 9px;
   font-size: 13.5px;
+  color: var(--d3-ink-600); // ≥ 4.5:1 on the ink-100 track (gray-500 was 4.23)
   transition: background 0.25s $ease, color 0.25s $ease;
 
   &.is-active { border: 0; background: var(--d3-ink-0); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08); }
@@ -54,7 +55,7 @@ $graphite: linear-gradient(135deg, #5a5853 0%, #34332f 45%, #1a1a19 100%);
   border-radius: 999px;
 
   &.is-published { background: var(--d3-green-50); color: var(--d3-green-700); }
-  &.is-ended { background: var(--d3-ink-100); color: var(--d3-ink-500); }
+  &.is-ended { background: var(--d3-ink-100); color: var(--d3-ink-600); } // ink-500 is AA only up to ink-50
   &.is-draft { border: 1px dashed var(--d3-ink-300); background: var(--d3-ink-50); color: var(--d3-ink-600); }
   &.is-current { background: var(--d3-ink-900); color: var(--d3-ink-0); }
 }

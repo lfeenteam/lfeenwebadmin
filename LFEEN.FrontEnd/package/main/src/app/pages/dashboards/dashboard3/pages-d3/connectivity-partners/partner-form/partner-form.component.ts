@@ -1,4 +1,4 @@
-import { Component, DestroyRef, OnInit, inject } from '@angular/core';
+import { Component, DestroyRef, ElementRef, Injector, OnInit, afterNextRender, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
 import { AbstractControl, FormBuilder, ReactiveFormsModule, ValidationErrors, Validators } from '@angular/forms';
@@ -18,6 +18,11 @@ import {
   SENSITIVE_SCOPE,
 } from '../../../interfaces/connectivity.model';
 import { connectErrorMessage, readConnectError } from '../connectivity.util';
+import { FieldErrorDirective } from '../../../directives/field-error.directive';
+import { scrollToFirstError } from 'src/app/utils/scroll-to-error.util';
+
+/** A field shown in red: a client-side error, a server field error, or the taken code. */
+const INVALID_FIELD = '.da-input.invalid';
 
 type TextField = 'name' | 'nameAr' | 'description' | 'descriptionAr' | 'contactEmail' | 'websiteUrl' | 'logoUrl' | 'webhookUrl';
 type FormField = 'code' | TextField;
@@ -38,7 +43,7 @@ function httpsUrl(control: AbstractControl): ValidationErrors | null {
 @Component({
   selector: 'app-partner-form',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, TablerIconsModule, TranslateModule, DashboardLoadingComponent, DashboardEmptyComponent],
+  imports: [CommonModule, ReactiveFormsModule, TablerIconsModule, TranslateModule, DashboardLoadingComponent, DashboardEmptyComponent, FieldErrorDirective],
   templateUrl: './partner-form.component.html',
   styleUrl: './partner-form.component.scss'
 })
@@ -50,6 +55,8 @@ export class PartnerFormComponent implements OnInit {
   private readonly translate = inject(TranslateService);
   private readonly toastr = inject(ToastrService);
   private readonly service = inject(ConnectivityService);
+  private readonly host: HTMLElement = inject(ElementRef<HTMLElement>).nativeElement;
+  private readonly injector = inject(Injector);
 
   readonly limits = PARTNER_LIMITS;
   readonly scopes = PARTNER_SCOPES;
@@ -159,13 +166,28 @@ export class PartnerFormComponent implements OnInit {
     return '';
   }
 
+  /** Error id per field — the message element carries it, and the field points to it. */
+  errorId(field: string): string {
+    return `pf-${field}-err`;
+  }
+
+  /** The field's error message (client-side first, then the server's), or null. */
+  fieldError(field: FormField): string | null {
+    if (field === 'code' && this.codeTaken) return this.translate.instant('d3.connect.errors.PARTNER_CODE_TAKEN');
+    if (this.showError(field)) return this.errorText(field) || this.translate.instant('d3.connect.validation.required');
+    return this.serverError(field);
+  }
+
   save(): void {
+    if (this.saving) return;
     this.submitted = true;
     this.formError = null;
     this.codeTaken = false;
     this.serverErrors = {};
-    if (this.form.invalid || this.saving) {
+    if (this.form.invalid) {
       this.form.markAllAsTouched();
+      this.toastr.warning(this.translate.instant('d3.connect.validation.formInvalid'));
+      this.revealFirstError();
       return;
     }
 
@@ -193,11 +215,13 @@ export class PartnerFormComponent implements OnInit {
         const e = readConnectError(err);
         if (e.code === 'PARTNER_CODE_TAKEN') {
           this.codeTaken = true;
+          this.revealFirstError();
           return;
         }
         for (const f of e.fieldErrors) {
-          if (f.field) this.serverErrors[f.field] = f.message;
+          if (f.field) this.serverErrors[f.field.toLowerCase()] = f.message;
         }
+        if (Object.keys(this.serverErrors).length) this.revealFirstError();
         // PARTNER_INVALID: the reason is in the server message, shown under the form.
         this.formError = e.code === 'PARTNER_INVALID' && e.message ? e.message : connectErrorMessage(e, this.translate);
       },
@@ -211,6 +235,19 @@ export class PartnerFormComponent implements OnInit {
 
   serverError(field: string): string | null {
     return this.serverErrors[field.toLowerCase()] ?? null;
+  }
+
+  /**
+   * Brings the first red field into view and moves focus to it. The submit button sits at the
+   * bottom, under the scopes card, while the required fields are at the top — without this the
+   * click looks like it did nothing (BUG-3487). Scrolling goes through scrollToFirstError
+   * (vertical axis of the right container only, BUG-2274), so the focus does not scroll again.
+   */
+  private revealFirstError(): void {
+    scrollToFirstError(this.host, this.injector, INVALID_FIELD);
+    afterNextRender(() => {
+      this.host.querySelector<HTMLElement>(INVALID_FIELD)?.focus({ preventScroll: true });
+    }, { injector: this.injector });
   }
 
   private value(field: TextField): string {

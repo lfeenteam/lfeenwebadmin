@@ -25,53 +25,54 @@
           <div class="da-field">
             <label for="pf-code">{{ 'd3.connect.form.code' | translate }} @if (!isEdit) {<span class="req">*</span>}</label>
             <input id="pf-code" class="da-input da-mono" dir="ltr" formControlName="code" autocomplete="off"
-                   [maxLength]="limits.codeMax" [class.invalid]="showError('code') || codeTaken"
-                   [attr.aria-invalid]="showError('code') || codeTaken" aria-describedby="pf-code-help" />
+                   [maxLength]="limits.codeMax" [class.invalid]="!!fieldError('code')" aria-describedby="pf-code-help"
+                   [appFieldError]="fieldError('code')" [fieldErrorId]="errorId('code')" />
             <p class="da-helper" id="pf-code-help">
               {{ (isEdit ? 'd3.connect.form.codeLocked' : 'd3.connect.form.codeHelp') | translate }}
             </p>
-            @if (codeTaken) {
-              <p class="da-error" role="alert">{{ 'd3.connect.errors.PARTNER_CODE_TAKEN' | translate }}</p>
-            } @else if (showError('code')) {
-              <p class="da-error">{{ errorText('code') }}</p>
+            @if (fieldError('code'); as m) {
+              <p class="da-error" [id]="errorId('code')" [attr.role]="codeTaken ? 'alert' : null">{{ m }}</p>
             }
           </div>
 
           <div class="da-field">
             <label for="pf-email">{{ 'd3.connect.form.contactEmail' | translate }}</label>
             <input id="pf-email" type="email" class="da-input" dir="ltr" formControlName="contactEmail"
-                   [maxLength]="limits.email" [class.invalid]="showError('contactEmail')" />
-            @if (showError('contactEmail')) { <p class="da-error">{{ errorText('contactEmail') }}</p> }
-            @if (serverError('contactEmail'); as m) { <p class="da-error">{{ m }}</p> }
+                   [maxLength]="limits.email" [class.invalid]="!!fieldError('contactEmail')"
+                   [appFieldError]="fieldError('contactEmail')" [fieldErrorId]="errorId('contactEmail')" />
+            @if (fieldError('contactEmail'); as m) { <p class="da-error" [id]="errorId('contactEmail')">{{ m }}</p> }
           </div>
 
           <div class="da-field">
             <label for="pf-name">{{ 'd3.connect.form.name' | translate }} <span class="req">*</span></label>
             <input id="pf-name" class="da-input" dir="ltr" formControlName="name"
-                   [maxLength]="limits.name" [class.invalid]="showError('name')" />
-            @if (showError('name')) { <p class="da-error">{{ errorText('name') }}</p> }
-            @if (serverError('name'); as m) { <p class="da-error">{{ m }}</p> }
+                   [maxLength]="limits.name" [class.invalid]="!!fieldError('name')"
+                   [appFieldError]="fieldError('name')" [fieldErrorId]="errorId('name')" />
+            @if (fieldError('name'); as m) { <p class="da-error" [id]="errorId('name')">{{ m }}</p> }
           </div>
 
           <div class="da-field">
             <label for="pf-name-ar">{{ 'd3.connect.form.nameAr' | translate }}</label>
             <input id="pf-name-ar" class="da-input" dir="rtl" formControlName="nameAr"
-                   [maxLength]="limits.name" [class.invalid]="showError('nameAr')" />
-            @if (showError('nameAr')) { <p class="da-error">{{ errorText('nameAr') }}</p> }
+                   [maxLength]="limits.name" [class.invalid]="!!fieldError('nameAr')"
+                   [appFieldError]="fieldError('nameAr')" [fieldErrorId]="errorId('nameAr')" />
+            @if (fieldError('nameAr'); as m) { <p class="da-error" [id]="errorId('nameAr')">{{ m }}</p> }
           </div>
 
           <div class="da-field">
             <label for="pf-desc">{{ 'd3.connect.form.description' | translate }}</label>
             <textarea id="pf-desc" class="da-input" dir="ltr" formControlName="description"
-                      [maxLength]="limits.description" [class.invalid]="showError('description')"></textarea>
-            @if (showError('description')) { <p class="da-error">{{ errorText('description') }}</p> }
+                      [maxLength]="limits.description" [class.invalid]="!!fieldError('description')"
+                      [appFieldError]="fieldError('description')" [fieldErrorId]="errorId('description')"></textarea>
+            @if (fieldError('description'); as m) { <p class="da-error" [id]="errorId('description')">{{ m }}</p> }
           </div>
 
           <div class="da-field">
             <label for="pf-desc-ar">{{ 'd3.connect.form.descriptionAr' | translate }}</label>
             <textarea id="pf-desc-ar" class="da-input" dir="rtl" formControlName="descriptionAr"
-                      [maxLength]="limits.description" [class.invalid]="showError('descriptionAr')"></textarea>
-            @if (showError('descriptionAr')) { <p class="da-error">{{ errorText('descriptionAr') }}</p> }
+                      [maxLength]="limits.description" [class.invalid]="!!fieldError('descriptionAr')"
+                      [appFieldError]="fieldError('descriptionAr')" [fieldErrorId]="errorId('descriptionAr')"></textarea>
+            @if (fieldError('descriptionAr'); as m) { <p class="da-error" [id]="errorId('descriptionAr')">{{ m }}</p> }
           </div>
         </div>
       </section>
@@ -86,12 +87,12 @@
             <div class="da-field" [class.pf__wide]="f === 'webhookUrl'">
               <label [for]="'pf-' + f">{{ ('d3.connect.form.' + f) | translate }}</label>
               <input [id]="'pf-' + f" type="url" class="da-input" dir="ltr" placeholder="https://"
-                     [formControlName]="f" [maxLength]="limits.url" [class.invalid]="showError($any(f))" />
+                     [formControlName]="f" [maxLength]="limits.url" [class.invalid]="!!fieldError($any(f))"
+                     [appFieldError]="fieldError($any(f))" [fieldErrorId]="errorId(f)" />
               @if (f === 'webhookUrl') {
                 <p class="da-helper">{{ 'd3.connect.form.webhookHelp' | translate }}</p>
               }
-              @if (showError($any(f))) { <p class="da-error">{{ errorText($any(f)) }}</p> }
-              @if (serverError(f); as m) { <p class="da-error">{{ m }}</p> }
+              @if (fieldError($any(f)); as m) { <p class="da-error" [id]="errorId(f)">{{ m }}</p> }
             </div>
           }
         </div>

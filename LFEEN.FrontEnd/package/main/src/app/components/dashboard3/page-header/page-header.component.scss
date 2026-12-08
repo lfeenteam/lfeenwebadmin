@@ -251,7 +251,8 @@
       .d3-page-live-text {
         font-size: 13px;
         font-weight: 600;
-        color: var(--d3-green-600);
+        // 700 not 600: small text on green-100 needs 4.5:1 in light mode (BUG-3486).
+        color: var(--d3-green-700);
         white-space: nowrap;
       }
 
@@ -265,7 +266,7 @@
         }
 
         .d3-page-live-text {
-          color: var(--d3-red-500);
+          color: var(--d3-red-700);
         }
       }
     }

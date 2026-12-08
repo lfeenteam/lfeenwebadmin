@@ -15,7 +15,8 @@ const ICON_TILE =
 
 export const CARD_STYLES = {
   sectionTitle: 'tw-m-0 tw-text-xl tw-font-extrabold tw-leading-snug tw-text-ink',
-  sectionSub: 'tw-mt-0.5 tw-mb-0 tw-text-xs tw-font-semibold tw-text-faint',
+  // body (slate-600): faint/muted fall under 4.5:1 on the grey page canvas
+  sectionSub: 'tw-mt-0.5 tw-mb-0 tw-text-xs tw-font-semibold tw-text-body',
 
   kpiCard:
     'tw-group/kpi tw-relative tw-flex tw-flex-col tw-gap-4 tw-min-w-0 tw-p-5 tw-bg-white ' +
@@ -86,7 +87,8 @@ export const TILE_GRID_CLASS: Record<number, string> = {
 };
 
 export const TREND_CHIP_CLASS = {
-  up: 'tw-bg-emerald-50 tw-text-emerald-600',
-  warn: 'tw-bg-red-50 tw-text-red-600',
+  // -700 text: ≥ 4.5:1 on the -50 chip (WCAG AA)
+  up: 'tw-bg-emerald-50 tw-text-emerald-700',
+  warn: 'tw-bg-red-50 tw-text-red-700',
   flat: 'tw-bg-divider tw-text-body',
 } as const;

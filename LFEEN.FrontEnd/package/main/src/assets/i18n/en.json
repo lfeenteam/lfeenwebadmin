@@ -170,7 +170,8 @@
         "code": "2–40 characters: lower-case letters, digits and \"-\", starting with a letter",
         "email": "Invalid email address",
         "https": "Must be a full link starting with https://",
-        "max": "At most {{max}} characters"
+        "max": "At most {{max}} characters",
+        "formInvalid": "Please complete the required fields highlighted in red"
       },
       "empty": {
         "errorTitle": "Couldn’t load the data",

@@ -228,7 +228,7 @@
 
 .item-time {
   font-size: 11px;
-  color: var(--d3-gray-400);
+  color: var(--d3-gray-600); // ≥ 4.5:1 on the unread row's slate-50 too
   white-space: nowrap;
 }
 
@@ -312,7 +312,7 @@
   justify-content: center;
   padding: 80px 0;
   gap: 12px;
-  color: var(--d3-gray-400);
+  color: var(--d3-gray-500);
 
   .empty-icon {
     width: 48px;

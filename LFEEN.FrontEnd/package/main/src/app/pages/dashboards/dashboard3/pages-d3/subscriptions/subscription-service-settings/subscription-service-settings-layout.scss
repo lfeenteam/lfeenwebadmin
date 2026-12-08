@@ -442,7 +442,7 @@ $graphite: linear-gradient(135deg, #5a5853 0%, #34332f 45%, #1a1a19 100%);
     &.is-todo > i { border-color: var(--d3-amber-500); color: var(--d3-amber-800); }
     &.is-todo em { color: var(--d3-amber-800); }
     &.is-skip > i, &.is-opt > i { border-style: dashed; }
-    &.is-skip { color: var(--d3-ink-400); }
+    &.is-skip { color: var(--d3-ink-500); } // still readable (≥ 4.5:1); the dashed "–" marks it skipped
   }
 }
 
