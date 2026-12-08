@@ -103,6 +103,7 @@
                 {{ (rewardEnabled ? 'd3.settings.reviewReward.on' : 'd3.settings.reviewReward.off') | translate }}
               </span>
               <mat-slide-toggle color="primary"
+                                [aria-label]="'d3.settings.reviewReward.title' | translate"
                                 [checked]="rewardEnabled"
                                 [disabled]="!rewardEditable() || rewardSaving()"
                                 (change)="onToggleReward($event)"></mat-slide-toggle>
@@ -208,6 +209,7 @@
               }
             </div>
             <mat-slide-toggle color="primary"
+                              [aria-label]="row.title"
                               [checked]="row.isEnabled"
                               [disabled]="!canManage() || isSavingKey(row.key)"
                               (change)="onToggleNotification(row, $event.checked)"></mat-slide-toggle>
@@ -266,7 +268,8 @@
         </div>
         <div class="twofa-toggle-group">
         
-          <mat-slide-toggle [(ngModel)]="twoFaEnabled" color="primary"></mat-slide-toggle>
+          <mat-slide-toggle [(ngModel)]="twoFaEnabled" color="primary"
+                            [aria-label]="'d3.settings.security.twoFa' | translate"></mat-slide-toggle>
           <span class="twofa-status-lbl">
             {{ (twoFaEnabled ? 'd3.settings.security.enabled' : 'd3.settings.security.disabled') | translate }}
           </span>

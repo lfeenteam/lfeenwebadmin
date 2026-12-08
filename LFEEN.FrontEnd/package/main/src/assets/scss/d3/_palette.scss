@@ -28,8 +28,9 @@
   --d3-ink-300: #D6D6D0;
   --d3-ink-400: #C9C9C6;
   --d3-ink-450: #B9B9B4;
-  --d3-ink-500: #9E9E9A;
-  --d3-ink-550: #8A8A85;
+  // 500/550 carry secondary text: keep ≥ 4.5:1 on ink-0/25/50 (WCAG AA)
+  --d3-ink-500: #71716D;
+  --d3-ink-550: #6E6E6A;
   --d3-ink-600: #6B6B67;
   --d3-ink-700: #3F3F3C;
   --d3-ink-800: #2B2B29;

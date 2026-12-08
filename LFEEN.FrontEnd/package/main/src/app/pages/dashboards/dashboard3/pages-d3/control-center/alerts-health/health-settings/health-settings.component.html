@@ -26,7 +26,7 @@
               <div class="cc-toggle-row hs-toggle">
                 <span class="cc-label">{{ label(f.path) }}</span>
                 <mat-slide-toggle [checked]="!!values[f.path]" (change)="setValue(f.path, $event.checked)"
-                  [attr.aria-label]="label(f.path)"></mat-slide-toggle>
+                  [aria-label]="label(f.path)"></mat-slide-toggle>
               </div>
             }
             @case ('number') {

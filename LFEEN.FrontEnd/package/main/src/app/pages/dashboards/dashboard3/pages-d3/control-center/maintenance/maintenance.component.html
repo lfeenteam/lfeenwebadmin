@@ -69,7 +69,7 @@
           </strong>
           <small>{{ 'd3.controlCenter.maintenance.enableDesc' | translate }}</small>
         </div>
-        <mat-slide-toggle formControlName="enabled" [attr.aria-label]="'d3.controlCenter.maintenance.enable' | translate"></mat-slide-toggle>
+        <mat-slide-toggle formControlName="enabled" [aria-label]="'d3.controlCenter.maintenance.enable' | translate"></mat-slide-toggle>
       </div>
 
       @if (form.controls.enabled.value) {
@@ -78,7 +78,7 @@
             <strong>{{ 'd3.controlCenter.maintenance.schedule' | translate }}</strong>
             <small>{{ 'd3.controlCenter.maintenance.scheduleDesc' | translate }}</small>
           </div>
-          <mat-slide-toggle formControlName="scheduled" [attr.aria-label]="'d3.controlCenter.maintenance.schedule' | translate"></mat-slide-toggle>
+          <mat-slide-toggle formControlName="scheduled" [aria-label]="'d3.controlCenter.maintenance.schedule' | translate"></mat-slide-toggle>
         </div>
 
         @if (form.controls.scheduled.value) {

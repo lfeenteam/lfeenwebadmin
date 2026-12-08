@@ -4448,6 +4448,7 @@
       "selectedOfTotal": { "one": "{{selected}} of {{count}} permission", "other": "{{selected}} of {{count}} permissions" },
       "lockedHint": "Required by another selected permission — deselect the dependent one first",
       "groupCount": "{{count}} of {{total}}",
+      "selectGroupAll": "Select all {{name}} permissions",
       "baseBadge": "Base",
       "filterAll": "All",
       "filterSelected": "Selected only",

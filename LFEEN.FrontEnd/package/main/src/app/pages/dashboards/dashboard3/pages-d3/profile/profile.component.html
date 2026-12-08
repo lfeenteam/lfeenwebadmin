@@ -83,6 +83,7 @@
           <div class="notif-row" [class.notif-row-off]="!pref.isPlatformEnabled">
             <mat-slide-toggle
               class="profile-toggle"
+              [aria-label]="pref.title"
               [checked]="pref.isEnabled"
               [disabled]="!pref.isPlatformEnabled || isSaving(pref.key)"
               (change)="onToggle(pref, $event.checked)"></mat-slide-toggle>

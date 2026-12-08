@@ -4518,6 +4518,7 @@
       "selectedOfTotal": { "one": "{{selected}} من أصل صلاحية واحدة", "two": "{{selected}} من أصل صلاحيتين", "few": "{{selected}} من أصل {{count}} صلاحيات", "many": "{{selected}} من أصل {{count}} صلاحية", "other": "{{selected}} من أصل {{count}} صلاحية" },
       "lockedHint": "مطلوبة لصلاحية أخرى محدَّدة — ألغِ تحديد الصلاحية المعتمِدة عليها أولاً",
       "groupCount": "{{count}} من {{total}}",
+      "selectGroupAll": "تحديد كل صلاحيات {{name}}",
       "baseBadge": "أساسي",
       "filterAll": "الكل",
       "filterSelected": "المحدَّدة فقط",

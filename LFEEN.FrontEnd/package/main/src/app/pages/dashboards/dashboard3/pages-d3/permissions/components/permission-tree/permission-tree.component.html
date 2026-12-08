@@ -47,7 +47,7 @@
         [checked]="stateOf(group) === 'all'"
         [indeterminate]="stateOf(group) === 'some'"
         [disabled]="readonly"
-        [attr.aria-label]="group.name"
+        [aria-label]="'d3.addRolePage.selectGroupAll' | translate: { name: group.name }"
         (click)="$event.stopPropagation()"
         (change)="onGroupCheck(group)">
       </mat-checkbox>

@@ -347,7 +347,8 @@
 
             <div class="tier-form-footer d-flex align-items-center justify-content-between flex-wrap gap-12">
               <label class="tier-default-toggle d-flex align-items-center gap-12">
-                <mat-slide-toggle color="primary" [(ngModel)]="newTier.isDefault"></mat-slide-toggle>
+                <mat-slide-toggle color="primary" [(ngModel)]="newTier.isDefault"
+                  [aria-label]="'d3.serviceTiers.form.default' | translate"></mat-slide-toggle>
                 <span>
                   <span class="tier-default-title d-block">{{ 'd3.serviceTiers.form.default' | translate }}</span>
                   <span class="tier-form-hint">{{ 'd3.serviceTiers.form.defaultHint' | translate }}</span>
