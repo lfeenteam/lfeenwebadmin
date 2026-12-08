@@ -59,9 +59,9 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
   font-weight: 800;
   white-space: nowrap;
 
-  &.is-ok   { color: var(--d3-green-600); background: var(--d3-green-50); border-color: var(--d3-green-200); }
+  &.is-ok   { color: var(--d3-green-700); background: var(--d3-green-50); border-color: var(--d3-green-200); }
   &.is-warn { color: var(--d3-amber-700); background: var(--d3-amber-50); border-color: var(--d3-amber-200); }
-  &.is-bad  { color: var(--d3-red-600);   background: var(--d3-red-50);   border-color: var(--d3-red-200); }
+  &.is-bad  { color: var(--d3-red-700);   background: var(--d3-red-50);   border-color: var(--d3-red-200); }
   &.is-mute { color: var(--d3-ink-600);   background: var(--d3-ink-100);  border-color: var(--d3-ink-200); }
 }
 

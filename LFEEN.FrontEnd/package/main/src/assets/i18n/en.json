@@ -267,7 +267,8 @@
         "revokeTitle": "End all links",
         "revokeDesc": "Closes every link this system has with hosts (end of contract); their properties and units go back to them at once. Can’t be undone.",
         "revokeConfirm": "Every link of this system with hosts will be closed at once. This can’t be undone.",
-        "revokeAction": "End all links"
+        "revokeAction": "End all links",
+        "noActiveConnections": "There are no active links to end."
       },
       "credentials": {
         "title": "Credentials",
@@ -535,7 +536,7 @@
         "partnerCreated": "System added",
         "partnerUpdated": "Changes saved",
         "statusChanged": "System status changed",
-        "connectionsRevoked": { "one": "1 link ended", "other": "{{count}} links ended" },
+        "connectionsRevoked": { "zero": "No links ended", "one": "1 link ended", "other": "{{count}} links ended" },
         "credentialRevoked": "Key revoked",
         "testSent": "Test reservations sent",
         "wentLive": "The unit now sells at the system’s rates",
@@ -9204,7 +9205,9 @@
         "verifyOk": "The file plays · duration {{time}}",
         "footHint": "{{count}} options",
         "willBeActive": "Will be active once saved",
-        "willBeInactive": "Will be saved as inactive"
+        "willBeInactive": "Will be saved as inactive",
+        "willLeaveScenarioEmpty": "This is the only active version of this scenario; after saving, the scenario will have no active script",
+        "scenarioWithoutScript": "Scenario without an active script"
       },
       "title": "Call Scripts",
       "pageTitle": "Call Scripts",
@@ -9245,6 +9248,11 @@
       "activateConfirm": {
         "title": "Confirm Activation",
         "message": "Activating this version will deactivate the currently active script for this scenario. Continue?"
+      },
+      "lastActiveConfirm": {
+        "title": "Deactivate the last active version?",
+        "message": "This is the last active version of the \"{{scenario}}\" scenario; subscribed merchants will only get a fallback message until another version is activated. Continue?",
+        "action": "Deactivate version"
       },
       "deleteConfirm": {
         "title": "Delete Script Version",
@@ -9302,6 +9310,7 @@
         "deleteActiveNotAllowed": "The active version can't be deleted. Activate another version first.",
         "deleteUnavailable": "Deleting isn't available right now, please try again later",
         "notFound": "This script no longer exists",
+        "lastActiveConfirmRequired": "This is the last active version of this scenario; deactivating it must be confirmed.",
         "generic": "Something went wrong, please try again"
       },
       "toast": {

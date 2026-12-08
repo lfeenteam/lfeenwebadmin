@@ -86,9 +86,9 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
 
   &::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
 
-  &.is-ok   { color: var(--d3-green-600); background: var(--d3-green-50); border-color: var(--d3-green-200); }
+  &.is-ok   { color: var(--d3-green-700); background: var(--d3-green-50); border-color: var(--d3-green-200); }
   &.is-warn { color: var(--d3-amber-700); background: var(--d3-amber-50); border-color: var(--d3-amber-200); }
-  &.is-bad  { color: var(--d3-red-600); background: var(--d3-red-50); border-color: var(--d3-red-200); }
+  &.is-bad  { color: var(--d3-red-700); background: var(--d3-red-50); border-color: var(--d3-red-200); }
   &.is-mute { color: $sub;    background: var(--d3-ink-100); border-color: $line; }
 }
 
@@ -166,7 +166,7 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
   transition: border-color 0.25s ease, color 0.25s ease;
 
   &:hover { border-color: $line-strong; }
-  &.is-copied { border-color: var(--d3-green-200); color: var(--d3-green-600); }
+  &.is-copied { border-color: var(--d3-green-200); color: var(--d3-green-700); }
   &:focus-visible { outline: 2px solid $ink; outline-offset: 2px; }
 }
 
@@ -207,7 +207,7 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
   border-radius: 16px;
   background: var(--d3-red-50);
 
-  b { display: block; color: var(--d3-red-600); font-size: 13px; font-weight: 800; }
+  b { display: block; color: var(--d3-red-700); font-size: 13px; font-weight: 800; }
   p { margin: 2px 0 0; color: $sub; font-size: 13px; line-height: 1.7; }
 }
 
@@ -389,15 +389,15 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
   border: 1px solid;
   border-radius: 50%;
 
-  &.is-ok   { color: var(--d3-green-600); background: var(--d3-green-50); border-color: var(--d3-green-200); }
+  &.is-ok   { color: var(--d3-green-700); background: var(--d3-green-50); border-color: var(--d3-green-200); }
   &.is-warn { color: var(--d3-amber-700); background: var(--d3-amber-50); border-color: var(--d3-amber-200); }
-  &.is-bad  { color: var(--d3-red-600); background: var(--d3-red-50); border-color: var(--d3-red-200); }
+  &.is-bad  { color: var(--d3-red-700); background: var(--d3-red-50); border-color: var(--d3-red-200); }
   &.is-mute { color: $sub;    background: var(--d3-ink-100); border-color: $line; }
 }
 
-.tx-ok   { color: var(--d3-green-600); }
+.tx-ok   { color: var(--d3-green-700); }
 .tx-warn { color: var(--d3-amber-700); }
-.tx-bad  { color: var(--d3-red-600); }
+.tx-bad  { color: var(--d3-red-700); }
 .tx-mute { color: $faint; }
 
 // ── Columns ─────────────────────────────────────────────────────────────────

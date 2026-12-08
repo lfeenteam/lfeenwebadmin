@@ -145,17 +145,17 @@
 
 // Live: a calm pulse around the dot says the data is live. Stops when offline
 // (the dot turns red and still) and under prefers-reduced-motion.
+// The reduce rule sits inside the same selector so it has the same specificity:
+// a weaker `.d3-conn .d3-conn-dot` lost to the `:not(.is-offline)` rule (BUG-3513).
 .d3-conn:not(.is-offline) .d3-conn-dot {
   animation: d3-live-pulse 2.4s ease-out infinite;
+
+  @media (prefers-reduced-motion: reduce) { animation: none; }
 }
 
 @keyframes d3-live-pulse {
   0% { box-shadow: 0 0 0 0 rgba(0, 201, 80, 0.45); }
   70%, 100% { box-shadow: 0 0 0 8px rgba(0, 201, 80, 0); }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .d3-conn .d3-conn-dot { animation: none; }
 }
 
 

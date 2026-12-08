@@ -259,7 +259,13 @@
       <mat-slide-toggle [formControl]="activeCtrl" aria-labelledby="cs-active-label" aria-describedby="cs-active-hint"></mat-slide-toggle>
       <span>
         <b id="cs-active-label">{{ 'd3.callScripts.layout.activateOnSave' | translate }}</b>
-        <small id="cs-active-hint">{{ (activeCtrl.value ? 'd3.callScripts.layout.willBeActive' : 'd3.callScripts.layout.willBeInactive') | translate }}</small>
+        @if (leavesScenarioEmpty) {
+          <small id="cs-active-hint" class="cxd-toggle__warn" role="status">
+            <i-tabler name="alert-triangle" class="icon-14"></i-tabler>{{ 'd3.callScripts.layout.willLeaveScenarioEmpty' | translate }}
+          </small>
+        } @else {
+          <small id="cs-active-hint">{{ (activeCtrl.value ? 'd3.callScripts.layout.willBeActive' : 'd3.callScripts.layout.willBeInactive') | translate }}</small>
+        }
       </span>
     </label>
     <span class="cxd-push"></span>

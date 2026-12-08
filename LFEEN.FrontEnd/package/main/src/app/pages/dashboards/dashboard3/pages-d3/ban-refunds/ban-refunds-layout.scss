@@ -169,18 +169,18 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
   border: 1px solid var(--d3-red-200);
   border-radius: 16px;
   background: var(--d3-red-50);
-  color: var(--d3-red-600);
+  color: var(--d3-red-700);
   font-family: inherit;
   text-align: start;
   cursor: pointer;
   transition: transform 0.3s $ease;
 
   &:hover { transform: translateY(-2px); }
-  &:focus-visible { outline: 2px solid var(--d3-red-600); outline-offset: 2px; }
+  &:focus-visible { outline: 2px solid var(--d3-red-700); outline-offset: 2px; }
 
   &__n { font-size: 26px; font-weight: 900; line-height: 1; font-variant-numeric: tabular-nums; }
   small { display: block; font-size: 12px; font-weight: 800; }
-  em { display: block; font-size: 11px; font-style: normal; font-weight: 700; opacity: 0.8; }
+  em { display: block; font-size: 11px; font-style: normal; font-weight: 700; }
 
   &.is-ok {
     border-color: var(--d3-green-200);

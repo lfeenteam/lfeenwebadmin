@@ -11,7 +11,7 @@
   --faq-faint: var(--d3-ink-500);
   --faq-line: var(--d3-ink-200);
   --faq-soft: var(--d3-ink-50);
-  --faq-green: var(--d3-green-600);
+  --faq-green: var(--d3-green-700);
   --faq-ease: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
@@ -960,16 +960,16 @@
   font-size: 12px;
   font-weight: 700;
   border: 1px solid var(--d3-gray-200);
-  color: var(--d3-gray-500);
+  color: var(--d3-gray-600);
   background: var(--d3-zinc-100);
   white-space: nowrap;
   transition: transform 0.25s var(--faq-ease);
 
-  &.dept-Booking   { color: var(--d3-green-600); background: var(--d3-green-50); border-color: var(--d3-green-200); }
-  &.dept-Payment   { color: var(--d3-amber-600); background: var(--d3-amber-50); border-color: var(--d3-amber-200); }
+  &.dept-Booking   { color: var(--d3-green-700); background: var(--d3-green-50); border-color: var(--d3-green-200); }
+  &.dept-Payment   { color: var(--d3-amber-700); background: var(--d3-amber-50); border-color: var(--d3-amber-200); }
   &.dept-Technical { color: var(--d3-blue-600); background: var(--d3-blue-50); border-color: var(--d3-blue-200); }
-  &.dept-Account   { color: var(--d3-pink-600); background: var(--d3-pink-50); border-color: var(--d3-pink-200); }
-  &.dept-General   { color: var(--d3-gray-500); background: var(--d3-zinc-100); border-color: var(--d3-gray-200); }
+  &.dept-Account   { color: var(--d3-pink-700); background: var(--d3-pink-50); border-color: var(--d3-pink-200); }
+  &.dept-General   { color: var(--d3-gray-600); background: var(--d3-zinc-100); border-color: var(--d3-gray-200); }
 }
 
 .table-row:hover .dept-badge { transform: scale(1.04); }

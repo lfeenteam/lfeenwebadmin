@@ -20,7 +20,7 @@
         @if (canManage) {
           <span class="fs-sw-wrap" [matTooltip]="blocked ? ('d3.featureSwitches.unlockNotReady' | translate) : ''">
             <button type="button" class="fs-sw" role="switch" [attr.aria-checked]="feature.isEnabled" [attr.data-status]="status"
-              [class.is-busy]="busy" [disabled]="busy || blocked"
+              [class.is-busy]="busy" [attr.aria-busy]="busy" [attr.aria-disabled]="busy || null" [disabled]="blocked"
               [attr.aria-label]="(feature.isEnabled ? 'd3.featureSwitches.lock' : 'd3.featureSwitches.unlock') | translate"
               (click)="toggle()"><span class="fs-sw__warn"></span></button>
           </span>
@@ -131,12 +131,12 @@
     @if (!canManage) {
       <p class="fd-lock"><i-tabler name="lock" class="icon-18"></i-tabler>{{ 'd3.featureSwitches.drawer.viewOnly' | translate }}</p>
     } @else if (feature.isEnabled) {
-      <button type="button" class="fs-btn is-danger" [disabled]="busy" (click)="toggle()">
+      <button type="button" class="fs-btn is-danger" [attr.aria-busy]="busy" [attr.aria-disabled]="busy || null" (click)="toggle()">
         <i-tabler name="power" class="icon-16"></i-tabler>{{ 'd3.featureSwitches.lockAll' | translate }}
       </button>
       <span class="fd-foot__hint">{{ 'd3.featureSwitches.drawer.lockHint' | translate }}</span>
     } @else {
-      <button type="button" class="fs-btn is-primary" [class.is-busy]="busy" [disabled]="busy || blocked" (click)="toggle()">
+      <button type="button" class="fs-btn is-primary" [class.is-busy]="busy" [attr.aria-busy]="busy" [attr.aria-disabled]="busy || null" [disabled]="blocked" (click)="toggle()">
         <i-tabler [name]="busy ? 'loader-2' : 'player-play'" class="icon-16"></i-tabler>{{ 'd3.featureSwitches.unlock' | translate }}
       </button>
       <span class="fd-foot__hint">{{ (blocked ? 'd3.featureSwitches.unlockNotReady' : 'd3.featureSwitches.drawer.unlockHint') | translate }}</span>

@@ -667,3 +667,18 @@ $red: var(--d3-red-700);
 ::ng-deep .mat-mdc-menu-panel.single-date-calendar-menu .mat-mdc-menu-content {
   padding: 0;
 }
+
+// Reduced motion (BUG-3513): finish every entrance at once (0.01ms, not `none`, so the
+// `both` fill lands on the visible end frame), drop the stagger and stop the refresh spin.
+@media (prefers-reduced-motion: reduce) {
+  .sd,
+  .sd *,
+  .sd *::before,
+  .sd *::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    transition-delay: 0ms !important;
+  }
+}

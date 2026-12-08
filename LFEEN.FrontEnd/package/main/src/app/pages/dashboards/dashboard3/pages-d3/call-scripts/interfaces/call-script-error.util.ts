@@ -19,7 +19,18 @@ const ERROR_CODE_KEYS: Record<string, string> = {
   IVR_SCRIPT_TOO_MANY_OPTIONS: 'tooManyOptions',
   IVR_SCRIPT_OPTIONS_REQUIRED: 'optionsRequired',
   IVR_SCRIPT_NOT_FOUND: 'notFound',
+  // Normally answered by a confirmation (see isLastActiveConfirmRequired); text kept as a fallback.
+  IVR_SCRIPT_LAST_ACTIVE_CONFIRM_REQUIRED: 'lastActiveConfirmRequired',
 };
+
+export const LAST_ACTIVE_CONFIRM_REQUIRED = 'IVR_SCRIPT_LAST_ACTIVE_CONFIRM_REQUIRED';
+
+/** True when the API refused deactivating the last active version until the admin confirms it. */
+export function isLastActiveConfirmRequired(err: unknown): boolean {
+  const body = (err as HttpErrorResponse)?.error;
+  return [body?.errorCode, body?.code, body?.message]
+    .some(v => typeof v === 'string' && v.includes(LAST_ACTIVE_CONFIRM_REQUIRED));
+}
 
 export function resolveCallScriptError(err: unknown, translate: TranslateService): string {
   const e = err as HttpErrorResponse;

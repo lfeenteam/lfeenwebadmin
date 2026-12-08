@@ -99,7 +99,7 @@ $soft: var(--d3-slate-100);
   }
 }
 
-.rc-window { margin-inline-start: auto; font-size: 12.5px; font-weight: 600; color: $sub; }
+.rc-window { margin-inline-start: auto; font-size: 12.5px; font-weight: 600; color: var(--d3-slate-600); }
 
 // The calendar popover, as in the dashboard period filter (ng-deep rules load per component).
 ::ng-deep .mat-mdc-menu-panel.single-date-calendar-menu { max-width: none; border-radius: 16px; }

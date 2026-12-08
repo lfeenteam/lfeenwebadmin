@@ -106,16 +106,22 @@
             {{ 'd3.callScripts.layout.versionsCount' | translate: { count: g.items.length } }} ·
             {{ (g.hasActive ? 'd3.callScripts.layout.activeFirst' : 'd3.callScripts.layout.noActive') | translate }}
           </small>
+          @if (!g.scenarioHasActive) {
+            <span class="cx-pill is-warn">{{ 'd3.callScripts.layout.scenarioWithoutScript' | translate }}</span>
+          }
           <i-tabler name="chevron-down" class="icon-16 cx-grp__chev"></i-tabler>
         </button>
         <div class="cx-gbody" [class.is-closed]="collapsed().has(g.type)">
           <div>
             @for (s of visibleItems(g); track s.id; let i = $index) {
-              <div class="cx-row" role="button" tabindex="0" [style.--d]="i"
+              <!-- BUG-3503: the row is clickable with the mouse only; the version is the button that
+                   opens the panel, so the play button is not nested inside another button -->
+              <div class="cx-row" [style.--d]="i"
                 [class.is-current]="selected()?.id === s.id"
-                (click)="openPanel(s)" (keydown.enter)="openPanel(s)">
+                (click)="openPanel(s)">
                 <div class="cx-ver">
-                  <b>{{ 'd3.callScripts.layout.version' | translate: { id: s.id } }}</b>
+                  <button type="button" class="cx-open" [attr.aria-current]="selected()?.id === s.id || null"
+                    (click)="$event.stopPropagation(); openPanel(s)"><b>{{ 'd3.callScripts.layout.version' | translate: { id: s.id } }}</b></button>
                   <small>{{ (s.isActive ? 'd3.callScripts.layout.playingNow' : 'd3.callScripts.layout.previousVersion') | translate }}</small>
                 </div>
                 <div class="cx-aud">
@@ -178,7 +184,12 @@
         <div class="cx-panel__top">
           <span class="cx-mark"><i-tabler [name]="scenarioIcon(s.scenarioType)" class="icon-20"></i-tabler></span>
           <div class="cx-panel__title">
-            <small>{{ scenarioLabel(s.scenarioType, s.scenarioLabel) }}</small>
+            <small>
+              {{ scenarioLabel(s.scenarioType, s.scenarioLabel) }}
+              @if (!scenarioHasActive(s.scenarioType)) {
+                <span class="cx-pill is-warn">{{ 'd3.callScripts.layout.scenarioWithoutScript' | translate }}</span>
+              }
+            </small>
             <h2 id="cx-panel-title">
               {{ 'd3.callScripts.layout.version' | translate: { id: s.id } }}
               <span class="cx-pill" [class.is-on]="s.isActive">{{ (s.isActive ? 'd3.callScripts.status.active' : 'd3.callScripts.status.inactive') | translate }}</span>

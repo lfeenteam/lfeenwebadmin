@@ -189,7 +189,12 @@ $graphite: linear-gradient(135deg, #5a5853 0%, #34332f 45%, #1a1a19 100%);
     transition: background-color 0.2s ease;
 
     &:hover { background: var(--d3-ink-25); }
-    &.is-dim td:not(.dc-col-act) { opacity: 0.55; }
+    // Expired / paused rows read as muted through colour, not opacity, so the text keeps 4.5:1 (BUG-3502).
+    &.is-dim td:not(.dc-col-act) {
+      color: var(--d3-ink-600);
+      .dc-coupon { border-color: var(--d3-ink-200); }
+      .dc-coupon code, .dc-val b { color: var(--d3-ink-600); }
+    }
     // Opened from the header search (TAS-2999).
     &.is-focused { background: var(--d3-ink-50); box-shadow: inset 3px 0 0 var(--d3-ink-900); }
   }

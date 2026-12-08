@@ -96,9 +96,10 @@
                   <span class="mobile-field-label">{{ 'd3.connect.connections.table.sync' | translate }}</span>
                   <span class="cc-flags">
                     @for (f of flags; track f.key) {
-                      <span class="cc-flag" [class.on]="c[f.key]" [title]="('d3.connect.connections.flags.' + f.key) | translate"
+                      <!-- role="img": a span without a role cannot carry aria-label, so the On/Off state was never read (BUG-3503) -->
+                      <span class="cc-flag" role="img" [class.on]="c[f.key]" [title]="('d3.connect.connections.flags.' + f.key) | translate"
                             [attr.aria-label]="(('d3.connect.connections.flags.' + f.key) | translate) + ': ' + ((c[f.key] ? 'd3.connect.connections.on' : 'd3.connect.connections.off') | translate)">
-                        <i-tabler [name]="f.icon" class="icon-14"></i-tabler>
+                        <i-tabler [name]="f.icon" class="icon-14" aria-hidden="true"></i-tabler>
                       </span>
                     }
                   </span>

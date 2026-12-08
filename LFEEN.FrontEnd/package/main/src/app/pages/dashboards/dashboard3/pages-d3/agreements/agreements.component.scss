@@ -329,7 +329,7 @@ $danger: var(--d3-red-600);
   gap: 6px;
   color: $muted;
   font-size: 12px;
-  &.is-saved { color: $soft; }
+  &.is-saved { color: var(--d3-gray-600); }
 }
 .agv-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--d3-gray-600); }
 .agv-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }

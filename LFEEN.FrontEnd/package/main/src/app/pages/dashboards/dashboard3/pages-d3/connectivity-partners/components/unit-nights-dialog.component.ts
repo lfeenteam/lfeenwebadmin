@@ -81,15 +81,16 @@ type NightState = 'held' | 'closed' | 'missing' | 'ok';
               <tbody>
                 @for (n of nights; track n.date) {
                   <tr [ngClass]="'night-' + state(n)">
-                    <td class="da-mono" dir="ltr">{{ n.date }}</td>
-                    <td class="da-ltr" dir="ltr">{{ money(n.lfeenRate) }}</td>
-                    <td class="da-ltr" dir="ltr">
+                    <!-- da-ltr is inline-block: keep it on a span, never on the td, or the cells collapse into one -->
+                    <td><span class="da-ltr da-mono" dir="ltr">{{ n.date }}</span></td>
+                    <td><span class="da-ltr" dir="ltr">{{ money(n.lfeenRate) }}</span></td>
+                    <td>
                       @if (n.partnerRate === null) { <span class="nd__flag missing">{{ 'd3.connect.nights.noRate' | translate }}</span> }
-                      @else { {{ money(n.partnerRate) }} }
+                      @else { <span class="da-ltr" dir="ltr">{{ money(n.partnerRate) }}</span> }
                     </td>
-                    <td class="da-ltr" dir="ltr">{{ pct(n.differencePercent) }}</td>
-                    <td class="da-ltr" dir="ltr">
-                      @if (n.heldRate !== null) { <span class="nd__flag held">{{ money(n.heldRate) }}</span> } @else { — }
+                    <td><span class="da-ltr" dir="ltr">{{ pct(n.differencePercent) }}</span></td>
+                    <td>
+                      @if (n.heldRate !== null) { <span class="nd__flag held da-ltr" dir="ltr">{{ money(n.heldRate) }}</span> } @else { — }
                     </td>
                     <td>
                       @if (n.stopSell || n.available === 0) { <span class="nd__flag closed">{{ 'd3.connect.nights.closed' | translate }}</span> }

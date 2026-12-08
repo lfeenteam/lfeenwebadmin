@@ -24,6 +24,11 @@ export interface CallScript {
   isActive: boolean;
   createdAt: string;
   updatedAt: string;
+  /**
+   * False when no version of this row's scenario is active (subscribed merchants then get only
+   * the fallback message). Optional: an older API build doesn't send it.
+   */
+  scenarioHasActiveScript?: boolean;
 }
 
 export interface CreateCallScriptRequest {
@@ -38,6 +43,11 @@ export interface UpdateCallScriptRequest {
   audioFileUrl: string;
   options: CallScriptOption[];
   isActive: boolean;
+  /**
+   * Sent as true only after the admin confirmed deactivating the last active version of its
+   * scenario — without it the API refuses with IVR_SCRIPT_LAST_ACTIVE_CONFIRM_REQUIRED.
+   */
+  confirmLeaveScenarioWithoutScript?: boolean;
 }
 
 // Fixed set per the API contract — there is no endpoint to discover scenarios

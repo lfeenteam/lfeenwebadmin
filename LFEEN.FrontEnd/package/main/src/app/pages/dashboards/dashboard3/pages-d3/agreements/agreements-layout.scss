@@ -131,10 +131,24 @@ $graphite: linear-gradient(135deg, #5a5853 0%, #34332f 45%, #1a1a19 100%);
   border-top: 1px solid var(--d3-ink-100);
   cursor: pointer;
   transition: background 0.2s;
-  outline: none;
 
   &:first-child { border-top: 0; }
-  &:hover, &:focus-visible { background: var(--d3-ink-50); }
+  &:hover, &:has(.agx-v__open:focus-visible) { background: var(--d3-ink-50); }
+  // The title button has keyboard focus: ring the whole row (BUG-3503)
+  &:has(.agx-v__open:focus-visible) { outline: 2px solid var(--d3-ink-900); outline-offset: -2px; }
+
+  // The version title, as a plain-looking button
+  &__open {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: start;
+    cursor: pointer;
+
+    &:focus-visible { outline: none; }
+  }
   &.is-busy { opacity: 0.55; pointer-events: none; }
 
   &__num {

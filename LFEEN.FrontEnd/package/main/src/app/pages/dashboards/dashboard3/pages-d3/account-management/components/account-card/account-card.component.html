@@ -1,4 +1,6 @@
-<article class="ac" role="button" tabindex="0" (click)="open.emit(account)" (keydown.enter)="open.emit(account)">
+<!-- The whole card stays clickable with the mouse; keyboard and screen readers use the
+     «View account» button inside, so the card is not a button wrapping buttons (BUG-3503) -->
+<article class="ac" (click)="open.emit(account)">
 
   <div class="ac-head">
     @if (account.logoUrl) {

@@ -6,11 +6,12 @@ import { MaterialModule } from 'src/app/material.module';
 import { TablerIconsModule } from 'angular-tabler-icons';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { AbstractControl, FormArray, FormBuilder, FormControl, FormGroup, ReactiveFormsModule, ValidationErrors, Validators } from '@angular/forms';
-import { MatDialogRef, MAT_DIALOG_DATA } from '@angular/material/dialog';
+import { MatDialog, MatDialogRef, MAT_DIALOG_DATA } from '@angular/material/dialog';
+import { DeleteConfirmDialogComponent } from '../../../team-management/components/delete-confirm-dialog/delete-confirm-dialog.component';
 import { CoreService } from 'src/app/services/core.service';
 import { CallScript, CallScriptScenarioType, scenarioDisplayName, scenarioHint } from '../../interfaces/call-script.model';
 import { CallScriptsService } from '../../services/call-scripts.service';
-import { resolveCallScriptError } from '../../interfaces/call-script-error.util';
+import { isLastActiveConfirmRequired, resolveCallScriptError } from '../../interfaces/call-script-error.util';
 import { scrollToFirstError } from 'src/app/utils/scroll-to-error.util';
 
 // Validators.required lets "   " through; the API would then reject the trimmed empty value.
@@ -89,6 +90,7 @@ export class CallScriptDialogComponent {
   private destroyRef = inject(DestroyRef);
   private host = inject<ElementRef<HTMLElement>>(ElementRef);
   private injector = inject(Injector);
+  private matDialog = inject(MatDialog);
 
   /** True while the create/update request is in flight — blocks double submits and closing. */
   readonly submitting = signal(false);
@@ -346,6 +348,19 @@ export class CallScriptDialogComponent {
    * the dialog stays open with everything the admin typed, and the error is shown in place.
    */
   save(): void {
+    this.submit(false);
+  }
+
+  /**
+   * True while editing the active version with the toggle switched off. Only one version per
+   * scenario can be active, so saving would leave the scenario without a script — warned in place;
+   * the API still decides and asks for confirmation (IVR_SCRIPT_LAST_ACTIVE_CONFIRM_REQUIRED).
+   */
+  get leavesScenarioEmpty(): boolean {
+    return !!this.data.script?.isActive && !this.activeCtrl.value;
+  }
+
+  private submit(confirmLeaveScenarioWithoutScript: boolean): void {
     if (this.submitting()) return;
     if (this.form.invalid) {
       this.form.markAllAsTouched();
@@ -366,7 +381,10 @@ export class CallScriptDialogComponent {
     const isActive: boolean = value.isActive;
 
     const request$: Observable<CallScript> = this.data.script
-      ? this.service.update(this.data.script.id, { audioFileUrl, options, isActive })
+      ? this.service.update(this.data.script.id, {
+          audioFileUrl, options, isActive,
+          ...(confirmLeaveScenarioWithoutScript ? { confirmLeaveScenarioWithoutScript: true } : {}),
+        })
       : this.service.create({ scenarioType: value.scenarioType, audioFileUrl, options, isActive });
 
     this.setSubmitting(true);
@@ -379,8 +397,29 @@ export class CallScriptDialogComponent {
       },
       error: err => {
         this.setSubmitting(false);
+        // The API saved nothing: ask once, then send the same body again with the confirmation.
+        if (!confirmLeaveScenarioWithoutScript && this.data.script && isLastActiveConfirmRequired(err)) {
+          this.confirmLeaveScenarioEmpty();
+          return;
+        }
         this.serverError.set(resolveCallScriptError(err, this.translate));
       },
+    });
+  }
+
+  private confirmLeaveScenarioEmpty(): void {
+    const scenario = this.scenarioName(this.data.script!.scenarioType, this.data.script!.scenarioLabel);
+    this.matDialog.open(DeleteConfirmDialogComponent, {
+      width: '460px',
+      data: {
+        title: 'd3.callScripts.lastActiveConfirm.title',
+        message: this.translate.instant('d3.callScripts.lastActiveConfirm.message', { scenario }),
+        tone: 'warning',
+        confirmLabel: 'd3.callScripts.lastActiveConfirm.action',
+      },
+      panelClass: 'custom-confirm-dialog',
+    }).afterClosed().pipe(takeUntilDestroyed(this.destroyRef)).subscribe(confirmed => {
+      if (confirmed) this.submit(true);
     });
   }
 

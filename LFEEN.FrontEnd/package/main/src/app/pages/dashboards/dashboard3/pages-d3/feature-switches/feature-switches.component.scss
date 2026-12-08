@@ -430,7 +430,8 @@ $cols: minmax(0, 1fr) 184px 176px 96px;
   &:last-child { border-bottom: 0; }
   &:hover, &.is-open { background: var(--d3-ink-50); }
   &.is-open::before { content: ''; position: absolute; inset-block: 0; inset-inline-start: 0; width: 3px; background: var(--d3-ink-900); }
-  &:focus-visible { outline: 2px solid var(--d3-ink-900); outline-offset: -2px; }
+  // The ring goes round the whole row when its «open» button has keyboard focus (BUG-3503)
+  &:has(.fs-open:focus-visible) { outline: 2px solid var(--d3-ink-900); outline-offset: -2px; }
 
   &:hover .fs-key, &:focus-within .fs-key { opacity: 1; }
   &:hover .fs-chev { color: var(--d3-ink-900); }
@@ -462,8 +463,6 @@ $cols: minmax(0, 1fr) 184px 176px 96px;
     align-items: center;
     gap: 8px;
     min-width: 0;
-
-    b { overflow: hidden; font-size: 14px; font-weight: 800; white-space: nowrap; text-overflow: ellipsis; }
   }
 
   &__desc {
@@ -476,6 +475,25 @@ $cols: minmax(0, 1fr) 184px 176px 96px;
     white-space: nowrap;
     text-overflow: ellipsis;
   }
+}
+
+// The feature name, as a plain-looking button (its focus ring is drawn on the row)
+.fs-open {
+  min-width: 0;
+  overflow: hidden;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 800;
+  text-align: start;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  cursor: pointer;
+
+  &:focus-visible { outline: none; }
 }
 
 .fs-ic {

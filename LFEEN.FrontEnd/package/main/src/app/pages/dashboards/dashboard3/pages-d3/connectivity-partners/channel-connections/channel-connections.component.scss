@@ -17,7 +17,9 @@
   &.on { background: var(--d3-green-50); color: var(--d3-green-700); }
 }
 
-.cc-fail { display: inline-flex; align-items: center; gap: 4px; color: var(--d3-red-600); }
+// Block-level flex so the failure date drops under the success date; inline-flex overrode .cn-sub's
+// display:block and put both dates on one line, widening the table past 1440 (BUG-3516).
+.cc-fail { display: flex; align-items: center; gap: 4px; color: var(--d3-red-600); }
 .cc-error {
   max-width: 220px;
   overflow: hidden;

@@ -362,7 +362,7 @@
                           @let b = band(r);
                           <tr class="mon-row" [class.is-open]="isSelected(r)" tabindex="0" role="button"
                             [attr.aria-label]="'d3.monitoring.routes.openAria' | translate: { route: r.method + ' ' + r.route }"
-                            (click)="open(r)" (keydown.enter)="open(r)" (keydown.space)="$event.preventDefault(); open(r)">
+                            (click)="open(r)" (keydown.enter)="$event.preventDefault(); open(r)" (keydown.space)="$event.preventDefault(); open(r)">
                             <td class="c-api">
                               <span class="mon-api">
                                 <span class="mon-method" [attr.data-method]="r.method">{{ r.method }}</span>
@@ -463,7 +463,7 @@
                         @for (r of slow.data.items; track r.id ?? $index) {
                           <tr class="mon-row" tabindex="0" role="button"
                             [attr.aria-label]="'d3.monitoring.routes.openAria' | translate: { route: r.method + ' ' + r.route }"
-                            (click)="open(r)" (keydown.enter)="open(r)" (keydown.space)="$event.preventDefault(); open(r)">
+                            (click)="open(r)" (keydown.enter)="$event.preventDefault(); open(r)" (keydown.space)="$event.preventDefault(); open(r)">
                             <td class="c-time" [attr.data-label]="'d3.monitoring.cols.time' | translate"><span class="num">{{ time(r.atUtc) }}</span></td>
                             <td class="c-api">
                               <span class="mon-api">

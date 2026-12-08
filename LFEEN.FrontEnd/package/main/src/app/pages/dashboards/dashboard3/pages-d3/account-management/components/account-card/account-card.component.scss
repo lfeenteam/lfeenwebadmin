@@ -25,15 +25,14 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
   cursor: pointer;
   transition: transform 0.35s $ease, box-shadow 0.35s ease, border-color 0.35s ease;
 
-  &:hover {
+  // Lift the card while its buttons have keyboard focus too, as it did when the card was focusable
+  &:hover, &:has(:focus-visible) {
     transform: translateY(-3px);
     border-color: var(--d3-ink-300);
     box-shadow: 0 18px 36px -22px rgba(17, 17, 16, 0.3);
 
     .ac-cta i-tabler { transform: translateX(var(--ac-nudge, -3px)); }
   }
-
-  &:focus-visible { outline: 2px solid $ink; outline-offset: 2px; }
 }
 
 :host-context([dir='ltr']) .ac { --ac-nudge: 3px; }

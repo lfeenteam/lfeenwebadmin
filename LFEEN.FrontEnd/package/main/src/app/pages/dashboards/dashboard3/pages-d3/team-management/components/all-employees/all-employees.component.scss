@@ -33,9 +33,9 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
 
   // Soft tone per person (see avatarTone()).
   &.tone-0 { background: var(--d3-blue-50); color: var(--d3-blue-600); border-color: var(--d3-blue-100); }
-  &.tone-1 { background: var(--d3-green-50); color: var(--d3-green-600); border-color: var(--d3-green-100); }
+  &.tone-1 { background: var(--d3-green-50); color: var(--d3-green-700); border-color: var(--d3-green-100); }
   &.tone-2 { background: var(--d3-amber-50); color: var(--d3-amber-700); border-color: var(--d3-amber-100); }
-  &.tone-3 { background: var(--d3-pink-50); color: var(--d3-pink-600); border-color: var(--d3-pink-100); }
+  &.tone-3 { background: var(--d3-pink-50); color: var(--d3-pink-700); border-color: var(--d3-pink-100); }
   &.tone-4 { background: var(--d3-violet-50); color: var(--d3-violet-600); border-color: var(--d3-violet-100); }
   &.tone-5 { background: var(--d3-zinc-100); color: var(--d3-zinc-700); border-color: var(--d3-zinc-200); }
 }

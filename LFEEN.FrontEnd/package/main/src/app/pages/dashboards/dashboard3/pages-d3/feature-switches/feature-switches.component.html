@@ -140,12 +140,17 @@
           <span>{{ 'd3.featureSwitches.groups.' + g.id | translate }}</span><small>{{ fmt(g.items.length) }}</small>
         </div>
         @for (f of g.items; track f.key) {
-          <div class="fs-row" role="button" tabindex="0" [class.is-open]="openKey === f.key"
-            [attr.aria-label]="name(f)" (click)="openDrawer(f)" (keydown.enter)="openDrawer(f)" (keydown.space)="$event.preventDefault(); openDrawer(f)">
+          <!-- BUG-3503: the row is clickable with the mouse only; the feature name is the button that
+               opens the details, so the switch beside it is read with its own state -->
+          <div class="fs-row" [class.is-open]="openKey === f.key" (click)="openDrawer(f)">
             <div class="fs-c-feature">
               <span class="fs-ic"><i-tabler [name]="icon(f.key)" class="icon-18"></i-tabler></span>
               <div class="fs-c-feature__body">
-                <div class="fs-c-feature__title"><b>{{ name(f) }}</b><code class="fs-key">{{ f.key }}</code></div>
+                <div class="fs-c-feature__title">
+                  <button type="button" class="fs-open" [attr.aria-expanded]="openKey === f.key"
+                    (click)="$event.stopPropagation(); openDrawer(f)">{{ name(f) }}</button>
+                  <code class="fs-key">{{ f.key }}</code>
+                </div>
                 @if (description(f)) { <span class="fs-c-feature__desc" [matTooltip]="description(f)" matTooltipShowDelay="600">{{ description(f) }}</span> }
               </div>
             </div>
@@ -176,9 +181,10 @@
               @if (canManage()) {
                 <span class="fs-sw-wrap" [matTooltip]="!f.isEnabled && !f.serverReady ? ('d3.featureSwitches.unlockNotReady' | translate) : ''">
                   <button type="button" class="fs-sw" role="switch" [attr.aria-checked]="isChecked(f)" [attr.data-status]="status(f)"
-                    [class.is-busy]="busy.has(f.key)" [disabled]="busy.has(f.key) || (!f.isEnabled && !f.serverReady)"
+                    [class.is-busy]="busy.has(f.key)" [attr.aria-busy]="busy.has(f.key)" [attr.aria-disabled]="busy.has(f.key) || null"
+                    [disabled]="!f.isEnabled && !f.serverReady"
                     [attr.aria-label]="(isChecked(f) ? 'd3.featureSwitches.lock' : 'd3.featureSwitches.unlock') | translate: {}"
-                    (click)="onSwitch(f, $event)" (keydown.enter)="$event.stopPropagation()" (keydown.space)="$event.stopPropagation()">
+                    (click)="onSwitch(f, $event)">
                     <span class="fs-sw__warn"></span>
                   </button>
                 </span>

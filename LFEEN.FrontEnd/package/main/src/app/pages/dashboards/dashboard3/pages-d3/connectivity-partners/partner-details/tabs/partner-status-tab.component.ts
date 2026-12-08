@@ -84,8 +84,14 @@ import type { PartnerTab } from '../partner-details.component';
         <section class="da-card st__danger">
           <h3><i-tabler name="link-off" class="icon-18"></i-tabler>{{ 'd3.connect.status.revokeTitle' | translate }}</h3>
           <p class="st__text">{{ 'd3.connect.status.revokeDesc' | translate }}</p>
+          @if (!hasConnections) {
+            <div class="da-alert soft">
+              <i-tabler name="info-circle" class="icon-18"></i-tabler>
+              <p>{{ 'd3.connect.status.noActiveConnections' | translate }}</p>
+            </div>
+          }
           <div>
-            <button type="button" class="da-btn danger-outline" [disabled]="revoking" (click)="revokeAll()">
+            <button type="button" class="da-btn danger-outline" [disabled]="revoking || !hasConnections" (click)="revokeAll()">
               @if (revoking) { <span class="da-spin"></span> } @else { <i-tabler name="link-off" class="icon-18"></i-tabler> }
               {{ 'd3.connect.status.revokeAction' | translate }}
             </button>
@@ -138,6 +144,11 @@ export class PartnerStatusTabComponent implements OnChanges {
     this.selected = this.partner.status;
     this.reason = '';
     this.reasonTouched = false;
+  }
+
+  /** Nothing to end when the system has no live links with hosts. */
+  get hasConnections(): boolean {
+    return (this.partner.activeConnections ?? 0) > 0;
   }
 
   date(v: string | null): string {
@@ -205,6 +216,7 @@ export class PartnerStatusTabComponent implements OnChanges {
   }
 
   revokeAll(): void {
+    if (this.revoking || !this.hasConnections) return;
     this.confirm({
       title: this.t('status.revokeTitle'),
       lines: [this.t('status.revokeConfirm')],
@@ -218,7 +230,9 @@ export class PartnerStatusTabComponent implements OnChanges {
       this.service.revokeConnections(this.partner.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
         next: count => {
           this.revoking = false;
-          this.toastr.success(translatePlural(this.translate, 'd3.connect.toasts.connectionsRevoked', count));
+          // The count shown may be stale (links ended elsewhere meanwhile): 0 closed is not a success.
+          if (count > 0) this.toastr.success(translatePlural(this.translate, 'd3.connect.toasts.connectionsRevoked', count));
+          else this.toastr.info(this.t('status.noActiveConnections'));
           this.changed.emit(null);
         },
         error: err => {

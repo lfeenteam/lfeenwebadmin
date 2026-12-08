@@ -37,7 +37,7 @@
   .dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
 
   &.status-ready      { color: var(--d3-slate-600); background: var(--d3-slate-100); border-color: var(--d3-slate-200); }
-  &.status-sent       { color: var(--d3-green-600); background: var(--d3-green-50); border-color: var(--d3-green-100); }
+  &.status-sent       { color: var(--d3-green-700); background: var(--d3-green-50); border-color: var(--d3-green-100); }
   &.status-sendfailed { color: var(--d3-orange-600); background: var(--d3-orange-50); border-color: var(--d3-orange-100); }
   &.status-expired    { color: var(--d3-amber-700); background: var(--d3-yellow-50); border-color: var(--d3-amber-100); }
   &.status-disabled   { color: var(--d3-red-600); background: var(--d3-red-50); border-color: var(--d3-red-100); }

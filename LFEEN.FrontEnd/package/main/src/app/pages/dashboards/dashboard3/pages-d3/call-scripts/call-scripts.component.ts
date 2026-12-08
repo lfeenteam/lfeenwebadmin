@@ -91,10 +91,20 @@ export class CallScriptsComponent implements OnInit {
     return types
       .map(type => {
         const items = this.sortedScripts().filter(s => s.scenarioType === type && this.matches(s));
-        return { type, items, hasActive: items.some(s => s.isActive) };
+        return { type, items, hasActive: items.some(s => s.isActive), scenarioHasActive: this.scenarioHasActive(type) };
       })
       .filter(g => g.items.length);
   });
+
+  /**
+   * Whether the scenario has an active script, ignoring the filters. The API's
+   * scenarioHasActiveScript wins; the list itself is the fallback for an API that doesn't send it.
+   */
+  scenarioHasActive(type: string): boolean {
+    const rows = this.scripts().filter(s => s.scenarioType === type);
+    const fromApi = rows.find(s => typeof s.scenarioHasActiveScript === 'boolean')?.scenarioHasActiveScript;
+    return fromApi ?? rows.some(s => s.isActive);
+  }
 
   filteredCount = computed(() => this.groups().reduce((n, g) => n + g.items.length, 0));
 

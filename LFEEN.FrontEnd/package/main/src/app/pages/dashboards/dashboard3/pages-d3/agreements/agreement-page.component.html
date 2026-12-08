@@ -231,7 +231,8 @@
                   [attr.aria-label]="'d3.agreements.form.moveDown' | translate">
                   <i-tabler name="arrow-down"></i-tabler>
                 </button>
-                <span class="agv-drag" cdkDragHandle [attr.aria-label]="'d3.agreements.form.drag' | translate">
+                <!-- Mouse/touch only: the keyboard and screen readers use the move up/down buttons beside it (BUG-3503) -->
+                <span class="agv-drag" cdkDragHandle aria-hidden="true" [title]="'d3.agreements.form.drag' | translate">
                   <i-tabler name="grip-vertical"></i-tabler>
                 </span>
               </div>

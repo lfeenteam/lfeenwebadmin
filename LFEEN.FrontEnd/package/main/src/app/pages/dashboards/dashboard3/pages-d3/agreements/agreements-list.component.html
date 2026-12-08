@@ -87,13 +87,17 @@
       <!-- One row per version: number, title + state, and one line with its facts (no column of dashes) -->
       <div class="agx-list">
         @for (v of pageRows(); track v.id) {
-          <div class="agx-v" role="button" tabindex="0" [class.is-draft]="v.status === 'Draft'" [class.is-current]="v.isCurrent"
-               [class.is-busy]="busyId() === v.id" (click)="open(v)" (keydown.enter)="open(v)">
-            <span class="agx-v__num">{{ v.status === 'Draft' ? '—' : labels.num(v.version) }}</span>
+          <!-- BUG-3503: the row is clickable with the mouse only; the version title is the button
+               that opens it, so the edit and ⋮ buttons are not nested inside another button -->
+          <div class="agx-v" [class.is-draft]="v.status === 'Draft'" [class.is-current]="v.isCurrent"
+               [class.is-busy]="busyId() === v.id" (click)="open(v)">
+            <span class="agx-v__num" aria-hidden="true">{{ v.status === 'Draft' ? '—' : labels.num(v.version) }}</span>
 
             <div class="agx-v__text">
               <span class="agx-v__title">
-                <span class="ag-row-title">{{ labels.title(v) }}</span>
+                <button type="button" class="ag-row-title agx-v__open" (click)="$event.stopPropagation(); open(v)">
+                  @if (v.status !== 'Draft') { <span class="tw-sr-only">{{ labels.num(v.version) }} · </span> }{{ labels.title(v) }}
+                </button>
                 <span class="ag-badge" [ngClass]="labels.statusClass(v)">{{ labels.statusLabel(v) }}</span>
                 @if (v.isCurrent) { <span class="ag-badge is-current">{{ 'd3.agreements.current' | translate }}</span> }
               </span>

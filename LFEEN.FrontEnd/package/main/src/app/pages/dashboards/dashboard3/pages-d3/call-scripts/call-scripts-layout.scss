@@ -121,6 +121,8 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
 
   &::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
   &.is-on { border-color: var(--d3-green-200); background: var(--d3-green-50); color: var(--d3-green-700); &::before { animation: cx-pulse 1.8s ease-out infinite; } }
+  // Scenario left without an active script: subscribed merchants get only the fallback message.
+  &.is-warn { border-color: var(--d3-amber-200); background: var(--d3-amber-50); color: var(--d3-amber-800); }
 }
 
 // ── KPIs ──
@@ -345,7 +347,22 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
 
   > * { min-width: 0; }
   &:hover, &.is-current { background: var(--d3-ink-25); }
-  &:focus-visible { outline: 2px solid var(--d3-ink-900); outline-offset: -2px !important; }
+  // The version button has keyboard focus: ring the whole row (BUG-3503)
+  &:has(.cx-open:focus-visible) { outline: 2px solid var(--d3-ink-900); outline-offset: -2px !important; }
+}
+
+// The version, as a plain-looking button that opens the panel
+.cx-open {
+  display: block;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+
+  &:focus-visible { outline: none; }
 }
 
 .cx-ver {
