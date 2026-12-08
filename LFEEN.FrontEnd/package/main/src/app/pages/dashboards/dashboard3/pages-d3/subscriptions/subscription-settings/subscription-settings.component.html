@@ -82,7 +82,7 @@
         @for (opt of statusFilterOptions; track opt.value) {
           <button #tabBtn type="button" [attr.data-tab]="opt.value" [attr.aria-pressed]="statusFilter === opt.value" (click)="onFilterChange(opt.value)">
             {{ opt.labelKey | translate }}
-            <span>{{ fmt(statusCount(opt.value)) }}</span>
+            <span>{{ loadError ? '—' : fmt(statusCount(opt.value)) }}</span>
           </button>
         }
       </div>

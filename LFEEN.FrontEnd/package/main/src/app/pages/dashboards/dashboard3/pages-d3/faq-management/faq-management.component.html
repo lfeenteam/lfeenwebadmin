@@ -110,14 +110,14 @@
       <button type="button" class="dept-chip" [class.active]="departmentFilter() === 'all'"
         [attr.aria-pressed]="departmentFilter() === 'all'" (click)="setDeptFilter('all')">
         {{ 'd3.faq.filter.all' | translate }}
-        <span class="chip-count">{{ totalCount() }}</span>
+        <span class="chip-count">{{ loadError() ? '—' : totalCount() }}</span>
       </button>
       @for (dept of departmentOptions; track dept.value) {
         <button type="button" class="dept-chip" [class]="'dept-chip chip-' + dept.value" [class.active]="departmentFilter() === dept.value"
           [attr.aria-pressed]="departmentFilter() === dept.value" (click)="setDeptFilter(dept.value)">
           <span class="chip-dot"></span>
           {{ deptOptionLabel(dept) }}
-          <span class="chip-count">{{ deptCounts()[dept.value] || 0 }}</span>
+          <span class="chip-count">{{ loadError() ? '—' : (deptCounts()[dept.value] || 0) }}</span>
         </button>
       }
     </div>

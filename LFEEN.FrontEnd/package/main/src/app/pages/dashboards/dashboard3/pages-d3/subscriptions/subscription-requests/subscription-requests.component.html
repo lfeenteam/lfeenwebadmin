@@ -8,7 +8,7 @@
       <p>{{ 'd3.subscriptionRequests.subtitle' | translate }}</p>
     </div>
     <div class="rq-figs">
-      <div class="is-warn"><b>{{ fmt(pendingCount) }}</b><small>{{ 'd3.subscriptionRequests.tabs.pending' | translate }}</small></div>
+      <div class="is-warn"><b>{{ pendingCount !== null ? fmt(pendingCount) : '—' }}</b><small>{{ 'd3.subscriptionRequests.tabs.pending' | translate }}</small></div>
       @if (tabCount('succeeded') !== null) { <div class="is-ok"><b>{{ fmt(tabCount('succeeded')!) }}</b><small>{{ 'd3.subscriptionRequests.tabs.succeeded' | translate }}</small></div> }
       @if (tabCount('all') !== null) { <div><b>{{ fmt(tabCount('all')!) }}</b><small>{{ 'd3.subscriptionRequests.layout.total' | translate }}</small></div> }
     </div>

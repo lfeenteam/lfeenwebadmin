@@ -511,7 +511,8 @@ export class ComplaintManagementComponent implements OnDestroy {
           return;
         }
         this.customerAllTickets.set(res.complaints);
-        this.customerTotalCount.set(res.totalCount);
+        // A failed load hides the tab badge (null) instead of claiming "0 complaints".
+        this.customerTotalCount.set(this.customerError() ? null : res.totalCount);
         this.customerTotalPages.set(res.totalPages);
         this.loading.set(false);
       })
@@ -587,7 +588,7 @@ export class ComplaintManagementComponent implements OnDestroy {
           return;
         }
         this.resolvedTickets.set(res.complaints);
-        this.resolvedTotalCount.set(res.totalCount);
+        this.resolvedTotalCount.set(this.resolvedError() ? null : res.totalCount);
         this.resolvedTotalPages.set(res.totalPages);
         this.loading.set(false);
       })

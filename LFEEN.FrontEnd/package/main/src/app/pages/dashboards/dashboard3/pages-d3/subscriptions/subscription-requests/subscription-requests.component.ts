@@ -86,8 +86,9 @@ export class SubscriptionRequestsComponent implements OnInit {
   private orders: SubscriptionOrder[] = [];
   totalCount = 0;
   totalPages = 1;
-  /** Orders still waiting on payment, across every page (fetched separately). */
-  pendingCount = 0;
+  /** Orders still waiting on payment, across every page (fetched separately);
+   *  null until loaded or when the count failed — shown as "—", never a false 0. */
+  pendingCount: number | null = null;
   /** Logos and both-language names; the order's own serviceName is always Arabic. */
   catalogById = new Map<number, SubscriptionCatalogItem>();
   /** Logo URLs that failed to load — shown as the fallback icon instead of a broken image. */
@@ -251,7 +252,7 @@ export class SubscriptionRequestsComponent implements OnInit {
     this.pendingRequest = this.service.getRequests({ status: 'Pending', pageNumber: 1, pageSize: 1 })
       .pipe(catchError(() => of(null)), takeUntilDestroyed(this.destroyRef))
       .subscribe(page => {
-        if (page) this.pendingCount = page.totalCount;
+        this.pendingCount = page ? page.totalCount : null;
       });
   }
 
