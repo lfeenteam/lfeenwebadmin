@@ -1,4 +1,4 @@
-import { Component, ElementRef, ViewChild, inject } from '@angular/core';
+import { ChangeDetectorRef, Component, DestroyRef, ElementRef, ViewChild, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { A11yModule } from '@angular/cdk/a11y';
@@ -30,6 +30,13 @@ export class RequestBankUpdateDialogComponent {
   private service = inject(AccountProfileChangesService);
   readonly dialogRef = inject(MatDialogRef<RequestBankUpdateDialogComponent>);
   readonly data = inject<RequestBankUpdateDialogData>(MAT_DIALOG_DATA);
+  private cdr = inject(ChangeDetectorRef);
+  /** Esc/backdrop can close the dialog while the request is in flight — then there's nothing to focus. */
+  private destroyed = false;
+
+  constructor() {
+    inject(DestroyRef).onDestroy(() => this.destroyed = true);
+  }
 
   readonly reasonMax = BANK_UPDATE_REASON_MAX;
   reason = '';
@@ -57,21 +64,31 @@ export class RequestBankUpdateDialogComponent {
       },
       error: (err) => {
         this.state = 'error';
-        // BUG-3632: the disabled controls dropped focus to <body>; return it to the reason to fix/retry.
-        // The error itself is announced by its role="alert".
-        this.focusAfterRender(() => this.reasonInput);
         const status = err?.status;
         this.errorKey = !navigator.onLine || status === 0 ? 'common.noInternet'
           : status === 403 ? 'd3.profileChanges.errors.forbidden'
           : status === 404 ? 'd3.profileChanges.errors.accountNotFound'
           : status === 400 ? 'd3.reviewAccount.bankUpdate.invalidReason'
           : 'common.errorOccurred';
+        // BUG-3632: the disabled controls dropped focus to <body>; return it to the reason to fix/retry.
+        // The error itself is announced by its role="alert".
+        this.focusAfterRender(() => this.reasonInput);
       }
     });
   }
 
-  /** Runs after the state change has rendered (controls re-enabled / result section in the DOM). */
+  /**
+   * BUG-3632: focus the result of a state change once it is really on screen.
+   * - detectChanges() renders now: with eventCoalescing the app's own render waits for the next
+   *   animation frame, so a bare setTimeout could run first (success section not in the DOM yet).
+   * - NgModel lifts [disabled] in a microtask after that render; the setTimeout runs after it,
+   *   so the textarea is enabled by the time it's focused.
+   */
   private focusAfterRender(target: () => ElementRef<HTMLElement> | undefined): void {
-    setTimeout(() => target()?.nativeElement.focus());
+    if (this.destroyed) return;
+    this.cdr.detectChanges();
+    setTimeout(() => {
+      if (!this.destroyed) target()?.nativeElement.focus();
+    });
   }
 }

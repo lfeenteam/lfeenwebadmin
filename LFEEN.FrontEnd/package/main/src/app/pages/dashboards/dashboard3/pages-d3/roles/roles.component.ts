@@ -288,13 +288,28 @@ export class RolesComponent implements OnInit, OnDestroy {
   }
 
   private confirmDeleteRole(role: RoleRow, employeeCount: number, trigger?: HTMLElement): void {
+    // The API refuses to delete a role that still has employees (RoleHasAssignedEmployees),
+    // so explain that instead of offering a delete that can never succeed.
+    if (employeeCount > 0) {
+      this.dialog.open(DeleteConfirmDialogComponent, {
+        width: '440px',
+        data: {
+          title: this.translate.instant('d3.toast.deleteRoleBlockedTitle'),
+          message: translatePlural(this.translate, 'd3.toast.deleteRoleMessageWithEmployees', employeeCount),
+          tone: 'warning',
+          confirmLabel: 'common.close',
+          hideCancel: true
+        },
+        panelClass: 'custom-confirm-dialog'
+      }).afterClosed().subscribe(() => this.restoreFocusTo(trigger));
+      return;
+    }
+
     const dialogRef = this.dialog.open(DeleteConfirmDialogComponent, {
       width: '440px',
       data: {
         title: this.translate.instant('d3.toast.deleteRoleTitle'),
-        message: employeeCount > 0
-          ? translatePlural(this.translate, 'd3.toast.deleteRoleMessageWithEmployees', employeeCount)
-          : this.translate.instant('d3.toast.deleteRoleMessage')
+        message: this.translate.instant('d3.toast.deleteRoleMessage')
       },
       panelClass: 'custom-confirm-dialog'
     });

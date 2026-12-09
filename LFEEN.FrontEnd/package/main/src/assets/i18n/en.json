@@ -1618,7 +1618,8 @@
       "removeDependencySuccess": "Dependency removed successfully",
       "removeDependencyTitle": "Remove Dependency",
       "removeDependencyMessage": "Remove this permission's dependency on \"{{code}}\"?",
-      "deleteRoleMessageWithEmployees": { "one": "This role is currently assigned to 1 employee. Deleting it will immediately remove their permissions, and this action cannot be undone.", "other": "This role is currently assigned to {{count}} employees. Deleting it will immediately remove their permissions, and this action cannot be undone." }
+      "deleteRoleBlockedTitle": "This role can't be deleted yet",
+      "deleteRoleMessageWithEmployees": { "one": "This role is currently assigned to 1 employee. Move them to another role first, then try deleting it again.", "other": "This role is currently assigned to {{count}} employees. Move them to another role first, then try deleting it again." }
     },
     "emptyState": {
       "defaultTitle": "No data",

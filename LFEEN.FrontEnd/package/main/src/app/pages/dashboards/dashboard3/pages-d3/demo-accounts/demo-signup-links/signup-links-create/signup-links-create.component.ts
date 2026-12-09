@@ -1,8 +1,11 @@
-import { Component, ElementRef, Injector, OnInit, computed, inject } from '@angular/core';
+import { Component, ElementRef, HostListener, Injector, OnInit, computed, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule, formatDate } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
+import { MatDialog } from '@angular/material/dialog';
+import { HasUnsavedChanges } from 'src/app/guards/unsaved-changes.guard';
+import { confirmLeaveUnsaved } from 'src/app/utils/confirm-leave-unsaved.util';
 import { Clipboard } from '@angular/cdk/clipboard';
 import { TablerIconsModule } from 'angular-tabler-icons';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
@@ -63,8 +66,9 @@ const FIELD_OF_SERVER_KEY: Record<string, Field | 'welcome'> = {
   templateUrl: './signup-links-create.component.html',
   styleUrls: ['../../demo-account-create/demo-account-create.component.scss', './signup-links-create.component.scss', '../../demo-account-create/demo-account-create-layout.scss', './signup-links-create-layout.scss']
 })
-export class SignupLinksCreateComponent implements OnInit {
+export class SignupLinksCreateComponent implements OnInit, HasUnsavedChanges {
   private readonly router = inject(Router);
+  private readonly dialog = inject(MatDialog);
   private readonly service = inject(DemoSignupLinksService);
   private readonly translate = inject(TranslateService);
   private readonly toastr = inject(ToastrService);
@@ -120,6 +124,14 @@ export class SignupLinksCreateComponent implements OnInit {
   /** The answer of the last create — the page then shows the new links. */
   batch: DemoSignupBatch | null = null;
   copiedId: string | null = null;
+
+  /**
+   * The settings the form is compared with to tell an unsaved edit (BUG-3687): the defaults, then
+   * whatever the last created batch used — "create another" keeps those, so they aren't an edit.
+   */
+  private baseline = this.formSnapshot();
+  /** The welcome text of the last created batch; until then the editor's own "changed" flags are used. */
+  private createdInvitation: { message: string; language: string } | null = null;
 
   constructor() {
     this.translate.onLangChange
@@ -327,6 +339,9 @@ export class SignupLinksCreateComponent implements OnInit {
       next: batch => {
         this.submitting = false;
         this.batch = batch;
+        // The links exist now: the settings they were made with are no longer an unsaved edit.
+        this.baseline = this.formSnapshot();
+        this.createdInvitation = { message: this.invitation.message, language: this.invitation.language };
         const made = batch?.links?.length ?? batch?.totalLinks ?? 0;
         this.toastr.success(this.translate.instant('d3.demoAccounts.signupLinks.create.created', {
           links: countText(made, 'link', this.translate),
@@ -443,6 +458,42 @@ export class SignupLinksCreateComponent implements OnInit {
 
   goToList(): void {
     this.router.navigate(['/', this.lang, 'd3', 'demo-accounts', 'signup-links']);
+  }
+
+  // ── Unsaved changes (BUG-3687) ────────────────────────────
+
+  private formSnapshot(): string {
+    return JSON.stringify([
+      this.count === null ? null : Number(this.count),
+      this.kind,
+      this.durationDays === null ? null : Number(this.durationDays),
+      this.linkValidDays === null ? null : Number(this.linkValidDays),
+      this.area.trim(),
+      this.additionalNotes.trim(),
+    ]);
+  }
+
+  /** Settings changed since the page opened (or since the last created batch) and not made into links. */
+  hasUnsavedChanges(): boolean {
+    // The result is showing: the links already exist and are listed on the tracking page.
+    if (this.batch) return false;
+    if (this.formSnapshot() !== this.baseline) return true;
+    const inv = this.invitation;
+    return this.createdInvitation
+      ? inv.message !== this.createdInvitation.message || inv.language !== this.createdInvitation.language
+      : inv.messageChanged || inv.languageChanged;
+  }
+
+  confirmDiscard(): Promise<boolean> {
+    return confirmLeaveUnsaved(this.dialog);
+  }
+
+  @HostListener('window:beforeunload', ['$event'])
+  onBeforeUnload(event: BeforeUnloadEvent): void {
+    if (this.hasUnsavedChanges()) {
+      event.preventDefault();
+      event.returnValue = '';
+    }
   }
 
   // ── Validation ────────────────────────────────────────────

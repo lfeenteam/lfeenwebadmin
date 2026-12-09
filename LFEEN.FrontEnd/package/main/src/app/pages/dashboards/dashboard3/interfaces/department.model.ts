@@ -138,7 +138,8 @@ export interface RolePayload {
 export interface EmployeeFormData {
   fullName: string;
   email: string;
-  phoneNumber: string;
+  /** Optional in the API: null when the employee has no phone. */
+  phoneNumber: string | null;
   roleIds: string[];
 }
 

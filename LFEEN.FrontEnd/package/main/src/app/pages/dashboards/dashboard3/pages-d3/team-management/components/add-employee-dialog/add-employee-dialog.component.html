@@ -3,7 +3,8 @@
     <h2 class="dialog-title m-0">
       {{ (data.employee ? 'common.edit' : 'd3.teamManagement.addEmployeeDialog.title') | translate }}
     </h2>
-    <button mat-icon-button (click)="dialogRef.close()" class="close-btn">
+    <button mat-icon-button type="button" (click)="dialogRef.close()" class="close-btn"
+            [attr.aria-label]="'common.close' | translate">
       <i-tabler name="x" class="icon-18"></i-tabler>
     </button>
   </div>
@@ -15,27 +16,20 @@
       @if (data.fromAllEmployees) {
         <div class="col-12 m-b-20">
           <mat-label class="f-w-600 m-b-8 d-block text-end">{{ 'd3.teamManagement.addEmployeeDialog.department' | translate }}</mat-label>
-          <div class="custom-dropdown-container position-relative">
-            <div class="custom-dropdown-trigger d-flex align-items-center justify-content-between p-x-16"
-                 (click)="isDeptDropdownOpen = !isDeptDropdownOpen"
-                 [class.has-value]="selectedDept"
-                 [class.is-invalid]="!!serverErrors['department']">
-              <span class="flex-grow-1 text-center font-medium">
-                {{ getSelectedDeptName() || ('d3.teamManagement.addEmployeeDialog.departmentPlaceholder' | translate) }}
-              </span>
-              <i-tabler name="chevron-down" class="icon-18 text-warning"></i-tabler>
-            </div>
-
-            @if (isDeptDropdownOpen) {
-              <div class="custom-dropdown-list shadow-lg">
-                @for (dept of departments; track dept.id) {
-                  <div class="dropdown-option text-center" (click)="$event.stopPropagation(); selectDepartment(dept)">
-                    {{ (currentLang === 'ar' ? dept.nameAr : dept.nameEn) ?? dept.name }}
-                  </div>
-                }
-              </div>
-            }
-          </div>
+          <mat-form-field appearance="outline" class="w-100 custom-form-field select-field"
+            [class.field-invalid]="!!serverErrors['department']">
+            <mat-select [value]="selectedDept?.id"
+                        (selectionChange)="onDepartmentChange($event.value)"
+                        [aria-label]="'d3.teamManagement.addEmployeeDialog.department' | translate"
+                        [placeholder]="'d3.teamManagement.addEmployeeDialog.departmentPlaceholder' | translate"
+                        panelClass="add-emp-select-panel">
+              @for (dept of departments; track dept.id) {
+                <mat-option [value]="dept.id">
+                  {{ (currentLang === 'ar' ? dept.nameAr : dept.nameEn) ?? dept.name }}
+                </mat-option>
+              }
+            </mat-select>
+          </mat-form-field>
           @if (serverErrors['department']) {
             <p class="field-error-msg">{{ serverErrors['department'] }}</p>
           }
@@ -97,9 +91,7 @@
         </div>
         @if (employeeForm.get('phoneNumber')?.invalid && employeeForm.get('phoneNumber')?.touched) {
           <p class="field-error-msg">
-            @if (employeeForm.get('phoneNumber')?.hasError('required')) {
-              {{ 'd3.teamManagement.addEmployeeDialog.validation.phoneRequired' | translate }}
-            } @else if (employeeForm.get('phoneNumber')?.hasError('pattern')) {
+            @if (employeeForm.get('phoneNumber')?.hasError('pattern')) {
               {{ 'd3.teamManagement.addEmployeeDialog.validation.phonePattern' | translate }}
             }
           </p>
@@ -112,32 +104,26 @@
       <!-- Job Role -->
       <div class="col-md-6 m-b-20">
         <mat-label class="f-w-600 m-b-8 d-block text-end">{{ 'd3.teamManagement.addEmployeeDialog.jobRole' | translate }}</mat-label>
-        <div class="custom-dropdown-container position-relative">
-          <div class="custom-dropdown-trigger d-flex align-items-center justify-content-between p-x-16"
-               (click)="data.fromAllEmployees && !selectedDept ? null : toggleDropdown()"
-               [class.has-value]="employeeForm.get('roleId')?.value"
-               [class.is-invalid]="(employeeForm.get('roleId')?.invalid && employeeForm.get('roleId')?.touched) || !!serverErrors['roleId']"
-               [style.opacity]="data.fromAllEmployees && !selectedDept ? '0.5' : '1'"
-               [style.cursor]="data.fromAllEmployees && !selectedDept ? 'not-allowed' : 'pointer'">
-            <span class="flex-grow-1 text-center font-medium">
-              {{ getSelectedRoleName() || ('d3.teamManagement.addEmployeeDialog.jobRolePlaceholder' | translate) }}
-            </span>
-            <i-tabler name="chevron-down" class="icon-18 text-warning"></i-tabler>
-          </div>
-
-          @if (isDropdownOpen) {
-            <div class="custom-dropdown-list shadow-lg">
-              @for (role of roles; track role.id) {
-                <div class="dropdown-option d-flex align-items-center justify-content-center gap-6" (click)="$event.stopPropagation(); selectRole(role)">
+        <mat-form-field appearance="outline" class="w-100 custom-form-field select-field"
+          [class.field-invalid]="(employeeForm.get('roleId')?.invalid && employeeForm.get('roleId')?.touched) || !!serverErrors['roleId']">
+          <mat-select formControlName="roleId"
+                      (selectionChange)="onRoleChange($event.value)"
+                      [aria-label]="'d3.teamManagement.addEmployeeDialog.jobRole' | translate"
+                      [placeholder]="'d3.teamManagement.addEmployeeDialog.jobRolePlaceholder' | translate"
+                      panelClass="add-emp-select-panel">
+            <mat-select-trigger>{{ getSelectedRoleName() }}</mat-select-trigger>
+            @for (role of roles; track role.id) {
+              <mat-option [value]="role.id">
+                <span class="role-option">
                   {{ (currentLang === 'ar' ? role.nameAr : role.nameEn) ?? role.name }}
                   @if (role.isManagerRole) {
                     <i-tabler name="crown" class="icon-14" style="color:var(--d3-amber-700)"></i-tabler>
                   }
-                </div>
-              }
-            </div>
-          }
-        </div>
+                </span>
+              </mat-option>
+            }
+          </mat-select>
+        </mat-form-field>
         @if (employeeForm.get('roleId')?.invalid && employeeForm.get('roleId')?.touched) {
           <p class="field-error-msg">
             {{ 'd3.teamManagement.addEmployeeDialog.validation.roleRequired' | translate }}

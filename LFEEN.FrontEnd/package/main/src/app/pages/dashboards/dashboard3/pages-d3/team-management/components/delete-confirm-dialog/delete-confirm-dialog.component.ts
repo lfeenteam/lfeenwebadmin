@@ -22,6 +22,8 @@ export interface DeleteConfirmDialogData {
   details?: { name: string; meta?: string; icon?: string };
   /** The admin types this word before the confirm button unlocks. */
   typeToConfirm?: string;
+  /** Informational popup: show only the confirm button (no Cancel). Default false. */
+  hideCancel?: boolean;
 }
 
 const TONE_ICONS: Record<ConfirmTone, string> = {

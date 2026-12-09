@@ -30,7 +30,7 @@ function normalizeEmployeePhone(value: unknown): string {
     .replace(/[\s\-().]/g, '');
 }
 
-/** Empty is left to Validators.required; anything else must be a Saudi mobile number. */
+/** The phone is optional (as in the API): empty passes, anything else must be a Saudi mobile number. */
 function saudiMobileValidator(control: AbstractControl): ValidationErrors | null {
   const value = normalizeEmployeePhone(control.value);
   if (!value) return null;
@@ -53,7 +53,6 @@ function saudiMobileValidator(control: AbstractControl): ValidationErrors | null
 export class AddEmployeeDialogComponent implements OnInit, AfterViewInit, OnDestroy {
   employeeForm: FormGroup;
   roles: DepartmentRole[] = [];
-  isDropdownOpen = false;
   isSubmitting = false;
   selectedRole: { name?: string; nameAr?: string; nameEn?: string } | null = null;
   serverErrors: Record<string, string> = {};
@@ -61,7 +60,6 @@ export class AddEmployeeDialogComponent implements OnInit, AfterViewInit, OnDest
   // Department dropdown (used when fromAllEmployees = true)
   departments: Department[] = [];
   selectedDept: Department | null = null;
-  isDeptDropdownOpen = false;
 
   @ViewChild('phoneInputRef') private phoneInputRef!: ElementRef<HTMLInputElement>;
   private iti: Iti | null = null;
@@ -121,12 +119,18 @@ export class AddEmployeeDialogComponent implements OnInit, AfterViewInit, OnDest
     this.employeeForm = this.fb.group({
       fullName: [this.data.employee?.fullName || '', [Validators.required, Validators.minLength(2)]],
       email: [this.data.employee?.email || '', [Validators.required, Validators.email]],
-      phoneNumber: [this.data.employee?.phoneNumber || '', [Validators.required, saudiMobileValidator]],
+      // Optional: employees without a phone must still be editable (e.g. to change their role).
+      phoneNumber: [this.data.employee?.phoneNumber || '', [saudiMobileValidator]],
       roleId: [this.data.employee?.roles?.[0]?.roleId || '', Validators.required],
     });
 
     if (this.data.employee) {
       this.selectedRole = this.data.employee.roles?.[0] ?? null;
+    }
+
+    // In all-employees mode the roles depend on the department, so the role select stays disabled until one is picked.
+    if (this.data.fromAllEmployees) {
+      this.employeeForm.get('roleId')?.disable();
     }
   }
 
@@ -205,14 +209,21 @@ export class AddEmployeeDialogComponent implements OnInit, AfterViewInit, OnDest
     });
   }
 
+  onDepartmentChange(deptId: string): void {
+    const dept = this.departments.find(d => d.id === deptId);
+    if (dept) this.selectDepartment(dept);
+  }
+
   selectDepartment(dept: Department): void {
     this.selectedDept = dept;
-    this.isDeptDropdownOpen = false;
     delete this.serverErrors['department'];
     delete this.serverErrors['roleId'];
     this.roles = [];
     this.selectedRole = null;
-    this.employeeForm.get('roleId')?.setValue('');
+    const roleControl = this.employeeForm.get('roleId');
+    roleControl?.setValue('');
+    roleControl?.markAsUntouched();
+    roleControl?.enable();
     this.loadRoles();
     this.cdr.detectChanges();
   }
@@ -224,14 +235,9 @@ export class AddEmployeeDialogComponent implements OnInit, AfterViewInit, OnDest
       || '';
   }
 
-  toggleDropdown(): void {
-    this.isDropdownOpen = !this.isDropdownOpen;
-  }
-
-  selectRole(role: any): void {
-    this.selectedRole = role;
-    this.employeeForm.get('roleId')?.setValue(role.id);
-    this.isDropdownOpen = false;
+  /** The form control already holds the id (formControlName); keep the selected role for the trigger text. */
+  onRoleChange(roleId: string): void {
+    this.selectedRole = this.roles.find(r => r.id === roleId) ?? null;
     delete this.serverErrors['roleId'];
     this.cdr.detectChanges();
   }
@@ -269,7 +275,7 @@ export class AddEmployeeDialogComponent implements OnInit, AfterViewInit, OnDest
       const submissionData = {
         fullName: formData.fullName,
         email: formData.email,
-        phoneNumber: normalizeEmployeePhone(formData.phoneNumber),
+        phoneNumber: normalizeEmployeePhone(formData.phoneNumber) || null,
         roleIds: [formData.roleId]
       };
 

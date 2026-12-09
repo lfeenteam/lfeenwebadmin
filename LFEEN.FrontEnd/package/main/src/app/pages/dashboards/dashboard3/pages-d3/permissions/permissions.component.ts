@@ -15,6 +15,7 @@ import { AddRoleDialogComponent } from './components/add-role-dialog/add-role-di
 import { DeleteConfirmDialogComponent } from '../team-management/components/delete-confirm-dialog/delete-confirm-dialog.component';
 import { PageTitleOverrideService } from '../../services/page-title-override.service';
 import { resolveBilingualText } from '../../utils/bilingual.util';
+import { extractApiErrorMessage } from '../../utils/api-error.util';
 import { PermissionService } from '../../services/permission.service';
 import { AppPluralPipe, translatePlural } from 'src/app/pipes/app-plural.pipe';
 import { DashboardEmptyComponent } from 'src/app/components/dashboard3/dashboard-empty/dashboard-empty.component';
@@ -225,13 +226,28 @@ editRole(role: RoleRow): void {
   }
 
   private confirmDeleteRole(role: RoleRow, employeeCount: number): void {
+    // The API refuses to delete a role that still has employees (RoleHasAssignedEmployees),
+    // so explain that instead of offering a delete that can never succeed.
+    if (employeeCount > 0) {
+      this.dialog.open(DeleteConfirmDialogComponent, {
+        width: '440px',
+        data: {
+          title: this.translate.instant('d3.toast.deleteRoleBlockedTitle'),
+          message: translatePlural(this.translate, 'd3.toast.deleteRoleMessageWithEmployees', employeeCount),
+          tone: 'warning',
+          confirmLabel: 'common.close',
+          hideCancel: true
+        },
+        panelClass: 'custom-confirm-dialog'
+      });
+      return;
+    }
+
     const dialogRef = this.dialog.open(DeleteConfirmDialogComponent, {
       width: '440px',
       data: {
         title: this.translate.instant('d3.toast.deleteRoleTitle'),
-        message: employeeCount > 0
-          ? translatePlural(this.translate, 'd3.toast.deleteRoleMessageWithEmployees', employeeCount)
-          : this.translate.instant('d3.toast.deleteRoleMessage')
+        message: this.translate.instant('d3.toast.deleteRoleMessage')
       },
       panelClass: 'custom-confirm-dialog'
     });
@@ -247,11 +263,9 @@ editRole(role: RoleRow): void {
           );
           this.refreshRoles(role.id);
         },
-        error: () => {
+        error: (err) => {
           this.deletingId = null;
-          this.toastr.error(
-            this.translate.instant('d3.toast.deleteError')
-          );
+          this.toastr.error(extractApiErrorMessage(err, this.translate.instant('d3.toast.deleteError')));
         }
       });
     });

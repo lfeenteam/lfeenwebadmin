@@ -418,6 +418,7 @@ export const routes: Routes = [
               {
                 path: 'demo-accounts/signup-links/new',
                 canActivate: [authGuard, pageFlagGuard('demo-accounts'), pageAccessGuard('demoAccounts'), permissionGuard(canOpenDemoSignupLinks)],
+                canDeactivate: [unsavedChangesGuard],
                 loadComponent: () =>
                   import(
                     './pages/dashboards/dashboard3/pages-d3/demo-accounts/demo-signup-links/signup-links-create/signup-links-create.component'
@@ -449,6 +450,7 @@ export const routes: Routes = [
               {
                 path: 'demo-accounts/:id/resend',
                 canActivate: [authGuard, pageFlagGuard('demo-accounts'), pageAccessGuard('demoAccounts'), permissionGuard(p => hasPermission(p, 'demoaccounts.manage'))],
+                canDeactivate: [unsavedChangesGuard],
                 loadComponent: () =>
                   import(
                     './pages/dashboards/dashboard3/pages-d3/demo-accounts/demo-account-resend/demo-account-resend.component'
@@ -1009,6 +1011,7 @@ export const routes: Routes = [
               {
                 path: 'permissions/:id/role/:roleId',
                 canActivate: [authGuard, pageFlagGuard('permissions'), pageAccessGuard('permissions')],
+                canDeactivate: [unsavedChangesGuard],
                 loadComponent: () =>
                   import(
                     './pages/dashboards/dashboard3/pages-d3/permissions/role-permissions/role-permissions.component'
@@ -1058,6 +1061,7 @@ export const routes: Routes = [
               {
                 path: 'roles/:roleId',
                 canActivate: [authGuard, pageAccessGuard('roles')],
+                canDeactivate: [unsavedChangesGuard],
                 loadComponent: () =>
                   import(
                     './pages/dashboards/dashboard3/pages-d3/permissions/role-permissions/role-permissions.component'

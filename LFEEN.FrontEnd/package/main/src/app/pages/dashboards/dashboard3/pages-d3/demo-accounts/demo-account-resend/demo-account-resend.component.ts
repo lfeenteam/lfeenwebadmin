@@ -1,4 +1,6 @@
-import { Component, ElementRef, Injector, OnDestroy, OnInit, ViewChild, computed, inject } from '@angular/core';
+import { Component, ElementRef, HostListener, Injector, OnDestroy, OnInit, ViewChild, computed, inject } from '@angular/core';
+import { HasUnsavedChanges } from 'src/app/guards/unsaved-changes.guard';
+import { confirmLeaveUnsaved } from 'src/app/utils/confirm-leave-unsaved.util';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -48,7 +50,7 @@ import { CredentialsDialogComponent, CredentialsDialogData } from '../components
   templateUrl: './demo-account-resend.component.html',
   styleUrl: './demo-account-resend.component.scss'
 })
-export class DemoAccountResendComponent implements OnInit, OnDestroy {
+export class DemoAccountResendComponent implements OnInit, OnDestroy, HasUnsavedChanges {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly dialog = inject(MatDialog);
@@ -98,6 +100,11 @@ export class DemoAccountResendComponent implements OnInit, OnDestroy {
 
   submitting = false;
   error: string | null = null;
+
+  /** The channel the page opened on — for a "None" account it is picked here, not the saved one. */
+  private initialChannel: DemoChannel | null = null;
+  /** Set once the invitation went out, or the page is being left for an error — leaving must not ask. */
+  private done = false;
 
   ngOnInit(): void {
     this.id = this.route.snapshot.paramMap.get('id') ?? '';
@@ -163,6 +170,7 @@ export class DemoAccountResendComponent implements OnInit, OnDestroy {
           : account.email ? 'Email'
           : account.contactPhone ? 'WhatsApp'
           : 'Email';
+        this.initialChannel = this.channel;
         this.pageTitle.set(account.fullName);
         // The preview uses this account's real values.
         // Variables and presets follow the account's own kind ({{9}} / guest-* for guest accounts).
@@ -222,6 +230,7 @@ export class DemoAccountResendComponent implements OnInit, OnDestroy {
     this.service.resend(this.account.id, this.resendBody()).subscribe({
       next: result => {
         this.submitting = false;
+        this.done = true; // sent: opening the account page afterwards must not ask
         // The new PIN came back: show it once with the message as sent, then the account page.
         if (result.pin) {
           this.showCredentials(result);
@@ -327,11 +336,13 @@ export class DemoAccountResendComponent implements OnInit, OnDestroy {
   /** Not found → back to the list; disabled meanwhile → its page. Returns true when handled. */
   private handlePageError(e: DemoApiError): boolean {
     if (e.code === 'DEMO_ACCOUNT_NOT_FOUND' || (!e.code && e.status === 404)) {
+      this.done = true; // nothing can be sent for this account any more
       this.toastr.error(this.translate.instant('d3.demoAccounts.errors.DEMO_ACCOUNT_NOT_FOUND'));
       this.router.navigate(['/', this.lang, 'd3', 'demo-accounts']);
       return true;
     }
     if (e.code && DEMO_PAGE_LEVEL_CODES.has(e.code)) {
+      this.done = true;
       this.toastr.error(demoErrorMessage(e, this.translate));
       this.goToDetails();
       return true;
@@ -341,5 +352,33 @@ export class DemoAccountResendComponent implements OnInit, OnDestroy {
 
   private goToDetails(replaceUrl = false): void {
     this.router.navigate(['/', this.lang, 'd3', 'demo-accounts', this.id], { replaceUrl });
+  }
+
+  // ── Unsaved changes (BUG-3687) ────────────────────────────
+
+  /** Anything the admin typed or picked here that hasn't been sent yet. */
+  hasUnsavedChanges(): boolean {
+    if (this.done || this.loading || !this.account) return false;
+    const inv = this.invitation;
+    return !!(
+      this.channel !== this.initialChannel ||
+      (this.needsContact && (this.isEmail ? this.email.trim() : this.phoneNumber.trim())) ||
+      inv.messageChanged ||
+      inv.languageChanged ||
+      (this.isEmail && inv.subjectChanged) ||
+      this.attachments?.touched
+    );
+  }
+
+  confirmDiscard(): Promise<boolean> {
+    return confirmLeaveUnsaved(this.dialog);
+  }
+
+  @HostListener('window:beforeunload', ['$event'])
+  onBeforeUnload(event: BeforeUnloadEvent): void {
+    if (this.hasUnsavedChanges()) {
+      event.preventDefault();
+      event.returnValue = '';
+    }
   }
 }

@@ -1,4 +1,6 @@
-import { Component, OnInit, OnDestroy, computed, inject } from '@angular/core';
+import { Component, HostListener, OnInit, OnDestroy, computed, inject } from '@angular/core';
+import { HasUnsavedChanges } from 'src/app/guards/unsaved-changes.guard';
+import { confirmLeaveUnsaved } from 'src/app/utils/confirm-leave-unsaved.util';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, Router, RouterModule } from '@angular/router';
 import { MaterialModule } from 'src/app/material.module';
@@ -38,7 +40,7 @@ type PermissionGroupSection = PermissionTreeGroup<PermissionRow>;
   templateUrl: './role-permissions.component.html',
   styleUrl: './role-permissions.component.scss'
 })
-export class RolePermissionsComponent implements OnInit, OnDestroy {
+export class RolePermissionsComponent implements OnInit, OnDestroy, HasUnsavedChanges {
   private readonly subs = new Subscription();
   /** Reload the same role (retry, language change, failed save) — keeps in-progress edits. */
   private readonly reload$ = new Subject<void>();
@@ -156,6 +158,17 @@ export class RolePermissionsComponent implements OnInit, OnDestroy {
       dept: deptId ? this.departmentService.getDepartmentById(deptId) : of(null)
     }).pipe(
       tap(({ perms, groups, rolePerms, role, dept }) => {
+        // The URL pairs the role with a department it doesn't belong to (edited or stale link):
+        // open it under its own department (or the roles list for a general role) instead of showing
+        // another department's header over it — a save would edit that other role (BUG-3683).
+        if (deptId && (role.departmentId ?? '').toLowerCase() !== deptId.toLowerCase()) {
+          const target = role.departmentId
+            ? ['/', this.currentLang, 'd3', 'permissions', role.departmentId, 'role', role.id || roleId]
+            : ['/', this.currentLang, 'd3', 'roles', role.id || roleId];
+          this.router.navigate(target, { replaceUrl: true });
+          return;
+        }
+
         this.originalSelectedIds = new Set(rolePerms.map(p => p.id));
         this.permissions = perms.map(p => ({
           ...p,
@@ -384,6 +397,25 @@ export class RolePermissionsComponent implements OnInit, OnDestroy {
   }
 
   cancel(): void {
-    this.router.navigate([this.backRoute]);
+    this.router.navigate([this.backRoute]); // the leave guard asks first when something changed
+  }
+
+  // ── Unsaved changes (BUG-3687) ────────────────────────────
+
+  /** Permissions ticked or cleared and not saved yet (a successful save resets the original first). */
+  hasUnsavedChanges(): boolean {
+    return this.canManage() && this.isDirty;
+  }
+
+  confirmDiscard(): Promise<boolean> {
+    return confirmLeaveUnsaved(this.dialog);
+  }
+
+  @HostListener('window:beforeunload', ['$event'])
+  onBeforeUnload(event: BeforeUnloadEvent): void {
+    if (this.hasUnsavedChanges()) {
+      event.preventDefault();
+      event.returnValue = '';
+    }
   }
 }
