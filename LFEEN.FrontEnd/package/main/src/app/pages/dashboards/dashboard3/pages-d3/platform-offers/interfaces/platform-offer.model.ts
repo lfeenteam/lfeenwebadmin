@@ -15,6 +15,34 @@ export function normalizeDisplayChannel(value: unknown): OfferDisplayChannel | n
   const byName = DISPLAY_CHANNELS.find(c => c.toLowerCase() === v.toLowerCase());
   return byName ?? DISPLAY_CHANNEL_BY_NUMBER[v] ?? null;
 }
+/** BUG-3358: same banner rules the server enforces (PlatformOfferBannerRules):
+ * .jpg/.jpeg/.png/.webp only, at most 10 MB. */
+export const PLATFORM_OFFER_BANNER_MAX_BYTES = 10 * 1024 * 1024;
+const PLATFORM_OFFER_BANNER_TYPES: Record<string, string[]> = {
+  jpg: ['image/jpeg'],
+  jpeg: ['image/jpeg'],
+  png: ['image/png'],
+  webp: ['image/webp'],
+};
+export const PLATFORM_OFFER_BANNER_ACCEPT = Object.keys(PLATFORM_OFFER_BANNER_TYPES)
+  .map((ext) => `.${ext}`)
+  .join(',');
+
+export type PlatformOfferBannerRejection = 'type' | 'size' | 'empty';
+
+/** Why a banner image can't be used, or null when it's fine. The extension must be allowed
+ * and the MIME type (when the system sends one) must belong to it, so a renamed GIF is refused. */
+export function platformOfferBannerRejection(file: File): PlatformOfferBannerRejection | null {
+  const name = file.name || '';
+  const extension = name.includes('.') ? (name.split('.').pop() || '').toLowerCase() : '';
+  const allowedTypes = PLATFORM_OFFER_BANNER_TYPES[extension];
+  const type = (file.type || '').toLowerCase();
+  if (!allowedTypes || (type && !allowedTypes.includes(type))) return 'type';
+  if (file.size <= 0) return 'empty';
+  if (file.size > PLATFORM_OFFER_BANNER_MAX_BYTES) return 'size';
+  return null;
+}
+
 export type OfferExpirationPolicy =
   'ByDate' | 'ByUsageLimit' | 'WhicheverFirst';
 

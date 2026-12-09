@@ -23,7 +23,8 @@
         <div class="cc-segmented" role="radiogroup">
           @for (opt of appOptions; track opt.value) {
             <button type="button" role="radio" class="cc-segment" [class.active]="selectedApp === opt.value"
-              [attr.aria-checked]="selectedApp === opt.value" [disabled]="saving" (click)="selectApp(opt.value)">
+              [attr.aria-checked]="selectedApp === opt.value" [attr.title]="opt.labelKey | translate"
+              [disabled]="saving" (click)="selectApp(opt.value)">
               {{ opt.labelKey | translate }}
             </button>
           }
@@ -35,7 +36,8 @@
         <div class="cc-segmented" role="radiogroup">
           @for (opt of platformOptions; track opt.value) {
             <button type="button" role="radio" class="cc-segment" [class.active]="selectedPlatform === opt.value"
-              [attr.aria-checked]="selectedPlatform === opt.value" [disabled]="saving || loading" (click)="selectPlatform(opt.value)">
+              [attr.aria-checked]="selectedPlatform === opt.value" [attr.title]="opt.labelKey | translate"
+              [disabled]="saving || loading" (click)="selectPlatform(opt.value)">
               {{ opt.labelKey | translate }}
             </button>
           }

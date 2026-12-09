@@ -1,98 +1,172 @@
-<div class="create-code-dialog" [dir]="currentDir">
+<div class="create-code-dialog sfd" [dir]="currentDir">
 
-  <div class="dialog-header">
-    <h2 class="dialog-title">{{ (isEdit ? 'd3.serviceForm.editTitle' : 'd3.serviceForm.createTitle') | translate }}</h2>
-    <button mat-icon-button type="button" class="close-btn" [disabled]="submitting" (click)="close()">
-      <i-tabler name="x" class="icon-18"></i-tabler>
+  <!-- Graphite header -->
+  <div class="sfd-head">
+    <span class="sfd-head__ic"><i-tabler [name]="isEdit ? 'edit' : 'apps'" class="icon-22"></i-tabler></span>
+    <div class="sfd-head__text">
+      <h2 id="service-form-title" class="dialog-title">{{ (isEdit ? 'd3.serviceForm.editTitle' : 'd3.serviceForm.createTitle') | translate }}</h2>
+      <p>{{ (isEdit ? 'd3.serviceForm.layout.editHint' : 'd3.serviceForm.layout.createHint') | translate }}</p>
+    </div>
+    <button type="button" class="sfd-x" [disabled]="submitting" (click)="close()" [attr.aria-label]="'common.cancel' | translate">
+      <i-tabler name="x" class="icon-16"></i-tabler>
     </button>
   </div>
 
-  <div class="form-scroll">
+  <!-- One scroll: the form, with the live preview sticky beside it -->
+  <div class="sfd-body">
+    <div class="sfd-form">
 
-    <div class="form-grid">
-      <!-- Key: set once, never editable -->
-      <div class="form-field" [class.span-2]="isEdit">
-        <label class="field-label" for="sf-key">{{ 'd3.serviceForm.key' | translate }}</label>
-        <input id="sf-key" type="text" class="field-input" dir="ltr" placeholder="myService"
-          [attr.maxlength]="keyMax" [readonly]="isEdit" [class.is-readonly]="isEdit" [(ngModel)]="key" />
-        <span class="field-hint">{{ (isEdit ? 'd3.serviceForm.keyLocked' : 'd3.serviceForm.keyHint') | translate }}</span>
-        @if (keyError) { <span class="field-error">{{ keyError | translate }}</span> }
-      </div>
+      <section class="sfd-grp" [attr.aria-label]="'d3.serviceForm.layout.identity' | translate">
+        <div class="sfd-eyebrow">
+          <span><i-tabler name="id" class="icon-16"></i-tabler></span>
+          <div><b>{{ 'd3.serviceForm.layout.identity' | translate }}</b><small>{{ 'd3.serviceForm.layout.identityHint' | translate }}</small></div>
+        </div>
+
+        <div class="sfd-g2">
+          <div class="sfd-f">
+            <label for="sf-name-ar">{{ 'd3.serviceForm.nameAr' | translate }} <small>{{ 'd3.serviceForm.layout.required' | translate }}</small></label>
+            <input id="sf-name-ar" type="text" class="sfd-in" [(ngModel)]="nameAr" />
+          </div>
+          <div class="sfd-f">
+            <label for="sf-name-en">{{ 'd3.serviceForm.nameEn' | translate }} <small>{{ 'd3.serviceForm.layout.required' | translate }}</small></label>
+            <input id="sf-name-en" type="text" class="sfd-in" dir="ltr" [(ngModel)]="nameEn" />
+          </div>
+          <div class="sfd-f">
+            <label for="sf-desc-ar">{{ 'd3.serviceForm.descriptionAr' | translate }}</label>
+            <textarea id="sf-desc-ar" class="sfd-in sfd-ta" rows="3" [(ngModel)]="descriptionAr"></textarea>
+          </div>
+          <div class="sfd-f">
+            <label for="sf-desc-en">{{ 'd3.serviceForm.descriptionEn' | translate }}</label>
+            <textarea id="sf-desc-en" class="sfd-in sfd-ta" rows="3" dir="ltr" [(ngModel)]="descriptionEn"></textarea>
+          </div>
+
+          <!-- Key: set once, never editable -->
+          <div class="sfd-f">
+            <label for="sf-key">{{ 'd3.serviceForm.key' | translate }}</label>
+            <div class="sfd-wrap" [class.is-invalid]="keyError" [class.is-readonly]="isEdit">
+              <i-tabler name="lock" class="icon-16"></i-tabler>
+              <input id="sf-key" type="text" dir="ltr" placeholder="myService"
+                [attr.maxlength]="keyMax" [readonly]="isEdit" [(ngModel)]="key" />
+              @if (!isEdit && key.trim() && !keyError) { <i-tabler name="circle-check" class="icon-16 sfd-ok"></i-tabler> }
+            </div>
+            @if (keyError) {
+              <span class="field-error">{{ keyError | translate }}</span>
+            } @else {
+              <span class="sfd-hint">{{ (isEdit ? 'd3.serviceForm.keyLocked' : 'd3.serviceForm.keyHint') | translate }}</span>
+            }
+          </div>
+
+          <div class="sfd-f">
+            <label for="sf-logo">{{ 'd3.serviceForm.logoUrl' | translate }}</label>
+            <div class="sfd-wrap" [class.is-invalid]="logoError">
+              <i-tabler name="link" class="icon-16"></i-tabler>
+              <input id="sf-logo" type="url" dir="ltr" placeholder="https://..." [(ngModel)]="logoUrl" (ngModelChange)="brokenPreviewLogo = false" />
+            </div>
+            @if (logoError) {
+              <span class="field-error">{{ 'd3.serviceForm.errors.logo' | translate }}</span>
+            } @else {
+              <span class="sfd-hint">{{ 'd3.serviceForm.layout.logoHint' | translate }}</span>
+            }
+          </div>
+
+          @if (isEdit) {
+            <div class="sfd-f">
+              <label for="sf-order">{{ 'd3.serviceForm.displayOrder' | translate }}</label>
+              <input id="sf-order" type="number" min="0" step="1" class="sfd-in" [(ngModel)]="displayOrder" />
+              @if (displayOrderInvalid) { <span class="field-error">{{ 'd3.serviceForm.errors.displayOrder' | translate }}</span> }
+            </div>
+          }
+        </div>
+
+        <div class="sfd-f">
+          <span class="sfd-lbl" id="sf-cat-label">{{ 'd3.serviceForm.category' | translate }}</span>
+          <div class="sfd-cats" role="radiogroup" aria-labelledby="sf-cat-label">
+            @if (unknownCategoryLabel; as unknown) {
+              <!-- The backend's category didn't match a known key: keep it selected as is. -->
+              <button type="button" role="radio" aria-checked="true"><i-tabler name="tag" class="icon-14"></i-tabler>{{ unknown }}</button>
+            }
+            @for (c of categories; track c) {
+              <button type="button" role="radio" [attr.aria-checked]="category === c" [disabled]="submitting" (click)="pickCategory(c)">
+                <i-tabler [name]="categoryIcon(c)" class="icon-14"></i-tabler>{{ categoryLabel(c) }}
+              </button>
+            }
+          </div>
+        </div>
+      </section>
 
       @if (!isEdit) {
         <!-- Billing: on edit it lives in the service settings page -->
-        <div class="form-field">
-          <span class="field-label">{{ 'd3.subscriptions.serviceSettings.billingModelLabel' | translate }}</span>
-          <mat-select class="field-select" [(ngModel)]="billing.billingModel" disableOptionCentering>
-            @for (m of billingModels; track m) {
-              <mat-option [value]="m">{{ ('d3.subscriptionTypes.' + m) | translate }}</mat-option>
-            }
-          </mat-select>
-          <span class="field-hint">{{ ('d3.subscriptions.serviceSettings.billingModelHint.' + billing.billingModel) | translate }}</span>
-        </div>
+        <section class="sfd-grp" [attr.aria-label]="'d3.serviceForm.layout.billing' | translate">
+          <div class="sfd-eyebrow">
+            <span><i-tabler name="credit-card" class="icon-16"></i-tabler></span>
+            <div><b>{{ 'd3.serviceForm.layout.billing' | translate }}</b><small>{{ 'd3.serviceForm.layout.billingHint' | translate }}</small></div>
+          </div>
+          <app-billing-fields [value]="billing" [showModel]="true" idPrefix="sf-billing"></app-billing-fields>
+        </section>
+
+        <section class="sfd-grp" [attr.aria-label]="'d3.serviceForm.layout.publish' | translate">
+          <div class="sfd-eyebrow">
+            <span><i-tabler name="rocket" class="icon-16"></i-tabler></span>
+            <div><b>{{ 'd3.serviceForm.layout.publish' | translate }}</b><small>{{ 'd3.serviceForm.layout.publishHint' | translate }}</small></div>
+          </div>
+          <label class="sfd-avail" [class.is-on]="isAvailable">
+            <span class="sfd-avail__text">
+              <b>{{ 'd3.serviceForm.isAvailable' | translate }}</b>
+              <small>{{ (isAvailable ? 'd3.serviceForm.layout.availableNow' : 'd3.serviceForm.isAvailableHint') | translate }}</small>
+            </span>
+            <input type="checkbox" class="sfd-switch" role="switch" [(ngModel)]="isAvailable" />
+          </label>
+        </section>
       }
     </div>
 
-    <div class="form-grid">
-      <div class="form-field">
-        <label class="field-label" for="sf-name-ar">{{ 'd3.serviceForm.nameAr' | translate }} *</label>
-        <input id="sf-name-ar" type="text" class="field-input" [(ngModel)]="nameAr" />
-      </div>
-      <div class="form-field">
-        <label class="field-label" for="sf-name-en">{{ 'd3.serviceForm.nameEn' | translate }} *</label>
-        <input id="sf-name-en" type="text" class="field-input" dir="ltr" [(ngModel)]="nameEn" />
-      </div>
-    </div>
-
-    <div class="form-grid">
-      <div class="form-field">
-        <label class="field-label" for="sf-desc-ar">{{ 'd3.serviceForm.descriptionAr' | translate }}</label>
-        <textarea id="sf-desc-ar" class="field-input field-textarea" rows="1" [(ngModel)]="descriptionAr"></textarea>
-      </div>
-      <div class="form-field">
-        <label class="field-label" for="sf-desc-en">{{ 'd3.serviceForm.descriptionEn' | translate }}</label>
-        <textarea id="sf-desc-en" class="field-input field-textarea" rows="1" dir="ltr" [(ngModel)]="descriptionEn"></textarea>
-      </div>
-    </div>
-
-    <div class="form-grid">
-      <div class="form-field">
-        <span class="field-label">{{ 'd3.serviceForm.category' | translate }}</span>
-        <mat-select class="field-select" [(ngModel)]="category" disableOptionCentering
-          [placeholder]="unknownCategoryLabel ?? ('d3.serviceForm.categoryPlaceholder' | translate)">
-          @for (c of categories; track c) {
-            <mat-option [value]="c">{{ categoryLabel(c) }}</mat-option>
+    <!-- Live preview (display only) -->
+    <aside class="sfd-aside" [attr.aria-label]="'d3.serviceForm.layout.previewTitle' | translate">
+      <h5>{{ 'd3.serviceForm.layout.previewTitle' | translate }}</h5>
+      <div class="sfd-card">
+        <div class="sfd-card__band">
+          <span class="sfd-card__logo">
+            @if (previewLogo; as logo) {
+              <img [src]="logo" alt="" (error)="brokenPreviewLogo = true" />
+            } @else {
+              <i-tabler [name]="previewIcon" class="icon-22"></i-tabler>
+            }
+          </span>
+          <div class="sfd-card__title">
+            @if (previewCategory) { <small>{{ previewCategory }}</small> }
+            <b>{{ previewName || ('d3.serviceForm.layout.namePlaceholder' | translate) }}</b>
+          </div>
+        </div>
+        <div class="sfd-card__body">
+          @if (!isEdit) {
+            <div class="sfd-tags">
+              <span class="sfd-chip" [class.is-ink]="billing.billingModel === 'Paid'" [class.is-ok]="billing.billingModel === 'Free'">
+                {{ ('d3.subscriptionTypes.' + billing.billingModel) | translate }}
+              </span>
+              @if (billing.billingModel === 'Paid' && billing.billingStyle) {
+                <span class="sfd-chip">{{ ('d3.billingFields.styles.' + billing.billingStyle + '.title') | translate }}</span>
+              }
+              @if (!isAvailable) {
+                <span class="sfd-chip is-warn"><i-tabler name="hourglass" class="icon-12"></i-tabler>{{ 'd3.subscriptions.settings.comingSoon' | translate }}</span>
+              }
+            </div>
           }
-        </mat-select>
+          <p class="sfd-card__desc" [class.is-empty]="!previewDesc">{{ previewDesc || ('d3.subscriptions.settings.noDescription' | translate) }}</p>
+        </div>
       </div>
-      <div class="form-field">
-        <label class="field-label" for="sf-logo">{{ 'd3.serviceForm.logoUrl' | translate }}</label>
-        <input id="sf-logo" type="url" class="field-input" dir="ltr" placeholder="https://..." [(ngModel)]="logoUrl" />
-        @if (logoError) { <span class="field-error">{{ 'd3.serviceForm.errors.logo' | translate }}</span> }
-      </div>
-    </div>
 
-    @if (!isEdit) {
-      <app-billing-fields [value]="billing" idPrefix="sf-billing"></app-billing-fields>
-
-      <div class="form-field available-field">
-        <label class="check-row">
-          <input type="checkbox" [(ngModel)]="isAvailable" />
-          <span>{{ 'd3.serviceForm.isAvailable' | translate }}</span>
-        </label>
-        <span class="field-hint">{{ 'd3.serviceForm.isAvailableHint' | translate }}</span>
-      </div>
-    } @else {
-      <div class="form-field">
-        <label class="field-label" for="sf-order">{{ 'd3.serviceForm.displayOrder' | translate }}</label>
-        <input id="sf-order" type="number" min="0" step="1" class="field-input" [(ngModel)]="displayOrder" />
-        @if (displayOrderInvalid) { <span class="field-error">{{ 'd3.serviceForm.errors.displayOrder' | translate }}</span> }
-      </div>
-    }
-
+      <h5>{{ 'd3.serviceForm.layout.beforeSave' | translate }}</h5>
+      <ul class="sfd-checks">
+        @for (c of checks; track c.labelKey) {
+          <li [class.is-ok]="c.ok">
+            <i>@if (c.ok) { <i-tabler name="check" class="icon-12"></i-tabler> }</i>{{ c.labelKey | translate }}
+          </li>
+        }
+      </ul>
+    </aside>
   </div>
 
-  <!-- Outside .form-scroll so it stays in view next to the buttons on a short screen. -->
+  <!-- Outside the scroll so it stays in view next to the buttons on a short screen. -->
   @if (serverError) {
     <div class="server-error" role="alert">
       <i-tabler name="alert-circle" class="icon-16"></i-tabler>
@@ -100,11 +174,19 @@
     </div>
   }
 
-  <div class="dialog-actions">
-    <button type="button" class="btn-primary" [disabled]="!canSubmit" (click)="submit()">
+  <div class="sfd-foot">
+    <span class="sfd-foot__state" [class.is-ok]="!missingCount">
+      @if (missingCount) {
+        {{ 'd3.serviceForm.layout.missing' | appPlural: missingCount }}
+      } @else {
+        <i-tabler name="circle-check" class="icon-16"></i-tabler>{{ (isEdit ? 'd3.serviceForm.layout.readyEdit' : 'd3.serviceForm.layout.ready') | translate }}
+      }
+    </span>
+    <button type="button" class="sfd-btn" [disabled]="submitting" (click)="close()">{{ 'common.cancel' | translate }}</button>
+    <button type="button" class="sfd-btn is-ink" [disabled]="!canSubmit" (click)="submit()">
+      @if (submitting) { <span class="sfd-spin"></span> } @else { <i-tabler name="check" class="icon-16"></i-tabler> }
       {{ (submitting ? 'd3.subscriptions.serviceSettings.saving' : (isEdit ? 'common.save' : 'd3.serviceForm.create')) | translate }}
     </button>
-    <button type="button" class="btn-outline" [disabled]="submitting" (click)="close()">{{ 'common.cancel' | translate }}</button>
   </div>
 
 </div>

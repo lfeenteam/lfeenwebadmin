@@ -16,10 +16,10 @@
   justify-content: space-between;
   gap: 16px;
   padding: 18px 24px;
-  border-bottom: 1px solid #F1F5F9;
+  border-bottom: 1px solid var(--d3-slate-100);
 
-  h3 { margin: 0 0 2px; font-size: 16px; font-weight: 800; color: #111110; }
-  p { margin: 0; font-size: 12px; font-weight: 500; color: #6B6B67; }
+  h3 { margin: 0 0 2px; font-size: 16px; font-weight: 800; color: var(--d3-ink-900); }
+  p { margin: 0; font-size: 12px; font-weight: 500; color: var(--d3-ink-600); }
 }
 
 .st-new-btn {
@@ -32,15 +32,15 @@
   height: 42px;
   padding: 0 18px;
   border-radius: 12px;
-  background: #111110;
-  color: #FFFFFF;
+  background: var(--d3-ink-900);
+  color: var(--d3-ink-0);
   font-size: 13px;
   font-weight: 700;
   white-space: nowrap;
   transition: background 0.2s ease;
 
-  &:hover { background: #333330; }
-  &:focus-visible { outline: 2px solid #111110; outline-offset: 2px; }
+  &:hover { background: var(--d3-ink-800); }
+  &:focus-visible { outline: 2px solid var(--d3-ink-900); outline-offset: 2px; }
 }
 
 .st-body { padding: 18px 24px 24px; }
@@ -55,9 +55,9 @@
 .st-card {
   display: flex;
   flex-direction: column;
-  border: 1px solid #E2E8F0;
+  border: 1px solid var(--d3-slate-200);
   border-radius: 16px;
-  background: #FFFFFF;
+  background: var(--d3-ink-0);
   overflow: hidden;
   transition: box-shadow 0.2s ease;
 
@@ -82,10 +82,10 @@
   width: 34px;
   height: 34px;
   border-radius: 50%;
-  box-shadow: -8px 5px 0 0 rgba(255, 255, 255, 0.72);
+  box-shadow: -8px 5px 0 0 color-mix(in srgb, var(--d3-ink-0) 72%, transparent);
 }
 
-[dir='ltr'] .st-moon { box-shadow: 8px 5px 0 0 rgba(255, 255, 255, 0.72); }
+[dir='ltr'] .st-moon { box-shadow: 8px 5px 0 0 color-mix(in srgb, var(--d3-ink-0) 72%, transparent); }
 
 .st-star {
   position: absolute;
@@ -93,7 +93,7 @@
   inset-inline-end: 72px;
   font-size: 12px;
   line-height: 1;
-  color: rgba(255, 255, 255, 0.55);
+  color: color-mix(in srgb, var(--d3-ink-0) 55%, transparent);
 }
 
 .st-banner-copy {
@@ -101,7 +101,7 @@
   display: flex;
   flex-direction: column;
   min-width: 0;
-  color: #FFFFFF;
+  color: var(--d3-ink-0);
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.15);
 
   small { font-size: 9px; font-weight: 600; opacity: 0.85; }
@@ -127,7 +127,7 @@
     min-width: 0;
     font-size: 14px;
     font-weight: 800;
-    color: #111110;
+    color: var(--d3-ink-900);
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -147,15 +147,15 @@
 
   .dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
 
-  &.status-Live { background: #f0fdf4; color: #16a34a; }
-  &.status-Scheduled { background: #fff7ed; color: #ea580c; }
-  &.status-PendingReview { background: #fefce8; color: #ca8a04; }
+  &.status-Live { background: var(--d3-green-50); color: var(--d3-green-700); }
+  &.status-Scheduled { background: var(--d3-orange-50); color: var(--d3-orange-600); }
+  &.status-PendingReview { background: var(--d3-yellow-50); color: var(--d3-yellow-600); }
   &.status-Inactive,
-  &.status-Expired { background: #F1F5F9; color: #6B6B67; }
+  &.status-Expired { background: var(--d3-slate-100); color: var(--d3-ink-600); }
 }
 
 // Template themes stay invisible to users until approved — make them stand out.
-.st-card.is-pending { border-color: #FDE68A; }
+.st-card.is-pending { border-color: var(--d3-amber-200); }
 .st-card.is-busy { opacity: 0.75; }
 
 .st-pending-note {
@@ -164,10 +164,10 @@
   gap: 8px;
   margin-bottom: 16px;
   padding: 10px 12px;
-  border: 1px solid #FDE68A;
+  border: 1px solid var(--d3-amber-200);
   border-radius: 12px;
-  background: #FFFBEB;
-  color: #B45309;
+  background: var(--d3-amber-50);
+  color: var(--d3-amber-700);
   font-size: 12px;
   font-weight: 600;
   line-height: 1.6;
@@ -185,13 +185,13 @@
   gap: 6px;
   height: 36px;
   border-radius: 10px;
-  background: #111110;
-  color: #FFFFFF;
+  background: var(--d3-ink-900);
+  color: var(--d3-ink-0);
   font-size: 12px;
   font-weight: 700;
 
-  &:hover:not(:disabled) { background: #333330; }
-  &:focus-visible { outline: 2px solid #111110; outline-offset: 2px; }
+  &:hover:not(:disabled) { background: var(--d3-ink-800); }
+  &:focus-visible { outline: 2px solid var(--d3-ink-900); outline-offset: 2px; }
   &:disabled { opacity: 0.5; cursor: not-allowed; }
 }
 
@@ -199,7 +199,7 @@
   align-self: flex-start;
   font-family: ui-monospace, 'SF Mono', Consolas, monospace;
   font-size: 10px;
-  color: #9E9E9A;
+  color: var(--d3-ink-500);
   background: none;
   padding: 0;
 }
@@ -210,7 +210,7 @@
   align-items: center;
   gap: 6px 16px;
   padding: 10px 0;
-  border-block: 1px solid #F1F5F9;
+  border-block: 1px solid var(--d3-slate-100);
 
   span {
     display: inline-flex;
@@ -218,10 +218,10 @@
     gap: 5px;
     font-size: 11px;
     font-weight: 500;
-    color: #45556C;
+    color: var(--d3-slate-600);
   }
 
-  i-tabler { color: #6B6B67; }
+  i-tabler { color: var(--d3-ink-600); }
 }
 
 .st-footer {
@@ -240,8 +240,8 @@
     width: 18px;
     height: 18px;
     border-radius: 50%;
-    border: 2px solid #FFFFFF;
-    box-shadow: 0 0 0 1px #E2E8F0;
+    border: 2px solid var(--d3-ink-0);
+    box-shadow: 0 0 0 1px var(--d3-slate-200);
   }
 
   span + span { margin-inline-start: -6px; }
@@ -266,10 +266,10 @@
   padding: 4px 2px;
   font-size: 12px;
   font-weight: 700;
-  color: #111110;
+  color: var(--d3-ink-900);
 
   &:hover:not(:disabled) { text-decoration: underline; }
-  &:focus-visible { outline: 2px solid #111110; outline-offset: 2px; border-radius: 4px; }
+  &:focus-visible { outline: 2px solid var(--d3-ink-900); outline-offset: 2px; border-radius: 4px; }
   &:disabled { opacity: 0.5; cursor: not-allowed; }
 }
 
@@ -283,10 +283,10 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  color: #45556C;
+  color: var(--d3-slate-600);
 
-  &:hover:not(:disabled) { background: #F1F5F9; }
-  &:focus-visible { outline: 2px solid #111110; outline-offset: 1px; }
+  &:hover:not(:disabled) { background: var(--d3-slate-100); }
+  &:focus-visible { outline: 2px solid var(--d3-ink-900); outline-offset: 1px; }
   &:disabled { opacity: 0.5; cursor: not-allowed; }
 }
 
@@ -299,31 +299,31 @@
   font-family: 'Cairo', sans-serif;
   font-size: 13px;
   font-weight: 600;
-  color: #45556C;
+  color: var(--d3-slate-600);
 
-  &.is-danger { color: #FB2C36; }
+  &.is-danger { color: var(--d3-red-500); }
 }
 
 // Same black switch as the forms.
 .st-toggle {
-  --mdc-switch-selected-track-color: #111110;
-  --mdc-switch-selected-hover-track-color: #333330;
-  --mdc-switch-selected-focus-track-color: #111110;
-  --mdc-switch-selected-pressed-track-color: #111110;
-  --mdc-switch-selected-handle-color: #ffffff;
-  --mdc-switch-selected-hover-handle-color: #ffffff;
-  --mdc-switch-selected-focus-handle-color: #ffffff;
-  --mdc-switch-selected-pressed-handle-color: #ffffff;
-  --mdc-switch-selected-icon-color: #111110;
-  --mdc-switch-unselected-track-color: #E2E8F0;
-  --mdc-switch-unselected-hover-track-color: #E2E8F0;
-  --mdc-switch-unselected-focus-track-color: #E2E8F0;
-  --mdc-switch-unselected-pressed-track-color: #E2E8F0;
-  --mdc-switch-unselected-handle-color: #ffffff;
-  --mdc-switch-unselected-hover-handle-color: #ffffff;
-  --mdc-switch-unselected-focus-handle-color: #ffffff;
-  --mdc-switch-unselected-pressed-handle-color: #ffffff;
-  --mdc-switch-unselected-icon-color: #E2E8F0;
+  --mdc-switch-selected-track-color: var(--d3-ink-900);
+  --mdc-switch-selected-hover-track-color: var(--d3-ink-800);
+  --mdc-switch-selected-focus-track-color: var(--d3-ink-900);
+  --mdc-switch-selected-pressed-track-color: var(--d3-ink-900);
+  --mdc-switch-selected-handle-color: var(--d3-ink-0);
+  --mdc-switch-selected-hover-handle-color: var(--d3-ink-0);
+  --mdc-switch-selected-focus-handle-color: var(--d3-ink-0);
+  --mdc-switch-selected-pressed-handle-color: var(--d3-ink-0);
+  --mdc-switch-selected-icon-color: var(--d3-ink-900);
+  --mdc-switch-unselected-track-color: var(--d3-slate-200);
+  --mdc-switch-unselected-hover-track-color: var(--d3-slate-200);
+  --mdc-switch-unselected-focus-track-color: var(--d3-slate-200);
+  --mdc-switch-unselected-pressed-track-color: var(--d3-slate-200);
+  --mdc-switch-unselected-handle-color: var(--d3-ink-0);
+  --mdc-switch-unselected-hover-handle-color: var(--d3-ink-0);
+  --mdc-switch-unselected-focus-handle-color: var(--d3-ink-0);
+  --mdc-switch-unselected-pressed-handle-color: var(--d3-ink-0);
+  --mdc-switch-unselected-icon-color: var(--d3-slate-200);
 }
 
 @media (max-width: 599px) {

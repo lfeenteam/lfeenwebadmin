@@ -1,0 +1,301 @@
+// Animated brand panel shown beside the auth forms (LFEEN admin palette).
+
+$ink: var(--d3-ink-900);
+$muted: var(--d3-ink-600);
+$line: var(--d3-ink-200);
+$surface: var(--d3-ink-50);
+$green: var(--d3-green-600);
+$amber: var(--d3-amber-700);
+$blue: var(--d3-blue-600);
+$ease: cubic-bezier(0.22, 1, 0.36, 1);
+
+
+
+:host {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(14px, 2.6vh, 28px);
+  height: 100%;
+  min-height: 0;
+  padding: clamp(20px, 4vh, 40px);
+  box-sizing: border-box;
+  border-radius: 28px;
+  border: 1px solid var(--d3-ink-100);
+  background: $surface;
+  text-align: center;
+
+  // Dotted grid, fading out from the centre
+  &::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -2;
+    background-image: radial-gradient(color-mix(in srgb, var(--d3-ink-900) 8%, transparent) 1px, transparent 1px);
+    background-size: 24px 24px;
+    mask-image: radial-gradient(ellipse at 50% 42%, #000 25%, transparent 70%);
+  }
+
+  // Soft light behind the illustration
+  &::after {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    width: 640px;
+    height: 640px;
+    left: 50%;
+    top: 42%;
+    margin: -320px 0 0 -320px;
+    border-radius: 50%;
+    background: radial-gradient(circle, var(--d3-ink-0) 0%, color-mix(in srgb, var(--d3-ink-0) 70%, transparent) 35%, transparent 68%);
+    animation: breathe 7s ease-in-out infinite;
+  }
+
+}
+
+// ───────── Illustration + orbits ─────────
+// Sized by the screen height so the panel always fits without a scrollbar.
+.hero {
+  position: relative;
+  flex: 0 1 auto;
+  width: min(520px, 88%, 54vh);
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  animation: rise 1s $ease 0.1s backwards;
+}
+
+.orbit {
+  position: absolute;
+  border-radius: 50%;
+  border: 1px solid $line;
+  animation: spin var(--t) linear infinite;
+
+  &--outer {
+    inset: 4%;
+    --t: 38s;
+  }
+
+  &--inner {
+    inset: 16%;
+    --t: 26s;
+    animation-direction: reverse;
+    border-style: dashed;
+    border-color: var(--d3-ink-300);
+  }
+}
+
+// Icons riding the orbits, counter-rotated so they stay upright
+.sat {
+  position: absolute;
+  width: 46px;
+  height: 46px;
+  margin: -23px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--d3-ink-0);
+  border: 1px solid $line;
+  box-shadow: 0 10px 24px -10px rgba(15, 23, 42, 0.25);
+  color: $ink;
+  animation: spin var(--t) linear infinite reverse;
+
+  .orbit--inner & {
+    animation-direction: normal;
+  }
+
+  i-tabler {
+    width: 20px;
+    height: 20px;
+  }
+
+  &--green { color: $green; }
+  &--blue { color: $blue; }
+  &--amber { color: $amber; }
+
+  &--top { top: 0; left: 50%; }
+  &--right { top: 75%; left: 93.3%; }
+  &--left { top: 75%; left: 6.7%; }
+  &--bottom { top: 100%; left: 50%; }
+}
+
+.pip {
+  position: absolute;
+  top: 50%;
+  width: 10px;
+  height: 10px;
+  margin: -5px;
+  border-radius: 50%;
+  background: $green;
+  box-shadow: 0 0 0 5px rgba(22, 163, 74, 0.14);
+
+  &--start { left: 0; }
+  &--end { left: 100%; }
+
+  &--ink {
+    background: $ink;
+    box-shadow: 0 0 0 5px rgba(17, 17, 16, 0.08);
+  }
+}
+
+.illustration {
+  position: relative;
+  width: 74%;
+  height: auto;
+  mix-blend-mode: multiply;
+  animation: float 6s ease-in-out infinite;
+
+  // Two versions of the drawing: the original (on white paper) and a dark-background one
+  // (login_image1-dark.png: paper made transparent, lines light, greens kept).
+  &.is-dark { display: none; mix-blend-mode: normal; }
+
+  :host-context(.dark-theme) & {
+    &.is-light { display: none; }
+    &.is-dark { display: inline-block; }
+  }
+
+}
+
+.hero-shadow {
+  position: absolute;
+  z-index: -1;
+  bottom: 9%;
+  left: 50%;
+  width: 46%;
+  height: 18px;
+  margin-left: -23%;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--d3-ink-900) 16%, transparent), transparent);
+  animation: shadow 6s ease-in-out infinite;
+}
+
+// ───────── Text ─────────
+.headline {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  max-width: 540px;
+  animation: rise 0.9s $ease 0.25s backwards;
+}
+
+.headline-title {
+  margin: 0;
+  font-size: clamp(22px, min(2.3vw, 3.6vh), 34px);
+  line-height: 1.4;
+  font-weight: 900;
+  color: $ink;
+
+  span {
+    display: block;
+  }
+}
+
+.headline-text {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.8;
+  color: $muted;
+}
+
+.ticker {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  max-width: 100%;
+  height: 42px;
+  padding: 0 16px 0 14px;
+  border-radius: 999px;
+  border: 1px solid $line;
+  background: var(--d3-ink-0);
+  box-shadow: 0 14px 40px rgba(15, 23, 42, 0.05);
+  font-size: 13px;
+  font-weight: 700;
+  color: $ink;
+  animation: rise 0.9s $ease 0.4s backwards;
+}
+
+.live-dot {
+  position: relative;
+  width: 8px;
+  height: 8px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: $green;
+
+  &::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    background: $green;
+    animation: ping 2s cubic-bezier(0, 0, 0.2, 1) infinite;
+  }
+}
+
+.ticker-tag {
+  color: $green;
+  font-weight: 800;
+}
+
+.ticker-sep {
+  width: 1px;
+  height: 16px;
+  background: $line;
+}
+
+.ticker-text {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  animation: tickIn 0.5s $ease;
+}
+
+// Short screens: drop the text that does not fit before anything overflows
+@media (max-height: 700px) {
+  .headline-text {
+    display: none;
+  }
+}
+
+@media (max-height: 580px) {
+  .ticker {
+    display: none;
+  }
+}
+
+// ───────── Keyframes ─────────
+@keyframes rise {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+@keyframes breathe {
+  50% { transform: scale(1.08); opacity: 0.75; }
+}
+@keyframes float {
+  50% { transform: translateY(-12px); }
+}
+@keyframes shadow {
+  50% { transform: scaleX(0.82); opacity: 0.6; }
+}
+@keyframes ping {
+  75%, 100% { transform: scale(2.6); opacity: 0; }
+}
+@keyframes tickIn {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :host *,
+  :host::after {
+    animation: none !important;
+  }
+}

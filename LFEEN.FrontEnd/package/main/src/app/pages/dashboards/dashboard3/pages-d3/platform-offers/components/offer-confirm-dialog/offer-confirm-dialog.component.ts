@@ -3,22 +3,20 @@ import { Component, Inject } from '@angular/core';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { TranslateModule } from '@ngx-translate/core';
 import { TablerIconsModule } from 'angular-tabler-icons';
-import { MaterialModule } from 'src/app/material.module';
 
 export interface OfferConfirmDialogData {
   title: string;
   message: string;
   confirmLabel: string;
   icon: string;
-  tone: 'success' | 'warning' | 'danger';
+  tone: 'success' | 'warning' | 'danger' | 'info';
 }
 
 @Component({
   selector: 'app-offer-confirm-dialog',
   standalone: true,
-  imports: [CommonModule, MaterialModule, TranslateModule, TablerIconsModule],
+  imports: [CommonModule, TranslateModule, TablerIconsModule],
   templateUrl: './offer-confirm-dialog.component.html',
-  styleUrl: './offer-confirm-dialog.component.scss',
 })
 export class OfferConfirmDialogComponent {
   constructor(

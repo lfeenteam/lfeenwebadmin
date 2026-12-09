@@ -10,71 +10,35 @@
   </div>
 } @else {
 
-<section class="detail-section">
-  <h4 class="detail-section-title">{{ 'd3.bookings.detail.financeTab.rentSummaryTitle' | translate }}</h4>
-
-  <div class="finance-cards-grid">
-    @if (finance.additionalFees > 0) {
-      <div class="finance-card">
-        <span class="finance-card-label">{{ 'd3.bookings.detail.financeTab.baseRent' | translate }}</span>
-        <span class="finance-amount">
-          <span class="finance-amount-value">{{ formatAmount(finance.baseRent) }}</span>
-          <span class="finance-amount-currency-icon" [class.is-text-currency]="currencyIconEn"></span>
-        </span>
-        <span class="finance-card-sub">
-          {{ 'd3.bookings.detail.financeTab.nightsBreakdown' | appPlural: finance.nights : { rate: formatAmount(finance.nightlyRate) } }}
-        </span>
-      </div>
-
-      <div class="finance-card">
-        <span class="finance-card-label">{{ 'd3.bookings.detail.financeTab.additionalFees' | translate }}</span>
-        <span class="finance-amount">
-          <span class="finance-amount-value">{{ formatAmount(finance.additionalFees) }}</span>
-          <span class="finance-amount-currency-icon" [class.is-text-currency]="currencyIconEn"></span>
-        </span>
-      </div>
-
-      <div class="finance-card">
-        <span class="finance-card-label">{{ 'd3.bookings.detail.financeTab.totalAmount' | translate }}</span>
-        <span class="finance-amount">
-          <span class="finance-amount-value">{{ formatAmount(finance.totalRent) }}</span>
-          <span class="finance-amount-currency-icon" [class.is-text-currency]="currencyIconEn"></span>
-        </span>
-        <span class="finance-card-sub">
-          {{ 'd3.bookings.detail.financeTab.totalBreakdown' | translate: { rent: formatAmount(finance.baseRent), fees: formatAmount(finance.additionalFees) } }}
-        </span>
-      </div>
+<!-- Total, and how much of it is paid -->
+<section class="fn-hero tw-animate-enter">
+  <span class="fn-hero-label">
+    {{ (hasAdjustments ? 'd3.bookings.detail.financeTab.totalAmount' : 'd3.bookings.detail.financeTab.totalRent') | translate }}
+  </span>
+  <span class="finance-amount fn-hero-amount">
+    <span class="finance-amount-value">{{ formatAmount(finance.totalRent) }}</span>
+    <span class="finance-amount-currency-icon" [class.is-text-currency]="currencyIconEn"></span>
+  </span>
+  <span class="fn-hero-sub" data-testid="finance-hero-breakdown">
+    @if (hasAdjustments) {
+      {{ heroBreakdown }}
     } @else {
-      <div class="finance-card">
-        <span class="finance-card-label">{{ 'd3.bookings.detail.financeTab.totalRent' | translate }}</span>
-        <span class="finance-amount">
-          <span class="finance-amount-value">{{ formatAmount(finance.totalRent) }}</span>
-          <span class="finance-amount-currency-icon" [class.is-text-currency]="currencyIconEn"></span>
-        </span>
-        <span class="finance-card-sub">
-          {{ 'd3.bookings.detail.financeTab.nightsBreakdown' | appPlural: finance.nights : { rate: formatAmount(finance.nightlyRate) } }}
-        </span>
-      </div>
+      {{ 'd3.bookings.detail.financeTab.nightsBreakdown' | appPlural: finance.nights : { rate: formatAmount(finance.nightlyRate) } }}
     }
+  </span>
 
-    <div class="finance-card">
-      <span class="finance-card-label">{{ 'd3.bookings.detail.financeTab.nightlyRate' | translate }}</span>
-      <span class="finance-amount">
-        <span class="finance-amount-value">{{ formatAmount(finance.nightlyRate) }}</span>
-        <span class="finance-amount-currency-icon" [class.is-text-currency]="currencyIconEn"></span>
-      </span>
-    </div>
+  <div class="fn-progress"><span [style.width.%]="paidPercent"></span></div>
 
-    <div class="finance-card">
-      <span class="finance-card-label">{{ 'd3.bookings.detail.financeTab.paidAmount' | translate }}</span>
+  <div class="fn-split">
+    <div>
+      <span class="fn-split-label"><i class="fn-dot fn-dot--paid"></i>{{ 'd3.bookings.detail.financeTab.paidAmount' | translate }}</span>
       <span class="finance-amount finance-amount--green">
         <span class="finance-amount-value">{{ formatAmount(finance.paidAmount) }}</span>
         <span class="finance-amount-currency-icon" [class.is-text-currency]="currencyIconEn"></span>
       </span>
     </div>
-
-    <div class="finance-card">
-      <span class="finance-card-label">{{ 'd3.bookings.detail.financeTab.remainingAmount' | translate }}</span>
+    <div class="tw-text-end">
+      <span class="fn-split-label tw-justify-end"><i class="fn-dot fn-dot--due"></i>{{ 'd3.bookings.detail.financeTab.remainingAmount' | translate }}</span>
       <span class="finance-amount finance-amount--orange">
         <span class="finance-amount-value">{{ formatAmount(finance.remainingAmount) }}</span>
         <span class="finance-amount-currency-icon" [class.is-text-currency]="currencyIconEn"></span>
@@ -83,28 +47,70 @@
   </div>
 </section>
 
-<section class="detail-section">
-  <h4 class="detail-section-title">{{ 'd3.bookings.detail.financeTab.depositTitle' | translate }}</h4>
+<!-- Rent breakdown -->
+<section class="detail-section tw-animate-enter" style="animation-delay: 60ms">
+  <h4 class="detail-section-title">{{ 'd3.bookings.detail.financeTab.rentSummaryTitle' | translate }}</h4>
+  <div class="fn-list">
+    <div class="fn-row">
+      <span class="fn-row-label">{{ 'd3.bookings.detail.financeTab.nightlyRate' | translate }}</span>
+      <span class="finance-amount">
+        <span class="finance-amount-value">{{ formatAmount(finance.nightlyRate) }}</span>
+        <span class="finance-amount-currency-icon" [class.is-text-currency]="currencyIconEn"></span>
+      </span>
+    </div>
+    @if (hasAdjustments) {
+      <div class="fn-row">
+        <span class="fn-row-label">
+          {{ 'd3.bookings.detail.financeTab.baseRent' | translate }}
+          <small>{{ 'd3.bookings.detail.financeTab.nightsBreakdown' | appPlural: finance.nights : { rate: formatAmount(finance.nightlyRate) } }}</small>
+        </span>
+        <span class="finance-amount">
+          <span class="finance-amount-value">{{ formatAmount(finance.baseRent) }}</span>
+          <span class="finance-amount-currency-icon" [class.is-text-currency]="currencyIconEn"></span>
+        </span>
+      </div>
+    }
+    @if (finance.reduction > 0) {
+      <div class="fn-row" data-testid="finance-reduction-row">
+        <span class="fn-row-label">{{ reductionLabelKey | translate }}</span>
+        <span class="finance-amount finance-amount--green">
+          <span class="finance-amount-value">−{{ formatAmount(finance.reduction) }}</span>
+          <span class="finance-amount-currency-icon" [class.is-text-currency]="currencyIconEn"></span>
+        </span>
+      </div>
+    }
+    @if (finance.additionalFees > 0) {
+      <div class="fn-row">
+        <span class="fn-row-label">{{ 'd3.bookings.detail.financeTab.additionalFees' | translate }}</span>
+        <span class="finance-amount">
+          <span class="finance-amount-value">{{ formatAmount(finance.additionalFees) }}</span>
+          <span class="finance-amount-currency-icon" [class.is-text-currency]="currencyIconEn"></span>
+        </span>
+      </div>
+    }
+  </div>
+</section>
 
-  <div class="finance-cards-grid finance-cards-grid--triple">
-    <div class="finance-card">
-      <span class="finance-card-label">{{ 'd3.bookings.detail.financeTab.depositTotal' | translate }}</span>
+<!-- Deposit -->
+<section class="detail-section tw-animate-enter" style="animation-delay: 120ms">
+  <h4 class="detail-section-title">{{ 'd3.bookings.detail.financeTab.depositTitle' | translate }}</h4>
+  <div class="fn-list">
+    <div class="fn-row">
+      <span class="fn-row-label">{{ 'd3.bookings.detail.financeTab.depositTotal' | translate }}</span>
       <span class="finance-amount">
         <span class="finance-amount-value">{{ formatAmount(finance.deposit.total) }}</span>
         <span class="finance-amount-currency-icon" [class.is-text-currency]="currencyIconEn"></span>
       </span>
     </div>
-
-    <div class="finance-card">
-      <span class="finance-card-label">{{ 'd3.bookings.detail.financeTab.depositPaid' | translate }}</span>
+    <div class="fn-row">
+      <span class="fn-row-label">{{ 'd3.bookings.detail.financeTab.depositPaid' | translate }}</span>
       <span class="finance-amount finance-amount--green">
         <span class="finance-amount-value">{{ formatAmount(finance.deposit.paid) }}</span>
         <span class="finance-amount-currency-icon" [class.is-text-currency]="currencyIconEn"></span>
       </span>
     </div>
-
-    <div class="finance-card">
-      <span class="finance-card-label">{{ 'd3.bookings.detail.financeTab.depositRemaining' | translate }}</span>
+    <div class="fn-row">
+      <span class="fn-row-label">{{ 'd3.bookings.detail.financeTab.depositRemaining' | translate }}</span>
       <span class="finance-amount finance-amount--green">
         <span class="finance-amount-value">{{ formatAmount(finance.deposit.remaining) }}</span>
         <span class="finance-amount-currency-icon" [class.is-text-currency]="currencyIconEn"></span>

@@ -1,0 +1,152 @@
+<div class="sl2" [dir]="dir">
+  @if (!embedded) {
+    <header class="sl2-top">
+      <span class="sl2-badge"><i-tabler name="gavel" class="icon-22"></i-tabler></span>
+      <div class="sl2-top-text">
+        <h2>{{ (isMerchant ? 'd3.sanctions.log.merchantTitle' : 'd3.sanctions.log.clientTitle') | translate }}</h2>
+        <p>{{ (isMerchant ? 'd3.sanctions.log.merchantIntro' : 'd3.sanctions.log.clientIntro') | translate }}</p>
+      </div>
+    </header>
+  }
+
+  <!-- Filters -->
+  <div class="sl2-tools">
+    <label class="sl2-search">
+      <i-tabler name="search" class="icon-16"></i-tabler>
+      <input type="search" [value]="search" [attr.maxlength]="searchMax" (input)="onSearch($any($event.target).value)"
+        [placeholder]="(isMerchant ? 'd3.sanctions.log.searchMerchant' : 'd3.sanctions.log.searchClient') | translate"
+        [attr.aria-label]="(isMerchant ? 'd3.sanctions.log.searchMerchant' : 'd3.sanctions.log.searchClient') | translate" />
+    </label>
+    <div class="sl2-select">
+      <span>{{ 'd3.sanctions.log.statusFilter' | translate }}</span>
+      <app-sanction-select [options]="statusOptions" [value]="status" [highlightWhenSet]="true"
+        ariaLabel="d3.sanctions.log.statusFilter" (valueChange)="status = $event; onFilterChange()"></app-sanction-select>
+    </div>
+    <div class="sl2-select">
+      <span>{{ 'd3.sanctions.log.levelFilter' | translate }}</span>
+      <app-sanction-select [options]="levelOptions" [value]="level" [highlightWhenSet]="true"
+        ariaLabel="d3.sanctions.log.levelFilter" (valueChange)="level = $event; onFilterChange()"></app-sanction-select>
+    </div>
+    <button type="button" class="sl2-ico" [disabled]="loading" (click)="load()"
+      [matTooltip]="'d3.sanctions.panel.refresh' | translate" [attr.aria-label]="'d3.sanctions.panel.refresh' | translate">
+      <i-tabler name="refresh" class="icon-16"></i-tabler>
+    </button>
+  </div>
+
+  @if (targetId) {
+    <div class="sl2-chip" role="status">
+      <i-tabler name="filter" class="icon-14"></i-tabler>
+      <span>{{ (isMerchant ? 'd3.sanctions.log.oneMerchant' : 'd3.sanctions.log.oneClient') | translate }}</span>
+      <button type="button" (click)="clearTarget()" [attr.aria-label]="'d3.sanctions.log.clearFilter' | translate">
+        <i-tabler name="x" class="icon-14"></i-tabler>
+      </button>
+    </div>
+  }
+
+  @if (loading && !rows.length) {
+    <app-dashboard-loading variant="table" [rows]="6"></app-dashboard-loading>
+  } @else {
+    <section class="sl2-card" [class.is-refreshing]="loading">
+      <div class="sl2-scroll">
+        <table class="sl2-table">
+          <thead>
+            <tr>
+              <th>{{ (isMerchant ? 'd3.sanctions.log.colMerchant' : 'd3.sanctions.log.colClient') | translate }}</th>
+              <th>{{ 'd3.sanctions.log.colLevel' | translate }}</th>
+              <th>{{ 'd3.sanctions.log.colStatus' | translate }}</th>
+              <th>{{ 'd3.sanctions.log.colReason' | translate }}</th>
+              <th>{{ 'd3.sanctions.log.colPeriod' | translate }}</th>
+              <th>{{ 'd3.sanctions.log.colBookings' | translate }}</th>
+              <th>{{ 'd3.sanctions.log.colBy' | translate }}</th>
+              <th>{{ 'd3.sanctions.log.colLift' | translate }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (s of rows; track s.id) {
+              <tr>
+                <td>
+                  <span class="sl2-mlabel">{{ (isMerchant ? 'd3.sanctions.log.colMerchant' : 'd3.sanctions.log.colClient') | translate }}</span>
+                  <button type="button" class="sl2-who" (click)="open(s)">
+                    <b dir="auto">{{ s.targetName || '—' }}</b>
+                    @if (s.targetReferenceCode) { <small dir="ltr">{{ s.targetReferenceCode }}</small> }
+                  </button>
+                </td>
+                <td>
+                  <span class="sl2-mlabel">{{ 'd3.sanctions.log.colLevel' | translate }}</span>
+                  <span class="sl2-pill" [ngClass]="'is-' + levelTone(s.level)">{{ levelKey(s.level) | translate }}</span>
+                </td>
+                <td>
+                  <span class="sl2-mlabel">{{ 'd3.sanctions.log.colStatus' | translate }}</span>
+                  <span class="sl2-status" [ngClass]="'st-' + statusTone(s.status)">{{ statusKey(s.status) | translate }}</span>
+                </td>
+                <td class="sl2-reason-cell">
+                  <span class="sl2-mlabel">{{ 'd3.sanctions.log.colReason' | translate }}</span>
+                  <span class="sl2-reason" dir="auto" [matTooltip]="s.reason" matTooltipClass="sl2-tooltip">{{ s.reason }}</span>
+                </td>
+                <td>
+                  <span class="sl2-mlabel">{{ 'd3.sanctions.log.colPeriod' | translate }}</span>
+                  <span class="sl2-small">{{ date(s.startsAtUtc) }}</span>
+                  @if (s.endsAtUtc) { <small class="sl2-sub">{{ 'd3.sanctions.log.until' | translate: { date: date(s.endsAtUtc) } }}</small> }
+                </td>
+                <td>
+                  <span class="sl2-mlabel">{{ 'd3.sanctions.log.colBookings' | translate }}</span>
+                  <span class="sl2-small">{{ bookingsText(s) }}</span>
+                </td>
+                <td>
+                  <span class="sl2-mlabel">{{ 'd3.sanctions.log.colBy' | translate }}</span>
+                  <span class="sl2-small">{{ s.createdByAdminName || '—' }}</span>
+                  <small class="sl2-sub">{{ date(s.createdAtUtc) }}</small>
+                </td>
+                <td>
+                  <span class="sl2-mlabel">{{ 'd3.sanctions.log.colLift' | translate }}</span>
+                  <span class="sl2-small">{{ liftText(s) }}</span>
+                </td>
+              </tr>
+            } @empty {
+              <tr class="sl2-empty-row">
+                <td colspan="8">
+                  @if (loadError) {
+                    <app-dashboard-empty variant="error"
+                      [titleKey]="loadError === 'forbidden' ? 'd3.state.forbidden' : 'd3.state.loadError'"
+                      [descKey]="loadError === 'forbidden' ? 'd3.state.forbiddenDesc' : 'd3.state.loadErrorDesc'"
+                      actionKey="d3.state.retry" actionIcon="refresh" (action)="load()">
+                    </app-dashboard-empty>
+                  } @else if (hasFilters) {
+                    <app-dashboard-empty variant="search" titleKey="d3.sanctions.log.noResults" descKey="d3.sanctions.log.noResultsDesc"
+                      actionKey="d3.sanctions.log.resetFilters" actionIcon="x" (action)="resetFilters()"></app-dashboard-empty>
+                  } @else {
+                    <app-dashboard-empty icon="gavel" titleKey="d3.sanctions.log.empty" descKey="d3.sanctions.log.emptyDesc"></app-dashboard-empty>
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+
+      @if (totalPages > 1) {
+        <div class="sl2-foot">
+          <span>{{ 'd3.sanctions.log.total' | appPlural: totalCount }}</span>
+          <div class="sl2-pager">
+            <button type="button" [attr.aria-label]="'common.pagination.previousPage' | translate"
+              [disabled]="currentPage === 1 || loading" (click)="changePage(currentPage - 1)">
+              <i-tabler [name]="dir === 'rtl' ? 'chevron-right' : 'chevron-left'" class="icon-16"></i-tabler>
+            </button>
+            @for (item of visiblePages; track $index) {
+              @if (item === '...') {
+                <span class="sl2-gap">…</span>
+              } @else {
+                <button type="button" [class.active]="currentPage === item" [attr.aria-current]="currentPage === item ? 'page' : null"
+                  [disabled]="loading" (click)="changePage($any(item))">{{ item }}</button>
+              }
+            }
+            <button type="button" [attr.aria-label]="'common.pagination.nextPage' | translate"
+              [disabled]="currentPage === totalPages || loading" (click)="changePage(currentPage + 1)">
+              <i-tabler [name]="dir === 'rtl' ? 'chevron-left' : 'chevron-right'" class="icon-16"></i-tabler>
+            </button>
+          </div>
+        </div>
+      }
+    </section>
+  }
+</div>

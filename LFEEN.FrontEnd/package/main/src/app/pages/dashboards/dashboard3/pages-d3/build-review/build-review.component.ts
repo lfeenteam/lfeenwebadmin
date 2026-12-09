@@ -23,6 +23,7 @@ import { BanListingButtonComponent } from 'src/app/components/dashboard3/ban-lis
 import { ReviewEmptyStateComponent } from 'src/app/components/dashboard3/review-empty-state/review-empty-state.component';
 import { HttpErrorResponse } from '@angular/common/http';
 import { PermissionService } from '../../services/permission.service';
+import { CopyService } from '../../services/copy.service';
 
 type SectionView = 'list' | 'basicInfo' | 'images' | 'location' | 'terms' | 'license' | 'final';
 
@@ -34,6 +35,7 @@ type SectionView = 'list' | 'basicInfo' | 'images' | 'location' | 'terms' | 'lic
   styleUrl: './build-review.component.scss'
 })
 export class BuildReviewComponent implements OnInit, OnDestroy {
+  private readonly copier = inject(CopyService);
   private destroyRef = inject(DestroyRef);
   private pageBackOverride = inject(PageBackOverrideService);
   private pageTitleOverride = inject(PageTitleOverrideService);
@@ -220,6 +222,7 @@ export class BuildReviewComponent implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    clearTimeout(this.idCopiedTimer);
     this.pageBackOverride.clear(this.backHandler);
     this.pageTitleOverride.clear();
     this.pageBreadcrumbTrail.clear();
@@ -500,6 +503,71 @@ export class BuildReviewComponent implements OnInit, OnDestroy {
     return this.isLoaded && this.canFinalApprove;
   }
 
+  // ── Layout helpers ─────────────────────────────────────────────────────
+
+  /** Pill colours for a status modifier (same palette as the other admin pages). */
+  pillClass(mod: string): string {
+    switch (mod) {
+      case 'approved': return 'tw-border-green-200 tw-bg-green-50 tw-text-green-600';
+      case 'rejected': return 'tw-border-red-200 tw-bg-red-50 tw-text-red-600';
+      case 'pending':  return 'tw-border-amber-200 tw-bg-amber-50 tw-text-amber-700';
+      default:         return 'tw-border-site-line tw-bg-site-soft tw-text-site-sub';
+    }
+  }
+
+  /** First section still waiting for a decision (marked "next"). */
+  get nextSectionIndex(): number | null {
+    return this.visibleReviewSections.find(s => s.status === 'pending')?.index ?? null;
+  }
+
+  readonly ringLength = 2 * Math.PI * 23;
+
+  get ringOffset(): number {
+    const total = this.visibleReviewSections.length || 1;
+    return this.ringLength * (1 - this.completedCount / total);
+  }
+
+  get ringColor(): string {
+    if (this.visibleReviewSections.some(s => s.status === 'rejected')) return 'var(--d3-red-600)';
+    return this.allSectionsComplete ? 'var(--d3-green-600)' : 'var(--d3-ink-900)';
+  }
+
+  idCopied = false;
+  private idCopiedTimer?: ReturnType<typeof setTimeout>;
+
+  copyId(): void {
+    if (!this.copier.copy(this.building.id)) return;
+    this.idCopied = true;
+    clearTimeout(this.idCopiedTimer);
+    this.idCopiedTimer = setTimeout(() => this.idCopied = false, 1500);
+  }
+
+  // ── Section bar / stepper ──────────────────────────────────────────────
+  private readonly viewIndex: Partial<Record<SectionView, number>> =
+    { basicInfo: 0, images: 1, location: 2, terms: 3, license: 4 };
+
+  /** The section being reviewed right now; null on the overview and the final view. */
+  get currentSection() {
+    const idx = this.viewIndex[this.currentView];
+    return idx === undefined ? null : this.reviewSections[idx];
+  }
+
+  /** 1-based position among the sections that apply to this building. */
+  get currentPosition(): number {
+    const cur = this.currentSection;
+    return cur ? this.visibleReviewSections.findIndex(s => s.index === cur.index) + 1 : 0;
+  }
+
+  get nextSection() {
+    const pos = this.currentPosition;
+    return pos > 0 ? this.visibleReviewSections[pos] ?? null : null;
+  }
+
+  openNextSection(): void {
+    const next = this.nextSection;
+    if (next) this.openSection(next.index);
+  }
+
   openSection(index: number): void {
     const views: SectionView[] =
       ['basicInfo', 'images', 'location', 'terms', 'license'];
@@ -606,10 +674,13 @@ export class BuildReviewComponent implements OnInit, OnDestroy {
           ACCOUNT_NOT_APPROVED: 'd3.buildReview.finalDecision.errors.accountNotApproved',
           SECTIONS_NOT_ALL_APPROVED: 'd3.buildReview.finalDecision.errors.sectionsNotApproved',
           ALREADY_REJECTED: 'd3.buildReview.finalDecision.errors.alreadyRejected',
-          LISTING_BANNED: 'd3.listingBan.errors.listingBanned'
+          LISTING_BANNED: 'd3.listingBan.errors.listingBanned',
+          // BUG-1288: a final decision no longer lifts a ban — the admin has to unban first.
+          IsBanned: 'd3.listingBan.errors.propertyBannedFinalDecision'
         };
-        // Banned elsewhere while this page was open: reload so the page locks itself.
-        if (errorCode === 'LISTING_BANNED') this.loadProperty();
+        // Banned elsewhere while this page was open: reload so the page locks itself
+        // and shows the Unban action.
+        if (errorCode === 'LISTING_BANNED' || errorCode === 'IsBanned') this.loadProperty();
         this.toastr.error(this.translate.instant(keyByCode[errorCode] ?? 'd3.toast.errorOp'));
       }
     });

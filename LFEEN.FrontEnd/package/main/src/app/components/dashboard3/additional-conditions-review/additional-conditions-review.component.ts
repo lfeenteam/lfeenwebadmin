@@ -1,4 +1,5 @@
 import { Component, EventEmitter, Input, Output, inject } from '@angular/core';
+import { animate, style, transition, trigger } from '@angular/animations';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
@@ -29,12 +30,65 @@ const REVIEW_PERMISSION: Record<AdditionalConditionScope, string> = {
   unit:     'units.review'
 };
 
+/** One piece of a word diff between the approved text and the host's edit. */
+export interface ConditionDiffPart {
+  text: string;
+  kind: 'same' | 'ins' | 'del';
+}
+
+/** Conditions of one owner (account / property / unit) in the grouped layout. */
+export interface ConditionGroup {
+  key: string;
+  name: string;
+  first: AdminAdditionalCondition;
+  items: AdminAdditionalCondition[];
+  pending: number;
+}
+
+// Word-level diff (LCS over words and the spaces between them).
+function diffWords(before: string, after: string): ConditionDiffPart[] {
+  const a = before.split(/(\s+)/).filter(Boolean);
+  const b = after.split(/(\s+)/).filter(Boolean);
+  const n = a.length, m = b.length;
+  const lcs = Array.from({ length: n + 1 }, () => new Array<number>(m + 1).fill(0));
+  for (let i = n - 1; i >= 0; i--) {
+    for (let j = m - 1; j >= 0; j--) {
+      lcs[i][j] = a[i] === b[j] ? lcs[i + 1][j + 1] + 1 : Math.max(lcs[i + 1][j], lcs[i][j + 1]);
+    }
+  }
+  const parts: ConditionDiffPart[] = [];
+  const push = (text: string, kind: ConditionDiffPart['kind']) => {
+    // Spaces join the run around them so a changed phrase reads as one mark.
+    const k = text.trim() ? kind : (parts[parts.length - 1]?.kind ?? 'same');
+    const last = parts[parts.length - 1];
+    if (last && last.kind === k) last.text += text; else parts.push({ text, kind: k });
+  };
+  let i = 0, j = 0;
+  while (i < n && j < m) {
+    if (a[i] === b[j]) { push(a[i], 'same'); i++; j++; }
+    else if (lcs[i + 1][j] >= lcs[i][j + 1]) { push(a[i], 'del'); i++; }
+    else { push(b[j], 'ins'); j++; }
+  }
+  while (i < n) push(a[i++], 'del');
+  while (j < m) push(b[j++], 'ins');
+  return parts;
+}
+
 @Component({
   selector: 'app-additional-conditions-review',
   standalone: true,
   imports: [CommonModule, FormsModule, TranslateModule, TablerIconsModule, AppDatePipe],
   templateUrl: './additional-conditions-review.component.html',
-  styleUrl: './additional-conditions-review.component.scss'
+  styleUrls: ['./additional-conditions-review.component.scss', './additional-conditions-grouped.scss'],
+  animations: [
+    // Grouped layout: a decided row folds away instead of vanishing.
+    trigger('acLeave', [
+      transition(':leave', [
+        style({ height: '*', opacity: 1, overflow: 'hidden' }),
+        animate('320ms cubic-bezier(0.22, 1, 0.36, 1)', style({ height: 0, opacity: 0, paddingTop: 0, paddingBottom: 0, transform: 'translateX(-16px)' }))
+      ])
+    ])
+  ]
 })
 export class AdditionalConditionsReviewComponent {
   @Input({ required: true }) scope!: AdditionalConditionScope;
@@ -45,6 +99,8 @@ export class AdditionalConditionsReviewComponent {
   @Input() readOnly = false;
   @Input() showHeader = true;
   @Input() showTarget = false;
+  /** 'grouped' (pending list page): rows grouped by owner, both languages, word diff for edits. */
+  @Input() layout: 'list' | 'grouped' = 'list';
 
   @Output() conditionsChange = new EventEmitter<AdminAdditionalCondition[]>();
   @Output() decided = new EventEmitter<AdminAdditionalCondition>();
@@ -143,6 +199,81 @@ export class AdditionalConditionsReviewComponent {
   targetName(c: AdminAdditionalCondition): string {
     return [c.accountName, c.propertyName, c.unitName].filter(Boolean).join(' · ') || '—';
   }
+
+  // ── Grouped layout helpers (display only; decisions reuse approve/reject/submit) ──
+
+  /** Rows grouped by the owner whose endpoint decides them, in list order. */
+  get groups(): ConditionGroup[] {
+    const map = new Map<string, ConditionGroup>();
+    for (const c of this.conditions) {
+      const key = String(this.resolveTarget(c) ?? `row-${c.id}`);
+      let g = map.get(key);
+      if (!g) {
+        g = { key, name: this.targetName(c), first: c, items: [], pending: 0 };
+        map.set(key, g);
+      }
+      g.items.push(c);
+      if (this.isPending(c)) g.pending++;
+    }
+    return [...map.values()];
+  }
+
+  initials(name: string): string {
+    return name.replace(/[^\p{L}\s]/gu, '').trim().split(/\s+/).slice(0, 2).map(w => w[0] ?? '').join('');
+  }
+
+  /** The text in the other language, shown under the main one (null when missing or identical). */
+  otherTitle(c: AdminAdditionalCondition): string | null {
+    const other = this.isAr ? c.titleEn : c.titleAr;
+    return other && other !== this.title(c) ? other : null;
+  }
+
+  otherDescription(c: AdminAdditionalCondition): string | null {
+    const other = this.isAr ? c.descriptionEn : c.descriptionAr;
+    return other && other !== this.description(c) ? other : null;
+  }
+
+  /** True when the host wrote only one language. */
+  missingOtherLanguage(c: AdminAdditionalCondition): boolean {
+    return !!(c.titleAr || c.titleEn) && !(c.titleAr && c.titleEn);
+  }
+
+  get otherLangTag(): string {
+    return this.isAr ? 'EN' : 'ع';
+  }
+
+  get otherDir(): 'rtl' | 'ltr' {
+    return this.isAr ? 'ltr' : 'rtl';
+  }
+
+  private diffCache = new Map<string, ConditionDiffPart[]>();
+
+  /** Edit vs the approved text guests see now, word by word. */
+  diff(c: AdminAdditionalCondition, field: 'title' | 'description'): ConditionDiffPart[] {
+    const key = `${c.id}|${c.updatedAt}|${field}|${this.isAr}`;
+    let parts = this.diffCache.get(key);
+    if (!parts) {
+      const before = (field === 'title' ? this.title(c, true) : this.description(c, true)) ?? '';
+      const after = (field === 'title' ? this.title(c) : this.description(c)) ?? '';
+      parts = diffWords(before, after);
+      this.diffCache.set(key, parts);
+    }
+    return parts;
+  }
+
+  canApproveGroup(g: ConditionGroup): boolean {
+    return this.canDecide && g.pending > 1;
+  }
+
+  approveGroup(g: ConditionGroup): void {
+    if (!this.canApproveGroup(g) || this.isBulkSubmitting) return;
+    const pending = g.items.filter(c => this.isPending(c));
+    const items = pending.map<AdditionalConditionDecisionItem>(c => ({ id: c.id, decision: 'Approved', updatedAt: c.updatedAt }));
+    this.confirm('approveAll', () => this.submit(items, this.resolveTarget(pending[0]), 'approveAllSuccess', true));
+  }
+
+  /** Row fold-away runs only right after a decision, not when the whole list is replaced. */
+  animateLeave = false;
 
   startReject(c: AdminAdditionalCondition): void {
     if (!this.canReject(c)) return;
@@ -263,6 +394,8 @@ export class AdditionalConditionsReviewComponent {
       };
     });
     this.conditions = next;
+    this.animateLeave = true;
+    setTimeout(() => (this.animateLeave = false), 600);
     this.conditionsChange.emit(next);
     next.filter(c => decidedIds.has(c.id)).forEach(c => this.decided.emit(c));
   }

@@ -6,6 +6,7 @@ import { TablerIconsModule } from 'angular-tabler-icons';
 import { SubscriptionBillingModel, SubscriptionBillingStyle } from '../interfaces/subscription.model';
 import { BillingFormValue, billingFieldsError } from '../interfaces/billing-fields.util';
 import { appLocale } from 'src/app/utils/locale-format.util';
+import { translatePlural } from 'src/app/pipes/app-plural.pipe';
 
 /**
  * A service's billing setup as the catalog stores it: the type (Paid / Free / BuiltIn, only
@@ -18,7 +19,7 @@ import { appLocale } from 'src/app/utils/locale-format.util';
   standalone: true,
   imports: [CommonModule, FormsModule, TranslateModule, TablerIconsModule],
   templateUrl: './billing-fields.component.html',
-  styleUrl: './billing-fields.component.scss',
+  styleUrls: ['./billing-fields.component.scss', './billing-fields-layout.scss'],
 })
 export class BillingFieldsComponent {
   private translate = inject(TranslateService);
@@ -80,7 +81,7 @@ export class BillingFieldsComponent {
 
     const trialCount = v.billingStyle === 'Package' ? v.trialDurationDays : v.trialTransactionCount;
     parts.push(v.hasTrial && trialCount && trialCount > 0
-      ? t(v.billingStyle === 'Package' ? 'trialDays' : 'trialCount', { count: fmt(trialCount) })
+      ? translatePlural(this.translate, `d3.billingFields.summary.${v.billingStyle === 'Package' ? 'trialDays' : 'trialCount'}`, trialCount)
       : t('noTrial'));
 
     return parts.join(' · ');

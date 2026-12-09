@@ -1,19 +1,47 @@
-<div class="delete-confirm-container text-center p-32">
-  <div class="icon-wrapper m-b-24 bg-light-danger text-danger">
-    <i-tabler name="trash" class="icon-32"></i-tabler>
-  </div>
-  
-  <h2 class="f-s-24 f-w-900 m-b-12">{{ data.title | translate }}</h2>
-  <p class="text-muted f-s-16 m-b-32 line-height-24">
-    {{ data.message | translate }}
-  </p>
+<section class="d3c d3c--{{ tone }}" role="alertdialog" aria-labelledby="d3c-title" aria-describedby="d3c-message">
+  <div class="d3c__body">
+    <div class="d3c__head">
+      <span class="d3c__icon"><i-tabler [name]="icon"></i-tabler></span>
+      <button type="button" class="d3c__close" (click)="dialogRef.close(false)" [attr.aria-label]="'common.close' | translate">
+        <i-tabler name="x"></i-tabler>
+      </button>
+    </div>
 
-  <div class="d-flex align-items-center justify-content-center gap-16">
-    <button mat-button class="cancel-btn p-x-24" (click)="dialogRef.close(false)">
+    <div class="d3c__text">
+      <h2 class="d3c__title" id="d3c-title">{{ data.title | translate }}</h2>
+      <p class="d3c__message" id="d3c-message">{{ data.message | translate }}</p>
+    </div>
+
+    @if (data.details; as d) {
+      <div class="d3c__details">
+        <span class="d3c__details-icon"><i-tabler [name]="d.icon || 'file-text'"></i-tabler></span>
+        <span class="d3c__details-text">
+          <span class="d3c__details-name">{{ d.name | translate }}</span>
+          @if (d.meta) {
+            <span class="d3c__details-meta">{{ d.meta | translate }}</span>
+          }
+        </span>
+      </div>
+    }
+
+    @if (data.typeToConfirm) {
+      <div class="d3c__field">
+        <label for="d3c-type">{{ 'common.typeToConfirm' | translate: { word: data.typeToConfirm } }}</label>
+        <input id="d3c-type" type="text" autocomplete="off" [placeholder]="data.typeToConfirm"
+               [(ngModel)]="typed" (keydown.enter)="confirm()" />
+      </div>
+    }
+  </div>
+
+  <div class="d3c__footer">
+    <button type="button" class="d3c__btn d3c__btn--primary" [disabled]="typedMismatch" (click)="confirm()">
+      @if (tone === 'danger') {
+        <i-tabler name="trash"></i-tabler>
+      }
+      {{ confirmLabel | translate }}
+    </button>
+    <button type="button" class="d3c__btn d3c__btn--ghost" cdkFocusInitial (click)="dialogRef.close(false)">
       {{ 'common.cancel' | translate }}
     </button>
-    <button mat-flat-button color="warn" class="confirm-btn p-x-24 shadow-none" (click)="dialogRef.close(true)">
-      {{ 'common.confirm' | translate }}
-    </button>
   </div>
-</div>
+</section>

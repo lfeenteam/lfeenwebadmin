@@ -17,6 +17,7 @@ import { DashboardLoadingComponent } from 'src/app/components/dashboard3/dashboa
 import { UnitLoadStateComponent } from 'src/app/components/dashboard3/unit-load-state/unit-load-state.component';
 import { classifyLoadError, LoadFailure } from '../../../../../utils/api-error.util';
 import { AppPluralPipe } from 'src/app/pipes/app-plural.pipe';
+import { UnitReviewStepperComponent } from '../unit-review-stepper/unit-review-stepper.component';
 
 type AccessPhotoDecision = 'pending' | 'approved' | 'rejected';
 
@@ -54,9 +55,9 @@ const CATEGORY_MAP: Record<string, { titleKey: string; tagKey: string }> = {
 @Component({
   selector: 'app-unit-access-review',
   standalone: true,
-  imports: [CommonModule, FormsModule, TablerIconsModule, TranslateModule, MaterialModule, ReviewEmptyStateComponent, DashboardLoadingComponent, UnitLoadStateComponent, AppPluralPipe],
+  imports: [CommonModule, FormsModule, TablerIconsModule, TranslateModule, MaterialModule, ReviewEmptyStateComponent, DashboardLoadingComponent, UnitLoadStateComponent, AppPluralPipe, UnitReviewStepperComponent],
   templateUrl: './unit-access-review.component.html',
-  styleUrl: './unit-access-review.component.scss'
+  styleUrls: ['./unit-access-review.component.scss', '../../unit-section-shell.scss', '../../unit-sections-layout.scss']
 })
 export class UnitAccessReviewComponent implements OnInit, OnDestroy {
   private readonly destroyRef = inject(DestroyRef);
@@ -121,6 +122,14 @@ export class UnitAccessReviewComponent implements OnInit, OnDestroy {
 
   get pendingCount(): number {
     return this.accessPhotos.filter(p => p.decision === 'pending').length;
+  }
+
+  get reviewedCount(): number {
+    return this.accessPhotos.length - this.pendingCount;
+  }
+
+  get rejectedCount(): number {
+    return this.accessPhotos.filter(p => p.decision === 'rejected').length;
   }
 
   ngOnInit(): void {

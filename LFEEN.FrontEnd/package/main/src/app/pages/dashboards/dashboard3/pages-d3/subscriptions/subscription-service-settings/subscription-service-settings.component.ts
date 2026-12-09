@@ -1,4 +1,4 @@
-import { Component, DestroyRef, HostListener, OnInit, inject } from '@angular/core';
+import { Component, DestroyRef, HostListener, NgZone, OnInit, afterNextRender, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -24,6 +24,7 @@ import { IntegrationFieldDialogComponent, IntegrationFieldDialogData } from '../
 import { ServiceFormDialogComponent, ServiceFormDialogData } from '../service-form-dialog/service-form-dialog.component';
 import { BillingFieldsComponent } from '../billing-fields/billing-fields.component';
 import { DashboardLoadingComponent } from 'src/app/components/dashboard3/dashboard-loading/dashboard-loading.component';
+import { DashboardEmptyComponent } from 'src/app/components/dashboard3/dashboard-empty/dashboard-empty.component';
 import { formatLocalizedNumber, getVisiblePages } from 'src/app/utils/pagination.util';
 import { formatApiDateLocal } from 'src/app/utils/date-format.util';
 import { SubscriptionsService } from '../../../services/subscriptions.service';
@@ -38,6 +39,7 @@ import { MatDialog } from '@angular/material/dialog';
 import { OfferConfirmDialogComponent, OfferConfirmDialogData } from '../../platform-offers/components/offer-confirm-dialog/offer-confirm-dialog.component';
 import { appLocale } from 'src/app/utils/locale-format.util';
 import { HasUnsavedChanges } from 'src/app/guards/unsaved-changes.guard';
+import { confirmLeaveUnsaved } from 'src/app/utils/confirm-leave-unsaved.util';
 import { AppPluralPipe } from 'src/app/pipes/app-plural.pipe';
 
 // The catalog only has two flags, so only three states exist:
@@ -64,9 +66,9 @@ const SUBSCRIBERS_PAGE_SIZE = 10;
 @Component({
   selector: 'app-subscription-service-settings',
   standalone: true,
-  imports: [CommonModule, FormsModule, MaterialModule, TablerIconsModule, TranslateModule, BillingFieldsComponent, DashboardLoadingComponent, AppPluralPipe],
+  imports: [CommonModule, FormsModule, MaterialModule, TablerIconsModule, TranslateModule, BillingFieldsComponent, DashboardLoadingComponent, DashboardEmptyComponent, AppPluralPipe],
   templateUrl: './subscription-service-settings.component.html',
-  styleUrl: './subscription-service-settings.component.scss'
+  styleUrls: ['./subscription-service-settings.component.scss', './subscription-service-settings-layout.scss']
 })
 export class SubscriptionServiceSettingsComponent implements OnInit, HasUnsavedChanges {
   private readonly destroyRef = inject(DestroyRef);
@@ -82,6 +84,12 @@ export class SubscriptionServiceSettingsComponent implements OnInit, HasUnsavedC
   serviceId = '';
   serviceIcon = 'settings';
   loading = true;
+  /**
+   * The catalog / pricing request failed and there's no loaded service to show. Kept apart from
+   * "not found" so a 5xx or network error isn't reported as a wrong key (BUG-3352).
+   */
+  loadError = false;
+  loadForbidden = false;
   saving = false;
 
   catalogItem: SubscriptionCatalogItem | null = null;
@@ -125,7 +133,11 @@ export class SubscriptionServiceSettingsComponent implements OnInit, HasUnsavedC
     this.dialog.closeAll();
 
     this.serviceId = id;
+    this.leavingAfterSave = false;
     this.serviceIcon = serviceVisual(id).icon;
+    this.heroLogoBroken = false;
+    this.loadError = false;
+    this.loadForbidden = false;
     this.catalogItem = null;
     this.servicePricing = [];
     this.serviceOptions = [];
@@ -157,8 +169,10 @@ export class SubscriptionServiceSettingsComponent implements OnInit, HasUnsavedC
     }
   }
 
-  private load(): void {
+  load(): void {
     this.loading = true;
+    this.loadError = false;
+    this.loadForbidden = false;
     this.serviceRequests.add(forkJoin({
       catalog: this.subscriptionsService.getCatalog(),
       pricing: this.subscriptionsService.getPricing(),
@@ -182,7 +196,14 @@ export class SubscriptionServiceSettingsComponent implements OnInit, HasUnsavedC
       },
       error: err => {
         this.loading = false;
-        this.toastr.error(resolveSubscriptionError(err, this.translate));
+        // A reload after editing the details keeps the service already on screen and only
+        // says it failed; with nothing loaded yet, the page shows the error state and a retry.
+        if (this.catalogItem) {
+          this.toastr.error(resolveSubscriptionError(err, this.translate));
+          return;
+        }
+        this.loadError = true;
+        this.loadForbidden = (err as { status?: number })?.status === 403;
       },
     }));
   }
@@ -357,6 +378,106 @@ export class SubscriptionServiceSettingsComponent implements OnInit, HasUnsavedC
   get isBuiltInService(): boolean {
     return this.catalogItem?.billingModel === 'BuiltIn';
   }
+
+  // ── Layout helpers (display only) ──
+
+  readonly stateDescKeys: Record<ServiceState, string> = {
+    active: 'd3.subscriptions.serviceSettings.state.activeDesc',
+    suspended: 'd3.subscriptions.serviceSettings.state.suspendedDesc',
+    stopped: 'd3.subscriptions.serviceSettings.state.stoppedDesc',
+  };
+
+  pickState(value: ServiceState): void {
+    if (this.canManageCatalog) this.serviceState = value;
+  }
+
+  /** The logo URL failed to load — the hero falls back to the service icon (reset per service). */
+  heroLogoBroken = false;
+
+  get categoryText(): string {
+    return this.catalogItem?.categoryLabel || '';
+  }
+
+  /** How many prices the service has, in the unit its billing style uses. */
+  get priceCount(): number {
+    switch (this.pricingStyle) {
+      case 'Package': return this.periodOptions.length;
+      case 'Transaction': return this.transactionRates.length;
+      case 'MessagePack': return this.packPrice !== null && this.messagesPerPack !== null ? 1 : 0;
+      default: return 0;
+    }
+  }
+
+  /** The sticky step bar: one entry per section, with its setup state. */
+  get setupSteps(): { id: string; titleKey: string; state: 'ok' | 'todo' | 'opt' | 'skip' | 'info'; noteKey: string; noteParams?: object }[] {
+    const s = 'd3.subscriptions.serviceSettings.steps.state.';
+    const l = 'd3.subscriptions.serviceSettings.layout.';
+    const pricing = !this.isPaidService ? { state: 'skip' as const, noteKey: s + 'skipped' }
+      : this.misconfiguredKey === 'd3.subscriptions.serviceSettings.misconfigured.noPrice' || !this.priceCount
+        ? { state: 'todo' as const, noteKey: s + 'todo' }
+        : { state: 'ok' as const, noteKey: l + 'pricesCount', noteParams: { count: this.fmt(this.priceCount) } };
+    return [
+      { id: 'ss-sec-billing', titleKey: l + 'stepBilling', ...(this.billingError ? { state: 'todo' as const, noteKey: s + 'todo' } : { state: 'ok' as const, noteKey: s + 'done' }) },
+      { id: 'ss-sec-pricing', titleKey: l + 'stepPricing', ...pricing },
+      { id: 'ss-sec-integration', titleKey: l + 'stepIntegration',
+        ...(this.integrationFields.length
+          ? { state: 'ok' as const, noteKey: l + 'fieldsCount', noteParams: { count: this.fmt(this.integrationFields.length) } }
+          : { state: (this.isBuiltInService ? 'skip' : 'opt') as 'skip' | 'opt', noteKey: s + (this.isBuiltInService ? 'skipped' : 'optional') }) },
+      { id: 'ss-sec-details', titleKey: l + 'stepDetails',
+        ...(this.serviceDescription
+          ? { state: 'ok' as const, noteKey: s + 'done' }
+          : { state: 'opt' as const, noteKey: l + 'noDescription' }) },
+      { id: 'ss-sec-subscribers', titleKey: l + 'stepSubscribers', state: 'info' as const, noteKey: l + 'report' },
+    ];
+  }
+
+  /** The billing form opens on demand; a summary shows otherwise (it is forced open while billingError is set). */
+  billingOpen = false;
+
+  /** "Setup fee 50 · 14-day trial" style line for the billing summary. */
+  get addonsSummary(): string {
+    const b = this.billing;
+    const t = (key: string) => this.translate.instant(key);
+    const parts: string[] = [];
+    if (b.hasSetupFee) parts.push(`${t('d3.billingFields.setupFee')}${b.setupFeePrice ? ' ' + this.fmtAmount(b.setupFeePrice) : ''}`);
+    if (b.hasTrial) parts.push(t('d3.billingFields.trial'));
+    return parts.length ? parts.join(' · ') : t('d3.subscriptions.serviceSettings.layout.noAddons');
+  }
+
+  /** Steps done (finished or not needed) out of the four setup steps. */
+  get setupDone(): number {
+    return this.setupSteps.slice(0, 4).filter(st => st.state === 'ok' || st.state === 'skip' || st.state === 'opt').length;
+  }
+
+  /** Circumference of the progress ring (r = 22). */
+  readonly ringLength = 2 * Math.PI * 22;
+
+  get lowestOptionPrice(): number | null {
+    return this.periodOptions.length ? Math.min(...this.periodOptions.map(o => o.price)) : null;
+  }
+
+  activeStep = 'ss-sec-billing';
+  private readonly zone = inject(NgZone);
+
+  scrollToStep(id: string): void {
+    this.activeStep = id;
+    const reduce = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    document.getElementById(id)?.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
+  }
+
+  /** Highlights the step whose section is at the top. The page scrolls inside the shell, so listen in the capture phase. */
+  private readonly stepSpy = afterNextRender(() => {
+    const onScroll = () => {
+      let current = this.setupSteps[0].id;
+      for (const st of this.setupSteps) {
+        const el = document.getElementById(st.id);
+        if (el && el.getBoundingClientRect().top < 180) current = st.id;
+      }
+      if (current !== this.activeStep) this.zone.run(() => (this.activeStep = current));
+    };
+    this.zone.runOutsideAngular(() => document.addEventListener('scroll', onScroll, true));
+    this.destroyRef.onDestroy(() => document.removeEventListener('scroll', onScroll, true));
+  });
 
   get billingError(): string | null {
     return billingFieldsError(this.billing);
@@ -741,8 +862,9 @@ export class SubscriptionServiceSettingsComponent implements OnInit, HasUnsavedC
     const item = this.catalogItem;
     if (!item || !this.canManageCatalog) return;
     this.dialog.open(ServiceFormDialogComponent, {
-      width: '760px',
-      maxWidth: '94vw',
+      width: '1000px',
+      maxWidth: '95vw',
+      ariaLabelledBy: 'service-form-title',
       data: { mode: 'edit', item } as ServiceFormDialogData,
     }).afterClosed().subscribe(saved => {
       if (!saved) return;
@@ -951,16 +1073,35 @@ export class SubscriptionServiceSettingsComponent implements OnInit, HasUnsavedC
     }).afterClosed()).then(confirmed => !!confirmed);
   }
 
-  hasUnsavedChanges(): boolean {
-    return this.hasUnsavedDraft;
+  /** Set once Save went through, so the redirect back to the list isn't asked about. */
+  private leavingAfterSave = false;
+
+  /** What the page's Save sends (state, billing, message pack) differs from what's saved (BUG-3379). */
+  private get settingsDirty(): boolean {
+    if (!this.catalogItem || !this.canSaveSettings) return false;
+    return this.serviceState !== this.originalState || this.billingChanged || this.packChanged;
   }
 
-  /** Leaving the page (back, cancel, breadcrumb…) with a typed draft. */
+  /** Unlike packPricingRequest(), a cleared field counts too. */
+  private get packChanged(): boolean {
+    if (this.pricingStyle !== 'MessagePack') return false;
+    const row = this.activePack;
+    return this.packPrice !== (row?.price ?? null) || this.messagesPerPack !== (row?.messagesPerPack ?? null);
+  }
+
+  hasUnsavedChanges(): boolean {
+    return !this.leavingAfterSave && (this.hasUnsavedDraft || this.settingsDirty);
+  }
+
+  /** Leaving the page (sidebar, back, breadcrumb…) with unsaved settings or a typed draft. */
   confirmDiscard(): Promise<boolean> {
-    return this.confirmDraftDiscard(
-      'd3.subscriptions.serviceSettings.unsavedDraft.leaveMessage',
-      'd3.subscriptions.serviceSettings.unsavedDraft.leaveConfirm',
-    ).then(leave => {
+    const ask = this.settingsDirty
+      ? confirmLeaveUnsaved(this.dialog)
+      : this.confirmDraftDiscard(
+          'd3.subscriptions.serviceSettings.unsavedDraft.leaveMessage',
+          'd3.subscriptions.serviceSettings.unsavedDraft.leaveConfirm',
+        );
+    return ask.then(leave => {
       if (leave) this.discardDrafts();
       return leave;
     });
@@ -968,7 +1109,7 @@ export class SubscriptionServiceSettingsComponent implements OnInit, HasUnsavedC
 
   @HostListener('window:beforeunload', ['$event'])
   onBeforeUnload(event: BeforeUnloadEvent): void {
-    if (this.hasUnsavedDraft) {
+    if (this.hasUnsavedChanges()) {
       event.preventDefault();
       event.returnValue = '';
     }
@@ -1139,6 +1280,8 @@ export class SubscriptionServiceSettingsComponent implements OnInit, HasUnsavedC
       return;
     }
     this.toastr.success(this.translate.instant('d3.subscriptions.serviceSettings.saved'));
+    // The form still differs from the catalog copy loaded before the save; nothing is lost.
+    this.leavingAfterSave = true;
     this.goBack();
   }
 }

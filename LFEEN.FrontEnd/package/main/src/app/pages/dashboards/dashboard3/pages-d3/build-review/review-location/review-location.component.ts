@@ -69,6 +69,11 @@ export class ReviewLocationComponent implements OnInit, AfterViewInit {
   @Input() readOnly = false;
   @Output() back = new EventEmitter<void>();
   @Output() approve = new EventEmitter<LocationReviewResponse>();
+  /** Decision already on record for this section (shown when read-only). */
+  @Input() sectionStatus: 'pending' | 'accepted' | 'rejected' = 'pending';
+  /** Title of the section after this one; null on the last section. */
+  @Input() nextTitleKey: string | null = null;
+  @Output() next = new EventEmitter<void>();
 
   @ViewChild('mapContainer') private mapContainerRef?: ElementRef<HTMLDivElement>;
 
@@ -131,6 +136,20 @@ export class ReviewLocationComponent implements OnInit, AfterViewInit {
   changeNearbyPlacesPage(page: number): void {
     if (page < 1 || page > this.nearbyPlacesTotalPages) return;
     this.nearbyPlacesPage = page;
+  }
+
+  /** Distance in metres, read from the value + unit the view model shows. */
+  private distanceMetres(place: PropertyNearbyPlaceVM): number {
+    const value = parseFloat(String(place.distanceValue).replace(/[^\d.]/g, '')) || 0;
+    const unit = (place.distanceUnit || '').toLowerCase();
+    return unit.includes('k') || unit.includes('ك') ? value * 1000 : value;
+  }
+
+  /** Bar width relative to the farthest place in the list. */
+  distancePercent(place: PropertyNearbyPlaceVM): number {
+    const all = this.vm?.nearbyPlaces ?? [];
+    const max = Math.max(...all.map(p => this.distanceMetres(p)), 0);
+    return max ? Math.max(4, Math.round((this.distanceMetres(place) / max) * 100)) : 0;
   }
 
   get hasLocationData(): boolean {

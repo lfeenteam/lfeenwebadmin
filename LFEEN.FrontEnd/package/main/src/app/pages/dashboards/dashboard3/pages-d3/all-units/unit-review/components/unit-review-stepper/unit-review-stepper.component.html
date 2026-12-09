@@ -1,0 +1,48 @@
+<section class="us tw-font-cairo" [dir]="currentDir" [class.is-instant]="instant" [class.is-loading]="!ready">
+  <div class="us-top">
+    <button type="button" class="us-back" (click)="back()" [attr.aria-label]="'d3.buildReview.layout.backToSections' | translate" [title]="'d3.buildReview.layout.backToSections' | translate">
+      <i-tabler [name]="currentDir === 'rtl' ? 'arrow-right' : 'arrow-left'" class="icon-18"></i-tabler>
+    </button>
+    <div class="us-title">
+      <small>
+        @if (ready) { {{ 'd3.buildReview.layout.sectionOf' | translate: { n: position, total: steps.length } }} }
+        @if (unitName) { · <span>{{ unitName }}</span> }
+        @if (propertyName) { · <span>{{ propertyName }}</span> }
+      </small>
+      <h2>{{ (currentStep?.titleKey ?? '') | translate }}</h2>
+    </div>
+    @if (ready && currentStep; as cur) {
+      <span class="us-pill" [ngClass]="cur.state === 'approved' ? 'is-ok' : cur.state === 'rejected' ? 'is-bad' : 'is-mute'">
+        {{ (cur.state === 'approved' ? 'd3.unitReview.status.approved'
+          : cur.state === 'rejected' ? 'd3.unitReview.status.rejected'
+          : cur.state === 'info' ? 'd3.unitReview.layout.infoOnly' : 'd3.unitReview.layout.pending') | translate }}
+      </span>
+    }
+  </div>
+
+  <ol class="us-steps" [attr.aria-label]="'d3.unitReview.layout.sectionsTitle' | translate">
+    @for (step of steps; track step.key; let i = $index; let last = $last) {
+      <li class="us-step">
+        @if (!last) {
+          <span class="us-line" aria-hidden="true">
+            <i [ngClass]="'is-' + step.state" [style.animation-delay.ms]="200 + i * 120"></i>
+          </span>
+        }
+        <button type="button" class="us-step__btn" (click)="open(step)" [attr.aria-current]="step.key === current ? 'step' : null">
+          <span class="us-dot" [ngClass]="'is-' + step.state" [class.is-current]="step.key === current" [style.animation-delay.ms]="i * 80">
+            @if (step.state === 'approved') {
+              <i-tabler name="check" class="icon-16"></i-tabler>
+            } @else if (step.state === 'rejected') {
+              <i-tabler name="x" class="icon-16"></i-tabler>
+            } @else if (step.state === 'info') {
+              <i-tabler name="eye" class="icon-14"></i-tabler>
+            } @else if (ready) {
+              {{ i + 1 }}
+            }
+          </span>
+          <span class="us-label" [class.is-current]="step.key === current">{{ step.titleKey | translate }}</span>
+        </button>
+      </li>
+    }
+  </ol>
+</section>

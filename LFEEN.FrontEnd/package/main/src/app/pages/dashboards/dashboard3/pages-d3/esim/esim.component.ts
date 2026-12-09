@@ -1,4 +1,6 @@
-import { Component, DestroyRef, OnInit, inject } from '@angular/core';
+import {
+  Component, DestroyRef, ElementRef, HostListener, NgZone, OnInit, QueryList, ViewChildren, afterNextRender, inject,
+} from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
 import { MatDialog } from '@angular/material/dialog';
@@ -7,6 +9,7 @@ import { TablerIconsModule } from 'angular-tabler-icons';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { ToastrService } from 'ngx-toastr';
 import { Observable, Subject, Subscription } from 'rxjs';
+import { CountUpDirective } from 'src/app/components/dashboard3/count-up/count-up.directive';
 import { debounceTime, distinctUntilChanged, filter, map } from 'rxjs/operators';
 import { format } from 'date-fns';
 import { ar, enUS } from 'date-fns/locale';
@@ -18,7 +21,7 @@ import { LoginService } from '../../services/login/login.service';
 import {
   EMPTY_ESIM_FILTERS, ESIM_NETWORK_OPTIONS, EsimDestinationOption, EsimDetail, EsimFilters, EsimListItem,
   EsimListQuery, EsimScope, EsimStateAction, EsimStatusBucket, EsimSummary,
-  esimDurationKey, esimIsUnlimited, esimStatusKey,
+  esimDurationKey, esimIsClosed, esimIsUnlimited, esimStatusKey,
 } from './interfaces/esim.model';
 import { resolveEsimError } from './interfaces/esim-error.util';
 import { EsimService } from './services/esim.service';
@@ -29,6 +32,7 @@ import {
   EsimReasonAction, EsimStateReasonDialogComponent, EsimStateReasonDialogData, EsimStateReasonResult,
 } from './esim-state-reason-dialog/esim-state-reason-dialog.component';
 import { appLocale } from 'src/app/utils/locale-format.util';
+import { ADMIN_SEARCH_MAX_LENGTH, clampSearch } from '../../utils/search-text.util';
 
 type ScopeTab = EsimScope | 'all';
 
@@ -60,9 +64,9 @@ const SEARCH_DEBOUNCE_MS = 350;
 @Component({
   selector: 'app-esim',
   standalone: true,
-  imports: [CommonModule, MaterialModule, TablerIconsModule, TranslateModule, DashboardEmptyComponent, DashboardLoadingComponent, EsimDetailDrawerComponent, EsimFilterDialogComponent],
+  imports: [CommonModule, MaterialModule, TablerIconsModule, TranslateModule, DashboardEmptyComponent, DashboardLoadingComponent, EsimDetailDrawerComponent, EsimFilterDialogComponent, CountUpDirective],
   templateUrl: './esim.component.html',
-  styleUrl: './esim.component.scss'
+  styleUrls: ['./esim.component.scss', './esim-layout.scss']
 })
 export class EsimComponent implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
@@ -84,6 +88,8 @@ export class EsimComponent implements OnInit {
   coverageOptions: EsimDestinationOption[] = [];
   readonly networkOptions = ESIM_NETWORK_OPTIONS;
   searchQuery = '';
+  /** The API rejects a longer search with a 400 (BUG-3634). */
+  readonly searchMax = ADMIN_SEARCH_MAX_LENGTH;
   private searchInput$ = new Subject<string>();
   currentPage = 1;
 
@@ -132,6 +138,95 @@ export class EsimComponent implements OnInit {
 
   ngOnInit(): void {
     this.load();
+  }
+
+  // ── Layout helpers (display only) ──
+
+  /** Formatters handed to the count-up directive. */
+  readonly fmtInt = (n: number) => this.fmt(Math.round(n));
+  readonly fmtMoney = (n: number) => this.fmtAmount(n);
+  readonly fmtPercent = (n: number) => this.fmt(Math.round(n * 10) / 10);
+
+  readonly statusOrder: EsimStatusBucket[] = ['Active', 'PendingActivation', 'Suspended', 'Expired', 'Cancelled'];
+  /** SIMs per status over all SIMs (no other filter), from the summary; null until it loads. */
+  statusCounts: Record<EsimStatusBucket, number | null> = { Active: null, PendingActivation: null, Suspended: null, Expired: null, Cancelled: null };
+  /** SIMs needing support follow-up over all SIMs, from the summary; null until it loads. */
+  attentionCount: number | null = null;
+
+  private applyCounts(summary: EsimSummary | null): void {
+    const c = summary?.statusCounts;
+    this.statusCounts = {
+      Active: c?.active ?? null,
+      PendingActivation: c?.pendingActivation ?? null,
+      Suspended: c?.suspended ?? null,
+      Expired: c?.expired ?? null,
+      Cancelled: c?.cancelled ?? null,
+    };
+    this.attentionCount = summary?.needsSupportAttentionCount ?? null;
+  }
+
+  get statusSum(): number {
+    return this.statusOrder.reduce((n, s) => n + (this.statusCounts[s] ?? 0), 0);
+  }
+
+  statusShare(bucket: EsimStatusBucket): number {
+    const sum = this.statusSum;
+    return sum ? ((this.statusCounts[bucket] ?? 0) / sum) * 100 : 0;
+  }
+
+  /** Clicking a status in the summary filters the list by it (again = clear). */
+  pickStatus(bucket: EsimStatusBucket): void {
+    this.onFiltersApplied({ ...this.filters, status: this.filters.status === bucket ? 'all' : bucket });
+  }
+
+  toggleAttention(): void {
+    this.onFiltersApplied({ ...this.filters, needsAttention: !this.filters.needsAttention });
+  }
+
+  avatarTone(i: number): string {
+    return `tone-${i % 5}`;
+  }
+
+  // Sliding scope thumb (same pattern as the other redesigned pages)
+  private readonly zone = inject(NgZone);
+  @ViewChildren('tabBtn') private tabBtns?: QueryList<ElementRef<HTMLButtonElement>>;
+  thumb: { width: number; height: number; x: number; y: number } | null = null;
+  /** False for the first placement, so the thumb appears in place instead of sliding in. */
+  thumbReady = false;
+  private tabsObserver?: ResizeObserver;
+
+  private readonly thumbInit = afterNextRender(() => {
+    this.tabBtns?.changes.subscribe(() => { this.observeTabs(); this.moveThumb(); });
+    this.observeTabs();
+    this.moveThumb();
+    this.destroyRef.onDestroy(() => this.tabsObserver?.disconnect());
+  });
+
+  private observeTabs(): void {
+    this.tabsObserver?.disconnect();
+    if (typeof ResizeObserver === 'undefined') return;
+    this.tabsObserver = new ResizeObserver(() => this.zone.run(() => this.moveThumb()));
+    this.tabBtns?.forEach(b => this.tabsObserver!.observe(b.nativeElement));
+    // The bar too: a tab can move (another one grew) without its own size changing.
+    const bar = this.tabBtns?.first?.nativeElement.parentElement;
+    if (bar) this.tabsObserver.observe(bar);
+  }
+
+  @HostListener('window:resize')
+  moveThumb(): void {
+    const btn = this.tabBtns?.find(b => b.nativeElement.dataset['tab'] === this.activeTab)?.nativeElement;
+    if (!btn) return;
+    this.thumb = { width: btn.offsetWidth, height: btn.offsetHeight, x: btn.offsetLeft, y: btn.offsetTop };
+  }
+
+  /** Suspend / unsuspend / revoke from the drawer — same flow as the row menu. */
+  onDrawerState(action: EsimStateAction): void {
+    const sim = this.selectedSim;
+    if (!sim) return;
+    this.onChangeState({
+      ...this.toRow({ ...sim, destinationFlagUrl: null } as EsimListItem),
+      id: sim.esimId,
+    }, action);
   }
 
   get currentDir(): 'rtl' | 'ltr' {
@@ -186,11 +281,12 @@ export class EsimComponent implements OnInit {
     this.loadList();
   }
 
+  /** Also feeds the status bar and follow-up counts, so they refresh after every action too. */
   private loadSummary(): void {
     this.summaryRequest?.unsubscribe();
     this.summaryRequest = this.service.getSummary().subscribe({
-      next: summary => { this.summary = summary; },
-      error: () => { this.summary = null; },
+      next: summary => { this.summary = summary; this.applyCounts(summary); },
+      error: () => { this.summary = null; this.applyCounts(null); },
     });
   }
 
@@ -241,6 +337,8 @@ export class EsimComponent implements OnInit {
   setActiveTab(tab: ScopeTab): void {
     if (tab === this.activeTab) return;
     this.activeTab = tab;
+    this.thumbReady = true;
+    setTimeout(() => this.moveThumb());
     this.currentPage = 1;
     this.loadList();
   }
@@ -270,6 +368,7 @@ export class EsimComponent implements OnInit {
   }
 
   onSearchChange(value: string): void {
+    value = clampSearch(value);
     this.searchQuery = value;
     this.searchInput$.next(value);
   }
@@ -323,7 +422,7 @@ export class EsimComponent implements OnInit {
   }
 
   canRevoke(row: EsimRow): boolean {
-    return row.status !== 'Expired';
+    return !esimIsClosed(row.status);
   }
 
   onChangeState(row: EsimRow, action: EsimStateAction): void {
@@ -411,8 +510,9 @@ export class EsimComponent implements OnInit {
     const esimId = sim.esimId;
     this.dialog
       .open<EsimRefundDialogComponent, EsimRefundDialogData, EsimRefundResult | undefined>(EsimRefundDialogComponent, {
-        width: '480px',
+        width: '560px',
         maxWidth: '95vw',
+        ariaLabelledBy: 'esim-refund-title',
         // The dialog owns the request; a stray backdrop click mustn't hide an in-flight refund.
         disableClose: true,
         data: {

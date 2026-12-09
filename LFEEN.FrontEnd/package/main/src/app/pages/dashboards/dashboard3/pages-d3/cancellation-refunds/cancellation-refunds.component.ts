@@ -1,4 +1,4 @@
-import { Component, DestroyRef, OnInit, computed, inject } from '@angular/core';
+import { ChangeDetectorRef, Component, DestroyRef, OnInit, computed, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
@@ -9,10 +9,12 @@ import { ToastrService } from 'ngx-toastr';
 import { Subscription, timer } from 'rxjs';
 import { DashboardEmptyComponent } from 'src/app/components/dashboard3/dashboard-empty/dashboard-empty.component';
 import { DashboardLoadingComponent } from 'src/app/components/dashboard3/dashboard-loading/dashboard-loading.component';
-import { formatApiDateLocal } from 'src/app/utils/date-format.util';
+import { formatApiDateLocal, parseApiUtc } from 'src/app/utils/date-format.util';
 import { getVisiblePages, formatLocalizedNumber } from 'src/app/utils/pagination.util';
 import { appLocale } from 'src/app/utils/locale-format.util';
+import { captureDialogTrigger, refocusDialogTrigger } from 'src/app/utils/dialog-trigger-focus.util';
 import { MatDialog } from '@angular/material/dialog';
+import { ActivatedRoute, Router } from '@angular/router';
 import { LoginService } from '../../services/login/login.service';
 import { transportErrorMessage } from '../../utils/transport-error.util';
 import {
@@ -52,7 +54,7 @@ const FAILURE_REASON_KEYS: Record<string, string> = {
   standalone: true,
   imports: [CommonModule, TablerIconsModule, TranslateModule, MatTooltipModule, DashboardEmptyComponent, DashboardLoadingComponent, AppPluralPipe],
   templateUrl: './cancellation-refunds.component.html',
-  styleUrl: './cancellation-refunds.component.scss'
+  styleUrls: ['./cancellation-refunds.component.scss', './cancellation-refunds-layout.scss']
 })
 export class CancellationRefundsComponent implements OnInit {
   private destroyRef = inject(DestroyRef);
@@ -61,6 +63,9 @@ export class CancellationRefundsComponent implements OnInit {
   private translate = inject(TranslateService);
   private toastr = inject(ToastrService);
   private dialog = inject(MatDialog);
+  private route = inject(ActivatedRoute);
+  private router = inject(Router);
+  private cdr = inject(ChangeDetectorRef);
 
   readonly canManage = computed(() =>
     hasCancellationRefundPermission(this.login, CANCELLATION_REFUND_PERMISSIONS.manage));
@@ -94,8 +99,46 @@ export class CancellationRefundsComponent implements OnInit {
   get visiblePages(): (number | '...')[] {
     return getVisiblePages(this.currentPage, this.totalPages);
   }
+  /**
+   * `?bookingNumber=` — opened from a settlement held by this refund (BUG-2205): its row is
+   * highlighted and scrolled to. The list has no server-side search, so it's matched on the page.
+   */
+  focusBooking: string | null = null;
+  private focusScrolled = false;
+
+  isFocused(row: CancellationRefund): boolean {
+    return !!this.focusBooking && (row.bookingNumber ?? '').trim().toLowerCase() === this.focusBooking.toLowerCase();
+  }
+
+  get focusFound(): boolean {
+    return this.rows.some(r => this.isFocused(r));
+  }
+
+  clearFocus(): void {
+    this.focusBooking = null;
+    this.router.navigate([], { relativeTo: this.route, queryParams: { bookingNumber: null, status: null }, queryParamsHandling: 'merge', replaceUrl: true });
+  }
+
+  private scrollToFocused(): void {
+    if (this.focusScrolled || !this.focusFound) return;
+    this.focusScrolled = true;
+    setTimeout(() => document.querySelector('.cr-row.is-focused')?.scrollIntoView({ block: 'center', behavior: 'smooth' }));
+  }
+
   ngOnInit(): void {
+    this.focusBooking = this.route.snapshot.queryParamMap.get('bookingNumber')?.trim() || null;
     this.load();
+    // The header search (TAS-2999) can open another refund while this page is showing —
+    // only the query param changes then, so follow it.
+    this.route.queryParamMap
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(params => {
+        const next = params.get('bookingNumber')?.trim() || null;
+        if (!next || next === this.focusBooking) return;
+        this.focusBooking = next;
+        this.focusScrolled = false;
+        this.scrollToFocused();
+      });
     // Error messages come back localized (Accept-Language), so refetch on language change.
     this.translate.onLangChange
       .pipe(takeUntilDestroyed(this.destroyRef))
@@ -126,6 +169,7 @@ export class CancellationRefundsComponent implements OnInit {
           }
           // The last row of a page can disappear after a retry.
           if (this.currentPage > this.totalPages) this.changePage(this.totalPages);
+          this.scrollToFocused();
         },
         error: () => {
           this.rows = [];
@@ -138,11 +182,15 @@ export class CancellationRefundsComponent implements OnInit {
   /** Re-sends the refund to the gateway, so it asks first. The row stays locked until the dialog closes. */
   retry(row: CancellationRefund): void {
     if (this.busyIds.has(row.id) || this.queuedIds.has(row.id)) return;
+    const trigger = captureDialogTrigger();
     this.busyIds.add(row.id);
     this.dialog
       .open<RefundRetryDialogComponent, RefundRetryDialogData, true | undefined>(RefundRetryDialogComponent, {
         width: '480px',
         maxWidth: '95vw',
+        ariaLabelledBy: 'refund-retry-title',
+        // The row's buttons stay disabled until afterClosed, so focus is put back there by hand.
+        restoreFocus: false,
         data: {
           bookingNumber: row.bookingNumber,
           guestName: row.guestName,
@@ -152,8 +200,12 @@ export class CancellationRefundsComponent implements OnInit {
       .afterClosed()
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(confirmed => {
-        if (confirmed) this.sendRetry(row);
-        else this.busyIds.delete(row.id);
+        if (confirmed) {
+          this.sendRetry(row);
+          return;
+        }
+        this.busyIds.delete(row.id);
+        refocusDialogTrigger(trigger, this.cdr);
       });
   }
 
@@ -177,21 +229,27 @@ export class CancellationRefundsComponent implements OnInit {
 
   resolve(row: CancellationRefund): void {
     if (this.busyIds.has(row.id) || this.queuedIds.has(row.id)) return;
+    const trigger = captureDialogTrigger();
     this.busyIds.add(row.id);
     this.dialog
       .open<CancellationResolveDialogComponent, CancellationResolveDialogData, CancellationResolveResult | undefined>(
         CancellationResolveDialogComponent, {
           width: '480px',
           maxWidth: '95vw',
-          // The dialog owns the request; a stray backdrop click mustn't hide one in flight.
+          ariaLabelledBy: 'cancellation-resolve-title',
+          // The dialog owns the request and handles Esc/backdrop itself (never mid-request, asks if edited).
           disableClose: true,
+          restoreFocus: false,
           data: { row, currencyLabel: this.currencyLabel(row) },
         })
       .afterClosed()
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(result => {
         this.busyIds.delete(row.id);
-        if (!result) return;
+        if (!result) {
+          refocusDialogTrigger(trigger, this.cdr);
+          return;
+        }
         if (result.kind === 'stale') {
           this.toastr.error(result.message);
         } else {
@@ -283,6 +341,41 @@ export class CancellationRefundsComponent implements OnInit {
   initials(name: string | null): string {
     const words = (name ?? '').trim().split(/\s+/).filter(Boolean);
     return words.slice(0, 2).map(w => w.charAt(0)).join('').toUpperCase();
+  }
+
+  // ── Work queue (display only) ─────────────────────────────
+
+  /** Rows whose details are toggled from their default (closed; open for the one opened from a settlement). */
+  private toggledIds = new Set<number>();
+
+  isOpen(row: CancellationRefund): boolean {
+    return this.toggledIds.has(row.id) !== this.isFocused(row);
+  }
+
+  toggleOpen(row: CancellationRefund): void {
+    if (this.toggledIds.has(row.id)) this.toggledIds.delete(row.id);
+    else this.toggledIds.add(row.id);
+  }
+
+  /** Whole days since the booking was cancelled. */
+  ageDays(row: CancellationRefund): number {
+    const d = parseApiUtc(row.createdAtUtc);
+    return d ? Math.max(0, Math.floor((Date.now() - d.getTime()) / 86_400_000)) : 0;
+  }
+
+  get oldestAge(): number {
+    return this.rows.reduce((max, r) => Math.max(max, this.ageDays(r)), 0);
+  }
+
+  /** Every row on this page is in riyals (so the sum can carry the riyal icon). */
+  get pageAllSar(): boolean {
+    return this.rows.every(r => this.isSar(r));
+  }
+
+  /** Sum of the amounts on this page (the API gives no total amount). */
+  get pageAmountText(): string {
+    const sum = this.rows.reduce((t, r) => t + (r.amount ?? 0), 0);
+    return sum.toLocaleString(appLocale(this.translate.currentLang), { minimumFractionDigits: 0, maximumFractionDigits: 2 });
   }
 
   isSar(row: CancellationRefund): boolean {

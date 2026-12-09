@@ -1,4 +1,5 @@
 @use './demo-accounts';
+@use './demo-accounts-cards' as cards;
 
 // ── Header ──────────────────────────────────────────────────
 .da-list__head {
@@ -9,8 +10,8 @@
   margin-bottom: 20px;
   flex-wrap: wrap;
 
-  h2 { margin: 0 0 2px; font-size: 20px; font-weight: 800; color: #111110; }
-  p  { margin: 0; font-size: 13px; font-weight: 600; color: #9E9E9A; }
+  h2 { margin: 0 0 2px; font-size: 20px; font-weight: 800; color: var(--d3-ink-900); }
+  p  { margin: 0; font-size: 13px; font-weight: 600; color: var(--d3-ink-500); }
 }
 
 .da-list__banner { margin-bottom: 20px; }
@@ -34,7 +35,7 @@
     right: 12px;
     top: 50%;
     transform: translateY(-50%);
-    color: #94a3b8;
+    color: var(--d3-slate-400);
   }
 
   .search-input {
@@ -42,13 +43,13 @@
     width: 100%;
     padding: 9px 48px 9px 16px;
     border-radius: 16px;
-    border: 1px solid #E2E8F0;
-    background-color: #F8FAFC;
+    border: 1px solid var(--d3-slate-200);
+    background-color: var(--d3-slate-50);
     font-size: 13px;
     outline: none;
     box-sizing: border-box;
 
-    &::placeholder { color: #9E9E9A; }
+    &::placeholder { color: var(--d3-ink-500); }
   }
 }
 
@@ -63,11 +64,11 @@
   height: 46px !important;
   flex: 0 0 auto;
   border-radius: 16px;
-  border: 1px solid #E2E8F0;
-  background: #F8FAFC;
+  border: 1px solid var(--d3-slate-200);
+  background: var(--d3-slate-50);
   font-size: 12px;
   font-weight: 700;
-  color: #111110;
+  color: var(--d3-ink-900);
   cursor: pointer;
   display: inline-flex;
   align-items: center;
@@ -84,7 +85,7 @@
     max-width: unset !important;
     overflow: visible !important;
     white-space: nowrap;
-    color: #111110;
+    color: var(--d3-ink-900);
     font-family: 'Cairo', sans-serif;
     font-size: 12px;
     font-weight: 700;
@@ -93,8 +94,8 @@
 
 // ── Table ───────────────────────────────────────────────────
 .table-box {
-  background-color: #FFFFFF;
-  border: 1px solid #E2E8F0;
+  background-color: var(--d3-ink-0);
+  border: 1px solid var(--d3-slate-200);
   border-radius: 16px;
   box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.1), 0 1px 2px -1px rgba(0, 0, 0, 0.1);
   overflow: hidden;
@@ -108,14 +109,14 @@
   border-collapse: collapse;
 
   thead {
-    background-color: #F8FAFC;
-    border-bottom: 1px solid #E2E8F0;
+    background-color: var(--d3-slate-50);
+    border-bottom: 1px solid var(--d3-slate-200);
 
     th {
       font-weight: 700;
       font-size: 11px;
       text-align: start;
-      color: #90A1B9;
+      color: var(--d3-slate-400);
       padding: 16px 14px;
       white-space: nowrap;
     }
@@ -128,7 +129,7 @@
   }
 
   .da-row {
-    border-bottom: 1px solid #f1f5f9;
+    border-bottom: 1px solid var(--d3-slate-100);
     cursor: pointer;
     transition: background 0.2s ease;
     outline: none;
@@ -136,16 +137,16 @@
     // #F8FAFC matched the header and barely differed from the white box, so the
     // clickable row gave no feedback (BUG-2396).
     @media (hover: hover) {
-      &:hover { background: #F1F5F9; }
+      &:hover { background: var(--d3-slate-100); }
     }
-    &:focus-visible { background: #F1F5F9; }
+    &:focus-visible { background: var(--d3-slate-100); }
   }
 }
 
 .da-name {
   font-size: 14px;
   font-weight: 700;
-  color: #0F172B;
+  color: var(--d3-slate-900);
 }
 
 // "Activation request" badge next to the name.
@@ -158,7 +159,7 @@
 
 .da-cell-text {
   font-size: 13px;
-  color: #45556C;
+  color: var(--d3-slate-600);
   white-space: nowrap;
 }
 
@@ -172,23 +173,23 @@
   gap: 8px;
   font-size: 13px;
   font-weight: 600;
-  color: #111110;
+  color: var(--d3-ink-900);
 
-  i-tabler { color: #6B6B67; display: inline-flex; }
+  i-tabler { color: var(--d3-ink-600); display: inline-flex; }
 
-  &.danger, &.danger i-tabler { color: #dc2626; }
+  &.danger, &.danger i-tabler { color: var(--d3-red-600); }
 }
 
 .da-load-error {
   margin: 0 0 12px;
   font-size: 13px;
   font-weight: 600;
-  color: #6B6B67;
+  color: var(--d3-ink-600);
 }
 
 // ── Pagination (same as all-builds) ─────────────────────────
 .pagination-wrapper {
-  border-top: 1px solid #E8E8E4;
+  border-top: 1px solid var(--d3-ink-200);
   margin-top: 8px;
   padding: 12px 32px;
   display: flex;
@@ -212,25 +213,25 @@
   margin: 0;
   font-size: 13px;
   font-weight: 600;
-  color: #9E9E9A;
+  color: var(--d3-ink-500);
 
   select {
     height: 34px;
     padding: 0 10px;
     border-radius: 8px;
-    border: 1px solid #E8E8E4;
-    background: #fff;
+    border: 1px solid var(--d3-ink-200);
+    background: var(--d3-ink-0);
     font-family: 'Cairo', sans-serif;
     font-size: 13px;
     font-weight: 700;
-    color: #111110;
+    color: var(--d3-ink-900);
     cursor: pointer;
   }
 }
 
 .pagination-total {
   font-size: 13px;
-  color: #9E9E9A;
+  color: var(--d3-ink-500);
   font-weight: 600;
   white-space: nowrap;
 }
@@ -248,15 +249,15 @@
   width: 36px;
   height: 36px;
   border-radius: 8px;
-  border: 1px solid #E8E8E4;
-  background: #fff;
-  color: #444;
+  border: 1px solid var(--d3-ink-200);
+  background: var(--d3-ink-0);
+  color: var(--d3-neutral-700);
   display: flex;
   align-items: center;
   justify-content: center;
 
   &:disabled { opacity: 0.4; cursor: not-allowed; }
-  &:not(:disabled):hover { background: #f5f5f5; }
+  &:not(:disabled):hover { background: var(--d3-neutral-100); }
 
   ::ng-deep svg { width: 18px; height: 18px; stroke-width: 2; }
 }
@@ -268,9 +269,9 @@
   width: 36px;
   height: 36px;
   border-radius: 8px;
-  border: 1px solid #E8E8E4;
-  background: #fff;
-  color: #444;
+  border: 1px solid var(--d3-ink-200);
+  background: var(--d3-ink-0);
+  color: var(--d3-neutral-700);
   font-family: 'Cairo', sans-serif;
   font-size: 13px;
   font-weight: 600;
@@ -279,8 +280,8 @@
   justify-content: center;
   transition: background 0.15s, color 0.15s;
 
-  &:hover { background: #f5f5f5; }
-  &.active { background: #1B2559; color: #fff; border-color: #1B2559; }
+  &:hover { background: var(--d3-neutral-100); }
+  &.active { background: var(--d3-blue-950); color: var(--d3-ink-0); border-color: var(--d3-blue-950); }
 }
 
 .page-ellipsis {
@@ -291,7 +292,7 @@
   justify-content: center;
   font-size: 14px;
   font-weight: 700;
-  color: #9E9E9A;
+  color: var(--d3-ink-500);
   letter-spacing: 1px;
   user-select: none;
 }
@@ -320,37 +321,5 @@
 // The ten columns need ~960–1040px, wider than the card up to 1024 (sidebar open),
 // so below that the last columns would hide behind an unmarked horizontal scroll.
 @media (max-width: 1024px) {
-  .mobile-field-label {
-    display: block;
-    font-size: 10px;
-    font-weight: 800;
-    color: #9E9E9A;
-    margin-bottom: 4px;
-  }
-
-  .table-box { border: none; box-shadow: none; background: transparent; padding: 0; }
-
-  .da-table {
-    display: block;
-
-    thead { display: none; }
-    tbody { display: flex; flex-direction: column; gap: 10px; }
-  }
-
-  .da-row {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    border: 1px solid #E2E8F0 !important;
-    border-radius: 16px;
-    background: #fff;
-
-    td { padding: 8px 12px !important; min-width: 0; }
-
-    // name on top, the ⋮ menu beside it
-    td:nth-child(1) { grid-column: 1; grid-row: 1; padding-top: 14px !important; }
-    td.da-actions-cell { grid-column: 2; grid-row: 1; text-align: end !important; width: auto; }
-    td:nth-child(2) { grid-column: 1 / -1; border-top: 1px solid #F1F5F9; }
-
-    .da-cell-text { white-space: normal; word-break: break-word; }
-  }
+  @include cards.table-cards;
 }

@@ -36,7 +36,7 @@ export class ProfileChangesComponent implements OnInit {
   // Total pending across both sections, emitted whenever the unfiltered list loads.
   @Output() countChange = new EventEmitter<number>();
 
-  readonly filters: SectionFilter[] = ['all', 'branding', 'commercial-register'];
+  readonly filters: SectionFilter[] = ['all', 'branding', 'commercial-register', 'bank'];
   activeFilter: SectionFilter = 'all';
 
   items: AccountProfileChangeListItem[] = [];

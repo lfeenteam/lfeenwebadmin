@@ -8,6 +8,14 @@
     </div>
   </div>
 
+  @if (missingRequest) {
+    <!-- The request in the link doesn't exist (BUG-3638) -->
+    <app-dashboard-empty variant="error" icon="file-off"
+      titleKey="d3.demoAccounts.activation.notFoundTitle" descKey="d3.demoAccounts.activation.notFoundDesc"
+      actionKey="d3.demoAccounts.activation.backToList" actionIcon="arrow-back-up" (action)="backToList()">
+    </app-dashboard-empty>
+  } @else {
+
   <!-- Status filter (kept in the URL) -->
   <div class="filter-bar">
     <mat-select
@@ -50,7 +58,7 @@
           <tbody>
             @for (r of items; track r.id) {
               <tr class="da-row" tabindex="0" (click)="open(r)" (keydown.enter)="open(r)">
-                <td><span class="da-name">{{ r.contactName }}</span></td>
+                <td class="da-name-cell"><span class="da-name" [title]="r.contactName">{{ r.contactName }}</span></td>
                 <td>
                   <span class="mobile-field-label">{{ 'd3.demoAccounts.activation.table.phone' | translate }}</span>
                   @if (phone(r.contactPhone); as p) {
@@ -60,7 +68,7 @@
                 <td>
                   <span class="mobile-field-label">{{ 'd3.demoAccounts.activation.table.email' | translate }}</span>
                   @if (r.contactEmail) {
-                    <span class="da-ltr da-cell-text">{{ r.contactEmail }}</span>
+                    <span class="da-ltr da-cell-text ar-email" [title]="r.contactEmail">{{ r.contactEmail }}</span>
                   } @else { <span class="da-muted">—</span> }
                 </td>
                 <td>
@@ -82,8 +90,8 @@
                 </td>
                 <td>
                   <span class="mobile-field-label">{{ 'd3.demoAccounts.activation.table.bookingsPayments' | translate }}</span>
-                  <span class="da-cell-text">
-                    {{ 'd3.demoAccounts.activation.bookingsCount' | appPlural: r.trial.bookingsCount }} · {{ 'd3.demoAccounts.activation.paymentsCount' | appPlural: r.trial.paymentsCount }}
+                  <span class="da-cell-text ar-bp">
+                    <span class="ar-bp__item">{{ 'd3.demoAccounts.activation.bookingsCount' | appPlural: r.trial.bookingsCount }}</span><span class="ar-bp__sep"> · </span><span class="ar-bp__item">{{ 'd3.demoAccounts.activation.paymentsCount' | appPlural: r.trial.paymentsCount }}</span>
                   </span>
                 </td>
                 <td>
@@ -94,7 +102,9 @@
                 </td>
                 <td>
                   <span class="mobile-field-label">{{ 'd3.demoAccounts.activation.table.lastActivity' | translate }}</span>
-                  <span class="da-ltr da-cell-text" dir="ltr">{{ lastActivity(r) }}</span>
+                  @if (lastActivity(r); as when) {
+                    <span class="da-ltr da-cell-text" dir="ltr" [title]="when.full"><span class="ar-when__day">{{ when.day }}</span> <span class="ar-when__time">{{ when.time }}</span></span>
+                  } @else { <span class="da-muted">—</span> }
                 </td>
               </tr>
             } @empty {
@@ -150,5 +160,7 @@
         </button>
       </div>
     </div>
+  }
+
   }
 </div>

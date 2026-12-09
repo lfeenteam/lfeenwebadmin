@@ -17,19 +17,60 @@
       </div>
     </div>
 
-    <label class="field-label">{{ 'd3.bookings.cancelBookingDialog.reasonLabel' | translate }}</label>
-    <div class="textarea-wrapper">
+    <!-- BUG-1302: full refund override — only for Bookings.CancelFullRefund. -->
+    @if (canFullRefund) {
+      <div class="override-box" [class.is-on]="fullRefund">
+        <mat-slide-toggle
+          class="override-toggle"
+          [checked]="fullRefund"
+          [disabled]="submitting"
+          (change)="onFullRefundToggle($event.checked)">
+          <span class="override-title">{{ 'd3.bookings.cancelBookingDialog.fullRefund.toggle' | translate }}</span>
+        </mat-slide-toggle>
+        <p class="override-hint">{{ 'd3.bookings.cancelBookingDialog.fullRefund.hint' | translate }}</p>
+
+        @if (fullRefund) {
+          <label class="field-label" for="faultClassification">
+            {{ 'd3.bookings.cancelBookingDialog.fullRefund.faultLabel' | translate }} <span class="req">*</span>
+          </label>
+          <mat-form-field appearance="outline" class="fault-field" subscriptSizing="dynamic">
+            <mat-select
+              id="faultClassification"
+              [(ngModel)]="faultClassification"
+              [disabled]="submitting"
+              [placeholder]="'d3.bookings.cancelBookingDialog.fullRefund.faultPlaceholder' | translate">
+              @for (opt of faultOptions; track opt.value) {
+                <mat-option [value]="opt.value">{{ opt.labelKey | translate }}</mat-option>
+              }
+            </mat-select>
+          </mat-form-field>
+          <!-- The classification has no financial effect yet — never imply a charge or absorption. -->
+          <p class="override-note">{{ 'd3.bookings.cancelBookingDialog.fullRefund.documentationOnly' | translate }}</p>
+        }
+      </div>
+    }
+
+    <label class="field-label">
+      {{ 'd3.bookings.cancelBookingDialog.reasonLabel' | translate }}
+      @if (fullRefund) { <span class="req">*</span> }
+    </label>
+    <div class="textarea-wrapper" [class.is-invalid]="fullRefund && reasonLength > 0 && reasonTooShort">
       <textarea
         class="reason-textarea"
         rows="3"
         [(ngModel)]="reason"
         [placeholder]="'d3.bookings.cancelBookingDialog.reasonPlaceholder' | translate"></textarea>
     </div>
+    @if (fullRefund) {
+      <p class="reason-counter" [class.is-short]="reasonTooShort">
+        {{ 'd3.bookings.cancelBookingDialog.fullRefund.reasonCounter' | translate: { count: reasonLength, min: minReasonLength } }}
+      </p>
+    }
 
   </div>
 
   <div class="dialog-actions">
-    <button type="button" class="confirm-btn" [disabled]="submitting || !reason.trim()" (click)="confirm()">
+    <button type="button" class="confirm-btn" [disabled]="!canSubmit" (click)="confirm()">
       {{ 'd3.bookings.cancelBookingDialog.confirmBtn' | translate }}
     </button>
     <button type="button" class="cancel-btn" (click)="dialogRef.close()">

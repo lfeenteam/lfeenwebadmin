@@ -1,9 +1,9 @@
 // ── D3 Design Tokens ──────────────────────────────────────────────────────
-$d3-text:    #0F172B;
-$d3-muted:   #62748E;
-$d3-border:  #E8E8E4;
-$d3-surface: #F8FAFC;
-$d3-dark:    #111110;
+$d3-text:    var(--d3-slate-900);
+$d3-muted:   var(--d3-slate-500);
+$d3-border:  var(--d3-ink-200);
+$d3-surface: var(--d3-slate-50);
+$d3-dark:    var(--d3-ink-900);
 
 :host ::ng-deep .mat-mdc-dialog-container,
 :host ::ng-deep .mdc-dialog__surface {
@@ -14,7 +14,7 @@ $d3-dark:    #111110;
 
 .change-unit-dialog {
   width: min(512px, 95vw);
-  background: #fff;
+  background: var(--d3-ink-0);
   font-family: 'Cairo', sans-serif;
   position: relative;
 
@@ -32,7 +32,7 @@ $d3-dark:    #111110;
     display: inline-flex !important;
     align-items: center !important;
     justify-content: center !important;
-    color: #9AA4B2;
+    color: var(--d3-gray-400);
     z-index: 2;
     --mdc-icon-button-state-layer-size: 36px;
 
@@ -101,7 +101,7 @@ $d3-dark:    #111110;
     font-size: 12px;
     font-weight: 600;
     line-height: 1.7;
-    color: #B91C1C;
+    color: var(--d3-red-700);
     text-align: start;
 
     .field-error-icon { display: flex; flex-shrink: 0; width: 16px; height: 16px; margin-top: 2px; }
@@ -116,8 +116,8 @@ $d3-dark:    #111110;
     height: 40px;
     margin-bottom: 10px;
     border-radius: 50%;
-    background: #DCFCE7;
-    color: #15803D;
+    background: var(--d3-green-100);
+    color: var(--d3-green-700);
 
     i-tabler { display: flex; width: 22px; height: 22px; }
   }
@@ -143,7 +143,7 @@ $d3-dark:    #111110;
     padding: 12px 16px;
     font-size: 14px;
 
-    & + & { border-top: 1px solid #F1F5F9; }
+    & + & { border-top: 1px solid var(--d3-slate-100); }
   }
 
   .price-label { color: $d3-muted; font-weight: 600; }
@@ -153,14 +153,14 @@ $d3-dark:    #111110;
   .price-diff {
     background: $d3-surface;
 
-    &.is-up   .price-value { color: #C2410C; }
-    &.is-down .price-value { color: #15803D; }
+    &.is-up   .price-value { color: var(--d3-orange-700); }
+    &.is-down .price-value { color: var(--d3-green-700); }
     &.is-same .price-value { color: $d3-muted; }
   }
 
   // ── Select ────────────────────────────────────────────────
   .select-wrapper {
-    &.has-error { border-color: #FCA5A5 !important; }
+    &.has-error { border-color: var(--d3-red-300) !important; }
 
     display: flex;
     align-items: center;
@@ -169,14 +169,14 @@ $d3-dark:    #111110;
     padding: 0 14px;
     border: 1px solid $d3-border;
     border-radius: 14px;
-    background: #fff;
+    background: var(--d3-ink-0);
     transition: border-color 0.2s;
 
-    &:focus-within { border-color: #9AA4B2; }
+    &:focus-within { border-color: var(--d3-gray-400); }
 
     .field-icon {
       flex-shrink: 0;
-      color: #9AA4B2;
+      color: var(--d3-gray-400);
       width: 18px;
       height: 18px;
     }
@@ -198,11 +198,11 @@ $d3-dark:    #111110;
       }
 
       ::ng-deep .mat-mdc-select-placeholder {
-        color: #9AA4B2;
+        color: var(--d3-gray-400);
         font-weight: 500;
       }
 
-      ::ng-deep .mat-mdc-select-arrow { color: #6B6B67; }
+      ::ng-deep .mat-mdc-select-arrow { color: var(--d3-ink-600); }
     }
   }
 
@@ -211,10 +211,10 @@ $d3-dark:    #111110;
     padding: 12px 14px;
     border: 1px solid $d3-border;
     border-radius: 14px;
-    background: #fff;
+    background: var(--d3-ink-0);
     transition: border-color 0.2s;
 
-    &:focus-within { border-color: #9AA4B2; }
+    &:focus-within { border-color: var(--d3-gray-400); }
   }
 
   .reason-textarea {
@@ -228,7 +228,7 @@ $d3-dark:    #111110;
     color: $d3-text;
     line-height: 1.7;
 
-    &::placeholder { color: #9AA4B2; font-weight: 400; }
+    &::placeholder { color: var(--d3-gray-400); font-weight: 400; }
   }
 
   // ── Actions ───────────────────────────────────────────────
@@ -238,7 +238,7 @@ $d3-dark:    #111110;
     gap: 12px;
     padding: 24px;
     background: $d3-surface;
-    border-top: 1px solid #F1F5F9;
+    border-top: 1px solid var(--d3-slate-100);
 
     &--single { grid-template-columns: 1fr; }
   }
@@ -257,25 +257,25 @@ $d3-dark:    #111110;
   }
 
   .cancel-btn {
-    background: #fff;
+    background: var(--d3-ink-0);
     color: $d3-muted;
-    border: 1px solid #E2E8F0;
+    border: 1px solid var(--d3-slate-200);
 
     &:hover { filter: brightness(0.97); }
   }
 
   .confirm-btn {
     background: $d3-dark;
-    color: #fff;
-    box-shadow: 0 4px 6px -4px #E0E7FF, 0 10px 15px -3px #E0E7FF;
+    color: var(--d3-ink-0);
+    box-shadow: 0 4px 6px -4px var(--d3-indigo-100), 0 10px 15px -3px var(--d3-indigo-100);
 
     &:hover { filter: brightness(1.15); }
 
     &:disabled {
-      background: #64748B;
-      color: #fff;
+      background: var(--d3-slate-500);
+      color: var(--d3-ink-0);
       cursor: not-allowed;
-      box-shadow: 0 4px 6px -4px #E0E7FF, 0 10px 15px -3px #E0E7FF;
+      box-shadow: 0 4px 6px -4px var(--d3-indigo-100), 0 10px 15px -3px var(--d3-indigo-100);
     }
   }
 

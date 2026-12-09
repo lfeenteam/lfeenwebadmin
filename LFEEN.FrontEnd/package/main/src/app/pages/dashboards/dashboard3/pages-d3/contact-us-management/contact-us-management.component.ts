@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, HostListener, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, ElementRef, HostListener, OnDestroy, OnInit, QueryList, ViewChildren, afterNextRender, computed, inject, signal, DestroyRef, NgZone } from '@angular/core';
 import { A11yModule } from '@angular/cdk/a11y';
 import { FormsModule } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
@@ -18,13 +18,15 @@ import { ContactUsAttachment, ContactUsDetail, ContactUsListItem, ContactUsStatu
 import { ContactUsService } from './services/contact-us.service';
 import { appLocale } from 'src/app/utils/locale-format.util';
 import { AppPluralPipe } from 'src/app/pipes/app-plural.pipe';
+import { CopyService } from '../../services/copy.service';
 
 @Component({
   selector: 'app-contact-us-management', standalone: true,
   imports: [CommonModule, FormsModule, TranslateModule, TablerIconsModule, DashboardLoadingComponent, DashboardEmptyComponent, A11yModule, AppPluralPipe],
-  templateUrl: './contact-us-management.component.html', styleUrl: './contact-us-management.component.scss'
+  templateUrl: './contact-us-management.component.html', styleUrls: ['./contact-us-management.component.scss', './contact-us-layout.scss']
 })
 export class ContactUsManagementComponent implements OnInit, OnDestroy {
+  private readonly copier = inject(CopyService);
   private readonly service = inject(ContactUsService);
   private readonly translate = inject(TranslateService);
   private readonly toastr = inject(ToastrService);
@@ -49,7 +51,108 @@ export class ContactUsManagementComponent implements OnInit, OnDestroy {
   /** Whether the list on screen was loaded with a search term (decides the empty message). */
   hasSearch = signal(false);
 
+  // ── Layout state (display only) ──
+
+  readonly statusOptions: (ContactUsStatus | 'all')[] = ['all', 'New', 'Viewed', 'Closed'];
+  readonly statusParts: { id: ContactUsStatus; tone: string }[] = [
+    { id: 'New', tone: 'amber' },
+    { id: 'Viewed', tone: 'grey' },
+    { id: 'Closed', tone: 'green' },
+  ];
+  /** Total per status for the summary and tab badges (one page-size-1 request each); null until known. */
+  counts = signal<Record<ContactUsStatus | 'all', number | null>>({ all: null, New: null, Viewed: null, Closed: null });
+  private countRequests: { unsubscribe(): void }[] = [];
+
+  @ViewChildren('tabBtn') private tabBtns!: QueryList<ElementRef<HTMLButtonElement>>;
+  thumb: { width: number; height: number; x: number; y: number } | null = null;
+  /** False for the first placement, so the thumb appears in place instead of sliding in. */
+  thumbReady = false;
+
+  constructor() {
+    afterNextRender(() => {
+      this.observeTabs();
+      this.moveThumb();
+      this.tabBtns?.changes.subscribe(() => this.observeTabs());
+    });
+    inject(DestroyRef).onDestroy(() => this.tabsObserver?.disconnect());
+  }
+
+  private readonly thumbZone = inject(NgZone);
+
+  private tabsObserver?: ResizeObserver;
+
+
+  /** Watches every tab's size so the thumb always matches the active tab. */
+
+  private observeTabs() {
+
+    this.tabsObserver?.disconnect();
+
+    if (typeof ResizeObserver === 'undefined') return;
+
+    this.tabsObserver = new ResizeObserver(() => this.thumbZone.run(() => this.moveThumb()));
+
+    this.tabBtns?.forEach((b) => this.tabsObserver!.observe(b.nativeElement));
+
+
+    // The bar too: a tab can move (another one grew) without its own size changing.
+
+
+    const bar = this.tabBtns?.first?.nativeElement.parentElement;
+
+
+    if (bar) this.tabsObserver.observe(bar);
+
+  }
+
+
+  @HostListener('window:resize')
+  moveThumb(): void {
+    const btn = this.tabBtns?.find(b => b.nativeElement.dataset['tab'] === this.status())?.nativeElement;
+    if (!btn) return;
+    const first = !this.thumb;
+    this.thumb = { width: btn.offsetWidth, height: btn.offsetHeight, x: btn.offsetLeft, y: btn.offsetTop };
+    if (first) {
+      // Tab widths change once the web font is in: measure again (still without sliding).
+      document.fonts?.ready.then(() => this.moveThumb());
+    }
+  }
+
+  /** Status counts ignore the search box, like the tabs themselves. */
+  loadCounts(): void {
+    this.countRequests.forEach(r => r.unsubscribe());
+    this.countRequests = this.statusOptions.map(option =>
+      this.service.getRequests({ status: option === 'all' ? undefined : option, page: 1, pageSize: 1 }).subscribe({
+        next: r => { this.counts.update(c => ({ ...c, [option]: r.totalCount ?? 0 })); setTimeout(() => this.moveThumb()); },
+        error: () => this.counts.update(c => ({ ...c, [option]: null })),
+      })
+    );
+  }
+
+  /** Copies an email / phone from the side panel. */
+  copy(value: string): void {
+    this.copier.copy(value, { successKey: 'd3.contactUs.layout.copied' });
+  }
+
+  private get currentIndex(): number {
+    const id = this.selected()?.externalId;
+    return id ? this.items().findIndex(r => r.externalId === id) : -1;
+  }
+
+  /** Previous / next message of the current list page, without closing the panel. */
+  canStep(delta: number): boolean {
+    const i = this.currentIndex;
+    return i >= 0 && !this.detailLoading() && !!this.items()[i + delta];
+  }
+
+  step(delta: number): void {
+    if (!this.canStep(delta)) return;
+    const next = this.items()[this.currentIndex + delta];
+    this.openById(next.externalId, undefined, next.status);
+  }
+
   ngOnInit(): void {
+    this.loadCounts();
     this.searchChanges.pipe(debounceTime(350), distinctUntilChanged(), takeUntil(this.destroy$)).subscribe(() => { this.page.set(1); this.load(); });
     this.load();
     // ?id=<externalId> (from a "new contact request" notification) opens that request's
@@ -62,10 +165,12 @@ export class ContactUsManagementComponent implements OnInit, OnDestroy {
       this.router.navigate([], { relativeTo: this.route, queryParams: { id: null }, queryParamsHandling: 'merge', replaceUrl: true });
     });
   }
-  ngOnDestroy(): void { this.detailRequest?.unsubscribe(); this.listRequest?.unsubscribe(); this.destroy$.next(); this.destroy$.complete(); }
+  ngOnDestroy(): void { this.countRequests.forEach(r => r.unsubscribe()); this.detailRequest?.unsubscribe(); this.listRequest?.unsubscribe(); this.destroy$.next(); this.destroy$.complete(); }
   onSearch(value: string): void { this.search = value; this.searchChanges.next(value.trim()); }
   clearSearch(): void { this.onSearch(''); }
-  setStatus(value: ContactUsStatus | 'all'): void { this.status.set(value); this.page.set(1); this.load(); }
+  setStatus(value: ContactUsStatus | 'all'): void {
+    // The thumb slides only when the user changes tab.
+    this.thumbReady = true; this.status.set(value); this.page.set(1); setTimeout(() => this.moveThumb()); this.load(); }
   load(): void {
     this.listRequest?.unsubscribe();
     this.loading.set(true); this.error.set('');
@@ -94,7 +199,7 @@ export class ContactUsManagementComponent implements OnInit, OnDestroy {
     this.drawerTrigger = trigger?.currentTarget as HTMLElement | undefined;
     this.detailLoading.set(true); this.detailError.set(''); this.selected.set(null);
     this.detailRequest = this.service.getRequest(externalId).subscribe({
-      next: detail => { this.selected.set(detail); this.detailLoading.set(false); this.items.update(rows => rows.map(r => r.externalId === externalId ? { ...r, status: detail.status } : r)); if (listedStatus !== undefined && listedStatus !== detail.status && this.status() !== 'all') this.load(); },
+      next: detail => { if (listedStatus !== undefined && listedStatus !== detail.status) this.loadCounts(); this.selected.set(detail); this.detailLoading.set(false); this.items.update(rows => rows.map(r => r.externalId === externalId ? { ...r, status: detail.status } : r)); if (listedStatus !== undefined && listedStatus !== detail.status && this.status() !== 'all') this.load(); },
       error: e => { this.detailError.set(extractApiErrorMessage(e, this.translate.instant('d3.contactUs.errors.detail'))); this.detailLoading.set(false); }
     });
   }
@@ -133,7 +238,7 @@ export class ContactUsManagementComponent implements OnInit, OnDestroy {
     this.service.closeRequest(detail.externalId, this.closeNote.trim() || undefined).subscribe({
       next: () => {
         const optimistic = { ...detail, status: 'Closed' as ContactUsStatus, closingNote: this.closeNote.trim() || null, closedAtUtc: new Date().toISOString() };
-        this.applyDetail(optimistic); this.closeDialogOpen.set(false); this.closing.set(false); if (this.status() !== 'all') this.load(); this.toastr.success(this.translate.instant('d3.contactUs.close.success'));
+        this.applyDetail(optimistic); this.closeDialogOpen.set(false); this.closing.set(false); this.loadCounts(); if (this.status() !== 'all') this.load(); this.toastr.success(this.translate.instant('d3.contactUs.close.success'));
         // Re-read the server's copy: if another admin closed it first the API answers
         // "Already closed." and keeps the original note/time, which the optimistic copy
         // above would otherwise misreport. Safe to call — the request is no longer New.

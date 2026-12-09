@@ -1,0 +1,81 @@
+<div class="fc-backdrop" (click)="close()"></div>
+<div class="fc-wrap" [dir]="dir">
+  <section class="fc-dialog" role="alertdialog" aria-modal="true" aria-labelledby="fc-title" aria-describedby="fc-cons"
+    cdkTrapFocus [cdkTrapFocusAutoCapture]="true">
+    <header class="fc-head">
+      <span class="fc-head__ic"><i-tabler [name]="icon" class="icon-24"></i-tabler></span>
+      <div class="fc-head__copy">
+        <h2 id="fc-title">{{ 'd3.featureSwitches.confirm.title' | translate: { name: name } }}</h2>
+        <p>{{ 'd3.featureSwitches.confirm.subtitle' | translate }}</p>
+      </div>
+      <button type="button" class="fc-close" (click)="close()" [disabled]="saving" [attr.aria-label]="'d3.featureSwitches.close' | translate">
+        <i-tabler name="x" class="icon-18"></i-tabler>
+      </button>
+    </header>
+
+    <div class="fc-body">
+      @if (!feature.serverReady) {
+        <div class="fc-box is-amber" role="note">
+          <h3><i-tabler name="server-off" class="icon-16"></i-tabler>{{ 'd3.featureSwitches.confirm.notReadyTitle' | translate }}</h3>
+          {{ 'd3.featureSwitches.confirm.notReadyWarn' | translate }}
+        </div>
+      }
+
+      <div class="fc-cons" id="fc-cons">
+        <div class="fc-box is-red">
+          <h3><i-tabler name="player-stop" class="icon-16"></i-tabler>{{ 'd3.featureSwitches.stops' | translate }}</h3>
+          {{ offEffect || ('d3.featureSwitches.confirm.effectFallback' | translate) }}
+        </div>
+        <div class="fc-box is-ink">
+          <h3><i-tabler name="circle-check" class="icon-16"></i-tabler>{{ 'd3.featureSwitches.continues' | translate }}</h3>
+          {{ 'd3.featureSwitches.continuesText' | translate }}
+        </div>
+      </div>
+
+      <section>
+        <p class="fc-eyebrow">{{ 'd3.featureSwitches.confirm.impactTitle' | translate }}</p>
+        @if (impactLoading) {
+          <div class="fc-skel" aria-busy="true"><span></span><span></span></div>
+        } @else if (impactFailed) {
+          <div class="fc-inline-error">
+            <span>{{ 'd3.featureSwitches.confirm.impactFailed' | translate }}</span>
+            <button type="button" class="fs-btn is-ghost" (click)="loadImpact()">
+              <i-tabler name="refresh" class="icon-14"></i-tabler>{{ 'd3.featureSwitches.retry' | translate }}
+            </button>
+          </div>
+        } @else if (impact?.length) {
+          <ul class="fc-impact">
+            @for (i of impact; track $index) {
+              <li><b>{{ fmt(i.count) }}</b><span>{{ label(i) }}</span></li>
+            }
+          </ul>
+        } @else {
+          <p class="fc-muted">{{ 'd3.featureSwitches.confirm.impactNone' | translate }}</p>
+        }
+      </section>
+
+      <label class="fc-note">
+        <span>{{ 'd3.featureSwitches.confirm.noteLabel' | translate }} <small>{{ 'd3.featureSwitches.confirm.optional' | translate }}</small></span>
+        <textarea rows="3" [(ngModel)]="note" [disabled]="saving" [attr.maxlength]="noteMax"
+          [class.is-invalid]="noteTooLong"
+          [placeholder]="'d3.featureSwitches.confirm.notePlaceholder' | translate"></textarea>
+        <span class="fc-note__foot">
+          <small><i-tabler name="history" class="icon-14"></i-tabler>{{ 'd3.featureSwitches.confirm.noteHint' | translate }}</small>
+          <small class="fc-note__count" [class.is-over]="noteTooLong">{{ fmt(noteLength) }} / {{ fmt(noteMax) }}</small>
+        </span>
+      </label>
+
+      @if (saveError) {
+        <p class="fc-error" role="alert"><i-tabler name="alert-circle" class="icon-16"></i-tabler>{{ saveError }}</p>
+      }
+    </div>
+
+    <footer class="fc-foot">
+      <button type="button" class="fs-btn" (click)="close()" [disabled]="saving">{{ 'd3.featureSwitches.cancel' | translate }}</button>
+      <button type="button" class="fs-btn is-danger-solid" [class.is-busy]="saving" [disabled]="saving || noteTooLong" (click)="confirm()">
+        <i-tabler [name]="saving ? 'loader-2' : 'power'" class="icon-16"></i-tabler>
+        {{ 'd3.featureSwitches.lockAll' | translate }}
+      </button>
+    </footer>
+  </section>
+</div>

@@ -1,180 +1,318 @@
-<div class="br" [dir]="currentDir">
+<div class="br br2" [dir]="currentDir">
 
-  <p class="br-intro">{{ 'd3.banRefunds.intro' | translate }}</p>
+  <!-- Header -->
+  <header class="b2-top">
+    <span class="b2-badge"><i-tabler name="receipt-refund" class="icon-22"></i-tabler></span>
+    <div class="b2-top__text">
+      <h2>{{ 'd3.banRefunds.layout.title' | translate }}</h2>
+      <p>{{ 'd3.banRefunds.intro' | translate }}</p>
+    </div>
+    <label class="b2-search">
+      <i-tabler name="search" class="icon-16"></i-tabler>
+      <input type="search" [value]="searchQuery" (input)="onSearch($any($event.target).value)"
+        [placeholder]="'d3.banRefunds.layout.searchPlaceholder' | translate"
+        [attr.aria-label]="'d3.banRefunds.layout.searchPlaceholder' | translate">
+    </label>
+    <button type="button" class="b2-ico" [class.is-busy]="loading" [disabled]="loading" (click)="refreshAll()"
+      [matTooltip]="'d3.banRefunds.refresh' | translate" [attr.aria-label]="'d3.banRefunds.refresh' | translate">
+      <i-tabler name="refresh" class="icon-16"></i-tabler>
+    </button>
+  </header>
+
+  <!-- Status summary -->
+  <section class="b2-sum">
+    <div class="b2-total">
+      <small>{{ 'd3.banRefunds.layout.total' | translate }}</small>
+      <b>{{ counts.All ?? '—' }}</b>
+      <em>{{ 'd3.banRefunds.layout.totalHint' | translate }}</em>
+    </div>
+    <div class="b2-sum__mid">
+      <div class="b2-sbar" aria-hidden="true">
+        @for (s of statusParts; track s.id) {
+          @if (counts[s.id]) { <i [ngClass]="'is-' + s.tone" [style.flex-grow]="counts[s.id]"></i> }
+        }
+      </div>
+      <div class="b2-legend">
+        @for (s of statusParts; track s.id) {
+          <span><i [ngClass]="'is-' + s.tone"></i>{{ s.labelKey | translate }} <b>{{ counts[s.id] ?? '—' }}</b></span>
+        }
+      </div>
+    </div>
+    @if (counts.ManualReview) {
+      <button type="button" class="b2-attn" (click)="setTab('ManualReview')">
+        <span class="b2-attn__n">{{ fmt(counts.ManualReview) }}</span>
+        <span><small>{{ 'd3.banRefunds.layout.needsYou' | translate }}</small><em>{{ 'd3.banRefunds.layout.showThem' | translate }}</em></span>
+      </button>
+    } @else if (counts.ManualReview === 0) {
+      <div class="b2-attn is-ok">
+        <i-tabler name="checks" class="icon-20"></i-tabler>
+        <span><small>{{ 'd3.banRefunds.layout.nothingWaiting' | translate }}</small></span>
+      </div>
+    }
+  </section>
 
   <!-- Tabs -->
-  <div class="br-tabs" role="tablist">
-    @for (tab of tabs; track tab.id) {
-      <button type="button" role="tab" class="br-tab"
-        [class.active]="activeTab === tab.id"
-        [attr.aria-selected]="activeTab === tab.id"
-        (click)="setTab(tab.id)">
-        {{ tab.labelKey | translate }}
-      </button>
-    }
-    <button type="button" class="br-refresh" [disabled]="loading" (click)="load()"
-      [matTooltip]="'d3.banRefunds.refresh' | translate"
-      [attr.aria-label]="'d3.banRefunds.refresh' | translate">
-      <i-tabler name="refresh"></i-tabler>
-    </button>
+  <div class="b2-bar">
+    <div class="b2-tabs" role="tablist">
+      @if (thumb) {
+        <span class="b2-tabs__thumb" aria-hidden="true" [class.is-ready]="thumbReady"
+          [style.width.px]="thumb.width" [style.height.px]="thumb.height"
+          [style.transform]="'translate(' + thumb.x + 'px, ' + thumb.y + 'px)'"></span>
+      }
+      @for (tab of tabs; track tab.id) {
+        <button #tabBtn type="button" role="tab" class="b2-tab" [attr.data-tab]="tab.id"
+          [class.active]="activeTab === tab.id" [attr.aria-selected]="activeTab === tab.id" (click)="setTab(tab.id)">
+          {{ tab.labelKey | translate }}
+          @if (counts[tab.id] !== null) {
+            <span class="b2-tab__count" [class.is-red]="tab.id === 'ManualReview' && counts[tab.id]">{{ fmt(counts[tab.id]!) }}</span>
+          }
+        </button>
+      }
+    </div>
+    <!-- TAS-2552: listing ban / merchant action / client action -->
+    <app-sanction-select class="b2-source" icon="filter" [options]="sourceOptions" [value]="sourceFilter"
+      [highlightWhenSet]="true" ariaLabel="d3.banRefunds.source.label"
+      (valueChange)="setSource($any($event))"></app-sanction-select>
   </div>
+
+  <!-- Opened from a sanction's "view refunds" (?sanctionId=) or a merchant (?accountId=) -->
+  @if (sanctionIdFilter || accountIdFilter) {
+    <div class="b2-focus" role="status">
+      <i-tabler name="gavel" class="icon-16" aria-hidden="true"></i-tabler>
+      <span>{{ (sanctionIdFilter ? 'd3.banRefunds.source.sanctionChip' : 'd3.banRefunds.source.accountChip') | translate: { id: sanctionIdFilter } }}</span>
+      <button type="button" (click)="clearSanctionFilter()">{{ 'd3.banRefunds.focus.clear' | translate }}</button>
+    </div>
+  }
+
+  <!-- Opened from a held settlement (?bookingNumber=) -->
+  @if (focusBooking && !loading && !loadError) {
+    <div class="b2-focus" [class.is-missing]="!focusFound" role="status">
+      <i-tabler [name]="focusFound ? 'target-arrow' : 'info-circle'" class="icon-16" aria-hidden="true"></i-tabler>
+      <span>{{ (focusFound ? 'd3.banRefunds.focus.showing' : 'd3.banRefunds.focus.notFound') | translate: { number: focusBooking } }}</span>
+      <button type="button" (click)="clearFocus()">{{ 'd3.banRefunds.focus.clear' | translate }}</button>
+    </div>
+  }
 
   @if (loading && rows.length === 0) {
     <app-dashboard-loading variant="table" [rows]="6"></app-dashboard-loading>
   } @else {
-    <div class="br-table-box" [class.is-refreshing]="loading">
-      <table class="br-table">
-        <thead>
-          <tr>
-            <th>{{ 'd3.banRefunds.table.booking' | translate }}</th>
-            <th>{{ 'd3.banRefunds.table.listing' | translate }}</th>
-            <th>{{ 'd3.banRefunds.table.guest' | translate }}</th>
-            <th>{{ 'd3.banRefunds.table.amount' | translate }}</th>
-            <th>{{ 'd3.banRefunds.table.attempts' | translate }}</th>
-            <th>{{ 'd3.banRefunds.table.status' | translate }}</th>
-            <th>{{ 'd3.banRefunds.table.date' | translate }}</th>
-            <th></th>
-          </tr>
-        </thead>
-        <tbody>
-          @for (row of rows; track row.id) {
-            <tr class="br-row">
-              <td>
-                <span class="br-label">{{ 'd3.banRefunds.table.booking' | translate }}</span>
-                <span class="br-booking">{{ row.bookingNumber || '—' }}</span>
-              </td>
-              <td>
-                <span class="br-label">{{ 'd3.banRefunds.table.listing' | translate }}</span>
-                @if (propertyLabel(row); as property) {
-                  <span class="br-property" [title]="property">{{ property }}</span>
-                } @else {
-                  <span class="br-text">—</span>
-                }
-                @if (unitLabel(row); as unit) {
-                  <span class="br-unit">{{ unit }}</span>
-                }
-              </td>
-              <td>
-                <span class="br-label">{{ 'd3.banRefunds.table.guest' | translate }}</span>
-                <span class="br-text">{{ row.guestName || '—' }}</span>
-              </td>
-              <td>
-                <span class="br-label">{{ 'd3.banRefunds.table.amount' | translate }}</span>
-                <span class="br-amount">
-                  {{ fmtAmountValue(row) }}
-                  @if (isSar(row)) {
-                    <span class="currency-icon" [class.currency-icon-en]="currencyIconEn"
-                      [style.-webkit-mask-image]="'url(' + currencyIconSrc + ')'"
-                      [style.mask-image]="'url(' + currencyIconSrc + ')'"
-                      role="img" [attr.aria-label]="'d3.banRefunds.currencySar' | translate"></span>
+    <section class="b2-card" [class.is-refreshing]="loading">
+      <div class="b2-scroll">
+        <table class="b2-table">
+          <thead>
+            <tr>
+              <th>{{ 'd3.banRefunds.table.booking' | translate }}</th>
+              <th>{{ 'd3.banRefunds.source.column' | translate }}</th>
+              <th>{{ 'd3.banRefunds.table.listing' | translate }}</th>
+              <th>{{ 'd3.banRefunds.table.amount' | translate }}</th>
+              <th>{{ 'd3.banRefunds.table.status' | translate }}</th>
+              <th>{{ 'd3.banRefunds.table.date' | translate }}</th>
+              <th><span class="b2-hidden">{{ 'd3.banRefunds.layout.actions' | translate }}</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (row of visibleRows; track row.id; let i = $index) {
+              <tr class="b2-row br-row" [style.--d]="i"
+                [class.is-focused]="isFocused(row)"
+                [class.is-open]="isOpen(row)"
+                (click)="toggleRow(row)">
+                <td>
+                  <span class="b2-mlabel">{{ 'd3.banRefunds.table.booking' | translate }}</span>
+                  <b class="b2-bk">{{ row.bookingNumber || '—' }}</b>
+                  <small class="b2-sub">{{ row.guestName || '—' }}</small>
+                </td>
+                <td>
+                  <span class="b2-mlabel">{{ 'd3.banRefunds.source.column' | translate }}</span>
+                  <b class="b2-src" [ngClass]="'is-' + (row.source || 'ListingBan')">{{ sourceKey(row) | translate }}</b>
+                  @if (row.source === 'MerchantSanction') {
+                    @if (canOpenSourceAccount(row)) {
+                      <button type="button" class="b2-src-link" (click)="openSourceAccount(row, $event)">{{ row.accountName || '—' }}</button>
+                    } @else {
+                      <small class="b2-sub">{{ row.accountName || '—' }}</small>
+                    }
+                  } @else if (row.source === 'ClientSanction') {
+                    <small class="b2-sub">{{ row.guestName || '—' }}</small>
+                  }
+                  @if (row.sanctionId) { <small class="b2-sub" dir="ltr">#{{ row.sanctionId }}</small> }
+                </td>
+                <td>
+                  <span class="b2-mlabel">{{ 'd3.banRefunds.table.listing' | translate }}</span>
+                  @if (propertyLabel(row); as property) {
+                    <b class="b2-prop" [title]="property">{{ property }}</b>
                   } @else {
-                    {{ row.currencyCode }}
+                    <span class="b2-muted">—</span>
                   }
-                </span>
-              </td>
-              <td>
-                <span class="br-label">{{ 'd3.banRefunds.table.attempts' | translate }}</span>
-                <span class="br-text">{{ fmt(row.attempts) }}</span>
-              </td>
-              <td>
-                <span class="br-label">{{ 'd3.banRefunds.table.status' | translate }}</span>
-                <div class="br-status-cell">
-                  <span class="br-status" [ngClass]="statusMeta(row).cls">
-                    <span class="br-dot"></span>
-                    {{ (retryingIds.has(row.id) && row.status === 'Pending' ? 'd3.banRefunds.status.retrying' : statusMeta(row).key) | translate }}
+                  @if (unitLabel(row); as unit) { <small class="b2-sub">{{ unit }}</small> }
+                </td>
+                <td>
+                  <span class="b2-mlabel">{{ 'd3.banRefunds.table.amount' | translate }}</span>
+                  <span class="b2-amt" [class.is-zero]="!row.amount">
+                    {{ fmtAmountValue(row) }}
+                    @if (isSar(row)) {
+                      <span class="currency-icon" [class.currency-icon-en]="currencyIconEn"
+                        [style.-webkit-mask-image]="'url(' + currencyIconSrc + ')'"
+                        [style.mask-image]="'url(' + currencyIconSrc + ')'"
+                        role="img" [attr.aria-label]="'d3.banRefunds.currencySar' | translate"></span>
+                    } @else {
+                      {{ row.currencyCode }}
+                    }
                   </span>
-                  @if (row.status !== 'Succeeded' && failureLabel(row); as reason) {
-                    <span class="br-failure" [title]="reason">
-                      <i-tabler name="alert-circle" class="br-error-icon"></i-tabler>
-                      <span class="br-failure-text">{{ reason }}</span>
+                </td>
+                <td>
+                  <span class="b2-mlabel">{{ 'd3.banRefunds.table.status' | translate }}</span>
+                  <div class="b2-st">
+                    <span class="b2-pill" [ngClass]="pillTone(row)" [class.is-spin]="isRetrying(row)">
+                      {{ (isRetrying(row) ? 'd3.banRefunds.status.retrying' : statusMeta(row).key) | translate }}
                     </span>
-                  }
-                  @if (row.status !== 'Succeeded' && row.status !== 'Resolved' && row.lastError?.trim()) {
-                    <!-- The raw gateway message tells the admin whether a retry can work or it must be handled manually. -->
-                    <button type="button" class="br-tech-toggle"
-                      [attr.aria-expanded]="expandedErrorIds.has(row.id)"
-                      [attr.aria-controls]="'br-tech-' + row.id"
-                      (click)="toggleError(row.id)">
-                      <i-tabler [name]="expandedErrorIds.has(row.id) ? 'chevron-up' : 'chevron-down'" class="br-tech-icon"></i-tabler>
-                      {{ (expandedErrorIds.has(row.id) ? 'd3.banRefunds.technicalDetailsHide' : 'd3.banRefunds.technicalDetails') | translate }}
-                    </button>
-                    @if (expandedErrorIds.has(row.id)) {
-                      <code class="br-tech-details" dir="ltr" [id]="'br-tech-' + row.id">{{ row.lastError }}</code>
+                    @if (row.status === 'Pending' && row.nextAttemptAt) {
+                      <small class="b2-sub">{{ 'd3.banRefunds.nextAttempt' | translate: { date: fmtDate(row.nextAttemptAt) } }}</small>
+                    } @else if (!isNothingToRefund(row)) {
+                      <small class="b2-sub">{{ 'd3.banRefunds.layout.attempts' | translate: { count: fmt(row.attempts) } }}</small>
                     }
-                  }
-                  @if (row.status === 'Pending' && row.nextAttemptAt) {
-                    <span class="br-sub">{{ 'd3.banRefunds.nextAttempt' | translate: { date: fmtDate(row.nextAttemptAt) } }}</span>
-                  }
-                  @if (row.status === 'Resolved') {
-                    <span class="br-sub">
-                      {{ 'd3.banRefunds.resolvedBy' | translate: { name: row.resolvedByAdminName || '—' } }}
-                    </span>
-                    @if (row.resolutionNote) {
-                      <span class="br-note" [title]="row.resolutionNote">{{ row.resolutionNote }}</span>
+                  </div>
+                </td>
+                <td>
+                  <span class="b2-mlabel">{{ 'd3.banRefunds.table.date' | translate }}</span>
+                  <span class="b2-date">{{ fmtDate(row.status === 'Resolved' ? row.resolvedAt : (row.lastAttemptAt || row.createdAt)) }}</span>
+                </td>
+                <td class="b2-acts-cell">
+                  <div class="b2-acts">
+                    @if (row.status === 'ManualReview' && canManage() && !retryingIds.has(row.id)) {
+                      <button type="button" class="b2-btn" [disabled]="busyIds.has(row.id)" (click)="$event.stopPropagation(); retry(row)">
+                        <i-tabler name="refresh" class="icon-14"></i-tabler>
+                        {{ 'd3.banRefunds.actions.retry' | translate }}
+                      </button>
+                      <button type="button" class="b2-btn is-ink" [disabled]="busyIds.has(row.id)" (click)="$event.stopPropagation(); resolve(row)">
+                        <i-tabler name="check" class="icon-14"></i-tabler>
+                        {{ 'd3.banRefunds.actions.resolve' | translate }}
+                      </button>
                     }
-                  }
-                </div>
-              </td>
-              <td>
-                <span class="br-label">{{ 'd3.banRefunds.table.date' | translate }}</span>
-                <span class="br-date">{{ fmtDate(row.status === 'Resolved' ? row.resolvedAt : (row.lastAttemptAt || row.createdAt)) }}</span>
-              </td>
-              <td class="br-actions-cell">
-                @if (row.status === 'ManualReview' && canManage() && !retryingIds.has(row.id)) {
-                  <div class="br-actions">
-                    <button type="button" class="br-btn br-btn--retry" [disabled]="busyIds.has(row.id)" (click)="retry(row)">
-                      <i-tabler name="refresh" class="br-btn-icon"></i-tabler>
-                      {{ 'd3.banRefunds.actions.retry' | translate }}
-                    </button>
-                    <button type="button" class="br-btn br-btn--resolve" [disabled]="busyIds.has(row.id)" (click)="resolve(row)">
-                      <i-tabler name="check" class="br-btn-icon"></i-tabler>
-                      {{ 'd3.banRefunds.actions.resolve' | translate }}
+                    <button type="button" class="b2-chev" [class.is-hidden]="!canExpand(row)"
+                      [attr.aria-expanded]="isOpen(row)" [attr.aria-label]="'d3.banRefunds.layout.details' | translate"
+                      (click)="$event.stopPropagation(); toggleRow(row)">
+                      <i-tabler name="chevron-down" class="icon-16"></i-tabler>
                     </button>
                   </div>
-                }
-              </td>
-            </tr>
-          } @empty {
-            <tr>
-              <td colspan="8" class="br-empty-cell">
-                @if (loadError) {
-                  <app-dashboard-empty variant="error" icon="cloud-off" titleKey="d3.banRefunds.errors.loadTitle" descKey="d3.banRefunds.errors.loadDesc">
-                    <button type="button" class="br-btn br-btn--retry br-empty-retry" (click)="load()">
-                      <i-tabler name="refresh" class="br-btn-icon"></i-tabler>
-                      {{ 'd3.banRefunds.refresh' | translate }}
-                    </button>
-                  </app-dashboard-empty>
-                } @else {
-                  <app-dashboard-empty icon="receipt-refund" titleKey="d3.banRefunds.empty.title" descKey="d3.banRefunds.empty.desc"></app-dashboard-empty>
-                }
-              </td>
-            </tr>
-          }
-        </tbody>
-      </table>
-    </div>
-  }
+                </td>
+              </tr>
 
-  @if (!loading && totalPages > 1) {
-    <div class="br-pagination">
-      <span class="br-total">{{ 'd3.banRefunds.pagination.total' | appPlural: totalCount }}</span>
-      <div class="br-pages">
-        <button class="br-page-btn" [disabled]="currentPage === 1" (click)="changePage(currentPage - 1)">
-          <i-tabler [name]="currentDir === 'rtl' ? 'chevron-right' : 'chevron-left'" class="icon-18"></i-tabler>
-        </button>
-        @for (item of visiblePages; track $index) {
-          @if (item === '...') {
-            <span class="br-ellipsis">...</span>
-          } @else {
-            <button class="br-page-btn" [class.active]="currentPage === item" (click)="changePage($any(item))">
-              {{ fmt($any(item)) }}
-            </button>
-          }
-        }
-        <button class="br-page-btn" [disabled]="currentPage === totalPages" (click)="changePage(currentPage + 1)">
-          <i-tabler [name]="currentDir === 'rtl' ? 'chevron-left' : 'chevron-right'" class="icon-18"></i-tabler>
-        </button>
+              @if (isOpen(row)) {
+                <tr class="b2-detail">
+                  <td colspan="7">
+                    <div class="b2-strip">
+                      @if (row.status === 'Resolved') {
+                        <div class="b2-box">
+                          <h4><i-tabler name="user-check" class="icon-14"></i-tabler>{{ 'd3.banRefunds.resolvedBy' | translate: { name: row.resolvedByAdminName || '—' } }}</h4>
+                          <!-- BUG-1481: how the case was closed, not just that it was closed. -->
+                          @if (hasResolutionMethod(row)) {
+                            <div class="b2-resolution">
+                              <span class="b2-res-chip" [class.is-norefund]="row.resolvedWithoutRefund">
+                                <i-tabler [name]="row.resolvedWithoutRefund ? 'receipt-off' : 'credit-card'" class="icon-14"></i-tabler>
+                                {{ resolutionMethodKey(row) | translate }}
+                              </span>
+                              @if (row.resolvedWithoutRefund && noRefundReasonLabel(row); as reason) {
+                                <span class="b2-res-chip">{{ reason }}</span>
+                              }
+                              @if (row.noRefundAttachmentUrl) {
+                                <a class="b2-res-link" [href]="row.noRefundAttachmentUrl" target="_blank" rel="noopener noreferrer">
+                                  <i-tabler name="paperclip" class="icon-14"></i-tabler>{{ 'd3.banRefunds.resolution.attachment' | translate }}
+                                </a>
+                              }
+                            </div>
+                          }
+                          <p class="b2-text">{{ row.resolutionNote || ('d3.banRefunds.layout.noNote' | translate) }}</p>
+                        </div>
+                      } @else if (failureLabel(row) || row.lastError?.trim()) {
+                        <div class="b2-box">
+                          <h4><i-tabler name="alert-circle" class="icon-14"></i-tabler>{{ 'd3.banRefunds.layout.whyFailed' | translate }}</h4>
+                          @if (failureLabel(row); as reason) { <p class="b2-reason">{{ reason }}</p> }
+                          @if (row.lastError?.trim()) {
+                            <!-- The raw gateway message tells the admin whether a retry can work or it must be handled manually. -->
+                            <button type="button" class="b2-tech-toggle" [attr.aria-expanded]="expandedErrorIds.has(row.id)"
+                              [attr.aria-controls]="'br-tech-' + row.id" (click)="toggleError(row.id)">
+                              <i-tabler name="code" class="icon-14"></i-tabler>
+                              {{ (expandedErrorIds.has(row.id) ? 'd3.banRefunds.technicalDetailsHide' : 'd3.banRefunds.technicalDetails') | translate }}
+                              <i-tabler name="chevron-down" class="icon-14 b2-tech-chev"></i-tabler>
+                            </button>
+                            @if (expandedErrorIds.has(row.id)) {
+                              <code class="b2-code" dir="ltr" [id]="'br-tech-' + row.id">{{ row.lastError }}</code>
+                            }
+                          }
+                        </div>
+                      } @else {
+                        <div class="b2-box">
+                          <h4><i-tabler name="circle-check" class="icon-14"></i-tabler>{{ 'd3.banRefunds.status.succeeded' | translate }}</h4>
+                          <p class="b2-text">{{ 'd3.banRefunds.layout.doneHint' | translate }}</p>
+                        </div>
+                      }
+
+                      <!-- What the backend records about the run: start, last attempt, next attempt / outcome -->
+                      <div class="b2-box">
+                        <h4><i-tabler name="clock" class="icon-14"></i-tabler>{{ 'd3.banRefunds.layout.timeline' | translate }}</h4>
+                        <ul class="b2-steps">
+                          @if (row.status === 'Resolved') {
+                            <li><i class="is-ok"></i><b>{{ 'd3.banRefunds.layout.stepResolved' | translate }}</b><span>{{ fmtDate(row.resolvedAt) }}</span></li>
+                          } @else if (row.status === 'Succeeded') {
+                            <li><i class="is-ok"></i><b>{{ 'd3.banRefunds.layout.stepRefunded' | translate }}</b><span>{{ fmtDate(row.lastAttemptAt) }}</span></li>
+                          }
+                          @if (row.status === 'Pending' && row.nextAttemptAt) {
+                            <li><i class="is-wait"></i><b>{{ 'd3.banRefunds.layout.stepNext' | translate }}</b><span>{{ fmtDate(row.nextAttemptAt) }}</span></li>
+                          }
+                          @if (row.status !== 'Succeeded' && row.lastAttemptAt) {
+                            <li><i class="is-fail"></i><b>{{ 'd3.banRefunds.layout.stepLast' | translate: { count: fmt(row.attempts) } }}</b><span>{{ fmtDate(row.lastAttemptAt) }}</span></li>
+                          }
+                          <li><i></i><b>{{ 'd3.banRefunds.layout.stepStarted' | translate }}</b><span>{{ fmtDate(row.createdAt) }}</span></li>
+                        </ul>
+                      </div>
+                    </div>
+                  </td>
+                </tr>
+              }
+            } @empty {
+              <tr class="b2-empty-row">
+                <td colspan="7">
+                  @if (loadError) {
+                    <app-dashboard-empty variant="error" icon="cloud-off" titleKey="d3.banRefunds.errors.loadTitle" descKey="d3.banRefunds.errors.loadDesc">
+                      <button type="button" class="b2-btn" (click)="load()">
+                        <i-tabler name="refresh" class="icon-14"></i-tabler>
+                        {{ 'd3.banRefunds.refresh' | translate }}
+                      </button>
+                    </app-dashboard-empty>
+                  } @else if (searchQuery.trim()) {
+                    <app-dashboard-empty variant="search" titleKey="d3.emptyState.noResults.title" descKey="d3.banRefunds.layout.searchPageHint"></app-dashboard-empty>
+                  } @else {
+                    <app-dashboard-empty icon="receipt-off" titleKey="d3.banRefunds.empty.title" descKey="d3.banRefunds.empty.desc"></app-dashboard-empty>
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
       </div>
-    </div>
+
+      @if (totalPages > 1) {
+        <div class="b2-foot">
+          <span>{{ 'd3.banRefunds.pagination.total' | appPlural: totalCount }}</span>
+          <div class="b2-pager">
+            <button type="button" [attr.aria-label]="'common.pagination.previousPage' | translate"
+              [disabled]="currentPage === 1 || loading" (click)="changePage(currentPage - 1)">
+              <i-tabler [name]="currentDir === 'rtl' ? 'chevron-right' : 'chevron-left'" class="icon-16"></i-tabler>
+            </button>
+            @for (item of visiblePages; track $index) {
+              @if (item === '...') {
+                <span class="b2-pager__gap">…</span>
+              } @else {
+                <button type="button" [class.active]="currentPage === item" [attr.aria-current]="currentPage === item ? 'page' : null"
+                  [disabled]="loading" (click)="changePage($any(item))">{{ fmt($any(item)) }}</button>
+              }
+            }
+            <button type="button" [attr.aria-label]="'common.pagination.nextPage' | translate"
+              [disabled]="currentPage === totalPages || loading" (click)="changePage(currentPage + 1)">
+              <i-tabler [name]="currentDir === 'rtl' ? 'chevron-left' : 'chevron-right'" class="icon-16"></i-tabler>
+            </button>
+          </div>
+        </div>
+      }
+    </section>
   }
 </div>

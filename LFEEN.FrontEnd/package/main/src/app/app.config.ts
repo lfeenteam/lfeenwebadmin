@@ -26,6 +26,7 @@ import { ToastrModule } from 'ngx-toastr';
 import { provideToastr } from 'ngx-toastr';
 import { AuthInterceptor } from './guards/auth.interceptor';
 import { ServiceBusyInterceptor } from './guards/service-busy.interceptor';
+import { SidebarCountsInterceptor } from './guards/sidebar-counts.interceptor';
 import { ChunkLoadErrorHandler } from './guards/chunk-load-error.handler';
 import { ParamAwareRouteReuseStrategy } from './guards/param-aware-route-reuse.strategy';
 import { Directionality } from '@angular/cdk/bidi';
@@ -54,10 +55,19 @@ export function HttpLoaderFactory(http: HttpClient): any {
   return new TranslateHttpLoader(http, './assets/i18n/', '.json');
 }
 
+// One toast look everywhere: close button + a thin time bar (styled in assets/scss/pages/_toast.scss).
+const TOASTR_OPTIONS = {
+  positionClass: 'toast-top-right',
+  preventDuplicates: true,
+  closeButton: true,
+  progressBar: true,
+  timeOut: 5000,
+};
+
 export const appConfig: ApplicationConfig = {
   providers: [
     provideAnimationsAsync(), // required animations providers
-    provideToastr(), // Toastr providers
+    provideToastr(TOASTR_OPTIONS), // Toastr providers
     provideZoneChangeDetection({ eventCoalescing: true }),
     { provide: ErrorHandler, useClass: ChunkLoadErrorHandler },
     // Overlays (dialogs, snackbars, datepickers…) follow the current language even when it
@@ -95,13 +105,16 @@ export const appConfig: ApplicationConfig = {
       useClass: AuthInterceptor,
       multi: true,
     },
+    // Re-reads the sidebar's pending counts after a change on a counted page (TAS-2711).
+    {
+      provide: HTTP_INTERCEPTORS,
+      useClass: SidebarCountsInterceptor,
+      multi: true,
+    },
     provideAnimationsAsync(),
     importProvidersFrom(
       FormsModule,
-      ToastrModule.forRoot({
-        positionClass: 'toast-top-right',
-        preventDuplicates: true,
-      }),
+      ToastrModule.forRoot(TOASTR_OPTIONS),
       ReactiveFormsModule,
       MaterialModule,
       NgxPermissionsModule.forRoot(),

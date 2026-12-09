@@ -23,6 +23,8 @@ import {
   summarizeUserAgent
 } from '../ops-log-table/audit-presentation';
 import { appLocale } from 'src/app/utils/locale-format.util';
+import { avatarTone } from '../../../../utils/avatar-tone.util';
+import { CopyService } from '../../../../services/copy.service';
 
 const I18N = 'd3.teamManagement.opsLog.details';
 
@@ -42,6 +44,7 @@ export const AUDIT_DETAIL_NOT_FOUND = 'notFound';
   styleUrl: './audit-detail-drawer.component.scss'
 })
 export class AuditDetailDrawerComponent implements OnInit {
+  private readonly copier = inject(CopyService);
   private readonly auditsService = inject(OperationAuditsService);
   private readonly dialogRef = inject(MatDialogRef<AuditDetailDrawerComponent>);
   private readonly router = inject(Router);
@@ -62,6 +65,7 @@ export class AuditDetailDrawerComponent implements OnInit {
   readonly statusKey = auditStatusKey(this.item.status);
   readonly departmentName = auditDepartmentName(this.item);
   readonly initials = auditInitials(this.item.actorName);
+  readonly avatarTone = avatarTone;
   readonly entityRoute = auditEntityRoute(this.item);
   readonly entityTypeLabel = this.translateOr(`${I18N}.entityTypes.${this.item.entityType}`, this.item.entityType);
   readonly durationLabel = this.formatDuration(this.item.durationMilliseconds);
@@ -107,6 +111,23 @@ export class AuditDetailDrawerComponent implements OnInit {
     }));
   }
 
+  // The list row already carries these; the detail call is only a fallback for older APIs.
+  get errorCode(): string | null {
+    if (this.item.status === 'Succeeded') return null;
+    return this.item.errorCode || this.detail()?.errorCode || null;
+  }
+
+  get httpStatusCode(): number | null {
+    if (this.item.status === 'Succeeded') return null;
+    return this.item.httpStatusCode ?? this.detail()?.httpStatusCode ?? null;
+  }
+
+  /** Plain-language reason for common HTTP statuses (e.g. 404 → "Item not found"). */
+  get httpReason(): string {
+    const code = this.httpStatusCode;
+    return code ? this.translateOr(`${I18N}.httpStatuses.${code}`, '') : '';
+  }
+
   get ipAddress(): string | null {
     return formatAuditIp(this.detail()?.ipAddress ?? null);
   }
@@ -116,11 +137,7 @@ export class AuditDetailDrawerComponent implements OnInit {
   }
 
   copy(value: string | null): void {
-    if (!value) return;
-    navigator.clipboard?.writeText(value).then(
-      () => this.toastr.success(this.translate.instant(`${I18N}.copied`)),
-      () => undefined
-    );
+    this.copier.copy(value, { successKey: `${I18N}.copied` });
   }
 
   private get locale(): string {

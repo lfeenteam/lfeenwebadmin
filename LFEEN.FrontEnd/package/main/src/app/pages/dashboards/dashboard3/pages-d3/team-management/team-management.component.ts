@@ -21,7 +21,6 @@ import { EmployeeListComponent } from './components/employee-list/employee-list.
 import { StatsRowComponent } from './components/stats-row/stats-row.component';
 import { TabsBarComponent } from './components/tabs-bar/tabs-bar.component';
 import { DeptCardComponent } from './components/dept-card/dept-card.component';
-import { ManagerCardComponent } from './components/manager-card/manager-card.component';
 import { LogsFilterComponent, LogsFilterOption } from './components/logs-filter/logs-filter.component';
 import { OpsLogTableComponent } from './components/ops-log-table/ops-log-table.component';
 import {
@@ -30,6 +29,7 @@ import {
   AuditDetailDrawerData
 } from './components/audit-detail-drawer/audit-detail-drawer.component';
 import { DashboardLoadingComponent } from 'src/app/components/dashboard3/dashboard-loading/dashboard-loading.component';
+import { DashboardEmptyComponent } from 'src/app/components/dashboard3/dashboard-empty/dashboard-empty.component';
 import { PageTitleOverrideService } from '../../services/page-title-override.service';
 import { appLocale } from 'src/app/utils/locale-format.util';
 import { PermissionService } from '../../services/permission.service';
@@ -49,10 +49,10 @@ import { AppPluralPipe } from 'src/app/pipes/app-plural.pipe';
     StatsRowComponent,
     TabsBarComponent,
     DeptCardComponent,
-    ManagerCardComponent,
     LogsFilterComponent,
     OpsLogTableComponent,
     DashboardLoadingComponent,
+    DashboardEmptyComponent,
     AppPluralPipe
   ],
   // Scoped here so audit rows are discarded with the page (never shared across sign-ins).
@@ -80,6 +80,8 @@ export class TeamManagementComponent implements OnInit, OnDestroy {
   stats: StatItem[] = [];
   departmentId: string | null = null;
   selectedDepartment: Department | null = null;
+  /** /team-management/:id points at a department that doesn't exist (BUG-3638). */
+  deptNotFound = false;
 
   // Synced from service signals via effect()
   departments: Department[] = [];
@@ -169,7 +171,12 @@ export class TeamManagementComponent implements OnInit, OnDestroy {
     combineLatest([this.route.params, this.route.queryParams])
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(([params, queryParams]) => {
-        this.departmentId = params['id'] || null;
+        const nextId = params['id'] || null;
+        if (nextId !== this.departmentId) {
+          this.deptNotFound = false;
+          this.selectedDepartment = null;
+        }
+        this.departmentId = nextId;
         if (this.departmentId) {
           this.activeTab = 'employees';
           this.loadDepartmentDetails(this.departmentId);
@@ -177,6 +184,7 @@ export class TeamManagementComponent implements OnInit, OnDestroy {
           this.pageTitleOverride.clear();
           if (queryParams['tab'] === 'employees') {
             this.setActiveTab('employees');
+            this.focusEmployee(queryParams['employeeId']);
           } else if (queryParams['tab'] === 'logs' && this.canViewAudits()) {
             this.setActiveTab('logs');
           } else {
@@ -189,6 +197,26 @@ export class TeamManagementComponent implements OnInit, OnDestroy {
 
   ngOnDestroy(): void {
     this.pageTitleOverride.clear();
+  }
+
+  /**
+   * ?employeeId=<userId> (the header search, TAS-2999): there's no employee page, so the
+   * employees list is narrowed to that one employee — searched by e-mail, which is unique.
+   * The param is dropped once read; the search box keeps the filter until it's cleared.
+   */
+  private focusEmployee(employeeId: unknown): void {
+    const id = typeof employeeId === 'string' ? employeeId.trim() : '';
+    if (!id) return;
+    this.router.navigate([], { relativeTo: this.route, queryParams: { employeeId: null }, queryParamsHandling: 'merge', replaceUrl: true });
+    this.departmentService.getEmployeeById(id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: employee => {
+        this.departmentService.setEmployeeRoleId(null);
+        this.departmentService.setEmployeeDeptFilter(null);
+        this.departmentService.setEmployeeSearch(employee.email || employee.fullName || '');
+        this.cdr.markForCheck();
+      },
+      error: () => this.toastr.error(this.translate.instant('d3.globalSearch.itemNotFound')),
+    });
   }
 
   loadEmployeeFilterOptions(): void {
@@ -256,16 +284,32 @@ export class TeamManagementComponent implements OnInit, OnDestroy {
   loadDepartmentDetails(id: string): void {
     this.departmentService.getDepartmentById(id).subscribe({
       next: (dept) => {
+        if (id !== this.departmentId) return;
+        this.deptNotFound = false;
         this.selectedDepartment = dept;
         this.updateStats();
         this.pageTitleOverride.set(
           this.currentLang === 'ar' ? (dept.nameAr ?? dept.name) : (dept.nameEn ?? dept.name)
         );
+        this.cdr.markForCheck();
       },
-      error: () => undefined
+      // The department doesn't exist (404, or 400 for a malformed id): show "not found"
+      // with a way back instead of the employees list's retry bar (BUG-3638).
+      error: (err: { status?: number }) => {
+        if (id !== this.departmentId) return;
+        if (err?.status === 404 || err?.status === 400) {
+          this.deptNotFound = true;
+          this.selectedDepartment = null;
+          this.cdr.markForCheck();
+        }
+      }
     });
 
     this.departmentService.loadEmployeesForDept(id);
+  }
+
+  backToTeam(): void {
+    this.router.navigate(['/', this.currentLang, 'd3', 'team-management']);
   }
 
   // Tab clicks go through the URL (?tab=) so a refresh reopens the same tab;
@@ -312,7 +356,8 @@ export class TeamManagementComponent implements OnInit, OnDestroy {
         maxWidth: '100vw',
         height: '100vh',
         autoFocus: false,
-        panelClass: 'audit-drawer-panel'
+        panelClass: 'audit-drawer-panel',
+        backdropClass: 'audit-drawer-backdrop'
       }
     );
 
@@ -330,32 +375,33 @@ export class TeamManagementComponent implements OnInit, OnDestroy {
     if (this.departmentId && this.selectedDepartment) {
       const s = this.departmentService.deptEmployeeStats();
       this.stats = [
-        { label: 'd3.teamManagement.stats.totalEmployees', value: s?.totalTeam ?? this.selectedDepartment.employeeCount, icon: 'assets/images/svgs/Group.svg', color: 'primary', valueColor: '#000' },
-        { label: 'd3.teamManagement.stats.activeManagers', value: s?.activeManagers ?? 0, icon: 'assets/images/svgs/Group (2).svg', color: 'success', valueColor: '#16a34a' },
-        { label: 'd3.teamManagement.stats.pendingActivation', value: s?.inactiveEmployees ?? 0, icon: 'assets/images/svgs/Group (3).svg', color: 'warning', valueColor: '#d97706' }
+        { label: 'd3.teamManagement.stats.totalEmployees', value: s?.totalTeam ?? this.selectedDepartment.employeeCount, icon: 'assets/images/svgs/Group.svg', color: 'primary', valueColor: 'var(--d3-ink-950)' },
+        { label: 'd3.teamManagement.stats.activeManagers', value: s?.activeManagers ?? 0, icon: 'assets/images/svgs/Group (2).svg', color: 'success', valueColor: 'var(--d3-green-600)' },
+        { label: 'd3.teamManagement.stats.pendingActivation', value: s?.inactiveEmployees ?? 0, icon: 'assets/images/svgs/Group (3).svg', color: 'warning', valueColor: 'var(--d3-amber-600)' }
       ];
     } else if (this.activeTab === 'structure') {
       const s = this.departmentService.departmentStats();
       this.stats = [
-        { label: 'd3.teamManagement.stats.totalEmployees',  value: s?.totalEmployees  ?? '—', icon: 'assets/images/svgs/Group.svg',     color: 'primary', valueColor: '#000'    },
-        { label: 'd3.teamManagement.stats.departmentCount', value: s?.totalDepartments ?? '—', icon: 'assets/images/svgs/Group (1).svg', color: 'accent',  valueColor: '#000'    },
-        { label: 'd3.teamManagement.stats.activeManagers',  value: s?.activeManagers   ?? '—', icon: 'assets/images/svgs/Group (2).svg', color: 'success', valueColor: '#16a34a' },
+        { label: 'd3.teamManagement.stats.totalEmployees',  value: s?.totalEmployees  ?? '—', icon: 'assets/images/svgs/Group.svg',     color: 'primary', valueColor: 'var(--d3-ink-950)'    },
+        { label: 'd3.teamManagement.stats.departmentCount', value: s?.totalDepartments ?? '—', icon: 'assets/images/svgs/Group (1).svg', color: 'accent',  valueColor: 'var(--d3-ink-950)'    },
+        { label: 'd3.teamManagement.stats.activeManagers',  value: s?.activeManagers   ?? '—', icon: 'assets/images/svgs/Group (2).svg', color: 'success', valueColor: 'var(--d3-green-600)' },
       ];
     } else if (this.activeTab === 'logs') {
       const s = this.audits.stats();
       const fmt = (n: number | null | undefined) =>
         n == null ? '—' : n.toLocaleString(appLocale(this.currentLang));
       this.stats = [
-        { label: 'd3.teamManagement.stats.totalOps', value: fmt(s?.total), icon: 'database', color: 'primary', valueColor: '#000' },
-        { label: 'd3.teamManagement.stats.successfulOps', value: fmt(s?.succeeded), icon: 'circle-check', color: 'success', valueColor: '#16a34a' },
-        { label: 'd3.teamManagement.stats.failedOps', value: fmt(s?.failed), icon: 'alert-triangle', color: 'danger', valueColor: '#ef4444' },
-        { label: 'd3.teamManagement.stats.rejectedOps', value: fmt(s?.denied), icon: 'circle-x', color: 'warning', valueColor: '#d97706' }
+        { label: 'd3.teamManagement.stats.totalOps', value: fmt(s?.total), icon: 'database', color: 'primary', valueColor: 'var(--d3-ink-950)' },
+        { label: 'd3.teamManagement.stats.successfulOps', value: fmt(s?.succeeded), icon: 'circle-check', color: 'success', valueColor: 'var(--d3-green-600)' },
+        { label: 'd3.teamManagement.stats.userErrorOps', value: fmt(s?.userError), icon: 'alert-circle', color: 'orange', valueColor: 'var(--d3-orange-600)' },
+        { label: 'd3.teamManagement.stats.failedOps', value: fmt(s?.failed), icon: 'alert-triangle', color: 'danger', valueColor: 'var(--d3-red-500)' },
+        { label: 'd3.teamManagement.stats.rejectedOps', value: fmt(s?.denied), icon: 'circle-x', color: 'warning', valueColor: 'var(--d3-amber-600)' }
       ];
     } else {
       const s = this.departmentService.departmentStats();
       this.stats = [
-        { label: 'd3.teamManagement.stats.totalEmployees',  value: s?.totalEmployees   ?? '—', icon: 'assets/images/svgs/Group.svg',     color: 'primary', valueColor: '#000' },
-        { label: 'd3.teamManagement.stats.departmentCount', value: s?.totalDepartments ?? '—', icon: 'assets/images/svgs/Group (1).svg', color: 'accent',  valueColor: '#000' },
+        { label: 'd3.teamManagement.stats.totalEmployees',  value: s?.totalEmployees   ?? '—', icon: 'assets/images/svgs/Group.svg',     color: 'primary', valueColor: 'var(--d3-ink-950)' },
+        { label: 'd3.teamManagement.stats.departmentCount', value: s?.totalDepartments ?? '—', icon: 'assets/images/svgs/Group (1).svg', color: 'accent',  valueColor: 'var(--d3-ink-950)' },
       ];
     }
   }
@@ -421,7 +467,7 @@ export class TeamManagementComponent implements OnInit, OnDestroy {
 
     const dialogRef = this.dialog.open(DeleteConfirmDialogComponent, {
       width: '440px',
-      data: { title: titleKey, message: messageKey },
+      data: { title: titleKey, message: messageKey, tone: isActivating ? 'success' : 'warning' },
       panelClass: 'custom-confirm-dialog'
     });
 

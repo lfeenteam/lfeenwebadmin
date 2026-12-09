@@ -1,216 +1,195 @@
 @if (sim) {
   <div class="drawer-backdrop" (click)="close()"></div>
-  <aside class="esim-drawer" [dir]="currentDir" role="dialog" aria-modal="true" aria-labelledby="esim-detail-title"
+  <aside class="esim-drawer ezd" [dir]="currentDir" role="dialog" aria-modal="true" aria-labelledby="esim-detail-title"
     cdkTrapFocus [cdkTrapFocusAutoCapture]="true">
 
-    <header class="drawer-header">
-      <div>
-        <h2 id="esim-detail-title" class="drawer-title">{{ 'd3.esim.detail.title' | translate }}</h2>
-        <p class="drawer-subtitle">{{ 'd3.esim.detail.subtitle' | translate }}</p>
+    <header class="ezd-head">
+      <span class="ezd-mark"><i-tabler name="device-sim" class="icon-20"></i-tabler></span>
+      <div class="ezd-head__text">
+        <small>{{ sim.userName || '-' }} · {{ sim.destinationName }}</small>
+        <h2 id="esim-detail-title">
+          {{ 'd3.esim.detail.title' | translate }}
+          <span class="ezd-pill" [class]="'ezd-pill is-' + statusKey">{{ 'd3.esim.status.' + statusKey | translate }}</span>
+        </h2>
       </div>
-      <button type="button" class="drawer-close-btn" cdkFocusInitial (click)="close()"
-        [attr.aria-label]="'d3.esim.detail.close' | translate">
-        <i-tabler name="x" class="icon-18"></i-tabler>
+      <button type="button" class="ezd-ico" cdkFocusInitial (click)="close()" [attr.aria-label]="'d3.esim.detail.close' | translate">
+        <i-tabler name="x" class="icon-16"></i-tabler>
       </button>
     </header>
 
-    <div class="drawer-body">
+    <div class="ezd-body">
 
       @if (sim.needsSupportAttention) {
-        <section class="attention-banner" role="status">
+        <section class="ezd-attn" role="status">
           <i-tabler name="alert-triangle" class="icon-18"></i-tabler>
-          <div class="stack">
-            <strong>{{ 'd3.esim.attention.badge' | translate }}</strong>
+          <div>
+            <b>{{ 'd3.esim.attention.badge' | translate }}</b>
             <small>{{ 'd3.esim.attention.hint' | translate }}</small>
           </div>
         </section>
       }
 
-      <!-- SIM card -->
-      <section class="sim-card">
-        <div class="sim-card-top">
-          <span class="scope-pill">{{ 'd3.esim.scope.' + sim.destinationType.toLowerCase() | translate }}</span>
-          <span class="sim-chip"><i-tabler name="device-sim" class="icon-18"></i-tabler></span>
+      <!-- The SIM drawn as a physical card -->
+      <section class="ezd-card">
+        <div class="ezd-card__top">
+          <span class="ezd-chip" aria-hidden="true"></span>
+          <span class="ezd-card__scope">{{ 'd3.esim.scope.' + sim.destinationType.toLowerCase() | translate }} · {{ sim.destinationCode }}</span>
         </div>
-
         <!-- Data-only eSIMs have no phone number — ICCID is the SIM's identifier. -->
-        <div class="sim-field">
-          <span class="field-label">ICCID</span>
-          <strong class="sim-number" dir="ltr">{{ formattedIccid }}</strong>
+        <span class="ezd-card__lbl">ICCID</span>
+        <strong class="ezd-card__iccid" dir="ltr">{{ formattedIccid }}</strong>
+        <button type="button" class="ezd-copy" (click)="copyTranNo()" [disabled]="!sim.esimTranNo"
+          [attr.aria-label]="('d3.esim.detail.tranNo' | translate) + ': ' + (sim.esimTranNo || '-')">
+          <span dir="ltr">{{ sim.esimTranNo || '-' }}</span>
+          <i-tabler [name]="copied ? 'check' : 'copy'" class="icon-12"></i-tabler>
+        </button>
+        <div class="ezd-card__row">
+          <div><span class="ezd-card__lbl">{{ 'd3.esim.detail.network' | translate }}</span><b><span dir="ltr">{{ sim.networkType || '-' }}</span> · {{ sim.operatorsSummary || '-' }}</b></div>
+          <div><span class="ezd-card__lbl">{{ 'd3.esim.detail.currentPlan' | translate }}</span><b>{{ sim.totalVolumeText }} · {{ durationKey | translate:{ count: fmt(sim.totalDuration), unit: sim.durationUnit } }}</b></div>
         </div>
+      </section>
 
-        <div class="sim-field">
-          <span class="field-label">{{ 'd3.esim.detail.tranNo' | translate }}</span>
-          <span class="sim-iccid" dir="ltr">{{ sim.esimTranNo || '-' }}</span>
-        </div>
-
-        <div class="sim-card-bottom">
-          <div class="sim-network">
-            <span class="carrier-badge"><i-tabler name="antenna-bars-5" class="icon-18"></i-tabler></span>
-            <div class="stack">
-              <span class="field-label">{{ 'd3.esim.detail.network' | translate }}</span>
-              <strong dir="ltr">{{ sim.networkType || '-' }}</strong>
+      <!-- Data usage -->
+      <section class="ezd-sec">
+        <h3><i-tabler name="wifi" class="icon-16"></i-tabler>{{ 'd3.esim.detail.usage.title' | translate }}<small><span class="ezd-plan" [class.is-unlimited]="isUnlimited">{{ sim.dataPlanLabel }}</span></small></h3>
+        <div class="ezd-usage">
+          @if (isUnlimited) {
+            <div class="ezd-gauge is-unlimited" role="img" [attr.aria-label]="'d3.esim.layout.unlimitedUsage' | translate">
+              <svg viewBox="0 0 96 96" aria-hidden="true">
+                <circle class="bg" cx="48" cy="48" r="40"></circle>
+              </svg>
+              <span><i-tabler name="infinity" class="ezd-gauge__inf"></i-tabler><small>{{ 'd3.esim.layout.unlimited' | translate }}</small></span>
             </div>
-          </div>
-          <div class="stack align-end">
-            <span class="field-label">{{ 'd3.esim.detail.currentPlan' | translate }}</span>
-            <strong>{{ sim.totalVolumeText }}</strong>
+          } @else {
+            <div class="ezd-gauge" role="progressbar" aria-valuemin="0" aria-valuemax="100" [attr.aria-valuenow]="usagePercent"
+              [attr.aria-label]="'d3.esim.detail.usage.title' | translate">
+              <svg viewBox="0 0 96 96" aria-hidden="true">
+                <circle class="bg" cx="48" cy="48" r="40"></circle>
+                <circle class="fg" cx="48" cy="48" r="40" [style.--len]="gaugeLength"
+                  [attr.stroke-dasharray]="gaugeLength" [attr.stroke-dashoffset]="gaugeLength * (1 - usagePercent / 100)"></circle>
+              </svg>
+              <span><b>{{ fmt(usagePercent) }}%</b><small>{{ 'd3.esim.layout.used' | translate }}</small></span>
+            </div>
+          }
+          <div class="ezd-ufacts">
+            <div><small>{{ 'd3.esim.detail.usage.used' | translate }}</small><b>{{ sim.usedVolumeText }}</b></div>
+            <div><small>{{ 'd3.esim.detail.usage.total' | translate }}</small><b>{{ sim.totalVolumeText }}</b></div>
+            <div><small>{{ 'd3.esim.detail.validity' | translate }}</small><b>{{ durationKey | translate:{ count: fmt(sim.totalDuration), unit: sim.durationUnit } }}</b></div>
+            <div><small>{{ 'd3.esim.dates.expiry' | translate }}</small><b>{{ expiryDate || ('d3.esim.dates.afterActivation' | translate) }}</b></div>
           </div>
         </div>
       </section>
 
-      <!-- Journey -->
-      <section class="panel">
-        <div class="panel-head">
-          <div>
-            <h3>{{ 'd3.esim.detail.journey.title' | translate }}</h3>
-            <p>{{ 'd3.esim.detail.journey.subtitle' | translate }}</p>
-          </div>
-          <span class="plan-pill" [class.is-unlimited]="isUnlimited">{{ sim.dataPlanLabel }}</span>
-        </div>
-
-        <ol class="journey">
+      <!-- Journey: purchased → installed → activated → expires -->
+      <section class="ezd-sec">
+        <h3><i-tabler name="route" class="icon-16"></i-tabler>{{ 'd3.esim.detail.journey.title' | translate }}</h3>
+        <ol class="ezd-journey">
+          <span class="ezd-journey__fill" [style.--w]="journeyFill" aria-hidden="true"></span>
           @for (step of journey; track step.titleKey; let i = $index) {
-            <li class="journey-step" [class.is-done]="step.done">
-              <span class="step-marker">{{ fmt(i + 1) }}</span>
-              <div class="step-copy">
-                <strong>{{ step.titleKey | translate }}</strong>
-                <small>{{ step.descKey | translate }}</small>
-              </div>
-              @if (step.date) {
-                <span class="step-date">{{ step.date }}</span>
-              }
+            <li [class.is-done]="step.done" [class.is-end]="step.end" [style.--i]="i">
+              <i><i-tabler [name]="step.icon" class="icon-14"></i-tabler></i>
+              <b>{{ step.titleKey | translate }}</b>
+              <small>{{ step.noteKey ? (step.noteKey | translate) : (step.date || ('d3.esim.layout.notYet' | translate)) }}</small>
             </li>
           }
         </ol>
       </section>
 
-      <!-- User -->
-      <section class="panel user-panel">
-        <span class="user-avatar">{{ initials }}</span>
-        <div class="stack user-copy">
-          <strong>{{ sim.userName || '-' }}</strong>
-          <small>{{ sim.userEmail || '-' }}</small>
-        </div>
-        <span class="status-pill" [class]="'status-pill status-' + statusKey">
-          {{ 'd3.esim.status.' + statusKey | translate }}
-          <span class="dot"></span>
-        </span>
-      </section>
-
-      <!-- Data usage -->
-      <section class="usage">
-        <div class="usage-head">
-          <strong>{{ 'd3.esim.detail.usage.title' | translate }}</strong>
-          <span>{{ fmt(usagePercent) }}%</span>
-        </div>
-        <div class="usage-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" [attr.aria-valuenow]="usagePercent"
-          [attr.aria-label]="'d3.esim.detail.usage.title' | translate">
-          <span class="usage-fill" [style.width.%]="usagePercent"></span>
-        </div>
-        <div class="usage-foot">
-          <span>{{ 'd3.esim.detail.usage.total' | translate }}: {{ sim.totalVolumeText }}</span>
-          <span>{{ 'd3.esim.detail.usage.used' | translate }}: {{ sim.usedVolumeText }}</span>
-        </div>
-      </section>
-
-      <!-- Facts -->
-      <section class="facts">
-        <div class="fact">
-          <span class="field-label">{{ 'd3.esim.detail.country' | translate }}</span>
-          <strong class="fact-inline"><span class="code-badge">{{ sim.destinationCode }}</span>{{ sim.destinationName }}</strong>
-        </div>
-        <div class="fact">
-          <span class="field-label">{{ 'd3.esim.detail.scope' | translate }}</span>
-          <strong>{{ 'd3.esim.scope.' + sim.destinationType.toLowerCase() | translate }}</strong>
-        </div>
-        <div class="fact">
-          <span class="field-label">{{ 'd3.esim.detail.validity' | translate }}</span>
-          <strong>{{ durationKey | translate:{ count: fmt(sim.totalDuration), unit: sim.durationUnit } }}</strong>
-        </div>
-        <div class="fact">
-          <span class="field-label">{{ 'd3.esim.detail.simsCount' | translate }}</span>
-          <strong>{{ fmt(sim.userTotalEsims) }}</strong>
-        </div>
-        <div class="fact">
-          <span class="field-label">{{ 'd3.esim.detail.carrier' | translate }}</span>
-          <strong>{{ sim.operatorsSummary || '-' }}</strong>
-        </div>
-        <div class="fact">
-          <span class="field-label">{{ 'd3.esim.detail.planPrice' | translate }}</span>
-          <strong class="fact-inline">
-            {{ fmtAmount(sim.paymentStatus ? sim.totalSar : sim.priceSar) }}
-            <img [src]="currencyIconSrc" alt="" class="riyal-icon" [class.is-text-currency]="currentLang === 'en'">
-          </strong>
-        </div>
-      </section>
-
       <!-- The ORDER behind this SIM; an orphan SIM (no order) has no payment status. -->
-      @if (sim.paymentStatus) {
-        <section class="refund-panel">
-          <div class="stack">
-            <strong class="fact-inline">
-              {{ 'd3.esim.refund.panelTitle' | translate }}
-              <span class="pay-pill" [class]="'pay-pill pay-' + paymentStatusKey">{{ paymentStatusLabel }}</span>
-            </strong>
-            <small>
-              {{ 'd3.esim.refund.refunded' | translate }}: {{ fmtAmount(sim.refundedSar) }}
-              · {{ 'd3.esim.refund.remaining' | translate }}: {{ fmtAmount(sim.refundableRemainingSar) }}
-              {{ 'd3.esim.refund.sar' | translate }}
-            </small>
-          </div>
-          @if (canRefund && sim.isRefundable) {
-            <button type="button" class="refund-btn" [disabled]="busy" (click)="refund.emit()">
-              <i-tabler name="receipt-refund" class="icon-16"></i-tabler>
-              {{ 'd3.esim.refund.action' | translate }}
-            </button>
+      <section class="ezd-sec">
+        <h3>
+          <i-tabler name="receipt" class="icon-16"></i-tabler>{{ 'd3.esim.refund.panelTitle' | translate }}
+          @if (sim.paymentStatus) {
+            <small><span class="ezd-pay" [class]="'ezd-pay pay-' + paymentStatusKey">{{ paymentStatusLabel }}</span></small>
           }
-        </section>
-      }
+        </h3>
+        @if (sim.paymentStatus) {
+          <div class="ezd-money">
+            <div>
+              <small>{{ 'd3.esim.refund.total' | translate }}</small>
+              <b>{{ fmtAmount(sim.totalSar) }}<img [src]="currencyIconSrc" alt="" class="ezd-riyal" [class.is-text-currency]="currentLang === 'en'"></b>
+            </div>
+            <div>
+              <small>{{ 'd3.esim.refund.refunded' | translate }}</small>
+              <b>{{ fmtAmount(sim.refundedSar) }}<img [src]="currencyIconSrc" alt="" class="ezd-riyal" [class.is-text-currency]="currentLang === 'en'"></b>
+            </div>
+            <div class="is-rem">
+              <small>{{ 'd3.esim.refund.remaining' | translate }}</small>
+              <b>{{ fmtAmount(sim.refundableRemainingSar) }}<img [src]="currencyIconSrc" alt="" class="ezd-riyal" [class.is-text-currency]="currentLang === 'en'"></b>
+            </div>
+          </div>
+          <div class="ezd-paybar" aria-hidden="true"><i [style.width.%]="refundedPercent"></i></div>
+        } @else {
+          <div class="ezd-money is-one">
+            <div>
+              <small>{{ 'd3.esim.detail.planPrice' | translate }}</small>
+              <b>{{ fmtAmount(sim.priceSar) }}<img [src]="currencyIconSrc" alt="" class="ezd-riyal" [class.is-text-currency]="currentLang === 'en'"></b>
+            </div>
+          </div>
+        }
+        <div class="ezd-cust">
+          <span class="ezd-av">{{ initials }}</span>
+          <div>
+            <b>{{ sim.userName || '-' }}</b>
+            <!-- userTotalEsims counts every SIM this customer owns. -->
+            <small>{{ sim.userEmail || '-' }} · {{ 'd3.esim.detail.userSims' | translate:{ count: fmt(sim.userTotalEsims) } }}</small>
+          </div>
+          <span class="ezd-code">{{ sim.destinationCode }}</span>
+        </div>
+      </section>
 
       <!-- Support actions log (who did what, why, when) — separate from the journey on purpose. -->
-      <section class="panel">
-        <div class="panel-head">
-          <div>
-            <h3>{{ 'd3.esim.adminLog.title' | translate }}</h3>
-            <p>{{ 'd3.esim.adminLog.subtitle' | translate }}</p>
-          </div>
-        </div>
-
+      <section class="ezd-sec">
+        <h3><i-tabler name="history" class="icon-16"></i-tabler>{{ 'd3.esim.adminLog.title' | translate }}
+          @if (adminLog.length) { <small>{{ fmt(adminLog.length) }}</small> }
+        </h3>
         @if (adminLog.length) {
-          <ul class="admin-log">
-            @for (entry of adminLog; track $index) {
-              <li class="admin-log-item" [class]="'admin-log-item log-' + (entry.key ?? 'other')">
-                <span class="log-icon"><i-tabler [name]="entry.icon" class="icon-16"></i-tabler></span>
-                <div class="log-body">
-                  <div class="log-top">
-                    <strong>{{ entry.label }}</strong>
-                    @if (entry.date) {
-                      <span class="step-date">{{ entry.date }}</span>
+          <ul class="ezd-log">
+            @for (entry of adminLog; track $index; let i = $index) {
+              <li [class]="'log-' + (entry.key ?? 'other')" [style.--i]="i">
+                <span class="ezd-log__ic"><i-tabler [name]="entry.icon" class="icon-14"></i-tabler></span>
+                <div>
+                  <b>
+                    {{ entry.label }}
+                    @if (entry.amount !== null) {
+                      · <span class="ezd-amt">{{ fmtAmount(entry.amount) }}<img [src]="currencyIconSrc" alt="" class="ezd-riyal" [class.is-text-currency]="currentLang === 'en'"></span>
                     }
-                  </div>
-                  <small class="log-admin">
-                    <i-tabler name="user" class="icon-12"></i-tabler>
-                    {{ entry.adminName }}
-                  </small>
-                  @if (entry.amount !== null) {
-                    <span class="log-amount fact-inline">
-                      {{ 'd3.esim.adminLog.amount' | translate }}: {{ fmtAmount(entry.amount) }}
-                      <img [src]="currencyIconSrc" alt="" class="riyal-icon" [class.is-text-currency]="currentLang === 'en'">
-                    </span>
-                  }
-                  @if (entry.reason) {
-                    <p class="log-reason">{{ entry.reason }}</p>
-                  }
+                  </b>
+                  @if (entry.reason) { <p>{{ entry.reason }}</p> }
+                  <small><i-tabler name="user" class="icon-12"></i-tabler>{{ entry.adminName }}@if (entry.date) { · {{ entry.date }} }</small>
                 </div>
               </li>
             }
           </ul>
         } @else {
-          <p class="admin-log-empty">{{ 'd3.esim.adminLog.empty' | translate }}</p>
+          <p class="ezd-empty">{{ 'd3.esim.adminLog.empty' | translate }}</p>
         }
       </section>
-
     </div>
+
+    @if (canRefund) {
+      <footer class="ezd-foot">
+        @if (sim.isRefundable) {
+          <button type="button" class="ezd-btn is-ink is-grow" [disabled]="busy" (click)="refund.emit()">
+            <i-tabler name="receipt-refund" class="icon-16"></i-tabler>{{ 'd3.esim.refund.action' | translate }}
+          </button>
+        }
+        @if (canSuspend) {
+          <button type="button" class="ezd-btn" [disabled]="busy" (click)="stateChange.emit('suspend')">
+            <i-tabler name="player-pause" class="icon-16"></i-tabler>{{ 'd3.esim.actions.suspend' | translate }}
+          </button>
+        }
+        @if (canUnsuspend) {
+          <button type="button" class="ezd-btn" [disabled]="busy" (click)="stateChange.emit('unsuspend')">
+            <i-tabler name="player-play" class="icon-16"></i-tabler>{{ 'd3.esim.actions.unsuspend' | translate }}
+          </button>
+        }
+        @if (canRevoke) {
+          <button type="button" class="ezd-btn is-danger" [disabled]="busy" (click)="stateChange.emit('revoke')">
+            <i-tabler name="ban" class="icon-16"></i-tabler>{{ 'd3.esim.actions.revoke' | translate }}
+          </button>
+        }
+      </footer>
+    }
   </aside>
 }

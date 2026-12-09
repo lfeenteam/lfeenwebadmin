@@ -266,6 +266,24 @@ export class InvitationEditorStore implements OnDestroy {
     return v ? this.variableLabel(v) : suggestion;
   }
 
+  /**
+   * An issue as the admin should read it. The server's message names fields by number
+   * ({{1}} to {{8}}) or English key ({{mobile}}), which the editor never shows, so known
+   * codes get our own text with the field labels. Unknown codes keep the server's message.
+   */
+  issueMessage(issue: InvitationIssue): string {
+    if (issue.code !== 'UNKNOWN_VARIABLE' || !this.variables.length) return issue.message;
+    // Left-to-right isolate (LRI … PDI): keeps "{{9}}" readable inside Arabic text.
+    const text = String.fromCodePoint(0x2066) + (issue.text ?? '').trim() + String.fromCodePoint(0x2069);
+    if (issue.suggestion) {
+      return this.translate.instant('d3.demoAccounts.invitation.issues.UNKNOWN_VARIABLE_SUGGEST', {
+        text,
+        suggestion: this.suggestionLabel(issue.suggestion),
+      });
+    }
+    return this.translate.instant('d3.demoAccounts.invitation.issues.UNKNOWN_VARIABLE', { text });
+  }
+
   /** The variable a token names, by number ({{1}}) or key ({{name}}). */
   variableFor(ident: string): InvitationVariable | undefined {
     const id = ident.toLowerCase();

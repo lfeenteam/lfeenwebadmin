@@ -11,7 +11,7 @@
         </svg>
       </div>
 
-      <h2 class="success-title">{{ (isCorrection ? 'd3.wallet.correct.successTitle' : 'd3.wallet.adjust.successTitle') | translate }}</h2>
+      <h2 id="wallet-adjust-title" class="success-title">{{ (isCorrection ? 'd3.wallet.correct.successTitle' : 'd3.wallet.adjust.successTitle') | translate }}</h2>
       <p class="success-message">{{ 'd3.wallet.adjust.successMessage' | translate }}</p>
 
       <div class="detail-card success-card">
@@ -39,7 +39,7 @@
         <i-tabler name="hourglass" class="icon-32"></i-tabler>
       </div>
 
-      <h2 class="success-title">{{ 'd3.wallet.adjust.pendingTitle' | translate }}</h2>
+      <h2 id="wallet-adjust-title" class="success-title">{{ 'd3.wallet.adjust.pendingTitle' | translate }}</h2>
       <p class="success-message">{{ 'd3.wallet.adjust.pendingMessage' | translate }}</p>
 
       <div class="detail-card success-card">
@@ -70,7 +70,7 @@
       <i-tabler [name]="isCorrection ? 'arrow-back-up' : 'cash-banknote'" class="icon-20"></i-tabler>
     </div>
     <div class="header-text">
-      <h2>{{ (isCorrection ? 'd3.wallet.correct.title' : 'd3.wallet.adjust.title') | translate }}</h2>
+      <h2 id="wallet-adjust-title">{{ (isCorrection ? 'd3.wallet.correct.title' : 'd3.wallet.adjust.title') | translate }}</h2>
       <p>{{ (isCorrection ? 'd3.wallet.correct.subtitle' : 'd3.wallet.adjust.subtitle') | translate }}</p>
     </div>
     <button type="button" class="close-btn" [attr.aria-label]="'common.cancel' | translate" (click)="close()">

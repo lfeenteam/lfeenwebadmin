@@ -1,0 +1,47 @@
+@use '../lfeen-payments-shared' as *;
+
+:host { display: contents; }
+
+.lp-dialog * { font-family: 'Cairo', sans-serif; }
+.lp-dialog .lp-mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace !important; }
+
+.cf-scopes {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  legend {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 8px;
+    font-size: 13px;
+    font-weight: 800;
+    color: $ink;
+  }
+}
+
+.cf-all {
+  border: 0;
+  background: none;
+  color: var(--d3-ink-700);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 800;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.cf-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 6px; }
+
+.cf-scope {
+  padding: 8px 10px;
+  border: 1px solid $line;
+  border-radius: 12px;
+  b { display: block; font-size: 13px; font-weight: 800; }
+  bdi { font-size: 11.5px; color: $sub; }
+  &.is-on { border-color: var(--d3-ink-900); background: var(--d3-slate-50); }
+}

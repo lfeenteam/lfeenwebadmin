@@ -1,4 +1,4 @@
-import { RecalculationBlocker } from './settlement.model';
+import { PayoutBlocker, RecalculationBlocker } from './settlement.model';
 
 const KIND_KEYS: Record<string, string> = {
   RefundAfterPayout: 'd3.settlements.recalc.kind.refundAfterPayout',
@@ -23,6 +23,53 @@ export function rawBlockerTexts(blockers: RecalculationBlocker[] | null | undefi
     .map(b => (typeof b === 'string' ? b : [b?.code, b?.message].filter(Boolean).join(': ')))
     .map(b => (b ?? '').toString().trim())
     .filter(Boolean);
+}
+
+/** The admin page where a blocking refund is retried / resolved. */
+export type RefundPage = 'cancellation-refunds' | 'ban-refunds';
+
+/** One blocker as the admin reads it. */
+export interface BlockerView {
+  /** Localized by the core; null on an older core (the dialog then shows its fixed summary). */
+  message: string | null;
+  bookingNumber: string | null;
+  /** Refund job status (ManualReview / Pending …), passed on so the refunds page opens the right tab. */
+  status: string | null;
+  page: RefundPage | null;
+}
+
+/** "ListingBan…" / "Cancellation…" (refundType, code or legacy class name) → its refunds page. */
+function refundPageOf(...hints: (string | null | undefined)[]): RefundPage | null {
+  const text = hints.filter(Boolean).join(' ').toLowerCase();
+  if (text.includes('ban')) return 'ban-refunds';
+  if (text.includes('cancel')) return 'cancellation-refunds';
+  return null;
+}
+
+/**
+ * Blockers to show the admin. `blockerDetails` (structured, localized, with the booking
+ * number) wins; on an older core the legacy texts still say which refunds page and status.
+ */
+export function blockerViews(
+  blockers: RecalculationBlocker[] | null | undefined,
+  details: PayoutBlocker[] | null | undefined,
+): BlockerView[] {
+  const structured = (details ?? []).filter(d => !!d && !!(d.message || d.code || d.refundJobId));
+  if (structured.length) {
+    return structured.map(d => ({
+      message: (d.message ?? '').trim() || null,
+      bookingNumber: (d.bookingNumber ?? '').trim() || null,
+      status: (d.status ?? '').trim() || null,
+      page: refundPageOf(d.refundType, d.code),
+    }));
+  }
+  // "CancellationRefundJob 62 (ManualReview) on booking <GUID>" — the GUID is never shown.
+  return rawBlockerTexts(blockers).map(raw => ({
+    message: null,
+    bookingNumber: null,
+    status: /\(([A-Za-z]+)\)/.exec(raw)?.[1] ?? null,
+    page: refundPageOf(raw),
+  }));
 }
 
 const STATUS_KEYS: Record<string, string> = {
@@ -53,6 +100,11 @@ const PAYMENT_METHOD_KEYS: Record<string, string> = {
   visa: 'd3.settlements.paymentMethods.visa',
   mastercard: 'd3.settlements.paymentMethods.mastercard',
   gatewayonline: 'd3.settlements.paymentMethods.gatewayOnline',
+  // BUG-1485: the rest of the core's PaymentMethod values, as chargebacks report them.
+  cardbank: 'd3.settlements.paymentMethods.cardBank',
+  cash: 'd3.settlements.paymentMethods.cash',
+  walletpoints: 'd3.settlements.paymentMethods.walletPoints',
+  other: 'd3.settlements.paymentMethods.other',
 };
 
 /** Payment method → label key, or null to show the server value as-is. */

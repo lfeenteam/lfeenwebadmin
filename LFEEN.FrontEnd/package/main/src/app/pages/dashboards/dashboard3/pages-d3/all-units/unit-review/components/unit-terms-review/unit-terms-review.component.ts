@@ -17,6 +17,7 @@ import { AdminAdditionalCondition } from '../../../../../interfaces/additional-c
 import { formatTimeOfDay } from 'src/app/utils/date-format.util';
 import { UnitLoadStateComponent } from 'src/app/components/dashboard3/unit-load-state/unit-load-state.component';
 import { classifyLoadError, LoadFailure } from '../../../../../utils/api-error.util';
+import { UnitReviewStepperComponent } from '../unit-review-stepper/unit-review-stepper.component';
 
 interface UnitRule {
   icon: string;
@@ -27,9 +28,9 @@ interface UnitRule {
 @Component({
   selector: 'app-unit-terms-review',
   standalone: true,
-  imports: [CommonModule, FormsModule, TablerIconsModule, TranslateModule, MaterialModule, ReviewEmptyStateComponent, AdditionalConditionsReviewComponent, UnitLoadStateComponent],
+  imports: [CommonModule, FormsModule, TablerIconsModule, TranslateModule, MaterialModule, ReviewEmptyStateComponent, AdditionalConditionsReviewComponent, UnitLoadStateComponent, UnitReviewStepperComponent],
   templateUrl: './unit-terms-review.component.html',
-  styleUrl: './unit-terms-review.component.scss'
+  styleUrls: ['./unit-terms-review.component.scss', './unit-terms-layout.scss']
 })
 export class UnitTermsReviewComponent implements OnInit, OnDestroy {
   termsData: UnitTermsResponse | null = null;
@@ -61,6 +62,10 @@ export class UnitTermsReviewComponent implements OnInit, OnDestroy {
     private dialog: MatDialog,
     private pageBreadcrumbTrail: PageBreadcrumbTrailService
   ) {}
+
+  /** House rules the host turned on / left off, shown as two groups. */
+  get appliedRules(): UnitRule[] { return this.mappedConditions.filter(r => r.approved); }
+  get notAppliedRules(): UnitRule[] { return this.mappedConditions.filter(r => !r.approved); }
 
   get currentDir(): 'rtl' | 'ltr' {
     return this.translate.currentLang === 'en' ? 'ltr' : 'rtl';

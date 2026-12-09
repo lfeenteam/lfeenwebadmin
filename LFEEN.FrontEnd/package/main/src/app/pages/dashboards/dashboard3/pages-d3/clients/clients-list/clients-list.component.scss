@@ -1,0 +1,218 @@
+$ink: var(--d3-ink-950);
+$sub: var(--d3-slate-500);
+$line: var(--d3-slate-200);
+
+:host { display: block; }
+
+.cl { display: flex; flex-direction: column; gap: 16px; font-family: 'Cairo', sans-serif; }
+
+.cl-top {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  h2 { margin: 0; font-size: 22px; font-weight: 900; color: $ink; }
+  p { margin: 2px 0 0; font-size: 14px; color: $sub; line-height: 1.8; }
+}
+
+.cl-badge {
+  flex-shrink: 0;
+  width: 48px;
+  height: 48px;
+  border-radius: 15px;
+  background: $ink;
+  color: var(--d3-ink-0);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  i-tabler { display: flex; }
+}
+
+.cl-tabs {
+  display: flex;
+  gap: 6px;
+  padding: 5px;
+  border: 1px solid $line;
+  border-radius: 16px;
+  background: var(--d3-ink-0);
+  align-self: flex-start;
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.cl-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 38px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: $sub;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+  i-tabler { display: flex; }
+  &:hover:not(.is-active) { background: var(--d3-slate-100); }
+  &.is-active { background: $ink; color: var(--d3-ink-0); }
+  &:focus-visible { outline: 2px solid $ink; outline-offset: 2px; }
+}
+
+.cl-tools { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-start; }
+
+.cl-search-wrap { flex: 1 1 280px; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+
+.cl-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 42px;
+  padding: 0 12px;
+  border: 1px solid $line;
+  border-radius: 12px;
+  background: var(--d3-ink-0);
+  color: $sub;
+  i-tabler { display: flex; }
+  input { border: 0; outline: none; background: transparent; flex: 1; min-width: 0; font: inherit; font-size: 14px; color: $ink; }
+  &:focus-within { border-color: var(--d3-slate-400); }
+}
+
+.cl-hint { font-size: 12px; color: $sub; }
+
+.cl-select {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  > span { font-size: 12px; font-weight: 700; color: $sub; }
+}
+
+.cl-card {
+  background: var(--d3-ink-0);
+  border: 1px solid $line;
+  border-radius: 20px;
+  overflow: hidden;
+  transition: opacity 0.2s ease;
+  &.is-refreshing { opacity: 0.6; }
+}
+
+// Steps below are measured on the table's own width, not the viewport, so an
+// open sidebar is counted (1280 → ~982, 1024/768 → ~726–742).
+.cl-scroll {
+  overflow-x: auto;
+  container-type: inline-size;
+  container-name: clients-table;
+}
+
+.cl-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13.5px;
+
+  th {
+    text-align: start;
+    padding: 12px 14px;
+    font-size: 12px;
+    font-weight: 800;
+    color: $sub;
+    background: var(--d3-slate-50);
+    border-bottom: 1px solid $line;
+    white-space: nowrap;
+  }
+
+  td {
+    padding: 12px 14px;
+    border-bottom: 1px solid var(--d3-slate-100);
+    color: $ink;
+    vertical-align: middle;
+    white-space: nowrap;
+  }
+
+  tbody tr:not(.cl-empty-row) {
+    cursor: pointer;
+    &:hover { background: var(--d3-slate-50); }
+    &:focus-visible { outline: 2px solid $ink; outline-offset: -2px; }
+  }
+
+  tbody tr:last-child td { border-bottom: 0; }
+}
+
+.cl-email { display: inline-block; max-width: 220px; overflow: hidden; text-overflow: ellipsis; vertical-align: bottom; }
+
+.cl-email-inline { display: none; font-size: 12px; color: $sub; }
+
+.cl-mlabel { display: none; }
+.cl-muted { color: $sub; }
+
+// Table layout only (cards take over at ≤760px below).
+@media (min-width: 761px) {
+  @container clients-table (max-width: 1099.98px) {
+    .cl-table th, .cl-table td { padding-inline: 10px; }
+    .cl-email { max-width: 160px; }
+  }
+
+  // Narrow card: drop the identity column (shown on the client page) and move
+  // the email under the phone, so «الحالة» and the rest fit without scrolling.
+  @container clients-table (max-width: 899.98px) {
+    .cl-col-email, .cl-col-identity { display: none; }
+    .cl-email-inline { display: block; }
+  }
+}
+
+.cl-pill {
+  display: inline-flex;
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--d3-amber-800);
+  background: var(--d3-amber-50);
+  border: 1px solid var(--d3-amber-200);
+  &.is-ok { color: var(--d3-green-700); background: var(--d3-green-50); border-color: var(--d3-green-200); }
+}
+
+.cl-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 14px;
+  border-top: 1px solid $line;
+  font-size: 13px;
+  color: $sub;
+}
+
+.cl-pager {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+  button {
+    min-width: 34px;
+    height: 34px;
+    border-radius: 10px;
+    border: 1px solid $line;
+    background: var(--d3-ink-0);
+    font: inherit;
+    font-weight: 700;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    i-tabler { display: flex; }
+    &.active { background: $ink; color: var(--d3-ink-0); border-color: $ink; }
+    &:disabled { opacity: 0.5; cursor: default; }
+  }
+}
+
+.cl-gap { padding: 0 4px; align-self: center; }
+
+@media (max-width: 760px) {
+  .cl-table thead { display: none; }
+  .cl-table, .cl-table tbody, .cl-table tr, .cl-table td { display: block; width: 100%; }
+  .cl-table tr { border-bottom: 1px solid $line; padding: 8px 0; }
+  .cl-table td { border: 0; padding: 5px 14px; white-space: normal; }
+  .cl-mlabel { display: block; font-size: 11.5px; font-weight: 700; color: $sub; }
+  .cl-empty-row .cl-mlabel { display: none; }
+}

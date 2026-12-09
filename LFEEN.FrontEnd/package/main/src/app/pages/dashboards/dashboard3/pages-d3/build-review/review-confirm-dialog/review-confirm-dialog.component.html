@@ -1,55 +1,66 @@
-<div class="d3-confirm-dialog"
-     [class.reject]="data.tone === 'reject'"
-     [class.is-success]="isSuccess">
-
+@if (!isSuccess) {
   <!-- ── Idle / Loading / Error ────────────────────────────────── -->
-  @if (!isSuccess) {
-    <div class="d3-icon-wrap" [class.is-loading]="isLoading">
-      @if (isLoading) {
-        <span class="ring-spinner"></span>
-      } @else {
-        <i-tabler [name]="data.tone === 'reject' ? 'alert-circle' : 'circle-check'"></i-tabler>
+  <section class="d3c" [class.d3c--success]="data.tone !== 'reject'" [class.d3c--danger]="data.tone === 'reject'"
+           role="alertdialog" aria-labelledby="d3c-review-title" aria-describedby="d3c-review-message"
+           [attr.aria-busy]="isLoading">
+    <div class="d3c__body">
+      <div class="d3c__head">
+        <span class="d3c__icon">
+          @if (isLoading) {
+            <span class="d3c__spin" aria-hidden="true"></span>
+          } @else {
+            <i-tabler [name]="data.tone === 'reject' ? 'alert-circle' : 'circle-check'"></i-tabler>
+          }
+        </span>
+        <button type="button" class="d3c__close" [disabled]="isLoading" (click)="dialogRef.close(false)"
+                [attr.aria-label]="'common.close' | translate">
+          <i-tabler name="x"></i-tabler>
+        </button>
+      </div>
+
+      <div class="d3c__text">
+        <h2 class="d3c__title" id="d3c-review-title">{{ data.titleKey | translate }}</h2>
+        <p class="d3c__message" id="d3c-review-message">{{ data.messageKey | translate }}</p>
+      </div>
+
+      @if (isError) {
+        <p class="d3c__error" role="alert">
+          <i-tabler name="alert-circle"></i-tabler>
+          <span>{{ (isOffline ? 'common.noInternet' : (errorKey || 'common.errorOccurred')) | translate }}</span>
+        </p>
       }
     </div>
 
-    <h2 class="d3-title">{{ data.titleKey | translate }}</h2>
-    <p  class="d3-message">{{ data.messageKey | translate }}</p>
-
-    @if (isError) {
-      <p class="d3-error-msg">{{ (isOffline ? 'common.noInternet' : (errorKey || 'common.errorOccurred')) | translate }}</p>
-    }
-
-    <div class="d3-actions">
-      <button class="d3-btn d3-btn-cancel"
-              [disabled]="isLoading"
-              (click)="dialogRef.close(false)">
-        {{ 'common.cancel' | translate }}
-      </button>
-      <button class="d3-btn d3-btn-confirm"
-              [disabled]="isLoading"
-              (click)="confirm()">
+    <div class="d3c__footer">
+      <button type="button" class="d3c__btn d3c__btn--primary" [class.is-busy]="isLoading"
+              [disabled]="isLoading" (click)="confirm()">
         @if (isLoading) {
-          <span class="btn-spin"></span>
+          <span class="d3c__spin" aria-hidden="true"></span>
+          {{ 'common.processing' | translate }}
         } @else {
           {{ data.confirmKey | translate }}
         }
       </button>
+      <button type="button" class="d3c__btn d3c__btn--ghost" cdkFocusInitial
+              [disabled]="isLoading" (click)="dialogRef.close(false)">
+        {{ 'common.cancel' | translate }}
+      </button>
     </div>
-  }
-
+  </section>
+} @else {
   <!-- ── Success ────────────────────────────────────────────────── -->
-  @if (isSuccess) {
-    <div class="d3-icon-wrap success">
-      <svg class="check-svg" viewBox="0 0 52 52" fill="none" xmlns="http://www.w3.org/2000/svg">
-        <circle class="check-circle" cx="26" cy="26" r="22"/>
-        <polyline class="check-mark" points="14,27 22,35 38,18"/>
-      </svg>
+  <section class="d3c d3c--success d3c--result" role="status" aria-live="polite">
+    <div class="d3c__body">
+      <span class="d3c__icon"><i-tabler name="check"></i-tabler></span>
+      <div class="d3c__text">
+        <h2 class="d3c__title">{{ (data.successTitleKey || 'common.done') | translate }}</h2>
+        @if (data.successMessageKey) {
+          <p class="d3c__message">{{ data.successMessageKey | translate }}</p>
+        }
+      </div>
     </div>
-
-    <h2 class="d3-title">{{ (data.successTitleKey || 'common.done') | translate }}</h2>
-    @if (data.successMessageKey) {
-      <p class="d3-message no-margin">{{ data.successMessageKey | translate }}</p>
-    }
-  }
-
-</div>
+    <div class="d3c__footer">
+      <div class="d3c__autoclose" aria-hidden="true"><span></span></div>
+    </div>
+  </section>
+}

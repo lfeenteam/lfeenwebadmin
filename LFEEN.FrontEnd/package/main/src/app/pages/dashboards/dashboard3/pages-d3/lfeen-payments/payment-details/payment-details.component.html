@@ -1,0 +1,200 @@
+@if (loading && !detail) {
+  <app-dashboard-loading [rows]="5"></app-dashboard-loading>
+} @else if (!detail) {
+  <div class="pd-state" [attr.dir]="dir">
+    <app-review-empty-state
+      [icon]="loadState === 'forbidden' ? 'lock' : loadState === 'error' ? 'alert-circle' : 'receipt-off'"
+      [titleKey]="loadState === 'notFound' ? 'd3.lfeenPayments.errors.intentNotFound' : loadState === 'forbidden' ? 'd3.state.forbidden' : loadState === 'off' ? 'd3.lfeenPayments.moduleOff' : 'd3.state.loadError'"
+      [descKey]="loadState === 'notFound' ? 'd3.lfeenPayments.payments.notFoundDesc' : loadState === 'forbidden' ? 'd3.state.forbiddenDesc' : loadState === 'off' ? 'd3.lfeenPayments.moduleOffDesc' : 'd3.state.loadErrorDesc'">
+    </app-review-empty-state>
+    <div class="pd-state-actions">
+      @if (loadState === 'error' || loadState === 'off') {
+        <button type="button" class="lp-btn" (click)="load()">{{ 'd3.state.retry' | translate }}</button>
+      }
+      <button type="button" class="lp-btn is-ghost" (click)="backToList()">{{ 'd3.lfeenPayments.payments.backToList' | translate }}</button>
+    </div>
+  </div>
+} @else {
+  <div class="pd" [dir]="dir">
+    <!-- ===== Grey header: amount, status, who ===== -->
+    <section class="pd-hero">
+      <div class="pd-hero-top">
+        <span class="pd-ic" aria-hidden="true"><i-tabler name="receipt-2" class="icon-28"></i-tabler></span>
+        <div class="pd-who">
+          <div class="pd-amount">{{ riyals(detail.intent.amount) }} <app-lp-riyal [size]="0.75"></app-lp-riyal></div>
+          <div class="pd-meta">
+            <span class="lp-pill" [ngClass]="tone(detail.intent.status)"><i></i>{{ label('intentStatus', detail.intent.status) }}</span>
+            <button type="button" class="pd-chip" (click)="copy(detail.intent.publicId)" [attr.aria-label]="'d3.lfeenPayments.copy' | translate">
+              <bdi class="lp-mono" dir="ltr">{{ detail.intent.publicId }}</bdi><i-tabler name="copy" class="icon-14"></i-tabler>
+            </button>
+            <span class="pd-env">{{ label('channel', detail.intent.channel) }}</span>
+            <span class="pd-via">
+              @if (detail.intent.merchantKey) {
+                <a [routerLink]="['/', lang, 'd3', 'lfeen-payments', 'merchants', detail.intent.merchantKey]"><bdi>{{ detail.intent.merchantName || detail.intent.merchantPublicId }}</bdi></a>
+              } @else { <bdi>{{ detail.intent.merchantName || detail.intent.merchantPublicId || '—' }}</bdi> }
+              @if (detail.intent.clientName) { · <bdi>{{ detail.intent.clientName }}</bdi> }
+            </span>
+          </div>
+          @if (detail.intent.status === 'failed' && detail.intent.failureCode) {
+            <p class="pd-fail"><i-tabler name="alert-triangle" class="icon-16"></i-tabler>{{ label('failureCode', detail.intent.failureCode) }}
+              <bdi class="lp-mono" dir="ltr">({{ detail.intent.failureCode }})</bdi></p>
+          }
+        </div>
+      </div>
+      <dl class="pd-strip">
+        <div><dt>{{ 'd3.lfeenPayments.payments.received' | translate }}</dt><dd>{{ riyals(detail.intent.amountReceived) }} <app-lp-riyal></app-lp-riyal></dd></div>
+        <div><dt>{{ 'd3.lfeenPayments.payments.refunded' | translate }}</dt><dd>{{ riyals(detail.intent.amountRefunded) }} <app-lp-riyal></app-lp-riyal>
+          @if (detail.intent.amountRefundReserved) { <small>{{ 'd3.lfeenPayments.payments.reserved' | translate: { amount: riyals(detail.intent.amountRefundReserved) } }}</small> }</dd></div>
+        <div><dt>{{ 'd3.lfeenPayments.payments.fee' | translate }}</dt><dd>{{ riyals(detail.intent.fee) }} <app-lp-riyal></app-lp-riyal></dd></div>
+        <div><dt>{{ 'd3.lfeenPayments.payments.net' | translate }}</dt><dd>{{ riyals(detail.intent.net) }} <app-lp-riyal></app-lp-riyal></dd></div>
+        <div><dt>{{ 'd3.lfeenPayments.payments.refundable' | translate }}</dt><dd>{{ riyals(detail.refundable) }} <app-lp-riyal></app-lp-riyal></dd></div>
+      </dl>
+    </section>
+
+    <!-- ===== Row 1: attempts + details ===== -->
+    <div class="pd-row">
+      <section class="pd-card">
+        <header class="pd-card-h">
+          <h2><span class="pd-cic"><i-tabler name="credit-card" class="icon-16"></i-tabler></span>{{ 'd3.lfeenPayments.payments.attempts' | translate }}
+            <span class="pd-count">{{ attempts.length }}</span></h2>
+        </header>
+        <div class="pd-card-b">
+          @for (a of attempts; track a.id) {
+            <article class="pd-attempt" [attr.data-status]="a.status">
+              <div class="pd-attempt-top">
+                <span class="lp-pill" [ngClass]="tone(a.status)"><i></i>{{ label('attemptStatus', a.status) }}</span>
+                <b><bdi>{{ methodName(a.method) }}</bdi></b>
+                @if (a.amountPaid) { <span class="pd-att-amount">{{ riyals(a.amountPaid) }} <app-lp-riyal></app-lp-riyal></span> }
+                <small>{{ date(a.createdAtUtc) }}</small>
+              </div>
+              @if (a.resultCode || a.resultDescription) {
+                <div class="pd-result" [class.is-ok]="resultOk(a.resultCode)">
+                  <span>{{ 'd3.lfeenPayments.payments.hyperpay' | translate }}</span>
+                  <bdi class="lp-mono" dir="ltr">{{ a.resultCode }}</bdi>
+                  @if (a.resultDescription) { <bdi dir="ltr" class="pd-result-desc">{{ a.resultDescription }}</bdi> }
+                </div>
+              }
+              <dl class="pd-mini">
+                @if (a.gatewayTransactionId) { <div><dt>{{ 'd3.lfeenPayments.payments.gatewayTx' | translate }}</dt><dd><bdi class="lp-mono" dir="ltr">{{ a.gatewayTransactionId }}</bdi></dd></div> }
+                @if (a.merchantTransactionId) { <div><dt>{{ 'd3.lfeenPayments.payments.ourTx' | translate }}</dt><dd><bdi class="lp-mono" dir="ltr">{{ a.merchantTransactionId }}</bdi></dd></div> }
+                @if (a.completedAtUtc) { <div><dt>{{ 'd3.lfeenPayments.payments.completedAt' | translate }}</dt><dd>{{ date(a.completedAtUtc) }}</dd></div> }
+              </dl>
+              @if (a.lateRefundStatus) {
+                <p class="pd-late" [class.is-bad]="a.lateRefundStatus === 'manual' || a.lateRefundStatus === 'failed'">
+                  <i-tabler name="alert-triangle" class="icon-14"></i-tabler>
+                  {{ 'd3.lfeenPayments.payments.lateRefund' | translate }}: <b>{{ label('lateRefund', a.lateRefundStatus) }}</b>
+                  @if (a.lateRefundAttempts) { · {{ 'd3.lfeenPayments.events.attemptsN' | appPlural: a.lateRefundAttempts }} }
+                </p>
+              }
+            </article>
+          } @empty {
+            <p class="pd-empty">{{ 'd3.lfeenPayments.payments.noAttempts' | translate }}</p>
+          }
+        </div>
+      </section>
+
+      <section class="pd-card">
+        <header class="pd-card-h">
+          <h2><span class="pd-cic"><i-tabler name="info-circle" class="icon-16"></i-tabler></span>{{ 'd3.lfeenPayments.payments.details' | translate }}</h2>
+        </header>
+        <dl class="pd-kv">
+          <div><dt>{{ 'd3.lfeenPayments.payments.reference' | translate }}</dt><dd><bdi dir="ltr">{{ detail.intent.merchantReference || '—' }}</bdi></dd></div>
+          <div><dt>{{ 'd3.lfeenPayments.payments.col.method' | translate }}</dt><dd><bdi dir="ltr">{{ method }}</bdi></dd></div>
+          @if (detail.authorizationCode) { <div><dt>{{ 'd3.lfeenPayments.payments.authCode' | translate }}</dt><dd><bdi class="lp-mono" dir="ltr">{{ detail.authorizationCode }}</bdi></dd></div> }
+          @if (detail.gatewayTransactionId) { <div><dt>{{ 'd3.lfeenPayments.payments.gatewayTx' | translate }}</dt><dd><bdi class="lp-mono" dir="ltr">{{ detail.gatewayTransactionId }}</bdi></dd></div> }
+          <div><dt>{{ 'd3.lfeenPayments.list.created' | translate }}</dt><dd>{{ date(detail.intent.createdAtUtc) }}</dd></div>
+          @if (detail.intent.paidAtUtc) { <div><dt>{{ 'd3.lfeenPayments.payments.paidAt' | translate }}</dt><dd>{{ date(detail.intent.paidAtUtc) }}</dd></div> }
+          @if (detail.intent.canceledAtUtc) { <div><dt>{{ 'd3.lfeenPayments.payments.canceledAt' | translate }}</dt><dd>{{ date(detail.intent.canceledAtUtc) }}</dd></div> }
+          @if (detail.intent.expiresAtUtc && !detail.intent.paidAtUtc) { <div><dt>{{ 'd3.lfeenPayments.payments.expiresAt' | translate }}</dt><dd>{{ date(detail.intent.expiresAtUtc) }}</dd></div> }
+          @if (detail.paymentMethods?.length) { <div><dt>{{ 'd3.lfeenPayments.payments.methodsOffered' | translate }}</dt><dd><bdi>{{ methodsOffered }}</bdi></dd></div> }
+          @if (detail.description) { <div><dt>{{ 'd3.lfeenPayments.payments.description' | translate }}</dt><dd><bdi>{{ detail.description }}</bdi></dd></div> }
+          @if (detail.returnUrl) { <div><dt>{{ 'd3.lfeenPayments.payments.returnUrl' | translate }}</dt><dd><bdi class="lp-mono pd-url" dir="ltr">{{ detail.returnUrl }}</bdi></dd></div> }
+        </dl>
+      </section>
+    </div>
+
+    <!-- ===== Row 2: ledger + refunds ===== -->
+    <div class="pd-row is-half">
+      <section class="pd-card">
+        <header class="pd-card-h">
+          <h2><span class="pd-cic"><i-tabler name="book" class="icon-16"></i-tabler></span>{{ 'd3.lfeenPayments.payments.ledger' | translate }}</h2>
+        </header>
+        <div class="pd-card-b">
+          @for (g of groups; track g.groupId) {
+            <div class="pd-group" [class.is-bad]="g.sum !== 0">
+              <div class="pd-group-h">
+                <bdi class="lp-mono" dir="ltr">{{ g.entries[0].sourceId || g.groupId }}</bdi>
+                <span class="lp-pill" [class.is-ok]="g.sum === 0" [class.is-bad]="g.sum !== 0">{{ (g.sum === 0 ? 'd3.lfeenPayments.recon.balanced' : 'd3.lfeenPayments.recon.notBalanced') | translate }}</span>
+              </div>
+              @for (e of g.entries; track $index) {
+                <div class="pd-entry">
+                  <span>{{ ledgerLabel(e.account) }}</span>
+                  <span class="pd-entry-amt" [class.is-neg]="e.amount < 0"><bdi dir="ltr">{{ riyals(e.amount) }}</bdi> <app-lp-riyal></app-lp-riyal></span>
+                </div>
+              }
+            </div>
+          } @empty {
+            <p class="pd-empty">{{ 'd3.lfeenPayments.payments.noLedger' | translate }}</p>
+          }
+        </div>
+      </section>
+
+      <section class="pd-card">
+        <header class="pd-card-h">
+          <h2><span class="pd-cic"><i-tabler name="receipt-refund" class="icon-16"></i-tabler></span>{{ 'd3.lfeenPayments.refunds.title' | translate }}
+            <span class="pd-count">{{ detail.refunds?.length ?? 0 }}</span></h2>
+        </header>
+        <div class="pd-card-b">
+          @for (r of detail.refunds ?? []; track r.id) {
+            <div class="pd-refund">
+              <div>
+                <bdi class="lp-mono" dir="ltr">{{ r.publicId }}</bdi>
+                <small>{{ label('refundReason', r.reason) }} · {{ date(r.createdAtUtc) }}</small>
+              </div>
+              <b>{{ riyals(r.amount) }} <app-lp-riyal></app-lp-riyal></b>
+              <span class="lp-pill" [ngClass]="tone(r.status)"><i></i>{{ label('refundStatus', r.status) }}</span>
+            </div>
+          } @empty {
+            <p class="pd-empty">{{ 'd3.lfeenPayments.payments.noRefunds' | translate }}</p>
+          }
+        </div>
+      </section>
+    </div>
+
+    <!-- ===== Events ===== -->
+    <section class="pd-card">
+      <header class="pd-card-h">
+        <h2><span class="pd-cic"><i-tabler name="send" class="icon-16"></i-tabler></span>{{ 'd3.lfeenPayments.events.title' | translate }}
+          <span class="pd-count">{{ detail.events?.length ?? 0 }}</span></h2>
+      </header>
+      @if (detail.events?.length) {
+        <div class="lp-scroll">
+          <table class="lp-table">
+            <thead><tr>
+              <th>{{ 'd3.lfeenPayments.events.col.event' | translate }}</th>
+              <th>{{ 'd3.lfeenPayments.events.col.delivery' | translate }}</th>
+              <th>{{ 'd3.lfeenPayments.events.col.lastError' | translate }}</th>
+              <th>{{ 'd3.lfeenPayments.list.created' | translate }}</th>
+            </tr></thead>
+            <tbody>
+              @for (e of detail.events; track e.id) {
+                <tr class="is-link" tabindex="0" (click)="openedEvent = e" (keydown.enter)="openedEvent = e">
+                  <td><bdi class="lp-mono" dir="ltr">{{ e.type }}</bdi></td>
+                  <td><span class="lp-pill" [ngClass]="tone(e.deliveryStatus)"><i></i>{{ label('deliveryStatus', e.deliveryStatus) }}</span></td>
+                  <td>@if (e.lastError) { <bdi class="lp-mono pd-err" dir="ltr">{{ e.lastError }}</bdi> } @else { <span class="lp-muted">—</span> }</td>
+                  <td>{{ date(e.createdAtUtc) }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      } @else {
+        <p class="pd-empty pd-inset">{{ 'd3.lfeenPayments.payments.noEvents' | translate }}</p>
+      }
+    </section>
+  </div>
+
+  @if (openedEvent) {
+    <app-lp-event-dialog [event]="openedEvent" [dir]="dir" (redelivered)="onRedelivered($event)" (closed)="openedEvent = null"></app-lp-event-dialog>
+  }
+}

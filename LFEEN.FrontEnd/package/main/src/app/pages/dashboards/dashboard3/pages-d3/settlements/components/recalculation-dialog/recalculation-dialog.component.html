@@ -61,15 +61,17 @@
       @for (row of figures; track row.labelKey) {
         <div class="figures-row" [class.is-changed]="changed(row.oldValue, row.newValue)">
           <span class="figure-label">{{ row.labelKey | translate }}</span>
-          <span class="figure-old">{{ fmt(row.oldValue) }}</span>
+          <!-- Only the number is LTR; the cell follows the page so it lines up under its header
+               and the riyal sign sits after the number (left in Arabic) -->
+          <span class="figure-old"><bdi dir="ltr">{{ fmt(row.oldValue) }}</bdi></span>
           <span class="figure-new">
-            {{ fmt(row.newValue) }}
+            <bdi dir="ltr">{{ fmt(row.newValue) }}</bdi>
             <span class="riyal-icon"
                   [class.is-text-currency]="data.isTextCurrency"
                   [style.-webkit-mask-image]="'url(' + data.currencyIconSrc + ')'"
                   [style.mask-image]="'url(' + data.currencyIconSrc + ')'"></span>
           </span>
-          <span class="figure-diff" [class.is-up]="row.diff > 0" [class.is-down]="row.diff < 0">{{ fmtDiff(row.diff) }}</span>
+          <span class="figure-diff" [class.is-up]="row.diff > 0" [class.is-down]="row.diff < 0"><bdi dir="ltr">{{ fmtDiff(row.diff) }}</bdi></span>
         </div>
       }
     </div>
@@ -122,20 +124,14 @@
       </div>
     }
 
-    <!-- Blockers: Apply stays locked while any exist (the backend doesn't refuse it). The admin
-         reads one fixed summary; the core's raw technical texts sit under a collapsed "Details". -->
-    @if (!applied && blockers.length) {
+    <!-- Blockers: Apply stays locked while any exist (the backend doesn't refuse it). The core's
+         localized reason + booking number, with a link to the refunds page that resolves it. -->
+    @if (!applied && hasBlockers) {
       <div class="recalc-alert" [class.recalc-alert--danger]="!isOnHold" [class.recalc-alert--warning]="isOnHold" role="alert">
         <i-tabler [name]="isOnHold ? 'clock-pause' : 'lock'" class="icon-18"></i-tabler>
         <div class="blocker-body">
           <strong>{{ (isOnHold ? 'd3.settlements.recalc.onHoldTitle' : 'd3.settlements.recalc.blockedTitle') | translate }}</strong>
-          <span>{{ 'd3.settlements.recalc.blockerSummary' | translate }}</span>
-          <details class="blocker-details">
-            <summary>{{ 'd3.settlements.recalc.blockerDetails' | translate }}</summary>
-            <ul class="blockers-list" dir="ltr">
-              @for (b of blockers; track $index) { <li>{{ b }}</li> }
-            </ul>
-          </details>
+          <app-payout-blockers [blockers]="preview.blockers" [blockerDetails]="preview.blockerDetails"></app-payout-blockers>
         </div>
       </div>
     }

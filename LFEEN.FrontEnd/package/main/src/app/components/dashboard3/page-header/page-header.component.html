@@ -1,11 +1,15 @@
 <header class="d3-page-header" [dir]="dir()">
   <div class="d3-page-header-right">
     @if (showBack) {
-      <button class="d3-page-back-btn" type="button" (click)="onBack($event)">
+      <button class="d3-page-back-btn" type="button" (click)="onBack($event)"
+              [attr.aria-label]="'d3.header.back' | translate">
         <i-tabler [name]="isRtl() ? 'arrow-right' : 'arrow-left'" class="d3-page-icon"></i-tabler>
       </button>
     } @else {
-      <button class="d3-page-sidebar-toggle" type="button" (click)="onSidebarToggle($event)">
+      <button class="d3-page-sidebar-toggle" type="button" (click)="onSidebarToggle($event)"
+              [attr.aria-label]="'d3.header.openMenu' | translate"
+              [attr.aria-expanded]="sidebarOpen"
+              aria-controls="d3-main-sidebar">
         <i-tabler name="menu-2" class="d3-page-icon"></i-tabler>
       </button>
     }
@@ -13,25 +17,28 @@
     <div class="d3-page-header-main">
       @if (breadcrumbKey) {
         @if (breadcrumbRoute) {
-          <a class="d3-page-breadcrumb d3-page-breadcrumb--link" [routerLink]="breadcrumbRoute" [queryParams]="breadcrumbQueryParams">{{ breadcrumbKey | translate }}</a>
+          <a class="d3-page-breadcrumb d3-page-breadcrumb--link" d3TruncateTitle [routerLink]="breadcrumbRoute" [queryParams]="breadcrumbQueryParams">{{ breadcrumbKey | translate }}</a>
         } @else {
-          <p class="d3-page-breadcrumb">{{ breadcrumbKey | translate }}</p>
+          <p class="d3-page-breadcrumb" d3TruncateTitle>{{ breadcrumbKey | translate }}</p>
         }
         <i-tabler [name]="isRtl() ? 'chevron-left' : 'chevron-right'" class="d3-breadcrumb-arrow"></i-tabler>
       }
       @for (crumb of extraCrumbs; track crumb.label) {
         @if (crumb.onClick) {
-          <button type="button" class="d3-page-breadcrumb d3-page-breadcrumb--link d3-page-breadcrumb--btn" (click)="crumb.onClick()">{{ crumb.translate ? (crumb.label | translate) : crumb.label }}</button>
+          <button type="button" class="d3-page-breadcrumb d3-page-breadcrumb--link d3-page-breadcrumb--btn" d3TruncateTitle (click)="crumb.onClick()">{{ crumb.translate ? (crumb.label | translate) : crumb.label }}</button>
         } @else if (crumb.route) {
-          <a class="d3-page-breadcrumb d3-page-breadcrumb--link" [routerLink]="crumb.route">{{ crumb.translate ? (crumb.label | translate) : crumb.label }}</a>
+          <a class="d3-page-breadcrumb d3-page-breadcrumb--link" d3TruncateTitle [routerLink]="crumb.route">{{ crumb.translate ? (crumb.label | translate) : crumb.label }}</a>
         } @else {
-          <p class="d3-page-breadcrumb">{{ crumb.translate ? (crumb.label | translate) : crumb.label }}</p>
+          <p class="d3-page-breadcrumb" d3TruncateTitle>{{ crumb.translate ? (crumb.label | translate) : crumb.label }}</p>
         }
         <i-tabler [name]="isRtl() ? 'chevron-left' : 'chevron-right'" class="d3-breadcrumb-arrow"></i-tabler>
       }
-      <h1 class="d3-page-title" [attr.dir]="titleOverride ? (titleOverride | textDir) : null">{{ titleOverride || (titleKey | translate) }}</h1>
+      <h1 class="d3-page-title" d3TruncateTitle [attr.dir]="titleOverride ? (titleOverride | textDir) : null">{{ titleOverride || (titleKey | translate) }}</h1>
     </div>
   </div>
+
+  <!-- Global search (TAS-2999), also Ctrl/⌘+K -->
+  <app-d3-global-search></app-d3-global-search>
 
   <div class="d3-page-header-meta">
     @if (actionButton) {
@@ -63,4 +70,7 @@
       }
     }
   </div>
+
+  <!-- Notifications, language, account — the same cluster as the dashboard header. -->
+  <app-d3-header-actions></app-d3-header-actions>
 </header>

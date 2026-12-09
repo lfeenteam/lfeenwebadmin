@@ -1,0 +1,49 @@
+<div class="lp-backdrop" (click)="close()"></div>
+<div class="lp-wrap" [dir]="dir">
+  <section class="lp-dialog" role="alertdialog" aria-modal="true" aria-labelledby="lpc-title" cdkTrapFocus [cdkTrapFocusAutoCapture]="true">
+    <header class="lp-dlg-head">
+      <span class="lp-dlg-ic" [class.is-bad]="tone === 'bad'" [class.is-warn]="tone === 'warn'" [class.is-ok]="tone === 'ok'">
+        <i-tabler [name]="icon" class="icon-22"></i-tabler>
+      </span>
+      <div class="lp-dlg-copy">
+        <h2 id="lpc-title">{{ titleKey | translate: titleParams }}</h2>
+        @if (descKey) { <p>{{ descKey | translate: descParams }}</p> }
+      </div>
+      <button type="button" class="lp-close" (click)="close()" [disabled]="busy" [attr.aria-label]="'d3.lfeenPayments.close' | translate">
+        <i-tabler name="x" class="icon-18"></i-tabler>
+      </button>
+    </header>
+
+    @if (reason !== 'none' || error) {
+      <div class="lp-dlg-body">
+        @if (reason !== 'none') {
+          <label class="lp-field">
+            <span>{{ reasonLabelKey | translate }}
+              @if (reason === 'optional') { <small>{{ 'd3.lfeenPayments.optional' | translate }}</small> }
+            </span>
+            <textarea class="lp-textarea" rows="3" [(ngModel)]="text" [disabled]="busy" [attr.maxlength]="reasonMax"
+              [class.is-invalid]="touched && reasonMissing" [attr.aria-invalid]="touched && reasonMissing"
+              [placeholder]="'d3.lfeenPayments.reasonPlaceholder' | translate"></textarea>
+            @if (touched && reasonMissing) {
+              <span class="lp-error"><i-tabler name="alert-circle" class="icon-14"></i-tabler>{{ 'd3.lfeenPayments.reasonRequired' | translate }}</span>
+            } @else if (reasonHintKey) {
+              <small class="lp-hint">{{ reasonHintKey | translate }}</small>
+            }
+          </label>
+        }
+        @if (error) {
+          <p class="lp-error" role="alert"><i-tabler name="alert-circle" class="icon-16"></i-tabler>{{ error }}</p>
+        }
+      </div>
+    }
+
+    <footer class="lp-dlg-foot">
+      <button type="button" class="lp-btn" (click)="close()" [disabled]="busy">{{ cancelKey | translate }}</button>
+      <button type="button" class="lp-btn" [class.is-primary]="tone !== 'bad'" [class.is-danger-solid]="tone === 'bad'"
+        [class.is-busy]="busy" [disabled]="busy" (click)="confirm()">
+        @if (busy) { <i-tabler name="loader-2" class="icon-16"></i-tabler> }
+        {{ confirmKey | translate }}
+      </button>
+    </footer>
+  </section>
+</div>

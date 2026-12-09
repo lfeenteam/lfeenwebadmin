@@ -1,14 +1,14 @@
-import { Component, computed, effect, ElementRef, EventEmitter, HostBinding, Input, Output, signal } from '@angular/core';
+import { Component, computed, DestroyRef, effect, ElementRef, EventEmitter, HostBinding, inject, Input, Output, signal } from '@angular/core';
 import { MaterialModule } from 'src/app/material.module';
 import { Router, RouterModule, NavigationEnd } from '@angular/router';
 import { TablerIconsModule } from 'angular-tabler-icons';
 import { CommonModule } from '@angular/common';
+import { A11yModule } from '@angular/cdk/a11y';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { NavItem, SidebarService } from '../../../pages/dashboards/dashboard3/services/sidebar.service';
+import { FOOTER_GROUP_KEY, NavItem, SidebarService } from '../../../pages/dashboards/dashboard3/services/sidebar.service';
 import { LoginService } from '../../../pages/dashboards/dashboard3/services/login/login.service';
-import { AdminNotificationsStore } from '../../../pages/dashboards/dashboard3/services/admin-notifications-store.service';
-import { userInitials } from '../../../pages/dashboards/dashboard3/utils/user-initials.util';
+import { SidebarCountsService } from '../../../pages/dashboards/dashboard3/services/sidebar-counts.service';
 import { CoreService } from 'src/app/services/core.service';
 import { filter } from 'rxjs/operators';
 import { PAGE_FLAGS } from 'src/app/config/page-flags';
@@ -16,10 +16,21 @@ import {
   SETTINGS_PERMISSIONS, hasSettingsPermission,
 } from '../../../pages/dashboards/dashboard3/interfaces/platform-settings.model';
 
+/** A titled sidebar section (TAS-2711); `icon` is its first page's, used in the icon-only rail. */
+export interface NavSection {
+  key: string;
+  title: string;
+  icon: string;
+  items: NavItem[];
+}
+
+/** The only count shown in the danger colour; every other count is neutral. */
+const DANGER_COUNT_KEYS = new Set(['complaints']);
+
 @Component({
   selector: 'app-dashboard3-sidebar',
   standalone: true,
-  imports: [MaterialModule, RouterModule, TablerIconsModule, CommonModule, TranslateModule],
+  imports: [MaterialModule, RouterModule, TablerIconsModule, CommonModule, TranslateModule, A11yModule],
   templateUrl: './sidebar.component.html',
   styleUrl: './sidebar.component.scss'
 })
@@ -29,6 +40,8 @@ export class SidebarComponent {
   @Output() collapsedChange = new EventEmitter<boolean>();
   @Input() mobileMode = false;
   @Output() mobileClose = new EventEmitter<void>();
+  /** Open as the mobile overlay drawer: focus is trapped inside and it's exposed as a modal dialog. */
+  @Input() modal = false;
 
   @HostBinding('class.collapsed') get isCollapsed() {
     return this.collapsed && !this.mobileMode;
@@ -45,24 +58,47 @@ export class SidebarComponent {
   expandedItems: { [key: string]: boolean } = {};
   /** Tracks router.url so the active-link lookup is computed once per navigation. */
   private currentUrl = signal(this.router.url);
-  isCeoPage = computed(() => this.currentUrl().includes('/ceo'));
-  user = this.loginService.currentUser;
-  initials = computed(() => userInitials(this.user()?.fullName));
-  /** Footer Settings link: same rule as its route guard, so it isn't a dead link (BUG-2496). */
-  canViewSettings = computed(() =>
+  /** Settings link: same rule as its route guard, so it is never a dead link (BUG-2496). */
+  private canViewSettings = computed(() =>
     !!PAGE_FLAGS['settings'] && hasSettingsPermission(this.loginService, SETTINGS_PERMISSIONS.view)
   );
 
-  // computed: يتحدث تلقائيًا لما sidebarItems أو isCeoPage يتغيروا
+  // Settings stays in the list on every page (the sidebar footer that duplicated it is gone);
+  // it is only hidden from admins who can't open it.
   filteredNavItems = computed(() => {
-    const items = this.sidebarService.sidebarItems();
-    const visible = this.isCeoPage()
-      ? items
-      : items.filter(item =>
-          item.translationKey !== 'd3.sidebar.settings' &&
-          item.key !== 'settings'
-        );
+    const canSettings = this.canViewSettings();
+    const visible = this.sidebarService.sidebarItems().filter(item =>
+      canSettings || (item.translationKey !== 'd3.sidebar.settings' && item.key !== 'settings')
+    );
     return this.trimDividers(visible);
+  });
+
+  /**
+   * The list split as the design draws it (TAS-2711): ungrouped entries on top with no
+   * heading, the sections in payload order, and the system section pinned to the footer.
+   * A payload without any `group` stays one untitled list, as before.
+   */
+  readonly sections = computed(() => {
+    const items = this.filteredNavItems();
+    if (!items.some(i => !!i.group)) {
+      return { top: [] as NavItem[], groups: [{ key: 'all', title: '', icon: '', items }] as NavSection[], footer: [] as NavItem[] };
+    }
+    const top: NavItem[] = [];
+    const footer: NavItem[] = [];
+    const groups: NavSection[] = [];
+    for (const item of items) {
+      if (item.divider) continue;
+      const group = item.group;
+      if (!group) { top.push(item); continue; }
+      if (group.key === FOOTER_GROUP_KEY) { footer.push(item); continue; }
+      let section = groups.find(g => g.key === group.key);
+      if (!section) {
+        section = { key: group.key, title: group.title || group.key, icon: item.icon || 'point', items: [] };
+        groups.push(section);
+      }
+      section.items.push(item);
+    }
+    return { top, groups, footer };
   });
 
   get currentLang(): string {
@@ -76,12 +112,20 @@ export class SidebarComponent {
     private loginService: LoginService,
     private settings: CoreService,
     private el: ElementRef,
-    public notificationsStore: AdminNotificationsStore
+    private countsService: SidebarCountsService,
   ) {
+    // Counts load with the layout and refresh on their own (see SidebarCountsService);
+    // a navigation re-reads them only when the last read is stale.
+    this.countsService.start();
+    inject(DestroyRef).onDestroy(() => this.countsService.stop());
+
     this.router.events.pipe(
       filter(event => event instanceof NavigationEnd),
       takeUntilDestroyed()
-    ).subscribe(() => this.currentUrl.set(this.router.url));
+    ).subscribe(() => {
+      this.currentUrl.set(this.router.url);
+      this.countsService.refresh();
+    });
 
     // Open the group holding the current page (e.g. landing straight on a subscriptions page).
     effect(() => {
@@ -215,16 +259,22 @@ export class SidebarComponent {
     return item.link === this.bestMatchingLink();
   }
 
-  get isOnSettingsPage(): boolean {
-    return this.currentUrl().includes('/d3/settings');
-  }
 
-  get isOnNotificationsPage(): boolean {
-    return this.currentUrl().includes('/d3/notifications');
-  }
+
 
   isChildActive(item: NavItem): boolean {
     return !!item.children?.some(child => this.isActive(child));
+  }
+
+  /** Icon-only rail (collapsed on desktop; the mobile drawer is always full). */
+  get isIconOnly(): boolean {
+    return this.collapsed && !this.mobileMode;
+  }
+
+  /** The sidebar sits on the inline-start side, so its collapse glyph follows the language. */
+  get collapseIcon(): string {
+    const side = this.settings.getOptionsSignal()().dir === 'rtl' ? 'right' : 'left';
+    return `layout-sidebar-${side}-${this.collapsed ? 'expand' : 'collapse'}`;
   }
 
   /** Label for the icon-only (collapsed) sidebar; empty disables the tooltip otherwise. */
@@ -237,23 +287,39 @@ export class SidebarComponent {
     this.collapsedChange.emit(this.collapsed);
   }
 
-  toggleLanguage(): void {
-    const newLang = this.currentLang === 'ar' ? 'en' : 'ar';
-    const dir = newLang === 'ar' ? 'rtl' : 'ltr';
-    this.settings.setOptions({ language: newLang, dir }, true);
-    this.translate.use(newLang);
+  // ── Pending counts (TAS-2711) ──
 
-    const urlSegments = this.router.url.split('/').filter(Boolean);
-    if (urlSegments.length > 0 && ['ar', 'en'].includes(urlSegments[0])) {
-      urlSegments[0] = newLang;
-    } else {
-      urlSegments.unshift(newLang);
-    }
-    this.router.navigateByUrl('/' + urlSegments.join('/'));
+  /** A page's own count; a page with sub-pages adds theirs (shown while it's closed). */
+  itemCount(item: NavItem): number {
+    const own = this.countsService.count(item.key);
+    return (item.children ?? []).reduce((sum, child) => sum + this.itemCount(child), own);
   }
 
-  logout(): void {
-    this.loginService.logout();
-    this.router.navigateByUrl(this.getLangPrefix() + '/d3/login');
+  isDangerItem(item: NavItem): boolean {
+    if (item.key && DANGER_COUNT_KEYS.has(item.key) && this.countsService.count(item.key) > 0) return true;
+    return !!item.children?.some(child => this.isDangerItem(child));
+  }
+
+  groupCount(group: NavSection): number {
+    return group.items.reduce((sum, item) => sum + this.itemCount(item), 0);
+  }
+
+  groupHasDanger(group: NavSection): boolean {
+    return group.items.some(item => this.isDangerItem(item));
+  }
+
+  isGroupActive(group: NavSection): boolean {
+    return group.items.some(item => this.isActive(item) || this.isChildActive(item));
+  }
+
+  groupAriaLabel(group: NavSection): string {
+    return this.groupCount(group) > 0
+      ? `${group.title}${this.currentLang === 'en' ? ', ' : '، '}${this.translate.instant('d3.sidebar.groupHasPending')}`
+      : group.title;
+  }
+
+  /** Rendered dir="ltr" so "99+" reads the same in both languages. */
+  badgeText(count: number): string {
+    return count > 99 ? '99+' : String(count);
   }
 }

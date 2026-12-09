@@ -1,353 +1,287 @@
-<section class="offers-page" [dir]="dir()">
+<section class="offers-page po" [dir]="dir()">
   @if (loading()) {
-    <div class="state"><span class="spinner"></span></div>
+    <div class="po-state"><span class="spinner"></span></div>
+  } @else if (notFound()) {
+    <app-dashboard-empty variant="error" icon="discount-off"
+      titleKey="d3.platformOffers.notFoundTitle" descKey="d3.platformOffers.notFoundDesc">
+      <a class="po-btn" [routerLink]="listLink()">
+        {{ "d3.platformOffers.backToList" | translate }}
+      </a>
+    </app-dashboard-empty>
   } @else if (error()) {
-    <div class="state error">
+    <div class="po-state">
+      <i-tabler name="alert-circle" class="icon-24"></i-tabler>
       <p>{{ error() }}</p>
-      <button (click)="load()">
-        {{ "d3.platformOffers.retry" | translate }}
-      </button>
+      <button type="button" class="po-btn" (click)="load()">{{ "d3.platformOffers.retry" | translate }}</button>
     </div>
   } @else {
     @if (offer(); as o) {
-      <header class="offer-hero">
-        <div class="offer-hero-media" [class.has-banner]="!!o.banner">
+      <nav class="po-crumb">
+        <a [routerLink]="listLink()">{{ "d3.platformOffers.title" | translate }}</a>
+        <i-tabler [name]="dir() === 'rtl' ? 'chevron-left' : 'chevron-right'" class="icon-14"></i-tabler>
+        <span>{{ dir() === "rtl" ? o.internalNameAr : o.internalNameEn }}</span>
+      </nav>
+
+      <!-- Hero -->
+      <header class="po-hero">
+        <div class="po-hero__media" [class.has-banner]="!!o.banner">
           @if (o.banner) {
             <img [src]="o.banner" alt="" />
           } @else {
-            <i-tabler name="photo" aria-hidden="true"></i-tabler>
+            <i-tabler name="photo" class="icon-24" aria-hidden="true"></i-tabler>
           }
-        </div>
-        <div>
-          <span class="status" [class]="'status ' + status(o)">
-            {{ "d3.platformOffers.status." + status(o) | translate }}
+          <span class="po-ribbon">
+            <b dir="ltr">{{ discountText(o) }}</b>
+            <small>{{ enumLabel(o.discountType) }}</small>
           </span>
-          <h1>{{ dir() === "rtl" ? o.internalNameAr : o.internalNameEn }}</h1>
-          <p>{{ dir() === "rtl" ? o.descriptionAr : o.descriptionEn }}</p>
-          <div class="hero-meta">
-            <b dir="ltr">
-              {{ o.discountValue
-              }}{{ o.discountType === "Percentage" ? "%" : "" }}
-            </b>
-            <span>
-              {{
-                o.triggerType === "Coupon"
-                  ? o.code
-                  : enumLabel("Automatic")
-              }}
-            </span>
-            <span>
-              {{ o.totalRedemptions }}
-              {{ "d3.platformOffers.table.uses" | translate }}
-            </span>
+        </div>
+        <div class="po-hero__body">
+          <div class="po-hero__top">
+            <div class="po-hero__title">
+              <span class="po-pill" [ngClass]="'is-' + status(o)">{{ "d3.platformOffers.status." + status(o) | translate }}</span>
+              <h2>{{ dir() === "rtl" ? o.internalNameAr : o.internalNameEn }}</h2>
+              @if (dir() === "rtl" ? o.descriptionAr : o.descriptionEn) {
+                <p>{{ dir() === "rtl" ? o.descriptionAr : o.descriptionEn }}</p>
+              }
+            </div>
+            @if (canManage()) {
+              <div class="po-hero__acts">
+                @if (!o.isExpired) {
+                  <button type="button" class="po-btn" [disabled]="busy()" (click)="toggle(o)">
+                    <i-tabler [name]="o.isActive ? 'player-pause' : 'player-play'" class="icon-16"></i-tabler>
+                    {{ (o.isActive ? "d3.platformOffers.deactivate" : "d3.platformOffers.activate") | translate }}
+                  </button>
+                }
+                <a class="po-btn is-ink" [routerLink]="editLink()">
+                  <i-tabler name="edit" class="icon-16"></i-tabler>
+                  {{ "d3.platformOffers.edit" | translate }}
+                </a>
+                <button type="button" class="po-ico is-danger is-lg" [disabled]="busy()" (click)="remove()" [attr.aria-label]="'d3.platformOffers.delete' | translate" [title]="'d3.platformOffers.delete' | translate">
+                  <i-tabler name="trash" class="icon-16"></i-tabler>
+                </button>
+              </div>
+            }
+          </div>
+
+          <div class="po-facts">
+            <div class="po-fact">
+              <small>{{ "d3.platformOffers.fields.trigger" | translate }}</small>
+              @if (o.triggerType === "Coupon" && o.code) {
+                <button type="button" class="po-code" (click)="copyCode(o.code)" [attr.aria-label]="('d3.platformOffers.layout.copyCode' | translate) + ': ' + o.code">
+                  {{ o.code }}<i-tabler name="copy" class="icon-12"></i-tabler>
+                </button>
+              } @else {
+                <b><i-tabler name="bolt" class="icon-14"></i-tabler>{{ enumLabel("Automatic") }}</b>
+              }
+            </div>
+            <div class="po-fact">
+              <small>{{ "d3.platformOffers.table.discount" | translate }}</small>
+              <b>
+                <span dir="ltr">{{ discountText(o) }}</span>
+                @if (o.discountType === "Percentage" && o.maxDiscountAmount) {
+                  <em>{{ "d3.platformOffers.layout.upTo" | translate }} {{ amount(o.maxDiscountAmount) }}<img [src]="currencyIconSrc" alt="" class="po-sar" [class.is-text-currency]="dir() === 'ltr'"></em>
+                }
+              </b>
+            </div>
+            <div class="po-fact">
+              <small>{{ "d3.platformOffers.table.uses" | translate }}</small>
+              <b>
+                {{ o.totalRedemptions }}
+                @if (o.maxTotalUsage) { <em>{{ "d3.platformOffers.layout.ofLimit" | translate: { limit: o.maxTotalUsage } }}</em> }
+              </b>
+            </div>
+            <div class="po-fact">
+              <small>{{ "d3.platformOffers.fields.channel" | translate }}</small>
+              <b>{{ channelLabel(o.displayChannel) }}</b>
+            </div>
+          </div>
+
+          <div class="po-ptrack">
+            <div class="po-ptrack__row">
+              <span>{{ formatMediumDate(o.offerStartDate) }}</span>
+              <em>{{ periodLabel(o) }}</em>
+              <span>{{ formatMediumDate(o.offerEndDate) }}</span>
+            </div>
+            <div class="po-ptrack__bar"><i [ngClass]="'is-' + status(o)" [style.width.%]="periodPct(o)"></i></div>
           </div>
         </div>
-        @if (canManage()) {
-          <a class="primary-btn offer-hero-edit" [routerLink]="editLink()">
-            <i-tabler name="edit"></i-tabler>
-            {{ "d3.platformOffers.edit" | translate }}
-          </a>
-        }
       </header>
-      <nav class="detail-tabs">
-        @for (
-          t of ["overview", "rules", "units", "content", "statistics"];
-          track t
-        ) {
-          <button (click)="tab.set(t)" [class.active]="tab() === t">
+
+      <!-- Tabs -->
+      <nav class="po-dtabs" role="tablist">
+        @for (t of ["overview", "rules", "units", "content", "statistics"]; track t) {
+          <button type="button" role="tab" [attr.aria-selected]="tab() === t" [class.active]="tab() === t" (click)="tab.set(t)">
+            <i-tabler [name]="tabIcon(t)" class="icon-16"></i-tabler>
             {{ "d3.platformOffers.tabs." + t | translate }}
           </button>
         }
       </nav>
-      <article class="detail-panel">
+
+      <div class="po-pane">
         @switch (tab()) {
           @case ("overview") {
-            <div class="data-grid">
-              <div>
-                <small>
-                  {{ "d3.platformOffers.fields.trigger" | translate }}
-                </small>
-                <strong>{{ enumLabel(o.triggerType) }}</strong>
-              </div>
-              <div>
-                <small>
-                  {{ "d3.platformOffers.fields.discountType" | translate }}
-                </small>
-                <strong>{{ enumLabel(o.discountType) }}</strong>
-              </div>
-              <div>
-                <small>
-                  {{ "d3.platformOffers.fields.start" | translate }}
-                </small>
-                <strong>
-                  {{
-                    o.offerStartDate ? formatDateTime(o.offerStartDate) : "—"
-                  }}
-                </strong>
-              </div>
-              <div>
-                <small>{{ "d3.platformOffers.fields.end" | translate }}</small>
-                <strong>
-                  {{ o.offerEndDate ? formatDateTime(o.offerEndDate) : "—" }}
-                </strong>
-              </div>
-              <div>
-                <small>
-                  {{ "d3.platformOffers.fields.appliedTo" | translate }}
-                </small>
-                <strong>{{ enumLabel(o.appliedTo) }}</strong>
-              </div>
-              <div>
-                <small>
-                  {{ "d3.platformOffers.fields.channel" | translate }}
-                </small>
-                <strong>{{ channelLabel(o.displayChannel) }}</strong>
-              </div>
+            <div class="po-grid3">
+              @for (k of overviewFacts(o); track k.label) {
+                <div class="po-kv">
+                  <span class="po-kv__ic"><i-tabler [name]="k.icon" class="icon-16"></i-tabler></span>
+                  <div><small>{{ k.label | translate }}</small><b>{{ k.value }}</b></div>
+                </div>
+              }
             </div>
           }
           @case ("rules") {
-            <h3>{{ "d3.platformOffers.sections.bookingDiscount" | translate }}</h3>
-            <div class="data-grid">
-              <div>
-                <small>
-                  {{ "d3.platformOffers.fields.minBooking" | translate }}
-                </small>
-                <strong>{{ amount(o.minBookingAmount) }}</strong>
-              </div>
-              <div>
-                <small>
-                  {{ "d3.platformOffers.fields.maxDiscount" | translate }}
-                </small>
-                <strong>{{ amount(o.maxDiscountAmount) }}</strong>
-              </div>
-              <div>
-                <small>
-                  {{ "d3.platformOffers.fields.payment" | translate }}
-                </small>
-                <strong>{{ o.allowedPaymentMethods || "—" }}</strong>
-              </div>
-              <div>
-                <small>
-                  {{ "d3.platformOffers.fields.combined" | translate }}
-                </small>
-                <strong>{{ yesNo(o.canBeCombined) }}</strong>
-              </div>
-              <div>
-                <small>
-                  {{ "d3.platformOffers.fields.points" | translate }}
-                </small>
-                <strong>
-                  {{
-                    o.loyaltyPointsMultiplier == null
-                      ? "—"
-                      : "×" + (o.loyaltyPointsMultiplier | number)
-                  }}
-                </strong>
-              </div>
-              <div>
-                <small>
-                  {{ "d3.platformOffers.fields.expiration" | translate }}
-                </small>
-                <strong>{{ enumLabel(o.expirationPolicy) }}</strong>
-              </div>
-            </div>
-            <h3>{{ "d3.platformOffers.sections.usage" | translate }}</h3>
-            <div class="data-grid">
-              <div>
-                <small>
-                  {{ "d3.platformOffers.fields.maxTotal" | translate }}
-                </small>
-                <strong>{{ o.maxTotalUsage ?? "—" }}</strong>
-              </div>
-              <div>
-                <small>
-                  {{ "d3.platformOffers.fields.maxDaily" | translate }}
-                </small>
-                <strong>{{ o.maxDailyUsage ?? "—" }}</strong>
-              </div>
-              <div>
-                <small>
-                  {{ "d3.platformOffers.fields.maxTotalUser" | translate }}
-                </small>
-                <strong>{{ o.maxTotalUsagePerUser ?? "—" }}</strong>
-              </div>
-              <div>
-                <small>
-                  {{ "d3.platformOffers.fields.maxDailyUser" | translate }}
-                </small>
-                <strong>{{ o.maxDailyUsagePerUser ?? "—" }}</strong>
-              </div>
-            </div>
-            <h3>{{ "d3.platformOffers.sections.timing" | translate }}</h3>
-            <div class="data-grid">
-              <div>
-                <small>{{ "d3.platformOffers.fields.days" | translate }}</small>
-                <strong>{{ daysLabel(o.offerDaysOfWeek) }}</strong>
-              </div>
-              <div>
-                <small>
-                  {{ "d3.platformOffers.fields.happyHour" | translate }}
-                </small>
-                <strong>{{ happyHourLabel(o) }}</strong>
-              </div>
-              <div>
-                <small>
-                  {{ "d3.platformOffers.fields.minArrival" | translate }}
-                </small>
-                <strong>{{ o.minDaysBeforeArrival ?? "—" }}</strong>
-              </div>
-            </div>
-            <h3>{{ "d3.platformOffers.sections.stay" | translate }}</h3>
-            <div class="data-grid">
-              <div>
-                <small>
-                  {{ "d3.platformOffers.fields.stayStart" | translate }}
-                </small>
-                <strong>{{ formatDateTime(o.stayStartDate) }}</strong>
-              </div>
-              <div>
-                <small>
-                  {{ "d3.platformOffers.fields.stayEnd" | translate }}
-                </small>
-                <strong>{{ formatDateTime(o.stayEndDate) }}</strong>
-              </div>
-              <div>
-                <small>
-                  {{ "d3.platformOffers.fields.stayDays" | translate }}
-                </small>
-                <strong>{{ daysLabel(o.stayDaysOfWeek) }}</strong>
-              </div>
-              <div>
-                <small>
-                  {{ "d3.platformOffers.fields.minStay" | translate }}
-                </small>
-                <strong>{{ o.minStayDays ?? "—" }}</strong>
-              </div>
-              <div>
-                <small>
-                  {{ "d3.platformOffers.fields.maxStay" | translate }}
-                </small>
-                <strong>{{ o.maxStayDays ?? "—" }}</strong>
-              </div>
+            <div class="po-grid2">
+              <section class="po-group">
+                <h3><i-tabler name="cash" class="icon-16"></i-tabler>{{ "d3.platformOffers.sections.bookingDiscount" | translate }}</h3>
+                <dl>
+                  <div><dt>{{ "d3.platformOffers.fields.minBooking" | translate }}</dt><dd>{{ amount(o.minBookingAmount) }}</dd></div>
+                  <div><dt>{{ "d3.platformOffers.fields.maxDiscount" | translate }}</dt><dd>{{ amount(o.maxDiscountAmount) }}</dd></div>
+                  <div><dt>{{ "d3.platformOffers.fields.payment" | translate }}</dt><dd>{{ o.allowedPaymentMethods || "—" }}</dd></div>
+                  <div><dt>{{ "d3.platformOffers.fields.combined" | translate }}</dt><dd>{{ yesNo(o.canBeCombined) }}</dd></div>
+                  <div><dt>{{ "d3.platformOffers.fields.points" | translate }}</dt><dd>{{ o.loyaltyPointsMultiplier == null ? "—" : "×" + (o.loyaltyPointsMultiplier | number) }}</dd></div>
+                  <div><dt>{{ "d3.platformOffers.fields.expiration" | translate }}</dt><dd>{{ enumLabel(o.expirationPolicy) }}</dd></div>
+                </dl>
+              </section>
+              <section class="po-group">
+                <h3><i-tabler name="users" class="icon-16"></i-tabler>{{ "d3.platformOffers.sections.usage" | translate }}</h3>
+                <dl>
+                  <div><dt>{{ "d3.platformOffers.fields.maxTotal" | translate }}</dt><dd>{{ o.maxTotalUsage ?? "—" }}</dd></div>
+                  <div><dt>{{ "d3.platformOffers.fields.maxDaily" | translate }}</dt><dd>{{ o.maxDailyUsage ?? "—" }}</dd></div>
+                  <div><dt>{{ "d3.platformOffers.fields.maxTotalUser" | translate }}</dt><dd>{{ o.maxTotalUsagePerUser ?? "—" }}</dd></div>
+                  <div><dt>{{ "d3.platformOffers.fields.maxDailyUser" | translate }}</dt><dd>{{ o.maxDailyUsagePerUser ?? "—" }}</dd></div>
+                </dl>
+              </section>
+              <section class="po-group">
+                <h3><i-tabler name="clock" class="icon-16"></i-tabler>{{ "d3.platformOffers.sections.timing" | translate }}</h3>
+                <dl>
+                  <div><dt>{{ "d3.platformOffers.fields.days" | translate }}</dt><dd><ng-container *ngTemplateOutlet="dayChips; context: { $implicit: o.offerDaysOfWeek }"></ng-container></dd></div>
+                  <div><dt>{{ "d3.platformOffers.fields.happyHour" | translate }}</dt><dd>{{ happyHourLabel(o) }}</dd></div>
+                  <div><dt>{{ "d3.platformOffers.fields.minArrival" | translate }}</dt><dd>{{ o.minDaysBeforeArrival ?? "—" }}</dd></div>
+                </dl>
+              </section>
+              <section class="po-group">
+                <h3><i-tabler name="bed" class="icon-16"></i-tabler>{{ "d3.platformOffers.sections.stay" | translate }}</h3>
+                <dl>
+                  <div><dt>{{ "d3.platformOffers.fields.stayStart" | translate }}</dt><dd>{{ formatDateTime(o.stayStartDate) }}</dd></div>
+                  <div><dt>{{ "d3.platformOffers.fields.stayEnd" | translate }}</dt><dd>{{ formatDateTime(o.stayEndDate) }}</dd></div>
+                  <div><dt>{{ "d3.platformOffers.fields.stayDays" | translate }}</dt><dd><ng-container *ngTemplateOutlet="dayChips; context: { $implicit: o.stayDaysOfWeek }"></ng-container></dd></div>
+                  <div><dt>{{ "d3.platformOffers.fields.minStay" | translate }}</dt><dd>{{ o.minStayDays ?? "—" }}</dd></div>
+                  <div><dt>{{ "d3.platformOffers.fields.maxStay" | translate }}</dt><dd>{{ o.maxStayDays ?? "—" }}</dd></div>
+                </dl>
+              </section>
             </div>
           }
           @case ("units") {
-            <div class="resource-list">
+            <section class="po-group">
+              <h3><i-tabler name="home" class="icon-16"></i-tabler>{{ "d3.platformOffers.tabs.units" | translate }}
+                @if (o.offerUnits.length) { <span class="po-count">{{ o.offerUnits.length }}</span> }
+              </h3>
               @if (!o.offerUnits.length) {
-                <p>
-                  {{
-                    o.appliedTo === "AllUnits"
-                      ? ("d3.platformOffers.allUnits" | translate)
-                      : ("d3.platformOffers.noData" | translate)
-                  }}
+                <p class="po-note">
+                  <i-tabler [name]="o.appliedTo === 'AllUnits' ? 'circle-check' : 'info-circle'" class="icon-16"></i-tabler>
+                  {{ (o.appliedTo === "AllUnits" ? "d3.platformOffers.allUnits" : "d3.platformOffers.noData") | translate }}
                 </p>
               }
-              @for (u of o.offerUnits; track u.unitId) {
-                <div>
-                  <i-tabler name="home"></i-tabler>
-                  <strong>
-                    {{ dir() === "rtl" ? u.unitTitleAr : u.unitTitleEn }}
-                  </strong>
-                  <span>#{{ u.unitId }}</span>
-                </div>
-              }
-            </div>
+              <div class="po-units">
+                @for (u of o.offerUnits; track u.unitId) {
+                  <div class="po-unit">
+                    <span class="po-kv__ic"><i-tabler name="home" class="icon-14"></i-tabler></span>
+                    <b>{{ dir() === "rtl" ? u.unitTitleAr : u.unitTitleEn }}</b>
+                    <small>#{{ u.unitId }}</small>
+                  </div>
+                }
+              </div>
+            </section>
           }
           @case ("content") {
-            <h3>{{ "d3.platformOffers.sections.exclusions" | translate }}</h3>
-            <div class="resource-list">
-              @for (x of o.exclusionPeriods; track x.id) {
-                <div>
-                  <strong>
-                    {{ formatMediumDate(x.startDate) }} —
-                    {{ formatMediumDate(x.endDate) }}
-                  </strong>
-                  <span>{{ x.reason }}</span>
-                </div>
-              } @empty {
-                <p>{{ "d3.platformOffers.noData" | translate }}</p>
-              }
-            </div>
-            <h3>{{ "d3.platformOffers.sections.messages" | translate }}</h3>
-            <div class="resource-list">
-              @for (m of o.customMessages; track m.id) {
-                <div>
-                    <strong>{{ enumLabel(m.type) }}</strong>
-                  <span>{{ dir() === "rtl" ? m.messageAr : m.messageEn }}</span>
-                </div>
-              } @empty {
-                <p>{{ "d3.platformOffers.noData" | translate }}</p>
-              }
-            </div>
-            <h3>{{ "d3.platformOffers.sections.terms" | translate }}</h3>
-            <div class="resource-list">
-              @for (t of o.offerTerms; track t.id) {
-                <div>
-                  <b>{{ t.order }}</b>
-                  <span>{{ dir() === "rtl" ? t.termAr : t.termEn }}</span>
-                </div>
-              } @empty {
-                <p>{{ "d3.platformOffers.noData" | translate }}</p>
-              }
+            <div class="po-grid2">
+              <section class="po-group">
+                <h3><i-tabler name="calendar-off" class="icon-16"></i-tabler>{{ "d3.platformOffers.sections.exclusions" | translate }}</h3>
+                <dl>
+                  @for (x of o.exclusionPeriods; track x.id) {
+                    <div><dt>{{ formatMediumDate(x.startDate) }} – {{ formatMediumDate(x.endDate) }}</dt><dd>{{ x.reason || "—" }}</dd></div>
+                  } @empty {
+                    <p class="po-note">{{ "d3.platformOffers.noData" | translate }}</p>
+                  }
+                </dl>
+              </section>
+              <section class="po-group">
+                <h3><i-tabler name="list-numbers" class="icon-16"></i-tabler>{{ "d3.platformOffers.sections.terms" | translate }}</h3>
+                <ol class="po-terms">
+                  @for (t of o.offerTerms; track t.id) {
+                    <li><b>{{ t.order }}</b><span>{{ dir() === "rtl" ? t.termAr : t.termEn }}</span></li>
+                  } @empty {
+                    <p class="po-note">{{ "d3.platformOffers.noData" | translate }}</p>
+                  }
+                </ol>
+              </section>
+              <section class="po-group po-span">
+                <h3><i-tabler name="message-2" class="icon-16"></i-tabler>{{ "d3.platformOffers.sections.messages" | translate }}</h3>
+                <dl>
+                  @for (m of o.customMessages; track m.id) {
+                    <div><dt>{{ enumLabel(m.type) }}</dt><dd>{{ dir() === "rtl" ? m.messageAr : m.messageEn }}</dd></div>
+                  } @empty {
+                    <p class="po-note">{{ "d3.platformOffers.noData" | translate }}</p>
+                  }
+                </dl>
+              </section>
             </div>
           }
           @case ("statistics") {
             @if (stats(); as s) {
-              <div class="stats-grid">
-                <div>
-                  <i-tabler name="ticket"></i-tabler>
-                  <small>
-                    {{ "d3.platformOffers.stats.redemptions" | translate }}
-                  </small>
-                  <strong>{{ s.totalRedemptions }}</strong>
+              <div class="po-stats">
+                <div class="po-stat is-ink">
+                  <small><i-tabler name="ticket" class="icon-14"></i-tabler>{{ "d3.platformOffers.stats.redemptions" | translate }}</small>
+                  <b>{{ s.totalRedemptions | number }}</b>
+                  @if (s.remainingUsage !== null) { <em>{{ "d3.platformOffers.layout.remaining" | translate: { count: s.remainingUsage } }}</em> }
                 </div>
-                <div>
-                  <i-tabler name="cash"></i-tabler>
-                  <small>
-                    {{ "d3.platformOffers.stats.sales" | translate }}
-                  </small>
-                  <strong>{{ s.totalSalesAmount | number }}</strong>
+                <div class="po-stat">
+                  <small><i-tabler name="cash" class="icon-14"></i-tabler>{{ "d3.platformOffers.stats.sales" | translate }}</small>
+                  <b>{{ s.totalSalesAmount | number }}<img [src]="currencyIconSrc" alt="" class="po-sar" [class.is-text-currency]="dir() === 'ltr'"></b>
                 </div>
-                <div>
-                  <i-tabler name="users"></i-tabler>
-                  <small>
-                    {{ "d3.platformOffers.stats.customers" | translate }}
-                  </small>
-                  <strong>{{ s.uniqueCustomersCount }}</strong>
+                <div class="po-stat">
+                  <small><i-tabler name="discount" class="icon-14"></i-tabler>{{ "d3.platformOffers.stats.discounts" | translate }}</small>
+                  <b>{{ s.totalDiscountAmount | number }}<img [src]="currencyIconSrc" alt="" class="po-sar" [class.is-text-currency]="dir() === 'ltr'"></b>
                 </div>
-                <div>
-                  <i-tabler name="discount"></i-tabler>
-                  <small>
-                    {{ "d3.platformOffers.stats.discounts" | translate }}
-                  </small>
-                  <strong>{{ s.totalDiscountAmount | number }}</strong>
-                </div>
-                <div>
-                  <i-tabler name="trending-up"></i-tabler>
-                  <small>
-                    {{ "d3.platformOffers.stats.growth" | translate }}
-                  </small>
-                  <strong>
-                    {{
-                      s.growthPercentage === null
-                        ? "—"
-                        : s.growthPercentage + "%"
-                    }}
-                  </strong>
+                <div class="po-stat">
+                  <small><i-tabler name="users" class="icon-14"></i-tabler>{{ "d3.platformOffers.stats.customers" | translate }}</small>
+                  <b>{{ s.uniqueCustomersCount | number }}</b>
+                  <em>{{ "d3.platformOffers.layout.inUnits" | translate: { count: s.totalUnitsCount } }}</em>
                 </div>
               </div>
+              <section class="po-group po-month">
+                <h3>
+                  <i-tabler name="trending-up" class="icon-16"></i-tabler>{{ "d3.platformOffers.layout.monthCompare" | translate }}
+                  @if (s.growthPercentage !== null) {
+                    <span class="po-growth" [class.is-down]="s.growthPercentage < 0" dir="ltr">{{ s.growthPercentage > 0 ? "+" : "" }}{{ s.growthPercentage }}%</span>
+                  }
+                </h3>
+                <div class="po-mrow"><span>{{ "d3.platformOffers.layout.thisMonth" | translate }}</span><div class="po-mrow__bar"><i [style.width.%]="monthPct(s, 'current')"></i></div><b>{{ s.currentMonthRedemptions }}</b></div>
+                <div class="po-mrow"><span>{{ "d3.platformOffers.layout.lastMonth" | translate }}</span><div class="po-mrow__bar"><i class="is-prev" [style.width.%]="monthPct(s, 'previous')"></i></div><b>{{ s.previousMonthRedemptions }}</b></div>
+                @if (s.dominantPaymentMethod) {
+                  <small class="po-sub">{{ "d3.platformOffers.layout.topPayment" | translate: { method: s.dominantPaymentMethod } }}</small>
+                }
+              </section>
               @if (s.totalRedemptions === 0) {
-                <div class="unused-state">
-                  <i-tabler name="chart-bar-off"></i-tabler>
-                  <p>{{ "d3.platformOffers.stats.unused" | translate }}</p>
+                <div class="po-note po-note--box">
+                  <i-tabler name="chart-bar-off" class="icon-18"></i-tabler>
+                  {{ "d3.platformOffers.stats.unused" | translate }}
                 </div>
               }
             } @else {
-              <div class="state"><span class="spinner"></span></div>
+              <div class="po-state"><span class="spinner"></span></div>
             }
           }
         }
-      </article>
+      </div>
     }
   }
 </section>
+
+<ng-template #dayChips let-value>
+  @if (dayList(value); as days) {
+    @if (days.length) {
+      <span class="po-days">@for (d of days; track d) { <i>{{ d }}</i> }</span>
+    } @else { — }
+  }
+</ng-template>

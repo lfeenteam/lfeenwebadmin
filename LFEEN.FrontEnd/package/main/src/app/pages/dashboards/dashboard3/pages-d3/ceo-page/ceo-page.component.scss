@@ -1,15 +1,5 @@
+// Layout and styling are Tailwind in the template (tailwind.config.js); only the host here.
 :host {
   display: block;
   width: 100%;
-  font-family: 'Cairo', sans-serif;
-}
-
-.ceo-page {
-  width: 100%;
-  padding: 24px 16px;
-  box-sizing: border-box;
-  font-family: 'Cairo', sans-serif;
-  display: flex;
-  flex-direction: column;
-  gap: 20px;
 }

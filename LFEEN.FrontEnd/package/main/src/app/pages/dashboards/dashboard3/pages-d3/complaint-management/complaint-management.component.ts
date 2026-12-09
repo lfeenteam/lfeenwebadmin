@@ -10,6 +10,7 @@ import { ComplaintTabsBarComponent } from './components/complaint-tabs-bar/compl
 import { ComplaintsTableComponent } from './components/complaints-table/complaints-table.component';
 import { ComplaintChatComponent } from './components/complaint-chat/complaint-chat.component';
 import { ClientRatingsComponent } from './components/client-ratings/client-ratings.component';
+import { EmployeeComplaintsComponent } from './components/employee-complaints/employee-complaints.component';
 import { TabsFilterComponent, BuildFilterOption } from '../all-builds/tabs-filter/tabs-filter.component';
 import { ComplaintService } from './services/complaint.service';
 import { PermissionService } from '../../services/permission.service';
@@ -29,6 +30,7 @@ import { DashboardEmptyComponent } from 'src/app/components/dashboard3/dashboard
     ComplaintsTableComponent,
     ComplaintChatComponent,
     ClientRatingsComponent,
+    EmployeeComplaintsComponent,
     TabsFilterComponent,
     DashboardEmptyComponent,
   ],
@@ -247,11 +249,18 @@ export class ComplaintManagementComponent implements OnDestroy {
   resolvedSearch      = signal('');
   resolvedType        = signal<'Client' | 'Merchant' | null>(null);
 
+  employeeComplaintsTotal = signal<number | null>(null);
+  employeeComplaintsPage  = signal(1);
+
   constructor() {
     const tab = this.route.snapshot.queryParamMap.get('tab') as ComplaintTab | null;
-    if (tab === 'customers' || tab === 'hosts' || tab === 'resolved' || tab === 'ratings') {
+    if (tab === 'customers' || tab === 'hosts' || tab === 'resolved' || tab === 'ratings' || tab === 'employees') {
       this.activeTab.set(tab);
     }
+    // BUG-2602: restore the list page from the URL so coming back from a ticket's detail
+    // page (browser/header back, breadcrumb, "back to list") lands on the same page.
+    const page = Number(this.route.snapshot.queryParamMap.get('page'));
+    if (Number.isInteger(page) && page >= 1) this.setPageFor(this.activeTab(), page);
     this.watchListLoads();
     this.loadTabData(this.activeTab());
     this.watchLiveUpdates();
@@ -286,6 +295,46 @@ export class ComplaintManagementComponent implements OnDestroy {
         ticketType === 'host' || this.activeTab() === 'hosts' ? 'host' : 'customer';
       this.openTicketById(openTicketId, inferredType);
     });
+  }
+
+  private pageFor(tab: ComplaintTab): number {
+    switch (tab) {
+      case 'customers': return this.customerPage();
+      case 'hosts':     return this.hostPage();
+      case 'resolved':  return this.resolvedPage();
+      case 'employees': return this.employeeComplaintsPage();
+      default:          return 1;
+    }
+  }
+
+  private setPageFor(tab: ComplaintTab, page: number): void {
+    if (tab === 'customers') this.customerPage.set(page);
+    else if (tab === 'hosts') this.hostPage.set(page);
+    else if (tab === 'resolved') this.resolvedPage.set(page);
+    else if (tab === 'employees') this.employeeComplaintsPage.set(page);
+  }
+
+  /** The employee-complaints tab loads its own list; this keeps its page in ?page=. */
+  onEmployeeComplaintsPageChange(page: number): void {
+    this.goToPage('employees', page);
+  }
+
+  /** Mirrors the list page into `?page=` (dropped on page 1) without adding a history entry.
+   * openTicket/type are cleared too: they're one-shot deep-link params, and leaving them in
+   * the URL would make this navigation re-open that ticket via openTicketSub. */
+  private syncPageToUrl(page: number): void {
+    this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { page: page > 1 ? page : null, openTicket: null, type: null },
+      queryParamsHandling: 'merge',
+      replaceUrl: true,
+    });
+  }
+
+  /** Sets a list's page and keeps the URL in step when that list is on screen (callers reload). */
+  private goToPage(tab: ComplaintTab, page: number): void {
+    this.setPageFor(tab, page);
+    if (this.activeTab() === tab) this.syncPageToUrl(page);
   }
 
   // exactSession: show this session's own thread straight from the ticket detail instead of
@@ -389,8 +438,8 @@ export class ComplaintManagementComponent implements OnDestroy {
   });
 
   private loadTabData(tab: ComplaintTab): void {
-    // The ratings tab is a self-contained component that loads its own data.
-    if (tab === 'ratings') {
+    // The ratings and employee-complaints tabs are self-contained and load their own data.
+    if (tab === 'ratings' || tab === 'employees') {
       this.loading.set(false);
       return;
     }
@@ -457,12 +506,13 @@ export class ComplaintManagementComponent implements OnDestroy {
         if (!res) return;
         // The last item on the last page was resolved by a refresh — step back a page.
         if (res.complaints.length === 0 && res.totalCount > 0 && res.totalPages < this.customerPage()) {
-          this.customerPage.set(Math.max(1, res.totalPages));
+          this.goToPage('customers', Math.max(1, res.totalPages));
           this.clientLoad$.next(false);
           return;
         }
         this.customerAllTickets.set(res.complaints);
-        this.customerTotalCount.set(res.totalCount);
+        // A failed load hides the tab badge (null) instead of claiming "0 complaints".
+        this.customerTotalCount.set(this.customerError() ? null : res.totalCount);
         this.customerTotalPages.set(res.totalPages);
         this.loading.set(false);
       })
@@ -493,8 +543,17 @@ export class ComplaintManagementComponent implements OnDestroy {
           }),
         )),
       ).subscribe(res => {
+        if (!res) { // keep the previous list/filters on screen when the request fails
+          this.loading.set(false);
+          return;
+        }
+        // A restored ?page= (or a closed ticket) can point past the last page — step back.
+        if (res.complaints.length === 0 && res.totalCount > 0 && res.totalPages < this.hostPage()) {
+          this.goToPage('hosts', Math.max(1, res.totalPages));
+          this.hostLoad$.next();
+          return;
+        }
         this.loading.set(false);
-        if (!res) return; // keep the previous list/filters on screen when the request fails
         this.hostTickets.set(res.complaints);
         this.hostTotalCount.set(res.totalCount);
         this.hostTotalPages.set(res.totalPages);
@@ -522,8 +581,14 @@ export class ComplaintManagementComponent implements OnDestroy {
           }),
         )),
       ).subscribe(res => {
+        // A restored ?page= can point past the last page — step back.
+        if (res.complaints.length === 0 && res.totalCount > 0 && res.totalPages < this.resolvedPage()) {
+          this.goToPage('resolved', Math.max(1, res.totalPages));
+          this.resolvedLoad$.next();
+          return;
+        }
         this.resolvedTickets.set(res.complaints);
-        this.resolvedTotalCount.set(res.totalCount);
+        this.resolvedTotalCount.set(this.resolvedError() ? null : res.totalCount);
         this.resolvedTotalPages.set(res.totalPages);
         this.loading.set(false);
       })
@@ -540,7 +605,7 @@ export class ComplaintManagementComponent implements OnDestroy {
 
   private applyHostSearch(term: string): void {
     this.hostSearch.set(term.trim());
-    this.hostPage.set(1);
+    this.goToPage('hosts', 1);
     this.loadHostTickets();
   }
 
@@ -554,12 +619,12 @@ export class ComplaintManagementComponent implements OnDestroy {
     this.hostSource.set(source === 'HostApp' || source === 'ServiceApp' ? source : null);
     this.hostPropertyId.set(filters['property'] && filters['property'] !== 'all' ? Number(filters['property']) : null);
     this.hostAssignedAdminUserId.set(filters['employee'] && filters['employee'] !== 'all' ? filters['employee'] : null);
-    this.hostPage.set(1);
+    this.goToPage('hosts', 1);
     this.loadHostTickets();
   }
 
   onHostPageChange(page: number): void {
-    this.hostPage.set(page);
+    this.goToPage('hosts', page);
     this.loadHostTickets();
   }
 
@@ -584,7 +649,7 @@ export class ComplaintManagementComponent implements OnDestroy {
     this.hostDepartment.set(null);
     this.hostPriority.set(null);
     this.hostSource.set(null);
-    this.hostPage.set(1);
+    this.goToPage('hosts', 1);
     this.loadHostTickets();
   }
 
@@ -594,18 +659,18 @@ export class ComplaintManagementComponent implements OnDestroy {
 
   onResolvedSearchChange(term: string): void {
     this.resolvedSearch.set(term);
-    this.resolvedPage.set(1);
+    this.goToPage('resolved', 1);
     this.loadResolvedTickets();
   }
 
   onResolvedPageChange(page: number): void {
-    this.resolvedPage.set(page);
+    this.goToPage('resolved', page);
     this.loadResolvedTickets();
   }
 
   onResolvedTypeChange(type: number | string | null): void {
     this.resolvedType.set(type as 'Client' | 'Merchant' | null);
-    this.resolvedPage.set(1);
+    this.goToPage('resolved', 1);
     this.loadResolvedTickets();
   }
 
@@ -615,7 +680,7 @@ export class ComplaintManagementComponent implements OnDestroy {
 
   onCustomerSearchChange(term: string): void {
     this.customerSearch.set(term);
-    this.customerPage.set(1);
+    this.goToPage('customers', 1);
     this.loadClientTickets();
   }
 
@@ -625,13 +690,13 @@ export class ComplaintManagementComponent implements OnDestroy {
 
   private applyCustomerSearch(term: string): void {
     this.customerSearch.set(term.trim());
-    this.customerPage.set(1);
+    this.goToPage('customers', 1);
     this.loadClientTickets();
   }
 
   onCustomerStatusChange(status: number | string | null): void {
     this.customerStatus.set(status != null ? String(status) : null);
-    this.customerPage.set(1);
+    this.goToPage('customers', 1);
     this.loadClientTickets();
   }
 
@@ -642,21 +707,23 @@ export class ComplaintManagementComponent implements OnDestroy {
     this.customerDepartment.set(norm(filters['department']));
     this.customerPriority.set(norm(filters['priority']));
     this.customerAssignedAgentUserId.set(norm(filters['agent']));
-    this.customerPage.set(1);
+    this.goToPage('customers', 1);
     this.loadClientTickets();
   }
 
   onCustomerPageChange(page: number): void {
-    this.customerPage.set(page);
+    this.goToPage('customers', page);
     this.loadClientTickets();
   }
 
   setTab(tab: ComplaintTab): void {
     this.activeTab.set(tab);
     this.selectedComplaint.set(null);
+    // Each tab keeps its own page in memory — show the new tab's page in the URL, not the old one's.
+    const page = this.pageFor(tab);
     this.router.navigate([], {
       relativeTo: this.route,
-      queryParams: { tab, openTicket: null, type: null },
+      queryParams: { tab, page: page > 1 ? page : null, openTicket: null, type: null },
       queryParamsHandling: 'merge',
       replaceUrl: true,
     });
@@ -748,9 +815,12 @@ export class ComplaintManagementComponent implements OnDestroy {
     // A finished ticket opens read-only from any tab, so the header never offers
     // "Close & resolve" on it (the detail page also checks the status itself).
     const finished = complaint.status === 'closed' || complaint.status === 'resolved';
-    const queryParams = this.activeTab() === 'resolved'
+    const base: Record<string, string> = this.activeTab() === 'resolved'
       ? { mode: 'view', tab: 'resolved' }
       : finished ? { mode: 'view', tab: 'hosts' } : { tab: 'hosts' };
+    // BUG-2602: carry the list page so the breadcrumb / "back to list" return to it.
+    const page = this.pageFor(this.activeTab());
+    const queryParams = page > 1 ? { ...base, page } : base;
     this.router.navigate(
       [this.translate.currentLang || 'ar', 'd3', 'complaints', complaint.id],
       { queryParams }

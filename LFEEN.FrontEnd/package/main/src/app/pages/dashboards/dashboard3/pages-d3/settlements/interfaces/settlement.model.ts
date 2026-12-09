@@ -36,6 +36,11 @@ export interface Settlement {
   originatingPayoutId: string | null;
   receiptUrl: string | null;
   receiptUploadedAtUtc: string | null;
+  /**
+   * TAS-2552: every payout of this merchant is held by a platform suspension / ban until an
+   * admin releases them from the merchant's page. Doesn't change `status` — never infer it from there.
+   */
+  accountPayoutsOnHold?: boolean;
 }
 
 export interface SettlementList {
@@ -79,13 +84,53 @@ export interface SettlementEntry {
   isRefundAfterSettlement?: boolean;
 }
 
+/**
+ * BUG-1485: a chargeback settled in this payout. `amount` is signed: negative = deducted from the
+ * merchant, positive = returned. Deduction / Return are in grossAmount / netAmount but NOT in
+ * `entries`; PaymentLineReduction is already inside its payment line — never add it again.
+ */
+export type SettlementChargebackKind = 'Deduction' | 'Return' | 'PaymentLineReduction' | (string & {});
+
+export interface SettlementChargeback {
+  chargebackId?: string | null;
+  bookingId?: string | null;
+  bookingNumber: string | null;
+  bookingPaymentId?: string | null;
+  kind: SettlementChargebackKind;
+  amount: number;
+  reference: string | null;
+  status: string | null;
+  currencyCode?: string | null;
+}
+
 export interface SettlementDetail extends Settlement {
   /** Detail endpoint only — the list response doesn't carry it. */
   hostName: string | null;
   bank: SettlementBank | null;
   bankInfoStatus: string | null;
   contactPhoneNumber: string | null;
+  /**
+   * When `isRemainder` is true these are the ORIGINAL payout's bookings (and the period is the
+   * original's too) — never sum them as the remainder amount; that is `remainderAmount`.
+   */
   entries: SettlementEntry[];
+  /** BUG-1485; absent on an older API. */
+  chargebacks?: SettlementChargeback[] | null;
+
+  // ── Remainder of a partial transfer (BUG-1489 / TAS-3075). Absent on an older API. ──
+  isRemainder?: boolean;
+  /** payoutReference of the payout whose partial transfer left this remainder. */
+  originatingPayoutReference?: string | null;
+  /** Id of that original payout — opens its details. */
+  originalPayoutId?: string | null;
+  /** What the original payout owed in full. */
+  originalNetAmount?: number | null;
+  /** What was actually sent on the original payout. */
+  previouslyTransferredAmount?: number | null;
+  /** The partial-transfer reason recorded on the original payout. */
+  originatingPartialReason?: string | null;
+  /** What is still owed — this payout's own amount. */
+  remainderAmount?: number | null;
 }
 
 /** Response of execute / fail / retry / receipt — has no `id` and no `netAmount`. */
@@ -146,13 +191,35 @@ export interface PayoutRecalculation {
   newFee: number;
   newNet: number;
   adjustments: RecalculationAdjustment[];
-  /** Non-empty = the recalculation can't be applied yet (a plain reason, a code, or both). */
+  /**
+   * Non-empty = the recalculation can't be applied yet. Legacy technical texts
+   * ("CancellationRefundJob 62 (ManualReview) on booking <GUID>") — kept by the core for
+   * compatibility; `blockerDetails` carries the same blockers, structured and localized.
+   */
   blockers: RecalculationBlocker[];
+  /** Structured blockers (TAS-2255 / BUG-2205); absent on an older core. */
+  blockerDetails?: PayoutBlocker[] | null;
   applied: boolean;
   hasChanges: boolean;
 }
 
 export type RecalculationBlocker = string | { message?: string | null; code?: string | null };
+
+/**
+ * A refund still open on one of the payout's bookings. `message` comes localized by
+ * Accept-Language (PAYOUT_BLOCKER_{TYPE}_{STATUS}) and names the booking number, not its GUID.
+ */
+export interface PayoutBlocker {
+  code?: string | null;
+  /** e.g. Cancellation / ListingBan — which refunds page resolves it. */
+  refundType?: string | null;
+  /** Refund job status, e.g. ManualReview / Pending. */
+  status?: string | null;
+  refundJobId?: number | null;
+  bookingId?: string | null;
+  bookingNumber?: string | null;
+  message?: string | null;
+}
 
 /**
  * One payout returned by GET recalculation-preview. When the item carries its dry-run
@@ -164,6 +231,7 @@ export interface RecalculationPreviewItem {
   payoutReference?: string | null;
   hasChanges?: boolean | null;
   blockers?: RecalculationBlocker[] | null;
+  blockerDetails?: PayoutBlocker[] | null;
 }
 
 /**
@@ -176,8 +244,13 @@ export interface RecalculationPreviewItem {
  */
 export type RecalculationState = 'needed' | 'onHold' | 'none';
 
-export function recalculationStateOf(result: { hasChanges?: boolean | null; blockers?: RecalculationBlocker[] | null }): RecalculationState {
-  const blocked = (result.blockers ?? []).some(b => !!(typeof b === 'string' ? b.trim() : (b?.message || b?.code)));
+export function recalculationStateOf(result: {
+  hasChanges?: boolean | null;
+  blockers?: RecalculationBlocker[] | null;
+  blockerDetails?: PayoutBlocker[] | null;
+}): RecalculationState {
+  const blocked = (result.blockers ?? []).some(b => !!(typeof b === 'string' ? b.trim() : (b?.message || b?.code)))
+    || (result.blockerDetails ?? []).some(b => !!(b?.message || b?.code || b?.refundJobId));
   if (result.hasChanges === true) return 'needed';
   if (blocked) return 'onHold';
   return result.hasChanges === false ? 'none' : 'needed';
@@ -228,9 +301,11 @@ export const PAYOUT_BLOCK_CODES = {
   needsRecalculation: 'PAYOUT_NEEDS_RECALCULATION',
   refundInProgress: 'PAYOUT_REFUND_IN_PROGRESS',
   debtOutstanding: 'MERCHANT_SETTLEMENT_DEBT_OUTSTANDING',
+  /** TAS-2552: the merchant's payouts are held by a platform suspension / ban. */
+  sanctionHold: 'PAYOUTS_ON_HOLD_BY_SANCTION',
 } as const;
 
-export type PayoutBlockKind = 'needsRecalculation' | 'refundInProgress' | 'debtOutstanding';
+export type PayoutBlockKind = 'needsRecalculation' | 'refundInProgress' | 'debtOutstanding' | 'sanctionHold';
 
 /** Statuses on which execute / fail are accepted by the backend. */
 export const ACTIONABLE_STATUSES: readonly string[] = ['Pending', 'Processing'];

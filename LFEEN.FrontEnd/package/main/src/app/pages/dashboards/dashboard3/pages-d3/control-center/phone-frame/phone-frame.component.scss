@@ -10,9 +10,9 @@
   aspect-ratio: 285 / 543;
   padding: 0.8em;
   border-radius: 3.6em;
-  background: #111110;
+  background: var(--d3-ink-900);
   box-shadow:
-    0 0 0 0.15em #2A2A28 inset,
+    0 0 0 0.15em var(--d3-ink-800) inset,
     0 2.4em 4em -1.2em rgba(17, 17, 16, 0.35);
   box-sizing: border-box;
 }
@@ -22,7 +22,7 @@
 .pf-btn {
   position: absolute;
   width: 0.35em;
-  background: #2A2A28;
+  background: var(--d3-ink-800);
   border-radius: 0.2em;
 
   &.pf-btn-silent,
@@ -42,7 +42,7 @@
   flex-direction: column;
   height: 100%;
   border-radius: 2.9em;
-  background: #FFFFFF;
+  background: var(--d3-ink-0);
   overflow: hidden;
 }
 
@@ -56,7 +56,7 @@
   height: 3.4em;
   padding: 0 0.6em;
   flex-shrink: 0;
-  color: #111110;
+  color: var(--d3-ink-900);
 }
 
 .pf-time {
@@ -71,7 +71,7 @@
   width: 5.6em;
   height: 1.65em;
   border-radius: 1em;
-  background: #111110;
+  background: var(--d3-ink-900);
 }
 
 :host(.is-android) .pf-camera {
@@ -95,7 +95,7 @@
   width: 1.75em;
   height: 0.85em;
   padding: 0.1em;
-  border: 0.08em solid rgba(17, 17, 16, 0.4);
+  border: 0.08em solid color-mix(in srgb, var(--d3-ink-900) 40%, transparent);
   border-radius: 0.25em;
   box-sizing: border-box;
 
@@ -117,7 +117,7 @@
   width: 80%;
   height: 100%;
   border-radius: 0.15em;
-  background: #111110;
+  background: var(--d3-ink-900);
 }
 
 .pf-content {
@@ -135,5 +135,5 @@
   width: 7.6em;
   height: 0.4em;
   border-radius: 0.2em;
-  background: #111110;
+  background: var(--d3-ink-900);
 }

@@ -17,6 +17,7 @@ import { ReviewEmptyStateComponent } from 'src/app/components/dashboard3/review-
 import { formatAppDate } from 'src/app/utils/locale-format.util';
 import { UnitLoadStateComponent } from 'src/app/components/dashboard3/unit-load-state/unit-load-state.component';
 import { classifyLoadError, LoadFailure } from '../../../../../utils/api-error.util';
+import { UnitReviewStepperComponent } from '../unit-review-stepper/unit-review-stepper.component';
 
 interface LicenseDetailItem {
   labelKey: string;
@@ -29,9 +30,9 @@ interface LicenseDetailItem {
 @Component({
   selector: 'app-unit-license-review',
   standalone: true,
-  imports: [CommonModule, FormsModule, TablerIconsModule, TranslateModule, MaterialModule, ReviewEmptyStateComponent, UnitLoadStateComponent],
+  imports: [CommonModule, FormsModule, TablerIconsModule, TranslateModule, MaterialModule, ReviewEmptyStateComponent, UnitLoadStateComponent, UnitReviewStepperComponent],
   templateUrl: './unit-license-review.component.html',
-  styleUrl: './unit-license-review.component.scss'
+  styleUrls: ['./unit-license-review.component.scss', '../../unit-section-shell.scss']
 })
 export class UnitLicenseReviewComponent implements OnInit, OnDestroy {
   private readonly destroyRef = inject(DestroyRef);

@@ -17,11 +17,12 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ReviewEmptyStateComponent } from 'src/app/components/dashboard3/review-empty-state/review-empty-state.component';
 import { CatalogIconComponent } from 'src/app/components/dashboard3/catalog-icon/catalog-icon.component';
 import { AppPluralPipe } from 'src/app/pipes/app-plural.pipe';
+import { CountUpDirective } from '../../../directives/count-up.directive';
 
 @Component({
   selector: 'app-review-basic-info',
   standalone: true,
-  imports: [CommonModule, FormsModule, TablerIconsModule, TranslateModule, ReviewEmptyStateComponent, CatalogIconComponent, AppPluralPipe],
+  imports: [CommonModule, FormsModule, TablerIconsModule, TranslateModule, ReviewEmptyStateComponent, CatalogIconComponent, AppPluralPipe, CountUpDirective],
   templateUrl: './review-basic-info.component.html',
   styleUrl: './review-basic-info.component.scss'
 })
@@ -31,6 +32,11 @@ export class ReviewBasicInfoComponent implements OnInit {
   @Input() readOnly = false;
   @Output() back = new EventEmitter<void>();
   @Output() approve = new EventEmitter<BasicDataReviewResponse>();
+  /** Decision already on record for this section (shown when read-only). */
+  @Input() sectionStatus: 'pending' | 'accepted' | 'rejected' = 'pending';
+  /** Title of the section after this one; null on the last section. */
+  @Input() nextTitleKey: string | null = null;
+  @Output() next = new EventEmitter<void>();
 
   private buildingService = inject(BuildingReviewService);
   private translate = inject(TranslateService);
@@ -80,6 +86,26 @@ export class ReviewBasicInfoComponent implements OnInit {
         enabled: !!this.basicData?.hasUnitServices
       }
     ];
+  }
+
+  get dir(): 'rtl' | 'ltr' {
+    return this.translate.currentLang === 'en' ? 'ltr' : 'rtl';
+  }
+
+  get totalUnits(): number {
+    return (this.basicData?.floors ?? []).reduce((sum, f) => sum + (f.unitCount ?? 0), 0);
+  }
+
+  /** Amenities split for display: highlighted-in-description first. */
+  get highlightedAmenities() { return this.amenities.filter(a => a.highlighted); }
+  get otherAmenities() { return this.amenities.filter(a => !a.highlighted); }
+
+  /** Floor hovered in the list or the drawing; both light up together. */
+  hoveredFloor: string | null = null;
+
+  /** Window marks per floor in the drawing, capped so a big floor still fits. */
+  windows(count: number): number[] {
+    return Array.from({ length: Math.min(count, 8) }, (_, i) => i);
   }
 
   get totalFloors(): number {

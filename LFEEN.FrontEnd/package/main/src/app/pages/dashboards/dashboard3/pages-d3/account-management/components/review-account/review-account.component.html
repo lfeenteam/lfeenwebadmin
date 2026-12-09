@@ -31,474 +31,520 @@
 }
 
 @if (!isLoading && account) {
-<div class="review-account" [attr.dir]="dir">
+<div class="ra" [attr.dir]="dir">
 
-  <!-- ===== Row 1: معلومات المنشأة + الهوية التجارية ===== -->
-  <div class="info-grid">
+  <ng-template #notAdded><span class="ra-empty">{{ 'd3.reviewAccount.layout.notAdded' | translate }}</span></ng-template>
 
-    <!-- معلومات المنشأة -->
-    <div class="info-card">
-      <div class="card-title-row">
-        <div class="card-icon-box">
-          <i-tabler name="building-store" class="icon-20"></i-tabler>
-        </div>
-        <span class="card-title">{{ 'd3.reviewAccount.facilityInfo.cardTitle' | translate }}</span>
-      </div>
-
-      <div class="fields-list">
-        <div class="field-row">
-          <span class="field-label">{{ 'd3.reviewAccount.facilityInfo.unifiedNumber' | translate }}</span>
-          <span class="field-value">{{ account.business?.unifiedNationalNumber || '—' }}</span>
-        </div>
-        <div class="field-row">
-          <span class="field-label">{{ 'd3.reviewAccount.facilityInfo.dataStatus' | translate }}</span>
-          @if (account.business?.unifiedNumberVerified) {
-            <span class="verified-badge">
-              <i-tabler name="circle-check" class="icon-14"></i-tabler>
-              {{ 'd3.reviewAccount.facilityInfo.dataVerified' | translate }}
-            </span>
-          } @else {
-            <span class="field-value">{{ 'd3.reviewAccount.facilityInfo.dataNotVerified' | translate }}</span>
-          }
-        </div>
-        <div class="field-row">
-          <span class="field-label">{{ 'd3.reviewAccount.facilityInfo.businessCategory' | translate }}</span>
-          <span class="field-value">{{ businessCategoryLabel }}</span>
-        </div>
-        @if (account.business?.legalEntityName) {
-          <div class="field-row">
-            <span class="field-label">{{ 'd3.reviewAccount.facilityInfo.legalEntityName' | translate }}</span>
-            <span class="field-value">{{ account.business!.legalEntityName }}</span>
-          </div>
-        }
-        <div class="field-row">
-          <span class="field-label">{{ 'd3.reviewAccount.facilityInfo.companyNumber' | translate }}</span>
-          <span class="field-value">{{ account.business?.companyNumber || '—' }}</span>
-        </div>
-        @if (account.business?.nationalCategory) {
-          <div class="field-row">
-            <span class="field-label">{{ 'd3.reviewAccount.facilityInfo.nationalCategory' | translate }}</span>
-            <span class="field-value">{{ account.business!.nationalCategory }}</span>
-          </div>
-        }
-        @if (account.business?.businessSubcategory) {
-          <div class="field-row">
-            <span class="field-label">{{ 'd3.reviewAccount.facilityInfo.businessSubcategory' | translate }}</span>
-            <span class="field-value">{{ account.business!.businessSubcategory }}</span>
-          </div>
-        }
-        @if (account.business?.commercialExpiryDate) {
-          <div class="field-row">
-            <span class="field-label">{{ 'd3.reviewAccount.facilityInfo.commercialExpiryDate' | translate }}</span>
-            <span class="field-value">{{ account.business!.commercialExpiryDate | appDate: 'mediumDate' }}</span>
-          </div>
-        }
-      </div>
-    </div>
-
-    <!-- الهوية التجارية -->
-    <div class="identity-card">
-      <div class="card-title-row">
-        <div class="card-icon-box">
-          <i-tabler name="certificate-2" class="icon-20"></i-tabler>
-        </div>
-        <span class="card-title">{{ 'd3.reviewAccount.tradeName.cardTitle' | translate }}</span>
-      </div>
-      <div class="identity-body">
-
-        <div class="identity-logo-dashed">
-          <span class="logo-label">{{ 'd3.reviewAccount.tradeName.logoLabel' | translate }}</span>
-          @if (hasLogo) {
-            <img [src]="account.business?.logoUrl" class="logo-img" alt="logo"
-                 style="max-width:100%;max-height:110px;width:auto;height:auto;object-fit:contain;display:block;border-radius:8px;" />
-          } @else {
-            <span class="logo-initials-text">{{ companyInitials }}</span>
-          }
-        </div>
-
-        <div class="fields-stacked">
-          <div class="stacked-field">
-            <span class="field-label">{{ 'd3.reviewAccount.tradeName.nameLabel' | translate }}</span>
-            <span class="field-value bold">{{ tradeName }}</span>
-          </div>
-          <div class="stacked-field">
-            <span class="field-label">{{ 'd3.reviewAccount.tradeName.documentLabel' | translate }}</span>
-            @if (account.business?.trademarkDocumentUrl) {
-              <div class="file-badge" (click)="openDocument(account.business!.trademarkDocumentUrl!)">
-                <div class="file-icon-wrap">
-                  <i-tabler name="file-description" class="icon-20"></i-tabler>
-                </div>
-                <div class="file-info">
-                  <span class="file-name">{{ getDocumentFileName(account.business!.trademarkDocumentUrl!) }}</span>
-                </div>
-                <div class="file-actions">
-                  <a [href]="account.business!.trademarkDocumentUrl!"
-                     [download]="getDocumentFileName(account.business!.trademarkDocumentUrl!)"
-                     target="_blank"
-                     class="file-action-btn"
-                     (click)="$event.stopPropagation()">
-                    <i-tabler name="download" class="icon-16"></i-tabler>
-                  </a>
-                </div>
-              </div>
-            } @else {
-              <span class="field-value">—</span>
-            }
-          </div>
-          <div class="stacked-field">
-            <span class="field-label">{{ 'd3.reviewAccount.tradeName.crCertificateLabel' | translate }}</span>
-            @if (account.business?.crCertificateUrl) {
-              <div class="file-badge" (click)="openDocument(account.business!.crCertificateUrl!)">
-                <div class="file-icon-wrap">
-                  <i-tabler name="file-description" class="icon-20"></i-tabler>
-                </div>
-                <div class="file-info">
-                  <span class="file-name">{{ getDocumentFileName(account.business!.crCertificateUrl!) }}</span>
-                </div>
-                <div class="file-actions">
-                  <a [href]="account.business!.crCertificateUrl!"
-                     [download]="getDocumentFileName(account.business!.crCertificateUrl!)"
-                     target="_blank"
-                     class="file-action-btn"
-                     (click)="$event.stopPropagation()">
-                    <i-tabler name="download" class="icon-16"></i-tabler>
-                  </a>
-                </div>
-              </div>
-            } @else {
-              <span class="field-value">—</span>
-            }
-          </div>
-        </div>
-
-      </div>
-    </div>
-  </div>
-  <div class="detail-grid">
-
-    <!-- الضريبة والعنوان الوطني -->
-    <div class="info-card full-width">
-      <div class="card-title-row">
-        <div class="card-icon-box">
-          <i-tabler name="map-pin" class="icon-20"></i-tabler>
-        </div>
-        <span class="card-title">{{ 'd3.reviewAccount.taxAddress.cardTitle' | translate }}</span>
-        @if (account.contact?.shortNationalAddress) {
-          <div class="region-badge">
-            <span class="region-label">{{ 'd3.reviewAccount.taxAddress.shortNationalAddress' | translate }}</span>
-            <span class="region-sep">:</span>
-            <span class="region-id">{{ account.contact!.shortNationalAddress }}</span>
-          </div>
-        }
-      </div>
-
-      <div class="fields-grid-2">
-        <div class="field-col">
-          <span class="field-label">{{ 'd3.reviewAccount.taxAddress.taxNumber' | translate }}</span>
-          <span class="field-value">{{ account.business?.taxNumber || account.tax?.vatNumber || '—' }}</span>
-        </div>
-        <div class="field-col">
-          <span class="field-label">{{ 'd3.reviewAccount.taxAddress.region' | translate }}</span>
-          <span class="field-value">{{ account.contact?.region || '—' }}</span>
-        </div>
-        <div class="field-col">
-          <span class="field-label">{{ 'd3.reviewAccount.taxAddress.city' | translate }}</span>
-          <span class="field-value">{{ account.contact?.city || '—' }}</span>
-        </div>
-        <div class="field-col">
-          <span class="field-label">{{ 'd3.reviewAccount.taxAddress.postalCode' | translate }}</span>
-          <span class="field-value">{{ account.contact?.postalCode || '—' }}</span>
-        </div>
-        <div class="field-col">
-          <span class="field-label">{{ 'd3.reviewAccount.taxAddress.district' | translate }}</span>
-          <span class="field-value">{{ account.contact?.district || '—' }}</span>
-        </div>
-        <div class="field-col">
-          <span class="field-label">{{ 'd3.reviewAccount.taxAddress.buildingNumber' | translate }}</span>
-          <span class="field-value">{{ account.contact?.buildingNumber || '—' }}</span>
-        </div>
-        <div class="field-col">
-          <span class="field-label">{{ 'd3.reviewAccount.taxAddress.streetName' | translate }}</span>
-          <span class="field-value">{{ account.contact?.streetName || '—' }}</span>
-        </div>
-        <div class="field-col">
-          <span class="field-label">{{ 'd3.reviewAccount.taxAddress.vatNumber' | translate }}</span>
-          <span class="field-value">{{ account.tax?.vatNumber || '—' }}</span>
-        </div>
-        <div class="field-col">
-          <span class="field-label">{{ 'd3.reviewAccount.taxAddress.taxRate' | translate }}</span>
-          <span class="field-value">{{ account.business?.taxRate != null ? (account.business!.taxRate + '%') : '—' }}</span>
-        </div>
-        <div class="field-col">
-          <span class="field-label">{{ 'd3.reviewAccount.taxAddress.vatCertificate' | translate }}</span>
-          @if (account.tax?.hasVatCertificate) {
-            <span class="verified-badge small">
-              <i-tabler name="circle-check" class="icon-14"></i-tabler>
-              {{ 'd3.reviewAccount.taxAddress.vatCertificateYes' | translate }}
-            </span>
-          } @else {
-            <span class="field-value">{{ 'd3.reviewAccount.taxAddress.vatCertificateNo' | translate }}</span>
+  <!-- ===== Header: identity, status, key numbers ===== -->
+  <section class="ra-hero ra-rise" style="--d: 0">
+    <div class="ra-hero-top">
+      @if (hasLogo) {
+        <img class="ra-logo ra-logo--img" [src]="account.business?.logoUrl" alt="" />
+      } @else {
+        <span class="ra-logo">{{ companyInitials }}</span>
+      }
+      <div class="ra-who">
+        <h2>{{ tradeName }}</h2>
+        <div class="ra-who-meta">
+          <span>{{ typeLabelKey | translate }}</span>
+          @if (account.referenceCode) {
+            <span class="ra-dot"></span>
+            <button type="button" class="ra-copy" [class.is-copied]="refCopied" (click)="copyReference()"
+              [title]="(refCopied ? 'd3.reviewAccount.layout.copied' : 'd3.reviewAccount.layout.copyRef') | translate"
+              [attr.aria-label]="'d3.reviewAccount.layout.copyRef' | translate">
+              <span class="ra-mono" dir="ltr">{{ account.referenceCode }}</span>
+              <i-tabler [name]="refCopied ? 'check' : 'copy'" class="icon-14"></i-tabler>
+            </button>
           }
         </div>
       </div>
-    </div>
-
-    <!-- بيانات التواصل -->
-    <div class="info-card stretch-card">
-      <div class="card-title-row">
-        <div class="card-icon-box">
-          <i-tabler name="phone" class="icon-20"></i-tabler>
-        </div>
-        <span class="card-title">{{ 'd3.reviewAccount.contactInfo.cardTitle' | translate }}</span>
-      </div>
-
-      <div class="contact-rows">
-        <div class="contact-row">
-          <div class="contact-icon-wrap">
-            <i-tabler name="phone" class="icon-16"></i-tabler>
-          </div>
-          <div class="contact-info">
-            <span class="field-label">{{ 'd3.reviewAccount.contactInfo.mobile' | translate }}</span>
-            <span class="field-value ltr">{{ account.contact?.phoneNumber || '—' }}</span>
-          </div>
-          @if (account.contact?.phoneVerified) {
-            <span class="verified-badge small" style="margin-inline-start:auto">
-              <i-tabler name="circle-check" class="icon-14"></i-tabler>
-              {{ 'd3.reviewAccount.contactInfo.phoneVerified' | translate }}
-            </span>
-          }
-        </div>
-        <div class="contact-row">
-          <div class="contact-icon-wrap">
-            <i-tabler name="mail" class="icon-16"></i-tabler>
-          </div>
-          <div class="contact-info">
-            <span class="field-label">{{ 'd3.reviewAccount.contactInfo.email' | translate }}</span>
-            <span class="field-value ltr">{{ account.contact?.email || '—' }}</span>
-          </div>
-        </div>
-      </div>
-    </div>
-    <div class="info-card stretch-card">
-      <div class="card-title-row">
-        <div class="card-icon-box">
-          <i-tabler name="building-bank" class="icon-20"></i-tabler>
-        </div>
-        <span class="card-title">{{ 'd3.reviewAccount.bankInfo.cardTitle' | translate }}</span>
-      </div>
-
-      <div class="fields-list">
-        <div class="field-row">
-          <span class="field-label">{{ 'd3.reviewAccount.bankInfo.iban' | translate }}</span>
-          <span class="field-value ltr">{{ account.bank?.iban || '—' }}</span>
-        </div>
-        <div class="field-row">
-          <span class="field-label">{{ 'd3.reviewAccount.bankInfo.beneficiaryName' | translate }}</span>
-          <span class="field-value">{{ account.bank?.beneficiaryName || '—' }}</span>
-        </div>
-        <div class="field-row">
-          <span class="field-label">{{ 'd3.reviewAccount.bankInfo.swiftCode' | translate }}</span>
-          <span class="field-value ltr">{{ account.bank?.swiftCode || '—' }}</span>
-        </div>
-        <div class="bank-info-content">
-          <div class="bank-icon-wrap">
-            <i-tabler name="building-bank" class="icon-20"></i-tabler>
-          </div>
-          <div class="bank-info-text">
-            <span class="field-value">{{ account.bank?.bankName || '—' }}</span>
-            @if (account.bankInfoStatus === 'Approved') {
-              <span class="verified-badgee">
-                <i-tabler name="circle-check" class="icon-14"></i-tabler>
-                {{ 'd3.reviewAccount.bankInfo.bankVerified' | translate }}
-              </span>
-            }
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <!-- بيانات الحساب -->
-    <div class="info-card full-width">
-      <div class="card-title-row">
-        <div class="card-icon-box">
-          <i-tabler name="info-circle" class="icon-20"></i-tabler>
-        </div>
-        <span class="card-title">{{ 'd3.reviewAccount.accountOverview.cardTitle' | translate }}</span>
-        @if (account.isDisabled) {
-          <span class="region-badge disabled-badge">
-            <span class="region-label">{{ 'd3.reviewAccount.accountOverview.disabled' | translate }}</span>
-          </span>
+      <div class="ra-hero-actions">
+        @if (statusPill.key) {
+          <span class="ra-pill" [ngClass]="'is-' + statusPill.tone">{{ statusPill.key | translate }}</span>
         }
-      </div>
-
-      <div class="fields-grid-2">
-        <div class="field-col">
-          <span class="field-label">{{ 'd3.reviewAccount.accountOverview.referenceCode' | translate }}</span>
-          <span class="field-value ltr">{{ account.referenceCode || '—' }}</span>
-        </div>
-        @if (account.idNumber) {
-          <div class="field-col">
-            <span class="field-label">{{ 'd3.reviewAccount.accountOverview.idNumber' | translate }}</span>
-            <span class="field-value ltr">{{ account.idNumber }}</span>
-          </div>
+        <!-- TAS-2552: platform suspension / ban and held payouts (never isDisabled) -->
+        @if (account.sanctionKey || account.payoutsOnHold) {
+          <app-sanction-badges [sanctionKey]="account.sanctionKey" [endsAtUtc]="account.sanctionEndsAtUtc"
+            [payoutsOnHold]="account.payoutsOnHold"></app-sanction-badges>
         }
-        @if (account.birthDateGregorian) {
-          <div class="field-col">
-            <span class="field-label">{{ 'd3.reviewAccount.accountOverview.birthDate' | translate }}</span>
-            <span class="field-value">{{ account.birthDateGregorian | appDate: 'mediumDate' }}</span>
-          </div>
-        }
-        <div class="field-col">
-          <span class="field-label">{{ 'd3.reviewAccount.accountOverview.memberCount' | translate }}</span>
-          <span class="field-value">{{ account.memberCount }}</span>
-        </div>
-        <div class="field-col">
-          <span class="field-label">{{ 'd3.reviewAccount.accountOverview.propertyCount' | translate }}</span>
-          <span class="field-value">{{ account.propertyCount }}</span>
-        </div>
-        <div class="field-col">
-          <span class="field-label">{{ 'd3.reviewAccount.accountOverview.createdAt' | translate }}</span>
-          <span class="field-value">{{ account.createdAt | appDate: 'mediumDate' }}</span>
-        </div>
-        <div class="field-col">
-          <span class="field-label">{{ 'd3.reviewAccount.accountOverview.submittedAt' | translate }}</span>
-          <span class="field-value">
-            @if (account.submittedForReviewAtUtc) {
-              {{ account.submittedForReviewAtUtc | appDate: 'mediumDate' }}
-            } @else {
-              {{ 'd3.reviewAccount.accountOverview.notSubmitted' | translate }}
-            }
-          </span>
-        </div>
-        @if (account.updatedAt) {
-          <div class="field-col">
-            <span class="field-label">{{ 'd3.reviewAccount.accountOverview.updatedAt' | translate }}</span>
-            <span class="field-value">{{ account.updatedAt | appDate: 'mediumDate' }}</span>
-          </div>
-        }
-        <div class="field-col">
-          <span class="field-label">{{ 'd3.reviewAccount.accountOverview.businessInfoStatus' | translate }}</span>
-          <span class="status-chip" [class]="sectionStatusClass(account.businessInfoStatus)">{{ sectionStatusLabel(account.businessInfoStatus) }}</span>
-        </div>
-        <div class="field-col">
-          <span class="field-label">{{ 'd3.reviewAccount.accountOverview.bankInfoStatus' | translate }}</span>
-          <span class="status-chip" [class]="sectionStatusClass(account.bankInfoStatus)">{{ sectionStatusLabel(account.bankInfoStatus) }}</span>
-        </div>
-        <div class="field-col">
-          <span class="field-label">{{ 'd3.reviewAccount.accountOverview.taxInfoStatus' | translate }}</span>
-          <span class="status-chip" [class]="sectionStatusClass(account.taxInfoStatus)">{{ sectionStatusLabel(account.taxInfoStatus) }}</span>
-        </div>
-        <div class="field-col">
-          <span class="field-label">{{ 'd3.reviewAccount.accountOverview.documentsStatus' | translate }}</span>
-          <span class="status-chip" [class]="sectionStatusClass(account.documentsStatus)">{{ sectionStatusLabel(account.documentsStatus) }}</span>
-        </div>
-        @if (account.onboardingStatus === 'Rejected' && account.rejectionReason) {
-          <div class="field-col full-width">
-            <span class="field-label">{{ 'd3.reviewAccount.accountOverview.previousRejectionReason' | translate }}</span>
-            <span class="field-value">{{ account.rejectionReason }}</span>
-          </div>
-        }
-      </div>
-    </div>
-
-  </div>
-
-  <!-- Account-level additional conditions: reviewed one by one, whatever the account's own status -->
-  @if (additionalConditions.length > 0) {
-    <div class="info-card">
-      <app-additional-conditions-review
-        scope="account"
-        [targetId]="account.accountId"
-        [(conditions)]="additionalConditions"
-        (reloadRequested)="reloadAccount()">
-      </app-additional-conditions-review>
-    </div>
-  }
-
-  @if (isDraft) {
-    <!-- BUG-2530: a draft isn't a request — no accept/reject until the host submits it -->
-    <div class="not-submitted-notice">
-      <i-tabler name="info-circle" class="icon-20"></i-tabler>
-      <div>
-        <p class="notice-title">{{ 'd3.reviewAccount.notSubmittedNotice.title' | translate }}</p>
-        <p class="notice-desc">{{ 'd3.reviewAccount.notSubmittedNotice.desc' | translate }}</p>
-      </div>
-    </div>
-  }
-
-  <!-- BUG-2739: decision form only for admins who can write accounts -->
-  @if (isPending && canManage()) {
-    <div class="decision-section">
-      <div class="decision-header">
-        <div class="card-icon-box">
-          <i-tabler name="checkbox" class="icon-20"></i-tabler>
-        </div>
-        <span class="card-title">{{ 'd3.reviewAccount.decision.cardTitle' | translate }}</span>
-      </div>
-
-      <div class="field-group">
-        <label class="notes-label m-b-8" style="display:block;color:#111110;">{{ 'd3.reviewAccount.decision.basicNameLabel' | translate }}</label>
-        <p class="basic-name-hint">{{ 'd3.reviewAccount.decision.basicNameHint' | translate }}</p>
-        <div class="bilingual-input-wrapper" [dir]="dir">
-          <input class="bilingual-input"
-            [(ngModel)]="primaryBasicName"
-            name="basicNamePrimary"
-            [placeholder]="'d3.reviewAccount.decision.basicNamePlaceholder' | translate">
-          <button type="button" class="lang-chip" [class.active]="showBasicNameSecondary"
-            (click)="showBasicNameSecondary = !showBasicNameSecondary">
-            {{ currentLang === 'ar' ? 'English' : 'عربي' }}
+        @if (showSanctions && sanctionAbilities.act) {
+          <button type="button" class="ra-btn-ghost ra-btn-act" (click)="openSanctionAction()"
+            [matTooltip]="'d3.sanctions.actionHint' | translate">
+            <i-tabler name="gavel" class="icon-18"></i-tabler>
+            {{ 'd3.sanctions.actionButton' | translate }}
           </button>
-        </div>
-        @if (showBasicNameSecondary) {
-          <div class="bilingual-input-wrapper secondary m-t-8" [dir]="currentLang === 'ar' ? 'ltr' : 'rtl'">
-            @if (currentLang === 'ar') {
-              <input class="bilingual-input" [(ngModel)]="basicNameEn" name="basicNameEn"
-                placeholder="e.g. Traveler Solutions Est.">
-            } @else {
-              <input class="bilingual-input" [(ngModel)]="basicNameAr" name="basicNameAr"
-                placeholder="مثال: مؤسسة حلول المسافر">
-            }
-            <span class="lang-chip static">{{ currentLang === 'ar' ? 'English' : 'عربي' }}</span>
-          </div>
         }
-      </div>
-
-      <div class="notes-label-row">
-        <span class="notes-label">{{ 'd3.reviewAccount.decision.notesLabel' | translate }}</span>
-        <span class="notes-required">{{ 'd3.reviewAccount.decision.notesRequired' | translate }}</span>
-      </div>
-      <textarea
-        class="notes-textarea"
-        rows="4"
-        [(ngModel)]="rejectionReason"
-        [placeholder]="'d3.reviewAccount.decision.notesPlaceholder' | translate"></textarea>
-
-      <div class="invalid-number-toggle-row">
-        <div>
-          <label class="field-label d-block">{{ 'd3.reviewAccount.decision.invalidUnifiedNumberLabel' | translate }}</label>
-          <p class="f-s-12 text-muted m-0">{{ 'd3.reviewAccount.decision.invalidUnifiedNumberHint' | translate }}</p>
-        </div>
-        <mat-slide-toggle [(ngModel)]="isUnifiedNumberInvalid" color="primary"></mat-slide-toggle>
+        @if (canViewWallet) {
+          <button type="button" class="ra-btn-ghost" (click)="goToWallet()">
+            <i-tabler name="wallet" class="icon-18"></i-tabler>
+            {{ 'd3.accountManagement.card.walletAction' | translate }}
+          </button>
+        }
       </div>
     </div>
 
-    <div class="action-section">
-      <div class="action-buttons">
-        <button class="btn-approve" (click)="accept()" [disabled]="isSubmitting">
-          <i-tabler name="circle-check" class="icon-18"></i-tabler>
-          {{ 'd3.reviewAccount.decision.approveBtn' | translate }}
-        </button>
-        <button class="btn-reject" (click)="reject()" [disabled]="isSubmitting">
-          <i-tabler name="circle-x" class="icon-18"></i-tabler>
-          {{ 'd3.reviewAccount.decision.rejectBtn' | translate }}
-        </button>
+    <!-- Review result and "disabled" are two separate things: an approved account can be disabled -->
+    @if (account.isDisabled) {
+      <div class="ra-disabled" role="note">
+        <span class="ra-disabled-ic"><i-tabler name="ban" class="icon-18"></i-tabler></span>
+        <div>
+          <b>{{ 'd3.reviewAccount.accountOverview.disabled' | translate }}</b>
+          <p>{{ 'd3.reviewAccount.layout.disabledNote' | translate: { status: (statusPill.key | translate) } }}</p>
+        </div>
       </div>
-      <div class="lock-notice">
-        <i-tabler name="lock" class="icon-14"></i-tabler>
-        <span>{{ 'd3.reviewAccount.decision.lockNotice' | translate }}</span>
+    }
+
+    <div class="ra-facts">
+      <div class="ra-fact ra-rise" style="--d: 1">
+        <span class="ra-fact-ic"><i-tabler name="building" class="icon-18"></i-tabler></span>
+        <div><small>{{ 'd3.reviewAccount.accountOverview.propertyCount' | translate }}</small><b>{{ account.propertyCount }}</b></div>
       </div>
+      <div class="ra-fact ra-rise" style="--d: 2">
+        <span class="ra-fact-ic"><i-tabler name="users" class="icon-18"></i-tabler></span>
+        <div><small>{{ 'd3.reviewAccount.accountOverview.memberCount' | translate }}</small><b>{{ account.memberCount }}</b></div>
+      </div>
+      <div class="ra-fact ra-rise" style="--d: 3">
+        <span class="ra-fact-ic"><i-tabler name="calendar" class="icon-18"></i-tabler></span>
+        <div><small>{{ 'd3.reviewAccount.accountOverview.createdAt' | translate }}</small><b>{{ account.createdAt | appDate: 'mediumDate' }}</b></div>
+      </div>
+      <div class="ra-fact ra-rise" style="--d: 4">
+        <span class="ra-fact-ic"><i-tabler name="send" class="icon-18"></i-tabler></span>
+        <div>
+          <small>{{ 'd3.reviewAccount.accountOverview.submittedAt' | translate }}</small>
+          @if (account.submittedForReviewAtUtc) {
+            <b>{{ account.submittedForReviewAtUtc | appDate: 'mediumDate' }}</b>
+          } @else {
+            <b class="is-muted">{{ 'd3.reviewAccount.accountOverview.notSubmitted' | translate }}</b>
+          }
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== TAS-2552: account details / platform actions ===== -->
+  @if (showSanctions) {
+    <div class="ra-tabs" role="tablist">
+      <button type="button" role="tab" class="ra-tab" [class.is-active]="!showSanctionsTab"
+        [attr.aria-selected]="!showSanctionsTab" (click)="setTab('details')">
+        <i-tabler name="id" class="icon-16"></i-tabler>{{ 'd3.sanctions.tabs.details' | translate }}
+      </button>
+      <button type="button" role="tab" class="ra-tab" [class.is-active]="showSanctionsTab"
+        [attr.aria-selected]="showSanctionsTab" (click)="setTab('sanctions')">
+        <i-tabler name="gavel" class="icon-16"></i-tabler>{{ 'd3.sanctions.tabs.sanctions' | translate }}
+        @if (account.sanctionKey) { <span class="ra-tab-dot" aria-hidden="true"></span> }
+      </button>
     </div>
   }
 
+  @if (showSanctionsTab && sanctionTarget) {
+    <app-sanction-panel [target]="sanctionTarget" (changed)="refreshSanctionFields()"
+      (stateLoaded)="onSanctionState($event)" (notFound)="goToAccounts()"></app-sanction-panel>
+  } @else {
+
+  <!-- ===== Review progress: the four section statuses ===== -->
+  <section class="ra-progress ra-rise" style="--d: 2">
+    <div class="ra-progress-head">
+      <h2>{{ 'd3.reviewAccount.layout.progressTitle' | translate }}</h2>
+      <span>{{ 'd3.reviewAccount.layout.progressCount' | translate: { done: approvedSteps, total: reviewSteps.length } }}</span>
+    </div>
+    <div class="ra-bar"><i [style.width.%]="reviewSteps.length ? (approvedSteps / reviewSteps.length) * 100 : 0"></i></div>
+    <div class="ra-steps">
+      @for (step of reviewSteps; track step.labelKey; let i = $index) {
+        <div class="ra-step ra-rise" [style.--d]="3 + i">
+          <span class="ra-step-ic" [ngClass]="'is-' + step.tone"><i-tabler [name]="step.icon" class="icon-14"></i-tabler></span>
+          <div>
+            <b>{{ step.labelKey | translate }}</b>
+            <small [ngClass]="'tx-' + step.tone">{{ sectionStatusLabel(step.status) }}</small>
+          </div>
+        </div>
+      }
+    </div>
+  </section>
+
+  <div class="ra-cols">
+    <div class="ra-main">
+
+      <!-- معلومات المنشأة -->
+      <section class="ra-card ra-rise" style="--d: 3">
+        <div class="ra-card-head">
+          <span class="ra-card-ic"><i-tabler name="building-store" class="icon-18"></i-tabler></span>
+          <h3>{{ 'd3.reviewAccount.facilityInfo.cardTitle' | translate }}</h3>
+          <span class="ra-count">{{ 'd3.reviewAccount.layout.filledCount' | translate: facilityFilled }}</span>
+        </div>
+        <!-- BUG-2645: Wathq says the commercial registry is suspended or struck off -->
+        @if (wathqInactive) {
+          <div class="ra-disabled ra-wathq-alert" role="alert">
+            <span class="ra-disabled-ic"><i-tabler name="alert-triangle" class="icon-18"></i-tabler></span>
+            <div>
+              <b>{{ 'd3.reviewAccount.facilityInfo.wathqInactiveTitle' | translate }}</b>
+              <p>{{ 'd3.reviewAccount.facilityInfo.wathqInactiveNote' | translate: { status: wathqStatusLabel } }}</p>
+            </div>
+          </div>
+        }
+        <div class="ra-grid">
+          <div class="ra-f">
+            <small>{{ 'd3.reviewAccount.facilityInfo.unifiedNumber' | translate }}</small>
+            @if (account.business?.unifiedNationalNumber) { <span class="ra-mono" dir="ltr">{{ account.business!.unifiedNationalNumber }}</span> } @else { <ng-container *ngTemplateOutlet="notAdded"></ng-container> }
+          </div>
+          <div class="ra-f">
+            <small>{{ 'd3.reviewAccount.facilityInfo.dataStatus' | translate }}</small>
+            @if (account.business?.unifiedNumberVerified) {
+              <span class="ra-pill is-ok">{{ 'd3.reviewAccount.facilityInfo.dataVerified' | translate }}</span>
+            } @else {
+              <span class="ra-pill is-mute">{{ 'd3.reviewAccount.facilityInfo.dataNotVerified' | translate }}</span>
+            }
+          </div>
+          <div class="ra-f">
+            <small>{{ 'd3.reviewAccount.facilityInfo.businessCategory' | translate }}</small>
+            @if (account.business?.businessCategory) { <span>{{ businessCategoryLabel }}</span> } @else { <ng-container *ngTemplateOutlet="notAdded"></ng-container> }
+          </div>
+          <div class="ra-f">
+            <small>{{ 'd3.reviewAccount.facilityInfo.companyNumber' | translate }}</small>
+            @if (account.business?.companyNumber) { <span class="ra-mono" dir="ltr">{{ account.business!.companyNumber }}</span> } @else { <ng-container *ngTemplateOutlet="notAdded"></ng-container> }
+          </div>
+          <div class="ra-f">
+            <small>{{ 'd3.reviewAccount.facilityInfo.legalEntityName' | translate }}</small>
+            @if (account.business?.legalEntityName) { <span>{{ account.business!.legalEntityName }}</span> } @else { <ng-container *ngTemplateOutlet="notAdded"></ng-container> }
+          </div>
+          <div class="ra-f">
+            <small>{{ 'd3.reviewAccount.facilityInfo.commercialExpiryDate' | translate }}</small>
+            @if (account.business?.commercialExpiryDate) { <span>{{ account.business!.commercialExpiryDate | appDate: 'mediumDate' }}</span> } @else { <ng-container *ngTemplateOutlet="notAdded"></ng-container> }
+          </div>
+          <div class="ra-f">
+            <small>{{ 'd3.reviewAccount.facilityInfo.wathqStatus' | translate }}</small>
+            @if (wathqStatusLabel) {
+              <span class="ra-pill" [ngClass]="'is-' + wathqTone">{{ wathqStatusLabel }}</span>
+            } @else {
+              <span class="ra-pill is-mute">{{ 'd3.reviewAccount.facilityInfo.wathqNotChecked' | translate }}</span>
+            }
+          </div>
+          @if (wathqChecked) {
+            <div class="ra-f">
+              <small>{{ 'd3.reviewAccount.facilityInfo.wathqConfirmationDate' | translate }}</small>
+              @if (account.business?.wathqConfirmationDate) { <span>{{ account.business!.wathqConfirmationDate | appDate: 'mediumDate' }}</span> } @else { <ng-container *ngTemplateOutlet="notAdded"></ng-container> }
+            </div>
+            <div class="ra-f">
+              <small>{{ 'd3.reviewAccount.facilityInfo.wathqCheckedAt' | translate }}</small>
+              @if (wathqCheckedAt) { <span>{{ wathqCheckedAt | appDate: 'medium' }}</span> } @else { <ng-container *ngTemplateOutlet="notAdded"></ng-container> }
+            </div>
+          }
+          @if (account.business?.nationalCategory) {
+            <div class="ra-f">
+              <small>{{ 'd3.reviewAccount.facilityInfo.nationalCategory' | translate }}</small>
+              <span>{{ account.business!.nationalCategory }}</span>
+            </div>
+          }
+          @if (account.business?.businessSubcategory) {
+            <div class="ra-f">
+              <small>{{ 'd3.reviewAccount.facilityInfo.businessSubcategory' | translate }}</small>
+              <span>{{ account.business!.businessSubcategory }}</span>
+            </div>
+          }
+        </div>
+      </section>
+
+      <!-- الضريبة والعنوان الوطني -->
+      <section class="ra-card ra-rise" style="--d: 4">
+        <div class="ra-card-head">
+          <span class="ra-card-ic"><i-tabler name="map-pin" class="icon-18"></i-tabler></span>
+          <h3>{{ 'd3.reviewAccount.taxAddress.cardTitle' | translate }}</h3>
+          @if (account.contact?.shortNationalAddress) {
+            <span class="ra-tag">{{ 'd3.reviewAccount.taxAddress.shortNationalAddress' | translate }}: <b class="ra-mono" dir="ltr">{{ account.contact!.shortNationalAddress }}</b></span>
+          }
+          <span class="ra-count">{{ 'd3.reviewAccount.layout.filledCount' | translate: taxFilled }}</span>
+        </div>
+        <div class="ra-grid">
+          <div class="ra-f">
+            <small>{{ 'd3.reviewAccount.taxAddress.taxNumber' | translate }}</small>
+            @if (account.business?.taxNumber || account.tax?.vatNumber) { <span class="ra-mono" dir="ltr">{{ account.business?.taxNumber || account.tax?.vatNumber }}</span> } @else { <ng-container *ngTemplateOutlet="notAdded"></ng-container> }
+          </div>
+          <div class="ra-f">
+            <small>{{ 'd3.reviewAccount.taxAddress.region' | translate }}</small>
+            @if (account.contact?.region) { <span>{{ account.contact!.region }}</span> } @else { <ng-container *ngTemplateOutlet="notAdded"></ng-container> }
+          </div>
+          <div class="ra-f">
+            <small>{{ 'd3.reviewAccount.taxAddress.city' | translate }}</small>
+            @if (account.contact?.city) { <span>{{ account.contact!.city }}</span> } @else { <ng-container *ngTemplateOutlet="notAdded"></ng-container> }
+          </div>
+          <div class="ra-f">
+            <small>{{ 'd3.reviewAccount.taxAddress.district' | translate }}</small>
+            @if (account.contact?.district) { <span>{{ account.contact!.district }}</span> } @else { <ng-container *ngTemplateOutlet="notAdded"></ng-container> }
+          </div>
+          <div class="ra-f">
+            <small>{{ 'd3.reviewAccount.taxAddress.streetName' | translate }}</small>
+            @if (account.contact?.streetName) { <span>{{ account.contact!.streetName }}</span> } @else { <ng-container *ngTemplateOutlet="notAdded"></ng-container> }
+          </div>
+          <div class="ra-f">
+            <small>{{ 'd3.reviewAccount.taxAddress.buildingNumber' | translate }}</small>
+            @if (account.contact?.buildingNumber) { <span>{{ account.contact!.buildingNumber }}</span> } @else { <ng-container *ngTemplateOutlet="notAdded"></ng-container> }
+          </div>
+          <div class="ra-f">
+            <small>{{ 'd3.reviewAccount.taxAddress.postalCode' | translate }}</small>
+            @if (account.contact?.postalCode) { <span class="ra-mono" dir="ltr">{{ account.contact!.postalCode }}</span> } @else { <ng-container *ngTemplateOutlet="notAdded"></ng-container> }
+          </div>
+          <div class="ra-f">
+            <small>{{ 'd3.reviewAccount.taxAddress.vatNumber' | translate }}</small>
+            @if (account.tax?.vatNumber) { <span class="ra-mono" dir="ltr">{{ account.tax!.vatNumber }}</span> } @else { <ng-container *ngTemplateOutlet="notAdded"></ng-container> }
+          </div>
+          <div class="ra-f">
+            <small>{{ 'd3.reviewAccount.taxAddress.taxRate' | translate }}</small>
+            @if (account.business?.taxRate != null) { <span>{{ account.business!.taxRate }}%</span> } @else { <ng-container *ngTemplateOutlet="notAdded"></ng-container> }
+          </div>
+          <div class="ra-f">
+            <small>{{ 'd3.reviewAccount.taxAddress.vatCertificate' | translate }}</small>
+            @if (account.tax?.hasVatCertificate) {
+              <span class="ra-pill is-ok">{{ 'd3.reviewAccount.taxAddress.vatCertificateYes' | translate }}</span>
+            } @else {
+              <span class="ra-empty">{{ 'd3.reviewAccount.taxAddress.vatCertificateNo' | translate }}</span>
+            }
+          </div>
+        </div>
+      </section>
+
+      <!-- بيانات الحساب -->
+      <section class="ra-card ra-rise" style="--d: 5">
+        <div class="ra-card-head">
+          <span class="ra-card-ic"><i-tabler name="info-circle" class="icon-18"></i-tabler></span>
+          <h3>{{ 'd3.reviewAccount.accountOverview.cardTitle' | translate }}</h3>
+        </div>
+        <div class="ra-grid">
+          <div class="ra-f">
+            <small>{{ 'd3.reviewAccount.accountOverview.idNumber' | translate }}</small>
+            @if (account.idNumber) { <span class="ra-mono" dir="ltr">{{ account.idNumber }}</span> } @else { <ng-container *ngTemplateOutlet="notAdded"></ng-container> }
+          </div>
+          <div class="ra-f">
+            <small>{{ 'd3.reviewAccount.accountOverview.birthDate' | translate }}</small>
+            @if (account.birthDateGregorian) { <span>{{ account.birthDateGregorian | appDate: 'mediumDate' }}</span> } @else { <ng-container *ngTemplateOutlet="notAdded"></ng-container> }
+          </div>
+          <div class="ra-f">
+            <small>{{ 'd3.reviewAccount.accountOverview.updatedAt' | translate }}</small>
+            @if (account.updatedAt) { <span>{{ account.updatedAt | appDate: 'mediumDate' }}</span> } @else { <ng-container *ngTemplateOutlet="notAdded"></ng-container> }
+          </div>
+          @if (account.onboardingStatus === 'Rejected' && account.rejectionReason) {
+            <div class="ra-f ra-f--wide">
+              <small>{{ 'd3.reviewAccount.accountOverview.previousRejectionReason' | translate }}</small>
+              <span class="ra-reason">{{ account.rejectionReason }}</span>
+            </div>
+          }
+        </div>
+      </section>
+
+      <!-- Account-level additional conditions: reviewed one by one, whatever the account's own status -->
+      @if (additionalConditions.length > 0) {
+        <section class="ra-card ra-rise" style="--d: 6">
+          <app-additional-conditions-review
+            scope="account"
+            [targetId]="account.accountId"
+            [(conditions)]="additionalConditions"
+            (reloadRequested)="reloadAccount()">
+          </app-additional-conditions-review>
+        </section>
+      }
+
+      @if (isDraft) {
+        <!-- BUG-2530: a draft isn't a request — no accept/reject until the host submits it -->
+        <div class="ra-notice ra-rise" style="--d: 6">
+          <i-tabler name="info-circle" class="icon-20"></i-tabler>
+          <div>
+            <p class="ra-notice-title">{{ 'd3.reviewAccount.notSubmittedNotice.title' | translate }}</p>
+            <p class="ra-notice-desc">{{ 'd3.reviewAccount.notSubmittedNotice.desc' | translate }}</p>
+          </div>
+        </div>
+      }
+
+      <!-- BUG-2739: decision form only for admins who can write accounts -->
+      @if (isPending && canManage()) {
+        <section class="ra-card ra-decision ra-rise" style="--d: 7">
+          <div class="ra-card-head">
+            <span class="ra-card-ic is-ink"><i-tabler name="checkbox" class="icon-18"></i-tabler></span>
+            <h3>{{ 'd3.reviewAccount.decision.cardTitle' | translate }}</h3>
+          </div>
+
+          <div class="ra-field">
+            <label class="ra-label" for="ra-basic-name">{{ 'd3.reviewAccount.decision.basicNameLabel' | translate }}</label>
+            <p class="ra-hint">{{ 'd3.reviewAccount.decision.basicNameHint' | translate }}</p>
+            <div class="ra-input" [dir]="dir">
+              <input id="ra-basic-name"
+                [(ngModel)]="primaryBasicName"
+                name="basicNamePrimary"
+                [placeholder]="'d3.reviewAccount.decision.basicNamePlaceholder' | translate">
+              <button type="button" class="ra-lang" [class.is-active]="showBasicNameSecondary"
+                [attr.aria-pressed]="showBasicNameSecondary"
+                (click)="showBasicNameSecondary = !showBasicNameSecondary">
+                {{ currentLang === 'ar' ? 'English' : 'عربي' }}
+              </button>
+            </div>
+            @if (showBasicNameSecondary) {
+              <div class="ra-input ra-input--second" [dir]="currentLang === 'ar' ? 'ltr' : 'rtl'">
+                @if (currentLang === 'ar') {
+                  <input [(ngModel)]="basicNameEn" name="basicNameEn" placeholder="e.g. Traveler Solutions Est.">
+                } @else {
+                  <input [(ngModel)]="basicNameAr" name="basicNameAr" placeholder="مثال: مؤسسة حلول المسافر">
+                }
+                <span class="ra-lang is-static">{{ currentLang === 'ar' ? 'English' : 'عربي' }}</span>
+              </div>
+            }
+          </div>
+
+          <div class="ra-field">
+            <label class="ra-label" for="ra-notes">
+              {{ 'd3.reviewAccount.decision.notesLabel' | translate }}
+              <span class="ra-label-note">{{ 'd3.reviewAccount.decision.notesRequired' | translate }}</span>
+            </label>
+            <textarea id="ra-notes" class="ra-textarea" rows="4"
+              [(ngModel)]="rejectionReason"
+              [placeholder]="'d3.reviewAccount.decision.notesPlaceholder' | translate"></textarea>
+          </div>
+
+          <div class="ra-toggle-row">
+            <div>
+              <span class="ra-label">{{ 'd3.reviewAccount.decision.invalidUnifiedNumberLabel' | translate }}</span>
+              <p class="ra-hint">{{ 'd3.reviewAccount.decision.invalidUnifiedNumberHint' | translate }}</p>
+            </div>
+            <button type="button" class="ra-switch" role="switch"
+              [attr.aria-checked]="isUnifiedNumberInvalid"
+              [attr.aria-label]="'d3.reviewAccount.decision.invalidUnifiedNumberLabel' | translate"
+              (click)="isUnifiedNumberInvalid = !isUnifiedNumberInvalid"></button>
+          </div>
+
+          @if (wathqInactive) {
+            <div class="ra-disabled ra-wathq-alert" role="note">
+              <span class="ra-disabled-ic"><i-tabler name="alert-triangle" class="icon-18"></i-tabler></span>
+              <div>
+                <b>{{ 'd3.reviewAccount.facilityInfo.wathqInactiveTitle' | translate }}</b>
+                <p>{{ 'd3.reviewAccount.facilityInfo.wathqDecisionNote' | translate }}</p>
+              </div>
+            </div>
+          }
+
+          <div class="ra-actions">
+            <button type="button" class="ra-btn-ok" (click)="accept()" [disabled]="isSubmitting">
+              <i-tabler name="circle-check" class="icon-18"></i-tabler>
+              {{ 'd3.reviewAccount.decision.approveBtn' | translate }}
+            </button>
+            <button type="button" class="ra-btn-no" (click)="reject()" [disabled]="isSubmitting">
+              <i-tabler name="circle-x" class="icon-18"></i-tabler>
+              {{ 'd3.reviewAccount.decision.rejectBtn' | translate }}
+            </button>
+          </div>
+          <div class="ra-lock">
+            <i-tabler name="lock" class="icon-14"></i-tabler>
+            <span>{{ 'd3.reviewAccount.decision.lockNotice' | translate }}</span>
+          </div>
+        </section>
+      }
+    </div>
+
+    <aside class="ra-side">
+      <!-- الهوية التجارية -->
+      <section class="ra-card ra-rise" style="--d: 4">
+        <div class="ra-card-head">
+          <span class="ra-card-ic"><i-tabler name="certificate-2" class="icon-18"></i-tabler></span>
+          <h3>{{ 'd3.reviewAccount.tradeName.cardTitle' | translate }}</h3>
+        </div>
+        <div class="ra-brand">
+          @if (hasLogo) {
+            <img class="ra-logo ra-logo--sm ra-logo--img" [src]="account.business?.logoUrl" alt="" />
+          } @else {
+            <span class="ra-logo ra-logo--sm">{{ companyInitials }}</span>
+          }
+          <div class="ra-brand-text">
+            <b>{{ tradeName }}</b>
+            <small>{{ 'd3.reviewAccount.tradeName.nameLabel' | translate }}</small>
+          </div>
+        </div>
+        <div class="ra-docs">
+          @for (doc of [
+            { label: 'd3.reviewAccount.tradeName.documentLabel', url: account.business?.trademarkDocumentUrl },
+            { label: 'd3.reviewAccount.tradeName.crCertificateLabel', url: account.business?.crCertificateUrl }
+          ]; track doc.label) {
+            @if (doc.url) {
+              <div class="ra-doc is-file" role="button" tabindex="0" (click)="openDocument(doc.url)" (keydown.enter)="openDocument(doc.url)">
+                <i-tabler name="file-description" class="icon-18"></i-tabler>
+                <div class="ra-doc-text">
+                  <small>{{ doc.label | translate }}</small>
+                  <span>{{ getDocumentFileName(doc.url) }}</span>
+                </div>
+                <a class="ra-doc-dl" [href]="doc.url" [download]="getDocumentFileName(doc.url)" target="_blank"
+                  (click)="$event.stopPropagation()" [attr.aria-label]="getDocumentFileName(doc.url)">
+                  <i-tabler name="download" class="icon-16"></i-tabler>
+                </a>
+              </div>
+            } @else {
+              <div class="ra-doc">
+                <i-tabler name="file-off" class="icon-18"></i-tabler>
+                <div class="ra-doc-text">
+                  <small>{{ doc.label | translate }}</small>
+                  <span>{{ 'd3.reviewAccount.layout.notAttached' | translate }}</span>
+                </div>
+              </div>
+            }
+          }
+        </div>
+      </section>
+
+      <!-- بيانات التواصل -->
+      <section class="ra-card ra-rise" style="--d: 5">
+        <div class="ra-card-head">
+          <span class="ra-card-ic"><i-tabler name="phone" class="icon-18"></i-tabler></span>
+          <h3>{{ 'd3.reviewAccount.contactInfo.cardTitle' | translate }}</h3>
+        </div>
+        <div class="ra-list">
+          <div class="ra-row">
+            <small>{{ 'd3.reviewAccount.contactInfo.mobile' | translate }}</small>
+            <span class="ra-row-val">
+              @if (account.contact?.phoneNumber) {
+                <span class="ra-mono" dir="ltr">{{ account.contact!.phoneNumber }}</span>
+                @if (account.contact?.phoneVerified) {
+                  <i-tabler name="circle-check" class="icon-16 ra-ok-ic" [title]="'d3.reviewAccount.contactInfo.phoneVerified' | translate"></i-tabler>
+                }
+              } @else { <ng-container *ngTemplateOutlet="notAdded"></ng-container> }
+            </span>
+          </div>
+          <div class="ra-row">
+            <small>{{ 'd3.reviewAccount.contactInfo.email' | translate }}</small>
+            @if (account.contact?.email) { <span class="ra-mono ra-row-val" dir="ltr">{{ account.contact!.email }}</span> } @else { <ng-container *ngTemplateOutlet="notAdded"></ng-container> }
+          </div>
+        </div>
+      </section>
+
+      <!-- الحساب البنكي -->
+      <section class="ra-card ra-rise" style="--d: 6">
+        <div class="ra-card-head">
+          <span class="ra-card-ic"><i-tabler name="building-bank" class="icon-18"></i-tabler></span>
+          <h3>{{ 'd3.reviewAccount.bankInfo.cardTitle' | translate }}</h3>
+          @if (account.bankInfoStatus === 'Approved') {
+            <span class="ra-pill is-ok" [title]="'d3.reviewAccount.bankInfo.bankVerified' | translate">{{ 'd3.reviewAccount.sectionStatus.Approved' | translate }}</span>
+          }
+        </div>
+        <div class="ra-list">
+          <div class="ra-row">
+            <small>{{ 'd3.reviewAccount.layout.bankName' | translate }}</small>
+            @if (account.bank?.bankName) { <span class="ra-row-val">{{ account.bank!.bankName }}</span> } @else { <ng-container *ngTemplateOutlet="notAdded"></ng-container> }
+          </div>
+          <div class="ra-row">
+            <small>{{ 'd3.reviewAccount.bankInfo.beneficiaryName' | translate }}</small>
+            @if (account.bank?.beneficiaryName) { <span class="ra-row-val">{{ account.bank!.beneficiaryName }}</span> } @else { <ng-container *ngTemplateOutlet="notAdded"></ng-container> }
+          </div>
+          <div class="ra-row">
+            <small>{{ 'd3.reviewAccount.bankInfo.iban' | translate }}</small>
+            @if (account.bank?.iban) { <span class="ra-mono ra-row-val" dir="ltr">{{ account.bank!.iban }}</span> } @else { <ng-container *ngTemplateOutlet="notAdded"></ng-container> }
+          </div>
+          <div class="ra-row">
+            <small>{{ 'd3.reviewAccount.bankInfo.swiftCode' | translate }}</small>
+            @if (account.bank?.swiftCode) { <span class="ra-mono ra-row-val" dir="ltr">{{ account.bank!.swiftCode }}</span> } @else { <ng-container *ngTemplateOutlet="notAdded"></ng-container> }
+          </div>
+        </div>
+        @if (canRequestBankUpdate) {
+          <!-- BUG-1486: notifies the owner only, nothing on the account changes -->
+          <button type="button" class="ra-btn-ghost ra-bank-update" (click)="openRequestBankUpdate()">
+            <i-tabler name="send" class="icon-16"></i-tabler>
+            {{ 'd3.reviewAccount.bankUpdate.button' | translate }}
+          </button>
+        }
+      </section>
+    </aside>
+  </div>
+  }
 </div>
 }

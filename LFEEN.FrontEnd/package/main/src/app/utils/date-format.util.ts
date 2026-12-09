@@ -33,6 +33,22 @@ function toRiyadhFields(d: Date): Date {
   return new Date(d.getTime() + RIYADH_OFFSET_MS);
 }
 
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** Midnight (as a UTC day number) of the Riyadh calendar day an instant falls on. */
+function riyadhDayNumber(d: Date): number {
+  return Math.floor(toRiyadhFields(d).getTime() / DAY_MS);
+}
+
+/**
+ * Calendar days between two instants in Riyadh time (0 = same day, 1 = yesterday → today),
+ * so "yesterday 09:03" is 1 day ago even if fewer than 24 hours have passed. Negative when
+ * `from` is after `to`.
+ */
+export function riyadhCalendarDaysBetween(from: Date, to: Date = new Date()): number {
+  return riyadhDayNumber(to) - riyadhDayNumber(from);
+}
+
 /**
  * Formats a UTC API timestamp in the viewer's local time zone (unlike formatLocalizedDateTime,
  * which always uses Riyadh time). Returns null if invalid.

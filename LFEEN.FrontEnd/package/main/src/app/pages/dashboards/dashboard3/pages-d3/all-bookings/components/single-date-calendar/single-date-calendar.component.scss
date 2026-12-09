@@ -24,15 +24,15 @@
   gap: 4px;
   font-size: 13px;
   font-weight: 800;
-  color: #111110;
+  color: var(--d3-ink-900);
   cursor: pointer;
   border-radius: 6px;
   padding: 2px 6px;
 
-  &:hover:not(:disabled) { background: #f7f7f5; }
+  &:hover:not(:disabled) { background: var(--d3-ink-50); }
 
   &:focus-visible {
-    outline: 2px solid #111110;
+    outline: 2px solid var(--d3-ink-900);
     outline-offset: 2px;
   }
 
@@ -48,17 +48,17 @@
   box-sizing: border-box;
   width: 26px;
   height: 26px;
-  border: 1px solid #e8e8e4;
+  border: 1px solid var(--d3-ink-200);
   border-radius: 8px;
-  background: #fff;
-  color: #111110;
+  background: var(--d3-ink-0);
+  color: var(--d3-ink-900);
   cursor: pointer;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   transition: background 0.12s;
 
-  &:hover { background: #f7f7f5; }
+  &:hover { background: var(--d3-ink-50); }
 
   ::ng-deep svg { width: 16px; height: 16px; stroke-width: 2; }
 }
@@ -73,7 +73,7 @@
   text-align: center;
   font-size: 10px;
   font-weight: 700;
-  color: #9e9e9a;
+  color: var(--d3-ink-500);
   text-transform: uppercase;
 }
 
@@ -93,11 +93,11 @@
   justify-content: center;
   font-size: 12px;
   font-weight: 600;
-  color: #111110;
+  color: var(--d3-ink-900);
   cursor: pointer;
   border-radius: 8px;
 
-  &:hover:not(:disabled) { background: #f0f0ec; }
+  &:hover:not(:disabled) { background: var(--d3-ink-100); }
 
   &:disabled {
     cursor: default;
@@ -109,17 +109,17 @@
   }
 
   &.sdc-day-blocked {
-    color: #c8c8c3;
+    color: var(--d3-ink-400);
     cursor: not-allowed;
   }
 
   &.sdc-day-today:not(.sdc-day-selected) {
-    box-shadow: inset 0 0 0 1px #c8c8c3;
+    box-shadow: inset 0 0 0 1px var(--d3-ink-400);
   }
 
   &.sdc-day-selected {
-    background: #111110;
-    color: #fff;
+    background: var(--d3-ink-900);
+    color: var(--d3-ink-0);
   }
 }
 
@@ -137,19 +137,19 @@
   padding: 8px 0;
   font-size: 12px;
   font-weight: 600;
-  color: #111110;
+  color: var(--d3-ink-900);
   cursor: pointer;
   border-radius: 8px;
 
-  &:hover:not(:disabled) { background: #f0f0ec; }
+  &:hover:not(:disabled) { background: var(--d3-ink-100); }
 
   &:disabled {
-    color: #c8c8c3;
+    color: var(--d3-ink-400);
     cursor: not-allowed;
   }
 
   &.sdc-year-selected {
-    background: #111110;
-    color: #fff;
+    background: var(--d3-ink-900);
+    color: var(--d3-ink-0);
   }
 }

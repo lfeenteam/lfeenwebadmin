@@ -1,0 +1,281 @@
+<div class="ah" [dir]="currentDir">
+
+  <!-- ── App health ─────────────────────────────────────────── -->
+  <section class="ah-section" aria-labelledby="ah-health-title">
+    <header class="ah-section-head">
+      <div class="cc-section-head">
+        <span class="cc-section-icon"><i-tabler name="heart-rate-monitor" class="icon-18"></i-tabler></span>
+        <div>
+          <h3 id="ah-health-title">{{ 'd3.controlCenter.alerts.health.title' | translate }}</h3>
+          <p>{{ 'd3.controlCenter.alerts.health.subtitle' | translate }}</p>
+        </div>
+      </div>
+      <div class="ah-health-controls">
+        <div class="cc-segmented" role="radiogroup" [attr.aria-label]="'d3.controlCenter.alerts.health.range' | translate">
+          @for (r of ranges; track r.value) {
+            <button type="button" role="radio" class="cc-segment" [class.active]="range === r.value"
+              [attr.aria-checked]="range === r.value" (click)="setRange(r.value)">{{ r.labelKey | translate }}</button>
+          }
+        </div>
+        <div class="cc-segmented" role="radiogroup" [attr.aria-label]="'d3.controlCenter.alerts.health.platform' | translate">
+          @for (p of platforms; track p.labelKey) {
+            <button type="button" role="radio" class="cc-segment" [class.active]="platform === p.value"
+              [attr.aria-checked]="platform === p.value" (click)="setPlatform(p.value)">{{ p.labelKey | translate }}</button>
+          }
+        </div>
+      </div>
+    </header>
+
+    <div class="ah-health-grid">
+      @for (card of healthCards; track card.app) {
+        <article class="ah-health-card" [attr.aria-busy]="card.loading">
+          <header class="ah-health-card-head">
+            <span class="ah-app-icon"><i-tabler name="device-mobile" class="icon-16"></i-tabler></span>
+            <strong>{{ card.labelKey | translate }}</strong>
+          </header>
+
+          @if (card.loading && !card.view) {
+            <div class="ah-skeleton" aria-hidden="true"><span></span><span></span><span></span></div>
+          } @else if (card.error) {
+            <div class="ah-card-error" role="alert">
+              <i-tabler name="alert-circle" class="icon-16"></i-tabler>
+              <span>{{ card.error }}</span>
+              <button type="button" class="ah-link-btn" (click)="loadHealthCard(card)">{{ 'd3.controlCenter.errors.retry' | translate }}</button>
+            </div>
+          } @else if (card.view) {
+            <div class="ah-entries" [class.is-refreshing]="card.loading">
+              <!-- One block per platform the API returned for this app. -->
+              @for (entry of card.view.entries; track $index) {
+                <div class="ah-entry">
+                  @if (entry.platform || entry.status) {
+                    <div class="ah-entry-head">
+                      <span class="ah-entry-platform">{{ platformLabel(entry) }}</span>
+                      @if (entry.status) {
+                        <span class="ah-health-status" [attr.data-tone]="healthTone(entry)">
+                          <span class="dot"></span>{{ healthStatusLabel(entry) }}
+                        </span>
+                      }
+                    </div>
+                  }
+                  @if (entry.metrics.length) {
+                    <dl class="ah-metrics">
+                      @for (m of entry.metrics; track m.key) {
+                        <div class="ah-metric">
+                          <dt>{{ metricLabel(m.key) }}</dt>
+                          <dd>{{ metricValue(m) }}</dd>
+                        </div>
+                      }
+                    </dl>
+                  }
+                  @if (spark(entry); as path) {
+                    <figure class="ah-spark">
+                      <svg viewBox="0 0 240 48" preserveAspectRatio="none" role="img" [attr.aria-label]="sparkLabel(entry)">
+                        <polygon class="ah-spark-area" [attr.points]="path.area"></polygon>
+                        <polyline class="ah-spark-line" [attr.points]="path.line"></polyline>
+                      </svg>
+                      <figcaption>{{ sparkLabel(entry) }}</figcaption>
+                    </figure>
+                  }
+                </div>
+              } @empty {
+                <p class="ah-muted">{{ 'd3.controlCenter.alerts.health.noData' | translate }}</p>
+              }
+              @if (card.view.bucketMinutes && card.view.entries.length) {
+                <p class="ah-bucket-note">{{ 'd3.controlCenter.alerts.health.bucketNote' | appPlural: card.view.bucketMinutes }}</p>
+              }
+            </div>
+          }
+        </article>
+      }
+    </div>
+  </section>
+
+  <!-- ── Ops alerts ─────────────────────────────────────────── -->
+  <section class="ah-section" aria-labelledby="ah-alerts-title">
+    <header class="ah-section-head">
+      <div class="cc-section-head">
+        <span class="cc-section-icon"><i-tabler name="bell-ringing" class="icon-18"></i-tabler></span>
+        <div>
+          <h3 id="ah-alerts-title">{{ 'd3.controlCenter.alerts.list.title' | translate }}</h3>
+          <p>{{ 'd3.controlCenter.alerts.list.subtitle' | translate }}</p>
+        </div>
+      </div>
+      <div class="ah-head-actions">
+        <button type="button" class="cc-btn cc-btn-outline ah-btn-sm" [disabled]="pinging" (click)="ping()">
+          @if (pinging) { <mat-spinner diameter="14"></mat-spinner> } @else { <i-tabler name="plug-connected" class="icon-16"></i-tabler> }
+          {{ 'd3.controlCenter.alerts.channel.check' | translate }}
+        </button>
+        @if (canManage) {
+          <button type="button" class="cc-btn cc-btn-outline ah-btn-sm" [disabled]="sendingTest" (click)="confirmTestAlert()">
+            @if (sendingTest) { <mat-spinner diameter="14"></mat-spinner> } @else { <i-tabler name="send" class="icon-16"></i-tabler> }
+            {{ 'd3.controlCenter.alerts.test.action' | translate }}
+          </button>
+        }
+        <button type="button" class="cc-btn cc-btn-outline ah-btn-sm ah-btn-icon" [disabled]="alertsLoading" (click)="loadAlerts()"
+          [attr.aria-label]="'d3.controlCenter.alerts.list.refresh' | translate" [attr.title]="'d3.controlCenter.alerts.list.refresh' | translate">
+          <i-tabler name="refresh" class="icon-16"></i-tabler>
+        </button>
+      </div>
+    </header>
+
+    @if (pingResult) {
+      <div [class]="pingResult.ok ? 'cc-info-note' : 'cc-form-error'" role="status">
+        <i-tabler [name]="pingResult.ok ? 'circle-check' : 'plug-connected-x'" class="icon-16"></i-tabler>
+        <span>{{ pingResult.message }}</span>
+      </div>
+    }
+
+    <!-- Filters: every change goes to the API as a query parameter. -->
+    <div class="ah-filters">
+      <label class="cc-field">
+        <span class="cc-label">{{ 'd3.controlCenter.alerts.filters.status' | translate }}</span>
+        <select class="cc-input" [ngModel]="filter.status" (ngModelChange)="setStatus($event)">
+          <option [ngValue]="null">{{ 'd3.controlCenter.alerts.filters.all' | translate }}</option>
+          @for (s of statuses; track s) {
+            <option [ngValue]="s">{{ 'd3.controlCenter.alerts.status.' + s | translate }}</option>
+          }
+        </select>
+      </label>
+      <label class="cc-field">
+        <span class="cc-label">{{ 'd3.controlCenter.alerts.filters.minSeverity' | translate }}</span>
+        <select class="cc-input" [ngModel]="filter.minSeverity" (ngModelChange)="setMinSeverity($event)">
+          <option [ngValue]="null">{{ 'd3.controlCenter.alerts.filters.all' | translate }}</option>
+          @for (s of severities; track s) {
+            <option [ngValue]="s">{{ 'd3.controlCenter.alerts.severity.' + s | translate }}</option>
+          }
+        </select>
+      </label>
+      <label class="cc-field">
+        <span class="cc-label">{{ 'd3.controlCenter.alerts.filters.eventType' | translate }}</span>
+        <input type="text" class="cc-input" dir="ltr" list="ah-event-types" autocomplete="off" spellcheck="false" maxlength="100"
+          [(ngModel)]="filter.eventType" (ngModelChange)="onTextFilter()" [placeholder]="'d3.controlCenter.alerts.filters.anyType' | translate" />
+        <datalist id="ah-event-types">
+          @for (t of knownEventTypes; track t) { <option [value]="t"></option> }
+        </datalist>
+      </label>
+      <label class="cc-field">
+        <span class="cc-label">{{ 'd3.controlCenter.alerts.filters.project' | translate }}</span>
+        <input type="text" class="cc-input" dir="ltr" list="ah-projects" autocomplete="off" spellcheck="false" maxlength="100"
+          [(ngModel)]="filter.project" (ngModelChange)="onTextFilter()" [placeholder]="'d3.controlCenter.alerts.filters.anyProject' | translate" />
+        <datalist id="ah-projects">
+          @for (p of knownProjects; track p) { <option [value]="p"></option> }
+        </datalist>
+      </label>
+      <label class="cc-field ah-take">
+        <span class="cc-label">{{ 'd3.controlCenter.alerts.filters.take' | translate }}</span>
+        <select class="cc-input" [ngModel]="filter.take" (ngModelChange)="setTake($event)">
+          @for (n of takeOptions; track n) { <option [ngValue]="n">{{ fmt(n) }}</option> }
+        </select>
+      </label>
+      @if (hasActiveFilters) {
+        <button type="button" class="ah-link-btn ah-clear" (click)="clearFilters()">
+          <i-tabler name="filter-off" class="icon-16"></i-tabler>{{ 'd3.controlCenter.alerts.filters.clear' | translate }}
+        </button>
+      }
+    </div>
+
+    @if (alertsError) {
+      <app-dashboard-empty variant="error" titleKey="d3.controlCenter.alerts.list.loadError" [descKey]="alertsError"
+        actionKey="d3.controlCenter.errors.retry" actionIcon="refresh" (action)="loadAlerts()"></app-dashboard-empty>
+    } @else if (alertsLoading && !alerts.length) {
+      <app-dashboard-loading variant="table" [rows]="5"></app-dashboard-loading>
+    } @else if (!alerts.length) {
+      <app-dashboard-empty icon="bell-off" titleKey="d3.controlCenter.alerts.list.emptyTitle"
+        [descKey]="hasActiveFilters ? 'd3.controlCenter.alerts.list.emptyFiltered' : 'd3.controlCenter.alerts.list.emptyDesc'"
+        [actionKey]="hasActiveFilters ? 'd3.controlCenter.alerts.filters.clear' : null" actionIcon="filter-off"
+        (action)="clearFilters()"></app-dashboard-empty>
+    } @else {
+      <p class="ah-count" aria-live="polite">
+        {{ 'd3.controlCenter.alerts.list.count' | translate:{ count: fmt(alerts.length) } }}
+        <span class="ah-muted">· {{ 'd3.controlCenter.alerts.list.riyadhTime' | translate }}</span>
+      </p>
+
+      <!-- Desktop / tablet: table -->
+      <div class="ah-table-wrap" [class.is-refreshing]="alertsLoading">
+        <table class="ah-table">
+          <thead>
+            <tr>
+              <th scope="col">{{ 'd3.controlCenter.alerts.cols.severity' | translate }}</th>
+              <th scope="col">{{ 'd3.controlCenter.alerts.cols.alert' | translate }}</th>
+              <th scope="col">{{ 'd3.controlCenter.alerts.cols.eventType' | translate }}</th>
+              <th scope="col">{{ 'd3.controlCenter.alerts.cols.project' | translate }}</th>
+              <th scope="col">{{ 'd3.controlCenter.alerts.cols.operation' | translate }}</th>
+              <th scope="col">{{ 'd3.controlCenter.alerts.cols.status' | translate }}</th>
+              <th scope="col">{{ 'd3.controlCenter.alerts.cols.attempts' | translate }}</th>
+              <th scope="col">{{ 'd3.controlCenter.alerts.cols.createdAt' | translate }}</th>
+              <th scope="col">{{ 'd3.controlCenter.alerts.cols.sentAt' | translate }}</th>
+              <th scope="col">{{ 'd3.controlCenter.alerts.cols.task' | translate }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (a of alerts; track trackAlert($index, a)) {
+              <tr tabindex="0" [class.is-selected]="selected?.id === a.id" (click)="open(a)" (keydown)="onRowKey($event, a)"
+                [attr.aria-label]="('d3.controlCenter.alerts.drawer.open' | translate) + ': ' + (a.title || a.eventType)">
+                <td><span class="ah-sev" [attr.data-sev]="a.severity">{{ severityLabel(a) }}</span></td>
+                <td class="ah-cell-main">
+                  <strong dir="auto">{{ a.title || '—' }}</strong>
+                  @if (a.message) { <small dir="auto">{{ a.message }}</small> }
+                </td>
+                <td><code class="ah-code">{{ a.eventType || '—' }}</code></td>
+                <td>{{ a.project || '—' }}</td>
+                <td><span class="ah-op" [attr.data-op]="a.operation">{{ operationLabel(a) }}</span></td>
+                <td><span class="ah-status" [attr.data-status]="a.status">{{ statusLabel(a) }}</span></td>
+                <td>
+                  <span class="ah-num">{{ fmt(a.attempts) }}</span>
+                  @if (a.lastError) { <small class="ah-last-error" [attr.title]="a.lastError">{{ a.lastError }}</small> }
+                </td>
+                <td class="ah-nowrap">{{ time(a.createdAtUtc) }}</td>
+                <td class="ah-nowrap">{{ time(a.sentAtUtc) }}</td>
+                <td>
+                  @if (a.externalUrl) {
+                    <a class="ah-task-link" [href]="a.externalUrl" target="_blank" rel="noopener noreferrer" (click)="$event.stopPropagation()"
+                      (keydown)="$event.stopPropagation()">{{ a.externalCode || ('d3.controlCenter.alerts.cols.openTask' | translate) }}
+                      <i-tabler name="external-link" class="icon-14"></i-tabler></a>
+                  } @else if (a.externalCode) {
+                    <code class="ah-code">{{ a.externalCode }}</code>
+                  } @else { — }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Phone: cards -->
+      <ul class="ah-cards" [class.is-refreshing]="alertsLoading">
+        @for (a of alerts; track trackAlert($index, a)) {
+          <li>
+            <button type="button" class="ah-card" [class.is-selected]="selected?.id === a.id" (click)="open(a)">
+              <span class="ah-card-top">
+                <span class="ah-sev" [attr.data-sev]="a.severity">{{ severityLabel(a) }}</span>
+                <span class="ah-status" [attr.data-status]="a.status">{{ statusLabel(a) }}</span>
+                <span class="ah-op" [attr.data-op]="a.operation">{{ operationLabel(a) }}</span>
+              </span>
+              <strong class="ah-card-title" dir="auto">{{ a.title || a.eventType || '—' }}</strong>
+              @if (a.message) { <span class="ah-card-msg" dir="auto">{{ a.message }}</span> }
+              <span class="ah-card-meta">
+                <code class="ah-code">{{ a.eventType || '—' }}</code>
+                @if (a.project) { <span>· {{ a.project }}</span> }
+              </span>
+              <span class="ah-card-meta">
+                <span>{{ 'd3.controlCenter.alerts.cols.createdAt' | translate }}: {{ time(a.createdAtUtc) }}</span>
+              </span>
+              <span class="ah-card-meta">
+                <span>{{ 'd3.controlCenter.alerts.cols.attempts' | translate }}: {{ fmt(a.attempts) }}</span>
+                @if (a.externalCode) { <span>· {{ a.externalCode }}</span> }
+              </span>
+              @if (a.lastError) { <span class="ah-last-error">{{ a.lastError }}</span> }
+            </button>
+          </li>
+        }
+      </ul>
+    }
+  </section>
+
+  <!-- ── Thresholds (ManageAlerts only) ─────────────────────── -->
+  @if (canManage) {
+    <app-health-settings></app-health-settings>
+  }
+</div>
+
+<app-alert-details-drawer [alert]="selected" (closed)="selected = null"></app-alert-details-drawer>

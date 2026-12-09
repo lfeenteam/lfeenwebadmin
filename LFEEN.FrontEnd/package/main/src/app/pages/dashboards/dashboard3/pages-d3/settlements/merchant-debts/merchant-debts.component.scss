@@ -27,7 +27,7 @@
   inset-inline-start: 14px;
   top: 50%;
   transform: translateY(-50%);
-  color: #9E9E9A;
+  color: var(--d3-ink-500);
 }
 
 .search-input {
@@ -35,12 +35,12 @@
   width: 100%;
   height: 44px;
   padding-inline: 42px 14px;
-  border: 1px solid #E8E8E4;
+  border: 1px solid var(--d3-ink-200);
   border-radius: 12px;
-  background: #fff;
+  background: var(--d3-ink-0);
   font-size: 13px;
   outline: none;
-  &:focus { border-color: #4338ca; }
+  &:focus { border-color: var(--d3-indigo-700); }
 }
 
 .filter-chip {
@@ -50,9 +50,9 @@
   margin-bottom: 16px;
   padding: 6px 8px 6px 12px;
   border-radius: 20px;
-  border: 1px solid #c7d2fe;
-  background: #eef2ff;
-  color: #3730a3;
+  border: 1px solid var(--d3-indigo-200);
+  background: var(--d3-indigo-50);
+  color: var(--d3-indigo-800);
   font-size: 12px;
   font-weight: 600;
 }
@@ -65,16 +65,16 @@
   gap: 4px;
   padding: 2px 8px;
   border-radius: 14px;
-  background: #fff;
+  background: var(--d3-ink-0);
   font-size: 11px;
   font-weight: 700;
-  &:hover { background: #e0e7ff; }
+  &:hover { background: var(--d3-indigo-100); }
 }
 
 // ── Table ───────────────────────────────────────────────────
 .table-box {
-  background: #fff;
-  border: 1px solid #F1F5F9;
+  background: var(--d3-ink-0);
+  border: 1px solid var(--d3-slate-100);
   border-radius: 16px;
   overflow: hidden;
 }
@@ -84,8 +84,8 @@
 
   th {
     padding: 14px 16px;
-    background: #F8FAFC;
-    color: #62748E;
+    background: var(--d3-slate-50);
+    color: var(--d3-slate-500);
     font-size: 12px;
     font-weight: 600;
     white-space: nowrap;
@@ -94,7 +94,7 @@
   td {
     padding: 16px;
     vertical-align: middle;
-    border-top: 1px solid #F1F5F9;
+    border-top: 1px solid var(--d3-slate-100);
   }
 }
 
@@ -110,12 +110,12 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  color: #6B6B67;
-  &:hover:not(:disabled) { background: #F1F5F9; }
+  color: var(--d3-ink-600);
+  &:hover:not(:disabled) { background: var(--d3-slate-100); }
   &:disabled { opacity: 0.3; cursor: default; }
 }
 
-.debt-row.is-open td { background: #FAFBFF; }
+.debt-row.is-open td { background: var(--d3-slate-50); }
 
 .merchant-cell {
   display: flex;
@@ -127,7 +127,7 @@
 .merchant-name {
   font-size: 13px;
   font-weight: 700;
-  color: #111110;
+  color: var(--d3-ink-900);
   // Long names (and the accountId fallback) wrap instead of widening the table.
   min-width: 0;
   overflow-wrap: anywhere;
@@ -137,15 +137,15 @@
   display: inline-flex;
   padding: 2px 10px;
   border-radius: 20px;
-  border: 1px solid #fecaca;
-  background: #fef2f2;
-  color: #dc2626;
+  border: 1px solid var(--d3-red-200);
+  background: var(--d3-red-50);
+  color: var(--d3-red-600);
   font-size: 11px;
   font-weight: 700;
   white-space: nowrap;
 
   // isClaim=false: the debt nets off future settlements — a heads-up, not a claim.
-  &--alert { border-color: #fde68a; background: #fffbeb; color: #b45309; }
+  &--alert { border-color: var(--d3-amber-200); background: var(--d3-amber-50); color: var(--d3-amber-700); }
 }
 
 .amount {
@@ -155,10 +155,10 @@
   direction: ltr;
   font-size: 13px;
   font-weight: 600;
-  color: #111110;
+  color: var(--d3-ink-900);
 
   &--strong { font-weight: 800; }
-  &--danger { color: #dc2626; }
+  &--danger { color: var(--d3-red-600); }
 }
 
 .riyal-icon-sm {
@@ -167,21 +167,21 @@
   &.is-text-currency { width: 26px; }
 }
 
-.date { font-size: 12px; font-weight: 600; color: #6B6B67; }
+.date { font-size: 12px; font-weight: 600; color: var(--d3-ink-600); }
 
 .mobile-field-label { display: none; }
 
 // ── Expanded lines ──────────────────────────────────────────
 .lines-row td {
   padding: 0 16px 16px;
-  background: #FAFBFF;
+  background: var(--d3-slate-50);
   border-top: 0;
 }
 
 .lines-table {
-  border: 1px solid #E2E8F0;
+  border: 1px solid var(--d3-slate-200);
   border-radius: 12px;
-  background: #fff;
+  background: var(--d3-ink-0);
   overflow: hidden;
 }
 
@@ -196,15 +196,15 @@
   padding: 10px 12px;
   font-size: 12px;
   font-weight: 600;
-  color: #111110;
-  border-top: 1px solid #F1F5F9;
+  color: var(--d3-ink-900);
+  border-top: 1px solid var(--d3-slate-100);
 
   &--head {
     border-top: 0;
-    background: #F8FAFC;
+    background: var(--d3-slate-50);
     font-size: 11px;
     font-weight: 500;
-    color: #62748E;
+    color: var(--d3-slate-500);
   }
 }
 
@@ -212,7 +212,7 @@
   display: block;
   font-size: 11px;
   font-weight: 500;
-  color: #9E9E9A;
+  color: var(--d3-ink-500);
   // A long description wraps — it must never push the other columns out of view.
   white-space: normal;
   overflow-wrap: anywhere;
@@ -223,9 +223,9 @@
   margin-top: 4px;
   padding: 1px 8px;
   border-radius: 20px;
-  border: 1px solid #fde68a;
-  background: #fffbeb;
-  color: #b45309;
+  border: 1px solid var(--d3-amber-200);
+  background: var(--d3-amber-50);
+  color: var(--d3-amber-700);
   font-size: 10px;
   font-weight: 700;
 }
@@ -241,15 +241,15 @@
   height: 40px;
   padding: 0 20px;
   border-radius: 8px;
-  border: 1px solid #E8E8E4;
-  background: #fff;
-  color: #111110;
+  border: 1px solid var(--d3-ink-200);
+  background: var(--d3-ink-0);
+  color: var(--d3-ink-900);
   display: inline-flex;
   align-items: center;
   gap: 8px;
   font-size: 13px;
   font-weight: 600;
-  &:hover { background: #f5f5f5; }
+  &:hover { background: var(--d3-neutral-100); }
 }
 
 // ── Phones: rows become cards ───────────────────────────────
@@ -257,7 +257,7 @@
   .debts-table {
     thead { display: none; }
     tr, td { display: block; width: 100%; box-sizing: border-box; }
-    tr.debt-row { border-top: 1px solid #F1F5F9; padding: 8px 0; }
+    tr.debt-row { border-top: 1px solid var(--d3-slate-100); padding: 8px 0; }
     td { border-top: 0; padding: 6px 16px; }
     .col-toggle { width: auto; }
   }
@@ -267,7 +267,7 @@
     margin-bottom: 2px;
     font-size: 11px;
     font-weight: 500;
-    color: #9E9E9A;
+    color: var(--d3-ink-500);
   }
 
   .line { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }

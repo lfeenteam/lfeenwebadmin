@@ -5,12 +5,13 @@ import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { TablerIconsModule } from 'angular-tabler-icons';
 import { MaterialModule } from 'src/app/material.module';
+import { AppPluralPipe } from 'src/app/pipes/app-plural.pipe';
 import { SubscriptionsService } from '../../../services/subscriptions.service';
 import {
   SubscriptionBillingModel,
   SubscriptionCatalogItem,
 } from '../interfaces/subscription.model';
-import { SUBSCRIPTION_CATEGORY_KEYS, categoryKeyFromLabel } from '../interfaces/service-visual.util';
+import { SUBSCRIPTION_CATEGORY_KEYS, categoryKeyFromLabel, serviceVisual } from '../interfaces/service-visual.util';
 import { buildCatalogUpdate } from '../interfaces/catalog-update.util';
 import { resolveSubscriptionError } from '../interfaces/subscription-error.util';
 import { BillingFormValue, billingFieldsError, billingRequestFields } from '../interfaces/billing-fields.util';
@@ -29,11 +30,12 @@ const URL_PATTERN = /^https?:\/\/\S+$/i;
 @Component({
   selector: 'app-service-form-dialog',
   standalone: true,
-  imports: [CommonModule, FormsModule, MaterialModule, TranslateModule, TablerIconsModule, BillingFieldsComponent],
+  imports: [CommonModule, FormsModule, MaterialModule, TranslateModule, AppPluralPipe, TablerIconsModule, BillingFieldsComponent],
   templateUrl: './service-form-dialog.component.html',
   styleUrls: [
     '../subscription-discount-codes/create-discount-code-dialog/create-discount-code-dialog.component.scss',
     './service-form-dialog.component.scss',
+    './service-form-dialog-layout.scss',
   ],
 })
 export class ServiceFormDialogComponent {
@@ -121,6 +123,61 @@ export class ServiceFormDialogComponent {
       && !!this.nameAr.trim() && !!this.nameEn.trim()
       && (this.isEdit || (!!this.key.trim() && !this.keyError && !billingFieldsError(this.billing)))
       && !this.logoError && !this.displayOrderInvalid;
+  }
+
+  // ── Layout helpers (display only) ──
+
+  get isEn(): boolean {
+    return this.translate.currentLang === 'en';
+  }
+
+  categoryIcon(key: string): string {
+    return serviceVisual(null, key).icon;
+  }
+
+  pickCategory(key: string): void {
+    if (!this.submitting) this.category = key;
+  }
+
+  /** The card icon the catalog will use (known key first, then the category). */
+  get previewIcon(): string {
+    return serviceVisual(this.key.trim() || null, this.category ?? this.unknownCategoryLabel).icon;
+  }
+
+  get previewName(): string {
+    return (this.isEn ? this.nameEn : this.nameAr).trim();
+  }
+
+  get previewDesc(): string {
+    return (this.isEn ? this.descriptionEn : this.descriptionAr).trim();
+  }
+
+  get previewCategory(): string {
+    return this.category ? this.categoryLabel(this.category) : (this.unknownCategoryLabel ?? '');
+  }
+
+  get previewLogo(): string | null {
+    const url = this.logoUrl.trim();
+    return url && !this.logoError && !this.brokenPreviewLogo ? url : null;
+  }
+
+  brokenPreviewLogo = false;
+
+  /** What still blocks saving, in the same order as canSubmit checks it. */
+  get checks(): { ok: boolean; labelKey: string }[] {
+    const list = [{ ok: !!this.nameAr.trim() && !!this.nameEn.trim(), labelKey: 'd3.serviceForm.layout.checkNames' }];
+    if (!this.isEdit) {
+      list.push({ ok: !!this.key.trim() && !this.keyError, labelKey: 'd3.serviceForm.layout.checkKey' });
+      list.push({ ok: !billingFieldsError(this.billing), labelKey: 'd3.serviceForm.layout.checkBilling' });
+    } else {
+      list.push({ ok: !this.displayOrderInvalid, labelKey: 'd3.serviceForm.layout.checkOrder' });
+    }
+    list.push({ ok: !this.logoError, labelKey: 'd3.serviceForm.layout.checkLogo' });
+    return list;
+  }
+
+  get missingCount(): number {
+    return this.checks.filter(c => !c.ok).length;
   }
 
   categoryLabel(key: string): string {

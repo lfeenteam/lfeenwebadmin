@@ -1,0 +1,200 @@
+<div class="cb" [dir]="dir">
+
+  <!-- Open totals: every open chargeback, whatever the filter -->
+  <section class="cb-sum">
+    <div class="cb-kpi" style="--d: 0">
+      <span class="cb-kpi__ic is-warn"><i-tabler name="alert-circle" class="icon-22"></i-tabler></span>
+      <div class="cb-kpi__text">
+        <small>{{ 'd3.chargebacks.stats.openCount' | translate }}</small>
+        <b class="is-warn">{{ openCount !== null ? fmt(openCount) : emptyValue }}</b>
+        <em>{{ 'd3.chargebacks.stats.openCountHint' | translate }}</em>
+      </div>
+    </div>
+    <div class="cb-kpi" style="--d: 1">
+      <span class="cb-kpi__ic"><i-tabler name="cash" class="icon-22"></i-tabler></span>
+      <div class="cb-kpi__text">
+        <small>{{ 'd3.chargebacks.stats.openAmount' | translate }}</small>
+        <b>
+          {{ openAmount !== null ? fmtAmount(openAmount) : emptyValue }}
+          @if (openAmount !== null) {
+            <ng-container *ngTemplateOutlet="sar; context: { size: 'lg' }"></ng-container>
+          }
+        </b>
+        <em>{{ 'd3.chargebacks.stats.openAmountHint' | translate }}</em>
+      </div>
+    </div>
+  </section>
+
+  <!-- Status filter, search, record -->
+  <div class="cb-tools">
+    <div class="cb-seg" role="group" [attr.aria-label]="'d3.chargebacks.filters.label' | translate">
+      @for (f of statusFilters; track f) {
+        <button type="button" [attr.aria-pressed]="statusFilter === f" (click)="setStatus(f)">
+          @if (f !== 'all') { <i class="cb-dot" [ngClass]="'is-' + statusTone(f)" aria-hidden="true"></i> }
+          {{ ('d3.chargebacks.filters.' + f) | translate }}
+        </button>
+      }
+    </div>
+    <div class="cb-tools__end">
+      <label class="cb-search">
+        <i-tabler name="search" class="icon-16"></i-tabler>
+        <input type="search" [value]="searchQuery" (input)="onSearch($any($event.target).value)"
+               [placeholder]="'d3.chargebacks.searchPlaceholder' | translate"
+               [attr.aria-label]="'d3.chargebacks.searchPlaceholder' | translate" />
+      </label>
+      @if (canExecute) {
+        <button type="button" class="cb-add" (click)="openCreate()">
+          <i-tabler name="plus" class="icon-16"></i-tabler>{{ 'd3.chargebacks.actions.record' | translate }}
+        </button>
+      }
+    </div>
+  </div>
+
+  @if (accountFilter) {
+    <div class="cb-filter">
+      <i-tabler name="filter" class="icon-14"></i-tabler>
+      <span>{{ 'd3.settlements.debts.filteredBy' | translate }}: <strong>{{ filteredMerchantName }}</strong></span>
+      <button type="button" (click)="clearAccountFilter()">
+        {{ 'd3.settlements.debts.showAll' | translate }}<i-tabler name="x" class="icon-14"></i-tabler>
+      </button>
+    </div>
+  }
+
+  @if (loading && !items.length) {
+    <app-dashboard-loading variant="table" [rows]="6"></app-dashboard-loading>
+  } @else {
+    <section class="cb-card" [attr.aria-busy]="loading">
+      <div class="cb-scroll">
+        <table class="cb-table">
+          <colgroup>
+            <col class="c-merchant"><col class="c-payment"><col class="c-amount"><col class="c-ref"><col class="c-status"><col class="c-date"><col class="c-actions">
+          </colgroup>
+          <thead>
+            <tr>
+              <th>{{ 'd3.chargebacks.fields.merchantAndBooking' | translate }}</th>
+              <th>{{ 'd3.chargebacks.fields.payment' | translate }}</th>
+              <th>{{ 'd3.chargebacks.fields.amount' | translate }}</th>
+              <th>{{ 'd3.chargebacks.fields.reference' | translate }}</th>
+              <th>{{ 'd3.chargebacks.fields.status' | translate }}</th>
+              <th>{{ 'd3.chargebacks.fields.recorded' | translate }}</th>
+              <th><span class="cb-hidden">{{ 'd3.chargebacks.fields.actions' | translate }}</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (item of items; track item.id; let i = $index) {
+              <tr class="cb-row" [style.--d]="i" (click)="openDetails(item)">
+                <td>
+                  <span class="cb-mlabel">{{ 'd3.chargebacks.fields.merchantAndBooking' | translate }}</span>
+                  <div class="cb-who">
+                    <span class="cb-av" aria-hidden="true">{{ initials(item.merchantName) }}</span>
+                    <div class="cb-who__text">
+                      @if (item.accountId && item.merchantName) {
+                        <button type="button" class="cb-link" [title]="item.merchantName" (click)="openMerchant(item, $event)">{{ item.merchantName }}</button>
+                      } @else {
+                        <span class="cb-strong">{{ item.merchantName || emptyValue }}</span>
+                      }
+                      <small>{{ 'd3.chargebacks.bookingShort' | translate }} <bdi class="cb-num">{{ item.bookingNumber || emptyValue }}</bdi></small>
+                    </div>
+                  </div>
+                </td>
+                <td>
+                  <span class="cb-mlabel">{{ 'd3.chargebacks.fields.payment' | translate }}</span>
+                  <div class="cb-stack">
+                    <bdi class="cb-num cb-ellipsis" dir="ltr" [title]="item.paymentNumber || ''">{{ item.paymentNumber || emptyValue }}</bdi>
+                    <small>
+                      {{ methodLabel(item.paymentMethod) }} · <span class="cb-num">{{ fmtAmount(item.paymentAmount) }}</span>
+                      <ng-container *ngTemplateOutlet="sar; context: { size: 'sm' }"></ng-container>
+                    </small>
+                  </div>
+                </td>
+                <td>
+                  <span class="cb-mlabel">{{ 'd3.chargebacks.fields.amount' | translate }}</span>
+                  <b class="cb-amt">{{ fmtAmount(item.amount) }}<ng-container *ngTemplateOutlet="sar; context: { size: 'md' }"></ng-container></b>
+                </td>
+                <td>
+                  <span class="cb-mlabel">{{ 'd3.chargebacks.fields.reference' | translate }}</span>
+                  <bdi class="cb-ref" dir="ltr" [title]="item.reference">{{ item.reference }}</bdi>
+                </td>
+                <td>
+                  <span class="cb-mlabel">{{ 'd3.chargebacks.fields.status' | translate }}</span>
+                  <div class="cb-stack">
+                    <span class="cb-pill" [ngClass]="'is-' + statusTone(item.status)"><i class="cb-dot" aria-hidden="true"></i>{{ statusLabel(item.status) }}</span>
+                    <small class="cb-state">{{ settlementLabel(item.settlementState) }}</small>
+                  </div>
+                </td>
+                <td>
+                  <span class="cb-mlabel">{{ 'd3.chargebacks.fields.recorded' | translate }}</span>
+                  <div class="cb-stack">
+                    <span class="cb-strong">{{ fmtDay(item.recordedAtUtc) }}</span>
+                    <small class="cb-by" [title]="fmtTime(item.recordedAtUtc) + ' · ' + adminName(item.recordedByAdminName)">
+                      <span class="cb-by__time">{{ fmtTime(item.recordedAtUtc) }} ·</span>
+                      <bdi class="cb-by__name" dir="auto">{{ adminName(item.recordedByAdminName) }}</bdi>
+                    </small>
+                  </div>
+                </td>
+                <td class="cb-actions">
+                  @if (canExecute && item.status === 'Open') {
+                    <button type="button" class="cb-btn cb-btn--dark" (click)="$event.stopPropagation(); openDetails(item, true)">
+                      {{ 'd3.chargebacks.actions.resolve' | translate }}
+                    </button>
+                  }
+                  <button type="button" class="cb-ico" [attr.aria-label]="'d3.chargebacks.actions.view' | translate"
+                          [title]="'d3.chargebacks.actions.view' | translate" (click)="$event.stopPropagation(); openDetails(item)">
+                    <i-tabler name="eye" class="icon-16"></i-tabler>
+                  </button>
+                </td>
+              </tr>
+            } @empty {
+              <tr class="cb-empty">
+                <td colspan="7">
+                  @if (loadErrorKey) {
+                    <app-dashboard-empty variant="error" icon="cloud-off" titleKey="d3.chargebacks.loadTitle" [descKey]="loadErrorKey">
+                      <button type="button" class="cb-btn" (click)="load()">
+                        <i-tabler name="refresh" class="icon-16"></i-tabler>{{ 'd3.settlements.errors.retry' | translate }}
+                      </button>
+                    </app-dashboard-empty>
+                  } @else {
+                    <app-dashboard-empty icon="mood-check" titleKey="d3.chargebacks.emptyTitle"
+                      [descKey]="statusFilter === 'all' && !accountFilter && !searchQuery.trim() ? 'd3.chargebacks.emptyDesc' : 'd3.chargebacks.emptyFilteredDesc'"></app-dashboard-empty>
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+
+      <footer class="cb-foot">
+        <span>{{ 'd3.chargebacks.total' | appPlural: totalCount }}</span>
+        @if (totalPages > 1) {
+          <div class="cb-pager">
+            <button type="button" [attr.aria-label]="'common.pagination.previousPage' | translate"
+              [disabled]="pageNumber === 1 || loading" (click)="goToPage(pageNumber - 1)">
+              <i-tabler [name]="dir === 'rtl' ? 'chevron-right' : 'chevron-left'" class="icon-16"></i-tabler>
+            </button>
+            @for (p of visiblePages; track $index) {
+              @if (p === '...') {
+                <span class="cb-pager__gap">…</span>
+              } @else {
+                <button type="button" [class.active]="pageNumber === p" [attr.aria-current]="pageNumber === p ? 'page' : null"
+                  [disabled]="loading" (click)="goToPage(p)">{{ fmt($any(p)) }}</button>
+              }
+            }
+            <button type="button" [attr.aria-label]="'common.pagination.nextPage' | translate"
+              [disabled]="pageNumber === totalPages || loading" (click)="goToPage(pageNumber + 1)">
+              <i-tabler [name]="dir === 'rtl' ? 'chevron-left' : 'chevron-right'" class="icon-16"></i-tabler>
+            </button>
+          </div>
+        }
+      </footer>
+    </section>
+  }
+</div>
+
+<!-- Saudi riyal symbol (Arabic) / "SAR" mark (English), tinted with the text color -->
+<ng-template #sar let-size="size">
+  <span class="cb-sar" [ngClass]="'is-' + size" [class.is-text]="currentLang === 'en'" role="img"
+        [attr.aria-label]="'d3.chargebacks.currency' | translate"
+        [style.-webkit-mask-image]="'url(' + currencyIconSrc + ')'"
+        [style.mask-image]="'url(' + currencyIconSrc + ')'"></span>
+</ng-template>

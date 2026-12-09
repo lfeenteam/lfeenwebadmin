@@ -1,0 +1,39 @@
+@if (hasMessages) {
+  <ul class="pb-list">
+    @for (v of views; track $index) {
+      <li class="pb-item">
+        <span class="pb-message">{{ v.message || ('d3.settlements.recalc.blockerSummary' | translate) }}</span>
+        @if (v.bookingNumber) {
+          <span class="pb-booking">
+            {{ 'd3.settlements.recalc.blockerBooking' | translate }}
+            <bdi class="ltr">{{ v.bookingNumber }}</bdi>
+          </span>
+        }
+        @if (canOpen(v.page)) {
+          <button type="button" class="pb-link" (click)="open(v)">
+            {{ linkKey(v.page) | translate }}
+            <i-tabler name="external-link" class="icon-14" aria-hidden="true"></i-tabler>
+          </button>
+        }
+      </li>
+    }
+  </ul>
+} @else {
+  <span>{{ 'd3.settlements.recalc.blockerSummary' | translate }}</span>
+  @for (v of legacyLinks; track v.page) {
+    @if (canOpen(v.page)) {
+      <button type="button" class="pb-link" (click)="open(v)">
+        {{ linkKey(v.page) | translate }}
+        <i-tabler name="external-link" class="icon-14" aria-hidden="true"></i-tabler>
+      </button>
+    }
+  }
+  @if (rawTexts.length) {
+    <details class="pb-details">
+      <summary>{{ 'd3.settlements.recalc.blockerDetails' | translate }}</summary>
+      <ul class="pb-raw" dir="ltr">
+        @for (t of rawTexts; track $index) { <li>{{ t }}</li> }
+      </ul>
+    </details>
+  }
+}

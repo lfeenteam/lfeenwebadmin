@@ -114,7 +114,8 @@
                 <div class="perm-icon-wrap d-flex align-items-center justify-content-center">
                   <i-tabler [name]="perm.icon" class="icon-22 perm-icon"></i-tabler>
                 </div>
-                <mat-slide-toggle [(ngModel)]="perm.enabled" [ngModelOptions]="{standalone: true}" color="primary" class="perm-toggle"></mat-slide-toggle>
+                <mat-slide-toggle [(ngModel)]="perm.enabled" [ngModelOptions]="{standalone: true}" color="primary" class="perm-toggle"
+                  [aria-label]="'d3.addDepartment.permissions.' + perm.key + '.title' | translate"></mat-slide-toggle>
               </div>
               <h5 class="perm-title f-s-14 f-w-700 m-b-4">
                 {{ 'd3.addDepartment.permissions.' + perm.key + '.title' | translate }}

@@ -1,15 +1,81 @@
 @if (open) {
   <div class="booking-detail-backdrop" (click)="close()"></div>
-  <aside class="booking-detail-drawer">
+  <aside class="booking-detail-drawer bd" role="dialog" aria-modal="true" aria-labelledby="booking-detail-title"
+    cdkTrapFocus [cdkTrapFocusAutoCapture]="true">
 
+    <!-- Header: number, status, close -->
+    <header class="bd-head">
+      <div class="tw-flex tw-items-start tw-justify-between tw-gap-3">
+        <div class="tw-min-w-0">
+          <h2 id="booking-detail-title" class="tw-m-0 tw-text-xs tw-font-semibold tw-text-faint">{{ 'd3.bookings.detail.title' | translate }}</h2>
+          <div class="tw-mt-1 tw-flex tw-flex-wrap tw-items-center tw-gap-2">
+            <span class="bd-number" dir="ltr">{{ bookingDetail?.number ? '#' + bookingDetail?.number : '-' }}</span>
+            @if (bookingDetail) {
+              <button type="button" class="bd-icon-btn bd-icon-btn--sm" (click)="copyNumber()"
+                [attr.aria-label]="'d3.bookings.detail.copyNumber' | translate"
+                [title]="(numberCopied ? 'd3.bookings.detail.copied' : 'd3.bookings.detail.copyNumber') | translate">
+                <i-tabler [name]="numberCopied ? 'check' : 'copy'" class="icon-16" [class.tw-text-emerald-600]="numberCopied"></i-tabler>
+              </button>
+              <span class="status-badge" [class]="'status-' + bookingDetail.status">{{ statusLabel(bookingDetail.status) }}</span>
+            }
+          </div>
+        </div>
+        <button type="button" class="bd-icon-btn" cdkFocusInitial (click)="close()" [attr.aria-label]="'d3.bookings.detail.close' | translate">
+          <i-tabler name="x" class="icon-16"></i-tabler>
+        </button>
+      </div>
 
-    <button type="button" class="detail-close-btn" (click)="close()">
-      <i-tabler name="x" class="icon-18"></i-tabler>
-    </button>
+      @if (bookingDetail && !loading && !loadError) {
+        <!-- Guest -->
+        <div class="tw-mt-4 tw-flex tw-items-center tw-gap-3">
+          <div class="client-avatar" [attr.data-color]="bookingDetail.guest.colorIndex">{{ bookingDetail.guest.initials }}</div>
+          <div class="tw-min-w-0">
+            <div class="tw-truncate tw-text-[15px] tw-font-black">{{ bookingDetail.guest.name }}</div>
+            <div class="bd-ltr tw-text-xs tw-text-muted">{{ bookingDetail.guest.phone }}</div>
+          </div>
+        </div>
 
-    <header class="detail-header">
-      <span class="detail-header-label">{{ 'd3.bookings.detail.title' | translate }}</span>
-      <span class="detail-header-number">{{ bookingDetail?.number ?? '-' }}</span>
+        <!-- Stay: check-in ── nights ── check-out, then the actual check-in / out -->
+        <div class="bd-stay">
+          <div class="tw-flex tw-items-center tw-gap-3">
+            <div class="tw-min-w-0">
+              <span class="bd-stay-label bd-stay-label--in">
+                <i-tabler name="login" class="icon-14"></i-tabler>{{ 'd3.bookings.detail.staySection.checkIn' | translate }}
+              </span>
+              <div class="tw-mt-1 tw-text-sm tw-font-black">{{ bookingDetail.stay.checkInDate }}</div>
+              <div class="tw-text-xs tw-text-muted">{{ bookingDetail.stay.checkInTime }}</div>
+            </div>
+            <div class="bd-stay-line">
+              <span>{{ 'd3.bookings.detail.staySection.nights' | appPlural: bookingDetail.stay.nights }}</span>
+            </div>
+            <div class="tw-min-w-0 tw-text-end">
+              <span class="bd-stay-label bd-stay-label--out">
+                {{ 'd3.bookings.detail.staySection.checkOut' | translate }}<i-tabler name="logout" class="icon-14"></i-tabler>
+              </span>
+              <div class="tw-mt-1 tw-text-sm tw-font-black">{{ bookingDetail.stay.checkOutDate }}</div>
+              <div class="tw-text-xs tw-text-muted">{{ bookingDetail.stay.checkOutTime }}</div>
+            </div>
+          </div>
+          <div class="bd-actual">
+            <div class="bd-actual-item" [class.is-done]="!!bookingDetail.stay.actualCheckIn">
+              <span class="bd-actual-dot"><i-tabler [name]="bookingDetail.stay.actualCheckIn ? 'check' : 'point'" class="icon-12"></i-tabler></span>
+              @if (bookingDetail.stay.actualCheckIn) {
+                <span>{{ 'd3.bookings.detail.staySection.actualCheckIn' | translate }}: {{ bookingDetail.stay.actualCheckIn.date }} - {{ bookingDetail.stay.actualCheckIn.time }}</span>
+              } @else {
+                <span>{{ 'd3.bookings.detail.staySection.notCheckedInYet' | translate }}</span>
+              }
+            </div>
+            <div class="bd-actual-item" [class.is-done]="!!bookingDetail.stay.actualCheckOut">
+              <span class="bd-actual-dot"><i-tabler [name]="bookingDetail.stay.actualCheckOut ? 'check' : 'point'" class="icon-12"></i-tabler></span>
+              @if (bookingDetail.stay.actualCheckOut) {
+                <span>{{ 'd3.bookings.detail.staySection.actualCheckOut' | translate }}: {{ bookingDetail.stay.actualCheckOut.date }} - {{ bookingDetail.stay.actualCheckOut.time }}</span>
+              } @else {
+                <span>{{ 'd3.bookings.detail.staySection.notCheckedOutYet' | translate }}</span>
+              }
+            </div>
+          </div>
+        </div>
+      }
     </header>
 
     @if (loading) {
@@ -24,151 +90,81 @@
       </div>
     } @else {
 
-    <div class="detail-guest-summary">
-      <div class="client-avatar" [attr.data-color]="bookingDetail.guest.colorIndex">
-        {{ bookingDetail.guest.initials }}
+    <!-- Tabs -->
+    <nav class="bd-tabs-wrap">
+      <div class="bd-tabs" role="tablist">
+        <button type="button" role="tab" class="bd-tab" [class.is-on]="activeDetailTab === 'details'" [attr.aria-selected]="activeDetailTab === 'details'" (click)="setDetailTab('details')">
+          <i-tabler name="home" class="icon-16"></i-tabler>
+          <span>{{ 'd3.bookings.detail.tabs.details' | translate }}</span>
+        </button>
+        <button type="button" role="tab" class="bd-tab" [class.is-on]="activeDetailTab === 'finance'" [attr.aria-selected]="activeDetailTab === 'finance'" (click)="setDetailTab('finance')">
+          <i-tabler name="credit-card" class="icon-16"></i-tabler>
+          <span>{{ 'd3.bookings.detail.tabs.finance' | translate }}</span>
+        </button>
+        <button type="button" role="tab" class="bd-tab" [class.is-on]="activeDetailTab === 'services'" [attr.aria-selected]="activeDetailTab === 'services'" (click)="setDetailTab('services')">
+          <i-tabler name="cup" class="icon-16"></i-tabler>
+          <span>{{ 'd3.bookings.detail.tabs.services' | translate }}</span>
+        </button>
+        <button type="button" role="tab" class="bd-tab" [class.is-on]="activeDetailTab === 'log'" [attr.aria-selected]="activeDetailTab === 'log'" (click)="setDetailTab('log')">
+          <i-tabler name="history" class="icon-16"></i-tabler>
+          <span>{{ 'd3.bookings.detail.tabs.log' | translate }}</span>
+        </button>
       </div>
-      <div class="detail-guest-summary-text">
-        <span class="detail-guest-name">{{ bookingDetail.guest.name }}</span>
-        <span class="detail-guest-daterange">{{ bookingDetail.dateRangeLabel }}</span>
-      </div>
-    </div>
-
-    <nav class="detail-tabs">
-      <button type="button" class="detail-tab" [class.active]="activeDetailTab === 'details'" (click)="setDetailTab('details')">
-        <i-tabler name="home" class="icon-16"></i-tabler>
-        <span>{{ 'd3.bookings.detail.tabs.details' | translate }}</span>
-      </button>
-      <button type="button" class="detail-tab" [class.active]="activeDetailTab === 'finance'" (click)="setDetailTab('finance')">
-        <i-tabler name="credit-card" class="icon-16"></i-tabler>
-        <span>{{ 'd3.bookings.detail.tabs.finance' | translate }}</span>
-      </button>
-          <button type="button" class="detail-tab" [class.active]="activeDetailTab === 'services'" (click)="setDetailTab('services')">
-        <i-tabler name="cup" class="icon-16"></i-tabler>
-        <span>{{ 'd3.bookings.detail.tabs.services' | translate }}</span>
-      </button>
-      <button type="button" class="detail-tab" [class.active]="activeDetailTab === 'log'" (click)="setDetailTab('log')">
-        <i-tabler name="chart-bar" class="icon-16"></i-tabler>
-        <span>{{ 'd3.bookings.detail.tabs.log' | translate }}</span>
-      </button>
-
     </nav>
 
     <div class="detail-body">
       @if (activeDetailTab === 'details') {
 
-        <div class="detail-number-row">
-          <div class="detail-field-text detail-field-text--end">
-            <span class="detail-field-label">{{ 'd3.bookings.detail.bookingNumberLabel' | translate }}</span>
-            <span class="detail-field-value detail-field-value--lg">{{ bookingDetail.number }}</span>
-          </div>
-          <span class="status-badge" [class]="'status-' + bookingDetail.status">{{ statusLabel(bookingDetail.status) }}</span>
-        </div>
-
-        <section class="detail-section">
-          <h4 class="detail-section-title">{{ 'd3.bookings.detail.guestInfoTitle' | translate }}</h4>
-
-          <div class="detail-field-card detail-field-card--split">
-            <div class="detail-field-label-group">
-              <span class="detail-field-icon"><i-tabler name="user" class="icon-16"></i-tabler></span>
-              <span class="detail-field-label">{{ 'd3.bookings.detail.guestSection.guestName' | translate }}</span>
+        <!-- Guest -->
+        <section class="bd-section tw-animate-enter" style="animation-delay: 40ms">
+          <h4 class="bd-section-title">{{ 'd3.bookings.detail.guestInfoTitle' | translate }}</h4>
+          <div class="bd-list">
+            <div class="bd-row">
+              <span class="bd-row-icon"><i-tabler name="user" class="icon-16"></i-tabler></span>
+              <span class="bd-row-label">{{ 'd3.bookings.detail.guestSection.guestName' | translate }}</span>
+              <span class="bd-row-value">{{ bookingDetail.guest.name }}</span>
             </div>
-            <span class="detail-field-value">{{ bookingDetail.guest.name }}</span>
-          </div>
-
-          <div class="detail-field-card detail-field-card--split">
-            <div class="detail-field-label-group">
-              <span class="detail-field-icon"><i-tabler name="phone" class="icon-16"></i-tabler></span>
-              <span class="detail-field-label">{{ 'd3.bookings.detail.guestSection.phone' | translate }}</span>
+            <div class="bd-row">
+              <span class="bd-row-icon"><i-tabler name="phone" class="icon-16"></i-tabler></span>
+              <span class="bd-row-label">{{ 'd3.bookings.detail.guestSection.phone' | translate }}</span>
+              <span class="bd-row-value bd-ltr">{{ bookingDetail.guest.phone }}</span>
             </div>
-            <span class="detail-field-value detail-field-value--ltr">{{ bookingDetail.guest.phone }}</span>
-          </div>
-
-          <div class="detail-field-card">
-            <span class="detail-field-icon"><i-tabler name="users" class="icon-16"></i-tabler></span>
-            <div class="detail-field-text">
-              <span class="detail-field-label">{{ 'd3.bookings.detail.guestSection.companions' | translate }} ({{ bookingDetail.guest.companionsCount }})</span>
-              <div class="detail-companion-chips">
-                @for (name of bookingDetail.guest.companions; track name) {
-                  <span class="detail-companion-chip">{{ name }}</span>
-                }
-              </div>
+            <div class="bd-row bd-row--wrap">
+              <span class="bd-row-icon"><i-tabler name="users" class="icon-16"></i-tabler></span>
+              <span class="bd-row-label">{{ 'd3.bookings.detail.guestSection.companions' | translate }} ({{ bookingDetail.guest.companionsCount }})</span>
+              @if (bookingDetail.guest.companions.length) {
+                <span class="bd-chips">
+                  @for (name of bookingDetail.guest.companions; track name) {
+                    <span class="bd-chip">{{ name }}</span>
+                  }
+                </span>
+              } @else {
+                <span class="bd-row-value bd-row-value--muted">—</span>
+              }
             </div>
           </div>
         </section>
 
-        <section class="detail-section">
-          <h4 class="detail-section-title">{{ 'd3.bookings.detail.unitSection.title' | translate }}</h4>
-
-          <div class="detail-field-card detail-field-card--split">
-            <div class="detail-field-label-group">
-              <span class="detail-field-icon"><i-tabler name="hash" class="icon-16"></i-tabler></span>
-              <span class="detail-field-label">{{ 'd3.bookings.detail.unitSection.unitNumber' | translate }}</span>
+        <!-- Unit -->
+        <section class="bd-section tw-animate-enter" style="animation-delay: 100ms">
+          <h4 class="bd-section-title">{{ 'd3.bookings.detail.unitSection.title' | translate }}</h4>
+          <div class="bd-list">
+            <div class="bd-row">
+              <span class="bd-row-icon"><i-tabler name="hash" class="icon-16"></i-tabler></span>
+              <span class="bd-row-label">{{ 'd3.bookings.detail.unitSection.unitNumber' | translate }}</span>
+              <span class="bd-row-value">{{ bookingDetail.unit.number }}</span>
             </div>
-            <span class="detail-field-value">{{ bookingDetail.unit.number }}</span>
-          </div>
-
-          <div class="detail-field-card detail-field-card--split">
-            <div class="detail-field-label-group">
-              <span class="detail-field-icon"><i-tabler name="building" class="icon-16"></i-tabler></span>
-              <span class="detail-field-label">{{ 'd3.bookings.detail.unitSection.unitType' | translate }}</span>
-            </div>
-            <span class="detail-field-value"><app-catalog-icon class="inline" [iconUrl]="bookingDetail.unit.typeIconUrl" [iconKey]="bookingDetail.unit.typeIconKey" [size]="16"></app-catalog-icon>{{ bookingDetail.unit.type }}</span>
-          </div>
-
-          <div class="detail-field-card detail-field-card--split">
-            <div class="detail-field-label-group">
-              <span class="detail-field-icon"><i-tabler name="map-pin" class="icon-16"></i-tabler></span>
-              <span class="detail-field-label">{{ 'd3.bookings.detail.unitSection.location' | translate }}</span>
-            </div>
-            <span class="detail-field-value">{{ bookingDetail.unit.location }}</span>
-          </div>
-        </section>
-
-        <section class="detail-section">
-          <h4 class="detail-section-title">{{ 'd3.bookings.detail.staySection.title' | translate }}</h4>
-
-          <div class="detail-stay-cards">
-              <div class="detail-stay-card detail-stay-card--in">
-              <span class="detail-stay-label">{{ 'd3.bookings.detail.staySection.checkIn' | translate }}</span>
-              <span class="detail-stay-date">{{ bookingDetail.stay.checkInDate }}</span>
-              <span class="detail-stay-time">
-                <i-tabler name="clock" class="icon-12"></i-tabler>
-                {{ bookingDetail.stay.checkInTime }}
+            <div class="bd-row">
+              <span class="bd-row-icon"><i-tabler name="building" class="icon-16"></i-tabler></span>
+              <span class="bd-row-label">{{ 'd3.bookings.detail.unitSection.unitType' | translate }}</span>
+              <span class="bd-row-value tw-inline-flex tw-items-center tw-gap-1.5">
+                <app-catalog-icon class="inline" [iconUrl]="bookingDetail.unit.typeIconUrl" [iconKey]="bookingDetail.unit.typeIconKey" [size]="16"></app-catalog-icon>{{ bookingDetail.unit.type }}
               </span>
             </div>
-            <div class="detail-stay-card detail-stay-card--out">
-              <span class="detail-stay-label">{{ 'd3.bookings.detail.staySection.checkOut' | translate }}</span>
-              <span class="detail-stay-date">{{ bookingDetail.stay.checkOutDate }}</span>
-              <span class="detail-stay-time">
-                <i-tabler name="clock" class="icon-12"></i-tabler>
-                {{ bookingDetail.stay.checkOutTime }}
-              </span>
-            </div>
-          
-          </div>
-
-          <div class="detail-duration-badge">
-            <i-tabler name="clock-hour-3" class="icon-14"></i-tabler>
-            <span>{{ 'd3.bookings.detail.staySection.duration' | translate }}: {{ 'd3.bookings.detail.staySection.nights' | appPlural: bookingDetail.stay.nights }}</span>
-          </div>
-
-          <div class="detail-actual-stay">
-            <div class="detail-actual-row">
-              <i-tabler name="door-enter" class="icon-14"></i-tabler>
-              @if (bookingDetail.stay.actualCheckIn) {
-                <span>{{ 'd3.bookings.detail.staySection.actualCheckIn' | translate }}: {{ bookingDetail.stay.actualCheckIn.date }} - {{ bookingDetail.stay.actualCheckIn.time }}</span>
-              } @else {
-                <span class="detail-actual-pending">{{ 'd3.bookings.detail.staySection.notCheckedInYet' | translate }}</span>
-              }
-            </div>
-            <div class="detail-actual-row">
-              <i-tabler name="door-exit" class="icon-14"></i-tabler>
-              @if (bookingDetail.stay.actualCheckOut) {
-                <span>{{ 'd3.bookings.detail.staySection.actualCheckOut' | translate }}: {{ bookingDetail.stay.actualCheckOut.date }} - {{ bookingDetail.stay.actualCheckOut.time }}</span>
-              } @else {
-                <span class="detail-actual-pending">{{ 'd3.bookings.detail.staySection.notCheckedOutYet' | translate }}</span>
-              }
+            <div class="bd-row">
+              <span class="bd-row-icon"><i-tabler name="map-pin" class="icon-16"></i-tabler></span>
+              <span class="bd-row-label">{{ 'd3.bookings.detail.unitSection.location' | translate }}</span>
+              <span class="bd-row-value">{{ bookingDetail.unit.location }}</span>
             </div>
           </div>
         </section>
@@ -176,7 +172,7 @@
       }
 
       @if (visitedTabs.finance) {
-        <app-booking-finance-tab [bookingId]="bookingId" [hidden]="activeDetailTab !== 'finance'"></app-booking-finance-tab>
+        <app-booking-finance-tab [bookingId]="bookingId" [bookingStatus]="bookingDetail.status" [hidden]="activeDetailTab !== 'finance'"></app-booking-finance-tab>
       }
       @if (visitedTabs.services) {
         <app-booking-services-tab [bookingId]="bookingId" [hidden]="activeDetailTab !== 'services'"></app-booking-services-tab>

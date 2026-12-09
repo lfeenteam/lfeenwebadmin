@@ -36,7 +36,7 @@ const PAGE_SIZE = 10;
     AppPluralPipe
   ],
   templateUrl: './agreements-list.component.html',
-  styleUrl: './agreements.component.scss',
+  styleUrls: ['./agreements.component.scss', './agreements-layout.scss'],
 })
 export class AgreementsListComponent implements OnInit {
   private destroyRef = inject(DestroyRef);

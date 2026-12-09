@@ -1,3 +1,146 @@
+@if (layout === 'grouped') {
+<div class="acg" [dir]="dir" [@.disabled]="!animateLeave">
+  @for (g of groups; track g.key; let gi = $index) {
+    <section class="acg-group" [style.--d]="gi" @acLeave>
+      <header class="acg-ghead">
+        <span class="acg-avatar">
+          @if (scope === 'account') {
+            {{ initials(g.name) }}
+          } @else {
+            <i-tabler [name]="scope === 'property' ? 'building-skyscraper' : 'smart-home'" class="icon-20"></i-tabler>
+          }
+        </span>
+        <div class="acg-ghead__text">
+          <b>{{ g.name }}</b>
+          <small>{{ 'd3.additionalConditions.layout.conditionsCount' | translate: { count: g.items.length } }}</small>
+        </div>
+        <button type="button" class="acg-link" (click)="openTarget.emit(g.first)">
+          {{ 'd3.additionalConditions.actions.openTarget.' + scope | translate }}
+          <i-tabler name="external-link" class="icon-14"></i-tabler>
+        </button>
+        @if (canApproveGroup(g)) {
+          <button type="button" class="acg-all" [disabled]="isBulkSubmitting" (click)="approveGroup(g)">
+            <i-tabler name="checks" class="icon-16"></i-tabler>
+            {{ 'd3.additionalConditions.layout.approveGroup' | translate: { count: g.pending } }}
+          </button>
+        }
+      </header>
+
+      @for (c of g.items; track c.id) {
+        <article class="acg-row" [class.is-done]="!isPending(c)" @acLeave>
+          <span class="acg-num">{{ c.displayOrder | number: '2.0-0' }}</span>
+          <div class="acg-main">
+            <div class="acg-top">
+              <span class="acg-pill" [ngClass]="'is-' + statusClass(c)">
+                @if (c.decision === 'PendingUpdate') { <i-tabler name="pencil" class="icon-14"></i-tabler> }
+                @else if (c.decision === 'Pending') { <i-tabler name="plus" class="icon-14"></i-tabler> }
+                {{ ('d3.additionalConditions.status.' + c.decision) | translate }}
+              </span>
+              @if (c.isVisibleToGuests) {
+                <span class="acg-pill"><i-tabler name="eye" class="icon-14"></i-tabler>{{ 'd3.additionalConditions.visibleToGuests' | translate }}</span>
+              }
+              @if (!c.isActive) {
+                <span class="acg-pill"><i-tabler name="player-pause" class="icon-14"></i-tabler>{{ 'd3.additionalConditions.inactive' | translate }}</span>
+              }
+            </div>
+
+            <div>
+              @if (hasPendingEdit(c)) {
+                <div class="acg-change">
+                  <small>
+                    <i-tabler name="pencil" class="icon-14"></i-tabler>
+                    {{ 'd3.additionalConditions.layout.diffHint' | translate }}
+                    <span><ins>{{ 'd3.additionalConditions.layout.added' | translate }}</ins></span>
+                    <span><del>{{ 'd3.additionalConditions.layout.removed' | translate }}</del></span>
+                  </small>
+                  <div class="acg-doc">
+                    <h3>@for (p of diff(c, 'title'); track $index) {@if (p.kind === 'ins') {<ins>{{ p.text }}</ins>} @else if (p.kind === 'del') {<del>{{ p.text }}</del>} @else {<span>{{ p.text }}</span>}}</h3>
+                    @if (diff(c, 'description').length) {
+                      <p>@for (p of diff(c, 'description'); track $index) {@if (p.kind === 'ins') {<ins>{{ p.text }}</ins>} @else if (p.kind === 'del') {<del>{{ p.text }}</del>} @else {<span>{{ p.text }}</span>}}</p>
+                    }
+                  </div>
+                </div>
+              } @else {
+                <div class="acg-doc">
+                  <h3>{{ title(c) || '—' }}</h3>
+                  @if (description(c); as d) { <p>{{ d }}</p> }
+                </div>
+              }
+
+              @if (otherTitle(c); as ot) {
+                <div class="acg-trans" [dir]="otherDir">
+                  <span class="acg-trans__tag">{{ otherLangTag }}</span>
+                  <div>
+                    <b>{{ ot }}</b>
+                    @if (otherDescription(c); as od) { <p>{{ od }}</p> }
+                  </div>
+                </div>
+              } @else if (missingOtherLanguage(c)) {
+                <div class="acg-trans is-missing">
+                  <i-tabler name="alert-triangle" class="icon-14"></i-tabler>
+                  {{ 'd3.additionalConditions.layout.missingTranslation' | translate }}
+                </div>
+              }
+            </div>
+
+            @if (c.decision === 'Rejected' && c.rejectionReason) {
+              <div class="acg-reason">
+                <b>{{ 'd3.additionalConditions.rejectionReason' | translate }}</b>
+                <span>{{ c.rejectionReason }}</span>
+              </div>
+            }
+
+            @if (rejectingId === c.id) {
+              <div class="acg-reject">
+                <label [for]="'acg-reason-' + c.id">
+                  {{ 'd3.additionalConditions.reasonLabel' | translate }}
+                  <small>{{ (reasons[c.id] || '').length }} / {{ reasonMax }}</small>
+                </label>
+                <textarea
+                  [id]="'acg-reason-' + c.id"
+                  rows="3"
+                  [maxlength]="reasonMax"
+                  [(ngModel)]="reasons[c.id]"
+                  [placeholder]="'d3.additionalConditions.reasonPlaceholder' | translate"></textarea>
+                <div class="acg-reject__row">
+                  <button type="button" class="acg-btn is-ghost" [disabled]="isBusy(c)" (click)="cancelReject()">
+                    {{ 'd3.additionalConditions.actions.cancel' | translate }}
+                  </button>
+                  <button type="button" class="acg-btn is-reject" [disabled]="isBusy(c) || !(reasons[c.id] || '').trim()" (click)="reject(c)">
+                    <i-tabler name="circle-x" class="icon-16"></i-tabler>
+                    {{ 'd3.additionalConditions.actions.confirmReject' | translate }}
+                  </button>
+                </div>
+              </div>
+            } @else {
+              <div class="acg-foot">
+                <span class="acg-meta">
+                  <span>{{ 'd3.additionalConditions.updatedAt' | translate }}: {{ c.updatedAt | appDate: 'medium' }}</span>
+                  @if (c.reviewedAt) {
+                    <span>{{ 'd3.additionalConditions.reviewedAt' | translate }}: {{ c.reviewedAt | appDate: 'medium' }}</span>
+                  }
+                </span>
+                @if (canReject(c)) {
+                  <button type="button" class="acg-btn is-reject" [disabled]="isBusy(c)" (click)="startReject(c)">
+                    <i-tabler name="circle-x" class="icon-16"></i-tabler>
+                    {{ 'd3.additionalConditions.actions.reject' | translate }}
+                  </button>
+                }
+                @if (canApprove(c)) {
+                  <button type="button" class="acg-btn is-approve" [disabled]="isBusy(c)" (click)="approve(c)">
+                    <i-tabler name="circle-check" class="icon-16"></i-tabler>
+                    {{ (c.decision === 'PendingUpdate' ? 'd3.additionalConditions.layout.approveEdit' : 'd3.additionalConditions.actions.approve') | translate }}
+                  </button>
+                }
+              </div>
+            }
+          </div>
+        </article>
+      }
+    </section>
+  }
+</div>
+} @else {
 <section class="ac-review" [dir]="dir">
 
   @if (showHeader) {
@@ -127,6 +270,7 @@
     <p class="ac-empty">{{ 'd3.additionalConditions.empty' | translate }}</p>
   }
 </section>
+}
 
 <ng-template #textBlock let-c let-approved="approved">
   @let t = title(c, approved);

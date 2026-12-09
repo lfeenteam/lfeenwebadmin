@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, DestroyRef, OnDestroy, OnInit, inject } from '@angular/core';
+import { Component, DestroyRef, HostListener, OnDestroy, OnInit, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -14,8 +14,9 @@ import { UnitReviewDecision, UnitsService } from '../../../../../services/units.
 import { PermissionService } from '../../../../../services/permission.service';
 import { PageBreadcrumbTrailService } from '../../../../../services/page-breadcrumb-trail.service';
 import { ReviewEmptyStateComponent } from 'src/app/components/dashboard3/review-empty-state/review-empty-state.component';
-import { AppPluralPipe } from 'src/app/pipes/app-plural.pipe';
 import { UnitLoadStateComponent } from 'src/app/components/dashboard3/unit-load-state/unit-load-state.component';
+import { UnitReviewStepperComponent } from '../unit-review-stepper/unit-review-stepper.component';
+import { CountUpDirective } from '../../../../../directives/count-up.directive';
 import { classifyLoadError, LoadFailure } from '../../../../../utils/api-error.util';
 
 type UnitPhotoDecision = 'pending' | 'approved' | 'rejected';
@@ -56,9 +57,9 @@ const GROUP_ICON_MAP: Record<string, string> = {
 @Component({
   selector: 'app-unit-images-review',
   standalone: true,
-  imports: [CommonModule, FormsModule, TablerIconsModule, TranslateModule, MaterialModule, ReviewEmptyStateComponent, AppPluralPipe, UnitLoadStateComponent],
+  imports: [CommonModule, FormsModule, TablerIconsModule, TranslateModule, MaterialModule, ReviewEmptyStateComponent, UnitLoadStateComponent, UnitReviewStepperComponent, CountUpDirective],
   templateUrl: './unit-images-review.component.html',
-  styleUrl: './unit-images-review.component.scss'
+  styleUrls: ['./unit-images-review.component.scss', './unit-images-layout.scss']
 })
 export class UnitImagesReviewComponent implements OnInit, OnDestroy {
   private readonly destroyRef = inject(DestroyRef);
@@ -192,6 +193,43 @@ export class UnitImagesReviewComponent implements OnInit, OnDestroy {
     });
   }
 
+  // ── Layout helpers ─────────────────────────────────────────────────────
+
+  /** Clicking the chosen decision again clears it back to pending. */
+  toggleDecision(photo: UnitReviewPhoto, decision: Exclude<UnitPhotoDecision, 'pending'>): void {
+    if (this.isReadOnly || !photo.canReview) return;
+    if (photo.decision === decision) {
+      photo.decision = 'pending';
+      photo.rejectionReason = '';
+      return;
+    }
+    this.setDecision(photo, decision);
+  }
+
+  readonly ringLength = 2 * Math.PI * 24;
+
+  get ringOffset(): number {
+    const total = this.allPhotos.length || 1;
+    return this.ringLength * (1 - (total - this.pendingCount) / total);
+  }
+
+  get ringColor(): string {
+    if (this.hasRejections) return 'var(--d3-red-600)';
+    return this.pendingCount ? 'var(--d3-ink-900)' : 'var(--d3-green-600)';
+  }
+
+  // Full-size preview
+  previewPhoto: UnitReviewPhoto | null = null;
+
+  openPreview(photo: UnitReviewPhoto): void {
+    if (!photo.loadFailed) this.previewPhoto = photo;
+  }
+
+  @HostListener('document:keydown.escape')
+  closePreview(): void {
+    this.previewPhoto = null;
+  }
+
   setDecision(photo: UnitReviewPhoto, decision: Exclude<UnitPhotoDecision, 'pending'>): void {
     photo.decision = decision;
     if (decision === 'approved') {
@@ -283,7 +321,7 @@ export class UnitImagesReviewComponent implements OnInit, OnDestroy {
     const card = document.getElementById(this.photoCardId(photo));
     if (!card) return;
     card.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    const input = card.querySelector<HTMLInputElement>('.rejection-fields input');
+    const input = card.querySelector<HTMLInputElement>('.rejection-input');
     input?.focus({ preventScroll: true });
   }
 

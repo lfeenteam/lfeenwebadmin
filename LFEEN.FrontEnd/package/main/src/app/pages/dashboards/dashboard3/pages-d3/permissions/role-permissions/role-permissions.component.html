@@ -4,6 +4,15 @@
     <div class="d-flex justify-content-center align-items-center" style="min-height:200px">
       <mat-spinner diameter="36"></mat-spinner>
     </div>
+  } @else if (notFound) {
+    <mat-card class="shadow-none perms-card m-b-24">
+      <mat-card-content class="p-0">
+        <app-dashboard-empty variant="error" icon="shield-off"
+          titleKey="d3.permissions.roleNotFound.title" descKey="d3.permissions.roleNotFound.desc"
+          actionKey="d3.permissions.roleNotFound.back" actionIcon="arrow-back-up" (action)="cancel()">
+        </app-dashboard-empty>
+      </mat-card-content>
+    </mat-card>
   } @else {
 
     <!-- Header Card -->
@@ -26,7 +35,7 @@
               <span class="stat-label d-block m-b-8">{{ 'd3.permissions.manager' | translate }}</span>
               <div class="d-flex flex-wrap gap-8">
                 @for (mgr of managers; track mgr.id) {
-                  <div class="manager-chip d-flex align-items-center gap-6">
+                  <div class="manager-chip d-flex align-items-center gap-6" [attr.title]="mgr.fullName">
                     <div class="manager-chip-avatar d-flex align-items-center justify-content-center">
                       {{ mgr.fullName.charAt(0) }}
                     </div>
@@ -105,7 +114,7 @@
       <button mat-stroked-button class="cancel-btn" (click)="cancel()">
         {{ 'd3.permissions.cancelBtn' | translate }}
       </button>
-      @if (canManage()) {
+      @if (canManage() && !loadError) {
         <button mat-flat-button color="dark" class="save-btn" (click)="save()" [disabled]="!isDirty || isSaving || loadError">
           @if (isSaving) {
             <mat-spinner diameter="18" style="display:inline-block;vertical-align:middle;margin-inline-end:6px;"></mat-spinner>

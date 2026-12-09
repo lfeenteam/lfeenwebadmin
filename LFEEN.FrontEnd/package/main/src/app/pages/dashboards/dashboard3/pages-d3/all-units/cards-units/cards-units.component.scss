@@ -44,7 +44,7 @@
 }
 
 .property-review-banner {
-  background: #FFFBEB;
+  background: var(--d3-amber-50);
   border-radius: 30px;
   padding: 20px 32px;
   display: flex;
@@ -53,7 +53,7 @@
   margin-top: 40px;
   margin-bottom: 24px;
   direction: rtl;
-  border: 1px solid #FEF3C7;
+  border: 1px solid var(--d3-amber-100);
 
   .banner-right {
     display: flex;
@@ -69,8 +69,8 @@
   .review-btn {
     all: unset;
     cursor: pointer;
-    background: #B45309;
-    color: #FFFFFF;
+    background: var(--d3-amber-700);
+    color: var(--d3-ink-0);
     padding: 10px 24px;
     border-radius: 14px;
     font-size: 14px;
@@ -81,7 +81,7 @@
     transition: background 0.2s;
 
     &:hover {
-      background: #92400E;
+      background: var(--d3-amber-800);
     }
 
     .btn-icon {
@@ -100,7 +100,7 @@
   align-items: center;
   margin-bottom: 32px;
   padding: 0 4px 16px 4px;
-  border-bottom: 1px solid #F0F0EE;
+  border-bottom: 1px solid var(--d3-ink-100);
 
   &__right {
     display: flex;
@@ -126,13 +126,13 @@
   margin: 0;
   font-size: 16px;
   font-weight: 900;
-  color: #111110;
+  color: var(--d3-ink-900);
 }
 
 .building-meta {
   margin-top: 2px;
   font-size: 12px;
-  color: #9E9E9A;
+  color: var(--d3-ink-500);
   font-weight: 600;
   display: flex;
   align-items: center;
@@ -159,7 +159,7 @@
   min-width: 0;
   font-size: 12px;
   font-weight: 600;
-  color: #6B6B67;
+  color: var(--d3-ink-600);
 
   .account-logo {
     width: 16px;
@@ -205,21 +205,21 @@
   }
 
   &--approved {
-    background: #F0FDF4;
-    color: #16A34A;
-    border-color: #DCFCE7;
+    background: var(--d3-green-50);
+    color: var(--d3-green-700);
+    border-color: var(--d3-green-100);
   }
 
   &--pending {
-    background: #FFFBEB;
-    color: #B45309;
-    border-color: #FEF08A;
+    background: var(--d3-amber-50);
+    color: var(--d3-amber-700);
+    border-color: var(--d3-yellow-200);
   }
 
   &--rejected {
-    background: #FEF2F2;
-    color: #DC2626;
-    border-color: #FECACA;
+    background: var(--d3-red-50);
+    color: var(--d3-red-600);
+    border-color: var(--d3-red-200);
   }
 }
 
@@ -240,8 +240,8 @@
   width: 54px;
   height: 54px;
   border-radius: 20px;
-  background: #F0F0EE;
-  color: #111110;
+  background: var(--d3-ink-100);
+  color: var(--d3-ink-900);
   font-size: 16px;
   font-weight: 800;
   font-family: 'Cairo', sans-serif;
@@ -254,7 +254,7 @@
 
 .building-menu {
   cursor: pointer;
-  color: #9E9E9A;
+  color: var(--d3-ink-500);
   display: flex;
   align-items: center;
   
@@ -271,12 +271,12 @@
   align-items: center;
   gap: 6px;
   padding: 4px 12px;
-background: #F0FDF4;
-  color: #16A34A;
+background: var(--d3-green-50);
+  color: var(--d3-green-600);
   border-radius: 8px;
   font-size: 12px;
   font-weight: 700;
-  border: 1px solid #DCFCE7;
+  border: 1px solid var(--d3-green-100);
 
   .badge-icon {
     width: 16px;
@@ -293,19 +293,19 @@ background: #F0FDF4;
 
 .units-list-table {
   border-radius: 20px;
-  border: 1px solid #FEF08A;
+  border: 1px solid var(--d3-yellow-200);
   overflow: hidden;
-  background: #FFFFFF;
+  background: var(--d3-ink-0);
 
   &--published {
-    border-color: #E8E8E4;
+    border-color: var(--d3-ink-200);
 
     .units-list-table__header {
-      background: #F7F7F5;
-      border-bottom-color: #E8E8E4;
+      background: var(--d3-ink-50);
+      border-bottom-color: var(--d3-ink-200);
 
       .uh-col {
-        color: #6B6B67;
+        color: var(--d3-ink-600);
       }
     }
   }
@@ -316,14 +316,14 @@ background: #F0FDF4;
     gap: 0 16px;
     padding: 0 22px;
     height: 44px;
-    background: #FFFBEB;
-    border-bottom: 1px solid #FEF08A;
+    background: var(--d3-amber-50);
+    border-bottom: 1px solid var(--d3-yellow-200);
     align-items: center;
 
     .uh-col {
       font-size: 11px;
       font-weight: 800;
-      color: #B45309;
+      color: var(--d3-amber-700);
       text-transform: uppercase;
       letter-spacing: 0.03em;
     }
@@ -356,8 +356,8 @@ background: #F0FDF4;
   display: flex;
   align-items: flex-start;
   gap: 16px;
-  background: #FCFCFB;
-  border: 1px solid #FEF08A;
+  background: var(--d3-ink-25);
+  border: 1px solid var(--d3-yellow-200);
   border-radius: 24px;
   padding: 20px 24px;
   margin-top: 32px;
@@ -366,7 +366,7 @@ background: #F0FDF4;
 
   &__icon {
     flex-shrink: 0;
-    color: #B45309;
+    color: var(--d3-amber-700);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -383,14 +383,14 @@ background: #F0FDF4;
     margin: 0 0 6px;
     font-size: 14px;
     font-weight: 900;
-    color: #B45309;
+    color: var(--d3-amber-700);
   }
 
   &__desc {
     font-weight: 600;
     margin: 0;
     font-size: 12px;
-    color: #B45309CC;
+    color: color-mix(in srgb, var(--d3-amber-700) 80%, transparent);
     line-height: 1.7;
   }
 }
@@ -596,5 +596,99 @@ background: #F0FDF4;
 
   .units-grid {
     gap: 12px;
+  }
+}
+
+
+// ── Redesign: each building is one card; unit grid sizes itself to the count ──
+@keyframes bu-rise { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+
+.building-units-group.bu-card {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  margin-bottom: 18px !important;
+  padding: 18px !important;
+  border: 1px solid var(--d3-ink-200) !important;
+  border-radius: 24px !important;
+  background: var(--d3-ink-0);
+  animation: bu-rise 0.6s cubic-bezier(0.22, 1, 0.36, 1) both;
+  transition: border-color 0.3s ease;
+
+  &:hover { border-color: var(--d3-ink-300) !important; }
+
+  &.is-review {
+    border-color: var(--d3-amber-200) !important;
+    background: linear-gradient(180deg, var(--d3-amber-50), var(--d3-ink-0) 140px);
+  }
+
+  // The header and banner sit inside the card now: no frame of their own.
+  .building-header,
+  .property-review-banner {
+    margin: 0 !important;
+    padding: 0 !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+  }
+
+  .building-image { transition: transform 0.6s cubic-bezier(0.22, 1, 0.36, 1); }
+  .building-header:hover .building-image,
+  .property-review-banner:hover .building-image { transform: scale(1.04); }
+
+  .activation-notice { margin: 0 !important; }
+}
+
+.units-grid {
+  display: grid !important;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)) !important;
+  gap: 12px !important;
+
+  &.is-one { grid-template-columns: minmax(0, 1fr) !important; }
+  &.is-two { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+
+  @media (max-width: 900px) {
+    &.is-two { grid-template-columns: minmax(0, 1fr) !important; }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .building-units-group.bu-card { animation: none; }
+}
+
+// Pack the building cards: a one-unit building spans half the row (dense flow fills the gaps).
+@media (min-width: 1100px) {
+  .cards-units {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-auto-flow: row dense;
+    column-gap: 18px;
+    // Cards sharing a row get the same height.
+    align-items: stretch;
+
+    > * { grid-column: 1 / -1; }
+    > .building-units-group.bu-card.is-half { grid-column: auto; }
+  }
+}
+
+// Half-width cards: let the header wrap so the review button drops under the name.
+.building-units-group.bu-card.is-half {
+  .building-header,
+  .property-review-banner { flex-wrap: wrap; gap: 12px; }
+}
+
+// A building waiting for review with a single unit: the unit and the activation notice
+// sit side by side, so the card stays full width without a lone small card.
+@media (min-width: 1100px) {
+  .building-units-group.bu-card.is-solo {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: stretch;
+    column-gap: 16px;
+
+    > * { grid-column: 1 / -1; }
+    > .units-grid { grid-column: 1; }
+    > .activation-notice { grid-column: 2; align-self: stretch; display: flex; align-items: flex-start; }
   }
 }

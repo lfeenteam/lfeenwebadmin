@@ -21,15 +21,15 @@
   width: 72px;
   height: 72px;
   border-radius: 50%;
-  background: #FEF2F2;
-  color: #DC2626;
+  background: var(--d3-red-50);
+  color: var(--d3-red-600);
   margin-bottom: 16px;
 }
 
 .no-access-code {
   font-size: 14px;
   font-weight: 700;
-  color: #9CA3AF;
+  color: var(--d3-gray-400);
   letter-spacing: 2px;
   margin-bottom: 8px;
 }
@@ -37,13 +37,13 @@
 .no-access-title {
   font-size: 22px;
   font-weight: 700;
-  color: #111827;
+  color: var(--d3-gray-900);
   margin: 0 0 12px;
 }
 
 .no-access-subtitle {
   font-size: 14px;
-  color: #6B7280;
+  color: var(--d3-gray-500);
   line-height: 1.7;
   margin: 0 0 24px;
 }
@@ -70,12 +70,12 @@
 }
 
 .btn-outline {
-  background: #fff;
-  color: #111827;
-  border-color: #D1D5DB;
+  background: var(--d3-ink-0);
+  color: var(--d3-gray-900);
+  border-color: var(--d3-gray-300);
 }
 
 .btn-solid {
-  background: #111827;
-  color: #fff;
+  background: var(--d3-gray-900);
+  color: var(--d3-ink-0);
 }

@@ -4,6 +4,7 @@ import { CommonModule } from '@angular/common';
 import { TablerIconsModule } from 'angular-tabler-icons';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { Subscription } from 'rxjs';
+import { AppPluralPipe } from 'src/app/pipes/app-plural.pipe';
 import { DemoAccountsService } from '../../../../services/demo-accounts.service';
 import { DemoAccountKind, InvitationVariable } from '../../../../interfaces/demo-account.model';
 import { InvitationEditorStore } from '../../components/invitation-editor/invitation-editor.store';
@@ -15,7 +16,7 @@ import { InvitationEditorStore } from '../../components/invitation-editor/invita
 @Component({
   selector: 'app-signup-page-preview',
   standalone: true,
-  imports: [CommonModule, TablerIconsModule, TranslateModule],
+  imports: [CommonModule, TablerIconsModule, TranslateModule, AppPluralPipe],
   template: `
     <aside class="da-root spp" [attr.aria-label]="'d3.demoAccounts.signupLinks.preview.title' | translate">
       <div class="spp__head">
@@ -24,16 +25,16 @@ import { InvitationEditorStore } from '../../components/invitation-editor/invita
           <strong>{{ 'd3.demoAccounts.signupLinks.preview.title' | translate }}</strong>
           <span>{{ 'd3.demoAccounts.signupLinks.preview.subtitle' | translate }}</span>
         </div>
-        <span class="spp__live" [class.loading]="store.previewLoading">
-          @if (store.previewLoading) { <span class="da-spin"></span> } @else { <span class="spp__dot"></span> }
-          {{ (store.previewLoading ? 'd3.demoAccounts.invitation.updating' : 'd3.demoAccounts.invitation.live') | translate }}
-        </span>
+        @if (store.previewLoading) {
+          <span class="spp__live loading"><span class="da-spin"></span>{{ 'd3.demoAccounts.invitation.updating' | translate }}</span>
+        }
       </div>
 
-      <!-- A small browser frame around the page -->
+      <!-- The link's page as it opens on a phone: a real device on a soft stage -->
+      <div class="spp__stage">
+      <div class="spp__dev">
       <div class="spp__browser">
         <div class="spp__bar" aria-hidden="true">
-          <span class="spp__dots"><i></i><i></i><i></i></span>
           <span class="spp__url" dir="ltr"><i-tabler name="lock" class="icon-12"></i-tabler> lfeen.com/demo/…</span>
         </div>
 
@@ -44,7 +45,7 @@ import { InvitationEditorStore } from '../../components/invitation-editor/invita
                 <strong>{{ 'd3.demoAccounts.signupLinks.preview.ready' | translate }}</strong>
                 <span class="spp__name" dir="auto">{{ accountName }}</span>
               </div>
-              <span class="spp__days">{{ 'd3.demoAccounts.signupLinks.preview.daysLeft' | translate: { days: days || 0 } }}</span>
+              <span class="spp__days">{{ 'd3.demoAccounts.signupLinks.preview.daysLeft' | appPlural: days || 0 }}</span>
             </div>
 
             @if (rows.length) {
@@ -97,6 +98,10 @@ import { InvitationEditorStore } from '../../components/invitation-editor/invita
             }
           </div>
         </div>
+      </div>
+
+      </div>
+      <p class="spp__scroll"><i-tabler name="mouse" class="icon-14"></i-tabler>{{ 'd3.demoAccounts.invitation.scrollHint' | translate }}</p>
       </div>
 
       @if (store.preview?.isValid === false && !store.previewLoading) {
@@ -211,6 +216,43 @@ import { InvitationEditorStore } from '../../components/invitation-editor/invita
     .spp__hint { margin: 0; display: flex; align-items: flex-start; gap: 6px; font-size: 11.5px; font-weight: 500; color: #9E9E9A; line-height: 1.6;
       i-tabler { flex-shrink: 0; margin-top: 2px; }
     }
+  `, `
+    /* Phone redesign: no card around the preview, the page inside a realistic phone on a soft stage. */
+    .spp { padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
+    .spp__head-icon { background: var(--d3-ink-100); }
+    .spp__stage {
+      display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 22px 0 16px;
+      border: 1px solid var(--d3-ink-200); border-radius: 24px;
+      background: radial-gradient(80% 50% at 50% 38%, var(--d3-ink-0), transparent 75%), linear-gradient(180deg, var(--d3-ink-100), var(--d3-ink-50));
+    }
+    .spp__dev {
+      position: relative; padding: 0 14px;
+      &::before, &::after { content: ''; position: absolute; width: 3px; border-radius: 2px; background: #2b2a27; }
+      &::before { top: 130px; inset-inline-end: 0; height: 56px; }
+      &::after { top: 108px; inset-inline-start: 0; height: 30px; box-shadow: 0 44px 0 #2b2a27; }
+    }
+    .spp__browser {
+      --h: clamp(460px, calc(100vh - 300px), 600px);
+      position: relative; display: flex; flex-direction: column;
+      width: calc(var(--h) * 0.49); height: var(--h); margin: 12px 0; padding-top: 30px;
+      border: 0; border-radius: 38px; overflow: hidden; background: #f5f5f4; isolation: isolate;
+      box-shadow: 0 0 0 9px #1c1b19, 0 0 0 10.5px #6b6963, 0 0 0 12px #2a2927, 0 34px 50px -18px rgba(0, 0, 0, 0.5), 0 14px 20px -12px rgba(0, 0, 0, 0.3);
+      &::before { content: ''; position: absolute; top: 8px; left: 50%; z-index: 3; width: 34%; height: 21px; border-radius: 999px; background: #000; transform: translateX(-50%); }
+      &::after { content: '9:41'; position: absolute; top: 10px; left: 24px; z-index: 3; font: 700 11px -apple-system, 'Segoe UI', sans-serif; color: #111; direction: ltr; }
+    }
+    .spp__bar { flex: none; justify-content: center; padding: 4px 10px 8px; background: transparent; border: 0; }
+    .spp__url { justify-content: center; width: 100%; height: 30px; border-radius: 9px; background: #e9e8e5; color: #555; font-size: 10.5px; }
+    .spp__page {
+      flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 4px 12px 22px; gap: 10px;
+      scrollbar-width: thin; scrollbar-color: rgba(0, 0, 0, 0.28) transparent;
+      -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 30px), transparent);
+      mask-image: linear-gradient(to bottom, #000 calc(100% - 30px), transparent);
+      &::-webkit-scrollbar { width: 4px; }
+      &::-webkit-scrollbar-thumb { border-radius: 4px; background: rgba(0, 0, 0, 0.28); }
+    }
+    .spp__card { border-radius: 16px; }
+    .spp__scroll { display: inline-flex; align-items: center; gap: 5px; margin: -4px 0 0; font-size: 11.5px; font-weight: 600; color: var(--d3-ink-500); }
+    @media (max-width: 576px) { .spp__browser { --h: 520px; } }
   `]
 })
 export class SignupPagePreviewComponent implements DoCheck {

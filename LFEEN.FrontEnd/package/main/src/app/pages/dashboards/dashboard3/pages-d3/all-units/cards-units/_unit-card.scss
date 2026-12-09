@@ -1,0 +1,241 @@
+// Shared grid card for a unit (published card + review card).
+// Uses the d3 palette tokens so it follows light/dark mode.
+// Calm hover: a small lift and a darker border.
+
+$ease: cubic-bezier(0.22, 1, 0.36, 1);
+
+@keyframes uc-rise { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+
+.uc {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  height: 100%;
+  box-sizing: border-box;
+  padding: 16px;
+  border: 1px solid var(--d3-ink-200);
+  border-radius: 18px;
+  background: var(--d3-ink-0);
+  font-family: 'Cairo', sans-serif;
+  animation: uc-rise 0.5s $ease both;
+  transition: transform 0.35s $ease, border-color 0.35s ease, box-shadow 0.35s ease;
+
+  &:hover {
+    transform: translateY(-3px);
+    border-color: var(--d3-ink-300);
+    box-shadow: 0 18px 32px -22px rgba(17, 17, 16, 0.3);
+  }
+
+  &.is-clickable { cursor: pointer; }
+  &.is-locked { background: var(--d3-ink-50); }
+  &:focus-visible { outline: 2px solid var(--d3-ink-900); outline-offset: 2px; }
+
+  h3, p, b, small, span, button { font-family: 'Cairo', sans-serif; }
+}
+
+.uc-top {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.uc-no {
+  min-width: 48px;
+  height: 48px;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  box-sizing: border-box;
+  padding: 0 8px;
+  border-radius: 14px;
+  background: var(--d3-ink-900);
+  color: var(--d3-ink-0);
+  font-size: 15px;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+}
+
+.uc-title {
+  flex: 1;
+  min-width: 0;
+
+  h3 {
+    margin: 0;
+    overflow: hidden;
+    color: var(--d3-ink-900);
+    font-size: 16px;
+    font-weight: 900;
+    line-height: 1.45;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  small { color: var(--d3-ink-500); font-size: 12px; }
+}
+
+.uc-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  padding: 3px 10px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 800;
+  white-space: nowrap;
+
+  &::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+
+  &.is-ok   { color: var(--d3-green-600); background: var(--d3-green-50); border-color: var(--d3-green-200); }
+  &.is-warn { color: var(--d3-amber-700); background: var(--d3-amber-50); border-color: var(--d3-amber-200); }
+  &.is-bad  { color: var(--d3-red-600);   background: var(--d3-red-50);   border-color: var(--d3-red-200); }
+  &.is-mute { color: var(--d3-ink-600);   background: var(--d3-ink-100);  border-color: var(--d3-ink-200); }
+}
+
+// Floor · capacity · type, with hairlines between
+.uc-facts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  overflow: hidden;
+  border: 1px solid var(--d3-ink-200);
+  border-radius: 12px;
+
+  > span {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    min-width: 0;
+    padding: 9px 6px;
+    background: var(--d3-ink-50);
+    color: var(--d3-ink-900);
+    font-size: 12px;
+    font-weight: 800;
+    text-align: center;
+    transition: background-color 0.3s ease;
+
+    & + span { box-shadow: inset -1px 0 0 var(--d3-ink-200); }
+  }
+}
+
+:host-context([dir='ltr']) .uc-facts > span + span { box-shadow: inset 1px 0 0 var(--d3-ink-200); }
+.uc:hover .uc-facts > span { background: var(--d3-ink-0); }
+
+.uc-fact__text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.uc-desc {
+  display: -webkit-box;
+  margin: 0;
+  overflow: hidden;
+  color: var(--d3-ink-600);
+  font-size: 13px;
+  line-height: 1.8;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.uc-extra {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--d3-ink-50);
+  font-size: 12px;
+
+  span { color: var(--d3-ink-500); font-weight: 700; }
+  b { color: var(--d3-ink-900); font-weight: 800; }
+  b.is-free { color: var(--d3-green-600); }
+}
+
+.uc-foot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: auto;
+}
+
+.uc-view {
+  flex: 1;
+  height: 40px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--d3-ink-900);
+  color: var(--d3-ink-0);
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: opacity 0.25s ease;
+
+  &:hover { opacity: 0.88; }
+  &:focus-visible { outline: 2px solid var(--d3-ink-900); outline-offset: 2px; }
+
+  i-tabler { transition: transform 0.3s $ease; }
+  &:hover i-tabler { transform: translateX(var(--uc-nudge, -3px)); }
+}
+
+:host-context([dir='ltr']) .uc-view { --uc-nudge: 3px; }
+
+.uc-locked {
+  flex: 1;
+  height: 40px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border-radius: 12px;
+  background: var(--d3-ink-100);
+  color: var(--d3-ink-500);
+  font-size: 12px;
+  font-weight: 800;
+}
+
+// A lone unit in its building: one wide card (identity | facts | description | actions)
+.uc.is-wide {
+  display: grid;
+  grid-template-columns: minmax(180px, 1fr) minmax(220px, 1.1fr) minmax(0, 1.6fr) 170px;
+  align-items: center;
+  gap: 18px;
+  padding: 18px 20px;
+
+  .uc-desc { -webkit-line-clamp: 3; }
+  .uc-extra { grid-column: 1 / -1; }
+
+  .uc-foot {
+    flex-direction: column;
+    align-items: stretch;
+    margin: 0;
+  }
+
+  .uc-view, .uc-locked { flex: none; width: 100%; }
+}
+
+@media (max-width: 900px) {
+  .uc.is-wide {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+
+    .uc-foot { flex-direction: row; }
+    .uc-view, .uc-locked { flex: 1; width: auto; }
+  }
+}
+
+// Sized icons: centre them (icon-N classes force a taller line-height).
+i-tabler[class*='icon-'] {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1 !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .uc { animation: none; transition: none; }
+  .uc-view i-tabler, .uc-facts > span { transition: none; }
+}

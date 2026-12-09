@@ -1,278 +1,279 @@
 <div class="unit-pricing-review" [dir]="currentDir">
+  <app-unit-review-stepper current="pricing"></app-unit-review-stepper>
 
   @if (loadState !== 'loaded') {
     <app-unit-load-state [state]="loadState" (retry)="retryLoad()"></app-unit-load-state>
   } @else {
+  <div class="uss-cols">
+  <div class="uss-main">
 
-  <!-- Header -->
-  <div class="pricing-header">
-    <div class="price-badge">
-      <div class="price-stat">
-        <i-tabler name="tag" class="badge-icon"></i-tabler>
-        <div class="badge-text">
-          <span class="price-label">{{ 'd3.unitReview.pricingView.basePrice' | translate }}</span>
-          <span class="price-value">
-            {{ basePrice ?? '-' }}
-            <img [src]="currencyIconSrc" alt="ريال" class="riyal-icon" [class.is-text-currency]="currentLang === 'en'">
-          </span>
-        </div>
-      </div>
-      <span class="badge-divider"></span>
-      <div class="price-stat">
-          <i-tabler name="shield-check" class="badge-icon badge-icon--safety"></i-tabler>
-        <div class="badge-text">
-          <span class="price-label">{{ 'd3.unitReview.pricingView.safetyFloor' | translate }}</span>
-          <span class="price-value price-value--safety">
-            {{ safetyFloorPrice ?? '-' }}
-            <img [src]="currencyIconSrc" alt="ريال" class="riyal-icon riyal-icon--safety" [class.is-text-currency]="currentLang === 'en'">
-          </span>
-        </div>
-      
-      </div>
+  <!-- ===== Price tiles ===== -->
+  <section class="up-tiles">
+    <div class="up-tile is-ink" style="--d: 0">
+      <small><i-tabler name="tag" class="icon-14"></i-tabler>{{ 'd3.unitReview.pricingView.basePrice' | translate }}</small>
+      <b>{{ basePrice | appAmount }}<img [src]="currencyIconSrc" alt="" class="up-sar up-sar--inv" [class.is-text-currency]="currentLang === 'en'"></b>
+      <em>{{ 'd3.unitReview.pricingLayout.perNight' | translate }}</em>
     </div>
-    <div class="header-text">
-      <h2>{{ 'd3.unitReview.pricingView.title' | translate }}</h2>
-      <p>{{ 'd3.unitReview.pricingView.subtitle' | translate }}</p>
+    <div class="up-tile" style="--d: 1">
+      <small><i-tabler name="shield-check" class="icon-14"></i-tabler>{{ 'd3.unitReview.pricingView.safetyFloor' | translate }}</small>
+      <b>{{ safetyFloorPrice | appAmount }}<img [src]="currencyIconSrc" alt="" class="up-sar" [class.is-text-currency]="currentLang === 'en'"></b>
+      <em>{{ 'd3.unitReview.pricingLayout.floorHint' | translate }}</em>
     </div>
-  </div>
-
-  <!-- Occupancy prices -->
-  @if (occupancyPrices.length > 0) {
-  <section class="occupancy-section">
-    <h3 class="section-title">{{ 'd3.unitReview.pricingView.occupancy.title' | translate }}</h3>
-    <div class="occupancy-table-wrap">
-      <table class="occupancy-table">
-        <thead>
-          <tr>
-            <th>{{ 'd3.unitReview.pricingView.occupancy.type' | translate }}</th>
-            <th>{{ 'd3.unitReview.pricingView.occupancy.adults' | translate }}</th>
-            <th>{{ 'd3.unitReview.pricingView.occupancy.children' | translate }}</th>
-            <th>{{ 'd3.unitReview.pricingView.occupancy.maxChildAge' | translate }}</th>
-            <th>{{ 'd3.unitReview.pricingView.occupancy.basePrice' | translate }}</th>
-            <th>{{ 'd3.unitReview.pricingView.occupancy.minimumPrice' | translate }}</th>
-            <th>{{ 'd3.unitReview.pricingView.occupancy.status' | translate }}</th>
-          </tr>
-        </thead>
-        <tbody>
-          @for (row of occupancyPrices; track $index) {
-            <tr [class.is-default]="row.isDefault" [class.is-inactive]="!row.isActive" [class.is-suspicious]="row.suspicious">
-              <td class="occupancy-type-cell">
-                @if (row.isDefault) {
-                  <span class="occupancy-badge occupancy-badge--default">
-                    <i-tabler name="star"></i-tabler>
-                    {{ 'd3.unitReview.pricingView.occupancy.defaultBadge' | translate }}
-                  </span>
-                } @else {
-                  <span class="occupancy-type-label">{{ 'd3.unitReview.pricingView.occupancy.customPrice' | translate }}</span>
-                }
-              </td>
-              <td><span class="occupancy-count">{{ row.adultCount }}</span></td>
-              <td><span class="occupancy-count">{{ row.childrenCount }}</span></td>
-              <td>
-                <span class="occupancy-count">
-                  @if (row.childrenCount > 0 && row.maxChildAge != null) {
-                    {{ 'd3.unitReview.pricingView.occupancy.ageYears' | translate: { age: row.maxChildAge } }}
-                  } @else if (row.childrenCount > 0) {
-                    {{ 'd3.unitReview.pricingView.occupancy.ageNotSet' | translate }}
-                  } @else {
-                    -
-                  }
-                </span>
-              </td>
-              <td>
-                <span class="occupancy-price">
-                  {{ row.basePricePerNight }}
-                  <img [src]="currencyIconSrc" alt="ريال" class="field-riyal" [class.is-text-currency]="currentLang === 'en'">
-                  @if (row.suspicious) {
-                    <i-tabler name="alert-triangle" class="occupancy-warning"
-                      [matTooltip]="'d3.unitReview.pricingView.occupancy.suspiciousHint' | translate"></i-tabler>
-                  }
-                </span>
-              </td>
-              <td>
-                <span class="occupancy-price">
-                  {{ row.minimumPricePerNight }}
-                  <img [src]="currencyIconSrc" alt="ريال" class="field-riyal" [class.is-text-currency]="currentLang === 'en'">
-                </span>
-              </td>
-              <td>
-                <span class="occupancy-badge" [class.occupancy-badge--active]="row.isActive" [class.occupancy-badge--inactive]="!row.isActive">
-                  {{ (row.isActive ? 'd3.unitReview.pricingView.occupancy.active' : 'd3.unitReview.pricingView.occupancy.inactive') | translate }}
-                </span>
-              </td>
-            </tr>
-          }
-        </tbody>
-      </table>
-    </div>
-  </section>
-  }
-
-  <!-- Pricing Policies -->
-  <section class="policies-section">
-    @for (policy of pricingPolicies; track policy.titleKey) {
-      @if (policy.visible) {
-      <article class="policy-card" [class.is-disabled]="!policy.enabled">
-        <div class="policy-card-head">
-          <i-tabler [name]="policy.icon" class="policy-head-icon"></i-tabler>
-          <div class="policy-head-text">
-            <strong>{{ policy.titleKey | translate }}</strong>
-            <span>{{ policy.subtitleKey | translate }}</span>
-          </div>
-          <span class="policy-switch" [class.is-on]="policy.enabled" aria-hidden="true"></span>
-        </div>
-
-        <div class="policy-rows">
-          @for (row of policy.rows; track row.labelKey) {
-            <div class="policy-row">
-              <span class="policy-row-label">{{ row.labelKey | translate }}</span>
-              <div class="policy-row-controls">
-                <span class="policy-field policy-field--pct">{{ row.value }}<small>%</small></span>
-                <span class="policy-switch policy-switch--sm" [class.is-on]="row.enabled" aria-hidden="true"></span>
-              </div>
-            </div>
-          }
-        </div>
-      </article>
+    <button type="button" class="up-tile is-link" style="--d: 2" (click)="jumpToPeak()" [disabled]="!pricedDays.length">
+      <small><i-tabler name="trending-up" class="icon-14 up-amber"></i-tabler>{{ 'd3.unitReview.pricingLayout.highest' | translate }}</small>
+      @if (pricedDays.length) {
+        <b>{{ monthMax | appAmount }}<img [src]="currencyIconSrc" alt="" class="up-sar" [class.is-text-currency]="currentLang === 'en'"></b>
+        <em class="up-link">
+          {{ peakDays.length ? ('d3.unitReview.pricingLayout.peakNights' | translate: { count: peakDays.length }) : ('d3.unitReview.pricingLayout.allBase' | translate) }}
+        </em>
+      } @else {
+        <b>—</b>
       }
-    }
-
-    <!-- Platform customization -->
-    @if (showChannelPricing) {
-    <article class="policy-card" [class.is-disabled]="!platformPolicy.enabled">
-      <div class="policy-card-head">
-        <i-tabler name="layout-grid" class="policy-head-icon"></i-tabler>
-        <div class="policy-head-text">
-          <strong>{{ 'd3.unitReview.pricingView.policies.platform.title' | translate }}</strong>
-          <span>{{ 'd3.unitReview.pricingView.policies.platform.subtitle' | translate }}</span>
-        </div>
-        <span class="policy-switch" [class.is-on]="platformPolicy.enabled" aria-hidden="true"></span>
-      </div>
-
-      <div class="policy-rows">
-        @for (row of platformPolicy.rows; track row.labelKey) {
-          <div class="policy-row policy-row--platform">
-            <span class="policy-row-label">{{ row.labelKey | translate }}</span>
-            <span class="policy-switch policy-switch--sm" [class.is-on]="row.enabled" aria-hidden="true"></span>
-            <div class="policy-field-group">
-                 <span class="policy-field policy-field--pct">
-                <small class="field-prefix">{{ 'd3.unitReview.pricingView.policies.platform.discountLabel' | translate }}</small>
-                {{ row.discount }}<small>%</small>
-              </span>
-              <span class="policy-field policy-field--price">
-                {{ row.price }}
-                <img [src]="currencyIconSrc" alt="ريال" class="field-riyal" [class.is-text-currency]="currentLang === 'en'">
-              </span>
-          
-            </div>
-          </div>
-        }
-      </div>
-    </article>
-    }
+    </button>
+    <div class="up-tile" style="--d: 3">
+      <small><i-tabler name="calendar-check" class="icon-14"></i-tabler>{{ 'd3.unitReview.pricingLayout.available' | translate }}</small>
+      <b>{{ 'd3.unitReview.pricingLayout.ofDays' | translate: { count: availableCount, total: monthDays.length } }}</b>
+      @if (pricedDays.length) {
+        <em>{{ 'd3.unitReview.pricingLayout.average' | translate }} {{ monthAvg | appAmount }}<img [src]="currencyIconSrc" alt="" class="up-sar up-sar--sm" [class.is-text-currency]="currentLang === 'en'"></em>
+      }
+    </div>
   </section>
 
-  <!-- Seasonal Periods -->
-  <section class="seasons-section">
-    <h3 class="section-title">{{ 'd3.unitReview.pricingView.seasonalTitle' | translate }}</h3>
-    @if (seasonalPeriods.length > 0) {
-      <div class="seasons-grid">
-        @for (period of seasonalPeriods; track period.label) {
-          <article class="season-card">
-            <div class="season-card-top">
-              <i-tabler name="sun" class="sun-icon"></i-tabler>
-              <span class="period-badge">{{ period.label }}</span>
-            </div>
-            <strong class="season-name">{{ period.name }}</strong>
-            <span class="season-dates">{{ period.dates }}</span>
-          </article>
-        }
+  <!-- ===== Calendar: price tiers + week lanes ===== -->
+  <section class="up-card" style="--d: 1">
+    <div class="up-head">
+      <span class="up-head__ic"><i-tabler name="calendar" class="icon-18"></i-tabler></span>
+      <div class="up-head__text">
+        <h3>{{ 'd3.unitReview.pricingView.calendarTitle' | translate }}</h3>
+        <small>{{ 'd3.unitReview.pricingView.calendarSubtitle' | translate }}</small>
+      </div>
+      <div class="up-month">
+        <button type="button" [attr.aria-label]="'common.calendar.previousMonth' | translate" (click)="prevMonth()">
+          <i-tabler [name]="currentDir === 'rtl' ? 'chevron-right' : 'chevron-left'" class="icon-16"></i-tabler>
+        </button>
+        <b>{{ currentMonthLabel }}</b>
+        <button type="button" [attr.aria-label]="'common.calendar.nextMonth' | translate" (click)="nextMonth()">
+          <i-tabler [name]="currentDir === 'rtl' ? 'chevron-left' : 'chevron-right'" class="icon-16"></i-tabler>
+        </button>
+      </div>
+    </div>
+
+    @if (calendarState === 'error') {
+      <div class="up-cal-error" role="alert">
+        <i-tabler name="calendar-off" class="icon-24"></i-tabler>
+        <p>{{ 'd3.unitReview.pricingView.calendarError' | translate }}</p>
+        <button type="button" (click)="retryCalendar()"><i-tabler name="refresh" class="icon-16"></i-tabler>{{ 'd3.unitReview.pricingView.calendarRetry' | translate }}</button>
       </div>
     } @else {
-      <app-review-empty-state
-        icon="calendar-off"
-        titleKey="d3.unitReview.pricingView.emptySeasonalTitle"
-        descKey="d3.unitReview.pricingView.emptySeasonalDescription">
-      </app-review-empty-state>
+      @if (tiers.length) {
+        <div class="up-tiers" role="group" [attr.aria-label]="'d3.unitReview.pricingLayout.filterByPrice' | translate">
+          @for (t of tiers; track t.key) {
+            <button type="button" class="up-tier" [attr.aria-pressed]="selectedTier === t.key" (click)="toggleTier(t.key)">
+              <i [ngClass]="'is-' + t.kind"></i>
+              @if (t.price !== null) {
+                {{ t.price | appAmount }}<img [src]="currencyIconSrc" alt="" class="up-sar up-sar--sm" [class.is-text-currency]="currentLang === 'en'">
+              } @else {
+                {{ 'd3.unitReview.pricingView.legend.unavailable' | translate }}
+              }
+              <small>{{ 'd3.unitReview.pricingLayout.nights' | translate: { count: t.count } }}</small>
+            </button>
+          }
+        </div>
+      }
+
+      <div class="up-lanes" [class.is-loading]="calendarState === 'loading'" [attr.aria-busy]="calendarState === 'loading'">
+        @for (week of weeks; track $index; let wi = $index) {
+          <div class="up-lane" [style.--w]="wi">
+            <div class="up-lane__label">
+              <b>{{ 'd3.unitReview.pricingLayout.week' | translate: { n: wi + 1 } }}</b>
+              <small>{{ weekRange(week) }}</small>
+            </div>
+            <div class="up-caps">
+              @for (cell of week; track $index; let di = $index) {
+                @if (cell.day) {
+                  <button type="button" class="up-cap"
+                    [class.is-off]="cell.available === false"
+                    [class.is-diff]="cell.available !== false && dayPct(cell) !== 0"
+                    [class.is-peak]="isPeak(cell)"
+                    [class.is-today]="cell.isToday"
+                    [class.is-sel]="cell.day === selectedDay"
+                    [class.is-dim]="isDimmed(cell)"
+                    (click)="selectedDay = cell.day">
+                    @if (cell.available !== false && dayPct(cell) !== 0) {
+                      <span class="up-cap__delta">{{ dayPct(cell) > 0 ? '+' : '' }}{{ dayPct(cell) }}%</span>
+                    }
+                    <span class="up-cap__dw">{{ dayHeaders[di] | translate }}</span>
+                    <span class="up-cap__dn">{{ cell.day }}</span>
+                    <span class="up-cap__pr">
+                      @if (cell.available === false) {
+                        {{ 'd3.unitReview.pricingView.legend.unavailable' | translate }}
+                      } @else if (cell.price != null) {
+                        {{ cell.price | appAmount }}<img [src]="currencyIconSrc" alt="" class="up-sar up-sar--sm" [class.is-text-currency]="currentLang === 'en'">
+                      } @else {
+                        —
+                      }
+                    </span>
+                  </button>
+                } @else {
+                  <span class="up-cap is-ghost"></span>
+                }
+              }
+            </div>
+          </div>
+        }
+      </div>
+
+      @if (selectedCell; as c) {
+        <div class="up-night">
+          <span class="up-night__ic"><i-tabler name="calendar-event" class="icon-18"></i-tabler></span>
+          <div class="up-night__text">
+            <b>{{ selectedDateLabel }}</b>
+            <small>
+              @if (c.available === false) {
+                {{ 'd3.unitReview.pricingLayout.nightOff' | translate }}
+              } @else if (dayPct(c) > 0) {
+                {{ 'd3.unitReview.pricingLayout.nightAbove' | translate: { pct: dayPct(c) } }}@if (c.isWeekend) { · {{ 'd3.unitReview.pricingLayout.weekend' | translate }} }
+              } @else if (dayPct(c) < 0) {
+                {{ 'd3.unitReview.pricingLayout.nightBelow' | translate: { pct: -dayPct(c) } }}
+              } @else {
+                {{ 'd3.unitReview.pricingLayout.nightBase' | translate }}
+              }
+            </small>
+          </div>
+          <span class="up-night__val">
+            @if (c.available !== false && c.price != null) {
+              {{ c.price | appAmount }}<img [src]="currencyIconSrc" alt="" class="up-sar" [class.is-text-currency]="currentLang === 'en'">
+            } @else { — }
+          </span>
+        </div>
+      }
+
+      <div class="up-legend">
+        <span><i></i>{{ 'd3.unitReview.pricingLayout.legendBase' | translate }}</span>
+        <span><i class="is-diff"></i>{{ 'd3.unitReview.pricingLayout.legendDiff' | translate }}</span>
+        <span><i class="is-peak"></i>{{ 'd3.unitReview.pricingLayout.highest' | translate }}</span>
+        <span><i class="is-off"></i>{{ 'd3.unitReview.pricingView.legend.unavailable' | translate }}</span>
+      </div>
     }
   </section>
 
-  <!-- Calendar -->
-  <section class="calendar-section">
-
-    <!-- Row above the box: title (right) + navigation (left) -->
-    <div class="calendar-header-row">
-    
-      <div class="calendar-title-block">
-        <h3>{{ 'd3.unitReview.pricingView.calendarTitle' | translate }}</h3>
-        <p>{{ 'd3.unitReview.pricingView.calendarSubtitle' | translate }}</p>
-      </div>
-        <div class="month-nav">
-        <button class="nav-btn" type="button" (click)="prevMonth()">
-          <i-tabler [name]="currentDir === 'rtl' ? 'chevron-right' : 'chevron-left'"></i-tabler>
-        </button>
-        <span class="month-label">{{ currentMonthLabel }}</span>
-        <button class="nav-btn" type="button" (click)="nextMonth()">
-          <i-tabler [name]="currentDir === 'rtl' ? 'chevron-left' : 'chevron-right'"></i-tabler>
-        </button>
-      </div>
-    </div>
-
-    <!-- White box: day headers + grid -->
-    <div class="calendar-box">
-      @if (calendarState === 'error') {
-        <div class="calendar-error" role="alert">
-          <i-tabler name="calendar-off" class="calendar-error-icon"></i-tabler>
-          <p class="calendar-error-text">{{ 'd3.unitReview.pricingView.calendarError' | translate }}</p>
-          <button type="button" class="calendar-retry-btn" (click)="retryCalendar()">
-            <i-tabler name="refresh"></i-tabler>
-            {{ 'd3.unitReview.pricingView.calendarRetry' | translate }}
-          </button>
+  <div class="up-two">
+    <!-- ===== Guest prices ===== -->
+    @if (occupancyPrices.length > 0) {
+      <section class="up-card" style="--d: 2">
+        <div class="up-head">
+          <span class="up-head__ic"><i-tabler name="users" class="icon-18"></i-tabler></span>
+          <div class="up-head__text"><h3>{{ 'd3.unitReview.pricingView.occupancy.title' | translate }}</h3></div>
         </div>
-      } @else {
-      <div class="calendar-grid" [class.calendar-grid--loading]="calendarState === 'loading'" [attr.aria-busy]="calendarState === 'loading'">
-        <div class="day-header-row">
-          @for (dayKey of dayHeaders; track dayKey; let i = $index) {
-            <div class="day-header" [class.day-header--weekend]="i >= 5">{{ dayKey | translate }}</div>
+        <div class="up-guests">
+          @for (row of occupancyPrices; track $index) {
+            <div class="up-guest" [class.is-inactive]="!row.isActive">
+              <span class="up-guest__ic" [class.is-ink]="row.isDefault">
+                <i-tabler [name]="row.isDefault ? 'star' : 'users'" class="icon-16"></i-tabler>
+              </span>
+              <div class="up-guest__text">
+                <b>{{ (row.isDefault ? 'd3.unitReview.pricingView.occupancy.defaultBadge' : 'd3.unitReview.pricingView.occupancy.customPrice') | translate }}</b>
+                <small>
+                  {{ 'd3.unitReview.pricingView.occupancy.adults' | translate }} {{ row.adultCount }}
+                  · {{ 'd3.unitReview.pricingView.occupancy.children' | translate }} {{ row.childrenCount }}
+                  @if (row.childrenCount > 0) {
+                    · {{ (row.maxChildAge != null ? ('d3.unitReview.pricingView.occupancy.ageYears' | translate: { age: row.maxChildAge }) : ('d3.unitReview.pricingView.occupancy.ageNotSet' | translate)) }}
+                  }
+                </small>
+              </div>
+              <div class="up-guest__price">
+                <b>
+                  {{ row.basePricePerNight | appAmount }}<img [src]="currencyIconSrc" alt="" class="up-sar" [class.is-text-currency]="currentLang === 'en'">
+                  @if (row.suspicious) {
+                    <i-tabler name="alert-triangle" class="icon-14 up-amber" [matTooltip]="'d3.unitReview.pricingView.occupancy.suspiciousHint' | translate"></i-tabler>
+                  }
+                </b>
+                <small>{{ 'd3.unitReview.pricingView.occupancy.minimumPrice' | translate }} {{ row.minimumPricePerNight | appAmount }}<img [src]="currencyIconSrc" alt="" class="up-sar up-sar--sm" [class.is-text-currency]="currentLang === 'en'"></small>
+              </div>
+              <span class="up-pill" [ngClass]="row.isActive ? 'is-ok' : 'is-mute'">
+                {{ (row.isActive ? 'd3.unitReview.pricingView.occupancy.active' : 'd3.unitReview.pricingView.occupancy.inactive') | translate }}
+              </span>
+            </div>
           }
         </div>
+      </section>
+    }
 
-        @for (week of calendarWeeks; track $index) {
-          <div class="week-row">
-            @for (cell of week; track $index) {
-              <div
-                class="day-cell"
-                [class.day-cell--empty]="!cell.day"
-                [class.day-cell--available]="cell.day && cell.available === true"
-                [class.day-cell--unavailable]="cell.day && cell.available === false"
-                [class.day-cell--weekend]="cell.isWeekend"
-                [class.day-cell--today]="cell.isToday">
-                @if (cell.day) {
-                  <span class="day-number">{{ cell.day }}</span>
-                  @if (cell.price) {
-                    <span class="day-price">
-                      <span class="day-price-value">{{ cell.price }}</span>
-                      <img [src]="currencyIconSrc" alt="ريال" class="price-riyal" [class.is-text-currency]="currentLang === 'en'">
-                    </span>
-                  }
-                }
+    <!-- ===== Policies + seasons ===== -->
+    <section class="up-card" style="--d: 3">
+      <div class="up-head">
+        <span class="up-head__ic"><i-tabler name="percentage" class="icon-18"></i-tabler></span>
+        <div class="up-head__text"><h3>{{ 'd3.unitReview.pricingLayout.policiesTitle' | translate }}</h3></div>
+      </div>
+      <div class="up-policies">
+        @for (policy of pricingPolicies; track policy.titleKey) {
+          @if (policy.visible) {
+            <div class="up-policy" [class.is-off]="!policy.enabled">
+              <div class="up-policy__head">
+                <i-tabler [name]="policy.icon" class="icon-16"></i-tabler>
+                <div class="up-policy__text"><b>{{ policy.titleKey | translate }}</b><small>{{ policy.subtitleKey | translate }}</small></div>
+                <span class="up-pill" [ngClass]="policy.enabled ? 'is-ok' : 'is-mute'">{{ (policy.enabled ? 'd3.unitReview.pricingLayout.on' : 'd3.unitReview.pricingLayout.off') | translate }}</span>
+              </div>
+              @for (row of policy.rows; track row.labelKey) {
+                <div class="up-policy__row">
+                  <span>{{ row.labelKey | translate }}</span>
+                  <b><i [class.is-on]="row.enabled"></i>{{ row.value }}%</b>
+                </div>
+              }
+            </div>
+          }
+        }
+        @if (showChannelPricing) {
+          <div class="up-policy" [class.is-off]="!platformPolicy.enabled">
+            <div class="up-policy__head">
+              <i-tabler name="layout-grid" class="icon-16"></i-tabler>
+              <div class="up-policy__text"><b>{{ 'd3.unitReview.pricingView.policies.platform.title' | translate }}</b><small>{{ 'd3.unitReview.pricingView.policies.platform.subtitle' | translate }}</small></div>
+              <span class="up-pill" [ngClass]="platformPolicy.enabled ? 'is-ok' : 'is-mute'">{{ (platformPolicy.enabled ? 'd3.unitReview.pricingLayout.on' : 'd3.unitReview.pricingLayout.off') | translate }}</span>
+            </div>
+            @for (row of platformPolicy.rows; track row.labelKey) {
+              <div class="up-policy__row">
+                <span>{{ row.labelKey | translate }}</span>
+                <b><i [class.is-on]="row.enabled"></i>{{ row.discount }}% · {{ row.price | appAmount }}<img [src]="currencyIconSrc" alt="" class="up-sar up-sar--sm" [class.is-text-currency]="currentLang === 'en'"></b>
               </div>
             }
           </div>
         }
+
+        <small class="up-sub">{{ 'd3.unitReview.pricingView.seasonalTitle' | translate }}</small>
+        @if (seasonalPeriods.length > 0) {
+          @for (period of seasonalPeriods; track period.label) {
+            <div class="up-season">
+              <span class="up-season__ic"><i-tabler name="sun" class="icon-16"></i-tabler></span>
+              <div><b>{{ period.name }}</b><small>{{ period.label }} · {{ period.dates }}</small></div>
+            </div>
+          }
+        } @else {
+          <div class="up-empty"><i-tabler name="calendar-off" class="icon-16"></i-tabler>{{ 'd3.unitReview.pricingView.emptySeasonalTitle' | translate }}</div>
+        }
       </div>
-      }
+    </section>
+  </div>
 
-      <div class="calendar-legend">
-        <span class="legend-item"><i class="legend-swatch legend-swatch--available"></i>{{ 'd3.unitReview.pricingView.legend.available' | translate }}</span>
-        <span class="legend-item"><i class="legend-swatch legend-swatch--unavailable"></i>{{ 'd3.unitReview.pricingView.legend.unavailable' | translate }}</span>
-        <span class="legend-item"><i class="legend-swatch legend-swatch--today"></i>{{ 'd3.unitReview.pricingView.legend.today' | translate }}</span>
-      </div>
-    </div>
+  </div>
 
-  </section>
-
+  <!-- Decision, always in reach -->
+  <aside class="uss-side">
   @if (!isReadOnly) {
+    <div class="uss-decision">
+    <h3 class="uss-decision__title">{{ 'd3.buildReview.layout.decisionTitle' | translate }}</h3>
+    <!-- Quick checks for the reviewer, from the prices on this page -->
+    <ul class="up-checks">
+      <li [class.is-bad]="!baseAboveFloor">
+        <i-tabler [name]="baseAboveFloor ? 'circle-check' : 'alert-triangle'" class="icon-16"></i-tabler>
+        {{ (baseAboveFloor ? 'd3.unitReview.pricingLayout.checkBaseOk' : 'd3.unitReview.pricingLayout.checkBaseBad') | translate }}
+      </li>
+      @if (pricedDays.length) {
+        <li [class.is-bad]="nightsBelowFloor > 0">
+          <i-tabler [name]="nightsBelowFloor ? 'alert-triangle' : 'circle-check'" class="icon-16"></i-tabler>
+          {{ (nightsBelowFloor ? 'd3.unitReview.pricingLayout.checkNightsBad' : 'd3.unitReview.pricingLayout.checkNightsOk') | translate: { count: nightsBelowFloor } }}
+        </li>
+      }
+    </ul>
     <!-- Notes -->
     <section class="notes-section">
       <div class="notes-label-row">
@@ -300,7 +301,18 @@
         <i-tabler name="circle-check"></i-tabler>
       </button>
     </div>
+    </div>
+  } @else {
+    <div class="uss-decision uss-decision--ro">
+      <span class="uss-ro-ic"><i-tabler name="eye" class="icon-20"></i-tabler></span>
+      <div>
+        <b>{{ 'd3.buildReview.layout.readOnlyPending' | translate }}</b>
+        <small>{{ 'd3.buildReview.layout.readOnlyHint' | translate }}</small>
+      </div>
+    </div>
   }
+  </aside>
+  </div>
 
   } <!-- end loadState @else -->
 </div>

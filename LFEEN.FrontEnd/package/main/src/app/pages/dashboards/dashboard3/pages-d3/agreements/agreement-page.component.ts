@@ -64,7 +64,7 @@ const OPEN_ALL_UP_TO = 5;
     DashboardLoadingComponent,
   ],
   templateUrl: './agreement-page.component.html',
-  styleUrl: './agreements.component.scss',
+  styleUrls: ['./agreements.component.scss', './agreements-layout.scss'],
 })
 export class AgreementPageComponent implements OnInit, HasUnsavedChanges {
   private destroyRef = inject(DestroyRef);
@@ -103,16 +103,20 @@ export class AgreementPageComponent implements OnInit, HasUnsavedChanges {
     const errors = this.fieldErrors();
     const count = Object.keys(errors).length;
     if (!count) return '';
-    const firstClause = Object.keys(errors)
-      .map((k) => /^clauses\[(\d+)\]/.exec(k))
-      .filter((m): m is RegExpExecArray => !!m)
-      .map((m) => +m[1])
-      .sort((a, b) => a - b)[0];
-    return firstClause === undefined
-      ? translatePlural(this.translate, 'd3.agreements.validation.bannerFields', count)
-      : translatePlural(this.translate, 'd3.agreements.validation.bannerClause', count, {
-          clause: this.labels.num(firstClause + 1),
-        });
+    // Point at a clause only when every error is inside that one clause; errors outside
+    // the clauses (or spread over several) get the generic "highlighted fields" text.
+    const clauses = new Set<number>();
+    let outside = false;
+    for (const k of Object.keys(errors)) {
+      const m = /^clauses\[(\d+)\]/.exec(k);
+      if (m) clauses.add(+m[1]);
+      else outside = true;
+    }
+    return clauses.size === 1 && !outside
+      ? translatePlural(this.translate, 'd3.agreements.validation.bannerClause', count, {
+          clause: this.labels.num([...clauses][0] + 1),
+        })
+      : translatePlural(this.translate, 'd3.agreements.validation.bannerFields', count);
   });
 
   /** The editor header is pinned to the top of the scroll area (adds its shadow). */
@@ -192,11 +196,10 @@ export class AgreementPageComponent implements OnInit, HasUnsavedChanges {
         error: (err) => {
           const e = parseAgreementError(err);
           this.loading.set(false);
-          if (e.kind === 'notFound') {
-            this.toastr.error(e.message || this.translate.instant('d3.agreements.errors.notFound'));
-            this.actions.goToList(this.version()?.type);
-            return;
-          }
+          // A missing version stays on this page with a "not found" state and a way back,
+          // instead of a toast and a jump to the list that goes unnoticed (BUG-3638).
+          // A malformed id the server rejects (400) is shown the same way.
+          if (e.kind === 'validation' && !this.version()) e.kind = 'notFound';
           this.loadError.set(e);
         },
       });
@@ -312,6 +315,30 @@ export class AgreementPageComponent implements OnInit, HasUnsavedChanges {
 
   toggleClause(row: ClauseFormRow): void {
     row.open = !row.open;
+  }
+
+  // ── Outline (display only) ────────────────────────────────
+
+  /** Title and description filled in both languages. */
+  get dataReady(): boolean {
+    const f = this.form;
+    return !!(f.titleAr.trim() && f.titleEn.trim() && f.descriptionAr.trim() && f.descriptionEn.trim());
+  }
+
+  /** Index of the first clause missing a title or text in either language, or -1. */
+  get firstIncompleteClause(): number {
+    return this.clauses.findIndex((c) => !(c.titleAr.trim() && c.titleEn.trim() && c.contentAr.trim() && c.contentEn.trim()));
+  }
+
+  /** Opens the clause and brings its card into view. */
+  goToClause(index: number): void {
+    const row = this.clauses[index];
+    if (!row) return;
+    row.open = true;
+    setTimeout(() => {
+      (this.host.nativeElement as HTMLElement).querySelector(`#agc-card-${row.key}`)
+        ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
   }
 
   /** Clause errors are by index, so they no longer point at the right row after a reorder. */

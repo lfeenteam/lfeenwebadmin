@@ -26,6 +26,7 @@ export class AdminNotificationsService {
       .set('pageSize', query.pageSize ?? 20);
     if (query.isRead != null) params = params.set('isRead', query.isRead);
     if (query.type) params = params.set('type', query.type);
+    for (const type of query.types ?? []) params = params.append('types', type);
     return this.http.get<AdminNotificationList>(this.apiUrl, { params });
   }
 

@@ -12,7 +12,7 @@
   box-sizing: border-box;
   max-height: 90vh;
   padding: 24px;
-  background: #fff;
+  background: var(--d3-ink-0);
   font-family: 'Cairo', sans-serif;
 
   h2, span, button, label, input {
@@ -24,7 +24,7 @@
   margin: 0 0 18px;
   font-size: 18px;
   font-weight: 800;
-  color: #111110;
+  color: var(--d3-ink-900);
 }
 
 .form-scroll {
@@ -32,7 +32,7 @@
   min-height: 0;
   overflow-y: auto;
   scrollbar-width: thin;
-  scrollbar-color: #CBD5E1 transparent;
+  scrollbar-color: var(--d3-slate-300) transparent;
   display: flex;
   flex-direction: column;
   gap: 14px;
@@ -56,7 +56,7 @@
 .field-label {
   font-size: 12px;
   font-weight: 700;
-  color: #111110;
+  color: var(--d3-ink-900);
 }
 
 .field-input,
@@ -66,15 +66,15 @@
   box-sizing: border-box;
   padding: 0 14px;
   border-radius: 12px;
-  border: 1px solid #E2E8F0;
-  background: #fff;
+  border: 1px solid var(--d3-slate-200);
+  background: var(--d3-ink-0);
   font-size: 13px;
   font-weight: 600;
-  color: #111110;
+  color: var(--d3-ink-900);
   outline: none;
 
-  &:focus { border-color: #94a3b8; }
-  &::placeholder { color: #9E9E9A; }
+  &:focus { border-color: var(--d3-slate-400); }
+  &::placeholder { color: var(--d3-ink-500); }
 }
 
 .field-select {
@@ -99,15 +99,15 @@
   height: 44px;
   padding: 0 14px;
   border-radius: 12px;
-  border: 1px solid #E2E8F0;
+  border: 1px solid var(--d3-slate-200);
   font-size: 12px;
   font-weight: 700;
-  color: #475569;
+  color: var(--d3-slate-600);
   white-space: nowrap;
   display: inline-flex;
   align-items: center;
 
-  &:hover { background: #F8FAFC; }
+  &:hover { background: var(--d3-slate-50); }
 }
 
 .segmented {
@@ -122,15 +122,15 @@
   flex: 1 1 0;
   height: 42px;
   border-radius: 12px;
-  border: 1px solid #E2E8F0;
+  border: 1px solid var(--d3-slate-200);
   font-size: 13px;
   font-weight: 700;
-  color: #475569;
+  color: var(--d3-slate-600);
   display: inline-flex;
   align-items: center;
   justify-content: center;
 
-  &.active { background: #111110; color: #fff; border-color: #111110; }
+  &.active { background: var(--d3-ink-900); color: var(--d3-ink-0); border-color: var(--d3-ink-900); }
 }
 
 .field-input-wrap {
@@ -145,7 +145,7 @@
   top: 50%;
   inset-inline-end: 14px;
   transform: translateY(-50%);
-  color: #9E9E9A;
+  color: var(--d3-ink-500);
   font-size: 13px;
   font-weight: 700;
 }
@@ -168,7 +168,7 @@
   text-align: start;
   padding-inline-end: 36px;
 
-  .date-icon { color: #9E9E9A; flex-shrink: 0; }
+  .date-icon { color: var(--d3-ink-500); flex-shrink: 0; }
 }
 
 .date-label {
@@ -178,7 +178,7 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 
-  &.is-placeholder { color: #9E9E9A; }
+  &.is-placeholder { color: var(--d3-ink-500); }
 }
 
 .date-clear {
@@ -194,9 +194,9 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  color: #9E9E9A;
+  color: var(--d3-ink-500);
 
-  &:hover { background: #F1F5F9; color: #111110; }
+  &:hover { background: var(--d3-slate-100); color: var(--d3-ink-900); }
 }
 
 // The calendar menu renders in the overlay, outside this component — same panel
@@ -222,16 +222,16 @@
   gap: 6px;
   font-size: 12px;
   font-weight: 700;
-  color: #111110;
+  color: var(--d3-ink-900);
   cursor: pointer;
 
-  input { accent-color: #111110; width: 16px; height: 16px; }
+  input { accent-color: var(--d3-ink-900); width: 16px; height: 16px; }
 }
 
 .field-error {
   font-size: 11px;
   font-weight: 600;
-  color: #dc2626;
+  color: var(--d3-red-600);
 }
 
 .error-amount {
@@ -273,8 +273,8 @@
   overflow-wrap: anywhere;
   padding: 10px 12px;
   border-radius: 12px;
-  background: #fef2f2;
-  color: #b91c1c;
+  background: var(--d3-red-50);
+  color: var(--d3-red-700);
   font-size: 12px;
   font-weight: 700;
 
@@ -306,14 +306,14 @@
 
 .btn-primary {
   @extend %btn;
-  background: #111110;
-  color: #fff;
+  background: var(--d3-ink-900);
+  color: var(--d3-ink-0);
 }
 
 .btn-outline {
   @extend %btn;
-  border: 1px solid #E2E8F0;
-  color: #475569;
+  border: 1px solid var(--d3-slate-200);
+  color: var(--d3-slate-600);
 }
 
 @media (max-width: 480px) {

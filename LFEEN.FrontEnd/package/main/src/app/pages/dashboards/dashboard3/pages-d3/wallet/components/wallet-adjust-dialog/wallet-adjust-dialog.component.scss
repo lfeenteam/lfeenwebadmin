@@ -8,7 +8,7 @@
   width: 100%;
   max-width: 640px;
   padding: 20px 24px;
-  background: #fff;
+  background: var(--d3-ink-0);
   font-family: 'Cairo', sans-serif;
 
   h2, p, span, div, button, label, textarea, input {
@@ -28,15 +28,15 @@
   width: 44px;
   height: 44px;
   border-radius: 50%;
-  background: #eef2ff;
-  color: #4338ca;
+  background: var(--d3-indigo-50);
+  color: var(--d3-indigo-700);
   display: flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
 
-  &.badge-success { background: #f0fdf4; color: #16a34a; }
-  &.badge-danger { background: #fef2f2; color: #dc2626; }
+  &.badge-success { background: var(--d3-green-50); color: var(--d3-green-600); }
+  &.badge-danger { background: var(--d3-red-50); color: var(--d3-red-600); }
 }
 
 .header-text {
@@ -47,14 +47,14 @@
     margin: 0 0 2px;
     font-size: 16px;
     font-weight: 800;
-    color: #111110;
+    color: var(--d3-ink-900);
   }
 
   p {
     margin: 0;
     font-size: 12px;
     font-weight: 600;
-    color: #9E9E9A;
+    color: var(--d3-ink-500);
   }
 }
 
@@ -65,15 +65,15 @@
   width: 32px;
   height: 32px;
   border-radius: 50%;
-  background: #F1F5F9;
-  color: #6B6B67;
+  background: var(--d3-slate-100);
+  color: var(--d3-ink-600);
   display: flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
   transition: background 0.2s ease;
 
-  &:hover { background: #E2E8F0; }
+  &:hover { background: var(--d3-slate-200); }
 }
 
 // ── Direction toggle ────────────────────────────────────────
@@ -102,11 +102,11 @@
   align-items: center;
   padding: 0 14px;
   border-radius: 12px;
-  border: 1px solid #E2E8F0;
-  background: #F1F5F9;
+  border: 1px solid var(--d3-slate-200);
+  background: var(--d3-slate-100);
   font-size: 13px;
   font-weight: 700;
-  color: #111110;
+  color: var(--d3-ink-900);
 }
 
 // Small screens can't fit two columns without cramping, so the form stacks and scrolls.
@@ -127,12 +127,12 @@
   box-sizing: border-box;
   padding: 0 14px;
   border-radius: 12px;
-  border: 1px solid #E2E8F0;
-  background: #fff;
+  border: 1px solid var(--d3-slate-200);
+  background: var(--d3-ink-0);
   font-family: 'Cairo', sans-serif;
   font-size: 13px;
   font-weight: 600;
-  color: #111110;
+  color: var(--d3-ink-900);
   display: flex;
   align-items: center;
 
@@ -146,10 +146,10 @@
   gap: 8px;
   font-size: 12px;
   font-weight: 700;
-  color: #111110;
+  color: var(--d3-ink-900);
   cursor: pointer;
 
-  input { accent-color: #dc2626; width: 16px; height: 16px; }
+  input { accent-color: var(--d3-red-600); width: 16px; height: 16px; }
 }
 
 .direction-btn {
@@ -159,9 +159,9 @@
   flex: 1 1 50%;
   height: 52px;
   border-radius: 14px;
-  border: 1.5px solid #E2E8F0;
-  background: #fff;
-  color: #6B6B67;
+  border: 1.5px solid var(--d3-slate-200);
+  background: var(--d3-ink-0);
+  color: var(--d3-ink-600);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -173,15 +173,15 @@
   &:disabled { opacity: 0.4; cursor: not-allowed; }
 
   &--credit.active {
-    background: #f0fdf4;
-    border-color: #16a34a;
-    color: #16a34a;
+    background: var(--d3-green-50);
+    border-color: var(--d3-green-600);
+    color: var(--d3-green-600);
   }
 
   &--debit.active {
-    background: #fef2f2;
-    border-color: #dc2626;
-    color: #dc2626;
+    background: var(--d3-red-50);
+    border-color: var(--d3-red-600);
+    color: var(--d3-red-600);
   }
 }
 
@@ -190,8 +190,8 @@
   display: flex;
   flex-direction: column;
   gap: 16px;
-  background: #F8FAFC;
-  border: 1px solid #F1F5F9;
+  background: var(--d3-slate-50);
+  border: 1px solid var(--d3-slate-100);
   border-radius: 24px;
   padding: 20px;
   margin-bottom: 14px;
@@ -210,7 +210,7 @@
   font-size: 12px;
   font-weight: 400;
   line-height: 16px;
-  color: #62748E;
+  color: var(--d3-slate-500);
   text-align: right;
   white-space: nowrap;
 }
@@ -221,7 +221,7 @@
   gap: 6px;
   font-size: 13px;
   font-weight: 700;
-  color: #111110;
+  color: var(--d3-ink-900);
   text-align: end;
 }
 
@@ -231,7 +231,7 @@
   align-items: flex-start;
   gap: 4px;
   padding-top: 12px;
-  border-top: 1px solid #E8E8E4;
+  border-top: 1px solid var(--d3-ink-200);
 }
 
 .amount-value {
@@ -240,10 +240,10 @@
   gap: 6px;
   font-size: 22px;
   font-weight: 900;
-  color: #111110;
+  color: var(--d3-ink-900);
 
-  &.amount-value--accent { font-size: 15px; color: #16a34a; }
-  &.amount-value--danger { font-size: 15px; color: #dc2626; }
+  &.amount-value--accent { font-size: 15px; color: var(--d3-green-600); }
+  &.amount-value--danger { font-size: 15px; color: var(--d3-red-600); }
 }
 
 .riyal-icon {
@@ -278,7 +278,7 @@ img.riyal-icon {
 .field-label {
   font-size: 12px;
   font-weight: 700;
-  color: #111110;
+  color: var(--d3-ink-900);
 }
 
 .field-input-wrap {
@@ -293,17 +293,17 @@ img.riyal-icon {
   height: 48px;
   padding: 0 44px 0 14px;
   border-radius: 12px;
-  border: 1px solid #E2E8F0;
-  background: #fff;
+  border: 1px solid var(--d3-slate-200);
+  background: var(--d3-ink-0);
   font-family: 'Cairo', sans-serif;
   font-size: 13px;
   font-weight: 600;
-  color: #111110;
+  color: var(--d3-ink-900);
   outline: none;
   transition: border-color 0.15s ease;
 
-  &::placeholder { color: #9E9E9A; font-weight: 500; }
-  &:focus { border-color: #16a34a; }
+  &::placeholder { color: var(--d3-ink-500); font-weight: 500; }
+  &:focus { border-color: var(--d3-green-600); }
 
   &[type='number'] {
     -moz-appearance: textfield;
@@ -317,7 +317,7 @@ img.riyal-icon {
   right: 14px;
   top: 50%;
   transform: translateY(-50%);
-  color: #9E9E9A;
+  color: var(--d3-ink-500);
   pointer-events: none;
 }
 
@@ -329,9 +329,9 @@ img.riyal-icon {
 .field-hint {
   font-size: 11px;
   font-weight: 500;
-  color: #9E9E9A;
+  color: var(--d3-ink-500);
 
-  &--danger { color: #dc2626; }
+  &--danger { color: var(--d3-red-600); }
 }
 
 .reason-textarea {
@@ -339,30 +339,30 @@ img.riyal-icon {
   box-sizing: border-box;
   padding: 14px;
   border-radius: 14px;
-  border: 1px solid #E2E8F0;
-  background: #fff;
+  border: 1px solid var(--d3-slate-200);
+  background: var(--d3-ink-0);
   font-family: 'Cairo', sans-serif;
   font-size: 13px;
   font-weight: 500;
-  color: #111110;
+  color: var(--d3-ink-900);
   outline: none;
   resize: none;
   transition: border-color 0.15s ease;
 
-  &::placeholder { color: #9E9E9A; }
-  &:focus { border-color: #16a34a; }
+  &::placeholder { color: var(--d3-ink-500); }
+  &:focus { border-color: var(--d3-green-600); }
 }
 
 .recorded-reason-box {
   width: 100%;
   box-sizing: border-box;
   padding: 12px 14px;
-  background: #fff;
-  border: 1px solid #E2E8F0;
+  background: var(--d3-ink-0);
+  border: 1px solid var(--d3-slate-200);
   border-radius: 12px;
   font-size: 12px;
   font-weight: 600;
-  color: #111110;
+  color: var(--d3-ink-900);
   line-height: 1.7;
   text-align: start;
 }
@@ -375,7 +375,7 @@ img.riyal-icon {
   margin: 0 0 16px;
   font-size: 11px;
   font-weight: 600;
-  color: #d97706;
+  color: var(--d3-amber-600);
 }
 
 // ── Actions ─────────────────────────────────────────────────
@@ -404,15 +404,15 @@ img.riyal-icon {
 
 .btn-outline {
   flex: 0 0 34%;
-  background: #fff;
-  color: #111110;
-  border: 1px solid #E2E8F0;
-  &:hover { background: #F8FAFC; }
+  background: var(--d3-ink-0);
+  color: var(--d3-ink-900);
+  border: 1px solid var(--d3-slate-200);
+  &:hover { background: var(--d3-slate-50); }
 }
 
 .btn-accept {
-  background: #16a34a;
-  color: #fff;
+  background: var(--d3-green-600);
+  color: var(--d3-ink-0);
   box-shadow: 0 8px 10px -6px rgba(0, 153, 102, 0.2), 0 20px 25px -5px rgba(0, 153, 102, 0.2);
   &:hover { filter: brightness(0.93); }
 
@@ -425,8 +425,8 @@ img.riyal-icon {
 }
 
 .btn-danger {
-  background: #dc2626;
-  color: #fff;
+  background: var(--d3-red-600);
+  color: var(--d3-ink-0);
   box-shadow: 0 8px 10px -6px rgba(220, 38, 38, 0.2), 0 20px 25px -5px rgba(220, 38, 38, 0.2);
   &:hover { filter: brightness(0.93); }
 
@@ -471,7 +471,7 @@ img.riyal-icon {
   width: 72px;
   height: 72px;
   border-radius: 50%;
-  background: #f0fdf4;
+  background: var(--d3-green-50);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -482,8 +482,8 @@ img.riyal-icon {
   width: 72px;
   height: 72px;
   border-radius: 50%;
-  background: #fffbeb;
-  color: #d97706;
+  background: var(--d3-amber-50);
+  color: var(--d3-amber-600);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -496,7 +496,7 @@ img.riyal-icon {
   overflow: visible;
 
   .check-circle {
-    stroke: #16a34a;
+    stroke: var(--d3-green-600);
     stroke-width: 2.5;
     fill: none;
     stroke-dasharray: 140;
@@ -505,7 +505,7 @@ img.riyal-icon {
   }
 
   .check-mark {
-    stroke: #16a34a;
+    stroke: var(--d3-green-600);
     stroke-width: 4;
     stroke-linecap: round;
     stroke-linejoin: round;
@@ -520,7 +520,7 @@ img.riyal-icon {
   margin: 0 0 6px;
   font-size: 18px;
   font-weight: 800;
-  color: #111110;
+  color: var(--d3-ink-900);
   animation: walletFadeUp 0.35s 0.2s both;
 }
 
@@ -528,7 +528,7 @@ img.riyal-icon {
   margin: 0 0 20px;
   font-size: 12px;
   font-weight: 600;
-  color: #9E9E9A;
+  color: var(--d3-ink-500);
   line-height: 1.7;
   animation: walletFadeUp 0.35s 0.28s both;
 }
@@ -542,7 +542,7 @@ img.riyal-icon {
 .btn-close-window {
   width: 100%;
   margin-top: 20px;
-  background: #111110;
-  color: #fff;
+  background: var(--d3-ink-900);
+  color: var(--d3-ink-0);
   &:hover { filter: brightness(1.15); }
 }

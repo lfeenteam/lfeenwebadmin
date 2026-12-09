@@ -1,6 +1,6 @@
 // Layout comes from esim-refund-dialog.component.scss (classes prefixed "rf-"); this only adds
 // the revoke (danger) variant and its warning box.
-$red: #E7000B;
+$red: var(--d3-red-600);
 
 .rf--danger {
   .rf-icon    { background: $red; box-shadow: 0 8px 16px -4px rgba(231, 0, 11, 0.35); }
@@ -14,9 +14,9 @@ $red: #E7000B;
   margin: -6px 0 20px;
   padding: 12px 14px;
   border-radius: 14px;
-  background: #FEF2F2;
-  border: 1px solid #FECACA;
-  color: #C10007;
+  background: var(--d3-red-50);
+  border: 1px solid var(--d3-red-200);
+  color: var(--d3-red-700);
   font-size: 13px;
   font-weight: 600;
   line-height: 1.7;

@@ -48,6 +48,8 @@ export interface Booking {
   amountLabel: string;
   statusLabel: string;
   canModify: boolean;
+  /** Still "awaiting check-in" although its check-in day (Riyadh) is already past (BUG-3223). */
+  isOverdueArrival: boolean;
 }
 
 export interface BookingUnitOption {
@@ -141,7 +143,12 @@ export interface BookingFinancialSummary {
   baseRentAmount?: number;
   /** Fees added to the booking after it was made (e.g. early check-in). */
   additionalFeesAmount?: number;
-  /** Total amount due: baseRentAmount + additionalFeesAmount. */
+  /**
+   * How far the total falls below the base rent (coupon, offer, or a cancellation / no-show
+   * that waived the nights). Never set together with additionalFeesAmount.
+   */
+  discountAmount?: number;
+  /** Total amount due: baseRentAmount − discountAmount + additionalFeesAmount. */
   totalRentAmount: number;
   paidRentAmount: number;
   remainingRentAmount: number;
@@ -260,3 +267,21 @@ export const BOOKING_ORIGIN_OPTIONS: { value: BookingOrigin | 'all'; labelKey: s
   { value: 'ClientPortal', labelKey: 'd3.bookings.origin.clientPortal' },
   { value: 'Merchant',     labelKey: 'd3.bookings.origin.merchant'     },
 ];
+
+// ── Admin "Cancel with Full Refund" override (BUG-1302) ─────────────────────
+
+/** Why the policy is overridden. Recorded for the audit trail only — it has no financial effect yet. */
+export type BookingFaultClassification = 1 | 2 | 3 | 4;
+
+export const BOOKING_FAULT_CLASSIFICATION_OPTIONS: { value: BookingFaultClassification; labelKey: string }[] = [
+  { value: 1, labelKey: 'd3.bookings.cancelBookingDialog.fullRefund.faults.merchantFault'  },
+  { value: 2, labelKey: 'd3.bookings.cancelBookingDialog.fullRefund.faults.technicalIssue' },
+  { value: 3, labelKey: 'd3.bookings.cancelBookingDialog.fullRefund.faults.forceMajeure'   },
+  { value: 4, labelKey: 'd3.bookings.cancelBookingDialog.fullRefund.faults.goodwill'       },
+];
+
+/** The backend refuses a full-refund override with a shorter cancellation note. */
+export const FULL_REFUND_REASON_MIN_LENGTH = 10;
+
+/** Separate from the permission that gates a normal cancel. */
+export const BOOKING_CANCEL_FULL_REFUND_PERMISSION = 'Bookings.CancelFullRefund';

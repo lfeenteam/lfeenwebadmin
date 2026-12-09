@@ -1,29 +1,108 @@
-<div class="rr" [dir]="currentDir">
-  <div class="rr-header">
-    <div class="rr-heading">
-      <span class="rr-icon"><i-tabler name="check"></i-tabler></span>
-      <h2 class="rr-title">{{ 'd3.banRefunds.resolveDialog.title' | translate }}</h2>
+<form class="rf rf--green" [dir]="currentDir" (ngSubmit)="submit()" novalidate>
+  <div class="rf-header">
+    <div class="rf-heading">
+      <span class="rf-icon"><i-tabler name="check"></i-tabler></span>
+      <h2 id="refund-resolve-title" class="rf-title">{{ 'd3.banRefunds.resolveDialog.title' | translate }}</h2>
     </div>
-    <button type="button" class="rr-close" (click)="close()">
+    <button type="button" class="rf-close" [disabled]="submitting" (click)="close()"
+      [attr.aria-label]="'d3.esim.detail.close' | translate">
       <i-tabler name="x"></i-tabler>
     </button>
   </div>
 
-  <p class="rr-desc">
-    {{ 'd3.banRefunds.resolveDialog.desc' | translate: { booking: data.bookingNumber || '—', amount: data.amount } }}
+  <p class="rf-desc">
+    {{ 'd3.banRefunds.resolveDialog.desc' | translate: { booking: data.row.bookingNumber || '—', amount: amountText + ' ' + data.currencyLabel } }}
   </p>
 
-  <label class="rr-label" for="refund-note">{{ 'd3.banRefunds.resolveDialog.noteLabel' | translate }}</label>
-  <textarea
-    id="refund-note"
-    class="rr-textarea"
-    rows="4"
-    [maxlength]="maxLength"
-    [(ngModel)]="note"
-    [placeholder]="'d3.banRefunds.resolveDialog.notePlaceholder' | translate"></textarea>
-
-  <div class="rr-actions">
-    <button type="button" class="rr-cancel" (click)="close()">{{ 'd3.listingBan.dialog.cancelBtn' | translate }}</button>
-    <button type="button" class="rr-confirm" (click)="confirm()">{{ 'd3.banRefunds.resolveDialog.confirmBtn' | translate }}</button>
+  <!-- BUG-1481: two ways to close — refunded through the gateway, or settled without a refund. -->
+  <div class="rr-modes" role="radiogroup" [attr.aria-label]="'d3.banRefunds.resolveDialog.modeLabel' | translate">
+    <button type="button" role="radio" class="rr-mode" [class.is-active]="mode === 'gateway'"
+      [attr.aria-checked]="mode === 'gateway'" [disabled]="submitting" (click)="setMode('gateway')">
+      <i-tabler name="credit-card" class="icon-16"></i-tabler>
+      {{ 'd3.banRefunds.resolveDialog.modeGateway' | translate }}
+    </button>
+    <button type="button" role="radio" class="rr-mode" [class.is-active]="mode === 'noRefund'"
+      [attr.aria-checked]="mode === 'noRefund'" [disabled]="submitting" (click)="setMode('noRefund')">
+      <i-tabler name="receipt-off" class="icon-16"></i-tabler>
+      {{ 'd3.banRefunds.resolveDialog.modeNoRefund' | translate }}
+    </button>
   </div>
-</div>
+
+  @if (mode === 'noRefund') {
+    <label class="rf-label rf-label--gap" for="br-resolve-reason">
+      {{ 'd3.banRefunds.resolveDialog.reasonLabel' | translate }} <span class="rr-req">*</span>
+    </label>
+    <select id="br-resolve-reason" name="reasonCategory" class="rf-input rr-select"
+      [(ngModel)]="reasonCategory" [disabled]="submitting" [class.has-error]="submitted && reasonError">
+      <option [ngValue]="null" disabled>{{ 'd3.banRefunds.resolveDialog.reasonPlaceholder' | translate }}</option>
+      @for (opt of reasonOptions; track opt.value) {
+        <option [ngValue]="opt.value">{{ opt.labelKey | translate }}</option>
+      }
+    </select>
+    @if (submitted && reasonError) { <span class="rf-error">{{ reasonError | translate }}</span> }
+  }
+
+  @if (showsAmount) {
+    <label class="rf-label rf-label--gap" for="br-resolve-amount">
+      {{ (isWalletCredit ? 'd3.banRefunds.resolveDialog.walletAmountLabel' : 'd3.banRefunds.resolveDialog.amountLabel') | translate }}
+      <span class="rr-req">*</span>
+    </label>
+    <input id="br-resolve-amount" name="amount" class="rf-input" type="number" inputmode="decimal" min="0" step="0.01"
+      dir="ltr" [(ngModel)]="amount" [disabled]="submitting" [class.has-error]="submitted && amountError" />
+    @if (submitted && amountError) {
+      <span class="rf-error">{{ amountError | translate: { amount: amountText, currency: data.currencyLabel } }}</span>
+    } @else if (isWalletCredit) {
+      <span class="rf-hint">{{ 'd3.banRefunds.resolveDialog.walletAmountHint' | translate }}</span>
+    }
+  }
+
+  @if (mode === 'gateway') {
+    <label class="rf-label rf-label--gap" for="br-resolve-reference">{{ 'd3.banRefunds.resolveDialog.referenceLabel' | translate }}</label>
+    <input id="br-resolve-reference" name="gatewayReference" class="rf-input" type="text" dir="ltr"
+      [maxlength]="referenceMax" [(ngModel)]="gatewayReference" [disabled]="submitting"
+      [placeholder]="'d3.banRefunds.resolveDialog.referencePlaceholder' | translate" />
+  }
+
+  <label class="rf-label rf-label--gap" for="br-resolve-note">
+    {{ (mode === 'noRefund' ? 'd3.banRefunds.resolveDialog.justificationLabel' : 'd3.banRefunds.resolveDialog.noteLabel') | translate }}
+    @if (mode === 'noRefund') { <span class="rr-req">*</span> }
+  </label>
+  <textarea id="br-resolve-note" name="note" class="rf-textarea" rows="3"
+    [maxlength]="noteMax" [(ngModel)]="note" [disabled]="submitting"
+    [class.has-error]="submitted && noteError"
+    [placeholder]="(mode === 'noRefund' ? 'd3.banRefunds.resolveDialog.justificationPlaceholder' : 'd3.banRefunds.resolveDialog.notePlaceholder') | translate"></textarea>
+  @if (mode === 'noRefund') {
+    <div class="rf-row">
+      @if (submitted && noteError) {
+        <span class="rf-error">{{ noteError | translate: { min: noteMin } }}</span>
+      } @else {
+        <span class="rf-hint">{{ 'd3.banRefunds.resolveDialog.justificationHint' | translate: { min: noteMin } }}</span>
+      }
+      <span class="rf-count" [class.rr-short]="noteLength < noteMin" dir="ltr">{{ noteLength }} / {{ noteMin }}</span>
+    </div>
+
+    <label class="rf-label rf-label--gap" for="br-resolve-attachment">{{ 'd3.banRefunds.resolveDialog.attachmentLabel' | translate }}</label>
+    <input id="br-resolve-attachment" name="attachmentUrl" class="rf-input" type="url" dir="ltr"
+      [(ngModel)]="attachmentUrl" [disabled]="submitting" [class.has-error]="submitted && attachmentError"
+      placeholder="https://" />
+    @if (submitted && attachmentError) {
+      <span class="rf-error">{{ attachmentError | translate }}</span>
+    } @else {
+      <span class="rf-hint">{{ 'd3.banRefunds.resolveDialog.attachmentHint' | translate }}</span>
+    }
+  }
+
+  @if (serverError) {
+    <div class="rf-server-error" role="alert">
+      <i-tabler name="alert-circle"></i-tabler>
+      <span>{{ serverError }}</span>
+    </div>
+  }
+
+  <div class="rf-actions">
+    <button type="button" class="rf-cancel" [disabled]="submitting" (click)="close()">{{ 'd3.listingBan.dialog.cancelBtn' | translate }}</button>
+    <button type="submit" class="rf-confirm" [disabled]="submitting">
+      {{ (submitting ? 'd3.banRefunds.resolveDialog.submitting' : 'd3.banRefunds.resolveDialog.confirmBtn') | translate }}
+    </button>
+  </div>
+</form>

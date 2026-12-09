@@ -1,7 +1,7 @@
 import { LoginService } from '../../services/login/login.service';
 
 /**
- * Why the job stalled. Only GATEWAY_ERROR, UNKNOWN and null can be fixed by a retry; the
+ * Why the job stalled. GATEWAY_ERROR, MAX_ATTEMPTS_REACHED, UNKNOWN and null can be fixed by a retry; the
  * others need the money refunded outside the system and the case closed with mark-resolved.
  */
 export type CancellationRefundFailureCode =
@@ -60,8 +60,11 @@ export interface CancellationRefundResolveRequest {
 export const RESOLVE_REFERENCE_MAX_LENGTH = 100;
 export const RESOLVE_NOTE_MAX_LENGTH = 1000;
 
-/** Codes a retry can never fix — only "mark resolved" closes them. */
-const NOT_RETRYABLE_CODES = new Set(['MANUAL_REFUND_REQUIRED', 'MAX_ATTEMPTS_REACHED', 'REQUIRES_MANUAL_REVIEW']);
+/**
+ * Codes a retry can never fix — only "mark resolved" closes them. MAX_ATTEMPTS_REACHED is not one:
+ * every job here stopped after its attempts ran out, and that is exactly what retry is for (BUG-2090).
+ */
+const NOT_RETRYABLE_CODES = new Set(['MANUAL_REFUND_REQUIRED', 'REQUIRES_MANUAL_REVIEW']);
 
 export function isRetryable(row: CancellationRefund): boolean {
   return !NOT_RETRYABLE_CODES.has((row.failureReasonCode ?? '').toUpperCase());

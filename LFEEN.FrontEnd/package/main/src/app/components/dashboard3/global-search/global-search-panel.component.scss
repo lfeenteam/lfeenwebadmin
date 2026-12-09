@@ -1,0 +1,617 @@
+// Classes are prefixed "gs-" so no global style leaks in. The panel sizing lives in
+// styles.scss (.d3-global-search-panel) because the dialog pane is outside this component.
+:host {
+  display: block;
+  height: 100%;
+  font-family: var(--d3-font);
+}
+
+// The CDK overlay pane is a flex row: without this the panel shrinks to its content's width
+// (and, in RTL, sits at the pane's far edge) instead of filling the pane.
+:host(.is-dropdown) {
+  flex: 1 1 auto;
+  width: 100%;
+  min-width: 0;
+}
+
+.gs {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  max-height: min(600px, 76vh);
+  background: var(--d3-surface);
+  color: var(--d3-text);
+
+  @media (max-width: 575px) { max-height: none; }
+}
+
+// ── Head ──
+.gs-head {
+  display: flex;
+  align-items: center;
+  gap: var(--d3-space-3);
+  padding: var(--d3-space-4);
+  flex-shrink: 0;
+
+  @media (max-width: 575px) { padding: var(--d3-space-3); gap: var(--d3-space-2); }
+}
+
+.gs-field {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--d3-space-2);
+  height: 52px;
+  padding-inline: var(--d3-space-4) var(--d3-space-2);
+  border: 1.5px solid var(--d3-border);
+  border-radius: 14px;
+  background: var(--d3-surface-muted);
+  cursor: text;
+  transition: border-color var(--d3-dur-fast) ease, background-color var(--d3-dur-fast) ease, box-shadow var(--d3-dur-fast) ease;
+
+  &:focus-within {
+    border-color: var(--d3-text-2);
+    background: var(--d3-surface);
+    box-shadow: var(--d3-focus-ring);
+  }
+
+  @media (max-width: 575px) { height: 46px; }
+}
+
+.gs-field-icon {
+  width: 22px;
+  height: 22px;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--d3-text-3);
+
+  i-tabler { width: 22px; height: 22px; }
+}
+
+.gs-input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--d3-text);
+  font: inherit;
+  font-size: 17px; // ≥16px keeps iOS from zooming in on focus
+  font-weight: 500;
+
+  &::placeholder { color: var(--d3-text-muted); font-weight: 400; }
+  &::-webkit-search-cancel-button { display: none; }
+}
+
+.gs-clear {
+  width: 30px;
+  height: 30px;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--d3-surface-hover);
+  color: var(--d3-text-2);
+  cursor: pointer;
+
+  i-tabler { width: 16px; height: 16px; }
+  &:hover { color: var(--d3-text); }
+  &:focus-visible { outline: 0; box-shadow: var(--d3-focus-ring); }
+}
+
+.gs-close {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--d3-text-2);
+  font: inherit;
+  font-size: var(--d3-fs-sm);
+  font-weight: 600;
+  cursor: pointer;
+
+  &:focus-visible { outline: 0; box-shadow: var(--d3-focus-ring); border-radius: var(--d3-radius-sm); }
+}
+
+// Desktop shows the Esc key; touch screens show the word.
+.gs-close-text { display: none; padding: 8px 4px; }
+
+.gs-kbd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 6px;
+  border: 1px solid var(--d3-border);
+  border-bottom-width: 2px;
+  border-radius: 6px;
+  background: var(--d3-surface);
+  color: var(--d3-text-3);
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1;
+  direction: ltr;
+}
+
+.gs-close-kbd { height: 26px; padding: 0 8px; }
+
+// ── Body ──
+.gs-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0 var(--d3-space-3) var(--d3-space-3);
+  border-top: 1px solid var(--d3-border);
+}
+
+.gs-group { padding-top: var(--d3-space-3); }
+
+.gs-group-head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: var(--d3-space-2);
+  padding: var(--d3-space-2) var(--d3-space-2) 6px;
+  background: var(--d3-surface);
+}
+
+.gs-group-label {
+  color: var(--d3-text-3);
+  font-size: var(--d3-fs-xs);
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.gs-group-count {
+  min-width: 20px;
+  padding: 1px 7px;
+  border-radius: var(--d3-radius-pill);
+  background: var(--d3-surface-hover);
+  color: var(--d3-text-2);
+  font-size: 11px;
+  font-weight: 700;
+  text-align: center;
+}
+
+.gs-link {
+  margin-inline-start: auto;
+  padding: 2px 4px;
+  border: 0;
+  background: transparent;
+  color: var(--d3-text-3);
+  font: inherit;
+  font-size: var(--d3-fs-xs);
+  cursor: pointer;
+
+  &:hover { color: var(--d3-text); text-decoration: underline; }
+  &:focus-visible { outline: 0; box-shadow: var(--d3-focus-ring); border-radius: 4px; }
+}
+
+// ── Option ──
+// The site's own palette, as in the sidebar: neutral tiles, and the active row's icon turns
+// into the same dark navy as the sidebar's selected page.
+.gs-option {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--d3-space-3);
+  min-height: 56px;
+  padding: var(--d3-space-2) var(--d3-space-3);
+  border-radius: 12px;
+  cursor: pointer;
+  user-select: none;
+  transition: background-color var(--d3-dur-fast) ease;
+
+  &.is-active {
+    background: var(--d3-surface-hover);
+
+    &::before {
+      content: '';
+      position: absolute;
+      inset-block: 12px;
+      inset-inline-start: 0;
+      width: 3px;
+      border-radius: 3px;
+      background: var(--d3-accent);
+    }
+
+    .gs-option-icon {
+      border-color: var(--d3-accent);
+      background: var(--d3-accent);
+      color: var(--d3-text-inverse);
+    }
+
+    .gs-option-enter { opacity: 1; transform: none; }
+  }
+}
+
+.gs-option-icon {
+  width: 38px;
+  height: 38px;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--d3-border);
+  border-radius: 10px;
+  background: var(--d3-surface-muted);
+  color: var(--d3-text-2);
+  transition: background-color var(--d3-dur-fast) ease, color var(--d3-dur-fast) ease, border-color var(--d3-dur-fast) ease;
+
+  i-tabler { width: 20px; height: 20px; }
+}
+
+.gs-option-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.gs-option-title,
+.gs-option-sub {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  text-align: start;
+}
+
+.gs-option-title {
+  color: var(--d3-text);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+// Same weight as the rest of the word: a font change mid-word would break Arabic joining.
+.gs-hit {
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--d3-accent) 12%, transparent);
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 4px;
+}
+
+.gs-option-sub {
+  color: var(--d3-text-3);
+  font-size: var(--d3-fs-xs);
+  unicode-bidi: plaintext;
+}
+
+.gs-tag {
+  flex-shrink: 0;
+  padding: 3px 10px;
+  border: 1px solid var(--d3-border);
+  border-radius: var(--d3-radius-pill);
+  background: var(--d3-surface-muted);
+  color: var(--d3-text-2);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.gs-option-enter {
+  width: 26px;
+  height: 26px;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--d3-border);
+  border-radius: 7px;
+  background: var(--d3-surface);
+  color: var(--d3-text-3);
+  opacity: 0;
+  transform: translateX(calc(var(--d3-flip, 1) * -4px));
+  transition: opacity var(--d3-dur-fast) ease, transform var(--d3-dur-fast) ease;
+
+  i-tabler { width: 14px; height: 14px; }
+  .is-flipped { transform: scaleX(-1); }
+
+  @media (hover: none) { display: none; }
+}
+
+.gs-more {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 40px;
+  margin-top: 2px;
+  border-radius: 10px;
+  color: var(--d3-text-2);
+  font-size: var(--d3-fs-sm);
+  font-weight: 600;
+  cursor: pointer;
+
+  i-tabler { width: 16px; height: 16px; }
+  &.is-active { background: var(--d3-surface-hover); color: var(--d3-text); }
+}
+
+// ── Empty / error states ──
+.gs-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 40px var(--d3-space-4) 36px;
+  text-align: center;
+
+  &--compact { padding: 20px var(--d3-space-4); }
+}
+
+.gs-state-icon {
+  width: 56px;
+  height: 56px;
+  margin-bottom: 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: var(--d3-surface-hover);
+  color: var(--d3-text-3);
+
+  i-tabler { width: 26px; height: 26px; }
+
+  &.is-danger {
+    background: color-mix(in srgb, var(--d3-danger) 12%, transparent);
+    color: var(--d3-danger);
+  }
+}
+
+.gs-state-title {
+  margin: 0;
+  color: var(--d3-text);
+  font-size: var(--d3-fs-md);
+  font-weight: 700;
+}
+
+.gs-state-desc {
+  margin: 0;
+  max-width: 360px;
+  color: var(--d3-text-3);
+  font-size: var(--d3-fs-sm);
+  line-height: 1.6;
+}
+
+.gs-btn {
+  margin-top: var(--d3-space-3);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 38px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--d3-accent);
+  color: var(--d3-text-inverse);
+  font: inherit;
+  font-size: var(--d3-fs-sm);
+  font-weight: 600;
+  cursor: pointer;
+
+  i-tabler { width: 16px; height: 16px; }
+  &:hover { opacity: 0.9; }
+  &:focus-visible { outline: 0; box-shadow: var(--d3-focus-ring); }
+}
+
+// ── Type filters ──
+.gs-scopes {
+  display: flex;
+  gap: 6px;
+  padding: var(--d3-space-3) var(--d3-space-3) var(--d3-space-2);
+  overflow-x: auto;
+  scrollbar-width: none;
+  flex-shrink: 0;
+  border-bottom: 1px solid var(--d3-border);
+
+  &::-webkit-scrollbar { display: none; }
+}
+
+.gs-scope {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 12px;
+  border: 1px solid var(--d3-border);
+  border-radius: var(--d3-radius-pill);
+  background: var(--d3-surface);
+  color: var(--d3-text-2);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color var(--d3-dur-fast) ease, color var(--d3-dur-fast) ease, border-color var(--d3-dur-fast) ease;
+
+  &:hover { background: var(--d3-surface-hover); }
+
+  // Selected: the sidebar's selected-page look.
+  &.is-on {
+    border-color: var(--d3-accent);
+    background: var(--d3-accent);
+    color: var(--d3-text-inverse);
+
+    .gs-scope-count { background: color-mix(in srgb, var(--d3-text-inverse) 18%, transparent); color: inherit; }
+  }
+}
+
+.gs-scope-count {
+  min-width: 18px;
+  padding: 0 6px;
+  border-radius: var(--d3-radius-pill);
+  background: var(--d3-surface-hover);
+  color: var(--d3-text-3);
+  font-size: 11px;
+  line-height: 18px;
+  text-align: center;
+}
+
+// ── Best match ──
+.gs-group.is-best .gs-option {
+  border: 1px solid var(--d3-border);
+  background: var(--d3-surface-muted);
+
+  &.is-active { border-color: var(--d3-accent); background: var(--d3-surface-hover); }
+}
+
+// ── Status / date on the row's end ──
+.gs-option-end {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--d3-space-2);
+  max-width: 45%;
+}
+
+.gs-meta {
+  color: var(--d3-text-3);
+  font-size: var(--d3-fs-xs);
+  white-space: nowrap;
+}
+
+// ── "See all results" ──
+.gs-all {
+  display: flex;
+  align-items: center;
+  gap: var(--d3-space-2);
+  min-height: 44px;
+  margin-top: var(--d3-space-2);
+  padding: 0 var(--d3-space-3);
+  border-top: 1px solid var(--d3-border);
+  border-radius: 0 0 10px 10px;
+  color: var(--d3-text);
+  font-size: var(--d3-fs-sm);
+  font-weight: 600;
+  cursor: pointer;
+
+  i-tabler { width: 18px; height: 18px; color: var(--d3-text-3); }
+  .gs-all-text { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  &.is-active { background: var(--d3-surface-hover); border-radius: 10px; border-top-color: transparent; }
+}
+
+// ── Skeleton ──
+.gs-skeleton { padding-top: var(--d3-space-3); }
+
+.gs-skeleton-row {
+  display: flex;
+  align-items: center;
+  gap: var(--d3-space-3);
+  min-height: 56px;
+  padding: var(--d3-space-2) var(--d3-space-3);
+}
+
+.gs-skeleton-icon,
+.gs-skeleton-lines span {
+  background: linear-gradient(90deg, var(--d3-surface-hover) 25%, var(--d3-surface-muted) 50%, var(--d3-surface-hover) 75%);
+  background-size: 200% 100%;
+  animation: gs-shimmer 1.2s ease-in-out infinite;
+}
+
+.gs-skeleton-icon { width: 38px; height: 38px; border-radius: 10px; flex-shrink: 0; }
+
+.gs-skeleton-lines {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+
+  span { height: 10px; border-radius: 5px; width: 55%; }
+  span + span { width: 32%; }
+}
+
+@keyframes gs-shimmer { to { background-position: -200% 0; } }
+
+// ── Spinner ──
+.gs-spinner {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  border: 2px solid var(--d3-border);
+  border-top-color: var(--d3-text-2);
+  border-radius: 50%;
+  animation: gs-spin 0.7s linear infinite;
+
+  &--sm { width: 14px; height: 14px; }
+}
+
+@keyframes gs-spin { to { transform: rotate(360deg); } }
+
+// ── Footer ──
+.gs-foot {
+  display: flex;
+  align-items: center;
+  gap: var(--d3-space-4);
+  min-height: 42px;
+  padding: 0 var(--d3-space-4);
+  border-top: 1px solid var(--d3-border);
+  background: var(--d3-surface-muted);
+  color: var(--d3-text-3);
+  font-size: var(--d3-fs-xs);
+  flex-shrink: 0;
+}
+
+.gs-foot-keys {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--d3-space-4);
+
+  > span { display: inline-flex; align-items: center; gap: 4px; }
+}
+
+.gs-foot-esc { margin-inline-start: auto; }
+
+// Touch screens: no keyboard hints, "Cancel" instead of Esc.
+@media (max-width: 575px), (hover: none) {
+  .gs-close-text { display: inline; }
+  .gs-close-kbd { display: none; }
+  .gs-foot-keys { display: none; }
+  .gs-foot { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gs-spinner, .gs-skeleton-icon, .gs-skeleton-lines span { animation: none; }
+}
+
+// ── Dropdown: the list under the header field (wide screens) ──
+:host(.is-dropdown) {
+  .gs {
+    max-height: min(560px, calc(100vh - 96px));
+    border: 1px solid var(--d3-border);
+    border-radius: 14px;
+    box-shadow:
+      0 24px 56px -16px rgba(15, 23, 43, 0.26),
+      0 4px 12px -4px rgba(15, 23, 43, 0.08);
+    overflow: hidden;
+    transform-origin: top center;
+    animation: gs-drop 0.14s var(--d3-ease-out, ease-out);
+  }
+
+  .gs-body { border-top: 0; padding-top: var(--d3-space-1); }
+}
+
+@keyframes gs-drop {
+  from { opacity: 0; transform: translateY(-6px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :host(.is-dropdown) .gs { animation: none; }
+}
+
+.gs-scopes + .gs-body { border-top: 0; }

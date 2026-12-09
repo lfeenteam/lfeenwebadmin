@@ -1,10 +1,9 @@
 import { CommonModule } from '@angular/common';
-import { Component, inject, effect, ChangeDetectorRef, OnInit } from '@angular/core';
+import { Component, inject, effect, ChangeDetectorRef, OnInit, AfterViewInit, OnDestroy, ElementRef, ViewChild, NgZone, Injector, afterNextRender } from '@angular/core';
 import { TablerIconsModule } from 'angular-tabler-icons';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { BuildingCardItem, BuildingTab } from '../../interfaces/building-card.model';
 import { CardsBuildsComponent } from './cards-builds/cards-builds.component';
-import { DashboardSubHeaderComponent } from 'src/app/components/dashboard3/dashboard-sub-header/dashboard-sub-header.component';
 import { DashboardLoadingComponent } from 'src/app/components/dashboard3/dashboard-loading/dashboard-loading.component';
 import { DashboardEmptyComponent } from 'src/app/components/dashboard3/dashboard-empty/dashboard-empty.component';
 import { MetricCard, TabOption, ViewMode, BuildFilterOption } from '../../interfaces/dashboard-sub-header.model';
@@ -13,6 +12,9 @@ import { MaterialModule } from 'src/app/material.module';
 import { forkJoin } from 'rxjs';
 import { formatNumber, getVisiblePages } from 'src/app/utils/pagination.util';
 import { AppPluralPipe } from 'src/app/pipes/app-plural.pipe';
+import { CountUpDirective } from '../../directives/count-up.directive';
+import { CatalogIconComponent } from 'src/app/components/dashboard3/catalog-icon/catalog-icon.component';
+import { ADMIN_SEARCH_MAX_LENGTH, clampSearch } from '../../utils/search-text.util';
 
 @Component({
   selector: 'app-all-builds',
@@ -22,16 +24,17 @@ import { AppPluralPipe } from 'src/app/pipes/app-plural.pipe';
     TablerIconsModule,
     TranslateModule,
     MaterialModule,
-    DashboardSubHeaderComponent,
     DashboardLoadingComponent,
     DashboardEmptyComponent,
     CardsBuildsComponent,
-    AppPluralPipe
+    AppPluralPipe,
+    CountUpDirective,
+    CatalogIconComponent
   ],
   templateUrl: './all-builds.component.html',
   styleUrl: './all-builds.component.scss'
 })
-export class AllBuildsComponent implements OnInit {
+export class AllBuildsComponent implements OnInit, AfterViewInit, OnDestroy {
   private buildingService = inject(BuildingReviewService);
   private cdr             = inject(ChangeDetectorRef);
   private translate       = inject(TranslateService);
@@ -40,6 +43,8 @@ export class AllBuildsComponent implements OnInit {
   // The service keeps search / city / type / sort across navigation (like the tab and page),
   // so start from it — otherwise coming back shows an empty box over a still-filtered list (BUG-2655).
   searchQuery                = this.buildingService.searchQuery();
+  /** The API rejects a longer search with a 400 (BUG-3634). */
+  readonly searchMax         = ADMIN_SEARCH_MAX_LENGTH;
   selectedFilters: Record<string, string> = {
     status: 'all',
     city: this.buildingService.city() || 'all',
@@ -47,6 +52,7 @@ export class AllBuildsComponent implements OnInit {
     sort: this.buildingService.newestFirst() ? 'newest' : 'oldest'
   };
   activeFilters: Record<string, string> | undefined = { ...this.selectedFilters };
+  /** Table first; photo cards one click away. */
   viewMode: ViewMode         = 'list';
   allBuildings: BuildingCardItem[] = [];
   isLoading                  = false;
@@ -126,15 +132,20 @@ export class AllBuildsComponent implements OnInit {
       this.isLoading    = this.buildingService.isLoading();
       this.loadError    = this.buildingService.loadFailed();
       this.loadForbidden = this.buildingService.loadForbidden();
-      this.totalPages   = this.buildingService.totalPages();
+      // resource() drops its value while a new page loads; keep the last totals so the
+      // pager stays mounted and the focused page button keeps focus (BUG-3046).
+      if (!this.isLoading) {
+        this.totalPages = this.buildingService.totalPages();
+        this.totalCount = this.buildingService.totalCount();
+      }
       this.currentPage  = this.buildingService.currentPage();
-      this.totalCount   = this.buildingService.totalCount();
       this.pageNumbers  = Array.from({ length: this.totalPages }, (_, i) => i + 1);
 
       const s = this.buildingService.propertyStats();
       if (this.loadError) {
         // "—" rather than stale or zero figures when the request failed.
         this.metrics = this.metrics.map(m => ({ ...m, value: '—' }));
+        this.summary = null;
       } else if (s) {
         this.metrics = [
           { ...this.metrics[0], value: formatNumber(s.total)              },
@@ -142,16 +153,122 @@ export class AllBuildsComponent implements OnInit {
           { ...this.metrics[2], value: formatNumber(s.pendingOrRejected)  },
           { ...this.metrics[3], value: formatNumber(s.underReview)        },
         ];
+        const others = Math.max(0, s.total - s.activeOrPublished - s.pendingOrRejected - s.underReview);
+        this.summary = { total: s.total, parts: [
+          { labelKey: 'd3.allBuilds.cards.activeBuildings',      count: s.activeOrPublished, color: '#16A34A' },
+          { labelKey: 'd3.allBuilds.cards.unpublishedBuildings', count: s.pendingOrRejected, color: '#C9C9C3' },
+          { labelKey: 'd3.allBuilds.cards.underReviewBuildings', count: s.underReview,       color: '#D97706' },
+          { labelKey: 'd3.allBuilds.layout.others',              count: others,              color: '#E8E8E4' },
+        ] };
         // stats aren't affected by the active filter, so this count holds on every tab.
         this.tabs = this.tabs.map(t => t.id === 'banned' ? { ...t, count: s.banned ?? null } : t);
       }
 
       this.cdr.markForCheck();
+      this.placeThumbs();
     });
   }
 
   ngOnInit(): void {
+    // The service is app-wide and keeps its last list; refetch on every visit so the list
+    // and the figures above it are current, and a network failure shows up (BUG-3353).
+    this.buildingService.reload();
     this.loadFilterOptions();
+  }
+
+  // ── Redesign: summary + toolbar ──────────────────────────────────────────
+
+  /** Stats split for the summary panel; null while loading or after a failed load. */
+  summary: { total: number; parts: { labelKey: string; count: number; color: string }[] } | null = null;
+  /** Part hovered in the breakdown — its bar segment stays lit, the rest dim. */
+  focusedPart: number | null = null;
+  /** Thousands grouping for template strings (bar tooltips). */
+  readonly formatNumber = formatNumber;
+
+  share(count: number): number {
+    return this.summary?.total ? Math.round((count / this.summary.total) * 100) : 0;
+  }
+
+  filterItems(id: string) {
+    return this.filterOptions.find(f => f.id === id)?.items ?? [];
+  }
+
+  filterValue(id: string): string {
+    return this.selectedFilters[id] ?? 'all';
+  }
+
+  /** Label shown on the active-filter chip. */
+  filterLabel(id: string): string {
+    const item = this.filterItems(id).find(i => i.value === this.filterValue(id));
+    return item ? this.translate.instant(item.labelKey) : '';
+  }
+
+  /** Search text inside the open filter menu. */
+  menuQuery = '';
+
+  optionLabel(id: string, item: { value: string; labelKey: string }): string {
+    if (item.value === 'all') {
+      return this.translate.instant(id === 'city' ? 'd3.allBuilds.filters.allCities' : 'd3.allBuilds.filters.allTypes');
+    }
+    return this.translate.instant(item.labelKey);
+  }
+
+  /** Trigger text: the chosen option, or "all cities / all types". */
+  ddLabel(id: string): string {
+    const item = this.filterItems(id).find(i => i.value === this.filterValue(id));
+    return item ? this.optionLabel(id, item) : this.optionLabel(id, { value: 'all', labelKey: '' });
+  }
+
+  menuItems(id: string) {
+    const q = this.menuQuery.trim().toLowerCase();
+    const items = this.filterItems(id);
+    return q ? items.filter(i => i.value === 'all' || this.optionLabel(id, i).toLowerCase().includes(q)) : items;
+  }
+
+  setFilter(id: string, value: string): void {
+    this.onFiltersChange({ ...this.selectedFilters, [id]: value });
+    this.activeFilters = { ...this.selectedFilters };
+  }
+
+  // Sliding indicator under the active tab / view (measured from the top-left, also in RTL).
+  @ViewChild('tabsSeg') private tabsSeg?: ElementRef<HTMLElement>;
+  @ViewChild('viewsSeg') private viewsSeg?: ElementRef<HTMLElement>;
+  private zone = inject(NgZone);
+  private injector = inject(Injector);
+  private resizeObs?: ResizeObserver;
+
+  ngAfterViewInit(): void {
+    this.zone.runOutsideAngular(() => {
+      this.resizeObs = new ResizeObserver(() => this.measureThumbs());
+      if (this.tabsSeg) this.resizeObs.observe(this.tabsSeg.nativeElement);
+      if (this.viewsSeg) this.resizeObs.observe(this.viewsSeg.nativeElement);
+      // Fonts change the tab widths once they load.
+      document.fonts?.ready.then(() => this.measureThumbs());
+    });
+    this.placeThumbs();
+  }
+
+  ngOnDestroy(): void {
+    this.resizeObs?.disconnect();
+  }
+
+  private placeThumbs(): void {
+    afterNextRender(() => this.measureThumbs(), { injector: this.injector });
+  }
+
+  private measureThumbs(): void {
+    {
+      for (const seg of [this.tabsSeg?.nativeElement, this.viewsSeg?.nativeElement]) {
+        const thumb = seg?.querySelector<HTMLElement>('.ab-seg__thumb');
+        const on = seg?.querySelector<HTMLElement>('.is-active');
+        if (!thumb) continue;
+        if (!on) { thumb.style.opacity = '0'; continue; }
+        thumb.style.opacity = '1';
+        thumb.style.width = on.offsetWidth + 'px';
+        thumb.style.height = on.offsetHeight + 'px';
+        thumb.style.transform = `translate(${on.offsetLeft}px, ${on.offsetTop}px)`;
+      }
+    }
   }
 
   retryLoad(): void {
@@ -211,9 +328,11 @@ export class AllBuildsComponent implements OnInit {
   onTabChange(tab: string): void {
     this.activeTab = tab;
     this.buildingService.setTab(tab as BuildingTab);
+    this.placeThumbs();
   }
 
   onSearch(query: string): void {
+    query = clampSearch(query);
     this.searchQuery = query;
     this.buildingService.setSearch(query);
   }
@@ -254,6 +373,7 @@ export class AllBuildsComponent implements OnInit {
 
   setViewMode(mode: ViewMode): void {
     this.viewMode = mode;
+    this.placeThumbs();
   }
 
   changePage(page: number): void {

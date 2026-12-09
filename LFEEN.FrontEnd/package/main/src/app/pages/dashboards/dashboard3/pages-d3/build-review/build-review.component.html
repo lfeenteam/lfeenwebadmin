@@ -28,30 +28,82 @@
     </div>
   } @else {
 
-  <!-- Review Status + Progress -->
-<div class="status-progress-row">
-  <span class="status-badge" [ngClass]="'status-badge--' + headerStatusConfig.mod">
-    <i-tabler [name]="headerStatusConfig.icon" class="status-icon"></i-tabler>
-    {{ headerStatusConfig.labelKey | translate }}
-  </span>
-
-  @if (canBan && buildingId) {
-    <app-ban-listing-button
-      kind="property"
-      size="sm"
-      [listingId]="buildingId"
-      [listingName]="building.name"
-      (changed)="onBanChanged()" />
-  }
-
-  <div class="progress-section">
-    <span class="progress-title">{{ 'd3.buildReview.status.progressLabel' | translate }}</span>
-    <div class="progress-bar-wrap">
-      <div class="progress-bar" [style.width.%]="progressPercent"></div>
+  <!-- ===== Header: photo, status, identity, key facts ===== -->
+  <section class="tw-grid tw-overflow-hidden tw-rounded-[24px] tw-border tw-border-solid tw-border-site-line tw-bg-white md:tw-grid-cols-[300px_minmax(0,1fr)] tw-animate-rise tw-group/hero">
+    <div class="tw-relative tw-min-h-[200px] tw-overflow-hidden tw-bg-site-soft">
+      @if (building.imageUrl && !imageError) {
+        <img class="tw-absolute tw-inset-0 tw-h-full tw-w-full tw-object-cover tw-transition-transform tw-duration-700 tw-ease-soft group-hover/hero:tw-scale-105"
+          [src]="building.imageUrl" [alt]="'d3.buildReview.buildingInfo.imageAlt' | translate" (error)="imageError = true" />
+      } @else {
+        <span class="tw-absolute tw-inset-0 tw-grid tw-place-items-center tw-bg-gradient-to-br tw-from-warm-700 tw-to-stone-900 tw-text-[40px] tw-font-black tw-text-white/40">{{ building.name | slice:0:2 }}</span>
+      }
     </div>
-    <span class="progress-count">{{ 'd3.buildReview.status.progressCount' | translate: { completed: completedCount, total: visibleReviewSections.length } }}</span>
-  </div>
-</div>
+
+    <div class="tw-flex tw-min-w-0 tw-flex-col tw-gap-3.5 tw-p-[22px]">
+      <div class="tw-flex tw-flex-wrap tw-items-center tw-gap-2">
+        <span class="tw-inline-flex tw-items-center tw-gap-1.5 tw-whitespace-nowrap tw-rounded-full tw-border tw-border-solid tw-px-3 tw-py-1 tw-text-xs tw-font-extrabold"
+          [ngClass]="pillClass(headerStatusConfig.mod)">
+          <i-tabler [name]="headerStatusConfig.icon" class="icon-14"></i-tabler>
+          {{ headerStatusConfig.labelKey | translate }}
+        </span>
+        @if (building.id) {
+          <button type="button" (click)="copyId()"
+            class="tw-inline-flex tw-cursor-pointer tw-items-center tw-gap-1.5 tw-rounded-lg tw-border tw-border-solid tw-bg-site-canvas tw-px-2 tw-py-0.5 tw-transition-colors tw-duration-hover hover:tw-border-site-line-strong hover:tw-text-site-ink"
+            [ngClass]="idCopied ? 'tw-border-green-200 tw-text-green-600' : 'tw-border-site-line tw-text-site-sub'"
+            [title]="(idCopied ? 'd3.buildReview.layout.copied' : 'd3.buildReview.layout.copyId') | translate"
+            [attr.aria-label]="'d3.buildReview.layout.copyId' | translate">
+            <span class="br-mono" dir="ltr">{{ building.id }}</span>
+            <i-tabler [name]="idCopied ? 'check' : 'copy'" class="icon-14"></i-tabler>
+          </button>
+        }
+        <span class="tw-flex-1"></span>
+        @if (canBan && buildingId) {
+          <app-ban-listing-button kind="property" size="sm" [listingId]="buildingId" [listingName]="building.name" (changed)="onBanChanged()" />
+        }
+      </div>
+
+      <div>
+        <h2 class="tw-m-0 tw-text-[26px] tw-font-black tw-leading-snug tw-text-site-ink">{{ building.name | translate }}</h2>
+        @if (building.location) {
+          <p class="tw-m-0 tw-mt-1 tw-flex tw-items-center tw-gap-1.5 tw-text-[13px] tw-text-site-sub">
+            <i-tabler name="map-pin" class="icon-14"></i-tabler>{{ building.location | translate }}
+          </p>
+        }
+      </div>
+
+      <div class="tw-mt-auto tw-grid tw-grid-cols-1 tw-gap-2.5 sm:tw-grid-cols-3">
+        <div class="br-fact tw-animate-rise" style="animation-delay: 120ms">
+          <span class="tw-grid tw-h-[34px] tw-w-[34px] tw-shrink-0 tw-place-items-center tw-overflow-hidden tw-rounded-[10px] tw-bg-site-ink tw-text-xs tw-font-black tw-text-white">
+            @if (building.organizationLogoUrl && !orgLogoError) {
+              <img class="tw-h-full tw-w-full tw-object-cover" [src]="building.organizationLogoUrl" alt="" (error)="orgLogoError = true" />
+            } @else {
+              {{ building.organization | slice:0:2 }}
+            }
+          </span>
+          <div class="tw-min-w-0">
+            <small class="tw-block tw-text-[11px] tw-font-bold tw-text-site-faint">{{ operatorLabelKey | translate }}</small>
+            <b class="tw-block tw-truncate tw-text-sm tw-font-black tw-text-site-ink">{{ building.organization || '—' }}</b>
+          </div>
+        </div>
+        <div class="br-fact tw-animate-rise" style="animation-delay: 190ms">
+          <span class="br-fact__ic"><i-tabler name="door" class="icon-18"></i-tabler></span>
+          <div class="tw-min-w-0">
+            <small class="tw-block tw-text-[11px] tw-font-bold tw-text-site-faint">{{ 'd3.buildReview.buildingInfo.totalUnitsLabel' | translate }}</small>
+            <b class="tw-block tw-text-sm tw-font-black tw-tabular-nums tw-text-site-ink">{{ building.totalUnits }}</b>
+          </div>
+        </div>
+        @if (building.propertyTypeName) {
+          <div class="br-fact tw-animate-rise" style="animation-delay: 260ms">
+            <span class="br-fact__ic"><i-tabler name="building" class="icon-18"></i-tabler></span>
+            <div class="tw-min-w-0">
+              <small class="tw-block tw-text-[11px] tw-font-bold tw-text-site-faint">{{ 'd3.buildReview.layout.propertyType' | translate }}</small>
+              <b class="tw-block tw-truncate tw-text-sm tw-font-black tw-text-site-ink">{{ building.propertyTypeName }}</b>
+            </div>
+          </div>
+        }
+      </div>
+    </div>
+  </section>
 
   @if (isBanned) {
     <app-listing-ban-banner
@@ -63,185 +115,251 @@
       (changed)="onBanChanged()" />
   }
 
-  <!-- Building Info Card -->
-<div class="building-card">
-  <div class="building-image">
-    @if (building.imageUrl && !imageError) {
-      <img
-        [src]="building.imageUrl"
-        [alt]="'d3.buildReview.buildingInfo.imageAlt' | translate"
-        (error)="imageError = true"
-      />
-    } @else {
-      <div class="building-initials">{{ building.name | slice:0:2 }}</div>
-    }
-  </div>
+  <!-- ===== Section bar + stepper (inside a section) ===== -->
+  @if (currentSection; as cur) {
+    <section class="tw-flex tw-flex-col tw-gap-4 tw-rounded-[22px] tw-border tw-border-solid tw-border-site-line tw-bg-white tw-p-4 tw-animate-rise">
+      <div class="tw-flex tw-flex-wrap tw-items-center tw-gap-3">
+        <button type="button" (click)="onBack()" [attr.aria-label]="'d3.buildReview.layout.backToSections' | translate" [title]="'d3.buildReview.layout.backToSections' | translate"
+          class="br-back tw-grid tw-h-[38px] tw-w-[38px] tw-shrink-0 tw-cursor-pointer tw-place-items-center tw-rounded-[11px] tw-border tw-border-solid tw-border-site-line tw-bg-white tw-text-site-ink tw-transition-colors tw-duration-hover hover:tw-border-site-line-strong hover:tw-bg-site-canvas">
+          <i-tabler [name]="currentDir === 'rtl' ? 'arrow-right' : 'arrow-left'" class="icon-18"></i-tabler>
+        </button>
+        <div class="tw-min-w-0 tw-flex-1">
+          <small class="tw-block tw-text-xs tw-font-bold tw-text-site-faint">{{ 'd3.buildReview.layout.sectionOf' | translate: { n: currentPosition, total: visibleReviewSections.length } }}</small>
+          <h2 class="tw-m-0 tw-text-lg tw-font-black tw-text-site-ink">{{ cur.titleKey | translate }}</h2>
+        </div>
+        <span class="tw-inline-flex tw-items-center tw-gap-1.5 tw-whitespace-nowrap tw-rounded-full tw-border tw-border-solid tw-px-3 tw-py-1 tw-text-xs tw-font-extrabold"
+          [ngClass]="pillClass(cur.status === 'accepted' ? 'approved' : cur.status === 'rejected' ? 'rejected' : 'draft')">
+          {{ (cur.status === 'accepted'
+            ? 'd3.buildReview.sections.statusAccepted'
+            : cur.status === 'rejected' ? 'd3.buildReview.sections.statusRejected' : 'd3.buildReview.sections.statusPending') | translate }}
+        </span>
+      </div>
 
-  <div class="building-info">
-    <div class="building-header">
-      <h4 class="building-name">{{ building.name | translate }}</h4>
-    <span class="building-id">{{ building.id }}</span>
-    </div>
-
-    <div class="building-location">
-      <span class="location-icon"> <i-tabler name="map-pin" class="location-icon"></i-tabler></span>
-      <span>{{ building.location | translate }}</span>
-    </div>
-
- <div class="building-org">
-  <span class="org-label">{{ operatorLabelKey | translate }}</span>
-
-  <span class="org-badge">
-    <span class="org-dot">
-      @if (building.organizationLogoUrl && !orgLogoError) {
-        <img [src]="building.organizationLogoUrl" alt="company" (error)="orgLogoError = true" />
-      } @else {
-        <span class="org-initials">{{ building.organization | slice:0:2 }}</span>
-      }
-    </span>
-    <span>{{ building.organization }}</span>
-  </span>
-</div>
-  </div>
-
-  <div class="building-meta">
-    <div class="units-box">
-      <span class="units-label">{{ 'd3.buildReview.buildingInfo.totalUnitsLabel' | translate }}</span>
-      <span class="units-count">{{ building.totalUnits }}</span>
-    </div>
-  </div>
-</div>
+      <!-- Connected circles; the line after a decided step fills in -->
+      <ol class="tw-m-0 tw-flex tw-list-none tw-p-0" [attr.aria-label]="'d3.buildReview.layout.sectionsTitle' | translate">
+        @for (step of visibleReviewSections; track step.titleKey; let i = $index; let last = $last) {
+          <li class="tw-relative tw-flex tw-min-w-0 tw-flex-1 tw-flex-col tw-items-center">
+            @if (!last) {
+              <span class="tw-absolute tw-top-[17px] tw-start-1/2 tw-h-[2px] tw-w-full tw-overflow-hidden tw-rounded-full tw-bg-site-soft" aria-hidden="true">
+                <span class="br-line tw-block tw-h-full tw-w-full"
+                  [ngClass]="step.status === 'accepted' ? 'tw-bg-green-600' : step.status === 'rejected' ? 'tw-bg-red-600' : 'tw-bg-transparent'"
+                  [style.animation-delay.ms]="200 + i * 140"></span>
+              </span>
+            }
+            <button type="button" (click)="openSection(step.index)" [attr.aria-current]="step.index === cur.index ? 'step' : null"
+              class="tw-relative tw-z-[1] tw-flex tw-cursor-pointer tw-flex-col tw-items-center tw-gap-2 tw-border-0 tw-bg-transparent tw-p-0 tw-font-cairo">
+              <span class="tw-grid tw-h-9 tw-w-9 tw-place-items-center tw-rounded-full tw-text-[13px] tw-font-black tw-transition-[transform,box-shadow] tw-duration-300 tw-ease-soft hover:tw-scale-110"
+                [ngClass]="step.status === 'accepted'
+                  ? 'tw-bg-green-600 tw-text-white tw-animate-pop'
+                  : step.status === 'rejected'
+                    ? 'tw-bg-red-600 tw-text-white tw-animate-pop'
+                    : step.index === cur.index
+                      ? 'tw-border-2 tw-border-solid tw-border-site-ink tw-bg-white tw-text-site-ink'
+                      : 'tw-border tw-border-solid tw-border-site-line tw-bg-site-canvas tw-text-site-faint'"
+                [class.br-current]="step.index === cur.index"
+                [style.animation-delay.ms]="i * 90">
+                @if (step.status === 'accepted') {
+                  <i-tabler name="check" class="icon-16"></i-tabler>
+                } @else if (step.status === 'rejected') {
+                  <i-tabler name="x" class="icon-16"></i-tabler>
+                } @else {
+                  {{ i + 1 }}
+                }
+              </span>
+              <span class="tw-max-w-full tw-truncate tw-px-1 tw-text-xs tw-transition-colors"
+                [ngClass]="step.index === cur.index ? 'tw-font-black tw-text-site-ink' : 'tw-font-bold tw-text-site-faint hover:tw-text-site-ink'">
+                {{ step.titleKey | translate }}
+              </span>
+            </button>
+          </li>
+        }
+      </ol>
+    </section>
+  }
 
   <!-- Review Sections or Image Review -->
   @if (currentView === 'list') {
-    <div class="review-sections" [style.--section-count]="visibleReviewSections.length">
-      @for (section of visibleReviewSections; track section.titleKey) {
-        <div
-          class="review-card"
-          [class.accepted]="section.status === 'accepted'"
-          [class.rejected]="section.status === 'rejected'"
-          [class.pending]="section.status === 'pending'"
-          (click)="openSection(section.index)"
-        >
-         <div class="review-card-inner">
-          <span
-            class="review-icon-box"
-            [class.success]="section.status === 'accepted'"
-            [class.danger]="section.status === 'rejected'"
-          >
-            @if (section.status === 'accepted') {
-              <i-tabler name="circle-check" class="status-icon"></i-tabler>
-            } @else if (section.status === 'rejected') {
-              <i-tabler name="circle-x" class="status-icon"></i-tabler>
-            } @else if (section.iconUrl) {
-              <img class="review-icon" [src]="section.iconUrl" [alt]="section.titleKey | translate" />
-            } @else {
-              <i-tabler [name]="section.tablerIcon || 'file-text'" class="status-icon"></i-tabler>
+
+    <!-- ===== Sections: progress ring + one card per section ===== -->
+    <section class="tw-flex tw-flex-col tw-gap-4 tw-rounded-[24px] tw-border tw-border-solid tw-border-site-line tw-bg-white tw-p-[18px] tw-animate-rise" style="animation-delay: 80ms">
+      <div class="tw-flex tw-flex-wrap tw-items-center tw-gap-3.5">
+        <div class="tw-relative tw-h-[54px] tw-w-[54px] tw-shrink-0">
+          <svg viewBox="0 0 54 54" class="tw-h-full tw-w-full -tw-rotate-90">
+            <circle cx="27" cy="27" r="23" fill="none" style="stroke: var(--d3-ink-100)" stroke-width="5"></circle>
+            <circle cx="27" cy="27" r="23" fill="none" stroke-width="5" stroke-linecap="round"
+              class="br-ring" [style.stroke]="ringColor" [attr.stroke-dasharray]="ringLength" [attr.stroke-dashoffset]="ringOffset"></circle>
+          </svg>
+          <span class="tw-absolute tw-inset-0 tw-grid tw-place-items-center tw-text-[13px] tw-font-black tw-tabular-nums tw-text-site-ink">{{ completedCount }}/{{ visibleReviewSections.length }}</span>
+        </div>
+        <div class="tw-min-w-[200px] tw-flex-1">
+          <h2 class="tw-m-0 tw-text-base tw-font-black tw-text-site-ink">{{ 'd3.buildReview.layout.sectionsTitle' | translate }}</h2>
+          <p class="tw-m-0 tw-mt-0.5 tw-text-[13px] tw-text-site-sub">
+            {{ allSectionsComplete
+              ? ('d3.buildReview.layout.allReviewed' | translate)
+              : ('d3.buildReview.layout.remaining' | translate: { count: visibleReviewSections.length - completedCount, total: visibleReviewSections.length }) }}
+          </p>
+        </div>
+        <div class="tw-flex tw-flex-wrap tw-gap-3.5 tw-text-xs tw-font-bold tw-text-site-sub">
+          <span class="tw-inline-flex tw-items-center tw-gap-1.5"><i class="tw-h-2 tw-w-2 tw-rounded-full tw-bg-green-600"></i>{{ 'd3.buildReview.layout.accepted' | translate }}</span>
+          <span class="tw-inline-flex tw-items-center tw-gap-1.5"><i class="tw-h-2 tw-w-2 tw-rounded-full tw-bg-red-600"></i>{{ 'd3.buildReview.layout.rejected' | translate }}</span>
+          <span class="tw-inline-flex tw-items-center tw-gap-1.5"><i class="tw-h-2 tw-w-2 tw-rounded-full tw-bg-site-line-strong"></i>{{ 'd3.buildReview.layout.pending' | translate }}</span>
+        </div>
+      </div>
+
+      <div class="tw-grid tw-grid-cols-[repeat(auto-fit,minmax(240px,1fr))] tw-gap-3">
+        @for (section of visibleReviewSections; track section.titleKey; let i = $index) {
+          <button type="button" (click)="openSection(section.index)"
+            class="br-sec tw-font-cairo tw-group/sec tw-relative tw-flex tw-cursor-pointer tw-flex-col tw-gap-3 tw-rounded-[18px] tw-border tw-border-solid tw-bg-white tw-p-3.5 tw-text-start tw-animate-rise tw-transition-[transform,border-color,box-shadow] tw-duration-300 tw-ease-soft hover:-tw-translate-y-[3px] hover:tw-shadow-[0_18px_32px_-22px_rgba(17,17,16,0.3)]"
+            [ngClass]="section.status === 'accepted' ? 'tw-border-green-200' : section.status === 'rejected' ? 'tw-border-red-200' : (section.index === nextSectionIndex ? 'tw-border-site-ink' : 'tw-border-site-line hover:tw-border-site-line-strong')"
+            [style.animation-delay.ms]="160 + i * 70">
+            @if (section.index === nextSectionIndex && !viewOnly) {
+              <span class="tw-absolute -tw-top-2.5 tw-end-3.5 tw-rounded-full tw-bg-site-ink tw-px-2 tw-py-px tw-text-[11px] tw-font-extrabold tw-text-white">{{ (completedCount ? 'd3.buildReview.layout.next' : 'd3.buildReview.layout.startHere') | translate }}</span>
             }
-          </span>
-        
-          <div class="title-stack">
-            <span class="review-title">{{ section.titleKey | translate }}</span>
-            <span class="review-status-text" [ngClass]="section.status">
-              {{
-                (section.status === 'accepted'
+            <div class="tw-flex tw-items-center tw-gap-2.5">
+              <span class="tw-grid tw-h-10 tw-w-10 tw-shrink-0 tw-place-items-center tw-rounded-xl tw-border tw-border-solid tw-border-site-line tw-bg-site-canvas tw-text-site-ink">
+                @if (section.iconUrl) {
+                  <img class="tw-h-5 tw-w-5" [src]="section.iconUrl" alt="" />
+                } @else {
+                  <i-tabler [name]="section.tablerIcon || 'file-text'" class="icon-20"></i-tabler>
+                }
+              </span>
+              <h3 class="tw-m-0 tw-flex-1 tw-text-[15px] tw-font-extrabold tw-leading-snug tw-text-site-ink">{{ section.titleKey | translate }}</h3>
+              <span class="tw-grid tw-h-[26px] tw-w-[26px] tw-shrink-0 tw-place-items-center tw-rounded-full tw-text-xs tw-font-black"
+                [ngClass]="section.status === 'accepted' ? 'tw-bg-green-600 tw-text-white tw-animate-pop' : section.status === 'rejected' ? 'tw-bg-red-600 tw-text-white tw-animate-pop' : 'tw-bg-site-soft tw-text-site-sub'">
+                @if (section.status === 'accepted') {
+                  <i-tabler name="check" class="icon-14"></i-tabler>
+                } @else if (section.status === 'rejected') {
+                  <i-tabler name="x" class="icon-14"></i-tabler>
+                } @else {
+                  {{ i + 1 }}
+                }
+              </span>
+            </div>
+            <p class="br-clamp tw-m-0 tw-min-h-10 tw-text-xs tw-leading-relaxed"
+              [ngClass]="section.status === 'rejected' ? 'tw-text-red-600' : 'tw-text-site-sub'">
+              {{ section.status === 'rejected' && section.notes
+                ? section.notes
+                : ((section.status === 'accepted' ? 'd3.buildReview.layout.acceptedNote' : 'd3.buildReview.layout.pendingNote') | translate) }}
+            </p>
+            <div class="tw-flex tw-items-center tw-justify-between tw-gap-2">
+              <span class="tw-inline-flex tw-items-center tw-gap-1.5 tw-whitespace-nowrap tw-rounded-full tw-border tw-border-solid tw-px-2.5 tw-py-0.5 tw-text-xs tw-font-extrabold"
+                [ngClass]="pillClass(section.status === 'accepted' ? 'approved' : section.status === 'rejected' ? 'rejected' : 'draft')">
+                {{ (section.status === 'accepted'
                   ? 'd3.buildReview.sections.statusAccepted'
                   : section.status === 'rejected'
                     ? 'd3.buildReview.sections.statusRejected'
-                    : 'd3.buildReview.sections.statusPending') | translate
-              }}
-            </span>
+                    : 'd3.buildReview.sections.statusPending') | translate }}
+              </span>
+              <span class="tw-inline-flex tw-items-center tw-gap-1.5 tw-text-xs tw-font-extrabold tw-text-site-ink">
+                {{ (section.status === 'pending' && !viewOnly ? 'd3.buildReview.layout.startReview' : 'd3.buildReview.layout.open') | translate }}
+                <i-tabler [name]="currentDir === 'rtl' ? 'arrow-left' : 'arrow-right'" class="icon-14 br-nudge"></i-tabler>
+              </span>
+            </div>
+          </button>
+        }
+      </div>
+    </section>
+
+    <!-- ===== Final decision: content follows the review state ===== -->
+    <section class="tw-flex tw-flex-col tw-gap-3.5 tw-rounded-[24px] tw-border tw-border-solid tw-bg-white tw-p-[18px] tw-animate-rise"
+      style="animation-delay: 160ms"
+      [ngClass]="!allSectionsComplete ? 'tw-border-site-line' : (isFinalSuccess ? 'tw-border-green-200' : 'tw-border-red-200')">
+
+      <div class="tw-flex tw-items-center tw-gap-3">
+        @if (!allSectionsComplete) {
+          <span class="br-d-ic tw-border tw-border-solid tw-border-site-line tw-bg-site-canvas tw-text-site-sub"><i-tabler name="lock" class="icon-22"></i-tabler></span>
+          <div>
+            <h3 class="tw-m-0 tw-text-base tw-font-black tw-text-site-ink">{{ 'd3.buildReview.layout.finalTitle' | translate }}</h3>
+            <p class="tw-m-0 tw-mt-0.5 tw-text-[13px] tw-leading-relaxed tw-text-site-sub">{{ 'd3.buildReview.actions.lockNotice' | translate }}</p>
           </div>
-        
-          <button class="review-arrow">
-            <i-tabler [name]="currentDir === 'rtl' ? 'arrow-left' : 'arrow-right'"></i-tabler>
+        } @else if (isFinalApproved) {
+          <span class="br-d-ic tw-animate-pop tw-bg-green-50 tw-text-green-600"><i-tabler name="circle-check" class="icon-22"></i-tabler></span>
+          <div>
+            <h3 class="tw-m-0 tw-text-base tw-font-black tw-text-site-ink">{{ 'd3.buildReview.finalDecision.alreadyApprovedTitle' | translate }}</h3>
+            <p class="tw-m-0 tw-mt-0.5 tw-text-[13px] tw-leading-relaxed tw-text-site-sub">{{ 'd3.buildReview.finalDecision.alreadyApprovedDesc' | translate }}</p>
+          </div>
+        } @else if (isFinalSuccess) {
+          <span class="br-d-ic tw-animate-pop tw-bg-green-50 tw-text-green-600"><i-tabler name="confetti" class="icon-22"></i-tabler></span>
+          <div>
+            <h3 class="tw-m-0 tw-text-base tw-font-black tw-text-site-ink">{{ 'd3.buildReview.finalDecision.readyTitle' | translate }}</h3>
+            <p class="tw-m-0 tw-mt-0.5 tw-text-[13px] tw-leading-relaxed tw-text-site-sub">{{ 'd3.buildReview.finalDecision.readyDesc' | translate }}</p>
+          </div>
+        } @else {
+          <span class="br-d-ic tw-animate-pop tw-bg-red-50 tw-text-red-600"><i-tabler name="clipboard-list" class="icon-22"></i-tabler></span>
+          <div>
+            <h3 class="tw-m-0 tw-text-base tw-font-black tw-text-site-ink">{{ 'd3.buildReview.finalDecision.rejectionSummaryTitle' | translate }}</h3>
+            <p class="tw-m-0 tw-mt-0.5 tw-text-[13px] tw-leading-relaxed tw-text-site-sub">{{ 'd3.buildReview.layout.rejectionHint' | translate }}</p>
+          </div>
+        }
+      </div>
+
+      @if (allSectionsComplete && rejectedSectionsSummary.length) {
+        <ol class="tw-m-0 tw-flex tw-list-none tw-flex-col tw-gap-2 tw-p-0">
+          @for (section of rejectedSectionsSummary; track section.titleKey; let i = $index) {
+            <li class="tw-flex tw-gap-2.5 tw-rounded-[14px] tw-border tw-border-solid tw-border-red-200 tw-bg-red-50 tw-px-3 tw-py-2.5 tw-animate-rise" [style.animation-delay.ms]="200 + i * 60">
+              <span class="tw-grid tw-h-[22px] tw-w-[22px] tw-shrink-0 tw-place-items-center tw-rounded-full tw-bg-red-600 tw-text-[11px] tw-font-black tw-text-white">{{ i + 1 }}</span>
+              <div class="tw-min-w-0">
+                <b class="tw-block tw-text-[13px] tw-text-site-ink">{{ 'd3.buildReview.finalDecision.sectionNotesPrefix' | translate }} {{ section.titleKey | translate }}</b>
+                @if (section.notes) {
+                  <p class="tw-m-0 tw-mt-0.5 tw-whitespace-pre-line tw-text-[13px] tw-leading-relaxed tw-text-site-sub">{{ section.notes }}</p>
+                }
+              </div>
+            </li>
+          }
+        </ol>
+      }
+
+      @if ((isFinalApproved && finalNotes.trim()) || (!isFinalApproved && allSectionsComplete)) {
+        <div>
+          <label for="br-final-notes" class="tw-mb-1.5 tw-flex tw-flex-wrap tw-justify-between tw-gap-2 tw-text-[13px] tw-font-extrabold tw-text-site-ink">
+            {{ 'd3.buildReview.finalDecision.finalNotesOptionalLabel' | translate }}
+            @if (!viewOnly) {
+              <small class="tw-text-xs tw-font-semibold tw-text-site-faint">{{ (isDisplayed ? 'd3.buildReview.finalDecision.finalNotesHintRejectOnly' : 'd3.buildReview.finalDecision.finalNotesHint') | translate }}</small>
+            }
+          </label>
+          <textarea id="br-final-notes" rows="3"
+            [(ngModel)]="finalNotes"
+            [readonly]="viewOnly"
+            [placeholder]="'d3.buildReview.finalDecision.finalNotesOptionalPlaceholder' | translate"
+            class="tw-box-border tw-w-full tw-resize-none tw-rounded-xl tw-border tw-border-solid tw-border-site-line tw-px-3 tw-py-2.5 tw-font-cairo tw-text-[13px] tw-leading-relaxed tw-text-site-ink tw-outline-none tw-transition-shadow tw-duration-hover placeholder:tw-text-site-faint focus:tw-border-site-ink focus:tw-shadow-[0_0_0_3px_rgba(17,17,16,0.06)] read-only:tw-bg-site-canvas"></textarea>
+        </div>
+      }
+
+      @if (!viewOnly) {
+        <div class="tw-flex tw-flex-wrap tw-gap-2">
+          @if (showApproveButton) {
+            <button type="button" (click)="onApprove()" [disabled]="isApproveDisabled || isFinalSubmitting"
+              class="tw-inline-flex tw-h-[46px] tw-min-w-[180px] tw-flex-1 tw-cursor-pointer tw-items-center tw-justify-center tw-gap-2 tw-rounded-[13px] tw-border-0 tw-bg-site-ink tw-font-cairo tw-text-sm tw-font-extrabold tw-text-white tw-transition-colors tw-duration-hover hover:enabled:tw-bg-black disabled:tw-cursor-not-allowed disabled:tw-opacity-40">
+              <i-tabler name="circle-check" class="icon-18"></i-tabler>
+              {{ 'd3.buildReview.actions.approve' | translate }}
+            </button>
+          }
+          <button type="button" (click)="onReject()" [disabled]="isRejectDisabled || isFinalSubmitting"
+            class="tw-inline-flex tw-h-[46px] tw-min-w-[180px] tw-flex-1 tw-cursor-pointer tw-items-center tw-justify-center tw-gap-2 tw-rounded-[13px] tw-border tw-border-solid tw-border-red-200 tw-bg-white tw-font-cairo tw-text-sm tw-font-extrabold tw-text-red-600 tw-transition-colors tw-duration-hover hover:enabled:tw-bg-red-50 disabled:tw-cursor-not-allowed disabled:tw-opacity-40">
+            <i-tabler name="circle-x" class="icon-18"></i-tabler>
+            {{ 'd3.buildReview.actions.reject' | translate }}
           </button>
         </div>
-        </div>
       }
-    </div>
-  
-    <!-- Notes Section (Main view) -->
-    <div class="notes-section" *ngIf="false"> <!-- Hidden in main view until needed -->
-      <div class="notes-header">
-        <span class="notes-title">{{ 'd3.buildReview.images.notesTitle' | translate }}</span>
-        <span class="notes-required">{{ 'd3.buildReview.images.notesRequired' | translate }}</span>
-      </div>
-      <textarea
-        class="notes-textarea"
-        [placeholder]="'d3.buildReview.images.notesPlaceholder' | translate"
-        rows="4"
-      ></textarea>
-    </div>
-  
-    @if (allSectionsComplete && isFinalSuccess && !viewOnly && !isApproveDisabled && !isFinalSubmitting) {
-      <div class="success-final-card inline-final-card">
-        <div class="celebrate-icon">
-          <i-tabler name="confetti"></i-tabler>
-        </div>
-        <h3>{{ 'd3.buildReview.finalDecision.readyTitle' | translate }}</h3>
-        <p>{{ 'd3.buildReview.finalDecision.readyDesc' | translate }}</p>
-      </div>
-    }
+    </section>
 
-    @if ((isFinalApproved && finalNotes.trim()) || (!isFinalApproved && allSectionsComplete)) {
-      <div class="final-notes-inline">
-        <div class="notes-label-row">
-          <span class="input-label">{{ 'd3.buildReview.finalDecision.finalNotesOptionalLabel' | translate }}</span>
-          @if (!viewOnly) {
-            <small class="notes-hint">{{ (isDisplayed ? 'd3.buildReview.finalDecision.finalNotesHintRejectOnly' : 'd3.buildReview.finalDecision.finalNotesHint') | translate }}</small>
-          }
-        </div>
-        <textarea
-          [(ngModel)]="finalNotes"
-          [readonly]="viewOnly"
-          [class.is-readonly]="viewOnly"
-          [placeholder]="'d3.buildReview.finalDecision.finalNotesOptionalPlaceholder' | translate"
-          rows="3"
-        ></textarea>
-      </div>
-    }
-
-    <!-- Action Buttons -->
-    <div class="action-wrapper">
-      @if (!viewOnly) {
-      <div class="action-buttons" [class.single-action]="!showApproveButton">
-        @if (showApproveButton) {
-        <button
-          class="btn btn-approve"
-          [class.active]="!isApproveDisabled"
-          [disabled]="isApproveDisabled || isFinalSubmitting"
-          (click)="onApprove()"
-        >
-          <span>{{ 'd3.buildReview.actions.approve' | translate }}</span>
-          <i-tabler name="circle-check" class="btn-icon"></i-tabler>
-        </button>
-        }
-
-        <button class="btn btn-reject" [class.active]="!isRejectDisabled" [disabled]="isRejectDisabled || isFinalSubmitting" (click)="onReject()">
-          <span>{{ 'd3.buildReview.actions.reject' | translate }}</span>
-          <i-tabler name="circle-x" class="btn-icon"></i-tabler>
-        </button>
-      </div>
-      }
-
-      @if (!allSectionsComplete) {
-      <div class="lock-notice">
-        <i-tabler name="lock" class="lock-icon"></i-tabler>
-        <span>{{ 'd3.buildReview.actions.lockNotice' | translate }}</span>
-      </div>
-      }
-    </div>
   } @else if (currentView === 'basicInfo') {
-    <app-review-basic-info [building]="building" [propertyId]="buildingId || ''" [readOnly]="viewOnly || reviewSections[0].completed" (back)="onBack()" (approve)="onSectionApproved(0, $event)"></app-review-basic-info>
+    <app-review-basic-info [building]="building" [propertyId]="buildingId || ''" [readOnly]="viewOnly || reviewSections[0].completed"
+      [sectionStatus]="reviewSections[0].status" [nextTitleKey]="nextSection?.titleKey ?? null"
+      (back)="onBack()" (approve)="onSectionApproved(0, $event)" (next)="openNextSection()"></app-review-basic-info>
   } @else if (currentView === 'images') {
-    <app-review-image [propertyId]="buildingId || ''" [readOnly]="viewOnly || isImagesReadOnly" (back)="onBack()" (approve)="onSectionApproved(1, $event)"></app-review-image>
+    <app-review-image [propertyId]="buildingId || ''" [readOnly]="viewOnly || isImagesReadOnly"
+      [sectionStatus]="reviewSections[1].status" [nextTitleKey]="nextSection?.titleKey ?? null"
+      (back)="onBack()" (approve)="onSectionApproved(1, $event)" (next)="openNextSection()"></app-review-image>
   } @else if (currentView === 'location') {
-    <app-review-location [building]="building" [propertyId]="buildingId || ''" [readOnly]="viewOnly || reviewSections[2].completed" (back)="onBack()" (approve)="onSectionApproved(2, $event)"></app-review-location>
+    <app-review-location [building]="building" [propertyId]="buildingId || ''" [readOnly]="viewOnly || reviewSections[2].completed"
+      [sectionStatus]="reviewSections[2].status" [nextTitleKey]="nextSection?.titleKey ?? null" (next)="openNextSection()" (back)="onBack()" (approve)="onSectionApproved(2, $event)"></app-review-location>
   } @else if (currentView === 'terms') {
-    <app-review-terms [propertyId]="buildingId || ''" [readOnly]="viewOnly || reviewSections[3].completed" [conditionsReadOnly]="isBanned" (back)="onBack()" (approve)="onSectionApproved(3, $event)"></app-review-terms>
+    <app-review-terms [propertyId]="buildingId || ''" [readOnly]="viewOnly || reviewSections[3].completed" [conditionsReadOnly]="isBanned"
+      [sectionStatus]="reviewSections[3].status" [nextTitleKey]="nextSection?.titleKey ?? null" (next)="openNextSection()" (back)="onBack()" (approve)="onSectionApproved(3, $event)"></app-review-terms>
   } @else if (currentView === 'license') {
-    <app-review-license [propertyId]="buildingId || ''" [readOnly]="viewOnly || reviewSections[4].completed" (back)="onBack()" (approve)="onSectionApproved(4, $event)"></app-review-license>
+    <app-review-license [propertyId]="buildingId || ''" [readOnly]="viewOnly || reviewSections[4].completed"
+      [sectionStatus]="reviewSections[4].status" [nextTitleKey]="nextSection?.titleKey ?? null" (next)="openNextSection()" (back)="onBack()" (approve)="onSectionApproved(4, $event)"></app-review-license>
   } @else if (currentView === 'final') {
     <div class="final-decision-container">
         

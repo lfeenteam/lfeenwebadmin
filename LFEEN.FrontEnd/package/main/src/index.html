@@ -2,9 +2,31 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <title>LFEEN</title>
+  <!-- Content-Security-Policy (BUG-3196). GitHub Pages can't send it as a header, so it
+       lives here and must stay the first thing after charset. This file is the PRODUCTION
+       page; index.test.html is the same page for the test/development builds with that
+       environment's hosts — keep the two identical apart from this policy.
+       Scripts only from this site and Google Maps: an injected <script> can't pull code
+       from anywhere else. connect-src = environment.apiBaseUrl (https + wss for SignalR),
+       catalogIconsUrl and Maps. Images, files and frames come from the API's storage
+       hosts, so those allow any https source. Can't be set from a meta tag:
+       frame-ancestors (see #anti-clickjack below) and reporting. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://maps.googleapis.com https://maps.gstatic.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; media-src 'self' blob: https:; connect-src 'self' https://operation-admin.lfeen.com wss://operation-admin.lfeen.com https://api.lfeen.com https://maps.googleapis.com; frame-src 'self' blob: https:; worker-src 'self' blob:; object-src 'self' blob:; base-uri 'self'; form-action 'self'">
   <base href="/">
+  <!-- Hides the page until assets/js/boot.js confirms it is not inside a frame (anti-clickjacking). -->
+  <style id="anti-clickjack">html{display:none!important}</style>
+  <!-- Anti-clickjacking, blocked-storage fallback (BUG-3182) and the early light/dark class.
+       Must stay before every other script, synchronous (no async/defer). -->
+  <script src="assets/js/boot.js"></script>
+  <title>LFEEN</title>
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- Internal admin panel: never index it, in any environment (BUG-3135).
+       Kept static in the HTML so crawlers that don't run JavaScript still see it.
+       GitHub Pages can't send an X-Robots-Tag header, so this tag and robots.txt are the only signals. -->
+  <meta name="robots" content="noindex, nofollow">
+  <!-- The app has its own light and dark mode: tells the browser not to apply its
+       automatic dark mode (which inverts images and backgrounds) on top of it. -->
+  <meta name="color-scheme" content="light dark">
   <link rel="icon" type="image/svg+xml" href="assets/images/logos/Group 4.svg">
   <link rel="preconnect" href="https://fonts.gstatic.com">
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700&family=Cairo:wght@300;400;500;600;700;800;900&family=IBM+Plex+Sans+Arabic:wght@300;400;500;600;700&display=swap"

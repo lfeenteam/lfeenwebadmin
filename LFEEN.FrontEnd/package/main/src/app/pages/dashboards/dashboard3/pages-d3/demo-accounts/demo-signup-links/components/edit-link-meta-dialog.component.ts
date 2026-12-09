@@ -97,7 +97,7 @@ interface FieldState {
         @if (error) {
           <div class="da-alert danger" role="alert">
             <i-tabler name="alert-circle" class="icon-18"></i-tabler>
-            <p>{{ error }}</p>
+            <p dir="auto">{{ error }}</p>
           </div>
         }
       </div>
@@ -116,25 +116,25 @@ interface FieldState {
     .da-field { gap: 8px; }
     .em-private {
       display: flex; align-items: flex-start; gap: 8px; padding: 10px 12px; border-radius: 12px;
-      background: #F8FAFC; border: 1px solid #E2E8F0; color: #45556C;
+      background: var(--d3-slate-50); border: 1px solid var(--d3-slate-200); color: var(--d3-slate-600);
       i-tabler { flex-shrink: 0; margin-top: 2px; }
       p { margin: 0; font-size: 12px; font-weight: 600; line-height: 1.7; }
     }
     .em-inherit {
       display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-height: 44px; padding: 8px 12px;
-      border-radius: 12px; border: 1px dashed #CBD5E1; background: #F8FAFC;
+      border-radius: 12px; border: 1px dashed var(--d3-slate-300); background: var(--d3-slate-50);
       .da-link-btn { margin-inline-start: auto; font-size: 12px; }
     }
-    .em-inherit__value { font-size: 13px; font-weight: 600; color: #45556C; word-break: break-word; flex: 1 1 160px; }
+    .em-inherit__value { font-size: 13px; font-weight: 600; color: var(--d3-slate-600); word-break: break-word; flex: 1 1 160px; }
     .em-tag {
       padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 700;
-      color: #6d28d9; background: #f5f3ff; border: 1px solid #ede9fe; white-space: nowrap;
+      color: var(--d3-violet-700); background: var(--d3-violet-50); border: 1px solid var(--d3-violet-100); white-space: nowrap;
     }
     .em-under {
       display: flex; align-items: flex-start; justify-content: space-between; gap: 8px;
-      font-size: 11px; font-weight: 600; color: #9E9E9A;
+      font-size: 11px; font-weight: 600; color: var(--d3-ink-500);
       &__end { display: inline-flex; align-items: center; gap: 12px; flex-shrink: 0; }
-      .da-link-btn { font-size: 11.5px; color: #45556C; }
+      .da-link-btn { font-size: 11.5px; color: var(--d3-slate-600); }
     }
   `]
 })
@@ -230,7 +230,7 @@ export class EditLinkMetaDialogComponent {
         this.saving = false;
         const e = readDemoError(err);
         if (e.code !== 'VALIDATION_ERROR') {
-          // DEMO_SIGNUP_LINK_ID_NOT_FOUND / DEMO_SIGNUP_BATCH_NOT_FOUND / …: the server's sentence.
+          // DEMO_SIGNUP_LINK_ID_NOT_FOUND / DEMO_SIGNUP_BATCH_NOT_FOUND / …: our own text for the code.
           this.error = signupErrorMessage(e, this.translate);
           return;
         }

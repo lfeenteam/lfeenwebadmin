@@ -2,6 +2,7 @@ import { Component, DestroyRef, OnInit, inject } from '@angular/core';
 import { isForbiddenError } from '../../../utils/transport-error.util';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
+import { Router } from '@angular/router';
 import { Subject, Subscription, debounceTime, distinctUntilChanged } from 'rxjs';
 import { MaterialModule } from 'src/app/material.module';
 import { TablerIconsModule } from 'angular-tabler-icons';
@@ -11,13 +12,14 @@ import { DashboardEmptyComponent } from 'src/app/components/dashboard3/dashboard
 import { DashboardLoadingComponent } from 'src/app/components/dashboard3/dashboard-loading/dashboard-loading.component';
 import { MerchantSubscription, MerchantSubscriptionLine, SubscriberAccount, SubscriptionServiceItem } from '../interfaces/subscription.model';
 import { getVisiblePages, formatLocalizedNumber } from 'src/app/utils/pagination.util';
-import { formatApiDateLocal } from 'src/app/utils/date-format.util';
+import { formatApiDateLocal, parseApiUtc } from 'src/app/utils/date-format.util';
 import { SubscriptionsService } from '../../../services/subscriptions.service';
 import { serviceVisual } from '../interfaces/service-visual.util';
 import { resolveSubscriptionError } from '../interfaces/subscription-error.util';
 import { periodText } from '../interfaces/period-text.util';
 import { appLocale } from 'src/app/utils/locale-format.util';
 import { AppPluralPipe } from 'src/app/pipes/app-plural.pipe';
+import { TruncateTitleDirective } from 'src/app/components/dashboard3/truncate-title/truncate-title.directive';
 
 interface SubscriptionStatCard {
   labelKey: string;
@@ -36,9 +38,9 @@ const MAX_SERVICE_ICONS = 2;
 @Component({
   selector: 'app-subscription-management',
   standalone: true,
-  imports: [CommonModule, MaterialModule, TablerIconsModule, TranslateModule, DashboardEmptyComponent, DashboardLoadingComponent, AppPluralPipe],
+  imports: [CommonModule, MaterialModule, TablerIconsModule, TranslateModule, DashboardEmptyComponent, DashboardLoadingComponent, AppPluralPipe, TruncateTitleDirective],
   templateUrl: './subscription-management.component.html',
-  styleUrl: './subscription-management.component.scss'
+  styleUrls: ['./subscription-management.component.scss', './subscription-management-layout.scss']
 })
 export class SubscriptionManagementComponent implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
@@ -190,6 +192,9 @@ export class SubscriptionManagementComponent implements OnInit {
   }
 
   private toAccount(m: MerchantSubscription): SubscriberAccount {
+    const services = (m.services ?? []).map(s => this.toServiceItem(s));
+    // Lapsed lines stay in the details but aren't "active services" (BUG-2416).
+    const activeServices = services.filter(s => !s.expired);
     return {
       id: m.accountId,
       facilityName: m.merchantName?.trim() || '-',
@@ -200,7 +205,9 @@ export class SubscriptionManagementComponent implements OnInit {
       // Only currently-active lines, as a monthly figure. The annual total is just this ×12 —
       // there's no annual price any more — so it isn't shown.
       feesAmountValue: m.monthlyEquivalentTotal ?? 0,
-      services: (m.services ?? []).map(s => this.toServiceItem(s)),
+      services,
+      activeServices,
+      activeCount: typeof m.activeServiceCount === 'number' ? m.activeServiceCount : activeServices.length,
     };
   }
 
@@ -209,7 +216,7 @@ export class SubscriptionManagementComponent implements OnInit {
     const rate = s.usageUnitType && s.usageUnitType !== 'None' && typeof s.usageUnitPrice === 'number' ? s.usageUnitPrice : null;
     const percent = rate !== null && s.usageUnitType === 'PercentageOfValue';
     const periodName = periodText(s.periodLabel, s.period);
-    return {
+    const item: SubscriptionServiceItem = {
       name: s.serviceName?.trim() || '-',
       categoryLabel: s.categoryLabel?.trim() || '-',
       icon: serviceVisual(s.serviceKey, s.categoryLabel).icon,
@@ -224,6 +231,74 @@ export class SubscriptionManagementComponent implements OnInit {
       billingModel: s.billingModel ?? 'Paid',
       statusLabel: s.statusLabel?.trim() || '',
     };
+    // How much of the period has passed (display only), from the raw dates before they're formatted.
+    const start = parseApiUtc(s.startDate ?? null)?.getTime() ?? NaN;
+    const end = parseApiUtc(s.expiresAt ?? null)?.getTime() ?? NaN;
+    if (Number.isFinite(start) && Number.isFinite(end) && end > start) {
+      this.elapsed.set(item, Math.min(100, Math.max(0, ((Date.now() - start) / (end - start)) * 100)));
+    }
+    if (Number.isFinite(start)) this.startTs.set(item, start);
+    if (Number.isFinite(end)) this.endTs.set(item, end);
+    return item;
+  }
+
+  private readonly startTs = new WeakMap<SubscriptionServiceItem, number>();
+  private readonly endTs = new WeakMap<SubscriptionServiceItem, number>();
+
+  /** Whole days left on an active line with an end date; null otherwise. */
+  daysLeftOf(svc: SubscriptionServiceItem): number | null {
+    const end = this.endTs.get(svc);
+    if (svc.expired || end === undefined) return null;
+    return Math.max(0, Math.ceil((end - Date.now()) / 86_400_000));
+  }
+
+  /** The facility's earliest line start ("subscribed since"); null when no line has a start date. */
+  sinceOf(account: SubscriberAccount): string | null {
+    const starts = account.services.map(s => this.startTs.get(s)).filter((t): t is number => t !== undefined);
+    if (!starts.length) return null;
+    return new Date(Math.min(...starts)).toLocaleDateString(appLocale(this.currentLang), { day: 'numeric', month: 'long', year: 'numeric' });
+  }
+
+  private readonly router = inject(Router);
+
+  /** The warning's shortcut to the services settings page. */
+  goToSettings(): void {
+    this.router.navigate([this.router.url.split('/')[1] || 'ar', 'd3', 'subscriptions', 'settings']);
+  }
+
+  /** Circumference of the period ring (r = 18). */
+  readonly ringLength = 2 * Math.PI * 18;
+
+  // ── Layout helpers (display only) ──
+
+  private readonly elapsed = new WeakMap<SubscriptionServiceItem, number>();
+
+  /** Share (0–100) of the line's period already used; null when it has no start/end. */
+  elapsedOf(svc: SubscriptionServiceItem): number | null {
+    return this.elapsed.get(svc) ?? null;
+  }
+
+  /** The facility shown in the detail panel: the one picked, else the first on the page. */
+  get selectedAccount(): SubscriberAccount | null {
+    return this.accounts.find(a => a.id === this.expandedId) ?? this.accounts[0] ?? null;
+  }
+
+  select(account: SubscriberAccount): void {
+    this.expandedId = account.id;
+  }
+
+  initials(name: string): string {
+    const words = name.trim().split(/\s+/).filter(Boolean);
+    if (!words.length) return '-';
+    return (words.length > 1 ? words[0][0] + words[1][0] : words[0].slice(0, 2)).toUpperCase();
+  }
+
+  statValue(i: number): number | null {
+    return this.stats[i]?.value ?? null;
+  }
+
+  expiredCount(account: SubscriberAccount): number {
+    return account.services.length - account.activeServices.length;
   }
 
   get currentDir(): 'rtl' | 'ltr' {
@@ -257,7 +332,7 @@ export class SubscriptionManagementComponent implements OnInit {
   }
 
   extraServicesCount(account: SubscriberAccount): number {
-    return Math.max(0, account.services.length - MAX_SERVICE_ICONS);
+    return Math.max(0, account.activeServices.length - MAX_SERVICE_ICONS);
   }
 
   /**
@@ -265,11 +340,10 @@ export class SubscriptionManagementComponent implements OnInit {
    * instead of the monthly equivalent, which can differ (or be 0) and would contradict them.
    */
   singleActiveService(account: SubscriberAccount): SubscriptionServiceItem | null {
-    const active = account.services.filter(s => !s.expired);
-    return active.length === 1 ? active[0] : null;
+    return account.activeServices.length === 1 ? account.activeServices[0] : null;
   }
 
   activeServiceCount(account: SubscriberAccount): number {
-    return account.services.filter(s => !s.expired).length;
+    return account.activeServices.length;
   }
 }

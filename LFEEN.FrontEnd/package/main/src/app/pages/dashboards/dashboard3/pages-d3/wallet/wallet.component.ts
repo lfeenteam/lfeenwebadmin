@@ -109,7 +109,8 @@ export class WalletComponent implements OnInit, OnDestroy {
   forbidden = false;
   notFound = false;
 
-  balance = 0;
+  /** null = not loaded (loading or failed) — shown as "—", never as a 0.00 balance. */
+  balance: number | null = null;
   currencyCode = 'SAR';
   categories: WalletCategory[] = [];
 
@@ -168,7 +169,7 @@ export class WalletComponent implements OnInit, OnDestroy {
     this.merchantAccountId = id;
     this.merchantName = EMPTY;
     this.pageTitleOverride.clear();
-    this.balance = 0;
+    this.balance = null;
     this.currencyCode = 'SAR';
     this.allEntries = [];
     this.searchQuery = '';
@@ -276,7 +277,7 @@ export class WalletComponent implements OnInit, OnDestroy {
       },
       error: err => {
         this.allEntries = [];
-        this.balance = 0;
+        this.balance = null;
         this.loading = false;
         this.applyFilters();
         if (this.status(err) === 404) {
@@ -368,9 +369,11 @@ export class WalletComponent implements OnInit, OnDestroy {
         width: '640px',
         maxWidth: '94vw',
         panelClass: 'wallet-adjust-panel',
+        // One id on whichever step heading is showing (form / pending / success).
+        ariaLabelledBy: 'wallet-adjust-title',
         data: {
           merchantAccountId: accountId,
-          currentBalance: this.balance,
+          currentBalance: this.balance ?? 0,
           currencyIconSrc: this.currencyIconSrc,
           isTextCurrency: this.isTextCurrency,
           categories,

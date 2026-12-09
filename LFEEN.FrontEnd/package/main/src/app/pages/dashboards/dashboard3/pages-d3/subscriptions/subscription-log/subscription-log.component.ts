@@ -11,7 +11,8 @@ import { DashboardEmptyComponent } from 'src/app/components/dashboard3/dashboard
 import { DashboardLoadingComponent } from 'src/app/components/dashboard3/dashboard-loading/dashboard-loading.component';
 import { formatApiDateLocal, parseApiUtc } from 'src/app/utils/date-format.util';
 import { appLocale, formatAppNumber } from 'src/app/utils/locale-format.util';
-import { getVisiblePages, formatLocalizedNumber } from 'src/app/utils/pagination.util';
+import { getVisiblePages, getCompactVisiblePages, formatLocalizedNumber } from 'src/app/utils/pagination.util';
+import { BreakpointObserver } from '@angular/cdk/layout';
 import { SubscriptionsService } from '../../../services/subscriptions.service';
 import { SubscriptionAuditLog, SubscriptionCatalogItem } from '../interfaces/subscription.model';
 import { resolveSubscriptionError } from '../interfaces/subscription-error.util';
@@ -26,7 +27,6 @@ interface LogRow {
   actionTone: ActionTone;
   serviceName: string;
   actorLabel: string;
-  actorInitial: string;
   date: string;
   /** Shown on its own line under the date, so the column stays narrow. */
   time: string;
@@ -37,6 +37,8 @@ interface LogRow {
   /** Every pair as one line, for the "+N" tooltip. */
   detailsTooltip: string;
   detailsText: string;
+  /** Who acted, for the actor chip (system / admin / merchant). */
+  actorKind: string;
 }
 
 interface DetailPair {
@@ -44,6 +46,8 @@ interface DetailPair {
   value: string;
   /** Set when the entry records a change ("Old->New"): the previous value. */
   from?: string;
+  /** An amount in SAR — shown with the riyal mark. */
+  money?: boolean;
 }
 
 /** Most pairs shown in a row before the rest collapses into "+N". */
@@ -57,6 +61,24 @@ const DETAIL_PAIR = /^\s*([A-Za-z][A-Za-z0-9_]*)\s*=\s*(.*?)\s*$/;
 // Values that are names, not amounts: a numeric discount code must stay as typed.
 const TEXT_DETAIL_KEYS = new Set(['Code', 'Name', 'Note', 'Reason', 'Tier', 'Service']);
 const PLAIN_NUMBER = /^-?\d+(\.\d+)?$/;
+// Keys whose values are SAR amounts.
+const MONEY_DETAIL_KEYS = new Set(['Price', 'Setup', 'SetupFee', 'Discount', 'Total', 'Subtotal', 'Tax', 'Amount']);
+
+/**
+ * Whole English sentences the backend still writes into `details` instead of an `actionKey`
+ * (BUG-2406). Each maps to the same sentence id the structured field will use, so the
+ * wording lives in the translation files either way. Unknown sentences are shown as sent.
+ */
+const DETAIL_SENTENCES: { pattern: RegExp; key: string; params?: (m: RegExpExecArray) => Record<string, string> }[] = [
+  { pattern: /^Free service applied instantly\.?$/i, key: 'FreeServiceAppliedInstantly' },
+  { pattern: /^Paid from merchant wallet; instant service activated\.?$/i, key: 'PaidFromWalletInstantActivated' },
+  { pattern: /^Paid instant service activated on payment\.?$/i, key: 'PaidInstantActivatedOnPayment' },
+  {
+    pattern: /^PeriodOption '(.+)' \(Id=\d+\) deactivated\.?$/i,
+    key: 'PeriodOptionDeactivated',
+    params: m => ({ name: m[1].trim() }),
+  },
+];
 
 const PAGE_SIZE = 20;
 
@@ -86,13 +108,17 @@ const ACTION_TONES: Record<string, ActionTone> = {
   standalone: true,
   imports: [CommonModule, MaterialModule, TablerIconsModule, TranslateModule, DashboardEmptyComponent, DashboardLoadingComponent, AppPluralPipe],
   templateUrl: './subscription-log.component.html',
-  styleUrl: './subscription-log.component.scss'
+  styleUrls: ['./subscription-log.component.scss', './subscription-log-layout.scss']
 })
 export class SubscriptionLogComponent implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
   private translate = inject(TranslateService);
   private toastr = inject(ToastrService);
   private subscriptionsService = inject(SubscriptionsService);
+  private breakpoints = inject(BreakpointObserver);
+
+  /** Phone width: the full 9-slot pager is wider than the card (BUG-2902). */
+  private compactPager = false;
 
   isLoading = true;
   /** The log failed to load — shown as error + retry, not "no activity". */
@@ -128,6 +154,10 @@ export class SubscriptionLogComponent implements OnInit {
   }
 
   ngOnInit(): void {
+    this.breakpoints.observe('(max-width: 576px)')
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(state => this.compactPager = state.matches);
+
     this.subscriptionsService.getCatalog()
       .pipe(catchError(() => of([] as SubscriptionCatalogItem[])), takeUntilDestroyed(this.destroyRef))
       .subscribe(catalog => {
@@ -181,11 +211,34 @@ export class SubscriptionLogComponent implements OnInit {
       actionTone: this.actionTone(e.action),
       serviceName: e.serviceName?.trim() || '-',
       actorLabel: actor,
-      actorInitial: actor !== '-' ? actor.charAt(0).toUpperCase() : '-',
+      actorKind: (e.actorType ?? '').toLowerCase(),
       date: formatApiDateLocal(e.createdAt, this.currentLang) ?? '-',
       time: parseApiUtc(e.createdAt)?.toLocaleTimeString(appLocale(this.currentLang), { hour: 'numeric', minute: '2-digit' }) ?? '',
-      ...this.parseDetails(e.details),
+      ...this.rowDetails(e),
     };
+  }
+
+  // A structured sentence id wins; otherwise fall back to parsing the free-text `details`.
+  private rowDetails(e: SubscriptionAuditLog): Pick<LogRow, 'detailPairs' | 'detailsMore' | 'detailsTooltip' | 'detailsText'> {
+    const sentence = e.actionKey ? this.sentence(e.actionKey, e.params ?? {}) : null;
+    if (sentence) return { detailPairs: [], detailsMore: 0, detailsTooltip: '', detailsText: sentence };
+    return this.parseDetails(e.details);
+  }
+
+  /** The translated sentence for an id, or null when the id has no translation. */
+  private sentence(id: string, params: Record<string, unknown>): string | null {
+    const key = `d3.subscriptionLog.detailSentences.${id}`;
+    const translated = this.translate.instant(key, params);
+    return translated === key ? null : translated;
+  }
+
+  /** Translates a known English sentence from `details`; null when it isn't one of them. */
+  private knownSentence(text: string): string | null {
+    for (const rule of DETAIL_SENTENCES) {
+      const m = rule.pattern.exec(text);
+      if (m) return this.sentence(rule.key, rule.params?.(m) ?? {});
+    }
+    return null;
   }
 
   // Splits "Price=100, Setup=0" into labelled pairs. Anything that isn't entirely made of
@@ -194,6 +247,9 @@ export class SubscriptionLogComponent implements OnInit {
     const empty = { detailPairs: [], detailsMore: 0, detailsTooltip: '' };
     const text = raw?.trim() ?? '';
     if (!text) return { ...empty, detailsText: '—' };
+
+    const sentence = this.knownSentence(text);
+    if (sentence) return { ...empty, detailsText: sentence };
 
     const matches = text.split(',').map(part => DETAIL_PAIR.exec(part));
     if (matches.some(m => !m)) return { ...empty, detailsText: text };
@@ -215,10 +271,11 @@ export class SubscriptionLogComponent implements OnInit {
           label: this.detailLabel('detailKeys', key),
           from: this.detailValue(key, from),
           value: this.detailValue(key, to),
+          money: MONEY_DETAIL_KEYS.has(key),
         });
         continue;
       }
-      pairs.push({ label: this.detailLabel('detailKeys', key), value: this.detailValue(key, value) });
+      pairs.push({ label: this.detailLabel('detailKeys', key), value: this.detailValue(key, value), money: MONEY_DETAIL_KEYS.has(key) });
     }
 
     // Every field was unchanged or already shown elsewhere.
@@ -251,10 +308,16 @@ export class SubscriptionLogComponent implements OnInit {
   }
 
   // Known keys/values get a translation; anything else is shown exactly as the backend sent it.
+  // The backend isn't consistent about case ("True"/"true", "Standard"/"standard"), so a
+  // miss is retried with a leading capital.
   private detailLabel(group: 'detailKeys' | 'detailValues', raw: string): string {
-    const key = `d3.subscriptionLog.${group}.${raw}`;
-    const translated = this.translate.instant(key);
-    return translated === key ? raw : translated;
+    const capitalized = raw.charAt(0).toUpperCase() + raw.slice(1);
+    for (const candidate of capitalized === raw ? [raw] : [raw, capitalized]) {
+      const key = `d3.subscriptionLog.${group}.${candidate}`;
+      const translated = this.translate.instant(key);
+      if (translated !== key) return translated;
+    }
+    return raw;
   }
 
   // action/actorType have no label fields — every documented value has a translation, and
@@ -276,7 +339,34 @@ export class SubscriptionLogComponent implements OnInit {
   }
 
   get visiblePages(): (number | '...')[] {
-    return getVisiblePages(this.currentPage, this.totalPages);
+    return this.compactPager
+      ? getCompactVisiblePages(this.currentPage, this.totalPages)
+      : getVisiblePages(this.currentPage, this.totalPages);
+  }
+
+  // ── Layout helpers (display only) ──
+
+  /** The page's entries grouped by day, keeping the server's order (newest first). */
+  get dayGroups(): { date: string; items: LogRow[] }[] {
+    const groups: { date: string; items: LogRow[] }[] = [];
+    for (const e of this.entries) {
+      const last = groups[groups.length - 1];
+      if (last && last.date === e.date) last.items.push(e);
+      else groups.push({ date: e.date, items: [e] });
+    }
+    return groups;
+  }
+
+  toneIcon(tone: ActionTone): string {
+    return tone === 'add' ? 'plus' : tone === 'renew' ? 'refresh' : tone === 'cancel' ? 'x' : 'coin';
+  }
+
+  get currencyIconSrc(): string {
+    return this.currentLang === 'en' ? './assets/images/logos/saudi-riyal-en.svg' : './assets/images/logos/saudi-riyal.svg';
+  }
+
+  get currencyIconEn(): boolean {
+    return this.currentLang === 'en';
   }
 
   onServiceFilterChange(value: number | 'all'): void {

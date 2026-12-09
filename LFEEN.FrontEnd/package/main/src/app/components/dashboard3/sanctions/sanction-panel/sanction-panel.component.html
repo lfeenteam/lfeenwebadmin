@@ -1,0 +1,142 @@
+<div class="sp">
+  <!-- Current state -->
+  <section class="sp-card sp-now" [class.is-ban]="state?.sanctionKey === 'Ban'" [class.is-susp]="state?.sanctionKey === 'Suspension'">
+    <header class="sp-head">
+      <h2>{{ 'd3.sanctions.panel.nowTitle' | translate }}</h2>
+      <div class="sp-head-actions">
+        <button type="button" class="sp-ico" [disabled]="loading" (click)="reload()"
+          [matTooltip]="'d3.sanctions.panel.refresh' | translate" [attr.aria-label]="'d3.sanctions.panel.refresh' | translate">
+          <i-tabler name="refresh" class="icon-16" [class.sp-spin]="loading"></i-tabler>
+        </button>
+        <!-- «اتخاذ إجراء» lives in the host page header (it calls openAction()), so it isn't repeated here. -->
+      </div>
+    </header>
+
+    @if (loading && !state) {
+      <div class="sp-skel"></div><div class="sp-skel is-short"></div>
+    } @else if (loadError && !state) {
+      <div class="sp-state">
+        <i-tabler [name]="loadError === 'forbidden' ? 'lock' : 'cloud-off'" class="icon-20"></i-tabler>
+        <span>{{ (loadError === 'forbidden' ? 'd3.sanctions.errors.forbidden' : 'd3.sanctions.panel.loadError') | translate }}</span>
+        @if (loadError !== 'forbidden') {
+          <button type="button" class="sp-link" (click)="reload()">{{ 'd3.sanctions.dialog.retry' | translate }}</button>
+        }
+      </div>
+    } @else if (state) {
+      <div class="sp-now-rows">
+        @if (state.sanctionKey === 'Suspension') {
+          <div class="sp-now-row is-orange">
+            <i-tabler name="player-pause" class="icon-20"></i-tabler>
+            <div>
+              <b>{{ 'd3.sanctions.panel.suspendedUntil' | translate: { date: date(state.sanctionEndsAtUtc) } }}</b>
+              @if (daysLeftText) { <small>{{ daysLeftText }}</small> }
+            </div>
+            @if (active && showLift(active)) {
+              <button type="button" class="sp-btn is-green" (click)="lift(active)">
+                <i-tabler name="lock-open" class="icon-16"></i-tabler>{{ 'd3.sanctions.panel.lift' | translate }}
+              </button>
+            }
+          </div>
+        } @else if (state.sanctionKey === 'Ban') {
+          <div class="sp-now-row is-red">
+            <i-tabler name="ban" class="icon-20"></i-tabler>
+            <div><b>{{ 'd3.sanctions.panel.banned' | translate }}</b></div>
+            @if (active && showLift(active)) {
+              <button type="button" class="sp-btn is-green" (click)="lift(active)">
+                <i-tabler name="lock-open" class="icon-16"></i-tabler>{{ 'd3.sanctions.panel.lift' | translate }}
+              </button>
+            }
+          </div>
+        }
+
+        @if (isMerchant && state.payoutsOnHold) {
+          <div class="sp-now-row is-ink">
+            <i-tabler name="lock" class="icon-20"></i-tabler>
+            <div>
+              <b>{{ 'd3.sanctions.panel.payoutsHeldSince' | translate: { date: date(state.payoutsOnHoldSinceUtc) } }}</b>
+              <small>{{ 'd3.sanctions.panel.payoutsHeldHint' | translate }}</small>
+            </div>
+            @if (showRelease) {
+              <span [matTooltip]="state.canReleasePayouts ? '' : ('d3.sanctions.panel.releaseLocked' | translate)">
+                <button type="button" class="sp-btn is-ink" [disabled]="!state.canReleasePayouts" (click)="release()">
+                  <i-tabler name="cash" class="icon-16"></i-tabler>{{ 'd3.sanctions.panel.release' | translate }}
+                </button>
+              </span>
+            }
+          </div>
+        }
+
+        @if (!state.sanctionKey && !(isMerchant && state.payoutsOnHold)) {
+          <div class="sp-now-row is-green">
+            <i-tabler name="circle-check" class="icon-20"></i-tabler>
+            <div><b>{{ 'd3.sanctions.panel.none' | translate }}</b></div>
+          </div>
+        }
+      </div>
+    }
+  </section>
+
+  <!-- History -->
+  <section class="sp-card">
+    <header class="sp-head">
+      <h2>{{ 'd3.sanctions.panel.historyTitle' | translate }}</h2>
+      @if (state?.history?.length) { <span class="sp-count">{{ state!.history.length }}</span> }
+    </header>
+
+    @if (state && !state.history.length) {
+      <div class="sp-state is-empty">
+        <i-tabler name="history" class="icon-20"></i-tabler>
+        <span>{{ (isMerchant ? 'd3.sanctions.panel.emptyMerchant' : 'd3.sanctions.panel.emptyClient') | translate }}</span>
+      </div>
+    }
+
+    @if (state?.history?.length) {
+      <ol class="sp-list">
+        @for (s of state!.history; track s.id) {
+          <li class="sp-item" [ngClass]="'tone-' + levelTone(s.level)">
+            <div class="sp-item-top">
+              <span class="sp-pill" [ngClass]="'is-' + levelTone(s.level)">{{ levelKey(s.level) | translate }}</span>
+              @if (s.level !== 'Warning') {
+                <span class="sp-pill is-plain" [ngClass]="'st-' + statusTone(s.status)">{{ statusKey(s.status) | translate }}</span>
+              }
+              <span class="sp-id" dir="ltr">#{{ s.id }}</span>
+              <div class="sp-item-actions">
+                @if (showRefunds(s)) {
+                  <button type="button" class="sp-btn is-ghost" (click)="openRefunds(s)">
+                    <i-tabler name="receipt-refund" class="icon-14"></i-tabler>{{ 'd3.sanctions.history.viewRefunds' | translate }}
+                  </button>
+                }
+                @if (showLift(s)) {
+                  <button type="button" class="sp-btn is-green" (click)="lift(s)">
+                    <i-tabler name="lock-open" class="icon-14"></i-tabler>{{ 'd3.sanctions.panel.lift' | translate }}
+                  </button>
+                }
+              </div>
+            </div>
+
+            <p class="sp-reason" dir="auto">{{ s.reason }}</p>
+
+            <dl class="sp-meta">
+              @if (s.level === 'Suspension') {
+                <div><dt>{{ 'd3.sanctions.history.period' | translate }}</dt><dd>{{ 'd3.sanctions.history.periodValue' | translate: { from: date(s.startsAtUtc), to: date(s.endsAtUtc) } }}</dd></div>
+              }
+              @if (bookingsText(s); as b) {
+                <div><dt>{{ 'd3.sanctions.history.bookings' | translate }}</dt><dd>{{ b }}</dd></div>
+              }
+              <div><dt>{{ 'd3.sanctions.history.by' | translate }}</dt><dd>{{ s.createdByAdminName || '—' }} · {{ date(s.createdAtUtc) }}</dd></div>
+            </dl>
+
+            @if (liftText(s); as l) {
+              <p class="sp-line is-lift"><i-tabler name="lock-open" class="icon-14"></i-tabler><span dir="auto">{{ l }}</span></p>
+            }
+            @if (s.payoutsReleasedAtUtc) {
+              <p class="sp-line"><i-tabler name="cash" class="icon-14"></i-tabler>
+                {{ 'd3.sanctions.history.released' | translate: { name: s.payoutsReleasedByAdminName || '—', date: date(s.payoutsReleasedAtUtc) } }}
+              </p>
+            }
+          </li>
+        }
+      </ol>
+    }
+  </section>
+</div>

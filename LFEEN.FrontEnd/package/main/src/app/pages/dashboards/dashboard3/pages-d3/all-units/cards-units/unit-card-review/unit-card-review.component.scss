@@ -1,12 +1,14 @@
+@use '../unit-card' as *;
+
 :host {
   display: block;
   height: 100%;
 }
 
 .unit-card {
-  background: #ffffff;
+  background: var(--d3-ink-0);
   border-radius: 32px;
-  border: 1px solid #E8E8E4;
+  border: 1px solid var(--d3-ink-200);
   padding: 24px;
   height: 100%;
   box-sizing: border-box;
@@ -42,45 +44,45 @@
     }
 
     &--active {
-      background: #F0FDF4;
-      .status-text { color: #16A34A; }
+      background: var(--d3-green-50);
+      .status-text { color: var(--d3-green-600); }
     }
 
     &--pending {
-      background: #FFFBEB;
-      .status-text { color: #B45309; }
+      background: var(--d3-amber-50);
+      .status-text { color: var(--d3-amber-700); }
     }
 
     &--underReview {
-      background: #EFF6FF;
-      .status-text { color: #2563EB; }
+      background: var(--d3-blue-50);
+      .status-text { color: var(--d3-blue-600); }
     }
 
     &--pendingChanges {
-      background: #FFF7ED;
-      .status-text { color: #EA580C; }
+      background: var(--d3-orange-50);
+      .status-text { color: var(--d3-orange-600); }
     }
 
     &--pendingAfterRejection {
-      background: #FFF1F2;
-      .status-text { color: #E11D48; }
+      background: var(--d3-rose-50);
+      .status-text { color: var(--d3-rose-600); }
     }
 
     &--stopped {
-      background: #FEF2F2;
-      border: 1px solid #FECACA;
-      .status-text { color: #DC2626; }
+      background: var(--d3-red-50);
+      border: 1px solid var(--d3-red-200);
+      .status-text { color: var(--d3-red-600); }
     }
   }
 
   &__id {
     font-size: 14px;
     font-weight: 800;
-    color: #111110;
-    background: #F7F7F5;
+    color: var(--d3-ink-900);
+    background: var(--d3-ink-50);
     padding: 4px 12px;
     border-radius: 12px;
-    border: 1px solid #E8E8E4;
+    border: 1px solid var(--d3-ink-200);
     min-width: 42px;
     text-align: center;
     display: inline-flex;
@@ -100,24 +102,24 @@
     margin: 0;
     font-size: 18px;
     font-weight: 800;
-    color: #111110;
+    color: var(--d3-ink-900);
   }
 
   &__details {
     margin: 0;
     font-size: 12px;
-    color: #9E9E9A;
+    color: var(--d3-ink-500);
     font-weight: 600;
   }
 
   &__info-container {
     margin-top: 18px;
-    background: #FCFCFB;
+    background: var(--d3-ink-25);
     border-radius: 16px;
     padding: 12px;
     display: flex;
     flex-direction: column;
-  border: 1px solid #E8E8E4;
+  border: 1px solid var(--d3-ink-200);
   }
 
   .info-row {
@@ -127,7 +129,7 @@
     min-height: 24px;
     direction: rtl;
     padding: 8px 0;
-    border-bottom: 1px solid #F0F0EE;
+    border-bottom: 1px solid var(--d3-ink-100);
     
     &:last-child {
       border-bottom: none;
@@ -138,7 +140,7 @@
     display: flex;
     align-items: center;
     gap: 8px;
-    color: #9E9E9A;
+    color: var(--d3-ink-500);
 
     .info-label {
       font-size: 12px;
@@ -155,7 +157,7 @@
 
   .info-value {
     font-size: 13px;
-    color: #111110;
+    color: var(--d3-ink-900);
     font-weight: 800;
 
     &--clamp {
@@ -178,13 +180,13 @@
   .service-type {
     border-radius: 6px;
     padding: 2px 8px;
-    background: #111110;
-    color: #FFFFFF;
+    background: var(--d3-ink-900);
+    color: var(--d3-ink-0);
     font-size: 11px;
 
     &--free {
-      background: #DCFCE7;
-      color: #159447;
+      background: var(--d3-green-100);
+      color: var(--d3-emerald-600);
     }
   }
 
@@ -199,7 +201,7 @@
     .footer-btn {
       all: unset;
       cursor: pointer;
-      color: #111110;
+      color: var(--d3-ink-900);
       display: flex;
       align-items: center;
       justify-content: center;
@@ -210,15 +212,15 @@
       }
 
       &.arrow-btn {
-        background: #FFFFFF;
-        border: 1px solid #E8E8E4;
+        background: var(--d3-ink-0);
+        border: 1px solid var(--d3-ink-200);
         width: 40px;
         height: 40px;
         border-radius: 12px;
         display: flex;
         align-items: center;
         justify-content: center;
-        border: 1px solid #E8E8E4;
+        border: 1px solid var(--d3-ink-200);
 
         i-tabler {
           display: flex;
@@ -237,7 +239,7 @@
 
     .stopped-lock {
       margin: 0 auto;
-      color: #E8E8E4;
+      color: var(--d3-ink-200);
       display: flex;
       align-items: center;
       justify-content: center;
@@ -255,18 +257,18 @@
   }
 
   &.stopped {
-    background: #FCFCFB;
-    border-color: #F0F0EE;
+    background: var(--d3-ink-25);
+    border-color: var(--d3-ink-100);
     box-shadow: none;
 
     .unit-card__title, .unit-card__details {
-      color: #E8E8E4;
+      color: var(--d3-ink-200);
     }
 
     .unit-card__id {
-      background: #FFFFFF;
-      border-color: #F7F7F5;
-      color: #E8E8E4;
+      background: var(--d3-ink-0);
+      border-color: var(--d3-ink-50);
+      color: var(--d3-ink-200);
     }
   }
 }
@@ -281,9 +283,9 @@
   height: 72px;
   border-radius: 0;
   border: none;
-  border-bottom: 1px solid #FEF08A;
+  border-bottom: 1px solid var(--d3-yellow-200);
   box-shadow: none;
-  background: #ffffff;
+  background: var(--d3-ink-0);
   flex-direction: unset;
 
   &:last-child {
@@ -291,7 +293,7 @@
   }
 
   &:hover {
-    background: #FFFBEB;
+    background: var(--d3-amber-50);
     transform: none;
     box-shadow: none;
   }
@@ -305,9 +307,9 @@
   .unit-num-badge {
     font-size: 12px;
     font-weight: 800;
-    color: #B45309;
-    background: #FFFBEB;
-    border: 1px solid #FDE68A;
+    color: var(--d3-amber-700);
+    background: var(--d3-amber-50);
+    border: 1px solid var(--d3-amber-200);
     padding: 3px 10px;
     border-radius: 8px;
     white-space: nowrap;
@@ -324,7 +326,7 @@
     .list-title {
       font-size: 13px;
       font-weight: 900;
-      color: #B45309;
+      color: var(--d3-amber-700);
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
@@ -333,15 +335,14 @@
     .list-sub {
       font-size: 11px;
       font-weight: 600;
-      color: #B45309;
-      opacity: 0.7;
+      color: var(--d3-amber-700);
     }
   }
 
   .list-type-col {
     font-size: 12px;
     font-weight: 700;
-    color: #B45309;
+    color: var(--d3-amber-700);
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -351,7 +352,7 @@
   .list-desc-col {
     font-size: 12px;
     font-weight: 600;
-    color: #B45309;
+    color: var(--d3-amber-700);
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -373,16 +374,16 @@
   }
 
   &.stopped {
-    background: #FCFCFB;
+    background: var(--d3-ink-25);
 
     .unit-num-badge {
-      background: #F7F7F5;
-      border-color: #E8E8E4;
-      color: #9E9E9A;
+      background: var(--d3-ink-50);
+      border-color: var(--d3-ink-200);
+      color: var(--d3-ink-500);
     }
 
     .list-title, .list-sub, .list-type-col, .list-desc-col {
-      color: #C8C8C4;
+      color: var(--d3-ink-400);
     }
   }
 }
@@ -407,45 +408,45 @@
   }
 
   &--active {
-    background: #F0FDF4;
-    border: 1px solid #BBF7D0;
-    color: #16A34A;
-    .status-dot { background: #16A34A; }
+    background: var(--d3-green-50);
+    border: 1px solid var(--d3-green-200);
+    color: var(--d3-green-600);
+    .status-dot { background: var(--d3-green-600); }
   }
 
   &--pending {
-    background: #FFFBEB;
-    border: 1px solid #FDE68A;
-    color: #B45309;
-    .status-dot { background: #B45309; }
+    background: var(--d3-amber-50);
+    border: 1px solid var(--d3-amber-200);
+    color: var(--d3-amber-700);
+    .status-dot { background: var(--d3-amber-700); }
   }
 
   &--underReview {
-    background: #EFF6FF;
-    border: 1px solid #BFDBFE;
-    color: #2563EB;
-    .status-dot { background: #2563EB; }
+    background: var(--d3-blue-50);
+    border: 1px solid var(--d3-blue-200);
+    color: var(--d3-blue-600);
+    .status-dot { background: var(--d3-blue-600); }
   }
 
   &--pendingChanges {
-    background: #FFF7ED;
-    border: 1px solid #FED7AA;
-    color: #EA580C;
-    .status-dot { background: #EA580C; }
+    background: var(--d3-orange-50);
+    border: 1px solid var(--d3-orange-200);
+    color: var(--d3-orange-600);
+    .status-dot { background: var(--d3-orange-600); }
   }
 
   &--pendingAfterRejection {
-    background: #FFF1F2;
-    border: 1px solid #FECDD3;
-    color: #E11D48;
-    .status-dot { background: #E11D48; }
+    background: var(--d3-rose-50);
+    border: 1px solid var(--d3-rose-200);
+    color: var(--d3-rose-600);
+    .status-dot { background: var(--d3-rose-600); }
   }
 
   &--stopped {
-    background: #FEF2F2;
-    border: 1px solid #FECACA;
-    color: #DC2626;
-    .status-dot { background: #DC2626; }
+    background: var(--d3-red-50);
+    border: 1px solid var(--d3-red-200);
+    color: var(--d3-red-600);
+    .status-dot { background: var(--d3-red-600); }
   }
 }
 
@@ -459,12 +460,12 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  color: #9E9E9A;
+  color: var(--d3-ink-500);
   transition: color 0.2s ease, background 0.2s ease;
 
   &:hover {
-    color: #B45309;
-    background: #FFFBEB;
+    color: var(--d3-amber-700);
+    background: var(--d3-amber-50);
   }
 
   ::ng-deep svg {
@@ -486,13 +487,13 @@
     height: auto;
     padding: 18px 20px;
     border-radius: 20px;
-    border: 1px solid #FEF08A;
+    border: 1px solid var(--d3-yellow-200);
     box-shadow: 0px 1px 2px -1px #0000001A;
     gap: 0;
     column-gap: 8px;
 
-    &:last-child { border-bottom: 1px solid #FEF08A; }
-    &:hover { background: #FFFBEB; }
+    &:last-child { border-bottom: 1px solid var(--d3-yellow-200); }
+    &:hover { background: var(--d3-amber-50); }
 
     .list-num-col    { grid-area: num;    align-self: center; }
     .list-status-col { grid-area: status; justify-content: flex-end; align-self: center; }
@@ -511,7 +512,7 @@
       justify-content: flex-end;
       margin-top: 12px;
       padding-top: 12px;
-      border-top: 1px solid #FEF08A;
+      border-top: 1px solid var(--d3-yellow-200);
     }
   }
 }
@@ -568,4 +569,17 @@
   .unit-card__footer {
     justify-content: flex-end;
   }
+}
+
+
+// ── Redesigned grid card (see _unit-card.scss) ──────────────────────────────
+// The grid card is the inner .uc box now, so the old outer card frame is cleared.
+.unit-card:not(.unit-card--list) {
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  transform: none !important;
+  gap: 0 !important;
 }

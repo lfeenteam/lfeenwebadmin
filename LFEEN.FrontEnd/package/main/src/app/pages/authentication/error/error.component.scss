@@ -1,10 +1,12 @@
+// Colours come from the d3 tokens (assets/scss/d3/_tokens.scss), so the page follows
+// light and dark mode like the rest of the admin.
 .not-found-page {
   display: flex;
   align-items: center;
   justify-content: center;
   min-height: 100vh;
-  background: #fff;
-  font-family: 'Cairo', sans-serif;
+  background: var(--d3-canvas);
+  font-family: var(--d3-font);
   padding: 24px;
 }
 
@@ -20,6 +22,7 @@
   width: 140px;
   height: 140px;
   margin-bottom: 8px;
+  color: var(--d3-text-2);
 
   svg {
     width: 100%;
@@ -30,7 +33,7 @@
 .error-code {
   font-size: 56px;
   font-weight: 700;
-  color: #111827;
+  color: var(--d3-text);
   margin: 0 0 16px;
   letter-spacing: 2px;
 }
@@ -38,13 +41,13 @@
 .error-title {
   font-size: 24px;
   font-weight: 700;
-  color: #111827;
+  color: var(--d3-text);
   margin: 0 0 12px;
 }
 
 .error-subtitle {
   font-size: 14px;
-  color: #6B7280;
+  color: var(--d3-text-3);
   line-height: 1.7;
   margin: 0 0 28px;
 }
@@ -66,29 +69,34 @@
   border-radius: 22px;
   font-size: 14px;
   font-weight: 600;
-  font-family: 'Cairo', sans-serif;
+  font-family: var(--d3-font);
   cursor: pointer;
   text-decoration: none;
   transition: background 0.2s ease, transform 0.2s ease;
   border: 1.5px solid transparent;
+
+  &:focus-visible {
+    outline: none;
+    box-shadow: var(--d3-focus-ring);
+  }
 }
 
 .btn-outline {
-  background: #fff;
-  color: #111827;
-  border-color: #D1D5DB;
+  background: var(--d3-surface);
+  color: var(--d3-text);
+  border-color: var(--d3-border-strong);
 
   &:hover {
-    background: #F9FAFB;
+    background: var(--d3-surface-hover);
   }
 }
 
 .btn-solid {
-  background: #0C0D0D;
-  color: #fff;
+  background: var(--d3-navy-900);
+  color: var(--d3-text-inverse);
 
   &:hover {
-    background: #000;
+    background: var(--d3-navy-950);
     transform: translateY(-1px);
   }
 }

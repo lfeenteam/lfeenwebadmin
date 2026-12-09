@@ -1,0 +1,298 @@
+<div class="sd" [dir]="dir">
+
+  <!-- Header: same pattern as the other admin pages -->
+  <header class="sd-top">
+    <span class="sd-badge"><i-tabler name="map-search" class="icon-22"></i-tabler></span>
+    <div class="sd-top__text">
+      <h2>{{ 'd3.searchDemand.title' | translate }}</h2>
+      <p>{{ 'd3.searchDemand.intro' | translate }}</p>
+    </div>
+
+    <div class="sd-tools">
+      <div class="sd-seg" role="group" [attr.aria-label]="'d3.searchDemand.period.label' | translate">
+        @for (d of presets; track d) {
+          <button type="button" [class.active]="activePreset === d" [attr.aria-pressed]="activePreset === d"
+            [disabled]="loading" (click)="setPreset(d)">
+            {{ 'd3.searchDemand.period.lastDays' | appPlural: d }}
+          </button>
+        }
+      </div>
+
+      <div class="sd-range" [matTooltip]="'d3.searchDemand.period.hint' | translate: { max: fmt(maxDays) }">
+        <i-tabler name="calendar" class="icon-16 sd-range__ico"></i-tabler>
+        <button type="button" [matMenuTriggerFor]="fromMenu" #fromTrigger="matMenuTrigger" [disabled]="loading && !from"
+          [attr.aria-label]="'d3.searchDemand.period.from' | translate">
+          {{ from ? fmtDay(from) : '—' }}
+        </button>
+        <span class="sd-range__sep" aria-hidden="true">–</span>
+        <button type="button" [matMenuTriggerFor]="toMenu" #toTrigger="matMenuTrigger" [disabled]="loading && !to"
+          [attr.aria-label]="'d3.searchDemand.period.to' | translate">
+          {{ to ? fmtDay(to) : '—' }}
+        </button>
+      </div>
+      <mat-menu #fromMenu="matMenu" class="single-date-calendar-menu cardWithShadow" yPosition="below">
+        <ng-template matMenuContent>
+          <app-single-date-calendar (click)="$event.stopPropagation()"
+            [value]="from" [minDate]="fromMin" [maxDate]="fromMax"
+            (dateSelected)="onFromPicked($event); fromTrigger.closeMenu()">
+          </app-single-date-calendar>
+        </ng-template>
+      </mat-menu>
+      <mat-menu #toMenu="matMenu" class="single-date-calendar-menu cardWithShadow" yPosition="below">
+        <ng-template matMenuContent>
+          <app-single-date-calendar (click)="$event.stopPropagation()"
+            [value]="to" [minDate]="toMin" [maxDate]="toMax"
+            (dateSelected)="onToPicked($event); toTrigger.closeMenu()">
+          </app-single-date-calendar>
+        </ng-template>
+      </mat-menu>
+
+      <button type="button" class="sd-ico" [class.is-busy]="loading" [disabled]="loading" (click)="load()"
+        [matTooltip]="'d3.searchDemand.refresh' | translate" [attr.aria-label]="'d3.searchDemand.refresh' | translate">
+        <i-tabler name="refresh" class="icon-16"></i-tabler>
+      </button>
+    </div>
+  </header>
+
+  @if (loading && !report) {
+    <app-dashboard-loading variant="table" [rows]="6"></app-dashboard-loading>
+  } @else if (loadError) {
+    <section class="sd-card sd-state">
+      <app-dashboard-empty variant="error" [icon]="loadError === 'period' ? 'calendar-x' : loadError === 'forbidden' ? 'lock' : 'cloud-off'"
+        [titleKey]="errorTitleKey" [descKey]="errorDescKey">
+        @if (errorDetail) { <p class="sd-state__detail">{{ errorDetail }}</p> }
+        @if (loadError === 'period') {
+          <button type="button" class="sd-btn" (click)="resetPeriod()">
+            <i-tabler name="calendar-event" class="icon-14"></i-tabler>{{ 'd3.searchDemand.errors.resetPeriod' | translate }}
+          </button>
+        } @else if (loadError === 'generic') {
+          <button type="button" class="sd-btn" (click)="load()">
+            <i-tabler name="refresh" class="icon-14"></i-tabler>{{ 'd3.searchDemand.refresh' | translate }}
+          </button>
+        }
+      </app-dashboard-empty>
+    </section>
+  } @else if (report) {
+
+    <!-- Summary: totals + who owns the zero results -->
+    <section class="sd-card sd-sum" [class.is-refreshing]="loading">
+      <div class="sd-stat">
+        <small>{{ 'd3.searchDemand.kpi.searches' | translate }}</small>
+        <b>{{ fmt(report.totals.searches) }}</b>
+        <span>{{ 'd3.searchDemand.kpi.avgResults' | translate: { avg: avg(report.totals.averageResults) } }}</span>
+      </div>
+
+      <span class="sd-sum__rule" aria-hidden="true"></span>
+
+      <div class="sd-stat">
+        <small>{{ 'd3.searchDemand.kpi.zeroResults' | translate }}</small>
+        <div class="sd-stat__row">
+          <b class="is-red">{{ fmt(report.totals.zeroResultSearches) }}</b>
+          <span class="sd-pill is-red">{{ pct(report.totals.zeroResultShare) }}</span>
+        </div>
+        <span>{{ 'd3.searchDemand.kpi.zeroShare' | translate }}</span>
+      </div>
+
+      <span class="sd-sum__rule" aria-hidden="true"></span>
+
+      <div class="sd-split">
+        <div class="sd-split__head">
+          <span>{{ 'd3.searchDemand.split.title' | translate }}</span>
+          <span>{{ 'd3.searchDemand.split.count' | appPlural: report.totals.zeroResultSearches }}</span>
+        </div>
+        <div class="sd-split__bar" role="img"
+          [attr.aria-label]="'d3.searchDemand.split.aria' | translate: { sales: fmt(report.totals.noUnitsInAreaSearches), merchants: fmt(gap(report.totals)) }">
+          @if (report.totals.noUnitsInAreaSearches) { <i class="is-sales" [style.flex-grow]="report.totals.noUnitsInAreaSearches"></i> }
+          @if (gap(report.totals)) { <i class="is-merchants" [style.flex-grow]="gap(report.totals)"></i> }
+        </div>
+        <div class="sd-split__legend">
+          <span>
+            <i class="sd-dot is-sales"></i><b>{{ fmt(report.totals.noUnitsInAreaSearches) }}</b>
+            {{ 'd3.searchDemand.kpi.noUnits' | translate }}
+            <span class="sd-pill is-sales">{{ 'd3.searchDemand.owner.sales' | translate }}</span>
+          </span>
+          <span>
+            <i class="sd-dot is-merchants"></i><b>{{ fmt(gap(report.totals)) }}</b>
+            {{ 'd3.searchDemand.kpi.gap' | translate }}
+            <span class="sd-pill is-merchants">{{ 'd3.searchDemand.owner.merchants' | translate }}</span>
+          </span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Cities, in the reply's order (most zero-result searches first) -->
+    <section class="sd-card sd-cities" [class.is-refreshing]="loading">
+      <header class="sd-cities__head">
+        <h2>{{ 'd3.searchDemand.table.title' | translate }}</h2>
+        <span>{{ 'd3.searchDemand.table.orderHint' | translate }}</span>
+      </header>
+
+      @if (isEmpty) {
+        <app-dashboard-empty icon="search" titleKey="d3.searchDemand.empty.title" descKey="d3.searchDemand.empty.desc"></app-dashboard-empty>
+      } @else {
+        <div class="sd-scroll">
+          <table class="sd-table">
+            <thead>
+              <tr>
+                <th class="sd-col-city">{{ 'd3.searchDemand.table.city' | translate }}</th>
+                <th class="is-num">{{ 'd3.searchDemand.table.searches' | translate }}</th>
+                <th class="is-num">{{ 'd3.searchDemand.table.zeroResults' | translate }}</th>
+                <th class="sd-col-share">{{ 'd3.searchDemand.table.share' | translate }}</th>
+                <th>{{ 'd3.searchDemand.table.causes' | translate }}</th>
+                <th class="is-num">{{ 'd3.searchDemand.table.avgResults' | translate }}</th>
+                <th class="sd-col-chev"><span class="sd-hidden">{{ 'd3.searchDemand.table.details' | translate }}</span></th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (city of cities; track rowKey(city)) {
+                <tr class="sd-row" [class.is-open]="isOpen(city)" (click)="toggle(city)">
+                  <td class="sd-col-city">
+                    <span class="sd-city">
+                      <span class="sd-city__ic" [class.is-outside]="isOutside(city)">
+                        <i-tabler [name]="isOutside(city) ? 'world' : 'map-pin'" class="icon-16"></i-tabler>
+                      </span>
+                      <span>
+                        <b>{{ cityName(city) }}</b>
+                        @if (isOutside(city)) { <small>{{ 'd3.searchDemand.outsideHint' | translate }}</small> }
+                      </span>
+                    </span>
+                  </td>
+                  <td class="is-num sd-c-searches" [attr.data-label]="'d3.searchDemand.table.searches' | translate"><b>{{ fmt(city.searches) }}</b></td>
+                  <td class="is-num sd-c-zero" [attr.data-label]="'d3.searchDemand.table.zeroResults' | translate"><b [class.is-red]="city.zeroResultSearches">{{ fmt(city.zeroResultSearches) }}</b></td>
+                  <td class="sd-c-share" [attr.data-label]="'d3.searchDemand.table.share' | translate">
+                    <span class="sd-share" [class.is-high]="city.zeroResultShare >= highShare">
+                      <span class="sd-share__bar"><i [style.width.%]="city.zeroResultShare * 100"></i></span>
+                      <b>{{ pct(city.zeroResultShare) }}</b>
+                    </span>
+                  </td>
+                  <td class="sd-c-causes" [attr.data-label]="'d3.searchDemand.table.causes' | translate">
+                    <span class="sd-causes">
+                      <span [class.is-zero]="!city.noUnitsInAreaSearches" [matTooltip]="'d3.searchDemand.kpi.noUnits' | translate">
+                        <i class="sd-dot is-sales"></i>{{ fmt(city.noUnitsInAreaSearches) }}
+                      </span>
+                      <span [class.is-zero]="!gap(city)" [matTooltip]="'d3.searchDemand.kpi.gap' | translate">
+                        <i class="sd-dot is-merchants"></i>{{ fmt(gap(city)) }}
+                      </span>
+                      @if (owner(city); as o) {
+                        <span class="sd-pill" [class.is-sales]="o === 'sales'" [class.is-merchants]="o === 'merchants'">
+                          {{ 'd3.searchDemand.owner.' + o | translate }}
+                        </span>
+                      }
+                    </span>
+                  </td>
+                  <td class="is-num sd-muted sd-c-avg" [attr.data-label]="'d3.searchDemand.table.avgResults' | translate">{{ avg(city.averageResults) }}</td>
+                  <td class="sd-col-chev">
+                    <button type="button" class="sd-chev" [attr.aria-expanded]="isOpen(city)"
+                      [attr.aria-label]="'d3.searchDemand.table.details' | translate"
+                      (click)="$event.stopPropagation(); toggle(city)">
+                      <i-tabler name="chevron-down" class="icon-16"></i-tabler>
+                    </button>
+                  </td>
+                </tr>
+
+                @if (isOpen(city)) {
+                  <tr class="sd-detail">
+                    <td colspan="7">
+                      @if (isOutside(city)) {
+                        <!-- Outside Lfeen cities: the places guests asked for are the point -->
+                        <div class="sd-strip is-outside">
+                          <div class="sd-strip__intro">
+                            <h3>{{ 'd3.searchDemand.details.outsideTitle' | translate }}</h3>
+                            <p>{{ 'd3.searchDemand.details.outsideHint' | translate }}</p>
+                          </div>
+                          @if (city.topPlaces.length) {
+                            <div class="sd-chips">
+                              @for (p of city.topPlaces; track $index) {
+                                <span class="sd-chip">
+                                  <b [title]="p.placeName">{{ p.placeName || '—' }}</b>
+                                  <b class="num">{{ fmt(p.searches) }}</b>
+                                  @if (p.zeroResultSearches) {
+                                    <small>{{ 'd3.searchDemand.details.zeroOf' | translate: { count: fmt(p.zeroResultSearches) } }}</small>
+                                  }
+                                </span>
+                              }
+                            </div>
+                          } @else {
+                            <p class="sd-none">{{ 'd3.searchDemand.details.noPlaces' | translate }}</p>
+                          }
+                          @if (city.topCheckInDates.length) {
+                            <div class="sd-strip__aside">
+                              {{ 'd3.searchDemand.details.topArrival' | translate }}
+                              <b>{{ fmtDay(city.topCheckInDates[0].date, 'dayMonth') }}</b> · {{ fmt(city.topCheckInDates[0].searches) }}
+                            </div>
+                          }
+                        </div>
+                      } @else {
+                        <div class="sd-strip">
+                          <div class="sd-col">
+                            <h3>{{ 'd3.searchDemand.details.topPlaces' | translate }}</h3>
+                            @for (p of city.topPlaces; track $index) {
+                              <div class="sd-li">
+                                <b class="sd-li__name" [title]="p.placeName">{{ p.placeName || '—' }}</b>
+                                <b class="num">{{ fmt(p.searches) }}</b>
+                                <small class="sd-li__zero" [class.is-red]="p.zeroResultSearches">
+                                  {{ 'd3.searchDemand.details.zeroOf' | translate: { count: fmt(p.zeroResultSearches) } }}
+                                </small>
+                              </div>
+                            } @empty {
+                              <p class="sd-none">{{ 'd3.searchDemand.details.noPlaces' | translate }}</p>
+                            }
+                          </div>
+
+                          <div class="sd-col">
+                            <h3>{{ 'd3.searchDemand.details.topCheckIns' | translate }}</h3>
+                            @for (d of city.topCheckInDates; track d.date) {
+                              <div class="sd-li">
+                                <span class="sd-li__name"><b>{{ fmtDay(d.date, 'dayMonth') }}</b> <small>{{ fmtDay(d.date, 'weekday') }}</small></span>
+                                <span class="sd-li__bar"><i [style.width.%]="barPct(d.searches, maxOf(city.topCheckInDates))"></i></span>
+                                <b class="num sd-li__val">{{ fmt(d.searches) }}</b>
+                              </div>
+                            } @empty {
+                              <p class="sd-none">{{ 'd3.searchDemand.details.noDates' | translate }}</p>
+                            }
+                          </div>
+
+                          <div class="sd-col is-wide">
+                            <h3>{{ 'd3.searchDemand.details.districts' | translate }}</h3>
+                            @if (city.districts.length) {
+                              <div class="sd-scroll">
+                                <table class="sd-mini">
+                                  <thead>
+                                    <tr>
+                                      <th class="sd-mini__name">{{ 'd3.searchDemand.table.district' | translate }}</th>
+                                      <th class="is-num">{{ 'd3.searchDemand.table.searches' | translate }}</th>
+                                      <th class="is-num">{{ 'd3.searchDemand.table.zeroResults' | translate }}</th>
+                                      <th class="is-num">{{ 'd3.searchDemand.table.noUnits' | translate }}</th>
+                                      <th class="is-num">{{ 'd3.searchDemand.table.share' | translate }}</th>
+                                    </tr>
+                                  </thead>
+                                  <tbody>
+                                    @for (dist of city.districts; track $index) {
+                                      <tr>
+                                        <td class="sd-mini__name" [title]="dist.district"><b>{{ dist.district || '—' }}</b></td>
+                                        <td class="is-num">{{ fmt(dist.searches) }}</td>
+                                        <td class="is-num"><b [class.is-red]="dist.zeroResultSearches">{{ fmt(dist.zeroResultSearches) }}</b></td>
+                                        <td class="is-num" [class.sd-muted]="!dist.noUnitsInAreaSearches">{{ fmt(dist.noUnitsInAreaSearches) }}</td>
+                                        <td class="is-num">{{ pct(dist.zeroResultShare) }}</td>
+                                      </tr>
+                                    }
+                                  </tbody>
+                                </table>
+                              </div>
+                            } @else {
+                              <p class="sd-none">{{ 'd3.searchDemand.details.noDistricts' | translate }}</p>
+                            }
+                          </div>
+                        </div>
+                      }
+                    </td>
+                  </tr>
+                }
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    </section>
+  }
+</div>

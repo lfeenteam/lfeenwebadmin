@@ -1,5 +1,5 @@
 import { Component, OnInit, OnDestroy, computed, inject } from '@angular/core';
-import { Subscription, combineLatest, forkJoin, of } from 'rxjs';
+import { Subject, Subscription, combineLatest, forkJoin, of } from 'rxjs';
 import { catchError, startWith, switchMap } from 'rxjs/operators';
 import { CommonModule } from '@angular/common';
 import { MaterialModule } from 'src/app/material.module';
@@ -16,7 +16,8 @@ import { DeleteConfirmDialogComponent } from '../team-management/components/dele
 import { PageTitleOverrideService } from '../../services/page-title-override.service';
 import { resolveBilingualText } from '../../utils/bilingual.util';
 import { PermissionService } from '../../services/permission.service';
-import { AppPluralPipe } from 'src/app/pipes/app-plural.pipe';
+import { AppPluralPipe, translatePlural } from 'src/app/pipes/app-plural.pipe';
+import { DashboardEmptyComponent } from 'src/app/components/dashboard3/dashboard-empty/dashboard-empty.component';
 
 interface RoleRow {
   id: string;
@@ -30,7 +31,7 @@ interface RoleRow {
 @Component({
   selector: 'app-permissions',
   standalone: true,
-  imports: [CommonModule, MaterialModule, TablerIconsModule, FormsModule, RouterModule, TranslateModule, AppPluralPipe],
+  imports: [CommonModule, MaterialModule, TablerIconsModule, FormsModule, RouterModule, TranslateModule, AppPluralPipe, DashboardEmptyComponent],
   templateUrl: './permissions.component.html',
   styleUrl: './permissions.component.scss'
 })
@@ -45,11 +46,24 @@ export class PermissionsComponent implements OnInit, OnDestroy {
   deptDescAr = '';
   deptDescEn = '';
   managers: DepartmentManager[] = [];
-  employeeCount = 0;
+  /** null = not loaded — shown as "—", never as 0 employees. */
+  employeeCount: number | null = null;
   isLoading = true;
+  /** The department or its roles failed to load (5xx / network / 403) — nothing on screen is real data. */
+  loadError = false;
+  loadForbidden = false;
+  notFound = false;
   deletingId: string | null = null;
 
   roles: RoleRow[] = [];
+
+  /** Retry button: re-runs the load for the current department. */
+  private reload$ = new Subject<void>();
+
+  /** The page is showing a department that actually loaded. */
+  get loaded(): boolean {
+    return !this.isLoading && !this.loadError && !this.notFound;
+  }
 
   constructor(
     private route: ActivatedRoute,
@@ -65,48 +79,75 @@ export class PermissionsComponent implements OnInit, OnDestroy {
     return this.translate.currentLang || 'ar';
   }
 
+  // A failed request must not look like an empty department (no name, 0 employees, no roles —
+  // BUG-3352): any failure shows the error state with a retry instead of the page's data.
   ngOnInit(): void {
     this.dataSub = combineLatest([
       this.route.paramMap,
-      this.translate.onLangChange.pipe(startWith(null))
+      this.translate.onLangChange.pipe(startWith(null)),
+      this.reload$.pipe(startWith(undefined))
     ]).pipe(
       switchMap(([params]) => {
-        this.deptId = params.get('id');
-        if (!this.deptId) return of(null);
+        const id = params.get('id');
+        // Another department: drop the previous one's data so none of it can stay on screen.
+        if (id !== this.deptId) this.resetDepartment();
+        this.deptId = id;
+        this.loadError = false;
+        this.loadForbidden = false;
+        this.notFound = false;
+        if (!id) {
+          this.isLoading = false;
+          this.notFound = true;
+          return of(null);
+        }
 
         this.isLoading = true;
-        const id = this.deptId;
         return forkJoin({
-          department: this.departmentService.getDepartmentById(id).pipe(
-            catchError(() => of(null))
-          ),
-          roles: this.departmentService.getDepartmentRoles(id).pipe(
-            catchError(() => of(null))
-          )
-        });
+          department: this.departmentService.getDepartmentById(id),
+          roles: this.departmentService.getDepartmentRoles(id)
+        }).pipe(
+          catchError((err: unknown) => {
+            const status = (err as { status?: number })?.status;
+            this.resetDepartment();
+            this.notFound = status === 404;
+            this.loadError = !this.notFound;
+            this.loadForbidden = status === 403;
+            return of(null);
+          })
+        );
       })
     ).subscribe(result => {
-      if (!result) { this.isLoading = false; return; }
-
-      if (result.department) {
-        const dept = result.department;
-        this.deptName = resolveBilingualText('ar', dept.nameAr, dept.nameEn, dept.name);
-        this.deptEnglishName = resolveBilingualText('en', dept.nameAr, dept.nameEn, dept.name);
-        this.deptDescAr = dept.descriptionAr ?? '';
-        this.deptDescEn = dept.descriptionEn ?? '';
-        this.managers = dept.managers?.length
-          ? dept.managers
-          : (dept.managerFullName ? [{ id: '', fullName: dept.managerFullName, avatar: dept.managerAvatar }] : []);
-        this.employeeCount = dept.employeeCount;
-        this.pageTitleOverride.set(this.currentLang === 'ar' ? this.deptName : this.deptEnglishName);
-      }
-
-      if (result.roles) {
-        this.roles = result.roles.map(role => this.mapRoleRow(role));
-      }
-
       this.isLoading = false;
+      if (!result) return;
+
+      const dept = result.department;
+      this.deptName = resolveBilingualText('ar', dept.nameAr, dept.nameEn, dept.name);
+      this.deptEnglishName = resolveBilingualText('en', dept.nameAr, dept.nameEn, dept.name);
+      this.deptDescAr = dept.descriptionAr ?? '';
+      this.deptDescEn = dept.descriptionEn ?? '';
+      this.managers = dept.managers?.length
+        ? dept.managers
+        : (dept.managerFullName ? [{ id: '', fullName: dept.managerFullName, avatar: dept.managerAvatar }] : []);
+      this.employeeCount = typeof dept.employeeCount === 'number' ? dept.employeeCount : null;
+      this.pageTitleOverride.set(this.currentLang === 'ar' ? this.deptName : this.deptEnglishName);
+
+      this.roles = (result.roles ?? []).map(role => this.mapRoleRow(role));
     });
+  }
+
+  retryLoad(): void {
+    this.reload$.next();
+  }
+
+  private resetDepartment(): void {
+    this.deptName = '';
+    this.deptEnglishName = '';
+    this.deptDescAr = '';
+    this.deptDescEn = '';
+    this.managers = [];
+    this.employeeCount = null;
+    this.roles = [];
+    this.pageTitleOverride.clear();
   }
 
   ngOnDestroy(): void {
@@ -125,11 +166,22 @@ export class PermissionsComponent implements OnInit, OnDestroy {
     };
   }
 
-  private refreshRoles(): void {
+  /**
+   * After a delete. If the refresh fails the deleted role is still dropped from the list
+   * (the delete itself succeeded), so the table never keeps showing it.
+   */
+  private refreshRoles(deletedId?: string): void {
     if (!this.deptId) return;
-    this.departmentService.getDepartmentRoles(this.deptId).subscribe({
-      next: (roles) => { this.roles = roles.map(role => this.mapRoleRow(role)); },
-      error: () => undefined
+    const id = this.deptId;
+    this.departmentService.getDepartmentRoles(id).subscribe({
+      next: (roles) => {
+        if (id !== this.deptId) return;
+        this.roles = roles.map(role => this.mapRoleRow(role));
+      },
+      error: () => {
+        if (id !== this.deptId) return;
+        if (deletedId) this.roles = this.roles.filter(r => r.id !== deletedId);
+      }
     });
   }
 
@@ -150,6 +202,7 @@ editRole(role: RoleRow): void {
     maxWidth: '600px',
     maxHeight: '100vh',
     panelClass: 'role-dialog-panel',
+    ariaLabelledBy: 'add-role-dialog-title',
     data: { departmentId: this.deptId, role: role.raw, deptName: this.currentLang === 'ar' ? this.deptName : this.deptEnglishName }
   });
   ref.afterClosed().subscribe(result => {
@@ -177,7 +230,7 @@ editRole(role: RoleRow): void {
       data: {
         title: this.translate.instant('d3.toast.deleteRoleTitle'),
         message: employeeCount > 0
-          ? this.translate.instant('d3.toast.deleteRoleMessageWithEmployees', { count: employeeCount })
+          ? translatePlural(this.translate, 'd3.toast.deleteRoleMessageWithEmployees', employeeCount)
           : this.translate.instant('d3.toast.deleteRoleMessage')
       },
       panelClass: 'custom-confirm-dialog'
@@ -192,7 +245,7 @@ editRole(role: RoleRow): void {
           this.toastr.success(
             this.translate.instant('d3.toast.deleteRoleSuccess')
           );
-          this.refreshRoles();
+          this.refreshRoles(role.id);
         },
         error: () => {
           this.deletingId = null;

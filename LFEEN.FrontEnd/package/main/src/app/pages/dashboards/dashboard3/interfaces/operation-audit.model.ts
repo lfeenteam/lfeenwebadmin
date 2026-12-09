@@ -1,6 +1,10 @@
-export type AdminAuditStatus = 'Succeeded' | 'Failed' | 'Denied';
+/**
+ * Failed = server error (5xx / unexpected); UserError = the request itself was
+ * rejected (4xx other than 401/403, e.g. not found or invalid data); Denied = 401/403.
+ */
+export type AdminAuditStatus = 'Succeeded' | 'Failed' | 'UserError' | 'Denied';
 
-export const ADMIN_AUDIT_STATUSES: AdminAuditStatus[] = ['Succeeded', 'Failed', 'Denied'];
+export const ADMIN_AUDIT_STATUSES: AdminAuditStatus[] = ['Succeeded', 'UserError', 'Failed', 'Denied'];
 
 export interface AdminAuditActionGroup {
   /** i18n key under d3.teamManagement.opsLog.actionGroups */
@@ -60,7 +64,29 @@ export const ADMIN_AUDIT_ACTION_GROUPS: readonly AdminAuditActionGroup[] = [
     key: 'clientFaq',
     codes: ['ClientFaqCreated', 'ClientFaqUpdated', 'ClientFaqActivated', 'ClientFaqDeactivated', 'ClientFaqDeleted']
   },
-  { key: 'platformSettings', codes: ['ReviewRewardSettingsUpdated'] }
+  {
+    key: 'platformSettings',
+    codes: ['ReviewRewardSettingsUpdated', 'PlatformGeneralSettingsUpdated', 'PlatformNotificationSettingsUpdated']
+  },
+  {
+    key: 'demoAccounts',
+    codes: [
+      'DemoAccountCreated',
+      'DemoAccountDisabled',
+      'DemoAccountExtended',
+      'DemoAccountPinReset',
+      'DemoAccountUnlocked',
+      'DemoAttachmentsUploaded',
+      'DemoInvitationResent'
+    ]
+  },
+  {
+    key: 'controlCenter',
+    codes: ['AppMaintenanceChanged', 'AppReleaseConfigUpdated', 'AppThemeApproved', 'AppThemeDeleted']
+  },
+  { key: 'accounts', codes: ['AccountProfileChangeApproved', 'AccountProfileChangeRejected'] },
+  { key: 'reviews', codes: ['BookingReviewReportApproved', 'BookingReviewReportRejected'] },
+  { key: 'agreements', codes: ['AgreementDraftCreated'] }
 ];
 
 export type AuditDatePreset = 'today' | 'week' | 'month';
@@ -96,11 +122,14 @@ export interface AdminOperationAuditItem {
   affectedDepartmentName: string | null;
   status: AdminAuditStatus;
   durationMilliseconds: number;
+  /** Real error code of a failed request (e.g. NOT_FOUND, VALIDATION_ERROR). */
+  errorCode?: string | null;
+  /** HTTP status the request ended with; absent on entries logged before it was recorded. */
+  httpStatusCode?: number | null;
 }
 
 export interface AdminOperationAuditDetail extends AdminOperationAuditItem {
   metadata: Record<string, unknown> | null;
-  errorCode: string | null;
   ipAddress: string | null;
   userAgent: string | null;
   correlationId: string | null;
@@ -123,6 +152,7 @@ export interface AdminOperationAuditSummary {
   totalOperations: number | null;
   successfulOperations: number | null;
   failedOperations: number | null;
+  userErrorOperations?: number | null;
   deniedOperations: number | null;
 }
 
@@ -143,5 +173,6 @@ export interface AdminOperationAuditStats {
   total: number;
   succeeded: number;
   failed: number;
+  userError: number;
   denied: number;
 }

@@ -3,11 +3,11 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { TranslateService } from '@ngx-translate/core';
 import { Observable, map } from 'rxjs';
 import { environment } from 'src/environments/environment';
-import { Booking, BookingActivityLogApiItem, BookingApiItem, BookingDetailApiItem, BookingFinancialSummary, BookingListResponse, BookingQueryParams, BookingServiceRequestListResponse, BookingStatus, BookingUnitOption, ChangeBookingUnitResult, PublishedUnitsPage } from '../interfaces/booking.model';
-import { ApproveReviewReportRequest, ReviewReportItem, ReviewTargetField } from '../interfaces/review-report.model';
+import { Booking, BookingActivityLogApiItem, BookingApiItem, BookingDetailApiItem, BookingFaultClassification, BookingFinancialSummary, BookingListResponse, BookingQueryParams, BookingServiceRequestListResponse, BookingStatus, BookingUnitOption, ChangeBookingUnitResult, PublishedUnitsPage } from '../interfaces/booking.model';
+import { ApproveReviewReportRequest, BlockedWordItem, ReviewReportItem, ReviewTargetField } from '../interfaces/review-report.model';
 import { PaginatedUnitResponse } from '../../../interfaces/unit-card.model';
 import { formatLocalizedNumber } from 'src/app/utils/pagination.util';
-import { formatLocalizedDayMonth } from 'src/app/utils/date-format.util';
+import { formatLocalizedDayMonth, parseApiUtc, riyadhCalendarDaysBetween } from 'src/app/utils/date-format.util';
 
 const BOOKING_STATUS_LABEL_KEY: Record<BookingStatus, string> = {
   blocked:           'd3.bookings.status.blocked',
@@ -136,9 +136,19 @@ export class BookingService {
       );
   }
 
-  cancelBooking(bookingId: string, cancellationReason: string): Observable<void> {
+  /**
+   * BUG-1302: `fullRefund` forces a 100% refund past the cancellation policy and needs the
+   * Bookings.CancelFullRefund permission plus a fault classification. Left out, the request
+   * body is exactly what a normal cancel always sent.
+   */
+  cancelBooking(
+    bookingId: string,
+    cancellationReason: string,
+    override?: { fullRefund: true; faultClassification: BookingFaultClassification },
+  ): Observable<void> {
     return this.http.post<void>(`${environment.apiBaseUrl}/api/bookings/${bookingId}/cancel`, {
       cancellationReason,
+      ...(override ?? {}),
     });
   }
 
@@ -163,10 +173,25 @@ export class BookingService {
     );
   }
 
+  // ── Review blocklist (BUG-2718) ────────────────────────────────────────────
+  getBlockedWords(): Observable<BlockedWordItem[]> {
+    return this.http
+      .get<BlockedWordItem[] | { data?: BlockedWordItem[] } | null>(
+        `${environment.apiBaseUrl}/api/bookings/reviews/blocked-words`,
+      )
+      // Bare array like the rest of review moderation; the { data } envelope is accepted too.
+      .pipe(map(res => (Array.isArray(res) ? res : Array.isArray(res?.data) ? res!.data! : [])));
+  }
+
+  unblockWord(id: number): Observable<boolean> {
+    return this.http.delete<boolean>(`${environment.apiBaseUrl}/api/bookings/reviews/blocked-words/${id}`);
+  }
+
   mapApiItemToBooking(item: BookingApiItem, lang: string): Booking {
     const customerName = item.customerName?.trim() || '-';
-    const checkIn = item.checkIn ? new Date(item.checkIn) : null;
-    const checkOut = item.checkOut ? new Date(item.checkOut) : null;
+    // parseApiUtc reads a zone-less timestamp as UTC (as the labels do), not as browser time.
+    const checkIn = parseApiUtc(item.checkIn);
+    const checkOut = parseApiUtc(item.checkOut);
     const amount = item.amount ?? 0;
     const status = this.mapStatus(item.displayStatusKey);
     const isClientPortalBooking = item.isClientPortalBooking ?? false;
@@ -197,7 +222,18 @@ export class BookingService {
       amountLabel: formatLocalizedNumber(amount, lang),
       statusLabel: status ? this.translate.instant(BOOKING_STATUS_LABEL_KEY[status]) : '-',
       canModify: isClientPortalBooking && MODIFIABLE_STATUSES.has(status),
+      isOverdueArrival: this.isOverdueArrival(status, item.checkIn),
     };
+  }
+
+  /**
+   * Awaiting check-in while its check-in day is already behind us, counted in Riyadh
+   * calendar days — the same day the "dates" column shows (formatLocalizedDayMonth).
+   */
+  private isOverdueArrival(status: BookingStatus, checkInIso: string | null | undefined): boolean {
+    if (status !== 'awaiting_checkin') return false;
+    const checkIn = parseApiUtc(checkInIso);
+    return !!checkIn && riyadhCalendarDaysBetween(checkIn) >= 1;
   }
 
   /** Stable avatar colour bucket (0-4) derived from the booking id, so the same

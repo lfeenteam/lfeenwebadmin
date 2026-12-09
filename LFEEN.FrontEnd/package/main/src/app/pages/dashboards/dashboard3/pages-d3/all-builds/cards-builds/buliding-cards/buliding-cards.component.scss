@@ -3,9 +3,9 @@
 }
 
 .building-card {
-  border: 1px solid #e8e8e4;
+  border: 1px solid var(--d3-ink-200);
   border-radius: 40px;
-  background: #FFFFFF01;
+  background: transparent;
   box-shadow: 0px 1px 2px -1px #0000001A;
   padding: 22px;
   display: flex;
@@ -15,7 +15,7 @@
   transition: box-shadow 0.2s ease, border-color 0.2s ease;
 
   &:hover {
-    border-color: #deded8;
+    border-color: var(--d3-zinc-200);
     box-shadow: 0 8px 24px rgba(17, 17, 16, 0.06);
   }
 }
@@ -33,55 +33,55 @@
   gap: 8px;
   font-size: 13px;
   font-weight: 700;
-  color: #6b6b67;
+  color: var(--d3-ink-600);
   padding: 4px 12px;
 
   .status-dot {
     width: 6px;
     height: 6px;
     border-radius: 50%;
-    background: #9e9e9a;
+    background: var(--d3-ink-500);
   }
 
   &.active {
-    color: #15803d;
-    background: #F0FDF4;
+    color: var(--d3-green-700);
+    background: var(--d3-green-50);
 
-    .status-dot { background: #16A34A; }
+    .status-dot { background: var(--d3-green-600); }
   }
 
   &.rejected {
-    color: #DC2626;
-    background: #FEF2F2;
+    color: var(--d3-red-600);
+    background: var(--d3-red-50);
 
-    .status-dot { background: #DC2626; }
+    .status-dot { background: var(--d3-red-600); }
   }
 
   &.draft {
-    color: #6b6b67;
-    background: #F4F4F4;
+    color: var(--d3-ink-600);
+    background: var(--d3-zinc-100);
 
-    .status-dot { background: #9e9e9a; }
+    .status-dot { background: var(--d3-ink-500); }
   }
 
-  &.stopped .status-dot { background: #9e9e9a; }
+  &.stopped .status-dot { background: var(--d3-ink-500); }
 }
 
 .building-icon {
   width: 60px;
   height: 60px;
   border-radius: 24px;
-  background: #F7F7F5;
-  border: 1px solid #E8E8E4;
-  color: #111110;
+  background: var(--d3-ink-50);
+  border: 1px solid var(--d3-ink-200);
+  color: var(--d3-ink-900);
   display: inline-flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
 
   &.stopped {
-    color: #9e9e9a;
-    background: #f7f7f5;
+    color: var(--d3-ink-500);
+    background: var(--d3-ink-50);
   }
 
   ::ng-deep svg {
@@ -103,14 +103,14 @@
   font-size: 20px;
   font-weight: 900;
   line-height: 1.3;
-  color: #111110;
+  color: var(--d3-ink-900);
 }
 
 .building-host {
   margin: 0;
   font-size: 13px;
   font-weight: 600;
-  color: #9E9E9A;
+  color: var(--d3-ink-500);
 }
 
 .building-location {
@@ -119,7 +119,7 @@
   gap: 5px;
   font-size: 12px;
   font-weight: 600;
-  color: #9E9E9A;
+  color: var(--d3-ink-500);
 
   .location-icon {
     margin-top: 2px;
@@ -141,7 +141,7 @@
   grid-template-columns: repeat(3, 1fr);
   border-width: 1px 0 1px 0;
   border-style: solid;
-  border-color: #E8E8E4;
+  border-color: var(--d3-ink-200);
   padding: 14px 0;
 }
 
@@ -152,26 +152,26 @@
   gap: 6px;
 
   &:not(:first-child) {
-    border-inline-start: 1px solid #ececea;
+    border-inline-start: 1px solid var(--d3-ink-150);
   }
 }
 
 .stat-label {
   font-size: 11px;
   font-weight: 700;
-  color: #9a9a96;
+  color: var(--d3-ink-500);
 }
 
 .stat-value {
   font-size: 14px;
   font-weight: 900;
-  color: #111110;
+  color: var(--d3-ink-900);
   line-height: 1.2;
 
-  &.high    { color: #16a34a; }
-  &.medium  { color: #ca8a04; }
-  &.low     { color: #ea580c; }
-  &.stopped { color: #9e9e9a; }
+  &.high    { color: var(--d3-green-600); }
+  &.medium  { color: var(--d3-yellow-600); }
+  &.low     { color: var(--d3-orange-600); }
+  &.stopped { color: var(--d3-ink-500); }
 }
 
 // ── Card Footer ───────────────────────────────────────────
@@ -194,12 +194,12 @@
   width: 40px;
   height: 40px;
   border-radius: 12px;
-  border: 1px solid #e8e8e4;
-  background: #ffffff;
+  border: 1px solid var(--d3-ink-200);
+  background: var(--d3-ink-0);
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  color: #6b6b67;
+  color: var(--d3-ink-600);
   transition: background 0.2s ease, border-color 0.2s ease, color 0.2s ease;
   padding: 0;
 
@@ -211,14 +211,14 @@
   }
 
   &:hover {
-    background: #f7f7f5;
-    border-color: #deded8;
+    background: var(--d3-ink-50);
+    border-color: var(--d3-zinc-200);
   }
 
   &.view-btn {
-    background: #111110;
-    border-color: #111110;
-    color: #ffffff;
+    background: var(--d3-ink-900);
+    border-color: var(--d3-ink-900);
+    color: var(--d3-ink-0);
     padding: 0;
 
     i-tabler {
@@ -230,14 +230,14 @@
     }
 
     &:hover {
-      background: #111110;
-      border-color: #111110;
-      color: #ffffff;
+      background: var(--d3-ink-900);
+      border-color: var(--d3-ink-900);
+      color: var(--d3-ink-0);
     }
   }
 
   &.menu-btn {
-    background: #F7F7F5;
+    background: var(--d3-ink-50);
     padding: 0;
 
     i-tabler {
@@ -253,8 +253,8 @@
 .type-tag {
   font-size: 12px;
   font-weight: 700;
-  color: #6B6B67;
-  background: #F7F7F5;
+  color: var(--d3-ink-600);
+  background: var(--d3-ink-50);
   border-radius: 10px;
   padding: 4px 12px;
 }
@@ -272,13 +272,13 @@
     padding: 0 22px;
     height: 82px;
     border: none;
-    border-bottom: 1px solid #E8E8E4;
+    border-bottom: 1px solid var(--d3-ink-200);
     border-radius: 0;
     box-shadow: none;
     background: transparent;
 
     &:last-child { border-bottom: none; }
-    &:hover { background: #fafaf9; }
+    &:hover { background: var(--d3-stone-50); }
 
     .card-top {
       order: 1;
@@ -289,7 +289,7 @@
         width: 40px;
         height: 40px;
         border-radius: 12px;
-        border: 1px solid #E8E8E4;
+        border: 1px solid var(--d3-ink-200);
 
         ::ng-deep svg { width: 20px; height: 20px; }
       }
@@ -315,7 +315,7 @@
 
       .building-host {
         font-size: 12px;
-        color: #9E9E9A;
+        color: var(--d3-ink-500);
         font-weight: 600;
         line-height: 14px;
         text-align: start;
@@ -330,10 +330,10 @@
       height: 100%;
       font-size: 13px;
       font-weight: 600;
-      color: #9E9E9A;
+      color: var(--d3-ink-500);
 
       .location-icon {
-        color: #9E9E9A;
+        color: var(--d3-ink-500);
         flex-shrink: 0;
         display: inline-flex;
         align-items: center;
@@ -355,7 +355,7 @@
       font-size: 12px;
       line-height: 16px;
       text-align: center;
-      color: #111110;
+      color: var(--d3-ink-900);
     }
 
     .card-stats {
@@ -396,23 +396,23 @@
         height: 25px;
         border-radius: 8px;
         padding: 4px 10px;
-        background: #F0FDF4;
+        background: var(--d3-green-50);
         font-weight: 900;
         font-size: 10px;
         text-transform: uppercase;
 
-        &.stopped { background: #F7F7F5; }
+        &.stopped { background: var(--d3-ink-50); }
         &.rejected {
-          color: #DC2626;
-          background: #FEF2F2;
+          color: var(--d3-red-600);
+          background: var(--d3-red-50);
 
-          .status-dot { background: #DC2626; }
+          .status-dot { background: var(--d3-red-600); }
         }
         &.draft {
-          color: #6b6b67;
-          background: #F4F4F4;
+          color: var(--d3-ink-600);
+          background: var(--d3-zinc-100);
 
-          .status-dot { background: #9e9e9a; }
+          .status-dot { background: var(--d3-ink-500); }
         }
       }
     }
@@ -431,12 +431,12 @@
       .action-btn {
         background: transparent;
         border: none;
-        color: #6b6b67;
+        color: var(--d3-ink-600);
 
         &.view-btn {
           background: transparent;
           border: none;
-          color: #6b6b67;
+          color: var(--d3-ink-600);
 
           &:hover { background: transparent; border: none; }
         }
@@ -472,11 +472,17 @@
       ::ng-deep svg { width: 20px; height: 20px; }
     }
 
+    // `.card-main` aligns its children to flex-start, so a nowrap title would size to
+    // its full text and spill out of the card. Stretch it to the column width so the
+    // ellipsis actually kicks in.
     .building-title {
       font-size: 15px;
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
+      align-self: stretch;
+      min-width: 0;
+      max-width: 100%;
     }
 
     .building-host {
@@ -546,16 +552,16 @@
       min-width: 0;
       max-width: 100%;
       padding: 18px 20px;
-      border: 1px solid #E8E8E4;
+      border: 1px solid var(--d3-ink-200);
       border-radius: 20px;
       box-shadow: 0px 1px 3px 0px #0000000D;
-      background: #FFFFFF;
+      background: var(--d3-ink-0);
       gap: 0;
       column-gap: 8px;
       flex-direction: unset;
 
-      &:last-child { border-bottom: 1px solid #e8e8e4; }
-      &:hover { background: #FAFAFA; box-shadow: none; }
+      &:last-child { border-bottom: 1px solid var(--d3-ink-200); }
+      &:hover { background: var(--d3-zinc-50); box-shadow: none; }
 
       .card-top {
         grid-area: icon;
@@ -586,6 +592,7 @@
         flex-direction: column;
         align-items: flex-start;
         height: auto;
+        min-width: 0;
         margin-top: 12px;
         margin-inline-start: 0;
         gap: 6px;
@@ -607,7 +614,7 @@
         height: auto;
         margin-top: 12px;
         padding-top: 12px;
-        border-top: 1px solid #F0F0EE;
+        border-top: 1px solid var(--d3-ink-100);
 
         .type-tag { display: none; }
 
@@ -615,19 +622,19 @@
           width: 34px;
           height: 34px;
           border-radius: 10px;
-          background: #ffffff;
-          border: 1px solid #e8e8e4;
-          color: #6b6b67;
+          background: var(--d3-ink-0);
+          border: 1px solid var(--d3-ink-200);
+          color: var(--d3-ink-600);
 
           ::ng-deep svg { width: 16px; height: 16px; }
 
           &.view-btn {
-            background: #111110;
-            border-color: #111110;
-            color: #ffffff;
+            background: var(--d3-ink-900);
+            border-color: var(--d3-ink-900);
+            color: var(--d3-ink-0);
           }
 
-          &.menu-btn { background: #F7F7F5; }
+          &.menu-btn { background: var(--d3-ink-50); }
         }
       }
     }
@@ -650,8 +657,8 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    background: #F0FDF4;
-    color: #15803D;
+    background: var(--d3-green-50);
+    color: var(--d3-green-700);
     font-size: 18px;
     font-weight: 900;
     letter-spacing: 1px;

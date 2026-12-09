@@ -3,21 +3,21 @@
   width: 100%;
 
   // Icon tones per variant — slate matches the D3 table palette
-  --d3-empty-icon: #45556C;
-  --d3-empty-bg: #F1F5F9;
-  --d3-empty-ring: #E2E8F0;
+  --d3-empty-icon: var(--d3-slate-600);
+  --d3-empty-bg: var(--d3-slate-100);
+  --d3-empty-ring: var(--d3-slate-200);
 }
 
 :host([data-variant='search']) {
-  --d3-empty-icon: #2563EB;
-  --d3-empty-bg: #EFF6FF;
-  --d3-empty-ring: #DBEAFE;
+  --d3-empty-icon: var(--d3-blue-600);
+  --d3-empty-bg: var(--d3-blue-50);
+  --d3-empty-ring: var(--d3-blue-100);
 }
 
 :host([data-variant='error']) {
-  --d3-empty-icon: #E11D48;
-  --d3-empty-bg: #FFF1F2;
-  --d3-empty-ring: #FFE4E6;
+  --d3-empty-icon: var(--d3-rose-600);
+  --d3-empty-bg: var(--d3-rose-50);
+  --d3-empty-ring: var(--d3-rose-100);
 }
 
 .d3-empty-state {
@@ -29,6 +29,11 @@
   text-align: center;
   font-family: 'Cairo', sans-serif;
   width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  // Often rendered inside a `.table-responsive td`, which sets `nowrap` globally;
+  // without this the title/description stay on one line and get clipped on phones.
+  white-space: normal;
 
   &__img {
     width: 200px;
@@ -71,15 +76,17 @@
     margin: 0 0 10px;
     font-size: 17px;
     font-weight: 700;
-    color: #121212;
+    color: var(--d3-ink-900);
     line-height: 1.5;
+    overflow-wrap: anywhere;
   }
 
   &__desc {
+    overflow-wrap: anywhere;
     margin: 0;
     font-size: 13px;
     font-weight: 500;
-    color: #9E9E9A;
+    color: var(--d3-ink-500);
     line-height: 1.9;
     max-width: 320px;
   }
@@ -92,9 +99,9 @@
     height: 40px;
     padding: 0 20px;
     border-radius: 8px;
-    border: 1px solid #E8E8E4;
-    background: #fff;
-    color: #111110;
+    border: 1px solid var(--d3-ink-200);
+    background: var(--d3-ink-0);
+    color: var(--d3-ink-900);
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -105,12 +112,12 @@
     transition: background 0.15s ease, border-color 0.15s ease;
 
     &:hover {
-      background: #F8FAFC;
-      border-color: #D4D4CF;
+      background: var(--d3-slate-50);
+      border-color: var(--d3-stone-300);
     }
 
     &:focus-visible {
-      outline: 2px solid #111110;
+      outline: 2px solid var(--d3-ink-900);
       outline-offset: 2px;
     }
   }
@@ -129,12 +136,12 @@
 
 // The empty-data CTA ("Add …") is the primary action on the page
 :host([data-variant='empty']) .d3-empty-state__action {
-  background: #111110;
-  border-color: #111110;
-  color: #fff;
+  background: var(--d3-ink-900);
+  border-color: var(--d3-ink-900);
+  color: var(--d3-ink-0);
 
   &:hover {
-    background: #2A2A28;
-    border-color: #2A2A28;
+    background: var(--d3-ink-800);
+    border-color: var(--d3-ink-800);
   }
 }

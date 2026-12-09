@@ -1,0 +1,199 @@
+<div class="da-root" [dir]="dir">
+  <app-connect-tabs></app-connect-tabs>
+
+  <div class="cn-head">
+    <div>
+      <h2>{{ 'd3.connect.connections.title' | translate }}</h2>
+      <p>{{ 'd3.connect.connections.subtitle' | translate }}</p>
+    </div>
+    <div class="cn-head__actions">
+      <button type="button" class="da-btn" [disabled]="loading" (click)="load()">
+        <i-tabler name="refresh" class="icon-18"></i-tabler>{{ 'd3.connect.actions.refresh' | translate }}
+      </button>
+      @if (canManage()) {
+        <button type="button" class="da-btn" [disabled]="retrying" (click)="retryReservations()"
+                [title]="'d3.connect.connections.retryHint' | translate">
+          @if (retrying) { <span class="da-spin"></span> } @else { <i-tabler name="rotate-clockwise" class="icon-18"></i-tabler> }
+          {{ 'd3.connect.connections.retryReservations' | translate }}
+        </button>
+      }
+    </div>
+  </div>
+
+  <div class="filter-bar">
+    <div class="search-wrapper">
+      <i-tabler name="search" class="icon-18 search-icon"></i-tabler>
+      <input type="text" class="search-input" maxlength="100"
+             [placeholder]="'d3.connect.connections.search' | translate"
+             [attr.aria-label]="'d3.connect.connections.search' | translate"
+             [value]="search" (input)="onSearch($any($event.target).value)" />
+    </div>
+    <mat-select class="filter-select-native" [value]="kind ?? allKinds" disableOptionCentering
+                [attr.aria-label]="'d3.connect.connections.table.kind' | translate"
+                (selectionChange)="onKindChange($event.value)">
+      <mat-select-trigger>
+        <span class="d-flex align-items-center gap-6">
+          <i-tabler name="filter" class="icon-16"></i-tabler>
+          {{ kind ? kindLabel(kind) : ('d3.connect.connections.allKinds' | translate) }}
+        </span>
+      </mat-select-trigger>
+      <mat-option [value]="allKinds">{{ 'd3.connect.connections.allKinds' | translate }}</mat-option>
+      @for (k of kinds; track k) {
+        <mat-option [value]="k">{{ kindLabel(k) }}</mat-option>
+      }
+    </mat-select>
+  </div>
+
+  @if (loading) {
+    <app-dashboard-loading variant="table" [rows]="8"></app-dashboard-loading>
+  } @else {
+    <div class="table-box cards-on-mobile">
+      <div class="table-responsive">
+        <table class="table cn-table m-0">
+          <thead>
+            <tr>
+              <th>{{ 'd3.connect.connections.table.name' | translate }}</th>
+              <th>{{ 'd3.connect.connections.table.kind' | translate }}</th>
+              <th>{{ 'd3.connect.connections.table.platform' | translate }}</th>
+              <th>{{ 'd3.connect.connections.table.environment' | translate }}</th>
+              <th>{{ 'd3.connect.connections.table.status' | translate }}</th>
+              <th>{{ 'd3.connect.connections.table.sync' | translate }}</th>
+              <th>{{ 'd3.connect.connections.table.units' | translate }}</th>
+              <th>{{ 'd3.connect.connections.table.lastSync' | translate }}</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (c of pageItems; track c.id) {
+              <tr [class.cc-busy]="busyId === c.id">
+                <td class="cn-first">
+                  <span class="cn-name">{{ c.displayName || c.externalPropertyId || '—' }}</span>
+                  <span class="cn-sub da-mono" dir="ltr">
+                    {{ c.providerCode || '' }}{{ c.externalPropertyId ? ' · ' + c.externalPropertyId : '' }}
+                  </span>
+                  @if (c.propertyId === null) {
+                    <span class="cn-badge sm tone-amber cc-note">{{ 'd3.connect.connections.noProperty' | translate }}</span>
+                  }
+                </td>
+                <td>
+                  <span class="mobile-field-label">{{ 'd3.connect.connections.table.kind' | translate }}</span>
+                  <span class="cn-cell">{{ kindLabel(c.kind) }}</span>
+                  @if (readOnly(c)) { <span class="cn-sub">{{ 'd3.connect.connections.hostManaged' | translate }}</span> }
+                </td>
+                <td>
+                  <span class="mobile-field-label">{{ 'd3.connect.connections.table.platform' | translate }}</span>
+                  <span class="cn-cell">{{ platformLabel(c.platform) }}</span>
+                </td>
+                <td>
+                  <span class="mobile-field-label">{{ 'd3.connect.connections.table.environment' | translate }}</span>
+                  <span class="cn-badge sm" [class.tone-red]="c.environment === 'Live'">{{ envLabel(c.environment) }}</span>
+                </td>
+                <td>
+                  <span class="mobile-field-label">{{ 'd3.connect.connections.table.status' | translate }}</span>
+                  <span class="cn-badge" [ngClass]="tones[c.status] || 'tone-gray'"><span class="dot"></span>{{ statusLabel(c.status) }}</span>
+                </td>
+                <td>
+                  <span class="mobile-field-label">{{ 'd3.connect.connections.table.sync' | translate }}</span>
+                  <span class="cc-flags">
+                    @for (f of flags; track f.key) {
+                      <!-- role="img": a span without a role cannot carry aria-label, so the On/Off state was never read (BUG-3503) -->
+                      <span class="cc-flag" role="img" [class.on]="c[f.key]" [title]="('d3.connect.connections.flags.' + f.key) | translate"
+                            [attr.aria-label]="(('d3.connect.connections.flags.' + f.key) | translate) + ': ' + ((c[f.key] ? 'd3.connect.connections.on' : 'd3.connect.connections.off') | translate)">
+                        <i-tabler [name]="f.icon" class="icon-14" aria-hidden="true"></i-tabler>
+                      </span>
+                    }
+                  </span>
+                </td>
+                <td>
+                  <span class="mobile-field-label">{{ 'd3.connect.connections.table.units' | translate }}</span>
+                  <span class="cn-cell">{{ num(c.activeUnitCount) }}</span>
+                </td>
+                <td>
+                  <span class="mobile-field-label">{{ 'd3.connect.connections.table.lastSync' | translate }}</span>
+                  <span class="cn-cell da-ltr" dir="ltr">{{ date(c.lastSuccessAtUtc) }}</span>
+                  @if (c.lastFailureAtUtc) {
+                    <span class="cn-sub cc-fail" [title]="c.lastError || ''">
+                      <i-tabler name="alert-circle" class="icon-14"></i-tabler>
+                      <span class="da-ltr" dir="ltr">{{ date(c.lastFailureAtUtc) }}</span>
+                    </span>
+                    <!-- Readable reason on its own wrapping line; the raw code only in the tooltip (BUG-3635). -->
+                    @if (c.lastError) { <span class="cn-sub cc-error" [title]="c.lastError">{{ errorLabel(c.lastError) }}</span> }
+                  }
+                </td>
+                <td class="cn-actions-cell">
+                  @if (canManage() && !readOnly(c)) {
+                    <button type="button" class="da-icon-btn" [matMenuTriggerFor]="rowMenu" [disabled]="busyId === c.id"
+                            [attr.aria-label]="'d3.connect.actions.more' | translate">
+                      @if (busyId === c.id) { <span class="da-spin"></span> } @else { <i-tabler name="dots-vertical" class="icon-18"></i-tabler> }
+                    </button>
+                    <mat-menu #rowMenu="matMenu" [xPosition]="dir === 'rtl' ? 'after' : 'before'">
+                      @for (s of statuses; track s) {
+                        @if (s !== c.status) {
+                          <button mat-menu-item (click)="setStatus(c, s)">
+                            <span class="menu-item-row"><i-tabler name="toggle-right" class="icon-16"></i-tabler>{{ 'd3.connect.connections.setStatus' | translate: { status: statusLabel(s) } }}</span>
+                          </button>
+                        }
+                      }
+                      @for (f of flags; track f.key) {
+                        <button mat-menu-item (click)="toggleFlag(c, f.key)">
+                          <span class="menu-item-row">
+                            <i-tabler [name]="c[f.key] ? 'square-check' : 'square'" class="icon-16"></i-tabler>
+                            {{ ('d3.connect.connections.flags.' + f.key) | translate }}
+                          </span>
+                        </button>
+                      }
+                      <button mat-menu-item (click)="syncRates(c)">
+                        <span class="menu-item-row"><i-tabler name="currency-dollar" class="icon-16"></i-tabler>{{ 'd3.connect.connections.syncRates' | translate }}</span>
+                      </button>
+                      <button mat-menu-item (click)="fullSync(c)">
+                        <span class="menu-item-row"><i-tabler name="refresh" class="icon-16"></i-tabler>{{ 'd3.connect.connections.fullSync' | translate }}</span>
+                      </button>
+                      <button mat-menu-item (click)="pullReservations(c)">
+                        <span class="menu-item-row"><i-tabler name="download" class="icon-16"></i-tabler>{{ 'd3.connect.connections.pullReservations' | translate }}</span>
+                      </button>
+                    </mat-menu>
+                  }
+                </td>
+              </tr>
+            } @empty {
+              <tr>
+                <td colspan="9" class="p-0 cn-empty">
+                  @if (loadError) {
+                    <app-dashboard-empty variant="error" titleKey="d3.connect.empty.errorTitle" descKey="">
+                      <p class="cn-load-error">{{ loadError }}</p>
+                      <button type="button" class="da-btn sm" (click)="load()">{{ 'd3.connect.actions.retry' | translate }}</button>
+                    </app-dashboard-empty>
+                  } @else if (search.trim() || kind) {
+                    <app-dashboard-empty variant="search" titleKey="d3.connect.empty.noMatch" descKey=""></app-dashboard-empty>
+                  } @else {
+                    <app-dashboard-empty icon="link" titleKey="d3.connect.connections.emptyTitle" descKey=""></app-dashboard-empty>
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    @if (filtered.length > 0) {
+      <div class="pagination-wrapper">
+        <span class="pagination-total">{{ 'd3.connect.pagination.total' | translate: { count: filtered.length } }}</span>
+        @if (totalPages > 1) {
+          <div class="pagination-controls">
+            <button type="button" class="page-nav-btn" [attr.aria-label]="'common.pagination.previousPage' | translate" [disabled]="page === 1" (click)="changePage(page - 1)">
+              <i-tabler [name]="dir === 'rtl' ? 'chevron-right' : 'chevron-left'" class="icon-18"></i-tabler>
+            </button>
+            @for (p of visiblePages; track $index) {
+              @if (p === '...') { <span class="page-ellipsis">...</span> }
+              @else { <button type="button" class="page-number-btn" [class.active]="page === p" (click)="changePage($any(p))">{{ p }}</button> }
+            }
+            <button type="button" class="page-nav-btn" [attr.aria-label]="'common.pagination.nextPage' | translate" [disabled]="page === totalPages" (click)="changePage(page + 1)">
+              <i-tabler [name]="dir === 'rtl' ? 'chevron-left' : 'chevron-right'" class="icon-18"></i-tabler>
+            </button>
+          </div>
+        }
+      </div>
+    }
+  }
+</div>

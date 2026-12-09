@@ -3,12 +3,11 @@ import { EMPTY, Observable, of } from 'rxjs';
 import { map, distinctUntilChanged, filter, switchMap, catchError } from 'rxjs/operators';
 import { toObservable } from '@angular/core/rxjs-interop';
 import { LoginService } from './login/login.service';
-import { SidebarItem } from '../interfaces/login.model';
+import { SidebarGroup, SidebarItem } from '../interfaces/login.model';
 import { CoreService } from '../../../../services/core.service';
 import { PAGE_FLAGS } from '../../../../config/page-flags';
 import { SETTINGS_PERMISSIONS, hasSettingsPermission } from '../interfaces/platform-settings.model';
-import { canApproveWalletAdjustments } from '../pages-d3/wallet/interfaces/wallet.model';
-import { PAGE_ACCESS, canAccessPage } from '../../../../guards/page-access';
+import { PAGE_ACCESS, canAccessPage, canOpenWalletApprovals } from '../../../../guards/page-access';
 
 export interface NavItem {
   id?: string;
@@ -19,7 +18,12 @@ export interface NavItem {
   link?: string | null;
   divider?: boolean;
   children?: NavItem[];
+  /** The payload's section (TAS-2711); top-level entries only. */
+  group?: SidebarGroup | null;
 }
+
+/** The section the sidebar pins to its footer, next to the account card (per the design). */
+export const FOOTER_GROUP_KEY = 'system';
 
 @Injectable({
   providedIn: 'root'
@@ -88,8 +92,13 @@ export class SidebarService {
       items = this.mapSidebarToNavItems(dynamicSidebar);
     }
 
-    // The additional-conditions review queue has no sidebar key in the payload yet;
-    // add it after Units until the backend sends one (mapped in exactRouteMap).
+    // TAS-2711: the payload sorts entries into sections. Without any `group` the list
+    // keeps its old flat shape (dividers, Control Center moved to the end).
+    const grouped = items.some(i => !!i.group);
+
+    // The additional-conditions and wallet-approvals entries now come in the payload
+    // (TAS-2711); these fallbacks only add them for a payload that doesn't send them.
+    // A fallback entry joins the section of the entry it's placed after.
     // Only for admins who may open it — same rule as its route guard (BUG-2496).
     if (
       PAGE_FLAGS['additional-conditions']
@@ -101,15 +110,16 @@ export class SidebarService {
         key: 'additional-conditions',
         translationKey: 'd3.sidebar.additionalConditions',
         icon: 'list-check',
-        link: '/d3/additional-conditions'
+        link: '/d3/additional-conditions',
+        group: unitsIndex >= 0 ? items[unitsIndex].group ?? null : null
       });
     }
 
-    // The wallet approvals queue isn't in the payload; shown only to admins who can approve.
-    // Placed after Settlements, the other money-movement page.
+    // Wallet approvals: shown only to admins who can open it — same rule as its route
+    // guard (BUG-3104). Placed after Settlements, the other money-movement page.
     if (
       PAGE_FLAGS['wallet-approvals']
-      && canApproveWalletAdjustments(this.loginService.permissions())
+      && canOpenWalletApprovals(this.loginService.permissions())
       && !items.find(i => i.link === '/d3/wallet-approvals')
     ) {
       const settlementsIndex = items.findIndex(i => i.link === '/d3/settlements');
@@ -117,25 +127,45 @@ export class SidebarService {
         key: 'wallet-approvals',
         translationKey: 'd3.sidebar.walletApprovals',
         icon: 'shield-check',
-        link: '/d3/wallet-approvals'
+        link: '/d3/wallet-approvals',
+        group: settlementsIndex >= 0 ? items[settlementsIndex].group ?? null : null
       });
-    }
-
-    // Every page entry now comes from the backend payload, already filtered by the
-    // user's permissions — no frontend fallbacks. Control Center and Settings form the
-    // last group in the design, so Control Center is moved to the end, below a divider.
-    const controlCenterIndex = items.findIndex(i => i.link === '/d3/control-center');
-    const controlCenter = controlCenterIndex >= 0 ? items.splice(controlCenterIndex, 1)[0] : null;
-    if (controlCenter) {
-      items.push({ divider: true }, controlCenter);
     }
 
     // Settings isn't in the payload; it's a frontend-only page, shown only with Settings.View.
     const canViewSettings = hasSettingsPermission(this.loginService, SETTINGS_PERMISSIONS.view);
     items = items.filter(i => i.link !== '/d3/settings' || canViewSettings);
-    if (PAGE_FLAGS['settings'] && canViewSettings && !items.find(i => i.link === '/d3/settings')) {
+    const addSettings = PAGE_FLAGS['settings'] && canViewSettings && !items.find(i => i.link === '/d3/settings');
+    const settingsItem: NavItem = { key: 'settings', translationKey: 'd3.sidebar.settings', icon: 'settings', link: '/d3/settings' };
+
+    if (grouped) {
+      // Settings sits in the footer section with Control Center, as in the design. The
+      // section's own title isn't shown there, so a placeholder group is enough when the
+      // admin has no page of that section.
+      if (addSettings) {
+        const footerGroup = items.find(i => i.group?.key === FOOTER_GROUP_KEY)?.group
+          ?? { key: FOOTER_GROUP_KEY, title: '', order: Number.MAX_SAFE_INTEGER };
+        items.push({ ...settingsItem, group: footerGroup });
+      }
+      // Into on-screen order (the item `order` only ranks within its section): ungrouped
+      // first, then the sections by group.order, the footer section last. The sort is
+      // stable, so each section keeps its own order — and the landing page picked from
+      // this list is the first one the admin sees.
+      const rank = (i: NavItem) =>
+        !i.group ? -Infinity : i.group.key === FOOTER_GROUP_KEY ? Infinity : i.group.order;
+      return items.sort((a, b) => rank(a) - rank(b) || 0);
+    }
+
+    // Flat payload: Control Center and Settings form the last group, so Control Center is
+    // moved to the end, below a divider.
+    const controlCenterIndex = items.findIndex(i => i.link === '/d3/control-center');
+    const controlCenter = controlCenterIndex >= 0 ? items.splice(controlCenterIndex, 1)[0] : null;
+    if (controlCenter) {
+      items.push({ divider: true }, controlCenter);
+    }
+    if (addSettings) {
       if (!controlCenter) items.push({ divider: true });
-      items.push({ translationKey: 'd3.sidebar.settings', icon: 'settings', link: '/d3/settings' });
+      items.push(settingsItem);
     }
 
     return items;
@@ -160,6 +190,8 @@ export class SidebarService {
       'units':            'smart-home',
       'properties':       'building-skyscraper',
       'accounts':         'users',
+      'merchant-sanctions': 'gavel',
+      'clients':          'user-heart',
       'bookings':         'calendar-time',
       'complaints':       'message-exclamation',
       'client-faq':       'help-circle',
@@ -169,6 +201,7 @@ export class SidebarService {
       'contact_us':       'mail',
       'control-center':   'layout-grid',
       'settlements':      'receipt-2',
+      'wallet-approvals': 'shield-check',
       'ban-refunds':      'receipt-refund',
       'cancellation-refunds': 'receipt-refund',
       'agreements':       'file-certificate',
@@ -177,7 +210,12 @@ export class SidebarService {
       'additional-conditions': 'list-check',
       'esim':             'device-sim',
       'subscriptions':    'credit-card',
-      'demo-accounts':    'flask'
+      'demo-accounts':    'flask',
+      'connectivity-partners': 'plug-connected',
+      'search-demand':    'map-search',
+      'monitoring':       'activity-heartbeat',
+      'feature-switches': 'toggle-right',
+      'lfeen-payments':   'building-bank'
     };
 
     const exactRouteMap: { [key: string]: string } = {
@@ -188,6 +226,9 @@ export class SidebarService {
       'units':           '/d3/units',
       'properties':      '/d3/buildings',
       'accounts':        '/d3/account-management',
+      // TAS-2552 (the payload's own routes are /admin/merchant-sanctions and /admin/clients).
+      'merchant-sanctions': '/d3/merchant-sanctions',
+      'clients':         '/d3/clients',
       'bookings':        '/d3/bookings',
       'complaints':      '/d3/complaints',
       'client-faq':      '/d3/client-faq',
@@ -200,6 +241,8 @@ export class SidebarService {
       // Sent only to admins holding AppRuntime.View (the payload's own route is /admin/control-center).
       'control-center':  '/d3/control-center',
       'settlements':     '/d3/settlements',
+      // TAS-2711: now a payload entry, tied to Wallet.Adjust like its route guard.
+      'wallet-approvals': '/d3/wallet-approvals',
       'ban-refunds':     '/d3/ban-refunds',
       // Sent only to admins holding CancellationRefunds.View (the payload's own route is /admin/cancellation-refunds).
       'cancellation-refunds': '/d3/cancellation-refunds',
@@ -210,7 +253,17 @@ export class SidebarService {
       'esim':            '/d3/esim',
       'additional-conditions': '/d3/additional-conditions',
       // Sent only to admins holding DemoAccounts.View (the payload's own route is /admin/demo-accounts).
-      'demo-accounts':   '/d3/demo-accounts'
+      'demo-accounts':   '/d3/demo-accounts',
+      // Sent only to admins holding ConnectivityPartners.View — its four screens are tabs of one page.
+      'connectivity-partners': '/d3/connectivity-partners',
+      // Sent only to admins holding SearchDemand.View (the payload's own route is /admin/search-demand).
+      'search-demand':   '/d3/search-demand',
+      // Sent only while Monitoring:Enabled is on, to admins holding Monitoring.View
+      // (the payload's own route is /admin/monitoring).
+      'monitoring':      '/d3/monitoring',
+      // TAS-2929: sent only to admins holding FeatureSwitches.View
+      // (the payload's own route is /admin/feature-switches).
+      'feature-switches': '/d3/feature-switches'
     };
 
     // Labels come from the payload's title; these keys are only the fallback for an
@@ -222,10 +275,13 @@ export class SidebarService {
       'complaints':      'd3.sidebar.complaints',
       'bookings':        'd3.sidebar.bookings',
       'accounts':        'd3.sidebar.accountManagement',
+      'merchant-sanctions': 'd3.sidebar.merchantSanctions',
+      'clients':         'd3.sidebar.clients',
       'properties':      'd3.sidebar.buildings',
       'units':           'd3.sidebar.units',
       'control-center':  'd3.sidebar.controlCenter',
       'settlements':     'd3.sidebar.settlements',
+      'wallet-approvals': 'd3.sidebar.walletApprovals',
       'ban-refunds':     'd3.sidebar.banRefunds',
       'cancellation-refunds': 'd3.sidebar.cancellationRefunds',
       'agreements':      'd3.sidebar.agreements',
@@ -235,7 +291,12 @@ export class SidebarService {
       'additional-conditions': 'd3.sidebar.additionalConditions',
       'esim':            'd3.sidebar.esim',
       'subscriptions':   'd3.sidebar.subscriptions',
-      'demo-accounts':   'd3.sidebar.demoAccounts'
+      'demo-accounts':   'd3.sidebar.demoAccounts',
+      'connectivity-partners': 'd3.sidebar.connectivityPartners',
+      'search-demand':   'd3.sidebar.searchDemand',
+      'monitoring':      'd3.sidebar.monitoring',
+      'feature-switches': 'd3.sidebar.featureSwitches',
+      'lfeen-payments':   'd3.sidebar.lfeenPayments'
     };
 
     // The payload's titles for these arrive mis-cased ("Esim", "Client Faq"), so the
@@ -254,6 +315,18 @@ export class SidebarService {
       { translationKey: 'd3.sidebar.subscriptionRequests', icon: 'file-invoice', link: '/d3/subscriptions/requests' },
       { translationKey: 'd3.sidebar.discountCodes', icon: 'discount', link: '/d3/subscriptions/discount-codes' },
       { translationKey: 'd3.sidebar.subscriptionLog', icon: 'history', link: '/d3/subscriptions/log' },
+    ];
+
+    // TAS-3055: the payload sends Lfeen Payments as one entry (only while LfeenPayments:Enabled
+    // is on); its screens are a frontend group. Payments / refunds / events: contract v2 (TAS-3053).
+    const lfeenPaymentsChildren = (): NavItem[] => [
+      { translationKey: 'd3.lfeenPayments.nav.merchants', icon: 'building-store', link: '/d3/lfeen-payments/merchants' },
+      { translationKey: 'd3.lfeenPayments.nav.clients', icon: 'plug-connected', link: '/d3/lfeen-payments/clients' },
+      { translationKey: 'd3.lfeenPayments.nav.payments', icon: 'receipt-2', link: '/d3/lfeen-payments/payments' },
+      { translationKey: 'd3.lfeenPayments.nav.refunds', icon: 'receipt-refund', link: '/d3/lfeen-payments/refunds' },
+      { translationKey: 'd3.lfeenPayments.nav.events', icon: 'send', link: '/d3/lfeen-payments/events' },
+      { translationKey: 'd3.lfeenPayments.nav.returnDomains', icon: 'world-www', link: '/d3/lfeen-payments/return-domains' },
+      { translationKey: 'd3.lfeenPayments.nav.reconciliation', icon: 'scale', link: '/d3/lfeen-payments/reconciliation' },
     ];
 
     // Driven by page-flags.ts: a page with its flag set to false is hidden from
@@ -276,7 +349,21 @@ export class SidebarService {
             translationKey: fallbackTranslationMap[item.key],
             icon: iconMap[item.key],
             link: null,
-            children: subscriptionChildren()
+            children: subscriptionChildren(),
+            group: item.group ?? null
+          };
+        }
+
+        if (item.key === 'lfeen-payments') {
+          return {
+            id: item.id,
+            key: item.key,
+            title: titleFor(item),
+            translationKey: fallbackTranslationMap[item.key],
+            icon: iconMap[item.key],
+            link: null,
+            children: lfeenPaymentsChildren(),
+            group: item.group ?? null
           };
         }
 
@@ -305,7 +392,8 @@ export class SidebarService {
           translationKey: fallbackTranslationMap[item.key],
           icon: iconMap[item.key] || 'point',
           link,
-          children
+          children,
+          group: item.group ?? null
         };
       })
       .filter((item): item is NavItem => item !== null);

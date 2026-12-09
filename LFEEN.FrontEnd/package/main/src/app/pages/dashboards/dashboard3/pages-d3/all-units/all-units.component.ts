@@ -1,12 +1,11 @@
 import { CommonModule } from '@angular/common';
-import { Component, inject, effect, signal, ChangeDetectorRef } from '@angular/core';
+import { Component, inject, effect, signal, ChangeDetectorRef, AfterViewInit, OnDestroy, ElementRef, ViewChild, NgZone, Injector, afterNextRender } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { TablerIconsModule } from 'angular-tabler-icons';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { MatDialog } from '@angular/material/dialog';
 import { ActivatedRoute, Router } from '@angular/router';
 import { MaterialModule } from 'src/app/material.module';
-import { DashboardSubHeaderComponent } from 'src/app/components/dashboard3/dashboard-sub-header/dashboard-sub-header.component';
 import { DashboardLoadingComponent } from 'src/app/components/dashboard3/dashboard-loading/dashboard-loading.component';
 import { DashboardEmptyComponent } from 'src/app/components/dashboard3/dashboard-empty/dashboard-empty.component';
 import { MetricCard, TabOption, ViewMode, BuildFilterOption } from '../../interfaces/dashboard-sub-header.model';
@@ -17,6 +16,9 @@ import { AutoApprovalSettingsDialogComponent } from './auto-approval-settings-di
 import { LoginService } from '../../services/login/login.service';
 import { formatNumber, getVisiblePages } from 'src/app/utils/pagination.util';
 import { AppPluralPipe } from 'src/app/pipes/app-plural.pipe';
+import { CountUpDirective } from '../../directives/count-up.directive';
+import { CatalogIconComponent } from 'src/app/components/dashboard3/catalog-icon/catalog-icon.component';
+import { ADMIN_SEARCH_MAX_LENGTH, clampSearch } from '../../utils/search-text.util';
 
 @Component({
   selector: 'app-all-units',
@@ -26,16 +28,17 @@ import { AppPluralPipe } from 'src/app/pipes/app-plural.pipe';
     TablerIconsModule,
     TranslateModule,
     MaterialModule,
-    DashboardSubHeaderComponent,
     DashboardLoadingComponent,
     DashboardEmptyComponent,
     CardsUnitsComponent,
-    AppPluralPipe
+    AppPluralPipe,
+    CountUpDirective,
+    CatalogIconComponent
   ],
   templateUrl: './all-units.component.html',
   styleUrl: './all-units.component.scss'
 })
-export class AllUnitsComponent {
+export class AllUnitsComponent implements AfterViewInit, OnDestroy {
   private unitsService = inject(UnitsService);
   private cdr          = inject(ChangeDetectorRef);
   private translate    = inject(TranslateService);
@@ -46,6 +49,8 @@ export class AllUnitsComponent {
 
   activeTab: string = this.unitsService.activeTab();
   searchQuery       = '';
+  /** The API rejects a longer search with a 400 (BUG-3634). */
+  readonly searchMax = ADMIN_SEARCH_MAX_LENGTH;
   activeFilters: Record<string, string> | undefined;
   viewMode: ViewMode = 'list';
   buildingsWithUnits: BuildingWithUnits[] = [];
@@ -141,6 +146,9 @@ export class AllUnitsComponent {
 
   constructor() {
     this.applyTabFromUrl();
+    // The service is app-wide and keeps its last list and stats; refetch both on every
+    // visit so they're current, and a network failure shows up (BUG-3353).
+    this.unitsService.reload();
 
     // sync main data
     effect(() => {
@@ -148,14 +156,19 @@ export class AllUnitsComponent {
       this.isLoading   = this.unitsService.isLoading();
       this.loadError   = this.unitsService.loadFailed();
       this.loadForbidden = this.unitsService.loadForbidden();
-      this.totalCount  = this.unitsService.totalCount();
-      this.totalPages  = this.unitsService.totalBuildingPages();
+      // resource() drops its value while a new page loads; keep the last totals so the
+      // pager stays mounted and the focused page button keeps focus (BUG-3046).
+      if (!this.isLoading) {
+        this.totalCount = this.unitsService.totalCount();
+        this.totalPages = this.unitsService.totalBuildingPages();
+      }
       this.currentPage = this.unitsService.buildingsPage();
 
       const s = this.unitsService.unitStats();
       if (this.unitsService.statsFailed()) {
         // "—" rather than stale or zero figures when the stats request failed.
         this.metrics = this.metrics.map(m => ({ ...m, value: '—' }));
+        this.summary = null;
       } else if (s) {
         this.metrics = [
           { ...this.metrics[0], value: formatNumber(s.total)             },
@@ -165,9 +178,17 @@ export class AllUnitsComponent {
         ];
         // stats aren't affected by the active filter, so this count holds on every tab.
         this.tabs = this.tabs.map(t => t.id === 'banned' ? { ...t, count: s.banned ?? null } : t);
+        const others = Math.max(0, s.total - s.activeOrPublished - s.pendingOrRejected - s.underReview);
+        this.summary = { total: s.total, parts: [
+          { labelKey: 'd3.allUnits.cards.activeUnits',      count: s.activeOrPublished, color: '#16A34A' },
+          { labelKey: 'd3.allUnits.cards.unpublishedUnits', count: s.pendingOrRejected, color: '#C9C9C3' },
+          { labelKey: 'd3.allUnits.cards.underReviewUnits', count: s.underReview,       color: '#D97706' },
+          { labelKey: 'd3.allUnits.layout.others',          count: others,              color: '#E8E8E4' },
+        ] };
       }
 
       this.cdr.markForCheck();
+      this.placeThumbs();
     });
 
     // sync filter dropdowns from the server-searched results
@@ -236,6 +257,7 @@ export class AllUnitsComponent {
       width: '720px',
       maxWidth: '95vw',
       autoFocus: 'dialog',
+      ariaLabelledBy: 'aa-dialog-title',
     });
   }
 
@@ -246,9 +268,11 @@ export class AllUnitsComponent {
   onTabChange(tab: string): void {
     this.activeTab = tab;
     this.unitsService.setTab(tab as UnitTab);
+    this.placeThumbs();
   }
 
   onSearch(query: string): void {
+    query = clampSearch(query);
     this.searchQuery = query;
     this.unitsService.setSearch(query);
   }
@@ -260,6 +284,7 @@ export class AllUnitsComponent {
 
   clearFilters(): void {
     this.onSearch('');
+    this.selectedFilters = { ...this.selectedFilters, account: 'all', property: 'all' };
     // A new object each time so the dropdown pills pick up the reset.
     this.activeFilters = { account: 'all', property: 'all' };
     this.selectedAccountItem.set(null);
@@ -269,6 +294,7 @@ export class AllUnitsComponent {
   }
 
   onFiltersChange(filters: Record<string, string>): void {
+    this.selectedFilters = { ...this.selectedFilters, ...filters };
     const accountId  = filters['account']  === 'all' ? '' : (filters['account']  ?? '');
     const propertyId = filters['property'] === 'all' ? '' : (filters['property'] ?? '');
     const sort       = (filters['sort'] ?? 'newest') as UnitSortOrder;
@@ -281,6 +307,114 @@ export class AllUnitsComponent {
 
   setViewMode(mode: ViewMode): void {
     this.viewMode = mode;
+    this.placeThumbs();
+  }
+
+  // ── Redesign: summary + toolbar (same as the buildings page) ─────────────
+
+  /** Current value of each dropdown (account, property, sort). */
+  selectedFilters: Record<string, string> = { account: 'all', property: 'all', sort: 'newest' };
+
+  /** Stats split for the summary panel; null while loading or after a failed load. */
+  summary: { total: number; parts: { labelKey: string; count: number; color: string }[] } | null = null;
+  /** Part hovered in the breakdown — its bar segment stays lit, the rest dim. */
+  focusedPart: number | null = null;
+  /** Thousands grouping for template strings (bar tooltips). */
+  readonly formatNumber = formatNumber;
+
+  share(count: number): number {
+    return this.summary?.total ? Math.round((count / this.summary.total) * 100) : 0;
+  }
+
+  filterItems(id: string) {
+    return this.filterOptions.find(f => f.id === id)?.items ?? [];
+  }
+
+  filterValue(id: string): string {
+    return this.selectedFilters[id] ?? 'all';
+  }
+
+  filterLabel(id: string): string {
+    const item = this.filterItems(id).find(i => i.value === this.filterValue(id));
+    return item ? this.translate.instant(item.labelKey) : '';
+  }
+
+  isServerSearch(id: string): boolean {
+    return this.serverSearchFilterIds.includes(id);
+  }
+
+  /** Search text inside the open filter menu. */
+  menuQuery = '';
+
+  onMenuSearch(id: string, term: string): void {
+    term = clampSearch(term);
+    this.menuQuery = term;
+    if (this.isServerSearch(id)) this.onFilterSearch({ filterId: id, term });
+  }
+
+  optionLabel(id: string, item: { value: string; labelKey: string }): string {
+    if (item.value === 'all') {
+      return this.translate.instant(id === 'account' ? 'd3.allUnits.filters.allAccounts' : 'd3.allUnits.filters.allProperties');
+    }
+    return this.translate.instant(item.labelKey);
+  }
+
+  ddLabel(id: string): string {
+    const item = this.filterItems(id).find(i => i.value === this.filterValue(id));
+    return item ? this.optionLabel(id, item) : this.optionLabel(id, { value: 'all', labelKey: '' });
+  }
+
+  menuItems(id: string) {
+    // Server-searched lists come back filtered already.
+    if (this.isServerSearch(id)) return this.filterItems(id);
+    const q = this.menuQuery.trim().toLowerCase();
+    const items = this.filterItems(id);
+    return q ? items.filter(i => i.value === 'all' || this.optionLabel(id, i).toLowerCase().includes(q)) : items;
+  }
+
+  setFilter(id: string, value: string): void {
+    this.onFiltersChange({ ...this.selectedFilters, [id]: value });
+    this.activeFilters = { ...this.selectedFilters };
+    // A new search should start from the full list next time the menu opens.
+    if (this.isServerSearch(id)) this.onFilterSearch({ filterId: id, term: '' });
+  }
+
+  // Sliding indicator under the active tab / view (measured from the top-left, also in RTL).
+  @ViewChild('tabsSeg') private tabsSeg?: ElementRef<HTMLElement>;
+  @ViewChild('viewsSeg') private viewsSeg?: ElementRef<HTMLElement>;
+  private zone = inject(NgZone);
+  private injector = inject(Injector);
+  private resizeObs?: ResizeObserver;
+
+  ngAfterViewInit(): void {
+    this.zone.runOutsideAngular(() => {
+      this.resizeObs = new ResizeObserver(() => this.measureThumbs());
+      if (this.tabsSeg) this.resizeObs.observe(this.tabsSeg.nativeElement);
+      if (this.viewsSeg) this.resizeObs.observe(this.viewsSeg.nativeElement);
+      document.fonts?.ready.then(() => this.measureThumbs());
+    });
+    this.placeThumbs();
+  }
+
+  ngOnDestroy(): void {
+    this.resizeObs?.disconnect();
+  }
+
+  private placeThumbs(): void {
+    afterNextRender(() => this.measureThumbs(), { injector: this.injector });
+  }
+
+  private measureThumbs(): void {
+    for (const seg of [this.tabsSeg?.nativeElement, this.viewsSeg?.nativeElement]) {
+      const thumb = seg?.querySelector<HTMLElement>('.ab-seg__thumb');
+      const on = seg?.querySelector<HTMLElement>('.is-active');
+      if (!thumb) continue;
+      if (!on) { thumb.style.opacity = '0'; continue; }
+      thumb.style.opacity = '1';
+      thumb.style.width = on.offsetWidth + 'px';
+      thumb.style.height = on.offsetHeight + 'px';
+      thumb.style.transform = `translate(${on.offsetLeft}px, ${on.offsetTop}px)`;
+    }
   }
 
   changePage(page: number): void {

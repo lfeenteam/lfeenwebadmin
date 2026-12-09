@@ -1,4 +1,4 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, ElementRef, ViewChild, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterModule } from '@angular/router';
@@ -11,11 +11,13 @@ import { MaterialModule } from 'src/app/material.module';
 import { CoreService } from 'src/app/services/core.service';
 import { LoginService } from '../../services/login/login.service';
 import { extractApiErrorMessage } from '../../utils/api-error.util';
+import { ThemeToggleComponent } from '../../../../../components/dashboard3/theme-toggle/theme-toggle.component';
+import { AuthShowcaseComponent } from '../login/auth-showcase/auth-showcase.component';
 
 @Component({
   selector: 'app-forgot-password',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, RouterModule, MaterialModule, TablerIconsModule, TranslateModule],
+  imports: [CommonModule, ReactiveFormsModule, RouterModule, MaterialModule, TablerIconsModule, TranslateModule, AuthShowcaseComponent, ThemeToggleComponent],
   templateUrl: './forgot-password.component.html',
   styleUrls: ['../login/login.component.scss', '../login/auth-pages.scss']
 })
@@ -43,6 +45,9 @@ export class ForgotPasswordComponent {
   // The API's own localized message — shown as-is, identical for known and unknown emails.
   readonly sentMessage = signal('');
   readonly emailError = signal<string | null>(null);
+
+  @ViewChild('sentMsg') private sentMsg?: ElementRef<HTMLElement>;
+  @ViewChild('emailInput') private emailInput?: ElementRef<HTMLInputElement>;
 
   get currentDir(): 'ltr' | 'rtl' {
     return this.translate.currentLang === 'ar' ? 'rtl' : 'ltr';
@@ -77,6 +82,8 @@ export class ForgotPasswordComponent {
         next: (res: { message?: string }) => {
           this.sentMessage.set(res?.message || this.translate.instant('d3.forgotPasswordPage.sentBody'));
           this.sent.set(true);
+          // BUG-3646: the form (and the focused button) is replaced — move focus to the confirmation so it's read out.
+          this.focusAfterRender(() => this.sentMsg);
         },
         error: (err: HttpErrorResponse) => {
           const emailMsg = (err.error?.errors as { field?: string; message?: string }[] | undefined)
@@ -92,5 +99,12 @@ export class ForgotPasswordComponent {
 
   editEmail(): void {
     this.sent.set(false);
+    // BUG-3646: the clicked button disappears with the success screen — continue in the email field.
+    this.focusAfterRender(() => this.emailInput);
+  }
+
+  /** Runs after the state change has rendered (the target is in the DOM). */
+  private focusAfterRender(target: () => ElementRef<HTMLElement> | undefined): void {
+    setTimeout(() => target()?.nativeElement.focus());
   }
 }

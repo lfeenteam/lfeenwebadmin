@@ -1,37 +1,19 @@
-<div class="cs-page" [dir]="dirSignal()">
+<div class="cs-page cx" [dir]="dirSignal()">
 
-  <!-- Hero header -->
-  <div class="cs-hero">
-    <div class="hero-title-block">
-      <div class="hero-title-row">
-        <span class="phone-icon" aria-hidden="true">
-          <i-tabler name="phone-call" class="icon-16"></i-tabler>
-        </span>
-        <h1 class="hero-title">{{ 'd3.callScripts.pageTitle' | translate }}</h1>
-      </div>
-      <p class="hero-subtitle">{{ 'd3.callScripts.pageSubtitle' | translate }}</p>
+  <!-- Header -->
+  <header class="cx-top">
+    <span class="cx-badge"><i-tabler name="phone-call" class="icon-18"></i-tabler></span>
+    <div class="cx-top__text">
+      <h2>{{ 'd3.callScripts.pageTitle' | translate }}</h2>
+      <p>{{ 'd3.callScripts.pageSubtitle' | translate }}</p>
     </div>
-
-    <div class="hero-actions">
-      <div class="stats-row">
-        <span class="stat-item">
-          <span class="stat-label">{{ 'd3.callScripts.stats.total' | translate }}</span>
-          <span class="stat-circle stat-circle-total">{{ totalCount() }}</span>
-        </span>
-        <span class="stat-divider"></span>
-        <span class="stat-item">
-          <span class="stat-label">{{ 'd3.callScripts.stats.active' | translate }}</span>
-          <span class="stat-circle stat-circle-active">{{ activeCount() }}</span>
-        </span>
-      </div>
-      @if (canManage()) {
-        <button class="new-version-btn" type="button" (click)="openCreateDialog()">
-          <i-tabler name="plus" class="icon-16"></i-tabler>
-          {{ 'd3.callScripts.newVersion' | translate }}
-        </button>
-      }
-    </div>
-  </div>
+    @if (canManage()) {
+      <button class="cx-btn is-ink" type="button" (click)="openCreateDialog()">
+        <i-tabler name="plus" class="icon-16"></i-tabler>
+        {{ 'd3.callScripts.newVersion' | translate }}
+      </button>
+    }
+  </header>
 
   @if (loading()) {
     <app-dashboard-loading variant="table" [rows]="4"></app-dashboard-loading>
@@ -40,7 +22,7 @@
       <app-dashboard-empty variant="error" icon="lock" titleKey="d3.callScripts.errors.loadTitle" descKey="d3.callScripts.errors.forbidden"></app-dashboard-empty>
     } @else {
       <app-dashboard-empty variant="error" icon="cloud-off" titleKey="d3.callScripts.errors.loadTitle" descKey="d3.callScripts.errors.network">
-        <button type="button" class="retry-btn" (click)="load()">
+        <button type="button" class="cx-btn" (click)="load()">
           <i-tabler name="refresh" class="icon-16"></i-tabler>
           {{ 'd3.callScripts.errors.retry' | translate }}
         </button>
@@ -48,84 +30,313 @@
     }
   } @else {
 
-    <div class="cs-card">
-      <div class="cs-table">
-        <div class="table-head">
-          <div class="col-scenario">{{ 'd3.callScripts.table.scenario' | translate }}</div>
-          <div class="col-audio">{{ 'd3.callScripts.table.audio' | translate }}</div>
-          <div class="col-options">{{ 'd3.callScripts.table.options' | translate }}</div>
-          <div class="col-updated">{{ 'd3.callScripts.table.updated' | translate }}</div>
-          <div class="col-status">{{ 'd3.callScripts.table.status' | translate }}</div>
-          <div class="col-actions">{{ 'd3.callScripts.table.actions' | translate }}</div>
-        </div>
-
-        @for (script of sortedScripts(); track script.id) {
-          <div class="table-row">
-
-            <div class="col-scenario">
-              <span class="scenario-chip" [matTooltip]="scenarioName(script)" matTooltipPosition="above">
-                <span class="scenario-chip-text">{{ scenarioName(script) }}</span>
-              </span>
-            </div>
-
-            <div class="col-audio">
-              <a class="audio-link" [href]="script.audioFileUrl" target="_blank" rel="noopener" [title]="script.audioFileUrl">
-                <i-tabler name="music" class="icon-14"></i-tabler>
-                <span class="audio-link-text">{{ script.audioFileUrl }}</span>
-              </a>
-            </div>
-
-            <div class="col-options">
-              <span class="digits-chip">{{ optionDigits(script) }}</span>
-            </div>
-
-            <div class="col-updated">
-              <span class="updated-date">{{ formatDate(script.updatedAt) }}</span>
-            </div>
-
-            <div class="col-status">
-              <span class="status-pill" [class.status-active]="script.isActive" [class.status-inactive]="!script.isActive">
-                {{ (script.isActive ? 'd3.callScripts.status.active' : 'd3.callScripts.status.inactive') | translate }}
-              </span>
-            </div>
-
-            <div class="col-actions">
-              @if (canManage()) {
-                <button class="row-menu-btn" type="button" [matMenuTriggerFor]="rowMenu"
-                  [attr.aria-label]="'d3.callScripts.table.rowActionsAria' | translate: { name: scenarioName(script) }">
-                  <i-tabler name="dots-vertical" class="icon-18"></i-tabler>
-                </button>
-                <mat-menu #rowMenu="matMenu" class="cs-row-menu">
-                  <button mat-menu-item type="button" (click)="openEditDialog(script)">
-                    <i-tabler name="pencil" class="icon-16"></i-tabler>
-                    {{ 'common.edit' | translate }}
-                  </button>
-                  @if (!script.isActive) {
-                    <button mat-menu-item type="button" class="menu-item-success" (click)="activateScript(script)">
-                      <i-tabler name="circle-check" class="icon-16"></i-tabler>
-                      {{ 'd3.callScripts.menu.activate' | translate }}
-                    </button>
-                    <button mat-menu-item type="button" class="menu-item-danger" (click)="deleteScript(script)">
-                      <i-tabler name="trash" class="icon-16"></i-tabler>
-                      {{ 'd3.callScripts.menu.delete' | translate }}
-                    </button>
-                  }
-                </mat-menu>
-              }
-            </div>
-
-          </div>
-        }
-
-        @empty {
-          <div class="empty-state">
-            <i-tabler name="file-off" class="icon-32"></i-tabler>
-            <span>{{ 'd3.callScripts.table.empty' | translate }}</span>
-          </div>
+    <!-- KPIs -->
+    <section class="cx-kpis">
+      <div class="cx-kpi is-ink" style="--d: 0">
+        <small><i-tabler name="files" class="icon-14"></i-tabler>{{ 'd3.callScripts.layout.kpiTotal' | translate }}</small>
+        <b>{{ totalCount() }}</b>
+        <em>{{ 'd3.callScripts.layout.kpiTotalHint' | translate: { count: scenarioTabs().length } }}</em>
+      </div>
+      <div class="cx-kpi" style="--d: 1">
+        <small><i-tabler name="circle-check" class="icon-14"></i-tabler>{{ 'd3.callScripts.layout.kpiActive' | translate }}</small>
+        <b>{{ activeCount() }}</b>
+        <em>{{ 'd3.callScripts.layout.kpiActiveHint' | translate }}</em>
+      </div>
+      <div class="cx-kpi" style="--d: 2" [class.is-warn]="missingScenarios().length">
+        <small><i-tabler name="alert-triangle" class="icon-14"></i-tabler>{{ 'd3.callScripts.layout.kpiMissing' | translate }}</small>
+        <b>{{ missingScenarios().length }}</b>
+        <em>{{ (missingScenarios().length ? 'd3.callScripts.layout.kpiMissingHint' : 'd3.callScripts.layout.kpiMissingNone') | translate }}</em>
+      </div>
+      <div class="cx-kpi" style="--d: 3">
+        <small><i-tabler name="clock" class="icon-14"></i-tabler>{{ 'd3.callScripts.layout.kpiUpdated' | translate }}</small>
+        @if (lastUpdated(); as last) {
+          <b class="is-date">{{ formatDate(last.updatedAt) }}</b>
+          <em>{{ 'd3.callScripts.layout.version' | translate: { id: last.id } }}</em>
+        } @else {
+          <b>—</b>
         }
       </div>
+    </section>
+
+    <!-- Filters -->
+    <div class="cx-tools">
+      <div class="cx-seg" role="group" [attr.aria-label]="'d3.callScripts.table.scenario' | translate">
+        @if (thumb) {
+          <span class="cx-seg__thumb" aria-hidden="true" [class.is-ready]="thumbReady"
+            [style.width.px]="thumb.width" [style.height.px]="thumb.height"
+            [style.transform]="'translate(' + thumb.x + 'px, ' + thumb.y + 'px)'"></span>
+        }
+        <button #tabBtn type="button" data-tab="all" [attr.aria-pressed]="scenarioFilter() === 'all'" (click)="setScenario('all')">
+          {{ 'd3.callScripts.layout.allScenarios' | translate }}<span>{{ totalCount() }}</span>
+        </button>
+        @for (s of scenarioTabs(); track s) {
+          <button #tabBtn type="button" [attr.data-tab]="s" [attr.aria-pressed]="scenarioFilter() === s" (click)="setScenario(s)">
+            {{ scenarioLabel(s) }}<span>{{ countFor(s) }}</span>
+          </button>
+        }
+      </div>
+      <div class="cx-chips" role="group" [attr.aria-label]="'d3.callScripts.table.status' | translate">
+        @for (f of statusOptions; track f) {
+          <button type="button" [attr.aria-pressed]="statusFilter() === f" (click)="statusFilter.set(f)">{{ ('d3.callScripts.layout.status.' + f) | translate }}</button>
+        }
+      </div>
+      <label class="cx-search">
+        <i-tabler name="search" class="icon-16"></i-tabler>
+        <input type="search" [value]="search()" (input)="search.set($any($event.target).value)"
+          [placeholder]="'d3.callScripts.layout.searchPlaceholder' | translate" [attr.aria-label]="'d3.callScripts.layout.searchPlaceholder' | translate">
+      </label>
     </div>
 
+    <!-- Grouped table -->
+    <section class="cx-card">
+      <div class="cx-thead">
+        <span>{{ 'd3.callScripts.layout.colVersion' | translate }}</span>
+        <span>{{ 'd3.callScripts.table.audio' | translate }}</span>
+        <span>{{ 'd3.callScripts.table.options' | translate }}</span>
+        <span>{{ 'd3.callScripts.table.updated' | translate }}</span>
+        <span>{{ 'd3.callScripts.table.status' | translate }}</span>
+        <span></span>
+      </div>
+
+      @for (g of groups(); track g.type; let gi = $index) {
+        <button type="button" class="cx-grp" [attr.aria-expanded]="!collapsed().has(g.type)" (click)="toggleGroup(g.type)">
+          <span class="cx-grp__ic"><i-tabler [name]="scenarioIcon(g.type)" class="icon-16"></i-tabler></span>
+          <b>{{ scenarioLabel(g.type) }}</b>
+          <small>
+            {{ 'd3.callScripts.layout.versionsCount' | translate: { count: g.items.length } }} ·
+            {{ (g.hasActive ? 'd3.callScripts.layout.activeFirst' : 'd3.callScripts.layout.noActive') | translate }}
+          </small>
+          @if (!g.scenarioHasActive) {
+            <span class="cx-pill is-warn">{{ 'd3.callScripts.layout.scenarioWithoutScript' | translate }}</span>
+          }
+          <i-tabler name="chevron-down" class="icon-16 cx-grp__chev"></i-tabler>
+        </button>
+        <div class="cx-gbody" [class.is-closed]="collapsed().has(g.type)">
+          <div>
+            @for (s of visibleItems(g); track s.id; let i = $index) {
+              <!-- BUG-3503: the row is clickable with the mouse only; the version is the button that
+                   opens the panel, so the play button is not nested inside another button -->
+              <div class="cx-row" [style.--d]="i"
+                [class.is-current]="selected()?.id === s.id"
+                (click)="openPanel(s)">
+                <div class="cx-ver">
+                  <button type="button" class="cx-open" [attr.aria-current]="selected()?.id === s.id || null"
+                    (click)="$event.stopPropagation(); openPanel(s)"><b>{{ 'd3.callScripts.layout.version' | translate: { id: s.id } }}</b></button>
+                  <small>{{ (s.isActive ? 'd3.callScripts.layout.playingNow' : 'd3.callScripts.layout.previousVersion') | translate }}</small>
+                </div>
+                <div class="cx-aud">
+                  <button type="button" class="cx-pb" [class.is-on]="isPlaying('row' + s.id)"
+                    (click)="$event.stopPropagation(); togglePlay('row' + s.id, s.audioFileUrl)"
+                    [attr.aria-label]="(isPlaying('row' + s.id) ? 'd3.callScripts.layout.pause' : 'd3.callScripts.layout.play') | translate">
+                    <i-tabler [name]="isPlaying('row' + s.id) ? 'player-pause-filled' : 'player-play-filled'" class="icon-14"></i-tabler>
+                  </button>
+                  <span class="cx-aud__nm">
+                    <b [title]="s.audioFileUrl">{{ fileName(s.audioFileUrl) }}</b>
+                    <small>
+                      <span class="cx-eq" [class.is-on]="isPlaying('row' + s.id)"><i></i><i></i><i></i></span>
+                      @if (audioError() === 'row' + s.id) {
+                        <span class="cx-err">{{ 'd3.callScripts.layout.playError' | translate }}</span>
+                      } @else {
+                        {{ durationOf(s.audioFileUrl) }}
+                      }
+                    </small>
+                  </span>
+                </div>
+                <div class="cx-keys">
+                  @for (o of s.options.slice(0, 4); track $index) { <span class="cx-kc">{{ o.digit }}</span> }
+                  @if (s.options.length > 4) { <span class="cx-more">+{{ s.options.length - 4 }}</span> }
+                </div>
+                <div class="cx-date">{{ formatDate(s.updatedAt) }}<small>{{ relative(s.updatedAt) }}</small></div>
+                <div><span class="cx-pill" [class.is-on]="s.isActive">{{ (s.isActive ? 'd3.callScripts.status.active' : 'd3.callScripts.status.inactive') | translate }}</span></div>
+                <div class="cx-go"><i-tabler [name]="dirSignal() === 'rtl' ? 'chevron-left' : 'chevron-right'" class="icon-16"></i-tabler></div>
+              </div>
+            }
+            @if (g.items.length > visibleItems(g).length) {
+              <button type="button" class="cx-more-btn" (click)="showAll(g.type)">
+                {{ 'd3.callScripts.layout.showAll' | translate: { count: g.items.length } }}
+                <i-tabler name="chevron-down" class="icon-14"></i-tabler>
+              </button>
+            }
+          </div>
+        </div>
+      } @empty {
+        <div class="cx-empty">
+          <span class="cx-empty__ic"><i-tabler name="file-off" class="icon-24"></i-tabler></span>
+          <b>{{ (totalCount() ? 'd3.callScripts.layout.noMatch' : 'd3.callScripts.table.empty') | translate }}</b>
+          @if (totalCount()) {
+            <button type="button" class="cx-btn" (click)="clearFilters()">{{ 'd3.callScripts.layout.clearFilters' | translate }}</button>
+          } @else if (canManage()) {
+            <button type="button" class="cx-btn is-ink" (click)="openCreateDialog()"><i-tabler name="plus" class="icon-16"></i-tabler>{{ 'd3.callScripts.newVersion' | translate }}</button>
+          }
+        </div>
+      }
+      @if (filteredCount() !== totalCount() && filteredCount()) {
+        <div class="cx-foot">{{ 'd3.callScripts.layout.showing' | translate: { shown: filteredCount(), total: totalCount() } }}</div>
+      }
+    </section>
   }
 
+  <!-- Side panel: one version -->
+  @if (selected(); as s) {
+    <div class="cx-scrim" (click)="closePanel()"></div>
+    <aside class="cx-panel" role="dialog" aria-modal="true" aria-labelledby="cx-panel-title" cdkTrapFocus [cdkTrapFocusAutoCapture]="true">
+      <header class="cx-panel__head">
+        <div class="cx-panel__top">
+          <span class="cx-mark"><i-tabler [name]="scenarioIcon(s.scenarioType)" class="icon-20"></i-tabler></span>
+          <div class="cx-panel__title">
+            <small>
+              {{ scenarioLabel(s.scenarioType, s.scenarioLabel) }}
+              @if (!scenarioHasActive(s.scenarioType)) {
+                <span class="cx-pill is-warn">{{ 'd3.callScripts.layout.scenarioWithoutScript' | translate }}</span>
+              }
+            </small>
+            <h2 id="cx-panel-title">
+              {{ 'd3.callScripts.layout.version' | translate: { id: s.id } }}
+              <span class="cx-pill" [class.is-on]="s.isActive">{{ (s.isActive ? 'd3.callScripts.status.active' : 'd3.callScripts.status.inactive') | translate }}</span>
+            </h2>
+          </div>
+          <button type="button" class="cx-ico" (click)="closePanel()" [attr.aria-label]="'d3.callScripts.dialog.cancel' | translate"><i-tabler name="x" class="icon-16"></i-tabler></button>
+        </div>
+        <div class="cx-meta">
+          <span><i-tabler name="clock" class="icon-14"></i-tabler>{{ 'd3.callScripts.layout.updated' | translate }} <b>{{ relative(s.updatedAt) }}</b></span>
+          <span><i-tabler name="dialpad" class="icon-14"></i-tabler><b>{{ s.options.length }}</b> {{ 'd3.callScripts.layout.optionsWord' | translate }}</span>
+          <span><i-tabler name="volume" class="icon-14"></i-tabler>{{ 'd3.callScripts.layout.messageLength' | translate }} <b>{{ durationOf(s.audioFileUrl) }}</b></span>
+        </div>
+      </header>
+
+      <div class="cx-panel__body">
+        <!-- The recording is the main thing: a large player on a dark card -->
+        <section class="cx-hero" [class.is-error]="audioError() === 'panel'" style="--d: 0" [attr.aria-label]="'d3.callScripts.layout.mainMessage' | translate">
+          <div class="cx-hero__label">
+            <i-tabler name="volume" class="icon-14"></i-tabler>{{ 'd3.callScripts.layout.mainMessageHint' | translate }}
+            <span class="cx-hero__dur">{{ durationOf(s.audioFileUrl) }}</span>
+          </div>
+          <div class="cx-hero__row">
+            <button type="button" class="cx-hero__play" [class.is-on]="isPlaying('panel')" (click)="togglePlay('panel', s.audioFileUrl)"
+              [attr.aria-label]="(isPlaying('panel') ? 'd3.callScripts.layout.pause' : 'd3.callScripts.layout.play') | translate">
+              <i-tabler [name]="isPlaying('panel') ? 'player-pause-filled' : 'player-play-filled'" class="icon-18"></i-tabler>
+            </button>
+            <span class="cx-seek is-hero">
+              <span class="cx-wave">
+                @for (h of waveBars(s.id); track $index) {
+                  <i [style.height.%]="h" [class.is-past]="playingKey() === 'panel' && $index < waveBars(s.id).length * progress()"></i>
+                }
+              </span>
+              <input type="range" min="0" max="1000" [value]="playingKey() === 'panel' ? progress() * 1000 : 0"
+                (input)="seek('panel', s.audioFileUrl, +$any($event.target).value / 1000)" [attr.aria-label]="'d3.callScripts.layout.seek' | translate">
+            </span>
+          </div>
+          <div class="cx-hero__times">
+            <span>{{ playingKey() === 'panel' ? fmtTime(currentTime()) : '0:00' }}</span>
+            <span>{{ durationOf(s.audioFileUrl) }}</span>
+          </div>
+          @if (audioError() === 'panel') {
+            <div class="cx-hero__err" role="alert">
+              <i-tabler name="alert-triangle" class="icon-16"></i-tabler>
+              <span><b>{{ 'd3.callScripts.layout.loadErrorTitle' | translate }}</b> {{ 'd3.callScripts.layout.loadErrorBody' | translate }}</span>
+              <button type="button" (click)="togglePlay('panel', s.audioFileUrl)"><i-tabler name="reload" class="icon-14"></i-tabler>{{ 'd3.callScripts.layout.retry' | translate }}</button>
+            </div>
+          }
+          <div class="cx-file">
+            <code dir="ltr">{{ s.audioFileUrl }}</code>
+            <button type="button" (click)="copyUrl(s.audioFileUrl)" [attr.aria-label]="'d3.callScripts.layout.copyUrl' | translate" [attr.title]="'d3.callScripts.layout.copyUrl' | translate">
+              <i-tabler name="copy" class="icon-14"></i-tabler>
+            </button>
+            <a [href]="s.audioFileUrl" target="_blank" rel="noopener" [attr.aria-label]="'d3.callScripts.layout.openFile' | translate" [attr.title]="'d3.callScripts.layout.openFile' | translate">
+              <i-tabler name="external-link" class="icon-14"></i-tabler>
+            </a>
+          </div>
+        </section>
+
+        <!-- Call flow + the keys the guest can press -->
+        <section class="cx-sec" style="--d: 1">
+          <h4><i-tabler name="phone-call" class="icon-16"></i-tabler>{{ 'd3.callScripts.layout.callFlow' | translate }}<small>{{ 'd3.callScripts.layout.stages' | translate }}</small></h4>
+          <div class="cx-flowgrid">
+            <ol class="cx-tl">
+              <li class="cx-node is-ring" style="--i: 0">
+                <span class="cx-node__dot"><i-tabler name="phone-call" class="icon-12"></i-tabler></span>
+                <div class="cx-node__tx">
+                  <b>{{ 'd3.callScripts.layout.guestReceives' | translate }}</b>
+                  @if (scenarioHintFor(s.scenarioType); as hint) { <small>{{ hint }}</small> }
+                </div>
+              </li>
+              <li class="cx-node is-ink" style="--i: 1">
+                <span class="cx-node__dot"><i-tabler name="volume" class="icon-12"></i-tabler></span>
+                <div class="cx-node__tx">
+                  <b>{{ 'd3.callScripts.layout.mainPlays' | translate }}</b>
+                  @if (durationOf(s.audioFileUrl) !== '—') {
+                    <small>{{ 'd3.callScripts.layout.durationIs' | translate: { time: durationOf(s.audioFileUrl) } }}</small>
+                  }
+                </div>
+              </li>
+              <li class="cx-node" style="--i: 2">
+                <span class="cx-node__dot"><i-tabler name="dialpad" class="icon-12"></i-tabler></span>
+                <div class="cx-node__tx">
+                  <b>{{ 'd3.callScripts.layout.waitsForKey' | translate }}</b>
+                  <small>{{ 'd3.callScripts.layout.waitsHint' | translate }}</small>
+                </div>
+                <div class="cx-branch">
+                  @for (o of s.options; track $index; let j = $index) {
+                    <div class="cx-opt" [class.is-hl]="hlDigit() === o.digit" (mouseenter)="hlDigit.set(o.digit)" (mouseleave)="hlDigit.set(null)">
+                      <span class="cx-kc">{{ o.digit }}</span>
+                      <div class="cx-opt__tx">
+                        <b>{{ o.description }}</b>
+                        <small>
+                          @if (o.responseMessageFileUrl; as url) {
+                            <i-tabler name="volume" class="icon-12"></i-tabler>{{ 'd3.callScripts.layout.replyWithTime' | translate: { time: durationOf(url) } }}
+                          } @else {
+                            {{ 'd3.callScripts.layout.noReply' | translate }}
+                          }
+                        </small>
+                      </div>
+                      <button type="button" class="cx-mini" [class.is-on]="isPlaying('opt' + j)" [disabled]="!o.responseMessageFileUrl"
+                        (click)="togglePlay('opt' + j, o.responseMessageFileUrl || '')"
+                        [attr.aria-label]="(isPlaying('opt' + j) ? 'd3.callScripts.layout.pause' : o.responseMessageFileUrl ? 'd3.callScripts.layout.playReply' : 'd3.callScripts.layout.noReply') | translate">
+                        <i-tabler [name]="isPlaying('opt' + j) ? 'player-pause-filled' : 'player-play-filled'" class="icon-12"></i-tabler>
+                      </button>
+                    </div>
+                  }
+                </div>
+              </li>
+            </ol>
+            <div class="cx-padwrap" aria-hidden="true">
+              <div class="cx-phone">
+                <div class="cx-phone__screen">
+                  <span class="cx-phone__island"></span>
+                  <div class="cx-phone__bar" dir="ltr"><span>9:41</span><span class="cx-phone__batt"><i></i></span></div>
+              <div class="cx-pad">
+                @for (k of keypad; track k) {
+                  <span [class.is-set]="hasDigit(s, k)" [class.is-hl]="hlDigit() === k"
+                    (mouseenter)="hasDigit(s, k) && hlDigit.set(k)" (mouseleave)="hlDigit.set(null)">{{ k }}</span>
+                }
+              </div>
+                  <span class="cx-phone__end"><i-tabler name="phone-off" class="icon-12"></i-tabler></span>
+                </div>
+              </div>
+              <small>{{ 'd3.callScripts.layout.keysUsed' | translate }}</small>
+            </div>
+          </div>
+        </section>
+
+        <dl class="cx-facts" style="--d: 2">
+          <div><dt>{{ 'd3.callScripts.layout.created' | translate }}</dt><dd>{{ formatDate(s.createdAt) }}</dd></div>
+          <div><dt>{{ 'd3.callScripts.table.updated' | translate }}</dt><dd>{{ formatDate(s.updatedAt) }}</dd></div>
+          <div><dt>{{ 'd3.callScripts.table.scenario' | translate }}</dt><dd>{{ scenarioLabel(s.scenarioType, s.scenarioLabel) }}</dd></div>
+          <div><dt>{{ 'd3.callScripts.layout.scenarioVersions' | translate }}</dt><dd>{{ 'd3.callScripts.layout.versionsCount' | translate: { count: countFor(s.scenarioType) } }}</dd></div>
+        </dl>
+      </div>
+
+      @if (canManage()) {
+        <footer class="cx-panel__foot">
+          <button type="button" class="cx-btn is-ink cx-grow" (click)="openEditDialog(s)"><i-tabler name="pencil" class="icon-16"></i-tabler>{{ 'd3.callScripts.layout.editVersion' | translate }}</button>
+          @if (!s.isActive) {
+            <button type="button" class="cx-btn is-green" (click)="activateScript(s)"><i-tabler name="circle-check" class="icon-16"></i-tabler>{{ 'd3.callScripts.menu.activate' | translate }}</button>
+            <button type="button" class="cx-ico is-danger" (click)="deleteScript(s)" [attr.aria-label]="'d3.callScripts.menu.delete' | translate" [attr.title]="'d3.callScripts.menu.delete' | translate">
+              <i-tabler name="trash" class="icon-16"></i-tabler>
+            </button>
+          }
+        </footer>
+      }
+    </aside>
+  }
 </div>

@@ -1,0 +1,295 @@
+<div class="cbd" [dir]="dir" role="dialog" aria-labelledby="cbd-title">
+
+  <!-- Header -->
+  <header class="cbd-head">
+    <span class="cbd-head__ic" [class.is-ok]="step === 'created' || step === 'resolved'">
+      <i-tabler [name]="step === 'created' || step === 'resolved' ? 'check' : step === 'create' ? 'credit-card-refund' : step === 'resolve' ? 'gavel' : 'file-description'" class="icon-22"></i-tabler>
+    </span>
+    <div class="cbd-head__text">
+      <h2 id="cbd-title">
+        @switch (step) {
+          @case ('create')   { {{ 'd3.chargebacks.form.title' | translate }} }
+          @case ('created')  { {{ 'd3.chargebacks.form.createdTitle' | translate }} }
+          @case ('resolve')  { {{ 'd3.chargebacks.resolve.title' | translate }} }
+          @case ('resolved') { {{ 'd3.chargebacks.resolve.resolvedTitle' | translate }} }
+          @default           { {{ 'd3.chargebacks.details.title' | translate }} }
+        }
+      </h2>
+      @if (step === 'create') {
+        <p>{{ 'd3.chargebacks.form.subtitle' | translate }}</p>
+      } @else if (step === 'resolve') {
+        <p>{{ 'd3.chargebacks.resolve.subtitle' | translate }}</p>
+      } @else if (chargeback) {
+        <p><bdi dir="ltr">{{ chargeback.reference }}</bdi> · {{ chargeback.merchantName || emptyValue }}</p>
+      }
+    </div>
+    <button type="button" class="cbd-x" [disabled]="submitting" (click)="close()" [attr.aria-label]="'common.close' | translate">
+      <i-tabler name="x" class="icon-16"></i-tabler>
+    </button>
+  </header>
+
+  <!-- ── Record a chargeback ───────────────────────────────── -->
+  @if (step === 'create') {
+    <form class="cbd-form" (ngSubmit)="submitCreate()" novalidate>
+      <div class="cbd-field" [class.is-invalid]="fieldError('paymentNumber')">
+        <label for="cbd-payment">{{ 'd3.chargebacks.form.paymentNumber' | translate }} <em>*</em></label>
+        <div class="cbd-input">
+          <i-tabler name="credit-card" class="icon-18"></i-tabler>
+          <input id="cbd-payment" name="paymentNumber" type="text" dir="ltr" autocomplete="off" cdkFocusInitial
+                 [(ngModel)]="paymentNumber" (blur)="touch('paymentNumber')" (ngModelChange)="edited('paymentNumber')"
+                 [attr.aria-invalid]="!!fieldError('paymentNumber')"
+                 [attr.aria-describedby]="fieldError('paymentNumber') ? 'cbd-payment-err' : 'cbd-payment-hint'"
+                 placeholder="PAY-…" [disabled]="submitting" />
+        </div>
+        @if (fieldError('paymentNumber'); as e) {
+          <small id="cbd-payment-err" class="cbd-err" role="alert"><i-tabler name="alert-circle" class="icon-14"></i-tabler>{{ e | translate }}</small>
+        } @else {
+          <small id="cbd-payment-hint" class="cbd-hint">{{ 'd3.chargebacks.form.paymentNumberHint' | translate }}</small>
+        }
+      </div>
+
+      <div class="cbd-row">
+        <div class="cbd-field" [class.is-invalid]="fieldError('amount')">
+          <label for="cbd-amount">{{ 'd3.chargebacks.fields.amount' | translate }} <em>*</em></label>
+          <div class="cbd-input">
+            <input id="cbd-amount" name="amount" type="text" inputmode="decimal" dir="ltr" autocomplete="off" class="cbd-num"
+                   [(ngModel)]="amount" (blur)="touch('amount')" (ngModelChange)="edited('amount')"
+                   [attr.aria-invalid]="!!fieldError('amount')" [attr.aria-describedby]="fieldError('amount') ? 'cbd-amount-err' : null"
+                   placeholder="0.00" [disabled]="submitting" />
+            <span class="cbd-input__suffix"><ng-container *ngTemplateOutlet="sar; context: { size: 'md' }"></ng-container></span>
+          </div>
+          @if (fieldError('amount'); as e) { <small id="cbd-amount-err" class="cbd-err" role="alert"><i-tabler name="alert-circle" class="icon-14"></i-tabler>{{ e | translate }}</small> }
+        </div>
+        <div class="cbd-field" [class.is-invalid]="fieldError('reference')">
+          <label for="cbd-ref">{{ 'd3.chargebacks.fields.reference' | translate }} <em>*</em></label>
+          <div class="cbd-input">
+            <input id="cbd-ref" name="reference" type="text" dir="ltr" autocomplete="off" [maxlength]="referenceMax"
+                   [(ngModel)]="reference" (blur)="touch('reference')" (ngModelChange)="edited('reference')"
+                   [attr.aria-invalid]="!!fieldError('reference')" [attr.aria-describedby]="fieldError('reference') ? 'cbd-ref-err' : null"
+                   [disabled]="submitting" />
+          </div>
+          @if (fieldError('reference'); as e) { <small id="cbd-ref-err" class="cbd-err" role="alert"><i-tabler name="alert-circle" class="icon-14"></i-tabler>{{ e | translate }}</small> }
+        </div>
+      </div>
+
+      <!-- The app's calendar, not the browser's date input -->
+      <div class="cbd-field">
+        <span class="cbd-label" id="cbd-disputed-label">{{ 'd3.chargebacks.fields.disputedAt' | translate }} <span class="cbd-optional">({{ 'd3.chargebacks.form.optional' | translate }})</span></span>
+        <button type="button" class="cbd-input cbd-date" [matMenuTriggerFor]="disputedMenu" #disputedTrigger="matMenuTrigger" [disabled]="submitting"
+                aria-labelledby="cbd-disputed-label">
+          <i-tabler name="calendar" class="icon-18"></i-tabler>
+          <span class="cbd-date__label" [class.is-placeholder]="!disputedAt">{{ disputedAt ? disputedAtLabel : ('d3.chargebacks.form.pickDate' | translate) }}</span>
+          @if (disputedAt) {
+            <span class="cbd-date__clear" role="button" tabindex="0" [attr.aria-label]="'d3.chargebacks.form.clearDate' | translate"
+                  (click)="clearDisputedAt($event)" (keydown.enter)="clearDisputedAt($event)">
+              <i-tabler name="x" class="icon-14"></i-tabler>
+            </span>
+          }
+        </button>
+        <mat-menu #disputedMenu="matMenu" class="single-date-calendar-menu cbd-calendar-menu" yPosition="below">
+          <ng-template matMenuContent>
+            <app-single-date-calendar (click)="$event.stopPropagation()" [value]="disputedAt || null" [maxDate]="today"
+              (dateSelected)="pickDisputedAt($event); disputedTrigger.closeMenu()"></app-single-date-calendar>
+          </ng-template>
+        </mat-menu>
+      </div>
+
+      <div class="cbd-field" [class.is-invalid]="fieldError('reason')">
+        <label for="cbd-reason">{{ 'd3.chargebacks.fields.reason' | translate }} <span class="cbd-optional">({{ 'd3.chargebacks.form.optional' | translate }})</span></label>
+        <textarea id="cbd-reason" name="reason" rows="3" [maxlength]="textMax"
+                  [(ngModel)]="reason" (blur)="touch('reason')" [disabled]="submitting"
+                  [placeholder]="'d3.chargebacks.form.reasonPlaceholder' | translate"></textarea>
+        <small class="cbd-counter">{{ reason.length }} / {{ textMax }}</small>
+      </div>
+
+      <p class="cbd-note"><i-tabler name="bell" class="icon-16"></i-tabler>{{ 'd3.chargebacks.form.note' | translate }}</p>
+
+      @if (errorKey && !errorField) {
+        <p class="cbd-alert" role="alert"><i-tabler name="alert-circle" class="icon-16"></i-tabler>{{ errorKey | translate }}</p>
+      }
+
+      <footer class="cbd-foot">
+        <button type="submit" class="cbd-btn cbd-btn--primary cbd-btn--grow" [disabled]="submitting">
+          @if (submitting) { <i-tabler name="loader-2" class="icon-16 cbd-spin"></i-tabler>{{ 'common.processing' | translate }} }
+          @else { <i-tabler name="plus" class="icon-16"></i-tabler>{{ 'd3.chargebacks.form.submit' | translate }} }
+        </button>
+        <button type="button" class="cbd-btn cbd-btn--ghost" [disabled]="submitting" (click)="close()">{{ 'common.cancel' | translate }}</button>
+      </footer>
+    </form>
+  }
+
+  <!-- ── Details / created / resolved ─────────────────────── -->
+  @if ((step === 'details' || step === 'created' || step === 'resolved') && chargeback; as cb) {
+    <div class="cbd-body">
+      @if (step === 'created') {
+        <p class="cbd-success"><i-tabler name="circle-check" class="icon-16"></i-tabler>{{ 'd3.chargebacks.form.createdMessage' | translate }}</p>
+      }
+      @if (step === 'resolved') {
+        <p class="cbd-success"><i-tabler name="circle-check" class="icon-16"></i-tabler>{{ ('d3.chargebacks.resolve.resolvedMessage' + cb.status) | translate }}</p>
+      }
+
+      <section class="cbd-hero">
+        <div class="cbd-hero__text">
+          <small>{{ 'd3.chargebacks.fields.amount' | translate }}</small>
+          <b>{{ fmtAmount(cb.amount) }}<ng-container *ngTemplateOutlet="sar; context: { size: 'lg' }"></ng-container></b>
+          <span>{{ 'd3.chargebacks.details.ofPayment' | translate }} <span class="cbd-num">{{ fmtAmount(cb.paymentAmount) }}</span><ng-container *ngTemplateOutlet="sar; context: { size: 'sm' }"></ng-container></span>
+        </div>
+        <span class="cbd-pill" [ngClass]="'is-' + statusTone(cb.status)"><i class="cbd-dot" aria-hidden="true"></i>{{ statusLabel(cb.status) }}</span>
+        @if (refreshing) { <i-tabler name="loader-2" class="icon-16 cbd-spin" [attr.aria-label]="'common.processing' | translate"></i-tabler> }
+      </section>
+
+      <dl class="cbd-kv">
+        <div><dt>{{ 'd3.chargebacks.fields.merchant' | translate }}</dt><dd>{{ cb.merchantName || emptyValue }}</dd></div>
+        <div><dt>{{ 'd3.chargebacks.fields.bookingNumber' | translate }}</dt><dd class="cbd-num">{{ cb.bookingNumber || emptyValue }}</dd></div>
+        <div><dt>{{ 'd3.chargebacks.fields.payment' | translate }}</dt><dd><bdi class="cbd-num" dir="ltr">{{ cb.paymentNumber || emptyValue }}</bdi></dd></div>
+        <div><dt>{{ 'd3.chargebacks.fields.paymentMethod' | translate }}</dt><dd>{{ methodLabel(cb.paymentMethod) }}</dd></div>
+        <div><dt>{{ 'd3.chargebacks.fields.reference' | translate }}</dt><dd><bdi dir="ltr">{{ cb.reference }}</bdi></dd></div>
+        <div><dt>{{ 'd3.chargebacks.fields.disputedAt' | translate }}</dt>
+          <dd [class.is-muted]="!cb.disputedAtUtc">{{ cb.disputedAtUtc ? fmtDate(cb.disputedAtUtc, false) : ('d3.chargebacks.details.notGiven' | translate) }}</dd></div>
+      </dl>
+
+      @if (cb.reason) {
+        <div class="cbd-text"><small>{{ 'd3.chargebacks.fields.reason' | translate }}</small><span>{{ cb.reason }}</span></div>
+      }
+
+      <!-- Journey: recorded → resolved → effect on the payout -->
+      <section class="cbd-box">
+        <h3>{{ 'd3.chargebacks.details.journey' | translate }}</h3>
+        <ol class="cbd-steps">
+          <li>
+            <span class="cbd-steps__ic is-dark"><i-tabler name="plus" class="icon-14"></i-tabler></span>
+            <div>
+              <b>{{ 'd3.chargebacks.details.recordedStep' | translate }}</b>
+              <small>{{ fmtDate(cb.recordedAtUtc) }} · {{ adminName(cb.recordedByAdminName) }}</small>
+            </div>
+          </li>
+          @if (cb.status !== 'Open') {
+            <li>
+              <span class="cbd-steps__ic" [ngClass]="cb.status === 'Won' ? 'is-ok' : 'is-bad'">
+                <i-tabler [name]="cb.status === 'Won' ? 'check' : 'x'" class="icon-14"></i-tabler>
+              </span>
+              <div>
+                <b>{{ statusLabel(cb.status) }}</b>
+                <small>{{ fmtDate(cb.resolvedAtUtc) }} · {{ adminName(cb.resolvedByAdminName) }}</small>
+                @if (cb.resolutionNote) {
+                  <p class="cbd-steps__note">{{ 'd3.chargebacks.fields.note' | translate }}: {{ cb.resolutionNote }}</p>
+                }
+              </div>
+            </li>
+          } @else {
+            <li>
+              <span class="cbd-steps__ic is-warn"><i-tabler name="clock" class="icon-14"></i-tabler></span>
+              <div>
+                <b>{{ 'd3.chargebacks.details.awaitingBank' | translate }}</b>
+                <small>{{ 'd3.chargebacks.stats.openCountHint' | translate }}</small>
+              </div>
+            </li>
+          }
+          <li>
+            <span class="cbd-steps__ic"><i-tabler name="cash" class="icon-14"></i-tabler></span>
+            <div>
+              <b>{{ 'd3.chargebacks.fields.settlementState' | translate }}: {{ settlementLabel(cb.settlementState) }}</b>
+              @if (cb.deductedFromPaymentLine) {
+                <small>{{ 'd3.chargebacks.details.deductedFromPaymentLine' | translate }}</small>
+              }
+              @if (cb.deductedInPayoutId || cb.returnedInPayoutId) {
+                <div class="cbd-links">
+                  @if (cb.deductedInPayoutId) {
+                    <button type="button" class="cbd-link" (click)="openPayout(cb.deductedInPayoutId)">
+                      <i-tabler name="external-link" class="icon-14"></i-tabler>{{ 'd3.chargebacks.details.deductedInPayout' | translate }}
+                    </button>
+                  }
+                  @if (cb.returnedInPayoutId) {
+                    <button type="button" class="cbd-link" (click)="openPayout(cb.returnedInPayoutId)">
+                      <i-tabler name="external-link" class="icon-14"></i-tabler>{{ 'd3.chargebacks.details.returnedInPayout' | translate }}
+                    </button>
+                  }
+                </div>
+              }
+            </div>
+          </li>
+        </ol>
+      </section>
+
+      @if (errorKey) {
+        <p class="cbd-alert" role="alert"><i-tabler name="alert-circle" class="icon-16"></i-tabler>{{ errorKey | translate }}</p>
+      }
+    </div>
+
+    <footer class="cbd-foot">
+      @if (step === 'details' && canResolve) {
+        <button type="button" class="cbd-btn cbd-btn--primary cbd-btn--grow" (click)="startResolve()">
+          <i-tabler name="gavel" class="icon-16"></i-tabler>{{ 'd3.chargebacks.actions.resolve' | translate }}
+        </button>
+      }
+      <button type="button" class="cbd-btn cbd-btn--ghost" [class.cbd-btn--grow]="!(step === 'details' && canResolve)" (click)="close()">{{ 'common.close' | translate }}</button>
+    </footer>
+  }
+
+  <!-- ── Resolve an open chargeback ─────────────────────────── -->
+  @if (step === 'resolve' && chargeback; as cb) {
+    <div class="cbd-body">
+      <section class="cbd-summary">
+        <div>
+          <b>{{ cb.merchantName || emptyValue }} · {{ 'd3.chargebacks.bookingShort' | translate }} <span class="cbd-num">{{ cb.bookingNumber || emptyValue }}</span></b>
+          <small>{{ 'd3.chargebacks.fields.reference' | translate }} <bdi dir="ltr">{{ cb.reference }}</bdi> · {{ fmtDate(cb.recordedAtUtc, false) }}</small>
+        </div>
+        <span class="cbd-summary__amt">{{ fmtAmount(cb.amount) }}<ng-container *ngTemplateOutlet="sar; context: { size: 'md' }"></ng-container></span>
+      </section>
+
+      <fieldset class="cbd-choices">
+        <legend>{{ 'd3.chargebacks.resolve.outcome' | translate }} <em>*</em></legend>
+        <label class="cbd-choice is-won" [class.is-selected]="outcome === 'Won'">
+          <span class="cbd-choice__top">
+            <input type="radio" name="outcome" value="Won" [(ngModel)]="outcome" [disabled]="submitting" />
+            <span class="cbd-choice__ic"><i-tabler name="check" class="icon-16"></i-tabler></span>
+            <b>{{ 'd3.chargebacks.resolve.wonTitle' | translate }}</b>
+          </span>
+          <small>{{ 'd3.chargebacks.resolve.wonDesc' | translate }}</small>
+        </label>
+        <label class="cbd-choice is-lost" [class.is-selected]="outcome === 'Lost'">
+          <span class="cbd-choice__top">
+            <input type="radio" name="outcome" value="Lost" [(ngModel)]="outcome" [disabled]="submitting" />
+            <span class="cbd-choice__ic"><i-tabler name="x" class="icon-16"></i-tabler></span>
+            <b>{{ 'd3.chargebacks.resolve.lostTitle' | translate }}</b>
+          </span>
+          <small>{{ 'd3.chargebacks.resolve.lostDesc' | translate }}</small>
+        </label>
+      </fieldset>
+
+      @if (outcome === 'Lost') {
+        <p class="cbd-alert is-warn" role="note"><i-tabler name="alert-triangle" class="icon-16"></i-tabler>{{ 'd3.chargebacks.resolve.lostFinal' | translate }}</p>
+      }
+
+      <div class="cbd-field" [class.is-invalid]="noteError">
+        <label for="cbd-note">{{ 'd3.chargebacks.fields.note' | translate }} <span class="cbd-optional">({{ 'd3.chargebacks.form.optional' | translate }})</span></label>
+        <textarea id="cbd-note" name="note" rows="3" [maxlength]="textMax" [(ngModel)]="note" [disabled]="submitting"
+                  [placeholder]="'d3.chargebacks.resolve.notePlaceholder' | translate"></textarea>
+        <small class="cbd-counter">{{ note.length }} / {{ textMax }}</small>
+      </div>
+
+      @if (errorKey) {
+        <p class="cbd-alert" role="alert"><i-tabler name="alert-circle" class="icon-16"></i-tabler>{{ errorKey | translate }}</p>
+      }
+    </div>
+
+    <footer class="cbd-foot">
+      <button type="button" class="cbd-btn cbd-btn--grow" [class.cbd-btn--danger]="outcome === 'Lost'" [class.cbd-btn--primary]="outcome !== 'Lost'"
+              [disabled]="!outcome || !!noteError || submitting" (click)="submitResolve()">
+        @if (submitting) { <i-tabler name="loader-2" class="icon-16 cbd-spin"></i-tabler>{{ 'common.processing' | translate }} }
+        @else { {{ (outcome === 'Lost' ? 'd3.chargebacks.resolve.confirmLost' : outcome === 'Won' ? 'd3.chargebacks.resolve.confirmWon' : 'd3.chargebacks.resolve.chooseFirst') | translate }} }
+      </button>
+      <button type="button" class="cbd-btn cbd-btn--ghost" [disabled]="submitting" (click)="openedForResolve ? close() : backToDetails()">
+        {{ 'common.cancel' | translate }}
+      </button>
+    </footer>
+  }
+</div>
+
+<!-- Saudi riyal symbol (Arabic) / "SAR" mark (English), tinted with the text color -->
+<ng-template #sar let-size="size">
+  <span class="cbd-sar" [ngClass]="'is-' + size" [class.is-text]="currentLang === 'en'" role="img"
+        [attr.aria-label]="'d3.chargebacks.currency' | translate"
+        [style.-webkit-mask-image]="'url(' + currencyIconSrc + ')'"
+        [style.mask-image]="'url(' + currencyIconSrc + ')'"></span>
+</ng-template>

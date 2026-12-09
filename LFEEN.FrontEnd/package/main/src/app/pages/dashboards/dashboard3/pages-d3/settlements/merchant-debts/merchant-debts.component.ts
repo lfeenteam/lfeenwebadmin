@@ -63,7 +63,7 @@ const text = (value: unknown): string => (value == null ? '' : String(value).tri
   standalone: true,
   imports: [CommonModule, TranslateModule, TablerIconsModule, DashboardEmptyComponent, DashboardLoadingComponent],
   templateUrl: './merchant-debts.component.html',
-  styleUrl: './merchant-debts.component.scss'
+  styleUrls: ['./merchant-debts.component.scss', './merchant-debts-layout.scss']
 })
 export class MerchantDebtsComponent implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
@@ -88,6 +88,8 @@ export class MerchantDebtsComponent implements OnInit {
   private raw: MerchantDebt[] = [];
   visibleRows: DebtRow[] = [];
   readonly expanded = new Set<string>();
+  /** "Claims only" filter chip. */
+  onlyClaims = false;
 
   constructor() {
     this.translate.onLangChange
@@ -170,7 +172,54 @@ export class MerchantDebtsComponent implements OnInit {
   private applyFilters(): void {
     const q = this.searchQuery.trim().toLowerCase();
     this.visibleRows = this.rows.filter(r =>
-      (!this.accountFilter || r.accountId === this.accountFilter) && (!q || r.searchText.includes(q)));
+      (!this.accountFilter || r.accountId === this.accountFilter) && (!q || r.searchText.includes(q))
+      && (!this.onlyClaims || r.isClaim));
+  }
+
+  // ── Layout helpers (display only) ──
+
+  toggleClaims(): void {
+    this.onlyClaims = !this.onlyClaims;
+    this.applyFilters();
+  }
+
+  get hasClaims(): boolean {
+    return this.rows.some(r => r.isClaim);
+  }
+
+  /** Totals across every merchant in the list (the endpoint returns the whole list at once). */
+  get totalOwedByMerchants(): number {
+    return this.rows.reduce((sum, r) => sum + r.outstandingClawbackNet, 0);
+  }
+
+  get totalOwedToMerchants(): number {
+    return this.rows.reduce((sum, r) => sum + r.unsettledDuesNet, 0);
+  }
+
+  get totalBalance(): number {
+    return this.rows.reduce((sum, r) => sum + r.balance, 0);
+  }
+
+  /** Share of the net balance on one side, for the summary scale (0-50% from the middle). */
+  get totalBalanceWidth(): number {
+    const total = this.totalOwedByMerchants + this.totalOwedToMerchants;
+    return total ? Math.min(50, (Math.abs(this.totalBalance) / total) * 50) : 0;
+  }
+
+  private get maxAbsBalance(): number {
+    return Math.max(0, ...this.rows.map(r => Math.abs(r.balance)));
+  }
+
+  /** Row balance bar: half-width at the largest balance in the list. */
+  balanceWidth(row: DebtRow): number {
+    const max = this.maxAbsBalance;
+    return max ? (Math.abs(row.balance) / max) * 50 : 0;
+  }
+
+  initials(name: string): string {
+    const words = name.replace(/[^\p{L}\s]/gu, '').trim().split(/\s+/).filter(Boolean);
+    if (!words.length) return '—';
+    return (words.length > 1 ? words[0][0] + words[1][0] : words[0].slice(0, 2)).toUpperCase();
   }
 
   private toRow(d: MerchantDebt): DebtRow {

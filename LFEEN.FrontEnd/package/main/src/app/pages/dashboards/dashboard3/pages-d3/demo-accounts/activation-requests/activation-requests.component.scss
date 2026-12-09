@@ -1,8 +1,55 @@
-// Shares the demo-accounts list styles; only the mobile card layout differs (8 columns, no menu).
-// Same breakpoint as the shared card layout in demo-accounts.component.scss.
-@media (max-width: 1024px) {
+@use '../demo-accounts-cards' as cards;
+
+// Shares the demo-accounts list styles; only the card layout differs (8 columns, no menu).
+//
+// Every cell used to be nowrap (global `.table-responsive td` + `.da-cell-text`), so the 8 columns
+// needed ~1180px inside a ~960px card at 1280 and «Last activity» — the sort column — hid behind an
+// unmarked horizontal scroll, with the status badges cut at the edge (BUG-3026). Now:
+//  - from 1280: tighter cells, name/email capped and ended in «…» (full text in their title), and
+//    bookings/payments and the date/time each on two lines, so the table fits the card;
+//  - below 1280: no table layout fits beside the sidebar, so the rows become cards from there
+//    (the other demo-accounts lists still switch at 1024).
+$ar-cards-max: 1279px;
+
+@media (min-width: $ar-cards-max + 1) {
+  .ar-table {
+    thead th,
+    tbody td { padding-inline: 10px; }
+
+    .da-name,
+    .ar-email {
+      display: inline-block;
+      max-width: 170px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      vertical-align: middle;
+    }
+
+    .ar-bp__item,
+    .ar-when__day,
+    .ar-when__time { display: block; white-space: nowrap; }
+
+    .ar-bp__sep { display: none; }
+    .ar-when__time { font-size: 12px; color: var(--d3-ink-500); }
+  }
+}
+
+@media (min-width: $ar-cards-max + 1) and (max-width: 1440px) {
+  .ar-table {
+    .da-name,
+    .ar-email { max-width: 130px; }
+  }
+}
+
+// 1025–1279: the same cards the shared list styles give at ≤1024.
+@media (min-width: 1025px) and (max-width: $ar-cards-max) {
+  @include cards.table-cards;
+}
+
+@media (max-width: $ar-cards-max) {
   .ar-table .da-row {
     td:nth-child(1) { grid-column: 1 / -1; grid-row: auto; }
-    td:nth-child(2) { grid-column: auto; border-top: 1px solid #F1F5F9; }
+    td:nth-child(2) { grid-column: auto; border-top: 1px solid var(--d3-slate-100); }
   }
 }

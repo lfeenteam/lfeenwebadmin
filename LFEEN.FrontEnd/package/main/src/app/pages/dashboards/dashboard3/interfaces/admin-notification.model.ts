@@ -4,6 +4,7 @@ export type AdminNotificationType =
   | 'UnitReviewRequested'
   | 'MerchantRegistrationRequested'
   | 'SupportTicketCreated'
+  | 'SupportTicketReplied'
   | 'ClientInquiryCreated'
   | 'ContactUsRequestCreated'
   | 'SubscriptionOrderCreated'
@@ -11,8 +12,12 @@ export type AdminNotificationType =
   | 'SettlementRequiresReview'
   | 'PaymentIssueReported'
   | 'RefundRequested'
+  | 'MerchantSettlementDebt'
   | 'BookingIssueReported'
-  | 'SystemAlert';
+  | 'SystemAlert'
+  | 'DemoActivationRequested'
+  | 'DemoSignupOpened'
+  | 'DemoSignupCompleted';
 
 export interface AdminNotification {
   id: string;
@@ -67,6 +72,8 @@ export interface AdminNotificationQuery {
   pageSize?: number;
   isRead?: boolean | null;
   type?: string | null;
+  /** Matches any of these types; sent as a repeated `types` query param. */
+  types?: string[] | null;
 }
 
 export type NotificationCategory = 'all' | 'complaints' | 'reviews' | 'inquiries' | 'finance' | 'system';

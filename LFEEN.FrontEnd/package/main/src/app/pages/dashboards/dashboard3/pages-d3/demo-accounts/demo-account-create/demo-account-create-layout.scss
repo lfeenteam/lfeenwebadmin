@@ -1,0 +1,348 @@
+// Create demo account redesign: graphite command header (title · the account being made · the
+// three parts), settings-style rows (label + help beside the field), and a confirmation sentence
+// with the actions at the end of the page (not sticky).
+
+$ease: cubic-bezier(0.22, 1, 0.36, 1);
+$graphite: linear-gradient(135deg, #5a5853 0%, #34332f 45%, #1a1a19 100%);
+
+@keyframes dc-rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+@keyframes dc-grow { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+
+:host i-tabler[class*='icon-'] { display: inline-flex; align-items: center; justify-content: center; line-height: 1 !important; }
+
+.da-create {
+  > .dc-head, > .da-page__grid { animation: dc-rise 0.55s $ease both; }
+  > .da-page__grid { animation-delay: 90ms; }
+}
+
+// ── Slim header ──
+.dc-head {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch; // the old header pushed its parts to one side
+  justify-content: flex-start;
+  gap: 14px;
+  padding: 0;
+  border: 0;
+
+  &__top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 12px 20px;
+  }
+
+  &__text {
+    flex: 1 1 320px;
+    min-width: 0;
+
+    h2 { margin: 2px 0 0; font-size: 22px; font-weight: 900; line-height: 1.4; }
+    p { margin: 2px 0 0; font-size: 13px; font-weight: 500; color: var(--d3-ink-500); }
+  }
+}
+
+// The account being made, as one small chip (updates while typing).
+.dc-who {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: 100%;
+  padding: 7px 8px;
+  padding-inline-end: 14px;
+  border: 1px solid var(--d3-ink-200);
+  border-radius: 14px;
+  background: var(--d3-ink-0);
+
+  &__av {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+    background: $graphite;
+    color: #fff;
+    font-size: 13px;
+    font-weight: 800;
+  }
+
+  &__text {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    line-height: 1.5;
+
+    strong { overflow: hidden; font-size: 13.5px; font-weight: 800; color: var(--d3-ink-900); text-overflow: ellipsis; white-space: nowrap; }
+    small { overflow: hidden; font-size: 11.5px; font-weight: 500; color: var(--d3-ink-500); text-overflow: ellipsis; white-space: nowrap; }
+  }
+}
+
+// The three parts on one thin line, joined by a connector.
+.dc-steps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0;
+  padding: 6px;
+  border: 1px solid var(--d3-ink-200);
+  border-radius: 14px;
+  background: var(--d3-ink-0);
+
+  @media (max-width: 768px) { grid-template-columns: 1fr; }
+
+  &__item {
+    all: unset;
+    box-sizing: border-box;
+    cursor: pointer;
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+    padding: 8px 12px;
+    border-radius: 10px;
+    transition: background 0.25s $ease;
+
+    &:hover { background: var(--d3-ink-50); }
+    &:focus-visible { outline: 2px solid var(--d3-ink-900); outline-offset: 1px; }
+
+    // divider between the parts
+    & + &::before {
+      content: '';
+      position: absolute;
+      top: 25%;
+      bottom: 25%;
+      inset-inline-start: 0;
+      width: 1px;
+      background: var(--d3-ink-200);
+
+      @media (max-width: 768px) { display: none; }
+    }
+  }
+
+  &__num {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    background: var(--d3-ink-100);
+    color: var(--d3-ink-700);
+    font-size: 12px;
+    font-weight: 800;
+    transition: background 0.3s $ease, color 0.3s $ease;
+  }
+
+  &__item.is-done &__num { background: var(--d3-green-50); color: var(--d3-green-600); }
+  &__item.is-invalid &__num { background: var(--d3-red-50); color: var(--d3-red-600); }
+
+  &__text {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    line-height: 1.5;
+
+    strong { font-size: 13px; font-weight: 800; color: var(--d3-ink-900); }
+    small { overflow: hidden; font-size: 11.5px; font-weight: 500; color: var(--d3-ink-500); text-overflow: ellipsis; white-space: nowrap; }
+  }
+}
+
+// ── Section cards ──
+.dc-card {
+  padding: 0;
+  overflow: hidden;
+  border-color: var(--d3-ink-200);
+  border-radius: 20px;
+  box-shadow: none;
+  container-type: inline-size;
+
+  &:focus-within { box-shadow: 0 10px 28px -18px rgba(26, 26, 25, 0.22); }
+
+  .dc-card__head { padding: 18px 24px; }
+
+  .da-acc__body {
+    gap: 0;
+    margin-top: 0;
+    padding-top: 0;
+    border-top: 0;
+  }
+
+  .da-acc__chevron { color: var(--d3-ink-500); }
+
+  .da-step {
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    transition: background 0.3s $ease, color 0.3s $ease;
+
+    &.done { background: var(--d3-green-50); color: var(--d3-green-600); }
+    &.invalid { background: var(--d3-red-600); color: #fff; }
+  }
+}
+
+// ── Field rows: the title above the field, its help on the same line (no empty column beside) ──
+.dc-row {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 18px 24px;
+  border-top: 1px solid var(--d3-ink-100);
+
+  // Title, then its help on the line below — both start at the same edge.
+  &__label {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+    min-width: 0;
+    text-align: start;
+
+    label, .da-label {
+      display: block;
+      margin: 0;
+      padding: 0;
+      font-size: 13.5px;
+      font-weight: 800;
+      line-height: 1.6;
+      color: var(--d3-ink-900);
+
+      .req { margin-inline-start: 3px; color: var(--d3-red-600); }
+    }
+
+    small { display: block; margin: 0; font-size: 12px; font-weight: 500; line-height: 1.6; color: var(--d3-ink-500); }
+  }
+
+  &__field { min-width: 0; }
+}
+
+@container (max-width: 640px) {
+  .dc-row { padding: 16px 18px; }
+  .dc-card .dc-card__head { padding: 16px 18px; }
+}
+
+.dc-sublabel { font-size: 12px !important; font-weight: 700 !important; color: var(--d3-ink-600) !important; }
+
+// ── Option cards ──
+.dc-option {
+  border-color: var(--d3-ink-200);
+  transition: border-color 0.25s $ease, background 0.25s $ease;
+
+  &:hover:not(:disabled):not(.active) { border-color: var(--d3-ink-400); background: var(--d3-ink-50); }
+
+  &.active {
+    border-color: var(--d3-ink-900);
+    background: var(--d3-ink-50);
+    box-shadow: none;
+
+    .dc-option__icon { background: $graphite; color: #fff; }
+  }
+
+  // Account kind: icon, name and what the account opens.
+  &--card {
+    padding: 14px;
+    padding-inline-end: 38px;
+
+    .dc-option__text strong { font-size: 13.5px; }
+  }
+
+  &__check {
+    position: absolute;
+    top: 12px;
+    inset-inline-end: 12px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 20px;
+    height: 20px;
+    border: 1.5px solid var(--d3-ink-300);
+    border-radius: 50%;
+    color: transparent;
+    transition: background 0.25s $ease, border-color 0.25s $ease, color 0.25s $ease;
+  }
+
+  &.active &__check { border-color: var(--d3-ink-900); background: var(--d3-ink-900); color: var(--d3-ink-0); }
+
+  // Channel: a small card with its hint under the name.
+  &--channel {
+    flex-direction: column;
+    gap: 7px;
+    padding: 11px;
+    border-radius: 12px;
+
+    .dc-option__icon { width: 30px; height: 30px; border-radius: 9px; }
+    .dc-option__text strong { font-size: 12.5px; }
+    .dc-option__text small { font-size: 11px; }
+  }
+}
+
+.dc-options--4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@container (max-width: 760px) { .dc-options--4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@container (max-width: 420px) { .dc-options--2, .dc-options--4 { grid-template-columns: 1fr; } }
+
+// ── Trial ──
+.dc-stepper { border-color: var(--d3-ink-200); button { background: var(--d3-ink-50); } input { border-inline-color: var(--d3-ink-200); } }
+.dc-chip { border-color: var(--d3-ink-200); }
+
+// Last day of the trial, under the length.
+.dc-hint { margin-top: 12px; background: var(--d3-ink-100); color: var(--d3-ink-600); }
+
+textarea.da-input { resize: none; }
+
+// ── Confirmation + actions at the end ──
+.dc-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px 16px;
+  padding: 18px 20px;
+  border: 1px solid var(--d3-ink-200);
+  border-radius: 20px;
+  background: var(--d3-ink-0);
+
+  &__state {
+    display: flex;
+    flex: 1 1 320px;
+    align-items: flex-start;
+    gap: 12px;
+    max-width: 62ch;
+  }
+
+  &__icon {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    background: var(--d3-ink-100);
+    color: var(--d3-ink-600);
+    transition: background 0.3s $ease, color 0.3s $ease;
+  }
+
+  &__state.is-ready &__icon { background: var(--d3-green-50); color: var(--d3-green-600); }
+
+  &__sentence {
+    padding-top: 5px;
+    font-size: 13.5px;
+    font-weight: 500;
+    line-height: 1.8;
+    color: var(--d3-ink-700);
+
+    ::ng-deep b { font-weight: 800; color: var(--d3-ink-900); unicode-bidi: isolate; }
+  }
+
+  &__actions { display: flex; gap: 10px; }
+
+  @media (max-width: 576px) {
+    &__actions { width: 100%; flex-direction: column-reverse; .da-btn { width: 100%; justify-content: center; } }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .da-create > * { animation: none !important; }
+}

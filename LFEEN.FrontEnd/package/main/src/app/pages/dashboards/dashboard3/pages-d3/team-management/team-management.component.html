@@ -1,15 +1,26 @@
 <div class="team-management-container">
 
+  @if (departmentId && deptNotFound) {
+  <mat-card class="shadow-none m-b-24">
+    <mat-card-content class="p-0">
+      <app-dashboard-empty variant="error" icon="briefcase-off"
+        titleKey="d3.permissions.notFound.title" descKey="d3.permissions.notFound.desc"
+        actionKey="d3.teamManagement.backToList" actionIcon="arrow-back-up" (action)="backToTeam()">
+      </app-dashboard-empty>
+    </mat-card-content>
+  </mat-card>
+  } @else {
+
   <!-- Stats -->
   <app-stats-row [stats]="stats" [isDeptView]="!!departmentId"></app-stats-row>
 
   <!-- Header row: tabs (structure). No search here: the departments API has no search
        parameter, so a search box on this tab would look active but filter nothing. -->
-  <div class="d-flex align-items-end justify-content-between m-b-16 flex-wrap gap-16 border-bottom-gray">
-    @if (activeTab === 'structure' && !departmentId) {
+  @if (activeTab === 'structure' && !departmentId) {
+    <div class="d-flex align-items-end justify-content-between m-b-16 flex-wrap gap-16 border-bottom-gray">
       <app-tabs-bar [activeTab]="activeTab" [noBorder]="true" [showLogs]="canViewAudits()" (tabChange)="onTabChange($event)"></app-tabs-bar>
-    }
-  </div>
+    </div>
+  }
 
   <!-- Employees tab: search header + tabs -->
   @if (activeTab === 'employees' && !departmentId) {
@@ -68,8 +79,8 @@
       </div>
     } @else {
       <div class="row">
-        @for(dept of departments; track dept.id) {
-          <div class="col-md-6 col-lg-4">
+        @for(dept of departments; track dept.id; let i = $index) {
+          <div class="col-md-6 col-lg-4" [style.--i]="i">
             <app-dept-card [dept]="dept" [iconMap]="iconMap" [currentLang]="currentLang"></app-dept-card>
           </div>
         }
@@ -103,13 +114,6 @@
       }
     }
   } @else if (activeTab === 'employees' || departmentId) {
-    @if (departmentId && selectedDepartment && canManageEmployees()) {
-      <app-manager-card
-        [department]="selectedDepartment"
-        [currentLang]="currentLang"
-        (addEmployee)="onHeaderAction()">
-      </app-manager-card>
-    }
     @if (isLoadingEmployees) {
       <app-dashboard-loading variant="table" [rows]="5"></app-dashboard-loading>
     } @else if (employeesLoadFailed) {
@@ -123,6 +127,7 @@
       <app-employee-list
         [employees]="employees"
         [showHeader]="!!departmentId"
+        [showAdd]="!!departmentId && !!selectedDepartment && canManageEmployees()"
         [totalPages]="employeeTotalPages"
         [currentPage]="employeeCurrentPage"
         [totalCount]="employeeTotalCount"
@@ -168,6 +173,8 @@
         </app-ops-log-table>
       }
     }
+  }
+
   }
 
 </div>

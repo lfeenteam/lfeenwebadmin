@@ -1,0 +1,92 @@
+<div class="profile-card">
+  <div class="card-head">
+    <div class="card-head-title">
+      <span class="card-icon-box">
+        <i-tabler name="shield-lock" class="icon-18"></i-tabler>
+      </span>
+      <div class="tf-head-text">
+        <h3>{{ 'd3.profile.twoFactor.title' | translate }}</h3>
+        <span class="notif-desc">{{ 'd3.profile.twoFactor.description' | translate }}</span>
+      </div>
+    </div>
+    @if (status(); as s) {
+      <span class="tf-badge" [class.tf-badge--on]="s.enabled">
+        <i-tabler [name]="s.enabled ? 'shield-check' : 'shield-off'" class="icon-14"></i-tabler>
+        {{ (s.enabled ? 'd3.profile.twoFactor.statusOn' : 'd3.profile.twoFactor.statusOff') | translate }}
+      </span>
+    }
+  </div>
+
+  @if (loading() && !status()) {
+    <div class="notif-state"><mat-spinner diameter="22"></mat-spinner></div>
+  } @else if (loadError() && !status()) {
+    <div class="notif-state">
+      <span class="notif-desc">{{ 'd3.profile.twoFactor.loadError' | translate }}</span>
+      <button class="retry-btn" type="button" (click)="load()">{{ 'd3.profile.retry' | translate }}</button>
+    </div>
+  } @else if (status()) {
+    @let s = status()!;
+    <div class="tf-rows">
+      <!-- Authenticator app -->
+      <div class="tf-row">
+        <span class="tf-row-icon"><i-tabler name="device-mobile" class="icon-18"></i-tabler></span>
+        <div class="tf-row-info">
+          <span class="notif-title">{{ 'd3.profile.twoFactor.authenticatorTitle' | translate }}</span>
+          <span class="notif-desc">{{ 'd3.profile.twoFactor.authenticatorDesc' | translate }}</span>
+        </div>
+        @if (s.authenticatorEnabled) {
+          <span class="tf-state-on"><i-tabler name="circle-check" class="icon-16"></i-tabler>{{ 'd3.profile.twoFactor.methodOn' | translate }}</span>
+        } @else {
+          <button class="change-pass-btn" type="button" (click)="enableAuthenticator()">
+            {{ 'd3.profile.twoFactor.enable' | translate }}
+          </button>
+        }
+      </div>
+
+      <!-- Email codes -->
+      <div class="tf-row">
+        <span class="tf-row-icon"><i-tabler name="mail" class="icon-18"></i-tabler></span>
+        <div class="tf-row-info">
+          <span class="notif-title">{{ 'd3.profile.twoFactor.emailTitle' | translate }}</span>
+          <span class="notif-desc">{{ 'd3.profile.twoFactor.emailDesc' | translate }}</span>
+        </div>
+        @if (s.emailAvailable) {
+          <span class="tf-state-on"><i-tabler name="circle-check" class="icon-16"></i-tabler>{{ 'd3.profile.twoFactor.methodOn' | translate }}</span>
+        } @else {
+          <button class="change-pass-btn" type="button" (click)="enableEmail()">
+            {{ 'd3.profile.twoFactor.enable' | translate }}
+          </button>
+        }
+      </div>
+
+      @if (s.enabled) {
+        <!-- Recovery codes -->
+        <div class="tf-row">
+          <span class="tf-row-icon" [class.tf-row-icon--warn]="s.recoveryCodesRemaining <= lowCodes">
+            <i-tabler name="key" class="icon-18"></i-tabler>
+          </span>
+          <div class="tf-row-info">
+            <span class="notif-title">{{ 'd3.profile.twoFactor.recoveryTitle' | translate }}</span>
+            <span class="notif-desc">{{ 'd3.profile.twoFactor.recoveryRemaining' | translate: { count: s.recoveryCodesRemaining } }}</span>
+            @if (s.recoveryCodesRemaining <= lowCodes) {
+              <span class="notif-hint">{{ 'd3.profile.twoFactor.recoveryLow' | translate }}</span>
+            }
+          </div>
+          <button class="change-pass-btn" type="button" (click)="regenerate()">
+            {{ 'd3.profile.twoFactor.regenerate' | translate }}
+          </button>
+        </div>
+      }
+    </div>
+
+    @if (s.enabled) {
+      <div class="tf-footer">
+        <span class="notif-desc">{{ 'd3.profile.twoFactor.disableHint' | translate }}</span>
+        <button class="tf-danger-btn" type="button" (click)="disable()">
+          <i-tabler name="shield-off" class="icon-16"></i-tabler>
+          {{ 'd3.profile.twoFactor.disable' | translate }}
+        </button>
+      </div>
+    }
+  }
+</div>

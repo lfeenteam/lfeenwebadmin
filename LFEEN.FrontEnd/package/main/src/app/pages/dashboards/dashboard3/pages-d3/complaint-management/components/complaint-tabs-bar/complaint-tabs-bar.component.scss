@@ -1,49 +1,218 @@
-.tabs-wrapper {
-  
-  display: flex;
-  align-items: center;
-  justify-content: flex-start;
-  gap: 24px;
-  height: 56px;
+// Shrinks with the tabs row instead of pushing past it; the strip scrolls inside.
+:host {
+  display: block;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.tabs-scroll {
+  position: relative;
+  display: inline-flex;
+  max-width: 100%;
   direction: rtl;
+}
 
-  .tab-btn {
-    font-size: 14px;
-    font-weight: 500;
-    color: #9E9E9A;
-    padding: 0 4px;
-    height: 56px;
-    display: inline-flex;
-    align-items: center;
-    font-family: 'Cairo', sans-serif;
-    position: relative;
-    border-radius: 0;
-    border-bottom: 2px solid transparent;
-    transition: color 0.15s, border-color 0.15s;
-    min-width: unset;
+// Segmented control: a white thumb slides under the active tab.
+.tabs-wrapper {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--d3-ink-200);
+  border-radius: 12px;
+  background: var(--d3-ink-50);
+  max-width: 100%;
+  box-sizing: border-box;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
 
-    &.active {
-      color: #111110;
-      font-weight: 800;
-      border-bottom-color: #111110;
-    }
+  &::-webkit-scrollbar { display: none; }
+}
+
+// Overflow hint: a soft fade plus a small arrow on whichever edge still hides tabs.
+%scroll-fade {
+  content: '';
+  position: absolute;
+  top: 1px;
+  bottom: 1px;
+  width: 44px;
+  z-index: 2;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.2s ease;
+}
+
+.tabs-scroll::before {
+  @extend %scroll-fade;
+  inset-inline-start: 1px;
+  border-start-start-radius: 11px;
+  border-end-start-radius: 11px;
+  background: linear-gradient(to left, var(--d3-ink-50) 45%, transparent);
+}
+
+.tabs-scroll::after {
+  @extend %scroll-fade;
+  inset-inline-end: 1px;
+  border-start-end-radius: 11px;
+  border-end-end-radius: 11px;
+  background: linear-gradient(to right, var(--d3-ink-50) 45%, transparent);
+}
+
+.scroll-arrow {
+  all: unset;
+  box-sizing: border-box;
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 3;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--d3-ink-0);
+  border: 1px solid var(--d3-ink-200);
+  box-shadow: 0 1px 4px rgba(17, 17, 16, 0.14);
+  color: var(--d3-ink-900);
+  cursor: pointer;
+  line-height: 0;
+  display: none;
+  align-items: center;
+  justify-content: center;
+
+  i-tabler {
+    display: flex;
+    width: 14px;
+    height: 14px;
+  }
+
+  ::ng-deep svg {
+    display: block;
+    width: 14px;
+    height: 14px;
+    stroke-width: 2.5;
+  }
+}
+
+// RTL: start is the right edge (points right), end is the left edge (points left).
+.scroll-arrow--start {
+  inset-inline-start: 4px;
+
+  i-tabler { transform: rotate(180deg); }
+}
+
+.scroll-arrow--end {
+  inset-inline-end: 4px;
+}
+
+.tabs-scroll.can-scroll-start::before,
+.tabs-scroll.can-scroll-end::after {
+  opacity: 1;
+}
+
+.tabs-scroll.can-scroll-start .scroll-arrow--start,
+.tabs-scroll.can-scroll-end .scroll-arrow--end {
+  display: flex;
+}
+
+.tab-thumb {
+  position: absolute;
+  top: 3px;
+  bottom: 3px;
+  border-radius: 9px;
+  background: var(--d3-ink-0);
+  box-shadow: 0 1px 2px rgba(17, 17, 16, 0.08), 0 4px 10px -4px rgba(17, 17, 16, 0.16);
+  opacity: 0;
+  pointer-events: none;
+
+  &.ready {
+    opacity: 1;
+    transition: left 0.35s cubic-bezier(0.22, 1, 0.36, 1), width 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+}
+
+.tab-btn {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 36px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--d3-ink-600);
+  font-family: 'Cairo', sans-serif;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color 0.2s ease;
+
+  &:hover:not(.active) {
+    color: var(--d3-ink-900);
+  }
+
+  &.active {
+    color: var(--d3-ink-900);
+    font-weight: 800;
+  }
+
+  // Inset so the scrolling strip doesn't clip the focus ring.
+  &:focus-visible {
+    outline: 2px solid var(--d3-ink-900);
+    outline-offset: -2px;
+  }
+}
+
+.tab-count {
+  min-width: 20px;
+  padding: 0 7px;
+  border-radius: 999px;
+  background: var(--d3-ink-200);
+  color: var(--d3-ink-700);
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 18px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  transition: background-color 0.2s ease, color 0.2s ease;
+
+  .active & {
+    background: var(--d3-ink-900);
+    color: var(--d3-ink-0);
   }
 }
 
 :host-context([dir='ltr']) {
-  .tabs-wrapper {
+  .tabs-scroll {
     direction: ltr;
   }
+
+  .tabs-scroll::before {
+    background: linear-gradient(to right, var(--d3-ink-50) 45%, transparent);
+  }
+
+  .tabs-scroll::after {
+    background: linear-gradient(to left, var(--d3-ink-50) 45%, transparent);
+  }
+
+  .scroll-arrow--start i-tabler { transform: none; }
+  .scroll-arrow--end i-tabler { transform: rotate(180deg); }
 }
 
 @media (max-width: 480px) {
-  .tabs-wrapper {
-    gap: 16px;
-    height: 48px;
+  .tab-btn {
+    height: 34px;
+    padding: 0 12px;
+    font-size: 12px;
+  }
+}
 
-    .tab-btn {
-      font-size: 13px;
-      height: 48px;
-    }
+@media (prefers-reduced-motion: reduce) {
+  .tab-thumb.ready {
+    transition: none;
   }
 }

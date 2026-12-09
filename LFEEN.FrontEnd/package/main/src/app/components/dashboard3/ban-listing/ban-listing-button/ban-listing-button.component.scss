@@ -9,9 +9,9 @@
   width: 40px;
   height: 40px;
   border-radius: 12px;
-  border: 1px solid #FFE2E2;
-  background: #FEF2F2;
-  color: #E7000B;
+  border: 1px solid var(--d3-red-100);
+  background: var(--d3-red-50);
+  color: var(--d3-red-600);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -25,13 +25,13 @@
   }
 
   &:hover {
-    background: #E7000B;
-    border-color: #E7000B;
-    color: #fff;
+    background: var(--d3-red-600);
+    border-color: var(--d3-red-600);
+    color: var(--d3-ink-0);
   }
 
   &:focus-visible {
-    outline: 2px solid #E7000B;
+    outline: 2px solid var(--d3-red-600);
     outline-offset: 2px;
   }
 

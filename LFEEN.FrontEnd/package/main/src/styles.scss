@@ -1,7 +1,52 @@
 /* You can add global styles to this file, and also import other style files */
+@use "assets/scss/d3/palette";
+@use "assets/scss/d3/tokens";
+@use "assets/scss/d3/dashboard";
+@use "assets/scss/d3/dark";
+@use "assets/scss/d3/confirm-dialog";
+
+// Tailwind (tailwind.config.js): `tw-` prefixed utilities, preflight off — `base` only adds
+// Tailwind's own --tw-* variables, it resets nothing, so existing pages are unaffected.
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
 
 html, body { height: 100%; }
 body { margin: 0; font-family: Roboto, "Helvetica Neue", sans-serif; }
+
+// Keyboard focus ring for every control (BUG-2589).
+// Most d3 buttons reset themselves with `all: unset`, and many controls (mat-select, search
+// inputs) set `outline: none`. Both also remove the browser's own focus outline, so a
+// keyboard user tabbing onto them sees nothing. This puts the outline back on :focus-visible
+// only (keyboard focus, not mouse clicks).
+// - Style, width and colour are !important: they must beat `all: unset` / `outline: none`
+//   however deeply the component nests them (both reset the colour to the text colour, which
+//   is white on dark buttons). A control on a dark surface that needs a light ring sets its
+//   colour with !important in its own :focus-visible rule; being more specific, it wins.
+// - So is the offset (a nested `all: unset` resets it to 0, which hides the ring on a dark
+//   button). Controls inside clipping lists set their inset (negative) offset with !important.
+// - Text inputs are left out on purpose: form fields show focus through their own border.
+//   Only the bare search boxes, which have no other focus style, are included.
+html body :is(
+  button,
+  a[href],
+  summary,
+  [role='button'],
+  [role='tab'],
+  [role='link'],
+  [role='switch'],
+  [role='checkbox'],
+  [role='radio'],
+  .mat-mdc-select,
+  input.search-input,
+  input.es-search-input,
+  :where([tabindex]:not([tabindex='-1']))
+):focus-visible {
+  outline-style: solid !important;
+  outline-width: 2px !important;
+  outline-color: var(--d3-ink-900) !important;
+  outline-offset: 2px !important;
+}
 
 // Test builds only: the Flow "report an issue" button and its confirmation box are appended
 // straight to <body> (marked data-html2canvas-ignore) with an inline right: 20px set once
@@ -67,7 +112,7 @@ body.d3-flow-start > [data-html2canvas-ignore] {
   .mdc-dialog__surface {
     border-radius: 20px !important;
     box-shadow: 0px 25px 50px -12px #00000040 !important;
-    background-color: #fff !important;
+    background-color: var(--d3-ink-0) !important;
     overflow: hidden !important;
   }
 
@@ -87,7 +132,7 @@ body.d3-flow-start > [data-html2canvas-ignore] {
   .mdc-dialog__surface {
     border-radius: 40px !important;
     box-shadow: 0px 25px 50px -12px #00000040 !important;
-    background-color: #fff !important;
+    background-color: var(--d3-ink-0) !important;
     padding: 8px !important;
   }
 
@@ -118,12 +163,12 @@ html .cdk-overlay-container .permission-group-select-panel.mat-mdc-select-panel 
   box-sizing: border-box !important;
   max-height: 280px !important;
   padding: 6px !important;
-  border: 1px solid #E8E8E4 !important;
+  border: 1px solid var(--d3-ink-200) !important;
   border-radius: 16px !important;
-  background: #FFFFFF !important;
+  background: var(--d3-ink-0) !important;
   box-shadow: 0 12px 28px rgba(17, 17, 16, 0.12) !important;
   scrollbar-width: thin;
-  scrollbar-color: #B9B9B4 transparent;
+  scrollbar-color: var(--d3-ink-450) transparent;
 
   &::-webkit-scrollbar {
     width: 6px;
@@ -138,21 +183,21 @@ html .cdk-overlay-container .permission-group-select-panel.mat-mdc-select-panel 
     min-height: 48px;
     border: 0;
     border-radius: 999px;
-    background-color: #B9B9B4;
+    background-color: var(--d3-ink-450);
   }
 
   &::-webkit-scrollbar-thumb:hover {
-    background-color: #8F8F8A;
+    background-color: var(--d3-ink-550);
   }
 
   .mat-mdc-option {
-    --mat-option-label-text-color: #111110;
-    --mdc-list-list-item-label-text-color: #111110;
+    --mat-option-label-text-color: var(--d3-ink-900);
+    --mdc-list-list-item-label-text-color: var(--d3-ink-900);
     min-height: 40px;
     margin-bottom: 4px;
     padding: 0 12px;
     border-radius: 10px;
-    color: #111110 !important;
+    color: var(--d3-ink-900) !important;
     font-family: 'Cairo', sans-serif;
     font-size: 13px;
     font-weight: 500;
@@ -163,14 +208,14 @@ html .cdk-overlay-container .permission-group-select-panel.mat-mdc-select-panel 
 
     &:hover,
     &.mat-mdc-option-active {
-      background: #F7F7F5 !important;
+      background: var(--d3-ink-50) !important;
     }
 
     &.mdc-list-item--selected {
-      --mat-option-label-text-color: #fff;
-      --mdc-list-list-item-label-text-color: #fff;
-      background: #111110 !important;
-      color: #fff !important;
+      --mat-option-label-text-color: var(--d3-ink-0);
+      --mdc-list-list-item-label-text-color: var(--d3-ink-0);
+      background: var(--d3-ink-900) !important;
+      color: var(--d3-ink-0) !important;
       font-weight: 700;
 
       .mat-mdc-option-pseudo-checkbox,
@@ -194,12 +239,12 @@ html .cdk-overlay-container .team-filter-panel.mat-mdc-select-panel {
   box-sizing: border-box !important;
   max-height: 320px !important;
   padding: 8px 10px !important;
-  border: 1px solid #E8E8E4 !important;
+  border: 1px solid var(--d3-ink-200) !important;
   border-radius: 14px !important;
-  background: #FFFFFF !important;
+  background: var(--d3-ink-0) !important;
   box-shadow: 0 12px 28px rgba(17, 17, 16, 0.12) !important;
   scrollbar-width: thin;
-  scrollbar-color: #B9B9B4 transparent;
+  scrollbar-color: var(--d3-ink-450) transparent;
 
   &::-webkit-scrollbar {
     width: 6px;
@@ -214,11 +259,11 @@ html .cdk-overlay-container .team-filter-panel.mat-mdc-select-panel {
     min-height: 48px;
     border: 0;
     border-radius: 999px;
-    background-color: #B9B9B4;
+    background-color: var(--d3-ink-450);
   }
 
   &::-webkit-scrollbar-thumb:hover {
-    background-color: #8F8F8A;
+    background-color: var(--d3-ink-550);
   }
 
   &::-webkit-scrollbar-button {
@@ -245,7 +290,7 @@ html .cdk-overlay-container .team-filter-panel.mat-mdc-select-panel {
     margin-bottom: 4px;
     padding: 0 12px;
     border-radius: 10px;
-    color: #111110;
+    color: var(--d3-ink-900);
     font-family: 'Cairo', sans-serif;
     font-size: 12px;
     font-weight: 500;
@@ -256,13 +301,22 @@ html .cdk-overlay-container .team-filter-panel.mat-mdc-select-panel {
 
     &:hover,
     &.mat-mdc-option-active {
-      background: #F7F7F5 !important;
+      background: var(--d3-ink-50) !important;
     }
 
     &.mdc-list-item--selected {
-      background: #F1F5F9 !important;
-      color: #111110 !important;
+      --mat-option-label-text-color: var(--d3-ink-0);
+      --mdc-list-list-item-label-text-color: var(--d3-ink-0);
+      background: var(--d3-ink-900) !important;
+      color: var(--d3-ink-0) !important;
       font-weight: 700;
+
+      .mat-mdc-option-pseudo-checkbox,
+      .mat-pseudo-checkbox {
+        display: none;
+      }
+
+      .mdc-list-item__primary-text { color: inherit !important; }
     }
 
     .mdc-list-item__primary-text {
@@ -270,6 +324,20 @@ html .cdk-overlay-container .team-filter-panel.mat-mdc-select-panel {
       font-family: 'Cairo', sans-serif;
       text-align: start;
     }
+  }
+}
+
+// Subscription-log service filter: panel sized to its options, not to the trigger,
+// so long service names stay on one line.
+html .cdk-overlay-container .team-filter-panel.subs-log-filter-panel.mat-mdc-select-panel {
+  width: auto !important;
+  min-width: 240px !important;
+  max-width: min(360px, calc(100vw - 32px)) !important;
+
+  .mat-mdc-option .mdc-list-item__primary-text {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 }
 
@@ -290,9 +358,9 @@ html .cdk-overlay-container .team-filter-panel.ops-log-action-panel.mat-mdc-sele
     gap: 8px;
     margin: 0 -10px 6px;
     padding: 10px 12px 8px;
-    background: #FFFFFF;
-    border-bottom: 1px solid #F1F1F0;
-    color: #9E9E9A;
+    background: var(--d3-ink-0);
+    border-bottom: 1px solid var(--d3-ink-100);
+    color: var(--d3-ink-500);
 
     input {
       flex: 1;
@@ -301,21 +369,21 @@ html .cdk-overlay-container .team-filter-panel.ops-log-action-panel.mat-mdc-sele
       padding: 0 12px;
       border: none;
       border-radius: 10px;
-      background: #F7F7F5;
-      color: #111110;
+      background: var(--d3-ink-50);
+      color: var(--d3-ink-900);
       font-family: 'Cairo', sans-serif;
       font-size: 12px;
       outline: none;
 
       &::placeholder {
-        color: #9E9E9A;
+        color: var(--d3-ink-500);
       }
     }
   }
 
   .ops-log-action-empty {
     padding: 16px 12px;
-    color: #9E9E9A;
+    color: var(--d3-ink-500);
     font-family: 'Cairo', sans-serif;
     font-size: 12px;
     text-align: center;
@@ -327,14 +395,14 @@ html .cdk-overlay-container .team-filter-panel.ops-log-action-panel.mat-mdc-sele
     & + .mat-mdc-optgroup {
       margin-top: 6px;
       padding-top: 6px;
-      border-top: 1px solid #F1F1F0;
+      border-top: 1px solid var(--d3-ink-100);
     }
   }
 
   .mat-mdc-optgroup-label {
     min-height: 32px;
     padding: 0 12px;
-    color: #9E9E9A;
+    color: var(--d3-ink-500);
     font-family: 'Cairo', sans-serif;
     font-size: 11px;
     font-weight: 700;
@@ -382,13 +450,114 @@ html[dir="rtl"] .dir-icon {
     }
 
     &.text-danger {
-      color: #dc2626 !important;
-      i-tabler { color: #dc2626 !important; }
+      color: var(--d3-red-600) !important;
+      i-tabler { color: var(--d3-red-600) !important; }
     }
 
     &.text-success {
-      color: #16a34a !important;
-      i-tabler { color: #16a34a !important; }
+      color: var(--d3-green-600) !important;
+      i-tabler { color: var(--d3-green-600) !important; }
     }
   }
+}
+
+// TAS-2552: sanction dialogs (take action / lift / release payouts).
+.sanction-dialog-panel .mat-mdc-dialog-surface {
+  border-radius: 24px !important;
+  overflow: hidden;
+  box-shadow: 0 24px 60px -16px rgba(15, 23, 42, 0.35) !important;
+}
+
+// Operation details drawer (team management → سجل العمليات): full-height side sheet.
+.audit-drawer-panel .mat-mdc-dialog-surface {
+  border-radius: 0 !important;
+  box-shadow: 0 0 60px -12px rgba(17, 17, 16, 0.35) !important;
+  overflow: hidden;
+}
+
+.audit-drawer-backdrop {
+  background: rgba(17, 17, 16, 0.32);
+  backdrop-filter: blur(2px);
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Windows High Contrast / forced-colors (BUG-3167).
+// Selected chips, segmented toggles (table/calendar…) and the current page button
+// show their state with a background colour only, which forced-colors removes, so
+// the selected one looks like the rest. Keyed on the ARIA state every one of them
+// already sets, so new pages are covered as long as they set it too. !important
+// beats the scoped component rules (higher specificity) and only applies here.
+// ─────────────────────────────────────────────────────────────────────────────
+@media (forced-colors: active) {
+  button[aria-pressed='true'],
+  [role='tab'][aria-selected='true'],
+  button[aria-current='page'] {
+    forced-color-adjust: none;
+    background: Highlight !important;
+    border-color: Highlight !important;
+    color: HighlightText !important;
+    outline: 2px solid CanvasText;
+    outline-offset: 1px;
+  }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Print / "Save as PDF" (Ctrl+P) — the app-wide part.
+// The d3 shell's own print rules (wrapper / content area / page-content back to normal
+// flow, sidebar and chat FAB hidden) live in dashboard3.component.scss, because that
+// component's !important layout rules load after this file and would win over it. Page-
+// specific rules live in each page's own SCSS. Mark any other screen-only control with
+// .d3-no-print.
+// ─────────────────────────────────────────────────────────────────────────────
+@media print {
+  @page {
+    size: A4;
+    margin: 12mm;
+  }
+
+  html,
+  body {
+    height: auto !important;
+    overflow: visible !important;
+  }
+
+  // The blank layout's Material container (Material's own styles: height 100%, overflow).
+  .mat-drawer-container,
+  .mat-sidenav-container,
+  .mat-drawer-content {
+    display: block !important;
+    height: auto !important;
+    overflow: visible !important;
+  }
+
+  // Chrome and controls that mean nothing on paper.
+  app-d3-header-actions,
+  body > [data-html2canvas-ignore], // Flow "report an issue" button + its box (test builds)
+  .d3-sidebar-toggle,
+  .d3-page-sidebar-toggle,
+  .d3-page-back-btn,
+  .d3-page-action-btn,
+  .cdk-overlay-container,
+  .d3-no-print {
+    display: none !important;
+  }
+
+  // Print backgrounds, badges and status colours as they look on screen.
+  * {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+}
+
+// TAS-2999: header global search.
+// Screens under 992px: full screen (MatDialog). Wider screens use the list under the header field.
+.d3-global-search-panel .mat-mdc-dialog-surface {
+  border-radius: 0 !important;
+  padding: 0 !important;
+  background: var(--d3-surface) !important;
+  box-shadow: none !important;
+}
+
+.d3-global-search-backdrop {
+  background: rgba(15, 23, 43, 0.45);
 }

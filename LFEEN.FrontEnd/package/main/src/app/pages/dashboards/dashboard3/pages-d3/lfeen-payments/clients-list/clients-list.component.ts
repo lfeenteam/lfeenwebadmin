@@ -1,0 +1,387 @@
+import { Component, DestroyRef, ElementRef, HostListener, OnInit, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { CommonModule } from '@angular/common';
+import { ActivatedRoute, Router } from '@angular/router';
+import { TablerIconsModule } from 'angular-tabler-icons';
+import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { DashboardEmptyComponent } from 'src/app/components/dashboard3/dashboard-empty/dashboard-empty.component';
+import { DashboardLoadingComponent } from 'src/app/components/dashboard3/dashboard-loading/dashboard-loading.component';
+import { AppPluralPipe, translatePlural } from 'src/app/pipes/app-plural.pipe';
+import { formatAppNumber } from 'src/app/utils/locale-format.util';
+import { LfeenPaymentsService } from '../../../services/lfeen-payments.service';
+import { LoginService } from '../../../services/login/login.service';
+import { isForbiddenError, transportErrorMessage } from '../../../utils/transport-error.util';
+import { LpNavComponent } from '../lp-nav/lp-nav.component';
+import { LpClientFormDialogComponent } from '../client-form-dialog/client-form-dialog.component';
+import { LpSecretOnceDialogComponent } from '../secret-once-dialog/secret-once-dialog.component';
+import { LpConfirmDialogComponent } from '../lp-confirm-dialog/lp-confirm-dialog.component';
+import {
+  CLIENT_SCOPES, ClientMerchantsSummary, PayClient, PayClientWithSecret, PayMerchant, clientLastUsed, clientMerchantsSummary,
+  grantedScopes, isModuleOff, isUncertainWrite, lfeenAbilities, looksLikeClient, lpDate, lpErrorKey, lpRelative, neverConnected,
+  textMatches, usableSecrets,
+} from '../lfeen-payments.model';
+import { CopyService } from '../../../services/copy.service';
+
+type ClientFilter = '' | 'active' | 'notConnected' | 'suspended';
+type RowAction = { kind: 'issue' | 'suspend' | 'reactivate'; client: PayClient };
+
+/**
+ * TAS-3055 — the connected systems (contract §3) as a table: status filters with counts, search,
+ * last activity, merchants, the working key and scopes, and a ⋮ menu per row (edit, new key,
+ * suspend / reactivate) for LfeenPayments.Clients.Manage. A new key is shown once.
+ */
+@Component({
+  selector: 'app-lp-clients-list',
+  standalone: true,
+  imports: [CommonModule, TablerIconsModule, TranslateModule, DashboardEmptyComponent, DashboardLoadingComponent, LpNavComponent,
+    LpClientFormDialogComponent, LpSecretOnceDialogComponent, LpConfirmDialogComponent, AppPluralPipe],
+  templateUrl: './clients-list.component.html',
+  styleUrl: './clients-list.component.scss',
+})
+export class LpClientsListComponent implements OnInit {
+  private readonly copier = inject(CopyService);
+  private service = inject(LfeenPaymentsService);
+  private translate = inject(TranslateService);
+  private login = inject(LoginService);
+  private router = inject(Router);
+  private route = inject(ActivatedRoute);
+  private host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private destroyRef = inject(DestroyRef);
+
+  readonly filters: ClientFilter[] = ['', 'active', 'notConnected', 'suspended'];
+  readonly scopeTotal = CLIENT_SCOPES.length;
+
+  rows: PayClient[] = [];
+  merchants: PayMerchant[] = [];
+  loading = false;
+  loadError: 'error' | 'forbidden' | 'off' | null = null;
+
+  filter: ClientFilter = '';
+  search = '';
+  menuFor: string | null = null;
+
+  /** Create (null client) or edit. */
+  formOpen = false;
+  editing: PayClient | null = null;
+  /** The one-time key just issued — dropped as soon as its dialog closes. */
+  secretReply: { reply: PayClientWithSecret; mode: 'created' | 'rotated'; client: PayClient } | null = null;
+
+  pending: RowAction | null = null;
+  busy = false;
+  actionError: string | null = null;
+  notice: string | null = null;
+  copied: string | null = null;
+  /** Row whose full Client ID is shown because copying it failed. */
+  revealedId: string | null = null;
+  private timer?: ReturnType<typeof setTimeout>;
+
+  ngOnInit(): void {
+    const f = this.route.snapshot.queryParamMap.get('filter') as ClientFilter | null;
+    if (f && this.filters.includes(f)) this.filter = f;
+    this.load();
+  }
+
+  get lang(): string {
+    return this.translate.currentLang || 'ar';
+  }
+
+  get dir(): 'rtl' | 'ltr' {
+    return this.lang === 'en' ? 'ltr' : 'rtl';
+  }
+
+  get canManage(): boolean {
+    return lfeenAbilities(this.login.permissions()).manageClients;
+  }
+
+  load(): void {
+    this.loading = true;
+    this.loadError = null;
+    this.service.clients().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: list => {
+        this.rows = list ?? [];
+        this.loading = false;
+      },
+      error: err => {
+        this.loading = false;
+        this.rows = [];
+        this.loadError = isModuleOff(err) ? 'off' : isForbiddenError(err) ? 'forbidden' : 'error';
+      },
+    });
+    // Merchants per system. Not a blocker: the column shows "—" without it.
+    this.service.merchants(null).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: list => (this.merchants = list ?? []),
+      error: () => (this.merchants = []),
+    });
+  }
+
+  // ===== Filters =====
+
+  private matches(c: PayClient, f: ClientFilter): boolean {
+    switch (f) {
+      case 'active': return c.status === 'Active';
+      case 'suspended': return c.status === 'Suspended';
+      case 'notConnected': return neverConnected(c);
+      default: return true;
+    }
+  }
+
+  private get searched(): PayClient[] {
+    return this.rows.filter(c => textMatches([c.name, c.clientId], this.search));
+  }
+
+  get visible(): PayClient[] {
+    return this.searched.filter(c => this.matches(c, this.filter));
+  }
+
+  count(f: ClientFilter): number {
+    return this.searched.filter(c => this.matches(c, f)).length;
+  }
+
+  get notConnectedTotal(): number {
+    return this.rows.filter(c => neverConnected(c)).length;
+  }
+
+  setFilter(f: ClientFilter): void {
+    this.filter = f;
+    this.router.navigate([], { relativeTo: this.route, queryParams: { filter: f || null }, replaceUrl: true });
+  }
+
+  onSearch(v: string): void {
+    this.search = v;
+  }
+
+  // ===== Display =====
+
+  open(c: PayClient): void {
+    this.router.navigate([this.lang, 'd3', 'lfeen-payments', 'clients', c.id]);
+  }
+
+  initial(c: PayClient): string {
+    const words = (c.name ?? '').trim().split(/\s+/).filter(w => !['نظام', 'system'].includes(w.toLowerCase()));
+    const w = (words[0] ?? c.name ?? '').replace(/^ال(?=\S{2,})/, '');
+    return w ? w.charAt(0).toUpperCase() : '؟';
+  }
+
+  shortId(id: string | null | undefined): string {
+    const v = id ?? '';
+    return v.length > 22 ? `${v.slice(0, 13)}…${v.slice(-9)}` : v || '—';
+  }
+
+  lastUsed(c: PayClient): string | null {
+    return clientLastUsed(c);
+  }
+
+  /** Green when the system called within the last day. */
+  recent(c: PayClient): boolean {
+    const t = clientLastUsed(c);
+    return !!t && Date.now() - Date.parse(t) < 86400000;
+  }
+
+  relative(v: string | null | undefined): string {
+    return lpRelative(v, this.lang);
+  }
+
+  date(v: string | null | undefined, withTime = false): string {
+    return lpDate(v, this.lang, withTime);
+  }
+
+  num(n: number): string {
+    return formatAppNumber(n, this.lang);
+  }
+
+  merchantsOf(c: PayClient): ClientMerchantsSummary {
+    return clientMerchantsSummary(c.id, this.merchants);
+  }
+
+  merchantsLine(c: PayClient): string {
+    const s = this.merchantsOf(c);
+    if (!s.total) return this.translate.instant('d3.lfeenPayments.systems.noMerchants');
+    if (s.forced) return translatePlural(this.translate, 'd3.lfeenPayments.systems.forced', s.forced);
+    if (s.pending) return translatePlural(this.translate, 'd3.lfeenPayments.systems.pending', s.pending);
+    if (s.active === s.total) return this.translate.instant('d3.lfeenPayments.systems.allActive');
+    return '';
+  }
+
+  merchantsTone(c: PayClient): string {
+    const s = this.merchantsOf(c);
+    return s.forced || s.pending ? 'is-warn' : '';
+  }
+
+  /** The newest working key. */
+  activeKey(c: PayClient) {
+    const keys = usableSecrets(c);
+    return keys.length ? keys.reduce((a, b) => (Date.parse(a.createdAtUtc ?? '') >= Date.parse(b.createdAtUtc ?? '') ? a : b)) : null;
+  }
+
+  scopesCount(c: PayClient): number {
+    return grantedScopes(c).filter(s => (CLIENT_SCOPES as readonly string[]).includes(s)).length;
+  }
+
+  scopeBars(c: PayClient): boolean[] {
+    const n = this.scopesCount(c);
+    return CLIENT_SCOPES.map((_, i) => i < n);
+  }
+
+  copy(value: string | null | undefined, id: string, e: Event): void {
+    e.stopPropagation();
+    if (!value) return;
+    if (!this.copier.copy(value)) {
+      // Blocked clipboard: show the full Client ID (not the short one) so it can be copied by hand.
+      this.revealedId = id;
+      return;
+    }
+    this.copied = id;
+    clearTimeout(this.timer);
+    this.timer = setTimeout(() => (this.copied = null), 1500);
+  }
+
+  // ===== Row menu =====
+
+  /**
+   * The row menu is placed with position: fixed from the button's box, so the table's
+   * horizontal-scroll box can't clip it; it opens upwards when there's no room below.
+   */
+  toggleMenu(c: PayClient, e: Event): void {
+    e.stopPropagation();
+    if (this.menuFor === c.id) {
+      this.menuFor = null;
+      return;
+    }
+    const btn = (e.currentTarget as HTMLElement).getBoundingClientRect();
+    const width = 210;
+    const height = this.canManage ? 220 : 60;
+    const below = btn.bottom + 6 + height <= window.innerHeight - 8;
+    const top = below ? btn.bottom + 6 : Math.max(8, btn.top - 6 - height);
+    // RTL: the menu grows away from the page edge, starting at the button's left side.
+    const left = this.dir === 'rtl'
+      ? Math.min(btn.left, window.innerWidth - width - 8)
+      : Math.max(8, btn.right - width);
+    this.menuPos = { top, left: Math.max(8, left) };
+    this.menuFor = c.id;
+  }
+
+  menuPos: { top: number; left: number } | null = null;
+
+  @HostListener('document:click', ['$event'])
+  onDocClick(e: MouseEvent): void {
+    if (!this.menuFor) return;
+    const menu = this.host.nativeElement.querySelector('.sl-menu');
+    const btn = this.host.nativeElement.querySelector('.sl-menu-wrap.is-open');
+    if (!menu?.contains(e.target as Node) && !btn?.contains(e.target as Node)) this.menuFor = null;
+  }
+
+  @HostListener('document:keydown.escape')
+  onEscape(): void {
+    this.menuFor = null;
+  }
+
+  /** A fixed menu would drift from its row on scroll / resize — close it instead. */
+  @HostListener('window:resize')
+  onViewportChange(): void {
+    if (this.menuFor) this.menuFor = null;
+  }
+
+  constructor() {
+    // Capture phase: the dashboard scrolls inside its own container, not the window.
+    const onScroll = (e: Event) => {
+      if (this.menuFor && !(e.target instanceof Node && this.host.nativeElement.querySelector('.sl-menu')?.contains(e.target))) {
+        this.menuFor = null;
+      }
+    };
+    document.addEventListener('scroll', onScroll, true);
+    this.destroyRef.onDestroy(() => document.removeEventListener('scroll', onScroll, true));
+  }
+
+  openCreate(): void {
+    this.editing = null;
+    this.formOpen = true;
+  }
+
+  edit(c: PayClient, e?: Event): void {
+    e?.stopPropagation();
+    this.menuFor = null;
+    this.editing = c;
+    this.formOpen = true;
+  }
+
+  ask(kind: RowAction['kind'], c: PayClient, e?: Event): void {
+    e?.stopPropagation();
+    this.menuFor = null;
+    this.pending = { kind, client: c };
+    this.actionError = null;
+  }
+
+  closePending(): void {
+    if (this.busy) return;
+    this.pending = null;
+  }
+
+  onCreated(reply: PayClientWithSecret): void {
+    this.formOpen = false;
+    if (reply?.secret) this.secretReply = { reply, mode: 'created', client: reply.client ?? ({} as PayClient) };
+    this.load();
+  }
+
+  onEdited(reply: unknown): void {
+    this.formOpen = false;
+    this.replace(reply);
+    this.flash('d3.lfeenPayments.saved');
+  }
+
+  confirm(reason: string | null): void {
+    const p = this.pending;
+    if (!p || this.busy) return;
+    this.busy = true;
+    this.actionError = null;
+    if (p.kind === 'issue') {
+      this.service.issueSecret(p.client.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+        next: reply => {
+          this.busy = false;
+          this.pending = null;
+          if (reply?.secret) this.secretReply = { reply, mode: 'rotated', client: reply.client ?? p.client };
+          this.replace(reply?.client);
+        },
+        error: err => this.fail(err, 'd3.lfeenPayments.keys.issueUncertain'),
+      });
+      return;
+    }
+    const body = p.kind === 'suspend'
+      ? { status: 'Suspended' as const, suspendedReason: reason }
+      : { status: 'Active' as const, suspendedReason: null };
+    this.service.updateClient(p.client.id, body).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: reply => {
+        this.busy = false;
+        this.pending = null;
+        this.replace(reply);
+        this.flash(p.kind === 'suspend' ? 'd3.lfeenPayments.clients.suspended' : 'd3.lfeenPayments.clients.reactivated');
+      },
+      error: err => this.fail(err),
+    });
+  }
+
+  closeSecret(): void {
+    this.secretReply = null;
+  }
+
+  /** Swaps in a client the API answered with, or reloads. */
+  private replace(reply: unknown): void {
+    if (looksLikeClient(reply)) this.rows = this.rows.map(c => (c.id === reply.id ? reply : c));
+    else this.load();
+  }
+
+  private fail(err: unknown, uncertainKey = 'd3.lfeenPayments.errors.uncertain'): void {
+    this.busy = false;
+    if (isUncertainWrite(err)) {
+      this.actionError = this.translate.instant(uncertainKey);
+      return;
+    }
+    const key = lpErrorKey(err, 'client');
+    this.actionError = key ? this.translate.instant(key)
+      : transportErrorMessage(err, this.translate) ?? this.translate.instant('d3.lfeenPayments.errors.generic');
+  }
+
+  private flash(key: string): void {
+    this.notice = this.translate.instant(key);
+    setTimeout(() => (this.notice = null), 4000);
+  }
+}

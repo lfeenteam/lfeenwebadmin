@@ -8,7 +8,7 @@
   display: flex;
   flex-direction: column;
   gap: 34px;
-  color: #111110;
+  color: var(--d3-ink-900);
   text-align: start;
 }
 
@@ -20,12 +20,12 @@
     font-size: 28px;
     font-weight: 700;
     line-height: 1.35;
-    color: #111110;
+    color: var(--d3-ink-900);
   }
 
   p {
     margin: 6px 0 0;
-    color: #6B6B67;
+    color: var(--d3-ink-600);
     font-size: 16px;
     font-weight: 400;
   }
@@ -42,8 +42,8 @@
 .rule-card,
 .host-rule-card,
 .notes-input-wrap {
-  border: 1px solid #E8E8E4;
-  background: #FFFFFF;
+  border: 1px solid var(--d3-ink-200);
+  background: var(--d3-ink-0);
 }
 
 .time-card {
@@ -177,8 +177,8 @@
   justify-self: start;
   padding: 6px 10px;
   border-radius: 6px;
-  background: #F7F7F5;
-  color: #8A8A86;
+  background: var(--d3-ink-50);
+  color: var(--d3-ink-550);
   font-size: 12px;
   font-weight: 800;
   white-space: nowrap;
@@ -200,14 +200,14 @@
 .time-content span,
 .early-arrival-content p,
 .early-arrival-time span {
-  color: #9E9E9A;
+  color: var(--d3-ink-500);
   font-size: 16px;
   font-weight: 400;
 }
 
 .time-content strong,
 .early-arrival-time strong {
-  color: #111110;
+  color: var(--d3-ink-900);
   font-size: 20px;
   font-weight: 700;
   line-height: 1.2;
@@ -217,8 +217,8 @@
   width: 48px;
   height: 48px;
   border-radius: 13px;
-  background: #F7F7F5;
-  color: #111110;
+  background: var(--d3-ink-50);
+  color: var(--d3-ink-900);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -253,11 +253,11 @@
 }
 
 .early-arrival-time strong {
-  color: #D97706;
+  color: var(--d3-amber-600);
 }
 
 .early-arrival-time strong.early-arrival-time--off {
-  color: #6B7280;
+  color: var(--d3-gray-500);
 }
 
 .switch {
@@ -280,7 +280,7 @@
     width: 44px;
     height: 24px;
     border-radius: 999px;
-    background: #D1D5DB;
+    background: var(--d3-gray-300);
     position: relative;
     transition: background 0.2s ease;
 
@@ -289,7 +289,7 @@
       width: 20px;
       height: 20px;
       border-radius: 50%;
-      background: #FFFFFF;
+      background: var(--d3-ink-0);
       position: absolute;
       top: 2px;
       inset-inline-start: 2px;
@@ -298,7 +298,7 @@
   }
 
   input:checked + span {
-    background: #111110;
+    background: var(--d3-ink-900);
   }
 
   input:checked + span::after {
@@ -326,7 +326,7 @@
     width: 5px;
     height: 25px;
     border-radius: 99px;
-    background: #111110;
+    background: var(--d3-ink-900);
     order: 2;
   }
 
@@ -368,7 +368,7 @@
   }
 
   i-tabler {
-    color: #6B6B67;
+    color: var(--d3-ink-600);
     flex-shrink: 0;
   }
 
@@ -381,7 +381,7 @@
 .decision-icon {
   width: 22px;
   height: 22px;
-  color: #10B981;
+  color: var(--d3-emerald-500);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -395,22 +395,22 @@
 }
 
 .rule-card--rejected .decision-icon {
-  color: #F43F5E;
+  color: var(--d3-rose-500);
 }
 
 .host-rule-card {
   min-height: 104px;
-border: 1px solid #D5D5D1;
+border: 1px solid var(--d3-ink-300);
   border-radius: 18px;
   padding: 22px 24px;
   display: flex;
   align-items: center;
-  background: #F7F7F5;
+  background: var(--d3-ink-50);
   gap: 16px;
 
   p {
     margin: 0;
-    color: #111110;
+    color: var(--d3-ink-900);
     font-size: 14px;
     font-weight: 400;
     line-height: 1.8;
@@ -420,9 +420,9 @@ border: 1px solid #D5D5D1;
 .host-rule-icon {
   width: 40px;
   height: 40px;
-  border: 1px solid #E8E8E4;
+  border: 1px solid var(--d3-ink-200);
   border-radius: 10px;
-  color: #111110;
+  color: var(--d3-ink-900);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -432,7 +432,7 @@ border: 1px solid #D5D5D1;
 .final-notes-section {
   margin-top: 4px;
   padding-top: 28px;
-  border-top: 1px solid #E8E8E4;
+  border-top: 1px solid var(--d3-ink-200);
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -445,7 +445,7 @@ border: 1px solid #D5D5D1;
   gap: 12px;
 
   span {
-    color: #9E9E9A;
+    color: var(--d3-ink-500);
     font-size: 13px;
     font-weight: 900;
   }
@@ -453,8 +453,8 @@ border: 1px solid #D5D5D1;
   small {
     padding: 3px 9px;
     border-radius: 999px;
-    background: #FEE2E2;
-    color: #DC2626;
+    background: var(--d3-red-100);
+    color: var(--d3-red-600);
     font-size: 11px;
     font-weight: 900;
   }
@@ -463,14 +463,14 @@ border: 1px solid #D5D5D1;
 .notes-input-wrap {
   min-height: 98px;
   border-radius: 30px;
-  background: #FCFCFB;
+  background: var(--d3-ink-25);
   display: flex;
   align-items: center;
   gap: 14px;
   padding: 14px 28px;
 
   i-tabler {
-    color: #C9C9C6;
+    color: var(--d3-ink-400);
     flex-shrink: 0;
   }
 
@@ -480,13 +480,13 @@ border: 1px solid #D5D5D1;
     outline: 0;
     resize: none;
     background: transparent;
-    color: #111110;
+    color: var(--d3-ink-900);
     font-family: 'Cairo', sans-serif;
     font-size: 14px;
     text-align: start;
 
     &::placeholder {
-      color: #AFAFAC;
+      color: var(--d3-ink-450);
     }
   }
 }
@@ -523,24 +523,24 @@ border: 1px solid #D5D5D1;
 
 .btn-approve {
   border: 0;
-  background: #111110;
-  color: #FFFFFF;
+  background: var(--d3-ink-900);
+  color: var(--d3-ink-0);
 
   &:disabled {
-    background: #F0F0EE;
-    color: #C9C9C6;
+    background: var(--d3-ink-100);
+    color: var(--d3-ink-400);
   }
 }
 
 .btn-reject {
-  border: 1px solid #FFD6DE;
-  background: #FFFFFF;
-  color: #F43F5E;
+  border: 1px solid var(--d3-rose-200);
+  background: var(--d3-ink-0);
+  color: var(--d3-rose-500);
 
   &:disabled {
-    background: #F0F0EE;
-    color: #C9C9C6;
-    border-color: #E8E8E4;
+    background: var(--d3-ink-100);
+    color: var(--d3-ink-400);
+    border-color: var(--d3-ink-200);
   }
 }
 
@@ -574,9 +574,25 @@ border: 1px solid #D5D5D1;
     gap: 14px;
   }
 
-  .rules-grid,
+  // minmax(0, 1fr): a bare 1fr has an auto minimum, so a long rule name
+  // would stretch the column past the container on narrow screens.
+  .rules-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
   .action-buttons {
     grid-template-columns: 1fr;
+  }
+
+  // Wrap long rule names (like build review › terms) instead of overflowing.
+  .rule-label {
+    flex: 1 1 auto;
+
+    span {
+      min-width: 0;
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }
   }
 
   .action-buttons {
@@ -685,7 +701,7 @@ border: 1px solid #D5D5D1;
 
   .rule-card {
     min-height: 46px;
-    padding: 0 12px;
+    padding: 10px 12px;
   }
 
   .rule-label {

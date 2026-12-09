@@ -1,8 +1,8 @@
 // Visual language follows settlements.component.scss; classes are prefixed "br-".
-$text:   #0F172B;
-$muted:  #45556C;
-$label:  #90A1B9;
-$line:   #E2E8F0;
+$text:   var(--d3-slate-900);
+$muted:  var(--d3-slate-600);
+$label:  var(--d3-slate-400);
+$line:   var(--d3-slate-200);
 
 .br {
   font-family: 'Cairo', sans-serif;
@@ -14,7 +14,7 @@ $line:   #E2E8F0;
   margin: 0 0 12px;
   font-size: 13px;
   line-height: 1.7;
-  color: #62748E;
+  color: var(--d3-slate-500);
 }
 
 // ── Tabs ─────────────────────────────────────────────────
@@ -38,16 +38,16 @@ $line:   #E2E8F0;
   border-bottom: 2px solid transparent;
   font-size: 13px;
   font-weight: 600;
-  color: #9E9E9A;
+  color: var(--d3-ink-500);
   white-space: nowrap;
   transition: color 0.2s ease, border-color 0.2s ease;
 
-  &:hover { color: #6B6B67; }
+  &:hover { color: var(--d3-ink-600); }
 
   &.active {
-    color: #111110;
+    color: var(--d3-ink-900);
     font-weight: 800;
-    border-bottom-color: #111110;
+    border-bottom-color: var(--d3-ink-900);
   }
 }
 
@@ -63,16 +63,16 @@ $line:   #E2E8F0;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  color: #6B6B67;
+  color: var(--d3-ink-600);
 
   i-tabler { display: flex; width: 18px; height: 18px; }
-  &:hover:not(:disabled) { background: #F8FAFC; color: #111110; }
+  &:hover:not(:disabled) { background: var(--d3-slate-50); color: var(--d3-ink-900); }
   &:disabled { opacity: 0.4; cursor: not-allowed; }
 }
 
 // ── Table ────────────────────────────────────────────────
 .br-table-box {
-  background: #fff;
+  background: var(--d3-ink-0);
   border: 1px solid $line;
   border-radius: 16px;
   box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.1), 0 1px 2px -1px rgba(0, 0, 0, 0.1);
@@ -88,7 +88,7 @@ $line:   #E2E8F0;
   border-collapse: collapse;
 
   thead {
-    background: #F8FAFC;
+    background: var(--d3-slate-50);
     border-bottom: 1px solid $line;
 
     th {
@@ -110,8 +110,37 @@ $line:   #E2E8F0;
   }
 }
 
-.br-row { border-bottom: 1px solid #F1F5F9; }
+.br-row { border-bottom: 1px solid var(--d3-slate-100); }
 .br-row:last-child { border-bottom: none; }
+// The refund a held settlement linked to (?bookingNumber=).
+.br-row.is-focused { background: var(--d3-amber-50); box-shadow: inset 3px 0 0 var(--d3-amber-500); }
+
+.br-focus {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--d3-amber-200);
+  background: var(--d3-amber-50);
+  color: var(--d3-amber-700);
+  font-size: 13px;
+  font-weight: 600;
+
+  &.is-missing { border-color: var(--d3-slate-200); background: var(--d3-slate-50); color: var(--d3-slate-700); }
+}
+
+.br-focus-clear {
+  all: unset;
+  cursor: pointer;
+  margin-inline-start: auto;
+  font-size: 12px;
+  font-weight: 700;
+  text-decoration: underline;
+
+  &:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; border-radius: 4px; }
+}
 
 .br-label { display: none; }
 
@@ -190,7 +219,7 @@ $line:   #E2E8F0;
   min-width: 100px;
   font-size: 12px;
   font-weight: 600;
-  color: #6B6B67;
+  color: var(--d3-ink-600);
 }
 
 // ── Status ───────────────────────────────────────────────
@@ -213,10 +242,10 @@ $line:   #E2E8F0;
 
   .br-dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
 
-  &.st-pending { color: #d97706; background: #fffbeb; border: 1px solid #fef3c7; }
-  &.st-success { color: #16a34a; background: #f0fdf4; border: 1px solid #dcfce7; }
-  &.st-danger  { color: #dc2626; background: #fef2f2; border: 1px solid #fee2e2; }
-  &.st-neutral { color: #475569; background: #F1F5F9; border: 1px solid #E2E8F0; }
+  &.st-pending { color: var(--d3-amber-600); background: var(--d3-amber-50); border: 1px solid var(--d3-amber-100); }
+  &.st-success { color: var(--d3-green-600); background: var(--d3-green-50); border: 1px solid var(--d3-green-100); }
+  &.st-danger  { color: var(--d3-red-600); background: var(--d3-red-50); border: 1px solid var(--d3-red-100); }
+  &.st-neutral { color: var(--d3-slate-600); background: var(--d3-slate-100); border: 1px solid var(--d3-slate-200); }
 }
 
 // Localized failure reason. The badge already says "stopped" in red, so the text stays calm
@@ -231,7 +260,7 @@ $line:   #E2E8F0;
   line-height: 1.6;
   color: $muted;
 
-  .br-error-icon { display: flex; flex-shrink: 0; width: 14px; height: 14px; margin-top: 2px; color: #DC2626; }
+  .br-error-icon { display: flex; flex-shrink: 0; width: 14px; height: 14px; margin-top: 2px; color: var(--d3-red-600); }
 }
 
 .br-failure-text {
@@ -256,7 +285,7 @@ $line:   #E2E8F0;
   cursor: pointer;
 
   &:hover { color: $text; text-decoration: underline; }
-  &:focus-visible { outline: 2px solid #94A3B8; outline-offset: 2px; border-radius: 4px; }
+  &:focus-visible { outline: 2px solid var(--d3-slate-400); outline-offset: 2px; border-radius: 4px; }
 
   .br-tech-icon { display: flex; width: 14px; height: 14px; }
 }
@@ -267,7 +296,7 @@ $line:   #E2E8F0;
   padding: 6px 8px;
   border: 1px solid $line;
   border-radius: 6px;
-  background: #F8FAFC;
+  background: var(--d3-slate-50);
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace !important;
   font-size: 11px;
   line-height: 1.5;
@@ -325,8 +354,8 @@ $line:   #E2E8F0;
 .br-btn-icon { display: flex; width: 16px; height: 16px; }
 
 // Outlined, so it doesn't read as a twin of the filled "resolve" button.
-.br-btn--retry   { background: #fff; color: $text; border: 1px solid #CAD5E2; }
-.br-btn--resolve { background: #F0FDF4; color: #008236; }
+.br-btn--retry   { background: var(--d3-ink-0); color: $text; border: 1px solid var(--d3-slate-300); }
+.br-btn--resolve { background: var(--d3-green-50); color: var(--d3-green-700); }
 
 .br-empty-cell { padding: 0 !important; }
 .br-empty-retry { margin-top: 16px; }
@@ -344,7 +373,7 @@ $line:   #E2E8F0;
 .br-total {
   font-size: 13px;
   font-weight: 600;
-  color: #9E9E9A;
+  color: var(--d3-ink-500);
 }
 
 .br-pages {
@@ -360,9 +389,9 @@ $line:   #E2E8F0;
   width: 36px;
   height: 36px;
   border-radius: 8px;
-  border: 1px solid #E8E8E4;
-  background: #fff;
-  color: #444;
+  border: 1px solid var(--d3-ink-200);
+  background: var(--d3-ink-0);
+  color: var(--d3-neutral-700);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -370,15 +399,15 @@ $line:   #E2E8F0;
   font-weight: 600;
 
   &:disabled { opacity: 0.4; cursor: not-allowed; }
-  &:not(:disabled):hover { background: #f5f5f5; }
-  &.active { background: #111110; color: #fff; border-color: #111110; }
+  &:not(:disabled):hover { background: var(--d3-neutral-100); }
+  &.active { background: var(--d3-ink-900); color: var(--d3-ink-0); border-color: var(--d3-ink-900); }
 }
 
 .br-ellipsis {
   width: 28px;
   text-align: center;
   font-weight: 700;
-  color: #9E9E9A;
+  color: var(--d3-ink-500);
 }
 
 // ── Mobile & tablet: rows become cards ───────────────────
@@ -396,12 +425,17 @@ $line:   #E2E8F0;
 
   .br-row {
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    // minmax(0, …): a plain 1fr can't shrink below its content's min-content width, so a long
+    // building name or unit pushed the row past the card at 320 instead of truncating.
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     border: 1px solid $line !important;
     border-radius: 16px;
-    background: #fff;
+    background: var(--d3-ink-0);
 
-    td { padding: 10px 14px; }
+    td { padding: 10px 14px; min-width: 0; }
+    .br-property { max-width: 100%; }
+    .br-unit { overflow: hidden; text-overflow: ellipsis; }
+    .br-date { min-width: 0; }
     // Booking | building sit side by side; status and actions take the full width.
     td:nth-child(6), td:nth-child(8) { grid-column: 1 / -1; }
     td:nth-child(8):empty { display: none; }
@@ -412,7 +446,7 @@ $line:   #E2E8F0;
     margin-bottom: 2px;
     font-size: 10px;
     font-weight: 800;
-    color: #9E9E9A;
+    color: var(--d3-ink-500);
   }
 
   .br-actions-cell { width: auto; }

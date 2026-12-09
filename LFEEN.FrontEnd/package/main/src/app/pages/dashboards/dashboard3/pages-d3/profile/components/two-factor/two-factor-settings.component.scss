@@ -1,0 +1,125 @@
+// On top of profile.component.scss (card, rows and buttons of the profile page).
+
+:host {
+  display: block;
+  font-family: 'Cairo', sans-serif;
+}
+
+.card-head {
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.tf-head-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  text-align: start;
+}
+
+.tf-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--d3-ink-600);
+  background: var(--d3-stone-100);
+  border: 1px solid var(--d3-gray-200);
+
+  &--on {
+    color: var(--d3-green-700);
+    background: var(--d3-green-50);
+    border-color: var(--d3-green-100);
+  }
+}
+
+.tf-rows {
+  display: flex;
+  flex-direction: column;
+}
+
+.tf-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--d3-gray-100);
+  flex-wrap: wrap;
+
+  &:first-child { padding-top: 0; }
+  &:last-child { border-bottom: none; padding-bottom: 0; }
+}
+
+.tf-row-icon {
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
+  border-radius: 8px;
+  background: var(--d3-stone-100);
+  color: var(--d3-ink-600);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  &--warn {
+    background: var(--d3-amber-100);
+    color: var(--d3-amber-700);
+  }
+}
+
+.tf-row-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1;
+  min-width: 180px;
+  text-align: start;
+}
+
+.tf-state-on {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--d3-green-600);
+}
+
+.tf-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--d3-gray-200);
+  text-align: start;
+}
+
+.tf-danger-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 40px;
+  padding: 0 16px;
+  border: 1.5px solid var(--d3-red-100);
+  border-radius: 10px;
+  background: var(--d3-red-50);
+  color: var(--d3-red-600);
+  font-family: 'Cairo', sans-serif;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: border-color 0.2s;
+
+  &:hover { border-color: var(--d3-red-600); }
+}
+
+.icon-14 { width: 14px; height: 14px; }
+.icon-16 { width: 16px; height: 16px; }
+.icon-18 { width: 18px; height: 18px; }

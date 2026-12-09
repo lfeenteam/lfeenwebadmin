@@ -1,0 +1,38 @@
+@use '../lfeen-payments-shared' as *;
+
+:host { display: contents; }
+.lp-dialog * { font-family: 'Cairo', sans-serif; }
+.lp-dialog .lp-mono, .lp-dialog .ev-pre { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace !important; }
+
+.ev { width: min(720px, 100%); }
+
+.ev-kv {
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 10px 18px;
+  dt { font-size: 12px; font-weight: 700; color: $sub; }
+  dd { margin: 2px 0 0; font-size: 13.5px; font-weight: 800; color: $ink; overflow-wrap: anywhere; }
+}
+
+.ev-error > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; .lp-mono { overflow-wrap: anywhere; } }
+
+.ev-payload { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.ev-payload-h { display: flex; align-items: center; justify-content: space-between; gap: 8px; b { font-size: 13px; font-weight: 900; } }
+
+.ev-pre {
+  margin: 0;
+  max-height: 320px;
+  overflow: auto;
+  padding: 12px 14px;
+  border: 1px solid $line;
+  border-radius: 12px;
+  background: var(--d3-slate-50);
+  color: $ink;
+  font-size: 12px;
+  line-height: 1.6;
+  white-space: pre;
+  text-align: left;
+  &.is-loading { color: $sub; white-space: normal; }
+  &:focus-visible { outline: 2px solid $ink; outline-offset: 1px; }
+}

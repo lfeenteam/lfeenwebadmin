@@ -17,7 +17,8 @@ import { extractApiErrorMessage } from '../../utils/api-error.util';
 import { resolveBilingualText } from '../../utils/bilingual.util';
 import { DashboardEmptyComponent } from 'src/app/components/dashboard3/dashboard-empty/dashboard-empty.component';
 import { PermissionService } from '../../services/permission.service';
-import { AppPluralPipe } from 'src/app/pipes/app-plural.pipe';
+import { AppPluralPipe, translatePlural } from 'src/app/pipes/app-plural.pipe';
+import { CountUpDirective } from '../../directives/count-up.directive';
 
 interface RoleRow {
   id: string;
@@ -32,7 +33,7 @@ interface RoleRow {
 @Component({
   selector: 'app-roles',
   standalone: true,
-  imports: [CommonModule, MaterialModule, TablerIconsModule, FormsModule, RouterModule, TranslateModule, DashboardEmptyComponent, AppPluralPipe],
+  imports: [CommonModule, MaterialModule, TablerIconsModule, FormsModule, RouterModule, TranslateModule, DashboardEmptyComponent, AppPluralPipe, CountUpDirective],
   templateUrl: './roles.component.html',
   styleUrl: './roles.component.scss'
 })
@@ -52,7 +53,92 @@ export class RolesComponent implements OnInit, OnDestroy {
   allRoles: RoleRow[] = [];
   roles: RoleRow[] = [];
 
+  /** '' = all, NO_DEPT = roles without a department, otherwise a department id. */
   selectedDeptFilter = '';
+  searchQuery = '';
+  readonly NO_DEPT = '__none';
+
+  private readonly deptTones = [
+    { soft: 'var(--d3-blue-50)', text: 'var(--d3-blue-700)', dot: 'var(--d3-blue-500)' },
+    { soft: 'var(--d3-violet-50)', text: 'var(--d3-violet-700)', dot: 'var(--d3-violet-500)' },
+    { soft: 'var(--d3-emerald-50)', text: 'var(--d3-emerald-700)', dot: 'var(--d3-emerald-500)' },
+    { soft: 'var(--d3-orange-50)', text: 'var(--d3-orange-700)', dot: 'var(--d3-orange-500)' },
+    { soft: 'var(--d3-pink-50)', text: 'var(--d3-pink-700)', dot: 'var(--d3-pink-500)' },
+    { soft: 'var(--d3-cyan-50)', text: 'var(--d3-cyan-700)', dot: 'var(--d3-cyan-500)' },
+  ];
+
+  /** Summary over every loaded role (the API returns them all; paging is client-side). */
+  get stats() {
+    const withDept = this.allRoles.filter(r => !!r.departmentId);
+    return {
+      total: this.allRoles.length,
+      managers: this.allRoles.filter(r => r.isManagerRole).length,
+      departments: new Set(withDept.map(r => r.departmentId)).size,
+      noDepartment: this.allRoles.length - withDept.length,
+    };
+  }
+
+  /** Department chips: all, each department that has roles (with its count), then "no department". */
+  get deptChips(): { value: string; label: string; count: number }[] {
+    const counts = new Map<string, { label: string; count: number }>();
+    for (const r of this.allRoles) {
+      if (!r.departmentId) continue;
+      const entry = counts.get(r.departmentId) ?? { label: r.departmentName, count: 0 };
+      entry.count++;
+      counts.set(r.departmentId, entry);
+    }
+    const chips = [{ value: '', label: this.translate.instant('d3.rolesPage.allDepartments'), count: this.allRoles.length }];
+    counts.forEach((v, id) => chips.push({ value: id, label: v.label, count: v.count }));
+    const none = this.stats.noDepartment;
+    if (none > 0) chips.push({ value: this.NO_DEPT, label: this.translate.instant('d3.rolesPage.noDepartment'), count: none });
+    return chips;
+  }
+
+  /** How many departments get their own chip; the rest go in the "more departments" menu. */
+  readonly visibleDeptCount = 4;
+
+  /** Departments with roles, busiest first (ties keep API order). */
+  private get rankedDeptChips(): { value: string; label: string; count: number }[] {
+    return this.deptChips
+      .filter(c => c.value && c.value !== this.NO_DEPT)
+      .map((c, i) => ({ c, i }))
+      .sort((a, b) => b.c.count - a.c.count || a.i - b.i)
+      .map(x => x.c);
+  }
+
+  /** "All", the busiest departments, then "no department" — always one short row. */
+  get visibleChips(): { value: string; label: string; count: number }[] {
+    const all = this.deptChips;
+    const none = all.find(c => c.value === this.NO_DEPT);
+    return [all[0], ...this.rankedDeptChips.slice(0, this.visibleDeptCount), ...(none ? [none] : [])];
+  }
+
+  get overflowChips(): { value: string; label: string; count: number }[] {
+    return this.rankedDeptChips.slice(this.visibleDeptCount);
+  }
+
+  /** The selected department when it lives in the overflow menu (its button shows it). */
+  get selectedOverflowChip(): { value: string; label: string; count: number } | undefined {
+    return this.overflowChips.find(c => c.value === this.selectedDeptFilter);
+  }
+
+  /** Stable colour per department, so the same department always reads the same. */
+  deptTone(departmentId: string | null): { soft: string; text: string; dot: string } {
+    if (!departmentId) return { soft: 'var(--d3-slate-100)', text: 'var(--d3-slate-600)', dot: 'var(--d3-slate-400)' };
+    let hash = 0;
+    for (let i = 0; i < departmentId.length; i++) hash = (hash * 31 + departmentId.charCodeAt(i)) >>> 0;
+    return this.deptTones[hash % this.deptTones.length];
+  }
+
+  selectDept(value: string): void {
+    this.selectedDeptFilter = value;
+    this.applyFilter();
+  }
+
+  onSearch(query: string): void {
+    this.searchQuery = query;
+    this.applyFilter();
+  }
 
   currentPage = 1;
   pageSize = 10;
@@ -136,9 +222,11 @@ export class RolesComponent implements OnInit, OnDestroy {
   }
 
   private recomputeRoles(): void {
-    this.roles = this.selectedDeptFilter
-      ? this.allRoles.filter(r => r.departmentId === this.selectedDeptFilter)
-      : this.allRoles;
+    const dept = this.selectedDeptFilter;
+    const q = this.searchQuery.trim().toLowerCase();
+    this.roles = this.allRoles.filter(r =>
+      (!dept || (dept === this.NO_DEPT ? !r.departmentId : r.departmentId === dept)) &&
+      (!q || r.name.toLowerCase().includes(q) || (r.description ?? '').toLowerCase().includes(q)));
   }
 
   applyFilter(): void {
@@ -155,16 +243,30 @@ export class RolesComponent implements OnInit, OnDestroy {
     this.router.navigate([this.currentLang, 'd3', 'roles', role.id]);
   }
 
-  editRole(role: RoleRow): void {
+  /**
+   * MatDialog restores focus to whatever was focused when it opened. Opened straight from a
+   * mat-menu item, that item is gone by the time the dialog closes, so focus lands on <body>;
+   * put it back on the row's «خيارات الدور» button instead (BUG-3417, same as BUG-3102).
+   */
+  private restoreFocusTo(trigger?: HTMLElement): void {
+    const active = document.activeElement;
+    if (trigger?.isConnected && (!active || active === document.body)) {
+      trigger.focus();
+    }
+  }
+
+  editRole(role: RoleRow, trigger?: HTMLElement): void {
     if (!this.canManage()) return;
     const ref = this.dialog.open(AddRoleDialogComponent, {
       width: '560px',
       maxWidth: '600px',
       maxHeight: '100vh',
       panelClass: 'role-dialog-panel',
+      ariaLabelledBy: 'add-role-dialog-title',
       data: { departmentId: role.departmentId, role: role.raw, deptName: role.departmentName }
     });
     ref.afterClosed().subscribe(result => {
+      this.restoreFocusTo(trigger);
       if (!result) return;
       const index = this.allRoles.findIndex(r => r.id === role.id);
       if (index !== -1) {
@@ -177,27 +279,29 @@ export class RolesComponent implements OnInit, OnDestroy {
     });
   }
 
-  deleteRole(role: RoleRow): void {
+  deleteRole(role: RoleRow, trigger?: HTMLElement): void {
     if (!this.canManage()) return;
     this.departmentService.getEmployeeCountForRole(role.id).subscribe({
-      next: (count) => this.confirmDeleteRole(role, count),
-      error: () => this.confirmDeleteRole(role, 0)
+      next: (count) => this.confirmDeleteRole(role, count, trigger),
+      error: () => this.confirmDeleteRole(role, 0, trigger)
     });
   }
 
-  private confirmDeleteRole(role: RoleRow, employeeCount: number): void {
+  private confirmDeleteRole(role: RoleRow, employeeCount: number, trigger?: HTMLElement): void {
     const dialogRef = this.dialog.open(DeleteConfirmDialogComponent, {
       width: '440px',
       data: {
         title: this.translate.instant('d3.toast.deleteRoleTitle'),
         message: employeeCount > 0
-          ? this.translate.instant('d3.toast.deleteRoleMessageWithEmployees', { count: employeeCount })
+          ? translatePlural(this.translate, 'd3.toast.deleteRoleMessageWithEmployees', employeeCount)
           : this.translate.instant('d3.toast.deleteRoleMessage')
       },
       panelClass: 'custom-confirm-dialog'
     });
 
     dialogRef.afterClosed().subscribe(confirmed => {
+      // Delete already worked only because the count request let the menu close first; don't rely on that.
+      this.restoreFocusTo(trigger);
       if (!confirmed) return;
       this.deletingId = role.id;
       this.departmentService.deleteRole(role.id).subscribe({

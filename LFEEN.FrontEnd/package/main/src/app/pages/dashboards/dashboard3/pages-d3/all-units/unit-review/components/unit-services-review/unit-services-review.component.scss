@@ -8,7 +8,7 @@
   flex-direction: column;
   gap: 28px;
   padding: 16px 20px;
-  color: #111110;
+  color: var(--d3-ink-900);
 }
 
 .loading-wrap {
@@ -20,7 +20,7 @@
   .spin-icon {
     width: 32px;
     height: 32px;
-    color: #6B6B67;
+    color: var(--d3-ink-600);
     animation: spin 1s linear infinite;
   }
 }
@@ -37,14 +37,14 @@
     margin: 0 0 10px;
     font-size: 24px;
     font-weight: 700;
-    color: #111110;
+    color: var(--d3-ink-900);
   }
 
   p {
     margin: 0;
     font-size: 16px;
     font-weight: 400;
-    color: #6B6B67;
+    color: var(--d3-ink-600);
   }
 }
 
@@ -55,16 +55,16 @@
 }
 
 .service-panel {
-  background: #FFFFFF;
-  border: 1px solid #E8E8E4;
+  background: var(--d3-ink-0);
+  border: 1px solid var(--d3-ink-200);
   border-radius: 10px;
   overflow: hidden;
 }
 
 .panel-head {
   min-height: 54px;
-  background: #FAFAFA;
-  border-bottom: 1px solid #E8E8E4;
+  background: var(--d3-zinc-50);
+  border-bottom: 1px solid var(--d3-ink-200);
   padding: 12px 18px;
   display: flex;
   align-items: center;
@@ -76,7 +76,7 @@
     margin: 0;
     font-size: 16px;
     font-weight: 700;
-    color: #111110;
+    color: var(--d3-ink-900);
   }
 }
 
@@ -84,12 +84,12 @@
   width: 38px;
   height: 38px;
   border-radius: 12px;
-  background: #FFFFFF;
-  border: 1px solid #E8E8E4;
+  background: var(--d3-ink-0);
+  border: 1px solid var(--d3-ink-200);
   display: flex;
   align-items: center;
   justify-content: center;
-  color: #111110;
+  color: var(--d3-ink-900);
   flex-shrink: 0;
 
   i-tabler {
@@ -107,9 +107,9 @@
 
 .service-row {
   min-height: 58px;
-  border: 1px solid #EFEFEC;
+  border: 1px solid var(--d3-ink-100);
   border-radius: 8px;
-  background: #FFFFFF;
+  background: var(--d3-ink-0);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -139,7 +139,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  color: #111110;
+  color: var(--d3-ink-900);
   flex-shrink: 0;
 
   i-tabler {
@@ -159,7 +159,7 @@
     margin: 0;
     font-size: 13px;
     font-weight: 900;
-    color: #111110;
+    color: var(--d3-ink-900);
     order: 1;
   }
 }
@@ -175,7 +175,7 @@
 .tag-price {
   font-size: 14px;
   font-weight: 900;
-  color: #111110;
+  color: var(--d3-ink-900);
   display: inline-flex;
   align-items: center;
   gap: 3px;
@@ -197,19 +197,19 @@
   min-height: 18px;
   border-radius: 5px;
   padding: 0 7px;
-  background: #F7F7F5;
-  color: #6B6B67;
+  background: var(--d3-ink-50);
+  color: var(--d3-ink-600);
   font-size: 9px;
   font-weight: 800;
 
   &--free {
-    background: #DCFCE7;
-    color: #159447;
+    background: var(--d3-green-100);
+    color: var(--d3-emerald-600);
   }
 
   &--paid {
-    background: #111110;
-    color: #FFFFFF;
+    background: var(--d3-ink-900);
+    color: var(--d3-ink-0);
   }
 }
 

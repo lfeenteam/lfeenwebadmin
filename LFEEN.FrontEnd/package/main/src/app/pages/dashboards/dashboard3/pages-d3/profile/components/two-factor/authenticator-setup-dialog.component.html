@@ -1,0 +1,95 @@
+<div class="tf-dialog" [dir]="currentDir">
+  <div class="tf-header">
+    <div class="tf-header-info">
+      <div class="tf-header-icon">
+        <i-tabler name="device-mobile" class="icon-20"></i-tabler>
+      </div>
+      <div>
+        <h2 id="tf-dialog-title" class="tf-title">{{ 'd3.profile.twoFactor.authDialog.title' | translate }}</h2>
+        <p class="tf-subtitle">{{ 'd3.profile.twoFactor.authDialog.subtitle' | translate }}</p>
+      </div>
+    </div>
+    <button class="tf-close-btn" type="button" [disabled]="saving()" (click)="dialogRef.close()"
+      [attr.aria-label]="'d3.profile.twoFactor.close' | translate">
+      <i-tabler name="x" class="icon-18"></i-tabler>
+    </button>
+  </div>
+
+  <mat-dialog-content class="tf-content">
+    @if (loading()) {
+      <div class="tf-loading"><mat-spinner diameter="28"></mat-spinner></div>
+    } @else if (loadError()) {
+      <div class="tf-alert tf-alert--danger" role="alert">
+        <i-tabler name="alert-circle" class="icon-18"></i-tabler>
+        <span>{{ loadError() }}</span>
+      </div>
+      <button type="button" class="tf-icon-btn" (click)="loadSetup()">
+        <i-tabler name="refresh" class="icon-16"></i-tabler>
+        {{ 'd3.profile.retry' | translate }}
+      </button>
+    } @else {
+      <div class="tf-step">
+        <span class="tf-step-num">1</span>
+        <div class="tf-step-body">
+          <p class="tf-step-title">{{ 'd3.profile.twoFactor.authDialog.step1Title' | translate }}</p>
+          <p class="tf-step-text">{{ 'd3.profile.twoFactor.authDialog.step1Text' | translate }}</p>
+        </div>
+      </div>
+
+      <div class="tf-step">
+        <span class="tf-step-num">2</span>
+        <div class="tf-step-body">
+          <p class="tf-step-title">{{ 'd3.profile.twoFactor.authDialog.step2Title' | translate }}</p>
+          <p class="tf-step-text">{{ 'd3.profile.twoFactor.authDialog.step2Text' | translate }}</p>
+          <div class="tf-qr">
+            @if (qrDataUrl(); as qr) {
+              <div class="tf-qr-box">
+                <img [src]="qr" [alt]="'d3.profile.twoFactor.authDialog.qrAlt' | translate" />
+              </div>
+            }
+            <span class="tf-hint">{{ 'd3.profile.twoFactor.authDialog.manualKey' | translate }}</span>
+            <div class="tf-key">
+              <code>{{ groupedKey }}</code>
+              <button type="button" class="tf-icon-btn" (click)="copyKey()">
+                <i-tabler [name]="keyCopied() ? 'check' : 'copy'" class="icon-14"></i-tabler>
+                {{ (keyCopied() ? 'd3.profile.twoFactor.copied' : 'd3.profile.twoFactor.copy') | translate }}
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="tf-step">
+        <span class="tf-step-num">3</span>
+        <div class="tf-step-body">
+          <p class="tf-step-title">{{ 'd3.profile.twoFactor.authDialog.step3Title' | translate }}</p>
+          <div class="tf-field">
+            <input
+              class="tf-input tf-input--code"
+              [class.has-error]="!!error()"
+              type="text"
+              inputmode="numeric"
+              autocomplete="one-time-code"
+              placeholder="000000"
+              [formControl]="code"
+              (keydown.enter)="enable()"
+              [attr.aria-label]="'d3.profile.twoFactor.codeLabel' | translate"
+              [attr.aria-invalid]="!!error()" />
+            @if (error()) {
+              <span class="tf-error" role="alert">{{ error() }}</span>
+            }
+          </div>
+        </div>
+      </div>
+    }
+  </mat-dialog-content>
+
+  <mat-dialog-actions class="tf-actions">
+    <button class="tf-primary-btn" type="button" [disabled]="loading() || !!loadError() || !codeValid || saving()" (click)="enable()">
+      {{ (saving() ? 'd3.profile.twoFactor.enabling' : 'd3.profile.twoFactor.authDialog.submit') | translate }}
+    </button>
+    <button class="tf-cancel-btn" type="button" [disabled]="saving()" (click)="dialogRef.close()">
+      {{ 'd3.profile.twoFactor.cancel' | translate }}
+    </button>
+  </mat-dialog-actions>
+</div>

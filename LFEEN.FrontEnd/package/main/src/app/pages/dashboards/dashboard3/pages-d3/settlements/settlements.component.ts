@@ -1,4 +1,4 @@
-import { Component, DestroyRef, OnInit, computed, inject } from '@angular/core';
+import { Component, DestroyRef, ElementRef, HostListener, OnInit, QueryList, ViewChildren, afterNextRender, computed, inject, NgZone } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -10,28 +10,33 @@ import { ToastrService } from 'ngx-toastr';
 import { ActivatedRoute, ParamMap, Router } from '@angular/router';
 import { Subscription, catchError, forkJoin, map, of } from 'rxjs';
 import { PAGE_FLAGS } from 'src/app/config/page-flags';
-import { format, isToday, isYesterday } from 'date-fns';
+import { format } from 'date-fns';
 import { ar, enUS } from 'date-fns/locale';
 import { DashboardEmptyComponent } from 'src/app/components/dashboard3/dashboard-empty/dashboard-empty.component';
 import { DashboardLoadingComponent } from 'src/app/components/dashboard3/dashboard-loading/dashboard-loading.component';
 import { getVisiblePages, formatLocalizedNumber } from 'src/app/utils/pagination.util';
-import { parseApiUtc } from 'src/app/utils/date-format.util';
+import { parseApiUtc, riyadhCalendarDaysBetween } from 'src/app/utils/date-format.util';
 import { LoginService } from '../../services/login/login.service';
-import { SettlementDetailDialogComponent, SettlementDetailDialogData, SettlementDialogResult } from './components/settlement-detail-dialog/settlement-detail-dialog.component';
+import { SettlementDetailDialogChargeback, SettlementDetailDialogComponent, SettlementDetailDialogData, SettlementDialogResult, SettlementRemainderInfo } from './components/settlement-detail-dialog/settlement-detail-dialog.component';
 import { RecalculationDialogComponent, RecalculationDialogData, RecalculationDialogResult } from './components/recalculation-dialog/recalculation-dialog.component';
 import {
   ACTIONABLE_STATUSES, CURRENT_TAB_STATUSES, OPTIONAL_LIST_STATUSES, PREVIOUS_TAB_STATUSES, RECALCULABLE_STATUSES,
   RecalculationPreviewItem, RecalculationState,
-  Settlement, SettlementDetail, SettlementSummary, recalculationStateOf,
+  Settlement, SettlementChargeback, SettlementDetail, SettlementSummary, recalculationStateOf,
 } from './interfaces/settlement.model';
 import { resolveSettlementError } from './interfaces/settlement-error.util';
 import { SettlementsService } from './services/settlements.service';
 import { MerchantDebtsComponent } from './merchant-debts/merchant-debts.component';
+import { PaymentChargebacksComponent } from './payment-chargebacks/payment-chargebacks.component';
+import { PaymentChargebacksService } from './services/payment-chargebacks.service';
 import { appLocale } from 'src/app/utils/locale-format.util';
-import { AppPluralPipe } from 'src/app/pipes/app-plural.pipe';
+import { AppPluralPipe, translatePlural } from 'src/app/pipes/app-plural.pipe';
 
 /** Kept in the URL as `?tab=` (absent = current) so a link can open the debts tab directly. */
-type SettlementTab = 'current' | 'previous' | 'debts';
+type SettlementTab = 'current' | 'previous' | 'debts' | 'chargebacks';
+type SettlementSort = 'newest' | 'oldest' | 'amountDesc' | 'amountAsc';
+/** BUG-3222: quick filter chips above the current tab's table. */
+type QuickFilter = 'all' | 'late' | 'pending';
 type StatusClass = 'status-pending' | 'status-approved' | 'status-rejected' | '';
 
 interface SettlementRow {
@@ -51,11 +56,19 @@ interface SettlementRow {
   statusKey: string | null;
   statusClass: StatusClass;
   searchText: string;
+  /** Previous tab: what was actually transferred, and the bank transfer reference (TRX). */
+  transferredAmount: number | null;
+  transferRef: string;
   /** undefined = not fetched yet, null = fetched but the backend has no reason on file. */
   rejectionReason?: string | null;
+  /** TAS-2552: held by a platform suspension / ban on the merchant (status unchanged). */
+  accountId: string;
+  payoutsHeld: boolean;
 }
 
 const PAGE_SIZE = 8;
+/** A pending request older than this many days is flagged as late. */
+const LATE_AFTER_DAYS = 3;
 const EMPTY = '-';
 
 // Backend status → the existing status pill styles + translation keys.
@@ -73,9 +86,9 @@ const STATUS_META: Record<string, { key: string; cls: StatusClass }> = {
 @Component({
   selector: 'app-settlements',
   standalone: true,
-  imports: [CommonModule, FormsModule, MaterialModule, TablerIconsModule, TranslateModule, DashboardEmptyComponent, DashboardLoadingComponent, MerchantDebtsComponent, AppPluralPipe],
+  imports: [CommonModule, FormsModule, MaterialModule, TablerIconsModule, TranslateModule, DashboardEmptyComponent, DashboardLoadingComponent, MerchantDebtsComponent, PaymentChargebacksComponent, AppPluralPipe],
   templateUrl: './settlements.component.html',
-  styleUrl: './settlements.component.scss'
+  styleUrls: ['./settlements.component.scss', './settlements-layout.scss']
 })
 export class SettlementsComponent implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
@@ -83,6 +96,7 @@ export class SettlementsComponent implements OnInit {
   private dialog = inject(MatDialog);
   private toastr = inject(ToastrService);
   private service = inject(SettlementsService);
+  private chargebacksService = inject(PaymentChargebacksService);
   private login = inject(LoginService);
   private router = inject(Router);
   private route = inject(ActivatedRoute);
@@ -90,6 +104,10 @@ export class SettlementsComponent implements OnInit {
   readonly canExecute = computed(() => this.hasPermission('settlements.execute'));
 
   readonly debtsEnabled = PAGE_FLAGS['settlement-debts'];
+  /** BUG-1485: "Bank chargebacks" tab (its own list, like debts). */
+  readonly chargebacksEnabled = PAGE_FLAGS['payment-chargebacks'];
+  /** Open chargebacks, shown next to the tab label; null until known. */
+  chargebacksOpenCount: number | null = null;
   /** Merchants with a settlement debt, shown next to the tab label; null until known. */
   debtsCount: number | null = null;
   private debtsCountRequest?: Subscription;
@@ -104,7 +122,8 @@ export class SettlementsComponent implements OnInit {
   currentLang = this.translate.currentLang || 'ar';
   activeTab: SettlementTab = 'current';
   searchQuery = '';
-  newestFirst = true;
+  sortBy: SettlementSort = 'newest';
+  quickFilter: QuickFilter = 'all';
   currentPage = 1;
 
   loading = false;
@@ -120,10 +139,21 @@ export class SettlementsComponent implements OnInit {
   private readonly rejectionReasons = new Map<string, string | null>();
   private readonly rejectionRequests = new Set<string>();
 
-  readonly sortOptions: { value: boolean; labelKey: string }[] = [
-    { value: true, labelKey: 'd3.settlements.filters.newest' },
-    { value: false, labelKey: 'd3.settlements.filters.oldest' },
+  readonly sortOptions: { value: SettlementSort; labelKey: string }[] = [
+    { value: 'newest', labelKey: 'd3.settlements.filters.newest' },
+    { value: 'oldest', labelKey: 'd3.settlements.filters.oldest' },
+    { value: 'amountDesc', labelKey: 'd3.settlements.filters.amountDesc' },
+    { value: 'amountAsc', labelKey: 'd3.settlements.filters.amountAsc' },
   ];
+
+  readonly quickFilters: { value: QuickFilter; labelKey: string }[] = [
+    { value: 'all', labelKey: 'd3.settlements.filters.all' },
+    { value: 'late', labelKey: 'd3.settlements.filters.late' },
+    { value: 'pending', labelKey: 'd3.settlements.status.pending' },
+  ];
+
+  /** Chip counts, over every loaded row of the tab (before search). */
+  quickCounts: Record<QuickFilter, number> = { all: 0, late: 0, pending: 0 };
 
   readonly emptyValue = EMPTY;
 
@@ -133,15 +163,145 @@ export class SettlementsComponent implements OnInit {
   constructor() {
     this.translate.onLangChange
       .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe(event => { this.currentLang = event.lang; });
+      .subscribe(event => { this.currentLang = event.lang; setTimeout(() => { this.moveThumb(); this.revealActiveTab(false); }); });
+    afterNextRender(() => {
+      this.observeTabs();
+      this.moveThumb();
+      this.tabBtns?.changes.subscribe(() => this.observeTabs());
+    });
+    inject(DestroyRef).onDestroy(() => this.tabsObserver?.disconnect());
+  }
+
+  // ── Layout helpers (display only) ──
+
+  /** Sliding thumb under the active tab, measured so it fits any label width / RTL. */
+  @ViewChildren('tabBtn') private tabBtns!: QueryList<ElementRef<HTMLButtonElement>>;
+  thumb: { width: number; height: number; x: number; y: number } | null = null;
+  /** False for the first placement, so the thumb appears in place instead of sliding in. */
+  thumbReady = false;
+
+  private readonly thumbZone = inject(NgZone);
+
+  private tabsObserver?: ResizeObserver;
+
+
+  /** Watches every tab's size so the thumb always matches the active tab. */
+
+  private observeTabs() {
+
+    this.tabsObserver?.disconnect();
+
+    if (typeof ResizeObserver === 'undefined') return;
+
+    this.tabsObserver = new ResizeObserver(() => this.thumbZone.run(() => this.moveThumb()));
+
+    this.tabBtns?.forEach((b) => this.tabsObserver!.observe(b.nativeElement));
+
+
+    // The bar too: a tab can move (another one grew) without its own size changing.
+
+
+    const bar = this.tabBtns?.first?.nativeElement.parentElement;
+
+
+    if (bar) this.tabsObserver.observe(bar);
+
+  }
+
+
+  @HostListener('window:resize')
+  moveThumb(): void {
+    const btn = this.tabBtns?.find(b => b.nativeElement.dataset['tab'] === this.activeTab)?.nativeElement;
+    if (!btn) return;
+    const first = !this.thumb;
+    this.thumb = { width: btn.offsetWidth, height: btn.offsetHeight, x: btn.offsetLeft, y: btn.offsetTop };
+    if (first) {
+      // Tab widths change once the web font is in: measure again (still without sliding).
+      document.fonts?.ready.then(() => { this.moveThumb(); this.revealActiveTab(false); });
+    }
+  }
+
+  /**
+   * On a narrow screen the tabs scroll sideways, so bring the active one into view
+   * (e.g. a link straight to ?tab=debts). Kept out of moveThumb(), which also runs on every resize.
+   */
+  private revealActiveTab(smooth: boolean): void {
+    const btn = this.tabBtns?.find(b => b.nativeElement.dataset['tab'] === this.activeTab)?.nativeElement;
+    // block: 'nearest' keeps the page itself from scrolling; RTL is handled by the browser.
+    btn?.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: smooth ? 'smooth' : 'auto' });
+  }
+
+  pillTone(row: SettlementRow): string {
+    switch (row.status) {
+      case 'Completed': return 'is-green';
+      case 'PartiallyCompleted': return 'is-amber';
+      case 'Failed': return 'is-red';
+      case 'OnHold': return '';
+      default: return 'is-amber';
+    }
+  }
+
+  /** Calendar days (Riyadh time) since the request, matching the Today / Yesterday date label. */
+  private ageDays(date: Date | null): number {
+    return date ? Math.max(0, riyadhCalendarDaysBetween(date)) : 0;
+  }
+
+  isLate(row: SettlementRow): boolean {
+    return this.ageDays(row.requestDate) > LATE_AFTER_DAYS;
+  }
+
+  /** "Today" / "1 day ago" / "5 days ago" for a pending request. */
+  ageLabel(row: SettlementRow): string {
+    const days = this.ageDays(row.requestDate);
+    if (days < 1) return this.translate.instant('d3.settlements.dateLabels.today');
+    return translatePlural(this.translate, 'd3.settlements.layout.daysAgo', days);
+  }
+
+  /** "5 hours" / "1.5 hours", one decimal at most. */
+  hoursLabel(hours: number): string {
+    return translatePlural(this.translate, 'd3.settlements.stats.hours', Math.round(hours * 10) / 10);
+  }
+
+  get oldestIsLate(): boolean {
+    const h = this.summary?.oldestOutstandingPayoutAgeHours;
+    return h != null && h / 24 > LATE_AFTER_DAYS;
+  }
+
+  /** Oldest pending request in days (hours under a day). */
+  get oldestAgeLabel(): string {
+    const h = this.summary?.oldestOutstandingPayoutAgeHours;
+    if (h == null) return EMPTY;
+    if (h < 24) return this.hoursLabel(h);
+    return translatePlural(this.translate, 'd3.settlements.layout.days', Math.floor(h / 24));
   }
 
   ngOnInit(): void {
     // The debts tab loads its own list and reports the count, so fetch it here only otherwise.
     if (this.tabFrom(this.route.snapshot.queryParamMap) !== 'debts') this.refreshDebtsCount();
+    if (this.chargebacksEnabled && this.tabFrom(this.route.snapshot.queryParamMap) !== 'chargebacks') {
+      // The tab's badge only — a failure just hides it.
+      this.chargebacksService.list({ pageNumber: 1, pageSize: 1 })
+        .pipe(takeUntilDestroyed(this.destroyRef))
+        .subscribe({ next: page => { this.chargebacksOpenCount = page?.openCount ?? null; }, error: () => { this.chargebacksOpenCount = null; } });
+    }
     this.route.queryParamMap
       .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe(params => this.applyTab(this.tabFrom(params)));
+      .subscribe(params => {
+        this.applyTab(this.tabFrom(params));
+        this.openFromUrl(params);
+      });
+  }
+
+  /**
+   * ?settlementId=<id> (the header search, TAS-2999) opens that payout's details over the
+   * list, whatever tab it's on. The param is dropped once read, so a reload doesn't reopen it.
+   */
+  private openFromUrl(params: ParamMap): void {
+    const id = params.get('settlementId')?.trim();
+    if (!id) return;
+    this.router.navigate([], { relativeTo: this.route, queryParams: { settlementId: null }, queryParamsHandling: 'merge', replaceUrl: true });
+    if (this.viewingId) return;
+    this.reopen(id);
   }
 
   get currentDir(): 'rtl' | 'ltr' {
@@ -155,7 +315,7 @@ export class SettlementsComponent implements OnInit {
   }
 
   get selectedSortLabelKey(): string {
-    return this.sortOptions.find(o => o.value === this.newestFirst)?.labelKey ?? 'd3.settlements.filters.newest';
+    return this.sortOptions.find(o => o.value === this.sortBy)?.labelKey ?? 'd3.settlements.filters.newest';
   }
 
   fmt(value: number): string {
@@ -169,13 +329,9 @@ export class SettlementsComponent implements OnInit {
     });
   }
 
-  fmtHours(value: number): string {
-    return value.toLocaleString(appLocale(this.currentLang), { maximumFractionDigits: 1 });
-  }
-
   load(): void {
-    // The debts tab has its own list (MerchantDebtsComponent).
-    if (this.activeTab === 'debts') return;
+    // The debts and chargebacks tabs have their own lists.
+    if (this.activeTab === 'debts' || this.activeTab === 'chargebacks') return;
     this.listRequest?.unsubscribe();
     this.loading = true;
     this.loadError = false;
@@ -214,8 +370,8 @@ export class SettlementsComponent implements OnInit {
     if (tab === this.activeTab) return;
     this.router.navigate([], {
       relativeTo: this.route,
-      // A merchant filter belongs to the debts tab only.
-      queryParams: { tab: tab === 'current' ? null : tab, accountId: null },
+      // A merchant filter belongs to the debts / chargebacks tab it was set on only.
+      queryParams: { tab: tab === 'current' ? null : tab, accountId: null, chargebackId: null, cbStatus: null },
       queryParamsHandling: 'merge',
     });
   }
@@ -224,20 +380,31 @@ export class SettlementsComponent implements OnInit {
     this.debtsCount = count;
   }
 
+  onChargebacksOpenCount(count: number): void {
+    this.chargebacksOpenCount = count;
+  }
+
   private tabFrom(params: ParamMap): SettlementTab {
     const tab = params.get('tab');
     if (tab === 'previous') return 'previous';
     if (tab === 'debts' && this.debtsEnabled) return 'debts';
+    if (tab === 'chargebacks' && this.chargebacksEnabled) return 'chargebacks';
     return 'current';
   }
 
   private applyTab(tab: SettlementTab): void {
+    // The thumb slides only when the user changes tab.
+    this.thumbReady = true;
     // Only ?accountId= changed (debts filter) — the tab itself is already showing.
     if (this.tabResolved && tab === this.activeTab) return;
+    // The first tab appears in place; later changes come from the user, so they scroll smoothly.
+    const smooth = this.tabResolved;
     this.tabResolved = true;
     this.activeTab = tab;
+    setTimeout(() => { this.moveThumb(); this.revealActiveTab(smooth); });
     this.currentPage = 1;
-    if (tab === 'debts') {
+    this.quickFilter = 'all';
+    if (tab === 'debts' || tab === 'chargebacks') {
       this.listRequest?.unsubscribe();
       this.loading = false;
       return;
@@ -255,7 +422,7 @@ export class SettlementsComponent implements OnInit {
     const unchecked: string[] = [];
     for (const p of preview) {
       const id = p.payoutId ?? p.id ?? '';
-      const known = p.hasChanges != null || p.blockers != null;
+      const known = p.hasChanges != null || p.blockers != null || p.blockerDetails != null;
       this.setRecalcState(id, p.payoutReference, known ? recalculationStateOf(p) : 'needed');
       if (!known && id) unchecked.push(id);
     }
@@ -310,10 +477,60 @@ export class SettlementsComponent implements OnInit {
     this.applyFilters();
   }
 
-  onSortChange(value: boolean): void {
-    this.newestFirst = value;
+  onSortChange(value: SettlementSort): void {
+    this.sortBy = value;
     this.currentPage = 1;
     this.applyFilters();
+  }
+
+  onQuickFilterChange(value: QuickFilter): void {
+    if (value === this.quickFilter) return;
+    this.quickFilter = value;
+    this.currentPage = 1;
+    this.applyFilters();
+  }
+
+  private matchesQuickFilter(row: SettlementRow, filter: QuickFilter): boolean {
+    if (filter === 'late') return this.isLate(row);
+    if (filter === 'pending') return row.status === 'Pending';
+    return true;
+  }
+
+  /** The "oldest pending request" card can open its request (current tab only, once there is one). */
+  get canOpenOldest(): boolean {
+    return this.activeTab === 'current' && !this.loading && this.summary?.oldestOutstandingPayoutAgeHours != null
+      && this.allSettlements.some(r => r.requestDate);
+  }
+
+  /**
+   * BUG-3222: the summary carries the oldest request's age only, not its id, so the oldest row is
+   * picked from the loaded list (every page of the tab is loaded) and its details are opened.
+   */
+  openOldest(trigger?: HTMLElement): void {
+    if (!this.canOpenOldest || this.viewingId) return;
+    const oldest = this.allSettlements
+      .filter(r => r.requestDate)
+      .reduce((a, b) => (b.requestDate!.getTime() < a.requestDate!.getTime() ? b : a));
+    this.onView(oldest, trigger);
+  }
+
+  /** TAS-2552: only payouts held by a platform action on their merchant. */
+  onlyHeld = false;
+
+  get hasHeldPayouts(): boolean {
+    return this.allSettlements.some(r => r.payoutsHeld);
+  }
+
+  onOnlyHeldChange(value: boolean): void {
+    this.onlyHeld = value;
+    this.currentPage = 1;
+    this.applyFilters();
+  }
+
+  openHeldMerchant(row: SettlementRow, event: Event): void {
+    event.stopPropagation();
+    const lang = this.translate.currentLang || 'ar';
+    this.router.navigate([lang, 'd3', 'account-management', 'review', row.accountId], { queryParams: { tab: 'sanctions' } });
   }
 
   get totalCount(): number {
@@ -345,23 +562,25 @@ export class SettlementsComponent implements OnInit {
       return `${format(date, 'd MMMM yyyy', { locale })} | ${time}`;
     }
 
-    if (isToday(date)) {
+    // Same Riyadh calendar-day count as ageLabel, so the two lines never disagree.
+    const days = riyadhCalendarDaysBetween(date);
+    if (days <= 0) {
       return `${this.translate.instant('d3.settlements.dateLabels.today')} ${time}`;
     }
-    if (isYesterday(date)) {
+    if (days === 1) {
       return `${this.translate.instant('d3.settlements.dateLabels.yesterday')} ${time}`;
     }
     return `${format(date, 'd MMMM', { locale })} ${time}`;
   }
 
-  onView(row: SettlementRow): void {
+  onView(row: SettlementRow, trigger?: HTMLElement): void {
     if (this.viewingId) return;
     this.viewingId = row.id;
 
     this.service.get(row.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: detail => {
         this.viewingId = null;
-        this.openDetailDialog(detail);
+        this.openDetailDialog(detail, trigger);
       },
       error: err => {
         this.viewingId = null;
@@ -370,7 +589,7 @@ export class SettlementsComponent implements OnInit {
     });
   }
 
-  private openDetailDialog(detail: SettlementDetail): void {
+  private openDetailDialog(detail: SettlementDetail, trigger?: HTMLElement): void {
     const iban = detail.bank?.iban?.trim() || '';
     const meta = STATUS_META[detail.status];
     const isExecuted = detail.status === 'Completed' || detail.status === 'PartiallyCompleted';
@@ -378,20 +597,26 @@ export class SettlementsComponent implements OnInit {
     // A full transfer is recorded with transferredAmount = null — the whole net amount went out.
     const transferred = detail.transferredAmount ?? detail.netAmount;
     const remaining = Math.max(0, Math.round((detail.netAmount - transferred) * 100) / 100);
-    const originRef = detail.originatingPayoutId
-      ? this.allSettlements.find(r => r.id === detail.originatingPayoutId)?.payoutReference || ''
-      : '';
+    // BUG-1489: the API names the original payout itself; the loaded list is only a fallback for an
+    // older API (and usually misses it — the original sits on the "previous" tab).
+    const isRemainder = detail.isRemainder ?? !!detail.originatingPayoutId;
+    const originalId = detail.originalPayoutId?.trim() || detail.originatingPayoutId?.trim() || null;
+    const originRef = detail.originatingPayoutReference?.trim()
+      || (originalId ? this.allSettlements.find(r => r.id === originalId)?.payoutReference || '' : '');
     const dialogRef = this.dialog.open(SettlementDetailDialogComponent, {
       width: '900px',
       maxWidth: '92vw',
       maxHeight: '92vh',
       panelClass: 'settlement-detail-panel',
+      ariaLabelledBy: 'settlement-detail-title',
       data: {
         id: detail.id,
         accountId: detail.accountId,
         netAmount: detail.netAmount,
         needsRecalculation: this.recalcStateOf(detail.id, detail.payoutReference) !== null,
         canExecute: this.canExecute() && ACTIONABLE_STATUSES.includes(detail.status),
+        accountPayoutsOnHold: !!detail.accountPayoutsOnHold
+          || !!this.allSettlements.find(r => r.id === detail.id)?.payoutsHeld,
         // A Failed / OnHold payout can't be executed here, but can (and may need to) be recalculated.
         canRecalculate: this.canExecute() && RECALCULABLE_STATUSES.includes(detail.status),
         accountName: detail.merchantName?.trim() || EMPTY,
@@ -433,30 +658,92 @@ export class SettlementsComponent implements OnInit {
         processedBy: detail.lastActionByAdminName?.trim() || EMPTY,
         receiptUrl: detail.receiptUrl?.trim() || null,
         rejectionReason: detail.status === 'Failed' ? (detail.notes?.trim() || null) : null,
-        isRemainder: !!detail.originatingPayoutId,
+        isRemainder,
         originatingReference: originRef,
+        remainder: isRemainder ? this.toRemainderInfo(detail, originalId) : null,
+        chargebacks: (detail.chargebacks ?? []).map(c => this.toChargebackLine(c)),
       } as SettlementDetailDialogData
     });
 
     // Any result means the payout changed on the server (or turned out stale) —
     // reload so statuses and the leftover Pending payout of a partial transfer show up.
     dialogRef.afterClosed().subscribe((result?: SettlementDialogResult) => {
+      // MatDialog restores focus to whatever was focused when it opened; if that was <body>
+      // (opened by a row click, or reopened after a recalculation) put it back on the row's eye button.
+      if (trigger?.isConnected && (!document.activeElement || document.activeElement === document.body)) {
+        trigger.focus();
+      }
       if (!result) return;
+      // A remainder's link to its original payout: open that one; reload only if the list went stale.
+      if (result.decision === 'openOriginal') {
+        if (result.refresh) { this.load(); this.refreshDebtsCount(); }
+        this.openById(result.id, trigger);
+        return;
+      }
       this.load();
       this.refreshDebtsCount();
       // Recalculated from inside the dialog: reopen it on the new totals so execute can go ahead.
-      if (result.decision === 'recalculated') this.reopen(detail.id);
+      if (result.decision === 'recalculated') this.reopen(detail.id, trigger);
     });
   }
 
-  private reopen(id: string): void {
+  /**
+   * BUG-1489: how a remainder payout came about. Null when the API didn't send the figures (older
+   * build) — the dialog then falls back to the one-line notice.
+   */
+  private toRemainderInfo(detail: SettlementDetail, originalId: string | null): SettlementRemainderInfo | null {
+    if (detail.originalNetAmount == null && detail.previouslyTransferredAmount == null) return null;
+    const num = (v: number | null | undefined): string => (typeof v === 'number' ? this.fmtAmount(v) : EMPTY);
+    return {
+      originalPayoutId: originalId,
+      originalNetFormatted: num(detail.originalNetAmount),
+      previouslyTransferredFormatted: num(detail.previouslyTransferredAmount),
+      // This payout's own amount is the remainder; netAmount covers a missing remainderAmount.
+      remainderFormatted: num(detail.remainderAmount ?? detail.netAmount),
+      partialReason: detail.originatingPartialReason?.trim() || EMPTY,
+    };
+  }
+
+  /** Opens a payout's details by id — e.g. a remainder's original, which may be on another tab. */
+  private openById(id: string, trigger?: HTMLElement): void {
+    if (this.viewingId) return;
+    this.viewingId = id;
+    this.service.get(id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: detail => {
+        this.viewingId = null;
+        this.openDetailDialog(detail, trigger);
+      },
+      error: err => {
+        this.viewingId = null;
+        this.toastr.error(resolveSettlementError(err, this.translate));
+      },
+    });
+  }
+
+  /** BUG-1485: a payout's chargeback, as the detail dialog lists it. */
+  private toChargebackLine(c: SettlementChargeback): SettlementDetailDialogChargeback {
+    const kind = c.kind === 'Deduction' ? 'deduction' : c.kind === 'Return' ? 'return' : 'paymentLine';
+    const amount = typeof c.amount === 'number' ? c.amount : 0;
+    const status = (c.status ?? '').trim();
+    return {
+      chargebackId: c.chargebackId?.trim() || null,
+      kind,
+      bookingNumber: c.bookingNumber?.trim() || EMPTY,
+      reference: c.reference?.trim() || EMPTY,
+      amount: (amount > 0 ? '+' : '') + this.fmtAmount(amount),
+      statusKey: ['Open', 'Won', 'Lost'].includes(status) ? `d3.chargebacks.status.${status}` : null,
+      status: status || EMPTY,
+    };
+  }
+
+  private reopen(id: string, trigger?: HTMLElement): void {
     this.viewingId = id;
     this.service.get(id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: detail => {
         this.viewingId = null;
         this.recalcStates.delete(detail.id);
         this.recalcStates.delete(detail.payoutReference);
-        this.openDetailDialog(detail);
+        this.openDetailDialog(detail, trigger);
       },
       error: err => {
         this.viewingId = null;
@@ -511,7 +798,12 @@ export class SettlementsComponent implements OnInit {
       statusKey: meta ? `d3.settlements.status.${meta.key}` : null,
       statusClass: meta?.cls ?? '',
       searchText: `${name} ${s.payoutReference ?? ''} ${s.bankTransferReference ?? ''}`.toLowerCase(),
+      transferredAmount: typeof s.transferredAmount === 'number' ? s.transferredAmount
+        : s.status === 'Completed' && typeof s.netAmount === 'number' ? s.netAmount : null,
+      transferRef: s.bankTransferReference?.trim() || '',
       rejectionReason: cached,
+      accountId: s.accountId,
+      payoutsHeld: !!s.accountPayoutsOnHold,
     };
   }
 
@@ -523,9 +815,28 @@ export class SettlementsComponent implements OnInit {
 
   private applyFilters(): void {
     const q = this.searchQuery.trim().toLowerCase();
-    const list = q ? this.allSettlements.filter(r => r.searchText.includes(q)) : [...this.allSettlements];
+    let list = q ? this.allSettlements.filter(r => r.searchText.includes(q)) : [...this.allSettlements];
+    // Every page of the tab is already loaded, so this is the same as ?payoutsOnHold=true on the server.
+    if (this.onlyHeld) list = list.filter(r => r.payoutsHeld);
+    // The chips belong to the current tab only.
+    const quick: QuickFilter = this.activeTab === 'current' ? this.quickFilter : 'all';
+    this.quickCounts = {
+      all: this.allSettlements.length,
+      late: this.allSettlements.filter(r => this.matchesQuickFilter(r, 'late')).length,
+      pending: this.allSettlements.filter(r => this.matchesQuickFilter(r, 'pending')).length,
+    };
+    if (quick !== 'all') list = list.filter(r => this.matchesQuickFilter(r, quick));
     const time = (r: SettlementRow) => r.requestDate?.getTime() ?? 0;
-    list.sort((a, b) => (this.newestFirst ? time(b) - time(a) : time(a) - time(b)));
+    // Rows without an amount go last whichever way the amount is sorted.
+    const amount = (r: SettlementRow, desc: boolean) => r.amount ?? (desc ? -Infinity : Infinity);
+    list.sort((a, b) => {
+      switch (this.sortBy) {
+        case 'oldest': return time(a) - time(b);
+        case 'amountDesc': return amount(b, true) - amount(a, true) || time(b) - time(a);
+        case 'amountAsc': return amount(a, false) - amount(b, false) || time(b) - time(a);
+        default: return time(b) - time(a);
+      }
+    });
     this.filtered = list;
     this.currentPage = Math.min(this.currentPage, this.totalPages);
     this.updatePage();

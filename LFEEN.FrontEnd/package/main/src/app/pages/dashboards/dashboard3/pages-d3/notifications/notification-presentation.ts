@@ -20,19 +20,27 @@ const TYPE_PRESENTATION: Record<string, TypePresentation> = {
   UnitReviewRequested:           { category: 'reviews',    icon: 'home',             severity: 'warning' },
   MerchantRegistrationRequested: { category: 'reviews',    icon: 'user-plus',        severity: 'warning' },
   SupportTicketCreated:          { category: 'inquiries',  icon: 'headset',          severity: 'info' },
-  ClientInquiryCreated:          { category: 'inquiries',  icon: 'message-question', severity: 'info' },
+  // A merchant replied on their support ticket (referenceType SupportTicket) — BUG-3271.
+  SupportTicketReplied:          { category: 'inquiries',  icon: 'message-reply',    severity: 'info' },
+  ClientInquiryCreated:         { category: 'inquiries',  icon: 'message-question', severity: 'info' },
   ContactUsRequestCreated:       { category: 'inquiries',  icon: 'mail',             severity: 'info' },
   SubscriptionOrderCreated:      { category: 'finance',    icon: 'receipt',          severity: 'info' },
   SettlementFailed:              { category: 'finance',    icon: 'alert-triangle',   severity: 'error' },
   SettlementRequiresReview:      { category: 'finance',    icon: 'clipboard-check',  severity: 'warning' },
   PaymentIssueReported:          { category: 'finance',    icon: 'credit-card',      severity: 'error' },
   RefundRequested:               { category: 'finance',    icon: 'receipt-refund',   severity: 'warning' },
+  // A settlement cycle closed with the merchant owing the platform: refunds made after
+  // settlement exceed what they are owed (BUG-1482 / BUG-2312).
+  MerchantSettlementDebt:        { category: 'finance',    icon: 'cash-off',         severity: 'error' },
   // Severity isn't a backend field yet, so a SystemAlert is not assumed to be an error.
   SystemAlert:                   { category: 'system',     icon: 'alert-circle',     severity: 'neutral' },
   // A demo host asked for a real account (name, bookings, payments and interest in the text).
   DemoActivationRequested:       { category: 'reviews',    icon: 'user-star',        severity: 'warning' },
   // A demo link was opened for the first time: its account was created and the trial started.
   DemoSignupOpened:              { category: 'reviews',    icon: 'link',             severity: 'info' },
+  // Superseded by DemoSignupOpened (the API no longer sends it) — kept so notifications
+  // already stored with this type still render under Reviews (BUG-2876).
+  DemoSignupCompleted:           { category: 'reviews',    icon: 'user-plus',        severity: 'info' },
 };
 
 const DEFAULT_PRESENTATION = { icon: 'bell', severity: 'neutral' as NotificationSeverity };
@@ -43,6 +51,11 @@ export const NOTIFICATION_CATEGORIES: NotificationCategory[] = [
 
 export function categoryOf(type: string): NotificationCategory | null {
   return TYPE_PRESENTATION[type]?.category ?? null;
+}
+
+/** Every known type grouped under a tab — the server filter that tab requests. */
+export function typesOf(category: Exclude<NotificationCategory, 'all'>): string[] {
+  return Object.keys(TYPE_PRESENTATION).filter(type => TYPE_PRESENTATION[type].category === category);
 }
 
 export function iconOf(type: string): string {
@@ -63,8 +76,8 @@ export interface NotificationDestination {
   queryParams?: Record<string, string>;
 }
 
-// Reference types without a matching admin screen (ClientInquiry, Payment)
-// stay on the notifications page.
+// Reference types without a matching admin screen (e.g. Payment) stay on the
+// notifications page.
 const REFERENCE_ROUTES: Record<string, (id: string) => NotificationDestination> = {
   // ComplaintCreated: referenceId is a complaint against an employee (GET /api/complaints/{id}),
   // not a ticket — it has its own page; complaints/:id only loads tickets (BUG-2813).
@@ -72,6 +85,14 @@ const REFERENCE_ROUTES: Record<string, (id: string) => NotificationDestination> 
   // SupportTicketCreated: referenceId is the merchant ticket's externalId, which the
   // complaints/:id detail page loads directly (GET /api/tickets/{externalId}).
   SupportTicket:     id => ({ commands: ['complaints', id] }),
+  // ClientInquiryCreated: referenceId is the support session's externalId, which is also the
+  // client ticket's externalId (GET /api/client-tickets/{id}). Opened through the list's
+  // openTicket deep link, which needs only view access — complaints/:id/assign is write-only
+  // (BUG-3271).
+  ClientSupportSession: id => ({
+    commands: ['complaints'],
+    queryParams: { tab: 'customers', type: 'customer', openTicket: id },
+  }),
   // Property and Unit notifications carry the GUID (externalId), but the review pages and
   // their section/decision endpoints work with the numeric id, so NotificationsComponent
   // resolves the GUID first (see REFERENCE_RESOLVED_TYPES). These lists are only the
@@ -83,6 +104,9 @@ const REFERENCE_ROUTES: Record<string, (id: string) => NotificationDestination> 
   ContactUsRequest:  id => ({ commands: ['contact-us'], queryParams: { id } }),
   SubscriptionOrder: () => ({ commands: ['subscriptions', 'requests'] }),
   Settlement:        () => ({ commands: ['settlements'] }),
+  // MerchantSettlementDebt: referenceId = the merchant's accountId — opens the
+  // "Merchant debts" tab of Settlements filtered on that merchant.
+  MerchantSettlement: id => ({ commands: ['settlements'], queryParams: { tab: 'debts', accountId: id } }),
   Booking:           () => ({ commands: ['bookings'] }),
   // Opens the activation-requests tab with this request open (no single-request endpoint).
   DemoActivationRequest: id => ({ commands: ['demo-accounts', 'activation-requests', id] }),
@@ -109,21 +133,51 @@ export function unitReviewDestination(unit: { propertyId: number; unitId: number
   return { commands: ['unit-review', String(unit.propertyId), String(unit.unitId)], queryParams: { tab } };
 }
 
-const RELATIVE_UNITS: [Intl.RelativeTimeFormatUnit, number][] = [
-  ['year', 365 * 24 * 3600],
-  ['month', 30 * 24 * 3600],
-  ['week', 7 * 24 * 3600],
-  ['day', 24 * 3600],
-  ['hour', 3600],
-  ['minute', 60],
-];
+const DAY_MS = 24 * 3600 * 1000;
 
-// createdAt is offset-aware ISO-8601 — parse it as-is, never strip the offset.
+// Days are counted on the Riyadh calendar, like the dashboard's period filters,
+// so the result doesn't depend on the viewer's machine timezone.
+const RIYADH_DATE = new Intl.DateTimeFormat('en-CA', {
+  timeZone: 'Asia/Riyadh',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+});
+
+/** Whole days since the epoch for the Riyadh calendar date that contains `time`. */
+function riyadhDayNumber(time: number): number {
+  const [year, month, day] = RIYADH_DATE.format(time).split('-').map(Number);
+  return Date.UTC(year, month - 1, day) / DAY_MS;
+}
+
+/**
+ * "Yesterday" means the previous calendar day, not 24–47 hours ago (BUG-2656):
+ * a notice from yesterday 11 pm reads «أمس» this morning, and one from two
+ * calendar days back reads «قبل يومين» even if only 39 hours have passed.
+ * Within today it falls back to hours and minutes.
+ * createdAt is offset-aware ISO-8601 — parse it as-is, never strip the offset.
+ */
 export function relativeTime(iso: string, lang: string, now = Date.now()): string {
-  const seconds = Math.round((new Date(iso).getTime() - now) / 1000);
-  const rtf = new Intl.RelativeTimeFormat(appLocale(lang === 'ar' ? 'ar' : 'en'), { numeric: 'auto' });
-  for (const [unit, size] of RELATIVE_UNITS) {
-    if (Math.abs(seconds) >= size) return rtf.format(Math.trunc(seconds / size), unit);
+  const locale = appLocale(lang === 'ar' ? 'ar' : 'en');
+  const auto = new Intl.RelativeTimeFormat(locale, { numeric: 'auto' });
+  // 'always' past yesterday: 'auto' would turn -2 days into «أول أمس» and -1 week into "last week".
+  const always = new Intl.RelativeTimeFormat(locale, { numeric: 'always' });
+
+  const created = new Date(iso).getTime();
+  if (Number.isNaN(created)) return auto.format(0, 'minute');
+
+  // A timestamp slightly ahead of the local clock counts as today/now, never "tomorrow".
+  const days = Math.max(0, riyadhDayNumber(now) - riyadhDayNumber(created));
+
+  if (days === 0) {
+    const seconds = Math.max(0, Math.round((now - created) / 1000));
+    if (seconds >= 3600) return auto.format(-Math.trunc(seconds / 3600), 'hour');
+    if (seconds >= 60) return auto.format(-Math.trunc(seconds / 60), 'minute');
+    return auto.format(0, 'minute');
   }
-  return rtf.format(0, 'minute');
+  if (days === 1) return auto.format(-1, 'day');
+  if (days < 7) return always.format(-days, 'day');
+  if (days < 30) return always.format(-Math.trunc(days / 7), 'week');
+  if (days < 365) return always.format(-Math.trunc(days / 30), 'month');
+  return always.format(-Math.trunc(days / 365), 'year');
 }

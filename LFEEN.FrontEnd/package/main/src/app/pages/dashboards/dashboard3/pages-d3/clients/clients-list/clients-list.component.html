@@ -1,0 +1,131 @@
+<div class="cl" [dir]="dir">
+  <header class="cl-top">
+    <span class="cl-badge"><i-tabler name="user-heart" class="icon-22"></i-tabler></span>
+    <div class="cl-top-text">
+      <h2>{{ 'd3.clients.title' | translate }}</h2>
+      <p>{{ 'd3.clients.intro' | translate }}</p>
+    </div>
+  </header>
+
+  <div class="cl-tabs" role="tablist">
+    <button type="button" role="tab" class="cl-tab" [class.is-active]="tab === 'clients'" [attr.aria-selected]="tab === 'clients'" (click)="setTab('clients')">
+      <i-tabler name="users" class="icon-16"></i-tabler>{{ 'd3.clients.tabs.clients' | translate }}
+    </button>
+    <button type="button" role="tab" class="cl-tab" [class.is-active]="tab === 'sanctions'" [attr.aria-selected]="tab === 'sanctions'" (click)="setTab('sanctions')">
+      <i-tabler name="gavel" class="icon-16"></i-tabler>{{ 'd3.clients.tabs.sanctions' | translate }}
+    </button>
+  </div>
+
+  @if (tab === 'sanctions') {
+    <app-sanctions-log targetType="Client" [embedded]="true"></app-sanctions-log>
+  } @else {
+    <div class="cl-tools">
+      <div class="cl-search-wrap">
+        <label class="cl-search">
+          <i-tabler name="search" class="icon-16"></i-tabler>
+          <input type="search" [value]="search" (input)="onSearch($any($event.target).value)"
+            [placeholder]="'d3.clients.searchPlaceholder' | translate" [attr.aria-label]="'d3.clients.searchPlaceholder' | translate"
+            aria-describedby="cl-search-hint" />
+        </label>
+        <small id="cl-search-hint" class="cl-hint">{{ 'd3.clients.searchHint' | translate }}</small>
+      </div>
+      <div class="cl-select">
+        <span>{{ 'd3.sanctions.filter.label' | translate }}</span>
+        <app-sanction-select [options]="sanctionOptions" [value]="sanction" [highlightWhenSet]="true"
+          ariaLabel="d3.sanctions.filter.label" (valueChange)="sanction = $any($event); onFilterChange()"></app-sanction-select>
+      </div>
+      <div class="cl-select">
+        <span>{{ 'd3.clients.profileFilter' | translate }}</span>
+        <app-sanction-select [options]="profileOptions" [value]="profile" [highlightWhenSet]="true"
+          ariaLabel="d3.clients.profileFilter" (valueChange)="profile = $any($event); onFilterChange()"></app-sanction-select>
+      </div>
+    </div>
+
+    @if (loading && !rows.length) {
+      <app-dashboard-loading variant="table" [rows]="8"></app-dashboard-loading>
+    } @else {
+      <section class="cl-card" [class.is-refreshing]="loading">
+        <div class="cl-scroll">
+          <table class="cl-table">
+            <thead>
+              <tr>
+                <th>{{ 'd3.clients.col.name' | translate }}</th>
+                <th>{{ 'd3.clients.col.status' | translate }}</th>
+                <th>{{ 'd3.clients.col.phone' | translate }}</th>
+                <th class="cl-col-email">{{ 'd3.clients.col.email' | translate }}</th>
+                <th class="cl-col-identity">{{ 'd3.clients.col.identity' | translate }}</th>
+                <th>{{ 'd3.clients.col.profile' | translate }}</th>
+                <th>{{ 'd3.clients.col.bookings' | translate }}</th>
+                <th>{{ 'd3.clients.col.joined' | translate }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (c of rows; track c.userId) {
+                <tr tabindex="0" (click)="open(c)" (keydown.enter)="open(c)">
+                  <td><span class="cl-mlabel">{{ 'd3.clients.col.name' | translate }}</span><b dir="auto">{{ name(c) }}</b></td>
+                  <td>
+                    <span class="cl-mlabel">{{ 'd3.clients.col.status' | translate }}</span>
+                    <app-sanction-badges [sanctionKey]="c.sanctionKey" [endsAtUtc]="c.sanctionEndsAtUtc" [hostMember]="c.isHostMember"></app-sanction-badges>
+                    @if (!c.sanctionKey && !c.isHostMember) { <span class="cl-muted">—</span> }
+                  </td>
+                  <td>
+                    <span class="cl-mlabel">{{ 'd3.clients.col.phone' | translate }}</span><span dir="ltr">{{ c.phoneNumber || '—' }}</span>
+                    @if (c.email) { <small class="cl-email cl-email-inline" dir="ltr">{{ c.email }}</small> }
+                  </td>
+                  <td class="cl-col-email"><span class="cl-mlabel">{{ 'd3.clients.col.email' | translate }}</span><span class="cl-email" dir="ltr">{{ c.email || '—' }}</span></td>
+                  <td class="cl-col-identity"><span class="cl-mlabel">{{ 'd3.clients.col.identity' | translate }}</span><span dir="ltr">{{ c.identityNumberMasked || '—' }}</span></td>
+                  <td>
+                    <span class="cl-mlabel">{{ 'd3.clients.col.profile' | translate }}</span>
+                    <span class="cl-pill" [class.is-ok]="c.profileStatus === 'Completed'">{{ ('d3.clients.profile.' + (c.profileStatus === 'Completed' ? 'completed' : 'incomplete')) | translate }}</span>
+                  </td>
+                  <td><span class="cl-mlabel">{{ 'd3.clients.col.bookings' | translate }}</span>{{ c.bookingsCount }}</td>
+                  <td><span class="cl-mlabel">{{ 'd3.clients.col.joined' | translate }}</span>{{ date(c.createdAtUtc) }}</td>
+                </tr>
+              } @empty {
+                <tr class="cl-empty-row">
+                  <td colspan="8">
+                    @if (loadError) {
+                      <app-dashboard-empty variant="error"
+                        [titleKey]="loadError === 'forbidden' ? 'd3.state.forbidden' : 'd3.state.loadError'"
+                        [descKey]="loadError === 'forbidden' ? 'd3.state.forbiddenDesc' : 'd3.state.loadErrorDesc'"
+                        actionKey="d3.state.retry" actionIcon="refresh" (action)="load()"></app-dashboard-empty>
+                    } @else if (hasFilters) {
+                      <app-dashboard-empty variant="search" titleKey="d3.clients.noResults" descKey="d3.clients.noResultsDesc"
+                        actionKey="d3.sanctions.log.resetFilters" actionIcon="x" (action)="resetFilters()"></app-dashboard-empty>
+                    } @else {
+                      <app-dashboard-empty icon="users" titleKey="d3.clients.empty" descKey="d3.clients.emptyDesc"></app-dashboard-empty>
+                    }
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+
+        @if (totalPages > 1) {
+          <div class="cl-foot">
+            <span>{{ 'd3.clients.total' | appPlural: totalCount }}</span>
+            <div class="cl-pager">
+              <button type="button" [attr.aria-label]="'common.pagination.previousPage' | translate"
+                [disabled]="currentPage === 1 || loading" (click)="changePage(currentPage - 1)">
+                <i-tabler [name]="dir === 'rtl' ? 'chevron-right' : 'chevron-left'" class="icon-16"></i-tabler>
+              </button>
+              @for (item of visiblePages; track $index) {
+                @if (item === '...') {
+                  <span class="cl-gap">…</span>
+                } @else {
+                  <button type="button" [class.active]="currentPage === item" [attr.aria-current]="currentPage === item ? 'page' : null"
+                    [disabled]="loading" (click)="changePage($any(item))">{{ item }}</button>
+                }
+              }
+              <button type="button" [attr.aria-label]="'common.pagination.nextPage' | translate"
+                [disabled]="currentPage === totalPages || loading" (click)="changePage(currentPage + 1)">
+                <i-tabler [name]="dir === 'rtl' ? 'chevron-left' : 'chevron-right'" class="icon-16"></i-tabler>
+              </button>
+            </div>
+          </div>
+        }
+      </section>
+    }
+  }
+</div>

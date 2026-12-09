@@ -4,14 +4,14 @@
   font-family: 'Cairo', sans-serif;
 }
 
-$text:   #111110;
-$muted:  #6b6b67;
-$subtle: #9e9e9a;
-$border: #e8e8e4;
-$red:    #FB2C36;
+$text:   var(--d3-ink-900);
+$muted:  var(--d3-ink-600);
+$subtle: var(--d3-ink-500);
+$border: var(--d3-ink-200);
+$red:    var(--d3-red-500);
 $red-bg: rgba(251, 44, 54, 0.08);
-$amber:  #b45309;
-$amber-bg: #fffbeb;
+$amber:  var(--d3-amber-700);
+$amber-bg: var(--d3-amber-50);
 
 // ── Toolbar ───────────────────────────────────────────────────────────────────
 .queue-toolbar {
@@ -59,7 +59,7 @@ $amber-bg: #fffbeb;
   padding: 0 14px;
   border: 1px solid $border;
   border-radius: 12px;
-  background: #fff;
+  background: var(--d3-ink-0);
   color: $text;
   font-family: inherit;
   font-size: 13px;
@@ -67,7 +67,7 @@ $amber-bg: #fffbeb;
   cursor: pointer;
   transition: background 0.15s;
 
-  &:hover:not(:disabled) { background: #f7f7f5; }
+  &:hover:not(:disabled) { background: var(--d3-ink-50); }
   &:disabled { opacity: 0.6; cursor: not-allowed; }
 }
 
@@ -99,7 +99,7 @@ $amber-bg: #fffbeb;
   padding: 18px 20px;
   border: 1px solid $border;
   border-radius: 20px;
-  background: #fff;
+  background: var(--d3-ink-0);
   box-shadow: 0 1px 3px 0 #0000000d;
   transition: opacity 0.15s;
 
@@ -141,8 +141,8 @@ $amber-bg: #fffbeb;
 }
 
 .target-chip {
-  background: #f3f3ef;
-  color: #3f3f3c;
+  background: var(--d3-stone-100);
+  color: var(--d3-ink-700);
 }
 
 .status-chip {
@@ -151,7 +151,7 @@ $amber-bg: #fffbeb;
 }
 
 .report-count {
-  background: #f7f7f5;
+  background: var(--d3-ink-50);
   color: $muted;
 
   &.is-urgent { background: $red-bg; color: $red; }
@@ -161,8 +161,8 @@ $amber-bg: #fffbeb;
   margin: 0;
   padding: 12px 16px;
   border-radius: 14px;
-  background: #f8fafc;
-  border-inline-start: 3px solid #cbd5e1;
+  background: var(--d3-slate-50);
+  border-inline-start: 3px solid var(--d3-slate-300);
   color: $text;
   font-size: 14px;
   font-weight: 500;
@@ -203,7 +203,7 @@ $amber-bg: #fffbeb;
   border-radius: 999px;
   font-size: 12px;
   font-weight: 600;
-  color: #3f3f3c;
+  color: var(--d3-ink-700);
   overflow-wrap: anywhere;
 
   &.muted { color: $subtle; border-style: dashed; }
@@ -221,7 +221,7 @@ $amber-bg: #fffbeb;
   gap: 12px;
   flex-wrap: wrap;
   padding-top: 12px;
-  border-top: 1px solid #f1f1ee;
+  border-top: 1px solid var(--d3-ink-100);
 }
 
 .timestamps {
@@ -262,16 +262,16 @@ $amber-bg: #fffbeb;
   &:disabled { opacity: 0.6; cursor: not-allowed; }
 
   &.reject {
-    background: #fff;
+    background: var(--d3-ink-0);
     color: $text;
     border: 1px solid $border;
 
-    &:hover:not(:disabled) { background: #f7f7f5; }
+    &:hover:not(:disabled) { background: var(--d3-ink-50); }
   }
 
   &.approve {
-    background: #EF4444;
-    color: #fff;
+    background: var(--d3-red-500);
+    color: var(--d3-ink-0);
     border: none;
 
     &:hover:not(:disabled) { filter: brightness(0.93); }

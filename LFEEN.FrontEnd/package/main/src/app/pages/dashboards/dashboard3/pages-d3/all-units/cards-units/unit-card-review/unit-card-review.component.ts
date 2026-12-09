@@ -22,6 +22,10 @@ export class UnitCardReviewComponent {
   @Input() buildingId!: string;
   @Input() viewMode: ViewMode = 'grid';
   @Input() activeTab = '';
+  /** Only unit of its building: laid out as one wide card instead of a lone small one. */
+  @Input() wide = false;
+  /** Position in the grid, for the staggered entrance. */
+  @Input() index = 0;
 
   private unitsService = inject(UnitsService);
 
@@ -37,6 +41,17 @@ export class UnitCardReviewComponent {
 
   get isLockedDisplay(): boolean {
     return this.unit.status === 'stopped' && !this.forceUnderReviewStyle;
+  }
+
+  /** Pill colour for the card's status. */
+  get tone(): 'ok' | 'warn' | 'bad' | 'mute' {
+    switch (this.unit.status) {
+      case 'active':  return 'ok';
+      case 'banned':  return 'bad';
+      case 'draft':
+      case 'stopped': return 'mute';
+      default:        return 'warn';
+    }
   }
 
   get badgeConfig(): { labelKey: string; mod: string } {

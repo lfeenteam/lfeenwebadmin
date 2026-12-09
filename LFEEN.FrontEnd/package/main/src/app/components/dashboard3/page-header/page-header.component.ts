@@ -7,11 +7,14 @@ import { PageBreadcrumbCrumb } from '../../../pages/dashboards/dashboard3/servic
 import { CoreService } from '../../../services/core.service';
 import { appLocale } from 'src/app/utils/locale-format.util';
 import { TextDirPipe } from 'src/app/pipes/text-dir.pipe';
+import { HeaderActionsComponent } from '../header-actions/header-actions.component';
+import { TruncateTitleDirective } from '../truncate-title/truncate-title.directive';
+import { GlobalSearchTriggerComponent } from '../global-search/global-search-trigger.component';
 
 @Component({
   selector: 'app-dashboard3-page-header',
   standalone: true,
-  imports: [CommonModule, RouterModule, TranslateModule, TablerIconsModule, TextDirPipe],
+  imports: [CommonModule, RouterModule, TranslateModule, TablerIconsModule, TextDirPipe, HeaderActionsComponent, TruncateTitleDirective, GlobalSearchTriggerComponent],
   templateUrl: './page-header.component.html',
   styleUrl: './page-header.component.scss',
 })
@@ -28,6 +31,8 @@ export class PageHeaderComponent {
   @Input() showBack = false;
   @Input() statusBadge: { text: string; color: string } | null = null;
   @Input() actionButton: { text: string; icon?: string; color?: string; action: string } | null = null;
+  /** Whether the mobile sidebar drawer is open — drives the ☰ button's aria-expanded. */
+  @Input() sidebarOpen = false;
 
   @Output() sidebarToggle = new EventEmitter<void>();
   @Output() back = new EventEmitter<void>();

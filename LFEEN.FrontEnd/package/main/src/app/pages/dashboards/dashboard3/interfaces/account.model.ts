@@ -1,4 +1,5 @@
 import { AdminAdditionalCondition } from './additional-condition.model';
+import { SanctionKey } from './sanction.model';
 
 export type OnboardingStatus ='Draft' | 'PendingReview' | 'Approved' | 'Rejected';
 
@@ -26,7 +27,15 @@ export interface AccountItem {
   businessType: string;
   logoFileId: string | null;
   logoUrl: string | null;
+  /** TAS-2552: a running platform suspension / ban (a warning never shows here). Not `isDisabled`. */
+  sanctionKey?: SanctionKey;
+  sanctionEndsAtUtc?: string | null;
+  /** Can stay true after the lift, until an admin releases the payouts. */
+  payoutsOnHold?: boolean;
 }
+
+/** `sanction=` filter of GET /api/accounts (TAS-2552); '' = all. */
+export type AccountSanctionFilter = '' | 'active' | 'suspension' | 'ban' | 'none';
 
 export interface AccountStats {
   total: number;
@@ -50,6 +59,10 @@ export interface AccountDetail {
   onboardingStatus: OnboardingStatus;
   rejectionReason: string | null;
   isDisabled: boolean;
+  /** TAS-2552 — see AccountItem. */
+  sanctionKey?: SanctionKey;
+  sanctionEndsAtUtc?: string | null;
+  payoutsOnHold?: boolean;
   businessType: string;
   createdAt: string;
   updatedAt: string | null;
@@ -86,6 +99,11 @@ export interface AccountDetail {
     trademarkDocumentUrl: string | null;
     crCertificateFileId: string | null;
     crCertificateUrl: string | null;
+    // Commercial registry status read from Wathq (BUG-2645); all null when the registry was never checked
+    wathqStatusName?: string | null;
+    wathqConfirmationDate?: string | null;
+    wathqCheckedAtUtc?: string | null;
+    wathqStatusActive?: boolean | null;
   } | null;
   contact: {
     phoneNumber: string | null;
@@ -139,4 +157,7 @@ export interface Account {
   paymentBadge?: string;
   tradeName?: string;
   logoUrl?: string | null;
+  sanctionKey?: SanctionKey;
+  sanctionEndsAtUtc?: string | null;
+  payoutsOnHold?: boolean;
 }

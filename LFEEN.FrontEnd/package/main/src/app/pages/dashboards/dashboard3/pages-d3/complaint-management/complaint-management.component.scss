@@ -16,6 +16,7 @@
   min-height: 0;
 }
 
+// Warm grey canvas with the whole working surface on one white board.
 .complaint-page {
   display: flex;
   flex-direction: column;
@@ -23,15 +24,38 @@
   min-height: 0;
   font-family: 'Cairo', sans-serif;
   overflow: hidden;
-  background: #fff;
+  background: var(--d3-ink-50);
+  padding: 20px 24px 0;
+}
+
+@keyframes boardIn {
+  from { opacity: 0; transform: translateY(12px); }
+  to   { opacity: 1; transform: none; }
+}
+
+.board {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--d3-ink-0);
+  border: 1px solid var(--d3-ink-200);
+  border-bottom: 0;
+  border-radius: 20px 20px 0 0;
+  box-shadow: 0 1px 2px rgba(17, 17, 16, 0.03), 0 24px 48px -36px rgba(17, 17, 16, 0.25);
+  animation: boardIn 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .tabs-row {
-  margin-top: 24px;
   flex-shrink: 0;
-  padding: 0 28px;
-  border-bottom: 1px solid #E8E8E4;
-  background: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 16px 20px 0;
+  background: var(--d3-ink-0);
 }
 
 .content-area {
@@ -54,11 +78,11 @@
 }
 
 .chat-column {
-  border-right: 1px solid #E8E8E4;
+  border-right: 1px solid var(--d3-ink-200);
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  animation: slideIn 0.2s ease;
+  animation: slideIn 0.38s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 @keyframes slideIn {
@@ -83,22 +107,25 @@
   // .page-content's bottom padding, which .complaint-page cancels).
   padding-bottom: 88px;
 
-  app-complaints-table {
-    flex: 1;
+  // Never shrink below its rows: the table's own box scrolls sideways for wide tables
+  // (overflow-x: auto makes overflow-y auto too), so a squeezed table would show a second
+  // vertical scrollbar inside this column. Only .table-column scrolls vertically.
+  app-complaints-table,
+  app-client-ratings {
+    flex: 1 0 auto;
     min-width: 0;
     width: 100%;
   }
 }
 
+// A quiet line beside the tabs instead of a full-width yellow banner.
 .assign-warning {
   display: flex;
   align-items: center;
-  gap: 8px;
-  flex-shrink: 0;
-  padding: 10px 28px;
-  border-bottom: 1px solid #FDE68A;
-  background: #FFFBEB;
-  color: #92620A;
+  gap: 6px;
+  flex-shrink: 1;
+  min-width: 0;
+  color: var(--d3-amber-700);
   font-family: 'Cairo', sans-serif;
   font-size: 12px;
   font-weight: 600;
@@ -114,9 +141,9 @@
   align-items: center;
   gap: 12px;
   flex-shrink: 0;
-  padding: 10px 28px;
-  border-bottom: 1px solid #E8E8E4;
-  background: #FDFDFB;
+  padding: 6px 20px 8px;
+  border-bottom: 1px solid var(--d3-ink-200);
+  background: var(--d3-ink-0);
   direction: rtl;
 
   .host-tabs-filter {
@@ -137,12 +164,65 @@
     // .filters-row carries a bottom-only padding meant to separate it from the border
     // under it elsewhere — here it just throws the pills off-center against the reset
     // button next to them, since this row already has its own border-bottom.
+    // tabs-filter only wraps / collapses its pills under viewport breakpoints (992 / 768),
+    // but with the sidebar open at ~993–1200px this board is only ~710–800px wide, so the
+    // single non-shrinking row spilled past the board's edge and the last pills (employee,
+    // and priority/property on Host Support with its six filters) were clipped. Wrap by the
+    // space actually available instead, and keep the search box from being squeezed.
+    // ≤768 keeps tabs-filter's own mobile layout (search + "more filters" funnel).
     ::ng-deep .filters-row {
       padding-bottom: 0;
     }
 
+    @media (min-width: 769px) {
+      ::ng-deep .filters-row {
+        flex-wrap: wrap;
+      }
+
+      ::ng-deep .search-box {
+        flex: 1 1 240px;
+        min-width: 220px;
+      }
+
+      ::ng-deep .filter-dropdowns {
+        flex: 1 1 auto;
+        flex-wrap: wrap;
+        min-width: 0;
+      }
+    }
+
     ::ng-deep .tabs-filter-toolbar {
       border-bottom: none;
+    }
+
+    // Lighter, shorter controls for this dense working page.
+    ::ng-deep .search-box {
+      height: 40px;
+      border-radius: 12px;
+      background: var(--d3-ink-50);
+      border-color: var(--d3-ink-200);
+      box-shadow: none;
+      transition: border-color 0.2s ease, background-color 0.2s ease, box-shadow 0.2s ease;
+
+      &:focus-within {
+        background: var(--d3-ink-0);
+        border-color: var(--d3-ink-900);
+        box-shadow: 0 0 0 4px rgba(17, 17, 16, 0.06);
+      }
+    }
+
+    ::ng-deep .filter-pill,
+    ::ng-deep .filter-icon-btn {
+      height: 40px;
+      border-radius: 12px;
+      box-shadow: none;
+      font-weight: 600;
+      transition: background-color 0.2s ease, border-color 0.2s ease;
+
+      &:hover {
+        background: var(--d3-stone-50);
+        border-color: var(--d3-ink-300);
+      }
     }
   }
 }
@@ -165,11 +245,11 @@
   cursor: pointer;
   height: 47px;
   padding: 10px 20px;
-  border: 1px solid #E8E8E4;
+  border: 1px solid var(--d3-ink-200);
   border-radius: 12px;
-  background: #fff;
+  background: var(--d3-ink-0);
   box-shadow: 0px 1px 2px -1px #0000001A;
-  color: #111110;
+  color: var(--d3-ink-900);
   font-family: 'Cairo', sans-serif;
   font-size: 12px;
   font-weight: 700;
@@ -177,8 +257,8 @@
   transition: background 0.2s ease, border-color 0.2s ease;
 
   &:hover {
-    background: #F7F7F5;
-    border-color: #D8D8D2;
+    background: var(--d3-ink-50);
+    border-color: var(--d3-ink-300);
   }
 }
 
@@ -189,7 +269,7 @@
   justify-content: center;
   gap: 12px;
   padding: 60px 24px;
-  color: #DC2626;
+  color: var(--d3-red-600);
   font-size: 13px;
   font-family: 'Cairo', sans-serif;
 }
@@ -200,7 +280,7 @@
   }
 
   .chat-column {
-    border-left: 1px solid #E8E8E4;
+    border-left: 1px solid var(--d3-ink-200);
     border-right: none;
   }
 
@@ -218,14 +298,17 @@
 }
 
 @media (max-width: 767px) {
-  .tabs-row {
-    padding: 0 16px;
-    overflow-x: auto;
-    scrollbar-width: none;
+  .complaint-page {
+    padding: 12px 12px 0;
+  }
 
-    &::-webkit-scrollbar {
-      display: none;
-    }
+  .assign-warning {
+    display: none;
+  }
+
+  // The tab strip scrolls inside app-complaint-tabs-bar (with edge arrows), not here.
+  .tabs-row {
+    padding: 12px 12px 0;
   }
 
   .content-area.chat-open {
@@ -235,7 +318,7 @@
       width: 100%;
       flex: 0 0 50%;
       border-right: none;
-      border-bottom: 1px solid #E8E8E4;
+      border-bottom: 1px solid var(--d3-ink-200);
     }
 
     .table-column {
@@ -266,4 +349,11 @@
 @keyframes slideUp {
   from { transform: translateY(16px); opacity: 0; }
   to   { transform: translateY(0);    opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .board,
+  .chat-column {
+    animation: none;
+  }
 }

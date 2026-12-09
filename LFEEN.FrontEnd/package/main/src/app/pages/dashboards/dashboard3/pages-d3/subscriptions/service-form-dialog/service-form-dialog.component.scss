@@ -19,10 +19,10 @@
   display: inline-flex !important;
   align-items: center;
   justify-content: center;
-  color: #9AA4B2;
+  color: var(--d3-gray-400);
   --mdc-icon-button-state-layer-size: 36px;
 
-  &:hover { color: #111110; }
+  &:hover { color: var(--d3-ink-900); }
 }
 
 // Fields sit side by side so the whole form fits on screen; the scroll is only a
@@ -55,13 +55,13 @@
 }
 
 .field-input.is-readonly {
-  background: #F8FAFC;
-  color: #6B6B67;
+  background: var(--d3-slate-50);
+  color: var(--d3-ink-600);
   cursor: not-allowed;
 }
 
 .field-hint {
   font-size: 11px;
   font-weight: 600;
-  color: #9E9E9A;
+  color: var(--d3-ink-500);
 }

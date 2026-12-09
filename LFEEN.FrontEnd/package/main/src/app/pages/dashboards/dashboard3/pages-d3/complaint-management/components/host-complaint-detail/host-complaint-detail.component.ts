@@ -8,7 +8,11 @@ import { TablerIconsModule } from 'angular-tabler-icons';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { ToastrService } from 'ngx-toastr';
 import { ComplaintService } from '../../services/complaint.service';
-import { AR_DATE_LOCALE, COMPLAINT_PERMISSION_PREFIXES, ComplaintStatus, TicketAttachment, TicketDetail, TicketMessage, isClosedTicketStatus } from '../../interfaces/complaint.model';
+import {
+  AR_DATE_LOCALE, COMPLAINT_PERMISSION_PREFIXES, ComplaintStatus, TICKET_ATTACHMENT_ACCEPT, TICKET_ATTACHMENT_MAX_BYTES,
+  TICKET_ATTACHMENT_NAME_MAX_LENGTH, TICKET_ATTACHMENT_URL_FRESH_MS, TicketAttachment, TicketDetail, TicketMessage,
+  findTicketAttachment, isClosedTicketStatus, ticketAttachmentRejection,
+} from '../../interfaces/complaint.model';
 import { PermissionService } from '../../../../services/permission.service';
 import { PageTitleOverrideService } from '../../../../services/page-title-override.service';
 import { LoginService } from '../../../../services/login/login.service';
@@ -53,6 +57,9 @@ export class HostComplaintDetailComponent implements OnInit, OnDestroy {
   selectedFile    = signal<File | null>(null);
   loadState       = signal<LoadState>('loading');
   viewOnly        = signal(false);
+  /** Attachment whose fresh link is being fetched (BUG-2409) — its button shows busy. */
+  refreshingAttachmentId = signal<string | null>(null);
+  readonly attachmentAccept = TICKET_ATTACHMENT_ACCEPT;
 
   /** The ticket itself is finished (Resolved / Closed) — decided by its own status,
    * not by the link it was opened from (?mode=view), so a closed ticket can never be
@@ -75,6 +82,8 @@ export class HostComplaintDetailComponent implements OnInit, OnDestroy {
    * async results are dropped if it changed while they were in flight. */
   private ticketId = '';
   private reload$ = new Subject<void>();
+  /** When the current ticket (and so its signed attachment links) was last fetched. */
+  private loadedAt = 0;
 
   private lastTrigger = this.service.closeDialogTrigger();
 
@@ -116,6 +125,7 @@ export class HostComplaintDetailComponent implements OnInit, OnDestroy {
     ).subscribe(result => {
       if (result.kind === 'ok') {
         this.ticket.set(result.detail);
+        this.loadedAt = Date.now();
         this.pageTitleOverride.set(result.detail.subject);
         this.loadState.set('ready');
       } else {
@@ -130,7 +140,14 @@ export class HostComplaintDetailComponent implements OnInit, OnDestroy {
   }
 
   backToList(): void {
-    this.router.navigate(['../'], { relativeTo: this.route });
+    // BUG-2602: return to the tab and page the ticket was opened from.
+    const q = this.route.snapshot.queryParamMap;
+    const tab = q.get('tab');
+    const page = q.get('page');
+    this.router.navigate(['../'], {
+      relativeTo: this.route,
+      queryParams: tab ? { tab, ...(page ? { page } : {}) } : {},
+    });
   }
 
   /** Clears everything tied to the previous ticket so a draft reply, an open close
@@ -141,6 +158,8 @@ export class HostComplaintDetailComponent implements OnInit, OnDestroy {
     this.replyText = '';
     this.closeNote = '';
     this.selectedFile.set(null);
+    this.refreshingAttachmentId.set(null);
+    this.loadedAt = 0;
     this.showCloseDialog.set(false);
     this.closeError.set(null);
     this.sendingReply.set(false);
@@ -182,10 +201,17 @@ export class HostComplaintDetailComponent implements OnInit, OnDestroy {
     );
   }
 
-  formatBytes(bytes: number): string {
-    if (!bytes) return `0 ${this.translate.instant('d3.complaints.hostDetail.kb')}`;
-    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} ${this.translate.instant('d3.complaints.hostDetail.kb')}`;
-    return `${(bytes / (1024 * 1024)).toFixed(1)} ${this.translate.instant('d3.complaints.hostDetail.mb')}`;
+  /** BUG-2409: small files used to show "0 KB" (bytes/1024 rounded to 0). Bytes are shown
+   * as bytes under 1 KB; an unknown size returns '' so the template hides it. */
+  formatBytes(bytes: number | null | undefined): string {
+    if (bytes == null || !Number.isFinite(bytes) || bytes < 0) return '';
+    const unit = (key: 'bytes' | 'kb' | 'mb') => this.translate.instant(`d3.complaints.hostDetail.${key}`);
+    if (bytes < 1024) return `${Math.round(bytes)} ${unit('bytes')}`;
+    if (bytes < 1024 * 1024) {
+      const kb = bytes / 1024;
+      return `${kb < 10 ? Number(kb.toFixed(1)) : Math.round(kb)} ${unit('kb')}`;
+    }
+    return `${Number((bytes / (1024 * 1024)).toFixed(1))} ${unit('mb')}`;
   }
 
   isImageAttachment(contentType: string | null | undefined): boolean {
@@ -207,12 +233,86 @@ export class HostComplaintDetailComponent implements OnInit, OnDestroy {
     (event.target as HTMLImageElement).style.display = 'none';
   }
 
-  openAttachment(att: TicketAttachment | null | undefined): void {
-    if (!att?.fileUrl) {
-      this.toastr.error(this.translate.instant('d3.complaints.hostDetail.fileUnavailable'));
+  /**
+   * BUG-2409: `fileUrl` is an R2 link signed for 15 minutes when the ticket was fetched,
+   * so after the page sat open it opened a raw "Request has expired" XML page. A link
+   * older than TICKET_ATTACHMENT_URL_FRESH_MS is replaced by fetching the ticket again
+   * (the API signs new links on every GET) before the file is downloaded.
+   */
+  openAttachment(att: TicketAttachment | null | undefined, mode: 'download' | 'preview' = 'download'): void {
+    const urlOf = (a: TicketAttachment | null | undefined) => (mode === 'preview' ? a?.previewUrl : a?.fileUrl) || null;
+    const current = urlOf(att);
+    if (!current && !att?.externalId) {
+      this.showFileUnavailable();
       return;
     }
-    window.open(att.fileUrl, '_blank', 'noopener,noreferrer');
+    if (current && Date.now() - this.loadedAt < TICKET_ATTACHMENT_URL_FRESH_MS) {
+      if (mode === 'preview') window.open(current, '_blank', 'noopener,noreferrer');
+      else this.downloadFile(current);
+      return;
+    }
+    if (!att?.externalId || this.refreshingAttachmentId()) return;
+
+    // A preview needs a tab: open it now, inside the click, so the popup blocker allows it,
+    // and point it at the fresh link once it arrives. (A `noopener` window can't be
+    // navigated later, so the opener is cut by hand.) The preview link is inline, so the
+    // tab shows the file instead of flashing closed like a download would.
+    const tab = mode === 'preview' ? window.open('', '_blank') : null;
+    if (tab) tab.opener = null;
+    const id = this.ticketId;
+    const attachmentId = att.externalId;
+    this.refreshingAttachmentId.set(attachmentId);
+    this.service.getTicketById(id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: detail => {
+        this.refreshingAttachmentId.set(null);
+        if (id !== this.ticketId) { tab?.close(); return; }
+        this.ticket.set(detail);
+        this.loadedAt = Date.now();
+        const fresh = urlOf(findTicketAttachment(detail, attachmentId));
+        if (!fresh) {
+          tab?.close();
+          this.showFileUnavailable();
+        } else if (mode === 'download') {
+          this.downloadFile(fresh);
+        } else if (tab && !tab.closed) {
+          tab.location.href = fresh;
+        } else {
+          window.open(fresh, '_blank', 'noopener,noreferrer');
+        }
+      },
+      error: () => {
+        this.refreshingAttachmentId.set(null);
+        tab?.close();
+        if (id === this.ticketId) this.showFileUnavailable();
+      },
+    });
+  }
+
+  /** Only images and PDFs are previewed in the browser, and only when the API sent an inline link. */
+  canPreview(att: TicketAttachment | null | undefined): boolean {
+    if (!att?.previewUrl) return false;
+    const type = (att.contentType || '').toLowerCase();
+    return type.startsWith('image/') || type === 'application/pdf';
+  }
+
+  /**
+   * The signed link now carries `Content-Disposition: attachment; filename="<name>"`, so a new
+   * tab only flashed open and closed again while the file downloaded. Loading it in a hidden
+   * iframe downloads it under its real name without leaving or opening a page, and — unlike
+   * window.open — isn't stopped by the popup blocker after waiting for a fresh link.
+   */
+  private downloadFile(url: string): void {
+    const frame = document.createElement('iframe');
+    frame.hidden = true;
+    frame.setAttribute('aria-hidden', 'true');
+    frame.src = url;
+    document.body.appendChild(frame);
+    // Long enough for the download to start; the frame itself is never shown.
+    setTimeout(() => frame.remove(), 60_000);
+  }
+
+  private showFileUnavailable(): void {
+    this.toastr.error(this.translate.instant('d3.complaints.hostDetail.fileUnavailable'));
   }
 
   /** Top-level `attachments` can legitimately repeat a file already shown under the
@@ -287,8 +387,21 @@ export class HostComplaintDetailComponent implements OnInit, OnDestroy {
   onFileSelected(event: Event): void {
     const input = event.target as HTMLInputElement;
     const file = input.files?.[0] ?? null;
-    this.selectedFile.set(file);
     input.value = '';
+    if (!file) return;
+
+    // BUG-2409: same type/size checks as the server and the host app (BUG-1926), so a
+    // refused file is never sent; the previously chosen file (if any) is kept.
+    const rejection = ticketAttachmentRejection(file);
+    if (rejection) {
+      this.toastr.error(this.translate.instant(`d3.complaints.hostDetail.attachmentErrors.${rejection}`, {
+        name: file.name,
+        maxMb: TICKET_ATTACHMENT_MAX_BYTES / (1024 * 1024),
+        maxLength: TICKET_ATTACHMENT_NAME_MAX_LENGTH,
+      }));
+      return;
+    }
+    this.selectedFile.set(file);
   }
 
   clearSelectedFile(): void {
@@ -322,6 +435,7 @@ export class HostComplaintDetailComponent implements OnInit, OnDestroy {
               next: detail => {
                 if (id !== this.ticketId) return;
                 this.ticket.set(detail);
+                this.loadedAt = Date.now();
                 this.sendingReply.set(false);
               },
               error: () => {

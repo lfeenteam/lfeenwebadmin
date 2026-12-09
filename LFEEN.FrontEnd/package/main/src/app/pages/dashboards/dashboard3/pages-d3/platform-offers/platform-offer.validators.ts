@@ -17,6 +17,10 @@ export const OFFER_LIMITS = {
 
 export const OFFER_DAYS = ['Sat', 'Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri'];
 
+/** Offer ids are positive whole numbers; anything else in the URL can't be an offer (BUG-2991). */
+export const isOfferId = (id: number | undefined): id is number =>
+  Number.isSafeInteger(id) && (id as number) > 0;
+
 const CODE_RE = /^[A-Za-z0-9_-]+$/;
 const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?$/;
 
@@ -30,10 +34,27 @@ export function parseLocal(v: unknown): Date | null {
   return Number.isNaN(d.getTime()) ? null : d;
 }
 
+/**
+ * The coupon code as the API stores and matches it: trimmed and upper-cased
+ * (BUG-0900), so "abc " and "ABC" are the same code everywhere.
+ */
+export function normalizeOfferCode(v: unknown): string {
+  return String(v ?? '').trim().toUpperCase();
+}
+
 export const offerCodeValidator: ValidatorFn = (c) =>
-  empty(c.value) || CODE_RE.test(String(c.value))
+  empty(c.value) || CODE_RE.test(normalizeOfferCode(c.value))
     ? null
     : { codePattern: true };
+
+/**
+ * Text made only of spaces counts as missing (BUG-0900): reported as `required`
+ * so it shows the same "required" message and the row errors already in place.
+ */
+export const notBlankValidator: ValidatorFn = (c) =>
+  typeof c.value === 'string' && c.value.length > 0 && !c.value.trim()
+    ? { required: true }
+    : null;
 
 export const timeValidator: ValidatorFn = (c) =>
   empty(c.value) || TIME_RE.test(String(c.value)) ? null : { time: true };

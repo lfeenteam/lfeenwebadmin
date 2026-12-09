@@ -1,0 +1,190 @@
+// Unit review section bar: back, position, status and connected step circles.
+// d3 palette tokens (light/dark); calm motion.
+
+$ease: cubic-bezier(0.22, 1, 0.36, 1);
+
+@keyframes us-rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+@keyframes us-pop { 0% { opacity: 0; transform: scale(0.5); } 70% { transform: scale(1.1); } 100% { opacity: 1; transform: scale(1); } }
+@keyframes us-line { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@keyframes us-pulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(17, 17, 16, 0.18); } 50% { box-shadow: 0 0 0 6px rgba(17, 17, 16, 0); } }
+
+:host { display: block; margin-bottom: 16px; }
+
+.us {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 16px;
+  border: 1px solid var(--d3-ink-200);
+  border-radius: 22px;
+  background: var(--d3-ink-0);
+  font-family: 'Cairo', sans-serif;
+  animation: us-rise 0.5s $ease both;
+
+  h2, small, span, button { font-family: 'Cairo', sans-serif; }
+}
+
+.us-top { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+
+.us-back {
+  width: 38px;
+  height: 38px;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  border: 1px solid var(--d3-ink-200);
+  border-radius: 11px;
+  background: var(--d3-ink-0);
+  color: var(--d3-ink-900);
+  cursor: pointer;
+  transition: background-color 0.25s ease, border-color 0.25s ease;
+
+  i-tabler { transition: transform 0.3s $ease; }
+  &:hover { background: var(--d3-ink-50); border-color: var(--d3-ink-300); }
+  &:hover i-tabler { transform: translateX(var(--us-back, 3px)); }
+  &:focus-visible { outline: 2px solid var(--d3-ink-900); outline-offset: 2px; }
+}
+
+.us[dir='ltr'] .us-back { --us-back: -3px; }
+
+.us-title {
+  flex: 1;
+  min-width: 0;
+
+  small { display: block; color: var(--d3-ink-500); font-size: 12px; font-weight: 700; }
+  h2 { margin: 0; color: var(--d3-ink-900); font-size: 18px; font-weight: 900; }
+}
+
+.us-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 11px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 800;
+  white-space: nowrap;
+
+  &::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+
+  &.is-ok   { color: var(--d3-green-600); background: var(--d3-green-50); border-color: var(--d3-green-200); }
+  &.is-bad  { color: var(--d3-red-600);   background: var(--d3-red-50);   border-color: var(--d3-red-200); }
+  &.is-mute { color: var(--d3-ink-600);   background: var(--d3-ink-100);  border-color: var(--d3-ink-200); }
+}
+
+.us-steps { display: flex; margin: 0; padding: 0; list-style: none; }
+
+.us-step { position: relative; display: flex; flex: 1; min-width: 0; flex-direction: column; align-items: center; }
+
+// Connector from this circle to the next; fills once this step is decided.
+.us-line {
+  position: absolute;
+  top: 17px;
+  inset-inline-start: 50%;
+  width: 100%;
+  height: 2px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--d3-ink-100);
+
+  i {
+    display: block;
+    width: 100%;
+    height: 100%;
+    transform-origin: right center;
+    animation: us-line 0.6s $ease both;
+
+    &.is-approved { background: var(--d3-green-600); }
+    &.is-rejected { background: var(--d3-red-600); }
+    &.is-pending, &.is-info { background: transparent; }
+  }
+}
+
+.us[dir='ltr'] .us-line i { transform-origin: left center; }
+
+.us-step__btn {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+
+  &:focus-visible { outline: 2px solid var(--d3-ink-900); outline-offset: 4px; border-radius: 10px; }
+}
+
+.us-dot {
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  border: 1px solid var(--d3-ink-200);
+  border-radius: 50%;
+  background: var(--d3-ink-50);
+  color: var(--d3-ink-500);
+  font-size: 13px;
+  font-weight: 900;
+  transition: transform 0.3s $ease;
+
+  &.is-approved { border-color: var(--d3-green-600); background: var(--d3-green-600); color: #fff; animation: us-pop 0.45s $ease both; }
+  &.is-rejected { border-color: var(--d3-red-600); background: var(--d3-red-600); color: #fff; animation: us-pop 0.45s $ease both; }
+  &.is-current:not(.is-approved):not(.is-rejected) {
+    border: 2px solid var(--d3-ink-900);
+    background: var(--d3-ink-0);
+    color: var(--d3-ink-900);
+    animation: us-pulse 2.4s ease-in-out infinite;
+  }
+}
+
+.us-step__btn:hover .us-dot { transform: scale(1.1); }
+
+.us-label {
+  max-width: 100%;
+  overflow: hidden;
+  padding: 0 4px;
+  color: var(--d3-ink-500);
+  font-size: 12px;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  transition: color 0.25s ease;
+
+  &.is-current { color: var(--d3-ink-900); font-weight: 900; }
+}
+
+.us-step__btn:hover .us-label { color: var(--d3-ink-900); }
+
+// Sized icons: centre them (icon-N classes force a taller line-height).
+i-tabler[class*='icon-'] {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1 !important;
+}
+
+// Many steps on a phone: only the current label stays.
+@media (max-width: 700px) {
+  .us-label:not(.is-current) { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .us, .us-line i, .us-dot { animation: none !important; }
+  .us-back i-tabler, .us-dot, .us-label { transition: none; }
+}
+
+// Drawn from the cached unit while switching sections: no entrance replay.
+.us.is-instant,
+.us.is-instant .us-line i,
+.us.is-instant .us-dot.is-approved,
+.us.is-instant .us-dot.is-rejected { animation: none; }
+
+// First load, before the unit arrives: neutral steps, no numbers or statuses yet.
+.us.is-loading .us-dot { color: transparent; }
+.us.is-loading .us-line i { transform: scaleX(0); animation: none; }

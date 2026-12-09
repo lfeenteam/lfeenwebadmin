@@ -4,9 +4,11 @@
     <app-dashboard3-sidebar
       class="dashboard-sidebar"
       [attr.dir]="currentDir()"
-      [(collapsed)]="sidebarCollapsed"
+      [collapsed]="sidebarCollapsed"
+      (collapsedChange)="onSidebarCollapsedChange($event)"
     
       [mobileMode]="sidebarMobileOpen"
+      [modal]="drawerModal"
       (mobileClose)="closeMobileSidebar()"></app-dashboard3-sidebar>
   }
 
@@ -15,12 +17,13 @@
     <div class="sidebar-overlay" (click)="closeMobileSidebar()"></div>
   }
 
-  <!-- Main Content -->
-  <div class="content-area flex-grow-1 d-flex flex-column">
+  <!-- Main Content (inert behind the open mobile drawer, so Tab can't reach what the backdrop hides) -->
+  <div class="content-area flex-grow-1 d-flex flex-column" [class.is-canvas]="!isLoginRoute && headerType === 'ceo'"
+       [attr.inert]="drawerModal ? '' : null">
     <!-- Header -->
     @if (!isLoginRoute) {
       @if (headerType === 'ceo') {
-        <app-dashboard3-header (sidebarToggle)="toggleMobileSidebar()"></app-dashboard3-header>
+        <app-dashboard3-header [sidebarOpen]="sidebarMobileOpen" (sidebarToggle)="toggleMobileSidebar()"></app-dashboard3-header>
       } @else if (pageTitleKey) {
         <app-dashboard3-page-header
           [titleKey]="pageTitleKey"
@@ -34,6 +37,7 @@
           [showBack]="pageShowBack"
           [statusBadge]="pageStatusBadge"
           [actionButton]="headerActionButton"
+          [sidebarOpen]="sidebarMobileOpen"
           (sidebarToggle)="toggleMobileSidebar()"
           (back)="onPageBack()"
           (action)="onPageAction($event)">
@@ -41,14 +45,15 @@
       }
     }
 
-    <!-- Routed Page Content -->
-    <div class="page-content" [class.p-0]="isLoginRoute">
+    <!-- Routed Page Content: the page's one <main> landmark (BUG-3622). The header above stays
+         outside it as the banner; pages use <section>/<div>, never a <main> of their own. -->
+    <main class="page-content" id="d3-main-content" [class.p-0]="isLoginRoute">
       <router-outlet></router-outlet>
-    </div>
+    </main>
   </div>
 
   <!-- Floating customer-chat button (not on the complaints pages, which show the chats themselves) -->
   @if (!isLoginRoute && !isComplaintsRoute) {
-    <app-client-chat-fab></app-client-chat-fab>
+    <app-client-chat-fab [attr.inert]="drawerModal ? '' : null"></app-client-chat-fab>
   }
 </div>

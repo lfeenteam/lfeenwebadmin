@@ -5,12 +5,12 @@
 [hidden] { display: none !important; }
 
 // Palette used only on this page (kept close to the shared demo-accounts tokens).
-$ink: #111110;
-$muted: #6B6B67;
-$faint: #9E9E9A;
-$line: #E2E8F0;
-$soft: #F8FAFC;
-$ring: rgba(17, 17, 16, 0.08);
+$ink: var(--d3-ink-900);
+$muted: var(--d3-ink-600);
+$faint: var(--d3-ink-500);
+$line: var(--d3-slate-200);
+$soft: var(--d3-slate-50);
+$ring: color-mix(in srgb, var(--d3-ink-900) 8%, transparent);
 
 .da-create { gap: 20px; }
 
@@ -22,7 +22,7 @@ $ring: rgba(17, 17, 16, 0.08);
   gap: 16px;
   flex-wrap: wrap;
   padding-bottom: 18px;
-  border-bottom: 1px solid #F1F5F9;
+  border-bottom: 1px solid var(--d3-slate-100);
 
   h2 { margin: 2px 0 0; font-size: 22px; font-weight: 800; color: $ink; letter-spacing: -0.2px; }
   p { margin: 4px 0 0; font-size: 13px; font-weight: 500; color: $muted; }
@@ -44,7 +44,7 @@ $ring: rgba(17, 17, 16, 0.08);
   transition: color 0.2s ease;
 
   &:hover:not(:disabled) { color: $ink; }
-  &:focus-visible { outline: 2px solid #94a3b8; outline-offset: 2px; border-radius: 4px; }
+  &:focus-visible { outline: 2px solid var(--d3-slate-400); outline-offset: 2px; border-radius: 4px; }
 }
 
 // ── Section cards ───────────────────────────────────────────
@@ -56,7 +56,7 @@ $ring: rgba(17, 17, 16, 0.08);
 
   &:focus-within { box-shadow: 0 4px 16px rgba(16, 24, 40, 0.06); }
 
-  .da-acc__body { gap: 20px; margin-top: 20px; padding-top: 20px; border-top: 1px solid #F1F5F9; }
+  .da-acc__body { gap: 20px; margin-top: 20px; padding-top: 20px; border-top: 1px solid var(--d3-slate-100); }
   .da-step { width: 28px; height: 28px; font-size: 13px; border-radius: 9px; }
 
   @media (max-width: 576px) { padding: 16px; }
@@ -78,7 +78,7 @@ $ring: rgba(17, 17, 16, 0.08);
   color: $faint;
 }
 
-.dc-divider { height: 1px; background: #F1F5F9; margin: 0; }
+.dc-divider { height: 1px; background: var(--d3-slate-100); margin: 0; }
 
 // Two fields side by side.
 .da-row {
@@ -94,19 +94,19 @@ $ring: rgba(17, 17, 16, 0.08);
 .da-field { gap: 8px; }
 
 .da-input {
-  background: #fff;
+  background: var(--d3-ink-0);
   border-color: $line;
   transition: border-color 0.2s ease, box-shadow 0.2s ease;
 
-  &:hover:not(:disabled):not(:focus) { border-color: #CBD5E1; }
+  &:hover:not(:disabled):not(:focus) { border-color: var(--d3-slate-300); }
   &:focus { border-color: $ink; box-shadow: 0 0 0 4px $ring; }
-  &.invalid { border-color: #f87171; box-shadow: 0 0 0 4px rgba(220, 38, 38, 0.08); }
+  &.invalid { border-color: var(--d3-red-400); box-shadow: 0 0 0 4px rgba(220, 38, 38, 0.08); }
   &:disabled { background: $soft; color: $faint; }
 }
 
-// Browser autofill paints inputs blue; keep them white.
+// Browser autofill paints inputs blue; keep them the card colour (white, or dark in dark mode).
 .da-input:-webkit-autofill {
-  -webkit-box-shadow: 0 0 0 1000px #fff inset;
+  -webkit-box-shadow: 0 0 0 1000px var(--d3-ink-0) inset;
   -webkit-text-fill-color: $ink;
 }
 
@@ -141,7 +141,7 @@ $ring: rgba(17, 17, 16, 0.08);
   margin-inline-start: 6px;
   padding: 1px 8px;
   border-radius: 999px;
-  background: #F1F5F9;
+  background: var(--d3-slate-100);
   color: $muted;
   font-size: 11px;
   font-weight: 600;
@@ -174,11 +174,10 @@ $ring: rgba(17, 17, 16, 0.08);
   padding: 14px;
   border-radius: 14px;
   border: 1.5px solid $line;
-  background: #fff;
+  background: var(--d3-ink-0);
   transition: border-color 0.2s ease, background 0.2s ease, box-shadow 0.2s ease;
 
-  &:hover:not(:disabled):not(.active) { border-color: #CBD5E1; background: $soft; }
-  &:focus-visible { box-shadow: 0 0 0 4px $ring; }
+  &:hover:not(:disabled):not(.active) { border-color: var(--d3-slate-300); background: $soft; }
   &:disabled { opacity: 0.5; cursor: not-allowed; }
 
   &__icon {
@@ -189,7 +188,7 @@ $ring: rgba(17, 17, 16, 0.08);
     align-items: center;
     justify-content: center;
     flex-shrink: 0;
-    background: #F1F5F9;
+    background: var(--d3-slate-100);
     color: $muted;
     transition: background 0.2s ease, color 0.2s ease;
   }
@@ -210,7 +209,7 @@ $ring: rgba(17, 17, 16, 0.08);
     width: 18px;
     height: 18px;
     border-radius: 50%;
-    border: 1.5px solid #CBD5E1;
+    border: 1.5px solid var(--d3-slate-300);
     flex-shrink: 0;
     margin-top: 2px;
     box-sizing: border-box;
@@ -219,10 +218,10 @@ $ring: rgba(17, 17, 16, 0.08);
 
   &.active {
     border-color: $ink;
-    background: #fff;
+    background: var(--d3-ink-0);
     box-shadow: 0 0 0 4px $ring;
 
-    .dc-option__icon { background: $ink; color: #fff; }
+    .dc-option__icon { background: $ink; color: var(--d3-ink-0); }
     .dc-option__radio { border: 5px solid $ink; }
   }
 
@@ -242,8 +241,8 @@ $ring: rgba(17, 17, 16, 0.08);
     &.active {
       box-shadow: none;
       background: $ink;
-      .dc-option__icon { background: none; color: #fff; }
-      .dc-option__text strong { color: #fff; }
+      .dc-option__icon { background: none; color: var(--d3-ink-0); }
+      .dc-option__text strong { color: var(--d3-ink-0); }
     }
   }
 }
@@ -265,11 +264,11 @@ $ring: rgba(17, 17, 16, 0.08);
   border: 1px solid $line;
   border-radius: 12px;
   overflow: hidden;
-  background: #fff;
+  background: var(--d3-ink-0);
   transition: border-color 0.2s ease, box-shadow 0.2s ease;
 
   &:focus-within { border-color: $ink; box-shadow: 0 0 0 4px $ring; }
-  &.invalid { border-color: #f87171; }
+  &.invalid { border-color: var(--d3-red-400); }
 
   button {
     all: unset;
@@ -283,7 +282,7 @@ $ring: rgba(17, 17, 16, 0.08);
     background: $soft;
     transition: background 0.2s ease, color 0.2s ease;
 
-    &:hover:not(:disabled) { background: #F1F5F9; color: $ink; }
+    &:hover:not(:disabled) { background: var(--d3-slate-100); color: $ink; }
     &:disabled { opacity: 0.4; cursor: not-allowed; }
   }
 
@@ -296,7 +295,7 @@ $ring: rgba(17, 17, 16, 0.08);
     font-size: 15px;
     font-weight: 800;
     color: $ink;
-    background: #fff;
+    background: var(--d3-ink-0);
   }
 }
 
@@ -310,7 +309,7 @@ $ring: rgba(17, 17, 16, 0.08);
   padding: 0 14px;
   border-radius: 999px;
   border: 1px solid $line;
-  background: #fff;
+  background: var(--d3-ink-0);
   display: inline-flex;
   align-items: center;
   gap: 4px;
@@ -319,8 +318,8 @@ $ring: rgba(17, 17, 16, 0.08);
   color: $muted;
   transition: all 0.2s ease;
 
-  &:hover:not(:disabled):not(.active) { border-color: #CBD5E1; color: $ink; }
-  &.active { background: $ink; border-color: $ink; color: #fff; }
+  &:hover:not(:disabled):not(.active) { border-color: var(--d3-slate-300); color: $ink; }
+  &.active { background: $ink; border-color: $ink; color: var(--d3-ink-0); }
   &:disabled { opacity: 0.5; cursor: not-allowed; }
 }
 
@@ -332,7 +331,7 @@ $ring: rgba(17, 17, 16, 0.08);
   align-self: flex-start;
   padding: 6px 10px;
   border-radius: 8px;
-  background: #F1F5F9;
+  background: var(--d3-slate-100);
   color: $muted;
   font-size: 12px;
   font-weight: 600;

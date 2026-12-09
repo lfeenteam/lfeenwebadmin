@@ -52,4 +52,14 @@ export class AccountProfileChangesService {
       responseType: 'blob'
     });
   }
+
+  // BUG-1486: the IBAN letter of the pending bank change (PDF or image). 404 = no letter.
+  downloadBankLetter(accountId: string): Observable<Blob> {
+    return this.http.get(`${this.baseUrl}/${accountId}/profile-changes/bank/letter`, { responseType: 'blob' });
+  }
+
+  // BUG-1486: only notifies the owner with the reason — changes nothing on the account. Answers `true`.
+  requestBankUpdate(accountId: string, reason: string): Observable<boolean> {
+    return this.http.post<boolean>(`${this.baseUrl}/${accountId}/bank/request-update`, { reason });
+  }
 }

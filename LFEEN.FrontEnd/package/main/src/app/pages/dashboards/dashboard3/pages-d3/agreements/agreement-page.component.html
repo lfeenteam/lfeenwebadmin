@@ -2,6 +2,15 @@
 
   @if (loading() && !version()) {
     <app-dashboard-loading variant="review" [rows]="4"></app-dashboard-loading>
+  } @else if (loadError()?.kind === 'notFound') {
+    <div class="ag-card ag-empty-card">
+      <app-dashboard-empty variant="error" icon="file-off" titleKey="d3.agreements.errors.notFound"
+        descKey="d3.agreements.errors.notFoundDesc">
+        <div class="ag-empty-actions">
+          <button type="button" class="ag-btn" (click)="back()">{{ 'd3.agreements.errors.backToList' | translate }}</button>
+        </div>
+      </app-dashboard-empty>
+    </div>
   } @else if (loadError()) {
     <div class="ag-card ag-empty-card">
       <app-dashboard-empty variant="error" icon="cloud-off" titleKey="d3.agreements.errors.loadVersionTitle"
@@ -28,14 +37,14 @@
 
     <!-- Leaves the screen when the header sticks — drives the «stuck» shadow. -->
     <div #stickSentinel class="agv-stick-sentinel" aria-hidden="true"></div>
-    <header class="agv-head" [class.is-sticky]="editable()" [class.is-stuck]="editable() && headStuck()">
+    <header class="agv-head">
       <div class="agv-head-main">
         <div class="agv-title-row">
           <button type="button" class="ag-btn ag-btn--icon agv-back" (click)="back()"
             [attr.aria-label]="'d3.agreements.actions.back' | translate" [title]="'d3.agreements.actions.back' | translate">
             <i-tabler [name]="dir === 'rtl' ? 'arrow-right' : 'arrow-left'"></i-tabler>
           </button>
-          <h1 class="agv-title">{{ pageTitle(v) }}</h1>
+          <h2 class="agv-title">{{ pageTitle(v) }}</h2>
         </div>
         <div class="agv-head-meta">
           <span class="ag-badge" [ngClass]="labels.statusClass(v)">{{ labels.statusLabel(v) }}</span>
@@ -168,7 +177,9 @@
     }
 
     @if (editable()) {
-      <!-- ── editor ──────────────────────────────────────────── -->
+      <!-- ── editor + outline (clause index, what is missing before publishing) ── -->
+      <div class="agx-edit">
+      <div class="agx-edit__main">
       <section class="ag-card agv-section">
         <h2 class="agv-section-title">{{ 'd3.agreements.form.dataTitle' | translate }}</h2>
         <div class="agv-grid">
@@ -206,12 +217,17 @@
 
       <div class="agv-clauses" cdkDropList (cdkDropListDropped)="dropClause($event)" [cdkDropListData]="clauses">
         @for (c of clauses; track c.key; let i = $index; let first = $first; let last = $last) {
-          <article class="ag-card agv-clause" cdkDrag [cdkDragData]="c" [class.has-error]="clauseHasError(i)">
+          <article class="ag-card agv-clause" cdkDrag [cdkDragData]="c" [class.has-error]="clauseHasError(i)" [id]="'agc-card-' + c.key">
             <div class="agv-clause-head">
               <span class="agv-chip">{{ labels.num(i + 1) }}</span>
               <button type="button" class="agv-clause-toggle" (click)="toggleClause(c)" [attr.aria-expanded]="c.open"
                 [attr.aria-controls]="'agc-body-' + c.key">
-                <span class="agv-clause-title">{{ clauseHeading(c) }}</span>
+                <span class="agx-clause-text">
+                  <span class="agv-clause-title">{{ clauseHeading(c) }}</span>
+                  @if (!c.open && (labels.lang === 'en' ? c.contentEn : c.contentAr)) {
+                    <small class="agx-clause-peek">{{ labels.lang === 'en' ? c.contentEn : c.contentAr }}</small>
+                  }
+                </span>
                 <i-tabler [name]="c.open ? 'chevron-up' : 'chevron-down'" class="agv-chevron"></i-tabler>
               </button>
               <div class="agv-clause-tools">
@@ -224,7 +240,8 @@
                   [attr.aria-label]="'d3.agreements.form.moveDown' | translate">
                   <i-tabler name="arrow-down"></i-tabler>
                 </button>
-                <span class="agv-drag" cdkDragHandle [attr.aria-label]="'d3.agreements.form.drag' | translate">
+                <!-- Mouse/touch only: the keyboard and screen readers use the move up/down buttons beside it (BUG-3503) -->
+                <span class="agv-drag" cdkDragHandle aria-hidden="true" [title]="'d3.agreements.form.drag' | translate">
                   <i-tabler name="grip-vertical"></i-tabler>
                 </span>
               </div>
@@ -268,6 +285,71 @@
         <i-tabler name="plus" class="ag-btn-icon"></i-tabler>
         {{ 'd3.agreements.form.addClause' | translate }}
       </button>
+
+      <!-- Save / publish at the end of the editor as well (the header no longer stays pinned) -->
+      <div class="ag-card agx-foot">
+        <span class="agx-foot__state">
+          @if (saving()) { {{ 'd3.agreements.saving' | translate }} }
+          @else if (dirty()) { <span class="agv-dot"></span>{{ 'd3.agreements.unsavedChanges' | translate }} }
+          @else if (v.updatedAt) { {{ 'd3.agreements.lastSaved' | translate: { date: labels.date(v.updatedAt, true) } }} }
+        </span>
+        <div class="agx-foot__actions">
+          <button type="button" class="ag-btn" [disabled]="saving() || busy() || !dirty()" (click)="save()">
+            {{ (saving() ? 'd3.agreements.saving' : 'd3.agreements.actions.save') | translate }}
+          </button>
+          @if (canPublish()) {
+            <button type="button" class="ag-btn ag-btn--primary" [disabled]="saving() || busy()" (click)="publish()">
+              {{ 'd3.agreements.actions.publish' | translate }}
+            </button>
+          }
+        </div>
+      </div>
+      </div>
+
+      <aside class="agx-outline">
+        <div class="ag-card agx-ob">
+          <h3>{{ 'd3.agreements.outline.title' | translate }} <span>{{ labels.num(clauses.length) }}</span></h3>
+          @if (clauses.length) {
+            <ol class="agx-ol">
+              @for (c of clauses; track c.key; let i = $index) {
+                <li>
+                  <button type="button" [class.is-open]="c.open" [class.has-error]="clauseHasError(i)" (click)="goToClause(i)">
+                    <i>{{ labels.num(i + 1) }}</i>
+                    <span>{{ clauseHeading(c) }}</span>
+                  </button>
+                </li>
+              }
+            </ol>
+          } @else {
+            <p class="agx-ob__empty">{{ 'd3.agreements.form.noClauses' | translate }}</p>
+          }
+        </div>
+
+        <div class="ag-card agx-ob">
+          <h3>{{ 'd3.agreements.outline.ready' | translate }}</h3>
+          <ul class="agx-chk">
+            <li [class.is-ok]="dataReady">
+              <i><i-tabler [name]="dataReady ? 'check' : 'exclamation-mark'" class="icon-12"></i-tabler></i>
+              {{ 'd3.agreements.outline.data' | translate }}
+            </li>
+            <li [class.is-ok]="clauses.length > 0">
+              <i><i-tabler [name]="clauses.length ? 'check' : 'exclamation-mark'" class="icon-12"></i-tabler></i>
+              {{ labels.clauses(clauses.length) }}
+            </li>
+            <li [class.is-ok]="firstIncompleteClause < 0">
+              <i><i-tabler [name]="firstIncompleteClause < 0 ? 'check' : 'exclamation-mark'" class="icon-12"></i-tabler></i>
+              @if (firstIncompleteClause < 0) {
+                {{ 'd3.agreements.outline.clausesComplete' | translate }}
+              } @else {
+                <button type="button" class="agx-chk__link" (click)="goToClause(firstIncompleteClause)">
+                  {{ 'd3.agreements.outline.clauseMissing' | translate: { n: labels.num(firstIncompleteClause + 1) } }}
+                </button>
+              }
+            </li>
+          </ul>
+        </div>
+      </aside>
+      </div>
 
     } @else {
       <!-- ── read-only view ──────────────────────────────────── -->

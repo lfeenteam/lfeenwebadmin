@@ -11,12 +11,15 @@ import { filter } from 'rxjs';
 import { format } from 'date-fns';
 import { ar, enUS } from 'date-fns/locale';
 import { parseApiUtc } from 'src/app/utils/date-format.util';
-import { RECEIPT_ALLOWED_TYPES, RECEIPT_MAX_BYTES, RecalculationState, SettlementActionResult, recalculationStateOf } from '../../interfaces/settlement.model';
+import {
+  PayoutBlocker, RECEIPT_ALLOWED_TYPES, RECEIPT_MAX_BYTES, RecalculationBlocker, RecalculationState, SettlementActionResult, recalculationStateOf,
+} from '../../interfaces/settlement.model';
 import { isIbanMismatchError, isReceiptRequiredError, isStaleStateError, PayoutBlock, payoutBlockOf, resolveSettlementError } from '../../interfaces/settlement-error.util';
-import { rawBlockerTexts } from '../../interfaces/settlement-labels.util';
+import { PayoutBlockersComponent } from '../payout-blockers/payout-blockers.component';
 import { SettlementsService } from '../../services/settlements.service';
 import { appLocale } from 'src/app/utils/locale-format.util';
 import { RecalculationDialogComponent, RecalculationDialogData, RecalculationDialogResult } from '../recalculation-dialog/recalculation-dialog.component';
+import { CopyService } from '../../../../services/copy.service';
 
 export interface SettlementDetailDialogData {
   id: string;
@@ -74,10 +77,42 @@ export interface SettlementDetailDialogData {
   receiptUrl: string | null;
   /** Failed payouts: the reason the admin recorded. */
   rejectionReason: string | null;
-  /** The leftover payout created by a partial transfer (originatingPayoutId set). */
+  /** The leftover payout created by a partial transfer. Its entries and period are the ORIGINAL payout's. */
   isRemainder: boolean;
-  /** payoutReference of the original payout, when it's in the loaded list; '' otherwise. */
+  /** payoutReference of the original payout; '' when unknown. */
   originatingReference: string;
+  /** Remainder figures (BUG-1489) — null when the API didn't send them (older build). */
+  remainder: SettlementRemainderInfo | null;
+  /** TAS-2552: all the merchant's payouts are held by a platform suspension / ban. Hold / release-hold stay available. */
+  accountPayoutsOnHold?: boolean;
+  /** BUG-1485: chargebacks settled in this payout, pre-formatted by the opener. */
+  chargebacks?: SettlementDetailDialogChargeback[];
+}
+
+/**
+ * One chargeback line of a payout. `deduction` (red) and `return` (green) are lines of their own
+ * inside the totals; `paymentLine` is already inside a booking's payment line (info only).
+ */
+export interface SettlementDetailDialogChargeback {
+  chargebackId: string | null;
+  kind: 'deduction' | 'return' | 'paymentLine';
+  bookingNumber: string;
+  reference: string;
+  /** Signed and formatted: negative = deducted from the merchant, positive = returned to them. */
+  amount: string;
+  /** Translation key of the chargeback status, or null to show `status` as-is. */
+  statusKey: string | null;
+  status: string;
+}
+
+/** How a remainder payout came about — amounts pre-formatted by the opener. */
+export interface SettlementRemainderInfo {
+  /** Opens the original payout; null = show its reference without a link. */
+  originalPayoutId: string | null;
+  originalNetFormatted: string;
+  previouslyTransferredFormatted: string;
+  remainderFormatted: string;
+  partialReason: string;
 }
 
 /** One booking payment covered by the payout — amounts are pre-formatted by the opener. */
@@ -93,12 +128,15 @@ export interface SettlementDetailDialogEntry {
 /**
  * `refresh` = the payout is no longer in the state we opened it in — reload the list.
  * `recalculated` = its totals changed — reload the list and reopen the payout with the new figures.
+ * `openOriginal` = a remainder's link to its original payout — open that one's details
+ * (`refresh` = the list went stale meanwhile, e.g. after a refused execute).
  */
 export type SettlementDialogResult =
   | { decision: 'approved' }
   | { decision: 'rejected'; reason: string }
   | { decision: 'refresh' }
   | { decision: 'recalculated' }
+  | { decision: 'openOriginal'; id: string; refresh: boolean }
   | undefined;
 
 type DialogStep = 'details' | 'confirmTransfer' | 'success' | 'confirmReject' | 'rejectSuccess';
@@ -113,11 +151,12 @@ const round2 = (value: number): number => Math.round(value * 100) / 100;
 @Component({
   selector: 'app-settlement-detail-dialog',
   standalone: true,
-  imports: [CommonModule, FormsModule, MaterialModule, TranslateModule, TablerIconsModule],
+  imports: [CommonModule, FormsModule, MaterialModule, TranslateModule, TablerIconsModule, PayoutBlockersComponent],
   templateUrl: './settlement-detail-dialog.component.html',
-  styleUrl: './settlement-detail-dialog.component.scss'
+  styleUrls: ['./settlement-detail-dialog.component.scss', './settlement-detail-layout.scss']
 })
 export class SettlementDetailDialogComponent {
+  private readonly copier = inject(CopyService);
   private translate = inject(TranslateService);
   private toastr = inject(ToastrService);
   private service = inject(SettlementsService);
@@ -132,8 +171,9 @@ export class SettlementDetailDialogComponent {
 
   /** Dry-run verdict for a payout listed by recalculation-preview; null = not listed / not checked yet. */
   recalcState: RecalculationState | null = null;
-  /** The core's raw (technical, English) blocker texts — shown only under a collapsed "Details". */
-  holdReasons: string[] = [];
+  /** What holds the payout, from the dry run — rendered by <app-payout-blockers>. */
+  holdBlockers: RecalculationBlocker[] = [];
+  holdBlockerDetails: PayoutBlocker[] | null = null;
   checkingRecalc = false;
   readonly trxReferenceMax = TRX_REFERENCE_MAX;
   readonly rejectReasonMax = REJECT_REASON_MAX;
@@ -191,7 +231,8 @@ export class SettlementDetailDialogComponent {
       next: res => {
         this.checkingRecalc = false;
         this.recalcState = recalculationStateOf(res);
-        this.holdReasons = rawBlockerTexts(res.blockers);
+        this.holdBlockers = res.blockers ?? [];
+        this.holdBlockerDetails = res.blockerDetails ?? null;
       },
       // Can't tell — keep the safe default; a refused execute still explains itself.
       error: () => {
@@ -299,11 +340,14 @@ export class SettlementDetailDialogComponent {
     this.dialogRef.close(undefined);
   }
 
+  /** IBAN in groups of four for reading aloud / checking against the bank app (copy still sends the raw value). */
+  get ibanGrouped(): string {
+    return this.data.hasIban ? this.data.iban.replace(/\s+/g, '').replace(/(.{4})(?=.)/g, '$1 ') : this.data.iban;
+  }
+
   copyIban(): void {
     if (!this.data.hasIban) return;
-    navigator.clipboard?.writeText(this.data.iban).then(() => {
-      this.toastr.success(this.translate.instant('d3.settlements.detail.ibanCopied'));
-    });
+    this.copier.copy(this.data.iban, { successKey: 'd3.settlements.detail.ibanCopied' });
   }
 
   // ── Receipt file ────────────────────────────────────────────
@@ -374,7 +418,7 @@ export class SettlementDetailDialogComponent {
     return !this.submitting
       && this.data.hasIban && !this.ibanMismatch
       // A refund in progress clears by itself, so trying again later is allowed; the other blocks need action first.
-      && !this.mustRecalculate && !this.isOnHold && !this.checkingRecalc
+      && !this.mustRecalculate && !this.isOnHold && !this.checkingRecalc && !this.heldBySanction
       && (!this.block || this.block.kind === 'refundInProgress')
       && amount !== null && amount > 0 && !this.amountExceedsNet
       && !!trx && trx.length <= TRX_REFERENCE_MAX
@@ -529,10 +573,48 @@ export class SettlementDetailDialogComponent {
     });
   }
 
+  /** Remainder payout: hand over to the list, which loads and opens the original (it may be on another tab). */
+  openOriginal(): void {
+    const id = this.data.remainder?.originalPayoutId;
+    if (!id || this.submitting) return;
+    this.dialogRef.close({ decision: 'openOriginal', id, refresh: !!this.block || this.ibanMismatch });
+  }
+
+  /** TAS-2552: known from the list, or learned from a refused execute (409 PAYOUTS_ON_HOLD_BY_SANCTION). */
+  get heldBySanction(): boolean {
+    return !!this.data.accountPayoutsOnHold || this.block?.kind === 'sanctionHold';
+  }
+
+  /** The merchant's page, on the actions tab — where the payouts are released. */
+  openMerchantSanctions(): void {
+    const lang = this.router.url.split('/')[1] || 'ar';
+    this.dialogRef.close(this.block ? { decision: 'refresh' } : undefined);
+    this.router.navigate(['/', lang, 'd3', 'account-management', 'review', this.data.accountId], { queryParams: { tab: 'sanctions' } });
+  }
+
   /** Opens the Settlements "Merchant debts" tab, filtered on this merchant. */
   openDebts(): void {
     const lang = this.router.url.split('/')[1] || 'ar';
     this.dialogRef.close(this.block ? { decision: 'refresh' } : undefined);
     this.router.navigate(['/', lang, 'd3', 'settlements'], { queryParams: { tab: 'debts', accountId: this.data.accountId } });
+  }
+
+  // ── Chargebacks (BUG-1485) ──────────────────────────────────
+
+  /** Deduction / Return lines — counted in the payout totals but not part of `entries`. */
+  get chargebackLines(): SettlementDetailDialogChargeback[] {
+    return (this.data.chargebacks ?? []).filter(c => c.kind !== 'paymentLine');
+  }
+
+  /** Already inside a payment line's amount — information only, never added to the totals again. */
+  get chargebackInfo(): SettlementDetailDialogChargeback[] {
+    return (this.data.chargebacks ?? []).filter(c => c.kind === 'paymentLine');
+  }
+
+  openChargeback(id: string | null): void {
+    if (!id) return;
+    const lang = this.router.url.split('/')[1] || 'ar';
+    this.dialogRef.close(this.block ? { decision: 'refresh' } : undefined);
+    this.router.navigate(['/', lang, 'd3', 'settlements'], { queryParams: { tab: 'chargebacks', chargebackId: id, accountId: null } });
   }
 }

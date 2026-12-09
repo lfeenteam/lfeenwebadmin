@@ -1,0 +1,154 @@
+// Demo links list redesign, on top of the demo-accounts list layout (one filter bar with state
+// tabs, calm table): the batch picker inside the bar, the batch card with a split bar, link cells.
+
+$ease: cubic-bezier(0.22, 1, 0.36, 1);
+$graphite: linear-gradient(135deg, #5a5853 0%, #34332f 45%, #1a1a19 100%);
+
+.da-list > .sl-batch, .da-list > .sl-bulk { animation: dl-rise 0.5s $ease 90ms both; }
+@keyframes dl-rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+
+// State dots on the tabs.
+.dl-stab {
+  &.sl-tab-open .dl-stab__dot { background: var(--d3-ink-400); }
+  &.sl-tab-inprogress .dl-stab__dot { background: var(--d3-amber-500); }
+  &.sl-tab-used .dl-stab__dot { background: var(--d3-green-500); }
+  &.sl-tab-cancelled .dl-stab__dot { background: var(--d3-red-500); }
+  &.sl-tab-expired .dl-stab__dot { background: var(--d3-ink-300); }
+}
+
+// Batch picker: a quiet pill inside the bar.
+.dl-bar .filter-select-native.sl-batch-select {
+  width: auto !important;
+  min-width: 200px;
+  max-width: 300px;
+  height: 38px !important;
+  border: 1px solid transparent;
+  border-radius: 11px;
+  background: var(--d3-ink-100);
+  font-size: 12.5px;
+
+  &:hover { border-color: var(--d3-ink-200); }
+
+  ::ng-deep .mat-mdc-select-trigger { padding: 0 12px; }
+  ::ng-deep .mat-mdc-select-value { font-size: 12.5px; }
+}
+
+.sl-trigger > span { max-width: 220px; }
+
+@media (max-width: 767px) {
+  .dl-bar .filter-select-native.sl-batch-select { flex: 1 1 100%; max-width: none; }
+}
+
+// ── Chosen batch ──
+.sl-batch {
+  gap: 14px 20px;
+  padding: 14px 16px;
+  border-color: var(--d3-ink-200);
+  border-radius: 18px;
+
+  &__icon {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    border-radius: 12px;
+    background: $graphite;
+    color: #fff;
+  }
+
+  &__info { flex: 1 1 220px; }
+
+  &__progress {
+    display: flex;
+    flex: 1 1 280px;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 0;
+  }
+
+  &__counts { gap: 4px 14px; }
+}
+
+.sl-split {
+  display: flex;
+  height: 8px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--d3-ink-100);
+
+  i {
+    display: block;
+    height: 100%;
+    transition: width 0.8s $ease;
+
+    &.ls-used { background: var(--d3-green-500); }
+    &.ls-open { background: var(--d3-ink-500); }
+    &.ls-cancelled { background: var(--d3-red-500); }
+    &.ls-expired { background: var(--d3-ink-300); }
+  }
+}
+
+// The counts under the bar read as a legend: square key, label, number.
+.sl-batch__counts .sl-count {
+  gap: 5px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent !important;
+  color: var(--d3-ink-500) !important;
+  font-size: 11.5px;
+  font-weight: 600;
+
+  b { color: var(--d3-ink-900); }
+
+  em { width: 8px; height: 8px; border-radius: 2px; flex: none; }
+  &.ls-used em { background: var(--d3-green-500); }
+  &.ls-open em { background: var(--d3-ink-500); }
+  &.ls-cancelled em { background: var(--d3-red-500); }
+  &.ls-expired em { background: var(--d3-ink-300); }
+}
+
+// ── Bulk bar ──
+.sl-bulk { border-radius: 14px; background: $graphite; }
+
+// ── Table cells ──
+.sl-table {
+  th, td { padding: 13px 12px !important; }
+  .da-row.sl-selected { background: var(--d3-ink-50); }
+}
+
+.sl-dash { color: var(--d3-ink-300); }
+
+// Kind: graphite for host, quiet for guest (no indigo / emerald).
+.sl-kind {
+  width: 32px !important;
+  height: 32px !important;
+  border-radius: 9px !important;
+
+  &.kind-merchant { background: $graphite !important; color: #fff !important; }
+  &.kind-client { background: var(--d3-ink-100) !important; color: var(--d3-ink-700) !important; }
+}
+
+// "From the batch": a small neutral tag instead of the purple one.
+.sl-from-batch {
+  padding: 0 6px !important;
+  border: 0 !important;
+  border-radius: 6px !important;
+  background: var(--d3-ink-100) !important;
+  color: var(--d3-ink-600) !important;
+  font-size: 10.5px !important;
+  font-weight: 600 !important;
+}
+
+.sl-notes { color: var(--d3-ink-500); }
+
+.sl-code {
+  border-color: var(--d3-ink-200) !important;
+  background: var(--d3-ink-0) !important;
+
+  &__copy { border-radius: 6px; background: var(--d3-ink-100) !important; }
+}
+
+.sl-acc-status { border: 0 !important; background: transparent !important; padding: 0 !important; font-weight: 700; }

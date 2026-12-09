@@ -19,7 +19,7 @@
 .pcq-tabs {
   display: flex;
   gap: 6px;
-  background: #F7F7F5;
+  background: var(--d3-ink-50);
   border-radius: 14px;
   padding: 4px;
 }
@@ -36,18 +36,18 @@
   font-family: inherit;
   font-size: 13px;
   font-weight: 700;
-  color: #6B6B66;
+  color: var(--d3-ink-600);
   cursor: pointer;
 
-  &.active { background: #FFFFFF; color: #111110; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06); }
+  &.active { background: var(--d3-ink-0); color: var(--d3-ink-900); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06); }
 
   &__count {
     min-width: 20px;
     height: 20px;
     padding: 0 6px;
     border-radius: 100px;
-    background: #FFFBEB;
-    color: #B45309;
+    background: var(--d3-amber-50);
+    color: var(--d3-amber-700);
     font-size: 11px;
     display: inline-flex;
     align-items: center;
@@ -57,13 +57,13 @@
 
 .pcq-hint {
   font-size: 12px;
-  color: #9E9E9A;
+  color: var(--d3-ink-500);
   margin: 0;
 }
 
 .pcq-table-wrap {
-  background: #FFFFFF;
-  border: 1px solid #E8E8E4;
+  background: var(--d3-ink-0);
+  border: 1px solid var(--d3-ink-200);
   border-radius: 20px;
   overflow-x: auto;
 }
@@ -78,15 +78,15 @@
     padding: 14px 16px;
     font-size: 12px;
     font-weight: 700;
-    color: #9E9E9A;
-    border-bottom: 1px solid #E8E8E4;
+    color: var(--d3-ink-500);
+    border-bottom: 1px solid var(--d3-ink-200);
     white-space: nowrap;
   }
 
   td {
     padding: 14px 16px;
-    color: #3F3F3B;
-    border-bottom: 1px solid #F1F1EE;
+    color: var(--d3-ink-700);
+    border-bottom: 1px solid var(--d3-ink-100);
     white-space: nowrap;
   }
 
@@ -94,14 +94,14 @@
     cursor: pointer;
     transition: background 0.15s;
 
-    &:hover { background: #FCFCFB; }
+    &:hover { background: var(--d3-ink-25); }
     &:last-child td { border-bottom: none; }
   }
 }
 
-.pcq-ref  { font-weight: 900; color: #111110; }
-.pcq-name { font-weight: 700; color: #111110; }
-.pcq-date { color: #6B6B66; }
+.pcq-ref  { font-weight: 900; color: var(--d3-ink-900); }
+.pcq-name { font-weight: 700; color: var(--d3-ink-900); }
+.pcq-date { color: var(--d3-ink-600); }
 .pcq-open { text-align: end; }
 
 .pcq-chip {
@@ -115,8 +115,9 @@
 
   i-tabler { width: 14px; height: 14px; ::ng-deep svg { width: 14px; height: 14px; } }
 
-  &--branding { color: #1D4ED8; background: #EFF6FF; }
-  &--register { color: #7C3AED; background: #F5F3FF; }
+  &--branding { color: var(--d3-blue-700); background: var(--d3-blue-50); }
+  &--register { color: var(--d3-violet-600); background: var(--d3-violet-50); }
+  &--bank { color: var(--d3-emerald-700); background: var(--d3-emerald-50); }
 }
 
 // Same look as the review button on the account card.
@@ -125,16 +126,16 @@
   height: 40px;
   padding: 0;
   border-radius: 12px;
-  background: #F7F7F5;
-  border: 1px solid #E8E8E4;
-  color: #111110;
+  background: var(--d3-ink-50);
+  border: 1px solid var(--d3-ink-200);
+  color: var(--d3-ink-900);
   display: inline-flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
   transition: background 0.15s;
 
-  &:hover { background: #EFEFEC; }
+  &:hover { background: var(--d3-ink-100); }
 
   i-tabler { width: 20px; height: 20px; ::ng-deep svg { width: 20px; height: 20px; } }
 }
@@ -145,7 +146,7 @@
   align-items: center;
   gap: 12px;
   padding: 48px 0;
-  color: #9E9E9A;
+  color: var(--d3-ink-500);
   font-size: 14px;
 
   p { margin: 0; }
@@ -160,13 +161,13 @@
   align-self: center;
   height: 40px;
   padding: 0 24px;
-  border: 1px solid #E8E8E4;
+  border: 1px solid var(--d3-ink-200);
   border-radius: 12px;
-  background: #FFFFFF;
+  background: var(--d3-ink-0);
   font-family: inherit;
   font-size: 13px;
   font-weight: 700;
-  color: #111110;
+  color: var(--d3-ink-900);
   cursor: pointer;
 
   &:disabled { opacity: 0.5; cursor: not-allowed; }

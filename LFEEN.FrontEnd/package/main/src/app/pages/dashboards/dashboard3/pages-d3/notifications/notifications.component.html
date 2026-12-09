@@ -30,7 +30,7 @@
       <i-tabler name="lock" class="icon-16"></i-tabler>
       <span>{{ 'd3.notifications.forbidden' | translate }}</span>
     </div>
-  } @else if (store.listError()) {
+  } @else if (listError()) {
     <div class="state-banner">
       <i-tabler name="alert-circle" class="icon-16"></i-tabler>
       <span>{{ 'd3.notifications.loadError' | translate }}</span>
@@ -42,10 +42,12 @@
 
   <!-- List -->
   <div class="notifications-list">
-    @if (!store.initialized() && store.loading()) {
+    @if (listLoading()) {
       <div class="empty-state">
         <mat-spinner diameter="32"></mat-spinner>
       </div>
+    } @else if (visibleNotifications().length === 0 && (listError() || store.forbidden())) {
+      <!-- Load failed: the banner above (with retry) is the state; an "empty" message would contradict it -->
     } @else if (visibleNotifications().length === 0) {
       <div class="empty-state">
         <i-tabler name="bell-off" class="empty-icon"></i-tabler>
@@ -100,13 +102,13 @@
     }
   </div>
 
-  <!-- Load more: also shown on an empty category tab, since its items may be on later pages -->
-  @if (store.hasMore()) {
+  <!-- Load more: pages the active tab's own list (a category tab is filtered on the server) -->
+  @if (hasMore()) {
     <div class="load-more-row">
-      @if (store.loadMoreError()) {
+      @if (loadMoreError()) {
         <span class="load-more-error">{{ 'd3.notifications.loadError' | translate }}</span>
       }
-      <button class="load-more-btn" type="button" [disabled]="store.loadingMore()" (click)="store.loadMore()">
+      <button class="load-more-btn" type="button" [disabled]="loadingMore()" (click)="loadMore()">
         <i-tabler name="chevron-down" class="icon-16"></i-tabler>
         {{ 'd3.notifications.loadMore' | translate }}
       </button>

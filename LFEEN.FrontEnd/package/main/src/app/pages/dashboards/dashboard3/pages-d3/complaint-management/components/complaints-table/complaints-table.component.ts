@@ -1,20 +1,22 @@
-import { Component, EventEmitter, Input, OnChanges, Output, SimpleChanges, ViewChild, computed, inject } from '@angular/core';
+import { Component, ElementRef, EventEmitter, Input, OnChanges, Output, SimpleChanges, ViewChild, computed, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { MaterialModule } from 'src/app/material.module';
 import { MatMenu } from '@angular/material/menu';
 import { TablerIconsModule } from 'angular-tabler-icons';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { translatePlural } from 'src/app/pipes/app-plural.pipe';
 import { Subject, debounceTime, distinctUntilChanged, finalize } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ToastrService } from 'ngx-toastr';
 import { DashboardLoadingComponent } from 'src/app/components/dashboard3/dashboard-loading/dashboard-loading.component';
-import { ASSIGN_DELAY_THRESHOLD_HOURS, AssignableEmployee, CLIENT_TICKET_DEPARTMENT_OPTIONS, COMPLAINT_PERMISSION_PREFIXES, Complaint, ComplaintTab, isInactiveEmployee, isUnengagedStatus } from '../../interfaces/complaint.model';
+import { ASSIGN_DELAY_THRESHOLD_HOURS, AssignableEmployee, CLIENT_TICKET_DEPARTMENT_OPTIONS, COMPLAINT_PERMISSION_PREFIXES, Complaint, ComplaintTab, isInactiveEmployee, isUnengagedStatus, ticketSubjectLabelKey } from '../../interfaces/complaint.model';
 import { LoginService } from '../../../../services/login/login.service';
 import { PermissionService } from '../../../../services/permission.service';
 import { ComplaintService } from '../../services/complaint.service';
 import { appLocale } from 'src/app/utils/locale-format.util';
 import { getVisiblePages } from 'src/app/utils/pagination.util';
+import { ADMIN_SEARCH_MAX_LENGTH, clampSearch } from '../../../../utils/search-text.util';
 
 @Component({
   selector: 'app-complaints-table',
@@ -57,6 +59,7 @@ export class ComplaintsTableComponent implements OnChanges {
   @Output() clearFilters = new EventEmitter<void>();
 
   @ViewChild('assignMenu') assignMenu!: MatMenu;
+  @ViewChild('assignSearchInput') assignSearchInput?: ElementRef<HTMLInputElement>;
 
   private translate = inject(TranslateService);
   private toastr = inject(ToastrService);
@@ -69,6 +72,8 @@ export class ComplaintsTableComponent implements OnChanges {
   private assignSearchSubject = new Subject<string>();
 
   searchQuery = '';
+  /** The API rejects a longer search with a 400 (BUG-3634). */
+  readonly searchMax = ADMIN_SEARCH_MAX_LENGTH;
   currentPage = 1;
   readonly pageSize = 8;
 
@@ -152,7 +157,7 @@ export class ComplaintsTableComponent implements OnChanges {
   onSearchInput(value: string): void {
     this.currentPage = 1;
     if (this.serverMode) {
-      this.searchSubject.next(value);
+      this.searchSubject.next(clampSearch(value));
     }
   }
 
@@ -174,14 +179,23 @@ export class ComplaintsTableComponent implements OnChanges {
     const formatter = new Intl.NumberFormat(appLocale(this.currentDir === 'rtl' ? 'ar' : 'en'));
 
     if (this.serverMode) {
+      // BUG-2602: the range of rows on this page ("21–22 of 22"), not a fixed/cumulative count.
       const totalCount = this.serverTotalCount ?? 0;
       const pageSize = this.serverPageSize ?? this.pageSize;
-      const shownCount = Math.min(((this.currentPage - 1) * pageSize) + this.complaints.length, totalCount);
       const total = formatter.format(totalCount);
-      const shown = formatter.format(shownCount);
+      if (this.complaints.length === 0) {
+        return this.currentDir === 'rtl'
+          ? `عرض ${formatter.format(0)} من أصل ${total} تذكرة`
+          : `Showing ${formatter.format(0)} of ${total} tickets`;
+      }
+      const startCount = Math.min((this.currentPage - 1) * pageSize + 1, totalCount);
+      const endCount = Math.min(startCount + this.complaints.length - 1, totalCount);
+      const range = startCount === endCount
+        ? formatter.format(startCount)
+        : `${formatter.format(startCount)}–${formatter.format(endCount)}`;
       return this.currentDir === 'rtl'
-        ? `عرض ${shown} من أصل ${total} تذكرة`
-        : `Showing ${shown} of ${total} tickets`;
+        ? `عرض ${range} من أصل ${total} تذكرة`
+        : `Showing ${range} of ${total} tickets`;
     }
 
     const total = formatter.format(this.filtered.length);
@@ -229,6 +243,40 @@ export class ComplaintsTableComponent implements OnChanges {
       : complaint.clientName;
   }
 
+  /** Last-activity cell: "3 days ago", how far a 30-day bar is filled, and a tone that turns
+   * amber after 2 days and red after 14 days without activity. Null when the API sent no time. */
+  activityOf(complaint: Complaint): { ago: string; pct: number; tone: '' | 'late' | 'overdue' } | null {
+    const iso = complaint.lastMessageAtUtc;
+    if (!iso) return null;
+    const lang = this.translate.currentLang === 'en' ? 'en' : 'ar';
+    const key = `${iso}|${lang}`;
+    const cached = this.activityCache.get(complaint);
+    if (cached?.key === key) return cached.value;
+
+    // The API's UTC timestamps sometimes come without a zone suffix.
+    const time = Date.parse(/[zZ]|[+-]dd:?dd$/.test(iso) ? iso : `${iso}Z`);
+    if (Number.isNaN(time)) return null;
+
+    const minutes = Math.max(0, (Date.now() - time) / 60000);
+    const days = minutes / 1440;
+    const rtf = new Intl.RelativeTimeFormat(lang === 'ar' ? 'ar-u-nu-latn' : 'en', { numeric: 'auto' });
+    const ago = minutes < 60
+      ? rtf.format(-Math.max(1, Math.round(minutes)), 'minute')
+      : minutes < 1440
+        ? rtf.format(-Math.round(minutes / 60), 'hour')
+        : rtf.format(-Math.round(days), 'day');
+
+    const value = {
+      ago,
+      pct: Math.max(4, Math.min(100, Math.round((days / 30) * 100))),
+      tone: (days > 14 ? 'overdue' : days > 2 ? 'late' : '') as '' | 'late' | 'overdue',
+    };
+    this.activityCache.set(complaint, { key, value });
+    return value;
+  }
+
+  private readonly activityCache = new WeakMap<Complaint, { key: string; value: { ago: string; pct: number; tone: '' | 'late' | 'overdue' } }>();
+
   displayDate(complaint: Complaint): string {
     return this.translate.currentLang === 'en'
       ? complaint.dateEn ?? complaint.date
@@ -243,30 +291,38 @@ export class ComplaintsTableComponent implements OnChanges {
   }
 
   displaySubject(complaint: Complaint): string {
-    if (complaint.subject) {
+    const subject = complaint.subject?.trim();
+    if (subject) {
+      // Raw subject first, then the API's English label (covers topics missing from the local list).
+      const key = ticketSubjectLabelKey(subject) ?? ticketSubjectLabelKey(complaint.subjectEn);
+      if (key) return this.translate.instant(key);
       const text = this.translate.currentLang === 'en'
-        ? complaint.subjectEn ?? complaint.subject
-        : complaint.subject;
+        ? complaint.subjectEn?.trim() || subject
+        : subject;
       return this.truncateWords(text);
     }
 
-    const firstMessage = complaint.messages[0];
-    if (!firstMessage) {
-      return this.currentDir === 'rtl' ? 'تأخري في تسوية دفعات شهر سبتمبر' : 'Delay in September payout settlement';
-    }
+    // BUG-2951: list mappers always send messages: [], so a ticket with no subject must fall
+    // back to a translated "No subject" label — never to placeholder text.
+    const firstMessage = complaint.messages?.[0];
+    const content = (firstMessage
+      ? this.translate.currentLang === 'en'
+        ? firstMessage.contentEn ?? firstMessage.content
+        : firstMessage.content
+      : '')?.trim();
 
-    const content = this.translate.currentLang === 'en'
-      ? firstMessage.contentEn ?? firstMessage.content
-      : firstMessage.content;
-
-    return this.truncateWords(content);
+    return content ? this.truncateWords(content) : this.translate.instant('d3.complaints.subjects.none');
   }
 
   displayResolvedSubject(complaint: Complaint): string {
-    if (complaint.subject) {
+    const subject = complaint.subject?.trim();
+    if (subject) {
+      // Raw subject first, then the API's English label (covers topics missing from the local list).
+      const key = ticketSubjectLabelKey(subject) ?? ticketSubjectLabelKey(complaint.subjectEn);
+      if (key) return this.translate.instant(key);
       const text = this.translate.currentLang === 'en'
-        ? complaint.subjectEn ?? complaint.subject
-        : complaint.subject;
+        ? complaint.subjectEn?.trim() || subject
+        : subject;
       return text.length > 50 ? `${text.slice(0, 50)}...` : text;
     }
     return this.displaySubject(complaint);
@@ -351,7 +407,7 @@ export class ComplaintsTableComponent implements OnChanges {
 
   assignButtonTitle(complaint: Complaint): string {
     if (this.isDelayed(complaint)) {
-      return `${complaint.assignedAdminName} · ${this.translate.instant('d3.complaints.table.assignDelayedMsg', { hours: this.delayedHours(complaint) })}`;
+      return `${complaint.assignedAdminName} · ${translatePlural(this.translate, 'd3.complaints.table.assignDelayedMsg', this.delayedHours(complaint))}`;
     }
     if (this.isAssignLocked(complaint)) {
       return `${complaint.assignedAdminName} · ${this.translate.instant('d3.complaints.table.assignLockedMsg')}`;
@@ -392,6 +448,33 @@ export class ComplaintsTableComponent implements OnChanges {
     this.assigningComplaint = null;
     this.assignEmployees = [];
     this.assignSearchTerm = '';
+  }
+
+  /** BUG-3326: MatMenu focuses its first item once it renders, which leaves the search out of reach
+   * from the keyboard — move focus to the search after that. */
+  focusAssignSearch(): void {
+    setTimeout(() => this.assignSearchInput?.nativeElement.focus());
+  }
+
+  /** Keeps the menu's typeahead and Tab-to-close away from the search; ArrowDown moves to the first
+   * employee and Escape still closes the menu. */
+  onAssignSearchKeydown(event: KeyboardEvent): void {
+    if (event.key === 'Escape') return;
+    event.stopPropagation();
+    if (event.key === 'ArrowDown') {
+      event.preventDefault();
+      this.assignMenu.focusFirstItem('keyboard');
+    }
+  }
+
+  /** ArrowUp on the first selectable employee goes back to the search. */
+  onAssignItemKeydown(event: KeyboardEvent, employee: AssignableEmployee): void {
+    if (event.key !== 'ArrowUp') return;
+    const firstEnabled = this.assignEmployees.find(e => !this.isAssignInactive(e));
+    if (employee !== firstEnabled) return;
+    event.preventDefault();
+    event.stopPropagation();
+    this.assignSearchInput?.nativeElement.focus();
   }
 
   onAssignSearchChange(term: string): void {

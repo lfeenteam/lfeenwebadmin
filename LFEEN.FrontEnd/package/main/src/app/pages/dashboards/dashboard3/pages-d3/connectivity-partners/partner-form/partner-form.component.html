@@ -1,0 +1,145 @@
+<div class="da-root da-page pf" [dir]="dir">
+  <div class="da-page__bar">
+    <div>
+      <h2>{{ (isEdit ? 'd3.connect.form.editTitle' : 'd3.connect.form.createTitle') | translate }}</h2>
+      <p>{{ 'd3.connect.form.subtitle' | translate }}</p>
+    </div>
+  </div>
+
+  @if (loading) {
+    <app-dashboard-loading variant="table" [rows]="6"></app-dashboard-loading>
+  } @else if (loadError) {
+    <app-dashboard-empty variant="error" titleKey="d3.connect.empty.errorTitle" descKey="">
+      <p class="cn-load-error">{{ loadError }}</p>
+      <button type="button" class="da-btn sm" (click)="load()">
+        <i-tabler name="refresh" class="icon-16"></i-tabler>{{ 'd3.connect.actions.retry' | translate }}
+      </button>
+    </app-dashboard-empty>
+  } @else {
+    <form class="pf__form" [formGroup]="form" (ngSubmit)="save()" novalidate>
+      <!-- Identity -->
+      <section class="da-card">
+        <h3><i-tabler name="id-badge" class="icon-18"></i-tabler>{{ 'd3.connect.form.identity' | translate }}</h3>
+
+        <div class="pf__grid">
+          <div class="da-field">
+            <label for="pf-code">{{ 'd3.connect.form.code' | translate }} @if (!isEdit) {<span class="req">*</span>}</label>
+            <input id="pf-code" class="da-input da-mono" dir="ltr" formControlName="code" autocomplete="off"
+                   [maxLength]="limits.codeMax" [class.invalid]="!!fieldError('code')" aria-describedby="pf-code-help"
+                   [appFieldError]="fieldError('code')" [fieldErrorId]="errorId('code')" />
+            <p class="da-helper" id="pf-code-help">
+              {{ (isEdit ? 'd3.connect.form.codeLocked' : 'd3.connect.form.codeHelp') | translate }}
+            </p>
+            @if (fieldError('code'); as m) {
+              <p class="da-error" [id]="errorId('code')" [attr.role]="codeTaken ? 'alert' : null">{{ m }}</p>
+            }
+          </div>
+
+          <div class="da-field">
+            <label for="pf-email">{{ 'd3.connect.form.contactEmail' | translate }}</label>
+            <input id="pf-email" type="email" class="da-input" dir="ltr" formControlName="contactEmail"
+                   [maxLength]="limits.email" [class.invalid]="!!fieldError('contactEmail')"
+                   [appFieldError]="fieldError('contactEmail')" [fieldErrorId]="errorId('contactEmail')" />
+            @if (fieldError('contactEmail'); as m) { <p class="da-error" [id]="errorId('contactEmail')">{{ m }}</p> }
+          </div>
+
+          <div class="da-field">
+            <label for="pf-name">{{ 'd3.connect.form.name' | translate }} <span class="req">*</span></label>
+            <input id="pf-name" class="da-input" dir="ltr" formControlName="name"
+                   [maxLength]="limits.name" [class.invalid]="!!fieldError('name')"
+                   [appFieldError]="fieldError('name')" [fieldErrorId]="errorId('name')" />
+            @if (fieldError('name'); as m) { <p class="da-error" [id]="errorId('name')">{{ m }}</p> }
+          </div>
+
+          <div class="da-field">
+            <label for="pf-name-ar">{{ 'd3.connect.form.nameAr' | translate }}</label>
+            <input id="pf-name-ar" class="da-input" dir="rtl" formControlName="nameAr"
+                   [maxLength]="limits.name" [class.invalid]="!!fieldError('nameAr')"
+                   [appFieldError]="fieldError('nameAr')" [fieldErrorId]="errorId('nameAr')" />
+            @if (fieldError('nameAr'); as m) { <p class="da-error" [id]="errorId('nameAr')">{{ m }}</p> }
+          </div>
+
+          <div class="da-field">
+            <label for="pf-desc">{{ 'd3.connect.form.description' | translate }}</label>
+            <textarea id="pf-desc" class="da-input" dir="ltr" formControlName="description"
+                      [maxLength]="limits.description" [class.invalid]="!!fieldError('description')"
+                      [appFieldError]="fieldError('description')" [fieldErrorId]="errorId('description')"></textarea>
+            @if (fieldError('description'); as m) { <p class="da-error" [id]="errorId('description')">{{ m }}</p> }
+          </div>
+
+          <div class="da-field">
+            <label for="pf-desc-ar">{{ 'd3.connect.form.descriptionAr' | translate }}</label>
+            <textarea id="pf-desc-ar" class="da-input" dir="rtl" formControlName="descriptionAr"
+                      [maxLength]="limits.description" [class.invalid]="!!fieldError('descriptionAr')"
+                      [appFieldError]="fieldError('descriptionAr')" [fieldErrorId]="errorId('descriptionAr')"></textarea>
+            @if (fieldError('descriptionAr'); as m) { <p class="da-error" [id]="errorId('descriptionAr')">{{ m }}</p> }
+          </div>
+        </div>
+      </section>
+
+      <!-- Links (https only) -->
+      <section class="da-card">
+        <h3><i-tabler name="link" class="icon-18"></i-tabler>{{ 'd3.connect.form.links' | translate }}</h3>
+        <p class="da-helper">{{ (isEdit ? 'd3.connect.form.linksHelpEdit' : 'd3.connect.form.linksHelp') | translate }}</p>
+
+        <div class="pf__grid">
+          @for (f of ['websiteUrl', 'logoUrl', 'webhookUrl']; track f) {
+            <div class="da-field" [class.pf__wide]="f === 'webhookUrl'">
+              <label [for]="'pf-' + f">{{ ('d3.connect.form.' + f) | translate }}</label>
+              <input [id]="'pf-' + f" type="url" class="da-input" dir="ltr" placeholder="https://"
+                     [formControlName]="f" [maxLength]="limits.url" [class.invalid]="!!fieldError($any(f))"
+                     [appFieldError]="fieldError($any(f))" [fieldErrorId]="errorId(f)" />
+              @if (f === 'webhookUrl') {
+                <p class="da-helper">{{ 'd3.connect.form.webhookHelp' | translate }}</p>
+              }
+              @if (fieldError($any(f)); as m) { <p class="da-error" [id]="errorId(f)">{{ m }}</p> }
+            </div>
+          }
+        </div>
+      </section>
+
+      <!-- Scopes -->
+      <section class="da-card">
+        <h3><i-tabler name="shield-lock" class="icon-18"></i-tabler>{{ 'd3.connect.form.scopes' | translate }}</h3>
+        <div class="pf__scopes">
+          @for (s of scopes; track s) {
+            <label class="pf__scope" [class.on]="selectedScopes.has(s)">
+              <input type="checkbox" [checked]="selectedScopes.has(s)" (change)="toggleScope(s, $any($event.target).checked)" />
+              <span>
+                <strong>{{ ('d3.connect.scopes.' + s.replace('.', '_')) | translate }}</strong>
+                <small class="da-mono" dir="ltr">{{ s }}</small>
+              </span>
+            </label>
+          }
+          @for (s of extraScopes; track s) {
+            <label class="pf__scope on">
+              <input type="checkbox" checked (change)="toggleScope(s, $any($event.target).checked)" />
+              <span><strong class="da-mono" dir="ltr">{{ s }}</strong></span>
+            </label>
+          }
+        </div>
+        @if (selectedScopes.has(sensitiveScope)) {
+          <div class="da-alert warning" role="status">
+            <i-tabler name="alert-triangle" class="icon-18"></i-tabler>
+            <p>{{ 'd3.connect.form.guestContactWarning' | translate }}</p>
+          </div>
+        }
+      </section>
+
+      @if (formError) {
+        <div class="da-alert danger" role="alert">
+          <i-tabler name="alert-circle" class="icon-18"></i-tabler>
+          <p dir="auto">{{ formError }}</p>
+        </div>
+      }
+
+      <div class="pf__actions">
+        <button type="button" class="da-btn" (click)="cancel()">{{ 'd3.connect.actions.cancel' | translate }}</button>
+        <button type="submit" class="da-btn primary" [disabled]="saving">
+          @if (saving) { <span class="da-spin"></span> } @else { <i-tabler name="device-floppy" class="icon-18"></i-tabler> }
+          {{ (isEdit ? 'd3.connect.actions.save' : 'd3.connect.partners.add') | translate }}
+        </button>
+      </div>
+    </form>
+  }
+</div>

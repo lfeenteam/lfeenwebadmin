@@ -1,0 +1,393 @@
+// ── D3 confirm dialog (.d3c) ──────────────────────────────────────────────
+// One look for every confirmation popup: delete, warning, approve and plain confirm.
+// Global (not component-scoped) so the Material surface around the dialog can be
+// styled too, and so every confirm component shares the exact same markup classes.
+//
+//   <section class="d3c d3c--danger">          tone: danger | warning | success | info
+//     <div class="d3c__body">
+//       <div class="d3c__head"> .d3c__icon  .d3c__close </div>
+//       <div class="d3c__text"> .d3c__title .d3c__message </div>
+//       (.d3c__details / .d3c__field / .d3c__error — optional)
+//     </div>
+//     <div class="d3c__footer"> .d3c__btn--primary  .d3c__btn--ghost </div>
+//   </section>
+//
+// Colours come from the D3 tokens, so dark mode follows automatically; tinted
+// backgrounds use color-mix with transparent so they read on both themes.
+
+@keyframes d3cPop {
+  0%   { transform: scale(0.6); opacity: 0; }
+  70%  { transform: scale(1.06); opacity: 1; }
+  100% { transform: scale(1); }
+}
+
+@keyframes d3cFadeUp {
+  from { opacity: 0; transform: translateY(6px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes d3cSpin {
+  to { transform: rotate(360deg); }
+}
+
+@keyframes d3cDrain {
+  from { width: 100%; }
+  to   { width: 0; }
+}
+
+// The Material surface that hosts the dialog: rounded, clipped, our own shadow.
+.mat-mdc-dialog-surface:has(.d3c) {
+  border-radius: 20px !important;
+  overflow: hidden !important;
+  padding: 0 !important;
+  background: var(--d3-ink-0) !important;
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--d3-slate-900) 6%, transparent),
+    0 24px 48px -12px rgba(15, 23, 42, 0.22) !important;
+}
+
+// Opt-in (panelClass 'd3c-ink-btn'): keep the tone's icon but use the brand's black primary button,
+// for screens where black is reserved for the one main action.
+.d3c-ink-btn .d3c {
+  --d3c-btn: var(--d3-slate-900);
+  --d3c-btn-hover: var(--d3-slate-800);
+  --d3c-btn-text: var(--d3-ink-0);
+}
+
+:root.dark-theme .mat-mdc-dialog-surface:has(.d3c) {
+  box-shadow: 0 0 0 1px var(--d3-ink-200), 0 24px 48px -12px rgba(0, 0, 0, 0.6) !important;
+}
+
+.d3c {
+  // tone defaults = danger
+  --d3c-tone: var(--d3-red-500);
+  --d3c-icon: var(--d3-red-600);
+  --d3c-btn: var(--d3-red-600);
+  --d3c-btn-hover: var(--d3-red-700);
+  --d3c-btn-text: #FFFFFF;
+
+  display: block;
+  width: 100%;
+  background: var(--d3-ink-0);
+  color: var(--d3-slate-900);
+  font-family: 'Cairo', sans-serif;
+  text-align: start;
+
+  &--warning {
+    --d3c-tone: var(--d3-amber-500);
+    --d3c-icon: var(--d3-amber-600);
+    --d3c-btn: var(--d3-amber-700);
+    --d3c-btn-hover: var(--d3-amber-800);
+  }
+
+  &--success {
+    --d3c-tone: var(--d3-green-500);
+    --d3c-icon: var(--d3-green-600);
+    --d3c-btn: var(--d3-green-700);
+    --d3c-btn-hover: var(--d3-green-800);
+  }
+
+  &--info {
+    --d3c-tone: var(--d3-blue-500);
+    --d3c-icon: var(--d3-blue-600);
+    // The brand's own primary (slate-900): light-on-dark in light mode, dark-on-light in dark mode.
+    --d3c-btn: var(--d3-slate-900);
+    --d3c-btn-hover: var(--d3-slate-800);
+    --d3c-btn-text: var(--d3-ink-0);
+  }
+
+  i-tabler {
+    display: inline-flex;
+    width: 20px;
+    height: 20px;
+    flex-shrink: 0;
+
+    svg { width: 100%; height: 100%; }
+  }
+
+  // ── Body ──────────────────────────────────────────────────
+  &__body {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+    padding: 24px 24px 20px;
+  }
+
+  &__head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+  }
+
+  &__icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    background: color-mix(in srgb, var(--d3c-tone) 16%, transparent);
+    color: var(--d3c-icon);
+    box-shadow: 0 0 0 8px color-mix(in srgb, var(--d3c-tone) 7%, transparent);
+    animation: d3cPop 0.45s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+
+    i-tabler { width: 24px; height: 24px; }
+  }
+
+  &__close {
+    all: unset;
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+    color: var(--d3-slate-500);
+    cursor: pointer;
+    transition: background-color 0.15s ease, color 0.15s ease;
+
+    &:hover { background: var(--d3-slate-100); color: var(--d3-slate-900); }
+    &:focus-visible { outline: 2px solid var(--d3-slate-900); outline-offset: 2px; }
+    &:disabled { color: var(--d3-slate-300); cursor: not-allowed; background: transparent; }
+  }
+
+  &__text {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    animation: d3cFadeUp 0.3s 0.08s both;
+  }
+
+  &__title {
+    margin: 0;
+    font: 700 18px/1.5 'Cairo', sans-serif;
+    color: var(--d3-slate-900);
+  }
+
+  &__message {
+    margin: 0;
+    font: 400 14px/1.75 'Cairo', sans-serif;
+    color: var(--d3-slate-500);
+    white-space: pre-line;
+  }
+
+  // Summary of the item being acted on (name + one line of context).
+  &__details {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 14px;
+    border: 1px solid var(--d3-slate-200);
+    border-radius: 14px;
+    background: var(--d3-slate-50);
+  }
+
+  &__details-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    border: 1px solid var(--d3-slate-200);
+    border-radius: 10px;
+    background: var(--d3-ink-0);
+    color: var(--d3-slate-700);
+    flex-shrink: 0;
+
+    i-tabler { width: 18px; height: 18px; }
+  }
+
+  &__details-text {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  &__details-name {
+    font: 700 14px/1.5 'Cairo', sans-serif;
+    color: var(--d3-slate-900);
+    overflow-wrap: anywhere;
+  }
+
+  &__details-meta {
+    font: 400 12px/1.5 'Cairo', sans-serif;
+    color: var(--d3-slate-500);
+  }
+
+  // Type-to-confirm field.
+  &__field {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+
+    label {
+      font: 600 13px/1.5 'Cairo', sans-serif;
+      color: var(--d3-slate-700);
+    }
+
+    input {
+      box-sizing: border-box;
+      height: 44px;
+      padding: 0 14px;
+      border: 1px solid var(--d3-slate-300);
+      border-radius: 12px;
+      background: var(--d3-ink-0);
+      color: var(--d3-slate-900);
+      font: 500 14px 'Cairo', sans-serif;
+      outline: none;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+
+      &:focus {
+        border-color: var(--d3c-tone);
+        box-shadow: 0 0 0 3px color-mix(in srgb, var(--d3c-tone) 18%, transparent);
+      }
+    }
+  }
+
+  &__word {
+    color: var(--d3c-icon);
+    font-weight: 700;
+  }
+
+  // Inline error after a failed request.
+  &__error {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    margin: 0;
+    padding: 10px 12px;
+    border: 1px solid color-mix(in srgb, var(--d3-red-500) 22%, transparent);
+    border-radius: 12px;
+    background: color-mix(in srgb, var(--d3-red-500) 8%, transparent);
+    color: var(--d3-red-600);
+    font: 600 13px/1.6 'Cairo', sans-serif;
+    animation: d3cFadeUp 0.25s both;
+
+    i-tabler { width: 18px; height: 18px; margin-top: 2px; }
+  }
+
+  // ── Footer ────────────────────────────────────────────────
+  &__footer {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+    padding: 16px 24px;
+    border-top: 1px solid var(--d3-slate-100);
+    background: var(--d3-slate-50);
+  }
+
+  &__btn {
+    all: unset;
+    box-sizing: border-box;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    height: 44px;
+    padding: 0 16px;
+    border-radius: 12px;
+    font: 700 14px 'Cairo', sans-serif;
+    text-align: center;
+    cursor: pointer;
+    transition: background-color 0.15s ease, filter 0.15s ease, transform 0.1s ease;
+
+    i-tabler { width: 18px; height: 18px; }
+
+    &:active:not(:disabled) { transform: scale(0.98); }
+    &:focus-visible { outline: 2px solid var(--d3-slate-900); outline-offset: 2px; }
+
+    &--primary {
+      background: var(--d3c-btn);
+      color: var(--d3c-btn-text);
+      box-shadow: 0 1px 2px color-mix(in srgb, var(--d3c-btn) 30%, transparent);
+
+      &:hover:not(:disabled) { background: var(--d3c-btn-hover); }
+    }
+
+    &--ghost {
+      border: 1px solid var(--d3-slate-200);
+      background: var(--d3-ink-0);
+      color: var(--d3-slate-700);
+      font-weight: 600;
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
+
+      &:hover:not(:disabled) { background: var(--d3-slate-50); color: var(--d3-slate-900); }
+    }
+
+    &:disabled { cursor: not-allowed; }
+    &--primary:disabled { opacity: 0.45; box-shadow: none; }
+    &--ghost:disabled { color: var(--d3-slate-400); }
+
+    // Busy primary keeps its full colour (it's working, not unavailable).
+    &--primary.is-busy:disabled { opacity: 0.9; cursor: progress; }
+  }
+
+  &__spin {
+    width: 18px;
+    height: 18px;
+    border: 2.4px solid currentColor;
+    border-inline-end-color: transparent;
+    border-radius: 50%;
+    animation: d3cSpin 0.8s linear infinite;
+  }
+
+  &__icon &__spin {
+    width: 22px;
+    height: 22px;
+  }
+
+  // ── Centered result state (success) ───────────────────────
+  &--result &__body {
+    align-items: center;
+    gap: 20px;
+    padding: 36px 28px 8px;
+    text-align: center;
+  }
+
+  &--result &__icon {
+    width: 64px;
+    height: 64px;
+    box-shadow: 0 0 0 10px color-mix(in srgb, var(--d3c-tone) 7%, transparent);
+
+    i-tabler { width: 32px; height: 32px; }
+  }
+
+  &--result &__footer {
+    grid-template-columns: minmax(0, 1fr);
+    border-top: 0;
+    background: transparent;
+    padding: 16px 24px 20px;
+  }
+
+  // Thin bar that drains while the dialog closes itself.
+  &__autoclose {
+    height: 3px;
+    border-radius: 3px;
+    background: var(--d3-slate-100);
+    overflow: hidden;
+
+    span {
+      display: block;
+      height: 100%;
+      border-radius: 3px;
+      background: var(--d3c-icon);
+      animation: d3cDrain var(--d3c-autoclose, 1.7s) linear both;
+    }
+  }
+
+  @media (max-width: 380px) {
+    &__body { padding: 20px 18px 16px; }
+    &__footer { grid-template-columns: minmax(0, 1fr); padding: 14px 18px; }
+  }
+}
+
+:root.dark-theme .d3c {
+  --d3c-icon: color-mix(in srgb, var(--d3c-tone) 70%, white);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .d3c__icon,
+  .d3c__text,
+  .d3c__error { animation: none; }
+}

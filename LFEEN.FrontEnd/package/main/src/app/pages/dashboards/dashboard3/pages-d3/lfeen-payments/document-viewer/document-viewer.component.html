@@ -1,0 +1,42 @@
+<div class="lp-backdrop" (click)="close()"></div>
+<div class="lp-wrap" [dir]="dir">
+  <section class="lp-dialog is-wide" role="dialog" aria-modal="true" aria-labelledby="lpv-title" cdkTrapFocus [cdkTrapFocusAutoCapture]="true">
+    <header class="lp-dlg-head">
+      <span class="lp-dlg-ic"><i-tabler name="file-text" class="icon-22"></i-tabler></span>
+      <div class="lp-dlg-copy">
+        <h2 id="lpv-title">{{ title }}</h2>
+        <p>{{ 'd3.lfeenPayments.documents.viewerHint' | translate }}</p>
+      </div>
+      @if (objectUrl) {
+        <button type="button" class="lp-btn is-sm is-ghost" (click)="openInTab()">
+          <i-tabler name="external-link" class="icon-16"></i-tabler>{{ 'd3.lfeenPayments.documents.openInTab' | translate }}
+        </button>
+      }
+      <button type="button" class="lp-close" (click)="close()" [attr.aria-label]="'d3.lfeenPayments.close' | translate">
+        <i-tabler name="x" class="icon-18"></i-tabler>
+      </button>
+    </header>
+
+    <div class="dv-body">
+      @if (loading) {
+        <div class="dv-state" aria-busy="true"><i-tabler name="loader-2" class="icon-28 dv-spin"></i-tabler>{{ 'd3.lfeenPayments.documents.loadingFile' | translate }}</div>
+      } @else if (error) {
+        <div class="dv-state">
+          <i-tabler name="file-off" class="icon-28"></i-tabler>
+          <p class="lp-error" role="alert">{{ error }}</p>
+          <button type="button" class="lp-btn" (click)="load()"><i-tabler name="refresh" class="icon-16"></i-tabler>{{ 'd3.state.retry' | translate }}</button>
+        </div>
+      } @else if (kind === 'pdf' && safeUrl) {
+        <iframe class="dv-frame" [src]="safeUrl" [title]="title"></iframe>
+      } @else if (kind === 'image' && objectUrl) {
+        <div class="dv-img"><img [src]="objectUrl" [alt]="title" /></div>
+      } @else {
+        <div class="dv-state">
+          <i-tabler name="file-unknown" class="icon-28"></i-tabler>
+          <p>{{ 'd3.lfeenPayments.documents.cantPreview' | translate }}</p>
+          <button type="button" class="lp-btn" (click)="openInTab()"><i-tabler name="external-link" class="icon-16"></i-tabler>{{ 'd3.lfeenPayments.documents.openInTab' | translate }}</button>
+        </div>
+      }
+    </div>
+  </section>
+</div>

@@ -36,7 +36,10 @@
 </ng-template>
 
 @for (building of buildings; track building.id) {
-  <section class="building-units-group">
+  <!-- A building with one unit takes half the row, so two small buildings sit side by side instead of leaving a lone card. -->
+  <section class="building-units-group bu-card" [class.is-review]="!isBannedTab && (building.needsAccountReview || building.needsPropertyReview)"
+    [class.is-half]="!isBannedTab && viewMode === 'grid' && building.units.length === 1 && !(building.needsAccountReview || building.needsPropertyReview)"
+    [class.is-solo]="!isBannedTab && viewMode === 'grid' && building.units.length === 1 && (building.needsAccountReview || building.needsPropertyReview)">
     <!-- The account blocks the property, which blocks the units: only the first blocker is surfaced.
          Not on the banned tab: there the property/account review state isn't what's blocking the units. -->
     @if (!isBannedTab && (building.needsAccountReview || building.needsPropertyReview)) {
@@ -134,19 +137,19 @@
           </header>
           @for (unit of building.units; track unit.id) {
             @if (isReviewTab) {
-              <app-unit-card-review [unit]="unit" [forceUnderReviewStyle]="!!(building.needsPropertyReview || building.needsAccountReview)" [buildingId]="building.id" [viewMode]="viewMode" [activeTab]="activeTab"></app-unit-card-review>
+              <app-unit-card-review [unit]="unit" [forceUnderReviewStyle]="!!(building.needsPropertyReview || building.needsAccountReview)" [buildingId]="building.id" [viewMode]="viewMode" [activeTab]="activeTab" [index]="$index"></app-unit-card-review>
             } @else {
-              <app-unit-card [unit]="unit" [viewMode]="viewMode" [buildingId]="building.id" [activeTab]="activeTab"></app-unit-card>
+              <app-unit-card [unit]="unit" [viewMode]="viewMode" [buildingId]="building.id" [activeTab]="activeTab" [index]="$index"></app-unit-card>
             }
           }
         </div>
       } @else {
-        <div class="units-grid">
+        <div class="units-grid" [class.is-one]="building.units.length === 1" [class.is-two]="building.units.length === 2">
           @for (unit of building.units; track unit.id) {
             @if (isReviewTab) {
-              <app-unit-card-review [unit]="unit" [forceUnderReviewStyle]="!!(building.needsPropertyReview || building.needsAccountReview)" [buildingId]="building.id" [viewMode]="viewMode" [activeTab]="activeTab"></app-unit-card-review>
+              <app-unit-card-review [unit]="unit" [forceUnderReviewStyle]="!!(building.needsPropertyReview || building.needsAccountReview)" [buildingId]="building.id" [viewMode]="viewMode" [activeTab]="activeTab" [index]="$index"></app-unit-card-review>
             } @else {
-              <app-unit-card [unit]="unit" [viewMode]="viewMode" [buildingId]="building.id" [activeTab]="activeTab"></app-unit-card>
+              <app-unit-card [unit]="unit" [viewMode]="viewMode" [buildingId]="building.id" [activeTab]="activeTab" [index]="$index"></app-unit-card>
             }
           }
         </div>

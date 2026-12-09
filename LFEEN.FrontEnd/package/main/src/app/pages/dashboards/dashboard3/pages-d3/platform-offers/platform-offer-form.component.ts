@@ -1,5 +1,8 @@
 import { CommonModule } from '@angular/common';
-import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, HostListener, OnInit, computed, inject, signal } from '@angular/core';
+import { MatDialog } from '@angular/material/dialog';
+import { HasUnsavedChanges } from 'src/app/guards/unsaved-changes.guard';
+import { confirmLeaveUnsaved } from 'src/app/utils/confirm-leave-unsaved.util';
 import {
   AbstractControl,
   FormArray,
@@ -35,8 +38,12 @@ import { BookingService } from '../all-bookings/services/booking.service';
 import { TimeSelectComponent } from './components/time-select/time-select.component';
 import {
   OfferFormValue,
+  PLATFORM_OFFER_BANNER_ACCEPT,
+  PLATFORM_OFFER_BANNER_MAX_BYTES,
+  PlatformOfferBannerRejection,
   PlatformOfferDetail,
   normalizeDisplayChannel,
+  platformOfferBannerRejection,
 } from './interfaces/platform-offer.model';
 import { PlatformOffersService } from './services/platform-offers.service';
 import { appLocale } from 'src/app/utils/locale-format.util';
@@ -48,13 +55,19 @@ import {
   discountValueMaxValidator,
   exclusionRowValidator,
   happyHourWindow,
+  isOfferId,
+  normalizeOfferCode,
+  notBlankValidator,
   offerCodeValidator,
   offerFormValidator,
   timeValidator,
   toHhmm,
 } from './platform-offer.validators';
 import { maxValueValidator, wholeNumberValidator } from '../../utils/number-validators';
+import { ForecastOfferPrefill, parseForecastOfferPrefill } from './platform-offer-prefill';
 import { AppPluralPipe } from 'src/app/pipes/app-plural.pipe';
+import { FieldErrorDirective } from '../../directives/field-error.directive';
+import { DashboardEmptyComponent } from 'src/app/components/dashboard3/dashboard-empty/dashboard-empty.component';
 
 /** A whole number from 0 to `max` (the API binds these fields as int). */
 const wholeCount = (max: number) => [Validators.min(0), maxValueValidator(max), wholeNumberValidator];
@@ -71,12 +84,15 @@ const wholeCount = (max: number) => [Validators.min(0), maxValueValidator(max), 
     MaterialModule,
     SingleDateCalendarComponent,
     TimeSelectComponent,
-    AppPluralPipe
+    AppPluralPipe,
+    FieldErrorDirective,
+    DashboardEmptyComponent
   ],
   templateUrl: './platform-offer-form.component.html',
-  styleUrl: './platform-offers.component.scss',
+  styleUrls: ['./platform-offers.component.scss', './platform-offers-layout.scss'],
 })
-export class PlatformOfferFormComponent implements OnInit {
+export class PlatformOfferFormComponent implements OnInit, HasUnsavedChanges {
+  private dialog = inject(MatDialog);
   readonly messageTypes = ['None', 'NotFound', 'NotStarted', 'Expired', 'UsageLimitReached', 'UserUsageLimitReached', 'InvalidUnit', 'StayPeriodMismatch', 'MinDaysBeforeArrivalNotMet', 'MinStayDaysNotMet', 'MaxStayDaysExceeded', 'PaymentMethodNotAllowed', 'ExclusionPeriodConflict', 'MinAmountNotMet', 'DayOfWeekMismatch', 'HappyHourMismatch', 'ChannelMMismatch', 'StayDayOfWeekMismatch'];
   private fb = inject(FormBuilder);
   private route = inject(ActivatedRoute);
@@ -97,9 +113,17 @@ export class PlatformOfferFormComponent implements OnInit {
   loading = signal(false);
   saving = signal(false);
   error = signal('');
+  /** BUG-2991: /:id/edit for an id that is not an offer (bad id, or the server answered 404). */
+  notFound = signal(false);
   open = signal(new Set(['basics']));
+  /** TAS-3223: the stay period came from a forecast opportunity (shown as a note). */
+  forecastPrefill = signal<ForecastOfferPrefill | null>(null);
   banner?: File;
   preview = signal('');
+  /** BUG-3358: why the last picked banner was refused (the previous image stays). */
+  bannerError = signal<PlatformOfferBannerRejection | null>(null);
+  readonly bannerAccept = PLATFORM_OFFER_BANNER_ACCEPT;
+  readonly bannerMaxMb = PLATFORM_OFFER_BANNER_MAX_BYTES / (1024 * 1024);
   codeState = signal<'idle' | 'checking' | 'ok' | 'taken'>('idle');
   /** Units found by the current server search (all loaded pages of it). */
   unitResults = signal<BookingUnitOption[]>([]);
@@ -122,8 +146,8 @@ export class PlatformOfferFormComponent implements OnInit {
   days = OFFER_DAYS;
   form = this.fb.group(
     {
-      internalNameAr: ['', [Validators.required, Validators.maxLength(OFFER_LIMITS.nameMax)]],
-      internalNameEn: ['', [Validators.required, Validators.maxLength(OFFER_LIMITS.nameMax)]],
+      internalNameAr: ['', [Validators.required, notBlankValidator, Validators.maxLength(OFFER_LIMITS.nameMax)]],
+      internalNameEn: ['', [Validators.required, notBlankValidator, Validators.maxLength(OFFER_LIMITS.nameMax)]],
       externalNameAr: ['', Validators.maxLength(OFFER_LIMITS.nameMax)],
       externalNameEn: ['', Validators.maxLength(OFFER_LIMITS.nameMax)],
       descriptionAr: ['', Validators.maxLength(OFFER_LIMITS.descriptionMax)],
@@ -243,16 +267,25 @@ export class PlatformOfferFormComponent implements OnInit {
         return raw ? +raw : undefined;
       }),
       distinctUntilChanged(),
-      tap((id) => this.resetFor(id)),
+      tap((id) => {
+        this.resetFor(id);
+        if (id === undefined) this.applyForecastPrefill();
+      }),
     );
     merge(id$, this.reload$.pipe(map(() => this.id)))
       .pipe(
         // A newer id cancels the request of the previous one, so a late answer
         // for the old offer never fills the form of the new one.
         switchMap((id) => {
-          if (!id) return EMPTY;
-          this.loading.set(true);
+          if (id === undefined) return EMPTY; // /create
           this.error.set('');
+          this.notFound.set(false);
+          // BUG-2991: a non-numeric id (e.g. a GUID) can't be an offer — don't ask for "NaN".
+          if (!isOfferId(id)) {
+            this.notFound.set(true);
+            return EMPTY;
+          }
+          this.loading.set(true);
           return this.service.get(id).pipe(
             tap({
               next: (d) => {
@@ -260,6 +293,11 @@ export class PlatformOfferFormComponent implements OnInit {
                 this.loading.set(false);
               },
               error: (e) => {
+                if (e?.status === 404) {
+                  this.notFound.set(true);
+                  this.loading.set(false);
+                  return;
+                }
                 this.error.set(
                   extractApiErrorMessage(
                     e,
@@ -282,9 +320,11 @@ export class PlatformOfferFormComponent implements OnInit {
     this.id = id;
     this.loading.set(false);
     this.error.set('');
+    this.notFound.set(false);
     this.submitted = false;
     this.banner = undefined;
-    this.preview.set('');
+    this.setPreview('');
+    this.bannerError.set(null);
     this.codeState.set('idle');
     this.open.set(new Set(['basics']));
     this.exclusions.clear();
@@ -292,6 +332,24 @@ export class PlatformOfferFormComponent implements OnInit {
     this.terms.clear();
     this.form.reset(structuredClone(this.emptyValue));
     this.syncCodeValidators();
+    this.forecastPrefill.set(null);
+    this.saved = false;
+    this.markClean();
+  }
+
+  /**
+   * TAS-3223: opened from a forecast opportunity on the CEO dashboard — start with that
+   * stay period and open its section. The values stay editable; nothing is saved until
+   * the admin saves the offer.
+   */
+  private applyForecastPrefill() {
+    const prefill = parseForecastOfferPrefill(this.route.snapshot.queryParamMap);
+    if (!prefill) return;
+    this.form.patchValue({ stayStartDate: prefill.stayStartDate, stayEndDate: prefill.stayEndDate });
+    this.open.set(new Set(['basics', 'stay']));
+    this.forecastPrefill.set(prefill);
+    // The prefilled stay period isn't the admin's edit: leaving right away doesn't ask.
+    this.markClean();
   }
 
   /**
@@ -392,6 +450,139 @@ export class PlatformOfferFormComponent implements OnInit {
   private unitLabel(id: number) {
     return this.unitLabels.get(id) ?? `#${id}`;
   }
+  // ── Steps row + section states (display only) ──
+
+  readonly offerDays = OFFER_DAYS;
+  readonly optionalSections = ['stay', 'usage', 'exclusions', 'messages', 'terms'];
+  readonly stepGroups: { k: string; secs: string[]; optional?: boolean }[] = [
+    { k: 'basics', secs: ['basics'] },
+    { k: 'discountScope', secs: ['discount', 'scope'] },
+    { k: 'timingStay', secs: ['timing', 'stay'] },
+    { k: 'limitsSettings', secs: ['usage', 'settings'] },
+    { k: 'content', secs: ['exclusions', 'messages', 'terms'], optional: true },
+  ];
+  private readonly sectionControls: Record<string, string[]> = {
+    basics: ['internalNameAr', 'internalNameEn', 'externalNameAr', 'externalNameEn', 'descriptionAr', 'descriptionEn'],
+    discount: ['triggerType', 'code', 'discountType', 'discountValue', 'maxDiscountAmount'],
+    scope: ['appliedTo', 'unitIds'],
+    timing: ['offerStartDate', 'offerEndDate', 'offerDaysOfWeek', 'happyHourStart', 'happyHourEnd'],
+    stay: ['stayStartDate', 'stayEndDate', 'stayDaysOfWeek', 'minDaysBeforeArrival', 'minStayDays', 'maxStayDays'],
+    usage: ['maxTotalUsage', 'maxDailyUsage', 'maxDailyUsagePerUser', 'maxTotalUsagePerUser'],
+    settings: ['allowedPaymentMethods', 'minBookingAmount', 'displayChannel', 'expirationPolicy', 'canBeCombined'],
+    exclusions: ['exclusionPeriods'],
+    messages: ['customMessages'],
+    terms: ['offerTerms'],
+  };
+  /** The step whose sections are on screen (scroll-spy). */
+  currentStep = signal(0);
+
+  /** 'err' once a field in it is invalid and touched (or after a save attempt); 'done' when valid. */
+  sectionState(k: string): 'err' | 'done' | 'idle' {
+    const names = this.sectionControls[k] ?? [];
+    const cross = this.form.errors?.['fields'] ?? {};
+    let touched = this.submitted;
+    let bad = false;
+    for (const n of names) {
+      const c = this.form.get(n);
+      if (!c) continue;
+      if (c.touched || c.dirty) touched = true;
+      if (c.invalid || cross[n]) bad = true;
+    }
+    if (k === 'discount' && this.codeState() === 'taken') return 'err';
+    if (bad) return touched ? 'err' : 'idle';
+    // ✓ only once something in the section was actually entered (a value other than the
+    // form's default) — an untouched section with nothing chosen stays neutral.
+    return names.some((n) => this.isFilled(n)) ? 'done' : 'idle';
+  }
+
+  /** Defaults the form starts with: keeping them is not "filling" the field. */
+  private readonly fieldDefaults: Record<string, unknown> = {
+    triggerType: 'Automatic',
+    discountType: 'Percentage',
+    appliedTo: 'AllUnits',
+    displayChannel: 'All',
+    expirationPolicy: 'WhicheverFirst',
+    canBeCombined: false,
+  };
+
+  private isFilled(name: string): boolean {
+    const v = this.form.get(name)?.value;
+    if (Array.isArray(v)) return v.length > 0;
+    if (v === null || v === undefined || `${v}`.trim() === '') return false;
+    return !(name in this.fieldDefaults) || v !== this.fieldDefaults[name];
+  }
+
+  stepState(g: { secs: string[] }): 'err' | 'done' | 'idle' {
+    const states = g.secs.map((k) => this.sectionState(k));
+    if (states.includes('err')) return 'err';
+    return states.includes('done') ? 'done' : 'idle';
+  }
+
+  /** Opens the step's sections and scrolls to the first one. */
+  goStep(i: number) {
+    const g = this.stepGroups[i];
+    if (!g) return;
+    this.open.update((set) => new Set([...set, ...g.secs]));
+    this.currentStep.set(i);
+    setTimeout(() => document.getElementById('po-sec-' + g.secs[0])?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+  }
+
+  private onAnyScroll = () => {
+    if (this.spyQueued) return;
+    this.spyQueued = true;
+    requestAnimationFrame(() => {
+      this.spyQueued = false;
+      let cur = 0;
+      this.stepGroups.forEach((g, i) => {
+        const el = document.getElementById('po-sec-' + g.secs[0]);
+        if (el && el.getBoundingClientRect().top < 220) cur = i;
+      });
+      if (cur !== this.currentStep()) this.currentStep.set(cur);
+    });
+  };
+  private spyQueued = false;
+  /** Listens on every scroll container (capture), since the page may scroll inside the layout. */
+  private readonly scrollSpy = (() => {
+    document.addEventListener('scroll', this.onAnyScroll, true);
+    this.destroyRef.onDestroy(() => document.removeEventListener('scroll', this.onAnyScroll, true));
+    return true;
+  })();
+
+  hasDay(name: 'offerDaysOfWeek' | 'stayDaysOfWeek', day: string): boolean {
+    const v = `${this.form.get(name)?.value ?? ''}`.toLowerCase();
+    return v.split(',').map((p) => p.trim()).includes(day.toLowerCase());
+  }
+
+  /** Writes the same CSV the text input used to take ("Sat,Sun"), in week order. */
+  toggleDay(name: 'offerDaysOfWeek' | 'stayDaysOfWeek', day: string) {
+    const c = this.form.get(name);
+    if (!c) return;
+    const set = new Set(`${c.value ?? ''}`.split(',').map((p) => p.trim().toLowerCase()).filter(Boolean));
+    set.has(day.toLowerCase()) ? set.delete(day.toLowerCase()) : set.add(day.toLowerCase());
+    c.setValue(OFFER_DAYS.filter((d) => set.has(d.toLowerCase())).join(','));
+    c.markAsDirty();
+    c.markAsTouched();
+  }
+
+  requiredChecks(): { label: string; ok: boolean }[] {
+    const ok = (n: string) => !!this.form.get(n)?.valid && `${this.form.get(n)?.value ?? ''}`.trim() !== '';
+    const list = [
+      { label: 'd3.platformOffers.layout.checks.names', ok: ok('internalNameAr') && ok('internalNameEn') },
+      { label: 'd3.platformOffers.layout.checks.value', ok: ok('discountValue') },
+    ];
+    if (this.form.value.triggerType === 'Coupon') {
+      list.push({ label: 'd3.platformOffers.layout.checks.code', ok: ok('code') && this.codeState() !== 'taken' });
+    }
+    if (this.form.value.appliedTo === 'SpecificUnits') {
+      list.push({ label: 'd3.platformOffers.layout.checks.units', ok: (this.form.value.unitIds?.length ?? 0) > 0 });
+    }
+    return list;
+  }
+
+  missingCount(): number {
+    return this.requiredChecks().filter((c) => !c.ok).length;
+  }
+
   toggle(k: string) {
     this.open.update((s) => {
       const n = new Set(s);
@@ -429,7 +620,9 @@ export class PlatformOfferFormComponent implements OnInit {
       // name so editing an offer keeps its channel; only a truly unknown value is cleared.
       displayChannel: normalizeDisplayChannel(d.displayChannel) ?? '',
     } as any);
-    this.preview.set(d.banner || '');
+    this.banner = undefined;
+    this.setPreview(d.banner || '');
+    this.bannerError.set(null);
     // Replace, never append: a retry or another offer must not duplicate the rows.
     this.exclusions.clear();
     this.messages.clear();
@@ -437,13 +630,28 @@ export class PlatformOfferFormComponent implements OnInit {
     d.exclusionPeriods.forEach((x) => this.exclusions.push(this.exclusion(x)));
     d.customMessages.forEach((x) => this.messages.push(this.message(x)));
     d.offerTerms.forEach((x) => this.terms.push(this.term(x)));
+    // The offer as loaded is the starting point for "unsaved changes".
+    this.markClean();
   }
+  /** BUG-3358: check the banner as soon as it's picked (same rules as the server), so a
+   * GIF or a >10 MB image is refused here instead of after the five steps and "Save". */
   file(e: Event) {
-    const f = (e.target as HTMLInputElement).files?.[0];
-    if (f) {
-      this.banner = f;
-      this.preview.set(URL.createObjectURL(f));
-    }
+    const input = e.target as HTMLInputElement;
+    const f = input.files?.[0];
+    // Clear the input so picking the same file again (e.g. after fixing it) fires change.
+    input.value = '';
+    if (!f) return;
+    const rejection = platformOfferBannerRejection(f);
+    this.bannerError.set(rejection);
+    if (rejection) return;
+    this.banner = f;
+    this.setPreview(URL.createObjectURL(f));
+  }
+  /** Swaps the preview and frees the previous local (blob:) preview URL. */
+  private setPreview(url: string) {
+    const old = this.preview();
+    if (old && old !== url && old.startsWith('blob:')) URL.revokeObjectURL(old);
+    this.preview.set(url);
   }
   lang() {
     return this.router.url.split('/')[1] || 'ar';
@@ -529,11 +737,39 @@ export class PlatformOfferFormComponent implements OnInit {
   listLink() {
     return ['/', this.lang(), 'd3', 'platform-offers'];
   }
-  codeChanged(v: string) {
-    if (this.form.value.triggerType === 'Coupon' && v.trim().length > 2) {
+  /**
+   * Shows the code upper-cased as it is typed (the API stores it that way, BUG-0900)
+   * and checks availability for the normalized code, not the raw text.
+   */
+  codeChanged(input: HTMLInputElement) {
+    const upper = input.value.toUpperCase();
+    if (upper !== input.value) {
+      const { selectionStart, selectionEnd } = input;
+      this.form.controls.code.setValue(upper);
+      input.setSelectionRange(selectionStart, selectionEnd);
+    }
+    const code = normalizeOfferCode(upper);
+    if (this.form.value.triggerType === 'Coupon' && code.length > 2) {
       this.codeState.set('checking');
-      this.code$.next(v.trim());
+      this.code$.next(code);
     } else this.codeState.set('idle');
+  }
+
+  /** The form value with text trimmed and the coupon code normalized, as it is sent. */
+  private cleanValue(): OfferFormValue {
+    const trim = (o: Record<string, unknown>) =>
+      Object.fromEntries(
+        Object.entries(o).map(([k, v]) => [k, typeof v === 'string' ? v.trim() : v]),
+      );
+    const raw = this.form.getRawValue() as Record<string, unknown>;
+    const rows = (k: string) => (raw[k] as Record<string, unknown>[]).map(trim);
+    return {
+      ...trim(raw),
+      code: normalizeOfferCode(raw['code']),
+      exclusionPeriods: rows('exclusionPeriods'),
+      customMessages: rows('customMessages'),
+      offerTerms: rows('offerTerms'),
+    } as unknown as OfferFormValue;
   }
   exclusion(v: any = {}) {
     return this.fb.group(
@@ -550,15 +786,15 @@ export class PlatformOfferFormComponent implements OnInit {
     return this.fb.group({
       id: [v.id],
       type: [v.type || 'None', Validators.required],
-      messageAr: [v.messageAr || '', Validators.required],
-      messageEn: [v.messageEn || '', Validators.required],
+      messageAr: [v.messageAr || '', [Validators.required, notBlankValidator]],
+      messageEn: [v.messageEn || '', [Validators.required, notBlankValidator]],
     });
   }
   term(v: any = {}) {
     return this.fb.group({
       id: [v.id],
-      termAr: [v.termAr || '', Validators.required],
-      termEn: [v.termEn || '', Validators.required],
+      termAr: [v.termAr || '', [Validators.required, notBlankValidator]],
+      termEn: [v.termEn || '', [Validators.required, notBlankValidator]],
       order: [
         v.order ?? this.terms.length + 1,
         [
@@ -633,7 +869,44 @@ export class PlatformOfferFormComponent implements OnInit {
     return key('rowIncomplete');
   }
 
-  private submitted = false;
+  submitted = false;
+
+  // ── Unsaved changes (BUG-3638) ──
+  /** The form as it was last loaded / prefilled / reset, to compare against. */
+  private baseline = '';
+  private baselinePreview = '';
+  /** Set once the offer is saved, so the navigation that follows doesn't ask. */
+  private saved = false;
+
+  private markClean() {
+    this.baseline = JSON.stringify(this.form.getRawValue());
+    this.baselinePreview = this.preview();
+  }
+
+  /**
+   * Compares values rather than relying on `dirty`: several controls here are written
+   * from code (unit picker, happy hour, rows added or removed) without marking dirty.
+   */
+  hasUnsavedChanges(): boolean {
+    if (this.saved || this.loading() || this.notFound() || !this.canManage()) return false;
+    return (
+      !!this.banner ||
+      this.preview() !== this.baselinePreview ||
+      JSON.stringify(this.form.getRawValue()) !== this.baseline
+    );
+  }
+
+  confirmDiscard(): Promise<boolean> {
+    return confirmLeaveUnsaved(this.dialog);
+  }
+
+  @HostListener('window:beforeunload', ['$event'])
+  onBeforeUnload(event: BeforeUnloadEvent): void {
+    if (this.hasUnsavedChanges()) {
+      event.preventDefault();
+      event.returnValue = '';
+    }
+  }
 
   /** Opens every section and focuses the first invalid field. */
   private revealErrors() {
@@ -711,17 +984,18 @@ export class PlatformOfferFormComponent implements OnInit {
     this.saving.set(true);
     // The offer the admin is saving, kept even if the URL moves on while the request runs.
     const id = this.id;
-    const value = this.form.getRawValue() as unknown as OfferFormValue;
+    const value = this.cleanValue();
     const onDone = (newId?: number) => {
-      this.saving.set(false);
+      this.saved = true;
       this.toast.success(this.tr.instant('d3.platformOffers.saved'));
-      this.router.navigate([
-        '/',
-        this.lang(),
-        'd3',
-        'platform-offers',
-        id || newId,
-      ]);
+      // BUG-2601: the button stays locked on "Saving…" until the page is left — enabling it
+      // before the (async) navigation lands would let one more click create a duplicate offer.
+      const savedId = id || (typeof newId === 'number' && newId > 0 ? newId : undefined);
+      const target = savedId ? [...this.listLink(), savedId] : this.listLink();
+      this.router.navigate(target).then(
+        (ok) => !ok && this.saving.set(false),
+        () => this.saving.set(false),
+      );
     };
     const onErr = (e: unknown) => {
       this.saving.set(false);

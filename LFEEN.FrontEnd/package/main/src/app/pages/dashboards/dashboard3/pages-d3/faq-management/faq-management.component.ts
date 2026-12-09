@@ -19,13 +19,14 @@ import { FaqService } from './services/faq.service';
 import { CoreService } from 'src/app/services/core.service';
 import { extractApiErrorMessage } from '../../utils/api-error.util';
 import { PermissionService } from '../../services/permission.service';
+import { CountUpDirective } from '../../directives/count-up.directive';
 
 type FaqTab = 'client' | 'service';
 
 @Component({
   selector: 'app-faq-management',
   standalone: true,
-  imports: [CommonModule, TranslateModule, TablerIconsModule, MaterialModule, DashboardLoadingComponent, DashboardEmptyComponent, ServiceFaqManagementComponent],
+  imports: [CommonModule, TranslateModule, TablerIconsModule, MaterialModule, DashboardLoadingComponent, DashboardEmptyComponent, ServiceFaqManagementComponent, CountUpDirective],
   templateUrl: './faq-management.component.html',
   styleUrl: './faq-management.component.scss'
 })
@@ -53,15 +54,49 @@ export class FaqManagementComponent implements OnInit {
 
   private articles = signal<FaqArticle[]>([]);
 
+  /** Client-side search over both languages' titles and answers. */
+  searchTerm = signal('');
+  /** Rows whose answer preview is open. */
+  readonly expanded = signal<ReadonlySet<string>>(new Set());
+
   filteredArticles = computed(() => {
     const filter = this.departmentFilter();
-    const list = filter === 'all' ? this.articles() : this.articles().filter(a => a.department === filter);
-    return [...list].sort((a, b) => a.order - b.order);
+    const term = this.searchTerm().trim().toLowerCase();
+    let list = filter === 'all' ? this.articles() : this.articles().filter(a => a.department === filter);
+    if (term) {
+      list = list.filter(a =>
+        [a.titleAr, a.titleEn, a.contentAr, a.contentEn].some(v => (v || '').toLowerCase().includes(term)));
+    }
+    // displayOrder is per department (BUG-3222), so "all" keeps each department's articles
+    // together, in the chips' order, instead of interleaving every department's 1, 2, 3…
+    const rank = (a: FaqArticle) => {
+      const i = this.departmentOptions.findIndex(d => d.value === a.department);
+      return i === -1 ? this.departmentOptions.length : i;
+    };
+    return [...list].sort((a, b) =>
+      filter === 'all' ? rank(a) - rank(b) || a.order - b.order : a.order - b.order);
   });
+
+  /** The order number only means something inside one department, so "all" hides the column. */
+  showOrderColumn = computed(() => this.departmentFilter() !== 'all');
 
   totalCount = computed(() => this.articles().length);
   activeCount = computed(() => this.articles().filter(a => a.status === 'active').length);
   inactiveCount = computed(() => this.articles().filter(a => a.status === 'inactive').length);
+  /** Share of articles that are active, 0–100. */
+  activePercent = computed(() => {
+    const total = this.totalCount();
+    return total ? Math.round((this.activeCount() / total) * 100) : 0;
+  });
+  /** Article count per department, for the filter chips. */
+  deptCounts = computed(() => {
+    const counts: Record<string, number> = {};
+    for (const a of this.articles()) {
+      if (a.department) counts[a.department] = (counts[a.department] || 0) + 1;
+    }
+    return counts;
+  });
+  hasFilters = computed(() => this.departmentFilter() !== 'all' || !!this.searchTerm().trim());
 
   selectedDeptLabel(): string {
     const filter = this.departmentFilter();
@@ -144,6 +179,28 @@ export class FaqManagementComponent implements OnInit {
     this.departmentFilter.set(value);
   }
 
+  clearFilters(): void {
+    this.departmentFilter.set('all');
+    this.searchTerm.set('');
+  }
+
+  isExpanded(id: string): boolean {
+    return this.expanded().has(id);
+  }
+
+  toggleExpand(id: string): void {
+    this.expanded.update(set => {
+      const next = new Set(set);
+      next.has(id) ? next.delete(id) : next.add(id);
+      return next;
+    });
+  }
+
+  /** The answer in the UI language, falling back to the other one. */
+  answer(article: FaqArticle): string {
+    return this.isEn() ? (article.contentEn || article.contentAr) : (article.contentAr || article.contentEn);
+  }
+
   departmentLabel(dept: FaqDepartment): string {
     const opt = this.departmentOptions.find(d => d.value === dept);
     return opt ? this.deptOptionLabel(opt) : '';
@@ -156,10 +213,16 @@ export class FaqManagementComponent implements OnInit {
   openAddDialog(): void {
     if (!this.canManage()) return;
     const nextOrder = this.articles().reduce((max, a) => Math.max(max, a.order), 0) + 1;
+    // The order is per department, so the dialog suggests the next one of the department picked.
+    const nextOrderByDept: Record<string, number> = {};
+    for (const a of this.articles()) {
+      if (a.department) nextOrderByDept[a.department] = Math.max(nextOrderByDept[a.department] ?? 1, a.order + 1);
+    }
     const dialogRef = this.dialog.open(AddFaqDialogComponent, {
       width: '560px',
       maxWidth: '95vw',
-      data: { nextOrder }
+      ariaLabelledBy: 'faq-dialog-title',
+      data: { nextOrder, nextOrderByDept }
     });
 
     // The dialog saves the article itself and closes only with the saved result.
@@ -178,6 +241,7 @@ export class FaqManagementComponent implements OnInit {
         const dialogRef = this.dialog.open(AddFaqDialogComponent, {
           width: '560px',
           maxWidth: '95vw',
+          ariaLabelledBy: 'faq-dialog-title',
           data: { article: fresh, nextOrder: fresh.order }
         });
 
@@ -203,7 +267,7 @@ export class FaqManagementComponent implements OnInit {
 
     const dialogRef = this.dialog.open(DeleteConfirmDialogComponent, {
       width: '440px',
-      data: { title: titleKey, message: messageKey },
+      data: { title: titleKey, message: messageKey, tone: isActivating ? 'success' : 'warning' },
       panelClass: 'custom-confirm-dialog'
     });
 

@@ -8,6 +8,7 @@ import { appRuntimeViewGuard } from './guards/app-runtime-view.guard';
 import { settingsViewGuard } from './guards/settings-view.guard';
 import { cancellationRefundsViewGuard } from './guards/cancellation-refunds-view.guard';
 import { settlementDebtsRedirectGuard } from './guards/settlement-debts-redirect.guard';
+import { serviceFaqRedirectGuard } from './guards/service-faq-redirect.guard';
 import { pageAccessGuard, pageWriteGuard, permissionGuard } from './guards/page-access.guard';
 import { canOpenDemoSignupLinks, canOpenWalletApprovals, hasPermission } from './guards/page-access';
 import { unsavedChangesGuard } from './guards/unsaved-changes.guard';
@@ -432,6 +433,7 @@ export const routes: Routes = [
               {
                 path: 'demo-accounts/new',
                 canActivate: [authGuard, pageFlagGuard('demo-accounts'), pageAccessGuard('demoAccounts'), permissionGuard(p => hasPermission(p, 'demoaccounts.manage'))],
+                canDeactivate: [unsavedChangesGuard],
                 loadComponent: () =>
                   import(
                     './pages/dashboards/dashboard3/pages-d3/demo-accounts/demo-account-create/demo-account-create.component'
@@ -476,6 +478,57 @@ export const routes: Routes = [
                   recreateOnParamChange: true
                 },
               },
+              // Connected systems (LFEEN Connect) + calendar sync (TAS-2609). One sidebar item and one
+              // permission (ConnectivityPartners.View / .Manage); fixed paths stay above ':id'.
+              ...([
+                ['connectivity-partners', 'partners', 'd3.connect.partners.title'],
+                ['connectivity-partners/calendar-health', 'calendar-health', 'd3.connect.calendar.title'],
+                ['connectivity-partners/channel-connections', 'channel-connections', 'd3.connect.connections.title'],
+                ['connectivity-partners/channel-issues', 'channel-issues', 'd3.connect.issues.title'],
+              ] as const).map(([path, page, titleKey]) => ({
+                path,
+                canActivate: [authGuard, pageFlagGuard('connectivity-partners'), pageAccessGuard('connectivityPartners')],
+                loadComponent: () => loadConnectPage(page),
+                data: {
+                  header: 'page',
+                  titleKey,
+                  breadcrumbKey: path === 'connectivity-partners' ? 'd3.header.platform' : 'd3.connect.title',
+                  ...(path === 'connectivity-partners' ? {} : { breadcrumbRoute: 'connectivity-partners' }),
+                  showDate: true
+                },
+              })),
+              ...(['connectivity-partners/new', 'connectivity-partners/:id/edit'].map(path => ({
+                path,
+                canActivate: [authGuard, pageFlagGuard('connectivity-partners'), pageAccessGuard('connectivityPartners'), permissionGuard(p => hasPermission(p, 'connectivitypartners.manage'))],
+                loadComponent: () =>
+                  import(
+                    './pages/dashboards/dashboard3/pages-d3/connectivity-partners/partner-form/partner-form.component'
+                  ).then((m) => m.PartnerFormComponent),
+                data: {
+                  header: 'page',
+                  titleKey: path.endsWith('edit') ? 'd3.connect.form.editTitle' : 'd3.connect.form.createTitle',
+                  breadcrumbKey: 'd3.connect.partners.title',
+                  breadcrumbRoute: 'connectivity-partners',
+                  showBack: true,
+                  recreateOnParamChange: true
+                },
+              }))),
+              {
+                path: 'connectivity-partners/:id',
+                canActivate: [authGuard, pageFlagGuard('connectivity-partners'), pageAccessGuard('connectivityPartners')],
+                loadComponent: () =>
+                  import(
+                    './pages/dashboards/dashboard3/pages-d3/connectivity-partners/partner-details/partner-details.component'
+                  ).then((m) => m.PartnerDetailsComponent),
+                data: {
+                  header: 'page',
+                  titleKey: 'd3.connect.details.title',
+                  breadcrumbKey: 'd3.connect.partners.title',
+                  breadcrumbRoute: 'connectivity-partners',
+                  showBack: true,
+                  recreateOnParamChange: true
+                },
+              },
               {
                 path: 'esim',
                 canActivate: [authGuard, pageFlagGuard('esim'), pageAccessGuard('esim')],
@@ -503,6 +556,227 @@ export const routes: Routes = [
                   titleKey: 'd3.controlCenter.title',
                   breadcrumbKey: 'd3.header.platform',
                   showLive: false,
+                  showDate: false
+                },
+              },
+              {
+                // TAS-2999: all results of the header search. Every type is filtered by the
+                // server (and the page) to what the admin may open, so no page guard here.
+                path: 'search',
+                canActivate: [authGuard],
+                loadComponent: () =>
+                  import(
+                    './pages/dashboards/dashboard3/pages-d3/global-search/search-results.component'
+                  ).then((m) => m.SearchResultsComponent),
+                data: {
+                  header: 'page',
+                  titleKey: 'd3.globalSearch.pageTitle',
+                  showDate: false
+                },
+              },
+              {
+                // TAS-2854: where guests search and find nothing. Needs SearchDemand.View.
+                path: 'search-demand',
+                // authGuard first: it may refresh the token, which reloads the permissions.
+                canActivate: [authGuard, pageFlagGuard('search-demand'), pageAccessGuard('searchDemand')],
+                loadComponent: () =>
+                  import(
+                    './pages/dashboards/dashboard3/pages-d3/search-demand/search-demand.component'
+                  ).then((m) => m.SearchDemandComponent),
+                data: {
+                  header: 'page',
+                  titleKey: 'd3.searchDemand.title',
+                  breadcrumbKey: 'd3.header.platform',
+                  showDate: false
+                },
+              },
+              {
+                // TAS-2944: API performance (TAS-2941). Needs Monitoring.View; when the backend's
+                // Monitoring:Enabled flag is off the page itself shows "monitoring is off".
+                path: 'monitoring',
+                canActivate: [authGuard, pageFlagGuard('monitoring'), pageAccessGuard('monitoring')],
+                loadComponent: () =>
+                  import(
+                    './pages/dashboards/dashboard3/pages-d3/monitoring/monitoring.component'
+                  ).then((m) => m.MonitoringComponent),
+                data: {
+                  header: 'page',
+                  titleKey: 'd3.monitoring.title',
+                  breadcrumbKey: 'd3.header.platform',
+                  showDate: false
+                },
+              },
+              {
+                // TAS-2929: turn the nine add-on features on / off for everyone.
+                // FeatureSwitches.View to see them, FeatureSwitches.Manage to switch.
+                path: 'feature-switches',
+                canActivate: [authGuard, pageFlagGuard('feature-switches'), pageAccessGuard('featureSwitches')],
+                loadComponent: () =>
+                  import(
+                    './pages/dashboards/dashboard3/pages-d3/feature-switches/feature-switches.component'
+                  ).then((m) => m.FeatureSwitchesComponent),
+                data: {
+                  header: 'page',
+                  titleKey: 'd3.featureSwitches.title',
+                  breadcrumbKey: 'd3.header.platform',
+                  showDate: false
+                },
+              },
+              // TAS-3055: Lfeen Payments (contract v1). LfeenPayments.View opens every screen; with the
+              // backend's LfeenPayments:Enabled off the API answers 404 and the screens say so.
+              {
+                path: 'lfeen-payments',
+                pathMatch: 'full',
+                redirectTo: 'lfeen-payments/merchants',
+              },
+              {
+                path: 'lfeen-payments/merchants',
+                canActivate: [authGuard, pageFlagGuard('lfeen-payments'), pageAccessGuard('lfeenPayments')],
+                loadComponent: () =>
+                  import(
+                    './pages/dashboards/dashboard3/pages-d3/lfeen-payments/merchants-list/merchants-list.component'
+                  ).then((m) => m.LpMerchantsListComponent),
+                data: {
+                  header: 'page',
+                  titleKey: 'd3.lfeenPayments.merchants.title',
+                  breadcrumbKey: 'd3.lfeenPayments.title',
+                  showDate: false
+                },
+              },
+              {
+                path: 'lfeen-payments/merchants/:merchantId',
+                canActivate: [authGuard, pageFlagGuard('lfeen-payments'), pageAccessGuard('lfeenPayments')],
+                loadComponent: () =>
+                  import(
+                    './pages/dashboards/dashboard3/pages-d3/lfeen-payments/merchant-details/merchant-details.component'
+                  ).then((m) => m.LpMerchantDetailsComponent),
+                data: {
+                  header: 'page',
+                  titleKey: 'd3.lfeenPayments.merchant.title',
+                  breadcrumbKey: 'd3.lfeenPayments.merchants.title',
+                  breadcrumbRoute: 'lfeen-payments/merchants',
+                  showBack: true,
+                  showDate: false,
+                  recreateOnParamChange: true
+                },
+              },
+              {
+                path: 'lfeen-payments/clients',
+                canActivate: [authGuard, pageFlagGuard('lfeen-payments'), pageAccessGuard('lfeenPayments')],
+                loadComponent: () =>
+                  import(
+                    './pages/dashboards/dashboard3/pages-d3/lfeen-payments/clients-list/clients-list.component'
+                  ).then((m) => m.LpClientsListComponent),
+                data: {
+                  header: 'page',
+                  titleKey: 'd3.lfeenPayments.clients.title',
+                  breadcrumbKey: 'd3.lfeenPayments.title',
+                  showDate: false
+                },
+              },
+              {
+                path: 'lfeen-payments/clients/:clientId',
+                canActivate: [authGuard, pageFlagGuard('lfeen-payments'), pageAccessGuard('lfeenPayments')],
+                loadComponent: () =>
+                  import(
+                    './pages/dashboards/dashboard3/pages-d3/lfeen-payments/client-details/client-details.component'
+                  ).then((m) => m.LpClientDetailsComponent),
+                data: {
+                  header: 'page',
+                  titleKey: 'd3.lfeenPayments.clients.detailsTitle',
+                  breadcrumbKey: 'd3.lfeenPayments.clients.title',
+                  breadcrumbRoute: 'lfeen-payments/clients',
+                  showBack: true,
+                  showDate: false,
+                  recreateOnParamChange: true
+                },
+              },
+              {
+                path: 'lfeen-payments/return-domains',
+                canActivate: [authGuard, pageFlagGuard('lfeen-payments'), pageAccessGuard('lfeenPayments')],
+                loadComponent: () =>
+                  import(
+                    './pages/dashboards/dashboard3/pages-d3/lfeen-payments/return-domains/return-domains.component'
+                  ).then((m) => m.LpReturnDomainsComponent),
+                data: {
+                  header: 'page',
+                  titleKey: 'd3.lfeenPayments.domains.title',
+                  breadcrumbKey: 'd3.lfeenPayments.title',
+                  showDate: false
+                },
+              },
+              {
+                path: 'lfeen-payments/reconciliation',
+                canActivate: [authGuard, pageFlagGuard('lfeen-payments'), pageAccessGuard('lfeenPayments')],
+                loadComponent: () =>
+                  import(
+                    './pages/dashboards/dashboard3/pages-d3/lfeen-payments/reconciliation/reconciliation.component'
+                  ).then((m) => m.LpReconciliationComponent),
+                data: {
+                  header: 'page',
+                  titleKey: 'd3.lfeenPayments.recon.title',
+                  breadcrumbKey: 'd3.lfeenPayments.title',
+                  showDate: false
+                },
+              },
+              // TAS-3055 / contract v2 (TAS-3053): payment intents, refunds and events. LfeenPayments.View;
+              // redelivering an event needs LfeenPayments.Operations (the button checks it).
+              {
+                path: 'lfeen-payments/payments',
+                canActivate: [authGuard, pageFlagGuard('lfeen-payments'), pageAccessGuard('lfeenPayments')],
+                loadComponent: () =>
+                  import(
+                    './pages/dashboards/dashboard3/pages-d3/lfeen-payments/payments-list/payments-list.component'
+                  ).then((m) => m.LpPaymentsListComponent),
+                data: {
+                  header: 'page',
+                  titleKey: 'd3.lfeenPayments.payments.title',
+                  breadcrumbKey: 'd3.lfeenPayments.title',
+                  showDate: false
+                },
+              },
+              {
+                path: 'lfeen-payments/payments/:intentId',
+                canActivate: [authGuard, pageFlagGuard('lfeen-payments'), pageAccessGuard('lfeenPayments')],
+                loadComponent: () =>
+                  import(
+                    './pages/dashboards/dashboard3/pages-d3/lfeen-payments/payment-details/payment-details.component'
+                  ).then((m) => m.LpPaymentDetailsComponent),
+                data: {
+                  header: 'page',
+                  titleKey: 'd3.lfeenPayments.payments.detailsTitle',
+                  breadcrumbKey: 'd3.lfeenPayments.payments.title',
+                  breadcrumbRoute: 'lfeen-payments/payments',
+                  showBack: true,
+                  showDate: false,
+                  recreateOnParamChange: true
+                },
+              },
+              {
+                path: 'lfeen-payments/refunds',
+                canActivate: [authGuard, pageFlagGuard('lfeen-payments'), pageAccessGuard('lfeenPayments')],
+                loadComponent: () =>
+                  import(
+                    './pages/dashboards/dashboard3/pages-d3/lfeen-payments/refunds-list/refunds-list.component'
+                  ).then((m) => m.LpRefundsListComponent),
+                data: {
+                  header: 'page',
+                  titleKey: 'd3.lfeenPayments.refunds.title',
+                  breadcrumbKey: 'd3.lfeenPayments.title',
+                  showDate: false
+                },
+              },
+              {
+                path: 'lfeen-payments/events',
+                canActivate: [authGuard, pageFlagGuard('lfeen-payments'), pageAccessGuard('lfeenPayments')],
+                loadComponent: () =>
+                  import(
+                    './pages/dashboards/dashboard3/pages-d3/lfeen-payments/events-list/events-list.component'
+                  ).then((m) => m.LpEventsListComponent),
+                data: {
+                  header: 'page',
+                  titleKey: 'd3.lfeenPayments.events.title',
+                  breadcrumbKey: 'd3.lfeenPayments.title',
                   showDate: false
                 },
               },
@@ -614,6 +888,51 @@ export const routes: Routes = [
                 },
               },
               {
+                // TAS-2552: every warning / suspension / ban on every merchant (Accounts.View).
+                path: 'merchant-sanctions',
+                canActivate: [authGuard, pageFlagGuard('merchant-sanctions'), pageAccessGuard('merchantSanctions')],
+                loadComponent: () =>
+                  import(
+                    './pages/dashboards/dashboard3/pages-d3/merchant-sanctions/merchant-sanctions.component'
+                  ).then((m) => m.MerchantSanctionsComponent),
+                data: {
+                  header: 'page',
+                  titleKey: 'd3.sanctions.log.merchantTitle',
+                  breadcrumbKey: 'd3.header.platform',
+                  showDate: true
+                },
+              },
+              {
+                // TAS-2552 phase 2: client (guest) list + the client actions log tab (Clients.View).
+                path: 'clients',
+                canActivate: [authGuard, pageFlagGuard('clients'), pageAccessGuard('clients')],
+                loadComponent: () =>
+                  import(
+                    './pages/dashboards/dashboard3/pages-d3/clients/clients-list/clients-list.component'
+                  ).then((m) => m.ClientsListComponent),
+                data: {
+                  header: 'page',
+                  titleKey: 'd3.clients.title',
+                  breadcrumbKey: 'd3.header.platform',
+                  showDate: true
+                },
+              },
+              {
+                path: 'clients/:userId',
+                canActivate: [authGuard, pageFlagGuard('clients'), pageAccessGuard('clients')],
+                loadComponent: () =>
+                  import(
+                    './pages/dashboards/dashboard3/pages-d3/clients/client-details/client-details.component'
+                  ).then((m) => m.ClientDetailsComponent),
+                data: {
+                  header: 'page',
+                  titleKey: 'd3.clients.detailsTitle',
+                  breadcrumbKey: 'd3.clients.title',
+                  breadcrumbRoute: 'clients',
+                  showBack: true
+                },
+              },
+              {
                 path: 'additional-conditions',
                 canActivate: [authGuard, pageFlagGuard('additional-conditions'), pageAccessGuard('additionalConditions')],
                 loadComponent: () =>
@@ -674,6 +993,7 @@ export const routes: Routes = [
               {
                 path: 'permissions/:id/add-role',
                 canActivate: [authGuard, pageFlagGuard('permissions'), pageAccessGuard('permissions'), pageWriteGuard('roles')],
+                canDeactivate: [unsavedChangesGuard],
                 loadComponent: () =>
                   import(
                     './pages/dashboards/dashboard3/pages-d3/permissions/add-role/add-role.component'
@@ -722,6 +1042,7 @@ export const routes: Routes = [
               {
                 path: 'roles/add',
                 canActivate: [authGuard, pageAccessGuard('roles'), pageWriteGuard('roles')],
+                canDeactivate: [unsavedChangesGuard],
                 loadComponent: () =>
                   import(
                     './pages/dashboards/dashboard3/pages-d3/permissions/add-role/add-role.component'
@@ -800,12 +1121,7 @@ export const routes: Routes = [
                   showBack: true,
                   showLive: false,
                   showDate: true,
-                  actionButton: {
-                    text: 'd3.complaints.chat.resolveBtn',
-                    icon: 'circle-check',
-                    color: '#16803A',
-                    action: 'resolveComplaint'
-                  }
+                  // "Close & resolve" lives in the page itself, beside the ticket number.
                 },
               },
               {
@@ -871,6 +1187,7 @@ export const routes: Routes = [
               {
                 path: 'platform-offers/create',
                 canActivate: [authGuard, pageAccessGuard('platformOffers'), pageWriteGuard(['platformoffers', 'offers'])],
+                canDeactivate: [unsavedChangesGuard],
                 loadComponent: () =>
                   import(
                     './pages/dashboards/dashboard3/pages-d3/platform-offers/platform-offer-form.component'
@@ -905,6 +1222,7 @@ export const routes: Routes = [
               {
                 path: 'platform-offers/:id/edit',
                 canActivate: [authGuard, pageAccessGuard('platformOffers'), pageWriteGuard(['platformoffers', 'offers'])],
+                canDeactivate: [unsavedChangesGuard],
                 loadComponent: () =>
                   import(
                     './pages/dashboards/dashboard3/pages-d3/platform-offers/platform-offer-form.component'
@@ -938,8 +1256,10 @@ export const routes: Routes = [
                 // Service (worker) app FAQ — BUG-2453 / TAS-2317.
                 // The service (worker) app FAQ is a tab of the FAQ page (TAS-2317); old links land on it.
                 path: 'service-faq',
+                // A string redirectTo drops its ?tab=service (BUG-3008), so a guard builds the UrlTree.
                 pathMatch: 'full',
-                redirectTo: 'client-faq?tab=service',
+                canActivate: [serviceFaqRedirectGuard],
+                children: [],
               },
               {
                 path: 'call-scripts',
@@ -1052,6 +1372,7 @@ export const routes: Routes = [
               {
                 path: 'settings',
                 canActivate: [authGuard, pageFlagGuard('settings'), settingsViewGuard],
+                canDeactivate: [unsavedChangesGuard],
                 loadComponent: () =>
                   import(
                     './pages/dashboards/dashboard3/pages-d3/platform-settings/platform-settings.component'
@@ -1133,3 +1454,21 @@ export const routes: Routes = [
     redirectTo: '',
   },
 ];
+
+/** The four tab screens of "Connected systems" — static imports, so each stays its own lazy chunk. */
+function loadConnectPage(page: 'partners' | 'calendar-health' | 'channel-connections' | 'channel-issues') {
+  switch (page) {
+    case 'calendar-health':
+      return import('./pages/dashboards/dashboard3/pages-d3/connectivity-partners/calendar-health/calendar-health.component')
+        .then(m => m.CalendarHealthComponent);
+    case 'channel-connections':
+      return import('./pages/dashboards/dashboard3/pages-d3/connectivity-partners/channel-connections/channel-connections.component')
+        .then(m => m.ChannelConnectionsComponent);
+    case 'channel-issues':
+      return import('./pages/dashboards/dashboard3/pages-d3/connectivity-partners/channel-issues/channel-issues.component')
+        .then(m => m.ChannelIssuesComponent);
+    default:
+      return import('./pages/dashboards/dashboard3/pages-d3/connectivity-partners/partners-list/partners-list.component')
+        .then(m => m.PartnersListComponent);
+  }
+}

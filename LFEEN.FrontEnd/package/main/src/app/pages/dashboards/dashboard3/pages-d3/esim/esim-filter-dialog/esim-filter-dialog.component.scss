@@ -22,7 +22,7 @@
   overflow-y: auto;
   padding: 20px;
   box-sizing: border-box;
-  background: #fff;
+  background: var(--d3-ink-0);
   border-radius: 20px;
   box-shadow: 0 16px 48px rgba(17, 17, 16, 0.18);
   animation: esimFilterDialogIn 0.2s ease forwards;
@@ -53,15 +53,15 @@
   align-items: center;
   gap: 12px;
   padding-bottom: 16px;
-  border-bottom: 1px solid #F1F5F9;
+  border-bottom: 1px solid var(--d3-slate-100);
 }
 
 .filter-icon {
   width: 40px;
   height: 40px;
   border-radius: 12px;
-  background: #111110;
-  color: #fff;
+  background: var(--d3-ink-900);
+  color: var(--d3-ink-0);
   flex-shrink: 0;
   display: inline-flex;
   align-items: center;
@@ -76,14 +76,14 @@
     margin: 0 0 2px;
     font-size: 16px;
     font-weight: 800;
-    color: #111110;
+    color: var(--d3-ink-900);
   }
 
   p {
     margin: 0;
     font-size: 11px;
     font-weight: 500;
-    color: #9E9E9A;
+    color: var(--d3-ink-500);
   }
 }
 
@@ -95,15 +95,15 @@
   height: 34px;
   flex-shrink: 0;
   border-radius: 10px;
-  background: #F1F5F9;
-  color: #6B6B67;
+  background: var(--d3-slate-100);
+  color: var(--d3-ink-600);
   display: inline-flex;
   align-items: center;
   justify-content: center;
   transition: background 0.2s ease;
 
-  &:hover { background: #E2E8F0; color: #111110; }
-  &:focus-visible { outline: 2px solid #111110; outline-offset: 2px; }
+  &:hover { background: var(--d3-slate-200); color: var(--d3-ink-900); }
+  &:focus-visible { outline: 2px solid var(--d3-ink-900); outline-offset: 2px; }
 }
 
 // ── Body ────────────────────────────────────────────────────
@@ -124,7 +124,7 @@
 .filter-label {
   font-size: 12px;
   font-weight: 700;
-  color: #45556C;
+  color: var(--d3-slate-600);
 }
 
 .status-grid {
@@ -140,21 +140,21 @@
   height: 48px;
   padding: 0 12px;
   border-radius: 14px;
-  border: 1px solid #E2E8F0;
-  background: #fff;
-  color: #6B6B67;
+  border: 1px solid var(--d3-slate-200);
+  background: var(--d3-ink-0);
+  color: var(--d3-ink-600);
   text-align: center;
   font-size: 14px;
   font-weight: 600;
   transition: background 0.2s ease, color 0.2s ease, border-color 0.2s ease;
 
-  &:hover { background: #F8FAFC; }
-  &:focus-visible { outline: 2px solid #111110; outline-offset: 2px; }
+  &:hover { background: var(--d3-slate-50); }
+  &:focus-visible { outline: 2px solid var(--d3-ink-900); outline-offset: 2px; }
 
   &.active {
-    background: #111110;
-    border-color: #111110;
-    color: #fff;
+    background: var(--d3-ink-900);
+    border-color: var(--d3-ink-900);
+    color: var(--d3-ink-0);
     font-weight: 800;
   }
 }
@@ -171,15 +171,15 @@
     padding-inline: 16px 40px;
     box-sizing: border-box;
     border-radius: 14px;
-    border: 1px solid #E2E8F0;
-    background: #F8FAFC;
-    color: #111110;
+    border: 1px solid var(--d3-slate-200);
+    background: var(--d3-slate-50);
+    color: var(--d3-ink-900);
     font-size: 14px;
     font-weight: 700;
     cursor: pointer;
     outline: none;
 
-    &:focus-visible { border-color: #111110; }
+    &:focus-visible { border-color: var(--d3-ink-900); }
   }
 }
 
@@ -188,7 +188,7 @@
   inset-inline-end: 14px;
   top: 50%;
   transform: translateY(-50%);
-  color: #6B6B67;
+  color: var(--d3-ink-600);
   pointer-events: none;
 }
 
@@ -198,7 +198,7 @@
   align-items: center;
   gap: 10px;
   padding-top: 16px;
-  border-top: 1px solid #F1F5F9;
+  border-top: 1px solid var(--d3-slate-100);
 }
 
 .apply-btn,
@@ -213,24 +213,24 @@
   font-weight: 800;
   transition: background 0.2s ease;
 
-  &:focus-visible { outline: 2px solid #111110; outline-offset: 2px; }
+  &:focus-visible { outline: 2px solid var(--d3-ink-900); outline-offset: 2px; }
 }
 
 .apply-btn {
   flex: 1 1 auto;
   padding: 0 16px;
-  background: #111110;
-  color: #fff;
+  background: var(--d3-ink-900);
+  color: var(--d3-ink-0);
 
-  &:hover { background: #2a2a28; }
+  &:hover { background: var(--d3-ink-800); }
 }
 
 .clear-btn {
   flex: 0 0 auto;
   padding: 0 22px;
-  border: 1px solid #E2E8F0;
-  background: #fff;
-  color: #6B6B67;
+  border: 1px solid var(--d3-slate-200);
+  background: var(--d3-ink-0);
+  color: var(--d3-ink-600);
 
-  &:hover { background: #F8FAFC; }
+  &:hover { background: var(--d3-slate-50); }
 }

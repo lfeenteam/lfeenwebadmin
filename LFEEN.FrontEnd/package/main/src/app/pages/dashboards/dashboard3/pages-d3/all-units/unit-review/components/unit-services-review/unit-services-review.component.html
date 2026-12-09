@@ -1,17 +1,11 @@
 <div class="unit-services-review" [dir]="currentDir">
+  <app-unit-review-stepper current="services"></app-unit-review-stepper>
 
   @if (isLoading) {
     <div class="loading-wrap">
       <i-tabler name="loader-2" class="spin-icon"></i-tabler>
     </div>
-  } @else {
-
-  <section class="services-heading">
-    <h2>{{ 'd3.unitReview.servicesView.pageTitle' | translate }}</h2>
-    <p>{{ 'd3.unitReview.servicesView.subtitle' | translate }}</p>
-  </section>
-
-  @if (loadState === 'notFound') {
+  } @else if (loadState === 'notFound') {
     <app-review-empty-state
       icon="home-off"
       titleKey="d3.unitReview.servicesView.notFoundTitle"
@@ -33,55 +27,104 @@
         {{ 'd3.unitReview.servicesView.retry' | translate }}
       </button>
     </div>
-  } @else if (!hasRealServicesData) {
-    <app-review-empty-state
-      icon="settings-off"
-      titleKey="d3.unitReview.servicesView.emptyTitle"
-      descKey="d3.unitReview.servicesView.emptyDescription">
-    </app-review-empty-state>
   } @else {
-  <div class="services-list">
-    @for (group of serviceGroups; track group.id) {
-      <section class="service-panel">
-        <div class="panel-head">
-          <span class="panel-icon"><i-tabler name="settings"></i-tabler></span>
-          <div>
-            <h3>{{ group.title }}</h3>
-          </div>
-        </div>
+    <div class="uss-cols">
+      <div class="uss-main">
+        @if (!hasRealServicesData) {
+          <app-review-empty-state
+            icon="settings-off"
+            titleKey="d3.unitReview.servicesView.emptyTitle"
+            descKey="d3.unitReview.servicesView.emptyDescription">
+          </app-review-empty-state>
+        } @else {
+          <!-- Summary -->
+          <section class="sx-tiles">
+            <div class="sx-tile is-ink" style="--d: 0">
+              <small><i-tabler name="settings" class="icon-14"></i-tabler>{{ 'd3.unitReview.sectionsLayout.allServices' | translate }}</small>
+              <b>{{ allServices.length }}</b>
+              <em>{{ 'd3.unitReview.sectionsLayout.inGroups' | translate: { count: serviceGroups.length } }}</em>
+            </div>
+            <div class="sx-tile" style="--d: 1">
+              <small><i-tabler name="gift" class="icon-14"></i-tabler>{{ 'd3.unitReview.sectionsLayout.free' | translate }}</small>
+              <b>{{ freeCount }}</b>
+              <em>{{ 'd3.unitReview.sectionsLayout.freeHint' | translate }}</em>
+            </div>
+            <div class="sx-tile" style="--d: 2">
+              <small><i-tabler name="receipt" class="icon-14"></i-tabler>{{ 'd3.unitReview.sectionsLayout.paid' | translate }}</small>
+              <b>{{ paidCount }}</b>
+              <em>{{ 'd3.unitReview.sectionsLayout.paidHint' | translate }}</em>
+            </div>
+            <div class="sx-tile" style="--d: 3">
+              <small><i-tabler name="trending-up" class="icon-14"></i-tabler>{{ 'd3.unitReview.sectionsLayout.topCost' | translate }}</small>
+              @if (topCostItem; as top) {
+                <b>{{ priceDisplay(top) }}<img [src]="currencyIconSrc" alt="" class="sx-sar" [class.is-text-currency]="currentLang === 'en'"></b>
+                <em>{{ top.title }}</em>
+              } @else {
+                <b>—</b>
+              }
+            </div>
+          </section>
 
-        <div class="panel-body">
-          @for (item of group.items; track item.id) {
-            <article class="service-row">
-              <div class="service-text">
-                <span class="item-icon"><i-tabler [name]="item.icon"></i-tabler></span>
-                <div>
-                  <div class="title-row">
-                    <h4>{{ item.title }}</h4>
-                    <span class="tag-list">
-                      @if (item.isFree) {
-                        <span class="tag tag--free">{{ 'd3.unitReview.servicesView.badges.free' | translate }}</span>
-                      } @else {
-                        <span class="tag tag--paid">{{ 'd3.unitReview.servicesView.badges.paid' | translate }}</span>
-                        <strong class="tag-price">
-                          {{ priceDisplay(item) }}
-                          @if (showCurrency(item)) {
-                            <img [src]="currencyIconSrc" alt="ريال" [class.is-text-currency]="currentLang === 'en'">
-                          }
-                        </strong>
-                      }
-                    </span>
-                  </div>
+          <!-- Groups -->
+          @for (group of serviceGroups; track group.id; let gi = $index) {
+            <section class="sx-card" [style.--d]="gi + 2">
+              <div class="sx-head">
+                <span class="sx-head__ic"><i-tabler name="settings" class="icon-18"></i-tabler></span>
+                <div class="sx-head__text">
+                  <h3>{{ group.title }}</h3>
+                  <small>{{ 'd3.unitReview.sectionsLayout.servicesCount' | translate: { count: group.items.length } }}</small>
                 </div>
               </div>
-            </article>
+              <div class="sx-svc-grid">
+                @for (item of group.items; track item.id) {
+                  <article class="sx-svc" [class.is-free]="item.isFree">
+                    <span class="sx-svc__ic"><i-tabler [name]="item.icon" class="icon-20"></i-tabler></span>
+                    <div class="sx-svc__text">
+                      <b>{{ item.title }}</b>
+                      <small>{{ (item.isFree ? 'd3.unitReview.servicesView.badges.free' : 'd3.unitReview.servicesView.badges.paid') | translate }}</small>
+                    </div>
+                    <span class="sx-svc__price">
+                      {{ priceDisplay(item) }}
+                      @if (showCurrency(item)) {
+                        <img [src]="currencyIconSrc" alt="" class="sx-sar" [class.is-text-currency]="currentLang === 'en'">
+                      }
+                    </span>
+                  </article>
+                }
+              </div>
+            </section>
           }
+        }
+      </div>
+
+      <!-- Information only: no decision for this section -->
+      <aside class="uss-side">
+        <div class="sx-side">
+          <div class="sx-side__info">
+            <span class="sx-side__ic"><i-tabler name="eye" class="icon-20"></i-tabler></span>
+            <div>
+              <b>{{ 'd3.unitReview.sectionsLayout.infoOnlyTitle' | translate }}</b>
+              <small>{{ 'd3.unitReview.sectionsLayout.infoOnlyHint' | translate }}</small>
+            </div>
+          </div>
+          @if (allServices.length) {
+            <div>
+              <div class="sx-split">
+                @if (freeCount) { <i class="is-free" [style.flex]="freeCount"></i> }
+                @if (paidCount) { <i class="is-paid" [style.flex]="paidCount"></i> }
+              </div>
+              <div class="sx-legend">
+                <span><i class="is-free"></i>{{ 'd3.unitReview.sectionsLayout.free' | translate }} {{ freeCount }}</span>
+                <span><i class="is-paid"></i>{{ 'd3.unitReview.sectionsLayout.paid' | translate }} {{ paidCount }}</span>
+              </div>
+            </div>
+          }
+          <button type="button" class="sx-btn" (click)="onBack()">
+            {{ 'd3.unitReview.sectionsLayout.backToSummary' | translate }}
+            <i-tabler [name]="currentDir === 'rtl' ? 'arrow-left' : 'arrow-right'" class="icon-16"></i-tabler>
+          </button>
         </div>
-      </section>
-    }
-  </div>
+      </aside>
+    </div>
   }
-
-  }
-
 </div>

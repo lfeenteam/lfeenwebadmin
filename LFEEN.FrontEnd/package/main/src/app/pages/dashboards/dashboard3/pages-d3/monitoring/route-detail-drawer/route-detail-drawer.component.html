@@ -1,0 +1,124 @@
+@if (target; as t) {
+  <div class="rd-backdrop" (click)="close()"></div>
+  <aside class="rd-drawer" [dir]="dir" role="dialog" aria-modal="true" aria-labelledby="rd-title"
+    cdkTrapFocus [cdkTrapFocusAutoCapture]="true">
+    <header class="rd-head">
+      <div class="rd-head__copy">
+        <span class="rd-chips">
+          <span class="mon-method" [attr.data-method]="t.method">{{ t.method }}</span>
+          <span class="rd-chip">{{ areaLabel }}</span>
+          <span class="rd-chip is-muted">{{ 'd3.monitoring.period.h' + hours | translate }}</span>
+          @if (detail && hasTraffic) {
+            <span class="mon-tag" [attr.data-level]="level(detail.total.p95Ms)">{{ 'd3.monitoring.level.latency.' + level(detail.total.p95Ms) | translate }}</span>
+          }
+        </span>
+        <h2 id="rd-title" dir="ltr" class="rd-route">{{ t.route }}</h2>
+      </div>
+      <button type="button" class="rd-close" cdkFocusInitial (click)="close()" [attr.aria-label]="'d3.monitoring.drawer.close' | translate">
+        <i-tabler name="x" class="icon-18"></i-tabler>
+      </button>
+    </header>
+
+    <div class="rd-body">
+      @if (loading && !detail) {
+        <div class="rd-skel">
+          <span></span><span></span><span></span><span></span>
+          <i></i>
+        </div>
+      } @else if (loadError && loadError !== 'disabled') {
+        <div class="rd-state">
+          <i-tabler [name]="loadError === 'forbidden' ? 'lock' : loadError === 'filter' ? 'filter-off' : 'cloud-off'" class="icon-28"></i-tabler>
+          <b>{{ 'd3.monitoring.errors.' + loadError + 'Title' | translate }}</b>
+          <p>{{ 'd3.monitoring.errors.' + loadError + 'Desc' | translate }}</p>
+          @if (errorDetail) { <p class="rd-state__detail">{{ errorDetail }}</p> }
+          @if (loadError === 'generic') {
+            <button type="button" class="rd-btn" (click)="load()">
+              <i-tabler name="refresh" class="icon-14"></i-tabler>{{ 'd3.monitoring.retry' | translate }}
+            </button>
+          }
+        </div>
+      } @else if (detail) {
+        @let d = detail;
+        @if (diagnosis; as dg) {
+          <p class="rd-diag">
+            <i-tabler [name]="dg.key === 'd3.monitoring.drawer.diagCode' ? 'code' : 'database'" class="icon-18"></i-tabler>
+            <span>{{ dg.key | translate: dg.params }}</span>
+          </p>
+        }
+
+        <div class="rd-stats" [class.is-refreshing]="loading">
+          <div><small>{{ 'd3.monitoring.cols.requests' | translate }}</small><b class="num">{{ int(d.total.requests) }}</b></div>
+          <div><small>p95</small><b class="num mon-lat" [attr.data-level]="level(d.total.p95Ms)">{{ ms(d.total.p95Ms) }}</b></div>
+          <div><small>{{ 'd3.monitoring.cols.avg' | translate }}</small><b class="num">{{ ms(d.total.avgMs) }}</b></div>
+          <div><small>{{ 'd3.monitoring.cols.max' | translate }}</small><b class="num">{{ ms(d.total.maxMs) }}</b></div>
+          <div><small>p50 · p99</small><b class="num is-sm">{{ ms(d.total.p50Ms) }} · {{ ms(d.total.p99Ms) }}</b></div>
+          <div>
+            <small>{{ 'd3.monitoring.cols.errors' | translate }}</small>
+            <b class="num" [class.is-red]="d.total.errors5xx" [class.rd-muted]="!errors(d.total)">{{ int(errors(d.total)) }}</b>
+            @if (errors(d.total)) {
+              <span class="rd-sub num">5xx {{ int(d.total.errors5xx) }} · 4xx {{ int(d.total.errors4xx) }}</span>
+            }
+          </div>
+          <div><small>{{ 'd3.monitoring.cols.slow' | translate }}</small><b class="num" [class.is-red]="d.total.slowRequests" [class.rd-muted]="!d.total.slowRequests">{{ int(d.total.slowRequests) }}</b></div>
+          <div>
+            <small>{{ 'd3.monitoring.cols.sql' | translate }}</small>
+            <b class="num">{{ dec(d.total.avgSqlCommands) }}</b>
+            <span class="rd-sub">{{ 'd3.monitoring.drawer.sqlTime' | translate: { ms: ms(d.total.avgSqlMs) } }}</span>
+          </div>
+        </div>
+
+        <section class="rd-section">
+          <div class="rd-section__head">
+            <h3>{{ 'd3.monitoring.chart.title' | translate }}</h3>
+            <span class="rd-legend">
+              <span><i class="is-req"></i>{{ 'd3.monitoring.chart.requests' | translate }}</span>
+              <span><i class="is-p95"></i>p95</span>
+              <span><i class="is-avg"></i>{{ 'd3.monitoring.chart.avg' | translate }}</span>
+            </span>
+          </div>
+          @if (hasTraffic) {
+            <app-monitoring-chart [points]="points" [showAvg]="true" [height]="220"></app-monitoring-chart>
+          } @else {
+            <p class="rd-none">{{ 'd3.monitoring.drawer.noTraffic' | translate }}</p>
+          }
+        </section>
+
+        <section class="rd-section">
+          <h3>
+            {{ 'd3.monitoring.drawer.latestSlow' | translate }}
+            @if (d.latestSlowRequests.length) { <span class="rd-count num">{{ int(d.latestSlowRequests.length) }}</span> }
+          </h3>
+          @if (d.latestSlowRequests.length) {
+            <ul class="rd-list">
+              @for (r of d.latestSlowRequests; track $index) {
+                <li class="rd-item">
+                  <div class="rd-item__top">
+                    <span class="rd-item__time num">{{ time(r.atUtc) }}</span>
+                    <span class="mon-status num" [attr.data-level]="statusLevel(r.statusCode)">{{ r.statusCode }}</span>
+                    <span class="rd-cause" [class.is-db]="dbBound(r)">{{ (dbBound(r) ? 'd3.monitoring.slow.causeDb' : 'd3.monitoring.slow.causeCode') | translate }}</span>
+                    <b class="rd-item__dur num mon-lat" data-level="bad">{{ ms(r.durationMs) }}</b>
+                  </div>
+                  <span class="rd-sqlbar" dir="ltr" [class.is-db]="dbBound(r)" aria-hidden="true"><i [style.width.%]="sqlShare(r)"></i></span>
+                  <div class="rd-item__meta">
+                    <span [class.is-db]="dbBound(r)">
+                      <i-tabler name="database" class="icon-14"></i-tabler>
+                      {{ 'd3.monitoring.slow.sqlCell' | translate: { count: int(r.sqlCommands), ms: ms(r.sqlMs) } }}
+                    </span>
+                    @if (r.traceId) {
+                      <button type="button" class="mon-trace" (click)="copy(r.traceId, $event)"
+                        [matTooltip]="'d3.monitoring.copyTrace' | translate" [attr.aria-label]="'d3.monitoring.copyTrace' | translate">
+                        <code dir="ltr">{{ r.traceId }}</code><i-tabler name="copy" class="icon-14"></i-tabler>
+                      </button>
+                    }
+                  </div>
+                </li>
+              }
+            </ul>
+          } @else {
+            <p class="rd-none">{{ 'd3.monitoring.drawer.noSlow' | translate }}</p>
+          }
+        </section>
+      }
+    </div>
+  </aside>
+}

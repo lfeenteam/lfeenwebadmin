@@ -1,4 +1,10 @@
-<div class="bookings-page" [dir]="currentDir">
+<div class="bookings-page tw-font-cairo tw-text-ink" [dir]="currentDir">
+
+  <header class="bk-head tw-animate-enter">
+    <div>
+      <h2 class="tw-m-0 tw-text-2xl tw-font-black">{{ 'd3.bookings.title' | translate }}</h2>
+      <p class="tw-m-0 tw-mt-1 tw-text-[13px] tw-text-muted">{{ 'd3.bookings.subtitle' | translate }}</p>
+    </div>
 
   <!-- Page tabs: bookings list | reported guest reviews -->
   @if (canViewReviews()) {
@@ -31,34 +37,58 @@
           </span>
         }
       </button>
+      <button
+        type="button"
+        role="tab"
+        class="page-tab"
+        [class.active]="activeView === 'blocked-words'"
+        [attr.aria-selected]="activeView === 'blocked-words'"
+        (click)="setView('blocked-words')">
+        <i-tabler name="ban" class="icon-16"></i-tabler>
+        <span>{{ 'd3.bookings.pageTabs.blockedWords' | translate }}</span>
+      </button>
     </div>
   }
 
+  </header>
+
   @if (activeView === 'bookings') {
 
-  <!-- Metric Cards -->
-  <div class="metrics-container">
-  <section class="sub-header-metrics">
-    @for (card of metrics; track card.titleKey) {
-      <article class="metric-card">
-        <div class="metric-content">
-          <p class="metric-title">{{ card.titleKey | translate }}</p>
-          <h3 class="metric-value" [ngClass]="card.tone">
-            {{ card.value }}
-            @if (card.isCurrency) {
-              <img [src]="currencyIconSrc" alt="" class="metric-riyal-icon" [class.is-text-currency]="currencyIconEn" />
-            }
-          </h3>
-        </div>
-        <span class="metric-icon" [ngClass]="card.tone">
-          <i-tabler [name]="card.icon"></i-tabler>
-        </span>
-      </article>
+  <!-- Metric tiles -->
+  <section class="tw-grid tw-grid-cols-2 tw-gap-3 lg:tw-grid-cols-4">
+    @for (card of metrics; track card.titleKey; let i = $index) {
+      <!-- Cards with a filter are buttons that apply it (BUG-3223); today's revenue stays a plain figure. -->
+      @if (card.filter) {
+        <button type="button" class="bk-kpi bk-kpi--action tw-animate-enter" [ngClass]="metricTone(card)" [style.animation-delay.ms]="60 + i * 50"
+          [class.is-active]="isMetricActive(card)" [attr.aria-pressed]="isMetricActive(card)"
+          [title]="(card.hintKey ? (card.hintKey | translate) + ' — ' : '') + ('d3.bookings.cards.filterHint' | translate)"
+          (click)="applyMetric(card)">
+          <ng-container *ngTemplateOutlet="kpiBody; context: { $implicit: card }"></ng-container>
+        </button>
+      } @else {
+        <article class="bk-kpi tw-animate-enter" [ngClass]="metricTone(card)" [style.animation-delay.ms]="60 + i * 50">
+          <ng-container *ngTemplateOutlet="kpiBody; context: { $implicit: card }"></ng-container>
+        </article>
+      }
     }
   </section>
-  </div>
+
+  <ng-template #kpiBody let-card>
+    <span class="bk-kpi-icon"><i-tabler [name]="card.icon" class="icon-20"></i-tabler></span>
+    <div class="tw-min-w-0">
+      <div class="tw-flex tw-items-center tw-gap-1.5 tw-text-[24px] tw-font-black tw-leading-none tw-tabular-nums">
+        {{ card.value }}
+        @if (card.isCurrency) {
+          <img [src]="currencyIconSrc" alt="" class="bk-riyal bk-riyal--lg" [class.is-text-currency]="currencyIconEn" />
+        }
+      </div>
+      <p class="tw-m-0 tw-mt-1.5 tw-text-xs tw-font-semibold tw-text-muted">{{ card.titleKey | translate }}</p>
+    </div>
+  </ng-template>
 
   <!-- Origin Tabs -->
+  <div class="bk-board tw-animate-enter" style="animation-delay: 220ms">
+  <div class="bk-board-top">
   <div class="origin-tabs" role="tablist">
     @for (opt of originOptions; track opt.value) {
       <button
@@ -73,6 +103,19 @@
     }
   </div>
 
+  <!-- Table / calendar -->
+    <div class="bk-view-switch" role="tablist">
+      <button type="button" role="tab" [class.is-on]="viewMode === 'table'" [attr.aria-selected]="viewMode === 'table'" (click)="setViewMode('table')">
+        <i-tabler name="table" class="icon-16"></i-tabler>
+        {{ 'd3.bookings.calendar.viewTable' | translate }}
+      </button>
+      <button type="button" role="tab" [class.is-on]="viewMode === 'calendar'" [attr.aria-selected]="viewMode === 'calendar'" (click)="setViewMode('calendar')">
+        <i-tabler name="calendar" class="icon-16"></i-tabler>
+        {{ 'd3.bookings.calendar.viewCalendar' | translate }}
+      </button>
+    </div>
+  </div>
+
   <!-- Filter Toolbar -->
   <div class="bookings-toolbar">
 
@@ -82,6 +125,7 @@
       <input
         type="search"
         class="search-input"
+        [maxLength]="searchMax"
         [attr.aria-label]="'d3.bookings.filters.searchPlaceholder' | translate"
         placeholder="{{ 'd3.bookings.filters.searchPlaceholder' | translate }}"
         [ngModel]="searchQuery"
@@ -91,9 +135,10 @@
     <!-- Desktop filter pills -->
     <div class="filter-pills-desktop">
 
-      <!-- Check-in Date -->
-      <button type="button" class="date-pill" [matMenuTriggerFor]="checkInMenu" #checkInMenuTrigger="matMenuTrigger">
-        <i-tabler name="calendar" class="date-icon"></i-tabler>
+      <!-- Check-in → check-out as one control (also limits the calendar to that range) -->
+      <div class="bk-range">
+      <button type="button" class="date-pill" [class.has-value]="!!checkInDate" [matMenuTriggerFor]="checkInMenu" #checkInMenuTrigger="matMenuTrigger">
+        <i-tabler name="calendar" class="icon-16 date-icon"></i-tabler>
         <span class="date-label">{{ checkInDate || ('d3.bookings.filters.checkIn' | translate) }}</span>
       </button>
 
@@ -107,11 +152,12 @@
         </ng-template>
       </mat-menu>
 
+      <span class="bk-range-sep" aria-hidden="true">{{ currentDir === 'rtl' ? '←' : '→' }}</span>
       <!-- Check-out Date -->
-      <button type="button" class="date-pill" [matMenuTriggerFor]="checkOutMenu" #checkOutMenuTrigger="matMenuTrigger">
-        <i-tabler name="calendar" class="date-icon"></i-tabler>
+      <button type="button" class="date-pill" [class.has-value]="!!checkOutDate" [matMenuTriggerFor]="checkOutMenu" #checkOutMenuTrigger="matMenuTrigger">
         <span class="date-label">{{ checkOutDate || ('d3.bookings.filters.checkOut' | translate) }}</span>
       </button>
+      </div>
 
       <mat-menu #checkOutMenu="matMenu" class="single-date-calendar-menu cardWithShadow" yPosition="below">
         <ng-template matMenuContent>
@@ -123,14 +169,19 @@
         </ng-template>
       </mat-menu>
 
-      <!-- Status Filter -->
-      <button type="button" class="status-filter-btn" [matMenuTriggerFor]="statusMenu">
-        <span>{{ selectedStatusLabel() }}</span>
+      <!-- Less common statuses (the common ones are chips under the search) -->
+      <button type="button" class="status-filter-btn" [class.is-on]="!!selectedMoreStatus" [matMenuTriggerFor]="statusMenu">
+        @if (selectedMoreStatus; as more) {
+          <span class="bk-dot" [style.background]="statusDot(more.value)"></span>
+          <span>{{ more.labelKey | translate }}</span>
+        } @else {
+          <span>{{ 'd3.bookings.filters.moreStatuses' | translate }}</span>
+        }
         <i-tabler name="chevron-down" class="icon-14"></i-tabler>
       </button>
 
       <mat-menu #statusMenu="matMenu" class="d3-builds-filter-menu cardWithShadow" yPosition="below">
-        @for (opt of statusOptions; track opt.value) {
+        @for (opt of moreStatusOptions; track opt.value) {
           <button
             mat-menu-item
             type="button"
@@ -147,6 +198,19 @@
         <span>{{ 'd3.bookings.filters.clear' | translate }}</span>
       </button>
 
+    </div>
+
+    <!-- Common statuses as chips -->
+    <div class="bk-status-chips" role="group" [attr.aria-label]="'d3.bookings.table.status' | translate">
+      @for (opt of chipStatusOptions; track opt.value) {
+        <button type="button" class="bk-chip" [class.is-on]="selectedStatus === opt.value"
+          [attr.aria-pressed]="selectedStatus === opt.value" (click)="onStatusChange(opt.value)">
+          @if (opt.value !== 'all') {
+            <span class="bk-dot" [style.background]="statusDot(opt.value)"></span>
+          }
+          {{ opt.labelKey | translate }}
+        </button>
+      }
     </div>
 
     <!-- Mobile filters trigger -->
@@ -234,7 +298,164 @@
     </div>
   }
 
-  @if (loading) {
+  @if (viewMode === 'calendar') {
+    <div class="bk-cal">
+
+      <!-- Month -->
+      <section class="bk-cal-main">
+        <div class="bk-cal-head">
+          <div class="tw-flex tw-items-center tw-gap-2">
+            <button type="button" class="bk-round-btn" (click)="shiftMonth(-1)" [attr.aria-label]="'d3.bookings.calendar.prevMonth' | translate">
+              <i-tabler [name]="currentDir === 'rtl' ? 'chevron-right' : 'chevron-left'" class="icon-16"></i-tabler>
+            </button>
+            <div class="tw-px-2 tw-text-center">
+              <div class="tw-text-lg tw-font-black">{{ calMonthTitle }}</div>
+              <div class="tw-text-xs tw-text-muted">
+                @if (calLoading) {
+                  <span class="bk-cal-spinner"></span>
+                } @else {
+                  {{ 'd3.bookings.calendar.monthCount' | translate: { count: calMonthTotal } }}
+                }
+              </div>
+            </div>
+            <button type="button" class="bk-round-btn" (click)="shiftMonth(1)" [attr.aria-label]="'d3.bookings.calendar.nextMonth' | translate">
+              <i-tabler [name]="currentDir === 'rtl' ? 'chevron-left' : 'chevron-right'" class="icon-16"></i-tabler>
+            </button>
+          </div>
+          <div class="tw-flex tw-flex-wrap tw-items-center tw-gap-2">
+            <div class="bk-seg" role="tablist">
+              <button type="button" role="tab" [class.is-on]="calMode === 'in'" [attr.aria-selected]="calMode === 'in'" (click)="setCalMode('in')">
+                <i-tabler name="login" class="icon-14"></i-tabler>{{ 'd3.bookings.calendar.arrivals' | translate }}
+              </button>
+              <button type="button" role="tab" [class.is-on]="calMode === 'out'" [attr.aria-selected]="calMode === 'out'" (click)="setCalMode('out')">
+                <i-tabler name="logout" class="icon-14"></i-tabler>{{ 'd3.bookings.calendar.departures' | translate }}
+              </button>
+            </div>
+            <button type="button" class="bk-today-btn" (click)="goToToday()">
+              <i-tabler name="calendar-event" class="icon-14"></i-tabler>{{ 'd3.bookings.calendar.today' | translate }}
+            </button>
+          </div>
+        </div>
+
+        @if (calError) {
+          <app-dashboard-empty variant="error"
+            titleKey="d3.bookings.calendar.loadError" descKey="d3.state.loadErrorDesc"
+            actionKey="d3.state.retry" actionIcon="refresh" (action)="retryCalendar()">
+          </app-dashboard-empty>
+        } @else {
+          <div class="bk-cal-grid bk-cal-weekdays" aria-hidden="true">
+            @for (w of calWeekdays; track $index) { <span>{{ w }}</span> }
+          </div>
+          <div class="bk-cal-grid" [class.is-loading]="calLoading">
+            @for (day of calCells; track $index) {
+              @if (day) {
+                <button type="button" class="bk-day"
+                  [class.is-past]="isPast(day)" [class.is-today]="isToday(day)"
+                  [class.is-out]="!inDateRange(day)" [disabled]="!inDateRange(day)"
+                  [attr.aria-pressed]="isSelected(day)" (click)="selectDay(day)">
+                  <span class="bk-day-num">{{ day.getDate() }}</span>
+                  @if (dayBookings(day).length) {
+                    <span class="bk-day-dots">
+                      @for (b of dayBookings(day).slice(0, 3); track b.id) {
+                        <span class="bk-dot" [style.background]="calStatusColor[b.status] || 'var(--d3-ink-500)'"></span>
+                      }
+                      @if (dayBookings(day).length > 3 || isCapped(day)) {
+                        <span class="bk-day-more">+{{ dayBookings(day).length - 3 > 0 ? dayBookings(day).length - 3 : '' }}</span>
+                      }
+                    </span>
+                  }
+                </button>
+              } @else {
+                <span></span>
+              }
+            }
+          </div>
+
+          @if (calLegend.length) {
+            <div class="bk-cal-legend">
+              @for (l of calLegend; track l.status) {
+                <span class="tw-inline-flex tw-items-center tw-gap-1.5">
+                  <span class="bk-dot" [style.background]="calStatusColor[l.status] || 'var(--d3-ink-500)'"></span>
+                  {{ l.label }}
+                  <span class="bk-legend-count">{{ l.count }}</span>
+                </span>
+              }
+            </div>
+          }
+        }
+      </section>
+
+      <!-- Selected day -->
+      <aside class="bk-cal-day">
+        <div class="bk-cal-day-head">
+          <div class="tw-flex tw-min-w-0 tw-items-center tw-gap-3">
+            <div class="bk-date-tile">
+              <span>{{ calSelectedMonthShort }}</span>
+              <b>{{ calSelected.getDate() }}</b>
+            </div>
+            <div class="tw-min-w-0">
+              <div class="tw-truncate tw-text-[15px] tw-font-black">{{ calSelectedTitle }}</div>
+              <div class="tw-text-xs tw-text-muted">{{ (calMode === 'in' ? 'd3.bookings.calendar.dayArrivals' : 'd3.bookings.calendar.dayDepartures') | translate }}</div>
+            </div>
+          </div>
+          <span class="bk-legend-count tw-shrink-0">{{ 'd3.bookings.calendar.dayCount' | translate: { count: selectedDayBookings.length } }}</span>
+        </div>
+
+        <div class="tw-flex tw-flex-col tw-gap-3 tw-p-4">
+          @if (isCapped(calSelected)) {
+            <p class="tw-m-0 tw-rounded-[10px] tw-bg-amber-50 tw-px-3 tw-py-2 tw-text-xs tw-font-semibold tw-text-amber-700">{{ 'd3.bookings.calendar.capped' | translate }}</p>
+          }
+          @for (b of selectedDayBookings; track b.id; let i = $index) {
+            <button type="button" class="bk-day-card tw-animate-enter" [style.animation-delay.ms]="i * 50" (click)="openBookingDetail(b.id)">
+              <span class="bk-day-card-bar" [style.background]="calStatusColor[b.status] || 'var(--d3-ink-500)'"></span>
+              <span class="tw-flex tw-items-start tw-justify-between tw-gap-3">
+                <span class="tw-min-w-0 tw-text-start">
+                  <span class="tw-block tw-text-[15px] tw-font-black">
+                    {{ bookingTime(b) }}
+                    <span class="tw-text-xs tw-font-semibold tw-text-muted">{{ (calMode === 'in' ? 'd3.bookings.calendar.arrival' : 'd3.bookings.calendar.departure') | translate }}</span>
+                  </span>
+                  <span class="tw-mt-1 tw-block tw-truncate tw-text-sm tw-font-extrabold">{{ b.client.name }}</span>
+                  <span class="booking-id tw-text-[11px] tw-text-faint" dir="ltr">{{ b.bookingNumber }}</span>
+                </span>
+                <span class="tw-flex tw-shrink-0 tw-flex-col tw-items-end tw-gap-1">
+                  <span class="status-badge" [class]="'status-' + b.status">{{ b.statusLabel }}</span>
+                  @if (b.isOverdueArrival) {
+                    <span class="bk-late-badge" [title]="'d3.bookings.table.overdueArrivalHint' | translate: { date: b.checkInLabel }">
+                      <i-tabler name="clock-exclamation" class="icon-12"></i-tabler>{{ 'd3.bookings.table.overdueArrival' | translate }}
+                    </span>
+                  }
+                </span>
+              </span>
+              <span class="bk-day-card-dates">
+                <span class="tw-inline-flex tw-items-center tw-gap-1"><i-tabler name="login" class="icon-14"></i-tabler>{{ b.checkInLabel }}</span>
+                <i-tabler [name]="currentDir === 'rtl' ? 'arrow-left' : 'arrow-right'" class="icon-14 bk-stay-arrow"></i-tabler>
+                <span class="tw-inline-flex tw-items-center tw-gap-1"><i-tabler name="logout" class="icon-14"></i-tabler>{{ b.checkOutLabel }}</span>
+              </span>
+              <span class="bk-day-card-foot">
+                <span class="tw-min-w-0 tw-truncate">{{ b.unit.name }} · {{ b.unit.property }}</span>
+                @if (nightsOf(b); as n) {
+                  <span class="bk-nights tw-mt-0">{{ 'd3.bookings.table.nights' | appPlural: n }}</span>
+                }
+                <span class="amount-value tw-text-sm">
+                  <span>{{ b.amountLabel }}</span>
+                  <img [src]="currencyIconSrc" alt="" class="bk-riyal" [class.is-text-currency]="currencyIconEn" />
+                </span>
+              </span>
+            </button>
+          } @empty {
+            @if (!calLoading) {
+              <div class="tw-py-10 tw-text-center">
+                <span class="tw-mx-auto tw-mb-3 tw-grid tw-h-12 tw-w-12 tw-place-items-center tw-rounded-full tw-bg-divider tw-text-faint">
+                  <i-tabler name="calendar-off" class="icon-24"></i-tabler>
+                </span>
+                <p class="tw-m-0 tw-text-sm tw-text-muted">{{ 'd3.bookings.calendar.dayEmpty' | translate }}</p>
+              </div>
+            }
+          }
+        </div>
+      </aside>
+    </div>
+  } @else if (loading) {
     <app-dashboard-loading variant="table" [rows]="pageSize"></app-dashboard-loading>
   } @else if (loadError) {
     <app-dashboard-empty variant="error"
@@ -290,7 +511,14 @@
       <ng-container matColumnDef="dates">
         <th mat-header-cell *matHeaderCellDef>{{ 'd3.bookings.table.dates' | translate }}</th>
         <td mat-cell *matCellDef="let booking" [attr.data-label]="'d3.bookings.table.dates' | translate">
-          <span class="dates-range">{{ booking.checkInLabel }} - {{ booking.checkOutLabel }}</span>
+          <span class="bk-stay">
+            <span>{{ booking.checkInLabel }}</span>
+            <i-tabler [name]="currentDir === 'rtl' ? 'arrow-left' : 'arrow-right'" class="icon-14 bk-stay-arrow"></i-tabler>
+            <span>{{ booking.checkOutLabel }}</span>
+          </span>
+          @if (nightsOf(booking); as n) {
+            <span class="bk-nights">{{ 'd3.bookings.table.nights' | appPlural: n }}</span>
+          }
         </td>
       </ng-container>
 
@@ -299,8 +527,8 @@
         <th mat-header-cell *matHeaderCellDef>{{ 'd3.bookings.table.amount' | translate }}</th>
         <td mat-cell *matCellDef="let booking" [attr.data-label]="'d3.bookings.table.amount' | translate">
           <span class="amount-value">
-            <img [src]="currencyIconSrc" alt="" class="amount-riyal-icon" [class.is-text-currency]="currencyIconEn" />
             <span>{{ booking.amountLabel }}</span>
+            <img [src]="currencyIconSrc" alt="" class="bk-riyal" [class.is-text-currency]="currencyIconEn" />
           </span>
         </td>
       </ng-container>
@@ -309,8 +537,15 @@
       <ng-container matColumnDef="status">
         <th mat-header-cell *matHeaderCellDef>{{ 'd3.bookings.table.status' | translate }}</th>
         <td mat-cell *matCellDef="let booking" [attr.data-label]="'d3.bookings.table.status' | translate">
-          <span class="status-badge" [class]="'status-' + booking.status">
-            {{ booking.statusLabel }}
+          <span class="bk-status-cell">
+            <span class="status-badge" [class]="'status-' + booking.status">
+              {{ booking.statusLabel }}
+            </span>
+            @if (booking.isOverdueArrival) {
+              <span class="bk-late-badge" [title]="'d3.bookings.table.overdueArrivalHint' | translate: { date: booking.checkInLabel }">
+                <i-tabler name="clock-exclamation" class="icon-12"></i-tabler>{{ 'd3.bookings.table.overdueArrival' | translate }}
+              </span>
+            }
           </span>
         </td>
       </ng-container>
@@ -366,48 +601,54 @@
     </ng-template>
   </mat-menu>
 
-  <!-- Pagination -->
+  }
+
+  <!-- Pagination: kept outside the loading switch so the focused page button
+       survives a page change instead of being destroyed with the table (BUG-3046). -->
+  @if (viewMode !== 'calendar' && !loadError && (!loading || totalCount > 0)) {
   <div class="table-footer">
       <span class="pagination-total">{{ paginationSummary }}</span>
-    <div class="pagination-controls">
-      <button
+    <nav class="pagination-controls" [attr.aria-label]="'common.pagination.label' | translate">
+      <button type="button"
         class="page-nav-btn" [attr.aria-label]="'common.pagination.previousPage' | translate"
         [disabled]="currentPage === 1"
         (click)="changePage(currentPage - 1)">
         <i-tabler [name]="currentDir === 'rtl' ? 'chevron-right' : 'chevron-left'" class="icon-16"></i-tabler>
       </button>
 
-      @for (page of visiblePages; track $index) {
+      @for (page of visiblePages; track page === '...' ? 'gap-' + $index : page) {
         @if (page === '...') {
-          <span class="page-ellipsis">...</span>
+          <span class="page-ellipsis" aria-hidden="true">...</span>
         } @else {
-          <button
+          <button type="button"
             class="page-number-btn"
             [class.active]="currentPage === page"
+            [attr.aria-current]="currentPage === page ? 'page' : null"
+            [attr.aria-label]="'common.pagination.page' | translate: { page: displayPage(page) }"
             (click)="changePage($any(page))">
             {{ displayPage(page) }}
           </button>
         }
       }
 
-      <button
+      <button type="button"
         class="page-nav-btn" [attr.aria-label]="'common.pagination.nextPage' | translate"
         [disabled]="currentPage === totalPages"
         (click)="changePage(currentPage + 1)">
         <i-tabler [name]="currentDir === 'rtl' ? 'chevron-left' : 'chevron-right'" class="icon-16"></i-tabler>
       </button>
-    </div>
-
-
+    </nav>
+  </div>
+  }
   </div>
 
-  }
-
-  } @else {
+  } @else if (activeView === 'reviews') {
     <app-review-reports
       [canModerate]="canModerateReviews()"
       (countChange)="onReviewsCountChange($event)">
     </app-review-reports>
+  } @else {
+    <app-blocked-words [canModerate]="canModerateReviews()"></app-blocked-words>
   }
 
   <!-- Booking Detail Drawer (static mock data) -->

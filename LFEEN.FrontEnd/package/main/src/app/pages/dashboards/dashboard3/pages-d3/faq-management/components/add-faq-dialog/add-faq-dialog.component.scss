@@ -1,5 +1,5 @@
 .faq-dialog {
-  background: #fff;
+  background: var(--d3-ink-0);
   font-family: 'Cairo', sans-serif;
   padding: 4px;
 }
@@ -17,7 +17,7 @@
   width: 4px;
   height: 22px;
   border-radius: 2px;
-  background: #111110;
+  background: var(--d3-ink-900);
   flex-shrink: 0;
 }
 
@@ -25,7 +25,7 @@
   margin: 0;
   font-size: 20px;
   font-weight: 800;
-  color: #111110;
+  color: var(--d3-ink-900);
 }
 
 .cancel-link {
@@ -35,13 +35,13 @@
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  color: #6B6B67;
+  color: var(--d3-ink-600);
   font-size: 14px;
   font-weight: 600;
   margin-inline-start: auto;
 
   &:hover {
-    color: #111110;
+    color: var(--d3-ink-900);
   }
 }
 
@@ -54,7 +54,7 @@
 
 .field-section {
   padding: 18px 0;
-  border-top: 1px solid #F0F0EC;
+  border-top: 1px solid var(--d3-ink-100);
 
   &:first-child {
     border-top: none;
@@ -66,7 +66,7 @@
   margin: 0 0 12px;
   font-size: 13px;
   font-weight: 700;
-  color: #9E9E9A;
+  color: var(--d3-ink-500);
 }
 
 .bilingual-row {
@@ -86,17 +86,17 @@
   font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.03em;
-  color: #6B6B67;
+  color: var(--d3-ink-600);
 }
 
 .faq-input,
 .faq-textarea {
   box-sizing: border-box;
   width: 100%;
-  border: 1px solid #E8E8E4;
+  border: 1px solid var(--d3-ink-200);
   border-radius: 12px;
-  background: #fff;
-  color: #111110;
+  background: var(--d3-ink-0);
+  color: var(--d3-ink-900);
   font-family: 'Cairo', sans-serif;
   font-size: 13px;
   font-weight: 500;
@@ -104,11 +104,11 @@
 
   &:focus {
     outline: none;
-    border-color: #9E9E9A;
+    border-color: var(--d3-ink-500);
   }
 
   &::placeholder {
-    color: #C8C8C3;
+    color: var(--d3-ink-400);
     font-weight: 400;
   }
 }
@@ -132,7 +132,7 @@
   grid-template-columns: 1fr 1fr;
   gap: 14px;
   padding: 18px 0;
-  border-top: 1px solid #F0F0EC;
+  border-top: 1px solid var(--d3-ink-100);
 }
 
 .meta-col {
@@ -146,7 +146,7 @@
 .meta-label {
   font-size: 13px;
   font-weight: 700;
-  color: #111110;
+  color: var(--d3-ink-900);
 }
 
 .order-input {
@@ -156,7 +156,7 @@
 
 .order-hint {
   font-size: 11px;
-  color: #9E9E9A;
+  color: var(--d3-ink-500);
 }
 
 .dept-select {
@@ -170,19 +170,19 @@
   width: 100%;
   height: 46px;
   padding: 0 14px;
-  border: 1px solid #E8E8E4;
+  border: 1px solid var(--d3-ink-200);
   border-radius: 12px;
-  background: #fff;
-  color: #111110;
+  background: var(--d3-ink-0);
+  color: var(--d3-ink-900);
   font-size: 13px;
   font-weight: 600;
 
   &:hover {
-    border-color: #D8D8D2;
+    border-color: var(--d3-ink-300);
   }
 
   i-tabler {
-    color: #9E9E9A;
+    color: var(--d3-ink-500);
     flex-shrink: 0;
   }
 }
@@ -209,12 +209,12 @@
 .field-error-msg {
   margin: 8px 0 0;
   font-size: 12px;
-  color: #e53935;
+  color: var(--d3-red-500);
 }
 
 .faq-input.is-invalid,
 .faq-textarea.is-invalid {
-  border-color: #e53935;
+  border-color: var(--d3-red-500);
 }
 
 // Error on the start side, character counter on the end side, under each text field.
@@ -235,11 +235,11 @@
   flex-shrink: 0;
   margin-inline-start: auto;
   font-size: 11px;
-  color: #9E9E9A;
+  color: var(--d3-ink-500);
   direction: ltr;
 
   &.is-full {
-    color: #e53935;
+    color: var(--d3-red-500);
     font-weight: 700;
   }
 }
@@ -250,10 +250,10 @@
   gap: 8px;
   margin: 0 24px;
   padding: 10px 14px;
-  border: 1px solid #FBD5D5;
+  border: 1px solid var(--d3-rose-200);
   border-radius: 12px;
-  background: #FEF2F2;
-  color: #B91C1C;
+  background: var(--d3-red-50);
+  color: var(--d3-red-700);
   font-size: 13px;
   font-weight: 600;
   line-height: 1.5;
@@ -280,8 +280,8 @@
   flex: 1;
   height: 52px;
   border-radius: 14px;
-  background: #111110;
-  color: #fff;
+  background: var(--d3-ink-900);
+  color: var(--d3-ink-0);
   font-size: 15px;
   font-weight: 800;
   display: flex;
@@ -291,16 +291,16 @@
   transition: background 0.15s;
 
   &:hover {
-    background: #2b2b29;
+    background: var(--d3-ink-800);
   }
 
   &:disabled {
     cursor: default;
-    background: #4b4b48;
+    background: var(--d3-neutral-600);
   }
 
   .submit-spinner {
-    --mdc-circular-progress-active-indicator-color: #fff;
+    --mdc-circular-progress-active-indicator-color: var(--d3-ink-0);
   }
 }
 
@@ -317,10 +317,10 @@
   min-width: 96px;
   height: 52px;
   padding: 0 20px;
-  border: 1px solid #E8E8E4;
+  border: 1px solid var(--d3-ink-200);
   border-radius: 14px;
-  background: #fff;
-  color: #6B6B67;
+  background: var(--d3-ink-0);
+  color: var(--d3-ink-600);
   font-size: 14px;
   font-weight: 700;
   display: flex;
@@ -329,8 +329,8 @@
   transition: background 0.15s, border-color 0.15s;
 
   &:hover {
-    background: #F7F7F5;
-    border-color: #D8D8D2;
+    background: var(--d3-ink-50);
+    border-color: var(--d3-ink-300);
   }
 }
 

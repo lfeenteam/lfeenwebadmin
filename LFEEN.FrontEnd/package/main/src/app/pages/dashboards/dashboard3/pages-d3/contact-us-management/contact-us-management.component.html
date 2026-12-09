@@ -1,100 +1,251 @@
-<section class="contact-page" [dir]="dir()">
-  <header class="page-intro">
-    <div><h1><span class="title-icon"><i-tabler name="mail"></i-tabler></span>{{ 'd3.contactUs.title' | translate }}</h1><p>{{ 'd3.contactUs.subtitle' | translate }}</p></div>
-    <span class="total"><strong>{{ totalCount() }}</strong> {{ 'd3.contactUs.total' | appPlural: totalCount() }}</span>
+<section class="contact-page cu" [dir]="dir()">
+
+  <!-- Header -->
+  <header class="cu-top">
+    <span class="cu-badge"><i-tabler name="mail" class="icon-22"></i-tabler></span>
+    <div class="cu-top__text">
+      <h2>{{ 'd3.contactUs.title' | translate }}</h2>
+      <p>{{ 'd3.contactUs.subtitle' | translate }}</p>
+    </div>
   </header>
 
-  <article class="inbox-card">
-    <div class="toolbar">
-      <label class="search-box"><i-tabler name="search"></i-tabler><input [ngModel]="search" (ngModelChange)="onSearch($event)" [placeholder]="'d3.contactUs.search' | translate" /></label>
-      <div class="status-tabs" role="group" [attr.aria-label]="'d3.contactUs.filterLabel' | translate">
-        @for (option of ['all','New','Viewed','Closed']; track option) {
-          <button type="button" [class.active]="status() === option" [attr.aria-pressed]="status() === option" (click)="setStatus($any(option))">{{ (option === 'all' ? 'd3.contactUs.status.all' : statusKey($any(option))) | translate }}</button>
+  <!-- Status summary -->
+  <section class="cu-sum">
+    <div class="cu-total">
+      <small>{{ 'd3.contactUs.layout.total' | translate }}</small>
+      <b>{{ counts().all ?? '—' }}</b>
+      <em>{{ 'd3.contactUs.layout.totalHint' | translate }}</em>
+    </div>
+    <div class="cu-sum__mid">
+      <div class="cu-sbar" aria-hidden="true">
+        @for (s of statusParts; track s.id) {
+          @if (counts()[s.id]) { <i [ngClass]="'is-' + s.tone" [style.flex-grow]="counts()[s.id]"></i> }
+        }
+      </div>
+      <div class="cu-legend">
+        @for (s of statusParts; track s.id) {
+          <span><i [ngClass]="'is-' + s.tone"></i>{{ statusKey(s.id) | translate }} <b>{{ counts()[s.id] ?? '—' }}</b></span>
         }
       </div>
     </div>
+    @if (counts().New) {
+      <button type="button" class="cu-attn" (click)="setStatus('New')">
+        <span class="cu-attn__n">{{ fmt(counts().New!) }}</span>
+        <span><small>{{ 'd3.contactUs.layout.newMessages' | translate }}</small><em>{{ 'd3.contactUs.layout.awaitingReview' | translate }}</em></span>
+      </button>
+    } @else if (counts().New === 0) {
+      <div class="cu-attn is-ok">
+        <i-tabler name="checks" class="icon-20"></i-tabler>
+        <span><small>{{ 'd3.contactUs.layout.noNew' | translate }}</small></span>
+      </div>
+    }
+  </section>
 
+  <!-- Tabs + search -->
+  <div class="cu-bar">
+    <div class="cu-tabs" role="group" [attr.aria-label]="'d3.contactUs.filterLabel' | translate">
+      @if (thumb) {
+        <span class="cu-tabs__thumb" aria-hidden="true" [class.is-ready]="thumbReady"
+          [style.width.px]="thumb.width" [style.height.px]="thumb.height"
+          [style.transform]="'translate(' + thumb.x + 'px, ' + thumb.y + 'px)'"></span>
+      }
+      @for (option of statusOptions; track option) {
+        <button #tabBtn type="button" class="cu-tab" [attr.data-tab]="option"
+          [class.active]="status() === option" [attr.aria-pressed]="status() === option" (click)="setStatus(option)">
+          {{ (option === 'all' ? 'd3.contactUs.status.all' : statusKey(option)) | translate }}
+          @if (counts()[option] !== null) {
+            <span class="cu-tab__count" [class.is-amber]="option === 'New' && counts().New">{{ fmt(counts()[option]!) }}</span>
+          }
+        </button>
+      }
+    </div>
+    <label class="cu-search">
+      <i-tabler name="search" class="icon-16"></i-tabler>
+      <input [ngModel]="search" (ngModelChange)="onSearch($event)" [placeholder]="'d3.contactUs.search' | translate" [attr.aria-label]="'d3.contactUs.search' | translate" />
+    </label>
+  </div>
+
+  <article class="cu-card">
     @if (loading()) { <app-dashboard-loading variant="table" [rows]="7"></app-dashboard-loading> }
     @else if (error()) {
-      <div class="state error-state"><i-tabler [name]="forbidden() ? 'lock' : 'alert-circle'"></i-tabler><h3>{{ 'd3.contactUs.errors.title' | translate }}</h3><p>{{ error() }}</p>@if (!forbidden()) { <button type="button" (click)="load()"><i-tabler name="refresh"></i-tabler>{{ 'd3.contactUs.retry' | translate }}</button> }</div>
+      <div class="cu-state"><i-tabler [name]="forbidden() ? 'lock' : 'alert-circle'" class="icon-24"></i-tabler><h3>{{ 'd3.contactUs.errors.title' | translate }}</h3><p>{{ error() }}</p>@if (!forbidden()) { <button type="button" class="cu-btn" (click)="load()"><i-tabler name="refresh" class="icon-14"></i-tabler>{{ 'd3.contactUs.retry' | translate }}</button> }</div>
     } @else if (!items().length && hasSearch()) {
       <app-dashboard-empty variant="search" titleKey="d3.emptyState.noResults.title" descKey="d3.emptyState.noResults.desc"
         actionKey="d3.emptyState.noResults.clear" actionIcon="x" (action)="clearSearch()"></app-dashboard-empty>
     } @else if (!items().length) {
-      <div class="state"><span class="empty-icon"><i-tabler name="mail-off"></i-tabler></span><h3>{{ 'd3.contactUs.empty.title' | translate }}</h3><p>{{ 'd3.contactUs.empty.text' | translate }}</p></div>
+      <div class="cu-state"><span class="cu-state__ic"><i-tabler name="mail-off" class="icon-24"></i-tabler></span><h3>{{ 'd3.contactUs.empty.title' | translate }}</h3><p>{{ 'd3.contactUs.empty.text' | translate }}</p></div>
     } @else {
-      <div class="table-head"><span>{{ 'd3.contactUs.table.sender' | translate }}</span><span>{{ 'd3.contactUs.table.subject' | translate }}</span><span>{{ 'd3.contactUs.table.attachments' | translate }}</span><span>{{ 'd3.contactUs.table.date' | translate }}</span><span>{{ 'd3.contactUs.table.status' | translate }}</span><span></span></div>
-      <div class="rows">
-        @for (item of items(); track item.externalId) {
-          <button class="message-row" type="button" [class.unread]="item.status === 'New'" (click)="open(item, $event)">
-            <span class="sender"><span class="avatar">{{ item.name.charAt(0) }}</span><span class="sender-copy"><strong><i class="unread-dot"></i>{{ item.name }}</strong><small>{{ item.email || item.phone }}</small></span></span>
-            <span class="subject">{{ item.subject }}</span>
-            <span class="attachment-count"><i-tabler name="paperclip"></i-tabler>{{ item.attachmentsCount }}</span>
-            <span class="date"><strong>{{ fmtDate(item.createdAt) }}</strong><small>{{ fmtTime(item.createdAt) }}</small></span>
-            <span><span class="status-pill" [class]="'status-pill ' + item.status.toLowerCase()">{{ statusKey(item.status) | translate }}</span></span>
-            <span class="view"><i-tabler [name]="dir() === 'rtl' ? 'chevron-left' : 'chevron-right'"></i-tabler></span>
+      <div class="cu-head">
+        <span>{{ 'd3.contactUs.table.sender' | translate }}</span>
+        <span>{{ 'd3.contactUs.table.subject' | translate }}</span>
+        <span>{{ 'd3.contactUs.table.date' | translate }}</span>
+        <span>{{ 'd3.contactUs.table.status' | translate }}</span>
+        <span></span>
+      </div>
+      <div class="cu-rows">
+        @for (item of items(); track item.externalId; let i = $index) {
+          <button class="cu-row" type="button" [style.--d]="i"
+            [class.is-unread]="item.status === 'New'"
+            [class.is-current]="selected()?.externalId === item.externalId"
+            (click)="open(item, $event)">
+            <span class="cu-who">
+              <span class="cu-av">{{ item.name.charAt(0) }}@if (item.status === 'New') { <i class="cu-dot"></i> }</span>
+              <span class="cu-who__text"><b dir="auto" [title]="item.name">{{ item.name }}</b><small dir="ltr" [title]="item.email || item.phone">{{ item.email || item.phone }}</small></span>
+            </span>
+            <span class="cu-subj">
+              <span class="cu-subj__text">{{ item.subject }}</span>
+              @if (item.attachmentsCount) {
+                <span class="cu-clip"><i-tabler name="paperclip" class="icon-12"></i-tabler>{{ fmt(item.attachmentsCount) }}</span>
+              }
+            </span>
+            <span class="cu-date"><b>{{ fmtDate(item.createdAt) }}</b><small>{{ fmtTime(item.createdAt) }}</small></span>
+            <span><span class="cu-pill" [ngClass]="'is-' + item.status.toLowerCase()">{{ statusKey(item.status) | translate }}</span></span>
+            <span class="cu-go"><i-tabler [name]="dir() === 'rtl' ? 'chevron-left' : 'chevron-right'" class="icon-16"></i-tabler></span>
           </button>
         }
       </div>
-      <footer class="pagination">
-        <div class="pagination-controls">
-          <button type="button" class="page-btn" [disabled]="page() === 1" (click)="changePage(page() - 1)"
-            [attr.aria-label]="'d3.contactUs.previousPage' | translate">
-            <i-tabler [name]="dir() === 'rtl' ? 'chevron-right' : 'chevron-left'" class="icon-18"></i-tabler>
-          </button>
-          @for (item of visiblePages(); track $index) {
-            @if (item === '...') {
-              <span class="page-ellipsis">...</span>
-            } @else {
-              <button type="button" class="page-btn" [class.active]="page() === item" [attr.aria-current]="page() === item ? 'page' : null"
-                (click)="changePage($any(item))">
-                {{ fmt($any(item)) }}
-              </button>
+      @if (totalPages() > 1) {
+        <footer class="cu-foot">
+          <span>{{ fmt(totalCount()) }} {{ 'd3.contactUs.total' | appPlural: totalCount() }}</span>
+          <div class="cu-pager">
+            <button type="button" [disabled]="page() === 1" (click)="changePage(page() - 1)" [attr.aria-label]="'d3.contactUs.previousPage' | translate">
+              <i-tabler [name]="dir() === 'rtl' ? 'chevron-right' : 'chevron-left'" class="icon-16"></i-tabler>
+            </button>
+            @for (item of visiblePages(); track $index) {
+              @if (item === '...') {
+                <span class="cu-pager__gap">…</span>
+              } @else {
+                <button type="button" [class.active]="page() === item" [attr.aria-current]="page() === item ? 'page' : null" (click)="changePage($any(item))">{{ fmt($any(item)) }}</button>
+              }
             }
-          }
-          <button type="button" class="page-btn" [disabled]="page() === totalPages()" (click)="changePage(page() + 1)"
-            [attr.aria-label]="'d3.contactUs.nextPage' | translate">
-            <i-tabler [name]="dir() === 'rtl' ? 'chevron-left' : 'chevron-right'" class="icon-18"></i-tabler>
-          </button>
-        </div>
-      </footer>
+            <button type="button" [disabled]="page() === totalPages()" (click)="changePage(page() + 1)" [attr.aria-label]="'d3.contactUs.nextPage' | translate">
+              <i-tabler [name]="dir() === 'rtl' ? 'chevron-left' : 'chevron-right'" class="icon-16"></i-tabler>
+            </button>
+          </div>
+        </footer>
+      }
     }
   </article>
 
+  <!-- Side panel -->
   @if (detailLoading() || selected() || detailError()) {
-    <div class="drawer-backdrop" (click)="closePanel()"></div>
-    <aside class="detail-drawer" role="dialog" aria-modal="true" [cdkTrapFocus]="!previewAttachment() && !closeDialogOpen()" [cdkTrapFocusAutoCapture]="true" [attr.aria-labelledby]="selected() ? 'contact-detail-title' : null" [attr.aria-label]="selected() ? null : ('d3.contactUs.detail.title' | translate)">
-      <header><div><span class="eyebrow">{{ 'd3.contactUs.detail.title' | translate }}</span>@if (selected()) { <h2 id="contact-detail-title">{{ selected()!.subject }}</h2> }</div><button class="icon-btn" type="button" cdkFocusInitial (click)="closePanel()" [attr.aria-label]="'d3.contactUs.closePanel' | translate"><i-tabler name="x"></i-tabler></button></header>
-      @if (detailLoading()) { <app-dashboard-loading variant="table" [rows]="6"></app-dashboard-loading> }
-      @else if (detailError()) { <div class="state error-state"><i-tabler name="alert-circle"></i-tabler><p>{{ detailError() }}</p></div> }
+    <div class="drawer-backdrop cu-backdrop" (click)="closePanel()"></div>
+    <aside class="detail-drawer cu-drawer" role="dialog" aria-modal="true" [cdkTrapFocus]="!previewAttachment() && !closeDialogOpen()" [cdkTrapFocusAutoCapture]="true" [attr.aria-labelledby]="selected() ? 'contact-detail-title' : null" [attr.aria-label]="selected() ? null : ('d3.contactUs.detail.title' | translate)">
+      <header class="cu-dhead">
+        <div class="cu-dhead__text">
+          @if (selected(); as d) {
+            <small>{{ fmtDateTime(d.createdAt) }}</small>
+            <h2 id="contact-detail-title">{{ d.subject }}</h2>
+          } @else {
+            <small>{{ 'd3.contactUs.detail.title' | translate }}</small>
+          }
+        </div>
+        @if (selected(); as d) {
+          <span class="cu-pill" [ngClass]="'is-' + d.status.toLowerCase()">{{ statusKey(d.status) | translate }}</span>
+        }
+        <div class="cu-dnav">
+          <button type="button" class="cu-ico" [disabled]="!canStep(-1)" (click)="step(-1)" [attr.aria-label]="'d3.contactUs.layout.previousMessage' | translate">
+            <i-tabler [name]="dir() === 'rtl' ? 'chevron-right' : 'chevron-left'" class="icon-16"></i-tabler>
+          </button>
+          <button type="button" class="cu-ico" [disabled]="!canStep(1)" (click)="step(1)" [attr.aria-label]="'d3.contactUs.layout.nextMessage' | translate">
+            <i-tabler [name]="dir() === 'rtl' ? 'chevron-left' : 'chevron-right'" class="icon-16"></i-tabler>
+          </button>
+          <button class="cu-ico" type="button" cdkFocusInitial (click)="closePanel()" [attr.aria-label]="'d3.contactUs.closePanel' | translate">
+            <i-tabler name="x" class="icon-16"></i-tabler>
+          </button>
+        </div>
+      </header>
+
+      @if (detailLoading()) { <div class="cu-dbody"><app-dashboard-loading variant="table" [rows]="6"></app-dashboard-loading></div> }
+      @else if (detailError()) { <div class="cu-dbody"><div class="cu-state"><i-tabler name="alert-circle" class="icon-24"></i-tabler><p>{{ detailError() }}</p></div></div> }
       @else { @if (selected(); as detail) {
-        <div class="drawer-content">
-          <section class="sender-card"><span class="large-avatar">{{ detail.name.charAt(0) }}</span><div><h3>{{ detail.name }}</h3>@if (detail.email) { <a [href]="'mailto:'+detail.email">{{ detail.email }}</a> }@if (detail.phone) { <a class="phone-number" dir="ltr" [href]="'tel:'+detail.phone">{{ detail.phone }}</a> }</div><span class="status-pill" [class]="'status-pill ' + detail.status.toLowerCase()">{{ statusKey(detail.status) | translate }}</span></section>
-          <section class="message-block"><span class="section-label">{{ 'd3.contactUs.detail.message' | translate }}</span><p>{{ detail.message }}</p></section>
+        <div class="cu-dbody">
+          <section class="cu-box cu-sender">
+            <span class="cu-av cu-av--lg">{{ detail.name.charAt(0) }}</span>
+            <div class="cu-sender__text">
+              <b>{{ detail.name }}</b>
+              <div class="cu-contacts">
+                @if (detail.email) {
+                  <button type="button" class="cu-chip" (click)="copy(detail.email)" [attr.aria-label]="('d3.contactUs.layout.copy' | translate) + ': ' + detail.email">
+                    <i-tabler name="mail" class="icon-14"></i-tabler><span dir="ltr">{{ detail.email }}</span><i-tabler name="copy" class="icon-14"></i-tabler>
+                  </button>
+                }
+                @if (detail.phone) {
+                  <button type="button" class="cu-chip" (click)="copy(detail.phone)" [attr.aria-label]="('d3.contactUs.layout.copy' | translate) + ': ' + detail.phone">
+                    <i-tabler name="phone" class="icon-14"></i-tabler><span dir="ltr">{{ detail.phone }}</span><i-tabler name="copy" class="icon-14"></i-tabler>
+                  </button>
+                }
+              </div>
+            </div>
+          </section>
+
+          <section class="cu-box">
+            <h4><i-tabler name="message-2" class="icon-14"></i-tabler>{{ 'd3.contactUs.detail.message' | translate }}</h4>
+            <p class="cu-msg">{{ detail.message }}</p>
+          </section>
+
           @if (detail.attachments.length) {
-            <section class="attachment-section">
-              <span class="section-label">{{ 'd3.contactUs.detail.attachments' | translate }} ({{ detail.attachments.length }})</span>
-              <div class="attachments">
+            <section class="cu-box">
+              <h4><i-tabler name="paperclip" class="icon-14"></i-tabler>{{ 'd3.contactUs.detail.attachments' | translate }} ({{ detail.attachments.length }})</h4>
+              <div class="cu-files">
                 @for (file of detail.attachments; track file.url) {
                   @if (isImage(file)) {
-                    <button class="image-attachment" type="button" (click)="openPreview(file, $event)" [attr.aria-label]="('d3.contactUs.detail.previewImage' | translate) + ': ' + file.fileName">
-                      <img [src]="file.url" [alt]="file.fileName" loading="lazy" />
-                      <span class="image-caption"><strong dir="auto" [title]="file.fileName">{{ file.fileName }}</strong><small>{{ formatBytes(file.sizeBytes) }}</small></span>
-                      <span class="preview-mark" aria-hidden="true"><i-tabler name="zoom-in"></i-tabler></span>
+                    <button class="cu-file" type="button" (click)="openPreview(file, $event)" [attr.aria-label]="('d3.contactUs.detail.previewImage' | translate) + ': ' + file.fileName">
+                      <span class="cu-file__th"><img [src]="file.url" [alt]="file.fileName" loading="lazy" /></span>
+                      <strong [title]="file.fileName">{{ file.fileName }}</strong>
+                      <small>{{ formatBytes(file.sizeBytes) }}</small>
                     </button>
                   } @else {
-                    <a class="file-attachment" [href]="file.url" target="_blank" rel="noopener noreferrer" [attr.aria-label]="('d3.contactUs.detail.openFile' | translate) + ': ' + file.fileName">
-                      <span class="file-icon"><i-tabler name="file"></i-tabler></span><span class="file-copy"><strong dir="auto" [title]="file.fileName">{{ file.fileName }}</strong><small>{{ file.contentType }} · {{ formatBytes(file.sizeBytes) }}</small></span><i-tabler class="external-icon" name="external-link"></i-tabler>
+                    <a class="cu-file" [href]="file.url" target="_blank" rel="noopener noreferrer" [attr.aria-label]="('d3.contactUs.detail.openFile' | translate) + ': ' + file.fileName">
+                      <span class="cu-file__th is-doc"><i-tabler name="file" class="icon-24"></i-tabler></span>
+                      <strong [title]="file.fileName">{{ file.fileName }}</strong>
+                      <small>{{ formatBytes(file.sizeBytes) }}</small>
                     </a>
                   }
                 }
               </div>
             </section>
           }
-          <section class="timeline"><div><i-tabler name="send"></i-tabler><span><strong>{{ 'd3.contactUs.detail.submitted' | translate }}</strong><small>{{ fmtDateTime(detail.createdAt) }}</small></span></div>@if(detail.viewedAtUtc){<div><i-tabler name="eye"></i-tabler><span><strong>{{ 'd3.contactUs.detail.viewed' | translate }}</strong><small>{{ fmtDateTime(detail.viewedAtUtc) }} @if(detail.viewedByAdminName){ · {{ detail.viewedByAdminName }} }</small></span></div>}@if(detail.closedAtUtc){<div><i-tabler name="circle-check"></i-tabler><span><strong>{{ 'd3.contactUs.detail.closed' | translate }}</strong><small>{{ fmtDateTime(detail.closedAtUtc) }}</small></span></div>}</section>
-          @if (detail.closingNote) { <section class="note"><span class="section-label">{{ 'd3.contactUs.detail.closingNote' | translate }}</span><p>{{ detail.closingNote }}</p></section> }
+
+          <section class="cu-box">
+            <h4><i-tabler name="flag" class="icon-14"></i-tabler>{{ 'd3.contactUs.layout.stages' | translate }}</h4>
+            <ol class="cu-track">
+              <li class="is-done">
+                <b><i-tabler name="send" class="icon-14"></i-tabler></b>
+                {{ 'd3.contactUs.detail.submitted' | translate }}
+                <small>{{ fmtDateTime(detail.createdAt) }}</small>
+              </li>
+              <li [class.is-done]="!!detail.viewedAtUtc">
+                <b><i-tabler name="eye" class="icon-14"></i-tabler></b>
+                {{ 'd3.contactUs.detail.viewed' | translate }}
+                <small>
+                  @if (detail.viewedAtUtc) { {{ fmtDateTime(detail.viewedAtUtc) }}@if (detail.viewedByAdminName) { · {{ detail.viewedByAdminName }} } }
+                  @else { {{ 'd3.contactUs.layout.notYet' | translate }} }
+                </small>
+              </li>
+              <li [class.is-done]="!!detail.closedAtUtc">
+                <b><i-tabler name="check" class="icon-14"></i-tabler></b>
+                {{ 'd3.contactUs.detail.closed' | translate }}
+                <small>{{ detail.closedAtUtc ? fmtDateTime(detail.closedAtUtc) : ('d3.contactUs.layout.notYet' | translate) }}</small>
+              </li>
+            </ol>
+          </section>
+
+          @if (detail.closingNote) {
+            <section class="cu-closing">
+              <b>{{ 'd3.contactUs.detail.closingNote' | translate }}</b>
+              <p>{{ detail.closingNote }}</p>
+            </section>
+          }
         </div>
-        @if (detail.status !== 'Closed' && canClose()) { <footer class="drawer-footer"><button type="button" class="primary-btn" (click)="showCloseDialog()"><i-tabler name="circle-check"></i-tabler>{{ 'd3.contactUs.close.button' | translate }}</button></footer> }
+        @if (detail.status !== 'Closed' && canClose()) {
+          <footer class="cu-dfoot">
+            <span class="cu-dfoot__hint">{{ 'd3.contactUs.layout.closeHint' | translate }}</span>
+            <button type="button" class="cu-btn is-ink" (click)="showCloseDialog()">
+              <i-tabler name="circle-check" class="icon-16"></i-tabler>{{ 'd3.contactUs.close.button' | translate }}
+            </button>
+          </footer>
+        }
       } }
     </aside>
   }

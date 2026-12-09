@@ -1,0 +1,320 @@
+@use '../lfeen-payments-shared' as *;
+
+// Daily reconciliation (TAS-3055): grey header with the day picker and the four health checks,
+// amount tiles, then equal-height pairs of cards. The calendar opens in a mat-menu overlay.
+
+$card-line: var(--d3-slate-200);
+$soft: var(--d3-slate-100);
+
+.rc { display: flex; flex-direction: column; gap: 16px; transition: opacity 0.2s ease; &.is-refreshing { opacity: 0.6; } }
+.rc-muted { color: $sub; }
+.rc-ok { color: var(--d3-emerald-700); }
+.rc-riyal { color: $sub; }
+
+.rc-black { height: 44px; border-radius: 13px; font-size: 14px; border-color: $ink !important; background: $ink !important; color: var(--d3-ink-0) !important; }
+
+// Sweep result
+.rc-sweep { position: relative; > div { flex: 1; } .lp-close { width: 30px; height: 30px; } }
+
+.rc-sweep-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 4px 16px;
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+  li { display: flex; justify-content: space-between; gap: 8px; font-size: 12.5px; }
+}
+
+// ===== Header =====
+.rc-hero {
+  border: 1px solid $card-line;
+  border-radius: 26px;
+  background: var(--d3-slate-100);
+  overflow: hidden;
+  transition: opacity 0.2s ease;
+  &.is-refreshing { opacity: 0.7; }
+}
+
+.rc-day {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 16px 22px;
+  border-bottom: 1px solid $card-line;
+}
+
+.rc-arrow {
+  width: 40px;
+  height: 40px;
+  border: 1px solid $card-line;
+  border-radius: 12px;
+  background: var(--d3-ink-0);
+  color: $ink;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  &:hover:not(:disabled) { border-color: var(--d3-slate-400); }
+  &:disabled { color: var(--d3-slate-300, #cbd5e1); cursor: not-allowed; }
+  &:focus-visible { outline: 2px solid $ink; outline-offset: 2px; }
+}
+
+.rc-date-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  height: 40px;
+  padding: 0 16px;
+  border: 1px solid $ink;
+  border-radius: 12px;
+  background: var(--d3-ink-0);
+  color: $ink;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 900;
+  cursor: pointer;
+  &:hover { box-shadow: 0 0 0 4px rgba(17, 17, 16, 0.06); }
+  &:focus-visible { outline: 2px solid $ink; outline-offset: 2px; }
+}
+
+.rc-quick {
+  display: inline-flex;
+  gap: 6px;
+  margin-inline-start: 4px;
+  button {
+    height: 34px;
+    padding: 0 13px;
+    border: 1px solid $card-line;
+    border-radius: 999px;
+    background: var(--d3-ink-0);
+    color: $ink;
+    font: inherit;
+    font-size: 12.5px;
+    font-weight: 800;
+    cursor: pointer;
+    &.is-on { border-color: $ink; background: $ink; color: var(--d3-ink-0); }
+    &:focus-visible { outline: 2px solid $ink; outline-offset: 2px; }
+  }
+}
+
+.rc-window { margin-inline-start: auto; font-size: 12.5px; font-weight: 600; color: var(--d3-slate-600); }
+
+// The calendar popover, as in the dashboard period filter (ng-deep rules load per component).
+::ng-deep .mat-mdc-menu-panel.single-date-calendar-menu { max-width: none; border-radius: 16px; }
+::ng-deep .mat-mdc-menu-panel.single-date-calendar-menu .mat-mdc-menu-content { padding: 0; }
+
+.rc-health { display: flex; flex-wrap: wrap; align-items: center; gap: 22px; padding: 22px 24px; }
+
+.rc-health-ic {
+  width: 64px;
+  height: 64px;
+  border-radius: 20px;
+  background: var(--d3-emerald-50);
+  border: 1px solid var(--d3-emerald-200);
+  color: var(--d3-emerald-700);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+}
+
+.rc-health-text {
+  flex: 1 1 260px;
+  min-width: 0;
+  h2 { margin: 0; font-size: 24px; font-weight: 900; color: var(--d3-emerald-700); }
+  p { margin: 2px 0 0; font-size: 13.5px; font-weight: 600; color: var(--d3-slate-700); line-height: 1.8; }
+}
+
+.rc-health.is-bad {
+  .rc-health-ic { background: var(--d3-red-50); border-color: var(--d3-red-200); color: var(--d3-red-700); }
+  .rc-health-text h2 { color: var(--d3-red-700); }
+}
+
+.rc-checks {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, auto));
+  gap: 10px 24px;
+  li { display: flex; align-items: center; gap: 10px; font-size: 13.5px; font-weight: 700; color: $ink; }
+  li > span {
+    width: 22px;
+    height: 22px;
+    border-radius: 7px;
+    background: var(--d3-ink-0);
+    color: var(--d3-emerald-700);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+  }
+  li.is-bad { color: var(--d3-red-700); }
+  li.is-bad > span { background: var(--d3-red-600); color: #fff; }
+  @media (max-width: 560px) { grid-template-columns: minmax(0, 1fr); }
+}
+
+// ===== Tiles =====
+.rc-tiles {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  @media (max-width: 1000px) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  @media (max-width: 520px) { grid-template-columns: minmax(0, 1fr); }
+}
+
+.rc-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 16px 18px;
+  border: 1px solid $card-line;
+  border-radius: 18px;
+  background: var(--d3-ink-0);
+  min-width: 0;
+  > small { font-size: 12.5px; font-weight: 700; color: $sub; }
+  > b { display: flex; align-items: center; gap: 6px; font-size: 24px; font-weight: 900; color: $ink; font-variant-numeric: tabular-nums; }
+  > span { font-size: 12px; font-weight: 600; color: $sub; }
+  &.is-ok { border-color: var(--d3-emerald-200); background: var(--d3-emerald-50); > b { color: var(--d3-emerald-700); } }
+  &.is-bad { border-color: var(--d3-red-200); background: var(--d3-red-50); > b { color: var(--d3-red-700); } }
+}
+
+// ===== Cards =====
+.rc-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  align-items: stretch;
+  @media (max-width: 1000px) { grid-template-columns: minmax(0, 1fr); }
+}
+
+.rc-card {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  background: var(--d3-ink-0);
+  border: 1px solid $card-line;
+  border-radius: 22px;
+  overflow: hidden;
+}
+
+.rc-card-h {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 18px 20px 14px;
+  h2 { margin: 0; flex: 1; display: flex; align-items: center; gap: 8px; font-size: 15.5px; font-weight: 900; color: $ink; }
+}
+
+.rc-ic { width: 34px; height: 34px; border-radius: 11px; background: $soft; color: $ink; display: inline-flex; align-items: center; justify-content: center; flex: none; }
+.rc-card-b { padding: 0 20px 18px; display: flex; flex-direction: column; gap: 14px; flex: 1 1 auto; }
+.rc-none { margin: 0; font-size: 13px; color: $sub; }
+
+// Ledger bars
+.rc-bars { display: flex; flex-direction: column; gap: 12px; }
+.rc-bar-row { display: flex; flex-direction: column; gap: 6px; }
+.rc-bar-top { display: flex; justify-content: space-between; gap: 10px; font-size: 13.5px; font-weight: 800; color: $ink; }
+.rc-amount { display: inline-flex; align-items: center; gap: 4px; font-variant-numeric: tabular-nums; &.is-neg { color: $sub; } }
+
+.rc-bar {
+  height: 10px;
+  border-radius: 5px;
+  background: $soft;
+  overflow: hidden;
+  > span { display: block; height: 100%; border-radius: 5px; background: var(--d3-slate-700); }
+  > span.is-neg { background: var(--d3-slate-400); }
+}
+
+.rc-total {
+  margin-top: auto;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--d3-emerald-50);
+  color: var(--d3-emerald-700);
+  font-size: 14px;
+  font-weight: 900;
+  &.is-bad { background: var(--d3-red-50); color: var(--d3-red-700); }
+}
+
+.rc-note { font-size: 12px; font-weight: 600; color: $sub; }
+
+// Pending groups
+.rc-group {
+  > b { display: block; font-size: 12px; font-weight: 900; color: $sub; margin-bottom: 2px; }
+  ul { list-style: none; margin: 0; padding: 0; }
+  li {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--d3-slate-100);
+    font-size: 13.5px;
+    font-weight: 600;
+    color: $ink;
+    > span { flex: 1; }
+    > b {
+      min-width: 28px;
+      height: 24px;
+      padding: 0 8px;
+      border-radius: 8px;
+      background: $soft;
+      color: $sub;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 12.5px;
+      font-weight: 900;
+      box-sizing: border-box;
+    }
+    &.is-bad { color: var(--d3-red-700); font-weight: 800; > b { background: var(--d3-red-600); color: #fff; } }
+  }
+  li:last-child { border-bottom: 0; }
+}
+
+// Must-be-empty cards
+.rc-check-card {
+  background: var(--d3-ink-0);
+  border: 1px solid $card-line;
+  border-radius: 22px;
+  padding: 18px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  &.is-bad { border-color: var(--d3-red-200); background: var(--d3-red-50); }
+}
+
+.rc-check-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  > div { flex: 1; min-width: 0; }
+  b { display: block; font-size: 14.5px; font-weight: 900; color: $ink; }
+  small { font-size: 12.5px; font-weight: 600; color: $sub; line-height: 1.7; }
+}
+
+.rc-check-ic {
+  width: 44px;
+  height: 44px;
+  border-radius: 14px;
+  background: var(--d3-emerald-50);
+  color: var(--d3-emerald-700);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+}
+
+.rc-check-card.is-bad .rc-check-ic { background: var(--d3-ink-0); color: var(--d3-red-700); }
+
+.rc-list { margin: 0; padding-inline-start: 18px; display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--d3-red-800, var(--d3-red-700)); }
+
+@media (max-width: 760px) {
+  .rc-day, .rc-health { padding-inline: 16px; }
+  .rc-window { margin-inline-start: 0; width: 100%; }
+}

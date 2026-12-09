@@ -1,224 +1,241 @@
-<div class="subscription-settings-container" [dir]="currentDir">
+<div class="subscription-settings-container sv" [dir]="currentDir">
+
+  <!-- Header -->
+  <header class="sv-top">
+    <span class="sv-badge"><i-tabler name="apps" class="icon-22"></i-tabler></span>
+    <div class="sv-top__text">
+      <h2>{{ 'd3.subscriptions.settings.title' | translate }}</h2>
+      <p>{{ 'd3.subscriptions.settings.subtitle' | translate }}</p>
+    </div>
+    @if (canManageCatalog) {
+      <button type="button" class="sv-btn is-ink" (click)="openCreateService()">
+        <i-tabler name="plus" class="icon-16"></i-tabler>{{ 'd3.serviceForm.createTitle' | translate }}
+      </button>
+    }
+  </header>
 
   @if (isLoading) {
     <app-dashboard-loading variant="cards" [rows]="6"></app-dashboard-loading>
   } @else {
 
-  <div class="settings-card">
-  <div class="settings-header d-flex align-items-start justify-content-between flex-wrap gap-16">
-    <div>
-      <h2 class="m-0 f-s-20 f-w-800">{{ 'd3.subscriptions.settings.title' | translate }}</h2>
-      <p class="m-0 settings-subtitle">{{ 'd3.subscriptions.settings.subtitle' | translate }}</p>
-    </div>
+    @if (offers.length) {
+      <!-- Summary: enabled services on a graphite card + services by type -->
+      <section class="sv-summary">
+        <div class="sv-hero">
+          <small>{{ 'd3.subscriptions.settings.layout.enabledServices' | translate }}</small>
+          <b class="sv-hero__value">
+            <span [d3CountUp]="statusCount('enabled')" [d3CountUpFormat]="fmtInt"></span>
+            <span class="sv-hero__of">{{ 'd3.subscriptions.settings.layout.ofTotal' | translate: { total: fmt(offers.length) } }}</span>
+          </b>
+          <div class="sv-hero__mini">
+            <div><b [d3CountUp]="availableCount" [d3CountUpFormat]="fmtInt"></b><span>{{ 'd3.subscriptions.settings.layout.available' | translate }}</span></div>
+            <div><b [d3CountUp]="statusCount('soon')" [d3CountUpFormat]="fmtInt"></b><span>{{ 'd3.subscriptions.settings.comingSoon' | translate }}</span></div>
+            <div><b [d3CountUp]="statusCount('disabled')" [d3CountUpFormat]="fmtInt"></b><span>{{ 'd3.subscriptions.settings.status.disabled' | translate }}</span></div>
+          </div>
+        </div>
+        <div class="sv-dist">
+          <div class="sv-dist__head">
+            <b [d3CountUp]="offers.length" [d3CountUpFormat]="fmtInt"></b>
+            <span>{{ 'd3.subscriptions.settings.layout.byType' | translate }}</span>
+          </div>
+          <div class="sv-bar" aria-hidden="true">
+            @for (t of typeOrder; track t; let i = $index) {
+              @if (typeShare(t) > 0) {
+                <i [class]="'is-' + t" [style.width.%]="typeShare(t)" [style.--d]="i"></i>
+              }
+            }
+          </div>
+          <div class="sv-legend">
+            @for (t of typeOrder; track t; let i = $index) {
+              <button type="button" [class]="'is-' + t" [style.--d]="i" [attr.aria-pressed]="typeFilter === t" (click)="pickType(t)">
+                <span>{{ ('d3.subscriptions.settings.layout.types.' + t) | translate }}</span>
+                <b [d3CountUp]="typeCount(t)" [d3CountUpFormat]="fmtInt"></b>
+              </button>
+            }
+          </div>
+        </div>
+      </section>
 
-    <div class="filters-bar d-flex align-items-center gap-12">
-      <div class="search-wrapper position-relative">
-        <i-tabler name="search" class="icon-18 search-icon"></i-tabler>
-        <input
-          type="text"
-          class="search-input"
-          [placeholder]="'d3.subscriptions.settings.searchPlaceholder' | translate"
-          [attr.aria-label]="'d3.subscriptions.settings.searchPlaceholder' | translate"
-          [value]="searchQuery"
-          (input)="onSearchChange($any($event.target).value)" />
-      </div>
-
-      <mat-select
-        class="filter-select-native"
-        [value]="statusFilter"
-        [aria-label]="'d3.subscriptions.settings.filters.all' | translate"
-        disableOptionCentering
-        panelClass="subs-settings-filter-panel"
-        (selectionChange)="onFilterChange($event.value)">
-        <mat-select-trigger>
-          <span class="d-flex align-items-center gap-6">
-            <i-tabler name="filter" class="icon-16"></i-tabler>
-            {{ selectedFilterLabelKey | translate }}
+      <!-- Paid services merchants can't buy yet -->
+      @if (unpricedOffers.length) {
+        <div class="sv-callout" role="status">
+          <span class="sv-callout__dot" aria-hidden="true"></span>
+          <span>
+            <b>{{ 'd3.subscriptions.settings.layout.unpricedCount' | translate: { count: fmt(unpricedOffers.length) } }}</b>
+            {{ 'd3.subscriptions.settings.layout.unpricedHint' | translate }} {{ unpricedNames }}
           </span>
-        </mat-select-trigger>
-        @for (opt of statusFilterOptions; track opt.value) {
-          <mat-option [value]="opt.value">{{ opt.labelKey | translate }}</mat-option>
-        }
-      </mat-select>
-
-      @if (canManageCatalog) {
-        <button type="button" class="add-service-btn" (click)="openCreateService()">
-          + {{ 'd3.serviceForm.createTitle' | translate }}
-        </button>
+          @if (unpricedOffers.length === 1) {
+            <button type="button" class="sv-btn is-sm" (click)="openServiceSettings(unpricedOffers[0])">{{ 'd3.subscriptions.settings.layout.finishSetup' | translate }}</button>
+          }
+        </div>
       }
+    }
+
+    <!-- Status tabs + search -->
+    <div class="sv-tools">
+      <div class="sv-seg" role="group" [attr.aria-label]="'d3.subscriptions.settings.filters.all' | translate">
+        @if (thumb) {
+          <span class="sv-seg__thumb" [class.is-ready]="thumbReady" aria-hidden="true"
+            [style.width.px]="thumb.width" [style.height.px]="thumb.height"
+            [style.transform]="'translate(' + thumb.x + 'px,' + thumb.y + 'px)'"></span>
+        }
+        @for (opt of statusFilterOptions; track opt.value) {
+          <button #tabBtn type="button" [attr.data-tab]="opt.value" [attr.aria-pressed]="statusFilter === opt.value" (click)="onFilterChange(opt.value)">
+            {{ opt.labelKey | translate }}
+            <span>{{ loadError ? '—' : fmt(statusCount(opt.value)) }}</span>
+          </button>
+        }
+      </div>
+      <label class="sv-search">
+        <i-tabler name="search" class="icon-16"></i-tabler>
+        <input type="text" [placeholder]="'d3.subscriptions.settings.searchPlaceholder' | translate"
+          [attr.aria-label]="'d3.subscriptions.settings.searchPlaceholder' | translate"
+          [value]="searchQuery" (input)="onSearchChange($any($event.target).value)" />
+      </label>
     </div>
-  </div>
-  </div>
 
-  <div class="row m-t-24 offers-row">
-    @for (offer of filteredOffers; track offer.id) {
-      <div class="col-md-6 col-xl-4 m-b-20 d-flex">
-        <mat-card class="shadow-none offer-card" [class.is-inactive]="!offer.active">
-          <mat-card-content class="offer-card-content">
-
-            <!-- Logo + (on/off switch, settings gear) -->
-            <div class="offer-top-row d-flex align-items-start justify-content-between">
-              <div [class]="'offer-icon-wrapper d-flex align-items-center justify-content-center tone-' + offer.tone" [class.has-logo]="!!logoUrl(offer)">
-                @if (logoUrl(offer); as logo) {
-                  <img [src]="logo" [alt]="offerName(offer)" class="offer-logo" (error)="onLogoError(logo)" />
-                } @else {
-                  <i-tabler [name]="offer.icon" class="icon-26"></i-tabler>
-                }
-              </div>
-
-              <div class="offer-controls d-flex align-items-center gap-8">
-                <div class="active-toggle d-flex align-items-center gap-6">
-                  <span class="active-toggle-label">{{ (offer.active ? 'd3.subscriptions.settings.status.enabled' : 'd3.subscriptions.settings.status.disabled') | translate }}</span>
-                  <button type="button" class="switch" role="switch"
-                    [class.on]="offer.active"
-                    [attr.aria-checked]="offer.active"
-                    [attr.aria-label]="offerName(offer)"
-                    [disabled]="!canManageCatalog || togglingId === offer.id"
-                    (click)="toggleActive(offer)">
-                    <span class="knob"></span>
-                  </button>
-                </div>
-                <button type="button" class="gear-btn"
-                  [attr.aria-label]="'d3.subscriptions.settings.configureBtn' | translate"
-                  [matTooltip]="'d3.subscriptions.settings.configureBtn' | translate"
-                  (click)="openServiceSettings(offer)">
-                  <i-tabler name="settings" class="icon-16"></i-tabler>
-                </button>
-              </div>
+    <!-- Service cards -->
+    <div class="sv-grid">
+      @for (offer of filteredOffers; track offer.id; let i = $index) {
+        <article class="sv-card" [class.is-off]="!offer.active" [style.--d]="i" tabindex="0"
+          (click)="openServiceSettings(offer)" (keydown.enter)="openServiceSettings(offer)">
+          <div class="sv-card__band">
+            <span class="sv-card__logo" [class.has-logo]="!!logoUrl(offer)">
+              @if (logoUrl(offer); as logo) {
+                <img [src]="logo" [alt]="offerName(offer)" (error)="onLogoError(logo)" />
+              } @else {
+                <i-tabler [name]="offer.icon" class="icon-22"></i-tabler>
+              }
+            </span>
+            <div class="sv-card__title">
+              @if (categoryOf(offer); as cat) { <small>{{ cat }}</small> }
+              <h3 [title]="offerName(offer)">{{ offerName(offer) }}</h3>
             </div>
+          </div>
 
-            <!-- Badge line: the offer highlight first (trial / free / built-in), then availability -->
-            <div class="offer-tags">
-              @if (offer.trialDays) {
-                <span class="offer-badge tone-amber">
-                  <i-tabler name="gift" class="icon-13"></i-tabler>
-                  {{ 'd3.subscriptions.settings.trialBadge' | translate: { days: fmt(offer.trialDays) } }}
-                </span>
-              } @else if (offer.trialTransactions) {
-                <span class="offer-badge tone-amber">
-                  <i-tabler name="gift" class="icon-13"></i-tabler>
-                  {{ 'd3.subscriptions.settings.trialOpsBadge' | translate: { count: fmt(offer.trialTransactions) } }}
-                </span>
-              } @else if (offer.billingModel) {
-                <span class="offer-badge" [class.tone-purple]="offer.billingModel === 'Free'" [class.tone-blue]="offer.billingModel === 'Paid'" [class.tone-slate]="offer.billingModel === 'BuiltIn'">
-                  <i-tabler [name]="offer.billingModel === 'Free' ? 'gift' : offer.billingModel === 'BuiltIn' ? 'puzzle' : 'coin'" class="icon-13"></i-tabler>
+          <div class="sv-card__body">
+            <!-- Badges: type, how it's charged, trial, availability -->
+            <div class="sv-tags">
+              @if (offer.billingModel) {
+                <span class="sv-chip" [class.is-ink]="offer.billingModel === 'Paid'" [class.is-ok]="offer.billingModel === 'Free'">
                   {{ ('d3.subscriptions.settings.typeBadge.' + offer.billingModel) | translate }}
                 </span>
               }
               @if (offer.billingStyle && offer.billingModel === 'Paid' && offer.priceKind !== 'messagePack') {
-                <span class="offer-badge tone-slate">
-                  <i-tabler [name]="offer.billingStyle === 'Transaction' ? 'receipt' : 'calendar-repeat'" class="icon-13"></i-tabler>
+                <span class="sv-chip">
+                  <i-tabler [name]="offer.billingStyle === 'Transaction' ? 'receipt' : 'calendar-repeat'" class="icon-12"></i-tabler>
                   {{ ('d3.billingFields.styles.' + offer.billingStyle + '.title') | translate }}
                 </span>
               }
+              @if (offer.trialDays) {
+                <span class="sv-chip"><i-tabler name="gift" class="icon-12"></i-tabler>{{ 'd3.subscriptions.settings.trialBadge' | appPlural: offer.trialDays }}</span>
+              } @else if (offer.trialTransactions) {
+                <span class="sv-chip"><i-tabler name="gift" class="icon-12"></i-tabler>{{ 'd3.subscriptions.settings.trialOpsBadge' | appPlural: offer.trialTransactions }}</span>
+              }
               @if (offer.active && !offer.available) {
-                <span class="offer-badge tone-slate">
-                  <i-tabler name="hourglass" class="icon-13"></i-tabler>
-                  {{ 'd3.subscriptions.settings.comingSoon' | translate }}
-                </span>
+                <span class="sv-chip is-warn"><i-tabler name="hourglass" class="icon-12"></i-tabler>{{ 'd3.subscriptions.settings.comingSoon' | translate }}</span>
               }
             </div>
-
-            <h4 class="offer-title m-0" [title]="offerName(offer)">{{ offerName(offer) }}</h4>
 
             @if (offerDesc(offer); as desc) {
-              <p class="offer-desc" [title]="desc">{{ desc }}</p>
+              <p class="sv-card__desc" [title]="desc">{{ desc }}</p>
             } @else {
-              <p class="offer-desc is-empty">{{ 'd3.subscriptions.settings.noDescription' | translate }}</p>
+              <p class="sv-card__desc is-empty">{{ 'd3.subscriptions.settings.noDescription' | translate }}</p>
             }
 
-            <ul class="offer-features m-0">
-              @for (feature of offer.features.slice(0, 2); track $index) {
-                <li [title]="featureText(feature)">
-                  <i-tabler name="check" class="icon-16"></i-tabler>
-                  <span>{{ featureText(feature) }}</span>
-                </li>
-              }
-            </ul>
+            @if (offer.features.length) {
+              <ul class="sv-feats">
+                @for (feature of offer.features.slice(0, 2); track $index) {
+                  <li [title]="featureText(feature)"><i-tabler name="check" class="icon-14"></i-tabler><span>{{ featureText(feature) }}</span></li>
+                }
+              </ul>
+            }
 
-            <!-- Price box: always two cells, so every card ends the same way. What the cells hold
-                 follows how the service is charged. -->
-            <div class="offer-price-box d-flex align-items-stretch">
-              @switch (offer.priceKind) {
-                @case ('package') {
-                  <div class="offer-price-cell">
-                    <span class="offer-price-label d-block">{{ 'd3.subscriptions.settings.fromPrice' | translate }}</span>
-                    <ng-container *ngTemplateOutlet="amount; context: { value: offer.fromPrice, main: true }"></ng-container>
-                  </div>
-                  <div class="offer-price-divider"></div>
-                  <div class="offer-price-cell">
-                    <span class="offer-price-label d-block">{{ 'd3.subscriptions.settings.periodOptions' | translate }}</span>
-                    @if (offer.optionsCount) {
-                      <span class="offer-price-value">{{ 'd3.subscriptions.settings.optionsCount' | translate: { count: fmt(offer.optionsCount) } }}</span>
-                    } @else {
-                      <span class="offer-price-value is-unset">{{ 'd3.subscriptions.settings.noPrice' | translate }}</span>
-                    }
-                  </div>
-                }
-                @case ('transaction') {
-                  <div class="offer-price-cell">
-                    <span class="offer-price-label d-block">{{ 'd3.subscriptions.settings.perOperation' | translate }}</span>
-                    @if (offer.ratePercent !== null) {
-                      <span class="offer-price-value offer-price-value--monthly">{{ fmtPrecise(offer.ratePercent) }}%</span>
-                    } @else {
-                      <ng-container *ngTemplateOutlet="amount; context: { value: offer.rateAmount, main: true, precise: true }"></ng-container>
-                    }
-                  </div>
-                  <div class="offer-price-divider"></div>
-                  <div class="offer-price-cell">
-                    <span class="offer-price-label d-block">{{ 'd3.subscriptions.settings.maxFee' | translate }}</span>
-                    @if (offer.rateCap !== null) {
-                      <ng-container *ngTemplateOutlet="amount; context: { value: offer.rateCap }"></ng-container>
-                    } @else {
-                      <span class="offer-price-value is-unset">—</span>
-                    }
-                  </div>
-                }
-                @case ('messagePack') {
-                  <div class="offer-price-cell">
-                    <span class="offer-price-label d-block">{{ 'd3.subscriptions.settings.packPrice' | translate }}</span>
-                    <ng-container *ngTemplateOutlet="amount; context: { value: offer.packPrice, main: true }"></ng-container>
-                    @if (offer.packPrice !== null && offer.messagesPerPack) {
-                      <span class="offer-price-label d-block">{{ 'd3.subscriptions.settings.packMessages' | translate: { count: fmt(offer.messagesPerPack) } }}</span>
-                    }
-                  </div>
-                  <div class="offer-price-divider"></div>
-                  <div class="offer-price-cell">
-                    <span class="offer-price-label d-block">{{ 'd3.subscriptions.settings.perMessage' | translate }}</span>
-                    <ng-container *ngTemplateOutlet="amount; context: { value: pricePerMessage(offer), precise: true }"></ng-container>
-                  </div>
-                }
-                @default {
-                  <!-- Free / built-in: never priced -->
-                  <div class="offer-price-cell">
-                    <span class="offer-price-label d-block">{{ 'd3.subscriptions.settings.price' | translate }}</span>
-                    @if (offer.priceKind === 'builtIn') {
-                      <span class="offer-price-free-badge is-built-in">{{ 'd3.subscriptionTypes.BuiltIn' | translate }}</span>
-                    } @else {
-                      <span class="offer-price-free-badge">{{ 'd3.subscriptions.detail.free' | translate }}</span>
-                    }
-                  </div>
+            <!-- Price: what the cells hold follows how the service is charged -->
+            <div class="sv-price">
+              @if (isUnpriced(offer)) {
+                <span class="sv-price__unset"><i-tabler name="alert-triangle" class="icon-14"></i-tabler>{{ 'd3.subscriptions.settings.layout.noPricesYet' | translate }}</span>
+              } @else {
+                @switch (offer.priceKind) {
+                  @case ('package') {
+                    <div><small>{{ 'd3.subscriptions.settings.fromPrice' | translate }}</small><ng-container *ngTemplateOutlet="amount; context: { value: offer.fromPrice, main: true }"></ng-container></div>
+                    <span class="sv-price__sep"></span>
+                    <div><small>{{ 'd3.subscriptions.settings.periodOptions' | translate }}</small><b class="is-text">{{ 'd3.subscriptions.settings.optionsCount' | translate: { count: fmt(offer.optionsCount) } }}</b></div>
+                  }
+                  @case ('transaction') {
+                    <div>
+                      <small>{{ 'd3.subscriptions.settings.perOperation' | translate }}</small>
+                      @if (offer.ratePercent !== null) {
+                        <b>{{ fmtPrecise(offer.ratePercent) }}%</b>
+                      } @else {
+                        <ng-container *ngTemplateOutlet="amount; context: { value: offer.rateAmount, main: true, precise: true }"></ng-container>
+                      }
+                    </div>
+                    <span class="sv-price__sep"></span>
+                    <div>
+                      <small>{{ 'd3.subscriptions.settings.maxFee' | translate }}</small>
+                      @if (offer.rateCap !== null) {
+                        <ng-container *ngTemplateOutlet="amount; context: { value: offer.rateCap }"></ng-container>
+                      } @else { <b class="is-text">—</b> }
+                    </div>
+                  }
+                  @case ('messagePack') {
+                    <div>
+                      <small>{{ 'd3.subscriptions.settings.packPrice' | translate }}</small>
+                      <ng-container *ngTemplateOutlet="amount; context: { value: offer.packPrice, main: true }"></ng-container>
+                      @if (offer.packPrice !== null && offer.messagesPerPack) {
+                        <small>{{ 'd3.subscriptions.settings.packMessages' | translate: { count: fmt(offer.messagesPerPack) } }}</small>
+                      }
+                    </div>
+                    <span class="sv-price__sep"></span>
+                    <div><small>{{ 'd3.subscriptions.settings.perMessage' | translate }}</small><ng-container *ngTemplateOutlet="amount; context: { value: pricePerMessage(offer), precise: true }"></ng-container></div>
+                  }
+                  @default {
+                    <!-- Free / built-in: never priced -->
+                    <div>
+                      <small>{{ 'd3.subscriptions.settings.price' | translate }}</small>
+                      <b class="is-text">{{ (offer.priceKind === 'builtIn' ? 'd3.subscriptionTypes.BuiltIn' : 'd3.subscriptions.detail.free') | translate }}</b>
+                    </div>
+                  }
                 }
               }
             </div>
+          </div>
 
-          </mat-card-content>
-        </mat-card>
-      </div>
-    } @empty {
-      <div class="col-12">
-        @if (loadError) {
-          <app-dashboard-empty variant="error"
-            [titleKey]="loadForbidden ? 'd3.state.forbidden' : 'd3.state.loadError'" [descKey]="loadForbidden ? 'd3.state.forbiddenDesc' : 'd3.state.loadErrorDesc'"
-            actionKey="d3.state.retry" actionIcon="refresh" (action)="loadCatalog()">
-          </app-dashboard-empty>
-        } @else {
-          <app-dashboard-empty icon="settings" titleKey="d3.subscriptions.settings.empty.title" descKey="d3.subscriptions.settings.empty.desc"></app-dashboard-empty>
-        }
-      </div>
-    }
-  </div>
+          <div class="sv-card__foot" (click)="$event.stopPropagation()" (keydown.enter)="$event.stopPropagation()">
+            <button type="button" class="sv-switch" role="switch"
+              [class.on]="offer.active" [attr.aria-checked]="offer.active" [attr.aria-label]="offerName(offer)"
+              [disabled]="!canManageCatalog || togglingId === offer.id" (click)="toggleActive(offer)"></button>
+            <span class="sv-card__state" [class.is-on]="offer.active">
+              {{ (offer.active ? 'd3.subscriptions.settings.status.enabled' : 'd3.subscriptions.settings.status.disabled') | translate }}
+            </span>
+            <button type="button" class="sv-go" (click)="openServiceSettings(offer)">
+              <i-tabler name="settings" class="icon-14"></i-tabler>
+              {{ 'd3.subscriptions.settings.configureBtn' | translate }}
+              <i-tabler [name]="currentDir === 'rtl' ? 'chevron-left' : 'chevron-right'" class="icon-12"></i-tabler>
+            </button>
+          </div>
+        </article>
+      } @empty {
+        <div class="sv-empty">
+          @if (loadError) {
+            <app-dashboard-empty variant="error"
+              [titleKey]="loadForbidden ? 'd3.state.forbidden' : 'd3.state.loadError'" [descKey]="loadForbidden ? 'd3.state.forbiddenDesc' : 'd3.state.loadErrorDesc'"
+              actionKey="d3.state.retry" actionIcon="refresh" (action)="loadCatalog()">
+            </app-dashboard-empty>
+          } @else {
+            <app-dashboard-empty icon="settings" titleKey="d3.subscriptions.settings.empty.title" descKey="d3.subscriptions.settings.empty.desc"></app-dashboard-empty>
+          }
+        </div>
+      }
 
+      @if (canManageCatalog && !loadError) {
+        <button type="button" class="sv-add" (click)="openCreateService()">
+          <span><i-tabler name="plus" class="icon-22"></i-tabler></span>
+          {{ 'd3.subscriptions.settings.layout.addNew' | translate }}
+        </button>
+      }
+    </div>
   }
 
 </div>
@@ -226,14 +243,14 @@
 <!-- One money value with the riyal mark; null = not priced yet. -->
 <ng-template #amount let-value="value" let-main="main" let-precise="precise">
   @if (value !== null && value !== undefined) {
-    <span class="offer-price-value d-flex align-items-center gap-4" [class.offer-price-value--monthly]="main">
-      <span class="offer-currency-icon" [class.currency-icon-en]="currencyIconEn"
+    <b class="sv-amount" [class.is-main]="main">
+      {{ precise ? fmtPrecise(value) : fmt(value) }}
+      <span class="sv-riyal" [class.is-en]="currencyIconEn"
         [style.-webkit-mask-image]="'url(' + currencyIconSrc + ')'"
         [style.mask-image]="'url(' + currencyIconSrc + ')'"
         role="img" [attr.aria-label]="currencyIconAlt"></span>
-      {{ precise ? fmtPrecise(value) : fmt(value) }}
-    </span>
+    </b>
   } @else {
-    <span class="offer-price-value is-unset">{{ 'd3.subscriptions.settings.noPrice' | translate }}</span>
+    <b class="is-text is-unset">{{ 'd3.subscriptions.settings.noPrice' | translate }}</b>
   }
 </ng-template>

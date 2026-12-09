@@ -1,6 +1,8 @@
-import { Component, ElementRef, Injector, OnInit, ViewChild, computed, inject } from '@angular/core';
+import { Component, ElementRef, HostListener, Injector, OnInit, ViewChild, computed, inject } from '@angular/core';
+import { HasUnsavedChanges } from 'src/app/guards/unsaved-changes.guard';
+import { confirmLeaveUnsaved } from 'src/app/utils/confirm-leave-unsaved.util';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { CommonModule } from '@angular/common';
+import { CommonModule, formatDate } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { MatDialog } from '@angular/material/dialog';
@@ -33,6 +35,9 @@ import { InvitationEditorStore } from '../components/invitation-editor/invitatio
 import { InvitationEditorComponent } from '../components/invitation-editor/invitation-editor.component';
 import { InvitationPreviewComponent } from '../components/invitation-editor/invitation-preview.component';
 import { CredentialsDialogComponent, CredentialsDialogData } from '../components/credentials-dialog/credentials-dialog.component';
+import { FieldErrorDirective } from '../../../directives/field-error.directive';
+import { NumericInputDirective } from '../../../directives/numeric-input.directive';
+import { sanitizeNumericText } from '../../../utils/digits.util';
 
 type CreateSection = 'account' | 'trial' | 'message';
 type CreateField ='fullName' | 'channel' | 'email' | 'phoneNumber' | 'durationDays' | 'pin' | 'note';
@@ -50,12 +55,13 @@ const TRIAL_FIELDS: CreateField[] = ['durationDays', 'pin', 'note'];
   imports: [
     CommonModule, FormsModule, TablerIconsModule, TranslateModule,
     DemoAttachmentsComponent, InvitationEditorComponent, InvitationPreviewComponent, AppPluralPipe,
+    FieldErrorDirective, NumericInputDirective,
   ],
   providers: [InvitationEditorStore],
   templateUrl: './demo-account-create.component.html',
-  styleUrl: './demo-account-create.component.scss'
+  styleUrls: ['./demo-account-create.component.scss', './demo-account-create-layout.scss']
 })
-export class DemoAccountCreateComponent implements OnInit {
+export class DemoAccountCreateComponent implements OnInit, HasUnsavedChanges {
   private readonly router = inject(Router);
   private readonly dialog = inject(MatDialog);
   private readonly service = inject(DemoAccountsService);
@@ -106,6 +112,8 @@ export class DemoAccountCreateComponent implements OnInit {
   showPin = false;
 
   submitting = false;
+  /** Set once the account is created, so leaving afterwards doesn't ask about unsaved changes. */
+  private saved = false;
   formError: string | null = null;
   /** The feature is off on the backend (DEMO_DISABLED). */
   demoDisabled = false;
@@ -158,6 +166,75 @@ export class DemoAccountCreateComponent implements OnInit {
 
   get trialHasErrors(): boolean {
     return TRIAL_FIELDS.some(f => this.errors[f]);
+  }
+
+  // ── Steps strip (display only) ────────────────────────────
+
+  readonly steps: { key: CreateSection; title: string }[] = [
+    { key: 'account', title: 'd3.demoAccounts.create.accountSection' },
+    { key: 'trial', title: 'd3.demoAccounts.create.trialSection' },
+    { key: 'message', title: 'd3.demoAccounts.create.inviteSection' },
+  ];
+
+  stepInvalid(section: CreateSection): boolean {
+    if (section === 'account') return this.accountHasErrors;
+    if (section === 'trial') return this.trialHasErrors;
+    return !!this.errors.channel || this.invitation.preview?.isValid === false;
+  }
+
+  /** Filled in with nothing flagged — only a hint for the strip, the submit checks stay as they are. */
+  stepDone(section: CreateSection): boolean {
+    if (this.stepInvalid(section)) return false;
+    if (section === 'account') {
+      return !!this.fullName.trim()
+        && (!this.emailRequired || !!this.email.trim())
+        && (!this.phoneRequired || !!this.phoneNumber.trim());
+    }
+    if (section === 'trial') return this.endDate !== null;
+    return !this.invitation.blocked;
+  }
+
+  get allStepsDone(): boolean {
+    return this.steps.every(s => this.stepDone(s.key));
+  }
+
+  stepSummary(section: CreateSection): string {
+    if (section === 'account') return this.accountSummary;
+    if (section === 'trial') return this.trialSummary;
+    return this.messageSummary;
+  }
+
+  // ── Header card + confirmation (display only) ─────────────
+
+  /** Up to two initials of the typed name for the header card. */
+  get initials(): string {
+    const words = this.fullName.trim().split(/\s+/).filter(Boolean);
+    return words.slice(0, 2).map(w => w.charAt(0)).join('').toUpperCase();
+  }
+
+  /** «A host account for X, 14 days until …, and the invitation goes by email.» — typed values are escaped. */
+  get confirmSentence(): string {
+    const esc = (v: string) => v.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    const b = (v: string) => `<b>${esc(v)}</b>`;
+    const end = this.endDate;
+    const params = {
+      kind: b(this.translate.instant(`d3.demoAccounts.kinds.${this.kind}`)),
+      name: b(this.fullName.trim()),
+      days: b(translatePlural(this.translate, 'd3.demoAccounts.days', Number(this.durationDays) || 0)),
+      date: end ? `<b dir="ltr">${formatDate(end, 'dd-MM-yyyy', 'en')}</b>` : '',
+      channel: this.channel ? b(this.translate.instant(`d3.demoAccounts.create.via.${this.channel}`)) : '',
+    };
+    return this.translate.instant(
+      this.channel ? 'd3.demoAccounts.create.confirmSend' : 'd3.demoAccounts.create.confirmCreateOnly', params);
+  }
+
+  /** Opens the part and brings it into view. */
+  goToStep(section: CreateSection): void {
+    this.open[section] = true;
+    setTimeout(() => {
+      this.host.nativeElement.querySelector(`#dc-sec-${section}`)
+        ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
   }
 
   /** One line shown on the folded header: kind · name · contact. */
@@ -254,9 +331,10 @@ export class DemoAccountCreateComponent implements OnInit {
     if (field === 'fullName' || field === 'durationDays') this.invitation.refresh();
   }
 
-  // Digits only; the input is rewritten so pasted spaces/letters don't linger on screen.
+  // Digits only (Arabic ones become 0-9 first, BUG-2958); the input is rewritten so pasted
+  // spaces/letters don't linger on screen.
   onPinInput(value: string, input: HTMLInputElement): void {
-    this.pin = (value ?? '').replace(/\D/g, '').slice(0, 6);
+    this.pin = sanitizeNumericText(value).slice(0, 6);
     if (input.value !== this.pin) input.value = this.pin;
     this.onInput('pin');
   }
@@ -313,6 +391,8 @@ export class DemoAccountCreateComponent implements OnInit {
     }, this.idempotencyKey).subscribe({
       next: credentials => {
         this.submitting = false;
+        this.saved = true; // the account exists: opening its page must not ask
+
         const recipient = !channel ? null : channel === 'Email' ? this.email.trim() : (toLocalPhone(phone) ?? phone);
         // The PIN is shown once, then the account page opens (replacing this form in history).
         this.dialog.open(CredentialsDialogComponent, {
@@ -336,6 +416,7 @@ export class DemoAccountCreateComponent implements OnInit {
         if (e.code === 'DEMO_REQUEST_DUPLICATE') {
           // The account exists but the PIN of that response is lost: show it by name.
           this.toastr.warning(demoErrorMessage(e, this.translate));
+          this.saved = true; // the account was already created
           const search = fullName.slice(0, DEMO_LIMITS.search);
           this.router.navigate(['/', this.lang, 'd3', 'demo-accounts'], { queryParams: { search: search || null } });
           return;
@@ -384,6 +465,38 @@ export class DemoAccountCreateComponent implements OnInit {
 
   private goToList(): void {
     this.router.navigate(['/', this.lang, 'd3', 'demo-accounts']);
+  }
+
+  // ── Unsaved changes (BUG-3638) ────────────────────────────
+
+  /** Anything the admin typed or picked that hasn't been created yet. */
+  hasUnsavedChanges(): boolean {
+    if (this.saved) return false;
+    return !!(
+      this.fullName.trim() ||
+      this.email.trim() ||
+      this.phoneNumber.trim() ||
+      this.pin ||
+      this.note.trim() ||
+      this.channel !== null ||
+      this.kind !== DEFAULT_DEMO_KIND ||
+      Number(this.durationDays) !== DEMO_LIMITS.defaultDays ||
+      this.invitation.subjectChanged ||
+      this.invitation.messageChanged ||
+      this.attachments?.ids.length
+    );
+  }
+
+  confirmDiscard(): Promise<boolean> {
+    return confirmLeaveUnsaved(this.dialog);
+  }
+
+  @HostListener('window:beforeunload', ['$event'])
+  onBeforeUnload(event: BeforeUnloadEvent): void {
+    if (this.hasUnsavedChanges()) {
+      event.preventDefault();
+      event.returnValue = '';
+    }
   }
 
   /** A long page: open the section that holds an error and bring the first message into view. */

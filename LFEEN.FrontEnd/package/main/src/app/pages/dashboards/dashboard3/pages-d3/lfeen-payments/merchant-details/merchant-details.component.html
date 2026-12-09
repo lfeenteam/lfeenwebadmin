@@ -1,0 +1,464 @@
+@if (loading && !merchant) {
+  <app-dashboard-loading [rows]="5"></app-dashboard-loading>
+} @else if (!merchant) {
+  <div class="dt-state" [attr.dir]="dir">
+    <app-review-empty-state
+      [icon]="loadState === 'notFound' ? 'building-store' : loadState === 'forbidden' ? 'lock' : loadState === 'off' ? 'plug-connected-x' : 'alert-circle'"
+      [titleKey]="loadState === 'notFound' ? 'd3.lfeenPayments.errors.merchantNotFound' : loadState === 'forbidden' ? 'd3.state.forbidden' : loadState === 'off' ? 'd3.lfeenPayments.moduleOff' : 'd3.state.loadError'"
+      [descKey]="loadState === 'notFound' ? 'd3.lfeenPayments.merchants.notFoundDesc' : loadState === 'forbidden' ? 'd3.state.forbiddenDesc' : loadState === 'off' ? 'd3.lfeenPayments.moduleOffDesc' : 'd3.state.loadErrorDesc'">
+    </app-review-empty-state>
+    <div class="dt-state-actions">
+      @if (loadState === 'error' || loadState === 'off') {
+        <button type="button" class="lp-btn" (click)="load()">{{ 'd3.state.retry' | translate }}</button>
+      }
+      <button type="button" class="lp-btn is-ghost" (click)="backToList()">{{ 'd3.lfeenPayments.merchants.backToList' | translate }}</button>
+    </div>
+  </div>
+} @else {
+  <div class="dt" [dir]="dir">
+    @if (notice) {
+      <p class="lp-banner is-ok dt-notice" role="status"><i-tabler name="circle-check" class="icon-16"></i-tabler>{{ notice }}</p>
+    }
+
+    <!-- ===== Header: who + activation journey ===== -->
+    <section class="dt-hero">
+      <div class="dt-hero-top">
+        <span class="dt-avatar" aria-hidden="true">{{ initial }}</span>
+        <div class="dt-who">
+          <div class="dt-name">
+            <h2><bdi>{{ name }}</bdi></h2>
+            @if (altName) { <span><bdi>{{ altName }}</bdi></span> }
+          </div>
+          <div class="dt-meta">
+            <span class="lp-pill" [ngClass]="statusTone(merchant.status)"><i></i>{{ 'd3.lfeenPayments.merchantStatus.' + merchant.status | translate }}</span>
+            @if (merchant.publicId) {
+              <button type="button" class="dt-chip" (click)="copy(merchant.publicId, 'publicId')"
+                [matTooltip]="(copied === 'publicId' ? 'd3.lfeenPayments.copied' : 'd3.lfeenPayments.copy') | translate">
+                <bdi class="lp-mono" dir="ltr">{{ merchant.publicId }}</bdi><i-tabler [name]="copied === 'publicId' ? 'check' : 'copy'" class="icon-14"></i-tabler>
+              </button>
+            }
+            <span class="dt-via">
+              {{ 'd3.lfeenPayments.detail.via' | translate }} <b><bdi>{{ systemName }}</bdi></b>
+              @if (system) { · {{ (system.liveMode ? 'd3.lfeenPayments.clients.live' : 'd3.lfeenPayments.clients.test') | translate }} }
+            </span>
+          </div>
+        </div>
+        @if (can.manageMerchants) {
+          <div class="dt-actions">
+            @if (merchant.status === 'active') {
+              <button type="button" class="lp-btn dt-restrict" (click)="openStatus('restricted')">
+                <i-tabler name="ban" class="icon-16"></i-tabler>{{ 'd3.lfeenPayments.detail.restrict' | translate }}
+              </button>
+            } @else {
+              <button type="button" class="lp-btn dt-secondary" (click)="openStatus('active')">
+                <i-tabler name="circle-check" class="icon-16"></i-tabler>{{ 'd3.lfeenPayments.status.activate' | translate }}
+              </button>
+            }
+            <button type="button" class="lp-btn dt-primary" (click)="openStatus()">
+              {{ 'd3.lfeenPayments.status.change' | translate }}<i-tabler name="chevron-down" class="icon-16"></i-tabler>
+            </button>
+          </div>
+        }
+      </div>
+
+      @if (journey) {
+        <ol class="dt-journey" [attr.aria-label]="'d3.lfeenPayments.journey.title' | translate">
+          <li data-state="done">
+            <span class="dt-bar"></span>
+            <span class="dt-step"><span class="dt-dot"><i-tabler name="check" class="icon-14"></i-tabler></span>{{ 'd3.lfeenPayments.journey.registered' | translate }}</span>
+            <small>{{ date(merchant.createdAtUtc, true) }}</small>
+          </li>
+          <li [attr.data-state]="journey.upload.state">
+            <span class="dt-bar"></span>
+            <span class="dt-step">
+              <span class="dt-dot">@if (journey.upload.state === 'done') { <i-tabler name="check" class="icon-14"></i-tabler> } @else { {{ num(2) }} }</span>
+              {{ 'd3.lfeenPayments.journey.upload' | translate }}
+            </span>
+            <small>
+              {{ 'd3.lfeenPayments.journey.of' | translate: { done: num(journey.upload.uploaded), total: num(journey.upload.total) } }} ·
+              {{ (journey.upload.state === 'done' ? 'd3.lfeenPayments.journey.uploadDone' : 'd3.lfeenPayments.journey.uploadWaiting') | translate }}
+            </small>
+          </li>
+          <li [attr.data-state]="journey.review.state">
+            <span class="dt-bar"></span>
+            <span class="dt-step">
+              <span class="dt-dot">@if (journey.review.state === 'done') { <i-tabler name="check" class="icon-14"></i-tabler> } @else if (journey.review.state === 'bad') { <i-tabler name="x" class="icon-14"></i-tabler> } @else { {{ num(3) }} }</span>
+              {{ 'd3.lfeenPayments.journey.review' | translate }}
+            </span>
+            <small>
+              @switch (journey.review.state) {
+                @case ('done') { {{ 'd3.lfeenPayments.journey.reviewDone' | translate }} }
+                @case ('bad') { {{ 'd3.lfeenPayments.journey.reviewRejected' | translate }} }
+                @case ('current') { {{ 'd3.lfeenPayments.journey.reviewCurrent' | translate: { accepted: num(journey.review.accepted), total: num(journey.review.total) } }} }
+                @default { {{ 'd3.lfeenPayments.journey.reviewTodo' | translate }} }
+              }
+            </small>
+          </li>
+          <li [attr.data-state]="journey.activation.state" [attr.data-kind]="journey.activation.kind">
+            <span class="dt-bar"></span>
+            <span class="dt-step">
+              <span class="dt-dot">
+                @switch (journey.activation.state) {
+                  @case ('done') { <i-tabler name="check" class="icon-14"></i-tabler> }
+                  @case ('warn') { <i-tabler name="exclamation-mark" class="icon-14"></i-tabler> }
+                  @case ('bad') { <i-tabler name="x" class="icon-14"></i-tabler> }
+                  @default { {{ num(4) }} }
+                }
+              </span>
+              {{ 'd3.lfeenPayments.journey.activation' | translate }}
+            </span>
+            <small>{{ 'd3.lfeenPayments.journey.kind.' + journey.activation.kind | translate }}</small>
+          </li>
+        </ol>
+      }
+    </section>
+
+    <!-- ===== Attention strip ===== -->
+    @if (journey?.activation?.kind === 'forced') {
+      <section class="dt-strip is-warn" role="alert">
+        <i-tabler name="alert-triangle" class="icon-20"></i-tabler>
+        <span><b>{{ 'd3.lfeenPayments.detail.forcedTitle' | translate }}</b> {{ 'd3.lfeenPayments.detail.forcedBody' | translate: { docs: missingNames } }}</span>
+        <button type="button" class="dt-link" (click)="docsCard.scrollIntoView({ behavior: 'smooth', block: 'start' })">{{ 'd3.lfeenPayments.detail.showDocs' | translate }}</button>
+      </section>
+    } @else if (journey?.activation?.kind === 'ready') {
+      <section class="dt-strip is-ok" role="status">
+        <i-tabler name="rosette" class="icon-20"></i-tabler>
+        <span><b>{{ 'd3.lfeenPayments.detail.readyTitle' | translate }}</b> {{ 'd3.lfeenPayments.detail.readyBody' | translate }}</span>
+        @if (can.manageMerchants) {
+          <button type="button" class="lp-btn is-sm dt-primary" (click)="openStatus('active')">{{ 'd3.lfeenPayments.status.activate' | translate }}</button>
+        }
+      </section>
+    } @else if (merchant.status === 'restricted' || merchant.status === 'suspended') {
+      <section class="dt-strip" [class.is-bad]="merchant.status === 'suspended'" [class.is-info]="merchant.status === 'restricted'" role="status">
+        <i-tabler [name]="merchant.status === 'suspended' ? 'player-pause' : 'ban'" class="icon-20"></i-tabler>
+        <span>
+          <b>{{ (merchant.status === 'suspended' ? 'd3.lfeenPayments.detail.suspendedTitle' : 'd3.lfeenPayments.detail.restrictedTitle') | translate }}</b>
+          @if (merchant.statusReason) { {{ 'd3.lfeenPayments.status.reasonShown' | translate }} <span><bdi>{{ merchant.statusReason }}</bdi></span> }
+          @else { {{ 'd3.lfeenPayments.detail.noReason' | translate }} }
+        </span>
+      </section>
+    }
+
+    <!-- ===== Cards ===== -->
+    <div class="dt-grid">
+
+      <!-- Documents -->
+      <section class="dt-card dt-span-all" #docsCard>
+        <header class="dt-card-h">
+          <h2><span class="dt-ic"><i-tabler name="file-text" class="icon-16"></i-tabler></span>{{ 'd3.lfeenPayments.detail.docsTitle' | translate }}</h2>
+          <span class="lp-pill" [class.is-ok]="acceptedTiles === requiredTiles" [class.is-warn]="acceptedTiles !== requiredTiles">
+            {{ 'd3.lfeenPayments.detail.acceptedOf' | translate: { accepted: num(acceptedTiles), total: num(requiredTiles) } }}
+          </span>
+        </header>
+        <div class="lp-scroll dt-docs">
+          <table class="lp-table">
+            <thead>
+              <tr>
+                <th>{{ 'd3.lfeenPayments.detail.col.document' | translate }}</th>
+                <th>{{ 'd3.lfeenPayments.detail.col.status' | translate }}</th>
+                <th>{{ 'd3.lfeenPayments.detail.col.uploaded' | translate }}</th>
+                <th>{{ 'd3.lfeenPayments.detail.col.file' | translate }}</th>
+                <th><span class="dt-sr">{{ 'd3.lfeenPayments.detail.col.actions' | translate }}</span></th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (t of tiles; track t.type) {
+                <tr [attr.data-state]="t.state">
+                  <td>
+                    <span class="lp-mlabel">{{ 'd3.lfeenPayments.detail.col.document' | translate }}</span>
+                    <div class="dt-doc-name">
+                      <span class="dt-doc-ic" aria-hidden="true">
+                        <i-tabler [name]="t.state === 'missing' ? 'upload' : t.state === 'notRequired' ? 'circle-minus' : isPdf(t.doc) ? 'file-type-pdf' : 'photo'" class="icon-18"></i-tabler>
+                      </span>
+                      <div>
+                        <b>{{ docLabel(t.type) }}</b>
+                        <small>{{ tileHint(t) | translate }}</small>
+                        @if (t.state === 'rejected' && t.doc?.rejectionReason) {
+                          <small class="dt-doc-reason">{{ 'd3.lfeenPayments.documents.rejectionReason' | translate }}: <span><bdi>{{ t.doc?.rejectionReason }}</bdi></span></small>
+                        }
+                      </div>
+                    </div>
+                  </td>
+                  <td>
+                    <span class="lp-mlabel">{{ 'd3.lfeenPayments.detail.col.status' | translate }}</span>
+                    @switch (t.state) {
+                      @case ('missing') { <span class="lp-pill is-warn"><i></i>{{ 'd3.lfeenPayments.detail.tile.missing' | translate }}</span> }
+                      @case ('notRequired') { <span class="lp-pill">{{ 'd3.lfeenPayments.detail.tile.notRequired' | translate }}</span> }
+                      @default {
+                        <span class="lp-pill" [class.is-ok]="t.state === 'accepted'" [class.is-info]="t.state === 'pending_review'" [class.is-bad]="t.state === 'rejected'">
+                          <i></i>{{ 'd3.lfeenPayments.docStatus.' + t.state | translate }}
+                        </span>
+                      }
+                    }
+                  </td>
+                  <td>
+                    <span class="lp-mlabel">{{ 'd3.lfeenPayments.detail.col.uploaded' | translate }}</span>
+                    {{ t.doc && t.state !== 'missing' ? date(t.doc.createdAtUtc, true) : '—' }}
+                  </td>
+                  <td>
+                    <span class="lp-mlabel">{{ 'd3.lfeenPayments.detail.col.file' | translate }}</span>
+                    @if (t.doc && t.state !== 'missing') {
+                      <span class="dt-muted">{{ isPdf(t.doc) ? 'PDF' : ('d3.lfeenPayments.detail.image' | translate) }}@if (t.doc.sizeBytes) { · {{ size(t.doc.sizeBytes) }} }</span>
+                    } @else { <span class="dt-muted">—</span> }
+                  </td>
+                  <td>
+                    @if (t.doc && t.state !== 'missing') {
+                      <div class="lp-actions">
+                        <button type="button" class="lp-btn is-sm" (click)="viewing = t.doc">
+                          <i-tabler name="eye" class="icon-16"></i-tabler>{{ 'd3.lfeenPayments.documents.view' | translate }}
+                        </button>
+                        @if (t.state === 'pending_review' && can.manageMerchants) {
+                          <button type="button" class="lp-btn is-sm dt-primary" [class.is-busy]="acceptingId === t.doc.id" [disabled]="!!acceptingId" (click)="accept(t.doc)">
+                            <i-tabler [name]="acceptingId === t.doc.id ? 'loader-2' : 'check'" class="icon-16"></i-tabler>{{ 'd3.lfeenPayments.documents.accept' | translate }}
+                          </button>
+                          <button type="button" class="lp-btn is-sm is-danger" [disabled]="!!acceptingId" (click)="openReject(t.doc)">
+                            <i-tabler name="x" class="icon-16"></i-tabler>{{ 'd3.lfeenPayments.documents.reject' | translate }}
+                          </button>
+                        }
+                      </div>
+                      @if (docError?.id === t.doc.id) {
+                        <p class="lp-error" role="alert"><i-tabler name="alert-circle" class="icon-14"></i-tabler>{{ docError?.text }}</p>
+                      }
+                    }
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- Payment methods -->
+      <section class="dt-card">
+        <header class="dt-card-h">
+          <h2><span class="dt-ic"><i-tabler name="credit-card" class="icon-16"></i-tabler></span>{{ 'd3.lfeenPayments.capabilities.title' | translate }}</h2>
+          <span class="dt-count" [class.is-ok]="activeMethods === 3">{{ num(activeMethods) }} / {{ num(3) }}</span>
+        </header>
+        <div class="dt-card-b">
+          @for (k of capabilities; track k) {
+            <div class="dt-cap" [class.is-open]="capMenu === k">
+              <button type="button" class="dt-cap-row" [disabled]="!can.manageMerchants || capSaving"
+                [attr.aria-haspopup]="can.manageMerchants ? 'menu' : null" [attr.aria-expanded]="capMenu === k" (click)="toggleCapMenu(k)">
+                <span class="dt-brand" [attr.data-k]="k">
+                  @switch (k) {
+                    @case ('card') { <span dir="ltr">VISA</span> }
+                    @case ('mada') { مدى }
+                    @default { <span dir="ltr">Pay</span> }
+                  }
+                </span>
+                <span class="dt-cap-name">{{ 'd3.lfeenPayments.capShort.' + k | translate }}</span>
+                <span class="dt-cap-state" [ngClass]="capTone(capDraft[k])">
+                  <i></i>{{ capDraft[k] ? ('d3.lfeenPayments.capState.' + capDraft[k] | translate) : '—' }}
+                </span>
+                @if (can.manageMerchants) { <i-tabler [name]="capMenu === k ? 'chevron-up' : 'chevron-down'" class="icon-14 dt-muted"></i-tabler> }
+              </button>
+              @if (capMenu === k) {
+                <div class="dt-menu" role="menu">
+                  @for (s of capabilityStates; track s) {
+                    <button type="button" role="menuitemradio" class="dt-menu-opt" [attr.aria-checked]="capDraft[k] === s" (click)="setCap(k, s)">
+                      <span class="dt-cap-state" [ngClass]="capTone(s)"><i></i></span>
+                      <span>{{ 'd3.lfeenPayments.capState.' + s | translate }}</span>
+                      @if (capDraft[k] === s) { <i-tabler name="check" class="icon-16"></i-tabler> }
+                    </button>
+                  }
+                </div>
+              }
+            </div>
+          }
+          <p class="dt-hint"><i-tabler name="info-circle" class="icon-14"></i-tabler>
+            {{ (cardButtonShown ? 'd3.lfeenPayments.capabilities.cardShown' : 'd3.lfeenPayments.capabilities.cardHidden') | translate }}
+          </p>
+          @if (capError) { <p class="lp-error" role="alert"><i-tabler name="alert-circle" class="icon-14"></i-tabler>{{ capError }}</p> }
+          @if (capSaved && !capDirty) { <p class="lp-success" role="status"><i-tabler name="check" class="icon-14"></i-tabler>{{ 'd3.lfeenPayments.saved' | translate }}</p> }
+          @if (capDirty) {
+            <div class="dt-save">
+              <button type="button" class="lp-btn is-ghost is-sm" [disabled]="capSaving" (click)="resetCapabilities()">{{ 'd3.lfeenPayments.discard' | translate }}</button>
+              <button type="button" class="lp-btn dt-primary is-sm" [class.is-busy]="capSaving" [disabled]="capSaving" (click)="saveCapabilities()">
+                @if (capSaving) { <i-tabler name="loader-2" class="icon-16"></i-tabler> }
+                {{ 'd3.lfeenPayments.save' | translate }}
+              </button>
+            </div>
+          }
+        </div>
+      </section>
+
+      <!-- Bank account -->
+      <section class="dt-card">
+        <header class="dt-card-h">
+          <h2><span class="dt-ic"><i-tabler name="building-bank" class="icon-16"></i-tabler></span>{{ 'd3.lfeenPayments.detail.bankTitle' | translate }}</h2>
+        </header>
+        <div class="dt-card-b">
+          <div class="dt-bankcard">
+            <div class="dt-bankcard-top">
+              <span>{{ 'd3.lfeenPayments.detail.ibanLabel' | translate }}</span>
+              <span class="dt-chipmark" aria-hidden="true"></span>
+            </div>
+            <bdi class="lp-mono dt-iban" dir="ltr">{{ merchant.ibanLast4 ? 'SA•• •••• •••• •••• ' + merchant.ibanLast4 : '—' }}</bdi>
+            <div>
+              <small>{{ 'd3.lfeenPayments.merchant.bankHolder' | translate }}</small>
+              <b><bdi>{{ merchant.bankHolderName || '—' }}</bdi></b>
+            </div>
+          </div>
+          <p class="dt-hint">{{ 'd3.lfeenPayments.detail.ibanHidden' | translate }}</p>
+        </div>
+      </section>
+
+      <!-- Identity -->
+      <section class="dt-card">
+        <header class="dt-card-h">
+          <h2><span class="dt-ic"><i-tabler name="id" class="icon-16"></i-tabler></span>{{ 'd3.lfeenPayments.detail.identityTitle' | translate }}</h2>
+        </header>
+        <dl class="dt-rows">
+          <div><dt>{{ 'd3.lfeenPayments.merchant.legalName' | translate }}</dt><dd><bdi>{{ merchant.legalName || '—' }}</bdi></dd></div>
+          <div><dt>{{ 'd3.lfeenPayments.merchant.cr' | translate }}</dt><dd><bdi dir="ltr">{{ merchant.crNumber || '—' }}</bdi></dd></div>
+          <div><dt>{{ 'd3.lfeenPayments.merchant.vat' | translate }}</dt>
+            <dd [class.dt-muted]="!merchant.vatNumber"><bdi dir="ltr">{{ merchant.vatNumber || ('d3.lfeenPayments.merchant.noVat' | translate) }}</bdi></dd></div>
+          <div><dt>{{ 'd3.lfeenPayments.merchant.reference' | translate }}</dt><dd><bdi class="lp-mono dt-ref" dir="ltr" [title]="merchant.reference || ''">{{ merchant.reference || '—' }}</bdi></dd></div>
+          <div><dt>{{ 'd3.lfeenPayments.merchant.created' | translate }}</dt><dd>{{ date(merchant.createdAtUtc) }}</dd></div>
+        </dl>
+      </section>
+
+      <!-- Contact -->
+      <section class="dt-card">
+        <header class="dt-card-h">
+          <h2><span class="dt-ic"><i-tabler name="user" class="icon-16"></i-tabler></span>{{ 'd3.lfeenPayments.merchant.contact' | translate }}</h2>
+        </header>
+        <div class="dt-card-b">
+          <div class="dt-person">
+            <span class="dt-person-av" aria-hidden="true">{{ (merchant.contactName || '؟').slice(0, 2) }}</span>
+            <div><b><bdi>{{ merchant.contactName || '—' }}</bdi></b><small>{{ 'd3.lfeenPayments.detail.contactRole' | translate }}</small></div>
+          </div>
+          @if (merchant.contactPhone) {
+            <div class="dt-line">
+              <i-tabler name="phone" class="icon-16 dt-muted"></i-tabler>
+              <bdi dir="ltr">{{ merchant.contactPhone }}</bdi>
+              <button type="button" class="dt-icon-btn" (click)="copy(merchant.contactPhone, 'phone')"
+                [matTooltip]="(copied === 'phone' ? 'd3.lfeenPayments.copied' : 'd3.lfeenPayments.copy') | translate"
+                [attr.aria-label]="'d3.lfeenPayments.copy' | translate">
+                <i-tabler [name]="copied === 'phone' ? 'check' : 'copy'" class="icon-14"></i-tabler>
+              </button>
+            </div>
+          }
+          @if (merchant.contactEmail) {
+            <div class="dt-line">
+              <i-tabler name="mail" class="icon-16 dt-muted"></i-tabler>
+              <bdi dir="ltr">{{ merchant.contactEmail }}</bdi>
+              <button type="button" class="dt-icon-btn" (click)="copy(merchant.contactEmail, 'email')"
+                [matTooltip]="(copied === 'email' ? 'd3.lfeenPayments.copied' : 'd3.lfeenPayments.copy') | translate"
+                [attr.aria-label]="'d3.lfeenPayments.copy' | translate">
+                <i-tabler [name]="copied === 'email' ? 'check' : 'copy'" class="icon-14"></i-tabler>
+              </button>
+            </div>
+          }
+        </div>
+      </section>
+
+      <!-- Limits -->
+      <section class="dt-card">
+        <header class="dt-card-h">
+          <h2><span class="dt-ic"><i-tabler name="chart-bar" class="icon-16"></i-tabler></span>{{ 'd3.lfeenPayments.limits.title' | translate }}</h2>
+          @if (can.manageMerchants && !limitsEditing) {
+            <button type="button" class="dt-icon-btn" (click)="editLimits()" [matTooltip]="'d3.lfeenPayments.detail.editLimits' | translate"
+              [attr.aria-label]="'d3.lfeenPayments.detail.editLimits' | translate">
+              <i-tabler name="pencil" class="icon-16"></i-tabler>
+            </button>
+          }
+        </header>
+        <div class="dt-card-b">
+          @if (!limitsEditing) {
+            <div class="dt-limits">
+              <div>
+                <small>{{ 'd3.lfeenPayments.detail.perPayment' | translate }}</small>
+                <b>{{ riyals(merchant.maxAmount) }} <app-lp-riyal></app-lp-riyal></b>
+              </div>
+              <div>
+                <small>{{ 'd3.lfeenPayments.detail.perLink' | translate }}</small>
+                <b>{{ riyals(merchant.maxAmountLink) }} <app-lp-riyal></app-lp-riyal></b>
+              </div>
+            </div>
+            @if (limitsSaved) { <p class="lp-success" role="status"><i-tabler name="check" class="icon-14"></i-tabler>{{ 'd3.lfeenPayments.saved' | translate }}</p> }
+          } @else {
+            <label class="lp-field">
+              <span>{{ 'd3.lfeenPayments.limits.maxAmount' | translate }}</span>
+              <div class="dt-money">
+                <input class="lp-input" inputmode="decimal" dir="ltr" [(ngModel)]="maxAmountText"
+                  [class.is-invalid]="maxAmountInvalid" [attr.aria-invalid]="maxAmountInvalid" [disabled]="limitsSaving" />
+                <app-lp-riyal [size]="1.1"></app-lp-riyal>
+              </div>
+              @if (maxAmountInvalid) { <span class="lp-error">{{ 'd3.lfeenPayments.limits.invalid' | translate }}</span> }
+            </label>
+            <label class="lp-field">
+              <span>{{ 'd3.lfeenPayments.limits.maxAmountLink' | translate }}</span>
+              <div class="dt-money">
+                <input class="lp-input" inputmode="decimal" dir="ltr" [(ngModel)]="maxAmountLinkText"
+                  [class.is-invalid]="maxAmountLinkInvalid" [attr.aria-invalid]="maxAmountLinkInvalid" [disabled]="limitsSaving" />
+                <app-lp-riyal [size]="1.1"></app-lp-riyal>
+              </div>
+              @if (maxAmountLinkInvalid) { <span class="lp-error">{{ 'd3.lfeenPayments.limits.invalid' | translate }}</span> }
+            </label>
+            @if (limitsError) { <p class="lp-error" role="alert"><i-tabler name="alert-circle" class="icon-14"></i-tabler>{{ limitsError }}</p> }
+            <div class="dt-save">
+              <button type="button" class="lp-btn is-ghost is-sm" [disabled]="limitsSaving" (click)="cancelLimits()">{{ 'd3.lfeenPayments.cancel' | translate }}</button>
+              <button type="button" class="lp-btn dt-primary is-sm" [class.is-busy]="limitsSaving"
+                [disabled]="limitsSaving || maxAmountInvalid || maxAmountLinkInvalid" (click)="saveLimits()">
+                @if (limitsSaving) { <i-tabler name="loader-2" class="icon-16"></i-tabler> }
+                {{ 'd3.lfeenPayments.save' | translate }}
+              </button>
+            </div>
+          }
+        </div>
+      </section>
+
+      <!-- Connected system -->
+      <section class="dt-card">
+        <header class="dt-card-h">
+          <h2><span class="dt-ic"><i-tabler name="plug-connected" class="icon-16"></i-tabler></span>{{ 'd3.lfeenPayments.detail.systemTitle' | translate }}</h2>
+        </header>
+        <div class="dt-card-b">
+          @if (merchant.clientKey) {
+            <a class="dt-system" [routerLink]="['/', lang, 'd3', 'lfeen-payments', 'clients', merchant.clientKey]">
+              <span class="dt-system-top">
+                <b><bdi>{{ systemName }}</bdi></b>
+                @if (system) {
+                  <span class="lp-pill" [class.is-ok]="system.status === 'Active'" [class.is-bad]="system.status === 'Suspended'">{{ 'd3.lfeenPayments.clientStatus.' + system.status | translate }}</span>
+                }
+              </span>
+              @if (system?.clientId) { <bdi class="lp-mono dt-muted" dir="ltr">{{ maskedClientId }}</bdi> }
+              @if (system) {
+                <small>
+                  {{ (system.liveMode ? 'd3.lfeenPayments.clients.live' : 'd3.lfeenPayments.clients.test') | translate }}
+                  · {{ 'd3.lfeenPayments.detail.systemKeys' | appPlural: systemKeys }}
+                  @if (systemLastUsed) { · {{ 'd3.lfeenPayments.detail.lastUsed' | translate: { date: date(systemLastUsed) } }} }
+                </small>
+              }
+            </a>
+          } @else {
+            <p class="dt-hint">—</p>
+          }
+          <div class="dt-domains">
+            <small>{{ 'd3.lfeenPayments.merchant.returnDomains' | translate }}</small>
+            @if (merchant.returnDomains?.length) {
+              <div class="dt-tags">@for (d of merchant.returnDomains; track d) { <bdi class="dt-tag lp-mono" dir="ltr">{{ d }}</bdi> }</div>
+            } @else {
+              <span class="dt-hint">{{ 'd3.lfeenPayments.detail.noDomainsHint' | translate }}</span>
+            }
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  @if (statusOpen) {
+    <app-lp-merchant-status-dialog [merchant]="merchant" [dir]="dir" [initialStatus]="statusPreset"
+      (saved)="onStatusSaved($event)" (closed)="statusOpen = false"></app-lp-merchant-status-dialog>
+  }
+  @if (viewing) {
+    <app-lp-document-viewer [document]="viewing" [dir]="dir" (closed)="viewing = null"></app-lp-document-viewer>
+  }
+  @if (rejecting) {
+    <app-lp-confirm-dialog titleKey="d3.lfeenPayments.documents.rejectTitle" [titleParams]="{ type: docLabel(rejecting.type) }"
+      descKey="d3.lfeenPayments.documents.rejectDesc" confirmKey="d3.lfeenPayments.documents.reject" icon="file-x" tone="bad"
+      reason="required" reasonLabelKey="d3.lfeenPayments.documents.rejectionReason" [dir]="dir" [busy]="rejectBusy" [error]="rejectError"
+      (confirmed)="confirmReject($event)" (closed)="rejecting = null"></app-lp-confirm-dialog>
+  }
+}

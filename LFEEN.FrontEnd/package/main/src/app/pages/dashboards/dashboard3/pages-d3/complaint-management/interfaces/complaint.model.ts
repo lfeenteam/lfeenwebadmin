@@ -9,7 +9,7 @@ export function isUnengagedStatus(status: ComplaintStatus): boolean {
 
 /** Arabic locale for the complaint screens — the admin-wide one (Gregorian, Latin digits). */
 export const AR_DATE_LOCALE = AR_LOCALE;
-export type ComplaintTab    = 'customers' | 'hosts' | 'resolved' | 'ratings';
+export type ComplaintTab    = 'customers' | 'hosts' | 'resolved' | 'ratings' | 'employees';
 
 export interface Ticket {
   externalId: string;
@@ -124,10 +124,69 @@ export interface TicketMessage {
 export interface TicketAttachment {
   externalId: string;
   fileName: string;
+  /** Signed link that downloads the file under its name (Content-Disposition: attachment). */
   fileUrl: string;
+  /** BUG-2409: same file signed with Content-Disposition: inline, so the browser shows it. */
+  previewUrl?: string | null;
   contentType: string;
   sizeBytes: number;
   createdAt: string;
+}
+
+/** BUG-2409: ticket attachment links are R2 URLs signed for 15 minutes. After this long
+ * the page fetches the ticket again for a fresh link before opening a file. */
+export const TICKET_ATTACHMENT_URL_FRESH_MS = 12 * 60 * 1000;
+
+/** BUG-2409: same reply-attachment rules the server enforces and the host app checks
+ * (BUG-1926): images, PDF, Word and Excel, at most 10 MB, name at most 255 characters. */
+export const TICKET_ATTACHMENT_MAX_BYTES = 10 * 1024 * 1024;
+export const TICKET_ATTACHMENT_NAME_MAX_LENGTH = 255;
+const TICKET_ATTACHMENT_TYPES: Record<string, string[]> = {
+  jpg: ['image/jpeg'],
+  jpeg: ['image/jpeg'],
+  png: ['image/png'],
+  webp: ['image/webp'],
+  pdf: ['application/pdf'],
+  doc: ['application/msword'],
+  docx: ['application/vnd.openxmlformats-officedocument.wordprocessingml.document'],
+  xls: ['application/vnd.ms-excel'],
+  xlsx: ['application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'],
+};
+
+export const TICKET_ATTACHMENT_ACCEPT = [
+  ...new Set(Object.values(TICKET_ATTACHMENT_TYPES).flat()),
+  ...Object.keys(TICKET_ATTACHMENT_TYPES).map(ext => `.${ext}`),
+].join(',');
+
+/** The extension must be allowed and the MIME type must belong to it, so a renamed file
+ * (video.mp4 → video.pdf) is refused. Some systems send no type: the extension decides then. */
+export function isAllowedTicketAttachment(file: File): boolean {
+  const extension = (file.name.split('.').pop() || '').toLowerCase();
+  const allowedTypes = TICKET_ATTACHMENT_TYPES[extension];
+  if (!allowedTypes || !file.name.includes('.')) return false;
+  const type = (file.type || '').toLowerCase();
+  return !type || allowedTypes.includes(type);
+}
+
+export type TicketAttachmentRejection = 'type' | 'size' | 'name' | 'empty';
+
+/** Why a reply attachment can't be sent, or null when it's fine. */
+export function ticketAttachmentRejection(file: File): TicketAttachmentRejection | null {
+  if (!isAllowedTicketAttachment(file)) return 'type';
+  if (file.name.length > TICKET_ATTACHMENT_NAME_MAX_LENGTH) return 'name';
+  if (file.size <= 0) return 'empty';
+  if (file.size > TICKET_ATTACHMENT_MAX_BYTES) return 'size';
+  return null;
+}
+
+/** Finds an attachment by id anywhere in a ticket (initial message, replies, legacy list). */
+export function findTicketAttachment(ticket: TicketDetail, externalId: string): TicketAttachment | null {
+  const all = [
+    ticket.initialMessage?.attachment,
+    ...(ticket.messages ?? []).map(m => m?.attachment),
+    ...(ticket.attachments ?? []),
+  ];
+  return all.find(a => !!a && a.externalId === externalId) ?? null;
 }
 
 export interface TicketStatusHistory {
@@ -380,6 +439,37 @@ export const CLIENT_TICKET_DEPARTMENT_OPTIONS: { value: string; labelKey: string
   { value: 'Account',   labelKey: 'd3.complaints.customerFilters.dept.account' },
 ];
 
+/** BUG-2525: ticket subjects come back as raw topic values in either language and any casing
+ * ("payment", "Refund", "General FAQ", "الحجوزات"…) with no subjectEn. Known topics map to an
+ * i18n key so they read in the admin's language; anything else (free text) is shown as-is. */
+const KNOWN_TICKET_SUBJECTS: { labelKey: string; aliases: string[] }[] = [
+  { labelKey: 'd3.complaints.subjects.payment',    aliases: ['payment', 'payments', 'الدفع', 'المدفوعات'] },
+  { labelKey: 'd3.complaints.subjects.refund',     aliases: ['refund', 'refunds', 'الاسترداد', 'الاسترجاع', 'استرداد', 'استرجاع'] },
+  { labelKey: 'd3.complaints.subjects.booking',    aliases: ['booking', 'bookings', 'الحجوزات', 'الحجز', 'حجز'] },
+  { labelKey: 'd3.complaints.subjects.generalFaq', aliases: ['generalfaq', 'faq', 'الأسئلة الشائعة', 'الاسئلة الشائعة', 'أسئلة شائعة', 'اسئلة شائعة'] },
+  { labelKey: 'd3.complaints.subjects.complaint',  aliases: ['complaint', 'complaints', 'شكوى', 'الشكاوى'] },
+  { labelKey: 'd3.complaints.subjects.general',    aliases: ['general', 'عام'] },
+  { labelKey: 'd3.complaints.subjects.technical',  aliases: ['technical', 'تقني', 'الدعم الفني'] },
+  { labelKey: 'd3.complaints.subjects.account',    aliases: ['account', 'الحساب'] },
+];
+
+/** Latin: case-insensitive and ignoring spaces/_/- ("General FAQ" = "general_faq" = "GeneralFaq").
+ * Arabic: trimmed, inner whitespace collapsed. */
+function normalizeSubject(value: string): string {
+  const trimmed = value.trim().replace(/\s+/g, ' ');
+  return /^[A-Za-z\s_-]+$/.test(trimmed) ? trimmed.toLowerCase().replace(/[\s_-]/g, '') : trimmed;
+}
+
+const SUBJECT_KEY_BY_ALIAS = new Map<string, string>(
+  KNOWN_TICKET_SUBJECTS.flatMap(s => s.aliases.map(a => [normalizeSubject(a), s.labelKey] as [string, string]))
+);
+
+/** i18n key for a known ticket topic, or null when the subject is free text. */
+export function ticketSubjectLabelKey(subject: string | null | undefined): string | null {
+  if (!subject) return null;
+  return SUBJECT_KEY_BY_ALIAS.get(normalizeSubject(subject)) ?? null;
+}
+
 export const CLIENT_TICKET_PRIORITY_OPTIONS: { value: string; labelKey: string }[] = [
   { value: 'Low',    labelKey: 'd3.complaints.customerFilters.priority.low' },
   { value: 'Normal', labelKey: 'd3.complaints.customerFilters.priority.normal' },
@@ -417,6 +507,8 @@ export interface TicketsOverviewItem {
   userName: string | null;
   accountName?: string | null;
   subject: string;
+  /** English label of a known topic (null for free text) — BUG-2525. */
+  subjectEn?: string | null;
   repliedAtUtc: string | null;
   createdAt: string;
   /** Real final status (e.g. Resolved, ClosedByClient, ClosedByAdmin). */
@@ -552,3 +644,46 @@ export interface EmployeeComplaintDetail {
   /** Offset-aware ISO-8601. */
   createdAt: string;
 }
+
+/** A row of GET /api/complaints — same fields as the detail (the list may omit some). */
+export type EmployeeComplaintListItem = EmployeeComplaintDetail;
+
+export interface EmployeeComplaintListResponse {
+  data: EmployeeComplaintListItem[];
+  totalCount: number;
+  page: number;
+  totalPages: number;
+}
+
+export interface EmployeeComplaintQueryParams {
+  page?: number;
+  pageSize?: number;
+  status?: string;
+  reasonCategory?: string;
+  complainantType?: string;
+  accusedEmployeeUserId?: string;
+}
+
+export const EMPLOYEE_COMPLAINTS_PAGE_SIZE = 20;
+
+/** The reasons a client or host picks when filing (EQAMATIK EmployeeComplaintReasonCategory). */
+export const EMPLOYEE_COMPLAINT_REASONS = ['NoService', 'InappropriateManner', 'Dissatisfaction', 'Other'] as const;
+
+/** The reason enum's numbers, for when the API sends the value instead of the name. */
+const EMPLOYEE_COMPLAINT_REASON_BY_NUMBER: Record<string, string> = {
+  '1': 'NoService', '2': 'InappropriateManner', '3': 'Dissatisfaction', '4': 'Other',
+};
+
+/** Reason as its enum name — accepts the name, its number, or the client app's old "Behavior". */
+export function normalizeComplaintReason(value: string | number | null | undefined): string {
+  const v = String(value ?? '').trim();
+  if (!v) return '';
+  if (EMPLOYEE_COMPLAINT_REASON_BY_NUMBER[v]) return EMPLOYEE_COMPLAINT_REASON_BY_NUMBER[v];
+  const lower = v.toLowerCase();
+  if (lower === 'behavior' || lower === 'behaviour') return 'InappropriateManner';
+  return EMPLOYEE_COMPLAINT_REASONS.find(r => r.toLowerCase() === lower) ?? v;
+}
+
+export const EMPLOYEE_COMPLAINT_STATUSES = ['New', 'UnderInvestigation', 'InProgress', 'Resolved', 'Closed', 'Rejected'] as const;
+
+export const EMPLOYEE_COMPLAINANT_TYPES = ['Client', 'MerchantHost'] as const;

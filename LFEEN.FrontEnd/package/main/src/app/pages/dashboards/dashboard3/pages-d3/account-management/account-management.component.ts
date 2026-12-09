@@ -3,9 +3,7 @@ import { CommonModule } from '@angular/common';
 import { ActivatedRoute, Router } from '@angular/router';
 import { MaterialModule } from 'src/app/material.module';
 import { TablerIconsModule } from 'angular-tabler-icons';
-import { StatsRowComponent } from '../team-management/components/stats-row/stats-row.component';
-import { AccountHeaderComponent } from './components/account-header/account-header.component';
-import { AccountTabsBarComponent, AccountTab, AccountsPageTab } from './components/account-tabs-bar/account-tabs-bar.component';
+import { AccountTab, AccountsPageTab } from './components/account-tabs-bar/account-tabs-bar.component';
 import { ProfileChangesComponent } from '../profile-changes/profile-changes.component';
 import { AccountProfileChangesService } from '../../services/account-profile-changes.service';
 import { PAGE_FLAGS } from 'src/app/config/page-flags';
@@ -14,12 +12,21 @@ import { DashboardLoadingComponent } from 'src/app/components/dashboard3/dashboa
 import { DashboardEmptyComponent } from 'src/app/components/dashboard3/dashboard-empty/dashboard-empty.component';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { AccountService } from '../../services/account.service';
-import { Account } from '../../interfaces/account.model';
+import { Account, AccountSanctionFilter } from '../../interfaces/account.model';
+import { SanctionBadgesComponent } from 'src/app/components/dashboard3/sanctions/sanction-badges/sanction-badges.component';
+import { SanctionSelectComponent } from 'src/app/components/dashboard3/sanctions/sanction-select/sanction-select.component';
 import { StatItem } from '../../interfaces/stats.model';
 import { getVisiblePages } from 'src/app/utils/pagination.util';
 
 export type { Account } from '../../interfaces/account.model';
 import { AppPluralPipe } from 'src/app/pipes/app-plural.pipe';
+import { CountUpDirective } from '../../directives/count-up.directive';
+import { LoginService } from '../../services/login/login.service';
+import {
+  accountIdLabel, accountIdValue, accountInitials, accountPropertiesValue, accountReviewLink,
+  accountStatusLabel, accountTone, accountTypeLabel, accountWalletLink,
+} from './account-display.util';
+import { ADMIN_SEARCH_MAX_LENGTH, clampSearch } from '../../utils/search-text.util';
 
 @Component({
   selector: 'app-account-management',
@@ -28,15 +35,15 @@ import { AppPluralPipe } from 'src/app/pipes/app-plural.pipe';
     CommonModule,
     MaterialModule,
     TablerIconsModule,
-    StatsRowComponent,
-    AccountHeaderComponent,
-    AccountTabsBarComponent,
     AccountCardComponent,
     DashboardLoadingComponent,
     DashboardEmptyComponent,
     TranslateModule,
     ProfileChangesComponent,
-    AppPluralPipe
+    AppPluralPipe,
+    CountUpDirective,
+    SanctionBadgesComponent,
+    SanctionSelectComponent
   ],
   templateUrl: './account-management.component.html',
   styleUrl: './account-management.component.scss'
@@ -48,6 +55,7 @@ export class AccountManagementComponent implements OnInit {
   private profileChangesService = inject(AccountProfileChangesService);
   private route = inject(ActivatedRoute);
   private router = inject(Router);
+  private login = inject(LoginService);
 
   // The profile-changes tab lives in the URL (?tab=profile-changes) so the review
   // screen's back button and breadcrumb return to it.
@@ -58,6 +66,8 @@ export class AccountManagementComponent implements OnInit {
   // The service keeps the search across navigation (like the tab and page) — start from it
   // so the box matches the list after coming back (BUG-2655).
   searchQuery = this.accountService.searchQuery();
+  /** The API rejects a longer search with a 400 (BUG-3634). */
+  readonly searchMax = ADMIN_SEARCH_MAX_LENGTH;
 
   accounts: Account[] = [];
   totalPages  = 1;
@@ -72,25 +82,38 @@ export class AccountManagementComponent implements OnInit {
   newestFirst = true;
 
   stats: StatItem[] = [
-    { label: 'd3.accountManagement.stats.total',       value: '—', icon: 'database',    color: 'primary', valueColor: '#000'    },
-    { label: 'd3.accountManagement.stats.active',      value: '—', icon: 'circle-check', color: 'success', valueColor: '#16a34a' },
-    { label: 'd3.accountManagement.stats.underReview', value: '—', icon: 'clock',        color: 'warning', valueColor: '#d97706' },
-    { label: 'd3.accountManagement.stats.rejected',    value: '—', icon: 'circle-x',     color: 'danger',  valueColor: '#ef4444' },
+    { label: 'd3.accountManagement.stats.total',       value: '—', icon: 'database',    color: 'primary', valueColor: 'var(--d3-ink-950)'    },
+    { label: 'd3.accountManagement.stats.active',      value: '—', icon: 'circle-check', color: 'success', valueColor: 'var(--d3-green-600)' },
+    { label: 'd3.accountManagement.stats.underReview', value: '—', icon: 'clock',        color: 'warning', valueColor: 'var(--d3-amber-600)' },
+    { label: 'd3.accountManagement.stats.rejected',    value: '—', icon: 'circle-x',     color: 'danger',  valueColor: 'var(--d3-red-500)' },
   ];
 
   constructor() {
     effect(() => {
       this.accounts    = this.accountService.accounts();
-      this.totalPages  = this.accountService.totalPages();
       this.currentPage = this.accountService.currentPage();
-      this.totalCount  = this.accountService.totalCount();
       this.isLoading   = this.accountService.isLoading();
+      // resource() drops its value while a new page loads; keep the last totals so the
+      // pager stays mounted and the focused page button keeps focus (BUG-3046).
+      if (!this.isLoading) {
+        this.totalPages = this.accountService.totalPages();
+        this.totalCount = this.accountService.totalCount();
+      }
       this.loadError   = this.accountService.loadFailed();
       this.loadForbidden = this.accountService.loadForbidden();
       this.newestFirst = this.accountService.newestFirst();
+      // The service may reset an invalid filter on its own (ACCOUNT_FILTER_SANCTION_INVALID).
+      this.sanctionFilter = this.accountService.sanctionFilter();
       this.pageNumbers = Array.from({ length: this.totalPages }, (_, i) => i + 1);
 
       const s = this.accountService.accountStats();
+      this.summary = !this.loadError && s ? {
+        total: s.total,
+        active: s.activeOrPublished,
+        underReview: s.underReview,
+        rejected: s.rejected,
+        others: Math.max(0, s.total - s.activeOrPublished - s.underReview - s.rejected),
+      } : null;
       if (this.loadError) {
         // "—" rather than stale or zero figures when the request failed.
         this.stats.forEach(stat => stat.value = '—');
@@ -161,8 +184,31 @@ export class AccountManagementComponent implements OnInit {
   }
 
   onSearchChange(query: string): void {
+    query = clampSearch(query);
     this.searchQuery = query;
     this.accountService.setSearch(query);
+  }
+
+  // ── TAS-2552: platform action filter ──────────────────────────────────
+
+  sanctionFilter: AccountSanctionFilter = this.accountService.sanctionFilter();
+
+  readonly sanctionFilters: { value: AccountSanctionFilter; label: string }[] = [
+    { value: '',           label: 'd3.sanctions.filter.all' },
+    { value: 'active',     label: 'd3.sanctions.filter.active' },
+    { value: 'suspension', label: 'd3.sanctions.filter.suspension' },
+    { value: 'ban',        label: 'd3.sanctions.filter.ban' },
+    { value: 'none',       label: 'd3.sanctions.filter.none' },
+  ];
+
+  onSanctionFilterChange(value: AccountSanctionFilter): void {
+    this.sanctionFilter = value;
+    this.accountService.setSanctionFilter(value);
+  }
+
+  clearFilters(): void {
+    this.onSearchChange('');
+    if (this.sanctionFilter) this.onSanctionFilterChange('');
   }
 
   onSortChange(value: boolean): void {
@@ -177,6 +223,73 @@ export class AccountManagementComponent implements OnInit {
   get currentDir(): 'rtl' | 'ltr' {
     return this.translate.currentLang === 'en' ? 'ltr' : 'rtl';
   }
+
+  // ── Redesign ─────────────────────────────────────────────────────────────
+
+  /** Summary numbers from the stats endpoint; null while loading or after a failed load. */
+  summary: { total: number; active: number; underReview: number; rejected: number; others: number } | null = null;
+
+  /** Cards first (default) or a dense table. */
+  viewMode: 'cards' | 'table' = 'cards';
+
+  /** Status tabs; each shows its count when the stats know it. */
+  readonly pageTabs: { key: AccountsPageTab; label: string }[] = [
+    { key: 'all',          label: 'd3.accountManagement.tabs.all' },
+    { key: 'active',       label: 'd3.accountManagement.tabs.active' },
+    { key: 'under_review', label: 'd3.accountManagement.tabs.underReview' },
+    { key: 'rejected',     label: 'd3.accountManagement.tabs.rejected' },
+    ...(PAGE_FLAGS['profile-changes']
+      ? [{ key: 'profile_changes' as const, label: 'd3.accountManagement.tabs.profileChanges' }]
+      : []),
+  ];
+
+  tabCount(key: AccountsPageTab): number | null {
+    if (key === 'profile_changes') return this.profileChangesCount;
+    if (!this.summary) return null;
+    return { all: this.summary.total, active: this.summary.active, under_review: this.summary.underReview, rejected: this.summary.rejected }[key];
+  }
+
+  /** Status bar: every status in the legend (even at 0), only non-empty ones in the bar. */
+  get summaryParts(): { key: string; label: string; count: number; color: string }[] {
+    const s = this.summary;
+    if (!s) return [];
+    return [
+      { key: 'active',      label: 'd3.accountManagement.tabs.active',      count: s.active,      color: 'var(--d3-green-600)' },
+      { key: 'underReview', label: 'd3.accountManagement.tabs.underReview', count: s.underReview, color: 'var(--d3-amber-600)' },
+      { key: 'rejected',    label: 'd3.accountManagement.tabs.rejected',    count: s.rejected,    color: 'var(--d3-red-500)' },
+      { key: 'others',      label: 'd3.accountManagement.statsOthers',      count: s.others,      color: 'var(--d3-ink-400)' },
+    ];
+  }
+
+  share(count: number): number {
+    return this.summary?.total ? Math.round((count / this.summary.total) * 100) : 0;
+  }
+
+  toggleSort(): void {
+    this.onSortChange(!this.newestFirst);
+  }
+
+  get canViewWallet(): boolean {
+    return this.login.permissions().some(p => p.toLowerCase() === 'wallet.view');
+  }
+
+  goToReview(account: Account, event?: Event): void {
+    event?.stopPropagation();
+    this.router.navigate(accountReviewLink(account, this.router.url));
+  }
+
+  goToWallet(account: Account, event?: Event): void {
+    event?.stopPropagation();
+    this.router.navigate(accountWalletLink(account, this.router.url));
+  }
+
+  statusLabel(a: Account): string { return accountStatusLabel(a, this.translate); }
+  tone(a: Account): string { return accountTone(a); }
+  idLabel(a: Account): string { return accountIdLabel(a, this.translate); }
+  idValue(a: Account): string { return accountIdValue(a); }
+  typeLabel(a: Account): string { return accountTypeLabel(a, this.translate); }
+  propertiesValue(a: Account): string { return accountPropertiesValue(a, this.translate); }
+  initials(a: Account): string { return accountInitials(a); }
 
   get visiblePages(): (number | '...')[] {
     return getVisiblePages(this.currentPage, this.totalPages);

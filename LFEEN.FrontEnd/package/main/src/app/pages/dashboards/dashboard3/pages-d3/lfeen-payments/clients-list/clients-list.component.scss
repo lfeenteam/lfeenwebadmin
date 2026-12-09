@@ -1,0 +1,197 @@
+@use '../lfeen-payments-shared' as *;
+
+// Connected systems list (TAS-3055): status chips with counts, search, then one table.
+
+.sl-add { height: 44px; border-radius: 13px; font-size: 14px; background: $ink !important; border-color: $ink !important; }
+
+.sl-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.sl-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+
+.sl-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 40px;
+  padding: 0 14px;
+  border: 1px solid $line;
+  border-radius: 999px;
+  background: var(--d3-ink-0);
+  color: $ink;
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 800;
+  cursor: pointer;
+  &:hover:not(.is-on) { border-color: var(--d3-slate-400); }
+  &:focus-visible { outline: 2px solid $ink; outline-offset: 2px; }
+  &.is-on { border-color: $ink; background: $ink; color: var(--d3-ink-0); }
+}
+
+.sl-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--d3-slate-400); }
+.sl-chip[data-f='active'] .sl-dot { background: var(--d3-emerald-600, #059669); }
+.sl-chip[data-f='notConnected'] .sl-dot { background: var(--d3-amber-600, #d97706); }
+.sl-chip[data-f='suspended'] .sl-dot { background: var(--d3-red-600); }
+
+.sl-chip-n {
+  min-width: 22px;
+  height: 22px;
+  padding: 0 7px;
+  border-radius: 999px;
+  background: var(--d3-slate-100);
+  color: var(--d3-slate-700);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  box-sizing: border-box;
+  &.is-hot { background: var(--d3-amber-100); color: var(--d3-amber-800); }
+}
+
+.sl-chip.is-on .sl-chip-n { background: rgba(255, 255, 255, 0.18); color: inherit; }
+
+.sl-search {
+  flex: 1 1 260px;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 42px;
+  padding: 0 14px;
+  border: 1px solid $line;
+  border-radius: 13px;
+  background: var(--d3-slate-50);
+  color: $sub;
+  input { flex: 1; min-width: 0; border: 0; outline: none; background: transparent; font: inherit; font-size: 14px; color: $ink; }
+  &:focus-within { border-color: var(--d3-slate-400); background: var(--d3-ink-0); }
+}
+
+.sl-card { overflow: visible; border-radius: 22px; }
+
+.sl-table {
+  min-width: 1060px;
+  td { white-space: nowrap; padding-block: 15px; }
+  tbody tr.is-quiet { background: var(--d3-amber-50); }
+  tbody tr.is-quiet td:first-child { box-shadow: inset -3px 0 0 var(--d3-amber-500, #f59e0b); }
+}
+
+[dir='ltr'] .sl-table tbody tr.is-quiet td:first-child { box-shadow: inset 3px 0 0 var(--d3-amber-500, #f59e0b); }
+
+.sl-who { display: flex; align-items: center; gap: 12px; }
+
+.sl-avatar {
+  width: 42px;
+  height: 42px;
+  border-radius: 13px;
+  background: var(--d3-slate-100);
+  color: var(--d3-slate-700);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 17px;
+  font-weight: 900;
+  flex: none;
+  &.is-quiet { background: var(--d3-amber-100); color: var(--d3-amber-800); }
+}
+
+.sl-who-text { display: flex; flex-direction: column; line-height: 1.55; min-width: 0; b { font-weight: 800; } }
+.sl-id { display: inline-flex; align-items: center; gap: 6px; .lp-mono { font-size: 12px; color: $sub; } }
+.sl-id-full { user-select: all; cursor: text; word-break: break-all; }
+
+.sl-copy {
+  width: 24px;
+  height: 24px;
+  border: 1px solid $line;
+  border-radius: 7px;
+  background: var(--d3-ink-0);
+  color: $sub;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  &:hover { color: $ink; border-color: var(--d3-slate-400); }
+}
+
+.sl-sub { display: block; font-size: 12px; font-weight: 600; color: $sub; margin-top: 2px; &.is-warn { color: var(--d3-amber-700, #b45309); font-weight: 700; } }
+.sl-num { font-size: 15px; font-weight: 900; }
+.sl-key { font-size: 12.5px; font-weight: 600; }
+
+.sl-act { display: inline-flex; align-items: center; gap: 6px; font-weight: 800; }
+.sl-live {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--d3-slate-400);
+  &.is-on { background: var(--d3-emerald-500, #10b981); box-shadow: 0 0 0 3px var(--d3-emerald-100, #d1fae5); }
+}
+
+.sl-bar {
+  display: flex;
+  gap: 2px;
+  width: 72px;
+  > span { flex: 1; height: 5px; border-radius: 2px; background: var(--d3-slate-200); }
+  > span.is-on { background: var(--d3-emerald-500, #10b981); }
+}
+
+.sl-col-menu { width: 52px; }
+
+.sl-menu-wrap { position: relative; display: inline-flex; }
+
+.sl-more {
+  width: 34px;
+  height: 34px;
+  border: 1px solid $line;
+  border-radius: 10px;
+  background: var(--d3-ink-0);
+  color: $sub;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  &:hover { color: $ink; border-color: var(--d3-slate-400); }
+  &:focus-visible { outline: 2px solid $ink; outline-offset: 2px; }
+}
+
+.sl-menu-wrap.is-open .sl-more { border-color: $ink; color: $ink; }
+
+// Fixed (placed from the button in TS) so the table's scroll box can't clip it.
+.sl-menu {
+  position: fixed;
+  z-index: 300;
+  width: 210px;
+  padding: 6px;
+  border: 1px solid $line;
+  border-radius: 14px;
+  background: var(--d3-ink-0);
+  box-shadow: 0 16px 40px rgba(17, 17, 16, 0.14);
+  animation: lp-pop 0.16s $ease both;
+
+  button {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 9px 10px;
+    border: 0;
+    border-radius: 10px;
+    background: transparent;
+    color: $ink;
+    font: inherit;
+    font-size: 13.5px;
+    font-weight: 700;
+    text-align: start;
+    cursor: pointer;
+    &:hover, &:focus-visible { background: var(--d3-slate-100); outline: none; }
+    &.is-danger { color: var(--d3-red-700); }
+  }
+}
+
+.sl-menu-sep { display: block; height: 1px; margin: 4px 6px; background: var(--d3-slate-100); }
+
+.sl-hot { color: var(--d3-amber-800); font-weight: 800; }
+.sl-tz { display: inline-flex; align-items: center; gap: 6px; }
+.sl-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+@media (max-width: 760px) {
+  .sl-table { min-width: 0; }
+  .sl-table td { white-space: normal; }
+  .sl-add { width: 100%; }
+}

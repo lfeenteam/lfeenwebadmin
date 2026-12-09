@@ -2,7 +2,7 @@
   <div class="rf-header">
     <div class="rf-heading">
       <span class="rf-icon"><i-tabler name="check"></i-tabler></span>
-      <h2 class="rf-title">{{ 'd3.cancellationRefunds.resolveDialog.title' | translate }}</h2>
+      <h2 id="cancellation-resolve-title" class="rf-title">{{ 'd3.cancellationRefunds.resolveDialog.title' | translate }}</h2>
     </div>
     <button type="button" class="rf-close" [disabled]="submitting" (click)="close()"
       [attr.aria-label]="'d3.esim.detail.close' | translate">

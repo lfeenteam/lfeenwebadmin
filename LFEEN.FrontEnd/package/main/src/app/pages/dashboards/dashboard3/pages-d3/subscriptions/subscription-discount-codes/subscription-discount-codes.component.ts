@@ -1,11 +1,12 @@
-import { Component, DestroyRef, OnInit, inject } from '@angular/core';
+import { Component, DestroyRef, ElementRef, HostListener, NgZone, OnInit, QueryList, ViewChildren, afterNextRender, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
 import { MatDialog } from '@angular/material/dialog';
 import { TablerIconsModule } from 'angular-tabler-icons';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { ToastrService } from 'ngx-toastr';
-import { catchError, forkJoin, of } from 'rxjs';
+import { catchError, filter, forkJoin, map, of } from 'rxjs';
+import { ActivatedRoute, Router } from '@angular/router';
 import { MaterialModule } from 'src/app/material.module';
 import { DashboardEmptyComponent } from 'src/app/components/dashboard3/dashboard-empty/dashboard-empty.component';
 import { DashboardLoadingComponent } from 'src/app/components/dashboard3/dashboard-loading/dashboard-loading.component';
@@ -19,7 +20,7 @@ import { isStaleSubscriptionError, resolveSubscriptionError } from '../interface
 import { discountCodeState, isPercentageDiscount } from './discount-code.util';
 import { CreateDiscountCodeDialogComponent, CreateDiscountCodeDialogData } from './create-discount-code-dialog/create-discount-code-dialog.component';
 import { appLocale } from 'src/app/utils/locale-format.util';
-import { AppPluralPipe } from 'src/app/pipes/app-plural.pipe';
+import { CopyService } from '../../../services/copy.service';
 
 interface DiscountCodeRow {
   code: SubscriptionDiscountCode;
@@ -33,17 +34,20 @@ interface DiscountCodeRow {
 @Component({
   selector: 'app-subscription-discount-codes',
   standalone: true,
-  imports: [CommonModule, MaterialModule, TablerIconsModule, TranslateModule, DashboardEmptyComponent, DashboardLoadingComponent, AppPluralPipe],
+  imports: [CommonModule, MaterialModule, TablerIconsModule, TranslateModule, DashboardEmptyComponent, DashboardLoadingComponent],
   templateUrl: './subscription-discount-codes.component.html',
-  styleUrl: './subscription-discount-codes.component.scss'
+  styleUrls: ['./subscription-discount-codes.component.scss', './subscription-discount-codes-layout.scss']
 })
 export class SubscriptionDiscountCodesComponent implements OnInit {
+  private readonly copier = inject(CopyService);
   private readonly destroyRef = inject(DestroyRef);
   private translate = inject(TranslateService);
   private toastr = inject(ToastrService);
   private dialog = inject(MatDialog);
   private service = inject(SubscriptionsService);
   private login = inject(LoginService);
+  private route = inject(ActivatedRoute);
+  private router = inject(Router);
 
   loading = true;
   loadError = false;
@@ -55,8 +59,40 @@ export class SubscriptionDiscountCodesComponent implements OnInit {
   /** null when the list couldn't be loaded — the create dialog then leaves the fixed-amount cap to the server. */
   private periodOptions: SubscriptionPeriodOption[] | null = null;
 
+  /** The code opened from the header search (TAS-2999) — its row is highlighted. */
+  focusedId: number | null = null;
+  /** ?id= read before the list arrived; applied once it loads. */
+  private pendingFocusId: string | null = null;
+
   ngOnInit(): void {
     this.load();
+
+    // ?id=<codeId> narrows the list to that code and highlights it; dropped once read.
+    this.route.queryParamMap
+      .pipe(
+        map(p => p.get('id')?.trim() || ''),
+        filter(id => !!id),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe(id => {
+        this.pendingFocusId = id;
+        this.router.navigate([], { relativeTo: this.route, queryParams: { id: null }, queryParamsHandling: 'merge', replaceUrl: true });
+        if (!this.loading) this.applyFocus();
+      });
+  }
+
+  private applyFocus(): void {
+    const id = this.pendingFocusId;
+    if (!id) return;
+    this.pendingFocusId = null;
+    const row = this.rows.find(r => String(r.code.id) === id);
+    if (!row) {
+      this.toastr.error(this.translate.instant('d3.globalSearch.itemNotFound'));
+      return;
+    }
+    this.search = row.code.code;
+    this.focusedId = row.code.id;
+    this.setStateFilter('all');
   }
 
   get currentLang(): string {
@@ -117,6 +153,7 @@ export class SubscriptionDiscountCodesComponent implements OnInit {
         this.periodOptions = periodOptions;
         this.rows = codes.map(c => this.toRow(c));
         this.loading = false;
+        this.applyFocus();
       },
       error: err => {
         this.rows = [];
@@ -128,9 +165,78 @@ export class SubscriptionDiscountCodesComponent implements OnInit {
   }
 
   copyCode(row: DiscountCodeRow): void {
-    navigator.clipboard?.writeText(row.code.code).then(() => {
-      this.toastr.success(this.translate.instant('d3.discountCodes.copied'));
-    });
+    if (!this.copier.copy(row.code.code, { successKey: 'd3.discountCodes.copied' })) return;
+    // The copy icon turns into a check for a moment.
+    this.copiedId = row.code.id;
+    clearTimeout(this.copiedTimer);
+    this.copiedTimer = setTimeout(() => (this.copiedId = null), 1400);
+  }
+
+  // ── Layout helpers (display only) ──
+
+  copiedId: number | null = null;
+  private copiedTimer?: ReturnType<typeof setTimeout>;
+
+  readonly stateOrder: DiscountCodeState[] = ['active', 'scheduled', 'exhausted', 'expired', 'disabled'];
+  stateFilter: DiscountCodeState | 'all' = 'all';
+  search = '';
+
+  get visibleRows(): DiscountCodeRow[] {
+    const q = this.search.trim().toLowerCase();
+    return this.rows.filter(r => (this.stateFilter === 'all' || r.state === this.stateFilter) && (!q || r.code.code.toLowerCase().includes(q)));
+  }
+
+  stateCount(state: DiscountCodeState | 'all'): number {
+    return state === 'all' ? this.rows.length : this.rows.filter(r => r.state === state).length;
+  }
+
+  get totalRedemptions(): number {
+    return this.rows.reduce((n, r) => n + (r.code.redemptionCount ?? 0), 0);
+  }
+
+  setStateFilter(state: DiscountCodeState | 'all'): void {
+    this.stateFilter = state;
+    this.thumbReady = true;
+    setTimeout(() => this.moveThumb());
+  }
+
+  /** Expired / disabled rows are dimmed. */
+  isDim(row: DiscountCodeRow): boolean {
+    return row.state === 'expired' || row.state === 'disabled';
+  }
+
+  /** Circumference of the usage ring (r = 15). */
+  readonly ringLength = 2 * Math.PI * 15;
+
+  // Sliding state thumb (same pattern as the other redesigned pages)
+  private readonly zone = inject(NgZone);
+  @ViewChildren('tabBtn') private tabBtns?: QueryList<ElementRef<HTMLButtonElement>>;
+  thumb: { width: number; height: number; x: number; y: number } | null = null;
+  thumbReady = false;
+  private tabsObserver?: ResizeObserver;
+
+  private readonly thumbInit = afterNextRender(() => {
+    this.tabBtns?.changes.subscribe(() => { this.observeTabs(); this.moveThumb(); });
+    this.observeTabs();
+    this.moveThumb();
+    this.destroyRef.onDestroy(() => { this.tabsObserver?.disconnect(); clearTimeout(this.copiedTimer); });
+  });
+
+  private observeTabs(): void {
+    this.tabsObserver?.disconnect();
+    if (typeof ResizeObserver === 'undefined') return;
+    this.tabsObserver = new ResizeObserver(() => this.zone.run(() => this.moveThumb()));
+    this.tabBtns?.forEach(b => this.tabsObserver!.observe(b.nativeElement));
+    // The bar too: a tab can move (another one grew) without its own size changing.
+    const bar = this.tabBtns?.first?.nativeElement.parentElement;
+    if (bar) this.tabsObserver.observe(bar);
+  }
+
+  @HostListener('window:resize')
+  moveThumb(): void {
+    const btn = this.tabBtns?.find(b => b.nativeElement.dataset['tab'] === this.stateFilter)?.nativeElement;
+    if (!btn) return;
+    this.thumb = { width: btn.offsetWidth, height: btn.offsetHeight, x: btn.offsetLeft, y: btn.offsetTop };
   }
 
   openCreate(): void {
@@ -139,6 +245,7 @@ export class SubscriptionDiscountCodesComponent implements OnInit {
       width: '520px',
       maxWidth: '94vw',
       panelClass: 'create-discount-code-panel',
+      ariaLabelledBy: 'dc-create-title',
       data: { services: this.catalog, periodOptions: this.periodOptions } as CreateDiscountCodeDialogData,
     });
     ref.afterClosed().subscribe((created?: SubscriptionDiscountCode) => {

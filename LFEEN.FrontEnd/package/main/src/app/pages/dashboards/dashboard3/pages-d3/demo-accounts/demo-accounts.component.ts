@@ -39,7 +39,7 @@ const EMPTY = '—';
   standalone: true,
   imports: [CommonModule, MaterialModule, TablerIconsModule, TranslateModule, DashboardEmptyComponent, DashboardLoadingComponent, DemoTabsComponent, AppPluralPipe],
   templateUrl: './demo-accounts.component.html',
-  styleUrl: './demo-accounts.component.scss'
+  styleUrls: ['./demo-accounts.component.scss', './demo-accounts-layout.scss']
 })
 export class DemoAccountsComponent implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
@@ -242,6 +242,36 @@ export class DemoAccountsComponent implements OnInit {
   daysLeft(item: DemoAccount): string | null {
     if (item.status === 'Expired' || item.status === 'Disabled') return null;
     return translatePlural(this.translate, 'd3.demoAccounts.days', Math.max(0, item.daysLeft ?? 0));
+  }
+
+  /** Circumference of the "days left" ring (r = 16). */
+  readonly ringLength = 2 * Math.PI * 16;
+
+  /** Up to two initials for the avatar; digits ("حساب تجريبي 2") are skipped. */
+  initials(name: string | null | undefined): string {
+    const words = (name ?? '').replace(/[0-9٠-٩]/g, '').trim().split(/\s+/).filter(Boolean);
+    return words.slice(0, 2).map(w => w.charAt(0)).join('').toUpperCase() || '?';
+  }
+
+  /** Share of the trial still left (0–1), from its creation to its end date. */
+  leftFraction(item: DemoAccount): number {
+    const start = Date.parse(item.createdAt);
+    const end = Date.parse(item.expiresAt);
+    const left = Math.max(0, item.daysLeft ?? 0);
+    if (!isFinite(start) || !isFinite(end) || end <= start) return left > 0 ? 1 : 0;
+    const total = Math.max(1, Math.round((end - start) / 86_400_000));
+    return Math.min(1, left / total);
+  }
+
+  /** Three days or fewer: the remaining time is shown in amber. */
+  isSoon(item: DemoAccount): boolean {
+    return (item.daysLeft ?? 0) <= 3;
+  }
+
+  /** The server sends "Admin · source" (e.g. «Super Admin · demo link») — the source goes in its own chip. */
+  creatorParts(value: string | null): { name: string; source: string | null } {
+    const [name, ...rest] = (value ?? '').split(' · ');
+    return { name: name.trim(), source: rest.join(' · ').trim() || null };
   }
 
   fmt(value: number): string {

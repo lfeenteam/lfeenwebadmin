@@ -9,7 +9,7 @@
     line-height: 16px;
     letter-spacing: 0px;
     text-align: start;
-    color: #6B6B67;
+    color: var(--d3-ink-600);
   }
 
   .stat-label {
@@ -19,7 +19,7 @@
     letter-spacing: 0px;
     text-align: center;
     text-transform: uppercase;
-    color: #9E9E9A;
+    color: var(--d3-ink-500);
   }
 
   .stat-value {
@@ -29,17 +29,18 @@
     line-height: 20px;
     letter-spacing: 0px;
     text-align: center;
-    color: #111110;
+    color: var(--d3-ink-900);
     overflow-wrap: anywhere;
   }
 
   .header-card {
     border-radius: 20px;
-    background-color: #FCFCFB;
-    border: 1px solid #E8E8E4;
+    background-color: var(--d3-ink-25);
+    border: 1px solid var(--d3-ink-200);
 
     .header-content {
       display: flex;
+      flex-wrap: wrap; // stats card drops below the name when space is tight
       align-items: center;
       justify-content: space-between;
       gap: 24px;
@@ -50,7 +51,7 @@
       align-items: center;
       gap: 16px;
       min-width: 0;
-      flex: 1 1 auto;
+      flex: 1 1 260px; // never squeeze the name below a readable width
     }
 
     .department-details {
@@ -58,16 +59,20 @@
       text-align: start;
 
       h2 {
-        overflow-wrap: anywhere;
+        overflow-wrap: break-word; // wrap at word boundaries, not mid-word
         font-size: 17px !important;
+      }
+
+      .permissions-description {
+        overflow-wrap: break-word;
       }
     }
 
     .dept-icon-wrapper {
       width: 56px;
       height: 56px;
-      background-color: #FFFFFF;
-      border: 1px solid #E8E8E4 !important;
+      background-color: var(--d3-ink-0);
+      border: 1px solid var(--d3-ink-200) !important;
       border-radius: 16px !important;
       flex: 0 0 56px;
     }
@@ -76,14 +81,15 @@
       display: grid;
       grid-template-columns: repeat(2, minmax(110px, auto));
       gap: 12px;
-      flex: 0 0 auto;
+      flex: 0 1 auto;
+      max-width: 100%;
     }
 
     .stat-item {
       min-width: 110px;
       min-height: 58px;
-      background-color: #FFFFFF;
-      border: 1px solid #E8E8E4 !important;
+      background-color: var(--d3-ink-0);
+      border: 1px solid var(--d3-ink-200) !important;
       border-radius: 12px;
       padding: 10px 16px;
       display: flex;
@@ -175,7 +181,12 @@
         padding: 0 12px 12px;
 
         tr { display: block; }
-        td { padding: 0 !important; }
+        // block cell takes the card width instead of sizing to the button text
+        td {
+          display: block;
+          width: 100%;
+          padding: 0 !important;
+        }
       }
 
       // each row → 2-col grid card
@@ -183,9 +194,9 @@
         display: grid;
         grid-template-columns: 1fr auto;
         grid-template-rows: auto auto;
-        border: 1px solid #E8E8E4 !important;
+        border: 1px solid var(--d3-ink-200) !important;
         border-radius: 16px;
-        background: #fff;
+        background: var(--d3-ink-0);
         // no overflow:hidden — prevents text clipping
       }
 
@@ -202,7 +213,7 @@
         grid-column: 1 / -1;
         grid-row: 2;
         padding: 8px 12px 14px !important;
-        border-top: 1px solid #F1F5F9;
+        border-top: 1px solid var(--d3-slate-100);
 
         .perm-desc {
           display: block;
@@ -254,7 +265,7 @@
   }
 
   .table-card {
-    border: 1px solid #E8E8E4 !important;
+    border: 1px solid var(--d3-ink-200) !important;
     border-radius: 24px !important;
     overflow: hidden;
   }
@@ -262,13 +273,30 @@
   .permissions-table {
     width: 100%;
     border-collapse: collapse;
+    // Fixed layout keeps the table inside its card: the description column
+    // takes the remaining width and wraps, so the actions column stays visible.
+    table-layout: fixed;
+
+    thead th:first-child { width: 35%; }
+
+    // Override the global `.table-responsive td { white-space: nowrap }`
+    tbody td {
+      white-space: normal;
+      overflow-wrap: break-word;
+    }
+
+    .perm-desc {
+      display: block;
+      white-space: normal;
+      overflow-wrap: break-word;
+    }
 
     // role name in table rows
-    tbody td .f-s-14 { font-size: 13px !important; }
+    tbody td .f-s-14 { font-size: 13px !important; min-width: 0; }
 
     thead {
-      background-color: #FCFCFB;
-      border-bottom: 1px solid #E8E8E4;
+      background-color: var(--d3-ink-25);
+      border-bottom: 1px solid var(--d3-ink-200);
 
       th {
         font-weight: 900;
@@ -278,7 +306,7 @@
         text-align: start;
         vertical-align: middle;
         text-transform: uppercase;
-        color: #9E9E9A;
+        color: var(--d3-ink-500);
         padding: 24px;
       }
     }
@@ -286,73 +314,86 @@
       text-align: start;
     }
     tr {
-      border-bottom: 1px solid #f1f5f9;
+      border-bottom: 1px solid var(--d3-slate-100);
       transition: all 0.3s ease;
       
       &.disabled-row {
         opacity: 0.5;
         .permission-icon-wrapper {
-          background: #f9f9f8;
+          background: var(--d3-stone-50);
         }
         .f-w-900, .perm-desc {
-          color: #9E9E9A !important;
+          color: var(--d3-ink-500) !important;
         }
       }
 
       &:last-child {
-        border-bottom: 1px solid #E8E8E4; 
+        border-bottom: 1px solid var(--d3-ink-200); 
       }
     }
   }
 
   .perm-crown-icon {
-    color: #B45309;
+    color: var(--d3-amber-700);
     flex-shrink: 0;
   }
 
   .managers-stat {
     align-items: flex-start !important;
     justify-content: flex-start !important;
+    min-width: 0;
+
+    // chip list fills the box so long names shrink instead of overflowing
+    > .d-flex {
+      width: 100%;
+      min-width: 0;
+    }
   }
 
   .manager-chip {
-    background: #F7F7F5;
-    border: 1px solid #E8E8E4;
+    background: var(--d3-ink-50);
+    border: 1px solid var(--d3-ink-200);
     border-radius: 20px;
-    padding: 4px 10px 4px 4px;
+    padding-block: 4px;
+    padding-inline: 4px 10px;
+    max-width: 100%;
+    min-width: 0;
 
     .manager-chip-avatar {
       width: 22px;
       height: 22px;
       border-radius: 50%;
-      background: #111110;
-      color: #fff;
+      background: var(--d3-ink-900);
+      color: var(--d3-ink-0);
       font-size: 10px;
       font-weight: 900;
       flex-shrink: 0;
     }
 
     .manager-chip-name {
-      color: #111110;
+      color: var(--d3-ink-900);
       font-size: 12px;
       white-space: nowrap;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
   }
 
   .alert-box {
-    background: #b4530909;
-    border: 1px solid #E8E8E4;
+    background: color-mix(in srgb, var(--d3-amber-700) 3.5%, transparent);
+    border: 1px solid var(--d3-ink-200);
     box-shadow: 0px 1px 2px -1px #0000001A, 0px 1px 3px 0px #0000001A;
     
     .text-warning {
-        color: #B45309 !important;
+        color: var(--d3-amber-700) !important;
         width: 28px;
         height: 28px;
         flex-shrink: 0;
         ::ng-deep svg {
             width: 28px !important;
             height: 28px !important;
-            stroke: #B45309 !important;
+            stroke: var(--d3-amber-700) !important;
         }
     }
     
@@ -361,7 +402,7 @@
         font-weight: 900;
         font-size: 12px;
         line-height: 16px;
-        color: #B45309;
+        color: var(--d3-amber-700);
         margin-bottom: 4px;
     }
     
@@ -370,14 +411,14 @@
         font-weight: 700;
         font-size: 11px;
         line-height: 17.88px;
-        color: #B45309CC;
+        color: color-mix(in srgb, var(--d3-amber-700) 80%, transparent);
         margin: 0;
     }
   }
 
   .save-btn {
-    background-color: #111110;
-    color: #fff;
+    background-color: var(--d3-ink-900);
+    color: var(--d3-ink-0);
     border-radius: 12px;
     height: auto;
     font-weight: 700;
@@ -396,8 +437,8 @@
     height: auto;
     font-weight: 700;
     padding: 12px 32px;
-    background-color: #F7F7F5;
-    color: #111110;
+    background-color: var(--d3-ink-50);
+    color: var(--d3-ink-900);
     font-size: 14px;
     line-height: 20px;
   }
@@ -406,7 +447,7 @@
     width: 36px;
     height: 36px;
     border-radius: 12px;
-    background: #F7F7F5;
+    background: var(--d3-ink-50);
     opacity: 1;
     display: flex;
     align-items: center;
@@ -429,7 +470,7 @@
     line-height: 16px;
     text-align: start;
     vertical-align: middle;
-    color: #6B6B67;
+    color: var(--d3-ink-600);
     display: inline-block;
   }
 
@@ -449,7 +490,7 @@
     width: 120px;
   }
  .action-dots-btn {
-    color: #9E9E9A;
+    color: var(--d3-ink-500);
     width: 36px !important;
     height: 36px !important;
     padding: 0 !important;
@@ -476,38 +517,43 @@
     }
 
     &:hover {
-      color: #111110;
-      background-color: #F7F7F5 !important;
+      color: var(--d3-ink-900);
+      background-color: var(--d3-ink-50) !important;
     }
   }
 tfoot {
-   background-color: #FCFCFB;
+   background-color: var(--d3-ink-25);
   .add-role-row {
     cursor: pointer;
     transition: background 0.2s;
 
     td {
       padding: 12px 24px;
+      white-space: normal; // override global `.table-responsive td { nowrap }`
     }
 
     .add-role-btn {
       background: none;
-      border: 1px dashed #E8E8E4; 
+      border: 1px dashed var(--d3-ink-200); 
       border-radius: 12px;
       cursor: pointer;
       font-family: 'Cairo', sans-serif !important;
       font-weight: 700;
       font-size: 14px;
-      color: #6B6B67;
+      color: var(--d3-ink-600);
       transition: all 0.2s;
       padding: 10px 16px;
-      width: 100%;       
+      width: 100%;
+      max-width: 100%;
       justify-content: center;
+      white-space: normal;
+      text-align: center;
+      line-height: 1.4;
 
       &:hover {
-        border-color: #111110;
-        color: #111110;
-        background-color: #F7F7F5;
+        border-color: var(--d3-ink-900);
+        color: var(--d3-ink-900);
+        background-color: var(--d3-ink-50);
       }
 
       i-tabler {
@@ -525,7 +571,7 @@ tfoot {
   .role-row-menu {
     border-radius: 16px !important;
     box-shadow: 0 4px 24px rgba(0,0,0,0.10) !important;
-    border: 1px solid #E8E8E4 !important;
+    border: 1px solid var(--d3-ink-200) !important;
     min-width: 130px !important;
     padding: 6px !important;
     font-family: 'Cairo', sans-serif !important;
@@ -537,7 +583,7 @@ tfoot {
       border-radius: 10px;
       height: 40px;
       min-height: 40px;
-      color: #111110;
+      color: var(--d3-ink-900);
       display: flex;
       align-items: center;
       gap: 8px;
@@ -558,16 +604,16 @@ tfoot {
     gap: 8px !important;
   }
       &.delete-item {
-        color: #e53935;
+        color: var(--d3-red-500);
 
         .delete-icon {
-          color: #e53935;
-          ::ng-deep svg { stroke: #e53935; }
+          color: var(--d3-red-500);
+          ::ng-deep svg { stroke: var(--d3-red-500); }
         }
       }
 
       &:hover {
-        background-color: #F7F7F5;
+        background-color: var(--d3-ink-50);
       }
     }
   }
@@ -575,12 +621,12 @@ tfoot {
 
 ::ng-deep {
   .mat-mdc-slide-toggle.mat-primary {
-    --mdc-switch-selected-track-color: #111110;
-    --mdc-switch-selected-handle-color: #fff;
-    --mdc-switch-unselected-track-color: #EDEDEB;
-    --mdc-switch-unselected-handle-color: #fff;
-    --mdc-switch-selected-icon-color: #111110;
-    --mdc-switch-unselected-icon-color: #6B6B67;
+    --mdc-switch-selected-track-color: var(--d3-ink-900);
+    --mdc-switch-selected-handle-color: var(--d3-ink-0);
+    --mdc-switch-unselected-track-color: var(--d3-ink-150);
+    --mdc-switch-unselected-handle-color: var(--d3-ink-0);
+    --mdc-switch-selected-icon-color: var(--d3-ink-900);
+    --mdc-switch-unselected-icon-color: var(--d3-ink-600);
     
     .mdc-switch__icons {
         display: flex !important;
@@ -588,23 +634,23 @@ tfoot {
     }
 
     .mdc-switch__icon {
-        color: #6B6B67;
+        color: var(--d3-ink-600);
         width: 12px;
         height: 12px;
         display: block !important;
     }
 
     .mdc-switch--selected .mdc-switch__icon {
-        color: #111110;
+        color: var(--d3-ink-900);
     }
 
     .mdc-switch:enabled .mdc-switch__track::after {
-        background-color: #111110 !important;
+        background-color: var(--d3-ink-900) !important;
     }
 
     .mdc-switch:enabled:not(.mdc-switch--selected) .mdc-switch__track::before {
-        background-color: #EDEDEB !important;
-        border: 1px solid #E8E8E4;
+        background-color: var(--d3-ink-150) !important;
+        border: 1px solid var(--d3-ink-200);
     }
   }
 }

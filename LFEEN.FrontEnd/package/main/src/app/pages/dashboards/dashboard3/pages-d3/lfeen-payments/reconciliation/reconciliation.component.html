@@ -1,0 +1,214 @@
+<div class="lp" [dir]="dir">
+  <header class="lp-top">
+    <span class="lp-badge"><i-tabler name="scale" class="icon-22"></i-tabler></span>
+    <div class="lp-top-text">
+      <h2>{{ 'd3.lfeenPayments.recon.title' | translate }}</h2>
+      <p>{{ 'd3.lfeenPayments.recon.intro' | translate }}</p>
+    </div>
+    @if (canRun && loadError !== 'off') {
+      <div class="lp-top-actions">
+        <button type="button" class="lp-btn rc-black" [class.is-busy]="sweeping" [disabled]="sweeping" (click)="runSweep()">
+          <i-tabler [name]="sweeping ? 'loader-2' : 'refresh'" class="icon-16"></i-tabler>{{ 'd3.lfeenPayments.recon.sweep' | translate }}
+        </button>
+      </div>
+    }
+  </header>
+
+  <app-lp-nav active="reconciliation"></app-lp-nav>
+
+  @if (loadError === 'off') {
+    <section class="lp-card">
+      <app-dashboard-empty icon="plug-connected-x" titleKey="d3.lfeenPayments.moduleOff" descKey="d3.lfeenPayments.moduleOffDesc"
+        actionKey="d3.state.retry" actionIcon="refresh" (action)="load()"></app-dashboard-empty>
+    </section>
+  } @else {
+    @if (sweepResult) {
+      <section class="lp-banner is-ok rc-sweep" role="status">
+        <i-tabler name="circle-check" class="icon-16"></i-tabler>
+        <div>
+          <b>{{ 'd3.lfeenPayments.recon.sweepDone' | translate }}</b>
+          <ul class="rc-sweep-grid">
+            @for (k of sweepKeys; track k) {
+              <li><span>{{ 'd3.lfeenPayments.recon.sweepKey.' + k | translate }}</span><b>{{ num(sweepValue(k)) }}</b></li>
+            }
+          </ul>
+        </div>
+        <button type="button" class="lp-close" (click)="sweepResult = null" [attr.aria-label]="'d3.lfeenPayments.close' | translate"><i-tabler name="x" class="icon-16"></i-tabler></button>
+      </section>
+    }
+    @if (sweepError) {
+      <p class="lp-banner is-bad" role="alert"><i-tabler name="alert-circle" class="icon-16"></i-tabler>{{ sweepError }}</p>
+    }
+
+    <!-- ===== Grey header: the day + the health of the books ===== -->
+    <section class="rc-hero" [class.is-refreshing]="loading && data">
+      <div class="rc-day">
+        <button type="button" class="rc-arrow" (click)="shift(-1)" [disabled]="loading" [attr.aria-label]="'d3.lfeenPayments.recon.prevDay' | translate">
+          <i-tabler [name]="dir === 'rtl' ? 'chevron-right' : 'chevron-left'" class="icon-16"></i-tabler>
+        </button>
+        <!-- The project's own calendar in an overlay menu: never clipped by this card. -->
+        <button type="button" class="rc-date-btn" [matMenuTriggerFor]="dayMenu" #dayTrigger="matMenuTrigger"
+          [attr.aria-label]="('d3.lfeenPayments.recon.day' | translate) + ': ' + dayLabel">
+          <i-tabler name="calendar" class="icon-18"></i-tabler>
+          <span>{{ dayLabel }}</span>
+          <i-tabler name="chevron-down" class="icon-16 rc-muted"></i-tabler>
+        </button>
+        <mat-menu #dayMenu="matMenu" class="single-date-calendar-menu cardWithShadow" yPosition="below">
+          <ng-template matMenuContent>
+            <app-single-date-calendar (click)="$event.stopPropagation()" [value]="date" [maxDate]="today"
+              (dateSelected)="setDate($event); dayTrigger.closeMenu()"></app-single-date-calendar>
+          </ng-template>
+        </mat-menu>
+        <button type="button" class="rc-arrow" (click)="shift(1)" [disabled]="loading || isToday" [attr.aria-label]="'d3.lfeenPayments.recon.nextDay' | translate">
+          <i-tabler [name]="dir === 'rtl' ? 'chevron-left' : 'chevron-right'" class="icon-16"></i-tabler>
+        </button>
+        <div class="rc-quick" role="group" [attr.aria-label]="'d3.lfeenPayments.recon.day' | translate">
+          <button type="button" [class.is-on]="date === today" [attr.aria-pressed]="date === today" (click)="setDate(today)">{{ 'd3.lfeenPayments.recon.today' | translate }}</button>
+          <button type="button" [class.is-on]="date === yesterday" [attr.aria-pressed]="date === yesterday" (click)="setDate(yesterday)">{{ 'd3.lfeenPayments.recon.yesterday' | translate }}</button>
+        </div>
+        @if (data?.fromUtc && data?.toUtc) {
+          <span class="rc-window">{{ 'd3.lfeenPayments.recon.window' | translate: { from: time(data?.fromUtc), to: time(data?.toUtc) } }} · {{ 'd3.lfeenPayments.recon.riyadh' | translate }}</span>
+        }
+      </div>
+
+      @if (data) {
+        <div class="rc-health" [class.is-bad]="!data.healthy">
+          <span class="rc-health-ic"><i-tabler [name]="data.healthy ? 'shield-check' : 'alert-triangle'" class="icon-28"></i-tabler></span>
+          <div class="rc-health-text">
+            <h2>{{ (data.healthy ? 'd3.lfeenPayments.recon.healthy' : 'd3.lfeenPayments.recon.unhealthy') | translate }}</h2>
+            <p>{{ (data.healthy ? 'd3.lfeenPayments.recon.healthyDesc' : 'd3.lfeenPayments.recon.unhealthyDesc') | translate }}</p>
+          </div>
+          <ul class="rc-checks">
+            @for (c of checks; track c.key) {
+              <li [class.is-bad]="!c.ok">
+                <span><i-tabler [name]="c.ok ? 'check' : 'x'" class="icon-14"></i-tabler></span>
+                {{ 'd3.lfeenPayments.recon.check.' + c.key + (c.ok ? '.ok' : '.fail') | translate }}
+              </li>
+            }
+          </ul>
+        </div>
+      }
+    </section>
+
+    @if (loading && !data) {
+      <app-dashboard-loading [rows]="4"></app-dashboard-loading>
+    } @else if (!data) {
+      <section class="lp-card">
+        <app-dashboard-empty variant="error"
+          [titleKey]="loadError === 'forbidden' ? 'd3.state.forbidden' : loadError === 'date' ? 'd3.lfeenPayments.errors.dateInvalid' : 'd3.state.loadError'"
+          [descKey]="loadError === 'forbidden' ? 'd3.state.forbiddenDesc' : 'd3.state.loadErrorDesc'"
+          actionKey="d3.state.retry" actionIcon="refresh" (action)="load()"></app-dashboard-empty>
+      </section>
+    } @else {
+      <div class="rc" [class.is-refreshing]="loading">
+        <!-- ===== Amounts ===== -->
+        <div class="rc-tiles">
+          <div class="rc-tile">
+            <small>{{ 'd3.lfeenPayments.recon.paymentsAmount' | translate }}</small>
+            <b>{{ riyals(data.paymentsAmount) }} <app-lp-riyal class="rc-riyal"></app-lp-riyal></b>
+            <span>{{ 'd3.lfeenPayments.recon.paymentsHint' | translate }}</span>
+          </div>
+          <div class="rc-tile">
+            <small>{{ 'd3.lfeenPayments.recon.intentsPaidAmount' | translate }}</small>
+            <b>{{ riyals(data.intentsPaidAmount) }} <app-lp-riyal class="rc-riyal"></app-lp-riyal></b>
+            <span>{{ 'd3.lfeenPayments.recon.intentsHint' | translate }}</span>
+          </div>
+          <div class="rc-tile" [class.is-ok]="data.paymentsMatchIntents !== false" [class.is-bad]="data.paymentsMatchIntents === false">
+            <small>{{ 'd3.lfeenPayments.recon.match' | translate }}</small>
+            <b><i-tabler [name]="data.paymentsMatchIntents !== false ? 'equal' : 'equal-not'" class="icon-20"></i-tabler>
+              {{ (data.paymentsMatchIntents !== false ? 'd3.lfeenPayments.recon.matchYes' : 'd3.lfeenPayments.recon.matchNo') | translate }}</b>
+            <span>{{ 'd3.lfeenPayments.recon.matchHint' | translate }}</span>
+          </div>
+          <div class="rc-tile" [class.is-bad]="ledgerTotal !== 0">
+            <small>{{ 'd3.lfeenPayments.recon.net' | translate }}</small>
+            <b [class.rc-ok]="ledgerTotal === 0"><bdi dir="ltr">{{ riyals(ledgerTotal) }}</bdi> <app-lp-riyal class="rc-riyal"></app-lp-riyal></b>
+            <span>{{ 'd3.lfeenPayments.recon.netHint' | translate }}</span>
+          </div>
+        </div>
+
+        <!-- ===== Ledger + pending work (same height) ===== -->
+        <div class="rc-grid">
+          <section class="rc-card">
+            <header class="rc-card-h">
+              <h2><span class="rc-ic"><i-tabler name="book" class="icon-16"></i-tabler></span>{{ 'd3.lfeenPayments.recon.ledgers' | translate }}</h2>
+              <span class="lp-pill" [class.is-ok]="balanced" [class.is-bad]="!balanced">{{ (balanced ? 'd3.lfeenPayments.recon.balanced' : 'd3.lfeenPayments.recon.notBalanced') | translate }}</span>
+            </header>
+            <div class="rc-card-b">
+              @if (!ledgers.length) {
+                <p class="rc-none">{{ 'd3.lfeenPayments.recon.noLedgers' | translate }}</p>
+              } @else {
+                <div class="rc-bars">
+                  @for (l of ledgers; track l.key) {
+                    <div class="rc-bar-row">
+                      <span class="rc-bar-top">
+                        <span>{{ l.label }}</span>
+                        <span class="rc-amount" [class.is-neg]="l.amount < 0"><bdi dir="ltr">{{ riyals(l.amount) }}</bdi> <app-lp-riyal></app-lp-riyal></span>
+                      </span>
+                      <span class="rc-bar"><span [class.is-neg]="l.amount < 0" [style.width.%]="barWidth(l.amount)"></span></span>
+                    </div>
+                  }
+                </div>
+              }
+              <div class="rc-total" [class.is-bad]="ledgerTotal !== 0">
+                <span>{{ 'd3.lfeenPayments.recon.total' | translate }}</span>
+                <span><bdi dir="ltr">{{ riyals(ledgerTotal) }}</bdi> {{ (ledgerTotal === 0 ? 'd3.lfeenPayments.recon.isBalanced' : 'd3.lfeenPayments.recon.isNotBalanced') | translate }}</span>
+              </div>
+              <small class="rc-note">{{ 'd3.lfeenPayments.recon.ledgerHint' | translate }}</small>
+            </div>
+          </section>
+
+          <section class="rc-card">
+            <header class="rc-card-h">
+              <h2><span class="rc-ic"><i-tabler name="hourglass" class="icon-16"></i-tabler></span>{{ 'd3.lfeenPayments.recon.pending' | translate }}</h2>
+              <span class="lp-pill" [class.is-ok]="pendingTotal === 0" [class.is-bad]="pendingTotal > 0">
+                {{ pendingTotal === 0 ? ('d3.lfeenPayments.recon.nothingPending' | translate) : num(pendingTotal) }}
+              </span>
+            </header>
+            <div class="rc-card-b">
+              @for (g of pendingGroups; track g.key) {
+                <div class="rc-group">
+                  <b>{{ 'd3.lfeenPayments.recon.group.' + g.key | translate }}</b>
+                  <ul>
+                    @for (k of g.items; track k) {
+                      <li [class.is-bad]="count(k) > 0"><span>{{ 'd3.lfeenPayments.recon.pendingKey.' + k | translate }}</span><b>{{ num(count(k)) }}</b></li>
+                    }
+                  </ul>
+                </div>
+              }
+            </div>
+          </section>
+        </div>
+
+        <!-- ===== Lists that must stay empty ===== -->
+        <div class="rc-grid">
+          <section class="rc-check-card" [class.is-bad]="missingMovements.length">
+            <div class="rc-check-head">
+              <span class="rc-check-ic"><i-tabler [name]="missingMovements.length ? 'alert-triangle' : 'check'" class="icon-20"></i-tabler></span>
+              <div>
+                <b>{{ 'd3.lfeenPayments.recon.withoutMovement' | translate }}</b>
+                <small>{{ (missingMovements.length ? 'd3.lfeenPayments.recon.withoutMovementHint' : 'd3.lfeenPayments.recon.withoutMovementOk') | translate }}</small>
+              </div>
+              <span class="lp-pill" [class.is-ok]="!missingMovements.length" [class.is-bad]="missingMovements.length">{{ num(missingMovements.length) }}</span>
+            </div>
+            @if (missingMovements.length) {
+              <ul class="rc-list">@for (v of missingMovements; track $index) { <li><bdi class="lp-mono" dir="ltr">{{ v }}</bdi></li> }</ul>
+            }
+          </section>
+          <section class="rc-check-card" [class.is-bad]="unbalanced.length">
+            <div class="rc-check-head">
+              <span class="rc-check-ic"><i-tabler [name]="unbalanced.length ? 'alert-triangle' : 'check'" class="icon-20"></i-tabler></span>
+              <div>
+                <b>{{ 'd3.lfeenPayments.recon.unbalanced' | translate }}</b>
+                <small>{{ (unbalanced.length ? 'd3.lfeenPayments.recon.unbalancedHint' : 'd3.lfeenPayments.recon.unbalancedOk') | translate }}</small>
+              </div>
+              <span class="lp-pill" [class.is-ok]="!unbalanced.length" [class.is-bad]="unbalanced.length">{{ num(unbalanced.length) }}</span>
+            </div>
+            @if (unbalanced.length) {
+              <ul class="rc-list">@for (v of unbalanced; track $index) { <li><bdi class="lp-mono" dir="ltr">{{ v }}</bdi></li> }</ul>
+            }
+          </section>
+        </div>
+      </div>
+    }
+  }
+</div>

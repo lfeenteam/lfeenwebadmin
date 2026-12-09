@@ -37,9 +37,12 @@ export interface Trend {
   direction: TrendDirection;
 }
 
-/** null changePercentage means the previous value was zero → show an em dash, never 0% or 100%. */
-export function relativeTrend(metric: MetricComparison, lang: string): Trend {
-  if (metric.changePercentage == null) return { text: EM_DASH, direction: 'flat' };
+/**
+ * null changePercentage means there is nothing to compare with (previous value zero or
+ * missing, or no current value) → no trend at all, never 0% or 100% (BUG-3245).
+ */
+export function relativeTrend(metric: MetricComparison, lang: string): Trend | undefined {
+  if (metric.changePercentage == null) return undefined;
   const pct = metric.changePercentage;
   const sign = pct > 0 ? '+' : '';
   return {
@@ -48,9 +51,13 @@ export function relativeTrend(metric: MetricComparison, lang: string): Trend {
   };
 }
 
-/** Absolute rate difference, displayed as points ("+1.2 نقطة"), not as growth percent. */
-export function pointsTrend(rate: RateComparison, lang: string): Trend {
+/**
+ * Absolute rate difference, displayed as points ("+1.2 نقطة"), not as growth percent.
+ * null = no previous period to compare with → no trend, never "0.0 pts" (BUG-3245).
+ */
+export function pointsTrend(rate: RateComparison, lang: string): Trend | undefined {
   const pts = rate.changePercentagePoints;
+  if (pts == null) return undefined;
   const sign = pts > 0 ? '+' : '';
   return {
     text: `${sign}${formatDecimal(pts, lang)}`,

@@ -1,0 +1,102 @@
+<div class="lp" [dir]="dir">
+  <header class="lp-top">
+    <span class="lp-badge"><i-tabler name="world-www" class="icon-22"></i-tabler></span>
+    <div class="lp-top-text">
+      <h2>{{ 'd3.lfeenPayments.domains.title' | translate }}</h2>
+      <p>{{ 'd3.lfeenPayments.domains.intro' | translate }}</p>
+    </div>
+  </header>
+
+  <app-lp-nav active="return-domains"></app-lp-nav>
+
+  @if (loadError === 'off') {
+    <section class="lp-card">
+      <app-dashboard-empty icon="plug-connected-x" titleKey="d3.lfeenPayments.moduleOff" descKey="d3.lfeenPayments.moduleOffDesc"
+        actionKey="d3.state.retry" actionIcon="refresh" (action)="load()"></app-dashboard-empty>
+    </section>
+  } @else {
+    <div class="lp-tabs" role="tablist">
+      <button type="button" role="tab" class="lp-tab" [class.is-active]="status === 'pending_review'" [attr.aria-selected]="status === 'pending_review'"
+        (click)="setStatus('pending_review')">
+        <i-tabler name="clock-hour-4" class="icon-16"></i-tabler>{{ 'd3.lfeenPayments.domains.pending' | translate }}
+        @if (status === 'pending_review' && rows.length) { <span class="lp-count">{{ rows.length }}</span> }
+      </button>
+      <button type="button" role="tab" class="lp-tab" [class.is-active]="status === 'active'" [attr.aria-selected]="status === 'active'"
+        (click)="setStatus('active')">
+        <i-tabler name="circle-check" class="icon-16"></i-tabler>{{ 'd3.lfeenPayments.domains.active' | translate }}
+      </button>
+    </div>
+
+    @if (notice) {
+      <p class="lp-banner is-ok" role="status"><i-tabler name="circle-check" class="icon-16"></i-tabler>{{ notice }}</p>
+    }
+
+    @if (loading && !rows.length) {
+      <app-dashboard-loading variant="table" [rows]="4"></app-dashboard-loading>
+    } @else {
+      <section class="lp-card" [class.is-refreshing]="loading">
+        <div class="lp-scroll">
+          <table class="lp-table">
+            <thead>
+              <tr>
+                <th>{{ 'd3.lfeenPayments.domains.col.domain' | translate }}</th>
+                <th>{{ 'd3.lfeenPayments.domains.col.system' | translate }}</th>
+                <th>{{ 'd3.lfeenPayments.domains.col.owner' | translate }}</th>
+                <th>{{ 'd3.lfeenPayments.domains.col.created' | translate }}</th>
+                @if (canApprove && status === 'pending_review') { <th></th> }
+              </tr>
+            </thead>
+            <tbody>
+              @for (d of rows; track d.id) {
+                <tr>
+                  <td><span class="lp-mlabel">{{ 'd3.lfeenPayments.domains.col.domain' | translate }}</span><bdi class="lp-mono rd-domain" dir="ltr">{{ d.domain }}</bdi></td>
+                  <td><span class="lp-mlabel">{{ 'd3.lfeenPayments.domains.col.system' | translate }}</span><span><bdi>{{ systemName(d.clientKey) }}</bdi></span></td>
+                  <td>
+                    <span class="lp-mlabel">{{ 'd3.lfeenPayments.domains.col.owner' | translate }}</span>
+                    @if (d.merchantPublicId) {
+                      <span class="lp-sub">{{ 'd3.lfeenPayments.domains.merchantDomain' | translate }}</span>
+                      <bdi class="lp-mono" dir="ltr">{{ d.merchantPublicId }}</bdi>
+                    } @else {
+                      <span class="lp-pill is-info">{{ 'd3.lfeenPayments.domains.platformDomain' | translate }}</span>
+                    }
+                  </td>
+                  <td><span class="lp-mlabel">{{ 'd3.lfeenPayments.domains.col.created' | translate }}</span>{{ date(d.createdAtUtc) }}</td>
+                  @if (canApprove && status === 'pending_review') {
+                    <td>
+                      <div class="lp-actions">
+                        <button type="button" class="lp-btn is-sm is-ok" (click)="ask(d)">
+                          <i-tabler name="check" class="icon-16"></i-tabler>{{ 'd3.lfeenPayments.domains.approve' | translate }}
+                        </button>
+                      </div>
+                    </td>
+                  }
+                </tr>
+              } @empty {
+                <tr class="lp-empty-row">
+                  <td colspan="5">
+                    @if (loadError) {
+                      <app-dashboard-empty variant="error"
+                        [titleKey]="loadError === 'forbidden' ? 'd3.state.forbidden' : 'd3.state.loadError'"
+                        [descKey]="loadError === 'forbidden' ? 'd3.state.forbiddenDesc' : 'd3.state.loadErrorDesc'"
+                        actionKey="d3.state.retry" actionIcon="refresh" (action)="load()"></app-dashboard-empty>
+                    } @else {
+                      <app-dashboard-empty icon="world-www"
+                        [titleKey]="status === 'pending_review' ? 'd3.lfeenPayments.domains.emptyPending' : 'd3.lfeenPayments.domains.emptyActive'"
+                        [descKey]="status === 'pending_review' ? 'd3.lfeenPayments.domains.emptyPendingDesc' : 'd3.lfeenPayments.domains.emptyActiveDesc'"></app-dashboard-empty>
+                    }
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </section>
+    }
+  }
+</div>
+
+@if (approving) {
+  <app-lp-confirm-dialog titleKey="d3.lfeenPayments.domains.approveTitle" [titleParams]="{ domain: approving.domain }"
+    descKey="d3.lfeenPayments.domains.approveDesc" confirmKey="d3.lfeenPayments.domains.approve" icon="world-check" tone="ok"
+    [dir]="dir" [busy]="busy" [error]="error" (confirmed)="approve()" (closed)="close()"></app-lp-confirm-dialog>
+}

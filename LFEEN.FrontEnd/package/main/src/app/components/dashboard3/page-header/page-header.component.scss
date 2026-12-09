@@ -7,8 +7,8 @@
 .d3-page-header {
   width: 100%;
   min-height: 72px;
-  background-color: #ffffff;
-  border-bottom: 1px solid #eaeaea;
+  background-color: var(--d3-ink-0);
+  border-bottom: 1px solid var(--d3-ink-200);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -24,8 +24,8 @@
     width: 40px;
     height: 40px;
     border-radius: 12px;
-    border: 1px solid #e2e8f0;
-    background-color: #ffffff;
+    border: 1px solid var(--d3-slate-200);
+    background-color: var(--d3-ink-0);
     align-items: center;
     justify-content: center;
     cursor: pointer;
@@ -34,7 +34,7 @@
     .d3-page-icon {
       width: 20px;
       height: 20px;
-      color: #121212;
+      color: var(--d3-ink-900);
 
       ::ng-deep svg {
         width: 20px;
@@ -49,6 +49,10 @@
     gap: 16px;
     min-width: 0;
     flex: 1 1 auto;
+
+    // Wide screens: the search field shrinks before the page name does — the back button
+    // plus a readable title always keep this much (TAS-2999).
+    @media (min-width: 993px) { min-width: 200px; }
   }
 
   .d3-page-back-btn {
@@ -57,7 +61,7 @@
     width: 40px;
     height: 40px;
     border-radius: 50%;
-    background-color: #F7F7F5;
+    background-color: var(--d3-ink-50);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -66,13 +70,13 @@
     transition: all 0.2s ease;
 
     &:hover {
-      background-color: #e2e8f0;
+      background-color: var(--d3-slate-200);
     }
 
     .d3-page-icon {
       width: 20px;
       height: 20px;
-      color: #111110;
+      color: var(--d3-ink-900);
 
       ::ng-deep svg {
         width: 20px;
@@ -82,18 +86,31 @@
     }
   }
 
+  // The heading shrinks into the space the meta badges and account cluster leave
+  // (both flex-shrink: 0): the breadcrumb ellipses first, then the title — nothing
+  // spills under the "Online" badge (e.g. en at 1024px). It is a size container so the
+  // crumbs can step aside by the room actually left (which depends on the page's meta
+  // and the language), not by the viewport width.
   .d3-page-header-main {
+    container: d3-page-heading / inline-size;
     display: flex;
     align-items: center;
     gap: 8px;
+    flex: 1 1 auto;
     min-width: 0;
+    overflow: hidden;
 
     .d3-page-breadcrumb {
       margin: 0;
       font-size: 14px;
       font-weight: 500;
-      color: #9E9E9A;
+      color: var(--d3-ink-500);
       white-space: nowrap;
+      // Never squeezed to 0px: a visible crumb keeps a few letters + "…" (and its title).
+      min-width: min(3em, 100%);
+      flex: 0 100 auto;
+      overflow: hidden;
+      text-overflow: ellipsis;
 
       &--link {
         text-decoration: none;
@@ -101,7 +118,7 @@
         transition: color 0.15s ease;
 
         &:hover {
-          color: #111110;
+          color: var(--d3-ink-900);
         }
       }
 
@@ -111,21 +128,27 @@
         margin: 0;
         font-size: 14px;
         font-weight: 500;
-        color: #9E9E9A;
+        color: var(--d3-ink-500);
         white-space: nowrap;
         cursor: pointer;
         transition: color 0.15s ease;
+        // `all: unset` above wipes the shared truncation — restore it.
+        min-width: min(3em, 100%);
+        flex: 0 100 auto;
+        overflow: hidden;
+        text-overflow: ellipsis;
 
         &:hover {
-          color: #111110;
+          color: var(--d3-ink-900);
         }
       }
     }
 
     .d3-breadcrumb-arrow {
+      flex-shrink: 0;
       width: 14px;
       height: 14px;
-      color: #9E9E9A;
+      color: var(--d3-ink-500);
       ::ng-deep svg { width: 14px; height: 14px; }
     }
 
@@ -134,8 +157,21 @@
       font-size: 12px;
       font-weight: 900;
       line-height: 1.2;
-      color: #111110;
+      color: var(--d3-ink-900);
       white-space: nowrap;
+      // The page name keeps a readable floor; the crumbs give way before it does.
+      min-width: min(7em, 100%);
+      flex: 0 1 auto;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    // Too little room for crumbs + a readable title: drop the crumbs entirely.
+    // display: none also takes the links out of the Tab order (no 0px focus stop);
+    // the page's back button / sidebar still lead to the parent page.
+    @container d3-page-heading (max-width: 340px) {
+      .d3-page-breadcrumb,
+      .d3-breadcrumb-arrow { display: none; }
     }
   }
 
@@ -163,7 +199,7 @@
     min-height: 36px;
     padding: 0 14px;
     border-radius: 7px;
-    color: #fff;
+    color: var(--d3-ink-0);
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -197,34 +233,40 @@
       gap: 6px;
       padding: 6px 12px;
       border-radius: 999px;
-      background-color: #DCFCE7;
-      border: 1px solid #DCFCE7;
+      background-color: var(--d3-green-100);
+      border: 1px solid var(--d3-green-100);
 
       .d3-page-live-dot {
         width: 8px;
         height: 8px;
         border-radius: 50%;
-        background-color: #16A34A;
+        background-color: var(--d3-green-600);
         flex-shrink: 0;
+        // Same calm live pulse as the dashboard header; still when offline / reduced motion.
+        animation: d3-page-live-pulse 2.4s ease-out infinite;
+
+        @media (prefers-reduced-motion: reduce) { animation: none; }
       }
 
       .d3-page-live-text {
         font-size: 13px;
         font-weight: 600;
-        color: #16A34A;
+        // 700 not 600: small text on green-100 needs 4.5:1 in light mode (BUG-3486).
+        color: var(--d3-green-700);
         white-space: nowrap;
       }
 
       &.d3-page-live-badge--offline {
-        background-color: #fee2e2;
-        border-color: #fee2e2;
+        background-color: var(--d3-red-100);
+        border-color: var(--d3-red-100);
 
         .d3-page-live-dot {
-          background-color: #ef4444;
+          background-color: var(--d3-red-500);
+          animation: none;
         }
 
         .d3-page-live-text {
-          color: #ef4444;
+          color: var(--d3-red-700);
         }
       }
     }
@@ -234,11 +276,11 @@
       align-items: center;
       padding: 6px 14px;
       border-radius: 12px;
-      border: 1px solid #e2e8f0;
-      background-color: #f8fafc;
+      border: 1px solid var(--d3-slate-200);
+      background-color: var(--d3-slate-50);
       font-size: 13px;
       font-weight: 500;
-      color: #475569;
+      color: var(--d3-slate-600);
       white-space: nowrap;
     }
   }
@@ -342,4 +384,66 @@
       }
     }
   }
+}
+
+// The shared account cluster sits at the very end of every page header.
+.d3-page-header {
+  // The bar's own width (not the viewport's) decides what steps aside: with the sidebar open
+  // a 1024px screen leaves the bar ~690px, with it collapsed ~900px (BUG-3374).
+  container: d3-page-bar / inline-size;
+
+  app-d3-header-actions { flex-shrink: 0; }
+
+  // A narrow bar can't hold title (200) + search field (200) + badges + account cluster (217):
+  // the search becomes an icon (global-search-trigger) and the title keeps a smaller floor,
+  // so the account trigger — the only way to the profile and sign-out — never leaves the screen.
+  @container d3-page-bar (max-width: 860px) {
+    .d3-page-header-right { min-width: min(140px, 100%); }
+  }
+
+  // Since the header search (TAS-2999) the bar holds title + search + badges + account:
+  // on laptops the date pill steps aside first, so the page name keeps its room (the date
+  // is not needed to use the page).
+  @media (max-width: 1600px) {
+    .d3-page-date-badge { display: none; }
+  }
+
+  // Then the account trigger collapses to its avatar (the menu still shows the name and
+  // role), as it already does on phones.
+  @media (max-width: 1440px) {
+    app-d3-header-actions ::ng-deep .d3-user-profile {
+      padding-inline-end: 4px;
+
+      .d3-user-info,
+      .d3-user-chevron { display: none; }
+    }
+  }
+
+  @media (max-width: 767px) {
+    // Room for the account cluster on phones: the date pill and live label step aside.
+    .d3-page-date-badge,
+    .d3-page-live-text { display: none; }
+  }
+
+  // Small phones: the bar can't fit the menu button, status and account cluster plus
+  // a readable title on one line, so the page name moves to its own full-width row
+  // under them instead of being squeezed to a single letter.
+  @media (max-width: 480px) {
+    flex-wrap: wrap;
+    row-gap: 6px;
+
+    .d3-page-header-right { display: contents; }
+
+    .d3-page-header-meta { margin-inline-start: auto; }
+
+    .d3-page-header-main {
+      order: 10;
+      flex: 1 0 100%;
+    }
+  }
+}
+
+@keyframes d3-page-live-pulse {
+  0% { box-shadow: 0 0 0 0 rgba(22, 163, 74, 0.45); }
+  70%, 100% { box-shadow: 0 0 0 7px rgba(22, 163, 74, 0); }
 }

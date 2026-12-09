@@ -42,9 +42,25 @@ export const PAGE_ACCESS = {
   roles:            ROLES,
   settlements:      { sidebarKeys: ['settlements'], permissionPrefixes: ['settlements'] },
   demoAccounts:     { sidebarKeys: ['demo-accounts'], permissionPrefixes: ['demoaccounts'] },
+  // Systems, calendar health, channel links and channel issues — all behind ConnectivityPartners.View.
+  connectivityPartners: { sidebarKeys: ['connectivity-partners'], permissionPrefixes: ['connectivitypartners'] },
   esim:             { sidebarKeys: ['esim'], permissionPrefixes: ['esim'] },
   banRefunds:       { sidebarKeys: ['ban-refunds'], permissionPrefixes: ['banrefunds'] },
+  // TAS-2854: the module's only permission is SearchDemand.View.
+  searchDemand:     { sidebarKeys: ['search-demand'], permissionPrefixes: ['searchdemand'] },
+  // TAS-2944: the module's only permission is Monitoring.View. The sidebar item is also
+  // withheld while Monitoring:Enabled is off — the page then shows "monitoring is off".
+  monitoring:       { sidebarKeys: ['monitoring'], permissionPrefixes: ['monitoring'] },
+  // TAS-3055: LfeenPayments.View opens the screens; Merchants.Manage / Clients.Manage / Operations
+  // show their buttons. The backend withholds the sidebar item while LfeenPayments:Enabled is off.
+  lfeenPayments:    { sidebarKeys: ['lfeen-payments'], permissionPrefixes: ['lfeenpayments'] },
+  // TAS-2929: FeatureSwitches.View opens the page; FeatureSwitches.Manage shows lock / unlock.
+  featureSwitches:  { sidebarKeys: ['feature-switches'], permissionPrefixes: ['featureswitches'] },
   accounts:         { sidebarKeys: ['accounts'], permissionPrefixes: ['accounts'] },
+  // TAS-2552: the merchant actions log needs Accounts.View (Sanction / ReleasePayouts include it).
+  merchantSanctions: { sidebarKeys: ['merchant-sanctions'], permissionPrefixes: ['accounts'] },
+  // TAS-2552 phase 2: Clients.View / Clients.Sanction — Accounts.* gives nothing here.
+  clients:          { sidebarKeys: ['clients'], permissionPrefixes: ['clients'] },
   // Its API lives under /api/{accounts|properties|units}/additional-conditions.
   additionalConditions: { sidebarKeys: ['additional-conditions'],
                           permissionPrefixes: ['additionalconditions', 'accounts', 'properties', 'units'] },
@@ -93,9 +109,16 @@ export function canWriteModule(permissions: string[] | null | undefined, prefixe
 
 // Pages whose data call needs more than their module's view permission (BUG-2739).
 
-/** The maker-checker queue (GET wallet/adjustments/pending) needs an approve permission. */
-export function canOpenWalletApprovals(permissions: string[] | null | undefined): boolean {
-  return (permissions ?? []).some(p => (p ?? '').toLowerCase().startsWith('wallet.approve'));
+/**
+ * The maker-checker queue: the API guards adjustments/pending, approve and reject with
+ * Wallet.Adjust (BUG-3104). A dedicated Wallet.Approve* permission, should the backend
+ * add one for reviewers, is accepted too. The server still refuses approving your own request.
+ */
+export function canOpenWalletApprovals(permissions: readonly string[] | null | undefined): boolean {
+  return (permissions ?? []).some(p => {
+    const perm = (p ?? '').toLowerCase();
+    return perm === 'wallet.adjust' || perm.startsWith('wallet.approve');
+  });
 }
 
 /** Demo sign-up links (/api/admin/demo-signup-links) aren't readable with DemoAccounts.View alone. */

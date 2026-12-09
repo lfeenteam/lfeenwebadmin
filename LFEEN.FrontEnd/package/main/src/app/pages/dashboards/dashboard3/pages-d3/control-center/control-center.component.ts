@@ -7,6 +7,7 @@ import { Subscription } from 'rxjs';
 import { DashboardEmptyComponent } from 'src/app/components/dashboard3/dashboard-empty/dashboard-empty.component';
 import { DashboardLoadingComponent } from 'src/app/components/dashboard3/dashboard-loading/dashboard-loading.component';
 import { formatLocalizedNumber } from 'src/app/utils/pagination.util';
+import { AppPluralPipe } from 'src/app/pipes/app-plural.pipe';
 import { API_APP, ControlCenterSummary, ControlCenterTab, SummaryPlatform } from './interfaces/control-center.model';
 import { parseControlCenterError } from './interfaces/control-center-error.util';
 import { formatRiyadh } from './interfaces/riyadh-time.util';
@@ -14,15 +15,18 @@ import { ControlCenterService } from './services/control-center.service';
 import { AppUpdatesComponent } from './app-updates/app-updates.component';
 import { MaintenanceComponent } from './maintenance/maintenance.component';
 import { SeasonalThemesComponent } from './seasonal-themes/seasonal-themes.component';
+import { AlertsHealthComponent } from './alerts-health/alerts-health.component';
+import { APP_RUNTIME_PERMISSIONS, hasAppRuntimePermission } from './interfaces/control-center-permissions';
+import { LoginService } from '../../services/login/login.service';
 
 /**
- * Control Center page: summary cards + platform status (GET /summary) above three tabs,
+ * Control Center page: summary cards + platform status (GET /summary) above the tabs,
  * each its own component. Every successful save in a tab reloads the summary.
  */
 @Component({
   selector: 'app-control-center',
   standalone: true,
-  imports: [CommonModule, TablerIconsModule, TranslateModule, DashboardEmptyComponent, DashboardLoadingComponent, AppUpdatesComponent, MaintenanceComponent, SeasonalThemesComponent],
+  imports: [CommonModule, TablerIconsModule, TranslateModule, AppPluralPipe, DashboardEmptyComponent, DashboardLoadingComponent, AppUpdatesComponent, MaintenanceComponent, SeasonalThemesComponent, AlertsHealthComponent],
   templateUrl: './control-center.component.html',
   styleUrl: './control-center.component.scss'
 })
@@ -47,6 +51,11 @@ export class ControlCenterComponent implements OnInit, AfterViewInit {
     { value: 'maintenance', labelKey: 'd3.controlCenter.tabs.maintenance', icon: 'tool' },
     { value: 'updates', labelKey: 'd3.controlCenter.tabs.updates', icon: 'download' },
     { value: 'themes', labelKey: 'd3.controlCenter.tabs.themes', icon: 'palette' },
+    // Alerts read with AppRuntime.View — the same permission the page guard checks, so
+    // anyone who reaches the page may see the tab; without it the guard keeps them out.
+    ...(hasAppRuntimePermission(inject(LoginService), APP_RUNTIME_PERMISSIONS.view)
+      ? [{ value: 'alerts' as const, labelKey: 'd3.controlCenter.tabs.alerts', icon: 'bell-ringing' }]
+      : []),
   ];
 
   constructor() {

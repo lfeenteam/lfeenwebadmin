@@ -1,9 +1,9 @@
 // Same layout as the Ban Refunds resolve dialog. Classes prefixed "rf-".
-$accent: #E17100;
-$red:    #E7000B;
-$text:   #0F172B;
-$muted:  #62748E;
-$label:  #90A1B9;
+$accent: var(--d3-amber-600);
+$red:    var(--d3-red-600);
+$text:   var(--d3-slate-900);
+$muted:  var(--d3-slate-500);
+$label:  var(--d3-slate-500);
 
 :host ::ng-deep .mat-mdc-dialog-container,
 :host ::ng-deep .mdc-dialog__surface {
@@ -16,7 +16,7 @@ $label:  #90A1B9;
   width: min(480px, 95vw);
   box-sizing: border-box;
   padding: 32px;
-  background: #fff;
+  background: var(--d3-ink-0);
   font-family: 'Cairo', sans-serif;
 
   * { font-family: 'Cairo', sans-serif !important; }
@@ -37,7 +37,7 @@ $label:  #90A1B9;
   height: 48px;
   border-radius: 16px;
   background: $accent;
-  color: #fff;
+  color: var(--d3-ink-0);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -61,7 +61,7 @@ $label:  #90A1B9;
   width: 40px;
   height: 40px;
   border-radius: 50%;
-  background: #F8FAFC;
+  background: var(--d3-slate-50);
   color: $label;
   display: inline-flex;
   align-items: center;
@@ -86,15 +86,15 @@ $label:  #90A1B9;
   > div {
     padding: 10px 12px;
     border-radius: 14px;
-    background: #F8FAFC;
+    background: var(--d3-slate-50);
   }
 
   dt { font-size: 11px; font-weight: 700; color: $label; }
   dd { margin: 4px 0 0; font-size: 14px; font-weight: 800; color: $text; }
 
   .is-main {
-    background: #FFF7ED;
-    dd { color: #C2410C; }
+    background: var(--d3-orange-50);
+    dd { color: var(--d3-orange-700); }
   }
 }
 
@@ -113,14 +113,14 @@ $label:  #90A1B9;
   display: block;
   width: 100%;
   box-sizing: border-box;
-  border: 1px solid #E2E8F0;
+  border: 1px solid var(--d3-slate-200);
   border-radius: 16px;
-  background: #F8FAFC;
+  background: var(--d3-slate-50);
   outline: none;
   font-size: 14px;
   color: $text;
 
-  &:focus { border-color: #9AA4B2; }
+  &:focus { border-color: var(--d3-gray-400); }
   &::placeholder { color: $label; }
   &.has-error { border-color: $red; }
 }
@@ -153,7 +153,7 @@ $label:  #90A1B9;
   margin-top: 16px;
   padding: 12px 14px;
   border-radius: 14px;
-  background: #FEF2F2;
+  background: var(--d3-red-50);
   color: $red;
   font-size: 13px;
   font-weight: 600;
@@ -183,13 +183,13 @@ $label:  #90A1B9;
   &:disabled { cursor: not-allowed; opacity: 0.6; }
 }
 
-.rf-cancel  { background: #F1F5F9; color: #45556C; }
-.rf-confirm { background: $accent; color: #fff; box-shadow: 0 10px 20px -6px rgba(225, 113, 0, 0.4); }
+.rf-cancel  { background: var(--d3-slate-100); color: var(--d3-slate-600); }
+.rf-confirm { background: $accent; color: var(--d3-ink-0); box-shadow: 0 10px 20px -6px rgba(225, 113, 0, 0.4); }
 
 // Green variant, used by the cancellation refunds "mark resolved" dialog.
 .rf--green {
-  .rf-icon    { background: #00A63E; box-shadow: 0 8px 16px -4px rgba(0, 166, 62, 0.35); }
-  .rf-confirm { background: #00A63E; box-shadow: 0 10px 20px -6px rgba(0, 166, 62, 0.4); }
+  .rf-icon    { background: var(--d3-green-600); box-shadow: 0 8px 16px -4px rgba(0, 166, 62, 0.35); }
+  .rf-confirm { background: var(--d3-green-600); box-shadow: 0 10px 20px -6px rgba(0, 166, 62, 0.4); }
 }
 
 @media (max-width: 480px) {

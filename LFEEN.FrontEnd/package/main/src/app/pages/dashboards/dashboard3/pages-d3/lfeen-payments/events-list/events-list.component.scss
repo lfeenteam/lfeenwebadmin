@@ -1,0 +1,34 @@
+@use '../lfeen-payments-shared' as *;
+@use '../lp-list/lp-list-shared';
+
+.ev-type {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 38px;
+  padding: 0 4px 0 12px;
+  border: 1px solid $line;
+  border-radius: 999px;
+  background: var(--d3-ink-0);
+  > span { font-size: 12.5px; font-weight: 800; color: $sub; white-space: nowrap; }
+  input {
+    width: 220px;
+    max-width: 50vw;
+    height: 30px;
+    border: 0;
+    border-radius: 999px;
+    padding: 0 10px;
+    background: var(--d3-slate-50);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 12.5px;
+    color: $ink;
+    outline: none;
+  }
+  &:focus-within { border-color: var(--d3-slate-400); }
+}
+
+[dir='rtl'] .ev-type { padding: 0 12px 0 4px; }
+
+.pl-table tbody tr.ev-dead { background: var(--d3-red-50); }
+.ev-err { display: inline-block; max-width: 220px; overflow: hidden; text-overflow: ellipsis; vertical-align: bottom; font-size: 12px; color: var(--d3-red-700); }
+.ev-redeliver { border-color: $ink; background: $ink; color: var(--d3-ink-0); }

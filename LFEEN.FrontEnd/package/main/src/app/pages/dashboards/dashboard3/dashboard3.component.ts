@@ -1,4 +1,5 @@
-import { Component, OnDestroy, OnInit, computed, effect, inject } from '@angular/core';
+import { ChangeDetectorRef, Component, HostListener, OnDestroy, OnInit, computed, effect, inject } from '@angular/core';
+import { MatDialog } from '@angular/material/dialog';
 import { ActivatedRoute, NavigationEnd, Router, RouterModule } from '@angular/router';
 import { SidebarComponent } from '../../../components/dashboard3/sidebar/sidebar.component';
 import { HeaderComponent } from '../../../components/dashboard3/header/header.component';
@@ -19,6 +20,16 @@ import { AdminNotificationsStore } from './services/admin-notifications-store.se
 import { Title } from '@angular/platform-browser';
 import { TranslateService } from '@ngx-translate/core';
 import { environment } from 'src/environments/environment';
+
+const SIDEBAR_COLLAPSED_KEY = 'd3.sidebarCollapsed';
+
+function readSidebarCollapsed(): boolean {
+  try {
+    return localStorage.getItem(SIDEBAR_COLLAPSED_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
 
 @Component({
   selector: 'app-dashboard3',
@@ -56,10 +67,30 @@ export class AppDashboard3Component implements OnInit, OnDestroy {
     this.document.body.classList.toggle('d3-flow-start', this.flowReportOn && this.currentDir() !== 'rtl');
   });
 
-  sidebarCollapsed = false;
+  // Remembered per browser: an admin who prefers the icon rail keeps it across reloads.
+  sidebarCollapsed = readSidebarCollapsed();
   // Test builds show the Flow "report an issue" button, kept on the sidebar side (see syncBodyDir).
   readonly flowReportOn = !!environment.flowReport;
   sidebarMobileOpen = false;
+  private drawerReturnFocus: HTMLElement | null = null;
+  private readonly dialog = inject(MatDialog);
+  private readonly cdr = inject(ChangeDetectorRef);
+
+  // The sidebar is an overlay drawer only up to this width (same breakpoint as dashboard3.component.scss).
+  private readonly drawerQuery = this.document.defaultView?.matchMedia('(max-width: 992px)') ?? null;
+  private readonly onDrawerQueryChange = (e: MediaQueryListEvent) => {
+    // Widened past the breakpoint with the drawer open: the sidebar is back in the layout,
+    // so drop the drawer state instead of leaving the page inert behind a drawer that isn't one.
+    if (!e.matches && this.sidebarMobileOpen) {
+      this.sidebarMobileOpen = false;
+      this.drawerReturnFocus = null;
+    }
+  };
+
+  /** The drawer is open as a modal: the page behind the backdrop is inert and focus stays in the drawer. */
+  get drawerModal(): boolean {
+    return this.sidebarMobileOpen && (this.drawerQuery?.matches ?? true);
+  }
 
   headerType: D3HeaderType = 'ceo';
   pageTitleKey = '';
@@ -113,6 +144,7 @@ export class AppDashboard3Component implements OnInit, OnDestroy {
         this.connectHubIfAuthenticated();
       });
     this.languageSub = this.translate.onLangChange.subscribe(() => this.updateBrowserTitle());
+    this.drawerQuery?.addEventListener('change', this.onDrawerQueryChange);
   }
 
   private connectHubIfAuthenticated(): void {
@@ -125,6 +157,7 @@ export class AppDashboard3Component implements OnInit, OnDestroy {
   ngOnDestroy(): void {
     this.routeSub?.unsubscribe();
     this.languageSub?.unsubscribe();
+    this.drawerQuery?.removeEventListener('change', this.onDrawerQueryChange);
     this.clientSupportHub.disconnect();
     this.notificationsStore.disconnect();
     this.document.body.classList.remove('d3-rtl', 'd3-flow-start');
@@ -174,20 +207,62 @@ export class AppDashboard3Component implements OnInit, OnDestroy {
       // Carry the current page's own `tab` query param (e.g. complaints/:id?tab=hosts)
       // into the breadcrumb link — otherwise clicking it always lands back on the
       // complaints list's default 'customers' tab, regardless of which tab you came from.
+      // BUG-2602: the list page travels with it, so the breadcrumb returns to that page too.
       const tab = child?.snapshot.queryParamMap.get('tab');
-      this.pageBreadcrumbQueryParams = tab ? { tab } : null;
+      const page = child?.snapshot.queryParamMap.get('page');
+      this.pageBreadcrumbQueryParams = tab ? { tab, ...(page ? { page } : {}) } : null;
     } else {
       this.pageBreadcrumbRoute = null;
       this.pageBreadcrumbQueryParams = null;
     }
   }
 
+  onSidebarCollapsedChange(collapsed: boolean): void {
+    this.sidebarCollapsed = collapsed;
+    try {
+      localStorage.setItem(SIDEBAR_COLLAPSED_KEY, collapsed ? '1' : '0');
+    } catch {
+      // Storage blocked (private mode / policy) — the choice just isn't remembered.
+    }
+  }
+
   toggleMobileSidebar(): void {
-    this.sidebarMobileOpen = !this.sidebarMobileOpen;
+    if (this.sidebarMobileOpen) {
+      this.closeMobileSidebar();
+      return;
+    }
+    // Remember the ☰ button so focus can go back to it when the drawer closes.
+    const active = this.document.activeElement;
+    this.drawerReturnFocus = active instanceof HTMLElement ? active : null;
+    this.sidebarMobileOpen = true;
+    // The drawer is display:none until this change renders — move focus into it on the next tick.
+    setTimeout(() => {
+      const drawer = this.document.getElementById('d3-main-sidebar');
+      const target = drawer?.querySelector<HTMLElement>('.d3-mobile-close')
+        ?? drawer?.querySelector<HTMLElement>('a[href], button:not([disabled])');
+      target?.focus();
+    });
   }
 
   closeMobileSidebar(): void {
+    if (!this.sidebarMobileOpen) return;
     this.sidebarMobileOpen = false;
+    // The header may have been swapped by a navigation (dashboard ↔ page header) — fall back to the live ☰.
+    const back = this.drawerReturnFocus?.isConnected
+      ? this.drawerReturnFocus
+      : this.document.querySelector<HTMLElement>('.d3-page-sidebar-toggle, .d3-sidebar-toggle');
+    this.drawerReturnFocus = null;
+    // The page behind the drawer is inert while it's open, and an inert ☰ can't take focus —
+    // render the closed state (inert removed) before moving focus back.
+    this.cdr.detectChanges();
+    back?.focus();
+  }
+
+  /** Esc closes the mobile drawer — unless a dialog is open, which owns Esc itself. */
+  @HostListener('document:keydown.escape')
+  onEscape(): void {
+    if (!this.sidebarMobileOpen || this.dialog.openDialogs.length) return;
+    this.closeMobileSidebar();
   }
 
   onPageBack(): void {

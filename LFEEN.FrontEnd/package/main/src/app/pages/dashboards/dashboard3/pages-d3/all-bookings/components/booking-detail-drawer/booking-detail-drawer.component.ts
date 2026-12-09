@@ -1,6 +1,7 @@
 import { Component, DestroyRef, EventEmitter, HostListener, Input, OnChanges, OnDestroy, Output, SimpleChanges, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
+import { A11yModule } from '@angular/cdk/a11y';
 import { TablerIconsModule } from 'angular-tabler-icons';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { Subject, catchError, of, switchMap, tap } from 'rxjs';
@@ -12,6 +13,7 @@ import { BookingLogTabComponent } from '../booking-log-tab/booking-log-tab.compo
 import { CatalogIconComponent } from 'src/app/components/dashboard3/catalog-icon/catalog-icon.component';
 import { formatLocalizedDateTime } from 'src/app/utils/date-format.util';
 import { AppPluralPipe } from 'src/app/pipes/app-plural.pipe';
+import { CopyService } from '../../../../services/copy.service';
 
 type BookingDetailTab =   'details' | 'finance' |  'log' | 'services'  ;
 
@@ -48,11 +50,12 @@ interface BookingDetailView {
 @Component({
   selector: 'app-booking-detail-drawer',
   standalone: true,
-  imports: [CommonModule, TablerIconsModule, TranslateModule, BookingFinanceTabComponent, BookingServicesTabComponent, BookingLogTabComponent, CatalogIconComponent, AppPluralPipe],
+  imports: [CommonModule, A11yModule, TablerIconsModule, TranslateModule, BookingFinanceTabComponent, BookingServicesTabComponent, BookingLogTabComponent, CatalogIconComponent, AppPluralPipe],
   templateUrl: './booking-detail-drawer.component.html',
   styleUrl: './booking-detail-drawer.component.scss'
 })
 export class BookingDetailDrawerComponent implements OnChanges, OnDestroy {
+  private readonly copier = inject(CopyService);
   private translate = inject(TranslateService);
   private bookingService = inject(BookingService);
   private destroyRef = inject(DestroyRef);
@@ -139,6 +142,18 @@ export class BookingDetailDrawerComponent implements OnChanges, OnDestroy {
     this.closed.emit();
   }
 
+  /** Header "copy" button: puts the booking number on the clipboard and shows a tick briefly. */
+  numberCopied = false;
+  private copiedTimer?: ReturnType<typeof setTimeout>;
+
+  copyNumber(): void {
+    const number = this.bookingDetail?.number;
+    if (!this.copier.copy(number)) return;
+    this.numberCopied = true;
+    clearTimeout(this.copiedTimer);
+    this.copiedTimer = setTimeout(() => (this.numberCopied = false), 1400);
+  }
+
   private setBodyScrollLock(lock: boolean): void {
     if (lock === this.scrollLocked) return;
     this.scrollLocked = lock;
@@ -181,7 +196,8 @@ export class BookingDetailDrawerComponent implements OnChanges, OnDestroy {
       .filter((name): name is string => !!name);
 
     return {
-      number: item.bookingNumber ? `#${item.bookingNumber}` : '-',
+      // Bare number: the template adds the "#" and the copy button copies it as is.
+      number: item.bookingNumber?.toString().trim() ?? '',
       status: this.bookingService.mapStatus(item.displayStatusKey),
       guest: {
         initials: this.bookingService.getInitials(item.customerName),

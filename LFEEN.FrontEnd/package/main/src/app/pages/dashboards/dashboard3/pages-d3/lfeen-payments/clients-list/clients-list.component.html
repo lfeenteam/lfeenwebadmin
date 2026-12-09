@@ -1,0 +1,206 @@
+<div class="lp" [dir]="dir">
+  <header class="lp-top">
+    <span class="lp-badge"><i-tabler name="plug-connected" class="icon-22"></i-tabler></span>
+    <div class="lp-top-text">
+      <h2>{{ 'd3.lfeenPayments.clients.title' | translate }}</h2>
+      <p>{{ 'd3.lfeenPayments.clients.intro' | translate }}</p>
+    </div>
+    @if (canManage && loadError !== 'off') {
+      <div class="lp-top-actions">
+        <button type="button" class="lp-btn is-primary sl-add" (click)="openCreate()">
+          <i-tabler name="plus" class="icon-16"></i-tabler>{{ 'd3.lfeenPayments.clients.add' | translate }}
+        </button>
+      </div>
+    }
+  </header>
+
+  <app-lp-nav active="clients"></app-lp-nav>
+
+  @if (notice) {
+    <p class="lp-banner is-ok" role="status"><i-tabler name="circle-check" class="icon-16"></i-tabler>{{ notice }}</p>
+  }
+
+  @if (loadError === 'off') {
+    <section class="lp-card">
+      <app-dashboard-empty icon="plug-connected-x" titleKey="d3.lfeenPayments.moduleOff" descKey="d3.lfeenPayments.moduleOffDesc"
+        actionKey="d3.state.retry" actionIcon="refresh" (action)="load()"></app-dashboard-empty>
+    </section>
+  } @else {
+    <!-- filters -->
+    <div class="sl-tools">
+      <div class="sl-chips" role="tablist" [attr.aria-label]="'d3.lfeenPayments.clients.col.status' | translate">
+        @for (f of filters; track f) {
+          <button type="button" role="tab" class="sl-chip" [class.is-on]="filter === f" [attr.aria-selected]="filter === f" [attr.data-f]="f" (click)="setFilter(f)">
+            @if (f) { <span class="sl-dot" aria-hidden="true"></span> }
+            {{ 'd3.lfeenPayments.systems.filter.' + (f || 'all') | translate }}
+            <span class="sl-chip-n" [class.is-hot]="f === 'notConnected' && count(f) > 0">{{ num(count(f)) }}</span>
+          </button>
+        }
+      </div>
+      <label class="sl-search">
+        <i-tabler name="search" class="icon-18"></i-tabler>
+        <input type="search" [value]="search" (input)="onSearch($any($event.target).value)"
+          [placeholder]="'d3.lfeenPayments.systems.searchPlaceholder' | translate" [attr.aria-label]="'d3.lfeenPayments.systems.searchPlaceholder' | translate" />
+      </label>
+    </div>
+
+    @if (loading && !rows.length) {
+      <app-dashboard-loading variant="table" [rows]="4"></app-dashboard-loading>
+    } @else {
+      <section class="lp-card sl-card" [class.is-refreshing]="loading">
+        <div class="lp-scroll">
+          <table class="lp-table sl-table">
+            <thead>
+              <tr>
+                <th>{{ 'd3.lfeenPayments.clients.col.name' | translate }}</th>
+                <th>{{ 'd3.lfeenPayments.clients.col.status' | translate }}</th>
+                <th>{{ 'd3.lfeenPayments.systems.col.activity' | translate }}</th>
+                <th>{{ 'd3.lfeenPayments.systems.col.merchants' | translate }}</th>
+                <th>{{ 'd3.lfeenPayments.systems.col.key' | translate }}</th>
+                <th>{{ 'd3.lfeenPayments.clients.col.scopes' | translate }}</th>
+                <th>{{ 'd3.lfeenPayments.systems.col.env' | translate }}</th>
+                <th class="sl-col-menu"><span class="sl-sr">{{ 'd3.lfeenPayments.detail.col.actions' | translate }}</span></th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (c of visible; track c.id) {
+                <tr class="is-link" [class.is-quiet]="!lastUsed(c) && c.status === 'Active'" tabindex="0" (click)="open(c)" (keydown.enter)="open(c)">
+                  <td>
+                    <div class="sl-who">
+                      <span class="sl-avatar" [class.is-quiet]="!lastUsed(c)" aria-hidden="true">{{ initial(c) }}</span>
+                      <div class="sl-who-text">
+                        <b><bdi>{{ c.name || '—' }}</bdi></b>
+                        <span class="sl-id">
+                          @if (revealedId === c.id) {
+                            <!-- Copy failed: the full Client ID, selectable, without opening the row. -->
+                            <bdi class="lp-mono sl-id-full" dir="ltr" (click)="$event.stopPropagation()">{{ c.clientId }}</bdi>
+                          } @else {
+                            <bdi class="lp-mono" dir="ltr">{{ shortId(c.clientId) }}</bdi>
+                          }
+                          @if (c.clientId) {
+                            <button type="button" class="sl-copy" (click)="copy(c.clientId, c.id, $event)"
+                              [attr.aria-label]="'d3.lfeenPayments.copy' | translate">
+                              <i-tabler [name]="copied === c.id ? 'check' : 'copy'" class="icon-14"></i-tabler>
+                            </button>
+                          }
+                        </span>
+                      </div>
+                    </div>
+                  </td>
+                  <td>
+                    <span class="lp-mlabel">{{ 'd3.lfeenPayments.clients.col.status' | translate }}</span>
+                    <span class="lp-pill" [class.is-ok]="c.status === 'Active'" [class.is-bad]="c.status === 'Suspended'"><i></i>{{ 'd3.lfeenPayments.clientStatus.' + c.status | translate }}</span>
+                  </td>
+                  <td>
+                    <span class="lp-mlabel">{{ 'd3.lfeenPayments.systems.col.activity' | translate }}</span>
+                    @if (lastUsed(c); as t) {
+                      <b class="sl-act"><span class="sl-live" [class.is-on]="recent(c)"></span>{{ relative(t) }}</b>
+                      <span class="sl-sub">{{ date(t, true) }}</span>
+                    } @else {
+                      <span class="lp-pill is-warn"><i></i>{{ 'd3.lfeenPayments.systems.notConnected' | translate }}</span>
+                      <span class="sl-sub">{{ 'd3.lfeenPayments.systems.createdOn' | translate: { date: date(c.createdAtUtc, true) } }}</span>
+                    }
+                  </td>
+                  <td>
+                    <span class="lp-mlabel">{{ 'd3.lfeenPayments.systems.col.merchants' | translate }}</span>
+                    <b class="sl-num">{{ num(merchantsOf(c).total) }}</b>
+                    @if (merchantsLine(c)) { <span class="sl-sub" [ngClass]="merchantsTone(c)">{{ merchantsLine(c) }}</span> }
+                  </td>
+                  <td>
+                    <span class="lp-mlabel">{{ 'd3.lfeenPayments.systems.col.key' | translate }}</span>
+                    @if (activeKey(c); as k) {
+                      <bdi class="lp-mono sl-key" dir="ltr">{{ k.hint }}</bdi>
+                      <span class="sl-sub">{{ k.lastUsedAtUtc ? ('d3.lfeenPayments.systems.issuedOn' | translate: { date: date(k.createdAtUtc) }) : ('d3.lfeenPayments.keys.neverUsed' | translate) }}</span>
+                    } @else {
+                      <span class="lp-pill is-bad"><i></i>{{ 'd3.lfeenPayments.systems.noKey' | translate }}</span>
+                    }
+                  </td>
+                  <td>
+                    <span class="lp-mlabel">{{ 'd3.lfeenPayments.clients.col.scopes' | translate }}</span>
+                    <span class="sl-bar" aria-hidden="true">@for (on of scopeBars(c); track $index) { <span [class.is-on]="on"></span> }</span>
+                    <span class="sl-sub">{{ 'd3.lfeenPayments.systems.scopesOf' | translate: { n: num(scopesCount(c)), total: num(scopeTotal) } }}</span>
+                  </td>
+                  <td>
+                    <span class="lp-mlabel">{{ 'd3.lfeenPayments.systems.col.env' | translate }}</span>
+                    <span class="lp-pill" [class.is-ink]="c.liveMode">{{ (c.liveMode ? 'd3.lfeenPayments.systems.live' : 'd3.lfeenPayments.systems.test') | translate }}</span>
+                  </td>
+                  <td class="sl-col-menu">
+                    <div class="sl-menu-wrap" [class.is-open]="menuFor === c.id">
+                      <button type="button" class="sl-more" aria-haspopup="menu" [attr.aria-expanded]="menuFor === c.id"
+                        [attr.aria-label]="'d3.lfeenPayments.systems.actions' | translate" (click)="toggleMenu(c, $event)">
+                        <i-tabler name="dots-vertical" class="icon-18"></i-tabler>
+                      </button>
+                      @if (menuFor === c.id) {
+                        <div class="sl-menu" role="menu" [style.top.px]="menuPos?.top" [style.left.px]="menuPos?.left" (click)="$event.stopPropagation()">
+                          <button type="button" role="menuitem" (click)="menuFor = null; open(c)"><i-tabler name="eye" class="icon-16"></i-tabler>{{ 'd3.lfeenPayments.systems.viewDetails' | translate }}</button>
+                          @if (canManage) {
+                            <span class="sl-menu-sep" role="separator"></span>
+                            <button type="button" role="menuitem" (click)="edit(c, $event)"><i-tabler name="pencil" class="icon-16"></i-tabler>{{ 'd3.lfeenPayments.clients.edit' | translate }}</button>
+                            <button type="button" role="menuitem" (click)="ask('issue', c, $event)"><i-tabler name="key" class="icon-16"></i-tabler>{{ 'd3.lfeenPayments.keys.issue' | translate }}</button>
+                            @if (c.status === 'Suspended') {
+                              <button type="button" role="menuitem" (click)="ask('reactivate', c, $event)"><i-tabler name="player-play" class="icon-16"></i-tabler>{{ 'd3.lfeenPayments.clients.reactivate' | translate }}</button>
+                            } @else {
+                              <button type="button" role="menuitem" class="is-danger" (click)="ask('suspend', c, $event)"><i-tabler name="player-pause" class="icon-16"></i-tabler>{{ 'd3.lfeenPayments.clients.suspend' | translate }}</button>
+                            }
+                          }
+                        </div>
+                      }
+                    </div>
+                  </td>
+                </tr>
+              } @empty {
+                <tr class="lp-empty-row">
+                  <td colspan="8">
+                    @if (loadError) {
+                      <app-dashboard-empty variant="error"
+                        [titleKey]="loadError === 'forbidden' ? 'd3.state.forbidden' : 'd3.state.loadError'"
+                        [descKey]="loadError === 'forbidden' ? 'd3.state.forbiddenDesc' : 'd3.state.loadErrorDesc'"
+                        actionKey="d3.state.retry" actionIcon="refresh" (action)="load()"></app-dashboard-empty>
+                    } @else if (rows.length) {
+                      <app-dashboard-empty variant="search" titleKey="d3.lfeenPayments.systems.noResults" descKey="d3.lfeenPayments.merchants.noResultsDesc"
+                        actionKey="d3.lfeenPayments.resetFilters" actionIcon="x" (action)="search = ''; setFilter('')"></app-dashboard-empty>
+                    } @else {
+                      <app-dashboard-empty icon="plug-connected" titleKey="d3.lfeenPayments.clients.empty" descKey="d3.lfeenPayments.clients.emptyDesc"></app-dashboard-empty>
+                    }
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+        @if (rows.length) {
+          <div class="lp-foot">
+            <span>
+              {{ 'd3.lfeenPayments.systems.total' | appPlural: visible.length }}
+              @if (notConnectedTotal) { · <b class="sl-hot">{{ 'd3.lfeenPayments.systems.notConnectedCount' | appPlural: notConnectedTotal }}</b> }
+            </span>
+            <span class="sl-tz"><i-tabler name="clock" class="icon-14"></i-tabler>{{ 'd3.lfeenPayments.merchants.riyadhNote' | translate }}</span>
+          </div>
+        }
+      </section>
+    }
+  }
+</div>
+
+@if (formOpen) {
+  <app-lp-client-form-dialog [client]="editing" [dir]="dir" (created)="onCreated($event)" (updated)="onEdited($event)" (closed)="formOpen = false"></app-lp-client-form-dialog>
+}
+@if (secretReply) {
+  <app-lp-secret-once-dialog [mode]="secretReply.mode" [secret]="secretReply.reply.secret" [clientId]="secretReply.client.clientId ?? null"
+    [systemName]="secretReply.client.name ?? null" [dir]="dir" (closed)="closeSecret()"></app-lp-secret-once-dialog>
+}
+@if (pending?.kind === 'issue') {
+  <app-lp-confirm-dialog titleKey="d3.lfeenPayments.keys.issueTitle" descKey="d3.lfeenPayments.keys.issueDesc"
+    confirmKey="d3.lfeenPayments.keys.issue" icon="key" tone="warn"
+    [dir]="dir" [busy]="busy" [error]="actionError" (confirmed)="confirm($event)" (closed)="closePending()"></app-lp-confirm-dialog>
+}
+@if (pending?.kind === 'suspend') {
+  <app-lp-confirm-dialog titleKey="d3.lfeenPayments.clients.suspendTitle" [titleParams]="{ name: pending?.client?.name }"
+    descKey="d3.lfeenPayments.clients.suspendDesc" confirmKey="d3.lfeenPayments.clients.suspend" icon="player-pause" tone="bad"
+    reason="required" [dir]="dir" [busy]="busy" [error]="actionError" (confirmed)="confirm($event)" (closed)="closePending()"></app-lp-confirm-dialog>
+}
+@if (pending?.kind === 'reactivate') {
+  <app-lp-confirm-dialog titleKey="d3.lfeenPayments.clients.reactivateTitle" [titleParams]="{ name: pending?.client?.name }"
+    descKey="d3.lfeenPayments.clients.reactivateDesc" confirmKey="d3.lfeenPayments.clients.reactivate" icon="player-play" tone="ok"
+    [dir]="dir" [busy]="busy" [error]="actionError" (confirmed)="confirm($event)" (closed)="closePending()"></app-lp-confirm-dialog>
+}

@@ -1,4 +1,4 @@
-import { Component, OnInit, OnDestroy, inject, DestroyRef, computed } from '@angular/core';
+import { Component, OnInit, OnDestroy, inject, DestroyRef, computed, ViewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -17,17 +17,29 @@ import { PermissionService } from '../../../../services/permission.service';
 import { AdditionalConditionsReviewComponent } from 'src/app/components/dashboard3/additional-conditions-review/additional-conditions-review.component';
 import { AdminAdditionalCondition } from '../../../../interfaces/additional-condition.model';
 
+import { LoginService } from '../../../../services/login/login.service';
 import { AppDatePipe } from 'src/app/pipes/app-date.pipe';
 import { ReviewEmptyStateComponent } from 'src/app/components/dashboard3/review-empty-state/review-empty-state.component';
+import { SanctionPanelComponent } from 'src/app/components/dashboard3/sanctions/sanction-panel/sanction-panel.component';
+import { SanctionBadgesComponent } from 'src/app/components/dashboard3/sanctions/sanction-badges/sanction-badges.component';
+import { SanctionDialogsService } from 'src/app/components/dashboard3/sanctions/sanction-dialogs.service';
+import { sanctionAbilities } from 'src/app/components/dashboard3/sanctions/sanction-ui.util';
+import { SanctionState, SanctionTarget } from '../../../../interfaces/sanction.model';
+import { CopyService } from '../../../../services/copy.service';
+import { RequestBankUpdateDialogComponent, RequestBankUpdateDialogData } from '../request-bank-update-dialog/request-bank-update-dialog.component';
+
+/** Shown when the account was already accepted/rejected (ACCOUNT_NOT_PENDING_REVIEW) */
+const NOT_PENDING_KEY = 'd3.reviewAccount.decision.errors.notPending';
 
 @Component({
   selector: 'app-review-account',
   standalone: true,
-  imports: [CommonModule, FormsModule, MaterialModule, TablerIconsModule, TranslateModule, AdditionalConditionsReviewComponent, AppDatePipe, ReviewEmptyStateComponent],
+  imports: [CommonModule, FormsModule, MaterialModule, TablerIconsModule, TranslateModule, AdditionalConditionsReviewComponent, AppDatePipe, ReviewEmptyStateComponent, SanctionPanelComponent, SanctionBadgesComponent],
   templateUrl: './review-account.component.html',
   styleUrl: './review-account.component.scss'
 })
 export class ReviewAccountComponent implements OnInit, OnDestroy {
+  private readonly copier = inject(CopyService);
   private route      = inject(ActivatedRoute);
   private router     = inject(Router);
   private service    = inject(AccountService);
@@ -37,6 +49,7 @@ export class ReviewAccountComponent implements OnInit, OnDestroy {
   private destroyRef = inject(DestroyRef);
   private pageTitleOverride = inject(PageTitleOverrideService);
   private perms = inject(PermissionService);
+  private login = inject(LoginService);
 
   /** BUG-2739: a view-only admin sees the account but not the accept/reject decision. */
   readonly canManage = computed(() => this.perms.canWrite('accounts'));
@@ -69,7 +82,117 @@ export class ReviewAccountComponent implements OnInit, OnDestroy {
     else this.basicNameEn = value;
   }
 
+  // ── BUG-1486: ask the owner to update the payout bank account ──────────
+
+  /** Approved merchants only, and Accounts.Review (the same permission as approving a bank change). */
+  get canRequestBankUpdate(): boolean {
+    return !!this.accountId
+      && this.account?.onboardingStatus === 'Approved'
+      && this.login.permissions().some(p => p.toLowerCase() === 'accounts.review');
+  }
+
+  openRequestBankUpdate(): void {
+    if (!this.accountId || !this.canRequestBankUpdate) return;
+    // BUG-3632: an individual/demo account may have no legal or beneficiary name — fall back to the
+    // name the header shows, then the reference code; the dialog has its own wording when all are empty.
+    const tradeName = this.tradeName !== '—' ? this.tradeName.trim() : '';
+    this.dialog.open(RequestBankUpdateDialogComponent, {
+      width: '480px',
+      maxWidth: '92vw',
+      panelClass: 'review-confirm-panel',
+      data: {
+        accountId: this.accountId,
+        accountName: this.primaryBasicName?.trim()
+          || this.account?.bank?.beneficiaryName?.trim()
+          || tradeName
+          || this.account?.referenceCode?.trim()
+          || ''
+      } as RequestBankUpdateDialogData
+    });
+  }
+
+  // ── TAS-2552: platform actions on an approved merchant ─────────────────
+
+  @ViewChild(SanctionPanelComponent) private sanctionPanel?: SanctionPanelComponent;
+  private sanctionDialogs = inject(SanctionDialogsService);
+
+  /** "details" (the review content) or "sanctions" — kept in ?tab= so links and Back land on it. */
+  activeTab: 'details' | 'sanctions' = 'details';
+  /** Built once per loaded account, so the panel isn't reset on every change detection. */
+  sanctionTarget: SanctionTarget | null = null;
+  private sanctionRefreshSub?: Subscription;
+
+  get sanctionAbilities() {
+    return sanctionAbilities('Merchant', this.login.permissions());
+  }
+
+  /** Only an approved account can be acted on — a pending or rejected one has the review decision instead. */
+  get showSanctions(): boolean {
+    return this.account?.onboardingStatus === 'Approved' && this.sanctionAbilities.view;
+  }
+
+  get showSanctionsTab(): boolean {
+    return this.showSanctions && this.activeTab === 'sanctions';
+  }
+
+  setTab(tab: 'details' | 'sanctions'): void {
+    if (tab === this.activeTab) return;
+    this.activeTab = tab;
+    this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { tab: tab === 'sanctions' ? 'sanctions' : null },
+      queryParamsHandling: 'merge',
+      replaceUrl: true,
+    });
+  }
+
+  openSanctionAction(): void {
+    if (!this.sanctionTarget) return;
+    if (this.sanctionPanel) {
+      this.sanctionPanel.openAction();
+      return;
+    }
+    this.sanctionDialogs.openAction(this.sanctionTarget).subscribe(result => {
+      if (result === 'notFound') { this.navigateBack(); return; }
+      if (result) this.refreshSanctionFields();
+    });
+  }
+
+  /** Header badges after an action — without the full-page spinner that would drop the open tab. */
+  refreshSanctionFields(): void {
+    const id = this.accountId;
+    if (!id) return;
+    this.sanctionRefreshSub?.unsubscribe();
+    this.sanctionRefreshSub = this.service.getAccountById(id).subscribe({
+      next: data => {
+        if (!this.account || data.accountId !== this.account.accountId) return;
+        this.account = {
+          ...this.account,
+          sanctionKey: data.sanctionKey ?? null,
+          sanctionEndsAtUtc: data.sanctionEndsAtUtc ?? null,
+          payoutsOnHold: !!data.payoutsOnHold,
+        };
+      },
+      error: () => { /* the panel already shows the new state */ },
+    });
+  }
+
+  /** The panel's state is fresher than the account response — keep the header in step with it. */
+  onSanctionState(state: SanctionState): void {
+    if (!this.account) return;
+    this.account = {
+      ...this.account,
+      sanctionKey: state.sanctionKey,
+      sanctionEndsAtUtc: state.sanctionEndsAtUtc,
+      payoutsOnHold: state.payoutsOnHold,
+    };
+  }
+
   ngOnInit(): void {
+    this.route.queryParamMap
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(q => this.activeTab = q.get('tab') === 'sanctions' ? 'sanctions' : 'details');
+
     // Angular reuses this component when only :id changes (notification, Back, URL edit),
     // so react to every param change instead of reading the snapshot once.
     this.route.paramMap
@@ -92,6 +215,7 @@ export class ReviewAccountComponent implements OnInit, OnDestroy {
   // Clear the previous account so its decision buttons and form input never show under another id
   private resetState(): void {
     this.account = null;
+    this.sanctionTarget = null;
     this.additionalConditions = [];
     this.rejectionReason = '';
     this.isUnifiedNumberInvalid = false;
@@ -119,6 +243,9 @@ export class ReviewAccountComponent implements OnInit, OnDestroy {
         this.basicNameEn ||= business?.basicNameEn || business?.tradeNameEn || '';
         this.isLoading = false;
         this.pageTitleOverride.set(this.tradeName !== '—' ? this.tradeName : null);
+        if (this.sanctionTarget?.id !== data.accountId || this.sanctionTarget.name !== this.tradeName) {
+          this.sanctionTarget = { type: 'Merchant', id: data.accountId, name: this.tradeName };
+        }
       },
       error: (err) => {
         this.isLoading = false;
@@ -142,6 +269,8 @@ export class ReviewAccountComponent implements OnInit, OnDestroy {
 
   ngOnDestroy(): void {
     this.loadSub?.unsubscribe();
+    this.sanctionRefreshSub?.unsubscribe();
+    clearTimeout(this.refCopiedTimer);
     this.pageTitleOverride.clear();
   }
 
@@ -171,6 +300,12 @@ export class ReviewAccountComponent implements OnInit, OnDestroy {
         onConfirm: () => this.service.acceptAccount(accountId, { basicNameAr, basicNameEn }),
         errorKeyFor: (err: any) => {
           const key = this.decisionErrorKey(err);
+          if (key === NOT_PENDING_KEY) {
+            // BUG-3639: another admin already decided — retrying can never succeed, so close the
+            // dialog (false = no tab switch / navigation) and show the account's current state
+            this.toastr.warning(this.translate.instant(key));
+            dialogRef.close(false);
+          }
           // The screen showed a stale state — reload so the decision actions disappear
           if (key) this.reloadAccount();
           return key;
@@ -215,7 +350,9 @@ export class ReviewAccountComponent implements OnInit, OnDestroy {
         },
         error: (err) => {
           const key = this.decisionErrorKey(err);
-          this.toastr.error(this.translate.instant(key ?? 'd3.toast.errorOp'));
+          const msg = this.translate.instant(key ?? 'd3.toast.errorOp');
+          // Already decided by another admin isn't a failure of this action — warn, don't alarm
+          if (key === NOT_PENDING_KEY) this.toastr.warning(msg); else this.toastr.error(msg);
           this.isSubmitting = false;
           if (key) this.reloadAccount();
         }
@@ -243,7 +380,12 @@ export class ReviewAccountComponent implements OnInit, OnDestroy {
   /** Backend errorCode → translation key; null = fall back to the generic error. */
   private decisionErrorKey(err: any): string | null {
     const code: string | undefined = err?.error?.errorCode ?? err?.error?.code;
-    return code === 'ACCOUNT_NOT_SUBMITTED' ? 'd3.reviewAccount.decision.errors.notSubmitted' : null;
+    switch (code) {
+      case 'ACCOUNT_NOT_SUBMITTED':      return 'd3.reviewAccount.decision.errors.notSubmitted';
+      // BUG-3639: accepted/rejected meanwhile (another admin or a stale tab)
+      case 'ACCOUNT_NOT_PENDING_REVIEW': return NOT_PENDING_KEY;
+      default:                           return null;
+    }
   }
 
   get tradeName(): string {
@@ -293,6 +435,116 @@ export class ReviewAccountComponent implements OnInit, OnDestroy {
     const key = `d3.reviewAccount.sectionStatus.${status}`;
     const translated = this.translate.instant(key);
     return translated !== key ? translated : status;
+  }
+
+  // ── Layout helpers ─────────────────────────────────────────────────────
+
+  /** Overall status pill in the header — same labels and colours as the accounts list. */
+  get statusPill(): { key: string; tone: 'ok' | 'warn' | 'bad' | 'mute' } {
+    if (this.isDraft) return { key: 'd3.accountManagement.card.statusIncomplete', tone: 'mute' };
+    switch (this.account?.onboardingStatus) {
+      case 'Approved':      return { key: 'd3.accountManagement.card.statusActive',   tone: 'ok' };
+      case 'Rejected':      return { key: 'd3.accountManagement.card.statusRejected', tone: 'bad' };
+      case 'PendingReview': return { key: 'd3.accountManagement.card.statusPending',  tone: 'warn' };
+      default:              return { key: '', tone: 'mute' };
+    }
+  }
+
+  get typeLabelKey(): string {
+    switch (this.account?.businessType) {
+      case 'RegisteredEntity':   return 'd3.accountManagement.card.actionCompany';
+      case 'SoleProprietorship': return 'd3.accountManagement.card.actionSoleProprietorship';
+      default:                   return 'd3.accountManagement.card.actionIndividual';
+    }
+  }
+
+  /** The four review sections, in the order the host fills them. */
+  get reviewSteps(): { labelKey: string; status: string; tone: 'ok' | 'warn' | 'bad' | 'mute'; icon: string }[] {
+    const a = this.account;
+    if (!a) return [];
+    const toneOf = (st: string) => st === 'Approved' ? 'ok' : st === 'PendingReview' ? 'warn' : st === 'Rejected' ? 'bad' : 'mute';
+    const iconOf = { ok: 'check', warn: 'clock', bad: 'x', mute: 'pencil' } as const;
+    return [
+      { labelKey: 'd3.reviewAccount.layout.sectionBusiness',  status: a.businessInfoStatus },
+      { labelKey: 'd3.reviewAccount.layout.sectionBank',      status: a.bankInfoStatus },
+      { labelKey: 'd3.reviewAccount.layout.sectionTax',       status: a.taxInfoStatus },
+      { labelKey: 'd3.reviewAccount.layout.sectionDocuments', status: a.documentsStatus },
+    ].map(step => {
+      const tone = toneOf(step.status) as 'ok' | 'warn' | 'bad' | 'mute';
+      return { ...step, tone, icon: iconOf[tone] };
+    });
+  }
+
+  get approvedSteps(): number {
+    return this.reviewSteps.filter(s => s.tone === 'ok').length;
+  }
+
+  /** How many of the shown facility fields have a value (header hint). */
+  get facilityFilled(): { done: number; total: number } {
+    const b = this.account?.business;
+    const values = [b?.unifiedNationalNumber, b?.businessCategory, b?.companyNumber, b?.legalEntityName,
+      b?.nationalCategory, b?.businessSubcategory, b?.commercialExpiryDate];
+    return { done: values.filter(v => !!v).length, total: values.length };
+  }
+
+  /** Wathq said the commercial registry is suspended or struck off. Null means "not checked", not inactive. */
+  get wathqInactive(): boolean {
+    return this.account?.business?.wathqStatusActive === false;
+  }
+
+  get wathqChecked(): boolean {
+    const b = this.account?.business;
+    return b?.wathqStatusActive != null || !!b?.wathqStatusName || !!b?.wathqCheckedAtUtc;
+  }
+
+  get wathqTone(): 'ok' | 'bad' | 'mute' {
+    const active = this.account?.business?.wathqStatusActive;
+    return active === true ? 'ok' : active === false ? 'bad' : 'mute';
+  }
+
+  /** Status label from Wathq, or a generic active/inactive label when Wathq sent no name. */
+  get wathqStatusLabel(): string {
+    const name = this.account?.business?.wathqStatusName?.trim();
+    if (name) return name;
+    const active = this.account?.business?.wathqStatusActive;
+    if (active == null) return '';
+    return this.translate.instant(active ? 'd3.reviewAccount.facilityInfo.wathqActive' : 'd3.reviewAccount.facilityInfo.wathqInactive');
+  }
+
+  /** The API sends the check time in UTC; a value without an offset would otherwise be read as local time. */
+  get wathqCheckedAt(): string | null {
+    const v = this.account?.business?.wathqCheckedAtUtc;
+    if (!v) return null;
+    return /(Z|[+-]\d{2}:?\d{2})$/i.test(v) ? v : `${v}Z`;
+  }
+
+  get taxFilled(): { done: number; total: number } {
+    const a = this.account;
+    const values = [a?.business?.taxNumber || a?.tax?.vatNumber, a?.contact?.region, a?.contact?.city, a?.contact?.district,
+      a?.contact?.streetName, a?.contact?.buildingNumber, a?.contact?.postalCode, a?.tax?.vatNumber,
+      a?.business?.taxRate != null ? 'x' : null];
+    return { done: values.filter(v => !!v).length, total: values.length };
+  }
+
+  refCopied = false;
+  private refCopiedTimer?: ReturnType<typeof setTimeout>;
+
+  copyReference(): void {
+    const code = this.account?.referenceCode;
+    if (!this.copier.copy(code)) return;
+    this.refCopied = true;
+    clearTimeout(this.refCopiedTimer);
+    this.refCopiedTimer = setTimeout(() => this.refCopied = false, 1500);
+  }
+
+  get canViewWallet(): boolean {
+    return this.login.permissions().some(p => p.toLowerCase() === 'wallet.view');
+  }
+
+  goToWallet(): void {
+    if (!this.account) return;
+    const lang = this.translate.currentLang || 'ar';
+    this.router.navigate([lang, 'd3', 'wallet', this.account.accountId]);
   }
 
   sectionStatusClass(status: string | null | undefined): string {

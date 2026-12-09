@@ -26,6 +26,7 @@ import {
   SelectablePermission
 } from '../components/permission-tree/permission-tree.component';
 import { AppPluralPipe } from 'src/app/pipes/app-plural.pipe';
+import { DashboardEmptyComponent } from 'src/app/components/dashboard3/dashboard-empty/dashboard-empty.component';
 
 type PermissionRow = SelectablePermission;
 type PermissionGroupSection = PermissionTreeGroup<PermissionRow>;
@@ -33,7 +34,7 @@ type PermissionGroupSection = PermissionTreeGroup<PermissionRow>;
 @Component({
   selector: 'app-role-permissions',
   standalone: true,
-  imports: [CommonModule, MaterialModule, TablerIconsModule, RouterModule, TranslateModule, PermissionTreeComponent, AppPluralPipe],
+  imports: [CommonModule, MaterialModule, TablerIconsModule, RouterModule, TranslateModule, PermissionTreeComponent, AppPluralPipe, DashboardEmptyComponent],
   templateUrl: './role-permissions.component.html',
   styleUrl: './role-permissions.component.scss'
 })
@@ -56,6 +57,8 @@ export class RolePermissionsComponent implements OnInit, OnDestroy {
 
   isLoading = true;
   loadError = false;
+  /** The role in the URL doesn't exist (404, or 400 for a malformed id) — BUG-3638. */
+  notFound = false;
   isSaving = false;
 
   permissions: PermissionRow[] = [];
@@ -126,6 +129,7 @@ export class RolePermissionsComponent implements OnInit, OnDestroy {
     this.hasDepartmentContext = false;
     this.isLoading = true;
     this.loadError = false;
+    this.notFound = false;
     this.pageTitleOverride.clear();
   }
 
@@ -134,7 +138,7 @@ export class RolePermissionsComponent implements OnInit, OnDestroy {
     const deptId = this.deptId;
     if (!roleId) {
       this.isLoading = false;
-      this.loadError = true;
+      this.notFound = true;
       return EMPTY;
     }
     this.isLoading = true;
@@ -145,7 +149,7 @@ export class RolePermissionsComponent implements OnInit, OnDestroy {
     const wasTouched = keepEdits && this.isDirty;
 
     return forkJoin({
-      perms: this.departmentService.getPermissions(500),
+      perms: this.departmentService.getPermissions(),
       groups: this.departmentService.getAllPermissionGroupsForDropdown(),
       rolePerms: this.departmentService.getRolePermissions(roleId),
       role: this.departmentService.getRoleById(roleId),
@@ -180,6 +184,15 @@ export class RolePermissionsComponent implements OnInit, OnDestroy {
         this.isLoading = false;
       }),
       catchError(err => {
+        // The role doesn't exist (404), or a first load with a malformed id (400): a "not found"
+        // state with a way back, instead of a retry card and save buttons (BUG-3638).
+        const status = (err as { status?: number })?.status;
+        if (status === 404 || (status === 400 && !keepEdits)) {
+          this.resetState();
+          this.isLoading = false;
+          this.notFound = true;
+          return EMPTY;
+        }
         // A new role id: drop the previous role's data so the error isn't shown on top of it.
         // Reloading the same role (retry, language change, failed save): keep the admin's unsaved edits.
         if (!keepEdits) this.resetState();
@@ -295,12 +308,21 @@ export class RolePermissionsComponent implements OnInit, OnDestroy {
     perm.selected = false;
   }
 
-  // ── Save (diff against the original assignment) ─────────────
+  // ── Save (only when the selection differs from the original assignment) ─────────────
   get isDirty(): boolean {
     if (this.permissions.length === 0) return false;
+    // Compare only what the page shows; assigned permissions missing from the catalog aren't edits.
+    const shownIds = new Set(this.permissions.map(p => p.id));
+    const originalShown = [...this.originalSelectedIds].filter(id => shownIds.has(id));
     const current = this.permissions.filter(p => p.selected);
-    if (current.length !== this.originalSelectedIds.size) return true;
+    if (current.length !== originalShown.length) return true;
     return current.some(p => !this.originalSelectedIds.has(p.id));
+  }
+
+  /** Assigned permissions the page couldn't show; a save keeps them so it never strips access it can't see. */
+  private get hiddenAssignedIds(): string[] {
+    const shownIds = new Set(this.permissions.map(p => p.id));
+    return [...this.originalSelectedIds].filter(id => !shownIds.has(id));
   }
 
   save(): void {
@@ -334,17 +356,15 @@ export class RolePermissionsComponent implements OnInit, OnDestroy {
     if (!this.canManage() || this.isSaving || this.isLoading || this.loadError || roleId !== this.roleId) return;
 
     const backRoute = this.backRoute;
-    const currentIds = new Set(this.permissions.filter(p => p.selected).map(p => p.id));
-    const toAdd = [...currentIds].filter(id => !this.originalSelectedIds.has(id));
-    const toRemove = [...this.originalSelectedIds].filter(id => !currentIds.has(id));
+    const currentIds = new Set([
+      ...this.permissions.filter(p => p.selected).map(p => p.id),
+      ...this.hiddenAssignedIds
+    ]);
 
+    // One atomic request with the full final list: the server applies the whole change or none of it,
+    // so a failed save never leaves the role half-updated.
     this.isSaving = true;
-    const ops = [
-      toAdd.length ? this.departmentService.bulkAssignPermissions(roleId, toAdd) : of(null),
-      ...toRemove.map(id => this.departmentService.deleteRolePermission(roleId, id))
-    ];
-
-    forkJoin(ops).subscribe({
+    this.departmentService.replaceRolePermissions(roleId, [...currentIds]).subscribe({
       next: () => {
         this.isSaving = false;
         this.toastr.success(this.translate.instant('d3.permissions.rolePermsEdit.saveSuccess'));
@@ -356,6 +376,8 @@ export class RolePermissionsComponent implements OnInit, OnDestroy {
       error: (err) => {
         this.isSaving = false;
         this.toastr.error(extractApiErrorMessage(err, this.translate.instant('d3.toast.saveError')));
+        // Nothing was written (the save is atomic). Reload the server's assignment but keep the admin's
+        // edits, so the next save sends the same change against the up-to-date original.
         if (roleId === this.roleId) this.reload$.next();
       }
     });

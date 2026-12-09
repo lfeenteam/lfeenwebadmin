@@ -1,12 +1,14 @@
 import { Component, OnInit, computed, effect, inject } from '@angular/core';
 import { DOCUMENT } from '@angular/common';
-import { RouterOutlet } from '@angular/router';
+import { Router, RouterOutlet } from '@angular/router';
 import { BidiModule } from '@angular/cdk/bidi';
 import { MatDialog } from '@angular/material/dialog';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CoreService } from './services/core.service';
 import { TranslateService } from '@ngx-translate/core';
 import { LoginService } from './pages/dashboards/dashboard3/services/login/login.service';
+import { safeReturnUrl } from './guards/return-url.util';
+import { SessionEndReason } from './guards/session-end.util';
 
 function langFromUrl(): 'ar' | 'en' | undefined {
   return /^#\/(ar|en)(\/|\?|$)/.exec(window.location.hash)?.[1] as 'ar' | 'en' | undefined;
@@ -56,9 +58,20 @@ export class AppComponent implements OnInit {
     // dialog stays on top of the login page and its backdrop blocks the form (BUG-2509).
     // Runs at the start of logout(), before the redirect to login.
     const dialog = inject(MatDialog);
-    inject(LoginService)
-      .loggingOut$.pipe(takeUntilDestroyed())
-      .subscribe(() => dialog.closeAll());
+    const loginService = inject(LoginService);
+    loginService.loggingOut$.pipe(takeUntilDestroyed()).subscribe(() => dialog.closeAll());
+
+    // Signed out in another tab (BUG-3173): this tab's session is already cleared, so
+    // leave the page now instead of showing its data until the next navigation.
+    const router = inject(Router);
+    loginService.signedOutElsewhere$.pipe(takeUntilDestroyed()).subscribe(() => {
+      const lang = this.settings.getLanguage() === 'en' ? 'en' : 'ar';
+      const returnUrl = safeReturnUrl(router.url);
+      const reason: SessionEndReason = 'signedOut';
+      router.navigate(['/', lang, 'd3', 'login'], {
+        queryParams: returnUrl ? { returnUrl, reason } : { reason },
+      });
+    });
   }
 
   ngOnInit() {

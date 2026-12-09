@@ -5,44 +5,38 @@
     <app-unit-load-state [state]="loadState" (retry)="retryLoad()"></app-unit-load-state>
   } @else {
 
-  <div class="review-header">
-    <div class="title-block">
-      <h1 class="unit-title">{{ unit?.title }}</h1>
-      <p class="unit-meta">
-        @if (unitDetail?.propertyName) {
-          {{ unitDetail?.propertyName }}
-          <span class="meta-sep">·</span>
-        }
-        {{ 'd3.unitReview.unitInfo.unitNumberLabel' | translate }}: {{ unit?.unitNumber }}
-        <span class="meta-sep">·</span>
-        {{unit?.district || '-' }}
-      </p>
+  <div class="tw-flex tw-flex-col tw-gap-4 tw-font-cairo">
+
+  <!-- ===== Header: unit number, name, building, status ===== -->
+  <section class="ur-card tw-flex tw-flex-wrap tw-items-center tw-gap-[18px] tw-p-5 tw-animate-rise">
+    <div class="ur-no">
+      <small>{{ 'd3.unitReview.layout.unitLabel' | translate }}</small>
+      <b>{{ unit?.unitNumber }}</b>
     </div>
-
-    <div class="status-progress-row">
-      <span class="status-badge" [ngClass]="'status-badge--' + headerStatusConfig.mod">
-        <i-tabler [name]="headerStatusConfig.icon" class="status-icon"></i-tabler>
-        {{ headerStatusConfig.labelKey | translate }}
-      </span>
-
-      @if (canBan && unitId) {
-        <app-ban-listing-button
-          kind="unit"
-          size="sm"
-          [listingId]="unitId"
-          [listingName]="unit?.title ?? ''"
-          (changed)="onBanChanged()" />
-      }
-
-      <div class="progress-section">
-        <span class="progress-title">{{ 'd3.unitReview.status.progressLabel' | translate }}</span>
-        <div class="progress-bar-wrap">
-          <div class="progress-bar" [style.width.%]="progressPercent"></div>
-        </div>
-        <span class="progress-count">{{ 'd3.unitReview.status.progressCount' | translate: { completed: completedCount, total: totalCount } }}</span>
+    <div class="tw-flex tw-min-w-[240px] tw-flex-1 tw-flex-col tw-gap-2">
+      <div class="tw-flex tw-flex-wrap tw-items-center tw-gap-2">
+        <h2 class="tw-m-0 tw-text-2xl tw-font-black tw-leading-snug tw-text-site-ink">{{ unit?.title }}</h2>
+        <span class="ur-pill" [ngClass]="'is-' + statusTone(headerStatusConfig.mod)">
+          <i-tabler [name]="headerStatusConfig.icon" class="icon-14"></i-tabler>
+          {{ headerStatusConfig.labelKey | translate }}
+        </span>
+      </div>
+      <div class="tw-flex tw-flex-wrap tw-items-center tw-gap-x-3.5 tw-gap-y-1.5 tw-text-[13px] tw-text-site-sub">
+        @if (unitDetail?.propertyName) {
+          <span class="ur-bld"><i-tabler name="building" class="icon-14"></i-tabler>{{ unitDetail?.propertyName }}</span>
+        }
+        @if (unit?.district) {
+          <span class="tw-inline-flex tw-items-center tw-gap-1"><i-tabler name="map-pin" class="icon-14"></i-tabler>{{ unit?.district }}</span>
+        }
+        @if (unitFacts) {
+          <span>{{ unitFacts }}</span>
+        }
       </div>
     </div>
-  </div>
+    @if (canBan && unitId) {
+      <app-ban-listing-button kind="unit" [listingId]="unitId" [listingName]="unit?.title ?? ''" (changed)="onBanChanged()" />
+    }
+  </section>
 
   @if (isBanned) {
     <app-listing-ban-banner
@@ -55,143 +49,151 @@
       (changed)="onBanChanged()" />
   }
 
-  <div class="review-sections-grid">
-    @for (section of visibleSections; track section.titleKey; let i = $index) {
-      <div
-        class="unit-review-card"
-        [class.unit-review-card--decided]="isSectionDecided(section.key)"
-        [class.unit-review-card--approved]="isSectionApproved(section.key)"
-        [class.unit-review-card--rejected]="isSectionRejected(section.key)">
-        <div class="card-top-row">
-          <span class="icon-box">
-            <i-tabler [name]="isSectionDecided(section.key) ? 'help' : section.icon"></i-tabler>
-          </span>
-          @if (isInformationalSection(section)) {
-            <span class="info-tag">{{ infoBadgeKey(section) | translate }}</span>
-          } @else if (isSectionApproved(section.key)) {
-            <span class="decision-badge decision-badge--approved">
-              <i-tabler name="circle-check" class="decision-icon"></i-tabler>
-              {{ 'd3.unitReview.status.approved' | translate }}
-            </span>
-          } @else if (isSectionRejected(section.key)) {
-            <span class="decision-badge decision-badge--rejected">
-              <i-tabler name="circle-x" class="decision-icon"></i-tabler>
-              {{ 'd3.unitReview.status.rejected' | translate }}
-            </span>
-          } @else {
-            <span class="checkbox-circle"></span>
-          }
-        </div>
+  <!-- ===== Sections: progress ring + one card per section ===== -->
+  <section class="ur-card tw-flex tw-flex-col tw-gap-4 tw-p-[18px] tw-animate-rise" style="animation-delay: 80ms">
+    <div class="tw-flex tw-flex-wrap tw-items-center tw-gap-3.5">
+      <div class="tw-relative tw-h-[58px] tw-w-[58px] tw-shrink-0">
+        <svg viewBox="0 0 58 58" class="tw-h-full tw-w-full -tw-rotate-90">
+          <circle cx="29" cy="29" r="24" fill="none" stroke="var(--d3-ink-100)" stroke-width="5"></circle>
+          <circle cx="29" cy="29" r="24" fill="none" stroke-width="5" stroke-linecap="round" class="ur-ring"
+            [attr.stroke]="ringColor" [attr.stroke-dasharray]="ringLength" [attr.stroke-dashoffset]="ringOffset"></circle>
+        </svg>
+        <span class="tw-absolute tw-inset-0 tw-grid tw-place-items-center tw-text-[13px] tw-font-black tw-tabular-nums tw-text-site-ink">{{ completedCount }}/{{ totalCount }}</span>
+      </div>
+      <div class="tw-min-w-[200px] tw-flex-1">
+        <h2 class="tw-m-0 tw-text-base tw-font-black tw-text-site-ink">{{ 'd3.unitReview.layout.sectionsTitle' | translate }}</h2>
+        <p class="tw-m-0 tw-mt-0.5 tw-text-[13px] tw-text-site-sub">
+          {{ allSectionsDecided
+            ? ('d3.unitReview.layout.allReviewed' | translate)
+            : ('d3.unitReview.layout.remaining' | translate: { count: totalCount - completedCount, total: totalCount }) }}
+        </p>
+      </div>
+      <div class="tw-flex tw-flex-wrap tw-gap-2">
+        <span class="ur-pill is-ok">{{ approvedCount }} {{ 'd3.unitReview.finalReview.approvedStat' | translate }}</span>
+        <span class="ur-pill is-mute">{{ pendingCount }} {{ 'd3.unitReview.finalReview.pendingStat' | translate }}</span>
+        <span class="ur-pill is-bad">{{ rejectedCount }} {{ 'd3.unitReview.finalReview.rejectedStat' | translate }}</span>
+      </div>
+    </div>
 
-        <div class="title-stack">
-          <span class="title">{{ sectionNumber(i) }}. {{ section.titleKey | translate }}</span>
-          <p class="desc">{{ getSectionDescription(section.key) || (section.descKey | translate) }}</p>
-        </div>
-
-        @if (isInformationalSection(section) && !opensInformationalPage(section)) {
-          <span class="active-badge">
-            <i-tabler name="check" class="active-icon"></i-tabler>
-            {{ activeBadgeKey | translate }}
-          </span>
+    <div class="tw-grid tw-grid-cols-[repeat(auto-fill,minmax(250px,1fr))] tw-gap-3">
+      @for (section of visibleSections; track section.titleKey; let i = $index) {
+        @if (isInformationalSection(section)) {
+          <div class="ur-sec is-info tw-animate-rise" [style.animation-delay.ms]="140 + i * 60">
+            <div class="ur-sec__top">
+              <span class="ur-sec__ic"><i-tabler [name]="section.icon" class="icon-18"></i-tabler></span>
+              <h3>{{ sectionNumber(i) }}. {{ section.titleKey | translate }}</h3>
+              <span class="ur-pill is-mute">{{ infoBadgeKey(section) | translate }}</span>
+            </div>
+            <p class="ur-sec__desc">{{ getSectionDescription(section.key) || (section.descKey | translate) }}</p>
+            <div class="ur-sec__foot">
+              @if (opensInformationalPage(section)) {
+                <span></span>
+                <button type="button" class="ur-go" (click)="onReviewSection(section)">
+                  {{ (section.reviewBtnKey ?? '') | translate }}
+                  <i-tabler [name]="currentDir === 'rtl' ? 'arrow-left' : 'arrow-right'" class="icon-14 ur-nudge"></i-tabler>
+                </button>
+              } @else {
+                <span class="ur-pill is-ok"><i-tabler name="check" class="icon-12"></i-tabler>{{ activeBadgeKey | translate }}</span>
+              }
+            </div>
+          </div>
         } @else {
-          <button class="review-btn" [class.review-btn--icon]="isSectionDecided(section.key)" type="button" (click)="onReviewSection(section)">
-            @if (shouldShowReviewButtonLabel(section.key)) {
-              {{ (section.reviewBtnKey ?? '') | translate }}
+          <button type="button" class="ur-sec tw-animate-rise" (click)="onReviewSection(section)"
+            [class.is-ok]="isSectionApproved(section.key)" [class.is-bad]="isSectionRejected(section.key)"
+            [class.is-next]="section.key === nextSectionKey && !isReadOnly"
+            [style.animation-delay.ms]="140 + i * 60">
+            @if (section.key === nextSectionKey && !isReadOnly) {
+              <span class="ur-next">{{ (completedCount ? 'd3.unitReview.layout.next' : 'd3.unitReview.layout.startHere') | translate }}</span>
             }
-            <i-tabler [name]="currentDir === 'rtl' ? 'chevron-left' : 'chevron-right'" class="review-btn-icon"></i-tabler>
+            <div class="ur-sec__top">
+              <span class="ur-sec__ic"><i-tabler [name]="section.icon" class="icon-18"></i-tabler></span>
+              <h3>{{ sectionNumber(i) }}. {{ section.titleKey | translate }}</h3>
+              <span class="ur-num">
+                @if (isSectionApproved(section.key)) {
+                  <i-tabler name="check" class="icon-14"></i-tabler>
+                } @else if (isSectionRejected(section.key)) {
+                  <i-tabler name="x" class="icon-14"></i-tabler>
+                } @else {
+                  {{ sectionNumber(i) }}
+                }
+              </span>
+            </div>
+            <p class="ur-sec__desc">{{ getSectionDescription(section.key) || (section.descKey | translate) }}</p>
+            <div class="ur-sec__foot">
+              <span class="ur-pill" [ngClass]="isSectionApproved(section.key) ? 'is-ok' : isSectionRejected(section.key) ? 'is-bad' : 'is-mute'">
+                {{ (isSectionApproved(section.key) ? 'd3.unitReview.status.approved'
+                  : isSectionRejected(section.key) ? 'd3.unitReview.status.rejected' : 'd3.unitReview.layout.pending') | translate }}
+              </span>
+              <span class="ur-go">
+                {{ (isSectionDecided(section.key) || isReadOnly ? 'd3.unitReview.layout.open' : 'd3.unitReview.layout.startReview') | translate }}
+                <i-tabler [name]="currentDir === 'rtl' ? 'arrow-left' : 'arrow-right'" class="icon-14 ur-nudge"></i-tabler>
+              </span>
+            </div>
           </button>
         }
-      </div>
-    }
-  </div>
-
-  <div class="final-review-section">
-    <div class="final-review-header">
-      <span class="final-review-title">{{ 'd3.unitReview.finalReview.title' | translate }}</span>
-    </div>
-
-    <div class="final-review-stats">
-      <div class="review-stat review-stat--approved">
-        <i-tabler name="circle-check" class="stat-icon"></i-tabler>
-        <div class="stat-info">
-          <span class="stat-count">{{ approvedCount }}</span>
-          <span class="stat-label">{{ 'd3.unitReview.finalReview.approvedStat' | translate }}</span>
-        </div>
-      </div>
-      <div class="review-stat review-stat--pending" [class.review-stat--zero]="pendingCount === 0">
-        <i-tabler name="clock" class="stat-icon"></i-tabler>
-        <div class="stat-info">
-          <span class="stat-count">{{ pendingCount }}</span>
-          <span class="stat-label">{{ 'd3.unitReview.finalReview.pendingStat' | translate }}</span>
-        </div>
-      </div>
-      <div class="review-stat review-stat--rejected" [class.review-stat--zero]="rejectedCount === 0">
-        <i-tabler name="circle-x" class="stat-icon"></i-tabler>
-        <div class="stat-info">
-          <span class="stat-count">{{ rejectedCount }}</span>
-          <span class="stat-label">{{ 'd3.unitReview.finalReview.rejectedStat' | translate }}</span>
-        </div>
-      </div>
-    </div>
-
-    @if (hasAnyRejectedSection) {
-      <div class="final-review-alert final-review-alert--warning">
-        <i-tabler name="alert-circle" class="alert-icon"></i-tabler>
-        <span>{{ 'd3.unitReview.finalReview.hasRejectionWarning' | translate }}</span>
-      </div>
-    } @else if (isViewMode && allSectionsDecided && !isFinalApproved) {
-      <div class="final-review-alert final-review-alert--success">
-        <i-tabler name="circle-check" class="alert-icon"></i-tabler>
-        <span>{{ 'd3.unitReview.finalReview.alreadyApproved' | translate }}</span>
-      </div>
-    } @else if (allSectionsDecided && !isFinalApproved) {
-      <div class="final-review-alert final-review-alert--success">
-        <i-tabler name="circle-check" class="alert-icon"></i-tabler>
-        <span>{{ 'd3.unitReview.finalReview.readyToApprove' | translate }}</span>
-      </div>
-    }
-  </div>
-
-  @if (!isFinalApproved || finalNotes.trim()) {
-  <div class="final-notes-section">
-    <div class="notes-label-row">
-      <span class="input-label">
-        {{ (unitDetail?.overallStatus === 'Rejected' ? 'd3.unitReview.finalNotes.rejectionReasonLabel' : 'd3.unitReview.finalNotes.label') | translate }}
-      </span>
-      @if (!isReadOnly) {
-        <small class="notes-hint">{{ (unitDetail?.isDisplayed ? 'd3.unitReview.finalNotes.requiredHint' : 'd3.unitReview.finalNotes.optionalHint') | translate }}</small>
       }
     </div>
-    <textarea
-      [(ngModel)]="finalNotes"
-      [readonly]="isReadOnly"
-      [class.is-readonly]="isReadOnly"
-      [placeholder]="'d3.unitReview.finalNotes.placeholder' | translate"
-      rows="3">
-    </textarea>
-  </div>
-  }
+  </section>
 
-  @if (!isReadOnly) {
-  <div class="action-buttons">
-    <button
-      class="btn btn-approve"
-      type="button"
-      [disabled]="isApproveDisabled"
-      (click)="onApprove()">
-      <span>{{ 'd3.unitReview.actions.approve' | translate }}</span>
-      <i-tabler name="circle-check" class="btn-icon"></i-tabler>
-    </button>
-    <button
-      class="btn btn-reject"
-      type="button"
-      [disabled]="isRejectDisabled"
-      (click)="onReject()">
-      <span>{{ 'd3.unitReview.actions.reject' | translate }}</span>
-      <i-tabler name="circle-x" class="btn-icon"></i-tabler>
-    </button>
-  </div>
-  }
+  <!-- ===== Final review: content follows the state ===== -->
+  <section class="ur-card tw-flex tw-flex-col tw-gap-3.5 tw-p-[18px] tw-animate-rise" style="animation-delay: 160ms"
+    [ngClass]="hasAnyRejectedSection ? 'is-bad' : (allSectionsDecided ? 'is-ok' : '')">
+    <div class="tw-flex tw-items-center tw-gap-3">
+      @if (hasAnyRejectedSection) {
+        <span class="ur-d-ic tw-bg-[var(--d3-red-50)] tw-text-[var(--d3-red-600)]"><i-tabler name="circle-x" class="icon-22"></i-tabler></span>
+        <div>
+          <h3 class="ur-d-title">{{ 'd3.unitReview.finalReview.title' | translate }}</h3>
+          <p class="ur-d-desc">{{ 'd3.unitReview.finalReview.hasRejectionWarning' | translate }}</p>
+        </div>
+      } @else if (isFinalApproved || (isViewMode && allSectionsDecided)) {
+        <span class="ur-d-ic tw-bg-[var(--d3-green-50)] tw-text-[var(--d3-green-600)]"><i-tabler name="circle-check" class="icon-22"></i-tabler></span>
+        <div>
+          <h3 class="ur-d-title">{{ 'd3.unitReview.finalReview.title' | translate }}</h3>
+          <p class="ur-d-desc">{{ 'd3.unitReview.finalReview.alreadyApproved' | translate }}</p>
+        </div>
+      } @else if (allSectionsDecided) {
+        <span class="ur-d-ic tw-bg-[var(--d3-green-50)] tw-text-[var(--d3-green-600)]"><i-tabler name="confetti" class="icon-22"></i-tabler></span>
+        <div>
+          <h3 class="ur-d-title">{{ 'd3.unitReview.finalReview.title' | translate }}</h3>
+          <p class="ur-d-desc">{{ 'd3.unitReview.finalReview.readyToApprove' | translate }}</p>
+        </div>
+      } @else {
+        <span class="ur-d-ic tw-border tw-border-solid tw-border-site-line tw-bg-site-canvas tw-text-site-sub"><i-tabler name="lock" class="icon-22"></i-tabler></span>
+        <div>
+          <h3 class="ur-d-title">{{ 'd3.unitReview.finalReview.title' | translate }}</h3>
+          <p class="ur-d-desc">{{ 'd3.unitReview.layout.lockHint' | translate }}</p>
+        </div>
+      }
+    </div>
 
+    @if (!isFinalApproved || finalNotes.trim()) {
+      <div>
+        <label for="ur-notes" class="tw-mb-1.5 tw-flex tw-flex-wrap tw-justify-between tw-gap-2 tw-text-[13px] tw-font-extrabold tw-text-site-ink">
+          {{ (unitDetail?.overallStatus === 'Rejected' ? 'd3.unitReview.finalNotes.rejectionReasonLabel' : 'd3.unitReview.finalNotes.label') | translate }}
+          @if (!isReadOnly) {
+            <small class="tw-text-xs tw-font-semibold tw-text-site-faint">{{ (unitDetail?.isDisplayed ? 'd3.unitReview.finalNotes.requiredHint' : 'd3.unitReview.finalNotes.optionalHint') | translate }}</small>
+          }
+        </label>
+        <textarea id="ur-notes" rows="3" class="ur-textarea"
+          [(ngModel)]="finalNotes"
+          [readonly]="isReadOnly"
+          [placeholder]="'d3.unitReview.finalNotes.placeholder' | translate"></textarea>
+      </div>
+    }
+
+    @if (!isReadOnly) {
+      <div class="tw-flex tw-flex-wrap tw-gap-2">
+        <button type="button" class="ur-btn ur-btn--ok" [disabled]="isApproveDisabled" (click)="onApprove()">
+          <i-tabler name="circle-check" class="icon-18"></i-tabler>
+          {{ 'd3.unitReview.actions.approve' | translate }}
+        </button>
+        <button type="button" class="ur-btn ur-btn--no" [disabled]="isRejectDisabled" (click)="onReject()">
+          <i-tabler name="circle-x" class="icon-18"></i-tabler>
+          {{ 'd3.unitReview.actions.reject' | translate }}
+        </button>
+      </div>
+    }
+  </section>
+  </div>
   }
 </div>

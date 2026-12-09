@@ -39,14 +39,14 @@
   margin: 0;
   font-size: 22px;
   font-weight: 800;
-  color: #111110;
+  color: var(--d3-ink-900);
 }
 
 .hero-subtitle {
   margin: 0;
   font-size: 13px;
   font-weight: 500;
-  color: #6B6B67;
+  color: var(--d3-ink-600);
 }
 
 .phone-icon {
@@ -54,8 +54,8 @@
   width: 32px;
   height: 32px;
   border-radius: 10px;
-  background: #111110;
-  color: #fff;
+  background: var(--d3-ink-900);
+  color: var(--d3-ink-0);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -95,33 +95,33 @@
   line-height: 1;
 
   &.stat-circle-total {
-    background: #111110;
-    color: #fff;
+    background: var(--d3-ink-900);
+    color: var(--d3-ink-0);
   }
 
   &.stat-circle-active {
-    background: #16A34A;
-    color: #fff;
+    background: var(--d3-green-600);
+    color: var(--d3-ink-0);
   }
 }
 
 .stat-label {
   font-size: 13px;
   font-weight: 600;
-  color: #4B5563;
+  color: var(--d3-gray-600);
 }
 
 .stat-divider {
   width: 1px;
   height: 16px;
-  background: #E8E8E4;
+  background: var(--d3-ink-200);
 }
 
 // ── Table card ────────────────────────────────────────────────────────────
 
 .cs-card {
-  background: #fff;
-  border: 1px solid #E8E8E4;
+  background: var(--d3-ink-0);
+  border: 1px solid var(--d3-ink-200);
   border-radius: 16px;
   overflow: hidden;
 }
@@ -136,15 +136,15 @@
   height: 38px;
   padding: 0 16px;
   border-radius: 10px;
-  background: #111110;
-  color: #fff;
+  background: var(--d3-ink-900);
+  color: var(--d3-ink-0);
   font-size: 13px;
   font-weight: 700;
   white-space: nowrap;
   transition: background 0.15s;
 
   &:hover {
-    background: #2b2b29;
+    background: var(--d3-ink-800);
   }
 }
 
@@ -163,20 +163,20 @@
 
 .table-head {
   height: 42px;
-  background: #FDFDFB;
-  border-bottom: 1px solid #E8E8E4;
-  color: #6B6B67;
+  background: var(--d3-ink-25);
+  border-bottom: 1px solid var(--d3-ink-200);
+  color: var(--d3-ink-600);
   font-size: 12px;
   font-weight: 700;
 }
 
 .table-row {
   min-height: 68px;
-  border-bottom: 1px solid #E8E8E4;
+  border-bottom: 1px solid var(--d3-ink-200);
   transition: background 0.12s;
 
   &:hover {
-    background: #FBFBFA;
+    background: var(--d3-ink-25);
   }
 
   &:last-child {
@@ -204,9 +204,9 @@
   height: 26px;
   padding: 0 12px;
   border-radius: 999px;
-  background: #EFF6FF;
-  border: 1px solid #CFE0FF;
-  color: #2563EB;
+  background: var(--d3-blue-50);
+  border: 1px solid var(--d3-blue-200);
+  color: var(--d3-blue-600);
   font-size: 11px;
   font-weight: 700;
   white-space: nowrap;
@@ -229,7 +229,7 @@
   align-items: center;
   gap: 6px;
   max-width: 100%;
-  color: #111110;
+  color: var(--d3-ink-900);
   text-decoration: none;
 
   &:hover .audio-link-text {
@@ -237,7 +237,7 @@
   }
 
   i-tabler {
-    color: #9E9E9A;
+    color: var(--d3-ink-500);
     flex-shrink: 0;
   }
 }
@@ -257,9 +257,9 @@
   height: 26px;
   padding: 0 12px;
   border-radius: 999px;
-  background: #F7F7F5;
-  border: 1px solid #ECECE8;
-  color: #111110;
+  background: var(--d3-ink-50);
+  border: 1px solid var(--d3-ink-150);
+  color: var(--d3-ink-900);
   font-size: 12px;
   font-weight: 700;
   direction: ltr;
@@ -269,7 +269,7 @@
 .updated-date {
   font-size: 12px;
   font-weight: 500;
-  color: #6B6B67;
+  color: var(--d3-ink-600);
   white-space: nowrap;
 }
 
@@ -292,19 +292,19 @@
   }
 
   &.status-active {
-    color: #16A34A;
-    background: #F0FDF4;
-    border-color: #BBF7D0;
+    color: var(--d3-green-600);
+    background: var(--d3-green-50);
+    border-color: var(--d3-green-200);
 
-    &::before { background: #22C55E; }
+    &::before { background: var(--d3-green-500); }
   }
 
   &.status-inactive {
-    color: #6B7280;
-    background: #F4F4F5;
-    border-color: #E5E7EB;
+    color: var(--d3-gray-500);
+    background: var(--d3-zinc-100);
+    border-color: var(--d3-gray-200);
 
-    &::before { background: #9CA3AF; }
+    &::before { background: var(--d3-gray-400); }
   }
 }
 
@@ -315,14 +315,14 @@
   width: 34px;
   height: 34px;
   border-radius: 8px;
-  color: #6B6B67;
+  color: var(--d3-ink-600);
   display: inline-flex;
   align-items: center;
   justify-content: center;
 
   &:hover {
-    background: #F7F7F5;
-    color: #111110;
+    background: var(--d3-ink-50);
+    color: var(--d3-ink-900);
   }
 }
 
@@ -339,25 +339,25 @@
     align-items: center;
     justify-content: flex-start;
     gap: 8px;
-    color: #111110;
+    color: var(--d3-ink-900);
 
     i-tabler {
       flex-shrink: 0;
     }
 
     &.menu-item-success {
-      color: #16A34A;
+      color: var(--d3-green-600);
 
       i-tabler {
-        color: #16A34A;
+        color: var(--d3-green-600);
       }
     }
 
     &.menu-item-danger {
-      color: #DC2626;
+      color: var(--d3-red-600);
 
       i-tabler {
-        color: #DC2626;
+        color: var(--d3-red-600);
       }
     }
   }
@@ -370,7 +370,7 @@
   justify-content: center;
   gap: 12px;
   padding: 48px 24px;
-  color: #9E9E9A;
+  color: var(--d3-ink-500);
   font-size: 13px;
 }
 
@@ -384,13 +384,13 @@
   height: 38px;
   padding: 0 16px;
   border-radius: 10px;
-  border: 1px solid #E8E8E4;
-  color: #111110;
+  border: 1px solid var(--d3-ink-200);
+  color: var(--d3-ink-900);
   font-size: 13px;
   font-weight: 700;
 
   &:hover {
-    background: #F7F7F5;
+    background: var(--d3-ink-50);
   }
 }
 
@@ -430,7 +430,9 @@
   }
 
   .table-row {
-    grid-template-columns: 1fr auto;
+    // minmax(0, 1fr) instead of 1fr: a plain 1fr can't shrink below its
+    // content, so a long options chip pushed status and ⋮ off the card.
+    grid-template-columns: minmax(0, 1fr) auto;
     grid-template-areas:
       "scenario actions"
       "audio  actions"
@@ -448,4 +450,22 @@
   .col-options { grid-area: options; justify-content: flex-start; }
   .col-status { grid-area: status; justify-content: flex-end; }
   .col-updated { grid-area: updated; justify-content: flex-start; }
+
+  .col-scenario,
+  .col-options {
+    min-width: 0;
+  }
+
+  // Let the option digits wrap onto more lines instead of widening the column.
+  .digits-chip {
+    display: inline-block;
+    max-width: 100%;
+    height: auto;
+    min-height: 26px;
+    padding: 4px 12px;
+    line-height: 1.4;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    box-sizing: border-box;
+  }
 }

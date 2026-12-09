@@ -1,0 +1,296 @@
+$ink: var(--d3-ink-950);
+$sub: var(--d3-slate-500);
+$line: var(--d3-slate-200);
+
+:host { display: block; }
+
+.cd { display: flex; flex-direction: column; gap: 16px; font-family: 'Cairo', sans-serif; }
+
+// ── Hero ──────────────────────────────────────────────────────────────
+.cd-hero {
+  background: var(--d3-ink-0);
+  border: 1px solid $line;
+  border-radius: 24px;
+  padding: 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.cd-hero-top { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+
+.cd-avatar {
+  flex-shrink: 0;
+  width: 64px;
+  height: 64px;
+  border-radius: 20px;
+  background: linear-gradient(135deg, var(--d3-slate-100), var(--d3-slate-200));
+  color: var(--d3-ink-900);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 22px;
+  font-weight: 900;
+  letter-spacing: 0.5px;
+  box-shadow: inset 0 0 0 1px rgba(15, 23, 42, 0.06);
+  i-tabler { display: flex; }
+  &.is-susp { background: var(--d3-orange-50); color: var(--d3-orange-700); box-shadow: inset 0 0 0 1px var(--d3-orange-100); }
+  &.is-ban  { background: var(--d3-red-50);    color: var(--d3-red-700);    box-shadow: inset 0 0 0 1px var(--d3-red-100); }
+}
+
+.cd-who {
+  flex: 1;
+  min-width: 220px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  h2 { margin: 0; font-size: 24px; line-height: 1.3; font-weight: 900; color: $ink; overflow-wrap: anywhere; }
+}
+
+.cd-meta { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+.cd-role {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 13px;
+  font-weight: 700;
+  color: $sub;
+  i-tabler { display: flex; }
+}
+
+.cd-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 26px;
+  padding: 0 10px;
+  border-radius: 999px;
+  font-size: 12.5px;
+  font-weight: 800;
+  i-tabler { display: flex; }
+  &.is-ok   { background: var(--d3-green-50); color: var(--d3-green-700); border: 1px solid var(--d3-green-100); }
+  &.is-warn { background: var(--d3-amber-50); color: var(--d3-amber-700); border: 1px solid var(--d3-amber-100); }
+}
+
+.cd-ends {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12.5px;
+  color: var(--d3-orange-700);
+  font-weight: 700;
+  i-tabler { display: flex; }
+}
+
+.cd-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 44px;
+  padding: 0 18px;
+  border-radius: 14px;
+  border: 1px solid $ink;
+  background: $ink;
+  color: var(--d3-ink-0);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: background-color 0.15s, border-color 0.15s;
+  i-tabler { display: flex; }
+  &:hover { background: var(--d3-ink-800); border-color: var(--d3-ink-800); }
+  &.is-ghost { background: var(--d3-ink-0); color: $ink; border-color: $line; &:hover { background: var(--d3-slate-50); } }
+  &:focus-visible { outline: 2px solid var(--d3-blue-500); outline-offset: 2px; }
+}
+
+// ── Contact chips ─────────────────────────────────────────────────────
+.cd-contact {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.cd-chip {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  padding: 12px 14px;
+  border-radius: 16px;
+  background: var(--d3-slate-50);
+  border: 1px solid var(--d3-slate-100);
+}
+
+.cd-chip-ic {
+  flex-shrink: 0;
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+  background: var(--d3-ink-0);
+  border: 1px solid $line;
+  color: var(--d3-ink-700);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  i-tabler { display: flex; }
+}
+
+.cd-chip-txt {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  small { font-size: 12px; font-weight: 700; color: $sub; }
+  b {
+    font-size: 14.5px;
+    font-weight: 800;
+    color: $ink;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    text-align: start; // follows the page: right in Arabic, left in English; the <bdi dir="ltr"> keeps "+20…" in order
+  }
+}
+
+.cd-copy {
+  all: unset;
+  flex-shrink: 0;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--d3-slate-500);
+  cursor: pointer;
+  transition: background-color 0.15s, color 0.15s;
+  i-tabler { display: flex; }
+  &:hover { background: var(--d3-ink-0); color: $ink; }
+  &:focus-visible { outline: 2px solid var(--d3-blue-500); outline-offset: 2px; }
+}
+
+// ── Account facts ─────────────────────────────────────────────────────
+.cd-facts {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 0;
+  border-top: 1px solid var(--d3-slate-100);
+  padding-top: 16px;
+}
+
+.cd-fact {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding-inline: 14px;
+  &:first-child { padding-inline-start: 0; }
+  & + & { border-inline-start: 1px solid var(--d3-slate-100); }
+  > div { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+  small { font-size: 12px; font-weight: 700; color: $sub; }
+  b {
+    font-size: 14px;
+    font-weight: 800;
+    color: $ink;
+    // A long value (e.g. "المملكة العربية السعودية") wraps to a second line instead of being cut;
+    // past two lines it ends in "…" and the nationality's full name shows in a tooltip.
+    white-space: normal;
+    overflow-wrap: anywhere;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    overflow: hidden;
+    text-align: start; // follows the page: right in Arabic, left in English; the <bdi dir="ltr"> keeps "+20…" in order
+    // The masked ID number stays on one line so its digits never split.
+    bdi { white-space: nowrap; }
+  }
+}
+
+.cd-fact-ic {
+  flex-shrink: 0;
+  width: 36px;
+  height: 36px;
+  border-radius: 11px;
+  background: var(--d3-slate-50);
+  color: var(--d3-slate-600);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  i-tabler { display: flex; }
+}
+
+// ── Booking numbers ───────────────────────────────────────────────────
+.cd-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.cd-stat {
+  --tone-bg: var(--d3-slate-50);
+  --tone-fg: var(--d3-slate-600);
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 16px 18px;
+  background: var(--d3-ink-0);
+  border: 1px solid $line;
+  border-radius: 20px;
+  > div { display: flex; flex-direction: column; min-width: 0; }
+  b { font-size: 26px; line-height: 1.15; font-weight: 900; color: $ink; }
+  small { font-size: 13px; font-weight: 700; color: $sub; }
+
+  &.is-blue  { --tone-bg: var(--d3-blue-50);    --tone-fg: var(--d3-blue-600); }
+  &.is-teal  { --tone-bg: var(--d3-teal-50);    --tone-fg: var(--d3-teal-600); }
+  &.is-green { --tone-bg: var(--d3-green-50);   --tone-fg: var(--d3-green-600); }
+  &.is-red   { --tone-bg: var(--d3-red-50);     --tone-fg: var(--d3-red-600); }
+
+  // Zero stays readable but quiet, so the non-zero numbers stand out.
+  &.is-zero {
+    b { color: var(--d3-slate-400); }
+    .cd-stat-ic { background: var(--d3-slate-50); color: var(--d3-slate-400); }
+  }
+}
+
+.cd-stat-ic {
+  flex-shrink: 0;
+  width: 46px;
+  height: 46px;
+  border-radius: 14px;
+  background: var(--tone-bg);
+  color: var(--tone-fg);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  i-tabler { display: flex; }
+}
+
+// ── Empty / error ─────────────────────────────────────────────────────
+.cd-state { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 32px 16px; }
+.cd-state-actions { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+
+@media (max-width: 1100px) {
+  .cd-facts {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    row-gap: 14px;
+  }
+  .cd-fact { padding-inline: 0; & + & { border-inline-start: 0; } }
+}
+
+@media (max-width: 760px) {
+  .cd-hero { padding: 16px; }
+  .cd-contact { grid-template-columns: 1fr; }
+  .cd-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .cd-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .cd-btn { width: 100%; justify-content: center; }
+}
+
+// Phones: a tighter card leaves room for the label ("Completed", "إقامة جارية") next to the icon.
+@media (max-width: 420px) {
+  .cd-stat { padding: 12px; gap: 10px; }
+  .cd-stat-ic { width: 38px; height: 38px; border-radius: 12px; }
+  .cd-stat small { overflow-wrap: anywhere; }
+}

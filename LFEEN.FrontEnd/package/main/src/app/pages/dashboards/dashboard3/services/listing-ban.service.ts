@@ -7,6 +7,8 @@ import {
   ListingBanRefund,
   ListingBanResult,
   ListingKind,
+  MarkBanRefundResolvedRequest,
+  RefundListFilters,
   RefundListResponse,
   RefundStatus,
 } from '../interfaces/listing-ban.model';
@@ -43,10 +45,17 @@ export class ListingBanService {
 
   // ── Refunds ────────────────────────────────────────────────────────────
 
-  /** Omitting status returns every refund. */
-  getRefunds(status: RefundStatus | null, pageNumber = 1, pageSize = 20): Observable<RefundListResponse> {
+  /**
+   * Omitting status returns every refund. TAS-2552 filters: source (listing ban / merchant
+   * or client action), accountId, and sanctionId (opened from a sanction's "view refunds").
+   */
+  getRefunds(filters: RefundStatus | null | RefundListFilters, pageNumber = 1, pageSize = 20): Observable<RefundListResponse> {
+    const f: RefundListFilters = typeof filters === 'object' && filters !== null ? filters : { status: filters };
     const params = new URLSearchParams({ pageNumber: String(pageNumber), pageSize: String(pageSize) });
-    if (status) params.set('status', status);
+    if (f.status) params.set('status', f.status);
+    if (f.source) params.set('source', f.source);
+    if (f.accountId) params.set('accountId', f.accountId);
+    if (f.sanctionId != null) params.set('sanctionId', String(f.sanctionId));
     return this.http.get<RefundListResponse>(`${this.refundsUrl}?${params}`);
   }
 
@@ -56,8 +65,9 @@ export class ListingBanService {
     return this.http.post<ListingBanRefund>(`${this.refundsUrl}/${id}/retry`, {});
   }
 
-  // ManualReview only — after it was settled outside the system (e.g. the gateway dashboard).
-  markRefundResolved(id: number, note: string | null): Observable<ListingBanRefund> {
-    return this.http.post<ListingBanRefund>(`${this.refundsUrl}/${id}/mark-resolved`, note ? { note } : {});
+  // ManualReview only — after it was refunded through the gateway dashboard, or settled
+  // without a refund (BUG-1481: a bare note no longer closes it).
+  markRefundResolved(id: number, body: MarkBanRefundResolvedRequest): Observable<ListingBanRefund> {
+    return this.http.post<ListingBanRefund>(`${this.refundsUrl}/${id}/mark-resolved`, body);
   }
 }

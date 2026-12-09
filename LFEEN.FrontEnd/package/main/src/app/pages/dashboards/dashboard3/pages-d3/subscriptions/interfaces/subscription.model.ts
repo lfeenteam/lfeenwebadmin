@@ -32,7 +32,12 @@ export interface SubscriberAccount {
   statusLabel: string;
   /** monthlyEquivalentTotal: Package lines price ÷ (days ÷ 30), Transaction lines the last 30 days' usage. */
   feesAmountValue: number;
+  /** Every line, lapsed ones included — the details table. */
   services: SubscriptionServiceItem[];
+  /** Only the currently-active lines — the "Active services" column (BUG-2416). */
+  activeServices: SubscriptionServiceItem[];
+  /** The API's activeServiceCount (falls back to activeServices.length) — the count under the name. */
+  activeCount: number;
 }
 
 // ── /api/subscriptions/requests (read-only history) ──────────
@@ -393,6 +398,12 @@ export interface SubscriptionAuditLog {
   actorType: string | null;
   actorUserId: string | null;
   details: string | null;
+  /**
+   * Structured form of `details` (requested in BUG-2406, not sent yet): a sentence id under
+   * `d3.subscriptionLog.detailSentences` plus its values. Preferred over `details` when present.
+   */
+  actionKey?: string | null;
+  params?: Record<string, string | number | null> | null;
   createdAt: string;
 }
 

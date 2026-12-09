@@ -1,0 +1,114 @@
+<div class="lp-backdrop" (click)="close()"></div>
+<div class="lp-wrap" [dir]="dir">
+  <section class="lp-dialog" role="dialog" aria-modal="true" aria-labelledby="lps-title" cdkTrapFocus [cdkTrapFocusAutoCapture]="true">
+    @if (step === 'form') {
+      <header class="lp-dlg-head">
+        <span class="lp-dlg-ic"><i-tabler name="adjustments" class="icon-22"></i-tabler></span>
+        <div class="lp-dlg-copy">
+          <h2 id="lps-title">{{ 'd3.lfeenPayments.status.title' | translate }}</h2>
+          <p><bdi>{{ name }} · {{ 'd3.lfeenPayments.status.current' | translate }}: {{ 'd3.lfeenPayments.merchantStatus.' + merchant.status | translate }}</bdi></p>
+        </div>
+        <button type="button" class="lp-close" (click)="close()" [disabled]="busy" [attr.aria-label]="'d3.lfeenPayments.close' | translate">
+          <i-tabler name="x" class="icon-18"></i-tabler>
+        </button>
+      </header>
+
+      <div class="lp-dlg-body">
+        <fieldset class="st-options">
+          <legend>{{ 'd3.lfeenPayments.status.newStatus' | translate }}</legend>
+          @for (s of options; track s) {
+            <label class="st-option" [class.is-on]="target === s" [attr.data-s]="s">
+              <input type="radio" name="lp-status" [value]="s" [(ngModel)]="target" [disabled]="busy" />
+              <span>
+                <b>{{ 'd3.lfeenPayments.merchantStatus.' + s | translate }}</b>
+                <small>{{ 'd3.lfeenPayments.status.effect.' + s | translate }}</small>
+              </span>
+            </label>
+          }
+        </fieldset>
+        @if (touched && !target) {
+          <span class="lp-error"><i-tabler name="alert-circle" class="icon-14"></i-tabler>{{ 'd3.lfeenPayments.status.pickStatus' | translate }}</span>
+        }
+
+        @if (likelyMissing.length) {
+          <div class="lp-banner is-warn">
+            <i-tabler name="alert-triangle" class="icon-16"></i-tabler>
+            <div>
+              <b>{{ 'd3.lfeenPayments.status.missingWarn' | translate }}</b>
+              <ul>@for (d of likelyMissing; track d) { <li>{{ docLabel(d) }}</li> }</ul>
+            </div>
+          </div>
+        }
+
+        <label class="lp-field">
+          <span>{{ 'd3.lfeenPayments.reason' | translate }}
+            @if (!reasonRequired) { <small>{{ 'd3.lfeenPayments.optional' | translate }}</small> }
+          </span>
+          <textarea class="lp-textarea" rows="3" [(ngModel)]="reason" [disabled]="busy" [attr.maxlength]="reasonMax"
+            [class.is-invalid]="touched && reasonMissing" [attr.aria-invalid]="touched && reasonMissing"
+            [placeholder]="'d3.lfeenPayments.reasonPlaceholder' | translate"></textarea>
+          @if (touched && reasonMissing) {
+            <span class="lp-error"><i-tabler name="alert-circle" class="icon-14"></i-tabler>{{ 'd3.lfeenPayments.reasonRequired' | translate }}</span>
+          } @else {
+            <small class="lp-hint">{{ 'd3.lfeenPayments.status.reasonHint' | translate }}</small>
+          }
+        </label>
+
+        @if (error) {
+          <p class="lp-error" role="alert"><i-tabler name="alert-circle" class="icon-16"></i-tabler>{{ error }}</p>
+        }
+      </div>
+
+      <footer class="lp-dlg-foot">
+        <button type="button" class="lp-btn" (click)="close()" [disabled]="busy">{{ 'd3.lfeenPayments.cancel' | translate }}</button>
+        <button type="button" class="lp-btn" [class.is-primary]="target !== 'suspended'" [class.is-danger-solid]="target === 'suspended'"
+          [class.is-busy]="busy" [disabled]="busy" (click)="submit(false)">
+          @if (busy) { <i-tabler name="loader-2" class="icon-16"></i-tabler> }
+          {{ 'd3.lfeenPayments.status.save' | translate }}
+        </button>
+      </footer>
+    } @else {
+      <header class="lp-dlg-head">
+        <span class="lp-dlg-ic is-warn"><i-tabler name="alert-triangle" class="icon-22"></i-tabler></span>
+        <div class="lp-dlg-copy">
+          <h2 id="lps-title">{{ 'd3.lfeenPayments.status.forceTitle' | translate }}</h2>
+          <p>{{ 'd3.lfeenPayments.status.forceDesc' | translate }}</p>
+        </div>
+        <button type="button" class="lp-close" (click)="close()" [disabled]="busy" [attr.aria-label]="'d3.lfeenPayments.close' | translate">
+          <i-tabler name="x" class="icon-18"></i-tabler>
+        </button>
+      </header>
+
+      <div class="lp-dlg-body">
+        <div class="lp-banner is-warn">
+          <i-tabler name="file-alert" class="icon-16"></i-tabler>
+          <div>
+            <b>{{ 'd3.lfeenPayments.status.notAcceptedList' | translate }}</b>
+            @if (missing.length) {
+              <ul>@for (d of missing; track d) { <li>{{ docLabel(d) }}</li> }</ul>
+            } @else {
+              <div>{{ 'd3.lfeenPayments.status.notAcceptedUnknown' | translate }}</div>
+            }
+          </div>
+        </div>
+
+        <label class="lp-check">
+          <input type="checkbox" [(ngModel)]="forceAck" [disabled]="busy" />
+          <span>{{ 'd3.lfeenPayments.status.forceAck' | translate }}</span>
+        </label>
+
+        @if (error) {
+          <p class="lp-error" role="alert"><i-tabler name="alert-circle" class="icon-16"></i-tabler>{{ error }}</p>
+        }
+      </div>
+
+      <footer class="lp-dlg-foot">
+        <button type="button" class="lp-btn" (click)="back()" [disabled]="busy">{{ 'd3.lfeenPayments.back' | translate }}</button>
+        <button type="button" class="lp-btn is-danger-solid" [class.is-busy]="busy" [disabled]="busy || !forceAck" (click)="submit(true)">
+          <i-tabler [name]="busy ? 'loader-2' : 'shield-check'" class="icon-16"></i-tabler>
+          {{ 'd3.lfeenPayments.status.forceButton' | translate }}
+        </button>
+      </footer>
+    }
+  </section>
+</div>

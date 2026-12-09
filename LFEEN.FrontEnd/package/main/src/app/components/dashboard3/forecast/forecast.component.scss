@@ -1,0 +1,491 @@
+// TAS-3223 — platform occupancy forecast card. Shared card anatomy (.d3-surface,
+// .d3-skeleton, .d3-panel-error, .d3-apx-tip…) comes from assets/scss/d3/_dashboard.scss;
+// every colour is a palette variable, so light/dark follow ThemeService on their own.
+
+:host {
+  display: block;
+  min-width: 0;
+}
+
+// The card's own sr-only (the shared one only exists under .d3-dash). Applied to a div,
+// never to the table itself: a table keeps display:table and grows to its content.
+.d3-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.d3-forecast-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--d3-space-4);
+  padding: var(--d3-space-6);
+
+  @media (max-width: 575px) {
+    padding: var(--d3-space-4);
+  }
+}
+
+.d3-forecast-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--d3-space-3);
+  flex-wrap: wrap;
+}
+
+.d3-forecast-title {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.d3-forecast-tools {
+  display: flex;
+  align-items: center;
+  gap: var(--d3-space-2);
+  flex-wrap: wrap;
+
+  @media (max-width: 575px) {
+    width: 100%;
+  }
+}
+
+// City filter trigger — the same dropdown as the units page's city filter (ink once set).
+.d3-fc-dd {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 40px;
+  max-width: 240px;
+  padding: 0 12px;
+  border: 1px solid var(--d3-ink-200);
+  border-radius: 12px;
+  background: var(--d3-ink-0);
+  color: var(--d3-ink-900);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: border-color 0.25s ease, background-color 0.25s ease, color 0.25s ease;
+
+  &:hover { border-color: var(--d3-ink-300); background: var(--d3-ink-50); }
+  &:focus-visible { outline: 2px solid var(--d3-ink-900); outline-offset: 2px; }
+
+  &__lead, &__chev { color: var(--d3-ink-600); transition: color 0.25s ease, transform 0.3s ease; }
+  &__label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  &.is-open { border-color: var(--d3-ink-900); }
+  &.is-open .d3-fc-dd__chev { transform: rotate(180deg); }
+
+  &.is-set {
+    border-color: var(--d3-ink-900);
+    background: var(--d3-ink-900);
+    color: var(--d3-ink-0);
+
+    .d3-fc-dd__lead, .d3-fc-dd__chev { color: color-mix(in srgb, var(--d3-ink-0) 70%, transparent); }
+  }
+
+  @media (max-width: 575px) {
+    flex: 1;
+    max-width: none;
+
+    .d3-fc-dd__label { flex: 1; text-align: start; }
+  }
+}
+
+// City menu panel (rendered in the overlay, so ::ng-deep) — same look as .ab-menu.
+::ng-deep .mat-mdc-menu-panel.d3-fc-menu {
+  min-width: 220px;
+  max-width: 300px;
+  border: 1px solid var(--d3-ink-200);
+  border-radius: 14px !important;
+  background: var(--d3-ink-0);
+  box-shadow: 0 18px 40px -18px rgba(17, 17, 16, 0.28) !important;
+  font-family: 'Cairo', sans-serif;
+
+  .mat-mdc-menu-content { padding: 6px !important; }
+
+  .d3-fc-menu__search {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    height: 38px;
+    margin-bottom: 6px;
+    padding: 0 10px;
+    border: 1px solid var(--d3-ink-200);
+    border-radius: 10px;
+    color: var(--d3-ink-500);
+
+    &:focus-within { border-color: var(--d3-ink-900); }
+
+    input {
+      flex: 1;
+      min-width: 0;
+      border: 0;
+      outline: 0;
+      background: transparent;
+      color: var(--d3-ink-900);
+      font-family: 'Cairo', sans-serif;
+      font-size: 13px;
+    }
+  }
+
+  .d3-fc-menu__list { max-height: 280px; overflow-y: auto; }
+
+  .d3-fc-menu__item {
+    min-height: 38px;
+    padding: 0 10px;
+    border-radius: 9px;
+    color: var(--d3-ink-900);
+
+    &:hover:not([disabled]) { background: var(--d3-ink-50); }
+    &.is-on { background: var(--d3-ink-100); }
+
+    .mat-mdc-menu-item-text { width: 100%; }
+  }
+
+  .d3-fc-menu__row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    font-family: 'Cairo', sans-serif;
+    font-size: 13px;
+    font-weight: 700;
+  }
+
+  .d3-fc-menu__item.is-on .d3-fc-menu__row { font-weight: 800; }
+  .d3-fc-menu__text { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .d3-fc-menu__empty { margin: 0; padding: 12px; color: var(--d3-ink-500); font-size: 13px; text-align: center; }
+}
+
+.d3-forecast-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--d3-space-4);
+  transition: opacity var(--d3-dur-card, 200ms) ease;
+
+  &.is-refreshing { opacity: 0.55; }
+}
+
+// ── Stat tiles ──
+.d3-forecast-tiles {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--d3-space-3);
+  margin: 0;
+
+  @media (max-width: 767px) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.d3-forecast-tile-skeleton { min-height: 92px; }
+
+.d3-forecast-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding: var(--d3-space-3) var(--d3-space-4);
+  border: 1px solid var(--d3-slate-100);
+  border-radius: var(--d3-radius-lg);
+  background: var(--d3-slate-50);
+
+  dt {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: var(--d3-fs-sm);
+    font-weight: 700;
+    color: var(--d3-text-2);
+  }
+
+  dd {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    margin: 0;
+  }
+}
+
+.d3-forecast-tile-value {
+  align-self: flex-start;
+  font-size: var(--d3-fs-xl);
+  font-weight: 800;
+  color: var(--d3-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.d3-forecast-tile-hint {
+  font-size: var(--d3-fs-xs);
+  font-weight: 600;
+  color: var(--d3-text-3);
+}
+
+// Series colour as a dot — the same marker as the growth chart's tabs.
+.d3-dot {
+  flex-shrink: 0;
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--c);
+
+  &.is-ring {
+    background: var(--d3-ink-0);
+    box-shadow: inset 0 0 0 2px var(--c);
+  }
+}
+
+// ── Notes ──
+.d3-forecast-note {
+  --d3-icon-size: 16px;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0;
+  padding: 10px 14px;
+  border-radius: var(--d3-radius-md);
+  background: var(--d3-slate-50);
+  color: var(--d3-text-2);
+  font-size: var(--d3-fs-sm);
+  font-weight: 600;
+  line-height: 1.6;
+
+  app-d3-icon { flex-shrink: 0; margin-top: 2px; }
+
+  &.is-warn {
+    background: var(--d3-amber-50);
+    color: var(--d3-amber-800);
+    border: 1px solid var(--d3-amber-200);
+  }
+}
+
+// ── Chart + opportunities ──
+.d3-forecast-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  gap: var(--d3-space-4);
+  align-items: start;
+
+  @media (max-width: 1199px) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.d3-forecast-chart {
+  position: relative;
+  min-width: 0;
+  min-height: 300px;
+}
+
+.d3-forecast-chart-placeholder { height: 300px; }
+
+.d3-forecast-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  margin: 0 0 var(--d3-space-2);
+  padding: 0;
+  list-style: none;
+  font-size: var(--d3-fs-xs);
+  font-weight: 700;
+  color: var(--d3-text-2);
+
+  li { display: inline-flex; align-items: center; gap: 6px; }
+}
+
+.d3-forecast-opps {
+  display: flex;
+  flex-direction: column;
+  gap: var(--d3-space-2);
+  min-width: 0;
+  padding: var(--d3-space-4);
+  border: 1px solid var(--d3-slate-100);
+  border-radius: var(--d3-radius-lg);
+  background: var(--d3-slate-50);
+}
+
+.d3-forecast-opps-title {
+  --d3-icon-size: 18px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: var(--d3-fs-md);
+  font-weight: 800;
+  color: var(--d3-text);
+
+  app-d3-icon { color: var(--d3-emerald-600); }
+}
+
+.d3-forecast-count {
+  min-width: 22px;
+  padding: 1px 8px;
+  border-radius: var(--d3-radius-pill);
+  background: var(--d3-emerald-100);
+  color: var(--d3-emerald-800);
+  font-size: var(--d3-fs-xs);
+  text-align: center;
+}
+
+.d3-forecast-opps-hint {
+  margin: 0;
+  font-size: var(--d3-fs-xs);
+  font-weight: 600;
+  color: var(--d3-text-3);
+  line-height: 1.6;
+}
+
+.d3-forecast-opps .d3-empty { padding: var(--d3-space-4) var(--d3-space-2); }
+
+.d3-forecast-opp-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--d3-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.d3-forecast-opp {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px var(--d3-space-3);
+  align-items: center;
+  padding: 12px 14px;
+  border: 1px solid var(--d3-slate-100);
+  border-radius: var(--d3-radius-md);
+  background: var(--d3-ink-0);
+}
+
+.d3-forecast-opp-main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+
+  strong {
+    font-size: var(--d3-fs-md);
+    font-weight: 800;
+    color: var(--d3-text);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+.d3-forecast-opp-period {
+  font-size: var(--d3-fs-xs);
+  font-weight: 600;
+  color: var(--d3-text-3);
+}
+
+.d3-forecast-opp-figures {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  text-align: end;
+}
+
+.d3-forecast-gap {
+  padding: 2px 8px;
+  border-radius: var(--d3-radius-pill);
+  background: var(--d3-amber-50);
+  color: var(--d3-amber-800);
+  font-size: var(--d3-fs-xs);
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.d3-forecast-opp-vs {
+  margin-top: 2px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--d3-text-3);
+}
+
+.d3-forecast-offer-btn {
+  grid-column: 1 / -1;
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  padding: 4px 12px;
+  border-radius: var(--d3-radius-sm);
+  border: 1px solid var(--d3-text);
+  color: var(--d3-text);
+  font-size: var(--d3-fs-sm);
+  font-weight: 700;
+  text-decoration: none;
+  transition: background-color var(--d3-dur-fast, 150ms) ease, color var(--d3-dur-fast, 150ms) ease;
+
+  &:hover {
+    background: var(--d3-text);
+    color: var(--d3-ink-0);
+  }
+
+  &:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--d3-text) 25%, transparent);
+  }
+}
+
+.d3-forecast-more {
+  align-self: flex-start;
+  border: 0;
+  background: transparent;
+  padding: 4px 0;
+  color: var(--d3-text);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  font: inherit;
+  font-size: var(--d3-fs-sm);
+  font-weight: 700;
+  cursor: pointer;
+
+  &:hover { text-decoration: underline; }
+}
+
+// ── Not enough data / footer ──
+.d3-forecast-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--d3-space-2);
+  padding: var(--d3-space-8) var(--d3-space-4);
+  text-align: center;
+  color: var(--d3-text-3);
+  font-size: var(--d3-fs-sm);
+  font-weight: 600;
+
+  strong {
+    font-size: var(--d3-fs-md);
+    font-weight: 800;
+    color: var(--d3-text);
+  }
+}
+
+.d3-forecast-foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  padding-top: var(--d3-space-3);
+  border-top: 1px solid var(--d3-slate-100);
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--d3-text-3);
+  line-height: 1.6;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .d3-forecast-body,
+  .d3-forecast-offer-btn { transition: none; }
+}

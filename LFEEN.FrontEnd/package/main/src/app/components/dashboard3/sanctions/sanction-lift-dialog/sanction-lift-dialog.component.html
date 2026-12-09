@@ -1,0 +1,56 @@
+<div class="sx-dialog" [dir]="dir">
+  <div class="sx-head">
+    <div class="sx-heading">
+      <span class="sx-icon is-green"><i-tabler [name]="isRelease ? 'cash' : 'lock-open'"></i-tabler></span>
+      <div class="sx-heading-text">
+        <h2 id="sx-lift-title" class="sx-title">{{ titleKey | translate }}</h2>
+        <p class="sx-target"><bdi>{{ data.target.name }}</bdi></p>
+      </div>
+    </div>
+    <button type="button" class="sx-close" [disabled]="submitting" (click)="close()" [attr.aria-label]="'d3.sanctions.dialog.cancel' | translate">
+      <i-tabler name="x"></i-tabler>
+    </button>
+  </div>
+
+  @if (formError) {
+    <div class="sx-alert is-red" role="alert">
+      <i-tabler name="alert-circle" class="icon-18"></i-tabler>
+      <span>{{ formError }}</span>
+    </div>
+  }
+
+  @if (isRelease) {
+    <p class="sx-desc">{{ 'd3.sanctions.release.desc' | translate: { name: data.target.name } }}</p>
+  } @else {
+    <div class="sx-field">
+      <label class="sx-label" for="sx-lift-reason">{{ 'd3.sanctions.lift.reasonLabel' | translate }}</label>
+      <textarea id="sx-lift-reason" class="sx-textarea" rows="3" [maxlength]="maxLength" [disabled]="submitting"
+        [(ngModel)]="reason" (ngModelChange)="reasonError = null"
+        [placeholder]="'d3.sanctions.lift.reasonPlaceholder' | translate"></textarea>
+      <div class="sx-row-between">
+        @if (reasonError) { <small class="sx-error">{{ reasonError }}</small> } @else { <span></span> }
+        <small class="sx-counter" dir="ltr">{{ reason.length }}/{{ maxLength }}</small>
+      </div>
+    </div>
+
+    <ul class="sx-notes">
+      <li><i-tabler name="info-circle" class="icon-16"></i-tabler>{{ (isClient ? 'd3.sanctions.lift.noteClientActive' : 'd3.sanctions.lift.noteMerchantActive') | translate }}</li>
+      @if (showCancelledLine) {
+        <li><i-tabler name="info-circle" class="icon-16"></i-tabler>{{ 'd3.sanctions.lift.noteBookings' | translate }}</li>
+      }
+      @if (!isClient) {
+        <li><i-tabler name="info-circle" class="icon-16"></i-tabler>{{ 'd3.sanctions.lift.notePayouts' | translate }}</li>
+      }
+    </ul>
+  }
+
+  <div class="sx-actions">
+    <button type="button" class="sx-cancel" [disabled]="submitting" (click)="close()">
+      {{ 'd3.sanctions.dialog.cancel' | translate }}
+    </button>
+    <button type="button" class="sx-confirm is-green" [disabled]="!canSubmit" (click)="submit()">
+      @if (submitting) { <mat-spinner diameter="18" class="sx-spinner"></mat-spinner> }
+      {{ confirmKey | translate }}
+    </button>
+  </div>
+</div>

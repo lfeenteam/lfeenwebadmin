@@ -1,0 +1,533 @@
+<div class="mon" [dir]="dir">
+
+  <!-- ── Header ── -->
+  <header class="mon-top">
+    <div class="mon-top__id">
+      <span class="mon-badge" aria-hidden="true"><i-tabler name="activity-heartbeat" class="icon-22"></i-tabler></span>
+      <div class="mon-top__text">
+        <div class="mon-top__title">
+          <h2>{{ 'd3.monitoring.title' | translate }}</h2>
+          @if (phase === 'ready' && overview.data && !isEmpty) {
+            <span class="mon-health" [attr.data-level]="health">
+              <i aria-hidden="true"></i>{{ 'd3.monitoring.health.' + health | translate }}
+            </span>
+          }
+        </div>
+        <p>
+          {{ 'd3.monitoring.intro' | translate }}
+          @if (updatedAt) {
+            · {{ 'd3.monitoring.updatedAt' | translate }} <span class="num">{{ updatedTime() }}</span>
+          }
+        </p>
+      </div>
+    </div>
+
+    @if (phase === 'ready') {
+      <div class="mon-tools">
+        <div class="mon-seg" role="group" [attr.aria-label]="'d3.monitoring.period.label' | translate">
+          @for (h of hoursOptions; track h) {
+            <button type="button" [class.active]="hours === h" [attr.aria-pressed]="hours === h" (click)="setHours(h)">
+              {{ 'd3.monitoring.period.h' + h | translate }}
+            </button>
+          }
+        </div>
+
+        <label class="mon-select">
+          <span class="mon-select__lbl">{{ 'd3.monitoring.areas.label' | translate }}</span>
+          <select [value]="area" (change)="setArea($any($event.target).value)">
+            <option value="">{{ 'd3.monitoring.areas.all' | translate }}</option>
+            @for (a of areas; track a) {
+              <option [value]="a" [selected]="area === a">{{ areaLabel(a) }}</option>
+            }
+          </select>
+          <i-tabler name="chevron-down" class="icon-14 mon-select__chev"></i-tabler>
+        </label>
+
+        <button type="button" class="mon-ico" [class.is-busy]="overview.loading" [disabled]="overview.loading" (click)="refresh()"
+          [matTooltip]="'d3.monitoring.refresh' | translate" [attr.aria-label]="'d3.monitoring.refresh' | translate">
+          <i-tabler name="refresh" class="icon-16"></i-tabler>
+        </button>
+      </div>
+    }
+  </header>
+
+  @switch (phase) {
+    @case ('checking') {
+      <app-dashboard-loading variant="cards"></app-dashboard-loading>
+    }
+
+    @case ('disabled') {
+      <section class="mon-card mon-state">
+        <app-dashboard-empty icon="activity-heartbeat" titleKey="d3.monitoring.disabled.title" descKey="d3.monitoring.disabled.desc">
+          <div class="mon-state__actions">
+            <button type="button" class="mon-btn is-dark" (click)="goHome()">
+              <i-tabler name="home" class="icon-14"></i-tabler>{{ 'd3.monitoring.disabled.home' | translate }}
+            </button>
+            <button type="button" class="mon-btn" (click)="checkStatus()">
+              <i-tabler name="refresh" class="icon-14"></i-tabler>{{ 'd3.monitoring.disabled.check' | translate }}
+            </button>
+          </div>
+        </app-dashboard-empty>
+      </section>
+    }
+
+    @case ('statusError') {
+      <section class="mon-card mon-state">
+        <app-dashboard-empty variant="error" [icon]="statusForbidden ? 'lock' : 'cloud-off'"
+          [titleKey]="statusForbidden ? 'd3.monitoring.errors.forbiddenTitle' : 'd3.monitoring.errors.genericTitle'"
+          [descKey]="statusForbidden ? 'd3.monitoring.errors.forbiddenDesc' : 'd3.monitoring.errors.genericDesc'">
+          @if (statusDetail) { <p class="mon-state__detail">{{ statusDetail }}</p> }
+          @if (!statusForbidden) {
+            <button type="button" class="mon-btn" (click)="checkStatus()">
+              <i-tabler name="refresh" class="icon-14"></i-tabler>{{ 'd3.monitoring.retry' | translate }}
+            </button>
+          }
+        </app-dashboard-empty>
+      </section>
+    }
+
+    @case ('ready') {
+      @if (overview.loading && !overview.data) {
+        <app-dashboard-loading variant="cards"></app-dashboard-loading>
+      } @else if (overview.error) {
+        <section class="mon-card mon-state">
+          <app-dashboard-empty variant="error" [icon]="overview.error === 'forbidden' ? 'lock' : overview.error === 'filter' ? 'filter-off' : 'cloud-off'"
+            [titleKey]="'d3.monitoring.errors.' + overview.error + 'Title'" [descKey]="'d3.monitoring.errors.' + overview.error + 'Desc'">
+            @if (overview.detail) { <p class="mon-state__detail">{{ overview.detail }}</p> }
+            @if (overview.error === 'filter') {
+              <button type="button" class="mon-btn" (click)="resetFilters()">
+                <i-tabler name="filter-off" class="icon-14"></i-tabler>{{ 'd3.monitoring.resetFilters' | translate }}
+              </button>
+            } @else if (overview.error === 'generic') {
+              <button type="button" class="mon-btn" (click)="loadOverview()">
+                <i-tabler name="refresh" class="icon-14"></i-tabler>{{ 'd3.monitoring.retry' | translate }}
+              </button>
+            }
+          </app-dashboard-empty>
+        </section>
+      } @else if (overview.data) {
+
+        <!-- ── KPIs ── -->
+        <section class="mon-kpis" [class.is-refreshing]="overview.loading">
+          <article class="mon-kpi">
+            <div class="mon-kpi__head">
+              <span class="mon-kpi__lbl">{{ 'd3.monitoring.kpi.requests' | translate }}</span>
+              <span class="mon-kpi__aside">{{ 'd3.monitoring.period.h' + hours | translate }}</span>
+            </div>
+            <div class="mon-kpi__row">
+              <b class="mon-kpi__val num">{{ int(stats.requests) }}</b>
+              @if (sparkLine && !area) {
+                <svg class="mon-spark" [attr.width]="sparkW" [attr.height]="sparkH" [attr.viewBox]="'0 0 ' + sparkW + ' ' + sparkH" aria-hidden="true">
+                  <path [attr.d]="sparkArea" class="mon-spark__area"></path>
+                  <path [attr.d]="sparkLine" class="mon-spark__line"></path>
+                </svg>
+              }
+            </div>
+            <span class="mon-kpi__sub">{{ 'd3.monitoring.kpi.avgResponse' | translate }} <b class="num">{{ ms(stats.avgMs) }}</b></span>
+          </article>
+
+          <article class="mon-kpi" [attr.data-level]="errorLevel">
+            <div class="mon-kpi__head">
+              <span class="mon-kpi__lbl">{{ 'd3.monitoring.kpi.errorRate' | translate }}</span>
+              <span class="mon-tag" [attr.data-level]="errorLevel">{{ 'd3.monitoring.level.errors.' + errorLevel | translate }}</span>
+            </div>
+            <b class="mon-kpi__val num" [class.is-red]="errorLevel === 'bad'">{{ pct(stats.errorRatePercent) }}</b>
+            <div class="mon-split" aria-hidden="true">
+              @if (errorSplit.server) { <span class="is-server" [style.width.%]="errorSplit.server"></span> }
+              @if (errorSplit.client) { <span class="is-client" [style.width.%]="errorSplit.client"></span> }
+            </div>
+            <span class="mon-kpi__sub mon-legend">
+              <span><i class="is-server"></i>{{ 'd3.monitoring.kpi.server' | translate }} <b class="num">{{ int(stats.errors5xx) }}</b></span>
+              <span><i class="is-client"></i>{{ 'd3.monitoring.kpi.client' | translate }} <b class="num">{{ int(stats.errors4xx) }}</b></span>
+            </span>
+          </article>
+
+          <article class="mon-kpi">
+            <div class="mon-kpi__head">
+              <span class="mon-kpi__lbl" [matTooltip]="'d3.monitoring.kpi.p95Hint' | translate">{{ 'd3.monitoring.kpi.p95' | translate }}</span>
+              <span class="mon-tag" [attr.data-level]="p95State">{{ 'd3.monitoring.level.latency.' + p95State | translate }}</span>
+            </div>
+            <b class="mon-kpi__val num mon-lat" [attr.data-level]="p95State">{{ ms(stats.p95Ms) }}</b>
+            <div class="mon-scale" dir="ltr" aria-hidden="true"
+             >
+              <span class="mon-scale__mark" [style.left.%]="p95Pos"></span>
+            </div>
+            <span class="mon-kpi__sub"><bdi dir="ltr">p50 <b class="num">{{ ms(stats.p50Ms) }}</b> · p99 <b class="num">{{ ms(stats.p99Ms) }}</b></bdi></span>
+          </article>
+
+          <article class="mon-kpi">
+            <div class="mon-kpi__head">
+              <span class="mon-kpi__lbl">{{ 'd3.monitoring.kpi.slow' | translate }}</span>
+              <span class="mon-kpi__aside">{{ 'd3.monitoring.kpi.slowAside' | translate }}</span>
+            </div>
+            <b class="mon-kpi__val num" [class.is-red]="stats.slowRequests > 0">{{ int(stats.slowRequests) }}</b>
+            <span class="mon-kpi__sub">
+              <span class="num">{{ pct(slowPercent) }}</span> {{ 'd3.monitoring.kpi.ofRequests' | translate }} ·
+              {{ 'd3.monitoring.kpi.slowest' | translate }} <b class="num">{{ ms(stats.maxMs) }}</b>
+            </span>
+            @if (stats.slowRequests > 0) {
+              <button type="button" class="mon-link" (click)="openSlowLog()">{{ 'd3.monitoring.kpi.viewLog' | translate }}</button>
+            }
+          </article>
+        </section>
+
+        @if (isEmpty) {
+          <section class="mon-card mon-state">
+            <app-dashboard-empty icon="chart-line" titleKey="d3.monitoring.empty.title"
+              [descKey]="area ? 'd3.monitoring.empty.areaDesc' : 'd3.monitoring.empty.desc'"></app-dashboard-empty>
+          </section>
+        } @else {
+          <!-- ── Attention + per app ── -->
+          <section class="mon-pair" [class.is-refreshing]="overview.loading">
+            <article class="mon-card mon-pad">
+              <h2 class="mon-h2">{{ 'd3.monitoring.attention.title' | translate }}</h2>
+              @if (attention.length) {
+                <ul class="mon-alerts">
+                  @for (item of attention; track $index) {
+                    <li class="mon-alert" [attr.data-level]="item.level">
+                      <i class="mon-alert__dot" aria-hidden="true"></i>
+                      <div class="mon-alert__text">
+                        <b>{{ item.titleKey | translate: item.params }}</b>
+                        <span>{{ item.descKey | translate: item.params }}</span>
+                      </div>
+                      <button type="button" class="mon-btn is-sm" (click)="act(item)">
+                        {{ (item.slowTab ? 'd3.monitoring.attention.viewLog' : 'd3.monitoring.attention.viewApis') | translate }}
+                      </button>
+                    </li>
+                  }
+                </ul>
+              } @else {
+                <div class="mon-ok">
+                  <i-tabler name="circle-check" class="icon-22"></i-tabler>
+                  <div>
+                    <b>{{ 'd3.monitoring.attention.noneTitle' | translate }}</b>
+                    <span>{{ 'd3.monitoring.attention.noneDesc' | translate }}</span>
+                  </div>
+                </div>
+              }
+            </article>
+
+            <article class="mon-card mon-pad">
+              <div class="mon-card__title">
+                <h2 class="mon-h2">{{ 'd3.monitoring.apps.title' | translate }}</h2>
+                <span>{{ 'd3.monitoring.apps.hint' | translate }}</span>
+              </div>
+              <div class="mon-apps">
+                @for (a of areaRows; track a.area) {
+                  <button type="button" class="mon-app" [class.active]="area === a.area" [attr.aria-pressed]="area === a.area"
+                    (click)="setArea(area === a.area ? '' : a.area)">
+                    <b class="mon-app__name">{{ areaLabel(a.area) }}</b>
+                    <span class="mon-app__bar"><i [style.width.%]="share(a)"></i></span>
+                    <span class="mon-app__req num">{{ int(a.requests) }}</span>
+                    <span class="mon-app__p95"><span class="mon-lat-pill num" [attr.data-level]="level(a.p95Ms)">{{ ms(a.p95Ms) }}</span></span>
+                    <span class="mon-app__err num" [class.is-red]="a.errors5xx" [class.mon-muted]="!a.errors5xx">{{ int(a.errors5xx) }}</span>
+                  </button>
+                }
+                <div class="mon-app is-head" aria-hidden="true">
+                  <span></span>
+                  <span>{{ 'd3.monitoring.apps.share' | translate }}</span>
+                  <span class="mon-app__req">{{ 'd3.monitoring.cols.requests' | translate }}</span>
+                  <span class="mon-app__p95">p95</span>
+                  <span class="mon-app__err">5xx</span>
+                </div>
+              </div>
+              @if (quietAreas) {
+                <p class="mon-note">{{ 'd3.monitoring.apps.quiet' | translate: { apps: quietAreas } }}</p>
+              }
+            </article>
+          </section>
+
+          <!-- ── Hourly chart ── -->
+          <section class="mon-card mon-pad mon-chart" [class.is-refreshing]="overview.loading">
+            <div class="mon-chart__head">
+              <div>
+                <h2 class="mon-h2">{{ 'd3.monitoring.chart.title' | translate }}</h2>
+                <span class="mon-note">
+                  {{ 'd3.monitoring.chart.hint' | translate }}
+                  @if (area) { · <b class="is-amber">{{ 'd3.monitoring.chart.allAppsNote' | translate }}</b> }
+                </span>
+              </div>
+              <div class="mon-chart__legend">
+                <span><i class="is-req"></i>{{ 'd3.monitoring.chart.requests' | translate }}</span>
+                <span><i class="is-p95"></i>{{ 'd3.monitoring.chart.p95Line' | translate }}</span>
+                <span><i class="is-err"></i>{{ 'd3.monitoring.chart.errors' | translate }}</span>
+              </div>
+            </div>
+            @if (hasSeries) {
+              <app-monitoring-chart [points]="points"></app-monitoring-chart>
+            } @else {
+              <p class="mon-none">{{ 'd3.monitoring.chart.noPoints' | translate }}</p>
+            }
+          </section>
+        }
+      }
+
+      <!-- ── Tabs ── -->
+      @if (overview.data && !isEmpty) {
+        <section class="mon-card mon-tables" id="mon-tables">
+          <div class="mon-tabs" role="tablist">
+            <button type="button" role="tab" id="mon-tab-routes" aria-controls="mon-panel"
+              [class.active]="tab === 'routes'" [attr.aria-selected]="tab === 'routes'" (click)="setTab('routes')">
+              {{ 'd3.monitoring.tabs.routes' | translate }}
+            </button>
+            <button type="button" role="tab" id="mon-tab-slow" aria-controls="mon-panel"
+              [class.active]="tab === 'slow'" [attr.aria-selected]="tab === 'slow'" (click)="setTab('slow')">
+              {{ 'd3.monitoring.tabs.slow' | translate }}
+              @if (stats.slowRequests) { <span class="mon-tabs__count num">{{ int(stats.slowRequests) }}</span> }
+            </button>
+          </div>
+
+          <div id="mon-panel" role="tabpanel" [attr.aria-labelledby]="tab === 'routes' ? 'mon-tab-routes' : 'mon-tab-slow'">
+            @if (tab === 'routes') {
+              <div class="mon-bar">
+                <label class="mon-search">
+                  <i-tabler name="search" class="icon-16"></i-tabler>
+                  <input type="search" dir="auto" [value]="routeSearch" [attr.maxlength]="searchMax"
+                    [placeholder]="'d3.monitoring.routes.searchPlaceholder' | translate"
+                    [attr.aria-label]="'d3.monitoring.routes.searchPlaceholder' | translate"
+                    (input)="onRouteSearch($any($event.target).value)">
+                  @if (routeSearch) {
+                    <button type="button" (click)="clearRouteSearch()" [attr.aria-label]="'d3.monitoring.clearSearch' | translate">
+                      <i-tabler name="x" class="icon-14"></i-tabler>
+                    </button>
+                  }
+                </label>
+
+                <div class="mon-chips" role="group" [attr.aria-label]="'d3.monitoring.routes.sortBy' | translate">
+                  @for (s of sorts; track s) {
+                    <button type="button" class="mon-chip" [class.active]="sort === s" [attr.aria-pressed]="sort === s"
+                      [matTooltip]="'d3.monitoring.sortHint.' + s | translate" (click)="setSort(s)">
+                      {{ 'd3.monitoring.sort.' + s | translate }}
+                    </button>
+                  }
+                </div>
+
+                @if (routes.data) {
+                  <span class="mon-bar__count">{{ 'd3.monitoring.routes.count' | translate: { shown: int(routes.data.items.length), total: int(routes.data.totalRoutes) } }}</span>
+                }
+              </div>
+
+              @if (routes.loading && !routes.data) {
+                <app-dashboard-loading variant="table" [rows]="6"></app-dashboard-loading>
+              } @else if (routes.error) {
+                <app-dashboard-empty variant="error" [icon]="routes.error === 'forbidden' ? 'lock' : routes.error === 'filter' ? 'filter-off' : 'cloud-off'"
+                  [titleKey]="'d3.monitoring.errors.' + routes.error + 'Title'" [descKey]="'d3.monitoring.errors.' + routes.error + 'Desc'">
+                  @if (routes.detail) { <p class="mon-state__detail">{{ routes.detail }}</p> }
+                  @if (routes.error === 'filter') {
+                    <button type="button" class="mon-btn" (click)="resetFilters()">
+                      <i-tabler name="filter-off" class="icon-14"></i-tabler>{{ 'd3.monitoring.resetFilters' | translate }}
+                    </button>
+                  } @else if (routes.error === 'generic') {
+                    <button type="button" class="mon-btn" (click)="loadRoutes()">
+                      <i-tabler name="refresh" class="icon-14"></i-tabler>{{ 'd3.monitoring.retry' | translate }}
+                    </button>
+                  }
+                </app-dashboard-empty>
+              } @else if (routes.data) {
+                @if (!routes.data.items.length) {
+                  <app-dashboard-empty icon="route" titleKey="d3.monitoring.routes.emptyTitle"
+                    [descKey]="routeSearch ? 'd3.monitoring.routes.emptySearchDesc' : 'd3.monitoring.routes.emptyDesc'"></app-dashboard-empty>
+                } @else {
+                  <div class="mon-scroll" [class.is-refreshing]="routes.loading">
+                    <table class="mon-table is-routes">
+                      <thead>
+                        <tr>
+                          <th class="c-api">{{ 'd3.monitoring.cols.api' | translate }}</th>
+                          <th>{{ 'd3.monitoring.cols.area' | translate }}</th>
+                          <th class="is-num" [attr.aria-sort]="sort === 'requests' ? 'descending' : 'none'">
+                            <button type="button" class="mon-th" [class.active]="sort === 'requests'" (click)="setSort('requests')">{{ 'd3.monitoring.cols.requests' | translate }}@if (sort === 'requests') { ↓ }</button>
+                          </th>
+                          <th class="is-num" [attr.aria-sort]="sort === 'p95' ? 'descending' : 'none'">
+                            <button type="button" class="mon-th" [class.active]="sort === 'p95'" (click)="setSort('p95')">p95@if (sort === 'p95') { ↓ }</button>
+                          </th>
+                          <th class="c-dist">
+                            <span [matTooltip]="'d3.monitoring.routes.distributionNote' | translate">{{ 'd3.monitoring.cols.distribution' | translate }}</span>
+                          </th>
+                          <th class="is-num" [attr.aria-sort]="sort === 'avg' ? 'descending' : 'none'">
+                            <button type="button" class="mon-th" [class.active]="sort === 'avg'" (click)="setSort('avg')">{{ 'd3.monitoring.cols.avg' | translate }}@if (sort === 'avg') { ↓ }</button>
+                          </th>
+                          <th class="is-num" [attr.aria-sort]="sort === 'errors' ? 'descending' : 'none'">
+                            <button type="button" class="mon-th" [class.active]="sort === 'errors'" (click)="setSort('errors')">{{ 'd3.monitoring.cols.errors' | translate }}@if (sort === 'errors') { ↓ }</button>
+                          </th>
+                          <th class="is-num" [attr.aria-sort]="sort === 'slow' ? 'descending' : 'none'">
+                            <button type="button" class="mon-th" [class.active]="sort === 'slow'" (click)="setSort('slow')">{{ 'd3.monitoring.cols.slow' | translate }}@if (sort === 'slow') { ↓ }</button>
+                          </th>
+                          <th class="is-num" [attr.aria-sort]="sort === 'sql' ? 'descending' : 'none'">
+                            <button type="button" class="mon-th" [class.active]="sort === 'sql'" (click)="setSort('sql')">{{ 'd3.monitoring.cols.sql' | translate }}@if (sort === 'sql') { ↓ }</button>
+                          </th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        @for (r of routes.data.items; track trackRoute($index, r)) {
+                          @let b = band(r);
+                          <tr class="mon-row" [class.is-open]="isSelected(r)" tabindex="0" role="button"
+                            [attr.aria-label]="'d3.monitoring.routes.openAria' | translate: { route: r.method + ' ' + r.route }"
+                            (click)="open(r)" (keydown.enter)="$event.preventDefault(); open(r)" (keydown.space)="$event.preventDefault(); open(r)">
+                            <td class="c-api">
+                              <span class="mon-api">
+                                <span class="mon-method" [attr.data-method]="r.method">{{ r.method }}</span>
+                                <span class="mon-route" [title]="r.route">{{ r.route }}</span>
+                              </span>
+                            </td>
+                            <td class="c-area" [attr.data-label]="'d3.monitoring.cols.area' | translate"><span class="mon-area">{{ areaLabel(r.area) }}</span></td>
+                            <td class="is-num c-req" [attr.data-label]="'d3.monitoring.cols.requests' | translate"><b class="num">{{ int(r.requests) }}</b></td>
+                            <td class="is-num c-p95" [attr.data-label]="'p95'">
+                              <span class="mon-lat-pill num" [attr.data-level]="level(r.p95Ms)">{{ ms(r.p95Ms) }}</span>
+                            </td>
+                            <td class="c-dist" [attr.data-label]="'d3.monitoring.cols.distribution' | translate">
+                              <span class="mon-dist" dir="ltr"
+                                [matTooltip]="'p50 ' + ms(r.p50Ms) + ' · p95 ' + ms(r.p95Ms) + ' · max ' + ms(r.maxMs)">
+                                <span class="mon-dist__band" [attr.data-level]="b.level" [style.left.%]="b.left" [style.width.%]="b.width"></span>
+                                <span class="mon-dist__max" [style.left.%]="b.max"></span>
+                              </span>
+                            </td>
+                            <td class="is-num c-avg" [attr.data-label]="'d3.monitoring.cols.avg' | translate"><span class="num">{{ ms(r.avgMs) }}</span></td>
+                            <td class="is-num c-err" [attr.data-label]="'d3.monitoring.cols.errors' | translate">
+                              @if (errors(r)) {
+                                <span class="mon-err" [class.is-server]="r.errors5xx"
+                                  [matTooltip]="'5xx ' + int(r.errors5xx) + ' · 4xx ' + int(r.errors4xx) + ' · ' + pct(r.errorRatePercent)">
+                                  <b class="num">{{ int(errors(r)) }}</b>
+                                  @if (r.errors5xx) { <small class="num">5xx {{ int(r.errors5xx) }}</small> }
+                                </span>
+                              } @else { <span class="mon-muted num">0</span> }
+                            </td>
+                            <td class="is-num c-slow" [attr.data-label]="'d3.monitoring.cols.slow' | translate">
+                              <b class="num" [class.is-red]="r.slowRequests" [class.mon-muted]="!r.slowRequests">{{ int(r.slowRequests) }}</b>
+                            </td>
+                            <td class="is-num c-sql" [attr.data-label]="'d3.monitoring.cols.sql' | translate">
+                              <span class="num" [class.is-amber]="manySql(r)"
+                                [matTooltip]="(manySql(r) ? 'd3.monitoring.routes.manySql' : 'd3.monitoring.drawer.sqlTime') | translate: { ms: ms(r.avgSqlMs) }">{{ dec(r.avgSqlCommands) }}</span>
+                            </td>
+                          </tr>
+                        }
+                      </tbody>
+                    </table>
+                  </div>
+                  <p class="mon-note mon-foot">{{ 'd3.monitoring.routes.distributionNote' | translate }}</p>
+                }
+              }
+            } @else {
+              <div class="mon-bar">
+                <label class="mon-search">
+                  <i-tabler name="search" class="icon-16"></i-tabler>
+                  <input type="search" dir="auto" [value]="slowSearch" [attr.maxlength]="searchMax"
+                    [placeholder]="'d3.monitoring.slow.searchPlaceholder' | translate"
+                    [attr.aria-label]="'d3.monitoring.slow.searchPlaceholder' | translate"
+                    (input)="onSlowSearch($any($event.target).value)">
+                  @if (slowSearch) {
+                    <button type="button" (click)="clearSlowSearch()" [attr.aria-label]="'d3.monitoring.clearSearch' | translate">
+                      <i-tabler name="x" class="icon-14"></i-tabler>
+                    </button>
+                  }
+                </label>
+                <span class="mon-note">{{ 'd3.monitoring.slow.hint' | translate }}</span>
+                @if (slow.data) {
+                  <span class="mon-bar__count">{{ 'd3.monitoring.slow.count' | translate: { count: int(slow.data.totalCount) } }}</span>
+                }
+              </div>
+
+              @if (slow.loading && !slow.data) {
+                <app-dashboard-loading variant="table" [rows]="6"></app-dashboard-loading>
+              } @else if (slow.error) {
+                <app-dashboard-empty variant="error" [icon]="slow.error === 'forbidden' ? 'lock' : slow.error === 'filter' ? 'filter-off' : 'cloud-off'"
+                  [titleKey]="'d3.monitoring.errors.' + slow.error + 'Title'" [descKey]="'d3.monitoring.errors.' + slow.error + 'Desc'">
+                  @if (slow.detail) { <p class="mon-state__detail">{{ slow.detail }}</p> }
+                  @if (slow.error === 'filter') {
+                    <button type="button" class="mon-btn" (click)="resetFilters()">
+                      <i-tabler name="filter-off" class="icon-14"></i-tabler>{{ 'd3.monitoring.resetFilters' | translate }}
+                    </button>
+                  } @else if (slow.error === 'generic') {
+                    <button type="button" class="mon-btn" (click)="loadSlow()">
+                      <i-tabler name="refresh" class="icon-14"></i-tabler>{{ 'd3.monitoring.retry' | translate }}
+                    </button>
+                  }
+                </app-dashboard-empty>
+              } @else if (slow.data) {
+                @if (!slow.data.items.length) {
+                  <app-dashboard-empty icon="mood-happy" titleKey="d3.monitoring.slow.emptyTitle"
+                    [descKey]="slowSearch ? 'd3.monitoring.slow.emptySearchDesc' : 'd3.monitoring.slow.emptyDesc'"></app-dashboard-empty>
+                } @else {
+                  <div class="mon-scroll" [class.is-refreshing]="slow.loading">
+                    <table class="mon-table is-slow">
+                      <thead>
+                        <tr>
+                          <th>{{ 'd3.monitoring.cols.time' | translate }}</th>
+                          <th class="c-api">{{ 'd3.monitoring.cols.api' | translate }}</th>
+                          <th>{{ 'd3.monitoring.cols.status' | translate }}</th>
+                          <th class="is-num">{{ 'd3.monitoring.cols.duration' | translate }}</th>
+                          <th class="c-sqlx">SQL</th>
+                          <th>traceId</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        @for (r of slow.data.items; track r.id ?? $index) {
+                          <tr class="mon-row" tabindex="0" role="button"
+                            [attr.aria-label]="'d3.monitoring.routes.openAria' | translate: { route: r.method + ' ' + r.route }"
+                            (click)="open(r)" (keydown.enter)="$event.preventDefault(); open(r)" (keydown.space)="$event.preventDefault(); open(r)">
+                            <td class="c-time" [attr.data-label]="'d3.monitoring.cols.time' | translate"><span class="num">{{ time(r.atUtc) }}</span></td>
+                            <td class="c-api">
+                              <span class="mon-api">
+                                <span class="mon-method" [attr.data-method]="r.method">{{ r.method }}</span>
+                                <span class="mon-route" [title]="r.route">{{ r.route }}</span>
+                              </span>
+                              <small class="mon-area">{{ areaLabel(r.area) }}</small>
+                            </td>
+                            <td class="c-status" [attr.data-label]="'d3.monitoring.cols.status' | translate">
+                              <span class="mon-status num" [attr.data-level]="statusLevel(r.statusCode)">{{ r.statusCode }}</span>
+                            </td>
+                            <td class="is-num c-dur" [attr.data-label]="'d3.monitoring.cols.duration' | translate">
+                              <b class="mon-lat num" data-level="bad">{{ ms(r.durationMs) }}</b>
+                            </td>
+                            <td class="c-sqlx" data-label="SQL">
+                              <span class="mon-sqlx" [class.is-db]="dbBound(r)"
+                                [matTooltip]="(dbBound(r) ? 'd3.monitoring.slow.dbBound' : 'd3.monitoring.slow.codeBound') | translate">
+                                <span class="mon-sqlx__bar" dir="ltr"><i [style.width.%]="sqlShare(r)"></i></span>
+                                <span>{{ 'd3.monitoring.slow.sqlCell' | translate: { count: int(r.sqlCommands), ms: ms(r.sqlMs) } }}</span>
+                              </span>
+                            </td>
+                            <td class="c-trace" data-label="traceId">
+                              @if (r.traceId) {
+                                <button type="button" class="mon-trace" (click)="copy(r.traceId, $event)" (keydown.enter)="$event.stopPropagation()" (keydown.space)="$event.stopPropagation()"
+                                  [matTooltip]="'d3.monitoring.copyTrace' | translate" [attr.aria-label]="'d3.monitoring.copyTrace' | translate">
+                                  <code dir="ltr">{{ r.traceId }}</code><i-tabler name="copy" class="icon-14"></i-tabler>
+                                </button>
+                              } @else { <span class="mon-muted">—</span> }
+                            </td>
+                          </tr>
+                        }
+                      </tbody>
+                    </table>
+                  </div>
+
+                  @if (pages.length) {
+                    <nav class="mon-pager" [attr.aria-label]="'d3.monitoring.pager.label' | translate">
+                      <button type="button" class="mon-pager__arrow" [disabled]="slowPage <= 1 || slow.loading" (click)="goToPage(slowPage - 1)"
+                        [attr.aria-label]="'d3.monitoring.pager.prev' | translate">
+                        <i-tabler [name]="dir === 'rtl' ? 'chevron-right' : 'chevron-left'" class="icon-16"></i-tabler>
+                      </button>
+                      @for (p of pages; track $index) {
+                        @if (p === '...') {
+                          <span class="mon-pager__gap">…</span>
+                        } @else {
+                          <button type="button" class="num" [class.active]="p === slowPage" [attr.aria-current]="p === slowPage ? 'page' : null"
+                            [disabled]="slow.loading" (click)="goToPage(p)">{{ int(p) }}</button>
+                        }
+                      }
+                      <button type="button" class="mon-pager__arrow" [disabled]="slowPage >= (slow.data.totalPages || 1) || slow.loading" (click)="goToPage(slowPage + 1)"
+                        [attr.aria-label]="'d3.monitoring.pager.next' | translate">
+                        <i-tabler [name]="dir === 'rtl' ? 'chevron-left' : 'chevron-right'" class="icon-16"></i-tabler>
+                      </button>
+                    </nav>
+                  }
+                }
+              }
+            }
+          </div>
+        </section>
+      }
+    }
+  }
+
+  <app-monitoring-route-drawer [target]="selected" [hours]="hours" [areaLabel]="areaLabel(selected?.area)"
+    (closed)="selected = null" (disabled)="setDisabled()"></app-monitoring-route-drawer>
+</div>

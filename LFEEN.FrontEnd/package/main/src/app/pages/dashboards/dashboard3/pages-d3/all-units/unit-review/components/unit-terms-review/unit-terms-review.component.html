@@ -1,4 +1,5 @@
 <div class="unit-terms-review" [dir]="currentDir">
+  <app-unit-review-stepper current="terms"></app-unit-review-stepper>
 
   @if (isLoading) {
     <div style="display:flex; justify-content:center; align-items:center; padding:4rem;">
@@ -8,145 +9,155 @@
     <app-unit-load-state [state]="loadState" (retry)="loadTerms()"></app-unit-load-state>
   } @else {
 
-  <section class="terms-heading">
-    <h2>{{ 'd3.unitReview.termsView.heading' | translate }}</h2>
-    <p>{{ 'd3.unitReview.termsView.subtitle' | translate }}</p>
-  </section>
+  <div class="tw-grid tw-items-start tw-gap-4 tw-font-cairo xl:tw-grid-cols-[minmax(0,1fr)_340px]">
 
-  <section class="time-grid" aria-label="Unit time rules">
-     <article class="time-card">
-      <span class="standard-chip">{{ 'd3.unitReview.termsView.standardBadge' | translate }}</span>
-      <div class="time-content">
-        <span>{{ 'd3.unitReview.termsView.checkInLabel' | translate }}</span>
-        <strong>{{ formatTime(termsData?.checkInTime) }}</strong>
-      </div>
-      <span class="time-icon">
-        <i-tabler name="tent"></i-tabler>
-      </span>
-    </article>
-    <article class="time-card">
-      <span class="standard-chip">{{ 'd3.unitReview.termsView.standardBadge' | translate }}</span>
-      <div class="time-content">
-        <span>{{ 'd3.unitReview.termsView.checkOutLabel' | translate }}</span>
-        <strong>{{ formatTime(termsData?.checkOutTime) }}</strong>
-      </div>
-      <span class="time-icon">
-        <i-tabler name="login"></i-tabler>
-      </span>
-    </article>
-  </section>
+    <!-- ===== Content ===== -->
+    <div class="tw-flex tw-min-w-0 tw-flex-col tw-gap-4">
 
-  <article class="early-arrival-card">
-    <label class="switch" for="earlyCheckIn">
-      <input id="earlyCheckIn" type="checkbox" [ngModel]="earlyCheckInEnabled" disabled>
-      <span></span>
-    </label>
-
-    <div class="early-arrival-content">
-      <strong>{{ 'd3.unitReview.termsView.earlyArrivalTitle' | translate }}</strong>
-      <p>{{ 'd3.unitReview.termsView.earlyArrivalDesc' | translate }}</p>
-    </div>
-
-    <div class="early-arrival-time">
-      @if (earlyCheckInEnabled) {
-        <span>{{ 'd3.unitReview.termsView.availableLabel' | translate }}</span>
-        <strong>{{ formatTime(termsData?.earlyCheckInFrom) || '—' }}</strong>
-      } @else {
-        <strong class="early-arrival-time--off">{{ 'd3.unitReview.termsView.earlyArrivalNotAllowed' | translate }}</strong>
-      }
-    </div>
-
-    <span class="time-icon">
-      <i-tabler name="clock"></i-tabler>
-    </span>
-  </article>
-
-  <section class="rules-section">
-    <div class="section-title-row">
-      <span></span>
-      <h3>{{ 'd3.unitReview.termsView.generalRulesTitle' | translate }}</h3>
-    </div>
-
-    @if (mappedConditions.length > 0) {
-      <div class="rules-grid mt-3">
-        @for (rule of mappedConditions; track $index) {
-          <article class="rule-card" [class.rule-card--rejected]="!rule.approved">
-            <span class="decision-icon">
-              <i-tabler [name]="rule.approved ? 'check' : 'x'"></i-tabler>
+      <!-- Check-in / check-out / early arrival -->
+      <section class="tw-grid tw-grid-cols-1 tw-gap-3 md:tw-grid-cols-3">
+        <div class="ut-time tw-animate-rise" style="animation-delay: 60ms">
+          <div class="ut-time__top">
+            <span class="ut-time__ic"><i-tabler name="login" class="icon-18"></i-tabler></span>
+            <span class="ut-tag">{{ 'd3.unitReview.layout.standardTime' | translate }}</span>
+          </div>
+          <small>{{ 'd3.unitReview.termsView.checkInLabel' | translate }}</small>
+          <b>{{ formatTime(termsData?.checkInTime) || '—' }}</b>
+        </div>
+        <div class="ut-time tw-animate-rise" style="animation-delay: 130ms">
+          <div class="ut-time__top">
+            <span class="ut-time__ic"><i-tabler name="logout" class="icon-18"></i-tabler></span>
+            <span class="ut-tag">{{ 'd3.unitReview.layout.standardTime' | translate }}</span>
+          </div>
+          <small>{{ 'd3.unitReview.termsView.checkOutLabel' | translate }}</small>
+          <b>{{ formatTime(termsData?.checkOutTime) || '—' }}</b>
+        </div>
+        <!-- Early arrival: a status, not a switch (the admin doesn't change it here) -->
+        <div class="ut-time tw-animate-rise" style="animation-delay: 200ms">
+          <div class="ut-time__top">
+            <span class="ut-time__ic" [ngClass]="earlyCheckInEnabled ? 'is-ok' : 'is-mute'"><i-tabler name="clock" class="icon-18"></i-tabler></span>
+            <span class="ut-pill" [ngClass]="earlyCheckInEnabled ? 'is-ok' : 'is-mute'">
+              {{ (earlyCheckInEnabled ? 'd3.unitReview.layout.allowed' : 'd3.unitReview.termsView.earlyArrivalNotAllowed') | translate }}
             </span>
-            <div class="rule-label">
-              <span>{{ rule.translationKey | translate }}</span>
-              <i-tabler [name]="rule.icon"></i-tabler>
+          </div>
+          <small>{{ 'd3.unitReview.termsView.earlyArrivalTitle' | translate }}</small>
+          @if (earlyCheckInEnabled) {
+            <b>{{ formatTime(termsData?.earlyCheckInFrom) || '—' }}</b>
+          } @else {
+            <b class="is-off">{{ 'd3.unitReview.termsView.earlyArrivalDesc' | translate }}</b>
+          }
+        </div>
+      </section>
+
+      <!-- House rules: grouped by whether they apply -->
+      <section class="ut-card tw-animate-rise" style="animation-delay: 120ms">
+        <div class="ut-head">
+          <span class="ut-head__ic"><i-tabler name="shield-check" class="icon-18"></i-tabler></span>
+          <h3 class="ut-head__title">{{ 'd3.unitReview.termsView.generalRulesTitle' | translate }}</h3>
+          @if (mappedConditions.length > 0) {
+            <span class="ut-count">{{ 'd3.unitReview.layout.rulesSummary' | translate: { on: appliedRules.length, off: mappedConditions.length - appliedRules.length } }}</span>
+          }
+        </div>
+        @if (mappedConditions.length > 0) {
+          @if (appliedRules.length) {
+            <p class="ut-group"><i class="is-ok"><i-tabler name="check" class="icon-12"></i-tabler></i>{{ 'd3.unitReview.layout.rulesApplied' | translate }}</p>
+            <div class="ut-rules">
+              @for (rule of appliedRules; track $index; let i = $index) {
+                <div class="ut-rule is-on tw-animate-rise" [style.animation-delay.ms]="180 + i * 50">
+                  <span class="ut-rule__ic"><i-tabler [name]="rule.icon" class="icon-16"></i-tabler></span>
+                  <b>{{ rule.translationKey | translate }}</b>
+                </div>
+              }
             </div>
-          </article>
+          }
+          @if (notAppliedRules.length) {
+            <p class="ut-group"><i class="is-off"><i-tabler name="minus" class="icon-12"></i-tabler></i>{{ 'd3.unitReview.layout.rulesNotApplied' | translate }}</p>
+            <div class="ut-rules">
+              @for (rule of notAppliedRules; track $index; let i = $index) {
+                <div class="ut-rule is-off tw-animate-rise" [style.animation-delay.ms]="240 + i * 50">
+                  <span class="ut-rule__ic"><i-tabler [name]="rule.icon" class="icon-16"></i-tabler></span>
+                  <b>{{ rule.translationKey | translate }}</b>
+                </div>
+              }
+            </div>
+          }
+        } @else {
+          <app-review-empty-state
+            icon="checklist"
+            titleKey="d3.unitReview.termsView.emptyTitle"
+            descKey="d3.unitReview.termsView.emptyDescription">
+          </app-review-empty-state>
         }
-      </div>
-    } @else {
-      <app-review-empty-state
-        icon="checklist"
-        titleKey="d3.unitReview.termsView.emptyTitle"
-        descKey="d3.unitReview.termsView.emptyDescription">
-      </app-review-empty-state>
-    }
-  </section>
+      </section>
 
-  @if (termsData?.customRules?.length) {
-    <section class="rules-section">
-      <div class="section-title-row">
-        <span></span>
-        <h3>{{ 'd3.unitReview.termsView.customRulesTitle' | translate }}</h3>
-      </div>
-
-      @for (rule of termsData!.customRules; track $index) {
-        <article class="host-rule-card">
-          <span class="host-rule-icon">
-            <i-tabler name="file"></i-tabler>
-          </span>
-          <p>{{ rule.description }}</p>
-        </article>
+      @if (termsData?.customRules?.length) {
+        <section class="ut-card tw-animate-rise" style="animation-delay: 180ms">
+          <div class="ut-head">
+            <span class="ut-head__ic"><i-tabler name="list-numbers" class="icon-18"></i-tabler></span>
+            <h3 class="ut-head__title">{{ 'd3.unitReview.termsView.customRulesTitle' | translate }}</h3>
+            <span class="ut-count">{{ termsData!.customRules.length }}</span>
+          </div>
+          <ol class="ut-custom">
+            @for (rule of termsData!.customRules; track $index; let i = $index) {
+              <li class="tw-animate-rise" [style.animation-delay.ms]="220 + i * 60">
+                <span class="ut-custom__n">{{ i + 1 }}</span>
+                <p>{{ rule.description }}</p>
+              </li>
+            }
+          </ol>
+        </section>
       }
-    </section>
-  }
 
-  <!-- Additional Conditions: reviewed one by one, separate from the section decision below.
-       Not tied to isReadOnly: an approved Terms section opens with ?mode=view, but new
-       conditions or edits can still arrive afterwards and need a decision. -->
-  @if (additionalConditions.length > 0) {
-    <app-additional-conditions-review
-      scope="unit"
-      [targetId]="unitId"
-      [(conditions)]="additionalConditions"
-      (reloadRequested)="loadTerms()">
-    </app-additional-conditions-review>
-  }
-
-  @if (!isReadOnly) {
-    <section class="final-notes-section">
-      <div class="notes-label-row">
-        <span>{{ 'd3.unitReview.termsView.notesTitle' | translate }}</span>
-        <small>{{ 'd3.unitReview.termsView.notesRequiredHint' | translate }}</small>
-      </div>
-      <div class="notes-input-wrap">
-        <i-tabler name="message-2"></i-tabler>
-        <textarea
-          [(ngModel)]="finalNotes"
-          [placeholder]="'d3.unitReview.termsView.notesPlaceholder' | translate"
-          rows="3">
-        </textarea>
-      </div>
-    </section>
-
-    <div class="action-buttons">
-      <button class="btn btn-reject" type="button" [disabled]="!finalNotes.trim()" (click)="submitDecision('rejected')">
-        <span>{{ 'd3.unitReview.actions.reject' | translate }}</span>
-        <i-tabler name="circle-x"></i-tabler>
-      </button>
-      <button class="btn btn-approve" type="button" [disabled]="!!finalNotes.trim()" (click)="submitDecision('approved')">
-        <span>{{ 'd3.unitReview.termsView.approveBtn' | translate }}</span>
-        <i-tabler name="circle-check"></i-tabler>
-      </button>
+      <!-- Additional Conditions: reviewed one by one, separate from the section decision.
+           Not tied to isReadOnly: an approved Terms section opens with ?mode=view, but new
+           conditions or edits can still arrive afterwards and need a decision. -->
+      @if (additionalConditions.length > 0) {
+        <section class="ut-card tw-animate-rise" style="animation-delay: 240ms">
+          <app-additional-conditions-review
+            scope="unit"
+            [targetId]="unitId"
+            [(conditions)]="additionalConditions"
+            (reloadRequested)="loadTerms()">
+          </app-additional-conditions-review>
+        </section>
+      }
     </div>
-  }
+
+    <!-- ===== Decision, always in reach ===== -->
+    <aside class="tw-flex tw-flex-col tw-gap-4 xl:tw-sticky xl:tw-top-4">
+      @if (!isReadOnly) {
+        <section class="ut-card tw-animate-rise" style="animation-delay: 120ms">
+          <h3 class="tw-m-0 tw-text-[15px] tw-font-black tw-text-[var(--d3-ink-900)]">{{ 'd3.buildReview.layout.decisionTitle' | translate }}</h3>
+          <p class="tw-m-0 tw-mt-1 tw-text-xs tw-leading-relaxed tw-text-[var(--d3-ink-600)]">{{ 'd3.unitReview.termsView.subtitle' | translate }}</p>
+          <label for="ut-notes" class="tw-mb-1.5 tw-mt-3 tw-flex tw-flex-wrap tw-justify-between tw-gap-2 tw-text-[13px] tw-font-extrabold tw-text-[var(--d3-ink-900)]">
+            {{ 'd3.unitReview.termsView.notesTitle' | translate }}
+            <small class="tw-font-semibold tw-text-[var(--d3-ink-500)]">{{ 'd3.unitReview.termsView.notesRequiredHint' | translate }}</small>
+          </label>
+          <textarea id="ut-notes" rows="4" class="ut-textarea" [(ngModel)]="finalNotes" [placeholder]="'d3.unitReview.termsView.notesPlaceholder' | translate"></textarea>
+          <div class="tw-mt-3 tw-flex tw-flex-col tw-gap-2 sm:tw-flex-row xl:tw-flex-col">
+            <button class="ut-btn ut-btn--ok" type="button" [disabled]="!!finalNotes.trim()" (click)="submitDecision('approved')">
+              <i-tabler name="circle-check" class="icon-18"></i-tabler>
+              {{ 'd3.unitReview.termsView.approveBtn' | translate }}
+            </button>
+            <button class="ut-btn ut-btn--no" type="button" [disabled]="!finalNotes.trim()" (click)="submitDecision('rejected')">
+              <i-tabler name="circle-x" class="icon-18"></i-tabler>
+              {{ 'd3.unitReview.actions.reject' | translate }}
+            </button>
+          </div>
+        </section>
+      } @else {
+        <section class="ut-card tw-animate-rise" style="animation-delay: 120ms">
+          <div class="tw-flex tw-items-center tw-gap-2.5">
+            <span class="tw-grid tw-h-10 tw-w-10 tw-shrink-0 tw-place-items-center tw-rounded-xl tw-bg-[var(--d3-ink-100)] tw-text-[var(--d3-ink-600)]"><i-tabler name="eye" class="icon-20"></i-tabler></span>
+            <div>
+              <b class="tw-block tw-text-sm tw-text-[var(--d3-ink-900)]">{{ 'd3.buildReview.layout.readOnlyPending' | translate }}</b>
+              <small class="tw-text-xs tw-text-[var(--d3-ink-600)]">{{ 'd3.buildReview.layout.readOnlyHint' | translate }}</small>
+            </div>
+          </div>
+        </section>
+      }
+    </aside>
+  </div>
 
   } <!-- end @else -->
 </div>

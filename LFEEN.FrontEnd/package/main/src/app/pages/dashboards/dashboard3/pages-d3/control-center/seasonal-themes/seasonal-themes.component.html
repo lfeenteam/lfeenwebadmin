@@ -79,7 +79,7 @@
                   @if (canManage) {
                     <mat-slide-toggle class="st-toggle" [checked]="theme.isActive" [disabled]="!!busyId"
                       (change)="toggleActive(theme, $event)"
-                      [attr.aria-label]="'d3.controlCenter.themes.toggle' | translate"></mat-slide-toggle>
+                      [aria-label]="'d3.controlCenter.themes.toggle' | translate"></mat-slide-toggle>
                   }
                   <span class="st-colors" [attr.aria-label]="(theme.colors.primary ?? '') + ' / ' + (theme.colors.secondary ?? '')">
                     <span [style.background-color]="dotColor(theme, 'primary')" [title]="theme.colors.primary ?? ''"></span>

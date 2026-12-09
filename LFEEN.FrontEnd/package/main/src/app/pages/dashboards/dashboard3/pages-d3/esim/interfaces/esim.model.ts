@@ -1,6 +1,14 @@
 export type EsimScope = 'Local' | 'Regional' | 'Global';
-/** Use for the status badge; rawStatus is for support/debugging only. */
-export type EsimStatusBucket = 'Active' | 'PendingActivation' | 'Suspended' | 'Expired';
+/**
+ * Use for the status badge; rawStatus is for support/debugging only.
+ * Cancelled = the provider cancelled a SIM that was never activated — not the same as Expired.
+ */
+export type EsimStatusBucket = 'Active' | 'PendingActivation' | 'Suspended' | 'Expired' | 'Cancelled';
+
+/** Expired / cancelled SIMs are out of service: no suspend, unsuspend or revoke. */
+export function esimIsClosed(bucket: EsimStatusBucket | null | undefined): boolean {
+  return bucket === 'Expired' || bucket === 'Cancelled';
+}
 export type EsimStateAction = 'suspend' | 'unsuspend' | 'revoke';
 
 /** GET /api/esim/summary — the 4 KPI cards. */
@@ -16,6 +24,18 @@ export interface EsimSummary {
   totalSalesSar: number;
   /** Net sales this month minus last month, in SAR — can be negative. */
   salesDeltaVsLastMonthSar: number;
+  /** SIMs per status over all SIMs (no filters) — same buckets as esim/esims' statusBucket. */
+  statusCounts: EsimStatusCounts;
+  /** SIMs flagged needsSupportAttention, over all SIMs (no filters). */
+  needsSupportAttentionCount: number;
+}
+
+export interface EsimStatusCounts {
+  active: number;
+  pendingActivation: number;
+  suspended: number;
+  expired: number;
+  cancelled: number;
 }
 
 /** One physical eSIM (not one order). Text fields come back localized per Accept-Language. */
@@ -42,6 +62,8 @@ export interface EsimListItem {
   dataPlanLabel: string;
   statusBucket: EsimStatusBucket;
   rawStatus: string;
+  /** Never installed / activated — expiresAtUtc is then the activation deadline, not the plan's end. */
+  neverActivated?: boolean;
   /** Flagged for support follow-up, e.g. the provider cancelled it while the order is still paid. */
   needsSupportAttention: boolean;
   createdAtUtc: string;
@@ -70,7 +92,11 @@ export interface EsimListQuery {
   pageSize: number;
 }
 
-export type EsimTimelineKey = 'purchased' | 'installed' | 'activated' | 'expires';
+/**
+ * The last step is `expires` (the plan's end) once the SIM was activated, and `installDeadline`
+ * (the last day to install / activate it) while it never was.
+ */
+export type EsimTimelineKey = 'purchased' | 'installed' | 'activated' | 'expires' | 'installDeadline';
 
 export interface EsimTimelineStep {
   key: EsimTimelineKey;
@@ -100,13 +126,14 @@ export interface EsimDetail {
   totalVolumeText: string;
   usedVolumeBytes: number;
   usedVolumeText: string;
-  /** 0–100, pre-computed. */
-  usedPercent: number;
+  /** 0–100, pre-computed; null for unlimited plans (no total to measure against). */
+  usedPercent: number | null;
   dataPlanLabel: string;
   totalDuration: number;
   durationUnit: string;
   statusBucket: EsimStatusBucket;
   rawStatus: string;
+  neverActivated?: boolean;
   needsSupportAttention: boolean;
   // ── The ORDER behind this SIM (zero / false for an orphan SIM with no order) ──
   /** The order's total — use this rather than priceSar. */
@@ -118,7 +145,7 @@ export interface EsimDetail {
   isRefundable: boolean;
   /** The most the refund form may accept. */
   refundableRemainingSar: number;
-  /** Always purchased, installed, activated, expires — in that order. */
+  /** Always purchased, installed, activated, then expires or installDeadline — in that order. */
   timeline: EsimTimelineStep[];
   /**
    * Support actions taken on this SIM / its order (refund, suspend, revoke, SMS…), newest first.
@@ -190,6 +217,7 @@ export function esimStatusKey(bucket: EsimStatusBucket): string {
     case 'Active': return 'active';
     case 'PendingActivation': return 'pending';
     case 'Suspended': return 'suspended';
+    case 'Cancelled': return 'cancelled';
     default: return 'expired';
   }
 }

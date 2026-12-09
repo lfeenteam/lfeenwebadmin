@@ -1,0 +1,206 @@
+<div class="lp" [dir]="dir">
+  <header class="lp-top">
+    <span class="lp-badge"><i-tabler name="building-store" class="icon-22"></i-tabler></span>
+    <div class="lp-top-text">
+      <h2>{{ 'd3.lfeenPayments.merchants.title' | translate }}</h2>
+      <p>{{ 'd3.lfeenPayments.merchants.intro' | translate }}</p>
+    </div>
+    @if (pendingTotal > 0 && status !== 'pending_review') {
+      <button type="button" class="ml-callout" (click)="resetFilters(); setStatus('pending_review')">
+        <span class="ml-callout-n">{{ num(pendingTotal) }}</span>
+        <span class="ml-callout-text">
+          <b>{{ 'd3.lfeenPayments.merchants.reviewWaiting' | appPlural: pendingTotal }}</b>
+          <small>{{ 'd3.lfeenPayments.merchants.showThem' | translate }}</small>
+        </span>
+        <i-tabler [name]="dir === 'rtl' ? 'chevron-left' : 'chevron-right'" class="icon-16"></i-tabler>
+      </button>
+    }
+  </header>
+
+  <app-lp-nav active="merchants"></app-lp-nav>
+
+  @if (loadError === 'off') {
+    <section class="lp-card">
+      <app-dashboard-empty icon="plug-connected-x" titleKey="d3.lfeenPayments.moduleOff" descKey="d3.lfeenPayments.moduleOffDesc"
+        actionKey="d3.state.retry" actionIcon="refresh" (action)="load()"></app-dashboard-empty>
+    </section>
+  } @else {
+    <!-- ===== Status chips ===== -->
+    <div class="ml-chips" role="tablist" [attr.aria-label]="'d3.lfeenPayments.merchants.statusFilter' | translate">
+      <button type="button" role="tab" class="ml-chip" [class.is-on]="status === ''" [attr.aria-selected]="status === ''" (click)="setStatus('')">
+        {{ 'd3.lfeenPayments.all' | translate }}
+        <span class="ml-chip-n">{{ countLabel('') }}</span>
+      </button>
+      @for (s of statuses; track s) {
+        <button type="button" role="tab" class="ml-chip" [class.is-on]="status === s" [attr.aria-selected]="status === s" [attr.data-s]="s" (click)="setStatus(s)">
+          <span class="ml-dot" aria-hidden="true"></span>
+          {{ 'd3.lfeenPayments.merchantStatus.' + s | translate }}
+          <span class="ml-chip-n" [class.is-hot]="s === 'pending_review' && (statusCount(s) ?? 0) > 0">{{ countLabel(s) }}</span>
+        </button>
+      }
+    </div>
+
+    @if (capped) {
+      <p class="lp-banner"><i-tabler name="info-circle" class="icon-16"></i-tabler>{{ 'd3.lfeenPayments.merchants.capped' | translate }}</p>
+    }
+
+    <section class="lp-card ml-card" [class.is-refreshing]="loading && hasData">
+      <!-- ===== Toolbar ===== -->
+      <div class="ml-tools">
+        <label class="ml-search">
+          <i-tabler name="search" class="icon-18"></i-tabler>
+          <input type="search" [value]="search" (input)="onSearch($any($event.target).value)"
+            [placeholder]="'d3.lfeenPayments.merchants.searchPlaceholder' | translate"
+            [attr.aria-label]="'d3.lfeenPayments.merchants.searchPlaceholder' | translate" />
+        </label>
+
+        <div class="ml-sys">
+          <button type="button" class="ml-sys-btn" [class.is-open]="systemOpen" [class.is-set]="!!clientKey"
+            aria-haspopup="listbox" [attr.aria-expanded]="systemOpen" (click)="toggleSystem()">
+            <i-tabler name="plug-connected" class="icon-16 ml-muted"></i-tabler>
+            <span class="ml-sys-label"><span class="ml-muted">{{ 'd3.lfeenPayments.merchants.systemFilter' | translate }}:&nbsp;</span><span><bdi>{{ systemLabel }}</bdi></span></span>
+            <i-tabler [name]="systemOpen ? 'chevron-up' : 'chevron-down'" class="icon-16"></i-tabler>
+          </button>
+          @if (systemOpen) {
+            <div class="ml-menu" role="listbox" [attr.aria-label]="'d3.lfeenPayments.merchants.systemFilter' | translate">
+              <button type="button" role="option" class="ml-opt" [class.is-on]="!clientKey" [attr.aria-selected]="!clientKey" (click)="pickSystem('')">
+                <span class="ml-check">@if (!clientKey) { <i-tabler name="check" class="icon-16"></i-tabler> }</span>
+                <span class="ml-opt-text"><b>{{ 'd3.lfeenPayments.allSystems' | translate }}</b></span>
+                @if (grandTotal !== null) { <span class="ml-opt-n">{{ 'd3.lfeenPayments.merchants.total' | appPlural: grandTotal }}</span> }
+              </button>
+              @for (o of systemOptions; track o.id) {
+                <button type="button" role="option" class="ml-opt" [class.is-on]="clientKey === o.id" [attr.aria-selected]="clientKey === o.id" (click)="pickSystem(o.id)">
+                  <span class="ml-check">@if (clientKey === o.id) { <i-tabler name="check" class="icon-16"></i-tabler> }</span>
+                  <span class="ml-opt-text">
+                    <b><bdi>{{ o.label }}</bdi></b>
+                    @if (o.live !== null) { <small>{{ (o.live ? 'd3.lfeenPayments.clients.live' : 'd3.lfeenPayments.clients.test') | translate }}</small> }
+                  </span>
+                  @if (o.count !== null) { <span class="ml-opt-n">{{ num(o.count) }}</span> }
+                </button>
+              }
+            </div>
+          }
+        </div>
+
+        <button type="button" class="lp-btn ml-refresh" [class.is-busy]="loading" [disabled]="loading" (click)="refresh()">
+          <i-tabler [name]="loading ? 'loader-2' : 'refresh'" class="icon-16"></i-tabler>{{ 'd3.lfeenPayments.merchants.refresh' | translate }}
+        </button>
+      </div>
+
+      @if (loading && !hasData) {
+        <app-dashboard-loading variant="table" [rows]="6"></app-dashboard-loading>
+      } @else {
+        <!-- ===== Table ===== -->
+        <div class="lp-scroll">
+          <table class="lp-table ml-table">
+            <thead>
+              <tr>
+                <th>{{ 'd3.lfeenPayments.merchants.col.name' | translate }}</th>
+                <th>{{ 'd3.lfeenPayments.merchants.col.status' | translate }}</th>
+                <th>{{ 'd3.lfeenPayments.merchants.col.documents' | translate }}</th>
+                <th>{{ 'd3.lfeenPayments.merchants.col.cr' | translate }}</th>
+                <th>{{ 'd3.lfeenPayments.merchants.col.system' | translate }}</th>
+                <th>{{ 'd3.lfeenPayments.merchants.col.created' | translate }}</th>
+                <th class="ml-col-go"><span class="ml-sr">{{ 'd3.lfeenPayments.merchants.open' | translate }}</span></th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (m of rows; track m.id) {
+                <tr class="is-link" [class.is-pending]="m.status === 'pending_review'" tabindex="0" (click)="open(m)" (keydown.enter)="open(m)">
+                  <td>
+                    <div class="ml-who">
+                      <span class="ml-avatar" [ngClass]="statusTone(m.status)" aria-hidden="true">{{ initial(m) }}</span>
+                      <div class="ml-who-text">
+                        <b><bdi>{{ name(m) }}</bdi></b>
+                        @if (m.reference) { <bdi class="lp-mono ml-ref" dir="ltr" [title]="m.reference">{{ m.reference }}</bdi> }
+                      </div>
+                    </div>
+                  </td>
+                  <td>
+                    <span class="lp-mlabel">{{ 'd3.lfeenPayments.merchants.col.status' | translate }}</span>
+                    <span class="lp-pill" [ngClass]="statusTone(m.status)"><i></i>{{ 'd3.lfeenPayments.merchantStatus.' + m.status | translate }}</span>
+                  </td>
+                  <td>
+                    <span class="lp-mlabel">{{ 'd3.lfeenPayments.merchants.col.documents' | translate }}</span>
+                    @switch (docs(m).kind) {
+                      @case ('complete') {
+                        <span class="ml-doc is-ok"><i-tabler name="check" class="icon-16"></i-tabler>{{ docsLabel(m) }}</span>
+                      }
+                      @case ('forced') {
+                        <span class="ml-doc-col">
+                          <span class="ml-doc is-warn"><i-tabler name="alert-triangle" class="icon-16"></i-tabler>{{ docsLabel(m) }}</span>
+                          @if (docs(m).missing.length) { <small class="ml-doc-sub">{{ forcedLine(m) }}</small> }
+                        </span>
+                      }
+                      @case ('unknown') { <span class="lp-muted">—</span> }
+                      @default {
+                        <span class="ml-doc-col">
+                          <span class="ml-doc" [class.is-warn]="docs(m).kind !== 'ready' && docs(m).kind !== 'rejected'"
+                            [class.is-review]="docs(m).kind === 'ready'" [class.is-bad]="docs(m).kind === 'rejected'">{{ docsLabel(m) }}</span>
+                          @if (docs(m).segments.length) {
+                            <span class="ml-bar" aria-hidden="true">
+                              @for (seg of docs(m).segments; track $index) { <span [attr.data-seg]="seg"></span> }
+                            </span>
+                          }
+                        </span>
+                      }
+                    }
+                  </td>
+                  <td><span class="lp-mlabel">{{ 'd3.lfeenPayments.merchants.col.cr' | translate }}</span><bdi dir="ltr">{{ m.crNumber || '—' }}</bdi></td>
+                  <td><span class="lp-mlabel">{{ 'd3.lfeenPayments.merchants.col.system' | translate }}</span><span><bdi>{{ systemName(m.clientKey) }}</bdi></span></td>
+                  <td><span class="lp-mlabel">{{ 'd3.lfeenPayments.merchants.col.created' | translate }}</span>{{ date(m.createdAtUtc) }}</td>
+                  <td class="ml-col-go"><i-tabler [name]="dir === 'rtl' ? 'chevron-left' : 'chevron-right'" class="icon-18"></i-tabler></td>
+                </tr>
+              } @empty {
+                <tr class="lp-empty-row">
+                  <td colspan="7">
+                    @if (loadError) {
+                      <app-dashboard-empty variant="error"
+                        [titleKey]="loadError === 'forbidden' ? 'd3.state.forbidden' : 'd3.state.loadError'"
+                        [descKey]="loadError === 'forbidden' ? 'd3.state.forbiddenDesc' : 'd3.state.loadErrorDesc'"
+                        actionKey="d3.state.retry" actionIcon="refresh" (action)="load()"></app-dashboard-empty>
+                    } @else if (hasFilters) {
+                      <app-dashboard-empty variant="search" titleKey="d3.lfeenPayments.merchants.noResults" descKey="d3.lfeenPayments.merchants.noResultsDesc"
+                        actionKey="d3.lfeenPayments.resetFilters" actionIcon="x" (action)="resetFilters()"></app-dashboard-empty>
+                    } @else {
+                      <app-dashboard-empty icon="building-store" titleKey="d3.lfeenPayments.merchants.empty" descKey="d3.lfeenPayments.merchants.emptyDesc"></app-dashboard-empty>
+                    }
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+
+        <!-- ===== Footer ===== -->
+        <div class="lp-foot">
+          <span>
+            {{ 'd3.lfeenPayments.merchants.total' | appPlural: shownTotal }}
+            @if (pendingTotal > 0) { · <b class="ml-foot-hot">{{ 'd3.lfeenPayments.merchants.reviewWaiting' | appPlural: pendingTotal }}</b> }
+          </span>
+          @if (totalPages > 1) {
+            <div class="lp-pager">
+              <button type="button" [attr.aria-label]="'common.pagination.previousPage' | translate"
+                [disabled]="currentPage === 1" (click)="changePage(currentPage - 1)">
+                <i-tabler [name]="dir === 'rtl' ? 'chevron-right' : 'chevron-left'" class="icon-16"></i-tabler>
+              </button>
+              @for (item of visiblePages; track $index) {
+                @if (item === '...') {
+                  <span class="lp-muted">…</span>
+                } @else {
+                  <button type="button" [class.active]="currentPage === item" [attr.aria-current]="currentPage === item ? 'page' : null"
+                    (click)="changePage($any(item))">{{ item }}</button>
+                }
+              }
+              <button type="button" [attr.aria-label]="'common.pagination.nextPage' | translate"
+                [disabled]="currentPage === totalPages" (click)="changePage(currentPage + 1)">
+                <i-tabler [name]="dir === 'rtl' ? 'chevron-left' : 'chevron-right'" class="icon-16"></i-tabler>
+              </button>
+            </div>
+          }
+          <span class="ml-tz"><i-tabler name="clock" class="icon-14"></i-tabler>{{ 'd3.lfeenPayments.merchants.riyadhNote' | translate }}</span>
+        </div>
+      }
+    </section>
+  }
+</div>

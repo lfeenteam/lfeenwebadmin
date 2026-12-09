@@ -8,6 +8,7 @@ import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { ToastrService } from 'ngx-toastr';
 import { Subscription, filter, switchMap } from 'rxjs';
 import { MaterialModule } from 'src/app/material.module';
+import { AppPluralPipe } from 'src/app/pipes/app-plural.pipe';
 import { DashboardLoadingComponent } from 'src/app/components/dashboard3/dashboard-loading/dashboard-loading.component';
 import { formatApiDateLocal } from 'src/app/utils/date-format.util';
 import { formatLocalizedNumber } from 'src/app/utils/pagination.util';
@@ -50,7 +51,7 @@ interface ReviewReportRow {
 @Component({
   selector: 'app-review-reports',
   standalone: true,
-  imports: [CommonModule, TablerIconsModule, TranslateModule, MaterialModule, DashboardLoadingComponent],
+  imports: [CommonModule, TablerIconsModule, TranslateModule, AppPluralPipe, MaterialModule, DashboardLoadingComponent],
   // Dialogs are opened imperatively via MatDialog, so they are not listed in `imports`.
   templateUrl: './review-reports.component.html',
   styleUrl: './review-reports.component.scss'

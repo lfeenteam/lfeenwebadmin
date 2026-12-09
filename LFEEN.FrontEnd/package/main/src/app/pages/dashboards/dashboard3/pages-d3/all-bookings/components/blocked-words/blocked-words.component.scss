@@ -1,0 +1,219 @@
+:host {
+  display: block;
+  width: 100%;
+  font-family: 'Cairo', sans-serif;
+}
+
+$text:   var(--d3-ink-900);
+$muted:  var(--d3-ink-600);
+$subtle: var(--d3-ink-500);
+$border: var(--d3-ink-200);
+$red:    var(--d3-red-500);
+$red-bg: rgba(251, 44, 54, 0.08);
+
+// ── Toolbar ───────────────────────────────────────────────────────────────────
+.list-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 0 14px;
+  border-bottom: 1px solid $border;
+  flex-wrap: wrap;
+}
+
+.list-summary {
+  display: flex;
+  align-items: center;
+  min-height: 24px;
+}
+
+.summary-total {
+  font-size: 14px;
+  font-weight: 800;
+  color: $text;
+}
+
+.toolbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.search-box {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: min(260px, 100%);
+
+  .search-icon {
+    position: absolute;
+    inset-inline-start: 12px;
+    color: $subtle;
+    pointer-events: none;
+  }
+}
+
+.search-input {
+  width: 100%;
+  height: 38px;
+  padding-inline: 36px 12px;
+  border: 1px solid $border;
+  border-radius: 12px;
+  background: var(--d3-ink-0);
+  color: $text;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  outline: none;
+  transition: border-color 0.15s;
+
+  &::placeholder { color: $subtle; font-weight: 500; }
+  &:focus { border-color: var(--d3-ink-400); }
+}
+
+.refresh-btn,
+.retry-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 38px;
+  padding: 0 14px;
+  border: 1px solid $border;
+  border-radius: 12px;
+  background: var(--d3-ink-0);
+  color: $text;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.15s;
+
+  &:hover:not(:disabled) { background: var(--d3-ink-50); }
+  &:disabled { opacity: 0.6; cursor: not-allowed; }
+}
+
+.list-hint {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 14px 0 0;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.7;
+  color: $muted;
+
+  i-tabler { flex-shrink: 0; margin-top: 2px; }
+}
+
+// ── Empty / error states ──────────────────────────────────────────────────────
+.state-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 56px 16px;
+  color: $subtle;
+  font-size: 14px;
+  font-weight: 600;
+  text-align: center;
+}
+
+// ── List ──────────────────────────────────────────────────────────────────────
+.word-list {
+  list-style: none;
+  margin: 14px 0 0;
+  padding: 0;
+  border: 1px solid $border;
+  border-radius: 20px;
+  background: var(--d3-ink-0);
+  overflow: hidden;
+}
+
+.word-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 18px;
+  transition: opacity 0.15s, background 0.15s;
+
+  & + & { border-top: 1px solid var(--d3-ink-100); }
+  &:hover { background: var(--d3-ink-50); }
+  &.is-busy { opacity: 0.6; }
+}
+
+.word-main {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.word-chip {
+  display: inline-flex;
+  align-items: center;
+  min-height: 30px;
+  padding: 2px 12px;
+  border-radius: 10px;
+  background: $red-bg;
+  color: $red;
+  font-size: 14px;
+  font-weight: 800;
+  overflow-wrap: anywhere;
+}
+
+.word-meta {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+  font-size: 12px;
+  font-weight: 600;
+  color: $subtle;
+
+  span {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+  }
+}
+
+.unblock-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  height: 36px;
+  padding: 0 14px;
+  border: 1px solid $border;
+  border-radius: 12px;
+  background: var(--d3-ink-0);
+  color: $text;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: background 0.15s, transform 0.12s;
+
+  &:hover:not(:disabled) { background: var(--d3-ink-50); }
+  &:active:not(:disabled) { transform: scale(0.97); }
+  &:disabled { opacity: 0.6; cursor: not-allowed; }
+}
+
+@media (max-width: 575.98px) {
+  .toolbar-actions,
+  .search-box { width: 100%; }
+
+  .search-box { flex: 1; }
+
+  .word-row {
+    flex-direction: column;
+    align-items: stretch;
+    padding: 14px 16px;
+  }
+
+  .unblock-btn { justify-content: center; }
+}

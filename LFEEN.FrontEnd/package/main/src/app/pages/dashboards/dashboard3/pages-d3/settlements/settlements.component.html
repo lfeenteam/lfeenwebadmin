@@ -1,103 +1,110 @@
-<div class="settlements-container" [dir]="currentDir">
+<div class="sl" [dir]="currentDir">
 
-  <!-- Tabs -->
-  <div class="settlement-toolbar">
-    <div class="settlement-tabs">
-      <button type="button" class="tab-btn" [class.active]="activeTab === 'previous'" (click)="setActiveTab('previous')">
-        {{ 'd3.settlements.tabs.previous' | translate }}
-      </button>
-      <button type="button" class="tab-btn" [class.active]="activeTab === 'current'" (click)="setActiveTab('current')">
+  <!-- Header + tabs -->
+  <header class="sl-top">
+    <span class="sl-badge"><i-tabler name="cash" class="icon-22"></i-tabler></span>
+    <div class="sl-top__text">
+      <h2>{{ 'd3.settlements.layout.title' | translate }}</h2>
+      <p>{{ 'd3.settlements.layout.subtitle' | translate }}</p>
+    </div>
+    <div class="sl-tabs" role="tablist">
+      @if (thumb) {
+        <span class="sl-tabs__thumb" aria-hidden="true" [class.is-ready]="thumbReady"
+          [style.width.px]="thumb.width" [style.height.px]="thumb.height"
+          [style.transform]="'translate(' + thumb.x + 'px, ' + thumb.y + 'px)'"></span>
+      }
+      <button #tabBtn type="button" role="tab" class="sl-tab" data-tab="current" [class.active]="activeTab === 'current'" [attr.aria-selected]="activeTab === 'current'" (click)="setActiveTab('current')">
         {{ 'd3.settlements.tabs.current' | translate }}
       </button>
+      <button #tabBtn type="button" role="tab" class="sl-tab" data-tab="previous" [class.active]="activeTab === 'previous'" [attr.aria-selected]="activeTab === 'previous'" (click)="setActiveTab('previous')">
+        {{ 'd3.settlements.tabs.previous' | translate }}
+      </button>
       @if (debtsEnabled) {
-        <button type="button" class="tab-btn" [class.active]="activeTab === 'debts'" (click)="setActiveTab('debts')">
+        <button #tabBtn type="button" role="tab" class="sl-tab" data-tab="debts" [class.active]="activeTab === 'debts'" [attr.aria-selected]="activeTab === 'debts'" (click)="setActiveTab('debts')">
           {{ 'd3.settlements.tabs.debts' | translate }}
           @if (debtsCount) {
-            <span class="tab-count">{{ fmt(debtsCount) }}</span>
+            <span class="sl-tab__count">{{ fmt(debtsCount) }}</span>
+          }
+        </button>
+      }
+      @if (chargebacksEnabled) {
+        <button #tabBtn type="button" role="tab" class="sl-tab" data-tab="chargebacks" [class.active]="activeTab === 'chargebacks'" [attr.aria-selected]="activeTab === 'chargebacks'" (click)="setActiveTab('chargebacks')">
+          {{ 'd3.settlements.tabs.chargebacks' | translate }}
+          @if (chargebacksOpenCount) {
+            <span class="sl-tab__count">{{ fmt(chargebacksOpenCount) }}</span>
           }
         </button>
       }
     </div>
-  </div>
+  </header>
 
   @if (activeTab === 'debts') {
     <app-merchant-debts (loaded)="onDebtsLoaded($event)"></app-merchant-debts>
+  } @else if (activeTab === 'chargebacks') {
+    <app-payment-chargebacks [canExecute]="canExecute()" (openCountChange)="onChargebacksOpenCount($event)"></app-payment-chargebacks>
   } @else {
 
-  <!-- Stats -->
-  <div class="stats-row">
-    <div class="stat-card">
-      <div class="stat-icon-wrapper bg-light-primary text-primary">
-        <i-tabler name="credit-card" class="icon-24"></i-tabler>
-      </div>
-      <div class="stat-text">
-        <span class="stat-label">{{ 'd3.settlements.stats.totalPending' | translate }}</span>
-        @if (summary?.totalPendingAmount != null) {
-          <span class="stat-value">
-            {{ fmtAmount(summary!.totalPendingAmount!) }}
-            <img [src]="currencyIconSrc" alt="" class="riyal-icon-sm" [class.is-text-currency]="currentLang === 'en'">
-          </span>
-        } @else {
-          <span class="stat-value">{{ emptyValue }}</span>
-        }
-      </div>
+  <!-- KPIs -->
+  <section class="sl-kpis">
+    <div class="sl-kpi is-ink" style="--d: 0">
+      <small><i-tabler name="cash" class="icon-14"></i-tabler>{{ 'd3.settlements.stats.totalPending' | translate }}</small>
+      @if (summary?.totalPendingAmount != null) {
+        <b>{{ fmtAmount(summary!.totalPendingAmount!) }}<img [src]="currencyIconSrc" alt="" class="sl-sar sl-sar--inv" [class.is-text-currency]="currentLang === 'en'"></b>
+      } @else {
+        <b>{{ emptyValue }}</b>
+      }
+      <em>{{ 'd3.settlements.layout.totalPendingHint' | translate }}</em>
     </div>
-
-    <div class="stat-card">
-      <div class="stat-icon-wrapper bg-light-success text-success">
-        <i-tabler name="chart-bar" class="icon-24"></i-tabler>
-      </div>
-      <div class="stat-text">
-        <span class="stat-label">{{ 'd3.settlements.stats.avgRequestValue' | translate }}</span>
-        @if (summary?.averageNetAmount != null) {
-          <span class="stat-value">
-            {{ fmtAmount(summary!.averageNetAmount!) }}
-            <img [src]="currencyIconSrc" alt="" class="riyal-icon-sm" [class.is-text-currency]="currentLang === 'en'">
-          </span>
-        } @else {
-          <span class="stat-value">{{ emptyValue }}</span>
-        }
-      </div>
+    <div class="sl-kpi" style="--d: 1">
+      <small><i-tabler name="chart-bar" class="icon-14"></i-tabler>{{ 'd3.settlements.stats.avgRequestValue' | translate }}</small>
+      @if (summary?.averageNetAmount != null) {
+        <b>{{ fmtAmount(summary!.averageNetAmount!) }}<img [src]="currencyIconSrc" alt="" class="sl-sar" [class.is-text-currency]="currentLang === 'en'"></b>
+      } @else {
+        <b>{{ emptyValue }}</b>
+      }
+      <em>{{ 'd3.settlements.layout.avgHint' | translate }}</em>
     </div>
-
-    <div class="stat-card">
-      <div class="stat-icon-wrapper bg-light-warning text-warning">
-        <i-tabler name="clock" class="icon-24"></i-tabler>
-      </div>
-      <div class="stat-text">
-        <span class="stat-label">{{ 'd3.settlements.stats.maxPaymentTime' | translate }}</span>
-        @if (summary?.oldestOutstandingPayoutAgeHours != null) {
-          <span class="stat-value">
-            {{ fmtHours(summary!.oldestOutstandingPayoutAgeHours!) }} {{ 'd3.settlements.stats.hoursUnit' | translate }}
-          </span>
-        } @else {
-          <span class="stat-value">{{ emptyValue }}</span>
-        }
-      </div>
+    <!-- BUG-3222: opens the oldest pending request on the current tab -->
+    <div #oldestCard class="sl-kpi" style="--d: 2" [class.is-warn]="oldestIsLate" [class.is-link]="canOpenOldest"
+      [attr.role]="canOpenOldest ? 'button' : null" [attr.tabindex]="canOpenOldest ? 0 : null"
+      [attr.title]="canOpenOldest ? ('d3.settlements.layout.openOldest' | translate) : null"
+      [attr.aria-busy]="canOpenOldest && viewingId !== null ? true : null"
+      (click)="openOldest(oldestCard)" (keydown.enter)="openOldest(oldestCard)"
+      (keydown.space)="$event.preventDefault(); openOldest(oldestCard)">
+      <small><i-tabler name="clock" class="icon-14"></i-tabler>{{ 'd3.settlements.layout.oldest' | translate }}</small>
+      @if (summary?.oldestOutstandingPayoutAgeHours != null) {
+        <b>{{ oldestAgeLabel }}</b>
+        <em>{{ hoursLabel(summary!.oldestOutstandingPayoutAgeHours!) }}@if (oldestIsLate) { · {{ 'd3.settlements.layout.needsFollowUp' | translate }} }</em>
+      } @else {
+        <b>{{ emptyValue }}</b>
+      }
+      @if (canOpenOldest) {
+        <span class="sl-kpi__go" aria-hidden="true">
+          <i-tabler [name]="currentDir === 'rtl' ? 'arrow-up-left' : 'arrow-up-right'" class="icon-16"></i-tabler>
+        </span>
+      }
     </div>
-  </div>
+  </section>
 
-  <!-- Filter bar -->
-  <div class="filter-bar d-flex align-items-center gap-16 flex-wrap">
-    <div class="search-wrapper position-relative flex-grow-1">
-      <i-tabler name="search" class="icon-18 search-icon"></i-tabler>
+  <!-- Toolbar -->
+  <div class="sl-tools">
+    <label class="sl-search">
+      <i-tabler name="search" class="icon-16"></i-tabler>
       <input
         type="text"
-        class="search-input"
         [placeholder]="'d3.settlements.searchPlaceholder' | translate"
         [attr.aria-label]="'d3.settlements.searchPlaceholder' | translate"
         [value]="searchQuery"
         (input)="onSearchChange($any($event.target).value)" />
-    </div>
-
+    </label>
     <mat-select
-      class="filter-select-native"
-      [value]="newestFirst"
+      class="filter-select-native sl-sort"
+      [value]="sortBy"
       disableOptionCentering
       panelClass="settlements-filter-panel"
       (selectionChange)="onSortChange($event.value)">
       <mat-select-trigger>
-        <span class="d-flex align-items-center gap-6">
+        <span class="sl-sort__label">
           <i-tabler name="arrows-sort" class="icon-16"></i-tabler>
           {{ selectedSortLabelKey | translate }}
         </span>
@@ -106,104 +113,141 @@
         <mat-option [value]="opt.value">{{ opt.labelKey | translate }}</mat-option>
       }
     </mat-select>
+    <!-- TAS-2552: payouts held by a platform suspension / ban on the merchant -->
+    @if (hasHeldPayouts || onlyHeld) {
+      <label class="sl-held-filter">
+        <input type="checkbox" [checked]="onlyHeld" (change)="onOnlyHeldChange($any($event.target).checked)" />
+        <i-tabler name="lock" class="icon-14"></i-tabler>
+        {{ 'd3.settlements.sanctionHold.filter' | translate }}
+      </label>
+    }
   </div>
+
+  <!-- BUG-3222: quick filter chips (current tab) -->
+  @if (activeTab === 'current' && !loading && !loadError) {
+    <div class="sl-chips" role="group" [attr.aria-label]="'d3.settlements.filters.quickLabel' | translate">
+      @for (chip of quickFilters; track chip.value) {
+        <button type="button" class="sl-chip" [class.active]="quickFilter === chip.value"
+          [class.is-late]="chip.value === 'late'" [attr.aria-pressed]="quickFilter === chip.value"
+          (click)="onQuickFilterChange(chip.value)">
+          {{ chip.labelKey | translate }}
+          <span class="sl-chip__count">{{ fmt(quickCounts[chip.value]) }}</span>
+        </button>
+      }
+    </div>
+  }
 
   @if (loading) {
     <app-dashboard-loading variant="table" [rows]="8"></app-dashboard-loading>
   } @else {
 
   <!-- Table -->
-  <div class="table-box">
-    <div class="table-responsive">
-      <table class="table settlements-table m-0">
+  <section class="sl-card">
+    <div class="sl-scroll">
+      <table class="sl-table">
         <thead>
           <tr>
             <th>{{ 'd3.settlements.table.account' | translate }}</th>
             <th>{{ 'd3.settlements.table.amount' | translate }}</th>
-            <th>{{ 'd3.settlements.table.paymentMethod' | translate }}</th>
+            @if (activeTab === 'previous') {
+              <th>{{ 'd3.settlements.layout.transferred' | translate }}</th>
+              <th>{{ 'd3.settlements.layout.transferRef' | translate }}</th>
+            }
             <th>{{ 'd3.settlements.table.requestDate' | translate }}</th>
             <th>{{ 'd3.settlements.table.status' | translate }}</th>
-            <th></th>
+            <th><span class="sl-visually-hidden">{{ 'd3.settlements.table.viewDetails' | translate }}</span></th>
           </tr>
         </thead>
         <tbody>
-          @for (row of pagedSettlements; track row.id) {
-            <tr class="settlement-row">
-              <td class="p-24">
-                <div class="d-flex align-items-center gap-8">
-                  <span class="account-avatar d-flex align-items-center justify-content-center">{{ row.accountInitials }}</span>
-                  <span class="account-name-text">{{ row.partyName }}</span>
+          @for (row of pagedSettlements; track row.id; let i = $index) {
+            <tr class="sl-row" [style.--d]="i" (click)="viewingId === null && onView(row, viewBtn)">
+              <td>
+                <div class="sl-who">
+                  <span class="sl-av">{{ row.accountInitials }}</span>
+                  <div>
+                    <b [title]="row.partyName">{{ row.partyName }}</b>
+                    @if (row.payoutReference) { <small>{{ row.payoutReference }}</small> }
+                  </div>
                 </div>
               </td>
-              <td class="p-24">
-                <span class="mobile-field-label">{{ 'd3.settlements.table.amount' | translate }}</span>
+              <td>
+                <span class="sl-mlabel">{{ 'd3.settlements.table.amount' | translate }}</span>
                 @if (row.amount !== null) {
-                  <span class="amount-value">
-                    {{ fmtAmount(row.amount) }}
-                    <img [src]="currencyIconSrc" alt="" class="riyal-icon-sm" [class.is-text-currency]="currentLang === 'en'">
-                  </span>
+                  <span class="sl-amt">{{ fmtAmount(row.amount) }}<img [src]="currencyIconSrc" alt="" class="sl-sar" [class.is-text-currency]="currentLang === 'en'"></span>
                 } @else {
-                  <span class="amount-value">{{ emptyValue }}</span>
+                  <span class="sl-muted">{{ emptyValue }}</span>
                 }
               </td>
-              <td class="p-24">
-                <span class="mobile-field-label">{{ 'd3.settlements.table.paymentMethod' | translate }}</span>
-                <div class="d-flex align-items-center gap-8">
-                  <span class="payment-method-text">{{ emptyValue }}</span>
+              @if (activeTab === 'previous') {
+                <td>
+                  <span class="sl-mlabel">{{ 'd3.settlements.layout.transferred' | translate }}</span>
+                  @if (row.transferredAmount !== null) {
+                    <span class="sl-amt">{{ fmtAmount(row.transferredAmount) }}<img [src]="currencyIconSrc" alt="" class="sl-sar" [class.is-text-currency]="currentLang === 'en'"></span>
+                    @if (row.amount !== null && row.transferredAmount < row.amount) {
+                      <small class="sl-sub">{{ 'd3.settlements.layout.remaining' | translate }} {{ fmtAmount(row.amount - row.transferredAmount) }}</small>
+                    }
+                  } @else {
+                    <span class="sl-muted">{{ emptyValue }}</span>
+                  }
+                </td>
+                <td>
+                  <span class="sl-mlabel">{{ 'd3.settlements.layout.transferRef' | translate }}</span>
+                  @if (row.transferRef) { <code class="sl-code">{{ row.transferRef }}</code> } @else { <span class="sl-muted">{{ emptyValue }}</span> }
+                </td>
+              }
+              <td>
+                <span class="sl-mlabel">{{ 'd3.settlements.table.requestDate' | translate }}</span>
+                <div class="sl-date">
+                  <span>{{ formatRequestDate(row.requestDate) }}</span>
+                  @if (activeTab === 'current' && row.requestDate) {
+                    <small [class.is-late]="isLate(row)">{{ ageLabel(row) }}@if (isLate(row)) { · {{ 'd3.settlements.layout.late' | translate }} }</small>
+                  }
                 </div>
               </td>
-              <td class="p-24">
-                <span class="mobile-field-label">{{ 'd3.settlements.table.requestDate' | translate }}</span>
-                <span class="request-date">{{ formatRequestDate(row.requestDate) }}</span>
-              </td>
-              <td class="p-24">
-                <span class="mobile-field-label">{{ 'd3.settlements.table.status' | translate }}</span>
-                <div class="status-cell">
-                  <span class="settlement-status" [class]="row.statusClass">
-                    <span class="dot"></span>
-                    {{ row.statusKey ? (row.statusKey | translate) : row.status }}
-                  </span>
+              <td>
+                <span class="sl-mlabel">{{ 'd3.settlements.table.status' | translate }}</span>
+                <div class="sl-flags">
+                  <span class="sl-pill" [ngClass]="pillTone(row)">{{ row.statusKey ? (row.statusKey | translate) : row.status }}</span>
                   @if (row.recalcState === 'needed') {
-                    <span class="recalc-badge">
-                      <i-tabler name="calculator" class="icon-12"></i-tabler>
-                      {{ 'd3.settlements.recalc.badge' | translate }}
-                    </span>
+                    <span class="sl-pill is-amber is-plain"><i-tabler name="calculator" class="icon-12"></i-tabler>{{ 'd3.settlements.recalc.badge' | translate }}</span>
                   } @else if (row.recalcState === 'onHold') {
-                    <span class="recalc-badge recalc-badge--hold">
-                      <i-tabler name="clock-pause" class="icon-12"></i-tabler>
-                      {{ 'd3.settlements.recalc.onHoldBadge' | translate }}
-                    </span>
+                    <span class="sl-pill is-plain"><i-tabler name="clock-pause" class="icon-12"></i-tabler>{{ 'd3.settlements.recalc.onHoldBadge' | translate }}</span>
                   }
-                  @if (row.status === 'Failed' && row.rejectionReason !== undefined) {
-                    <span class="rejection-reason">
-                      * {{ 'd3.settlements.rejectionReasonPrefix' | translate }}: {{ row.rejectionReason || emptyValue }}
-                    </span>
-                  }
-                </div>
-              </td>
-              <td class="p-24 text-center">
-                <div class="row-actions">
-                  @if (row.recalcState === 'needed' && canExecute()) {
-                    <button type="button" class="recalc-btn"
-                            [disabled]="recalculatingId !== null"
-                            [attr.aria-label]="'d3.settlements.recalc.openBtn' | translate"
-                            (click)="onRecalculate(row)">
-                      <i-tabler name="calculator" class="icon-16"></i-tabler>
-                      <span>{{ 'd3.settlements.recalc.openBtn' | translate }}</span>
+                  @if (row.payoutsHeld) {
+                    <button type="button" class="sl-pill is-red is-plain sl-held" (click)="openHeldMerchant(row, $event)"
+                      [title]="'d3.settlements.sanctionHold.tooltip' | translate">
+                      <i-tabler name="lock" class="icon-12"></i-tabler>{{ 'd3.settlements.sanctionHold.badge' | translate }}
                     </button>
                   }
-                  <button type="button" class="view-btn" [attr.aria-label]="'d3.settlements.table.viewDetails' | translate" [disabled]="viewingId !== null" (click)="onView(row)">
-                    <i-tabler name="eye" class="icon-18"></i-tabler>
+                </div>
+                @if (row.status === 'Failed' && row.rejectionReason !== undefined) {
+                  <small class="sl-reason">{{ 'd3.settlements.rejectionReasonPrefix' | translate }}: {{ row.rejectionReason || emptyValue }}</small>
+                }
+              </td>
+              <td>
+                <div class="sl-actions">
+                  @if (row.recalcState === 'needed' && canExecute()) {
+                    <button type="button" class="sl-mini"
+                      [disabled]="recalculatingId !== null"
+                      (click)="$event.stopPropagation(); onRecalculate(row)">
+                      <i-tabler name="calculator" class="icon-14"></i-tabler>
+                      {{ 'd3.settlements.recalc.openBtn' | translate }}
+                    </button>
+                  }
+                  <!-- aria-disabled, not disabled: a disabled button drops keyboard focus to <body> while the details load,
+                       and the dialog then restores focus there instead of back to this button. onView() guards re-entry. -->
+                  <button #viewBtn type="button" class="sl-ico" [attr.aria-label]="'d3.settlements.table.viewDetails' | translate" [attr.aria-disabled]="viewingId !== null || null" [attr.aria-busy]="viewingId === row.id || null" (click)="$event.stopPropagation(); onView(row, viewBtn)">
+                    <i-tabler [name]="viewingId === row.id ? 'loader-2' : 'eye'" class="icon-16" [class.sl-spin]="viewingId === row.id"></i-tabler>
                   </button>
                 </div>
               </td>
             </tr>
           } @empty {
-            <tr>
-              <td colspan="6" class="p-0">
+            <tr class="sl-empty-row">
+              <td [attr.colspan]="activeTab === 'previous' ? 7 : 5">
                 @if (loadError) {
                   <app-dashboard-empty variant="error" icon="cloud-off" titleKey="d3.settlements.errors.loadTitle" descKey="d3.settlements.errors.network">
-                    <button type="button" class="retry-btn" (click)="load()">
+                    <button type="button" class="sl-retry" (click)="load()">
                       <i-tabler name="refresh" class="icon-16"></i-tabler>
                       {{ 'd3.settlements.errors.retry' | translate }}
                     </button>
@@ -217,41 +261,33 @@
         </tbody>
       </table>
     </div>
-  </div>
 
-  }
-
-  @if (!loading && totalPages > 1) {
-    <div class="pagination-wrapper d-flex align-items-center justify-content-between">
-      <span class="pagination-total">
-        {{ 'd3.settlements.pagination.total' | appPlural: totalCount }}
-      </span>
-      <div class="pagination-controls d-flex align-items-center gap-4">
-        <button class="page-nav-btn" [attr.aria-label]="'common.pagination.previousPage' | translate"
-          [disabled]="currentPage === 1"
-          (click)="changePage(currentPage - 1)">
-          <i-tabler [name]="currentDir === 'rtl' ? 'chevron-right' : 'chevron-left'" class="icon-18"></i-tabler>
-        </button>
-        @for (item of visiblePages; track $index) {
-          @if (item === '...') {
-            <span class="page-ellipsis">...</span>
-          } @else {
-            <button class="page-number-btn"
-              [class.active]="currentPage === item"
-              (click)="changePage($any(item))">
-              {{ fmt($any(item)) }}
-            </button>
+    @if (totalPages > 1) {
+      <div class="sl-foot">
+        <span>{{ 'd3.settlements.pagination.total' | appPlural: totalCount }}</span>
+        <div class="sl-pager">
+          <button type="button" [attr.aria-label]="'common.pagination.previousPage' | translate"
+            [disabled]="currentPage === 1" (click)="changePage(currentPage - 1)">
+            <i-tabler [name]="currentDir === 'rtl' ? 'chevron-right' : 'chevron-left'" class="icon-16"></i-tabler>
+          </button>
+          @for (item of visiblePages; track $index) {
+            @if (item === '...') {
+              <span class="sl-pager__gap">…</span>
+            } @else {
+              <button type="button" [class.active]="currentPage === item" [attr.aria-current]="currentPage === item ? 'page' : null" (click)="changePage($any(item))">
+                {{ fmt($any(item)) }}
+              </button>
+            }
           }
-        }
-        <button class="page-nav-btn" [attr.aria-label]="'common.pagination.nextPage' | translate"
-          [disabled]="currentPage === totalPages"
-          (click)="changePage(currentPage + 1)">
-          <i-tabler [name]="currentDir === 'rtl' ? 'chevron-left' : 'chevron-right'" class="icon-18"></i-tabler>
-        </button>
+          <button type="button" [attr.aria-label]="'common.pagination.nextPage' | translate"
+            [disabled]="currentPage === totalPages" (click)="changePage(currentPage + 1)">
+            <i-tabler [name]="currentDir === 'rtl' ? 'chevron-left' : 'chevron-right'" class="icon-16"></i-tabler>
+          </button>
+        </div>
       </div>
-    </div>
-  }
+    }
+  </section>
 
   }
-
+  }
 </div>

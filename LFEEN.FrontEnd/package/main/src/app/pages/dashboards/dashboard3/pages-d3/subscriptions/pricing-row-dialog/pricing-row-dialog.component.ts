@@ -114,7 +114,14 @@ export class PricingRowDialogComponent {
   get capError(): string | null {
     const cap = this.usageMaxFeeAmount;
     if (cap === null) return null;
-    return cap > 0 ? null : 'd3.pricingRow.errors.cap';
+    if (!(cap > 0)) return 'd3.pricingRow.errors.cap';
+    // A flat amount is charged in full on every operation, so a cap below it can never hold
+    // (SUBSCRIPTION_PRICING_USAGE_CAP_BELOW_PRICE). Equal is allowed.
+    const unit = this.usageUnitPrice;
+    if (!this.isPercentage && unit !== null && unit > 0 && cap < unit) {
+      return 'd3.pricingRow.errors.capBelowPrice';
+    }
+    return null;
   }
 
   get canSubmit(): boolean {

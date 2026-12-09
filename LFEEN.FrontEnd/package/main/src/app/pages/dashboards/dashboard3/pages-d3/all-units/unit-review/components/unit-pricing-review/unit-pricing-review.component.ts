@@ -1,4 +1,4 @@
-import { Component, DestroyRef, inject, OnDestroy, OnInit } from '@angular/core';
+import { Component, DestroyRef, ElementRef, inject, OnDestroy, OnInit } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { catchError, map, of, Subject, switchMap, tap } from 'rxjs';
 import { CommonModule } from '@angular/common';
@@ -15,9 +15,10 @@ import { AdminOccupancyPrice, UnitPricingResponse } from '../../../../../interfa
 import { PageBreadcrumbTrailService } from '../../../../../services/page-breadcrumb-trail.service';
 import { startOfMonth, getDay, getDaysInMonth, addMonths, subMonths, format } from 'date-fns';
 import { ar, enUS } from 'date-fns/locale';
-import { ReviewEmptyStateComponent } from 'src/app/components/dashboard3/review-empty-state/review-empty-state.component';
 import { UnitLoadStateComponent } from 'src/app/components/dashboard3/unit-load-state/unit-load-state.component';
 import { classifyLoadError, LoadFailure } from '../../../../../utils/api-error.util';
+import { AppAmountPipe } from 'src/app/pipes/app-amount.pipe';
+import { UnitReviewStepperComponent } from '../unit-review-stepper/unit-review-stepper.component';
 
 interface CalendarDay {
   day: number | null;
@@ -66,9 +67,9 @@ interface PlatformPricingRow {
 @Component({
   selector: 'app-unit-pricing-review',
   standalone: true,
-  imports: [CommonModule, FormsModule, TablerIconsModule, TranslateModule, MaterialModule, ReviewEmptyStateComponent, UnitLoadStateComponent],
+  imports: [CommonModule, FormsModule, TablerIconsModule, TranslateModule, MaterialModule, UnitLoadStateComponent, AppAmountPipe, UnitReviewStepperComponent],
   templateUrl: './unit-pricing-review.component.html',
-  styleUrl: './unit-pricing-review.component.scss'
+  styleUrls: ['./unit-pricing-review.component.scss', '../../unit-section-shell.scss', './unit-pricing-layout.scss']
 })
 export class UnitPricingReviewComponent implements OnInit, OnDestroy {
   private readonly destroyRef = inject(DestroyRef);
@@ -186,6 +187,112 @@ export class UnitPricingReviewComponent implements OnInit, OnDestroy {
     return weeks;
   }
 
+  // ── Month view built from calendarWeeks: stats, price tiers, the picked night ──
+  weeks: CalendarDay[][] = [];
+  monthDays: CalendarDay[] = [];
+  /** Bookable nights with a price. */
+  pricedDays: CalendarDay[] = [];
+  availableCount = 0;
+  monthMax = 0;
+  monthAvg = 0;
+  /** Nights at the month's highest price, only when that price is above the base. */
+  peakDays: CalendarDay[] = [];
+  tiers: { key: string; price: number | null; count: number; kind: 'base' | 'diff' | 'peak' | 'off' }[] = [];
+  /** Price-tier filter: other nights are dimmed. */
+  selectedTier: string | null = null;
+  selectedDay: number | null = null;
+  private readonly host = inject(ElementRef<HTMLElement>);
+
+  private rebuildMonth(): void {
+    this.weeks = this.calendarWeeks;
+    this.monthDays = this.weeks.flat().filter(c => c.day !== null);
+    this.pricedDays = this.monthDays.filter(c => c.available !== false && c.price != null);
+    this.availableCount = this.monthDays.filter(c => c.available === true).length;
+    const prices = this.pricedDays.map(c => c.price as number);
+    this.monthMax = prices.length ? Math.max(...prices) : 0;
+    this.monthAvg = prices.length ? Math.round(prices.reduce((a, b) => a + b, 0) / prices.length) : 0;
+    const base = this.basePrice ?? 0;
+    this.peakDays = this.monthMax > base ? this.pricedDays.filter(c => c.price === this.monthMax) : [];
+
+    const groups = new Map<string, number>();
+    for (const c of this.monthDays) {
+      const k = this.tierKey(c);
+      if (k !== 'none') groups.set(k, (groups.get(k) ?? 0) + 1);
+    }
+    this.tiers = [...groups.entries()]
+      .map(([key, count]) => {
+        const price = key === 'off' ? null : Number(key);
+        const kind: 'base' | 'diff' | 'peak' | 'off' = price === null ? 'off'
+          : this.basePrice == null || price === this.basePrice ? 'base'
+          : this.peakDays.length && price === this.monthMax ? 'peak' : 'diff';
+        return { key, price, count, kind };
+      })
+      .sort((p, q) => (p.price === null ? 1 : 0) - (q.price === null ? 1 : 0) || (p.price ?? 0) - (q.price ?? 0));
+
+    if (this.selectedTier && !groups.has(this.selectedTier)) this.selectedTier = null;
+    if (this.selectedDay === null || !this.monthDays.some(c => c.day === this.selectedDay)) {
+      this.selectedDay = (this.monthDays.find(c => c.isToday) ?? this.monthDays[0])?.day ?? null;
+    }
+  }
+
+  private tierKey(c: CalendarDay): string {
+    if (c.available === false) return 'off';
+    return c.price == null ? 'none' : String(c.price);
+  }
+
+  /** Whole-number % of this night's price against the base price (0 when either is missing). */
+  dayPct(c: CalendarDay): number {
+    if (c.price == null || !this.basePrice) return 0;
+    return Math.round(((c.price - this.basePrice) / this.basePrice) * 100);
+  }
+
+  isPeak(c: CalendarDay): boolean {
+    return c.available !== false && this.peakDays.length > 0 && c.price === this.monthMax;
+  }
+
+  isDimmed(c: CalendarDay): boolean {
+    return this.selectedTier !== null && this.tierKey(c) !== this.selectedTier;
+  }
+
+  toggleTier(key: string): void {
+    this.selectedTier = this.selectedTier === key ? null : key;
+  }
+
+  get selectedCell(): CalendarDay | null {
+    return this.monthDays.find(c => c.day === this.selectedDay) ?? null;
+  }
+
+  get selectedDateLabel(): string {
+    if (this.selectedDay === null) return '';
+    const date = new Date(this.currentMonth.getFullYear(), this.currentMonth.getMonth(), this.selectedDay);
+    return format(date, 'EEEE d MMMM', { locale: this.currentLang === 'en' ? enUS : ar });
+  }
+
+  weekRange(week: CalendarDay[]): string {
+    const days = week.filter(c => c.day !== null);
+    if (!days.length) return '';
+    const month = format(this.currentMonth, 'MMMM', { locale: this.currentLang === 'en' ? enUS : ar });
+    const first = days[0].day, last = days[days.length - 1].day;
+    return first === last ? `${first} ${month}` : `${first}–${last} ${month}`;
+  }
+
+  /** "Highest price" tile: light up those nights and bring the calendar into view. */
+  jumpToPeak(): void {
+    if (!this.pricedDays.length) return;
+    this.selectedTier = String(this.monthMax);
+    this.selectedDay = this.pricedDays.find(c => c.price === this.monthMax)?.day ?? this.selectedDay;
+    this.host.nativeElement.querySelector('.up-lanes')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
+
+  get baseAboveFloor(): boolean {
+    return this.basePrice == null || this.safetyFloorPrice == null || this.basePrice >= this.safetyFloorPrice;
+  }
+
+  get nightsBelowFloor(): number {
+    if (this.safetyFloorPrice == null) return 0;
+    return this.pricedDays.filter(c => (c.price as number) < (this.safetyFloorPrice as number)).length;
+  }
+
   constructor(
     private route: ActivatedRoute,
     private router: Router,
@@ -248,6 +355,7 @@ export class UnitPricingReviewComponent implements OnInit, OnDestroy {
         next: data => {
           this.basePrice = data.basePricePerNight ?? null;
           this.safetyFloorPrice = data.minimumPricePerNight ?? null;
+          this.rebuildMonth();
           this.occupancyPrices = this.mapOccupancyPrices(data);
           this.applyPricingPolicies(data);
           const locale = this.currentLang === 'en' ? enUS : ar;
@@ -332,6 +440,7 @@ export class UnitPricingReviewComponent implements OnInit, OnDestroy {
         tap(() => {
           this.calendarDaysMap = new Map();
           this.calendarState = 'loading';
+          this.rebuildMonth();
         }),
         switchMap(month =>
           this.unitsService.getUnitPricingCalendar(this.unitId, format(month, 'yyyy-MM-dd')).pipe(
@@ -348,6 +457,7 @@ export class UnitPricingReviewComponent implements OnInit, OnDestroy {
             (result.data.days ?? []).map(d => [d.dayNumber, { price: d.price, isEnabled: d.isEnabled }])
           );
           this.calendarState = 'loaded';
+          this.rebuildMonth();
         } else {
           this.calendarState = 'error';
         }
@@ -364,11 +474,15 @@ export class UnitPricingReviewComponent implements OnInit, OnDestroy {
 
   prevMonth(): void {
     this.currentMonth = subMonths(this.currentMonth, 1);
+    this.selectedTier = null;
+    this.selectedDay = null;
     this.loadCalendar();
   }
 
   nextMonth(): void {
     this.currentMonth = addMonths(this.currentMonth, 1);
+    this.selectedTier = null;
+    this.selectedDay = null;
     this.loadCalendar();
   }
 

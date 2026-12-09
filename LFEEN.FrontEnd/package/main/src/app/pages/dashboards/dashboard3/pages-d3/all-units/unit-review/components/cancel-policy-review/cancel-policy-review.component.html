@@ -1,4 +1,5 @@
 <div class="cancel-policy-review" [dir]="currentDir">
+  <app-unit-review-stepper current="cancelPolicy"></app-unit-review-stepper>
 
   @if (notFound) {
     <app-unit-load-state [state]="'notFound'"></app-unit-load-state>
@@ -19,141 +20,49 @@
       <i-tabler name="loader-2" class="spin-icon"></i-tabler>
     </div>
   } @else {
+  <div class="uss-cols">
+  <div class="uss-main">
 
-    <section class="policy-heading">
-      <h2>{{ 'd3.unitReview.cancelPolicyView.heading' | translate }}</h2>
-      <p>{{ 'd3.unitReview.cancelPolicyView.subtitle' | translate }}</p>
-    </section>
-
-    <!-- ── Advisory warnings (never block approval) ── -->
+    <!-- Advisory warnings (never block approval) -->
     @for (code of warnings; track code) {
-      <div class="warning-card">
+      <div class="sx-warn">
+        <i-tabler name="alert-triangle" class="icon-18"></i-tabler>
         <p>{{ warningKey(code) | translate }}</p>
-        <i-tabler name="alert-triangle" class="warning-icon"></i-tabler>
       </div>
     }
 
-    <!-- ── One policy set = one section card, rules as blocks inside ── -->
+    <!-- One policy set: summary card + rules card -->
     <ng-template #policySet let-set="set">
-      <div class="policy-card">
-        <div class="policy-title-row">
-          <div class="policy-title-text">
-            <span class="policy-name-label">{{ 'd3.unitReview.cancelPolicyView.policyNameLabel' | translate }}</span>
-            <h3>{{ set.name || ('d3.unitReview.cancelPolicyView.unnamedPolicy' | translate) }}</h3>
+      <section class="sx-card sx-policy" style="--d: 1">
+        <div class="sx-policy__text">
+          <small>{{ 'd3.unitReview.cancelPolicyView.heading' | translate }}</small>
+          <h2>{{ set.name || ('d3.unitReview.cancelPolicyView.unnamedPolicy' | translate) }}</h2>
+          <div class="sx-chips">
+            <span class="sx-pill">{{ 'd3.unitReview.sectionsLayout.rulesCount' | translate: { count: set.rules.length } }}</span>
+            @if (reasonsCount(set)) {
+              <span class="sx-pill">{{ 'd3.unitReview.sectionsLayout.reasonsCount' | translate: { count: reasonsCount(set) } }}</span>
+            }
           </div>
-          <i-tabler name="clipboard-list" class="policy-type-icon"></i-tabler>
         </div>
-
-        @for (rule of set.rules; track $index) {
-          <div class="rule-block">
-            <div class="rule-block-head">
-              <strong>{{ rule.name }}</strong>
-              <span class="rule-type-tag">{{ ruleTypeKey(rule.ruleType) | translate }}</span>
-            </div>
-
-            <div class="info-grid info-grid--4">
-              <!-- Rule type -->
-              <div class="info-card">
-                <span class="info-label">{{ 'd3.unitReview.cancelPolicyView.ruleTypeLabel' | translate }}</span>
-                <span class="info-value-line">
-                  <span class="info-value-text">{{ ruleTypeKey(rule.ruleType) | translate }}</span>
-                </span>
-                <i-tabler name="file-text" class="info-icon-abs"></i-tabler>
-              </div>
-
-              <!-- Refund value -->
-              @if (rule.isFlexible) {
-                <div class="info-card">
-                  <span class="info-label">{{ 'd3.unitReview.cancelPolicyView.refundValueLabel' | translate }}</span>
-                  <span class="info-value-line">
-                    <span class="info-value-text">{{ 'd3.unitReview.cancelPolicyView.refundPerPeriod' | translate }}</span>
-                  </span>
-                  <p class="info-desc">{{ 'd3.unitReview.cancelPolicyView.refundPerPeriodDesc' | translate }}</p>
-                  <i-tabler name="trending-up" class="info-icon-abs"></i-tabler>
-                </div>
-              } @else if (rule.isPercentage) {
-                <div class="info-card info-card--rate">
-                  <span class="info-label">{{ 'd3.unitReview.cancelPolicyView.refundValueLabel' | translate }}</span>
-                  <span class="info-value-line">
-                    <strong class="info-value">{{ rule.refundPercentage ?? 0 }}</strong>
-                    <span class="info-value-text">{{ 'd3.unitReview.cancelPolicyView.percentSuffix' | translate }}</span>
-                  </span>
-                  <div class="rate-bar-wrap">
-                    <div class="rate-bar" [style.width.%]="rule.refundPercentage ?? 0"></div>
-                  </div>
-                  <i-tabler name="trending-up" class="info-icon-abs"></i-tabler>
-                </div>
-              } @else {
-                <div class="info-card">
-                  <span class="info-label">{{ 'd3.unitReview.cancelPolicyView.refundValueLabel' | translate }}</span>
-                  <span class="info-value-line">
-                    <strong class="info-value">{{ rule.refundFixedAmount ?? 0 }}</strong>
-                    <img [src]="currencyIconSrc" alt="ريال" class="riyal-icon" [class.is-text-currency]="currentLang === 'en'">
-                  </span>
-                  <p class="info-desc">{{ 'd3.unitReview.cancelPolicyView.fixedAmountDesc' | translate }}</p>
-                  <i-tabler name="link" class="info-icon-abs"></i-tabler>
-                </div>
-              }
-
-              <!-- Priority -->
-              <div class="info-card">
-                <span class="info-label">{{ 'd3.unitReview.cancelPolicyView.priorityLabel' | translate }}</span>
-                <span class="info-value-line">
-                  <strong class="info-value">{{ rule.priority }}</strong>
-                </span>
-                <p class="info-desc">{{ 'd3.unitReview.cancelPolicyView.priorityDesc' | translate }}</p>
-                <i-tabler name="list-numbers" class="info-icon-abs"></i-tabler>
-              </div>
-
-              <!-- Requires note -->
-              <div class="info-card">
-                <span class="info-label">{{ 'd3.unitReview.cancelPolicyView.requiresNoteLabel' | translate }}</span>
-                <span class="info-value-line">
-                  <span class="info-value-text">
-                    {{ (rule.requiresNote ? 'd3.unitReview.cancelPolicyView.yes' : 'd3.unitReview.cancelPolicyView.no') | translate }}
-                  </span>
-                </span>
-                <i-tabler name="message-2" class="info-icon-abs"></i-tabler>
-              </div>
-            </div>
-
-            <!-- Mapped cancellation reasons -->
-            @if (rule.reasons.length) {
-              <div>
-                <span class="summary-label">{{ 'd3.unitReview.cancelPolicyView.reasonsLabel' | translate }}</span>
-                <div class="policy-summary policy-summary--grid">
-                  @for (reason of rule.reasons; track $index) {
-                    <p><i-tabler name="info-circle"></i-tabler>{{ reason }}</p>
-                  }
-                </div>
-              </div>
-            }
-
-            <!-- Flexible periods -->
-            @if (rule.isFlexible && rule.periods.length) {
-              <div>
-                <span class="summary-label">{{ 'd3.unitReview.cancelPolicyView.periodsLabel' | translate }}</span>
-                <div class="periods-list">
-                  @for (period of rule.periods; track $index) {
-                    <div class="period-item">
-                      <i-tabler name="clock" class="period-icon"></i-tabler>
-                      <div class="period-text">
-                        <span class="period-window">{{ period.windowKey | translate:period.windowParams }}</span>
-                        <span class="period-refund">
-                          {{ 'd3.unitReview.cancelPolicyView.periodRefundLabel' | translate }}:
-                          {{ period.refundPercentage ?? 0 }}{{ 'd3.unitReview.cancelPolicyView.percentShort' | translate }}
-                        </span>
-                      </div>
-                      @if (period.isFallback) {
-                        <span class="period-tag">{{ 'd3.unitReview.cancelPolicyView.fallbackTag' | translate }}</span>
-                      }
-                    </div>
-                  }
-                </div>
-              </div>
-            }
+        @if (maxRefund(set) !== null) {
+          <div class="sx-gauge" [class.is-low]="maxRefund(set)! < 50" [class.is-zero]="maxRefund(set) === 0">
+            <svg viewBox="0 0 120 120" aria-hidden="true">
+              <circle class="bg" cx="60" cy="60" r="50"></circle>
+              <circle class="fg" cx="60" cy="60" r="50" [style.--off]="314.16 * (1 - maxRefund(set)! / 100)"></circle>
+            </svg>
+            <div><b>{{ maxRefund(set) }}%</b><small>{{ 'd3.unitReview.sectionsLayout.topRefund' | translate }}</small></div>
           </div>
         }
+      </section>
+
+      <section class="sx-card" style="--d: 2">
+        <div class="sx-head">
+          <span class="sx-head__ic"><i-tabler name="clipboard-list" class="icon-18"></i-tabler></span>
+          <div class="sx-head__text">
+            <h3>{{ 'd3.unitReview.sectionsLayout.rulesTitle' | translate }}</h3>
+            <small>{{ 'd3.unitReview.sectionsLayout.rulesHint' | translate }}</small>
+          </div>
+        </div>
 
         @if (!set.rules.length) {
           <app-review-empty-state
@@ -161,28 +70,101 @@
             titleKey="d3.unitReview.cancelPolicyView.noRulesTitle"
             descKey="d3.unitReview.cancelPolicyView.noRulesDescription">
           </app-review-empty-state>
+        } @else {
+          @if (set.rules.length > 1) {
+            <div class="sx-tabs" role="group">
+              @for (r of set.rules; track $index; let ri = $index) {
+                <button type="button" [attr.aria-pressed]="ruleIdx(set) === ri" (click)="pickRule(set, ri)">{{ r.priority }} · {{ r.name }}</button>
+              }
+            </div>
+          }
+
+          @if (set.rules[ruleIdx(set)]; as rule) {
+            <div class="sx-rule">
+              <div class="sx-rule__title">
+                <b>{{ rule.name }}</b>
+                <span class="sx-pill" [ngClass]="rule.ruleType === 'NonRefundable' ? 'is-bad' : rule.ruleType === 'FullRefund' ? 'is-ok' : 'is-warn'">{{ ruleTypeKey(rule.ruleType) | translate }}</span>
+              </div>
+
+              <div class="sx-facts">
+                <div class="sx-fact">
+                  <small><i-tabler name="receipt" class="icon-14"></i-tabler>{{ 'd3.unitReview.cancelPolicyView.refundValueLabel' | translate }}</small>
+                  @if (rule.isFlexible) {
+                    <b>{{ 'd3.unitReview.sectionsLayout.byTime' | translate }}</b>
+                    <em>{{ 'd3.unitReview.sectionsLayout.periodsCount' | translate: { count: rule.periods.length } }}</em>
+                  } @else if (rule.isPercentage) {
+                    <b>{{ rule.refundPercentage ?? 0 }}{{ 'd3.unitReview.cancelPolicyView.percentShort' | translate }} {{ 'd3.unitReview.sectionsLayout.ofBooking' | translate }}</b>
+                    <em>{{ 'd3.unitReview.sectionsLayout.fixedRate' | translate }}</em>
+                  } @else {
+                    <b>{{ (rule.refundFixedAmount ?? 0) | appAmount }}<img [src]="currencyIconSrc" alt="" class="sx-sar" [class.is-text-currency]="currentLang === 'en'"></b>
+                    <em>{{ 'd3.unitReview.cancelPolicyView.fixedAmountDesc' | translate }}</em>
+                  }
+                </div>
+                <div class="sx-fact">
+                  <small><i-tabler name="list-numbers" class="icon-14"></i-tabler>{{ 'd3.unitReview.cancelPolicyView.priorityLabel' | translate }}</small>
+                  <b>{{ rule.priority }}</b>
+                  <em>{{ 'd3.unitReview.cancelPolicyView.priorityDesc' | translate }}</em>
+                </div>
+                <div class="sx-fact">
+                  <small><i-tabler name="message-2" class="icon-14"></i-tabler>{{ 'd3.unitReview.cancelPolicyView.requiresNoteLabel' | translate }}</small>
+                  <b>{{ (rule.requiresNote ? 'd3.unitReview.cancelPolicyView.yes' : 'd3.unitReview.cancelPolicyView.no') | translate }}</b>
+                </div>
+              </div>
+
+              @if (rule.isPercentage && !rule.isFlexible) {
+                <div class="sx-example">
+                  <i-tabler name="info-circle" class="icon-18"></i-tabler>
+                  {{ 'd3.unitReview.sectionsLayout.exampleBooking' | translate }}
+                  <b>{{ 1000 | appAmount }}<img [src]="currencyIconSrc" alt="" class="sx-sar" [class.is-text-currency]="currentLang === 'en'"></b>
+                  {{ 'd3.unitReview.sectionsLayout.exampleRefund' | translate }}
+                  <b>{{ (1000 * (rule.refundPercentage ?? 0)) / 100 | appAmount }}<img [src]="currencyIconSrc" alt="" class="sx-sar" [class.is-text-currency]="currentLang === 'en'"></b>
+                </div>
+              }
+
+              @if (rule.isFlexible && rule.periods.length) {
+                <div>
+                  <small class="sx-sub">{{ 'd3.unitReview.cancelPolicyView.periodsLabel' | translate }}</small>
+                  <div class="sx-timeline">
+                    @for (period of rule.periods; track $index; let pi = $index) {
+                      <div class="sx-tl" [style.--d]="pi">
+                        <div class="sx-tl__bar"><i [ngClass]="periodTone(period.refundPercentage)"></i></div>
+                        <b>{{ period.refundPercentage ?? 0 }}{{ 'd3.unitReview.cancelPolicyView.percentShort' | translate }}</b>
+                        <small>{{ period.windowKey | translate: period.windowParams }}</small>
+                        @if (period.isFallback) {
+                          <span class="sx-pill">{{ 'd3.unitReview.cancelPolicyView.fallbackTag' | translate }}</span>
+                        }
+                      </div>
+                    }
+                  </div>
+                </div>
+              }
+
+              @if (rule.reasons.length) {
+                <div>
+                  <small class="sx-sub">{{ 'd3.unitReview.cancelPolicyView.reasonsLabel' | translate }}</small>
+                  <div class="sx-chips">
+                    @for (reason of rule.reasons; track $index) {
+                      <span class="sx-chip">{{ reason }}</span>
+                    }
+                  </div>
+                </div>
+              }
+            </div>
+          }
         }
-      </div>
+      </section>
     </ng-template>
 
     @if (hasPolicy) {
       @if (isPendingUpdate && viewBaseline) {
-        <div class="compare-wrap">
-          <div class="warning-card">
-            <p>{{ 'd3.unitReview.cancelPolicyView.pendingUpdate.banner' | translate }}</p>
-            <i-tabler name="alert-triangle" class="warning-icon"></i-tabler>
-          </div>
-
-          <div class="compare-group">
-            <p class="compare-heading">{{ 'd3.unitReview.cancelPolicyView.pendingUpdate.currentLabel' | translate }}</p>
-            <ng-container *ngTemplateOutlet="policySet; context: { set: viewBaseline }"></ng-container>
-          </div>
-
-          <div class="compare-group">
-            <p class="compare-heading">{{ 'd3.unitReview.cancelPolicyView.pendingUpdate.pendingLabel' | translate }}</p>
-            <ng-container *ngTemplateOutlet="policySet; context: { set: viewSet }"></ng-container>
-          </div>
+        <div class="sx-warn">
+          <i-tabler name="alert-triangle" class="icon-18"></i-tabler>
+          <p>{{ 'd3.unitReview.cancelPolicyView.pendingUpdate.banner' | translate }}</p>
         </div>
+        <p class="sx-compare">{{ 'd3.unitReview.cancelPolicyView.pendingUpdate.currentLabel' | translate }}</p>
+        <ng-container *ngTemplateOutlet="policySet; context: { set: viewBaseline }"></ng-container>
+        <p class="sx-compare is-new">{{ 'd3.unitReview.cancelPolicyView.pendingUpdate.pendingLabel' | translate }}</p>
+        <ng-container *ngTemplateOutlet="policySet; context: { set: viewSet }"></ng-container>
       } @else {
         <ng-container *ngTemplateOutlet="policySet; context: { set: viewSet }"></ng-container>
       }
@@ -193,37 +175,59 @@
         descKey="d3.unitReview.cancelPolicyView.emptyDescription">
       </app-review-empty-state>
     }
+  </div>
 
-    @if (!isReadOnly) {
-      <!-- Notes -->
-      <section class="notes-section">
-        <div class="notes-label-row">
-          <span class="notes-title">{{ 'd3.unitReview.cancelPolicyView.notesLabel' | translate }}</span>
-          <small class="notes-hint">{{ 'd3.unitReview.cancelPolicyView.notesRequiredHint' | translate }}</small>
-        </div>
-        <div class="notes-input-wrap">
-          <i-tabler name="message-2"></i-tabler>
-          <textarea
-            [(ngModel)]="rejectionNote"
-            [placeholder]="'d3.unitReview.cancelPolicyView.notesPlaceholder' | translate"
-            rows="3">
-          </textarea>
-        </div>
-      </section>
-
-      <!-- Action Buttons -->
-      <div class="action-buttons">
-        <button class="btn btn-reject" type="button" [disabled]="!rejectionNote.trim()" (click)="submitDecision('rejected')">
-          <span>{{ 'd3.unitReview.cancelPolicyView.rejectBtn' | translate }}</span>
-          <i-tabler name="circle-x"></i-tabler>
-        </button>
-        <button class="btn btn-approve" type="button" [disabled]="!!rejectionNote.trim()" (click)="submitDecision('approved')">
-          <span>{{ 'd3.unitReview.cancelPolicyView.approveBtn' | translate }}</span>
-          <i-tabler name="circle-check"></i-tabler>
-        </button>
-      </div>
+  <!-- Decision, always in reach -->
+  <aside class="uss-side">
+  @if (!isReadOnly) {
+    <div class="uss-decision">
+    <h3 class="uss-decision__title">{{ 'd3.buildReview.layout.decisionTitle' | translate }}</h3>
+    @if (viewSet && viewSet.rules.length) {
+      <ul class="sx-checks">
+        <li [class.is-bad]="!rulesComplete">
+          <i-tabler [name]="rulesComplete ? 'circle-check' : 'alert-triangle'" class="icon-16"></i-tabler>
+          {{ (rulesComplete ? 'd3.unitReview.sectionsLayout.checkRulesOk' : 'd3.unitReview.sectionsLayout.checkRulesBad') | translate }}
+        </li>
+      </ul>
     }
+    <!-- Notes -->
+    <section class="notes-section">
+      <div class="notes-label-row">
+        <span class="notes-title">{{ 'd3.unitReview.cancelPolicyView.notesLabel' | translate }}</span>
+        <small class="notes-hint">{{ 'd3.unitReview.cancelPolicyView.notesRequiredHint' | translate }}</small>
+      </div>
+      <div class="notes-input-wrap">
+        <i-tabler name="message-2"></i-tabler>
+        <textarea
+          [(ngModel)]="rejectionNote"
+          [placeholder]="'d3.unitReview.cancelPolicyView.notesPlaceholder' | translate"
+          rows="3">
+        </textarea>
+      </div>
+    </section>
 
+    <!-- Action Buttons -->
+    <div class="action-buttons">
+      <button class="btn btn-reject" type="button" [disabled]="!rejectionNote.trim()" (click)="submitDecision('rejected')">
+        <span>{{ 'd3.unitReview.cancelPolicyView.rejectBtn' | translate }}</span>
+        <i-tabler name="circle-x"></i-tabler>
+      </button>
+      <button class="btn btn-approve" type="button" [disabled]="!!rejectionNote.trim()" (click)="submitDecision('approved')">
+        <span>{{ 'd3.unitReview.cancelPolicyView.approveBtn' | translate }}</span>
+        <i-tabler name="circle-check"></i-tabler>
+      </button>
+    </div>
+    </div>
+  } @else {
+    <div class="uss-decision uss-decision--ro">
+      <span class="uss-ro-ic"><i-tabler name="eye" class="icon-20"></i-tabler></span>
+      <div>
+        <b>{{ 'd3.buildReview.layout.readOnlyPending' | translate }}</b>
+        <small>{{ 'd3.buildReview.layout.readOnlyHint' | translate }}</small>
+      </div>
+    </div>
+  }
+  </aside>
+  </div>
   } <!-- end @else -->
-
 </div>

@@ -1,6 +1,6 @@
 <div class="create-code-dialog" [dir]="currentDir">
 
-  <h2 class="dialog-title">{{ 'd3.discountCodes.create.title' | translate }}</h2>
+  <h2 id="dc-create-title" class="dialog-title">{{ 'd3.discountCodes.create.title' | translate }}</h2>
 
   <div class="form-scroll">
 
@@ -41,7 +41,8 @@
       <div class="form-field">
         <label class="field-label" for="dc-value">{{ 'd3.discountCodes.create.value' | translate }}</label>
         <div class="field-input-wrap">
-          <input id="dc-value" type="number" min="0" step="0.01" class="field-input" placeholder="0" [(ngModel)]="discountValue" />
+          <!-- text + appNumericInput, not type=number: that drops Arabic digits «١٥٠» (BUG-2958) -->
+          <input id="dc-value" type="text" inputmode="decimal" appNumericInput="decimal" class="field-input" placeholder="0" [(ngModel)]="discountValue" />
           @if (isPercentage) {
             <span class="field-suffix">%</span>
           } @else {
@@ -67,7 +68,7 @@
         <div class="form-field">
           <label class="field-label" for="dc-cap">{{ 'd3.discountCodes.create.maxDiscount' | translate }}</label>
           <div class="field-input-wrap">
-            <input id="dc-cap" type="number" min="0" step="0.01" class="field-input" placeholder="0" [(ngModel)]="maxDiscountAmount" />
+            <input id="dc-cap" type="text" inputmode="decimal" appNumericInput="decimal" class="field-input" placeholder="0" [(ngModel)]="maxDiscountAmount" />
             <img [src]="currencyIconSrc" alt="" class="field-suffix-icon" />
           </div>
           @if (maxDiscountError) { <span class="field-error">{{ maxDiscountError | translate }}</span> }
@@ -94,7 +95,7 @@
     <!-- Max redemptions -->
     <div class="form-field">
       <label class="field-label" for="dc-max">{{ 'd3.discountCodes.create.maxRedemptions' | translate }}</label>
-      <input id="dc-max" type="number" min="1" step="1" class="field-input"
+      <input id="dc-max" type="text" inputmode="numeric" appNumericInput class="field-input"
         [placeholder]="'d3.discountCodes.create.unlimitedPlaceholder' | translate"
         [(ngModel)]="maxRedemptions" />
       @if (redemptionsError) { <span class="field-error">{{ redemptionsError | translate }}</span> }

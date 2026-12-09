@@ -64,14 +64,16 @@ export class CoreService {
 }
 
 function getInitialSettings(): AppSettings {
-  const preferredLang = localStorage.getItem('preferred_language');
-  const appSettings = localStorage.getItem('app_settings');
-
-  if (preferredLang && appSettings) {
-    try {
+  // Runs in the constructor of a root service: a throw here leaves the whole app blank.
+  // index.html already swaps blocked storage for an in-memory one (BUG-3182); this is a
+  // second guard in case that shim didn't run.
+  try {
+    const preferredLang = localStorage.getItem('preferred_language');
+    const appSettings = localStorage.getItem('app_settings');
+    if (preferredLang && appSettings) {
       return { ...defaults, ...JSON.parse(appSettings) };
-    } catch {}
-  }
+    }
+  } catch {}
 
   const browserLang = navigator.language?.split('-')[0] || 'en';
   const lang = ['ar', 'en'].includes(browserLang) ? browserLang : 'en';

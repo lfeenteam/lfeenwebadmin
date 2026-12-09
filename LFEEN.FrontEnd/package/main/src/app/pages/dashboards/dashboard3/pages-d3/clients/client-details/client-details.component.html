@@ -1,0 +1,132 @@
+@if (loading && !detail) {
+  <app-dashboard-loading [rows]="5"></app-dashboard-loading>
+} @else if (!detail) {
+  <div class="cd-state" [attr.dir]="dir">
+    <app-review-empty-state
+      [icon]="loadState === 'notFound' ? 'user-off' : loadState === 'forbidden' ? 'lock' : 'alert-circle'"
+      [titleKey]="loadState === 'notFound' ? 'd3.clients.notFound' : loadState === 'forbidden' ? 'd3.state.forbidden' : 'd3.state.loadError'"
+      [descKey]="loadState === 'notFound' ? 'd3.clients.notFoundDesc' : loadState === 'forbidden' ? 'd3.state.forbiddenDesc' : 'd3.state.loadErrorDesc'">
+    </app-review-empty-state>
+    <div class="cd-state-actions">
+      @if (loadState === 'error') {
+        <button type="button" class="cd-btn" (click)="load(true)">{{ 'd3.state.retry' | translate }}</button>
+      }
+      <button type="button" class="cd-btn is-ghost" (click)="backToList()">{{ 'd3.clients.backToList' | translate }}</button>
+    </div>
+  </div>
+} @else {
+  <div class="cd" [dir]="dir">
+    <!-- ===== Who the client is ===== -->
+    <section class="cd-hero">
+      <div class="cd-hero-top">
+        <span class="cd-avatar" [class.is-ban]="detail.client.sanctionKey === 'Ban'" [class.is-susp]="detail.client.sanctionKey === 'Suspension'">
+          @if (initials) { {{ initials }} } @else { <i-tabler name="user" class="icon-24"></i-tabler> }
+        </span>
+
+        <div class="cd-who">
+          <h2 dir="auto">{{ name }}</h2>
+          <div class="cd-meta">
+            <span class="cd-role"><i-tabler name="user" class="icon-14"></i-tabler>{{ 'd3.clients.role' | translate }}</span>
+            <span class="cd-pill" [class.is-ok]="detail.client.profileStatus === 'Completed'" [class.is-warn]="detail.client.profileStatus !== 'Completed'">
+              <i-tabler [name]="detail.client.profileStatus === 'Completed' ? 'rosette-discount-check' : 'progress'" class="icon-14"></i-tabler>
+              {{ ('d3.clients.profileLabel.' + (detail.client.profileStatus === 'Completed' ? 'completed' : 'incomplete')) | translate }}
+            </span>
+            <app-sanction-badges [sanctionKey]="detail.client.sanctionKey" [endsAtUtc]="detail.client.sanctionEndsAtUtc"
+              [hostMember]="detail.client.isHostMember"></app-sanction-badges>
+          </div>
+          @if (suspensionLine) {
+            <small class="cd-ends"><i-tabler name="clock-hour-4" class="icon-14"></i-tabler>{{ suspensionLine }}</small>
+          }
+        </div>
+
+        @if (canAct && target) {
+          <button type="button" class="cd-btn" (click)="openAction()" [matTooltip]="'d3.sanctions.actionHint' | translate">
+            <i-tabler name="gavel" class="icon-16"></i-tabler>{{ 'd3.sanctions.actionButton' | translate }}
+          </button>
+        }
+      </div>
+
+      <!-- Contact: the two things the admin copies most -->
+      <div class="cd-contact">
+        <div class="cd-chip">
+          <span class="cd-chip-ic"><i-tabler name="phone" class="icon-16"></i-tabler></span>
+          <div class="cd-chip-txt">
+            <small>{{ 'd3.clients.col.phone' | translate }}</small>
+            <b><bdi dir="ltr">{{ detail.client.phoneNumber || '—' }}</bdi></b>
+          </div>
+          @if (detail.client.phoneNumber) {
+            <button type="button" class="cd-copy" (click)="copy(detail.client.phoneNumber, 'phone')"
+              [matTooltip]="(copied === 'phone' ? 'd3.clients.copied' : 'd3.clients.copy') | translate"
+              [attr.aria-label]="'d3.clients.copy' | translate">
+              <i-tabler [name]="copied === 'phone' ? 'check' : 'copy'" class="icon-16"></i-tabler>
+            </button>
+          }
+        </div>
+        <div class="cd-chip">
+          <span class="cd-chip-ic"><i-tabler name="mail" class="icon-16"></i-tabler></span>
+          <div class="cd-chip-txt">
+            <small>{{ 'd3.clients.col.email' | translate }}</small>
+            <b [matTooltip]="detail.client.email || ''"><bdi dir="ltr">{{ detail.client.email || '—' }}</bdi></b>
+          </div>
+          @if (detail.client.email) {
+            <button type="button" class="cd-copy" (click)="copy(detail.client.email, 'email')"
+              [matTooltip]="(copied === 'email' ? 'd3.clients.copied' : 'd3.clients.copy') | translate"
+              [attr.aria-label]="'d3.clients.copy' | translate">
+              <i-tabler [name]="copied === 'email' ? 'check' : 'copy'" class="icon-16"></i-tabler>
+            </button>
+          }
+        </div>
+      </div>
+
+      <!-- Account facts -->
+      <div class="cd-facts">
+        <div class="cd-fact">
+          <span class="cd-fact-ic"><i-tabler name="id" class="icon-18"></i-tabler></span>
+          <div><small>{{ 'd3.clients.col.identity' | translate }}</small><b><bdi dir="ltr">{{ detail.client.identityNumberMasked || '—' }}</bdi></b></div>
+        </div>
+        <div class="cd-fact">
+          <span class="cd-fact-ic"><i-tabler name="world" class="icon-18"></i-tabler></span>
+          <div><small>{{ 'd3.clients.nationality' | translate }}</small><b [matTooltip]="nationality !== '—' ? nationality : ''">{{ nationality }}</b></div>
+        </div>
+        <div class="cd-fact">
+          <span class="cd-fact-ic"><i-tabler name="calendar-plus" class="icon-18"></i-tabler></span>
+          <div><small>{{ 'd3.clients.col.joined' | translate }}</small><b>{{ date(detail.client.createdAtUtc) }}</b></div>
+        </div>
+        <div class="cd-fact">
+          <span class="cd-fact-ic"><i-tabler name="activity" class="icon-18"></i-tabler></span>
+          <div><small>{{ 'd3.clients.lastActivity' | translate }}</small><b [matTooltip]="date(detail.lastClientActivityUtc, true)">{{ lastActivity }}</b></div>
+        </div>
+        <div class="cd-fact">
+          <span class="cd-fact-ic"><i-tabler name="devices" class="icon-18"></i-tabler></span>
+          <div><small>{{ 'd3.clients.activeSessions' | translate }}</small><b>{{ detail.activeClientSessions | number }}</b></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== Bookings ===== -->
+    <section class="cd-stats" [attr.aria-label]="'d3.clients.bookingsTitle' | translate">
+      <div class="cd-stat is-blue" [class.is-zero]="!detail.upcomingBookings">
+        <span class="cd-stat-ic"><i-tabler name="calendar-event" class="icon-20"></i-tabler></span>
+        <div><b>{{ detail.upcomingBookings | number }}</b><small>{{ 'd3.clients.stats.upcoming' | translate }}</small></div>
+      </div>
+      <div class="cd-stat is-teal" [class.is-zero]="!detail.staysInProgress">
+        <span class="cd-stat-ic"><i-tabler name="home-check" class="icon-20"></i-tabler></span>
+        <div><b>{{ detail.staysInProgress | number }}</b><small>{{ 'd3.clients.stats.inProgress' | translate }}</small></div>
+      </div>
+      <div class="cd-stat is-green" [class.is-zero]="!detail.completedBookings">
+        <span class="cd-stat-ic"><i-tabler name="circle-check" class="icon-20"></i-tabler></span>
+        <div><b>{{ detail.completedBookings | number }}</b><small>{{ 'd3.clients.stats.completed' | translate }}</small></div>
+      </div>
+      <div class="cd-stat is-red" [class.is-zero]="!detail.cancelledBookings">
+        <span class="cd-stat-ic"><i-tabler name="circle-x" class="icon-20"></i-tabler></span>
+        <div><b>{{ detail.cancelledBookings | number }}</b><small>{{ 'd3.clients.stats.cancelled' | translate }}</small></div>
+      </div>
+    </section>
+
+    <!-- ===== Platform actions ===== -->
+    @if (target) {
+      <app-sanction-panel [target]="target" [initialState]="initialState"
+        (stateLoaded)="onState($event)" (changed)="onChanged()" (notFound)="backToList()"></app-sanction-panel>
+    }
+  </div>
+}

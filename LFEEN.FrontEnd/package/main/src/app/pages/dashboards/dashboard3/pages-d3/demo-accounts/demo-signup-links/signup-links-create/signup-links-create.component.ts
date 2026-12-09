@@ -1,6 +1,6 @@
 import { Component, ElementRef, Injector, OnInit, computed, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { CommonModule } from '@angular/common';
+import { CommonModule, formatDate } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { Clipboard } from '@angular/cdk/clipboard';
@@ -24,7 +24,7 @@ import {
   DemoSignupBatch,
   DemoSignupLink
 } from '../../../../interfaces/demo-signup-link.model';
-import { DemoFieldError, formatRiyadhDate, readDemoError } from '../../demo-accounts.util';
+import { DemoApiError, formatRiyadhDate, readDemoError } from '../../demo-accounts.util';
 import { scrollToFirstError } from '../../scroll-to-error';
 import { DemoTabsComponent } from '../../components/demo-tabs/demo-tabs.component';
 import { InvitationEditorStore } from '../../components/invitation-editor/invitation-editor.store';
@@ -61,7 +61,7 @@ const FIELD_OF_SERVER_KEY: Record<string, Field | 'welcome'> = {
   imports: [CommonModule, FormsModule, TablerIconsModule, TranslateModule, DemoTabsComponent, InvitationEditorComponent, SignupPagePreviewComponent, AppPluralPipe],
   providers: [InvitationEditorStore],
   templateUrl: './signup-links-create.component.html',
-  styleUrls: ['../../demo-account-create/demo-account-create.component.scss', './signup-links-create.component.scss']
+  styleUrls: ['../../demo-account-create/demo-account-create.component.scss', './signup-links-create.component.scss', '../../demo-account-create/demo-account-create-layout.scss', './signup-links-create-layout.scss']
 })
 export class SignupLinksCreateComponent implements OnInit {
   private readonly router = inject(Router);
@@ -107,9 +107,15 @@ export class SignupLinksCreateComponent implements OnInit {
   /** DEMO_SIGNUP_DISABLED from the last create. */
   featureDisabled = false;
   submitting = false;
-  formError: string | null = null;
+  /**
+   * The last refused create, kept raw so the banner is translated when shown — it follows a
+   * language switch instead of staying in the language it failed in.
+   */
+  private lastError: DemoApiError | null = null;
   errors: Partial<Record<Field, string | null>> = {};
   private readonly touched = new Set<Field>();
+  /** The server refused the welcome message (VALIDATION_ERROR) — its text is redone on a language switch. */
+  private welcomeRefused = false;
 
   /** The answer of the last create — the page then shows the new links. */
   batch: DemoSignupBatch | null = null;
@@ -118,7 +124,28 @@ export class SignupLinksCreateComponent implements OnInit {
   constructor() {
     this.translate.onLangChange
       .pipe(takeUntilDestroyed())
-      .subscribe(event => { this.lang = event.lang; });
+      .subscribe(event => {
+        this.lang = event.lang;
+        this.retranslateErrors();
+      });
+  }
+
+  /** The error banner, in the page's current language. */
+  get formError(): string | null {
+    return this.lastError ? signupErrorMessage(this.lastError, this.translate) : null;
+  }
+
+  /**
+   * Field errors are kept as text, so a language switch redoes them: our own check first, else
+   * (a value only the server refused) the field's rule.
+   */
+  private retranslateErrors(): void {
+    this.touched.forEach(f => {
+      this.errors[f] = this.validate(f) ?? (this.errors[f] ? this.ruleMessage(f) : null);
+    });
+    if (this.welcomeRefused && this.invitation.fieldErrors.message) {
+      this.invitation.fieldErrors.message = this.translate.instant('d3.demoAccounts.signupLinks.validation.welcome');
+    }
   }
 
   get dir(): 'rtl' | 'ltr' {
@@ -153,12 +180,35 @@ export class SignupLinksCreateComponent implements OnInit {
     });
   }
 
+  // ── Header chip + confirmation (display only) ─────────────
+
+  /** «3 links · Host» for the header chip. */
+  get chipTitle(): string {
+    const kind = this.translate.instant(`d3.demoAccounts.kinds.${this.kind}`);
+    if (this.validate('count')) return kind;
+    return `${countText(Number(this.count), 'link', this.translate)} · ${kind}`;
+  }
+
+  /** What will be made, said in one sentence; empty while a required value is wrong. */
+  get confirmSentence(): string {
+    if (this.validate('count') || this.validate('durationDays')) return '';
+    const b = (v: string) => `<b>${v.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</b>`;
+    const end = this.linksEndDate;
+    return this.translate.instant(
+      end ? 'd3.demoAccounts.signupLinks.create.confirm' : 'd3.demoAccounts.signupLinks.create.confirmNoDate', {
+        links: b(countText(Number(this.count), 'link', this.translate)),
+        kind: b(this.translate.instant(`d3.demoAccounts.kinds.${this.kind}`)),
+        days: b(translatePlural(this.translate, 'd3.demoAccounts.days', Number(this.durationDays) || 0)),
+        date: end ? `<b dir="ltr">${formatDate(end, 'dd-MM-yyyy', 'en')}</b>` : '',
+      });
+  }
+
   // ── Form ──────────────────────────────────────────────────
 
   setKind(kind: DemoAccountKind): void {
     if (this.submitting || kind === this.kind) return;
     this.kind = kind;
-    this.formError = null;
+    this.lastError = null;
     this.invitation.setKind(kind);
   }
 
@@ -238,7 +288,7 @@ export class SignupLinksCreateComponent implements OnInit {
 
   /** Folded ④ header: the first-open window. */
   get extrasSummary(): string {
-    return this.translate.instant('d3.demoAccounts.signupLinks.create.linkValidSummary', { days: Number(this.linkValidDays) || 0 });
+    return translatePlural(this.translate, 'd3.demoAccounts.signupLinks.create.linkValidSummary', Number(this.linkValidDays) || 0);
   }
 
   /** The day the links can no longer be opened for the first time, if made now. */
@@ -253,7 +303,8 @@ export class SignupLinksCreateComponent implements OnInit {
     if (!this.canSubmit) return;
     FIELDS.forEach(f => this.touched.add(f));
     FIELDS.forEach(f => (this.errors[f] = this.validate(f)));
-    this.formError = null;
+    this.lastError = null;
+    this.welcomeRefused = false;
     if (FIELDS.some(f => this.errors[f])) {
       this.focusError();
       return;
@@ -289,12 +340,12 @@ export class SignupLinksCreateComponent implements OnInit {
         if (e.code === 'DEMO_SIGNUP_DISABLED') this.featureDisabled = true;
 
         if (e.code === 'VALIDATION_ERROR') {
-          this.showValidationError(e.fieldErrors);
+          this.showValidationError(e);
           this.focusError();
           return;
         }
-        // DEMO_SIGNUP_PIN_KEY_MISSING / DEMO_SIGNUP_DISABLED / anything else: the server's sentence.
-        this.formError = signupErrorMessage(e, this.translate);
+        // DEMO_SIGNUP_PIN_KEY_MISSING / DEMO_SIGNUP_DISABLED / …: our own text for the code (the server's only for an unknown one).
+        this.lastError = e;
         this.focusError();
       },
     });
@@ -304,21 +355,23 @@ export class SignupLinksCreateComponent implements OnInit {
    * 400 VALIDATION_ERROR (the page checks first, so this is rare): each fieldErrors key goes under
    * its field with our own text; anything without a known field → "check the values and try again".
    */
-  private showValidationError(fieldErrors: DemoFieldError[]): void {
-    let unplaced = !fieldErrors.length;
-    for (const fe of fieldErrors) {
+  private showValidationError(e: DemoApiError): void {
+    let unplaced = !e.fieldErrors.length;
+    for (const fe of e.fieldErrors) {
       const target = fe.field ? FIELD_OF_SERVER_KEY[fe.field] : undefined;
       if (!target) {
         unplaced = true;
       } else if (target === 'welcome') {
         this.invitation.fieldErrors.message = this.translate.instant('d3.demoAccounts.signupLinks.validation.welcome');
+        this.welcomeRefused = true;
         this.open.welcome = true;
       } else {
         // Our own check if it finds the problem, else the field's rule as a sentence.
         this.errors[target] = this.validate(target) ?? this.ruleMessage(target);
       }
     }
-    this.formError = unplaced ? this.translate.instant('d3.demoAccounts.signupLinks.errors.validation') : null;
+    // signupErrorMessage shows VALIDATION_ERROR as "check the values and try again", never the server's text.
+    this.lastError = unplaced ? e : null;
   }
 
   /** The field's rule as one sentence, for a server refusal our own check didn't catch. */

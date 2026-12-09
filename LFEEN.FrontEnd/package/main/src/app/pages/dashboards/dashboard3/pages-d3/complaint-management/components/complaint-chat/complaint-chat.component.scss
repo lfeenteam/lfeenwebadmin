@@ -9,7 +9,7 @@
   flex-direction: column;
   height: 100%;
   min-height: 0;
-  background: #fff;
+  background: var(--d3-ink-0);
   font-family: 'Cairo', sans-serif;
   direction: rtl;
 }
@@ -17,12 +17,12 @@
 .chat-header {
   min-height: 156px;
   padding: 28px 22px 20px;
-  border-bottom: 1px solid #E8E8E4;
+  border-bottom: 1px solid var(--d3-ink-200);
   display: flex;
   flex-direction: column;
   gap: 22px;
   flex-shrink: 0;
-  background: #fff;
+  background: var(--d3-ink-0);
 
   // Follows the panel's direction: client at the start side, close button at the end.
   .chat-header-top {
@@ -49,7 +49,7 @@
     display: inline-flex;
     align-items: center;
     gap: 5px;
-    color: #16A34A;
+    color: var(--d3-green-600);
     font-size: 11px;
     font-weight: 600;
   }
@@ -58,7 +58,7 @@
     width: 7px;
     height: 7px;
     border-radius: 50%;
-    background: #16A34A;
+    background: var(--d3-green-600);
   }
 
   .close-btn {
@@ -68,7 +68,7 @@
     width: 36px;
     height: 36px;
     border-radius: 8px;
-    color: #6B6B67;
+    color: var(--d3-ink-600);
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -76,8 +76,8 @@
     margin-inline-start: auto;
 
     &:hover {
-      background: #F7F7F5;
-      color: #111110;
+      background: var(--d3-ink-50);
+      color: var(--d3-ink-900);
     }
 
     &.mobile-only {
@@ -94,9 +94,9 @@
     min-height: 44px;
     padding: 8px 16px;
     border-radius: 14px;
-    border: 1px solid #BBF7D0;
-    background: #F0FDF4;
-    color: #16A34A;
+    border: 1px solid var(--d3-green-200);
+    background: var(--d3-green-50);
+    color: var(--d3-green-600);
     font-family: 'Cairo', sans-serif;
     font-size: 14px;
     font-weight: 800;
@@ -115,9 +115,9 @@
     min-height: 44px;
     padding: 8px 16px;
     border-radius: 14px;
-    border: 1px solid #E8E8E4;
-    background: #fff;
-    color: #009F72;
+    border: 1px solid var(--d3-ink-200);
+    background: var(--d3-ink-0);
+    color: var(--d3-emerald-600);
     font-family: 'Cairo', sans-serif;
     font-size: 15px;
     font-weight: 800;
@@ -126,13 +126,13 @@
     transition: background 0.15s, border-color 0.15s;
 
     &:hover {
-      background: #F8FFFC;
-      border-color: #B8EAD9;
+      background: var(--d3-ink-25);
+      border-color: var(--d3-emerald-200);
     }
   }
 
   .client-name {
-    color: #111110;
+    color: var(--d3-ink-900);
     font-size: 17px;
     font-weight: 800;
     line-height: 1.25;
@@ -148,8 +148,8 @@
   width: 47px;
   height: 47px;
   border-radius: 50%;
-  background: #151515;
-  color: #fff;
+  background: var(--d3-neutral-900);
+  color: var(--d3-ink-0);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -163,7 +163,7 @@
 .avatar-orange,
 .avatar-purple,
 .avatar-green {
-  background: #151515;
+  background: var(--d3-neutral-900);
 }
 
 .chat-messages {
@@ -174,10 +174,10 @@
   display: flex;
   flex-direction: column;
   gap: 14px;
-  background: #FBFBFB;
+  background: var(--d3-zinc-50);
   scroll-behavior: smooth;
   scrollbar-width: thin;
-  scrollbar-color: #B8B8B2 #F0F0EE;
+  scrollbar-color: var(--d3-ink-450) var(--d3-ink-100);
 
   &::-webkit-scrollbar {
     width: 9px;
@@ -186,18 +186,18 @@
   &::-webkit-scrollbar-track {
     margin: 10px 0;
     border-radius: 999px;
-    background: #F0F0EE;
+    background: var(--d3-ink-100);
   }
 
   &::-webkit-scrollbar-thumb {
     min-height: 44px;
-    border: 2px solid #F0F0EE;
+    border: 2px solid var(--d3-ink-100);
     border-radius: 999px;
-    background: #B8B8B2;
+    background: var(--d3-ink-450);
   }
 
   &::-webkit-scrollbar-thumb:hover {
-    background: #969690;
+    background: var(--d3-ink-500);
   }
 
   &::-webkit-scrollbar-button,
@@ -239,10 +239,10 @@
   align-self: center;
   min-height: 24px;
   padding: 3px 15px;
-  border: 1px solid #E8E8E4;
+  border: 1px solid var(--d3-ink-200);
   border-radius: 999px;
-  background: #fff;
-  color: #B0B0AA;
+  background: var(--d3-ink-0);
+  color: var(--d3-ink-450);
   font-size: 11px;
   font-weight: 600;
   line-height: 17px;
@@ -256,7 +256,7 @@
   justify-content: center;
   gap: 8px;
   flex: 1;
-  color: #C5C5C0;
+  color: var(--d3-ink-600);
   font-size: 13px;
   padding: 40px 16px;
 }
@@ -268,8 +268,8 @@
   align-self: flex-start;
   padding: 6px 12px;
   border-radius: 999px;
-  background: #F0F0EE;
-  color: #8C8C86;
+  background: var(--d3-ink-100);
+  color: var(--d3-ink-550);
   font-size: 11px;
   font-weight: 600;
 }
@@ -278,7 +278,7 @@
   width: 5px;
   height: 5px;
   border-radius: 50%;
-  background: #8C8C86;
+  background: var(--d3-ink-550);
   animation: typing-bounce 1.1s infinite ease-in-out;
 
   &:nth-child(2) {
@@ -335,7 +335,7 @@
 
   .msg-time {
     align-self: flex-start;
-    color: #B9B9B4;
+    color: var(--d3-ink-450);
   }
 }
 
@@ -358,14 +358,14 @@
   max-width: 100%;
   padding: 11px 16px;
   border-radius: 12px;
-  border: 1px solid #E8E8E4;
-  background: #fff;
+  border: 1px solid var(--d3-ink-200);
+  background: var(--d3-ink-0);
   box-shadow: none;
   direction: rtl;
 
   .msg-text {
     margin: 0;
-    color: #1F1F1D;
+    color: var(--d3-stone-900);
     font-size: 13px;
     font-weight: 500;
     line-height: 1.75;
@@ -395,8 +395,8 @@
     gap: 6px;
     padding: 6px 10px;
     border-radius: 8px;
-    background: #F7F7F5;
-    color: #444440;
+    background: var(--d3-ink-50);
+    color: var(--d3-stone-700);
     font-size: 12px;
     font-weight: 600;
     text-decoration: none;
@@ -416,25 +416,25 @@
 
 .bubble-support {
   .msg-attachment-file {
-    background: rgba(255, 255, 255, 0.12);
-    color: #fff;
+    background: color-mix(in srgb, var(--d3-ink-0) 12%, transparent);
+    color: var(--d3-ink-0);
   }
 }
 
 .bubble-support {
-  border-color: #111110;
+  border-color: var(--d3-ink-900);
   border-radius: 0 12px 12px 12px;
-  background: #111110;
+  background: var(--d3-ink-900);
   box-shadow: none;
 
   .msg-text {
-    color: #fff;
+    color: var(--d3-ink-0);
   }
 }
 
 .msg-time {
   margin-top: -2px;
-  color: #B9B9B4;
+  color: var(--d3-ink-450);
   direction: rtl;
   font-size: 10px;
   font-weight: 500;
@@ -447,17 +447,17 @@
   z-index: 2;
   margin-top: auto;
   padding: 14px 14px 16px;
-  border-top: 1px solid #E8E8E4;
-  background: #fff;
+  border-top: 1px solid var(--d3-ink-200);
+  background: var(--d3-ink-0);
   flex-shrink: 0;
 }
 
 .chat-footer {
   min-height: 52px;
   padding: 4px 6px;
-  border: 1px solid #E8E8E4;
+  border: 1px solid var(--d3-ink-200);
   border-radius: 15px;
-  background: #fff;
+  background: var(--d3-ink-0);
   display: flex;
   align-items: center;
   gap: 10px;
@@ -475,8 +475,8 @@
     align-items: center;
     justify-content: center;
     flex-shrink: 0;
-    background: #111110;
-    color: #fff;
+    background: var(--d3-ink-900);
+    color: var(--d3-ink-0);
 
     &:disabled {
       opacity: 1;
@@ -488,14 +488,14 @@
     all: unset;
     flex: 1;
     min-width: 0;
-    color: #111110;
+    color: var(--d3-ink-900);
     font-family: 'Cairo', sans-serif;
     font-size: 13px;
     font-weight: 500;
     text-align: start; // dir set in the template: typed text by content, placeholder by language
 
     &::placeholder {
-      color: #9E9E9A;
+      color: var(--d3-ink-500);
     }
   }
 }
@@ -540,17 +540,17 @@
       cursor: pointer;
       width: 38px;
       height: 38px;
-      border: 1px solid #E8E8E4;
+      border: 1px solid var(--d3-ink-200);
       border-radius: 10px;
-      color: #111110;
-      background: #fff;
+      color: var(--d3-ink-900);
+      background: var(--d3-ink-0);
       display: inline-flex;
       align-items: center;
       justify-content: center;
       box-shadow: 0 1px 4px rgba(17, 17, 16, 0.06);
 
       &:hover {
-        background: #F7F7F5;
+        background: var(--d3-ink-50);
       }
 
       // mobile-only class shows on mobile regardless
@@ -632,7 +632,7 @@
 }
 
 .close-dialog {
-  background: #fff;
+  background: var(--d3-ink-0);
   border-radius: 18px;
   padding: 28px 24px;
   width: min(460px, calc(100vw - 32px));
@@ -652,13 +652,13 @@
     margin: 0 0 4px;
     font-size: 16px;
     font-weight: 800;
-    color: #111110;
+    color: var(--d3-ink-900);
   }
 
   p {
     margin: 0;
     font-size: 12px;
-    color: #6B6B67;
+    color: var(--d3-ink-600);
     line-height: 1.7;
   }
 }
@@ -667,12 +667,12 @@
   width: 44px;
   height: 44px;
   border-radius: 12px;
-  background: #FEF2F2;
+  background: var(--d3-red-50);
   display: inline-flex;
   align-items: center;
   justify-content: center;
   flex: 0 0 44px;
-  color: #EF4444;
+  color: var(--d3-red-500);
 }
 
 .close-dialog-note {
@@ -683,11 +683,11 @@
   label {
     font-size: 13px;
     font-weight: 700;
-    color: #374151;
+    color: var(--d3-gray-700);
 
     span {
       font-weight: 400;
-      color: #9E9E9A;
+      color: var(--d3-ink-500);
     }
   }
 
@@ -697,15 +697,15 @@
     width: 100%;
     min-height: 96px;
     padding: 10px 12px;
-    border: 1px solid #E8E8E4;
+    border: 1px solid var(--d3-ink-200);
     border-radius: 8px;
     font-size: 13px;
     font-family: 'Cairo', sans-serif;
-    color: #111110;
+    color: var(--d3-ink-900);
     resize: none;
 
-    &::placeholder { color: #B2B2AC; }
-    &:focus { outline: none; border-color: #111110; }
+    &::placeholder { color: var(--d3-ink-450); }
+    &:focus { outline: none; border-color: var(--d3-ink-900); }
   }
 }
 
@@ -713,9 +713,9 @@
   margin: 0;
   padding: 10px 14px;
   border-radius: 8px;
-  background: #FEF2F2;
-  border: 1px solid #FECACA;
-  color: #DC2626;
+  background: var(--d3-red-50);
+  border: 1px solid var(--d3-red-200);
+  color: var(--d3-red-600);
   font-size: 12px;
   font-weight: 600;
 }
@@ -734,12 +734,12 @@
   min-height: 40px;
   padding: 0 20px;
   border-radius: 8px;
-  border: 1px solid #E8E8E4;
-  color: #374151;
+  border: 1px solid var(--d3-ink-200);
+  color: var(--d3-gray-700);
   font-size: 13px;
   font-weight: 700;
 
-  &:hover { background: #F7F7F5; }
+  &:hover { background: var(--d3-ink-50); }
 }
 
 .dialog-confirm-btn {
@@ -749,23 +749,23 @@
   min-height: 40px;
   padding: 0 20px;
   border-radius: 8px;
-  background: #EF4444;
-  color: #fff;
+  background: var(--d3-red-500);
+  color: var(--d3-ink-0);
   display: inline-flex;
   align-items: center;
   gap: 8px;
   font-size: 13px;
   font-weight: 800;
 
-  &:hover:not(:disabled) { background: #DC2626; }
+  &:hover:not(:disabled) { background: var(--d3-red-600); }
   &:disabled { opacity: 0.55; cursor: not-allowed; }
 }
 
 .reply-spinner {
   width: 14px;
   height: 14px;
-  border: 2px solid rgba(255,255,255,0.4);
-  border-top-color: #fff;
+  border: 2px solid color-mix(in srgb, var(--d3-ink-0) 40%, transparent);
+  border-top-color: var(--d3-ink-0);
   border-radius: 50%;
   animation: spin 0.7s linear infinite;
   flex: 0 0 14px;
@@ -777,11 +777,168 @@
   padding: 4px 0 2px;
 
   .reply-spinner {
-    border-color: rgba(0,0,0,0.12);
-    border-top-color: #6B7280;
+    border-color: color-mix(in srgb, var(--d3-ink-900) 12%, transparent);
+    border-top-color: var(--d3-gray-500);
   }
 }
 
 @keyframes spin {
   to { transform: rotate(360deg); }
+}
+
+// ── Redesign ────────────────────────────────────────────────────────────────
+
+// New messages rise in softly (tracked by id, so existing ones don't replay).
+@keyframes msgIn {
+  from { opacity: 0; transform: translateY(8px) scale(0.98); }
+  to   { opacity: 1; transform: none; }
+}
+
+.msg-row {
+  animation: msgIn 0.35s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.chat-panel {
+  // Close is available on desktop too, beside the client's name.
+  .chat-header-top .close-btn.mobile-only {
+    display: inline-flex;
+  }
+
+  .chat-header-top .close-btn {
+    width: 34px;
+    height: 34px;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid var(--d3-ink-200);
+    border-radius: 10px;
+    background: var(--d3-ink-0);
+    color: var(--d3-ink-600);
+    transition: background-color 0.2s ease, color 0.2s ease;
+
+    &:hover {
+      background: var(--d3-ink-50);
+      color: var(--d3-ink-900);
+    }
+  }
+
+  // Resolving is the main action here: solid ink, not a green outline.
+  .chat-header .resolve-chat-btn {
+    min-height: 42px;
+    border-color: var(--d3-ink-900);
+    background: var(--d3-ink-900);
+    color: var(--d3-ink-0);
+    font-weight: 700;
+    box-shadow: 0 10px 18px -12px rgba(17, 17, 16, 0.8);
+    transition: background-color 0.2s ease, transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.2s ease;
+
+    &:hover {
+      background: var(--d3-ink-950);
+      color: var(--d3-ink-0);
+      transform: translateY(-1px);
+      box-shadow: 0 14px 22px -12px rgba(17, 17, 16, 0.9);
+    }
+
+    &:active {
+      transform: none;
+    }
+  }
+
+  // Thread on a faint dot grid so bubbles read as objects on a surface.
+  .chat-messages {
+    background:
+      radial-gradient(circle at 1px 1px, color-mix(in srgb, var(--d3-ink-900) 5%, transparent) 1px, transparent 0) 0 0 / 18px 18px,
+      var(--d3-ink-50);
+  }
+
+  .date-separator {
+    color: var(--d3-ink-600);
+  }
+
+  .msg-bubble {
+    border-radius: 16px;
+    box-shadow: 0 1px 2px rgba(17, 17, 16, 0.04);
+  }
+
+  .bubble-support {
+    border-radius: 4px 16px 16px 16px; // same squared corner as before, softer radii
+    box-shadow: 0 8px 18px -12px rgba(17, 17, 16, 0.6);
+  }
+
+  .chat-footer {
+    border-radius: 14px;
+    background: var(--d3-ink-50);
+    transition: border-color 0.2s ease, background-color 0.2s ease, box-shadow 0.2s ease;
+
+    &:focus-within {
+      border-color: var(--d3-ink-900);
+      background: var(--d3-ink-0);
+      box-shadow: 0 0 0 4px rgba(17, 17, 16, 0.06);
+    }
+  }
+
+  .send-btn:not(:disabled) {
+    transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+
+    &:hover {
+      transform: translateY(-1px);
+    }
+  }
+}
+
+// Ticket number under the client's name.
+.chat-panel .client-meta .client-ticket {
+  font-family: 'IBM Plex Mono', ui-monospace, 'SFMono-Regular', Consolas, monospace;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--d3-ink-500);
+  direction: ltr;
+  text-align: start;
+}
+
+// The resolve button: a normal-weight action, not a slab.
+.chat-panel .chat-header .resolve-chat-btn {
+  min-height: 40px;
+  border-radius: 12px;
+  font-size: 14px;
+  box-shadow: 0 6px 14px -10px rgba(17, 17, 16, 0.7);
+
+  &:hover {
+    box-shadow: 0 10px 18px -10px rgba(17, 17, 16, 0.8);
+  }
+}
+
+// Who wrote it: a small label above assistant and support messages.
+.chat-panel .msg-support .msg-sender {
+  display: block;
+  margin-bottom: -4px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--d3-ink-500);
+}
+
+// Support team replies stay ink, with a lighter shadow than before.
+.chat-panel .bubble-support {
+  box-shadow: 0 6px 14px -10px rgba(17, 17, 16, 0.6);
+}
+
+// The smart assistant reads differently from a person: white bubble, ink text.
+.chat-panel .msg-bot .bubble-support {
+  border-color: var(--d3-ink-200);
+  background: var(--d3-ink-0);
+  box-shadow: 0 1px 2px rgba(17, 17, 16, 0.05);
+
+  .msg-text {
+    color: var(--d3-stone-900);
+  }
+
+  .msg-attachment-file {
+    background: var(--d3-ink-50);
+    color: var(--d3-ink-900);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .msg-row {
+    animation: none;
+  }
 }
