@@ -7,6 +7,20 @@
   min-width: 0;
 }
 
+// The card's own sr-only (the shared one only exists under .d3-dash). Applied to a div,
+// never to the table itself: a table keeps display:table and grows to its content.
+.d3-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
 .d3-forecast-card {
   display: flex;
   flex-direction: column;

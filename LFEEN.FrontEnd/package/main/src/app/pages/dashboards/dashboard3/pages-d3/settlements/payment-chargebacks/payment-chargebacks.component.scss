@@ -310,9 +310,12 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
   > bdi, > span { font-weight: 700; }
   small { display: inline-flex; align-items: center; color: var(--d3-ink-500); font-size: 12px; font-weight: 600; white-space: nowrap; }
 
-  // "time · admin" is wider than the date column: clip its end with "…" (full text in title)
-  // instead of overflowing the cell, which in RTL cut the start of a Latin name ("uper Admin").
-  .cb-by { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+  // "time · admin" is wider than the date column. The time never shrinks; only the name is
+  // clipped, in its own direction (dir="auto"), so a Latin name in RTL keeps its start
+  // ("Super Ad…") instead of losing it ("…r Admin"). Full text is in the title.
+  .cb-by { display: flex; max-width: 100%; min-width: 0; gap: 4px; }
+  .cb-by__time { flex-shrink: 0; }
+  .cb-by__name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 }
 
 .cb-amt { display: inline-flex; align-items: center; font-size: 15px; font-weight: 900; font-variant-numeric: tabular-nums; white-space: nowrap; }

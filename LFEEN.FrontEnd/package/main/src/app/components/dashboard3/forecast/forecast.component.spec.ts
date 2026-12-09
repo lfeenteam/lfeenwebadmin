@@ -240,6 +240,25 @@ describe('ForecastComponent (TAS-3223)', () => {
     }));
   });
 
+  it('the screen-reader table sits in a 1px sr-only box, so it never widens the page (390px review)', () => {
+    setup(() => of(DATA));
+    fixture.nativeElement.style.width = '390px';
+    document.body.appendChild(fixture.nativeElement);
+    cd();
+    const box = q('[data-role=sr-table]') as HTMLElement;
+    expect(box.querySelector('table')).not.toBeNull();
+    expect(box.getBoundingClientRect().width).toBeLessThanOrEqual(1);
+    expect(q('table.d3-sr-only')).toBeNull();
+    fixture.nativeElement.remove();
+  });
+
+  it('the gap badge never shows a double minus, whatever sign the API uses', () => {
+    setup(() => of(DATA));
+    const c = fixture.componentInstance;
+    expect(c.points(14)).toBe(c.points(-14));
+    expect(c.points(-14)).not.toContain('-');
+  });
+
   it('every stat tile group holds only dt/dd (axe definition-list)', () => {
     setup(() => of(DATA));
     const groups = qa('dl.d3-forecast-tiles > div');

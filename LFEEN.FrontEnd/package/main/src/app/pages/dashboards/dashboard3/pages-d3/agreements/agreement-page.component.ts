@@ -103,16 +103,20 @@ export class AgreementPageComponent implements OnInit, HasUnsavedChanges {
     const errors = this.fieldErrors();
     const count = Object.keys(errors).length;
     if (!count) return '';
-    const firstClause = Object.keys(errors)
-      .map((k) => /^clauses\[(\d+)\]/.exec(k))
-      .filter((m): m is RegExpExecArray => !!m)
-      .map((m) => +m[1])
-      .sort((a, b) => a - b)[0];
-    return firstClause === undefined
-      ? translatePlural(this.translate, 'd3.agreements.validation.bannerFields', count)
-      : translatePlural(this.translate, 'd3.agreements.validation.bannerClause', count, {
-          clause: this.labels.num(firstClause + 1),
-        });
+    // Point at a clause only when every error is inside that one clause; errors outside
+    // the clauses (or spread over several) get the generic "highlighted fields" text.
+    const clauses = new Set<number>();
+    let outside = false;
+    for (const k of Object.keys(errors)) {
+      const m = /^clauses\[(\d+)\]/.exec(k);
+      if (m) clauses.add(+m[1]);
+      else outside = true;
+    }
+    return clauses.size === 1 && !outside
+      ? translatePlural(this.translate, 'd3.agreements.validation.bannerClause', count, {
+          clause: this.labels.num([...clauses][0] + 1),
+        })
+      : translatePlural(this.translate, 'd3.agreements.validation.bannerFields', count);
   });
 
   /** The editor header is pinned to the top of the scroll area (adds its shadow). */

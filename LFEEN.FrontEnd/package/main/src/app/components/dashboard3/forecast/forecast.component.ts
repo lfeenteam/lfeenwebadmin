@@ -322,9 +322,13 @@ export class ForecastComponent {
     return value == null ? EM_DASH : formatShare(value, this.lang());
   }
 
-  /** A gap in percentage points ("12.3"), the unit word comes from the translation. */
+  /**
+   * A gap in percentage points ("12.3"); the minus sign and the unit word come from the
+   * translation. The API sends historical − forecast (positive); abs() keeps the badge
+   * from reading "−−12.0" should a build ever send the opposite sign.
+   */
   points(value: number): string {
-    return formatDecimal(value, this.lang());
+    return formatDecimal(Math.abs(value), this.lang());
   }
 
   count(value: number): string {

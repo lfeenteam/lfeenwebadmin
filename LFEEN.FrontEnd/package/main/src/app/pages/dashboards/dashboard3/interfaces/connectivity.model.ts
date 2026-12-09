@@ -155,8 +155,22 @@ export interface CertificationStep {
   automatic: boolean;
   passed: boolean;
   optional: boolean;
+  /** English text written for developers; kept for older API builds. Prefer the evidence* fields. */
   evidence: string | null;
+  /**
+   * A {@link CertificationEvidenceKind}, or a value a later API adds (shown like an older API's step).
+   * Null when there's no proof: not passed, manual, or an API build without these fields.
+   */
+  evidenceKind?: string | null;
+  /** A task or event id (GUID), or the partner's ExternalRoomId for `room`. */
+  evidenceId?: string | null;
+  /** Nights sent — full_sync and range_update. */
+  evidenceNights?: number | null;
+  /** ISO-8601 UTC ("2026-12-08T09:30:00Z") — used, room and event. */
+  evidenceAtUtc?: string | null;
 }
+
+export type CertificationEvidenceKind = 'used' | 'room' | 'task' | 'event' | 'noWebhook';
 
 export interface CertificationReport {
   partnerId: string;

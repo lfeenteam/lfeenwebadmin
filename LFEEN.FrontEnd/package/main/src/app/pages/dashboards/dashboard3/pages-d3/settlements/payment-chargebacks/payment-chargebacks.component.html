@@ -126,7 +126,10 @@
                   <span class="cb-mlabel">{{ 'd3.chargebacks.fields.recorded' | translate }}</span>
                   <div class="cb-stack">
                     <span class="cb-strong">{{ fmtDay(item.recordedAtUtc) }}</span>
-                    <small class="cb-by" [title]="fmtTime(item.recordedAtUtc) + ' · ' + adminName(item.recordedByAdminName)">{{ fmtTime(item.recordedAtUtc) }} · <bdi>{{ adminName(item.recordedByAdminName) }}</bdi></small>
+                    <small class="cb-by" [title]="fmtTime(item.recordedAtUtc) + ' · ' + adminName(item.recordedByAdminName)">
+                      <span class="cb-by__time">{{ fmtTime(item.recordedAtUtc) }} ·</span>
+                      <bdi class="cb-by__name" dir="auto">{{ adminName(item.recordedByAdminName) }}</bdi>
+                    </small>
                   </div>
                 </td>
                 <td class="cb-actions">

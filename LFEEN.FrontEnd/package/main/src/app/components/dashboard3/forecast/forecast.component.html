@@ -158,8 +158,11 @@
             <div class="d3-forecast-chart-placeholder" aria-hidden="true"></div>
           }
 
-          <!-- Text alternative for the chart -->
-          <table class="d3-sr-only">
+          <!-- Text alternative for the chart. The sr-only box is a div: a table keeps
+               display:table and grows to its content (530px), so width:1px on the table
+               itself didn't apply and the page scrolled sideways at 390px. -->
+          <div class="d3-sr-only" data-role="sr-table">
+          <table>
             <caption>{{ 'd3.forecast.title' | translate: { days: count(days) } }}</caption>
             <thead>
               <tr>
@@ -180,6 +183,7 @@
               }
             </tbody>
           </table>
+          </div>
         </div>
 
         <!-- Opportunities: weeks clearly below their own season's average -->

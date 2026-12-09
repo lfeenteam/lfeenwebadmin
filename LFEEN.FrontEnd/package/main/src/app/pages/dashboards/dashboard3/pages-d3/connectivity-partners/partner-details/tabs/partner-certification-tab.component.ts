@@ -13,7 +13,7 @@ import {
   ConnectivityPartner,
   ShadowComparison,
 } from '../../../../interfaces/connectivity.model';
-import { certStepEvidence, certStepTitle, connectErrorMessage, readConnectError } from '../../connectivity.util';
+import { certStepEvidence, certStepEvidenceFullId, certStepTitle, connectErrorMessage, readConnectError } from '../../connectivity.util';
 
 @Component({
   selector: 'app-partner-certification-tab',
@@ -54,7 +54,7 @@ import { certStepEvidence, certStepTitle, connectErrorMessage, readConnectError 
                     @if (!s.automatic) { <span class="cn-badge sm tone-violet">{{ 'd3.connect.certification.manual' | translate }}</span> }
                     @if (s.optional) { <span class="cn-badge sm">{{ 'd3.connect.certification.optional' | translate }}</span> }
                   </div>
-                  @if (stepEvidence(s); as evidence) { <small dir="auto">{{ evidence }}</small> }
+                  @if (stepEvidence(s); as evidence) { <small dir="auto" [attr.title]="stepEvidenceFullId(s)">{{ evidence }}</small> }
                 </div>
               </li>
             }
@@ -168,6 +168,10 @@ export class PartnerCertificationTabComponent implements OnInit {
 
   stepEvidence(s: CertificationStep): string | null {
     return certStepEvidence(this.translate, s);
+  }
+
+  stepEvidenceFullId(s: CertificationStep): string | null {
+    return certStepEvidenceFullId(s);
   }
 
   sendTest(): void {

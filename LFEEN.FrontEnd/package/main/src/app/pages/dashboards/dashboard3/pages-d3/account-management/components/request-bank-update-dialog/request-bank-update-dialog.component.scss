@@ -28,6 +28,10 @@
   }
 }
 
+// BUG-3632: the success card takes focus from script (tabindex="-1") so it isn't lost to <body>;
+// it isn't interactive, so no focus ring around the whole card.
+.d3c--result:focus { outline: none; }
+
 .rbu-counter {
   align-self: flex-end;
   color: var(--d3-slate-500);

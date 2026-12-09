@@ -333,6 +333,8 @@
           "used": "Last used: {{date}}",
           "task": "Task {{id}}",
           "event": "Event {{id}}",
+          "room": "Room {{id}}",
+          "nights": { "one": "1 night", "other": "{{count}} nights" },
           "noWebhook": "No webhook registered; the system pulls its reservations itself."
         },
         "testTitle": "Send test reservations",
