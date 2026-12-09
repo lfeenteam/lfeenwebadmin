@@ -25,7 +25,7 @@ import {
   SyncRatesResponse,
 } from '../../../interfaces/connectivity.model';
 import { ConnectTabsComponent } from '../components/connect-tabs.component';
-import { ConnectConfirmData, ConnectConfirmDialogComponent, ConnectConfirmResult } from '../components/connect-confirm-dialog.component';
+import { ConnectConfirmData, ConnectConfirmDialogComponent, ConnectConfirmResult, CONNECT_CONFIRM_A11Y } from '../components/connect-confirm-dialog.component';
 import { canManageConnect, connectDate, connectErrorMessage, connectNumber, labelOr, readConnectError } from '../connectivity.util';
 import { CONNECTION_STATUS_TONES } from '../connectivity.labels';
 
@@ -292,6 +292,7 @@ export class ChannelConnectionsComponent implements OnInit {
 
   private confirm(data: ConnectConfirmData): Observable<ConnectConfirmResult | undefined> {
     return this.dialog.open<ConnectConfirmDialogComponent, ConnectConfirmData, ConnectConfirmResult>(ConnectConfirmDialogComponent, {
+      ...CONNECT_CONFIRM_A11Y,
       width: '500px',
       maxWidth: '94vw',
       disableClose: true,

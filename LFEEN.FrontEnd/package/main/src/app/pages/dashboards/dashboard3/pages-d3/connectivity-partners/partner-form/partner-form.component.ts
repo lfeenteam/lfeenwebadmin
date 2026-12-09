@@ -222,8 +222,8 @@ export class PartnerFormComponent implements OnInit {
           if (f.field) this.serverErrors[f.field.toLowerCase()] = f.message;
         }
         if (Object.keys(this.serverErrors).length) this.revealFirstError();
-        // PARTNER_INVALID: the reason is in the server message, shown under the form.
-        this.formError = e.code === 'PARTNER_INVALID' && e.message ? e.message : connectErrorMessage(e, this.translate);
+        // PARTNER_INVALID: its reason, in our own words (connectErrorMessage), under the form.
+        this.formError = connectErrorMessage(e, this.translate);
       },
     });
   }

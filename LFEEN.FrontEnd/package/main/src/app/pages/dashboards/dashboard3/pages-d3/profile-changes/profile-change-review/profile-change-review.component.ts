@@ -13,6 +13,7 @@ import { AccountProfileChangesService } from '../../../services/account-profile-
 import { LoginService } from '../../../services/login/login.service';
 import {
   AccountProfile,
+  BankValues,
   BrandingValues,
   CertificateVersion,
   CommercialRegisterValues,
@@ -23,7 +24,23 @@ import {
   toProfileSectionRoute
 } from '../../../interfaces/account-profile-change.model';
 
-type AnySectionView = ProfileSectionView<BrandingValues> | ProfileSectionView<CommercialRegisterValues>;
+type AnySectionView =
+  | ProfileSectionView<BrandingValues>
+  | ProfileSectionView<CommercialRegisterValues>
+  | ProfileSectionView<BankValues>;
+
+/** Compared ignoring spaces and case — the IBAN is typed with or without grouping. */
+const normalizeIban = (iban: string | null | undefined): string => (iban ?? '').replace(/\s+/g, '').toUpperCase();
+/** Names compared ignoring case, extra spaces and Arabic letter variants (أ/إ/آ → ا, ة → ه, ى → ي). */
+const normalizeName = (name: string | null | undefined): string =>
+  (name ?? '')
+    .trim()
+    .toLowerCase()
+    .replace(/[ً-ْـ]/g, '')
+    .replace(/[أإآ]/g, 'ا')
+    .replace(/ة/g, 'ه')
+    .replace(/ى/g, 'ي')
+    .replace(/\s+/g, ' ');
 
 // One account's pending settings changes: each section shows current vs requested
 // and is approved / rejected on its own with the section's changeId (guide sections 5–7).
@@ -59,9 +76,11 @@ export class ProfileChangeReviewComponent implements OnInit {
 
   rejecting: ProfileSection | null = null;
   // Keyed by ProfileSection; string-keyed so the template context (untyped) can index it.
-  reasons: Record<string, string> = { Branding: '', CommercialRegister: '' };
+  reasons: Record<string, string> = { Branding: '', CommercialRegister: '', Bank: '' };
   submitting: ProfileSection | null = null;
   downloading: CertificateVersion | null = null;
+  /** BUG-1486: the IBAN letter is being fetched. */
+  downloadingLetter = false;
 
   /** BUG-2667: full-size logo preview; `requested` tells which column it came from. */
   readonly logoPreview = signal<{ url: string; requested: boolean } | null>(null);
@@ -239,6 +258,59 @@ export class ProfileChangeReviewComponent implements OnInit {
     });
   }
 
+  // ── Bank account (BUG-1486) ──────────────────────────────────────────────
+
+  /** IBAN in groups of 4 so it can be read against the letter. */
+  formatIban(iban: string | null | undefined): string {
+    const clean = normalizeIban(iban);
+    return clean ? clean.replace(/(.{4})(?=.)/g, '$1 ') : '';
+  }
+
+  ibanDiffers(a: string | null | undefined, b: string | null | undefined): boolean {
+    return normalizeIban(a) !== normalizeIban(b);
+  }
+
+  /**
+   * The beneficiary has to be the establishment itself. Compared with the legal name and both
+   * trade names; false only when there's a name on each side and none of them match.
+   */
+  beneficiaryMismatch(beneficiary: string | null | undefined): boolean {
+    const target = normalizeName(beneficiary);
+    if (!target || !this.profile) return false;
+    const names = [
+      this.profile.locked.legalName,
+      this.profile.branding?.current?.tradeNameAr,
+      this.profile.branding?.current?.tradeNameEn
+    ].map(normalizeName).filter(Boolean);
+    return names.length > 0 && !names.includes(target);
+  }
+
+  openBankLetter(): void {
+    if (this.downloadingLetter) return;
+    // Opened synchronously so the popup blocker treats it as a user action.
+    const win = window.open('', '_blank');
+    this.downloadingLetter = true;
+    this.service.downloadBankLetter(this.accountId).subscribe({
+      next: (blob) => {
+        this.downloadingLetter = false;
+        const url = URL.createObjectURL(blob);
+        if (win) {
+          win.location.href = url;
+        } else {
+          window.open(url, '_blank');
+        }
+        setTimeout(() => URL.revokeObjectURL(url), 60_000);
+      },
+      error: (err) => {
+        this.downloadingLetter = false;
+        win?.close();
+        this.toastr.error(this.translate.instant(
+          err?.status === 404 ? 'd3.profileChanges.errors.letterNotFound' : 'd3.toast.errorOp'
+        ));
+      }
+    });
+  }
+
   openLogoPreview(url: string, requested: boolean, event: Event): void {
     this.previewTrigger = event.currentTarget as HTMLElement;
     this.previewSize.set(null);
@@ -268,7 +340,11 @@ export class ProfileChangeReviewComponent implements OnInit {
 
   private viewOf(section: ProfileSection): AnySectionView | null {
     if (!this.profile) return null;
-    return section === 'Branding' ? this.profile.branding : this.profile.commercialRegister;
+    switch (section) {
+      case 'Branding':           return this.profile.branding;
+      case 'CommercialRegister': return this.profile.commercialRegister;
+      case 'Bank':               return this.profile.bank ?? null;
+    }
   }
 
   private confirm(kind: 'approve' | 'reject', onConfirmed: () => void): void {

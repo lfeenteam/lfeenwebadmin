@@ -5,6 +5,7 @@ import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { CardsTopComponent } from '../../../../../components/dashboard3/cards-top/cards-top.component';
 import { ChartComponent } from '../../../../../components/dashboard3/chart/chart.component';
 import { InsightsComponent } from '../../../../../components/dashboard3/insights/insights.component';
+import { ForecastComponent } from '../../../../../components/dashboard3/forecast/forecast.component';
 import { RevealDirective } from '../../../../../components/dashboard3/reveal/reveal.directive';
 import { PeriodFilterComponent } from '../../../../../components/dashboard3/period-filter/period-filter.component';
 import { DashboardEmptyComponent } from '../../../../../components/dashboard3/dashboard-empty/dashboard-empty.component';
@@ -50,7 +51,7 @@ const MAX_SHORTCUTS = 6;
   standalone: true,
   imports: [
     CommonModule, RouterModule, TranslateModule, RevealDirective, PeriodFilterComponent,
-    CardsTopComponent, ChartComponent, InsightsComponent, DashboardEmptyComponent,
+    CardsTopComponent, ChartComponent, InsightsComponent, ForecastComponent, DashboardEmptyComponent,
   ],
   templateUrl: './ceo-page.component.html',
   styleUrl: './ceo-page.component.scss'
@@ -68,6 +69,8 @@ export class CeoPageComponent {
   readonly showRevenueSources = computed(() => this.access.can('revenueSources'));
   /** Growth chart beside revenue sources (the decisions have their own full-width row). */
   readonly hasAnalytics = computed(() => this.showGrowth() || this.showRevenueSources());
+  /** The platform's 90-day occupancy forecast (TAS-3223). */
+  readonly showForecast = computed(() => this.access.can('occupancyForecast'));
   readonly hasApps = computed(() =>
     this.access.inSection('hosts').length > 0 || this.access.inSection('guests').length > 0
   );

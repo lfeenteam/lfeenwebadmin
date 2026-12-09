@@ -410,6 +410,32 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
   p { margin: 2px 0 0; color: $sub; font-size: 13px; line-height: 1.7; white-space: pre-line; }
 }
 
+// ── Bank account (BUG-1486) ─────────────────────────────────────────────────
+.pcr-iban {
+  letter-spacing: 0.04em;
+  word-break: break-all;
+}
+
+.pcr-bank-check {
+  display: flex;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1px solid var(--d3-blue-200);
+  border-radius: 14px;
+  background: var(--d3-blue-50);
+  color: var(--d3-blue-700);
+
+  strong { display: block; color: $ink; font-size: 13px; font-weight: 800; }
+  ul { margin: 4px 0 0; padding-inline-start: 18px; color: $sub; font-size: 13px; line-height: 1.8; }
+  p { margin: 6px 0 0; color: var(--d3-amber-800); font-size: 13px; font-weight: 700; }
+
+  &.is-warn {
+    border-color: var(--d3-amber-300);
+    background: var(--d3-amber-50);
+    color: var(--d3-amber-700);
+  }
+}
+
 // ── Decision ────────────────────────────────────────────────────────────────
 .pcr-foot {
   display: flex;

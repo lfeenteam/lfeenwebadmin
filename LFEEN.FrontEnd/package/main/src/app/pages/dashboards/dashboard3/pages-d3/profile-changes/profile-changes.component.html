@@ -50,8 +50,8 @@
               <td class="pcq-name">{{ item.accountName || '—' }}</td>
               <td>{{ businessTypeLabel(item.businessType) }}</td>
               <td>
-                <span class="pcq-chip pcq-chip--{{ item.section === 'Branding' ? 'branding' : 'register' }}">
-                  <i-tabler [name]="item.section === 'Branding' ? 'palette' : 'file-certificate'"></i-tabler>
+                <span class="pcq-chip pcq-chip--{{ item.section === 'Branding' ? 'branding' : item.section === 'Bank' ? 'bank' : 'register' }}">
+                  <i-tabler [name]="item.section === 'Branding' ? 'palette' : item.section === 'Bank' ? 'building-bank' : 'file-certificate'"></i-tabler>
                   {{ ('d3.profileChanges.sections.' + item.section) | translate }}
                 </span>
               </td>

@@ -77,12 +77,42 @@ export interface SettlementDetailDialogData {
   receiptUrl: string | null;
   /** Failed payouts: the reason the admin recorded. */
   rejectionReason: string | null;
-  /** The leftover payout created by a partial transfer (originatingPayoutId set). */
+  /** The leftover payout created by a partial transfer. Its entries and period are the ORIGINAL payout's. */
   isRemainder: boolean;
-  /** payoutReference of the original payout, when it's in the loaded list; '' otherwise. */
+  /** payoutReference of the original payout; '' when unknown. */
   originatingReference: string;
+  /** Remainder figures (BUG-1489) — null when the API didn't send them (older build). */
+  remainder: SettlementRemainderInfo | null;
   /** TAS-2552: all the merchant's payouts are held by a platform suspension / ban. Hold / release-hold stay available. */
   accountPayoutsOnHold?: boolean;
+  /** BUG-1485: chargebacks settled in this payout, pre-formatted by the opener. */
+  chargebacks?: SettlementDetailDialogChargeback[];
+}
+
+/**
+ * One chargeback line of a payout. `deduction` (red) and `return` (green) are lines of their own
+ * inside the totals; `paymentLine` is already inside a booking's payment line (info only).
+ */
+export interface SettlementDetailDialogChargeback {
+  chargebackId: string | null;
+  kind: 'deduction' | 'return' | 'paymentLine';
+  bookingNumber: string;
+  reference: string;
+  /** Signed and formatted: negative = deducted from the merchant, positive = returned to them. */
+  amount: string;
+  /** Translation key of the chargeback status, or null to show `status` as-is. */
+  statusKey: string | null;
+  status: string;
+}
+
+/** How a remainder payout came about — amounts pre-formatted by the opener. */
+export interface SettlementRemainderInfo {
+  /** Opens the original payout; null = show its reference without a link. */
+  originalPayoutId: string | null;
+  originalNetFormatted: string;
+  previouslyTransferredFormatted: string;
+  remainderFormatted: string;
+  partialReason: string;
 }
 
 /** One booking payment covered by the payout — amounts are pre-formatted by the opener. */
@@ -98,12 +128,15 @@ export interface SettlementDetailDialogEntry {
 /**
  * `refresh` = the payout is no longer in the state we opened it in — reload the list.
  * `recalculated` = its totals changed — reload the list and reopen the payout with the new figures.
+ * `openOriginal` = a remainder's link to its original payout — open that one's details
+ * (`refresh` = the list went stale meanwhile, e.g. after a refused execute).
  */
 export type SettlementDialogResult =
   | { decision: 'approved' }
   | { decision: 'rejected'; reason: string }
   | { decision: 'refresh' }
   | { decision: 'recalculated' }
+  | { decision: 'openOriginal'; id: string; refresh: boolean }
   | undefined;
 
 type DialogStep = 'details' | 'confirmTransfer' | 'success' | 'confirmReject' | 'rejectSuccess';
@@ -540,7 +573,13 @@ export class SettlementDetailDialogComponent {
     });
   }
 
-  /** Opens the Settlements "Merchant debts" tab, filtered on this merchant. */
+  /** Remainder payout: hand over to the list, which loads and opens the original (it may be on another tab). */
+  openOriginal(): void {
+    const id = this.data.remainder?.originalPayoutId;
+    if (!id || this.submitting) return;
+    this.dialogRef.close({ decision: 'openOriginal', id, refresh: !!this.block || this.ibanMismatch });
+  }
+
   /** TAS-2552: known from the list, or learned from a refused execute (409 PAYOUTS_ON_HOLD_BY_SANCTION). */
   get heldBySanction(): boolean {
     return !!this.data.accountPayoutsOnHold || this.block?.kind === 'sanctionHold';
@@ -553,9 +592,29 @@ export class SettlementDetailDialogComponent {
     this.router.navigate(['/', lang, 'd3', 'account-management', 'review', this.data.accountId], { queryParams: { tab: 'sanctions' } });
   }
 
+  /** Opens the Settlements "Merchant debts" tab, filtered on this merchant. */
   openDebts(): void {
     const lang = this.router.url.split('/')[1] || 'ar';
     this.dialogRef.close(this.block ? { decision: 'refresh' } : undefined);
     this.router.navigate(['/', lang, 'd3', 'settlements'], { queryParams: { tab: 'debts', accountId: this.data.accountId } });
+  }
+
+  // ── Chargebacks (BUG-1485) ──────────────────────────────────
+
+  /** Deduction / Return lines — counted in the payout totals but not part of `entries`. */
+  get chargebackLines(): SettlementDetailDialogChargeback[] {
+    return (this.data.chargebacks ?? []).filter(c => c.kind !== 'paymentLine');
+  }
+
+  /** Already inside a payment line's amount — information only, never added to the totals again. */
+  get chargebackInfo(): SettlementDetailDialogChargeback[] {
+    return (this.data.chargebacks ?? []).filter(c => c.kind === 'paymentLine');
+  }
+
+  openChargeback(id: string | null): void {
+    if (!id) return;
+    const lang = this.router.url.split('/')[1] || 'ar';
+    this.dialogRef.close(this.block ? { decision: 'refresh' } : undefined);
+    this.router.navigate(['/', lang, 'd3', 'settlements'], { queryParams: { tab: 'chargebacks', chargebackId: id, accountId: null } });
   }
 }

@@ -27,8 +27,10 @@ export function readListState(q: ParamMap, allowedStatus: readonly string[], ext
   if (!isIsoDate(to)) to = '';
   if (from && to && to < from) [from, to] = [to, from];
   const extraRaw = extraKey ? q.get(extraKey) ?? '' : '';
+  // A fraction, negative or non-number page would reach the API as an invalid pageNumber.
+  const page = Number(q.get('page'));
   return {
-    page: Math.max(1, Math.min(100000, Number(q.get('page')) || 1)),
+    page: Number.isInteger(page) && page >= 1 ? Math.min(100000, page) : 1,
     search: q.get('search') ?? '',
     status: [...new Set(status)],
     client: q.get('client') ?? '',

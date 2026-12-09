@@ -2,7 +2,12 @@ import { TranslateService } from '@ngx-translate/core';
 import { transportErrorMessage } from '../../utils/transport-error.util';
 import { formatLocalizedNumber } from 'src/app/utils/pagination.util';
 import { DemoApiError, formatRiyadhDate, readDemoError } from '../demo-accounts/demo-accounts.util';
-import { CONNECT_PERMISSIONS, ConnectivityPartner } from '../../interfaces/connectivity.model';
+import {
+  CONNECT_PERMISSIONS,
+  CertificationReport,
+  CertificationStep,
+  ConnectivityPartner,
+} from '../../interfaces/connectivity.model';
 import { hasPermission } from 'src/app/guards/page-access';
 
 // Same gateway error shape as demo accounts: { success: false, message, errorCode, errors? }.
@@ -35,11 +40,28 @@ const KNOWN_CODES = new Set([
   'CHANNEL_ISSUE_NOT_FOUND',
 ]);
 
+// PARTNER_INVALID carries its reason in an English message written for developers: the known
+// ones get our own text (normalised: lower case, no trailing dot).
+const PARTNER_INVALID_REASONS: Record<string, string> = {
+  'code never changes': 'codeLocked',
+  'encryption is not available': 'encryptionOff',
+};
+
+function partnerInvalidMessage(e: DemoApiError, translate: TranslateService): string {
+  const reason = (e.message ?? '').trim().toLowerCase().replace(/\.+$/, '');
+  const key = PARTNER_INVALID_REASONS[reason];
+  if (key) return translate.instant(`d3.connect.errors.invalid.${key}`);
+  // An unknown reason stays readable for the English screen only.
+  if (translate.currentLang === 'en' && e.message) return e.message;
+  return translate.instant('d3.connect.errors.PARTNER_INVALID');
+}
+
 /**
- * Our own text per code. PARTNER_INVALID carries its reason in the (English) message,
- * so that message is shown as is; any unknown code falls back to the server message.
+ * Our own text per code; PARTNER_INVALID per known reason. Any unknown code falls back to the
+ * server message.
  */
 export function connectErrorMessage(e: DemoApiError, translate: TranslateService): string {
+  if (e.code === 'PARTNER_INVALID') return partnerInvalidMessage(e, translate);
   if (e.code && KNOWN_CODES.has(e.code)) return translate.instant(`d3.connect.errors.${e.code}`);
   if (e.status === 403) return translate.instant('d3.connect.errors.forbidden');
   const transport = transportErrorMessage(
@@ -62,6 +84,37 @@ export function canManageConnect(permissions: string[] | null | undefined): bool
 export function labelOr(translate: TranslateService, key: string, fallback: string): string {
   const label = translate.instant(key);
   return label === key ? fallback : label;
+}
+
+// ── Certification ───────────────────────────────────────────────────────
+
+/** A step's own name: our translation, else the server's title, else its key. */
+export function certStepTitle(translate: TranslateService, step: Pick<CertificationStep, 'key' | 'title'>): string {
+  return labelOr(translate, `d3.connect.certification.stepTitles.${step.key}`, step.title || step.key);
+}
+
+/** The steps a Live/Certified status waits for: required automatic steps that haven't passed. */
+export function missingCertSteps(report: CertificationReport | null | undefined): CertificationStep[] {
+  return (report?.steps ?? []).filter(s => s.automatic && !s.optional && !s.passed);
+}
+
+/**
+ * The line under a step, from the server's evidence (English, written for developers).
+ * Manual steps say nothing the "Manual" badge doesn't; known formats get our own text;
+ * an unknown one is shown on the English screen only. Null = no line.
+ */
+export function certStepEvidence(translate: TranslateService, step: CertificationStep): string | null {
+  const evidence = step.evidence?.trim();
+  if (!evidence || !step.automatic) return null;
+  const t = (key: string, params?: object) => translate.instant(`d3.connect.certification.evidence.${key}`, params);
+
+  let m: RegExpExecArray | null;
+  if ((m = /^used\s+(.+)$/i.exec(evidence))) return t('used', { date: m[1] });
+  if ((m = /^task\s+(\S+)$/i.exec(evidence))) return t('task', { id: m[1] });
+  if ((m = /^event\s+(\S+)$/i.exec(evidence))) return t('event', { id: m[1] });
+  if (/^no webhook registered/i.test(evidence)) return t('noWebhook');
+
+  return translate.currentLang === 'en' ? evidence : null;
 }
 
 export function connectDate(value: string | null | undefined, lang: string, withTime = true): string {

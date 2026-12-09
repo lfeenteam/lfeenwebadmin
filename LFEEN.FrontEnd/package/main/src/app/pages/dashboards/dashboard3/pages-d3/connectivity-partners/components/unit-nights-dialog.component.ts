@@ -10,7 +10,7 @@ import { DashboardLoadingComponent } from 'src/app/components/dashboard3/dashboa
 import { ConnectivityService } from '../../../services/connectivity.service';
 import { MappingMode, MappingModeBody, ShadowComparison, ShadowNight } from '../../../interfaces/connectivity.model';
 import { connectErrorMessage, connectNumber, percent, readConnectError } from '../connectivity.util';
-import { ConnectConfirmData, ConnectConfirmDialogComponent, ConnectConfirmResult } from './connect-confirm-dialog.component';
+import { ConnectConfirmData, ConnectConfirmDialogComponent, ConnectConfirmResult, CONNECT_CONFIRM_A11Y } from './connect-confirm-dialog.component';
 
 export interface UnitNightsDialogData {
   summary: ShadowComparison;
@@ -233,6 +233,7 @@ export class UnitNightsDialogComponent implements OnInit {
 
   backToShadow(): void {
     this.dialog.open<ConnectConfirmDialogComponent, ConnectConfirmData, ConnectConfirmResult>(ConnectConfirmDialogComponent, {
+      ...CONNECT_CONFIRM_A11Y,
       width: '460px',
       maxWidth: '94vw',
       disableClose: true,

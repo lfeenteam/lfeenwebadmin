@@ -1,0 +1,70 @@
+@if (state !== 'success') {
+  <section class="d3c d3c--info" role="dialog" aria-labelledby="rbu-title" aria-describedby="rbu-message"
+           [attr.aria-busy]="isLoading">
+    <div class="d3c__body">
+      <div class="d3c__head">
+        <span class="d3c__icon">
+          @if (isLoading) {
+            <span class="d3c__spin" aria-hidden="true"></span>
+          } @else {
+            <i-tabler name="building-bank"></i-tabler>
+          }
+        </span>
+        <button type="button" class="d3c__close" [disabled]="isLoading" (click)="dialogRef.close(false)"
+                [attr.aria-label]="'common.close' | translate">
+          <i-tabler name="x"></i-tabler>
+        </button>
+      </div>
+
+      <div class="d3c__text">
+        <h2 class="d3c__title" id="rbu-title">{{ 'd3.reviewAccount.bankUpdate.title' | translate }}</h2>
+        <p class="d3c__message" id="rbu-message">{{ 'd3.reviewAccount.bankUpdate.message' | translate: { name: data.accountName } }}</p>
+      </div>
+
+      <div class="rbu-field">
+        <label for="rbu-reason">{{ 'd3.reviewAccount.bankUpdate.reasonLabel' | translate }}</label>
+        <textarea id="rbu-reason" rows="4" cdkFocusInitial
+                  [maxlength]="reasonMax"
+                  [disabled]="isLoading"
+                  [(ngModel)]="reason"
+                  [placeholder]="'d3.reviewAccount.bankUpdate.reasonPlaceholder' | translate"></textarea>
+        <span class="rbu-counter">{{ reason.length }} / {{ reasonMax }}</span>
+      </div>
+
+      @if (state === 'error') {
+        <p class="d3c__error" role="alert">
+          <i-tabler name="alert-circle"></i-tabler>
+          <span>{{ errorKey | translate }}</span>
+        </p>
+      }
+    </div>
+
+    <div class="d3c__footer">
+      <button type="button" class="d3c__btn d3c__btn--primary" [class.is-busy]="isLoading"
+              [disabled]="!canSend" (click)="send()">
+        @if (isLoading) {
+          <span class="d3c__spin" aria-hidden="true"></span>
+          {{ 'common.processing' | translate }}
+        } @else {
+          {{ 'd3.reviewAccount.bankUpdate.send' | translate }}
+        }
+      </button>
+      <button type="button" class="d3c__btn d3c__btn--ghost" [disabled]="isLoading" (click)="dialogRef.close(false)">
+        {{ 'common.cancel' | translate }}
+      </button>
+    </div>
+  </section>
+} @else {
+  <section class="d3c d3c--success d3c--result" role="status" aria-live="polite">
+    <div class="d3c__body">
+      <span class="d3c__icon"><i-tabler name="check"></i-tabler></span>
+      <div class="d3c__text">
+        <h2 class="d3c__title">{{ 'd3.reviewAccount.bankUpdate.sentTitle' | translate }}</h2>
+        <p class="d3c__message">{{ 'd3.reviewAccount.bankUpdate.sentMessage' | translate }}</p>
+      </div>
+    </div>
+    <div class="d3c__footer">
+      <div class="d3c__autoclose" aria-hidden="true"><span></span></div>
+    </div>
+  </section>
+}

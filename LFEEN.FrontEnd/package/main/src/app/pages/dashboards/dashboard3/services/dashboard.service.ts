@@ -4,6 +4,7 @@ import { MonoTypeOperatorFunction, Observable, shareReplay, tap } from 'rxjs';
 import { environment } from 'src/environments/environment';
 import {
   DashboardFilters,
+  DashboardForecast,
   DashboardGrowth,
   DashboardInsights,
   DashboardSummary,
@@ -72,6 +73,19 @@ export class DashboardService {
     return this.http
       .get<DashboardTopCities>(`${this.apiUrl}/top-cities`, { params: this.params(filters, limit) })
       .pipe(this.reportForbidden('topCities'));
+  }
+
+  /**
+   * TAS-3223: the platform's occupancy forecast for the next `days` (1..180, default 90).
+   * Always looks forward from today, so the dashboard's period filter does not apply.
+   * No `city` = every city (the card filters a city locally from that one answer).
+   */
+  getForecast(days = 90, city?: string): Observable<DashboardForecast> {
+    let params = new HttpParams().set('days', String(days));
+    if (city) params = params.set('city', city);
+    return this.http
+      .get<DashboardForecast>(`${this.apiUrl}/forecast`, { params })
+      .pipe(this.reportForbidden('forecast'));
   }
 
   getInsights(filters: DashboardFilters): Observable<DashboardInsights> {

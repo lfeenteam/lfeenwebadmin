@@ -1,0 +1,234 @@
+<!-- TAS-3223: the platform's occupancy outlook for the next 90 days (aggregated only). -->
+<section class="d3-surface d3-forecast-card" [attr.aria-busy]="forecast.loading()">
+  <header class="d3-forecast-head">
+    <h3 class="d3-surface-title">
+      <span class="d3-head-icon d3-mh"><app-d3-icon name="calendar"></app-d3-icon></span>
+      <span class="d3-forecast-title">
+        {{ 'd3.forecast.title' | translate: { days: count(days) } }}
+        <span class="d3-surface-sub">{{ 'd3.forecast.subtitle' | translate }}</span>
+      </span>
+    </h3>
+
+    <div class="d3-forecast-tools">
+      @if (forecast.loading() && forecast.data()) {
+        <span class="d3-refreshing" role="status">
+          <span class="d3-refreshing-dot"></span>{{ 'd3.state.updating' | translate }}
+        </span>
+      }
+      @if (cityOptions().length > 1) {
+        <!-- Same searchable dropdown as the city filter of the units page. -->
+        <button type="button" class="d3-fc-dd" data-role="city-filter"
+                [class.is-set]="city() !== ''"
+                [class.is-open]="cityTrigger.menuOpen"
+                [matMenuTriggerFor]="cityMenu" #cityTrigger="matMenuTrigger"
+                (menuOpened)="setCityQuery('')"
+                [attr.aria-label]="('d3.forecast.cityFilter' | translate) + ': ' + cityLabel()">
+          <i-tabler name="map-pin" class="icon-16 d3-fc-dd__lead"></i-tabler>
+          <span class="d3-fc-dd__label">{{ cityLabel() }}</span>
+          <i-tabler name="chevron-down" class="icon-14 d3-fc-dd__chev"></i-tabler>
+        </button>
+        <mat-menu #cityMenu="matMenu" class="d3-fc-menu" [xPosition]="lang() === 'en' ? 'after' : 'before'">
+          @if (citySearchable()) {
+            <div class="d3-fc-menu__search" (click)="$event.stopPropagation()" (keydown)="searchKeydown($event)">
+              <i-tabler name="search" class="icon-16"></i-tabler>
+              <input type="text" data-role="city-search" [value]="cityQuery()"
+                     (input)="setCityQuery($any($event.target).value)"
+                     [placeholder]="'d3.forecast.citySearch' | translate"
+                     [attr.aria-label]="'d3.forecast.citySearch' | translate" />
+            </div>
+          }
+          <div class="d3-fc-menu__list">
+            @if (!cityQuery().trim()) {
+              <button mat-menu-item type="button" class="d3-fc-menu__item" data-role="city-option"
+                      [class.is-on]="city() === ''" (click)="setCity('')">
+                <span class="d3-fc-menu__row">
+                  <span class="d3-fc-menu__text">{{ 'd3.forecast.allCities' | translate }}</span>
+                  @if (city() === '') { <i-tabler name="check" class="icon-16"></i-tabler> }
+                </span>
+              </button>
+            }
+            @for (c of filteredCities(); track c.key) {
+              <button mat-menu-item type="button" class="d3-fc-menu__item" data-role="city-option"
+                      [class.is-on]="city() === c.key" (click)="setCity(c.key)">
+                <span class="d3-fc-menu__row">
+                  <span class="d3-fc-menu__text">{{ c.label }}</span>
+                  @if (city() === c.key) { <i-tabler name="check" class="icon-16"></i-tabler> }
+                </span>
+              </button>
+            } @empty {
+              <p class="d3-fc-menu__empty">{{ 'd3.forecast.noCityMatch' | translate }}</p>
+            }
+          </div>
+        </mat-menu>
+      }
+    </div>
+  </header>
+
+  @if (forecast.error() && !forecast.data()) {
+    <div class="d3-panel-error" role="alert">
+      <span>{{ 'd3.state.loadError' | translate }}</span>
+      <button type="button" class="d3-retry-btn" data-role="retry" (click)="forecast.reload()">{{ 'd3.state.retry' | translate }}</button>
+    </div>
+  } @else if (forecast.initialLoading()) {
+    <div class="d3-forecast-tiles" aria-hidden="true">
+      @for (i of [0, 1, 2]; track i) { <div class="d3-skeleton d3-forecast-tile-skeleton"></div> }
+    </div>
+    <div class="d3-skeleton d3-chart-skeleton"></div>
+  } @else if (noData()) {
+    <div class="d3-forecast-empty" role="status" data-role="no-data">
+      <span class="d3-head-icon"><app-d3-icon name="calendar"></app-d3-icon></span>
+      <strong>{{ 'd3.forecast.noDataTitle' | translate }}</strong>
+      <span>{{ 'd3.forecast.noDataDesc' | translate }}</span>
+    </div>
+  } @else {
+    @if (view(); as v) {
+    <div class="d3-forecast-body" [class.is-refreshing]="forecast.loading()">
+      <!-- Whole-horizon figures for the selected city (or every city) -->
+      @if (v.totals; as t) {
+        <dl class="d3-forecast-tiles">
+          <div class="d3-forecast-tile">
+            <dt><i class="d3-dot" style="--c: var(--d3-gray-900)"></i>{{ 'd3.forecast.confirmed' | translate }}</dt>
+            <dd dir="ltr">{{ pct(t.confirmed) }}</dd>
+            <span class="d3-forecast-tile-hint" data-role="confirmed-nights">
+              {{ 'd3.forecast.confirmedNights' | translate: { nights: count(t.confirmedNights), total: count(t.availableNights) } }}
+            </span>
+          </div>
+          <div class="d3-forecast-tile is-range">
+            <dt><i class="d3-dot" style="--c: var(--d3-gray-500)"></i>{{ 'd3.forecast.expected' | translate }}</dt>
+            @if (v.hasEnoughData) {
+              <dd dir="ltr" data-role="range">{{ pct(t.low) }} – {{ pct(t.high) }}</dd>
+              <span class="d3-forecast-tile-hint">{{ 'd3.forecast.expectedMid' | translate: { value: pct(t.mid) } }}</span>
+            } @else {
+              <dd>{{ '—' }}</dd>
+              <span class="d3-forecast-tile-hint">{{ 'd3.forecast.notEnoughShort' | translate }}</span>
+            }
+          </div>
+          <div class="d3-forecast-tile is-history">
+            <dt><i class="d3-dot is-ring" style="--c: var(--d3-gray-900)"></i>{{ 'd3.forecast.historical' | translate }}</dt>
+            <dd dir="ltr">{{ pct(t.historical) }}</dd>
+            <span class="d3-forecast-tile-hint">{{ 'd3.forecast.historicalHint' | translate }}</span>
+          </div>
+        </dl>
+      }
+
+      @if (!v.hasEnoughData) {
+        <p class="d3-forecast-note is-warn" role="status" data-role="not-enough">
+          <app-d3-icon name="info"></app-d3-icon>
+          {{ 'd3.forecast.notEnoughData' | translate }}
+        </p>
+      } @else if (v.thinCities > 0) {
+        <p class="d3-forecast-note">
+          <app-d3-icon name="info"></app-d3-icon>
+          {{ 'd3.forecast.thinCities' | translate: { count: count(v.thinCities) } }}
+        </p>
+      }
+
+      <div class="d3-forecast-grid">
+        <div class="d3-forecast-chart">
+          <ul class="d3-forecast-legend" aria-hidden="true">
+            @for (l of legend(); track l.key) {
+              <li><i class="d3-dot" [class.is-ring]="l.ring" [style.--c]="l.color"></i>{{ l.label }}</li>
+            }
+          </ul>
+          @defer (on viewport) {
+            <apx-chart
+              [series]="chartOptions().series"
+              [chart]="chartOptions().chart"
+              [xaxis]="chartOptions().xaxis"
+              [yaxis]="chartOptions().yaxis"
+              [stroke]="chartOptions().stroke"
+              [fill]="chartOptions().fill"
+              [grid]="chartOptions().grid"
+              [dataLabels]="chartOptions().dataLabels"
+              [tooltip]="chartOptions().tooltip"
+              [plotOptions]="chartOptions().plotOptions"
+              [annotations]="chartOptions().annotations"
+              [legend]="chartOptions().legend"
+              [colors]="chartOptions().colors">
+            </apx-chart>
+          } @placeholder {
+            <div class="d3-forecast-chart-placeholder" aria-hidden="true"></div>
+          }
+
+          <!-- Text alternative for the chart -->
+          <table class="d3-sr-only">
+            <caption>{{ 'd3.forecast.title' | translate: { days: count(days) } }}</caption>
+            <thead>
+              <tr>
+                <th scope="col">{{ 'd3.forecast.week' | translate }}</th>
+                <th scope="col">{{ 'd3.forecast.confirmed' | translate }}</th>
+                <th scope="col">{{ 'd3.forecast.expected' | translate }}</th>
+                <th scope="col">{{ 'd3.forecast.historical' | translate }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (w of v.weeks; track w.periodStart) {
+                <tr>
+                  <th scope="row">{{ period(w.periodStart, w.periodEnd) }}</th>
+                  <td>{{ pct(w.confirmed) }}</td>
+                  <td>{{ v.hasEnoughData ? pct(w.low) + ' – ' + pct(w.high) : '—' }}</td>
+                  <td>{{ pct(w.historical) }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Opportunities: weeks clearly below their own season's average -->
+        <aside class="d3-forecast-opps" [attr.aria-labelledby]="'d3-forecast-opps-title'">
+          <h4 id="d3-forecast-opps-title" class="d3-forecast-opps-title">
+            <app-d3-icon name="opportunity"></app-d3-icon>
+            {{ 'd3.forecast.opportunities' | translate }}
+            @if (opportunities().length) { <span class="d3-forecast-count" dir="ltr">{{ count(opportunities().length) }}</span> }
+          </h4>
+          <p class="d3-forecast-opps-hint">{{ 'd3.forecast.opportunitiesHint' | translate }}</p>
+
+          @if (opportunities().length === 0) {
+            <p class="d3-empty" data-role="no-opportunities">{{ 'd3.forecast.noOpportunities' | translate }}</p>
+          } @else {
+            <ul class="d3-forecast-opp-list">
+              @for (o of visibleOpportunities(); track trackOpportunity(o)) {
+                <li class="d3-forecast-opp" data-role="opportunity">
+                  <div class="d3-forecast-opp-main">
+                    <strong>{{ opportunityCity(o) }}</strong>
+                    <span class="d3-forecast-opp-period">{{ period(o.periodStart, o.periodEnd) }}</span>
+                  </div>
+                  <div class="d3-forecast-opp-figures">
+                    <span class="d3-forecast-gap" dir="auto">{{ 'd3.forecast.gap' | translate: { value: points(o.gapPercent) } }}</span>
+                    <span class="d3-forecast-opp-vs">
+                      {{ 'd3.forecast.vsAverage' | translate: { forecast: pct(o.forecastMidPercent), average: pct(o.historicalAverageOccupancyPercent) } }}
+                    </span>
+                  </div>
+                  @if (canCreateOffer()) {
+                    <a class="d3-forecast-offer-btn" data-role="create-offer"
+                       [routerLink]="offerLink()" [queryParams]="offerParams(o)">
+                      {{ 'd3.forecast.createOffer' | translate }}
+                    </a>
+                  }
+                </li>
+              }
+            </ul>
+            @if (hiddenOpportunities() > 0) {
+              <button type="button" class="d3-forecast-more" (click)="toggleOpportunities()" [attr.aria-expanded]="showAllOpportunities()">
+                {{ showAllOpportunities()
+                    ? ('d3.forecast.showLess' | translate)
+                    : ('d3.forecast.showAll' | translate: { count: count(opportunities().length) }) }}
+              </button>
+            }
+          }
+        </aside>
+      </div>
+
+      <footer class="d3-forecast-foot">
+        @if (selectedCityData(); as c) {
+          <span>{{ 'd3.forecast.pooledCity' | translate: { accounts: count(c.accountCount), units: count(c.availableUnits) } }}</span>
+        } @else {
+          <span>{{ 'd3.forecast.pooledAll' | translate: { cities: count(v.cityCount), units: count(v.availableUnits) } }}</span>
+        }
+        <span>{{ 'd3.forecast.difference' | translate }}</span>
+        @if (asOf()) { <span>{{ 'd3.forecast.asOf' | translate: { at: asOf() } }}</span> }
+      </footer>
+    </div>
+    }
+  }
+</section>

@@ -12,6 +12,7 @@ export const PAGE_FLAGS: Record<string, boolean> = {
   settings: true,                   // wired to /api/settings (general, notifications, review-reward)
   settlements: true,                // wired to /api/settlements (list, detail, execute, fail, receipt, recalculation)
   'settlement-debts': true,         // "Merchant debts" tab in Settlements, wired to /api/settlements/debts (BUG-1482)
+  'payment-chargebacks': true,      // "Bank chargebacks" tab in Settlements, wired to /api/payment-chargebacks (BUG-1485 / TAS-3195)
   'subscriptions-management': true, // hardcoded accounts/stats + setTimeout fake loader
   wallet: true,                     // wired to /api/wallet/{merchantAccountId} (balance, ledger, adjust)
   'wallet-approvals': true,         // wired to /api/wallet/adjustments (pending, approve, reject) — maker-checker queue

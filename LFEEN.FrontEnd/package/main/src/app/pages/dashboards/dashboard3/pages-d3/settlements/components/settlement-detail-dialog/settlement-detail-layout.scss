@@ -3,6 +3,10 @@
 // d3 tokens only (dark mode).
 
 $ease: cubic-bezier(0.22, 1, 0.36, 1);
+// The wide dialog's padding (settlement-detail-dialog.component.scss, `.is-wide`). Header, body and
+// actions bleed to the edges by exactly this much — any more overflows the dialog and adds a
+// horizontal scrollbar, which in turn pushes the 92vh dialog into a second vertical scroll.
+$pad: 20px;
 
 @keyframes sd-rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
 
@@ -22,7 +26,7 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
 
   > .detail-header {
     flex: none;
-    margin: -24px -24px 0;
+    margin: (-$pad) (-$pad) 0;
     padding: 18px 24px;
     border-bottom: 1px solid var(--d3-ink-200);
     background: var(--d3-ink-0);
@@ -34,7 +38,7 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
   }
 
   .detail-actions {
-    margin: 0 -24px -24px;
+    margin: 0 (-$pad) (-$pad);
     padding: 14px 24px;
     border-top: 1px solid var(--d3-ink-200);
     background: var(--d3-ink-0);
@@ -58,7 +62,7 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
   display: flex;
   flex-direction: column;
   gap: 14px;
-  margin: 0 -24px;
+  margin: 0 (-$pad);
   padding: 16px 24px;
   overflow-y: auto;
   overscroll-behavior: contain;
@@ -261,7 +265,22 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
   text-decoration: underline;
   text-underline-offset: 3px;
   text-decoration-color: var(--d3-ink-300);
+
+  // Same look on a <button> (opens another payout inside the app rather than navigating).
+  &--btn {
+    padding: 0;
+    border: 0;
+    background: none;
+    font: inherit;
+    cursor: pointer;
+
+    &:hover { text-decoration-color: currentColor; }
+    &:focus-visible { outline: 2px solid var(--d3-ink-900); outline-offset: 2px; border-radius: 4px; }
+  }
 }
+
+// BUG-1489: remainder of a partial transfer
+.sd-rem__hint { margin: -4px 0 12px; color: var(--d3-ink-500); font-size: 12px; font-weight: 600; line-height: 1.6; }
 
 .sd-reason {
   display: flex;
@@ -329,6 +348,41 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
   font-weight: 800;
 }
 
+// Chargebacks (BUG-1485)
+.sd-cb {
+  &__hint { margin: 0 0 8px; color: var(--d3-ink-500); font-size: 12px; font-weight: 600; }
+  &__hint:not(:first-of-type) { margin-top: 12px; }
+
+  &__line {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto auto;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 12px;
+    border: 1px solid var(--d3-ink-200);
+    border-radius: 12px;
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+
+    &.is-deduction { border-color: var(--d3-red-200); background: var(--d3-red-50); .sd-cb__amt { color: var(--d3-red-600); } }
+    &.is-return { border-color: var(--d3-green-200); background: var(--d3-green-50); .sd-cb__amt { color: var(--d3-green-700); } }
+    &.is-info { border-style: dashed; .sd-cb__amt { color: var(--d3-ink-500); } }
+  }
+
+  &__main {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+
+    b { color: var(--d3-ink-900); font-size: 12px; font-weight: 900; }
+    small { color: var(--d3-ink-600); font-size: 11px; font-weight: 600; overflow-wrap: anywhere; }
+  }
+
+  &__status { color: var(--d3-ink-600); font-size: 11px; font-weight: 800; white-space: nowrap; }
+  &__amt { display: inline-flex; align-items: center; font-weight: 900; white-space: nowrap; }
+}
+
 // Bank
 .sd-iban {
   margin-top: 12px;
@@ -387,6 +441,8 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
   .sd-kv--2 { grid-template-columns: minmax(0, 1fr); }
   .sd-entry { grid-template-columns: minmax(0, 1fr) auto; }
   .sd-entry > .is-num:not(.sd-entry__net) { display: none; }
+  .sd-cb__line { grid-template-columns: minmax(0, 1fr) auto; }
+  .sd-cb__status { grid-column: 1; }
   .sd-big { font-size: 28px; }
 }
 

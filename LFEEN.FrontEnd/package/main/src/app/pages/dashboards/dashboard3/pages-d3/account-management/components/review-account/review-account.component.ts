@@ -26,6 +26,7 @@ import { SanctionDialogsService } from 'src/app/components/dashboard3/sanctions/
 import { sanctionAbilities } from 'src/app/components/dashboard3/sanctions/sanction-ui.util';
 import { SanctionState, SanctionTarget } from '../../../../interfaces/sanction.model';
 import { CopyService } from '../../../../services/copy.service';
+import { RequestBankUpdateDialogComponent, RequestBankUpdateDialogData } from '../request-bank-update-dialog/request-bank-update-dialog.component';
 
 @Component({
   selector: 'app-review-account',
@@ -76,6 +77,28 @@ export class ReviewAccountComponent implements OnInit, OnDestroy {
   set primaryBasicName(value: string) {
     if (this.currentLang === 'ar') this.basicNameAr = value;
     else this.basicNameEn = value;
+  }
+
+  // ── BUG-1486: ask the owner to update the payout bank account ──────────
+
+  /** Approved merchants only, and Accounts.Review (the same permission as approving a bank change). */
+  get canRequestBankUpdate(): boolean {
+    return !!this.accountId
+      && this.account?.onboardingStatus === 'Approved'
+      && this.login.permissions().some(p => p.toLowerCase() === 'accounts.review');
+  }
+
+  openRequestBankUpdate(): void {
+    if (!this.accountId || !this.canRequestBankUpdate) return;
+    this.dialog.open(RequestBankUpdateDialogComponent, {
+      width: '480px',
+      maxWidth: '92vw',
+      panelClass: 'review-confirm-panel',
+      data: {
+        accountId: this.accountId,
+        accountName: this.primaryBasicName?.trim() || this.account?.bank?.beneficiaryName?.trim() || ''
+      } as RequestBankUpdateDialogData
+    });
   }
 
   // ── TAS-2552: platform actions on an approved merchant ─────────────────

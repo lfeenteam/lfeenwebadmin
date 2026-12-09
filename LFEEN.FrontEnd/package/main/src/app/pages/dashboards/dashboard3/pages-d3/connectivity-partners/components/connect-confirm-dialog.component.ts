@@ -1,9 +1,17 @@
 import { Component, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { TablerIconsModule } from 'angular-tabler-icons';
 import { TranslateModule } from '@ngx-translate/core';
+import { filter } from 'rxjs';
+
+/** Spread into every dialog.open() of this dialog, so the screen reader names it by its title and reads the warning. */
+export const CONNECT_CONFIRM_A11Y = {
+  ariaLabelledBy: 'connect-confirm-title',
+  ariaDescribedBy: 'connect-confirm-desc',
+} as const;
 
 export interface ConnectConfirmData {
   title: string;
@@ -12,7 +20,9 @@ export interface ConnectConfirmData {
   confirmLabel: string;
   tone?: 'default' | 'danger';
   icon?: string;
-  /** Monospace block under the lines (e.g. the server's list of missing steps). */
+  /** A bulleted list under the lines (e.g. the missing certification steps, by name). */
+  items?: string[];
+  /** Monospace block under the lines (e.g. a key's client id). */
   detail?: string | null;
   /** A required text (reason / resolution). */
   text?: { label: string; max: number; required: boolean; placeholder?: string };
@@ -41,12 +51,20 @@ export interface ConnectConfirmResult {
         <span class="da-dialog__icon" [class.danger]="data.tone === 'danger'">
           <i-tabler [name]="data.icon || (data.tone === 'danger' ? 'alert-triangle' : 'help-circle')" class="icon-20"></i-tabler>
         </span>
-        <h2>{{ data.title }}</h2>
+        <h2 [id]="titleId">{{ data.title }}</h2>
       </div>
 
       <div class="da-dialog__body">
-        @for (line of data.lines; track $index) {
-          <p>{{ line }}</p>
+        <div class="cc-desc" [id]="descId">
+          @for (line of data.lines; track $index) {
+            <p>{{ line }}</p>
+          }
+        </div>
+
+        @if (data.items?.length) {
+          <ul class="cc-items">
+            @for (item of data.items; track $index) { <li>{{ item }}</li> }
+          </ul>
         }
 
         @if (data.detail) {
@@ -95,6 +113,13 @@ export interface ConnectConfirmResult {
   `,
   styles: [`
     @use '../connect';
+    /* Only groups the lines under one id for aria-describedby — keeps the body's flex gaps as before. */
+    .cc-desc { display: contents; }
+    .cc-items {
+      margin: 0; padding: 12px 14px; padding-inline-start: 32px; border-radius: 12px; background: var(--d3-slate-50);
+      border: 1px solid var(--d3-slate-200); font-size: 13px; font-weight: 600; line-height: 1.9; color: var(--d3-ink-900);
+      max-height: 220px; overflow: auto;
+    }
     .cc-detail {
       margin: 0; padding: 12px 14px; border-radius: 12px; background: var(--d3-slate-50);
       border: 1px solid var(--d3-slate-200); font-size: 12px; line-height: 1.7; white-space: pre-wrap;
@@ -105,6 +130,16 @@ export interface ConnectConfirmResult {
 export class ConnectConfirmDialogComponent {
   readonly data = inject<ConnectConfirmData>(MAT_DIALOG_DATA);
   private readonly ref = inject(MatDialogRef<ConnectConfirmDialogComponent, ConnectConfirmResult>);
+
+  readonly titleId = CONNECT_CONFIRM_A11Y.ariaLabelledBy;
+  readonly descId = CONNECT_CONFIRM_A11Y.ariaDescribedBy;
+
+  constructor() {
+    // Opened with disableClose (a backdrop click must not dismiss it) — Esc still cancels, like the cancel button.
+    this.ref.keydownEvents()
+      .pipe(filter(e => e.key === 'Escape'), takeUntilDestroyed())
+      .subscribe(() => this.cancel());
+  }
 
   text = '';
   typed = '';

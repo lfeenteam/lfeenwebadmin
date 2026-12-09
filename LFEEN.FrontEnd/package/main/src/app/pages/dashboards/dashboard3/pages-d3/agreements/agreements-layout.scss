@@ -185,7 +185,8 @@ $graphite: linear-gradient(135deg, #5a5853 0%, #34332f 45%, #1a1a19 100%);
 
   @media (max-width: 700px) {
     grid-template-columns: 40px minmax(0, 1fr) auto;
-    &__cta { display: none; }
+    // 3 columns here: drop the edit button and its empty stand-in, or ⋮ wraps to a new line (BUG-3594)
+    &__cta, &__spacer { display: none; }
   }
 }
 

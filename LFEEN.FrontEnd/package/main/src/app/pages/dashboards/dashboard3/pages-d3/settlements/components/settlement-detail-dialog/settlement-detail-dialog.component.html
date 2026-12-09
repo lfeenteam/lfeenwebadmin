@@ -64,8 +64,32 @@
 
     <div class="sd">
 
-    <!-- Leftover of a partial transfer: it carries no bookings of its own -->
-    @if (data.isRemainder) {
+    <!-- BUG-1489: leftover of a partial transfer — where it came from, what was sent, what is still owed -->
+    @if (data.isRemainder && data.remainder; as rem) {
+      <section class="sd-box sd-rem">
+        <h3><i-tabler name="arrows-split" class="icon-16"></i-tabler>{{ 'd3.settlements.detail.remainder.title' | translate }}</h3>
+        <p class="sd-rem__hint">{{ 'd3.settlements.detail.remainder.hint' | translate }}</p>
+        <!-- The amounts (original − sent = remainder) are in the hero right below; not repeated here -->
+        <dl class="sd-kv">
+          <div><dt>{{ 'd3.settlements.detail.remainder.originalPayout' | translate }}</dt>
+            <dd>
+              @if (rem.originalPayoutId && data.originatingReference) {
+                <button type="button" class="sd-link sd-link--btn" (click)="openOriginal()"
+                        [title]="'d3.settlements.detail.remainder.openOriginal' | translate">
+                  <bdi class="sd-mono">{{ data.originatingReference }}</bdi><i-tabler name="external-link" class="icon-14"></i-tabler>
+                </button>
+              } @else {
+                <bdi class="sd-mono">{{ data.originatingReference || emptyValue }}</bdi>
+              }
+            </dd></div>
+        </dl>
+        <div class="sd-reason">
+          <b>{{ 'd3.settlements.detail.remainder.partialReason' | translate }}</b>
+          <span>{{ rem.partialReason }}</span>
+        </div>
+      </section>
+    } @else if (data.isRemainder) {
+      <!-- Older API without the remainder figures: the one-line notice only -->
       <div class="sd-note">
         <i-tabler name="info-circle" class="icon-16"></i-tabler>
         <span>
@@ -90,7 +114,8 @@
         <div class="sd-meta">
           <span class="sd-pill" [ngClass]="data.statusClass">{{ data.statusKey ? (data.statusKey | translate) : data.statusLabel }}</span>
           <span><i-tabler name="hash" class="icon-14"></i-tabler><bdi class="sd-mono">{{ data.payoutReference }}</bdi></span>
-          <span><i-tabler name="calendar" class="icon-14"></i-tabler>{{ data.periodLabel }}</span>
+          <!-- A remainder carries the original payout's period -->
+          <span><i-tabler name="calendar" class="icon-14"></i-tabler>@if (data.isRemainder) {<span class="sd-muted">{{ 'd3.settlements.detail.remainder.originalPeriod' | translate }}:</span>}{{ data.periodLabel }}</span>
           <span><i-tabler name="clock" class="icon-14"></i-tabler>{{ data.requestDateLabel }}</span>
         </div>
         <div class="sd-host">
@@ -99,6 +124,23 @@
           <span><i-tabler name="phone" class="icon-14"></i-tabler><bdi dir="ltr">{{ data.phone }}</bdi></span>
         </div>
       </div>
+      <!-- A remainder adds up from the original payout (original − sent = remainder), not from its bookings -->
+      @if (data.isRemainder && data.remainder; as rem) {
+      <div class="sd-flow">
+        <div>
+          <small>{{ 'd3.settlements.detail.remainder.originalNet' | translate }}</small>
+          <b>{{ rem.originalNetFormatted }}<img [src]="data.currencyIconSrc" alt="" class="sd-sar sd-sar--sm" [class.is-text-currency]="data.isTextCurrency"></b>
+        </div>
+        <div>
+          <small>{{ 'd3.settlements.detail.remainder.previouslyTransferred' | translate }}</small>
+          <b>{{ rem.previouslyTransferredFormatted }}<img [src]="data.currencyIconSrc" alt="" class="sd-sar sd-sar--sm" [class.is-text-currency]="data.isTextCurrency"></b>
+        </div>
+        <div class="is-net">
+          <small>{{ 'd3.settlements.detail.remainingAmount' | translate }}</small>
+          <b>{{ rem.remainderFormatted }}<img [src]="data.currencyIconSrc" alt="" class="sd-sar sd-sar--sm" [class.is-text-currency]="data.isTextCurrency"></b>
+        </div>
+      </div>
+      } @else {
       <div class="sd-flow">
         <div>
           <small>{{ 'd3.settlements.detail.grossAmount' | translate }}</small>
@@ -113,6 +155,7 @@
           <b>{{ data.amountFormatted }}<img [src]="data.currencyIconSrc" alt="" class="sd-sar sd-sar--sm" [class.is-text-currency]="data.isTextCurrency"></b>
         </div>
       </div>
+      }
     </section>
 
     <!-- What was actually transferred — Completed / PartiallyCompleted -->
@@ -156,13 +199,16 @@
     }
 
     <div class="sd-grid">
-      <!-- Bookings covered by this payout -->
+      <!-- Bookings covered by this payout — on a remainder, the ORIGINAL payout's (never its own amount) -->
       @if (data.entries.length) {
         <section class="sd-box">
           <h3>
-            <i-tabler name="file-check" class="icon-16"></i-tabler>{{ 'd3.settlements.detail.entriesSection' | translate }}
+            <i-tabler name="file-check" class="icon-16"></i-tabler>{{ (data.isRemainder ? 'd3.settlements.detail.remainder.entriesSection' : 'd3.settlements.detail.entriesSection') | translate }}
             <span class="sd-count">{{ data.entries.length }}</span>
           </h3>
+          @if (data.isRemainder) {
+            <p class="sd-rem__hint">{{ 'd3.settlements.detail.remainder.entriesHint' | translate }}</p>
+          }
           <div class="sd-entries">
             <div class="sd-entry sd-entry--head">
               <span>{{ 'd3.settlements.detail.bookingNumber' | translate }}</span>
@@ -213,6 +259,66 @@
         </div>
       </section>
     </div>
+
+    <!-- BUG-1485: bank chargebacks settled in this payout -->
+    @if (chargebackLines.length || chargebackInfo.length) {
+      <section class="sd-box sd-cb">
+        <h3>
+          <i-tabler name="credit-card-refund" class="icon-16"></i-tabler>{{ 'd3.settlements.detail.chargebacks.title' | translate }}
+          <span class="sd-count">{{ chargebackLines.length + chargebackInfo.length }}</span>
+        </h3>
+        @if (chargebackLines.length) {
+          <p class="sd-cb__hint">{{ 'd3.settlements.detail.chargebacks.inTotalsHint' | translate }}</p>
+          <div class="sd-entries">
+            @for (cb of chargebackLines; track $index) {
+              <div class="sd-cb__line" [class.is-deduction]="cb.kind === 'deduction'" [class.is-return]="cb.kind === 'return'">
+                <span class="sd-cb__main">
+                  <b>{{ ('d3.settlements.detail.chargebacks.kind.' + cb.kind) | translate }}</b>
+                  <small>
+                    {{ 'd3.settlements.detail.bookingNumber' | translate }}: <bdi class="sd-mono">{{ cb.bookingNumber }}</bdi>
+                    · {{ 'd3.chargebacks.fields.reference' | translate }}: <bdi class="sd-mono" dir="ltr">{{ cb.reference }}</bdi>
+                  </small>
+                </span>
+                <span class="sd-cb__status">{{ cb.statusKey ? (cb.statusKey | translate) : cb.status }}</span>
+                <span class="sd-cb__amt"><bdi dir="ltr">{{ cb.amount }}</bdi><img [src]="data.currencyIconSrc" alt="" class="sd-sar sd-sar--sm" [class.is-text-currency]="data.isTextCurrency"></span>
+                @if (cb.chargebackId) {
+                  <button type="button" class="sd-ico" (click)="openChargeback(cb.chargebackId)"
+                          [attr.aria-label]="'d3.settlements.detail.chargebacks.open' | translate"
+                          [title]="'d3.settlements.detail.chargebacks.open' | translate">
+                    <i-tabler name="external-link" class="icon-14"></i-tabler>
+                  </button>
+                }
+              </div>
+            }
+          </div>
+        }
+        @if (chargebackInfo.length) {
+          <p class="sd-cb__hint">{{ 'd3.settlements.detail.chargebacks.paymentLineHint' | translate }}</p>
+          <div class="sd-entries">
+            @for (cb of chargebackInfo; track $index) {
+              <div class="sd-cb__line is-info">
+                <span class="sd-cb__main">
+                  <b>{{ 'd3.settlements.detail.chargebacks.kind.paymentLine' | translate }}</b>
+                  <small>
+                    {{ 'd3.settlements.detail.bookingNumber' | translate }}: <bdi class="sd-mono">{{ cb.bookingNumber }}</bdi>
+                    · {{ 'd3.chargebacks.fields.reference' | translate }}: <bdi class="sd-mono" dir="ltr">{{ cb.reference }}</bdi>
+                  </small>
+                </span>
+                <span class="sd-cb__status">{{ cb.statusKey ? (cb.statusKey | translate) : cb.status }}</span>
+                <span class="sd-cb__amt"><bdi dir="ltr">{{ cb.amount }}</bdi><img [src]="data.currencyIconSrc" alt="" class="sd-sar sd-sar--sm" [class.is-text-currency]="data.isTextCurrency"></span>
+                @if (cb.chargebackId) {
+                  <button type="button" class="sd-ico" (click)="openChargeback(cb.chargebackId)"
+                          [attr.aria-label]="'d3.settlements.detail.chargebacks.open' | translate"
+                          [title]="'d3.settlements.detail.chargebacks.open' | translate">
+                    <i-tabler name="external-link" class="icon-14"></i-tabler>
+                  </button>
+                }
+              </div>
+            }
+          </div>
+        }
+      </section>
+    }
 
     </div>
 

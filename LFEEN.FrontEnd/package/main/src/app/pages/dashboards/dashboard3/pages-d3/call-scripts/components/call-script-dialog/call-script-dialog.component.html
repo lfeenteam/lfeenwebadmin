@@ -3,7 +3,7 @@
   <div class="cxd-head">
     <span class="cxd-badge"><i-tabler name="phone-call" class="icon-18"></i-tabler></span>
     <div class="cxd-head__text">
-      <h2 class="dialog-title">{{ (isEditMode ? 'd3.callScripts.dialog.editTitle' : 'd3.callScripts.dialog.addTitle') | translate }}</h2>
+      <h2 id="call-script-dialog-title" class="dialog-title">{{ (isEditMode ? 'd3.callScripts.dialog.editTitle' : 'd3.callScripts.dialog.addTitle') | translate }}</h2>
       <p>
         @if (data.script; as script) {
           {{ scenarioName(script.scenarioType, script.scenarioLabel) }} · {{ 'd3.callScripts.layout.version' | translate: { id: script.id } }}

@@ -61,15 +61,17 @@
       @for (row of figures; track row.labelKey) {
         <div class="figures-row" [class.is-changed]="changed(row.oldValue, row.newValue)">
           <span class="figure-label">{{ row.labelKey | translate }}</span>
-          <span class="figure-old">{{ fmt(row.oldValue) }}</span>
+          <!-- Only the number is LTR; the cell follows the page so it lines up under its header
+               and the riyal sign sits after the number (left in Arabic) -->
+          <span class="figure-old"><bdi dir="ltr">{{ fmt(row.oldValue) }}</bdi></span>
           <span class="figure-new">
-            {{ fmt(row.newValue) }}
+            <bdi dir="ltr">{{ fmt(row.newValue) }}</bdi>
             <span class="riyal-icon"
                   [class.is-text-currency]="data.isTextCurrency"
                   [style.-webkit-mask-image]="'url(' + data.currencyIconSrc + ')'"
                   [style.mask-image]="'url(' + data.currencyIconSrc + ')'"></span>
           </span>
-          <span class="figure-diff" [class.is-up]="row.diff > 0" [class.is-down]="row.diff < 0">{{ fmtDiff(row.diff) }}</span>
+          <span class="figure-diff" [class.is-up]="row.diff > 0" [class.is-down]="row.diff < 0"><bdi dir="ltr">{{ fmtDiff(row.diff) }}</bdi></span>
         </div>
       }
     </div>

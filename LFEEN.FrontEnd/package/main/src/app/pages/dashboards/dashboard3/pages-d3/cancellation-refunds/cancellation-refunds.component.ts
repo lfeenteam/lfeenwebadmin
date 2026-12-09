@@ -1,4 +1,4 @@
-import { Component, DestroyRef, OnInit, computed, inject } from '@angular/core';
+import { ChangeDetectorRef, Component, DestroyRef, OnInit, computed, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
@@ -12,6 +12,7 @@ import { DashboardLoadingComponent } from 'src/app/components/dashboard3/dashboa
 import { formatApiDateLocal, parseApiUtc } from 'src/app/utils/date-format.util';
 import { getVisiblePages, formatLocalizedNumber } from 'src/app/utils/pagination.util';
 import { appLocale } from 'src/app/utils/locale-format.util';
+import { captureDialogTrigger, refocusDialogTrigger } from 'src/app/utils/dialog-trigger-focus.util';
 import { MatDialog } from '@angular/material/dialog';
 import { ActivatedRoute, Router } from '@angular/router';
 import { LoginService } from '../../services/login/login.service';
@@ -64,6 +65,7 @@ export class CancellationRefundsComponent implements OnInit {
   private dialog = inject(MatDialog);
   private route = inject(ActivatedRoute);
   private router = inject(Router);
+  private cdr = inject(ChangeDetectorRef);
 
   readonly canManage = computed(() =>
     hasCancellationRefundPermission(this.login, CANCELLATION_REFUND_PERMISSIONS.manage));
@@ -180,11 +182,15 @@ export class CancellationRefundsComponent implements OnInit {
   /** Re-sends the refund to the gateway, so it asks first. The row stays locked until the dialog closes. */
   retry(row: CancellationRefund): void {
     if (this.busyIds.has(row.id) || this.queuedIds.has(row.id)) return;
+    const trigger = captureDialogTrigger();
     this.busyIds.add(row.id);
     this.dialog
       .open<RefundRetryDialogComponent, RefundRetryDialogData, true | undefined>(RefundRetryDialogComponent, {
         width: '480px',
         maxWidth: '95vw',
+        ariaLabelledBy: 'refund-retry-title',
+        // The row's buttons stay disabled until afterClosed, so focus is put back there by hand.
+        restoreFocus: false,
         data: {
           bookingNumber: row.bookingNumber,
           guestName: row.guestName,
@@ -194,8 +200,12 @@ export class CancellationRefundsComponent implements OnInit {
       .afterClosed()
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(confirmed => {
-        if (confirmed) this.sendRetry(row);
-        else this.busyIds.delete(row.id);
+        if (confirmed) {
+          this.sendRetry(row);
+          return;
+        }
+        this.busyIds.delete(row.id);
+        refocusDialogTrigger(trigger, this.cdr);
       });
   }
 
@@ -219,6 +229,7 @@ export class CancellationRefundsComponent implements OnInit {
 
   resolve(row: CancellationRefund): void {
     if (this.busyIds.has(row.id) || this.queuedIds.has(row.id)) return;
+    const trigger = captureDialogTrigger();
     this.busyIds.add(row.id);
     this.dialog
       .open<CancellationResolveDialogComponent, CancellationResolveDialogData, CancellationResolveResult | undefined>(
@@ -226,15 +237,19 @@ export class CancellationRefundsComponent implements OnInit {
           width: '480px',
           maxWidth: '95vw',
           ariaLabelledBy: 'cancellation-resolve-title',
-          // The dialog owns the request; a stray backdrop click mustn't hide one in flight.
+          // The dialog owns the request and handles Esc/backdrop itself (never mid-request, asks if edited).
           disableClose: true,
+          restoreFocus: false,
           data: { row, currencyLabel: this.currencyLabel(row) },
         })
       .afterClosed()
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(result => {
         this.busyIds.delete(row.id);
-        if (!result) return;
+        if (!result) {
+          refocusDialogTrigger(trigger, this.cdr);
+          return;
+        }
         if (result.kind === 'stale') {
           this.toastr.error(result.message);
         } else {

@@ -129,7 +129,8 @@
                 {{ 'd3.agreements.actions.edit' | translate }}
               </button>
             } @else {
-              <span></span>
+              <!-- Keeps ⋮ in the last column on wide rows; hidden ≤700px so ⋮ doesn't wrap to its own line (BUG-3594) -->
+              <span class="agx-v__spacer" aria-hidden="true"></span>
             }
 
             <span class="agx-v__menu" (click)="$event.stopPropagation()" (keydown.enter)="$event.stopPropagation()">

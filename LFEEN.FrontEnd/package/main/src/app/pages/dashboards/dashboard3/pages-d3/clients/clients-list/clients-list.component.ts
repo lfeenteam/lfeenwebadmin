@@ -94,7 +94,9 @@ export class ClientsListComponent implements OnInit {
     const sanction = SANCTION_VALUES.includes(s) ? s : '';
     const p = (q.get('profile') ?? '') as ClientProfileFilter;
     const profile = PROFILE_VALUES.includes(p) ? p : '';
-    const page = Math.max(1, Number(q.get('page')) || 1);
+    // A fraction, negative or non-number page would reach the API as an invalid pageNumber.
+    const n = Number(q.get('page'));
+    const page = Number.isInteger(n) && n >= 1 ? n : 1;
 
     const key = this.keyOf('clients', search.trim(), sanction, profile, page);
     if (key === this.urlKey) return;

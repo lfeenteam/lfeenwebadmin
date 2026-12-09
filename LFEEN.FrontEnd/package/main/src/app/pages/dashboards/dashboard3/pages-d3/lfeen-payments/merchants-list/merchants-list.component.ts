@@ -118,7 +118,9 @@ export class LpMerchantsListComponent implements OnInit {
     const status: MerchantStatus | '' = isMerchantStatus(s) ? s : '';
     const clientKey = q.get('system') ?? '';
     const search = q.get('search') ?? '';
-    const page = Math.max(1, Number(q.get('page')) || 1);
+    // A fraction, negative or non-number page would reach the API as an invalid pageNumber.
+    const n = Number(q.get('page'));
+    const page = Number.isInteger(n) && n >= 1 ? n : 1;
     const key = JSON.stringify([status, clientKey, search.trim(), page]);
     if (key === this.urlKey) return;
     this.urlKey = key;

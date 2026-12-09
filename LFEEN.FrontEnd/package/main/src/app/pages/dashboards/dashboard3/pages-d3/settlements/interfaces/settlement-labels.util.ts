@@ -100,6 +100,11 @@ const PAYMENT_METHOD_KEYS: Record<string, string> = {
   visa: 'd3.settlements.paymentMethods.visa',
   mastercard: 'd3.settlements.paymentMethods.mastercard',
   gatewayonline: 'd3.settlements.paymentMethods.gatewayOnline',
+  // BUG-1485: the rest of the core's PaymentMethod values, as chargebacks report them.
+  cardbank: 'd3.settlements.paymentMethods.cardBank',
+  cash: 'd3.settlements.paymentMethods.cash',
+  walletpoints: 'd3.settlements.paymentMethods.walletPoints',
+  other: 'd3.settlements.paymentMethods.other',
 };
 
 /** Payment method → label key, or null to show the server value as-is. */

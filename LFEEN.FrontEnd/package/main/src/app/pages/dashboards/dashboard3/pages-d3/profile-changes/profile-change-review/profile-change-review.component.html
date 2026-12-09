@@ -69,6 +69,7 @@
 
     @let b = profile.branding;
     @let cr = profile.commercialRegister;
+    @let bk = profile.bank;
 
     <!-- Which sections the request covers -->
     <nav class="pcr-strip pcr-rise" style="--d: 1" [attr.aria-label]="'d3.profileChanges.layout.sectionsTitle' | translate">
@@ -85,6 +86,13 @@
           <i class="pcr-dot" [ngClass]="'is-' + toneOf(cr)"></i>
           {{ 'd3.profileChanges.sections.CommercialRegister' | translate }}
           <span class="pcr-pill pcr-pill--sm" [ngClass]="'is-' + toneOf(cr)">{{ ('d3.profileChanges.status.' + cr.status) | translate }}</span>
+        </button>
+      }
+      @if (bk) {
+        <button type="button" class="pcr-jump" (click)="scrollToSection('pcr-bank')">
+          <i class="pcr-dot" [ngClass]="'is-' + toneOf(bk)"></i>
+          {{ 'd3.profileChanges.sections.Bank' | translate }}
+          <span class="pcr-pill pcr-pill--sm" [ngClass]="'is-' + toneOf(bk)">{{ ('d3.profileChanges.status.' + bk.status) | translate }}</span>
         </button>
       }
     </nav>
@@ -203,6 +211,106 @@
         </div>
 
         <ng-container *ngTemplateOutlet="sectionFoot; context: { view: cr, section: 'CommercialRegister' }"></ng-container>
+      </section>
+    }
+
+    <!-- Bank account (BUG-1486); null = the merchant never added one -->
+    @if (bk) {
+      <section class="pcr-card pcr-rise" style="--d: 4" id="pcr-bank" [class.is-pending]="isPending(bk)">
+        <ng-container *ngTemplateOutlet="sectionHead; context: { view: bk, section: 'Bank', icon: 'building-bank' }"></ng-container>
+
+        @let bkReq = showRequested(bk) ? bk.requested : null;
+        <div class="pcr-cmp" [class.is-single]="!bkReq">
+          <ng-container *ngTemplateOutlet="cmpHead; context: { single: !bkReq }"></ng-container>
+
+          <!-- IBAN: in full, grouped by 4 -->
+          @let ibanChanged = !!bkReq && ibanDiffers(bkReq.iban, bk.current.iban);
+          <div class="pcr-row" [class.is-changed]="ibanChanged">
+            <div class="pcr-row__label">
+              {{ 'd3.profileChanges.fields.iban' | translate }}
+              @if (ibanChanged) { <span class="pcr-changed">{{ 'd3.profileChanges.layout.changed' | translate }}</span> }
+            </div>
+            <div class="pcr-row__cur">
+              <span class="pcr-val pcr-mono pcr-iban" dir="ltr" [class.is-empty]="!bk.current.iban">{{ formatIban(bk.current.iban) || '—' }}</span>
+            </div>
+            @if (bkReq) {
+              <span class="pcr-row__arrow" aria-hidden="true"><i-tabler [name]="dir === 'rtl' ? 'arrow-left' : 'arrow-right'" class="icon-18"></i-tabler></span>
+              <div class="pcr-row__new">
+                @if (ibanChanged) {
+                  <span class="pcr-val pcr-mono pcr-iban" dir="ltr" [class.is-empty]="!bkReq.iban">{{ formatIban(bkReq.iban) || '—' }}</span>
+                } @else {
+                  <ng-container *ngTemplateOutlet="sameMark"></ng-container>
+                }
+              </div>
+            }
+          </div>
+
+          @for (field of [
+            { key: 'beneficiaryName', label: 'd3.profileChanges.fields.beneficiaryName' },
+            { key: 'bankName', label: 'd3.profileChanges.fields.bankName' }
+          ]; track field.key) {
+            @let curVal = $any(bk.current)[field.key];
+            @let reqVal = bkReq ? $any(bkReq)[field.key] : null;
+            @let changed = !!bkReq && differs(reqVal, curVal);
+            <div class="pcr-row" [class.is-changed]="changed">
+              <div class="pcr-row__label">
+                {{ field.label | translate }}
+                @if (changed) { <span class="pcr-changed">{{ 'd3.profileChanges.layout.changed' | translate }}</span> }
+              </div>
+              <div class="pcr-row__cur">
+                <span class="pcr-val" [class.is-empty]="!curVal">{{ curVal || '—' }}</span>
+              </div>
+              @if (bkReq) {
+                <span class="pcr-row__arrow" aria-hidden="true"><i-tabler [name]="dir === 'rtl' ? 'arrow-left' : 'arrow-right'" class="icon-18"></i-tabler></span>
+                <div class="pcr-row__new">
+                  @if (changed) {
+                    <span class="pcr-val" [class.is-empty]="!reqVal">{{ reqVal || '—' }}</span>
+                  } @else {
+                    <ng-container *ngTemplateOutlet="sameMark"></ng-container>
+                  }
+                </div>
+              }
+            </div>
+          }
+
+          <!-- IBAN letter: only the pending request's letter can be fetched -->
+          @if (bkReq) {
+            <div class="pcr-row">
+              <div class="pcr-row__label">{{ 'd3.profileChanges.layout.ibanLetter' | translate }}</div>
+              <div class="pcr-row__cur"><span class="pcr-val is-empty">—</span></div>
+              <span class="pcr-row__arrow" aria-hidden="true"><i-tabler [name]="dir === 'rtl' ? 'arrow-left' : 'arrow-right'" class="icon-18"></i-tabler></span>
+              <div class="pcr-row__new">
+                @if (isPending(bk) && bkReq.hasIbanLetter) {
+                  <button type="button" class="pcr-cert" [disabled]="downloadingLetter" (click)="openBankLetter()">
+                    <i-tabler [name]="downloadingLetter ? 'loader-2' : 'file-text'" class="icon-18" [class.pcr-spin]="downloadingLetter"></i-tabler>
+                    <span>{{ 'd3.profileChanges.actions.viewIbanLetter' | translate }}</span>
+                  </button>
+                } @else {
+                  <span class="pcr-val is-empty">{{ bkReq.hasIbanLetter ? '—' : ('d3.profileChanges.noIbanLetter' | translate) }}</span>
+                }
+              </div>
+            </div>
+          }
+        </div>
+
+        @if (isPending(bk) && bkReq) {
+          <!-- What the reviewer must check before approving -->
+          <div class="pcr-bank-check" [class.is-warn]="beneficiaryMismatch(bkReq.beneficiaryName)" role="note">
+            <i-tabler [name]="beneficiaryMismatch(bkReq.beneficiaryName) ? 'alert-triangle' : 'shield-check'" class="icon-18"></i-tabler>
+            <div>
+              <strong>{{ 'd3.profileChanges.bankCheck.title' | translate }}</strong>
+              <ul>
+                <li>{{ 'd3.profileChanges.bankCheck.beneficiary' | translate: { name: profile.locked.legalName || heroName } }}</li>
+                <li>{{ 'd3.profileChanges.bankCheck.letterIban' | translate }}</li>
+              </ul>
+              @if (beneficiaryMismatch(bkReq.beneficiaryName)) {
+                <p>{{ 'd3.profileChanges.bankCheck.mismatch' | translate }}</p>
+              }
+            </div>
+          </div>
+        }
+
+        <ng-container *ngTemplateOutlet="sectionFoot; context: { view: bk, section: 'Bank' }"></ng-container>
       </section>
     }
   }

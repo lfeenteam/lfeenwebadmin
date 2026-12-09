@@ -2,7 +2,8 @@
   Executive dashboard — layout in Tailwind (tw- prefix, tailwind.config.js), same design
   language as the LFEEN host dashboard. Ordered by what the CEO needs first:
     1. overview heading + period → the platform KPIs → 2. what needs a decision (full width,
-    4 cards a page) → 3. growth trend beside revenue sources → 4. host & guest app performance
+    4 cards a page) → 3. growth trend beside revenue sources → 3b. the 90-day occupancy
+    forecast with its offer opportunities (full width) → 4. host & guest app performance
     → 5. detailed analytics (comparison, gender split, top cities).
   Every section and widget is gated by DashboardAccessService (services/dashboard-widgets.ts):
   what the admin may not see is not rendered, so it is never requested either, and every grid
@@ -47,6 +48,18 @@
             <app-dashboard3-insights part="revenue"></app-dashboard3-insights>
           }
         </div>
+      </section>
+    }
+
+    <!-- 3b. Looking ahead: the platform's 90-day occupancy forecast (TAS-3223), full width.
+         It always starts from today, so the period selector above does not apply to it. -->
+    @if (showForecast()) {
+      <section class="tw-flex tw-flex-col tw-gap-4 tw-min-w-0" d3Reveal>
+        <header class="tw-min-w-0">
+          <h2 [class]="S.sectionTitle">{{ 'd3.sections.outlook' | translate }}</h2>
+          <p [class]="S.sectionSub">{{ 'd3.sections.outlookHint' | translate }}</p>
+        </header>
+        <app-dashboard3-forecast></app-dashboard3-forecast>
       </section>
     }
 

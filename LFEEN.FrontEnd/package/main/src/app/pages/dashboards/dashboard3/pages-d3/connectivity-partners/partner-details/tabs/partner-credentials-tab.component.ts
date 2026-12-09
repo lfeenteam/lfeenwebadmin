@@ -11,6 +11,7 @@ import {
   ConnectConfirmData,
   ConnectConfirmDialogComponent,
   ConnectConfirmResult,
+  CONNECT_CONFIRM_A11Y,
 } from '../../components/connect-confirm-dialog.component';
 import { ConnectSecretData, ConnectSecretDialogComponent } from '../../components/connect-secret-dialog.component';
 import { connectDate, connectErrorMessage, readConnectError } from '../../connectivity.util';
@@ -211,6 +212,7 @@ export class PartnerCredentialsTabComponent {
 
   private confirm(data: ConnectConfirmData) {
     return this.dialog.open<ConnectConfirmDialogComponent, ConnectConfirmData, ConnectConfirmResult>(ConnectConfirmDialogComponent, {
+      ...CONNECT_CONFIRM_A11Y,
       width: '500px',
       maxWidth: '94vw',
       disableClose: true,

@@ -431,6 +431,12 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
   &:hover { border-color: $line-strong; }
 }
 
+.ra-bank-update {
+  width: 100%;
+  justify-content: center;
+  margin-top: 14px;
+}
+
 .ra-card-head {
   display: flex;
   align-items: center;

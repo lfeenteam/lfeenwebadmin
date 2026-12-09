@@ -120,6 +120,60 @@ export interface DashboardInsights {
   insights: DashboardInsight[];
 }
 
+/**
+ * TAS-3223: GET /api/dashboard/forecast — the platform's occupancy outlook for the next
+ * `horizonDays`, per city and per week. Aggregated only (pooled across accounts, never one
+ * host's figures). Percentages are 0..100.
+ */
+export interface DashboardForecastWeek {
+  /** Property-calendar days (yyyy-MM-dd), both included. */
+  periodStart: string;
+  periodEnd: string;
+  availableUnitNights: number;
+  /** Already on the books today — always real. */
+  confirmedOccupiedUnitNights: number;
+  confirmedOccupancyPercent: number;
+  forecastLowPercent: number;
+  forecastMidPercent: number;
+  forecastHighPercent: number;
+  /** Same Saudi day-type/season in the past; null = no such history yet (never zero). */
+  historicalAverageOccupancyPercent: number | null;
+  /** 'RunRate' | 'PlatformPooled' | 'OwnHistory' (OwnHistory = this city's pooled curve). */
+  tier: string;
+}
+
+export interface DashboardForecastCity {
+  city: string;
+  cityAr: string;
+  cityEn: string;
+  availableUnits: number;
+  /** Distinct accounts this city's figures are pooled across. */
+  accountCount: number;
+  /** False = the range rests on confirmed bookings alone (too little history for a forecast). */
+  hasEnoughData: boolean;
+  weeks: DashboardForecastWeek[];
+}
+
+export interface DashboardForecastOpportunity {
+  city: string;
+  cityAr: string;
+  cityEn: string;
+  periodStart: string;
+  periodEnd: string;
+  forecastMidPercent: number;
+  historicalAverageOccupancyPercent: number;
+  /** historical − forecastMid, in percentage points; biggest gap first. */
+  gapPercent: number;
+}
+
+export interface DashboardForecast {
+  asOfUtc: string;
+  horizonDays: number;
+  /** Busiest city first; empty = no live, bookable property (the "not enough data" state). */
+  cities: DashboardForecastCity[];
+  opportunities: DashboardForecastOpportunity[];
+}
+
 export interface DashboardFilters {
   from?: string;
   to?: string;

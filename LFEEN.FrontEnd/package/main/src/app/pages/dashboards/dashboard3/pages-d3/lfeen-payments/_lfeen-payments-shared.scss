@@ -2,7 +2,9 @@
 // buttons, fields and dialogs. d3 tokens only, so dark mode and RTL follow.
 
 $ink: var(--d3-ink-950);
-$sub: var(--d3-slate-500);
+// Secondary text: slate-500 in light; slate-600 in dark, where slate-500 (#7B8799) drops under
+// 4.5:1 on tinted dark surfaces (slate-100 #1E2124 = 4.44, amber-50 #2E200E = 4.33). BUG-3603.
+$sub: var(--lp-sub, var(--d3-slate-500));
 $line: var(--d3-slate-200);
 $ease: cubic-bezier(0.22, 1, 0.36, 1);
 
@@ -10,7 +12,8 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
 @keyframes lp-fade { from { opacity: 0; } to { opacity: 1; } }
 @keyframes lp-pop { from { opacity: 0; transform: translateY(10px) scale(0.98); } to { opacity: 1; transform: none; } }
 
-:host { display: block; font-family: 'Cairo', sans-serif; }
+:host { display: block; font-family: 'Cairo', sans-serif; --lp-sub: var(--d3-slate-500); }
+:host-context(.dark-theme) { --lp-sub: var(--d3-slate-600); }
 
 :host i-tabler[class*='icon-'] {
   display: inline-flex;

@@ -261,7 +261,8 @@
         "suspendAction": "Suspend system",
         "unsuspendWarning": "Units don’t go back Live on their own; switch them from the Units tab.",
         "notCertifiedTitle": "Certification report incomplete",
-        "notCertifiedDesc": "Missing steps, as reported by the server:",
+        "notCertifiedDesc": "These required steps haven’t passed yet:",
+        "notCertifiedNoList": "The certification report isn’t complete yet. Open the report to see the missing steps.",
         "openReport": "Open the report",
         "skipCheck": "Certify at our own risk",
         "revokeTitle": "End all links",
@@ -327,6 +328,12 @@
           "managed_elsewhere": "Handles a unit linked to a channel manager",
           "token_refresh": "Refreshes the token before it expires",
           "signature_check": "Rejects a webhook with a wrong signature"
+        },
+        "evidence": {
+          "used": "Last used: {{date}}",
+          "task": "Task {{id}}",
+          "event": "Event {{id}}",
+          "noWebhook": "No webhook registered; the system pulls its reservations itself."
         },
         "testTitle": "Send test reservations",
         "testDesc": "Sends the system 3 events in order (created, modified, cancelled) with no real booking. Demo account units only.",
@@ -567,6 +574,11 @@
         "CHANNEL_CONNECTION_NOT_FOUND": "Link not found",
         "CHANNEL_ISSUE_ALREADY_CLOSED": "The issue is already closed",
         "CHANNEL_ISSUE_NOT_FOUND": "Issue not found",
+        "PARTNER_INVALID": "The system’s details aren’t valid. Check them and try again.",
+        "invalid": {
+          "codeLocked": "A system’s code can’t be changed after it’s created.",
+          "encryptionOff": "Encryption isn’t available on the server right now, so the secret details couldn’t be saved."
+        },
         "forbidden": "You don’t have permission for this action",
         "unexpected": "Something went wrong, please try again"
       }
@@ -3352,20 +3364,23 @@
         "lockedNote": "Core details are fixed and can't be edited by the host from settings",
         "guestsNote": "Guests keep seeing the current values until approval",
         "zoom": "Zoom",
-        "certificate": "Register certificate"
+        "certificate": "Register certificate",
+        "ibanLetter": "IBAN letter"
       },
       "reviewTitle": "Review Account Profile Change",
-      "queueHint": "Branding and commercial register changes waiting for a decision, oldest first. Guests keep seeing the current values until approval.",
+      "queueHint": "Branding, commercial register and bank account changes waiting for a decision, oldest first. The current values stay in effect until approval.",
       "queueEmpty": "No changes waiting for review",
       "loadError": "Couldn't load the data",
       "filters": {
         "all": "All",
         "branding": "Branding",
-        "commercial-register": "Commercial Register"
+        "commercial-register": "Commercial Register",
+        "bank": "Bank account"
       },
       "sections": {
         "Branding": "Branding",
-        "CommercialRegister": "Commercial Register"
+        "CommercialRegister": "Commercial Register",
+        "Bank": "Bank account"
       },
       "businessTypes": {
         "RegisteredEntity": "Registered entity",
@@ -3399,7 +3414,10 @@
         "logo": "Logo",
         "tradeNameAr": "Brand name (Arabic)",
         "tradeNameEn": "Brand name (English)",
-        "expiryDate": "Register expiry date"
+        "expiryDate": "Register expiry date",
+        "iban": "IBAN",
+        "beneficiaryName": "Beneficiary name",
+        "bankName": "Bank name"
       },
       "noLogo": "No logo",
       "logoPreview": {
@@ -3409,6 +3427,13 @@
       },
       "cleared": "Empty",
       "noCertificate": "No certificate",
+      "noIbanLetter": "No letter attached",
+      "bankCheck": {
+        "title": "Before approving, check that:",
+        "beneficiary": "The beneficiary is the establishment itself ({{name}}).",
+        "letterIban": "The IBAN on the letter matches the new IBAN shown above.",
+        "mismatch": "The requested beneficiary matches neither the legal name nor a brand name of the establishment."
+      },
       "submittedAt": "Submitted",
       "reviewedAt": "Reviewed",
       "rejectionReason": "Rejection reason",
@@ -3424,7 +3449,8 @@
         "retry": "Retry",
         "loadMore": "Load more",
         "viewCurrentCertificate": "View current certificate",
-        "viewRequestedCertificate": "View new certificate"
+        "viewRequestedCertificate": "View new certificate",
+        "viewIbanLetter": "View IBAN letter"
       },
       "confirm": {
         "approveTitle": "Approve change",
@@ -3443,6 +3469,7 @@
         "reasonTooLong": "The rejection reason must be at most {{max}} characters",
         "accountNotFound": "Account not found",
         "certificateNotFound": "Certificate not found",
+        "letterNotFound": "No IBAN letter is attached to this request",
         "forbidden": "You don't have permission to review this request"
       }
     },
@@ -3806,8 +3833,47 @@
       "performanceHint": "Growth and revenue sources over the period",
       "detailed": "Detailed Analytics",
       "detailedHint": "Comparisons, guest gender split and top booking cities",
+      "outlook": "Looking Ahead",
+      "outlookHint": "Expected platform occupancy from today, whatever period is selected above",
       "hostsApp": "Hosts App",
       "guestsApp": "Guests App"
+    },
+    "forecast": {
+      "title": "Platform Occupancy Forecast — next {{days}} days",
+      "subtitle": "Confirmed bookings, the expected range and the historical average of the same season — aggregated across accounts",
+      "cityFilter": "City",
+      "allCities": "All cities",
+      "citySearch": "Search cities…",
+      "noCityMatch": "No matching city",
+      "confirmed": "Confirmed so far",
+      "confirmedNights": "{{nights}} nights booked of {{total}}",
+      "expected": "Expected range",
+      "expectedMid": "Most likely: {{value}}",
+      "historical": "Historical average",
+      "historicalHint": "Same season and day type in previous years",
+      "notEnoughShort": "Not enough data for a forecast",
+      "notEnoughData": "Not enough booking history yet to forecast this selection. Only confirmed bookings are shown.",
+      "thinCities": "{{count}} of the cities have too little history; only their confirmed bookings are counted.",
+      "noDataTitle": "Not enough data",
+      "noDataDesc": "There are no live, bookable units to forecast yet.",
+      "legendRange": "Expected range",
+      "legendMid": "Expected (most likely)",
+      "legendUpper": "Up to the upper bound",
+      "legendConfirmed": "Confirmed",
+      "legendHistorical": "Historical average",
+      "week": "Week",
+      "opportunities": "Opportunities",
+      "opportunitiesHint": "Weeks expected to be clearly below their own season's average — candidates for a platform offer.",
+      "noOpportunities": "No week is expected to fall clearly below its average.",
+      "gap": "−{{value}} pts",
+      "vsAverage": "Expected {{forecast}} vs average {{average}}",
+      "createOffer": "Create platform offer",
+      "showAll": "Show all ({{count}})",
+      "showLess": "Show less",
+      "pooledCity": "Accounts pooled: {{accounts}} · Available units: {{units}}",
+      "pooledAll": "Cities: {{cities}} · Available units: {{units}}",
+      "difference": "Figures use city and platform pooled history only, so they can differ from the sum of each host's own forecast.",
+      "asOf": "Updated {{at}}"
     },
     "cards": {
       "monthlyRevenue": "Monthly Platform Revenue",
@@ -4050,6 +4116,8 @@
       "invalidTitle": "This link is no longer valid",
       "invalidBody": "Request a new link to reset your password.",
       "requestNewLink": "Request a new link",
+      "ruleMet": ", met",
+      "ruleNotMet": ", not met",
       "rules": {
         "length": "At least 8 characters",
         "upper": "An uppercase letter (A–Z)",
@@ -7144,6 +7212,132 @@
         "next": "Next page"
       }
     },
+    "chargebacks": {
+      "currency": "Saudi riyal",
+      "system": "System",
+      "searchPlaceholder": "Search by reference, booking or merchant",
+      "bookingShort": "Booking",
+      "loadTitle": "Couldn't load bank chargebacks",
+      "emptyTitle": "No bank chargebacks",
+      "emptyDesc": "No bank chargeback has been recorded yet.",
+      "emptyFilteredDesc": "No chargebacks match the current filter.",
+      "total": "{{count}} chargebacks",
+      "stats": {
+        "openCount": "Open chargebacks",
+        "openCountHint": "Waiting for the bank's decision",
+        "openAmount": "Open amount",
+        "openAmountHint": "Total of open chargebacks"
+      },
+      "filters": {
+        "label": "Filter by status",
+        "all": "All",
+        "Open": "Open",
+        "Won": "Won",
+        "Lost": "Lost"
+      },
+      "status": {
+        "Open": "Open",
+        "Won": "Won",
+        "Lost": "Lost"
+      },
+      "settlementState": {
+        "AwaitingDeduction": "To be deducted from the next payout",
+        "Deducted": "Deducted from the merchant",
+        "AwaitingReturn": "To be returned in the next payout",
+        "Returned": "Returned to the merchant",
+        "NotDeducted": "Resolved before deduction — nothing deducted"
+      },
+      "fields": {
+        "merchantAndBooking": "Merchant & booking",
+        "merchant": "Merchant",
+        "bookingNumber": "Booking number",
+        "payment": "Payment",
+        "paymentMethod": "Payment method",
+        "paymentAmount": "Payment amount",
+        "amount": "Chargeback amount",
+        "reference": "Gateway reference",
+        "reason": "Reason",
+        "disputedAt": "Disputed at the bank on",
+        "status": "Status",
+        "settlementState": "In settlements",
+        "recorded": "Recorded",
+        "note": "Resolution note",
+        "actions": "Actions"
+      },
+      "actions": {
+        "record": "Record chargeback",
+        "resolve": "Resolve",
+        "view": "View details"
+      },
+      "form": {
+        "optional": "optional",
+        "pickDate": "Pick a date",
+        "clearDate": "Clear date",
+        "title": "Record a bank chargeback",
+        "subtitle": "Record the chargeback as it appears on the gateway statement; it is deducted from the merchant's next payout automatically.",
+        "paymentNumber": "Payment number",
+        "paymentNumberHint": "The payment number as on the gateway statement. Only collected online payments can be charged back.",
+        "paymentNumberRequired": "The payment number is required",
+        "amount": "Amount (SAR)",
+        "amountRequired": "The amount is required",
+        "amountInvalid": "Enter an amount above zero, with at most two decimals",
+        "referenceTooLong": "The gateway reference must be at most 100 characters",
+        "textTooLong": "The text must be at most 500 characters",
+        "reasonPlaceholder": "The chargeback reason as the bank gave it (optional)",
+        "note": "The merchant is notified when the chargeback is recorded and when it is resolved.",
+        "submit": "Record chargeback",
+        "createdTitle": "Chargeback recorded",
+        "createdMessage": "The chargeback is recorded and will be deducted from the merchant's next payout."
+      },
+      "details": {
+        "ofPayment": "Of a payment of",
+        "notGiven": "Not given",
+        "journey": "Chargeback timeline",
+        "recordedStep": "Chargeback recorded",
+        "awaitingBank": "Waiting for the bank's decision",
+        "title": "Bank chargeback details",
+        "deductedFromPaymentLine": "Deducted inside the payment line itself (the payment was settled for less), so there's no separate payout to open.",
+        "deductedInPayout": "Deducted in payout",
+        "returnedInPayout": "Returned in payout",
+        "resolution": "Resolution",
+        "resolvedAt": "Resolved on",
+        "resolvedBy": "Resolved by"
+      },
+      "resolve": {
+        "subtitle": "Choose the outcome the bank reported.",
+        "outcome": "Outcome",
+        "chooseFirst": "Choose an outcome first",
+        "title": "Resolve chargeback",
+        "lead": "Choose the outcome the bank reported for the {{amount}} SAR chargeback on booking {{booking}}.",
+        "wonTitle": "Won",
+        "wonDesc": "The bank turned down the guest's dispute, or the chargeback was recorded by mistake. The amount goes back to the merchant (or is never deducted).",
+        "lostTitle": "Lost",
+        "lostDesc": "The bank upheld the guest's dispute; the deduction stays.",
+        "lostFinal": "This decision is final and can't be undone.",
+        "notePlaceholder": "Optional note saved with the resolution",
+        "confirmWon": "Confirm: won",
+        "confirmLost": "Confirm: lost",
+        "resolvedTitle": "Chargeback resolved",
+        "resolvedMessageWon": "Won: the amount goes back to the merchant, or is never deducted.",
+        "resolvedMessageLost": "Lost: the deduction stays on the merchant."
+      },
+      "errors": {
+        "CHARGEBACK_NOT_FOUND": "Chargeback not found",
+        "CHARGEBACK_PAYMENT_NOT_FOUND": "There's no payment with this number",
+        "CHARGEBACK_DUPLICATE": "This reference is already recorded on the same payment",
+        "CHARGEBACK_ALREADY_RESOLVED": "This chargeback was already resolved — the data was refreshed",
+        "CHARGEBACK_CHANGED": "Another admin changed this data — it was refreshed. Try again",
+        "CHARGEBACK_AMOUNT_INVALID": "The amount is invalid, or more than what's left of the payment after refunds and other chargebacks",
+        "CHARGEBACK_REFERENCE_REQUIRED": "The gateway reference is required",
+        "CHARGEBACK_PAYMENT_NOT_ELIGIBLE": "This payment isn't online or wasn't collected, so it can't be charged back",
+        "CHARGEBACK_OUTCOME_INVALID": "Choose Won or Lost",
+        "CHARGEBACK_TEXT_TOO_LONG": "The reference is up to 100 characters, the reason / note up to 500",
+        "network": "Couldn't reach the service, try again",
+        "forbidden": "You don't have permission to do this",
+        "validation": "The data entered isn't valid. Check it and try again",
+        "unexpected": "Something went wrong, try again"
+      }
+    },
     "settlements": {
       "layout": {
         "title": "Settlements",
@@ -7175,7 +7369,8 @@
       "tabs": {
         "current": "Current Settlements",
         "previous": "Previous Settlements",
-        "debts": "Merchant Debts"
+        "debts": "Merchant Debts",
+        "chargebacks": "Bank Chargebacks"
       },
       "stats": {
         "maxPaymentTime": "Max Payment Time",
@@ -7212,7 +7407,11 @@
         "tamara": "Tamara",
         "visa": "Visa",
         "mastercard": "Mastercard",
-        "gatewayOnline": "Online payment"
+        "gatewayOnline": "Online payment",
+        "cardBank": "Bank card",
+        "cash": "Cash",
+        "walletPoints": "Wallet points",
+        "other": "Other"
       },
       "status": {
         "pending": "Pending Review",
@@ -7323,6 +7522,17 @@
         "total": { "one": "{{count}} request", "other": "{{count}} requests" }
       },
       "detail": {
+        "chargebacks": {
+          "title": "Bank chargebacks",
+          "inTotalsHint": "Lines of their own, counted in the payout total and not part of the bookings table.",
+          "paymentLineHint": "For information only: deducted inside the payment line itself, so never added to the total again.",
+          "open": "View chargeback",
+          "kind": {
+            "deduction": "Chargeback deduction",
+            "return": "Chargeback return",
+            "paymentLine": "Deducted inside the payment line"
+          }
+        },
         "title": "Settlement Request Details",
         "subtitle": "Review the bank account details and available balance",
         "hostSection": "Host Details",
@@ -7391,7 +7601,19 @@
         "receipt": "Transfer Receipt",
         "viewReceipt": "View receipt",
         "remainderOf": "This settlement is the remainder of a partial transfer of settlement {{ref}}",
-        "remainderOfUnknown": "This settlement is the remainder of a partial transfer of an earlier settlement"
+        "remainderOfUnknown": "This settlement is the remainder of a partial transfer of an earlier settlement",
+        "remainder": {
+          "title": "Remainder settlement",
+          "hint": "Created automatically for the amount not sent when the original settlement was transferred partially.",
+          "originalPayout": "Original settlement",
+          "openOriginal": "Open the original settlement's details",
+          "originalNet": "Original settlement amount",
+          "previouslyTransferred": "Previously transferred",
+          "partialReason": "Partial transfer reason",
+          "originalPeriod": "Original settlement period",
+          "entriesSection": "Original settlement bookings",
+          "entriesHint": "These are the original settlement's full lines; their total is not the remaining amount."
+        }
       }
     },
     "wallet": {
@@ -8614,6 +8836,17 @@
         "email": "Email Address",
         "phoneVerified": "Verified"
       },
+      "bankUpdate": {
+        "button": "Request a bank account update",
+        "title": "Request a bank account update",
+        "message": "The owner of “{{name}}” is notified with the reason you write. Nothing changes on the account; the owner updates the IBAN from their app and the request is reviewed here.",
+        "reasonLabel": "Reason (shown to the owner)",
+        "reasonPlaceholder": "e.g. The bank rejected the last transfer. Please update your IBAN.",
+        "send": "Send request",
+        "sentTitle": "Sent to the owner",
+        "sentMessage": "The account owner has been notified.",
+        "invalidReason": "The reason isn't valid. Check it and try again"
+      },
       "bankInfo": {
         "cardTitle": "Bank Account Information",
         "iban": "IBAN Number",
@@ -8914,7 +9147,7 @@
       "fields": { "internalAr": "Internal Name (Arabic)", "internalEn": "Internal Name (English)", "externalAr": "Display Name (Arabic)", "externalEn": "Display Name (English)", "descriptionAr": "Description (Arabic)", "descriptionEn": "Description (English)", "banner": "Banner Image", "changeBanner": "Change Banner Image", "bannerHint": "JPG, PNG or WEBP, up to {{maxMb}} MB", "bannerErrors": { "type": "Only JPEG, PNG and WEBP images are allowed.", "size": "The banner image must not exceed {{maxMb}} MB.", "empty": "The selected file is empty. Please choose another image." },"trigger": "Trigger Type", "code": "Coupon Code", "discountType": "Discount Type", "value": "Discount Value", "maxDiscount": "Max Discount Amount", "appliedTo": "Applied To", "unitIds": "Units", "start": "Start Date", "end": "End Date", "days": "Days of Week", "happyStart": "Happy Hour Start", "happyEnd": "Happy Hour End", "happyHour": "Offer Time", "stayStart": "Stay Start Date", "stayEnd": "Stay End Date", "stayDays": "Stay Days of Week", "minArrival": "Min Days Before Arrival", "minStay": "Min Stay Days", "maxStay": "Max Stay Days", "maxTotal": "Max Total Usage", "maxDaily": "Max Daily Usage", "maxDailyUser": "Max Daily Usage / User", "maxTotalUser": "Max Total Usage / User", "payment": "Allowed Payment Methods", "minBooking": "Min Booking Amount", "channel": "Display Channel", "expiration": "Expiration Policy", "points": "Loyalty Points Multiplier", "combined": "Can Be Combined With Other Offers", "reason": "Reason" },
       "code": { "idle": "", "checking": "Checking availability…", "ok": "Code is available", "taken": "This code is already in use" },
       "unitPicker": { "search": "Search units…", "clear": "Clear search", "loading": "Loading units…", "error": "Unable to load units.", "retry": "Retry", "empty": "No matching units", "loadMore": "Show more ({{shown}} of {{total}})", "count": { "one": "{{count}} unit", "other": "{{count}} units" }, "selected": { "one": "{{count}} unit selected", "other": "{{count}} units selected" } },
-      "form": { "createTitle": "Create Platform Offer", "editTitle": "Edit Platform Offer", "subtitle": "Configure an offer that applies across the platform, regardless of merchant.", "preview": "Preview", "unnamed": "Unnamed offer", "save": "Save Offer", "saving": "Saving…", "addExclusion": "Add Exclusion Period", "addMessage": "Add Message", "addTerm": "Add Term" }
+      "form": { "createTitle": "Create Platform Offer", "editTitle": "Edit Platform Offer", "subtitle": "Configure an offer that applies across the platform, regardless of merchant.", "preview": "Preview", "unnamed": "Unnamed offer", "save": "Save Offer", "saving": "Saving…", "addExclusion": "Add Exclusion Period", "addMessage": "Add Message", "addTerm": "Add Term", "prefillFromForecast": "The stay period was filled from the occupancy forecast. Review it before saving.", "prefillFromForecastCity": "The stay period was filled from the occupancy forecast for {{city}}. Offers have no city scope: to target {{city}}, choose its units under “Scope”." }
     },
     "contactUs": {
       "layout": {

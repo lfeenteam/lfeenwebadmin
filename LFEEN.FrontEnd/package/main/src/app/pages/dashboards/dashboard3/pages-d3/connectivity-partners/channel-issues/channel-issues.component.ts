@@ -21,7 +21,7 @@ import {
   ISSUE_RESOLUTION_MAX,
 } from '../../../interfaces/connectivity.model';
 import { ConnectTabsComponent } from '../components/connect-tabs.component';
-import { ConnectConfirmData, ConnectConfirmDialogComponent, ConnectConfirmResult } from '../components/connect-confirm-dialog.component';
+import { ConnectConfirmData, ConnectConfirmDialogComponent, ConnectConfirmResult, CONNECT_CONFIRM_A11Y } from '../components/connect-confirm-dialog.component';
 import { canManageConnect, connectDate, connectErrorMessage, labelOr, readConnectError } from '../connectivity.util';
 import { ISSUE_SEVERITY_TONES, ISSUE_STATUS_TONES } from '../connectivity.labels';
 
@@ -156,6 +156,7 @@ export class ChannelIssuesComponent implements OnInit {
 
   resolve(issue: ChannelIssue): void {
     this.dialog.open<ConnectConfirmDialogComponent, ConnectConfirmData, ConnectConfirmResult>(ConnectConfirmDialogComponent, {
+      ...CONNECT_CONFIRM_A11Y,
       width: '520px',
       maxWidth: '94vw',
       disableClose: true,

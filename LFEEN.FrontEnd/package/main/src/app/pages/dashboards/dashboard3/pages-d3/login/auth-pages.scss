@@ -136,7 +136,8 @@
     gap: 8px;
     font-size: 13px;
     font-weight: 500;
-    color: var(--d3-slate-400);
+    // slate-600 / green-700 keep 13px text ≥ 4.5:1 on slate-50 in light and dark
+    color: var(--d3-slate-600);
     transition: color 0.2s ease;
 
     i-tabler {
@@ -146,7 +147,7 @@
     }
 
     &.met {
-      color: var(--d3-green-600);
+      color: var(--d3-green-700);
     }
   }
 }

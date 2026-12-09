@@ -76,6 +76,30 @@ describe('DashboardService (per-admin cache, 403 handling)', () => {
     expect(access.markForbidden).toHaveBeenCalledWith('growth');
   });
 
+  it('asks /forecast for the next 90 days by default, ignoring the dashboard period (TAS-3223)', () => {
+    service.filters.set({ from: '2026-01-01', to: '2026-01-31' });
+    service.getForecast().subscribe();
+    const req = http.expectOne((r) => r.url.endsWith('/api/dashboard/forecast'));
+    expect(req.request.params.get('days')).toBe('90');
+    expect(req.request.params.has('city')).toBeFalse();
+    expect(req.request.params.has('from')).toBeFalse();
+    req.flush({ cities: [], opportunities: [] });
+  });
+
+  it('passes days and city to /forecast when given', () => {
+    service.getForecast(30, 'الرياض').subscribe();
+    const req = http.expectOne((r) => r.url.endsWith('/api/dashboard/forecast'));
+    expect(req.request.params.get('days')).toBe('30');
+    expect(req.request.params.get('city')).toBe('الرياض');
+    req.flush({ cities: [], opportunities: [] });
+  });
+
+  it('a 403 on /forecast hides the forecast card', () => {
+    service.getForecast().subscribe({ error: () => undefined });
+    http.expectOne((r) => r.url.endsWith('/api/dashboard/forecast')).flush(null, { status: 403, statusText: 'Forbidden' });
+    expect(access.markForbidden).toHaveBeenCalledWith('forecast');
+  });
+
   it('does not treat a network/server error as missing permission', () => {
     service.getInsights({}).subscribe({ error: () => undefined });
     http.expectOne((r) => r.url.endsWith('/api/dashboard/insights')).flush(null, { status: 500, statusText: 'Server Error' });

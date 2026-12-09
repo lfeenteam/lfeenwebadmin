@@ -1,15 +1,23 @@
 // Admin review of account settings changes (Admin Account Profile Changes guide, section 10).
 
-export type ProfileSection = 'Branding' | 'CommercialRegister';
-export type ProfileSectionRoute = 'branding' | 'commercial-register';
+export type ProfileSection = 'Branding' | 'CommercialRegister' | 'Bank';
+export type ProfileSectionRoute = 'branding' | 'commercial-register' | 'bank';
 export type SectionStatus = 'None' | 'PendingReview' | 'Approved' | 'Rejected';
 export type ProfileDecision = 'Approved' | 'Rejected';
 export type CertificateVersion = 'current' | 'requested';
 
 export const PROFILE_REJECTION_REASON_MAX = 1000;
 
-export const toProfileSectionRoute = (section: ProfileSection): ProfileSectionRoute =>
-  section === 'Branding' ? 'branding' : 'commercial-register';
+const SECTION_ROUTES: Record<ProfileSection, ProfileSectionRoute> = {
+  Branding: 'branding',
+  CommercialRegister: 'commercial-register',
+  Bank: 'bank'
+};
+
+export const toProfileSectionRoute = (section: ProfileSection): ProfileSectionRoute => SECTION_ROUTES[section];
+
+/** Reason the owner reads with "request a bank account update" (BUG-1486). */
+export const BANK_UPDATE_REASON_MAX = 1000;
 
 export interface AccountProfileChangeListItem {
   changeId: string;
@@ -57,6 +65,15 @@ export interface CommercialRegisterValues {
   expiryDate: string | null;
 }
 
+/** BUG-1486: the payout bank account. The IBAN reaches the admin in full (not masked). */
+export interface BankValues {
+  iban: string | null;
+  ibanLast4: string | null;
+  beneficiaryName: string | null;
+  bankName: string | null;
+  hasIbanLetter: boolean;
+}
+
 export interface AccountProfile {
   accountId: string;
   businessType: string;
@@ -65,6 +82,8 @@ export interface AccountProfile {
   branding: ProfileSectionView<BrandingValues>;
   // null for sole proprietorships
   commercialRegister: ProfileSectionView<CommercialRegisterValues> | null;
+  /** null when the merchant has never added a bank account; absent on an older API. */
+  bank?: ProfileSectionView<BankValues> | null;
   contact: { email: string | null; countryCode: string | null; phoneNumber: string | null };
   address: Record<string, string | null>;
 }

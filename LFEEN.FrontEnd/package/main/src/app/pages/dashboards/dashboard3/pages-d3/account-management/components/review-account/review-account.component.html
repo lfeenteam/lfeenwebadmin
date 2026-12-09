@@ -535,6 +535,13 @@
             @if (account.bank?.swiftCode) { <span class="ra-mono ra-row-val" dir="ltr">{{ account.bank!.swiftCode }}</span> } @else { <ng-container *ngTemplateOutlet="notAdded"></ng-container> }
           </div>
         </div>
+        @if (canRequestBankUpdate) {
+          <!-- BUG-1486: notifies the owner only, nothing on the account changes -->
+          <button type="button" class="ra-btn-ghost ra-bank-update" (click)="openRequestBankUpdate()">
+            <i-tabler name="send" class="icon-16"></i-tabler>
+            {{ 'd3.reviewAccount.bankUpdate.button' | translate }}
+          </button>
+        }
       </section>
     </aside>
   </div>

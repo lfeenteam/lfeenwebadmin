@@ -45,15 +45,29 @@ describe('visibleWidgets (dashboard permission mapping)', () => {
 
   it('bookings only: no financial figure leaks in, and growth/top cities are requested', () => {
     const shown = shownFor([DASH, BOOK]);
-    expect(shown).toEqual(['completedBookings', 'cancellationRate', 'growthChart', 'executiveInsights', 'topCities']);
+    expect(shown).toEqual(['completedBookings', 'cancellationRate', 'growthChart', 'executiveInsights', 'occupancyForecast', 'topCities']);
     expect(shown).not.toContain('revenue');
     expect(shown).not.toContain('revenueSources');
   });
 
-  it('without bookings permission, /growth and /top-cities widgets are never shown (nor requested)', () => {
+  it('without bookings permission, /growth, /top-cities and /forecast widgets are never shown (nor requested)', () => {
     const shown = shownFor([DASH, FIN, HOST, GUEST]);
     expect(shown).not.toContain('growthChart');
     expect(shown).not.toContain('topCities');
+    expect(shown).not.toContain('occupancyForecast');
+  });
+
+  it('the occupancy forecast (TAS-3223) sits after the analytics row, before the app sections', () => {
+    const shown = shownFor(ALL);
+    expect(shown.indexOf('occupancyForecast')).toBe(shown.indexOf('executiveInsights') + 1);
+    expect(shown.indexOf('occupancyForecast')).toBeLessThan(shown.indexOf('activeHosts'));
+  });
+
+  it('a 403 on /forecast hides only the forecast', () => {
+    const shown = ids(visibleWidgets(DASHBOARD_WIDGETS, ALL, null, new Set(['forecast'])));
+    expect(shown).not.toContain('occupancyForecast');
+    expect(shown).toContain('topCities');
+    expect(shown.length).toBe(DASHBOARD_WIDGETS.length - 1);
   });
 
   it('hosts only / guests only keep their own section, without the comparison', () => {
@@ -85,7 +99,7 @@ describe('visibleWidgets (dashboard permission mapping)', () => {
 
   it('an endpoint that answered 403 hides every widget it feeds', () => {
     const shown = ids(visibleWidgets(DASHBOARD_WIDGETS, ALL, null, new Set(['summary'])));
-    expect(shown).toEqual(['growthChart', 'executiveInsights', 'topCities']);
+    expect(shown).toEqual(['growthChart', 'executiveInsights', 'occupancyForecast', 'topCities']);
     expect(ids(visibleWidgets(DASHBOARD_WIDGETS, [DASH], null, new Set(['insights'])))).toEqual([]);
   });
 

@@ -61,6 +61,7 @@ import {
   toHhmm,
 } from './platform-offer.validators';
 import { maxValueValidator, wholeNumberValidator } from '../../utils/number-validators';
+import { ForecastOfferPrefill, parseForecastOfferPrefill } from './platform-offer-prefill';
 import { AppPluralPipe } from 'src/app/pipes/app-plural.pipe';
 import { FieldErrorDirective } from '../../directives/field-error.directive';
 import { DashboardEmptyComponent } from 'src/app/components/dashboard3/dashboard-empty/dashboard-empty.component';
@@ -111,6 +112,8 @@ export class PlatformOfferFormComponent implements OnInit {
   /** BUG-2991: /:id/edit for an id that is not an offer (bad id, or the server answered 404). */
   notFound = signal(false);
   open = signal(new Set(['basics']));
+  /** TAS-3223: the stay period came from a forecast opportunity (shown as a note). */
+  forecastPrefill = signal<ForecastOfferPrefill | null>(null);
   banner?: File;
   preview = signal('');
   /** BUG-3358: why the last picked banner was refused (the previous image stays). */
@@ -260,7 +263,10 @@ export class PlatformOfferFormComponent implements OnInit {
         return raw ? +raw : undefined;
       }),
       distinctUntilChanged(),
-      tap((id) => this.resetFor(id)),
+      tap((id) => {
+        this.resetFor(id);
+        if (id === undefined) this.applyForecastPrefill();
+      }),
     );
     merge(id$, this.reload$.pipe(map(() => this.id)))
       .pipe(
@@ -322,6 +328,20 @@ export class PlatformOfferFormComponent implements OnInit {
     this.terms.clear();
     this.form.reset(structuredClone(this.emptyValue));
     this.syncCodeValidators();
+    this.forecastPrefill.set(null);
+  }
+
+  /**
+   * TAS-3223: opened from a forecast opportunity on the CEO dashboard — start with that
+   * stay period and open its section. The values stay editable; nothing is saved until
+   * the admin saves the offer.
+   */
+  private applyForecastPrefill() {
+    const prefill = parseForecastOfferPrefill(this.route.snapshot.queryParamMap);
+    if (!prefill) return;
+    this.form.patchValue({ stayStartDate: prefill.stayStartDate, stayEndDate: prefill.stayEndDate });
+    this.open.set(new Set(['basics', 'stay']));
+    this.forecastPrefill.set(prefill);
   }
 
   /**

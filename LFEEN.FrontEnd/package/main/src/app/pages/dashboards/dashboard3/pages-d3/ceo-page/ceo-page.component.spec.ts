@@ -49,7 +49,7 @@ describe('CeoPageComponent', () => {
   });
 
   it('never creates a dashboard widget component (so never fetches) when nothing is allowed', () => {
-    for (const tag of ['app-cards-top', 'app-dashboard3-chart', 'app-dashboard3-insights', 'app-dashboard3-period-filter']) {
+    for (const tag of ['app-cards-top', 'app-dashboard3-chart', 'app-dashboard3-insights', 'app-dashboard3-forecast', 'app-dashboard3-period-filter']) {
       expect(el().querySelector(tag)).withContext(tag).toBeNull();
     }
   });

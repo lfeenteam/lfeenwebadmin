@@ -24,7 +24,7 @@ import { DashboardSummary } from '../pages-d3/ceo-page/interfaces/dashboard.mode
 export const DASHBOARD_PERMISSIONS = {
   /** platform.revenue, platform.averageBookingValue, revenueSources. */
   finance: 'Dashboard.ViewFinance',
-  /** platform.completedBookings, platform.cancellationRate, /growth, /top-cities. */
+  /** platform.completedBookings, platform.cancellationRate, /growth, /top-cities, /forecast. */
   bookings: 'Dashboard.ViewBookings',
   /** summary.merchantApp. */
   merchants: 'Dashboard.ViewMerchants',
@@ -35,15 +35,17 @@ export const DASHBOARD_PERMISSIONS = {
 const { finance: FIN, bookings: BOOK, merchants: HOST, guests: GUEST } = DASHBOARD_PERMISSIONS;
 
 /** The /api/dashboard endpoint a widget's data comes from. */
-export type DashboardSource = 'summary' | 'growth' | 'insights' | 'topCities';
+export type DashboardSource = 'summary' | 'growth' | 'insights' | 'topCities' | 'forecast';
 
-export type DashboardSectionId = 'overview' | 'analytics' | 'hosts' | 'guests' | 'details';
+export type DashboardSectionId = 'overview' | 'analytics' | 'outlook' | 'hosts' | 'guests' | 'details';
 
 export type DashboardWidgetId =
   // Executive overview (summary.platform)
   | 'revenue' | 'completedBookings' | 'averageBookingValue' | 'cancellationRate'
   // Performance analytics + executive insights
   | 'growthChart' | 'executiveInsights'
+  // Looking ahead: the platform's 90-day occupancy forecast (TAS-3223)
+  | 'occupancyForecast'
   // Host app (summary.merchantApp)
   | 'activeHosts' | 'listedUnits' | 'occupancyRate' | 'hostRetention'
   // Guest app (summary.guestApp)
@@ -77,6 +79,9 @@ export const DASHBOARD_WIDGETS: readonly DashboardWidget[] = [
   { id: 'growthChart',         section: 'analytics', source: 'growth',    priority: 10, anyOf: [BOOK] },
   // The server drops the finance/bookings insights the admin may not see; the rest only need Dashboard.View.
   { id: 'executiveInsights',   section: 'analytics', source: 'insights',  priority: 20, anyOf: null },
+
+  // The admin API relays /forecast behind Dashboard.ViewBookings, like /growth and /top-cities.
+  { id: 'occupancyForecast',   section: 'outlook',   source: 'forecast',  priority: 10, anyOf: [BOOK] },
 
   { id: 'activeHosts',         section: 'hosts',     source: 'summary',   priority: 10, anyOf: [HOST] },
   { id: 'listedUnits',         section: 'hosts',     source: 'summary',   priority: 20, anyOf: [HOST] },
@@ -162,7 +167,7 @@ export class DashboardAccessService {
 }
 
 const SECTION_ORDER: Record<DashboardSectionId, number> = {
-  overview: 0, analytics: 1, hosts: 2, guests: 3, details: 4,
+  overview: 0, analytics: 1, outlook: 2, hosts: 3, guests: 4, details: 5,
 };
 
 /**

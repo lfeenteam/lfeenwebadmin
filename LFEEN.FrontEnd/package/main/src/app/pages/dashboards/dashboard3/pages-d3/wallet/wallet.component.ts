@@ -369,6 +369,8 @@ export class WalletComponent implements OnInit, OnDestroy {
         width: '640px',
         maxWidth: '94vw',
         panelClass: 'wallet-adjust-panel',
+        // One id on whichever step heading is showing (form / pending / success).
+        ariaLabelledBy: 'wallet-adjust-title',
         data: {
           merchantAccountId: accountId,
           currentBalance: this.balance ?? 0,

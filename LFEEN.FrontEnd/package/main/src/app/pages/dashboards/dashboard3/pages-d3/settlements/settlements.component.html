@@ -27,11 +27,21 @@
           }
         </button>
       }
+      @if (chargebacksEnabled) {
+        <button #tabBtn type="button" role="tab" class="sl-tab" data-tab="chargebacks" [class.active]="activeTab === 'chargebacks'" [attr.aria-selected]="activeTab === 'chargebacks'" (click)="setActiveTab('chargebacks')">
+          {{ 'd3.settlements.tabs.chargebacks' | translate }}
+          @if (chargebacksOpenCount) {
+            <span class="sl-tab__count">{{ fmt(chargebacksOpenCount) }}</span>
+          }
+        </button>
+      }
     </div>
   </header>
 
   @if (activeTab === 'debts') {
     <app-merchant-debts (loaded)="onDebtsLoaded($event)"></app-merchant-debts>
+  } @else if (activeTab === 'chargebacks') {
+    <app-payment-chargebacks [canExecute]="canExecute()" (openCountChange)="onChargebacksOpenCount($event)"></app-payment-chargebacks>
   } @else {
 
   <!-- KPIs -->

@@ -7,6 +7,7 @@ import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { Observable } from 'rxjs';
 import { parseApiUtc } from 'src/app/utils/date-format.util';
 import { DemoAccountsService } from '../../../../services/demo-accounts.service';
+import { sanitizeNumericText } from '../../../../utils/digits.util';
 import {
   DEMO_LIMITS,
   DemoAccount,
@@ -99,8 +100,9 @@ export class DemoActionDialogComponent {
 
   // ── reset PIN ──────────────────────────────────────────────
 
+  // Digits only — Arabic/Persian ones become 0-9 first, like the create page (BUG-3584).
   onPinInput(value: string, input: HTMLInputElement): void {
-    this.pin = (value ?? '').replace(/\D/g, '').slice(0, 6);
+    this.pin = sanitizeNumericText(value).slice(0, 6);
     if (input.value !== this.pin) input.value = this.pin;
     if (this.fieldError) this.fieldError = this.validatePin();
   }

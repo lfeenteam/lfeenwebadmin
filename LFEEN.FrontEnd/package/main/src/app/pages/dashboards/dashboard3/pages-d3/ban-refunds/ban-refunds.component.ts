@@ -1,4 +1,4 @@
-import { Component, DestroyRef, ElementRef, HostListener, OnInit, QueryList, ViewChildren, afterNextRender, computed, inject, NgZone } from '@angular/core';
+import { ChangeDetectorRef, Component, DestroyRef, ElementRef, HostListener, OnInit, QueryList, ViewChildren, afterNextRender, computed, inject, NgZone } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
@@ -20,6 +20,7 @@ import { ListingBanRefund, NO_REFUND_REASON_OPTIONS, REFUND_SOURCES, RefundListF
 import { RefundResolveDialogComponent, RefundResolveDialogData, RefundResolveResult } from './refund-resolve-dialog/refund-resolve-dialog.component';
 import { RefundRetryDialogComponent, RefundRetryDialogData } from './refund-retry-dialog/refund-retry-dialog.component';
 import { appLocale } from 'src/app/utils/locale-format.util';
+import { captureDialogTrigger, refocusDialogTrigger } from 'src/app/utils/dialog-trigger-focus.util';
 import { AppPluralPipe } from 'src/app/pipes/app-plural.pipe';
 import { SanctionSelectComponent, SanctionSelectOption } from 'src/app/components/dashboard3/sanctions/sanction-select/sanction-select.component';
 
@@ -66,6 +67,7 @@ export class BanRefundsComponent implements OnInit {
   private dialog = inject(MatDialog);
   private route = inject(ActivatedRoute);
   private router = inject(Router);
+  private cdr = inject(ChangeDetectorRef);
 
   readonly canManage = computed(() => this.login.permissions().some(p => p.toLowerCase() === 'banrefunds.manage'));
 
@@ -388,19 +390,27 @@ export class BanRefundsComponent implements OnInit {
   /** Re-sends the refund to the gateway, so it asks first. The row stays locked until the dialog closes. */
   retry(row: ListingBanRefund): void {
     if (this.busyIds.has(row.id) || this.retryingIds.has(row.id)) return;
+    const trigger = captureDialogTrigger();
     this.busyIds.add(row.id);
     this.dialog
       .open<RefundRetryDialogComponent, RefundRetryDialogData, true | undefined>(RefundRetryDialogComponent, {
         width: '480px',
         maxWidth: '95vw',
         panelClass: 'refund-resolve-dialog-panel',
+        ariaLabelledBy: 'refund-retry-title',
+        // The row's buttons stay disabled until afterClosed, so focus is put back there by hand.
+        restoreFocus: false,
         data: { bookingNumber: row.bookingNumber, guestName: row.guestName, amount: this.fmtAmount(row) },
       })
       .afterClosed()
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(confirmed => {
-        if (confirmed) this.sendRetry(row);
-        else this.busyIds.delete(row.id);
+        if (confirmed) {
+          this.sendRetry(row);
+          return;
+        }
+        this.busyIds.delete(row.id);
+        refocusDialogTrigger(trigger, this.cdr);
       });
   }
 
@@ -428,6 +438,7 @@ export class BanRefundsComponent implements OnInit {
    */
   resolve(row: ListingBanRefund): void {
     if (this.busyIds.has(row.id)) return;
+    const trigger = captureDialogTrigger();
     this.busyIds.add(row.id);
     const currencyLabel = this.isSar(row) ? this.translate.instant('d3.banRefunds.currencySar') : (row.currencyCode ?? '');
     this.dialog
@@ -435,13 +446,18 @@ export class BanRefundsComponent implements OnInit {
         width: '480px',
         maxWidth: '95vw',
         panelClass: 'refund-resolve-dialog-panel',
+        ariaLabelledBy: 'refund-resolve-title',
+        restoreFocus: false,
         data: { row, currencyLabel },
       })
       .afterClosed()
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(result => {
         this.busyIds.delete(row.id);
-        if (!result) return;
+        if (!result) {
+          refocusDialogTrigger(trigger, this.cdr);
+          return;
+        }
         if (result.kind === 'stale') {
           this.toastr.error(result.message);
           this.load();

@@ -17,21 +17,23 @@ import { DashboardLoadingComponent } from 'src/app/components/dashboard3/dashboa
 import { getVisiblePages, formatLocalizedNumber } from 'src/app/utils/pagination.util';
 import { parseApiUtc, riyadhCalendarDaysBetween } from 'src/app/utils/date-format.util';
 import { LoginService } from '../../services/login/login.service';
-import { SettlementDetailDialogComponent, SettlementDetailDialogData, SettlementDialogResult } from './components/settlement-detail-dialog/settlement-detail-dialog.component';
+import { SettlementDetailDialogChargeback, SettlementDetailDialogComponent, SettlementDetailDialogData, SettlementDialogResult, SettlementRemainderInfo } from './components/settlement-detail-dialog/settlement-detail-dialog.component';
 import { RecalculationDialogComponent, RecalculationDialogData, RecalculationDialogResult } from './components/recalculation-dialog/recalculation-dialog.component';
 import {
   ACTIONABLE_STATUSES, CURRENT_TAB_STATUSES, OPTIONAL_LIST_STATUSES, PREVIOUS_TAB_STATUSES, RECALCULABLE_STATUSES,
   RecalculationPreviewItem, RecalculationState,
-  Settlement, SettlementDetail, SettlementSummary, recalculationStateOf,
+  Settlement, SettlementChargeback, SettlementDetail, SettlementSummary, recalculationStateOf,
 } from './interfaces/settlement.model';
 import { resolveSettlementError } from './interfaces/settlement-error.util';
 import { SettlementsService } from './services/settlements.service';
 import { MerchantDebtsComponent } from './merchant-debts/merchant-debts.component';
+import { PaymentChargebacksComponent } from './payment-chargebacks/payment-chargebacks.component';
+import { PaymentChargebacksService } from './services/payment-chargebacks.service';
 import { appLocale } from 'src/app/utils/locale-format.util';
 import { AppPluralPipe, translatePlural } from 'src/app/pipes/app-plural.pipe';
 
 /** Kept in the URL as `?tab=` (absent = current) so a link can open the debts tab directly. */
-type SettlementTab = 'current' | 'previous' | 'debts';
+type SettlementTab = 'current' | 'previous' | 'debts' | 'chargebacks';
 type SettlementSort = 'newest' | 'oldest' | 'amountDesc' | 'amountAsc';
 /** BUG-3222: quick filter chips above the current tab's table. */
 type QuickFilter = 'all' | 'late' | 'pending';
@@ -84,7 +86,7 @@ const STATUS_META: Record<string, { key: string; cls: StatusClass }> = {
 @Component({
   selector: 'app-settlements',
   standalone: true,
-  imports: [CommonModule, FormsModule, MaterialModule, TablerIconsModule, TranslateModule, DashboardEmptyComponent, DashboardLoadingComponent, MerchantDebtsComponent, AppPluralPipe],
+  imports: [CommonModule, FormsModule, MaterialModule, TablerIconsModule, TranslateModule, DashboardEmptyComponent, DashboardLoadingComponent, MerchantDebtsComponent, PaymentChargebacksComponent, AppPluralPipe],
   templateUrl: './settlements.component.html',
   styleUrls: ['./settlements.component.scss', './settlements-layout.scss']
 })
@@ -94,6 +96,7 @@ export class SettlementsComponent implements OnInit {
   private dialog = inject(MatDialog);
   private toastr = inject(ToastrService);
   private service = inject(SettlementsService);
+  private chargebacksService = inject(PaymentChargebacksService);
   private login = inject(LoginService);
   private router = inject(Router);
   private route = inject(ActivatedRoute);
@@ -101,6 +104,10 @@ export class SettlementsComponent implements OnInit {
   readonly canExecute = computed(() => this.hasPermission('settlements.execute'));
 
   readonly debtsEnabled = PAGE_FLAGS['settlement-debts'];
+  /** BUG-1485: "Bank chargebacks" tab (its own list, like debts). */
+  readonly chargebacksEnabled = PAGE_FLAGS['payment-chargebacks'];
+  /** Open chargebacks, shown next to the tab label; null until known. */
+  chargebacksOpenCount: number | null = null;
   /** Merchants with a settlement debt, shown next to the tab label; null until known. */
   debtsCount: number | null = null;
   private debtsCountRequest?: Subscription;
@@ -271,6 +278,12 @@ export class SettlementsComponent implements OnInit {
   ngOnInit(): void {
     // The debts tab loads its own list and reports the count, so fetch it here only otherwise.
     if (this.tabFrom(this.route.snapshot.queryParamMap) !== 'debts') this.refreshDebtsCount();
+    if (this.chargebacksEnabled && this.tabFrom(this.route.snapshot.queryParamMap) !== 'chargebacks') {
+      // The tab's badge only — a failure just hides it.
+      this.chargebacksService.list({ pageNumber: 1, pageSize: 1 })
+        .pipe(takeUntilDestroyed(this.destroyRef))
+        .subscribe({ next: page => { this.chargebacksOpenCount = page?.openCount ?? null; }, error: () => { this.chargebacksOpenCount = null; } });
+    }
     this.route.queryParamMap
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(params => {
@@ -317,8 +330,8 @@ export class SettlementsComponent implements OnInit {
   }
 
   load(): void {
-    // The debts tab has its own list (MerchantDebtsComponent).
-    if (this.activeTab === 'debts') return;
+    // The debts and chargebacks tabs have their own lists.
+    if (this.activeTab === 'debts' || this.activeTab === 'chargebacks') return;
     this.listRequest?.unsubscribe();
     this.loading = true;
     this.loadError = false;
@@ -357,8 +370,8 @@ export class SettlementsComponent implements OnInit {
     if (tab === this.activeTab) return;
     this.router.navigate([], {
       relativeTo: this.route,
-      // A merchant filter belongs to the debts tab only.
-      queryParams: { tab: tab === 'current' ? null : tab, accountId: null },
+      // A merchant filter belongs to the debts / chargebacks tab it was set on only.
+      queryParams: { tab: tab === 'current' ? null : tab, accountId: null, chargebackId: null, cbStatus: null },
       queryParamsHandling: 'merge',
     });
   }
@@ -367,10 +380,15 @@ export class SettlementsComponent implements OnInit {
     this.debtsCount = count;
   }
 
+  onChargebacksOpenCount(count: number): void {
+    this.chargebacksOpenCount = count;
+  }
+
   private tabFrom(params: ParamMap): SettlementTab {
     const tab = params.get('tab');
     if (tab === 'previous') return 'previous';
     if (tab === 'debts' && this.debtsEnabled) return 'debts';
+    if (tab === 'chargebacks' && this.chargebacksEnabled) return 'chargebacks';
     return 'current';
   }
 
@@ -386,7 +404,7 @@ export class SettlementsComponent implements OnInit {
     setTimeout(() => { this.moveThumb(); this.revealActiveTab(smooth); });
     this.currentPage = 1;
     this.quickFilter = 'all';
-    if (tab === 'debts') {
+    if (tab === 'debts' || tab === 'chargebacks') {
       this.listRequest?.unsubscribe();
       this.loading = false;
       return;
@@ -579,9 +597,12 @@ export class SettlementsComponent implements OnInit {
     // A full transfer is recorded with transferredAmount = null — the whole net amount went out.
     const transferred = detail.transferredAmount ?? detail.netAmount;
     const remaining = Math.max(0, Math.round((detail.netAmount - transferred) * 100) / 100);
-    const originRef = detail.originatingPayoutId
-      ? this.allSettlements.find(r => r.id === detail.originatingPayoutId)?.payoutReference || ''
-      : '';
+    // BUG-1489: the API names the original payout itself; the loaded list is only a fallback for an
+    // older API (and usually misses it — the original sits on the "previous" tab).
+    const isRemainder = detail.isRemainder ?? !!detail.originatingPayoutId;
+    const originalId = detail.originalPayoutId?.trim() || detail.originatingPayoutId?.trim() || null;
+    const originRef = detail.originatingPayoutReference?.trim()
+      || (originalId ? this.allSettlements.find(r => r.id === originalId)?.payoutReference || '' : '');
     const dialogRef = this.dialog.open(SettlementDetailDialogComponent, {
       width: '900px',
       maxWidth: '92vw',
@@ -637,8 +658,10 @@ export class SettlementsComponent implements OnInit {
         processedBy: detail.lastActionByAdminName?.trim() || EMPTY,
         receiptUrl: detail.receiptUrl?.trim() || null,
         rejectionReason: detail.status === 'Failed' ? (detail.notes?.trim() || null) : null,
-        isRemainder: !!detail.originatingPayoutId,
+        isRemainder,
         originatingReference: originRef,
+        remainder: isRemainder ? this.toRemainderInfo(detail, originalId) : null,
+        chargebacks: (detail.chargebacks ?? []).map(c => this.toChargebackLine(c)),
       } as SettlementDetailDialogData
     });
 
@@ -651,11 +674,66 @@ export class SettlementsComponent implements OnInit {
         trigger.focus();
       }
       if (!result) return;
+      // A remainder's link to its original payout: open that one; reload only if the list went stale.
+      if (result.decision === 'openOriginal') {
+        if (result.refresh) { this.load(); this.refreshDebtsCount(); }
+        this.openById(result.id, trigger);
+        return;
+      }
       this.load();
       this.refreshDebtsCount();
       // Recalculated from inside the dialog: reopen it on the new totals so execute can go ahead.
       if (result.decision === 'recalculated') this.reopen(detail.id, trigger);
     });
+  }
+
+  /**
+   * BUG-1489: how a remainder payout came about. Null when the API didn't send the figures (older
+   * build) — the dialog then falls back to the one-line notice.
+   */
+  private toRemainderInfo(detail: SettlementDetail, originalId: string | null): SettlementRemainderInfo | null {
+    if (detail.originalNetAmount == null && detail.previouslyTransferredAmount == null) return null;
+    const num = (v: number | null | undefined): string => (typeof v === 'number' ? this.fmtAmount(v) : EMPTY);
+    return {
+      originalPayoutId: originalId,
+      originalNetFormatted: num(detail.originalNetAmount),
+      previouslyTransferredFormatted: num(detail.previouslyTransferredAmount),
+      // This payout's own amount is the remainder; netAmount covers a missing remainderAmount.
+      remainderFormatted: num(detail.remainderAmount ?? detail.netAmount),
+      partialReason: detail.originatingPartialReason?.trim() || EMPTY,
+    };
+  }
+
+  /** Opens a payout's details by id — e.g. a remainder's original, which may be on another tab. */
+  private openById(id: string, trigger?: HTMLElement): void {
+    if (this.viewingId) return;
+    this.viewingId = id;
+    this.service.get(id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: detail => {
+        this.viewingId = null;
+        this.openDetailDialog(detail, trigger);
+      },
+      error: err => {
+        this.viewingId = null;
+        this.toastr.error(resolveSettlementError(err, this.translate));
+      },
+    });
+  }
+
+  /** BUG-1485: a payout's chargeback, as the detail dialog lists it. */
+  private toChargebackLine(c: SettlementChargeback): SettlementDetailDialogChargeback {
+    const kind = c.kind === 'Deduction' ? 'deduction' : c.kind === 'Return' ? 'return' : 'paymentLine';
+    const amount = typeof c.amount === 'number' ? c.amount : 0;
+    const status = (c.status ?? '').trim();
+    return {
+      chargebackId: c.chargebackId?.trim() || null,
+      kind,
+      bookingNumber: c.bookingNumber?.trim() || EMPTY,
+      reference: c.reference?.trim() || EMPTY,
+      amount: (amount > 0 ? '+' : '') + this.fmtAmount(amount),
+      statusKey: ['Open', 'Won', 'Lost'].includes(status) ? `d3.chargebacks.status.${status}` : null,
+      status: status || EMPTY,
+    };
   }
 
   private reopen(id: string, trigger?: HTMLElement): void {

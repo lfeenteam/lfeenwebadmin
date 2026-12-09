@@ -37,6 +37,15 @@
       </button>
     </div>
   } @else {
+    @if (forecastPrefill(); as fp) {
+      <p class="po-note po-note--box" role="status" data-role="forecast-prefill">
+        <i-tabler name="chart-line" class="icon-18"></i-tabler>
+        <span>
+          {{ (fp.city ? "d3.platformOffers.form.prefillFromForecastCity" : "d3.platformOffers.form.prefillFromForecast")
+              | translate: { city: fp.city } }}
+        </span>
+      </p>
+    }
     <form [formGroup]="form" (ngSubmit)="submit()">
       <main class="form-layout">
         <div class="accordion">

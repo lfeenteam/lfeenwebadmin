@@ -2,7 +2,9 @@ import { Component, DestroyRef, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { HttpErrorResponse } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
-import { MatDialogRef, MAT_DIALOG_DATA } from '@angular/material/dialog';
+import { MatDialog, MatDialogRef, MAT_DIALOG_DATA } from '@angular/material/dialog';
+import { filter } from 'rxjs';
+import { confirmLeaveUnsaved } from 'src/app/utils/confirm-leave-unsaved.util';
 import { TablerIconsModule } from 'angular-tabler-icons';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { appLocale } from 'src/app/utils/locale-format.util';
@@ -42,16 +44,34 @@ export class CancellationResolveDialogComponent {
   private service = inject(CancellationRefundsService);
   private translate = inject(TranslateService);
   private destroyRef = inject(DestroyRef);
+  private dialog = inject(MatDialog);
 
   readonly referenceMax = RESOLVE_REFERENCE_MAX_LENGTH;
   readonly noteMax = RESOLVE_NOTE_MAX_LENGTH;
   /** Prefilled with what the booking still owes the guest. */
-  amount: number | string | null = this.data.row.amount > 0 ? this.data.row.amount : null;
+  private readonly initialAmount: number | null = this.data.row.amount > 0 ? this.data.row.amount : null;
+  amount: number | string | null = this.initialAmount;
   referenceNumber = '';
   note = '';
   submitting = false;
   submitted = false;
   serverError: string | null = null;
+  /** A "leave without saving?" confirm is already showing. */
+  private confirmingLeave = false;
+
+  constructor() {
+    // Opened with disableClose so a request in flight can't be hidden; Esc and the backdrop
+    // still dismiss it otherwise, asking first when something was typed (BUG-3608).
+    this.dialogRef.backdropClick().pipe(takeUntilDestroyed()).subscribe(() => this.dismiss());
+    this.dialogRef.keydownEvents()
+      .pipe(filter(e => e.key === 'Escape'), takeUntilDestroyed())
+      .subscribe(() => this.dismiss());
+  }
+
+  private get isDirty(): boolean {
+    const amount = this.amount === null || this.amount === '' ? null : Number(this.amount);
+    return amount !== this.initialAmount || !!this.referenceNumber.trim() || !!this.note.trim();
+  }
 
   get currentDir(): 'rtl' | 'ltr' {
     return this.translate.currentLang === 'en' ? 'ltr' : 'rtl';
@@ -123,5 +143,19 @@ export class CancellationResolveDialogComponent {
 
   close(): void {
     if (!this.submitting) this.dialogRef.close(undefined);
+  }
+
+  /** Esc / backdrop: never mid-request, and only after confirming when the form was edited. */
+  private dismiss(): void {
+    if (this.submitting || this.confirmingLeave) return;
+    if (!this.isDirty) {
+      this.close();
+      return;
+    }
+    this.confirmingLeave = true;
+    confirmLeaveUnsaved(this.dialog).then(leave => {
+      this.confirmingLeave = false;
+      if (leave) this.close();
+    });
   }
 }

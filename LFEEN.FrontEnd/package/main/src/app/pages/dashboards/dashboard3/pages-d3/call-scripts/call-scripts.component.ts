@@ -379,6 +379,7 @@ export class CallScriptsComponent implements OnInit {
     const dialogRef = this.dialog.open(CallScriptDialogComponent, {
       width: '960px',
       maxWidth: '95vw',
+      ariaLabelledBy: 'call-script-dialog-title',
       data: { scenarios: CALL_SCRIPT_SCENARIOS },
     });
 
@@ -396,6 +397,7 @@ export class CallScriptsComponent implements OnInit {
     const dialogRef = this.dialog.open(CallScriptDialogComponent, {
       width: '960px',
       maxWidth: '95vw',
+      ariaLabelledBy: 'call-script-dialog-title',
       data: { scenarios: CALL_SCRIPT_SCENARIOS, script },
     });
 

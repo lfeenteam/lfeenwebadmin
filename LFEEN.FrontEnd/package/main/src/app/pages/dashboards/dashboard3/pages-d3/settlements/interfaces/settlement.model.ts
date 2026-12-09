@@ -84,13 +84,53 @@ export interface SettlementEntry {
   isRefundAfterSettlement?: boolean;
 }
 
+/**
+ * BUG-1485: a chargeback settled in this payout. `amount` is signed: negative = deducted from the
+ * merchant, positive = returned. Deduction / Return are in grossAmount / netAmount but NOT in
+ * `entries`; PaymentLineReduction is already inside its payment line — never add it again.
+ */
+export type SettlementChargebackKind = 'Deduction' | 'Return' | 'PaymentLineReduction' | (string & {});
+
+export interface SettlementChargeback {
+  chargebackId?: string | null;
+  bookingId?: string | null;
+  bookingNumber: string | null;
+  bookingPaymentId?: string | null;
+  kind: SettlementChargebackKind;
+  amount: number;
+  reference: string | null;
+  status: string | null;
+  currencyCode?: string | null;
+}
+
 export interface SettlementDetail extends Settlement {
   /** Detail endpoint only — the list response doesn't carry it. */
   hostName: string | null;
   bank: SettlementBank | null;
   bankInfoStatus: string | null;
   contactPhoneNumber: string | null;
+  /**
+   * When `isRemainder` is true these are the ORIGINAL payout's bookings (and the period is the
+   * original's too) — never sum them as the remainder amount; that is `remainderAmount`.
+   */
   entries: SettlementEntry[];
+  /** BUG-1485; absent on an older API. */
+  chargebacks?: SettlementChargeback[] | null;
+
+  // ── Remainder of a partial transfer (BUG-1489 / TAS-3075). Absent on an older API. ──
+  isRemainder?: boolean;
+  /** payoutReference of the payout whose partial transfer left this remainder. */
+  originatingPayoutReference?: string | null;
+  /** Id of that original payout — opens its details. */
+  originalPayoutId?: string | null;
+  /** What the original payout owed in full. */
+  originalNetAmount?: number | null;
+  /** What was actually sent on the original payout. */
+  previouslyTransferredAmount?: number | null;
+  /** The partial-transfer reason recorded on the original payout. */
+  originatingPartialReason?: string | null;
+  /** What is still owed — this payout's own amount. */
+  remainderAmount?: number | null;
 }
 
 /** Response of execute / fail / retry / receipt — has no `id` and no `netAmount`. */

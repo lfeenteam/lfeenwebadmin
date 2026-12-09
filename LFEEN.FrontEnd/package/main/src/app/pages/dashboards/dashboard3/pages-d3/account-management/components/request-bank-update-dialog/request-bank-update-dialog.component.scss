@@ -1,0 +1,36 @@
+// Reason field of the "request a bank account update" dialog; the shell is the shared .d3c dialog.
+.rbu-field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+
+  label {
+    font: 600 13px/1.5 'Cairo', sans-serif;
+    color: var(--d3-slate-700);
+  }
+
+  textarea {
+    box-sizing: border-box;
+    width: 100%;
+    min-height: 96px;
+    padding: 10px 12px;
+    border: 1px solid var(--d3-slate-200);
+    border-radius: 12px;
+    background: var(--d3-ink-0);
+    color: var(--d3-slate-900);
+    font: 400 14px/1.7 'Cairo', sans-serif;
+    resize: vertical;
+    outline: none;
+    transition: border-color 0.2s ease, box-shadow 0.2s ease;
+
+    &:focus { border-color: var(--d3-slate-900); box-shadow: 0 0 0 3px color-mix(in srgb, var(--d3-slate-900) 10%, transparent); }
+    &:disabled { opacity: 0.7; }
+  }
+}
+
+.rbu-counter {
+  align-self: flex-end;
+  color: var(--d3-slate-500);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}

@@ -183,7 +183,7 @@
                   <button type="button" class="fs-sw" role="switch" [attr.aria-checked]="isChecked(f)" [attr.data-status]="status(f)"
                     [class.is-busy]="busy.has(f.key)" [attr.aria-busy]="busy.has(f.key)" [attr.aria-disabled]="busy.has(f.key) || null"
                     [disabled]="!f.isEnabled && !f.serverReady"
-                    [attr.aria-label]="(isChecked(f) ? 'd3.featureSwitches.lock' : 'd3.featureSwitches.unlock') | translate: {}"
+                    [attr.aria-label]="name(f)"
                     (click)="onSwitch(f, $event)">
                     <span class="fs-sw__warn"></span>
                   </button>

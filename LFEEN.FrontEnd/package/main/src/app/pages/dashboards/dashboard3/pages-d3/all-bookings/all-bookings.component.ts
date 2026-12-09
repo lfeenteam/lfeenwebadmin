@@ -250,6 +250,12 @@ export class AllBookingsComponent implements OnInit {
         takeUntilDestroyed(this.destroyRef),
       )
       .subscribe((res: BookingListResponse | null) => {
+        // A restored ?page= (or bookings removed since) can point past the last page — step back.
+        if (res && res.data.length === 0 && res.totalCount > 0 && this.currentPage > res.totalPages) {
+          this.currentPage = Math.max(1, res.totalPages);
+          this.reload();
+          return;
+        }
         this.loadError = !res;
         if (res) this.loadForbidden = false;
         if (res) {

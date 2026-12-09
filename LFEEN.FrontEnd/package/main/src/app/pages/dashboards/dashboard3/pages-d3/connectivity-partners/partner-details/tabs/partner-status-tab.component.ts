@@ -19,8 +19,15 @@ import {
   ConnectConfirmData,
   ConnectConfirmDialogComponent,
   ConnectConfirmResult,
+  CONNECT_CONFIRM_A11Y,
 } from '../../components/connect-confirm-dialog.component';
-import { connectDate, connectErrorMessage, readConnectError } from '../../connectivity.util';
+import {
+  certStepTitle,
+  connectDate,
+  connectErrorMessage,
+  missingCertSteps,
+  readConnectError,
+} from '../../connectivity.util';
 import { PARTNER_STATUS_TONES } from '../../connectivity.labels';
 import type { PartnerTab } from '../partner-details.component';
 
@@ -191,20 +198,39 @@ export class PartnerStatusTabComponent implements OnChanges {
         this.saving = false;
         const e = readConnectError(err);
         if (e.code === 'PARTNER_NOT_CERTIFIED') {
-          this.notCertified(body, e.message);
+          this.notCertified(body);
           return;
         }
-        this.toastr.error(e.code === 'PARTNER_INVALID' && e.message ? e.message : connectErrorMessage(e, this.translate));
+        this.toastr.error(connectErrorMessage(e, this.translate));
       },
     });
   }
 
-  /** 409 PARTNER_NOT_CERTIFIED: show the missing steps; open the report or go on at our own risk. */
-  private notCertified(body: PartnerBody, message: string): void {
+  /**
+   * 409 PARTNER_NOT_CERTIFIED. The server's message is English for developers (step keys and an
+   * API parameter), so the missing steps are named from the certification report instead.
+   */
+  private notCertified(body: PartnerBody): void {
+    this.saving = true;
+    this.service.certification(this.partner.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: report => {
+        this.saving = false;
+        this.askSkipCertification(body, missingCertSteps(report).map(s => certStepTitle(this.translate, s)));
+      },
+      // No report: the dialog still offers to open it or go on.
+      error: () => {
+        this.saving = false;
+        this.askSkipCertification(body, []);
+      },
+    });
+  }
+
+  /** Show the missing steps; open the report or go on at our own risk. */
+  private askSkipCertification(body: PartnerBody, missing: string[]): void {
     this.confirm({
       title: this.t('status.notCertifiedTitle'),
-      lines: [this.t('status.notCertifiedDesc')],
-      detail: message || null,
+      lines: [this.t(missing.length ? 'status.notCertifiedDesc' : 'status.notCertifiedNoList')],
+      items: missing,
       confirmLabel: this.t('status.skipCheck'),
       altLabel: this.t('status.openReport'),
       tone: 'danger',
@@ -245,6 +271,7 @@ export class PartnerStatusTabComponent implements OnChanges {
 
   private confirm(data: ConnectConfirmData) {
     return this.dialog.open<ConnectConfirmDialogComponent, ConnectConfirmData, ConnectConfirmResult>(ConnectConfirmDialogComponent, {
+      ...CONNECT_CONFIRM_A11Y,
       width: '520px',
       maxWidth: '94vw',
       disableClose: true,

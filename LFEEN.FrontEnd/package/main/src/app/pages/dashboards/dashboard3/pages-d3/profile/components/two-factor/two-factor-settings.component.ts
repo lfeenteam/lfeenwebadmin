@@ -127,6 +127,8 @@ export class TwoFactorSettingsComponent implements OnInit {
       panelClass: 'change-password-dialog-panel',
       direction: this.currentDir,
       autoFocus: 'first-tabbable' as const,
+      // Every two-factor dialog puts this id on its heading.
+      ariaLabelledBy: 'tf-dialog-title',
     };
   }
 }

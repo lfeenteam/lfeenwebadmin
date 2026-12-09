@@ -30,8 +30,8 @@
   width: 44px;
   height: 44px;
   border-radius: 50%;
-  background: var(--d3-indigo-50);
-  color: var(--d3-indigo-700);
+  background: var(--d3-ink-100);
+  color: var(--d3-ink-900);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -133,18 +133,17 @@
 
   &.is-changed {
     .figure-old { color: var(--d3-ink-500); text-decoration: line-through; }
-    .figure-new { color: var(--d3-indigo-700); font-weight: 800; }
+    .figure-new { color: var(--d3-ink-900); font-weight: 900; }
   }
 }
 
 .figure-label { color: var(--d3-ink-600); }
-.figure-old, .figure-new { direction: ltr; text-align: start; display: inline-flex; align-items: center; gap: 4px; }
+// The cells follow the dialog's direction (aligned under their headers); only the <bdi> number inside is LTR.
+.figure-old, .figure-new { display: inline-flex; align-items: center; gap: 4px; font-variant-numeric: tabular-nums; }
 
 // new − old: red when the payout shrinks, green when it grows.
 .figure-diff {
-  direction: ltr;
-  unicode-bidi: isolate;
-  text-align: start;
+  font-variant-numeric: tabular-nums;
   color: var(--d3-ink-500);
   &.is-down { color: var(--d3-red-700); font-weight: 800; }
   &.is-up { color: var(--d3-green-700); font-weight: 800; }
@@ -300,11 +299,12 @@
   &:hover:not(:disabled) { background: var(--d3-slate-50); }
 }
 
+// Site ink, like the settlement detail dialog's approve button.
 .btn-primary {
   flex: 1 1 auto;
-  background: var(--d3-indigo-700);
+  background: var(--d3-ink-900);
   color: var(--d3-ink-0);
-  &:hover:not(:disabled) { filter: brightness(0.93); }
+  &:hover:not(:disabled) { opacity: 0.88; }
 }
 
 .spinner {
@@ -312,7 +312,7 @@
   height: 16px;
   border-radius: 50%;
   border: 2px solid var(--d3-slate-200);
-  border-top-color: var(--d3-indigo-700);
+  border-top-color: var(--d3-ink-900);
   animation: recalc-spin 0.8s linear infinite;
 
   &--light { border-color: color-mix(in srgb, var(--d3-ink-0) 40%, transparent); border-top-color: var(--d3-ink-0); }

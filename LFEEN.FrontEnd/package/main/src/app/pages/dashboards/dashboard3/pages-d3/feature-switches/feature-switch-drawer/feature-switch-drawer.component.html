@@ -21,7 +21,7 @@
           <span class="fs-sw-wrap" [matTooltip]="blocked ? ('d3.featureSwitches.unlockNotReady' | translate) : ''">
             <button type="button" class="fs-sw" role="switch" [attr.aria-checked]="feature.isEnabled" [attr.data-status]="status"
               [class.is-busy]="busy" [attr.aria-busy]="busy" [attr.aria-disabled]="busy || null" [disabled]="blocked"
-              [attr.aria-label]="(feature.isEnabled ? 'd3.featureSwitches.lock' : 'd3.featureSwitches.unlock') | translate"
+              [attr.aria-label]="name"
               (click)="toggle()"><span class="fs-sw__warn"></span></button>
           </span>
         }
