@@ -5,9 +5,10 @@ import { ActivatedRoute, ParamMap, Router } from '@angular/router';
 import { MatDialog } from '@angular/material/dialog';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { TablerIconsModule } from 'angular-tabler-icons';
-import { Subscription } from 'rxjs';
+import { Subject, Subscription, debounceTime, distinctUntilChanged, map } from 'rxjs';
 import { DashboardEmptyComponent } from 'src/app/components/dashboard3/dashboard-empty/dashboard-empty.component';
 import { DashboardLoadingComponent } from 'src/app/components/dashboard3/dashboard-loading/dashboard-loading.component';
+import { AppPluralPipe } from 'src/app/pipes/app-plural.pipe';
 import { formatApiDateLocal, parseApiUtc } from 'src/app/utils/date-format.util';
 import { appLocale } from 'src/app/utils/locale-format.util';
 import { getVisiblePages, formatLocalizedNumber } from 'src/app/utils/pagination.util';
@@ -34,7 +35,7 @@ const STATUS_FILTERS: readonly StatusFilter[] = ['all', 'Open', 'Won', 'Lost'];
 @Component({
   selector: 'app-payment-chargebacks',
   standalone: true,
-  imports: [CommonModule, TranslateModule, TablerIconsModule, DashboardEmptyComponent, DashboardLoadingComponent],
+  imports: [CommonModule, TranslateModule, TablerIconsModule, DashboardEmptyComponent, DashboardLoadingComponent, AppPluralPipe],
   templateUrl: './payment-chargebacks.component.html',
   styleUrl: './payment-chargebacks.component.scss'
 })
@@ -61,8 +62,9 @@ export class PaymentChargebacksComponent implements OnInit {
   readonly pageSize = CHARGEBACK_PAGE_SIZE;
 
   items: PaymentChargeback[] = [];
-  /** Narrows the loaded page only — the API has no search parameter. */
+  /** Sent to the API (filtered before paging, so the count and pages follow it). */
   searchQuery = '';
+  private readonly search$ = new Subject<string>();
   totalCount = 0;
   openCount: number | null = null;
   openAmount: number | null = null;
@@ -75,6 +77,14 @@ export class PaymentChargebacksComponent implements OnInit {
     this.translate.onLangChange
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(event => { this.currentLang = event.lang; });
+
+    // A new term starts again from page 1; load() drops the reply of the previous one.
+    this.search$
+      .pipe(map(term => term.trim()), debounceTime(400), distinctUntilChanged(), takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => {
+        this.pageNumber = 1;
+        this.load();
+      });
   }
 
   ngOnInit(): void {
@@ -99,17 +109,9 @@ export class PaymentChargebacksComponent implements OnInit {
       : './assets/images/logos/saudi-riyal.svg';
   }
 
-  /** Rows of the loaded page that match the search box (reference, booking, payment, merchant). */
-  get visibleItems(): PaymentChargeback[] {
-    const q = this.searchQuery.trim().toLowerCase();
-    if (!q) return this.items;
-    return this.items.filter(i =>
-      [i.reference, i.bookingNumber, i.paymentNumber, i.merchantName]
-        .some(v => (v ?? '').toLowerCase().includes(q)));
-  }
-
   onSearch(value: string): void {
     this.searchQuery = value;
+    this.search$.next(value);
   }
 
   /** Two letters for the merchant avatar. */
@@ -148,6 +150,7 @@ export class PaymentChargebacksComponent implements OnInit {
     const query: PaymentChargebackQuery = {
       status: this.statusFilter === 'all' ? undefined : this.statusFilter,
       accountId: this.accountFilter ?? undefined,
+      search: this.searchQuery.trim() || undefined,
       pageNumber: this.pageNumber,
       pageSize: this.pageSize
     };

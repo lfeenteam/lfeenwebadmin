@@ -420,7 +420,9 @@
         "gone": "The link expired or is blocked",
         "notIcal": "The link isn’t a calendar",
         "tooLarge": "Calendar too large or too many redirects",
-        "readError": "The calendar couldn’t be processed"
+        "readError": "The calendar couldn’t be processed",
+        "addressNotAllowed": "Calendar address not allowed",
+        "syncFailed": "Sync failed"
       },
       "kinds": {
         "ChannelManager": "Channel manager",
@@ -430,11 +432,13 @@
       "connectionStatus": {
         "Shadow": "Shadow",
         "Active": "Active",
-        "Paused": "Paused"
+        "Paused": "Paused",
+        "Disconnected": "Disconnected"
       },
       "environments": {
         "Live": "Production",
-        "Test": "Test"
+        "Test": "Test",
+        "Staging": "Staging"
       },
       "connections": {
         "title": "Channel links",
@@ -840,6 +844,9 @@
         "hint": "This account was made automatically when the demo link was opened. Area and notes come from the link and only admins can see them."
       },
       "activation": {
+        "notFoundTitle": "Activation request not found",
+        "notFoundDesc": "This request doesn't exist or has been deleted.",
+        "backToList": "Back to activation requests",
         "title": "Activation requests",
         "subtitle": "Demo hosts who asked for a real account. Most recent activity first.",
         "badge": "Activation request",
@@ -3011,6 +3018,8 @@
         "loadTitle": "Couldn't load the agreements",
         "loadVersionTitle": "Couldn't load this version",
         "loadDesc": "Check your connection and try again.",
+        "notFoundDesc": "This version doesn't exist or has been deleted.",
+        "backToList": "Back to agreements",
         "forbidden": "You don't have permission to do this",
         "notFound": "Agreement not found",
         "network": "Couldn't reach the service, please try again",
@@ -3363,6 +3372,8 @@
         "unchanged": "No change",
         "lockedNote": "Core details are fixed and can't be edited by the host from settings",
         "guestsNote": "Guests keep seeing the current values until approval",
+        "pendingNoteBank": "Payouts keep going to the current bank account until approval",
+        "pendingNoteCommercialRegister": "The current register details stay in effect until approval",
         "zoom": "Zoom",
         "certificate": "Register certificate",
         "ibanLetter": "IBAN letter"
@@ -3408,6 +3419,7 @@
       },
       "compare": {
         "current": "Current (visible to guests)",
+        "currentPlain": "Current",
         "requested": "Requested"
       },
       "fields": {
@@ -3455,6 +3467,8 @@
       "confirm": {
         "approveTitle": "Approve change",
         "approveMessage": "The new values become visible to guests right away, and the account owner is notified.",
+        "approveMessageBank": "Upcoming payouts will go to the new IBAN, and the account owner is notified.",
+        "approveMessageCommercialRegister": "The new commercial register details take effect right away, and the account owner is notified.",
         "rejectTitle": "Reject change",
         "rejectMessage": "The current values stay as they are, and the owner receives your reason as written."
       },
@@ -4127,6 +4141,7 @@
       }
     },
     "teamManagement": {
+      "backToList": "Back to team management",
       "title": "Team & Administrators Management",
       "stats": {
         "totalEmployees": "Total Employees",
@@ -4713,6 +4728,11 @@
       "manager": "Responsible Manager",
       "activePermissionsCount": "{{count}} active permissions",
       "noPermissions": "No permissions defined for this department",
+      "roleNotFound": {
+        "title": "Role not found",
+        "desc": "This role doesn't exist or has been deleted.",
+        "back": "Back to roles"
+      },
       "rolePermsEdit": {
         "saveBtn": "Save changes",
         "saveSuccess": "Role permissions updated",
@@ -7221,7 +7241,7 @@
       "emptyTitle": "No bank chargebacks",
       "emptyDesc": "No bank chargeback has been recorded yet.",
       "emptyFilteredDesc": "No chargebacks match the current filter.",
-      "total": "{{count}} chargebacks",
+      "total": { "zero": "No chargebacks", "one": "{{count}} chargeback", "other": "{{count}} chargebacks" },
       "stats": {
         "openCount": "Open chargebacks",
         "openCountHint": "Waiting for the bank's decision",
@@ -7697,6 +7717,9 @@
         "accountNotFound": "The merchant account doesn't exist or isn't active",
         "notFoundTitle": "Account not found",
         "sameAdminNotAllowed": "You can't approve a request you submitted — another admin has to approve it",
+        "alreadyDecided": "This request was already reviewed by another admin — the list was refreshed",
+        "inProgress": "This request is being processed — wait a moment, then refresh the page",
+        "identityRequired": "We couldn't verify your identity — sign in again, then retry",
         "tooManyDecimals": "The amount accepts up to 2 decimal places",
         "generic": "Something went wrong, please try again"
       },
@@ -8840,6 +8863,7 @@
         "button": "Request a bank account update",
         "title": "Request a bank account update",
         "message": "The owner of “{{name}}” is notified with the reason you write. Nothing changes on the account; the owner updates the IBAN from their app and the request is reviewed here.",
+        "messageNoName": "The account owner is notified with the reason you write. Nothing changes on the account; the owner updates the IBAN from their app and the request is reviewed here.",
         "reasonLabel": "Reason (shown to the owner)",
         "reasonPlaceholder": "e.g. The bank rejected the last transfer. Please update your IBAN.",
         "send": "Send request",
@@ -8915,7 +8939,8 @@
         "rejectSuccess": "Account request has been rejected successfully",
         "rejectionRequired": "Please enter a rejection reason before proceeding",
         "errors": {
-          "notSubmitted": "Can't decide yet: the account owner hasn't submitted it for review"
+          "notSubmitted": "Can't decide yet: the account owner hasn't submitted it for review",
+          "notPending": "A decision has already been made on this account. The page was refreshed to show its current status"
         },
         "confirm": {
           "approveTitle": "Confirm Account Approval",

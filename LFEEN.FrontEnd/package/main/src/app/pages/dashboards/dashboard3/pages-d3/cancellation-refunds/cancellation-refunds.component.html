@@ -5,13 +5,13 @@
     <div class="cr-head-main">
       <span class="cr-head-icon"><i-tabler name="receipt-refund"></i-tabler></span>
       <div class="cr-head-text">
-        <h1 class="cr-title">
+        <h2 class="cr-title">
           {{ 'd3.cancellationRefunds.title' | translate }}
           @if (!loadError && totalCount > 0) {
             <!-- totalCount comes from the API, so it covers every page. -->
             <span class="cr-count">{{ fmt(totalCount) }}</span>
           }
-        </h1>
+        </h2>
         <p class="cr-intro">{{ 'd3.cancellationRefunds.intro' | translate }}</p>
       </div>
     </div>

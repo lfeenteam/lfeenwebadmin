@@ -30,7 +30,7 @@
           <span class="pcr-avatar">{{ heroInitials }}</span>
         }
         <div class="pcr-who">
-          <h1>{{ heroName }}</h1>
+          <h2>{{ heroName }}</h2>
           @if (profile.locked.legalName && profile.locked.legalName !== heroName) {
             <p>{{ profile.locked.legalName }}</p>
           }
@@ -104,7 +104,7 @@
 
         @let bReq = showRequested(b) ? b.requested : null;
         <div class="pcr-cmp" [class.is-single]="!bReq">
-          <ng-container *ngTemplateOutlet="cmpHead; context: { single: !bReq }"></ng-container>
+          <ng-container *ngTemplateOutlet="cmpHead; context: { single: !bReq, section: 'Branding' }"></ng-container>
 
           <!-- Logo -->
           @let logoChanged = !!bReq && differs(bReq.logoUrl, b.current.logoUrl);
@@ -169,7 +169,7 @@
 
         @let crReq = showRequested(cr) ? cr.requested : null;
         <div class="pcr-cmp" [class.is-single]="!crReq">
-          <ng-container *ngTemplateOutlet="cmpHead; context: { single: !crReq }"></ng-container>
+          <ng-container *ngTemplateOutlet="cmpHead; context: { single: !crReq, section: 'CommercialRegister' }"></ng-container>
 
           @let expiryChanged = !!crReq && differs(crReq.expiryDate, cr.current.expiryDate);
           <div class="pcr-row" [class.is-changed]="expiryChanged">
@@ -221,7 +221,7 @@
 
         @let bkReq = showRequested(bk) ? bk.requested : null;
         <div class="pcr-cmp" [class.is-single]="!bkReq">
-          <ng-container *ngTemplateOutlet="cmpHead; context: { single: !bkReq }"></ng-container>
+          <ng-container *ngTemplateOutlet="cmpHead; context: { single: !bkReq, section: 'Bank' }"></ng-container>
 
           <!-- IBAN: in full, grouped by 4 -->
           @let ibanChanged = !!bkReq && ibanDiffers(bkReq.iban, bk.current.iban);
@@ -361,11 +361,11 @@
 </ng-template>
 
 <!-- Column titles of the comparison -->
-<ng-template #cmpHead let-single="single">
+<ng-template #cmpHead let-single="single" let-section="section">
   @if (!single) {
     <div class="pcr-row is-head">
       <span class="pcr-row__label">{{ 'd3.profileChanges.layout.field' | translate }}</span>
-      <span class="pcr-row__cur">{{ 'd3.profileChanges.compare.current' | translate }}</span>
+      <span class="pcr-row__cur">{{ currentColumnKey(section) | translate }}</span>
       <span class="pcr-row__arrow" aria-hidden="true"></span>
       <span class="pcr-row__new is-title">{{ 'd3.profileChanges.compare.requested' | translate }}</span>
     </div>
@@ -434,7 +434,7 @@
         @if (isPending(view)) {
           <i-tabler name="clock" class="icon-14"></i-tabler>
           @if (canReview()) {
-            {{ 'd3.profileChanges.layout.guestsNote' | translate }}
+            {{ pendingNoteKey(section) | translate }}
           } @else {
             {{ 'd3.profileChanges.noReviewPermission' | translate }}
           }
@@ -444,7 +444,7 @@
         }
       </span>
       @if (canDecide(view)) {
-        <button type="button" class="pcr-btn pcr-btn--reject" [disabled]="!!submitting" (click)="startReject(section)">
+        <button type="button" class="pcr-btn pcr-btn--reject" [id]="'pcr-reject-' + section" [disabled]="!!submitting" (click)="startReject(section)">
           <i-tabler name="circle-x" class="icon-18"></i-tabler>
           <span>{{ 'd3.profileChanges.actions.reject' | translate }}</span>
         </button>

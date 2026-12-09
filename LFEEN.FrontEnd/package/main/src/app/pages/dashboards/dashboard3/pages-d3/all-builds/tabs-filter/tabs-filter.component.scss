@@ -205,6 +205,14 @@
   background: var(--d3-ink-0);
   box-shadow: 0px 1px 3px 0px #0000001A;
   box-sizing: border-box;
+  transition: border-color 0.15s, box-shadow 0.15s;
+
+  // Focus shows on the box (dark border + halo, as in bookings) instead of a sharp ring on the
+  // borderless input inside it.
+  &:focus-within {
+    border-color: var(--d3-ink-900);
+    box-shadow: 0 0 0 4px rgba(17, 24, 39, 0.06);
+  }
 
   .search-icon {
     flex-shrink: 0;
@@ -225,6 +233,8 @@
     border: none;
     outline: none;
     background: transparent;
+
+    &:focus-visible { outline: none !important; }
     font-family: inherit;
     font-size: 14px;
     font-weight: 600;

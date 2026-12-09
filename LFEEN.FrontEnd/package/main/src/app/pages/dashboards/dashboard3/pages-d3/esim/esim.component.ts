@@ -32,6 +32,7 @@ import {
   EsimReasonAction, EsimStateReasonDialogComponent, EsimStateReasonDialogData, EsimStateReasonResult,
 } from './esim-state-reason-dialog/esim-state-reason-dialog.component';
 import { appLocale } from 'src/app/utils/locale-format.util';
+import { ADMIN_SEARCH_MAX_LENGTH, clampSearch } from '../../utils/search-text.util';
 
 type ScopeTab = EsimScope | 'all';
 
@@ -87,6 +88,8 @@ export class EsimComponent implements OnInit {
   coverageOptions: EsimDestinationOption[] = [];
   readonly networkOptions = ESIM_NETWORK_OPTIONS;
   searchQuery = '';
+  /** The API rejects a longer search with a 400 (BUG-3634). */
+  readonly searchMax = ADMIN_SEARCH_MAX_LENGTH;
   private searchInput$ = new Subject<string>();
   currentPage = 1;
 
@@ -365,6 +368,7 @@ export class EsimComponent implements OnInit {
   }
 
   onSearchChange(value: string): void {
+    value = clampSearch(value);
     this.searchQuery = value;
     this.searchInput$.next(value);
   }

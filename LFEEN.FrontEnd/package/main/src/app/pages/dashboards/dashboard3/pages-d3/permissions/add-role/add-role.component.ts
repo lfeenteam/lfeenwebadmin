@@ -1,4 +1,7 @@
-import { Component, OnInit, OnDestroy } from '@angular/core';
+import { Component, HostListener, OnInit, OnDestroy, inject } from '@angular/core';
+import { MatDialog } from '@angular/material/dialog';
+import { HasUnsavedChanges } from 'src/app/guards/unsaved-changes.guard';
+import { confirmLeaveUnsaved } from 'src/app/utils/confirm-leave-unsaved.util';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, FormGroup, Validators, ReactiveFormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterModule } from '@angular/router';
@@ -39,8 +42,11 @@ type PermissionGroupSection = PermissionTreeGroup<PermissionRow>;
   templateUrl: './add-role.component.html',
   styleUrl: './add-role.component.scss'
 })
-export class AddRoleComponent implements OnInit, OnDestroy {
+export class AddRoleComponent implements OnInit, OnDestroy, HasUnsavedChanges {
   private readonly subs = new Subscription();
+  private readonly dialog = inject(MatDialog);
+  /** Set once the role is created, so leaving afterwards doesn't ask about unsaved changes. */
+  private saved = false;
   /** Reload for the same department (retry, language change) — keeps the picked permissions. */
   private readonly reload$ = new Subject<void>();
   deptId: string | null = null;
@@ -427,6 +433,8 @@ export class AddRoleComponent implements OnInit, OnDestroy {
     ).subscribe({
       next: (result: { permsFailed: boolean }) => {
         this.isSubmitting = false;
+        // The role exists now (even if its permissions failed): nothing left unsaved.
+        this.saved = true;
         if (result.permsFailed) {
           this.toastr.warning(this.translate.instant('d3.addRolePage.roleCreatedPermsFailed'));
         } else {
@@ -450,6 +458,24 @@ export class AddRoleComponent implements OnInit, OnDestroy {
 
   cancel(): void {
     this.router.navigate([this.backRoute]);
+  }
+
+  // ── Unsaved changes (BUG-3638) ──
+  /** Anything typed in the form, or any permission picked, that hasn't been saved yet. */
+  hasUnsavedChanges(): boolean {
+    return !this.saved && (this.roleForm.dirty || this.selectedCount > 0);
+  }
+
+  confirmDiscard(): Promise<boolean> {
+    return confirmLeaveUnsaved(this.dialog);
+  }
+
+  @HostListener('window:beforeunload', ['$event'])
+  onBeforeUnload(event: BeforeUnloadEvent): void {
+    if (this.hasUnsavedChanges()) {
+      event.preventDefault();
+      event.returnValue = '';
+    }
   }
 
   ngOnDestroy(): void {

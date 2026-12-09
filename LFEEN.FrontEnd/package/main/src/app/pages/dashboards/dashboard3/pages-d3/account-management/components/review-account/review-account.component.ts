@@ -28,6 +28,9 @@ import { SanctionState, SanctionTarget } from '../../../../interfaces/sanction.m
 import { CopyService } from '../../../../services/copy.service';
 import { RequestBankUpdateDialogComponent, RequestBankUpdateDialogData } from '../request-bank-update-dialog/request-bank-update-dialog.component';
 
+/** Shown when the account was already accepted/rejected (ACCOUNT_NOT_PENDING_REVIEW) */
+const NOT_PENDING_KEY = 'd3.reviewAccount.decision.errors.notPending';
+
 @Component({
   selector: 'app-review-account',
   standalone: true,
@@ -90,13 +93,20 @@ export class ReviewAccountComponent implements OnInit, OnDestroy {
 
   openRequestBankUpdate(): void {
     if (!this.accountId || !this.canRequestBankUpdate) return;
+    // BUG-3632: an individual/demo account may have no legal or beneficiary name — fall back to the
+    // name the header shows, then the reference code; the dialog has its own wording when all are empty.
+    const tradeName = this.tradeName !== '—' ? this.tradeName.trim() : '';
     this.dialog.open(RequestBankUpdateDialogComponent, {
       width: '480px',
       maxWidth: '92vw',
       panelClass: 'review-confirm-panel',
       data: {
         accountId: this.accountId,
-        accountName: this.primaryBasicName?.trim() || this.account?.bank?.beneficiaryName?.trim() || ''
+        accountName: this.primaryBasicName?.trim()
+          || this.account?.bank?.beneficiaryName?.trim()
+          || tradeName
+          || this.account?.referenceCode?.trim()
+          || ''
       } as RequestBankUpdateDialogData
     });
   }
@@ -290,6 +300,12 @@ export class ReviewAccountComponent implements OnInit, OnDestroy {
         onConfirm: () => this.service.acceptAccount(accountId, { basicNameAr, basicNameEn }),
         errorKeyFor: (err: any) => {
           const key = this.decisionErrorKey(err);
+          if (key === NOT_PENDING_KEY) {
+            // BUG-3639: another admin already decided — retrying can never succeed, so close the
+            // dialog (false = no tab switch / navigation) and show the account's current state
+            this.toastr.warning(this.translate.instant(key));
+            dialogRef.close(false);
+          }
           // The screen showed a stale state — reload so the decision actions disappear
           if (key) this.reloadAccount();
           return key;
@@ -334,7 +350,9 @@ export class ReviewAccountComponent implements OnInit, OnDestroy {
         },
         error: (err) => {
           const key = this.decisionErrorKey(err);
-          this.toastr.error(this.translate.instant(key ?? 'd3.toast.errorOp'));
+          const msg = this.translate.instant(key ?? 'd3.toast.errorOp');
+          // Already decided by another admin isn't a failure of this action — warn, don't alarm
+          if (key === NOT_PENDING_KEY) this.toastr.warning(msg); else this.toastr.error(msg);
           this.isSubmitting = false;
           if (key) this.reloadAccount();
         }
@@ -362,7 +380,12 @@ export class ReviewAccountComponent implements OnInit, OnDestroy {
   /** Backend errorCode → translation key; null = fall back to the generic error. */
   private decisionErrorKey(err: any): string | null {
     const code: string | undefined = err?.error?.errorCode ?? err?.error?.code;
-    return code === 'ACCOUNT_NOT_SUBMITTED' ? 'd3.reviewAccount.decision.errors.notSubmitted' : null;
+    switch (code) {
+      case 'ACCOUNT_NOT_SUBMITTED':      return 'd3.reviewAccount.decision.errors.notSubmitted';
+      // BUG-3639: accepted/rejected meanwhile (another admin or a stale tab)
+      case 'ACCOUNT_NOT_PENDING_REVIEW': return NOT_PENDING_KEY;
+      default:                           return null;
+    }
   }
 
   get tradeName(): string {

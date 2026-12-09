@@ -15,7 +15,7 @@
     </div>
     <div class="tw-flex tw-min-w-[240px] tw-flex-1 tw-flex-col tw-gap-2">
       <div class="tw-flex tw-flex-wrap tw-items-center tw-gap-2">
-        <h1 class="tw-m-0 tw-text-2xl tw-font-black tw-leading-snug tw-text-site-ink">{{ unit?.title }}</h1>
+        <h2 class="tw-m-0 tw-text-2xl tw-font-black tw-leading-snug tw-text-site-ink">{{ unit?.title }}</h2>
         <span class="ur-pill" [ngClass]="'is-' + statusTone(headerStatusConfig.mod)">
           <i-tabler [name]="headerStatusConfig.icon" class="icon-14"></i-tabler>
           {{ headerStatusConfig.labelKey | translate }}

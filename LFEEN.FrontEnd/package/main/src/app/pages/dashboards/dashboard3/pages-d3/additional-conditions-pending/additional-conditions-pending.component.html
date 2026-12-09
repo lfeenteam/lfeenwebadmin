@@ -5,7 +5,7 @@
     <div class="acp-title">
       <span class="acp-badge"><i-tabler name="list-check" class="icon-22"></i-tabler></span>
       <div>
-        <h1>{{ 'd3.additionalConditions.title' | translate }}</h1>
+        <h2>{{ 'd3.additionalConditions.title' | translate }}</h2>
         <p>{{ 'd3.additionalConditions.layout.subtitle' | translate }}</p>
       </div>
     </div>
@@ -33,7 +33,8 @@
       </div>
       <div class="acp-parts" role="tablist">
         @for (view of views; track view) {
-          <button type="button" role="tab" class="acp-part" [attr.aria-selected]="activeView === view" (click)="setView(view)">
+          <button type="button" role="tab" class="acp-part" [attr.aria-selected]="activeView === view"
+            [attr.title]="('d3.additionalConditions.layout.status.' + view) | translate" (click)="setView(view)">
             <i [ngClass]="'is-' + view"></i>
             <span>{{ ('d3.additionalConditions.layout.status.' + view) | translate }}</span>
             <b>{{ summary ? summary[view] : '—' }}</b>

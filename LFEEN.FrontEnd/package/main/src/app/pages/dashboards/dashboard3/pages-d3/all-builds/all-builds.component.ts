@@ -14,6 +14,7 @@ import { formatNumber, getVisiblePages } from 'src/app/utils/pagination.util';
 import { AppPluralPipe } from 'src/app/pipes/app-plural.pipe';
 import { CountUpDirective } from '../../directives/count-up.directive';
 import { CatalogIconComponent } from 'src/app/components/dashboard3/catalog-icon/catalog-icon.component';
+import { ADMIN_SEARCH_MAX_LENGTH, clampSearch } from '../../utils/search-text.util';
 
 @Component({
   selector: 'app-all-builds',
@@ -42,6 +43,8 @@ export class AllBuildsComponent implements OnInit, AfterViewInit, OnDestroy {
   // The service keeps search / city / type / sort across navigation (like the tab and page),
   // so start from it — otherwise coming back shows an empty box over a still-filtered list (BUG-2655).
   searchQuery                = this.buildingService.searchQuery();
+  /** The API rejects a longer search with a 400 (BUG-3634). */
+  readonly searchMax         = ADMIN_SEARCH_MAX_LENGTH;
   selectedFilters: Record<string, string> = {
     status: 'all',
     city: this.buildingService.city() || 'all',
@@ -329,6 +332,7 @@ export class AllBuildsComponent implements OnInit, AfterViewInit, OnDestroy {
   }
 
   onSearch(query: string): void {
+    query = clampSearch(query);
     this.searchQuery = query;
     this.buildingService.setSearch(query);
   }

@@ -42,6 +42,24 @@ const normalizeName = (name: string | null | undefined): string =>
     .replace(/ى/g, 'ي')
     .replace(/\s+/g, ' ');
 
+// BUG-3633: only Branding (name + logo) is shown to guests. Bank and Commercial
+// Register get their own wording so the admin isn't told an IBAN is public.
+const CURRENT_COLUMN_KEY: Record<ProfileSection, string> = {
+  Branding:           'd3.profileChanges.compare.current',
+  CommercialRegister: 'd3.profileChanges.compare.currentPlain',
+  Bank:               'd3.profileChanges.compare.currentPlain'
+};
+const PENDING_NOTE_KEY: Record<ProfileSection, string> = {
+  Branding:           'd3.profileChanges.layout.guestsNote',
+  CommercialRegister: 'd3.profileChanges.layout.pendingNoteCommercialRegister',
+  Bank:               'd3.profileChanges.layout.pendingNoteBank'
+};
+const APPROVE_MESSAGE_KEY: Record<ProfileSection, string> = {
+  Branding:           'd3.profileChanges.confirm.approveMessage',
+  CommercialRegister: 'd3.profileChanges.confirm.approveMessageCommercialRegister',
+  Bank:               'd3.profileChanges.confirm.approveMessageBank'
+};
+
 // One account's pending settings changes: each section shows current vs requested
 // and is approved / rejected on its own with the section's changeId (guide sections 5–7).
 import { AppDatePipe } from 'src/app/pipes/app-date.pipe';
@@ -168,6 +186,16 @@ export class ProfileChangeReviewComponent implements OnInit {
 
   // ── Layout helpers ─────────────────────────────────────────────────────
 
+  /** BUG-3633: "Current" column title — only Branding mentions guests. */
+  currentColumnKey(section: ProfileSection): string {
+    return CURRENT_COLUMN_KEY[section] ?? CURRENT_COLUMN_KEY.Branding;
+  }
+
+  /** BUG-3633: line beside Reject / Approve while the section is pending. */
+  pendingNoteKey(section: ProfileSection): string {
+    return PENDING_NOTE_KEY[section] ?? PENDING_NOTE_KEY.Branding;
+  }
+
   /** Header name: the trade name guests see now, falling back to the legal name. */
   get heroName(): string {
     const cur = this.profile?.branding?.current;
@@ -202,18 +230,23 @@ export class ProfileChangeReviewComponent implements OnInit {
     }
   }
 
+  // BUG-3640: the swap between the footer and the reject box removes the focused button,
+  // so focus is moved to what replaced it instead of falling to <body>.
   startReject(section: ProfileSection): void {
     this.rejecting = section;
+    setTimeout(() => document.getElementById(`pcr-reason-${section}`)?.focus());
   }
 
   cancelReject(): void {
+    const section = this.rejecting;
     this.rejecting = null;
+    if (section) setTimeout(() => document.getElementById(`pcr-reject-${section}`)?.focus());
   }
 
   approve(section: ProfileSection): void {
     const view = this.viewOf(section);
     if (!this.canDecide(view) || this.submitting) return;
-    this.confirm('approve', () => this.submit(section, view!.changeId!, 'Approved'));
+    this.confirm('approve', () => this.submit(section, view!.changeId!, 'Approved'), APPROVE_MESSAGE_KEY[section]);
   }
 
   reject(section: ProfileSection): void {
@@ -347,14 +380,14 @@ export class ProfileChangeReviewComponent implements OnInit {
     }
   }
 
-  private confirm(kind: 'approve' | 'reject', onConfirmed: () => void): void {
+  private confirm(kind: 'approve' | 'reject', onConfirmed: () => void, messageKey?: string): void {
     const ref = this.dialog.open(ReviewConfirmDialogComponent, {
       width: '440px',
       maxWidth: '92vw',
       panelClass: 'review-confirm-panel',
       data: {
         titleKey:   `d3.profileChanges.confirm.${kind}Title`,
-        messageKey: `d3.profileChanges.confirm.${kind}Message`,
+        messageKey: messageKey ?? `d3.profileChanges.confirm.${kind}Message`,
         confirmKey: kind === 'reject' ? 'd3.buildReview.confirm.rejectAction' : 'd3.buildReview.confirm.approveAction',
         tone:       kind
       }

@@ -81,7 +81,7 @@
             </tr>
           </thead>
           <tbody>
-            @for (item of visibleItems; track item.id; let i = $index) {
+            @for (item of items; track item.id; let i = $index) {
               <tr class="cb-row" [style.--d]="i" (click)="openDetails(item)">
                 <td>
                   <span class="cb-mlabel">{{ 'd3.chargebacks.fields.merchantAndBooking' | translate }}</span>
@@ -126,7 +126,7 @@
                   <span class="cb-mlabel">{{ 'd3.chargebacks.fields.recorded' | translate }}</span>
                   <div class="cb-stack">
                     <span class="cb-strong">{{ fmtDay(item.recordedAtUtc) }}</span>
-                    <small>{{ fmtTime(item.recordedAtUtc) }} · {{ adminName(item.recordedByAdminName) }}</small>
+                    <small class="cb-by" [title]="fmtTime(item.recordedAtUtc) + ' · ' + adminName(item.recordedByAdminName)">{{ fmtTime(item.recordedAtUtc) }} · <bdi>{{ adminName(item.recordedByAdminName) }}</bdi></small>
                   </div>
                 </td>
                 <td class="cb-actions">
@@ -162,7 +162,7 @@
       </div>
 
       <footer class="cb-foot">
-        <span>{{ 'd3.chargebacks.total' | translate: { count: fmt(totalCount) } }}</span>
+        <span>{{ 'd3.chargebacks.total' | appPlural: totalCount }}</span>
         @if (totalPages > 1) {
           <div class="cb-pager">
             <button type="button" [attr.aria-label]="'common.pagination.previousPage' | translate"

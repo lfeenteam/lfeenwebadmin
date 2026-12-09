@@ -28,7 +28,7 @@
       </span>
       <div class="ssx-hero__text">
         @if (categoryText) { <small>{{ categoryText }}</small> }
-        <h1>{{ serviceName }}</h1>
+        <h2>{{ serviceName }}</h2>
         <div class="ssx-hero__tags">
           <span>{{ ('d3.subscriptionTypes.' + billing.billingModel) | translate }}@if (isPaidService && billing.billingStyle) { · {{ ('d3.billingFields.styles.' + billing.billingStyle + '.title') | translate }} }</span>
           <span dir="ltr"><code>{{ catalogItem?.key }}</code></span>

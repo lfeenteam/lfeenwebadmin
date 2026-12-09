@@ -1,3 +1,14 @@
+/**
+ * Longest list search the API accepts — past it the list endpoints answer 400 VALIDATION_ERROR
+ * ("نص البحث يجب ألا يزيد عن 100 حرف"), which the pages would show as a connection error (BUG-3634).
+ */
+export const ADMIN_SEARCH_MAX_LENGTH = 100;
+
+/** The typed / pasted search cut to what the API accepts (`maxlength` doesn't cover values set from code). */
+export function clampSearch(value: string | null | undefined): string {
+  return (value ?? '').slice(0, ADMIN_SEARCH_MAX_LENGTH);
+}
+
 /** Arabic-Indic (٠-٩) and Persian (۰-۹) digits as Latin 0-9 — "٠٥٠" searches like "050". */
 export function toLatinDigits(value: string): string {
   // U+0660..U+0669 and U+06F0..U+06F9: the low nibble is the digit.

@@ -8,14 +8,14 @@
     <div class="po-top__head">
       <span class="po-badge"><i-tabler name="discount" class="icon-22"></i-tabler></span>
       <div class="po-top__text">
-        <h1>
+        <h2>
           {{
             (id !== undefined
               ? "d3.platformOffers.form.editTitle"
               : "d3.platformOffers.form.createTitle"
             ) | translate
           }}
-        </h1>
+        </h2>
         <p>{{ "d3.platformOffers.form.subtitle" | translate }}</p>
       </div>
     </div>
@@ -47,7 +47,7 @@
       </p>
     }
     <form [formGroup]="form" (ngSubmit)="submit()">
-      <main class="form-layout">
+      <div class="form-layout">
         <div class="accordion">
           @for (
             s of [
@@ -1076,7 +1076,7 @@
             }
           </ul>
         </aside>
-      </main>
+      </div>
       <footer class="sticky-actions">
         @if (missingCount(); as n) {
           <span class="po-foot-hint">{{ "d3.platformOffers.layout.missing" | translate: { count: n } }}</span>

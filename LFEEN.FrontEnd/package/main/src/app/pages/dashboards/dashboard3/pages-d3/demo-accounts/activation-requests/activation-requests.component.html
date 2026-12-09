@@ -8,6 +8,14 @@
     </div>
   </div>
 
+  @if (missingRequest) {
+    <!-- The request in the link doesn't exist (BUG-3638) -->
+    <app-dashboard-empty variant="error" icon="file-off"
+      titleKey="d3.demoAccounts.activation.notFoundTitle" descKey="d3.demoAccounts.activation.notFoundDesc"
+      actionKey="d3.demoAccounts.activation.backToList" actionIcon="arrow-back-up" (action)="backToList()">
+    </app-dashboard-empty>
+  } @else {
+
   <!-- Status filter (kept in the URL) -->
   <div class="filter-bar">
     <mat-select
@@ -152,5 +160,7 @@
         </button>
       </div>
     </div>
+  }
+
   }
 </div>

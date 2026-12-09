@@ -90,7 +90,7 @@ $graphite: linear-gradient(135deg, #5a5853 0%, #34332f 45%, #1a1a19 100%);
 
     small { color: rgba(255, 255, 255, 0.6); font-size: 12px; font-weight: 700; }
     // Wraps instead of clipping: a one-line box cut the Arabic descenders and long names.
-    h1 { margin: 0; font-size: 23px; font-weight: 900; line-height: 1.5; overflow-wrap: anywhere; }
+    h2 { margin: 0; font-size: 23px; font-weight: 900; line-height: 1.5; overflow-wrap: anywhere; }
   }
 
   &__tags {

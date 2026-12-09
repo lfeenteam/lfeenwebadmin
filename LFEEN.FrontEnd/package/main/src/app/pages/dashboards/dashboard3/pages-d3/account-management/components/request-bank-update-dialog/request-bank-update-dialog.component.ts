@@ -1,4 +1,4 @@
-import { Component, inject } from '@angular/core';
+import { Component, ElementRef, ViewChild, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { A11yModule } from '@angular/cdk/a11y';
@@ -42,16 +42,24 @@ export class RequestBankUpdateDialogComponent {
     return !this.isLoading && !!r && r.length <= this.reasonMax;
   }
 
+  @ViewChild('reasonInput') private reasonInput?: ElementRef<HTMLTextAreaElement>;
+  @ViewChild('successEl') private successEl?: ElementRef<HTMLElement>;
+
   send(): void {
     if (!this.canSend) return;
     this.state = 'loading';
     this.service.requestBankUpdate(this.data.accountId, this.reason.trim()).subscribe({
       next: () => {
         this.state = 'success';
+        // BUG-3632: the form (and the focused button) is replaced — move focus to the result, not <body>.
+        this.focusAfterRender(() => this.successEl);
         setTimeout(() => this.dialogRef.close(true), 1700);
       },
       error: (err) => {
         this.state = 'error';
+        // BUG-3632: the disabled controls dropped focus to <body>; return it to the reason to fix/retry.
+        // The error itself is announced by its role="alert".
+        this.focusAfterRender(() => this.reasonInput);
         const status = err?.status;
         this.errorKey = !navigator.onLine || status === 0 ? 'common.noInternet'
           : status === 403 ? 'd3.profileChanges.errors.forbidden'
@@ -60,5 +68,10 @@ export class RequestBankUpdateDialogComponent {
           : 'common.errorOccurred';
       }
     });
+  }
+
+  /** Runs after the state change has rendered (controls re-enabled / result section in the DOM). */
+  private focusAfterRender(target: () => ElementRef<HTMLElement> | undefined): void {
+    setTimeout(() => target()?.nativeElement.focus());
   }
 }

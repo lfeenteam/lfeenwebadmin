@@ -712,6 +712,21 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
 
   b { display: block; font-size: 13px; font-weight: 800; }
   small { display: block; color: var(--d3-ink-500); font-size: 11.5px; font-weight: 600; }
+  // Black when on, like the screen's other main controls (Material's default is blue).
+  .mat-mdc-slide-toggle {
+    --mdc-switch-selected-track-color: var(--d3-ink-900);
+    --mdc-switch-selected-hover-track-color: var(--d3-ink-800);
+    --mdc-switch-selected-focus-track-color: var(--d3-ink-900);
+    --mdc-switch-selected-pressed-track-color: var(--d3-ink-900);
+    --mdc-switch-selected-handle-color: var(--d3-ink-0);
+    --mdc-switch-selected-hover-handle-color: var(--d3-ink-0);
+    --mdc-switch-selected-focus-handle-color: var(--d3-ink-0);
+    --mdc-switch-selected-pressed-handle-color: var(--d3-ink-0);
+    --mdc-switch-selected-icon-color: var(--d3-ink-900);
+    --mdc-switch-selected-focus-state-layer-color: var(--d3-ink-900);
+    --mdc-switch-selected-hover-state-layer-color: var(--d3-ink-900);
+    --mdc-switch-selected-pressed-state-layer-color: var(--d3-ink-900);
+  }
   small.cxd-toggle__warn { display: flex; align-items: flex-start; gap: 4px; color: var(--d3-amber-800); i-tabler { flex: none; margin-top: 1px; } }
 }
 

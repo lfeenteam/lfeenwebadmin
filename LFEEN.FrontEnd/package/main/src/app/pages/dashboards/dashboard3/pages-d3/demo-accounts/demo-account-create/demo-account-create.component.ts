@@ -1,4 +1,6 @@
-import { Component, ElementRef, Injector, OnInit, ViewChild, computed, inject } from '@angular/core';
+import { Component, ElementRef, HostListener, Injector, OnInit, ViewChild, computed, inject } from '@angular/core';
+import { HasUnsavedChanges } from 'src/app/guards/unsaved-changes.guard';
+import { confirmLeaveUnsaved } from 'src/app/utils/confirm-leave-unsaved.util';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule, formatDate } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -59,7 +61,7 @@ const TRIAL_FIELDS: CreateField[] = ['durationDays', 'pin', 'note'];
   templateUrl: './demo-account-create.component.html',
   styleUrls: ['./demo-account-create.component.scss', './demo-account-create-layout.scss']
 })
-export class DemoAccountCreateComponent implements OnInit {
+export class DemoAccountCreateComponent implements OnInit, HasUnsavedChanges {
   private readonly router = inject(Router);
   private readonly dialog = inject(MatDialog);
   private readonly service = inject(DemoAccountsService);
@@ -110,6 +112,8 @@ export class DemoAccountCreateComponent implements OnInit {
   showPin = false;
 
   submitting = false;
+  /** Set once the account is created, so leaving afterwards doesn't ask about unsaved changes. */
+  private saved = false;
   formError: string | null = null;
   /** The feature is off on the backend (DEMO_DISABLED). */
   demoDisabled = false;
@@ -387,6 +391,8 @@ export class DemoAccountCreateComponent implements OnInit {
     }, this.idempotencyKey).subscribe({
       next: credentials => {
         this.submitting = false;
+        this.saved = true; // the account exists: opening its page must not ask
+
         const recipient = !channel ? null : channel === 'Email' ? this.email.trim() : (toLocalPhone(phone) ?? phone);
         // The PIN is shown once, then the account page opens (replacing this form in history).
         this.dialog.open(CredentialsDialogComponent, {
@@ -410,6 +416,7 @@ export class DemoAccountCreateComponent implements OnInit {
         if (e.code === 'DEMO_REQUEST_DUPLICATE') {
           // The account exists but the PIN of that response is lost: show it by name.
           this.toastr.warning(demoErrorMessage(e, this.translate));
+          this.saved = true; // the account was already created
           const search = fullName.slice(0, DEMO_LIMITS.search);
           this.router.navigate(['/', this.lang, 'd3', 'demo-accounts'], { queryParams: { search: search || null } });
           return;
@@ -458,6 +465,38 @@ export class DemoAccountCreateComponent implements OnInit {
 
   private goToList(): void {
     this.router.navigate(['/', this.lang, 'd3', 'demo-accounts']);
+  }
+
+  // ── Unsaved changes (BUG-3638) ────────────────────────────
+
+  /** Anything the admin typed or picked that hasn't been created yet. */
+  hasUnsavedChanges(): boolean {
+    if (this.saved) return false;
+    return !!(
+      this.fullName.trim() ||
+      this.email.trim() ||
+      this.phoneNumber.trim() ||
+      this.pin ||
+      this.note.trim() ||
+      this.channel !== null ||
+      this.kind !== DEFAULT_DEMO_KIND ||
+      Number(this.durationDays) !== DEMO_LIMITS.defaultDays ||
+      this.invitation.subjectChanged ||
+      this.invitation.messageChanged ||
+      this.attachments?.ids.length
+    );
+  }
+
+  confirmDiscard(): Promise<boolean> {
+    return confirmLeaveUnsaved(this.dialog);
+  }
+
+  @HostListener('window:beforeunload', ['$event'])
+  onBeforeUnload(event: BeforeUnloadEvent): void {
+    if (this.hasUnsavedChanges()) {
+      event.preventDefault();
+      event.returnValue = '';
+    }
   }
 
   /** A long page: open the section that holds an error and bring the first message into view. */

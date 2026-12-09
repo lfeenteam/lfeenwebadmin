@@ -251,6 +251,10 @@
     flex: 1;
     min-width: 0;
     font-size: 13px;
+
+    // The box shows focus (dark border + halo, `.bk-board .search-box:focus-within`) — the
+    // global search-input ring would draw a second, sharp frame inside it.
+    &:focus-visible { outline: none !important; }
     font-family: 'Cairo', sans-serif;
     color: var(--d3-ink-900);
     // Follows the page direction: right in Arabic, left in English (next to the icon).

@@ -195,13 +195,19 @@
   }
 
   dd {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
     margin: 0;
-    font-size: var(--d3-fs-xl);
-    font-weight: 800;
-    color: var(--d3-text);
-    font-variant-numeric: tabular-nums;
-    text-align: start;
   }
+}
+
+.d3-forecast-tile-value {
+  align-self: flex-start;
+  font-size: var(--d3-fs-xl);
+  font-weight: 800;
+  color: var(--d3-text);
+  font-variant-numeric: tabular-nums;
 }
 
 .d3-forecast-tile-hint {

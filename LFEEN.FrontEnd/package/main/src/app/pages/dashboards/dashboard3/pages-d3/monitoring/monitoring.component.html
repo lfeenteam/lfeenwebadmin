@@ -6,7 +6,7 @@
       <span class="mon-badge" aria-hidden="true"><i-tabler name="activity-heartbeat" class="icon-22"></i-tabler></span>
       <div class="mon-top__text">
         <div class="mon-top__title">
-          <h1>{{ 'd3.monitoring.title' | translate }}</h1>
+          <h2>{{ 'd3.monitoring.title' | translate }}</h2>
           @if (phase === 'ready' && overview.data && !isEmpty) {
             <span class="mon-health" [attr.data-level]="health">
               <i aria-hidden="true"></i>{{ 'd3.monitoring.health.' + health | translate }}

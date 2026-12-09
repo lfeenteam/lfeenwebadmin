@@ -4,7 +4,7 @@
   <header class="ez-top">
     <span class="ez-badge"><i-tabler name="device-sim" class="icon-22"></i-tabler></span>
     <div class="ez-top__text">
-      <h1>{{ 'd3.esim.heading' | translate }}</h1>
+      <h2>{{ 'd3.esim.heading' | translate }}</h2>
       <p>{{ 'd3.esim.subtitle' | translate }}</p>
     </div>
     <button type="button" class="ez-btn" (click)="load()" [disabled]="loading">
@@ -99,7 +99,7 @@
 
     <label class="ez-search">
       <i-tabler name="search" class="icon-16"></i-tabler>
-      <input type="text" [placeholder]="'d3.esim.searchPlaceholder' | translate" [attr.aria-label]="'d3.esim.searchPlaceholder' | translate"
+      <input type="text" [maxLength]="searchMax" [placeholder]="'d3.esim.searchPlaceholder' | translate" [attr.aria-label]="'d3.esim.searchPlaceholder' | translate"
         [value]="searchQuery" (input)="onSearchChange($any($event.target).value)" />
     </label>
 

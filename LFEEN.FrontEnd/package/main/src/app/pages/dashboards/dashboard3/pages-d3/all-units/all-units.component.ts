@@ -18,6 +18,7 @@ import { formatNumber, getVisiblePages } from 'src/app/utils/pagination.util';
 import { AppPluralPipe } from 'src/app/pipes/app-plural.pipe';
 import { CountUpDirective } from '../../directives/count-up.directive';
 import { CatalogIconComponent } from 'src/app/components/dashboard3/catalog-icon/catalog-icon.component';
+import { ADMIN_SEARCH_MAX_LENGTH, clampSearch } from '../../utils/search-text.util';
 
 @Component({
   selector: 'app-all-units',
@@ -48,6 +49,8 @@ export class AllUnitsComponent implements AfterViewInit, OnDestroy {
 
   activeTab: string = this.unitsService.activeTab();
   searchQuery       = '';
+  /** The API rejects a longer search with a 400 (BUG-3634). */
+  readonly searchMax = ADMIN_SEARCH_MAX_LENGTH;
   activeFilters: Record<string, string> | undefined;
   viewMode: ViewMode = 'list';
   buildingsWithUnits: BuildingWithUnits[] = [];
@@ -269,6 +272,7 @@ export class AllUnitsComponent implements AfterViewInit, OnDestroy {
   }
 
   onSearch(query: string): void {
+    query = clampSearch(query);
     this.searchQuery = query;
     this.unitsService.setSearch(query);
   }
@@ -343,6 +347,7 @@ export class AllUnitsComponent implements AfterViewInit, OnDestroy {
   menuQuery = '';
 
   onMenuSearch(id: string, term: string): void {
+    term = clampSearch(term);
     this.menuQuery = term;
     if (this.isServerSearch(id)) this.onFilterSearch({ filterId: id, term });
   }

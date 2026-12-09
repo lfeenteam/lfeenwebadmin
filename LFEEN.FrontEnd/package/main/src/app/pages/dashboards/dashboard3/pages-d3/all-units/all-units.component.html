@@ -3,13 +3,13 @@
   <!-- Header -->
   <header class="ab-head ab-rise" style="--d: 0">
     <div>
-      <h1>{{ 'd3.allUnits.title' | translate }}</h1>
+      <h2>{{ 'd3.allUnits.title' | translate }}</h2>
       <p>{{ 'd3.allUnits.layout.subtitle' | translate }}</p>
     </div>
     <div class="ab-tools">
       <label class="ab-search">
         <i-tabler name="search" class="icon-18"></i-tabler>
-        <input type="search" [value]="searchQuery" (input)="onSearch($any($event.target).value)"
+        <input type="search" [maxLength]="searchMax" [value]="searchQuery" (input)="onSearch($any($event.target).value)"
           [placeholder]="searchPlaceholder | translate" [attr.aria-label]="searchPlaceholder | translate" />
         @if (searchQuery) {
           <button type="button" class="ab-search__clear" (click)="onSearch('')" [attr.aria-label]="'d3.allUnits.layout.clearFilter' | translate">
@@ -175,7 +175,7 @@
     @if (search && (filterItems(id).length > 6 || isServerSearch(id))) {
       <div class="ab-menu__search" (click)="$event.stopPropagation()" (keydown)="$event.stopPropagation()">
         <i-tabler name="search" class="icon-16"></i-tabler>
-        <input type="text" [value]="menuQuery" (input)="onMenuSearch(id, $any($event.target).value)"
+        <input type="text" [maxLength]="searchMax" [value]="menuQuery" (input)="onMenuSearch(id, $any($event.target).value)"
           [placeholder]="'d3.allBuilds.filters.filterSearchPlaceholder' | translate" />
       </div>
     }

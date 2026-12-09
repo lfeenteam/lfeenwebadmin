@@ -116,7 +116,8 @@
                       <i-tabler name="alert-circle" class="icon-14"></i-tabler>
                       <span class="da-ltr" dir="ltr">{{ date(c.lastFailureAtUtc) }}</span>
                     </span>
-                    @if (c.lastError) { <span class="cn-sub cc-error" dir="ltr">{{ c.lastError }}</span> }
+                    <!-- Readable reason on its own wrapping line; the raw code only in the tooltip (BUG-3635). -->
+                    @if (c.lastError) { <span class="cn-sub cc-error" [title]="c.lastError">{{ errorLabel(c.lastError) }}</span> }
                   }
                 </td>
                 <td class="cn-actions-cell">

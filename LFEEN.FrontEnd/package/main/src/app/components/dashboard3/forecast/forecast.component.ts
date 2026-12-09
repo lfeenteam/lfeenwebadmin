@@ -1,9 +1,9 @@
-import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, ElementRef, computed, inject, signal, viewChild, viewChildren } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
 import { RouterModule } from '@angular/router';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
-import { MatMenuModule } from '@angular/material/menu';
+import { MatMenuItem, MatMenuModule, MatMenuTrigger } from '@angular/material/menu';
 import { TablerIconsModule } from 'angular-tabler-icons';
 import {
   NgApexchartsModule,
@@ -168,6 +168,9 @@ export class ForecastComponent {
   readonly city = computed(() => resolveCity(this.forecast.data(), this.selectedCity()));
   readonly cityOptions = computed(() => forecastCityOptions(this.forecast.data(), this.lang()));
   readonly cityQuery = signal('');
+  private readonly cityOptionItems = viewChildren(MatMenuItem);
+  private readonly cityTrigger = viewChild<MatMenuTrigger>('cityTrigger');
+  private readonly citySearchInput = viewChild<ElementRef<HTMLInputElement>>('citySearch');
   readonly citySearchable = computed(() => this.cityOptions().length >= CITY_SEARCH_FROM);
   /** Cities matching the menu's search (Arabic or English name, or the API key). */
   readonly filteredCities = computed(() => {
@@ -258,9 +261,57 @@ export class ForecastComponent {
     this.cityQuery.set(value);
   }
 
-  /** Keys typed in the search box must not reach mat-menu (it would move focus by letter). */
+  /**
+   * Keyboard path of the city search (review of 09/12): the box takes focus as the menu
+   * opens, so it is reachable without a mouse; the trigger's ArrowDown still lands on it.
+   */
+  onCityMenuOpened(): void {
+    this.setCityQuery('');
+    if (!this.citySearchable()) return;
+    // After mat-menu has focused its first item on open.
+    setTimeout(() => this.citySearchInput()?.nativeElement.focus());
+  }
+
+  /**
+   * In the search box: ArrowDown moves to the first result, Enter picks the first result
+   * (or moves into the list when nothing is typed); Escape and Tab keep mat-menu's own
+   * behaviour. Every other key stays in the box — letters and space would otherwise
+   * reach mat-menu's type-ahead / item toggle.
+   */
   searchKeydown(e: KeyboardEvent): void {
-    if (e.key !== 'Escape' && e.key !== 'Tab') e.stopPropagation();
+    if (e.key === 'Escape' || e.key === 'Tab') return;
+    e.stopPropagation();
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      this.focusFirstOption();
+    } else if (e.key === 'Enter') {
+      e.preventDefault();
+      const first = this.filteredCities()[0];
+      if (this.cityQuery().trim() && first) {
+        this.setCity(first.key);
+        this.cityTrigger()?.closeMenu(); // focus returns to the trigger
+      } else if (!this.cityQuery().trim()) {
+        this.focusFirstOption();
+      }
+    }
+  }
+
+  /**
+   * MatMenu.focusFirstItem() does nothing while focus is already inside the panel (the
+   * search box is), so focus the item itself — MatMenuItem.focus() also tells the menu's
+   * key manager, so the arrow keys continue from there.
+   */
+  private focusFirstOption(): void {
+    this.cityOptionItems()[0]?.focus('keyboard');
+  }
+
+  /** ArrowUp on the first option goes back to the search box (instead of wrapping to the last city). */
+  optionKeydown(e: KeyboardEvent): void {
+    const input = this.citySearchInput()?.nativeElement;
+    if (e.key !== 'ArrowUp' || !input) return;
+    e.preventDefault();
+    e.stopPropagation();
+    input.focus();
   }
 
   toggleOpportunities(): void {

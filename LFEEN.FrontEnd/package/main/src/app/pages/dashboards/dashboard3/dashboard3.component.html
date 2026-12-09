@@ -45,10 +45,11 @@
       }
     }
 
-    <!-- Routed Page Content -->
-    <div class="page-content" [class.p-0]="isLoginRoute">
+    <!-- Routed Page Content: the page's one <main> landmark (BUG-3622). The header above stays
+         outside it as the banner; pages use <section>/<div>, never a <main> of their own. -->
+    <main class="page-content" id="d3-main-content" [class.p-0]="isLoginRoute">
       <router-outlet></router-outlet>
-    </div>
+    </main>
   </div>
 
   <!-- Floating customer-chat button (not on the complaints pages, which show the chats themselves) -->

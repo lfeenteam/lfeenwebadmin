@@ -73,6 +73,9 @@ export class ActivationRequestsComponent implements OnInit {
   loading = false;
   loadError: string | null = null;
 
+  /** The request named in the link isn't in the list: a "not found" state instead of the table (BUG-3638). */
+  missingRequest = false;
+
   /** From the route (a notification); opened once the list is in. */
   private pendingOpenId: string | null = null;
   private listRequest?: Subscription;
@@ -87,6 +90,7 @@ export class ActivationRequestsComponent implements OnInit {
   ngOnInit(): void {
     this.route.paramMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(params => {
       this.pendingOpenId = params.get('requestId');
+      this.missingRequest = false;
       if (this.pendingOpenId && !this.loading && this.items.length) this.openPending();
     });
 
@@ -196,7 +200,8 @@ export class ActivationRequestsComponent implements OnInit {
     this.findRequest(id, 1).subscribe({
       next: found => {
         if (found) this.open(found);
-        else this.toastr.error(this.translate.instant('d3.demoAccounts.errors.DEMO_ACTIVATION_REQUEST_NOT_FOUND'));
+        // Still on this request's link (not moved on meanwhile): show "not found".
+        else if (this.route.snapshot.paramMap.get('requestId') === id) this.missingRequest = true;
       },
       error: err => this.toastr.error(demoErrorMessage(readDemoError(err), this.translate)),
     });
@@ -210,6 +215,13 @@ export class ActivationRequestsComponent implements OnInit {
         return res.hasNextPage && pageNumber < FIND_MAX_PAGES ? this.findRequest(id, pageNumber + 1) : of(null);
       }),
     );
+  }
+
+  /** From the "not found" state: the plain list, without the bad id in the URL. */
+  backToList(): void {
+    this.missingRequest = false;
+    this.router.navigate(['/', this.currentLang, 'd3', 'demo-accounts', 'activation-requests'],
+      { queryParamsHandling: 'preserve', replaceUrl: true });
   }
 
   // ── Display helpers ────────────────────────────────────────

@@ -1,5 +1,16 @@
 <div class="team-management-container">
 
+  @if (departmentId && deptNotFound) {
+  <mat-card class="shadow-none m-b-24">
+    <mat-card-content class="p-0">
+      <app-dashboard-empty variant="error" icon="briefcase-off"
+        titleKey="d3.permissions.notFound.title" descKey="d3.permissions.notFound.desc"
+        actionKey="d3.teamManagement.backToList" actionIcon="arrow-back-up" (action)="backToTeam()">
+      </app-dashboard-empty>
+    </mat-card-content>
+  </mat-card>
+  } @else {
+
   <!-- Stats -->
   <app-stats-row [stats]="stats" [isDeptView]="!!departmentId"></app-stats-row>
 
@@ -162,6 +173,8 @@
         </app-ops-log-table>
       }
     }
+  }
+
   }
 
 </div>

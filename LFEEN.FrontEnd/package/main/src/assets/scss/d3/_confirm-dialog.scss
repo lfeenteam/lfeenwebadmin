@@ -46,6 +46,14 @@
     0 24px 48px -12px rgba(15, 23, 42, 0.22) !important;
 }
 
+// Opt-in (panelClass 'd3c-ink-btn'): keep the tone's icon but use the brand's black primary button,
+// for screens where black is reserved for the one main action.
+.d3c-ink-btn .d3c {
+  --d3c-btn: var(--d3-slate-900);
+  --d3c-btn-hover: var(--d3-slate-800);
+  --d3c-btn-text: var(--d3-ink-0);
+}
+
 :root.dark-theme .mat-mdc-dialog-surface:has(.d3c) {
   box-shadow: 0 0 0 1px var(--d3-ink-200), 0 24px 48px -12px rgba(0, 0, 0, 0.6) !important;
 }

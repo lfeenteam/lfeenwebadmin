@@ -1,4 +1,4 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, ElementRef, ViewChild, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterModule } from '@angular/router';
@@ -46,6 +46,9 @@ export class ForgotPasswordComponent {
   readonly sentMessage = signal('');
   readonly emailError = signal<string | null>(null);
 
+  @ViewChild('sentMsg') private sentMsg?: ElementRef<HTMLElement>;
+  @ViewChild('emailInput') private emailInput?: ElementRef<HTMLInputElement>;
+
   get currentDir(): 'ltr' | 'rtl' {
     return this.translate.currentLang === 'ar' ? 'rtl' : 'ltr';
   }
@@ -79,6 +82,8 @@ export class ForgotPasswordComponent {
         next: (res: { message?: string }) => {
           this.sentMessage.set(res?.message || this.translate.instant('d3.forgotPasswordPage.sentBody'));
           this.sent.set(true);
+          // BUG-3646: the form (and the focused button) is replaced — move focus to the confirmation so it's read out.
+          this.focusAfterRender(() => this.sentMsg);
         },
         error: (err: HttpErrorResponse) => {
           const emailMsg = (err.error?.errors as { field?: string; message?: string }[] | undefined)
@@ -94,5 +99,12 @@ export class ForgotPasswordComponent {
 
   editEmail(): void {
     this.sent.set(false);
+    // BUG-3646: the clicked button disappears with the success screen — continue in the email field.
+    this.focusAfterRender(() => this.emailInput);
+  }
+
+  /** Runs after the state change has rendered (the target is in the DOM). */
+  private focusAfterRender(target: () => ElementRef<HTMLElement> | undefined): void {
+    setTimeout(() => target()?.nativeElement.focus());
   }
 }

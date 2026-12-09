@@ -111,6 +111,9 @@
   white-space: nowrap;
   font-size: 13px;
   color: var(--d3-slate-600);
+  // With dir="auto" an Arabic reason in /en is RTL: align it to its own start so
+  // the ellipsis trims the end of the sentence, not its first words.
+  text-align: start;
 }
 
 .amount-value {

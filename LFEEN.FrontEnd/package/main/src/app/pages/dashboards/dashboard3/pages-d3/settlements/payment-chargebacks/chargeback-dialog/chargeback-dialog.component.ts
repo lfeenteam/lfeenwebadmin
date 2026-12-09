@@ -1,4 +1,4 @@
-import { Component, inject } from '@angular/core';
+import { Component, ElementRef, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { A11yModule } from '@angular/cdk/a11y';
@@ -40,6 +40,13 @@ type Step = 'create' | 'details' | 'resolve' | 'created' | 'resolved';
 const EMPTY = '—';
 /** At most two decimals, more than zero (guide §1.3). */
 const AMOUNT_PATTERN = /^\d+(\.\d{1,2})?$/;
+/** Create-form input for each field a server error can point at (BUG-3640). */
+const FIELD_INPUT: Record<string, string> = {
+  paymentNumber: '#cbd-payment',
+  amount: '#cbd-amount',
+  reference: '#cbd-ref'
+};
+const CREATE_SUBMIT = '.cbd-form button[type="submit"]';
 
 /** Bank chargebacks (BUG-1485): record one, view one, resolve an open one. */
 @Component({
@@ -52,6 +59,7 @@ const AMOUNT_PATTERN = /^\d+(\.\d{1,2})?$/;
 export class ChargebackDialogComponent {
   private service = inject(PaymentChargebacksService);
   private translate = inject(TranslateService);
+  private host = inject<ElementRef<HTMLElement>>(ElementRef);
   readonly dialogRef = inject(MatDialogRef<ChargebackDialogComponent, ChargebackDialogResult>);
   readonly data = inject<ChargebackDialogData>(MAT_DIALOG_DATA);
 
@@ -187,7 +195,10 @@ export class ChargebackDialogComponent {
       },
       error: err => {
         this.submitting = false;
-        this.showError(err);
+        const field = this.showError(err);
+        // BUG-3640: the disabled submit dropped focus to <body>; move it to the refused field,
+        // or back to the submit button for a general error. The message itself is a role="alert".
+        this.focusAfterRender(FIELD_INPUT[field ?? ''] ?? CREATE_SUBMIT, CREATE_SUBMIT);
       }
     });
   }
@@ -227,6 +238,8 @@ export class ChargebackDialogComponent {
       error: err => {
         this.submitting = false;
         this.showError(err);
+        // BUG-3640: back to the confirm button; if a refresh moved to details, to the footer.
+        this.focusAfterRender('.cbd-foot .cbd-btn--grow', '.cbd-foot .cbd-btn');
       }
     });
   }
@@ -333,17 +346,30 @@ export class ChargebackDialogComponent {
     this.errorField = null;
   }
 
-  private showError(err: unknown): void {
+  /** Shows the server's refusal; returns the field it belongs to (null = general). */
+  private showError(err: unknown): ChargebackErrorField {
     const view = resolveChargebackError(err);
     this.errorKey = view.key;
     this.errorField = view.field;
     if (view.close) {
       this.changed = true;
-      return;
+      return view.field;
     }
     if (view.reload) {
       this.changed = true;
       this.refresh();
     }
+    return view.field;
+  }
+
+  /** Focuses the first selector that exists once the re-enabled controls have rendered. */
+  private focusAfterRender(...selectors: string[]): void {
+    setTimeout(() => {
+      const root = this.host.nativeElement;
+      for (const sel of selectors) {
+        const el = root.querySelector<HTMLElement>(sel);
+        if (el && !(el as HTMLButtonElement).disabled) { el.focus(); return; }
+      }
+    });
   }
 }

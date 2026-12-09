@@ -3,14 +3,14 @@
   <!-- Header -->
   <header class="am-head">
     <div class="am-head-text">
-      <h1 class="am-title">{{ 'd3.accountManagement.title' | translate }}</h1>
+      <h2 class="am-title">{{ 'd3.accountManagement.title' | translate }}</h2>
       <p class="am-sub">{{ 'd3.accountManagement.subtitle' | translate }}</p>
     </div>
     @if (!isProfileChangesTab) {
       <div class="am-head-tools">
         <label class="am-search">
           <i-tabler name="search" class="icon-18"></i-tabler>
-          <input type="search" [value]="searchQuery" (input)="onSearchChange($any($event.target).value)"
+          <input type="search" [maxLength]="searchMax" [value]="searchQuery" (input)="onSearchChange($any($event.target).value)"
             [placeholder]="'d3.accountManagement.searchPlaceholder' | translate"
             [attr.aria-label]="'d3.accountManagement.searchPlaceholder' | translate" />
           @if (searchQuery) {

@@ -348,6 +348,13 @@ export class CallScriptDialogComponent {
    * the dialog stays open with everything the admin typed, and the error is shown in place.
    */
   save(): void {
+    // Known up front: ask first and send once with the confirmation, instead of a refused request.
+    // The API's IVR_SCRIPT_LAST_ACTIVE_CONFIRM_REQUIRED stays handled in submit() for the cases the
+    // screen can't see (e.g. the list changed since it was loaded).
+    if (!this.submitting() && this.form.valid && this.leavesScenarioEmpty) {
+      this.confirmLeaveScenarioEmpty();
+      return;
+    }
     this.submit(false);
   }
 
@@ -417,7 +424,7 @@ export class CallScriptDialogComponent {
         tone: 'warning',
         confirmLabel: 'd3.callScripts.lastActiveConfirm.action',
       },
-      panelClass: 'custom-confirm-dialog',
+      panelClass: ['custom-confirm-dialog', 'd3c-ink-btn'],
     }).afterClosed().pipe(takeUntilDestroyed(this.destroyRef)).subscribe(confirmed => {
       if (confirmed) this.submit(true);
     });

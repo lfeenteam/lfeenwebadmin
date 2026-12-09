@@ -18,12 +18,18 @@
 
       <div class="d3c__text">
         <h2 class="d3c__title" id="rbu-title">{{ 'd3.reviewAccount.bankUpdate.title' | translate }}</h2>
-        <p class="d3c__message" id="rbu-message">{{ 'd3.reviewAccount.bankUpdate.message' | translate: { name: data.accountName } }}</p>
+        <p class="d3c__message" id="rbu-message">
+          @if (data.accountName) {
+            {{ 'd3.reviewAccount.bankUpdate.message' | translate: { name: data.accountName } }}
+          } @else {
+            {{ 'd3.reviewAccount.bankUpdate.messageNoName' | translate }}
+          }
+        </p>
       </div>
 
       <div class="rbu-field">
         <label for="rbu-reason">{{ 'd3.reviewAccount.bankUpdate.reasonLabel' | translate }}</label>
-        <textarea id="rbu-reason" rows="4" cdkFocusInitial
+        <textarea #reasonInput id="rbu-reason" rows="4" cdkFocusInitial
                   [maxlength]="reasonMax"
                   [disabled]="isLoading"
                   [(ngModel)]="reason"
@@ -55,7 +61,7 @@
     </div>
   </section>
 } @else {
-  <section class="d3c d3c--success d3c--result" role="status" aria-live="polite">
+  <section #successEl class="d3c d3c--success d3c--result" role="status" aria-live="polite" tabindex="-1">
     <div class="d3c__body">
       <span class="d3c__icon"><i-tabler name="check"></i-tabler></span>
       <div class="d3c__text">

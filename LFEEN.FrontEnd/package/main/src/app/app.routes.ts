@@ -433,6 +433,7 @@ export const routes: Routes = [
               {
                 path: 'demo-accounts/new',
                 canActivate: [authGuard, pageFlagGuard('demo-accounts'), pageAccessGuard('demoAccounts'), permissionGuard(p => hasPermission(p, 'demoaccounts.manage'))],
+                canDeactivate: [unsavedChangesGuard],
                 loadComponent: () =>
                   import(
                     './pages/dashboards/dashboard3/pages-d3/demo-accounts/demo-account-create/demo-account-create.component'
@@ -992,6 +993,7 @@ export const routes: Routes = [
               {
                 path: 'permissions/:id/add-role',
                 canActivate: [authGuard, pageFlagGuard('permissions'), pageAccessGuard('permissions'), pageWriteGuard('roles')],
+                canDeactivate: [unsavedChangesGuard],
                 loadComponent: () =>
                   import(
                     './pages/dashboards/dashboard3/pages-d3/permissions/add-role/add-role.component'
@@ -1040,6 +1042,7 @@ export const routes: Routes = [
               {
                 path: 'roles/add',
                 canActivate: [authGuard, pageAccessGuard('roles'), pageWriteGuard('roles')],
+                canDeactivate: [unsavedChangesGuard],
                 loadComponent: () =>
                   import(
                     './pages/dashboards/dashboard3/pages-d3/permissions/add-role/add-role.component'
@@ -1184,6 +1187,7 @@ export const routes: Routes = [
               {
                 path: 'platform-offers/create',
                 canActivate: [authGuard, pageAccessGuard('platformOffers'), pageWriteGuard(['platformoffers', 'offers'])],
+                canDeactivate: [unsavedChangesGuard],
                 loadComponent: () =>
                   import(
                     './pages/dashboards/dashboard3/pages-d3/platform-offers/platform-offer-form.component'
@@ -1218,6 +1222,7 @@ export const routes: Routes = [
               {
                 path: 'platform-offers/:id/edit',
                 canActivate: [authGuard, pageAccessGuard('platformOffers'), pageWriteGuard(['platformoffers', 'offers'])],
+                canDeactivate: [unsavedChangesGuard],
                 loadComponent: () =>
                   import(
                     './pages/dashboards/dashboard3/pages-d3/platform-offers/platform-offer-form.component'

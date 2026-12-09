@@ -33,7 +33,7 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
   overflow-x: clip;
   text-align: start;
 
-  h1, p, span, small, b, em, button, input, select, option { font-family: 'Cairo', sans-serif; }
+  h2, p, span, small, b, em, button, input, select, option { font-family: 'Cairo', sans-serif; }
 }
 
 .ab-rise { animation: ab-rise 0.6s calc(var(--d, 0) * 60ms) $ease both; }
@@ -46,7 +46,7 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
   gap: 16px;
   flex-wrap: wrap;
 
-  h1 { margin: 0; color: $ink; font-size: 24px; font-weight: 900; line-height: 1.4; }
+  h2 { margin: 0; color: $ink; font-size: 24px; font-weight: 900; line-height: 1.4; }
   p { margin: 4px 0 0; color: $sub; font-size: 13px; }
 }
 

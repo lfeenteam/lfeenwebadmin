@@ -6,6 +6,12 @@
 
 .ci-detail td { background: var(--d3-slate-50); }
 
+// A long core title (e.g. "Reservation BDC-… overlaps with an existing stay…") stayed on one line under
+// the global `.table-responsive td { white-space: nowrap }` and pushed channel/date/Resolve off screen
+// at 1440 (BUG-3635). Let it wrap; badges and .cn-cell keep their own nowrap.
+.cn-table tbody td { white-space: normal; }
+.cn-table .cn-sub { overflow-wrap: anywhere; }
+
 .ci-facts {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));

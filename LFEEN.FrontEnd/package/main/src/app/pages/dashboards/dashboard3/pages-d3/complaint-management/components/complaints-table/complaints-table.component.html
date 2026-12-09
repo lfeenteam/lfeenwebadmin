@@ -10,6 +10,7 @@
           type="text"
           [(ngModel)]="searchQuery"
           (ngModelChange)="onSearchInput($event)"
+          [maxLength]="searchMax"
           [placeholder]="searchPlaceholder"
           class="search-input" />
       </div>

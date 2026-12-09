@@ -12,7 +12,7 @@
 .es-intro {
   margin-bottom: 20px;
 
-  h1 {
+  h2 {
     margin: 0 0 6px;
     font-size: 24px;
     font-weight: 800;
@@ -590,7 +590,7 @@
 
 @media (max-width: 576px) {
   .es-stats { grid-template-columns: 1fr; }
-  .es-intro h1 { font-size: 20px; }
+  .es-intro h2 { font-size: 20px; }
   .es-card-head { padding: 16px 16px 8px; }
   .es-tabs { padding: 0 16px; gap: 16px; }
 

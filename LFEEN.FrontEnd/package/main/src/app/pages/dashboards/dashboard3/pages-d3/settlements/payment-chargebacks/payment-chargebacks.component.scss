@@ -309,6 +309,10 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
 
   > bdi, > span { font-weight: 700; }
   small { display: inline-flex; align-items: center; color: var(--d3-ink-500); font-size: 12px; font-weight: 600; white-space: nowrap; }
+
+  // "time · admin" is wider than the date column: clip its end with "…" (full text in title)
+  // instead of overflowing the cell, which in RTL cut the start of a Latin name ("uper Admin").
+  .cb-by { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
 }
 
 .cb-amt { display: inline-flex; align-items: center; font-size: 15px; font-weight: 900; font-variant-numeric: tabular-nums; white-space: nowrap; }

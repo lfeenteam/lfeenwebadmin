@@ -2,6 +2,15 @@
 
   @if (loading() && !version()) {
     <app-dashboard-loading variant="review" [rows]="4"></app-dashboard-loading>
+  } @else if (loadError()?.kind === 'notFound') {
+    <div class="ag-card ag-empty-card">
+      <app-dashboard-empty variant="error" icon="file-off" titleKey="d3.agreements.errors.notFound"
+        descKey="d3.agreements.errors.notFoundDesc">
+        <div class="ag-empty-actions">
+          <button type="button" class="ag-btn" (click)="back()">{{ 'd3.agreements.errors.backToList' | translate }}</button>
+        </div>
+      </app-dashboard-empty>
+    </div>
   } @else if (loadError()) {
     <div class="ag-card ag-empty-card">
       <app-dashboard-empty variant="error" icon="cloud-off" titleKey="d3.agreements.errors.loadVersionTitle"
@@ -35,7 +44,7 @@
             [attr.aria-label]="'d3.agreements.actions.back' | translate" [title]="'d3.agreements.actions.back' | translate">
             <i-tabler [name]="dir === 'rtl' ? 'arrow-right' : 'arrow-left'"></i-tabler>
           </button>
-          <h1 class="agv-title">{{ pageTitle(v) }}</h1>
+          <h2 class="agv-title">{{ pageTitle(v) }}</h2>
         </div>
         <div class="agv-head-meta">
           <span class="ag-badge" [ngClass]="labels.statusClass(v)">{{ labels.statusLabel(v) }}</span>

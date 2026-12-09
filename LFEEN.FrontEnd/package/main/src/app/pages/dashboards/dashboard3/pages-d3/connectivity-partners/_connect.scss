@@ -108,7 +108,9 @@
       font-weight: 700;
       font-size: 11px;
       text-align: start;
-      color: var(--d3-slate-400);
+      // ink-500, not slate-400: slate-400 is a border/icon tone and gave 3.21:1 on the dark
+      // thead (#586475 on #0d0e10). ink-500 reads ≈5.3:1 dark / ≈4.7:1 light (BUG-3629).
+      color: var(--d3-ink-500);
       padding: 16px 14px;
       white-space: nowrap;
     }

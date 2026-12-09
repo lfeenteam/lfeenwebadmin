@@ -19,6 +19,7 @@ import { TranslateModule } from '@ngx-translate/core';
 import { TablerIconsModule } from 'angular-tabler-icons';
 import { MaterialModule } from 'src/app/material.module';
 import { CatalogIconComponent } from 'src/app/components/dashboard3/catalog-icon/catalog-icon.component';
+import { ADMIN_SEARCH_MAX_LENGTH } from '../../../utils/search-text.util';
 export interface BuildFilterOption {
   id: string;
   labelKey: string;
@@ -36,6 +37,8 @@ export interface BuildFilterOption {
 export class TabsFilterComponent implements AfterViewInit, OnChanges, OnDestroy {
   @Input() activeTab: string = '';
   @Input() searchQuery = '';
+  /** Longest search the box (and the server-searched filter menus) accept — the API 400s past it (BUG-3634). */
+  @Input() searchMaxLength = ADMIN_SEARCH_MAX_LENGTH;
   @Input() tabs: { id: string; labelKey: string; count?: number | null }[] = [
     { id: 'published', labelKey: 'd3.allBuilds.tabs.published' },
     { id: 'underReview', labelKey: 'd3.allBuilds.tabs.underReview' }
@@ -198,6 +201,7 @@ export class TabsFilterComponent implements AfterViewInit, OnChanges, OnDestroy 
   }
 
   onFilterSearchInput(filter: BuildFilterOption, value: string): void {
+    value = (value ?? '').slice(0, this.searchMaxLength);
     this.filterSearchTerms[filter.id] = value;
     if (this.isServerSearch(filter)) {
       this.filterSearchInput$.next({ filterId: filter.id, term: (value ?? '').trim() });
@@ -235,6 +239,7 @@ export class TabsFilterComponent implements AfterViewInit, OnChanges, OnDestroy 
   }
 
   onSearchInput(value: string): void {
+    value = (value ?? '').slice(0, this.searchMaxLength);
     this.searchQuery = value;
     this.searchQueryChange.emit(value);
   }

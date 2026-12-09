@@ -18,7 +18,7 @@
   margin: 0;
 
   dt { font-size: 11px; font-weight: 700; color: var(--d3-ink-500); margin-bottom: 2px; }
-  dd { margin: 0; font-size: 13px; font-weight: 700; color: var(--d3-ink-900); min-width: 0; }
+  dd { margin: 0; font-size: 13px; font-weight: 700; color: var(--d3-ink-900); min-width: 0; overflow-wrap: anywhere; }
 }
 
 .pd__wide { grid-column: 1 / -1; }

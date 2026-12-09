@@ -29,6 +29,7 @@ import {
   AuditDetailDrawerData
 } from './components/audit-detail-drawer/audit-detail-drawer.component';
 import { DashboardLoadingComponent } from 'src/app/components/dashboard3/dashboard-loading/dashboard-loading.component';
+import { DashboardEmptyComponent } from 'src/app/components/dashboard3/dashboard-empty/dashboard-empty.component';
 import { PageTitleOverrideService } from '../../services/page-title-override.service';
 import { appLocale } from 'src/app/utils/locale-format.util';
 import { PermissionService } from '../../services/permission.service';
@@ -51,6 +52,7 @@ import { AppPluralPipe } from 'src/app/pipes/app-plural.pipe';
     LogsFilterComponent,
     OpsLogTableComponent,
     DashboardLoadingComponent,
+    DashboardEmptyComponent,
     AppPluralPipe
   ],
   // Scoped here so audit rows are discarded with the page (never shared across sign-ins).
@@ -78,6 +80,8 @@ export class TeamManagementComponent implements OnInit, OnDestroy {
   stats: StatItem[] = [];
   departmentId: string | null = null;
   selectedDepartment: Department | null = null;
+  /** /team-management/:id points at a department that doesn't exist (BUG-3638). */
+  deptNotFound = false;
 
   // Synced from service signals via effect()
   departments: Department[] = [];
@@ -167,7 +171,12 @@ export class TeamManagementComponent implements OnInit, OnDestroy {
     combineLatest([this.route.params, this.route.queryParams])
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(([params, queryParams]) => {
-        this.departmentId = params['id'] || null;
+        const nextId = params['id'] || null;
+        if (nextId !== this.departmentId) {
+          this.deptNotFound = false;
+          this.selectedDepartment = null;
+        }
+        this.departmentId = nextId;
         if (this.departmentId) {
           this.activeTab = 'employees';
           this.loadDepartmentDetails(this.departmentId);
@@ -275,16 +284,32 @@ export class TeamManagementComponent implements OnInit, OnDestroy {
   loadDepartmentDetails(id: string): void {
     this.departmentService.getDepartmentById(id).subscribe({
       next: (dept) => {
+        if (id !== this.departmentId) return;
+        this.deptNotFound = false;
         this.selectedDepartment = dept;
         this.updateStats();
         this.pageTitleOverride.set(
           this.currentLang === 'ar' ? (dept.nameAr ?? dept.name) : (dept.nameEn ?? dept.name)
         );
+        this.cdr.markForCheck();
       },
-      error: () => undefined
+      // The department doesn't exist (404, or 400 for a malformed id): show "not found"
+      // with a way back instead of the employees list's retry bar (BUG-3638).
+      error: (err: { status?: number }) => {
+        if (id !== this.departmentId) return;
+        if (err?.status === 404 || err?.status === 400) {
+          this.deptNotFound = true;
+          this.selectedDepartment = null;
+          this.cdr.markForCheck();
+        }
+      }
     });
 
     this.departmentService.loadEmployeesForDept(id);
+  }
+
+  backToTeam(): void {
+    this.router.navigate(['/', this.currentLang, 'd3', 'team-management']);
   }
 
   // Tab clicks go through the URL (?tab=) so a refresh reopens the same tab;

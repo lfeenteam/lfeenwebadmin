@@ -26,6 +26,7 @@ import {
   accountIdLabel, accountIdValue, accountInitials, accountPropertiesValue, accountReviewLink,
   accountStatusLabel, accountTone, accountTypeLabel, accountWalletLink,
 } from './account-display.util';
+import { ADMIN_SEARCH_MAX_LENGTH, clampSearch } from '../../utils/search-text.util';
 
 @Component({
   selector: 'app-account-management',
@@ -65,6 +66,8 @@ export class AccountManagementComponent implements OnInit {
   // The service keeps the search across navigation (like the tab and page) — start from it
   // so the box matches the list after coming back (BUG-2655).
   searchQuery = this.accountService.searchQuery();
+  /** The API rejects a longer search with a 400 (BUG-3634). */
+  readonly searchMax = ADMIN_SEARCH_MAX_LENGTH;
 
   accounts: Account[] = [];
   totalPages  = 1;
@@ -181,6 +184,7 @@ export class AccountManagementComponent implements OnInit {
   }
 
   onSearchChange(query: string): void {
+    query = clampSearch(query);
     this.searchQuery = query;
     this.accountService.setSearch(query);
   }

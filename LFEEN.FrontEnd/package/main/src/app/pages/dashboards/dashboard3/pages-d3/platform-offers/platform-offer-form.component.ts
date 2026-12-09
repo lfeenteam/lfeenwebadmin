@@ -1,5 +1,8 @@
 import { CommonModule } from '@angular/common';
-import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, HostListener, OnInit, computed, inject, signal } from '@angular/core';
+import { MatDialog } from '@angular/material/dialog';
+import { HasUnsavedChanges } from 'src/app/guards/unsaved-changes.guard';
+import { confirmLeaveUnsaved } from 'src/app/utils/confirm-leave-unsaved.util';
 import {
   AbstractControl,
   FormArray,
@@ -88,7 +91,8 @@ const wholeCount = (max: number) => [Validators.min(0), maxValueValidator(max), 
   templateUrl: './platform-offer-form.component.html',
   styleUrls: ['./platform-offers.component.scss', './platform-offers-layout.scss'],
 })
-export class PlatformOfferFormComponent implements OnInit {
+export class PlatformOfferFormComponent implements OnInit, HasUnsavedChanges {
+  private dialog = inject(MatDialog);
   readonly messageTypes = ['None', 'NotFound', 'NotStarted', 'Expired', 'UsageLimitReached', 'UserUsageLimitReached', 'InvalidUnit', 'StayPeriodMismatch', 'MinDaysBeforeArrivalNotMet', 'MinStayDaysNotMet', 'MaxStayDaysExceeded', 'PaymentMethodNotAllowed', 'ExclusionPeriodConflict', 'MinAmountNotMet', 'DayOfWeekMismatch', 'HappyHourMismatch', 'ChannelMMismatch', 'StayDayOfWeekMismatch'];
   private fb = inject(FormBuilder);
   private route = inject(ActivatedRoute);
@@ -329,6 +333,8 @@ export class PlatformOfferFormComponent implements OnInit {
     this.form.reset(structuredClone(this.emptyValue));
     this.syncCodeValidators();
     this.forecastPrefill.set(null);
+    this.saved = false;
+    this.markClean();
   }
 
   /**
@@ -342,6 +348,8 @@ export class PlatformOfferFormComponent implements OnInit {
     this.form.patchValue({ stayStartDate: prefill.stayStartDate, stayEndDate: prefill.stayEndDate });
     this.open.set(new Set(['basics', 'stay']));
     this.forecastPrefill.set(prefill);
+    // The prefilled stay period isn't the admin's edit: leaving right away doesn't ask.
+    this.markClean();
   }
 
   /**
@@ -622,6 +630,8 @@ export class PlatformOfferFormComponent implements OnInit {
     d.exclusionPeriods.forEach((x) => this.exclusions.push(this.exclusion(x)));
     d.customMessages.forEach((x) => this.messages.push(this.message(x)));
     d.offerTerms.forEach((x) => this.terms.push(this.term(x)));
+    // The offer as loaded is the starting point for "unsaved changes".
+    this.markClean();
   }
   /** BUG-3358: check the banner as soon as it's picked (same rules as the server), so a
    * GIF or a >10 MB image is refused here instead of after the five steps and "Save". */
@@ -861,6 +871,43 @@ export class PlatformOfferFormComponent implements OnInit {
 
   submitted = false;
 
+  // ── Unsaved changes (BUG-3638) ──
+  /** The form as it was last loaded / prefilled / reset, to compare against. */
+  private baseline = '';
+  private baselinePreview = '';
+  /** Set once the offer is saved, so the navigation that follows doesn't ask. */
+  private saved = false;
+
+  private markClean() {
+    this.baseline = JSON.stringify(this.form.getRawValue());
+    this.baselinePreview = this.preview();
+  }
+
+  /**
+   * Compares values rather than relying on `dirty`: several controls here are written
+   * from code (unit picker, happy hour, rows added or removed) without marking dirty.
+   */
+  hasUnsavedChanges(): boolean {
+    if (this.saved || this.loading() || this.notFound() || !this.canManage()) return false;
+    return (
+      !!this.banner ||
+      this.preview() !== this.baselinePreview ||
+      JSON.stringify(this.form.getRawValue()) !== this.baseline
+    );
+  }
+
+  confirmDiscard(): Promise<boolean> {
+    return confirmLeaveUnsaved(this.dialog);
+  }
+
+  @HostListener('window:beforeunload', ['$event'])
+  onBeforeUnload(event: BeforeUnloadEvent): void {
+    if (this.hasUnsavedChanges()) {
+      event.preventDefault();
+      event.returnValue = '';
+    }
+  }
+
   /** Opens every section and focuses the first invalid field. */
   private revealErrors() {
     this.open.set(
@@ -939,6 +986,7 @@ export class PlatformOfferFormComponent implements OnInit {
     const id = this.id;
     const value = this.cleanValue();
     const onDone = (newId?: number) => {
+      this.saved = true;
       this.toast.success(this.tr.instant('d3.platformOffers.saved'));
       // BUG-2601: the button stays locked on "Saving…" until the page is left — enabling it
       // before the (async) navigation lands would let one more click create a duplicate offer.

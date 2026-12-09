@@ -53,6 +53,8 @@ export interface PaymentChargebackPage {
 export interface PaymentChargebackQuery {
   status?: 'Open' | 'Won' | 'Lost';
   accountId?: string;
+  /** Reference, booking number, payment number or merchant — matched by the API before paging (BUG-3627). */
+  search?: string;
   pageNumber?: number;
   pageSize?: number;
 }

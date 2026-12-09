@@ -43,6 +43,7 @@
         <input
           type="search"
           class="search-input"
+          [maxLength]="searchMaxLength"
           [placeholder]="searchPlaceholder | translate"
           [ngModel]="searchQuery"
           (ngModelChange)="onSearchInput($event)" />
@@ -65,6 +66,7 @@
                   <input
                     type="text"
                     class="filter-search-input"
+                    [maxLength]="searchMaxLength"
                     [placeholder]="'d3.allBuilds.filters.filterSearchPlaceholder' | translate"
                     [ngModel]="filterSearchTerms[filter.id]"
                     (ngModelChange)="onFilterSearchInput(filter, $event)" />
@@ -124,6 +126,7 @@
                   <input
                     type="text"
                     class="filter-search-input"
+                    [maxLength]="searchMaxLength"
                     [placeholder]="'d3.allBuilds.filters.filterSearchPlaceholder' | translate"
                     [ngModel]="filterSearchTerms[filter.id]"
                     (ngModelChange)="onFilterSearchInput(filter, $event)" />

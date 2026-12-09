@@ -27,7 +27,7 @@ import {
 import { ConnectTabsComponent } from '../components/connect-tabs.component';
 import { ConnectConfirmData, ConnectConfirmDialogComponent, ConnectConfirmResult, CONNECT_CONFIRM_A11Y } from '../components/connect-confirm-dialog.component';
 import { canManageConnect, connectDate, connectErrorMessage, connectNumber, labelOr, readConnectError } from '../connectivity.util';
-import { CONNECTION_STATUS_TONES } from '../connectivity.labels';
+import { CONNECTION_STATUS_TONES, feedErrorGroup } from '../connectivity.labels';
 
 type FlagKey = 'publishAvailabilityEnabled' | 'receiveReservationsEnabled' | 'publishRatesEnabled';
 const FLAGS: { key: FlagKey; icon: string }[] = [
@@ -280,6 +280,13 @@ export class ChannelConnectionsComponent implements OnInit {
 
   envLabel(env: string | null): string {
     return env ? labelOr(this.translate, `d3.connect.environments.${env}`, env) : '—';
+  }
+
+  /** A known CALENDAR_FEED_* code → its reason; anything else → a plain "sync failed". The raw value stays in the title (BUG-3635). */
+  errorLabel(error: string | null): string {
+    const group = feedErrorGroup(error?.trim());
+    if (!group) return '';
+    return this.translate.instant(`d3.connect.feedErrors.${group === 'other' ? 'syncFailed' : group}`);
   }
 
   date(v: string | null): string {

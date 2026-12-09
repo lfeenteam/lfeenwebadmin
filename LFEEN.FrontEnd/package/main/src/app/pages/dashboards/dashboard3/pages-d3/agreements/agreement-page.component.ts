@@ -192,11 +192,10 @@ export class AgreementPageComponent implements OnInit, HasUnsavedChanges {
         error: (err) => {
           const e = parseAgreementError(err);
           this.loading.set(false);
-          if (e.kind === 'notFound') {
-            this.toastr.error(e.message || this.translate.instant('d3.agreements.errors.notFound'));
-            this.actions.goToList(this.version()?.type);
-            return;
-          }
+          // A missing version stays on this page with a "not found" state and a way back,
+          // instead of a toast and a jump to the list that goes unnoticed (BUG-3638).
+          // A malformed id the server rejects (400) is shown the same way.
+          if (e.kind === 'validation' && !this.version()) e.kind = 'notFound';
           this.loadError.set(e);
         },
       });

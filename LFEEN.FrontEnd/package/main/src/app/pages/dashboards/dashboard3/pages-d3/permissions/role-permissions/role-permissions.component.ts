@@ -26,6 +26,7 @@ import {
   SelectablePermission
 } from '../components/permission-tree/permission-tree.component';
 import { AppPluralPipe } from 'src/app/pipes/app-plural.pipe';
+import { DashboardEmptyComponent } from 'src/app/components/dashboard3/dashboard-empty/dashboard-empty.component';
 
 type PermissionRow = SelectablePermission;
 type PermissionGroupSection = PermissionTreeGroup<PermissionRow>;
@@ -33,7 +34,7 @@ type PermissionGroupSection = PermissionTreeGroup<PermissionRow>;
 @Component({
   selector: 'app-role-permissions',
   standalone: true,
-  imports: [CommonModule, MaterialModule, TablerIconsModule, RouterModule, TranslateModule, PermissionTreeComponent, AppPluralPipe],
+  imports: [CommonModule, MaterialModule, TablerIconsModule, RouterModule, TranslateModule, PermissionTreeComponent, AppPluralPipe, DashboardEmptyComponent],
   templateUrl: './role-permissions.component.html',
   styleUrl: './role-permissions.component.scss'
 })
@@ -56,6 +57,8 @@ export class RolePermissionsComponent implements OnInit, OnDestroy {
 
   isLoading = true;
   loadError = false;
+  /** The role in the URL doesn't exist (404, or 400 for a malformed id) — BUG-3638. */
+  notFound = false;
   isSaving = false;
 
   permissions: PermissionRow[] = [];
@@ -126,6 +129,7 @@ export class RolePermissionsComponent implements OnInit, OnDestroy {
     this.hasDepartmentContext = false;
     this.isLoading = true;
     this.loadError = false;
+    this.notFound = false;
     this.pageTitleOverride.clear();
   }
 
@@ -134,7 +138,7 @@ export class RolePermissionsComponent implements OnInit, OnDestroy {
     const deptId = this.deptId;
     if (!roleId) {
       this.isLoading = false;
-      this.loadError = true;
+      this.notFound = true;
       return EMPTY;
     }
     this.isLoading = true;
@@ -180,6 +184,15 @@ export class RolePermissionsComponent implements OnInit, OnDestroy {
         this.isLoading = false;
       }),
       catchError(err => {
+        // The role doesn't exist (404), or a first load with a malformed id (400): a "not found"
+        // state with a way back, instead of a retry card and save buttons (BUG-3638).
+        const status = (err as { status?: number })?.status;
+        if (status === 404 || (status === 400 && !keepEdits)) {
+          this.resetState();
+          this.isLoading = false;
+          this.notFound = true;
+          return EMPTY;
+        }
         // A new role id: drop the previous role's data so the error isn't shown on top of it.
         // Reloading the same role (retry, language change, failed save): keep the admin's unsaved edits.
         if (!keepEdits) this.resetState();

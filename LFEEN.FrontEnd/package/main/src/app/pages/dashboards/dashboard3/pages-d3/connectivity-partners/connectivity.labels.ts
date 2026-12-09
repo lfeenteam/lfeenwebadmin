@@ -26,6 +26,8 @@ export const CONNECTION_STATUS_TONES: Record<string, string> = {
   Active: 'tone-green',
   Shadow: 'tone-violet',
   Paused: 'tone-amber',
+  // Set by the server (never offered in the status menu) — shown, not chosen (BUG-3635).
+  Disconnected: 'tone-red',
 };
 
 /** CALENDAR_FEED_* → one of the spec's five reasons (d3.connect.feedErrors.*). */
@@ -50,6 +52,8 @@ export function feedErrorGroup(code: string | null | undefined): string | null {
       return 'tooLarge';
     case 'CALENDAR_FEED_READ_ERROR':
       return 'readError';
+    case 'CALENDAR_FEED_ADDRESS_NOT_ALLOWED':
+      return 'addressNotAllowed';
     default:
       return 'other';
   }

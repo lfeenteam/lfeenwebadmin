@@ -37,11 +37,12 @@
           <i-tabler name="credit-card" class="icon-18"></i-tabler>
           <input id="cbd-payment" name="paymentNumber" type="text" dir="ltr" autocomplete="off" cdkFocusInitial
                  [(ngModel)]="paymentNumber" (blur)="touch('paymentNumber')" (ngModelChange)="edited('paymentNumber')"
-                 [attr.aria-invalid]="!!fieldError('paymentNumber')" aria-describedby="cbd-payment-hint"
+                 [attr.aria-invalid]="!!fieldError('paymentNumber')"
+                 [attr.aria-describedby]="fieldError('paymentNumber') ? 'cbd-payment-err' : 'cbd-payment-hint'"
                  placeholder="PAY-…" [disabled]="submitting" />
         </div>
         @if (fieldError('paymentNumber'); as e) {
-          <small class="cbd-err" role="alert"><i-tabler name="alert-circle" class="icon-14"></i-tabler>{{ e | translate }}</small>
+          <small id="cbd-payment-err" class="cbd-err" role="alert"><i-tabler name="alert-circle" class="icon-14"></i-tabler>{{ e | translate }}</small>
         } @else {
           <small id="cbd-payment-hint" class="cbd-hint">{{ 'd3.chargebacks.form.paymentNumberHint' | translate }}</small>
         }
@@ -53,19 +54,21 @@
           <div class="cbd-input">
             <input id="cbd-amount" name="amount" type="text" inputmode="decimal" dir="ltr" autocomplete="off" class="cbd-num"
                    [(ngModel)]="amount" (blur)="touch('amount')" (ngModelChange)="edited('amount')"
-                   [attr.aria-invalid]="!!fieldError('amount')" placeholder="0.00" [disabled]="submitting" />
+                   [attr.aria-invalid]="!!fieldError('amount')" [attr.aria-describedby]="fieldError('amount') ? 'cbd-amount-err' : null"
+                   placeholder="0.00" [disabled]="submitting" />
             <span class="cbd-input__suffix"><ng-container *ngTemplateOutlet="sar; context: { size: 'md' }"></ng-container></span>
           </div>
-          @if (fieldError('amount'); as e) { <small class="cbd-err" role="alert"><i-tabler name="alert-circle" class="icon-14"></i-tabler>{{ e | translate }}</small> }
+          @if (fieldError('amount'); as e) { <small id="cbd-amount-err" class="cbd-err" role="alert"><i-tabler name="alert-circle" class="icon-14"></i-tabler>{{ e | translate }}</small> }
         </div>
         <div class="cbd-field" [class.is-invalid]="fieldError('reference')">
           <label for="cbd-ref">{{ 'd3.chargebacks.fields.reference' | translate }} <em>*</em></label>
           <div class="cbd-input">
             <input id="cbd-ref" name="reference" type="text" dir="ltr" autocomplete="off" [maxlength]="referenceMax"
                    [(ngModel)]="reference" (blur)="touch('reference')" (ngModelChange)="edited('reference')"
-                   [attr.aria-invalid]="!!fieldError('reference')" [disabled]="submitting" />
+                   [attr.aria-invalid]="!!fieldError('reference')" [attr.aria-describedby]="fieldError('reference') ? 'cbd-ref-err' : null"
+                   [disabled]="submitting" />
           </div>
-          @if (fieldError('reference'); as e) { <small class="cbd-err" role="alert"><i-tabler name="alert-circle" class="icon-14"></i-tabler>{{ e | translate }}</small> }
+          @if (fieldError('reference'); as e) { <small id="cbd-ref-err" class="cbd-err" role="alert"><i-tabler name="alert-circle" class="icon-14"></i-tabler>{{ e | translate }}</small> }
         </div>
       </div>
 

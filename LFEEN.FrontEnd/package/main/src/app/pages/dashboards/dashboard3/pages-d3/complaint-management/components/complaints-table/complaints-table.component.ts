@@ -16,6 +16,7 @@ import { PermissionService } from '../../../../services/permission.service';
 import { ComplaintService } from '../../services/complaint.service';
 import { appLocale } from 'src/app/utils/locale-format.util';
 import { getVisiblePages } from 'src/app/utils/pagination.util';
+import { ADMIN_SEARCH_MAX_LENGTH, clampSearch } from '../../../../utils/search-text.util';
 
 @Component({
   selector: 'app-complaints-table',
@@ -71,6 +72,8 @@ export class ComplaintsTableComponent implements OnChanges {
   private assignSearchSubject = new Subject<string>();
 
   searchQuery = '';
+  /** The API rejects a longer search with a 400 (BUG-3634). */
+  readonly searchMax = ADMIN_SEARCH_MAX_LENGTH;
   currentPage = 1;
   readonly pageSize = 8;
 
@@ -154,7 +157,7 @@ export class ComplaintsTableComponent implements OnChanges {
   onSearchInput(value: string): void {
     this.currentPage = 1;
     if (this.serverMode) {
-      this.searchSubject.next(value);
+      this.searchSubject.next(clampSearch(value));
     }
   }
 

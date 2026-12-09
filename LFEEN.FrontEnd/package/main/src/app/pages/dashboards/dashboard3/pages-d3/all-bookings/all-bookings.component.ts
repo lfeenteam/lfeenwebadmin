@@ -1,5 +1,6 @@
 import { ChangeDetectorRef, Component, DestroyRef, computed, inject, OnInit } from '@angular/core';
 import { isForbiddenError } from '../../utils/transport-error.util';
+import { ADMIN_SEARCH_MAX_LENGTH, clampSearch } from '../../utils/search-text.util';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -96,6 +97,8 @@ export class AllBookingsComponent implements OnInit {
   currentDir: 'rtl' | 'ltr' = this.currentLang === 'en' ? 'ltr' : 'rtl';
 
   searchQuery   = '';
+  /** The API rejects a longer search with a 400 (BUG-3634). */
+  readonly searchMax = ADMIN_SEARCH_MAX_LENGTH;
   checkInDate   = '';
   checkOutDate  = '';
   selectedStatus: BookingApiStatus | 'all' = 'all';
@@ -332,7 +335,8 @@ export class AllBookingsComponent implements OnInit {
     const tab = qp.get('tab');
     if ((tab === 'reviews' || tab === 'blocked-words') && this.canViewReviews()) this.activeView = tab;
 
-    this.searchQuery = qp.get('q') ?? '';
+    // A shared / hand-edited link can carry a longer ?q= than the box allows (BUG-3634).
+    this.searchQuery = clampSearch(qp.get('q'));
     this.checkInDate = qp.get('checkIn') ?? '';
     this.checkOutDate = qp.get('checkOut') ?? '';
 
@@ -455,7 +459,7 @@ export class AllBookingsComponent implements OnInit {
   }
 
   onSearch(q: string): void {
-    this.searchSubject.next(q);
+    this.searchSubject.next(clampSearch(q));
   }
 
   onStatusChange(status: BookingApiStatus | 'all'): void {

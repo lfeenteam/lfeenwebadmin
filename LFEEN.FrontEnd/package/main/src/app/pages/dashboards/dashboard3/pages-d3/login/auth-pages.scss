@@ -89,6 +89,11 @@
       justify-content: center;
     }
   }
+
+  // BUG-3646: focus is moved here by script only (not a control) — no focus ring on the text itself.
+  [tabindex='-1']:focus {
+    outline: none;
+  }
 }
 
 .state-icon {

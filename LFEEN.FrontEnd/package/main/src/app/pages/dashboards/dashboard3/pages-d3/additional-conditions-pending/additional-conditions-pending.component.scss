@@ -42,7 +42,7 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
   gap: 14px;
   min-width: 240px;
 
-  h1 { margin: 0; font-size: 24px; font-weight: 900; line-height: 1.3; }
+  h2 { margin: 0; font-size: 24px; font-weight: 900; line-height: 1.3; }
   p { margin: 0; color: var(--d3-ink-500); font-size: 13px; font-weight: 600; }
 }
 
@@ -147,8 +147,9 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
   transition: border-color 0.25s ease, background-color 0.25s ease, transform 0.3s $ease;
 
   > i { flex: none; width: 10px; height: 10px; border-radius: 3px; }
-  span { flex: 1; overflow: hidden; color: var(--d3-ink-600); font-size: 12px; font-weight: 800; white-space: nowrap; text-overflow: ellipsis; }
-  b { font-size: 16px; font-weight: 900; font-variant-numeric: tabular-nums; }
+  // Wraps instead of truncating, so the full status name stays visible with WCAG 1.4.12 text spacing.
+  span { flex: 1; min-width: 0; color: var(--d3-ink-600); font-size: 12px; font-weight: 800; line-height: 1.3; overflow-wrap: anywhere; }
+  b { flex: none; font-size: 16px; font-weight: 900; font-variant-numeric: tabular-nums; }
 
   &:hover { transform: translateY(-1px); border-color: var(--d3-ink-300); }
   &[aria-selected='true'] { border-color: var(--d3-ink-900); background: var(--d3-ink-25); }

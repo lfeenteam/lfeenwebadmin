@@ -34,9 +34,12 @@
     padding: 0 12px;
     transition: background 0.15s, border-color 0.15s;
 
+    // Focus shows on the box (dark border + halo, as in bookings) instead of a sharp ring on the
+    // borderless input inside it.
     &:focus-within {
       background: var(--d3-ink-0);
-      border-color: var(--d3-ink-300);
+      border-color: var(--d3-ink-900);
+      box-shadow: 0 0 0 4px rgba(17, 24, 39, 0.06);
     }
 
     .search-icon {
@@ -52,6 +55,8 @@
       font-family: 'Cairo', sans-serif;
       color: var(--d3-ink-900);
       text-align: right;
+
+      &:focus-visible { outline: none !important; }
 
       &::placeholder {
         color: var(--d3-ink-500);
@@ -522,7 +527,8 @@
   }
 
   &.status-closed {
-    color: var(--d3-gray-500);
+    // gray-600 (not 500) keeps 12px text ≥ 4.5:1 on zinc-100 in both themes.
+    color: var(--d3-gray-600);
     background: var(--d3-zinc-100);
     border-color: var(--d3-gray-200);
 
@@ -774,19 +780,38 @@
     }
   }
 
+  // Too narrow for seven columns: the ticket number steps aside (it is on the detail page)
+  // and the status column is wide enough for the longest badge so it never covers the subject.
+  // A fixed width, not max-content: the head and each row are separate grids, so a content-sized
+  // track would differ between them and the head would drift off its column.
   .resolved-table {
+    .col-r-ticket { display: none; }
+
     .table-head,
     .table-row {
       column-gap: 10px;
       padding-inline: 14px;
       grid-template-columns:
-        minmax(100px, 1.3fr)
+        minmax(100px, 1.2fr)
         minmax(50px, 0.45fr)
-        minmax(75px, 0.7fr)
-        minmax(100px, 1.3fr)
-        minmax(100px, 0.9fr)
-        minmax(90px, 0.85fr)
+        minmax(100px, 1.4fr)
+        170px
+        minmax(90px, 0.9fr)
         44px;
+    }
+
+    &.compact-mode {
+      .table-head,
+      .table-row {
+        column-gap: 10px;
+        padding-inline: 14px;
+        grid-template-columns:
+          minmax(100px, 1.2fr)
+          minmax(50px, 0.45fr)
+          minmax(100px, 1.4fr)
+          170px
+          44px;
+      }
     }
   }
 

@@ -1,4 +1,4 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, ElementRef, ViewChild, computed, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { AbstractControl, FormBuilder, ReactiveFormsModule, ValidationErrors, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterModule } from '@angular/router';
@@ -73,6 +73,9 @@ export class ResetPasswordComponent {
   showNew = false;
   showConfirm = false;
 
+  @ViewChild('invalidTitle') private invalidTitle?: ElementRef<HTMLElement>;
+  @ViewChild('newPasswordInput') private newPasswordInput?: ElementRef<HTMLInputElement>;
+
   readonly form = this.fb.nonNullable.group(
     {
       newPassword: ['', [Validators.required, strongPasswordValidator]],
@@ -133,6 +136,8 @@ export class ResetPasswordComponent {
       // Invalid / used / expired token, or a tampered email — all mean "this link is dead".
       if (errors.some(e => e.field === 'Token' || e.field === 'Request.Email')) {
         this.linkInvalid.set(true);
+        // BUG-3646: the form (and the focused button) is replaced — move focus to the "link expired" heading.
+        this.focusAfterRender(() => this.invalidTitle);
         return;
       }
 
@@ -141,10 +146,18 @@ export class ResetPasswordComponent {
         .map(e => e.message!);
       if (passwordMessages.length) {
         this.passwordErrors.set(passwordMessages);
+        // BUG-3646: back to the field to fix it; its errors are read via aria-describedby.
+        this.focusAfterRender(() => this.newPasswordInput);
         return;
       }
     }
 
+    // Focus stays on the submit button; the toast is announced by its own role="alert".
     this.toastr.error(extractApiErrorMessage(err, this.translate.instant('d3.resetPasswordPage.error')));
+  }
+
+  /** Runs after the state change has rendered (the target is in the DOM). */
+  private focusAfterRender(target: () => ElementRef<HTMLElement> | undefined): void {
+    setTimeout(() => target()?.nativeElement.focus());
   }
 }

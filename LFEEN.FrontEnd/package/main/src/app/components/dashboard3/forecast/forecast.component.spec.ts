@@ -179,6 +179,76 @@ describe('ForecastComponent (TAS-3223)', () => {
     expect(options().length).toBe(0);
   });
 
+  describe('city search by keyboard (review 09/12)', () => {
+    const many: DashboardForecast = {
+      ...DATA,
+      cities: ['أبها', 'تبوك', 'حائل', 'جازان', 'نجران', 'الباحة', 'الطائف'].map((ar, i) => ({
+        ...DATA.cities[0], city: ar, cityAr: ar, cityEn: ['Abha', 'Tabuk', 'Hail', 'Jazan', 'Najran', 'Al Bahah', 'Taif'][i],
+      })),
+    };
+    const search = () => document.querySelector('[data-role=city-search]') as HTMLInputElement;
+    const key = (target: Element, k: string) =>
+      target.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }));
+    const type = (value: string) => {
+      search().value = value;
+      search().dispatchEvent(new Event('input'));
+      cd();
+    };
+
+    it('the search box takes focus as soon as the menu opens', fakeAsync(() => {
+      setup(() => of(many));
+      openCityMenu();
+      tick();
+      expect(document.activeElement).toBe(search());
+    }));
+
+    it('Enter in the box picks the first match and closes the menu', fakeAsync(() => {
+      setup(() => of(many));
+      openCityMenu();
+      tick();
+      type('تب');
+      key(search(), 'Enter');
+      cd();
+      tick(500);
+      cd();
+      expect(q('[data-role=city-filter]')?.textContent).toContain('تبوك');
+      expect(options().length).toBe(0);
+    }));
+
+    it('ArrowDown moves from the box to the first result, ArrowUp comes back', fakeAsync(() => {
+      setup(() => of(many));
+      openCityMenu();
+      tick();
+      type('تب');
+      key(search(), 'ArrowDown');
+      cd();
+      expect(document.activeElement).toBe(options()[0]);
+      key(options()[0], 'ArrowUp');
+      cd();
+      expect(document.activeElement).toBe(search());
+    }));
+
+    it('letters typed in the box stay in the box (no mat-menu type-ahead)', fakeAsync(() => {
+      setup(() => of(many));
+      openCityMenu();
+      tick();
+      const e = new KeyboardEvent('keydown', { key: 'a', bubbles: true, cancelable: true });
+      const stop = spyOn(e, 'stopPropagation').and.callThrough();
+      search().dispatchEvent(e);
+      expect(stop).toHaveBeenCalled();
+      expect(document.activeElement).toBe(search());
+    }));
+  });
+
+  it('every stat tile group holds only dt/dd (axe definition-list)', () => {
+    setup(() => of(DATA));
+    const groups = qa('dl.d3-forecast-tiles > div');
+    expect(groups.length).toBe(3);
+    for (const g of groups) {
+      expect(Array.from(g.children).map((c) => c.tagName)).toEqual(['DT', 'DD']);
+    }
+  });
+
   it('shows the booked nights beside a share that rounds to zero', () => {
     setup(() => of(DATA));
     expect(q('[data-role=confirmed-nights]')?.textContent).toContain('d3.forecast.confirmedNights');
