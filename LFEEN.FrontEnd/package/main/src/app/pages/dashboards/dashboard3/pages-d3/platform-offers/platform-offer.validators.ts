@@ -112,7 +112,16 @@ export const discountValueMaxValidator: ValidatorFn = (c) => {
  * `{ fields: { <controlName>: <errorKey> } }` so the template can show each
  * one under the field it belongs to.
  */
-export function offerFormValidator(isCreate: () => boolean): ValidatorFn {
+/** The expiration policy and total usage limit an offer was loaded with (edit only). */
+export interface LoadedExpiration {
+  policy: string | null;
+  maxTotalUsage: number | null;
+}
+
+export function offerFormValidator(
+  isCreate: () => boolean,
+  loadedExpiration: () => LoadedExpiration | null = () => null,
+): ValidatorFn {
   return (g: AbstractControl): ValidationErrors | null => {
     const v = g.value;
     const fields: Record<string, string> = {};
@@ -156,6 +165,22 @@ export function offerFormValidator(isCreate: () => boolean): ValidatorFn {
       fields['maxDailyUsagePerUser'] = 'dailyGtTotal';
     if (userTotal !== null && total !== null && userTotal > total)
       fields['maxTotalUsagePerUser'] = 'userGtTotal';
+
+    // BUG-3660: same rule as the API — a policy that ends by usage needs a total limit
+    // above zero. Shown on both the policy and the limit, so the admin sees either fix.
+    // BUG-3736: an older offer saved with this pair (e.g. WhicheverFirst and no limit)
+    // stays savable while the admin leaves both as they were loaded.
+    const endsByUsage =
+      v.expirationPolicy === 'ByUsageLimit' || v.expirationPolicy === 'WhicheverFirst';
+    const loaded = isCreate() ? null : loadedExpiration();
+    const keepsLoaded =
+      !!loaded &&
+      (v.expirationPolicy ?? null) === loaded.policy &&
+      total === loaded.maxTotalUsage;
+    if (endsByUsage && !keepsLoaded && !(total !== null && total > 0)) {
+      fields['expirationPolicy'] = 'usageLimitRequired';
+      fields['maxTotalUsage'] = 'usageLimitRequired';
+    }
 
     if (
       v.appliedTo === 'SpecificUnits' &&

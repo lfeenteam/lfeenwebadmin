@@ -3,12 +3,12 @@
 } @else if (!detail) {
   <div class="pd-state" [attr.dir]="dir">
     <app-review-empty-state
-      [icon]="loadState === 'forbidden' ? 'lock' : loadState === 'error' ? 'alert-circle' : 'receipt-off'"
-      [titleKey]="loadState === 'notFound' ? 'd3.lfeenPayments.errors.intentNotFound' : loadState === 'forbidden' ? 'd3.state.forbidden' : loadState === 'off' ? 'd3.lfeenPayments.moduleOff' : 'd3.state.loadError'"
-      [descKey]="loadState === 'notFound' ? 'd3.lfeenPayments.payments.notFoundDesc' : loadState === 'forbidden' ? 'd3.state.forbiddenDesc' : loadState === 'off' ? 'd3.lfeenPayments.moduleOffDesc' : 'd3.state.loadErrorDesc'">
+      [icon]="loadState === 'forbidden' ? 'lock' : loadState === 'error' ? 'alert-circle' : loadState === 'off' || loadState === 'unavailable' ? 'plug-connected-x' : 'receipt-off'"
+      [titleKey]="loadState === 'notFound' ? 'd3.lfeenPayments.errors.intentNotFound' : loadState === 'forbidden' ? 'd3.state.forbidden' : loadState === 'off' ? 'd3.lfeenPayments.moduleOff' : loadState === 'unavailable' ? 'd3.lfeenPayments.screenUnavailable' : 'd3.state.loadError'"
+      [descKey]="loadState === 'notFound' ? 'd3.lfeenPayments.payments.notFoundDesc' : loadState === 'forbidden' ? 'd3.state.forbiddenDesc' : loadState === 'off' ? 'd3.lfeenPayments.moduleOffDesc' : loadState === 'unavailable' ? 'd3.lfeenPayments.screenUnavailableDesc' : 'd3.state.loadErrorDesc'">
     </app-review-empty-state>
     <div class="pd-state-actions">
-      @if (loadState === 'error' || loadState === 'off') {
+      @if (loadState === 'error' || loadState === 'off' || loadState === 'unavailable') {
         <button type="button" class="lp-btn" (click)="load()">{{ 'd3.state.retry' | translate }}</button>
       }
       <button type="button" class="lp-btn is-ghost" (click)="backToList()">{{ 'd3.lfeenPayments.payments.backToList' | translate }}</button>

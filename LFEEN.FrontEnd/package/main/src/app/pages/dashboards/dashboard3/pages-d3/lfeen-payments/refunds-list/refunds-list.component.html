@@ -9,9 +9,11 @@
 
   <app-lp-nav active="refunds"></app-lp-nav>
 
-  @if (loadError === 'off') {
+  @if (loadError === 'off' || loadError === 'unavailable') {
     <section class="lp-card">
-      <app-dashboard-empty icon="plug-connected-x" titleKey="d3.lfeenPayments.moduleOff" descKey="d3.lfeenPayments.moduleOffDesc"
+      <app-dashboard-empty icon="plug-connected-x"
+        [titleKey]="loadError === 'off' ? 'd3.lfeenPayments.moduleOff' : 'd3.lfeenPayments.screenUnavailable'"
+        [descKey]="loadError === 'off' ? 'd3.lfeenPayments.moduleOffDesc' : 'd3.lfeenPayments.screenUnavailableDesc'"
         actionKey="d3.state.retry" actionIcon="refresh" (action)="load()"></app-dashboard-empty>
     </section>
   } @else {

@@ -24,14 +24,16 @@
           <span class="info-icon"><i-tabler name="user-cog" class="icon-16"></i-tabler></span>
           {{ 'd3.teamManagement.deptCard.manager' | translate }}
         </div>
-        <span class="info-value manager-name">
+        <span class="info-value manager-name"
+          [matTooltip]="managersTooltip"
+          [matTooltipDisabled]="!managersTooltip">
           @if (dept.managers.length) {
-            {{ dept.managers[0].fullName }}
+            <span class="manager-text">{{ dept.managers[0].fullName }}</span>
             @if (dept.managers.length > 1) {
               <span class="more-chip">+{{ dept.managers.length - 1 }}</span>
             }
           } @else {
-            <span class="text-muted">{{ dept.managerFullName || '---' }}</span>
+            <span class="manager-text text-muted">{{ dept.managerFullName || '---' }}</span>
           }
         </span>
       </div>

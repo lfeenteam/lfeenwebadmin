@@ -1,6 +1,6 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
-import { Observable, map } from 'rxjs';
+import { Observable, catchError, map, of } from 'rxjs';
 import { environment } from 'src/environments/environment';
 import {
   CapabilitiesRequest, CreateClientRequest, LP_PAGE_SIZE, LimitsRequest, LpListQuery, LpPage, MerchantStatus, MerchantStatusRequest,
@@ -26,6 +26,19 @@ export class LfeenPaymentsService {
 
   private id(v: string): string {
     return encodeURIComponent(v);
+  }
+
+  /**
+   * Why a screen got a bare 404 (no errorCode). With the module off EVERY route answers 404,
+   * so if the cheapest read (GET clients) still works the module is on and only this screen's
+   * route is missing in the Admin API (e.g. contract v2 routes not relayed yet) — saying
+   * "the module is off" then would mislead the admin (QA on TAS-3054, 09/12).
+   */
+  notFoundReason(): Observable<'off' | 'unavailable'> {
+    return this.http.get<unknown>(`${this.url}/clients`).pipe(
+      map(() => 'unavailable' as const),
+      catchError(() => of('off' as const)),
+    );
   }
 
   /** §6.3 filters: only the ones set are sent; status goes comma-separated. */

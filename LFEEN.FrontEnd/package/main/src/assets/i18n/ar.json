@@ -1721,6 +1721,8 @@
       }
     },
     "lfeenPayments": {
+      "screenUnavailable": "هذه الشاشة غير متاحة على الخادم بعد",
+      "screenUnavailableDesc": "بوابة دفع لفين تعمل، لكن هذه الشاشة لم تُفعَّل في واجهة الإدارة (Admin API) بعد. ستظهر بياناتها فور نشرها.",
       "list": {"created":"تاريخ الإنشاء","from":"من","to":"إلى","clearDates":"مسح التاريخين","status":"الحالة","merchantFilter":"التاجر","removeFilter":"إزالة عامل التصفية","filterInvalidDesc":"امسح عوامل التصفية وحاول مرة أخرى. رسالة الخادم بالأسفل تذكر الحقل."},
       "intentStatus": {"requires_payment":"بانتظار الدفع","processing":"جارٍ التأكيد","requires_capture":"بانتظار التحصيل","succeeded":"مدفوعة","failed":"فشلت","canceled":"ملغاة","expired":"منتهية"},
       "channel": {"online":"إلكتروني","pos":"نقطة بيع","link":"رابط دفع"},
@@ -2217,10 +2219,10 @@
       "attention": {
         "title": "يحتاج انتباهك",
         "areaSlow": "{{app}} بطيء",
-        "areaSlowDesc": "زمن p95 يبلغ {{p95}}، و{{slow}} طلبًا تجاوز ثانيتين.",
-        "areaErrors": "{{count}} خطأ خادم في {{app}}",
+        "areaSlowDesc": { "zero": "زمن p95 يبلغ {{p95}}، ولم يتجاوز أي طلب ثانيتين.", "one": "زمن p95 يبلغ {{p95}}، وطلب واحد تجاوز ثانيتين.", "two": "زمن p95 يبلغ {{p95}}، وطلبان تجاوزا ثانيتين.", "few": "زمن p95 يبلغ {{p95}}، و{{count}} طلبات تجاوزت ثانيتين.", "many": "زمن p95 يبلغ {{p95}}، و{{count}} طلبًا تجاوز ثانيتين.", "other": "زمن p95 يبلغ {{p95}}، و{{count}} طلب تجاوز ثانيتين." },
+        "areaErrors": { "one": "خطأ خادم واحد في {{app}}", "two": "خطآ خادم في {{app}}", "few": "{{count}} أخطاء خادم في {{app}}", "many": "{{count}} خطأ خادم في {{app}}", "other": "{{count}} خطأ خادم في {{app}}" },
         "areaErrorsDesc": "نسبة الأخطاء في هذا التطبيق {{rate}}.",
-        "slow": "{{count}} طلبًا تجاوز ثانيتين",
+        "slow": { "one": "طلب واحد تجاوز ثانيتين", "two": "طلبان تجاوزا ثانيتين", "few": "{{count}} طلبات تجاوزت ثانيتين", "many": "{{count}} طلبًا تجاوز ثانيتين", "other": "{{count}} طلب تجاوز ثانيتين" },
         "slowDesc": "أبطأ طلب استغرق {{max}}.",
         "viewApis": "عرض الواجهات",
         "viewLog": "سجل البطيئة",
@@ -2301,11 +2303,11 @@
       "slow": {
         "searchPlaceholder": "ابحث بالمسار أو بمعرّف التتبّع كاملًا",
         "hint": "الطلبات التي استغرقت أكثر من ثانيتين، الأحدث أولًا",
-        "count": "{{count}} طلب",
+        "count": { "one": "طلب واحد", "two": "طلبان", "few": "{{count}} طلبات", "many": "{{count}} طلبًا", "other": "{{count}} طلب" },
         "emptyTitle": "لا توجد طلبات بطيئة",
         "emptyDesc": "لم يتجاوز أي طلب ثانيتين في هذه الفترة.",
         "emptySearchDesc": "لا يوجد طلب بطيء يطابق نص البحث.",
-        "sqlCell": "{{count}} استعلام · {{ms}}",
+        "sqlCell": { "zero": "لا استعلامات · {{ms}}", "one": "استعلام واحد · {{ms}}", "two": "استعلامان · {{ms}}", "few": "{{count}} استعلامات · {{ms}}", "many": "{{count}} استعلامًا · {{ms}}", "other": "{{count}} استعلام · {{ms}}" },
         "dbBound": "معظم الوقت في قاعدة البيانات",
         "codeBound": "معظم الوقت في الكود أو في خدمة خارجية",
         "causeDb": "قاعدة البيانات",
@@ -5942,7 +5944,8 @@
             "Unhealthy": "غير سليم",
             "Critical": "حرج",
             "NoData": "لا توجد بيانات",
-            "Unknown": "غير معروف"
+            "Unknown": "غير معروف",
+            "Maintenance": "تحت الصيانة"
           }
         },
         "list": {
@@ -6037,6 +6040,7 @@
           "errors": "الأخطاء",
           "errors5xx": "أخطاء الخادم (5xx)",
           "errors4xx": "أخطاء الطلبات (4xx)",
+          "maintenance503": "ردود الصيانة (503)",
           "activeInstallsToday": "التثبيتات النشطة اليوم",
           "bucketMinutes": "مدة النقطة (دقائق)",
           "errorCount": "عدد الأخطاء",
@@ -7592,7 +7596,8 @@
         "DiscountCodeDeactivated": "إيقاف كود خصم",
         "DiscountCodeActivated": "تفعيل كود خصم",
         "DiscountCodeDeleted": "حذف كود خصم",
-        "UsageChargeGenerated": "رسوم استخدام"
+        "UsageChargeGenerated": "رسوم استخدام",
+        "TrialExpired": "انتهاء الفترة التجريبية"
       },
       "moreDetails": "+{{count}} تفاصيل أخرى",
       "detailKeys": {
@@ -7629,7 +7634,14 @@
         "TrialDays": "أيام التجربة",
         "MessagesPerPack": "عدد الرسائل في الباقة",
         "Source": "المصدر",
-        "Instant": "تفعيل فوري"
+        "Instant": "تفعيل فوري",
+        "Action": "الإجراء",
+        "Charged": "المحصَّل",
+        "Refunded": "المسترَد",
+        "DurationInDays": "المدة (بالأيام)",
+        "Order": "الترتيب",
+        "Required": "إلزامي",
+        "Key": "الحقل"
       },
       "detailValues": {
         "Wallet": "المحفظة",
@@ -7653,7 +7665,12 @@
         "Monthly": "شهري",
         "Yearly": "سنوي",
         "DurationInDays": "المدة بالأيام",
-        "sender_name": "اسم المرسل"
+        "sender_name": "اسم المرسل",
+        "NoRenewalPayment": "لم يُسدَّد التجديد",
+        "ReservationSettled": "تمت التسوية",
+        "ReservationTimedOut": "انتهت مهلة الحجز",
+        "IntegrationFieldAdded": "إضافة حقل ربط",
+        "IntegrationFieldDeactivated": "إيقاف حقل ربط"
       },
       "detailSentences": {
         "FreeServiceAppliedInstantly": "تم تطبيق الخدمة المجانية فورًا.",
@@ -9251,11 +9268,11 @@
       "filters": { "search": "البحث بالاسم أو الكود", "allTriggers": "كل أنواع التفعيل", "allStatuses": "كل الحالات", "min": "أقل خصم", "max": "أعلى خصم", "reset": "إعادة تعيين الفلاتر" },
       "status": { "active": "نشط", "inactive": "غير نشط", "expired": "منتهي", "scheduled": "مجدول" },
       "confirm": { "deleteTitle": "حذف هذا العرض؟", "deleteMessage": "سيتم حذف هذا العرض نهائيًا، ولا يمكن التراجع عن هذا الإجراء.", "deleteAction": "حذف العرض", "activateTitle": "تفعيل هذا العرض؟", "activateMessage": "سيصبح العرض متاحًا عند تحقق القواعد والتواريخ المحددة له.", "activateAction": "تفعيل العرض", "deactivateTitle": "إيقاف هذا العرض؟", "deactivateMessage": "سيتوقف تطبيق العرض على الحجوزات الجديدة حتى يتم تفعيله مرة أخرى.", "deactivateAction": "إيقاف العرض" },
-      "enums": { "Automatic": "تلقائي", "Coupon": "كوبون", "Percentage": "نسبة مئوية", "FixedAmount": "مبلغ ثابت", "FinalPrice": "سعر نهائي", "AllUnits": "كل الوحدات", "SpecificUnits": "وحدات محددة", "All": "الكل", "Merchant": "التاجر", "Client": "العميل", "ByDate": "حسب التاريخ", "ByUsageLimit": "حسب حد الاستخدام", "WhicheverFirst": "أيهما يحدث أولاً", "None": "رسالة النجاح", "NotFound": "العرض غير موجود", "NotStarted": "العرض لم يبدأ بعد", "Expired": "انتهت صلاحية العرض", "UsageLimitReached": "تم بلوغ حد الاستخدام", "UserUsageLimitReached": "تم بلوغ حد استخدام العميل", "InvalidUnit": "الوحدة غير مؤهلة", "StayPeriodMismatch": "فترة الإقامة غير مطابقة", "MinDaysBeforeArrivalNotMet": "لم يتحقق الحد الأدنى للحجز المسبق", "MinStayDaysNotMet": "لم يتحقق الحد الأدنى للإقامة", "MaxStayDaysExceeded": "تم تجاوز الحد الأقصى للإقامة", "PaymentMethodNotAllowed": "طريقة الدفع غير مسموحة", "ExclusionPeriodConflict": "التاريخ ضمن فترة استثناء", "MinAmountNotMet": "لم يتحقق الحد الأدنى للمبلغ", "DayOfWeekMismatch": "يوم العرض غير مطابق", "HappyHourMismatch": "الوقت خارج الساعات المحددة", "ChannelMMismatch": "قناة العرض غير مطابقة", "StayDayOfWeekMismatch": "يوم الإقامة غير مطابق" },
+      "enums": { "Automatic": "تلقائي", "Coupon": "كوبون", "Percentage": "نسبة مئوية", "FixedAmount": "مبلغ ثابت", "FinalPrice": "سعر نهائي", "AllUnits": "كل الوحدات", "SpecificUnits": "وحدات محددة", "All": "الكل", "Merchant": "التاجر", "Client": "العميل", "ByDate": "حسب التاريخ", "ByUsageLimit": "حسب حد الاستخدام", "WhicheverFirst": "أيهما يحدث أولاً", "AutoExpiration": "تلقائي (حسب التاريخ ما لم يُحدَّد حد استخدام)", "None": "رسالة النجاح", "NotFound": "العرض غير موجود", "NotStarted": "العرض لم يبدأ بعد", "Expired": "انتهت صلاحية العرض", "UsageLimitReached": "تم بلوغ حد الاستخدام", "UserUsageLimitReached": "تم بلوغ حد استخدام العميل", "InvalidUnit": "الوحدة غير مؤهلة", "StayPeriodMismatch": "فترة الإقامة غير مطابقة", "MinDaysBeforeArrivalNotMet": "لم يتحقق الحد الأدنى للحجز المسبق", "MinStayDaysNotMet": "لم يتحقق الحد الأدنى للإقامة", "MaxStayDaysExceeded": "تم تجاوز الحد الأقصى للإقامة", "PaymentMethodNotAllowed": "طريقة الدفع غير مسموحة", "ExclusionPeriodConflict": "التاريخ ضمن فترة استثناء", "MinAmountNotMet": "لم يتحقق الحد الأدنى للمبلغ", "DayOfWeekMismatch": "يوم العرض غير مطابق", "HappyHourMismatch": "الوقت خارج الساعات المحددة", "ChannelMMismatch": "قناة العرض غير مطابقة", "StayDayOfWeekMismatch": "يوم الإقامة غير مطابق" },
       "table": { "offer": "العرض", "code": "الكود", "discount": "الخصم", "validity": "الصلاحية", "status": "الحالة", "uses": "استخدام", "actions": "الإجراءات" },
       "empty": { "title": "لا توجد عروض بعد", "text": "ستظهر هنا عروض المنصة التي تنشئها." },
       "errors": { "title": "تعذر تحميل العروض", "load": "تعذر تحميل عروض المنصة.", "detail": "تعذر تحميل تفاصيل العرض.", "action": "تعذر إتمام هذا الإجراء.", "save": "تعذر حفظ هذا العرض." },
-      "validation": { "required": "هذا الحقل مطلوب.", "positive": "القيمة يجب أن تكون أكبر من صفر.", "rowIncomplete": "أكمل جميع حقول هذا السطر أو احذفه.", "fixErrors": "يرجى استكمال الحقول المطلوبة المحددة باللون الأحمر.", "maxLength": "الحد الأقصى {{max}} حرفًا.", "notNegative": "القيمة لا يمكن أن تكون سالبة.", "wholeNumber": "القيمة يجب أن تكون رقمًا صحيحًا.", "invalidValue": "هذه القيمة غير صالحة.", "serverFieldErrors": "لم يتم حفظ العرض. راجع الحقول المحددة باللون الأحمر.", "maxValue": "القيمة يجب ألا تتجاوز {{max}}.", "codePattern": "الكود يقبل حروفًا إنجليزية وأرقامًا و - و _ فقط، بدون مسافات.", "days": "استخدم أيام الأسبوع مفصولة بفاصلة فقط: Sat,Sun,Mon,Tue,Wed,Thu,Fri", "time": "وقت العرض يجب أن يكون بين 00:00 و23:59", "happyHourBoth": "يجب تحديد وقت بداية ونهاية العرض معًا", "happyHourSame": "وقت بداية العرض يجب أن يختلف عن وقت النهاية", "endBeforeStart": "تاريخ النهاية يجب أن يكون بعد تاريخ البداية.", "endInPast": "تاريخ النهاية لا يمكن أن يكون في الماضي.", "tooFar": "التاريخ لا يمكن أن يتجاوز {{years}} سنة من اليوم.", "minGtMax": "الحد الأقصى للإقامة يجب أن يكون أكبر من أو يساوي الحد الأدنى.", "dailyGtTotal": "الحد اليومي لا يمكن أن يتجاوز الحد الإجمالي.", "userGtTotal": "حد العميل الإجمالي لا يمكن أن يتجاوز حد الاستخدام الإجمالي.", "unitsRequired": "اختر وحدة واحدة على الأقل.", "exclusionRange": "نهاية فترة الاستثناء يجب أن تكون بعد بدايتها.", "exclusionOutside": "فترة الاستثناء يجب أن تكون داخل فترة العرض." },
+      "validation": { "required": "هذا الحقل مطلوب.", "positive": "القيمة يجب أن تكون أكبر من صفر.", "rowIncomplete": "أكمل جميع حقول هذا السطر أو احذفه.", "fixErrors": "يرجى استكمال الحقول المطلوبة المحددة باللون الأحمر.", "maxLength": "الحد الأقصى {{max}} حرفًا.", "notNegative": "القيمة لا يمكن أن تكون سالبة.", "wholeNumber": "القيمة يجب أن تكون رقمًا صحيحًا.", "invalidValue": "هذه القيمة غير صالحة.", "serverFieldErrors": "لم يتم حفظ العرض. راجع الحقول المحددة باللون الأحمر.", "maxValue": "القيمة يجب ألا تتجاوز {{max}}.", "codePattern": "الكود يقبل حروفًا إنجليزية وأرقامًا و - و _ فقط، بدون مسافات.", "days": "استخدم أيام الأسبوع مفصولة بفاصلة فقط: Sat,Sun,Mon,Tue,Wed,Thu,Fri", "time": "وقت العرض يجب أن يكون بين 00:00 و23:59", "happyHourBoth": "يجب تحديد وقت بداية ونهاية العرض معًا", "happyHourSame": "وقت بداية العرض يجب أن يختلف عن وقت النهاية", "endBeforeStart": "تاريخ النهاية يجب أن يكون بعد تاريخ البداية.", "endInPast": "تاريخ النهاية لا يمكن أن يكون في الماضي.", "tooFar": "التاريخ لا يمكن أن يتجاوز {{years}} سنة من اليوم.", "minGtMax": "الحد الأقصى للإقامة يجب أن يكون أكبر من أو يساوي الحد الأدنى.", "dailyGtTotal": "الحد اليومي لا يمكن أن يتجاوز الحد الإجمالي.", "userGtTotal": "حد العميل الإجمالي لا يمكن أن يتجاوز حد الاستخدام الإجمالي.", "unitsRequired": "اختر وحدة واحدة على الأقل.", "exclusionRange": "نهاية فترة الاستثناء يجب أن تكون بعد بدايتها.", "exclusionOutside": "فترة الاستثناء يجب أن تكون داخل فترة العرض.", "usageLimitRequired": "سياسة الانتهاء المختارة تعتمد على حد الاستخدام: حدّد «أقصى استخدام إجمالي» أكبر من صفر، أو اختر «حسب التاريخ» أو «تلقائي» في سياسة الانتهاء." },
       "happyHour": { "hint": "من {{start}} إلى {{end}}", "hintNextDay": "من {{start}} إلى {{end}} (اليوم التالي)", "summary": "متاح من {{start}} إلى {{end}}", "summaryNextDay": "متاح من {{start}} إلى {{end}} (اليوم التالي)", "from": "من {{start}}", "until": "حتى {{end}}" },
       "weekDays": { "Sat": "السبت", "Sun": "الأحد", "Mon": "الاثنين", "Tue": "الثلاثاء", "Wed": "الأربعاء", "Thu": "الخميس", "Fri": "الجمعة" },
       "yes": "نعم",
@@ -9477,7 +9494,7 @@
     "callScripts": {
       "layout": {
         "updated": "حُدِّثت",
-        "optionsWord": "خيارات",
+        "optionsCount": { "zero": "لا توجد خيارات", "one": "خيار واحد", "two": "خياران", "few": "{{count}} خيارات", "many": "{{count}} خيارًا", "other": "{{count}} خيار" },
         "messageLength": "مدة الرسالة",
         "mainMessageHint": "الرسالة الرئيسية · يسمعها الضيف في بداية المكالمة",
         "loadErrorTitle": "تعذّر تحميل الملف.",
@@ -9514,7 +9531,7 @@
         "optionsDone": "{{done}} من {{total}} مكتملة",
         "activateOnSave": "تفعيل النسخة عند الحفظ",
         "kpiTotal": "إجمالي النسخ",
-        "kpiTotalHint": "موزعة على {{count}} سيناريوهات",
+        "kpiTotalHint": { "one": "في سيناريو واحد", "two": "موزعة على سيناريوهين", "few": "موزعة على {{count}} سيناريوهات", "many": "موزعة على {{count}} سيناريو", "other": "موزعة على {{count}} سيناريو" },
         "kpiActive": "النسخ المفعّلة",
         "kpiActiveHint": "نسخة واحدة مفعّلة لكل سيناريو",
         "kpiMissing": "سيناريوهات بلا نسخة مفعّلة",
@@ -9530,7 +9547,7 @@
         },
         "searchPlaceholder": "ابحث برقم النسخة أو اسم الملف أو وصف الخيار",
         "colVersion": "النسخة",
-        "versionsCount": "{{count}} نسخ",
+        "versionsCount": { "one": "نسخة واحدة", "two": "نسختان", "few": "{{count}} نسخ", "many": "{{count}} نسخة", "other": "{{count}} نسخة" },
         "activeFirst": "المفعّلة أولًا",
         "noActive": "لا توجد نسخة مفعّلة",
         "playingNow": "قيد التشغيل",
@@ -9538,7 +9555,7 @@
         "showAll": "عرض جميع النسخ ({{count}})",
         "noMatch": "لا توجد نسخ مطابقة لعوامل التصفية",
         "clearFilters": "مسح عوامل التصفية",
-        "showing": "يُعرض {{shown}} من أصل {{total}} نسخة",
+        "showing": { "one": "يُعرض {{shown}} من أصل نسخة واحدة", "two": "يُعرض {{shown}} من أصل نسختين", "few": "يُعرض {{shown}} من أصل {{count}} نسخ", "many": "يُعرض {{shown}} من أصل {{count}} نسخة", "other": "يُعرض {{shown}} من أصل {{count}} نسخة" },
         "play": "تشغيل",
         "pause": "إيقاف مؤقت",
         "playReply": "تشغيل رسالة الرد",

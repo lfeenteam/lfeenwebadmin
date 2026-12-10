@@ -10,8 +10,15 @@
     <span class="sat sat--bottom"><i-tabler name="user"></i-tabler></span>
   </div>
   <span class="hero-shadow"></span>
-  <img src="assets/images/backgrounds/login_image1.png" alt="" class="illustration is-light" />
-  <img src="assets/images/backgrounds/login_image1-dark.png" alt="" class="illustration is-dark" />
+  <!-- Only the current theme's drawing is in the DOM, and it is lazy so the browser skips it
+       while the whole panel is hidden on tablets/phones (≤991px) (BUG-3726). -->
+  @if (theme.isDark()) {
+    <img src="assets/images/backgrounds/login_image1-dark.png" alt="" class="illustration is-dark"
+         width="626" height="626" loading="lazy" decoding="async" />
+  } @else {
+    <img src="assets/images/backgrounds/login_image1.png" alt="" class="illustration is-light"
+         width="626" height="626" loading="lazy" decoding="async" />
+  }
 </div>
 
 <div class="headline">

@@ -5,6 +5,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { LoginService } from './login.service';
 import { LoginResponse, LoginResult, TwoFactorChallenge, isTwoFactorChallenge } from '../../interfaces/login.model';
 import { environment } from 'src/environments/environment';
+import { ADMIN_SEARCH_RECENT_KEY } from '../../interfaces/admin-search.model';
 
 describe('LoginService', () => {
   let service: LoginService;
@@ -149,6 +150,12 @@ describe('LoginService', () => {
       expect(cookieSet()).toBeFalse();
       expect(localStorage.getItem('auth_browser_session')).toBeNull();
     });
+  });
+
+  it('forgets the global search\'s recent searches on logout (BUG-3735)', () => {
+    sessionStorage.setItem(ADMIN_SEARCH_RECENT_KEY, JSON.stringify(['0501234567', 'محمد أحمد']));
+    service.logout({ revokeOnServer: false });
+    expect(sessionStorage.getItem(ADMIN_SEARCH_RECENT_KEY)).toBeNull();
   });
 
   describe('two-step verification (TAS-2362)', () => {

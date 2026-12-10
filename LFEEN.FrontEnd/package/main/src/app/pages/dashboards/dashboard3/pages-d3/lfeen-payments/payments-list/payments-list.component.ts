@@ -50,7 +50,8 @@ export class LpPaymentsListComponent implements OnInit {
   pages = 0;
   clients: PayClient[] = [];
   loading = false;
-  loadError: 'error' | 'forbidden' | 'off' | 'filter' | null = null;
+  /** 'unavailable' = the module works but this route isn't in the Admin API yet. */
+  loadError: 'error' | 'forbidden' | 'off' | 'unavailable' | 'filter' | null = null;
   errorText = '';
   private urlKey = '';
   private loadSub?: Subscription;
@@ -107,10 +108,23 @@ export class LpPaymentsListComponent implements OnInit {
             this.errorText = lpServerMessage(err);
             return;
           }
-          this.loadError = isModuleOff(err) ? 'off' : isForbiddenError(err) ? 'forbidden' : 'error';
+          if (isModuleOff(err)) {
+            this.explainNotFound();
+            return;
+          }
+          this.loadError = isForbiddenError(err) ? 'forbidden' : 'error';
           this.errorText = transportErrorMessage(err, this.translate) ?? '';
         },
       });
+  }
+
+  /** A bare 404: the whole module off, or only this route missing — the spinner stays until we know. */
+  private explainNotFound(): void {
+    this.loading = true;
+    this.loadSub = this.service.notFoundReason().pipe(takeUntilDestroyed(this.destroyRef)).subscribe(r => {
+      this.loading = false;
+      this.loadError = r;
+    });
   }
 
   /** Writes the state to the URL; the URL subscription loads. A filter change goes back to page 1. */

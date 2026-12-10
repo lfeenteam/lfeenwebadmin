@@ -617,6 +617,8 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
     min-width: 220px;
 
     h2 { margin: 8px 0 2px; color: var(--d3-ink-900); font-size: 22px; font-weight: 900; line-height: 1.4; }
+    // Focused only from script (BUG-3676 fallback), so no focus ring on a non-interactive heading.
+    h2:focus { outline: none; }
     p { margin: 0; color: var(--d3-ink-600); font-size: 13px; font-weight: 600; line-height: 1.8; }
   }
   &__acts { display: flex; flex-wrap: wrap; gap: 8px; }

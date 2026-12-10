@@ -54,15 +54,19 @@ interface DetailPair {
 const MAX_DETAILS = 5;
 // Already shown in the row's own columns, so repeating them in the details is noise.
 const HIDDEN_DETAIL_KEYS = new Set(['Key', 'NameAr', 'NameEn', 'ServiceKey']);
+// Internal row ids (a feature, a period option it replaced…) mean nothing to an admin.
+const ID_DETAIL_KEYS = new Set(['FeatureId', 'PeriodOptionId', 'SupersededPeriodOptionId']);
+// On integration-field entries "Key" is the field's key (e.g. sender_name), not the service's.
+const INTEGRATION_FIELD_ACTION = /^IntegrationField/;
 
 // `details` on system-generated entries is a technical "Key=Value, Key=Value" string.
 const DETAIL_PAIR = /^\s*([A-Za-z][A-Za-z0-9_]*)\s*=\s*(.*?)\s*$/;
 
 // Values that are names, not amounts: a numeric discount code must stay as typed.
-const TEXT_DETAIL_KEYS = new Set(['Code', 'Name', 'Note', 'Reason', 'Tier', 'Service']);
+const TEXT_DETAIL_KEYS = new Set(['Code', 'Name', 'Note', 'Reason', 'Tier', 'Service', 'Action', 'Key']);
 const PLAIN_NUMBER = /^-?\d+(\.\d+)?$/;
 // Keys whose values are SAR amounts.
-const MONEY_DETAIL_KEYS = new Set(['Price', 'Setup', 'SetupFee', 'Discount', 'Total', 'Subtotal', 'Tax', 'Amount']);
+const MONEY_DETAIL_KEYS = new Set(['Price', 'Setup', 'SetupFee', 'Discount', 'Total', 'Subtotal', 'Tax', 'Amount', 'Charged', 'Refunded']);
 
 /**
  * Whole English sentences the backend still writes into `details` instead of an `actionKey`
@@ -101,6 +105,7 @@ const ACTION_TONES: Record<string, ActionTone> = {
   DiscountCodeActivated: 'add',
   DiscountCodeDeleted: 'cancel',
   UsageChargeGenerated: 'neutral',
+  TrialExpired: 'cancel',
 };
 
 @Component({
@@ -254,11 +259,13 @@ export class SubscriptionLogComponent implements OnInit {
     const matches = text.split(',').map(part => DETAIL_PAIR.exec(part));
     if (matches.some(m => !m)) return { ...empty, detailsText: text };
 
+    const isIntegrationField = matches.some(m => m![1] === 'Action' && INTEGRATION_FIELD_ACTION.test(m![2]));
     const pairs: DetailPair[] = [];
     for (const m of matches) {
       const key = m![1];
       const value = m![2];
-      if (HIDDEN_DETAIL_KEYS.has(key)) continue;
+      if (ID_DETAIL_KEYS.has(key)) continue;
+      if (HIDDEN_DETAIL_KEYS.has(key) && !(key === 'Key' && isIntegrationField)) continue;
       // "Deactivated…=0" counters: nothing was closed, so there's nothing to report.
       if (key.startsWith('Deactivated') && value === '0') continue;
 

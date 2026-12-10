@@ -17,11 +17,12 @@ import { CallScriptsService } from './services/call-scripts.service';
 import { CallScriptDialogComponent, CallScriptDialogResult } from './components/call-script-dialog/call-script-dialog.component';
 import { appLocale } from 'src/app/utils/locale-format.util';
 import { CopyService } from '../../services/copy.service';
+import { AppPluralPipe } from 'src/app/pipes/app-plural.pipe';
 
 @Component({
   selector: 'app-call-scripts',
   standalone: true,
-  imports: [CommonModule, TranslateModule, TablerIconsModule, MaterialModule, DashboardLoadingComponent, DashboardEmptyComponent, A11yModule],
+  imports: [CommonModule, TranslateModule, TablerIconsModule, MaterialModule, DashboardLoadingComponent, DashboardEmptyComponent, A11yModule, AppPluralPipe],
   templateUrl: './call-scripts.component.html',
   styleUrls: ['./call-scripts.component.scss', './call-scripts-layout.scss']
 })

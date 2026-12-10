@@ -268,8 +268,10 @@ export class AlertsHealthComponent implements OnInit {
     return translated !== key ? translated : raw;
   }
 
-  healthTone(entry: HealthEntry): 'good' | 'warn' | 'bad' | 'neutral' {
+  healthTone(entry: HealthEntry): 'good' | 'warn' | 'bad' | 'maintenance' | 'neutral' {
     const s = (entry.status ?? '').toLowerCase();
+    // Planned downtime, not a fault: its own tone, checked first.
+    if (s.includes('maintenance')) return 'maintenance';
     if (/(unhealthy|critical|down|bad|fail)/.test(s)) return 'bad';
     if (/(degraded|warn|elevated)/.test(s)) return 'warn';
     if (/(healthy|ok|good|normal|running)/.test(s)) return 'good';

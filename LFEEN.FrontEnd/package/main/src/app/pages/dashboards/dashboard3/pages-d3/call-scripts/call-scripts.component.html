@@ -35,7 +35,7 @@
       <div class="cx-kpi is-ink" style="--d: 0">
         <small><i-tabler name="files" class="icon-14"></i-tabler>{{ 'd3.callScripts.layout.kpiTotal' | translate }}</small>
         <b>{{ totalCount() }}</b>
-        <em>{{ 'd3.callScripts.layout.kpiTotalHint' | translate: { count: scenarioTabs().length } }}</em>
+        <em>{{ 'd3.callScripts.layout.kpiTotalHint' | appPlural: scenarioTabs().length }}</em>
       </div>
       <div class="cx-kpi" style="--d: 1">
         <small><i-tabler name="circle-check" class="icon-14"></i-tabler>{{ 'd3.callScripts.layout.kpiActive' | translate }}</small>
@@ -103,7 +103,7 @@
           <span class="cx-grp__ic"><i-tabler [name]="scenarioIcon(g.type)" class="icon-16"></i-tabler></span>
           <b>{{ scenarioLabel(g.type) }}</b>
           <small>
-            {{ 'd3.callScripts.layout.versionsCount' | translate: { count: g.items.length } }} ·
+            {{ 'd3.callScripts.layout.versionsCount' | appPlural: g.items.length }} ·
             {{ (g.hasActive ? 'd3.callScripts.layout.activeFirst' : 'd3.callScripts.layout.noActive') | translate }}
           </small>
           @if (!g.scenarioHasActive) {
@@ -171,7 +171,7 @@
         </div>
       }
       @if (filteredCount() !== totalCount() && filteredCount()) {
-        <div class="cx-foot">{{ 'd3.callScripts.layout.showing' | translate: { shown: filteredCount(), total: totalCount() } }}</div>
+        <div class="cx-foot">{{ 'd3.callScripts.layout.showing' | appPlural: totalCount() : { shown: filteredCount() } }}</div>
       }
     </section>
   }
@@ -199,7 +199,7 @@
         </div>
         <div class="cx-meta">
           <span><i-tabler name="clock" class="icon-14"></i-tabler>{{ 'd3.callScripts.layout.updated' | translate }} <b>{{ relative(s.updatedAt) }}</b></span>
-          <span><i-tabler name="dialpad" class="icon-14"></i-tabler><b>{{ s.options.length }}</b> {{ 'd3.callScripts.layout.optionsWord' | translate }}</span>
+          <span><i-tabler name="dialpad" class="icon-14"></i-tabler><b>{{ 'd3.callScripts.layout.optionsCount' | appPlural: s.options.length }}</b></span>
           <span><i-tabler name="volume" class="icon-14"></i-tabler>{{ 'd3.callScripts.layout.messageLength' | translate }} <b>{{ durationOf(s.audioFileUrl) }}</b></span>
         </div>
       </header>
@@ -322,7 +322,7 @@
           <div><dt>{{ 'd3.callScripts.layout.created' | translate }}</dt><dd>{{ formatDate(s.createdAt) }}</dd></div>
           <div><dt>{{ 'd3.callScripts.table.updated' | translate }}</dt><dd>{{ formatDate(s.updatedAt) }}</dd></div>
           <div><dt>{{ 'd3.callScripts.table.scenario' | translate }}</dt><dd>{{ scenarioLabel(s.scenarioType, s.scenarioLabel) }}</dd></div>
-          <div><dt>{{ 'd3.callScripts.layout.scenarioVersions' | translate }}</dt><dd>{{ 'd3.callScripts.layout.versionsCount' | translate: { count: countFor(s.scenarioType) } }}</dd></div>
+          <div><dt>{{ 'd3.callScripts.layout.scenarioVersions' | translate }}</dt><dd>{{ 'd3.callScripts.layout.versionsCount' | appPlural: countFor(s.scenarioType) }}</dd></div>
         </dl>
       </div>
 

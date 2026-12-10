@@ -18,12 +18,13 @@ import {
 import { fmtDecimal, fmtInt, fmtMs, fmtPercent, fmtRiyadhDateTime } from '../monitoring-format';
 import { MonitoringChartComponent } from '../monitoring-chart/monitoring-chart.component';
 import { CopyService } from '../../../services/copy.service';
+import { AppPluralPipe } from 'src/app/pipes/app-plural.pipe';
 
 /** One API's numbers, its hourly chart and its latest slow requests (TAS-2944). */
 @Component({
   selector: 'app-monitoring-route-drawer',
   standalone: true,
-  imports: [CommonModule, A11yModule, MatTooltipModule, TablerIconsModule, TranslateModule, MonitoringChartComponent],
+  imports: [CommonModule, A11yModule, MatTooltipModule, TablerIconsModule, TranslateModule, MonitoringChartComponent, AppPluralPipe],
   templateUrl: './route-detail-drawer.component.html',
   styleUrl: './route-detail-drawer.component.scss',
 })

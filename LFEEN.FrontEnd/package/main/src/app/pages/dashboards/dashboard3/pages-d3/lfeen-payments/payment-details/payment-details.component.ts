@@ -51,7 +51,8 @@ export class LpPaymentDetailsComponent implements OnInit, OnDestroy {
 
   detail: PayIntentDetail | null = null;
   loading = true;
-  loadState: 'loaded' | 'notFound' | 'error' | 'forbidden' | 'off' = 'loaded';
+  /** 'unavailable' = the module works but this route isn't in the Admin API yet. */
+  loadState: 'loaded' | 'notFound' | 'error' | 'forbidden' | 'off' | 'unavailable' = 'loaded';
   openedEvent: PayEvent | null = null;
 
   ngOnInit(): void {
@@ -89,8 +90,16 @@ export class LpPaymentDetailsComponent implements OnInit, OnDestroy {
       error: err => {
         this.loading = false;
         if (this.detail) return;
-        this.loadState = isModuleOff(err) ? 'off'
-          : isForbiddenError(err) ? 'forbidden'
+        // A bare 404 (no PAY_INTENT_NOT_FOUND): module off, or this route not in the Admin API yet.
+        if (isModuleOff(err)) {
+          this.loading = true;
+          this.loadSub = this.service.notFoundReason().pipe(takeUntilDestroyed(this.destroyRef)).subscribe(r => {
+            this.loading = false;
+            this.loadState = r;
+          });
+          return;
+        }
+        this.loadState = isForbiddenError(err) ? 'forbidden'
           : err?.status === 404 || err?.status === 400 ? 'notFound'
           : 'error';
       },

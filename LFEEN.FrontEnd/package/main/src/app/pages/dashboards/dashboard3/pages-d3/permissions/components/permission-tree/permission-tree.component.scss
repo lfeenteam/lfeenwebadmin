@@ -25,6 +25,8 @@ $surface-3: var(--d3-ink-100);
   --mdc-checkbox-selected-pressed-state-layer-color: #{$ink};
   --mdc-checkbox-unselected-icon-color: var(--d3-ink-450);
   --mdc-checkbox-unselected-hover-icon-color: var(--d3-ink-550);
+  // Keep the box border dark on focus (the global override turns it pale)
+  --mdc-checkbox-unselected-focus-icon-color: var(--d3-ink-700);
   --mdc-checkbox-disabled-selected-icon-color: var(--d3-ink-600);
   --mdc-checkbox-disabled-selected-checkmark-color: var(--d3-ink-0);
 
@@ -355,6 +357,13 @@ $surface-3: var(--d3-ink-100);
   }
 
   &.is-locked label { cursor: not-allowed; }
+}
+
+// Keyboard focus ring on the visible box (the native input is hidden and the
+// 12% ripple is nearly invisible) — matches the 2px outline on the page's buttons.
+:host ::ng-deep .mat-mdc-checkbox .mdc-checkbox__native-control:focus-visible ~ .mdc-checkbox__background {
+  outline: 2px solid $ink;
+  outline-offset: 2px;
 }
 
 .pt-empty {

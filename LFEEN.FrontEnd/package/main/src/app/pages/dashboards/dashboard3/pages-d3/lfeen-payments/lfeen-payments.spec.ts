@@ -345,9 +345,31 @@ describe('LfeenPaymentsService (TAS-3055)', () => {
     expect(post.request.body).toBeNull();
     post.flush({ success: true, data: { id: 'e', publicId: 'evt_1', type: 't', deliveryStatus: 'pending' } });
   });
+
+  // TAS-3055 review 10/12: a v2 route missing in the Admin API must not read "module off".
+  it('tells a missing route (clients still answer) from a module that is off (clients 404 too)', () => {
+    let reason: string | undefined;
+    service.notFoundReason().subscribe(r => (reason = r));
+    http.expectOne(r => r.url.endsWith('/clients')).flush({ success: true, data: [] });
+    expect(reason).toBe('unavailable');
+
+    service.notFoundReason().subscribe(r => (reason = r));
+    http.expectOne(r => r.url.endsWith('/clients')).flush(null, { status: 404, statusText: 'Not Found' });
+    expect(reason).toBe('off');
+  });
 });
 
 describe('Lfeen Payments v2 rules (TAS-3055)', () => {
+  it('reads a bare 404 on an event or payment action as "screen not on the server yet", not "module off"', () => {
+    const bare = new HttpErrorResponse({ status: 404, error: null });
+    expect(lpErrorKey(bare, 'event')).toBe('d3.lfeenPayments.screenUnavailable');
+    expect(lpErrorKey(bare, 'intent')).toBe('d3.lfeenPayments.screenUnavailable');
+    // v1 screens keep their meaning: a bare 404 there is still the module off.
+    expect(lpErrorKey(bare, 'merchant')).toBe('d3.lfeenPayments.errors.moduleOff');
+    expect(lpErrorKey(new HttpErrorResponse({ status: 404, error: { errorCode: 'PAY_EVENT_NOT_FOUND' } }), 'event'))
+      .toBe('d3.lfeenPayments.errors.eventNotFound');
+  });
+
   it('reads a page whatever wraps it, and counts pages when the server leaves them out', () => {
     expect(unwrapPage({ success: true, data: { items: [1, 2], totalCount: 45, pageSize: 20 } }).totalPages).toBe(3);
     expect(unwrapPage({ items: [], totalCount: 0, totalPages: 0 }).totalPages).toBe(0);

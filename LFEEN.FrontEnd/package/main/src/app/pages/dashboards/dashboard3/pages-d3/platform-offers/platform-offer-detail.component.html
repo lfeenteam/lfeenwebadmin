@@ -39,7 +39,7 @@
           <div class="po-hero__top">
             <div class="po-hero__title">
               <span class="po-pill" [ngClass]="'is-' + status(o)">{{ "d3.platformOffers.status." + status(o) | translate }}</span>
-              <h2>{{ dir() === "rtl" ? o.internalNameAr : o.internalNameEn }}</h2>
+              <h2 #heading tabindex="-1">{{ dir() === "rtl" ? o.internalNameAr : o.internalNameEn }}</h2>
               @if (dir() === "rtl" ? o.descriptionAr : o.descriptionEn) {
                 <p>{{ dir() === "rtl" ? o.descriptionAr : o.descriptionEn }}</p>
               }

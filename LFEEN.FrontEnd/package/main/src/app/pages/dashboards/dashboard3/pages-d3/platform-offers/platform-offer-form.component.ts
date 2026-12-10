@@ -37,6 +37,7 @@ import { BookingUnitOption, PublishedUnitsPage } from '../all-bookings/interface
 import { BookingService } from '../all-bookings/services/booking.service';
 import { TimeSelectComponent } from './components/time-select/time-select.component';
 import {
+  OfferExpirationPolicy,
   OfferFormValue,
   PLATFORM_OFFER_BANNER_ACCEPT,
   PLATFORM_OFFER_BANNER_MAX_BYTES,
@@ -53,6 +54,7 @@ import {
   OFFER_LIMITS,
   daysOfWeekValidator,
   discountValueMaxValidator,
+  LoadedExpiration,
   exclusionRowValidator,
   happyHourWindow,
   isOfferId,
@@ -144,6 +146,8 @@ export class PlatformOfferFormComponent implements OnInit, HasUnsavedChanges {
   private unitLabels = new Map<number, string>();
   readonly limits = OFFER_LIMITS;
   days = OFFER_DAYS;
+  /** BUG-3736: the expiration policy + total limit the edited offer came with. */
+  private loadedExpiration: LoadedExpiration | null = null;
   form = this.fb.group(
     {
       internalNameAr: ['', [Validators.required, notBlankValidator, Validators.maxLength(OFFER_LIMITS.nameMax)]],
@@ -181,13 +185,15 @@ export class PlatformOfferFormComponent implements OnInit, HasUnsavedChanges {
       minBookingAmount: [null as number | null, [Validators.min(0), maxValueValidator(OFFER_LIMITS.amountMax)]],
       displayChannel: ['All', Validators.required],
       canBeCombined: [false],
-      expirationPolicy: ['WhicheverFirst'],
+      // BUG-3660: no policy by default — null isn't sent, so the API picks it
+      // (by date when there's no total usage limit).
+      expirationPolicy: [null as OfferExpirationPolicy | null],
       loyaltyPointsMultiplier: [1, Validators.min(0)],
       exclusionPeriods: this.fb.array([]),
       customMessages: this.fb.array([]),
       offerTerms: this.fb.array([]),
     },
-    { validators: offerFormValidator(() => !this.id) },
+    { validators: offerFormValidator(() => !this.id, () => this.loadedExpiration) },
   );
   /** The empty form's values, to start over when the URL moves to another offer. */
   private readonly emptyValue = this.form.getRawValue();
@@ -318,6 +324,7 @@ export class PlatformOfferFormComponent implements OnInit, HasUnsavedChanges {
   /** Clears everything that belonged to the offer shown before. */
   private resetFor(id: number | undefined) {
     this.id = id;
+    this.loadedExpiration = null;
     this.loading.set(false);
     this.error.set('');
     this.notFound.set(false);
@@ -501,7 +508,7 @@ export class PlatformOfferFormComponent implements OnInit, HasUnsavedChanges {
     discountType: 'Percentage',
     appliedTo: 'AllUnits',
     displayChannel: 'All',
-    expirationPolicy: 'WhicheverFirst',
+    expirationPolicy: null,
     canBeCombined: false,
   };
 
@@ -606,6 +613,13 @@ export class PlatformOfferFormComponent implements OnInit, HasUnsavedChanges {
       if (!this.unitLabels.has(u.unitId))
         this.unitLabels.set(u.unitId, title || u.unitExternalId || `#${u.unitId}`);
     });
+    // Set before patching: the form re-validates while the values land.
+    const loadedTotal = d.maxTotalUsage;
+    this.loadedExpiration = {
+      policy: d.expirationPolicy ?? null,
+      maxTotalUsage:
+        loadedTotal === null || loadedTotal === undefined || `${loadedTotal}` === '' ? null : Number(loadedTotal),
+    };
     this.form.patchValue({
       ...d,
       offerStartDate: date(d.offerStartDate),

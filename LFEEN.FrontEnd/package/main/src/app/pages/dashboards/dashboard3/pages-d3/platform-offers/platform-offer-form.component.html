@@ -796,9 +796,11 @@
                             "d3.platformOffers.fields.expiration" | translate
                           }}
                           <mat-select
-                            formControlName="expirationPolicy"
+                            formControlName="expirationPolicy" [appFieldError]="fieldError('expirationPolicy')" fieldErrorId="po-expirationPolicy-err"
+                            [placeholder]="'d3.platformOffers.enums.AutoExpiration' | translate"
                             panelClass="d3-offer-select-panel"
                           >
+                            <mat-option [value]="null">{{ "d3.platformOffers.enums.AutoExpiration" | translate }}</mat-option>
                             <mat-option value="WhicheverFirst"
                               >{{ enumLabel("WhicheverFirst") }}</mat-option
                             >
@@ -807,6 +809,9 @@
                               >{{ enumLabel("ByUsageLimit") }}</mat-option
                             >
                           </mat-select>
+                          @if (fieldError("expirationPolicy"); as msg) {
+                            <small class="field-error" id="po-expirationPolicy-err">{{ msg }}</small>
+                          }
                         </label>
                         <label class="check settings-check">
                           <input

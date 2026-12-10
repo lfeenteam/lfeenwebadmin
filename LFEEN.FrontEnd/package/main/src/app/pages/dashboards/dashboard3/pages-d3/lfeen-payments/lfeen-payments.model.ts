@@ -252,6 +252,9 @@ export function lpErrorKey(
   }
   if (status === 403) return 'd3.lfeenPayments.errors.forbidden';
   if (status === 404) {
+    // A v2 action (event / payment) is only reached from a screen that already loaded, so the
+    // module is on: a bare 404 there means the route isn't in the Admin API yet.
+    if (isModuleOff(err) && (context === 'event' || context === 'intent')) return 'd3.lfeenPayments.screenUnavailable';
     if (isModuleOff(err) && context !== 'domain') return 'd3.lfeenPayments.errors.moduleOff';
     return context === 'domain' ? 'd3.lfeenPayments.errors.domainNotFound'
       : context === 'intent' ? 'd3.lfeenPayments.errors.intentNotFound'

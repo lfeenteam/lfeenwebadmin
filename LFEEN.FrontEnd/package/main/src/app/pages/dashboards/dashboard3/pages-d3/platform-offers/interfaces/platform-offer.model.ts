@@ -112,7 +112,7 @@ export interface PlatformOfferDetail extends PlatformOfferListItem {
   minBookingAmount?: number | null;
   displayChannel: OfferDisplayChannel;
   canBeCombined: boolean;
-  expirationPolicy: OfferExpirationPolicy;
+  expirationPolicy: OfferExpirationPolicy | null;
   loyaltyPointsMultiplier: number;
   offerUnits: OfferUnit[];
   exclusionPeriods: ExclusionPeriod[];

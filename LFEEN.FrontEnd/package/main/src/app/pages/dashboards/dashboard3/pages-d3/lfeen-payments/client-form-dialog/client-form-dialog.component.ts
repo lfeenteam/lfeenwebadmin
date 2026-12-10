@@ -53,7 +53,9 @@ export class LpClientFormDialogComponent implements OnInit {
       // A system saved with no scopes holds every scope.
       this.selected = new Set(allowed.length ? allowed : CLIENT_SCOPES);
     } else {
-      this.selected = new Set(CLIENT_SCOPES);
+      // Least privilege (TAS-3055 review, 10/12): a new system starts with no scope ticked, so the
+      // admin grants only what it needs. Creating stays blocked until at least one is chosen.
+      this.selected = new Set();
     }
   }
 

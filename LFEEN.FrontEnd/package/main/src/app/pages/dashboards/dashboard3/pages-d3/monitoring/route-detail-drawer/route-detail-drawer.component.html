@@ -102,7 +102,7 @@
                   <div class="rd-item__meta">
                     <span [class.is-db]="dbBound(r)">
                       <i-tabler name="database" class="icon-14"></i-tabler>
-                      {{ 'd3.monitoring.slow.sqlCell' | translate: { count: int(r.sqlCommands), ms: ms(r.sqlMs) } }}
+                      {{ 'd3.monitoring.slow.sqlCell' | appPlural: r.sqlCommands : { ms: ms(r.sqlMs) } }}
                     </span>
                     @if (r.traceId) {
                       <button type="button" class="mon-trace" (click)="copy(r.traceId, $event)"

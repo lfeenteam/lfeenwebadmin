@@ -11,6 +11,15 @@
 //    (the other demo-accounts lists still switch at 1024).
 $ar-cards-max: 1279px;
 
+// «Last activity»: date with the time under it, in the table and in the cards alike. Angular drops the
+// whitespace-only text between the two spans, so without this the cards showed «09/12/202606:00 م» (BUG-3714).
+.ar-table {
+  .ar-when__day,
+  .ar-when__time { display: block; white-space: nowrap; }
+
+  .ar-when__time { font-size: 12px; color: var(--d3-ink-500); }
+}
+
 @media (min-width: $ar-cards-max + 1) {
   .ar-table {
     thead th,
@@ -26,12 +35,9 @@ $ar-cards-max: 1279px;
       vertical-align: middle;
     }
 
-    .ar-bp__item,
-    .ar-when__day,
-    .ar-when__time { display: block; white-space: nowrap; }
+    .ar-bp__item { display: block; white-space: nowrap; }
 
     .ar-bp__sep { display: none; }
-    .ar-when__time { font-size: 12px; color: var(--d3-ink-500); }
   }
 }
 

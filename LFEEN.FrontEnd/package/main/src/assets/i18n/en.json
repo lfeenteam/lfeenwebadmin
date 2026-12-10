@@ -1709,6 +1709,8 @@
       }
     },
     "lfeenPayments": {
+      "screenUnavailable": "This screen is not available on the server yet",
+      "screenUnavailableDesc": "Lfeen Payments is on, but this screen is not enabled in the Admin API yet. Its data will show as soon as it is deployed.",
       "list": {"created":"Created","from":"From","to":"To","clearDates":"Clear dates","status":"Status","merchantFilter":"Merchant","removeFilter":"Remove filter","filterInvalidDesc":"Clear the filters and try again. The server's message below names the field."},
       "intentStatus": {"requires_payment":"Awaiting payment","processing":"Confirming","requires_capture":"Awaiting capture","succeeded":"Paid","failed":"Failed","canceled":"Canceled","expired":"Expired"},
       "channel": {"online":"Online","pos":"Point of sale","link":"Payment link"},
@@ -2199,10 +2201,10 @@
       "attention": {
         "title": "Needs your attention",
         "areaSlow": "{{app}} is slow",
-        "areaSlowDesc": "p95 is {{p95}}, and {{slow}} requests took over 2 seconds.",
-        "areaErrors": "{{count}} server errors in {{app}}",
+        "areaSlowDesc": { "zero": "p95 is {{p95}}, and no request took over 2 seconds.", "one": "p95 is {{p95}}, and 1 request took over 2 seconds.", "other": "p95 is {{p95}}, and {{count}} requests took over 2 seconds." },
+        "areaErrors": { "one": "1 server error in {{app}}", "other": "{{count}} server errors in {{app}}" },
         "areaErrorsDesc": "This app's error rate is {{rate}}.",
-        "slow": "{{count}} requests took over 2 seconds",
+        "slow": { "one": "1 request took over 2 seconds", "other": "{{count}} requests took over 2 seconds" },
         "slowDesc": "The slowest took {{max}}.",
         "viewApis": "View APIs",
         "viewLog": "Slow log",
@@ -2283,11 +2285,11 @@
       "slow": {
         "searchPlaceholder": "Search by route or a full trace ID",
         "hint": "Requests that took over 2 seconds, newest first",
-        "count": "{{count}} requests",
+        "count": { "one": "1 request", "other": "{{count}} requests" },
         "emptyTitle": "No slow requests",
         "emptyDesc": "No request took over 2 seconds in this period.",
         "emptySearchDesc": "No slow request matches the search.",
-        "sqlCell": "{{count}} queries · {{ms}}",
+        "sqlCell": { "zero": "No queries · {{ms}}", "one": "1 query · {{ms}}", "other": "{{count}} queries · {{ms}}" },
         "dbBound": "Most of the time was spent in the database",
         "codeBound": "Most of the time was spent in code or an external service",
         "causeDb": "Database",
@@ -6848,7 +6850,8 @@
             "Unhealthy": "Unhealthy",
             "Critical": "Critical",
             "NoData": "No data",
-            "Unknown": "Unknown"
+            "Unknown": "Unknown",
+            "Maintenance": "Under maintenance"
           }
         },
         "list": {
@@ -6943,6 +6946,7 @@
           "errors": "Errors",
           "errors5xx": "Server errors (5xx)",
           "errors4xx": "Request errors (4xx)",
+          "maintenance503": "Maintenance responses (503)",
           "activeInstallsToday": "Active installs today",
           "bucketMinutes": "Bucket size (minutes)",
           "errorCount": "Error count",
@@ -8491,7 +8495,8 @@
         "DiscountCodeDeactivated": "Discount code deactivated",
         "DiscountCodeActivated": "Discount code activated",
         "DiscountCodeDeleted": "Discount code deleted",
-        "UsageChargeGenerated": "Usage charge"
+        "UsageChargeGenerated": "Usage charge",
+        "TrialExpired": "Trial expired"
       },
       "moreDetails": "+{{count}} more",
       "detailKeys": {
@@ -8528,7 +8533,14 @@
         "TrialDays": "Trial days",
         "MessagesPerPack": "Messages per pack",
         "Source": "Source",
-        "Instant": "Instant activation"
+        "Instant": "Instant activation",
+        "Action": "Action",
+        "Charged": "Charged",
+        "Refunded": "Refunded",
+        "DurationInDays": "Duration (days)",
+        "Order": "Order",
+        "Required": "Required",
+        "Key": "Field"
       },
       "detailValues": {
         "Wallet": "Wallet",
@@ -8552,7 +8564,12 @@
         "Monthly": "Monthly",
         "Yearly": "Yearly",
         "DurationInDays": "Duration in days",
-        "sender_name": "Sender name"
+        "sender_name": "Sender name",
+        "NoRenewalPayment": "Renewal not paid",
+        "ReservationSettled": "Settled",
+        "ReservationTimedOut": "Reservation timed out",
+        "IntegrationFieldAdded": "Integration field added",
+        "IntegrationFieldDeactivated": "Integration field deactivated"
       },
       "detailSentences": {
         "FreeServiceAppliedInstantly": "Free service applied instantly.",
@@ -9160,11 +9177,11 @@
       "filters": { "search": "Search by name or code", "allTriggers": "All trigger types", "allStatuses": "All statuses", "min": "Min discount", "max": "Max discount", "reset": "Reset filters" },
       "status": { "active": "Active", "inactive": "Inactive", "expired": "Expired", "scheduled": "Scheduled" },
       "confirm": { "deleteTitle": "Delete this offer?", "deleteMessage": "This offer will be permanently deleted. This action cannot be undone.", "deleteAction": "Delete offer", "activateTitle": "Activate this offer?", "activateMessage": "The offer will become available whenever its configured rules and dates are met.", "activateAction": "Activate offer", "deactivateTitle": "Deactivate this offer?", "deactivateMessage": "The offer will stop applying to new bookings until it is activated again.", "deactivateAction": "Deactivate offer" },
-      "enums": { "Automatic": "Automatic", "Coupon": "Coupon", "Percentage": "Percentage", "FixedAmount": "Fixed amount", "FinalPrice": "Final price", "AllUnits": "All units", "SpecificUnits": "Specific units", "All": "All", "Merchant": "Merchant", "Client": "Client", "ByDate": "By date", "ByUsageLimit": "By usage limit", "WhicheverFirst": "Whichever occurs first", "None": "Success message", "NotFound": "Offer not found", "NotStarted": "Offer has not started", "Expired": "Offer expired", "UsageLimitReached": "Usage limit reached", "UserUsageLimitReached": "User usage limit reached", "InvalidUnit": "Unit not eligible", "StayPeriodMismatch": "Stay period mismatch", "MinDaysBeforeArrivalNotMet": "Minimum advance booking not met", "MinStayDaysNotMet": "Minimum stay not met", "MaxStayDaysExceeded": "Maximum stay exceeded", "PaymentMethodNotAllowed": "Payment method not allowed", "ExclusionPeriodConflict": "Excluded period conflict", "MinAmountNotMet": "Minimum amount not met", "DayOfWeekMismatch": "Offer day mismatch", "HappyHourMismatch": "Happy hour mismatch", "ChannelMMismatch": "Display channel mismatch", "StayDayOfWeekMismatch": "Stay day mismatch" },
+      "enums": { "Automatic": "Automatic", "Coupon": "Coupon", "Percentage": "Percentage", "FixedAmount": "Fixed amount", "FinalPrice": "Final price", "AllUnits": "All units", "SpecificUnits": "Specific units", "All": "All", "Merchant": "Merchant", "Client": "Client", "ByDate": "By date", "ByUsageLimit": "By usage limit", "WhicheverFirst": "Whichever occurs first", "AutoExpiration": "Automatic (by date unless a usage limit is set)", "None": "Success message", "NotFound": "Offer not found", "NotStarted": "Offer has not started", "Expired": "Offer expired", "UsageLimitReached": "Usage limit reached", "UserUsageLimitReached": "User usage limit reached", "InvalidUnit": "Unit not eligible", "StayPeriodMismatch": "Stay period mismatch", "MinDaysBeforeArrivalNotMet": "Minimum advance booking not met", "MinStayDaysNotMet": "Minimum stay not met", "MaxStayDaysExceeded": "Maximum stay exceeded", "PaymentMethodNotAllowed": "Payment method not allowed", "ExclusionPeriodConflict": "Excluded period conflict", "MinAmountNotMet": "Minimum amount not met", "DayOfWeekMismatch": "Offer day mismatch", "HappyHourMismatch": "Happy hour mismatch", "ChannelMMismatch": "Display channel mismatch", "StayDayOfWeekMismatch": "Stay day mismatch" },
       "table": { "offer": "Offer", "code": "Code", "discount": "Discount", "validity": "Validity", "status": "Status", "uses": "uses", "actions": "Actions" },
       "empty": { "title": "No offers yet", "text": "Platform offers you create will appear here." },
       "errors": { "title": "We couldn't load the offers", "load": "Unable to load platform offers.", "detail": "Unable to load offer details.", "action": "Unable to complete this action.", "save": "Unable to save this offer." },
-      "validation": { "required": "This field is required.", "positive": "Value must be greater than zero.", "rowIncomplete": "Complete every field in this row or remove it.", "fixErrors": "Please complete the required fields highlighted in red.", "maxLength": "Maximum {{max}} characters.", "notNegative": "Value cannot be negative.", "wholeNumber": "Value must be a whole number.", "invalidValue": "This value is not valid.", "serverFieldErrors": "The offer was not saved. Check the fields highlighted in red.", "maxValue": "Value must not exceed {{max}}.", "codePattern": "Use English letters, numbers, - and _ only, with no spaces.", "days": "Use comma-separated weekdays only: Sat,Sun,Mon,Tue,Wed,Thu,Fri", "time": "Offer time must be between 00:00 and 23:59.", "happyHourBoth": "Set both the offer start and end time.", "happyHourSame": "Offer start time must differ from the end time.", "endBeforeStart": "End date must be after the start date.", "endInPast": "End date cannot be in the past.", "tooFar": "Date cannot be more than {{years}} years from today.", "minGtMax": "Maximum stay must be greater than or equal to the minimum stay.", "dailyGtTotal": "Daily limit cannot exceed the total limit.", "userGtTotal": "Per-customer total cannot exceed the total usage limit.", "unitsRequired": "Select at least one unit.", "exclusionRange": "Exclusion end must be after its start.", "exclusionOutside": "Exclusion period must be inside the offer period." },
+      "validation": { "required": "This field is required.", "positive": "Value must be greater than zero.", "rowIncomplete": "Complete every field in this row or remove it.", "fixErrors": "Please complete the required fields highlighted in red.", "maxLength": "Maximum {{max}} characters.", "notNegative": "Value cannot be negative.", "wholeNumber": "Value must be a whole number.", "invalidValue": "This value is not valid.", "serverFieldErrors": "The offer was not saved. Check the fields highlighted in red.", "maxValue": "Value must not exceed {{max}}.", "codePattern": "Use English letters, numbers, - and _ only, with no spaces.", "days": "Use comma-separated weekdays only: Sat,Sun,Mon,Tue,Wed,Thu,Fri", "time": "Offer time must be between 00:00 and 23:59.", "happyHourBoth": "Set both the offer start and end time.", "happyHourSame": "Offer start time must differ from the end time.", "endBeforeStart": "End date must be after the start date.", "endInPast": "End date cannot be in the past.", "tooFar": "Date cannot be more than {{years}} years from today.", "minGtMax": "Maximum stay must be greater than or equal to the minimum stay.", "dailyGtTotal": "Daily limit cannot exceed the total limit.", "userGtTotal": "Per-customer total cannot exceed the total usage limit.", "unitsRequired": "Select at least one unit.", "exclusionRange": "Exclusion end must be after its start.", "exclusionOutside": "Exclusion period must be inside the offer period.", "usageLimitRequired": "The chosen expiration policy depends on a usage limit: set a maximum total usage greater than zero, or choose \"By date\" or \"Automatic\" as the expiration policy." },
       "happyHour": { "hint": "From {{start}} to {{end}}", "hintNextDay": "From {{start}} to {{end}} (next day)", "summary": "Available from {{start}} to {{end}}", "summaryNextDay": "Available from {{start}} to {{end}} (next day)", "from": "From {{start}}", "until": "Until {{end}}" },
       "weekDays": { "Sat": "Saturday", "Sun": "Sunday", "Mon": "Monday", "Tue": "Tuesday", "Wed": "Wednesday", "Thu": "Thursday", "Fri": "Friday" },
       "yes": "Yes",
@@ -9386,7 +9403,7 @@
     "callScripts": {
       "layout": {
         "updated": "Updated",
-        "optionsWord": "options",
+        "optionsCount": { "zero": "No options", "one": "{{count}} option", "other": "{{count}} options" },
         "messageLength": "Message length",
         "mainMessageHint": "Main message · the guest hears it when the call starts",
         "loadErrorTitle": "The file could not be loaded.",
@@ -9423,7 +9440,7 @@
         "optionsDone": "{{done}} of {{total}} complete",
         "activateOnSave": "Activate on save",
         "kpiTotal": "Total versions",
-        "kpiTotalHint": "Across {{count}} scenarios",
+        "kpiTotalHint": { "one": "In {{count}} scenario", "other": "Across {{count}} scenarios" },
         "kpiActive": "Active versions",
         "kpiActiveHint": "One active version per scenario",
         "kpiMissing": "Scenarios without an active version",
@@ -9439,7 +9456,7 @@
         },
         "searchPlaceholder": "Search by version, file name or option description",
         "colVersion": "Version",
-        "versionsCount": "{{count}} versions",
+        "versionsCount": { "one": "{{count}} version", "other": "{{count}} versions" },
         "activeFirst": "Active first",
         "noActive": "No active version",
         "playingNow": "Playing now",
@@ -9447,7 +9464,7 @@
         "showAll": "Show all versions ({{count}})",
         "noMatch": "No versions match the filters",
         "clearFilters": "Clear filters",
-        "showing": "Showing {{shown}} of {{total}} versions",
+        "showing": { "one": "Showing {{shown}} of {{count}} version", "other": "Showing {{shown}} of {{count}} versions" },
         "play": "Play",
         "pause": "Pause",
         "playReply": "Play reply message",

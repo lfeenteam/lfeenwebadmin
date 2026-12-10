@@ -17,4 +17,13 @@ export class DeptCardComponent {
   @Input() dept!: Department;
   @Input() iconMap: { [key: string]: string } = {};
   @Input() currentLang = 'ar';
+
+  /** Full manager name(s) for the tooltip, since the visible name may be truncated with an ellipsis. */
+  get managersTooltip(): string {
+    const managers = this.dept?.managers ?? [];
+    if (managers.length) {
+      return managers.map(m => m.fullName).filter(Boolean).join(this.currentLang === 'ar' ? '، ' : ', ');
+    }
+    return this.dept?.managerFullName ?? '';
+  }
 }

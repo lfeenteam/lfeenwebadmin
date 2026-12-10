@@ -716,6 +716,9 @@
 }
 .fields label {
   display: grid;
+  // Keep the title and input at the top: when a neighbour in the row shows an error
+  // (and the row grows), this field must not spread its rows and drop out of line.
+  align-content: start;
   gap: 6px;
   color: var(--d3-stone-600);
   font-size: 11px;

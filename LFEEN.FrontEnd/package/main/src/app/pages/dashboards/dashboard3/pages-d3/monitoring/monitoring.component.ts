@@ -23,6 +23,7 @@ import { fmtDecimal, fmtInt, fmtMs, fmtPercent, fmtRiyadhDateTime, fmtRiyadhTime
 import { MonitoringChartComponent } from './monitoring-chart/monitoring-chart.component';
 import { RouteDetailDrawerComponent } from './route-detail-drawer/route-detail-drawer.component';
 import { CopyService } from '../../services/copy.service';
+import { AppPluralPipe } from 'src/app/pipes/app-plural.pipe';
 
 type Phase = 'checking' | 'disabled' | 'ready' | 'statusError';
 type Tab = 'routes' | 'slow';
@@ -46,6 +47,9 @@ interface AttentionItem {
   titleKey: string;
   descKey: string;
   params: Record<string, string>;
+  /** When set, the title / description key is a plural object (appPlural) picked by this count. */
+  titleCount?: number;
+  descCount?: number;
   /** Filter the page to this app, or open the slow-requests tab. */
   area?: string;
   slowTab?: boolean;
@@ -68,6 +72,7 @@ const SORT_COLUMNS: MonitoringSort[] = ['requests', 'p95', 'avg', 'max', 'errors
   imports: [
     CommonModule, TablerIconsModule, TranslateModule, MatTooltipModule,
     DashboardEmptyComponent, DashboardLoadingComponent, MonitoringChartComponent, RouteDetailDrawerComponent,
+    AppPluralPipe,
   ],
   templateUrl: './monitoring.component.html',
   styleUrls: ['./monitoring.component.scss'],
@@ -455,7 +460,7 @@ export class MonitoringComponent implements OnInit {
       if ((a.p95Ms ?? 0) > P95_WARN_MS) {
         items.push({
           level: 'bad', titleKey: 'd3.monitoring.attention.areaSlow', descKey: 'd3.monitoring.attention.areaSlowDesc',
-          params: { app: this.areaLabel(a.area), p95: this.ms(a.p95Ms), slow: this.int(a.slowRequests) }, area: a.area,
+          params: { app: this.areaLabel(a.area), p95: this.ms(a.p95Ms) }, descCount: a.slowRequests ?? 0, area: a.area,
         });
       }
     }
@@ -463,7 +468,7 @@ export class MonitoringComponent implements OnInit {
       if ((a.errors5xx ?? 0) > 0) {
         items.push({
           level: 'bad', titleKey: 'd3.monitoring.attention.areaErrors', descKey: 'd3.monitoring.attention.areaErrorsDesc',
-          params: { app: this.areaLabel(a.area), count: this.int(a.errors5xx), rate: this.pct(a.errorRatePercent) }, area: a.area,
+          params: { app: this.areaLabel(a.area), rate: this.pct(a.errorRatePercent) }, titleCount: a.errors5xx ?? 0, area: a.area,
         });
       }
     }
@@ -471,7 +476,7 @@ export class MonitoringComponent implements OnInit {
     if (slow > 0) {
       items.push({
         level: 'warn', titleKey: 'd3.monitoring.attention.slow', descKey: 'd3.monitoring.attention.slowDesc',
-        params: { count: this.int(slow), max: this.ms(this.stats.maxMs) }, slowTab: true,
+        params: { max: this.ms(this.stats.maxMs) }, titleCount: slow, slowTab: true,
       });
     }
     return items.slice(0, 4);

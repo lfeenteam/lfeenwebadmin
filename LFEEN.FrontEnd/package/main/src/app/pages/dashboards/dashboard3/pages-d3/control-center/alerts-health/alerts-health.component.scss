@@ -123,6 +123,7 @@
   &[data-tone='good'] { background: var(--d3-green-50); color: var(--d3-green-700); }
   &[data-tone='warn'] { background: var(--d3-amber-50); color: var(--d3-amber-700); }
   &[data-tone='bad'] { background: var(--d3-red-50); color: var(--d3-red-700); }
+  &[data-tone='maintenance'] { background: var(--d3-blue-50); color: var(--d3-blue-700); }
 }
 
 .ah-entries {

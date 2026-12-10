@@ -48,6 +48,7 @@ const HEALTH_METRIC_ORDER = ['requests', 'errorRatePercent', 'errors5xx', 'error
 /** Numbers that describe the response, not the app's health. */
 const NOT_A_METRIC = /^(bucketMinutes|days|take|id)$/i;
 const MAX_METRICS = 6;
+const MAINTENANCE_METRIC = 'maintenance503';
 
 const isNumber = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
 const isObject = (v: unknown): v is JsonObject => !!v && typeof v === 'object' && !Array.isArray(v);
@@ -86,6 +87,9 @@ function readSeries(arrays: unknown[][]): { points: HealthPoint[]; key: string |
 function readEntry(item: JsonObject): HealthEntry {
   const numbers = Object.entries(item).filter(([k, v]) => isNumber(v) && !NOT_A_METRIC.test(k)) as [string, number][];
   const rank = (k: string) => {
+    // 503s from maintenance mode matter only while they happen: then they sit right after the 5xx
+    // count so the 6-metric cap can't drop them. At 0 they keep their usual place at the end.
+    if (k === MAINTENANCE_METRIC && (item[k] as number) > 0) return HEALTH_METRIC_ORDER.indexOf('errors5xx') + 0.5;
     const i = HEALTH_METRIC_ORDER.indexOf(k);
     return i === -1 ? HEALTH_METRIC_ORDER.length : i;
   };

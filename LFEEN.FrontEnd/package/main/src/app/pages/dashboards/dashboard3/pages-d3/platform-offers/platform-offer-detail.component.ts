@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
+import { ChangeDetectorRef, Component, DestroyRef, ElementRef, OnInit, computed, inject, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterModule } from '@angular/router';
 import {
@@ -31,6 +31,7 @@ import { MatDialog } from '@angular/material/dialog';
 import { ToastrService } from 'ngx-toastr';
 import { OfferConfirmDialogComponent } from './components/offer-confirm-dialog/offer-confirm-dialog.component';
 import { CopyService } from '../../services/copy.service';
+import { captureDialogTrigger, refocusDialogTrigger } from 'src/app/utils/dialog-trigger-focus.util';
 @Component({
   selector: 'app-platform-offer-detail',
   standalone: true,
@@ -48,6 +49,11 @@ export class PlatformOfferDetailComponent implements OnInit {
   private perms = inject(PermissionService);
   private dialog = inject(MatDialog);
   private toastr = inject(ToastrService);
+  private cdr = inject(ChangeDetectorRef);
+  /** The offer's name in the hero: where focus goes when the action button is gone (BUG-3676). */
+  private heading = viewChild<ElementRef<HTMLElement>>('heading');
+  /** The button that opened the last confirm dialog, focused again once the silent reload lands. */
+  private pendingFocus: HTMLElement | null = null;
   /** An activate / deactivate / delete request is in flight. */
   busy = signal(false);
   dir = computed(() => this.core.getOptionsSignal()().dir);
@@ -62,7 +68,8 @@ export class PlatformOfferDetailComponent implements OnInit {
   notFound = signal(false);
   tab = signal('overview');
   private destroyRef = inject(DestroyRef);
-  private reload$ = new Subject<void>();
+  /** `true` = silent: keep the page on screen (no spinner) so its buttons keep their focus. */
+  private reload$ = new Subject<boolean>();
   /**
    * Follows the id in the URL: going from /platform-offers/2 to /50 (address bar,
    * back/forward) reuses this component, so the offer is reloaded on every id change.
@@ -78,11 +85,14 @@ export class PlatformOfferDetailComponent implements OnInit {
         this.tab.set('overview');
       }),
     );
-    merge(id$, this.reload$.pipe(map(() => this.id)))
+    merge(
+      id$.pipe(map((id) => ({ id, silent: false }))),
+      this.reload$.pipe(map((silent) => ({ id: this.id, silent }))),
+    )
       .pipe(
         // A newer id cancels the requests of the previous one, so a late answer
         // for the old offer never lands on the new one.
-        switchMap((id) => {
+        switchMap(({ id, silent }) => {
           this.error.set('');
           this.notFound.set(false);
           // Offer ids are whole numbers: anything else (e.g. a GUID) can't be an offer,
@@ -92,14 +102,16 @@ export class PlatformOfferDetailComponent implements OnInit {
             this.loading.set(false);
             return EMPTY;
           }
-          this.loading.set(true);
+          if (!silent) this.loading.set(true);
           return this.service.get(id).pipe(
             tap({
               next: (o) => {
                 this.offer.set(o);
                 this.loading.set(false);
+                this.settleFocus();
               },
               error: (e) => {
+                this.pendingFocus = null;
                 this.loading.set(false);
                 if (e?.status === 404) {
                   this.notFound.set(true);
@@ -124,8 +136,30 @@ export class PlatformOfferDetailComponent implements OnInit {
       )
       .subscribe((s) => this.stats.set(s));
   }
-  load() {
-    this.reload$.next();
+  load(silent = false) {
+    this.reload$.next(silent);
+  }
+
+  /**
+   * BUG-3676: the action buttons are disabled by `busy` once the dialog closes, so
+   * MatDialog's own restoreFocus would land on <body>. Focus goes back to the button
+   * by hand, or to the offer's name when that button is gone.
+   */
+  private restoreActionFocus(trigger: HTMLElement | null) {
+    refocusDialogTrigger(trigger, this.cdr);
+    if (!trigger || document.activeElement !== trigger) this.heading()?.nativeElement.focus();
+  }
+
+  /** After a silent reload, re-focus the action button if the new data removed or disabled it. */
+  private settleFocus() {
+    const trigger = this.pendingFocus;
+    this.pendingFocus = null;
+    if (!trigger) return;
+    this.cdr.detectChanges();
+    const active = document.activeElement;
+    // Only when focus was lost — never steal it from wherever the admin has moved on to.
+    if (active && active !== document.body && active.isConnected) return;
+    this.restoreActionFocus(trigger);
   }
 
   // ── Actions (same endpoints and confirm dialogs as the list) ──
@@ -133,10 +167,13 @@ export class PlatformOfferDetailComponent implements OnInit {
   toggle(o: PlatformOfferDetail) {
     if (!this.canManage() || this.busy()) return;
     const activating = !o.isActive;
+    const trigger = captureDialogTrigger();
     this.dialog.open(OfferConfirmDialogComponent, {
       width: '440px',
       maxWidth: '95vw',
       panelClass: 'custom-confirm-dialog',
+      // The button is disabled by `busy` right after closing, so focus is put back by hand.
+      restoreFocus: false,
       data: {
         title: activating ? 'd3.platformOffers.confirm.activateTitle' : 'd3.platformOffers.confirm.deactivateTitle',
         message: activating ? 'd3.platformOffers.confirm.activateMessage' : 'd3.platformOffers.confirm.deactivateMessage',
@@ -145,21 +182,37 @@ export class PlatformOfferDetailComponent implements OnInit {
         tone: activating ? 'success' : 'warning',
       },
     }).afterClosed().subscribe((confirmed) => {
-      if (!confirmed) return;
+      if (!confirmed) {
+        this.restoreActionFocus(trigger);
+        return;
+      }
       this.busy.set(true);
       this.service.setActive(o.id, activating).subscribe({
-        next: () => { this.busy.set(false); this.toastr.success(this.tr.instant('d3.platformOffers.saved')); this.load(); },
-        error: (e) => { this.busy.set(false); this.toastr.error(extractApiErrorMessage(e, this.tr.instant('d3.platformOffers.errors.action'))); },
+        next: () => {
+          this.busy.set(false);
+          this.restoreActionFocus(trigger);
+          this.toastr.success(this.tr.instant('d3.platformOffers.saved'));
+          // Silent: the hero stays on screen, so the button keeps its focus while it updates.
+          this.pendingFocus = trigger;
+          this.load(true);
+        },
+        error: (e) => {
+          this.busy.set(false);
+          this.restoreActionFocus(trigger);
+          this.toastr.error(extractApiErrorMessage(e, this.tr.instant('d3.platformOffers.errors.action')));
+        },
       });
     });
   }
 
   remove() {
     if (!this.canManage() || this.busy()) return;
+    const trigger = captureDialogTrigger();
     this.dialog.open(OfferConfirmDialogComponent, {
       width: '440px',
       maxWidth: '95vw',
       panelClass: 'custom-confirm-dialog',
+      restoreFocus: false,
       data: {
         title: 'd3.platformOffers.confirm.deleteTitle',
         message: 'd3.platformOffers.confirm.deleteMessage',
@@ -168,11 +221,18 @@ export class PlatformOfferDetailComponent implements OnInit {
         tone: 'danger',
       },
     }).afterClosed().subscribe((confirmed) => {
-      if (!confirmed) return;
+      if (!confirmed) {
+        this.restoreActionFocus(trigger);
+        return;
+      }
       this.busy.set(true);
       this.service.delete(this.id).subscribe({
         next: () => { this.busy.set(false); this.toastr.success(this.tr.instant('d3.platformOffers.deleted')); this.router.navigate(this.listLink()); },
-        error: (e) => { this.busy.set(false); this.toastr.error(extractApiErrorMessage(e, this.tr.instant('d3.platformOffers.errors.action'))); },
+        error: (e) => {
+          this.busy.set(false);
+          this.restoreActionFocus(trigger);
+          this.toastr.error(extractApiErrorMessage(e, this.tr.instant('d3.platformOffers.errors.action')));
+        },
       });
     });
   }
