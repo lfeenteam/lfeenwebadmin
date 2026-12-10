@@ -119,18 +119,30 @@ export class SeasonalThemesComponent implements OnInit {
     return /^#[0-9A-Fa-f]{8}$/.test(hex) ? `#${hex.slice(3)}${hex.slice(1, 3)}` : hex;
   }
 
-  /** "01 مارس – 31 مارس"; the year shows only when the window crosses years. Days are Saudi days. */
+  /** The name in the admin's language; English falls back to Arabic when the theme has no English name. */
+  displayName(theme: SeasonalTheme): string {
+    return this.currentLang === 'en' ? (theme.nameEn?.trim() || theme.nameAr) : theme.nameAr;
+  }
+
+  /**
+   * "20–23 فبراير 2026" / "February 17 – March 19, 2027". The year always shows, since a template
+   * repeats every year and two occurrences would otherwise look the same. Days are Saudi days.
+   */
   dateRange(theme: SeasonalTheme): string {
     const locale = appLocale(this.currentDir === 'rtl' ? 'ar' : 'en');
     const parse = (iso: string) => {
       const [y, m, d] = iso.split('-').map(Number);
       return new Date(Date.UTC(y, m - 1, d));
     };
-    const crossesYear = theme.startDate.slice(0, 4) !== theme.endDate.slice(0, 4);
     const fmt = new Intl.DateTimeFormat(locale, {
-      timeZone: 'UTC', day: '2-digit', month: 'long', calendar: 'gregory', ...(crossesYear ? { year: 'numeric' } : {}),
+      timeZone: 'UTC', day: 'numeric', month: 'long', year: 'numeric', calendar: 'gregory',
     });
-    return `${fmt.format(parse(theme.startDate))} – ${fmt.format(parse(theme.endDate))}`;
+    const start = parse(theme.startDate);
+    const end = parse(theme.endDate);
+    // formatRange merges the shared month/year; very old engines lack it, so fall back to two dates.
+    return typeof fmt.formatRange === 'function'
+      ? fmt.formatRange(start, end)
+      : `${fmt.format(start)} – ${fmt.format(end)}`;
   }
 
   // ── Create / edit ───────────────────────────────────────────
@@ -180,7 +192,7 @@ export class SeasonalThemesComponent implements OnInit {
   approve(theme: SeasonalTheme): void {
     this.confirm({
       title: 'd3.controlCenter.themes.approveConfirm.title',
-      message: this.translate.instant('d3.controlCenter.themes.approveConfirm.message', { name: theme.nameAr }),
+      message: this.translate.instant('d3.controlCenter.themes.approveConfirm.message', { name: this.displayName(theme) }),
       confirmLabel: 'd3.controlCenter.themes.approve',
       icon: 'circle-check',
       tone: 'success',
@@ -195,7 +207,7 @@ export class SeasonalThemesComponent implements OnInit {
   remove(theme: SeasonalTheme): void {
     this.confirm({
       title: 'd3.controlCenter.themes.deleteConfirm.title',
-      message: this.translate.instant('d3.controlCenter.themes.deleteConfirm.message', { name: theme.nameAr }),
+      message: this.translate.instant('d3.controlCenter.themes.deleteConfirm.message', { name: this.displayName(theme) }),
       confirmLabel: 'd3.controlCenter.themes.delete',
       icon: 'trash',
       tone: 'danger',

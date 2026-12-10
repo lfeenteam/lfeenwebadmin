@@ -10,7 +10,7 @@ import { ToastrService } from 'ngx-toastr';
 import { Subject, Subscription, debounceTime, filter } from 'rxjs';
 import { DashboardEmptyComponent } from 'src/app/components/dashboard3/dashboard-empty/dashboard-empty.component';
 import { DashboardLoadingComponent } from 'src/app/components/dashboard3/dashboard-loading/dashboard-loading.component';
-import { AppPluralPipe } from 'src/app/pipes/app-plural.pipe';
+import { AppPluralPipe, translatePlural } from 'src/app/pipes/app-plural.pipe';
 import { formatLocalizedNumber } from 'src/app/utils/pagination.util';
 import { LoginService } from '../../../services/login/login.service';
 import { OfferConfirmDialogComponent, OfferConfirmDialogData } from '../../platform-offers/components/offer-confirm-dialog/offer-confirm-dialog.component';
@@ -266,6 +266,17 @@ export class AlertsHealthComponent implements OnInit {
     const key = `d3.controlCenter.alerts.health.status.${raw}`;
     const translated = this.translate.instant(key);
     return translated !== key ? translated : raw;
+  }
+
+  /**
+   * The badge is the core's verdict on its short evaluation window (e.g. the last 5 minutes),
+   * while the numbers and chart cover the selected range — say so, or «No data» next to
+   * «Requests 68» reads as a contradiction.
+   */
+  healthStatusHint(entry: HealthEntry): string {
+    return entry.windowMinutes
+      ? translatePlural(this.translate, 'd3.controlCenter.alerts.health.statusHint', entry.windowMinutes)
+      : this.translate.instant('d3.controlCenter.alerts.health.statusHintGeneric');
   }
 
   healthTone(entry: HealthEntry): 'good' | 'warn' | 'bad' | 'maintenance' | 'neutral' {

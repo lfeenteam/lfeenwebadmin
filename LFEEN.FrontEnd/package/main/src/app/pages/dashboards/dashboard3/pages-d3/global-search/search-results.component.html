@@ -21,13 +21,16 @@
 
   <!-- Tabs -->
   @if (sections().length) {
-    <div class="sr-tabs" role="tablist">
-      <button type="button" role="tab" class="sr-tab" [class.is-on]="!type()" [attr.aria-selected]="!type()" (click)="setType(null)">
+    <!-- One Tab stop for the group (roving tabindex); arrows / Home / End move between tabs. -->
+    <div class="sr-tabs" role="tablist" (keydown)="onTabsKeydown($event)">
+      <button type="button" role="tab" class="sr-tab" [class.is-on]="!type()" [attr.aria-selected]="!type()"
+              [attr.tabindex]="focusTab() ? -1 : 0" (click)="setType(null)">
         {{ 'd3.globalSearch.scopeAll' | translate }}
         <span class="sr-count">{{ fmt(totalCount()) }}</span>
       </button>
       @for (s of sections(); track s.type) {
-        <button type="button" role="tab" class="sr-tab" [class.is-on]="type() === s.type" [attr.aria-selected]="type() === s.type" (click)="setType(s.type)">
+        <button type="button" role="tab" class="sr-tab" [class.is-on]="type() === s.type" [attr.aria-selected]="type() === s.type"
+                [attr.tabindex]="focusTab() === s.type ? 0 : -1" (click)="setType(s.type)">
           <i-tabler [name]="icon(s.type)" aria-hidden="true"></i-tabler>
           {{ 'd3.globalSearch.types.' + s.type | translate }}
           <span class="sr-count">{{ fmt(s.total) }}</span>
@@ -37,10 +40,15 @@
   }
 
   <!-- States -->
-  @if (q().length < 2) {
+  @if (!q()) {
     <div class="sr-state">
       <span class="sr-state-icon" aria-hidden="true"><i-tabler name="search"></i-tabler></span>
       <p class="sr-state-title">{{ 'd3.globalSearch.pageEmpty' | translate }}</p>
+    </div>
+  } @else if (q().length < minLength) {
+    <div class="sr-state" role="status">
+      <span class="sr-state-icon" aria-hidden="true"><i-tabler name="search"></i-tabler></span>
+      <p class="sr-state-title">{{ 'd3.globalSearch.minLength' | translate: { n: fmt(minLength) } }}</p>
     </div>
   } @else if (status() === 'error') {
     <div class="sr-state" role="alert">

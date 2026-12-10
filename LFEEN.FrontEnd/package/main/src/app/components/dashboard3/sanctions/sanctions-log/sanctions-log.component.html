@@ -64,7 +64,7 @@
           <tbody>
             @for (s of rows; track s.id) {
               <tr>
-                <td>
+                <td class="sl2-who-cell">
                   <span class="sl2-mlabel">{{ (isMerchant ? 'd3.sanctions.log.colMerchant' : 'd3.sanctions.log.colClient') | translate }}</span>
                   <button type="button" class="sl2-who" (click)="open(s)">
                     <b dir="auto">{{ s.targetName || '—' }}</b>
@@ -81,7 +81,9 @@
                 </td>
                 <td class="sl2-reason-cell">
                   <span class="sl2-mlabel">{{ 'd3.sanctions.log.colReason' | translate }}</span>
-                  <span class="sl2-reason" dir="auto" [matTooltip]="s.reason" matTooltipClass="sl2-tooltip">{{ s.reason }}</span>
+                  <!-- Focusable so the full reason can be read from the keyboard too (BUG-3809). -->
+                  <span class="sl2-reason" dir="auto" [matTooltip]="s.reason" [matTooltipDisabled]="!s.reason"
+                    [attr.tabindex]="s.reason ? 0 : null">{{ s.reason }}</span>
                 </td>
                 <td>
                   <span class="sl2-mlabel">{{ 'd3.sanctions.log.colPeriod' | translate }}</span>
@@ -99,7 +101,8 @@
                 </td>
                 <td>
                   <span class="sl2-mlabel">{{ 'd3.sanctions.log.colLift' | translate }}</span>
-                  <span class="sl2-small">{{ liftText(s) }}</span>
+                  <span class="sl2-small">{{ liftWho(s) }}</span>
+                  @if (s.liftedAtUtc) { <small class="sl2-sub">{{ date(s.liftedAtUtc) }}</small> }
                 </td>
               </tr>
             } @empty {

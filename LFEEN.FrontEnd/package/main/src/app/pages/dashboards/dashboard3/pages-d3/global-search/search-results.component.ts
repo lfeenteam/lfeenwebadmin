@@ -73,6 +73,7 @@ export class SearchResultsComponent {
   readonly lang = computed(() => (this.settings.getOptionsSignal()().language === 'en' ? 'en' : 'ar'));
   readonly isRtl = computed(() => this.lang() !== 'en');
   readonly maxRows = EXPANDED_TAKE;
+  readonly minLength = MIN_QUERY_LENGTH;
 
   /** What's in the page's field (the URL follows it after a typing pause). */
   readonly text = signal('');
@@ -169,6 +170,15 @@ export class SearchResultsComponent {
 
   readonly loadingDetail = computed(() => !!this.type() && this.detail().status === 'loading');
 
+  /**
+   * The tab that holds the group's single Tab stop: the open type when it has a tab,
+   * otherwise "All" (null) — so the tablist is never left without a stop.
+   */
+  readonly focusTab = computed<AdminSearchType | null>(() => {
+    const type = this.type();
+    return type && this.sections().some(s => s.type === type) ? type : null;
+  });
+
   private toRow(type: AdminSearchType, item: AdminSearchItem, index: number): Row | null {
     const destination = searchDestination(type, item);
     if (!destination) return null;
@@ -209,6 +219,31 @@ export class SearchResultsComponent {
 
   setType(type: AdminSearchType | null): void {
     this.router.navigate([], { relativeTo: this.route, queryParams: { type }, queryParamsHandling: 'merge' });
+  }
+
+  /**
+   * Arrow keys move focus between the tabs (reversed in RTL), Home/End jump to the ends.
+   * Enter/Space (the button's own click) opens the focused tab — moving with the arrows
+   * doesn't load every type on the way or fill the history.
+   */
+  onTabsKeydown(e: KeyboardEvent): void {
+    if (e.altKey || e.ctrlKey || e.metaKey) return;
+    const tabs = Array.from((e.currentTarget as HTMLElement).querySelectorAll<HTMLElement>('[role="tab"]'));
+    const current = tabs.indexOf(e.target as HTMLElement);
+    if (current < 0 || !tabs.length) return;
+    const forward = this.isRtl() ? 'ArrowLeft' : 'ArrowRight';
+    const back = this.isRtl() ? 'ArrowRight' : 'ArrowLeft';
+    let next: number;
+    switch (e.key) {
+      case forward: next = (current + 1) % tabs.length; break;
+      case back: next = (current - 1 + tabs.length) % tabs.length; break;
+      case 'Home': next = 0; break;
+      case 'End': next = tabs.length - 1; break;
+      default: return;
+    }
+    e.preventDefault();
+    tabs[next].focus();
+    tabs[next].scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
   }
 
   retry(): void {

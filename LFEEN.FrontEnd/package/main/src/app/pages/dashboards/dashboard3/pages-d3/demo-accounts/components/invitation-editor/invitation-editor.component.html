@@ -63,8 +63,8 @@
   <!-- Subject: Email only -->
   @if (store.isEmail) {
     <div class="da-field">
-      <label for="ie-subject" (click)="subjectField.focus()">{{ 'd3.demoAccounts.create.subject' | translate }}</label>
-      <app-token-field #subjectField fieldId="ie-subject"
+      <label id="ie-subject-label" for="ie-subject" (click)="subjectField.focus()">{{ 'd3.demoAccounts.create.subject' | translate }}</label>
+      <app-token-field #subjectField fieldId="ie-subject" labelledBy="ie-subject-label"
                        [value]="store.subject" (valueChange)="store.setSubject($event)"
                        [variables]="store.variables" [english]="store.uiEnglish" [issues]="store.issues('Subject')"
                        [placeholder]="store.subjectPlaceholder" [disabled]="disabled"
@@ -91,8 +91,8 @@
 
   <!-- Message: every channel -->
   <div class="da-field">
-    <label for="ie-message" (click)="messageField.focus()">{{ messageLabelKey | translate }}</label>
-    <app-token-field #messageField fieldId="ie-message" [multiline]="true"
+    <label id="ie-message-label" for="ie-message" (click)="messageField.focus()">{{ messageLabelKey | translate }}</label>
+    <app-token-field #messageField fieldId="ie-message" labelledBy="ie-message-label" [multiline]="true"
                      [value]="store.message" (valueChange)="store.setMessage($event)"
                      [variables]="store.variables" [english]="store.uiEnglish" [issues]="store.issues('Message')"
                      [placeholder]="messagePlaceholderKey | translate" [disabled]="disabled"

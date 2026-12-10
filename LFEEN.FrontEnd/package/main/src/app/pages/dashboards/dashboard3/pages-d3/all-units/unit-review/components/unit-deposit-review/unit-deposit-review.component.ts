@@ -14,7 +14,8 @@ import { UnitDepositResponse } from '../../../../../interfaces/unit-card.model';
 import { PageBreadcrumbTrailService } from '../../../../../services/page-breadcrumb-trail.service';
 import { ReviewEmptyStateComponent } from 'src/app/components/dashboard3/review-empty-state/review-empty-state.component';
 import { UnitLoadStateComponent } from 'src/app/components/dashboard3/unit-load-state/unit-load-state.component';
-import { classifyLoadError, LoadFailure } from '../../../../../utils/api-error.util';
+import { classifyLoadError, extractApiErrorMessage, LoadFailure } from '../../../../../utils/api-error.util';
+import { ToastrService } from 'ngx-toastr';
 import { AppAmountPipe } from 'src/app/pipes/app-amount.pipe';
 import { UnitReviewStepperComponent } from '../unit-review-stepper/unit-review-stepper.component';
 
@@ -53,6 +54,8 @@ export class UnitDepositReviewComponent implements OnInit, OnDestroy {
       ? './assets/images/logos/saudi-riyal-en.svg'
       : './assets/images/logos/saudi-riyal.svg';
   }
+
+  private readonly toastr = inject(ToastrService);
 
   constructor(
     private route: ActivatedRoute,
@@ -144,6 +147,9 @@ export class UnitDepositReviewComponent implements OnInit, OnDestroy {
               this.unitsService.setReviewDecision(this.buildingId, this.unitId, 'deposit', decision);
             }
             this.onBack();
+          },
+          error: (err) => {
+            this.toastr.error(extractApiErrorMessage(err, this.translate.instant('d3.toast.errorOp')));
           }
         });
     });

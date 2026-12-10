@@ -684,6 +684,7 @@ export function normalizeComplaintReason(value: string | number | null | undefin
   return EMPLOYEE_COMPLAINT_REASONS.find(r => r.toLowerCase() === lower) ?? v;
 }
 
-export const EMPLOYEE_COMPLAINT_STATUSES = ['New', 'UnderInvestigation', 'InProgress', 'Resolved', 'Closed', 'Rejected'] as const;
+/** The API's ComplaintStatus — anything else is rejected by GET /api/complaints?status= (400). */
+export const EMPLOYEE_COMPLAINT_STATUSES = ['New', 'UnderReview', 'Resolved', 'Dismissed'] as const;
 
 export const EMPLOYEE_COMPLAINANT_TYPES = ['Client', 'MerchantHost'] as const;

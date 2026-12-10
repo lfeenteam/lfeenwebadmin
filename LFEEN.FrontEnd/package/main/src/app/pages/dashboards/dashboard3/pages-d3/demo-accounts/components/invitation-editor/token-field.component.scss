@@ -4,16 +4,17 @@
   box-sizing: border-box;
   width: 100%;
   border-radius: 12px;
-  border: 1px solid #E2E8F0;
-  background: #fff;
+  // Same colours as .da-input, from the theme tokens (light and dark).
+  border: 1px solid var(--d3-slate-200);
+  background: var(--d3-slate-50);
   font-family: 'Cairo', sans-serif;
   font-size: 14px;
-  color: #111110;
+  color: var(--d3-ink-900);
   outline: none;
   cursor: text;
-  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
 
-  &:hover:not(:focus):not(.disabled) { border-color: #CBD5E1; }
+  &:hover:not(:focus):not(.disabled) { border-color: var(--d3-slate-300); }
 
   // Single line (subject): one row, scrolls sideways.
   min-height: 44px;
@@ -24,8 +25,8 @@
   overflow-y: hidden;
   scrollbar-width: none;
 
-  &:focus { border-color: #111110; box-shadow: 0 0 0 4px rgba(17, 17, 16, 0.08); }
-  &.invalid { border-color: #f87171; box-shadow: 0 0 0 4px rgba(220, 38, 38, 0.08); }
+  &:focus { border-color: var(--d3-slate-400); background: var(--d3-ink-0); box-shadow: 0 0 0 4px var(--d3-slate-100); }
+  &.invalid { border-color: var(--d3-red-400); background: var(--d3-ink-0); box-shadow: 0 0 0 4px var(--d3-red-50); }
   &.disabled { opacity: 0.6; cursor: not-allowed; }
 
   // Message: wraps and grows, scrolls past a height.
@@ -43,7 +44,7 @@
 
   &--empty::before {
     content: attr(data-placeholder);
-    color: #9E9E9A;
+    color: var(--d3-ink-500);
     pointer-events: none;
   }
 }
@@ -54,8 +55,8 @@
   margin: 0 2px;
   padding: 0 8px;
   border-radius: 999px;
-  background: #e0ecff;
-  color: #1d4ed8;
+  background: var(--d3-blue-100);
+  color: var(--d3-blue-700);
   font-size: 12px;
   font-weight: 700;
   line-height: 22px;
@@ -64,8 +65,8 @@
   user-select: all;
   cursor: default;
 
-  &.tf-chip--cred { background: #f1e8ff; color: #7c3aed; }
-  &.tf-chip--issue { background: #fee2e2; color: #b91c1c; box-shadow: 0 0 0 1.5px #fca5a5; }
+  &.tf-chip--cred { background: var(--d3-violet-100); color: var(--d3-violet-600); }
+  &.tf-chip--issue { background: var(--d3-red-100); color: var(--d3-red-700); box-shadow: 0 0 0 1.5px var(--d3-red-300); }
 }
 
 // A problem the preview found.
@@ -74,7 +75,7 @@
   color: inherit;
   border-radius: 3px;
   padding: 0;
-  text-decoration: underline wavy #dc2626;
+  text-decoration: underline wavy var(--d3-red-600);
   text-decoration-skip-ink: none;
   text-underline-offset: 3px;
 }

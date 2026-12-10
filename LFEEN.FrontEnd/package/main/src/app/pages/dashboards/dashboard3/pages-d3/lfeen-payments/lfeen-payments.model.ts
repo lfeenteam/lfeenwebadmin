@@ -417,7 +417,7 @@ export function lpDate(value: string | null | undefined, lang: string, withTime 
 /** Halalas shown as riyals with separators ("50,000" / "97.12"); '—' when missing. */
 export function lpRiyals(halalas: number | null | undefined, lang: string): string {
   const r = halalasToRiyals(halalas);
-  return r == null ? '—' : formatAppAmount(r, lang);
+  return r == null ? '—' : formatAppAmount(r, lang, true);
 }
 
 // ===== Documents at a glance (merchants list) =====

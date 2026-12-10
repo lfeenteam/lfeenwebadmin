@@ -1,4 +1,4 @@
-import { Component, ElementRef, inject } from '@angular/core';
+import { ChangeDetectorRef, Component, DestroyRef, ElementRef, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { A11yModule } from '@angular/cdk/a11y';
@@ -60,6 +60,9 @@ export class ChargebackDialogComponent {
   private service = inject(PaymentChargebacksService);
   private translate = inject(TranslateService);
   private host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private cdr = inject(ChangeDetectorRef);
+  /** The dialog can be torn down (e.g. a route change) while a request is in flight — then nothing to focus. */
+  private destroyed = false;
   readonly dialogRef = inject(MatDialogRef<ChargebackDialogComponent, ChargebackDialogResult>);
   readonly data = inject<ChargebackDialogData>(MAT_DIALOG_DATA);
 
@@ -96,6 +99,7 @@ export class ChargebackDialogComponent {
     this.chargeback = this.data.mode === 'details' ? this.data.chargeback : null;
     this.step = this.data.mode === 'create' ? 'create' : (this.data.startResolve && this.canResolve ? 'resolve' : 'details');
 
+    inject(DestroyRef).onDestroy(() => this.destroyed = true);
     this.dialogRef.disableClose = true;
     this.dialogRef.backdropClick().subscribe(() => this.close());
     this.dialogRef.keydownEvents().pipe(filter(e => e.key === 'Escape')).subscribe(() => this.close());
@@ -362,9 +366,18 @@ export class ChargebackDialogComponent {
     return view.field;
   }
 
-  /** Focuses the first selector that exists once the re-enabled controls have rendered. */
+  /**
+   * Focuses the first selector that exists once the re-enabled controls have rendered.
+   * A bare setTimeout raced the coalesced change detection (eventCoalescing) and sometimes
+   * ran while the field was still disabled, so focus fell to <body> (BUG-3640 re-test, 404).
+   * Render now instead; NgModel then re-enables its input in a Promise.then queued during this
+   * render, so a Promise.then queued after it (same queue, FIFO) runs once every control is enabled.
+   */
   private focusAfterRender(...selectors: string[]): void {
-    setTimeout(() => {
+    if (this.destroyed) return;
+    this.cdr.detectChanges();
+    Promise.resolve().then(() => {
+      if (this.destroyed) return;
       const root = this.host.nativeElement;
       for (const sel of selectors) {
         const el = root.querySelector<HTMLElement>(sel);

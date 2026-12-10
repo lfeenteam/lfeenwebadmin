@@ -51,9 +51,9 @@
                     <div class="ah-entry-head">
                       <span class="ah-entry-platform">{{ platformLabel(entry) }}</span>
                       @if (entry.status) {
-                        <span class="ah-health-status" [attr.data-tone]="healthTone(entry)">
-                          <span class="dot"></span>{{ healthStatusLabel(entry) }}
-                        </span>
+                        <span class="ah-health-status" [attr.data-tone]="healthTone(entry)"
+                          [attr.title]="healthStatusHint(entry)">
+                          <span class="dot"></span>{{ healthStatusLabel(entry) }}                        </span>
                       }
                     </div>
                   }

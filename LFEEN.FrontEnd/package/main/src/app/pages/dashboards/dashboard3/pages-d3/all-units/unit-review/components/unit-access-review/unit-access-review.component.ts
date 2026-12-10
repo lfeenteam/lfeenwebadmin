@@ -15,7 +15,8 @@ import { PageBreadcrumbTrailService } from '../../../../../services/page-breadcr
 import { ReviewEmptyStateComponent } from 'src/app/components/dashboard3/review-empty-state/review-empty-state.component';
 import { DashboardLoadingComponent } from 'src/app/components/dashboard3/dashboard-loading/dashboard-loading.component';
 import { UnitLoadStateComponent } from 'src/app/components/dashboard3/unit-load-state/unit-load-state.component';
-import { classifyLoadError, LoadFailure } from '../../../../../utils/api-error.util';
+import { classifyLoadError, extractApiErrorMessage, LoadFailure } from '../../../../../utils/api-error.util';
+import { ToastrService } from 'ngx-toastr';
 import { AppPluralPipe } from 'src/app/pipes/app-plural.pipe';
 import { UnitReviewStepperComponent } from '../unit-review-stepper/unit-review-stepper.component';
 
@@ -78,6 +79,8 @@ export class UnitAccessReviewComponent implements OnInit, OnDestroy {
   accessData: UnitAccessResponse | null = null;
   accessPhotos: AccessPhoto[] = [];
   mainPhotoLoadFailed = false;
+
+  private readonly toastr = inject(ToastrService);
 
   constructor(
     private route: ActivatedRoute,
@@ -243,6 +246,9 @@ export class UnitAccessReviewComponent implements OnInit, OnDestroy {
                 this.unitsService.setReviewDecision(this.buildingId, this.unitId, 'access', decision);
               }
               this.onBack();
+            },
+            error: (err) => {
+              this.toastr.error(extractApiErrorMessage(err, this.translate.instant('d3.toast.errorOp')));
             }
           });
       });

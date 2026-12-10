@@ -16,7 +16,8 @@ import { PageBreadcrumbTrailService } from '../../../../../services/page-breadcr
 import { startOfMonth, getDay, getDaysInMonth, addMonths, subMonths, format } from 'date-fns';
 import { ar, enUS } from 'date-fns/locale';
 import { UnitLoadStateComponent } from 'src/app/components/dashboard3/unit-load-state/unit-load-state.component';
-import { classifyLoadError, LoadFailure } from '../../../../../utils/api-error.util';
+import { classifyLoadError, extractApiErrorMessage, LoadFailure } from '../../../../../utils/api-error.util';
+import { ToastrService } from 'ngx-toastr';
 import { AppAmountPipe } from 'src/app/pipes/app-amount.pipe';
 import { UnitReviewStepperComponent } from '../unit-review-stepper/unit-review-stepper.component';
 
@@ -293,6 +294,8 @@ export class UnitPricingReviewComponent implements OnInit, OnDestroy {
     return this.pricedDays.filter(c => (c.price as number) < (this.safetyFloorPrice as number)).length;
   }
 
+  private readonly toastr = inject(ToastrService);
+
   constructor(
     private route: ActivatedRoute,
     private router: Router,
@@ -512,6 +515,9 @@ export class UnitPricingReviewComponent implements OnInit, OnDestroy {
             this.unitsService.setReviewDecision(this.buildingId, this.unitId, 'pricing', decision);
           }
           this.onBack();
+        },
+        error: (err) => {
+          this.toastr.error(extractApiErrorMessage(err, this.translate.instant('d3.toast.errorOp')));
         }
       });
     });

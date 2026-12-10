@@ -231,6 +231,8 @@ $soft: var(--d3-slate-100);
 }
 
 .dt-card-b { padding: 14px 18px 18px; display: flex; flex-direction: column; gap: 10px; flex: 1 1 auto; }
+// The limits' "Saved" live region stays in the DOM; while empty it takes back the column gap.
+.dt-live:empty { margin-top: -10px; }
 
 .dt-count { font-size: 12.5px; font-weight: 800; color: $sub; &.is-ok { color: var(--d3-emerald-700); } }
 

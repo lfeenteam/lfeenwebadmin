@@ -16,7 +16,8 @@ import { AdditionalConditionsReviewComponent } from 'src/app/components/dashboar
 import { AdminAdditionalCondition } from '../../../../../interfaces/additional-condition.model';
 import { formatTimeOfDay } from 'src/app/utils/date-format.util';
 import { UnitLoadStateComponent } from 'src/app/components/dashboard3/unit-load-state/unit-load-state.component';
-import { classifyLoadError, LoadFailure } from '../../../../../utils/api-error.util';
+import { classifyLoadError, extractApiErrorMessage, LoadFailure } from '../../../../../utils/api-error.util';
+import { ToastrService } from 'ngx-toastr';
 import { UnitReviewStepperComponent } from '../unit-review-stepper/unit-review-stepper.component';
 
 interface UnitRule {
@@ -53,6 +54,8 @@ export class UnitTermsReviewComponent implements OnInit, OnDestroy {
     RequiresIdIdentification: 'id',
     AllowChildren: 'mood-kid',
   };
+
+  private readonly toastr = inject(ToastrService);
 
   constructor(
     private route: ActivatedRoute,
@@ -152,6 +155,9 @@ export class UnitTermsReviewComponent implements OnInit, OnDestroy {
             this.unitsService.setReviewDecision(this.buildingId, this.unitId, 'terms', decision);
           }
           this.onBack();
+        },
+        error: (err) => {
+          this.toastr.error(extractApiErrorMessage(err, this.translate.instant('d3.toast.errorOp')));
         }
       });
     });

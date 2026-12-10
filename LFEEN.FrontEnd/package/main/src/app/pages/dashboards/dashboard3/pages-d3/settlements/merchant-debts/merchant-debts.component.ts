@@ -121,9 +121,23 @@ export class MerchantDebtsComponent implements OnInit {
       : './assets/images/logos/saudi-riyal.svg';
   }
 
-  get filteredMerchantName(): string {
+  /**
+   * Name of the filtered merchant, or null when it isn't in the list (debt settled after the
+   * notification, or none at all) or has no name — the chip then says "Unknown merchant" (BUG-3708).
+   */
+  get filteredMerchantName(): string | null {
     const name = this.rows.find(r => r.accountId === this.accountFilter)?.merchant;
-    return name && name !== NO_NAME ? name : this.accountFilter ?? '';
+    return name && name !== NO_NAME ? name : null;
+  }
+
+  /** The API listed at least one merchant — an empty table then means the filters hide them. */
+  get hasDebts(): boolean {
+    return this.rows.length > 0;
+  }
+
+  /** `?accountId=` points to a merchant the debts list doesn't have, while other merchants are listed. */
+  get accountNotListed(): boolean {
+    return !!this.accountFilter && this.rows.length > 0 && !this.rows.some(r => r.accountId === this.accountFilter);
   }
 
   load(): void {
@@ -154,6 +168,13 @@ export class MerchantDebtsComponent implements OnInit {
 
   clearAccountFilter(): void {
     this.router.navigate([], { relativeTo: this.route, queryParams: { accountId: null }, queryParamsHandling: 'merge' });
+  }
+
+  /** Clears the search and the "Claims only" chip; the merchant filter keeps its own "Show all". */
+  clearFilters(): void {
+    this.searchQuery = '';
+    this.onlyClaims = false;
+    this.applyFilters();
   }
 
   toggle(row: DebtRow): void {

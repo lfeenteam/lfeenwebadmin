@@ -1892,7 +1892,8 @@
         "maxAmountLink": "Maximum per payment link",
         "maxAmountHint": "Any payment above this amount is refused.",
         "maxAmountLinkHint": "The cap for each payment link the merchant creates.",
-        "invalid": "Enter an amount above zero with at most two decimals."
+        "invalid": "Enter an amount above zero with at most two decimals.",
+        "required": "This field is required — the limit can't be removed."
       },
       "status": {
         "title": "Change merchant status",
@@ -2095,7 +2096,7 @@
         "emptyGood": "Nothing here — as it should be.",
         "sweep": "Run the review now",
         "sweepDone": "Review finished:",
-        "sweepUncertain": "We couldn't confirm the review finished because the connection dropped. It runs on its own every minute — refresh shortly.",
+        "sweepUncertain": "We couldn't confirm the review finished. It runs on its own every minute — refresh shortly.",
         "sweepKey": {
           "refundsSettled": "Refunds settled",
           "refundsWaiting": "Refunds waiting",
@@ -6157,11 +6158,9 @@
         "notFoundDesc": "We couldn't find this complaint. It may have been deleted, or the link is incorrect.",
         "status": {
           "New": "New",
-          "UnderInvestigation": "Under investigation",
-          "InProgress": "In progress",
+          "UnderReview": "Under review",
           "Resolved": "Resolved",
-          "Closed": "Closed",
-          "Rejected": "Rejected"
+          "Dismissed": "Dismissed"
         },
         "complainantType": {
           "MerchantHost": "Host",
@@ -6831,7 +6830,7 @@
       "alerts": {
         "health": {
           "title": "App health",
-          "subtitle": "Performance and error indicators per app for the selected period",
+          "subtitle": "Each app's current status, with performance and error indicators for the selected period",
           "range": "Period",
           "platform": "Platform",
           "ranges": {
@@ -6849,10 +6848,12 @@
             "Degraded": "Degraded",
             "Unhealthy": "Unhealthy",
             "Critical": "Critical",
-            "NoData": "No data",
+            "NoData": "No recent requests",
             "Unknown": "Unknown",
             "Maintenance": "Under maintenance"
-          }
+          },
+          "statusHint": { "one": "Current status, judged on the last {{count}} minute. The numbers and chart cover the selected period.", "other": "Current status, judged on the last {{count}} minutes. The numbers and chart cover the selected period." },
+          "statusHintGeneric": "Current status, judged on the last few minutes only (the evaluation window). The numbers and chart cover the selected period."
         },
         "list": {
           "title": "Ops alerts",
@@ -6947,6 +6948,7 @@
           "errors5xx": "Server errors (5xx)",
           "errors4xx": "Request errors (4xx)",
           "maintenance503": "Maintenance responses (503)",
+          "updateRequired426": "Update-required responses (426)",
           "activeInstallsToday": "Active installs today",
           "bucketMinutes": "Bucket size (minutes)",
           "errorCount": "Error count",
@@ -7530,7 +7532,14 @@
         "viewMerchantDebts": "View merchant debts",
         "loadTitle": "Couldn't load merchant debts",
         "emptyTitle": "No merchant debts",
-        "emptyDesc": "No merchant currently has an outstanding settlement debt"
+        "emptyDesc": "No merchant currently has an outstanding settlement debt",
+        "unknownMerchant": "Unknown merchant",
+        "merchantNoDebtTitle": "This merchant has no outstanding debt",
+        "merchantNoDebtDesc": "It may have been settled after the notification. You can view the other merchants' debts.",
+        "showAllDebts": "Show all debts",
+        "noMatchTitle": "No matching results",
+        "noMatchDesc": "No merchant matches the current search or filter.",
+        "clearFilters": "Clear search and filters"
       },
       "rejectionReasonPrefix": "Rejection reason",
       "rejectionReasons": {
@@ -9178,7 +9187,7 @@
       "status": { "active": "Active", "inactive": "Inactive", "expired": "Expired", "scheduled": "Scheduled" },
       "confirm": { "deleteTitle": "Delete this offer?", "deleteMessage": "This offer will be permanently deleted. This action cannot be undone.", "deleteAction": "Delete offer", "activateTitle": "Activate this offer?", "activateMessage": "The offer will become available whenever its configured rules and dates are met.", "activateAction": "Activate offer", "deactivateTitle": "Deactivate this offer?", "deactivateMessage": "The offer will stop applying to new bookings until it is activated again.", "deactivateAction": "Deactivate offer" },
       "enums": { "Automatic": "Automatic", "Coupon": "Coupon", "Percentage": "Percentage", "FixedAmount": "Fixed amount", "FinalPrice": "Final price", "AllUnits": "All units", "SpecificUnits": "Specific units", "All": "All", "Merchant": "Merchant", "Client": "Client", "ByDate": "By date", "ByUsageLimit": "By usage limit", "WhicheverFirst": "Whichever occurs first", "AutoExpiration": "Automatic (by date unless a usage limit is set)", "None": "Success message", "NotFound": "Offer not found", "NotStarted": "Offer has not started", "Expired": "Offer expired", "UsageLimitReached": "Usage limit reached", "UserUsageLimitReached": "User usage limit reached", "InvalidUnit": "Unit not eligible", "StayPeriodMismatch": "Stay period mismatch", "MinDaysBeforeArrivalNotMet": "Minimum advance booking not met", "MinStayDaysNotMet": "Minimum stay not met", "MaxStayDaysExceeded": "Maximum stay exceeded", "PaymentMethodNotAllowed": "Payment method not allowed", "ExclusionPeriodConflict": "Excluded period conflict", "MinAmountNotMet": "Minimum amount not met", "DayOfWeekMismatch": "Offer day mismatch", "HappyHourMismatch": "Happy hour mismatch", "ChannelMMismatch": "Display channel mismatch", "StayDayOfWeekMismatch": "Stay day mismatch" },
-      "table": { "offer": "Offer", "code": "Code", "discount": "Discount", "validity": "Validity", "status": "Status", "uses": "uses", "actions": "Actions" },
+      "table": { "offer": "Offer", "code": "Code", "discount": "Discount", "validity": "Validity", "status": "Status", "uses": "Uses", "actions": "Actions" },
       "empty": { "title": "No offers yet", "text": "Platform offers you create will appear here." },
       "errors": { "title": "We couldn't load the offers", "load": "Unable to load platform offers.", "detail": "Unable to load offer details.", "action": "Unable to complete this action.", "save": "Unable to save this offer." },
       "validation": { "required": "This field is required.", "positive": "Value must be greater than zero.", "rowIncomplete": "Complete every field in this row or remove it.", "fixErrors": "Please complete the required fields highlighted in red.", "maxLength": "Maximum {{max}} characters.", "notNegative": "Value cannot be negative.", "wholeNumber": "Value must be a whole number.", "invalidValue": "This value is not valid.", "serverFieldErrors": "The offer was not saved. Check the fields highlighted in red.", "maxValue": "Value must not exceed {{max}}.", "codePattern": "Use English letters, numbers, - and _ only, with no spaces.", "days": "Use comma-separated weekdays only: Sat,Sun,Mon,Tue,Wed,Thu,Fri", "time": "Offer time must be between 00:00 and 23:59.", "happyHourBoth": "Set both the offer start and end time.", "happyHourSame": "Offer start time must differ from the end time.", "endBeforeStart": "End date must be after the start date.", "endInPast": "End date cannot be in the past.", "tooFar": "Date cannot be more than {{years}} years from today.", "minGtMax": "Maximum stay must be greater than or equal to the minimum stay.", "dailyGtTotal": "Daily limit cannot exceed the total limit.", "userGtTotal": "Per-customer total cannot exceed the total usage limit.", "unitsRequired": "Select at least one unit.", "exclusionRange": "Exclusion end must be after its start.", "exclusionOutside": "Exclusion period must be inside the offer period.", "usageLimitRequired": "The chosen expiration policy depends on a usage limit: set a maximum total usage greater than zero, or choose \"By date\" or \"Automatic\" as the expiration policy." },

@@ -24,14 +24,17 @@ export function formatAppNumber(
 /**
  * A money amount with thousands separators: whole amounts without decimals ("12,500"),
  * fractional ones with exactly two ("2,750.50"). null/undefined/non-numbers → "-".
+ * `fixedDecimals` always shows two decimals ("12,340.00"), for screens where whole and
+ * fractional amounts sit side by side (Lfeen Payments' money pages).
  */
 export function formatAppAmount(
   value: number | string | null | undefined,
-  lang: string | null | undefined
+  lang: string | null | undefined,
+  fixedDecimals = false
 ): string {
   const n = typeof value === 'string' && value.trim() !== '' ? Number(value) : value;
   if (typeof n !== 'number' || !isFinite(n)) return '-';
-  const digits = Number.isInteger(n) ? 0 : 2;
+  const digits = fixedDecimals || !Number.isInteger(n) ? 2 : 0;
   return n.toLocaleString(appLocale(lang), {
     minimumFractionDigits: digits,
     maximumFractionDigits: digits,

@@ -2,3 +2,11 @@
 .message-card p {
   white-space: pre-line;
 }
+
+// Employee-complaint-only status (the shared badge already covers new / resolved; UnderReview
+// keeps its default blue). Kept here so host ticket badges are untouched.
+.ticket-status-badge[data-status='dismissed'] {
+  border-color: var(--d3-gray-200);
+  background: var(--d3-gray-100);
+  color: var(--d3-gray-700);
+}

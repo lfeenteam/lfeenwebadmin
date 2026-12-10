@@ -7,11 +7,12 @@
   flex-direction: column;
   gap: 14px;
   padding: 14px;
-  border: 1px solid #E2E8F0;
+  border: 1px solid var(--d3-slate-200);
   border-radius: 14px;
-  background: #fff;
+  background: var(--d3-ink-0);
 
-  &--bare { padding: 0; border: 0; border-radius: 0; }
+  // Bare: the page's own card is the frame, so take its background too.
+  &--bare { padding: 0; border: 0; border-radius: 0; background: transparent; }
 }
 
 .ie-head {
@@ -33,8 +34,8 @@
   gap: 10px;
   padding: 12px 14px;
   border-radius: 14px;
-  background: #F8FAFC;
-  border: 1px solid #F1F5F9;
+  background: var(--d3-slate-50);
+  border: 1px solid var(--d3-slate-100);
 }
 
 .ie-hint {
@@ -43,13 +44,13 @@
   gap: 6px;
   font-size: 12px;
   font-weight: 600;
-  color: #6B6B67;
+  color: var(--d3-ink-600);
   line-height: 1.6;
 
-  i-tabler { color: #9E9E9A; flex-shrink: 0; }
+  i-tabler { color: var(--d3-ink-450); flex-shrink: 0; }
 }
 
-.ie-head .ie-hint { font-weight: 700; color: #111110; font-size: 13px; }
+.ie-head .ie-hint { font-weight: 700; color: var(--d3-ink-900); font-size: 13px; }
 
 .ie-chips { display: flex; flex-wrap: wrap; gap: 6px; }
 
@@ -65,7 +66,7 @@
   gap: 4px;
   font-size: 12px;
   font-weight: 700;
-  color: #45556C;
+  color: var(--d3-slate-600);
   transition: background 0.2s ease, border-color 0.2s ease, color 0.2s ease;
 
   &:disabled { opacity: 0.4; cursor: not-allowed; }
@@ -74,19 +75,19 @@
 .ie-chip {
   @extend %ie-pill;
   height: 30px;
-  border: 1px dashed #CBD5E1;
-  background: #fff;
-  &:hover:not(:disabled) { background: #F1F5F9; border-color: #94a3b8; border-style: solid; color: #111110; }
+  border: 1px dashed var(--d3-slate-300);
+  background: var(--d3-ink-0);
+  &:hover:not(:disabled) { background: var(--d3-slate-100); border-color: var(--d3-slate-400); border-style: solid; color: var(--d3-ink-900); }
 }
 
 .ie-preset {
   @extend %ie-pill;
   height: 30px;
   padding: 0 12px;
-  border: 1px solid #E2E8F0;
-  background: #fff;
-  &:hover:not(:disabled) { background: #F8FAFC; color: #111110; }
-  &.active { background: #111110; border-color: #111110; color: #fff; }
+  border: 1px solid var(--d3-slate-200);
+  background: var(--d3-ink-0);
+  &:hover:not(:disabled) { background: var(--d3-slate-50); color: var(--d3-ink-900); }
+  &.active { background: var(--d3-ink-900); border-color: var(--d3-ink-900); color: var(--d3-ink-0); }
 }
 
 .ie-issue {
@@ -104,14 +105,14 @@
   gap: 4px;
   padding: 1px 8px;
   border-radius: 999px;
-  border: 1px solid #fecaca;
-  background: #fef2f2;
-  color: #b91c1c;
+  border: 1px solid var(--d3-red-200);
+  background: var(--d3-red-50);
+  color: var(--d3-red-700);
   font-size: 11px;
   font-weight: 700;
 
-  &:hover:not(:disabled) { background: #fee2e2; }
+  &:hover:not(:disabled) { background: var(--d3-red-100); }
   &:disabled { opacity: 0.5; cursor: not-allowed; }
 }
 
-.da-helper .over { color: #dc2626; }
+.da-helper .over { color: var(--d3-red-600); }

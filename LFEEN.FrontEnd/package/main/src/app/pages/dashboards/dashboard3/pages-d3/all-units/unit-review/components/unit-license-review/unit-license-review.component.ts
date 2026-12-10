@@ -16,7 +16,8 @@ import { PageBreadcrumbTrailService } from '../../../../../services/page-breadcr
 import { ReviewEmptyStateComponent } from 'src/app/components/dashboard3/review-empty-state/review-empty-state.component';
 import { formatAppDate } from 'src/app/utils/locale-format.util';
 import { UnitLoadStateComponent } from 'src/app/components/dashboard3/unit-load-state/unit-load-state.component';
-import { classifyLoadError, LoadFailure } from '../../../../../utils/api-error.util';
+import { classifyLoadError, extractApiErrorMessage, LoadFailure } from '../../../../../utils/api-error.util';
+import { ToastrService } from 'ngx-toastr';
 import { UnitReviewStepperComponent } from '../unit-review-stepper/unit-review-stepper.component';
 
 interface LicenseDetailItem {
@@ -48,6 +49,8 @@ export class UnitLicenseReviewComponent implements OnInit, OnDestroy {
   private perms = inject(PermissionService);
   // The page body (and its approve/reject buttons) renders only once this is 'loaded'.
   loadState: 'loaded' | LoadFailure = 'loaded';
+
+  private readonly toastr = inject(ToastrService);
 
   constructor(
     private route: ActivatedRoute,
@@ -206,6 +209,9 @@ export class UnitLicenseReviewComponent implements OnInit, OnDestroy {
               this.unitsService.setReviewDecision(this.buildingId, this.unitId, 'license', decision);
             }
             this.onBack();
+          },
+          error: (err) => {
+            this.toastr.error(extractApiErrorMessage(err, this.translate.instant('d3.toast.errorOp')));
           }
         });
     });

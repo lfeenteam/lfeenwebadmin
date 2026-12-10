@@ -156,12 +156,25 @@
                     <div class="tw-min-w-0">
                       <span class="tw-block tw-text-sm tw-font-extrabold" dir="auto">{{ role.name }}</span>
                       @if (role.isManagerRole) {
-                        <span class="tw-mt-1 tw-inline-flex tw-items-center tw-gap-1 tw-rounded-full tw-bg-amber-50 tw-px-2 tw-py-px tw-text-[11px] tw-font-bold tw-text-amber-700"
+                        <span class="tw-mt-1 tw-inline-flex tw-items-center tw-gap-1 tw-whitespace-nowrap tw-rounded-full tw-bg-amber-50 tw-px-2 tw-py-px tw-text-[11px] tw-font-bold tw-text-amber-700"
                           [matTooltip]="'d3.permissions.table.managerRoleTooltip' | translate">
                           <i-tabler name="crown" class="icon-14"></i-tabler>
                           {{ 'd3.rolesPage.managerBadge' | translate }}
                         </span>
                       }
+                      <!-- Phones only: the department sits under the name so the actions column stays on screen (BUG-3684). -->
+                      <div class="rp-dept-inline">
+                        @if (role.departmentName) {
+                          <span class="tw-inline-flex tw-max-w-full tw-items-center tw-gap-1.5 tw-rounded-full tw-border tw-border-solid tw-border-line-strong tw-bg-white tw-px-2.5 tw-py-1 tw-text-xs tw-font-bold tw-text-body">
+                            <span class="tw-h-2 tw-w-2 tw-shrink-0 tw-rounded-full" [style.background]="deptTone(role.departmentId).dot"></span>
+                            <span class="tw-truncate">{{ role.departmentName }}</span>
+                          </span>
+                        } @else {
+                          <span class="tw-inline-block tw-max-w-full tw-truncate tw-rounded-full tw-border tw-border-dashed tw-border-line-strong tw-px-2.5 tw-py-1 tw-text-xs tw-font-semibold tw-text-faint">
+                            {{ 'd3.rolesPage.noDepartment' | translate }}
+                          </span>
+                        }
+                      </div>
                     </div>
                   </div>
                 </td>

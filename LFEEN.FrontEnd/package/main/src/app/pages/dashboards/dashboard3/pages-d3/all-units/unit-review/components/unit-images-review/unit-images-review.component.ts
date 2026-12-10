@@ -17,7 +17,7 @@ import { ReviewEmptyStateComponent } from 'src/app/components/dashboard3/review-
 import { UnitLoadStateComponent } from 'src/app/components/dashboard3/unit-load-state/unit-load-state.component';
 import { UnitReviewStepperComponent } from '../unit-review-stepper/unit-review-stepper.component';
 import { CountUpDirective } from '../../../../../directives/count-up.directive';
-import { classifyLoadError, LoadFailure } from '../../../../../utils/api-error.util';
+import { classifyLoadError, extractApiErrorMessage, LoadFailure } from '../../../../../utils/api-error.util';
 
 type UnitPhotoDecision = 'pending' | 'approved' | 'rejected';
 
@@ -303,7 +303,10 @@ export class UnitImagesReviewComponent implements OnInit, OnDestroy {
           }
           this.onBack();
         },
-        error: () => { this.isSubmitting = false; }
+        error: (err) => {
+          this.isSubmitting = false;
+          this.toastr.error(extractApiErrorMessage(err, this.translate.instant('d3.toast.errorOp')));
+        }
       });
     });
   }

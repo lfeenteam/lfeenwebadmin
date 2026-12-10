@@ -46,7 +46,15 @@
   @if (accountFilter) {
     <div class="md-filter">
       <i-tabler name="filter" class="icon-14"></i-tabler>
-      <span>{{ 'd3.settlements.debts.filteredBy' | translate }}: <strong>{{ filteredMerchantName }}</strong></span>
+      <span>
+        {{ 'd3.settlements.debts.filteredBy' | translate }}:
+        @if (filteredMerchantName; as name) {
+          <strong>{{ name }}</strong>
+        } @else {
+          <strong>{{ 'd3.settlements.debts.unknownMerchant' | translate }}</strong>
+          <small class="md-filter-id" dir="ltr">{{ accountFilter }}</small>
+        }
+      </span>
       <button type="button" [attr.aria-label]="'d3.settlements.debts.showAll' | translate" (click)="clearAccountFilter()">
         {{ 'd3.settlements.debts.showAll' | translate }}
         <i-tabler name="x" class="icon-14"></i-tabler>
@@ -190,6 +198,16 @@
                         {{ 'd3.settlements.errors.retry' | translate }}
                       </button>
                     </app-dashboard-empty>
+                  } @else if (accountNotListed) {
+                    <!-- The merchant from ?accountId= has no debt now, but others do (BUG-3708) -->
+                    <app-dashboard-empty variant="search" icon="mood-check"
+                      titleKey="d3.settlements.debts.merchantNoDebtTitle" descKey="d3.settlements.debts.merchantNoDebtDesc"
+                      actionKey="d3.settlements.debts.showAllDebts" actionIcon="list" (action)="clearAccountFilter()"></app-dashboard-empty>
+                  } @else if (hasDebts) {
+                    <!-- Debts exist, but the search / "Claims only" hide them all -->
+                    <app-dashboard-empty variant="search"
+                      titleKey="d3.settlements.debts.noMatchTitle" descKey="d3.settlements.debts.noMatchDesc"
+                      actionKey="d3.settlements.debts.clearFilters" actionIcon="filter-off" (action)="clearFilters()"></app-dashboard-empty>
                   } @else {
                     <app-dashboard-empty icon="mood-check" titleKey="d3.settlements.debts.emptyTitle" descKey="d3.settlements.debts.emptyDesc"></app-dashboard-empty>
                   }

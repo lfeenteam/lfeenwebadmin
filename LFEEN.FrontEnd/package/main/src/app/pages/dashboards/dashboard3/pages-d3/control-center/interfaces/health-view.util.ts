@@ -31,6 +31,11 @@ export interface HealthEntry {
   points: HealthPoint[];
   /** Which numeric field of the points is plotted. */
   seriesKey: string | null;
+  /**
+   * Minutes the `status` is judged on (the core's evaluation window, e.g. 5) — not the selected
+   * range the numbers cover. Null when the API doesn't send it.
+   */
+  windowMinutes: number | null;
 }
 
 export interface HealthView {
@@ -46,9 +51,16 @@ const STATUS_KEYS = ['status', 'healthStatus', 'state', 'level'];
 /** Shown first and in this order; any other number follows. */
 const HEALTH_METRIC_ORDER = ['requests', 'errorRatePercent', 'errors5xx', 'errors4xx', 'p95LatencyMs', 'activeInstallsToday'];
 /** Numbers that describe the response, not the app's health. */
-const NOT_A_METRIC = /^(bucketMinutes|days|take|id)$/i;
+const NOT_A_METRIC = /^(bucketMinutes|windowMinutes|evaluationWindowMinutes|days|take|id)$/i;
 const MAX_METRICS = 6;
 const MAINTENANCE_METRIC = 'maintenance503';
+const UPDATE_REQUIRED_METRIC = 'updateRequired426';
+const WINDOW_KEYS = ['windowMinutes', 'evaluationWindowMinutes'];
+
+function readWindow(obj: JsonObject): number | null {
+  const key = WINDOW_KEYS.find(k => isNumber(obj[k]) && (obj[k] as number) > 0);
+  return key ? obj[key] as number : null;
+}
 
 const isNumber = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
 const isObject = (v: unknown): v is JsonObject => !!v && typeof v === 'object' && !Array.isArray(v);
@@ -84,12 +96,14 @@ function readSeries(arrays: unknown[][]): { points: HealthPoint[]; key: string |
   return { points: [], key: null };
 }
 
-function readEntry(item: JsonObject): HealthEntry {
+function readEntry(item: JsonObject, fallbackWindow: number | null): HealthEntry {
   const numbers = Object.entries(item).filter(([k, v]) => isNumber(v) && !NOT_A_METRIC.test(k)) as [string, number][];
   const rank = (k: string) => {
-    // 503s from maintenance mode matter only while they happen: then they sit right after the 5xx
-    // count so the 6-metric cap can't drop them. At 0 they keep their usual place at the end.
+    // 503s from maintenance mode and 426s from a forced update matter only while they happen:
+    // then they sit right after the 5xx count so the 6-metric cap can't drop them. At 0 they keep
+    // their usual place at the end.
     if (k === MAINTENANCE_METRIC && (item[k] as number) > 0) return HEALTH_METRIC_ORDER.indexOf('errors5xx') + 0.5;
+    if (k === UPDATE_REQUIRED_METRIC && (item[k] as number) > 0) return HEALTH_METRIC_ORDER.indexOf('errors5xx') + 0.6;
     const i = HEALTH_METRIC_ORDER.indexOf(k);
     return i === -1 ? HEALTH_METRIC_ORDER.length : i;
   };
@@ -107,26 +121,34 @@ function readEntry(item: JsonObject): HealthEntry {
     metrics,
     points: series.points,
     seriesKey: series.key,
+    windowMinutes: readWindow(item) ?? fallbackWindow,
   };
 }
 
 export function readHealth(body: unknown): HealthView {
   const obj = isObject(body) ? body : {};
   const bucketMinutes = isNumber(obj['bucketMinutes']) ? obj['bucketMinutes'] as number : null;
+  const windowMinutes = readWindow(obj);
   const items = Array.isArray(obj['items']) ? (obj['items'] as unknown[]).filter(isObject) : null;
   // Without `items` the whole response is read as a single entry.
-  const entries = items ? items.map(readEntry) : [readEntry(obj)];
+  const entries = items ? items.map(i => readEntry(i, windowMinutes)) : [readEntry(obj, windowMinutes)];
   return { bucketMinutes, entries: entries.filter(e => e.metrics.length || e.points.length || e.status) };
 }
 
-/** Label for a server field: translated when known, otherwise "errorRateThreshold" → "Error rate threshold". */
+/**
+ * Label for a server field: translated when known, otherwise "errorRateThreshold" → "Error rate threshold"
+ * and a trailing status code is set apart: "someCode418" → "Some code (418)".
+ */
 export function fieldLabel(path: string, translate: TranslateService): string {
   const leaf = path.split('.').pop() ?? path;
   const key = `d3.controlCenter.alerts.fields.${leaf}`;
   const translated = translate.instant(key);
   if (translated && translated !== key) return translated;
-  const words = leaf.replace(/([a-z0-9])([A-Z])/g, '$1 $2').replace(/[_-]+/g, ' ').trim().toLowerCase();
-  return words.charAt(0).toUpperCase() + words.slice(1);
+  const code = /^(.*[a-zA-Z])(\d{3})$/.exec(leaf);
+  const name = code ? code[1] : leaf;
+  const words = name.replace(/([a-z0-9])([A-Z])/g, '$1 $2').replace(/[_-]+/g, ' ').trim().toLowerCase();
+  const label = words.charAt(0).toUpperCase() + words.slice(1);
+  return code ? `${label} (${code[2]})` : label;
 }
 
 /** Path prefix shown above nested settings ("client.android.errorRate" → "client · android"). */

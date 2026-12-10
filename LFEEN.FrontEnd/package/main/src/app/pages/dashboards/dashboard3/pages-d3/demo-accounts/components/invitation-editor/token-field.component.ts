@@ -22,7 +22,7 @@ const FORMAT_KEYS = new Set(['b', 'i', 'u']);
   template: `
     <div #box class="tf" [class.tf--multi]="multiline" [class.tf--empty]="!value" [class.invalid]="invalid"
          [class.disabled]="disabled" [attr.contenteditable]="disabled ? 'false' : 'true'"
-         role="textbox" [attr.aria-multiline]="multiline" [attr.aria-label]="ariaLabel" [attr.id]="fieldId"
+         role="textbox" [attr.aria-multiline]="multiline" [attr.aria-label]="ariaLabel" [attr.aria-labelledby]="labelledBy || null" [attr.id]="fieldId"
          [attr.data-placeholder]="placeholder" dir="auto" spellcheck="false"
          (input)="onInput()" (keydown)="onKeydown($event)" (paste)="onPaste($event)" (drop)="$event.preventDefault()"
          (focus)="focused.emit()" (compositionstart)="composing = true" (compositionend)="composing = false; onInput()"></div>
@@ -37,6 +37,8 @@ export class TokenFieldComponent implements OnChanges, AfterViewInit {
   @Input() invalid = false;
   @Input() fieldId?: string;
   @Input() ariaLabel?: string;
+  /** Id of the visible label: a label's `for` can't name a contenteditable div, so this gives it its name. */
+  @Input() labelledBy?: string;
   /** The editor's variables: tokens that name one of them become chips. */
   @Input() variables: InvitationVariable[] = [];
   /** Chip labels in English (else Arabic). */

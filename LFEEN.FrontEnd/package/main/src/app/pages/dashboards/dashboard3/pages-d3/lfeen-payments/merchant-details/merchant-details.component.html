@@ -358,7 +358,7 @@
         <header class="dt-card-h">
           <h2><span class="dt-ic"><i-tabler name="chart-bar" class="icon-16"></i-tabler></span>{{ 'd3.lfeenPayments.limits.title' | translate }}</h2>
           @if (can.manageMerchants && !limitsEditing) {
-            <button type="button" class="dt-icon-btn" (click)="editLimits()" [matTooltip]="'d3.lfeenPayments.detail.editLimits' | translate"
+            <button #editLimitsBtn type="button" class="dt-icon-btn" (click)="editLimits()" [matTooltip]="'d3.lfeenPayments.detail.editLimits' | translate"
               [attr.aria-label]="'d3.lfeenPayments.detail.editLimits' | translate">
               <i-tabler name="pencil" class="icon-16"></i-tabler>
             </button>
@@ -376,36 +376,41 @@
                 <b>{{ riyals(merchant.maxAmountLink) }} <app-lp-riyal></app-lp-riyal></b>
               </div>
             </div>
-            @if (limitsSaved) { <p class="lp-success" role="status"><i-tabler name="check" class="icon-14"></i-tabler>{{ 'd3.lfeenPayments.saved' | translate }}</p> }
           } @else {
             <label class="lp-field">
               <span>{{ 'd3.lfeenPayments.limits.maxAmount' | translate }}</span>
               <div class="dt-money">
                 <input class="lp-input" inputmode="decimal" dir="ltr" [(ngModel)]="maxAmountText"
-                  [class.is-invalid]="maxAmountInvalid" [attr.aria-invalid]="maxAmountInvalid" [disabled]="limitsSaving" />
+                  [class.is-invalid]="maxAmountInvalid || maxAmountMissing" [attr.aria-invalid]="maxAmountInvalid || maxAmountMissing"
+                  [attr.aria-required]="merchant.maxAmount != null" [disabled]="limitsSaving" />
                 <app-lp-riyal [size]="1.1"></app-lp-riyal>
               </div>
               @if (maxAmountInvalid) { <span class="lp-error">{{ 'd3.lfeenPayments.limits.invalid' | translate }}</span> }
+              @if (maxAmountMissing) { <span class="lp-error">{{ 'd3.lfeenPayments.limits.required' | translate }}</span> }
             </label>
             <label class="lp-field">
               <span>{{ 'd3.lfeenPayments.limits.maxAmountLink' | translate }}</span>
               <div class="dt-money">
                 <input class="lp-input" inputmode="decimal" dir="ltr" [(ngModel)]="maxAmountLinkText"
-                  [class.is-invalid]="maxAmountLinkInvalid" [attr.aria-invalid]="maxAmountLinkInvalid" [disabled]="limitsSaving" />
+                  [class.is-invalid]="maxAmountLinkInvalid || maxAmountLinkMissing" [attr.aria-invalid]="maxAmountLinkInvalid || maxAmountLinkMissing"
+                  [attr.aria-required]="merchant.maxAmountLink != null" [disabled]="limitsSaving" />
                 <app-lp-riyal [size]="1.1"></app-lp-riyal>
               </div>
               @if (maxAmountLinkInvalid) { <span class="lp-error">{{ 'd3.lfeenPayments.limits.invalid' | translate }}</span> }
+              @if (maxAmountLinkMissing) { <span class="lp-error">{{ 'd3.lfeenPayments.limits.required' | translate }}</span> }
             </label>
             @if (limitsError) { <p class="lp-error" role="alert"><i-tabler name="alert-circle" class="icon-14"></i-tabler>{{ limitsError }}</p> }
             <div class="dt-save">
               <button type="button" class="lp-btn is-ghost is-sm" [disabled]="limitsSaving" (click)="cancelLimits()">{{ 'd3.lfeenPayments.cancel' | translate }}</button>
               <button type="button" class="lp-btn dt-primary is-sm" [class.is-busy]="limitsSaving"
-                [disabled]="limitsSaving || maxAmountInvalid || maxAmountLinkInvalid" (click)="saveLimits()">
+                [disabled]="limitsSaving || limitsBlocked" (click)="saveLimits()">
                 @if (limitsSaving) { <i-tabler name="loader-2" class="icon-16"></i-tabler> }
                 {{ 'd3.lfeenPayments.save' | translate }}
               </button>
             </div>
           }
+          <!-- Always in the DOM, so screen readers announce "Saved" when it fills in. -->
+          <div class="dt-live" role="status">@if (limitsSaved && !limitsEditing) {<p class="lp-success"><i-tabler name="check" class="icon-14"></i-tabler>{{ 'd3.lfeenPayments.saved' | translate }}</p>}</div>
         </div>
       </section>
 

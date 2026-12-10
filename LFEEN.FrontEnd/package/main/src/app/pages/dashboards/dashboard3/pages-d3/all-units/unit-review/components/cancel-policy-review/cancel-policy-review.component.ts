@@ -19,7 +19,8 @@ import {
 import { PageBreadcrumbTrailService } from '../../../../../services/page-breadcrumb-trail.service';
 import { ReviewEmptyStateComponent } from 'src/app/components/dashboard3/review-empty-state/review-empty-state.component';
 import { UnitLoadStateComponent } from 'src/app/components/dashboard3/unit-load-state/unit-load-state.component';
-import { classifyLoadError } from '../../../../../utils/api-error.util';
+import { classifyLoadError, extractApiErrorMessage } from '../../../../../utils/api-error.util';
+import { ToastrService } from 'ngx-toastr';
 import { AppAmountPipe } from 'src/app/pipes/app-amount.pipe';
 import { UnitReviewStepperComponent } from '../unit-review-stepper/unit-review-stepper.component';
 
@@ -74,6 +75,8 @@ export class CancelPolicyReviewComponent implements OnInit, OnDestroy {
   /** Display-ready models, rebuilt on load and on language change. */
   viewSet: SetView | null = null;
   viewBaseline: SetView | null = null;
+
+  private readonly toastr = inject(ToastrService);
 
   constructor(
     private route: ActivatedRoute,
@@ -314,6 +317,9 @@ export class CancelPolicyReviewComponent implements OnInit, OnDestroy {
               this.unitsService.setReviewDecision(this.buildingId, this.unitId, 'cancelPolicy', decision);
             }
             this.onBack();
+          },
+          error: (err) => {
+            this.toastr.error(extractApiErrorMessage(err, this.translate.instant('d3.toast.errorOp')));
           }
         });
     });

@@ -299,11 +299,17 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
   }
 }
 
-// Phones: no sideways scroll — drop the description column, icon-only permissions button.
+// Department chip repeated under the role name; only shown on phones.
+.rp-dept-inline { display: none; }
+
+// Phones: no sideways scroll — drop the description column, move the department
+// under the name (BUG-3684), icon-only permissions button.
 @media (max-width: 767px) {
   .rp-table {
     min-width: 0;
 
+    th:nth-child(2),
+    td:nth-child(2),
     th:nth-child(3),
     td:nth-child(3) { display: none; }
 
@@ -312,6 +318,16 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
 
     th:last-child,
     td:last-child { padding-inline-end: 16px; }
+  }
+
+  // width: 0 + min-width: 100% keeps a long department name from widening the
+  // table (it adds nothing to the column's min width) while still filling the
+  // cell, so the chip truncates instead of pushing the actions off screen.
+  .rp-dept-inline {
+    display: block;
+    width: 0;
+    min-width: 100%;
+    margin-top: 6px;
   }
 
   .rp-ghost { width: 36px; padding: 0; justify-content: center; }

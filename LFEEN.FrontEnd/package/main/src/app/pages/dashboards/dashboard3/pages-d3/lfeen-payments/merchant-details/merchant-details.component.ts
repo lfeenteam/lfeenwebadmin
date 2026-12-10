@@ -1,4 +1,4 @@
-import { Component, DestroyRef, ElementRef, HostListener, OnDestroy, OnInit, inject } from '@angular/core';
+import { Component, DestroyRef, ElementRef, HostListener, OnDestroy, OnInit, ViewChild, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -88,6 +88,8 @@ export class LpMerchantDetailsComponent implements OnInit, OnDestroy {
   limitsSaving = false;
   limitsError: string | null = null;
   limitsSaved = false;
+  /** The "Edit limits" button — focus goes back to it when the form closes. */
+  @ViewChild('editLimitsBtn') private editLimitsBtn?: ElementRef<HTMLButtonElement>;
 
   // Documents
   viewing: MerchantDocument | null = null;
@@ -456,7 +458,13 @@ export class LpMerchantDetailsComponent implements OnInit, OnDestroy {
   cancelLimits(): void {
     if (this.limitsSaving) return;
     this.resetLimits();
+    this.closeLimits();
+  }
+
+  /** Leaves the form and puts focus back on "Edit limits" (the form's fields leave the DOM). */
+  private closeLimits(): void {
     this.limitsEditing = false;
+    setTimeout(() => this.editLimitsBtn?.nativeElement.focus());
   }
 
   get maxAmountInvalid(): boolean {
@@ -465,6 +473,22 @@ export class LpMerchantDetailsComponent implements OnInit, OnDestroy {
 
   get maxAmountLinkInvalid(): boolean {
     return this.maxAmountLinkText.trim() !== '' && riyalsToHalalas(this.maxAmountLinkText) == null;
+  }
+
+  /**
+   * A limit the merchant already has can't be removed (the API only sets amounts), so
+   * emptying its field is an error instead of being taken as "no change".
+   */
+  get maxAmountMissing(): boolean {
+    return this.maxAmountText.trim() === '' && this.merchant?.maxAmount != null;
+  }
+
+  get maxAmountLinkMissing(): boolean {
+    return this.maxAmountLinkText.trim() === '' && this.merchant?.maxAmountLink != null;
+  }
+
+  get limitsBlocked(): boolean {
+    return this.maxAmountInvalid || this.maxAmountLinkInvalid || this.maxAmountMissing || this.maxAmountLinkMissing;
   }
 
   get limitsChanges(): LimitsRequest {
@@ -481,9 +505,9 @@ export class LpMerchantDetailsComponent implements OnInit, OnDestroy {
   }
 
   saveLimits(): void {
-    if (!this.merchant || this.limitsSaving || this.maxAmountInvalid || this.maxAmountLinkInvalid) return;
+    if (!this.merchant || this.limitsSaving || this.limitsBlocked) return;
     if (!this.limitsDirty) {
-      this.limitsEditing = false;
+      this.closeLimits();
       return;
     }
     this.limitsSaving = true;
@@ -492,7 +516,7 @@ export class LpMerchantDetailsComponent implements OnInit, OnDestroy {
       next: reply => {
         this.limitsSaving = false;
         this.limitsSaved = true;
-        this.limitsEditing = false;
+        this.closeLimits();
         this.afterWrite(reply);
       },
       error: err => {
