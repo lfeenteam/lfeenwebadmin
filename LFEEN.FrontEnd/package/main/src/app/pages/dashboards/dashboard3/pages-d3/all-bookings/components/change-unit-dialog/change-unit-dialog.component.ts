@@ -17,13 +17,27 @@ export interface ChangeUnitDialogData {
   propertyId: number | null;
 }
 
-// change-unit errorCode → message; anything else falls back to the generic error
-const CHANGE_UNIT_ERROR_KEYS: Record<string, string> = {
-  LISTING_BANNED:     'd3.listingBan.errors.targetUnitBanned',
-  SAME_UNIT:          'd3.bookings.changeUnitDialog.errors.sameUnit',
-  UNIT_NOT_FOUND:     'd3.bookings.changeUnitDialog.errors.unitNotFound',
-  DIFFERENT_PROPERTY: 'd3.bookings.changeUnitDialog.errors.differentProperty',
-  UNIT_NOT_AVAILABLE: 'd3.bookings.changeUnitDialog.errors.unitNotAvailable',
+const ERR = 'd3.bookings.changeUnitDialog.errors.';
+
+/**
+ * errorCodes POST bookings/{id}/change-unit returns (BUG-3894).
+ * `unit`: the chosen unit can't take this booking, so the message is shown inline
+ * and the admin picks another one. `booking`: the booking itself can't be moved any
+ * more, so no other unit would help; a toast is shown and the list is refreshed.
+ * Any other code falls back to the generic error toast.
+ */
+export const CHANGE_UNIT_ERRORS: Record<string, { key: string; scope: 'unit' | 'booking' }> = {
+  CONFLICT:                           { key: ERR + 'conflict',           scope: 'unit' },
+  UNIT_NOT_AVAILABLE:                 { key: ERR + 'unitNotAvailable',   scope: 'unit' },
+  BOOKING_ADULT_CAPACITY_EXCEEDED:    { key: ERR + 'adultCapacity',      scope: 'unit' },
+  BOOKING_CHILDREN_CAPACITY_EXCEEDED: { key: ERR + 'childrenCapacity',   scope: 'unit' },
+  UNIT_LOCKED:                        { key: ERR + 'unitLocked',         scope: 'unit' },
+  SAME_UNIT:                          { key: ERR + 'sameUnit',           scope: 'unit' },
+  LISTING_BANNED:                     { key: 'd3.listingBan.errors.targetUnitBanned', scope: 'unit' },
+  FORBIDDEN:                          { key: ERR + 'forbidden',          scope: 'unit' },
+  NOT_FOUND:                          { key: ERR + 'notFound',           scope: 'unit' },
+  BOOKING_ALREADY_CHECKED_IN:         { key: ERR + 'alreadyCheckedIn',   scope: 'booking' },
+  BOOKING_NOT_CHANGEABLE:             { key: ERR + 'notChangeable',      scope: 'booking' },
 };
 
 @Component({
@@ -112,13 +126,21 @@ export class ChangeUnitDialogComponent implements OnInit {
         error: (err) => {
           this.submitting = false;
           const code = err?.error?.errorCode;
-          if (code === 'UNIT_NOT_AVAILABLE') {
-            // Shown inline next to the picker — the admin needs to choose a different unit.
-            this.errorKey = CHANGE_UNIT_ERROR_KEYS[code];
+          const known = typeof code === 'string' && Object.prototype.hasOwnProperty.call(CHANGE_UNIT_ERRORS, code)
+            ? CHANGE_UNIT_ERRORS[code]
+            : null;
+          if (!known) {
+            this.toastr.error(this.translate.instant('d3.toast.errorOp'));
             return;
           }
-          const key = CHANGE_UNIT_ERROR_KEYS[code] ?? 'd3.toast.errorOp';
-          this.toastr.error(this.translate.instant(key));
+          if (known.scope === 'unit') {
+            // Shown inline next to the picker — the admin needs to choose a different unit.
+            this.errorKey = known.key;
+            return;
+          }
+          // The booking can no longer be moved: say why and refresh the list so its real state shows.
+          this.toastr.error(this.translate.instant(known.key));
+          this.dialogRef.close(true);
         },
       });
   }

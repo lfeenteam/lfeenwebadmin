@@ -468,6 +468,7 @@
                         <label>
                           {{ "d3.platformOffers.fields.days" | translate }}
                           <span class="po-daypick" role="group" [attr.aria-label]="'d3.platformOffers.fields.days' | translate">
+                            <button type="button" class="po-daypick-all" [attr.aria-pressed]="isAllDays('offerDaysOfWeek')" (click)="setAllDays('offerDaysOfWeek')">{{ "d3.platformOffers.weekDays.All" | translate }}</button>
                             @for (d of offerDays; track d) {
                               <button type="button" [attr.aria-pressed]="hasDay('offerDaysOfWeek', d)" (click)="toggleDay('offerDaysOfWeek', d)">{{ "d3.platformOffers.weekDays." + d | translate }}</button>
                             }
@@ -663,6 +664,7 @@
                         <label>
                           {{ "d3.platformOffers.fields.stayDays" | translate }}
                           <span class="po-daypick" role="group" [attr.aria-label]="'d3.platformOffers.fields.stayDays' | translate">
+                            <button type="button" class="po-daypick-all" [attr.aria-pressed]="isAllDays('stayDaysOfWeek')" (click)="setAllDays('stayDaysOfWeek')">{{ "d3.platformOffers.weekDays.All" | translate }}</button>
                             @for (d of offerDays; track d) {
                               <button type="button" [attr.aria-pressed]="hasDay('stayDaysOfWeek', d)" (click)="toggleDay('stayDaysOfWeek', d)">{{ "d3.platformOffers.weekDays." + d | translate }}</button>
                             }

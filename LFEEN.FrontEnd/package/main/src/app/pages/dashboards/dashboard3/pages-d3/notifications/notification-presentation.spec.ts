@@ -112,6 +112,30 @@ describe('notification presentation — support inquiries (BUG-3271)', () => {
   });
 });
 
+describe('notification presentation — booking references (BUG-3987)', () => {
+  it('opens an extension with an amount due (PaymentIssueReported) on that booking\'s details', () => {
+    const item = notification({
+      type: 'PaymentIssueReported',
+      referenceType: 'Booking',
+      referenceId: '8009b217-f997-4b74-93d7-04330b5ac4b3',
+    });
+    expect(routeFor(item)).toEqual({
+      commands: ['bookings'],
+      queryParams: { booking: '8009b217-f997-4b74-93d7-04330b5ac4b3' },
+    });
+  });
+
+  it('opens any other booking-linked notification on that booking too', () => {
+    const item = notification({ type: 'BookingIssueReported', referenceType: 'Booking', referenceId: 'b1' });
+    expect(routeFor(item)).toEqual({ commands: ['bookings'], queryParams: { booking: 'b1' } });
+  });
+
+  it('has no destination for a Booking reference without a referenceId', () => {
+    const item = notification({ type: 'PaymentIssueReported', referenceType: 'Booking' });
+    expect(routeFor(item)).toBeNull();
+  });
+});
+
 describe('relativeTime — Riyadh calendar days (BUG-2656)', () => {
   const at = (iso: string) => new Date(iso).getTime();
 

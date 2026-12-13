@@ -3838,7 +3838,8 @@
         "retry": "Retry",
         "errors": {
           "range": "Enter a percentage between 0 and 100",
-          "validation": "Values must be between 0 and 100",
+          "decimals": "The percentage can have at most 2 decimal places",
+          "validation": "Values must be between 0 and 100, with at most 2 decimal places",
           "forbidden": "You don't have permission to manage these settings",
           "network": "Couldn't reach the server, please try again"
         }
@@ -4744,7 +4745,8 @@
         "saveSuccess": "Role permissions updated",
         "removeAllTitle": "Remove all permissions?",
         "removeAllMessage": "All permissions will be removed from this role, and employees assigned to it will lose all their access. Do you want to continue?",
-        "removeAllConfirm": "Remove all permissions"
+        "removeAllConfirm": "Remove all permissions",
+        "conflict": "Another user changed this role's permissions after you opened the page, so your changes were not saved. The current permissions were reloaded with your edits kept — review them and save again."
       },
       "table": {
         "department": "Department / Job Title",
@@ -5074,6 +5076,7 @@
         "rejectedPhotoRequired": "Reject at least one photo before rejecting the images section.",
         "rejectionReasonRequired": "A rejection reason is required for every rejected photo.",
         "insufficientApprovedPhotos": "At least {{required}} photos must be approved. Currently approved: {{approved}}.",
+        "mainPhotoMissing": "Cannot approve: the property would be left without an approved main photo. Reject the main photo's deletion request or ask the host to set another main photo.",
         "approveSuccess": "The photos section was approved successfully. Property status: {{status}}.",
         "rejectSuccess": "The photos section was rejected successfully. Property status: {{status}}.",
         "overallStatus": {
@@ -6415,9 +6418,15 @@
         "confirmBtn": "Confirm Change",
         "errors": {
           "sameUnit": "The selected unit is the same as the current unit",
-          "unitNotFound": "Unit not found",
-          "differentProperty": "The unit must be in the same property",
-          "unitNotAvailable": "This unit isn't available for the booking dates: it's blocked (maintenance or cleaning) or not ready. Pick another unit."
+          "unitNotAvailable": "This unit isn't available for the booking dates: it's blocked (maintenance or cleaning) or not ready. Pick another unit.",
+          "conflict": "This unit isn't available for the booking dates because another booking is on it. Pick another unit.",
+          "adultCapacity": "This unit can't take the booking's number of adults. Pick another unit.",
+          "childrenCapacity": "This unit can't take the booking's number of children. Pick another unit.",
+          "unitLocked": "This unit is locked and isn't taking bookings right now. Pick another unit.",
+          "forbidden": "This unit belongs to another host, so the booking can't be moved to it. Pick another unit.",
+          "notFound": "The unit or the booking couldn't be found. Refresh the page and try again.",
+          "alreadyCheckedIn": "The unit can't be changed because the guest has already checked in.",
+          "notChangeable": "The booking's current status doesn't allow changing the unit."
         },
         "result": {
           "toast": "Unit changed",
@@ -7569,6 +7578,14 @@
             "paymentLine": "Deducted inside the payment line"
           }
         },
+        "platformDiscounts": {
+          "title": "Platform-funded discounts",
+          "hint": "Amounts the platform covers for the merchant — included in the gross and net above, not in the bookings table, and no platform fee is charged on them.",
+          "offer": "Platform offer",
+          "offerAmount": "Offer amount",
+          "groupCoupon": "Group coupon",
+          "reconcile": "Bookings total {{entriesGross}} + platform discounts {{discounts}} = gross {{gross}}"
+        },
         "title": "Settlement Request Details",
         "subtitle": "Review the bank account details and available balance",
         "hostSection": "Host Details",
@@ -7663,6 +7680,11 @@
         "callCharge": "Call Charges",
         "callRefund": "Call Refunds",
         "subscriptionPayment": "Subscription Payments",
+        "subscriptionPaymentRefund": "Subscription Refunds",
+        "subscriptionUsageCharge": "Service Usage Charges",
+        "subscriptionUsageReservation": "Usage Balance Holds",
+        "subscriptionUsageReservationRefund": "Usage Hold Releases",
+        "messageBalanceAutoTopUp": "Message Balance Auto Top-Ups",
         "adminAdjustment": "Admin Adjustments",
         "newest": "Newest first",
         "oldest": "Oldest first"
@@ -7717,7 +7739,12 @@
         "callCharge": "Call Charge",
         "callRefund": "Call Refund",
         "adminAdjustment": "Admin Adjustment",
-        "subscriptionPayment": "Subscription Payment"
+        "subscriptionPayment": "Subscription Payment",
+        "subscriptionPaymentRefund": "Subscription Refund",
+        "subscriptionUsageCharge": "Service Usage Charge",
+        "subscriptionUsageReservation": "Usage Balance Hold",
+        "subscriptionUsageReservationRefund": "Usage Hold Release",
+        "messageBalanceAutoTopUp": "Message Balance Auto Top-Up"
       },
       "errors": {
         "loadTitle": "Couldn't load the wallet",
@@ -7844,7 +7871,10 @@
         "unitPrice": "The per-operation price must be greater than zero",
         "percentMax": "The percentage can't be over 100%",
         "cap": "The cap must be greater than zero",
-        "capBelowPrice": "The fee cap can't be less than the amount per operation"
+        "capBelowPrice": "The fee cap can't be less than the amount per operation",
+        "percentDecimals": "The percentage can have at most 2 decimal places",
+        "amountDecimals": "The amount can have at most 2 decimal places",
+        "capDecimals": "The fee cap can have at most 2 decimal places"
       }
     },
     "billingFields": {
@@ -7941,7 +7971,9 @@
         "duration": "The duration must be a whole number above zero",
         "price": "The price must be greater than zero",
         "discountValue": "The discount must be greater than zero",
-        "discountPercentMax": "The discount percentage must be below 100%"
+        "discountPercentMax": "The discount percentage must be below 100%",
+        "priceDecimals": "The price can have at most two decimal places",
+        "discountDecimals": "The discount can have at most two decimal places"
       }
     },
     "transactionRate": {
@@ -8792,6 +8824,8 @@
         "SUBSCRIPTION_PRICING_INVALID_USAGE_CAP": "The fee cap can't be negative.",
         "SUBSCRIPTION_PRICING_USAGE_CAP_REQUIRED": "A percentage of value needs a fee cap greater than zero.",
         "SUBSCRIPTION_PRICING_USAGE_CAP_BELOW_PRICE": "The fee cap can't be less than the amount per operation.",
+        "SUBSCRIPTION_PRICING_USAGE_PRICE_TOO_MANY_DECIMALS": "The per-operation price has too many decimal places; a percentage can have at most 2.",
+        "SUBSCRIPTION_PRICING_USAGE_CAP_TOO_MANY_DECIMALS": "The fee cap can have at most 2 decimal places.",
         "SUBSCRIPTION_PRICING_NOT_TRANSACTION_STYLE": "A per-operation rate only applies to per-operation services.",
         "SUBSCRIPTION_PRICING_PACK_SIZE_REQUIRED": "Enter the number of messages in a pack.",
         "SUBSCRIPTION_PRICING_PACK_NO_USAGE": "A message pack can't have a per-operation rate.",
@@ -8805,6 +8839,8 @@
         "SUBSCRIPTION_PERIOD_OPTION_NOT_PACKAGE_STYLE": "Period options only apply to package-billed services.",
         "SUBSCRIPTION_PERIOD_OPTION_NOT_FOUND": "Period option not found.",
         "SUBSCRIPTION_PERIOD_OPTION_INVALID_DISCOUNT": "Invalid discount: pick a type and enter a value above zero, with a percentage below 100%.",
+        "SUBSCRIPTION_PERIOD_OPTION_PRICE_TOO_MANY_DECIMALS": "The period's price can have at most two decimal places.",
+        "SUBSCRIPTION_PERIOD_OPTION_DISCOUNT_TOO_MANY_DECIMALS": "The discount value can have at most two decimal places.",
         "SUBSCRIPTION_DISCOUNT_VALIDATION": "The discount code details are invalid.",
         "SUBSCRIPTION_DISCOUNT_NOT_ALLOWED_FOR_TRANSACTION_STYLE": "Discount codes don't apply to per-operation services.",
         "SUBSCRIPTION_DISCOUNT_CODE_TAKEN": "This discount code already exists.",
@@ -9150,7 +9186,7 @@
         "stepHasErrors": "Has invalid fields",
         "optional": "Optional",
         "sectionDone": "Section complete",
-        "daysHint": "Leave all days unselected to run the offer every day.",
+        "daysHint": "The offer runs all week unless you pick specific days.",
         "checks": {
           "names": "Internal name in Arabic and English",
           "value": "Discount value",
@@ -9192,7 +9228,7 @@
       "errors": { "title": "We couldn't load the offers", "load": "Unable to load platform offers.", "detail": "Unable to load offer details.", "action": "Unable to complete this action.", "save": "Unable to save this offer." },
       "validation": { "required": "This field is required.", "positive": "Value must be greater than zero.", "rowIncomplete": "Complete every field in this row or remove it.", "fixErrors": "Please complete the required fields highlighted in red.", "maxLength": "Maximum {{max}} characters.", "notNegative": "Value cannot be negative.", "wholeNumber": "Value must be a whole number.", "invalidValue": "This value is not valid.", "serverFieldErrors": "The offer was not saved. Check the fields highlighted in red.", "maxValue": "Value must not exceed {{max}}.", "codePattern": "Use English letters, numbers, - and _ only, with no spaces.", "days": "Use comma-separated weekdays only: Sat,Sun,Mon,Tue,Wed,Thu,Fri", "time": "Offer time must be between 00:00 and 23:59.", "happyHourBoth": "Set both the offer start and end time.", "happyHourSame": "Offer start time must differ from the end time.", "endBeforeStart": "End date must be after the start date.", "endInPast": "End date cannot be in the past.", "tooFar": "Date cannot be more than {{years}} years from today.", "minGtMax": "Maximum stay must be greater than or equal to the minimum stay.", "dailyGtTotal": "Daily limit cannot exceed the total limit.", "userGtTotal": "Per-customer total cannot exceed the total usage limit.", "unitsRequired": "Select at least one unit.", "exclusionRange": "Exclusion end must be after its start.", "exclusionOutside": "Exclusion period must be inside the offer period.", "usageLimitRequired": "The chosen expiration policy depends on a usage limit: set a maximum total usage greater than zero, or choose \"By date\" or \"Automatic\" as the expiration policy." },
       "happyHour": { "hint": "From {{start}} to {{end}}", "hintNextDay": "From {{start}} to {{end}} (next day)", "summary": "Available from {{start}} to {{end}}", "summaryNextDay": "Available from {{start}} to {{end}} (next day)", "from": "From {{start}}", "until": "Until {{end}}" },
-      "weekDays": { "Sat": "Saturday", "Sun": "Sunday", "Mon": "Monday", "Tue": "Tuesday", "Wed": "Wednesday", "Thu": "Thursday", "Fri": "Friday" },
+      "weekDays": { "Sat": "Saturday", "Sun": "Sunday", "Mon": "Monday", "Tue": "Tuesday", "Wed": "Wednesday", "Thu": "Thursday", "Fri": "Friday", "All": "Every day" },
       "yes": "Yes",
       "no": "No",
       "tabs": { "overview": "Overview", "rules": "Rules", "units": "Units", "content": "Content", "statistics": "Statistics" },

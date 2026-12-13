@@ -1,5 +1,45 @@
 import { FormControl, FormGroup } from '@angular/forms';
-import { LoadedExpiration, offerFormValidator } from './platform-offer.validators';
+import {
+  LoadedExpiration,
+  daysFromApi,
+  daysOfWeekValidator,
+  daysToApi,
+  offerFormValidator,
+} from './platform-offer.validators';
+
+describe('days of week ↔ API numbers (BUG-3955)', () => {
+  it('reads the API numbers (0 = Sunday) as names in week order', () => {
+    expect(daysFromApi('1')).toBe('Mon');
+    expect(daysFromApi('0,6')).toBe('Sat,Sun');
+    expect(daysFromApi(' 5 , 4 ')).toBe('Thu,Fri');
+  });
+  it('reads "All", empty and null as no day picked', () => {
+    expect(daysFromApi('All')).toBe('');
+    expect(daysFromApi('all')).toBe('');
+    expect(daysFromApi('')).toBe('');
+    expect(daysFromApi(null)).toBe('');
+  });
+  it('keeps names and leaves an unknown token for the validator', () => {
+    expect(daysFromApi('sun,Sat')).toBe('Sat,Sun');
+    expect(daysFromApi('1,9')).toBe('Mon,9');
+    expect(daysOfWeekValidator(new FormControl(daysFromApi('1,9')))).toEqual({ days: true });
+  });
+  it('a loaded offer passes the validator', () => {
+    expect(daysOfWeekValidator(new FormControl(daysFromApi('1')))).toBeNull();
+  });
+  it('sends names as numbers and no day as "All"', () => {
+    expect(daysToApi('Sat,Sun')).toBe('6,0');
+    expect(daysToApi('Mon')).toBe('1');
+    expect(daysToApi('')).toBe('All');
+    expect(daysToApi(null)).toBe('All');
+  });
+  it('round-trips every stored value', () => {
+    ['0', '1', '6,0', '0,1,2,3,4,5,6'].forEach((v) =>
+      expect(daysToApi(daysFromApi(v)).split(',').sort().join(',')).toBe(v.split(',').sort().join(',')),
+    );
+    expect(daysToApi(daysFromApi('All'))).toBe('All');
+  });
+});
 
 /** Only the fields the expiration rule reads; the other cross-field rules pass on empty values. */
 const errorsFor = (

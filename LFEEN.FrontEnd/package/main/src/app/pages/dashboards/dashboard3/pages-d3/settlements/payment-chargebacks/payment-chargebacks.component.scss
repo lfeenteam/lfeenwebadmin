@@ -209,7 +209,9 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 // ── Table: fixed columns that fit the page — no horizontal scroll on desktop ──
-.cb-card { overflow: hidden; border: 1px solid var(--d3-ink-200); border-radius: 22px; background: var(--d3-ink-0); }
+// The card is a size container: the table turns into cards on the width it really gets
+// (an open sidebar takes 270px), not on the screen width (BUG-3963).
+.cb-card { container: cb-card / inline-size; overflow: hidden; border: 1px solid var(--d3-ink-200); border-radius: 22px; background: var(--d3-ink-0); }
 .cb-card[aria-busy='true'] { opacity: 0.7; transition: opacity 0.2s ease; }
 // overflow-x: auto would turn overflow-y into auto too, so a row's entry animation briefly showed a vertical scrollbar.
 .cb-scroll { overflow-x: auto; overflow-y: hidden; }
@@ -237,6 +239,9 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
     font-weight: 800;
     text-align: start;
     white-space: nowrap;
+    // Never spill into the next header ("مبلغ الاعتراضمرجع البوابة", BUG-3963); full text in the title.
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 
   td { padding: 14px 16px; border-bottom: 1px solid var(--d3-ink-150); vertical-align: middle; overflow: hidden; }
@@ -310,12 +315,13 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
   > bdi, > span { font-weight: 700; }
   small { display: inline-flex; align-items: center; color: var(--d3-ink-500); font-size: 12px; font-weight: 600; white-space: nowrap; }
 
-  // "time · admin" is wider than the date column. The time never shrinks; only the name is
+  // "time · admin" is wider than the date column. The time never shrinks; the name moves under
+  // it when the row is too narrow (it was squeezed to 1px, BUG-3963), and only then is it
   // clipped, in its own direction (dir="auto"), so a Latin name in RTL keeps its start
   // ("Super Ad…") instead of losing it ("…r Admin"). Full text is in the title.
-  .cb-by { display: flex; max-width: 100%; min-width: 0; gap: 4px; }
+  .cb-by { display: flex; flex-wrap: wrap; max-width: 100%; min-width: 0; gap: 0 4px; }
   .cb-by__time { flex-shrink: 0; }
-  .cb-by__name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .cb-by__name { min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 }
 
 .cb-amt { display: inline-flex; align-items: center; font-size: 15px; font-weight: 900; font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -428,10 +434,17 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
   &__gap { padding: 0 4px; color: var(--d3-ink-500); }
 }
 
-// ── Narrow screens: rows become cards (no horizontal scroll at all) ──
+// ── Narrow screens: the toolbar takes the full width ──
 @media (max-width: 860px) {
   .cb-search { width: 100%; }
   .cb-tools__end { width: 100%; }
+}
+
+// ── Narrow table: rows become cards (no horizontal scroll at all) ──
+// Below 1024px of table width (phones, tablets, and 1024–1366 laptops with the sidebar open,
+// ≈1000px at 1366) the seven columns were cut and the headers ran into each other (BUG-3963).
+// 1440 with the sidebar open measures 1072px and keeps the table.
+@container cb-card (max-width: 1023px) {
   .cb-table colgroup, .cb-table thead { display: none; }
   .cb-table, .cb-table tbody, .cb-table tr, .cb-table td { display: block; width: 100%; box-sizing: border-box; }
   .cb-row { padding: 10px 4px; border-bottom: 1px solid var(--d3-ink-200); }

@@ -17,12 +17,15 @@ import { DashboardLoadingComponent } from 'src/app/components/dashboard3/dashboa
 import { getVisiblePages, formatLocalizedNumber } from 'src/app/utils/pagination.util';
 import { parseApiUtc, riyadhCalendarDaysBetween } from 'src/app/utils/date-format.util';
 import { LoginService } from '../../services/login/login.service';
-import { SettlementDetailDialogChargeback, SettlementDetailDialogComponent, SettlementDetailDialogData, SettlementDialogResult, SettlementRemainderInfo } from './components/settlement-detail-dialog/settlement-detail-dialog.component';
+import {
+  SettlementDetailDialogChargeback, SettlementDetailDialogComponent, SettlementDetailDialogData, SettlementDetailDialogPlatformDiscount,
+  SettlementDialogResult, SettlementPlatformDiscountReconcile, SettlementRemainderInfo,
+} from './components/settlement-detail-dialog/settlement-detail-dialog.component';
 import { RecalculationDialogComponent, RecalculationDialogData, RecalculationDialogResult } from './components/recalculation-dialog/recalculation-dialog.component';
 import {
   ACTIONABLE_STATUSES, CURRENT_TAB_STATUSES, OPTIONAL_LIST_STATUSES, PREVIOUS_TAB_STATUSES, RECALCULABLE_STATUSES,
   RecalculationPreviewItem, RecalculationState,
-  Settlement, SettlementChargeback, SettlementDetail, SettlementSummary, recalculationStateOf,
+  Settlement, SettlementChargeback, SettlementDetail, SettlementPlatformFundedDiscount, SettlementSummary, recalculationStateOf,
 } from './interfaces/settlement.model';
 import { resolveSettlementError } from './interfaces/settlement-error.util';
 import { SettlementsService } from './services/settlements.service';
@@ -129,6 +132,8 @@ export class SettlementsComponent implements OnInit {
   loading = false;
   loadError = false;
   viewingId: string | null = null;
+  /** BUG-3953: the in-flight details request — the admin's latest pick replaces it, Escape cancels it. */
+  private detailRequest?: Subscription;
 
   /** Rows of the active tab (all statuses of that tab, all pages). */
   private allSettlements: SettlementRow[] = [];
@@ -400,6 +405,8 @@ export class SettlementsComponent implements OnInit {
     // The first tab appears in place; later changes come from the user, so they scroll smoothly.
     const smooth = this.tabResolved;
     this.tabResolved = true;
+    // BUG-3953: details still loading for a row of the tab being left must not open over the new one.
+    this.cancelPendingView();
     this.activeTab = tab;
     setTimeout(() => { this.moveThumb(); this.revealActiveTab(smooth); });
     this.currentPage = 1;
@@ -573,16 +580,42 @@ export class SettlementsComponent implements OnInit {
     return `${format(date, 'd MMMM', { locale })} ${time}`;
   }
 
+  /**
+   * BUG-3953: picking another payout while one is still loading switches to it — the earlier request
+   * is dropped, so the dialog that opens (with its execute/reject actions) is always the latest pick.
+   * Clicking the payout already loading just keeps waiting for it.
+   */
   onView(row: SettlementRow, trigger?: HTMLElement): void {
-    if (this.viewingId) return;
-    this.viewingId = row.id;
+    if (this.viewingId === row.id) return;
+    this.loadDetails(row.id, trigger);
+  }
 
-    this.service.get(row.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+  /** Escape before the details arrive cancels opening them (once the dialog is up, it handles Escape itself). */
+  @HostListener('document:keydown.escape')
+  onEscape(): void {
+    if (this.viewingId !== null && this.dialog.openDialogs.length === 0) this.cancelPendingView();
+  }
+
+  /** Drops a details request that hasn't answered yet, so its dialog never opens. */
+  private cancelPendingView(): void {
+    this.detailRequest?.unsubscribe();
+    this.detailRequest = undefined;
+    this.viewingId = null;
+  }
+
+  /** Loads a payout's details and opens its dialog, replacing any request still in flight. */
+  private loadDetails(id: string, trigger?: HTMLElement, onLoaded?: (detail: SettlementDetail) => void): void {
+    this.cancelPendingView();
+    this.viewingId = id;
+    this.detailRequest = this.service.get(id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: detail => {
+        this.detailRequest = undefined;
         this.viewingId = null;
+        onLoaded?.(detail);
         this.openDetailDialog(detail, trigger);
       },
       error: err => {
+        this.detailRequest = undefined;
         this.viewingId = null;
         this.toastr.error(resolveSettlementError(err, this.translate));
       },
@@ -662,6 +695,8 @@ export class SettlementsComponent implements OnInit {
         originatingReference: originRef,
         remainder: isRemainder ? this.toRemainderInfo(detail, originalId) : null,
         chargebacks: (detail.chargebacks ?? []).map(c => this.toChargebackLine(c)),
+        platformDiscounts: (detail.platformFundedDiscounts ?? []).map(d => this.toPlatformDiscountLine(d)),
+        platformDiscountsReconcile: isRemainder ? null : this.toPlatformDiscountReconcile(detail),
       } as SettlementDetailDialogData
     });
 
@@ -707,17 +742,7 @@ export class SettlementsComponent implements OnInit {
   /** Opens a payout's details by id — e.g. a remainder's original, which may be on another tab. */
   private openById(id: string, trigger?: HTMLElement): void {
     if (this.viewingId) return;
-    this.viewingId = id;
-    this.service.get(id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: detail => {
-        this.viewingId = null;
-        this.openDetailDialog(detail, trigger);
-      },
-      error: err => {
-        this.viewingId = null;
-        this.toastr.error(resolveSettlementError(err, this.translate));
-      },
-    });
+    this.loadDetails(id, trigger);
   }
 
   /** BUG-1485: a payout's chargeback, as the detail dialog lists it. */
@@ -736,19 +761,44 @@ export class SettlementsComponent implements OnInit {
     };
   }
 
+  /** BUG-3877: one platform-funded discount line; the offer / coupon split only when both are there. */
+  private toPlatformDiscountLine(d: SettlementPlatformFundedDiscount): SettlementDetailDialogPlatformDiscount {
+    const offer = typeof d.offerAmount === 'number' ? d.offerAmount : 0;
+    const coupon = typeof d.groupCouponAmount === 'number' ? d.groupCouponAmount : 0;
+    const amount = typeof d.amount === 'number' ? d.amount : offer + coupon;
+    const split = offer > 0 && coupon > 0;
+    return {
+      bookingNumber: d.bookingNumber?.trim() || EMPTY,
+      offerId: d.offerId != null ? String(d.offerId) : '',
+      offerAmount: split ? this.fmtAmount(offer) : null,
+      groupCouponAmount: coupon > 0 && (split || !d.offerId) ? this.fmtAmount(coupon) : null,
+      amount: (amount > 0 ? '+' : '') + this.fmtAmount(amount),
+    };
+  }
+
+  /**
+   * BUG-3877: "bookings gross + platform discounts = payout gross", shown only when it holds
+   * (chargeback lines or an older API can make it not add up — then no line rather than a wrong one).
+   */
+  private toPlatformDiscountReconcile(detail: SettlementDetail): SettlementPlatformDiscountReconcile | null {
+    const discounts = detail.platformFundedDiscounts ?? [];
+    const entries = detail.entries ?? [];
+    if (!discounts.length || !entries.length) return null;
+    const cents = (v: number): number => Math.round(v * 100);
+    const entriesGross = entries.reduce((s, e) => s + cents(e.grossAmount ?? 0), 0);
+    const discountTotal = discounts.reduce((s, d) => s + cents(typeof d.amount === 'number' ? d.amount : 0), 0);
+    if (entriesGross + discountTotal !== cents(detail.grossAmount ?? 0)) return null;
+    return {
+      entriesGross: this.fmtAmount(entriesGross / 100),
+      discounts: this.fmtAmount(discountTotal / 100),
+      gross: this.fmtAmount(detail.grossAmount),
+    };
+  }
+
   private reopen(id: string, trigger?: HTMLElement): void {
-    this.viewingId = id;
-    this.service.get(id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: detail => {
-        this.viewingId = null;
-        this.recalcStates.delete(detail.id);
-        this.recalcStates.delete(detail.payoutReference);
-        this.openDetailDialog(detail, trigger);
-      },
-      error: err => {
-        this.viewingId = null;
-        this.toastr.error(resolveSettlementError(err, this.translate));
-      },
+    this.loadDetails(id, trigger, detail => {
+      this.recalcStates.delete(detail.id);
+      this.recalcStates.delete(detail.payoutReference);
     });
   }
 

@@ -7,11 +7,11 @@
     <div class="form-grid">
       <div class="form-field">
         <label class="field-label" for="if-label-ar">{{ 'd3.integrationField.labelAr' | translate }} *</label>
-        <input id="if-label-ar" type="text" class="field-input" placeholder="اسم المستخدم" [(ngModel)]="labelAr" />
+        <input id="if-label-ar" type="text" class="field-input" placeholder="اسم المستخدم" [attr.maxlength]="labelMax" [(ngModel)]="labelAr" />
       </div>
       <div class="form-field">
         <label class="field-label" for="if-label-en">{{ 'd3.integrationField.labelEn' | translate }} *</label>
-        <input id="if-label-en" type="text" class="field-input" dir="ltr" placeholder="Username" [(ngModel)]="labelEn" />
+        <input id="if-label-en" type="text" class="field-input" dir="ltr" placeholder="Username" [attr.maxlength]="labelMax" [(ngModel)]="labelEn" />
       </div>
     </div>
 

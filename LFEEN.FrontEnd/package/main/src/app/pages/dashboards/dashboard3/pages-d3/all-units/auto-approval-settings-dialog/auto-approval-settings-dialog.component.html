@@ -50,7 +50,7 @@
             </div>
 
             @if (hasError(field)) {
-              <span class="field-error">{{ 'd3.allUnits.autoApproval.errors.range' | translate }}</span>
+              <span class="field-error">{{ fieldErrorKey(field) | translate }}</span>
             }
             @if (exampleRange(field); as range) {
               <span class="field-example">

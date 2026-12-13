@@ -38,11 +38,11 @@
     <div class="form-grid">
       <div class="form-field">
         <label class="field-label" for="po-name-ar">{{ 'd3.periodOption.nameAr' | translate }} *</label>
-        <input id="po-name-ar" type="text" class="field-input" placeholder="شهر واحد" [(ngModel)]="nameAr" />
+        <input id="po-name-ar" type="text" class="field-input" placeholder="شهر واحد" [attr.maxlength]="nameMax" [(ngModel)]="nameAr" />
       </div>
       <div class="form-field">
         <label class="field-label" for="po-name-en">{{ 'd3.periodOption.nameEn' | translate }} *</label>
-        <input id="po-name-en" type="text" class="field-input" dir="ltr" placeholder="1 Month" [(ngModel)]="nameEn" />
+        <input id="po-name-en" type="text" class="field-input" dir="ltr" placeholder="1 Month" [attr.maxlength]="nameMax" [(ngModel)]="nameEn" />
       </div>
     </div>
 
@@ -53,7 +53,7 @@
           <input id="po-price" type="number" min="0.01" step="0.01" class="field-input" placeholder="0" [(ngModel)]="price" />
           <img [src]="currencyIconSrc" alt="" class="field-suffix-icon" />
         </div>
-        @if (priceError) { <span class="field-error">{{ 'd3.periodOption.errors.price' | translate }}</span> }
+        @if (priceError) { <span class="field-error">{{ priceError | translate }}</span> }
       </div>
       <div class="form-field">
         <label class="field-label" for="po-order">{{ 'd3.periodOption.displayOrder' | translate }} *</label>

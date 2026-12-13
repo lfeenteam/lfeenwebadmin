@@ -52,7 +52,9 @@ import { PermissionService } from '../../services/permission.service';
 import {
   OFFER_DAYS,
   OFFER_LIMITS,
+  daysFromApi,
   daysOfWeekValidator,
+  daysToApi,
   discountValueMaxValidator,
   LoadedExpiration,
   exclusionRowValidator,
@@ -560,6 +562,20 @@ export class PlatformOfferFormComponent implements OnInit, HasUnsavedChanges {
     return v.split(',').map((p) => p.trim()).includes(day.toLowerCase());
   }
 
+  /** No day picked means the offer runs every day (sent as "All"), so "كل الأيام" shows as on. */
+  isAllDays(name: 'offerDaysOfWeek' | 'stayDaysOfWeek'): boolean {
+    return `${this.form.get(name)?.value ?? ''}`.trim() === '';
+  }
+
+  /** "كل الأيام" clears the specific days. */
+  setAllDays(name: 'offerDaysOfWeek' | 'stayDaysOfWeek') {
+    const c = this.form.get(name);
+    if (!c || this.isAllDays(name)) return;
+    c.setValue('');
+    c.markAsDirty();
+    c.markAsTouched();
+  }
+
   /** Writes the same CSV the text input used to take ("Sat,Sun"), in week order. */
   toggleDay(name: 'offerDaysOfWeek' | 'stayDaysOfWeek', day: string) {
     const c = this.form.get(name);
@@ -633,6 +649,9 @@ export class PlatformOfferFormComponent implements OnInit, HasUnsavedChanges {
       // Older API builds send the channel as its number ("1") — map it back to the
       // name so editing an offer keeps its channel; only a truly unknown value is cleared.
       displayChannel: normalizeDisplayChannel(d.displayChannel) ?? '',
+      // The API stores days as "1" / "6,0" / "All"; the day buttons work with names (BUG-3955).
+      offerDaysOfWeek: daysFromApi(d.offerDaysOfWeek),
+      stayDaysOfWeek: daysFromApi(d.stayDaysOfWeek),
     } as any);
     this.banner = undefined;
     this.setPreview(d.banner || '');
@@ -780,6 +799,9 @@ export class PlatformOfferFormComponent implements OnInit, HasUnsavedChanges {
     return {
       ...trim(raw),
       code: normalizeOfferCode(raw['code']),
+      // Names → the API's numbers (0 = Sunday); no day picked is sent as "All" (BUG-3955).
+      offerDaysOfWeek: daysToApi(raw['offerDaysOfWeek']),
+      stayDaysOfWeek: daysToApi(raw['stayDaysOfWeek']),
       exclusionPeriods: rows('exclusionPeriods'),
       customMessages: rows('customMessages'),
       offerTerms: rows('offerTerms'),

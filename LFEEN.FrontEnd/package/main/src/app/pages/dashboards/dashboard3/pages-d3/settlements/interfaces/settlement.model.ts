@@ -103,6 +103,20 @@ export interface SettlementChargeback {
   currencyCode?: string | null;
 }
 
+/**
+ * BUG-3877 / TAS-2959: a discount the platform funds on the merchant's behalf (a platform offer
+ * and/or a group coupon). `amount` = offerAmount + groupCouponAmount, is credited to the merchant
+ * and is in grossAmount / netAmount (no platform fee on it) but NOT in `entries`.
+ */
+export interface SettlementPlatformFundedDiscount {
+  bookingNumber: string | null;
+  offerId?: number | null;
+  offerAmount?: number | null;
+  groupCouponAmount?: number | null;
+  amount: number;
+  currencyCode?: string | null;
+}
+
 export interface SettlementDetail extends Settlement {
   /** Detail endpoint only — the list response doesn't carry it. */
   hostName: string | null;
@@ -116,6 +130,8 @@ export interface SettlementDetail extends Settlement {
   entries: SettlementEntry[];
   /** BUG-1485; absent on an older API. */
   chargebacks?: SettlementChargeback[] | null;
+  /** BUG-3877 (TAS-2959); absent on an older API. */
+  platformFundedDiscounts?: SettlementPlatformFundedDiscount[] | null;
 
   // ── Remainder of a partial transfer (BUG-1489 / TAS-3075). Absent on an older API. ──
   isRemainder?: boolean;

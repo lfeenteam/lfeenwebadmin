@@ -383,6 +383,22 @@ $pad: 20px;
   &__amt { display: inline-flex; align-items: center; font-weight: 900; white-space: nowrap; }
 }
 
+// Platform-funded discounts (BUG-3877) — reuses the chargeback line, without the status / link columns
+.sd-pfd {
+  &__line { grid-template-columns: minmax(0, 1fr) auto; }
+
+  &__sum {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin: 10px 0 0;
+    color: var(--d3-ink-600);
+    font-size: 12px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
 // Bank
 .sd-iban {
   margin-top: 12px;

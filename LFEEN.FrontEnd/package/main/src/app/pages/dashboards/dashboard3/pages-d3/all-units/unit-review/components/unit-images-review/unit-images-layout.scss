@@ -447,6 +447,10 @@ i-tabler[class*='icon-'] {
   cursor: pointer;
   transition: opacity 0.25s ease, background-color 0.25s ease;
 
+  // At xl the button row stacks into a column (xl:tw-flex-col), where flex: 1 would
+  // size the height from 0 and ignore the 44px; keep the fixed height there.
+  @media (min-width: 1280px) { flex: none; }
+
   &:disabled { opacity: 0.4; cursor: not-allowed; }
   &--ok { border: 0; background: var(--d3-ink-900); color: var(--d3-ink-0); &:hover:not(:disabled) { opacity: 0.88; } }
   &--no { border: 1px solid var(--d3-red-200); background: var(--d3-ink-0); color: var(--d3-red-600); &:hover:not(:disabled) { background: var(--d3-red-50); } }

@@ -364,7 +364,16 @@ export class ComplaintManagementComponent implements OnDestroy {
           return;
         }
         this.service.getClientChatById(ticket.chatExternalId).subscribe({
-          next: chat => this.selectedComplaint.set(this.service.mapClientChatToComplaint(chat, fallback)),
+          next: chat => {
+            const fromChat = this.service.mapClientChatToComplaint(chat, fallback);
+            // BUG-3904: the chat endpoint maps to its current (or, with none, its latest)
+            // session. When the link points at another session of the same chat, show that
+            // session itself from the ticket detail — otherwise the header, the messages and
+            // every reply/close would belong to a different session than the one linked.
+            this.selectedComplaint.set(fromChat.id === ticket.externalId
+              ? fromChat
+              : { ...fallback, hasMoreMessages: ticket.hasMoreMessages ?? false });
+          },
           error: () => this.selectedComplaint.set(fallback),
         });
       },
@@ -808,6 +817,14 @@ export class ComplaintManagementComponent implements OnDestroy {
       this.selectedComplaint.update(c => c && { ...c, ...assignment });
     }
 
+    this.refreshClientTicketsSilently();
+  }
+
+  // BUG-3906: the chat's auto-claim found the ticket already taken by another agent —
+  // reload it so the chat shows the real assignee, and resync the list row.
+  onTicketClaimConflict(complaintId: string): void {
+    const current = this.selectedComplaint();
+    if (current?.id === complaintId) this.loadClientTicketDetail(current);
     this.refreshClientTicketsSilently();
   }
 

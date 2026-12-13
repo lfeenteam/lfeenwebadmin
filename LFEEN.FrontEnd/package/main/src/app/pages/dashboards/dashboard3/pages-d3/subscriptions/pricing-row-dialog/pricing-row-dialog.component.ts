@@ -12,6 +12,10 @@ import {
   SubscriptionUsageUnitType,
 } from '../interfaces/subscription.model';
 import { resolveSubscriptionError } from '../interfaces/subscription-error.util';
+import { hasAtMostDecimals } from '../../../utils/number-validators';
+
+/** Decimal places the form accepts for the percent, the SAR amount and the cap. */
+const MAX_DECIMALS = 2;
 
 export interface PricingRowDialogData {
   subscriptionServiceId: number;
@@ -108,13 +112,21 @@ export class PricingRowDialogComponent {
     const v = this.usageUnitPrice;
     if (v === null) return null;
     if (!(v > 0)) return 'd3.pricingRow.errors.unitPrice';
-    return this.isPercentage && v > 100 ? 'd3.pricingRow.errors.percentMax' : null;
+    if (this.isPercentage && v > 100) return 'd3.pricingRow.errors.percentMax';
+    // UsageUnitPrice is decimal(18,4): a percent with more than 2 places (1.125% → 0.01125) or a
+    // tiny one (0.004% → 0.00004) would be rounded on save — even to 0. Amounts are SAR, 2 places.
+    if (!hasAtMostDecimals(v, MAX_DECIMALS)) {
+      return this.isPercentage ? 'd3.pricingRow.errors.percentDecimals' : 'd3.pricingRow.errors.amountDecimals';
+    }
+    return null;
   }
 
   get capError(): string | null {
     const cap = this.usageMaxFeeAmount;
     if (cap === null) return null;
     if (!(cap > 0)) return 'd3.pricingRow.errors.cap';
+    // UsageMaxFeeAmount is decimal(18,2).
+    if (!hasAtMostDecimals(cap, MAX_DECIMALS)) return 'd3.pricingRow.errors.capDecimals';
     // A flat amount is charged in full on every operation, so a cap below it can never hold
     // (SUBSCRIPTION_PRICING_USAGE_CAP_BELOW_PRICE). Equal is allowed.
     const unit = this.usageUnitPrice;
@@ -142,7 +154,9 @@ export class PricingRowDialogComponent {
       price: 0,
       usageUnitType: this.usageUnitType,
       // The API takes a rate for PercentageOfValue (0.025), the form takes a percent (2.5).
-      usageUnitPrice: this.isPercentage ? +(this.usageUnitPrice / 100).toFixed(6) : this.usageUnitPrice,
+      // A percent with ≤ 2 places is a rate with ≤ 4, exactly what the column stores;
+      // toFixed(4) only strips float noise (1.13 / 100 = 0.011299999999999999).
+      usageUnitPrice: this.isPercentage ? +(this.usageUnitPrice / 100).toFixed(4) : this.usageUnitPrice,
       usageMaxFeeAmount: this.usageMaxFeeAmount,
       messagesPerPack: null,
       // The guide calls it optional, but the API rejects the request without it.

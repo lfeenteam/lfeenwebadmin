@@ -1,4 +1,4 @@
-import { Component, Inject, inject } from '@angular/core';
+import { Component, ElementRef, Inject, ViewChild, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { MAT_DIALOG_DATA, MatDialog, MatDialogRef } from '@angular/material/dialog';
@@ -87,6 +87,33 @@ export interface SettlementDetailDialogData {
   accountPayoutsOnHold?: boolean;
   /** BUG-1485: chargebacks settled in this payout, pre-formatted by the opener. */
   chargebacks?: SettlementDetailDialogChargeback[];
+  /** BUG-3877: platform-funded discounts credited in this payout, pre-formatted by the opener. */
+  platformDiscounts?: SettlementDetailDialogPlatformDiscount[];
+  /**
+   * Bookings gross + platform discounts = payout gross — set by the opener only when the
+   * figures really add up, so the line never shows a wrong sum.
+   */
+  platformDiscountsReconcile?: SettlementPlatformDiscountReconcile | null;
+}
+
+/**
+ * One platform-funded discount (offer and/or group coupon). Credited to the merchant on top
+ * of the bookings table — inside the payout's gross and net, never inside `entries`.
+ */
+export interface SettlementDetailDialogPlatformDiscount {
+  bookingNumber: string;
+  /** '' = no platform offer on this line (group coupon only). */
+  offerId: string;
+  /** Shown only when both parts are present — otherwise the total already says it. */
+  offerAmount: string | null;
+  groupCouponAmount: string | null;
+  amount: string;
+}
+
+export interface SettlementPlatformDiscountReconcile {
+  entriesGross: string;
+  discounts: string;
+  gross: string;
 }
 
 /**
@@ -191,6 +218,8 @@ export class SettlementDetailDialogComponent {
   /** The file the backend already holds for this payout — a retried execute doesn't upload it again. */
   private uploadedReceipt: File | null = null;
   isDragging = false;
+  @ViewChild('receiptDropzone') private receiptDropzone?: ElementRef<HTMLButtonElement>;
+  @ViewChild('receiptRemoveBtn') private receiptRemoveBtn?: ElementRef<HTMLButtonElement>;
   // The host changed their IBAN after this dialog was opened. The money was most likely
   // already sent to the old one, so this needs a person to check — never a silent retry
   // against the new IBAN, which would record a transfer that didn't happen.
@@ -382,6 +411,13 @@ export class SettlementDetailDialogComponent {
     event.stopPropagation();
     this.receiptFile = null;
     this.uploadedReceipt = null;
+    // The chip (and its focused remove button) is replaced by the dropzone — keep keyboard focus in place.
+    this.focusAfterRender(() => this.receiptDropzone?.nativeElement);
+  }
+
+  /** Runs after change detection has swapped the dropzone/chip, so the target element exists. */
+  private focusAfterRender(target: () => HTMLElement | undefined): void {
+    setTimeout(() => target()?.focus());
   }
 
   // The backend doesn't validate the receipt's type or size, so this is the only gate.
@@ -394,9 +430,13 @@ export class SettlementDetailDialogComponent {
       this.toastr.error(this.translate.instant('d3.settlements.errors.receiptSize'));
       return;
     }
+    // Picked via the (focused) dropzone → it is about to disappear; hand focus to the chip's remove button.
+    // A mouse drop doesn't focus the dropzone, so drag-and-drop doesn't move focus.
+    const dropzoneHadFocus = !!this.receiptDropzone && document.activeElement === this.receiptDropzone.nativeElement;
     this.receiptFile = file;
     // A new file must reach the backend before the next execute.
     this.uploadedReceipt = null;
+    if (dropzoneHadFocus) this.focusAfterRender(() => this.receiptRemoveBtn?.nativeElement);
   }
 
   // ── Execute ─────────────────────────────────────────────────
@@ -609,6 +649,12 @@ export class SettlementDetailDialogComponent {
   /** Already inside a payment line's amount — information only, never added to the totals again. */
   get chargebackInfo(): SettlementDetailDialogChargeback[] {
     return (this.data.chargebacks ?? []).filter(c => c.kind === 'paymentLine');
+  }
+
+  // ── Platform-funded discounts (BUG-3877) ────────────────────
+
+  get platformDiscounts(): SettlementDetailDialogPlatformDiscount[] {
+    return this.data.platformDiscounts ?? [];
   }
 
   openChargeback(id: string | null): void {

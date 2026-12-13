@@ -260,6 +260,48 @@
       </section>
     </div>
 
+    <!-- BUG-3877: discounts the platform funds — in the gross / net above, not in the bookings table -->
+    @if (platformDiscounts.length) {
+      <section class="sd-box sd-cb sd-pfd">
+        <h3>
+          <i-tabler name="discount" class="icon-16"></i-tabler>{{ 'd3.settlements.detail.platformDiscounts.title' | translate }}
+          <span class="sd-count">{{ platformDiscounts.length }}</span>
+        </h3>
+        <p class="sd-cb__hint">{{ 'd3.settlements.detail.platformDiscounts.hint' | translate }}</p>
+        <div class="sd-entries">
+          @for (pd of platformDiscounts; track $index) {
+            <div class="sd-cb__line sd-pfd__line is-return">
+              <span class="sd-cb__main">
+                <b>
+                  @if (pd.offerId) {
+                    {{ 'd3.settlements.detail.platformDiscounts.offer' | translate }} <bdi class="sd-mono">#{{ pd.offerId }}</bdi>
+                  } @else {
+                    {{ 'd3.settlements.detail.platformDiscounts.groupCoupon' | translate }}
+                  }
+                </b>
+                <small>
+                  {{ 'd3.settlements.detail.bookingNumber' | translate }}: <bdi class="sd-mono">{{ pd.bookingNumber }}</bdi>
+                  @if (pd.offerAmount) {
+                    · {{ 'd3.settlements.detail.platformDiscounts.offerAmount' | translate }}: <bdi dir="ltr">{{ pd.offerAmount }}</bdi>
+                  }
+                  @if (pd.groupCouponAmount && pd.offerId) {
+                    · {{ 'd3.settlements.detail.platformDiscounts.groupCoupon' | translate }}: <bdi dir="ltr">{{ pd.groupCouponAmount }}</bdi>
+                  }
+                </small>
+              </span>
+              <span class="sd-cb__amt"><bdi dir="ltr">{{ pd.amount }}</bdi><img [src]="data.currencyIconSrc" alt="" class="sd-sar sd-sar--sm" [class.is-text-currency]="data.isTextCurrency"></span>
+            </div>
+          }
+        </div>
+        @if (data.platformDiscountsReconcile; as rc) {
+          <p class="sd-pfd__sum">
+            <i-tabler name="equal" class="icon-14"></i-tabler>
+            <span>{{ 'd3.settlements.detail.platformDiscounts.reconcile' | translate: rc }}</span>
+          </p>
+        }
+      </section>
+    }
+
     <!-- BUG-1485: bank chargebacks settled in this payout -->
     @if (chargebackLines.length || chargebackInfo.length) {
       <section class="sd-box sd-cb">
@@ -526,26 +568,30 @@
       </div>
 
       <div class="form-field">
-        <label class="field-label">{{ 'd3.settlements.detail.receiptLabel' | translate }}</label>
+        <label class="field-label" id="settlement-receipt-label">{{ 'd3.settlements.detail.receiptLabel' | translate }}</label>
 
         <input #fileInput type="file" accept=".jpg,.jpeg,.png,.pdf" hidden (change)="onFileInputChange($event)" />
 
         @if (!receiptFile) {
-          <div class="upload-dropzone"
-               [class.is-dragging]="isDragging"
-               (click)="fileInput.click()"
-               (dragover)="onDragOver($event)"
-               (dragleave)="onDragLeave()"
-               (drop)="onDrop($event)">
-            <i-tabler name="cloud-upload" class="icon-28 upload-icon"></i-tabler>
-            <span class="upload-text">{{ 'd3.settlements.detail.uploadHint' | translate }}</span>
-            <span class="upload-subtext">{{ 'd3.settlements.detail.uploadFormats' | translate }}</span>
-          </div>
+          <button #receiptDropzone
+                  type="button"
+                  class="upload-dropzone"
+                  aria-labelledby="settlement-receipt-label settlement-receipt-hint"
+                  aria-describedby="settlement-receipt-formats"
+                  [class.is-dragging]="isDragging"
+                  (click)="fileInput.click()"
+                  (dragover)="onDragOver($event)"
+                  (dragleave)="onDragLeave()"
+                  (drop)="onDrop($event)">
+            <i-tabler name="cloud-upload" class="icon-28 upload-icon" aria-hidden="true"></i-tabler>
+            <span class="upload-text" id="settlement-receipt-hint">{{ 'd3.settlements.detail.uploadHint' | translate }}</span>
+            <span class="upload-subtext" id="settlement-receipt-formats">{{ 'd3.settlements.detail.uploadFormats' | translate }}</span>
+          </button>
         } @else {
           <div class="uploaded-file-chip">
-            <i-tabler name="file-check" class="icon-18"></i-tabler>
-            <span class="file-name">{{ receiptFile.name }}</span>
-            <button type="button" class="remove-file-btn" [attr.aria-label]="'common.delete' | translate" (click)="removeFile($event)">
+            <i-tabler name="file-check" class="icon-18" aria-hidden="true"></i-tabler>
+            <span class="file-name" id="settlement-receipt-file">{{ receiptFile.name }}</span>
+            <button #receiptRemoveBtn type="button" class="remove-file-btn" [attr.aria-label]="'common.delete' | translate" aria-describedby="settlement-receipt-file" (click)="removeFile($event)">
               <i-tabler name="x" class="icon-14"></i-tabler>
             </button>
           </div>

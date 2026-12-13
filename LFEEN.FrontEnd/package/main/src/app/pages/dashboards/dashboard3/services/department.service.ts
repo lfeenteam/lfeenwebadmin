@@ -26,6 +26,26 @@ import {
 import { CoreService } from 'src/app/services/core.service';
 import { environment } from 'src/environments/environment';
 
+/** A role's assigned permissions with the version the server stamps them with (BUG-3697). */
+export interface RolePermissionsState {
+  permissions: RolePermission[];
+  /** null when the server doesn't return one — saves then go unchecked, as before. */
+  permissionsVersion: number | null;
+}
+
+/** `permissionsVersion` from a response body, or null when missing / not a finite number. */
+export function readPermissionsVersion(body: unknown): number | null {
+  const v = (body as { permissionsVersion?: unknown } | null | undefined)?.permissionsVersion;
+  return typeof v === 'number' && Number.isFinite(v) ? v : null;
+}
+
+/** The save was refused because someone else changed the role's permissions since they were loaded. */
+export function isRolePermissionsConflict(err: unknown): boolean {
+  const e = err as { status?: number; error?: { errorCode?: string; code?: string } | null } | null;
+  const code = e?.error?.errorCode ?? e?.error?.code;
+  return e?.status === 409 || code === 'ROLE_PERMISSIONS_CONFLICT';
+}
+
 @Injectable({
   providedIn: 'root'
 })
@@ -44,9 +64,16 @@ export class DepartmentService {
    * in case a row moved between pages while they were loading).
    */
   private fetchAllPages<T extends { id: string }>(baseUrl: string): Observable<T[]> {
+    return this.fetchAllPagesWithEnvelope<T>(baseUrl).pipe(map(r => r.items));
+  }
+
+  /** Same as fetchAllPages, plus the first page's envelope (for extra fields the list carries, e.g. a version). */
+  private fetchAllPagesWithEnvelope<T extends { id: string }>(
+    baseUrl: string
+  ): Observable<{ items: T[]; first: Record<string, unknown> | null }> {
     const pageSize = DepartmentService.MAX_PAGE_SIZE;
     const pageUrl = (page: number) => `${baseUrl}?page=${page}&pageSize=${pageSize}`;
-    type Page = { data?: T[] | null; totalPages?: number | null };
+    type Page = { data?: T[] | null; totalPages?: number | null } & Record<string, unknown>;
 
     return this.http.get<Page>(pageUrl(1)).pipe(
       switchMap(first => {
@@ -63,7 +90,7 @@ export class DepartmentService {
           seen.add(item.id);
           items.push(item);
         }
-        return items;
+        return { items, first: (pages[0] as Record<string, unknown> | null) ?? null };
       })
     );
   }
@@ -251,9 +278,32 @@ export class DepartmentService {
     return this.fetchAllPages<RolePermission>(`${this.rolesApiUrl}/${roleId}/permissions`);
   }
 
-  /** Replaces the role's whole assignment with `permissionIds` in one server-side transaction. */
-  replaceRolePermissions(roleId: string, permissionIds: string[]): Observable<any> {
-    return this.http.put(`${this.rolesApiUrl}/${roleId}/permissions`, { permissionIds });
+  /**
+   * Every permission assigned to the role (all pages), plus the role's `permissionsVersion`
+   * (null when the server doesn't send one) so a save can be rejected if someone else changed it (BUG-3697).
+   */
+  getRolePermissionsWithVersion(roleId: string): Observable<RolePermissionsState> {
+    return this.fetchAllPagesWithEnvelope<RolePermission>(`${this.rolesApiUrl}/${roleId}/permissions`).pipe(
+      map(({ items, first }) => ({ permissions: items, permissionsVersion: readPermissionsVersion(first) }))
+    );
+  }
+
+  /**
+   * Replaces the role's whole assignment with `permissionIds` in one server-side transaction.
+   * With `expectedPermissionsVersion` the server refuses (409 ROLE_PERMISSIONS_CONFLICT) when the role's
+   * permissions changed since that version; without it (null/undefined) the field isn't sent and the
+   * save goes through unchecked, as before.
+   */
+  replaceRolePermissions(
+    roleId: string,
+    permissionIds: string[],
+    expectedPermissionsVersion?: number | null
+  ): Observable<{ success?: boolean; permissionsVersion?: number | null } | null> {
+    const body: { permissionIds: string[]; expectedPermissionsVersion?: number } = { permissionIds };
+    if (typeof expectedPermissionsVersion === 'number') body.expectedPermissionsVersion = expectedPermissionsVersion;
+    return this.http.put<{ success?: boolean; permissionsVersion?: number | null } | null>(
+      `${this.rolesApiUrl}/${roleId}/permissions`, body
+    );
   }
 
   // ── Permissions ────────────────────────────────────────────

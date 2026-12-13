@@ -61,6 +61,16 @@ interface SubscriberRow {
 }
 
 const TIER_KEY_PATTERN = /^[A-Za-z0-9_-]+$/;
+/** Column sizes in the core DB: tier NameAr/NameEn nvarchar(200), Key nvarchar(100); feature TextAr/TextEn nvarchar(300). */
+const TIER_NAME_MAX = 200;
+const TIER_KEY_MAX = 100;
+const FEATURE_TEXT_MAX = 300;
+
+/** Filled in and within the column size (maxlength stops typing past it; this covers any other way in). */
+const fitsText = (value: string, max: number): boolean => {
+  const v = value.trim();
+  return !!v && v.length <= max;
+};
 const SUBSCRIBERS_PAGE_SIZE = 10;
 
 @Component({
@@ -880,13 +890,15 @@ export class SubscriptionServiceSettingsComponent implements OnInit, HasUnsavedC
   savingFeature = false;
   deactivatingFeatureId: number | null = null;
   newFeature = { textAr: '', textEn: '' };
+  readonly featureTextMax = FEATURE_TEXT_MAX;
 
   featureText(f: SubscriptionServiceFeature): string {
     return (this.currentLang === 'en' ? f.textEn : f.textAr) || f.textAr || f.textEn;
   }
 
   get canSaveFeature(): boolean {
-    return !this.savingFeature && !!this.newFeature.textAr.trim() && !!this.newFeature.textEn.trim();
+    return !this.savingFeature
+      && fitsText(this.newFeature.textAr, FEATURE_TEXT_MAX) && fitsText(this.newFeature.textEn, FEATURE_TEXT_MAX);
   }
 
   private loadFeatures(): void {
@@ -984,8 +996,12 @@ export class SubscriptionServiceSettingsComponent implements OnInit, HasUnsavedC
 
   get canSaveTier(): boolean {
     const t = this.newTier;
-    return !this.savingTier && !!t.key.trim() && !this.newTierKeyInvalid && !!t.nameAr.trim() && !!t.nameEn.trim();
+    return !this.savingTier && fitsText(t.key, TIER_KEY_MAX) && !this.newTierKeyInvalid
+      && fitsText(t.nameAr, TIER_NAME_MAX) && fitsText(t.nameEn, TIER_NAME_MAX);
   }
+
+  readonly tierNameMax = TIER_NAME_MAX;
+  readonly tierKeyMax = TIER_KEY_MAX;
 
   private loadTiers(): void {
     if (!this.catalogItem) return;

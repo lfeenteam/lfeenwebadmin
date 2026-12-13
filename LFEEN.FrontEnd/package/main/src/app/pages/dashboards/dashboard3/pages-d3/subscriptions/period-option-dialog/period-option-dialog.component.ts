@@ -9,6 +9,12 @@ import { SubscriptionsService } from '../../../services/subscriptions.service';
 import { PeriodOptionDiscountType, SubscriptionPeriodOption, SubscriptionTier } from '../interfaces/subscription.model';
 import { resolveSubscriptionError } from '../interfaces/subscription-error.util';
 import { appLocale } from 'src/app/utils/locale-format.util';
+import { hasAtMostDecimals } from '../../../utils/number-validators';
+
+/** NameAr/NameEn are nvarchar(100) on SubscriptionServicePeriodOption. */
+const NAME_MAX = 100;
+/** Price and DiscountValue are decimal(18,2): more places would be rounded silently. */
+const MAX_DECIMALS = 2;
 
 export interface PeriodOptionDialogData {
   subscriptionServiceId: number;
@@ -54,6 +60,7 @@ export class PeriodOptionDialogComponent {
   private service = inject(SubscriptionsService);
 
   readonly presets = PRESETS;
+  readonly nameMax = NAME_MAX;
   readonly isEdit: boolean;
 
   /** 'default' rather than null: mat-select renders a null value as an empty field. */
@@ -121,8 +128,18 @@ export class PeriodOptionDialogComponent {
     return d !== null && !(Number.isInteger(d) && d > 0);
   }
 
-  get priceError(): boolean {
-    return this.price !== null && !(this.price > 0);
+  /** Translation key of the price's error, or null. */
+  get priceError(): string | null {
+    if (this.price === null) return null;
+    if (!(this.price > 0)) return 'd3.periodOption.errors.price';
+    if (!hasAtMostDecimals(this.price, MAX_DECIMALS)) return 'd3.periodOption.errors.priceDecimals';
+    return null;
+  }
+
+  /** maxlength stops typing past the limit; this also covers a value set some other way. */
+  private nameOk(name: string): boolean {
+    const n = name.trim();
+    return !!n && n.length <= NAME_MAX;
   }
 
   get displayOrderError(): boolean {
@@ -152,6 +169,7 @@ export class PeriodOptionDialogComponent {
     const v = this.discountValue;
     if (!(v > 0)) return 'd3.periodOption.errors.discountValue';
     if (this.isPercentDiscount && v >= 100) return 'd3.periodOption.errors.discountPercentMax';
+    if (!hasAtMostDecimals(v, MAX_DECIMALS)) return 'd3.periodOption.errors.discountDecimals';
     return null;
   }
 
@@ -185,7 +203,7 @@ export class PeriodOptionDialogComponent {
       && this.price !== null && !this.priceError
       && this.displayOrder !== null && !this.displayOrderError
       && (!this.hasDiscount || (this.discountValue !== null && !this.discountError))
-      && !!this.nameAr.trim() && !!this.nameEn.trim();
+      && this.nameOk(this.nameAr) && this.nameOk(this.nameEn);
   }
 
   submit(): void {

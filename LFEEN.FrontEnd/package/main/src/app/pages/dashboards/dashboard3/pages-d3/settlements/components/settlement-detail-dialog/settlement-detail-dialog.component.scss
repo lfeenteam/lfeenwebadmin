@@ -655,6 +655,13 @@
 
 // ── Receipt upload ──────────────────────────────────────────
 .upload-dropzone {
+  // A native <button> (keyboard + screen-reader reachable) — reset the UA button look.
+  appearance: none;
+  box-sizing: border-box;
+  width: 100%;
+  margin: 0;
+  font: inherit;
+  color: inherit;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -671,6 +678,12 @@
   &:hover, &.is-dragging {
     border-color: var(--d3-green-600);
     background: var(--d3-green-50);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--d3-ink-900);
+    outline-offset: 2px;
+    border-color: var(--d3-green-600);
   }
 }
 
@@ -728,6 +741,7 @@
   transition: background 0.2s ease;
 
   &:hover { background: var(--d3-green-100); }
+  &:focus-visible { outline: 2px solid var(--d3-ink-900); outline-offset: 2px; }
 }
 
 // ── Actions ─────────────────────────────────────────────────

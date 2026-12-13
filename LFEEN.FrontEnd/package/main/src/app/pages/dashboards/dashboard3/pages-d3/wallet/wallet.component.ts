@@ -77,6 +77,11 @@ const TYPE_META: Record<string, { key: string; icon: string; cls: TypeClass }> =
   CallRefundAdjustment: { key: 'callRefund', icon: 'rotate', cls: 'type-refund' },
   AdminAdjustment: { key: 'adminAdjustment', icon: 'user-cog', cls: 'type-adjustment' },
   SubscriptionPayment: { key: 'subscriptionPayment', icon: 'receipt', cls: 'type-charge' },
+  SubscriptionPaymentRefund: { key: 'subscriptionPaymentRefund', icon: 'receipt-refund', cls: 'type-refund' },
+  SubscriptionUsageCharge: { key: 'subscriptionUsageCharge', icon: 'message', cls: 'type-charge' },
+  SubscriptionUsageReservation: { key: 'subscriptionUsageReservation', icon: 'lock', cls: 'type-charge' },
+  SubscriptionUsageReservationRefund: { key: 'subscriptionUsageReservationRefund', icon: 'lock-open', cls: 'type-refund' },
+  MessageBalanceAutoTopUp: { key: 'messageBalanceAutoTopUp', icon: 'refresh', cls: 'type-charge' },
 };
 
 @Component({
@@ -131,6 +136,11 @@ export class WalletComponent implements OnInit, OnDestroy {
     { value: 'CallCharge', labelKey: 'd3.wallet.filters.callCharge' },
     { value: 'CallRefundAdjustment', labelKey: 'd3.wallet.filters.callRefund' },
     { value: 'SubscriptionPayment', labelKey: 'd3.wallet.filters.subscriptionPayment' },
+    { value: 'SubscriptionPaymentRefund', labelKey: 'd3.wallet.filters.subscriptionPaymentRefund' },
+    { value: 'SubscriptionUsageCharge', labelKey: 'd3.wallet.filters.subscriptionUsageCharge' },
+    { value: 'SubscriptionUsageReservation', labelKey: 'd3.wallet.filters.subscriptionUsageReservation' },
+    { value: 'SubscriptionUsageReservationRefund', labelKey: 'd3.wallet.filters.subscriptionUsageReservationRefund' },
+    { value: 'MessageBalanceAutoTopUp', labelKey: 'd3.wallet.filters.messageBalanceAutoTopUp' },
     { value: 'AdminAdjustment', labelKey: 'd3.wallet.filters.adminAdjustment' },
   ];
 

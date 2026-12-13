@@ -27,7 +27,7 @@
       </div>
     </div>
 
-    @if (!viewOnly) {
+    @if (!readOnly) {
       @if (canManage()) {
         <button class="resolve-chat-btn" type="button" (click)="onResolve()">
           <i-tabler name="circle-check" class="icon-18"></i-tabler>
@@ -114,8 +114,8 @@
     <div #messagesEnd></div>
   </div>
 
-  <!-- Input (BUG-2739: hidden from view-only admins too) -->
-  @if (!viewOnly && canManage()) {
+  <!-- Input (BUG-2739: hidden from view-only admins too; BUG-3904: and on a finished session) -->
+  @if (!readOnly && canManage()) {
   <div class="chat-composer">
     <div class="chat-footer">
       <button class="send-btn" type="button" (click)="send()" [disabled]="!canSend">
@@ -135,7 +135,7 @@
   }
 
   <!-- Close & resolve dialog -->
-  @if (showCloseDialog()) {
+  @if (showCloseDialog() && !readOnly) {
     <div class="dialog-backdrop" (click)="cancelClose()">
       <div class="close-dialog" [dir]="dialogDir" (click)="$event.stopPropagation()">
 

@@ -28,6 +28,9 @@ export class ComplaintChatComponent implements OnChanges, OnDestroy, AfterViewCh
   /** Fired once the current agent's first reply successfully claims a previously
    * unassigned ticket — lets the parent drop it out of the Queue-priority list right away. */
   @Output() claimed = new EventEmitter<{ complaintId: string; agentUserId: string; agentName: string }>();
+  /** BUG-3906: the auto-claim before a reply/close hit TICKET_ASSIGN_CONFLICT (another agent
+   * took the ticket meanwhile) — the parent reloads the ticket so the real assignee shows. */
+  @Output() claimConflict = new EventEmitter<string>();
 
   @ViewChild('messagesEnd') private messagesEnd!: ElementRef;
   @ViewChild('messagesContainer') private messagesContainer!: ElementRef<HTMLDivElement>;
@@ -40,6 +43,12 @@ export class ComplaintChatComponent implements OnChanges, OnDestroy, AfterViewCh
   private perms = inject(PermissionService);
   /** BUG-2739: view-only admins can read the chat but not reply to or close it. */
   readonly canManage = computed(() => this.perms.canWrite(COMPLAINT_PERMISSION_PREFIXES));
+  /** BUG-3904: a finished session opens read-only from anywhere (e.g. a notification deep
+   * link on the open-tickets tab), not only from the resolved/ratings tabs — the API refuses
+   * to close it again or take a reply on it. */
+  get readOnly(): boolean {
+    return this.viewOnly || !!this.complaint?.resolved;
+  }
   private hubSubs = new Subscription();
   private ticketScopedSubs = new Subscription();
 
@@ -146,7 +155,7 @@ export class ComplaintChatComponent implements OnChanges, OnDestroy, AfterViewCh
     if (!user?.userId) return Promise.resolve();
 
     const ticketId = this.complaint.id;
-    return new Promise(resolve => {
+    return new Promise((resolve, reject) => {
       this.service.claimClientTicket(ticketId).subscribe({
         next: () => {
           if (this.complaint?.id === ticketId) {
@@ -155,9 +164,20 @@ export class ComplaintChatComponent implements OnChanges, OnDestroy, AfterViewCh
           this.claimed.emit({ complaintId: ticketId, agentUserId: user.userId, agentName: user.fullName });
           resolve();
         },
-        error: () => resolve(),
+        // BUG-3906: another agent already holds the ticket — stop here so the reply/close
+        // doesn't land in their ticket. Any other claim failure keeps the old behaviour
+        // (carry on and let the send/close call itself decide).
+        error: err => this.service.isAssignConflict(err) ? reject(err) : resolve(),
       });
     });
+  }
+
+  /** BUG-3906: shows the API's own conflict message (it names the current assignee) and asks
+   * the parent to reload the ticket so the chat shows who really has it. */
+  private onClaimConflict(err: unknown, ticketId: string): string {
+    const message = this.service.assignErrorMessage(err) ?? this.translate.instant('d3.toast.errorOp');
+    this.claimConflict.emit(ticketId);
+    return message;
   }
 
   ngOnDestroy(): void {
@@ -245,7 +265,7 @@ export class ComplaintChatComponent implements OnChanges, OnDestroy, AfterViewCh
   }
 
   onResolve(): void {
-    if (!this.canManage()) return;
+    if (!this.canManage() || this.readOnly) return;
     this.closeError.set(null);
     this.showCloseDialog.set(true);
   }
@@ -257,7 +277,7 @@ export class ComplaintChatComponent implements OnChanges, OnDestroy, AfterViewCh
   }
 
   confirmClose(): void {
-    if (this.closingTicket() || !this.complaint || !this.canManage()) return;
+    if (this.closingTicket() || !this.complaint || !this.canManage() || this.readOnly) return;
     this.closingTicket.set(true);
     this.closeError.set(null);
     const note = this.closeNote.trim() || undefined;
@@ -275,12 +295,15 @@ export class ComplaintChatComponent implements OnChanges, OnDestroy, AfterViewCh
           this.closeError.set(this.translate.instant('d3.toast.errorOp'));
         },
       });
+    }, err => {
+      this.closingTicket.set(false);
+      this.closeError.set(this.onClaimConflict(err, ticketId));
     });
   }
 
   send(): void {
     const text = this.messageText.trim();
-    if (!text || this.sending() || !this.canManage()) return;
+    if (!text || this.sending() || !this.canManage() || this.readOnly) return;
 
     this.messageText = '';
     this.hub.sendTyping(this.complaint.chatExternalId, false);
@@ -288,6 +311,7 @@ export class ComplaintChatComponent implements OnChanges, OnDestroy, AfterViewCh
     // Don't append the message locally — the Hub's NewMessage event renders it,
     // so every open tab/agent (including this one) stays in sync with one source of truth.
     this.sending.set(true);
+    const ticketId = this.complaint.id;
     this.claimTicketIfUnassigned().then(() => {
       this.service.sendClientTicketMessage(this.complaint.id, text)
         .pipe(finalize(() => this.sending.set(false)))
@@ -298,6 +322,11 @@ export class ComplaintChatComponent implements OnChanges, OnDestroy, AfterViewCh
             this.toastr.error(this.translate.instant('d3.toast.errorOp'));
           },
         });
+    }, err => {
+      // Nothing was sent — give the agent their text back with the reason.
+      this.sending.set(false);
+      this.messageText = text;
+      this.toastr.error(this.onClaimConflict(err, ticketId));
     });
   }
 
@@ -309,7 +338,7 @@ export class ComplaintChatComponent implements OnChanges, OnDestroy, AfterViewCh
   }
 
   onComposerInput(): void {
-    if (this.viewOnly || !this.complaint) return;
+    if (this.readOnly || !this.complaint) return;
     const now = Date.now();
     if (now - this.lastTypingEmitAt < 2000) return;
     this.lastTypingEmitAt = now;
@@ -317,7 +346,7 @@ export class ComplaintChatComponent implements OnChanges, OnDestroy, AfterViewCh
   }
 
   onComposerBlur(): void {
-    if (this.viewOnly || !this.complaint) return;
+    if (this.readOnly || !this.complaint) return;
     this.hub.sendTyping(this.complaint.chatExternalId, false);
   }
 

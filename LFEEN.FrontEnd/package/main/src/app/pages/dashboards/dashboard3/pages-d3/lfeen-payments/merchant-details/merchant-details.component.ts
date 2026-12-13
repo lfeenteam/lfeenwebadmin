@@ -1,4 +1,4 @@
-import { Component, DestroyRef, ElementRef, HostListener, OnDestroy, OnInit, ViewChild, inject } from '@angular/core';
+import { ChangeDetectorRef, Component, DestroyRef, ElementRef, HostListener, OnDestroy, OnInit, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -61,6 +61,7 @@ export class LpMerchantDetailsComponent implements OnInit, OnDestroy {
   private pageTitle = inject(PageTitleOverrideService);
   private host = inject<ElementRef<HTMLElement>>(ElementRef);
   private destroyRef = inject(DestroyRef);
+  private cdr = inject(ChangeDetectorRef);
 
   readonly capabilities = CAPABILITIES;
   readonly capabilityStates = CAPABILITY_STATES;
@@ -88,8 +89,7 @@ export class LpMerchantDetailsComponent implements OnInit, OnDestroy {
   limitsSaving = false;
   limitsError: string | null = null;
   limitsSaved = false;
-  /** The "Edit limits" button — focus goes back to it when the form closes. */
-  @ViewChild('editLimitsBtn') private editLimitsBtn?: ElementRef<HTMLButtonElement>;
+  private destroyed = false;
 
   // Documents
   viewing: MerchantDocument | null = null;
@@ -118,6 +118,7 @@ export class LpMerchantDetailsComponent implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.destroyed = true;
     this.loadSub?.unsubscribe();
     clearTimeout(this.copiedTimer);
     clearTimeout(this.noticeTimer);
@@ -461,10 +462,25 @@ export class LpMerchantDetailsComponent implements OnInit, OnDestroy {
     this.closeLimits();
   }
 
-  /** Leaves the form and puts focus back on "Edit limits" (the form's fields leave the DOM). */
+  /**
+   * Leaves the form and puts focus back on "Edit limits" (the form's fields leave the DOM).
+   * The app coalesces its renders, so a timer can fire before the button is back: render this
+   * view now, then focus the button as it is in the DOM (same as app-chargeback-dialog, BUG-3640).
+   * Focus is only moved when it was lost (on <body>) or is still inside the limits card, so a
+   * click elsewhere while the save was on its way isn't undone.
+   */
   private closeLimits(): void {
     this.limitsEditing = false;
-    setTimeout(() => this.editLimitsBtn?.nativeElement.focus());
+    if (this.destroyed) return;
+    this.cdr.detectChanges();
+    Promise.resolve().then(() => {
+      if (this.destroyed) return;
+      const btn = this.host.nativeElement.querySelector<HTMLButtonElement>('[data-edit-limits]');
+      if (!btn) return;
+      const active = document.activeElement;
+      const card = btn.closest('section');
+      if (!active || active === document.body || card?.contains(active)) btn.focus();
+    });
   }
 
   get maxAmountInvalid(): boolean {
@@ -516,8 +532,8 @@ export class LpMerchantDetailsComponent implements OnInit, OnDestroy {
       next: reply => {
         this.limitsSaving = false;
         this.limitsSaved = true;
+        this.afterWrite(reply); // the fresh merchant first, so the focused card isn't redrawn after
         this.closeLimits();
-        this.afterWrite(reply);
       },
       error: err => {
         this.limitsSaving = false;

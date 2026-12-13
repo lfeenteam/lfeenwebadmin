@@ -22,7 +22,7 @@ import {
 } from '../../../pages/dashboards/dashboard3/pages-d3/ceo-page/dashboard-format';
 import { D3IconComponent, D3IconName } from '../d3-icon/d3-icon.component';
 import { CountUpDirective } from '../count-up/count-up.directive';
-import { CARD_STYLES, KPI_GRID_CLASS, TILE_GRID_CLASS, TONE_CLASS, TREND_CHIP_CLASS } from './cards-top.styles';
+import { APP_PANELS_GRID_CLASS, CARD_STYLES, KPI_GRID_CLASS, TILE_GRID_CLASS, TONE_CLASS, TREND_CHIP_CLASS } from './cards-top.styles';
 
 type Formatter = (n: number) => string;
 type Tone = 'navy' | 'blue' | 'green' | 'red' | 'amber' | 'violet';
@@ -203,6 +203,9 @@ export class CardsTopComponent {
 
   /** Columns from the number of KPIs this admin may see. */
   readonly kpiGridClass = computed(() => KPI_GRID_CLASS[this.platformCount()] ?? KPI_GRID_CLASS[4]);
+
+  readonly appPanelsGridClass = computed(() =>
+    this.appPanels().length === 1 ? APP_PANELS_GRID_CLASS.solo : APP_PANELS_GRID_CLASS.pair);
 
   tileGridClass(cols: number): string {
     return TILE_GRID_CLASS[cols] ?? TILE_GRID_CLASS[2];

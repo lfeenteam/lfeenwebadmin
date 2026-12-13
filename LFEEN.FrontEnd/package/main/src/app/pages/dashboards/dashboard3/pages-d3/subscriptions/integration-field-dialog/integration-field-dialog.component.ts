@@ -17,6 +17,8 @@ export interface IntegrationFieldDialogData {
 
 const KEY_PATTERN = /^[A-Za-z0-9_]+$/;
 const KEY_MAX = 50;
+/** LabelAr/LabelEn are nvarchar(200) on SubscriptionServiceIntegrationFields. */
+const LABEL_MAX = 200;
 
 /**
  * Adds one integration field (POST /integration-fields): what the merchant must submit to
@@ -39,6 +41,7 @@ export class IntegrationFieldDialogComponent {
 
   readonly fieldTypes: IntegrationFieldType[] = ['Text', 'Secret', 'Url'];
   readonly keyMax = KEY_MAX;
+  readonly labelMax = LABEL_MAX;
 
   labelAr = '';
   labelEn = '';
@@ -66,8 +69,14 @@ export class IntegrationFieldDialogComponent {
     return this.data.existingKeys.includes(key) ? 'd3.integrationField.errors.keyExists' : null;
   }
 
+  /** maxlength stops typing past the limit; this also covers a value set some other way. */
+  private labelOk(label: string): boolean {
+    const l = label.trim();
+    return !!l && l.length <= LABEL_MAX;
+  }
+
   get canSubmit(): boolean {
-    return !this.submitting && !!this.labelAr.trim() && !!this.labelEn.trim()
+    return !this.submitting && this.labelOk(this.labelAr) && this.labelOk(this.labelEn)
       && !!this.key.trim() && !this.keyError && this.isRequired !== null;
   }
 

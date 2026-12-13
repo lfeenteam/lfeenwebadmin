@@ -17,6 +17,38 @@ export const OFFER_LIMITS = {
 
 export const OFFER_DAYS = ['Sat', 'Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri'];
 
+/**
+ * The API stores days as numbers (0 = Sunday … 6 = Saturday) or "All" (BUG-3955);
+ * the form works with the day names in OFFER_DAYS.
+ */
+const API_DAY_NUMBER: Record<string, number> = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 };
+export const ALL_DAYS = 'All';
+
+/** "1" / "6,0" → "Mon" / "Sat,Sun" in week order; "All", empty or null → "" (every day). Names pass through. */
+export function daysFromApi(value: unknown): string {
+  if (empty(value)) return '';
+  const tokens = String(value).split(',').map((p) => p.trim()).filter(Boolean);
+  if (tokens.some((t) => t.toLowerCase() === ALL_DAYS.toLowerCase())) return '';
+  const picked = new Set<string>();
+  const unknown: string[] = [];
+  tokens.forEach((t) => {
+    const byNumber = /^\d+$/.test(t)
+      ? Object.keys(API_DAY_NUMBER).find((d) => API_DAY_NUMBER[d] === Number(t))
+      : undefined;
+    const day = byNumber ?? OFFER_DAYS.find((d) => d.toLowerCase() === t.toLowerCase());
+    day ? picked.add(day) : unknown.push(t);
+  });
+  // An unknown token stays so the validator flags it instead of silently dropping the rule.
+  return [...OFFER_DAYS.filter((d) => picked.has(d)), ...unknown].join(',');
+}
+
+/** "Sat,Sun" → "6,0"; no day picked → "All". */
+export function daysToApi(value: unknown): string {
+  const days = String(value ?? '').split(',').map((p) => p.trim().toLowerCase()).filter(Boolean);
+  const numbers = OFFER_DAYS.filter((d) => days.includes(d.toLowerCase())).map((d) => API_DAY_NUMBER[d]);
+  return numbers.length ? numbers.join(',') : ALL_DAYS;
+}
+
 /** Offer ids are positive whole numbers; anything else in the URL can't be an offer (BUG-2991). */
 export const isOfferId = (id: number | undefined): id is number =>
   Number.isSafeInteger(id) && (id as number) > 0;
@@ -87,7 +119,10 @@ export function happyHourWindow(
   return { start: s, end: e, overnight: s > e };
 }
 
-/** Comma separated list of known day names, e.g. "Sat,Sun". */
+/**
+ * Comma separated list of known day names, e.g. "Sat,Sun". The form holds names only:
+ * patch() converts the API's numbers in and cleanValue() converts back (daysFromApi / daysToApi).
+ */
 export const daysOfWeekValidator: ValidatorFn = (c) => {
   if (empty(c.value)) return null;
   const parts = String(c.value).split(',').map((p) => p.trim());

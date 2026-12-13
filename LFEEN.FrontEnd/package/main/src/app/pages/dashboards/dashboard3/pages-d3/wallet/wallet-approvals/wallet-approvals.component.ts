@@ -6,7 +6,7 @@ import { MatDialog } from '@angular/material/dialog';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { TablerIconsModule } from 'angular-tabler-icons';
 import { ToastrService } from 'ngx-toastr';
-import { Observable, Subscription } from 'rxjs';
+import { Observable, Subscription, catchError, finalize, forkJoin, of } from 'rxjs';
 import { format } from 'date-fns';
 import { ar, enUS } from 'date-fns/locale';
 import { MaterialModule } from 'src/app/material.module';
@@ -14,7 +14,7 @@ import { DashboardEmptyComponent } from 'src/app/components/dashboard3/dashboard
 import { DashboardLoadingComponent } from 'src/app/components/dashboard3/dashboard-loading/dashboard-loading.component';
 import { parseApiUtc } from 'src/app/utils/date-format.util';
 import { appLocale } from 'src/app/utils/locale-format.util';
-import { WalletAttachment, WalletPendingAdjustment } from '../interfaces/wallet.model';
+import { WalletCategory, WalletPendingAdjustment } from '../interfaces/wallet.model';
 import { resolveWalletError, walletErrorCode } from '../interfaces/wallet-error.util';
 import { WalletService } from '../services/wallet.service';
 import {
@@ -32,7 +32,7 @@ interface PendingRow {
   reason: string;
   requestedBy: string | null;
   date: Date | null;
-  attachments: WalletAttachment[];
+  attachmentCount: number;
 }
 
 const EMPTY = '-';
@@ -58,6 +58,8 @@ export class WalletApprovalsComponent implements OnInit {
   loadError = false;
   forbidden = false;
   rows: PendingRow[] = [];
+  /** Names for the raw `category` value the pending list sends. */
+  private categories: WalletCategory[] = [];
   /** Request ids with an approve/reject in flight — their buttons are disabled. */
   busy = new Set<string>();
 
@@ -69,7 +71,11 @@ export class WalletApprovalsComponent implements OnInit {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(event => {
         this.currentLang = event.lang;
-        this.rows = this.rows.map(r => this.toRow(r.item));
+        try {
+          this.rows = this.rows.map(r => this.toRow(r.item));
+        } catch {
+          // Keep the rows as they are rather than break the page on a language switch.
+        }
       });
   }
 
@@ -96,18 +102,29 @@ export class WalletApprovalsComponent implements OnInit {
     this.loading = true;
     this.loadError = false;
     this.forbidden = false;
-    this.loadRequest = this.service.getPendingAdjustments().subscribe({
-      next: list => {
-        this.rows = list.map(i => this.toRow(i));
-        this.loading = false;
-      },
-      error: err => {
-        this.rows = [];
-        this.loading = false;
-        this.loadError = true;
-        this.forbidden = (err as { status?: number })?.status === 403;
-      },
-    });
+    // Category names are only labels: if /categories fails, the raw value is shown.
+    const categories$ = this.service.getCategories().pipe(catchError(() => of([] as WalletCategory[])));
+    this.loadRequest = forkJoin({ list: this.service.getPendingAdjustments(), categories: categories$ })
+      // Whatever happens below (a payload of an unexpected shape included), the spinner ends.
+      .pipe(finalize(() => { this.loading = false; }))
+      .subscribe({
+        next: ({ list, categories }) => {
+          this.categories = categories ?? [];
+          try {
+            this.rows = list.map(i => this.toRow(i));
+          } catch {
+            this.rows = [];
+            this.loadError = true;
+          }
+          this.loading = false;
+        },
+        error: err => {
+          this.rows = [];
+          this.loading = false;
+          this.loadError = true;
+          this.forbidden = (err as { status?: number })?.status === 403;
+        },
+      });
   }
 
   fmtAmount(value: number): string {
@@ -173,18 +190,22 @@ export class WalletApprovalsComponent implements OnInit {
   }
 
   private toRow(i: WalletPendingAdjustment): PendingRow {
-    const categoryName = (this.currentLang === 'en' ? i.categoryNameEn : i.categoryNameAr) || i.category || EMPTY;
-    const requestedBy = (i.requestedByAdminName || i.requestedBy || '').trim() || null;
+    const category = i.category ? this.categories.find(c => c.value === i.category) : undefined;
+    const categoryName = (category && (this.currentLang === 'en' ? category.nameEn : category.nameAr))
+      || i.category || EMPTY;
+    const accountId = i.accountId ?? '';
+    const amount = Number(i.amount) || 0;
     return {
       item: i,
-      merchantLabel: i.merchantName?.trim() || `${i.merchantAccountId.slice(0, 8)}…`,
-      isCredit: i.amount > 0,
-      amount: i.amount,
+      // The API sends no merchant name; the link opens the merchant's wallet.
+      merchantLabel: accountId ? `${accountId.slice(0, 8)}…` : EMPTY,
+      isCredit: amount > 0,
+      amount,
       categoryName,
       reason: i.reason?.trim() || EMPTY,
-      requestedBy,
-      date: parseApiUtc(i.requestedAtUtc ?? i.createdAtUtc ?? ''),
-      attachments: i.attachments ?? [],
+      requestedBy: i.requestedByAdminName?.trim() || null,
+      date: parseApiUtc(i.createdAt),
+      attachmentCount: Math.max(0, Number(i.attachmentCount) || 0),
     };
   }
 }

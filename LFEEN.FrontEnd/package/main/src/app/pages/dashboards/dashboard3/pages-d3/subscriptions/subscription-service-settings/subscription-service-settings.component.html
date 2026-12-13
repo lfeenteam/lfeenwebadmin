@@ -327,16 +327,16 @@
             <div class="tier-form-grid">
               <div class="tier-form-field">
                 <label class="field-label" for="tier-name-ar">{{ 'd3.serviceTiers.form.nameAr' | translate }} *</label>
-                <input id="tier-name-ar" type="text" class="inline-input" [(ngModel)]="newTier.nameAr"
+                <input id="tier-name-ar" type="text" class="inline-input" [attr.maxlength]="tierNameMax" [(ngModel)]="newTier.nameAr"
                   [placeholder]="'d3.serviceTiers.form.nameArPlaceholder' | translate" />
               </div>
               <div class="tier-form-field">
                 <label class="field-label" for="tier-name-en">{{ 'd3.serviceTiers.form.nameEn' | translate }} *</label>
-                <input id="tier-name-en" type="text" class="inline-input" dir="ltr" [(ngModel)]="newTier.nameEn" placeholder="Premium" />
+                <input id="tier-name-en" type="text" class="inline-input" dir="ltr" [attr.maxlength]="tierNameMax" [(ngModel)]="newTier.nameEn" placeholder="Premium" />
               </div>
               <div class="tier-form-field">
                 <label class="field-label" for="tier-key">{{ 'd3.serviceTiers.form.key' | translate }} *</label>
-                <input id="tier-key" type="text" class="inline-input" dir="ltr" [(ngModel)]="newTier.key" placeholder="premium" />
+                <input id="tier-key" type="text" class="inline-input" dir="ltr" [attr.maxlength]="tierKeyMax" [(ngModel)]="newTier.key" placeholder="premium" />
                 @if (newTierKeyInvalid) {
                   <span class="field-error">{{ 'd3.serviceTiers.keyInvalid' | translate }}</span>
                 } @else {
@@ -512,8 +512,8 @@
 
       @if (addingFeature) {
         <div class="inline-form m-t-16">
-          <input type="text" class="inline-input" [(ngModel)]="newFeature.textAr" [placeholder]="'d3.serviceFeatures.textAr' | translate" />
-          <input type="text" class="inline-input" dir="ltr" [(ngModel)]="newFeature.textEn" [placeholder]="'d3.serviceFeatures.textEn' | translate" />
+          <input type="text" class="inline-input" [attr.maxlength]="featureTextMax" [(ngModel)]="newFeature.textAr" [placeholder]="'d3.serviceFeatures.textAr' | translate" />
+          <input type="text" class="inline-input" dir="ltr" [attr.maxlength]="featureTextMax" [(ngModel)]="newFeature.textEn" [placeholder]="'d3.serviceFeatures.textEn' | translate" />
           <div class="d-flex align-items-center gap-8">
             <button type="button" class="confirm-btn" [disabled]="!canSaveFeature" (click)="saveFeature()">{{ 'common.save' | translate }}</button>
             <button type="button" class="row-action-btn" [attr.aria-label]="'common.cancel' | translate" [disabled]="savingFeature" (click)="cancelAddFeature()">

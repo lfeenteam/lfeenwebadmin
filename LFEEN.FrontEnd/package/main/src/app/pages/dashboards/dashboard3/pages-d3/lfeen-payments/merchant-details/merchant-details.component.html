@@ -358,7 +358,7 @@
         <header class="dt-card-h">
           <h2><span class="dt-ic"><i-tabler name="chart-bar" class="icon-16"></i-tabler></span>{{ 'd3.lfeenPayments.limits.title' | translate }}</h2>
           @if (can.manageMerchants && !limitsEditing) {
-            <button #editLimitsBtn type="button" class="dt-icon-btn" (click)="editLimits()" [matTooltip]="'d3.lfeenPayments.detail.editLimits' | translate"
+            <button data-edit-limits type="button" class="dt-icon-btn" (click)="editLimits()" [matTooltip]="'d3.lfeenPayments.detail.editLimits' | translate"
               [attr.aria-label]="'d3.lfeenPayments.detail.editLimits' | translate">
               <i-tabler name="pencil" class="icon-16"></i-tabler>
             </button>

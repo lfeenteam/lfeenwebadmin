@@ -1,8 +1,29 @@
 import {
   TICKET_ATTACHMENT_ACCEPT, TICKET_ATTACHMENT_MAX_BYTES, TicketDetail,
   findTicketAttachment, isAllowedTicketAttachment, ticketAttachmentRejection,
-  normalizeComplaintReason,
+  normalizeComplaintReason, isClosedTicketStatus,
 } from './complaint.model';
+
+// BUG-3904: the client chat opens read-only for every final session state, not only
+// Resolved/Closed — ClosedByAdmin/ClosedByClient deep links offered Close and a composer.
+describe('isClosedTicketStatus', () => {
+  it('treats every final client session state as closed', () => {
+    for (const s of ['Resolved', 'Closed', 'ClosedByClient', 'ClosedByAdmin']) {
+      expect(isClosedTicketStatus(s)).withContext(s).toBeTrue();
+    }
+  });
+
+  it('treats any status with a closedAtUtc as closed', () => {
+    expect(isClosedTicketStatus('InProgress', '2026-12-01T03:50:00Z')).toBeTrue();
+  });
+
+  it('keeps open states open', () => {
+    for (const s of ['New', 'BotHandling', 'PendingAgent', 'Assigned', 'InProgress', 'WaitingForClient']) {
+      expect(isClosedTicketStatus(s, null)).withContext(s).toBeFalse();
+    }
+    expect(isClosedTicketStatus(undefined)).toBeFalse();
+  });
+});
 
 // TAS-0363: a complaint's reason is shown by its name whichever way the API sends it.
 describe('normalizeComplaintReason', () => {

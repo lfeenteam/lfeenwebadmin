@@ -70,7 +70,7 @@
         <p [class]="S.sectionSub">{{ 'd3.sections.appsPerformanceHint' | translate }}</p>
       </header>
 
-      <div [class]="'tw-grid tw-gap-4 max-lg:tw-grid-cols-1 ' + (appPanels().length === 1 ? 'tw-grid-cols-1' : 'tw-grid-cols-2')">
+      <div [class]="'tw-grid tw-gap-4 ' + appPanelsGridClass()">
         @for (panel of appPanels(); track panel.key; let p = $index) {
           <article [class]="S.panel + ' ' + toneClass(panel.tone)" [style.animation-delay.ms]="p * 120">
             <header class="tw-flex tw-items-center tw-gap-3 tw-mb-[18px]">
@@ -178,7 +178,9 @@
         <svg class="tw-w-4 tw-h-4 tw-fill-amber-600" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.6l2.5 5.1 5.6.8-4 4 .9 5.6L12 16.4l-5 2.7.9-5.6-4-4 5.6-.8z" /></svg>
       }
     </span>
-    <span class="tw-truncate tw-text-xs tw-font-bold tw-text-muted tw-leading-[1.35]">{{ card.title | translate }}</span>
+    <!-- Wraps to a second line rather than being cut (BUG-3963); the full title stays in the tooltip. -->
+    <span class="tw-line-clamp-2 tw-break-words tw-text-xs tw-font-bold tw-text-muted tw-leading-[1.35]"
+          [attr.title]="card.title | translate">{{ card.title | translate }}</span>
   </span>
   @if (card.link) {
     <span [class]="S.tileGo" aria-hidden="true">

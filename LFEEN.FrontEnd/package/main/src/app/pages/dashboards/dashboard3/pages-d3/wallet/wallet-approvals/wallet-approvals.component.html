@@ -49,7 +49,11 @@
               </td>
               <td class="p-24">
                 <span class="mobile-field-label">{{ 'd3.wallet.approvals.merchant' | translate }}</span>
-                <a class="merchant-link" [routerLink]="['/d3/wallet', row.item.merchantAccountId]">{{ row.merchantLabel }}</a>
+                @if (row.item.accountId) {
+                  <a class="merchant-link" [routerLink]="['/d3/wallet', row.item.accountId]" [title]="row.item.accountId">{{ row.merchantLabel }}</a>
+                } @else {
+                  <span>{{ row.merchantLabel }}</span>
+                }
               </td>
               <td class="p-24">
                 <span class="mobile-field-label">{{ 'd3.wallet.table.amount' | translate }}</span>
@@ -68,20 +72,14 @@
               </td>
               <td class="p-24">
                 <div class="row-actions">
-                  @if (row.attachments.length) {
-                    <button type="button" class="row-action-btn" [matMenuTriggerFor]="attachmentsMenu"
-                            [attr.aria-label]="'d3.wallet.table.attachments' | translate">
+                  @if (row.attachmentCount) {
+                    <!-- The pending list sends only a count, not the files. -->
+                    <span class="row-action-btn" role="img"
+                          [attr.aria-label]="('d3.wallet.table.attachments' | translate) + ': ' + row.attachmentCount"
+                          [title]="'d3.wallet.table.attachments' | translate">
                       <i-tabler name="paperclip" class="icon-16"></i-tabler>
-                      <span class="attach-count">{{ row.attachments.length }}</span>
-                    </button>
-                    <mat-menu #attachmentsMenu="matMenu">
-                      @for (a of row.attachments; track a.id) {
-                        <a mat-menu-item [href]="a.url" target="_blank" rel="noopener">
-                          <i-tabler [name]="a.contentType === 'application/pdf' ? 'file-type-pdf' : 'photo'" class="icon-16"></i-tabler>
-                          <span>{{ a.fileName }}</span>
-                        </a>
-                      }
-                    </mat-menu>
+                      <span class="attach-count">{{ row.attachmentCount }}</span>
+                    </span>
                   }
                   <button type="button" class="decision-btn decision-btn--reject" [disabled]="busy.has(row.item.id)" (click)="reject(row)">
                     {{ 'd3.wallet.approvals.reject' | translate }}

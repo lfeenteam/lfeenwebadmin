@@ -23,7 +23,7 @@ import {
   normalizeDisplayChannel,
 } from './interfaces/platform-offer.model';
 import { PlatformOffersService } from './services/platform-offers.service';
-import { OFFER_DAYS, happyHourWindow, isOfferId, toHhmm } from './platform-offer.validators';
+import { OFFER_DAYS, daysFromApi, happyHourWindow, isOfferId, toHhmm } from './platform-offer.validators';
 import { DashboardEmptyComponent } from 'src/app/components/dashboard3/dashboard-empty/dashboard-empty.component';
 import { appLocale } from 'src/app/utils/locale-format.util';
 import { PermissionService } from '../../services/permission.service';
@@ -266,10 +266,11 @@ export class PlatformOfferDetailComponent implements OnInit {
     ];
   }
 
-  /** "Sat,Sun" → ["السبت", "الأحد"] for the day chips. */
+  /** "6,0" (API numbers, 0 = Sunday) → ["السبت", "الأحد"]; "All" or no value → ["كل الأيام"] (BUG-3955). */
   dayList(value: string | number | null | undefined): string[] {
-    if (value === null || value === undefined || String(value).trim() === '') return [];
-    return String(value).split(',').map((p) => p.trim()).filter(Boolean).map((p) => {
+    const names = daysFromApi(value);
+    if (!names) return [this.tr.instant('d3.platformOffers.weekDays.All')];
+    return names.split(',').map((p) => {
       const day = OFFER_DAYS.find((d) => d.toLowerCase() === p.toLowerCase());
       return day ? this.tr.instant(`d3.platformOffers.weekDays.${day}`) : p;
     });
@@ -350,19 +351,9 @@ export class PlatformOfferDetailComponent implements OnInit {
     if (end) return this.tr.instant('d3.platformOffers.happyHour.until', { end });
     return '—';
   }
-  /** "Sat,Sun" → "السبت، الأحد"; an unknown token is shown as sent so the rule is never hidden. */
+  /** "6,0" → "السبت، الأحد"; an unknown token is shown as sent so the rule is never hidden. */
   daysLabel(value: string | number | null | undefined): string {
-    if (value === null || value === undefined || String(value).trim() === '') return '—';
-    const sep = this.dir() === 'rtl' ? '، ' : ', ';
-    return String(value)
-      .split(',')
-      .map((p) => p.trim())
-      .filter(Boolean)
-      .map((p) => {
-        const day = OFFER_DAYS.find((d) => d.toLowerCase() === p.toLowerCase());
-        return day ? this.tr.instant(`d3.platformOffers.weekDays.${day}`) : p;
-      })
-      .join(sep);
+    return this.dayList(value).join(this.dir() === 'rtl' ? '، ' : ', ');
   }
   amount(value: number | null | undefined): string {
     if (value === null || value === undefined) return '—';

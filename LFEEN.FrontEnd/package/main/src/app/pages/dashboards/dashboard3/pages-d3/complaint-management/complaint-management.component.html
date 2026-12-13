@@ -112,7 +112,8 @@
           [viewOnly]="activeTab() === 'resolved' || activeTab() === 'ratings'"
           (close)="closeChat()"
           (resolve)="onResolve(selectedComplaint()!)"
-          (claimed)="onTicketClaimed($event)">
+          (claimed)="onTicketClaimed($event)"
+          (claimConflict)="onTicketClaimConflict($event)">
         </app-complaint-chat>
       </div>
     }

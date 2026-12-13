@@ -107,7 +107,9 @@ const REFERENCE_ROUTES: Record<string, (id: string) => NotificationDestination> 
   // MerchantSettlementDebt: referenceId = the merchant's accountId — opens the
   // "Merchant debts" tab of Settlements filtered on that merchant.
   MerchantSettlement: id => ({ commands: ['settlements'], queryParams: { tab: 'debts', accountId: id } }),
-  Booking:           () => ({ commands: ['bookings'] }),
+  // referenceId = the booking's id — opens the bookings list with that booking's details
+  // drawer open, through the same ?booking= the header search uses (TAS-2999, BUG-3987).
+  Booking:           id => ({ commands: ['bookings'], queryParams: { booking: id } }),
   // Opens the activation-requests tab with this request open (no single-request endpoint).
   DemoActivationRequest: id => ({ commands: ['demo-accounts', 'activation-requests', id] }),
   // referenceId = the demo account's id (DemoSignupOpened) — its page has new PIN / extend / stop.
