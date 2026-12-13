@@ -1,4 +1,4 @@
-import { ChangeDetectorRef, Component, HostListener, OnDestroy, OnInit, computed, effect, inject } from '@angular/core';
+import { ChangeDetectorRef, Component, ElementRef, HostListener, OnDestroy, OnInit, ViewChild, computed, effect, inject } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
 import { ActivatedRoute, NavigationEnd, Router, RouterModule } from '@angular/router';
 import { SidebarComponent } from '../../../components/dashboard3/sidebar/sidebar.component';
@@ -17,6 +17,7 @@ import { PageTitleOverrideService } from './services/page-title-override.service
 import { PageBreadcrumbTrailService } from './services/page-breadcrumb-trail.service';
 import { ClientSupportHubService } from './services/client-support-hub.service';
 import { AdminNotificationsStore } from './services/admin-notifications-store.service';
+import { ShellScrollRestorationService } from './services/shell-scroll-restoration.service';
 import { Title } from '@angular/platform-browser';
 import { TranslateService } from '@ngx-translate/core';
 import { environment } from 'src/environments/environment';
@@ -46,9 +47,15 @@ function readSidebarCollapsed(): boolean {
   ],
   templateUrl: './dashboard3.component.html',
   styleUrl: './dashboard3.component.scss',
+  providers: [ShellScrollRestorationService],
 })
 export class AppDashboard3Component implements OnInit, OnDestroy {
   private settings = inject(CoreService);
+
+  // main.page-content is the shell's only scroller, so back/forward restore its scroll here
+  // (the router's withInMemoryScrolling only handles the window) — BUG-3973.
+  @ViewChild('pageContent', { static: true }) private pageContent?: ElementRef<HTMLElement>;
+  private readonly scrollRestoration = inject(ShellScrollRestorationService);
 
   // Sourced from CoreService's signal (not translate.currentLang) so the dir
   // attribute — which the sidebar/header/every routed page inherit from —
@@ -135,6 +142,7 @@ export class AppDashboard3Component implements OnInit, OnDestroy {
     this.applyRouteHeaderData();
     this.updateBrowserTitle();
     this.connectHubIfAuthenticated();
+    if (this.pageContent) this.scrollRestoration.attach(this.pageContent.nativeElement);
     this.routeSub = this.router.events
       .pipe(filter((event) => event instanceof NavigationEnd))
       .subscribe(() => {

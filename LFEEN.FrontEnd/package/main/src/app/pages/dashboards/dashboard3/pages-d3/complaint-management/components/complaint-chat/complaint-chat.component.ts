@@ -1,6 +1,7 @@
 import { AfterViewChecked, Component, ElementRef, EventEmitter, Input, OnChanges, OnDestroy, Output, SimpleChanges, ViewChild, computed, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { HttpErrorResponse } from '@angular/common/http';
 import { TablerIconsModule } from 'angular-tabler-icons';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { Subscription, finalize } from 'rxjs';
@@ -53,6 +54,8 @@ export class ComplaintChatComponent implements OnChanges, OnDestroy, AfterViewCh
   private ticketScopedSubs = new Subscription();
 
   messageText = '';
+  /** BUG-3905: same limit as the API (ClientSupportMessage.Body is nvarchar(4000)). */
+  readonly maxMessageLength = 4000;
   sending = signal(false);
   clientOnline = signal(false);
   clientTyping = signal(false);
@@ -304,6 +307,12 @@ export class ComplaintChatComponent implements OnChanges, OnDestroy, AfterViewCh
   send(): void {
     const text = this.messageText.trim();
     if (!text || this.sending() || !this.canManage() || this.readOnly) return;
+    // BUG-3905: stop an over-long reply here (button and Enter both land in send())
+    // and keep the text so the agent can shorten it.
+    if (text.length > this.maxMessageLength) {
+      this.toastr.error(this.translate.instant('d3.complaints.chat.tooLong'));
+      return;
+    }
 
     this.messageText = '';
     this.hub.sendTyping(this.complaint.chatExternalId, false);
@@ -316,10 +325,14 @@ export class ComplaintChatComponent implements OnChanges, OnDestroy, AfterViewCh
       this.service.sendClientTicketMessage(this.complaint.id, text)
         .pipe(finalize(() => this.sending.set(false)))
         .subscribe({
-          error: () => {
+          error: (err: unknown) => {
             // Restore what the agent typed — a failed send shouldn't lose their message.
             this.messageText = text;
-            this.toastr.error(this.translate.instant('d3.toast.errorOp'));
+            // BUG-3905: only the API's too-long rejection gets its own message; every other
+            // failure keeps the generic toast.
+            const tooLong = err instanceof HttpErrorResponse
+              && err.error?.errorCode === 'SUPPORT_CHAT_MESSAGE_TOO_LONG';
+            this.toastr.error(this.translate.instant(tooLong ? 'd3.complaints.chat.tooLong' : 'd3.toast.errorOp'));
           },
         });
     }, err => {

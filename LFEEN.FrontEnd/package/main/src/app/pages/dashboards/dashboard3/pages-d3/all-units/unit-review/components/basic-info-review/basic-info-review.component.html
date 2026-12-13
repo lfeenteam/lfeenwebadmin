@@ -196,7 +196,8 @@
             {{ 'd3.unitReview.finalNotes.label' | translate }}
             <small class="tw-font-semibold tw-text-[var(--d3-ink-500)]">{{ 'd3.unitReview.finalNotes.requiredHint' | translate }}</small>
           </label>
-          <textarea id="ubi-notes" rows="4" class="bi-textarea" [(ngModel)]="finalNotes" [placeholder]="'d3.unitReview.finalNotes.placeholder' | translate"></textarea>
+          <textarea id="ubi-notes" rows="4" class="bi-textarea" [(ngModel)]="finalNotes" [attr.maxlength]="reasonMax" [placeholder]="'d3.unitReview.finalNotes.placeholder' | translate"></textarea>
+          <div class="tw-mt-1 tw-text-end tw-text-[11px] tw-tabular-nums tw-text-site-faint"><span dir="ltr">{{ (finalNotes || '').length }} / {{ reasonMax }}</span></div>
           <div class="tw-mt-3 tw-flex tw-flex-col tw-gap-2 sm:tw-flex-row xl:tw-flex-col">
             <button class="bi-btn bi-btn--ok" type="button" [disabled]="!!finalNotes.trim()" (click)="submitDecision('approved')">
               <i-tabler name="circle-check" class="icon-18"></i-tabler>

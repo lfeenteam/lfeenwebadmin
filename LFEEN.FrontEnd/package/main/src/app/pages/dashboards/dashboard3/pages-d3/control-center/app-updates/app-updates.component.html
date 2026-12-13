@@ -97,13 +97,21 @@
             <i-tabler name="chart-bar-off" class="icon-16"></i-tabler>
             <span>{{ 'd3.controlCenter.updates.impact.noData' | translate }}</span>
           </div>
+        } @else if (impact.affectedInstalls === 0) {
+          <!-- Data exists but no install is below the new minimum: nothing to warn about. -->
+          <div class="cc-info-note">
+            <i-tabler name="circle-check" class="icon-16"></i-tabler>
+            <span>
+              {{ 'd3.controlCenter.updates.impact.none' | translate:{ version: impact.minVersion } }}
+            </span>
+          </div>
         } @else {
           <div class="cc-warn-note">
             <i-tabler name="alert-triangle" class="icon-16"></i-tabler>
             <div class="up-impact">
               <span>
-                {{ 'd3.controlCenter.updates.impact.warning' | translate:{
-                  version: impact.minVersion, count: fmt(impact.affectedInstalls), percent: fmt(impact.affectedPercent)
+                {{ 'd3.controlCenter.updates.impact.warning' | appPlural: impact.affectedInstalls : {
+                  version: impact.minVersion, percent: fmt(impact.affectedPercent)
                 } }}
               </span>
               @if (impact.affectedVersions.length) {

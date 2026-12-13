@@ -366,14 +366,17 @@
         </header>
         <div class="dt-card-b">
           @if (!limitsEditing) {
+            @let perPayment = riyals(merchant.maxAmount);
+            @let perLink = riyals(merchant.maxAmountLink);
+            <!-- --dt-len lets a long amount shrink to its tile's width; short ones stay at 22px. -->
             <div class="dt-limits">
               <div>
                 <small>{{ 'd3.lfeenPayments.detail.perPayment' | translate }}</small>
-                <b>{{ riyals(merchant.maxAmount) }} <app-lp-riyal></app-lp-riyal></b>
+                <b [style.--dt-len]="perPayment.length">{{ perPayment }} <app-lp-riyal></app-lp-riyal></b>
               </div>
               <div>
                 <small>{{ 'd3.lfeenPayments.detail.perLink' | translate }}</small>
-                <b>{{ riyals(merchant.maxAmountLink) }} <app-lp-riyal></app-lp-riyal></b>
+                <b [style.--dt-len]="perLink.length">{{ perLink }} <app-lp-riyal></app-lp-riyal></b>
               </div>
             </div>
           } @else {

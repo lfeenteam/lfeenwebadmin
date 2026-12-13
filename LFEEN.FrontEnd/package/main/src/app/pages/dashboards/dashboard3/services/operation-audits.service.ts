@@ -16,6 +16,7 @@ import {
   AuditDatePreset,
   AuditFilterSelection
 } from '../interfaces/operation-audit.model';
+import { clampSearch } from '../utils/search-text.util';
 
 const DEFAULT_PAGE_SIZE = 10;
 
@@ -133,7 +134,8 @@ export class OperationAuditsService {
 
   // ── Filters ────────────────────────────────────────────────
   setSearch(query: string): void {
-    this.search$.next(query);
+    // Past 100 characters the API answers 400 LIST_SEARCH_TOO_LONG (BUG-3700).
+    this.search$.next(clampSearch(query));
   }
 
   setDepartment(departmentId: string): void {
@@ -186,6 +188,10 @@ export class OperationAuditsService {
     }
 
     if (err.status === 400) {
+      // The rejected filters are still applied, so the previous rows and counts no longer
+      // match them (BUG-3700): show an empty table and "—" in the stat cards instead.
+      this.list.set(emptyAuditList(this.filters()));
+      // The API localizes `message` by Accept-Language.
       this.toastr.error(err.error?.message || this.translate.instant('d3.toast.errorOp'));
       return;
     }
@@ -202,6 +208,24 @@ export class OperationAuditsService {
     });
     return `${this.apiUrl}?${params}`;
   }
+}
+
+/** No rows, and a summary of unknown counts so the stat cards show "—" rather than 0. */
+function emptyAuditList(filters: AdminOperationAuditFilters): AdminOperationAuditList {
+  return {
+    items: [],
+    totalCount: 0,
+    page: filters.page,
+    pageSize: filters.pageSize,
+    totalPages: 1,
+    summary: {
+      totalOperations: null,
+      successfulOperations: null,
+      failedOperations: null,
+      userErrorOperations: null,
+      deniedOperations: null
+    }
+  };
 }
 
 function presetStart(preset: AuditDatePreset): Date {

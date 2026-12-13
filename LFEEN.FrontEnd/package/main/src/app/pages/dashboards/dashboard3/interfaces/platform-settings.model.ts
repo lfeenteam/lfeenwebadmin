@@ -60,6 +60,11 @@ export interface ReviewRewardSettings {
   /** Put in the field when the reward is turned on and amountSar is 0. */
   defaultAmountSar: number;
   maxAmountSar: number;
+  /**
+   * Smallest amount that still rounds to 1 point at the current rate (newer backends only).
+   * Missing → the page works it out from pointsToSarRate.
+   */
+  minAmountSar?: number | null;
   /** null = still the platform defaults. */
   updatedAt: string | null;
 }

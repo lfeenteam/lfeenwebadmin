@@ -418,9 +418,23 @@ $soft: var(--d3-slate-100);
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px;
-  > div { padding: 14px; border-radius: 16px; background: var(--d3-slate-50); min-width: 0; }
+  // inline-size container: 100cqi = the tile's content width, so the amount can size itself to it.
+  > div { padding: 14px; border-radius: 16px; background: var(--d3-slate-50); min-width: 0; container-type: inline-size; }
   small { display: block; font-size: 12px; font-weight: 700; color: $sub; }
-  b { display: flex; align-items: center; gap: 6px; margin-top: 4px; font-size: 22px; font-weight: 900; color: $ink; font-variant-numeric: tabular-nums; }
+  b {
+    display: flex;
+    flex-wrap: wrap; // no room left: the currency drops under the amount instead of spilling out of the tile
+    align-items: center;
+    gap: 2px 6px;
+    margin-top: 4px;
+    font-size: 22px; // fallback where container units aren't supported
+    // An amount is ~0.52em per character, so a short one (≤ 10 chars, e.g. 100,000.00) keeps 22px on
+    // every tile width the card gets, and a long one (1,234,567.89) shrinks just enough to fit.
+    font-size: clamp(14px, calc(100cqi / (var(--dt-len, 1) * 0.52)), 22px);
+    font-weight: 900;
+    color: $ink;
+    font-variant-numeric: tabular-nums;
+  }
   app-lp-riyal { color: $sub; }
 }
 

@@ -46,6 +46,8 @@ const GENERAL_MAX_LENGTH: Record<GeneralField, number> = {
 };
 const GENERAL_FIELD_ORDER: GeneralField[] = ['platformName', 'platformUrl', 'supportEmail', 'timeZone'];
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+/** An enabled review reward must be worth at least 1 point. */
+const REWARD_MIN_AMOUNT_KEY = 'd3.settings.reviewReward.errors.minAmount';
 
 interface ActiveSession {
   id: string;
@@ -123,6 +125,19 @@ export class PlatformSettingsComponent implements OnInit, OnDestroy, HasUnsavedC
   readonly rewardEditable = computed(() => this.canManage() && !!this.reward() && !this.reward()!.isReadOnly);
   readonly rewardMax = computed(() => this.reward()?.maxAmountSar || REVIEW_REWARD_LIMITS.max);
   readonly rewardDefault = computed(() => this.reward()?.defaultAmountSar || REVIEW_REWARD_LIMITS.defaultAmount);
+  /**
+   * Smallest amount worth at least 1 point. The server's minAmountSar when sent; otherwise the
+   * smallest whole-halala amount strictly above half a point, since the backend rounds .5 to even
+   * (0.025 / 0.05 = 0.5 → 0 points). 0.05 SAR per point → 0.03.
+   */
+  readonly rewardMin = computed(() => {
+    const saved = this.reward();
+    if (saved?.minAmountSar && saved.minAmountSar > 0) return saved.minAmountSar;
+    if (!saved || !(saved.pointsToSarRate > 0)) return 0.01;
+    // toFixed drops float noise (0.05 * 50 = 2.5000000000000004) before flooring.
+    const halfPointInHalalas = Number((saved.pointsToSarRate * 50).toFixed(6));
+    return (Math.floor(halfPointInHalalas) + 1) / 100;
+  });
 
   // Security — 2FA, sessions and the login log below are sample data with no API
   // behind them, so the tab shows "coming soon" until this is wired.
@@ -356,6 +371,17 @@ export class PlatformSettingsComponent implements OnInit, OnDestroy, HasUnsavedC
     return Math.round(Number((amount / saved.pointsToSarRate).toFixed(6)));
   }
 
+  /**
+   * Live warning while the switch is on and the amount is under 1 point, shown instead of
+   * "= 0 points". Also covers older saved data below the minimum.
+   */
+  get rewardMinError(): string | null {
+    if (!this.rewardEnabled || !this.reward()) return null;
+    return this.rewardValidationKey(this.rewardAmount) === REWARD_MIN_AMOUNT_KEY
+      ? this.translate.instant(REWARD_MIN_AMOUNT_KEY, { min: this.rewardMin() })
+      : null;
+  }
+
   get rewardPointsLabel(): string {
     return formatAppNumber(this.rewardPoints, this.translate.currentLang);
   }
@@ -412,7 +438,7 @@ export class PlatformSettingsComponent implements OnInit, OnDestroy, HasUnsavedC
     const errorKey = this.rewardValidationKey(amount);
     if (errorKey) {
       this.rewardFieldError = this.translate.instant(errorKey, {
-        min: REVIEW_REWARD_LIMITS.min,
+        min: errorKey === REWARD_MIN_AMOUNT_KEY ? this.rewardMin() : REVIEW_REWARD_LIMITS.min,
         max: this.rewardMax(),
       });
       return;
@@ -436,6 +462,12 @@ export class PlatformSettingsComponent implements OnInit, OnDestroy, HasUnsavedC
         revertSwitch?.();
 
         if (err.status === 400) {
+          // The server's text for this one is English-only with the raw field name; show ours.
+          const code = err.error?.errorCode ?? err.error?.code;
+          if (code === 'REVIEW_REWARD_AMOUNT_TOO_SMALL') {
+            this.rewardFieldError = this.translate.instant(REWARD_MIN_AMOUNT_KEY, { min: this.rewardMin() });
+            return;
+          }
           const errors: { field?: string; message?: string }[] = Array.isArray(err.error?.errors) ? err.error.errors : [];
           const fieldMsg = errors.find(e => /amountsar$/i.test(e.field ?? '') && e.message)?.message;
           if (fieldMsg) {
@@ -457,12 +489,14 @@ export class PlatformSettingsComponent implements OnInit, OnDestroy, HasUnsavedC
     });
   }
 
-  /** Mirrors the backend rules (0–max, ≤ 2 decimals); above 0 while the switch is on. */
+  /** Mirrors the backend rules (0–max, ≤ 2 decimals, ≥ 1 point); above 0 while the switch is on. */
   private rewardValidationKey(amount: number | null): string | null {
     if (amount === null || amount === undefined || !isFinite(amount)) return 'd3.settings.reviewReward.errors.required';
     if (amount <= 0) return 'd3.settings.reviewReward.errors.aboveZero';
     if (amount > this.rewardMax()) return 'd3.settings.reviewReward.errors.range';
     if (Math.abs(amount * 100 - Math.round(amount * 100)) > 1e-6) return 'd3.settings.reviewReward.errors.decimals';
+    // Small epsilon so 0.03 typed by hand isn't refused against a computed 0.03.
+    if (amount < this.rewardMin() - 1e-9) return REWARD_MIN_AMOUNT_KEY;
     return null;
   }
 

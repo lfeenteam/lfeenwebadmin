@@ -43,6 +43,19 @@ $pad: 20px;
     border-top: 1px solid var(--d3-ink-200);
     background: var(--d3-ink-0);
   }
+
+  // BUG-3878: the hold / block alerts sit between the scrolling body and the actions. With several
+  // open refunds a hold alert grew to ~500px and squeezed the body to 32px on a phone, so cap it and
+  // let it scroll on its own. vh, not %: the dialog only has a max-height, so a % would not resolve.
+  > .payout-block-alert {
+    flex: 0 1 auto;
+    min-height: 0;
+    max-height: min(35vh, 260px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    scrollbar-color: currentColor transparent;
+  }
 }
 
 // Approve in the site's ink, like the other review screens.
@@ -58,7 +71,8 @@ $pad: 20px;
 
 .sd {
   flex: 1;
-  min-height: 0;
+  // BUG-3878: keep the amount readable even when alerts stack under it (the hero alone is taller).
+  min-height: min(25vh, 160px);
   display: flex;
   flex-direction: column;
   gap: 14px;

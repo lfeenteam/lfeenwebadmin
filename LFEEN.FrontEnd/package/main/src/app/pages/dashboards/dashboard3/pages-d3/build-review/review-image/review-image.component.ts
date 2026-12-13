@@ -15,6 +15,7 @@ import { ReviewEmptyStateComponent } from 'src/app/components/dashboard3/review-
 import { AppPluralPipe } from 'src/app/pipes/app-plural.pipe';
 import { CountUpDirective } from '../../../directives/count-up.directive';
 import { extractApiErrorMessage } from '../../../utils/api-error.util';
+import { REVIEW_REJECTION_REASON_MAX } from '../../../interfaces/review-text-limits.model';
 
 interface LocalPhoto {
   mediaId: number;
@@ -66,6 +67,7 @@ export class ReviewImageComponent implements OnInit {
   mainPhoto: LocalPhoto | null = null;
   photoGroups: LocalGroup[]    = [];
   sectionRejectionReason       = '';
+  readonly reasonMax = REVIEW_REJECTION_REASON_MAX;
   minRequired = 0;
 
   ngOnInit(): void {

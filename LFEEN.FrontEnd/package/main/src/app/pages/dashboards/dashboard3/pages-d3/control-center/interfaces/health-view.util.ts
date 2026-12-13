@@ -166,6 +166,31 @@ export interface SettingField {
   value: number | boolean | string | null;
 }
 
+export interface SettingBounds {
+  min: number;
+  max: number;
+}
+
+/**
+ * Ranges the core enforces on PUT insights/health/settings
+ * (UpdateAppHealthAlertSettingsCommandHandler). Checked in the form so an out-of-range value
+ * is caught under its field instead of coming back as the server's sentence. Fields not listed
+ * here have no local range and are left to the server.
+ */
+const SETTING_BOUNDS: Record<string, SettingBounds> = {
+  windowMinutes: { min: 1, max: 60 },
+  minRequests: { min: 1, max: 1_000_000 },
+  errorRatePercent: { min: 0.1, max: 100 },
+  updateRequiredPercent: { min: 0.1, max: 100 },
+  latencyP95WarningMs: { min: 50, max: 60_000 },
+};
+
+/** Allowed range for a settings field (by its last path segment), or null when it has none. */
+export function settingBounds(path: string): SettingBounds | null {
+  const leaf = path.split('.').pop() ?? path;
+  return Object.prototype.hasOwnProperty.call(SETTING_BOUNDS, leaf) ? SETTING_BOUNDS[leaf] : null;
+}
+
 /** Fields the server owns and the admin must not edit. */
 const READ_ONLY_SETTINGS = /^(id|updatedAt(Utc)?|updatedBy|createdAt(Utc)?|version|etag|rowVersion)$/i;
 

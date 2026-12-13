@@ -10,7 +10,7 @@ import { Subscription } from 'rxjs';
 import { DashboardEmptyComponent } from 'src/app/components/dashboard3/dashboard-empty/dashboard-empty.component';
 import { DashboardLoadingComponent } from 'src/app/components/dashboard3/dashboard-loading/dashboard-loading.component';
 import { ControlCenterError, parseControlCenterError } from '../../interfaces/control-center-error.util';
-import { SettingField, applySettings, fieldGroup, fieldLabel, settingFields } from '../../interfaces/health-view.util';
+import { SettingBounds, SettingField, applySettings, fieldGroup, fieldLabel, settingBounds, settingFields } from '../../interfaces/health-view.util';
 import { JsonObject } from '../../interfaces/ops-alerts.model';
 import { ControlCenterService } from '../../services/control-center.service';
 
@@ -104,10 +104,37 @@ export class HealthSettingsComponent implements OnInit {
   }
 
   /** Number inputs give null while empty or half-typed. */
-  invalid(field: SettingField): boolean {
+  missing(field: SettingField): boolean {
     if (field.kind !== 'number') return false;
     const v = this.values[field.path];
     return v === null || v === undefined || (typeof v === 'number' && !Number.isFinite(v));
+  }
+
+  bounds(field: SettingField): SettingBounds | null {
+    return field.kind === 'number' ? settingBounds(field.path) : null;
+  }
+
+  /** A number the core would refuse (e.g. windowMinutes 0 or errorRatePercent 500). */
+  outOfRange(field: SettingField): boolean {
+    const b = this.bounds(field);
+    if (!b || this.missing(field)) return false;
+    const v = this.values[field.path] as number;
+    return v < b.min || v > b.max;
+  }
+
+  invalid(field: SettingField): boolean {
+    return this.missing(field) || this.outOfRange(field);
+  }
+
+  /** Local message under the field: empty first, then out of range. */
+  localError(field: SettingField): string | null {
+    if (this.missing(field)) return this.translate.instant('d3.controlCenter.alerts.settings.numberRequired');
+    if (this.outOfRange(field)) {
+      const b = this.bounds(field)!;
+      const fmt = (n: number) => n.toLocaleString('en-US');
+      return this.translate.instant('d3.controlCenter.alerts.settings.outOfRange', { min: fmt(b.min), max: fmt(b.max) });
+    }
+    return null;
   }
 
   get dirty(): boolean {

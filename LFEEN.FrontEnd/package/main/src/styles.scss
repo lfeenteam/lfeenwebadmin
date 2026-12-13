@@ -499,6 +499,52 @@ html[dir="rtl"] .dir-icon {
     outline: 2px solid CanvasText;
     outline-offset: 1px;
   }
+
+  // Custom on/off switches (BUG-3985): track and knob are drawn with background only
+  // (border 0, white ::after knob), so forced-colors paints both Canvas and the whole
+  // switch disappears. Keyed on role="switch" so every custom switch (sv/dc/ar/fs/rd/
+  // ra/sfd/bf…) is covered. mat-slide-toggle's own button (.mdc-switch) is excluded —
+  // Material already handles it. forced-color-adjust: none keeps the system colours
+  // below (they follow the user's contrast theme), so the knob stays visible.
+  button[role='switch']:not(.mdc-switch),
+  input[type='checkbox'][role='switch'] {
+    forced-color-adjust: none;
+    border: 1px solid ButtonText !important;
+    background: Canvas !important;
+
+    &::after {
+      background: ButtonText !important;
+      box-shadow: none !important;
+    }
+
+    &:focus-visible {
+      outline: 2px solid CanvasText !important;
+      outline-offset: 2px;
+    }
+  }
+
+  button[role='switch'][aria-checked='true']:not(.mdc-switch),
+  input[type='checkbox'][role='switch']:checked {
+    border-color: Highlight !important;
+    background: Highlight !important;
+
+    &::after { background: HighlightText !important; }
+  }
+
+  button[role='switch']:not(.mdc-switch):disabled,
+  input[type='checkbox'][role='switch']:disabled {
+    border-color: GrayText !important;
+
+    &::after { background: GrayText !important; }
+  }
+
+  // Disabled but on (e.g. read-only admin): filled GrayText track so "on" still reads.
+  button[role='switch'][aria-checked='true']:not(.mdc-switch):disabled,
+  input[type='checkbox'][role='switch']:checked:disabled {
+    background: GrayText !important;
+
+    &::after { background: Canvas !important; }
+  }
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

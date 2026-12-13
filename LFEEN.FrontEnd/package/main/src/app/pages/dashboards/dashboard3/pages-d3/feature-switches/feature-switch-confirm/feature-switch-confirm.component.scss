@@ -19,6 +19,9 @@
   inset: 0;
   z-index: 401;
   display: grid;
+  // Explicit tracks sized to the wrap's content box: an implicit auto track would grow to the
+  // dialog's 560px, so its max-width/max-height: 100% would resolve against itself and overflow.
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
   place-items: center;
   padding: 16px;
   padding-top: max(16px, env(safe-area-inset-top, 0px));

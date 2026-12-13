@@ -320,8 +320,12 @@
           <textarea id="br-final-notes" rows="3"
             [(ngModel)]="finalNotes"
             [readonly]="viewOnly"
+            [attr.maxlength]="finalNotesMax"
             [placeholder]="'d3.buildReview.finalDecision.finalNotesOptionalPlaceholder' | translate"
             class="tw-box-border tw-w-full tw-resize-none tw-rounded-xl tw-border tw-border-solid tw-border-site-line tw-px-3 tw-py-2.5 tw-font-cairo tw-text-[13px] tw-leading-relaxed tw-text-site-ink tw-outline-none tw-transition-shadow tw-duration-hover placeholder:tw-text-site-faint focus:tw-border-site-ink focus:tw-shadow-[0_0_0_3px_rgba(17,17,16,0.06)] read-only:tw-bg-site-canvas"></textarea>
+          @if (!viewOnly) {
+            <div class="tw-mt-1 tw-text-end tw-text-[11px] tw-tabular-nums tw-text-site-faint"><span dir="ltr">{{ (finalNotes || '').length }} / {{ finalNotesMax }}</span></div>
+          }
         </div>
       }
 
@@ -401,7 +405,8 @@
 
                 <div class="final-notes-input">
                     <span class="input-label">{{ 'd3.buildReview.finalDecision.finalNotesLabel' | translate }}</span>
-                    <textarea [(ngModel)]="finalRejectionNotes" [placeholder]="'d3.buildReview.finalDecision.finalNotesPlaceholder' | translate" rows="3"></textarea>
+                    <textarea [(ngModel)]="finalRejectionNotes" [attr.maxlength]="finalNotesMax" [placeholder]="'d3.buildReview.finalDecision.finalNotesPlaceholder' | translate" rows="3"></textarea>
+                    <div class="tw-mt-1 tw-text-end tw-text-[11px] tw-tabular-nums tw-text-site-faint"><span dir="ltr">{{ (finalRejectionNotes || '').length }} / {{ finalNotesMax }}</span></div>
                 </div>
             </div>
         }

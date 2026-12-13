@@ -6,6 +6,7 @@ import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { ToastrService } from 'ngx-toastr';
 import { MatDialog } from '@angular/material/dialog';
 import { BuildingReviewService } from '../../../services/building-review.service';
+import { REVIEW_REJECTION_REASON_MAX, reviewTextTooLongMessage } from '../../../interfaces/review-text-limits.model';
 import {
   PropertyTermCondition,
   TermsReviewPayload,
@@ -61,6 +62,7 @@ export class ReviewTermsComponent implements OnInit {
   private rawEarlyCheckInFrom: string | null = null;
   earlyCheckIn = false;
   rejectionReason = '';
+  readonly reasonMax = REVIEW_REJECTION_REASON_MAX;
   generalRules: Rule[] = [];
   customRules: string[] = [];
   additionalConditions: AdminAdditionalCondition[] = [];
@@ -174,7 +176,7 @@ export class ReviewTermsComponent implements OnInit {
         const messageKey = errorCode === 'REJECTION_REASON_REQUIRED'
           ? 'd3.buildReview.terms.rejectionReasonRequired'
           : 'd3.toast.errorOp';
-        this.toastr.error(this.translate.instant(messageKey));
+        this.toastr.error(reviewTextTooLongMessage(errorCode, this.translate) ?? this.translate.instant(messageKey));
       }
     });
   }

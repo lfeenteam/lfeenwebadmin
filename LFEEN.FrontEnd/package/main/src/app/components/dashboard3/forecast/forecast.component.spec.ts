@@ -295,6 +295,58 @@ describe('ForecastComponent (TAS-3223)', () => {
     expect(q('[data-role=create-offer]')).toBeNull();
   });
 
+  describe('a week with no historical average (BUG-3983)', () => {
+    const pickJeddah = () => {
+      openCityMenu();
+      options()[2].click();
+      cd();
+    };
+    const historyCells = () => qa('[data-role=sr-table] tbody tr td:last-child').map((td) => td.textContent?.trim());
+    const tooltipOf = (i: number): string =>
+      (fixture.componentInstance.chartOptions().tooltip as { custom: (a: { dataPointIndex: number }) => string })
+        .custom({ dataPointIndex: i });
+
+    it('says why instead of a bare "—" in the table, the tooltip, the tile and a note', () => {
+      setup(() => of(DATA));
+      pickJeddah(); // Jeddah's only week has historicalAverageOccupancyPercent: null
+      expect(historyCells()).toEqual(['d3.forecast.noHistory']);
+      expect(tooltipOf(0)).toContain('d3.forecast.noHistory');
+      expect(tooltipOf(0)).toContain('is-muted');
+      expect(q('[data-role=no-history-tile]')?.textContent).toContain('d3.forecast.noHistory');
+      expect(q('[data-role=no-history]')?.textContent).toContain('d3.forecast.noHistoryNote');
+    });
+
+    it('a week with an average keeps its figure and shows no note', () => {
+      setup(() => of(DATA));
+      // All cities: Riyadh's 62% carries the pooled week, so nothing is missing.
+      expect(historyCells()[0]).not.toContain('d3.forecast.noHistory');
+      expect(historyCells()[0]).toContain('62');
+      expect(tooltipOf(0)).not.toContain('d3.forecast.noHistory');
+      expect(q('[data-role=no-history]')).toBeNull();
+      expect(q('[data-role=no-history-tile]')).toBeNull();
+    });
+
+    it('only the weeks without history get the text when the horizon mixes both', () => {
+      const mixed: DashboardForecast = {
+        ...DATA,
+        cities: [{
+          ...DATA.cities[0],
+          weeks: [
+            DATA.cities[0].weeks[0],
+            { ...DATA.cities[0].weeks[0], periodStart: '2027-02-14', periodEnd: '2027-02-20', historicalAverageOccupancyPercent: null },
+          ],
+        }],
+      };
+      setup(() => of(mixed));
+      const cells = historyCells();
+      expect(cells[0]).toContain('62');
+      expect(cells[1]).toBe('d3.forecast.noHistory');
+      expect(q('[data-role=no-history]')).not.toBeNull();
+      // The tile still has a figure (from the weeks that do have history).
+      expect(q('[data-role=no-history-tile]')).toBeNull();
+    });
+  });
+
   it('shows no figure of a single host: only city/platform totals', () => {
     setup(() => of(DATA));
     const text = el().textContent ?? '';

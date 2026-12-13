@@ -177,7 +177,11 @@
         <textarea id="ur-notes" rows="3" class="ur-textarea"
           [(ngModel)]="finalNotes"
           [readonly]="isReadOnly"
+          [attr.maxlength]="finalNotesMax"
           [placeholder]="'d3.unitReview.finalNotes.placeholder' | translate"></textarea>
+        @if (!isReadOnly) {
+          <div class="tw-mt-1 tw-text-end tw-text-[11px] tw-tabular-nums tw-text-site-faint"><span dir="ltr">{{ (finalNotes || '').length }} / {{ finalNotesMax }}</span></div>
+        }
       </div>
     }
 

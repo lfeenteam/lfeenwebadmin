@@ -160,10 +160,12 @@
           <i-tabler name="message-2"></i-tabler>
           <textarea
             [(ngModel)]="rejectionNote"
+            [attr.maxlength]="reasonMax"
             [placeholder]="'d3.unitReview.accessView.notesPlaceholder' | translate"
             rows="3">
           </textarea>
         </div>
+        <div class="tw-mt-1 tw-text-end tw-text-[11px] tw-tabular-nums tw-text-site-faint"><span dir="ltr">{{ (rejectionNote || '').length }} / {{ reasonMax }}</span></div>
       </section>
       <footer class="action-buttons">
         <button class="btn btn-reject" type="button" [disabled]="!allReviewed || (!hasRejectedPhoto && !rejectionNote.trim())" (click)="submitDecision('rejected')">

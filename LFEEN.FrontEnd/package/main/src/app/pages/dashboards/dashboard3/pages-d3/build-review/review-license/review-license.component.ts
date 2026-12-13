@@ -7,6 +7,7 @@ import { ToastrService } from 'ngx-toastr';
 import { MatDialog } from '@angular/material/dialog';
 import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { BuildingReviewService } from '../../../services/building-review.service';
+import { REVIEW_REJECTION_REASON_MAX, reviewTextTooLongMessage } from '../../../interfaces/review-text-limits.model';
 import {
   LicenseReviewPayload,
   LicenseReviewResponse,
@@ -46,6 +47,7 @@ export class ReviewLicenseComponent implements OnInit {
   isSubmitting = false;
   license: PropertyLicenseResponse | null = null;
   rejectionReason = '';
+  readonly reasonMax = REVIEW_REJECTION_REASON_MAX;
 
   // The attachment can be a PDF or an image; an <img> tag can't render a PDF (it 404s
   // the "error" handler even on a valid URL), so preview both through a sandboxed iframe.
@@ -196,7 +198,7 @@ export class ReviewLicenseComponent implements OnInit {
         const messageKey = errorCode === 'REJECTION_REASON_REQUIRED'
           ? 'd3.buildReview.license.rejectionReasonRequired'
           : 'd3.toast.errorOp';
-        this.toastr.error(this.translate.instant(messageKey));
+        this.toastr.error(reviewTextTooLongMessage(errorCode, this.translate) ?? this.translate.instant(messageKey));
       }
     });
   }

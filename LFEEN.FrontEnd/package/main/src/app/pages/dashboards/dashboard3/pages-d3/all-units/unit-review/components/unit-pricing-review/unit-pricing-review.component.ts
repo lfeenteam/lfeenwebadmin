@@ -17,6 +17,7 @@ import { startOfMonth, getDay, getDaysInMonth, addMonths, subMonths, format } fr
 import { ar, enUS } from 'date-fns/locale';
 import { UnitLoadStateComponent } from 'src/app/components/dashboard3/unit-load-state/unit-load-state.component';
 import { classifyLoadError, extractApiErrorMessage, LoadFailure } from '../../../../../utils/api-error.util';
+import { REVIEW_REJECTION_REASON_MAX } from '../../../../../interfaces/review-text-limits.model';
 import { ToastrService } from 'ngx-toastr';
 import { AppAmountPipe } from 'src/app/pipes/app-amount.pipe';
 import { UnitReviewStepperComponent } from '../unit-review-stepper/unit-review-stepper.component';
@@ -79,6 +80,8 @@ export class UnitPricingReviewComponent implements OnInit, OnDestroy {
   buildingId = '';
   unitId = '';
   rejectionNote = '';
+  /** BUG-3848: column limit of the section rejection reason this field is sent as. */
+  readonly reasonMax = REVIEW_REJECTION_REASON_MAX;
   currentMonth = new Date();
   basePrice: number | null = null;
   safetyFloorPrice: number | null = null;

@@ -10,6 +10,7 @@ import { Subject, Subscription, catchError, debounceTime, distinctUntilChanged, 
 import { DashboardEmptyComponent } from 'src/app/components/dashboard3/dashboard-empty/dashboard-empty.component';
 import { DashboardLoadingComponent } from 'src/app/components/dashboard3/dashboard-loading/dashboard-loading.component';
 import { formatLocalizedNumber } from 'src/app/utils/pagination.util';
+import { AppPluralPipe } from 'src/app/pipes/app-plural.pipe';
 import { LoginService } from '../../../services/login/login.service';
 import {
   API_PLATFORM, CONTROL_CENTER_APP_OPTIONS, ControlCenterApp,ControlCenterPlatform, ReleaseConfig, SaveReleaseRequest, UpdatePolicy,
@@ -50,7 +51,7 @@ const SERVER_FIELD: Record<FieldName, string> = {
 @Component({
   selector: 'app-control-center-updates',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, MaterialModule, TablerIconsModule, TranslateModule, DashboardEmptyComponent, DashboardLoadingComponent, PhoneFrameComponent],
+  imports: [CommonModule, ReactiveFormsModule, MaterialModule, TablerIconsModule, TranslateModule, DashboardEmptyComponent, DashboardLoadingComponent, PhoneFrameComponent, AppPluralPipe],
   templateUrl: './app-updates.component.html',
   styleUrl: './app-updates.component.scss'
 })

@@ -26,6 +26,7 @@ import { CatalogIconComponent } from 'src/app/components/dashboard3/catalog-icon
 import { UnitLoadStateComponent } from 'src/app/components/dashboard3/unit-load-state/unit-load-state.component';
 import { UnitReviewStepperComponent } from '../unit-review-stepper/unit-review-stepper.component';
 import { classifyLoadError, extractApiErrorMessage, LoadFailure } from '../../../../../utils/api-error.util';
+import { REVIEW_REJECTION_REASON_MAX } from '../../../../../interfaces/review-text-limits.model';
 import { ToastrService } from 'ngx-toastr';
 
 @Component({
@@ -40,6 +41,8 @@ export class BasicInfoReviewComponent implements OnInit, OnDestroy {
   unitData: UnitBasicDataResponse | null = null;
   dynamicRooms: UnitRoomSection[] = [];
   finalNotes = '';
+  /** BUG-3848: column limit of the section rejection reason this field is sent as. */
+  readonly reasonMax = REVIEW_REJECTION_REASON_MAX;
   buildingId = '';
   unitId = '';
   isLoading = false;

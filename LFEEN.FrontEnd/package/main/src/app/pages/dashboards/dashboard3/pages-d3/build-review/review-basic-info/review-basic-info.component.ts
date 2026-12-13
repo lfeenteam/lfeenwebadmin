@@ -18,6 +18,7 @@ import { ReviewEmptyStateComponent } from 'src/app/components/dashboard3/review-
 import { CatalogIconComponent } from 'src/app/components/dashboard3/catalog-icon/catalog-icon.component';
 import { AppPluralPipe } from 'src/app/pipes/app-plural.pipe';
 import { CountUpDirective } from '../../../directives/count-up.directive';
+import { REVIEW_REJECTION_REASON_MAX, reviewTextTooLongMessage } from '../../../interfaces/review-text-limits.model';
 
 @Component({
   selector: 'app-review-basic-info',
@@ -48,6 +49,7 @@ export class ReviewBasicInfoComponent implements OnInit {
   isLoading = false;
   isSubmitting = false;
   rejectionReason = '';
+  readonly reasonMax = REVIEW_REJECTION_REASON_MAX;
 
   ngOnInit(): void {
     // The backend localizes propertyTypeName/usage/service & facility names based on
@@ -278,7 +280,7 @@ export class ReviewBasicInfoComponent implements OnInit {
         const messageKey = errorCode === 'REJECTION_REASON_REQUIRED'
           ? 'd3.buildReview.basicInfo.rejectionReasonRequired'
           : 'd3.toast.errorOp';
-        this.toastr.error(this.translate.instant(messageKey));
+        this.toastr.error(reviewTextTooLongMessage(errorCode, this.translate) ?? this.translate.instant(messageKey));
       }
     });
   }

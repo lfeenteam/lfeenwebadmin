@@ -4,6 +4,7 @@
   <div class="logs-search-wrapper position-relative flex-grow-1">
     <i-tabler name="search" class="icon-18 logs-search-icon"></i-tabler>
     <input type="text" class="logs-search-input"
+           [maxLength]="searchMax"
            [value]="searchQuery"
            [placeholder]="'d3.teamManagement.opsLog.filters.searchPlaceholder' | translate"
            (input)="onSearchChange($any($event.target).value)" />

@@ -123,13 +123,15 @@
             <div class="info-field reward-field">
               <label for="rewardAmount">{{ 'd3.settings.reviewReward.amount' | translate }}</label>
               <input id="rewardAmount" class="info-val info-input" type="number" dir="ltr" inputmode="decimal"
-                     step="0.01" [min]="rewardLimits.min" [max]="rewardMax()"
-                     [class.has-error]="rewardFieldError"
+                     step="0.01" [min]="rewardMin()" [max]="rewardMax()"
+                     [class.has-error]="rewardFieldError || rewardMinError"
                      [(ngModel)]="rewardAmount" (ngModelChange)="onRewardAmountChange()"
                      (keydown.enter)="onSaveReward()"
                      [disabled]="!rewardEditable() || !rewardEnabled || rewardSaving()" />
               @if (rewardFieldError) {
                 <span class="field-error">{{ rewardFieldError }}</span>
+              } @else if (rewardMinError) {
+                <span class="field-error">{{ rewardMinError }}</span>
               } @else if (rewardEnabled && rewardPoints !== null) {
                 <span class="reward-points">{{ 'd3.settings.reviewReward.pointsHint' | translate: { points: rewardPointsLabel } }}</span>
               }

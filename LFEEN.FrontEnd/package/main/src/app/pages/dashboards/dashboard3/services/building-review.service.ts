@@ -40,7 +40,7 @@ import { EMPTY, Observable, forkJoin } from 'rxjs';
 import { expand, map, reduce } from 'rxjs/operators';
 import { CoreService } from 'src/app/services/core.service';
 import { environment } from 'src/environments/environment';
-import { appLocale } from 'src/app/utils/locale-format.util';
+import { formatApiDateLocal } from 'src/app/utils/date-format.util';
 
 @Injectable({ providedIn: 'root' })
 export class BuildingReviewService {
@@ -194,7 +194,8 @@ export class BuildingReviewService {
       units:      p.unitCount,
       occupancy:  occupancyPercent,
       bookings:   p.activeBookingsCount,
-      lastUpdate: this.formatDate(p.updatedAt, lang),
+      // Full year like every other admin screen ("25 نوفمبر 2026"); a 2-digit year read as a day range.
+      lastUpdate: formatApiDateLocal(p.updatedAt, lang) ?? '-',
       tab,
       mainPhotoUrl: p.mainPhotoUrl,
       pendingChangesReason: isPendingAfterRejection ? 'pendingAfterRejection' : isHasPendingChanges ? 'hasPendingChanges' : undefined,
@@ -222,13 +223,6 @@ export class BuildingReviewService {
     }
 
     return property.reviewStatus === PropertyAdminReviewStatusValue[status];
-  }
-
-  private formatDate(dateStr: string, lang: string): string {
-    const d = new Date(dateStr);
-    return d.toLocaleDateString(appLocale(lang), {
-      day: 'numeric', month: 'long', year: '2-digit'
-    });
   }
 
   setTab(tab: BuildingTab): void {

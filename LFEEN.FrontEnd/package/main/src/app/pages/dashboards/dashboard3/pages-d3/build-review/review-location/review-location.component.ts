@@ -13,6 +13,7 @@ import {
 } from '../../../interfaces/building-card.model';
 import { ReviewConfirmDialogComponent } from '../review-confirm-dialog/review-confirm-dialog.component';
 import { BuildingReviewService } from '../../../services/building-review.service';
+import { REVIEW_REJECTION_REASON_MAX, reviewTextTooLongMessage } from '../../../interfaces/review-text-limits.model';
 import { GoogleMapsLoaderService } from 'src/app/services/google-maps-loader.service';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ReviewEmptyStateComponent } from 'src/app/components/dashboard3/review-empty-state/review-empty-state.component';
@@ -95,6 +96,7 @@ export class ReviewLocationComponent implements OnInit, AfterViewInit {
   mapError = false;
   mapReady = false;
   rejectionReason = '';
+  readonly reasonMax = REVIEW_REJECTION_REASON_MAX;
 
   nearbyPlacesPage = 1;
   readonly nearbyPlacesPageSize = 12;
@@ -373,7 +375,7 @@ export class ReviewLocationComponent implements OnInit, AfterViewInit {
         const messageKey = errorCode === 'REJECTION_REASON_REQUIRED'
           ? 'd3.buildReview.location.rejectionReasonRequired'
           : 'd3.toast.errorOp';
-        this.toastr.error(this.translate.instant(messageKey));
+        this.toastr.error(reviewTextTooLongMessage(errorCode, this.translate) ?? this.translate.instant(messageKey));
       }
     });
   }

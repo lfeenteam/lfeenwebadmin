@@ -20,6 +20,7 @@ import { BanListingButtonComponent } from 'src/app/components/dashboard3/ban-lis
 import { formatLocalizedNumber } from 'src/app/utils/pagination.util';
 import { UnitLoadStateComponent } from 'src/app/components/dashboard3/unit-load-state/unit-load-state.component';
 import { classifyLoadError, LoadFailure } from '../../../utils/api-error.util';
+import { REVIEW_FINAL_NOTES_MAX, reviewTextTooLongMessage } from '../../../interfaces/review-text-limits.model';
 
 interface UnitReviewSection {
   key: string;
@@ -46,6 +47,7 @@ export class UnitReviewComponent implements OnInit, OnDestroy {
   unitDetail: UnitApiDetailItem | undefined;
 
   finalNotes = '';
+  readonly finalNotesMax = REVIEW_FINAL_NOTES_MAX;
   buildingId = '';
   unitId = '';
   reviewDecisions: Record<string, UnitReviewDecision> = {};
@@ -440,7 +442,8 @@ export class UnitReviewComponent implements OnInit, OnDestroy {
     };
     // Banned while this page was open: reload so the page locks itself and shows the Unban action.
     if (errorCode === 'IsBanned') this.loadUnit();
-    this.toastr.error(this.translate.instant(keyByCode[errorCode ?? ''] ?? 'd3.toast.errorOp'));
+    this.toastr.error(reviewTextTooLongMessage(errorCode, this.translate)
+      ?? this.translate.instant(keyByCode[errorCode ?? ''] ?? 'd3.toast.errorOp'));
   }
 
   onReviewSection(section: UnitReviewSection): void {

@@ -33,10 +33,12 @@
               <label class="cc-field">
                 <span class="cc-label">{{ label(f.path) }}</span>
                 <input type="number" class="cc-input" dir="ltr" step="any" inputmode="decimal" [name]="f.path"
+                  [attr.min]="bounds(f)?.min ?? null" [attr.max]="bounds(f)?.max ?? null"
                   [ngModel]="values[f.path]" (ngModelChange)="setValue(f.path, $event)"
-                  [class.is-invalid]="invalid(f) || fieldError(f.path)" />
-                @if (fieldError(f.path); as err) { <small class="cc-error">{{ err }}</small> }
-                @else if (invalid(f)) { <small class="cc-error">{{ 'd3.controlCenter.alerts.settings.numberRequired' | translate }}</small> }
+                  [class.is-invalid]="invalid(f) || fieldError(f.path)"
+                  [attr.aria-invalid]="invalid(f) || !!fieldError(f.path)" />
+                @if (fieldError(f.path); as err) { <small class="cc-error" dir="auto">{{ err }}</small> }
+                @else if (invalid(f)) { <small class="cc-error">{{ localError(f) }}</small> }
               </label>
             }
             @default {
@@ -54,7 +56,7 @@
 
       @if (generalServerError) {
         <div class="cc-form-error" role="alert">
-          <i-tabler name="alert-circle" class="icon-16"></i-tabler><span>{{ generalServerError }}</span>
+          <i-tabler name="alert-circle" class="icon-16"></i-tabler><span dir="auto">{{ generalServerError }}</span>
         </div>
       }
 

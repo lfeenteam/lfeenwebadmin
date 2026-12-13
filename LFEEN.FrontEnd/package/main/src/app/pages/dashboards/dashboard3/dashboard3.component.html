@@ -47,7 +47,7 @@
 
     <!-- Routed Page Content: the page's one <main> landmark (BUG-3622). The header above stays
          outside it as the banner; pages use <section>/<div>, never a <main> of their own. -->
-    <main class="page-content" id="d3-main-content" [class.p-0]="isLoginRoute">
+    <main #pageContent class="page-content" id="d3-main-content" [class.p-0]="isLoginRoute">
       <router-outlet></router-outlet>
     </main>
   </div>

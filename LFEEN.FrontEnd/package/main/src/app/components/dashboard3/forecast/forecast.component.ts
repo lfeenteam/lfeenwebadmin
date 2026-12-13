@@ -201,6 +201,13 @@ export class ForecastComponent {
 
   readonly hasHistory = computed(() => (this.view()?.weeks ?? []).some((w) => w.historical != null));
 
+  /**
+   * BUG-3983 — at least one week has no historical average (no earlier data for that season,
+   * e.g. Ramadan and Eid move every year). The backend's null is correct; the card says why
+   * the ring is missing instead of leaving a bare "—".
+   */
+  readonly missingHistory = computed(() => (this.view()?.weeks ?? []).some((w) => w.historical == null));
+
   readonly opportunities = computed(() => this.view()?.opportunities ?? []);
   readonly visibleOpportunities = computed(() =>
     this.showAllOpportunities() ? this.opportunities() : this.opportunities().slice(0, OPPORTUNITIES_PREVIEW)
@@ -447,15 +454,20 @@ export class ForecastComponent {
         custom: ({ dataPointIndex }: { dataPointIndex: number }) => {
           const w = weeks[dataPointIndex];
           if (!w) return '';
-          const row = (color: string, name: string, value: string) =>
+          const row = (color: string, name: string, value: string, muted = false) =>
             `<div class="d3-apx-tip-row"><span class="d3-apx-tip-dot" style="background:${color}"></span>` +
-            `<span class="d3-apx-tip-name">${escapeHtml(name)}</span><span class="d3-apx-tip-value">${escapeHtml(value)}</span></div>`;
+            `<span class="d3-apx-tip-name">${escapeHtml(name)}</span>` +
+            `<span class="d3-apx-tip-value${muted ? ' is-muted' : ''}">${escapeHtml(value)}</span></div>`;
           const rows = [row(confirmedColor, t('d3.forecast.legendConfirmed'), formatShare(w.confirmed, lang))];
           if (withRange) {
             rows.push(row(midColor, t('d3.forecast.legendMid'), formatShare(w.mid, lang)));
             rows.push(row(upperColor, t('d3.forecast.legendRange'), `${formatShare(w.low, lang)} – ${formatShare(w.high, lang)}`));
           }
-          rows.push(row(historyColor, t('d3.forecast.legendHistorical'), w.historical == null ? EM_DASH : formatShare(w.historical, lang)));
+          rows.push(
+            w.historical == null
+              ? row(historyColor, t('d3.forecast.legendHistorical'), t('d3.forecast.noHistory'), true)
+              : row(historyColor, t('d3.forecast.legendHistorical'), formatShare(w.historical, lang))
+          );
           return `<div class="d3-apx-tip"><div class="d3-apx-tip-date">${escapeHtml(formatPeriod(w.periodStart, w.periodEnd, lang))}</div>${rows.join('')}</div>`;
         },
       },

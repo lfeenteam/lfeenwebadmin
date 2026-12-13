@@ -24,6 +24,7 @@ import { ReviewEmptyStateComponent } from 'src/app/components/dashboard3/review-
 import { HttpErrorResponse } from '@angular/common/http';
 import { PermissionService } from '../../services/permission.service';
 import { CopyService } from '../../services/copy.service';
+import { REVIEW_FINAL_NOTES_MAX, reviewTextTooLongMessage } from '../../interfaces/review-text-limits.model';
 
 type SectionView = 'list' | 'basicInfo' | 'images' | 'location' | 'terms' | 'license' | 'final';
 
@@ -426,6 +427,7 @@ export class BuildReviewComponent implements OnInit, OnDestroy {
 
   finalRejectionNotes = '';
   finalNotes = '';
+  readonly finalNotesMax = REVIEW_FINAL_NOTES_MAX;
   isFinalSubmitting = false;
   showSuccessModal = false;
 
@@ -681,7 +683,8 @@ export class BuildReviewComponent implements OnInit, OnDestroy {
         // Banned elsewhere while this page was open: reload so the page locks itself
         // and shows the Unban action.
         if (errorCode === 'LISTING_BANNED' || errorCode === 'IsBanned') this.loadProperty();
-        this.toastr.error(this.translate.instant(keyByCode[errorCode] ?? 'd3.toast.errorOp'));
+        this.toastr.error(reviewTextTooLongMessage(errorCode, this.translate)
+          ?? this.translate.instant(keyByCode[errorCode] ?? 'd3.toast.errorOp'));
       }
     });
   }

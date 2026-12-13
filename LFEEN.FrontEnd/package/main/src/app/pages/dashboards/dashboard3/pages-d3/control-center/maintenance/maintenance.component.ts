@@ -292,11 +292,34 @@ export class MaintenanceComponent implements OnInit {
 
   onSave(): void {
     if (!this.canSave) return;
+    if (!this.revalidate()) return;
+
+    const v = this.form.getRawValue();
+    // Turning maintenance on locks every user of the targeted platforms out — confirm first.
+    const turningOn = v.enabled && this.rowsFor(v.target).some(r => !r.isMaintenanceEnabled);
+    const confirmed$: Observable<boolean> = turningOn ? this.confirmEnable(v.target, v.scheduled && !!v.startsAt) : of(true);
+    confirmed$.pipe(filter(Boolean), takeUntilDestroyed(this.destroyRef)).subscribe(() => {
+      // The end time may have passed while the confirmation was open — check "now" again.
+      if (!this.revalidate()) return;
+      this.submit(this.buildBody());
+    });
+  }
+
+  /**
+   * The schedule check compares against "now", but Angular only re-runs validators when a value
+   * changes — so a form left open past its end time would still look valid. Re-run it before
+   * sending (without emitting, so a shown server error isn't cleared) and reveal any error.
+   */
+  private revalidate(): boolean {
+    this.form.updateValueAndValidity({ emitEvent: false });
     if (this.form.invalid) {
       this.form.markAllAsTouched();
-      return;
+      return false;
     }
+    return true;
+  }
 
+  private buildBody(): SaveMaintenanceRequest {
     const v = this.form.getRawValue();
     // Both messages always go: the API overwrites each with what it receives (a missing one is
     // wiped), and with "All" it would otherwise copy one platform's stored text onto both.
@@ -311,11 +334,7 @@ export class MaintenanceComponent implements OnInit {
       body.startsAt = v.scheduled && v.startsAt ? riyadhLocalToOffset(v.startsAt) : null;
       body.endsAt = v.scheduled && v.endsAt ? riyadhLocalToOffset(v.endsAt) : null;
     }
-
-    // Turning maintenance on locks every user of the targeted platforms out — confirm first.
-    const turningOn = v.enabled && this.rowsFor(v.target).some(r => !r.isMaintenanceEnabled);
-    const confirmed$: Observable<boolean> = turningOn ? this.confirmEnable(v.target, v.scheduled && !!v.startsAt) : of(true);
-    confirmed$.pipe(filter(Boolean), takeUntilDestroyed(this.destroyRef)).subscribe(() => this.submit(body));
+    return body;
   }
 
   private confirmEnable(target: MaintenanceTarget, scheduled: boolean): Observable<boolean> {
@@ -347,6 +366,13 @@ export class MaintenanceComponent implements OnInit {
       error: err => {
         this.saving = false;
         const parsed = parseControlCenterError(err, this.translate);
+        // The end time can pass between the click and the server's check: if the schedule is
+        // now invalid here too, show our own translated message under the schedule instead of
+        // the server's text in the general box.
+        if (parsed.status === 400 && !this.revalidate() && this.scheduleError) {
+          this.serverError = null;
+          return;
+        }
         this.serverError = parsed;
         if (parsed.status === 403 || parsed.status >= 500 || !parsed.status) this.toastr.error(parsed.message);
       },

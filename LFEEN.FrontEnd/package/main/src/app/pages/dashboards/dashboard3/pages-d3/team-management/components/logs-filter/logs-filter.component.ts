@@ -4,6 +4,7 @@ import { TablerIconsModule } from 'angular-tabler-icons';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { MaterialModule } from 'src/app/material.module';
 import { AdminAuditActionGroup, AdminAuditStatus, AuditDatePreset, AuditFilterSelection } from '../../../../interfaces/operation-audit.model';
+import { ADMIN_SEARCH_MAX_LENGTH, clampSearch } from '../../../../utils/search-text.util';
 
 export interface LogsFilterOption {
   value: string;
@@ -51,6 +52,9 @@ export class LogsFilterComponent implements OnChanges {
 
   @ViewChild('actionSearchInput') private actionSearchInput?: ElementRef<HTMLInputElement>;
 
+  /** Longest search the API accepts (BUG-3700). */
+  readonly searchMax = ADMIN_SEARCH_MAX_LENGTH;
+
   searchQuery = '';
   selectedAction = '';
   selectedDept = '';
@@ -80,6 +84,7 @@ export class LogsFilterComponent implements OnChanges {
   }
 
   onSearchChange(value: string): void {
+    value = clampSearch(value);
     this.searchQuery = value;
     this.searchQueryChange.emit(value);
   }
