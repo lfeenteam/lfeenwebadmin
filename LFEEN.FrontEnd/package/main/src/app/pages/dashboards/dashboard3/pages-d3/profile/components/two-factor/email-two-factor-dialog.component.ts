@@ -10,6 +10,7 @@ import { TwoFactorService, retryAfterSeconds } from '../../../../services/two-fa
 import { TwoFactorCodesResponse } from '../../../../interfaces/two-factor.model';
 import { extractApiErrorMessage } from '../../../../utils/api-error.util';
 import { sixDigitCodeControl } from './two-factor-form.util';
+import { AppPluralPipe, translatePlural } from 'src/app/pipes/app-plural.pipe';
 
 export interface EmailTwoFactorDialogData {
   email?: string;
@@ -24,7 +25,7 @@ const RESEND_SECONDS = 60;
 @Component({
   selector: 'app-email-two-factor-dialog',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, MaterialModule, TablerIconsModule, TranslateModule],
+  imports: [CommonModule, ReactiveFormsModule, MaterialModule, TablerIconsModule, TranslateModule, AppPluralPipe],
   templateUrl: './email-two-factor-dialog.component.html',
   styleUrl: './two-factor-dialogs.scss',
 })
@@ -101,7 +102,7 @@ export class EmailTwoFactorDialogComponent implements OnInit, OnDestroy {
   private errorMessage(err: unknown, fallbackKey: string): string {
     const wait = retryAfterSeconds(err);
     return wait !== null
-      ? this.translate.instant('d3.profile.twoFactor.errors.tooManyAttempts', { seconds: wait })
+      ? translatePlural(this.translate, 'd3.profile.twoFactor.errors.tooManyAttempts', wait)
       : extractApiErrorMessage(err, this.translate.instant(fallbackKey));
   }
 }

@@ -18,6 +18,7 @@ import { PageTitleOverrideService } from '../../../../services/page-title-overri
 import { LoginService } from '../../../../services/login/login.service';
 import { DashboardEmptyComponent } from '../../../../../../../components/dashboard3/dashboard-empty/dashboard-empty.component';
 import { TextDirPipe } from '../../../../../../../pipes/text-dir.pipe';
+import { nameInitials } from 'src/app/pages/dashboards/dashboard3/utils/user-initials.util';
 
 type LoadState = 'loading' | 'ready' | 'notFound' | 'error';
 
@@ -183,8 +184,7 @@ export class HostComplaintDetailComponent implements OnInit, OnDestroy {
   }
 
   getInitials(name: string | null | undefined): string {
-    if (!name) return '';
-    return name.split(' ').slice(0, 2).map(w => w[0] ?? '').join('').toUpperCase();
+    return nameInitials(name, { fallback: '', singleWord: 1 });
   }
 
   /** The API only returns `accountName` for some ticket sources — fall back to

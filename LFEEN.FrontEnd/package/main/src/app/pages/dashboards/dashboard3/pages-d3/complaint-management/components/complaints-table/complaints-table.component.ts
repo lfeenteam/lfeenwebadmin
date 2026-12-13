@@ -17,6 +17,7 @@ import { ComplaintService } from '../../services/complaint.service';
 import { appLocale } from 'src/app/utils/locale-format.util';
 import { getVisiblePages } from 'src/app/utils/pagination.util';
 import { ADMIN_SEARCH_MAX_LENGTH, clampSearch } from '../../../../utils/search-text.util';
+import { nameInitials } from 'src/app/pages/dashboards/dashboard3/utils/user-initials.util';
 
 @Component({
   selector: 'app-complaints-table',
@@ -510,7 +511,7 @@ export class ComplaintsTableComponent implements OnChanges {
   }
 
   getAssignInitials(name: string): string {
-    return name.split(' ').slice(0, 2).map(w => w[0] ?? '').join('').toUpperCase();
+    return nameInitials(name, { fallback: '', singleWord: 1 });
   }
 
   isAssignInactive(employee: AssignableEmployee): boolean {

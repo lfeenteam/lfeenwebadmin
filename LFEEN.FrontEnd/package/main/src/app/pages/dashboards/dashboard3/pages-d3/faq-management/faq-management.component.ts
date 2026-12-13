@@ -53,6 +53,10 @@ export class FaqManagementComponent implements OnInit {
   loadForbidden = signal(false);
 
   private articles = signal<FaqArticle[]>([]);
+  /** The list has arrived at least once — until then the counts are unknown, not 0 (BUG-3959). */
+  private loaded = signal(false);
+  /** Stat cards and chip counts show real figures; otherwise "—". */
+  readonly statsReady = computed(() => this.loaded() && !this.loadError());
 
   /** Client-side search over both languages' titles and answers. */
   searchTerm = signal('');
@@ -163,11 +167,13 @@ export class FaqManagementComponent implements OnInit {
     this.faqService.getArticles({ activeOnly: false }).subscribe({
       next: (response) => {
         this.articles.set(response.data.map(dto => this.mapDtoToArticle(dto)));
+        this.loaded.set(true);
         this.loading.set(false);
       },
       error: (err) => {
         // Inline error state + retry instead of a toast over an empty table.
         this.articles.set([]);
+        this.loaded.set(false);
         this.loadForbidden.set(isForbiddenError(err));
         this.loadError.set(true);
         this.loading.set(false);

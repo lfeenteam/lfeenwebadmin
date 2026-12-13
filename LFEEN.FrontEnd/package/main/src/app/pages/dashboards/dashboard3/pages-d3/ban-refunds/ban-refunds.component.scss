@@ -410,58 +410,6 @@ $line:   var(--d3-slate-200);
   color: var(--d3-ink-500);
 }
 
-// ── Mobile & tablet: rows become cards ───────────────────
-// The eight columns need ~940px minimum, wider than the box up to 1024 (sidebar open),
-// so below that the table would hide the actions behind an unmarked horizontal scroll.
-@media (max-width: 1024px) {
-  .br-table-box { border: none; box-shadow: none; background: transparent; padding: 0; }
-
-  .br-table {
-    display: block;
-
-    thead { display: none; }
-    tbody { display: flex; flex-direction: column; gap: 10px; }
-  }
-
-  .br-row {
-    display: grid;
-    // minmax(0, …): a plain 1fr can't shrink below its content's min-content width, so a long
-    // building name or unit pushed the row past the card at 320 instead of truncating.
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    border: 1px solid $line !important;
-    border-radius: 16px;
-    background: var(--d3-ink-0);
-
-    td { padding: 10px 14px; min-width: 0; }
-    .br-property { max-width: 100%; }
-    .br-unit { overflow: hidden; text-overflow: ellipsis; }
-    .br-date { min-width: 0; }
-    // Booking | building sit side by side; status and actions take the full width.
-    td:nth-child(6), td:nth-child(8) { grid-column: 1 / -1; }
-    td:nth-child(8):empty { display: none; }
-  }
-
-  .br-label {
-    display: block;
-    margin-bottom: 2px;
-    font-size: 10px;
-    font-weight: 800;
-    color: var(--d3-ink-500);
-  }
-
-  .br-actions-cell { width: auto; }
-  .br-actions { flex-direction: row; gap: 12px; .br-btn { flex: 1; } }
-
-  .br-pagination { justify-content: center; }
-}
-
-// Tablet: three fields per line so cards stay short; buttons keep their natural width.
-@media (min-width: 768px) and (max-width: 1024px) {
-  // dense: the full-width status cell would otherwise leave a gap after "attempts" — the date fills it.
-  .br-row { grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-flow: dense; }
-
-  .br-actions {
-    justify-content: flex-end;
-    .br-btn { flex: 0 0 auto; }
-  }
-}
+// Mobile & tablet cards now live in ban-refunds-layout.scss (@container b2-list): the
+// markup moved to b2-* classes, and the old ≤1024px viewport rules here only reached
+// .br-row, turning table rows into a grid inside a table at 861–1024 (BUG-3929).

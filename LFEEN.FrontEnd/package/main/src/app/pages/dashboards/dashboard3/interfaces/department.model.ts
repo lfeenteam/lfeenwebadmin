@@ -64,6 +64,8 @@ export interface Employee {
   departmentNameAr?: string | null;
   departmentNameEn?: string | null;
   roles: EmployeeRole[];
+  /** Returned by the employee details GET only; sent back on update (BUG-3697). */
+  concurrencyStamp?: string | null;
 }
 
 export interface DeptEmployeeStats {
@@ -133,6 +135,8 @@ export interface RolePayload {
   descriptionEn: string;
   departmentId?: string | null;
   isManagerRole: boolean;
+  /** POST api/roles only: permissions granted with the role in the same request (BUG-3702). */
+  permissionIds?: string[];
 }
 
 export interface EmployeeFormData {
@@ -143,7 +147,10 @@ export interface EmployeeFormData {
   roleIds: string[];
 }
 
-export type UpdateEmployeePayload = EmployeeFormData;
+export interface UpdateEmployeePayload extends EmployeeFormData {
+  /** The employee's concurrencyStamp from the details GET; left out → unchecked save (BUG-3697). */
+  expectedConcurrencyStamp?: string | null;
+}
 
 export interface PermissionGroup {
   id: string;

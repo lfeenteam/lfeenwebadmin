@@ -382,8 +382,10 @@ export class AllBookingsComponent implements OnInit {
   }
 
   get metrics(): MetricCard[] {
-    // On a failed load, "—" instead of 0 so the cards never read as real figures.
-    const fmt = (v: number | undefined) => this.loadError ? '—' : this.formatMetricNumber(v ?? 0);
+    // "—" instead of 0 until stats arrive, and on a failed load, so the cards never read as
+    // real figures (BUG-3449, BUG-3959). A reload keeps the previous stats until the new ones land.
+    const ready = !this.loadError && !!this.stats;
+    const fmt = (v: number | undefined) => ready ? this.formatMetricNumber(v ?? 0) : '—';
     return [
       { titleKey: 'd3.bookings.cards.totalBookings',  value: fmt(this.stats?.totalCount),   icon: 'calendar',     tone: 'black',
         filter: { status: 'all' } },
@@ -391,7 +393,7 @@ export class AllBookingsComponent implements OnInit {
         filter: { status: 'Confirmed' } },
       { titleKey: 'd3.bookings.cards.awaitingArrival', value: fmt(this.stats?.awaitingArrivalCount), icon: 'clock-hour-3', tone: 'orange',
         filter: { status: 'AwaitingCheckIn', arrivingToday: true }, hintKey: 'd3.bookings.cards.awaitingArrivalHint' },
-      { titleKey: 'd3.bookings.cards.todayRevenue',    value: fmt(this.stats?.todayRevenue), icon: 'coin', tone: 'black', isCurrency: !this.loadError },
+      { titleKey: 'd3.bookings.cards.todayRevenue',    value: fmt(this.stats?.todayRevenue), icon: 'coin', tone: 'black', isCurrency: ready },
     ];
   }
 

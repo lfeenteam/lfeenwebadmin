@@ -9,7 +9,7 @@
 
       <div class="dc-who" aria-live="polite">
         <span class="dc-who__av" aria-hidden="true">
-          @if (fullName.trim()) { {{ initials }} } @else { <i-tabler [name]="kindIcons[kind]" class="icon-16"></i-tabler> }
+          @if (initials) { {{ initials }} } @else { <i-tabler [name]="kindIcons[kind]" class="icon-16"></i-tabler> }
         </span>
         <span class="dc-who__text">
           <strong dir="auto">{{ fullName.trim() || ('d3.demoAccounts.create.noName' | translate) }}</strong>

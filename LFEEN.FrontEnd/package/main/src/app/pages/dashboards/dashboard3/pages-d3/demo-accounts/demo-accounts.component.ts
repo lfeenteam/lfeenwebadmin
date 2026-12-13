@@ -31,6 +31,7 @@ import { demoErrorMessage, formatRiyadhDate, readDemoError } from './demo-accoun
 import { DEMO_DEFAULT_PAGE_SIZE, DEMO_PAGE_SIZES, demoListState } from './demo-list-state';
 import { DemoTabsComponent } from './components/demo-tabs/demo-tabs.component';
 import { AppPluralPipe } from 'src/app/pipes/app-plural.pipe';
+import { nameInitials } from 'src/app/pages/dashboards/dashboard3/utils/user-initials.util';
 
 const EMPTY = '—';
 
@@ -249,8 +250,7 @@ export class DemoAccountsComponent implements OnInit {
 
   /** Up to two initials for the avatar; digits ("حساب تجريبي 2") are skipped. */
   initials(name: string | null | undefined): string {
-    const words = (name ?? '').replace(/[0-9٠-٩]/g, '').trim().split(/\s+/).filter(Boolean);
-    return words.slice(0, 2).map(w => w.charAt(0)).join('').toUpperCase() || '?';
+    return nameInitials(name, { fallback: '?', singleWord: 1 });
   }
 
   /** Share of the trial still left (0–1), from its creation to its end date. */

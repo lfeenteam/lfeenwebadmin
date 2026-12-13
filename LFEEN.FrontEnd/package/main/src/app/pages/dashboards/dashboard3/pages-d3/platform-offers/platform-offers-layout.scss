@@ -188,10 +188,16 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
   direction: ltr;
   cursor: pointer;
   transition: border-color 0.25s ease;
+  max-width: 100%;
 
   &:hover { border-color: var(--d3-ink-900); }
   &:focus-visible { outline: 2px solid var(--d3-ink-900); outline-offset: 2px; }
+  i-tabler { flex: none; }
 }
+
+// A coupon code can be 50 characters: cut with "…" so it can't widen the column and push
+// the actions out of the box; the full code is in the title and is what gets copied (BUG-3929).
+.po-code__t { min-width: 0; max-width: 150px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 
 .po-auto {
   display: inline-flex;
@@ -267,7 +273,8 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
   gap: 10px;
 }
 
-// Search, discount range and clear: one row of their own, never split.
+// Search, discount range and clear: one group of their own, never split
+// across the bar. Below 480px the search takes its own line inside the group.
 .po-bar__row {
   display: flex;
   flex: 1 1 100%;
@@ -439,6 +446,9 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
   border: 1px solid var(--d3-ink-200);
   border-radius: 22px;
   background: var(--d3-ink-0);
+  // Rows turn into cards from this box's width, not the viewport's (BUG-3929).
+  container-type: inline-size;
+  container-name: po-list;
 }
 
 .po-scroll { overflow-x: auto; overflow-y: hidden; }
@@ -486,8 +496,20 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
   min-width: 0;
 
   &__text { min-width: 0; }
-  b { display: block; max-width: 260px; overflow: hidden; font-size: 14px; font-weight: 900; white-space: nowrap; text-overflow: ellipsis; }
-  small { display: block; color: var(--d3-ink-500); font-size: 11px; font-weight: 700; }
+  // Names are free text (~80+ characters): up to two lines, then "…", full name in the title.
+  // On one 260px line a long name still made the offer column 360px and hid "Uses" and the
+  // actions behind a horizontal scroll at 1280 (BUG-3929).
+  b, small {
+    display: -webkit-box;
+    max-width: 220px;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    overflow-wrap: anywhere;
+  }
+  b { font-size: 14px; font-weight: 900; }
+  small { color: var(--d3-ink-500); font-size: 11px; font-weight: 700; -webkit-line-clamp: 1; line-clamp: 1; }
 }
 
 .po-thumb {
@@ -1115,11 +1137,25 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
   .po { padding: 16px; }
   .po-sum { grid-template-columns: minmax(0, 1fr); gap: 14px; }
   .po-grid3, .po-grid2 { grid-template-columns: minmax(0, 1fr); }
+}
+
+// Cards from the list box's own width (see .po-card): phones still switch as before, and
+// 1024 with the sidebar open (~650px box) now switches too (BUG-3929).
+@container po-list (max-width: 860px) {
   .po-table thead { display: none; }
   .po-table, .po-table tbody, .po-table tr, .po-table td { display: block; width: 100%; box-sizing: border-box; }
   .po-row { display: grid !important; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 12px; padding: 14px; border-bottom: 1px solid var(--d3-ink-200); }
   .po-table td { padding: 0; border: 0; }
   .po-row td:first-child, .po-row td:nth-child(4) { grid-column: 1 / -1; }
+  .po-offer b, .po-offer small { max-width: 100%; }
+}
+
+// Phones: give the search a full line so its placeholder is never cut,
+// with the discount-range and clear buttons sharing the line below it.
+@media (max-width: 480px) {
+  .po-bar__row { flex-wrap: wrap; }
+  .po-bar__row .po-search { flex: 1 1 100%; }
+  .po-bar__row .po-btn { flex: 1 1 auto; }
 }
 
 

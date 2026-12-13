@@ -6,6 +6,7 @@ import { ClientRatingByAgentItem, ClientRatingByAgentQueryParams, ClientRatingLi
 import { PaginatedEmployeeResponse } from '../../../interfaces/department.model';
 import { PaginatedPropertyResponse } from '../../../interfaces/building-card.model';
 import { environment } from 'src/environments/environment';
+import { nameInitials } from 'src/app/pages/dashboards/dashboard3/utils/user-initials.util';
 
 @Injectable({ providedIn: 'root' })
 export class ComplaintService {
@@ -647,11 +648,6 @@ export class ComplaintService {
   }
 
   private getInitials(name: string): string {
-    return name
-      .split(' ')
-      .slice(0, 2)
-      .map(w => w[0] ?? '')
-      .join('')
-      .toUpperCase();
+    return nameInitials(name, { fallback: '-', singleWord: 1 });
   }
 }

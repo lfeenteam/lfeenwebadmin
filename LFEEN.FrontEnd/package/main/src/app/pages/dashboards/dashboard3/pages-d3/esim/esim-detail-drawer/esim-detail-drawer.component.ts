@@ -13,6 +13,7 @@ import {
 } from '../interfaces/esim.model';
 import { appLocale } from 'src/app/utils/locale-format.util';
 import { CopyService } from '../../../services/copy.service';
+import { nameInitials } from 'src/app/pages/dashboards/dashboard3/utils/user-initials.util';
 
 interface JourneyStep {
   titleKey: string;
@@ -117,10 +118,7 @@ export class EsimDetailDrawerComponent implements OnChanges, OnDestroy {
   }
 
   get initials(): string {
-    const words = (this.sim?.userName ?? '').trim().split(/\s+/).filter(Boolean);
-    if (!words.length) return '-';
-    const letters = words.length > 1 ? words[0][0] + words[1][0] : words[0].slice(0, 2);
-    return letters.toUpperCase();
+    return nameInitials(this.sim?.userName, { fallback: '-' });
   }
 
   /** Consumed share of the plan's data, 0–100 (pre-computed by the API). */

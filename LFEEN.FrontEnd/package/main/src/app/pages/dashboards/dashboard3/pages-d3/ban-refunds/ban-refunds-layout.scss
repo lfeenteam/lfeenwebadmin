@@ -324,6 +324,10 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
   border-radius: 22px;
   background: var(--d3-ink-0);
   transition: opacity 0.25s ease;
+  // Rows turn into cards from the card's own width, not the viewport's: with the sidebar
+  // open a 1024 screen leaves the table ~680px (BUG-3929).
+  container-type: inline-size;
+  container-name: b2-list;
 
   &.is-refreshing { opacity: 0.6; }
 }
@@ -357,6 +361,13 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
   tbody tr:last-child td { border-bottom: 0; }
 }
 
+// Table mode only: seven columns must fit the ~910px box at 1280 with the sidebar open,
+// so 12px between columns while the outer edges keep 16px (BUG-3929).
+@container b2-list (min-width: 901px) {
+  .b2-table th:not(:first-child), .b2-table td:not(:first-child) { padding-inline-start: 12px; }
+  .b2-table th:not(:last-child), .b2-table td:not(:last-child) { padding-inline-end: 12px; }
+}
+
 .b2-row {
   cursor: pointer;
   animation: b2-in 0.4s calc(var(--d, 0) * 40ms + 200ms) $ease both;
@@ -382,7 +393,7 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
 
 .b2-prop {
   display: block;
-  max-width: 240px;
+  max-width: 160px;
   overflow: hidden;
   font-size: 13px;
   font-weight: 900;
@@ -391,6 +402,19 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .b2-sub { display: block; color: var(--d3-ink-500); font-size: 11px; font-weight: 700; }
+
+// Guest / merchant names are free text (the server takes up to 200 characters): two lines
+// at most, the full name in the title, so a long one can't widen its column and push the
+// actions out of the box (BUG-3929). Declared after .b2-src-link, whose `all: unset` it overrides.
+.b2-name {
+  display: -webkit-box;
+  max-width: 180px;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow-wrap: anywhere;
+}
 .b2-muted { color: var(--d3-ink-600); font-weight: 600; }
 
 .b2-amt {
@@ -446,6 +470,15 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
   align-items: center;
   justify-content: flex-end;
   gap: 6px;
+}
+
+// Retry and resolve stack: side by side they made this the widest column and pushed
+// "Mark handled" past the box at 1280–1366 (BUG-3929). Retry re-sends money, so keep a gap.
+.b2-acts__pair {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
 }
 
 .b2-btn {
@@ -682,12 +715,21 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
 @media (max-width: 860px) {
   .br2 { padding: 16px; }
   .b2-search { width: 100%; flex: 1; }
+}
+
+// Cards from the table box's own width (see .b2-card). On phones the box is narrower than
+// the viewport, so everything that used to switch at ≤860px viewport still switches here.
+// 900: in English the seven columns need ~890px; the box is ~910px at 1280 (sidebar open).
+@container b2-list (max-width: 900px) {
   .b2-table thead { display: none; }
   .b2-table, .b2-table tbody, .b2-table tr, .b2-table td { display: block; width: 100%; box-sizing: border-box; }
-  .b2-row { padding: 12px 14px; border-bottom: 1px solid var(--d3-ink-200); }
+  // Rounded card border: it came from the old .br-row tablet rule, kept so cards look the same.
+  .b2-row { padding: 12px 14px; border: 1px solid var(--d3-slate-200); border-radius: 16px; background: var(--d3-ink-0); }
   .b2-table td { padding: 5px 0; border: 0; }
   .b2-acts-cell { width: auto; }
   .b2-acts { flex-wrap: wrap; justify-content: flex-start; }
+  .b2-acts__pair { flex-direction: row; flex-wrap: wrap; }
+  .b2-name, .b2-prop { max-width: 100%; }
   .b2-mlabel { display: block; margin-bottom: 2px; color: var(--d3-ink-500); font-size: 10px; font-weight: 800; }
   :host [dir='rtl'] .b2-bk { text-align: start; }
   .b2-detail td { padding: 0 14px 14px; }

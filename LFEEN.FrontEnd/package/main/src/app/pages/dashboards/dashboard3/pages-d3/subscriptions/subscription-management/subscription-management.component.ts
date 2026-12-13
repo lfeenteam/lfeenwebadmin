@@ -20,6 +20,7 @@ import { periodText } from '../interfaces/period-text.util';
 import { appLocale } from 'src/app/utils/locale-format.util';
 import { AppPluralPipe } from 'src/app/pipes/app-plural.pipe';
 import { TruncateTitleDirective } from 'src/app/components/dashboard3/truncate-title/truncate-title.directive';
+import { nameInitials } from 'src/app/pages/dashboards/dashboard3/utils/user-initials.util';
 
 interface SubscriptionStatCard {
   labelKey: string;
@@ -288,9 +289,7 @@ export class SubscriptionManagementComponent implements OnInit {
   }
 
   initials(name: string): string {
-    const words = name.trim().split(/\s+/).filter(Boolean);
-    if (!words.length) return '-';
-    return (words.length > 1 ? words[0][0] + words[1][0] : words[0].slice(0, 2)).toUpperCase();
+    return nameInitials(name, { fallback: '-' });
   }
 
   statValue(i: number): number | null {

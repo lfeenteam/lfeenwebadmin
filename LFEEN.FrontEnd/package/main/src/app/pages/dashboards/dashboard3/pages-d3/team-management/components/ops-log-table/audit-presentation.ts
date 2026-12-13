@@ -1,6 +1,7 @@
 import { Params } from '@angular/router';
 import { AdminAuditStatus, AdminOperationAuditItem } from '../../../../interfaces/operation-audit.model';
 import { appLocale } from 'src/app/utils/locale-format.util';
+import { nameInitials } from 'src/app/pages/dashboards/dashboard3/utils/user-initials.util';
 
 const ACTION_ICONS: Record<string, string> = {
   UserRoleAssigned: 'shield-plus',
@@ -107,12 +108,7 @@ export function auditDepartmentName(item: AdminOperationAuditItem): string | nul
 }
 
 export function auditInitials(name: string): string {
-  return (name || '')
-    .split(' ')
-    .filter(Boolean)
-    .slice(0, 2)
-    .map(part => part[0])
-    .join('');
+  return nameInitials(name, { fallback: '', singleWord: 1, upper: false });
 }
 
 export function formatAuditDate(value: string, lang: string): { date: string; time: string } {

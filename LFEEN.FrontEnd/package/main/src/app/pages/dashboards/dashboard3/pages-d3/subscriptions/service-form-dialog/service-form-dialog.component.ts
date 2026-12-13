@@ -13,7 +13,8 @@ import {
 } from '../interfaces/subscription.model';
 import { SUBSCRIPTION_CATEGORY_KEYS, categoryKeyFromLabel, serviceVisual } from '../interfaces/service-visual.util';
 import { buildCatalogUpdate } from '../interfaces/catalog-update.util';
-import { resolveSubscriptionError } from '../interfaces/subscription-error.util';
+import { STALE_DIALOG_RESULT, isCatalogConflict, resolveSubscriptionError } from '../interfaces/subscription-error.util';
+import { ToastrService } from 'ngx-toastr';
 import { BillingFormValue, billingFieldsError, billingRequestFields } from '../interfaces/billing-fields.util';
 import { BillingFieldsComponent } from '../billing-fields/billing-fields.component';
 
@@ -41,6 +42,7 @@ const URL_PATTERN = /^https?:\/\/\S+$/i;
 export class ServiceFormDialogComponent {
   private translate = inject(TranslateService);
   private service = inject(SubscriptionsService);
+  private toastr = inject(ToastrService);
 
   readonly categories = SUBSCRIPTION_CATEGORY_KEYS;
   readonly billingModels: SubscriptionBillingModel[] = ['Paid', 'Free', 'BuiltIn'];
@@ -71,7 +73,7 @@ export class ServiceFormDialogComponent {
   serverError = '';
 
   constructor(
-    public dialogRef: MatDialogRef<ServiceFormDialogComponent, SubscriptionCatalogItem>,
+    public dialogRef: MatDialogRef<ServiceFormDialogComponent, SubscriptionCatalogItem | typeof STALE_DIALOG_RESULT>,
     @Inject(MAT_DIALOG_DATA) public data: ServiceFormDialogData,
   ) {
     if (data.mode === 'edit') {
@@ -223,6 +225,13 @@ export class ServiceFormDialogComponent {
       },
       error: err => {
         this.submitting = false;
+        if (this.data.mode === 'edit' && isCatalogConflict(err)) {
+          // Someone else saved this service since the page loaded: nothing was written. Show the server's
+          // message and close, so the page reloads the service (and its rowVersion) first (BUG-3697).
+          this.toastr.warning(resolveSubscriptionError(err, this.translate));
+          this.dialogRef.close(STALE_DIALOG_RESULT);
+          return;
+        }
         this.serverError = resolveSubscriptionError(err, this.translate);
       },
     });

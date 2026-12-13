@@ -25,6 +25,7 @@ import { LoginResponse, TwoFactorChallenge, TwoFactorMethod } from '../../../int
 import { normalizeTwoFactorMethods, twoFactorDeadline } from '../../../interfaces/two-factor.model';
 import { extractApiErrorMessage } from '../../../utils/api-error.util';
 import { sanitizeNumericText } from '../../../utils/digits.util';
+import { AppPluralPipe, translatePlural } from 'src/app/pipes/app-plural.pipe';
 
 /** Why the step hands back to the password form. */
 export type TwoFactorExit = 'cancel' | 'expired';
@@ -39,7 +40,7 @@ const DIGITS_ONLY = /^\d{6}$/;
 @Component({
   selector: 'app-two-factor-step',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, TablerIconsModule, TranslateModule],
+  imports: [CommonModule, ReactiveFormsModule, TablerIconsModule, TranslateModule, AppPluralPipe],
   templateUrl: './two-factor-step.component.html',
   styleUrls: ['../login.component.scss', '../auth-pages.scss', './two-factor-step.component.scss'],
 })
@@ -212,7 +213,7 @@ export class TwoFactorStepComponent implements OnInit, OnDestroy {
     const wait = retryAfterSeconds(err);
     if (wait !== null) {
       this.blockedFor.set(wait);
-      this.error.set(this.translate.instant('d3.loginPage.twoFactor.errors.tooManyAttempts', { seconds: wait }));
+      this.error.set(translatePlural(this.translate, 'd3.loginPage.twoFactor.errors.tooManyAttempts', wait));
       this.shakeForm();
       return;
     }

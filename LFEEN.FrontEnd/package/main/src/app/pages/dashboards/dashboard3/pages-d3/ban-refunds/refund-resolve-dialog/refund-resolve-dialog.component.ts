@@ -1,4 +1,4 @@
-import { Component, DestroyRef, inject } from '@angular/core';
+import { ChangeDetectorRef, Component, DestroyRef, ElementRef, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { HttpErrorResponse } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
@@ -6,6 +6,7 @@ import { MatDialogRef, MAT_DIALOG_DATA } from '@angular/material/dialog';
 import { TablerIconsModule } from 'angular-tabler-icons';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { appLocale } from 'src/app/utils/locale-format.util';
+import { focusAfterRender } from 'src/app/utils/dialog-trigger-focus.util';
 import {
   ListingBanRefund,
   MarkBanRefundResolvedRequest,
@@ -61,6 +62,8 @@ export class RefundResolveDialogComponent {
   private banService = inject(ListingBanService);
   private translate = inject(TranslateService);
   private destroyRef = inject(DestroyRef);
+  private cdr = inject(ChangeDetectorRef);
+  private host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   readonly noteMax = REFUND_NOTE_MAX_LENGTH;
   readonly noteMin = NO_REFUND_NOTE_MIN_LENGTH;
@@ -189,6 +192,8 @@ export class RefundResolveDialogComponent {
             return;
           }
           this.serverError = this.errorText(err, code, message);
+          // The confirm button had focus and was disabled while sending (BUG-3882).
+          focusAfterRender(this.cdr, this.host.nativeElement, '.rf-server-error', 'button[type="submit"]');
         },
       });
   }

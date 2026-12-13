@@ -48,8 +48,12 @@ export class LpReconciliationComponent implements OnInit {
   readonly pendingKeys = RECON_PENDING_KEYS;
   readonly sweepKeys = SWEEP_KEYS;
 
-  today = riyadhToday();
-  date = this.today;
+  /** Read on every use (BUG-3957): a page left open past midnight in Riyadh must reach the new day. */
+  get today(): string {
+    return riyadhToday();
+  }
+
+  date = riyadhToday();
   data: Reconciliation | null = null;
   loading = false;
   loadError: 'error' | 'forbidden' | 'off' | 'date' | null = null;

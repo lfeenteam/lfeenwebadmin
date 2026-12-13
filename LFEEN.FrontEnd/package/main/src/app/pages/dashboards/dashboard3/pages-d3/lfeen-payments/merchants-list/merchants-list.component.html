@@ -111,7 +111,7 @@
                     <div class="ml-who">
                       <span class="ml-avatar" [ngClass]="statusTone(m.status)" aria-hidden="true">{{ initial(m) }}</span>
                       <div class="ml-who-text">
-                        <b><bdi>{{ name(m) }}</bdi></b>
+                        <b [title]="name(m)"><bdi>{{ name(m) }}</bdi></b>
                         @if (m.reference) { <bdi class="lp-mono ml-ref" dir="ltr" [title]="m.reference">{{ m.reference }}</bdi> }
                       </div>
                     </div>
@@ -146,9 +146,9 @@
                       }
                     }
                   </td>
-                  <td><span class="lp-mlabel">{{ 'd3.lfeenPayments.merchants.col.cr' | translate }}</span><bdi dir="ltr">{{ m.crNumber || '—' }}</bdi></td>
-                  <td><span class="lp-mlabel">{{ 'd3.lfeenPayments.merchants.col.system' | translate }}</span><span><bdi>{{ systemName(m.clientKey) }}</bdi></span></td>
-                  <td><span class="lp-mlabel">{{ 'd3.lfeenPayments.merchants.col.created' | translate }}</span>{{ date(m.createdAtUtc) }}</td>
+                  <td><span class="lp-mlabel">{{ 'd3.lfeenPayments.merchants.col.cr' | translate }}</span><bdi class="ml-cr" dir="ltr">{{ m.crNumber || '—' }}</bdi></td>
+                  <td><span class="lp-mlabel">{{ 'd3.lfeenPayments.merchants.col.system' | translate }}</span><span class="ml-sysname" [title]="systemName(m.clientKey)"><bdi>{{ systemName(m.clientKey) }}</bdi></span></td>
+                  <td><span class="lp-mlabel">{{ 'd3.lfeenPayments.merchants.col.created' | translate }}</span><span class="ml-date">{{ date(m.createdAtUtc) }}</span></td>
                   <td class="ml-col-go"><i-tabler [name]="dir === 'rtl' ? 'chevron-left' : 'chevron-right'" class="icon-18"></i-tabler></td>
                 </tr>
               } @empty {

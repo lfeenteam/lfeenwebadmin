@@ -31,7 +31,7 @@ import { SubscriptionsService } from '../../../services/subscriptions.service';
 import { LoginService } from '../../../services/login/login.service';
 import { buildCatalogUpdate } from '../interfaces/catalog-update.util';
 import { serviceVisual } from '../interfaces/service-visual.util';
-import { resolveSubscriptionError } from '../interfaces/subscription-error.util';
+import { STALE_DIALOG_RESULT, isCatalogConflict, resolveSubscriptionError } from '../interfaces/subscription-error.util';
 import { PricingStyle, pricingStyleOf } from '../interfaces/pricing-style.util';
 import { periodText } from '../interfaces/period-text.util';
 import { BillingFormValue, billingFieldsError, billingRequestFields } from '../interfaces/billing-fields.util';
@@ -726,7 +726,8 @@ export class SubscriptionServiceSettingsComponent implements OnInit, HasUnsavedC
       } as PeriodOptionDialogData,
     }).afterClosed().subscribe(saved => {
       if (!saved) return;
-      this.toastr.success(this.translate.instant('d3.periodOption.saved'));
+      // 'stale': the option changed since the list loaded (409) — its message was shown; reload only.
+      if (saved !== STALE_DIALOG_RESULT) this.toastr.success(this.translate.instant('d3.periodOption.saved'));
       this.loadPeriodOptions();
     });
   }
@@ -878,7 +879,8 @@ export class SubscriptionServiceSettingsComponent implements OnInit, HasUnsavedC
       data: { mode: 'edit', item } as ServiceFormDialogData,
     }).afterClosed().subscribe(saved => {
       if (!saved) return;
-      this.toastr.success(this.translate.instant('d3.subscriptions.serviceSettings.saved'));
+      // 'stale': the dialog's save was refused (409) — its message was shown there; reload only.
+      if (saved !== STALE_DIALOG_RESULT) this.toastr.success(this.translate.instant('d3.subscriptions.serviceSettings.saved'));
       this.load();
     });
   }
@@ -1196,8 +1198,9 @@ export class SubscriptionServiceSettingsComponent implements OnInit, HasUnsavedC
           // The route may have switched to another service while this was in flight.
           if (!item || item.id !== savedId) return;
           if (updated) {
-            // The PUT answer has no feature list; keep the loaded one.
-            this.catalogItem = { ...item, ...updated, features: item.features };
+            // The PUT answer has no feature list; keep the loaded one. Its rowVersion is the new one
+            // the next save must send (BUG-3697) — never the pre-save value, which would now be refused.
+            this.catalogItem = { ...item, ...updated, features: item.features, rowVersion: updated.rowVersion ?? null };
             this.serviceState = this.originalState = this.stateOf(this.catalogItem);
             this.billing = this.billingOf(this.catalogItem);
           }
@@ -1206,6 +1209,8 @@ export class SubscriptionServiceSettingsComponent implements OnInit, HasUnsavedC
         error: err => {
           this.saving = false;
           this.toastr.error(resolveSubscriptionError(err, this.translate));
+          // Someone else saved the service since it loaded: reload it (and its rowVersion) before another try.
+          if (isCatalogConflict(err) && this.catalogItem?.id === savedId) this.load();
         },
       });
     });
@@ -1292,7 +1297,9 @@ export class SubscriptionServiceSettingsComponent implements OnInit, HasUnsavedC
     this.saving = false;
     if (error) {
       this.toastr.error(resolveSubscriptionError(error, this.translate));
-      if (partial) this.load();
+      // A 409 on the catalog PUT means someone else saved the service first (stale rowVersion, BUG-3697):
+      // nothing was written, and the page must reload before the admin can save again.
+      if (partial || isCatalogConflict(error)) this.load();
       return;
     }
     this.toastr.success(this.translate.instant('d3.subscriptions.serviceSettings.saved'));

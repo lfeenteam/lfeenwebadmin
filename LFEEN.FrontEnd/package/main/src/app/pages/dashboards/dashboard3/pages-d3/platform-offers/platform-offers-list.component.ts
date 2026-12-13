@@ -261,6 +261,20 @@ export class PlatformOffersListComponent implements OnInit, OnDestroy {
     this.search = v;
     this.search$.next(v.trim());
   }
+  /**
+   * Keys typed in the discount-range inputs must not reach mat-menu, whose key manager would
+   * swallow arrows/Home/End and close the menu on any Tab. Escape still closes it, and a Tab
+   * that leaves the panel closes it too, like any mat-menu, instead of focusing the page behind it.
+   */
+  rangeKeydown(e: KeyboardEvent) {
+    if (e.key === 'Escape') return;
+    if (e.key === 'Tab') {
+      const inputs = (e.currentTarget as HTMLElement).querySelectorAll('input');
+      const edge = e.shiftKey ? inputs[0] : inputs[inputs.length - 1];
+      if (e.target === edge) return;
+    }
+    e.stopPropagation();
+  }
   apply() {
     this.page.set(1);
     this.load();

@@ -10,8 +10,9 @@ import { EMPTY, forkJoin, merge, Observable, of, Subject, Subscription } from 'r
 import { catchError, distinctUntilChanged, map, switchMap, tap } from 'rxjs/operators';
 import {
   DepartmentService,
-  isRolePermissionsConflict,
-  readPermissionsVersion
+  conflictMessage,
+  isConcurrencyConflict,
+  readConcurrencyStamp
 } from '../../../services/department.service';
 import { DepartmentManager, PermissionGroup, RolePermission } from '../../../interfaces/department.model';
 import { PageTitleOverrideService } from '../../../services/page-title-override.service';
@@ -73,7 +74,7 @@ export class RolePermissionsComponent implements OnInit, OnDestroy, HasUnsavedCh
    * The version of the assignment `originalSelectedIds` came from; sent with the save so a stale
    * page (another tab/admin saved in between) is refused instead of silently overwriting (BUG-3697).
    */
-  private permissionsVersion: number | null = null;
+  private concurrencyStamp: string | null = null;
   groupedPermissions: PermissionGroupSection[] = [];
 
   constructor(
@@ -131,7 +132,7 @@ export class RolePermissionsComponent implements OnInit, OnDestroy, HasUnsavedCh
   private resetState(): void {
     this.permissions = [];
     this.originalSelectedIds = new Set<string>();
-    this.permissionsVersion = null;
+    this.concurrencyStamp = null;
     this.groupedPermissions = [];
     this.deptName = '';
     this.managers = [];
@@ -189,7 +190,7 @@ export class RolePermissionsComponent implements OnInit, OnDestroy, HasUnsavedCh
         }
 
         this.originalSelectedIds = new Set(rolePerms.map(p => p.id));
-        this.permissionsVersion = rolePermsState.permissionsVersion;
+        this.concurrencyStamp = rolePermsState.concurrencyStamp;
         this.permissions = perms.map(p => ({
           ...p,
           selected: wasTouched
@@ -413,23 +414,24 @@ export class RolePermissionsComponent implements OnInit, OnDestroy, HasUnsavedCh
     // so a failed save never leaves the role half-updated.
     // The version the page was loaded with: the server refuses the save if the role changed since (BUG-3697).
     this.isSaving = true;
-    this.departmentService.replaceRolePermissions(roleId, [...currentIds], this.permissionsVersion).subscribe({
+    this.departmentService.replaceRolePermissions(roleId, [...currentIds], this.concurrencyStamp).subscribe({
       next: (res) => {
         this.isSaving = false;
         this.toastr.success(this.translate.instant('d3.permissions.rolePermsEdit.saveSuccess'));
         // Only touch the page if it still shows the role that was saved
         if (roleId !== this.roleId) return;
         this.originalSelectedIds = new Set(currentIds);
-        // Older servers answer without a version; keep the current one rather than dropping the check.
-        this.permissionsVersion = readPermissionsVersion(res) ?? this.permissionsVersion;
+        // Older servers answer without a stamp; keep the current one rather than dropping the check.
+        this.concurrencyStamp = readConcurrencyStamp(res) ?? this.concurrencyStamp;
         this.router.navigate([backRoute]);
       },
       error: (err) => {
         this.isSaving = false;
-        if (isRolePermissionsConflict(err)) {
+        if (isConcurrencyConflict(err)) {
           // Someone else saved this role's permissions after the page loaded: nothing was written.
-          // The reload below brings their changes in and re-applies the admin's on top, to review and save again.
-          this.toastr.warning(this.translate.instant('d3.permissions.rolePermsEdit.conflict'));
+          // The reload below brings their changes in (and a fresh stamp) and re-applies the admin's on top,
+          // to review and save again. The server's message comes localized by Accept-Language.
+          this.toastr.warning(conflictMessage(err, this.translate.instant('d3.permissions.rolePermsEdit.conflict')));
           if (roleId === this.roleId) this.reload$.next();
           return;
         }

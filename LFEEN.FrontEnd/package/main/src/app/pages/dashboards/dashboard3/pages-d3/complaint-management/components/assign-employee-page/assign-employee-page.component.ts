@@ -18,6 +18,7 @@ import { PageBreadcrumbTrailService } from '../../../../services/page-breadcrumb
 import { DashboardEmptyComponent } from '../../../../../../../components/dashboard3/dashboard-empty/dashboard-empty.component';
 import { appLocale } from 'src/app/utils/locale-format.util';
 import { getVisiblePages } from 'src/app/utils/pagination.util';
+import { nameInitials } from 'src/app/pages/dashboards/dashboard3/utils/user-initials.util';
 
 type ComplaintType = 'customer' | 'host';
 type LoadState = 'loading' | 'ready' | 'notFound' | 'error';
@@ -285,12 +286,7 @@ export class AssignEmployeePageComponent implements OnInit, OnDestroy {
   }
 
   getInitials(name: string): string {
-    return name
-      .split(' ')
-      .slice(0, 2)
-      .map(w => w[0] ?? '')
-      .join('')
-      .toUpperCase();
+    return nameInitials(name, { fallback: '', singleWord: 1 });
   }
 
   confirm(): void {

@@ -119,6 +119,8 @@ export interface SubscriptionCatalogItem {
   trialTransactionCount: number | null;
   isFree: boolean;
   isBuiltIn: boolean;
+  /** Opaque version token; sent back as `expectedRowVersion` on PUT (BUG-3697). Older builds omit it. */
+  rowVersion?: string | null;
 }
 
 /** Shared by POST and PUT /catalog. */
@@ -149,6 +151,11 @@ export interface UpdateSubscriptionServiceRequest extends SubscriptionServiceFie
   isActive: boolean;
   displayOrder: number;
   billingModel: SubscriptionBillingModel | null;
+  /**
+   * The item's `rowVersion` as loaded: the server refuses the save (409) when it changed since.
+   * Left out when unknown — the save is then unchecked, as before (BUG-3697).
+   */
+  expectedRowVersion?: string;
 }
 
 // ── /api/subscriptions/pricing (Transaction rate & MessagePack only) ──
@@ -226,6 +233,8 @@ export interface SubscriptionPeriodOption {
   originalPrice?: number | null;
   /** Server-computed percent, also for a FixedAmount discount. */
   discountPercent?: number | null;
+  /** Opaque version token; sent back as `expectedRowVersion` on PUT (BUG-3697). Older builds omit it. */
+  rowVersion?: string | null;
 }
 
 export interface CreatePeriodOptionRequest {
@@ -244,7 +253,10 @@ export interface CreatePeriodOptionRequest {
 }
 
 /** PUT supersedes: the row in the route is closed and a new one (new id) is returned. */
-export type UpdatePeriodOptionRequest = Omit<CreatePeriodOptionRequest, 'subscriptionServiceId' | 'subscriptionServiceTierId'>;
+export type UpdatePeriodOptionRequest = Omit<CreatePeriodOptionRequest, 'subscriptionServiceId' | 'subscriptionServiceTierId'> & {
+  /** The option's `rowVersion` as loaded (409 when it changed since); left out when unknown (BUG-3697). */
+  expectedRowVersion?: string;
+};
 
 // ── /api/subscriptions/{id}/integration-fields ────────────────
 export type IntegrationFieldType = 'Text' | 'Secret' | 'Url';

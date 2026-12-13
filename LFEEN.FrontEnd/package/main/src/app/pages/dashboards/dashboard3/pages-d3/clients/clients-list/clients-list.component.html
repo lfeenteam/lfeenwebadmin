@@ -62,7 +62,7 @@
             <tbody>
               @for (c of rows; track c.userId) {
                 <tr tabindex="0" (click)="open(c)" (keydown.enter)="open(c)">
-                  <td><span class="cl-mlabel">{{ 'd3.clients.col.name' | translate }}</span><b dir="auto">{{ name(c) }}</b></td>
+                  <td><span class="cl-mlabel">{{ 'd3.clients.col.name' | translate }}</span><b class="cl-name" dir="auto" [title]="name(c)">{{ name(c) }}</b></td>
                   <td>
                     <span class="cl-mlabel">{{ 'd3.clients.col.status' | translate }}</span>
                     <app-sanction-badges [sanctionKey]="c.sanctionKey" [endsAtUtc]="c.sanctionEndsAtUtc" [hostMember]="c.isHostMember"></app-sanction-badges>

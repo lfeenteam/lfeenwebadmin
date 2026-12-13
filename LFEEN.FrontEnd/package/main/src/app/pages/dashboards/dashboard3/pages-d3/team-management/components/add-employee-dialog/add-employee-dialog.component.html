@@ -147,7 +147,7 @@
     <button mat-button (click)="dialogRef.close()" class="cancel-btn-text">
       {{ 'common.cancel' | translate }}
     </button>
-    <button mat-flat-button type="button" color="dark" class="submit-btn" (click)="saveEmployee()" [disabled]="isSubmitting" style="position: relative; z-index: 10;">
+    <button mat-flat-button type="button" color="dark" class="submit-btn" (click)="saveEmployee()" [disabled]="isSubmitting || isLoadingDetails" style="position: relative; z-index: 10;">
       @if (isSubmitting) {
         <mat-spinner diameter="18" style="display:inline-block;vertical-align:middle;margin-inline-end:6px;"></mat-spinner>
       }

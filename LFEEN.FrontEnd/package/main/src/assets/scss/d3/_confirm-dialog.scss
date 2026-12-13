@@ -13,7 +13,8 @@
 //   </section>
 //
 // Colours come from the D3 tokens, so dark mode follows automatically; tinted
-// backgrounds use color-mix with transparent so they read on both themes.
+// backgrounds use color-mix with transparent so they read on both themes. The
+// primary button's label is the one exception: see the dark-theme block at the end.
 
 @keyframes d3cPop {
   0%   { transform: scale(0.6); opacity: 0; }
@@ -384,6 +385,9 @@
 
 :root.dark-theme .d3c {
   --d3c-icon: color-mix(in srgb, var(--d3c-tone) 70%, white);
+  // Dark mode lightens the red/amber/green button shades, so a fixed white label drops
+  // below 4.5:1 there. ink-0 is the dark card colour in this theme (light in the light one).
+  --d3c-btn-text: var(--d3-ink-0);
 }
 
 @media (prefers-reduced-motion: reduce) {

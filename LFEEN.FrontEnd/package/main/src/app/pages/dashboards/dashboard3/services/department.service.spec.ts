@@ -5,8 +5,9 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import {
   DepartmentService,
   RolePermissionsState,
-  isRolePermissionsConflict,
-  readPermissionsVersion
+  conflictMessage,
+  isConcurrencyConflict,
+  readConcurrencyStamp
 } from './department.service';
 import { RolePermission } from '../interfaces/department.model';
 import { environment } from 'src/environments/environment';
@@ -93,53 +94,92 @@ describe('DepartmentService — role permissions version (BUG-3697)', () => {
 
   afterEach(() => http.verify());
 
-  it('reads permissionsVersion from the list envelope along with every page', () => {
+  it('reads concurrencyStamp from the list envelope along with every page', () => {
     let result: RolePermissionsState | undefined;
     service.getRolePermissionsWithVersion('r1').subscribe(r => (result = r));
 
     http.expectOne(`${url}?page=1&pageSize=100`)
-      .flush({ data: [perm(1)], totalPages: 2, permissionsVersion: 7 });
+      .flush({ data: [perm(1)], totalPages: 2, concurrencyStamp: 'stamp-a' });
     http.expectOne(`${url}?page=2&pageSize=100`)
-      .flush({ data: [perm(2)], totalPages: 2, permissionsVersion: 7 });
+      .flush({ data: [perm(2)], totalPages: 2, concurrencyStamp: 'stamp-a' });
 
     expect(result?.permissions.map(p => p.id)).toEqual(['p1', 'p2']);
-    expect(result?.permissionsVersion).toBe(7);
+    expect(result?.concurrencyStamp).toBe('stamp-a');
   });
 
-  it('gives a null version when the server does not send one', () => {
+  it('gives a null stamp when the server does not send one', () => {
     let result: RolePermissionsState | undefined;
     service.getRolePermissionsWithVersion('r1').subscribe(r => (result = r));
     http.expectOne(`${url}?page=1&pageSize=100`).flush({ data: [perm(1)], totalPages: 1 });
-    expect(result?.permissionsVersion).toBeNull();
+    expect(result?.concurrencyStamp).toBeNull();
   });
 
-  it('sends expectedPermissionsVersion with the save (0 included)', () => {
-    service.replaceRolePermissions('r1', ['p1'], 0).subscribe();
+  it('sends expectedConcurrencyStamp with the save, unchanged', () => {
+    service.replaceRolePermissions('r1', ['p1'], 'stamp-a').subscribe();
     const req = http.expectOne(url);
     expect(req.request.method).toBe('PUT');
-    expect(req.request.body).toEqual({ permissionIds: ['p1'], expectedPermissionsVersion: 0 });
-    req.flush({ success: true, permissionsVersion: 1 });
+    expect(req.request.body).toEqual({ permissionIds: ['p1'], expectedConcurrencyStamp: 'stamp-a' });
+    req.flush({ success: true, concurrencyStamp: 'stamp-b' });
   });
 
-  it('leaves the field out when there is no version, as before', () => {
+  it('leaves the field out when there is no stamp, as before', () => {
     service.replaceRolePermissions('r1', ['p1'], null).subscribe();
     const req = http.expectOne(url);
     expect(req.request.body).toEqual({ permissionIds: ['p1'] });
-    expect('expectedPermissionsVersion' in req.request.body).toBeFalse();
+    expect('expectedConcurrencyStamp' in req.request.body).toBeFalse();
     req.flush({ success: true });
   });
 
   it('recognises the conflict response', () => {
-    expect(isRolePermissionsConflict({ status: 409, error: { errorCode: 'ROLE_PERMISSIONS_CONFLICT' } })).toBeTrue();
-    expect(isRolePermissionsConflict({ status: 409, error: null })).toBeTrue();
-    expect(isRolePermissionsConflict({ status: 400, error: { errorCode: 'VALIDATION' } })).toBeFalse();
-    expect(isRolePermissionsConflict({ status: 500 })).toBeFalse();
+    expect(isConcurrencyConflict({ status: 409, error: { errorCode: 'CONFLICT' } })).toBeTrue();
+    expect(isConcurrencyConflict({ status: 409, error: null })).toBeTrue();
+    expect(isConcurrencyConflict({ status: 400, error: { errorCode: 'VALIDATION' } })).toBeFalse();
+    expect(isConcurrencyConflict({ status: 500 })).toBeFalse();
   });
 
-  it('reads the version only when it is a number', () => {
-    expect(readPermissionsVersion({ permissionsVersion: 4 })).toBe(4);
-    expect(readPermissionsVersion({ permissionsVersion: '4' })).toBeNull();
-    expect(readPermissionsVersion({ success: true })).toBeNull();
-    expect(readPermissionsVersion(null)).toBeNull();
+  it('shows the server conflict message, or the fallback', () => {
+    expect(conflictMessage({ error: { message: ' تم التعديل ' } }, 'fb')).toBe('تم التعديل');
+    expect(conflictMessage({ error: { message: '' } }, 'fb')).toBe('fb');
+    expect(conflictMessage(null, 'fb')).toBe('fb');
+  });
+
+  it('reads the stamp only when it is a non-empty string', () => {
+    expect(readConcurrencyStamp({ concurrencyStamp: 'abc' })).toBe('abc');
+    expect(readConcurrencyStamp({ data: { concurrencyStamp: 'abc' } })).toBe('abc');
+    expect(readConcurrencyStamp({ concurrencyStamp: '' })).toBeNull();
+    expect(readConcurrencyStamp({ concurrencyStamp: 4 })).toBeNull();
+    expect(readConcurrencyStamp({ success: true })).toBeNull();
+    expect(readConcurrencyStamp(null)).toBeNull();
+  });
+});
+
+describe('DepartmentService — employee save (BUG-3697)', () => {
+  let service: DepartmentService;
+  let http: HttpTestingController;
+  const url = `${environment.apiBaseUrl}/api/departments/d1/employees/u1`;
+  const fields = { fullName: 'A', email: 'a@x.sa', phoneNumber: null, roleIds: ['r1'] };
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [provideHttpClient(), provideHttpClientTesting()],
+    });
+    service = TestBed.inject(DepartmentService);
+    http = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => http.verify());
+
+  it('sends expectedConcurrencyStamp when there is one', () => {
+    service.updateEmployee('d1', 'u1', { ...fields, expectedConcurrencyStamp: 's1' }).subscribe();
+    const req = http.expectOne(url);
+    expect(req.request.body).toEqual({ ...fields, expectedConcurrencyStamp: 's1' });
+    req.flush({});
+  });
+
+  it('leaves the field out when there is none, as before', () => {
+    service.updateEmployee('d1', 'u1', { ...fields, expectedConcurrencyStamp: null }).subscribe();
+    const req = http.expectOne(url);
+    expect(req.request.body).toEqual(fields);
+    req.flush({});
   });
 });

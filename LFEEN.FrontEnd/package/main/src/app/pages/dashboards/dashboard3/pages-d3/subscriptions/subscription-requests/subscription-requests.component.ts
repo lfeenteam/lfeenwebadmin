@@ -20,6 +20,7 @@ import { orderStatusKind, OrderStatusKind } from './request-status.util';
 import { serviceVisual } from '../interfaces/service-visual.util';
 import { appLocale } from 'src/app/utils/locale-format.util';
 import { AppPluralPipe } from 'src/app/pipes/app-plural.pipe';
+import { nameInitials } from 'src/app/pages/dashboards/dashboard3/utils/user-initials.util';
 
 type RequestTab = 'all' | 'pending' | 'succeeded' | 'cancelled' | 'failed';
 
@@ -295,9 +296,7 @@ export class SubscriptionRequestsComponent implements OnInit {
   }
 
   initials(name: string): string {
-    const words = name.trim().split(/\s+/).filter(Boolean);
-    if (!words.length) return '-';
-    return (words.length > 1 ? words[0][0] + words[1][0] : words[0].slice(0, 2)).toUpperCase();
+    return nameInitials(name, { fallback: '-' });
   }
 
   /** A short reference for the order: the first block of its id. */

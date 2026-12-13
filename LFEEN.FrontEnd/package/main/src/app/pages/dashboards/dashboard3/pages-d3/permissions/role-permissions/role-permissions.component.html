@@ -62,7 +62,9 @@
 
         <!-- Card Header -->
         <div class="perms-card-header p-x-24 p-y-16 d-flex align-items-center justify-content-between flex-wrap gap-12">
-          <span class="role-badge">{{ roleName }}</span>
+          @if (roleName) {
+            <span class="role-badge">{{ roleName }}</span>
+          }
           @if (!loadError && groupedPermissions.length > 0) {
             <div class="d-flex align-items-center flex-wrap gap-8">
               @if (canManage()) {
@@ -85,7 +87,7 @@
           <div class="perms-empty text-center p-40">
             <i-tabler name="alert-triangle" class="icon-40 m-b-12"></i-tabler>
             <p class="m-b-16">{{ 'd3.addRolePage.loadError' | translate }}</p>
-            <button type="button" class="select-all-btn d-inline-flex align-items-center gap-6" (click)="retryLoad()">
+            <button type="button" class="retry-btn" (click)="retryLoad()">
               <i-tabler name="refresh" class="icon-16"></i-tabler>
               {{ 'd3.addRolePage.retry' | translate }}
             </button>

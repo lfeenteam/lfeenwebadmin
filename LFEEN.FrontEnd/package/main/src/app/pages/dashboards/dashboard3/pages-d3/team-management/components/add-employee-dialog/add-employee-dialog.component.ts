@@ -14,7 +14,12 @@ import {
 import { MatDialogRef, MAT_DIALOG_DATA } from '@angular/material/dialog';
 import { ToastrService } from 'ngx-toastr';
 import { Subscription } from 'rxjs';
-import { DepartmentService } from '../../../../services/department.service';
+import {
+  DepartmentService,
+  conflictMessage,
+  isConcurrencyConflict,
+  readConcurrencyStamp
+} from '../../../../services/department.service';
 import { Department, DepartmentRole, Employee } from '../../../../interfaces/department.model';
 import intlTelInput from 'intl-tel-input';
 import type { Iti, SomeOptions, UiTranslations } from 'intl-tel-input';
@@ -56,6 +61,15 @@ export class AddEmployeeDialogComponent implements OnInit, AfterViewInit, OnDest
   isSubmitting = false;
   selectedRole: { name?: string; nameAr?: string; nameEn?: string } | null = null;
   serverErrors: Record<string, string> = {};
+
+  /** Edit mode: the employee's details (and stamp) are being read; saving waits for them. */
+  isLoadingDetails = false;
+  /**
+   * The employee's concurrencyStamp from the details GET, sent back with the update so a save
+   * over someone else's newer change is refused (409 CONFLICT) instead of silently undoing it.
+   * null when the server didn't send one (or the details failed) — the save is then unchecked, as before (BUG-3697).
+   */
+  private concurrencyStamp: string | null = null;
 
   // Department dropdown (used when fromAllEmployees = true)
   departments: Department[] = [];
@@ -139,6 +153,63 @@ export class AddEmployeeDialogComponent implements OnInit, AfterViewInit, OnDest
       this.loadDepartments();
     } else {
       this.loadRoles();
+    }
+    if (this.data.employee?.userId) this.loadEmployeeDetails(false);
+  }
+
+  /**
+   * Reads the employee's current details: the list row the dialog opened with has no
+   * concurrencyStamp and may be older than the server's copy (BUG-3697). The form takes the fresh
+   * values — on open only while untouched; after a refused save always, so the next save starts
+   * from what the other admin saved.
+   */
+  private loadEmployeeDetails(afterConflict: boolean): void {
+    const userId = this.data.employee?.userId;
+    if (!userId) return;
+    this.isLoadingDetails = true;
+    this.departmentService.getEmployeeById(userId).subscribe({
+      next: employee => {
+        this.isLoadingDetails = false;
+        this.concurrencyStamp = readConcurrencyStamp(employee);
+        if (afterConflict || this.employeeForm.pristine) this.applyEmployee(employee);
+        this.cdr.detectChanges();
+      },
+      error: () => {
+        // Keep the list row's values; without a stamp the save goes through unchecked, as before.
+        this.isLoadingDetails = false;
+        if (afterConflict) this.toastr.error(this.translate.instant('d3.toast.errorOp'));
+        this.cdr.detectChanges();
+      }
+    });
+  }
+
+  private applyEmployee(employee: Partial<Employee> | null | undefined): void {
+    if (!employee) return;
+    const role = employee.roles?.[0] ?? null;
+    this.employeeForm.patchValue({
+      fullName: employee.fullName ?? '',
+      email: employee.email ?? '',
+      ...(role?.roleId ? { roleId: role.roleId } : {})
+    });
+    if (role) this.selectedRole = role;
+    this.applyPhone(employee.phoneNumber ?? '');
+    this.serverErrors = {};
+    this.employeeForm.markAsPristine();
+  }
+
+  /** Same conversion as initPhoneInput: the control holds the national form shown in the input. */
+  private applyPhone(number: string): void {
+    const control = this.employeeForm.get('phoneNumber');
+    if (!number) {
+      control?.setValue('', { emitEvent: false });
+      if (this.phoneInputRef?.nativeElement) this.phoneInputRef.nativeElement.value = '';
+      return;
+    }
+    if (this.iti) {
+      this.iti.setNumber(number);
+      control?.setValue(this.phoneInputRef.nativeElement.value, { emitEvent: false });
+    } else {
+      control?.setValue(number, { emitEvent: false });
     }
   }
 
@@ -270,6 +341,9 @@ export class AddEmployeeDialogComponent implements OnInit, AfterViewInit, OnDest
       return;
     }
 
+    // The fresh details (and their stamp) are still loading — saving now would send the list row unchecked.
+    if (this.isLoadingDetails || this.isSubmitting) return;
+
     if (this.employeeForm.valid) {
       const formData = this.employeeForm.value;
       const submissionData = {
@@ -282,7 +356,10 @@ export class AddEmployeeDialogComponent implements OnInit, AfterViewInit, OnDest
       const deptId = this.data.fromAllEmployees ? this.selectedDept!.id : this.data.departmentId;
 
       const request = this.data.employee
-        ? this.departmentService.updateEmployee(deptId, this.data.employee.userId!, submissionData)
+        ? this.departmentService.updateEmployee(deptId, this.data.employee.userId!, {
+            ...submissionData,
+            expectedConcurrencyStamp: this.concurrencyStamp
+          })
         : this.departmentService.addEmployee(deptId, submissionData);
 
       this.serverErrors = {};
@@ -298,6 +375,14 @@ export class AddEmployeeDialogComponent implements OnInit, AfterViewInit, OnDest
         },
         error: (err) => {
           this.isSubmitting = false;
+          if (this.data.employee && isConcurrencyConflict(err)) {
+            // Someone else saved this employee after the details were read: nothing was written.
+            // Show the server's (localized) message and reload the details before another save.
+            this.toastr.warning(conflictMessage(err, this.translate.instant('d3.toast.employeeConflict')));
+            this.loadEmployeeDetails(true);
+            this.cdr.detectChanges();
+            return;
+          }
           const apiErrors: { field?: string; message?: string }[] = err?.error?.errors || [];
           const displayable = this.displayableFields;
           const unmapped: string[] = [];

@@ -8,6 +8,7 @@ import { ApproveReviewReportRequest, BlockedWordItem, ReviewReportItem, ReviewTa
 import { PaginatedUnitResponse } from '../../../interfaces/unit-card.model';
 import { formatLocalizedNumber } from 'src/app/utils/pagination.util';
 import { formatLocalizedDayMonth, parseApiUtc, riyadhCalendarDaysBetween } from 'src/app/utils/date-format.util';
+import { nameInitials } from 'src/app/pages/dashboards/dashboard3/utils/user-initials.util';
 
 const BOOKING_STATUS_LABEL_KEY: Record<BookingStatus, string> = {
   blocked:           'd3.bookings.status.blocked',
@@ -276,13 +277,6 @@ export class BookingService {
   }
 
   getInitials(name: string | null | undefined): string {
-    if (!name?.trim()) return '-';
-    return name
-      .split(' ')
-      .filter(Boolean)
-      .slice(0, 2)
-      .map(w => w[0] ?? '')
-      .join('')
-      .toUpperCase();
+    return nameInitials(name, { fallback: '-', singleWord: 1 });
   }
 }

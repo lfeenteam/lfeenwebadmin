@@ -3,7 +3,7 @@
   <div class="intro-card">
     <div class="intro-icon"><i-tabler name="shield-check" class="icon-20"></i-tabler></div>
     <div>
-      <h3>{{ 'd3.wallet.approvals.introTitle' | translate }}</h3>
+      <h3 #listHeading tabindex="-1">{{ 'd3.wallet.approvals.introTitle' | translate }}</h3>
       <p>{{ 'd3.wallet.approvals.introDesc' | translate }}</p>
     </div>
     <button type="button" class="refresh-btn" [disabled]="loading" (click)="load()"

@@ -57,6 +57,10 @@ export class ServiceFaqManagementComponent implements OnInit {
   readonly loading = signal(false);
   readonly loadError = signal(false);
   readonly faqs = signal<ServiceFaqDto[]>([]);
+  /** The list has arrived at least once — until then the counts are unknown, not 0 (BUG-3959). */
+  private readonly loaded = signal(false);
+  /** Stat cards show real figures; otherwise "—". A reload keeps the previous figures until it lands. */
+  readonly statsReady = computed(() => this.loaded() && !this.loadError());
   /** Rows with an activate/deactivate or delete request in flight. */
   readonly busyIds = signal<ReadonlySet<string>>(new Set());
 
@@ -88,10 +92,12 @@ export class ServiceFaqManagementComponent implements OnInit {
       this.loading.set(false);
       if (!res.ok) {
         this.loadError.set(true);
+        this.loaded.set(false);
         this.faqs.set([]);
         return;
       }
       this.faqs.set(this.sorted(res.list));
+      this.loaded.set(true);
     });
 
     this.search$.pipe(

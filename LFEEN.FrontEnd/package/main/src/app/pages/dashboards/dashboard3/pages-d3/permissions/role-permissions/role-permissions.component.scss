@@ -173,6 +173,29 @@
       i-tabler { color: var(--d3-ink-400); }
 
       p { font-size: 14px; font-weight: 700; }
+
+      // Same look as the add-role page's retry button (.ar-outline-btn) — BUG-3964.
+      .retry-btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        height: 36px;
+        padding: 0 12px;
+        border: 1px solid var(--d3-slate-200);
+        border-radius: 10px;
+        background: var(--d3-ink-0);
+        color: var(--d3-slate-600);
+        font-family: inherit;
+        font-size: 13px;
+        font-weight: 700;
+        cursor: pointer;
+        transition: background-color 0.26s ease, border-color 0.26s ease;
+
+        i-tabler { color: inherit; }
+
+        &:hover:not(:disabled) { background: var(--d3-slate-50); border-color: var(--d3-slate-300); }
+        &:disabled { opacity: 0.5; cursor: not-allowed; }
+      }
     }
 
     // Group / permission styles live in the shared permission-tree component.

@@ -1,4 +1,5 @@
-import { Component, DestroyRef, ElementRef, HostListener, OnInit, QueryList, ViewChildren, afterNextRender, computed, inject, NgZone } from '@angular/core';
+import { ChangeDetectorRef, Component, DestroyRef, ElementRef, HostListener, OnInit, QueryList, ViewChildren, afterNextRender, computed, inject, NgZone, viewChild } from '@angular/core';
+import { captureDialogTrigger, refocusTriggerOr } from 'src/app/utils/dialog-trigger-focus.util';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -34,6 +35,7 @@ import { PaymentChargebacksComponent } from './payment-chargebacks/payment-charg
 import { PaymentChargebacksService } from './services/payment-chargebacks.service';
 import { appLocale } from 'src/app/utils/locale-format.util';
 import { AppPluralPipe, translatePlural } from 'src/app/pipes/app-plural.pipe';
+import { nameInitials } from 'src/app/pages/dashboards/dashboard3/utils/user-initials.util';
 
 /** Kept in the URL as `?tab=` (absent = current) so a link can open the debts tab directly. */
 type SettlementTab = 'current' | 'previous' | 'debts' | 'chargebacks';
@@ -121,6 +123,15 @@ export class SettlementsComponent implements OnInit {
   private recalcStates = new Map<string, RecalculationState>();
   private recalcCheckRequest?: Subscription;
   recalculatingId: string | null = null;
+
+  private cdr = inject(ChangeDetectorRef);
+  /** Where focus goes when the row that opened the recalculation dialog is gone (BUG-3882). */
+  private listHeading = viewChild<ElementRef<HTMLElement>>('listHeading');
+  /** Set by an applied recalculation: refocus once its reload has rendered (undefined = nothing pending). */
+  private focusAfterLoad?: HTMLElement | null;
+  /** List requests aren't cancelled on leave, so focus work must check this. */
+  private destroyed = false;
+  private readonly markDestroyed = inject(DestroyRef).onDestroy(() => { this.destroyed = true; });
 
   currentLang = this.translate.currentLang || 'ar';
   activeTab: SettlementTab = 'current';
@@ -355,6 +366,7 @@ export class SettlementsComponent implements OnInit {
         this.loading = false;
         this.applyFilters();
         this.checkRecalculations(unchecked);
+        this.settleActionFocus();
       },
       error: err => {
         this.summary = null;
@@ -366,6 +378,7 @@ export class SettlementsComponent implements OnInit {
         if ((err as { status?: number })?.status === 403) {
           this.toastr.error(resolveSettlementError(err, this.translate));
         }
+        this.settleActionFocus();
       },
     });
   }
@@ -804,11 +817,15 @@ export class SettlementsComponent implements OnInit {
 
   onRecalculate(row: SettlementRow): void {
     if (this.recalculatingId || !this.canExecute()) return;
+    const trigger = captureDialogTrigger();
     this.recalculatingId = row.id;
     this.dialog.open<RecalculationDialogComponent, RecalculationDialogData, RecalculationDialogResult>(RecalculationDialogComponent, {
       width: '560px',
       maxWidth: '92vw',
       maxHeight: '92vh',
+      ariaLabelledBy: 'recalculation-dialog-title',
+      // Every row's button stays disabled until afterClosed, so focus is put back there by hand (BUG-3882).
+      restoreFocus: false,
       data: {
         id: row.id,
         payoutReference: row.payoutReference || EMPTY,
@@ -818,10 +835,29 @@ export class SettlementsComponent implements OnInit {
       },
     }).afterClosed().subscribe(result => {
       this.recalculatingId = null;
-      if (!result?.applied) return;
-      this.load();
-      this.refreshDebtsCount();
+      if (result?.applied) {
+        this.load();
+        this.refreshDebtsCount();
+      }
+      this.restoreActionFocus(trigger);
     });
+  }
+
+  /**
+   * BUG-3882: back to the row's button, or to the page heading when that row is gone. After an
+   * applied recalculation the row may lose its button once the reload renders, so it is checked again then.
+   */
+  private restoreActionFocus(trigger: HTMLElement | null): void {
+    if (this.destroyed) return;
+    refocusTriggerOr(trigger, this.cdr, this.listHeading()?.nativeElement);
+    if (this.loading) this.focusAfterLoad = trigger;
+  }
+
+  private settleActionFocus(): void {
+    if (this.destroyed || this.focusAfterLoad === undefined) return;
+    const trigger = this.focusAfterLoad;
+    this.focusAfterLoad = undefined;
+    refocusTriggerOr(trigger, this.cdr, this.listHeading()?.nativeElement);
   }
 
   private fmtDetailDate(value: string | null, withTime = false): string {
@@ -858,9 +894,7 @@ export class SettlementsComponent implements OnInit {
   }
 
   private initialsOf(name: string): string {
-    const words = name.split(/\s+/).filter(Boolean);
-    const letters = words.length > 1 ? words[0][0] + words[1][0] : words[0].slice(0, 2);
-    return letters.toUpperCase();
+    return nameInitials(name, { fallback: EMPTY });
   }
 
   private applyFilters(): void {

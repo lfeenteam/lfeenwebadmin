@@ -4,6 +4,7 @@ import { MaterialModule } from 'src/app/material.module';
 import { TablerIconsModule } from 'angular-tabler-icons';
 import { TranslateModule } from '@ngx-translate/core';
 import { Department } from '../../../../interfaces/department.model';
+import { nameInitials } from 'src/app/pages/dashboards/dashboard3/utils/user-initials.util';
 
 @Component({
   selector: 'app-manager-card',
@@ -18,6 +19,6 @@ export class ManagerCardComponent {
   @Output() addEmployee = new EventEmitter<void>();
 
   getInitials(name: string): string {
-    return name.trim().split(/\s+/).map(n => n[0]).join('').toUpperCase().substring(0, 2);
+    return nameInitials(name, { fallback: '', singleWord: 1 });
   }
 }

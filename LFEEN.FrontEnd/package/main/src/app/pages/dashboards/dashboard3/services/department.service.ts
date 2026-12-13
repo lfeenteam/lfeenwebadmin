@@ -26,24 +26,43 @@ import {
 import { CoreService } from 'src/app/services/core.service';
 import { environment } from 'src/environments/environment';
 
-/** A role's assigned permissions with the version the server stamps them with (BUG-3697). */
+/** A role's assigned permissions with the stamp the server versions them with (BUG-3697). */
 export interface RolePermissionsState {
   permissions: RolePermission[];
   /** null when the server doesn't return one — saves then go unchecked, as before. */
-  permissionsVersion: number | null;
+  concurrencyStamp: string | null;
 }
 
-/** `permissionsVersion` from a response body, or null when missing / not a finite number. */
-export function readPermissionsVersion(body: unknown): number | null {
-  const v = (body as { permissionsVersion?: unknown } | null | undefined)?.permissionsVersion;
-  return typeof v === 'number' && Number.isFinite(v) ? v : null;
+/**
+ * `concurrencyStamp` from a response body (top level, or inside a `data` object), or null when
+ * missing / empty. The value is opaque: it is sent back exactly as received (BUG-3697).
+ */
+export function readConcurrencyStamp(body: unknown): string | null {
+  const b = body as { concurrencyStamp?: unknown; data?: unknown } | null | undefined;
+  const own = b?.concurrencyStamp;
+  if (typeof own === 'string' && own !== '') return own;
+  const data = b?.data;
+  if (data && typeof data === 'object' && !Array.isArray(data)) {
+    const nested = (data as { concurrencyStamp?: unknown }).concurrencyStamp;
+    if (typeof nested === 'string' && nested !== '') return nested;
+  }
+  return null;
 }
 
-/** The save was refused because someone else changed the role's permissions since they were loaded. */
-export function isRolePermissionsConflict(err: unknown): boolean {
+/**
+ * The save was refused because someone else saved the same record since it was loaded
+ * (409 CONFLICT). Nothing was written; the caller shows the server's message and reloads.
+ */
+export function isConcurrencyConflict(err: unknown): boolean {
   const e = err as { status?: number; error?: { errorCode?: string; code?: string } | null } | null;
   const code = e?.error?.errorCode ?? e?.error?.code;
-  return e?.status === 409 || code === 'ROLE_PERMISSIONS_CONFLICT';
+  return e?.status === 409 || code === 'CONFLICT';
+}
+
+/** The server's localized conflict message, or `fallback` when it sent none. */
+export function conflictMessage(err: unknown, fallback: string): string {
+  const message = (err as { error?: { message?: unknown } | null } | null)?.error?.message;
+  return typeof message === 'string' && message.trim() ? message.trim() : fallback;
 }
 
 @Injectable({
@@ -234,8 +253,14 @@ export class DepartmentService {
     return this.http.get<Employee>(`${this.apiUrl}/employees/${userId}`);
   }
 
-  updateEmployee(departmentId: string, userId: string, employee: UpdateEmployeePayload): Observable<void> {
-    return this.http.put<void>(`${this.apiUrl}/${departmentId}/employees/${userId}`, employee);
+  /**
+   * With `expectedConcurrencyStamp` (from getEmployeeById) the server refuses the save with
+   * 409 CONFLICT when someone else changed the employee since; without it the save is unchecked (BUG-3697).
+   */
+  updateEmployee(departmentId: string, userId: string, employee: UpdateEmployeePayload): Observable<unknown> {
+    const body: UpdateEmployeePayload = { ...employee };
+    if (!body.expectedConcurrencyStamp) delete body.expectedConcurrencyStamp;
+    return this.http.put<unknown>(`${this.apiUrl}/${departmentId}/employees/${userId}`, body);
   }
 
   deleteEmployee(userId: string): Observable<void> {
@@ -253,7 +278,6 @@ export class DepartmentService {
   createDepartment(data: { nameAr: string; nameEn: string; code: string; descriptionAr: string; descriptionEn: string; managerId: string }): Observable<any> {
     return this.http.post(this.apiUrl, data);
   }
-
   // ── Roles ──────────────────────────────────────────────────
   private rolesApiUrl = `${environment.apiBaseUrl}/api/roles`;
 
@@ -279,29 +303,29 @@ export class DepartmentService {
   }
 
   /**
-   * Every permission assigned to the role (all pages), plus the role's `permissionsVersion`
+   * Every permission assigned to the role (all pages), plus the role's `concurrencyStamp`
    * (null when the server doesn't send one) so a save can be rejected if someone else changed it (BUG-3697).
    */
   getRolePermissionsWithVersion(roleId: string): Observable<RolePermissionsState> {
     return this.fetchAllPagesWithEnvelope<RolePermission>(`${this.rolesApiUrl}/${roleId}/permissions`).pipe(
-      map(({ items, first }) => ({ permissions: items, permissionsVersion: readPermissionsVersion(first) }))
+      map(({ items, first }) => ({ permissions: items, concurrencyStamp: readConcurrencyStamp(first) }))
     );
   }
 
   /**
    * Replaces the role's whole assignment with `permissionIds` in one server-side transaction.
-   * With `expectedPermissionsVersion` the server refuses (409 ROLE_PERMISSIONS_CONFLICT) when the role's
-   * permissions changed since that version; without it (null/undefined) the field isn't sent and the
-   * save goes through unchecked, as before.
+   * With `expectedConcurrencyStamp` the server refuses (409 CONFLICT) when the role's permissions
+   * changed since that stamp; without it (null/empty) the field isn't sent and the save goes through
+   * unchecked, as before.
    */
   replaceRolePermissions(
     roleId: string,
     permissionIds: string[],
-    expectedPermissionsVersion?: number | null
-  ): Observable<{ success?: boolean; permissionsVersion?: number | null } | null> {
-    const body: { permissionIds: string[]; expectedPermissionsVersion?: number } = { permissionIds };
-    if (typeof expectedPermissionsVersion === 'number') body.expectedPermissionsVersion = expectedPermissionsVersion;
-    return this.http.put<{ success?: boolean; permissionsVersion?: number | null } | null>(
+    expectedConcurrencyStamp?: string | null
+  ): Observable<{ success?: boolean; concurrencyStamp?: string | null } | null> {
+    const body: { permissionIds: string[]; expectedConcurrencyStamp?: string } = { permissionIds };
+    if (expectedConcurrencyStamp) body.expectedConcurrencyStamp = expectedConcurrencyStamp;
+    return this.http.put<{ success?: boolean; concurrencyStamp?: string | null } | null>(
       `${this.rolesApiUrl}/${roleId}/permissions`, body
     );
   }

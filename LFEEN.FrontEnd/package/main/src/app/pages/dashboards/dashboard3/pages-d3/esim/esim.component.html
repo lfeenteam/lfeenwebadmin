@@ -4,7 +4,7 @@
   <header class="ez-top">
     <span class="ez-badge"><i-tabler name="device-sim" class="icon-22"></i-tabler></span>
     <div class="ez-top__text">
-      <h2>{{ 'd3.esim.heading' | translate }}</h2>
+      <h2 #listHeading tabindex="-1">{{ 'd3.esim.heading' | translate }}</h2>
       <p>{{ 'd3.esim.subtitle' | translate }}</p>
     </div>
     <button type="button" class="ez-btn" (click)="load()" [disabled]="loading">
@@ -209,7 +209,7 @@
                       </button>
                       <!-- "View" is the eye button beside it. Only the refund left: a direct button, no one-item menu. -->
                       @if (canManageState && !canSuspend(row) && !canUnsuspend(row) && !canRevoke(row)) {
-                        <button type="button" class="ez-ib" [disabled]="!!actingId" (click)="onRefundRow(row)"
+                        <button type="button" class="ez-ib" [disabled]="!!actingId" (click)="onRefundRow(row)" [attr.data-row-action]="row.id"
                           [attr.aria-label]="'d3.esim.refund.action' | translate" [attr.title]="'d3.esim.refund.action' | translate">
                           @if (actingId === row.id) {
                             <mat-spinner diameter="16"></mat-spinner>
@@ -218,7 +218,7 @@
                           }
                         </button>
                       } @else if (canManageState) {
-                        <button type="button" class="ez-ib" [matMenuTriggerFor]="rowMenu"
+                        <button type="button" class="ez-ib" [matMenuTriggerFor]="rowMenu" [attr.data-row-action]="row.id"
                           [disabled]="actingId === row.id" [attr.aria-label]="'d3.esim.table.action' | translate">
                           @if (actingId === row.id) {
                             <mat-spinner diameter="16"></mat-spinner>

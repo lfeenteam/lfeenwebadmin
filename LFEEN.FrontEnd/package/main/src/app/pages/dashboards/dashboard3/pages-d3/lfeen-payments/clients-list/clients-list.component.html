@@ -69,7 +69,7 @@
                     <div class="sl-who">
                       <span class="sl-avatar" [class.is-quiet]="!lastUsed(c)" aria-hidden="true">{{ initial(c) }}</span>
                       <div class="sl-who-text">
-                        <b><bdi>{{ c.name || '—' }}</bdi></b>
+                        <b [attr.title]="c.name || null"><bdi>{{ c.name || '—' }}</bdi></b>
                         <span class="sl-id">
                           @if (revealedId === c.id) {
                             <!-- Copy failed: the full Client ID, selectable, without opening the row. -->

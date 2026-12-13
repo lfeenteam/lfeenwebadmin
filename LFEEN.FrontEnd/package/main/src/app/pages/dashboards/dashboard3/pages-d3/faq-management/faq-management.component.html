@@ -54,7 +54,7 @@
       <div class="stat-card stat-total" style="--d: 0">
         <span class="stat-icon"><i-tabler name="files" class="icon-20"></i-tabler></span>
         <div class="stat-body">
-          <span class="stat-value" [appCountUp]="loadError() ? '—' : totalCount()"></span>
+          <span class="stat-value" [appCountUp]="statsReady() ? totalCount() : '—'"></span>
           <span class="stat-label">{{ 'd3.faq.stats.total' | translate }}</span>
         </div>
       </div>
@@ -62,19 +62,19 @@
       <div class="stat-card stat-active" style="--d: 1">
         <span class="stat-icon"><i-tabler name="circle-check" class="icon-20"></i-tabler></span>
         <div class="stat-body">
-          <span class="stat-value" [appCountUp]="loadError() ? '—' : activeCount()"></span>
+          <span class="stat-value" [appCountUp]="statsReady() ? activeCount() : '—'"></span>
           <span class="stat-label">{{ 'd3.faq.stats.active' | translate }}</span>
         </div>
-        <div class="stat-meter" [attr.title]="activePercent() + '% ' + ('d3.faq.stats.activeRate' | translate)">
-          <span class="stat-meter-fill" [style.width.%]="loadError() ? 0 : activePercent()"></span>
+        <div class="stat-meter" [attr.title]="statsReady() ? activePercent() + '% ' + ('d3.faq.stats.activeRate' | translate) : null">
+          <span class="stat-meter-fill" [style.width.%]="statsReady() ? activePercent() : 0"></span>
         </div>
-        <span class="stat-percent" [appCountUp]="loadError() ? '' : activePercent()" countUpSuffix="%"></span>
+        <span class="stat-percent" [appCountUp]="statsReady() ? activePercent() : ''" countUpSuffix="%"></span>
       </div>
 
       <div class="stat-card stat-inactive" style="--d: 2">
         <span class="stat-icon"><i-tabler name="circle-off" class="icon-20"></i-tabler></span>
         <div class="stat-body">
-          <span class="stat-value" [appCountUp]="loadError() ? '—' : inactiveCount()"></span>
+          <span class="stat-value" [appCountUp]="statsReady() ? inactiveCount() : '—'"></span>
           <span class="stat-label">{{ 'd3.faq.stats.inactive' | translate }}</span>
         </div>
       </div>
@@ -110,14 +110,14 @@
       <button type="button" class="dept-chip" [class.active]="departmentFilter() === 'all'"
         [attr.aria-pressed]="departmentFilter() === 'all'" (click)="setDeptFilter('all')">
         {{ 'd3.faq.filter.all' | translate }}
-        <span class="chip-count">{{ loadError() ? '—' : totalCount() }}</span>
+        <span class="chip-count">{{ statsReady() ? totalCount() : '—' }}</span>
       </button>
       @for (dept of departmentOptions; track dept.value) {
         <button type="button" class="dept-chip" [class]="'dept-chip chip-' + dept.value" [class.active]="departmentFilter() === dept.value"
           [attr.aria-pressed]="departmentFilter() === dept.value" (click)="setDeptFilter(dept.value)">
           <span class="chip-dot"></span>
           {{ deptOptionLabel(dept) }}
-          <span class="chip-count">{{ loadError() ? '—' : (deptCounts()[dept.value] || 0) }}</span>
+          <span class="chip-count">{{ statsReady() ? (deptCounts()[dept.value] || 0) : '—' }}</span>
         </button>
       }
     </div>

@@ -88,7 +88,9 @@
 .ml-chip.is-on .ml-chip-n { background: rgba(255, 255, 255, 0.18); color: inherit; }
 
 // ===== Card + toolbar =====
-.ml-card { overflow: visible; border-radius: 22px; }
+// container-type doesn't clip, so the system menu still overflows the card. Rows turn into
+// cards from this box's width, not the viewport's (BUG-3929).
+.ml-card { overflow: visible; border-radius: 22px; container-type: inline-size; container-name: ml-list; }
 
 .ml-tools {
   display: flex;
@@ -198,10 +200,13 @@
 .ml-refresh { height: 44px; border-radius: 13px; }
 
 // ===== Table =====
+// No fixed min-width and no nowrap on every cell: together they made the table 985–1057px in
+// a 958px box at 1280 and hid "Registered" and the open arrow (BUG-3929). Only short tokens
+// (status pill, CR number) stay on one line; names and dates may wrap.
 .ml-table {
-  min-width: 960px;
-  td { white-space: nowrap; padding-block: 14px; }
+  td { padding-block: 14px; }
   th { padding-block: 12px; }
+  .lp-pill, .ml-cr { white-space: nowrap; }
   tbody tr.is-pending { background: var(--d3-amber-50); }
   tbody tr.is-pending td:first-child { box-shadow: inset -3px 0 0 var(--d3-amber-500, #f59e0b); }
 }
@@ -231,8 +236,31 @@
   flex-direction: column;
   line-height: 1.55;
   min-width: 0;
-  b { font-weight: 800; }
+  // Merchant names are free text: two lines at most, full name in the title.
+  b {
+    display: -webkit-box;
+    max-width: 220px;
+    overflow: hidden;
+    font-weight: 800;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    overflow-wrap: anywhere;
+  }
 }
+
+// System (client) name: same two-line cap.
+.ml-sysname {
+  display: -webkit-box;
+  max-width: 180px;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow-wrap: anywhere;
+}
+
+.ml-date { display: inline-block; min-width: 0; }
 
 .ml-ref {
   display: block;
@@ -277,9 +305,21 @@
 .ml-foot-hot { color: var(--d3-amber-800); font-weight: 800; }
 .ml-tz { display: inline-flex; align-items: center; gap: 6px; }
 
+// Cards when the box is too narrow for the seven columns (1024 with the sidebar open,
+// tablets). Same card layout the shared .lp-table gives phones at ≤760px viewport.
+@container ml-list (max-width: 860px) {
+  .ml-table thead { display: none; }
+  .ml-table, .ml-table tbody, .ml-table tr, .ml-table td { display: block; width: 100%; box-sizing: border-box; }
+  .ml-table tr { padding: 8px 0; border-bottom: 1px solid $line; }
+  .ml-table td { padding: 5px 14px; border: 0; }
+  .ml-table .lp-mlabel { display: block; font-size: 11.5px; font-weight: 700; color: $sub; }
+  .ml-table .lp-empty-row .lp-mlabel { display: none; }
+  .ml-table .ml-col-go { display: none !important; }
+  .ml-who-text b, .ml-sysname { max-width: 100%; }
+  .ml-doc-col { min-width: 0; }
+}
+
 @media (max-width: 760px) {
-  .ml-table { min-width: 0; }
-  .ml-table td { white-space: normal; }
   .ml-col-go { display: none !important; }
   .ml-sys, .ml-sys-btn { width: 100%; min-width: 0; }
   .ml-refresh { flex: 1; }

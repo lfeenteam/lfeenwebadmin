@@ -538,6 +538,25 @@ html[dir="rtl"] .dir-icon {
     &::after { background: GrayText !important; }
   }
 
+  // Background-only buttons (BUG-3985 follow-up): border 0 + a fill colour, so forced-
+  // colors leaves bare text with no button shape. Give them a system-colour frame here
+  // only — normal mode is untouched. Listed explicitly (from the QA forced-colors scan)
+  // rather than all buttons, so icon / ghost buttons don't suddenly get a frame.
+  button.save-btn,
+  button.add-btn,
+  button.ac-cta,
+  button.cb-add,
+  button.review-btn,
+  button.adjust-btn,
+  button.acg-btn.is-approve,
+  button.cc-btn-primary,
+  button.cp-save-btn,
+  button.cp-cancel-btn {
+    border: 1px solid ButtonText !important;
+
+    &:disabled { border-color: GrayText !important; }
+  }
+
   // Disabled but on (e.g. read-only admin): filled GrayText track so "on" still reads.
   button[role='switch'][aria-checked='true']:not(.mdc-switch):disabled,
   input[type='checkbox'][role='switch']:checked:disabled {

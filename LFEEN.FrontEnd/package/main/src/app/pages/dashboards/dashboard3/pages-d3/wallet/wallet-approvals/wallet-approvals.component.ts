@@ -1,4 +1,4 @@
-import { Component, DestroyRef, OnInit, inject } from '@angular/core';
+import { ChangeDetectorRef, Component, DestroyRef, ElementRef, OnInit, inject, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
 import { RouterLink } from '@angular/router';
@@ -14,6 +14,7 @@ import { DashboardEmptyComponent } from 'src/app/components/dashboard3/dashboard
 import { DashboardLoadingComponent } from 'src/app/components/dashboard3/dashboard-loading/dashboard-loading.component';
 import { parseApiUtc } from 'src/app/utils/date-format.util';
 import { appLocale } from 'src/app/utils/locale-format.util';
+import { captureDialogTrigger, refocusTriggerOr } from 'src/app/utils/dialog-trigger-focus.util';
 import { WalletCategory, WalletPendingAdjustment } from '../interfaces/wallet.model';
 import { resolveWalletError, walletErrorCode } from '../interfaces/wallet-error.util';
 import { WalletService } from '../services/wallet.service';
@@ -52,6 +53,14 @@ export class WalletApprovalsComponent implements OnInit {
   private dialog = inject(MatDialog);
   private toastr = inject(ToastrService);
   private service = inject(WalletService);
+  private cdr = inject(ChangeDetectorRef);
+
+  /** Where focus goes when the row that opened the dialog is gone or still locked (BUG-3882). */
+  private listHeading = viewChild<ElementRef<HTMLElement>>('listHeading');
+  /** Set by a decision that reloads the list: refocus once that reload has rendered (undefined = nothing pending). */
+  private focusAfterLoad?: HTMLElement | null;
+  /** The decision request isn't cancelled on leave (its toast still shows), so focus work must check this. */
+  private destroyed = false;
 
   currentLang = this.translate.currentLang || 'ar';
   loading = false;
@@ -67,6 +76,7 @@ export class WalletApprovalsComponent implements OnInit {
   private loadRequest?: Subscription;
 
   constructor() {
+    this.destroyRef.onDestroy(() => { this.destroyed = true; });
     this.translate.onLangChange
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(event => {
@@ -117,12 +127,14 @@ export class WalletApprovalsComponent implements OnInit {
             this.loadError = true;
           }
           this.loading = false;
+          this.settleActionFocus();
         },
         error: err => {
           this.rows = [];
           this.loading = false;
           this.loadError = true;
           this.forbidden = (err as { status?: number })?.status === 403;
+          this.settleActionFocus();
         },
       });
   }
@@ -151,6 +163,8 @@ export class WalletApprovalsComponent implements OnInit {
   private decide(row: PendingRow, mode: 'approve' | 'reject'): void {
     const id = row.item.id;
     if (this.busy.has(id)) return;
+    const trigger = captureDialogTrigger();
+    // Cancel / Esc keep MatDialog's own focus restore — the row's button is still enabled then.
     const ref = this.dialog.open(WalletDecisionDialogComponent, {
       width: '520px',
       maxWidth: '94vw',
@@ -166,6 +180,8 @@ export class WalletApprovalsComponent implements OnInit {
     ref.afterClosed().subscribe((result?: WalletDecisionDialogResult) => {
       if (!result) return;
       this.busy.add(id);
+      // The row's buttons lock now, so focus would fall to <body> — park it on the heading (BUG-3882).
+      this.restoreActionFocus(trigger);
       const request$: Observable<unknown> = mode === 'approve'
         ? this.service.approveAdjustment(id)
         : this.service.rejectAdjustment(id, result.reason);
@@ -178,15 +194,36 @@ export class WalletApprovalsComponent implements OnInit {
           this.toastr.success(this.translate.instant(
             mode === 'approve' ? 'd3.wallet.approvals.approvedToast' : 'd3.wallet.approvals.rejectedToast'
           ));
+          // The row is gone, so this lands on the heading.
+          this.restoreActionFocus(trigger);
         },
         error: err => {
           this.busy.delete(id);
           this.toastr.error(resolveWalletError(err, this.translate));
           const status = (err as { status?: number })?.status;
           if (status === 404 || status === 409 || walletErrorCode(err)) this.load();
+          this.restoreActionFocus(trigger);
         },
       });
     });
+  }
+
+  /**
+   * BUG-3882: after a decision focus goes back to the row's button, or to the queue heading when
+   * that row is locked or gone. If the decision started a reload, it is checked again once the new
+   * rows have rendered.
+   */
+  private restoreActionFocus(trigger: HTMLElement | null): void {
+    if (this.destroyed) return;
+    refocusTriggerOr(trigger, this.cdr, this.listHeading()?.nativeElement);
+    if (this.loading) this.focusAfterLoad = trigger;
+  }
+
+  private settleActionFocus(): void {
+    if (this.destroyed || this.focusAfterLoad === undefined) return;
+    const trigger = this.focusAfterLoad;
+    this.focusAfterLoad = undefined;
+    refocusTriggerOr(trigger, this.cdr, this.listHeading()?.nativeElement);
   }
 
   private toRow(i: WalletPendingAdjustment): PendingRow {

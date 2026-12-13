@@ -1,4 +1,4 @@
-import { ChangeDetectorRef, Component, DestroyRef, OnInit, computed, inject } from '@angular/core';
+import { ChangeDetectorRef, Component, DestroyRef, ElementRef, OnInit, computed, inject, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
@@ -12,7 +12,7 @@ import { DashboardLoadingComponent } from 'src/app/components/dashboard3/dashboa
 import { formatApiDateLocal, parseApiUtc } from 'src/app/utils/date-format.util';
 import { getVisiblePages, formatLocalizedNumber } from 'src/app/utils/pagination.util';
 import { appLocale } from 'src/app/utils/locale-format.util';
-import { captureDialogTrigger, refocusDialogTrigger } from 'src/app/utils/dialog-trigger-focus.util';
+import { captureDialogTrigger, refocusDialogTrigger, refocusTriggerOr } from 'src/app/utils/dialog-trigger-focus.util';
 import { MatDialog } from '@angular/material/dialog';
 import { ActivatedRoute, Router } from '@angular/router';
 import { LoginService } from '../../services/login/login.service';
@@ -28,6 +28,7 @@ import {
   RefundRetryDialogComponent, RefundRetryDialogData,
 } from '../ban-refunds/refund-retry-dialog/refund-retry-dialog.component';
 import { AppPluralPipe } from 'src/app/pipes/app-plural.pipe';
+import { nameInitials } from 'src/app/pages/dashboards/dashboard3/utils/user-initials.util';
 
 const PAGE_SIZE = 20;
 // The backend picks a re-queued job up within ~30s, so check back a little after that.
@@ -87,6 +88,11 @@ export class CancellationRefundsComponent implements OnInit {
 
   private loadSub?: Subscription;
   private refreshSub?: Subscription;
+
+  /** Where focus goes when the row that opened a dialog is gone or still locked (BUG-3882). */
+  private listHeading = viewChild<ElementRef<HTMLElement>>('listHeading');
+  /** Set by an action that reloads the list: refocus once that reload has rendered (undefined = nothing pending). */
+  private focusAfterLoad?: HTMLElement | null;
 
   get currentDir(): 'rtl' | 'ltr' {
     return this.translate.currentLang === 'en' ? 'ltr' : 'rtl';
@@ -170,11 +176,13 @@ export class CancellationRefundsComponent implements OnInit {
           // The last row of a page can disappear after a retry.
           if (this.currentPage > this.totalPages) this.changePage(this.totalPages);
           this.scrollToFocused();
+          this.settleActionFocus();
         },
         error: () => {
           this.rows = [];
           this.loading = false;
           this.loadError = true;
+          this.settleActionFocus();
         },
       });
   }
@@ -201,7 +209,9 @@ export class CancellationRefundsComponent implements OnInit {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(confirmed => {
         if (confirmed) {
-          this.sendRetry(row);
+          // The row stays locked while sending — park focus on the heading meanwhile (BUG-3882).
+          this.restoreActionFocus(trigger);
+          this.sendRetry(row, trigger);
           return;
         }
         this.busyIds.delete(row.id);
@@ -210,7 +220,7 @@ export class CancellationRefundsComponent implements OnInit {
   }
 
   /** One request per confirmation; never retried automatically (a second send just gets REFUND_NOT_IN_MANUAL_REVIEW). */
-  private sendRetry(row: CancellationRefund): void {
+  private sendRetry(row: CancellationRefund, trigger: HTMLElement | null): void {
     this.service.retry(row.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: updated => {
         // Mark it queued before freeing it, so the buttons never come back in between.
@@ -219,10 +229,13 @@ export class CancellationRefundsComponent implements OnInit {
         this.rows = this.rows.map(r => (r.id === updated.id ? { ...r, ...updated } : r));
         this.toastr.info(this.translate.instant('d3.cancellationRefunds.toast.retryQueued'));
         this.scheduleRefresh();
+        // A queued row has no buttons any more, so this lands on the heading.
+        this.restoreActionFocus(trigger);
       },
       error: err => {
         this.busyIds.delete(row.id);
         this.handleError(err);
+        this.restoreActionFocus(trigger);
       },
     });
   }
@@ -257,7 +270,26 @@ export class CancellationRefundsComponent implements OnInit {
         }
         // Either way the row has left ManualReview.
         this.load();
+        this.restoreActionFocus(trigger);
       });
+  }
+
+  /**
+   * BUG-3882: after a confirmed action focus goes back to the row's button, or to the list heading
+   * when that row is locked or gone. If the action started a reload, it is checked again once the
+   * new rows have rendered (the row may disappear then).
+   */
+  private restoreActionFocus(trigger: HTMLElement | null): void {
+    refocusTriggerOr(trigger, this.cdr, this.listHeading()?.nativeElement);
+    if (this.loading) this.focusAfterLoad = trigger;
+  }
+
+  private settleActionFocus(): void {
+    // Not yet when this load chained another one (an emptied last page).
+    if (this.focusAfterLoad === undefined || this.loading) return;
+    const trigger = this.focusAfterLoad;
+    this.focusAfterLoad = undefined;
+    refocusTriggerOr(trigger, this.cdr, this.listHeading()?.nativeElement);
   }
 
   /** One pending refresh covers every retry clicked before it fires. */
@@ -339,8 +371,7 @@ export class CancellationRefundsComponent implements OnInit {
 
   /** "محمد علاء الدين" → "مع"; one word → its first letter. */
   initials(name: string | null): string {
-    const words = (name ?? '').trim().split(/\s+/).filter(Boolean);
-    return words.slice(0, 2).map(w => w.charAt(0)).join('').toUpperCase();
+    return nameInitials(name, { fallback: '', singleWord: 1 });
   }
 
   // ── Work queue (display only) ─────────────────────────────

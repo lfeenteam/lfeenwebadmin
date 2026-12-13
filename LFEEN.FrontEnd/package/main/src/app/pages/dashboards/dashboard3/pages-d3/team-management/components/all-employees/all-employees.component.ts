@@ -6,6 +6,7 @@ import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { DashboardEmptyComponent } from 'src/app/components/dashboard3/dashboard-empty/dashboard-empty.component';
 import { Employee } from '../../../../interfaces/department.model';
 import { avatarTone } from '../../../../utils/avatar-tone.util';
+import { nameInitials } from 'src/app/pages/dashboards/dashboard3/utils/user-initials.util';
 
 @Component({
   selector: 'app-all-employees',
@@ -56,7 +57,7 @@ export class AllEmployeesComponent {
   }
 
   getInitials(name: string): string {
-    return name.split(' ').map(n => n[0]).join('').toUpperCase().substring(0, 2);
+    return nameInitials(name, { fallback: '', singleWord: 1 });
   }
 
   readonly avatarTone = avatarTone;

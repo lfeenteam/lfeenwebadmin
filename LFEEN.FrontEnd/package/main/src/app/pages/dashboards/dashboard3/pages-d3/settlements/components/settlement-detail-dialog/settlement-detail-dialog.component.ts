@@ -599,6 +599,7 @@ export class SettlementDetailDialogComponent {
       width: '560px',
       maxWidth: '92vw',
       maxHeight: '92vh',
+      ariaLabelledBy: 'recalculation-dialog-title',
       data: {
         id: this.data.id,
         payoutReference: this.data.payoutReference,

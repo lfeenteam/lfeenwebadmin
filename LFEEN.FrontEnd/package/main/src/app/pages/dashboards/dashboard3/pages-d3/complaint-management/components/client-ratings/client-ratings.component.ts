@@ -26,6 +26,7 @@ import {
 import { appLocale } from 'src/app/utils/locale-format.util';
 import { AppPluralPipe } from 'src/app/pipes/app-plural.pipe';
 import { CountUpDirective } from '../../../../directives/count-up.directive';
+import { nameInitials } from 'src/app/pages/dashboards/dashboard3/utils/user-initials.util';
 
 type RatingsView = 'list' | 'agents';
 
@@ -363,9 +364,7 @@ export class ClientRatingsComponent implements OnInit {
   }
 
   initials(name: string | null | undefined): string {
-    const parts = (name ?? '').trim().split(/s+/).filter(Boolean);
-    if (!parts.length) return '—';
-    return parts.length === 1 ? parts[0].slice(0, 2) : parts[0][0] + parts[1][0];
+    return nameInitials(name, { upper: false });
   }
 
   avatarTone(name: string | null | undefined): string {

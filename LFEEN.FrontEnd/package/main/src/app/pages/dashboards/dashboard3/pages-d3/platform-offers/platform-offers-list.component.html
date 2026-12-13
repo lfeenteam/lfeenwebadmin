@@ -76,7 +76,7 @@
       @if (hasRange) { <span class="po-dot"></span> }
     </button>
     <mat-menu #rangeMenu="matMenu" class="po-range-menu" [xPosition]="dir() === 'rtl' ? 'after' : 'before'">
-      <div class="po-range" (click)="$event.stopPropagation()" (keydown)="$event.stopPropagation()">
+      <div class="po-range" (click)="$event.stopPropagation()" (keydown)="rangeKeydown($event)">
         <span>{{ "d3.platformOffers.layout.discountRange" | translate }}</span>
         <div class="po-range__row">
           <input type="number" [(ngModel)]="minDiscount" (change)="apply()" [placeholder]="'d3.platformOffers.filters.min' | translate" [attr.aria-label]="'d3.platformOffers.filters.min' | translate" />
@@ -142,9 +142,9 @@
                       <span class="po-thumb is-empty"><i-tabler name="photo" class="icon-16"></i-tabler></span>
                     }
                     <span class="po-offer__text">
-                      <b>{{ dir() === "rtl" ? item.internalNameAr : item.internalNameEn }}</b>
+                      <b [title]="(dir() === 'rtl' ? item.internalNameAr : item.internalNameEn) || ''">{{ dir() === "rtl" ? item.internalNameAr : item.internalNameEn }}</b>
                       @if (dir() === "rtl" ? item.externalNameAr : item.externalNameEn) {
-                        <small>{{ dir() === "rtl" ? item.externalNameAr : item.externalNameEn }}</small>
+                        <small [title]="(dir() === 'rtl' ? item.externalNameAr : item.externalNameEn) || ''">{{ dir() === "rtl" ? item.externalNameAr : item.externalNameEn }}</small>
                       }
                     </span>
                   </div>
@@ -152,7 +152,7 @@
                 <td>
                   @if (item.triggerType === "Coupon" && item.code) {
                     <button type="button" class="po-code" (click)="$event.stopPropagation(); copyCode(item.code)" [attr.aria-label]="('d3.platformOffers.layout.copyCode' | translate) + ': ' + item.code">
-                      {{ item.code }}<i-tabler name="copy" class="icon-12"></i-tabler>
+                      <span class="po-code__t" [title]="item.code">{{ item.code }}</span><i-tabler name="copy" class="icon-12"></i-tabler>
                     </button>
                   } @else {
                     <span class="po-auto"><i-tabler name="bolt" class="icon-14"></i-tabler>{{ enumLabel("Automatic") }}</span>

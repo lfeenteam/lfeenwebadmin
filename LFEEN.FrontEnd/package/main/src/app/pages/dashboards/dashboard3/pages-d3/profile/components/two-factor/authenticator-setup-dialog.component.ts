@@ -13,6 +13,7 @@ import { TwoFactorService, retryAfterSeconds } from '../../../../services/two-fa
 import { CopyService } from '../../../../services/copy.service';
 import { TwoFactorCodesResponse } from '../../../../interfaces/two-factor.model';
 import { extractApiErrorMessage } from '../../../../utils/api-error.util';
+import { translatePlural } from 'src/app/pipes/app-plural.pipe';
 
 /**
  * Turns on the authenticator app (TAS-2362): scan the QR (or type the key), then
@@ -102,7 +103,7 @@ export class AuthenticatorSetupDialogComponent implements OnInit {
           const wait = retryAfterSeconds(err);
           this.error.set(
             wait !== null
-              ? this.translate.instant('d3.profile.twoFactor.errors.tooManyAttempts', { seconds: wait })
+              ? translatePlural(this.translate, 'd3.profile.twoFactor.errors.tooManyAttempts', wait)
               : extractApiErrorMessage(err, this.translate.instant('d3.profile.twoFactor.errors.enableFailed'))
           );
           this.code.setValue('', { emitEvent: false });

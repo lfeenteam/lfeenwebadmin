@@ -7,7 +7,8 @@ import { TablerIconsModule } from 'angular-tabler-icons';
 import { MaterialModule } from 'src/app/material.module';
 import { SubscriptionsService } from '../../../services/subscriptions.service';
 import { PeriodOptionDiscountType, SubscriptionPeriodOption, SubscriptionTier } from '../interfaces/subscription.model';
-import { resolveSubscriptionError } from '../interfaces/subscription-error.util';
+import { STALE_DIALOG_RESULT, isCatalogConflict, resolveSubscriptionError } from '../interfaces/subscription-error.util';
+import { ToastrService } from 'ngx-toastr';
 import { appLocale } from 'src/app/utils/locale-format.util';
 import { hasAtMostDecimals } from '../../../utils/number-validators';
 
@@ -58,6 +59,7 @@ const PRESETS: DurationPreset[] = [
 export class PeriodOptionDialogComponent {
   private translate = inject(TranslateService);
   private service = inject(SubscriptionsService);
+  private toastr = inject(ToastrService);
 
   readonly presets = PRESETS;
   readonly nameMax = NAME_MAX;
@@ -79,7 +81,7 @@ export class PeriodOptionDialogComponent {
   serverError = '';
 
   constructor(
-    public dialogRef: MatDialogRef<PeriodOptionDialogComponent, boolean>,
+    public dialogRef: MatDialogRef<PeriodOptionDialogComponent, boolean | typeof STALE_DIALOG_RESULT>,
     @Inject(MAT_DIALOG_DATA) public data: PeriodOptionDialogData,
   ) {
     const o = data.option;
@@ -223,7 +225,12 @@ export class PeriodOptionDialogComponent {
     };
     const option = this.data.option;
     const request$ = option
-      ? this.service.updatePeriodOption(option.id, { ...fields, currencyCode: option.currencyCode })
+      ? this.service.updatePeriodOption(option.id, {
+          ...fields,
+          currencyCode: option.currencyCode,
+          // The version the list loaded: refused (409) if someone else edited the option since (BUG-3697).
+          ...(option.rowVersion ? { expectedRowVersion: option.rowVersion } : {}),
+        })
       : this.service.createPeriodOption({
           ...fields,
           subscriptionServiceId: this.data.subscriptionServiceId,
@@ -239,6 +246,13 @@ export class PeriodOptionDialogComponent {
       },
       error: err => {
         this.submitting = false;
+        if (option && isCatalogConflict(err)) {
+          // The option changed since the list loaded: nothing was written. Show the server's message and
+          // close, so the page reloads the list (with the current rowVersion) before another edit.
+          this.toastr.warning(resolveSubscriptionError(err, this.translate));
+          this.dialogRef.close(STALE_DIALOG_RESULT);
+          return;
+        }
         this.serverError = resolveSubscriptionError(err, this.translate);
       },
     });

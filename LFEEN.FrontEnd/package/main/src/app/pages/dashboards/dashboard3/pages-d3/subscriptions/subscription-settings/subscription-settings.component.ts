@@ -23,7 +23,7 @@ import { formatLocalizedNumber } from 'src/app/utils/pagination.util';
 import { SubscriptionsService } from '../../../services/subscriptions.service';
 import { LoginService } from '../../../services/login/login.service';
 import { ToastrService } from 'ngx-toastr';
-import { resolveSubscriptionError } from '../interfaces/subscription-error.util';
+import { isCatalogConflict, resolveSubscriptionError } from '../interfaces/subscription-error.util';
 import { MatDialog } from '@angular/material/dialog';
 import { ServiceFormDialogComponent, ServiceFormDialogData } from '../service-form-dialog/service-form-dialog.component';
 import { appLocale } from 'src/app/utils/locale-format.util';
@@ -353,12 +353,16 @@ export class SubscriptionSettingsComponent implements OnInit {
     this.subscriptionsService.updateCatalogItem(item.id, buildCatalogUpdate(item, { isActive: !item.isActive })).subscribe({
       next: updated => {
         this.togglingId = null;
-        this.catalogByKey.set(updated.key ?? item.key, { ...item, ...updated });
+        // The answer's rowVersion replaces the loaded one, so the next toggle isn't refused as stale (BUG-3697).
+        this.catalogByKey.set(updated.key ?? item.key, { ...item, ...updated, rowVersion: updated.rowVersion ?? null });
         offer.active = updated.isActive;
       },
       error: err => {
         this.togglingId = null;
         this.toastr.error(resolveSubscriptionError(err, this.translate));
+        // 409: someone else saved this service since the page loaded (stale rowVersion), or it's gone (404).
+        // Nothing was written — reload so the card and its rowVersion are current before another try (BUG-3697).
+        if (isCatalogConflict(err) || err?.status === 404) this.loadCatalog();
       },
     });
   }

@@ -9,6 +9,7 @@ import { AccountTab } from '../pages-d3/account-management/components/account-ta
 import { CoreService } from 'src/app/services/core.service';
 import { environment } from 'src/environments/environment';
 import { appLocale } from 'src/app/utils/locale-format.util';
+import { nameInitials } from 'src/app/pages/dashboards/dashboard3/utils/user-initials.util';
 
 @Injectable({ providedIn: 'root' })
 export class AccountService {
@@ -138,10 +139,7 @@ export class AccountService {
   }
 
   private getInitials(name: string): string {
-    if (!name) return 'A';
-    const parts = name.trim().split(/\s+/);
-    if (parts.length >= 2) return (parts[0][0] + parts[1][0]).toUpperCase();
-    return name.substring(0, 2).toUpperCase();
+    return nameInitials(name, { fallback: 'A' });
   }
 
   private formatDate(dateStr: string, lang: string): string {

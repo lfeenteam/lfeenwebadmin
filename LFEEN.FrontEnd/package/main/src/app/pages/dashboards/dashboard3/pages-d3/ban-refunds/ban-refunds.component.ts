@@ -1,4 +1,4 @@
-import { ChangeDetectorRef, Component, DestroyRef, ElementRef, HostListener, OnInit, QueryList, ViewChildren, afterNextRender, computed, inject, NgZone } from '@angular/core';
+import { ChangeDetectorRef, Component, DestroyRef, ElementRef, HostListener, OnInit, QueryList, ViewChildren, afterNextRender, computed, inject, NgZone, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
@@ -20,7 +20,7 @@ import { ListingBanRefund, NO_REFUND_REASON_OPTIONS, REFUND_SOURCES, RefundListF
 import { RefundResolveDialogComponent, RefundResolveDialogData, RefundResolveResult } from './refund-resolve-dialog/refund-resolve-dialog.component';
 import { RefundRetryDialogComponent, RefundRetryDialogData } from './refund-retry-dialog/refund-retry-dialog.component';
 import { appLocale } from 'src/app/utils/locale-format.util';
-import { captureDialogTrigger, refocusDialogTrigger } from 'src/app/utils/dialog-trigger-focus.util';
+import { captureDialogTrigger, refocusDialogTrigger, refocusTriggerOr } from 'src/app/utils/dialog-trigger-focus.util';
 import { AppPluralPipe } from 'src/app/pipes/app-plural.pipe';
 import { SanctionSelectComponent, SanctionSelectOption } from 'src/app/components/dashboard3/sanctions/sanction-select/sanction-select.component';
 
@@ -93,6 +93,11 @@ export class BanRefundsComponent implements OnInit {
   private loadSub?: Subscription;
   private refreshSub?: Subscription;
   private countSubs: Subscription[] = [];
+
+  /** Where focus goes when the row that opened a dialog is gone or still locked (BUG-3882). */
+  private listHeading = viewChild<ElementRef<HTMLElement>>('listHeading');
+  /** Set by an action that reloads the list: refocus once that reload has rendered (undefined = nothing pending). */
+  private focusAfterLoad?: HTMLElement | null;
 
   // ── Layout state (display only) ──
 
@@ -372,6 +377,7 @@ export class BanRefundsComponent implements OnInit {
             if (r.status !== 'Pending') this.retryingIds.delete(r.id);
           }
           this.scrollToFocused();
+          this.settleActionFocus();
         },
         error: err => {
           // A source the server doesn't know (LISTING_BAN_REFUND_FILTER_SOURCE_INVALID): back to every source.
@@ -383,6 +389,7 @@ export class BanRefundsComponent implements OnInit {
           this.rows = [];
           this.loading = false;
           this.loadError = true;
+          this.settleActionFocus();
         },
       });
   }
@@ -406,7 +413,9 @@ export class BanRefundsComponent implements OnInit {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(confirmed => {
         if (confirmed) {
-          this.sendRetry(row);
+          // The row stays locked while sending — park focus on the heading meanwhile (BUG-3882).
+          this.restoreActionFocus(trigger);
+          this.sendRetry(row, trigger);
           return;
         }
         this.busyIds.delete(row.id);
@@ -415,7 +424,7 @@ export class BanRefundsComponent implements OnInit {
   }
 
   /** One request per confirmation; the backend rejects a second one with REFUND_NOT_IN_MANUAL_REVIEW. */
-  private sendRetry(row: ListingBanRefund): void {
+  private sendRetry(row: ListingBanRefund, trigger: HTMLElement | null): void {
     this.banService.retryRefund(row.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: updated => {
         // Mark it retrying before freeing it, so the buttons never come back in between.
@@ -424,10 +433,13 @@ export class BanRefundsComponent implements OnInit {
         this.replaceRow(updated);
         this.toastr.info(this.translate.instant('d3.banRefunds.toast.retryQueued'));
         this.scheduleRefresh();
+        // A retrying row has no buttons any more, so this lands on the heading.
+        this.restoreActionFocus(trigger);
       },
       error: err => {
         this.busyIds.delete(row.id);
         this.handleError(err);
+        this.restoreActionFocus(trigger);
       },
     });
   }
@@ -461,11 +473,29 @@ export class BanRefundsComponent implements OnInit {
         if (result.kind === 'stale') {
           this.toastr.error(result.message);
           this.load();
-          return;
+        } else {
+          this.toastr.success(this.translate.instant('d3.banRefunds.toast.resolved'));
+          this.refreshAll();
         }
-        this.toastr.success(this.translate.instant('d3.banRefunds.toast.resolved'));
-        this.refreshAll();
+        this.restoreActionFocus(trigger);
       });
+  }
+
+  /**
+   * BUG-3882: after a confirmed action focus goes back to the row's button, or to the list heading
+   * when that row is locked or gone. If the action started a reload, it is checked again once the
+   * new rows have rendered (the row may disappear then).
+   */
+  private restoreActionFocus(trigger: HTMLElement | null): void {
+    refocusTriggerOr(trigger, this.cdr, this.listHeading()?.nativeElement);
+    if (this.loading) this.focusAfterLoad = trigger;
+  }
+
+  private settleActionFocus(): void {
+    if (this.focusAfterLoad === undefined || this.loading) return;
+    const trigger = this.focusAfterLoad;
+    this.focusAfterLoad = undefined;
+    refocusTriggerOr(trigger, this.cdr, this.listHeading()?.nativeElement);
   }
 
   // ── How a Resolved refund was closed (BUG-1481) ─────────────────────────

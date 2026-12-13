@@ -22,6 +22,7 @@ import {
   EmployeeComplaintListItem,
   normalizeComplaintReason,
 } from '../../interfaces/complaint.model';
+import { nameInitials } from 'src/app/pages/dashboards/dashboard3/utils/user-initials.util';
 
 const T = 'd3.complaints.employeeDetail';
 
@@ -241,9 +242,7 @@ export class EmployeeComplaintsComponent implements OnInit {
   }
 
   initials(name: string | null | undefined): string {
-    const parts = (name ?? '').trim().split(/\s+/).filter(Boolean);
-    if (!parts.length) return '—';
-    return parts.length === 1 ? parts[0].slice(0, 2) : parts[0][0] + parts[1][0];
+    return nameInitials(name, { upper: false });
   }
 
   fmtDate(iso: string | null | undefined): string {

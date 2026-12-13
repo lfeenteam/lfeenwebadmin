@@ -9,6 +9,7 @@ import { ClientSupportHubService } from 'src/app/pages/dashboards/dashboard3/ser
 import { Complaint } from 'src/app/pages/dashboards/dashboard3/pages-d3/complaint-management/interfaces/complaint.model';
 import { ComplaintChatComponent } from 'src/app/pages/dashboards/dashboard3/pages-d3/complaint-management/components/complaint-chat/complaint-chat.component';
 import { appLocale } from 'src/app/utils/locale-format.util';
+import { nameInitials } from 'src/app/pages/dashboards/dashboard3/utils/user-initials.util';
 
 // Global floating action button (all d3 pages) surfacing the customer-support "Help
 // Center" panel — a short list of active (non-closed) customer chats. Opening an item
@@ -140,12 +141,7 @@ export class ClientChatFabComponent implements OnInit, OnDestroy {
   }
 
   initials(name: string | null | undefined): string {
-    return (name ?? '')
-      .split(' ')
-      .slice(0, 2)
-      .map(w => w[0] ?? '')
-      .join('')
-      .toUpperCase();
+    return nameInitials(name, { fallback: '', singleWord: 1 });
   }
 
   // Loads the full chat thread inline and swaps the panel over to it — the ticket list's

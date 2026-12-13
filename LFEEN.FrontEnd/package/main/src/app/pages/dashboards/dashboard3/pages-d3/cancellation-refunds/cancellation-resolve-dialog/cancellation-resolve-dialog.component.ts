@@ -1,10 +1,11 @@
-import { Component, DestroyRef, inject } from '@angular/core';
+import { ChangeDetectorRef, Component, DestroyRef, ElementRef, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { HttpErrorResponse } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
 import { MatDialog, MatDialogRef, MAT_DIALOG_DATA } from '@angular/material/dialog';
 import { filter } from 'rxjs';
 import { confirmLeaveUnsaved } from 'src/app/utils/confirm-leave-unsaved.util';
+import { focusAfterRender } from 'src/app/utils/dialog-trigger-focus.util';
 import { TablerIconsModule } from 'angular-tabler-icons';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { appLocale } from 'src/app/utils/locale-format.util';
@@ -45,6 +46,8 @@ export class CancellationResolveDialogComponent {
   private translate = inject(TranslateService);
   private destroyRef = inject(DestroyRef);
   private dialog = inject(MatDialog);
+  private cdr = inject(ChangeDetectorRef);
+  private host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   readonly referenceMax = RESOLVE_REFERENCE_MAX_LENGTH;
   readonly noteMax = RESOLVE_NOTE_MAX_LENGTH;
@@ -126,6 +129,8 @@ export class CancellationResolveDialogComponent {
             return;
           }
           this.serverError = this.errorText(err, message);
+          // The confirm button had focus and was disabled while sending (BUG-3882).
+          focusAfterRender(this.cdr, this.host.nativeElement, '.rf-server-error', 'button[type="submit"]');
         },
       });
   }

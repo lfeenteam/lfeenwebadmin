@@ -4,7 +4,7 @@
   <header class="b2-top">
     <span class="b2-badge"><i-tabler name="receipt-refund" class="icon-22"></i-tabler></span>
     <div class="b2-top__text">
-      <h2>{{ 'd3.banRefunds.layout.title' | translate }}</h2>
+      <h2 #listHeading tabindex="-1">{{ 'd3.banRefunds.layout.title' | translate }}</h2>
       <p>{{ 'd3.banRefunds.intro' | translate }}</p>
     </div>
     <label class="b2-search">
@@ -119,19 +119,19 @@
                 <td>
                   <span class="b2-mlabel">{{ 'd3.banRefunds.table.booking' | translate }}</span>
                   <b class="b2-bk">{{ row.bookingNumber || '—' }}</b>
-                  <small class="b2-sub">{{ row.guestName || '—' }}</small>
+                  <small class="b2-sub b2-name" [title]="row.guestName || ''">{{ row.guestName || '—' }}</small>
                 </td>
                 <td>
                   <span class="b2-mlabel">{{ 'd3.banRefunds.source.column' | translate }}</span>
                   <b class="b2-src" [ngClass]="'is-' + (row.source || 'ListingBan')">{{ sourceKey(row) | translate }}</b>
                   @if (row.source === 'MerchantSanction') {
                     @if (canOpenSourceAccount(row)) {
-                      <button type="button" class="b2-src-link" (click)="openSourceAccount(row, $event)">{{ row.accountName || '—' }}</button>
+                      <button type="button" class="b2-src-link b2-name" [title]="row.accountName || ''" (click)="openSourceAccount(row, $event)">{{ row.accountName || '—' }}</button>
                     } @else {
-                      <small class="b2-sub">{{ row.accountName || '—' }}</small>
+                      <small class="b2-sub b2-name" [title]="row.accountName || ''">{{ row.accountName || '—' }}</small>
                     }
                   } @else if (row.source === 'ClientSanction') {
-                    <small class="b2-sub">{{ row.guestName || '—' }}</small>
+                    <small class="b2-sub b2-name" [title]="row.guestName || ''">{{ row.guestName || '—' }}</small>
                   }
                   @if (row.sanctionId) { <small class="b2-sub" dir="ltr">#{{ row.sanctionId }}</small> }
                 </td>
@@ -178,14 +178,16 @@
                 <td class="b2-acts-cell">
                   <div class="b2-acts">
                     @if (row.status === 'ManualReview' && canManage() && !retryingIds.has(row.id)) {
-                      <button type="button" class="b2-btn" [disabled]="busyIds.has(row.id)" (click)="$event.stopPropagation(); retry(row)">
-                        <i-tabler name="refresh" class="icon-14"></i-tabler>
-                        {{ 'd3.banRefunds.actions.retry' | translate }}
-                      </button>
-                      <button type="button" class="b2-btn is-ink" [disabled]="busyIds.has(row.id)" (click)="$event.stopPropagation(); resolve(row)">
-                        <i-tabler name="check" class="icon-14"></i-tabler>
-                        {{ 'd3.banRefunds.actions.resolve' | translate }}
-                      </button>
+                      <span class="b2-acts__pair">
+                        <button type="button" class="b2-btn" [disabled]="busyIds.has(row.id)" (click)="$event.stopPropagation(); retry(row)">
+                          <i-tabler name="refresh" class="icon-14"></i-tabler>
+                          {{ 'd3.banRefunds.actions.retry' | translate }}
+                        </button>
+                        <button type="button" class="b2-btn is-ink" [disabled]="busyIds.has(row.id)" (click)="$event.stopPropagation(); resolve(row)">
+                          <i-tabler name="check" class="icon-14"></i-tabler>
+                          {{ 'd3.banRefunds.actions.resolve' | translate }}
+                        </button>
+                      </span>
                     }
                     <button type="button" class="b2-chev" [class.is-hidden]="!canExpand(row)"
                       [attr.aria-expanded]="isOpen(row)" [attr.aria-label]="'d3.banRefunds.layout.details' | translate"

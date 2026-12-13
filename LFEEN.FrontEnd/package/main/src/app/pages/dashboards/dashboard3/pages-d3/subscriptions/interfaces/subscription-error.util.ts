@@ -39,6 +39,23 @@ export function resolveSubscriptionError(err: unknown, translate: TranslateServi
   return t('generic');
 }
 
+/** What an edit dialog closes with when its save was refused as stale, so the page reloads without a success toast. */
+export const STALE_DIALOG_RESULT = 'stale';
+
+/**
+ * A PUT /catalog/{id} or /period-options/{id} refused because the row changed since it was loaded
+ * (its `rowVersion` no longer matches `expectedRowVersion`, BUG-3697). Nothing was written; the
+ * caller shows the server's message (resolveSubscriptionError) and reloads before another try.
+ * Business 409s with their own code (e.g. SUBSCRIPTION_SERVICE_BILLING_STYLE_LOCKED) are not
+ * conflicts: the admin's input is still valid to fix and resend.
+ */
+export function isCatalogConflict(err: unknown): boolean {
+  const e = err as HttpErrorResponse;
+  if (e?.status !== 409) return false;
+  const code: string = typeof e?.error?.errorCode === 'string' ? e.error.errorCode : '';
+  return !code || /CONFLICT|CONCURRENCY|ROW_?VERSION|STALE/i.test(code);
+}
+
 /**
  * The item changed or disappeared server-side, so the list should be reloaded: a 404, or a 409
  * such as an already-processed order or SUBSCRIPTION_PROPERTY_NOT_ELIGIBLE (property banned

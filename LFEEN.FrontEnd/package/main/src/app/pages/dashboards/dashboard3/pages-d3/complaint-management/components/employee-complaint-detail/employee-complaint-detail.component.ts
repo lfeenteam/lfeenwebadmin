@@ -9,6 +9,7 @@ import { ComplaintService } from '../../services/complaint.service';
 import { AR_DATE_LOCALE, EmployeeComplaintDetail, normalizeComplaintReason } from '../../interfaces/complaint.model';
 import { DashboardEmptyComponent } from '../../../../../../../components/dashboard3/dashboard-empty/dashboard-empty.component';
 import { TextDirPipe } from '../../../../../../../pipes/text-dir.pipe';
+import { nameInitials } from 'src/app/pages/dashboards/dashboard3/utils/user-initials.util';
 
 type LoadState = 'loading' | 'ready' | 'notFound' | 'error';
 
@@ -92,8 +93,7 @@ export class EmployeeComplaintDetailComponent implements OnInit {
   }
 
   getInitials(name: string | null | undefined): string {
-    if (!name) return '';
-    return name.split(' ').slice(0, 2).map(w => w[0] ?? '').join('').toUpperCase();
+    return nameInitials(name, { fallback: '', singleWord: 1 });
   }
 
   createdAt(c: EmployeeComplaintDetail): string {
