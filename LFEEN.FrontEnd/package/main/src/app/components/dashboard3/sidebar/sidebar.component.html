@@ -112,7 +112,7 @@
           <ul class="d3-submenu-inner">
             @for (child of item.children; track trackKey(child, $index)) {
               <li>
-                <a href="#" (click)="navigateTo(child, $event)"
+                <a [attr.href]="hrefFor(child)" (click)="navigateTo(child, $event)"
                    [class.active-link]="isActive(child)"
                    [attr.aria-current]="isActive(child) ? 'page' : null"
                    class="d3-menu-item d3-child-item">
@@ -129,7 +129,7 @@
     </li>
   } @else {
     <li>
-      <a href="#" (click)="navigateTo(item, $event)"
+      <a [attr.href]="hrefFor(item)" (click)="navigateTo(item, $event)"
          [class.active-link]="isActive(item)"
          [attr.aria-current]="isActive(item) ? 'page' : null"
          [matTooltip]="tooltipFor(getItemTitle(item))" matTooltipPosition="after"

@@ -1,6 +1,7 @@
 import { Component, DestroyRef, EventEmitter, Input, OnInit, Output, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Router } from '@angular/router';
+import { RowLinkService } from 'src/app/services/row-link.service';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { TablerIconsModule } from 'angular-tabler-icons';
@@ -27,6 +28,7 @@ import { AppDatePipe } from 'src/app/pipes/app-date.pipe';
 export class ProfileChangesComponent implements OnInit {
   private service = inject(AccountProfileChangesService);
   private router = inject(Router);
+  private rowLinks = inject(RowLinkService);
   private translate = inject(TranslateService);
   private toastr = inject(ToastrService);
   private destroyRef = inject(DestroyRef);
@@ -99,11 +101,20 @@ export class ProfileChangesComponent implements OnInit {
     return label === key ? type : label;
   }
 
-  open(item: AccountProfileChangeListItem): void {
+  private changeTree(item: AccountProfileChangeListItem) {
     const lang = this.translate.currentLang || 'ar';
     // ?tab= is carried into the review screen's breadcrumb, back to this tab.
-    this.router.navigate([lang, 'd3', 'account-management', 'profile-changes', item.accountId], {
+    return this.router.createUrlTree([lang, 'd3', 'account-management', 'profile-changes', item.accountId], {
       queryParams: { tab: 'profile-changes' }
     });
+  }
+
+  /** The row's real address, for its link (BUG-4026). */
+  changeHref(item: AccountProfileChangeListItem): string {
+    return this.rowLinks.href(this.changeTree(item));
+  }
+
+  open(item: AccountProfileChangeListItem, event?: Event): void {
+    this.rowLinks.open(this.changeTree(item), event);
   }
 }

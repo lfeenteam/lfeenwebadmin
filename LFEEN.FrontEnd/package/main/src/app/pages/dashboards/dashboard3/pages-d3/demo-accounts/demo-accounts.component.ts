@@ -2,6 +2,7 @@ import { Component, DestroyRef, OnInit, computed, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, Router } from '@angular/router';
+import { RowLinkService } from 'src/app/services/row-link.service';
 import { TablerIconsModule } from 'angular-tabler-icons';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { Subject, Subscription } from 'rxjs';
@@ -13,6 +14,7 @@ import { formatLocalizedNumber, getVisiblePages } from 'src/app/utils/pagination
 import { translatePlural } from 'src/app/pipes/app-plural.pipe';
 import { LoginService } from '../../services/login/login.service';
 import { DemoAccountsService } from '../../services/demo-accounts.service';
+import { ShellScrollRestorationService } from '../../services/shell-scroll-restoration.service';
 import {
   DEMO_CHANNEL_ICONS,
   DEMO_KINDS,
@@ -46,9 +48,12 @@ export class DemoAccountsComponent implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
+  private readonly rowLinks = inject(RowLinkService);
   private readonly translate = inject(TranslateService);
   private readonly service = inject(DemoAccountsService);
   private readonly login = inject(LoginService);
+  /** The d3 shell's scroller; optional so the page still works (and tests) outside the shell. */
+  private readonly shellScroll = inject(ShellScrollRestorationService, { optional: true });
 
   readonly canManage = computed(() =>
     this.login.permissions().some(p => p.toLowerCase() === DEMO_PERMISSIONS.manage)
@@ -153,8 +158,9 @@ export class DemoAccountsComponent implements OnInit {
         this.totalPages = Math.max(1, res.totalPages ?? 1);
         this.loading = false;
         // A page past the end (stale bookmark, rows removed) → go to the last real page.
+        // Replace, not push: otherwise Back lands on the bad page again and loops (BUG-4048).
         if (!this.items.length && this.page > this.totalPages) {
-          this.updateQuery({ page: this.totalPages > 1 ? this.totalPages : null });
+          this.updateQuery({ page: this.totalPages > 1 ? this.totalPages : null }, true);
         }
       },
       error: err => {
@@ -184,6 +190,7 @@ export class DemoAccountsComponent implements OnInit {
 
   changePage(page: number): void {
     if (page < 1 || page > this.totalPages || page === this.page) return;
+    this.shellScroll?.scrollToTop();
     this.updateQuery({ page: page === 1 ? null : page });
   }
 
@@ -197,8 +204,17 @@ export class DemoAccountsComponent implements OnInit {
   }
 
   // Row click and the ⋮ menu's only item (§4.1: every other action lives on the details page).
-  open(item: DemoAccount): void {
-    this.router.navigate(['/', this.currentLang, 'd3', 'demo-accounts', item.id]);
+  private accountTree(item: DemoAccount) {
+    return this.router.createUrlTree(['/', this.currentLang, 'd3', 'demo-accounts', item.id]);
+  }
+
+  /** The row's real address, for its link (BUG-4026). */
+  accountHref(item: DemoAccount): string {
+    return this.rowLinks.href(this.accountTree(item));
+  }
+
+  open(item: DemoAccount, event?: Event): void {
+    this.rowLinks.open(this.accountTree(item), event);
   }
 
   // The create form has its own page (/demo-accounts/new): it holds the invitation editor and preview.
@@ -278,11 +294,12 @@ export class DemoAccountsComponent implements OnInit {
     return formatLocalizedNumber(value, this.currentLang);
   }
 
-  private updateQuery(changes: Record<string, string | number | null>): void {
+  private updateQuery(changes: Record<string, string | number | null>, replaceUrl = false): void {
     this.router.navigate([], {
       relativeTo: this.route,
       queryParams: changes,
       queryParamsHandling: 'merge',
+      replaceUrl,
     });
   }
 }

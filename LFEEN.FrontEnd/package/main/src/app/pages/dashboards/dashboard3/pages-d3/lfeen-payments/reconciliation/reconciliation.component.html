@@ -43,7 +43,7 @@
     <!-- ===== Grey header: the day + the health of the books ===== -->
     <section class="rc-hero" [class.is-refreshing]="loading && data">
       <div class="rc-day">
-        <button type="button" class="rc-arrow" (click)="shift(-1)" [disabled]="loading" [attr.aria-label]="'d3.lfeenPayments.recon.prevDay' | translate">
+        <button type="button" class="rc-arrow" (click)="shift(-1)" [disabled]="loading || isMinDay" [attr.aria-label]="'d3.lfeenPayments.recon.prevDay' | translate">
           <i-tabler [name]="dir === 'rtl' ? 'chevron-right' : 'chevron-left'" class="icon-16"></i-tabler>
         </button>
         <!-- The project's own calendar in an overlay menu: never clipped by this card. -->
@@ -55,7 +55,7 @@
         </button>
         <mat-menu #dayMenu="matMenu" class="single-date-calendar-menu cardWithShadow" yPosition="below">
           <ng-template matMenuContent>
-            <app-single-date-calendar (click)="$event.stopPropagation()" [value]="date" [maxDate]="today"
+            <app-single-date-calendar (click)="$event.stopPropagation()" [value]="date" [minDate]="minDay" [maxDate]="today"
               (dateSelected)="setDate($event); dayTrigger.closeMenu()"></app-single-date-calendar>
           </ng-template>
         </mat-menu>
@@ -92,10 +92,17 @@
 
     @if (loading && !data) {
       <app-dashboard-loading [rows]="4"></app-dashboard-loading>
+    } @else if (!data && loadError === 'date') {
+      <!-- BUG-4030: the API refused the day — say so, and offer today instead of retrying the same day. -->
+      <section class="lp-card">
+        <app-dashboard-empty variant="error" icon="calendar-x"
+          titleKey="d3.lfeenPayments.errors.dateInvalid" descKey="d3.lfeenPayments.errors.dateInvalidDesc"
+          actionKey="d3.lfeenPayments.recon.today" actionIcon="calendar" (action)="goToday()"></app-dashboard-empty>
+      </section>
     } @else if (!data) {
       <section class="lp-card">
         <app-dashboard-empty variant="error"
-          [titleKey]="loadError === 'forbidden' ? 'd3.state.forbidden' : loadError === 'date' ? 'd3.lfeenPayments.errors.dateInvalid' : 'd3.state.loadError'"
+          [titleKey]="loadError === 'forbidden' ? 'd3.state.forbidden' : 'd3.state.loadError'"
           [descKey]="loadError === 'forbidden' ? 'd3.state.forbiddenDesc' : 'd3.state.loadErrorDesc'"
           actionKey="d3.state.retry" actionIcon="refresh" (action)="load()"></app-dashboard-empty>
       </section>

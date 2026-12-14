@@ -15,6 +15,7 @@ import { DashboardLoadingComponent } from 'src/app/components/dashboard3/dashboa
 import { formatLocalizedNumber, getVisiblePages } from 'src/app/utils/pagination.util';
 import { LoginService } from '../../../../services/login/login.service';
 import { DemoSignupLinksService } from '../../../../services/demo-signup-links.service';
+import { ShellScrollRestorationService } from '../../../../services/shell-scroll-restoration.service';
 import { DEMO_KIND_ICONS, DEMO_LIMITS, DEMO_PERMISSIONS, toLocalPhone } from '../../../../interfaces/demo-account.model';
 import {
   DEMO_SIGNUP_STATES,
@@ -69,6 +70,8 @@ export class SignupLinksListComponent implements OnInit {
   private readonly dialog = inject(MatDialog);
   private readonly toastr = inject(ToastrService);
   private readonly clipboard = inject(Clipboard);
+  /** The d3 shell's scroller; optional so the page still works (and tests) outside the shell. */
+  private readonly shellScroll = inject(ShellScrollRestorationService, { optional: true });
 
   readonly canManage = computed(() =>
     this.login.permissions().some(p => p.toLowerCase() === DEMO_PERMISSIONS.manage)
@@ -203,8 +206,9 @@ export class SignupLinksListComponent implements OnInit {
         this.items = res?.items ?? [];
         this.totalCount = res?.totalCount ?? 0;
         this.loading = false;
+        // Replace, not push: otherwise Back lands on the bad page again and loops (BUG-4048).
         if (!this.items.length && this.page > this.totalPages) {
-          this.updateQuery({ page: this.totalPages > 1 ? this.totalPages : null });
+          this.updateQuery({ page: this.totalPages > 1 ? this.totalPages : null }, true);
         }
       },
       error: err => {
@@ -288,6 +292,7 @@ export class SignupLinksListComponent implements OnInit {
 
   changePage(page: number): void {
     if (page < 1 || page > this.totalPages || page === this.page) return;
+    this.shellScroll?.scrollToTop();
     this.updateQuery({ page: page === 1 ? null : page });
   }
 
@@ -532,7 +537,7 @@ export class SignupLinksListComponent implements OnInit {
     return formatLocalizedNumber(value ?? 0, this.currentLang);
   }
 
-  private updateQuery(changes: Record<string, string | number | null>): void {
-    this.router.navigate([], { relativeTo: this.route, queryParams: changes, queryParamsHandling: 'merge' });
+  private updateQuery(changes: Record<string, string | number | null>, replaceUrl = false): void {
+    this.router.navigate([], { relativeTo: this.route, queryParams: changes, queryParamsHandling: 'merge', replaceUrl });
   }
 }

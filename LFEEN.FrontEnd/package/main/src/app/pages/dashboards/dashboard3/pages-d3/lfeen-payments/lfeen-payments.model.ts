@@ -379,6 +379,18 @@ export function isIsoDate(v: string | null | undefined): v is string {
   return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === v;
 }
 
+/**
+ * BUG-4030 — the days the reconciliation API accepts (PayReportService.TryRiyadhDay, BUG-3277);
+ * anything outside comes back as LFEEN_PAYMENTS_DATE_INVALID.
+ */
+export const LP_MIN_DAY = '2000-01-01';
+export const LP_MAX_DAY = '2100-12-31';
+
+/** A valid yyyy-MM-dd the reconciliation can show: from LP_MIN_DAY up to `today` (never past LP_MAX_DAY). */
+export function isReconDay(v: string | null | undefined, today: string): v is string {
+  return isIsoDate(v) && v >= LP_MIN_DAY && v <= today && v <= LP_MAX_DAY;
+}
+
 /** The Admin API passes the backend body through: `{ success, data }` or the payload itself. */
 export function unwrapData<T>(res: unknown): T {
   const body = res as { data?: unknown; success?: unknown } | null;

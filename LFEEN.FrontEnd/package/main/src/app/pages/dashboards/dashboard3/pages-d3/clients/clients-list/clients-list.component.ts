@@ -3,6 +3,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, ParamMap, Router } from '@angular/router';
+import { RowLinkService } from 'src/app/services/row-link.service';
 import { TablerIconsModule } from 'angular-tabler-icons';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { Subject, Subscription, debounceTime, distinctUntilChanged } from 'rxjs';
@@ -39,6 +40,7 @@ export class ClientsListComponent implements OnInit {
   private translate = inject(TranslateService);
   private route = inject(ActivatedRoute);
   private router = inject(Router);
+  private rowLinks = inject(RowLinkService);
   private destroyRef = inject(DestroyRef);
 
   readonly sanctionOptions: SanctionSelectOption[] = SANCTION_VALUES.map(v => ({ value: v, label: `d3.sanctions.filter.${v || 'all'}` }));
@@ -217,8 +219,17 @@ export class ClientsListComponent implements OnInit {
     });
   }
 
-  open(c: ClientListItem): void {
-    this.router.navigate([this.lang, 'd3', 'clients', c.userId]);
+  private clientTree(c: ClientListItem) {
+    return this.router.createUrlTree([this.lang, 'd3', 'clients', c.userId]);
+  }
+
+  /** The row's real address, for its link (BUG-4026). */
+  clientHref(c: ClientListItem): string {
+    return this.rowLinks.href(this.clientTree(c));
+  }
+
+  open(c: ClientListItem, event?: Event): void {
+    this.rowLinks.open(this.clientTree(c), event);
   }
 
   name(c: ClientListItem): string {

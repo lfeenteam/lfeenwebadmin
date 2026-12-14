@@ -112,6 +112,28 @@ describe('ShellScrollRestorationService (BUG-3973)', () => {
     expect(scroller.scrollTop).toBe(0);
   }));
 
+  it('scrollToTop() goes to the top without moving focus (BUG-4049)', () => {
+    const btn = document.createElement('button');
+    content.appendChild(btn);
+    btn.focus();
+    scroller.scrollTop = 1500;
+    service.scrollToTop();
+    expect(scroller.scrollTop).toBe(0);
+    expect(document.activeElement).toBe(btn);
+  });
+
+  it('scrollToTop() cancels a pending back restore (BUG-4049)', fakeAsync(() => {
+    scroller.scrollTop = 1500;
+    navigate('/en/d3/roles');
+    content.style.height = '0px';
+    navigate('/en/d3/account-management', 'popstate');
+    tick(100);
+    service.scrollToTop();
+    content.style.height = '3000px';
+    tick(1000);
+    expect(scroller.scrollTop).toBe(0);
+  }));
+
   it('cancels a pending restore when another navigation starts', fakeAsync(() => {
     scroller.scrollTop = 1500;
     navigate('/en/d3/roles');

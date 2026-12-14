@@ -106,12 +106,12 @@
             </thead>
             <tbody>
               @for (m of rows; track m.id) {
-                <tr class="is-link" [class.is-pending]="m.status === 'pending_review'" tabindex="0" (click)="open(m)" (keydown.enter)="open(m)">
+                <tr class="is-link" [class.is-pending]="m.status === 'pending_review'" tabindex="0" (click)="open(m, $event)" (auxclick)="open(m, $event)" (keydown.enter)="open(m)">
                   <td>
                     <div class="ml-who">
                       <span class="ml-avatar" [ngClass]="statusTone(m.status)" aria-hidden="true">{{ initial(m) }}</span>
                       <div class="ml-who-text">
-                        <b [title]="name(m)"><bdi>{{ name(m) }}</bdi></b>
+                        <b [title]="name(m)"><a class="d3-row-link" [href]="merchantHref(m)" tabindex="-1"><bdi>{{ name(m) }}</bdi></a></b>
                         @if (m.reference) { <bdi class="lp-mono ml-ref" dir="ltr" [title]="m.reference">{{ m.reference }}</bdi> }
                       </div>
                     </div>

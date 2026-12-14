@@ -45,13 +45,13 @@
           <tbody>
             @for (row of rows; track row.id; let i = $index) {
               <tr class="cr-row ec-row tw-animate-enter" [style.animation-delay.ms]="80 + (i < 12 ? i : 12) * 40"
-                (click)="open(row)">
+                (click)="open(row, $event)" (auxclick)="open(row, $event)">
                 <td>
                   <span class="cr-label">{{ 'd3.complaints.employeeDetail.complainant' | translate }}</span>
                   <div class="tw-flex tw-items-center tw-gap-3">
                     <span class="tw-grid tw-h-9 tw-w-9 tw-shrink-0 tw-place-items-center tw-rounded-full tw-bg-indigo-50 tw-text-xs tw-font-extrabold tw-text-indigo-700">{{ initials(row.complainantName) }}</span>
                     <div class="tw-min-w-0">
-                      <span class="tw-block tw-truncate tw-text-sm tw-font-extrabold" dir="auto">{{ row.complainantName || '—' }}</span>
+                      <span class="tw-block tw-truncate tw-text-sm tw-font-extrabold" dir="auto"><a class="d3-row-link" [attr.href]="complaintHref(row)" tabindex="-1">{{ row.complainantName || '—' }}</a></span>
                       <span class="ec-type" [attr.data-type]="statusAttr(row.complainantType)">{{ enumLabel('complainantType', row.complainantType) }}</span>
                     </div>
                   </div>
@@ -80,7 +80,7 @@
                   <span class="tw-block tw-whitespace-nowrap tw-text-[13px] tw-font-semibold">{{ fmtDate(row.createdAt) }}</span>
                 </td>
                 <td class="cr-actions-cell">
-                  <button type="button" class="cr-open-btn" (click)="$event.stopPropagation(); open(row)"
+                  <button type="button" class="cr-open-btn" (click)="$event.stopPropagation(); open(row, $event)"
                     [attr.aria-label]="'d3.complaints.employeeList.table.view' | translate"
                     [attr.title]="'d3.complaints.employeeList.table.view' | translate">
                     <i-tabler name="eye" class="icon-16"></i-tabler>

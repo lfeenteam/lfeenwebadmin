@@ -10,6 +10,7 @@ import { filter } from 'rxjs';
 import { formatApiDateLocal } from 'src/app/utils/date-format.util';
 import { SingleDateCalendarComponent } from '../../../all-bookings/components/single-date-calendar/single-date-calendar.component';
 import { appLocale } from 'src/app/utils/locale-format.util';
+import { toLatinDigits } from '../../../../utils/digits.util';
 import {
   CHARGEBACK_REFERENCE_MAX,
   CHARGEBACK_STATUS_TONE,
@@ -131,8 +132,17 @@ export class ChargebackDialogComponent {
     return this.paymentNumber.trim() ? null : 'd3.chargebacks.form.paymentNumberRequired';
   }
 
+  /**
+   * The amount as the API reads it: Arabic-Indic/Persian digits → 0-9 and the decimal mark
+   * «٫» or «,» → «.» (BUG-4032 — an Arabic keyboard types «١٥٠٫٥»). Nothing else is dropped,
+   * so a sign, letters or a second mark still fail the pattern instead of being hidden.
+   */
+  private get normalizedAmount(): string {
+    return toLatinDigits(this.amount).trim().replace(/٫/g, '.').replace(',', '.');
+  }
+
   get amountError(): string | null {
-    const raw = this.amount.toString().trim().replace(',', '.');
+    const raw = this.normalizedAmount;
     if (!raw) return 'd3.chargebacks.form.amountRequired';
     if (!AMOUNT_PATTERN.test(raw) || Number(raw) <= 0) return 'd3.chargebacks.form.amountInvalid';
     return null;
@@ -183,7 +193,7 @@ export class ChargebackDialogComponent {
     this.clearError();
     const body: CreatePaymentChargebackRequest = {
       paymentNumber: this.paymentNumber.trim(),
-      amount: Number(this.amount.toString().trim().replace(',', '.')),
+      amount: Number(this.normalizedAmount),
       reference: this.reference.trim()
     };
     if (this.reason.trim()) body.reason = this.reason.trim();

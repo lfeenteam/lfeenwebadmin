@@ -2,6 +2,7 @@ import { Component, DestroyRef, OnInit, computed, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
 import { Router } from '@angular/router';
+import { RowLinkService } from 'src/app/services/row-link.service';
 import { TablerIconsModule } from 'angular-tabler-icons';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { MaterialModule } from 'src/app/material.module';
@@ -32,6 +33,7 @@ import { PARTNER_STATUS_TONES } from '../connectivity.labels';
 export class PartnersListComponent implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
   private readonly router = inject(Router);
+  private readonly rowLinks = inject(RowLinkService);
   private readonly translate = inject(TranslateService);
   private readonly service = inject(ConnectivityService);
   private readonly login = inject(LoginService);
@@ -83,8 +85,17 @@ export class PartnersListComponent implements OnInit {
     });
   }
 
-  open(p: ConnectivityPartner): void {
-    this.router.navigate(['/', this.lang, 'd3', 'connectivity-partners', p.id]);
+  private partnerTree(p: ConnectivityPartner) {
+    return this.router.createUrlTree(['/', this.lang, 'd3', 'connectivity-partners', p.id]);
+  }
+
+  /** The row's real address, for its link (BUG-4026). */
+  partnerHref(p: ConnectivityPartner): string {
+    return this.rowLinks.href(this.partnerTree(p));
+  }
+
+  open(p: ConnectivityPartner, event?: Event): void {
+    this.rowLinks.open(this.partnerTree(p), event);
   }
 
   openCreate(): void {

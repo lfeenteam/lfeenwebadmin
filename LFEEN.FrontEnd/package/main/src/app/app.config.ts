@@ -3,6 +3,7 @@ import {
   ErrorHandler,
   provideZoneChangeDetection,
   importProvidersFrom,
+  inject,
 } from '@angular/core';
 import {
   HttpClient,
@@ -14,13 +15,15 @@ import { routes } from './app.routes';
 import {
   provideRouter,
   RouteReuseStrategy,
+  NavigationError,
   withComponentInputBinding,
   withInMemoryScrolling,
+  withNavigationErrorHandler,
 } from '@angular/router';
 import { HashLocationStrategy, LocationStrategy } from '@angular/common';
 import { provideAnimationsAsync } from '@angular/platform-browser/animations/async';
 import { TranslateLoader, TranslateModule } from '@ngx-translate/core';
-import { TranslateHttpLoader } from '@ngx-translate/http-loader';
+import { HttpLoaderFactory } from './services/fresh-translate.loader';
 
 import { ToastrModule } from 'ngx-toastr';
 import { provideToastr } from 'ngx-toastr';
@@ -28,6 +31,7 @@ import { AuthInterceptor } from './guards/auth.interceptor';
 import { ServiceBusyInterceptor } from './guards/service-busy.interceptor';
 import { SidebarCountsInterceptor } from './guards/sidebar-counts.interceptor';
 import { ChunkLoadErrorHandler } from './guards/chunk-load-error.handler';
+import { ChunkLoadRecoveryService } from './guards/chunk-load-recovery.service';
 import { ParamAwareRouteReuseStrategy } from './guards/param-aware-route-reuse.strategy';
 import { Directionality } from '@angular/cdk/bidi';
 import { AppDirectionality } from './services/app-directionality';
@@ -50,9 +54,9 @@ import { adapterFactory } from 'angular-calendar/date-adapters/date-fns';
 import { provideHighlightOptions } from 'ngx-highlightjs';
 import 'highlight.js/styles/atom-one-dark.min.css';
 
-export function HttpLoaderFactory(http: HttpClient): any {
-  return new TranslateHttpLoader(http, './assets/i18n/', '.json');
-}
+// Translation files are revalidated on every load so a deploy never pairs new code with an old
+// cached ar.json/en.json (BUG-4020). Re-exported so existing imports of HttpLoaderFactory still work.
+export { HttpLoaderFactory };
 
 // One toast look everywhere: close button + a thin time bar (styled in assets/scss/pages/_toast.scss).
 const TOASTR_OPTIONS = {
@@ -87,7 +91,11 @@ export const appConfig: ApplicationConfig = {
         scrollPositionRestoration: 'enabled',
         anchorScrolling: 'enabled',
       }),
-      withComponentInputBinding()
+      withComponentInputBinding(),
+      // A page whose chunk fails to load: reload to that page, then a retry message (BUG-4035).
+      withNavigationErrorHandler((error: NavigationError) =>
+        inject(ChunkLoadRecoveryService).handleNavigationError(error)
+      )
     ),
     { provide: LocationStrategy, useClass: HashLocationStrategy },
     { provide: RouteReuseStrategy, useClass: ParamAwareRouteReuseStrategy },

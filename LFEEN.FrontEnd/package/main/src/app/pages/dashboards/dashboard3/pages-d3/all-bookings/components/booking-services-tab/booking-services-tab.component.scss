@@ -138,6 +138,24 @@
   font-size: 16px;
 }
 
+// Priced but not yet agreed by the guest: muted, and kept out of the total.
+.service-item-price--proposed .service-amount-value,
+.service-item-price--proposed .service-amount-currency-icon {
+  color: var(--d3-slate-500);
+}
+
+.service-proposed-tag {
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--d3-slate-100);
+  color: var(--d3-slate-500);
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.5;
+  white-space: nowrap;
+  unicode-bidi: isolate;
+}
+
 .service-amount-currency-icon {
   display: inline-block;
   width: 16px;

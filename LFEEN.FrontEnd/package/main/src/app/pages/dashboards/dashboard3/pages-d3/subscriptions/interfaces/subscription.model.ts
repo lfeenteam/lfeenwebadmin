@@ -65,6 +65,11 @@ export interface SubscriptionOrderItem {
   tierName: string | null;
   billingModel: SubscriptionBillingModel;
   lineStatus: string | null;
+  /**
+   * BUG-3923: a first-time Subscribe on a service with a trial — amount is 0 now and the fee is
+   * charged from the first paid renewal. Optional: older responses don't send it.
+   */
+  isTrial?: boolean;
 }
 
 export interface SubscriptionOrder {

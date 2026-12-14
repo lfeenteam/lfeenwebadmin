@@ -104,18 +104,20 @@
           </button>
         }
       </div>
-      @if (totalPages() > 1) {
+    }
+    <!-- Pager outside the loading switch so the focused page button survives a page change (BUG-4049, as BUG-3046). -->
+    @if (!error() && totalPages() > 1 && (!loading() || totalCount() > 0)) {
         <footer class="cu-foot">
           <span>{{ fmt(totalCount()) }} {{ 'd3.contactUs.total' | appPlural: totalCount() }}</span>
           <div class="cu-pager">
             <button type="button" [disabled]="page() === 1" (click)="changePage(page() - 1)" [attr.aria-label]="'d3.contactUs.previousPage' | translate">
               <i-tabler [name]="dir() === 'rtl' ? 'chevron-right' : 'chevron-left'" class="icon-16"></i-tabler>
             </button>
-            @for (item of visiblePages(); track $index) {
+            @for (item of visiblePages(); track item === '...' ? 'gap-' + $index : item) {
               @if (item === '...') {
                 <span class="cu-pager__gap">…</span>
               } @else {
-                <button type="button" [class.active]="page() === item" [attr.aria-current]="page() === item ? 'page' : null" (click)="changePage($any(item))">{{ fmt($any(item)) }}</button>
+                <button type="button" [class.active]="page() === item" [attr.aria-current]="page() === item ? 'page' : null" [attr.aria-label]="'common.pagination.page' | translate: { page: fmt($any(item)) }" (click)="changePage($any(item))">{{ fmt($any(item)) }}</button>
               }
             }
             <button type="button" [disabled]="page() === totalPages()" (click)="changePage(page() + 1)" [attr.aria-label]="'d3.contactUs.nextPage' | translate">
@@ -123,14 +125,13 @@
             </button>
           </div>
         </footer>
-      }
     }
   </article>
 
   <!-- Side panel -->
   @if (detailLoading() || selected() || detailError()) {
     <div class="drawer-backdrop cu-backdrop" (click)="closePanel()"></div>
-    <aside class="detail-drawer cu-drawer" role="dialog" aria-modal="true" [cdkTrapFocus]="!previewAttachment() && !closeDialogOpen()" [cdkTrapFocusAutoCapture]="true" [attr.aria-labelledby]="selected() ? 'contact-detail-title' : null" [attr.aria-label]="selected() ? null : ('d3.contactUs.detail.title' | translate)">
+    <aside class="detail-drawer cu-drawer d3-print-drawer"role="dialog" aria-modal="true" [cdkTrapFocus]="!previewAttachment() && !closeDialogOpen()" [cdkTrapFocusAutoCapture]="true" [attr.aria-labelledby]="selected() ? 'contact-detail-title' : null" [attr.aria-label]="selected() ? null : ('d3.contactUs.detail.title' | translate)">
       <header class="cu-dhead">
         <div class="cu-dhead__text">
           @if (selected(); as d) {
@@ -143,7 +144,7 @@
         @if (selected(); as d) {
           <span class="cu-pill" [ngClass]="'is-' + d.status.toLowerCase()">{{ statusKey(d.status) | translate }}</span>
         }
-        <div class="cu-dnav">
+        <div class="cu-dnav d3-no-print">
           <button type="button" class="cu-ico" [disabled]="!canStep(-1)" (click)="step(-1)" [attr.aria-label]="'d3.contactUs.layout.previousMessage' | translate">
             <i-tabler [name]="dir() === 'rtl' ? 'chevron-right' : 'chevron-left'" class="icon-16"></i-tabler>
           </button>
@@ -239,7 +240,7 @@
           }
         </div>
         @if (detail.status !== 'Closed' && canClose()) {
-          <footer class="cu-dfoot">
+          <footer class="cu-dfoot d3-no-print">
             <span class="cu-dfoot__hint">{{ 'd3.contactUs.layout.closeHint' | translate }}</span>
             <button type="button" class="cu-btn is-ink" (click)="showCloseDialog()">
               <i-tabler name="circle-check" class="icon-16"></i-tabler>{{ 'd3.contactUs.close.button' | translate }}

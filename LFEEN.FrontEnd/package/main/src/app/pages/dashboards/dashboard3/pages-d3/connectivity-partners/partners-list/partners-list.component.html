@@ -43,7 +43,7 @@
           </thead>
           <tbody>
             @for (p of filtered; track p.id) {
-              <tr class="cn-row" tabindex="0" (click)="open(p)" (keydown.enter)="open(p)">
+              <tr class="cn-row" tabindex="0" (click)="open(p, $event)" (auxclick)="open(p, $event)" (keydown.enter)="open(p)">
                 <td class="cn-first">
                   <div class="cn-name-cell">
                     @if (p.logoUrl && !brokenLogos.has(p.id)) {
@@ -52,7 +52,7 @@
                       <span class="cn-logo"><i-tabler name="plug-connected" class="icon-18"></i-tabler></span>
                     }
                     <div>
-                      <span class="cn-name">{{ name(p) }}</span>
+                      <span class="cn-name"><a class="d3-row-link" [href]="partnerHref(p)" tabindex="-1">{{ name(p) }}</a></span>
                       @if (p.contactEmail) {
                         <span class="cn-sub da-ltr" dir="ltr">{{ p.contactEmail }}</span>
                       }

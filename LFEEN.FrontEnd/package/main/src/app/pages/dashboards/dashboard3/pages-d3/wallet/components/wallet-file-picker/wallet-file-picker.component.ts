@@ -65,7 +65,7 @@ export class WalletFilePickerComponent {
   }
 
   private add(incoming: File[]): void {
-    const { accepted, rejection } = pickAcceptedFiles(incoming, this.remainingSlots);
+    const { accepted, rejection } = pickAcceptedFiles(incoming, this.remainingSlots, this.files);
     if (rejection) {
       this.toastr.error(this.translate.instant(`d3.wallet.files.${rejection}Error`));
     }

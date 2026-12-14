@@ -1,6 +1,6 @@
 @if (open) {
   <div class="booking-detail-backdrop" (click)="close()"></div>
-  <aside class="booking-detail-drawer bd" role="dialog" aria-modal="true" aria-labelledby="booking-detail-title"
+  <aside class="booking-detail-drawer bd d3-print-drawer" role="dialog" aria-modal="true" aria-labelledby="booking-detail-title"
     cdkTrapFocus [cdkTrapFocusAutoCapture]="true">
 
     <!-- Header: number, status, close -->
@@ -11,7 +11,7 @@
           <div class="tw-mt-1 tw-flex tw-flex-wrap tw-items-center tw-gap-2">
             <span class="bd-number" dir="ltr">{{ bookingDetail?.number ? '#' + bookingDetail?.number : '-' }}</span>
             @if (bookingDetail) {
-              <button type="button" class="bd-icon-btn bd-icon-btn--sm" (click)="copyNumber()"
+              <button type="button" class="bd-icon-btn bd-icon-btn--sm d3-no-print" (click)="copyNumber()"
                 [attr.aria-label]="'d3.bookings.detail.copyNumber' | translate"
                 [title]="(numberCopied ? 'd3.bookings.detail.copied' : 'd3.bookings.detail.copyNumber') | translate">
                 <i-tabler [name]="numberCopied ? 'check' : 'copy'" class="icon-16" [class.tw-text-emerald-600]="numberCopied"></i-tabler>
@@ -20,7 +20,7 @@
             }
           </div>
         </div>
-        <button type="button" class="bd-icon-btn" cdkFocusInitial (click)="close()" [attr.aria-label]="'d3.bookings.detail.close' | translate">
+        <button type="button" class="bd-icon-btn d3-no-print" cdkFocusInitial (click)="close()" [attr.aria-label]="'d3.bookings.detail.close' | translate">
           <i-tabler name="x" class="icon-16"></i-tabler>
         </button>
       </div>
@@ -91,7 +91,7 @@
     } @else {
 
     <!-- Tabs -->
-    <nav class="bd-tabs-wrap">
+    <nav class="bd-tabs-wrap d3-no-print">
       <div class="bd-tabs" role="tablist">
         <button type="button" role="tab" class="bd-tab" [class.is-on]="activeDetailTab === 'details'" [attr.aria-selected]="activeDetailTab === 'details'" (click)="setDetailTab('details')">
           <i-tabler name="home" class="icon-16"></i-tabler>

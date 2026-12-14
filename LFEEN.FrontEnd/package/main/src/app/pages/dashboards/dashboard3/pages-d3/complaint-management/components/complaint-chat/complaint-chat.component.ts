@@ -59,6 +59,11 @@ export class ComplaintChatComponent implements OnChanges, OnDestroy, AfterViewCh
   sending = signal(false);
   clientOnline = signal(false);
   clientTyping = signal(false);
+  /** BUG-4028: the client's app repeats isTyping:true while they type and may never send
+   * isTyping:false (app closed mid-typing, the core sends nothing on their disconnect) —
+   * so "typing…" clears itself this long after the last signal. */
+  private static readonly CLIENT_TYPING_TIMEOUT_MS = 6000;
+  private clientTypingTimer: ReturnType<typeof setTimeout> | null = null;
   private shouldScroll = false;
   private lastTypingEmitAt = 0;
 
@@ -95,6 +100,11 @@ export class ComplaintChatComponent implements OnChanges, OnDestroy, AfterViewCh
     const ticketId = this.complaint?.id;
     const chatId = this.complaint?.chatExternalId;
     if (!ticketId || !chatId) return;
+
+    // BUG-4028: presence/typing events sent while we were down are gone too — drop what we
+    // showed rather than keep a stale "online"/"typing…"; the next event sets it again.
+    this.clientOnline.set(false);
+    this.clearClientTyping();
 
     this.resyncSub?.unsubscribe();
     this.resyncSub = this.service.getClientChatById(chatId).subscribe({
@@ -137,7 +147,23 @@ export class ComplaintChatComponent implements OnChanges, OnDestroy, AfterViewCh
     this.ticketScopedSubs.add(
       this.hub.typingIndicator$.subscribe(event => {
         if (event.isAgent) return;
-        this.clientTyping.set(event.isTyping);
+        if (event.isTyping) this.markClientTyping();
+        else this.clearClientTyping();
+      })
+    );
+    // BUG-4028: the client opening/leaving this chat. Agent joins (ours or a colleague's)
+    // fire the same events and are ignored.
+    this.ticketScopedSubs.add(
+      this.hub.participantOnline$.subscribe(event => {
+        if (event.isAgent) return;
+        this.clientOnline.set(true);
+      })
+    );
+    this.ticketScopedSubs.add(
+      this.hub.participantOffline$.subscribe(event => {
+        if (event.isAgent) return;
+        this.clientOnline.set(false);
+        this.clearClientTyping();
       })
     );
     this.ticketScopedSubs.add(
@@ -174,7 +200,7 @@ export class ComplaintChatComponent implements OnChanges, OnDestroy, AfterViewCh
       if (previousId !== currentId) {
         this.ticketScopedSubs.unsubscribe();
         this.clientOnline.set(false);
-        this.clientTyping.set(false);
+        this.clearClientTyping();
         this.loadingOlderMessages.set(false);
         this.hasMoreMessages.set(this.complaint?.hasMoreMessages ?? false);
         this.pendingScrollAdjustment = null;
@@ -231,6 +257,7 @@ export class ComplaintChatComponent implements OnChanges, OnDestroy, AfterViewCh
 
   ngOnDestroy(): void {
     this.hub.leaveChat(this.complaint?.chatExternalId);
+    this.clearClientTyping();
     this.resyncSub?.unsubscribe();
     this.hubSubs.unsubscribe();
     this.ticketScopedSubs.unsubscribe();
@@ -310,8 +337,28 @@ export class ComplaintChatComponent implements OnChanges, OnDestroy, AfterViewCh
       ...this.complaint,
       messages: this.service.labelOptionReplies([...this.complaint.messages, message]),
     };
+    // BUG-4028: the client's message landed, so they've stopped typing it.
+    if (message.senderRole === 'client') this.clearClientTyping();
     // This chat is open on screen right now, so mark it seen as soon as the message lands.
     this.hub.markSeen(event.chatExternalId);
+  }
+
+  /** BUG-4028: shows "typing…" and (re)starts the timer that hides it if no new signal comes. */
+  private markClientTyping(): void {
+    this.clientTyping.set(true);
+    if (this.clientTypingTimer) clearTimeout(this.clientTypingTimer);
+    this.clientTypingTimer = setTimeout(() => {
+      this.clientTypingTimer = null;
+      this.clientTyping.set(false);
+    }, ComplaintChatComponent.CLIENT_TYPING_TIMEOUT_MS);
+  }
+
+  private clearClientTyping(): void {
+    if (this.clientTypingTimer) {
+      clearTimeout(this.clientTypingTimer);
+      this.clientTypingTimer = null;
+    }
+    this.clientTyping.set(false);
   }
 
   onResolve(): void {

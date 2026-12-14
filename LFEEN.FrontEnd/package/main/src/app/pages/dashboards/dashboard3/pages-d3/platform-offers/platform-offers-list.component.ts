@@ -2,6 +2,7 @@ import { CommonModule } from '@angular/common';
 import { Component, ElementRef, HostListener, OnDestroy, OnInit, QueryList, ViewChildren, afterNextRender, computed, inject, signal, DestroyRef, NgZone } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterModule } from '@angular/router';
+import { RowLinkService } from 'src/app/services/row-link.service';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { TablerIconsModule } from 'angular-tabler-icons';
 import { ToastrService } from 'ngx-toastr';
@@ -48,6 +49,7 @@ export class PlatformOffersListComponent implements OnInit, OnDestroy {
   private translate = inject(TranslateService);
   private toastr = inject(ToastrService);
   private router = inject(Router);
+  private rowLinks = inject(RowLinkService);
   private dialog = inject(MatDialog);
   private perms = inject(PermissionService);
   /** BUG-2739: create/edit/activate/delete are hidden from view-only admins. */
@@ -64,6 +66,9 @@ export class PlatformOffersListComponent implements OnInit, OnDestroy {
   /** Whether the list on screen was loaded with a search/filter (decides the empty message). */
   hasFilters = signal(false);
   busyId = signal<number | null>(null);
+  /** BUG-4068: banner URLs that failed to load show the no-banner placeholder instead of a broken image.
+   *  Keyed by URL, so a replaced banner is tried again. */
+  private brokenBanners = signal<ReadonlySet<string>>(new Set());
   search = '';
   triggerType = '';
   offerStatus = '';
@@ -86,6 +91,16 @@ export class PlatformOffersListComponent implements OnInit, OnDestroy {
   thumb: { width: number; height: number; x: number; y: number } | null = null;
   /** False for the first placement, so the thumb appears in place instead of sliding in. */
   thumbReady = false;
+
+  hasBanner(item: PlatformOfferListItem): boolean {
+    return !!item.banner && !this.brokenBanners().has(item.banner);
+  }
+
+  onBannerError(item: PlatformOfferListItem): void {
+    const url = item.banner;
+    if (!url || this.brokenBanners().has(url)) return;
+    this.brokenBanners.update((s) => new Set(s).add(url));
+  }
 
   constructor() {
     afterNextRender(() => {
@@ -326,12 +341,17 @@ export class PlatformOffersListComponent implements OnInit, OnDestroy {
       ? `${item.discountValue}%`
       : item.discountValue.toLocaleString(appLocale(this.dir() === 'rtl' ? 'ar' : 'en'));
   }
+  /**
+   * Offer dates are wall-clock values stored as UTC ("2026-09-16T00:00:00Z" = 16 Sep), so they
+   * are shown in UTC like the detail page — in the device's zone a device behind UTC shows
+   * the day before (BUG-4047).
+   */
   formatListDate(value?: string | null): string {
     if (!value) return '—';
     const date = new Date(value);
     if (Number.isNaN(date.getTime())) return '—';
     return new Intl.DateTimeFormat(appLocale(this.dir() === 'rtl' ? 'ar' : 'en'), {
-      day: 'numeric', month: 'short', year: 'numeric',
+      day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC',
     }).format(date);
   }
   enumLabel(value: string): string {
@@ -425,7 +445,14 @@ export class PlatformOffersListComponent implements OnInit, OnDestroy {
   editLink(id: number) {
     return ['/', this.lang(), 'd3', 'platform-offers', id, 'edit'];
   }
-  open(id: number) {
-    this.router.navigate(['/', this.lang(), 'd3', 'platform-offers', id]);
+  private offerTree(id: number) {
+    return this.router.createUrlTree(['/', this.lang(), 'd3', 'platform-offers', id]);
+  }
+  /** The row's real address, for its link (BUG-4026). */
+  offerHref(id: number): string {
+    return this.rowLinks.href(this.offerTree(id));
+  }
+  open(id: number, event?: Event) {
+    this.rowLinks.open(this.offerTree(id), event);
   }
 }

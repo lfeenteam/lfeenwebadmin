@@ -1,6 +1,6 @@
 @if (target; as t) {
   <div class="rd-backdrop" (click)="close()"></div>
-  <aside class="rd-drawer" [dir]="dir" role="dialog" aria-modal="true" aria-labelledby="rd-title"
+  <aside class="rd-drawer d3-print-drawer"[dir]="dir" role="dialog" aria-modal="true" aria-labelledby="rd-title"
     cdkTrapFocus [cdkTrapFocusAutoCapture]="true">
     <header class="rd-head">
       <div class="rd-head__copy">
@@ -14,7 +14,7 @@
         </span>
         <h2 id="rd-title" dir="ltr" class="rd-route">{{ t.route }}</h2>
       </div>
-      <button type="button" class="rd-close" cdkFocusInitial (click)="close()" [attr.aria-label]="'d3.monitoring.drawer.close' | translate">
+      <button type="button" class="rd-close d3-no-print"cdkFocusInitial (click)="close()" [attr.aria-label]="'d3.monitoring.drawer.close' | translate">
         <i-tabler name="x" class="icon-18"></i-tabler>
       </button>
     </header>

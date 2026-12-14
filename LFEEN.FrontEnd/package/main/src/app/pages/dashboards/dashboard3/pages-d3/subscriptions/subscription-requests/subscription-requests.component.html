@@ -61,12 +61,12 @@
                 </td>
                 <td>
                   <span class="rq-mlabel">{{ 'd3.subscriptionRequests.table.services' | translate }}</span>
-                  <div class="rq-svcs" [matTooltip]="row.services.length > 1 ? moreServicesTooltip(row) : ''">
+                  <div class="rq-svcs" [matTooltip]="row.services.length > 1 ? moreServicesTooltip(row) : ''" matTooltipClass="rq-services-tooltip">
                     <span class="rq-stack" aria-hidden="true">
                       @for (svc of row.services.slice(0, maxServiceIcons); track $index) {
-                        <span>
+                        <span [title]="svc.name">
                           @if (svc.logoUrl && !brokenLogos.has(svc.logoUrl)) {
-                            <img [src]="svc.logoUrl" alt="" (error)="brokenLogos.add(svc.logoUrl)" />
+                            <img [src]="svc.logoUrl" [alt]="svc.name" (error)="brokenLogos.add(svc.logoUrl)" />
                           } @else {
                             <i-tabler [name]="svc.icon" class="icon-14"></i-tabler>
                           }
@@ -87,7 +87,9 @@
                 </td>
                 <td>
                   <span class="rq-mlabel">{{ 'd3.subscriptionRequests.table.total' | translate }}</span>
-                  @if (isFree(row)) {
+                  @if (row.order.totalAmount === 0 && hasTrial(row)) {
+                    <span class="rq-trial">{{ 'd3.subscriptionRequests.detail.trial' | translate }}</span>
+                  } @else if (isFree(row)) {
                     <span class="rq-free">{{ 'd3.subscriptions.detail.free' | translate }}</span>
                   } @else {
                     <span class="rq-total">
@@ -96,6 +98,9 @@
                         [style.-webkit-mask-image]="'url(' + currencyIconSrc + ')'" [style.mask-image]="'url(' + currencyIconSrc + ')'"
                         role="img" [attr.aria-label]="row.order.currencyCode"></span>
                     </span>
+                    @if (hasTrial(row)) {
+                      <span class="rq-trial rq-trial--sub">{{ 'd3.subscriptionRequests.detail.trialIncluded' | translate }}</span>
+                    }
                   }
                 </td>
                 <td><span class="rq-mlabel">{{ 'd3.subscriptionRequests.table.status' | translate }}</span><span class="rq-pill" [class]="'rq-pill is-' + row.kind">{{ statusLabel(row) }}</span></td>
@@ -122,19 +127,21 @@
           }
         </div>
       }
+    }
 
-      @if (totalPages > 1) {
+    <!-- Pager outside the loading switch so the focused page button survives a page change (BUG-4049, as BUG-3046). -->
+    @if (!loadError && totalPages > 1 && (!loading || totalCount > 0)) {
         <footer class="rq-foot">
           <span>{{ 'd3.subscriptionRequests.pagination.total' | appPlural: totalCount }}</span>
           <div class="rq-pager">
             <button type="button" [attr.aria-label]="'common.pagination.previousPage' | translate" [disabled]="currentPage === 1" (click)="changePage(currentPage - 1)">
               <i-tabler [name]="currentDir === 'rtl' ? 'chevron-right' : 'chevron-left'" class="icon-16"></i-tabler>
             </button>
-            @for (item of visiblePages; track $index) {
+            @for (item of visiblePages; track item === '...' ? 'gap-' + $index : item) {
               @if (item === '...') {
                 <span class="rq-ellipsis">…</span>
               } @else {
-                <button type="button" [attr.aria-current]="currentPage === item ? 'page' : null" (click)="changePage($any(item))">{{ fmt($any(item)) }}</button>
+                <button type="button" [attr.aria-current]="currentPage === item ? 'page' : null" [attr.aria-label]="'common.pagination.page' | translate: { page: fmt($any(item)) }" (click)="changePage($any(item))">{{ fmt($any(item)) }}</button>
               }
             }
             <button type="button" [attr.aria-label]="'common.pagination.nextPage' | translate" [disabled]="currentPage === totalPages" (click)="changePage(currentPage + 1)">
@@ -142,7 +149,6 @@
             </button>
           </div>
         </footer>
-      }
     }
   </section>
 

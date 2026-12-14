@@ -1,6 +1,7 @@
 import { Component, EventEmitter, Input, Output, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, Router } from '@angular/router';
+import { RowLinkService } from 'src/app/services/row-link.service';
 import { TablerIconsModule } from 'angular-tabler-icons';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { BuildingCardItem, BuildingViewMode } from '../../../interfaces/building-card.model';
@@ -42,6 +43,7 @@ export class CardsBuildsComponent {
 
   private buildingService = inject(BuildingReviewService);
   private router = inject(Router);
+  private rowLinks = inject(RowLinkService);
   private route = inject(ActivatedRoute);
   private translate = inject(TranslateService);
 
@@ -68,12 +70,21 @@ export class CardsBuildsComponent {
     return b.tab === 'new' || b.tab === 'underReview' || b.tab === 'pendingChanges';
   }
 
-  open(b: BuildingCardItem): void {
+  private buildingTree(b: BuildingCardItem) {
     // Review tabs go to the decision page; the others open it read-only.
-    this.router.navigate(['../build-review', b.id], {
+    return this.router.createUrlTree(['../build-review', b.id], {
       relativeTo: this.route,
       ...(this.isReview(b) ? {} : { queryParams: { mode: 'view' } })
     });
+  }
+
+  /** The building's real address, for its link (BUG-4026). */
+  buildingHref(b: BuildingCardItem): string {
+    return this.rowLinks.href(this.buildingTree(b));
+  }
+
+  open(b: BuildingCardItem, event?: Event): void {
+    this.rowLinks.open(this.buildingTree(b), event);
   }
 
   statusKey(b: BuildingCardItem): string {

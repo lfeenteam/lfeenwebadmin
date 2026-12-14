@@ -3,6 +3,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Router } from '@angular/router';
+import { RowLinkService } from 'src/app/services/row-link.service';
 import { TablerIconsModule } from 'angular-tabler-icons';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { Subscription } from 'rxjs';
@@ -49,6 +50,7 @@ export class EmployeeComplaintsComponent implements OnInit {
   private service = inject(ComplaintService);
   private translate = inject(TranslateService);
   private router = inject(Router);
+  private rowLinks = inject(RowLinkService);
 
   status: string | null = null;
   reason: string | null = null;
@@ -123,12 +125,21 @@ export class EmployeeComplaintsComponent implements OnInit {
     this.load();
   }
 
-  open(row: EmployeeComplaintListItem): void {
-    if (!row.id) return;
+  private complaintTree(row: EmployeeComplaintListItem) {
     const lang = this.translate.currentLang || 'ar';
-    this.router.navigate([lang, 'd3', 'complaints', 'employee', row.id], {
+    return this.router.createUrlTree([lang, 'd3', 'complaints', 'employee', row.id], {
       queryParams: { tab: 'employees', ...(this.currentPage > 1 ? { page: this.currentPage } : {}) },
     });
+  }
+
+  /** The row's real address, for its link (BUG-4026). */
+  complaintHref(row: EmployeeComplaintListItem): string | null {
+    return row.id ? this.rowLinks.href(this.complaintTree(row)) : null;
+  }
+
+  open(row: EmployeeComplaintListItem, event?: Event): void {
+    if (!row.id) return;
+    this.rowLinks.open(this.complaintTree(row), event);
   }
 
   private goTo(page: number): void {

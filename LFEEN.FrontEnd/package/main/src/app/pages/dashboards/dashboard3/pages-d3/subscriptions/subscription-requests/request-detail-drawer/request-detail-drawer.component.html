@@ -1,11 +1,11 @@
 @if (order) {
   <div class="drawer-backdrop" (click)="close()"></div>
-  <aside class="request-drawer" [dir]="currentDir" role="dialog" aria-modal="true" aria-labelledby="request-detail-title"
+  <aside class="request-drawer d3-print-drawer"[dir]="currentDir" role="dialog" aria-modal="true" aria-labelledby="request-detail-title"
     cdkTrapFocus [cdkTrapFocusAutoCapture]="true">
 
     <header class="drawer-header">
       <h2 id="request-detail-title" class="drawer-title">{{ 'd3.subscriptionRequests.detail.title' | translate }}</h2>
-      <button type="button" class="drawer-close-btn" cdkFocusInitial (click)="close()">
+      <button type="button" class="drawer-close-btn d3-no-print"cdkFocusInitial (click)="close()">
         <i-tabler name="x" class="icon-16"></i-tabler>
         <span>{{ 'd3.subscriptionRequests.detail.close' | translate }}</span>
       </button>
@@ -37,7 +37,11 @@
               }
             </span>
             <span class="item-name">{{ nameOf(item) }}</span>
-            @if (item.billingModel === 'Free') { <span class="status-pill status-succeeded">{{ 'd3.subscriptions.detail.free' | translate }}</span> }
+            @if (item.isTrial) {
+              <span class="status-pill status-trial">{{ 'd3.subscriptionRequests.detail.trial' | translate }}</span>
+            } @else if (item.billingModel === 'Free') {
+              <span class="status-pill status-succeeded">{{ 'd3.subscriptions.detail.free' | translate }}</span>
+            }
           </div>
 
           <div class="item-meta-grid">
@@ -94,6 +98,13 @@
               </div>
             }
           </div>
+
+          @if (item.isTrial) {
+            <p class="trial-note">
+              <i-tabler name="info-circle" class="icon-14"></i-tabler>
+              <span>{{ 'd3.subscriptionRequests.detail.trialHint' | translate }}</span>
+            </p>
+          }
 
           <div class="item-total">
             <span>{{ 'd3.subscriptionRequests.detail.serviceTotal' | translate }}</span>

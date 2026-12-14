@@ -60,7 +60,7 @@
           [class.unread]="!item.isRead"
           [class.opening]="openingId() === item.id"
           [attr.aria-busy]="openingId() === item.id || null"
-          (click)="open(item)">
+          (click)="open(item, $event)" (auxclick)="open(item, $event)">
 
           <div class="icon-circle" [ngClass]="severityClass(item.type)">
             <i-tabler [name]="iconName(item.type)" class="icon-inner"></i-tabler>

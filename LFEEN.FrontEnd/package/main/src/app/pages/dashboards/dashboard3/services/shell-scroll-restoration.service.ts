@@ -56,6 +56,17 @@ export class ShellScrollRestorationService implements OnDestroy {
     this.detach();
   }
 
+  /**
+   * Back to the top of the shell's scroller (BUG-4049): a list's page change keeps the
+   * pager mounted and focused (BUG-3046), so the browser's scroll anchoring would otherwise
+   * hold the view at the bottom while the new page's first rows sit above the screen.
+   * Called when the page changes; focus stays where it is.
+   */
+  scrollToTop(): void {
+    this.cancelRestore();
+    if (this.scroller) this.scroller.scrollTop = 0;
+  }
+
   private detach(): void {
     this.cancelRestore();
     this.sub?.unsubscribe();

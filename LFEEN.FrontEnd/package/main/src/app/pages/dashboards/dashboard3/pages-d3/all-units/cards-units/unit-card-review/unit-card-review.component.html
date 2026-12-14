@@ -2,7 +2,7 @@
   [class.unit-card--list]="viewMode === 'list'"
   [class.stopped]="isLockedDisplay"
   [class.under-review]="!isLockedDisplay"
-  (click)="!isLockedDisplay && goToReview()">
+  (click)="!isLockedDisplay && goToReview($event)" (auxclick)="!isLockedDisplay && goToReview($event)">
 
   @if (viewMode === 'grid') {
     <div class="uc" [class.is-wide]="wide" [class.is-locked]="isLockedDisplay" [class.is-clickable]="!isLockedDisplay"
@@ -10,7 +10,7 @@
       <div class="uc-top">
         <span class="uc-no">{{ unit.unitNumber }}</span>
         <div class="uc-title">
-          <h3 [title]="unit.title">{{ unit.title }}</h3>
+          <h3 [title]="unit.title"><a class="d3-row-link" [attr.href]="reviewHref" tabindex="-1">{{ unit.title }}</a></h3>
           <small>{{ unit.floor }} · {{ unit.capacity }}</small>
         </div>
         <span class="uc-pill" [ngClass]="'is-' + tone">{{ badgeConfig.labelKey | translate }}</span>
@@ -40,7 +40,7 @@
         @if (isLockedDisplay) {
           <span class="uc-locked"><i-tabler name="lock" class="icon-14"></i-tabler>{{ badgeConfig.labelKey | translate }}</span>
         } @else {
-          <button class="uc-view" type="button" (click)="$event.stopPropagation(); goToReview()">
+          <button class="uc-view" type="button" (click)="$event.stopPropagation(); goToReview($event)">
             {{ 'd3.allUnits.layout.reviewUnit' | translate }}
             <i-tabler [name]="currentDir === 'rtl' ? 'arrow-left' : 'arrow-right'" class="icon-16"></i-tabler>
           </button>
@@ -62,7 +62,7 @@
 
     <!-- col 2: title + floor/capacity -->
     <div class="list-info-col">
-      <span class="list-title">{{ unit.title }}</span>
+      <span class="list-title"><a class="d3-row-link" [attr.href]="reviewHref" tabindex="-1">{{ unit.title }}</a></span>
       <span class="list-sub">{{ unit.floor }} · {{ unit.capacity }}</span>
     </div>
 

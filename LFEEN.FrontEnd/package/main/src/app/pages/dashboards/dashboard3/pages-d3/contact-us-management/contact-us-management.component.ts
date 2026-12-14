@@ -19,6 +19,7 @@ import { ContactUsService } from './services/contact-us.service';
 import { appLocale } from 'src/app/utils/locale-format.util';
 import { AppPluralPipe } from 'src/app/pipes/app-plural.pipe';
 import { CopyService } from '../../services/copy.service';
+import { ShellScrollRestorationService } from '../../services/shell-scroll-restoration.service';
 
 @Component({
   selector: 'app-contact-us-management', standalone: true,
@@ -34,6 +35,8 @@ export class ContactUsManagementComponent implements OnInit, OnDestroy {
   private readonly login = inject(LoginService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
+  /** The d3 shell's scroller; optional so the page still works (and tests) outside the shell. */
+  private readonly shellScroll = inject(ShellScrollRestorationService, { optional: true });
   private readonly searchChanges = new Subject<string>();
   private readonly destroy$ = new Subject<void>();
   private detailRequest?: Subscription;
@@ -191,7 +194,7 @@ export class ContactUsManagementComponent implements OnInit, OnDestroy {
       }
     });
   }
-  changePage(value: number): void { if (value < 1 || value > this.totalPages() || value === this.page()) return; this.page.set(value); this.load(); }
+  changePage(value: number): void { if (value < 1 || value > this.totalPages() || value === this.page()) return; this.page.set(value); this.shellScroll?.scrollToTop(); this.load(); }
   open(item: ContactUsListItem, trigger?: Event): void { this.openById(item.externalId, trigger, item.status); }
   /** listedStatus: the row's status as shown, when opened from the list (a change reloads a filtered list). */
   private openById(externalId: string, trigger?: Event, listedStatus?: ContactUsStatus): void {

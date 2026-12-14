@@ -13,6 +13,12 @@ import { CallScript, CallScriptScenarioType, scenarioDisplayName, scenarioHint }
 import { CallScriptsService } from '../../services/call-scripts.service';
 import { isLastActiveConfirmRequired, resolveCallScriptError } from '../../interfaces/call-script-error.util';
 import { scrollToFirstError } from 'src/app/utils/scroll-to-error.util';
+import { toLatinDigits } from '../../../../utils/digits.util';
+
+/** An option key as the API reads it: trimmed, Arabic-Indic/Persian digits as 0-9 («١» → «1», BUG-4032). */
+export function normalizeOptionDigit(value: unknown): string {
+  return toLatinDigits(value).trim();
+}
 
 // Validators.required lets "   " through; the API would then reject the trimmed empty value.
 function requiredTrimmed(control: AbstractControl): ValidationErrors | null {
@@ -40,7 +46,7 @@ function httpsAudioUrl(control: AbstractControl): ValidationErrors | null {
 }
 
 function digitFormat(control: AbstractControl): ValidationErrors | null {
-  const value = typeof control.value === 'string' ? control.value.trim() : '';
+  const value = typeof control.value === 'string' ? normalizeOptionDigit(control.value) : '';
   return !value || DIGIT_PATTERN.test(value) ? null : { digit: true };
 }
 
@@ -58,7 +64,7 @@ function optionsRules(control: AbstractControl): ValidationErrors | null {
   if (rows.length > CALL_SCRIPT_OPTIONS_MAX) errors['maxOptions'] = true;
   const seen = new Set<string>();
   for (const row of rows) {
-    const digit = (row.get('digit')?.value ?? '').trim();
+    const digit = normalizeOptionDigit(row.get('digit')?.value);
     if (!digit) continue;
     if (seen.has(digit)) { errors['duplicateDigit'] = true; break; }
     seen.add(digit);
@@ -150,7 +156,7 @@ export class CallScriptDialogComponent {
   }
 
   get usedDigits(): string[] {
-    return this.options.controls.map(c => `${c.get('digit')?.value ?? ''}`.trim()).filter(Boolean);
+    return this.options.controls.map(c => normalizeOptionDigit(c.get('digit')?.value)).filter(Boolean);
   }
 
   /** Rows whose digit and description are both valid. */
@@ -203,7 +209,7 @@ export class CallScriptDialogComponent {
 
   /** Digits typed so far, for the flow summary at the top. */
   get digits(): string[] {
-    return this.options.controls.map(c => `${c.get('digit')?.value ?? ''}`.trim() || '?');
+    return this.options.controls.map(c => normalizeOptionDigit(c.get('digit')?.value) || '?');
   }
 
   get currentScenario(): string {
@@ -311,9 +317,9 @@ export class CallScriptDialogComponent {
 
   /** True when this row's digit is also used by another row — marks both rows, not just the array. */
   isDuplicateDigit(index: number): boolean {
-    const digit = (this.options.at(index).get('digit')?.value ?? '').trim();
+    const digit = normalizeOptionDigit(this.options.at(index).get('digit')?.value);
     if (!digit) return false;
-    return this.options.controls.some((row, i) => i !== index && (row.get('digit')?.value ?? '').trim() === digit);
+    return this.options.controls.some((row, i) => i !== index && normalizeOptionDigit(row.get('digit')?.value) === digit);
   }
 
   descriptionLength(index: number): number {
@@ -381,7 +387,7 @@ export class CallScriptDialogComponent {
     const value = this.form.getRawValue();
     const audioFileUrl: string = value.audioFileUrl.trim();
     const options = value.options.map((o: { digit: string; description: string; responseMessageFileUrl: string }) => ({
-      digit: o.digit.trim(),
+      digit: normalizeOptionDigit(o.digit),
       description: o.description.trim(),
       responseMessageFileUrl: o.responseMessageFileUrl?.trim() || null,
     }));

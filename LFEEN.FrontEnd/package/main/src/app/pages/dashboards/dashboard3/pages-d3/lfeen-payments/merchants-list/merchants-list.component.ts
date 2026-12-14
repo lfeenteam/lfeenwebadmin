@@ -2,6 +2,7 @@ import { Component, DestroyRef, ElementRef, HostListener, OnInit, inject } from 
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, ParamMap, Router } from '@angular/router';
+import { RowLinkService } from 'src/app/services/row-link.service';
 import { TablerIconsModule } from 'angular-tabler-icons';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { Observable, Subject, Subscription, catchError, debounceTime, distinctUntilChanged, forkJoin, map, of } from 'rxjs';
@@ -55,6 +56,7 @@ export class LpMerchantsListComponent implements OnInit {
   private translate = inject(TranslateService);
   private route = inject(ActivatedRoute);
   private router = inject(Router);
+  private rowLinks = inject(RowLinkService);
   private host = inject<ElementRef<HTMLElement>>(ElementRef);
   private destroyRef = inject(DestroyRef);
 
@@ -370,8 +372,17 @@ export class LpMerchantsListComponent implements OnInit {
     this.syncUrl();
   }
 
-  open(m: PayMerchant): void {
-    this.router.navigate([this.lang, 'd3', 'lfeen-payments', 'merchants', m.id]);
+  private merchantTree(m: PayMerchant) {
+    return this.router.createUrlTree([this.lang, 'd3', 'lfeen-payments', 'merchants', m.id]);
+  }
+
+  /** The row's real address, for its link (BUG-4026). */
+  merchantHref(m: PayMerchant): string {
+    return this.rowLinks.href(this.merchantTree(m));
+  }
+
+  open(m: PayMerchant, event?: Event): void {
+    this.rowLinks.open(this.merchantTree(m), event);
   }
 
   // ===== Display =====

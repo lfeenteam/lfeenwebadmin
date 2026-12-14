@@ -8,6 +8,7 @@ import { DashboardLoadingComponent } from 'src/app/components/dashboard3/dashboa
 import { DashboardEmptyComponent } from 'src/app/components/dashboard3/dashboard-empty/dashboard-empty.component';
 import { MetricCard, TabOption, ViewMode, BuildFilterOption } from '../../interfaces/dashboard-sub-header.model';
 import { BuildingReviewService } from '../../services/building-review.service';
+import { ShellScrollRestorationService } from '../../services/shell-scroll-restoration.service';
 import { MaterialModule } from 'src/app/material.module';
 import { forkJoin } from 'rxjs';
 import { formatNumber, getVisiblePages } from 'src/app/utils/pagination.util';
@@ -38,6 +39,8 @@ export class AllBuildsComponent implements OnInit, AfterViewInit, OnDestroy {
   private buildingService = inject(BuildingReviewService);
   private cdr             = inject(ChangeDetectorRef);
   private translate       = inject(TranslateService);
+  /** The d3 shell's scroller; optional so the page still works (and tests) outside the shell. */
+  private shellScroll     = inject(ShellScrollRestorationService, { optional: true });
 
   activeTab: string          = this.buildingService.activeTab();
   // The service keeps search / city / type / sort across navigation (like the tab and page),
@@ -378,6 +381,9 @@ export class AllBuildsComponent implements OnInit, AfterViewInit, OnDestroy {
 
   changePage(page: number): void {
     if (page < 1 || page > this.totalPages) return;
+    // The pager stays mounted while the page loads (BUG-3046), so without this the view
+    // stays at the bottom and the new page's first rows sit above the screen (BUG-4049).
+    if (page !== this.currentPage) this.shellScroll?.scrollToTop();
     this.buildingService.goToPage(page);
   }
 }

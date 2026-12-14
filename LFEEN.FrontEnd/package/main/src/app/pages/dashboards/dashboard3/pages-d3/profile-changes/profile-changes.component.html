@@ -45,9 +45,9 @@
         </thead>
         <tbody>
           @for (item of items; track item.changeId) {
-            <tr (click)="open(item)">
+            <tr (click)="open(item, $event)" (auxclick)="open(item, $event)">
               <td class="pcq-ref">{{ item.referenceCode || '—' }}</td>
-              <td class="pcq-name">{{ item.accountName || '—' }}</td>
+              <td class="pcq-name"><a class="d3-row-link" [href]="changeHref(item)" tabindex="-1">{{ item.accountName || '—' }}</a></td>
               <td>{{ businessTypeLabel(item.businessType) }}</td>
               <td>
                 <span class="pcq-chip pcq-chip--{{ item.section === 'Branding' ? 'branding' : item.section === 'Bank' ? 'bank' : 'register' }}">
@@ -60,7 +60,7 @@
                 <button type="button" class="pcq-icon-btn"
                         [attr.aria-label]="'d3.profileChanges.actions.review' | translate"
                         [title]="'d3.profileChanges.actions.review' | translate"
-                        (click)="$event.stopPropagation(); open(item)">
+                        (click)="$event.stopPropagation(); open(item, $event)">
                   <i-tabler [name]="dir === 'rtl' ? 'arrow-left' : 'arrow-right'"></i-tabler>
                 </button>
               </td>

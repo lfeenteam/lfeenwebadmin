@@ -1,3 +1,10 @@
 <div [dir]="dir()" style="height: 100%">
   <router-outlet></router-outlet>
+  @if (chunkRecovery.failedUrl()) {
+    <app-page-load-failed
+      [canClose]="hasPage"
+      (retry)="retryPageLoad()"
+      (closed)="closePageLoadFailed()"
+    ></app-page-load-failed>
+  }
 </div>

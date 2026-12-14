@@ -13,7 +13,11 @@ interface AttachmentItem {
   fileName: string;
   contentType: string;
   size: number;
+  /** name|size|lastModified of the picked file; missing for files already saved (resend). */
+  pickKey?: string;
 }
+
+const pickKey = (f: File): string => `${f.name}|${f.size}|${f.lastModified}`;
 
 // The email invitation file picker (§5.3), shared by create and resend.
 // Files upload as soon as they are chosen (one request per pick, never retried);
@@ -89,14 +93,28 @@ export class DemoAttachmentsComponent implements OnInit, OnDestroy {
   }
 
   private pick(input: HTMLInputElement): void {
-    const picked = Array.from(input.files ?? []);
+    const chosen = Array.from(input.files ?? []);
     input.value = ''; // the same file can be picked again after removing it
-    if (!picked.length || this.disabled || this.uploading) return;
+    if (!chosen.length || this.disabled || this.uploading) return;
+
+    // BUG-4021: a file already in the list (or chosen twice at once) is skipped, so it
+    // neither counts against the limits nor uploads again.
+    const { picked, duplicate } = this.dropDuplicates(chosen);
+    const duplicateError = duplicate
+      ? `${this.translate.instant('d3.demoAccounts.validation.attachmentDuplicate')} (${duplicate.name})`
+      : null;
+    if (!picked.length) {
+      this.error = duplicateError;
+      return;
+    }
 
     this.error = this.validate(picked);
     if (this.error) return;
+    this.error = duplicateError; // the new files still upload; the skipped one is named
 
-    const pending: AttachmentItem[] = picked.map(f => ({ fileName: f.name, contentType: f.type, size: f.size }));
+    const pending: AttachmentItem[] = picked.map(f => ({
+      fileName: f.name, contentType: f.type, size: f.size, pickKey: pickKey(f),
+    }));
     this.items = [...this.items, ...pending];
     this.touched = true;
     this.uploading = true;
@@ -135,6 +153,28 @@ export class DemoAttachmentsComponent implements OnInit, OnDestroy {
       this.error = null;
       this.cdr.markForCheck();
     });
+  }
+
+  /**
+   * Splits out files already in the list: a file picked here is matched by name, size and
+   * last-modified time; a file already saved on the account (resend) has no last-modified
+   * time, so it is matched by name and size.
+   */
+  private dropDuplicates(chosen: File[]): { picked: File[]; duplicate: File | null } {
+    const keys = new Set(this.items.filter(i => i.pickKey).map(i => i.pickKey!));
+    const saved = this.items.filter(i => !i.pickKey);
+    const picked: File[] = [];
+    let duplicate: File | null = null;
+    for (const f of chosen) {
+      const key = pickKey(f);
+      if (keys.has(key) || saved.some(i => i.fileName === f.name && i.size === f.size)) {
+        duplicate = f;
+        continue;
+      }
+      keys.add(key);
+      picked.push(f);
+    }
+    return { picked, duplicate };
   }
 
   private validate(picked: File[]): string | null {

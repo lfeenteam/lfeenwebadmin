@@ -155,7 +155,7 @@
               </thead>
               <tbody>
                 @for (account of filteredAccounts; track account.id; let i = $index) {
-                  <tr class="am-enter" [style.--i]="i" tabindex="0" (click)="goToReview(account)" (keydown.enter)="goToReview(account)">
+                  <tr class="am-enter" [style.--i]="i" tabindex="0" (click)="goToReview(account, $event)" (auxclick)="goToReview(account, $event)" (keydown.enter)="goToReview(account)">
                     <td>
                       <div class="am-who">
                         @if (account.logoUrl) {
@@ -164,7 +164,7 @@
                           <span class="am-avatar">{{ initials(account) }}</span>
                         }
                         <div class="am-who-text">
-                          <strong>{{ account.name }}</strong>
+                          <strong><a class="d3-row-link" [href]="reviewHref(account)" tabindex="-1">{{ account.name }}</a></strong>
                           @if (account.tradeName) { <span>{{ account.tradeName }}</span> }
                           @if (account.sanctionKey || account.payoutsOnHold) {
                             <app-sanction-badges [sanctionKey]="account.sanctionKey" [endsAtUtc]="account.sanctionEndsAtUtc"

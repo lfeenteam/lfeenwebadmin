@@ -1,4 +1,5 @@
 import { Component, DestroyRef, ElementRef, HostListener, NgZone, OnInit, QueryList, ViewChildren, afterNextRender, computed, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { A11yModule } from '@angular/cdk/a11y';
 import { CommonModule } from '@angular/common';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
@@ -34,6 +35,7 @@ export class CallScriptsComponent implements OnInit {
   private service = inject(CallScriptsService);
   private coreService = inject(CoreService);
   private login = inject(LoginService);
+  private readonly destroyRef = inject(DestroyRef);
 
   readonly canManage = computed(() => this.hasPermission('callscripts.manage'));
   readonly dirSignal = computed(() => this.coreService.getOptionsSignal()().dir);
@@ -340,7 +342,8 @@ export class CallScriptsComponent implements OnInit {
     this.loadError.set(false);
     this.forbidden.set(false);
 
-    this.service.list().subscribe({
+    // Cancelled on leave: a late failure must not toast on the next page (BUG-4036).
+    this.service.list().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: scripts => {
         this.scripts.set(scripts);
         this.loading.set(false);

@@ -64,12 +64,12 @@
             </thead>
             <tbody>
               @for (c of visible; track c.id) {
-                <tr class="is-link" [class.is-quiet]="!lastUsed(c) && c.status === 'Active'" tabindex="0" (click)="open(c)" (keydown.enter)="open(c)">
+                <tr class="is-link" [class.is-quiet]="!lastUsed(c) && c.status === 'Active'" tabindex="0" (click)="open(c, $event)" (auxclick)="open(c, $event)" (keydown.enter)="open(c)">
                   <td>
                     <div class="sl-who">
                       <span class="sl-avatar" [class.is-quiet]="!lastUsed(c)" aria-hidden="true">{{ initial(c) }}</span>
                       <div class="sl-who-text">
-                        <b [attr.title]="c.name || null"><bdi>{{ c.name || '—' }}</bdi></b>
+                        <b [attr.title]="c.name || null"><a class="d3-row-link" [href]="clientHref(c)" tabindex="-1"><bdi>{{ c.name || '—' }}</bdi></a></b>
                         <span class="sl-id">
                           @if (revealedId === c.id) {
                             <!-- Copy failed: the full Client ID, selectable, without opening the row. -->

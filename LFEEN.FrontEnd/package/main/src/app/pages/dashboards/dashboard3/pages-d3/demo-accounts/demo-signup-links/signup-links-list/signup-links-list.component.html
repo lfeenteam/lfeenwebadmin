@@ -336,7 +336,8 @@
     </div>
   }
 
-  @if (!loading && totalCount > 0) {
+  <!-- Not gated on loading (a failed load zeroes totalCount), so the focused page button survives a page change (BUG-4049). -->
+  @if (totalCount > 0) {
     <div class="pagination-wrapper">
       <div class="pagination-meta">
         <span class="pagination-total">{{ count(totalCount) }}</span>
@@ -355,11 +356,12 @@
           <button type="button" class="page-nav-btn" [attr.aria-label]="'common.pagination.previousPage' | translate" [disabled]="page === 1" (click)="changePage(page - 1)">
             <i-tabler [name]="dir === 'rtl' ? 'chevron-right' : 'chevron-left'" class="icon-18"></i-tabler>
           </button>
-          @for (p of visiblePages; track $index) {
+          @for (p of visiblePages; track p === '...' ? 'gap-' + $index : p) {
             @if (p === '...') {
               <span class="page-ellipsis">...</span>
             } @else {
-              <button type="button" class="page-number-btn" [class.active]="page === p" (click)="changePage($any(p))">{{ fmt($any(p)) }}</button>
+              <button type="button" class="page-number-btn" [class.active]="page === p" [attr.aria-current]="page === p ? 'page' : null"
+                      [attr.aria-label]="'common.pagination.page' | translate: { page: fmt($any(p)) }" (click)="changePage($any(p))">{{ fmt($any(p)) }}</button>
             }
           }
           <button type="button" class="page-nav-btn" [attr.aria-label]="'common.pagination.nextPage' | translate" [disabled]="page === totalPages" (click)="changePage(page + 1)">

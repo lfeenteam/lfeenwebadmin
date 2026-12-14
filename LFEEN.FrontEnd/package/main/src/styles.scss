@@ -607,6 +607,58 @@ html[dir="rtl"] .dir-icon {
     display: none !important;
   }
 
+  // BUG-4073: a side drawer that is open (mark its <aside> with .d3-print-drawer) prints
+  // alone, full width, on as many pages as its own content needs. Drawers are rendered
+  // only while open and live inside the page, so: hide every element that is neither the
+  // drawer, nor one of its ancestors, nor inside it; flatten the ancestors to plain blocks.
+  // With no drawer open none of this matches and the page prints as before.
+  body:has(.d3-print-drawer) *:not(.d3-print-drawer):not(:has(.d3-print-drawer)):not(.d3-print-drawer *) {
+    display: none !important;
+  }
+
+  body:has(.d3-print-drawer) :has(.d3-print-drawer) {
+    display: block !important;
+    width: auto !important;
+    max-width: none !important;
+    height: auto !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: visible !important;
+    transform: none !important;
+    animation: none !important;
+  }
+
+  .d3-print-drawer {
+    position: static !important;
+    inset: auto !important;
+    display: block !important;
+    width: 100% !important;
+    max-width: none !important;
+    height: auto !important;
+    max-height: none !important;
+    overflow: visible !important;
+    border: 0 !important;
+    box-shadow: none !important;
+    transform: none !important;
+
+    // Header / scrolling body / footer: no inner scroll, so nothing is cut off.
+    > * {
+      flex: none !important;
+      height: auto !important;
+      max-height: none !important;
+      min-height: 0 !important;
+      overflow: visible !important;
+    }
+
+    // An element caught mid-animation would print half-faded or off its place.
+    &,
+    * {
+      animation: none !important;
+      transition: none !important;
+    }
+  }
+
   // Print backgrounds, badges and status colours as they look on screen.
   * {
     -webkit-print-color-adjust: exact;
@@ -625,4 +677,16 @@ html[dir="rtl"] .dir-icon {
 
 .d3-global-search-backdrop {
   background: rgba(15, 23, 43, 0.45);
+}
+
+// BUG-4026: the real link inside a clickable list row (for "Open in new tab" and middle click).
+// It looks exactly like the text it wraps; the row's own hover/click styles stay in charge.
+a.d3-row-link,
+a.d3-row-link:hover,
+a.d3-row-link:focus,
+a.d3-row-link:visited {
+  color: inherit;
+  font: inherit;
+  text-decoration: none;
+  cursor: inherit;
 }

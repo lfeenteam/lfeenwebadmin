@@ -1,6 +1,7 @@
 import { Component, OnInit, inject, effect, ChangeDetectorRef } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, Router } from '@angular/router';
+import { RowLinkService } from 'src/app/services/row-link.service';
 import { MaterialModule } from 'src/app/material.module';
 import { TablerIconsModule } from 'angular-tabler-icons';
 import { AccountTab, AccountsPageTab } from './components/account-tabs-bar/account-tabs-bar.component';
@@ -55,6 +56,7 @@ export class AccountManagementComponent implements OnInit {
   private profileChangesService = inject(AccountProfileChangesService);
   private route = inject(ActivatedRoute);
   private router = inject(Router);
+  private rowLinks = inject(RowLinkService);
   private login = inject(LoginService);
 
   // The profile-changes tab lives in the URL (?tab=profile-changes) so the review
@@ -277,9 +279,18 @@ export class AccountManagementComponent implements OnInit {
     return this.login.permissions().some(p => p.toLowerCase() === 'wallet.view');
   }
 
+  private reviewTree(account: Account) {
+    return this.router.createUrlTree(accountReviewLink(account, this.router.url));
+  }
+
+  /** The row's real address, for its link (BUG-4026). */
+  reviewHref(account: Account): string {
+    return this.rowLinks.href(this.reviewTree(account));
+  }
+
   goToReview(account: Account, event?: Event): void {
     event?.stopPropagation();
-    this.router.navigate(accountReviewLink(account, this.router.url));
+    this.rowLinks.open(this.reviewTree(account), event);
   }
 
   goToWallet(account: Account, event?: Event): void {

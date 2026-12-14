@@ -219,8 +219,9 @@ export class TeamManagementComponent implements OnInit, OnDestroy {
     });
   }
 
+  // Cancelled on leave: a late failure must not toast on the next page (BUG-4036).
   loadEmployeeFilterOptions(): void {
-    this.departmentService.getAllDepartmentsForDropdown().subscribe({
+    this.departmentService.getAllDepartmentsForDropdown().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: departments => {
         this.filterDepartments = departments;
         this.logsDeptOptions = departments.map(dept => ({
@@ -232,7 +233,7 @@ export class TeamManagementComponent implements OnInit, OnDestroy {
       error: () => this.toastr.error(this.translate.instant('d3.toast.errorOp'))
     });
 
-    this.departmentService.getAllRolesForDropdown().subscribe({
+    this.departmentService.getAllRolesForDropdown().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: roles => {
         this.filterRoles = roles.filter(role => !role.isDeleted);
         this.cdr.markForCheck();
@@ -282,7 +283,8 @@ export class TeamManagementComponent implements OnInit, OnDestroy {
   }
 
   loadDepartmentDetails(id: string): void {
-    this.departmentService.getDepartmentById(id).subscribe({
+    // Cancelled on leave so a late reply can't set the next page's title (BUG-4036).
+    this.departmentService.getDepartmentById(id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (dept) => {
         if (id !== this.departmentId) return;
         this.deptNotFound = false;

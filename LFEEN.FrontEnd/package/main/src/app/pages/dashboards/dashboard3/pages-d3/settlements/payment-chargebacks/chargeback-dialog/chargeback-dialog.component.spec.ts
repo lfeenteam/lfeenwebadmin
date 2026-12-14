@@ -183,6 +183,37 @@ describe('ChargebackDialogComponent focus after a server error (BUG-3640)', () =
     expect(document.activeElement).toBe(document.body);
   });
 
+  describe('Arabic-keyboard amounts (BUG-4032)', () => {
+    const sendWithAmount = async (amount: string) => {
+      await setup();
+      type('#cbd-payment', 'PAY-1');
+      type('#cbd-amount', amount);
+      type('#cbd-ref', 'CB-1');
+      zone.run(() => submitButton().click());
+    };
+
+    const ACCEPTED: [string, number][] = [
+      ['١٥٠٫٥', 150.5], ['١٥٠', 150], ['۱۵۰٫۷۵', 150.75], ['١٥٠.٥', 150.5], ['150,5', 150.5], ['150.5', 150.5], [' ١٠٠ ', 100],
+    ];
+    for (const [typed, sent] of ACCEPTED) {
+      it(`«${typed}» is accepted and sent as ${sent}`, async () => {
+        await sendWithAmount(typed);
+        expect(create).toHaveBeenCalledTimes(1);
+        expect(create.calls.mostRecent().args[0].amount).toBe(sent);
+        expect(q('#cbd-amount-err')).toBeNull();
+      });
+    }
+
+    for (const typed of ['٠', '-١٥٠', '١٥٠٫٥٥٥', '١٥٠٫٥٫٥', 'abc']) {
+      it(`«${typed}» is still refused locally and nothing is sent`, async () => {
+        await sendWithAmount(typed);
+        fixture.detectChanges();
+        expect(create).not.toHaveBeenCalled();
+        expect(q('#cbd-amount-err')).not.toBeNull();
+      });
+    }
+  });
+
   it('a double press still sends one request', async () => {
     await setup();
     type('#cbd-payment', 'PAY-1');

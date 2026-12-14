@@ -104,6 +104,12 @@
       "networkUnstable": "Your internet connection seems unstable. Check it and try again.",
       "tooManyRequests": "Too many requests in a short time. Please wait a moment and try again."
     },
+    "pageLoadFailed": {
+      "title": "Couldn't load this page",
+      "text": "The admin panel may have just been updated, or your connection dropped. Check your connection and try again.",
+      "retry": "Try again",
+      "back": "Back to the previous page"
+    },
     "pagination": {
       "label": "Pagination",
       "page": "Page {{page}}",
@@ -1248,7 +1254,8 @@
         "attachmentsCount": "You can attach at most 5 files.",
         "attachmentsSize": "The files together must not exceed 10 MB.",
         "attachmentType": "File type not allowed. Allowed: PDF, Word, PNG and JPEG images.",
-        "attachmentEmpty": "The file is empty. Choose another file."
+        "attachmentEmpty": "The file is empty. Choose another file.",
+        "attachmentDuplicate": "This file is already added"
       },
       "errors": {
         "DEMO_DISABLED": "Demo accounts are currently not enabled on the platform.",
@@ -1824,7 +1831,7 @@
         "refresh": "Refresh",
         "open": "Open",
         "riyadhNote": "Dates in Riyadh time",
-        "docs": {"complete":"Complete","forced":"Activated despite missing","forcedMissing":"Not accepted: {{docs}}","ready":"Ready for review","rejected":{"one":"1 document rejected","other":"{{count}} documents rejected"},"toUpload":{"one":"1 document to upload","other":"{{count}} documents to upload"}},
+        "docs": {"complete":"Complete","forced":"Activated despite missing documents","forcedMissing":"Not accepted: {{docs}}","ready":"Ready for review","rejected":{"one":"1 document rejected","other":"{{count}} documents rejected"},"toUpload":{"one":"1 document to upload","other":"{{count}} documents to upload"}},
         "total": {
           "zero": "No merchants",
           "one": "1 merchant",
@@ -2129,6 +2136,7 @@
         "clientInvalid": "The system data is not valid (empty name or unknown scope).",
         "domainNotFound": "Domain not found — it may already be approved or removed.",
         "dateInvalid": "The date is not valid.",
+        "dateInvalidDesc": "Choose a day from 1 January 2000 up to today.",
         "moduleOff": "Lfeen Payments is off right now.",
         "forbidden": "You don't have permission for this action.",
         "uncertain": "The connection dropped before the reply arrived, so the action may have gone through. Refresh to check before trying again.",
@@ -6789,6 +6797,7 @@
           "title": "Service Requests",
           "totalLabel": "Total",
           "free": "Free",
+          "proposed": "Proposed",
           "empty": "No service requests"
         },
         "logTab": {
@@ -7970,7 +7979,8 @@
         "uploadFormats": "JPG, PNG, WEBP, PDF — up to 5 files, 10 MB each",
         "typeError": "Unsupported file type (JPG, PNG, WEBP, PDF only)",
         "sizeError": "A file exceeds the maximum size (10 MB)",
-        "countError": "A maximum of 5 attachments is allowed per entry"
+        "countError": "A maximum of 5 attachments is allowed per entry",
+        "duplicateError": "This file is already added"
       },
       "correct": {
         "title": "Correct Entry",
@@ -8949,7 +8959,10 @@
         "code": "code",
         "serviceTotal": "Service total",
         "total": "Total",
-        "usageRate": "Per-operation price"
+        "usageRate": "Per-operation price",
+        "trial": "Free trial",
+        "trialIncluded": "Includes a free trial",
+        "trialHint": "This service was activated on a free trial, so no fee was charged now; fees are charged from the first paid renewal."
       }
     },
     "discountCodes": {

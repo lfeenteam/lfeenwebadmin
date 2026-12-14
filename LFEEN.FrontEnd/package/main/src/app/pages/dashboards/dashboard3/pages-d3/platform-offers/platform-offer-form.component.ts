@@ -47,7 +47,7 @@ import {
   platformOfferBannerRejection,
 } from './interfaces/platform-offer.model';
 import { PlatformOffersService } from './services/platform-offers.service';
-import { appLocale } from 'src/app/utils/locale-format.util';
+import { appLocale, formatAppNumber } from 'src/app/utils/locale-format.util';
 import { PermissionService } from '../../services/permission.service';
 import {
   OFFER_DAYS,
@@ -864,7 +864,7 @@ export class PlatformOfferFormComponent implements OnInit, HasUnsavedChanges {
         return key('maxLength', { max: e['maxlength'].requiredLength });
       if (e['min'])
         return key(e['min'].min > 0 ? 'positive' : 'notNegative');
-      if (e['maxValue']) return key('maxValue', { max: e['maxValue'].max.toLocaleString() });
+      if (e['maxValue']) return key('maxValue', { max: this.formatLimit(e['maxValue'].max) });
       if (e['wholeNumber']) return key('wholeNumber');
       if (e['codePattern']) return key('codePattern');
       if (e['days']) return key('days');
@@ -899,10 +899,15 @@ export class PlatformOfferFormComponent implements OnInit, HasUnsavedChanges {
     if (order?.value !== null && order?.value !== '') {
       if (order?.hasError('min')) return key('positive');
       if (order?.hasError('maxValue'))
-        return key('maxValue', { max: OFFER_LIMITS.orderMax.toLocaleString() });
+        return key('maxValue', { max: this.formatLimit(OFFER_LIMITS.orderMax) });
       if (order?.hasError('wholeNumber')) return key('wholeNumber');
     }
     return key('rowIncomplete');
+  }
+
+  /** A limit in a validation message, in the panel's language (Latin digits) — never the browser's (BUG-4080). */
+  private formatLimit(max: number): string {
+    return formatAppNumber(max, this.dir() === 'rtl' ? 'ar' : 'en');
   }
 
   submitted = false;

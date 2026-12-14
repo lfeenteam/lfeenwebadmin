@@ -25,7 +25,7 @@
       <p class="uc-desc" [title]="unit.description || ''">{{ unit.description || '—' }}</p>
 
       <div class="uc-foot">
-        <button class="uc-view" type="button" (click)="goToReview()">
+        <button class="uc-view" type="button" (click)="goToReview($event)" (auxclick)="goToReview($event)">
           <i-tabler name="eye" class="icon-16"></i-tabler>
           {{ 'd3.allUnits.layout.viewUnit' | translate }}
         </button>
@@ -72,7 +72,7 @@
           [listingName]="unit.title"
           (changed)="onBanChanged()" />
       }
-      <button class="view-btn" type="button" aria-label="View unit" (click)="goToReview()">
+      <button class="view-btn" type="button" aria-label="View unit" (click)="goToReview($event)" (auxclick)="goToReview($event)">
         <i-tabler name="eye"></i-tabler>
       </button>
     </div>

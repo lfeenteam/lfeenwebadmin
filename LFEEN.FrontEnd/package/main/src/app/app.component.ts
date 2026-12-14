@@ -1,6 +1,6 @@
 import { Component, OnInit, computed, effect, inject } from '@angular/core';
 import { DOCUMENT } from '@angular/common';
-import { Router, RouterOutlet } from '@angular/router';
+import { NavigationEnd, Router, RouterOutlet } from '@angular/router';
 import { BidiModule } from '@angular/cdk/bidi';
 import { MatDialog } from '@angular/material/dialog';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -9,6 +9,8 @@ import { TranslateService } from '@ngx-translate/core';
 import { LoginService } from './pages/dashboards/dashboard3/services/login/login.service';
 import { safeReturnUrl } from './guards/return-url.util';
 import { SessionEndReason } from './guards/session-end.util';
+import { ChunkLoadRecoveryService } from './guards/chunk-load-recovery.service';
+import { PageLoadFailedComponent } from './components/page-load-failed/page-load-failed.component';
 
 function langFromUrl(): 'ar' | 'en' | undefined {
   return /^#\/(ar|en)(\/|\?|$)/.exec(window.location.hash)?.[1] as 'ar' | 'en' | undefined;
@@ -16,7 +18,7 @@ function langFromUrl(): 'ar' | 'en' | undefined {
 
 @Component({
     selector: 'app-root',
-    imports: [RouterOutlet, BidiModule],
+    imports: [RouterOutlet, BidiModule, PageLoadFailedComponent],
     templateUrl: './app.component.html'
 })
 export class AppComponent implements OnInit {
@@ -72,6 +74,29 @@ export class AppComponent implements OnInit {
         queryParams: returnUrl ? { returnUrl, reason } : { reason },
       });
     });
+
+    // A page's chunk failed to load (BUG-4035): ChunkLoadRecoveryService reloads to it, and
+    // this shows its "couldn't load" message if it fails again. A page that does load means
+    // chunks load again, so the retry is forgotten.
+    router.events.pipe(takeUntilDestroyed()).subscribe((event) => {
+      if (event instanceof NavigationEnd) {
+        this.hasPage = true;
+        this.chunkRecovery.navigationSucceeded();
+      }
+    });
+  }
+
+  readonly chunkRecovery = inject(ChunkLoadRecoveryService);
+  private readonly router = inject(Router);
+  /** A page is on screen behind the message (false when a direct link failed). */
+  hasPage = false;
+
+  retryPageLoad(): void {
+    this.chunkRecovery.retry();
+  }
+
+  closePageLoadFailed(): void {
+    this.chunkRecovery.dismiss(this.router.url);
   }
 
   ngOnInit() {

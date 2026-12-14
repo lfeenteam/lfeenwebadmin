@@ -7,6 +7,7 @@ import { TablerIconsModule } from 'angular-tabler-icons';
 import { CoreService } from 'src/app/services/core.service';
 import { AdminNotificationsStore } from '../../services/admin-notifications-store.service';
 import { NotificationNavigator } from '../../services/notification-navigator.service';
+import { isNewTabGesture } from 'src/app/services/row-link.service';
 import { AdminNotification, NotificationCategory } from '../../interfaces/admin-notification.model';
 import {
   NOTIFICATION_CATEGORIES,
@@ -79,7 +80,14 @@ export class NotificationsComponent implements OnInit {
     else this.store.loadMoreCategory();
   }
 
-  open(item: AdminNotification): void {
+  open(item: AdminNotification, event?: Event): void {
+    // auxclick also fires for the right button: only the middle one opens a tab.
+    if (event instanceof MouseEvent && event.button > 1) return;
+    // Ctrl/⌘+click or a middle click: open it in a new tab and stay here (BUG-4026).
+    if (isNewTabGesture(event)) {
+      this.navigator.openInNewTab(item);
+      return;
+    }
     // Shared with the header's notifications dropdown (mark read → resolve → navigate).
     this.navigator.open(item);
   }

@@ -109,8 +109,9 @@ export class ChannelIssuesComponent implements OnInit {
         this.totalCount = res.totalCount;
         this.totalPages = Math.max(1, res.totalPages);
         this.loading = false;
+        // Replace, not push: otherwise Back lands on the bad page again and loops (BUG-4048).
         if (!this.items.length && this.page > this.totalPages) {
-          this.updateQuery({ page: this.totalPages > 1 ? this.totalPages : null });
+          this.updateQuery({ page: this.totalPages > 1 ? this.totalPages : null }, true);
         }
       },
       error: err => {
@@ -218,8 +219,8 @@ export class ChannelIssuesComponent implements OnInit {
     return connectDate(v, this.lang);
   }
 
-  private updateQuery(changes: Record<string, string | number | null>): void {
-    this.router.navigate([], { relativeTo: this.route, queryParams: changes, queryParamsHandling: 'merge' });
+  private updateQuery(changes: Record<string, string | number | null>, replaceUrl = false): void {
+    this.router.navigate([], { relativeTo: this.route, queryParams: changes, queryParamsHandling: 'merge', replaceUrl });
   }
 
   private t(key: string): string {

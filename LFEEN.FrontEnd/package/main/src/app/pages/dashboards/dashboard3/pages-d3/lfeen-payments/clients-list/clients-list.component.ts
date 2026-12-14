@@ -2,6 +2,7 @@ import { Component, DestroyRef, ElementRef, HostListener, OnInit, inject } from 
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, Router } from '@angular/router';
+import { RowLinkService } from 'src/app/services/row-link.service';
 import { TablerIconsModule } from 'angular-tabler-icons';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { DashboardEmptyComponent } from 'src/app/components/dashboard3/dashboard-empty/dashboard-empty.component';
@@ -44,6 +45,7 @@ export class LpClientsListComponent implements OnInit {
   private translate = inject(TranslateService);
   private login = inject(LoginService);
   private router = inject(Router);
+  private rowLinks = inject(RowLinkService);
   private route = inject(ActivatedRoute);
   private host = inject<ElementRef<HTMLElement>>(ElementRef);
   private destroyRef = inject(DestroyRef);
@@ -152,8 +154,17 @@ export class LpClientsListComponent implements OnInit {
 
   // ===== Display =====
 
-  open(c: PayClient): void {
-    this.router.navigate([this.lang, 'd3', 'lfeen-payments', 'clients', c.id]);
+  private clientTree(c: PayClient) {
+    return this.router.createUrlTree([this.lang, 'd3', 'lfeen-payments', 'clients', c.id]);
+  }
+
+  /** The row's real address, for its link (BUG-4026). */
+  clientHref(c: PayClient): string {
+    return this.rowLinks.href(this.clientTree(c));
+  }
+
+  open(c: PayClient, event?: Event): void {
+    this.rowLinks.open(this.clientTree(c), event);
   }
 
   initial(c: PayClient): string {

@@ -2,6 +2,7 @@ import { Component, DestroyRef, OnInit, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, Router } from '@angular/router';
+import { RowLinkService } from 'src/app/services/row-link.service';
 import { TablerIconsModule } from 'angular-tabler-icons';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { Subscription } from 'rxjs';
@@ -39,6 +40,7 @@ export class LpPaymentsListComponent implements OnInit {
   private translate = inject(TranslateService);
   private route = inject(ActivatedRoute);
   private router = inject(Router);
+  private rowLinks = inject(RowLinkService);
   private destroyRef = inject(DestroyRef);
 
   readonly statuses = INTENT_STATUSES;
@@ -147,8 +149,17 @@ export class LpPaymentsListComponent implements OnInit {
     this.router.navigate([], { relativeTo: this.route, queryParams: {}, replaceUrl: true });
   }
 
-  open(p: PayIntent): void {
-    this.router.navigate([this.lang, 'd3', 'lfeen-payments', 'payments', p.publicId || p.id]);
+  private paymentTree(p: PayIntent) {
+    return this.router.createUrlTree([this.lang, 'd3', 'lfeen-payments', 'payments', p.publicId || p.id]);
+  }
+
+  /** The row's real address, for its link (BUG-4026). */
+  paymentHref(p: PayIntent): string {
+    return this.rowLinks.href(this.paymentTree(p));
+  }
+
+  open(p: PayIntent, event?: Event): void {
+    this.rowLinks.open(this.paymentTree(p), event);
   }
 
   openMerchant(p: PayIntent, e: Event): void {

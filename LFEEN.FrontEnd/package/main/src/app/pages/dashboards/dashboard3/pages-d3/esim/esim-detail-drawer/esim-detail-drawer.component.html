@@ -1,6 +1,6 @@
 @if (sim) {
   <div class="drawer-backdrop" (click)="close()"></div>
-  <aside class="esim-drawer ezd" [dir]="currentDir" role="dialog" aria-modal="true" aria-labelledby="esim-detail-title"
+  <aside class="esim-drawer ezd d3-print-drawer"[dir]="currentDir" role="dialog" aria-modal="true" aria-labelledby="esim-detail-title"
     cdkTrapFocus [cdkTrapFocusAutoCapture]="true">
 
     <header class="ezd-head">
@@ -12,7 +12,7 @@
           <span class="ezd-pill" [class]="'ezd-pill is-' + statusKey">{{ 'd3.esim.status.' + statusKey | translate }}</span>
         </h2>
       </div>
-      <button type="button" class="ezd-ico" cdkFocusInitial (click)="close()" [attr.aria-label]="'d3.esim.detail.close' | translate">
+      <button type="button" class="ezd-ico d3-no-print" cdkFocusInitial (click)="close()" [attr.aria-label]="'d3.esim.detail.close' | translate">
         <i-tabler name="x" class="icon-16"></i-tabler>
       </button>
     </header>
@@ -168,7 +168,7 @@
     </div>
 
     @if (canRefund) {
-      <footer class="ezd-foot">
+      <footer class="ezd-foot d3-no-print">
         @if (sim.isRefundable) {
           <button type="button" class="ezd-btn is-ink is-grow" [disabled]="busy" (click)="refund.emit()">
             <i-tabler name="receipt-refund" class="icon-16"></i-tabler>{{ 'd3.esim.refund.action' | translate }}

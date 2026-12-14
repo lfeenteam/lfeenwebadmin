@@ -200,6 +200,11 @@
 
 .ad-empty { margin: 0; font-size: 12px; color: var(--d3-ink-500); }
 
+// BUG-4073: print the whole payload, not just the 50vh window.
+@media print {
+  .ad-json { max-height: none; overflow: visible; }
+}
+
 @media (max-width: 599px) {
   .ad-drawer { width: 100vw; }
   .ad-fields { grid-template-columns: 1fr; }

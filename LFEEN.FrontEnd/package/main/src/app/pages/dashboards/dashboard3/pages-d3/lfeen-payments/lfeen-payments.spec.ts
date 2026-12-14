@@ -11,7 +11,7 @@ import {
   unwrapPage,
 } from './lfeen-payments.model';
 import {
-  PayMerchant, docTileHintKey, isIsoDate, isModuleOff, lfeenAbilities, looksLikeMerchant, lpErrorKey, merchantDocTiles, merchantDocsSummary,
+  PayMerchant, docTileHintKey, isIsoDate, isReconDay, isModuleOff, lfeenAbilities, looksLikeMerchant, lpErrorKey, merchantDocTiles, merchantDocsSummary,
   merchantJourney, merchantMatches, merchantName, requiredDocTypes,
   requirementDocType, riyadhToday, riyalsToHalalas, halalasToRiyals, secretState, shiftIsoDate, textMatches, unwrapData, unwrapList,
 } from './lfeen-payments.model';
@@ -123,6 +123,20 @@ describe('Lfeen Payments model (TAS-3055)', () => {
     expect(isIsoDate('2026-12-03')).toBeTrue();
     expect(isIsoDate('2026-02-30')).toBeFalse();
     expect(isIsoDate('03/12/2026')).toBeFalse();
+  });
+
+  it('keeps the reconciliation day inside what the API accepts (BUG-4030)', () => {
+    const today = '2026-12-14';
+    expect(isReconDay('2000-01-01', today)).toBeTrue();
+    expect(isReconDay('2026-12-13', today)).toBeTrue();
+    expect(isReconDay(today, today)).toBeTrue();
+    expect(isReconDay('1999-12-31', today)).toBeFalse();
+    expect(isReconDay('1900-01-01', today)).toBeFalse();
+    expect(isReconDay('0001-01-01', today)).toBeFalse();
+    expect(isReconDay('2026-12-15', today)).toBeFalse();
+    expect(isReconDay('2026-02-30', today)).toBeFalse();
+    expect(isReconDay(null, today)).toBeFalse();
+    expect(isReconDay('2101-01-01', '2101-06-01')).toBeFalse(); // never past the API's last day
   });
 
   it('sums up documents for the list the way the real test merchants read', () => {

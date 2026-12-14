@@ -21,6 +21,7 @@ import { serviceVisual } from '../interfaces/service-visual.util';
 import { appLocale } from 'src/app/utils/locale-format.util';
 import { AppPluralPipe } from 'src/app/pipes/app-plural.pipe';
 import { nameInitials } from 'src/app/pages/dashboards/dashboard3/utils/user-initials.util';
+import { ShellScrollRestorationService } from 'src/app/pages/dashboards/dashboard3/services/shell-scroll-restoration.service';
 
 type RequestTab = 'all' | 'pending' | 'succeeded' | 'cancelled' | 'failed';
 
@@ -71,6 +72,8 @@ export class SubscriptionRequestsComponent implements OnInit {
   private breakpoints = inject(BreakpointObserver);
   private route = inject(ActivatedRoute);
   private router = inject(Router);
+  /** The d3 shell's scroller; optional so the page still works (and tests) outside the shell. */
+  private readonly shellScroll = inject(ShellScrollRestorationService, { optional: true });
 
   /** Phone width (same 576px breakpoint as the card layout): the pager shows fewer numbers. */
   private compactPager = false;
@@ -200,9 +203,9 @@ export class SubscriptionRequestsComponent implements OnInit {
       : this.translate.instant(`d3.subscriptionRequests.tabs.${row.kind}`);
   }
 
-  /** Names of the services hidden behind "+N". */
+  /** Names of the services counted by "+N": every service after the first, whose name is shown (BUG-4058). */
   moreServicesTooltip(row: RequestRow): string {
-    return row.services.slice(MAX_SERVICE_ICONS).map(s => s.name).join('\n');
+    return row.services.slice(1).map(s => s.name).join('\n');
   }
 
   fmtAmount(value: number): string {
@@ -312,6 +315,11 @@ export class SubscriptionRequestsComponent implements OnInit {
     return row.order.totalAmount === 0 && !!row.order.items.length && row.order.items[0].billingModel === 'Free';
   }
 
+  /** BUG-3923: the order has at least one free-trial line (a Paid service at 0 for now). */
+  hasTrial(row: RequestRow): boolean {
+    return row.order.items.some(i => i.isTrial === true);
+  }
+
   // Sliding tab thumb (same pattern as the other redesigned pages)
   private readonly zone = inject(NgZone);
   @ViewChildren('tabBtn') private tabBtns?: QueryList<ElementRef<HTMLButtonElement>>;
@@ -353,6 +361,7 @@ export class SubscriptionRequestsComponent implements OnInit {
   changePage(page: number): void {
     if (page < 1 || page > this.totalPages || page === this.currentPage) return;
     this.currentPage = page;
+    this.shellScroll?.scrollToTop();
     this.load();
   }
 

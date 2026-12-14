@@ -17,7 +17,7 @@ import { LpRiyalComponent } from '../lp-riyal/lp-riyal.component';
 import { MatMenuModule } from '@angular/material/menu';
 import { SingleDateCalendarComponent } from '../../all-bookings/components/single-date-calendar/single-date-calendar.component';
 import {
-  LFEEN_PAY_ERRORS, RECON_PENDING_KEYS, Reconciliation, SWEEP_KEYS, SweepResult, isIsoDate, isModuleOff, isUncertainWrite,
+  LFEEN_PAY_ERRORS, LP_MIN_DAY, RECON_PENDING_KEYS, Reconciliation, SWEEP_KEYS, SweepResult, isModuleOff, isReconDay, isUncertainWrite,
   lfeenAbilities, lpDate, lpErrorCode, lpErrorKey, lpRiyals, riyadhToday, shiftIsoDate,
 } from '../lfeen-payments.model';
 
@@ -47,6 +47,8 @@ export class LpReconciliationComponent implements OnInit {
 
   readonly pendingKeys = RECON_PENDING_KEYS;
   readonly sweepKeys = SWEEP_KEYS;
+  /** BUG-4030: the earliest day the API accepts — the calendar and «previous day» stop here. */
+  readonly minDay = LP_MIN_DAY;
 
   /** Read on every use (BUG-3957): a page left open past midnight in Riyadh must reach the new day. */
   get today(): string {
@@ -66,7 +68,12 @@ export class LpReconciliationComponent implements OnInit {
   ngOnInit(): void {
     this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(q => {
       const d = q.get('date');
-      const next = isIsoDate(d) && d <= this.today ? d : this.today;
+      // BUG-4030: a day outside what the API accepts (future, or before 2000) falls back to today, like a bad format.
+      const next = isReconDay(d, this.today) ? d : this.today;
+      // …and the bad value leaves the link, so a refresh or a shared link doesn't carry it.
+      if (d != null && next !== d) {
+        this.router.navigate([], { relativeTo: this.route, queryParams: { date: null }, queryParamsHandling: 'merge', replaceUrl: true });
+      }
       if (next === this.date && (this.data || this.loading)) return;
       this.date = next;
       this.load();
@@ -89,12 +96,25 @@ export class LpReconciliationComponent implements OnInit {
     return this.date === this.today;
   }
 
+  get isMinDay(): boolean {
+    return this.date <= LP_MIN_DAY;
+  }
+
+  /** BUG-4030: the «date not valid» state's way out — back to today (a retry would send the same day again). */
+  goToday(): void {
+    if (this.date === this.today) {
+      this.load();
+      return;
+    }
+    this.setDate(this.today);
+  }
+
   get dayLabel(): string {
     return formatAppDate(`${this.date}T12:00:00Z`, this.lang, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
   }
 
   setDate(value: string): void {
-    if (!isIsoDate(value) || value > this.today || value === this.date) return;
+    if (!isReconDay(value, this.today) || value === this.date) return;
     this.date = value;
     this.router.navigate([], { relativeTo: this.route, queryParams: { date: value === this.today ? null : value }, replaceUrl: true });
     this.load();

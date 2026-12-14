@@ -206,6 +206,11 @@ export interface BookingServiceRequestApiItem {
   ratedAtUtc: string | null;
   overallRating: number | null;
   overallRatingLabel: string | null;
+  /**
+   * True only for requests whose price the guest has agreed to (PriceApproved and later).
+   * Optional: older API builds don't send it, the services tab then falls back to the status.
+   */
+  countsTowardTotal?: boolean | null;
 }
 
 export interface BookingServiceRequestListResponse {

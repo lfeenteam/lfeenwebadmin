@@ -64,9 +64,9 @@
             </thead>
             <tbody>
               @for (p of rows; track p.id) {
-                <tr class="is-link" tabindex="0" (click)="open(p)" (keydown.enter)="open(p)">
+                <tr class="is-link" tabindex="0" (click)="open(p, $event)" (auxclick)="open(p, $event)" (keydown.enter)="open(p)">
                   <td>
-                    <bdi class="lp-mono pl-id" dir="ltr">{{ p.publicId }}</bdi>
+                    <bdi class="lp-mono pl-id" dir="ltr"><a class="d3-row-link" [href]="paymentHref(p)" tabindex="-1">{{ p.publicId }}</a></bdi>
                     @if (p.merchantReference) { <span class="pl-sub"><bdi dir="ltr">{{ p.merchantReference }}</bdi></span> }
                   </td>
                   <td>

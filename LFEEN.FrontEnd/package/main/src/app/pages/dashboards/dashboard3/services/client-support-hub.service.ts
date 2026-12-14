@@ -85,6 +85,13 @@ export interface TypingIndicatorEvent {
   isTyping: boolean;
 }
 
+/** BUG-4028: someone joined (ParticipantOnline) or left (ParticipantOffline) the chat room
+ * this connection is in. Like TypingIndicator it carries no chat id. */
+export interface ParticipantPresenceEvent {
+  userId: string;
+  isAgent: boolean;
+}
+
 // Single shared SignalR connection for the Client Support Hub. Connect once when
 // entering the d3 section (AppDashboard3Component) and keep it alive across
 // navigation — do not reconnect per ticket/component per the API's integration guide.
@@ -104,6 +111,8 @@ export class ClientSupportHubService {
   private readonly _sessionResolved = new Subject<SessionResolvedEvent>();
   private readonly _messagesSeen = new Subject<MessagesSeenEvent>();
   private readonly _typingIndicator = new Subject<TypingIndicatorEvent>();
+  private readonly _participantOnline = new Subject<ParticipantPresenceEvent>();
+  private readonly _participantOffline = new Subject<ParticipantPresenceEvent>();
 
   readonly newClientTicket$ = this._newClientTicket.asObservable();
   readonly sessionEscalated$ = this._sessionEscalated.asObservable();
@@ -115,6 +124,8 @@ export class ClientSupportHubService {
   readonly sessionResolved$ = this._sessionResolved.asObservable();
   readonly messagesSeen$ = this._messagesSeen.asObservable();
   readonly typingIndicator$ = this._typingIndicator.asObservable();
+  readonly participantOnline$ = this._participantOnline.asObservable();
+  readonly participantOffline$ = this._participantOffline.asObservable();
 
   /** Fires after the connection comes back (automatic reconnect or a fresh start) — the hub
    * never replays what was sent while it was down, so screens re-read their data from REST. */
@@ -289,6 +300,8 @@ export class ClientSupportHubService {
     connection.on('SessionResolved', (payload: SessionResolvedEvent) => this._sessionResolved.next(payload));
     connection.on('MessagesSeen', (payload: MessagesSeenEvent) => this._messagesSeen.next(payload));
     connection.on('TypingIndicator', (payload: TypingIndicatorEvent) => this._typingIndicator.next(payload));
+    connection.on('ParticipantOnline', (payload: ParticipantPresenceEvent) => this._participantOnline.next(payload));
+    connection.on('ParticipantOffline', (payload: ParticipantPresenceEvent) => this._participantOffline.next(payload));
   }
 
   private invoke(method: string, ...args: unknown[]): Promise<void> {

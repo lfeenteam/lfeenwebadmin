@@ -19,8 +19,8 @@
 <ng-template #accountLine let-building>
   @if (building.accountStatus) {
     <div class="building-account">
-      @if (building.accountLogoUrl) {
-        <img class="account-logo" [src]="building.accountLogoUrl" [alt]="building.accountName">
+      @if (canShowImage(building.accountLogoUrl)) {
+        <img class="account-logo" [src]="building.accountLogoUrl" [alt]="building.accountName" (error)="onImageError(building.accountLogoUrl)">
       } @else {
         <i-tabler name="building-store" class="account-icon"></i-tabler>
       }
@@ -46,8 +46,8 @@
       <div class="property-review-banner">
         <div class="banner-right">
           <div class="building-image">
-            @if (building.image) {
-              <img [src]="building.image" [alt]="building.name">
+            @if (canShowImage(building.image)) {
+              <img [src]="building.image" [alt]="building.name" (error)="onImageError(building.image)">
             } @else {
               <span class="building-initials">{{ building.name | slice:0:2 }}</span>
             }
@@ -80,8 +80,8 @@
       <header class="building-header">
         <div class="building-header__right">
           <div class="building-image">
-            @if (building.image) {
-              <img [src]="building.image" [alt]="building.name">
+            @if (canShowImage(building.image)) {
+              <img [src]="building.image" [alt]="building.name" (error)="onImageError(building.image)">
             } @else {
               <span class="building-initials">{{ building.name | slice:0:2 }}</span>
             }

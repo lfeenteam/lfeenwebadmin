@@ -83,14 +83,14 @@
           </thead>
           <tbody>
             @for (item of items; track item.id) {
-              <tr class="da-row" tabindex="0" (click)="open(item)" (keydown.enter)="open(item)">
+              <tr class="da-row" tabindex="0" (click)="open(item, $event)" (auxclick)="open(item, $event)" (keydown.enter)="open(item)">
                 <td class="da-name-cell">
                   @let k = kindOf(item);
                   <div class="dl-who">
                     <span class="dl-av" [class.is-host]="k === 'Merchant'" aria-hidden="true">{{ initials(item.fullName) }}</span>
                     <span class="dl-who__text">
                       <span class="dl-who__line">
-                        <span class="da-name" [title]="item.fullName">{{ item.fullName }}</span>
+                        <span class="da-name" [title]="item.fullName"><a class="d3-row-link" [href]="accountHref(item)" tabindex="-1">{{ item.fullName }}</a></span>
                         <!-- Latest activation request, coloured by its status -->
                         @if (item.activationRequestStatus; as rs) {
                           <span class="ar-status da-req-badge" [ngClass]="'ar-' + rs.toLowerCase()"
@@ -224,8 +224,9 @@
     </div>
   }
 
-  <!-- Same pager as the buildings page: total always, page size 20/50/100, pages when more than one -->
-  @if (!loading && totalCount > 0) {
+  <!-- Same pager as the buildings page: total always, page size 20/50/100, pages when more than one.
+       Not gated on loading (a failed load zeroes totalCount), so the focused page button survives a page change (BUG-4049). -->
+  @if (totalCount > 0) {
     <div class="pagination-wrapper">
       <div class="pagination-meta">
         <span class="pagination-total">
@@ -246,11 +247,12 @@
         <button type="button" class="page-nav-btn" [attr.aria-label]="'common.pagination.previousPage' | translate" [disabled]="page === 1" (click)="changePage(page - 1)">
           <i-tabler [name]="dir === 'rtl' ? 'chevron-right' : 'chevron-left'" class="icon-18"></i-tabler>
         </button>
-        @for (p of visiblePages; track $index) {
+        @for (p of visiblePages; track p === '...' ? 'gap-' + $index : p) {
           @if (p === '...') {
             <span class="page-ellipsis">...</span>
           } @else {
-            <button type="button" class="page-number-btn" [class.active]="page === p" (click)="changePage($any(p))">
+            <button type="button" class="page-number-btn" [class.active]="page === p" [attr.aria-current]="page === p ? 'page' : null"
+                    [attr.aria-label]="'common.pagination.page' | translate: { page: fmt($any(p)) }" (click)="changePage($any(p))">
               {{ fmt($any(p)) }}
             </button>
           }

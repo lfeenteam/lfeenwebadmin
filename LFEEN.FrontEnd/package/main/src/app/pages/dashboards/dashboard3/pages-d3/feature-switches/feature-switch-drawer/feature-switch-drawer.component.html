@@ -1,5 +1,5 @@
 <div class="fd-backdrop" (click)="close()"></div>
-<aside class="fd" [dir]="dir" role="dialog" aria-modal="true" aria-labelledby="fsd-title"
+<aside class="fd d3-print-drawer"[dir]="dir" role="dialog" aria-modal="true" aria-labelledby="fsd-title"
   cdkTrapFocus [cdkTrapFocusAutoCapture]="true">
 
   <header class="fd-head">
@@ -16,7 +16,7 @@
           <code class="fd-key">{{ feature.key }}</code>
         </div>
       </div>
-      <div class="fd-head__ctrl">
+      <div class="fd-head__ctrl d3-no-print">
         @if (canManage) {
           <span class="fs-sw-wrap" [matTooltip]="blocked ? ('d3.featureSwitches.unlockNotReady' | translate) : ''">
             <button type="button" class="fs-sw" role="switch" [attr.aria-checked]="feature.isEnabled" [attr.data-status]="status"
@@ -31,7 +31,7 @@
       </div>
     </div>
 
-    <div class="fd-tabs" role="tablist" [attr.aria-label]="'d3.featureSwitches.drawer.tabsAria' | translate" (keydown)="onTabKey($event)">
+    <div class="fd-tabs d3-no-print" role="tablist" [attr.aria-label]="'d3.featureSwitches.drawer.tabsAria' | translate" (keydown)="onTabKey($event)">
       <button type="button" role="tab" id="fsd-tab-overview" [attr.aria-selected]="tab === 'overview'" aria-controls="fsd-panel"
         [attr.tabindex]="tab === 'overview' ? 0 : -1" (click)="setTab('overview')">
         {{ 'd3.featureSwitches.drawer.overview' | translate }}
@@ -127,7 +127,7 @@
     }
   </div>
 
-  <footer class="fd-foot">
+  <footer class="fd-foot d3-no-print">
     @if (!canManage) {
       <p class="fd-lock"><i-tabler name="lock" class="icon-18"></i-tabler>{{ 'd3.featureSwitches.drawer.viewOnly' | translate }}</p>
     } @else if (feature.isEnabled) {

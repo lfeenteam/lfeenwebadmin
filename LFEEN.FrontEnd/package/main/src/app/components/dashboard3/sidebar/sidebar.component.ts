@@ -11,6 +11,7 @@ import { LoginService } from '../../../pages/dashboards/dashboard3/services/logi
 import { SidebarCountsService } from '../../../pages/dashboards/dashboard3/services/sidebar-counts.service';
 import { CoreService } from 'src/app/services/core.service';
 import { filter } from 'rxjs/operators';
+import { isNewTabGesture, RowLinkService } from 'src/app/services/row-link.service';
 import { PAGE_FLAGS } from 'src/app/config/page-flags';
 import {
   SETTINGS_PERMISSIONS, hasSettingsPermission,
@@ -54,6 +55,8 @@ export class SidebarComponent {
   closeMobile(): void {
     this.mobileClose.emit();
   }
+
+  private rowLinks = inject(RowLinkService);
 
   expandedItems: { [key: string]: boolean } = {};
   /** Tracks router.url so the active-link lookup is computed once per navigation. */
@@ -200,7 +203,33 @@ export class SidebarComponent {
     return this.getLangPrefix() + normalized;
   }
 
+  /**
+   * The link's real address (e.g. "#/ar/d3/bookings"), so a middle click, Ctrl/⌘+click and
+   * "Open link in new tab" open that page in the same language (BUG-4026). Recomputed per
+   * navigation, since the language prefix comes from the URL.
+   */
+  private hrefs = computed(() => {
+    this.currentUrl();
+    const map = new Map<string, string>();
+    const walk = (items: NavItem[]) => {
+      for (const item of items) {
+        if (item.link) map.set(item.link, this.rowLinks.href(this.buildLink(item.link)));
+        if (item.children?.length) walk(item.children);
+      }
+    };
+    walk(this.filteredNavItems());
+    return map;
+  });
+
+  hrefFor(item: NavItem): string {
+    return (item.link && this.hrefs().get(item.link)) || '#';
+  }
+
   navigateTo(item: NavItem, event: Event): void {
+    // A new-tab gesture on a real link is left to the browser, which opens its href.
+    // The rail's flyout menu items are buttons, so they keep navigating in place.
+    const onLink = (event.currentTarget as Element | null)?.tagName === 'A';
+    if (item.link && onLink && isNewTabGesture(event)) return;
     event.preventDefault();
     if (!item.link) return;
     this.router.navigateByUrl(this.buildLink(item.link));
