@@ -218,7 +218,11 @@ export class ComplaintService {
       .set('pageSize', (params.pageSize ?? 20).toString());
 
     if (params.status !== undefined && params.status !== null) {
-      httpParams = httpParams.set('status', params.status.toString());
+      // BUG-3917: one ?status= per value (repeated), never a comma-joined single value.
+      const statuses = Array.isArray(params.status) ? params.status : [params.status];
+      for (const s of new Set(statuses.map(v => String(v).trim()).filter(Boolean))) {
+        httpParams = httpParams.append('status', s);
+      }
     }
     if (params.department !== undefined && params.department !== null) {
       httpParams = httpParams.set('department', params.department.toString());

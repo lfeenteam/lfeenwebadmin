@@ -42,6 +42,14 @@
     }
   </div>
 
+  <!-- BUG-4027: live connection down — new client messages won't show until it's back -->
+  @if (hubReconnecting()) {
+    <div class="hub-status-bar" role="status" aria-live="polite">
+      <span class="reply-spinner"></span>
+      <span>{{ 'd3.complaints.chat.reconnecting' | translate }}</span>
+    </div>
+  }
+
   <!-- Messages -->
   <div class="chat-messages" #messagesContainer (scroll)="onMessagesScroll()">
     @if (loadingOlderMessages()) {

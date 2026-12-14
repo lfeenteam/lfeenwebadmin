@@ -21,7 +21,8 @@ import { TranslateModule } from '@ngx-translate/core';
 import { TablerIconsModule } from 'angular-tabler-icons';
 import { PAGE_FLAGS } from 'src/app/config/page-flags';
 
-export type AccountTab = 'all' | 'active' | 'rejected' | 'under_review';
+// 'disabled' = approved accounts the admins disabled (BUG-3920); 'active' excludes them.
+export type AccountTab = 'all' | 'active' | 'rejected' | 'under_review' | 'disabled';
 // profile_changes isn't an account status: it lists settings change requests from
 // their own endpoint, so it stays out of AccountTab (AccountService's filter).
 export type AccountsPageTab = AccountTab | 'profile_changes';

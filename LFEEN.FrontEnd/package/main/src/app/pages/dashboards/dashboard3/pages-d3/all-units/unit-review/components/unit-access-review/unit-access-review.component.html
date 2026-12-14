@@ -63,7 +63,7 @@
       } @else {
         <div class="sx-route">
           @for (photo of accessPhotos; track photo.titleKey; let i = $index) {
-            <article class="sx-stop" [style.--d]="i"
+            <article class="sx-stop" [style.--d]="i" [id]="photoCardId(photo)"
               [class.is-ok]="photo.decision === 'approved'"
               [class.is-no]="photo.decision === 'rejected'">
               <div class="sx-stop__photo">
@@ -92,7 +92,8 @@
                   {{ 'd3.unitReview.accessView.photoNote' | translate }}: {{ photo.note || ('d3.unitReview.accessView.noPhotoNote' | translate) }}
                 </small>
                 @if (photo.decision === 'rejected') {
-                  <input type="text" class="sx-stop__reason" [(ngModel)]="photo.rejectionReason" [readonly]="isReadOnly || !photo.canReview" [placeholder]="'d3.unitReview.imagesView.rejectionReasonPlaceholder' | translate">
+                  <input type="text" class="sx-stop__reason" [(ngModel)]="photo.rejectionReason"
+                    [class.is-invalid]="!isReadOnly && !photo.rejectionReason.trim()" [attr.aria-invalid]="!isReadOnly && !photo.rejectionReason.trim()" [readonly]="isReadOnly || !photo.canReview" [placeholder]="'d3.unitReview.imagesView.rejectionReasonPlaceholder' | translate">
                 }
                 <div class="sx-seg">
                   <button type="button" class="is-ok" [attr.aria-pressed]="photo.decision === 'approved'" [disabled]="isReadOnly || !photo.canReview" (click)="setPhotoDecision(photo, 'approved')">
@@ -156,19 +157,38 @@
           <span class="notes-title">{{ 'd3.unitReview.accessView.notesTitle' | translate }}</span>
           <small class="notes-hint">{{ 'd3.unitReview.accessView.notesRequiredHint' | translate }}</small>
         </div>
-        <div class="notes-input-wrap">
+        <div class="notes-input-wrap" [class.is-invalid]="hasRejectedPhoto && sectionReasonMissing">
           <i-tabler name="message-2"></i-tabler>
           <textarea
             [(ngModel)]="rejectionNote"
+            [attr.aria-invalid]="hasRejectedPhoto && sectionReasonMissing"
             [attr.maxlength]="reasonMax"
             [placeholder]="'d3.unitReview.accessView.notesPlaceholder' | translate"
             rows="3">
           </textarea>
         </div>
         <div class="tw-mt-1 tw-text-end tw-text-[11px] tw-tabular-nums tw-text-site-faint"><span dir="ltr">{{ (rejectionNote || '').length }} / {{ reasonMax }}</span></div>
+        @if (hasRejectedPhoto && sectionReasonMissing) {
+          <p class="notes-error" role="alert">{{ 'd3.unitReview.accessView.sectionReasonRequired' | translate }}</p>
+        }
+        @if (rejectedPhotosWithoutReason.length) {
+          <ul class="missing-reasons">
+            @for (photo of rejectedPhotosWithoutReason; track photo.category) {
+              <li>
+                <button type="button" class="missing-reasons__item" (click)="scrollToPhoto(photo)">
+                  <i-tabler name="circle-x" class="icon-14"></i-tabler>
+                  <span>
+                    <b>{{ 'd3.unitReview.imagesView.photoLabel' | translate : { index: photoIndex(photo), group: (photo.titleKey | translate) } }}</b>
+                    <small>{{ 'd3.unitReview.imagesView.rejectionReasonMissing' | translate }}</small>
+                  </span>
+                </button>
+              </li>
+            }
+          </ul>
+        }
       </section>
       <footer class="action-buttons">
-        <button class="btn btn-reject" type="button" [disabled]="!allReviewed || (!hasRejectedPhoto && !rejectionNote.trim())" (click)="submitDecision('rejected')">
+        <button class="btn btn-reject" type="button" [disabled]="!canReject" (click)="submitDecision('rejected')">
           <span>{{ 'd3.unitReview.actions.reject' | translate }}</span>
           <i-tabler name="circle-x"></i-tabler>
         </button>
@@ -180,6 +200,10 @@
       <p class="sx-hint">
         @if (!allReviewed) {
           {{ 'd3.unitReview.sectionsLayout.reviewFirst' | translate }}
+        } @else if (rejectedPhotosWithoutReason.length) {
+          {{ 'd3.unitReview.imagesView.rejectionReasonRequired' | translate }}
+        } @else if (hasRejectedPhoto && sectionReasonMissing) {
+          {{ 'd3.unitReview.accessView.sectionReasonRequired' | translate }}
         } @else if (hasRejectedPhoto) {
           {{ 'd3.unitReview.sectionsLayout.willReject' | translate }}
         } @else {

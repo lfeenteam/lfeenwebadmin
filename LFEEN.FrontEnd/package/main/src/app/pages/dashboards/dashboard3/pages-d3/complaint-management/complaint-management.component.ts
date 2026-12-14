@@ -14,7 +14,7 @@ import { EmployeeComplaintsComponent } from './components/employee-complaints/em
 import { TabsFilterComponent, BuildFilterOption } from '../all-builds/tabs-filter/tabs-filter.component';
 import { ComplaintService } from './services/complaint.service';
 import { PermissionService } from '../../services/permission.service';
-import { AssignableEmployee, COMPLAINT_PERMISSION_PREFIXES, CLIENT_TICKETS_PAGE_SIZE, CLIENT_TICKET_DEPARTMENT_OPTIONS, CLIENT_TICKET_PRIORITY_OPTIONS, CLIENT_TICKET_STATUS_OPTIONS, Complaint, ComplaintTab, HOST_TICKETS_PAGE_SIZE, HOST_TICKET_DEPARTMENT_OPTIONS, HOST_TICKET_PRIORITY_OPTIONS, HOST_TICKET_SOURCE_OPTIONS, HOST_TICKET_STATUS_OPTIONS, RESOLVED_TICKETS_PAGE_SIZE, RESOLVED_TYPE_OPTIONS, TicketPropertyFilterItem, TicketSource } from './interfaces/complaint.model';
+import { AssignableEmployee, COMPLAINT_PERMISSION_PREFIXES, CLIENT_TICKETS_PAGE_SIZE, CLIENT_TICKET_DEPARTMENT_OPTIONS, CLIENT_TICKET_PRIORITY_OPTIONS, CLIENT_TICKET_STATUS_OPTIONS, Complaint, ComplaintTab, HOST_TICKETS_PAGE_SIZE, HOST_TICKET_DEPARTMENT_OPTIONS, HOST_TICKET_PRIORITY_OPTIONS, HOST_TICKET_SOURCE_OPTIONS, HOST_TICKET_STATUS_OPTIONS, RESOLVED_TICKETS_PAGE_SIZE, RESOLVED_TYPE_OPTIONS, TicketPropertyFilterItem, TicketSource, clientTicketStatusesFor } from './interfaces/complaint.model';
 import { ClientSupportHubService } from '../../services/client-support-hub.service';
 import { DashboardEmptyComponent } from 'src/app/components/dashboard3/dashboard-empty/dashboard-empty.component';
 
@@ -416,6 +416,11 @@ export class ComplaintManagementComponent implements OnDestroy {
       this.hub.sessionResolved$.subscribe(() => this.refreshClientTicketsSilently())
     );
 
+    // BUG-4027: events sent while the hub was down are lost — resync the list once it's back.
+    this.hubSubs.add(
+      this.hub.resynced$.subscribe(() => this.refreshClientTicketsSilently())
+    );
+
     this.hubSubs.add(
       this.hub.newClientMessage$.subscribe(event => {
         // This is a personal notification for tickets NOT currently open — if it's the
@@ -490,7 +495,7 @@ export class ComplaintManagementComponent implements OnDestroy {
           // Work queue: open tickets only, filtered by the server so every page is full
           // and totalCount/totalPages count exactly what this tab can show.
           isOpen: true,
-          status: this.customerStatus() ?? undefined,
+          status: clientTicketStatusesFor(this.customerStatus()),
           department: this.customerDepartment() ?? undefined,
           priority: this.customerPriority() ?? undefined,
           assignedAgentUserId: this.customerAssignedAgentUserId() ?? undefined,

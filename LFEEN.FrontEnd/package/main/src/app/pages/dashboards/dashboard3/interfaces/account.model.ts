@@ -32,6 +32,8 @@ export interface AccountItem {
   sanctionEndsAtUtc?: string | null;
   /** Can stay true after the lift, until an admin releases the payouts. */
   payoutsOnHold?: boolean;
+  /** BUG-3920: disabled by the admins (e.g. an expired demo). Separate from onboardingStatus. */
+  isDisabled?: boolean;
 }
 
 /** `sanction=` filter of GET /api/accounts (TAS-2552); '' = all. */
@@ -160,4 +162,6 @@ export interface Account {
   sanctionKey?: SanctionKey;
   sanctionEndsAtUtc?: string | null;
   payoutsOnHold?: boolean;
+  /** BUG-3920: an approved account the admins disabled; shown as "Disabled", not "Active". */
+  isDisabled?: boolean;
 }

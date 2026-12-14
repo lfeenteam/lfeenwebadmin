@@ -1717,6 +1717,10 @@
         "rejected": {
           "title": "لا توجد حسابات مرفوضة",
           "desc": "لم يتم رفض أي حساب حتى الآن."
+        },
+        "disabled": {
+          "title": "لا توجد حسابات معطّلة",
+          "desc": "لا يوجد أي حساب معتمد معطّل من الإدارة حاليًا."
         }
       }
     },
@@ -4470,7 +4474,35 @@
             "DemoAccount": "حساب تجريبي",
             "LfeenPaymentMerchant": "تاجر بوابة الدفع",
             "AppReleaseConfig": "إعدادات إصدار التطبيق",
-            "AdminUser": "مستخدم إداري"
+            "AdminUser": "مستخدم إداري",
+            "Agreement": "اتفاقية",
+            "Account": "حساب تاجر",
+            "DiscountCode": "كود خصم",
+            "SubscriptionPeriodOption": "خيار مدة اشتراك",
+            "SubscriptionPricing": "تسعير اشتراك",
+            "BookingReviewComment": "تعليق على تقييم حجز",
+            "EsimProfile": "ملف شريحة eSIM",
+            "AppTheme": "سمة التطبيق",
+            "ServiceFaq": "سؤال شائع لخدمة",
+            "PaymentChargeback": "استرجاع مدفوعات",
+            "LfeenPaymentDocument": "مستند بوابة الدفع",
+            "MerchantSanction": "عقوبة تاجر",
+            "EsimOrder": "طلب شريحة eSIM",
+            "LfeenPaymentClient": "عميل بوابة الدفع",
+            "SystemConfiguration": "إعدادات النظام",
+            "AppHealthAlertSettings": "إعدادات تنبيهات صحة التطبيق",
+            "SubscriptionCatalogFeature": "ميزة خدمة في كتالوج الاشتراكات",
+            "LfeenPaymentReturnDomain": "نطاق عودة بوابة الدفع",
+            "AppMaintenance": "وضع الصيانة",
+            "ReviewBlockedWord": "كلمة محظورة في التقييمات",
+            "PlatformNotificationSettings": "إعدادات إشعارات المنصة",
+            "DemoSignupBatch": "دفعة تسجيل حسابات تجريبية",
+            "WalletAdjustment": "تعديل رصيد محفظة",
+            "ClientSanction": "عقوبة عميل",
+            "Client": "عميل",
+            "PlatformSettings": "إعدادات المنصة",
+            "DemoActivationRequest": "طلب تفعيل حساب تجريبي",
+            "ContactUsRequest": "رسالة تواصل معنا"
           },
           "metadataKeys": {
             "transferredAmount": "المبلغ المحوّل",
@@ -5364,6 +5396,7 @@
         "online": "متصل الآن",
         "typing": "يكتب الآن...",
         "noMessages": "لا توجد رسائل بعد",
+        "reconnecting": "غير متصل — جارٍ إعادة الاتصال…",
         "placeholder": "اكتب هنا...",
         "resolveBtn": "إغلاق وحل الشكوى",
         "tooLong": "الرسالة يجب ألا تزيد عن 4000 حرف"
@@ -5829,7 +5862,14 @@
           "depositTitle": "مبلغ التأمين",
           "depositRemaining": "المتبقي",
           "depositPaid": "المدفوع",
-          "depositTotal": "إجمالي التأمين"
+          "depositTotal": "إجمالي التأمين",
+          "refundDue": "مستحق للضيف (استرداد)",
+          "depositClosedNote": {
+            "cancelled": "أُلغي الحجز، فلا يُطلب تأمين",
+            "expired": "انتهت صلاحية الحجز، فلا يُطلب تأمين",
+            "noShow": "لم يحضر الضيف، فلا يُطلب تأمين",
+            "closed": "أُغلق الحجز، فلا يُطلب تأمين"
+          }
         },
         "servicesTab": {
           "title": "طلبات الخدمة",
@@ -5887,6 +5927,7 @@
         "active": "الحسابات النشطة",
         "rejected": "الحسابات المرفوضة",
         "underReview": "حسابات تحت المراجعة",
+        "disabled": "الحسابات المعطّلة",
         "profileChanges": "تعديلات بانتظار المراجعة"
       },
       "filters": {
@@ -5905,6 +5946,7 @@
         "statusPending": "قيد المراجعة",
         "statusRejected": "مرفوض",
         "statusSuspended": "موقوف",
+        "statusDisabled": "معطّل",
         "statusIncomplete": "لم يكتمل التسجيل",
         "idFieldCompany": "السجل التجاري",
         "idFieldIndividual": "رقم الهوية",
@@ -8903,6 +8945,7 @@
         "notesRequiredHint": "إلزامي في حالة الرفض",
         "notesPlaceholder": "في حال الرفض، يرجى كتابة الأسباب بالتفصيل هنا ليتمكن المضيف من تعديلها...",
         "approveBtn": "اعتماد طريقة الوصول",
+        "sectionReasonRequired": "يجب كتابة سبب الرفض في ملاحظات المراجعة.",
         "pendingPhotosWarning": { "one": "صورة واحدة لم تتم مراجعتها بعد. يرجى مراجعة جميع الصور قبل الإرسال.", "two": "صورتان لم تتم مراجعتهما بعد. يرجى مراجعة جميع الصور قبل الإرسال.", "few": "{{count}} صور لم تتم مراجعتها بعد. يرجى مراجعة جميع الصور قبل الإرسال.", "many": "{{count}} صورة لم تتم مراجعتها بعد. يرجى مراجعة جميع الصور قبل الإرسال.", "other": "{{count}} صورة لم تتم مراجعتها بعد. يرجى مراجعة جميع الصور قبل الإرسال." },
         "photosFailedToLoadWarning": "يوجد صور وصول مرفوعة لكن تعذّر تحميلها. راجع كل صورة واتخذ قرارك؛ يجب إرسال قرارك عليها حتى لو لم تظهر."
       },

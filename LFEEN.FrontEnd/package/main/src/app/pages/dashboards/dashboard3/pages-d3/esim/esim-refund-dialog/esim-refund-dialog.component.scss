@@ -18,8 +18,25 @@ $label:  var(--d3-slate-500);
   padding: 32px;
   background: var(--d3-ink-0);
   font-family: 'Cairo', sans-serif;
+  // Never taller than the viewport: the header and the actions stay put and .rf-body
+  // between them scrolls instead (BUG-4024). The eSIM refund dialog (.rf.ezr) sets its own.
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100vh - 32px);
+  max-height: calc(100dvh - 32px);
+
+  > .rf-header,
+  > .rf-actions { flex-shrink: 0; }
 
   * { font-family: 'Cairo', sans-serif !important; }
+}
+
+// The scrolling part; min-height: 0 lets the flex child shrink below its content.
+.rf-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .rf-header {
@@ -194,4 +211,11 @@ $label:  var(--d3-slate-500);
 
 @media (max-width: 480px) {
   .rf { padding: 20px; }
+}
+
+// Short screens (a phone held sideways): less padding leaves more room for the body.
+@media (max-height: 520px) {
+  .rf { padding: 20px; }
+  .rf-header { margin-bottom: 12px; }
+  .rf-actions { margin-top: 16px; }
 }

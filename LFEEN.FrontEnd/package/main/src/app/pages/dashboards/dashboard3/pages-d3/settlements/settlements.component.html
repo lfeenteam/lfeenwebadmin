@@ -144,7 +144,7 @@
   <!-- Table -->
   <section class="sl-card">
     <div class="sl-scroll">
-      <table class="sl-table">
+      <table class="sl-table" [class.is-wide]="activeTab === 'previous'">
         <thead>
           <tr>
             <th>{{ 'd3.settlements.table.account' | translate }}</th>

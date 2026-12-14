@@ -138,6 +138,20 @@ export class UnitAccessReviewComponent implements OnInit, OnDestroy {
     return this.accessPhotos.filter(p => p.decision === 'rejected').length;
   }
 
+  // BUG-3946: like the other sections, a rejection needs a section reason and a
+  // reason on every rejected photo — whitespace alone does not count.
+  get sectionReasonMissing(): boolean {
+    return !this.rejectionNote.trim();
+  }
+
+  get rejectedPhotosWithoutReason(): AccessPhoto[] {
+    return this.accessPhotos.filter(p => p.decision === 'rejected' && !p.rejectionReason.trim());
+  }
+
+  get canReject(): boolean {
+    return this.allReviewed && !this.sectionReasonMissing && this.rejectedPhotosWithoutReason.length === 0;
+  }
+
   ngOnInit(): void {
     this.buildingId = this.route.snapshot.paramMap.get('buildingId') ?? '';
     this.unitId     = this.route.snapshot.paramMap.get('unitId')     ?? '';
@@ -217,6 +231,20 @@ export class UnitAccessReviewComponent implements OnInit, OnDestroy {
     if (!this.unitId) return;
     const isApprove = decision === 'approved';
 
+    // BUG-3946: never send a rejection the API will refuse for a missing reason.
+    if (!isApprove) {
+      const missingPhoto = this.rejectedPhotosWithoutReason[0];
+      if (missingPhoto) {
+        this.toastr.warning(this.translate.instant('d3.unitReview.imagesView.rejectionReasonRequired'));
+        this.scrollToPhoto(missingPhoto);
+        return;
+      }
+      if (this.sectionReasonMissing) {
+        this.toastr.warning(this.translate.instant('d3.unitReview.accessView.sectionReasonRequired'));
+        return;
+      }
+    }
+
     const dialogRef = this.dialog.open(ReviewConfirmDialogComponent, {
       width: '440px',
       maxWidth: '92vw',
@@ -259,6 +287,22 @@ export class UnitAccessReviewComponent implements OnInit, OnDestroy {
 
   onBack(): void {
     this.router.navigate(['../'], { relativeTo: this.route });
+  }
+
+  photoCardId(photo: AccessPhoto): string {
+    return `access-photo-card-${photo.category}`;
+  }
+
+  photoIndex(photo: AccessPhoto): number {
+    return this.accessPhotos.indexOf(photo) + 1;
+  }
+
+  /** Jumps from a missing-reason row back to its photo and focuses the reason input. */
+  scrollToPhoto(photo: AccessPhoto): void {
+    const card = document.getElementById(this.photoCardId(photo));
+    if (!card) return;
+    card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    card.querySelector<HTMLInputElement>('.sx-stop__reason')?.focus({ preventScroll: true });
   }
 
   private mapApiPhotoDecision(decision: string | null | undefined): AccessPhotoDecision {

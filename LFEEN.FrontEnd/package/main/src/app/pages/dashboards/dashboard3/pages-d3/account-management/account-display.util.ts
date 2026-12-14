@@ -9,10 +9,18 @@ import { translatePlural } from 'src/app/pipes/app-plural.pipe';
 
 export type AccountTone = 'ok' | 'warn' | 'bad' | 'mute';
 
+/** BUG-3920: approved but disabled by the admins — not counted or shown as "Active". */
+export function isDisabledApproved(account: Account): boolean {
+  return account?.onboardingStatus === 'Approved' && account?.isDisabled === true;
+}
+
 export function accountStatusLabel(account: Account, translate: TranslateService): string {
   // A draft also carries onboardingStatus=PendingReview, so check the derived status first (BUG-2530)
   if (account?.status === 'incomplete') {
     return translate.instant('d3.accountManagement.card.statusIncomplete');
+  }
+  if (isDisabledApproved(account)) {
+    return translate.instant('d3.accountManagement.card.statusDisabled');
   }
   const onboardingMap: Record<string, string> = {
     PendingReview: 'd3.accountManagement.card.statusPending',
@@ -36,6 +44,7 @@ export function accountStatusLabel(account: Account, translate: TranslateService
 /** Badge colour, following the same order as the label (draft → onboarding → status). */
 export function accountTone(account: Account): AccountTone {
   if (account?.status === 'incomplete') return 'mute';
+  if (isDisabledApproved(account)) return 'mute';
   switch (account?.onboardingStatus) {
     case 'PendingReview': return 'warn';
     case 'Approved':      return 'ok';

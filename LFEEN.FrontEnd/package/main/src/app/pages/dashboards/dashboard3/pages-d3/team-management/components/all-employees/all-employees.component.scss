@@ -87,6 +87,10 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
   padding: 0;
   overflow-x: auto;
   overflow-y: hidden;
+  // Tightened from the box's own width (see @container emp-list): with the sidebar open a
+  // 1024 screen leaves ~680px, and the table was 711–732px (BUG-3929).
+  container-type: inline-size;
+  container-name: emp-list;
 }
 
 table {
@@ -211,6 +215,27 @@ table {
   }
 
   td.mat-column-status .status-badge { white-space: nowrap; }
+}
+
+// Box under ~860px while still a table (1024 with the sidebar open, 768, 993–1199 with the
+// sidebar open): 12px cell padding, a shorter e-mail line (full address in the title) and the
+// manager chip may drop under the name, so the ⋮ column stays inside the box (BUG-3929).
+// Declared before the phone rules, which keep their own padding (!important) and e-mail widths.
+@container emp-list (max-width: 860px) {
+  table {
+    th.mat-mdc-header-cell { padding-inline: 12px; }
+    td.mat-mdc-cell { padding-inline: 12px; }
+  }
+
+  td.mat-column-employee span.text-muted {
+    display: block;
+    max-width: 170px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .emp-name-row { flex-wrap: wrap; }
 }
 
 .employee-name {

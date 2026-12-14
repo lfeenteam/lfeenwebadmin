@@ -1,8 +1,8 @@
-import { Component, Input, OnDestroy, OnInit, inject } from '@angular/core';
+import { ChangeDetectorRef, Component, Input, NgZone, OnDestroy, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { TablerIconsModule } from 'angular-tabler-icons';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
-import { Subscription } from 'rxjs';
+import { Subscription, finalize } from 'rxjs';
 import { DemoAccountsService } from '../../../../services/demo-accounts.service';
 import { DEMO_ATTACHMENT_LIMITS, DemoAttachment, attachmentSize } from '../../../../interfaces/demo-account.model';
 import { demoErrorMessage, demoFileIcon, formatFileSize, readDemoError } from '../../demo-accounts.util';
@@ -28,6 +28,8 @@ interface AttachmentItem {
 export class DemoAttachmentsComponent implements OnInit, OnDestroy {
   private readonly service = inject(DemoAccountsService);
   private readonly translate = inject(TranslateService);
+  private readonly zone = inject(NgZone);
+  private readonly cdr = inject(ChangeDetectorRef);
 
   /** Files already saved on the account (resend). */
   @Input() initial: DemoAttachment[] = [];
@@ -71,9 +73,22 @@ export class DemoAttachmentsComponent implements OnInit, OnDestroy {
   /** Shows a server error (create/resend) under the picker. */
   setError(message: string | null): void {
     this.error = message;
+    this.cdr.markForCheck();
   }
 
+  // BUG-4044: the file input's (change) did not refresh the view: the list, "uploading" and
+  // any error only showed after the next keystroke elsewhere. Running the pick in the Angular
+  // zone (a no-op when already inside) makes it, and the upload callbacks, trigger change
+  // detection for the whole page (the parent reads `uploading`/`error`); markForCheck also
+  // schedules a refresh if a callback still lands outside the zone.
   onPick(input: HTMLInputElement): void {
+    this.zone.run(() => {
+      this.pick(input);
+      this.cdr.markForCheck();
+    });
+  }
+
+  private pick(input: HTMLInputElement): void {
     const picked = Array.from(input.files ?? []);
     input.value = ''; // the same file can be picked again after removing it
     if (!picked.length || this.disabled || this.uploading) return;
@@ -86,7 +101,9 @@ export class DemoAttachmentsComponent implements OnInit, OnDestroy {
     this.touched = true;
     this.uploading = true;
 
-    this.upload = this.service.uploadAttachments(picked).subscribe({
+    this.upload = this.service.uploadAttachments(picked).pipe(
+      finalize(() => this.cdr.markForCheck()),
+    ).subscribe({
       next: uploaded => {
         this.uploading = false;
         // The server answers in the order the files were sent.
@@ -112,9 +129,12 @@ export class DemoAttachmentsComponent implements OnInit, OnDestroy {
 
   remove(index: number): void {
     if (this.disabled || this.uploading) return;
-    this.items = this.items.filter((_, i) => i !== index);
-    this.touched = true;
-    this.error = null;
+    this.zone.run(() => {
+      this.items = this.items.filter((_, i) => i !== index);
+      this.touched = true;
+      this.error = null;
+      this.cdr.markForCheck();
+    });
   }
 
   private validate(picked: File[]): string | null {

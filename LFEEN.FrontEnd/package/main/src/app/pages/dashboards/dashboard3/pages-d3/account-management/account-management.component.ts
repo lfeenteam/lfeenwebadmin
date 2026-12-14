@@ -238,6 +238,8 @@ export class AccountManagementComponent implements OnInit {
     { key: 'active',       label: 'd3.accountManagement.tabs.active' },
     { key: 'under_review', label: 'd3.accountManagement.tabs.underReview' },
     { key: 'rejected',     label: 'd3.accountManagement.tabs.rejected' },
+    // BUG-3920: approved accounts the admins disabled — no longer under "Active".
+    { key: 'disabled',     label: 'd3.accountManagement.tabs.disabled' },
     ...(PAGE_FLAGS['profile-changes']
       ? [{ key: 'profile_changes' as const, label: 'd3.accountManagement.tabs.profileChanges' }]
       : []),
@@ -246,6 +248,8 @@ export class AccountManagementComponent implements OnInit {
   tabCount(key: AccountsPageTab): number | null {
     if (key === 'profile_changes') return this.profileChangesCount;
     if (!this.summary) return null;
+    // The stats carry no disabled count (BUG-3920): that tab shows none rather than a wrong one.
+    if (key === 'disabled') return null;
     return { all: this.summary.total, active: this.summary.active, under_review: this.summary.underReview, rejected: this.summary.rejected }[key];
   }
 

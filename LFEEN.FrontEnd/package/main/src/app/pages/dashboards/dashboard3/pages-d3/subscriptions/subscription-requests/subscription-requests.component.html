@@ -56,10 +56,11 @@
                 <td>
                   <div class="rq-m">
                     <span class="rq-av">{{ initials(row.merchantName) }}</span>
-                    <div><b>{{ row.merchantName }}</b><small dir="ltr">{{ shortRef(row) }}</small></div>
+                    <div class="rq-m__text"><b [title]="row.merchantName">{{ row.merchantName }}</b><small dir="ltr">{{ shortRef(row) }}</small></div>
                   </div>
                 </td>
                 <td>
+                  <span class="rq-mlabel">{{ 'd3.subscriptionRequests.table.services' | translate }}</span>
                   <div class="rq-svcs" [matTooltip]="row.services.length > 1 ? moreServicesTooltip(row) : ''">
                     <span class="rq-stack" aria-hidden="true">
                       @for (svc of row.services.slice(0, maxServiceIcons); track $index) {
@@ -72,7 +73,7 @@
                         </span>
                       }
                     </span>
-                    <div>
+                    <div class="rq-svcs__text">
                       <b>{{ row.services.length ? row.services[0].name : '-' }}</b>
                       @if (row.services.length > 1) {
                         <small>{{ 'd3.subscriptionRequests.layout.moreServices' | appPlural: (row.services.length - 1) }}</small>
@@ -81,9 +82,11 @@
                   </div>
                 </td>
                 <td>
+                  <span class="rq-mlabel">{{ 'd3.subscriptionRequests.table.date' | translate }}</span>
                   <div class="rq-dt"><b>{{ formatDate(row) }}</b>@if (formatTime(row); as t) { <small>{{ t }}</small> }</div>
                 </td>
                 <td>
+                  <span class="rq-mlabel">{{ 'd3.subscriptionRequests.table.total' | translate }}</span>
                   @if (isFree(row)) {
                     <span class="rq-free">{{ 'd3.subscriptions.detail.free' | translate }}</span>
                   } @else {
@@ -95,7 +98,7 @@
                     </span>
                   }
                 </td>
-                <td><span class="rq-pill" [class]="'rq-pill is-' + row.kind">{{ statusLabel(row) }}</span></td>
+                <td><span class="rq-mlabel">{{ 'd3.subscriptionRequests.table.status' | translate }}</span><span class="rq-pill" [class]="'rq-pill is-' + row.kind">{{ statusLabel(row) }}</span></td>
                 <td class="rq-col-act">
                   <button type="button" class="rq-go" (click)="$event.stopPropagation(); openDetail(row)">
                     {{ 'd3.subscriptionRequests.detailsBtn' | translate }}
@@ -108,7 +111,7 @@
         </table>
       </div>
 
-      <!-- Outside .rq-scroll so it centres on the visible card, not the 900px-wide table (BUG-3254). -->
+      <!-- Outside .rq-scroll so it centres on the visible card, not the table (BUG-3254). -->
       @if (!rows.length) {
         <div class="rq-empty">
           @if (loadError) {

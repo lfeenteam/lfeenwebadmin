@@ -43,8 +43,9 @@ export class AccountService {
       });
       if (request.search) params.set('search', request.search);
       // Filtered on the server so totalCount/totalPages match the tab (empty = all).
-      const statusParam = this.tabToStatusParam(request.tab);
-      if (statusParam !== null) params.set('status', statusParam);
+      const filter = this.tabToFilterParams(request.tab);
+      if (filter.status !== null) params.set('status', filter.status);
+      if (filter.isDisabled !== null) params.set('isDisabled', filter.isDisabled);
       if (request.sanction) params.set('sanction', request.sanction);
       return this.http.get<PaginatedAccountResponse>(`${this.apiUrl}?${params}`).pipe(
         catchError(err => {
@@ -66,12 +67,15 @@ export class AccountService {
   // PendingReview=1 | Approved=2 | Rejected=3. Drafts share PendingReview with real requests;
   // the server's PendingReview filter also requires SubmittedForReviewAtUtc, so drafts
   // appear under "all" only, not in the review queue (BUG-2530).
-  private tabToStatusParam(tab: AccountTab): string | null {
+  // BUG-3920: "Active" = Approved and not disabled — the same rule as stats.activeOrPublished and
+  // the dashboard's activeMerchants — so the tab's rows match its count. Disabled ones get their own tab.
+  tabToFilterParams(tab: AccountTab): { status: string | null; isDisabled: 'true' | 'false' | null } {
     switch (tab) {
-      case 'under_review': return '1';
-      case 'active':       return '2';
-      case 'rejected':     return '3';
-      default:             return null;
+      case 'under_review': return { status: '1', isDisabled: null };
+      case 'active':       return { status: '2', isDisabled: 'false' };
+      case 'disabled':     return { status: '2', isDisabled: 'true' };
+      case 'rejected':     return { status: '3', isDisabled: null };
+      default:             return { status: null, isDisabled: null };
     }
   }
 
@@ -111,6 +115,7 @@ export class AccountService {
       sanctionKey:      item.sanctionKey ?? null,
       sanctionEndsAtUtc: item.sanctionEndsAtUtc ?? null,
       payoutsOnHold:    !!item.payoutsOnHold,
+      isDisabled:       item.isDisabled === true,
     };
   }
 

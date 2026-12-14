@@ -17,6 +17,16 @@ $d3-dark:    var(--d3-ink-900);
   background: var(--d3-ink-0);
   font-family: 'Cairo', sans-serif;
   position: relative;
+  // Never taller than the viewport: the header and the actions stay put and the
+  // body between them scrolls instead (BUG-4029).
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100vh - 32px);
+  max-height: calc(100dvh - 32px);
+
+  > .dialog-header,
+  > .dialog-actions { flex-shrink: 0; }
 
   * { font-family: 'Cairo', sans-serif !important; }
 
@@ -71,6 +81,11 @@ $d3-dark:    var(--d3-ink-900);
   // ── Body ──────────────────────────────────────────────────
   .dialog-body {
     padding: 12px 28px 24px;
+    // The scrolling part; min-height: 0 lets the flex child shrink below its content.
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
   }
 
   .field-label {

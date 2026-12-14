@@ -6,7 +6,7 @@ import { TablerIconsModule } from 'angular-tabler-icons';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { Subscription, finalize } from 'rxjs';
 import { ToastrService } from 'ngx-toastr';
-import { CLIENT_TICKET_STATUS, COMPLAINT_PERMISSION_PREFIXES, ChatMessage, Complaint } from '../../interfaces/complaint.model';
+import { CLIENT_TICKET_STATUS, COMPLAINT_PERMISSION_PREFIXES, ChatMessage, Complaint, isClosedTicketStatus } from '../../interfaces/complaint.model';
 import { PermissionService } from '../../../../services/permission.service';
 import { ComplaintService } from '../../services/complaint.service';
 import { ClientSupportHubService, NewMessageEvent } from '../../../../services/client-support-hub.service';
@@ -73,12 +73,58 @@ export class ComplaintChatComponent implements OnChanges, OnDestroy, AfterViewCh
   closingTicket = signal(false);
   closeError = signal<string | null>(null);
 
+  /** BUG-4027: the live connection is down and retrying — shown above the thread. */
+  readonly hubReconnecting = this.hub.reconnecting;
+  private resyncSub: Subscription | null = null;
+
   constructor() {
     // NewMessage carries its own chatExternalId, so it's safe to keep subscribed
     // for the component's whole lifetime and filter inside the handler.
     this.hubSubs.add(
       this.hub.newMessage$.subscribe(event => this.onIncomingMessage(event))
     );
+    // BUG-4027: messages sent while the hub was down are never replayed — re-read them.
+    this.hubSubs.add(
+      this.hub.resynced$.subscribe(() => this.resyncOpenChat())
+    );
+  }
+
+  /** After the hub comes back: adds the messages this session got meanwhile and refreshes its
+   * status/assignee (the server may have handed it back to the bot while the agent was away). */
+  private resyncOpenChat(): void {
+    const ticketId = this.complaint?.id;
+    const chatId = this.complaint?.chatExternalId;
+    if (!ticketId || !chatId) return;
+
+    this.resyncSub?.unsubscribe();
+    this.resyncSub = this.service.getClientChatById(chatId).subscribe({
+      next: chat => {
+        if (!this.complaint || this.complaint.id !== ticketId) return;
+        const session = chat.sessions.find(s => s.externalId === ticketId);
+        if (!session) return;
+
+        const known = new Set(this.complaint.messages.map(m => m.id));
+        const missed = this.service.mapClientChatMessages(session.messages).filter(m => !known.has(m.id));
+        let messages = this.complaint.messages;
+        if (missed.length) {
+          messages = this.service.labelOptionReplies(
+            [...messages, ...missed].sort((a, b) => Date.parse(a.createdAtUtc) - Date.parse(b.createdAtUtc) || 0)
+          );
+          this.shouldScroll = true;
+        }
+
+        this.complaint = {
+          ...this.complaint,
+          messages,
+          status: this.service.mapClientTicketStatus(session.status),
+          resolved: isClosedTicketStatus(session.status, session.closedAtUtc),
+          assignedAdminName: session.assignedAgentName,
+        };
+        if (missed.length) this.hub.markSeen(chatId);
+      },
+      // Best effort — the thread already on screen stays as it is.
+      error: () => undefined,
+    });
   }
 
   private subscribeTicketScopedEvents(): void {
@@ -185,6 +231,7 @@ export class ComplaintChatComponent implements OnChanges, OnDestroy, AfterViewCh
 
   ngOnDestroy(): void {
     this.hub.leaveChat(this.complaint?.chatExternalId);
+    this.resyncSub?.unsubscribe();
     this.hubSubs.unsubscribe();
     this.ticketScopedSubs.unsubscribe();
   }

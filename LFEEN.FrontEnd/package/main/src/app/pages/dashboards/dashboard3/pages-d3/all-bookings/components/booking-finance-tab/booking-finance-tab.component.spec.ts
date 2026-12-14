@@ -3,7 +3,7 @@ import { SimpleChange } from '@angular/core';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { of } from 'rxjs';
 import { TablerIconsModule } from 'angular-tabler-icons';
-import { IconAlertCircle, IconLoader2 } from 'angular-tabler-icons/icons';
+import { IconAlertCircle, IconInfoCircle, IconLoader2 } from 'angular-tabler-icons/icons';
 import { BookingFinanceTabComponent } from './booking-finance-tab.component';
 import { BookingService } from '../../services/booking.service';
 import { BookingFinancialSummary, BookingStatus } from '../../interfaces/booking.model';
@@ -39,6 +39,13 @@ const AR = {
       cancellation: 'أُلغي الحجز، فلا يوجد مبلغ مستحق',
       noShow: 'لم يحضر الضيف، فلا يوجد مبلغ مستحق',
     },
+    refundDue: 'مستحق للضيف (استرداد)',
+    depositClosedNote: {
+      cancelled: 'أُلغي الحجز، فلا يُطلب تأمين',
+      expired: 'انتهت صلاحية الحجز، فلا يُطلب تأمين',
+      noShow: 'لم يحضر الضيف، فلا يُطلب تأمين',
+      closed: 'أُغلق الحجز، فلا يُطلب تأمين',
+    },
   } } } },
 };
 
@@ -58,7 +65,7 @@ describe('BookingFinanceTabComponent (BUG-2646)', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      imports: [BookingFinanceTabComponent, TranslateModule.forRoot(), TablerIconsModule.pick({ IconLoader2, IconAlertCircle })],
+      imports: [BookingFinanceTabComponent, TranslateModule.forRoot(), TablerIconsModule.pick({ IconLoader2, IconAlertCircle, IconInfoCircle })],
       providers: [{ provide: BookingService, useValue: { getBookingFinancialSummary: () => of(response) } }],
     })
       .overrideComponent(BookingFinanceTabComponent, { set: { styleUrl: undefined, styles: [] } })
@@ -128,5 +135,118 @@ describe('BookingFinanceTabComponent (BUG-2646)', () => {
     expect(text(el, '[data-testid=finance-hero-breakdown]')).toBe('إيجار 500 + رسوم 100');
     expect(el.querySelector('[data-testid=finance-reduction-row]')).toBeNull();
     expect(text(el, '.fn-list')).toContain('الرسوم الإضافية');
+  });
+});
+
+describe('BookingFinanceTabComponent (BUG-3921: overpaid rent, closed-booking deposit)', () => {
+  let fixture: ComponentFixture<BookingFinanceTabComponent>;
+  let response: BookingFinancialSummary;
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      imports: [BookingFinanceTabComponent, TranslateModule.forRoot(), TablerIconsModule.pick({ IconLoader2, IconAlertCircle, IconInfoCircle })],
+      providers: [{ provide: BookingService, useValue: { getBookingFinancialSummary: () => of(response) } }],
+    })
+      .overrideComponent(BookingFinanceTabComponent, { set: { styleUrl: undefined, styles: [] } })
+      .compileComponents();
+
+    const translate = TestBed.inject(TranslateService);
+    translate.setTranslation('ar', AR);
+    translate.use('ar');
+  });
+
+  function render(data: Partial<BookingFinancialSummary>, status: BookingStatus | null): HTMLElement {
+    response = summary(data);
+    fixture = TestBed.createComponent(BookingFinanceTabComponent);
+    const c = fixture.componentInstance;
+    c.bookingId = 'b1';
+    c.bookingStatus = status;
+    c.ngOnChanges({ bookingId: new SimpleChange(null, 'b1', true) });
+    fixture.detectChanges();
+    return fixture.nativeElement as HTMLElement;
+  }
+
+  const text = (el: HTMLElement, sel: string) => el.querySelector(sel)?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
+  const refundRow = (el: HTMLElement) => el.querySelector('[data-testid=finance-refund-due]');
+  const closedNote = (el: HTMLElement) => el.querySelector('[data-testid=finance-deposit-closed-note]');
+
+  /** 261209122638241: paid 950 cash, total 475 after the early checkout. */
+  const overpaid = { baseRentAmount: 1000, additionalFeesAmount: 0, discountAmount: 525, totalRentAmount: 475, paidRentAmount: 950 };
+
+  it('overpaid, up-to-date API: remaining 0 and «مستحق للضيف (استرداد) 475»', () => {
+    const el = render({ ...overpaid, remainingRentAmount: 0, refundDueAmount: 475 }, 'completed');
+    expect(text(el, '[data-testid=finance-remaining]')).toBe('0');
+    expect(text(el, '[data-testid=finance-refund-due]')).toContain('مستحق للضيف (استرداد)');
+    expect(text(el, '[data-testid=finance-refund-due]')).toContain('475');
+  });
+
+  it('overpaid, older API (-475, refundDue 0): remaining shows 0, never «-475», and no refund row is invented', () => {
+    const el = render({ ...overpaid, remainingRentAmount: -475, refundDueAmount: 0 }, 'completed');
+    expect(text(el, '[data-testid=finance-remaining]')).toBe('0');
+    expect(el.textContent).not.toContain('-475');
+    expect(refundRow(el)).toBeNull();
+  });
+
+  it('overpaid, API without refundDueAmount at all: remaining 0, no refund row', () => {
+    const el = render({ ...overpaid, remainingRentAmount: -475 }, 'completed');
+    expect(text(el, '[data-testid=finance-remaining]')).toBe('0');
+    expect(refundRow(el)).toBeNull();
+  });
+
+  it('refund closed without paying (ResolvedWithoutRefund → refundDue 0): no refund row', () => {
+    const el = render({ ...overpaid, remainingRentAmount: 0, refundDueAmount: 0 }, 'completed');
+    expect(refundRow(el)).toBeNull();
+  });
+
+  it('booking still owed (regression): remaining stays positive, no refund row', () => {
+    const el = render({ totalRentAmount: 1000, paidRentAmount: 400, remainingRentAmount: 600, refundDueAmount: 0 }, 'checked_in');
+    expect(text(el, '[data-testid=finance-remaining]')).toBe('600');
+    expect(refundRow(el)).toBeNull();
+  });
+
+  /** 261210141205427: cancelled, nothing paid, deposit 1000. */
+  const unpaidDeposit = { unitHasDeposit: true, requiredDepositAmount: 1000, paidDepositAmount: 0 };
+
+  it('cancelled, up-to-date API (depositCollectionClosed): deposit remaining 0 with the cancellation note', () => {
+    const el = render({ ...unpaidDeposit, remainingDepositAmount: 0, depositCollectionClosed: true }, 'cancelled');
+    expect(text(el, '[data-testid=finance-deposit-remaining]')).toContain('0');
+    expect(text(el, '[data-testid=finance-deposit-remaining]')).not.toContain('1,000');
+    expect(text(el, '[data-testid=finance-deposit-closed-note]')).toBe('أُلغي الحجز، فلا يُطلب تأمين');
+  });
+
+  it('cancelled, older API still sending 1000: deposit remaining 0 from the booking status', () => {
+    const el = render({ ...unpaidDeposit, remainingDepositAmount: 1000 }, 'cancelled');
+    expect(text(el, '[data-testid=finance-deposit-remaining]')).not.toContain('1,000');
+    expect(closedNote(el)).not.toBeNull();
+  });
+
+  it('expired and no-show bookings: deposit remaining 0 with their own note', () => {
+    let el = render({ ...unpaidDeposit, remainingDepositAmount: 1000 }, 'expired');
+    expect(text(el, '[data-testid=finance-deposit-remaining]')).not.toContain('1,000');
+    expect(text(el, '[data-testid=finance-deposit-closed-note]')).toBe('انتهت صلاحية الحجز، فلا يُطلب تأمين');
+
+    el = render({ ...unpaidDeposit, remainingDepositAmount: 1000 }, 'no_show');
+    expect(text(el, '[data-testid=finance-deposit-remaining]')).not.toContain('1,000');
+    expect(text(el, '[data-testid=finance-deposit-closed-note]')).toBe('لم يحضر الضيف، فلا يُطلب تأمين');
+  });
+
+  it('API says closed but the status is unknown: generic note', () => {
+    const el = render({ ...unpaidDeposit, remainingDepositAmount: 0, depositCollectionClosed: true }, null);
+    expect(text(el, '[data-testid=finance-deposit-closed-note]')).toBe('أُغلق الحجز، فلا يُطلب تأمين');
+  });
+
+  it('live booking with an uncollected deposit (regression): still shows 1,000 and no note', () => {
+    const el = render({ ...unpaidDeposit, remainingDepositAmount: 1000, depositCollectionClosed: false }, 'awaiting_checkin');
+    expect(text(el, '[data-testid=finance-deposit-remaining]')).toContain('1,000');
+    expect(closedNote(el)).toBeNull();
+  });
+
+  it('booking status turns cancelled after the summary loaded: deposit remaining drops to 0', () => {
+    const el = render({ ...unpaidDeposit, remainingDepositAmount: 1000 }, 'awaiting_checkin');
+    expect(text(el, '[data-testid=finance-deposit-remaining]')).toContain('1,000');
+    fixture.componentInstance.bookingStatus = 'cancelled';
+    fixture.detectChanges();
+    expect(text(el, '[data-testid=finance-deposit-remaining]')).not.toContain('1,000');
+    expect(closedNote(el)).not.toBeNull();
   });
 });

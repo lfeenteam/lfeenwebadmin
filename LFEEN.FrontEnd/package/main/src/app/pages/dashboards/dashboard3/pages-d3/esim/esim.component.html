@@ -149,41 +149,46 @@
                   <td>
                     <div class="ez-user">
                       <span class="ez-av" [class]="'ez-av ' + avatarTone(i)">{{ row.initials }}</span>
-                      <div>
-                        <b>{{ row.userName }}</b>
-                        <small>{{ row.email }}</small>
+                      <div class="ez-user__text">
+                        <b [title]="row.userName">{{ row.userName }}</b>
+                        <small class="ez-email" [title]="row.email">{{ row.email }}</small>
                         <small>{{ 'd3.esim.table.purchased' | translate }} {{ fmtDate(row.purchasedAt) }}</small>
                       </div>
                     </div>
                   </td>
                   <td>
+                    <span class="ez-mlabel">{{ 'd3.esim.table.coverage' | translate }}</span>
                     <div class="ez-dest">
                       <span class="ez-code">{{ row.coverageCode }}</span>
-                      <div>
-                        <b>{{ row.coverageName }}</b>
+                      <div class="ez-dest__text">
+                        <b [title]="row.coverageName">{{ row.coverageName }}</b>
                         <small>{{ 'd3.esim.scope.' + row.scope.toLowerCase() | translate }}</small>
                       </div>
                     </div>
                   </td>
                   <td>
+                    <span class="ez-mlabel">{{ 'd3.esim.table.plan' | translate }}</span>
                     <div class="ez-plan">
                       <b>{{ row.volumeText }} <span class="ez-chip" [class.is-unlimited]="row.isUnlimited">{{ row.planLabel }}</span></b>
                       <small>{{ durationKey(row) | translate:{ count: fmt(row.duration), unit: row.durationUnit } }}</small>
                     </div>
                   </td>
                   <td>
+                    <span class="ez-mlabel">{{ 'd3.esim.table.network' | translate }}</span>
                     <div class="ez-net">
                       <b dir="ltr">{{ row.networkType }}</b>
                       <small>{{ row.carrier }}</small>
                     </div>
                   </td>
                   <td>
+                    <span class="ez-mlabel">{{ 'd3.esim.table.price' | translate }}</span>
                     <span class="ez-price">
                       {{ fmtAmount(row.price) }}
                       <img [src]="currencyIconSrc" alt="" class="ez-riyal" [class.is-text-currency]="currentLang === 'en'">
                     </span>
                   </td>
                   <td>
+                    <span class="ez-mlabel">{{ 'd3.esim.table.status' | translate }}</span>
                     <div class="ez-st">
                       <span class="ez-pill" [class]="'ez-pill is-' + statusKey(row.status)">{{ 'd3.esim.status.' + statusKey(row.status) | translate }}</span>
                       <!-- The list has no activation date; it's only shown in the detail drawer. -->

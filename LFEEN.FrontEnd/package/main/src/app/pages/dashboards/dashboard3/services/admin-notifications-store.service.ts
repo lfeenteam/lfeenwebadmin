@@ -6,6 +6,7 @@ import { environment } from 'src/environments/environment';
 import { ToastrService } from 'ngx-toastr';
 import { CoreService } from 'src/app/services/core.service';
 import { LoginService } from './login/login.service';
+import { ENDLESS_HUB_RETRY, hubRetryDelay } from './hub-retry.util';
 import { AdminNotificationsService } from './admin-notifications.service';
 import {
   AdminNotification,
@@ -96,6 +97,8 @@ export class AdminNotificationsStore {
   private lang = this.settings.getLanguage() || 'ar';
   private hiddenAt: number | null = null;
   private countFailed = false;
+  private restartTimer: ReturnType<typeof setTimeout> | null = null;
+  private restartAttempt = 0;
 
   constructor() {
     this.loginService.loggingOut$.subscribe(() => this.disconnect());
@@ -111,6 +114,8 @@ export class AdminNotificationsStore {
     });
 
     document.addEventListener('visibilitychange', () => this.onVisibilityChange());
+    // BUG-4027: back online → restart a closed hub right away (a reconnecting one carries on by itself).
+    window.addEventListener('online', () => this.restart());
   }
 
   connect(): void {
@@ -120,14 +125,19 @@ export class AdminNotificationsStore {
       .withUrl(`${environment.apiBaseUrl}/hubs/notifications`, {
         accessTokenFactory: () => this.loginService.getToken() ?? '',
       })
-      .withAutomaticReconnect([0, 2_000, 10_000, 30_000])
+      .withAutomaticReconnect(ENDLESS_HUB_RETRY)
       .configureLogging(signalR.LogLevel.Warning)
       .build();
 
     connection.on('ReceiveNotification', (event: AdminNotificationRealtimeEvent) => this.receive(event));
     connection.onreconnected(() => this.refresh());
+    // BUG-4027: an unexpected close (disconnect() clears this.connection first) gets restarted.
+    connection.onclose(() => {
+      if (this.connection === connection) this.scheduleRestart();
+    });
 
     this.connection = connection;
+    this.restartAttempt = 0;
     this.lang = this.settings.getLanguage() || 'ar';
 
     // Hub first, then REST, to shrink the window where an event could be created
@@ -135,13 +145,18 @@ export class AdminNotificationsStore {
     // the REST inbox still works without live delivery.
     connection
       .start()
-      .catch(() => undefined)
+      .then(() => (this.restartAttempt = 0))
+      .catch(() => {
+        if (this.connection === connection) this.scheduleRestart();
+      })
       .finally(() => {
         if (this.connection === connection) this.refresh();
       });
   }
 
   disconnect(): void {
+    this.clearRestartTimer();
+    this.restartAttempt = 0;
     const connection = this.connection;
     this.connection = null;
     if (connection) {
@@ -374,11 +389,16 @@ export class AdminNotificationsStore {
     const connection = this.connection;
     if (!connection) return;
 
-    // Automatic reconnect gives up after its last retry; bring the hub back on focus.
+    // A closed hub (failed start / unexpected close) comes back on focus without waiting
+    // for the next scheduled retry.
     if (connection.state === signalR.HubConnectionState.Disconnected) {
+      this.clearRestartTimer();
       connection
         .start()
-        .catch(() => undefined)
+        .then(() => (this.restartAttempt = 0))
+        .catch(() => {
+          if (this.connection === connection) this.scheduleRestart();
+        })
         .finally(() => {
           if (this.connection === connection) this.refresh();
         });
@@ -386,6 +406,40 @@ export class AdminNotificationsStore {
       this.refresh();
     } else if (this.countFailed) {
       this.refreshUnreadCount();
+    }
+  }
+
+  /** Starts a fully closed hub again (scheduled retry / back online); re-reads the inbox only
+   * once it's live, so an offline laptop doesn't hit the API every retry. */
+  private restart(): void {
+    const connection = this.connection;
+    if (!connection || connection.state !== signalR.HubConnectionState.Disconnected) return;
+    this.clearRestartTimer();
+    connection
+      .start()
+      .then(() => {
+        if (this.connection !== connection) return;
+        this.restartAttempt = 0;
+        this.refresh();
+      })
+      .catch(() => {
+        if (this.connection === connection) this.scheduleRestart();
+      });
+  }
+
+  private scheduleRestart(): void {
+    if (this.restartTimer || !this.connection) return;
+    const delay = hubRetryDelay(this.restartAttempt++);
+    this.restartTimer = setTimeout(() => {
+      this.restartTimer = null;
+      this.restart();
+    }, delay);
+  }
+
+  private clearRestartTimer(): void {
+    if (this.restartTimer) {
+      clearTimeout(this.restartTimer);
+      this.restartTimer = null;
     }
   }
 

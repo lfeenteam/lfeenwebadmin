@@ -370,6 +370,7 @@
     font-weight: 500;
     line-height: 1.75;
     text-align: start; // the <p> carries its own dir from its content (textDir)
+    white-space: pre-line; // keep the line breaks the API sends (e.g. the bot's booking summary)
     word-break: break-word;
   }
 
@@ -769,6 +770,28 @@
   border-radius: 50%;
   animation: spin 0.7s linear infinite;
   flex: 0 0 14px;
+}
+
+.hub-status-bar {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 8px 16px;
+  background: var(--d3-amber-50);
+  border-bottom: 1px solid var(--d3-amber-100);
+  color: var(--d3-amber-700);
+  font-size: 12px;
+  font-weight: 600;
+  text-align: center;
+
+  .reply-spinner {
+    width: 12px;
+    height: 12px;
+    border-color: color-mix(in srgb, var(--d3-amber-700) 20%, transparent);
+    border-top-color: var(--d3-amber-700);
+  }
 }
 
 .older-messages-loading {

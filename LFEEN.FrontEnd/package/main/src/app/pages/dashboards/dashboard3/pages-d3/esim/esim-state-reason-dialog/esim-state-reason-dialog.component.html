@@ -10,6 +10,7 @@
     </button>
   </div>
 
+  <div class="rf-body">
   <p class="rf-desc">{{ ('d3.esim.stateReason.' + data.action + '.desc') | translate: { sim: data.simLabel } }}</p>
 
   @if (isRevoke) {
@@ -39,6 +40,7 @@
       <span>{{ serverError }}</span>
     </div>
   }
+  </div>
 
   <div class="rf-actions">
     <button type="button" class="rf-cancel" [disabled]="submitting" (click)="close()">{{ 'd3.listingBan.dialog.cancelBtn' | translate }}</button>

@@ -24,16 +24,25 @@ interface FinanceSummaryView {
   reduction: number;
   additionalFees: number;
   totalRent: number;
+  /** Still owed by the guest (never negative). */
   remainingAmount: number;
+  /** Owed back to the guest, as the API computes it (0 when none). */
+  refundDue: number;
   paidAmount: number;
   deposit: {
     total: number;
     paid: number;
+    /** As the API sends it; read depositRemaining for the shown value. */
     remaining: number;
+    /** The API says the booking is closed, so no deposit will be collected. */
+    closedByApi: boolean;
   };
 }
 
 const roundMoney = (value: number): number => Math.round(value * 100) / 100;
+
+/** Booking statuses after which no deposit is collected from the guest. */
+const DEPOSIT_CLOSED_STATUSES: ReadonlySet<BookingStatus> = new Set<BookingStatus>(['cancelled', 'expired', 'no_show']);
 
 @Component({
   selector: 'app-booking-finance-tab',
@@ -96,13 +105,41 @@ export class BookingFinanceTabComponent implements OnChanges {
       additionalFees,
       totalRent,
       paidAmount: item.paidRentAmount ?? 0,
-      remainingAmount: item.remainingRentAmount ?? 0,
+      // An older API sends a negative remainder when the guest paid more than is due.
+      remainingAmount: Math.max(0, item.remainingRentAmount ?? 0),
+      // Taken from the API only: it alone knows whether the refund was closed without
+      // paying, so it is never worked out from a negative remainder here.
+      refundDue: Math.max(0, item.refundDueAmount ?? 0),
       deposit: {
         total: item.requiredDepositAmount ?? 0,
         paid: item.paidDepositAmount ?? 0,
         remaining: item.remainingDepositAmount ?? 0,
+        closedByApi: item.depositCollectionClosed === true,
       },
     };
+  }
+
+  /**
+   * A closed booking collects no deposit. The API says so with depositCollectionClosed;
+   * the booking status covers an older API that still sends the full required amount.
+   */
+  get depositClosed(): boolean {
+    return !!this.finance && (this.finance.deposit.closedByApi
+      || (!!this.bookingStatus && DEPOSIT_CLOSED_STATUSES.has(this.bookingStatus)));
+  }
+
+  /** Deposit still to collect from the guest: 0 once the booking is closed. */
+  get depositRemaining(): number {
+    return this.depositClosed ? 0 : (this.finance?.deposit.remaining ?? 0);
+  }
+
+  /** Translation key of the note under a closed booking's deposit. */
+  get depositClosedNoteKey(): string {
+    const reason = this.bookingStatus === 'cancelled' ? 'cancelled'
+      : this.bookingStatus === 'expired' ? 'expired'
+      : this.bookingStatus === 'no_show' ? 'noShow'
+      : 'closed';
+    return `d3.bookings.detail.financeTab.depositClosedNote.${reason}`;
   }
 
   get reductionKind(): ReductionKind {

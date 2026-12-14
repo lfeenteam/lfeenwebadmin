@@ -1705,6 +1705,10 @@
         "rejected": {
           "title": "No rejected accounts",
           "desc": "No accounts have been rejected yet."
+        },
+        "disabled": {
+          "title": "No disabled accounts",
+          "desc": "No approved account is currently disabled by the admins."
         }
       }
     },
@@ -4428,7 +4432,35 @@
             "DemoAccount": "Demo account",
             "LfeenPaymentMerchant": "Payment gateway merchant",
             "AppReleaseConfig": "App release settings",
-            "AdminUser": "Admin user"
+            "AdminUser": "Admin user",
+            "Agreement": "Agreement",
+            "Account": "Merchant account",
+            "DiscountCode": "Discount code",
+            "SubscriptionPeriodOption": "Subscription period option",
+            "SubscriptionPricing": "Subscription pricing",
+            "BookingReviewComment": "Booking review comment",
+            "EsimProfile": "eSIM profile",
+            "AppTheme": "App theme",
+            "ServiceFaq": "Service FAQ",
+            "PaymentChargeback": "Payment chargeback",
+            "LfeenPaymentDocument": "Payment gateway document",
+            "MerchantSanction": "Merchant sanction",
+            "EsimOrder": "eSIM order",
+            "LfeenPaymentClient": "Payment gateway client",
+            "SystemConfiguration": "System configuration",
+            "AppHealthAlertSettings": "App health alert settings",
+            "SubscriptionCatalogFeature": "Subscription catalog feature",
+            "LfeenPaymentReturnDomain": "Payment gateway return domain",
+            "AppMaintenance": "Maintenance mode",
+            "ReviewBlockedWord": "Blocked review word",
+            "PlatformNotificationSettings": "Platform notification settings",
+            "DemoSignupBatch": "Demo sign-up batch",
+            "WalletAdjustment": "Wallet adjustment",
+            "ClientSanction": "Client sanction",
+            "Client": "Client",
+            "PlatformSettings": "Platform settings",
+            "DemoActivationRequest": "Demo activation request",
+            "ContactUsRequest": "Contact us message"
           },
           "metadataKeys": {
             "transferredAmount": "Transferred amount",
@@ -5659,6 +5691,7 @@
         "notesRequiredHint": "Required when rejecting",
         "notesPlaceholder": "If rejecting, please write the reasons in detail here so the host can update them...",
         "approveBtn": "Approve Access Method",
+        "sectionReasonRequired": "Write the rejection reason in the review notes.",
         "pendingPhotosWarning": { "one": "1 photo is still pending review. Please review all photos before submitting.", "other": "{{count}} photos are still pending review. Please review all photos before submitting." },
         "photosFailedToLoadWarning": "Access photos were uploaded but could not be loaded. Review each one and make your decision — it must still be submitted even if the image doesn't display."
       },
@@ -6281,6 +6314,7 @@
         "online": "Online now",
         "typing": "Typing...",
         "noMessages": "No messages yet",
+        "reconnecting": "Offline — reconnecting…",
         "placeholder": "Type here...",
         "resolveBtn": "Close & Resolve",
         "tooLong": "The message must not exceed 4,000 characters"
@@ -6742,7 +6776,14 @@
           "depositTitle": "Deposit Amount",
           "depositRemaining": "Remaining",
           "depositPaid": "Paid",
-          "depositTotal": "Total Deposit"
+          "depositTotal": "Total Deposit",
+          "refundDue": "Due to guest (refund)",
+          "depositClosedNote": {
+            "cancelled": "Booking cancelled, no deposit is required",
+            "expired": "Booking expired, no deposit is required",
+            "noShow": "Guest did not show up, no deposit is required",
+            "closed": "Booking closed, no deposit is required"
+          }
         },
         "servicesTab": {
           "title": "Service Requests",
@@ -6798,6 +6839,7 @@
         "active": "Active Accounts",
         "rejected": "Rejected Accounts",
         "underReview": "Accounts Under Review",
+        "disabled": "Disabled Accounts",
         "profileChanges": "Changes Pending Review"
       },
       "filters": {
@@ -6816,6 +6858,7 @@
         "statusPending": "Pending Review",
         "statusRejected": "Rejected",
         "statusSuspended": "Suspended",
+        "statusDisabled": "Disabled",
         "statusIncomplete": "Registration incomplete",
         "idFieldCompany": "Commercial Register",
         "idFieldIndividual": "ID Number",

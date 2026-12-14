@@ -189,6 +189,13 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
   &.is-on { color: $ink; font-weight: 800; }
 }
 
+// The table's layout follows this box's width, not the viewport's: with the sidebar open a
+// 1024 screen leaves ~700px, under the table's 760px minimum (BUG-3929).
+.rp-scroll {
+  container-type: inline-size;
+  container-name: rp-list;
+}
+
 .rp-table {
   width: 100%;
   min-width: 760px;
@@ -301,6 +308,18 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
 
 // Department chip repeated under the role name; only shown on phones.
 .rp-dept-inline { display: none; }
+
+// Box narrower than the 760px table (1024 with the sidebar open, 768): drop the description
+// column — it is shown in full on the role's permissions page — so the department and the
+// actions stay in view without a sideways scroll (BUG-3929). Phones go further below.
+@container rp-list (max-width: 760px) {
+  .rp-table {
+    min-width: 0;
+
+    th:nth-child(3),
+    td:nth-child(3) { display: none; }
+  }
+}
 
 // Phones: no sideways scroll — drop the description column, move the department
 // under the name (BUG-3684), icon-only permissions button.

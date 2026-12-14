@@ -58,6 +58,8 @@ export class ClientChatFabComponent implements OnInit, OnDestroy {
     this.hubSubs.add(this.hub.sessionClaimed$.subscribe(() => this.loadActiveChats()));
     this.hubSubs.add(this.hub.sessionResolved$.subscribe(() => this.loadActiveChats()));
     this.hubSubs.add(this.hub.newClientMessage$.subscribe(() => this.loadActiveChats()));
+    // BUG-4027: anything that changed while the hub was down — resync once it's back.
+    this.hubSubs.add(this.hub.resynced$.subscribe(() => this.loadActiveChats()));
     this.hubSubs.add(
       this.hub.agentReleased$.subscribe(event => {
         if (event.requeued) this.loadActiveChats();

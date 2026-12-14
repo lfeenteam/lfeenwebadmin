@@ -10,6 +10,7 @@
     </button>
   </div>
 
+  <div class="rf-body">
   <p class="rf-desc">
     {{ 'd3.cancellationRefunds.resolveDialog.desc' | translate: { booking: data.row.bookingNumber || '—', amount: amountText, currency: data.currencyLabel } }}
   </p>
@@ -37,6 +38,7 @@
       <span>{{ serverError }}</span>
     </div>
   }
+  </div>
 
   <div class="rf-actions">
     <button type="button" class="rf-cancel" [disabled]="submitting" (click)="close()">{{ 'd3.listingBan.dialog.cancelBtn' | translate }}</button>

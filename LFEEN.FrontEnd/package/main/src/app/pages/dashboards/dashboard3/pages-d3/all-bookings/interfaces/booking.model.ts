@@ -151,11 +151,22 @@ export interface BookingFinancialSummary {
   /** Total amount due: baseRentAmount − discountAmount + additionalFeesAmount. */
   totalRentAmount: number;
   paidRentAmount: number;
+  /** Still owed by the guest. Never negative on an up-to-date API (an older one can send < 0). */
   remainingRentAmount: number;
+  /**
+   * Paid above what is due, owed back to the guest. 0 when nothing is owed or the refund
+   * was closed without paying (ResolvedWithoutRefund). Missing on an older API.
+   */
+  refundDueAmount?: number;
   unitHasDeposit: boolean;
   requiredDepositAmount: number;
   paidDepositAmount: number;
   remainingDepositAmount: number;
+  /**
+   * The booking is closed (cancelled / expired / no-show), so no deposit will be collected
+   * and remainingDepositAmount is 0. Missing on an older API.
+   */
+  depositCollectionClosed?: boolean;
 }
 
 export interface BookingServiceRequestApiItem {

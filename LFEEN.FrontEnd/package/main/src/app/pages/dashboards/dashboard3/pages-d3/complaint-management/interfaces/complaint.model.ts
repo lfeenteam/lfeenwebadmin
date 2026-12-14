@@ -401,7 +401,9 @@ export interface ClientChat {
 export interface ClientTicketQueryParams {
   // Enum params are the API's own string names (status=PendingAgent, department=Booking,
   // priority=High …) — GET /api/client-tickets does not accept numeric codes.
-  status?: string;
+  // BUG-3917: several statuses go as a repeated ?status=A&status=B (matched as "any of").
+  // Never join them with a comma — the API ORs "A,B" bitwise into an unrelated status.
+  status?: string | string[];
   department?: string;
   priority?: string;
   assignedAgentUserId?: string;
@@ -424,11 +426,22 @@ export const CLIENT_TICKETS_PAGE_SIZE = 8;
 // `value` is the status name GET /api/client-tickets filters on. The customers tab always
 // sends isOpen=true, so only open statuses belong here — Resolved/Closed* live in the
 // "resolved" tab. Labels reuse the row badge keys so the filter matches what rows show.
-export const CLIENT_TICKET_STATUS_OPTIONS: { value: string; labelKey: string }[] = [
-  { value: 'BotHandling',  labelKey: 'd3.complaints.status.bot' },
-  { value: 'PendingAgent', labelKey: 'd3.complaints.status.pending' },
-  { value: 'Assigned',     labelKey: 'd3.complaints.status.inProgress' },
+// BUG-3917: `statuses` are the API statuses each option covers — the same grouping as
+// mapClientTicketStatus, so "In Progress" returns every row badged "In Progress"
+// (Assigned + InProgress) and "Replied" finds the tickets waiting on the client.
+export const CLIENT_TICKET_STATUS_OPTIONS: { value: string; labelKey: string; statuses: string[] }[] = [
+  { value: 'BotHandling',      labelKey: 'd3.complaints.status.bot',        statuses: ['BotHandling'] },
+  { value: 'PendingAgent',     labelKey: 'd3.complaints.status.pending',    statuses: ['PendingAgent'] },
+  { value: 'Assigned',         labelKey: 'd3.complaints.status.inProgress', statuses: ['Assigned', 'InProgress'] },
+  { value: 'WaitingForClient', labelKey: 'd3.complaints.status.replied',    statuses: ['WaitingForClient'] },
 ];
+
+/** The API statuses to send for a customers-tab status filter value; undefined = no filter.
+ * A value that is not one of the options is sent as-is. */
+export function clientTicketStatusesFor(value: string | null | undefined): string[] | undefined {
+  if (!value) return undefined;
+  return CLIENT_TICKET_STATUS_OPTIONS.find(o => o.value === value)?.statuses ?? [value];
+}
 
 // department / priority filter values — the same string names the API expects.
 export const CLIENT_TICKET_DEPARTMENT_OPTIONS: { value: string; labelKey: string }[] = [

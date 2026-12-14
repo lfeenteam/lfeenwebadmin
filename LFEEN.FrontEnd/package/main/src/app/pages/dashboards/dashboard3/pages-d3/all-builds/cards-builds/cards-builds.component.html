@@ -107,22 +107,26 @@
                   }
                 </span>
                 <div class="cb-who__text">
-                  <b>{{ b.title | translate }}</b>
-                  <span>{{ b.host | translate }}</span>
+                  <b [title]="b.title | translate">{{ b.title | translate }}</b>
+                  <span [title]="b.host | translate">{{ b.host | translate }}</span>
                 </div>
               </div>
             </td>
-            <td class="cb-muted"><span class="cb-loc"><i-tabler name="map-pin" class="icon-14"></i-tabler>{{ b.location | translate }}</span></td>
-            <td class="cb-muted">{{ b.lastUpdate | translate }}</td>
-            <td class="cb-num">{{ b.units }}</td>
+            <td class="cb-muted">
+              <span class="cb-mlabel">{{ 'd3.allBuilds.table.location' | translate }}</span>
+              <span class="cb-loc" [title]="b.location | translate"><i-tabler name="map-pin" class="icon-14"></i-tabler><span class="cb-loc__t">{{ b.location | translate }}</span></span>
+            </td>
+            <td class="cb-muted"><span class="cb-mlabel">{{ 'd3.allBuilds.table.lastUpdate' | translate }}</span>{{ b.lastUpdate | translate }}</td>
+            <td class="cb-num"><span class="cb-mlabel">{{ 'd3.allBuilds.table.units' | translate }}</span>{{ b.units }}</td>
             <td>
+              <span class="cb-mlabel">{{ 'd3.allBuilds.table.occupancy' | translate }}</span>
               <div class="cb-occ-row">
                 <span class="cb-num">{{ b.occupancy }}%</span>
                 <span class="cb-occ"><i [style.width.%]="occupancyWidth(b)"></i></span>
               </div>
             </td>
-            <td class="cb-num">{{ b.bookings }}</td>
-            <td><span class="cb-pill" [ngClass]="'is-' + tone(b)" [title]="statusHint(b) | translate">{{ statusKey(b) | translate }}</span></td>
+            <td class="cb-num"><span class="cb-mlabel">{{ 'd3.allBuilds.table.bookings' | translate }}</span>{{ b.bookings }}</td>
+            <td><span class="cb-mlabel">{{ 'd3.allBuilds.table.status' | translate }}</span><span class="cb-pill" [ngClass]="'is-' + tone(b)" [title]="statusHint(b) | translate">{{ statusKey(b) | translate }}</span></td>
             <td class="cb-end">
               <div class="cb-acts" (click)="$event.stopPropagation()">
                 @if (b.canBan) {

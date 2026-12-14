@@ -217,6 +217,7 @@
   margin: 0 0 10px;
   font-size: 14px;
   font-weight: 400;
+  white-space: pre-line; // keep the line breaks of the complaint description
 }
 
 .attachment-section {
@@ -425,6 +426,7 @@
   font-size: 14px;
   font-weight: 500;
   line-height: 1.9;
+  white-space: pre-line; // keep the line breaks of multi-line replies and notes
 }
 
 .support-reply-footer {

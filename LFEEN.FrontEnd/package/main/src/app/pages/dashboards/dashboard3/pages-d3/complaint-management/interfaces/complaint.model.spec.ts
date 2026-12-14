@@ -2,7 +2,54 @@ import {
   TICKET_ATTACHMENT_ACCEPT, TICKET_ATTACHMENT_MAX_BYTES, TicketDetail,
   findTicketAttachment, isAllowedTicketAttachment, ticketAttachmentRejection,
   normalizeComplaintReason, isClosedTicketStatus,
+  CLIENT_TICKET_STATUS_OPTIONS, clientTicketStatusesFor,
 } from './complaint.model';
+import { ComplaintService } from '../services/complaint.service';
+
+// BUG-3917: each customers-tab status option returns exactly the rows badged with its label.
+describe('client ticket status filter (BUG-3917)', () => {
+  it('"In Progress" covers Assigned and InProgress', () => {
+    expect(clientTicketStatusesFor('Assigned')).toEqual(['Assigned', 'InProgress']);
+  });
+
+  it('offers "Replied" for WaitingForClient', () => {
+    const replied = CLIENT_TICKET_STATUS_OPTIONS.find(o => o.labelKey === 'd3.complaints.status.replied');
+    expect(replied?.statuses).toEqual(['WaitingForClient']);
+    expect(clientTicketStatusesFor('WaitingForClient')).toEqual(['WaitingForClient']);
+  });
+
+  it('keeps the single-status options as before', () => {
+    expect(clientTicketStatusesFor('BotHandling')).toEqual(['BotHandling']);
+    expect(clientTicketStatusesFor('PendingAgent')).toEqual(['PendingAgent']);
+  });
+
+  it('sends no status for "all", and an unknown value as-is', () => {
+    expect(clientTicketStatusesFor(null)).toBeUndefined();
+    expect(clientTicketStatusesFor(undefined)).toBeUndefined();
+    expect(clientTicketStatusesFor('')).toBeUndefined();
+    expect(clientTicketStatusesFor('Something')).toEqual(['Something']);
+  });
+
+  it('labels every option the way its rows are badged', () => {
+    const badgeKey: Record<string, string> = {
+      bot: 'd3.complaints.status.bot', pending: 'd3.complaints.status.pending',
+      in_progress: 'd3.complaints.status.inProgress', replied: 'd3.complaints.status.replied',
+    };
+    const service = Object.create(ComplaintService.prototype) as ComplaintService;
+    for (const o of CLIENT_TICKET_STATUS_OPTIONS) {
+      for (const s of o.statuses) {
+        expect(badgeKey[service.mapClientTicketStatus(s)]).withContext(s).toBe(o.labelKey);
+      }
+    }
+  });
+
+  it('covers every open status a row can show', () => {
+    const covered = CLIENT_TICKET_STATUS_OPTIONS.flatMap(o => o.statuses);
+    for (const s of ['BotHandling', 'PendingAgent', 'Assigned', 'InProgress', 'WaitingForClient']) {
+      expect(covered).withContext(s).toContain(s);
+    }
+  });
+});
 
 // BUG-3904: the client chat opens read-only for every final session state, not only
 // Resolved/Closed — ClosedByAdmin/ClosedByClient deep links offered Close and a composer.

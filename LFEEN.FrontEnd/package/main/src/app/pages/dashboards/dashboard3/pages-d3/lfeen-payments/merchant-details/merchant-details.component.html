@@ -193,7 +193,7 @@
                   </td>
                   <td>
                     <span class="lp-mlabel">{{ 'd3.lfeenPayments.detail.col.uploaded' | translate }}</span>
-                    {{ t.doc && t.state !== 'missing' ? date(t.doc.createdAtUtc, true) : '—' }}
+                    <span class="dt-date">{{ t.doc && t.state !== 'missing' ? date(t.doc.createdAtUtc, true) : '—' }}</span>
                   </td>
                   <td>
                     <span class="lp-mlabel">{{ 'd3.lfeenPayments.detail.col.file' | translate }}</span>

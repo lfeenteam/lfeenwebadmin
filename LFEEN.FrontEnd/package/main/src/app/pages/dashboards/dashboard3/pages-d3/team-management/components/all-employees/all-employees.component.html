@@ -15,7 +15,7 @@
                 </div>
               }
               <div>
-                <div class="d-flex align-items-center gap-6">
+                <div class="d-flex align-items-center gap-6 emp-name-row">
                   <h6 class="m-0 employee-name" dir="auto">{{ element.fullName }}</h6>
                   @if (element.roles?.[0]?.isManagerRole) {
                     <span class="manager-chip">
@@ -24,7 +24,7 @@
                     </span>
                   }
                 </div>
-                <span class="f-s-12 text-muted employee-email" dir="auto">{{ element.email }}</span>
+                <span class="f-s-12 text-muted employee-email" dir="auto" [title]="element.email">{{ element.email }}</span>
               </div>
             </div>
           </td>

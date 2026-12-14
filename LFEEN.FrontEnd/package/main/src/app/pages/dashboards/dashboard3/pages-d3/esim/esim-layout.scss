@@ -423,12 +423,15 @@ $graphite: linear-gradient(135deg, #5a5853 0%, #34332f 45%, #1a1a19 100%);
 }
 
 // ── Table ──
-.ez-card { overflow: hidden; border: 1px solid var(--d3-ink-200); border-radius: 22px; background: var(--d3-ink-0); }
+// Rows turn into cards from the card's own width, not the viewport's: with the sidebar open
+// a 1024 screen leaves ~700px (BUG-3929). See @container ez-list below.
+.ez-card { overflow: hidden; border: 1px solid var(--d3-ink-200); border-radius: 22px; background: var(--d3-ink-0); container-type: inline-size; container-name: ez-list; }
 .ez-scroll { overflow-x: auto; overflow-y: hidden; }
 
+// No fixed min-width: 980px was wider than the box at 1280 (958px) and hid the actions
+// column behind an unmarked horizontal scroll (BUG-3929).
 .ez-table {
   width: 100%;
-  min-width: 980px;
   border-collapse: collapse;
 
   th {
@@ -462,6 +465,21 @@ $graphite: linear-gradient(135deg, #5a5853 0%, #34332f 45%, #1a1a19 100%);
 }
 
 .ez-user, .ez-dest { display: flex; align-items: center; gap: 10px; min-width: 0; }
+
+// Free text (name, e-mail, country/region): capped so one long value can't widen its
+// column; the full value is in the title (BUG-3929).
+.ez-user__text, .ez-dest__text { min-width: 0; }
+.ez-user__text b, .ez-dest__text b {
+  display: -webkit-box;
+  max-width: 190px;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow-wrap: anywhere;
+}
+.ez-email { max-width: 190px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; direction: ltr; text-align: start; }
+:host [dir='rtl'] .ez-email { text-align: end; }
 
 .ez-av {
   display: inline-flex;
@@ -607,6 +625,40 @@ $graphite: linear-gradient(135deg, #5a5853 0%, #34332f 45%, #1a1a19 100%);
 }
 
 .ez-ellipsis { display: inline-flex; align-items: center; padding: 0 4px; }
+
+// Field labels show only on cards.
+.ez-mlabel { display: none; }
+
+// Table mode: 10px between columns, the outer edges keep 14px.
+@container ez-list (min-width: 861px) {
+  .ez-table th:not(:first-child), .ez-table td:not(:first-child) { padding-inline-start: 10px; }
+  .ez-table th:not(:last-child), .ez-table td:not(:last-child) { padding-inline-end: 10px; }
+}
+
+// Cards when the box is too narrow for seven columns (1024 with the sidebar open, tablets,
+// phones): the user on top, then the fields two per line, actions at the end (BUG-3929).
+@container ez-list (max-width: 860px) {
+  .ez-table thead { display: none; }
+  .ez-table, .ez-table tbody { display: block; width: 100%; }
+
+  .ez-table tbody tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px 14px;
+    padding: 14px 16px;
+    border-bottom: 1px solid var(--d3-ink-100);
+
+    &:last-child { border-bottom: 0; }
+  }
+
+  .ez-table td { display: block; min-width: 0; padding: 0; border: 0; }
+  .ez-table td:first-child, .ez-table td.ez-col-act { grid-column: 1 / -1; }
+  .ez-table td.ez-col-act { width: auto; }
+  .ez-acts { justify-content: flex-start; }
+  .ez-ib { opacity: 1; }
+  .ez-user__text b, .ez-dest__text b, .ez-email { max-width: 100%; }
+  .ez-mlabel { display: block; margin-bottom: 4px; color: var(--d3-ink-500); font-size: 10px; font-weight: 800; }
+}
 
 // ── Responsive ──
 @media (max-width: 1000px) {
