@@ -76,6 +76,11 @@ export class LpClientFormDialogComponent implements OnInit {
     return (this.client?.allowedScopes ?? []).filter(s => !(CLIENT_SCOPES as readonly string[]).includes(s));
   }
 
+  /** Unknown scopes as one line, joined with the separator of the current language. */
+  get unknownScopesText(): string {
+    return this.unknownScopes.join(this.translate.currentLang === 'en' ? ', ' : '، ');
+  }
+
   get allSelected(): boolean {
     return CLIENT_SCOPES.every(s => this.selected.has(s));
   }

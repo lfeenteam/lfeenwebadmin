@@ -57,6 +57,8 @@ export class CallScriptsComponent implements OnInit {
 
   totalCount = computed(() => this.scripts().length);
   activeCount = computed(() => this.scripts().filter(s => s.isActive).length);
+  /** Scenarios that actually hold at least one version (not every defined scenario). */
+  usedScenarioCount = computed(() => new Set(this.scripts().map(s => s.scenarioType)).size);
 
   // ── Filters & grouping (display only) ──
 

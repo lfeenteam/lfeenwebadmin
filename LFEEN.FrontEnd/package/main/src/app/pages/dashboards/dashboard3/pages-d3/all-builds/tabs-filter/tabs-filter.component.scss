@@ -640,3 +640,14 @@
   &::placeholder { color: var(--d3-ink-450); font-weight: 500; }
   &:focus { border-color: var(--d3-ink-400); background: var(--d3-ink-0); }
 }
+
+/* BUG-3918: "searching…" / "no results" line under a filter menu's search box. */
+.filter-menu-state {
+  margin: 0;
+  padding: 10px 12px;
+  font-family: 'Cairo', sans-serif;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--d3-ink-500);
+  text-align: center;
+}

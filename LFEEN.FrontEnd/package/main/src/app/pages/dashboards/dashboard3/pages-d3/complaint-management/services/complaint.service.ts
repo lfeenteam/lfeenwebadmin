@@ -195,14 +195,18 @@ export class ComplaintService {
     return this.http.get<TicketListResponse>(`${environment.apiBaseUrl}/api/tickets`, { params: httpParams });
   }
 
-  getPropertiesForFilter(): Observable<TicketPropertyFilterItem[]> {
-    const params = new HttpParams()
+  /** Building filter entries. BUG-3918: with a search term the server searches every
+   * building (the list alone is only the newest page), so older buildings can be picked. */
+  getPropertiesForFilter(search = ''): Observable<TicketPropertyFilterItem[]> {
+    let params = new HttpParams()
       .set('pageNumber', '1')
       .set('pageSize', '50')
       .set('newestFirst', 'true');
+    const term = search.trim();
+    if (term) params = params.set('search', term);
     return this.http
       .get<PaginatedPropertyResponse>(`${environment.apiBaseUrl}/api/properties`, { params })
-      .pipe(map(res => res.data.map(p => ({ propertyId: p.propertyId, name: p.name }))));
+      .pipe(map(res => (res?.data ?? []).map(p => ({ propertyId: p.propertyId, name: p.name }))));
   }
 
   mapTicketToComplaint(t: Ticket): Complaint {

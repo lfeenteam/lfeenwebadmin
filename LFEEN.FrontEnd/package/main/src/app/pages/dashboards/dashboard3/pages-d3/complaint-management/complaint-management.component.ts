@@ -131,6 +131,18 @@ export class ComplaintManagementComponent implements OnDestroy {
   hostProperties  = signal<TicketPropertyFilterItem[]>([]);
   hostEmployees   = signal<AssignableEmployee[]>([]);
 
+  /** BUG-3918: the building menu is searched on the server — only the newest page is loaded
+   * up front, so a local search could never reach older buildings. */
+  readonly hostServerSearchFilterIds = ['property'];
+  readonly hostPropertiesLoading = signal(false);
+  /** Ids of server-searched menus still loading, passed to the filter bar. */
+  readonly hostLoadingFilterIds = computed(() => (this.hostPropertiesLoading() ? ['property'] : []));
+  private hostPropertySearchTerm = '';
+  private hostPropertySearch$ = new Subject<string>();
+  private hostPropertySearchSub?: Subscription;
+  /** Kept so the chosen building stays on the pill and in the menu when a search doesn't return it. */
+  private selectedHostProperty = signal<TicketPropertyFilterItem | null>(null);
+
   hostHasActiveFilters = computed(() =>
     !!this.hostSearch() ||
     this.hostPropertyId() !== null ||
@@ -174,7 +186,7 @@ export class ComplaintManagementComponent implements OnDestroy {
         labelKey: 'd3.complaints.hostFilters.allProperties',
         items: [
           allItem('d3.complaints.hostFilters.allProperties'),
-          ...(Array.isArray(this.hostProperties()) ? this.hostProperties() : [])
+          ...this.hostPropertyMenuItems()
             .map(p => ({ value: String(p.propertyId), labelKey: p.name })),
         ],
       },
@@ -189,6 +201,14 @@ export class ComplaintManagementComponent implements OnDestroy {
       },
     ];
   });
+
+  /** Search results, with the chosen building kept first when the results don't include it. */
+  private hostPropertyMenuItems(): TicketPropertyFilterItem[] {
+    const items = Array.isArray(this.hostProperties()) ? this.hostProperties() : [];
+    const selected = this.selectedHostProperty();
+    if (!selected || this.hostPropertyId() !== selected.propertyId) return items;
+    return items.some(p => p.propertyId === selected.propertyId) ? items : [selected, ...items];
+  }
 
   readonly hostActiveFiltersSnapshot = computed<Record<string, string>>(() => ({
     status: this.hostStatus() ?? 'all',
@@ -270,6 +290,7 @@ export class ComplaintManagementComponent implements OnDestroy {
     this.watchListLoads();
     this.loadTabData(this.activeTab());
     this.watchLiveUpdates();
+    this.watchHostPropertySearch();
     this.loadHostFilterSources();
 
     this.hostSearchSub = this.hostSearchSubject
@@ -394,6 +415,7 @@ export class ComplaintManagementComponent implements OnDestroy {
     this.customerSearchSub?.unsubscribe();
     this.langSub?.unsubscribe();
     this.openTicketSub?.unsubscribe();
+    this.hostPropertySearchSub?.unsubscribe();
   }
 
   private watchLiveUpdates(): void {
@@ -473,11 +495,33 @@ export class ComplaintManagementComponent implements OnDestroy {
     }
   }
 
-  private loadHostFilterSources(): void {
-    this.service.getPropertiesForFilter().subscribe({
-      next: properties => this.hostProperties.set(Array.isArray(properties) ? properties : []),
-      error: () => { /* property filter simply stays empty if this call fails */ },
+  /** BUG-3918: one stream for the building menu — switchMap drops a slower, older search so
+   * its results can never replace the latest term's. */
+  private watchHostPropertySearch(): void {
+    this.hostPropertySearchSub = this.hostPropertySearch$.pipe(
+      tap(() => this.hostPropertiesLoading.set(true)),
+      switchMap(term => this.service.getPropertiesForFilter(term).pipe(
+        // property filter simply stays empty if this call fails
+        catchError(() => of([] as TicketPropertyFilterItem[])),
+      )),
+    ).subscribe(properties => {
+      this.hostProperties.set(Array.isArray(properties) ? properties : []);
+      this.hostPropertiesLoading.set(false);
     });
+  }
+
+  /** Typed in the building menu's search box (already debounced by the filter bar). */
+  onHostFilterSearch(change: { filterId: string; term: string }): void {
+    if (change.filterId !== 'property') return;
+    const term = (change.term ?? '').trim();
+    if (term === this.hostPropertySearchTerm) return;
+    this.hostPropertySearchTerm = term;
+    this.hostPropertySearch$.next(term);
+  }
+
+  private loadHostFilterSources(): void {
+    // Re-runs the current building search (first load, and after a language change).
+    this.hostPropertySearch$.next(this.hostPropertySearchTerm);
     // All pages, not just the first — a single page of 50 silently dropped everyone after it.
     this.service.getAllAssignableEmployees().subscribe({
       next: employees => this.hostEmployees.set(employees),
@@ -648,7 +692,13 @@ export class ComplaintManagementComponent implements OnDestroy {
     this.hostPriority.set(norm(filters['priority']));
     const source = filters['source'];
     this.hostSource.set(source === 'HostApp' || source === 'ServiceApp' ? source : null);
-    this.hostPropertyId.set(filters['property'] && filters['property'] !== 'all' ? Number(filters['property']) : null);
+    const propertyId = filters['property'] && filters['property'] !== 'all' ? Number(filters['property']) : null;
+    this.hostPropertyId.set(propertyId);
+    if (propertyId === null) {
+      this.selectedHostProperty.set(null);
+    } else if (this.selectedHostProperty()?.propertyId !== propertyId) {
+      this.selectedHostProperty.set(this.hostProperties().find(p => p.propertyId === propertyId) ?? null);
+    }
     this.hostAssignedAdminUserId.set(filters['employee'] && filters['employee'] !== 'all' ? filters['employee'] : null);
     this.goToPage('hosts', 1);
     this.loadHostTickets();
@@ -684,6 +734,7 @@ export class ComplaintManagementComponent implements OnDestroy {
   resetHostFilters(): void {
     this.hostSearch.set('');
     this.hostPropertyId.set(null);
+    this.selectedHostProperty.set(null);
     this.hostAssignedAdminUserId.set(null);
     this.hostStatus.set(null);
     this.hostDepartment.set(null);

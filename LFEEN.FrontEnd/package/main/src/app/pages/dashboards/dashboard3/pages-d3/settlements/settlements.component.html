@@ -221,7 +221,7 @@
                   }
                 </div>
                 @if (row.status === 'Failed' && row.rejectionReason !== undefined) {
-                  <small class="sl-reason">{{ 'd3.settlements.rejectionReasonPrefix' | translate }}: {{ row.rejectionReason || emptyValue }}</small>
+                  <small class="sl-reason" [attr.title]="row.rejectionReason || null">{{ 'd3.settlements.rejectionReasonPrefix' | translate }}: {{ row.rejectionReason || emptyValue }}</small>
                 }
               </td>
               <td>

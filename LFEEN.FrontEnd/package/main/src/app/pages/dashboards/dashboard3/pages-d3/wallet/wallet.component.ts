@@ -41,6 +41,7 @@ import { resolveWalletError } from './interfaces/wallet-error.util';
 import { WalletService } from './services/wallet.service';
 import { appLocale } from 'src/app/utils/locale-format.util';
 import { AppPluralPipe } from 'src/app/pipes/app-plural.pipe';
+import { normalizeSearchText } from 'src/app/pages/dashboards/dashboard3/utils/search-text.util';
 
 type TypeFilter = 'all' | WalletEntryType;
 type TypeClass = 'type-topup' | 'type-charge' | 'type-refund' | 'type-adjustment' | '';
@@ -456,7 +457,7 @@ export class WalletComponent implements OnInit, OnDestroy {
       wasEdited: !!e.updatedAtUtc,
       attachments: e.attachments ?? [],
       isManual: e.type === MANUAL_ENTRY_TYPE,
-      searchText: description.toLowerCase(),
+      searchText: normalizeSearchText(description),
     };
   }
 
@@ -467,7 +468,7 @@ export class WalletComponent implements OnInit, OnDestroy {
   }
 
   private applyFilters(): void {
-    const q = this.searchQuery.trim().toLowerCase();
+    const q = normalizeSearchText(this.searchQuery); // Arabic digits as Latin (BUG-3888)
     let list = this.typeFilter === 'all' ? [...this.allEntries] : this.allEntries.filter(r => r.type === this.typeFilter);
     if (q) list = list.filter(r => r.searchText.includes(q));
     const time = (r: WalletLedgerRow) => r.date?.getTime() ?? 0;

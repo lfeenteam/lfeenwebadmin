@@ -103,6 +103,7 @@ export class ClientRatingsComponent implements OnInit {
   agentRows: ClientRatingByAgentItem[] = [];
   agentsLoading = false;
   agentsError = false;
+  agentsForbidden = false;
 
   private employees: AssignableEmployee[] = [];
   private listSub?: Subscription;
@@ -140,6 +141,7 @@ export class ClientRatingsComponent implements OnInit {
 
   setView(view: RatingsView): void {
     if (view === this.view) return;
+    if (view === 'agents' && !this.canViewAll()) return;
     this.view = view;
     this.rebuildFilters();
     this.reload();
@@ -242,6 +244,7 @@ export class ClientRatingsComponent implements OnInit {
     this.agentsSub?.unsubscribe();
     this.agentsLoading = true;
     this.agentsError = false;
+    this.agentsForbidden = false;
     this.agentsSub = this.service.getClientRatingsByAgent({
       department: this.department ?? undefined,
       from: this.fromIso(),
@@ -254,10 +257,13 @@ export class ClientRatingsComponent implements OnInit {
             .sort((a, b) => b.averageRating - a.averageRating || b.totalRated - a.totalRated);
           this.agentsLoading = false;
         },
-        error: () => {
+        error: (err: HttpErrorResponse) => {
           this.agentRows = [];
           this.agentsLoading = false;
-          this.agentsError = true;
+          // 403 = ViewAllRatings was revoked while this session still holds the old permission
+          // list; retrying can never succeed, so show the permission message instead.
+          this.agentsForbidden = err?.status === 403;
+          this.agentsError = !this.agentsForbidden;
         },
       });
   }

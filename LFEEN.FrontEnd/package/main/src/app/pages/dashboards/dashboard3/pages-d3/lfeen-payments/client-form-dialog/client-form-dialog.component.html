@@ -42,7 +42,7 @@
           }
         </div>
         @if (unknownScopes.length) {
-          <small class="lp-hint">{{ 'd3.lfeenPayments.clients.unknownScopes' | translate: { scopes: unknownScopes.join('، ') } }}</small>
+          <small class="lp-hint">{{ 'd3.lfeenPayments.clients.unknownScopes' | translate: { scopes: unknownScopesText } }}</small>
         }
         @if (touched && noScopes) {
           <span class="lp-error"><i-tabler name="alert-circle" class="icon-14"></i-tabler>{{ 'd3.lfeenPayments.clients.scopesRequired' | translate }}</span>

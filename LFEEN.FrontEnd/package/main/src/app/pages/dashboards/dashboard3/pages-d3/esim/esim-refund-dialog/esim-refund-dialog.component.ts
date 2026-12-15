@@ -10,6 +10,7 @@ import { focusAfterRender } from 'src/app/utils/dialog-trigger-focus.util';
 import { ESIM_REFUND_REASON_MAX_LENGTH, EsimOrder } from '../interfaces/esim.model';
 import { resolveEsimError } from '../interfaces/esim-error.util';
 import { EsimService } from '../services/esim.service';
+import { NumericInputDirective } from '../../../directives/numeric-input.directive';
 
 export interface EsimRefundDialogData {
   orderId: string;
@@ -47,7 +48,7 @@ const STALE_CODES = new Set(['ESIM_REFUND_IN_PROGRESS', 'ESIM_ORDER_NOT_REFUNDAB
 @Component({
   selector: 'app-esim-refund-dialog',
   standalone: true,
-  imports: [FormsModule, TablerIconsModule, TranslateModule],
+  imports: [FormsModule, TablerIconsModule, TranslateModule, NumericInputDirective],
   templateUrl: './esim-refund-dialog.component.html',
   styleUrls: ['./esim-refund-dialog.component.scss', './esim-refund-dialog-layout.scss']
 })

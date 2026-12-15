@@ -113,6 +113,12 @@
 <!-- Deposit -->
 <section class="detail-section tw-animate-enter" style="animation-delay: 120ms">
   <h4 class="detail-section-title">{{ 'd3.bookings.detail.financeTab.depositTitle' | translate }}</h4>
+  @if (noDeposit) {
+  <p class="fn-note" data-testid="finance-deposit-none">
+    <i-tabler name="info-circle" class="icon-16"></i-tabler>
+    <span>{{ 'd3.bookings.detail.financeTab.noDeposit' | translate }}</span>
+  </p>
+  } @else {
   <div class="fn-list">
     <div class="fn-row">
       <span class="fn-row-label">{{ 'd3.bookings.detail.financeTab.depositTotal' | translate }}</span>
@@ -141,6 +147,7 @@
       <i-tabler name="info-circle" class="icon-16"></i-tabler>
       <span>{{ depositClosedNoteKey | translate }}</span>
     </p>
+  }
   }
 </section>
 

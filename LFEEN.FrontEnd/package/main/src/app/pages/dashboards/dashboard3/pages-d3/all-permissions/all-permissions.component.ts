@@ -121,7 +121,7 @@ export class AllPermissionsComponent implements OnInit, OnDestroy {
         const dependents = allDependencies.filter(d => d.requiredPermissionId === permission.id);
         const message = dependents.length > 0
           ? this.translate.instant('d3.toast.deletePermissionUsedAsDependencyMessage', {
-              codes: dependents.map(d => d.sourcePermissionCode).join('، ')
+              codes: dependents.map(d => d.sourcePermissionCode).join(this.currentLang === 'en' ? ', ' : '، ')
             })
           : this.translate.instant('d3.toast.deletePermissionMessage');
         this.confirmDelete(permission, message);

@@ -2,7 +2,7 @@ import { Injectable, signal, computed, inject, ResourceStatus } from '@angular/c
 import { isForbiddenError } from '../utils/transport-error.util';
 import { HttpClient } from '@angular/common/http';
 import { rxResource, toObservable } from '@angular/core/rxjs-interop';
-import { BehaviorSubject, EMPTY, Observable, forkJoin } from 'rxjs';
+import { BehaviorSubject, EMPTY, Observable, forkJoin, of } from 'rxjs';
 import { catchError, expand, map, reduce } from 'rxjs/operators';
 import { AccountItem, PaginatedAccountResponse } from '../interfaces/account.model';
 import { PaginatedPropertyResponse } from '../interfaces/building-card.model';
@@ -36,9 +36,20 @@ import { DebouncedSearch } from '../utils/debounced-search.util';
 export type UnitReviewDecision = 'approved' | 'rejected';
 export type UnitSortOrder = 'newest' | 'oldest' | 'highestOccupancy';
 
+interface BuildingTotalsRequest {
+  propertyIds: string[];
+  status: number | string;
+  search: string;
+  accountId: string;
+}
+
 export interface FilterItem {
   value: string;
   labelKey: string;
+  /** Building filter only: the building's account, so a change of account can drop it (BUG-3914). */
+  accountId?: string;
+  /** Building filter only: shown beside the name to tell same-named buildings apart. */
+  accountName?: string | null;
 }
 
 @Injectable({ providedIn: 'root' })
@@ -189,7 +200,79 @@ export class UnitsService {
 
   readonly totalBuildingPages = computed(() => this._unitsResource.value()?.totalPages ?? 1);
 
-  readonly paginatedBuildings = computed<BuildingWithUnits[]>(() => this.buildingsWithUnitsSignal());
+  /**
+   * BUG-3915: the list is paged by units (20 per page), so grouping them only tells how many
+   * of a building's units landed on this page — the header showed e.g. "13" for a building
+   * with 26. Once a page is loaded, each building on it gets its real total for the current
+   * tab and filters (the same list query with `propertyId`, one-row page, `totalCount` only).
+   * Requested only after the page itself has arrived, so the filters read here are the ones
+   * that page was loaded with.
+   */
+  private readonly _buildingTotalsResource = rxResource({
+    request: (): BuildingTotalsRequest | undefined => {
+      if (!this._unitsResource.value()) return undefined;
+      const tab = this.activeTab();
+      // That tab already pulls every unit of both its statuses, so the page count is the total.
+      if (tab === 'pendingChanges') return undefined;
+      const status = tab === 'banned' ? 'Banned' : this.tabToStatus(tab);
+      if (status === undefined) return undefined;
+      const propertyIds = this.buildingsWithUnitsSignal().map(b => b.id);
+      if (propertyIds.length === 0) return undefined;
+      return {
+        propertyIds,
+        status,
+        search:    this.search.applied(),
+        accountId: this.accountId(),
+      };
+    },
+    loader: ({ request }) => {
+      if (!request) return of(new Map<string, number | null>());
+      const { propertyIds, ...filters } = request;
+      return forkJoin(
+        propertyIds.map(propertyId => this.countUnitsInBuilding({ ...filters, propertyId }))
+      ).pipe(
+        map(counts => new Map(propertyIds.map((id, i) => [id, counts[i]] as const)))
+      );
+    },
+  });
+
+  /** One building's total in the given status and filters; null when the count couldn't be read. */
+  private countUnitsInBuilding(filters: {
+    propertyId: string;
+    status: number | string;
+    search?: string;
+    accountId?: string;
+  }): Observable<number | null> {
+    const params = new URLSearchParams({
+      pageNumber: '1',
+      pageSize:   '1',
+      propertyId: filters.propertyId,
+      status:     String(filters.status),
+    });
+    if (filters.search)    params.set('search',    filters.search);
+    if (filters.accountId) params.set('accountId', filters.accountId);
+    return this.http.get<PaginatedUnitResponse>(`${this.apiUrl}?${params}`).pipe(
+      map(res => (typeof res.totalCount === 'number' ? res.totalCount : null)),
+      // A failed count keeps the page count for that building instead of failing the list.
+      catchError(() => of(null))
+    );
+  }
+
+  /**
+   * What the units page shows: the page's buildings with their real totals (BUG-3915). The
+   * page count stays until the totals arrive, or when a building's total couldn't be read,
+   * and the number never drops below the units actually shown. `units` keeps its reference,
+   * so the unit cards don't re-render when the totals land.
+   */
+  readonly paginatedBuildings = computed<BuildingWithUnits[]>(() => {
+    const buildings = this.buildingsWithUnitsSignal();
+    const totals = this._buildingTotalsResource.value();
+    if (!totals) return buildings;
+    return buildings.map(b => {
+      const total = totals.get(b.id);
+      return total == null ? b : { ...b, unitsCount: Math.max(total, b.units.length) };
+    });
+  });
 
   // Fetches exactly the page the backend reports (page/totalPages/nextpage passed through
   // untouched), so the UI's pagination controls drive real server-side pagination instead
@@ -270,16 +353,23 @@ export class UnitsService {
    * The list of every building (2000+) is never pulled: the dropdown shows the first page and
    * typing narrows it via `search`. The caller owns the subscription (see AllUnitsComponent),
    * so leaving the page cancels any request still in flight.
+   * With an account chosen, only that account's buildings are listed and searched (BUG-3914).
    */
-  searchPropertiesForFilter(search: string): Observable<FilterItem[]> {
+  searchPropertiesForFilter(search: string, accountId = ''): Observable<FilterItem[]> {
     const params = new URLSearchParams({
       pageNumber:  '1',
       pageSize:    String(UnitsService.FILTER_PAGE_SIZE),
       newestFirst: 'true',
     });
-    if (search) params.set('search', search);
+    if (search)    params.set('search', search);
+    if (accountId) params.set('accountId', accountId);
     return this.http.get<PaginatedPropertyResponse>(`${this.propertiesApiUrl}?${params}`).pipe(
-      map(res => (res.data ?? []).map(p => ({ value: String(p.propertyId), labelKey: p.name })))
+      map(res => (res.data ?? []).map(p => ({
+        value:       String(p.propertyId),
+        labelKey:    p.name,
+        accountId:   p.accountId,
+        accountName: p.accountName,
+      })))
     );
   }
 

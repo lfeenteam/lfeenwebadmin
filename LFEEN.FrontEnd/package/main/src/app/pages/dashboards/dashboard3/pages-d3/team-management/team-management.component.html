@@ -133,6 +133,7 @@
         [totalCount]="employeeTotalCount"
         [hasFilters]="hasEmployeeFilters"
         [actions]="can()"
+        [currentUserId]="currentUserId()"
         (clearFilters)="clearEmployeeFilters()"
         (edit)="onEditEmployee($event)"
         (delete)="onDeleteEmployee($event)"

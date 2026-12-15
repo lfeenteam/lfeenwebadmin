@@ -20,6 +20,7 @@ import { SettlementsService } from '../../services/settlements.service';
 import { appLocale } from 'src/app/utils/locale-format.util';
 import { RecalculationDialogComponent, RecalculationDialogData, RecalculationDialogResult } from '../recalculation-dialog/recalculation-dialog.component';
 import { CopyService } from '../../../../services/copy.service';
+import { NumericInputDirective } from '../../../../directives/numeric-input.directive';
 
 export interface SettlementDetailDialogData {
   id: string;
@@ -184,7 +185,7 @@ const round2 = (value: number): number => Math.round(value * 100) / 100;
 @Component({
   selector: 'app-settlement-detail-dialog',
   standalone: true,
-  imports: [CommonModule, FormsModule, MaterialModule, TranslateModule, TablerIconsModule, PayoutBlockersComponent],
+  imports: [CommonModule, FormsModule, MaterialModule, TranslateModule, TablerIconsModule, PayoutBlockersComponent, NumericInputDirective],
   templateUrl: './settlement-detail-dialog.component.html',
   styleUrls: ['./settlement-detail-dialog.component.scss', './settlement-detail-layout.scss']
 })

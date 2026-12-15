@@ -85,15 +85,18 @@
         <div class="form-grid">
 
           <!-- Direction toggle: its own full-width row -->
-          <div class="direction-toggle span-2" [class.is-locked]="!!forcedDirection">
+          <div class="direction-toggle span-2" [class.is-locked]="!!forcedDirection"
+               role="group" [attr.aria-label]="'d3.wallet.adjust.directionLabel' | translate">
             <button type="button" class="direction-btn direction-btn--credit" [class.active]="direction === 'Credit'"
+                    [attr.aria-pressed]="direction === 'Credit'"
                     [disabled]="!!forcedDirection && forcedDirection !== 'Credit'" (click)="setDirection('Credit')">
-              <i-tabler name="plus" class="icon-16"></i-tabler>
+              <i-tabler name="plus" class="icon-16" aria-hidden="true"></i-tabler>
               {{ 'd3.wallet.adjust.credit' | translate }}
             </button>
             <button type="button" class="direction-btn direction-btn--debit" [class.active]="direction === 'Debit'"
+                    [attr.aria-pressed]="direction === 'Debit'"
                     [disabled]="!!forcedDirection && forcedDirection !== 'Debit'" (click)="setDirection('Debit')">
-              <i-tabler name="minus" class="icon-16"></i-tabler>
+              <i-tabler name="minus" class="icon-16" aria-hidden="true"></i-tabler>
               {{ 'd3.wallet.adjust.debit' | translate }}
             </button>
           </div>
@@ -114,9 +117,10 @@
             </div>
           } @else {
             <div class="form-field">
-              <label class="field-label">{{ 'd3.wallet.adjust.categoryLabel' | translate }}</label>
+              <label class="field-label" id="wallet-adjust-category-label">{{ 'd3.wallet.adjust.categoryLabel' | translate }}</label>
               <mat-select
                 class="field-select"
+                aria-labelledby="wallet-adjust-category-label"
                 [(ngModel)]="category"
                 (selectionChange)="onCategoryChange()"
                 disableOptionCentering
@@ -130,12 +134,14 @@
 
           @if (!shouldNotExist) {
             <div class="form-field">
-              <label class="field-label">{{ (isCorrection ? 'd3.wallet.correct.correctAmountLabel' : 'd3.wallet.adjust.amountLabel') | translate }}</label>
+              <label class="field-label" for="wallet-adjust-amount">{{ (isCorrection ? 'd3.wallet.correct.correctAmountLabel' : 'd3.wallet.adjust.amountLabel') | translate }}</label>
               <div class="field-input-wrap">
+                <!-- text + appNumericInput, not type=number: that drops Arabic digits «١٥٠» (BUG-3887) -->
                 <input
-                  type="number"
-                  min="0"
-                  step="0.01"
+                  id="wallet-adjust-amount"
+                  type="text"
+                  inputmode="decimal"
+                  appNumericInput="decimal"
                   class="field-input"
                   placeholder="0.00"
                   [(ngModel)]="amount" />
@@ -161,15 +167,18 @@
           }
 
           <div class="form-field span-2">
-            <label class="field-label">{{ 'd3.wallet.adjust.reasonLabel' | translate }}</label>
+            <label class="field-label" for="wallet-adjust-reason">{{ 'd3.wallet.adjust.reasonLabel' | translate }}</label>
             <textarea
+              id="wallet-adjust-reason"
               class="reason-textarea"
               rows="2"
+              aria-describedby="wallet-adjust-reason-hint"
+              [attr.aria-invalid]="reasonRequired && !reason.trim() ? true : null"
               [attr.maxlength]="reasonMax"
               [placeholder]="'d3.wallet.adjust.reasonPlaceholder' | translate"
               [(ngModel)]="reason">
             </textarea>
-            <span class="field-hint" [class.field-hint--danger]="reasonRequired && !reason.trim()">
+            <span id="wallet-adjust-reason-hint" class="field-hint" [class.field-hint--danger]="reasonRequired && !reason.trim()">
               * {{ (reasonRequired ? 'd3.wallet.adjust.reasonRequiredHint' : 'd3.wallet.adjust.reasonHint') | translate }}
             </span>
           </div>

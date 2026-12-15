@@ -363,13 +363,14 @@ export class UnitImagesReviewComponent implements OnInit, OnDestroy {
 
   /**
    * classificationCategory comes from the API as a raw English key (e.g. "Room"),
-   * unlike classificationLabel which the backend already localizes. Translate it here,
-   * falling back to the raw value for any key we don't have a translation for.
+   * unlike classificationLabel which the backend already localizes. Translate it here;
+   * a category we have no translation for is hidden rather than shown as raw English.
    */
   private localizeCategory(category: string | null | undefined): string {
-    if (!category) return '';
-    const key = `d3.unitReview.imagesView.classificationCategory.${category}`;
+    const trimmed = category?.trim();
+    if (!trimmed) return '';
+    const key = `d3.unitReview.imagesView.classificationCategory.${trimmed}`;
     const label = this.translate.instant(key);
-    return label === key ? category : label;
+    return typeof label === 'string' && label !== key ? label : '';
   }
 }

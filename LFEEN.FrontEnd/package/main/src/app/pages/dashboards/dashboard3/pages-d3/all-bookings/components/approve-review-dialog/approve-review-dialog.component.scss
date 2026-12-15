@@ -171,7 +171,12 @@ $d3-surface:   var(--d3-slate-50);
     cursor: pointer;
     transition: background 0.15s, color 0.15s;
 
-    &:hover:not(:disabled) { background: var(--d3-slate-200); }
+    &:hover:not([aria-disabled='true']) { background: var(--d3-slate-200); }
+
+    &:focus-visible {
+      outline: 2px solid var(--d3-gray-400);
+      outline-offset: 1px;
+    }
 
     &.picked {
       background: $d3-red-light;
@@ -179,7 +184,10 @@ $d3-surface:   var(--d3-slate-50);
       font-weight: 800;
     }
 
-    &:disabled { cursor: default; }
+    &[aria-disabled='true'] {
+      cursor: default;
+      pointer-events: none;
+    }
   }
 
   .input-wrapper {

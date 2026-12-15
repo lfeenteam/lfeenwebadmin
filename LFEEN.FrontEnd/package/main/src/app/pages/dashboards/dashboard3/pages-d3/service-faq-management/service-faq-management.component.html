@@ -41,18 +41,16 @@
           <span class="stat-value" [appCountUp]="statsReady() ? activeCount() : '—'"></span>
           <span class="stat-label">{{ 'd3.faq.stats.active' | translate }}</span>
         </div>
-        @if (includeInactive()) {
-          <div class="stat-meter" [attr.title]="statsReady() ? activePercent() + '% ' + ('d3.faq.stats.activeRate' | translate) : null">
-            <span class="stat-meter-fill" [style.width.%]="statsReady() ? activePercent() : 0"></span>
-          </div>
-          <span class="stat-percent" [appCountUp]="statsReady() ? activePercent() : ''" countUpSuffix="%"></span>
-        }
+        <div class="stat-meter" [attr.title]="statsReady() ? activePercent() + '% ' + ('d3.faq.stats.activeRate' | translate) : null">
+          <span class="stat-meter-fill" [style.width.%]="statsReady() ? activePercent() : 0"></span>
+        </div>
+        <span class="stat-percent" [appCountUp]="statsReady() ? activePercent() : ''" countUpSuffix="%"></span>
       </div>
 
       <div class="stat-card stat-inactive" style="--d: 2">
         <span class="stat-icon"><i-tabler name="circle-off" class="icon-20"></i-tabler></span>
         <div class="stat-body">
-          <span class="stat-value" [appCountUp]="statsReady() && includeInactive() ? inactiveCount() : '—'"></span>
+          <span class="stat-value" [appCountUp]="statsReady() ? inactiveCount() : '—'"></span>
           <span class="stat-label">{{ 'd3.faq.stats.inactive' | translate }}</span>
         </div>
       </div>

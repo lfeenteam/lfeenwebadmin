@@ -140,7 +140,13 @@ export class AdditionalConditionsPendingComponent implements OnInit {
   ngOnInit(): void {
     this.search$
       .pipe(debounceTime(400), distinctUntilChanged(), takeUntilDestroyed(this.destroyRef))
-      .subscribe(() => this.load());
+      .subscribe(() => {
+        // BUG-3941: the level badges follow the search like the summary card does.
+        // The old numbers stay until the new ones land — blanking them would resize
+        // the tabs and make the thumb slide on every keystroke.
+        this.loadCounts();
+        this.load();
+      });
 
     this.translate.onLangChange
       .pipe(takeUntilDestroyed(this.destroyRef))
@@ -267,8 +273,8 @@ export class AdditionalConditionsPendingComponent implements OnInit {
         if (scope !== this.activeTab || view !== this.activeView) return;
         this.items = append ? [...this.items, ...res.items] : res.items;
         this.hasNextPage = res.hasNextPage;
-        // Without a search filter the list total is the tab's real count for this view.
-        if (!search) this.counts[scope] = this.countFrom(res);
+        // The tab's badge follows the same search as the summary card (BUG-3941).
+        this.counts[scope] = this.countFrom(res);
         if (res.stats) {
           this.summary = {
             pending: res.stats.awaitingReview ?? 0,
@@ -289,13 +295,19 @@ export class AdditionalConditionsPendingComponent implements OnInit {
     });
   }
 
+  /** Badges of the other levels, with the current search (BUG-3941). */
   private loadCounts(): void {
     const view = this.activeView;
+    const search = this.search.trim();
+    // A reply for an older view or search must not overwrite a newer one.
+    const current = () => view === this.activeView && search === this.search.trim();
     this.tabs.filter(t => t !== this.activeTab).forEach(scope => {
-      this.service.list(scope, { status: this.statusFilter, pageNumber: 1, pageSize: 1 }).subscribe({
-        next: (res) => { if (view === this.activeView) this.counts[scope] = this.countFrom(res); setTimeout(() => this.moveThumb()); },
-        error: () => { if (view === this.activeView) this.counts[scope] = null; }
-      });
+      this.service.list(scope, { status: this.statusFilter, search: search || undefined, pageNumber: 1, pageSize: 1 })
+        .pipe(takeUntilDestroyed(this.destroyRef))
+        .subscribe({
+          next: (res) => { if (current()) this.counts[scope] = this.countFrom(res); setTimeout(() => this.moveThumb()); },
+          error: () => { if (current()) this.counts[scope] = null; }
+        });
     });
   }
 

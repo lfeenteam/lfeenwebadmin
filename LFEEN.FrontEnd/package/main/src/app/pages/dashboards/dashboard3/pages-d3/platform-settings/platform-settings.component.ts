@@ -26,6 +26,7 @@ import {
 import { ReviewConfirmDialogComponent } from '../build-review/review-confirm-dialog/review-confirm-dialog.component';
 import { HasUnsavedChanges } from 'src/app/guards/unsaved-changes.guard';
 import { confirmLeaveUnsaved } from 'src/app/utils/confirm-leave-unsaved.util';
+import { NumericInputDirective } from '../../directives/numeric-input.directive';
 
 type GeneralField = keyof UpdatePlatformGeneralSettings;
 
@@ -70,7 +71,7 @@ interface LoginLog {
 @Component({
   selector: 'app-platform-settings',
   standalone: true,
-  imports: [CommonModule, FormsModule, TablerIconsModule, TranslateModule, MaterialModule],
+  imports: [CommonModule, FormsModule, TablerIconsModule, TranslateModule, MaterialModule, NumericInputDirective],
   templateUrl: './platform-settings.component.html',
   styleUrl: './platform-settings.component.scss'
 })

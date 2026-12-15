@@ -12,6 +12,7 @@ import { transportErrorMessage } from '../../../utils/transport-error.util';
 import { UnitAutoApprovalSettings } from '../../../interfaces/unit-card.model';
 import { appLocale } from 'src/app/utils/locale-format.util';
 import { maxDecimalsValidator } from '../../../utils/number-validators';
+import { NumericInputDirective } from '../../../directives/numeric-input.directive';
 
 type SettingsField = 'pricingTolerancePercent' | 'depositTolerancePercent';
 
@@ -24,7 +25,7 @@ const EXAMPLE_BASE: Record<SettingsField, number> = {
 @Component({
   selector: 'app-auto-approval-settings-dialog',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, MaterialModule, TablerIconsModule, TranslateModule],
+  imports: [CommonModule, ReactiveFormsModule, MaterialModule, TablerIconsModule, TranslateModule, NumericInputDirective],
   templateUrl: './auto-approval-settings-dialog.component.html',
   styleUrl: './auto-approval-settings-dialog.component.scss'
 })

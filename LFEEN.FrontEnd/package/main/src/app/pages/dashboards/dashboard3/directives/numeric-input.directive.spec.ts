@@ -73,6 +73,14 @@ describe('NumericInputDirective (BUG-2958)', () => {
     expect(host.order.hasError('required')).toBeTrue();
   });
 
+  it('decimal mode keeps «1.5» so a whole-number check can still flag it (BUG-3887)', () => {
+    // Day/count fields use decimal mode: «1.5» must not silently become 15.
+    type('price', '١٫٥');
+    expect(input('price').value).toBe('1.5');
+    expect(host.price).toBe(1.5);
+    expect(Number.isInteger(host.price)).toBeFalse();
+  });
+
   it('follows the control being disabled', () => {
     host.order.disable();
     expect(input('order').disabled).toBeTrue();

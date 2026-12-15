@@ -76,7 +76,8 @@
           @if (isEdit) {
             <div class="sfd-f">
               <label for="sf-order">{{ 'd3.serviceForm.displayOrder' | translate }}</label>
-              <input id="sf-order" type="number" min="0" step="1" class="sfd-in" [(ngModel)]="displayOrder" />
+              <!-- text + appNumericInput, not type=number: that drops Arabic digits «١٤» (BUG-3887) -->
+              <input id="sf-order" type="text" inputmode="numeric" appNumericInput="decimal" class="sfd-in" [(ngModel)]="displayOrder" />
               @if (displayOrderInvalid) { <span class="field-error">{{ 'd3.serviceForm.errors.displayOrder' | translate }}</span> }
             </div>
           }

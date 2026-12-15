@@ -116,12 +116,14 @@ export class AllUnitsComponent implements AfterViewInit, OnDestroy {
   /** Kept so the chosen entry stays in its dropdown (and on the pill) when a search doesn't return it. */
   private readonly selectedPropertyItem = signal<FilterItem | null>(null);
   private readonly selectedAccountItem  = signal<FilterItem | null>(null);
+  /** The account chosen in this page's account dropdown ('' = all); narrows the building dropdown (BUG-3914). */
+  private readonly chosenAccountId = signal('');
 
   // Owned by this component (not the root UnitsService) so leaving the page cancels any
-  // filter request still in flight; a new search term cancels the previous one.
+  // filter request still in flight; a new search term or account cancels the previous one.
   private readonly propertiesFilterResource = rxResource({
-    request: () => this.propertyFilterSearch(),
-    loader: ({ request }) => this.unitsService.searchPropertiesForFilter(request),
+    request: () => ({ search: this.propertyFilterSearch(), accountId: this.chosenAccountId() }),
+    loader: ({ request }) => this.unitsService.searchPropertiesForFilter(request.search, request.accountId),
   });
   private readonly accountsFilterResource = rxResource({
     request: () => this.accountFilterSearch(),
@@ -140,8 +142,8 @@ export class AllUnitsComponent implements AfterViewInit, OnDestroy {
 
   private findFilterItem(filterId: string, value: string): FilterItem | null {
     if (!value) return null;
-    const item = this.filterOptions.find(f => f.id === filterId)?.items.find(i => i.value === value);
-    return item ? { value: item.value, labelKey: item.labelKey } : null;
+    const item = this.filterOptions.find(f => f.id === filterId)?.items.find(i => i.value === value) as FilterItem | undefined;
+    return item ? { value: item.value, labelKey: item.labelKey, accountId: item.accountId, accountName: item.accountName } : null;
   }
 
   retryLoad(): void {
@@ -366,6 +368,7 @@ export class AllUnitsComponent implements AfterViewInit, OnDestroy {
     this.activeFilters = { account: 'all', property: 'all' };
     this.selectedAccountItem.set(null);
     this.selectedPropertyItem.set(null);
+    this.chosenAccountId.set('');
     this.unitsService.setAccountFilter('');
     this.unitsService.setPropertyFilter('');
   }
@@ -373,8 +376,19 @@ export class AllUnitsComponent implements AfterViewInit, OnDestroy {
   onFiltersChange(filters: Record<string, string>): void {
     this.selectedFilters = { ...this.selectedFilters, ...filters };
     const accountId  = filters['account']  === 'all' ? '' : (filters['account']  ?? '');
-    const propertyId = filters['property'] === 'all' ? '' : (filters['property'] ?? '');
+    let   propertyId = filters['property'] === 'all' ? '' : (filters['property'] ?? '');
     const sort       = (filters['sort'] ?? 'newest') as UnitSortOrder;
+    // BUG-3914: moving to another account drops a chosen building that isn't that account's
+    // (or whose account isn't known, e.g. one opened from a link), instead of listing nothing.
+    // Going back to "all accounts" keeps it.
+    if (propertyId && accountId && accountId !== this.chosenAccountId()) {
+      const property = this.findFilterItem('property', propertyId) ?? this.selectedPropertyItem();
+      if (property?.accountId !== accountId) {
+        propertyId = '';
+        this.selectedFilters = { ...this.selectedFilters, property: 'all' };
+      }
+    }
+    this.chosenAccountId.set(accountId);
     this.selectedAccountItem.set(this.findFilterItem('account', accountId));
     this.selectedPropertyItem.set(this.findFilterItem('property', propertyId));
     this.unitsService.setAccountFilter(accountId);
@@ -434,6 +448,15 @@ export class AllUnitsComponent implements AfterViewInit, OnDestroy {
       return this.translate.instant(id === 'account' ? 'd3.allUnits.filters.allAccounts' : 'd3.allUnits.filters.allProperties');
     }
     return this.translate.instant(item.labelKey);
+  }
+
+  /**
+   * The owning account shown beside a building in its dropdown while no account is chosen,
+   * so same-named buildings can be told apart (BUG-3914). Empty once an account narrows the list.
+   */
+  propertyOwner(id: string, item: FilterItem): string {
+    if (id !== 'property' || item.value === 'all' || this.chosenAccountId()) return '';
+    return item.accountName?.trim() ?? '';
   }
 
   ddLabel(id: string): string {

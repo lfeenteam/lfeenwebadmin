@@ -253,7 +253,7 @@
                 <div class="po-stat">
                   <small><i-tabler name="users" class="icon-14"></i-tabler>{{ "d3.platformOffers.stats.customers" | translate }}</small>
                   <b>{{ s.uniqueCustomersCount | number }}</b>
-                  <em>{{ "d3.platformOffers.layout.inUnits" | translate: { count: s.totalUnitsCount } }}</em>
+                  <em>{{ "d3.platformOffers.layout.inUnits" | appPlural: s.totalUnitsCount }}</em>
                 </div>
               </div>
               <section class="po-group po-month">

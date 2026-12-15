@@ -37,6 +37,11 @@ interface FinanceSummaryView {
   refundDue: number;
   paidAmount: number;
   deposit: {
+    /**
+     * The unit takes a deposit (or one was paid anyway). False only when the API says the unit
+     * has none and nothing was paid, so the tab says so instead of showing a 0 deposit.
+     */
+    hasDeposit: boolean;
     total: number;
     paid: number;
     /** As the API sends it; read depositRemaining for the shown value. */
@@ -125,6 +130,9 @@ export class BookingFinanceTabComponent implements OnChanges {
       // paying, so it is never worked out from a negative remainder here.
       refundDue: Math.max(0, item.refundDueAmount ?? 0),
       deposit: {
+        // An older API without unitHasDeposit keeps showing the amounts as before. A deposit
+        // already paid is never hidden, even if the unit dropped its deposit afterwards.
+        hasDeposit: item.unitHasDeposit !== false || (item.paidDepositAmount ?? 0) > 0,
         total: item.requiredDepositAmount ?? 0,
         paid: item.paidDepositAmount ?? 0,
         remaining: item.remainingDepositAmount ?? 0,
@@ -133,12 +141,18 @@ export class BookingFinanceTabComponent implements OnChanges {
     };
   }
 
+  /** The unit has no deposit: the tab says «لا يوجد مبلغ تأمين» instead of 0 / 0 / 0. */
+  get noDeposit(): boolean {
+    return !!this.finance && !this.finance.deposit.hasDeposit;
+  }
+
   /**
    * A closed booking collects no deposit. The API says so with depositCollectionClosed;
    * the booking status covers an older API that still sends the full required amount.
+   * Not shown for a unit without a deposit: there was never one to collect.
    */
   get depositClosed(): boolean {
-    return !!this.finance && (this.finance.deposit.closedByApi
+    return !!this.finance && !this.noDeposit && (this.finance.deposit.closedByApi
       || (!!this.bookingStatus && DEPOSIT_CLOSED_STATUSES.has(this.bookingStatus)));
   }
 

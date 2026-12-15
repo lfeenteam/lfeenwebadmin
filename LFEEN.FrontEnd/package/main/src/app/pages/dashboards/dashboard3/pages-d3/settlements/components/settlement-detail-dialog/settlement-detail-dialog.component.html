@@ -606,10 +606,11 @@
       <div class="form-field">
         <label class="field-label">{{ 'd3.settlements.detail.actualAmount' | translate }}</label>
         <div class="field-input-wrap">
+          <!-- text + appNumericInput, not type=number: that drops Arabic digits «١٥٠» (BUG-3887) -->
           <input
-            type="number"
-            min="0"
-            step="0.01"
+            type="text"
+            inputmode="decimal"
+            appNumericInput="decimal"
             class="field-input"
             [placeholder]="data.amountFormatted"
             [(ngModel)]="actualAmount" />

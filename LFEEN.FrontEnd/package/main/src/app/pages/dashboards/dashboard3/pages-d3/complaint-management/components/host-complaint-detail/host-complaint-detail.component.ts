@@ -2,6 +2,7 @@ import { Component, inject, signal, computed, OnInit, OnDestroy, effect, Destroy
 import { A11yModule } from '@angular/cdk/a11y';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
+import { HttpErrorResponse } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { PAGE_ACCESS, canAccessPage } from 'src/app/guards/page-access';
@@ -464,12 +465,36 @@ export class HostComplaintDetailComponent implements OnInit, OnDestroy {
             });
           }
         },
-        error: () => {
+        error: err => {
           if (id !== this.ticketId) return;
           this.sendingReply.set(false);
-          this.toastr.error(this.translate.instant('d3.toast.errorOp'));
+          // BUG-3911: show the server's own reason (e.g. the ticket was closed elsewhere)
+          // and re-read the ticket so the page stops offering a reply it will refuse.
+          this.toastr.error(this.service.assignErrorMessage(err) ?? this.translate.instant('d3.toast.errorOp'));
+          this.refreshAfterRejectedWrite(id, err);
         },
       });
+    });
+  }
+
+  /**
+   * BUG-3911: there is no live update on this page, so the ticket can be closed elsewhere
+   * (by the host or another admin) while it is open here. When a write is refused as invalid
+   * or missing, re-read the ticket quietly — without resetting the page or the draft — so a
+   * now-closed ticket locks the reply box and the close button on its own. `onDone` is told
+   * whether the fresh ticket turned out closed.
+   */
+  private refreshAfterRejectedWrite(id: string, err: unknown, onDone?: (closed: boolean) => void): void {
+    const status = err instanceof HttpErrorResponse ? err.status : 0;
+    if (status !== 400 && status !== 404 && status !== 409) { onDone?.(false); return; }
+    this.service.getTicketById(id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: detail => {
+        if (id !== this.ticketId) return;
+        this.ticket.set(detail);
+        this.loadedAt = Date.now();
+        onDone?.(this.isClosed());
+      },
+      error: () => { if (id === this.ticketId) onDone?.(false); },
     });
   }
 
@@ -532,10 +557,21 @@ export class HostComplaintDetailComponent implements OnInit, OnDestroy {
           queryParams: { tab: 'resolved' },
         });
       },
-      error: () => {
+      error: err => {
         if (id !== this.ticketId) return;
         this.closingTicket.set(false);
-        this.closeError.set(this.translate.instant('d3.complaints.closeDialog.error'));
+        // BUG-3911: the server's reason first; the generic text only when it sent none.
+        const message = this.service.assignErrorMessage(err) ?? this.translate.instant('d3.complaints.closeDialog.error');
+        this.closeError.set(message);
+        this.refreshAfterRejectedWrite(id, err, closed => {
+          // Already closed elsewhere: the dialog has nothing left to do — drop it and keep
+          // the reason visible as a toast while the page now shows the closed ticket.
+          if (!closed || !this.showCloseDialog()) return;
+          this.showCloseDialog.set(false);
+          this.closeNote = '';
+          this.closeError.set(null);
+          this.toastr.error(message);
+        });
       },
     });
   }

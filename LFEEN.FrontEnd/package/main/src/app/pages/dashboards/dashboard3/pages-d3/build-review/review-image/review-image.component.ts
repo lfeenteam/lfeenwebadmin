@@ -125,7 +125,7 @@ export class ReviewImageComponent implements OnInit {
       if (rejected.length > 0) {
         result.push({
           title: g.groupLabel,
-          reason: rejected.map(p => p.rejectionReason).filter(Boolean).join('، ')
+          reason: rejected.map(p => p.rejectionReason).filter(Boolean).join(this.translate.currentLang === 'en' ? ', ' : '، ')
         });
       }
     }

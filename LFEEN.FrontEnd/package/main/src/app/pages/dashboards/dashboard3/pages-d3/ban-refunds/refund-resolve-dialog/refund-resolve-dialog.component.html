@@ -48,7 +48,8 @@
       {{ (isWalletCredit ? 'd3.banRefunds.resolveDialog.walletAmountLabel' : 'd3.banRefunds.resolveDialog.amountLabel') | translate }}
       <span class="rr-req">*</span>
     </label>
-    <input id="br-resolve-amount" name="amount" class="rf-input" type="number" inputmode="decimal" min="0" step="0.01"
+    <!-- text + appNumericInput, not type=number: that drops Arabic digits «١٥٠» (BUG-3887) -->
+    <input id="br-resolve-amount" name="amount" class="rf-input" type="text" inputmode="decimal" appNumericInput="decimal"
       dir="ltr" [(ngModel)]="amount" [disabled]="submitting" [class.has-error]="submitted && amountError" />
     @if (submitted && amountError) {
       <span class="rf-error">{{ amountError | translate: { amount: amountText, currency: data.currencyLabel } }}</span>

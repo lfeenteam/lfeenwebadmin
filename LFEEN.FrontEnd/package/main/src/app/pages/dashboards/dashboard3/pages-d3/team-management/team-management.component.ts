@@ -35,6 +35,7 @@ import { appLocale } from 'src/app/utils/locale-format.util';
 import { PermissionService } from '../../services/permission.service';
 import { canToggleActive } from 'src/app/guards/page-access';
 import { AppPluralPipe } from 'src/app/pipes/app-plural.pipe';
+import { employeeActionErrorMessage, isEmployeeGoneError } from './employee-action-error.util';
 
 @Component({
   selector: 'app-team-management',
@@ -71,6 +72,9 @@ export class TeamManagementComponent implements OnInit, OnDestroy {
   readonly canViewAudits = computed(() =>
     this.loginService.permissions().some(p => p.toLowerCase() === 'operationaudits.view')
   );
+
+  /** The signed-in admin: their own row hides Deactivate / Delete (the API refuses both, BUG-3908). */
+  readonly currentUserId = computed<string | null>(() => this.loginService.currentUser()?.userId ?? null);
 
   private readonly perms = inject(PermissionService);
   /**
@@ -501,9 +505,7 @@ export class TeamManagementComponent implements OnInit, OnDestroy {
             if (this.departmentId) this.loadDepartmentDetails(this.departmentId);
             else this.loadAllEmployees();
           },
-          error: (err) => {
-            this.toastr.error(this.translate.instant('d3.toast.deleteEmployeeError'));
-          }
+          error: (err) => this.onEmployeeActionError(err, 'd3.toast.deleteEmployeeError')
         });
       }
     });
@@ -534,13 +536,25 @@ export class TeamManagementComponent implements OnInit, OnDestroy {
             if (this.departmentId) this.loadDepartmentDetails(this.departmentId);
             else this.loadAllEmployees();
           },
-          error: (err) => {
-            const errorKey = isActivating ? 'd3.toast.activateEmployeeError' : 'd3.toast.deactivateEmployeeError';
-            this.toastr.error(this.translate.instant(errorKey));
-          }
+          error: (err) => this.onEmployeeActionError(
+            err,
+            isActivating ? 'd3.toast.activateEmployeeError' : 'd3.toast.deactivateEmployeeError'
+          )
         });
       }
     });
+  }
+
+  /**
+   * A refused delete / activate / deactivate: show the server's reason (own account, super admin…),
+   * and reload when the employee is already gone so the stale row disappears (BUG-3908).
+   */
+  private onEmployeeActionError(err: unknown, fallbackKey: string): void {
+    this.toastr.error(employeeActionErrorMessage(err, this.translate, fallbackKey));
+    if (isEmployeeGoneError(err)) {
+      if (this.departmentId) this.loadDepartmentDetails(this.departmentId);
+      else this.loadAllEmployees();
+    }
   }
 
   onHeaderAction(): void {

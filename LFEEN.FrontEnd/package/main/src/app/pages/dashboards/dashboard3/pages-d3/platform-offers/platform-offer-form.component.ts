@@ -10,7 +10,15 @@ import {
   ReactiveFormsModule,
   Validators,
 } from '@angular/forms';
-import { ActivatedRoute, Router, RouterModule } from '@angular/router';
+import {
+  ActivatedRoute,
+  NavigationCancel,
+  NavigationEnd,
+  NavigationError,
+  NavigationSkipped,
+  Router,
+  RouterModule,
+} from '@angular/router';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { TablerIconsModule } from 'angular-tabler-icons';
 import { ToastrService } from 'ngx-toastr';
@@ -21,11 +29,13 @@ import {
   catchError,
   debounceTime,
   distinctUntilChanged,
+  filter,
   map,
   merge,
   of,
   startWith,
   switchMap,
+  take,
   tap,
 } from 'rxjs';
 import { MatSelect } from '@angular/material/select';
@@ -72,6 +82,7 @@ import { ForecastOfferPrefill, parseForecastOfferPrefill } from './platform-offe
 import { AppPluralPipe } from 'src/app/pipes/app-plural.pipe';
 import { FieldErrorDirective } from '../../directives/field-error.directive';
 import { DashboardEmptyComponent } from 'src/app/components/dashboard3/dashboard-empty/dashboard-empty.component';
+import { NumericInputDirective } from '../../directives/numeric-input.directive';
 
 /** A whole number from 0 to `max` (the API binds these fields as int). */
 const wholeCount = (max: number) => [Validators.min(0), maxValueValidator(max), wholeNumberValidator];
@@ -90,7 +101,8 @@ const wholeCount = (max: number) => [Validators.min(0), maxValueValidator(max), 
     TimeSelectComponent,
     AppPluralPipe,
     FieldErrorDirective,
-    DashboardEmptyComponent
+    DashboardEmptyComponent,
+    NumericInputDirective
   ],
   templateUrl: './platform-offer-form.component.html',
   styleUrls: ['./platform-offers.component.scss', './platform-offers-layout.scss'],
@@ -108,6 +120,7 @@ export class PlatformOfferFormComponent implements OnInit, HasUnsavedChanges {
   private toast = inject(ToastrService);
   private code$ = new Subject<string>();
   private destroyRef = inject(DestroyRef);
+  private destroyed = false;
   private reload$ = new Subject<void>();
   private perms = inject(PermissionService);
   /**
@@ -243,6 +256,7 @@ export class PlatformOfferFormComponent implements OnInit, HasUnsavedChanges {
     return label === key ? '—' : label;
   }
   ngOnInit() {
+    this.destroyRef.onDestroy(() => (this.destroyed = true));
     this.syncCodeValidators();
     this.form.controls.triggerType.valueChanges.subscribe(() =>
       this.syncCodeValidators(),
@@ -959,6 +973,13 @@ export class PlatformOfferFormComponent implements OnInit, HasUnsavedChanges {
     return confirmLeaveUnsaved(this.dialog);
   }
 
+  /** The save in flight (BUG-3885): leaving meanwhile waits for it instead of warning. */
+  private saveInFlight: Promise<boolean> | null = null;
+
+  pendingSave(): Promise<boolean> | null {
+    return this.saveInFlight;
+  }
+
   @HostListener('window:beforeunload', ['$event'])
   onBeforeUnload(event: BeforeUnloadEvent): void {
     if (this.hasUnsavedChanges()) {
@@ -1044,6 +1065,13 @@ export class PlatformOfferFormComponent implements OnInit, HasUnsavedChanges {
     // The offer the admin is saving, kept even if the URL moves on while the request runs.
     const id = this.id;
     const value = this.cleanValue();
+    let settle: (ok: boolean) => void = () => {};
+    const inFlight = new Promise<boolean>((resolve) => (settle = resolve));
+    this.saveInFlight = inFlight;
+    const finish = (ok: boolean) => {
+      if (this.saveInFlight === inFlight) this.saveInFlight = null;
+      settle(ok);
+    };
     const onDone = (newId?: number) => {
       this.saved = true;
       this.toast.success(this.tr.instant('d3.platformOffers.saved'));
@@ -1051,12 +1079,14 @@ export class PlatformOfferFormComponent implements OnInit, HasUnsavedChanges {
       // before the (async) navigation lands would let one more click create a duplicate offer.
       const savedId = id || (typeof newId === 'number' && newId > 0 ? newId : undefined);
       const target = savedId ? [...this.listLink(), savedId] : this.listLink();
-      this.router.navigate(target).then(
-        (ok) => !ok && this.saving.set(false),
-        () => this.saving.set(false),
-      );
+      // BUG-3885: the admin clicked away while saving and that navigation waits on this save
+      // in the leave guard. Let it go where the admin asked instead of replacing it with ours.
+      if (this.router.getCurrentNavigation()) this.leaveAfterNavigation(id, target);
+      else this.goAfterSave(target);
+      finish(true);
     };
     const onErr = (e: unknown) => {
+      finish(false);
       this.saving.set(false);
       // The form now shows another offer: its fields must not get this save's errors.
       if (this.id !== id) {
@@ -1090,5 +1120,48 @@ export class PlatformOfferFormComponent implements OnInit, HasUnsavedChanges {
       this.service
         .create(value, this.banner)
         .subscribe({ next: (r) => onDone(r), error: onErr });
+  }
+
+  /** After a save: to the saved offer (or the list). The button stays locked until it lands. */
+  private goAfterSave(target: unknown[]) {
+    this.router.navigate(target).then(
+      (ok) => !ok && this.saving.set(false),
+      () => this.saving.set(false),
+    );
+  }
+
+  /**
+   * The save landed while the admin's own navigation was waiting on it. That navigation
+   * normally leaves this page; if it ends with the form still here (cancelled, or blocked
+   * further on), fall back to the usual post-save page so a saved form is never left
+   * open to be submitted again.
+   */
+  private leaveAfterNavigation(savedOfferId: number | undefined, target: unknown[]) {
+    this.router.events
+      .pipe(
+        filter(
+          (e) =>
+            e instanceof NavigationEnd ||
+            e instanceof NavigationCancel ||
+            e instanceof NavigationError ||
+            e instanceof NavigationSkipped,
+        ),
+        take(1),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe(() =>
+        // A redirect starts its navigation right after the cancel: let it begin first.
+        setTimeout(() => {
+          if (this.destroyed) return;
+          if (this.router.getCurrentNavigation()) {
+            this.leaveAfterNavigation(savedOfferId, target);
+          } else if (this.id !== savedOfferId) {
+            // The admin went to another offer on this same form: they are where they asked.
+            this.saving.set(false);
+          } else {
+            this.goAfterSave(target);
+          }
+        }),
+      );
   }
 }

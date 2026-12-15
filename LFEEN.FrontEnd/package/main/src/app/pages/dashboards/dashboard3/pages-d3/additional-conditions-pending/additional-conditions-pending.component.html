@@ -19,7 +19,7 @@
   <!-- Status summary of the active level; each part filters the list -->
   <section class="acp-summary">
     <div class="acp-total">
-      <small>{{ 'd3.additionalConditions.layout.total' | translate }}</small>
+      <small>{{ (search.trim() ? 'd3.additionalConditions.layout.totalSearch' : 'd3.additionalConditions.layout.total') | translate }}</small>
       <b>{{ summary ? summaryTotal : '—' }}</b>
       <em>{{ ('d3.additionalConditions.layout.totalIn.' + activeTab) | translate }}</em>
     </div>

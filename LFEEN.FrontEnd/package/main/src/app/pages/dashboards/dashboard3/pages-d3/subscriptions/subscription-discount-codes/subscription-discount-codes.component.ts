@@ -22,6 +22,7 @@ import { CreateDiscountCodeDialogComponent, CreateDiscountCodeDialogData } from 
 import { appLocale } from 'src/app/utils/locale-format.util';
 import { CopyService } from '../../../services/copy.service';
 import { captureDialogTrigger, refocusTriggerOr } from 'src/app/utils/dialog-trigger-focus.util';
+import { normalizeSearchText } from 'src/app/pages/dashboards/dashboard3/utils/search-text.util';
 
 interface DiscountCodeRow {
   code: SubscriptionDiscountCode;
@@ -192,8 +193,8 @@ export class SubscriptionDiscountCodesComponent implements OnInit {
   search = '';
 
   get visibleRows(): DiscountCodeRow[] {
-    const q = this.search.trim().toLowerCase();
-    return this.rows.filter(r => (this.stateFilter === 'all' || r.state === this.stateFilter) && (!q || r.code.code.toLowerCase().includes(q)));
+    const q = normalizeSearchText(this.search); // «SAVE٢٠» finds «SAVE20» (BUG-3888)
+    return this.rows.filter(r => (this.stateFilter === 'all' || r.state === this.stateFilter) && (!q || normalizeSearchText(r.code.code).includes(q)));
   }
 
   stateCount(state: DiscountCodeState | 'all'): number {

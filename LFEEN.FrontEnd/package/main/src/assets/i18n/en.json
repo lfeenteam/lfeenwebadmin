@@ -3302,6 +3302,7 @@
       "layout": {
         "subtitle": "Terms written by hosts; each one gets its own decision.",
         "total": "All conditions",
+        "totalSearch": "Search results",
         "totalIn": {
           "account": "In accounts",
           "property": "In buildings",
@@ -5919,7 +5920,11 @@
           "Bathroom": "Bathroom",
           "Kitchen": "Kitchen",
           "LivingRoom": "Living Room",
-          "Other": "Other"
+          "Other": "Other",
+          "Facility": "Facilities",
+          "Service": "Services",
+          "Unit": "Unit",
+          "Property": "Property"
         },
         "rejectionReasonPlaceholder": "Rejection reason...",
         "suggestedSolutionPlaceholder": "Suggested correction for host...",
@@ -6180,6 +6185,8 @@
           "distribution": "Rating distribution",
           "title": "Customer ratings",
           "subtitle": "What customers said after their support chat closed",
+          "ownTitle": "My ratings",
+          "ownSubtitle": "Customer ratings for the support chats you handled",
           "totalHint": "rated support chats",
           "satisfied": "Satisfied customers",
           "satisfiedHint": "rated 4 or 5 stars",
@@ -6299,10 +6306,6 @@
           "bookings": "Bookings",
           "other": "Other"
         },
-        "status": {
-          "new": "New",
-          "pendingAdminReply": "Awaiting admin reply"
-        },
         "allProperties": "All buildings",
         "allEmployees": "All employees",
         "dateFrom": "Date from",
@@ -6367,7 +6370,7 @@
         "typing": "Typing...",
         "noMessages": "No messages yet",
         "reconnecting": "Offline — reconnecting…",
-        "placeholder": "Type here...",
+        "placeholder": "Type your reply...",
         "resolveBtn": "Close & Resolve",
         "tooLong": "The message must not exceed 4,000 characters"
       },
@@ -6523,7 +6526,11 @@
     },
     "chatFab": {
       "title": "Help Center",
-      "subtitle": "You have {{count}} active conversations",
+      "subtitle": {
+        "zero": "You have no active conversations",
+        "one": "You have 1 active conversation",
+        "other": "You have {{count}} active conversations"
+      },
       "loading": "Loading...",
       "empty": "No active conversations right now",
       "viewAll": "View all chats",
@@ -6584,8 +6591,8 @@
         "loadError": "Couldn't load reported reviews.",
         "forbidden": "You don't have permission to view reported reviews.",
         "summary": {
-          "total": "{{count}} reported comment(s)",
-          "hidden": "{{count}} hidden, awaiting a decision"
+          "total": { "one": "1 reported comment", "other": "{{count}} reported comments" },
+          "hidden": { "one": "1 hidden, awaiting a decision", "other": "{{count}} hidden, awaiting a decision" }
         },
         "target": {
           "unit": "Unit comment",
@@ -6598,7 +6605,7 @@
         },
         "reportCount": { "one": "1 report", "other": "{{count}} reports" },
         "reasons": "Reasons:",
-        "noReason": "{{count}} without a reason",
+        "noReason": { "one": "1 without a reason", "other": "{{count}} without a reason" },
         "firstReported": "First reported {{time}}",
         "lastReported": "· last {{time}}",
         "actions": {
@@ -6833,6 +6840,7 @@
           "depositRemaining": "Remaining",
           "depositPaid": "Paid",
           "depositTotal": "Total Deposit",
+          "noDeposit": "This unit has no security deposit",
           "refundDue": "Due to guest (refund)",
           "depositClosedNote": {
             "cancelled": "Booking cancelled, no deposit is required",
@@ -7535,6 +7543,8 @@
         "refundNotRefundable": "This order can't be refunded in its current payment state",
         "refundTooLarge": "The amount is more than what's left to refund on this order",
         "refundInProgress": "A refund for this order is already in progress — try again shortly",
+        "stateChangeRejected": "This SIM's status has changed, so the action is no longer available. The data has been refreshed.",
+        "actionNotSupported": "This action isn't supported for this SIM right now. The data has been refreshed.",
         "orderNotFound": "Order not found",
         "retry": "Try again"
       },
@@ -8131,6 +8141,7 @@
         "subtitle": "Credit or debit this merchant's wallet",
         "credit": "Credit",
         "debit": "Debit",
+        "directionLabel": "Adjustment type",
         "currentBalance": "Current Balance",
         "amountLabel": "Amount",
         "categoryLabel": "Category",
@@ -8913,7 +8924,10 @@
         "DurationInDays": "Duration (days)",
         "Order": "Order",
         "Required": "Required",
-        "Key": "Field"
+        "Key": "Field",
+        "RefundSucceeded": "Refund succeeded",
+        "RefundError": "Refund error",
+        "ResultCode": "Result code"
       },
       "detailValues": {
         "Wallet": "Wallet",
@@ -8942,7 +8956,10 @@
         "ReservationSettled": "Settled",
         "ReservationTimedOut": "Reservation timed out",
         "IntegrationFieldAdded": "Integration field added",
-        "IntegrationFieldDeactivated": "Integration field deactivated"
+        "IntegrationFieldDeactivated": "Integration field deactivated",
+        "AutoExpired": "Payment window expired",
+        "PaymentDeclined": "Payment declined",
+        "AllLinesIneligible": "No eligible items"
       },
       "detailSentences": {
         "FreeServiceAppliedInstantly": "Free service applied instantly.",
@@ -9503,7 +9520,7 @@
         "noEnd": "No end date",
         "ofLimit": "of {{limit}}",
         "remaining": "{{count}} remaining",
-        "inUnits": "in {{count}} units",
+        "inUnits": { "one": "in 1 unit", "other": "in {{count}} units" },
         "monthCompare": "This month vs last month",
         "thisMonth": "This month",
         "lastMonth": "Last month",

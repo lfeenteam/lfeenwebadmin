@@ -302,7 +302,7 @@ export class RolePermissionsComponent implements OnInit, OnDestroy, HasUnsavedCh
     if (pending.size > 0) {
       this.toastr.warning(
         this.translate.instant('d3.addRolePage.dependencyBlocked', {
-          names: [...pending].map(p => this.permName(p)).join('، ')
+          names: [...pending].map(p => this.permName(p)).join(this.currentLang === 'en' ? ', ' : '، ')
         })
       );
     }
@@ -352,7 +352,7 @@ export class RolePermissionsComponent implements OnInit, OnDestroy, HasUnsavedCh
     if (dependents.length > 0) {
       this.toastr.warning(
         this.translate.instant('d3.addRolePage.dependencyBlocked', {
-          names: dependents.map(d => this.permName(d)).join('، ')
+          names: dependents.map(d => this.permName(d)).join(this.currentLang === 'en' ? ', ' : '، ')
         })
       );
       return;

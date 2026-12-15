@@ -153,7 +153,8 @@
                       [style.background]="deptTone(role.departmentId).soft" [style.color]="deptTone(role.departmentId).text">
                       <i-tabler name="user-circle" class="icon-20"></i-tabler>
                     </span>
-                    <div class="tw-min-w-0">
+                    <!-- flex-1: fill the cell so the phone-only department chip below gets the cell's width, not the role name's (BUG-3938). -->
+                    <div class="tw-min-w-0 tw-flex-1">
                       <span class="tw-block tw-text-sm tw-font-extrabold" dir="auto">{{ role.name }}</span>
                       @if (role.isManagerRole) {
                         <span class="tw-mt-1 tw-inline-flex tw-items-center tw-gap-1 tw-whitespace-nowrap tw-rounded-full tw-bg-amber-50 tw-px-2 tw-py-px tw-text-[11px] tw-font-bold tw-text-amber-700"

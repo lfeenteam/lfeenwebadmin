@@ -83,10 +83,15 @@ export const HOST_TICKET_SOURCE_OPTIONS: { value: TicketSource; labelKey: string
   { value: 'ServiceApp', labelKey: 'd3.complaints.hostFilters.source.worker' },
 ];
 
-// GET /api/tickets status codes: 1=New, 2=PendingAdminReply.
+// GET /api/tickets status codes: 1=New, 2=PendingAdminReply, 3=WaitingMerchant, 4=Resolved, 5=Closed.
+// BUG-3935: every status a row can show, labelled with the row badge keys (mapTicketStatus)
+// so the filter reads the same as the badges.
 export const HOST_TICKET_STATUS_OPTIONS: { value: string; labelKey: string }[] = [
-  { value: '1', labelKey: 'd3.complaints.hostFilters.status.new' },
-  { value: '2', labelKey: 'd3.complaints.hostFilters.status.pendingAdminReply' },
+  { value: '1', labelKey: 'd3.complaints.status.new' },
+  { value: '2', labelKey: 'd3.complaints.status.pending' },
+  { value: '3', labelKey: 'd3.complaints.status.inProgress' },
+  { value: '4', labelKey: 'd3.complaints.status.resolved' },
+  { value: '5', labelKey: 'd3.complaints.status.closed' },
 ];
 
 // GET /api/tickets department names: Technical=1, Payments=2, Bookings=3, Other=4.

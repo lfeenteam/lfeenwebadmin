@@ -22,6 +22,7 @@ import {
 } from '../../interfaces/service-faq.model';
 import { ServiceFaqFormField, parseServiceFaqError } from '../../interfaces/service-faq-error.util';
 import { ServiceFaqService } from '../../services/service-faq.service';
+import { NumericInputDirective } from '../../../../directives/numeric-input.directive';
 
 export interface ServiceFaqDialogData {
   faq?: ServiceFaqDto;
@@ -59,7 +60,7 @@ const FIELD_IDS: ReadonlyArray<readonly [ServiceFaqFormField, string]> = [
 @Component({
   selector: 'app-service-faq-dialog',
   standalone: true,
-  imports: [CommonModule, MaterialModule, TablerIconsModule, TranslateModule, ReactiveFormsModule],
+  imports: [CommonModule, MaterialModule, TablerIconsModule, TranslateModule, ReactiveFormsModule, NumericInputDirective],
   templateUrl: './service-faq-dialog.component.html',
   styleUrls: [
     '../../../faq-management/components/add-faq-dialog/add-faq-dialog.component.scss',

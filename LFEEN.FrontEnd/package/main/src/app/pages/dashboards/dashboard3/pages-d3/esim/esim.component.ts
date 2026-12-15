@@ -23,7 +23,7 @@ import {
   EsimListQuery, EsimScope, EsimStateAction, EsimStatusBucket, EsimSummary,
   esimDurationKey, esimIsClosed, esimIsUnlimited, esimStatusKey,
 } from './interfaces/esim.model';
-import { resolveEsimError } from './interfaces/esim-error.util';
+import { isEsimStateStale, resolveEsimError } from './interfaces/esim-error.util';
 import { EsimService } from './services/esim.service';
 import { EsimDetailDrawerComponent } from './esim-detail-drawer/esim-detail-drawer.component';
 import { EsimFilterDialogComponent } from './esim-filter-dialog/esim-filter-dialog.component';
@@ -486,6 +486,11 @@ export class EsimComponent implements OnInit {
       error: err => {
         this.actingId = null;
         this.toastr.error(resolveEsimError(err, this.translate));
+        // The SIM's state moved on elsewhere — re-fetch so the stale action disappears (BUG-3907).
+        if (isEsimStateStale(err)) {
+          this.load();
+          if (this.selectedSim?.esimId === esimId) this.openDetail(esimId);
+        }
       },
     });
   }

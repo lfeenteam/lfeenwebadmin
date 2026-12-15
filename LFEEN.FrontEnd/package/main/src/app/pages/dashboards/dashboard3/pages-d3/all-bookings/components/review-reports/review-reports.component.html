@@ -5,12 +5,12 @@
     <div class="queue-summary">
       @if (!loading && !loadError && !forbidden && rows.length) {
         <span class="summary-total">
-          {{ 'd3.bookings.reviewReports.summary.total' | translate: { count: fmt(rows.length) } }}
+          {{ 'd3.bookings.reviewReports.summary.total' | appPlural: rows.length }}
         </span>
         @if (highPriorityCount) {
           <span class="summary-urgent">
             <i-tabler name="eye-off" class="icon-14"></i-tabler>
-            {{ 'd3.bookings.reviewReports.summary.hidden' | translate: { count: fmt(highPriorityCount) } }}
+            {{ 'd3.bookings.reviewReports.summary.hidden' | appPlural: highPriorityCount }}
           </span>
         }
       }
@@ -84,7 +84,7 @@
                 }
                 @if (row.silentCount) {
                   <span class="reason-chip muted">
-                    {{ 'd3.bookings.reviewReports.noReason' | translate: { count: fmt(row.silentCount) } }}
+                    {{ 'd3.bookings.reviewReports.noReason' | appPlural: row.silentCount }}
                   </span>
                 }
               </div>

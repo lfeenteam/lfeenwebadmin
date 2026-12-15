@@ -181,3 +181,59 @@ describe('ComplaintService ticket client (BUG-4107)', () => {
     expect(noSession.clientUserId).toBe('u-1');
   });
 });
+
+// BUG-3918: the hosts-tab building filter only loaded the newest 50 buildings, and its search
+// box filtered those locally — older buildings ("Gulf House") could never be picked.
+describe('ComplaintService.getPropertiesForFilter (BUG-3918)', () => {
+  let service: ComplaintService;
+  let http: HttpTestingController;
+  const url = `${environment.apiBaseUrl}/api/properties`;
+  const page = (names: [number, string][]) => ({
+    data: names.map(([propertyId, name]) => ({ propertyId, name })),
+    totalCount: 2024, totalPages: 41, page: 1, pageSize: 50,
+  });
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
+    service = TestBed.inject(ComplaintService);
+    http = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => http.verify());
+
+  it('loads the newest page with no search param when no term is given', () => {
+    let result: unknown;
+    service.getPropertiesForFilter().subscribe(r => (result = r));
+    const req = http.expectOne(r => r.url === url);
+    expect(req.request.params.get('pageNumber')).toBe('1');
+    expect(req.request.params.get('pageSize')).toBe('50');
+    expect(req.request.params.get('newestFirst')).toBe('true');
+    expect(req.request.params.has('search')).toBeFalse();
+    req.flush(page([[1, 'Elite houses']]));
+    expect(result).toEqual([{ propertyId: 1, name: 'Elite houses' }]);
+  });
+
+  it('sends the trimmed term as search so the server looks through every building', () => {
+    let result: unknown;
+    service.getPropertiesForFilter('  Gulf House ').subscribe(r => (result = r));
+    const req = http.expectOne(r => r.url === url);
+    expect(req.request.params.get('search')).toBe('Gulf House');
+    expect(req.request.params.get('pageNumber')).toBe('1');
+    req.flush(page([[1987, 'Gulf House']]));
+    expect(result).toEqual([{ propertyId: 1987, name: 'Gulf House' }]);
+  });
+
+  it('sends no search for a blank term', () => {
+    service.getPropertiesForFilter('   ').subscribe();
+    const req = http.expectOne(r => r.url === url);
+    expect(req.request.params.has('search')).toBeFalse();
+    req.flush(page([]));
+  });
+
+  it('returns an empty list when the response has no data', () => {
+    let result: unknown;
+    service.getPropertiesForFilter('x').subscribe(r => (result = r));
+    http.expectOne(r => r.url === url).flush({});
+    expect(result).toEqual([]);
+  });
+});

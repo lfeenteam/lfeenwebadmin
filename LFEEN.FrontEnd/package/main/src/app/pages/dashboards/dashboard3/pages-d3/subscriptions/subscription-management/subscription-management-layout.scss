@@ -336,6 +336,8 @@ $graphite: linear-gradient(135deg, #5a5853 0%, #34332f 45%, #1a1a19 100%);
 
   small { color: rgba(255, 255, 255, 0.6); font-size: 12px; font-weight: 700; }
   h2 { margin: 0; font-size: 20px; font-weight: 900; line-height: 1.5; overflow-wrap: anywhere; }
+  // Merchant category under the name (BUG-3925); match-parent keeps a dir=auto value aligned in RTL.
+  .sm-stmt__cat { display: block; text-align: match-parent; }
 }
 
 .sm-stmt__total {
@@ -402,6 +404,8 @@ $graphite: linear-gradient(135deg, #5a5853 0%, #34332f 45%, #1a1a19 100%);
 
     b { display: block; font-size: 13.5px; font-weight: 900; }
     small { display: block; color: var(--d3-ink-500); font-size: 11.5px; font-weight: 600; }
+    // The property of a per-property line (BUG-3925)
+    small.sm-line__prop { display: flex; align-items: center; gap: 4px; min-width: 0; color: var(--d3-ink-700); font-weight: 700; overflow-wrap: anywhere; }
   }
 
   &__price {

@@ -3364,6 +3364,7 @@
       "layout": {
         "subtitle": "شروط كتبها المضيفون، ولكل شرط قرار مستقل.",
         "total": "كل الشروط",
+        "totalSearch": "نتائج البحث",
         "totalIn": {
           "account": "في الحسابات",
           "property": "في المباني",
@@ -5249,6 +5250,8 @@
           "distribution": "توزيع التقييمات",
           "title": "تقييمات العملاء",
           "subtitle": "آراء العملاء بعد إغلاق محادثات الدعم",
+          "ownTitle": "تقييماتي",
+          "ownSubtitle": "تقييمات العملاء لمحادثات الدعم التي توليتَها",
           "totalHint": "محادثة دعم تم تقييمها",
           "satisfied": "عملاء راضون",
           "satisfiedHint": "قيّموا بـ 4 أو 5 نجوم",
@@ -5371,10 +5374,6 @@
           "bookings": "الحجوزات",
           "other": "أخرى"
         },
-        "status": {
-          "new": "جديدة",
-          "pendingAdminReply": "بانتظار رد الإدارة"
-        },
         "allProperties": "كل المباني",
         "allEmployees": "كل الموظفين",
         "dateFrom": "من تاريخ",
@@ -5439,7 +5438,7 @@
         "typing": "يكتب الآن...",
         "noMessages": "لا توجد رسائل بعد",
         "reconnecting": "غير متصل — جارٍ إعادة الاتصال…",
-        "placeholder": "اكتب هنا...",
+        "placeholder": "اكتب ردّك هنا...",
         "resolveBtn": "إغلاق وحل الشكوى",
         "tooLong": "الرسالة يجب ألا تزيد عن 4000 حرف"
       },
@@ -5595,7 +5594,14 @@
     },
     "chatFab": {
       "title": "مركز المساعدة",
-      "subtitle": "لديك {{count}} محادثات نشطة",
+      "subtitle": {
+        "zero": "لا توجد لديك محادثات نشطة",
+        "one": "لديك محادثة نشطة واحدة",
+        "two": "لديك محادثتان نشطتان",
+        "few": "لديك {{count}} محادثات نشطة",
+        "many": "لديك {{count}} محادثةً نشطةً",
+        "other": "لديك {{count}} محادثة نشطة"
+      },
       "loading": "جارٍ التحميل...",
       "empty": "لا توجد محادثات نشطة حاليًا",
       "viewAll": "عرض جميع المحادثات",
@@ -5656,8 +5662,8 @@
         "loadError": "تعذّر تحميل التقييمات المُبلَّغ عنها.",
         "forbidden": "ليس لديك صلاحية لعرض التقييمات المُبلَّغ عنها.",
         "summary": {
-          "total": "{{count}} تعليق مُبلَّغ عنه",
-          "hidden": "{{count}} مخفي بانتظار القرار"
+          "total": { "one": "تعليق واحد مُبلَّغ عنه", "two": "تعليقان مُبلَّغ عنهما", "few": "{{count}} تعليقات مُبلَّغ عنها", "many": "{{count}} تعليقًا مُبلَّغًا عنه", "other": "{{count}} تعليق مُبلَّغ عنه" },
+          "hidden": { "one": "تعليق واحد مخفي بانتظار القرار", "two": "تعليقان مخفيان بانتظار القرار", "few": "{{count}} تعليقات مخفية بانتظار القرار", "many": "{{count}} تعليقًا مخفيًا بانتظار القرار", "other": "{{count}} تعليق مخفي بانتظار القرار" }
         },
         "target": {
           "unit": "تعليق على الوحدة",
@@ -5670,7 +5676,7 @@
         },
         "reportCount": { "one": "بلاغ واحد", "two": "بلاغان", "few": "{{count}} بلاغات", "many": "{{count}} بلاغًا", "other": "{{count}} بلاغ" },
         "reasons": "الأسباب:",
-        "noReason": "{{count}} بدون سبب",
+        "noReason": { "one": "بلاغ واحد بدون سبب", "two": "بلاغان بدون سبب", "few": "{{count}} بلاغات بدون سبب", "many": "{{count}} بلاغًا بدون سبب", "other": "{{count}} بلاغ بدون سبب" },
         "firstReported": "أول بلاغ {{time}}",
         "lastReported": "· آخر بلاغ {{time}}",
         "actions": {
@@ -5909,6 +5915,7 @@
           "depositRemaining": "المتبقي",
           "depositPaid": "المدفوع",
           "depositTotal": "إجمالي التأمين",
+          "noDeposit": "لا يوجد مبلغ تأمين لهذه الوحدة",
           "refundDue": "مستحق للضيف (استرداد)",
           "depositClosedNote": {
             "cancelled": "أُلغي الحجز، فلا يُطلب تأمين",
@@ -6616,6 +6623,8 @@
         "refundNotRefundable": "لا يمكن استرداد هذا الطلب بحالة الدفع الحالية",
         "refundTooLarge": "المبلغ أكبر من المتبقي للاسترداد في هذا الطلب",
         "refundInProgress": "يوجد استرداد جارٍ لهذا الطلب بالفعل، حاول مرة أخرى بعد قليل",
+        "stateChangeRejected": "تغيّرت حالة الشريحة ولم يعد هذا الإجراء متاحًا، وجرى تحديث البيانات.",
+        "actionNotSupported": "هذا الإجراء غير مدعوم لهذه الشريحة حاليًا، وجرى تحديث البيانات.",
         "orderNotFound": "لم يتم العثور على الطلب",
         "retry": "إعادة المحاولة"
       },
@@ -7212,6 +7221,7 @@
         "subtitle": "إضافة رصيد أو خصمه من محفظة هذا التاجر",
         "credit": "إضافة",
         "debit": "خصم",
+        "directionLabel": "نوع التعديل",
         "currentBalance": "الرصيد الحالي",
         "amountLabel": "المبلغ",
         "categoryLabel": "التصنيف",
@@ -8001,7 +8011,10 @@
         "DurationInDays": "المدة (بالأيام)",
         "Order": "الترتيب",
         "Required": "إلزامي",
-        "Key": "الحقل"
+        "Key": "الحقل",
+        "RefundSucceeded": "نجح الاسترداد",
+        "RefundError": "خطأ الاسترداد",
+        "ResultCode": "رمز النتيجة"
       },
       "detailValues": {
         "Wallet": "المحفظة",
@@ -8030,7 +8043,10 @@
         "ReservationSettled": "تمت التسوية",
         "ReservationTimedOut": "انتهت مهلة الحجز",
         "IntegrationFieldAdded": "إضافة حقل ربط",
-        "IntegrationFieldDeactivated": "إيقاف حقل ربط"
+        "IntegrationFieldDeactivated": "إيقاف حقل ربط",
+        "AutoExpired": "انتهت مهلة الدفع",
+        "PaymentDeclined": "رُفضت عملية الدفع",
+        "AllLinesIneligible": "جميع البنود غير مؤهَّلة"
       },
       "detailSentences": {
         "FreeServiceAppliedInstantly": "تم تطبيق الخدمة المجانية فورًا.",
@@ -9217,7 +9233,11 @@
           "Bathroom": "حمام",
           "Kitchen": "مطبخ",
           "LivingRoom": "صالة",
-          "Other": "أخرى"
+          "Other": "أخرى",
+          "Facility": "المرافق",
+          "Service": "الخدمات",
+          "Unit": "الوحدة",
+          "Property": "العقار"
         },
         "rejectionReasonPlaceholder": "سبب الرفض...",
         "suggestedSolutionPlaceholder": "الحل المقترح للمضيف...",
@@ -9600,7 +9620,7 @@
         "noEnd": "بلا تاريخ نهاية",
         "ofLimit": "من {{limit}}",
         "remaining": "المتبقي {{count}}",
-        "inUnits": "في {{count}} وحدة",
+        "inUnits": { "one": "في وحدة واحدة", "two": "في وحدتين", "few": "في {{count}} وحدات", "many": "في {{count}} وحدة", "other": "في {{count}} وحدة" },
         "monthCompare": "الشهر الحالي مقارنةً بالسابق",
         "thisMonth": "الشهر الحالي",
         "lastMonth": "الشهر السابق",

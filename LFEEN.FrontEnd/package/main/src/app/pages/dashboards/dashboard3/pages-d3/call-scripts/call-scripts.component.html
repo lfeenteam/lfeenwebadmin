@@ -35,7 +35,13 @@
       <div class="cx-kpi is-ink" style="--d: 0">
         <small><i-tabler name="files" class="icon-14"></i-tabler>{{ 'd3.callScripts.layout.kpiTotal' | translate }}</small>
         <b>{{ totalCount() }}</b>
-        <em>{{ 'd3.callScripts.layout.kpiTotalHint' | appPlural: scenarioTabs().length }}</em>
+        <em>
+          @if (usedScenarioCount() > 0) {
+            {{ 'd3.callScripts.layout.kpiTotalHint' | appPlural: usedScenarioCount() }}
+          } @else {
+            &nbsp;
+          }
+        </em>
       </div>
       <div class="cx-kpi" style="--d: 1">
         <small><i-tabler name="circle-check" class="icon-14"></i-tabler>{{ 'd3.callScripts.layout.kpiActive' | translate }}</small>

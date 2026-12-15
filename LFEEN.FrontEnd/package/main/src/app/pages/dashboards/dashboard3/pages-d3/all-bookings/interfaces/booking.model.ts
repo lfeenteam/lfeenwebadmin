@@ -169,10 +169,11 @@ export interface BookingFinancialSummary {
    * was closed without paying (ResolvedWithoutRefund). Missing on an older API.
    */
   refundDueAmount?: number;
+  /** False when the unit takes no deposit; the three amounts below are then null. */
   unitHasDeposit: boolean;
-  requiredDepositAmount: number;
-  paidDepositAmount: number;
-  remainingDepositAmount: number;
+  requiredDepositAmount: number | null;
+  paidDepositAmount: number | null;
+  remainingDepositAmount: number | null;
   /**
    * The booking is closed (cancelled / expired / no-show), so no deposit will be collected
    * and remainingDepositAmount is 0. Missing on an older API.

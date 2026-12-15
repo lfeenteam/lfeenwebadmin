@@ -23,11 +23,15 @@ export interface SubscriptionServiceItem {
   expired: boolean;
   billingModel: SubscriptionBillingModel;
   statusLabel: string;
+  /** The property a per-property line belongs to; '' for account-wide lines (BUG-3925). */
+  propertyName: string;
 }
 
 export interface SubscriberAccount {
   id: string;
   facilityName: string;
+  /** The merchant's category, already localized by the API; '' when missing (BUG-3925). */
+  category: string;
   status: SubscriptionStatus;
   statusLabel: string;
   /** monthlyEquivalentTotal: Package lines price ÷ (days ÷ 30), Transaction lines the last 30 days' usage. */
@@ -323,6 +327,8 @@ export interface ServiceSubscriber extends MerchantSubscriptionLine {
 export interface MerchantSubscription {
   accountId: string;
   merchantName?: string | null;
+  /** Hotels / Holiday Homes … — what tells two merchants with the same name apart. */
+  merchantCategory?: string | null;
   /** "Active" if any service is active, "Expired" otherwise. */
   overallStatus?: string | null;
   overallStatusLabel?: string | null;

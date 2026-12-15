@@ -49,4 +49,39 @@ describe('AllEmployeesComponent row actions (BUG-4116)', () => {
     expect(c.hasRowActions(inactive)).toBeTrue();
     expect(c.canToggle(active)).toBeTrue();
   });
+
+  describe('own row (BUG-3908)', () => {
+    const ALL = ['Create', 'Update', 'Delete', 'Activate', 'Deactivate'].map(x => `Departments.${x}`);
+    const me = { userId: 'AAAA-1111', isActive: true } as Employee;
+    const other = { userId: 'bbbb-2222', isActive: true } as Employee;
+
+    it('hides deactivate and delete on your own row, keeps edit', () => {
+      const c = make(ALL);
+      c.currentUserId = 'aaaa-1111';
+      expect(c.isSelf(me)).toBeTrue();
+      expect(c.canToggle(me)).toBeFalse();
+      expect(c.canDelete(me)).toBeFalse();
+      expect(c.hasRowActions(me)).toBeTrue();
+    });
+
+    it('other rows are unchanged', () => {
+      const c = make(ALL);
+      c.currentUserId = 'aaaa-1111';
+      expect(c.canToggle(other)).toBeTrue();
+      expect(c.canDelete(other)).toBeTrue();
+    });
+
+    it('no ⋮ on your own row when only deactivate/delete are held', () => {
+      const c = make(['Departments.Delete', 'Departments.Deactivate']);
+      c.currentUserId = 'aaaa-1111';
+      expect(c.hasRowActions(me)).toBeFalse();
+      expect(c.hasRowActions(other)).toBeTrue();
+    });
+
+    it('unknown current user: nothing is hidden', () => {
+      const c = make(ALL);
+      expect(c.isSelf(me)).toBeFalse();
+      expect(c.canDelete(me)).toBeTrue();
+    });
+  });
 });

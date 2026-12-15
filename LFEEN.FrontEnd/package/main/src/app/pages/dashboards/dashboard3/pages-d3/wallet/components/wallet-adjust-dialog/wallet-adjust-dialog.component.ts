@@ -22,6 +22,7 @@ import { resolveWalletError } from '../../interfaces/wallet-error.util';
 import { WalletService } from '../../services/wallet.service';
 import { WalletFilePickerComponent } from '../wallet-file-picker/wallet-file-picker.component';
 import { appLocale } from 'src/app/utils/locale-format.util';
+import { NumericInputDirective } from '../../../../directives/numeric-input.directive';
 
 export interface WalletAdjustDialogData {
   merchantAccountId: string;
@@ -60,7 +61,7 @@ function newIdempotencyKey(): string {
 @Component({
   selector: 'app-wallet-adjust-dialog',
   standalone: true,
-  imports: [CommonModule, FormsModule, MaterialModule, TranslateModule, TablerIconsModule, WalletFilePickerComponent],
+  imports: [CommonModule, FormsModule, MaterialModule, TranslateModule, TablerIconsModule, WalletFilePickerComponent, NumericInputDirective],
   templateUrl: './wallet-adjust-dialog.component.html',
   styleUrl: './wallet-adjust-dialog.component.scss'
 })

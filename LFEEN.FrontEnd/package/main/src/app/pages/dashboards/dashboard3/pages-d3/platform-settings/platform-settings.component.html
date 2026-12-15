@@ -122,8 +122,9 @@
           <div class="reward-body">
             <div class="info-field reward-field">
               <label for="rewardAmount">{{ 'd3.settings.reviewReward.amount' | translate }}</label>
-              <input id="rewardAmount" class="info-val info-input" type="number" dir="ltr" inputmode="decimal"
-                     step="0.01" [min]="rewardMin()" [max]="rewardMax()"
+              <!-- text + appNumericInput, not type=number: that drops Arabic digits «١٥٠» (BUG-3887) -->
+              <input id="rewardAmount" class="info-val info-input" type="text" dir="ltr" inputmode="decimal"
+                     appNumericInput="decimal"
                      [class.has-error]="rewardFieldError || rewardMinError"
                      [(ngModel)]="rewardAmount" (ngModelChange)="onRewardAmountChange()"
                      (keydown.enter)="onSaveReward()"

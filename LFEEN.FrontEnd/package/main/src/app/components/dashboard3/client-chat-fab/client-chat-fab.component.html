@@ -24,7 +24,7 @@
           <button type="button" class="chat-fab-panel-heading" (click)="openAllChats()">
             <span class="chat-fab-panel-title">{{ 'd3.chatFab.title' | translate }}</span>
             <span class="chat-fab-panel-subtitle">
-              {{ 'd3.chatFab.subtitle' | translate: { count: badgeCount() } }}
+              {{ 'd3.chatFab.subtitle' | appPlural: badgeCount() }}
             </span>
           </button>
           <button type="button" class="chat-fab-panel-close" (click)="closePanel()">

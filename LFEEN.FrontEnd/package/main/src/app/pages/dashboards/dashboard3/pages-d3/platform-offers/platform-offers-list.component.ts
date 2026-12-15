@@ -35,6 +35,7 @@ import {
   offersListParams,
   readOffersListState,
 } from './platform-offers-list-state';
+import { NumericInputDirective } from '../../directives/numeric-input.directive';
 
 /** Why the list wasn't loaded for the discount range: our own check (key) or the API's 400 (text). */
 type RangeProblem = { key: string; text?: undefined } | { text: string; key?: undefined };
@@ -51,7 +52,8 @@ type RangeProblem = { key: string; text?: undefined } | { text: string; key?: un
     DashboardLoadingComponent,
     DashboardEmptyComponent,
     MaterialModule,
-    AppPluralPipe
+    AppPluralPipe,
+    NumericInputDirective
   ],
   templateUrl: './platform-offers-list.component.html',
   styleUrls: ['./platform-offers.component.scss', './platform-offers-layout.scss'],

@@ -29,7 +29,8 @@
         }
       </div>
       <div class="field-input-wrap">
-        <input id="po-days" type="number" min="1" step="1" class="field-input" placeholder="30" [(ngModel)]="durationInDays" />
+        <!-- text + appNumericInput, not type=number: that drops Arabic digits «١٤» (BUG-3887) -->
+        <input id="po-days" type="text" inputmode="numeric" appNumericInput="decimal" class="field-input" placeholder="30" [(ngModel)]="durationInDays" />
         <span class="field-suffix">{{ 'd3.periodOption.days' | translate }}</span>
       </div>
       @if (durationError) { <span class="field-error">{{ 'd3.periodOption.errors.duration' | translate }}</span> }
@@ -52,14 +53,14 @@
       <div class="form-field">
         <label class="field-label" for="po-price">{{ (hasDiscount ? 'd3.periodOption.priceAfterDiscount' : 'd3.periodOption.price') | translate }} *</label>
         <div class="field-input-wrap">
-          <input id="po-price" type="number" min="0.01" step="0.01" class="field-input" placeholder="0" [(ngModel)]="price" />
+          <input id="po-price" type="text" inputmode="decimal" appNumericInput="decimal" class="field-input" placeholder="0" [(ngModel)]="price" />
           <img [src]="currencyIconSrc" alt="" class="field-suffix-icon" />
         </div>
         @if (priceError) { <span class="field-error">{{ priceError | translate }}</span> }
       </div>
       <div class="form-field">
         <label class="field-label" for="po-order">{{ 'd3.periodOption.displayOrder' | translate }} *</label>
-        <input id="po-order" type="number" min="0" step="1" class="field-input" [(ngModel)]="displayOrder" />
+        <input id="po-order" type="text" inputmode="numeric" appNumericInput="decimal" class="field-input" [(ngModel)]="displayOrder" />
         @if (displayOrderError) { <span class="field-error">{{ 'd3.serviceForm.errors.displayOrder' | translate }}</span> }
       </div>
     </div>
@@ -78,8 +79,8 @@
       <div class="form-field">
         <label class="field-label" for="po-discount">{{ 'd3.periodOption.discountValue' | translate }} *</label>
         <div class="field-input-wrap">
-          <input id="po-discount" type="number" min="0.01" step="0.01" class="field-input" placeholder="0"
-            [attr.max]="isPercentDiscount ? 99.99 : null" [(ngModel)]="discountValue" />
+          <input id="po-discount" type="text" inputmode="decimal" appNumericInput="decimal" class="field-input" placeholder="0"
+            [(ngModel)]="discountValue" />
           @if (isPercentDiscount) {
             <span class="field-suffix">%</span>
           } @else {

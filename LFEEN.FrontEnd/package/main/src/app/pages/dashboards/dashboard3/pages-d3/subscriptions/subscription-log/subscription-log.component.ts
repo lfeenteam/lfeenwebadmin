@@ -63,7 +63,11 @@ const INTEGRATION_FIELD_ACTION = /^IntegrationField/;
 const DETAIL_PAIR = /^\s*([A-Za-z][A-Za-z0-9_]*)\s*=\s*(.*?)\s*$/;
 
 // Values that are names, not amounts: a numeric discount code must stay as typed.
-const TEXT_DETAIL_KEYS = new Set(['Code', 'Name', 'Note', 'Reason', 'Tier', 'Service', 'Action', 'Key']);
+// A payment result code ("05") is an identifier too, not a number to re-format.
+const TEXT_DETAIL_KEYS = new Set(['Code', 'Name', 'Note', 'Reason', 'Tier', 'Service', 'Action', 'Key', 'ResultCode', 'RefundError']);
+// A refund error message is free text the backend always writes last; it can itself contain
+// commas, "=" or "->", so everything after the key is kept as its value, untouched.
+const TRAILING_TEXT_DETAIL = /(?:^|,)\s*(RefundError)\s*=([\s\S]*)$/;
 const PLAIN_NUMBER = /^-?\d+(\.\d+)?$/;
 // Keys whose values are SAR amounts.
 const MONEY_DETAIL_KEYS = new Set(['Price', 'Setup', 'SetupFee', 'Discount', 'Total', 'Subtotal', 'Tax', 'Amount', 'Charged', 'Refunded']);
@@ -256,7 +260,9 @@ export class SubscriptionLogComponent implements OnInit {
     const sentence = this.knownSentence(text);
     if (sentence) return { ...empty, detailsText: sentence };
 
-    const matches = text.split(',').map(part => DETAIL_PAIR.exec(part));
+    const trailing = TRAILING_TEXT_DETAIL.exec(text);
+    const head = trailing ? text.slice(0, trailing.index) : text;
+    const matches = head.trim() ? head.split(',').map(part => DETAIL_PAIR.exec(part)) : [];
     if (matches.some(m => !m)) return { ...empty, detailsText: text };
 
     const isIntegrationField = matches.some(m => m![1] === 'Action' && INTEGRATION_FIELD_ACTION.test(m![2]));
@@ -283,6 +289,10 @@ export class SubscriptionLogComponent implements OnInit {
         continue;
       }
       pairs.push({ label: this.detailLabel('detailKeys', key), value: this.detailValue(key, value), money: MONEY_DETAIL_KEYS.has(key) });
+    }
+
+    if (trailing) {
+      pairs.push({ label: this.detailLabel('detailKeys', trailing[1]), value: trailing[2].trim() || '—' });
     }
 
     // Every field was unchanged or already shown elsewhere.

@@ -14,7 +14,7 @@ import {
   tap,
 } from 'rxjs';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
-import { translatePlural } from 'src/app/pipes/app-plural.pipe';
+import { AppPluralPipe, translatePlural } from 'src/app/pipes/app-plural.pipe';
 import { TablerIconsModule } from 'angular-tabler-icons';
 import { CoreService } from 'src/app/services/core.service';
 import { extractApiErrorMessage } from '../../utils/api-error.util';
@@ -37,7 +37,7 @@ import { captureDialogTrigger, refocusDialogTrigger } from 'src/app/utils/dialog
 @Component({
   selector: 'app-platform-offer-detail',
   standalone: true,
-  imports: [CommonModule, RouterModule, TranslateModule, TablerIconsModule, DashboardEmptyComponent],
+  imports: [CommonModule, RouterModule, TranslateModule, TablerIconsModule, DashboardEmptyComponent, AppPluralPipe],
   templateUrl: './platform-offer-detail.component.html',
   styleUrls: ['./platform-offers.component.scss', './platform-offers-layout.scss'],
 })

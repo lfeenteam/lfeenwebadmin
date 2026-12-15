@@ -40,6 +40,16 @@ function httpsUrl(control: AbstractControl): ValidationErrors | null {
   }
 }
 
+/**
+ * Spaces only count as empty: the value is trimmed before it is sent, so "   " would go out as
+ * name:"" (and on edit, "" clears the name on the server). Same error key as Validators.required,
+ * so the field shows the usual "required" message (BUG-3945).
+ */
+function notBlank(control: AbstractControl): ValidationErrors | null {
+  const v = control.value;
+  return typeof v === 'string' && v.length > 0 && !v.trim() ? { required: true } : null;
+}
+
 @Component({
   selector: 'app-partner-form',
   standalone: true,
@@ -77,7 +87,7 @@ export class PartnerFormComponent implements OnInit {
 
   readonly form = this.fb.nonNullable.group({
     code: ['', [Validators.required, Validators.pattern(PARTNER_CODE_PATTERN)]],
-    name: ['', [Validators.required, Validators.maxLength(PARTNER_LIMITS.name)]],
+    name: ['', [Validators.required, notBlank, Validators.maxLength(PARTNER_LIMITS.name)]],
     nameAr: ['', [Validators.maxLength(PARTNER_LIMITS.name)]],
     description: ['', [Validators.maxLength(PARTNER_LIMITS.description)]],
     descriptionAr: ['', [Validators.maxLength(PARTNER_LIMITS.description)]],

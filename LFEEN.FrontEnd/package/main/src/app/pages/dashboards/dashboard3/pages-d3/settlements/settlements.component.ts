@@ -36,6 +36,7 @@ import { PaymentChargebacksService } from './services/payment-chargebacks.servic
 import { appLocale } from 'src/app/utils/locale-format.util';
 import { AppPluralPipe, translatePlural } from 'src/app/pipes/app-plural.pipe';
 import { nameInitials } from 'src/app/pages/dashboards/dashboard3/utils/user-initials.util';
+import { normalizeSearchText } from 'src/app/pages/dashboards/dashboard3/utils/search-text.util';
 
 /** Kept in the URL as `?tab=` (absent = current) so a link can open the debts tab directly. */
 type SettlementTab = 'current' | 'previous' | 'debts' | 'chargebacks';
@@ -886,7 +887,8 @@ export class SettlementsComponent implements OnInit {
       status: s.status,
       statusKey: meta ? `d3.settlements.status.${meta.key}` : null,
       statusClass: meta?.cls ?? '',
-      searchText: `${name} ${s.payoutReference ?? ''} ${s.bankTransferReference ?? ''}`.toLowerCase(),
+      // BUG-3888: folded the same way as the query, so «C٤٢٣٤» finds «PAY-…-C4234AC7».
+      searchText: normalizeSearchText(`${name} ${s.payoutReference ?? ''} ${s.bankTransferReference ?? ''}`),
       transferredAmount: typeof s.transferredAmount === 'number' ? s.transferredAmount
         : s.status === 'Completed' && typeof s.netAmount === 'number' ? s.netAmount : null,
       transferRef: s.bankTransferReference?.trim() || '',
@@ -901,7 +903,8 @@ export class SettlementsComponent implements OnInit {
   }
 
   private applyFilters(): void {
-    const q = this.searchQuery.trim().toLowerCase();
+    // Arabic / Persian digits as Latin, case and hamza forms folded (BUG-3888).
+    const q = normalizeSearchText(this.searchQuery);
     let list = q ? this.allSettlements.filter(r => r.searchText.includes(q)) : [...this.allSettlements];
     // Every page of the tab is already loaded, so this is the same as ?payoutsOnHold=true on the server.
     if (this.onlyHeld) list = list.filter(r => r.payoutsHeld);

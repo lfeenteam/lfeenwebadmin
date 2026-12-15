@@ -329,7 +329,7 @@ export class AddRoleComponent implements OnInit, OnDestroy, HasUnsavedChanges {
     if (pending.size > 0) {
       this.toastr.warning(
         this.translate.instant('d3.addRolePage.dependencyBlocked', {
-          names: [...pending].map(p => this.permDisplayName(p)).join('، ')
+          names: [...pending].map(p => this.permDisplayName(p)).join(this.currentLang === 'en' ? ', ' : '، ')
         })
       );
     }
@@ -369,7 +369,7 @@ export class AddRoleComponent implements OnInit, OnDestroy, HasUnsavedChanges {
     if (dependents.length > 0) {
       this.toastr.warning(
         this.translate.instant('d3.addRolePage.dependencyBlocked', {
-          names: dependents.map(d => this.permDisplayName(d)).join('، ')
+          names: dependents.map(d => this.permDisplayName(d)).join(this.currentLang === 'en' ? ', ' : '، ')
         })
       );
       return;

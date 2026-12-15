@@ -7,6 +7,7 @@ import { SubscriptionBillingModel, SubscriptionBillingStyle } from '../interface
 import { BillingFormValue, billingFieldsError } from '../interfaces/billing-fields.util';
 import { appLocale } from 'src/app/utils/locale-format.util';
 import { translatePlural } from 'src/app/pipes/app-plural.pipe';
+import { NumericInputDirective } from '../../../directives/numeric-input.directive';
 
 /**
  * A service's billing setup as the catalog stores it: the type (Paid / Free / BuiltIn, only
@@ -17,7 +18,7 @@ import { translatePlural } from 'src/app/pipes/app-plural.pipe';
 @Component({
   selector: 'app-billing-fields',
   standalone: true,
-  imports: [CommonModule, FormsModule, TranslateModule, TablerIconsModule],
+  imports: [CommonModule, FormsModule, TranslateModule, TablerIconsModule, NumericInputDirective],
   templateUrl: './billing-fields.component.html',
   styleUrls: ['./billing-fields.component.scss', './billing-fields-layout.scss'],
 })

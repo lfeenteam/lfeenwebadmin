@@ -14,6 +14,7 @@ import {
 } from '../cancellation-refund.model';
 import { CancellationRefundsService } from '../cancellation-refunds.service';
 import { transportErrorMessage } from '../../../utils/transport-error.util';
+import { NumericInputDirective } from '../../../directives/numeric-input.directive';
 
 export interface CancellationResolveDialogData {
   row: CancellationRefund;
@@ -35,7 +36,7 @@ export type CancellationResolveResult =
 @Component({
   selector: 'app-cancellation-resolve-dialog',
   standalone: true,
-  imports: [FormsModule, TablerIconsModule, TranslateModule],
+  imports: [FormsModule, TablerIconsModule, TranslateModule, NumericInputDirective],
   templateUrl: './cancellation-resolve-dialog.component.html',
   styleUrl: '../../esim/esim-refund-dialog/esim-refund-dialog.component.scss'
 })

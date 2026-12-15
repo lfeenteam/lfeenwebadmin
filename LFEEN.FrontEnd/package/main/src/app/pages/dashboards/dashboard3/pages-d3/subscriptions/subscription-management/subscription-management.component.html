@@ -80,7 +80,15 @@
                 <span class="sm-fac__text">
                   <!-- dir=auto: a Latin name in /ar is cut at its end, not its start; title only while cut (BUG-3123) -->
                   <b dir="auto" d3TruncateTitle>{{ account.facilityName }}</b>
-                  @if (sinceOf(account); as since) { <small d3TruncateTitle>{{ 'd3.subscriptions.layout.since' | translate: { date: since } }}</small> }
+                  <!-- The category tells merchants with the same name apart (BUG-3925) -->
+                  @let since = sinceOf(account);
+                  @if (account.category || since) {
+                    <small d3TruncateTitle>
+                      @if (account.category) { <span dir="auto">{{ account.category }}</span> }
+                      @if (account.category && since) { · }
+                      @if (since) { {{ 'd3.subscriptions.layout.since' | translate: { date: since } }} }
+                    </small>
+                  }
                 </span>
               </span>
               <span class="sm-fac__svcs">
@@ -88,7 +96,7 @@
                   <!-- Active lines only, as icons; lapsed ones are listed in the statement (BUG-2416) -->
                   <span class="sm-stack" aria-hidden="true">
                     @for (svc of account.activeServices.slice(0, 3); track $index) {
-                      <span [title]="svc.name"><i-tabler [name]="svc.icon" class="icon-12"></i-tabler></span>
+                      <span [title]="svc.propertyName ? svc.name + ' · ' + svc.propertyName : svc.name"><i-tabler [name]="svc.icon" class="icon-12"></i-tabler></span>
                     }
                   </span>
                 }
@@ -141,6 +149,7 @@
               <div class="sm-stmt__id">
                 <small>{{ 'd3.subscriptions.layout.statement' | translate }}</small>
                 <h2>{{ a.facilityName }}</h2>
+                @if (a.category) { <small class="sm-stmt__cat" dir="auto">{{ a.category }}</small> }
               </div>
               <div class="sm-stmt__total">
                 <small>{{ 'd3.subscriptions.layout.currentFees' | translate }}</small>
@@ -200,6 +209,8 @@
     </span>
     <div class="sm-line__text">
       <b>{{ svc.name }}</b>
+      <!-- Per-property lines (one per property) are told apart by the property (BUG-3925) -->
+      @if (svc.propertyName) { <small class="sm-line__prop"><i-tabler name="building" class="icon-12" aria-hidden="true"></i-tabler><span dir="auto">{{ svc.propertyName }}</span></small> }
       <small>{{ svc.categoryLabel }}@if (svc.periodLabel !== '-') { · {{ svc.periodLabel }} }</small>
       <small>
         @if (svc.expired) {

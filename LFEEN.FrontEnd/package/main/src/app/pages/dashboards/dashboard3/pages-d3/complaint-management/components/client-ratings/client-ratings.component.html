@@ -3,8 +3,8 @@
   <!-- Header: title + view switch -->
   <header class="tw-flex tw-flex-wrap tw-items-end tw-justify-between tw-gap-4 tw-px-6 tw-pb-4 tw-pt-6 tw-animate-enter">
     <div>
-      <h2 class="tw-m-0 tw-text-xl tw-font-black">{{ 'd3.complaints.ratings.summary.title' | translate }}</h2>
-      <p class="tw-m-0 tw-mt-1 tw-text-[13px] tw-text-muted">{{ 'd3.complaints.ratings.summary.subtitle' | translate }}</p>
+      <h2 class="tw-m-0 tw-text-xl tw-font-black">{{ (canViewAll() ? 'd3.complaints.ratings.summary.title' : 'd3.complaints.ratings.summary.ownTitle') | translate }}</h2>
+      <p class="tw-m-0 tw-mt-1 tw-text-[13px] tw-text-muted">{{ (canViewAll() ? 'd3.complaints.ratings.summary.subtitle' : 'd3.complaints.ratings.summary.ownSubtitle') | translate }}</p>
     </div>
 
     @if (canViewAll()) {
@@ -351,7 +351,9 @@
               } @empty {
                 <tr>
                   <td colspan="4" class="cr-empty-cell">
-                    @if (agentsError) {
+                    @if (agentsForbidden) {
+                      <app-dashboard-empty variant="error" icon="lock" titleKey="d3.complaints.ratings.forbidden.title" descKey="d3.complaints.ratings.forbidden.desc"></app-dashboard-empty>
+                    } @else if (agentsError) {
                       <app-dashboard-empty variant="error" icon="cloud-off" titleKey="d3.complaints.ratings.error.title" descKey="d3.complaints.ratings.error.desc">
                         <button type="button" class="cr-btn cr-empty-retry" (click)="reload()">
                           <i-tabler name="refresh" class="cr-btn-icon"></i-tabler>

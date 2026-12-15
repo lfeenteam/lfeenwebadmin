@@ -22,6 +22,7 @@ import { RefundRetryDialogComponent, RefundRetryDialogData } from './refund-retr
 import { appLocale } from 'src/app/utils/locale-format.util';
 import { captureDialogTrigger, refocusDialogTrigger, refocusTriggerOr } from 'src/app/utils/dialog-trigger-focus.util';
 import { AppPluralPipe } from 'src/app/pipes/app-plural.pipe';
+import { normalizeSearchText } from 'src/app/pages/dashboards/dashboard3/utils/search-text.util';
 import { SanctionSelectComponent, SanctionSelectOption } from 'src/app/components/dashboard3/sanctions/sanction-select/sanction-select.component';
 
 type RefundTab = RefundStatus | 'All';
@@ -173,9 +174,10 @@ export class BanRefundsComponent implements OnInit {
 
   /** Rows to show: the search filter, and in "All" the ones waiting for a decision first. */
   get visibleRows(): ListingBanRefund[] {
-    const q = this.searchQuery.trim().toLowerCase();
+    // «٢٦٠٩…» finds booking «2609…» (BUG-3888).
+    const q = normalizeSearchText(this.searchQuery);
     const rows = q
-      ? this.rows.filter(r => `${r.bookingNumber ?? ''} ${r.guestName ?? ''}`.toLowerCase().includes(q))
+      ? this.rows.filter(r => normalizeSearchText(`${r.bookingNumber ?? ''} ${r.guestName ?? ''}`).includes(q))
       : this.rows;
     if (this.activeTab !== 'All') return rows;
     return [...rows].sort((a, b) => Number(b.status === 'ManualReview') - Number(a.status === 'ManualReview'));

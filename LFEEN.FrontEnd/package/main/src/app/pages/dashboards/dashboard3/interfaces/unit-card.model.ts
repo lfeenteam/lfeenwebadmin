@@ -81,7 +81,11 @@ export interface BuildingWithUnits {
   id: string;
   name: string;
   location: string;
-  /** Units of this building in the loaded page of the current tab — not the building's published total. */
+  /**
+   * Units of this building in the current tab and filters. On the units page this becomes
+   * the building's real total once it loads (BUG-3915); until then, and in
+   * `buildingsWithUnitsSignal`, it is how many of its units are on the loaded page.
+   */
   unitsCount: number;
   image: string;
   units: UnitCardItem[];

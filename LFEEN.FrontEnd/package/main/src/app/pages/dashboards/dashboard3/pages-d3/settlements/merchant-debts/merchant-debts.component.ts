@@ -14,6 +14,7 @@ import { MerchantDebt, MerchantDebtLine } from '../interfaces/settlement.model';
 import { resolveSettlementError } from '../interfaces/settlement-error.util';
 import { DEBT_LINE_KIND_KEY, adjustmentKindKey, paymentMethodKey } from '../interfaces/settlement-labels.util';
 import { SettlementsService } from '../services/settlements.service';
+import { normalizeSearchText } from '../../../utils/search-text.util';
 
 interface DebtLineRow {
   /** Label key of the line's kind — "refund after settlement" when the API sends none. */
@@ -191,7 +192,7 @@ export class MerchantDebtsComponent implements OnInit {
   }
 
   private applyFilters(): void {
-    const q = this.searchQuery.trim().toLowerCase();
+    const q = normalizeSearchText(this.searchQuery); // «٠٥٠» finds «050» (BUG-3888)
     this.visibleRows = this.rows.filter(r =>
       (!this.accountFilter || r.accountId === this.accountFilter) && (!q || r.searchText.includes(q))
       && (!this.onlyClaims || r.isClaim));
@@ -265,7 +266,7 @@ export class MerchantDebtsComponent implements OnInit {
       showBooking,
       showPayoutRef,
       lineColumns,
-      searchText: `${merchant} ${d.accountId}`.toLowerCase(),
+      searchText: normalizeSearchText(`${merchant} ${d.accountId}`),
     };
   }
 

@@ -232,15 +232,10 @@
                         </label>
                         <label>
                           {{ "d3.platformOffers.fields.value" | translate }}*
+                          <!-- text + appNumericInput, not type=number: that drops Arabic digits «١٥» (BUG-3887) -->
                           <input
-                            type="number"
+                            type="text" inputmode="decimal" appNumericInput="decimal"
                             formControlName="discountValue" [appFieldError]="fieldError('discountValue')" fieldErrorId="po-discountValue-err"
-                            min="0.01"
-                            [attr.max]="
-                              form.value.discountType === 'Percentage'
-                                ? limits.percentMax
-                                : limits.amountMax
-                            "
                           />
                           @if (fieldError("discountValue"); as msg) {
                             <small class="field-error" id="po-discountValue-err">{{ msg }}</small>
@@ -252,9 +247,7 @@
                               "d3.platformOffers.fields.maxDiscount" | translate
                             }}
                             <input
-                              type="number"
-                              min="0"
-                              [attr.max]="limits.amountMax"
+                              type="text" inputmode="decimal" appNumericInput="decimal"
                               formControlName="maxDiscountAmount" [appFieldError]="fieldError('maxDiscountAmount')" fieldErrorId="po-maxDiscountAmount-err"
                             />
                             @if (fieldError("maxDiscountAmount"); as msg) {
@@ -678,10 +671,7 @@
                           {{
                             "d3.platformOffers.fields.minArrival" | translate
                           }}
-                          <input min="0"
-                            type="number"
-                            step="1"
-                            [attr.max]="limits.arrivalDaysMax"
+                          <input type="text" inputmode="numeric" appNumericInput="decimal"
                             formControlName="minDaysBeforeArrival" [appFieldError]="fieldError('minDaysBeforeArrival')" fieldErrorId="po-minDaysBeforeArrival-err"
                           />
                           @if (fieldError("minDaysBeforeArrival"); as msg) {
@@ -690,14 +680,14 @@
                         </label>
                         <label>
                           {{ "d3.platformOffers.fields.minStay" | translate }}
-                          <input min="0" step="1" [attr.max]="limits.stayDaysMax" type="number" formControlName="minStayDays" [appFieldError]="fieldError('minStayDays')" fieldErrorId="po-minStayDays-err" />
+                          <input type="text" inputmode="numeric" appNumericInput="decimal" formControlName="minStayDays" [appFieldError]="fieldError('minStayDays')" fieldErrorId="po-minStayDays-err" />
                           @if (fieldError("minStayDays"); as msg) {
                             <small class="field-error" id="po-minStayDays-err">{{ msg }}</small>
                           }
                         </label>
                         <label>
                           {{ "d3.platformOffers.fields.maxStay" | translate }}
-                          <input min="0" step="1" [attr.max]="limits.stayDaysMax" type="number" formControlName="maxStayDays" [appFieldError]="fieldError('maxStayDays')" fieldErrorId="po-maxStayDays-err" />
+                          <input type="text" inputmode="numeric" appNumericInput="decimal" formControlName="maxStayDays" [appFieldError]="fieldError('maxStayDays')" fieldErrorId="po-maxStayDays-err" />
                           @if (fieldError("maxStayDays"); as msg) {
                             <small class="field-error" id="po-maxStayDays-err">{{ msg }}</small>
                           }
@@ -708,10 +698,7 @@
                       <div class="fields two">
                         <label>
                           {{ "d3.platformOffers.fields.maxTotal" | translate }}
-                          <input min="0"
-                            type="number"
-                            step="1"
-                            [attr.max]="limits.usageMax"
+                          <input type="text" inputmode="numeric" appNumericInput="decimal"
                             formControlName="maxTotalUsage" [appFieldError]="fieldError('maxTotalUsage')" fieldErrorId="po-maxTotalUsage-err"
                           />
                           @if (fieldError("maxTotalUsage"); as msg) {
@@ -720,11 +707,8 @@
                         </label>
                         <label>
                           {{ "d3.platformOffers.fields.maxDaily" | translate }}
-                          <input min="0"
-                            type="number"
-                            step="1"
-                            [attr.max]="limits.usageMax"
-                            formControlName="maxDailyUsage" [appFieldError]="fieldError('maxDailyUsage')" fieldErrorId="po-maxDailyUsage-err"
+                          <input type="text" inputmode="numeric" appNumericInput="decimal"
+                            formControlName="maxDailyUsage"[appFieldError]="fieldError('maxDailyUsage')" fieldErrorId="po-maxDailyUsage-err"
                           />
                           @if (fieldError("maxDailyUsage"); as msg) {
                             <small class="field-error" id="po-maxDailyUsage-err">{{ msg }}</small>
@@ -734,10 +718,7 @@
                           {{
                             "d3.platformOffers.fields.maxDailyUser" | translate
                           }}
-                          <input min="0"
-                            type="number"
-                            step="1"
-                            [attr.max]="limits.usageMax"
+                          <input type="text" inputmode="numeric" appNumericInput="decimal"
                             formControlName="maxDailyUsagePerUser" [appFieldError]="fieldError('maxDailyUsagePerUser')" fieldErrorId="po-maxDailyUsagePerUser-err"
                           />
                           @if (fieldError("maxDailyUsagePerUser"); as msg) {
@@ -748,10 +729,7 @@
                           {{
                             "d3.platformOffers.fields.maxTotalUser" | translate
                           }}
-                          <input min="0"
-                            type="number"
-                            step="1"
-                            [attr.max]="limits.usageMax"
+                          <input type="text" inputmode="numeric" appNumericInput="decimal"
                             formControlName="maxTotalUsagePerUser" [appFieldError]="fieldError('maxTotalUsagePerUser')" fieldErrorId="po-maxTotalUsagePerUser-err"
                           />
                           @if (fieldError("maxTotalUsagePerUser"); as msg) {
@@ -770,9 +748,7 @@
                           {{
                             "d3.platformOffers.fields.minBooking" | translate
                           }}
-                          <input min="0"
-                            type="number"
-                            [attr.max]="limits.amountMax"
+                          <input type="text" inputmode="decimal" appNumericInput="decimal"
                             formControlName="minBookingAmount" [appFieldError]="fieldError('minBookingAmount')" fieldErrorId="po-minBookingAmount-err"
                           />
                           @if (fieldError("minBookingAmount"); as msg) {
@@ -993,7 +969,7 @@
                               [appFieldError]="showError(row)" [fieldErrorId]="'po-term-' + $index + '-err'" />
                             <input formControlName="termEn" dir="ltr" [attr.maxlength]="limits.termMax"
                               [appFieldError]="showError(row)" [fieldErrorId]="'po-term-' + $index + '-err'" />
-                            <input type="number" min="1" step="1" [attr.max]="limits.orderMax" formControlName="order"
+                            <input type="text" inputmode="numeric" appNumericInput="decimal" formControlName="order"
                               [appFieldError]="showError(row)" [fieldErrorId]="'po-term-' + $index + '-err'" />
                             <button
                               type="button"

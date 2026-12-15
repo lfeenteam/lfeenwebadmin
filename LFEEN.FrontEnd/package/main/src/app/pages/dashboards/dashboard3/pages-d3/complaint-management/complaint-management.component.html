@@ -32,6 +32,9 @@
             [activeFilters]="hostActiveFiltersSnapshot()"
             [searchQuery]="hostSearch()"
             [searchPlaceholder]="'d3.complaints.hostFilters.searchPlaceholder'"
+            [serverSearchFilterIds]="hostServerSearchFilterIds"
+            [loadingFilterIds]="hostLoadingFilterIds()"
+            (filterSearchChange)="onHostFilterSearch($event)"
             (searchQueryChange)="onHostSearchInput($event)"
             (filtersChange)="onHostFiltersChange($event)">
           </app-tabs-filter>

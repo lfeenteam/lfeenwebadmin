@@ -271,9 +271,10 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
     &--ok:hover:not(:disabled):not(.is-on) { border-color: var(--d3-green-200); color: var(--d3-green-600); }
     &--bad:hover:not(:disabled):not(.is-on) { border-color: var(--d3-red-200); color: var(--d3-red-600); }
   }
-  // Fixed white: --d3-ink-0 turns dark in dark mode, and these sit on a solid green/red fill.
-  &--ok.is-on { border-color: var(--d3-green-600); background: var(--d3-green-600); color: #fff; }
-  &--bad.is-on { border-color: var(--d3-red-600); background: var(--d3-red-600); color: #fff; }
+  // The green/red fills lighten in dark mode, so the text uses --d3-ink-0 (white in light,
+  // near-black in dark) instead of fixed white. Green uses -700: white on green-600 is only 3.3.
+  &--ok.is-on { border-color: var(--d3-green-700); background: var(--d3-green-700); color: var(--d3-ink-0); }
+  &--bad.is-on { border-color: var(--d3-red-600); background: var(--d3-red-600); color: var(--d3-ink-0); }
 }
 
 .ri-reason {

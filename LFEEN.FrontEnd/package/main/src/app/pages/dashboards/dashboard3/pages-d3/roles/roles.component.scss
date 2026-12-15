@@ -342,6 +342,8 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
   // width: 0 + min-width: 100% keeps a long department name from widening the
   // table (it adds nothing to the column's min width) while still filling the
   // cell, so the chip truncates instead of pushing the actions off screen.
+  // The 100% is of the text column, which is flex-1 so it spans the cell —
+  // otherwise a short role name would cap the chip's width (BUG-3938).
   .rp-dept-inline {
     display: block;
     width: 0;

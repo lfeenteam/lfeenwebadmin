@@ -28,6 +28,8 @@ export class EmployeeListComponent implements OnDestroy {
   @Input() hasFilters = false;
   /** Which row actions and "add first" the admin may use (BUG-2739, BUG-4116). */
   @Input() actions: ModuleActions = NO_EMPLOYEE_ACTIONS;
+  /** The signed-in admin's id, so their own row hides Deactivate / Delete (BUG-3908). */
+  @Input() currentUserId: string | null = null;
   /** Shows the "add employee" button in the table toolbar (department view, managers only). */
   @Input() showAdd = false;
 

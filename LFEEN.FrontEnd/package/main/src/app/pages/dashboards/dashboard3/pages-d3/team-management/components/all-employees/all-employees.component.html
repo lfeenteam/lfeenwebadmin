@@ -100,7 +100,7 @@
                   </button>
                 }
               }
-              @if (actions.delete) {
+              @if (canDelete(element)) {
                 @if (actions.update || canToggle(element)) {
                   <div class="menu-sep"></div>
                 }

@@ -38,13 +38,12 @@
             <p class="field-hint">{{ ('d3.allUnits.autoApproval.fields.' + field + '.hint') | translate }}</p>
 
             <div class="percent-input" [class.invalid]="hasError(field)">
+              <!-- text + appNumericInput, not type=number: that drops Arabic digits «١٥» (BUG-3887) -->
               <input
                 [id]="field"
-                type="number"
+                type="text"
                 inputmode="decimal"
-                min="0"
-                max="100"
-                step="0.01"
+                appNumericInput="decimal"
                 [formControlName]="field" />
               <span class="percent-suffix">%</span>
             </div>

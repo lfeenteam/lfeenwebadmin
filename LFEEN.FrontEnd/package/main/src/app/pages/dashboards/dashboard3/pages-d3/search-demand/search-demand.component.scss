@@ -657,6 +657,21 @@ $red: var(--d3-red-700);
   .sd-strip__intro { flex: 1 1 100%; }
 }
 
+// ── Phone-width card: districts mini-table headers (BUG-3943) ──
+// At 390 the mini-table sits at its 300px min-width, so with the name at 40% each number
+// column is 45px (29px of text) and the nowrap English headers ran into each other
+// ("SearchesNo resultsNo units"). Here the name column gives up some width and number
+// headers may wrap onto two lines. Wider cards (768 / 1440) keep the rules above unchanged.
+@container sd-cities (max-width: 519.98px) {
+  .sd-mini {
+    .sd-mini__name { width: 32%; }
+
+    th { line-height: 1.25; vertical-align: bottom; }
+    th.is-num { white-space: normal; }
+    .is-num { padding-inline: 6px; }
+  }
+}
+
 // Calendar popover — duplicated as in period-filter.component.scss: a component's ::ng-deep
 // rules only load once it has been instantiated.
 ::ng-deep .mat-mdc-menu-panel.single-date-calendar-menu {

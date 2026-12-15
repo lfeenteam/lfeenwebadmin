@@ -79,9 +79,10 @@
       <div class="po-range" (click)="$event.stopPropagation()" (keydown)="rangeKeydown($event)">
         <span>{{ "d3.platformOffers.layout.discountRange" | translate }}</span>
         <div class="po-range__row">
-          <input type="number" min="0" step="any" [(ngModel)]="minDiscount" (change)="apply()" [class.is-invalid]="minInvalid" [attr.aria-invalid]="minInvalid ? true : null" [attr.aria-describedby]="rangeIssue ? 'po-range-err' : null" [placeholder]="'d3.platformOffers.filters.min' | translate" [attr.aria-label]="'d3.platformOffers.filters.min' | translate" />
+          <!-- text + appNumericInput, not type=number: that drops Arabic digits «١٥» (BUG-3887) -->
+          <input type="text" inputmode="decimal" appNumericInput="decimal" [(ngModel)]="minDiscount" (change)="apply()" [class.is-invalid]="minInvalid" [attr.aria-invalid]="minInvalid ? true : null" [attr.aria-describedby]="rangeIssue ? 'po-range-err' : null" [placeholder]="'d3.platformOffers.filters.min' | translate" [attr.aria-label]="'d3.platformOffers.filters.min' | translate" />
           <i>–</i>
-          <input type="number" min="0" step="any" [(ngModel)]="maxDiscount" (change)="apply()" [class.is-invalid]="maxInvalid" [attr.aria-invalid]="maxInvalid ? true : null" [attr.aria-describedby]="rangeIssue ? 'po-range-err' : null" [placeholder]="'d3.platformOffers.filters.max' | translate" [attr.aria-label]="'d3.platformOffers.filters.max' | translate" />
+          <input type="text" inputmode="decimal" appNumericInput="decimal" [(ngModel)]="maxDiscount" (change)="apply()" [class.is-invalid]="maxInvalid" [attr.aria-invalid]="maxInvalid ? true : null" [attr.aria-describedby]="rangeIssue ? 'po-range-err' : null" [placeholder]="'d3.platformOffers.filters.max' | translate" [attr.aria-label]="'d3.platformOffers.filters.max' | translate" />
         </div>
         @if (rangeIssue; as issue) {
           <small id="po-range-err" class="po-range__err" role="alert">{{ rangeErrorKey(issue) | translate }}</small>

@@ -2,7 +2,7 @@ import {
   TICKET_ATTACHMENT_ACCEPT, TICKET_ATTACHMENT_MAX_BYTES, TicketDetail,
   findTicketAttachment, isAllowedTicketAttachment, ticketAttachmentRejection,
   normalizeComplaintReason, isClosedTicketStatus,
-  CLIENT_TICKET_STATUS_OPTIONS, clientTicketStatusesFor,
+  CLIENT_TICKET_STATUS_OPTIONS, clientTicketStatusesFor, HOST_TICKET_STATUS_OPTIONS,
   visibleComplaintTabs, initialComplaintTab, ComplaintTab,
 } from './complaint.model';
 import { ComplaintService } from '../services/complaint.service';
@@ -93,6 +93,33 @@ describe('client ticket status filter (BUG-3917)', () => {
     for (const s of ['BotHandling', 'PendingAgent', 'Assigned', 'InProgress', 'WaitingForClient']) {
       expect(covered).withContext(s).toContain(s);
     }
+  });
+});
+
+// BUG-3935: the hosts-tab status filter offers every status a host ticket row can show
+// (New=1 … Closed=5), each named like its row badge.
+describe('host ticket status filter (BUG-3935)', () => {
+  const badgeKey: Record<string, string> = {
+    new: 'd3.complaints.status.new', pending: 'd3.complaints.status.pending',
+    in_progress: 'd3.complaints.status.inProgress', resolved: 'd3.complaints.status.resolved',
+    closed: 'd3.complaints.status.closed',
+  };
+
+  it('offers the five GET /api/tickets status codes', () => {
+    expect(HOST_TICKET_STATUS_OPTIONS.map(o => o.value)).toEqual(['1', '2', '3', '4', '5']);
+  });
+
+  it('labels every option the way its rows are badged', () => {
+    const service = Object.create(ComplaintService.prototype) as ComplaintService;
+    for (const o of HOST_TICKET_STATUS_OPTIONS) {
+      expect(badgeKey[service.mapTicketStatus(o.value)]).withContext(o.value).toBe(o.labelKey);
+      expect(badgeKey[service.mapTicketStatus(Number(o.value))]).withContext(`#${o.value}`).toBe(o.labelKey);
+    }
+  });
+
+  it('keeps the existing codes 1 and 2 so saved filter links still work', () => {
+    expect(HOST_TICKET_STATUS_OPTIONS.find(o => o.value === '1')?.labelKey).toBe('d3.complaints.status.new');
+    expect(HOST_TICKET_STATUS_OPTIONS.find(o => o.value === '2')?.labelKey).toBe('d3.complaints.status.pending');
   });
 });
 

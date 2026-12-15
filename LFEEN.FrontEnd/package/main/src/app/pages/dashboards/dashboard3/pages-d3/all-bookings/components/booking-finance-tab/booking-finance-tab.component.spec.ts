@@ -42,6 +42,7 @@ const AR = {
       noShow: 'لم يحضر الضيف، فلا يوجد مبلغ مستحق',
     },
     refundDue: 'مستحق للضيف (استرداد)',
+    noDeposit: 'لا يوجد مبلغ تأمين لهذه الوحدة',
     depositClosedNote: {
       cancelled: 'أُلغي الحجز، فلا يُطلب تأمين',
       expired: 'انتهت صلاحية الحجز، فلا يُطلب تأمين',
@@ -352,5 +353,86 @@ describe('BookingFinanceTabComponent (BUG-3922: nights waived by an early checko
       discountReason: 'EarlyCheckout', earlyCheckoutReductionAmount: 600 }, 'cancelled');
     expect(text(el, '[data-testid=finance-hero-breakdown]')).toBe('إيجار 1,000 − 600 أُسقطت بالإلغاء');
     expect(earlyRow(el)).toBeNull();
+  });
+});
+
+describe('BookingFinanceTabComponent (BUG-3933: unit without a deposit)', () => {
+  let fixture: ComponentFixture<BookingFinanceTabComponent>;
+  let response: BookingFinancialSummary;
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      imports: [BookingFinanceTabComponent, TranslateModule.forRoot(), TablerIconsModule.pick({ IconLoader2, IconAlertCircle, IconInfoCircle })],
+      providers: [{ provide: BookingService, useValue: { getBookingFinancialSummary: () => of(response) } }],
+    })
+      .overrideComponent(BookingFinanceTabComponent, { set: { styleUrl: undefined, styles: [] } })
+      .compileComponents();
+
+    const translate = TestBed.inject(TranslateService);
+    translate.setTranslation('ar', AR);
+    translate.use('ar');
+  });
+
+  function render(data: Partial<BookingFinancialSummary>, status: BookingStatus | null = 'awaiting_checkin'): HTMLElement {
+    response = summary(data);
+    fixture = TestBed.createComponent(BookingFinanceTabComponent);
+    const c = fixture.componentInstance;
+    c.bookingId = 'b1';
+    c.bookingStatus = status;
+    c.ngOnChanges({ bookingId: new SimpleChange(null, 'b1', true) });
+    fixture.detectChanges();
+    return fixture.nativeElement as HTMLElement;
+  }
+
+  const text = (el: HTMLElement, sel: string) => el.querySelector(sel)?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
+  const noneNote = (el: HTMLElement) => el.querySelector('[data-testid=finance-deposit-none]');
+  const remainingRow = (el: HTMLElement) => el.querySelector('[data-testid=finance-deposit-remaining]');
+  const closedNote = (el: HTMLElement) => el.querySelector('[data-testid=finance-deposit-closed-note]');
+
+  /** 261210061445673 (unit Qathlthq) as the API returns it: no deposit, amounts null. */
+  const noDeposit = { unitHasDeposit: false, requiredDepositAmount: null, paidDepositAmount: null, remainingDepositAmount: null };
+
+  it('unit without a deposit (261210061445673): «لا يوجد مبلغ تأمين لهذه الوحدة», no 0 / 0 / 0 rows', () => {
+    const el = render(noDeposit, 'confirmed');
+    expect(text(el, '[data-testid=finance-deposit-none]')).toBe('لا يوجد مبلغ تأمين لهذه الوحدة');
+    expect(remainingRow(el)).toBeNull();
+    expect(closedNote(el)).toBeNull();
+  });
+
+  it('unit without a deposit, booking cancelled: no «فلا يُطلب تأمين» note, only the no-deposit line', () => {
+    const el = render({ ...noDeposit, depositCollectionClosed: true }, 'cancelled');
+    expect(noneNote(el)).not.toBeNull();
+    expect(closedNote(el)).toBeNull();
+  });
+
+  it('unit with an unpaid deposit (regression): the three rows, no no-deposit line', () => {
+    const el = render({ unitHasDeposit: true, requiredDepositAmount: 1000, paidDepositAmount: 0, remainingDepositAmount: 1000 });
+    expect(noneNote(el)).toBeNull();
+    expect(text(el, '[data-testid=finance-deposit-remaining]')).toContain('1,000');
+  });
+
+  it('unit with a deposit of 0 sent as unitHasDeposit true: rows kept, as the API says there is one', () => {
+    const el = render({ unitHasDeposit: true, requiredDepositAmount: 0, paidDepositAmount: 0, remainingDepositAmount: 0 });
+    expect(noneNote(el)).toBeNull();
+    expect(remainingRow(el)).not.toBeNull();
+  });
+
+  it('older API without unitHasDeposit: rows shown as before', () => {
+    const el = render({ unitHasDeposit: undefined as unknown as boolean, requiredDepositAmount: 500, paidDepositAmount: 0, remainingDepositAmount: 500 });
+    expect(noneNote(el)).toBeNull();
+    expect(text(el, '[data-testid=finance-deposit-remaining]')).toContain('500');
+  });
+
+  it('unit dropped its deposit after the guest paid one: the paid amount is not hidden', () => {
+    const el = render({ unitHasDeposit: false, requiredDepositAmount: 300, paidDepositAmount: 300, remainingDepositAmount: 0 });
+    expect(noneNote(el)).toBeNull();
+    expect(remainingRow(el)).not.toBeNull();
+    expect(el.textContent).toContain('300');
+  });
+
+  it('rent section is unchanged for a unit without a deposit', () => {
+    const el = render({ ...noDeposit, totalRentAmount: 500, paidRentAmount: 500, remainingRentAmount: 0 }, 'completed');
+    expect(text(el, '.fn-hero-amount')).toContain('500');
+    expect(text(el, '[data-testid=finance-remaining]')).toBe('0');
   });
 });

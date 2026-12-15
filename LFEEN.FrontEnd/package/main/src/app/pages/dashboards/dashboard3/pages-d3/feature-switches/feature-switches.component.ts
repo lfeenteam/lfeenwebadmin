@@ -227,7 +227,7 @@ export class FeatureSwitchesComponent implements OnInit {
 
   changedDateTime(f: FeatureSwitch): string | null {
     const dt = formatLocalizedDateTime(f.changedAtUtc, this.lang);
-    return dt ? `${dt.date}، ${dt.time}` : null;
+    return dt ? `${dt.date}${this.lang === 'en' ? ', ' : '، '}${dt.time}` : null;
   }
 
   /** Seconds left while servers pick up the last change, else null. */

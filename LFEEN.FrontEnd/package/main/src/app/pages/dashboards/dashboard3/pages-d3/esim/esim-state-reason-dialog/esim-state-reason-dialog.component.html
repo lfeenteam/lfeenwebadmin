@@ -44,7 +44,7 @@
 
   <div class="rf-actions">
     <button type="button" class="rf-cancel" [disabled]="submitting" (click)="close()">{{ 'd3.listingBan.dialog.cancelBtn' | translate }}</button>
-    <button type="submit" class="rf-confirm" [disabled]="submitting">
+    <button type="submit" class="rf-confirm" [disabled]="submitting || rejected">
       {{ (submitting ? 'd3.esim.stateReason.submitting' : 'd3.esim.stateReason.' + data.action + '.confirmBtn') | translate }}
     </button>
   </div>

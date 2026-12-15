@@ -6,7 +6,7 @@ import { MatDialog } from '@angular/material/dialog';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { TablerIconsModule } from 'angular-tabler-icons';
 import { ToastrService } from 'ngx-toastr';
-import { Subject, catchError, debounceTime, distinctUntilChanged, map, of, switchMap, tap } from 'rxjs';
+import { Observable, Subject, catchError, debounceTime, distinctUntilChanged, forkJoin, map, of, switchMap, tap } from 'rxjs';
 import { MaterialModule } from 'src/app/material.module';
 import { CoreService } from 'src/app/services/core.service';
 import { AR_LOCALE } from 'src/app/utils/locale-format.util';
@@ -67,16 +67,21 @@ export class ServiceFaqManagementComponent implements OnInit {
   readonly loading = signal(false);
   readonly loadError = signal(false);
   readonly faqs = signal<ServiceFaqDto[]>([]);
-  /** The list has arrived at least once — until then the counts are unknown, not 0 (BUG-3959). */
-  private readonly loaded = signal(false);
+  /**
+   * BUG-3940: the whole section (active + inactive, no search/category) — the stat cards
+   * summarise this, so filtering the table never changes them (same as the client FAQ tab).
+   */
+  private readonly summaryFaqs = signal<ServiceFaqDto[]>([]);
+  /** The summary has arrived at least once — until then the counts are unknown, not 0 (BUG-3959). */
+  private readonly summaryLoaded = signal(false);
   /** Stat cards show real figures; otherwise "—". A reload keeps the previous figures until it lands. */
-  readonly statsReady = computed(() => this.loaded() && !this.loadError());
+  readonly statsReady = computed(() => this.summaryLoaded());
   /** Rows with an activate/deactivate or delete request in flight. */
   readonly busyIds = signal<ReadonlySet<string>>(new Set());
 
-  readonly totalCount = computed(() => this.faqs().length);
-  readonly activeCount = computed(() => this.faqs().filter(f => f.isActive).length);
-  readonly inactiveCount = computed(() => this.faqs().filter(f => !f.isActive).length);
+  readonly totalCount = computed(() => this.summaryFaqs().length);
+  readonly activeCount = computed(() => this.summaryFaqs().filter(f => f.isActive).length);
+  readonly inactiveCount = computed(() => this.summaryFaqs().filter(f => !f.isActive).length);
   readonly activePercent = computed(() => {
     const total = this.totalCount();
     return total ? Math.round((this.activeCount() / total) * 100) : 0;
@@ -89,25 +94,34 @@ export class ServiceFaqManagementComponent implements OnInit {
   ngOnInit(): void {
     this.load$.pipe(
       tap(() => { this.loading.set(true); this.loadError.set(false); }),
-      switchMap(() => this.api.getAll({
-        includeInactive: this.includeInactive(),
-        category: this.category() ?? undefined,
-        search: this.appliedSearch() || undefined,
-      }).pipe(
-        map(list => ({ ok: true as const, list })),
-        catchError(() => of({ ok: false as const, list: [] as ServiceFaqDto[] })),
-      )),
+      switchMap(() => {
+        const list$: Observable<ServiceFaqDto[] | null> = this.api.getAll({
+          includeInactive: this.includeInactive(),
+          category: this.category() ?? undefined,
+          search: this.appliedSearch() || undefined,
+        }).pipe(catchError(() => of(null)));
+        // Unfiltered view: the table list is the whole section, one request serves both.
+        if (!this.isServerFiltered()) return list$.pipe(map(list => ({ list, summary: list })));
+        const summary$: Observable<ServiceFaqDto[] | null> = this.api.getAll({ includeInactive: true })
+          .pipe(catchError(() => of(null)));
+        return forkJoin({ list: list$, summary: summary$ });
+      }),
       takeUntilDestroyed(this.destroyRef),
     ).subscribe(res => {
       this.loading.set(false);
-      if (!res.ok) {
+      if (res.list === null) {
         this.loadError.set(true);
-        this.loaded.set(false);
         this.faqs.set([]);
-        return;
+      } else {
+        this.faqs.set(this.sorted(res.list));
       }
-      this.faqs.set(this.sorted(res.list));
-      this.loaded.set(true);
+      if (res.summary === null) {
+        this.summaryLoaded.set(false);
+        this.summaryFaqs.set([]);
+      } else {
+        this.summaryFaqs.set(res.summary);
+        this.summaryLoaded.set(true);
+      }
     });
 
     this.search$.pipe(
@@ -128,6 +142,11 @@ export class ServiceFaqManagementComponent implements OnInit {
 
   reload(): void {
     this.load$.next();
+  }
+
+  /** The table request narrows the section (search, category or inactive hidden). */
+  private isServerFiltered(): boolean {
+    return this.category() !== null || !!this.appliedSearch() || !this.includeInactive();
   }
 
   onSearchInput(term: string): void {
@@ -188,7 +207,9 @@ export class ServiceFaqManagementComponent implements OnInit {
   }
 
   openAddDialog(): void {
-    const nextOrder = this.faqs().reduce((max, f) => Math.max(max, f.displayOrder), -1) + 1;
+    // From the whole section, so a filtered table doesn't suggest an order already taken.
+    const source = this.summaryLoaded() ? this.summaryFaqs() : this.faqs();
+    const nextOrder = source.reduce((max, f) => Math.max(max, f.displayOrder), -1) + 1;
     this.openDialog({ nextOrder });
   }
 
@@ -225,6 +246,8 @@ export class ServiceFaqManagementComponent implements OnInit {
         } else {
           this.faqs.update(list => list.map(f => (f.id === faq.id ? updated : f)));
         }
+        // The summary always holds inactive rows too — just update the row.
+        this.summaryFaqs.update(list => list.map(f => (f.id === faq.id ? updated : f)));
         this.toastr.success(this.translate.instant('d3.serviceFaq.toast.statusUpdateSuccess'));
       },
       error: err => {
@@ -249,6 +272,7 @@ export class ServiceFaqManagementComponent implements OnInit {
         next: () => {
           this.setBusy(faq.id, false);
           this.faqs.update(list => list.filter(f => f.id !== faq.id));
+          this.summaryFaqs.update(list => list.filter(f => f.id !== faq.id));
           this.toastr.success(this.translate.instant('d3.serviceFaq.toast.deleteSuccess'));
         },
         error: err => {

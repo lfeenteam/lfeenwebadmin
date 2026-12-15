@@ -556,14 +556,6 @@ export class ComplaintChatComponent implements OnChanges, OnDestroy, AfterViewCh
     return this.translate.currentLang === 'en' ? 'ltr' : 'rtl';
   }
 
-  get resolveButtonLabel(): string {
-    return this.translate.currentLang === 'en' ? 'Close and resolve complaint' : 'إغلاق وحل الشكوى';
-  }
-
-  get composerPlaceholder(): string {
-    return this.translate.currentLang === 'en' ? 'Write to him here...' : 'اكتب له هنا...';
-  }
-
   get canSend(): boolean {
     return !!this.messageText.trim();
   }

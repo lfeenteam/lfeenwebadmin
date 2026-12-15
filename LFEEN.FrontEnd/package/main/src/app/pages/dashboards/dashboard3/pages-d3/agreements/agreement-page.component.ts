@@ -382,8 +382,34 @@ export class AgreementPageComponent implements OnInit, HasUnsavedChanges {
 
   // ── save ──────────────────────────────────────────────────────
 
+  /**
+   * The «Save» the admin clicked, while it is on its way (BUG-3885): leaving meanwhile waits
+   * for it instead of warning that the edits will be lost. Silent saves (before preview,
+   * publish or copy) aren't exposed: those flows carry on after the save on this page.
+   */
+  private manualSave: Promise<boolean> | null = null;
+
+  pendingSave(): Promise<boolean> | null {
+    return this.manualSave;
+  }
+
   /** PUT the whole draft. Resolves true when the server has what is on screen. */
-  async save(silent = false): Promise<boolean> {
+  save(silent = false): Promise<boolean> {
+    const busyBefore = this.saving();
+    const run = this.putDraft(silent);
+    // Track it only if this call really sent a request (putDraft sets `saving` before its
+    // first await; with nothing to save or a save already running it just answers false).
+    const started = !busyBefore && this.saving();
+    if (silent || !started) return run;
+    this.manualSave = run;
+    const clear = () => {
+      if (this.manualSave === run) this.manualSave = null;
+    };
+    run.then(clear, clear);
+    return run;
+  }
+
+  private async putDraft(silent: boolean): Promise<boolean> {
     const v = this.version();
     if (!v || !this.editable() || this.saving()) return false;
     const body = this.buildBody();

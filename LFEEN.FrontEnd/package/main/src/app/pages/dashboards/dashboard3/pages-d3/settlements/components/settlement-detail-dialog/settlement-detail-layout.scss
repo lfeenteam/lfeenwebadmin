@@ -307,7 +307,7 @@ $pad: 20px;
   background: var(--d3-ink-25);
 
   b { color: var(--d3-ink-700); font-size: 12px; font-weight: 900; }
-  span { color: var(--d3-ink-900); font-size: 13px; font-weight: 600; line-height: 1.7; white-space: pre-line; }
+  span { color: var(--d3-ink-900); font-size: 13px; font-weight: 600; line-height: 1.7; white-space: pre-line; overflow-wrap: anywhere; }
 
   &--red { margin-top: 0; border-color: var(--d3-red-200); background: var(--d3-red-50); b { color: var(--d3-red-600); } }
 }

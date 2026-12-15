@@ -22,15 +22,20 @@
       <span class="target-chip">{{ targetLabelKey | translate }}</span>
     </div>
     <p class="pick-hint">{{ 'd3.bookings.reviewReports.approveDialog.pickHint' | translate }}</p>
+    <!-- Words are plain inline spans, not <button>s: a button is an atomic inline the bidi algorithm
+         treats as a neutral, so a Latin run inside an Arabic comment (or the reverse) came out reversed. -->
     <div class="comment-box" dir="auto">
       @for (token of tokens; track $index) {
         @if (token.word) {
-          <button
-            type="button"
+          <span
             class="comment-word"
+            role="button"
+            [attr.tabindex]="submitting ? -1 : 0"
+            [attr.aria-disabled]="submitting ? 'true' : null"
             [class.picked]="isPicked($index)"
-            [disabled]="submitting"
-            (click)="pick(token)">{{ token.text }}</button>
+            (click)="pick(token)"
+            (keydown.enter)="$event.preventDefault(); pick(token)"
+            (keydown.space)="$event.preventDefault(); pick(token)">{{ token.text }}</span>
         } @else {
           <span>{{ token.text }}</span>
         }

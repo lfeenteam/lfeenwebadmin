@@ -142,8 +142,8 @@
                             [attr.aria-label]="'d3.demoAccounts.create.decrease' | translate" (click)="step('count', -1)">
                       <i-tabler name="minus" class="icon-16"></i-tabler>
                     </button>
-                    <input id="sl-count" name="count" type="number" inputmode="numeric"
-                           [min]="linkLimits.minCount" [max]="linkLimits.maxCount" step="1"
+                    <!-- text + appNumericInput, not type=number: that drops Arabic digits «١٤» (BUG-3887) -->
+                    <input id="sl-count" name="count" type="text" inputmode="numeric" appNumericInput="decimal"
                            [disabled]="submitting" [(ngModel)]="count" (blur)="onBlur('count')" (ngModelChange)="onInput('count')" />
                     <button type="button" [disabled]="submitting || (count ?? 0) >= linkLimits.maxCount"
                             [attr.aria-label]="'d3.demoAccounts.create.increase' | translate" (click)="step('count', 1)">
@@ -192,8 +192,7 @@
                             [attr.aria-label]="'d3.demoAccounts.create.decrease' | translate" (click)="step('durationDays', -1)">
                       <i-tabler name="minus" class="icon-16"></i-tabler>
                     </button>
-                    <input id="sl-days" name="durationDays" type="number" inputmode="numeric"
-                           [min]="limits.minDays" [max]="limits.maxDays" step="1"
+                    <input id="sl-days" name="durationDays" type="text" inputmode="numeric" appNumericInput="decimal"
                            [disabled]="submitting" [(ngModel)]="durationDays"
                            (blur)="onBlur('durationDays')" (ngModelChange)="onInput('durationDays')" />
                     <button type="button" [disabled]="submitting || (durationDays ?? 0) >= limits.maxDays"
@@ -333,8 +332,7 @@
                             [attr.aria-label]="'d3.demoAccounts.create.decrease' | translate" (click)="step('linkValidDays', -1)">
                       <i-tabler name="minus" class="icon-16"></i-tabler>
                     </button>
-                    <input id="sl-link-days" name="linkValidDays" type="number" inputmode="numeric"
-                           [min]="linkLimits.minLinkDays" [max]="linkLimits.maxLinkDays" step="1"
+                    <input id="sl-link-days" name="linkValidDays" type="text" inputmode="numeric" appNumericInput="decimal"
                            [disabled]="submitting" [(ngModel)]="linkValidDays"
                            (blur)="onBlur('linkValidDays')" (ngModelChange)="onInput('linkValidDays')" />
                     <button type="button" [disabled]="submitting || (linkValidDays ?? 0) >= linkLimits.maxLinkDays"

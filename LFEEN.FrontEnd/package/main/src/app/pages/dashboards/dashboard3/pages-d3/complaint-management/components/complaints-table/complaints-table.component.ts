@@ -16,7 +16,7 @@ import { PermissionService } from '../../../../services/permission.service';
 import { ComplaintService } from '../../services/complaint.service';
 import { appLocale } from 'src/app/utils/locale-format.util';
 import { getVisiblePages } from 'src/app/utils/pagination.util';
-import { ADMIN_SEARCH_MAX_LENGTH, clampSearch } from '../../../../utils/search-text.util';
+import { ADMIN_SEARCH_MAX_LENGTH, clampSearch, normalizeSearchText } from '../../../../utils/search-text.util';
 import { nameInitials } from 'src/app/pages/dashboards/dashboard3/utils/user-initials.util';
 import { RouterLink } from '@angular/router';
 import { PAGE_ACCESS, canAccessPage } from 'src/app/guards/page-access';
@@ -120,14 +120,12 @@ export class ComplaintsTableComponent implements OnChanges {
   }
 
   get filtered(): Complaint[] {
-    const q = this.searchQuery.trim().toLowerCase();
+    // Arabic / Persian digits as Latin, case and hamza forms folded (BUG-3888).
+    const q = normalizeSearchText(this.searchQuery);
     if (!q) return this.complaints;
     return this.complaints.filter(c =>
-      c.clientName.toLowerCase().includes(q) ||
-      (c.clientNameEn ?? '').toLowerCase().includes(q) ||
-      c.clientCode.toLowerCase().includes(q) ||
-      (c.subject ?? '').toLowerCase().includes(q) ||
-      (c.subjectEn ?? '').toLowerCase().includes(q)
+      [c.clientName, c.clientNameEn, c.clientCode, c.subject, c.subjectEn]
+        .some(field => normalizeSearchText(field).includes(q))
     );
   }
 

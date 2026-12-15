@@ -110,6 +110,10 @@ export class TabsFilterComponent implements AfterViewInit, OnChanges, OnDestroy 
    * the loaded items locally, and the parent replaces `items` with the results. */
   @Input() serverSearchFilterIds: string[] = [];
 
+  /** Server-searched filter ids whose results are still loading — shows "searching…"
+   * instead of "no results" while the request is in flight (BUG-3918). */
+  @Input() loadingFilterIds: string[] = [];
+
   @Output() activeTabChange = new EventEmitter<string>();
   @Output() searchQueryChange = new EventEmitter<string>();
   @Output() filtersChange = new EventEmitter<Record<string, string>>();
@@ -225,6 +229,18 @@ export class TabsFilterComponent implements AfterViewInit, OnChanges, OnDestroy 
     );
   }
 
+  isFilterLoading(filter: BuildFilterOption): boolean {
+    return this.isServerSearch(filter) && this.loadingFilterIds.includes(filter.id);
+  }
+
+  /** BUG-3918: a typed search that matches nothing says so, instead of leaving only the
+   * "all" entry (which reads as if the menu simply has nothing to pick). */
+  showNoFilterResults(filter: BuildFilterOption): boolean {
+    if (!(this.filterSearchTerms[filter.id] ?? '').trim()) return false;
+    if (this.isFilterLoading(filter)) return false;
+    return !this.getFilteredItems(filter).some(item => item.value !== 'all');
+  }
+
   stopPropagation(e: Event): void {
     e.stopPropagation();
   }
@@ -273,6 +289,11 @@ export class TabsFilterComponent implements AfterViewInit, OnChanges, OnDestroy 
   selectFilterOption(filterId: string, value: string): void {
     this.selectedFilters = { ...this.selectedFilters, [filterId]: value };
     this.filtersChange.emit(this.selectedFilters);
+    // A server-searched menu starts from the full list next time it opens (BUG-3918).
+    if (this.serverSearchFilterIds.includes(filterId) && (this.filterSearchTerms[filterId] ?? '').trim()) {
+      this.filterSearchTerms[filterId] = '';
+      this.filterSearchInput$.next({ filterId, term: '' });
+    }
   }
 
   isFilterSelected(filterId: string, value: string): boolean {

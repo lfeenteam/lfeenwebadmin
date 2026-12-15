@@ -490,7 +490,7 @@ export class MonitoringComponent implements OnInit {
   /** Apps with no traffic in the period, named in one line under the list. */
   get quietAreas(): string {
     const busy = new Set(this.areaRows.map(a => a.area));
-    return MONITORING_AREAS.filter(a => !busy.has(a) && a !== 'Other').map(a => this.areaLabel(a)).join('، ');
+    return MONITORING_AREAS.filter(a => !busy.has(a) && a !== 'Other').map(a => this.areaLabel(a)).join(this.lang === 'en' ? ', ' : '، ');
   }
 
   /** What deserves a look, worst first, from the overview alone. */

@@ -225,7 +225,8 @@
             <span class="currency-icon-sm field-currency" [class.currency-icon-en]="currencyIconEn"
               [style.-webkit-mask-image]="'url(' + currencyIconSrc + ')'"
               [style.mask-image]="'url(' + currencyIconSrc + ')'"></span>
-            <input id="pack-price" type="number" min="0.01" step="0.01" class="inline-input inline-input--full" [(ngModel)]="packPrice"
+            <!-- text + appNumericInput, not type=number: that drops Arabic digits «١٥٠» (BUG-3887) -->
+            <input id="pack-price" type="text" inputmode="decimal" appNumericInput="decimal" class="inline-input inline-input--full" [(ngModel)]="packPrice"
               [disabled]="!canManagePricing"
               [placeholder]="'d3.subscriptions.serviceSettings.pricing.noPricePlaceholder' | translate" />
           </div>
@@ -235,7 +236,7 @@
           <label class="field-label" for="messages-per-pack">{{ 'd3.smsPricing.messagesPerPack' | translate }}</label>
           <div class="number-field position-relative">
             <i-tabler name="message-2" class="icon-18 field-currency field-leading-icon"></i-tabler>
-            <input id="messages-per-pack" type="number" min="1" step="1" class="inline-input inline-input--full" [(ngModel)]="messagesPerPack"
+            <input id="messages-per-pack" type="text" inputmode="numeric" appNumericInput="decimal" class="inline-input inline-input--full" [(ngModel)]="messagesPerPack"
               [disabled]="!canManagePricing" placeholder="500" />
           </div>
           @if (messagesPerPackInvalid) {

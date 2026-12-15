@@ -202,6 +202,7 @@ export class SubscriptionManagementComponent implements OnInit {
     return {
       id: m.accountId,
       facilityName: m.merchantName?.trim() || '-',
+      category: m.merchantCategory?.trim() || '',
       // "Active" if any service is active, "Expired" once all of them have lapsed.
       status: (m.overallStatus ?? '').toLowerCase() === 'active' ? 'active' : 'expired',
       // Already localized by the API; the badge falls back to our own label without it.
@@ -234,6 +235,9 @@ export class SubscriptionManagementComponent implements OnInit {
       expired: (s.status ?? '').toLowerCase() !== 'active',
       billingModel: s.billingModel ?? 'Paid',
       statusLabel: s.statusLabel?.trim() || '',
+      // A service subscribed per property (e.g. the tourism platform) appears once per property —
+      // the name tells those lines apart (BUG-3925).
+      propertyName: s.propertyName?.trim() || '',
     };
     // How much of the period has passed (display only), from the raw dates before they're formatted.
     const start = parseApiUtc(s.startDate ?? null)?.getTime() ?? NaN;

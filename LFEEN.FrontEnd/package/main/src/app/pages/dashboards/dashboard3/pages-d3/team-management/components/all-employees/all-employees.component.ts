@@ -41,14 +41,28 @@ export class AllEmployeesComponent {
   }
   private _actions: ModuleActions = NO_EMPLOYEE_ACTIONS;
 
-  /** Activate for an inactive employee, Deactivate for an active one. */
+  /** The signed-in admin's id: the API refuses deactivating / deleting your own account (BUG-3908). */
+  @Input() currentUserId: string | null | undefined = null;
+
+  /** This row is the signed-in admin (ids compared case-insensitively). */
+  isSelf(employee: Employee): boolean {
+    const me = (this.currentUserId ?? '').trim().toLowerCase();
+    return !!me && (employee?.userId ?? '').trim().toLowerCase() === me;
+  }
+
+  /** Activate for an inactive employee, Deactivate for an active one — never on your own row. */
   canToggle(employee: Employee): boolean {
-    return canToggleActive(this._actions, !!employee.isActive);
+    return !this.isSelf(employee) && canToggleActive(this._actions, !!employee.isActive);
+  }
+
+  /** Delete needs Departments.Delete and is never offered on your own row. */
+  canDelete(employee: Employee): boolean {
+    return this._actions.delete && !this.isSelf(employee);
   }
 
   /** The row's ⋮ menu has at least one item. */
   hasRowActions(employee: Employee): boolean {
-    return this._actions.update || this._actions.delete || this.canToggle(employee);
+    return this._actions.update || this.canDelete(employee) || this.canToggle(employee);
   }
   @Output() clearFilters = new EventEmitter<void>();
   @Output() edit = new EventEmitter<Employee>();

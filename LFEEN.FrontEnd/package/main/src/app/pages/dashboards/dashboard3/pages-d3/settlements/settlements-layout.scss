@@ -485,7 +485,21 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
   i-tabler { display: flex; color: var(--d3-red-600); }
 }
 
-.sl-reason { display: block; margin-top: 4px; color: var(--d3-ink-500); font-size: 11px; font-weight: 600; }
+// The reason can be up to 2000 characters: two lines then "…" (full text in the title and in the
+// settlement details), so one rejected payout no longer stretches its row/card (BUG-3880).
+.sl-reason {
+  display: -webkit-box;
+  max-width: 240px;
+  margin-top: 4px;
+  overflow: hidden;
+  color: var(--d3-ink-500);
+  font-size: 11px;
+  font-weight: 600;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow-wrap: anywhere;
+}
 
 // "Recalculate" may drop above the eye when space is tight: side by side they made this the
 // widest column and pushed "View settlement" out of the box (BUG-3929).
@@ -623,6 +637,7 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
   #{$tbl} .sl-mlabel { display: block; margin-bottom: 2px; color: var(--d3-ink-500); font-size: 10px; font-weight: 800; }
   #{$tbl} .sl-actions { justify-content: flex-start; }
   #{$tbl} .sl-who b { max-width: 100%; }
+  #{$tbl} .sl-reason { max-width: 100%; }
 }
 
 // Five columns (current tab) fit down to ~760px.

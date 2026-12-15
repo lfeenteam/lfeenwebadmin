@@ -91,7 +91,8 @@
 
         <div class="meta-col order-col">
           <label class="meta-label" for="sfq-order">{{ 'd3.serviceFaq.dialog.order' | translate }}</label>
-          <input id="sfq-order" class="faq-input order-input" type="number" min="0" [attr.max]="orderMax" step="1" formControlName="displayOrder"
+          <!-- text + appNumericInput, not type=number: that drops Arabic digits «١٤» (BUG-3887) -->
+          <input id="sfq-order" class="faq-input order-input" type="text" inputmode="numeric" appNumericInput="decimal" formControlName="displayOrder"
             [class.is-invalid]="showError('displayOrder')"
             [attr.aria-invalid]="showError('displayOrder') ? 'true' : null"
             [attr.aria-describedby]="showError('displayOrder') ? 'sfq-order-error' : null">
