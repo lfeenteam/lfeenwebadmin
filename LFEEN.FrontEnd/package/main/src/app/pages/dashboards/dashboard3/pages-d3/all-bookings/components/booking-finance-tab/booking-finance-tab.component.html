@@ -80,11 +80,20 @@
         </span>
       </div>
     }
-    @if (finance.reduction > 0) {
+    @if (earlyCheckoutReduction > 0) {
+      <div class="fn-row" data-testid="finance-early-checkout-row">
+        <span class="fn-row-label">{{ 'd3.bookings.detail.financeTab.reduction.earlyCheckout' | translate }}</span>
+        <span class="finance-amount finance-amount--green">
+          <span class="finance-amount-value">−{{ formatAmount(earlyCheckoutReduction) }}</span>
+          <span class="finance-amount-currency-icon" [class.is-text-currency]="currencyIconEn"></span>
+        </span>
+      </div>
+    }
+    @if (otherReduction > 0) {
       <div class="fn-row" data-testid="finance-reduction-row">
         <span class="fn-row-label">{{ reductionLabelKey | translate }}</span>
         <span class="finance-amount finance-amount--green">
-          <span class="finance-amount-value">−{{ formatAmount(finance.reduction) }}</span>
+          <span class="finance-amount-value">−{{ formatAmount(otherReduction) }}</span>
           <span class="finance-amount-currency-icon" [class.is-text-currency]="currencyIconEn"></span>
         </span>
       </div>

@@ -385,21 +385,29 @@
   <!-- Close dialog — داخل الـ root div عشان ما يتقطعش -->
   @if (showCloseDialog()) {
     <div class="dialog-backdrop" (click)="cancelClose()">
-      <div class="close-dialog" [dir]="currentDir" (click)="$event.stopPropagation()">
+      <!-- BUG-4093: a real modal — focus moves in and stays in, Esc closes, and focus goes back
+           to the button that opened it (cdkTrapFocusAutoCapture restores it on close). -->
+      <div class="close-dialog" [dir]="currentDir"
+           role="dialog" aria-modal="true"
+           aria-labelledby="host-close-dialog-title" aria-describedby="host-close-dialog-desc"
+           cdkTrapFocus [cdkTrapFocusAutoCapture]="true"
+           (click)="$event.stopPropagation()">
 
         <div class="close-dialog-header">
-          <span class="close-dialog-icon">
+          <span class="close-dialog-icon" aria-hidden="true">
             <i-tabler name="alert-circle" class="icon-24"></i-tabler>
           </span>
           <div>
-            <h2>{{ 'd3.complaints.closeDialog.title' | translate }}</h2>
-            <p>{{ 'd3.complaints.closeDialog.desc' | translate }}</p>
+            <h2 id="host-close-dialog-title">{{ 'd3.complaints.closeDialog.title' | translate }}</h2>
+            <p id="host-close-dialog-desc">{{ 'd3.complaints.closeDialog.desc' | translate }}</p>
           </div>
         </div>
 
         <div class="close-dialog-note">
-          <label>{{ 'd3.complaints.closeDialog.noteLabel' | translate }} <span>{{ 'd3.complaints.closeDialog.optional' | translate }}</span></label>
+          <label for="host-close-dialog-note">{{ 'd3.complaints.closeDialog.noteLabel' | translate }} <span>{{ 'd3.complaints.closeDialog.optional' | translate }}</span></label>
           <textarea
+            id="host-close-dialog-note"
+            cdkFocusInitial
             [(ngModel)]="closeNote"
             [placeholder]="'d3.complaints.closeDialog.notePlaceholder' | translate"></textarea>
         </div>
@@ -418,9 +426,9 @@
             [disabled]="closingTicket()"
             (click)="confirmClose()">
             @if (closingTicket()) {
-              <span class="reply-spinner"></span>
+              <span class="reply-spinner" aria-hidden="true"></span>
             } @else {
-              <i-tabler name="circle-check" class="icon-16"></i-tabler>
+              <i-tabler name="circle-check" class="icon-16" aria-hidden="true"></i-tabler>
             }
             {{ 'd3.complaints.closeDialog.confirm' | translate }}
           </button>

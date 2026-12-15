@@ -13,8 +13,13 @@ import { AppPluralPipe } from 'src/app/pipes/app-plural.pipe';
  * - `discount`: a coupon or offer lowered the price.
  * - `cancellation` / `noShow`: the booking was cancelled or the guest did not show up,
  *   so the nights (or part of them) are no longer charged — not a discount.
+ * An early checkout is not a kind here: the API sends its part of the reduction on its own
+ * (earlyCheckoutReductionAmount), shown in its own row next to whatever is left.
  */
 type ReductionKind = 'discount' | 'cancellation' | 'noShow';
+
+/** discountReason value for a reduction that comes from an early-checkout settlement. */
+const EARLY_CHECKOUT_REASON = 'EarlyCheckout';
 
 interface FinanceSummaryView {
   nightlyRate: number;
@@ -22,6 +27,8 @@ interface FinanceSummaryView {
   baseRent: number;
   /** Amount the total is below the base rent (0 when it is not). */
   reduction: number;
+  /** Part of reduction waived by an early checkout (unused nights); 0 when none. */
+  earlyCheckoutReduction: number;
   additionalFees: number;
   totalRent: number;
   /** Still owed by the guest (never negative). */
@@ -97,11 +104,18 @@ export class BookingFinanceTabComponent implements OnChanges {
     const additionalFees = item.additionalFeesAmount ?? 0;
     // An API without discountAmount still lets us close the sum ourselves.
     const reduction = item.discountAmount ?? Math.max(0, roundMoney(baseRent + additionalFees - totalRent));
+    // Only the API knows a reduction came from an early checkout; without discountReason
+    // (older API, or no early-checkout settlement) the whole reduction keeps its old label.
+    // Capped at the reduction so the rest never goes negative.
+    const earlyCheckoutReduction = item.discountReason === EARLY_CHECKOUT_REASON
+      ? Math.min(reduction, Math.max(0, item.earlyCheckoutReductionAmount ?? reduction))
+      : 0;
     return {
       nightlyRate: item.pricePerNight ?? 0,
       nights: item.nights ?? 0,
       baseRent,
       reduction,
+      earlyCheckoutReduction,
       additionalFees,
       totalRent,
       paidAmount: item.paidRentAmount ?? 0,
@@ -148,6 +162,21 @@ export class BookingFinanceTabComponent implements OnChanges {
     return 'discount';
   }
 
+  /**
+   * Part of the reduction waived by an early checkout. A cancelled / no-show booking keeps its
+   * own label for the whole amount (the API sends no early-checkout reason for those anyway).
+   */
+  get earlyCheckoutReduction(): number {
+    if (!this.finance || this.reductionKind !== 'discount') return 0;
+    return this.finance.earlyCheckoutReduction;
+  }
+
+  /** What is left of the reduction after the early checkout: the discount / cancellation / no-show row. */
+  get otherReduction(): number {
+    if (!this.finance) return 0;
+    return Math.max(0, roundMoney(this.finance.reduction - this.earlyCheckoutReduction));
+  }
+
   /** The total differs from nights × rate, so the breakdown rows are needed to explain it. */
   get hasAdjustments(): boolean {
     return !!this.finance && (this.finance.reduction > 0 || this.finance.additionalFees > 0);
@@ -173,8 +202,11 @@ export class BookingFinanceTabComponent implements OnChanges {
     if (this.isWaivedEntirely) return t(`waivedNote.${this.reductionKind}`);
 
     let text = t('breakdown.rent', { amount: this.formatAmount(f.baseRent) });
-    if (f.reduction > 0) {
-      text += ' − ' + t(`breakdown.${this.reductionKind}`, { amount: this.formatAmount(f.reduction) });
+    if (this.earlyCheckoutReduction > 0) {
+      text += ' − ' + t('breakdown.earlyCheckout', { amount: this.formatAmount(this.earlyCheckoutReduction) });
+    }
+    if (this.otherReduction > 0) {
+      text += ' − ' + t(`breakdown.${this.reductionKind}`, { amount: this.formatAmount(this.otherReduction) });
     }
     if (f.additionalFees > 0) {
       text += ' + ' + t('breakdown.fees', { amount: this.formatAmount(f.additionalFees) });

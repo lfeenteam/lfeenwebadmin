@@ -98,7 +98,7 @@
     <div class="sv-grid">
       @for (offer of filteredOffers; track offer.id; let i = $index) {
         <article class="sv-card" [class.is-off]="!offer.active" [style.--d]="i" tabindex="0"
-          (click)="openServiceSettings(offer)" (keydown.enter)="openServiceSettings(offer)">
+          (click)="openServiceSettings(offer, $event)" (auxclick)="openServiceSettings(offer, $event)" (keydown.enter)="openServiceSettings(offer)">
           <div class="sv-card__band">
             <span class="sv-card__logo" [class.has-logo]="!!logoUrl(offer)">
               @if (logoUrl(offer); as logo) {
@@ -109,7 +109,7 @@
             </span>
             <div class="sv-card__title">
               @if (categoryOf(offer); as cat) { <small>{{ cat }}</small> }
-              <h3 [title]="offerName(offer)">{{ offerName(offer) }}</h3>
+              <h3 [title]="offerName(offer)"><a class="d3-row-link" [href]="serviceSettingsHref(offer)" tabindex="-1">{{ offerName(offer) }}</a></h3>
             </div>
           </div>
 
@@ -202,14 +202,14 @@
             </div>
           </div>
 
-          <div class="sv-card__foot" (click)="$event.stopPropagation()" (keydown.enter)="$event.stopPropagation()">
+          <div class="sv-card__foot" (click)="$event.stopPropagation()" (auxclick)="$event.stopPropagation()" (keydown.enter)="$event.stopPropagation()">
             <button type="button" class="sv-switch" role="switch"
               [class.on]="offer.active" [attr.aria-checked]="offer.active" [attr.aria-label]="offerName(offer)"
               [disabled]="!canManageCatalog || togglingId === offer.id" (click)="toggleActive(offer)"></button>
             <span class="sv-card__state" [class.is-on]="offer.active">
               {{ (offer.active ? 'd3.subscriptions.settings.status.enabled' : 'd3.subscriptions.settings.status.disabled') | translate }}
             </span>
-            <button type="button" class="sv-go" (click)="openServiceSettings(offer)">
+            <button type="button" class="sv-go" (click)="openServiceSettings(offer, $event)" (auxclick)="openServiceSettings(offer, $event)">
               <i-tabler name="settings" class="icon-14"></i-tabler>
               {{ 'd3.subscriptions.settings.configureBtn' | translate }}
               <i-tabler [name]="currentDir === 'rtl' ? 'chevron-left' : 'chevron-right'" class="icon-12"></i-tabler>

@@ -144,10 +144,21 @@ export interface BookingFinancialSummary {
   /** Fees added to the booking after it was made (e.g. early check-in). */
   additionalFeesAmount?: number;
   /**
-   * How far the total falls below the base rent (coupon, offer, or a cancellation / no-show
-   * that waived the nights). Never set together with additionalFeesAmount.
+   * How far the total falls below the base rent (coupon, offer, nights waived by an early
+   * checkout, or a cancellation / no-show that waived the nights). Never set together with
+   * additionalFeesAmount.
    */
   discountAmount?: number;
+  /**
+   * Why part of discountAmount was taken off, when the API knows it. Only "EarlyCheckout" today
+   * (the booking has an early-checkout settlement); null otherwise. Missing on an older API.
+   */
+  discountReason?: string | null;
+  /**
+   * The part of discountAmount waived by the early-checkout settlement (unused nights). Set
+   * together with discountReason "EarlyCheckout"; the rest of discountAmount is a real discount.
+   */
+  earlyCheckoutReductionAmount?: number | null;
   /** Total amount due: baseRentAmount − discountAmount + additionalFeesAmount. */
   totalRentAmount: number;
   paidRentAmount: number;

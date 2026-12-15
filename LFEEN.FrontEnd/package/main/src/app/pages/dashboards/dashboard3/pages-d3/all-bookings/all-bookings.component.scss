@@ -782,7 +782,8 @@ table {
   transition: background 0.12s;
 
   &:disabled { color: var(--d3-ink-400); cursor: not-allowed; }
-  &:not(:disabled):hover { background: var(--d3-ink-50); }
+  // Not on the current page: this rule outranks `.active` and left white text on a light fill.
+  &:not(:disabled):not(.active):hover { background: var(--d3-ink-50); }
 
   ::ng-deep svg { width: 14px; height: 14px; stroke-width: 2; }
 }

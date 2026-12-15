@@ -28,12 +28,14 @@ const AR = {
       discount: 'خصم {{amount}}',
       cancellation: '{{amount}} أُسقطت بالإلغاء',
       noShow: '{{amount}} أُسقطت لعدم الحضور',
+      earlyCheckout: '{{amount}} أُسقطت بسبب الخروج المبكر',
       fees: 'رسوم {{amount}}',
     },
     reduction: {
       discount: 'الخصم',
       cancellation: 'المُسقَط بسبب الإلغاء',
       noShow: 'المُسقَط لعدم حضور الضيف',
+      earlyCheckout: 'المُسقَط بسبب الخروج المبكر',
     },
     waivedNote: {
       cancellation: 'أُلغي الحجز، فلا يوجد مبلغ مستحق',
@@ -248,5 +250,107 @@ describe('BookingFinanceTabComponent (BUG-3921: overpaid rent, closed-booking de
     fixture.detectChanges();
     expect(text(el, '[data-testid=finance-deposit-remaining]')).not.toContain('1,000');
     expect(closedNote(el)).not.toBeNull();
+  });
+});
+
+describe('BookingFinanceTabComponent (BUG-3922: nights waived by an early checkout)', () => {
+  let fixture: ComponentFixture<BookingFinanceTabComponent>;
+  let response: BookingFinancialSummary;
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      imports: [BookingFinanceTabComponent, TranslateModule.forRoot(), TablerIconsModule.pick({ IconLoader2, IconAlertCircle, IconInfoCircle })],
+      providers: [{ provide: BookingService, useValue: { getBookingFinancialSummary: () => of(response) } }],
+    })
+      .overrideComponent(BookingFinanceTabComponent, { set: { styleUrl: undefined, styles: [] } })
+      .compileComponents();
+
+    const translate = TestBed.inject(TranslateService);
+    translate.setTranslation('ar', AR);
+    translate.use('ar');
+  });
+
+  function render(data: Partial<BookingFinancialSummary>, status: BookingStatus | null = 'completed'): HTMLElement {
+    response = summary(data);
+    fixture = TestBed.createComponent(BookingFinanceTabComponent);
+    const c = fixture.componentInstance;
+    c.bookingId = 'b1';
+    c.bookingStatus = status;
+    c.ngOnChanges({ bookingId: new SimpleChange(null, 'b1', true) });
+    fixture.detectChanges();
+    return fixture.nativeElement as HTMLElement;
+  }
+
+  const text = (el: HTMLElement, sel: string) => el.querySelector(sel)?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
+  const earlyRow = (el: HTMLElement) => el.querySelector('[data-testid=finance-early-checkout-row]');
+  const discountRow = (el: HTMLElement) => el.querySelector('[data-testid=finance-reduction-row]');
+
+  /** 261209122638241 as the API returns it after REL-0716: 475 early checkout + 50 real discount. */
+  const mixed = {
+    nights: 2, baseRentAmount: 1000, additionalFeesAmount: 0, discountAmount: 525, totalRentAmount: 475,
+    paidRentAmount: 950, remainingRentAmount: 0, refundDueAmount: 475,
+    discountReason: 'EarlyCheckout', earlyCheckoutReductionAmount: 475,
+  };
+
+  it('mixed (261209122638241): «− 475 أُسقطت بسبب الخروج المبكر − خصم 50», never «خصم 525»', () => {
+    const el = render(mixed);
+    expect(text(el, '[data-testid=finance-hero-breakdown]')).toBe('إيجار 1,000 − 475 أُسقطت بسبب الخروج المبكر − خصم 50');
+    expect(text(el, '[data-testid=finance-early-checkout-row]')).toContain('المُسقَط بسبب الخروج المبكر');
+    expect(text(el, '[data-testid=finance-early-checkout-row]')).toContain('−475');
+    expect(text(el, '[data-testid=finance-reduction-row]')).toContain('الخصم');
+    expect(text(el, '[data-testid=finance-reduction-row]')).toContain('−50');
+    expect(el.textContent).not.toContain('525');
+  });
+
+  it('mixed: total, paid, remaining and refund are unchanged', () => {
+    const el = render(mixed);
+    expect(text(el, '.fn-hero-amount')).toContain('475');
+    expect(text(el, '[data-testid=finance-remaining]')).toBe('0');
+    expect(text(el, '[data-testid=finance-refund-due]')).toContain('475');
+  });
+
+  it('early checkout only (reduction = discountAmount): one early-checkout row, no «الخصم» row', () => {
+    const el = render({ ...mixed, earlyCheckoutReductionAmount: 525 });
+    expect(text(el, '[data-testid=finance-hero-breakdown]')).toBe('إيجار 1,000 − 525 أُسقطت بسبب الخروج المبكر');
+    expect(earlyRow(el)).not.toBeNull();
+    expect(discountRow(el)).toBeNull();
+  });
+
+  it('reason without an amount: the whole reduction is the early checkout', () => {
+    const el = render({ ...mixed, earlyCheckoutReductionAmount: null });
+    expect(text(el, '[data-testid=finance-early-checkout-row]')).toContain('−525');
+    expect(discountRow(el)).toBeNull();
+  });
+
+  it('early-checkout amount above discountAmount: capped, no negative discount', () => {
+    const el = render({ ...mixed, earlyCheckoutReductionAmount: 600 });
+    expect(text(el, '[data-testid=finance-early-checkout-row]')).toContain('−525');
+    expect(discountRow(el)).toBeNull();
+    expect(el.textContent).not.toContain('600');
+  });
+
+  it('no reason (real discount, or an early checkout without a settlement): «خصم» as before', () => {
+    const el = render({ ...mixed, discountReason: null, earlyCheckoutReductionAmount: null });
+    expect(text(el, '[data-testid=finance-hero-breakdown]')).toBe('إيجار 1,000 − خصم 525');
+    expect(earlyRow(el)).toBeNull();
+  });
+
+  it('unknown reason value: ignored, «خصم» as before', () => {
+    const el = render({ ...mixed, discountReason: 'Coupon' });
+    expect(text(el, '[data-testid=finance-hero-breakdown]')).toBe('إيجار 1,000 − خصم 525');
+    expect(earlyRow(el)).toBeNull();
+  });
+
+  it('older API without the new fields: unchanged', () => {
+    const el = render({ ...mixed, discountReason: undefined, earlyCheckoutReductionAmount: undefined });
+    expect(text(el, '[data-testid=finance-hero-breakdown]')).toBe('إيجار 1,000 − خصم 525');
+    expect(earlyRow(el)).toBeNull();
+  });
+
+  it('cancelled booking keeps its cancellation label even if a reason is sent', () => {
+    const el = render({ nights: 2, baseRentAmount: 1000, additionalFeesAmount: 0, discountAmount: 600, totalRentAmount: 400,
+      discountReason: 'EarlyCheckout', earlyCheckoutReductionAmount: 600 }, 'cancelled');
+    expect(text(el, '[data-testid=finance-hero-breakdown]')).toBe('إيجار 1,000 − 600 أُسقطت بالإلغاء');
+    expect(earlyRow(el)).toBeNull();
   });
 });

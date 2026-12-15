@@ -88,7 +88,7 @@
         <div class="br-fact tw-animate-rise" style="animation-delay: 190ms">
           <span class="br-fact__ic"><i-tabler name="door" class="icon-18"></i-tabler></span>
           <div class="tw-min-w-0">
-            <small class="tw-block tw-text-[11px] tw-font-bold tw-text-site-faint">{{ 'd3.buildReview.buildingInfo.totalUnitsLabel' | translate }}</small>
+            <small class="tw-block tw-text-[11px] tw-font-bold tw-text-site-faint">{{ 'd3.buildReview.buildingInfo.submittedUnitsLabel' | translate }}</small>
             <b class="tw-block tw-text-sm tw-font-black tw-tabular-nums tw-text-site-ink">{{ building.totalUnits }}</b>
           </div>
         </div>
@@ -433,9 +433,13 @@
 
   <!-- Success Modal Overlay -->
   <div class="modal-overlay" *ngIf="showSuccessModal">
-    <div class="success-modal">
+    <!-- BUG-4093: a real modal — focus lands on "Review units now" and stays inside; Esc = "Later". -->
+    <div class="success-modal"
+         role="dialog" aria-modal="true"
+         aria-labelledby="build-success-modal-title" aria-describedby="build-success-modal-desc"
+         cdkTrapFocus [cdkTrapFocusAutoCapture]="true">
         <div class="modal-content">
-            <div class="success-icon-container">
+            <div class="success-icon-container" aria-hidden="true">
                 <div class="confetti-bg">
                     <i-tabler name="confetti"></i-tabler>
                 </div>
@@ -444,19 +448,30 @@
                 </div>
             </div>
 
-            <h3 class="modal-title">{{ 'd3.buildReview.successModal.title' | translate }}</h3>
-            <p class="modal-description">
-                {{ 'd3.buildReview.successModal.description' | translate: { buildingName: building.name } }}
+            <h3 class="modal-title" id="build-success-modal-title">{{ 'd3.buildReview.successModal.title' | translate }}</h3>
+            <!-- BUG-4095: the count is the building's units waiting for review (pendingUnitsCount),
+                 not building.totalUnits; with none, there's nothing to send the admin to. -->
+            <p class="modal-description" id="build-success-modal-desc">
+                {{ (pendingUnitsCount === 0 ? 'd3.buildReview.successModal.descriptionNoUnits' : 'd3.buildReview.successModal.description') | translate: { buildingName: building.name } }}
             </p>
 
             <div class="modal-actions">
-                <button class="btn-primary-modal" (click)="goToUnits()">
-                    <span>{{ 'd3.buildReview.successModal.reviewUnitsBtn' | translate: { count: building.totalUnits } }}</span>
-                    <i-tabler [name]="currentDir === 'rtl' ? 'arrow-left' : 'arrow-right'"></i-tabler>
-                </button>
-                <button class="btn-secondary-modal" (click)="closeModal()">
-                    {{ 'd3.buildReview.successModal.laterBtn' | translate }}
-                </button>
+                @if (pendingUnitsCount === 0) {
+                    <button type="button" class="btn-primary-modal" cdkFocusInitial (click)="closeModal()">
+                        <span>{{ 'd3.buildReview.successModal.backToBuildingsBtn' | translate }}</span>
+                        <i-tabler [name]="currentDir === 'rtl' ? 'arrow-left' : 'arrow-right'" aria-hidden="true"></i-tabler>
+                    </button>
+                } @else {
+                    <button type="button" class="btn-primary-modal" cdkFocusInitial (click)="goToUnits()">
+                        <span>{{ pendingUnitsCount === null
+                            ? ('d3.buildReview.successModal.reviewUnitsBtnNoCount' | translate)
+                            : ('d3.buildReview.successModal.reviewUnitsBtn' | translate: { count: pendingUnitsCount }) }}</span>
+                        <i-tabler [name]="currentDir === 'rtl' ? 'arrow-left' : 'arrow-right'" aria-hidden="true"></i-tabler>
+                    </button>
+                    <button type="button" class="btn-secondary-modal" (click)="closeModal()">
+                        {{ 'd3.buildReview.successModal.laterBtn' | translate }}
+                    </button>
+                }
             </div>
         </div>
     </div>

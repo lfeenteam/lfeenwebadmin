@@ -26,6 +26,7 @@ import {
   merchantJourney, merchantName, riyalsToHalalas, secretState, shortKey,
 } from '../lfeen-payments.model';
 import { CopyService } from '../../../services/copy.service';
+import { lpFocusAfterRender } from '../lp-focus';
 
 type LoadState = 'loaded' | 'notFound' | 'error' | 'forbidden' | 'off';
 
@@ -330,8 +331,26 @@ export class LpMerchantDetailsComponent implements OnInit, OnDestroy {
     this.flash('d3.lfeenPayments.status.saved');
   }
 
+  /**
+   * BUG-4112 — focus `selector` once this view has rendered. Focus still inside `withinSelector`
+   * (default: the target's card) may be moved; focus the admin put elsewhere is left alone.
+   */
+  private focusAfterRender(selector: string, withinSelector?: string): void {
+    const root = this.host.nativeElement;
+    lpFocusAfterRender({
+      cdr: this.cdr,
+      alive: () => !this.destroyed,
+      target: () => root.querySelector<HTMLElement>(selector),
+      within: () => (withinSelector ? root.querySelector(withinSelector) : root.querySelector(selector)?.closest('section')),
+    });
+  }
+
   // ===== Documents =====
 
+  /**
+   * «قبول» stays focusable while the call runs (aria-disabled, guarded here), so focus isn't lost.
+   * Accepted: the row's buttons go away, so focus goes to the success notice. Failed: back on «قبول».
+   */
   accept(doc: MerchantDocument): void {
     if (this.acceptingId || !this.can.manageMerchants) return;
     this.acceptingId = doc.id;
@@ -341,10 +360,12 @@ export class LpMerchantDetailsComponent implements OnInit, OnDestroy {
         this.acceptingId = null;
         this.afterWrite(m);
         this.flash('d3.lfeenPayments.documents.accepted');
+        this.focusAfterRender('[data-notice]', '[data-docs]');
       },
       error: err => {
         this.acceptingId = null;
         this.docError = { id: doc.id, text: this.message(err, 'document') };
+        this.focusAfterRender(`[data-accept="${CSS.escape(doc.id)}"]`, '[data-docs]');
       },
     });
   }
@@ -450,10 +471,12 @@ export class LpMerchantDetailsComponent implements OnInit, OnDestroy {
     this.limitsError = null;
   }
 
+  /** "Edit limits" leaves the DOM as the form opens, so focus goes to the form's first field (BUG-4112). */
   editLimits(): void {
     this.resetLimits();
     this.limitsSaved = false;
     this.limitsEditing = true;
+    this.focusAfterRender('[data-limits-first]');
   }
 
   cancelLimits(): void {

@@ -65,8 +65,13 @@ export class SanctionEndFieldComponent {
     return utcToRiyadhLocal(new Date(Math.ceil(Date.now() / QUARTER_HOUR_MS) * QUARTER_HOUR_MS)).slice(11, 16);
   }
 
-  private presetValue(days: number): string {
-    return utcToRiyadhLocal(new Date(Math.ceil(Date.now() / QUARTER_HOUR_MS) * QUARTER_HOUR_MS + days * 86_400_000));
+  /**
+   * Now + `days`, with the time rounded DOWN to the quarter hour, so the suspension never runs
+   * longer than the duration picked (rounding up made "1 day" 24h + minutes — BUG-4101).
+   * Stays fixed within a quarter hour, so isPresetActive keeps the chosen chip highlighted.
+   */
+  presetValue(days: number): string {
+    return utcToRiyadhLocal(new Date(Math.floor(Date.now() / QUARTER_HOUR_MS) * QUARTER_HOUR_MS + days * 86_400_000));
   }
 
   private emit(v: string): void {

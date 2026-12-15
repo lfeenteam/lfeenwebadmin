@@ -28,7 +28,7 @@
     </div>
 
     @if (notice) {
-      <p class="lp-banner is-ok" role="status"><i-tabler name="circle-check" class="icon-16"></i-tabler>{{ notice }}</p>
+      <p class="lp-banner is-ok" role="status" tabindex="-1" data-notice><i-tabler name="circle-check" class="icon-16"></i-tabler>{{ notice }}</p>
     }
 
     @if (loading && !rows.length) {

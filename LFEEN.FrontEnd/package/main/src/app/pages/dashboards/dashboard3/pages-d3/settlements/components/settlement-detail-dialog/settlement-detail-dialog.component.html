@@ -389,6 +389,10 @@
       <!-- Known up front from the dry run: stop before the admin fills the transfer form -->
       <ng-container *ngTemplateOutlet="recalcStatus"></ng-container>
       <div class="detail-actions">
+        <!-- BUG-3879: hold works even while the merchant's payouts are held by a sanction -->
+        @if (data.canHold) {
+          <ng-container *ngTemplateOutlet="holdBtn"></ng-container>
+        }
         <button type="button" class="btn btn-reject" (click)="goToConfirmReject()">
           {{ 'd3.settlements.detail.rejectBtn' | translate }}
         </button>
@@ -397,9 +401,25 @@
           {{ 'd3.settlements.detail.acceptBtn' | translate }}
         </button>
       </div>
-    } @else if (data.canRecalculate) {
+    } @else if (data.canRecalculate || data.canHold || data.canReleaseHold) {
       <!-- Failed / OnHold: no execute here, but the payout may still need recalculating (guide §6.1) -->
-      <ng-container *ngTemplateOutlet="recalcStatus"></ng-container>
+      @if (data.canRecalculate) {
+        <ng-container *ngTemplateOutlet="recalcStatus"></ng-container>
+      }
+      <!-- BUG-3879: a Failed payout can be held; an OnHold one can only leave that state from here -->
+      @if (data.canHold || data.canReleaseHold) {
+        <div class="detail-actions">
+          @if (data.canHold) {
+            <ng-container *ngTemplateOutlet="holdBtn"></ng-container>
+          }
+          @if (data.canReleaseHold) {
+            <button type="button" class="btn btn-hold" (click)="goToConfirmRelease()">
+              <i-tabler name="clock-play" class="icon-18" aria-hidden="true"></i-tabler>
+              {{ 'd3.settlements.hold.releaseBtn' | translate }}
+            </button>
+          }
+        </div>
+      }
     }
 
   } @else if (step === 'confirmReject') {
@@ -445,6 +465,59 @@
       </button>
       <button type="button" class="btn btn-danger" [disabled]="!canConfirmReject" (click)="confirmReject()">
         {{ 'd3.settlements.detail.confirmRejectBtn' | translate }}
+      </button>
+    </div>
+
+  } @else if (step === 'confirmHold') {
+
+    <!-- BUG-3879: hold summary -->
+    <ng-container *ngTemplateOutlet="holdSummary"></ng-container>
+
+    <p class="hold-note">{{ 'd3.settlements.hold.holdNote' | translate }}</p>
+
+    <div class="reject-reason-field">
+      <label class="field-label" for="settlement-hold-reason">{{ 'd3.settlements.hold.reasonLabel' | translate }}</label>
+      <textarea
+        id="settlement-hold-reason"
+        class="reject-reason-textarea"
+        rows="4"
+        [attr.maxlength]="holdReasonMax"
+        [placeholder]="'d3.settlements.hold.reasonPlaceholder' | translate"
+        [(ngModel)]="holdReason">
+      </textarea>
+      <span class="reject-reason-hint">* {{ 'd3.settlements.hold.reasonHint' | translate: { max: holdReasonMax } }}</span>
+    </div>
+
+    <ng-container *ngTemplateOutlet="actionErrorAlert"></ng-container>
+
+    <div class="detail-actions">
+      <button type="button" class="btn btn-outline" [disabled]="submitting" (click)="close()">
+        {{ 'common.cancel' | translate }}
+      </button>
+      <button type="button" class="btn btn-danger" [disabled]="!canConfirmHold" (click)="confirmHold()">
+        {{ 'd3.settlements.hold.confirmHoldBtn' | translate }}
+      </button>
+    </div>
+
+  } @else if (step === 'confirmRelease') {
+
+    <!-- BUG-3879: release-hold summary -->
+    <ng-container *ngTemplateOutlet="holdSummary"></ng-container>
+
+    <p class="hold-note">{{ 'd3.settlements.hold.releaseNote' | translate }}</p>
+    <!-- Said by the error itself once the server refused this admin — don't repeat it -->
+    @if (!releaseRefusedSameAdmin) {
+      <p class="hold-hint">* {{ 'd3.settlements.hold.fourEyesHint' | translate }}</p>
+    }
+
+    <ng-container *ngTemplateOutlet="actionErrorAlert"></ng-container>
+
+    <div class="detail-actions">
+      <button type="button" class="btn btn-outline" [disabled]="submitting" (click)="close()">
+        {{ 'common.cancel' | translate }}
+      </button>
+      <button type="button" class="btn btn-accept" [disabled]="submitting || releaseRefusedSameAdmin" (click)="confirmRelease()">
+        {{ 'd3.settlements.hold.confirmReleaseBtn' | translate }}
       </button>
     </div>
 
@@ -636,6 +709,40 @@
       <span>{{ actionError }}</span>
     </div>
   }
+</ng-template>
+
+<!-- BUG-3879: "Hold settlement" — the same button in the execute row and on a Failed payout -->
+<ng-template #holdBtn>
+  <button type="button" class="btn btn-hold" (click)="goToConfirmHold()">
+    <i-tabler name="clock-pause" class="icon-18" aria-hidden="true"></i-tabler>
+    {{ 'd3.settlements.hold.holdBtn' | translate }}
+  </button>
+</ng-template>
+
+<!-- BUG-3879: who / how much, shown on both hold confirmation steps -->
+<ng-template #holdSummary>
+  <div class="detail-card">
+    <div class="detail-row">
+      <span class="row-label">{{ 'd3.settlements.detail.companyAccount' | translate }}</span>
+      <span class="row-value">{{ data.accountName }}</span>
+    </div>
+    <div class="detail-row">
+      <span class="row-label">{{ 'd3.settlements.detail.settlementAmount' | translate }}</span>
+      <span class="amount-value">
+        {{ data.amountFormatted }}
+        <span class="riyal-icon riyal-icon--ink"
+              [class.is-text-currency]="data.isTextCurrency"
+              [style.-webkit-mask-image]="'url(' + data.currencyIconSrc + ')'"
+              [style.mask-image]="'url(' + data.currencyIconSrc + ')'"></span>
+      </span>
+    </div>
+    @if (data.payoutReference && data.payoutReference !== emptyValue) {
+      <div class="detail-row">
+        <span class="row-label">{{ 'd3.settlements.hold.reference' | translate }}</span>
+        <span class="row-value">{{ data.payoutReference }}</span>
+      </div>
+    }
+  </div>
 </ng-template>
 
 <!-- What the dry run said about a payout listed by recalculation-preview -->

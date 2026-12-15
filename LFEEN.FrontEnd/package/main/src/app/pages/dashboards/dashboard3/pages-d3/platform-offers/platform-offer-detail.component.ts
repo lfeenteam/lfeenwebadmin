@@ -27,6 +27,7 @@ import { OFFER_DAYS, daysFromApi, happyHourWindow, isOfferId, toHhmm } from './p
 import { DashboardEmptyComponent } from 'src/app/components/dashboard3/dashboard-empty/dashboard-empty.component';
 import { appLocale } from 'src/app/utils/locale-format.util';
 import { PermissionService } from '../../services/permission.service';
+import { canToggleActive } from 'src/app/guards/page-access';
 import { MatDialog } from '@angular/material/dialog';
 import { ToastrService } from 'ngx-toastr';
 import { OfferConfirmDialogComponent } from './components/offer-confirm-dialog/offer-confirm-dialog.component';
@@ -57,8 +58,16 @@ export class PlatformOfferDetailComponent implements OnInit {
   /** An activate / deactivate / delete request is in flight. */
   busy = signal(false);
   dir = computed(() => this.core.getOptionsSignal()().dir);
-  /** BUG-2739: view-only admins don't get the edit button. */
-  readonly canManage = computed(() => this.perms.canWrite(['platformoffers', 'offers']));
+  /** BUG-2739 / BUG-4090: each action shows only with its own PlatformOffers.* permission. */
+  readonly can = computed(() => this.perms.actions('platformoffers'));
+  /** The activate/deactivate button for the offer in its current state. */
+  canToggle(o: PlatformOfferDetail): boolean {
+    return canToggleActive(this.can(), o.isActive);
+  }
+  /** Whether the hero shows any action at all. */
+  hasActions(o: PlatformOfferDetail): boolean {
+    return this.can().update || this.can().delete || (!o.isExpired && this.canToggle(o));
+  }
   id = 0;
   offer = signal<PlatformOfferDetail | null>(null);
   stats = signal<PlatformOfferStatistics | null>(null);
@@ -165,7 +174,7 @@ export class PlatformOfferDetailComponent implements OnInit {
   // ── Actions (same endpoints and confirm dialogs as the list) ──
 
   toggle(o: PlatformOfferDetail) {
-    if (!this.canManage() || this.busy()) return;
+    if (!this.canToggle(o) || this.busy()) return;
     const activating = !o.isActive;
     const trigger = captureDialogTrigger();
     this.dialog.open(OfferConfirmDialogComponent, {
@@ -206,7 +215,7 @@ export class PlatformOfferDetailComponent implements OnInit {
   }
 
   remove() {
-    if (!this.canManage() || this.busy()) return;
+    if (!this.can().delete || this.busy()) return;
     const trigger = captureDialogTrigger();
     this.dialog.open(OfferConfirmDialogComponent, {
       width: '440px',

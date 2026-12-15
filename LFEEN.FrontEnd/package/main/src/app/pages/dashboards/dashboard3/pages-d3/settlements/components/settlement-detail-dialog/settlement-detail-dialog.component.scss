@@ -431,7 +431,8 @@
 // Recolored variant: the SVG itself is a flat black glyph, so an <img> can't be tinted
 // via `color` — mask it onto a solid-color span instead to get an exact color match.
 .riyal-icon--accent,
-.riyal-icon--danger {
+.riyal-icon--danger,
+.riyal-icon--ink {
   display: inline-block;
   width: 18px;
   height: 18px;
@@ -450,6 +451,7 @@
 
 .riyal-icon--accent { background-color: var(--d3-green-600); }
 .riyal-icon--danger { background-color: var(--d3-red-600); }
+.riyal-icon--ink { background-color: var(--d3-ink-900); }
 
 // ── IBAN ────────────────────────────────────────────────────
 .iban-block {
@@ -818,11 +820,46 @@
   }
 }
 
+// BUG-3879: hold / release-hold — secondary, kept apart from reject / accept on the start side.
+.btn-hold {
+  flex: 0 0 auto;
+  gap: 6px;
+  padding-inline: 18px;
+  margin-inline-end: auto;
+  background: var(--d3-ink-0);
+  color: var(--d3-amber-800);
+  border: 1px solid var(--d3-amber-200);
+  &:hover { background: var(--d3-amber-50); }
+  &:focus-visible { outline: 2px solid var(--d3-ink-900); outline-offset: 2px; }
+}
+
+.hold-note {
+  margin: 4px 0 12px;
+  color: var(--d3-ink-700);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.7;
+}
+
+// Four-eyes hint on the release step — same look as the field hints, with room before the actions.
+.hold-hint {
+  margin: -6px 0 12px;
+  color: var(--d3-ink-500);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.6;
+}
+
+.btn-outline:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
 @media (max-width: 480px) {
   .settlement-detail-dialog { padding: 16px; }
 
   .detail-actions { flex-direction: column-reverse; }
-  .btn-reject, .btn-outline { flex: 1 1 auto; }
+  .btn-reject, .btn-outline, .btn-hold { flex: 1 1 auto; margin-inline-end: 0; }
 }
 
 // ── Success view ────────────────────────────────────────────

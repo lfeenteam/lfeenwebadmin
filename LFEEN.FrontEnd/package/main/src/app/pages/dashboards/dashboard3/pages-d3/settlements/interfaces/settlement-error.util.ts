@@ -1,7 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { TranslateService } from '@ngx-translate/core';
 import { transportErrorMessage } from '../../../utils/transport-error.util';
-import { PAYOUT_BLOCK_CODES, PayoutBlockKind } from './settlement.model';
+import { PAYOUT_BLOCK_CODES, PayoutBlockKind, RELEASE_HOLD_SAME_ADMIN_CODE } from './settlement.model';
 
 /**
  * Settlement errors come in several shapes: a localized validation payload, an
@@ -19,6 +19,7 @@ export function resolveSettlementError(err: unknown, translate: TranslateService
   if (block) return block.message || t(`block.${block.kind}`);
 
   if (isReceiptRequiredError(err)) return t('receiptRequired');
+  if (isReleaseHoldSameAdminError(err)) return t('releaseHoldSameAdmin');
 
   const transport = transportErrorMessage(err, translate);
   if (transport) return transport;
@@ -64,6 +65,12 @@ export function isIbanMismatchError(err: unknown): boolean {
 export function isReceiptRequiredError(err: unknown): boolean {
   const body = (err as HttpErrorResponse)?.error;
   return String(body?.errorCode ?? body?.code ?? '').toUpperCase() === 'RECEIPT_REQUIRED';
+}
+
+/** BUG-3879: 400 on release-hold — the admin who held the payout can't release it (four-eyes rule). */
+export function isReleaseHoldSameAdminError(err: unknown): boolean {
+  const body = (err as HttpErrorResponse)?.error;
+  return String(body?.errorCode ?? body?.code ?? '').toUpperCase() === RELEASE_HOLD_SAME_ADMIN_CODE;
 }
 
 /** 409 = the payout already moved on (someone else acted, or a retried request landed). */

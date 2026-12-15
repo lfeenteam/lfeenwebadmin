@@ -1190,7 +1190,8 @@ export const routes: Routes = [
               },
               {
                 path: 'platform-offers/create',
-                canActivate: [authGuard, pageAccessGuard('platformOffers'), pageWriteGuard(['platformoffers', 'offers'])],
+                // BUG-4090: POST platform-offers needs PlatformOffers.Create, not just any offer permission.
+                canActivate: [authGuard, pageAccessGuard('platformOffers'), permissionGuard(p => hasPermission(p, 'platformoffers.create'))],
                 canDeactivate: [unsavedChangesGuard],
                 loadComponent: () =>
                   import(
@@ -1225,7 +1226,8 @@ export const routes: Routes = [
               },
               {
                 path: 'platform-offers/:id/edit',
-                canActivate: [authGuard, pageAccessGuard('platformOffers'), pageWriteGuard(['platformoffers', 'offers'])],
+                // BUG-4090: PUT platform-offers/{id} needs PlatformOffers.Update.
+                canActivate: [authGuard, pageAccessGuard('platformOffers'), permissionGuard(p => hasPermission(p, 'platformoffers.update'))],
                 canDeactivate: [unsavedChangesGuard],
                 loadComponent: () =>
                   import(

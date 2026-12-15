@@ -28,6 +28,7 @@ import { UnitReviewStepperComponent } from '../unit-review-stepper/unit-review-s
 import { classifyLoadError, extractApiErrorMessage, LoadFailure } from '../../../../../utils/api-error.util';
 import { REVIEW_REJECTION_REASON_MAX } from '../../../../../interfaces/review-text-limits.model';
 import { ToastrService } from 'ngx-toastr';
+import { sectionDecisionMessage } from '../../section-decision-message';
 
 @Component({
   selector: 'app-basic-info-review',
@@ -198,6 +199,7 @@ export class BasicInfoReviewComponent implements OnInit, OnDestroy {
           if (this.buildingId) {
             this.unitsService.setReviewDecision(this.buildingId, this.unitId, 'basicInfo', decision);
           }
+          this.toastr.success(sectionDecisionMessage(this.translate, 'basicInfo', isApprove));
           this.onBack();
         },
         error: (err) => {

@@ -1,4 +1,4 @@
-import { Component, DestroyRef, OnInit, inject } from '@angular/core';
+import { ChangeDetectorRef, Component, DestroyRef, ElementRef, OnInit, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -22,6 +22,7 @@ import {
   DELIVERY_STATUSES, LFEEN_PAY_ERRORS, PayClient, PayEvent, isModuleOff, lfeenAbilities, lpDate, lpErrorCode, lpRelative,
   lpServerMessage, lpTone, lpValueKey,
 } from '../lfeen-payments.model';
+import { lpFocusAfterRender } from '../lp-focus';
 
 /**
  * TAS-3055 / contract v2 §9 — events sent to the connected systems: delivery status, attempts,
@@ -44,6 +45,9 @@ export class LpEventsListComponent implements OnInit {
   private route = inject(ActivatedRoute);
   private router = inject(Router);
   private destroyRef = inject(DestroyRef);
+  private host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private cdr = inject(ChangeDetectorRef);
+  private destroyed = false;
 
   readonly statuses = DELIVERY_STATUSES;
 
@@ -65,6 +69,7 @@ export class LpEventsListComponent implements OnInit {
   private loadSub?: Subscription;
 
   ngOnInit(): void {
+    this.destroyRef.onDestroy(() => (this.destroyed = true));
     this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(q => {
       const s = readListState(q, DELIVERY_STATUSES, 'type');
       const key = listStateKey(s);
@@ -167,6 +172,22 @@ export class LpEventsListComponent implements OnInit {
 
   onRedelivered(e: PayEvent): void {
     this.rows = this.rows.map(r => (r.id === e.id ? { ...r, ...e } : r));
+  }
+
+  /**
+   * The dialog gives focus back to what opened it; when that was the row's «إعادة الإرسال», the
+   * button is gone after a redelivery, so focus falls on <body> — put it on the event's row then (BUG-4112).
+   */
+  closeDialog(): void {
+    const id = this.opened?.id;
+    this.opened = null;
+    if (!id) return;
+    lpFocusAfterRender({
+      cdr: this.cdr,
+      alive: () => !this.destroyed,
+      target: () => Array.from(this.host.nativeElement.querySelectorAll<HTMLElement>('tr[data-event-id]'))
+        .find(r => r.getAttribute('data-event-id') === id),
+    });
   }
 
   tone(s: string | null | undefined): string {

@@ -224,7 +224,8 @@
         cursor: pointer;
         transition: background 0.15s, color 0.15s, border-color 0.15s;
 
-        &:hover:not(:disabled) { background: var(--d3-ink-50); color: var(--d3-ink-900); }
+        // Not on the current page: this rule outranks `.active` and hid the current-page fill.
+        &:hover:not(:disabled):not(.active) { background: var(--d3-ink-50); color: var(--d3-ink-900); }
         &:disabled { opacity: 0.4; cursor: not-allowed; }
       }
 

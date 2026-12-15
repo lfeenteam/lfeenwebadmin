@@ -593,7 +593,8 @@ i-tabler[class*='icon-'] {
   cursor: pointer;
   transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;
 
-  &:hover:not(:disabled) { background: $canvas; border-color: $line-strong; }
+  // Not on the current page: this rule outranks `.active` and left white text on a light fill.
+  &:hover:not(:disabled):not(.active) { background: $canvas; border-color: $line-strong; }
   &:disabled { opacity: 0.4; cursor: not-allowed; }
   &:focus-visible { outline: 2px solid $ink; outline-offset: 2px; }
 }

@@ -1,6 +1,6 @@
 import { Injectable, inject } from '@angular/core';
 import { LoginService } from './login/login.service';
-import { canWriteModule, hasPermission } from 'src/app/guards/page-access';
+import { ModuleActions, canWriteModule, hasPermission, moduleActions } from 'src/app/guards/page-access';
 
 /**
  * Permission checks for showing/hiding actions (BUG-2739). Reads the login signal,
@@ -26,5 +26,13 @@ export class PermissionService {
    */
   canWrite(prefixes: string | string[]): boolean {
     return canWriteModule(this.login.permissions(), prefixes);
+  }
+
+  /**
+   * Per-action permissions of a module whose API checks each action on its own,
+   * e.g. `actions('platformoffers').delete` (BUG-4090). See moduleActions.
+   */
+  actions(module: string): ModuleActions {
+    return moduleActions(this.login.permissions(), module);
   }
 }

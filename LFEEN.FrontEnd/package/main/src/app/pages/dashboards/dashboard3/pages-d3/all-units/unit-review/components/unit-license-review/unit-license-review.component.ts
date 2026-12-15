@@ -19,6 +19,7 @@ import { UnitLoadStateComponent } from 'src/app/components/dashboard3/unit-load-
 import { classifyLoadError, extractApiErrorMessage, LoadFailure } from '../../../../../utils/api-error.util';
 import { REVIEW_REJECTION_REASON_MAX } from '../../../../../interfaces/review-text-limits.model';
 import { ToastrService } from 'ngx-toastr';
+import { sectionDecisionMessage } from '../../section-decision-message';
 import { UnitReviewStepperComponent } from '../unit-review-stepper/unit-review-stepper.component';
 
 interface LicenseDetailItem {
@@ -211,6 +212,7 @@ export class UnitLicenseReviewComponent implements OnInit, OnDestroy {
             if (this.buildingId) {
               this.unitsService.setReviewDecision(this.buildingId, this.unitId, 'license', decision);
             }
+            this.toastr.success(sectionDecisionMessage(this.translate, 'license', isApprove));
             this.onBack();
           },
           error: (err) => {

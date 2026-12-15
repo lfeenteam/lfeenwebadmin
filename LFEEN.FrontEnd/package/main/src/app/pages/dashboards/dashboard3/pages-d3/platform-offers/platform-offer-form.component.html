@@ -960,9 +960,9 @@
                                 <mat-option [value]="type">{{ enumLabel(type) }}</mat-option>
                               }
                             </mat-select>
-                            <input formControlName="messageAr"
+                            <input formControlName="messageAr" [attr.maxlength]="limits.messageMax"
                               [appFieldError]="showError(row)" [fieldErrorId]="'po-message-' + $index + '-err'" />
-                            <input formControlName="messageEn" dir="ltr"
+                            <input formControlName="messageEn" dir="ltr" [attr.maxlength]="limits.messageMax"
                               [appFieldError]="showError(row)" [fieldErrorId]="'po-message-' + $index + '-err'" />
                             <button
                               type="button"
@@ -972,7 +972,7 @@
                             </button>
                           </div>
                           @if (showError(row)) {
-                            <small class="field-error" [id]="'po-message-' + $index + '-err'">{{ "d3.platformOffers.validation.rowIncomplete" | translate }}</small>
+                            <small class="field-error" [id]="'po-message-' + $index + '-err'">{{ messageRowError(row) }}</small>
                           }
                         }
                         <button
@@ -989,9 +989,9 @@
                       <div formArrayName="offerTerms" class="repeat">
                         @for (row of terms.controls; track $index) {
                           <div [formGroupName]="$index" class="repeat-row">
-                            <input formControlName="termAr"
+                            <input formControlName="termAr" [attr.maxlength]="limits.termMax"
                               [appFieldError]="showError(row)" [fieldErrorId]="'po-term-' + $index + '-err'" />
-                            <input formControlName="termEn" dir="ltr"
+                            <input formControlName="termEn" dir="ltr" [attr.maxlength]="limits.termMax"
                               [appFieldError]="showError(row)" [fieldErrorId]="'po-term-' + $index + '-err'" />
                             <input type="number" min="1" step="1" [attr.max]="limits.orderMax" formControlName="order"
                               [appFieldError]="showError(row)" [fieldErrorId]="'po-term-' + $index + '-err'" />

@@ -55,7 +55,7 @@
             </thead>
             <tbody>
               @for (e of rows; track e.id) {
-                <tr class="is-link" [class.ev-dead]="e.deliveryStatus === 'dead_lettered'" tabindex="0" (click)="open(e)" (keydown.enter)="open(e)">
+                <tr class="is-link" [class.ev-dead]="e.deliveryStatus === 'dead_lettered'" tabindex="0" [attr.data-event-id]="e.id" (click)="open(e)" (keydown.enter)="open(e)">
                   <td>
                     <bdi class="lp-mono pl-id" dir="ltr">{{ e.type }}</bdi>
                     <span class="pl-sub"><bdi class="lp-mono" dir="ltr">{{ e.publicId }}</bdi></span>
@@ -115,5 +115,5 @@
 
 @if (opened) {
   <app-lp-event-dialog [event]="opened" [dir]="dir" [startConfirming]="openConfirming"
-    (redelivered)="onRedelivered($event)" (closed)="opened = null"></app-lp-event-dialog>
+    (redelivered)="onRedelivered($event)" (closed)="closeDialog()"></app-lp-event-dialog>
 }

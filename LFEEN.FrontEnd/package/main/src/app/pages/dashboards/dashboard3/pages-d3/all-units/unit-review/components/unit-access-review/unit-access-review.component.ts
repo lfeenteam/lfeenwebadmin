@@ -18,6 +18,7 @@ import { UnitLoadStateComponent } from 'src/app/components/dashboard3/unit-load-
 import { classifyLoadError, extractApiErrorMessage, LoadFailure } from '../../../../../utils/api-error.util';
 import { REVIEW_REJECTION_REASON_MAX } from '../../../../../interfaces/review-text-limits.model';
 import { ToastrService } from 'ngx-toastr';
+import { sectionDecisionMessage } from '../../section-decision-message';
 import { AppPluralPipe } from 'src/app/pipes/app-plural.pipe';
 import { UnitReviewStepperComponent } from '../unit-review-stepper/unit-review-stepper.component';
 
@@ -276,6 +277,7 @@ export class UnitAccessReviewComponent implements OnInit, OnDestroy {
               if (this.buildingId) {
                 this.unitsService.setReviewDecision(this.buildingId, this.unitId, 'access', decision);
               }
+              this.toastr.success(sectionDecisionMessage(this.translate, 'access', isApprove));
               this.onBack();
             },
             error: (err) => {

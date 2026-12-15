@@ -1,7 +1,7 @@
 import { CommonModule } from '@angular/common';
 import { Component, ElementRef, HostListener, OnDestroy, OnInit, QueryList, ViewChildren, afterNextRender, computed, inject, signal, DestroyRef, NgZone } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { Router, RouterModule } from '@angular/router';
+import { ActivatedRoute, ParamMap, Router, RouterModule } from '@angular/router';
 import { RowLinkService } from 'src/app/services/row-link.service';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { TablerIconsModule } from 'angular-tabler-icons';
@@ -22,8 +22,10 @@ import {
 import { PlatformOffersService } from './services/platform-offers.service';
 import { appLocale } from 'src/app/utils/locale-format.util';
 import { PermissionService } from '../../services/permission.service';
+import { canToggleActive } from 'src/app/guards/page-access';
 import { AppPluralPipe, translatePlural } from 'src/app/pipes/app-plural.pipe';
 import { CopyService } from '../../services/copy.service';
+import { OffersListState, offersListKey, offersListParams, readOffersListState } from './platform-offers-list-state';
 
 @Component({
   selector: 'app-platform-offers-list',
@@ -49,11 +51,21 @@ export class PlatformOffersListComponent implements OnInit, OnDestroy {
   private translate = inject(TranslateService);
   private toastr = inject(ToastrService);
   private router = inject(Router);
+  private route = inject(ActivatedRoute);
   private rowLinks = inject(RowLinkService);
+  /** BUG-4081: key of the filters last read from / written to the URL. */
+  private urlKey: string | null = null;
   private dialog = inject(MatDialog);
   private perms = inject(PermissionService);
-  /** BUG-2739: create/edit/activate/delete are hidden from view-only admins. */
-  readonly canManage = computed(() => this.perms.canWrite(['platformoffers', 'offers']));
+  /**
+   * BUG-2739 / BUG-4090: each action shows only with its own permission — the API
+   * checks PlatformOffers.Create / Update / Delete / Activate / Deactivate separately.
+   */
+  readonly can = computed(() => this.perms.actions('platformoffers'));
+  /** The activate/deactivate item for an offer in its current state. */
+  canToggle(item: PlatformOfferListItem): boolean {
+    return canToggleActive(this.can(), item.isActive);
+  }
   private search$ = new Subject<string>();
   // Every search/filter/page/refresh load goes through here; switchMap cancels the in-flight
   // request so a slow stale response can never overwrite the latest results.
@@ -264,9 +276,55 @@ export class PlatformOffersListComponent implements OnInit, OnDestroy {
       .pipe(debounceTime(350), distinctUntilChanged(), takeUntil(this.destroy$))
       .subscribe(() => {
         this.page.set(1);
+        this.syncUrl();
         this.load();
       });
+    // BUG-4081: the filters live in the URL, so Back from an offer restores them. The first
+    // emission is the initial load (with the URL's filters, or none).
+    this.route.queryParamMap
+      .pipe(takeUntil(this.destroy$))
+      .subscribe((q) => this.applyUrl(q));
+  }
+
+  private get urlState(): OffersListState {
+    return {
+      status: this.offerStatus,
+      trigger: this.triggerType as OffersListState['trigger'],
+      search: this.search,
+      min: this.minDiscount ?? undefined,
+      max: this.maxDiscount ?? undefined,
+      page: this.page(),
+    };
+  }
+
+  /** Loads the list for filters found in the URL (first open, Back, or an edited address). */
+  private applyUrl(q: ParamMap) {
+    const s = readOffersListState(q);
+    const key = offersListKey(s);
+    // Our own URL write: the list was already loaded by the action that made it.
+    if (key === this.urlKey) return;
+    this.urlKey = key;
+    const statusChanged = s.status !== this.offerStatus;
+    this.offerStatus = s.status;
+    this.triggerType = s.trigger;
+    this.search = s.search;
+    this.minDiscount = s.min;
+    this.maxDiscount = s.max;
+    this.page.set(s.page);
+    if (statusChanged) setTimeout(() => this.moveThumb());
     this.load();
+  }
+
+  /** Writes the current filters to the URL without adding a history entry. */
+  private syncUrl() {
+    const s = this.urlState;
+    this.urlKey = offersListKey(s);
+    this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: offersListParams(s),
+      queryParamsHandling: 'merge',
+      replaceUrl: true,
+    });
   }
   ngOnDestroy() {
     this.destroy$.next();
@@ -292,6 +350,7 @@ export class PlatformOffersListComponent implements OnInit, OnDestroy {
   }
   apply() {
     this.page.set(1);
+    this.syncUrl();
     this.load();
   }
   reset() {
@@ -323,6 +382,7 @@ export class PlatformOffersListComponent implements OnInit, OnDestroy {
   goto(p: number) {
     if (p > 0 && p <= this.pages() && p !== this.page()) {
       this.page.set(p);
+      this.syncUrl();
       this.load();
     }
   }
@@ -358,7 +418,7 @@ export class PlatformOffersListComponent implements OnInit, OnDestroy {
     return this.translate.instant(`d3.platformOffers.enums.${value}`);
   }
   toggle(item: PlatformOfferListItem) {
-    if (!this.canManage()) return;
+    if (!this.canToggle(item)) return;
     const activating = !item.isActive;
     const ref = this.dialog.open(OfferConfirmDialogComponent, {
       width: '440px',
@@ -397,7 +457,7 @@ export class PlatformOffersListComponent implements OnInit, OnDestroy {
     });
   }
   remove(item: PlatformOfferListItem) {
-    if (!this.canManage()) return;
+    if (!this.can().delete) return;
     const ref = this.dialog.open(OfferConfirmDialogComponent, {
       width: '440px',
       maxWidth: '95vw',

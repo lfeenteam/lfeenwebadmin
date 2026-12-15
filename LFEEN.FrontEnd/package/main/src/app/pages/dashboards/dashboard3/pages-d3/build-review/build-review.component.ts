@@ -1,4 +1,5 @@
-import { Component, DestroyRef, OnDestroy, OnInit, computed, inject } from '@angular/core';
+import { Component, DestroyRef, HostListener, OnDestroy, OnInit, computed, inject } from '@angular/core';
+import { A11yModule } from '@angular/cdk/a11y';
 import { CommonModule, Location } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { TablerIconsModule } from 'angular-tabler-icons';
@@ -9,6 +10,7 @@ import { ReviewBasicInfoComponent } from './review-basic-info/review-basic-info.
 import { ReviewLocationComponent } from './review-location/review-location.component';
 import { ActivatedRoute, Router } from '@angular/router';
 import { BuildingReviewService } from '../../services/building-review.service';
+import { UnitsService } from '../../services/units.service';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { BuildingReviewInfo, SectionDecisionStatus, SectionReviewResponse } from '../../interfaces/building-card.model';
 import { ToastrService } from 'ngx-toastr';
@@ -31,7 +33,7 @@ type SectionView = 'list' | 'basicInfo' | 'images' | 'location' | 'terms' | 'lic
 @Component({
   selector: 'app-build-review',
   standalone: true,
-  imports: [CommonModule, FormsModule, TablerIconsModule, ReviewImageComponent, ReviewTermsComponent, ReviewLicenseComponent, ReviewBasicInfoComponent, ReviewLocationComponent, TranslateModule, ListingBanBannerComponent, BanListingButtonComponent, ReviewEmptyStateComponent],
+  imports: [A11yModule, CommonModule, FormsModule, TablerIconsModule, ReviewImageComponent, ReviewTermsComponent, ReviewLicenseComponent, ReviewBasicInfoComponent, ReviewLocationComponent, TranslateModule, ListingBanBannerComponent, BanListingButtonComponent, ReviewEmptyStateComponent],
   templateUrl: './build-review.component.html',
   styleUrl: './build-review.component.scss'
 })
@@ -83,6 +85,14 @@ export class BuildReviewComponent implements OnInit, OnDestroy {
   private forcedViewOnly = false;
   private originTab = '';
   private perms = inject(PermissionService);
+  private unitsService = inject(UnitsService);
+  /**
+   * BUG-4095: units of this building waiting for review, fetched when the building is
+   * approved. `building.totalUnits` can't be used for this: it counts every submitted unit,
+   * approved and rejected ones included. Null = the count couldn't be loaded, so the modal
+   * falls back to the plain "Review units now" button.
+   */
+  pendingUnitsCount: number | null = null;
   readonly canManage = computed(() => this.perms.canWrite(['properties', 'buildings']));
 
   building: BuildingReviewInfo = {
@@ -660,10 +670,10 @@ export class BuildReviewComponent implements OnInit, OnDestroy {
     this.isFinalSubmitting = true;
     request.subscribe({
       next: () => {
-        this.isFinalSubmitting = false;
         if (decision === 'Approved') {
-          this.showSuccessModal = true;
+          this.openSuccessModal();
         } else {
+          this.isFinalSubmitting = false;
           this.toastr.success(this.translate.instant('d3.buildReview.finalDecision.rejectSuccess'));
           this.router.navigate(['../../buildings'], { relativeTo: this.route });
         }
@@ -689,8 +699,32 @@ export class BuildReviewComponent implements OnInit, OnDestroy {
     });
   }
 
+  /**
+   * BUG-4095: the modal opens once the pending-units count is in, so it renders its final
+   * buttons right away (focus lands on the right one and never jumps). The approval itself
+   * already succeeded: a failed count only drops the number from the button.
+   */
+  private openSuccessModal(): void {
+    const show = (count: number | null) => {
+      this.pendingUnitsCount = count;
+      this.isFinalSubmitting = false;
+      this.showSuccessModal = true;
+    };
+    if (!this.buildingId) { show(null); return; }
+    this.unitsService.countPendingUnits(this.buildingId)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({ next: count => show(count), error: () => show(null) });
+  }
+
   goToUnits(): void {
-    this.router.navigate(['../../units'], { relativeTo: this.route });
+    // BUG-4095: open the "new" tab narrowed to this building (same URL params as BUG-4096),
+    // so the list matches the count shown on the button.
+    this.router.navigate(['../../units'], {
+      relativeTo: this.route,
+      queryParams: this.buildingId
+        ? { tab: 'new', property: this.buildingId, propertyName: this.building.name || null }
+        : { tab: 'new' }
+    });
     this.showSuccessModal = false;
   }
 
@@ -698,5 +732,12 @@ export class BuildReviewComponent implements OnInit, OnDestroy {
     this.showSuccessModal = false;
     this.buildingService.setTab('published');
     this.router.navigate(['../../buildings'], { relativeTo: this.route });
+  }
+
+  /** BUG-4093: Esc on the "building approved" modal does what "Later" does. */
+  @HostListener('document:keydown.escape')
+  onSuccessModalEscape(): void {
+    if (!this.showSuccessModal) return;
+    this.closeModal();
   }
 }

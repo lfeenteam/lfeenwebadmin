@@ -1,4 +1,5 @@
-import { AfterViewChecked, Component, ElementRef, EventEmitter, Input, OnChanges, OnDestroy, Output, SimpleChanges, ViewChild, computed, inject, signal } from '@angular/core';
+import { AfterViewChecked, Component, ElementRef, EventEmitter, HostListener, Input, OnChanges, OnDestroy, Output, SimpleChanges, ViewChild, computed, inject, signal } from '@angular/core';
+import { A11yModule } from '@angular/cdk/a11y';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
@@ -17,7 +18,7 @@ import { TextDirPipe } from 'src/app/pipes/text-dir.pipe';
 @Component({
   selector: 'app-complaint-chat',
   standalone: true,
-  imports: [CommonModule, FormsModule, TablerIconsModule, TranslateModule, TextDirPipe],
+  imports: [A11yModule, CommonModule, FormsModule, TablerIconsModule, TranslateModule, TextDirPipe],
   templateUrl: './complaint-chat.component.html',
   styleUrl: './complaint-chat.component.scss'
 })
@@ -72,6 +73,11 @@ export class ComplaintChatComponent implements OnChanges, OnDestroy, AfterViewCh
   /** Set right before prepending older messages so ngAfterViewChecked can restore the
    * scroll offset instead of jumping — otherwise the container snaps back to the top. */
   private pendingScrollAdjustment: { previousScrollHeight: number; previousScrollTop: number } | null = null;
+
+  /** The chat can be on screen twice (complaints page + floating chat), so the close
+   * dialog's aria ids are unique per instance. */
+  private static nextInstanceId = 0;
+  readonly closeDialogId = `chat-close-dialog-${++ComplaintChatComponent.nextInstanceId}`;
 
   closeNote = '';
   showCloseDialog = signal(false);
@@ -371,6 +377,13 @@ export class ComplaintChatComponent implements OnChanges, OnDestroy, AfterViewCh
     this.showCloseDialog.set(false);
     this.closeNote = '';
     this.closeError.set(null);
+  }
+
+  /** BUG-4093: Esc dismisses the close dialog — but not while the close request is in flight. */
+  @HostListener('document:keydown.escape')
+  onEscape(): void {
+    if (!this.showCloseDialog() || this.readOnly || this.closingTicket()) return;
+    this.cancelClose();
   }
 
   confirmClose(): void {

@@ -12,6 +12,7 @@ import {
   ViewChild
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { A11yModule } from '@angular/cdk/a11y';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Subject } from 'rxjs';
 import { debounceTime, distinctUntilChanged } from 'rxjs/operators';
@@ -30,12 +31,14 @@ export interface BuildFilterOption {
 @Component({
   selector: 'app-tabs-filter',
   standalone: true,
-  imports: [CommonModule, FormsModule, TablerIconsModule, TranslateModule, MaterialModule, CatalogIconComponent],
+  imports: [A11yModule, CommonModule, FormsModule, TablerIconsModule, TranslateModule, MaterialModule, CatalogIconComponent],
   templateUrl: './tabs-filter.component.html',
   styleUrl: './tabs-filter.component.scss'
 })
 export class TabsFilterComponent implements AfterViewInit, OnChanges, OnDestroy {
   @Input() activeTab: string = '';
+  /** Screen-reader name of the tabs row. Generic by default — the component also serves complaints (BUG-4096). */
+  @Input() tabsAriaLabelKey = 'common.filterTabs';
   @Input() searchQuery = '';
   /** Longest search the box (and the server-searched filter menus) accept — the API 400s past it (BUG-3634). */
   @Input() searchMaxLength = ADMIN_SEARCH_MAX_LENGTH;
@@ -133,6 +136,10 @@ export class TabsFilterComponent implements AfterViewInit, OnChanges, OnDestroy 
 
   mobileFilterOpen = false;
 
+  /** A page can hold two of these filters, so the sheet's aria id is unique per instance. */
+  private static nextInstanceId = 0;
+  readonly sheetTitleId = `tabs-filter-sheet-title-${++TabsFilterComponent.nextInstanceId}`;
+
   /** Overflow affordance for the horizontally scrolling tab strip (mobile view):
    * whether there are more tabs hidden past the start / end edge. */
   canScrollStart = false;
@@ -228,6 +235,14 @@ export class TabsFilterComponent implements AfterViewInit, OnChanges, OnDestroy 
 
   closeMobileFilter(): void {
     this.mobileFilterOpen = false;
+  }
+
+  /** BUG-4093: Esc closes the mobile filter sheet. An Esc that a filter menu open over the
+   * sheet already handled (mat-menu calls preventDefault) only closes that menu. */
+  @HostListener('document:keydown.escape', ['$event'])
+  onEscape(event: Event): void {
+    if (!this.mobileFilterOpen || event.defaultPrevented) return;
+    this.closeMobileFilter();
   }
 
   selectTab(tab: string): void {

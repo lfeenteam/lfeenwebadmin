@@ -211,6 +211,24 @@ export class UnitsService {
     return this.http.get<PaginatedUnitResponse>(`${this.apiUrl}?${params}`);
   }
 
+  /**
+   * BUG-4095: how many of a building's units are waiting for review — the same query the
+   * units page's "new" tab runs for that building (status 1 = Pending), so the number on the
+   * "building approved" modal matches the list its button opens. Only `totalCount` is read,
+   * hence a one-row page.
+   */
+  countPendingUnits(propertyId: string): Observable<number> {
+    const params = new URLSearchParams({
+      pageNumber: '1',
+      pageSize:   '1',
+      propertyId,
+      status:     String(this.tabToStatus('new')),
+    });
+    return this.http.get<PaginatedUnitResponse>(`${this.apiUrl}?${params}`).pipe(
+      map(res => res.totalCount ?? 0)
+    );
+  }
+
   private getAllUnitPages(filters: {
     search?: string;
     accountId?: string;

@@ -12,9 +12,9 @@ import { format } from 'date-fns';
 import { ar, enUS } from 'date-fns/locale';
 import { parseApiUtc } from 'src/app/utils/date-format.util';
 import {
-  PayoutBlocker, RECEIPT_ALLOWED_TYPES, RECEIPT_MAX_BYTES, RecalculationBlocker, RecalculationState, SettlementActionResult, recalculationStateOf,
+  HOLD_REASON_MAX, PayoutBlocker, RECEIPT_ALLOWED_TYPES, RECEIPT_MAX_BYTES, RecalculationBlocker, RecalculationState, SettlementActionResult, recalculationStateOf,
 } from '../../interfaces/settlement.model';
-import { isIbanMismatchError, isReceiptRequiredError, isStaleStateError, PayoutBlock, payoutBlockOf, resolveSettlementError } from '../../interfaces/settlement-error.util';
+import { isIbanMismatchError, isReceiptRequiredError, isReleaseHoldSameAdminError, isStaleStateError, PayoutBlock, payoutBlockOf, resolveSettlementError } from '../../interfaces/settlement-error.util';
 import { PayoutBlockersComponent } from '../payout-blockers/payout-blockers.component';
 import { SettlementsService } from '../../services/settlements.service';
 import { appLocale } from 'src/app/utils/locale-format.util';
@@ -35,6 +35,10 @@ export interface SettlementDetailDialogData {
   canExecute: boolean;
   /** Execute permission AND a not-yet-transferred status (Pending / Failed / OnHold) — may be recalculated. */
   canRecalculate: boolean;
+  /** BUG-3879: Execute permission AND Pending / Processing / Failed — may be put on hold. */
+  canHold?: boolean;
+  /** BUG-3879: Execute permission AND OnHold — may be released back to Pending. */
+  canReleaseHold?: boolean;
   accountName: string;
   hostName: string;
   phone: string;
@@ -164,9 +168,11 @@ export type SettlementDialogResult =
   | { decision: 'refresh' }
   | { decision: 'recalculated' }
   | { decision: 'openOriginal'; id: string; refresh: boolean }
+  | { decision: 'held' }
+  | { decision: 'released' }
   | undefined;
 
-type DialogStep = 'details' | 'confirmTransfer' | 'success' | 'confirmReject' | 'rejectSuccess';
+type DialogStep = 'details' | 'confirmTransfer' | 'success' | 'confirmReject' | 'rejectSuccess' | 'confirmHold' | 'confirmRelease';
 
 const TRX_REFERENCE_MAX = 200;
 const REJECT_REASON_MAX = 2000;
@@ -204,6 +210,7 @@ export class SettlementDetailDialogComponent {
   checkingRecalc = false;
   readonly trxReferenceMax = TRX_REFERENCE_MAX;
   readonly rejectReasonMax = REJECT_REASON_MAX;
+  readonly holdReasonMax = HOLD_REASON_MAX;
 
   step: DialogStep = 'details';
   submitting = false;
@@ -233,6 +240,11 @@ export class SettlementDetailDialogComponent {
   // ── Reject confirmation step ───────────────────────────────
   rejectReason = '';
   rejectionTime: Date | null = null;
+
+  // ── Hold confirmation step (BUG-3879) ──────────────────────
+  holdReason = '';
+  /** This admin placed the hold — release-hold can only fail again for them, so it stays locked. */
+  releaseRefusedSameAdmin = false;
 
   constructor(
     public dialogRef: MatDialogRef<SettlementDetailDialogComponent, SettlementDialogResult>,
@@ -284,6 +296,8 @@ export class SettlementDetailDialogComponent {
       case 'confirmTransfer': return 'circle-check';
       case 'confirmReject':   return 'circle-x';
       case 'rejectSuccess':   return 'circle-check';
+      case 'confirmHold':     return 'clock-pause';
+      case 'confirmRelease':  return 'clock-play';
       default:                return 'eye';
     }
   }
@@ -293,6 +307,8 @@ export class SettlementDetailDialogComponent {
       case 'confirmTransfer': return 'd3.settlements.detail.confirmTransferTitle';
       case 'confirmReject':   return 'd3.settlements.detail.confirmRejectTitle';
       case 'rejectSuccess':   return 'd3.settlements.detail.rejectSuccessTitle';
+      case 'confirmHold':     return 'd3.settlements.hold.confirmHoldTitle';
+      case 'confirmRelease':  return 'd3.settlements.hold.confirmReleaseTitle';
       default:                return 'd3.settlements.detail.title';
     }
   }
@@ -320,6 +336,69 @@ export class SettlementDetailDialogComponent {
     this.actionError = null;
     this.step = 'confirmReject';
     this.dialogRef.updateSize(NARROW_WIDTH);
+  }
+
+  goToConfirmHold(): void {
+    this.actionError = null;
+    this.step = 'confirmHold';
+    this.dialogRef.updateSize(NARROW_WIDTH);
+  }
+
+  goToConfirmRelease(): void {
+    this.actionError = null;
+    this.step = 'confirmRelease';
+    this.dialogRef.updateSize(NARROW_WIDTH);
+  }
+
+  // ── Hold / release-hold (BUG-3879) ──────────────────────────
+
+  get canConfirmHold(): boolean {
+    const reason = this.holdReason.trim();
+    return !this.submitting && !!this.data.canHold && !!reason && reason.length <= HOLD_REASON_MAX;
+  }
+
+  confirmHold(): void {
+    if (!this.canConfirmHold) return;
+    this.submitting = true;
+    this.actionError = null;
+    this.service.hold(this.data.id, this.holdReason.trim()).subscribe({
+      next: () => {
+        this.submitting = false;
+        this.toastr.success(this.translate.instant('d3.settlements.hold.heldToast'));
+        this.dialogRef.close({ decision: 'held' });
+      },
+      error: err => this.handleHoldError(err),
+    });
+  }
+
+  confirmRelease(): void {
+    if (this.submitting || !this.data.canReleaseHold || this.releaseRefusedSameAdmin) return;
+    this.submitting = true;
+    this.actionError = null;
+    this.service.releaseHold(this.data.id).subscribe({
+      next: () => {
+        this.submitting = false;
+        this.toastr.success(this.translate.instant('d3.settlements.hold.releasedToast'));
+        this.dialogRef.close({ decision: 'released' });
+      },
+      error: err => this.handleHoldError(err),
+    });
+  }
+
+  /**
+   * 409 / 404 = the payout is no longer in a state this action accepts (someone else acted) —
+   * reload the list. Anything else (four-eyes refusal, validation, network…) stays in the dialog.
+   */
+  private handleHoldError(err: unknown): void {
+    this.submitting = false;
+    const status = (err as { status?: number })?.status;
+    if (status === 409 || status === 404) {
+      this.toastr.error(resolveSettlementError(err, this.translate));
+      this.dialogRef.close({ decision: 'refresh' });
+      return;
+    }
+    if (isReleaseHoldSameAdminError(err)) this.releaseRefusedSameAdmin = true;
+    this.actionError = resolveSettlementError(err, this.translate);
   }
 
   // ── Reject ──────────────────────────────────────────────────

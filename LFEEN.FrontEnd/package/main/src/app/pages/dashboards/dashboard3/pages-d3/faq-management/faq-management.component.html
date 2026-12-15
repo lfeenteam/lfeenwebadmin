@@ -42,7 +42,7 @@
         </div>
       </div>
 
-      @if (canManage()) {
+      @if (can().create) {
         <button class="add-article-btn" type="button" (click)="openAddDialog()">
           <span class="btn-plus"><i-tabler name="plus" class="icon-16"></i-tabler></span>
           {{ 'd3.faq.addArticle' | translate }}
@@ -187,32 +187,39 @@
           </div>
 
           <div class="col-actions">
-            <!-- BUG-2739: the menu holds only write actions, so view-only admins get none -->
-            @if (canManage()) {
+            <!-- BUG-2739 / BUG-4090: the menu holds only write actions, each with its own permission;
+                 an admin with none of them for this row gets no ⋮ button -->
+            @if (hasRowActions(article)) {
             <button class="row-menu-btn" type="button" [matMenuTriggerFor]="rowMenu"
               [attr.aria-label]="'d3.faq.table.rowActionsAria' | translate: { name: isEn() ? (article.titleEn || article.titleAr) : (article.titleAr || article.titleEn) }">
               <i-tabler name="dots-vertical" class="icon-18"></i-tabler>
             </button>
             <mat-menu #rowMenu="matMenu" class="faq-row-menu">
-              <button mat-menu-item type="button" (click)="openEditDialog(article)">
-                <i-tabler name="pencil" class="icon-16"></i-tabler>
-                {{ 'common.edit' | translate }}
-              </button>
-              @if (article.status === 'active') {
-                <button mat-menu-item type="button" class="menu-item-warn" (click)="toggleStatus(article)">
-                  <i-tabler name="circle-x" class="icon-16"></i-tabler>
-                  {{ 'd3.faq.menu.deactivate' | translate }}
-                </button>
-              } @else {
-                <button mat-menu-item type="button" class="menu-item-success" (click)="toggleStatus(article)">
-                  <i-tabler name="circle-check" class="icon-16"></i-tabler>
-                  {{ 'd3.faq.menu.activate' | translate }}
+              @if (can().update) {
+                <button mat-menu-item type="button" (click)="openEditDialog(article)">
+                  <i-tabler name="pencil" class="icon-16"></i-tabler>
+                  {{ 'common.edit' | translate }}
                 </button>
               }
-              <button mat-menu-item type="button" class="menu-item-danger" (click)="deleteArticle(article)">
-                <i-tabler name="trash" class="icon-16"></i-tabler>
-                {{ 'd3.faq.menu.delete' | translate }}
-              </button>
+              @if (canToggle(article)) {
+                @if (article.status === 'active') {
+                  <button mat-menu-item type="button" class="menu-item-warn" (click)="toggleStatus(article)">
+                    <i-tabler name="circle-x" class="icon-16"></i-tabler>
+                    {{ 'd3.faq.menu.deactivate' | translate }}
+                  </button>
+                } @else {
+                  <button mat-menu-item type="button" class="menu-item-success" (click)="toggleStatus(article)">
+                    <i-tabler name="circle-check" class="icon-16"></i-tabler>
+                    {{ 'd3.faq.menu.activate' | translate }}
+                  </button>
+                }
+              }
+              @if (can().delete) {
+                <button mat-menu-item type="button" class="menu-item-danger" (click)="deleteArticle(article)">
+                  <i-tabler name="trash" class="icon-16"></i-tabler>
+                  {{ 'd3.faq.menu.delete' | translate }}
+                </button>
+              }
             </mat-menu>
             }
           </div>
@@ -241,7 +248,7 @@
           <span>{{ (hasFilters() ? 'd3.faq.table.emptyFiltered' : 'd3.faq.table.empty') | translate }}</span>
           @if (hasFilters()) {
             <button class="clear-btn" type="button" (click)="clearFilters()">{{ 'd3.faq.filter.clear' | translate }}</button>
-          } @else if (canManage()) {
+          } @else if (can().create) {
             <button class="clear-btn" type="button" (click)="openAddDialog()">{{ 'd3.faq.addArticle' | translate }}</button>
           }
         </div>

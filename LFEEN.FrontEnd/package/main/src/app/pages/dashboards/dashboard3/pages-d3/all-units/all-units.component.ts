@@ -227,15 +227,32 @@ export class AllUnitsComponent implements AfterViewInit, OnDestroy {
   // on "pending changes"). The param is dropped once applied so it doesn't stick around
   // after the admin switches tabs.
   private applyTabFromUrl(): void {
-    const tab = this.route.snapshot.queryParamMap.get('tab');
+    const params = this.route.snapshot.queryParamMap;
+    const tab = params.get('tab');
     if (!tab || !this.tabs.some(t => t.id === tab)) return;
     this.onTabChange(tab);
+    this.applyPropertyFromUrl(params.get('property'), params.get('propertyName'));
     this.router.navigate([], {
       relativeTo: this.route,
-      queryParams: { tab: null },
+      queryParams: { tab: null, property: null, propertyName: null },
       queryParamsHandling: 'merge',
       replaceUrl: true,
     });
+  }
+
+  // BUG-4096: a unit's final review lands here narrowed to that unit's building. Set the
+  // pill (with the building's name, since its dropdown hasn't loaded yet) together with
+  // the service filter, so the list and the pill agree and "clear filters" undoes both.
+  private applyPropertyFromUrl(propertyId: string | null, propertyName: string | null): void {
+    if (!propertyId) return;
+    const item: FilterItem = { value: propertyId, labelKey: propertyName || propertyId };
+    this.selectedPropertyItem.set(item);
+    this.selectedFilters = { ...this.selectedFilters, property: propertyId };
+    this.activeFilters = { ...this.selectedFilters };
+    this.filterOptions = this.filterOptions.map(f =>
+      f.id === 'property' ? { ...f, items: [...f.items, item] } : f
+    );
+    this.unitsService.setPropertyFilter(propertyId);
   }
 
   get currentDir(): 'rtl' | 'ltr' {

@@ -7,7 +7,7 @@
       <h2>{{ "d3.platformOffers.title" | translate }}</h2>
       <p>{{ "d3.platformOffers.subtitle" | translate }}</p>
     </div>
-    @if (canManage()) {
+    @if (can().create) {
       <a class="po-btn is-ink" [routerLink]="createLink()">
         <i-tabler name="plus" class="icon-16"></i-tabler>
         {{ "d3.platformOffers.add" | translate }}
@@ -187,16 +187,20 @@
                         <i-tabler name="eye"></i-tabler>
                         <span>{{ "d3.platformOffers.viewDetails" | translate }}</span>
                       </button>
-                      <!-- BUG-2739: edit/activate/delete only for admins who can manage offers -->
-                      @if (canManage()) {
+                      <!-- BUG-2739 / BUG-4090: each action only with its own permission -->
+                      @if (can().update) {
                         <button mat-menu-item [routerLink]="editLink(item.id)">
                           <i-tabler name="edit"></i-tabler>
                           <span>{{ "d3.platformOffers.edit" | translate }}</span>
                         </button>
+                      }
+                      @if (canToggle(item)) {
                         <button mat-menu-item (click)="toggle(item)">
                           <i-tabler [name]="item.isActive ? 'player-pause' : 'player-play'"></i-tabler>
                           <span>{{ (item.isActive ? "d3.platformOffers.deactivate" : "d3.platformOffers.activate") | translate }}</span>
                         </button>
+                      }
+                      @if (can().delete) {
                         <mat-divider></mat-divider>
                         <button mat-menu-item class="text-danger" (click)="remove(item)">
                           <i-tabler name="trash"></i-tabler>
@@ -214,7 +218,7 @@
       @if (pages() > 1) {
         <footer class="po-foot">
           <span>{{ "d3.platformOffers.total" | appPlural: total() }}</span>
-          <nav class="po-pager" aria-label="Pagination">
+          <nav class="po-pager" [attr.aria-label]="'common.pagination.label' | translate">
             <button type="button" [attr.aria-label]="'d3.contactUs.previousPage' | translate" [disabled]="page() === 1" (click)="goto(page() - 1)">
               <i-tabler [name]="dir() === 'rtl' ? 'chevron-right' : 'chevron-left'" class="icon-16"></i-tabler>
             </button>

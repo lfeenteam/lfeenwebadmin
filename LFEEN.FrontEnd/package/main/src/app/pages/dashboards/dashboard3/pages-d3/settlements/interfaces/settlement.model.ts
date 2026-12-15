@@ -327,6 +327,18 @@ export type PayoutBlockKind = 'needsRecalculation' | 'refundInProgress' | 'debtO
 export const ACTIONABLE_STATUSES: readonly string[] = ['Pending', 'Processing'];
 
 /**
+ * BUG-3879: statuses POST hold accepts (Pending / Processing / Failed → OnHold). release-hold is
+ * accepted on OnHold only and always returns the payout to Pending. Neither depends on the
+ * merchant-wide sanction hold (accountPayoutsOnHold).
+ */
+export const HOLDABLE_STATUSES: readonly string[] = ['Pending', 'Processing', 'Failed'];
+export const RELEASABLE_STATUS = 'OnHold';
+/** hold's reason is required, up to 2000 characters (HoldSettlementValidator). */
+export const HOLD_REASON_MAX = 2000;
+/** release-hold refused because the admin releasing it is the one who held it (four-eyes rule, BUG-1288) — HTTP 400. */
+export const RELEASE_HOLD_SAME_ADMIN_CODE = 'RELEASE_HOLD_SAME_ADMIN_NOT_ALLOWED';
+
+/**
  * Payouts not transferred yet — the only ones recalculation-preview covers and that can be
  * recalculated (guide §4.1 / §6.1). Processing payouts have left the bank and never need it.
  */

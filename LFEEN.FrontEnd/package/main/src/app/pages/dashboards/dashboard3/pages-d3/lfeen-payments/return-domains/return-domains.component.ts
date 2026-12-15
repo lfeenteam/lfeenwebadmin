@@ -1,4 +1,4 @@
-import { Component, DestroyRef, OnInit, inject } from '@angular/core';
+import { ChangeDetectorRef, Component, DestroyRef, ElementRef, OnInit, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -15,6 +15,7 @@ import { LpConfirmDialogComponent } from '../lp-confirm-dialog/lp-confirm-dialog
 import {
   PayClient, ReturnDomain, ReturnDomainStatus, isModuleOff, isUncertainWrite, lfeenAbilities, lpDate, lpErrorKey, shortKey,
 } from '../lfeen-payments.model';
+import { lpFocusAfterRender } from '../lp-focus';
 
 /**
  * TAS-3055 — return domains (contract §5): where the customer goes back after paying. A
@@ -36,6 +37,9 @@ export class LpReturnDomainsComponent implements OnInit {
   private route = inject(ActivatedRoute);
   private router = inject(Router);
   private destroyRef = inject(DestroyRef);
+  private host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private cdr = inject(ChangeDetectorRef);
+  private destroyed = false;
 
   status: ReturnDomainStatus = 'pending_review';
   rows: ReturnDomain[] = [];
@@ -50,6 +54,7 @@ export class LpReturnDomainsComponent implements OnInit {
   notice: string | null = null;
 
   ngOnInit(): void {
+    this.destroyRef.onDestroy(() => (this.destroyed = true));
     this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(q => {
       const s: ReturnDomainStatus = q.get('status') === 'active' ? 'active' : 'pending_review';
       if (s === this.status && (this.rows.length || this.loading)) return;
@@ -130,6 +135,12 @@ export class LpReturnDomainsComponent implements OnInit {
         this.approving = null;
         this.rows = this.rows.filter(r => r.id !== d.id);
         this.notice = this.translate.instant('d3.lfeenPayments.domains.approved', { domain: d.domain });
+        // The dialog and the row that opened it are gone: focus the success notice (BUG-4112).
+        lpFocusAfterRender({
+          cdr: this.cdr,
+          alive: () => !this.destroyed,
+          target: () => this.host.nativeElement.querySelector<HTMLElement>('[data-notice]'),
+        });
       },
       error: err => {
         this.busy = false;

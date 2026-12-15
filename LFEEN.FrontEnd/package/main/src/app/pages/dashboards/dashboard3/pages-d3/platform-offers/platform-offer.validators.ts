@@ -5,6 +5,9 @@ export const OFFER_LIMITS = {
   nameMax: 100,
   descriptionMax: 1000,
   codeMax: 50,
+  // BUG-4037: OfferTerm.TermAr/TermEn = nvarchar(1000), OfferCustomMessage.MessageAr/MessageEn = nvarchar(500).
+  termMax: 1000,
+  messageMax: 500,
   percentMax: 100,
   amountMax: 1_000_000,
   maxYearsAhead: 2,

@@ -4,7 +4,7 @@
   <section class="tw-grid tw-grid-cols-2 tw-gap-3 lg:tw-grid-cols-4">
     @for (s of [
       { icon: 'stairs', key: 'd3.buildReview.layout.statFloors', value: totalFloors },
-      { icon: 'door', key: 'd3.buildReview.layout.statUnits', value: totalUnits },
+      { icon: 'door', key: 'd3.buildReview.layout.statCapacity', value: totalUnits },
       { icon: 'list-details', key: 'd3.buildReview.layout.statServices', value: amenities.length },
       { icon: 'eye', key: 'd3.buildReview.layout.statViews', value: viewTypes.length }
     ]; track s.key; let i = $index) {
@@ -102,7 +102,7 @@
         <h3 class="bi-head__title">{{ 'd3.buildReview.basicInfo.floorsTitle' | translate }}</h3>
         <span class="bi-count">{{ 'd3.buildReview.basicInfo.floorsTotalLabel' | translate }} {{ totalFloors }} {{ 'd3.buildReview.basicInfo.floorsUnit' | translate }}</span>
         @if (floors.length > 0) {
-          <span class="bi-count">{{ 'd3.buildReview.layout.unitsTotal' | translate: { count: totalUnits } }}</span>
+          <span class="bi-count">{{ 'd3.buildReview.layout.capacityTotal' | translate: { count: totalUnits } }}</span>
         }
       </div>
       @if (floors.length > 0) {

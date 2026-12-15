@@ -70,6 +70,16 @@ export class SettlementsService {
     return this.http.post<SettlementActionResult>(`${this.url}/${id}/fail`, { reason });
   }
 
+  /** BUG-3879: Pending / Processing / Failed → OnHold. `reason` is required (≤ 2000). */
+  hold(id: string, reason: string): Observable<SettlementActionResult> {
+    return this.http.post<SettlementActionResult>(`${this.url}/${id}/hold`, { reason });
+  }
+
+  /** BUG-3879: OnHold → Pending. No body — the admin is taken from the token server-side. */
+  releaseHold(id: string): Observable<SettlementActionResult> {
+    return this.http.post<SettlementActionResult>(`${this.url}/${id}/release-hold`, {});
+  }
+
   uploadReceipt(id: string, file: File): Observable<SettlementActionResult> {
     const form = new FormData();
     form.append('file', file);

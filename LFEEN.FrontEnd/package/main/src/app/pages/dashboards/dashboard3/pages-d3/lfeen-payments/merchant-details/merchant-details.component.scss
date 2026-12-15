@@ -80,7 +80,7 @@ $soft: var(--d3-slate-100);
   border-color: $ink !important;
   background: $ink !important;
   color: var(--d3-ink-0) !important;
-  &:hover:not(:disabled) { opacity: 0.88; }
+  &:hover:not(:disabled):not([aria-disabled='true']) { opacity: 0.88; }
 }
 
 .dt-secondary { background: var(--d3-ink-0); border-color: $card-line; color: $ink; }

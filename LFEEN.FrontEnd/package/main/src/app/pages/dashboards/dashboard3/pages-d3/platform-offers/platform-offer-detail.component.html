@@ -44,21 +44,26 @@
                 <p>{{ dir() === "rtl" ? o.descriptionAr : o.descriptionEn }}</p>
               }
             </div>
-            @if (canManage()) {
+            <!-- BUG-4090: each button only with its own permission -->
+            @if (hasActions(o)) {
               <div class="po-hero__acts">
-                @if (!o.isExpired) {
+                @if (!o.isExpired && canToggle(o)) {
                   <button type="button" class="po-btn" [disabled]="busy()" (click)="toggle(o)">
                     <i-tabler [name]="o.isActive ? 'player-pause' : 'player-play'" class="icon-16"></i-tabler>
                     {{ (o.isActive ? "d3.platformOffers.deactivate" : "d3.platformOffers.activate") | translate }}
                   </button>
                 }
-                <a class="po-btn is-ink" [routerLink]="editLink()">
-                  <i-tabler name="edit" class="icon-16"></i-tabler>
-                  {{ "d3.platformOffers.edit" | translate }}
-                </a>
-                <button type="button" class="po-ico is-danger is-lg" [disabled]="busy()" (click)="remove()" [attr.aria-label]="'d3.platformOffers.delete' | translate" [title]="'d3.platformOffers.delete' | translate">
-                  <i-tabler name="trash" class="icon-16"></i-tabler>
-                </button>
+                @if (can().update) {
+                  <a class="po-btn is-ink" [routerLink]="editLink()">
+                    <i-tabler name="edit" class="icon-16"></i-tabler>
+                    {{ "d3.platformOffers.edit" | translate }}
+                  </a>
+                }
+                @if (can().delete) {
+                  <button type="button" class="po-ico is-danger is-lg" [disabled]="busy()" (click)="remove()" [attr.aria-label]="'d3.platformOffers.delete' | translate" [title]="'d3.platformOffers.delete' | translate">
+                    <i-tabler name="trash" class="icon-16"></i-tabler>
+                  </button>
+                }
               </div>
             }
           </div>

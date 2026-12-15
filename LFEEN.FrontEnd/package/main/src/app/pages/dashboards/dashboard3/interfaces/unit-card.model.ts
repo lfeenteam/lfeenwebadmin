@@ -272,6 +272,8 @@ export interface UnitAccessResponse {
   unitId: number;
   unitNumber: number | null;
   floorNumber: number | null;
+  // BUG-4098: returned by GET units/{id}/access; optional in case an older API omits it.
+  district?: string | null;
   mainPhotoUrl: string | null;
   decision: string;
   rejectionReason: string | null;

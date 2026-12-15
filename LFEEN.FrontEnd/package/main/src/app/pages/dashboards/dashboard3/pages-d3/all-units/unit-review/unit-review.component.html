@@ -69,9 +69,9 @@
         </p>
       </div>
       <div class="tw-flex tw-flex-wrap tw-gap-2">
-        <span class="ur-pill is-ok">{{ approvedCount }} {{ 'd3.unitReview.finalReview.approvedStat' | translate }}</span>
-        <span class="ur-pill is-mute">{{ pendingCount }} {{ 'd3.unitReview.finalReview.pendingStat' | translate }}</span>
-        <span class="ur-pill is-bad">{{ rejectedCount }} {{ 'd3.unitReview.finalReview.rejectedStat' | translate }}</span>
+        <span class="ur-pill is-ok">{{ 'd3.unitReview.finalReview.approvedStat' | appPlural: approvedCount }}</span>
+        <span class="ur-pill is-mute">{{ 'd3.unitReview.finalReview.pendingStat' | appPlural: pendingCount }}</span>
+        <span class="ur-pill is-bad">{{ 'd3.unitReview.finalReview.rejectedStat' | appPlural: rejectedCount }}</span>
       </div>
     </div>
 

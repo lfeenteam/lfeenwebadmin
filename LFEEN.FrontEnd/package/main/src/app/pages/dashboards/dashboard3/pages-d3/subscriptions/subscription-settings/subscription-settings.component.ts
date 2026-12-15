@@ -3,6 +3,7 @@ import { CountUpDirective } from 'src/app/components/dashboard3/count-up/count-u
 import { isForbiddenError } from '../../../utils/transport-error.util';
 import { CommonModule } from '@angular/common';
 import { Router } from '@angular/router';
+import { RowLinkService } from 'src/app/services/row-link.service';
 import { MaterialModule } from 'src/app/material.module';
 import { TablerIconsModule } from 'angular-tabler-icons';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
@@ -44,6 +45,7 @@ export class SubscriptionSettingsComponent implements OnInit {
   private login = inject(LoginService);
   private toastr = inject(ToastrService);
   private dialog = inject(MatDialog);
+  private rowLinks = inject(RowLinkService);
 
   constructor(private translate: TranslateService, private router: Router) {}
 
@@ -367,8 +369,17 @@ export class SubscriptionSettingsComponent implements OnInit {
     });
   }
 
-  openServiceSettings(offer: SubscriptionOfferCard): void {
+  private serviceSettingsTree(offer: SubscriptionOfferCard) {
     const lang = this.router.url.split('/')[1] || 'ar';
-    this.router.navigate([lang, 'd3', 'subscriptions', 'settings', offer.id]);
+    return this.router.createUrlTree([lang, 'd3', 'subscriptions', 'settings', offer.id]);
+  }
+
+  /** The card's real address, for its link (BUG-4026). */
+  serviceSettingsHref(offer: SubscriptionOfferCard): string {
+    return this.rowLinks.href(this.serviceSettingsTree(offer));
+  }
+
+  openServiceSettings(offer: SubscriptionOfferCard, event?: Event): void {
+    this.rowLinks.open(this.serviceSettingsTree(offer), event);
   }
 }

@@ -204,7 +204,9 @@ export class SanctionActionDialogComponent {
 
   get staysLine(): string | null {
     const n = this.preview?.staysInProgress ?? 0;
-    return n > 0 ? plural(this.translate, 'd3.sanctions.dialog.staysInProgress', n) : null;
+    if (n <= 0) return null;
+    // Client context: these are the client's own stays, not guests in a merchant's property.
+    return plural(this.translate, this.isClient ? 'd3.sanctions.dialog.clientStaysInProgress' : 'd3.sanctions.dialog.staysInProgress', n);
   }
 
   /** A suspended / banned client keeps read-only access; never say they are signed out (guide decision 2/12). */

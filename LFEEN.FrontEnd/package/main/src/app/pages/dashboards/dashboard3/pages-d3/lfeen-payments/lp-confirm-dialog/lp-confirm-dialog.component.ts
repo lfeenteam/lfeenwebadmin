@@ -1,9 +1,12 @@
-import { Component, EventEmitter, HostListener, Input, Output } from '@angular/core';
+import {
+  Component, DestroyRef, ElementRef, EventEmitter, HostListener, Input, OnChanges, Output, SimpleChanges, ViewChild, inject,
+} from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { A11yModule } from '@angular/cdk/a11y';
 import { TablerIconsModule } from 'angular-tabler-icons';
 import { TranslateModule } from '@ngx-translate/core';
+import { lpFocusAfterRender } from '../lp-focus';
 
 export const LP_REASON_MAX = 500;
 
@@ -11,6 +14,9 @@ export const LP_REASON_MAX = 500;
  * A confirmation for one Lfeen Payments action (reject a document, suspend a system, revoke a
  * key, approve a domain…), with an optional or required reason. The parent runs the call and
  * feeds `busy` / `error` back, so the dialog stays open on failure.
+ *
+ * BUG-4112: the confirm button stays focusable while busy (aria-disabled; `confirm()` ignores it),
+ * and when a call fails focus goes back to it, so the keyboard user isn't left on <body>.
  */
 @Component({
   selector: 'app-lp-confirm-dialog',
@@ -19,7 +25,16 @@ export const LP_REASON_MAX = 500;
   templateUrl: './lp-confirm-dialog.component.html',
   styleUrl: './lp-confirm-dialog.component.scss',
 })
-export class LpConfirmDialogComponent {
+export class LpConfirmDialogComponent implements OnChanges {
+  private host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private destroyed = false;
+
+  @ViewChild('confirmBtn') private confirmBtn?: ElementRef<HTMLButtonElement>;
+
+  constructor() {
+    inject(DestroyRef).onDestroy(() => (this.destroyed = true));
+  }
+
   @Input({ required: true }) titleKey!: string;
   @Input() titleParams: Record<string, unknown> | null = null;
   @Input() descKey: string | null = null;
@@ -43,6 +58,18 @@ export class LpConfirmDialogComponent {
   readonly reasonMax = LP_REASON_MAX;
   text = '';
   touched = false;
+
+  ngOnChanges(changes: SimpleChanges): void {
+    // A call just ended with an error and the dialog stays open: focus back on the confirm button.
+    const busy = changes['busy'];
+    if (busy && busy.previousValue === true && !this.busy && this.error) {
+      lpFocusAfterRender({
+        alive: () => !this.destroyed,
+        target: () => this.confirmBtn?.nativeElement,
+        within: () => this.host.nativeElement,
+      });
+    }
+  }
 
   get reasonMissing(): boolean {
     return this.reason === 'required' && !this.text.trim();

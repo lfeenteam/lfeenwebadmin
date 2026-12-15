@@ -7,6 +7,7 @@ import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { TablerIconsModule } from 'angular-tabler-icons';
 import { MatDialog } from '@angular/material/dialog';
 import { ToastrService } from 'ngx-toastr';
+import { sectionDecisionMessage } from '../../section-decision-message';
 import { MaterialModule } from 'src/app/material.module';
 import { ReviewConfirmDialogComponent } from '../../../../build-review/review-confirm-dialog/review-confirm-dialog.component';
 import { UnitPhotoItem } from '../../../../../interfaces/unit-card.model';
@@ -304,6 +305,7 @@ export class UnitImagesReviewComponent implements OnInit, OnDestroy {
           if (this.buildingId) {
             this.unitsService.setReviewDecision(this.buildingId, this.unitId, 'photos', decision);
           }
+          this.toastr.success(sectionDecisionMessage(this.translate, 'photos', isApprove));
           this.onBack();
         },
         error: (err) => {

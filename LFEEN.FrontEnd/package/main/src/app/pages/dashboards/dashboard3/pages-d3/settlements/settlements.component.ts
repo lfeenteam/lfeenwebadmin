@@ -24,8 +24,8 @@ import {
 } from './components/settlement-detail-dialog/settlement-detail-dialog.component';
 import { RecalculationDialogComponent, RecalculationDialogData, RecalculationDialogResult } from './components/recalculation-dialog/recalculation-dialog.component';
 import {
-  ACTIONABLE_STATUSES, CURRENT_TAB_STATUSES, OPTIONAL_LIST_STATUSES, PREVIOUS_TAB_STATUSES, RECALCULABLE_STATUSES,
-  RecalculationPreviewItem, RecalculationState,
+  ACTIONABLE_STATUSES, CURRENT_TAB_STATUSES, HOLDABLE_STATUSES, OPTIONAL_LIST_STATUSES, PREVIOUS_TAB_STATUSES, RECALCULABLE_STATUSES,
+  RELEASABLE_STATUS, RecalculationPreviewItem, RecalculationState,
   Settlement, SettlementChargeback, SettlementDetail, SettlementPlatformFundedDiscount, SettlementSummary, recalculationStateOf,
 } from './interfaces/settlement.model';
 import { resolveSettlementError } from './interfaces/settlement-error.util';
@@ -665,6 +665,9 @@ export class SettlementsComponent implements OnInit {
           || !!this.allSettlements.find(r => r.id === detail.id)?.payoutsHeld,
         // A Failed / OnHold payout can't be executed here, but can (and may need to) be recalculated.
         canRecalculate: this.canExecute() && RECALCULABLE_STATUSES.includes(detail.status),
+        // BUG-3879: same Settlements.Execute permission; independent of the merchant-wide sanction hold.
+        canHold: this.canExecute() && HOLDABLE_STATUSES.includes(detail.status),
+        canReleaseHold: this.canExecute() && detail.status === RELEASABLE_STATUS,
         accountName: detail.merchantName?.trim() || EMPTY,
         hostName: detail.hostName?.trim() || EMPTY,
         phone: detail.contactPhoneNumber?.trim() || EMPTY,

@@ -110,8 +110,14 @@ export class PlatformOfferFormComponent implements OnInit, HasUnsavedChanges {
   private destroyRef = inject(DestroyRef);
   private reload$ = new Subject<void>();
   private perms = inject(PermissionService);
-  /** BUG-2739: a view-only admin who opens /create or /edit by URL can't save. */
-  readonly canManage = computed(() => this.perms.canWrite(['platformoffers', 'offers']));
+  /**
+   * BUG-2739 / BUG-4090: saving a new offer needs PlatformOffers.Create (POST) and
+   * saving an existing one PlatformOffers.Update (PUT) — the routes check the same.
+   */
+  private readonly can = computed(() => this.perms.actions('platformoffers'));
+  canManage(): boolean {
+    return this.id === undefined ? this.can().create : this.can().update;
+  }
   dir =computed(() => this.core.getOptionsSignal()().dir);
   id?: number;
   loading = signal(false);
@@ -822,15 +828,15 @@ export class PlatformOfferFormComponent implements OnInit, HasUnsavedChanges {
     return this.fb.group({
       id: [v.id],
       type: [v.type || 'None', Validators.required],
-      messageAr: [v.messageAr || '', [Validators.required, notBlankValidator]],
-      messageEn: [v.messageEn || '', [Validators.required, notBlankValidator]],
+      messageAr: [v.messageAr || '', [Validators.required, notBlankValidator, Validators.maxLength(OFFER_LIMITS.messageMax)]],
+      messageEn: [v.messageEn || '', [Validators.required, notBlankValidator, Validators.maxLength(OFFER_LIMITS.messageMax)]],
     });
   }
   term(v: any = {}) {
     return this.fb.group({
       id: [v.id],
-      termAr: [v.termAr || '', [Validators.required, notBlankValidator]],
-      termEn: [v.termEn || '', [Validators.required, notBlankValidator]],
+      termAr: [v.termAr || '', [Validators.required, notBlankValidator, Validators.maxLength(OFFER_LIMITS.termMax)]],
+      termEn: [v.termEn || '', [Validators.required, notBlankValidator, Validators.maxLength(OFFER_LIMITS.termMax)]],
       order: [
         v.order ?? this.terms.length + 1,
         [
@@ -902,6 +908,18 @@ export class PlatformOfferFormComponent implements OnInit, HasUnsavedChanges {
         return key('maxValue', { max: this.formatLimit(OFFER_LIMITS.orderMax) });
       if (order?.hasError('wholeNumber')) return key('wholeNumber');
     }
+    // BUG-4037: a too-long term says so instead of "complete the row".
+    if (['termAr', 'termEn'].some((f) => row.get(f)?.hasError('maxlength')))
+      return key('maxLength', { max: this.formatLimit(OFFER_LIMITS.termMax) });
+    return key('rowIncomplete');
+  }
+
+  /** Error under a custom-message row: the length limit when it fails, else "complete the row" (BUG-4037). */
+  messageRowError(row: AbstractControl): string {
+    const key = (k: string, p?: object) =>
+      this.tr.instant(`d3.platformOffers.validation.${k}`, p);
+    if (['messageAr', 'messageEn'].some((f) => row.get(f)?.hasError('maxlength')))
+      return key('maxLength', { max: this.formatLimit(OFFER_LIMITS.messageMax) });
     return key('rowIncomplete');
   }
 

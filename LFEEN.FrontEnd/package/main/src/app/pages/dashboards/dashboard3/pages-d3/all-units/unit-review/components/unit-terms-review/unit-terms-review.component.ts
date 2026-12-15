@@ -19,6 +19,7 @@ import { UnitLoadStateComponent } from 'src/app/components/dashboard3/unit-load-
 import { classifyLoadError, extractApiErrorMessage, LoadFailure } from '../../../../../utils/api-error.util';
 import { REVIEW_REJECTION_REASON_MAX } from '../../../../../interfaces/review-text-limits.model';
 import { ToastrService } from 'ngx-toastr';
+import { sectionDecisionMessage } from '../../section-decision-message';
 import { UnitReviewStepperComponent } from '../unit-review-stepper/unit-review-stepper.component';
 
 interface UnitRule {
@@ -157,6 +158,7 @@ export class UnitTermsReviewComponent implements OnInit, OnDestroy {
           if (this.buildingId) {
             this.unitsService.setReviewDecision(this.buildingId, this.unitId, 'terms', decision);
           }
+          this.toastr.success(sectionDecisionMessage(this.translate, 'terms', isApprove));
           this.onBack();
         },
         error: (err) => {

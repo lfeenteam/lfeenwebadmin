@@ -126,6 +126,7 @@
     },
     "cancel": "Cancel",
     "close": "Close",
+    "filterTabs": "Filter tabs",
     "typeToConfirm": "Type “{{word}}” to confirm",
     "processing": "Working…",
     "edit": "Edit",
@@ -2589,6 +2590,10 @@
         "staysInProgress": {
           "one": "{{count}} guest is staying now and will complete the stay.",
           "other": "{{count}} guests are staying now and will complete their stays."
+        },
+        "clientStaysInProgress": {
+          "one": "This client has {{count}} stay in progress; it will be completed.",
+          "other": "This client has {{count}} stays in progress; they will be completed."
         },
         "clientAccessUntil": "Until {{date}}, the client can only sign in to follow their bookings and refunds and see the reason. They can't book, pay, extend or delete their account.",
         "clientAccessUntilLifted": "Until the action is lifted, the client can only sign in to follow their bookings and refunds and see the reason. They can't book, pay, extend or delete their account.",
@@ -5135,6 +5140,7 @@
       "layout": {
         "statFloors": "Floors",
         "statUnits": "Units",
+        "statCapacity": "Declared capacity",
         "statServices": "Services & amenities",
         "statViews": "Views",
         "statPhotos": "Total photos",
@@ -5169,6 +5175,7 @@
         "readOnlyPending": "This section is view only",
         "readOnlyHint": "Read-only view",
         "unitsTotal": "Total units: {{count}}",
+        "capacityTotal": "Capacity declared in floors: {{count}}",
         "sectionsTitle": "Section review",
         "sectionsHint": "Review each section and accept it, or reject it with a note for the host",
         "remaining": "{{count}} of {{total}} left to review",
@@ -5206,7 +5213,8 @@
         "operatorLabelEstablishment": "Operating Establishment",
         "operatorLabelIndividual": "Operator",
         "orgName": "Riyadah Hotel Group",
-        "totalUnitsLabel": "Total Units"
+        "totalUnitsLabel": "Total Units",
+        "submittedUnitsLabel": "Submitted Units"
       },
       "progress": {
         "statusLabel": "Review Status: {{completed}} of {{total}} sections completed"
@@ -5291,7 +5299,10 @@
         "title": "Building Approved Successfully",
         "description": "All documents and images of {{buildingName}} have been reviewed and approved. The building is now available on the platform. You can proceed to review the detailed units now.",
         "reviewUnitsBtn": "Review Units ({{count}}) Now",
-        "laterBtn": "Go to Units Page Later"
+        "laterBtn": "Go to Units Page Later",
+        "descriptionNoUnits": "All documents and images of {{buildingName}} have been reviewed and approved, and the building is now available on the platform. This building has no units waiting for review yet.",
+        "reviewUnitsBtnNoCount": "Review Units Now",
+        "backToBuildingsBtn": "Back to Buildings"
       },
       "images": {
         "mainImageTitle": "Main Image (Exterior)",
@@ -5990,14 +6001,20 @@
         "rejectBtn": "Reject Request",
         "approveBtn": "Approve Security Deposit"
       },
+      "sectionToast": {
+        "approved": "The “{{section}}” section has been approved.",
+        "rejected": "The “{{section}}” section has been rejected."
+      },
       "finalReview": {
         "title": "Final Review",
-        "approvedStat": "Approved sections",
-        "rejectedStat": "Rejected sections",
-        "pendingStat": "Pending sections",
+        "approvedStat": { "one": "1 approved section", "other": "{{count}} approved sections" },
+        "rejectedStat": { "one": "1 rejected section", "other": "{{count}} rejected sections" },
+        "pendingStat": { "one": "1 pending section", "other": "{{count}} pending sections" },
         "hasRejectionWarning": "There are rejected sections — the unit cannot be approved until they are resolved",
         "readyToApprove": "All sections reviewed — the unit is ready for final approval",
         "alreadyApproved": "This unit has already been approved",
+        "approveSuccess": "Unit “{{name}}” has been approved.",
+        "rejectSuccess": "Unit “{{name}}” has been rejected.",
         "errors": {
           "alreadyApproved": "This unit has already been approved.",
           "accountNotApproved": "The unit cannot be approved before its owner account is approved.",
@@ -6768,12 +6785,14 @@
             "discount": "discount {{amount}}",
             "cancellation": "{{amount}} waived on cancellation",
             "noShow": "{{amount}} waived for no-show",
+            "earlyCheckout": "{{amount}} waived on early checkout",
             "fees": "fees {{amount}}"
           },
           "reduction": {
             "discount": "Discount",
             "cancellation": "Waived on cancellation",
-            "noShow": "Waived for no-show"
+            "noShow": "Waived for no-show",
+            "earlyCheckout": "Waived on early checkout"
           },
           "waivedNote": {
             "cancellation": "Booking cancelled, nothing is due",
@@ -7739,12 +7758,30 @@
         "receiptSize": "File exceeds the maximum size (5 MB)",
         "receiptUploadFailed": "The receipt couldn't be uploaded, so the settlement was not executed.",
         "receiptRequired": "A settlement receipt must be uploaded before executing it. The settlement was not executed, please try again.",
+        "releaseHoldSameAdmin": "You can't release a payout you put on hold yourself — another admin has to release it.",
         "block": {
           "needsRecalculation": "This payout must be recalculated before it can be executed.",
           "refundInProgress": "A refund on this payout is still in progress — please try again later.",
           "debtOutstanding": "This merchant has an outstanding settlement debt.",
           "sanctionHold": "This merchant's payouts are held by a platform suspension or ban. Release them from the account page first."
         }
+      },
+      "hold": {
+        "holdBtn": "Hold settlement",
+        "releaseBtn": "Release hold",
+        "confirmHoldTitle": "Confirm Settlement Hold",
+        "confirmReleaseTitle": "Confirm Releasing the Hold",
+        "reference": "Reference",
+        "holdNote": "The settlement will move to \"On hold\" and can't be executed until the hold is released.",
+        "reasonLabel": "Hold reason",
+        "reasonPlaceholder": "Write why this settlement is being held...",
+        "reasonHint": "A reason is required (up to {{max}} characters)",
+        "confirmHoldBtn": "Confirm Hold",
+        "releaseNote": "The settlement will go back to \"Pending\" and can be executed afterwards.",
+        "fourEyesHint": "The admin who held the settlement can't release it — another admin has to.",
+        "confirmReleaseBtn": "Confirm Release",
+        "heldToast": "Settlement put on hold",
+        "releasedToast": "Hold released — the settlement is back to Pending"
       },
       "sanctionHold": {
         "badge": "Held by a merchant action",
@@ -8310,6 +8347,7 @@
       "errors": {
         "key": "Start with an English letter; use only letters, digits, - or _",
         "logo": "The URL must start with http:// or https://",
+        "logoTooLong": "The logo URL must be {{max}} characters or fewer",
         "displayOrder": "Order must be a whole number, 0 or more"
       }
     },

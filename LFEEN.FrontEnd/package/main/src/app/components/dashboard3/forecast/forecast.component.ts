@@ -214,11 +214,14 @@ export class ForecastComponent {
   );
   readonly hiddenOpportunities = computed(() => Math.max(0, this.opportunities().length - OPPORTUNITIES_PREVIEW));
 
-  /** The shortcut is only offered to an admin who may open and save platform offers. */
+  /**
+   * The shortcut is only offered to an admin who may open platform offers and create one
+   * (the create route and POST need PlatformOffers.Create — BUG-4090).
+   */
   readonly canCreateOffer = computed(
     () =>
       canAccessPage(PAGE_ACCESS.platformOffers, this.login.permissions(), this.login.sidebar()) &&
-      this.perms.canWrite(['platformoffers', 'offers'])
+      this.perms.actions('platformoffers').create
   );
 
   readonly asOf = computed(() => {

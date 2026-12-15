@@ -18,7 +18,7 @@
       }
       <div class="sx-unit__text">
         <h2>{{ unit?.title || unitDetail?.name || unitDetail?.propertyName }}</h2>
-        <small><i-tabler name="map-pin" class="icon-14"></i-tabler>{{ unit?.district || '-' }}</small>
+        <small><i-tabler name="map-pin" class="icon-14"></i-tabler>{{ accessData?.district || unitDetail?.district || unit?.district || '-' }}</small>
       </div>
       <div class="sx-kv">
         <div><small>{{ 'd3.unitReview.accessView.unitNumber' | translate }}</small><b>{{ accessData?.unitNumber ?? '-' }}</b></div>

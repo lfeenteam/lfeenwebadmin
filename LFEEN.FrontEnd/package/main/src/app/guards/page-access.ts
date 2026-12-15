@@ -107,6 +107,36 @@ export function canWriteModule(permissions: string[] | null | undefined, prefixe
   });
 }
 
+/** Which of a module's write actions the admin may do — one permission per action. */
+export interface ModuleActions {
+  create: boolean;
+  update: boolean;
+  delete: boolean;
+  activate: boolean;
+  deactivate: boolean;
+}
+
+/**
+ * For modules whose API guards each action with its own permission
+ * (`<module>.create` / `.update` / `.delete` / `.activate` / `.deactivate`), e.g.
+ * PlatformOffers and ClientFaq. Holding one of them no longer unlocks the others (BUG-4090).
+ */
+export function moduleActions(permissions: string[] | null | undefined, module: string): ModuleActions {
+  const m = module.toLowerCase();
+  return {
+    create: hasPermission(permissions, `${m}.create`),
+    update: hasPermission(permissions, `${m}.update`),
+    delete: hasPermission(permissions, `${m}.delete`),
+    activate: hasPermission(permissions, `${m}.activate`),
+    deactivate: hasPermission(permissions, `${m}.deactivate`),
+  };
+}
+
+/** Whether the activate/deactivate button of an item is offered: it calls the action for its current state. */
+export function canToggleActive(actions: ModuleActions, isActive: boolean): boolean {
+  return isActive ? actions.deactivate : actions.activate;
+}
+
 // Pages whose data call needs more than their module's view permission (BUG-2739).
 
 /**

@@ -1,4 +1,5 @@
-import { Component, inject, signal, computed, OnInit, OnDestroy, effect, DestroyRef } from '@angular/core';
+import { Component, inject, signal, computed, OnInit, OnDestroy, effect, DestroyRef, HostListener } from '@angular/core';
+import { A11yModule } from '@angular/cdk/a11y';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -29,7 +30,7 @@ type LoadResult =
 @Component({
   selector: 'app-host-complaint-detail',
   standalone: true,
-  imports: [CommonModule, FormsModule, TablerIconsModule, TranslateModule, DashboardEmptyComponent, TextDirPipe],
+  imports: [A11yModule, CommonModule, FormsModule, TablerIconsModule, TranslateModule, DashboardEmptyComponent, TextDirPipe],
   templateUrl: './host-complaint-detail.component.html',
   styleUrl: './host-complaint-detail.component.scss'
 })
@@ -488,6 +489,13 @@ export class HostComplaintDetailComponent implements OnInit, OnDestroy {
     this.showCloseDialog.set(false);
     this.closeNote  = '';
     this.closeError.set(null);
+  }
+
+  /** BUG-4093: Esc dismisses the close dialog — but not while the close request is in flight. */
+  @HostListener('document:keydown.escape')
+  onEscape(): void {
+    if (!this.showCloseDialog() || this.closingTicket()) return;
+    this.cancelClose();
   }
 
   confirmClose(): void {

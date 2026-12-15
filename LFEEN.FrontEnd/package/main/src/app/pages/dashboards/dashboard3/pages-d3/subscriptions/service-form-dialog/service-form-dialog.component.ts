@@ -27,6 +27,8 @@ export type ServiceFormDialogData =
 const KEY_PATTERN = /^[A-Za-z][A-Za-z0-9_-]*$/;
 const KEY_MAX = 50;
 const URL_PATTERN = /^https?:\/\/\S+$/i;
+/** BUG-4037: the backend's limits — SubscriptionService.LogoUrl is nvarchar(500); names 200, descriptions 1000. */
+export const SERVICE_FORM_LIMITS = { logoMax: 500, nameMax: 200, descriptionMax: 1000 } as const;
 
 @Component({
   selector: 'app-service-form-dialog',
@@ -47,6 +49,7 @@ export class ServiceFormDialogComponent {
   readonly categories = SUBSCRIPTION_CATEGORY_KEYS;
   readonly billingModels: SubscriptionBillingModel[] = ['Paid', 'Free', 'BuiltIn'];
   readonly keyMax = KEY_MAX;
+  readonly limits = SERVICE_FORM_LIMITS;
 
   key = '';
   nameAr = '';
@@ -112,8 +115,15 @@ export class ServiceFormDialogComponent {
   }
 
   get logoError(): boolean {
+    return !!this.logoErrorKey;
+  }
+
+  /** Translation key for what's wrong with the logo URL, or null when it's empty / valid. */
+  get logoErrorKey(): string | null {
     const url = this.logoUrl.trim();
-    return !!url && !URL_PATTERN.test(url);
+    if (!url) return null;
+    if (url.length > SERVICE_FORM_LIMITS.logoMax) return 'd3.serviceForm.errors.logoTooLong';
+    return URL_PATTERN.test(url) ? null : 'd3.serviceForm.errors.logo';
   }
 
   get displayOrderInvalid(): boolean {

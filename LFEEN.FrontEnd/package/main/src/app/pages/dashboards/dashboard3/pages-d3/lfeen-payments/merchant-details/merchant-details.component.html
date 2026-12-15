@@ -17,7 +17,7 @@
 } @else {
   <div class="dt" [dir]="dir">
     @if (notice) {
-      <p class="lp-banner is-ok dt-notice" role="status"><i-tabler name="circle-check" class="icon-16"></i-tabler>{{ notice }}</p>
+      <p class="lp-banner is-ok dt-notice" role="status" tabindex="-1" data-notice><i-tabler name="circle-check" class="icon-16"></i-tabler>{{ notice }}</p>
     }
 
     <!-- ===== Header: who + activation journey ===== -->
@@ -143,7 +143,7 @@
     <div class="dt-grid">
 
       <!-- Documents -->
-      <section class="dt-card dt-span-all" #docsCard>
+      <section class="dt-card dt-span-all" #docsCard data-docs>
         <header class="dt-card-h">
           <h2><span class="dt-ic"><i-tabler name="file-text" class="icon-16"></i-tabler></span>{{ 'd3.lfeenPayments.detail.docsTitle' | translate }}</h2>
           <span class="lp-pill" [class.is-ok]="acceptedTiles === requiredTiles" [class.is-warn]="acceptedTiles !== requiredTiles">
@@ -208,7 +208,8 @@
                           <i-tabler name="eye" class="icon-16"></i-tabler>{{ 'd3.lfeenPayments.documents.view' | translate }}
                         </button>
                         @if (t.state === 'pending_review' && can.manageMerchants) {
-                          <button type="button" class="lp-btn is-sm dt-primary" [class.is-busy]="acceptingId === t.doc.id" [disabled]="!!acceptingId" (click)="accept(t.doc)">
+                          <button type="button" class="lp-btn is-sm dt-primary" [class.is-busy]="acceptingId === t.doc.id"
+                            [attr.aria-disabled]="acceptingId ? 'true' : null" [attr.data-accept]="t.doc.id" (click)="accept(t.doc)">
                             <i-tabler [name]="acceptingId === t.doc.id ? 'loader-2' : 'check'" class="icon-16"></i-tabler>{{ 'd3.lfeenPayments.documents.accept' | translate }}
                           </button>
                           <button type="button" class="lp-btn is-sm is-danger" [disabled]="!!acceptingId" (click)="openReject(t.doc)">
@@ -383,7 +384,7 @@
             <label class="lp-field">
               <span>{{ 'd3.lfeenPayments.limits.maxAmount' | translate }}</span>
               <div class="dt-money">
-                <input class="lp-input" inputmode="decimal" dir="ltr" [(ngModel)]="maxAmountText"
+                <input class="lp-input" inputmode="decimal" dir="ltr" data-limits-first [(ngModel)]="maxAmountText"
                   [class.is-invalid]="maxAmountInvalid || maxAmountMissing" [attr.aria-invalid]="maxAmountInvalid || maxAmountMissing"
                   [attr.aria-required]="merchant.maxAmount != null" [disabled]="limitsSaving" />
                 <app-lp-riyal [size]="1.1"></app-lp-riyal>

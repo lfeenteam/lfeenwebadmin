@@ -25,19 +25,19 @@
         <div class="sfd-g2">
           <div class="sfd-f">
             <label for="sf-name-ar">{{ 'd3.serviceForm.nameAr' | translate }} <small>{{ 'd3.serviceForm.layout.required' | translate }}</small></label>
-            <input id="sf-name-ar" type="text" class="sfd-in" [(ngModel)]="nameAr" />
+            <input id="sf-name-ar" type="text" class="sfd-in" [attr.maxlength]="limits.nameMax" [(ngModel)]="nameAr" />
           </div>
           <div class="sfd-f">
             <label for="sf-name-en">{{ 'd3.serviceForm.nameEn' | translate }} <small>{{ 'd3.serviceForm.layout.required' | translate }}</small></label>
-            <input id="sf-name-en" type="text" class="sfd-in" dir="ltr" [(ngModel)]="nameEn" />
+            <input id="sf-name-en" type="text" class="sfd-in" dir="ltr" [attr.maxlength]="limits.nameMax" [(ngModel)]="nameEn" />
           </div>
           <div class="sfd-f">
             <label for="sf-desc-ar">{{ 'd3.serviceForm.descriptionAr' | translate }}</label>
-            <textarea id="sf-desc-ar" class="sfd-in sfd-ta" rows="3" [(ngModel)]="descriptionAr"></textarea>
+            <textarea id="sf-desc-ar" class="sfd-in sfd-ta" rows="3" [attr.maxlength]="limits.descriptionMax" [(ngModel)]="descriptionAr"></textarea>
           </div>
           <div class="sfd-f">
             <label for="sf-desc-en">{{ 'd3.serviceForm.descriptionEn' | translate }}</label>
-            <textarea id="sf-desc-en" class="sfd-in sfd-ta" rows="3" dir="ltr" [(ngModel)]="descriptionEn"></textarea>
+            <textarea id="sf-desc-en" class="sfd-in sfd-ta" rows="3" dir="ltr" [attr.maxlength]="limits.descriptionMax" [(ngModel)]="descriptionEn"></textarea>
           </div>
 
           <!-- Key: set once, never editable -->
@@ -60,10 +60,10 @@
             <label for="sf-logo">{{ 'd3.serviceForm.logoUrl' | translate }}</label>
             <div class="sfd-wrap" [class.is-invalid]="logoError">
               <i-tabler name="link" class="icon-16"></i-tabler>
-              <input id="sf-logo" type="url" dir="ltr" placeholder="https://..." [(ngModel)]="logoUrl" (ngModelChange)="brokenPreviewLogo = false" />
+              <input id="sf-logo" type="url" dir="ltr" placeholder="https://..." [attr.maxlength]="limits.logoMax" [(ngModel)]="logoUrl" (ngModelChange)="brokenPreviewLogo = false" />
             </div>
-            @if (logoError) {
-              <span class="field-error">{{ 'd3.serviceForm.errors.logo' | translate }}</span>
+            @if (logoErrorKey; as err) {
+              <span class="field-error">{{ err | translate: { max: limits.logoMax } }}</span>
             } @else {
               <span class="sfd-hint">{{ 'd3.serviceForm.layout.logoHint' | translate }}</span>
             }

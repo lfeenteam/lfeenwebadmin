@@ -17,6 +17,7 @@ import { UnitLoadStateComponent } from 'src/app/components/dashboard3/unit-load-
 import { classifyLoadError, extractApiErrorMessage, LoadFailure } from '../../../../../utils/api-error.util';
 import { REVIEW_REJECTION_REASON_MAX } from '../../../../../interfaces/review-text-limits.model';
 import { ToastrService } from 'ngx-toastr';
+import { sectionDecisionMessage } from '../../section-decision-message';
 import { AppAmountPipe } from 'src/app/pipes/app-amount.pipe';
 import { UnitReviewStepperComponent } from '../unit-review-stepper/unit-review-stepper.component';
 
@@ -149,6 +150,7 @@ export class UnitDepositReviewComponent implements OnInit, OnDestroy {
             if (this.buildingId) {
               this.unitsService.setReviewDecision(this.buildingId, this.unitId, 'deposit', decision);
             }
+            this.toastr.success(sectionDecisionMessage(this.translate, 'deposit', isApprove));
             this.onBack();
           },
           error: (err) => {

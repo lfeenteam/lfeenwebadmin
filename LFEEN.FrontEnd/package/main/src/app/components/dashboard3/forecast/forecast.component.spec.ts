@@ -295,6 +295,11 @@ describe('ForecastComponent (TAS-3223)', () => {
     expect(q('[data-role=create-offer]')).toBeNull();
   });
 
+  it('an offers admin without PlatformOffers.Create gets no shortcut (BUG-4090)', () => {
+    setup(() => of(DATA), ['Dashboard.View', 'Dashboard.ViewBookings', 'PlatformOffers.View', 'PlatformOffers.Activate', 'PlatformOffers.Update']);
+    expect(q('[data-role=create-offer]')).toBeNull();
+  });
+
   describe('a week with no historical average (BUG-3983)', () => {
     const pickJeddah = () => {
       openCityMenu();
