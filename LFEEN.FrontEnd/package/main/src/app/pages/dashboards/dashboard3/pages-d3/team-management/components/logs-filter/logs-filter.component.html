@@ -31,9 +31,9 @@
       <div class="ops-log-action-empty">{{ 'd3.teamManagement.opsLog.filters.noActionsFound' | translate }}</div>
     }
     @for (group of visibleActionGroups; track group.key) {
-      <mat-optgroup [label]="'d3.teamManagement.opsLog.actionGroups.' + group.key | translate">
+      <mat-optgroup [label]="groupLabel(group)">
         @for (code of group.codes; track code) {
-          <mat-option [value]="code">{{ 'd3.teamManagement.opsLog.actions.' + code | translate }}</mat-option>
+          <mat-option [value]="code">{{ actionLabel(group, code) }}</mat-option>
         }
       </mat-optgroup>
     }

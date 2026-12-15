@@ -9,8 +9,8 @@ import { settingsViewGuard } from './guards/settings-view.guard';
 import { cancellationRefundsViewGuard } from './guards/cancellation-refunds-view.guard';
 import { settlementDebtsRedirectGuard } from './guards/settlement-debts-redirect.guard';
 import { serviceFaqRedirectGuard } from './guards/service-faq-redirect.guard';
-import { pageAccessGuard, pageWriteGuard, permissionGuard } from './guards/page-access.guard';
-import { canOpenDemoSignupLinks, canOpenWalletApprovals, hasPermission } from './guards/page-access';
+import { pageAccessGuard, pageActionGuard, pageWriteGuard, permissionGuard } from './guards/page-access.guard';
+import { ADD_ROLE_PERMISSIONS, canOpenDemoSignupLinks, canOpenWalletApprovals, hasPermission } from './guards/page-access';
 import { unsavedChangesGuard } from './guards/unsaved-changes.guard';
 import {
   agreementsViewGuard,
@@ -316,7 +316,7 @@ export const routes: Routes = [
               },
               {
                 path: 'team-management/add',
-                canActivate: [authGuard, pageFlagGuard('add-department'), pageAccessGuard('teamManagement'), pageWriteGuard('departments')],
+                canActivate: [authGuard, pageFlagGuard('add-department'), pageAccessGuard('teamManagement'), pageActionGuard('departments.create')],
                 loadComponent: () =>
                   import(
                     './pages/dashboards/dashboard3/pages-d3/team-management/components/add-department/add-department.component'
@@ -994,7 +994,7 @@ export const routes: Routes = [
               },
               {
                 path: 'permissions/:id/add-role',
-                canActivate: [authGuard, pageFlagGuard('permissions'), pageAccessGuard('permissions'), pageWriteGuard('roles')],
+                canActivate: [authGuard, pageFlagGuard('permissions'), pageAccessGuard('permissions'), pageActionGuard(...ADD_ROLE_PERMISSIONS)],
                 canDeactivate: [unsavedChangesGuard],
                 loadComponent: () =>
                   import(
@@ -1044,7 +1044,7 @@ export const routes: Routes = [
               // Components kept on disk under pages-d3/all-permissions & pages-d3/permission-groups.
               {
                 path: 'roles/add',
-                canActivate: [authGuard, pageAccessGuard('roles'), pageWriteGuard('roles')],
+                canActivate: [authGuard, pageAccessGuard('roles'), pageActionGuard(...ADD_ROLE_PERMISSIONS)],
                 canDeactivate: [unsavedChangesGuard],
                 loadComponent: () =>
                   import(

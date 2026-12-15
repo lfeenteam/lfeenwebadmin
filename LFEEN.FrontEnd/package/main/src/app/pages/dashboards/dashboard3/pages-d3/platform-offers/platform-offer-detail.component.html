@@ -47,7 +47,7 @@
             <!-- BUG-4090: each button only with its own permission -->
             @if (hasActions(o)) {
               <div class="po-hero__acts">
-                @if (!o.isExpired && canToggle(o)) {
+                @if (canToggle(o)) {
                   <button type="button" class="po-btn" [disabled]="busy()" (click)="toggle(o)">
                     <i-tabler [name]="o.isActive ? 'player-pause' : 'player-play'" class="icon-16"></i-tabler>
                     {{ (o.isActive ? "d3.platformOffers.deactivate" : "d3.platformOffers.activate") | translate }}
@@ -114,8 +114,9 @@
 
       <!-- Tabs -->
       <nav class="po-dtabs" role="tablist">
-        @for (t of ["overview", "rules", "units", "content", "statistics"]; track t) {
-          <button type="button" role="tab" [attr.aria-selected]="tab() === t" [class.active]="tab() === t" (click)="tab.set(t)">
+        <!-- BUG-4120: «الإحصائيات» only with PlatformOffers.ViewUsage -->
+        @for (t of tabs(); track t) {
+          <button type="button" role="tab" [attr.aria-selected]="activeTab() === t" [class.active]="activeTab() === t" (click)="selectTab(t)">
             <i-tabler [name]="tabIcon(t)" class="icon-16"></i-tabler>
             {{ "d3.platformOffers.tabs." + t | translate }}
           </button>
@@ -123,7 +124,7 @@
       </nav>
 
       <div class="po-pane">
-        @switch (tab()) {
+        @switch (activeTab()) {
           @case ("overview") {
             <div class="po-grid3">
               @for (k of overviewFacts(o); track k.label) {
@@ -233,7 +234,8 @@
             </div>
           }
           @case ("statistics") {
-            @if (stats(); as s) {
+            <!-- BUG-4120: content / no permission (403) / error + retry; spinner only while loading -->
+            @if (statsState() === "ready" ? stats() : null; as s) {
               <div class="po-stats">
                 <div class="po-stat is-ink">
                   <small><i-tabler name="ticket" class="icon-14"></i-tabler>{{ "d3.platformOffers.stats.redemptions" | translate }}</small>
@@ -273,6 +275,17 @@
                   {{ "d3.platformOffers.stats.unused" | translate }}
                 </div>
               }
+            } @else if (statsState() === "forbidden") {
+              <div class="po-state" role="status">
+                <i-tabler name="lock" class="icon-24"></i-tabler>
+                <p>{{ "d3.platformOffers.stats.noPermission" | translate }}</p>
+              </div>
+            } @else if (statsState() === "error") {
+              <div class="po-state" role="alert">
+                <i-tabler name="alert-circle" class="icon-24"></i-tabler>
+                <p>{{ statsError() }}</p>
+                <button type="button" class="po-btn" (click)="loadStats()">{{ "d3.platformOffers.retry" | translate }}</button>
+              </div>
             } @else {
               <div class="po-state"><span class="spinner"></span></div>
             }

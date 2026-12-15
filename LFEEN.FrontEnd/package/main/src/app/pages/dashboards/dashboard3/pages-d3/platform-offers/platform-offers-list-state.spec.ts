@@ -1,5 +1,11 @@
 import { convertToParamMap } from '@angular/router';
-import { offersListKey, offersListParams, readOffersListState } from './platform-offers-list-state';
+import {
+  discountRangeError,
+  discountValueError,
+  offersListKey,
+  offersListParams,
+  readOffersListState,
+} from './platform-offers-list-state';
 
 const read = (q: Record<string, string>) => readOffersListState(convertToParamMap(q));
 
@@ -46,5 +52,41 @@ describe('offers list URL state (BUG-4081)', () => {
     const base = { status: 'active', trigger: '' as const, search: 'x', page: 1 };
     expect(offersListKey({ ...base, search: '  x ' })).toBe(offersListKey(base));
     expect(offersListKey({ ...base, min: null as unknown as number })).toBe(offersListKey(base));
+  });
+});
+
+describe('discount range check (BUG-3966)', () => {
+  it('accepts empty sides, zero, a normal range and an equal range', () => {
+    expect(discountRangeError(undefined, undefined)).toBeNull();
+    expect(discountRangeError(null, null)).toBeNull();
+    expect(discountRangeError(0, undefined)).toBeNull();
+    expect(discountRangeError(10, 50)).toBeNull();
+    expect(discountRangeError(25, 25)).toBeNull();
+    expect(discountRangeError(undefined, 10)).toBeNull();
+    expect(discountRangeError(9999999999999998, undefined)).toBeNull();
+  });
+
+  it('rejects min > max (the 50 / 10 from the report)', () => {
+    expect(discountRangeError(50, 10)).toBe('minGtMax');
+  });
+
+  it('rejects negative values on either side', () => {
+    expect(discountRangeError(-5, undefined)).toBe('negative');
+    expect(discountRangeError(undefined, -1)).toBe('negative');
+    expect(discountValueError(-0.01)).toBe('negative');
+  });
+
+  it('rejects values the API cannot hold (10^16 and above, Infinity)', () => {
+    expect(discountRangeError(10000000000000000, undefined)).toBe('tooLarge');
+    expect(discountRangeError(99999999999999999999, undefined)).toBe('tooLarge');
+    expect(discountRangeError(undefined, 1e20)).toBe('tooLarge');
+    // 9999999999999999.99 is 10^16 as a JS number, so it is rejected too.
+    expect(discountRangeError(9999999999999999.99, undefined)).toBe('tooLarge');
+    expect(discountValueError(Infinity)).toBe('tooLarge');
+  });
+
+  it('reports a bad value before the order of the range', () => {
+    expect(discountRangeError(1e20, 5)).toBe('tooLarge');
+    expect(discountRangeError(5, -1)).toBe('negative');
   });
 });

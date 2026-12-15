@@ -18,7 +18,8 @@ import { MatMenuModule } from '@angular/material/menu';
 import { SingleDateCalendarComponent } from '../../all-bookings/components/single-date-calendar/single-date-calendar.component';
 import {
   LFEEN_PAY_ERRORS, LP_MIN_DAY, RECON_PENDING_KEYS, Reconciliation, SWEEP_KEYS, SweepResult, isModuleOff, isReconDay, isUncertainWrite,
-  lfeenAbilities, lpDate, lpErrorCode, lpErrorKey, lpRiyals, riyadhToday, shiftIsoDate,
+  lfeenAbilities, lpDate, lpErrorCode, lpErrorKey, lpRiyals, reconCurrentChecks, reconCurrentHealthy, reconDayChecks, reconDayHealthy,
+  reconDayMovements, reconDayUnbalanced, reconPendingTotal, riyadhToday, shiftIsoDate,
 } from '../lfeen-payments.model';
 
 /** The ledger accounts the contract names; any other comes back under its own name. */
@@ -57,9 +58,14 @@ export class LpReconciliationComponent implements OnInit {
 
   date = riyadhToday();
   data: Reconciliation | null = null;
+  /** When the current data arrived — the «as of» time if the API sends no `asOfUtc`. */
+  private loadedAt: string | null = null;
   loading = false;
   loadError: 'error' | 'forbidden' | 'off' | 'date' | null = null;
   private loadSub?: Subscription;
+
+  /** Ledger card: the chosen day's movement, or the balances as of now (BUG-3930). */
+  ledgerView: 'day' | 'now' = 'day';
 
   sweeping = false;
   sweepResult: SweepResult | null = null;
@@ -131,6 +137,7 @@ export class LpReconciliationComponent implements OnInit {
     this.loadSub = this.service.reconciliation(this.date).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: r => {
         this.data = r;
+        this.loadedAt = new Date().toISOString();
         this.loading = false;
       },
       error: err => {
@@ -187,28 +194,77 @@ export class LpReconciliationComponent implements OnInit {
   }
 
   get pendingTotal(): number {
-    return RECON_PENDING_KEYS.reduce((sum, k) => sum + this.count(k), 0);
+    return reconPendingTotal(this.data);
+  }
+
+  // ===== BUG-3930: the chosen day vs the state as of now =====
+  // Balances, the all-time unbalanced list and the pending counters are the same on every day,
+  // so they never decide the day's verdict and are labelled «الوضع الحالي».
+
+  /** The day's movement per account; null on an older API that only sends the balances. */
+  get dayMovements(): Record<string, number> | null {
+    return reconDayMovements(this.data);
+  }
+
+  /** What the ledger card shows: the day's movement when the API sends it, else the balances as of now. */
+  get ledgerMode(): 'day' | 'now' {
+    return this.dayMovements ? this.ledgerView : 'now';
   }
 
   get ledgers(): { key: string; label: string; amount: number }[] {
-    const balances = this.data?.ledgerBalances ?? {};
-    return Object.entries(balances).map(([key, amount]) => ({
-      key,
-      label: KNOWN_LEDGERS.includes(key) ? this.translate.instant(`d3.lfeenPayments.recon.ledger.${key}`) : key,
-      amount: Number(amount) || 0,
-    }));
+    const source = this.ledgerMode === 'day' ? this.dayMovements : this.data?.ledgerBalances;
+    return this.ledgerRows(source);
   }
 
   get ledgerTotal(): number {
     return this.ledgers.reduce((s, l) => s + l.amount, 0);
   }
 
+  /** Sum of the balances as of now, whatever the card shows. */
+  get balanceTotal(): number {
+    return this.ledgerRows(this.data?.ledgerBalances).reduce((s, l) => s + l.amount, 0);
+  }
+
+  private ledgerRows(source: Record<string, number> | null | undefined): { key: string; label: string; amount: number }[] {
+    return Object.entries(source ?? {}).map(([key, amount]) => ({
+      key,
+      label: KNOWN_LEDGERS.includes(key) ? this.translate.instant(`d3.lfeenPayments.recon.ledger.${key}`) : key,
+      amount: Number(amount) || 0,
+    }));
+  }
+
   get missingMovements(): string[] {
     return (this.data?.succeededIntentsWithoutMovement ?? []).map(v => this.itemLabel(v));
   }
 
+  /** Unbalanced groups of the chosen day (the all-time list on an older API). */
   get unbalanced(): string[] {
-    return (this.data?.unbalancedLedgerGroups ?? []).map(v => this.itemLabel(v));
+    return reconDayUnbalanced(this.data).map(v => this.itemLabel(v));
+  }
+
+  get dayHealthy(): boolean {
+    return reconDayHealthy(this.data);
+  }
+
+  get currentHealthy(): boolean {
+    return reconCurrentHealthy(this.data);
+  }
+
+  get currentChecks(): { key: string; ok: boolean }[] {
+    return reconCurrentChecks(this.data);
+  }
+
+  /** «as of» time of the balances and counters — the API's, else the time the page loaded them. */
+  get asOf(): string {
+    return this.time(this.data?.asOfUtc || this.loadedAt);
+  }
+
+  /** The net tile: the day's movement net when the API sends it, else the balances' net as of now. */
+  get netTile(): { amount: number; scope: 'day' | 'now' } {
+    const day = this.dayMovements;
+    return day
+      ? { amount: this.ledgerRows(day).reduce((s, l) => s + l.amount, 0), scope: 'day' }
+      : { amount: this.balanceTotal, scope: 'now' };
   }
 
   /** The lists hold ids (pi_…) or small objects — show something readable either way. */
@@ -230,19 +286,15 @@ export class LpReconciliationComponent implements OnInit {
     return shiftIsoDate(this.today, -1);
   }
 
-  /** The four checks behind `healthy`, each with its own pass / fail line. */
+  /** The day's checks behind the verdict (BUG-3930: no balances, no pending work). */
   get checks(): { key: string; ok: boolean }[] {
-    const d = this.data;
-    return [
-      { key: 'match', ok: d?.paymentsMatchIntents !== false },
-      { key: 'balanced', ok: this.unbalanced.length === 0 && this.ledgerTotal === 0 },
-      { key: 'movement', ok: this.missingMovements.length === 0 },
-      { key: 'pending', ok: this.pendingTotal === 0 },
-    ];
+    return reconDayChecks(this.data);
   }
 
+  /** The ledger card's pill: the shown amounts sum to zero (and, for the day, no unbalanced group). */
   get balanced(): boolean {
-    return this.unbalanced.length === 0 && this.ledgerTotal === 0;
+    if (this.ledgerTotal !== 0) return false;
+    return this.ledgerMode === 'day' ? this.unbalanced.length === 0 : (this.data?.unbalancedLedgerGroups ?? []).length === 0;
   }
 
   /** Bar length per account, against the largest balance. */

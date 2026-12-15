@@ -29,7 +29,7 @@
       actionLabel="d3.teamManagement.addEmployee"
       actionIcon="user-plus"
       [showFilters]="true"
-      [showAction]="canManageEmployees() && (employees.length > 0 || hasEmployeeFilters)"
+      [showAction]="can().create && (employees.length > 0 || hasEmployeeFilters)"
       [departments]="filterDepartments"
       [roles]="filterRoles"
       [searchValue]="employeeFilters.search"
@@ -50,7 +50,7 @@
   @if (activeTab === 'logs' && !departmentId) {
     <app-logs-filter
       [initialSelection]="audits.filterSelection()"
-      [actionGroups]="auditActionGroups"
+      [actionGroups]="auditActionGroups()"
       [depts]="logsDeptOptions"
       [statuses]="auditStatuses"
       (searchQueryChange)="audits.setSearch($event)"
@@ -127,12 +127,12 @@
       <app-employee-list
         [employees]="employees"
         [showHeader]="!!departmentId"
-        [showAdd]="!!departmentId && !!selectedDepartment && canManageEmployees()"
+        [showAdd]="!!departmentId && !!selectedDepartment && can().create"
         [totalPages]="employeeTotalPages"
         [currentPage]="employeeCurrentPage"
         [totalCount]="employeeTotalCount"
         [hasFilters]="hasEmployeeFilters"
-        [canManage]="canManageEmployees()"
+        [actions]="can()"
         (clearFilters)="clearEmployeeFilters()"
         (edit)="onEditEmployee($event)"
         (delete)="onDeleteEmployee($event)"

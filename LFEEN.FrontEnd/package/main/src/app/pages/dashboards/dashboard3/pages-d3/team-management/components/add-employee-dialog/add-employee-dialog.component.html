@@ -105,17 +105,18 @@
       <div class="col-md-6 m-b-20">
         <mat-label class="f-w-600 m-b-8 d-block text-end">{{ 'd3.teamManagement.addEmployeeDialog.jobRole' | translate }}</mat-label>
         <mat-form-field appearance="outline" class="w-100 custom-form-field select-field"
-          [class.field-invalid]="(employeeForm.get('roleId')?.invalid && employeeForm.get('roleId')?.touched) || !!serverErrors['roleId']">
-          <mat-select formControlName="roleId"
-                      (selectionChange)="onRoleChange($event.value)"
+          [class.field-invalid]="(employeeForm.get('roleIds')?.invalid && employeeForm.get('roleIds')?.touched) || !!serverErrors['roleIds']">
+          <mat-select formControlName="roleIds"
+                      multiple
+                      (selectionChange)="onRoleChange()"
                       [aria-label]="'d3.teamManagement.addEmployeeDialog.jobRole' | translate"
                       [placeholder]="'d3.teamManagement.addEmployeeDialog.jobRolePlaceholder' | translate"
                       panelClass="add-emp-select-panel">
             <mat-select-trigger>{{ getSelectedRoleName() }}</mat-select-trigger>
-            @for (role of roles; track role.id) {
+            @for (role of roleOptions; track role.id) {
               <mat-option [value]="role.id">
                 <span class="role-option">
-                  {{ (currentLang === 'ar' ? role.nameAr : role.nameEn) ?? role.name }}
+                  {{ role.label }}
                   @if (role.isManagerRole) {
                     <i-tabler name="crown" class="icon-14" style="color:var(--d3-amber-700)"></i-tabler>
                   }
@@ -124,13 +125,13 @@
             }
           </mat-select>
         </mat-form-field>
-        @if (employeeForm.get('roleId')?.invalid && employeeForm.get('roleId')?.touched) {
+        @if (employeeForm.get('roleIds')?.invalid && employeeForm.get('roleIds')?.touched) {
           <p class="field-error-msg">
             {{ 'd3.teamManagement.addEmployeeDialog.validation.roleRequired' | translate }}
           </p>
         }
-        @if (serverErrors['roleId']) {
-          <p class="field-error-msg">{{ serverErrors['roleId'] }}</p>
+        @if (serverErrors['roleIds']) {
+          <p class="field-error-msg">{{ serverErrors['roleIds'] }}</p>
         }
       </div>
 

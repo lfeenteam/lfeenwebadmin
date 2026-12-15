@@ -437,6 +437,18 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
     font-weight: 700;
 
     &:focus { outline: 0; border-color: var(--d3-ink-900); }
+
+    // BUG-3966: negative, too large, or min > max.
+    &.is-invalid,
+    &.is-invalid:focus { border-color: var(--d3-red-600); }
+  }
+
+  &__err {
+    max-width: 230px;
+    color: var(--d3-red-600);
+    font-size: 12px;
+    font-weight: 700;
+    line-height: 1.5;
   }
 }
 

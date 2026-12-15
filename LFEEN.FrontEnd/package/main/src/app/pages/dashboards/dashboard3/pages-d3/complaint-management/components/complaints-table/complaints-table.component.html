@@ -90,6 +90,7 @@
             </div>
             <div class="client-info">
               <span class="client-name" dir="auto" [title]="displayClientName(c)">{{ displayClientName(c) }}</span>
+              <ng-container *ngTemplateOutlet="accountLine; context: { $implicit: c }"></ng-container>
             </div>
           </div>
 
@@ -146,6 +147,7 @@
                 }
               </span>
               <span class="client-code">{{ c.ticketId }}</span>
+              <ng-container *ngTemplateOutlet="accountLine; context: { $implicit: c }"></ng-container>
             </div>
           </div>
 
@@ -352,5 +354,26 @@
       </div>
     </div>
   </mat-menu>
+
+  <!-- BUG-4108: the account (business) a host ticket was opened from — SupportTicket.AccountId -->
+  <ng-template #accountLine let-c>
+    @if (accountLabel(c); as account) {
+      @if (accountLink(c); as link) {
+        <a class="client-account is-link" dir="auto"
+           [routerLink]="link"
+           [title]="account"
+           (click)="$event.stopPropagation()">
+          <i-tabler name="building-store" class="icon-14"></i-tabler>
+          <span>{{ account }}</span>
+          <i-tabler name="external-link" class="icon-14 link-hint"></i-tabler>
+        </a>
+      } @else {
+        <span class="client-account" dir="auto" [title]="account">
+          <i-tabler name="building-store" class="icon-14"></i-tabler>
+          <span>{{ account }}</span>
+        </span>
+      }
+    }
+  </ng-template>
 
 </div>

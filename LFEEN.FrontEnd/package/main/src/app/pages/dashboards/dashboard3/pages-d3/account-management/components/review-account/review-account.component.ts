@@ -14,6 +14,7 @@ import { AccountDetail, isSubmittedForReview } from '../../../../interfaces/acco
 import { ReviewConfirmDialogComponent } from '../../../build-review/review-confirm-dialog/review-confirm-dialog.component';
 import { PageTitleOverrideService } from '../../../../services/page-title-override.service';
 import { PermissionService } from '../../../../services/permission.service';
+import { REVIEW_PERMISSION } from 'src/app/guards/page-access';
 import { AdditionalConditionsReviewComponent } from 'src/app/components/dashboard3/additional-conditions-review/additional-conditions-review.component';
 import { AdminAdditionalCondition } from '../../../../interfaces/additional-condition.model';
 
@@ -51,8 +52,12 @@ export class ReviewAccountComponent implements OnInit, OnDestroy {
   private perms = inject(PermissionService);
   private login = inject(LoginService);
 
-  /** BUG-2739: a view-only admin sees the account but not the accept/reject decision. */
-  readonly canManage = computed(() => this.perms.canWrite('accounts'));
+  /**
+   * BUG-2739: a view-only admin sees the account but not the accept/reject decision.
+   * BUG-4116: accept and reject need Accounts.Review; other write permissions
+   * (ReleasePayouts, Sanction…) don't.
+   */
+  readonly canManage = computed(() => this.perms.has(REVIEW_PERMISSION.account));
 
   private accountId: string | null = null;
   private loadSub?: Subscription;

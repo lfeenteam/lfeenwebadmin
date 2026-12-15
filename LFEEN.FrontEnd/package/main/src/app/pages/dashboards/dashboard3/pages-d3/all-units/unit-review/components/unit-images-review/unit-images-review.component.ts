@@ -1,4 +1,5 @@
 import { CommonModule } from '@angular/common';
+import { A11yModule } from '@angular/cdk/a11y';
 import { Component, DestroyRef, HostListener, OnDestroy, OnInit, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
@@ -13,6 +14,7 @@ import { ReviewConfirmDialogComponent } from '../../../../build-review/review-co
 import { UnitPhotoItem } from '../../../../../interfaces/unit-card.model';
 import { UnitReviewDecision, UnitsService } from '../../../../../services/units.service';
 import { PermissionService } from '../../../../../services/permission.service';
+import { REVIEW_PERMISSION } from 'src/app/guards/page-access';
 import { PageBreadcrumbTrailService } from '../../../../../services/page-breadcrumb-trail.service';
 import { ReviewEmptyStateComponent } from 'src/app/components/dashboard3/review-empty-state/review-empty-state.component';
 import { UnitLoadStateComponent } from 'src/app/components/dashboard3/unit-load-state/unit-load-state.component';
@@ -59,7 +61,7 @@ const GROUP_ICON_MAP: Record<string, string> = {
 @Component({
   selector: 'app-unit-images-review',
   standalone: true,
-  imports: [CommonModule, FormsModule, TablerIconsModule, TranslateModule, MaterialModule, ReviewEmptyStateComponent, UnitLoadStateComponent, UnitReviewStepperComponent, CountUpDirective],
+  imports: [A11yModule, CommonModule, FormsModule, TablerIconsModule, TranslateModule, MaterialModule, ReviewEmptyStateComponent, UnitLoadStateComponent, UnitReviewStepperComponent, CountUpDirective],
   templateUrl: './unit-images-review.component.html',
   styleUrls: ['./unit-images-review.component.scss', './unit-images-layout.scss']
 })
@@ -135,7 +137,7 @@ export class UnitImagesReviewComponent implements OnInit, OnDestroy {
     this.unitId     = this.route.snapshot.paramMap.get('unitId') ?? '';
     this.isReadOnly = this.route.snapshot.queryParamMap.get('mode') === 'view'
       // BUG-2739: no section decision for an admin who can't write units.
-      || !this.perms.canWrite('units');
+      || !this.perms.has(REVIEW_PERMISSION.unit);
 
     // Fetched by id rather than looked up in getBuildingsWithUnits(): that list only
     // holds the units page currently loaded in the list view, so a direct link or a

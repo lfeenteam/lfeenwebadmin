@@ -121,12 +121,23 @@ export class LpEventDialogComponent implements OnInit {
     });
   }
 
-  private focusAfterRender(selector: string): void {
+  /**
+   * Leaves the confirmation step («رجوع» or Esc). Its buttons leave the DOM, so focus goes to the
+   * drawer's «إعادة الإرسال» (or «إغلاق» when redelivery isn't offered) — BUG-4112.
+   */
+  cancelConfirm(): void {
+    if (this.busy) return;
+    this.confirming = false;
+    this.focusAfterRender('[data-ev-redeliver]', '[data-ev-close]');
+  }
+
+  /** Focus the first of `selectors` found after rendering. */
+  private focusAfterRender(...selectors: string[]): void {
     const root = this.host.nativeElement;
     lpFocusAfterRender({
       cdr: this.cdr,
       alive: () => !this.destroyed,
-      target: () => root.querySelector<HTMLElement>(selector),
+      target: () => selectors.map(s => root.querySelector<HTMLElement>(s)).find(el => !!el),
       within: () => root,
     });
   }
@@ -155,7 +166,7 @@ export class LpEventDialogComponent implements OnInit {
   close(): void {
     if (this.busy) return;
     if (this.confirming) {
-      this.confirming = false;
+      this.cancelConfirm();
       return;
     }
     this.closed.emit();

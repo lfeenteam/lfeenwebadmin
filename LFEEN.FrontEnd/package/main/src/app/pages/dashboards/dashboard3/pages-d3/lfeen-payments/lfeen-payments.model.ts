@@ -171,7 +171,18 @@ export interface Reconciliation {
   eventsPendingOverAnHour?: number | null;
   eventsDeadLettered?: number | null;
   intentsOpenPastTheirTime?: number | null;
+  /** Day checks AND the current state — kept by the API for compatibility; the page no longer reads it. */
   healthy?: boolean | null;
+  // BUG-3930 — the day apart from the current state. `ledgerBalances`, `unbalancedLedgerGroups`
+  // and the pending counters are as of now (`asOfUtc`), whatever day is asked for.
+  /** match && no succeeded intent without movement && no unbalanced group opened on the day. */
+  dayHealthy?: boolean | null;
+  /** Ledger balances sum to zero && every pending counter is zero (as of now). */
+  currentHealthy?: boolean | null;
+  asOfUtc?: string | null;
+  dayUnbalancedLedgerGroups?: unknown[] | null;
+  /** Each account's movement on the day only, in halalas. Empty `{}` on a day with no movement. */
+  dayLedgerMovements?: Record<string, number> | null;
 }
 
 /** The "pending work" counters, in display order. */
@@ -179,6 +190,65 @@ export const RECON_PENDING_KEYS = [
   'refundsPending', 'refundsPendingOverAnHour', 'lateRefundsPending', 'lateRefundsFailed',
   'eventsPendingOverAnHour', 'eventsDeadLettered', 'intentsOpenPastTheirTime',
 ] as const;
+
+/** BUG-3930 — does the API split the day from the current state? (older builds don't). */
+export function reconHasDayFields(r: Reconciliation | null | undefined): boolean {
+  return !!r && (typeof r.dayHealthy === 'boolean' || Array.isArray(r.dayUnbalancedLedgerGroups) || isLedgerMap(r.dayLedgerMovements));
+}
+
+function isLedgerMap(v: unknown): v is Record<string, number> {
+  return !!v && typeof v === 'object' && !Array.isArray(v);
+}
+
+function ledgerSum(v: Record<string, number> | null | undefined): number {
+  return Object.values(v ?? {}).reduce((s, a) => s + (Number(a) || 0), 0);
+}
+
+/** Unbalanced groups of the chosen day. An older API has only the all-time list — the safe stand-in. */
+export function reconDayUnbalanced(r: Reconciliation | null | undefined): unknown[] {
+  if (!r) return [];
+  return Array.isArray(r.dayUnbalancedLedgerGroups) ? r.dayUnbalancedLedgerGroups : (r.unbalancedLedgerGroups ?? []);
+}
+
+/** The checks that belong to the chosen day only — never the balances or the pending work. */
+export function reconDayChecks(r: Reconciliation | null | undefined): { key: 'match' | 'balanced' | 'movement'; ok: boolean }[] {
+  return [
+    { key: 'match', ok: r?.paymentsMatchIntents !== false },
+    { key: 'balanced', ok: reconDayUnbalanced(r).length === 0 },
+    { key: 'movement', ok: (r?.succeededIntentsWithoutMovement ?? []).length === 0 },
+  ];
+}
+
+/** The day's verdict: the API's `dayHealthy`, or the day checks themselves on an older API. */
+export function reconDayHealthy(r: Reconciliation | null | undefined): boolean {
+  if (typeof r?.dayHealthy === 'boolean') return r.dayHealthy;
+  return reconDayChecks(r).every(c => c.ok);
+}
+
+export function reconPendingTotal(r: Reconciliation | null | undefined): number {
+  return RECON_PENDING_KEYS.reduce((sum, k) => sum + (Number(r?.[k] ?? 0) || 0), 0);
+}
+
+/**
+ * The state as of now, the same on every day: balances sum to zero, nothing pending, and no
+ * unbalanced group left from any day (`currentHealthy` doesn't cover the all-time list).
+ */
+export function reconCurrentChecks(r: Reconciliation | null | undefined): { key: 'balances' | 'unbalanced' | 'pending'; ok: boolean }[] {
+  return [
+    { key: 'balances', ok: ledgerSum(r?.ledgerBalances) === 0 },
+    { key: 'unbalanced', ok: (r?.unbalancedLedgerGroups ?? []).length === 0 },
+    { key: 'pending', ok: reconPendingTotal(r) === 0 },
+  ];
+}
+
+export function reconCurrentHealthy(r: Reconciliation | null | undefined): boolean {
+  return r?.currentHealthy !== false && reconCurrentChecks(r).every(c => c.ok);
+}
+
+/** The day's movement per account, or null when the API doesn't send it (older build). */
+export function reconDayMovements(r: Reconciliation | null | undefined): Record<string, number> | null {
+  return isLedgerMap(r?.dayLedgerMovements) ? r!.dayLedgerMovements! : null;
+}
 
 export const SWEEP_KEYS = [
   'refundsSettled', 'refundsWaiting', 'lateRefundsRecorded', 'lateRefundsResent', 'lateRefundsWaiting',

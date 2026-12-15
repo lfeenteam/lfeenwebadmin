@@ -1,4 +1,4 @@
-import { Component, DestroyRef, ElementRef, HostListener, OnInit, inject } from '@angular/core';
+import { ChangeDetectorRef, Component, DestroyRef, ElementRef, HostListener, OnInit, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -22,6 +22,7 @@ import {
   textMatches, usableSecrets,
 } from '../lfeen-payments.model';
 import { CopyService } from '../../../services/copy.service';
+import { lpFocusAfterRender } from '../lp-focus';
 
 type ClientFilter = '' | 'active' | 'notConnected' | 'suspended';
 type RowAction = { kind: 'issue' | 'suspend' | 'reactivate'; client: PayClient };
@@ -49,6 +50,8 @@ export class LpClientsListComponent implements OnInit {
   private route = inject(ActivatedRoute);
   private host = inject<ElementRef<HTMLElement>>(ElementRef);
   private destroyRef = inject(DestroyRef);
+  private cdr = inject(ChangeDetectorRef);
+  private destroyed = false;
 
   readonly filters: ClientFilter[] = ['', 'active', 'notConnected', 'suspended'];
   readonly scopeTotal = CLIENT_SCOPES.length;
@@ -293,6 +296,7 @@ export class LpClientsListComponent implements OnInit {
   }
 
   constructor() {
+    this.destroyRef.onDestroy(() => (this.destroyed = true));
     // Capture phase: the dashboard scrolls inside its own container, not the window.
     const onScroll = (e: Event) => {
       if (this.menuFor && !(e.target instanceof Node && this.host.nativeElement.querySelector('.sl-menu')?.contains(e.target))) {
@@ -365,6 +369,13 @@ export class LpClientsListComponent implements OnInit {
         this.pending = null;
         this.replace(reply);
         this.flash(p.kind === 'suspend' ? 'd3.lfeenPayments.clients.suspended' : 'd3.lfeenPayments.clients.reactivated');
+        // The dialog was opened from the row's ⋮ menu, which is closed now: when focus was lost,
+        // put it on the success notice (BUG-4112).
+        lpFocusAfterRender({
+          cdr: this.cdr,
+          alive: () => !this.destroyed,
+          target: () => this.host.nativeElement.querySelector<HTMLElement>('[data-notice]'),
+        });
       },
       error: err => this.fail(err),
     });

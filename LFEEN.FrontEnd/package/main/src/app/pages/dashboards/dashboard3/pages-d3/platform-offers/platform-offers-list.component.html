@@ -79,10 +79,13 @@
       <div class="po-range" (click)="$event.stopPropagation()" (keydown)="rangeKeydown($event)">
         <span>{{ "d3.platformOffers.layout.discountRange" | translate }}</span>
         <div class="po-range__row">
-          <input type="number" [(ngModel)]="minDiscount" (change)="apply()" [placeholder]="'d3.platformOffers.filters.min' | translate" [attr.aria-label]="'d3.platformOffers.filters.min' | translate" />
+          <input type="number" min="0" step="any" [(ngModel)]="minDiscount" (change)="apply()" [class.is-invalid]="minInvalid" [attr.aria-invalid]="minInvalid ? true : null" [attr.aria-describedby]="rangeIssue ? 'po-range-err' : null" [placeholder]="'d3.platformOffers.filters.min' | translate" [attr.aria-label]="'d3.platformOffers.filters.min' | translate" />
           <i>–</i>
-          <input type="number" [(ngModel)]="maxDiscount" (change)="apply()" [placeholder]="'d3.platformOffers.filters.max' | translate" [attr.aria-label]="'d3.platformOffers.filters.max' | translate" />
+          <input type="number" min="0" step="any" [(ngModel)]="maxDiscount" (change)="apply()" [class.is-invalid]="maxInvalid" [attr.aria-invalid]="maxInvalid ? true : null" [attr.aria-describedby]="rangeIssue ? 'po-range-err' : null" [placeholder]="'d3.platformOffers.filters.max' | translate" [attr.aria-label]="'d3.platformOffers.filters.max' | translate" />
         </div>
+        @if (rangeIssue; as issue) {
+          <small id="po-range-err" class="po-range__err" role="alert">{{ rangeErrorKey(issue) | translate }}</small>
+        }
       </div>
     </mat-menu>
 
@@ -97,6 +100,13 @@
   <article class="po-card">
     @if (loading()) {
       <app-dashboard-loading variant="table" [rows]="7"></app-dashboard-loading>
+    } @else if (rangeProblem()) {
+      <div class="po-state" role="alert">
+        <i-tabler name="alert-circle" class="icon-24"></i-tabler>
+        <h3>{{ "d3.platformOffers.rangeErrors.title" | translate }}</h3>
+        <p>{{ rangeProblem()?.key ? (rangeProblem()!.key! | translate) : rangeProblem()?.text }}</p>
+        <button type="button" class="po-btn" (click)="clearRange()">{{ "d3.platformOffers.rangeErrors.clear" | translate }}</button>
+      </div>
     } @else if (error()) {
       <div class="po-state">
         <i-tabler name="alert-circle" class="icon-24"></i-tabler>

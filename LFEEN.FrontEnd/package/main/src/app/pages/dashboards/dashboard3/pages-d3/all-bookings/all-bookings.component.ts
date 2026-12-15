@@ -27,6 +27,7 @@ import { BOOKING_REVIEW_PERMISSIONS, hasBookingPermission } from './interfaces/r
 import { appLocale } from 'src/app/utils/locale-format.util';
 import { riyadhCalendarDaysBetween } from 'src/app/utils/date-format.util';
 import { PermissionService } from '../../services/permission.service';
+import { BOOKING_CANCEL_PERMISSION } from 'src/app/guards/page-access';
 import { AppPluralPipe } from 'src/app/pipes/app-plural.pipe';
 import { riyadhToday } from '../control-center/interfaces/riyadh-time.util';
 
@@ -71,8 +72,12 @@ export class AllBookingsComponent implements OnInit {
   private destroyRef = inject(DestroyRef);
   private loginService = inject(LoginService);
   private perms = inject(PermissionService);
-  /** BUG-2739: change unit / cancel need a Bookings write permission, not just Bookings.View. */
-  readonly canManageBookings = computed(() => this.perms.canWrite('bookings'));
+  /**
+   * BUG-2739 / BUG-4116: each action needs its own permission —
+   * change-unit is Bookings.Update, cancel is Bookings.Cancel.
+   */
+  readonly canChangeUnit = computed(() => this.perms.actions('bookings').update);
+  readonly canCancelBooking = computed(() => this.perms.has(BOOKING_CANCEL_PERMISSION));
 
   // ── Reported reviews tab ──────────────────────────────────────────────────
   readonly canViewReviews = computed(() =>
@@ -151,7 +156,7 @@ export class AllBookingsComponent implements OnInit {
 
   // ── Change unit dialog ────────────────────────────────────────────────────
   openChangeUnit(booking: Booking): void {
-    if (!this.canManageBookings()) return;
+    if (!this.canChangeUnit()) return;
     const dialogRef = this.dialog.open(ChangeUnitDialogComponent, {
       width: '512px',
       maxWidth: '95vw',
@@ -175,7 +180,7 @@ export class AllBookingsComponent implements OnInit {
 
   // ── Cancel booking dialog ────────────────────────────────────────────────
   openCancelBooking(booking: Booking): void {
-    if (!this.canManageBookings()) return;
+    if (!this.canCancelBooking()) return;
     const dialogRef = this.dialog.open(CancelBookingDialogComponent, {
       width: '512px',
       maxWidth: '95vw',

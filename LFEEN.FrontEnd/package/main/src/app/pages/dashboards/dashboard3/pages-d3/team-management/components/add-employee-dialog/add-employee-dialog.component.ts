@@ -20,7 +20,7 @@ import {
   isConcurrencyConflict,
   readConcurrencyStamp
 } from '../../../../services/department.service';
-import { Department, DepartmentRole, Employee } from '../../../../interfaces/department.model';
+import { Department, DepartmentRole, Employee, EmployeeRole } from '../../../../interfaces/department.model';
 import intlTelInput from 'intl-tel-input';
 import type { Iti, SomeOptions, UiTranslations } from 'intl-tel-input';
 
@@ -42,6 +42,18 @@ function saudiMobileValidator(control: AbstractControl): ValidationErrors | null
   return SAUDI_MOBILE_REGEX.test(value) ? null : { pattern: true };
 }
 
+/** At least one role: Validators.required lets an empty array through. */
+function atLeastOneRoleValidator(control: AbstractControl): ValidationErrors | null {
+  const value = control.value;
+  return Array.isArray(value) && value.length > 0 ? null : { required: true };
+}
+
+/** The employee's role ids, in the order the API sent them, without blanks or duplicates. */
+function employeeRoleIds(employee: Partial<Employee> | null | undefined): string[] {
+  const ids = (employee?.roles ?? []).map(r => r?.roleId).filter((id): id is string => !!id);
+  return Array.from(new Set(ids));
+}
+
 @Component({
   selector: 'app-add-employee-dialog',
   standalone: true,
@@ -58,8 +70,15 @@ function saudiMobileValidator(control: AbstractControl): ValidationErrors | null
 export class AddEmployeeDialogComponent implements OnInit, AfterViewInit, OnDestroy {
   employeeForm: FormGroup;
   roles: DepartmentRole[] = [];
+  /**
+   * Edit mode: the employee's current roles that the department's role list doesn't include
+   * (deleted, or from elsewhere). They stay as options so the multi-select keeps them selected
+   * and the save doesn't drop them — the PUT replaces all of the employee's roles (BUG-4128).
+   */
+  private extraRoles: EmployeeRole[] = [];
+  /** The employee's roles as last read (list row, then details GET) — the source of extraRoles. */
+  private currentEmployeeRoles: EmployeeRole[] = [];
   isSubmitting = false;
-  selectedRole: { name?: string; nameAr?: string; nameEn?: string } | null = null;
   serverErrors: Record<string, string> = {};
 
   /** Edit mode: the employee's details (and stamp) are being read; saving waits for them. */
@@ -91,16 +110,17 @@ export class AddEmployeeDialogComponent implements OnInit, AfterViewInit, OnDest
     'request.email': 'email',
     'request.fullname': 'fullName',
     'request.phonenumber': 'phoneNumber',
-    'request.roleid': 'roleId',
-    'request.roleids': 'roleId',
-    'roleids': 'roleId',
+    'request.roleid': 'roleIds',
+    'request.roleids': 'roleIds',
+    'roleids': 'roleIds',
+    'roleid': 'roleIds',
     'departmentid': 'department',
     'request.departmentid': 'department',
   };
 
   /** Fields the template can show a server error under; anything else goes to a toast. */
   private get displayableFields(): string[] {
-    const fields = ['fullName', 'email', 'phoneNumber', 'roleId'];
+    const fields = ['fullName', 'email', 'phoneNumber', 'roleIds'];
     if (this.data.fromAllEmployees) fields.push('department');
     return fields;
   }
@@ -135,16 +155,18 @@ export class AddEmployeeDialogComponent implements OnInit, AfterViewInit, OnDest
       email: [this.data.employee?.email || '', [Validators.required, Validators.email]],
       // Optional: employees without a phone must still be editable (e.g. to change their role).
       phoneNumber: [this.data.employee?.phoneNumber || '', [saudiMobileValidator]],
-      roleId: [this.data.employee?.roles?.[0]?.roleId || '', Validators.required],
+      // All the employee's roles, not just the first: the update PUT replaces every role (BUG-4128).
+      roleIds: [employeeRoleIds(this.data.employee), atLeastOneRoleValidator],
     });
 
     if (this.data.employee) {
-      this.selectedRole = this.data.employee.roles?.[0] ?? null;
+      this.currentEmployeeRoles = this.data.employee.roles ?? [];
+      this.refreshExtraRoles();
     }
 
     // In all-employees mode the roles depend on the department, so the role select stays disabled until one is picked.
     if (this.data.fromAllEmployees) {
-      this.employeeForm.get('roleId')?.disable();
+      this.employeeForm.get('roleIds')?.disable();
     }
   }
 
@@ -185,13 +207,16 @@ export class AddEmployeeDialogComponent implements OnInit, AfterViewInit, OnDest
 
   private applyEmployee(employee: Partial<Employee> | null | undefined): void {
     if (!employee) return;
-    const role = employee.roles?.[0] ?? null;
+    const roleIds = employeeRoleIds(employee);
     this.employeeForm.patchValue({
       fullName: employee.fullName ?? '',
       email: employee.email ?? '',
-      ...(role?.roleId ? { roleId: role.roleId } : {})
+      ...(roleIds.length ? { roleIds } : {})
     });
-    if (role) this.selectedRole = role;
+    if (roleIds.length) {
+      this.currentEmployeeRoles = employee.roles ?? [];
+      this.refreshExtraRoles();
+    }
     this.applyPhone(employee.phoneNumber ?? '');
     this.serverErrors = {};
     this.employeeForm.markAsPristine();
@@ -288,11 +313,11 @@ export class AddEmployeeDialogComponent implements OnInit, AfterViewInit, OnDest
   selectDepartment(dept: Department): void {
     this.selectedDept = dept;
     delete this.serverErrors['department'];
-    delete this.serverErrors['roleId'];
+    delete this.serverErrors['roleIds'];
     this.roles = [];
-    this.selectedRole = null;
-    const roleControl = this.employeeForm.get('roleId');
-    roleControl?.setValue('');
+    this.extraRoles = [];
+    const roleControl = this.employeeForm.get('roleIds');
+    roleControl?.setValue([]);
     roleControl?.markAsUntouched();
     roleControl?.enable();
     this.loadRoles();
@@ -306,11 +331,37 @@ export class AddEmployeeDialogComponent implements OnInit, AfterViewInit, OnDest
       || '';
   }
 
-  /** The form control already holds the id (formControlName); keep the selected role for the trigger text. */
-  onRoleChange(roleId: string): void {
-    this.selectedRole = this.roles.find(r => r.id === roleId) ?? null;
-    delete this.serverErrors['roleId'];
+  /** The form control already holds the ids (formControlName); only the server error needs clearing. */
+  onRoleChange(): void {
+    delete this.serverErrors['roleIds'];
     this.cdr.detectChanges();
+  }
+
+  /** The department's roles plus any current role of the employee the list doesn't include. */
+  get roleOptions(): { id: string; label: string; isManagerRole: boolean }[] {
+    const options = this.roles.map(r => ({ id: r.id, label: this.roleLabel(r), isManagerRole: !!r.isManagerRole }));
+    for (const r of this.extraRoles) {
+      options.push({ id: r.roleId, label: this.roleLabel(r), isManagerRole: !!r.isManagerRole });
+    }
+    return options;
+  }
+
+  private roleLabel(role: { name?: string; nameAr?: string; nameEn?: string }): string {
+    return (this.currentLang === 'ar' ? role.nameAr : role.nameEn)
+      || role.name
+      || role.nameAr
+      || role.nameEn
+      || '';
+  }
+
+  private refreshExtraRoles(): void {
+    const known = new Set(this.roles.map(r => r.id));
+    const seen = new Set<string>();
+    this.extraRoles = this.currentEmployeeRoles.filter(r => {
+      if (!r?.roleId || known.has(r.roleId) || seen.has(r.roleId)) return false;
+      seen.add(r.roleId);
+      return true;
+    });
   }
 
   loadRoles(): void {
@@ -319,18 +370,21 @@ export class AddEmployeeDialogComponent implements OnInit, AfterViewInit, OnDest
     this.departmentService.getDepartmentRoles(deptId).subscribe({
       next: (roles) => {
         this.roles = roles;
+        this.refreshExtraRoles();
         this.cdr.detectChanges();
       },
       error: () => this.toastr.error(this.translate.instant('d3.toast.errorOp'))
     });
   }
 
+  /** Trigger text: every selected role's name, comma-separated. */
   getSelectedRoleName(): string {
-    if (!this.selectedRole) return '';
-    return this.selectedRole.nameAr
-      || this.selectedRole.nameEn
-      || this.selectedRole.name
-      || '';
+    const ids: string[] = this.employeeForm.get('roleIds')?.value ?? [];
+    const options = this.roleOptions;
+    return ids
+      .map(id => options.find(o => o.id === id)?.label)
+      .filter((label): label is string => !!label)
+      .join(this.currentLang === 'ar' ? '، ' : ', ');
   }
 
   saveEmployee(): void {
@@ -350,7 +404,8 @@ export class AddEmployeeDialogComponent implements OnInit, AfterViewInit, OnDest
         fullName: formData.fullName,
         email: formData.email,
         phoneNumber: normalizeEmployeePhone(formData.phoneNumber) || null,
-        roleIds: [formData.roleId]
+        // Every selected role: the update replaces all of the employee's roles (BUG-4128).
+        roleIds: Array.from(new Set<string>(formData.roleIds ?? []))
       };
 
       const deptId = this.data.fromAllEmployees ? this.selectedDept!.id : this.data.departmentId;

@@ -175,6 +175,29 @@ describe('Lfeen Payments focus after actions (BUG-4112)', () => {
       expect(fixture.componentInstance.done).toBeTrue();
     });
 
+    it('Esc after a failed redelivery leaves the confirmation with focus on «إعادة الإرسال»', async () => {
+      const { fixture, q } = setup();
+      const confirm = q('[data-ev-confirm]')!;
+      confirm.focus();
+      confirm.click();
+      reply.error(new HttpErrorResponse({ status: 500 }));
+      await flush();
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+      await flush();
+      expect(fixture.componentInstance.confirming).toBeFalse();
+      expect(q('[data-ev-confirm]')).toBeNull();
+      expect(document.activeElement).toBe(q('[data-ev-redeliver]'));
+    });
+
+    it('«رجوع» leaves the confirmation with focus on «إعادة الإرسال»', async () => {
+      const { q } = setup();
+      const back = q('.lp-dlg-foot button:not([data-ev-confirm])')!;
+      back.focus();
+      back.click();
+      await flush();
+      expect(document.activeElement).toBe(q('[data-ev-redeliver]'));
+    });
+
     for (const status of [500, 409, 504]) {
       it(`puts focus back on the confirm button after a ${status}`, async () => {
         const { fixture, q } = setup();

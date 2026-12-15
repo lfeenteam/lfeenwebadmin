@@ -18,7 +18,8 @@
       <i-tabler [name]="blockedFor() > 0 ? 'clock-exclamation' : 'alert-circle'" class="icon-20"></i-tabler>
       <div>
         <strong>{{ (blockedFor() > 0 ? 'd3.loginPage.twoFactor.errors.tooManyTitle' : 'd3.loginPage.twoFactor.errors.title') | translate }}</strong>
-        <span>{{ message }}</span>
+        <!-- While blocked, count down live so the alert matches the button (BUG-4018) -->
+        <span>{{ blockedFor() > 0 ? ('d3.loginPage.twoFactor.errors.tooManyAttempts' | appPlural: blockedFor()) : message }}</span>
       </div>
     </div>
   }

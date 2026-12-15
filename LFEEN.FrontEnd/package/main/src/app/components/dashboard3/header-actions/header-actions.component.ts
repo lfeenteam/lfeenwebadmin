@@ -1,5 +1,8 @@
-import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
+import { ChangeDetectorRef, Component, DestroyRef, computed, inject, signal, viewChild, viewChildren } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { FocusOrigin } from '@angular/cdk/a11y';
+import { MatMenuItem } from '@angular/material/menu';
+import { isFocusLost } from 'src/app/utils/dialog-trigger-focus.util';
 import { Router } from '@angular/router';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { TablerIconsModule } from 'angular-tabler-icons';
@@ -48,6 +51,7 @@ export class HeaderActionsComponent {
   private readonly settings = inject(CoreService);
   private readonly toastr = inject(ToastrService);
   private readonly navigator = inject(NotificationNavigator);
+  private readonly cdr = inject(ChangeDetectorRef);
   readonly loginService = inject(LoginService);
   readonly notificationsStore = inject(AdminNotificationsStore);
 
@@ -71,6 +75,10 @@ export class HeaderActionsComponent {
   private readonly now = signal(Date.now());
   readonly latest = computed(() => this.notificationsStore.items().slice(0, DROPDOWN_LIMIT));
   readonly openingId = this.navigator.openingId;
+
+  /** Where focus lands once "mark all as read" removes its own button (BUG-4019). */
+  private readonly notifItems = viewChildren('notifItem', { read: MatMenuItem });
+  private readonly notifFooter = viewChild('notifFooter', { read: MatMenuItem });
 
   constructor() {
     const timer = setInterval(() => this.now.set(Date.now()), 60_000);
@@ -106,8 +114,32 @@ export class HeaderActionsComponent {
   async markAllAsRead(event: Event): Promise<void> {
     // Keep the menu open so the admin sees the items flip to read.
     event.stopPropagation();
+    // A second press while one request is running changes nothing here, focus included.
+    const ownsRequest = !this.notificationsStore.markingAll();
+    const button = event.currentTarget instanceof HTMLElement ? event.currentTarget : null;
+    // A keyboard press (Enter / Space) fires a click with detail 0.
+    const origin: FocusOrigin = event instanceof MouseEvent && event.detail > 0 ? 'mouse' : 'keyboard';
     const ok = await this.notificationsStore.markAllAsRead();
     if (!ok) this.toastr.error(this.translate.instant('d3.toast.errorOp'));
+    if (ownsRequest) this.restoreFocusAfterMarkAll(button, origin);
+  }
+
+  /**
+   * BUG-4019: the button is disabled while the request runs and removed once nothing is unread, so
+   * focus falls to <body> with the menu still open. On failure it goes back to the button; on success
+   * to the first notification (or "view all" when the list is empty). MatMenuItem.focus also updates
+   * the menu's key manager, so the arrow keys continue from there. Focus the user moved elsewhere,
+   * or a menu closed in the meantime, is left alone.
+   */
+  private restoreFocusAfterMarkAll(button: HTMLElement | null, origin: FocusOrigin): void {
+    this.cdr.detectChanges(); // apply the released lock / removed button before looking at focus
+    if (!isFocusLost()) return;
+    if (button?.isConnected && !button.hasAttribute('disabled')) {
+      button.focus();
+      return;
+    }
+    const target = this.notifItems()[0] ?? this.notifFooter();
+    if (target?._getHostElement().isConnected) target.focus(origin);
   }
 
   retryNotifications(event: Event): void {

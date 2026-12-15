@@ -71,7 +71,7 @@
 
     <footer class="lp-dlg-foot">
       @if (confirming) {
-        <button type="button" class="lp-btn" (click)="confirming = false" [disabled]="busy">{{ 'd3.lfeenPayments.back' | translate }}</button>
+        <button type="button" class="lp-btn" (click)="cancelConfirm()" [disabled]="busy">{{ 'd3.lfeenPayments.back' | translate }}</button>
         <button type="button" class="lp-btn is-primary" data-ev-confirm [class.is-busy]="busy" [attr.aria-disabled]="busy ? 'true' : null"
           (click)="redeliver()">
           <i-tabler [name]="busy ? 'loader-2' : 'send'" class="icon-16"></i-tabler>{{ 'd3.lfeenPayments.events.confirmButton' | translate }}
@@ -79,7 +79,7 @@
       } @else {
         <button type="button" class="lp-btn" data-ev-close (click)="close()">{{ 'd3.lfeenPayments.close' | translate }}</button>
         @if (canRedeliver) {
-          <button type="button" class="lp-btn is-primary" (click)="confirming = true; error = null">
+          <button type="button" class="lp-btn is-primary" data-ev-redeliver (click)="confirming = true; error = null">
             <i-tabler name="send" class="icon-16"></i-tabler>{{ 'd3.lfeenPayments.events.redeliver' | translate }}
           </button>
         }

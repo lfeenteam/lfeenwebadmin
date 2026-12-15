@@ -21,6 +21,8 @@ import { ComplaintTab } from '../../interfaces/complaint.model';
 export class ComplaintTabsBarComponent implements AfterViewInit, OnChanges, OnDestroy {
   @Input() activeTab: ComplaintTab = 'customers';
   @Input() counts: Partial<Record<ComplaintTab, number | null>> = {};
+  /** BUG-4124: the tabs this admin may open; null shows all of them. */
+  @Input() visibleTabs: ComplaintTab[] | null = null;
   @Output() tabChange = new EventEmitter<ComplaintTab>();
 
   @ViewChild('track') track?: ElementRef<HTMLElement>;
@@ -33,6 +35,9 @@ export class ComplaintTabsBarComponent implements AfterViewInit, OnChanges, OnDe
     { key: 'ratings',   labelKey: 'd3.complaints.tabs.ratings'   },
     { key: 'employees', labelKey: 'd3.complaints.tabs.employees' },
   ];
+
+  /** The tabs actually rendered — the button QueryList follows this list's order. */
+  shownTabs = this.tabs;
 
   thumb = { left: 0, width: 0, ready: false };
 
@@ -56,6 +61,8 @@ export class ComplaintTabsBarComponent implements AfterViewInit, OnChanges, OnDe
   }
 
   ngOnChanges(): void {
+    const visible = this.visibleTabs;
+    this.shownTabs = visible ? this.tabs.filter(t => visible.includes(t.key)) : this.tabs;
     queueMicrotask(() => this.placeThumb());
   }
 
@@ -91,7 +98,7 @@ export class ComplaintTabsBarComponent implements AfterViewInit, OnChanges, OnDe
   }
 
   private placeThumb(): void {
-    const index = this.tabs.findIndex(t => t.key === this.activeTab);
+    const index = this.shownTabs.findIndex(t => t.key === this.activeTab);
     const button = this.tabButtons?.get(index)?.nativeElement;
     if (!button) return;
     this.thumb = { left: button.offsetLeft, width: button.offsetWidth, ready: true };

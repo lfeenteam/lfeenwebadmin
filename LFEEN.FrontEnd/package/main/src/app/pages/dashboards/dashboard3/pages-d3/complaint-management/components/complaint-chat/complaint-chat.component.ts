@@ -7,7 +7,7 @@ import { TablerIconsModule } from 'angular-tabler-icons';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { Subscription, finalize } from 'rxjs';
 import { ToastrService } from 'ngx-toastr';
-import { CLIENT_TICKET_STATUS, COMPLAINT_PERMISSION_PREFIXES, ChatMessage, Complaint, isClosedTicketStatus } from '../../interfaces/complaint.model';
+import { CLIENT_TICKET_STATUS, COMPLAINT_PERMISSION_PREFIXES, ChatMessage, ClientChatMessage, Complaint, isClosedTicketStatus } from '../../interfaces/complaint.model';
 import { PermissionService } from '../../../../services/permission.service';
 import { ComplaintService } from '../../services/complaint.service';
 import { ClientSupportHubService, NewMessageEvent } from '../../../../services/client-support-hub.service';
@@ -338,15 +338,33 @@ export class ComplaintChatComponent implements OnChanges, OnDestroy, AfterViewCh
       createdAt: event.createdAt,
     });
 
+    this.appendMessage(message);
+    // BUG-4028: the client's message landed, so they've stopped typing it.
+    if (message.senderRole === 'client') this.clearClientTyping();
+    // This chat is open on screen right now, so mark it seen as soon as the message lands.
+    this.hub.markSeen(event.chatExternalId);
+  }
+
+  /** Adds one message to the end of the open thread and scrolls to it. Callers check for
+   * duplicates first (same externalId from the hub, the POST response or a resync). */
+  private appendMessage(message: ChatMessage): void {
     this.shouldScroll = true;
     this.complaint = {
       ...this.complaint,
       messages: this.service.labelOptionReplies([...this.complaint.messages, message]),
     };
-    // BUG-4028: the client's message landed, so they've stopped typing it.
-    if (message.senderRole === 'client') this.clearClientTyping();
-    // This chat is open on screen right now, so mark it seen as soon as the message lands.
-    this.hub.markSeen(event.chatExternalId);
+  }
+
+  /** BUG-4118: shows the agent's reply from the POST response, so it appears even while the
+   * hub is down or late. The hub's NewMessage / a resync for the same externalId is then
+   * skipped by their own duplicate checks — and if the hub got here first, this is skipped. */
+  private onReplySent(ticketId: string, sent: ClientChatMessage | null): void {
+    if (!sent || !this.complaint || this.complaint.id !== ticketId) return;
+    if (this.complaint.messages.some(m => m.id === sent.externalId)) return;
+    this.appendMessage(this.service.mapClientChatMessage({
+      ...sent,
+      senderName: sent.senderName || this.loginService.getUser()?.fullName || '',
+    }));
   }
 
   /** BUG-4028: shows "typing…" and (re)starts the timer that hides it if no new signal comes. */
@@ -424,14 +442,16 @@ export class ComplaintChatComponent implements OnChanges, OnDestroy, AfterViewCh
     this.messageText = '';
     this.hub.sendTyping(this.complaint.chatExternalId, false);
 
-    // Don't append the message locally — the Hub's NewMessage event renders it,
-    // so every open tab/agent (including this one) stays in sync with one source of truth.
+    // BUG-4118: the reply shows from whichever lands first — the POST response or the hub's
+    // NewMessage — and the same externalId is never added twice.
     this.sending.set(true);
     const ticketId = this.complaint.id;
     this.claimTicketIfUnassigned().then(() => {
-      this.service.sendClientTicketMessage(this.complaint.id, text)
+      // ticketId, not this.complaint.id — the agent may have opened another ticket meanwhile.
+      this.service.sendClientTicketMessage(ticketId, text)
         .pipe(finalize(() => this.sending.set(false)))
         .subscribe({
+          next: sent => this.onReplySent(ticketId, sent),
           error: (err: unknown) => {
             // Restore what the agent typed — a failed send shouldn't lose their message.
             this.messageText = text;

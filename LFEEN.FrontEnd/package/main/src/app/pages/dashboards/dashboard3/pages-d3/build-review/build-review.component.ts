@@ -25,6 +25,7 @@ import { BanListingButtonComponent } from 'src/app/components/dashboard3/ban-lis
 import { ReviewEmptyStateComponent } from 'src/app/components/dashboard3/review-empty-state/review-empty-state.component';
 import { HttpErrorResponse } from '@angular/common/http';
 import { PermissionService } from '../../services/permission.service';
+import { REVIEW_PERMISSION } from 'src/app/guards/page-access';
 import { CopyService } from '../../services/copy.service';
 import { REVIEW_FINAL_NOTES_MAX, reviewTextTooLongMessage } from '../../interfaces/review-text-limits.model';
 
@@ -93,7 +94,8 @@ export class BuildReviewComponent implements OnInit, OnDestroy {
    * falls back to the plain "Review units now" button.
    */
   pendingUnitsCount: number | null = null;
-  readonly canManage = computed(() => this.perms.canWrite(['properties', 'buildings']));
+  /** Every review call of a building needs Properties.Review; Properties.Ban etc. don't (BUG-4116). */
+  readonly canManage = computed(() => this.perms.has(REVIEW_PERMISSION.property));
 
   building: BuildingReviewInfo = {
     id: '',

@@ -33,6 +33,7 @@ import { DashboardEmptyComponent } from 'src/app/components/dashboard3/dashboard
 import { PageTitleOverrideService } from '../../services/page-title-override.service';
 import { appLocale } from 'src/app/utils/locale-format.util';
 import { PermissionService } from '../../services/permission.service';
+import { canToggleActive } from 'src/app/guards/page-access';
 import { AppPluralPipe } from 'src/app/pipes/app-plural.pipe';
 
 @Component({
@@ -72,9 +73,12 @@ export class TeamManagementComponent implements OnInit, OnDestroy {
   );
 
   private readonly perms = inject(PermissionService);
-  /** View-only admins don't get write actions the API would refuse with 403 (BUG-2739). */
-  readonly canManageDepartments = computed(() => this.perms.canWrite('departments'));
-  readonly canManageEmployees = computed(() => this.perms.canWrite(['adminusers', 'departments']));
+  /**
+   * Each action needs its own Departments.* permission: departments and their employees
+   * are all under DepartmentsController (create / update / activate / deactivate / delete).
+   * Holding one of them no longer shows the others (BUG-2739, BUG-4116).
+   */
+  readonly can = computed(() => this.perms.actions('departments'));
 
   activeTab: 'structure' | 'employees' | 'logs' = 'structure';
   stats: StatItem[] = [];
@@ -102,7 +106,8 @@ export class TeamManagementComponent implements OnInit, OnDestroy {
   isLoadingEmployees = false;
   employeesLoadFailed = false;
 
-  readonly auditActionGroups = ADMIN_AUDIT_ACTION_GROUPS;
+  // The API's catalog lists every audited action (BUG-3701); the built-in list is only a fallback.
+  readonly auditActionGroups = computed(() => this.audits.catalogGroups() ?? ADMIN_AUDIT_ACTION_GROUPS);
   readonly auditStatuses = ADMIN_AUDIT_STATUSES;
   logsDeptOptions: LogsFilterOption[] = [];
 
@@ -419,7 +424,7 @@ export class TeamManagementComponent implements OnInit, OnDestroy {
   }
 
   onEditEmployee(employee: Employee): void {
-    if (!this.canManageEmployees()) return;
+    if (!this.can().update) return;
     const deptId = this.departmentId || employee.departmentId || '';
 
     const dialogRef = this.dialog.open(AddEmployeeDialogComponent, {
@@ -438,7 +443,7 @@ export class TeamManagementComponent implements OnInit, OnDestroy {
   }
 
   onDeleteEmployee(employee: Employee): void {
-    if (!this.canManageEmployees()) return;
+    if (!this.can().delete) return;
     const dialogRef = this.dialog.open(DeleteConfirmDialogComponent, {
       width: '440px',
       data: { title: 'common.deleteConfirmTitle', message: 'common.deleteConfirmMessage' },
@@ -462,7 +467,7 @@ export class TeamManagementComponent implements OnInit, OnDestroy {
   }
 
   onToggleStatusEmployee(employee: Employee): void {
-    if (!this.canManageEmployees()) return;
+    if (!canToggleActive(this.can(), employee.isActive)) return;
     const isActivating = !employee.isActive;
     const titleKey = isActivating ? 'common.activateConfirmTitle' : 'common.deactivateConfirmTitle';
     const messageKey = isActivating ? 'common.activateConfirmMessage' : 'common.deactivateConfirmMessage';
@@ -497,7 +502,7 @@ export class TeamManagementComponent implements OnInit, OnDestroy {
 
   onHeaderAction(): void {
     if (this.activeTab === 'structure') {
-      if (!this.canManageDepartments()) return;
+      if (!this.can().create) return;
       this.router.navigate(['add'], { relativeTo: this.route });
     } else if (this.activeTab === 'employees' || this.departmentId) {
       this.openAddEmployeeDialog();
@@ -505,7 +510,7 @@ export class TeamManagementComponent implements OnInit, OnDestroy {
   }
 
   openAddEmployeeDialog(): void {
-    if (!this.canManageEmployees()) return;
+    if (!this.can().create) return;
     const dialogRef = this.dialog.open(AddEmployeeDialogComponent, {
       width: '640px',
       maxWidth: '95vw',

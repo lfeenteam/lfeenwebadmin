@@ -1,13 +1,14 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
-import { EMPTY, Observable, Subject, defer, merge } from 'rxjs';
+import { EMPTY, Observable, Subject, defer, merge, of } from 'rxjs';
 import { catchError, debounceTime, filter, finalize, map, switchMap, tap } from 'rxjs/operators';
 import { ToastrService } from 'ngx-toastr';
 import { TranslateService } from '@ngx-translate/core';
 import { CoreService } from 'src/app/services/core.service';
 import { environment } from 'src/environments/environment';
 import {
+  AdminAuditActionGroup,
   AdminAuditStatus,
   AdminOperationAuditDetail,
   AdminOperationAuditFilters,
@@ -77,6 +78,13 @@ export class OperationAuditsService {
   readonly currentPage = computed(() => this.filters().page);
   readonly hasLoadedOnce = computed(() => this.list() !== null);
 
+  /**
+   * Action groups from GET operation-audits/catalog, named in the current language
+   * (BUG-3701). Null until loaded or when the catalog is unavailable, in which case
+   * the page keeps using the built-in ADMIN_AUDIT_ACTION_GROUPS.
+   */
+  readonly catalogGroups = signal<AdminAuditActionGroup[] | null>(null);
+
   private readonly lang = computed(() => this.coreService.getOptionsSignal()().language);
   // Nothing is requested until the audit tab is actually opened.
   private readonly active = signal(false);
@@ -110,6 +118,20 @@ export class OperationAuditsService {
         takeUntilDestroyed()
       )
       .subscribe();
+
+    // Names come localized by Accept-Language, so the catalog is re-read on a language change.
+    toObservable(computed(() => ({ active: this.active(), lang: this.lang() })))
+      .pipe(
+        filter(({ active }) => active),
+        switchMap(() =>
+          this.http.get<unknown>(`${this.apiUrl}/catalog`).pipe(
+            // Any failure (older API without the endpoint, 403, network) keeps the built-in list.
+            catchError(() => of(null))
+          )
+        ),
+        takeUntilDestroyed()
+      )
+      .subscribe(res => this.catalogGroups.set(parseCatalogGroups(res)));
 
     this.search$
       .pipe(
@@ -208,6 +230,64 @@ export class OperationAuditsService {
     });
     return `${this.apiUrl}?${params}`;
   }
+}
+
+type CatalogRecord = Record<string, unknown>;
+
+function asRecord(value: unknown): CatalogRecord | null {
+  return value && typeof value === 'object' && !Array.isArray(value) ? (value as CatalogRecord) : null;
+}
+
+function firstText(record: CatalogRecord, keys: string[]): string {
+  for (const key of keys) {
+    const value = record[key];
+    if (typeof value === 'string' && value.trim()) return value.trim();
+  }
+  return '';
+}
+
+/**
+ * Reads GET operation-audits/catalog: { groups: [{ key, name, actions: [{ code, name }] }] }.
+ * Also accepts the body wrapped in `data` or sent as a bare array. Returns null when
+ * nothing usable came back, so the caller falls back to the built-in groups.
+ */
+export function parseCatalogGroups(res: unknown): AdminAuditActionGroup[] | null {
+  const body = asRecord(res);
+  const data = body ? asRecord(body['data']) : null;
+  const rawGroups = Array.isArray(res)
+    ? res
+    : (body?.['groups'] ?? data?.['groups'] ?? (Array.isArray(body?.['data']) ? body?.['data'] : null));
+  if (!Array.isArray(rawGroups)) return null;
+
+  const seen = new Set<string>();
+  const groups: AdminAuditActionGroup[] = [];
+
+  for (const raw of rawGroups) {
+    const group = asRecord(raw);
+    if (!group) continue;
+    const key = firstText(group, ['key', 'code']);
+    const rawActions = group['actions'] ?? group['codes'] ?? group['items'];
+    if (!key || !Array.isArray(rawActions)) continue;
+
+    const codes: string[] = [];
+    const codeNames: Record<string, string> = {};
+    for (const rawAction of rawActions) {
+      const action = asRecord(rawAction);
+      const code = typeof rawAction === 'string' ? rawAction.trim() : action ? firstText(action, ['code', 'actionCode']) : '';
+      // A code belongs to one group only; a duplicate would render twice in mat-select.
+      if (!code || seen.has(code)) continue;
+      seen.add(code);
+      codes.push(code);
+      const name = action ? firstText(action, ['name', 'text', 'actionText', 'displayName']) : '';
+      if (name) codeNames[code] = name;
+    }
+    if (!codes.length) continue;
+
+    const name = firstText(group, ['name', 'text', 'displayName']);
+    groups.push({ key, codes, ...(name ? { name } : {}), codeNames });
+  }
+
+  return groups.length ? groups : null;
 }
 
 /** No rows, and a summary of unknown counts so the stat cards show "—" rather than 0. */

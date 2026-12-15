@@ -14,6 +14,7 @@ import { BuildingWithUnits, UnitApiDetailItem, UnitCardItem, totalGuests } from 
 import { DashboardLoadingComponent } from 'src/app/components/dashboard3/dashboard-loading/dashboard-loading.component';
 import { PageTitleOverrideService } from '../../../services/page-title-override.service';
 import { PermissionService } from '../../../services/permission.service';
+import { REVIEW_PERMISSION } from 'src/app/guards/page-access';
 import { PageBreadcrumbTrailService } from '../../../services/page-breadcrumb-trail.service';
 import { ListingBanBannerComponent } from 'src/app/components/dashboard3/ban-listing/listing-ban-banner/listing-ban-banner.component';
 import { BanListingButtonComponent } from 'src/app/components/dashboard3/ban-listing/ban-listing-button/ban-listing-button.component';
@@ -179,7 +180,7 @@ export class UnitReviewComponent implements OnInit, OnDestroy {
   }
 
   // BUG-2739: an admin who can't write units views the review without decisions.
-  readonly canManage = computed(() => this.perms.canWrite('units'));
+  readonly canManage = computed(() => this.perms.has(REVIEW_PERMISSION.unit));
 
   get isReadOnly(): boolean {
     return this.isViewMode || !this.canManage();

@@ -309,23 +309,38 @@
               </div>
             </div>
           } @else if (ticket()) {
+            <!-- BUG-4108: the account (business) the ticket was opened from -->
             <div class="host-profile-item">
-              <div class="host-avatar">{{ getInitials(accountDisplayName) }}</div>
-              <div>
+              <div class="host-avatar">
+                <i-tabler name="building-store" class="icon-18"></i-tabler>
+              </div>
+              <div class="party-text">
                 <h2 class="host-name-row">
-                  <span>{{ accountDisplayName }}</span>
+                  @if (accountName && accountLink) {
+                    <a class="account-link" dir="auto" [routerLink]="accountLink" [title]="accountName">
+                      <span>{{ accountName }}</span>
+                      <i-tabler name="external-link" class="icon-16 link-hint"></i-tabler>
+                    </a>
+                  } @else if (accountName) {
+                    <span dir="auto">{{ accountName }}</span>
+                  } @else {
+                    <span class="account-unknown">{{ 'd3.complaints.hostDetail.accountUnknown' | translate }}</span>
+                  }
+                </h2>
+                <p>{{ 'd3.complaints.hostDetail.accountRole' | translate }}</p>
+              </div>
+            </div>
+            <!-- The user who opened it (host or worker) -->
+            <div class="host-profile-item">
+              <div class="host-avatar host-avatar-alt">{{ getInitials(openerName) }}</div>
+              <div class="party-text">
+                <h2 class="host-name-row">
+                  <span dir="auto">{{ openerName }}</span>
                   @if (isFromWorker) {
                     <span class="worker-badge">{{ workerLabel }}</span>
                   }
                 </h2>
                 <p>{{ hostSubtitle }}</p>
-              </div>
-            </div>
-            <div class="host-profile-item">
-              <div class="host-avatar host-avatar-alt">{{ getInitials(ticket()!.initialMessage.senderName) }}</div>
-              <div>
-                <h2>{{ ticket()!.initialMessage.senderName }}</h2>
-                <p>{{ senderRoleLabel(ticket()!.initialMessage) }}</p>
               </div>
             </div>
           }

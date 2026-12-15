@@ -669,7 +669,7 @@
                               <button type="button" [attr.aria-pressed]="hasDay('stayDaysOfWeek', d)" (click)="toggleDay('stayDaysOfWeek', d)">{{ "d3.platformOffers.weekDays." + d | translate }}</button>
                             }
                           </span>
-                          <small class="po-sub">{{ "d3.platformOffers.layout.daysHint" | translate }}</small>
+                          <small class="po-sub">{{ "d3.platformOffers.layout.stayDaysHint" | translate }}</small>
                           @if (fieldError("stayDaysOfWeek"); as msg) {
                             <small class="field-error" id="po-stayDaysOfWeek-err">{{ msg }}</small>
                           }

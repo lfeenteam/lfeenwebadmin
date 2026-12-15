@@ -103,21 +103,25 @@
                         <button mat-icon-button class="action-dots-btn" (click)="viewPermissions(role)" [matTooltip]="'d3.permissions.table.viewTooltip' | translate" [attr.aria-label]="'d3.permissions.table.viewRoleAria' | translate: { name: role.name }">
                           <i-tabler name="eye" class="icon-18"></i-tabler>
                         </button>
-                        @if (canManage()) {
+                        @if (can().update || can().delete) {
                           <button mat-icon-button [matMenuTriggerFor]="rowMenu" class="action-dots-btn" [attr.aria-label]="'d3.permissions.table.roleActionsAria' | translate: { name: role.name }">
                             <i-tabler name="dots-vertical" class="icon-20"></i-tabler>
                           </button>
                         }
                       </div>
                       <mat-menu #rowMenu="matMenu" xPosition="before" class="role-row-menu">
-                        <button mat-menu-item (click)="editRole(role)">
-                          <i-tabler name="edit" class="icon-16 menu-icon"></i-tabler>
-                          <span>{{ 'd3.permissions.table.editBtn' | translate }}</span>
-                        </button>
-                        <button mat-menu-item class="delete-item" (click)="deleteRole(role)">
-                          <i-tabler name="trash" class="icon-16 menu-icon delete-icon"></i-tabler>
-                          <span>{{ 'd3.permissions.table.deleteBtn' | translate }}</span>
-                        </button>
+                        @if (can().update) {
+                          <button mat-menu-item (click)="editRole(role)">
+                            <i-tabler name="edit" class="icon-16 menu-icon"></i-tabler>
+                            <span>{{ 'd3.permissions.table.editBtn' | translate }}</span>
+                          </button>
+                        }
+                        @if (can().delete) {
+                          <button mat-menu-item class="delete-item" (click)="deleteRole(role)">
+                            <i-tabler name="trash" class="icon-16 menu-icon delete-icon"></i-tabler>
+                            <span>{{ 'd3.permissions.table.deleteBtn' | translate }}</span>
+                          </button>
+                        }
                       </mat-menu>
                     }
                   </td>
@@ -126,7 +130,7 @@
             }
           </tbody>
           <!-- Add Role Row -->
-      @if (canManage() && loaded) {
+      @if (canAddRole() && loaded) {
       <tfoot>
   <tr class="add-role-row">
     <td colspan="3" class="p-16">

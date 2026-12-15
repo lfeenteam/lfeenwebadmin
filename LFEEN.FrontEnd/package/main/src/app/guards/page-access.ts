@@ -137,6 +137,31 @@ export function canToggleActive(actions: ModuleActions, isActive: boolean): bool
   return isActive ? actions.deactivate : actions.activate;
 }
 
+/**
+ * The one permission the API checks on every review call of a unit, building or
+ * account (approve, reject, section decisions, notes…). Other write permissions of
+ * the module, e.g. Units.Ban, don't allow reviewing (BUG-4116).
+ */
+export const REVIEW_PERMISSION = {
+  unit: 'units.review',
+  property: 'properties.review',
+  account: 'accounts.review',
+} as const;
+
+/** Cancelling a booking: POST bookings/{id}/cancel (change-unit is Bookings.Update) (BUG-4116). */
+export const BOOKING_CANCEL_PERMISSION = 'bookings.cancel';
+
+/**
+ * Adding a role creates it (Roles.Create) and then assigns its permissions under
+ * /roles/{id}/permissions (Roles.Update). A role needs at least one permission, so
+ * both are required, or the save would leave an empty role behind (BUG-4116).
+ */
+export const ADD_ROLE_PERMISSIONS = ['roles.create', 'roles.update'] as const;
+
+export function hasAllPermissions(permissions: readonly string[] | null | undefined, names: readonly string[]): boolean {
+  return names.every(name => hasPermission(permissions as string[] | null | undefined, name));
+}
+
 // Pages whose data call needs more than their module's view permission (BUG-2739).
 
 /**

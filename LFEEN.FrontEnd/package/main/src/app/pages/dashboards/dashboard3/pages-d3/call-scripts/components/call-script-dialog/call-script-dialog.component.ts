@@ -72,6 +72,21 @@ function optionsRules(control: AbstractControl): ValidationErrors | null {
   return Object.keys(errors).length ? errors : null;
 }
 
+/** Result of the in-browser check of the main audio file. */
+export type CallScriptFileState = 'idle' | 'loading' | 'ok' | 'error';
+
+/**
+ * Which confirmation to show before saving a version that will be active although its main file
+ * did not pass the in-browser check (BUG-4127): 'error' = the file failed to load, 'loading' =
+ * the check has not finished yet; null = no confirmation. Inactive versions are not asked about:
+ * they don't reach any call, and the field already shows the error. Not a hard block, because the
+ * browser can fail on files the IVR plays (e.g. .wma in Chromium, or a host this network can't reach).
+ */
+export function unverifiedAudioConfirm(fileState: CallScriptFileState, willBeActive: boolean): 'error' | 'loading' | null {
+  if (!willBeActive) return null;
+  return fileState === 'error' || fileState === 'loading' ? fileState : null;
+}
+
 export interface CallScriptDialogData {
   /** The fixed scenario values the API accepts — used only to populate the picker. */
   scenarios: CallScriptScenarioType[];
@@ -221,7 +236,7 @@ export class CallScriptDialogComponent {
   private readonly zone = inject(NgZone);
   private readonly player = typeof Audio !== 'undefined' ? new Audio() : null;
   /** idle = nothing to check · loading · ok · error (the browser could not load the file). */
-  readonly fileState = signal<'idle' | 'loading' | 'ok' | 'error'>('idle');
+  readonly fileState = signal<CallScriptFileState>('idle');
   readonly fileDuration = signal(0);
   readonly previewKey = signal<string | null>(null);
   readonly previewProgress = signal(0);
@@ -361,7 +376,38 @@ export class CallScriptDialogComponent {
       this.confirmLeaveScenarioEmpty();
       return;
     }
+    // The two confirmations never meet: this one needs the toggle on, the one above needs it off.
+    const unverified = this.unverifiedFile;
+    if (!this.submitting() && this.form.valid && unverified) {
+      this.confirmUnverifiedFile(unverified);
+      return;
+    }
     this.submit(false);
+  }
+
+  /** Set when the version will be active but its main file did not pass the check (BUG-4127). */
+  get unverifiedFile(): 'error' | 'loading' | null {
+    return unverifiedAudioConfirm(this.fileState(), !!this.activeCtrl.value);
+  }
+
+  private confirmUnverifiedFile(reason: 'error' | 'loading'): void {
+    const type = this.form.getRawValue().scenarioType as CallScriptScenarioType;
+    const scenario = this.scenarioName(type, this.data.script?.scenarioLabel);
+    this.matDialog.open(DeleteConfirmDialogComponent, {
+      width: '460px',
+      data: {
+        title: 'd3.callScripts.unverifiedFileConfirm.title',
+        message: this.translate.instant(
+          reason === 'error' ? 'd3.callScripts.unverifiedFileConfirm.messageError' : 'd3.callScripts.unverifiedFileConfirm.messageLoading',
+          { scenario }
+        ),
+        tone: 'warning',
+        confirmLabel: 'd3.callScripts.unverifiedFileConfirm.action',
+      },
+      panelClass: ['custom-confirm-dialog', 'd3c-ink-btn'],
+    }).afterClosed().pipe(takeUntilDestroyed(this.destroyRef)).subscribe(confirmed => {
+      if (confirmed) this.submit(false);
+    });
   }
 
   /**

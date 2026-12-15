@@ -3,8 +3,53 @@ import {
   findTicketAttachment, isAllowedTicketAttachment, ticketAttachmentRejection,
   normalizeComplaintReason, isClosedTicketStatus,
   CLIENT_TICKET_STATUS_OPTIONS, clientTicketStatusesFor,
+  visibleComplaintTabs, initialComplaintTab, ComplaintTab,
 } from './complaint.model';
 import { ComplaintService } from '../services/complaint.service';
+
+// BUG-4124: each complaints tab shows only for a role whose API it may read.
+describe('complaints tabs by permission (BUG-4124)', () => {
+  const ALL: ComplaintTab[] = ['hosts', 'customers', 'resolved', 'ratings', 'employees'];
+
+  it('ClientTickets.View only → customers and ratings', () => {
+    expect(visibleComplaintTabs(['ClientTickets.View'])).toEqual(['customers', 'ratings']);
+  });
+
+  it('maps each module to its tab', () => {
+    expect(visibleComplaintTabs(['MerchantTickets.View'])).toEqual(['hosts']);
+    expect(visibleComplaintTabs(['TicketsOverview.View'])).toEqual(['resolved']);
+    expect(visibleComplaintTabs(['Complaints.View'])).toEqual(['employees']);
+    expect(visibleComplaintTabs(['clienttickets.viewallratings'])).toEqual(['customers', 'ratings']);
+  });
+
+  it('every view permission → all five tabs in strip order', () => {
+    expect(visibleComplaintTabs([
+      'Complaints.View', 'TicketsOverview.View', 'ClientTickets.View', 'MerchantTickets.View',
+    ])).toEqual(ALL);
+  });
+
+  it('does not read TicketsOverview as the tickets module', () => {
+    expect(visibleComplaintTabs(['TicketsOverview.View', 'ClientTickets.View'])).toEqual(['customers', 'resolved', 'ratings']);
+  });
+
+  it('keeps every tab when none of the modules is known (no regression)', () => {
+    expect(visibleComplaintTabs([])).toEqual(ALL);
+    expect(visibleComplaintTabs(null)).toEqual(ALL);
+    expect(visibleComplaintTabs(['Bookings.View'])).toEqual(ALL);
+  });
+
+  it('keeps every tab when the role holds the modules but no view permission', () => {
+    expect(visibleComplaintTabs(['Complaints.Manage'])).toEqual(ALL);
+  });
+
+  it('opens the requested tab only when visible, else customers, else the first visible', () => {
+    expect(initialComplaintTab('hosts', ['customers', 'ratings'])).toBe('customers');
+    expect(initialComplaintTab('ratings', ['customers', 'ratings'])).toBe('ratings');
+    expect(initialComplaintTab(null, ['hosts', 'resolved'])).toBe('hosts');
+    expect(initialComplaintTab('bogus', ['employees'])).toBe('employees');
+    expect(initialComplaintTab(null, ALL)).toBe('customers');
+  });
+});
 
 // BUG-3917: each customers-tab status option returns exactly the rows badged with its label.
 describe('client ticket status filter (BUG-3917)', () => {

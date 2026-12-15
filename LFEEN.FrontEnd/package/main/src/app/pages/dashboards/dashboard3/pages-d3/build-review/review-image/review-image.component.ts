@@ -1,5 +1,6 @@
 import { Component, DestroyRef, EventEmitter, HostListener, Input, OnInit, Output, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { A11yModule } from '@angular/cdk/a11y';
 import { FormsModule } from '@angular/forms';
 import { TablerIconsModule } from 'angular-tabler-icons';
 import { TranslateModule } from '@ngx-translate/core';
@@ -41,7 +42,7 @@ interface LocalGroup {
 @Component({
   selector: 'app-review-image',
   standalone: true,
-  imports: [CommonModule, FormsModule, TablerIconsModule, TranslateModule, DashboardLoadingComponent, ReviewEmptyStateComponent, AppPluralPipe, CountUpDirective],
+  imports: [A11yModule, CommonModule, FormsModule, TablerIconsModule, TranslateModule, DashboardLoadingComponent, ReviewEmptyStateComponent, AppPluralPipe, CountUpDirective],
   templateUrl: './review-image.component.html',
   styleUrl: './review-image.component.scss'
 })

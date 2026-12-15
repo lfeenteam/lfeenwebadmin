@@ -156,6 +156,81 @@ $soft: var(--d3-slate-100);
   @media (max-width: 560px) { grid-template-columns: minmax(0, 1fr); }
 }
 
+// ===== BUG-3930: the state as of now (same on every day), apart from the day's verdict =====
+.rc-now {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  padding: 14px 24px;
+  border-top: 1px solid $card-line;
+  background: var(--d3-ink-0);
+  > b { font-size: 13.5px; font-weight: 900; color: var(--d3-emerald-700); }
+  > small { flex-basis: 100%; font-size: 12px; font-weight: 600; color: $sub; }
+  &.is-bad > b { color: var(--d3-amber-700, #b45309); }
+}
+
+.rc-now-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 26px;
+  padding: 0 10px;
+  border-radius: 999px;
+  background: $soft;
+  color: var(--d3-slate-700);
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.rc-now-checks {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  li { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 700; color: var(--d3-emerald-700); }
+  li.is-bad { color: var(--d3-amber-700, #b45309); }
+}
+
+.rc-now-pill {
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  padding: 0 8px;
+  border-radius: 999px;
+  background: $soft;
+  color: var(--d3-slate-700);
+  font-size: 11px;
+  font-weight: 800;
+  vertical-align: middle;
+}
+
+// Ledger card: the day's movement / the balances as of now
+.rc-seg {
+  display: inline-flex;
+  align-self: flex-start;
+  gap: 4px;
+  padding: 3px;
+  border-radius: 12px;
+  background: $soft;
+  button {
+    height: 30px;
+    padding: 0 12px;
+    border: 0;
+    border-radius: 9px;
+    background: transparent;
+    color: $sub;
+    font: inherit;
+    font-size: 12.5px;
+    font-weight: 800;
+    cursor: pointer;
+    &.is-on { background: var(--d3-ink-0); color: $ink; box-shadow: 0 1px 2px rgba(17, 17, 16, 0.08); }
+    &:focus-visible { outline: 2px solid $ink; outline-offset: 2px; }
+  }
+}
+
 // ===== Tiles =====
 .rc-tiles {
   display: grid;
@@ -315,6 +390,6 @@ $soft: var(--d3-slate-100);
 .rc-list { margin: 0; padding-inline-start: 18px; display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--d3-red-800, var(--d3-red-700)); }
 
 @media (max-width: 760px) {
-  .rc-day, .rc-health { padding-inline: 16px; }
+  .rc-day, .rc-health, .rc-now { padding-inline: 16px; }
   .rc-window { margin-inline-start: 0; width: 100%; }
 }

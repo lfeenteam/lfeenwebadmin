@@ -17,6 +17,7 @@ import { extractApiErrorMessage } from '../../utils/api-error.util';
 import { resolveBilingualText } from '../../utils/bilingual.util';
 import { DashboardEmptyComponent } from 'src/app/components/dashboard3/dashboard-empty/dashboard-empty.component';
 import { PermissionService } from '../../services/permission.service';
+import { ADD_ROLE_PERMISSIONS } from 'src/app/guards/page-access';
 import { AppPluralPipe, translatePlural } from 'src/app/pipes/app-plural.pipe';
 import { CountUpDirective } from '../../directives/count-up.directive';
 
@@ -40,8 +41,13 @@ interface RoleRow {
 export class RolesComponent implements OnInit, OnDestroy {
   private langSub!: Subscription;
   private perms = inject(PermissionService);
-  /** Add/edit/delete need a Roles write permission; Roles.View-only admins just browse (BUG-2739). */
-  readonly canManage = computed(() => this.perms.canWrite('roles'));
+  /**
+   * Each action needs its own permission: edit = Roles.Update, delete = Roles.Delete,
+   * add = Roles.Create + Roles.Update (it also assigns the new role's permissions).
+   * Roles.View-only admins just browse (BUG-2739, BUG-4116).
+   */
+  readonly can = computed(() => this.perms.actions('roles'));
+  readonly canAddRole = computed(() => this.perms.hasAll(...ADD_ROLE_PERMISSIONS));
 
   isLoading = true;
   loadError = false;
@@ -235,7 +241,7 @@ export class RolesComponent implements OnInit, OnDestroy {
   }
 
   openAddRole(): void {
-    if (!this.canManage()) return;
+    if (!this.canAddRole()) return;
     this.router.navigate([`/${this.currentLang}/d3/roles/add`]);
   }
 
@@ -256,7 +262,7 @@ export class RolesComponent implements OnInit, OnDestroy {
   }
 
   editRole(role: RoleRow, trigger?: HTMLElement): void {
-    if (!this.canManage()) return;
+    if (!this.can().update) return;
     const ref = this.dialog.open(AddRoleDialogComponent, {
       width: '560px',
       maxWidth: '600px',
@@ -280,7 +286,7 @@ export class RolesComponent implements OnInit, OnDestroy {
   }
 
   deleteRole(role: RoleRow, trigger?: HTMLElement): void {
-    if (!this.canManage()) return;
+    if (!this.can().delete) return;
     this.departmentService.getEmployeeCountForRole(role.id).subscribe({
       next: (count) => this.confirmDeleteRole(role, count, trigger),
       error: () => this.confirmDeleteRole(role, 0, trigger)

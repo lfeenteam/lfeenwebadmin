@@ -263,6 +263,10 @@
           <small id="cs-active-hint" class="cxd-toggle__warn" role="status">
             <i-tabler name="alert-triangle" class="icon-14"></i-tabler>{{ 'd3.callScripts.layout.willLeaveScenarioEmpty' | translate }}
           </small>
+        } @else if (unverifiedFile === 'error') {
+          <small id="cs-active-hint" class="cxd-toggle__warn" role="status">
+            <i-tabler name="alert-triangle" class="icon-14"></i-tabler>{{ 'd3.callScripts.layout.willActivateUnverified' | translate }}
+          </small>
         } @else {
           <small id="cs-active-hint">{{ (activeCtrl.value ? 'd3.callScripts.layout.willBeActive' : 'd3.callScripts.layout.willBeInactive') | translate }}</small>
         }

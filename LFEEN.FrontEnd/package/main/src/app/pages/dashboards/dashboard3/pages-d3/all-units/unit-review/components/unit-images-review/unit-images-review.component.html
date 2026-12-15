@@ -229,12 +229,14 @@
 
   <!-- Full-size preview -->
   @if (previewPhoto; as p) {
-    <div class="ri-lb" (click)="closePreview()" role="dialog" aria-modal="true" [attr.aria-label]="'d3.buildReview.layout.preview' | translate">
+    <!-- Focus moves to × on open, stays inside while open, and returns to the photo that opened it on close (cdkTrapFocusAutoCapture). -->
+    <div class="ri-lb" (click)="closePreview()" role="dialog" aria-modal="true" [attr.aria-label]="'d3.buildReview.layout.preview' | translate"
+      cdkTrapFocus [cdkTrapFocusAutoCapture]="true">
       <figure class="ri-lb__fig" (click)="$event.stopPropagation()">
         <img [src]="p.url" [alt]="p.title">
         <figcaption>
           <span class="tw-truncate">{{ p.title }}</span>
-          <button type="button" (click)="closePreview()" [attr.aria-label]="'d3.buildReview.layout.close' | translate">
+          <button type="button" cdkFocusInitial (click)="closePreview()" [attr.aria-label]="'d3.buildReview.layout.close' | translate">
             <i-tabler name="x" class="icon-18"></i-tabler>
           </button>
         </figcaption>

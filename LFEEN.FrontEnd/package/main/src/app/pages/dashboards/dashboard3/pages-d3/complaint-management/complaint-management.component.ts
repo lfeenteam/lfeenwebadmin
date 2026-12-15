@@ -14,8 +14,9 @@ import { EmployeeComplaintsComponent } from './components/employee-complaints/em
 import { TabsFilterComponent, BuildFilterOption } from '../all-builds/tabs-filter/tabs-filter.component';
 import { ComplaintService } from './services/complaint.service';
 import { PermissionService } from '../../services/permission.service';
-import { AssignableEmployee, COMPLAINT_PERMISSION_PREFIXES, CLIENT_TICKETS_PAGE_SIZE, CLIENT_TICKET_DEPARTMENT_OPTIONS, CLIENT_TICKET_PRIORITY_OPTIONS, CLIENT_TICKET_STATUS_OPTIONS, Complaint, ComplaintTab, HOST_TICKETS_PAGE_SIZE, HOST_TICKET_DEPARTMENT_OPTIONS, HOST_TICKET_PRIORITY_OPTIONS, HOST_TICKET_SOURCE_OPTIONS, HOST_TICKET_STATUS_OPTIONS, RESOLVED_TICKETS_PAGE_SIZE, RESOLVED_TYPE_OPTIONS, TicketPropertyFilterItem, TicketSource, clientTicketStatusesFor } from './interfaces/complaint.model';
+import { AssignableEmployee, COMPLAINT_PERMISSION_PREFIXES, CLIENT_TICKETS_PAGE_SIZE, CLIENT_TICKET_DEPARTMENT_OPTIONS, CLIENT_TICKET_PRIORITY_OPTIONS, CLIENT_TICKET_STATUS_OPTIONS, Complaint, ComplaintTab, HOST_TICKETS_PAGE_SIZE, HOST_TICKET_DEPARTMENT_OPTIONS, HOST_TICKET_PRIORITY_OPTIONS, HOST_TICKET_SOURCE_OPTIONS, HOST_TICKET_STATUS_OPTIONS, RESOLVED_TICKETS_PAGE_SIZE, RESOLVED_TYPE_OPTIONS, TicketPropertyFilterItem, TicketSource, clientTicketStatusesFor, initialComplaintTab, visibleComplaintTabs } from './interfaces/complaint.model';
 import { ClientSupportHubService } from '../../services/client-support-hub.service';
+import { LoginService } from '../../services/login/login.service';
 import { DashboardEmptyComponent } from 'src/app/components/dashboard3/dashboard-empty/dashboard-empty.component';
 
 @Component({
@@ -47,6 +48,9 @@ export class ComplaintManagementComponent implements OnDestroy {
   private perms = inject(PermissionService);
   /** BUG-2739: the "a reply assigns it to you" hint only matters to admins who can reply. */
   readonly canManage = computed(() => this.perms.canWrite(COMPLAINT_PERMISSION_PREFIXES));
+  private login = inject(LoginService);
+  /** BUG-4124: only the tabs whose API this admin's role may read. */
+  readonly visibleTabs = computed(() => visibleComplaintTabs(this.login.permissions()));
   private hubSubs = new Subscription();
   private hostSearchSub?: Subscription;
   private hostSearchSubject = new Subject<string>();
@@ -114,6 +118,10 @@ export class ComplaintManagementComponent implements OnDestroy {
   hostError       = signal(false);
   customerError   = signal(false);
   resolvedError   = signal(false);
+  /** BUG-4124: a 403 on a list shows "no permission", not a connection error + retry. */
+  hostForbidden     = signal(false);
+  customerForbidden = signal(false);
+  resolvedForbidden = signal(false);
 
   readonly hostStatusOptions     = HOST_TICKET_STATUS_OPTIONS;
   readonly hostDepartmentOptions = HOST_TICKET_DEPARTMENT_OPTIONS;
@@ -253,10 +261,8 @@ export class ComplaintManagementComponent implements OnDestroy {
   employeeComplaintsPage  = signal(1);
 
   constructor() {
-    const tab = this.route.snapshot.queryParamMap.get('tab') as ComplaintTab | null;
-    if (tab === 'customers' || tab === 'hosts' || tab === 'resolved' || tab === 'ratings' || tab === 'employees') {
-      this.activeTab.set(tab);
-    }
+    // BUG-4124: a ?tab= the admin can't open (old link, hand-typed URL) falls back to an allowed tab.
+    this.activeTab.set(initialComplaintTab(this.route.snapshot.queryParamMap.get('tab'), this.visibleTabs()));
     // BUG-2602: restore the list page from the URL so coming back from a ticket's detail
     // page (browser/header back, breadcrumb, "back to list") lands on the same page.
     const page = Number(this.route.snapshot.queryParamMap.get('page'));
@@ -490,6 +496,7 @@ export class ComplaintManagementComponent implements OnDestroy {
           if (silent) return;
           this.loading.set(true);
           this.customerError.set(false);
+          this.customerForbidden.set(false);
         }),
         switchMap(silent => this.service.getClientTickets({
           // Work queue: open tickets only, filtered by the server so every page is full
@@ -508,11 +515,14 @@ export class ComplaintManagementComponent implements OnDestroy {
             totalCount: res.totalCount,
             totalPages: res.totalPages,
           })),
-          catchError(() => {
+          catchError(err => {
             // A failed background refresh keeps the current list as-is.
             if (silent) return of(null);
-            // Inline error + retry instead of a toast over an empty "no complaints" table.
-            this.customerError.set(true);
+            // Inline error + retry instead of a toast over an empty "no complaints" table;
+            // a 403 shows "no permission" instead (BUG-4124).
+            const forbidden = err?.status === 403;
+            this.customerForbidden.set(forbidden);
+            this.customerError.set(!forbidden);
             return of({ complaints: [] as Complaint[], totalCount: 0, totalPages: 1 });
           }),
         )),
@@ -526,7 +536,7 @@ export class ComplaintManagementComponent implements OnDestroy {
         }
         this.customerAllTickets.set(res.complaints);
         // A failed load hides the tab badge (null) instead of claiming "0 complaints".
-        this.customerTotalCount.set(this.customerError() ? null : res.totalCount);
+        this.customerTotalCount.set(this.customerError() || this.customerForbidden() ? null : res.totalCount);
         this.customerTotalPages.set(res.totalPages);
         this.loading.set(false);
       })
@@ -534,7 +544,7 @@ export class ComplaintManagementComponent implements OnDestroy {
 
     this.listLoadSubs.add(
       this.hostLoad$.pipe(
-        tap(() => { this.loading.set(true); this.hostError.set(false); }),
+        tap(() => { this.loading.set(true); this.hostError.set(false); this.hostForbidden.set(false); }),
         switchMap(() => this.service.getTickets({
           propertyId: this.hostPropertyId() ?? undefined,
           assignedAdminUserId: this.hostAssignedAdminUserId() ?? undefined,
@@ -551,8 +561,12 @@ export class ComplaintManagementComponent implements OnDestroy {
             totalCount: res.totalCount,
             totalPages: res.totalPages,
           })),
-          catchError(() => {
-            this.hostError.set(true);
+          catchError(err => {
+            const forbidden = err?.status === 403;
+            this.hostForbidden.set(forbidden);
+            this.hostError.set(!forbidden);
+            // No badge count for a list this admin can't read.
+            if (forbidden) this.hostTotalCount.set(null);
             return of(null);
           }),
         )),
@@ -576,7 +590,7 @@ export class ComplaintManagementComponent implements OnDestroy {
 
     this.listLoadSubs.add(
       this.resolvedLoad$.pipe(
-        tap(() => { this.loading.set(true); this.resolvedError.set(false); }),
+        tap(() => { this.loading.set(true); this.resolvedError.set(false); this.resolvedForbidden.set(false); }),
         switchMap(() => this.service.getResolvedTicketsOverview({
           type: this.resolvedType() ?? undefined,
           search: this.resolvedSearch() || undefined,
@@ -588,9 +602,12 @@ export class ComplaintManagementComponent implements OnDestroy {
             totalCount: res.totalCount,
             totalPages: res.totalPages,
           })),
-          catchError(() => {
-            // Inline error + retry instead of a toast over an empty "no complaints" table.
-            this.resolvedError.set(true);
+          catchError(err => {
+            // Inline error + retry instead of a toast over an empty "no complaints" table;
+            // a 403 shows "no permission" instead (BUG-4124).
+            const forbidden = err?.status === 403;
+            this.resolvedForbidden.set(forbidden);
+            this.resolvedError.set(!forbidden);
             return of({ complaints: [] as Complaint[], totalCount: 0, totalPages: 1 });
           }),
         )),
@@ -602,7 +619,7 @@ export class ComplaintManagementComponent implements OnDestroy {
           return;
         }
         this.resolvedTickets.set(res.complaints);
-        this.resolvedTotalCount.set(this.resolvedError() ? null : res.totalCount);
+        this.resolvedTotalCount.set(this.resolvedError() || this.resolvedForbidden() ? null : res.totalCount);
         this.resolvedTotalPages.set(res.totalPages);
         this.loading.set(false);
       })
@@ -650,6 +667,15 @@ export class ComplaintManagementComponent implements OnDestroy {
   readonly listLoadError = computed(() =>
     (this.activeTab() === 'customers' && this.customerError()) ||
     (this.activeTab() === 'resolved' && this.resolvedError()));
+
+  /** BUG-4124: the active hosts/customers/resolved list was refused with a 403. */
+  readonly listForbidden = computed(() =>
+    (this.activeTab() === 'hosts' && this.hostForbidden()) ||
+    (this.activeTab() === 'customers' && this.customerForbidden()) ||
+    (this.activeTab() === 'resolved' && this.resolvedForbidden()));
+
+  /** Description under "no permission" for the active list. */
+  readonly forbiddenDescKey = computed(() => `d3.complaints.tabForbidden.${this.activeTab()}`);
 
   retryLoadActiveTab(): void {
     this.loadTabData(this.activeTab());
@@ -731,6 +757,7 @@ export class ComplaintManagementComponent implements OnDestroy {
   }
 
   setTab(tab: ComplaintTab): void {
+    if (!this.visibleTabs().includes(tab)) return;
     this.activeTab.set(tab);
     this.selectedComplaint.set(null);
     // Each tab keeps its own page in memory — show the new tab's page in the URL, not the old one's.

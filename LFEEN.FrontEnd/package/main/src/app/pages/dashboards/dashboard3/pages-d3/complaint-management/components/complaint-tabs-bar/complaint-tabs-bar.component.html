@@ -7,7 +7,7 @@
       [style.width.px]="thumb.width"
       aria-hidden="true"></span>
 
-    @for (tab of tabs; track tab.key) {
+    @for (tab of shownTabs; track tab.key) {
       <button
         #tabBtn
         type="button"

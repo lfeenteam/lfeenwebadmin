@@ -19,6 +19,10 @@ export class PermissionService {
     return names.some(n => this.has(n));
   }
 
+  hasAll(...names: string[]): boolean {
+    return names.every(n => this.has(n));
+  }
+
   /**
    * Any non-view permission of the module(s), e.g. `canWrite('roles')` or
    * `canWrite(['clientfaq', 'faq'])` — for actions whose exact backend permission

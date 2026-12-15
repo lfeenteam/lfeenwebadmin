@@ -1,4 +1,4 @@
-import { Component, DestroyRef, OnDestroy, OnInit, inject } from '@angular/core';
+import { ChangeDetectorRef, Component, DestroyRef, ElementRef, OnDestroy, OnInit, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -23,6 +23,7 @@ import {
   merchantDocsSummary, merchantName, secretState, usableSecrets,
 } from '../lfeen-payments.model';
 import { CopyService } from '../../../services/copy.service';
+import { lpFocusAfterRender } from '../lp-focus';
 
 type Pending =
   | { kind: 'suspend' }
@@ -53,6 +54,9 @@ export class LpClientDetailsComponent implements OnInit, OnDestroy {
   private login = inject(LoginService);
   private pageTitle = inject(PageTitleOverrideService);
   private destroyRef = inject(DestroyRef);
+  private host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private cdr = inject(ChangeDetectorRef);
+  private destroyed = false;
 
   readonly areas = SCOPE_AREAS;
   readonly scopeTotal = CLIENT_SCOPES.length;
@@ -88,6 +92,7 @@ export class LpClientDetailsComponent implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.destroyed = true;
     this.loadSub?.unsubscribe();
     clearTimeout(this.copiedTimer);
     clearTimeout(this.noticeTimer);
@@ -313,6 +318,13 @@ export class LpClientDetailsComponent implements OnInit, OnDestroy {
         this.pending = null;
         this.afterWrite(reply);
         this.flash(done);
+        // Suspend ↔ reactivate swaps the button that opened the dialog, so the dialog can't give focus
+        // back to it: when focus was lost, put it on the success notice (BUG-4112).
+        lpFocusAfterRender({
+          cdr: this.cdr,
+          alive: () => !this.destroyed,
+          target: () => this.host.nativeElement.querySelector<HTMLElement>('[data-notice]'),
+        });
       },
       error: err => this.fail(err),
     });

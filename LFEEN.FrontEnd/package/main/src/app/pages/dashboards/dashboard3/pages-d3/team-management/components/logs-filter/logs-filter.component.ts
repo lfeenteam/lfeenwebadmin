@@ -149,19 +149,31 @@ export class LogsFilterComponent implements OnChanges {
     this.visibleActionGroups = this.actionGroups
       .map(group => {
         // A matching group name shows the whole group.
-        if (matches(this.translate.instant(`d3.teamManagement.opsLog.actionGroups.${group.key}`))) return group;
+        if (matches(group.key) || matches(this.groupLabel(group))) return group;
         return {
           ...group,
           // The selected code always stays rendered, otherwise mat-select drops it from the trigger.
           codes: group.codes.filter(
-            code =>
-              code === this.selectedAction ||
-              matches(code) ||
-              matches(this.translate.instant(`d3.teamManagement.opsLog.actions.${code}`))
+            code => code === this.selectedAction || matches(code) || matches(this.actionLabel(group, code))
           )
         };
       })
       .filter(group => group.codes.length > 0);
+  }
+
+  /** Catalog name first, then the local translation, then the raw key. */
+  groupLabel(group: AdminAuditActionGroup): string {
+    return group.name || this.translateOr(`d3.teamManagement.opsLog.actionGroups.${group.key}`, group.key);
+  }
+
+  actionLabel(group: AdminAuditActionGroup, code: string): string {
+    return group.codeNames?.[code] || this.translateOr(`d3.teamManagement.opsLog.actions.${code}`, code);
+  }
+
+  // ngx-translate returns the key itself when a translation is missing.
+  private translateOr(key: string, fallback: string): string {
+    const text = this.translate.instant(key);
+    return text && text !== key ? text : fallback;
   }
 
   /** True when the search matched nothing (the always-kept selected option doesn't count). */

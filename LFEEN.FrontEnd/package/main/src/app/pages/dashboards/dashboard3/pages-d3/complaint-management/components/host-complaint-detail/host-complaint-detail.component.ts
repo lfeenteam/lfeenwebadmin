@@ -3,7 +3,8 @@ import { A11yModule } from '@angular/cdk/a11y';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { PAGE_ACCESS, canAccessPage } from 'src/app/guards/page-access';
 import { Observable, Subject, catchError, combineLatest, map, of, startWith, switchMap, tap } from 'rxjs';
 import { TablerIconsModule } from 'angular-tabler-icons';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
@@ -12,7 +13,7 @@ import { ComplaintService } from '../../services/complaint.service';
 import {
   AR_DATE_LOCALE, COMPLAINT_PERMISSION_PREFIXES, ComplaintStatus, TICKET_ATTACHMENT_ACCEPT, TICKET_ATTACHMENT_MAX_BYTES,
   TICKET_ATTACHMENT_NAME_MAX_LENGTH, TICKET_ATTACHMENT_URL_FRESH_MS, TicketAttachment, TicketDetail, TicketMessage,
-  findTicketAttachment, isClosedTicketStatus, ticketAttachmentRejection,
+  findTicketAttachment, isClosedTicketStatus, ticketAccount, ticketAttachmentRejection,
 } from '../../interfaces/complaint.model';
 import { PermissionService } from '../../../../services/permission.service';
 import { PageTitleOverrideService } from '../../../../services/page-title-override.service';
@@ -30,7 +31,7 @@ type LoadResult =
 @Component({
   selector: 'app-host-complaint-detail',
   standalone: true,
-  imports: [A11yModule, CommonModule, FormsModule, TablerIconsModule, TranslateModule, DashboardEmptyComponent, TextDirPipe],
+  imports: [A11yModule, CommonModule, FormsModule, RouterLink, TablerIconsModule, TranslateModule, DashboardEmptyComponent, TextDirPipe],
   templateUrl: './host-complaint-detail.component.html',
   styleUrl: './host-complaint-detail.component.scss'
 })
@@ -47,6 +48,9 @@ export class HostComplaintDetailComponent implements OnInit, OnDestroy {
   /** BUG-2739: view-only admins can read the ticket but not reply to or close it. Kept
    * apart from readOnly so an open ticket isn't shown with the "closed" banner. */
   readonly canManage = computed(() => this.perms.canWrite(COMPLAINT_PERMISSION_PREFIXES));
+  /** BUG-4108: the account name links to its page only for admins who can open account-management. */
+  private readonly canOpenAccounts = computed(() =>
+    canAccessPage(PAGE_ACCESS.accounts, this.loginService.permissions(), this.loginService.sidebar()));
 
   replyText       = '';
   closeNote       = '';
@@ -188,11 +192,26 @@ export class HostComplaintDetailComponent implements OnInit, OnDestroy {
     return nameInitials(name, { fallback: '', singleWord: 1 });
   }
 
-  /** The API only returns `accountName` for some ticket sources — fall back to
-   * `createdByName` (always present) so the profile card never renders blank. */
-  get accountDisplayName(): string {
+  /** BUG-4108: the account (business) the ticket was opened from — SupportTicket.AccountId.
+   * Null on old tickets saved without one; never replaced by the user's name, which is
+   * shown as its own party (it used to appear twice, once as host and once as merchant). */
+  get accountName(): string | null {
+    return ticketAccount(this.ticket()).accountName;
+  }
+
+  /** Router commands to the account's review page — only when the ticket carries an
+   * account id and the admin can open account-management. */
+  get accountLink(): string[] | null {
+    const { accountId } = ticketAccount(this.ticket());
+    if (!accountId || !this.canOpenAccounts()) return null;
+    const lang = this.translate.currentLang === 'en' ? 'en' : 'ar';
+    return ['/', lang, 'd3', 'account-management', 'review', accountId];
+  }
+
+  /** The user who opened the ticket (host or worker). */
+  get openerName(): string {
     const t = this.ticket();
-    return t?.accountName || t?.createdByName || '-';
+    return t?.createdByName?.trim() || t?.initialMessage?.senderName?.trim() || '-';
   }
 
   formatDate(dateStr: string): string {

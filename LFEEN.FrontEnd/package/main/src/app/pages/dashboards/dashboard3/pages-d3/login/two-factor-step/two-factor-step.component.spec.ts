@@ -1,6 +1,6 @@
 import { ComponentFixture, TestBed, fakeAsync, tick } from '@angular/core/testing';
 import { HttpErrorResponse, HttpHeaders } from '@angular/common/http';
-import { TranslateModule } from '@ngx-translate/core';
+import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { TablerIconsModule } from 'angular-tabler-icons';
 import * as TablerIcons from 'angular-tabler-icons/icons';
 import { of, throwError } from 'rxjs';
@@ -143,6 +143,71 @@ describe('TwoFactorStepComponent (TAS-2362)', () => {
     component.code.setValue('222222');
     expect(loginService.verifyTwoFactor).toHaveBeenCalledTimes(1);
   });
+
+  it('counts the 429 alert down with the button and clears it when the wait ends (BUG-4018)', fakeAsync(() => {
+    const translate = TestBed.inject(TranslateService);
+    translate.setTranslation('en', {
+      d3: {
+        loginPage: {
+          twoFactor: {
+            waitSeconds: { one: 'Wait 1 second', other: 'Wait {{count}} seconds' },
+            errors: {
+              title: "Couldn't verify",
+              tooManyTitle: 'Too many attempts',
+              tooManyAttempts: { one: 'Try again in 1 second.', other: 'Try again in {{count}} seconds.' },
+            },
+          },
+        },
+      },
+    });
+    translate.use('en');
+    create(['Authenticator']);
+    loginService.verifyTwoFactor.and.returnValue(
+      throwError(() => new HttpErrorResponse({ status: 429, headers: new HttpHeaders({ 'Retry-After': '3' }) }))
+    );
+
+    const el: HTMLElement = fixture.nativeElement;
+    const alert = () => el.querySelector('.form-alert')?.textContent ?? null;
+    const button = () => (el.querySelector('.login-button') as HTMLButtonElement);
+    const inputHasError = () => el.querySelector('.input-control')!.classList.contains('has-error');
+
+    // The ticker runs from ngOnInit; land the 429 mid-second, as on a real screen.
+    tick(800);
+    component.code.setValue('111111');
+    fixture.detectChanges();
+    expect(alert()).toContain('Too many attempts');
+    expect(alert()).toContain('Try again in 3 seconds.');
+    expect(button().textContent).toContain('Wait 3 seconds');
+    expect(button().disabled).toBeTrue();
+
+    // First tick lands 0.2s later: the wait must not shrink early.
+    tick(200);
+    fixture.detectChanges();
+    expect(alert()).toContain('Try again in 3 seconds.');
+    expect(button().textContent).toContain('Wait 3 seconds');
+
+    tick(1000);
+    fixture.detectChanges();
+    expect(alert()).toContain('Try again in 2 seconds.');
+    expect(button().textContent).toContain('Wait 2 seconds');
+    expect(inputHasError()).toBeFalse();
+
+    // The wait is over: no stale alert, no red field, the button works again.
+    tick(2000);
+    fixture.detectChanges();
+    expect(component.blockedFor()).toBe(0);
+    expect(component.error()).toBeNull();
+    expect(alert()).toBeNull();
+    expect(inputHasError()).toBeFalse();
+    expect(button().disabled).toBeFalse();
+    expect(button().textContent).not.toContain('Wait');
+
+    // A new code is sent normally after the wait.
+    loginService.verifyTwoFactor.and.returnValue(of(session));
+    component.code.setValue('222222');
+    expect(loginService.verifyTwoFactor).toHaveBeenCalledTimes(2);
+    fixture.destroy();
+  }));
 
   it('hands back with "expired" when the server names the token', () => {
     create(['Authenticator']);

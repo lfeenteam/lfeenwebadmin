@@ -29,6 +29,35 @@ function hasNumber(v: number | null | undefined): v is number {
   return v !== undefined && v !== null && Number.isFinite(v);
 }
 
+/**
+ * BUG-3966: the API compares the discount filter as SQL decimal(18,2), so 10^16 and above
+ * can't be sent (it used to 500; it now answers 400). Kept exclusive: 9999999999999999.99
+ * is 10^16 once it is a JS number.
+ */
+export const DISCOUNT_FILTER_LIMIT = 1e16;
+
+export type DiscountRangeError = 'negative' | 'tooLarge' | 'minGtMax';
+
+/** A typed value (empty → null/undefined; "1e400" → Infinity, which counts as too large). */
+function typed(v: number | null | undefined): v is number {
+  return typeof v === 'number' && !Number.isNaN(v);
+}
+
+/** What is wrong with one discount input on its own, or null. */
+export function discountValueError(v: number | null | undefined): Exclude<DiscountRangeError, 'minGtMax'> | null {
+  if (!typed(v)) return null;
+  if (v < 0) return 'negative';
+  if (v >= DISCOUNT_FILTER_LIMIT) return 'tooLarge';
+  return null;
+}
+
+/** Why the discount range can't be sent to the API, or null when it can (empty sides are fine). */
+export function discountRangeError(min: number | null | undefined, max: number | null | undefined): DiscountRangeError | null {
+  const own = discountValueError(min) ?? discountValueError(max);
+  if (own) return own;
+  return typed(min) && typed(max) && min > max ? 'minGtMax' : null;
+}
+
 export function readOffersListState(q: ParamMap): OffersListState {
   const status = q.get('status') ?? '';
   const trigger = q.get('trigger') ?? '';

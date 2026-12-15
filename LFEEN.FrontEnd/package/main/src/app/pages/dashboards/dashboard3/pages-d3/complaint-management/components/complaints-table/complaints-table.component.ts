@@ -18,11 +18,13 @@ import { appLocale } from 'src/app/utils/locale-format.util';
 import { getVisiblePages } from 'src/app/utils/pagination.util';
 import { ADMIN_SEARCH_MAX_LENGTH, clampSearch } from '../../../../utils/search-text.util';
 import { nameInitials } from 'src/app/pages/dashboards/dashboard3/utils/user-initials.util';
+import { RouterLink } from '@angular/router';
+import { PAGE_ACCESS, canAccessPage } from 'src/app/guards/page-access';
 
 @Component({
   selector: 'app-complaints-table',
   standalone: true,
-  imports: [CommonModule, FormsModule, MaterialModule, TablerIconsModule, TranslateModule, DashboardLoadingComponent],
+  imports: [CommonModule, FormsModule, MaterialModule, TablerIconsModule, TranslateModule, DashboardLoadingComponent, RouterLink],
   templateUrl: './complaints-table.component.html',
   styleUrl: './complaints-table.component.scss'
 })
@@ -69,6 +71,9 @@ export class ComplaintsTableComponent implements OnChanges {
   private perms = inject(PermissionService);
   /** BUG-2739: view-only admins see who a ticket is assigned to but can't (re)assign it. */
   readonly canManage = computed(() => this.perms.canWrite(COMPLAINT_PERMISSION_PREFIXES));
+  /** BUG-4108: the account name links to its page only for admins who can open account-management. */
+  private readonly canOpenAccounts = computed(() =>
+    canAccessPage(PAGE_ACCESS.accounts, this.loginService.permissions(), this.loginService.sidebar()));
   private searchSubject = new Subject<string>();
   private assignSearchSubject = new Subject<string>();
 
@@ -336,6 +341,21 @@ export class ComplaintsTableComponent implements OnChanges {
         : complaint.replyDate;
     }
     return this.displayDate(complaint);
+  }
+
+  /** BUG-4108: the account a host ticket was opened from, shown under the user's name.
+   * Hidden when unknown (old tickets) or when it is already the name shown (resolved tab
+   * falls back to the account name when the user name is empty). */
+  accountLabel(complaint: Complaint): string | null {
+    if (complaint.type !== 'host' || !complaint.accountName) return null;
+    return complaint.accountName === complaint.clientName ? null : complaint.accountName;
+  }
+
+  /** Router commands to the account's review page, or null when it can't be opened. */
+  accountLink(complaint: Complaint): string[] | null {
+    if (complaint.type !== 'host' || !complaint.accountId || !this.canOpenAccounts()) return null;
+    const lang = this.translate.currentLang === 'en' ? 'en' : 'ar';
+    return ['/', lang, 'd3', 'account-management', 'review', complaint.accountId];
   }
 
   displayPropertyName(complaint: Complaint): string {

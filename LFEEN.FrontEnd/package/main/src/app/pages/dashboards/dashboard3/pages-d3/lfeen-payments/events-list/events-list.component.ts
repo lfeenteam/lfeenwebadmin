@@ -179,9 +179,10 @@ export class LpEventsListComponent implements OnInit {
    * button is gone after a redelivery, so focus falls on <body> — put it on the event's row then (BUG-4112).
    */
   closeDialog(): void {
-    const id = this.opened?.id;
+    const raw = this.opened?.id;
     this.opened = null;
-    if (!id) return;
+    if (raw == null || raw === '') return;
+    const id = String(raw); // the API may answer a numeric id; the attribute is always text
     lpFocusAfterRender({
       cdr: this.cdr,
       alive: () => !this.destroyed,

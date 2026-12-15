@@ -14,7 +14,7 @@ import { MatDialog } from '@angular/material/dialog';
 import { CoreService } from 'src/app/services/core.service';
 import { OfferConfirmDialogComponent } from './components/offer-confirm-dialog/offer-confirm-dialog.component';
 import { getVisiblePages } from 'src/app/utils/pagination.util';
-import { extractApiErrorMessage } from '../../utils/api-error.util';
+import { extractApiErrorMessage, extractApiFieldErrors } from '../../utils/api-error.util';
 import {
   OfferTriggerType,
   PlatformOfferListItem,
@@ -25,7 +25,18 @@ import { PermissionService } from '../../services/permission.service';
 import { canToggleActive } from 'src/app/guards/page-access';
 import { AppPluralPipe, translatePlural } from 'src/app/pipes/app-plural.pipe';
 import { CopyService } from '../../services/copy.service';
-import { OffersListState, offersListKey, offersListParams, readOffersListState } from './platform-offers-list-state';
+import {
+  DiscountRangeError,
+  OffersListState,
+  discountRangeError,
+  discountValueError,
+  offersListKey,
+  offersListParams,
+  readOffersListState,
+} from './platform-offers-list-state';
+
+/** Why the list wasn't loaded for the discount range: our own check (key) or the API's 400 (text). */
+type RangeProblem = { key: string; text?: undefined } | { text: string; key?: undefined };
 
 @Component({
   selector: 'app-platform-offers-list',
@@ -62,9 +73,12 @@ export class PlatformOffersListComponent implements OnInit, OnDestroy {
    * checks PlatformOffers.Create / Update / Delete / Activate / Deactivate separately.
    */
   readonly can = computed(() => this.perms.actions('platformoffers'));
-  /** The activate/deactivate item for an offer in its current state. */
+  /**
+   * The activate/deactivate item for an offer in its current state.
+   * BUG-4121: never for an expired offer — same rule as the detail page.
+   */
   canToggle(item: PlatformOfferListItem): boolean {
-    return canToggleActive(this.can(), item.isActive);
+    return !item.isExpired && canToggleActive(this.can(), item.isActive);
   }
   private search$ = new Subject<string>();
   // Every search/filter/page/refresh load goes through here; switchMap cancels the in-flight
@@ -75,6 +89,12 @@ export class PlatformOffersListComponent implements OnInit, OnDestroy {
   items = signal<PlatformOfferListItem[]>([]);
   loading = signal(false);
   error = signal('');
+  /**
+   * BUG-3966: set when the discount range is invalid (negative, too large, min > max). The
+   * list then says what is wrong and offers to clear the range, instead of the generic
+   * "couldn't load" with a retry that would fail again with the same values.
+   */
+  rangeProblem = signal<RangeProblem | null>(null);
   /** Whether the list on screen was loaded with a search/filter (decides the empty message). */
   hasFilters = signal(false);
   busyId = signal<number | null>(null);
@@ -193,6 +213,47 @@ export class PlatformOffersListComponent implements OnInit, OnDestroy {
     return set(this.minDiscount) || set(this.maxDiscount);
   }
 
+  /** BUG-3966: what is wrong with the typed range right now (shown under the inputs as you type). */
+  get rangeIssue(): DiscountRangeError | null {
+    return discountRangeError(this.minDiscount, this.maxDiscount);
+  }
+
+  get minInvalid(): boolean {
+    return !!discountValueError(this.minDiscount) || this.rangeIssue === 'minGtMax';
+  }
+
+  get maxInvalid(): boolean {
+    return !!discountValueError(this.maxDiscount) || this.rangeIssue === 'minGtMax';
+  }
+
+  rangeErrorKey(issue: DiscountRangeError): string {
+    return `d3.platformOffers.rangeErrors.${issue}`;
+  }
+
+  /** Empties only the discount range (the other filters stay) and reloads. */
+  clearRange() {
+    this.minDiscount = undefined;
+    this.maxDiscount = undefined;
+    this.apply();
+  }
+
+  /**
+   * The API's 400 for the discount filter (OFFER_FILTER_DISCOUNT_* or a minDiscount/maxDiscount
+   * field error), as the text to show — or null for any other failure, which keeps the
+   * generic error. A field error from model binding has no localized text, so ours is used.
+   */
+  private apiRangeProblem(err: any): RangeProblem | null {
+    if (err?.status !== 400) return null;
+    const body = err.error ?? {};
+    const list: any[] = Array.isArray(body.errors) ? body.errors : [];
+    const codes = [body.errorCode, body.code, ...list.flatMap((e) => [e?.code, e?.errorCode])]
+      .map((c) => String(c ?? ''));
+    const field = extractApiFieldErrors(err).find((f) => f.field === 'mindiscount' || f.field === 'maxdiscount');
+    if (!field && !codes.some((c) => c.startsWith('OFFER_FILTER_DISCOUNT'))) return null;
+    const text = field ? field.message : extractApiErrorMessage(err, '');
+    return text ? { text } : { key: 'd3.platformOffers.rangeErrors.invalid' };
+  }
+
   get currencyIconSrc(): string {
     return this.dir() === 'ltr' ? './assets/images/logos/saudi-riyal-en.svg' : './assets/images/logos/saudi-riyal.svg';
   }
@@ -235,11 +296,16 @@ export class PlatformOffersListComponent implements OnInit, OnDestroy {
         tap(() => {
           this.loading.set(true);
           this.error.set('');
+          this.rangeProblem.set(null);
           this.hasFilters.set(this.filtersActive);
         }),
         // Filters are read inside switchMap so each request uses the latest values.
-        switchMap(() =>
-          this.service
+        switchMap(() => {
+          // BUG-3966: a range the API would reject is never sent. Going through switchMap
+          // still cancels an older in-flight request, so it can't overwrite this state.
+          const issue = discountRangeError(this.minDiscount, this.maxDiscount);
+          if (issue) return of({ ok: false as const, range: { key: this.rangeErrorKey(issue) } as RangeProblem });
+          return this.service
             .list({
               search: this.search.trim() || undefined,
               triggerType: (this.triggerType as OfferTriggerType) || undefined,
@@ -254,9 +320,9 @@ export class PlatformOffersListComponent implements OnInit, OnDestroy {
             .pipe(
               map((r) => ({ ok: true as const, r })),
               // Caught on the inner request so a failure doesn't end the load stream.
-              catchError(() => of({ ok: false as const })),
-            ),
-        ),
+              catchError((err) => of({ ok: false as const, range: this.apiRangeProblem(err) })),
+            );
+        }),
         takeUntil(this.destroy$),
       )
       .subscribe((res) => {
@@ -264,6 +330,8 @@ export class PlatformOffersListComponent implements OnInit, OnDestroy {
           this.items.set(res.r.data || []);
           this.total.set(res.r.totalCount || 0);
           this.pages.set(Math.max(1, res.r.totalPages || 1));
+        } else if (res.range) {
+          this.rangeProblem.set(res.range);
         } else {
           // The list's own error state only ever shows the localized fallback text — the
           // raw backend/network message (e.g. an infra-level "API request failed.") is a

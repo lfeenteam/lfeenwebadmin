@@ -1,7 +1,7 @@
 import { Injectable, inject, signal } from '@angular/core';
 import { HttpClient, HttpErrorResponse, HttpParams } from '@angular/common/http';
 import { EMPTY, Observable, delay, expand, map, of, reduce } from 'rxjs';
-import { isClosedTicketStatus, AssignableEmployee, AssignableEmployeePage, AssignClientTicketRequest, AssignTicketRequest, ChatMessage, ClientChatMessageOption, ClientChatMessageOptions, ClientChat,ClientChatMessage, ClientTicket, ClientTicketDetail, ClientTicketListResponse, ClientTicketMessage, ClientTicketMessagesPage, ClientTicketMessageAttachment, ClientTicketQueryParams, ClientTicketQueueQueryParams, Complaint, ComplaintStatus, AR_DATE_LOCALE, EmployeeComplaintDetail, EmployeeComplaintListItem, EmployeeComplaintListResponse, EmployeeComplaintQueryParams, Ticket, TicketActionResult, TicketDetail, TicketListResponse, ResolvedOutcome, TicketPropertyFilterItem, TicketQueryParams, TicketsOverviewItem, TicketsOverviewQueryParams, TicketsOverviewResponse, UpdateClientTicketStatusRequest, UpdateStatusRequest } from '../interfaces/complaint.model';
+import { isClosedTicketStatus, AssignableEmployee, AssignableEmployeePage, AssignClientTicketRequest, AssignTicketRequest, ChatMessage, ClientChatMessageOption, ClientChatMessageOptions, ClientChat,ClientChatMessage, ClientTicket, ClientTicketDetail, ClientTicketListResponse, ClientTicketMessage, ClientTicketMessagesPage, ClientTicketMessageAttachment, ClientTicketQueryParams, ClientTicketQueueQueryParams, Complaint, ComplaintStatus, AR_DATE_LOCALE, EmployeeComplaintDetail, EmployeeComplaintListItem, EmployeeComplaintListResponse, EmployeeComplaintQueryParams, Ticket, TicketActionResult, TicketDetail, TicketListResponse, ResolvedOutcome, TicketPropertyFilterItem, TicketQueryParams, TicketsOverviewItem, TicketsOverviewQueryParams, TicketsOverviewResponse, UpdateClientTicketStatusRequest, UpdateStatusRequest, ticketAccount } from '../interfaces/complaint.model';
 import { ClientRatingByAgentItem, ClientRatingByAgentQueryParams, ClientRatingListResponse, ClientRatingQueryParams } from '../interfaces/ratings.model';
 import { PaginatedEmployeeResponse } from '../../../interfaces/department.model';
 import { PaginatedPropertyResponse } from '../../../interfaces/building-card.model';
@@ -49,11 +49,33 @@ export class ComplaintService {
 
   // The endpoint expects multipart/form-data (lowercase field names), not JSON —
   // a plain JSON body gets a 415 Unsupported Media Type back.
-  sendClientTicketMessage(ticketId: string, body: string, attachment?: File | null): Observable<void> {
+  // BUG-4118: emits the saved message from the response so the chat can show it without
+  // waiting for the hub — or null when the response carries none (empty body / no externalId).
+  sendClientTicketMessage(ticketId: string, body: string, attachment?: File | null): Observable<ClientChatMessage | null> {
     const form = new FormData();
     form.append('body', body);
     if (attachment) form.append('attachment', attachment);
-    return this.http.post<void>(`${environment.apiBaseUrl}/api/client-tickets/${ticketId}/messages`, form);
+    return this.http
+      .post<unknown>(`${environment.apiBaseUrl}/api/client-tickets/${ticketId}/messages`, form)
+      .pipe(map(raw => this.readSentClientMessage(raw)));
+  }
+
+  private readSentClientMessage(raw: unknown): ClientChatMessage | null {
+    if (!raw || typeof raw !== 'object') return null;
+    const outer = raw as Record<string, unknown>;
+    const m = (outer['data'] && typeof outer['data'] === 'object' ? outer['data'] : outer) as Record<string, unknown>;
+    const externalId = m['externalId'];
+    if (typeof externalId !== 'string' || !externalId) return null;
+    const str = (v: unknown): string => (typeof v === 'string' ? v : '');
+    return {
+      externalId,
+      senderType: str(m['senderType']) || 'Agent',
+      senderName: str(m['senderName']),
+      body: str(m['body']),
+      options: null,
+      attachment: (m['attachment'] as ClientChatMessage['attachment']) ?? null,
+      createdAt: str(m['createdAt']) || str(m['createdAtUtc']) || new Date().toISOString(),
+    };
   }
 
   getTicketById(externalId: string): Observable<TicketDetail> {
@@ -200,6 +222,7 @@ export class ComplaintService {
       assignedAdminUserId: t.assignedAdminUserId,
       assignedAdminName: t.assignedAdminName,
       propertyName: t.propertyName ?? null,
+      ...ticketAccount(t),
       departmentName: t.departmentName,
       priorityName: t.priorityName,
       priorityRaw: typeof t.priority === 'string' ? t.priority : undefined,
@@ -622,6 +645,8 @@ export class ComplaintService {
       type: item.ticketType === 'Client' ? 'customer' : 'host',
       resolved: true,
       messages: [],
+      // BUG-4108: host tickets only — a client ticket has no account.
+      ...(item.ticketType === 'Client' ? {} : ticketAccount(item)),
       subject: item.subject,
       subjectEn: item.subjectEn?.trim() || undefined,
       replyDate: repliedAt ? repliedAt.toLocaleDateString(AR_DATE_LOCALE, replyDateOptions) : '-',

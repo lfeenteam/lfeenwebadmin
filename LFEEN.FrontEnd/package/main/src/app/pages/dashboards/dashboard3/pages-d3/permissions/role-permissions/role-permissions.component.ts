@@ -50,8 +50,11 @@ export class RolePermissionsComponent implements OnInit, OnDestroy, HasUnsavedCh
   /** Reload the same role (retry, language change, failed save) — keeps in-progress edits. */
   private readonly reload$ = new Subject<void>();
   private perms = inject(PermissionService);
-  /** This page both views and edits a role: without a Roles write permission it is read-only (BUG-2739). */
-  readonly canManage = computed(() => this.perms.canWrite('roles'));
+  /**
+   * This page both views and edits a role: saving its permissions needs Roles.Update
+   * (every /roles/{id}/permissions endpoint); without it the page is read-only (BUG-2739, BUG-4116).
+   */
+  readonly canManage = computed(() => this.perms.actions('roles').update);
   deptId: string | null = null;
   roleId: string | null = null;
 

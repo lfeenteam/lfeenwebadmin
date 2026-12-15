@@ -17,6 +17,7 @@ import { PageTitleOverrideService } from '../../services/page-title-override.ser
 import { resolveBilingualText } from '../../utils/bilingual.util';
 import { extractApiErrorMessage } from '../../utils/api-error.util';
 import { PermissionService } from '../../services/permission.service';
+import { ADD_ROLE_PERMISSIONS } from 'src/app/guards/page-access';
 import { AppPluralPipe, translatePlural } from 'src/app/pipes/app-plural.pipe';
 import { DashboardEmptyComponent } from 'src/app/components/dashboard3/dashboard-empty/dashboard-empty.component';
 
@@ -39,8 +40,12 @@ interface RoleRow {
 export class PermissionsComponent implements OnInit, OnDestroy {
   private dataSub!: Subscription;
   private perms = inject(PermissionService);
-  /** Add/edit/delete role need a Roles write permission (BUG-2739). */
-  readonly canManage = computed(() => this.perms.canWrite('roles'));
+  /**
+   * Edit = Roles.Update, delete = Roles.Delete, add = Roles.Create + Roles.Update
+   * (it also assigns the new role's permissions) (BUG-2739, BUG-4116).
+   */
+  readonly can = computed(() => this.perms.actions('roles'));
+  readonly canAddRole = computed(() => this.perms.hasAll(...ADD_ROLE_PERMISSIONS));
   deptId: string | null = null;
   deptName = '';
   deptEnglishName = '';
@@ -187,7 +192,7 @@ export class PermissionsComponent implements OnInit, OnDestroy {
   }
 
 openAddRoleDialog(): void {
-  if (!this.canManage()) return;
+  if (!this.canAddRole()) return;
   this.router.navigate([`/${this.translate.currentLang || 'ar'}/d3/permissions/${this.deptId}/add-role`]);
 }
 
@@ -197,7 +202,7 @@ viewPermissions(role: RoleRow): void {
 }
 
 editRole(role: RoleRow): void {
-  if (!this.canManage()) return;
+  if (!this.can().update) return;
   const ref = this.dialog.open(AddRoleDialogComponent, {
     width: '560px',
     maxWidth: '600px',
@@ -218,7 +223,7 @@ editRole(role: RoleRow): void {
 
 
   deleteRole(role: RoleRow): void {
-    if (!this.canManage()) return;
+    if (!this.can().delete) return;
     this.departmentService.getEmployeeCountForRole(role.id).subscribe({
       next: (count) => this.confirmDeleteRole(role, count),
       error: () => this.confirmDeleteRole(role, 0)

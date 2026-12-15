@@ -5,6 +5,7 @@ import { ActivatedRoute, Router, RouterModule } from '@angular/router';
 import {
   EMPTY,
   Subject,
+  Subscription,
   catchError,
   distinctUntilChanged,
   map,
@@ -60,22 +61,44 @@ export class PlatformOfferDetailComponent implements OnInit {
   dir = computed(() => this.core.getOptionsSignal()().dir);
   /** BUG-2739 / BUG-4090: each action shows only with its own PlatformOffers.* permission. */
   readonly can = computed(() => this.perms.actions('platformoffers'));
-  /** The activate/deactivate button for the offer in its current state. */
+  /**
+   * The activate/deactivate button for the offer in its current state.
+   * BUG-4121: never for an expired offer — same rule as the list's ⋮ menu.
+   */
   canToggle(o: PlatformOfferDetail): boolean {
-    return canToggleActive(this.can(), o.isActive);
+    return !o.isExpired && canToggleActive(this.can(), o.isActive);
   }
   /** Whether the hero shows any action at all. */
   hasActions(o: PlatformOfferDetail): boolean {
-    return this.can().update || this.can().delete || (!o.isExpired && this.canToggle(o));
+    return this.can().update || this.can().delete || this.canToggle(o);
   }
+  /**
+   * BUG-4120: GET platform-offers/{id}/stats needs its own PlatformOffers.ViewUsage
+   * (PlatformOffers.View alone gets 403), so the statistics tab shows only with it.
+   */
+  readonly canViewUsage = computed(() => this.perms.has('platformoffers.viewusage'));
+  readonly tabs = computed(() =>
+    ['overview', 'rules', 'units', 'content', ...(this.canViewUsage() ? ['statistics'] : [])],
+  );
   id = 0;
   offer = signal<PlatformOfferDetail | null>(null);
   stats = signal<PlatformOfferStatistics | null>(null);
+  /**
+   * BUG-4120: where the statistics request stands. `idle` = not asked yet: the stats are
+   * only requested once the tab is opened, never on page load.
+   */
+  statsState = signal<'idle' | 'loading' | 'ready' | 'error' | 'forbidden'>('idle');
+  statsError = signal('');
+  private statsSub?: Subscription;
   loading = signal(true);
   error = signal('');
   /** BUG-2991: the id is not an offer (bad id in the URL, or the server answered 404). */
   notFound = signal(false);
   tab = signal('overview');
+  /** The tab on screen: statistics falls back to overview if ViewUsage is gone. */
+  readonly activeTab = computed(() =>
+    this.tab() === 'statistics' && !this.canViewUsage() ? 'overview' : this.tab(),
+  );
   private destroyRef = inject(DestroyRef);
   /** `true` = silent: keep the page on screen (no spinner) so its buttons keep their focus. */
   private reload$ = new Subject<boolean>();
@@ -90,7 +113,7 @@ export class PlatformOfferDetailComponent implements OnInit {
       tap((id) => {
         this.id = id;
         this.offer.set(null);
-        this.stats.set(null);
+        this.resetStats();
         this.tab.set('overview');
       }),
     );
@@ -118,6 +141,9 @@ export class PlatformOfferDetailComponent implements OnInit {
                 this.offer.set(o);
                 this.loading.set(false);
                 this.settleFocus();
+                // Stats already asked for (tab opened before): refresh them with the offer,
+                // keeping the current numbers on screen meanwhile.
+                if (this.statsState() !== 'idle') this.loadStats(true);
               },
               error: (e) => {
                 this.pendingFocus = null;
@@ -135,18 +161,60 @@ export class PlatformOfferDetailComponent implements OnInit {
                 this.loading.set(false);
               },
             }),
-            switchMap(() =>
-              this.service.stats(id).pipe(catchError(() => EMPTY)),
-            ),
             catchError(() => EMPTY),
           );
         }),
         takeUntilDestroyed(this.destroyRef),
       )
-      .subscribe((s) => this.stats.set(s));
+      .subscribe();
+    this.destroyRef.onDestroy(() => this.statsSub?.unsubscribe());
   }
   load(silent = false) {
     this.reload$.next(silent);
+  }
+
+  selectTab(t: string) {
+    this.tab.set(t);
+    if (t === 'statistics' && this.statsState() === 'idle') this.loadStats();
+  }
+
+  /**
+   * BUG-4120: loads the statistics tab. A failure is shown (403 = no permission, anything
+   * else = error + retry) instead of leaving the spinner on for good. `silent` keeps the
+   * numbers already on screen, and a failed silent refresh leaves them as they are.
+   */
+  loadStats(silent = false) {
+    this.statsSub?.unsubscribe();
+    if (!this.canViewUsage() || !isOfferId(this.id)) return;
+    const keep = silent && this.statsState() === 'ready';
+    if (!keep) {
+      this.statsState.set('loading');
+      this.statsError.set('');
+    }
+    this.statsSub = this.service.stats(this.id).subscribe({
+      next: (s) => {
+        this.stats.set(s);
+        this.statsState.set('ready');
+      },
+      error: (e) => {
+        if (keep) return;
+        if (e?.status === 403) {
+          this.statsState.set('forbidden');
+          return;
+        }
+        this.statsError.set(extractApiErrorMessage(e, this.tr.instant('d3.platformOffers.errors.stats')));
+        this.statsState.set('error');
+      },
+    });
+  }
+
+  /** A newer offer id: drop the old stats and cancel a request still in flight for them. */
+  private resetStats() {
+    this.statsSub?.unsubscribe();
+    this.statsSub = undefined;
+    this.stats.set(null);
+    this.statsState.set('idle');
+    this.statsError.set('');
   }
 
   /**

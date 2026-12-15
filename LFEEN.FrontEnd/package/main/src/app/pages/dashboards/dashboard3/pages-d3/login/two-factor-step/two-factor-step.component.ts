@@ -80,6 +80,8 @@ export class TwoFactorStepComponent implements OnInit, OnDestroy {
 
   private ticker?: ReturnType<typeof setInterval>;
   private expiryTimer?: ReturnType<typeof setTimeout>;
+  /** Local time a 429 wait ends; blockedFor is counted from it so it never ends early. */
+  private blockedUntil: number | null = null;
   /** Local time the challenge token stops working (see twoFactorDeadline). */
   private deadline: number | null = null;
 
@@ -91,7 +93,7 @@ export class TwoFactorStepComponent implements OnInit, OnDestroy {
 
     this.ticker = setInterval(() => {
       if (this.resendIn() > 0) this.resendIn.update((s) => s - 1);
-      if (this.blockedFor() > 0) this.blockedFor.update((s) => s - 1);
+      this.tickBlock();
     }, 1000);
 
     // Waiting on this screen past the token's life can't succeed: go back with the reason.
@@ -212,6 +214,7 @@ export class TwoFactorStepComponent implements OnInit, OnDestroy {
   private handleError(err: unknown, fallbackKey: string): void {
     const wait = retryAfterSeconds(err);
     if (wait !== null) {
+      this.blockedUntil = Date.now() + wait * 1000;
       this.blockedFor.set(wait);
       this.error.set(translatePlural(this.translate, 'd3.loginPage.twoFactor.errors.tooManyAttempts', wait));
       this.shakeForm();
@@ -223,6 +226,20 @@ export class TwoFactorStepComponent implements OnInit, OnDestroy {
     }
     this.error.set(extractApiErrorMessage(err, this.translate.instant(fallbackKey)));
     this.shakeForm();
+  }
+
+  /**
+   * Counts a 429 wait down from its end time (BUG-4018). When it ends, the "too many attempts"
+   * alert goes too: nothing else can set an error while blocked, so clearing it is safe.
+   */
+  private tickBlock(): void {
+    if (this.blockedUntil === null) return;
+    const left = Math.max(0, Math.ceil((this.blockedUntil - Date.now()) / 1000));
+    this.blockedFor.set(left);
+    if (left === 0) {
+      this.blockedUntil = null;
+      this.error.set(null);
+    }
   }
 
   /** A 401 for the token (not the code): expired by its own clock, or named so by the server. */

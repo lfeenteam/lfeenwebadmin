@@ -17,6 +17,10 @@ export interface Ticket {
   propertyId: number | null;
   propertyExternalId: string | null;
   propertyName: string | null;
+  /** BUG-4108: the account (business) the ticket was opened from — SupportTicket.AccountId.
+   * Null on old tickets saved without an account; never guessed from the user's memberships. */
+  accountId?: string | null;
+  accountName?: string | null;
   createdByName: string | null;
   subject: string;
   department: string;
@@ -227,7 +231,9 @@ export interface TicketDetail {
   department: string;
   departmentName?: string;
   propertyName?: string;
-  accountName?: string;
+  /** BUG-4108: the ticket's own account (SupportTicket.AccountId) — null on old tickets. */
+  accountId?: string | null;
+  accountName?: string | null;
   createdByName?: string | null;
   assignedAdminUserId: string | null;
   assignedAdminName: string | null;
@@ -504,6 +510,49 @@ export const CLIENT_TICKET_STATUS = {
  * `PermissionService.canWrite`, so view-only admins get no reply/close/assign (BUG-2739). */
 export const COMPLAINT_PERMISSION_PREFIXES = ['complaints', 'clienttickets', 'hosttickets', 'tickets'];
 
+/** Tab strip order on the complaints page. */
+export const COMPLAINT_TAB_ORDER: ComplaintTab[] = ['hosts', 'customers', 'resolved', 'ratings', 'employees'];
+
+/**
+ * BUG-4124: the permission modules whose view permission each tab's API needs —
+ * GET tickets = MerchantTickets.View (hosttickets/tickets are older names of it),
+ * GET client-tickets and client ratings = ClientTickets.View*, GET tickets-overview/resolved =
+ * TicketsOverview.View, GET complaints = Complaints.View.
+ */
+export const COMPLAINT_TAB_PERMISSION_MODULES: Record<ComplaintTab, string[]> = {
+  hosts:     ['merchanttickets', 'hosttickets', 'tickets'],
+  customers: ['clienttickets'],
+  resolved:  ['ticketsoverview'],
+  ratings:   ['clienttickets'],
+  employees: ['complaints'],
+};
+
+/**
+ * BUG-4124: the complaints tabs this admin may open, in strip order. A tab shows when the
+ * admin holds a view permission (`<module>.View…`) of one of its modules. When the admin holds
+ * none of these modules at all (page opened through the sidebar key, or permission names this
+ * list doesn't know), every tab stays visible as before — each tab still shows "no permission"
+ * on a 403 — so nobody loses a tab they could open.
+ */
+export function visibleComplaintTabs(permissions: string[] | null | undefined): ComplaintTab[] {
+  const perms = (permissions ?? []).map(p => (p ?? '').toLowerCase());
+  const holdsView = (module: string) => perms.some(p => p.startsWith(module + '.view'));
+  const holdsAnyModule = (module: string) => perms.some(p => p.startsWith(module + '.'));
+  const allModules = COMPLAINT_TAB_ORDER.flatMap(tab => COMPLAINT_TAB_PERMISSION_MODULES[tab]);
+  if (!allModules.some(holdsAnyModule)) return [...COMPLAINT_TAB_ORDER];
+  const visible = COMPLAINT_TAB_ORDER.filter(tab => COMPLAINT_TAB_PERMISSION_MODULES[tab].some(holdsView));
+  // Never leave the page without a tab strip — the 403 states cover that case.
+  return visible.length ? visible : [...COMPLAINT_TAB_ORDER];
+}
+
+/** The tab the page opens on: the requested one when visible, else "customers" (the page's
+ * long-standing default) when visible, else the first visible tab. */
+export function initialComplaintTab(requested: string | null | undefined, visible: ComplaintTab[]): ComplaintTab {
+  if (requested && (visible as string[]).includes(requested)) return requested as ComplaintTab;
+  if (visible.includes('customers')) return 'customers';
+  return visible[0] ?? 'customers';
+}
+
 const CLOSED_TICKET_STATUSES = new Set(['resolved', 'closed', 'closedbyclient', 'closedbyadmin', '5']);
 
 /** Whether a host or client ticket is already finished (Resolved / Closed*), so it
@@ -518,6 +567,8 @@ export interface TicketsOverviewItem {
   ticketNumber: string;
   ticketType: 'Client' | 'Merchant';
   userName: string | null;
+  /** BUG-4108: the ticket's own account (st.AccountId) — host tickets only. */
+  accountId?: string | null;
   accountName?: string | null;
   subject: string;
   /** English label of a known topic (null for free text) — BUG-2525. */
@@ -583,6 +634,9 @@ export interface Complaint {
   assignedAdminUserId?: string | null;
   assignedAdminName?: string | null;
   propertyName?: string | null;
+  /** BUG-4108: host tickets — the account the ticket was opened from (null when unknown). */
+  accountId?: string | null;
+  accountName?: string | null;
   departmentName?: string;
   /** Raw department enum name from the client-tickets API (e.g. "General"); localized in the table. */
   department?: string;
@@ -594,6 +648,15 @@ export interface Complaint {
   /** Host tickets only — opened from the service (worker) app. Still type 'host'. */
   isFromWorker?: boolean;
   sourceName?: string | null;
+}
+
+/** BUG-4108: a ticket's account as sent by the API, trimmed — blank strings count as missing. */
+export function ticketAccount(
+  src: { accountId?: string | null; accountName?: string | null } | null | undefined,
+): { accountId: string | null; accountName: string | null } {
+  const accountId = src?.accountId?.trim() || null;
+  const accountName = src?.accountName?.trim() || null;
+  return { accountId, accountName };
 }
 
 /** Hours an assigned ticket may sit without the agent acting before anyone can reassign it. */

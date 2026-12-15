@@ -15,6 +15,72 @@ import {
   merchantJourney, merchantMatches, merchantName, requiredDocTypes,
   requirementDocType, riyadhToday, riyalsToHalalas, halalasToRiyals, secretState, shiftIsoDate, textMatches, unwrapData, unwrapList,
 } from './lfeen-payments.model';
+import {
+  Reconciliation, reconCurrentChecks, reconCurrentHealthy, reconDayChecks, reconDayHealthy, reconDayMovements, reconDayUnbalanced,
+  reconHasDayFields,
+} from './lfeen-payments.model';
+
+describe('Daily reconciliation: the chosen day vs the state as of now (BUG-3930)', () => {
+  const balances = { GatewayClearing: 300505, MerchantPayable: -291592, GatewayFees: -8913 };
+  // The real test-env answer for 15/12/2026: a quiet day, four dead-lettered events right now.
+  const quietDay: Reconciliation = {
+    date: '2026-12-15', paymentsAmount: 0, intentsPaidAmount: 0, paymentsMatchIntents: true,
+    succeededIntentsWithoutMovement: [], unbalancedLedgerGroups: [], ledgerBalances: balances,
+    refundsPending: 0, eventsDeadLettered: 4, healthy: false,
+    dayHealthy: true, currentHealthy: false, dayUnbalancedLedgerGroups: [], dayLedgerMovements: {}, asOfUtc: '2026-12-15T08:18:42.488Z',
+  };
+
+  it('keeps an old quiet day healthy although work is pending now', () => {
+    const day = { ...quietDay, date: '2020-01-01' };
+    expect(reconDayHealthy(day)).toBeTrue();
+    expect(reconDayChecks(day).every(c => c.ok)).toBeTrue();
+    expect(reconDayChecks(day).map(c => c.key)).not.toContain('pending' as any);
+    expect(reconCurrentHealthy(day)).toBeFalse();
+    expect(reconCurrentChecks(day).find(c => c.key === 'pending')!.ok).toBeFalse();
+    expect(reconCurrentChecks(day).find(c => c.key === 'balances')!.ok).toBeTrue(); // 300505 − 291592 − 8913 = 0
+  });
+
+  it('reads an empty day movement {} as "no movement", not as a missing field', () => {
+    expect(reconHasDayFields(quietDay)).toBeTrue();
+    expect(reconDayMovements(quietDay)).toEqual({});
+  });
+
+  it('judges the day by its own unbalanced groups, never by the all-time list', () => {
+    const oldGroupLeft = { ...quietDay, unbalancedLedgerGroups: ['grp_old'], dayUnbalancedLedgerGroups: [] };
+    expect(reconDayUnbalanced(oldGroupLeft)).toEqual([]);
+    expect(reconDayChecks(oldGroupLeft).find(c => c.key === 'balanced')!.ok).toBeTrue();
+    // …but the leftover still shows in the current state, even though the API's currentHealthy doesn't cover it.
+    const leftNow = { ...oldGroupLeft, eventsDeadLettered: 0, currentHealthy: true };
+    expect(reconCurrentHealthy(leftNow)).toBeFalse();
+    expect(reconCurrentChecks(leftNow).find(c => c.key === 'unbalanced')!.ok).toBeFalse();
+  });
+
+  it('turns the day red for a mismatch, a payment without an entry or an unbalanced group of the day', () => {
+    const bad = { ...quietDay, dayHealthy: false, dayUnbalancedLedgerGroups: [{ groupId: 'grp_1', sum: 100 }] };
+    expect(reconDayHealthy(bad)).toBeFalse();
+    expect(reconDayChecks(bad).find(c => c.key === 'balanced')!.ok).toBeFalse();
+    expect(reconDayChecks({ ...quietDay, paymentsMatchIntents: false }).find(c => c.key === 'match')!.ok).toBeFalse();
+    expect(reconDayChecks({ ...quietDay, succeededIntentsWithoutMovement: ['pi_1'] }).find(c => c.key === 'movement')!.ok).toBeFalse();
+  });
+
+  it('is healthy now when balances sum to zero and nothing is pending', () => {
+    expect(reconCurrentHealthy({ ...quietDay, eventsDeadLettered: 0, currentHealthy: true })).toBeTrue();
+    expect(reconCurrentHealthy({ ...quietDay, eventsDeadLettered: 0, currentHealthy: true, ledgerBalances: { GatewayClearing: 5 } })).toBeFalse();
+  });
+
+  it('still works with an API that has no day fields yet (falls back to the day checks, never to `healthy`)', () => {
+    const older: Reconciliation = {
+      date: '2020-01-01', paymentsMatchIntents: true, succeededIntentsWithoutMovement: [], unbalancedLedgerGroups: [],
+      ledgerBalances: balances, eventsDeadLettered: 1, healthy: false,
+    };
+    expect(reconHasDayFields(older)).toBeFalse();
+    expect(reconDayMovements(older)).toBeNull();
+    expect(reconDayHealthy(older)).toBeTrue();
+    expect(reconCurrentHealthy(older)).toBeFalse();
+    // With no day list, the all-time one is the safe stand-in for the day.
+    expect(reconDayUnbalanced({ ...older, unbalancedLedgerGroups: ['grp_x'] })).toEqual(['grp_x']);
+  });
+});
 
 const httpError = (status: number, errorCode?: string) =>
   new HttpErrorResponse({ status, error: errorCode ? { success: false, errorCode, message: 'English text' } : null });

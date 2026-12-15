@@ -423,20 +423,23 @@ export class AddRoleComponent implements OnInit, OnDestroy, HasUnsavedChanges {
         const roleId = newRole?.id ?? newRole?.data?.id;
         const selectedIds = this.permissions.filter(p => p.selected).map(p => p.id);
         if (!roleId || selectedIds.length === 0) {
-          return of({ permsFailed: false });
+          return of({ permsFailed: false, permsError: null });
         }
         return this.departmentService.bulkAssignPermissions(roleId, selectedIds).pipe(
-          map(() => ({ permsFailed: false })),
-          catchError(() => of({ permsFailed: true }))
+          map(() => ({ permsFailed: false, permsError: null })),
+          catchError((permsError) => of({ permsFailed: true, permsError }))
         );
       })
     ).subscribe({
-      next: (result: { permsFailed: boolean }) => {
+      next: (result: { permsFailed: boolean; permsError: any }) => {
         this.isSubmitting = false;
         // The role exists now (even if its permissions failed): nothing left unsaved.
         this.saved = true;
         if (result.permsFailed) {
           this.toastr.warning(this.translate.instant('d3.addRolePage.roleCreatedPermsFailed'));
+          // BUG-4116: the server says why, e.g. a permission the admin doesn't hold themselves.
+          const reason = extractApiErrorMessage(result.permsError, '');
+          if (reason) this.toastr.error(reason);
         } else {
           this.toastr.success(this.translate.instant('d3.toast.addRoleSuccess'));
         }

@@ -6,7 +6,8 @@ import { TablerIconsModule } from 'angular-tabler-icons';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { Subject } from 'rxjs';
 import { debounceTime, takeUntil } from 'rxjs/operators';
-import { AllEmployeesComponent } from '../all-employees/all-employees.component';
+import { AllEmployeesComponent, NO_EMPLOYEE_ACTIONS } from '../all-employees/all-employees.component';
+import { ModuleActions } from 'src/app/guards/page-access';
 import { Employee } from '../../../../interfaces/department.model';
 import { AppPluralPipe } from 'src/app/pipes/app-plural.pipe';
 
@@ -25,8 +26,8 @@ export class EmployeeListComponent implements OnDestroy {
   @Input() currentPage = 1;
   @Input() totalCount = 0;
   @Input() hasFilters = false;
-  /** False for view-only admins: row actions and "add first" are hidden (BUG-2739). */
-  @Input() canManage = true;
+  /** Which row actions and "add first" the admin may use (BUG-2739, BUG-4116). */
+  @Input() actions: ModuleActions = NO_EMPLOYEE_ACTIONS;
   /** Shows the "add employee" button in the table toolbar (department view, managers only). */
   @Input() showAdd = false;
 

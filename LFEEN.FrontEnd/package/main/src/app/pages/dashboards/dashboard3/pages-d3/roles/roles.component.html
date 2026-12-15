@@ -13,7 +13,7 @@
         </div>
       </div>
 
-      @if (canManage()) {
+      @if (canAddRole()) {
         <button type="button" class="rp-primary" (click)="openAddRole()">
           <i-tabler name="plus" class="icon-18"></i-tabler>
           {{ 'd3.rolesPage.addRoleBtn' | translate }}
@@ -207,25 +207,29 @@
                         <i-tabler name="eye" class="icon-16"></i-tabler>
                         <span class="rp-ghost-label">{{ 'd3.rolesPage.viewPermissions' | translate }}</span>
                       </button>
-                      @if (canManage()) {
+                      @if (can().update || can().delete) {
                         <button type="button" class="rp-dots" [matMenuTriggerFor]="rowMenu" #rowMenuBtn
                           [attr.aria-label]="'d3.permissions.table.roleActionsAria' | translate: { name: role.name }">
                           <i-tabler name="dots-vertical" class="icon-18"></i-tabler>
                         </button>
                         <!-- Inside the same @if as its trigger so the items can hand #rowMenuBtn to the dialogs (BUG-3417). -->
                         <mat-menu #rowMenu="matMenu" xPosition="before" class="role-row-menu">
-                          <button mat-menu-item (click)="editRole(role, rowMenuBtn)">
-                            <span class="menu-item-row">
-                              <i-tabler name="edit" class="icon-16 menu-icon"></i-tabler>
-                              <span>{{ 'd3.permissions.table.editBtn' | translate }}</span>
-                            </span>
-                          </button>
-                          <button mat-menu-item class="delete-item" (click)="deleteRole(role, rowMenuBtn)">
-                            <span class="menu-item-row">
-                              <i-tabler name="trash" class="icon-16 menu-icon delete-icon"></i-tabler>
-                              <span>{{ 'd3.permissions.table.deleteBtn' | translate }}</span>
-                            </span>
-                          </button>
+                          @if (can().update) {
+                            <button mat-menu-item (click)="editRole(role, rowMenuBtn)">
+                              <span class="menu-item-row">
+                                <i-tabler name="edit" class="icon-16 menu-icon"></i-tabler>
+                                <span>{{ 'd3.permissions.table.editBtn' | translate }}</span>
+                              </span>
+                            </button>
+                          }
+                          @if (can().delete) {
+                            <button mat-menu-item class="delete-item" (click)="deleteRole(role, rowMenuBtn)">
+                              <span class="menu-item-row">
+                                <i-tabler name="trash" class="icon-16 menu-icon delete-icon"></i-tabler>
+                                <span>{{ 'd3.permissions.table.deleteBtn' | translate }}</span>
+                              </span>
+                            </button>
+                          }
                         </mat-menu>
                       }
                     </div>

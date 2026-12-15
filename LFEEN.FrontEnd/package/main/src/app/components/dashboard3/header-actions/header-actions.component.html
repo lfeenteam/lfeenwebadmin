@@ -65,7 +65,7 @@
         </div>
       } @else {
         @for (item of latest(); track item.id) {
-          <button mat-menu-item type="button" class="d3-notif-item" [class.is-unread]="!item.isRead"
+          <button #notifItem mat-menu-item type="button" class="d3-notif-item" [class.is-unread]="!item.isRead"
                   [class.is-opening]="openingId() === item.id"
                   [attr.aria-busy]="openingId() === item.id || null"
                   (click)="openNotification(item)">
@@ -87,7 +87,7 @@
       }
     </div>
 
-    <button mat-menu-item type="button" class="d3-notif-footer" (click)="navigateTo('notifications')">
+    <button #notifFooter mat-menu-item type="button" class="d3-notif-footer" (click)="navigateTo('notifications')">
       {{ 'd3.header.viewAllNotifications' | translate }}
       <i-tabler [name]="isRtl() ? 'arrow-left' : 'arrow-right'"></i-tabler>
     </button>

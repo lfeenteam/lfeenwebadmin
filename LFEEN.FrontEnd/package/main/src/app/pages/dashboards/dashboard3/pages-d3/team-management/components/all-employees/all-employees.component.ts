@@ -7,6 +7,12 @@ import { DashboardEmptyComponent } from 'src/app/components/dashboard3/dashboard
 import { Employee } from '../../../../interfaces/department.model';
 import { avatarTone } from '../../../../utils/avatar-tone.util';
 import { nameInitials } from 'src/app/pages/dashboards/dashboard3/utils/user-initials.util';
+import { ModuleActions, canToggleActive } from 'src/app/guards/page-access';
+
+/** Nothing allowed: the default until the page passes the admin's Departments.* actions. */
+export const NO_EMPLOYEE_ACTIONS: ModuleActions = Object.freeze({
+  create: false, update: false, delete: false, activate: false, deactivate: false,
+});
 
 @Component({
   selector: 'app-all-employees',
@@ -19,24 +25,38 @@ export class AllEmployeesComponent {
   @Input() employees: Employee[] = [];
   /** A search or filter is applied, so an empty table means "no matches", not "no employees". */
   @Input() hasFilters = false;
-  /** False for view-only admins: the actions column and "add first" are hidden (BUG-2739). */
-  @Input() set canManage(value: boolean) {
-    this._canManage = value;
-    this.displayedColumns = value
+  /**
+   * Each row action needs its own Departments.* permission; the actions column is
+   * hidden when none of them is held, and "add first" needs Create (BUG-2739, BUG-4116).
+   */
+  @Input() set actions(value: ModuleActions | null | undefined) {
+    this._actions = value ?? NO_EMPLOYEE_ACTIONS;
+    const a = this._actions;
+    this.displayedColumns = a.update || a.delete || a.activate || a.deactivate
       ? ['employee', 'phone', 'role', 'status', 'action']
       : ['employee', 'phone', 'role', 'status'];
   }
-  get canManage(): boolean {
-    return this._canManage;
+  get actions(): ModuleActions {
+    return this._actions;
   }
-  private _canManage = true;
+  private _actions: ModuleActions = NO_EMPLOYEE_ACTIONS;
+
+  /** Activate for an inactive employee, Deactivate for an active one. */
+  canToggle(employee: Employee): boolean {
+    return canToggleActive(this._actions, !!employee.isActive);
+  }
+
+  /** The row's ⋮ menu has at least one item. */
+  hasRowActions(employee: Employee): boolean {
+    return this._actions.update || this._actions.delete || this.canToggle(employee);
+  }
   @Output() clearFilters = new EventEmitter<void>();
   @Output() edit = new EventEmitter<Employee>();
   @Output() delete = new EventEmitter<Employee>();
   @Output() toggleStatus = new EventEmitter<Employee>();
   @Output() addEmployee = new EventEmitter<void>();
 
-  displayedColumns: string[] = ['employee', 'phone', 'role', 'status', 'action'];
+  displayedColumns: string[] = ['employee', 'phone', 'role', 'status'];
 
   constructor(private translate: TranslateService) {}
 
@@ -68,11 +88,17 @@ export class AllEmployeesComponent {
       || '---';
   }
 
+  /** Every role of the employee, not just the first (BUG-4128). */
   getRoleName(employee: Employee): string {
-    const role = employee.roles?.[0];
-    return (this.currentLang === 'ar' ? role?.nameAr : role?.nameEn)
-      || role?.name
-      || '---';
+    const names = (employee.roles ?? [])
+      .map(role => (this.currentLang === 'ar' ? role?.nameAr : role?.nameEn) || role?.name)
+      .filter((name): name is string => !!name);
+    return Array.from(new Set(names)).join(this.currentLang === 'ar' ? '، ' : ', ') || '---';
+  }
+
+  /** Manager when any of the roles is a manager role, wherever it sits in the list (BUG-4128). */
+  isManager(employee: Employee): boolean {
+    return !!employee.roles?.some(role => role?.isManagerRole);
   }
 
   get currentLang(): string {
