@@ -8,6 +8,7 @@ import { AccountItem, AccountStats, PaginatedAccountResponse, Account, AccountDe
 import { AccountTab } from '../pages-d3/account-management/components/account-tabs-bar/account-tabs-bar.component';
 import { CoreService } from 'src/app/services/core.service';
 import { environment } from 'src/environments/environment';
+import { DebouncedSearch } from '../utils/debounced-search.util';
 import { appLocale } from 'src/app/utils/locale-format.util';
 import { nameInitials } from 'src/app/pages/dashboards/dashboard3/utils/user-initials.util';
 
@@ -19,7 +20,9 @@ export class AccountService {
 
   readonly currentPage  = signal(1);
   readonly pageSize     = signal(15);
-  readonly searchQuery  = signal('');
+  /** BUG-3950: the box updates at once; the list request waits for a pause in typing. */
+  private readonly search = new DebouncedSearch(() => this.currentPage.set(1));
+  readonly searchQuery  = this.search.typed;
   readonly activeTab    = signal<AccountTab>('all');
   readonly newestFirst  = signal(true);
   /** TAS-2552: platform action filter ('' = all), on top of the status tab. */
@@ -29,7 +32,7 @@ export class AccountService {
     request: () => ({
       page:        this.currentPage(),
       pageSize:    this.pageSize(),
-      search:      this.searchQuery(),
+      search:      this.search.applied(),
       tab:         this.activeTab(),
       newestFirst: this.newestFirst(),
       sanction:    this.sanctionFilter(),
@@ -168,8 +171,7 @@ export class AccountService {
   }
 
   setSearch(query: string): void {
-    this.searchQuery.set(query);
-    this.currentPage.set(1);
+    this.search.set(query);
   }
 
   setNewestFirst(value: boolean): void {

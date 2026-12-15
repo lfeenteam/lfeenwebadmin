@@ -1,5 +1,6 @@
 import { ParamMap, Params } from '@angular/router';
 import { OfferTriggerType } from './interfaces/platform-offer.model';
+import { clampSearch } from '../../utils/search-text.util';
 
 /**
  * BUG-4081: the offers list filters as they live in the URL, so Back from an offer lands on
@@ -66,7 +67,8 @@ export function readOffersListState(q: ParamMap): OffersListState {
   return {
     status: (OFFER_STATUS_FILTERS as readonly string[]).includes(status) ? status : '',
     trigger: (TRIGGERS as readonly string[]).includes(trigger) ? (trigger as OfferTriggerType) : '',
-    search: q.get('search') ?? '',
+    // An address edited by hand can carry a longer search than the API accepts (BUG-3872).
+    search: clampSearch(q.get('search')),
     min: readNumber(q, 'min'),
     max: readNumber(q, 'max'),
     page: Number.isInteger(page) && page >= 1 ? Math.min(100000, page) : 1,

@@ -30,6 +30,8 @@ export function resolveSubscriptionError(err: unknown, translate: TranslateServi
 
   const transport = transportErrorMessage(err, translate);
   if (transport) return transport;
+  // BUG-3669: status 0 = the request never reached the server (no connection / blocked) — not a server error.
+  if (e?.status === 0) return t('offline');
   if (!e?.status || e.status >= 500) return t('network');
   if (e.status === 403) return t('forbidden');
   if (e.status === 404) return message || t('notFound');
@@ -37,6 +39,14 @@ export function resolveSubscriptionError(err: unknown, translate: TranslateServi
   if (e.status === 409) return t('stale');
 
   return t('generic');
+}
+
+/**
+ * BUG-3669: true once a text field has reached its column size. maxlength stops typing at the
+ * limit silently, so the form shows "at most N characters" from this point on.
+ */
+export function atLengthLimit(value: string | null | undefined, max: number): boolean {
+  return (value?.length ?? 0) >= max;
 }
 
 /** What an edit dialog closes with when its save was refused as stale, so the page reloads without a success toast. */

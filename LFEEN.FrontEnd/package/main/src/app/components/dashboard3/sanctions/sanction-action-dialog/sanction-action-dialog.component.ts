@@ -8,7 +8,10 @@ import { MaterialModule } from 'src/app/material.module';
 import { TablerIconsModule } from 'angular-tabler-icons';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { ToastrService } from 'ngx-toastr';
-import { Subject, Subscription, switchMap, catchError, of, map } from 'rxjs';
+import { Subject, Subscription, switchMap, catchError, of, map, from, concatMap, filter, take, defaultIfEmpty } from 'rxjs';
+import { DemoAccountsService } from 'src/app/pages/dashboards/dashboard3/services/demo-accounts.service';
+import { DemoAccount } from 'src/app/pages/dashboards/dashboard3/interfaces/demo-account.model';
+import { DEMO_DEFAULT_PAGE_SIZE } from 'src/app/pages/dashboards/dashboard3/pages-d3/demo-accounts/demo-list-state';
 import { SanctionsService } from 'src/app/pages/dashboards/dashboard3/services/sanctions.service';
 import {
   BookingsAction,
@@ -34,6 +37,25 @@ import {
   sanctionServerMessage,
 } from '../sanction-ui.util';
 import { SanctionEndFieldComponent } from '../sanction-end-field/sanction-end-field.component';
+import { RouterLink } from '@angular/router';
+import { LoginService } from 'src/app/pages/dashboards/dashboard3/services/login/login.service';
+import { PAGE_ACCESS, canAccessPage } from 'src/app/guards/page-access';
+import { PAGE_FLAGS } from 'src/app/config/page-flags';
+
+/**
+ * Search terms for finding a merchant's demo account: the phone's last 9 digits (matches both
+ * 05XXXXXXXX and +9665XXXXXXXX), then the email. Results are always matched on accountId.
+ */
+function demoSearchTerms(contacts: (string | null | undefined)[] | undefined): string[] {
+  const terms: string[] = [];
+  for (const raw of contacts ?? []) {
+    const value = (raw ?? '').trim();
+    if (!value) continue;
+    const term = value.includes('@') ? value : value.replace(/\D/g, '').slice(-9);
+    if (term.length >= 6 && !terms.includes(term)) terms.push(term.slice(0, 100));
+  }
+  return terms;
+}
 
 export interface SanctionActionDialogData {
   target: SanctionTarget;
@@ -47,7 +69,7 @@ type PreviewState = 'idle' | 'loading' | 'ready' | 'error';
 @Component({
   selector: 'app-sanction-action-dialog',
   standalone: true,
-  imports: [CommonModule, FormsModule, MaterialModule, TablerIconsModule, TranslateModule, SanctionEndFieldComponent],
+  imports: [CommonModule, FormsModule, RouterLink, MaterialModule, TablerIconsModule, TranslateModule, SanctionEndFieldComponent],
   templateUrl: './sanction-action-dialog.component.html',
   styleUrls: ['../sanction-dialog.scss'],
 })
@@ -81,10 +103,65 @@ export class SanctionActionDialogComponent {
   endError: string | null = null;
   bookingsError: string | null = null;
 
+  /**
+   * BUG-4103: a demo account can't be sanctioned (SANCTION_DEMO_ACCOUNT). The dialog stays open
+   * with the explanation instead of closing on a toast, so the admin sees why and where to go.
+   * Set from the target when the API marks it as a demo, or from the preview / create answer.
+   */
+  demoBlocked = this.data.target.isDemo === true;
+
+  /**
+   * BUG-4103: true once a preview came back — the account can be acted on (the demo check runs
+   * before anything else on the server). Until then a level's own fields (the suspension end date)
+   * aren't shown, so they don't open and close again when the account turns out to be a demo.
+   */
+  private targetConfirmed = false;
+
   private preview$ = new Subject<SanctionLevel>();
   private submitSub?: Subscription;
+  private login = inject(LoginService);
+  private demoService = inject(DemoAccountsService);
+
+  /** Merchant only, and only when the admin can open the demo accounts page. */
+  private readonly canOpenDemoAccounts = !this.isClient && PAGE_FLAGS['demo-accounts']
+    && canAccessPage(PAGE_ACCESS.demoAccounts, this.login.permissions(), this.login.sidebar());
+  private readonly demoBase = ['/', this.translate.currentLang === 'en' ? 'en' : 'ar', 'd3', 'demo-accounts'];
+
+  /**
+   * The demo list has no actions — stopping is on the account's own details page. So once the
+   * account is known to be a demo, it is looked up there (by phone, then email, matched on
+   * accountId) to link straight to it and to tell whether it's already stopped or expired.
+   */
+  demoLookupPending = false;
+  private demoLookupStarted = false;
+  private demoAccount: DemoAccount | null = null;
+
+  get demoLink(): string[] | null {
+    if (!this.canOpenDemoAccounts) return null;
+    return this.demoAccount ? [...this.demoBase, this.demoAccount.id] : this.demoBase;
+  }
+
+  get demoLinkKey(): string {
+    return this.demoAccount ? 'd3.sanctions.dialog.openDemoAccount' : 'd3.sanctions.dialog.openDemoAccounts';
+  }
+
+  get demoMessageKey(): string {
+    if (this.isClient) return 'd3.sanctions.errors.demoClient';
+    switch (this.demoAccount?.status) {
+      case 'Disabled': return 'd3.sanctions.errors.demoMerchantStopped';
+      case 'Expired':  return 'd3.sanctions.errors.demoMerchantExpired';
+      case undefined:
+        // Not found in the demo list (or no access to it): the account's own flag still tells it's stopped.
+        return this.data.target.type === 'Merchant' && this.data.target.isDisabled
+          ? 'd3.sanctions.errors.demoMerchantStopped'
+          : 'd3.sanctions.errors.demoMerchant';
+      default:         return 'd3.sanctions.errors.demoMerchant';
+    }
+  }
 
   constructor() {
+    if (this.demoBlocked) this.lookupDemo();
+
     this.preview$
       .pipe(
         switchMap(level => {
@@ -99,6 +176,7 @@ export class SanctionActionDialogComponent {
       )
       .subscribe(res => {
         if (res.ok) {
+          this.targetConfirmed = true;
           this.preview = res.p;
           this.previewState = 'ready';
           // No upcoming bookings → nothing to choose; Keep is what gets sent.
@@ -108,7 +186,7 @@ export class SanctionActionDialogComponent {
         this.previewState = 'error';
         const code = sanctionErrorCode(res.err);
         if (code === 'SANCTION_TARGET_NOT_FOUND') this.closeNotFound();
-        else if (code === 'SANCTION_DEMO_ACCOUNT') this.closeDemo();
+        else if (code === 'SANCTION_DEMO_ACCOUNT') this.blockDemo();
       });
   }
 
@@ -122,6 +200,11 @@ export class SanctionActionDialogComponent {
 
   levelKey(l: SanctionLevel): string {
     return levelKey(l);
+  }
+
+  /** The first preview is still on its way, so it isn't known yet whether the account can be acted on. */
+  get checkingTarget(): boolean {
+    return !this.targetConfirmed && this.previewState === 'loading';
   }
 
   get restricting(): boolean {
@@ -162,6 +245,7 @@ export class SanctionActionDialogComponent {
 
   get canSubmit(): boolean {
     return !this.submitting
+      && !this.demoBlocked
       && !!this.level
       && this.previewState === 'ready'
       && this.trimmedReason.length > 0
@@ -224,7 +308,7 @@ export class SanctionActionDialogComponent {
   // ── Actions ──────────────────────────────────────────────────────────
 
   selectLevel(l: SanctionLevel): void {
-    if (this.submitting || this.level === l) return;
+    if (this.submitting || this.demoBlocked || this.level === l) return;
     this.level = l;
     // Never send a date or a bookings choice the level doesn't allow (END_NOT_ALLOWED / BOOKINGS_ACTION_INVALID).
     if (l !== 'Suspension') this.endsAtLocal = '';
@@ -237,7 +321,7 @@ export class SanctionActionDialogComponent {
   }
 
   retryPreview(): void {
-    if (this.level) this.preview$.next(this.level);
+    if (this.level && !this.demoBlocked) this.preview$.next(this.level);
   }
 
   onBookingsActionChange(): void {
@@ -326,7 +410,7 @@ export class SanctionActionDialogComponent {
         return;
       case 'SANCTION_DEMO_ACCOUNT':
         unlock();
-        this.closeDemo();
+        this.blockDemo();
         return;
       case 'SANCTION_TARGET_NOT_FOUND':
         unlock();
@@ -367,9 +451,38 @@ export class SanctionActionDialogComponent {
     });
   }
 
-  private closeDemo(): void {
-    this.toastr.error(this.translate.instant(this.isClient ? 'd3.sanctions.errors.demoClient' : 'd3.sanctions.errors.demoMerchant'));
-    this.close();
+  /** Keeps the dialog open on the demo explanation; nothing more can be sent from it. */
+  private blockDemo(): void {
+    this.demoBlocked = true;
+    this.formError = null;
+    this.acknowledged = false;
+    this.lookupDemo();
+  }
+
+  private lookupDemo(): void {
+    const target = this.data.target;
+    if (this.demoLookupStarted || target.type !== 'Merchant' || !this.canOpenDemoAccounts) return;
+    this.demoLookupStarted = true;
+    const terms = demoSearchTerms(target.contacts);
+    if (!terms.length) return;
+    this.demoLookupPending = true;
+    from(terms)
+      .pipe(
+        concatMap(search => this.demoService
+          .list({ search, kind: 'Merchant', pageNumber: 1, pageSize: DEMO_DEFAULT_PAGE_SIZE })
+          .pipe(
+            map(page => page.items.find(i => i.accountId === target.id) ?? null),
+            catchError(() => of(null)),
+          )),
+        filter((d): d is DemoAccount => !!d),
+        take(1),
+        defaultIfEmpty(null),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe(found => {
+        this.demoAccount = found;
+        this.demoLookupPending = false;
+      });
   }
 
   private closeNotFound(): void {

@@ -42,7 +42,8 @@
   flex: 1 1 auto;
   min-width: 0;
 
-  h2 { margin: 0 0 2px; font-size: 16px; font-weight: 800; color: var(--d3-ink-900); }
+  // tabindex="-1" (BUG-3881): focused by script only to be announced — not a control, no ring.
+  h2 { margin: 0 0 2px; font-size: 16px; font-weight: 800; color: var(--d3-ink-900); &:focus { outline: none; } }
   p {
     margin: 0;
     display: flex;

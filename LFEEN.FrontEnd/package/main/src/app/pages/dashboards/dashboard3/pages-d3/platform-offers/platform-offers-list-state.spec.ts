@@ -30,6 +30,11 @@ describe('offers list URL state (BUG-4081)', () => {
     expect(offersListKey(back)).toBe(offersListKey(s));
   });
 
+  it('cuts a hand-edited search to what the API accepts (BUG-3872)', () => {
+    expect(read({ search: 'ب'.repeat(150) }).search).toBe('ب'.repeat(100));
+    expect(read({ search: 'ب'.repeat(100) }).search).toBe('ب'.repeat(100));
+  });
+
   it('drops values the list does not know', () => {
     const s = read({ status: 'deleted', trigger: 'coupon', min: 'abc', max: '', page: '-2' });
     expect(s).toEqual({ status: '', trigger: '', search: '', min: undefined, max: undefined, page: 1 });

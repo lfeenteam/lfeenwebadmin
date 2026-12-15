@@ -41,6 +41,7 @@ import { expand, map, reduce } from 'rxjs/operators';
 import { CoreService } from 'src/app/services/core.service';
 import { environment } from 'src/environments/environment';
 import { formatApiDateLocal } from 'src/app/utils/date-format.util';
+import { DebouncedSearch } from '../utils/debounced-search.util';
 
 @Injectable({ providedIn: 'root' })
 export class BuildingReviewService {
@@ -50,7 +51,9 @@ export class BuildingReviewService {
 
   readonly currentPage = signal(1);
   readonly pageSize    = signal(18);
-  readonly searchQuery = signal('');
+  /** BUG-3950: the box updates at once; the list request waits for a pause in typing. */
+  private readonly search = new DebouncedSearch(() => this.currentPage.set(1));
+  readonly searchQuery = this.search.typed;
   readonly activeTab   = signal<BuildingTab>('published');
   readonly city        = signal('');
   readonly propertyTypeId = signal('');
@@ -70,7 +73,7 @@ export class BuildingReviewService {
     request: () => ({
       page:     this.currentPage(),
       pageSize: this.pageSize(),
-      search:   this.searchQuery(),
+      search:   this.search.applied(),
       tab:      this.activeTab(),
       city:     this.city(),
       propertyTypeId: this.propertyTypeId(),
@@ -231,8 +234,7 @@ export class BuildingReviewService {
   }
 
   setSearch(query: string): void {
-    this.searchQuery.set(query);
-    this.currentPage.set(1);
+    this.search.set(query);
   }
 
   setFilters(filters: {

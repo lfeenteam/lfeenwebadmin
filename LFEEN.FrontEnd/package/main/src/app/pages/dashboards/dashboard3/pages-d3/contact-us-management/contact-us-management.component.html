@@ -61,7 +61,7 @@
     </div>
     <label class="cu-search">
       <i-tabler name="search" class="icon-16"></i-tabler>
-      <input [ngModel]="search" (ngModelChange)="onSearch($event)" [placeholder]="'d3.contactUs.search' | translate" [attr.aria-label]="'d3.contactUs.search' | translate" />
+      <input [maxLength]="searchMax" [ngModel]="search" (ngModelChange)="onSearch($event)" [placeholder]="'d3.contactUs.search' | translate" [attr.aria-label]="'d3.contactUs.search' | translate" />
     </label>
   </div>
 

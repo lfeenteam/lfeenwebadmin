@@ -1,5 +1,7 @@
 import { CommonModule } from '@angular/common';
-import { Component, inject, effect, ChangeDetectorRef, OnInit, AfterViewInit, OnDestroy, ElementRef, ViewChild, NgZone, Injector, afterNextRender } from '@angular/core';
+import { Component, inject, effect, untracked, ChangeDetectorRef, DestroyRef, OnInit, AfterViewInit, OnDestroy, ElementRef, ViewChild, NgZone, Injector, afterNextRender } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, ParamMap, Router } from '@angular/router';
 import { TablerIconsModule } from 'angular-tabler-icons';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { BuildingCardItem, BuildingTab } from '../../interfaces/building-card.model';
@@ -10,12 +12,15 @@ import { MetricCard, TabOption, ViewMode, BuildFilterOption } from '../../interf
 import { BuildingReviewService } from '../../services/building-review.service';
 import { ShellScrollRestorationService } from '../../services/shell-scroll-restoration.service';
 import { MaterialModule } from 'src/app/material.module';
-import { forkJoin } from 'rxjs';
+import { forkJoin, skip } from 'rxjs';
 import { formatNumber, getVisiblePages } from 'src/app/utils/pagination.util';
 import { AppPluralPipe } from 'src/app/pipes/app-plural.pipe';
 import { CountUpDirective } from '../../directives/count-up.directive';
 import { CatalogIconComponent } from 'src/app/components/dashboard3/catalog-icon/catalog-icon.component';
 import { ADMIN_SEARCH_MAX_LENGTH, clampSearch } from '../../utils/search-text.util';
+
+/** The service's starting tab — left out of the URL. */
+const DEFAULT_BUILDING_TAB: BuildingTab = 'published';
 
 @Component({
   selector: 'app-all-builds',
@@ -41,6 +46,9 @@ export class AllBuildsComponent implements OnInit, AfterViewInit, OnDestroy {
   private translate       = inject(TranslateService);
   /** The d3 shell's scroller; optional so the page still works (and tests) outside the shell. */
   private shellScroll     = inject(ShellScrollRestorationService, { optional: true });
+  private route           = inject(ActivatedRoute);
+  private router          = inject(Router);
+  private destroyRef      = inject(DestroyRef);
 
   activeTab: string          = this.buildingService.activeTab();
   // The service keeps search / city / type / sort across navigation (like the tab and page),
@@ -170,13 +178,75 @@ export class AllBuildsComponent implements OnInit, AfterViewInit, OnDestroy {
       this.cdr.markForCheck();
       this.placeThumbs();
     });
+
+    // BUG-3952: the tab and page are written to the URL whenever they change, so the address
+    // bar can be copied as is.
+    effect(() => {
+      const tab = this.buildingService.activeTab();
+      const page = this.buildingService.currentPage();
+      untracked(() => this.syncUrl(tab, page));
+    });
+
+    // A page past the end (e.g. an old link): go to the last one.
+    effect(() => {
+      if (this.buildingService.isLoading() || this.buildingService.loadFailed()) return;
+      const last = this.buildingService.totalPages();
+      if (this.buildingService.totalCount() > 0 && this.buildingService.currentPage() > last) {
+        this.buildingService.goToPage(last);
+      }
+    });
   }
 
   ngOnInit(): void {
+    const changed = this.applyUrl(this.route.snapshot.queryParamMap);
     // The service is app-wide and keeps its last list; refetch on every visit so the list
     // and the figures above it are current, and a network failure shows up (BUG-3353).
-    this.buildingService.reload();
+    // (A tab/page taken from the URL already starts a fresh request.)
+    if (!changed) this.buildingService.reload();
     this.loadFilterOptions();
+
+    // Later query changes on this same page (the side menu, an in-app link).
+    this.route.queryParamMap
+      .pipe(skip(1), takeUntilDestroyed(this.destroyRef))
+      .subscribe(q => {
+        if (!this.applyUrl(q)) this.syncUrl(this.buildingService.activeTab(), this.buildingService.currentPage());
+      });
+  }
+
+  /**
+   * BUG-3952: a URL with ?tab= / ?page= opens on them. Without either, the tab and page the
+   * service kept (coming back from a building's review) stay — and are written to the URL.
+   * Returns whether the service state changed.
+   */
+  private applyUrl(q: ParamMap): boolean {
+    if (!q.has('tab') && !q.has('page')) return false;
+    const t = q.get('tab') as BuildingTab;
+    const tab: BuildingTab = this.statusFilterTabs.includes(t) ? t : DEFAULT_BUILDING_TAB;
+    const n = Number(q.get('page'));
+    const page = Number.isInteger(n) && n >= 1 ? n : 1;
+    let changed = false;
+    if (tab !== this.buildingService.activeTab()) {
+      this.onTabChange(tab);
+      changed = true;
+    }
+    if (page !== this.buildingService.currentPage()) {
+      this.buildingService.goToPage(page);
+      changed = true;
+    }
+    return changed;
+  }
+
+  private syncUrl(tab: BuildingTab, page: number): void {
+    const q = this.route.snapshot.queryParamMap;
+    const wantTab = tab === DEFAULT_BUILDING_TAB ? null : tab;
+    const wantPage = page > 1 ? String(page) : null;
+    if (q.get('tab') === wantTab && q.get('page') === wantPage) return;
+    this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { tab: wantTab, page: wantPage },
+      queryParamsHandling: 'merge',
+      replaceUrl: true
+    });
   }
 
   // ── Redesign: summary + toolbar ──────────────────────────────────────────

@@ -205,7 +205,19 @@
             </div>
             <div class="client-info">
               <span class="client-name" dir="auto" [title]="displayClientName(c)">{{ displayClientName(c) }}</span>
-              <span class="client-code">{{ c.clientCode }}</span>
+              <!-- BUG-4107: the client's phone (links to their profile) — tells apart same-name clients -->
+              @if (clientLink(c); as link) {
+                <a class="client-code client-profile-link" dir="ltr"
+                   [routerLink]="link"
+                   [title]="'d3.complaints.table.viewClientProfile' | translate"
+                   [attr.aria-label]="('d3.complaints.table.viewClientProfile' | translate) + ' — ' + displayClientName(c)"
+                   (click)="$event.stopPropagation()">
+                  <span>{{ c.clientPhone || ('d3.complaints.table.viewClientProfile' | translate) }}</span>
+                  <i-tabler name="external-link" class="icon-14 link-hint"></i-tabler>
+                </a>
+              } @else {
+                <span class="client-code">{{ c.clientCode }}</span>
+              }
             </div>
           </div>
 

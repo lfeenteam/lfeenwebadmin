@@ -31,6 +31,7 @@ import {
 } from '../interfaces/unit-card.model';
 import { CoreService } from 'src/app/services/core.service';
 import { environment } from 'src/environments/environment';
+import { DebouncedSearch } from '../utils/debounced-search.util';
 
 export type UnitReviewDecision = 'approved' | 'rejected';
 export type UnitSortOrder = 'newest' | 'oldest' | 'highestOccupancy';
@@ -49,16 +50,18 @@ export class UnitsService {
   private readonly propertiesApiUrl = `${environment.apiBaseUrl}/api/properties`;
   private readonly defaultBuildingImage = '';
 
-  readonly searchQuery  = signal('');
   readonly activeTab    = signal<UnitTab>('new');
   readonly accountId    = signal('');
   readonly propertyId   = signal('');
   readonly sortOrder    = signal<UnitSortOrder>('newest');
   readonly buildingsPage = signal(1);
+  /** BUG-3950: the box updates at once; the list request waits for a pause in typing. */
+  private readonly search = new DebouncedSearch(() => this.buildingsPage.set(1));
+  readonly searchQuery  = this.search.typed;
 
   private readonly _unitsResource = rxResource({
     request: () => ({
-      search:     this.searchQuery(),
+      search:     this.search.applied(),
       accountId:  this.accountId(),
       propertyId: this.propertyId(),
       tab:        this.activeTab(),
@@ -534,8 +537,7 @@ export class UnitsService {
   }
 
   setSearch(query: string): void {
-    this.searchQuery.set(query);
-    this.buildingsPage.set(1);
+    this.search.set(query);
   }
 
   setSortOrder(order: UnitSortOrder): void {

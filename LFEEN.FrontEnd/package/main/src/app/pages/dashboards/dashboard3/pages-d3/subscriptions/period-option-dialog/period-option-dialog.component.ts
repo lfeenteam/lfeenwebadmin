@@ -7,7 +7,7 @@ import { TablerIconsModule } from 'angular-tabler-icons';
 import { MaterialModule } from 'src/app/material.module';
 import { SubscriptionsService } from '../../../services/subscriptions.service';
 import { PeriodOptionDiscountType, SubscriptionPeriodOption, SubscriptionTier } from '../interfaces/subscription.model';
-import { STALE_DIALOG_RESULT, isCatalogConflict, resolveSubscriptionError } from '../interfaces/subscription-error.util';
+import { STALE_DIALOG_RESULT, atLengthLimit, isCatalogConflict, resolveSubscriptionError } from '../interfaces/subscription-error.util';
 import { ToastrService } from 'ngx-toastr';
 import { appLocale } from 'src/app/utils/locale-format.util';
 import { hasAtMostDecimals } from '../../../utils/number-validators';
@@ -63,6 +63,7 @@ export class PeriodOptionDialogComponent {
 
   readonly presets = PRESETS;
   readonly nameMax = NAME_MAX;
+  readonly atLimit = atLengthLimit;
   readonly isEdit: boolean;
 
   /** 'default' rather than null: mat-select renders a null value as an empty field. */

@@ -67,7 +67,7 @@
     <div class="po-bar__row">
     <label class="po-search">
       <i-tabler name="search" class="icon-16"></i-tabler>
-      <input [ngModel]="search" (ngModelChange)="onSearch($event)" [placeholder]="'d3.platformOffers.filters.search' | translate" [attr.aria-label]="'d3.platformOffers.filters.search' | translate" />
+      <input [maxLength]="searchMax" [ngModel]="search" (ngModelChange)="onSearch($event)" [placeholder]="'d3.platformOffers.filters.search' | translate" [attr.aria-label]="'d3.platformOffers.filters.search' | translate" />
     </label>
 
     <button type="button" class="po-btn" [class.is-on]="hasRange" [matMenuTriggerFor]="rangeMenu">

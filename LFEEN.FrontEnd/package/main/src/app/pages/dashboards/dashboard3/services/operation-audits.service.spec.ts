@@ -193,6 +193,22 @@ describe('OperationAuditsService catalog (BUG-3701: action filter from the API)'
     expect(groups?.[0].codeNames?.['RolePermissionAssigned']).toBe('تعديل صلاحيات دور');
   });
 
+  it('names the groups from the bilingual API body in the current language', () => {
+    open();
+    catalogReq().flush({
+      actionGroups: [
+        {
+          group: 'roles',
+          nameAr: 'الأدوار والصلاحيات',
+          nameEn: 'Roles & permissions',
+          actions: [{ actionCode: 'RoleCreated', textAr: 'إنشاء دور', textEn: 'Created a role' }]
+        }
+      ]
+    });
+    expect(service.catalogGroups()?.[0].name).toBe('الأدوار والصلاحيات');
+    expect(service.catalogGroups()?.[0].codeNames?.['RoleCreated']).toBe('إنشاء دور');
+  });
+
   it('keeps the built-in groups (null) when the catalog fails', () => {
     open();
     catalogReq().flush(null, { status: 500, statusText: 'Server Error' });
@@ -214,6 +230,50 @@ describe('OperationAuditsService catalog (BUG-3701: action filter from the API)'
 });
 
 describe('parseCatalogGroups (BUG-3701)', () => {
+  // Shape GET operation-audits/catalog returns on test (develop 581dfc2).
+  const apiBody = {
+    actionGroups: [
+      {
+        group: 'roles',
+        nameAr: 'الأدوار والصلاحيات',
+        nameEn: 'Roles & permissions',
+        actions: [
+          { actionCode: 'PermissionCreated', textAr: 'إنشاء صلاحية', textEn: 'Created a permission', group: 'roles' },
+          { actionCode: 'RolePermissionAssigned', textAr: 'تعديل صلاحيات دور', textEn: 'Assigned role permissions', group: 'roles' }
+        ]
+      },
+      {
+        group: 'esim',
+        nameAr: 'eSIM',
+        nameEn: 'eSIM',
+        actions: [{ actionCode: 'EsimOrderRefunded', textAr: 'استرداد طلب eSIM', textEn: 'Refunded an eSIM order', group: 'esim' }]
+      }
+    ]
+  };
+
+  it('reads the API body with Arabic names in /ar', () => {
+    const groups = parseCatalogGroups(apiBody, 'ar');
+    expect(groups?.map(g => g.key)).toEqual(['roles', 'esim']);
+    expect(groups?.[0].name).toBe('الأدوار والصلاحيات');
+    expect(groups?.[0].codes).toEqual(['PermissionCreated', 'RolePermissionAssigned']);
+    expect(groups?.[0].codeNames?.['RolePermissionAssigned']).toBe('تعديل صلاحيات دور');
+  });
+
+  it('reads the API body with English names in /en', () => {
+    const groups = parseCatalogGroups(apiBody, 'en');
+    expect(groups?.[0].name).toBe('Roles & permissions');
+    expect(groups?.[0].codeNames?.['PermissionCreated']).toBe('Created a permission');
+  });
+
+  it('falls back to the other language when one name is missing', () => {
+    const groups = parseCatalogGroups(
+      { actionGroups: [{ group: 'roles', nameEn: 'Roles', actions: [{ actionCode: 'RoleCreated', textEn: 'Created a role' }] }] },
+      'ar'
+    );
+    expect(groups?.[0].name).toBe('Roles');
+    expect(groups?.[0].codeNames?.['RoleCreated']).toBe('Created a role');
+  });
+
   it('accepts the body wrapped in data and plain string codes', () => {
     const groups = parseCatalogGroups({ data: { groups: [{ key: 'roles', codes: ['RoleCreated', 'RoleDeleted'] }] } });
     expect(groups).toEqual([{ key: 'roles', codes: ['RoleCreated', 'RoleDeleted'], codeNames: {} }]);

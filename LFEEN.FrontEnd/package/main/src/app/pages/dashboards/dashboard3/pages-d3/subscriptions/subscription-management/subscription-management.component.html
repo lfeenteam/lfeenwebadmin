@@ -46,7 +46,7 @@
       <div class="sm-list__head">
         <label class="sm-search">
           <i-tabler name="search" class="icon-16"></i-tabler>
-          <input type="text" [placeholder]="'d3.subscriptions.searchPlaceholder' | translate" [attr.aria-label]="'d3.subscriptions.searchPlaceholder' | translate"
+          <input type="text" [maxLength]="searchMax" [placeholder]="'d3.subscriptions.searchPlaceholder' | translate" [attr.aria-label]="'d3.subscriptions.searchPlaceholder' | translate"
             [value]="searchQuery" (input)="onSearchChange($any($event.target).value)" />
         </label>
       </div>

@@ -51,10 +51,22 @@ export class ReviewLicenseComponent implements OnInit {
 
   // The attachment can be a PDF or an image; an <img> tag can't render a PDF (it 404s
   // the "error" handler even on a valid URL), so preview both through a sandboxed iframe.
-  get safeDocumentUrl(): SafeResourceUrl | null {
-    const url = this.license?.licenseAttachmentUrl;
-    if (!url) return null;
+  // Angular compares a SafeResourceUrl by reference, so a getter returning a fresh one each
+  // change-detection cycle (header/sidebar polling runs every few seconds) re-set the iframe
+  // src and reloaded the PDF. Build it once per URL instead.
+  private previewUrl: string | null = null;
+  private previewSafeUrl: SafeResourceUrl | null = null;
 
+  get safeDocumentUrl(): SafeResourceUrl | null {
+    const url = this.license?.licenseAttachmentUrl ?? null;
+    if (url !== this.previewUrl) {
+      this.previewUrl = url;
+      this.previewSafeUrl = url ? this.buildPreviewUrl(url) : null;
+    }
+    return this.previewSafeUrl;
+  }
+
+  private buildPreviewUrl(url: string): SafeResourceUrl {
     // For PDFs, the browser's built-in viewer otherwise renders its own toolbar and
     // grey page background around the document. These open-params (supported by
     // Chrome/Edge's native PDF viewer) hide that chrome and fit the page to width,

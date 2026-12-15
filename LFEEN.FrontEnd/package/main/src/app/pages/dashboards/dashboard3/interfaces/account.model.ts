@@ -65,6 +65,8 @@ export interface AccountDetail {
   sanctionKey?: SanctionKey;
   sanctionEndsAtUtc?: string | null;
   payoutsOnHold?: boolean;
+  /** BUG-4103: a demo account is stopped from the demo accounts page, never sanctioned. Not sent by the API yet. */
+  isDemo?: boolean;
   businessType: string;
   createdAt: string;
   updatedAt: string | null;

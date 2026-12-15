@@ -39,10 +39,12 @@
       <div class="form-field">
         <label class="field-label" for="po-name-ar">{{ 'd3.periodOption.nameAr' | translate }} *</label>
         <input id="po-name-ar" type="text" class="field-input" placeholder="شهر واحد" [attr.maxlength]="nameMax" [(ngModel)]="nameAr" />
+        @if (atLimit(nameAr, nameMax)) { <span class="field-error is-note limit-hint">{{ 'd3.subscriptionErrors.maxLength' | translate: { max: nameMax } }}</span> }
       </div>
       <div class="form-field">
         <label class="field-label" for="po-name-en">{{ 'd3.periodOption.nameEn' | translate }} *</label>
         <input id="po-name-en" type="text" class="field-input" dir="ltr" placeholder="1 Month" [attr.maxlength]="nameMax" [(ngModel)]="nameEn" />
+        @if (atLimit(nameEn, nameMax)) { <span class="field-error is-note limit-hint">{{ 'd3.subscriptionErrors.maxLength' | translate: { max: nameMax } }}</span> }
       </div>
     </div>
 

@@ -63,6 +63,7 @@ export class LpClientDetailsComponent implements OnInit, OnDestroy {
 
   private id: string | null = null;
   private loadSub?: Subscription;
+  private merchantsSub?: Subscription;
 
   client: PayClient | null = null;
   merchants: PayMerchant[] = [];
@@ -94,6 +95,7 @@ export class LpClientDetailsComponent implements OnInit, OnDestroy {
   ngOnDestroy(): void {
     this.destroyed = true;
     this.loadSub?.unsubscribe();
+    this.merchantsSub?.unsubscribe();
     clearTimeout(this.copiedTimer);
     clearTimeout(this.noticeTimer);
     this.newSecret = null;
@@ -134,9 +136,12 @@ export class LpClientDetailsComponent implements OnInit, OnDestroy {
   }
 
   private loadMerchants(): void {
-    this.service.merchants(null).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    if (!this.id) return;
+    this.merchantsSub?.unsubscribe();
+    const id = this.id;
+    this.merchantsSub = this.service.allMerchants(id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: list => {
-        this.merchants = (list ?? []).filter(m => m.clientKey === this.id);
+        this.merchants = (list ?? []).filter(m => m.clientKey === id);
         this.merchantsLoaded = true;
       },
       error: () => (this.merchantsLoaded = false),

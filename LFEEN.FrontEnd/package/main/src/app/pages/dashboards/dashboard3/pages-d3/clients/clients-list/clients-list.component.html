@@ -23,7 +23,7 @@
       <div class="cl-search-wrap">
         <label class="cl-search">
           <i-tabler name="search" class="icon-16"></i-tabler>
-          <input type="search" [value]="search" (input)="onSearch($any($event.target).value)"
+          <input type="search" [maxLength]="searchMax" [value]="search" (input)="onSearch($any($event.target).value)"
             [placeholder]="'d3.clients.searchPlaceholder' | translate" [attr.aria-label]="'d3.clients.searchPlaceholder' | translate"
             aria-describedby="cl-search-hint" />
         </label>

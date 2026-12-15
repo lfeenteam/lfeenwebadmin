@@ -1,6 +1,8 @@
-import { Component, OnInit, inject, effect, ChangeDetectorRef } from '@angular/core';
+import { Component, OnInit, inject, effect, untracked, ChangeDetectorRef } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, ParamMap, Router } from '@angular/router';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { skip } from 'rxjs';
 import { RowLinkService } from 'src/app/services/row-link.service';
 import { MaterialModule } from 'src/app/material.module';
 import { TablerIconsModule } from 'angular-tabler-icons';
@@ -20,6 +22,9 @@ import { StatItem } from '../../interfaces/stats.model';
 import { getVisiblePages } from 'src/app/utils/pagination.util';
 
 export type { Account } from '../../interfaces/account.model';
+
+/** The account-status tabs a URL may name (profile changes is handled apart). */
+const ACCOUNT_URL_TABS: AccountTab[] = ['all', 'active', 'under_review', 'rejected', 'disabled'];
 import { AppPluralPipe } from 'src/app/pipes/app-plural.pipe';
 import { CountUpDirective } from '../../directives/count-up.directive';
 import { LoginService } from '../../services/login/login.service';
@@ -128,6 +133,72 @@ export class AccountManagementComponent implements OnInit {
 
       this.cdr.markForCheck();
     });
+
+    // BUG-3952: the status tab and page are written to the URL whenever they change.
+    effect(() => {
+      this.accountService.activeTab();
+      this.accountService.currentPage();
+      untracked(() => this.syncUrl());
+    });
+
+    // A page past the end (e.g. an old link): go to the last one.
+    effect(() => {
+      if (this.accountService.isLoading() || this.accountService.loadFailed()) return;
+      const last = this.accountService.totalPages();
+      if (this.accountService.totalCount() > 0 && this.accountService.currentPage() > last) {
+        this.accountService.goToPage(last);
+      }
+    });
+
+    // Later query changes on this same page (the side menu, an in-app link).
+    this.route.queryParamMap
+      .pipe(skip(1), takeUntilDestroyed())
+      .subscribe(q => { if (!this.applyUrl(q)) this.syncUrl(); });
+  }
+
+  /**
+   * BUG-3952: ?tab= (all | active | under_review | rejected | disabled | profile-changes) and
+   * ?page= open on that tab and page. Without either, the tab and page the service kept
+   * (coming back from an account's review) stay — and are written to the URL.
+   * Returns whether the service state changed.
+   */
+  private applyUrl(q: ParamMap): boolean {
+    const t = q.get('tab');
+    if (PAGE_FLAGS['profile-changes'] && t === 'profile-changes') {
+      this.activeTab = 'profile_changes';
+      return false;
+    }
+    if (!q.has('tab') && !q.has('page')) return false;
+    const tab = ACCOUNT_URL_TABS.find(x => x === t) ?? 'all';
+    const n = Number(q.get('page'));
+    const page = Number.isInteger(n) && n >= 1 ? n : 1;
+    this.activeTab = tab;
+    let changed = false;
+    if (tab !== this.accountService.activeTab()) {
+      this.accountService.setTab(tab);
+      changed = true;
+    }
+    if (page !== this.accountService.currentPage()) {
+      this.accountService.goToPage(page);
+      changed = true;
+    }
+    return changed;
+  }
+
+  /** Writes the open tab (and the list's page) to the URL — defaults stay out of it. */
+  private syncUrl(): void {
+    const serviceTab = this.accountService.activeTab();
+    const page = this.accountService.currentPage();
+    const wantTab = this.isProfileChangesTab ? 'profile-changes' : serviceTab === 'all' ? null : serviceTab;
+    const wantPage = !this.isProfileChangesTab && page > 1 ? String(page) : null;
+    const q = this.route.snapshot.queryParamMap;
+    if (q.get('tab') === wantTab && q.get('page') === wantPage) return;
+    this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { tab: wantTab, page: wantPage },
+      queryParamsHandling: 'merge',
+      replaceUrl: true
+    });
   }
 
   retryLoad(): void {
@@ -135,6 +206,7 @@ export class AccountManagementComponent implements OnInit {
   }
 
   ngOnInit(): void {
+    this.applyUrl(this.route.snapshot.queryParamMap);
     if (!PAGE_FLAGS['profile-changes']) return;
     this.profileChangesService.list({ pageNumber: 1, pageSize: 1 }).subscribe({
       next: (res) => this.profileChangesCount = res?.totalCount ?? null,
@@ -166,23 +238,10 @@ export class AccountManagementComponent implements OnInit {
   }
 
   setActiveTab(tab: AccountsPageTab): void {
-    const wasProfileChanges = this.isProfileChangesTab;
     this.activeTab = tab;
-    if (tab === 'profile_changes') {
-      this.syncTabParam('profile-changes');
-      return;
-    }
-    this.accountService.setTab(tab);
-    if (wasProfileChanges) this.syncTabParam(null);
-  }
-
-  private syncTabParam(tab: string | null): void {
-    this.router.navigate([], {
-      relativeTo: this.route,
-      queryParams: { tab },
-      queryParamsHandling: 'merge',
-      replaceUrl: true
-    });
+    if (tab !== 'profile_changes') this.accountService.setTab(tab);
+    // Also when the service's tab didn't change (back from profile changes to the same tab).
+    this.syncUrl();
   }
 
   onSearchChange(query: string): void {

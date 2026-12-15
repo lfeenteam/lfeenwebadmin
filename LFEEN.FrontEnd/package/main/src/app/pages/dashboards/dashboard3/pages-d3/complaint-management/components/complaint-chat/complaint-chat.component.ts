@@ -14,11 +14,13 @@ import { ClientSupportHubService, NewMessageEvent } from '../../../../services/c
 import { LoginService } from '../../../../services/login/login.service';
 import { appLocale } from 'src/app/utils/locale-format.util';
 import { TextDirPipe } from 'src/app/pipes/text-dir.pipe';
+import { RouterLink } from '@angular/router';
+import { PAGE_ACCESS, canAccessPage } from 'src/app/guards/page-access';
 
 @Component({
   selector: 'app-complaint-chat',
   standalone: true,
-  imports: [A11yModule, CommonModule, FormsModule, TablerIconsModule, TranslateModule, TextDirPipe],
+  imports: [A11yModule, CommonModule, FormsModule, TablerIconsModule, TranslateModule, TextDirPipe, RouterLink],
   templateUrl: './complaint-chat.component.html',
   styleUrl: './complaint-chat.component.scss'
 })
@@ -45,6 +47,9 @@ export class ComplaintChatComponent implements OnChanges, OnDestroy, AfterViewCh
   private perms = inject(PermissionService);
   /** BUG-2739: view-only admins can read the chat but not reply to or close it. */
   readonly canManage = computed(() => this.perms.canWrite(COMPLAINT_PERMISSION_PREFIXES));
+  /** BUG-4107: the client's profile link shows only for admins who can open the clients page. */
+  private readonly canOpenClients = computed(() =>
+    canAccessPage(PAGE_ACCESS.clients, this.loginService.permissions(), this.loginService.sidebar()));
   /** BUG-3904: a finished session opens read-only from anywhere (e.g. a notification deep
    * link on the open-tickets tab), not only from the resolved/ratings tabs — the API refuses
    * to close it again or take a reply on it. */
@@ -500,6 +505,14 @@ export class ComplaintChatComponent implements OnChanges, OnDestroy, AfterViewCh
     return this.translate.currentLang === 'en'
       ? this.complaint.clientNameEn ?? this.complaint.clientName
       : this.complaint.clientName;
+  }
+
+  /** BUG-4107: router commands to the client's profile, or null when unknown / not permitted. */
+  get clientLink(): string[] | null {
+    const userId = this.complaint?.clientUserId;
+    if (!userId || !this.canOpenClients()) return null;
+    const lang = this.translate.currentLang === 'en' ? 'en' : 'ar';
+    return ['/', lang, 'd3', 'clients', userId];
   }
 
   /** BUG-2721: a date separator goes before the first message of every local day, not just

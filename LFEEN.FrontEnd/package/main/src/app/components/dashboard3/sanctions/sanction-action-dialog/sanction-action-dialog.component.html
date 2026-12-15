@@ -29,15 +29,15 @@
   }
 
   <!-- A client who is also a host: only the client app is affected -->
-  @if (preview?.alsoHostMember) {
+  @if (!demoBlocked && preview?.alsoHostMember) {
     <div class="sx-alert is-blue" role="note">
       <i-tabler name="info-circle" class="icon-18"></i-tabler>
       <span>{{ 'd3.sanctions.dialog.hostMemberNote' | translate }}</span>
     </div>
   }
 
-  <!-- Level -->
-  <fieldset class="sx-field" [disabled]="submitting">
+  <!-- Level — kept in place (disabled) on a demo account, so the dialog doesn't jump when it's found out -->
+  <fieldset class="sx-field" [disabled]="submitting || demoBlocked">
     <legend class="sx-label">{{ 'd3.sanctions.dialog.levelLabel' | translate }}</legend>
     <div class="sx-levels" role="radiogroup">
       @for (l of levels; track l) {
@@ -56,8 +56,23 @@
     </div>
   </fieldset>
 
-  <!-- End date: suspension only, Riyadh time -->
-  @if (level === 'Suspension') {
+  <!-- BUG-4103: a demo account is stopped from the demo accounts page; this takes the place of the fields below -->
+  @if (demoBlocked && demoLookupPending) {
+    <div class="sx-skeleton is-short" aria-busy="true"></div>
+  } @else if (demoBlocked) {
+    <div class="sx-alert is-blue" role="alert">
+      <i-tabler name="info-circle" class="icon-18"></i-tabler>
+      <span>
+        {{ demoMessageKey | translate }}
+        @if (demoLink; as link) {
+          <a class="sx-link" [routerLink]="link" (click)="close()">{{ demoLinkKey | translate }}</a>
+        }
+      </span>
+    </div>
+  } @else {
+
+  <!-- End date: suspension only, Riyadh time — shown once the account is known to be actionable (BUG-4103) -->
+  @if (level === 'Suspension' && !checkingTarget) {
     <div class="sx-field">
       <label class="sx-label" for="sx-ends">{{ 'd3.sanctions.dialog.endsAtLabel' | translate }}</label>
       <app-sanction-end-field inputId="sx-ends" [disabled]="submitting" [invalid]="!!endError || (!!endsAtLocal && !!endProblem)"
@@ -84,7 +99,7 @@
   </div>
 
   <!-- Client: what happens to upcoming bookings -->
-  @if (isClient && restricting && previewState === 'loading') {
+  @if (isClient && restricting && previewState === 'loading' && !checkingTarget) {
     <div class="sx-skeleton is-short"></div>
   }
   @if (showBookingsChoice) {
@@ -102,8 +117,13 @@
     </fieldset>
   }
 
+  <!-- First preview: one quiet line until it's known the account can be acted on (BUG-4103) -->
+  @if (checkingTarget) {
+    <div class="sx-skeleton is-short" aria-busy="true"></div>
+  }
+
   <!-- Impact -->
-  @if (level) {
+  @if (level && !checkingTarget) {
     <section class="sx-impact" aria-live="polite">
       <h3>{{ 'd3.sanctions.dialog.impactTitle' | translate }}</h3>
       @if (previewState === 'loading') {
@@ -153,16 +173,19 @@
       <span>{{ 'd3.sanctions.dialog.ack' | translate }}</span>
     </label>
   }
+  }
 
   </div>
 
-  <div class="sx-actions">
+  <div class="sx-actions" [class.is-single]="demoBlocked">
     <button type="button" class="sx-cancel" [disabled]="submitting" (click)="close()">
-      {{ 'd3.sanctions.dialog.cancel' | translate }}
+      {{ (demoBlocked ? 'd3.sanctions.dialog.close' : 'd3.sanctions.dialog.cancel') | translate }}
     </button>
+    @if (!demoBlocked) {
     <button type="button" class="sx-confirm" [class.is-danger]="level === 'Ban'" [disabled]="!canSubmit" (click)="submit()">
       @if (submitting) { <mat-spinner diameter="18" class="sx-spinner"></mat-spinner> }
       {{ confirmKey | translate }}
     </button>
+    }
   </div>
 </div>

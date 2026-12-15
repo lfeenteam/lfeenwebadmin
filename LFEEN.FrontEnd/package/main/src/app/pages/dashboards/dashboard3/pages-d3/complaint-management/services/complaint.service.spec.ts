@@ -3,7 +3,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComplaintService } from './complaint.service';
 import { environment } from 'src/environments/environment';
-import { Ticket, TicketsOverviewItem } from '../interfaces/complaint.model';
+import { ClientChat, ClientTicket, ClientTicketDetail, Ticket, TicketsOverviewItem } from '../interfaces/complaint.model';
 
 // BUG-3917: GET /api/client-tickets takes several statuses as a repeated ?status=, never "A,B"
 // (the API ORs a comma-joined value bitwise into an unrelated status).
@@ -105,5 +105,79 @@ describe('ComplaintService ticket account (BUG-4108)', () => {
       overview({ ticketType: 'Client', accountId: 'acc-1', accountName: 'Lfeen' }));
     expect(client.accountId).toBeUndefined();
     expect(client.accountName).toBeUndefined();
+  });
+});
+
+// BUG-4107: a client ticket carries the client's user id (profile link) and phone, so
+// clients sharing the same name can be told apart.
+describe('ComplaintService ticket client (BUG-4107)', () => {
+  let service: ComplaintService;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
+    service = TestBed.inject(ComplaintService);
+  });
+
+  const listItem = (extra: Partial<ClientTicket> = {}): ClientTicket => ({
+    externalId: 'ct1', chatExternalId: 'chat1', sessionNumber: 'CTK-20261029-8603', subject: 's',
+    department: 'General', status: 'Assigned', priority: 'Normal', clientName: 'خالد شهاب أيمن آل صقر',
+    assignedAgentName: null, lastMessagePreview: null, lastMessageAtUtc: null,
+    createdAt: '2026-10-29T00:00:00Z', ...extra,
+  });
+
+  const detail = (extra: Partial<ClientTicketDetail> = {}): ClientTicketDetail => ({
+    relatedBookingId: null, closedAtUtc: null, messages: [], statusHistory: [],
+    externalId: 'ct1', sessionNumber: 'CTK-20261029-8603', subject: 's', department: 'General',
+    status: 'Assigned', priority: 'Normal', clientName: 'خالد شهاب أيمن آل صقر', assignedAgentName: null,
+    lastMessagePreview: null, lastMessageAtUtc: null, createdAt: '2026-10-29T00:00:00Z', ...extra,
+  });
+
+  const chat = (): ClientChat => ({
+    externalId: 'chat1', currentSessionExternalId: 'ct1', clientLastReadAtUtc: null, agentLastReadAtUtc: null,
+    sessions: [{
+      externalId: 'ct1', sessionNumber: 'CTK-20261029-8603', department: 'General', status: 'Assigned',
+      currentHandler: 'Agent', assignedAgentName: null, createdAt: '2026-10-29T00:00:00Z',
+      closedAtUtc: null, messages: [], hasMoreMessages: false,
+    }],
+  });
+
+  it('shows the phone under the name and keeps the client id', () => {
+    const c = service.mapClientTicketToComplaint(listItem({ clientUserId: ' u-1 ', clientPhone: '+966501111171' }));
+    expect(c.clientCode).toBe('+966501111171');
+    expect(c.clientPhone).toBe('+966501111171');
+    expect(c.clientUserId).toBe('u-1');
+  });
+
+  it('falls back to "-" for older API responses and blank values', () => {
+    for (const extra of [{}, { clientUserId: null, clientPhone: null }, { clientUserId: ' ', clientPhone: '' }]) {
+      const c = service.mapClientTicketToComplaint(listItem(extra));
+      expect(c.clientCode).toBe('-');
+      expect(c.clientPhone).toBeNull();
+      expect(c.clientUserId).toBeNull();
+    }
+  });
+
+  it('reads the client from the ticket detail, else keeps the list row\'s', () => {
+    const row = service.mapClientTicketToComplaint(listItem({ clientUserId: 'u-1', clientPhone: '+966501111171' }));
+
+    const fromDetail = service.mapClientTicketDetailToComplaint(detail({ clientUserId: 'u-2', clientPhone: '+966502222272' }), row);
+    expect(fromDetail.clientUserId).toBe('u-2');
+    expect(fromDetail.clientCode).toBe('+966502222272');
+
+    const olderDetail = service.mapClientTicketDetailToComplaint(detail(), row);
+    expect(olderDetail.clientUserId).toBe('u-1');
+    expect(olderDetail.clientPhone).toBe('+966501111171');
+    expect(olderDetail.clientCode).toBe('+966501111171');
+  });
+
+  it('keeps the client when the open chat replaces the row', () => {
+    const row = service.mapClientTicketToComplaint(listItem({ clientUserId: 'u-1', clientPhone: '+966501111171' }));
+    const opened = service.mapClientChatToComplaint(chat(), row);
+    expect(opened.clientUserId).toBe('u-1');
+    expect(opened.clientPhone).toBe('+966501111171');
+    expect(opened.clientCode).toBe('+966501111171');
+
+    const noSession = service.mapClientChatToComplaint({ ...chat(), sessions: [] }, row);
+    expect(noSession.clientUserId).toBe('u-1');
   });
 });

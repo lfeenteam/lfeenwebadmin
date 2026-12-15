@@ -1,4 +1,4 @@
-import { Component, Inject, inject } from '@angular/core';
+import { Component, ElementRef, Inject, ViewChild, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
@@ -61,6 +61,13 @@ export class RecalculationDialogComponent {
   /** Applied — the dialog stays open on the saved figures until the admin closes it. */
   applied = false;
 
+  // BUG-3881: "Apply" is removed once it runs (by the saved view, or by the reload after an error),
+  // so focus is moved back into the dialog instead of falling to <body>.
+  @ViewChild('dialogTitle') private dialogTitle?: ElementRef<HTMLElement>;
+  @ViewChild('doneBtn') private doneBtn?: ElementRef<HTMLButtonElement>;
+  /** The reload follows a failed apply — land on the title once it is back. Not on the first load. */
+  private focusTitleAfterLoad = false;
+
   constructor(
     public dialogRef: MatDialogRef<RecalculationDialogComponent, RecalculationDialogResult>,
     @Inject(MAT_DIALOG_DATA) public data: RecalculationDialogData
@@ -83,13 +90,26 @@ export class RecalculationDialogComponent {
       next: res => {
         this.preview = res;
         this.loading = false;
+        this.refocusAfterLoad();
       },
       error: err => {
         this.preview = null;
         this.loading = false;
         this.loadError = resolveSettlementError(err, this.translate);
+        this.refocusAfterLoad();
       },
     });
+  }
+
+  private refocusAfterLoad(): void {
+    if (!this.focusTitleAfterLoad) return;
+    this.focusTitleAfterLoad = false;
+    this.focusAfterRender(() => this.dialogTitle?.nativeElement);
+  }
+
+  /** Runs after change detection has rendered the new view, so the target element exists. */
+  private focusAfterRender(target: () => HTMLElement | undefined): void {
+    setTimeout(() => target()?.focus());
   }
 
   get figures(): FigureRow[] {
@@ -178,11 +198,14 @@ export class RecalculationDialogComponent {
         // applied:false = nothing needed changing by the time it ran — that reads "No changes".
         this.preview = res;
         this.applied = res.applied === true;
+        // Saved / nothing to change: only "Close window" is left — it carries the outcome as its description.
+        this.focusAfterRender(() => this.doneBtn?.nativeElement ?? this.dialogTitle?.nativeElement);
       },
       error: err => {
         this.applying = false;
         this.toastr.error(resolveSettlementError(err, this.translate));
         // The figures may have moved (another refund landed) — show the fresh dry run.
+        this.focusTitleAfterLoad = true;
         this.load();
       },
     });

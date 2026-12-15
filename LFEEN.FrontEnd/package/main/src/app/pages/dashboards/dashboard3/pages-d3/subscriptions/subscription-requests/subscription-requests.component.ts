@@ -5,7 +5,7 @@ import { TablerIconsModule } from 'angular-tabler-icons';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { ToastrService } from 'ngx-toastr';
 import { Observable, Subscription, catchError, filter, forkJoin, map, of, switchMap } from 'rxjs';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, ParamMap, Router } from '@angular/router';
 import { MaterialModule } from 'src/app/material.module';
 import { DashboardEmptyComponent } from 'src/app/components/dashboard3/dashboard-empty/dashboard-empty.component';
 import { DashboardLoadingComponent } from 'src/app/components/dashboard3/dashboard-loading/dashboard-loading.component';
@@ -122,7 +122,12 @@ export class SubscriptionRequestsComponent implements OnInit {
         this.catalogById = new Map(catalog.map(c => [c.id, c]));
         this.rebuildRows();
       });
-    this.load();
+    // BUG-3952: the tab and page live in the URL so a copied link opens on them. Followed (not
+    // read once) since the side menu reuses this page when only the query changes; the first
+    // emission (synchronous) sets the state and makes the first load.
+    this.route.queryParamMap
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(q => this.applyUrl(q));
     this.loadPendingCount();
     this.loadTabCounts();
 
@@ -229,6 +234,7 @@ export class SubscriptionRequestsComponent implements OnInit {
         // The page we asked for no longer exists (orders dropped out) — go to the last one.
         if (!page.data.length && this.totalCount > 0 && this.currentPage > this.totalPages) {
           this.currentPage = this.totalPages;
+          this.syncUrl();
           this.load();
           return;
         }
@@ -266,10 +272,43 @@ export class SubscriptionRequestsComponent implements OnInit {
     this.loadTabCounts();
   }
 
+  /** The tab/page last read from or written to the URL — skips the echo of our own writes. */
+  private urlKey = '';
+
+  private applyUrl(q: ParamMap): void {
+    const t = q.get('tab');
+    const tab = this.tabs.find(x => x.value === t)?.value ?? 'all';
+    const n = Number(q.get('page'));
+    const page = Number.isInteger(n) && n >= 1 ? n : 1;
+    const key = `${tab}:${page}`;
+    if (key === this.urlKey) return;
+    const tabChanged = tab !== this.activeTab;
+    this.urlKey = key;
+    this.activeTab = tab;
+    this.currentPage = page;
+    this.load();
+    if (tabChanged) setTimeout(() => this.moveThumb());
+  }
+
+  /** Writes the tab and page to the URL — defaults stay out of it. */
+  private syncUrl(): void {
+    this.urlKey = `${this.activeTab}:${this.currentPage}`;
+    this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: {
+        tab: this.activeTab === 'all' ? null : this.activeTab,
+        page: this.currentPage > 1 ? this.currentPage : null,
+      },
+      queryParamsHandling: 'merge',
+      replaceUrl: true,
+    });
+  }
+
   setTab(tab: RequestTab): void {
     if (tab === this.activeTab) return;
     this.activeTab = tab;
     this.currentPage = 1;
+    this.syncUrl();
     this.load();
     this.thumbReady = true;
     setTimeout(() => this.moveThumb());
@@ -361,6 +400,7 @@ export class SubscriptionRequestsComponent implements OnInit {
   changePage(page: number): void {
     if (page < 1 || page > this.totalPages || page === this.currentPage) return;
     this.currentPage = page;
+    this.syncUrl();
     this.shellScroll?.scrollToTop();
     this.load();
   }

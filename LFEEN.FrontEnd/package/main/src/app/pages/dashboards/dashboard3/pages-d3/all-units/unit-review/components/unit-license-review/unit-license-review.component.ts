@@ -22,6 +22,7 @@ import { REVIEW_REJECTION_REASON_MAX } from '../../../../../interfaces/review-te
 import { ToastrService } from 'ngx-toastr';
 import { sectionDecisionMessage } from '../../section-decision-message';
 import { UnitReviewStepperComponent } from '../unit-review-stepper/unit-review-stepper.component';
+import { translatePlural } from 'src/app/pipes/app-plural.pipe';
 
 interface LicenseDetailItem {
   labelKey: string;
@@ -29,6 +30,30 @@ interface LicenseDetailItem {
   badgeKey?: string;
   showBadge?: boolean;
   wide?: boolean;
+  /** BUG-4100: value shown in the danger colour (expired licence). */
+  danger?: boolean;
+  /** BUG-4100: small red tag next to the value (e.g. «منتهي»). */
+  tagKey?: string;
+  /** BUG-4100: already-translated line under the value (e.g. «انتهى منذ يومين»). */
+  note?: string | null;
+}
+
+/** LicenseDocumentStatus value meaning an admin reviewed and approved the document (core enum). */
+const DOCUMENT_STATUS_APPROVED = 'Approved';
+
+const DAY_MS = 86_400_000;
+
+/**
+ * BUG-4100: the licence's expiry as a local calendar day. The API sends a date ("2026-12-13"
+ * or "2026-12-13T00:00:00"); `new Date("2026-12-13")` is UTC midnight, which would mark the
+ * licence expired from 03:00 on its last valid day in Saudi time — so read the date part.
+ */
+function expiryDay(value: string | null | undefined): Date | null {
+  if (!value) return null;
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(value);
+  if (m) return new Date(+m[1], +m[2] - 1, +m[3]);
+  const d = new Date(value);
+  return isNaN(d.getTime()) ? null : new Date(d.getFullYear(), d.getMonth(), d.getDate());
 }
 
 @Component({
@@ -73,9 +98,19 @@ export class UnitLicenseReviewComponent implements OnInit, OnDestroy {
     return this.translate.currentLang === 'en' ? 'ltr' : 'rtl';
   }
 
+  // The PDF preview's [src]. Angular compares a SafeResourceUrl by reference, so a getter
+  // returning a fresh one each change-detection cycle (header/sidebar polling runs every few
+  // seconds) re-set the iframe src and reloaded the PDF. Build it once per URL instead.
+  private previewUrl: string | null = null;
+  private previewSafeUrl: SafeResourceUrl | null = null;
+
   get safeDocumentUrl(): SafeResourceUrl | null {
-    if (!this.license?.licenseAttachmentUrl) return null;
-    return this.sanitizer.bypassSecurityTrustResourceUrl(this.license.licenseAttachmentUrl);
+    const url = this.license?.licenseAttachmentUrl ?? null;
+    if (url !== this.previewUrl) {
+      this.previewUrl = url;
+      this.previewSafeUrl = url ? this.sanitizer.bypassSecurityTrustResourceUrl(url) : null;
+    }
+    return this.previewSafeUrl;
   }
 
   get ownerInitial(): string {
@@ -100,18 +135,49 @@ export class UnitLicenseReviewComponent implements OnInit, OnDestroy {
     );
   }
 
+  /**
+   * BUG-4100: whole days from today to the expiry day (negative once it has passed), or null
+   * without an expiry date. The core never flips the status text when the date passes (the
+   * LicenseDocumentStatus enum has no "Expired"), so expiry is derived from the date only.
+   */
+  get daysToExpiry(): number | null {
+    const expiry = expiryDay(this.license?.expiryDate);
+    if (!expiry) return null;
+    const now = new Date();
+    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    return Math.round((expiry.getTime() - today.getTime()) / DAY_MS);
+  }
+
+  /** Expired only once the expiry day is over — the expiry day itself is still valid. */
+  get isExpired(): boolean {
+    const days = this.daysToExpiry;
+    return days !== null && days < 0;
+  }
+
+  private get expiryNote(): string | null {
+    const days = this.daysToExpiry;
+    if (days === null) return null;
+    return days < 0
+      ? translatePlural(this.translate, 'd3.buildReview.layout.expiredDaysAgo', -days)
+      : translatePlural(this.translate, 'd3.buildReview.layout.daysLeft', days);
+  }
+
   get licenseDetails(): LicenseDetailItem[] {
     const l = this.license;
+    const expired = this.isExpired;
     return [
       {
         labelKey: 'd3.unitReview.licenseView.details.numberLabel',
         value: l?.licenseNumber ?? null,
         badgeKey: 'd3.unitReview.licenseView.details.verifiedBadge',
-        showBadge: !!l?.licenseNumber
+        // BUG-4100: «موثق» only for a document an admin approved, and never once expired.
+        showBadge: !!l?.licenseNumber && l?.documentStatus === DOCUMENT_STATUS_APPROVED && !expired
       },
       {
         labelKey: 'd3.unitReview.licenseView.details.statusLabel',
-        value: l?.licenseStatusName ?? l?.documentStatusName ?? l?.documentStatus ?? null
+        value: l?.licenseStatusName ?? l?.documentStatusName ?? l?.documentStatus ?? null,
+        danger: expired,
+        tagKey: expired ? 'd3.buildReview.license.expiredTag' : undefined
       },
       {
         labelKey: 'd3.unitReview.licenseView.details.issueDateLabel',
@@ -119,10 +185,14 @@ export class UnitLicenseReviewComponent implements OnInit, OnDestroy {
       },
       {
         labelKey: 'd3.unitReview.licenseView.details.expiryDateLabel',
-        value: formatAppDate(l?.expiryDate, this.translate.currentLang) || null
+        value: formatAppDate(l?.expiryDate, this.translate.currentLang)
+          || this.translate.instant('d3.unitReview.licenseView.details.expiryNotSet'),
+        danger: expired,
+        note: this.expiryNote
       },
       {
-        labelKey: 'd3.unitReview.licenseView.details.sourceLabel',
+        // BUG-4100: licenseTypeName is the licence type («ترخيص وحدة»/«منشأة إيواء»), not the issuer.
+        labelKey: 'd3.unitReview.licenseView.details.licenseTypeLabel',
         value: l?.licenseTypeName ?? l?.licenseType ?? null,
         wide: true
       },
@@ -188,6 +258,9 @@ export class UnitLicenseReviewComponent implements OnInit, OnDestroy {
     if (this.isReadOnly) return;
     if (!this.unitId) return;
     const isApprove = decision === 'approved';
+    // BUG-4100: the API refuses approving an expired licence (LICENSE_EXPIRED); the button is
+    // disabled too, this only guards a stale click.
+    if (isApprove && this.isExpired) return;
 
     const dialogRef = this.dialog.open(ReviewConfirmDialogComponent, {
       width: '440px',

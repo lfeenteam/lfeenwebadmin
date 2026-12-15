@@ -55,6 +55,9 @@
     font-size: 16px;
     font-weight: 800;
     color: var(--d3-ink-900);
+
+    // Focused by script only (tabindex="-1", BUG-4134) to announce the step — not a control.
+    &:focus { outline: none; }
   }
 
   p {
@@ -559,6 +562,10 @@
 
   &::placeholder { color: var(--d3-ink-500); }
   &:focus { border-color: var(--d3-red-600); }
+
+  // BUG-4134: red focus is for the reject reason only — a hold / partial-transfer reason isn't an error.
+  &--neutral:focus { border-color: var(--d3-ink-900); }
+  &--accent:focus { border-color: var(--d3-green-600); }
 }
 
 .reject-reason-hint {

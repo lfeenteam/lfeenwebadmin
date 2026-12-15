@@ -7,7 +7,7 @@ import { TablerIconsModule } from 'angular-tabler-icons';
 import { MaterialModule } from 'src/app/material.module';
 import { SubscriptionsService } from '../../../services/subscriptions.service';
 import { IntegrationFieldType, SubscriptionIntegrationField } from '../interfaces/subscription.model';
-import { resolveSubscriptionError } from '../interfaces/subscription-error.util';
+import { atLengthLimit, resolveSubscriptionError } from '../interfaces/subscription-error.util';
 
 export interface IntegrationFieldDialogData {
   subscriptionServiceId: number;
@@ -42,6 +42,7 @@ export class IntegrationFieldDialogComponent {
   readonly fieldTypes: IntegrationFieldType[] = ['Text', 'Secret', 'Url'];
   readonly keyMax = KEY_MAX;
   readonly labelMax = LABEL_MAX;
+  readonly atLimit = atLengthLimit;
 
   labelAr = '';
   labelEn = '';

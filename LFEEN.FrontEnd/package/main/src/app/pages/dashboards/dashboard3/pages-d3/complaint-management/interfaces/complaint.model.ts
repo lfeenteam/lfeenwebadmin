@@ -283,6 +283,10 @@ export interface ClientTicket {
   currentHandler?: string;
   priority: string;
   clientName: string | null;
+  /** BUG-4107: the client's own user id (links to clients/{userId}) and phone — tells apart
+   * clients sharing the same name. Optional until every API build sends them. */
+  clientUserId?: string | null;
+  clientPhone?: string | null;
   assignedAgentName: string | null;
   /** Requested from the backend — optional until the API sends them. */
   assignedAgentUserId?: string | null;
@@ -343,6 +347,9 @@ export interface ClientTicketDetail {
   currentHandler?: string;
   priority: string;
   clientName: string | null;
+  /** BUG-4107: see ClientTicket.clientUserId / clientPhone. */
+  clientUserId?: string | null;
+  clientPhone?: string | null;
   assignedAgentName: string | null;
   /** Optional until every API build sends it. */
   assignedAgentUserId?: string | null;
@@ -617,6 +624,9 @@ export interface Complaint {
   clientNameEn?: string;
   clientInitials: string;
   clientCode: string;
+  /** BUG-4107: customer tickets — the client's user id (profile link) and phone, null when unknown. */
+  clientUserId?: string | null;
+  clientPhone?: string | null;
   status: ComplaintStatus;
   date: string;
   dateEn?: string;
@@ -648,6 +658,17 @@ export interface Complaint {
   /** Host tickets only — opened from the service (worker) app. Still type 'host'. */
   isFromWorker?: boolean;
   sourceName?: string | null;
+}
+
+/** BUG-4107: a client ticket's client id and phone as sent by the API, trimmed — blank strings
+ * count as missing. Falls back to the given values (e.g. the list row) when the source lacks them. */
+export function ticketClient(
+  src: { clientUserId?: string | null; clientPhone?: string | null } | null | undefined,
+  fallback?: { clientUserId?: string | null; clientPhone?: string | null } | null,
+): { clientUserId: string | null; clientPhone: string | null } {
+  const clientUserId = src?.clientUserId?.trim() || fallback?.clientUserId?.trim() || null;
+  const clientPhone = src?.clientPhone?.trim() || fallback?.clientPhone?.trim() || null;
+  return { clientUserId, clientPhone };
 }
 
 /** BUG-4108: a ticket's account as sent by the API, trimmed — blank strings count as missing. */

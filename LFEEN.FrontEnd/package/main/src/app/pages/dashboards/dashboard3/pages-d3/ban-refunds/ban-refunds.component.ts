@@ -3,7 +3,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { MatDialog } from '@angular/material/dialog';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, ParamMap, Router } from '@angular/router';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { TablerIconsModule } from 'angular-tabler-icons';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
@@ -240,7 +240,8 @@ export class BanRefundsComponent implements OnInit {
     if (value === this.sourceFilter) return;
     this.sourceFilter = value;
     this.currentPage = 1;
-    this.router.navigate([], { relativeTo: this.route, queryParams: { source: value || null }, queryParamsHandling: 'merge', replaceUrl: true });
+    this.urlKey = this.keyOf(this.activeTab, 1);
+    this.router.navigate([], { relativeTo: this.route, queryParams: { source: value || null, page: null }, queryParamsHandling: 'merge', replaceUrl: true });
     this.refreshAll();
   }
 
@@ -248,7 +249,8 @@ export class BanRefundsComponent implements OnInit {
     this.sanctionIdFilter = null;
     this.accountIdFilter = null;
     this.currentPage = 1;
-    this.router.navigate([], { relativeTo: this.route, queryParams: { sanctionId: null, accountId: null }, queryParamsHandling: 'merge', replaceUrl: true });
+    this.urlKey = this.keyOf(this.activeTab, 1);
+    this.router.navigate([], { relativeTo: this.route, queryParams: { sanctionId: null, accountId: null, page: null }, queryParamsHandling: 'merge', replaceUrl: true });
     this.refreshAll();
   }
 
@@ -314,7 +316,8 @@ export class BanRefundsComponent implements OnInit {
 
   clearFocus(): void {
     this.focusBooking = null;
-    this.router.navigate([], { relativeTo: this.route, queryParams: { bookingNumber: null, status: null }, queryParamsHandling: 'merge', replaceUrl: true });
+    // BUG-3952: ?status= is now the open tab, so it stays — only the highlight goes.
+    this.router.navigate([], { relativeTo: this.route, queryParams: { bookingNumber: null }, queryParamsHandling: 'merge', replaceUrl: true });
   }
 
   private scrollToFocused(): void {
@@ -329,6 +332,8 @@ export class BanRefundsComponent implements OnInit {
     const status = params.get('status')?.trim();
     const tab = this.tabs.find(t => t.id.toLowerCase() === status?.toLowerCase());
     if (tab) this.activeTab = tab.id;
+    this.currentPage = this.pageFrom(params);
+    this.urlKey = this.keyOf(this.activeTab, this.currentPage);
     const source = REFUND_SOURCES.find(s => s.toLowerCase() === params.get('source')?.trim().toLowerCase());
     if (source) this.sourceFilter = source;
     const sanctionId = Number(params.get('sanctionId'));
@@ -340,6 +345,50 @@ export class BanRefundsComponent implements OnInit {
     this.translate.onLangChange
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(() => this.load());
+    // BUG-3952: a later query change on this same page (the side menu) moves the tab/page too.
+    this.route.queryParamMap
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(q => this.applyUrl(q));
+  }
+
+  /** The tab/page last read from or written to the URL — skips the echo of our own writes. */
+  private urlKey = '';
+
+  private keyOf(tab: RefundTab, page: number): string {
+    return `${tab}:${page}`;
+  }
+
+  private pageFrom(q: ParamMap): number {
+    const n = Number(q.get('page'));
+    return Number.isInteger(n) && n >= 1 ? n : 1;
+  }
+
+  private applyUrl(q: ParamMap): void {
+    const status = q.get('status')?.trim().toLowerCase();
+    const tab = this.tabs.find(t => t.id.toLowerCase() === status)?.id ?? 'All';
+    const page = this.pageFrom(q);
+    const key = this.keyOf(tab, page);
+    if (key === this.urlKey) return;
+    this.urlKey = key;
+    this.activeTab = tab;
+    this.currentPage = page;
+    this.openIds.clear();
+    setTimeout(() => this.moveThumb());
+    this.load();
+  }
+
+  /** The tab (as ?status=, already read on open) and the page go in the URL — defaults stay out. */
+  private syncUrl(): void {
+    this.urlKey = this.keyOf(this.activeTab, this.currentPage);
+    this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: {
+        status: this.activeTab === 'All' ? null : this.activeTab,
+        page: this.currentPage > 1 ? this.currentPage : null,
+      },
+      queryParamsHandling: 'merge',
+      replaceUrl: true,
+    });
   }
 
   setTab(tab: RefundTab): void {
@@ -349,6 +398,7 @@ export class BanRefundsComponent implements OnInit {
     this.activeTab = tab;
     this.currentPage = 1;
     this.openIds.clear();
+    this.syncUrl();
     setTimeout(() => this.moveThumb());
     this.load();
   }
@@ -356,6 +406,7 @@ export class BanRefundsComponent implements OnInit {
   changePage(page: number): void {
     if (page < 1 || page > this.totalPages || page === this.currentPage) return;
     this.currentPage = page;
+    this.syncUrl();
     this.load();
   }
 
@@ -368,6 +419,13 @@ export class BanRefundsComponent implements OnInit {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: res => {
+          // A page past the end (e.g. an old link): go to the last one.
+          if (!res.items.length && res.totalCount > 0 && this.currentPage > Math.ceil(res.totalCount / PAGE_SIZE)) {
+            this.currentPage = Math.ceil(res.totalCount / PAGE_SIZE);
+            this.syncUrl();
+            this.load();
+            return;
+          }
           this.rows = res.items;
           this.totalCount = res.totalCount;
           this.counts[this.activeTab] = res.totalCount;

@@ -119,19 +119,21 @@ export class OperationAuditsService {
       )
       .subscribe();
 
-    // Names come localized by Accept-Language, so the catalog is re-read on a language change.
+    // Re-read on a language change: harmless for the current bilingual body (nameAr/nameEn),
+    // and keeps names right if the API ever localizes by Accept-Language instead.
     toObservable(computed(() => ({ active: this.active(), lang: this.lang() })))
       .pipe(
         filter(({ active }) => active),
-        switchMap(() =>
+        switchMap(({ lang }) =>
           this.http.get<unknown>(`${this.apiUrl}/catalog`).pipe(
+            map(res => parseCatalogGroups(res, lang)),
             // Any failure (older API without the endpoint, 403, network) keeps the built-in list.
             catchError(() => of(null))
           )
         ),
         takeUntilDestroyed()
       )
-      .subscribe(res => this.catalogGroups.set(parseCatalogGroups(res)));
+      .subscribe(groups => this.catalogGroups.set(groups));
 
     this.search$
       .pipe(
@@ -185,6 +187,15 @@ export class OperationAuditsService {
 
   goToPage(page: number): void {
     if (page < 1 || page > this.totalPages() || page === this.filters().page) return;
+    this.filters.update(f => ({ ...f, page }));
+  }
+
+  /**
+   * A page read from the URL (BUG-3952): set before the first load, when totalPages isn't
+   * known yet — so no upper bound here (goToPage keeps it for the pager).
+   */
+  setPage(page: number): void {
+    if (!Number.isInteger(page) || page < 1 || page === this.filters().page) return;
     this.filters.update(f => ({ ...f, page }));
   }
 
@@ -246,18 +257,38 @@ function firstText(record: CatalogRecord, keys: string[]): string {
   return '';
 }
 
-/**
- * Reads GET operation-audits/catalog: { groups: [{ key, name, actions: [{ code, name }] }] }.
- * Also accepts the body wrapped in `data` or sent as a bare array. Returns null when
- * nothing usable came back, so the caller falls back to the built-in groups.
- */
-export function parseCatalogGroups(res: unknown): AdminAuditActionGroup[] | null {
+/** Groups list, wherever the body puts it. */
+function catalogGroupList(res: unknown): unknown[] | null {
+  if (Array.isArray(res)) return res;
   const body = asRecord(res);
-  const data = body ? asRecord(body['data']) : null;
-  const rawGroups = Array.isArray(res)
-    ? res
-    : (body?.['groups'] ?? data?.['groups'] ?? (Array.isArray(body?.['data']) ? body?.['data'] : null));
-  if (!Array.isArray(rawGroups)) return null;
+  if (!body) return null;
+  const data = body['data'];
+  const dataRecord = asRecord(data);
+  const list =
+    body['actionGroups'] ??
+    body['groups'] ??
+    dataRecord?.['actionGroups'] ??
+    dataRecord?.['groups'] ??
+    (Array.isArray(data) ? data : null);
+  return Array.isArray(list) ? list : null;
+}
+
+/**
+ * Reads GET operation-audits/catalog. The API sends both languages:
+ *   { actionGroups: [{ group, nameAr, nameEn, actions: [{ actionCode, textAr, textEn }] }] }
+ * and the name for `lang` is picked here (the other language is the fallback).
+ * A single-language body ({ groups: [{ key, name, actions: [{ code, name }] }] }), one
+ * wrapped in `data`, or a bare array are read too. Returns null when nothing usable came
+ * back, so the caller falls back to the built-in groups.
+ */
+export function parseCatalogGroups(res: unknown, lang = 'ar'): AdminAuditActionGroup[] | null {
+  const rawGroups = catalogGroupList(res);
+  if (!rawGroups) return null;
+
+  const isAr = (lang || 'ar').toLowerCase().startsWith('ar');
+  const [own, other] = isAr ? ['Ar', 'En'] : ['En', 'Ar'];
+  const localized = (record: CatalogRecord, bases: string[], plain: string[]) =>
+    firstText(record, [...bases.map(b => b + own), ...plain, ...bases.map(b => b + other)]);
 
   const seen = new Set<string>();
   const groups: AdminAuditActionGroup[] = [];
@@ -265,7 +296,7 @@ export function parseCatalogGroups(res: unknown): AdminAuditActionGroup[] | null
   for (const raw of rawGroups) {
     const group = asRecord(raw);
     if (!group) continue;
-    const key = firstText(group, ['key', 'code']);
+    const key = firstText(group, ['group', 'key', 'code']);
     const rawActions = group['actions'] ?? group['codes'] ?? group['items'];
     if (!key || !Array.isArray(rawActions)) continue;
 
@@ -273,17 +304,17 @@ export function parseCatalogGroups(res: unknown): AdminAuditActionGroup[] | null
     const codeNames: Record<string, string> = {};
     for (const rawAction of rawActions) {
       const action = asRecord(rawAction);
-      const code = typeof rawAction === 'string' ? rawAction.trim() : action ? firstText(action, ['code', 'actionCode']) : '';
+      const code = typeof rawAction === 'string' ? rawAction.trim() : action ? firstText(action, ['actionCode', 'code']) : '';
       // A code belongs to one group only; a duplicate would render twice in mat-select.
       if (!code || seen.has(code)) continue;
       seen.add(code);
       codes.push(code);
-      const name = action ? firstText(action, ['name', 'text', 'actionText', 'displayName']) : '';
+      const name = action ? localized(action, ['text', 'name'], ['name', 'text', 'actionText', 'displayName']) : '';
       if (name) codeNames[code] = name;
     }
     if (!codes.length) continue;
 
-    const name = firstText(group, ['name', 'text', 'displayName']);
+    const name = localized(group, ['name', 'text'], ['name', 'text', 'displayName']);
     groups.push({ key, codes, ...(name ? { name } : {}), codeNames });
   }
 

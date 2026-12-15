@@ -38,7 +38,7 @@
     <div class="cb-tools__end">
       <label class="cb-search">
         <i-tabler name="search" class="icon-16"></i-tabler>
-        <input type="search" [value]="searchQuery" (input)="onSearch($any($event.target).value)"
+        <input type="search" [maxLength]="searchMax" [value]="searchQuery" (input)="onSearch($any($event.target).value)"
                [placeholder]="'d3.chargebacks.searchPlaceholder' | translate"
                [attr.aria-label]="'d3.chargebacks.searchPlaceholder' | translate" />
       </label>

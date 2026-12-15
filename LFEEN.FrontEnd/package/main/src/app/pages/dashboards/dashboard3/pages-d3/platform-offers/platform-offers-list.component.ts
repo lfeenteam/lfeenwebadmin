@@ -15,6 +15,7 @@ import { CoreService } from 'src/app/services/core.service';
 import { OfferConfirmDialogComponent } from './components/offer-confirm-dialog/offer-confirm-dialog.component';
 import { getVisiblePages } from 'src/app/utils/pagination.util';
 import { extractApiErrorMessage, extractApiFieldErrors } from '../../utils/api-error.util';
+import { ADMIN_SEARCH_MAX_LENGTH, clampSearch } from '../../utils/search-text.util';
 import {
   OfferTriggerType,
   PlatformOfferListItem,
@@ -102,6 +103,8 @@ export class PlatformOffersListComponent implements OnInit, OnDestroy {
    *  Keyed by URL, so a replaced banner is tried again. */
   private brokenBanners = signal<ReadonlySet<string>>(new Set());
   search = '';
+  /** The API rejects a longer search with a 400 (BUG-3872). */
+  readonly searchMax = ADMIN_SEARCH_MAX_LENGTH;
   triggerType = '';
   offerStatus = '';
   minDiscount?: number;
@@ -399,6 +402,7 @@ export class PlatformOffersListComponent implements OnInit, OnDestroy {
     this.destroy$.complete();
   }
   onSearch(v: string) {
+    v = clampSearch(v);
     this.search = v;
     this.search$.next(v.trim());
   }

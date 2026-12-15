@@ -18,6 +18,7 @@ import { getVisiblePages } from 'src/app/utils/pagination.util';
 import { ClientsService } from '../../../services/clients.service';
 import { ClientListItem, ClientProfileFilter, ClientSanctionFilter, clientName } from '../../../interfaces/client.model';
 import { isForbiddenError } from '../../../utils/transport-error.util';
+import { ADMIN_SEARCH_MAX_LENGTH, clampSearch } from '../../../utils/search-text.util';
 
 const PAGE_SIZE = 20;
 const SANCTION_VALUES: ClientSanctionFilter[] = ['', 'active', 'suspension', 'ban', 'none'];
@@ -48,6 +49,8 @@ export class ClientsListComponent implements OnInit {
 
   tab: 'clients' | 'sanctions' = 'clients';
   search = '';
+  /** The API rejects a longer search with a 400 (BUG-3872). */
+  readonly searchMax = ADMIN_SEARCH_MAX_LENGTH;
   sanction: ClientSanctionFilter = '';
   profile: ClientProfileFilter = '';
   currentPage = 1;
@@ -91,7 +94,8 @@ export class ClientsListComponent implements OnInit {
       return;
     }
 
-    const search = q.get('search') ?? '';
+    // An address edited by hand can carry a longer search than the box allows (BUG-3872).
+    const search = clampSearch(q.get('search'));
     const s = (q.get('sanction') ?? '') as ClientSanctionFilter;
     const sanction = SANCTION_VALUES.includes(s) ? s : '';
     const p = (q.get('profile') ?? '') as ClientProfileFilter;
@@ -140,6 +144,7 @@ export class ClientsListComponent implements OnInit {
   }
 
   onSearch(value: string): void {
+    value = clampSearch(value);
     this.search = value;
     this.search$.next(value.trim());
   }

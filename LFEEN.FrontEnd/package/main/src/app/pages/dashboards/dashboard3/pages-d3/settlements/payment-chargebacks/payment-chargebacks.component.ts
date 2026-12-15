@@ -21,6 +21,7 @@ import {
 import { resolveChargebackError } from '../interfaces/chargeback-error.util';
 import { paymentMethodKey } from '../interfaces/settlement-labels.util';
 import { PaymentChargebacksService } from '../services/payment-chargebacks.service';
+import { ADMIN_SEARCH_MAX_LENGTH, clampSearch } from '../../../utils/search-text.util';
 import { ChargebackDialogComponent, ChargebackDialogData, ChargebackDialogResult } from './chargeback-dialog/chargeback-dialog.component';
 
 type StatusFilter = 'all' | 'Open' | 'Won' | 'Lost';
@@ -64,6 +65,8 @@ export class PaymentChargebacksComponent implements OnInit {
   items: PaymentChargeback[] = [];
   /** Sent to the API (filtered before paging, so the count and pages follow it). */
   searchQuery = '';
+  /** The API rejects a longer search with a 400 (BUG-3872). */
+  readonly searchMax = ADMIN_SEARCH_MAX_LENGTH;
   private readonly search$ = new Subject<string>();
   totalCount = 0;
   openCount: number | null = null;
@@ -110,6 +113,7 @@ export class PaymentChargebacksComponent implements OnInit {
   }
 
   onSearch(value: string): void {
+    value = clampSearch(value);
     this.searchQuery = value;
     this.search$.next(value);
   }

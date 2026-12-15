@@ -329,16 +329,20 @@
                 <label class="field-label" for="tier-name-ar">{{ 'd3.serviceTiers.form.nameAr' | translate }} *</label>
                 <input id="tier-name-ar" type="text" class="inline-input" [attr.maxlength]="tierNameMax" [(ngModel)]="newTier.nameAr"
                   [placeholder]="'d3.serviceTiers.form.nameArPlaceholder' | translate" />
+                @if (atLimit(newTier.nameAr, tierNameMax)) { <span class="tier-form-hint limit-hint">{{ 'd3.subscriptionErrors.maxLength' | translate: { max: tierNameMax } }}</span> }
               </div>
               <div class="tier-form-field">
                 <label class="field-label" for="tier-name-en">{{ 'd3.serviceTiers.form.nameEn' | translate }} *</label>
                 <input id="tier-name-en" type="text" class="inline-input" dir="ltr" [attr.maxlength]="tierNameMax" [(ngModel)]="newTier.nameEn" placeholder="Premium" />
+                @if (atLimit(newTier.nameEn, tierNameMax)) { <span class="tier-form-hint limit-hint">{{ 'd3.subscriptionErrors.maxLength' | translate: { max: tierNameMax } }}</span> }
               </div>
               <div class="tier-form-field">
                 <label class="field-label" for="tier-key">{{ 'd3.serviceTiers.form.key' | translate }} *</label>
                 <input id="tier-key" type="text" class="inline-input" dir="ltr" [attr.maxlength]="tierKeyMax" [(ngModel)]="newTier.key" placeholder="premium" />
                 @if (newTierKeyInvalid) {
                   <span class="field-error">{{ 'd3.serviceTiers.keyInvalid' | translate }}</span>
+                } @else if (atLimit(newTier.key, tierKeyMax)) {
+                  <span class="tier-form-hint limit-hint">{{ 'd3.subscriptionErrors.maxLength' | translate: { max: tierKeyMax } }}</span>
                 } @else {
                   <span class="tier-form-hint">{{ 'd3.serviceTiers.form.keyHint' | translate }}</span>
                 }
@@ -521,6 +525,10 @@
             </button>
           </div>
         </div>
+        <!-- Outside .inline-form so its 3-column grid stays as it is. -->
+        @if (atLimit(newFeature.textAr, featureTextMax) || atLimit(newFeature.textEn, featureTextMax)) {
+          <span class="tier-form-hint limit-hint d-block m-t-8">{{ 'd3.subscriptionErrors.maxLength' | translate: { max: featureTextMax } }}</span>
+        }
       }
 
       <p class="section-desc m-t-12 m-b-0">{{ 'd3.serviceFeatures.note' | translate }}</p>

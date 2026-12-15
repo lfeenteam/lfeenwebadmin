@@ -48,6 +48,11 @@
           <i-tabler name="file-off"></i-tabler>
         </div>
       }
+      @if (!isLoading && isExpired) {
+        <div class="expired-overlay">
+          <span class="expired-stamp">{{ 'd3.buildReview.license.expiredTag' | translate }}</span>
+        </div>
+      }
     </div>
   </section>
 
@@ -63,7 +68,15 @@
         @for (item of licenseDetails; track item.labelKey) {
           <div class="detail-item" [class.detail-item--wide]="item.wide">
             <span class="detail-label">{{ item.labelKey | translate }}</span>
-            <strong>{{ item.value || '-' }}</strong>
+            <div class="detail-value-row">
+              <strong [class.is-danger]="item.danger">{{ item.value || '-' }}</strong>
+              @if (item.tagKey) {
+                <span class="expired-tag">{{ item.tagKey | translate }}</span>
+              }
+            </div>
+            @if (item.note) {
+              <small class="detail-note" [class.is-danger]="item.danger">{{ item.note }}</small>
+            }
             @if (item.badgeKey && item.showBadge) {
               <span class="verified-badge">
                 <i-tabler name="circle-check"></i-tabler>
@@ -131,12 +144,18 @@
         <i-tabler name="circle-x"></i-tabler>
       </button>
       <button class="btn btn-approve" type="button"
-              [disabled]="!!rejectionNote.trim()"
+              [disabled]="!!rejectionNote.trim() || isExpired"
               (click)="submitDecision('approved')">
         <span>{{ 'd3.unitReview.licenseView.approveBtn' | translate }}</span>
         <i-tabler name="circle-check"></i-tabler>
       </button>
     </div>
+    @if (isExpired) {
+      <p class="expired-approve-hint">
+        <i-tabler name="alert-triangle"></i-tabler>
+        <span>{{ 'd3.unitReview.licenseView.expiredApproveHint' | translate }}</span>
+      </p>
+    }
     </div>
   } @else {
     <div class="uss-decision uss-decision--ro">

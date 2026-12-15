@@ -227,6 +227,13 @@ export class SettlementDetailDialogComponent {
   isDragging = false;
   @ViewChild('receiptDropzone') private receiptDropzone?: ElementRef<HTMLButtonElement>;
   @ViewChild('receiptRemoveBtn') private receiptRemoveBtn?: ElementRef<HTMLButtonElement>;
+  // BUG-4134: the button that opens a confirmation step is removed with the details step,
+  // so focus is moved into the new step instead of falling to <body>.
+  @ViewChild('stepTitle') private stepTitle?: ElementRef<HTMLElement>;
+  // BUG-3881: the confirm button is removed with its step too — the success views start on their close button.
+  @ViewChild('successCloseBtn') private successCloseBtn?: ElementRef<HTMLButtonElement>;
+  @ViewChild('rejectReasonInput') private rejectReasonInput?: ElementRef<HTMLTextAreaElement>;
+  @ViewChild('holdReasonInput') private holdReasonInput?: ElementRef<HTMLTextAreaElement>;
   // The host changed their IBAN after this dialog was opened. The money was most likely
   // already sent to the old one, so this needs a person to check — never a silent retry
   // against the new IBAN, which would record a transfer that didn't happen.
@@ -330,24 +337,41 @@ export class SettlementDetailDialogComponent {
     this.actionError = null;
     this.step = 'confirmTransfer';
     this.dialogRef.updateSize(NARROW_WIDTH);
+    // BUG-3881: the first control is the IBAN "Copy" button, which says nothing about the step —
+    // land on the step title so "Confirm transfer and upload the receipt" is announced.
+    this.focusStep(() => undefined);
   }
 
   goToConfirmReject(): void {
     this.actionError = null;
     this.step = 'confirmReject';
     this.dialogRef.updateSize(NARROW_WIDTH);
+    this.focusStep(() => this.rejectReasonInput?.nativeElement);
   }
 
   goToConfirmHold(): void {
     this.actionError = null;
     this.step = 'confirmHold';
     this.dialogRef.updateSize(NARROW_WIDTH);
+    this.focusStep(() => this.holdReasonInput?.nativeElement);
   }
 
   goToConfirmRelease(): void {
     this.actionError = null;
     this.step = 'confirmRelease';
     this.dialogRef.updateSize(NARROW_WIDTH);
+    // No field here and the first control is "Cancel" — land on the step title so it is announced.
+    this.focusStep(() => undefined);
+  }
+
+  /** Focus the new step's first field, falling back to its title (never <body>). */
+  private focusStep(target: () => HTMLElement | undefined): void {
+    this.focusAfterRender(() => target() ?? this.stepTitle?.nativeElement);
+  }
+
+  /** Success / reject-success: "Close window" — it is described by the view's title and message, so both are read out. */
+  private focusSuccess(): void {
+    this.focusAfterRender(() => this.successCloseBtn?.nativeElement);
   }
 
   // ── Hold / release-hold (BUG-3879) ──────────────────────────
@@ -418,6 +442,7 @@ export class SettlementDetailDialogComponent {
         this.rejectionTime = parseApiUtc(res.lastActionAtUtc) ?? new Date();
         this.submitting = false;
         this.step = 'rejectSuccess';
+        this.focusSuccess();
       },
       error: err => this.handleActionError(err),
     });
@@ -588,6 +613,7 @@ export class SettlementDetailDialogComponent {
         this.applyExecutionResult(res);
         this.submitting = false;
         this.step = 'success';
+        this.focusSuccess();
       },
       error: err => {
         // The backend doesn't hold the receipt after all — the next attempt uploads it again.

@@ -1,7 +1,7 @@
 import { Component, DestroyRef, ElementRef, HostListener, OnInit, QueryList, ViewChildren, afterNextRender, inject, NgZone } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { Router } from '@angular/router';
+import { ActivatedRoute, ParamMap, Router } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Subject, Subscription, debounceTime, distinctUntilChanged } from 'rxjs';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
@@ -10,9 +10,11 @@ import { ToastrService } from 'ngx-toastr';
 import { AdditionalConditionsReviewComponent } from 'src/app/components/dashboard3/additional-conditions-review/additional-conditions-review.component';
 import { DashboardEmptyComponent } from 'src/app/components/dashboard3/dashboard-empty/dashboard-empty.component';
 import { AdditionalConditionsService } from '../../services/additional-conditions.service';
+import { ADMIN_SEARCH_MAX_LENGTH, clampSearch } from '../../utils/search-text.util';
 import { AdditionalConditionListResult, AdditionalConditionScope, AdminAdditionalCondition } from '../../interfaces/additional-condition.model';
 import { LoginService } from '../../services/login/login.service';
 import { PAGE_ACCESS, PageAccessRule, canAccessPage } from 'src/app/guards/page-access';
+import { ScrollHintDirective } from '../../directives/scroll-hint.directive';
 
 const PAGE_SIZE = 20;
 
@@ -40,13 +42,14 @@ const STATUS_FILTER: Record<ConditionsView, 'Pending' | 'Approved' | 'Rejected'>
 @Component({
   selector: 'app-additional-conditions-pending',
   standalone: true,
-  imports: [CommonModule, FormsModule, TranslateModule, TablerIconsModule, AdditionalConditionsReviewComponent, DashboardEmptyComponent],
+  imports: [CommonModule, FormsModule, TranslateModule, TablerIconsModule, AdditionalConditionsReviewComponent, DashboardEmptyComponent, ScrollHintDirective],
   templateUrl: './additional-conditions-pending.component.html',
   styleUrl: './additional-conditions-pending.component.scss'
 })
 export class AdditionalConditionsPendingComponent implements OnInit {
   private service = inject(AdditionalConditionsService);
   private router = inject(Router);
+  private route = inject(ActivatedRoute);
   private translate = inject(TranslateService);
   private toastr = inject(ToastrService);
   private destroyRef = inject(DestroyRef);
@@ -60,11 +63,14 @@ export class AdditionalConditionsPendingComponent implements OnInit {
   // when the admin can open it. Should none match (page reached through another
   // permission), every tab is kept and the API's answer decides.
   readonly tabs: AdditionalConditionScope[] = this.allowedTabs();
-  activeTab: AdditionalConditionScope = DEFAULT_TAB_PRIORITY.find(s => this.tabs.includes(s)) ?? 'property';
+  private readonly defaultTab: AdditionalConditionScope = DEFAULT_TAB_PRIORITY.find(s => this.tabs.includes(s)) ?? 'property';
+  activeTab: AdditionalConditionScope = this.defaultTab;
   counts: Record<AdditionalConditionScope, number | null> = { account: null, property: null, unit: null };
 
   items: AdminAdditionalCondition[] = [];
   search = '';
+  /** The API rejects a longer search with a 400 (BUG-3872). */
+  readonly searchMax = ADMIN_SEARCH_MAX_LENGTH;
   pageNumber = 1;
   hasNextPage = false;
   isLoading = false;
@@ -140,8 +146,55 @@ export class AdditionalConditionsPendingComponent implements OnInit {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(() => { this.load(); setTimeout(() => this.moveThumb()); });
 
+    // BUG-3952: the status view and the level live in the URL (?view=approved&scope=unit) so a
+    // copied link opens on them. Followed (not read once) since the side menu reuses this page
+    // when only the query changes; the first emission (synchronous) only sets the state.
+    let first = true;
+    this.route.queryParamMap
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(q => { this.applyUrl(q, first); first = false; });
+
     this.loadCounts();
     this.load();
+  }
+
+  /** The view/level last read from or written to the URL — skips the echo of our own writes. */
+  private urlKey = '';
+
+  private applyUrl(q: ParamMap, first: boolean): void {
+    const v = q.get('view') as ConditionsView;
+    const view = this.views.includes(v) ? v : 'pending';
+    const s = q.get('scope') as AdditionalConditionScope;
+    const scope = this.tabs.includes(s) ? s : this.defaultTab;
+    const key = `${view}:${scope}`;
+    if (key === this.urlKey) return;
+    this.urlKey = key;
+    const viewChanged = view !== this.activeView;
+    const scopeChanged = scope !== this.activeTab;
+    this.activeView = view;
+    this.activeTab = scope;
+    if (first || (!viewChanged && !scopeChanged)) return;
+    this.summary = null;
+    if (viewChanged) {
+      this.counts = { account: null, property: null, unit: null };
+      this.loadCounts();
+    }
+    this.load();
+    setTimeout(() => this.moveThumb());
+  }
+
+  /** Writes the view and level to the URL — defaults stay out of it. */
+  private syncUrl(): void {
+    this.urlKey = `${this.activeView}:${this.activeTab}`;
+    this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: {
+        view: this.activeView === 'pending' ? null : this.activeView,
+        scope: this.activeTab === this.defaultTab ? null : this.activeTab,
+      },
+      queryParamsHandling: 'merge',
+      replaceUrl: true,
+    });
   }
 
   private allowedTabs(): AdditionalConditionScope[] {
@@ -157,6 +210,7 @@ export class AdditionalConditionsPendingComponent implements OnInit {
     this.thumbReady = true;
     if (view === this.activeView) return;
     this.activeView = view;
+    this.syncUrl();
     this.counts = { account: null, property: null, unit: null };
     this.loadCounts();
     this.load();
@@ -167,6 +221,7 @@ export class AdditionalConditionsPendingComponent implements OnInit {
     this.thumbReady = true;
     if (tab === this.activeTab) return;
     this.activeTab = tab;
+    this.syncUrl();
     this.summary = null;
     this.moveThumb();
     this.load();
@@ -181,6 +236,8 @@ export class AdditionalConditionsPendingComponent implements OnInit {
   }
 
   onSearch(value: string): void {
+    value = clampSearch(value);
+    this.search = value;
     this.search$.next(value.trim());
   }
 

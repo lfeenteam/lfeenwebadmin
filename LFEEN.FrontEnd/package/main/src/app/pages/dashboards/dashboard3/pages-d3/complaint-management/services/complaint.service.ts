@@ -1,7 +1,7 @@
 import { Injectable, inject, signal } from '@angular/core';
 import { HttpClient, HttpErrorResponse, HttpParams } from '@angular/common/http';
 import { EMPTY, Observable, delay, expand, map, of, reduce } from 'rxjs';
-import { isClosedTicketStatus, AssignableEmployee, AssignableEmployeePage, AssignClientTicketRequest, AssignTicketRequest, ChatMessage, ClientChatMessageOption, ClientChatMessageOptions, ClientChat,ClientChatMessage, ClientTicket, ClientTicketDetail, ClientTicketListResponse, ClientTicketMessage, ClientTicketMessagesPage, ClientTicketMessageAttachment, ClientTicketQueryParams, ClientTicketQueueQueryParams, Complaint, ComplaintStatus, AR_DATE_LOCALE, EmployeeComplaintDetail, EmployeeComplaintListItem, EmployeeComplaintListResponse, EmployeeComplaintQueryParams, Ticket, TicketActionResult, TicketDetail, TicketListResponse, ResolvedOutcome, TicketPropertyFilterItem, TicketQueryParams, TicketsOverviewItem, TicketsOverviewQueryParams, TicketsOverviewResponse, UpdateClientTicketStatusRequest, UpdateStatusRequest, ticketAccount } from '../interfaces/complaint.model';
+import { isClosedTicketStatus, AssignableEmployee, AssignableEmployeePage, AssignClientTicketRequest, AssignTicketRequest, ChatMessage, ClientChatMessageOption, ClientChatMessageOptions, ClientChat,ClientChatMessage, ClientTicket, ClientTicketDetail, ClientTicketListResponse, ClientTicketMessage, ClientTicketMessagesPage, ClientTicketMessageAttachment, ClientTicketQueryParams, ClientTicketQueueQueryParams, Complaint, ComplaintStatus, AR_DATE_LOCALE, EmployeeComplaintDetail, EmployeeComplaintListItem, EmployeeComplaintListResponse, EmployeeComplaintQueryParams, Ticket, TicketActionResult, TicketDetail, TicketListResponse, ResolvedOutcome, TicketPropertyFilterItem, TicketQueryParams, TicketsOverviewItem, TicketsOverviewQueryParams, TicketsOverviewResponse, UpdateClientTicketStatusRequest, UpdateStatusRequest, ticketAccount, ticketClient } from '../interfaces/complaint.model';
 import { ClientRatingByAgentItem, ClientRatingByAgentQueryParams, ClientRatingListResponse, ClientRatingQueryParams } from '../interfaces/ratings.model';
 import { PaginatedEmployeeResponse } from '../../../interfaces/department.model';
 import { PaginatedPropertyResponse } from '../../../interfaces/building-card.model';
@@ -389,13 +389,16 @@ export class ComplaintService {
 
   mapClientTicketToComplaint(t: ClientTicket): Complaint {
     const clientName = t.clientName ?? '-';
+    // BUG-4107: the phone under the name tells apart clients sharing the same name.
+    const client = ticketClient(t);
     return {
       id: t.externalId ?? '-',
       chatExternalId: t.chatExternalId,
       ticketId: t.sessionNumber ?? t.ticketNumber ?? '-',
       clientName,
       clientInitials: this.getInitials(clientName),
-      clientCode: '-',
+      clientCode: client.clientPhone ?? '-',
+      ...client,
       status: this.mapClientTicketStatus(t.status),
       department: t.department,
       date: t.createdAt ? new Date(t.createdAt).toLocaleDateString(AR_DATE_LOCALE, { year: 'numeric', month: 'short', day: 'numeric' }) : '-',
@@ -418,13 +421,15 @@ export class ComplaintService {
 
   mapClientTicketDetailToComplaint(detail: ClientTicketDetail, fallback?: Complaint): Complaint {
     const clientName = detail.clientName || fallback?.clientName || '-';
+    const client = ticketClient(detail, fallback);
 
     return {
       id: detail.externalId,
       ticketId: detail.sessionNumber ?? detail.ticketNumber ?? '-',
       clientName,
       clientInitials: this.getInitials(clientName),
-      clientCode: fallback?.clientCode ?? '-',
+      clientCode: client.clientPhone ?? fallback?.clientCode ?? '-',
+      ...client,
       status: this.mapClientTicketStatus(detail.status),
       date: new Date(detail.createdAt).toLocaleDateString(AR_DATE_LOCALE, { year: 'numeric', month: 'short', day: 'numeric' }),
       dateEn: new Date(detail.createdAt).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' }),
@@ -520,6 +525,8 @@ export class ComplaintService {
     const session = chat.sessions.find(s => s.externalId === chat.currentSessionExternalId)
       ?? chat.sessions[chat.sessions.length - 1];
     const clientName = fallback?.clientName || '-';
+    // The chat payload has no client fields — keep the ones the list/detail already had.
+    const client = ticketClient(fallback);
 
     if (!session) {
       return {
@@ -529,6 +536,7 @@ export class ComplaintService {
         clientName,
         clientInitials: this.getInitials(clientName),
         clientCode: fallback?.clientCode ?? '-',
+        ...client,
         status: fallback?.status ?? 'new',
         date: fallback?.date ?? '-',
         dateEn: fallback?.dateEn ?? '-',
@@ -548,6 +556,7 @@ export class ComplaintService {
       clientName,
       clientInitials: this.getInitials(clientName),
       clientCode: fallback?.clientCode ?? '-',
+      ...client,
       status: this.mapClientTicketStatus(session.status),
       date: new Date(session.createdAt).toLocaleDateString(AR_DATE_LOCALE, { year: 'numeric', month: 'short', day: 'numeric' }),
       dateEn: new Date(session.createdAt).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' }),

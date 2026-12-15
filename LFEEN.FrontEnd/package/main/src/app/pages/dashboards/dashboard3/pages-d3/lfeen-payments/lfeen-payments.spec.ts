@@ -327,6 +327,68 @@ describe('LfeenPaymentsService (TAS-3055)', () => {
     req.flush({ success: true, data: [] });
   });
 
+  describe('allMerchants (a system\'s merchants without the 500 cap)', () => {
+    const mer = (id: string, clientKey = 'c1') => ({ id, clientKey, status: 'active' });
+    const page = (items: unknown[], pageNumber: number, totalPages: number, totalCount: number) =>
+      ({ success: true, data: { items, pageNumber, pageSize: 100, totalCount, totalPages, hasNextPage: pageNumber < totalPages, hasPreviousPage: pageNumber > 1 } });
+    const isMerchants = (r: { url: string }) => r.url.endsWith('/api/admin/lfeen-payments/merchants');
+
+    it('asks the server for the system, 100 a page, and reads every page in order', () => {
+      let out: PayMerchant[] = [];
+      service.allMerchants('c1').subscribe(l => (out = l));
+      const p1 = http.expectOne(isMerchants);
+      expect(p1.request.params.get('client')).toBe('c1');
+      expect(p1.request.params.get('pageSize')).toBe('100');
+      expect(p1.request.params.get('pageNumber')).toBe('1');
+      p1.flush(page([mer('a'), mer('b')], 1, 3, 5));
+      const p2 = http.expectOne(isMerchants);
+      expect(p2.request.params.get('pageNumber')).toBe('2');
+      p2.flush(page([mer('b'), mer('c')], 2, 3, 5)); // b slid over a page boundary: kept once
+      const p3 = http.expectOne(isMerchants);
+      expect(p3.request.params.get('pageNumber')).toBe('3');
+      p3.flush(page([mer('d')], 3, 3, 5));
+      expect(out.map(m => m.id)).toEqual(['a', 'b', 'c', 'd']);
+    });
+
+    it('makes one call for a single page and none more for an empty system', () => {
+      let out: PayMerchant[] | null = null;
+      service.allMerchants('c1').subscribe(l => (out = l));
+      http.expectOne(isMerchants).flush(page([], 1, 0, 0));
+      expect(out!).toEqual([]);
+    });
+
+    it('without a system reads all merchants (no client param)', () => {
+      service.allMerchants().subscribe();
+      const req = http.expectOne(isMerchants);
+      expect(req.request.params.has('client')).toBeFalse();
+      req.flush(page([mer('a')], 1, 1, 1));
+    });
+
+    it('on a v1 API (array answer) filters the system here, as before', () => {
+      let out: PayMerchant[] = [];
+      service.allMerchants('c1').subscribe(l => (out = l));
+      http.expectOne(isMerchants).flush({ success: true, data: [mer('a'), mer('x', 'c2'), mer('b')] });
+      expect(out.map(m => m.id)).toEqual(['a', 'b']);
+    });
+
+    it('falls back to the v1 list when the paged call fails', () => {
+      let out: PayMerchant[] = [];
+      service.allMerchants('c1').subscribe(l => (out = l));
+      http.expectOne(isMerchants).flush({ success: false, errorCode: 'LFEEN_PAYMENTS_FILTER_INVALID' }, { status: 400, statusText: 'Bad Request' });
+      const v1 = http.expectOne(r => isMerchants(r) && !r.params.has('pageNumber'));
+      v1.flush({ success: true, data: [mer('a'), mer('x', 'c2')] });
+      expect(out.map(m => m.id)).toEqual(['a']);
+    });
+
+    it('still reports an error when the v1 list fails too', () => {
+      let failed = false;
+      service.allMerchants('c1').subscribe({ error: () => (failed = true) });
+      http.expectOne(isMerchants).flush(null, { status: 403, statusText: 'Forbidden' });
+      http.expectOne(r => isMerchants(r) && !r.params.has('pageNumber')).flush(null, { status: 403, statusText: 'Forbidden' });
+      expect(failed).toBeTrue();
+    });
+  });
+
   it('sends force only when asked, with the reason', () => {
     service.setMerchantStatus('m1', { status: 'active', reason: null, force: true }).subscribe();
     const req = http.expectOne(r => r.url.endsWith('/merchants/m1/status'));

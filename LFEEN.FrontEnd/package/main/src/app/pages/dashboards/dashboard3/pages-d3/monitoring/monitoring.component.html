@@ -24,7 +24,7 @@
 
     @if (phase === 'ready') {
       <div class="mon-tools">
-        <div class="mon-seg" role="group" [attr.aria-label]="'d3.monitoring.period.label' | translate">
+        <div class="mon-seg" role="group" [attr.aria-label]="'d3.monitoring.period.label' | translate" [appScrollHint]="hours">
           @for (h of hoursOptions; track h) {
             <button type="button" [class.active]="hours === h" [attr.aria-pressed]="hours === h" (click)="setHours(h)">
               {{ 'd3.monitoring.period.h' + h | translate }}
@@ -277,7 +277,7 @@
       <!-- ── Tabs ── -->
       @if (overview.data && !isEmpty) {
         <section class="mon-card mon-tables" id="mon-tables">
-          <div class="mon-tabs" role="tablist">
+          <div class="mon-tabs" role="tablist" [appScrollHint]="tab">
             <button type="button" role="tab" id="mon-tab-routes" aria-controls="mon-panel"
               [class.active]="tab === 'routes'" [attr.aria-selected]="tab === 'routes'" (click)="setTab('routes')">
               {{ 'd3.monitoring.tabs.routes' | translate }}

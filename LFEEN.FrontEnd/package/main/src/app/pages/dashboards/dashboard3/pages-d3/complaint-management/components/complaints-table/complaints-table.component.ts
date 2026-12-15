@@ -74,6 +74,9 @@ export class ComplaintsTableComponent implements OnChanges {
   /** BUG-4108: the account name links to its page only for admins who can open account-management. */
   private readonly canOpenAccounts = computed(() =>
     canAccessPage(PAGE_ACCESS.accounts, this.loginService.permissions(), this.loginService.sidebar()));
+  /** BUG-4107: the client's phone links to their profile only for admins who can open the clients page. */
+  private readonly canOpenClients = computed(() =>
+    canAccessPage(PAGE_ACCESS.clients, this.loginService.permissions(), this.loginService.sidebar()));
   private searchSubject = new Subject<string>();
   private assignSearchSubject = new Subject<string>();
 
@@ -358,6 +361,13 @@ export class ComplaintsTableComponent implements OnChanges {
     return ['/', lang, 'd3', 'account-management', 'review', complaint.accountId];
   }
 
+  /** BUG-4107: router commands to a customer ticket's client profile, or null when it can't be opened. */
+  clientLink(complaint: Complaint): string[] | null {
+    if (complaint.type !== 'customer' || !complaint.clientUserId || !this.canOpenClients()) return null;
+    const lang = this.translate.currentLang === 'en' ? 'en' : 'ar';
+    return ['/', lang, 'd3', 'clients', complaint.clientUserId];
+  }
+
   displayPropertyName(complaint: Complaint): string {
     return complaint.propertyName ?? '-';
   }
@@ -383,6 +393,10 @@ export class ComplaintsTableComponent implements OnChanges {
       return this.currentDir === 'rtl'
         ? 'بحث باسم المستخدم، رقم التذكرة، أو الموضوع...'
         : 'Search by user, ticket number, or subject...';
+    }
+    // BUG-4107: the client-tickets search also matches the client's phone.
+    if (this.activeTab === 'customers') {
+      return this.translate.instant('d3.complaints.table.customerSearchPlaceholder');
     }
     return this.translate.instant('d3.complaints.table.searchPlaceholder');
   }

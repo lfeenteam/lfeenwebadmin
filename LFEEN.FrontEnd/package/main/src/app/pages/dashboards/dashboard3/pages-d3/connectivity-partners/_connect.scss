@@ -226,7 +226,8 @@
   font-weight: 600;
 
   &:disabled { opacity: 0.4; cursor: not-allowed; }
-  &:not(:disabled):hover { background: var(--d3-neutral-100); }
+  // Not on the current page: this rule outranks `.active` and left white text on a light fill.
+  &:not(:disabled):not(.active):hover { background: var(--d3-neutral-100); }
   &.active { background: var(--d3-blue-950); color: var(--d3-ink-0); border-color: var(--d3-blue-950); }
 }
 

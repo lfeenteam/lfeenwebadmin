@@ -248,8 +248,14 @@ export class ReviewAccountComponent implements OnInit, OnDestroy {
         this.basicNameEn ||= business?.basicNameEn || business?.tradeNameEn || '';
         this.isLoading = false;
         this.pageTitleOverride.set(this.tradeName !== '—' ? this.tradeName : null);
-        if (this.sanctionTarget?.id !== data.accountId || this.sanctionTarget.name !== this.tradeName) {
-          this.sanctionTarget = { type: 'Merchant', id: data.accountId, name: this.tradeName };
+        const isDemo = data.isDemo === true;
+        if (this.sanctionTarget?.id !== data.accountId || this.sanctionTarget.name !== this.tradeName
+          || (this.sanctionTarget.isDemo === true) !== isDemo) {
+          this.sanctionTarget = {
+            type: 'Merchant', id: data.accountId, name: this.tradeName, isDemo,
+            contacts: [data.contact?.phoneNumber, data.contact?.email],
+            isDisabled: data.isDisabled === true,
+          };
         }
       },
       error: (err) => {

@@ -11,7 +11,7 @@
     </div>
     <label class="acp-search">
       <i-tabler name="search" class="icon-16"></i-tabler>
-      <input type="search" [(ngModel)]="search" (ngModelChange)="onSearch($event)"
+      <input type="search" [maxLength]="searchMax" [(ngModel)]="search" (ngModelChange)="onSearch($event)"
         [placeholder]="'d3.additionalConditions.searchPlaceholder' | translate">
     </label>
   </header>
@@ -46,7 +46,7 @@
 
   <!-- Levels -->
   <div class="acp-bar">
-    <div class="acp-tabs" role="tablist">
+    <div class="acp-tabs" role="tablist" [appScrollHint]="activeTab">
       @if (thumb) {
         <span class="acp-tabs__thumb" aria-hidden="true" [class.is-ready]="thumbReady"
           [style.width.px]="thumb.width" [style.height.px]="thumb.height"

@@ -26,18 +26,22 @@
           <div class="sfd-f">
             <label for="sf-name-ar">{{ 'd3.serviceForm.nameAr' | translate }} <small>{{ 'd3.serviceForm.layout.required' | translate }}</small></label>
             <input id="sf-name-ar" type="text" class="sfd-in" [attr.maxlength]="limits.nameMax" [(ngModel)]="nameAr" />
+            @if (atLimit(nameAr, limits.nameMax)) { <span class="sfd-hint limit-hint">{{ 'd3.subscriptionErrors.maxLength' | translate: { max: limits.nameMax } }}</span> }
           </div>
           <div class="sfd-f">
             <label for="sf-name-en">{{ 'd3.serviceForm.nameEn' | translate }} <small>{{ 'd3.serviceForm.layout.required' | translate }}</small></label>
             <input id="sf-name-en" type="text" class="sfd-in" dir="ltr" [attr.maxlength]="limits.nameMax" [(ngModel)]="nameEn" />
+            @if (atLimit(nameEn, limits.nameMax)) { <span class="sfd-hint limit-hint">{{ 'd3.subscriptionErrors.maxLength' | translate: { max: limits.nameMax } }}</span> }
           </div>
           <div class="sfd-f">
             <label for="sf-desc-ar">{{ 'd3.serviceForm.descriptionAr' | translate }}</label>
             <textarea id="sf-desc-ar" class="sfd-in sfd-ta" rows="3" [attr.maxlength]="limits.descriptionMax" [(ngModel)]="descriptionAr"></textarea>
+            @if (atLimit(descriptionAr, limits.descriptionMax)) { <span class="sfd-hint limit-hint">{{ 'd3.subscriptionErrors.maxLength' | translate: { max: limits.descriptionMax } }}</span> }
           </div>
           <div class="sfd-f">
             <label for="sf-desc-en">{{ 'd3.serviceForm.descriptionEn' | translate }}</label>
             <textarea id="sf-desc-en" class="sfd-in sfd-ta" rows="3" dir="ltr" [attr.maxlength]="limits.descriptionMax" [(ngModel)]="descriptionEn"></textarea>
+            @if (atLimit(descriptionEn, limits.descriptionMax)) { <span class="sfd-hint limit-hint">{{ 'd3.subscriptionErrors.maxLength' | translate: { max: limits.descriptionMax } }}</span> }
           </div>
 
           <!-- Key: set once, never editable -->

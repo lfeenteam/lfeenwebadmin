@@ -12,7 +12,7 @@
       </div>
 
       <h2 id="settlement-detail-title" class="success-title">{{ 'd3.settlements.detail.successTitle' | translate }}</h2>
-      <p class="success-message">{{ 'd3.settlements.detail.successMessage' | translate }}</p>
+      <p id="settlement-success-message" class="success-message">{{ 'd3.settlements.detail.successMessage' | translate }}</p>
 
       <div class="detail-card success-card">
         <div class="detail-row">
@@ -35,7 +35,8 @@
         </div>
       </div>
 
-      <button type="button" class="btn btn-close-window" (click)="finish()">
+      <button #successCloseBtn type="button" class="btn btn-close-window"
+              aria-describedby="settlement-detail-title settlement-success-message" (click)="finish()">
         {{ 'd3.settlements.detail.closeWindowBtn' | translate }}
       </button>
     </div>
@@ -50,7 +51,7 @@
       <i-tabler [name]="headerIconName" class="icon-20"></i-tabler>
     </div>
     <div class="header-text">
-      <h2 id="settlement-detail-title">{{ headerTitleKey | translate }}</h2>
+      <h2 #stepTitle id="settlement-detail-title" tabindex="-1">{{ headerTitleKey | translate }}</h2>
       @if (headerSubtitleKey) {
         <p>{{ headerSubtitleKey | translate }}</p>
       }
@@ -445,8 +446,11 @@
 
     <!-- Reason -->
     <div class="reject-reason-field">
-      <label class="field-label">{{ 'd3.settlements.detail.rejectReasonLabel' | translate }}</label>
+      <label class="field-label" for="settlement-reject-reason">{{ 'd3.settlements.detail.rejectReasonLabel' | translate }}</label>
       <textarea
+        #rejectReasonInput
+        id="settlement-reject-reason"
+        aria-describedby="settlement-detail-title"
         class="reject-reason-textarea"
         rows="4"
         [attr.maxlength]="rejectReasonMax"
@@ -478,8 +482,10 @@
     <div class="reject-reason-field">
       <label class="field-label" for="settlement-hold-reason">{{ 'd3.settlements.hold.reasonLabel' | translate }}</label>
       <textarea
+        #holdReasonInput
         id="settlement-hold-reason"
-        class="reject-reason-textarea"
+        aria-describedby="settlement-detail-title"
+        class="reject-reason-textarea reject-reason-textarea--neutral"
         rows="4"
         [attr.maxlength]="holdReasonMax"
         [placeholder]="'d3.settlements.hold.reasonPlaceholder' | translate"
@@ -535,7 +541,7 @@
       </div>
 
       <h2 id="settlement-detail-title" class="success-title">{{ 'd3.settlements.detail.rejectDoneTitle' | translate }}</h2>
-      <p class="success-message">{{ 'd3.settlements.detail.rejectDoneMessage' | translate }}</p>
+      <p id="settlement-success-message" class="success-message">{{ 'd3.settlements.detail.rejectDoneMessage' | translate }}</p>
 
       <div class="detail-card success-card">
         <div class="form-field">
@@ -551,7 +557,8 @@
         </div>
       </div>
 
-      <button type="button" class="btn btn-close-window" (click)="finishReject()">
+      <button #successCloseBtn type="button" class="btn btn-close-window"
+              aria-describedby="settlement-detail-title settlement-success-message" (click)="finishReject()">
         {{ 'd3.settlements.detail.closeWindowBtn' | translate }}
       </button>
     </div>
@@ -569,7 +576,7 @@
         <span class="row-label">{{ 'd3.settlements.detail.ibanNumber' | translate }}</span>
         <div class="iban-copy-value">
           <span class="row-value iban-value">{{ data.iban }}</span>
-          <button type="button" class="copy-btn" [attr.aria-label]="'common.copy' | translate" (click)="copyIban()">
+          <button #copyIbanBtn type="button" class="copy-btn" [attr.aria-label]="'common.copy' | translate" (click)="copyIban()">
             <i-tabler name="copy" class="icon-14"></i-tabler>
           </button>
         </div>
@@ -617,7 +624,7 @@
         <div class="form-field">
           <label class="field-label">{{ 'd3.settlements.detail.partialReasonLabel' | translate }}</label>
           <textarea
-            class="reject-reason-textarea"
+            class="reject-reason-textarea reject-reason-textarea--accent"
             rows="3"
             maxlength="2000"
             [placeholder]="'d3.settlements.detail.partialReasonPlaceholder' | translate"

@@ -1,10 +1,11 @@
 import { CommonModule } from '@angular/common';
-import { Component, inject, effect, signal, ChangeDetectorRef, AfterViewInit, OnDestroy, ElementRef, ViewChild, NgZone, Injector, afterNextRender } from '@angular/core';
-import { rxResource } from '@angular/core/rxjs-interop';
+import { Component, inject, effect, signal, untracked, ChangeDetectorRef, AfterViewInit, OnDestroy, ElementRef, ViewChild, NgZone, Injector, afterNextRender } from '@angular/core';
+import { rxResource, takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { skip } from 'rxjs';
 import { TablerIconsModule } from 'angular-tabler-icons';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { MatDialog } from '@angular/material/dialog';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, ParamMap, Router } from '@angular/router';
 import { MaterialModule } from 'src/app/material.module';
 import { DashboardLoadingComponent } from 'src/app/components/dashboard3/dashboard-loading/dashboard-loading.component';
 import { DashboardEmptyComponent } from 'src/app/components/dashboard3/dashboard-empty/dashboard-empty.component';
@@ -19,6 +20,9 @@ import { AppPluralPipe } from 'src/app/pipes/app-plural.pipe';
 import { CountUpDirective } from '../../directives/count-up.directive';
 import { CatalogIconComponent } from 'src/app/components/dashboard3/catalog-icon/catalog-icon.component';
 import { ADMIN_SEARCH_MAX_LENGTH, clampSearch } from '../../utils/search-text.util';
+
+/** The service's starting tab — left out of the URL. */
+const DEFAULT_UNIT_TAB: UnitTab = 'new';
 
 @Component({
   selector: 'app-all-units',
@@ -221,20 +225,76 @@ export class AllUnitsComponent implements AfterViewInit, OnDestroy {
       });
       this.cdr.markForCheck();
     });
+
+    // BUG-3952: the tab and page are written to the URL whenever they change.
+    effect(() => {
+      const tab = this.unitsService.activeTab();
+      const page = this.unitsService.buildingsPage();
+      untracked(() => this.syncUrl(tab, page));
+    });
+
+    // A page past the end (e.g. an old link): go to the last one.
+    effect(() => {
+      if (this.unitsService.isLoading() || this.unitsService.loadFailed()) return;
+      const last = this.unitsService.totalBuildingPages();
+      if (this.unitsService.totalCount() > 0 && this.unitsService.buildingsPage() > last) {
+        this.unitsService.goToBuildingPage(last);
+      }
+    });
+
+    // Later query changes on this same page (the side menu, an in-app link).
+    this.route.queryParamMap
+      .pipe(skip(1), takeUntilDestroyed())
+      .subscribe(q => {
+        if (!this.applyTabFromUrl(q)) this.syncUrl(this.unitsService.activeTab(), this.unitsService.buildingsPage());
+      });
   }
 
   // A link may ask for a tab (e.g. a unit notification whose unit couldn't be opened lands
-  // on "pending changes"). The param is dropped once applied so it doesn't stick around
-  // after the admin switches tabs.
-  private applyTabFromUrl(): void {
-    const params = this.route.snapshot.queryParamMap;
-    const tab = params.get('tab');
-    if (!tab || !this.tabs.some(t => t.id === tab)) return;
-    this.onTabChange(tab);
-    this.applyPropertyFromUrl(params.get('property'), params.get('propertyName'));
+  // on "pending changes"). BUG-3952: the tab and page now stay in the URL (kept in step by
+  // syncUrl) so a copied link opens on them; only the one-off building narrowing
+  // (property / propertyName) is dropped once applied. Without ?tab= / ?page= the tab and
+  // page the service kept (coming back from a unit's review) stay. Returns whether the URL
+  // changed the service state.
+  private applyTabFromUrl(params: ParamMap = this.route.snapshot.queryParamMap): boolean {
+    const hasTab = params.has('tab');
+    if (!hasTab && !params.has('page')) return false;
+    const t = params.get('tab');
+    const validTab = !!t && this.tabs.some(x => x.id === t);
+    const tab = validTab ? t! : DEFAULT_UNIT_TAB;
+    const n = Number(params.get('page'));
+    const page = Number.isInteger(n) && n >= 1 ? n : 1;
+    let changed = false;
+    if (tab !== this.unitsService.activeTab()) {
+      this.onTabChange(tab);
+      changed = true;
+    }
+    // Before the page: setting the building filter sends the list back to page 1.
+    if (validTab && params.get('property')) {
+      this.applyPropertyFromUrl(params.get('property'), params.get('propertyName'));
+      changed = true;
+      this.router.navigate([], {
+        relativeTo: this.route,
+        queryParams: { property: null, propertyName: null },
+        queryParamsHandling: 'merge',
+        replaceUrl: true,
+      });
+    }
+    if (page !== this.unitsService.buildingsPage()) {
+      this.unitsService.goToBuildingPage(page);
+      changed = true;
+    }
+    return changed;
+  }
+
+  private syncUrl(tab: string, page: number): void {
+    const q = this.route.snapshot.queryParamMap;
+    const wantTab = tab === DEFAULT_UNIT_TAB ? null : tab;
+    const wantPage = page > 1 ? String(page) : null;
+    if (q.get('tab') === wantTab && q.get('page') === wantPage) return;
     this.router.navigate([], {
       relativeTo: this.route,
-      queryParams: { tab: null, property: null, propertyName: null },
+      queryParams: { tab: wantTab, page: wantPage },
       queryParamsHandling: 'merge',
       replaceUrl: true,
     });

@@ -18,6 +18,9 @@ import { SeasonalThemesComponent } from './seasonal-themes/seasonal-themes.compo
 import { AlertsHealthComponent } from './alerts-health/alerts-health.component';
 import { APP_RUNTIME_PERMISSIONS, hasAppRuntimePermission } from './interfaces/control-center-permissions';
 import { LoginService } from '../../services/login/login.service';
+import { ActivatedRoute, Router } from '@angular/router';
+
+const DEFAULT_TAB: ControlCenterTab = 'maintenance';
 
 /**
  * Control Center page: summary cards + platform status (GET /summary) above the tabs,
@@ -34,6 +37,8 @@ export class ControlCenterComponent implements OnInit, AfterViewInit {
   private readonly destroyRef = inject(DestroyRef);
   private translate = inject(TranslateService);
   private service = inject(ControlCenterService);
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
 
   @ViewChild('tabsNav') private tabsNav?: ElementRef<HTMLElement>;
   /** More tabs hidden past the start / end edge — drives the arrow cues on narrow screens. */
@@ -41,7 +46,7 @@ export class ControlCenterComponent implements OnInit, AfterViewInit {
   canScrollEnd = false;
 
   currentLang = this.translate.currentLang || 'ar';
-  activeTab: ControlCenterTab = 'maintenance';
+  activeTab: ControlCenterTab = DEFAULT_TAB;
 
   summary: ControlCenterSummary | null = null;
   summaryError: string | null = null;
@@ -69,6 +74,13 @@ export class ControlCenterComponent implements OnInit, AfterViewInit {
   }
 
   ngOnInit(): void {
+    // Followed, not read once: the side menu reuses this page when only the query changes.
+    this.route.queryParamMap
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(q => {
+        const tab = q.get('tab');
+        this.activeTab = this.tabs.find(t => t.value === tab)?.value ?? DEFAULT_TAB;
+      });
     this.loadSummary();
   }
 
@@ -129,6 +141,13 @@ export class ControlCenterComponent implements OnInit, AfterViewInit {
 
   setActiveTab(tab: ControlCenterTab, event?: Event): void {
     this.activeTab = tab;
+    // BUG-3952: the tab lives in the URL so a copied link opens on it.
+    this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { tab: tab === DEFAULT_TAB ? null : tab },
+      queryParamsHandling: 'merge',
+      replaceUrl: true,
+    });
     // Bring a half-hidden tab fully into view once picked.
     (event?.currentTarget as HTMLElement | undefined)?.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'nearest' });
   }

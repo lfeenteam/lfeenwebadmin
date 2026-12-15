@@ -4,7 +4,7 @@
   <header class="dc-head">
     <span class="dc-badge"><i-tabler name="discount" class="icon-22"></i-tabler></span>
     <div class="dc-head__text">
-      <h2>{{ 'd3.discountCodes.title' | translate }}</h2>
+      <h2 #listHeading tabindex="-1">{{ 'd3.discountCodes.title' | translate }}</h2>
       <p>{{ 'd3.discountCodes.subtitle' | translate }}</p>
     </div>
     @if (!loading && !loadError) {
@@ -67,7 +67,7 @@
           </thead>
           <tbody>
             @for (row of visibleRows; track row.code.id; let i = $index) {
-              <tr [class.is-dim]="isDim(row)" [class.is-focused]="focusedId === row.code.id" [style.--d]="i">
+              <tr [class.is-dim]="isDim(row)" [class.is-focused]="focusedId === row.code.id" [style.--d]="i" [attr.data-code-id]="row.code.id">
                 <td>
                   <span class="dc-mlabel">{{ 'd3.discountCodes.table.code' | translate }}</span>
                   <span class="dc-coupon">
@@ -149,13 +149,13 @@
                   <span class="dc-mlabel">{{ 'd3.discountCodes.table.enabled' | translate }}</span>
                   <span class="dc-acts">
                     @if (canDelete(row)) {
-                      <button type="button" class="dc-ib is-danger"
+                      <button type="button" class="dc-ib is-danger" data-row-action="delete"
                         [attr.aria-label]="'d3.discountCodes.deleteBtn' | translate" [attr.title]="'d3.discountCodes.deleteBtn' | translate"
                         [disabled]="deletingId !== null" (click)="deleteCode(row)">
                         <i-tabler name="trash" class="icon-14"></i-tabler>
                       </button>
                     }
-                    <button type="button" class="dc-switch" role="switch"
+                    <button type="button" class="dc-switch" role="switch" data-row-action="toggle"
                       [class.on]="row.code.isActive" [attr.aria-checked]="row.code.isActive"
                       [attr.aria-label]="'d3.discountCodes.table.enabled' | translate"
                       [disabled]="!canManage || togglingId === row.code.id || deletingId === row.code.id"

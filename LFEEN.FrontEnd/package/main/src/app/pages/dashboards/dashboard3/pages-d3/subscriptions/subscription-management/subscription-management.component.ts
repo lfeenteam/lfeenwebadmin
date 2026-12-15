@@ -1,5 +1,6 @@
 import { Component, DestroyRef, OnInit, inject } from '@angular/core';
 import { isForbiddenError } from '../../../utils/transport-error.util';
+import { ADMIN_SEARCH_MAX_LENGTH, clampSearch } from '../../../utils/search-text.util';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
 import { Router } from '@angular/router';
@@ -62,6 +63,8 @@ export class SubscriptionManagementComponent implements OnInit {
   /** The failed load was a 403 — the inline error says "no permission" (BUG-2496). */
   listForbidden = false;
   searchQuery = '';
+  /** The API rejects a longer search with a 400 (BUG-3872). */
+  readonly searchMax = ADMIN_SEARCH_MAX_LENGTH;
   expandedId: string | null = null;
 
   currentPage = 1;
@@ -314,6 +317,7 @@ export class SubscriptionManagementComponent implements OnInit {
 
   /** Searched on the server across all merchants, not just the page on screen (BUG-2405). */
   onSearchChange(value: string): void {
+    value = clampSearch(value);
     this.searchQuery = value;
     this.search$.next(value.trim());
   }

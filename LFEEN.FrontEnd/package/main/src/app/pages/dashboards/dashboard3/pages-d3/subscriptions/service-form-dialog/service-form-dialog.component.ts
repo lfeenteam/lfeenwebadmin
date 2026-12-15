@@ -13,7 +13,7 @@ import {
 } from '../interfaces/subscription.model';
 import { SUBSCRIPTION_CATEGORY_KEYS, categoryKeyFromLabel, serviceVisual } from '../interfaces/service-visual.util';
 import { buildCatalogUpdate } from '../interfaces/catalog-update.util';
-import { STALE_DIALOG_RESULT, isCatalogConflict, resolveSubscriptionError } from '../interfaces/subscription-error.util';
+import { STALE_DIALOG_RESULT, atLengthLimit, isCatalogConflict, resolveSubscriptionError } from '../interfaces/subscription-error.util';
 import { ToastrService } from 'ngx-toastr';
 import { BillingFormValue, billingFieldsError, billingRequestFields } from '../interfaces/billing-fields.util';
 import { BillingFieldsComponent } from '../billing-fields/billing-fields.component';
@@ -50,6 +50,7 @@ export class ServiceFormDialogComponent {
   readonly billingModels: SubscriptionBillingModel[] = ['Paid', 'Free', 'BuiltIn'];
   readonly keyMax = KEY_MAX;
   readonly limits = SERVICE_FORM_LIMITS;
+  readonly atLimit = atLengthLimit;
 
   key = '';
   nameAr = '';
@@ -130,9 +131,27 @@ export class ServiceFormDialogComponent {
     return this.isEdit && (this.displayOrder === null || !Number.isInteger(this.displayOrder) || this.displayOrder < 0);
   }
 
+  /**
+   * BUG-3669: both names filled and within nvarchar(200). maxlength stops typing past the limit;
+   * this also covers a value set some other way, so an over-long name never reaches the API.
+   */
+  get namesOk(): boolean {
+    const fits = (v: string | null | undefined) => {
+      const t = (v ?? '').trim();
+      return !!t && t.length <= SERVICE_FORM_LIMITS.nameMax;
+    };
+    return fits(this.nameAr) && fits(this.nameEn);
+  }
+
+  /** BUG-3669: descriptions are optional but limited to nvarchar(1000). */
+  get descriptionsOk(): boolean {
+    const fits = (v: string | null | undefined) => (v ?? '').trim().length <= SERVICE_FORM_LIMITS.descriptionMax;
+    return fits(this.descriptionAr) && fits(this.descriptionEn);
+  }
+
   get canSubmit(): boolean {
     return !this.submitting
-      && !!this.nameAr.trim() && !!this.nameEn.trim()
+      && this.namesOk && this.descriptionsOk
       && (this.isEdit || (!!this.key.trim() && !this.keyError && !billingFieldsError(this.billing)))
       && !this.logoError && !this.displayOrderInvalid;
   }
@@ -177,7 +196,7 @@ export class ServiceFormDialogComponent {
 
   /** What still blocks saving, in the same order as canSubmit checks it. */
   get checks(): { ok: boolean; labelKey: string }[] {
-    const list = [{ ok: !!this.nameAr.trim() && !!this.nameEn.trim(), labelKey: 'd3.serviceForm.layout.checkNames' }];
+    const list = [{ ok: this.namesOk && this.descriptionsOk, labelKey: 'd3.serviceForm.layout.checkNames' }];
     if (!this.isEdit) {
       list.push({ ok: !!this.key.trim() && !this.keyError, labelKey: 'd3.serviceForm.layout.checkKey' });
       list.push({ ok: !billingFieldsError(this.billing), labelKey: 'd3.serviceForm.layout.checkBilling' });

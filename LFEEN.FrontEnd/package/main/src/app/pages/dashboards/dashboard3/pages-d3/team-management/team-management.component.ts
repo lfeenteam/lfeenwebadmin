@@ -1,6 +1,6 @@
 import { Component, OnInit, OnDestroy, effect, ChangeDetectorRef, DestroyRef, Injector, computed, inject } from '@angular/core';
 import { combineLatest } from 'rxjs';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
 import { RouterModule, ActivatedRoute, Router } from '@angular/router';
 import { TablerIconsModule } from 'angular-tabler-icons';
@@ -159,6 +159,37 @@ export class TeamManagementComponent implements OnInit, OnDestroy {
       if (this.activeTab === 'logs') this.updateStats();
       this.cdr.markForCheck();
     });
+
+    // BUG-3952: the log's page lives in the URL (?tab=logs&page=2). Every page change — the
+    // pager, or a filter that sends it back to 1 — is written there.
+    toObservable(this.audits.currentPage)
+      .pipe(takeUntilDestroyed())
+      .subscribe(page => this.syncAuditPage(page));
+
+    // A page past the end (e.g. an old link): go to the last one.
+    toObservable(this.audits.list)
+      .pipe(takeUntilDestroyed())
+      .subscribe(list => {
+        if (list && !list.items.length && list.totalCount > 0 && this.audits.currentPage() > this.audits.totalPages()) {
+          this.audits.setPage(this.audits.totalPages());
+        }
+      });
+  }
+
+  private auditPageFrom(value: unknown): number {
+    const n = Number(value);
+    return Number.isInteger(n) && n >= 1 ? n : 1;
+  }
+
+  private syncAuditPage(page: number): void {
+    if (this.activeTab !== 'logs' || this.departmentId) return;
+    if (this.auditPageFrom(this.route.snapshot.queryParamMap.get('page')) === page) return;
+    this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { page: page > 1 ? page : null },
+      queryParamsHandling: 'merge',
+      replaceUrl: true
+    });
   }
 
   ngOnInit(): void {
@@ -191,7 +222,15 @@ export class TeamManagementComponent implements OnInit, OnDestroy {
             this.setActiveTab('employees');
             this.focusEmployee(queryParams['employeeId']);
           } else if (queryParams['tab'] === 'logs' && this.canViewAudits()) {
-            this.setActiveTab('logs');
+            // BUG-3952: the page is set before the tab opens, so the first request asks for it.
+            // Already on the log, only the page moves — no extra reload of the same page.
+            const page = this.auditPageFrom(queryParams['page']);
+            if (this.activeTab !== 'logs') {
+              this.audits.setPage(page);
+              this.setActiveTab('logs');
+            } else if (page !== this.audits.currentPage()) {
+              this.audits.setPage(page);
+            }
           } else {
             this.activeTab = 'structure';
             this.updateStats();
@@ -328,7 +367,11 @@ export class TeamManagementComponent implements OnInit, OnDestroy {
     }
     this.router.navigate([], {
       relativeTo: this.route,
-      queryParams: { tab: tab === 'structure' ? null : tab },
+      // The page belongs to the log only (BUG-3952); the log keeps its page when reopened.
+      queryParams: {
+        tab: tab === 'structure' ? null : tab,
+        page: tab === 'logs' && this.audits.currentPage() > 1 ? this.audits.currentPage() : null
+      },
       queryParamsHandling: 'merge',
       replaceUrl: true
     });

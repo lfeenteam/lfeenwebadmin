@@ -147,8 +147,14 @@ export interface SanctionState {
 }
 
 export type SanctionTarget =
-  | { type: 'Merchant'; id: string; name: string }
-  | { type: 'Client'; id: string; name: string; phone?: string | null };
+  | {
+      type: 'Merchant'; id: string; name: string; isDemo?: boolean;
+      /** BUG-4103: the account's phone / email — used only to find its demo account when the action is refused. */
+      contacts?: (string | null | undefined)[];
+      /** The account is disabled by the admins (an expired / stopped demo). */
+      isDisabled?: boolean;
+    }
+  | { type: 'Client'; id: string; name: string; phone?: string | null; isDemo?: boolean };
 
 // ── Display helpers ──────────────────────────────────────────────────────
 

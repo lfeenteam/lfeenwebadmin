@@ -1,4 +1,4 @@
-import { Component, DestroyRef, ElementRef, HostListener, NgZone, OnInit, QueryList, ViewChildren, afterNextRender, inject } from '@angular/core';
+import { ChangeDetectorRef, Component, DestroyRef, ElementRef, HostListener, NgZone, OnInit, QueryList, ViewChildren, afterNextRender, inject, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
 import { MatDialog } from '@angular/material/dialog';
@@ -21,6 +21,7 @@ import { discountCodeState, isPercentageDiscount } from './discount-code.util';
 import { CreateDiscountCodeDialogComponent, CreateDiscountCodeDialogData } from './create-discount-code-dialog/create-discount-code-dialog.component';
 import { appLocale } from 'src/app/utils/locale-format.util';
 import { CopyService } from '../../../services/copy.service';
+import { captureDialogTrigger, refocusTriggerOr } from 'src/app/utils/dialog-trigger-focus.util';
 
 interface DiscountCodeRow {
   code: SubscriptionDiscountCode;
@@ -48,6 +49,13 @@ export class SubscriptionDiscountCodesComponent implements OnInit {
   private login = inject(LoginService);
   private route = inject(ActivatedRoute);
   private router = inject(Router);
+  private cdr = inject(ChangeDetectorRef);
+  private host = inject<ElementRef<HTMLElement>>(ElementRef);
+
+  /** Where focus goes when the row that opened the delete dialog is gone or still locked (BUG-4014). */
+  private listHeading = viewChild<ElementRef<HTMLElement>>('listHeading');
+  /** Set by a delete that reloads the list: refocus once that reload has rendered (undefined = nothing pending). */
+  private focusAfterLoad?: HTMLElement | null;
 
   loading = true;
   loadError = false;
@@ -154,12 +162,14 @@ export class SubscriptionDiscountCodesComponent implements OnInit {
         this.rows = codes.map(c => this.toRow(c));
         this.loading = false;
         this.applyFocus();
+        this.settleDeleteFocus();
       },
       error: err => {
         this.rows = [];
         this.loading = false;
         this.loadError = true;
         this.toastr.error(resolveSubscriptionError(err, this.translate));
+        this.settleDeleteFocus();
       },
     });
   }
@@ -303,10 +313,13 @@ export class SubscriptionDiscountCodesComponent implements OnInit {
   deleteCode(row: DiscountCodeRow): void {
     if (!this.canDelete(row) || this.deletingId !== null) return;
 
+    const trigger = captureDialogTrigger();
     const ref = this.dialog.open(OfferConfirmDialogComponent, {
       width: '440px',
       maxWidth: '95vw',
       panelClass: 'custom-confirm-dialog',
+      // Every delete button is disabled while the request runs, so focus is put back by hand (BUG-4014).
+      restoreFocus: false,
       data: {
         title: 'd3.discountCodes.confirmDelete.title',
         message: 'd3.discountCodes.confirmDelete.message',
@@ -316,25 +329,62 @@ export class SubscriptionDiscountCodesComponent implements OnInit {
       } as OfferConfirmDialogData,
     });
     ref.afterClosed().subscribe(confirmed => {
-      if (confirmed) this.applyDelete(row);
+      if (confirmed) this.applyDelete(row, trigger);
+      else this.restoreDeleteFocus(trigger); // Esc / cancel: back on the row's delete button
     });
   }
 
-  private applyDelete(row: DiscountCodeRow): void {
+  private applyDelete(row: DiscountCodeRow, trigger: HTMLElement | null): void {
     this.deletingId = row.code.id;
+    // The row's delete button locks now, so focus would fall to <body> — park it on the heading meanwhile.
+    this.restoreDeleteFocus(trigger);
     this.service.deleteDiscountCode(row.code.id).subscribe({
       next: () => {
+        // Picked before the row goes, while it can still be found among the visible rows.
+        const next = this.neighbourActionAfterDelete(row);
         this.deletingId = null;
         this.rows = this.rows.filter(r => r.code.id !== row.code.id);
         this.toastr.success(this.translate.instant('d3.discountCodes.deleted'));
+        this.restoreDeleteFocus(next);
       },
       error: err => {
         this.deletingId = null;
         this.toastr.error(resolveSubscriptionError(err, this.translate));
         // Already redeemed means our usage count is out of date, so refresh it too.
         if (isStaleSubscriptionError(err) || err?.error?.errorCode === 'SUBSCRIPTION_DISCOUNT_CODE_ALREADY_REDEEMED') this.load();
+        this.restoreDeleteFocus(trigger);
       },
     });
+  }
+
+  /**
+   * BUG-4014: focus goes to `target` (the row's delete button, or the next row's action after a
+   * delete), or to the list heading when that is gone or locked. If a reload started, it is checked
+   * again once the new rows have rendered.
+   */
+  private restoreDeleteFocus(target: HTMLElement | null): void {
+    refocusTriggerOr(target, this.cdr, this.listHeading()?.nativeElement);
+    if (this.loading) this.focusAfterLoad = target;
+  }
+
+  private settleDeleteFocus(): void {
+    if (this.focusAfterLoad === undefined) return;
+    const target = this.focusAfterLoad;
+    this.focusAfterLoad = undefined;
+    refocusTriggerOr(target, this.cdr, this.listHeading()?.nativeElement);
+  }
+
+  /** The delete button (or else the switch) of the visible row after the deleted one, or before it when it was last. */
+  private neighbourActionAfterDelete(row: DiscountCodeRow): HTMLElement | null {
+    const visible = this.visibleRows;
+    const i = visible.findIndex(r => r.code.id === row.code.id);
+    if (i < 0) return null;
+    const neighbour = visible[i + 1] ?? visible[i - 1];
+    if (!neighbour) return null;
+    const tr = this.host.nativeElement.querySelector<HTMLElement>(`tr[data-code-id="${neighbour.code.id}"]`);
+    return tr?.querySelector<HTMLElement>('[data-row-action="delete"]')
+      ?? tr?.querySelector<HTMLElement>('[data-row-action="toggle"]')
+      ?? null;
   }
 
   private toRow(code: SubscriptionDiscountCode): DiscountCodeRow {

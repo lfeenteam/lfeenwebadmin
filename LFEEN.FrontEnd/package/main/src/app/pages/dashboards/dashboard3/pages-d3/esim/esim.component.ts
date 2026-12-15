@@ -523,6 +523,9 @@ export class EsimComponent implements OnInit {
   /** BUG-3882: back to the row's action button, or to the page heading when that row is gone. */
   private refocusRow(esimId: string): void {
     if (this.destroyed) return;
+    // Render first: after a reload the new rows aren't in the DOM yet, so the lookup would miss
+    // the row's button and send focus to the heading (BUG-4017).
+    this.cdr.detectChanges();
     refocusTriggerOr(this.rowActionButton(esimId), this.cdr, this.listHeading()?.nativeElement);
   }
 

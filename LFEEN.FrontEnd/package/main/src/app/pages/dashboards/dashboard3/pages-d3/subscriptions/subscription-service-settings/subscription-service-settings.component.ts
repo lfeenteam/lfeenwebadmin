@@ -31,7 +31,7 @@ import { SubscriptionsService } from '../../../services/subscriptions.service';
 import { LoginService } from '../../../services/login/login.service';
 import { buildCatalogUpdate } from '../interfaces/catalog-update.util';
 import { serviceVisual } from '../interfaces/service-visual.util';
-import { STALE_DIALOG_RESULT, isCatalogConflict, resolveSubscriptionError } from '../interfaces/subscription-error.util';
+import { STALE_DIALOG_RESULT, atLengthLimit, isCatalogConflict, resolveSubscriptionError } from '../interfaces/subscription-error.util';
 import { PricingStyle, pricingStyleOf } from '../interfaces/pricing-style.util';
 import { periodText } from '../interfaces/period-text.util';
 import { BillingFormValue, billingFieldsError, billingRequestFields } from '../interfaces/billing-fields.util';
@@ -893,6 +893,8 @@ export class SubscriptionServiceSettingsComponent implements OnInit, HasUnsavedC
   deactivatingFeatureId: number | null = null;
   newFeature = { textAr: '', textEn: '' };
   readonly featureTextMax = FEATURE_TEXT_MAX;
+  /** BUG-3669: shows "at most N characters" once a field reaches its column size. */
+  readonly atLimit = atLengthLimit;
 
   featureText(f: SubscriptionServiceFeature): string {
     return (this.currentLang === 'en' ? f.textEn : f.textAr) || f.textAr || f.textEn;
