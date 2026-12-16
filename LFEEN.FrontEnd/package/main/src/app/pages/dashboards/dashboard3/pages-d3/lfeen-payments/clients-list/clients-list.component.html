@@ -33,7 +33,7 @@
           <button type="button" role="tab" class="sl-chip" [class.is-on]="filter === f" [attr.aria-selected]="filter === f" [attr.data-f]="f" (click)="setFilter(f)">
             @if (f) { <span class="sl-dot" aria-hidden="true"></span> }
             {{ 'd3.lfeenPayments.systems.filter.' + (f || 'all') | translate }}
-            <span class="sl-chip-n" [class.is-hot]="f === 'notConnected' && count(f) > 0">{{ num(count(f)) }}</span>
+            <span class="sl-chip-n" [class.is-hot]="f === 'notConnected' && (count(f) ?? 0) > 0">{{ countLabel(f) }}</span>
           </button>
         }
       </div>

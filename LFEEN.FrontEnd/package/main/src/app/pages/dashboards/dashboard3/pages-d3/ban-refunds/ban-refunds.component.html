@@ -273,7 +273,10 @@
             } @empty {
               <tr class="b2-empty-row">
                 <td colspan="7">
-                  @if (loadError) {
+                  @if (loadError && loadForbidden) {
+                    <!-- BUG-3836: 403 — no permission; a retry can't help. -->
+                    <app-dashboard-empty variant="error" icon="lock" titleKey="d3.state.forbidden" descKey="d3.state.forbiddenDesc"></app-dashboard-empty>
+                  } @else if (loadError) {
                     <app-dashboard-empty variant="error" icon="cloud-off" titleKey="d3.banRefunds.errors.loadTitle" descKey="d3.banRefunds.errors.loadDesc">
                       <button type="button" class="b2-btn" (click)="load()">
                         <i-tabler name="refresh" class="icon-14"></i-tabler>

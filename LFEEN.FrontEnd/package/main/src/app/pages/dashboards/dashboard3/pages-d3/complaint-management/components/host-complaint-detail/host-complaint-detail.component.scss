@@ -433,7 +433,7 @@
   }
 
   span:not(.support-avatar) {
-    color: var(--d3-emerald-600);
+    color: var(--d3-emerald-700); // emerald-600 on white is 3.76:1 (BUG-3842)
     font-size: 11px;
     font-weight: 700;
   }
@@ -452,7 +452,7 @@
 }
 
 .support-reply-header time {
-  color: var(--d3-stone-400);
+  color: var(--d3-stone-500); // stone-400 on white is 2.52:1 (BUG-3842)
   font-size: 11px;
   font-weight: 600;
   white-space: nowrap;
@@ -568,7 +568,7 @@
   border: 1px solid var(--d3-green-200);
   border-radius: 12px;
   background: var(--d3-green-50);
-  color: var(--d3-green-600);
+  color: var(--d3-green-700); // green-600 on green-50 is 3.14:1 (BUG-3842)
   display: flex;
   align-items: center;
   justify-content: center;

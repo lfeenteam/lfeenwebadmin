@@ -46,7 +46,7 @@
         <section class="da-card">
           <h3><span class="da-step">1</span>{{ 'd3.demoAccounts.create.channel' | translate }}</h3>
           <div class="da-field">
-            <div class="da-segmented" role="radiogroup">
+            <div class="da-segmented" role="radiogroup" appRovingFocus [attr.aria-label]="'d3.demoAccounts.create.channel' | translate">
               @for (ch of channels; track ch) {
                 <span class="seg-slot">
                   <button type="button" role="radio" [class.active]="channel === ch" [attr.aria-checked]="channel === ch"

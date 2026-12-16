@@ -149,12 +149,18 @@ $graphite: linear-gradient(135deg, #5a5853 0%, #34332f 45%, #1a1a19 100%);
     display: inline-flex;
     align-items: center;
     gap: 6px;
+    min-width: 0;
+    max-width: 100%;
     height: 26px;
     padding: 0 10px;
     border-radius: 999px;
     background: var(--d3-ink-50);
     font-size: 12px;
     font-weight: 800;
+
+    // Long service names (up to 200 chars) stay on one line with an ellipsis; full name is in the title tooltip.
+    i-tabler { flex-shrink: 0; }
+    > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   }
 
   &__meta { display: flex; flex-wrap: wrap; gap: 6px; }

@@ -1,6 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
-import { Observable, map } from 'rxjs';
+import { Observable, map, tap } from 'rxjs';
+import { captureDialogTrigger, isFocusLost } from 'src/app/utils/dialog-trigger-focus.util';
 import { LoginService } from 'src/app/pages/dashboards/dashboard3/services/login/login.service';
 import { BanDialogMode, ListingKind } from 'src/app/pages/dashboards/dashboard3/interfaces/listing-ban.model';
 import {
@@ -32,16 +33,25 @@ export class ListingBanDialogsService {
     mode: BanDialogMode,
     options: { name?: string; currentReason?: string | null } = {},
   ): Observable<boolean> {
+    const trigger = captureDialogTrigger();
     return this.dialog
       .open<BanListingDialogComponent, BanListingDialogData, BanListingDialogResult>(BanListingDialogComponent, {
         width: '480px',
         maxWidth: '95vw',
         panelClass: 'ban-listing-dialog-panel',
         autoFocus: mode === 'unban' ? 'dialog' : 'textarea',
+        ariaLabelledBy: 'ban-listing-dialog-title',
+        ariaDescribedBy: 'ban-listing-dialog-desc',
         data: { kind, id, mode, name: options.name, currentReason: options.currentReason },
       })
       .afterClosed()
-      .pipe(map(result => !!result));
+      .pipe(
+        // BUG-4228: MatDialog's own restoreFocus runs first; only step in if it left focus on <body>.
+        tap(() => {
+          if (isFocusLost() && trigger?.isConnected && !trigger.hasAttribute('disabled')) trigger.focus();
+        }),
+        map(result => !!result),
+      );
   }
 
   openHistory(kind: ListingKind, id: string, name?: string): void {
@@ -49,6 +59,7 @@ export class ListingBanDialogsService {
       width: '560px',
       maxWidth: '95vw',
       panelClass: 'ban-history-dialog-panel',
+      ariaLabelledBy: 'ban-history-dialog-title',
       data: { kind, id, name },
     });
   }

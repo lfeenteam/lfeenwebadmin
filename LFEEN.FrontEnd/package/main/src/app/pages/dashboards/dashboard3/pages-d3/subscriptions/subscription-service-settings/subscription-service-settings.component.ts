@@ -42,6 +42,7 @@ import { HasUnsavedChanges } from 'src/app/guards/unsaved-changes.guard';
 import { confirmLeaveUnsaved } from 'src/app/utils/confirm-leave-unsaved.util';
 import { AppPluralPipe } from 'src/app/pipes/app-plural.pipe';
 import { NumericInputDirective } from '../../../directives/numeric-input.directive';
+import { RovingFocusDirective } from '../../../directives/roving-focus.directive';
 
 // The catalog only has two flags, so only three states exist:
 //   active    = isActive && isAvailable
@@ -77,7 +78,7 @@ const SUBSCRIBERS_PAGE_SIZE = 10;
 @Component({
   selector: 'app-subscription-service-settings',
   standalone: true,
-  imports: [CommonModule, FormsModule, MaterialModule, TablerIconsModule, TranslateModule, BillingFieldsComponent, DashboardLoadingComponent, DashboardEmptyComponent, AppPluralPipe, NumericInputDirective],
+  imports: [RovingFocusDirective, CommonModule, FormsModule, MaterialModule, TablerIconsModule, TranslateModule, BillingFieldsComponent, DashboardLoadingComponent, DashboardEmptyComponent, AppPluralPipe, NumericInputDirective],
   templateUrl: './subscription-service-settings.component.html',
   styleUrls: ['./subscription-service-settings.component.scss', './subscription-service-settings-layout.scss']
 })

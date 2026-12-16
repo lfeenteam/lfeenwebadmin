@@ -18,6 +18,7 @@ import { ToastrService } from 'ngx-toastr';
 import { BillingFormValue, billingFieldsError, billingRequestFields } from '../interfaces/billing-fields.util';
 import { BillingFieldsComponent } from '../billing-fields/billing-fields.component';
 import { NumericInputDirective } from '../../../directives/numeric-input.directive';
+import { RovingFocusDirective } from '../../../directives/roving-focus.directive';
 
 /** `create` = POST /catalog, billing setup included. `edit` = PUT /catalog/{id} for the
  *  descriptive fields only — state and billing stay on the service settings page. */
@@ -34,7 +35,7 @@ export const SERVICE_FORM_LIMITS = { logoMax: 500, nameMax: 200, descriptionMax:
 @Component({
   selector: 'app-service-form-dialog',
   standalone: true,
-  imports: [CommonModule, FormsModule, MaterialModule, TranslateModule, AppPluralPipe, TablerIconsModule, BillingFieldsComponent, NumericInputDirective],
+  imports: [RovingFocusDirective, CommonModule, FormsModule, MaterialModule, TranslateModule, AppPluralPipe, TablerIconsModule, BillingFieldsComponent, NumericInputDirective],
   templateUrl: './service-form-dialog.component.html',
   styleUrls: [
     '../subscription-discount-codes/create-discount-code-dialog/create-discount-code-dialog.component.scss',

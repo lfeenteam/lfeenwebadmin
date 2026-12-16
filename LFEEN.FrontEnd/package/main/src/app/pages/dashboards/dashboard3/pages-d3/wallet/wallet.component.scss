@@ -202,7 +202,7 @@
       text-align: start;
       vertical-align: middle;
       text-transform: uppercase;
-      color: var(--d3-slate-400);
+      color: var(--d3-slate-600); // slate-400 on slate-50 is 2.45:1 (BUG-3842)
       padding: 20px 24px;
     }
   }

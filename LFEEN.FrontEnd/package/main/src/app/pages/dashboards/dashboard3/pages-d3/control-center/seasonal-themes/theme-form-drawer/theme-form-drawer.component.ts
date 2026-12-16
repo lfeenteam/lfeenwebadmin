@@ -15,6 +15,7 @@ import { riyadhToday } from '../../interfaces/riyadh-time.util';
 import { ControlCenterService } from '../../services/control-center.service';
 import { ColorFieldComponent } from '../../color-field/color-field.component';
 import { appLocale } from 'src/app/utils/locale-format.util';
+import { RovingFocusDirective } from '../../../../directives/roving-focus.directive';
 
 /** #RRGGBB or #AARRGGBB, as the API accepts. */
 const HEX_PATTERN = /^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$/;
@@ -41,7 +42,7 @@ function dateOrderValidator(group: AbstractControl): ValidationErrors | null {
 @Component({
   selector: 'app-theme-form-drawer',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, A11yModule, MaterialModule, TablerIconsModule, TranslateModule, SingleDateCalendarComponent, ColorFieldComponent],
+  imports: [RovingFocusDirective, CommonModule, ReactiveFormsModule, A11yModule, MaterialModule, TablerIconsModule, TranslateModule, SingleDateCalendarComponent, ColorFieldComponent],
   templateUrl: './theme-form-drawer.component.html',
   styleUrl: './theme-form-drawer.component.scss'
 })

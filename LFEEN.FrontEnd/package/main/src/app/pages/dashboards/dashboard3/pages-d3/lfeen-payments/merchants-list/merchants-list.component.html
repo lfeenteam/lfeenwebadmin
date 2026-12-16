@@ -172,7 +172,8 @@
           </table>
         </div>
 
-        <!-- ===== Footer ===== -->
+        <!-- ===== Footer ===== (none next to a load error: «لا يوجد تجار» would contradict it — BUG-3835) -->
+        @if (!loadError) {
         <div class="lp-foot">
           <span>
             {{ 'd3.lfeenPayments.merchants.total' | appPlural: shownTotal }}
@@ -200,6 +201,7 @@
           }
           <span class="ml-tz"><i-tabler name="clock" class="icon-14"></i-tabler>{{ 'd3.lfeenPayments.merchants.riyadhNote' | translate }}</span>
         </div>
+        }
       }
     </section>
   }

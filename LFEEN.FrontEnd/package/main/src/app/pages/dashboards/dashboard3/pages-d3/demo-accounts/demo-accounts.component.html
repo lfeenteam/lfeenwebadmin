@@ -39,7 +39,7 @@
     </div>
 
     <!-- Account kind: host / guest; "All" sends no kind -->
-    <div class="dl-seg" role="radiogroup" [attr.aria-label]="'d3.demoAccounts.table.kind' | translate">
+    <div class="dl-seg" role="radiogroup" appRovingFocus [attr.aria-label]="'d3.demoAccounts.table.kind' | translate">
       <button type="button" role="radio" [class.active]="!kind" [attr.aria-checked]="!kind" (click)="onKindChange(allKinds)">
         {{ 'd3.demoAccounts.filters.all' | translate }}
       </button>

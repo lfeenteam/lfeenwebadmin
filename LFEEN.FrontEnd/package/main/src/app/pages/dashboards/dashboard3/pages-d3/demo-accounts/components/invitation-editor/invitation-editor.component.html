@@ -7,7 +7,7 @@
     }
 
     <!-- Language of the text (dates and day counts) -->
-    <div class="da-segmented ie-lang" role="radiogroup" [attr.aria-label]="'d3.demoAccounts.invitation.language' | translate">
+    <div class="da-segmented ie-lang" role="radiogroup" appRovingFocus [attr.aria-label]="'d3.demoAccounts.invitation.language' | translate">
       @for (l of store.languages; track l) {
         <button type="button" role="radio" [class.active]="store.language === l" [attr.aria-checked]="store.language === l"
                 [disabled]="disabled" (click)="store.setLanguage(l)">

@@ -5,14 +5,15 @@
         <i-tabler name="history"></i-tabler>
       </span>
       <div class="bh-heading-text">
-        <h2 class="bh-title">{{ 'd3.listingBan.history.title' | translate }}</h2>
+        <h2 class="bh-title" id="ban-history-dialog-title">{{ 'd3.listingBan.history.title' | translate }}</h2>
         @if (data.name) {
           <p class="bh-subtitle">{{ data.name }}</p>
         }
       </div>
     </div>
-    <button type="button" class="bh-close" (click)="close()">
-      <i-tabler name="x"></i-tabler>
+    <button type="button" class="bh-close" (click)="close()"
+      [attr.aria-label]="'common.close' | translate" [attr.title]="'common.close' | translate">
+      <i-tabler name="x" aria-hidden="true"></i-tabler>
     </button>
   </div>
 

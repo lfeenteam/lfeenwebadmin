@@ -431,15 +431,15 @@ export class TeamManagementComponent implements OnInit, OnDestroy {
       const s = this.departmentService.deptEmployeeStats();
       this.stats = [
         { label: 'd3.teamManagement.stats.totalEmployees', value: s?.totalTeam ?? this.selectedDepartment.employeeCount, icon: 'assets/images/svgs/Group.svg', color: 'primary', valueColor: 'var(--d3-ink-950)' },
-        { label: 'd3.teamManagement.stats.activeManagers', value: s?.activeManagers ?? 0, icon: 'assets/images/svgs/Group (2).svg', color: 'success', valueColor: 'var(--d3-green-600)' },
-        { label: 'd3.teamManagement.stats.pendingActivation', value: s?.inactiveEmployees ?? 0, icon: 'assets/images/svgs/Group (3).svg', color: 'warning', valueColor: 'var(--d3-amber-600)' }
+        { label: 'd3.teamManagement.stats.activeManagers', value: s?.activeManagers ?? 0, icon: 'assets/images/svgs/Group (2).svg', color: 'success', valueColor: 'var(--d3-green-700)' },
+        { label: 'd3.teamManagement.stats.pendingActivation', value: s?.inactiveEmployees ?? 0, icon: 'assets/images/svgs/Group (3).svg', color: 'warning', valueColor: 'var(--d3-amber-700)' }
       ];
     } else if (this.activeTab === 'structure') {
       const s = this.departmentService.departmentStats();
       this.stats = [
         { label: 'd3.teamManagement.stats.totalEmployees',  value: s?.totalEmployees  ?? '—', icon: 'assets/images/svgs/Group.svg',     color: 'primary', valueColor: 'var(--d3-ink-950)'    },
         { label: 'd3.teamManagement.stats.departmentCount', value: s?.totalDepartments ?? '—', icon: 'assets/images/svgs/Group (1).svg', color: 'accent',  valueColor: 'var(--d3-ink-950)'    },
-        { label: 'd3.teamManagement.stats.activeManagers',  value: s?.activeManagers   ?? '—', icon: 'assets/images/svgs/Group (2).svg', color: 'success', valueColor: 'var(--d3-green-600)' },
+        { label: 'd3.teamManagement.stats.activeManagers',  value: s?.activeManagers   ?? '—', icon: 'assets/images/svgs/Group (2).svg', color: 'success', valueColor: 'var(--d3-green-700)' },
       ];
     } else if (this.activeTab === 'logs') {
       const s = this.audits.stats();
@@ -447,10 +447,10 @@ export class TeamManagementComponent implements OnInit, OnDestroy {
         n == null ? '—' : n.toLocaleString(appLocale(this.currentLang));
       this.stats = [
         { label: 'd3.teamManagement.stats.totalOps', value: fmt(s?.total), icon: 'database', color: 'primary', valueColor: 'var(--d3-ink-950)' },
-        { label: 'd3.teamManagement.stats.successfulOps', value: fmt(s?.succeeded), icon: 'circle-check', color: 'success', valueColor: 'var(--d3-green-600)' },
-        { label: 'd3.teamManagement.stats.userErrorOps', value: fmt(s?.userError), icon: 'alert-circle', color: 'orange', valueColor: 'var(--d3-orange-600)' },
-        { label: 'd3.teamManagement.stats.failedOps', value: fmt(s?.failed), icon: 'alert-triangle', color: 'danger', valueColor: 'var(--d3-red-500)' },
-        { label: 'd3.teamManagement.stats.rejectedOps', value: fmt(s?.denied), icon: 'circle-x', color: 'warning', valueColor: 'var(--d3-amber-600)' }
+        { label: 'd3.teamManagement.stats.successfulOps', value: fmt(s?.succeeded), icon: 'circle-check', color: 'success', valueColor: 'var(--d3-green-700)' },
+        { label: 'd3.teamManagement.stats.userErrorOps', value: fmt(s?.userError), icon: 'alert-circle', color: 'orange', valueColor: 'var(--d3-orange-700)' },
+        { label: 'd3.teamManagement.stats.failedOps', value: fmt(s?.failed), icon: 'alert-triangle', color: 'danger', valueColor: 'var(--d3-red-700)' },
+        { label: 'd3.teamManagement.stats.rejectedOps', value: fmt(s?.denied), icon: 'circle-x', color: 'warning', valueColor: 'var(--d3-amber-700)' }
       ];
     } else {
       const s = this.departmentService.departmentStats();

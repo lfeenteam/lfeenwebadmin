@@ -127,15 +127,15 @@
         </div>
 
         @if (nearbyPlacesTotalPages > 1) {
-          <div class="tw-mt-3 tw-flex tw-justify-center tw-gap-1">
-            <button type="button" class="lo-page" [disabled]="nearbyPlacesPage === 1" (click)="changeNearbyPlacesPage(nearbyPlacesPage - 1)">
-              <i-tabler [name]="currentDir === 'rtl' ? 'chevron-right' : 'chevron-left'" class="icon-16"></i-tabler>
+          <div class="tw-mt-3 tw-flex tw-justify-center tw-gap-1" role="navigation" [attr.aria-label]="'common.pagination.label' | translate">
+            <button type="button" class="lo-page" [attr.aria-label]="'common.pagination.previousPage' | translate" [disabled]="nearbyPlacesPage === 1" (click)="changeNearbyPlacesPage(nearbyPlacesPage - 1)">
+              <i-tabler [name]="currentDir === 'rtl' ? 'chevron-right' : 'chevron-left'" class="icon-16" aria-hidden="true"></i-tabler>
             </button>
             @for (page of nearbyPlacesVisiblePages; track page) {
-              <button type="button" class="lo-page" [class.is-on]="nearbyPlacesPage === page" (click)="changeNearbyPlacesPage(page)">{{ page }}</button>
+              <button type="button" class="lo-page" [class.is-on]="nearbyPlacesPage === page" [attr.aria-current]="nearbyPlacesPage === page ? 'page' : null" [attr.aria-label]="'common.pagination.page' | translate: { page: page }" (click)="changeNearbyPlacesPage(page)">{{ page }}</button>
             }
-            <button type="button" class="lo-page" [disabled]="nearbyPlacesPage === nearbyPlacesTotalPages" (click)="changeNearbyPlacesPage(nearbyPlacesPage + 1)">
-              <i-tabler [name]="currentDir === 'rtl' ? 'chevron-left' : 'chevron-right'" class="icon-16"></i-tabler>
+            <button type="button" class="lo-page" [attr.aria-label]="'common.pagination.nextPage' | translate" [disabled]="nearbyPlacesPage === nearbyPlacesTotalPages" (click)="changeNearbyPlacesPage(nearbyPlacesPage + 1)">
+              <i-tabler [name]="currentDir === 'rtl' ? 'chevron-left' : 'chevron-right'" class="icon-16" aria-hidden="true"></i-tabler>
             </button>
           </div>
         }

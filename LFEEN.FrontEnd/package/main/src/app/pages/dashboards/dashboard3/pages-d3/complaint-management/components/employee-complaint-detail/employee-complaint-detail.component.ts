@@ -10,12 +10,14 @@ import { AR_DATE_LOCALE, EmployeeComplaintDetail, normalizeComplaintReason } fro
 import { DashboardEmptyComponent } from '../../../../../../../components/dashboard3/dashboard-empty/dashboard-empty.component';
 import { TextDirPipe } from '../../../../../../../pipes/text-dir.pipe';
 import { nameInitials } from 'src/app/pages/dashboards/dashboard3/utils/user-initials.util';
+import { isForbiddenError } from 'src/app/pages/dashboards/dashboard3/utils/transport-error.util';
 
-type LoadState = 'loading' | 'ready' | 'notFound' | 'error';
+/** 'forbidden': the read was refused with a 403 — "no permission", not a connection error (BUG-3836). */
+type LoadState = 'loading' | 'ready' | 'notFound' | 'forbidden' | 'error';
 
 type LoadResult =
   | { kind: 'ok'; detail: EmployeeComplaintDetail }
-  | { kind: 'notFound' | 'error' };
+  | { kind: 'notFound' | 'forbidden' | 'error' };
 
 /**
  * Read-only detail of a complaint filed against an employee (GET /api/complaints/{id}).
@@ -59,7 +61,9 @@ export class EmployeeComplaintDetailComponent implements OnInit {
         : this.service.getEmployeeComplaintById(id).pipe(
             map((detail): LoadResult => ({ kind: 'ok', detail })),
             catchError(err => of<LoadResult>({
-              kind: err?.status === 404 || err?.status === 400 ? 'notFound' : 'error',
+              kind: err?.status === 404 || err?.status === 400 ? 'notFound'
+                : isForbiddenError(err) ? 'forbidden'
+                : 'error',
             })),
           )),
       takeUntilDestroyed(this.destroyRef),

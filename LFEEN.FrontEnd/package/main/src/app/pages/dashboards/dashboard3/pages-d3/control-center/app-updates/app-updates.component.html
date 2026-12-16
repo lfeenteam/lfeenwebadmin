@@ -19,8 +19,8 @@
 
     <div class="cc-segments-row">
       <div class="cc-field">
-        <span class="cc-label">{{ 'd3.controlCenter.updates.selectApp' | translate }}</span>
-        <div class="cc-segmented" role="radiogroup">
+        <span class="cc-label" id="up-app-label">{{ 'd3.controlCenter.updates.selectApp' | translate }}</span>
+        <div class="cc-segmented" role="radiogroup" appRovingFocus="focus" aria-labelledby="up-app-label">
           @for (opt of appOptions; track opt.value) {
             <button type="button" role="radio" class="cc-segment" [class.active]="selectedApp === opt.value"
               [attr.aria-checked]="selectedApp === opt.value" [attr.title]="opt.labelKey | translate"
@@ -32,8 +32,8 @@
       </div>
 
       <div class="cc-field">
-        <span class="cc-label">{{ 'd3.controlCenter.updates.platform' | translate }}</span>
-        <div class="cc-segmented" role="radiogroup">
+        <span class="cc-label" id="up-platform-label">{{ 'd3.controlCenter.updates.platform' | translate }}</span>
+        <div class="cc-segmented" role="radiogroup" appRovingFocus="focus" aria-labelledby="up-platform-label">
           @for (opt of platformOptions; track opt.value) {
             <button type="button" role="radio" class="cc-segment" [class.active]="selectedPlatform === opt.value"
               [attr.aria-checked]="selectedPlatform === opt.value" [attr.title]="opt.labelKey | translate"
@@ -128,8 +128,8 @@
 
       <!-- Policy -->
       <div class="cc-field">
-        <span class="cc-label">{{ 'd3.controlCenter.updates.policy' | translate }}</span>
-        <div class="up-policies" role="radiogroup">
+        <span class="cc-label" id="up-policy-label">{{ 'd3.controlCenter.updates.policy' | translate }}</span>
+        <div class="up-policies" role="radiogroup" appRovingFocus aria-labelledby="up-policy-label">
           @for (opt of policyOptions; track opt.value) {
             <button type="button" role="radio" class="up-policy" [class.active]="policy === opt.value"
               [attr.aria-checked]="policy === opt.value" [disabled]="!canManage" (click)="setPolicy(opt.value)">

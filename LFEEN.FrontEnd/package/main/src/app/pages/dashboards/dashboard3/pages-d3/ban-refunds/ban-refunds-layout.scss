@@ -447,7 +447,7 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
 
   &::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
 
-  &.is-red { border-color: var(--d3-red-200); background: var(--d3-red-50); color: var(--d3-red-600); }
+  &.is-red { border-color: var(--d3-red-200); background: var(--d3-red-50); color: var(--d3-red-700); }
   &.is-amber { border-color: var(--d3-amber-200); background: var(--d3-amber-50); color: var(--d3-amber-800); }
   &.is-green { border-color: var(--d3-green-200); background: var(--d3-green-50); color: var(--d3-green-700); }
 

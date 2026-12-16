@@ -14,7 +14,7 @@ import { MatDialog } from '@angular/material/dialog';
 import { CoreService } from 'src/app/services/core.service';
 import { OfferConfirmDialogComponent } from './components/offer-confirm-dialog/offer-confirm-dialog.component';
 import { getVisiblePages } from 'src/app/utils/pagination.util';
-import { extractApiErrorMessage, extractApiFieldErrors } from '../../utils/api-error.util';
+import { actionErrorMessage, extractApiErrorMessage, extractApiFieldErrors } from '../../utils/api-error.util';
 import { ADMIN_SEARCH_MAX_LENGTH, clampSearch } from '../../utils/search-text.util';
 import {
   OfferTriggerType,
@@ -507,12 +507,8 @@ export class PlatformOffersListComponent implements OnInit, OnDestroy {
       },
       error: (e) => {
         this.busyId.set(null);
-        this.toastr.error(
-          extractApiErrorMessage(
-            e,
-            this.translate.instant('d3.platformOffers.errors.action'),
-          ),
-        );
+        // BUG-3836: a 403 without a message reads "no permission".
+        this.toastr.error(actionErrorMessage(e, this.translate, 'd3.platformOffers.errors.action'));
       },
     });
   }
@@ -547,12 +543,8 @@ export class PlatformOffersListComponent implements OnInit, OnDestroy {
       },
       error: (e) => {
         this.busyId.set(null);
-        this.toastr.error(
-          extractApiErrorMessage(
-            e,
-            this.translate.instant('d3.platformOffers.errors.action'),
-          ),
-        );
+        // BUG-3836: a 403 without a message reads "no permission".
+        this.toastr.error(actionErrorMessage(e, this.translate, 'd3.platformOffers.errors.action'));
       },
     });
   }

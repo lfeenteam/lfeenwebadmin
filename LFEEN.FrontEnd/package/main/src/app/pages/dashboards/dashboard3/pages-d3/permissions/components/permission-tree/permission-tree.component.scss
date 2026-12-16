@@ -108,7 +108,7 @@ $surface-3: var(--d3-ink-100);
     border: 0;
     border-radius: 999px;
     background: transparent;
-    color: $muted;
+    color: var(--d3-ink-600); // ink-550 on the ink-100 track is 4.48:1 (BUG-3842)
     font-family: inherit;
     font-size: 13px;
     font-weight: 800;

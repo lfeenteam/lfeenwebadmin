@@ -123,7 +123,7 @@
 
   <!-- ===== TAS-2552: account details / platform actions ===== -->
   @if (showSanctions) {
-    <div class="ra-tabs" role="tablist">
+    <div class="ra-tabs" role="tablist" appRovingFocus>
       <button type="button" role="tab" class="ra-tab" [class.is-active]="!showSanctionsTab"
         [attr.aria-selected]="!showSanctionsTab" (click)="setTab('details')">
         <i-tabler name="id" class="icon-16"></i-tabler>{{ 'd3.sanctions.tabs.details' | translate }}

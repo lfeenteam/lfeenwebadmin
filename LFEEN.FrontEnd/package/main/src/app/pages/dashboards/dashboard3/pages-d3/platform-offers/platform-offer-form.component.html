@@ -181,9 +181,10 @@
                     @case ("discount") {
                       <div class="fields two">
                         <label>
-                          {{ "d3.platformOffers.fields.trigger" | translate }}
+                          <span id="po-triggerType-label">{{ "d3.platformOffers.fields.trigger" | translate }}</span>
                           <mat-select
                             formControlName="triggerType"
+                            aria-labelledby="po-triggerType-label"
                             panelClass="d3-offer-select-panel"
                           >
                             <mat-option value="Automatic">{{ enumLabel("Automatic") }}</mat-option>
@@ -212,11 +213,12 @@
                           </label>
                         }
                         <label>
-                          {{
+                          <span id="po-discountType-label">{{
                             "d3.platformOffers.fields.discountType" | translate
-                          }}
+                          }}</span>
                           <mat-select
                             formControlName="discountType"
+                            aria-labelledby="po-discountType-label"
                             panelClass="d3-offer-select-panel"
                           >
                             <mat-option value="Percentage"
@@ -260,9 +262,10 @@
                     @case ("scope") {
                       <div class="fields two">
                         <label>
-                          {{ "d3.platformOffers.fields.appliedTo" | translate }}
+                          <span id="po-appliedTo-label">{{ "d3.platformOffers.fields.appliedTo" | translate }}</span>
                           <mat-select
                             formControlName="appliedTo"
+                            aria-labelledby="po-appliedTo-label"
                             panelClass="d3-offer-select-panel"
                           >
                             <mat-option value="AllUnits">{{ enumLabel("AllUnits") }}</mat-option>
@@ -280,13 +283,15 @@
                         </label>
                         @if (form.value.appliedTo === "SpecificUnits") {
                           <label>
-                            {{ "d3.platformOffers.fields.unitIds" | translate }}
+                            <span id="po-unitIds-label">{{ "d3.platformOffers.fields.unitIds" | translate }}</span>
                             <mat-select
                               #unitSelect
                               formControlName="unitIds" [appFieldError]="fieldError('unitIds')" fieldErrorId="po-unitIds-err"
+                              aria-labelledby="po-unitIds-label"
                               multiple
                               panelClass="d3-offer-select-panel d3-offer-unit-panel"
                               (openedChange)="unitPickerToggled($event, unitSelect, unitSearchInput)"
+                              (selectionChange)="unitPicked(unitSelect, unitSearchInput)"
                             >
                               <div class="unit-picker-search" [style.display]="canListUnits() ? null : 'none'">
                                 <i-tabler name="search" class="icon-16"></i-tabler>
@@ -297,8 +302,10 @@
                                   [value]="unitSearchText()"
                                   [placeholder]="'d3.platformOffers.unitPicker.search' | translate"
                                   [attr.aria-label]="'d3.platformOffers.unitPicker.search' | translate"
+                                  [attr.aria-controls]="unitSelect.id + '-panel'"
+                                  [attr.aria-activedescendant]="unitSelect._getAriaActiveDescendant()"
                                   (input)="unitSearchChanged(unitSearchInput.value)"
-                                  (keydown)="unitSearchKeydown($event)"
+                                  (keydown)="unitSearchKeydown($event, unitSearchInput)"
                                 />
                                 @if (unitSearchText()) {
                                   <button
@@ -769,9 +776,10 @@
                           }
                         </label>
                         <label>
-                          {{ "d3.platformOffers.fields.channel" | translate }}
+                          <span id="po-displayChannel-label">{{ "d3.platformOffers.fields.channel" | translate }}</span>
                           <mat-select
                             formControlName="displayChannel" [appFieldError]="fieldError('displayChannel')" fieldErrorId="po-displayChannel-err"
+                            aria-labelledby="po-displayChannel-label"
                             panelClass="d3-offer-select-panel"
                           >
                             <mat-option value="All">{{ enumLabel("All") }}</mat-option>
@@ -783,11 +791,12 @@
                           }
                         </label>
                         <label>
-                          {{
+                          <span id="po-expirationPolicy-label">{{
                             "d3.platformOffers.fields.expiration" | translate
-                          }}
+                          }}</span>
                           <mat-select
                             formControlName="expirationPolicy" [appFieldError]="fieldError('expirationPolicy')" fieldErrorId="po-expirationPolicy-err"
+                            aria-labelledby="po-expirationPolicy-label"
                             [placeholder]="'d3.platformOffers.enums.AutoExpiration' | translate"
                             panelClass="d3-offer-select-panel"
                           >

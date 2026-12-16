@@ -29,6 +29,7 @@ import {
   Settlement, SettlementChargeback, SettlementDetail, SettlementPlatformFundedDiscount, SettlementSummary, recalculationStateOf,
 } from './interfaces/settlement.model';
 import { resolveSettlementError } from './interfaces/settlement-error.util';
+import { isForbiddenError } from '../../utils/transport-error.util';
 import { SettlementsService } from './services/settlements.service';
 import { MerchantDebtsComponent } from './merchant-debts/merchant-debts.component';
 import { PaymentChargebacksComponent } from './payment-chargebacks/payment-chargebacks.component';
@@ -143,6 +144,8 @@ export class SettlementsComponent implements OnInit {
 
   loading = false;
   loadError = false;
+  /** The failed load was a 403 (only meaningful while loadError is true) — BUG-3836. */
+  loadForbidden = false;
   viewingId: string | null = null;
   /** BUG-3953: the in-flight details request — the admin's latest pick replaces it, Escape cancels it. */
   private detailRequest?: Subscription;
@@ -352,6 +355,7 @@ export class SettlementsComponent implements OnInit {
     this.listRequest?.unsubscribe();
     this.loading = true;
     this.loadError = false;
+    this.loadForbidden = false;
 
     const statuses = this.activeTab === 'current' ? CURRENT_TAB_STATUSES : PREVIOUS_TAB_STATUSES;
     // Pending / OnHold (current tab) and Failed (previous tab) can all need recalculation, so the
@@ -374,11 +378,10 @@ export class SettlementsComponent implements OnInit {
         this.allSettlements = [];
         this.loading = false;
         this.loadError = true;
+        // 403 is the only case where a retry can't help: the inline state says "no permission"
+        // instead of blaming the connection, with no retry button (BUG-3836).
+        this.loadForbidden = isForbiddenError(err);
         this.applyFilters();
-        // 403 is the only case where a retry can't help.
-        if ((err as { status?: number })?.status === 403) {
-          this.toastr.error(resolveSettlementError(err, this.translate));
-        }
         this.settleActionFocus();
       },
     });

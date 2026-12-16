@@ -605,7 +605,7 @@ $bd-ease: cubic-bezier(0.22, 1, 0.36, 1);
   font-weight: 700;
 
   &--in { color: var(--d3-emerald-700); }
-  &--out { color: var(--d3-rose-600); }
+  &--out { color: var(--d3-rose-700); } // rose-600 on slate-50 is 4.48:1 (BUG-3842)
 }
 
 .bd-stay-line {

@@ -466,9 +466,13 @@ export class PlatformOfferFormComponent implements OnInit, HasUnsavedChanges {
    * near its end. The panel lives in an overlay, so the listener is added by hand.
    */
   unitPickerToggled(open: boolean, select: MatSelect, input: HTMLInputElement) {
+    const panelEl = this.unitPanelScroll?.el;
     this.unitPanelScroll?.el.removeEventListener('scroll', this.unitPanelScroll.fn);
     this.unitPanelScroll = undefined;
-    if (!open) return;
+    if (!open) {
+      this.restoreUnitPickerFocus(select, panelEl);
+      return;
+    }
     setTimeout(() => input.focus());
     const el = select.panel?.nativeElement as HTMLElement | undefined;
     if (!el) return;
@@ -479,12 +483,40 @@ export class PlatformOfferFormComponent implements OnInit, HasUnsavedChanges {
     this.unitPanelScroll = { el, fn };
   }
 
+  /** Keys the search box hands on to mat-select (its panel listens for keydown). */
+  private static readonly UNIT_PICKER_KEYS = new Set([
+    'ArrowDown', 'ArrowUp', 'PageDown', 'PageUp', 'Enter', 'Escape', 'Tab',
+  ]);
+
   /**
-   * Keys typed in the search box must not reach mat-select, which would treat
-   * space as "toggle option" and letters as type-ahead. Escape and Tab still close it.
+   * BUG-4218: arrows/Page keys move the active unit, Enter toggles it, Escape and Tab
+   * close the panel — all handled by mat-select once the event reaches its panel.
+   * Text keys stay in the search box (letters would trigger type-ahead); Space stays
+   * there too, since unit names contain spaces, and only toggles the active unit when
+   * the box is empty. Home/End keep moving the caret.
    */
-  unitSearchKeydown(e: KeyboardEvent) {
-    if (e.key !== 'Escape' && e.key !== 'Tab') e.stopPropagation();
+  unitSearchKeydown(e: KeyboardEvent, input: HTMLInputElement) {
+    if (PlatformOfferFormComponent.UNIT_PICKER_KEYS.has(e.key)) return;
+    if (e.key === ' ' && !input.value) return;
+    e.stopPropagation();
+  }
+
+  /** After a unit is picked mat-select focuses its trigger; keep typing in the search box. */
+  unitPicked(select: MatSelect, input: HTMLInputElement) {
+    if (select.panelOpen) setTimeout(() => select.panelOpen && input.focus());
+  }
+
+  /**
+   * mat-select assumes focus never left its trigger, so closing doesn't restore it.
+   * Ours sat in the search box inside the overlay: when that goes, focus would fall
+   * to <body>. Put it back on the select — but leave it alone if it already moved on
+   * (e.g. Tab to the next field).
+   */
+  private restoreUnitPickerFocus(select: MatSelect, panel?: HTMLElement) {
+    const active = document.activeElement;
+    if (!active || active === document.body || !active.isConnected || panel?.contains(active)) {
+      select.focus();
+    }
   }
 
   private unitLabel(id: number) {

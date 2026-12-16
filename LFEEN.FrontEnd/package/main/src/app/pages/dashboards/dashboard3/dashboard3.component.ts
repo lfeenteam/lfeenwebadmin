@@ -18,9 +18,10 @@ import { PageBreadcrumbTrailService } from './services/page-breadcrumb-trail.ser
 import { ClientSupportHubService } from './services/client-support-hub.service';
 import { AdminNotificationsStore } from './services/admin-notifications-store.service';
 import { ShellScrollRestorationService } from './services/shell-scroll-restoration.service';
+import { ShellMainFocusService } from './services/shell-main-focus.service';
 import { PermissionService } from './services/permission.service';
 import { Title } from '@angular/platform-browser';
-import { TranslateService } from '@ngx-translate/core';
+import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { environment } from 'src/environments/environment';
 
 const SIDEBAR_COLLAPSED_KEY = 'd3.sidebarCollapsed';
@@ -45,10 +46,11 @@ function readSidebarCollapsed(): boolean {
     CommonModule,
     FormsModule,
     MaterialModule,
+    TranslateModule,
   ],
   templateUrl: './dashboard3.component.html',
   styleUrl: './dashboard3.component.scss',
-  providers: [ShellScrollRestorationService],
+  providers: [ShellScrollRestorationService, ShellMainFocusService],
 })
 export class AppDashboard3Component implements OnInit, OnDestroy {
   private settings = inject(CoreService);
@@ -57,6 +59,8 @@ export class AppDashboard3Component implements OnInit, OnDestroy {
   // (the router's withInMemoryScrolling only handles the window) — BUG-3973.
   @ViewChild('pageContent', { static: true }) private pageContent?: ElementRef<HTMLElement>;
   private readonly scrollRestoration = inject(ShellScrollRestorationService);
+  // BUG-4215: skip link target, and focus back to the content after opening a page from inside it.
+  private readonly mainFocus = inject(ShellMainFocusService);
 
   // Sourced from CoreService's signal (not translate.currentLang) so the dir
   // attribute — which the sidebar/header/every routed page inherit from —
@@ -149,7 +153,10 @@ export class AppDashboard3Component implements OnInit, OnDestroy {
     this.applyRouteHeaderData();
     this.updateBrowserTitle();
     this.connectHubIfAuthenticated();
-    if (this.pageContent) this.scrollRestoration.attach(this.pageContent.nativeElement);
+    if (this.pageContent) {
+      this.scrollRestoration.attach(this.pageContent.nativeElement);
+      this.mainFocus.attach(this.pageContent.nativeElement);
+    }
     this.routeSub = this.router.events
       .pipe(filter((event) => event instanceof NavigationEnd))
       .subscribe(() => {
@@ -278,6 +285,15 @@ export class AppDashboard3Component implements OnInit, OnDestroy {
   onEscape(): void {
     if (!this.sidebarMobileOpen || this.dialog.openDialogs.length) return;
     this.closeMobileSidebar();
+  }
+
+  /**
+   * «تخطَّ إلى المحتوى الرئيسي». Always handled here: with hash routing a bare "#d3-main-content"
+   * would go through the router instead of to <main>.
+   */
+  skipToMain(event: Event): void {
+    event.preventDefault();
+    this.mainFocus.focusMain();
   }
 
   onPageBack(): void {

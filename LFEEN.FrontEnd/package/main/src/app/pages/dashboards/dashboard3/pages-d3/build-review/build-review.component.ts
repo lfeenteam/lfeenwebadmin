@@ -10,6 +10,8 @@ import { ReviewBasicInfoComponent } from './review-basic-info/review-basic-info.
 import { ReviewLocationComponent } from './review-location/review-location.component';
 import { ActivatedRoute, Router } from '@angular/router';
 import { BuildingReviewService } from '../../services/building-review.service';
+import { FORBIDDEN_ACTION_KEY } from '../../utils/api-error.util';
+import { isForbiddenError } from '../../utils/transport-error.util';
 import { UnitsService } from '../../services/units.service';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { BuildingReviewInfo, SectionDecisionStatus, SectionReviewResponse, localizedAddressPart } from '../../interfaces/building-card.model';
@@ -80,7 +82,7 @@ export class BuildReviewComponent implements OnInit, OnDestroy {
   isLoaded = false;
   // The page body (and every decision button in it) renders only once this is 'loaded',
   // so an unknown or deleted building never shows an empty review with a reject button.
-  loadState: 'loading' | 'loaded' | 'notFound' | 'error' = 'loading';
+  loadState: 'loading' | 'loaded' | 'notFound' | 'forbidden' | 'error' = 'loading';
   banReason: string | null = null;
   bannedAt: string | null = null;
   private forcedViewOnly = false;
@@ -345,7 +347,9 @@ export class BuildReviewComponent implements OnInit, OnDestroy {
       }, error: (err: HttpErrorResponse) => {
         // A reload that fails (language switch, ban change) keeps the page already shown.
         if (this.isLoaded) return;
-        this.loadState = err?.status === 404 || err?.status === 400 ? 'notFound' : 'error';
+        this.loadState = err?.status === 404 || err?.status === 400 ? 'notFound'
+          : err?.status === 403 ? 'forbidden' // BUG-3836
+          : 'error';
       } });
     } else {
       this.loadState = 'notFound';
@@ -699,8 +703,10 @@ export class BuildReviewComponent implements OnInit, OnDestroy {
         // Banned elsewhere while this page was open: reload so the page locks itself
         // and shows the Unban action.
         if (errorCode === 'LISTING_BANNED' || errorCode === 'IsBanned') this.loadProperty();
+        // BUG-3836: a 403 with no known code reads "no permission", not the generic failure.
+        const fallbackKey = isForbiddenError(err) ? FORBIDDEN_ACTION_KEY : 'd3.toast.errorOp';
         this.toastr.error(reviewTextTooLongMessage(errorCode, this.translate)
-          ?? this.translate.instant(keyByCode[errorCode] ?? 'd3.toast.errorOp'));
+          ?? this.translate.instant(keyByCode[errorCode] ?? fallbackKey));
       }
     });
   }

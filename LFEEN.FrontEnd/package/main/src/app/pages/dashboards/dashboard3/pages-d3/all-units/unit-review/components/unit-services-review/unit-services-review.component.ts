@@ -42,7 +42,7 @@ export class UnitServicesReviewComponent implements OnInit, OnDestroy {
   currentLang = 'ar';
   isLoading = false;
   // A failed request must not look like "the host added no services".
-  loadState: 'loaded' | 'notFound' | 'error' = 'loaded';
+  loadState: 'loaded' | 'notFound' | 'forbidden' | 'error' = 'loaded';
   serviceGroups: ServiceGroup[] = [];
 
   get currencyIconSrc(): string {
@@ -110,7 +110,9 @@ export class UnitServicesReviewComponent implements OnInit, OnDestroy {
         error: (err) => {
           const code = err?.error?.code ?? err?.error?.errorCode;
           this.serviceGroups = [];
-          this.loadState = err?.status === 404 || code === 'UNIT_NOT_FOUND' ? 'notFound' : 'error';
+          this.loadState = err?.status === 404 || code === 'UNIT_NOT_FOUND' ? 'notFound'
+            : err?.status === 403 ? 'forbidden' // BUG-3836
+            : 'error';
           this.isLoading = false;
         }
       });

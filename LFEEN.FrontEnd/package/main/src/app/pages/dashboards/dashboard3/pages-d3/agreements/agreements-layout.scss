@@ -243,13 +243,18 @@ $graphite: linear-gradient(135deg, #5a5853 0%, #34332f 45%, #1a1a19 100%);
   white-space: nowrap;
 }
 
-// Clause tools: small, quieter until the card is hovered.
-.agv-clause-tools {
-  gap: 4px;
+// Clause tools: small, quieter until the card is hovered. Only the icon tools fade —
+// the "Delete" text keeps its full colour, faded it was 2.71:1 (BUG-3842).
+.agv-clause-tools { gap: 4px; }
+.agv-clause-tools > .agv-tool,
+.agv-clause-tools > .agv-drag {
   opacity: 0.6;
   transition: opacity 0.2s;
 }
-.agv-clause:hover .agv-clause-tools, .agv-clause:focus-within .agv-clause-tools { opacity: 1; }
+.agv-clause:hover .agv-clause-tools > .agv-tool,
+.agv-clause:hover .agv-clause-tools > .agv-drag,
+.agv-clause:focus-within .agv-clause-tools > .agv-tool,
+.agv-clause:focus-within .agv-clause-tools > .agv-drag { opacity: 1; }
 
 .agv-tool { width: 32px; height: 32px; border-radius: 9px; }
 .agv-link-danger { margin-inline-end: 4px; }

@@ -1,7 +1,7 @@
-import { ChangeDetectorRef, Component, DestroyRef, computed, inject, signal, viewChild, viewChildren } from '@angular/core';
+import { ChangeDetectorRef, Component, DestroyRef, Injector, afterNextRender, computed, inject, signal, viewChild, viewChildren } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FocusOrigin } from '@angular/cdk/a11y';
-import { MatMenuItem } from '@angular/material/menu';
+import { MatMenuItem, MatMenuTrigger } from '@angular/material/menu';
 import { isFocusLost } from 'src/app/utils/dialog-trigger-focus.util';
 import { Router } from '@angular/router';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
@@ -52,6 +52,7 @@ export class HeaderActionsComponent {
   private readonly toastr = inject(ToastrService);
   private readonly navigator = inject(NotificationNavigator);
   private readonly cdr = inject(ChangeDetectorRef);
+  private readonly injector = inject(Injector);
   readonly loginService = inject(LoginService);
   readonly notificationsStore = inject(AdminNotificationsStore);
 
@@ -79,6 +80,9 @@ export class HeaderActionsComponent {
   /** Where focus lands once "mark all as read" removes its own button (BUG-4019). */
   private readonly notifItems = viewChildren('notifItem', { read: MatMenuItem });
   private readonly notifFooter = viewChild('notifFooter', { read: MatMenuItem });
+  /** BUG-4222: "mark all as read" is a menu item, so the arrow keys reach it. */
+  private readonly notifMarkAll = viewChild('notifMarkAll', { read: MatMenuItem });
+  private readonly notifTrigger = viewChild('notifTrigger', { read: MatMenuTrigger });
 
   constructor() {
     const timer = setInterval(() => this.now.set(Date.now()), 60_000);
@@ -102,6 +106,27 @@ export class HeaderActionsComponent {
     // A failed list load stays on screen as an error state — opening the menu retries it.
     const store = this.notificationsStore;
     if (store.listError() && !store.loading()) store.refresh();
+    // BUG-4222: "mark all as read" is now the menu's first item. Opening still lands on the first
+    // notification (as before), so Enter right after opening never marks everything read by accident;
+    // ArrowUp / Home reach "mark all".
+    const origin = this.notifTrigger()?._openedBy ?? 'program';
+    afterNextRender(() => this.keepOpeningFocusOnFirstNotification(origin), { injector: this.injector });
+  }
+
+  /**
+   * MatMenu focuses its first item in an afterNextRender of its own. Whichever runs first: if focus
+   * is still outside the menu, or on "mark all" (the menu's pick), move it to the first notification.
+   * Focus already on another item of the menu is left alone.
+   */
+  private keepOpeningFocusOnFirstNotification(origin: FocusOrigin): void {
+    const first = this.notifItems()[0];
+    const markAll = this.notifMarkAll();
+    if (!first || !markAll) return;
+    const host = markAll._getHostElement();
+    const panel = host.closest('[role="menu"]');
+    const active = document.activeElement;
+    if (!panel || (active !== host && panel.contains(active))) return;
+    first.focus(origin);
   }
 
   openNotification(item: AdminNotification): void {
@@ -135,7 +160,10 @@ export class HeaderActionsComponent {
     this.cdr.detectChanges(); // apply the released lock / removed button before looking at focus
     if (!isFocusLost()) return;
     if (button?.isConnected && !button.hasAttribute('disabled')) {
-      button.focus();
+      // Through MatMenuItem so the menu's key manager follows (BUG-4222); arrows continue from here.
+      const markAll = this.notifMarkAll();
+      if (markAll?._getHostElement() === button) markAll.focus(origin);
+      else button.focus();
       return;
     }
     const target = this.notifItems()[0] ?? this.notifFooter();

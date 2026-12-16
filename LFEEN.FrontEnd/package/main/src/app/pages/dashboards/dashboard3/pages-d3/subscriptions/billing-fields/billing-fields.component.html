@@ -4,7 +4,7 @@
   @if (showModel) {
     <div class="bf-field">
       <span class="bf-label" [id]="idPrefix + '-model-label'">{{ 'd3.subscriptions.serviceSettings.billingModelLabel' | translate }}</span>
-      <div class="bf-choices bf-choices--3" role="radiogroup" [attr.aria-labelledby]="idPrefix + '-model-label'">
+      <div class="bf-choices bf-choices--3" role="radiogroup" appRovingFocus [attr.aria-labelledby]="idPrefix + '-model-label'">
         @for (m of models; track m.value) {
           <button type="button" class="bf-choice" role="radio"
             [class.active]="value.billingModel === m.value"
@@ -27,7 +27,7 @@
     <!-- How the service is charged -->
     <div class="bf-field">
       <span class="bf-label" [id]="idPrefix + '-style-label'">{{ 'd3.billingFields.style' | translate }} <span class="bf-required">*</span></span>
-      <div class="bf-choices" role="radiogroup" [attr.aria-labelledby]="idPrefix + '-style-label'">
+      <div class="bf-choices" role="radiogroup" appRovingFocus [attr.aria-labelledby]="idPrefix + '-style-label'">
         @for (s of styles; track s.value) {
           <button type="button" class="bf-choice" role="radio"
             [class.active]="value.billingStyle === s.value"

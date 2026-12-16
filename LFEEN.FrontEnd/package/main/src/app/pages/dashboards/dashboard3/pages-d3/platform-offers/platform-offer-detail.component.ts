@@ -17,7 +17,7 @@ import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { AppPluralPipe, translatePlural } from 'src/app/pipes/app-plural.pipe';
 import { TablerIconsModule } from 'angular-tabler-icons';
 import { CoreService } from 'src/app/services/core.service';
-import { extractApiErrorMessage } from '../../utils/api-error.util';
+import { actionErrorMessage, extractApiErrorMessage } from '../../utils/api-error.util';
 import {
   PlatformOfferDetail,
   PlatformOfferStatistics,
@@ -277,7 +277,7 @@ export class PlatformOfferDetailComponent implements OnInit {
         error: (e) => {
           this.busy.set(false);
           this.restoreActionFocus(trigger);
-          this.toastr.error(extractApiErrorMessage(e, this.tr.instant('d3.platformOffers.errors.action')));
+          this.toastr.error(actionErrorMessage(e, this.tr, 'd3.platformOffers.errors.action')); // BUG-3836
         },
       });
     });
@@ -309,7 +309,7 @@ export class PlatformOfferDetailComponent implements OnInit {
         error: (e) => {
           this.busy.set(false);
           this.restoreActionFocus(trigger);
-          this.toastr.error(extractApiErrorMessage(e, this.tr.instant('d3.platformOffers.errors.action')));
+          this.toastr.error(actionErrorMessage(e, this.tr, 'd3.platformOffers.errors.action')); // BUG-3836
         },
       });
     });

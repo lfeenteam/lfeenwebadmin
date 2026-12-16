@@ -10,7 +10,7 @@ import { Subscription } from 'rxjs';
 import { DashboardLoadingComponent } from 'src/app/components/dashboard3/dashboard-loading/dashboard-loading.component';
 import { ReviewEmptyStateComponent } from 'src/app/components/dashboard3/review-empty-state/review-empty-state.component';
 import { AppPluralPipe } from 'src/app/pipes/app-plural.pipe';
-import { formatAppNumber } from 'src/app/utils/locale-format.util';
+import { formatAppAmount, formatAppNumber } from 'src/app/utils/locale-format.util';
 import { LfeenPaymentsService } from '../../../services/lfeen-payments.service';
 import { LoginService } from '../../../services/login/login.service';
 import { PageTitleOverrideService } from '../../../services/page-title-override.service';
@@ -20,9 +20,10 @@ import { LpMerchantStatusDialogComponent } from '../merchant-status-dialog/merch
 import { LpDocumentViewerComponent } from '../document-viewer/document-viewer.component';
 import { LpRiyalComponent } from '../lp-riyal/lp-riyal.component';
 import {
-  CAPABILITIES, CAPABILITY_STATES, CapabilitiesRequest, CapabilityKey, CapabilityState, DocTile, LfeenAbilities, LimitsRequest,
+  CAPABILITIES, CAPABILITY_STATES, CapabilitiesRequest, CapabilityKey, CapabilityState, DocTile, LFEEN_PAY_ERRORS, LIMIT_MAX_HALALAS,
+  LIMIT_MIN_HALALAS, LfeenAbilities, LimitsRequest,
   MerchantDocument, MerchantJourney, MerchantStatus, PayClient, PayMerchant, docTileHintKey, documentTypeKey, halalasToRiyals, isCapabilityState,
-  isModuleOff, isUncertainWrite, lfeenAbilities, looksLikeMerchant, lpDate, lpErrorKey, lpRiyals, merchantDocTiles,
+  isLimitInRange, isModuleOff, isUncertainWrite, lfeenAbilities, looksLikeMerchant, lpDate, lpErrorCode, lpErrorKey, lpRiyals, merchantDocTiles,
   merchantJourney, merchantName, riyalsToHalalas, secretState, shortKey,
 } from '../lfeen-payments.model';
 import { CopyService } from '../../../services/copy.service';
@@ -507,11 +508,31 @@ export class LpMerchantDetailsComponent implements OnInit, OnDestroy {
   }
 
   get maxAmountInvalid(): boolean {
-    return this.maxAmountText.trim() !== '' && riyalsToHalalas(this.maxAmountText) == null;
+    return this.limitInvalid(this.maxAmountText, this.merchant?.maxAmount);
   }
 
   get maxAmountLinkInvalid(): boolean {
-    return this.maxAmountLinkText.trim() !== '' && riyalsToHalalas(this.maxAmountLinkText) == null;
+    return this.limitInvalid(this.maxAmountLinkText, this.merchant?.maxAmountLink);
+  }
+
+  /**
+   * A filled field is wrong when it isn't an amount, or when it is a new amount outside what the
+   * API takes (1–1,000,000 riyals, BUG-3829). The merchant's current value is left alone even if
+   * it is outside the range: it isn't sent (only changed fields are), so it can't be refused.
+   */
+  private limitInvalid(text: string, current: number | null | undefined): boolean {
+    if (text.trim() === '') return false;
+    const h = riyalsToHalalas(text);
+    if (h == null) return true;
+    return h !== current && !isLimitInRange(h);
+  }
+
+  /** The allowed range, for the messages: { min: "1", max: "1,000,000" } in the page's language. */
+  get limitsRange(): { min: string; max: string } {
+    return {
+      min: formatAppAmount(halalasToRiyals(LIMIT_MIN_HALALAS), this.lang),
+      max: formatAppAmount(halalasToRiyals(LIMIT_MAX_HALALAS), this.lang),
+    };
   }
 
   /**
@@ -560,7 +581,11 @@ export class LpMerchantDetailsComponent implements OnInit, OnDestroy {
       },
       error: err => {
         this.limitsSaving = false;
-        this.limitsError = this.message(err);
+        // The only thing PUT …/limits checks is the range, so its PAY_MERCHANT_INVALID says so
+        // (if the API's range ever changes) instead of the generic "check the fields".
+        this.limitsError = !isUncertainWrite(err) && lpErrorCode(err) === LFEEN_PAY_ERRORS.merchantInvalid
+          ? this.translate.instant('d3.lfeenPayments.limits.rejected', this.limitsRange)
+          : this.message(err);
       },
     });
   }

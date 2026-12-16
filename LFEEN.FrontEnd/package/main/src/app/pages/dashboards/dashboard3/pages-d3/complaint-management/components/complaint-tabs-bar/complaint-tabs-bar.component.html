@@ -1,5 +1,5 @@
 <div class="tabs-scroll" [class.can-scroll-start]="canScrollStart" [class.can-scroll-end]="canScrollEnd">
-  <div class="tabs-wrapper" #track role="tablist" (scroll)="updateScrollState()">
+  <div class="tabs-wrapper" #track role="tablist" appRovingFocus (scroll)="updateScrollState()">
     <span
       class="tab-thumb"
       [class.ready]="thumb.ready"

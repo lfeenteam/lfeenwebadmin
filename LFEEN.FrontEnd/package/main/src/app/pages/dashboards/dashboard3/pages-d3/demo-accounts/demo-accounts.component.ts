@@ -10,7 +10,7 @@ import { debounceTime, map } from 'rxjs/operators';
 import { MaterialModule } from 'src/app/material.module';
 import { DashboardEmptyComponent } from 'src/app/components/dashboard3/dashboard-empty/dashboard-empty.component';
 import { DashboardLoadingComponent } from 'src/app/components/dashboard3/dashboard-loading/dashboard-loading.component';
-import { formatLocalizedNumber, getVisiblePages } from 'src/app/utils/pagination.util';
+import { formatLocalizedNumber, getVisiblePages, readPageParam } from 'src/app/utils/pagination.util';
 import { translatePlural } from 'src/app/pipes/app-plural.pipe';
 import { LoginService } from '../../services/login/login.service';
 import { DemoAccountsService } from '../../services/demo-accounts.service';
@@ -34,13 +34,14 @@ import { DEMO_DEFAULT_PAGE_SIZE, DEMO_PAGE_SIZES, demoListState } from './demo-l
 import { DemoTabsComponent } from './components/demo-tabs/demo-tabs.component';
 import { AppPluralPipe } from 'src/app/pipes/app-plural.pipe';
 import { nameInitials } from 'src/app/pages/dashboards/dashboard3/utils/user-initials.util';
+import { RovingFocusDirective } from '../../directives/roving-focus.directive';
 
 const EMPTY = '—';
 
 @Component({
   selector: 'app-demo-accounts',
   standalone: true,
-  imports: [CommonModule, MaterialModule, TablerIconsModule, TranslateModule, DashboardEmptyComponent, DashboardLoadingComponent, DemoTabsComponent, AppPluralPipe],
+  imports: [RovingFocusDirective, CommonModule, MaterialModule, TablerIconsModule, TranslateModule, DashboardEmptyComponent, DashboardLoadingComponent, DemoTabsComponent, AppPluralPipe],
   templateUrl: './demo-accounts.component.html',
   styleUrls: ['./demo-accounts.component.scss', './demo-accounts-layout.scss']
 })
@@ -102,12 +103,12 @@ export class DemoAccountsComponent implements OnInit {
     this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(params => {
       const status = params.get('status') as DemoAccountStatus | null;
       const kind = params.get('kind') as DemoAccountKind | null;
-      const page = Number(params.get('page'));
       const size = Number(params.get('size'));
       this.searchText = (params.get('search') ?? '').slice(0, DEMO_LIMITS.search);
       this.status = status && DEMO_STATUSES.includes(status) ? status : null;
       this.kind = kind && DEMO_KINDS.includes(kind) ? kind : null;
-      this.page = Number.isInteger(page) && page > 0 ? page : 1;
+      // Capped at the API limit, else ?page=999999 is a 400 that Retry can't get past (BUG-3837).
+      this.page = readPageParam(params.get('page'));
       this.pageSize = (DEMO_PAGE_SIZES as readonly number[]).includes(size) ? size : DEMO_DEFAULT_PAGE_SIZE;
       // Remembered for the details page's back button.
       demoListState.query = Object.fromEntries(

@@ -60,6 +60,8 @@ export class LpClientsListComponent implements OnInit {
   merchants: PayMerchant[] = [];
   loading = false;
   loadError: 'error' | 'forbidden' | 'off' | null = null;
+  /** The list answered at least once since the last failure — until then the chip counts aren't known (BUG-3835). */
+  private loaded = false;
 
   filter: ClientFilter = '';
   search = '';
@@ -104,10 +106,12 @@ export class LpClientsListComponent implements OnInit {
     this.service.clients().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: list => {
         this.rows = list ?? [];
+        this.loaded = true;
         this.loading = false;
       },
       error: err => {
         this.loading = false;
+        this.loaded = false;
         this.rows = [];
         this.loadError = isModuleOff(err) ? 'off' : isForbiddenError(err) ? 'forbidden' : 'error';
       },
@@ -138,8 +142,15 @@ export class LpClientsListComponent implements OnInit {
     return this.searched.filter(c => this.matches(c, this.filter));
   }
 
-  count(f: ClientFilter): number {
+  /** null before the first answer and after a failed load: an empty list there isn't «0 systems» (BUG-3835). */
+  count(f: ClientFilter): number | null {
+    if (this.loadError || !this.loaded) return null;
     return this.searched.filter(c => this.matches(c, f)).length;
+  }
+
+  countLabel(f: ClientFilter): string {
+    const n = this.count(f);
+    return n == null ? '—' : this.num(n);
   }
 
   get notConnectedTotal(): number {

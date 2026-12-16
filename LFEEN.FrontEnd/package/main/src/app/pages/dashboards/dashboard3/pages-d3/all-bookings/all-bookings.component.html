@@ -359,8 +359,8 @@
                       @for (b of dayBookings(day).slice(0, 3); track b.id) {
                         <span class="bk-dot" [style.background]="calStatusColor[b.status] || 'var(--d3-ink-500)'"></span>
                       }
-                      @if (dayBookings(day).length > 3 || isCapped(day)) {
-                        <span class="bk-day-more">+{{ dayBookings(day).length - 3 > 0 ? dayBookings(day).length - 3 : '' }}</span>
+                      @if (dayTotal(day) > 3) {
+                        <span class="bk-day-more">+{{ dayTotal(day) - 3 }}</span>
                       }
                     </span>
                   }
@@ -398,7 +398,7 @@
               <div class="tw-text-xs tw-text-muted">{{ (calMode === 'in' ? 'd3.bookings.calendar.dayArrivals' : 'd3.bookings.calendar.dayDepartures') | translate }}</div>
             </div>
           </div>
-          <span class="bk-legend-count tw-shrink-0">{{ 'd3.bookings.calendar.dayCount' | translate: { count: selectedDayBookings.length } }}</span>
+          <span class="bk-legend-count tw-shrink-0">{{ 'd3.bookings.calendar.dayCount' | translate: { count: dayTotal(calSelected) } }}</span>
         </div>
 
         <div class="tw-flex tw-flex-col tw-gap-3 tw-p-4">
@@ -459,7 +459,7 @@
     <app-dashboard-loading variant="table" [rows]="pageSize"></app-dashboard-loading>
   } @else if (loadError) {
     <app-dashboard-empty variant="error"
-      [titleKey]="loadForbidden ? 'd3.state.forbidden' : 'd3.state.loadError'" [descKey]="loadForbidden ? 'd3.state.forbiddenDesc' : 'd3.state.loadErrorDesc'"
+      [titleKey]="loadForbidden ? 'd3.state.forbidden' : 'd3.state.loadError'" [descKey]="loadForbidden ? 'd3.state.forbiddenDesc' : loadServerError ? 'd3.state.serverErrorDesc' : 'd3.state.loadErrorDesc'"
       actionKey="d3.state.retry" actionIcon="refresh" (action)="retryLoad()">
     </app-dashboard-empty>
   } @else {

@@ -12,16 +12,17 @@ import { ConnectivityService } from '../../../../services/connectivity.service';
 import { ConnectivityPartner, LIVE_CHECK_DAYS, SHADOW_DAY_OPTIONS, ShadowComparison } from '../../../../interfaces/connectivity.model';
 import { connectErrorMessage, connectNumber, percent, readConnectError } from '../../connectivity.util';
 import { UnitNightsDialogComponent, UnitNightsDialogData } from '../../components/unit-nights-dialog.component';
+import { RovingFocusDirective } from '../../../../directives/roving-focus.directive';
 
 @Component({
   selector: 'app-partner-units-tab',
   standalone: true,
-  imports: [CommonModule, TablerIconsModule, TranslateModule, AppPluralPipe, DashboardEmptyComponent, DashboardLoadingComponent],
+  imports: [RovingFocusDirective, CommonModule, TablerIconsModule, TranslateModule, AppPluralPipe, DashboardEmptyComponent, DashboardLoadingComponent],
   template: `
     <div class="da-root un">
       <div class="un__bar">
         <p class="un__text">{{ 'd3.connect.units.desc' | translate }}</p>
-        <div class="da-segmented un__days" role="radiogroup" [attr.aria-label]="'d3.connect.units.period' | translate">
+        <div class="da-segmented un__days" role="radiogroup" appRovingFocus [attr.aria-label]="'d3.connect.units.period' | translate">
           @for (d of dayOptions; track d) {
             <button type="button" role="radio" [class.active]="days === d" [attr.aria-checked]="days === d" (click)="setDays(d)">
               {{ 'd3.connect.units.days' | appPlural: d }}

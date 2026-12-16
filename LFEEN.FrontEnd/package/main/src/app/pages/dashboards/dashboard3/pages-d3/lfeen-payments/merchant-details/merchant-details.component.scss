@@ -354,6 +354,8 @@ $soft: var(--d3-slate-100);
   border-radius: 18px;
   border: 1px solid $card-line;
   background: var(--d3-slate-100);
+  // slate-600 labels on this card in both modes: slate-500 on slate-100 is 4.34:1 (BUG-3842).
+  --lp-sub: var(--d3-slate-600);
   padding: 18px;
   display: flex;
   flex-direction: column;

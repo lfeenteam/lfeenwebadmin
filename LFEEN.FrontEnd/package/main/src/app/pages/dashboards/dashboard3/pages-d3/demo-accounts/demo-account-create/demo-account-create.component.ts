@@ -39,6 +39,7 @@ import { FieldErrorDirective } from '../../../directives/field-error.directive';
 import { NumericInputDirective } from '../../../directives/numeric-input.directive';
 import { sanitizeNumericText } from '../../../utils/digits.util';
 import { nameInitials } from 'src/app/pages/dashboards/dashboard3/utils/user-initials.util';
+import { RovingFocusDirective } from '../../../directives/roving-focus.directive';
 
 type CreateSection = 'account' | 'trial' | 'message';
 type CreateField ='fullName' | 'channel' | 'email' | 'phoneNumber' | 'durationDays' | 'pin' | 'note';
@@ -56,7 +57,7 @@ const TRIAL_FIELDS: CreateField[] = ['durationDays', 'pin', 'note'];
   imports: [
     CommonModule, FormsModule, TablerIconsModule, TranslateModule,
     DemoAttachmentsComponent, InvitationEditorComponent, InvitationPreviewComponent, AppPluralPipe,
-    FieldErrorDirective, NumericInputDirective,
+    FieldErrorDirective, NumericInputDirective, RovingFocusDirective,
   ],
   providers: [InvitationEditorStore],
   templateUrl: './demo-account-create.component.html',

@@ -37,6 +37,7 @@ import {
   ProfileSectionView
 } from '../../../../interfaces/account-profile-change.model';
 import { PAGE_FLAGS } from 'src/app/config/page-flags';
+import { RovingFocusDirective } from '../../../../directives/roving-focus.directive';
 
 /** Shown when the account was already accepted/rejected (ACCOUNT_NOT_PENDING_REVIEW) */
 const NOT_PENDING_KEY = 'd3.reviewAccount.decision.errors.notPending';
@@ -44,7 +45,7 @@ const NOT_PENDING_KEY = 'd3.reviewAccount.decision.errors.notPending';
 @Component({
   selector: 'app-review-account',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink, MaterialModule, TablerIconsModule, TranslateModule, AdditionalConditionsReviewComponent, AppDatePipe, ReviewEmptyStateComponent, SanctionPanelComponent, SanctionBadgesComponent],
+  imports: [RovingFocusDirective, CommonModule, FormsModule, RouterLink, MaterialModule, TablerIconsModule, TranslateModule, AdditionalConditionsReviewComponent, AppDatePipe, ReviewEmptyStateComponent, SanctionPanelComponent, SanctionBadgesComponent],
   templateUrl: './review-account.component.html',
   styleUrl: './review-account.component.scss'
 })

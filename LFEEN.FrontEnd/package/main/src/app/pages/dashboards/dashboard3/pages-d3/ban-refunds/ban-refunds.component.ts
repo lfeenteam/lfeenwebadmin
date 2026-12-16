@@ -14,7 +14,7 @@ import { DashboardLoadingComponent } from 'src/app/components/dashboard3/dashboa
 import { formatApiDateLocal } from 'src/app/utils/date-format.util';
 import { getVisiblePages, formatLocalizedNumber } from 'src/app/utils/pagination.util';
 import { ListingBanService } from '../../services/listing-ban.service';
-import { transportErrorMessage } from '../../utils/transport-error.util';
+import { isForbiddenError, transportErrorMessage } from '../../utils/transport-error.util';
 import { LoginService } from '../../services/login/login.service';
 import { ListingBanRefund, NO_REFUND_REASON_OPTIONS, REFUND_SOURCES, RefundListFilters, RefundSource, RefundStatus } from '../../interfaces/listing-ban.model';
 import { RefundResolveDialogComponent, RefundResolveDialogData, RefundResolveResult } from './refund-resolve-dialog/refund-resolve-dialog.component';
@@ -86,6 +86,8 @@ export class BanRefundsComponent implements OnInit {
   totalCount = 0;
   loading = false;
   loadError = false;
+  /** The failed list load was a 403 (only meaningful while loadError is true) — BUG-3836. */
+  loadForbidden = false;
   /** Row ids with a retry/resolve request in flight. */
   busyIds = new Set<number>();
   /** Rows retried in this session and waiting for the background attempt. */
@@ -416,6 +418,7 @@ export class BanRefundsComponent implements OnInit {
     this.loadSub?.unsubscribe();
     this.loading = true;
     this.loadError = false;
+    this.loadForbidden = false;
     const status = this.activeTab === 'All' ? null : this.activeTab;
     this.loadSub = this.banService.getRefunds({ ...this.filterBase, status }, this.currentPage, PAGE_SIZE)
       .pipe(takeUntilDestroyed(this.destroyRef))
@@ -449,6 +452,7 @@ export class BanRefundsComponent implements OnInit {
           this.rows = [];
           this.loading = false;
           this.loadError = true;
+          this.loadForbidden = isForbiddenError(err);
           this.settleActionFocus();
         },
       });

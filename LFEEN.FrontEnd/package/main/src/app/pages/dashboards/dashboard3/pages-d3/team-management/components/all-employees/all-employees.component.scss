@@ -61,7 +61,7 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
   &.pending,
   &.inactive {
     background-color: var(--d3-red-50);
-    color: var(--d3-red-600);
+    color: var(--d3-red-700); // red-600 on red-50 is 4.41:1 (BUG-3842)
     border: 1px solid var(--d3-red-100);
     .dot {
       background-color: var(--d3-red-600);

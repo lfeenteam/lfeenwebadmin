@@ -7,6 +7,13 @@
     actionKey="d3.complaints.hostDetail.backToList" actionIcon="arrow-back-up"
     (action)="backToList()">
   </app-dashboard-empty>
+  } @else if (loadState() === 'forbidden') {
+  <!-- BUG-3836: 403 — no permission; a retry can't help, so only "back to list". -->
+  <app-dashboard-empty variant="error" icon="lock"
+    titleKey="d3.state.forbidden" descKey="d3.state.forbiddenDesc"
+    actionKey="d3.complaints.hostDetail.backToList" actionIcon="arrow-back-up"
+    (action)="backToList()">
+  </app-dashboard-empty>
   } @else if (loadState() === 'error') {
   <app-dashboard-empty variant="error"
     titleKey="d3.state.loadError" descKey="d3.state.loadErrorDesc"

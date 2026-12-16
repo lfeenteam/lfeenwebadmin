@@ -23,6 +23,7 @@ import { riyadhLocalToOffset, riyadhNowLocal, riyadhToday, utcToRiyadhLocal } fr
 import { ControlCenterService } from '../services/control-center.service';
 import { PhoneFrameComponent } from '../phone-frame/phone-frame.component';
 import { appLocale } from 'src/app/utils/locale-format.util';
+import { RovingFocusDirective } from '../../../directives/roving-focus.directive';
 
 const MESSAGE_MAX = 1000;
 
@@ -47,7 +48,7 @@ function scheduleValidator(group: AbstractControl): ValidationErrors | null {
 @Component({
   selector: 'app-control-center-maintenance',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, MaterialModule, TablerIconsModule, TranslateModule, DashboardEmptyComponent, DashboardLoadingComponent, PhoneFrameComponent, SingleDateCalendarComponent, TimeSelectComponent],
+  imports: [RovingFocusDirective, CommonModule, ReactiveFormsModule, MaterialModule, TablerIconsModule, TranslateModule, DashboardEmptyComponent, DashboardLoadingComponent, PhoneFrameComponent, SingleDateCalendarComponent, TimeSelectComponent],
   templateUrl: './maintenance.component.html',
   styleUrl: './maintenance.component.scss'
 })

@@ -20,6 +20,7 @@ import { ControlCenterError, parseControlCenterError } from '../interfaces/contr
 import { APP_RUNTIME_PERMISSIONS, hasAppRuntimePermission } from '../interfaces/control-center-permissions';
 import { ControlCenterService } from '../services/control-center.service';
 import { PhoneFrameComponent } from '../phone-frame/phone-frame.component';
+import { RovingFocusDirective } from '../../../directives/roving-focus.directive';
 
 const MESSAGE_MAX = 1000;
 const STORE_URL = /^(https?|itms-apps|market):\/\/\S+$/i;
@@ -51,7 +52,7 @@ const SERVER_FIELD: Record<FieldName, string> = {
 @Component({
   selector: 'app-control-center-updates',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, MaterialModule, TablerIconsModule, TranslateModule, DashboardEmptyComponent, DashboardLoadingComponent, PhoneFrameComponent, AppPluralPipe],
+  imports: [RovingFocusDirective, CommonModule, ReactiveFormsModule, MaterialModule, TablerIconsModule, TranslateModule, DashboardEmptyComponent, DashboardLoadingComponent, PhoneFrameComponent, AppPluralPipe],
   templateUrl: './app-updates.component.html',
   styleUrl: './app-updates.component.scss'
 })

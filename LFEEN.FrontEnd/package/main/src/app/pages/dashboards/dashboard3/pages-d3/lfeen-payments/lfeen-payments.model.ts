@@ -381,6 +381,19 @@ export function riyalsToHalalas(input: string | number | null | undefined): numb
   return halalas > 0 && Number.isSafeInteger(halalas) ? halalas : null;
 }
 
+/**
+ * The amounts the API takes for a merchant's limits (core PayMerchantRules: MinAmount and
+ * MaxConfigurableAmount) — 1 to 1,000,000 riyals. Outside them PUT …/limits answers 400
+ * PAY_MERCHANT_INVALID, so the form checks the same range before sending (BUG-3829).
+ */
+export const LIMIT_MIN_HALALAS = 100;
+export const LIMIT_MAX_HALALAS = 100_000_000;
+
+export function isLimitInRange(halalas: number | null | undefined): boolean {
+  return typeof halalas === 'number' && Number.isInteger(halalas)
+    && halalas >= LIMIT_MIN_HALALAS && halalas <= LIMIT_MAX_HALALAS;
+}
+
 // ===== Display helpers =====
 
 export function merchantName(m: Pick<PayMerchant, 'displayNameAr' | 'displayNameEn' | 'legalName'> | null | undefined, lang: string): string {

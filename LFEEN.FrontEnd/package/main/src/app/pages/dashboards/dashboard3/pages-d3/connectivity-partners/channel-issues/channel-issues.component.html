@@ -20,7 +20,7 @@
   }
 
   <div class="filter-bar">
-    <div class="da-segmented ci-status" role="radiogroup" [attr.aria-label]="'d3.connect.issues.table.status' | translate">
+    <div class="da-segmented ci-status" role="radiogroup" appRovingFocus [attr.aria-label]="'d3.connect.issues.table.status' | translate">
       @for (s of statusFilters; track s) {
         <button type="button" role="radio" [class.active]="status === s" [attr.aria-checked]="status === s" (click)="onStatusChange(s)">
           {{ ('d3.connect.issues.filters.' + s) | translate }}

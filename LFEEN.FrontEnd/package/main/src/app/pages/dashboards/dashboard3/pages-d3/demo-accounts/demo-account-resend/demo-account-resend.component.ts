@@ -35,6 +35,7 @@ import { InvitationEditorStore } from '../components/invitation-editor/invitatio
 import { InvitationEditorComponent } from '../components/invitation-editor/invitation-editor.component';
 import { InvitationPreviewComponent } from '../components/invitation-editor/invitation-preview.component';
 import { CredentialsDialogComponent, CredentialsDialogData } from '../components/credentials-dialog/credentials-dialog.component';
+import { RovingFocusDirective } from '../../../directives/roving-focus.directive';
 
 // /demo-accounts/:id/resend — pick the channel, edit the saved invitation and send it
 // again. Every resend issues a new PIN, shown once in the credentials dialog afterwards.
@@ -44,7 +45,7 @@ import { CredentialsDialogComponent, CredentialsDialogData } from '../components
   standalone: true,
   imports: [
     CommonModule, FormsModule, TablerIconsModule, TranslateModule,
-    DemoAttachmentsComponent, InvitationEditorComponent, InvitationPreviewComponent,
+    DemoAttachmentsComponent, InvitationEditorComponent, InvitationPreviewComponent, RovingFocusDirective,
   ],
   providers: [InvitationEditorStore],
   templateUrl: './demo-account-resend.component.html',

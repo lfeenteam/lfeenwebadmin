@@ -35,6 +35,7 @@ import { InvitationEditorComponent } from '../../components/invitation-editor/in
 import { SignupPagePreviewComponent } from '../components/signup-page-preview.component';
 import { countText, signupErrorMessage, signupLinkUrl } from '../demo-signup-links.util';
 import { NumericInputDirective } from '../../../../directives/numeric-input.directive';
+import { RovingFocusDirective } from '../../../../directives/roving-focus.directive';
 
 type Field = 'count' | 'durationDays' | 'area' | 'additionalNotes' | 'linkValidDays';
 const FIELDS: Field[] = ['count', 'durationDays', 'area', 'additionalNotes', 'linkValidDays'];
@@ -62,7 +63,7 @@ const FIELD_OF_SERVER_KEY: Record<string, Field | 'welcome'> = {
 @Component({
   selector: 'app-signup-links-create',
   standalone: true,
-  imports: [CommonModule, FormsModule, TablerIconsModule, TranslateModule, DemoTabsComponent, InvitationEditorComponent, SignupPagePreviewComponent, AppPluralPipe, NumericInputDirective],
+  imports: [RovingFocusDirective, CommonModule, FormsModule, TablerIconsModule, TranslateModule, DemoTabsComponent, InvitationEditorComponent, SignupPagePreviewComponent, AppPluralPipe, NumericInputDirective],
   providers: [InvitationEditorStore],
   templateUrl: './signup-links-create.component.html',
   styleUrls: ['../../demo-account-create/demo-account-create.component.scss', './signup-links-create.component.scss', '../../demo-account-create/demo-account-create-layout.scss', './signup-links-create-layout.scss']

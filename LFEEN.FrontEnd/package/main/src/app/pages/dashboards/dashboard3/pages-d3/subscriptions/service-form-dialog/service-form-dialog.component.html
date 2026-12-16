@@ -85,7 +85,7 @@
 
         <div class="sfd-f">
           <span class="sfd-lbl" id="sf-cat-label">{{ 'd3.serviceForm.category' | translate }}</span>
-          <div class="sfd-cats" role="radiogroup" aria-labelledby="sf-cat-label">
+          <div class="sfd-cats" role="radiogroup" appRovingFocus aria-labelledby="sf-cat-label">
             @if (unknownCategoryLabel; as unknown) {
               <!-- The backend's category didn't match a known key: keep it selected as is. -->
               <button type="button" role="radio" aria-checked="true"><i-tabler name="tag" class="icon-14"></i-tabler>{{ unknown }}</button>

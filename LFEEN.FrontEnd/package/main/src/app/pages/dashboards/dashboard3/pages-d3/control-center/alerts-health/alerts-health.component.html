@@ -11,13 +11,13 @@
         </div>
       </div>
       <div class="ah-health-controls">
-        <div class="cc-segmented" role="radiogroup" [attr.aria-label]="'d3.controlCenter.alerts.health.range' | translate">
+        <div class="cc-segmented" role="radiogroup" appRovingFocus [attr.aria-label]="'d3.controlCenter.alerts.health.range' | translate">
           @for (r of ranges; track r.value) {
             <button type="button" role="radio" class="cc-segment" [class.active]="range === r.value"
               [attr.aria-checked]="range === r.value" (click)="setRange(r.value)">{{ r.labelKey | translate }}</button>
           }
         </div>
-        <div class="cc-segmented" role="radiogroup" [attr.aria-label]="'d3.controlCenter.alerts.health.platform' | translate">
+        <div class="cc-segmented" role="radiogroup" appRovingFocus [attr.aria-label]="'d3.controlCenter.alerts.health.platform' | translate">
           @for (p of platforms; track p.labelKey) {
             <button type="button" role="radio" class="cc-segment" [class.active]="platform === p.value"
               [attr.aria-checked]="platform === p.value" (click)="setPlatform(p.value)">{{ p.labelKey | translate }}</button>

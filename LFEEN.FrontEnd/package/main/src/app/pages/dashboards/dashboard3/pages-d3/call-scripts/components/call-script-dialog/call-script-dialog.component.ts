@@ -14,6 +14,7 @@ import { CallScriptsService } from '../../services/call-scripts.service';
 import { isLastActiveConfirmRequired, resolveCallScriptError } from '../../interfaces/call-script-error.util';
 import { scrollToFirstError } from 'src/app/utils/scroll-to-error.util';
 import { toLatinDigits } from '../../../../utils/digits.util';
+import { RovingFocusDirective } from '../../../../directives/roving-focus.directive';
 
 /** An option key as the API reads it: trimmed, Arabic-Indic/Persian digits as 0-9 («١» → «1», BUG-4032). */
 export function normalizeOptionDigit(value: unknown): string {
@@ -100,7 +101,7 @@ export type CallScriptDialogResult = CallScript;
 @Component({
   selector: 'app-call-script-dialog',
   standalone: true,
-  imports: [CommonModule, MaterialModule, TablerIconsModule, TranslateModule, ReactiveFormsModule],
+  imports: [RovingFocusDirective, CommonModule, MaterialModule, TablerIconsModule, TranslateModule, ReactiveFormsModule],
   templateUrl: './call-script-dialog.component.html',
   styleUrls: ['./call-script-dialog.component.scss', './call-script-dialog-layout.scss']
 })

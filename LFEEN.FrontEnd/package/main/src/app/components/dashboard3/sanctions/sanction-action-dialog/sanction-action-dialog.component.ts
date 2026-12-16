@@ -41,6 +41,7 @@ import { RouterLink } from '@angular/router';
 import { LoginService } from 'src/app/pages/dashboards/dashboard3/services/login/login.service';
 import { PAGE_ACCESS, canAccessPage } from 'src/app/guards/page-access';
 import { PAGE_FLAGS } from 'src/app/config/page-flags';
+import { RovingFocusDirective } from '../../../../pages/dashboards/dashboard3/directives/roving-focus.directive';
 
 /**
  * Search terms for finding a merchant's demo account: the phone's last 9 digits (matches both
@@ -69,7 +70,7 @@ type PreviewState = 'idle' | 'loading' | 'ready' | 'error';
 @Component({
   selector: 'app-sanction-action-dialog',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink, MaterialModule, TablerIconsModule, TranslateModule, SanctionEndFieldComponent],
+  imports: [RovingFocusDirective, CommonModule, FormsModule, RouterLink, MaterialModule, TablerIconsModule, TranslateModule, SanctionEndFieldComponent],
   templateUrl: './sanction-action-dialog.component.html',
   styleUrls: ['../sanction-dialog.scss'],
 })

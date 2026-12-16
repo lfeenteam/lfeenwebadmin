@@ -155,7 +155,8 @@ export class WalletAdjustDialogComponent {
 
   /** What the admin typed, with the sign from the toggle. In correction mode: the amount the entry should have had. */
   private get typedSigned(): number {
-    const magnitude = round2(this.amount ?? 0);
+    // The toggle alone decides the sign — a negative typed value never flips a Credit into a debit (BUG-3846).
+    const magnitude = round2(Math.abs(this.amount ?? 0));
     return this.direction === 'Debit' ? -magnitude : magnitude;
   }
 
@@ -173,6 +174,11 @@ export class WalletAdjustDialogComponent {
   /** Correction mode: the typed "correct amount" equals what's already recorded. */
   get noChangeNeeded(): boolean {
     return this.isCorrection && this.hasAmountInput && this.signedAmount === 0;
+  }
+
+  /** Something was typed but it isn't above zero — say why Continue stays disabled (BUG-3846). */
+  get amountNotPositive(): boolean {
+    return !this.shouldNotExist && this.amount != null && this.amount <= 0;
   }
 
   get tooManyDecimals(): boolean {

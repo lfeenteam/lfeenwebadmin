@@ -24,7 +24,7 @@
   <section class="cb-grid">
     @for (b of buildings; track b.id; let i = $index) {
       <article class="cb-card" [style.--d]="i < 12 ? i : 12" tabindex="0" role="link"
-        (click)="open(b, $event)" (auxclick)="open(b, $event)" (keydown.enter)="open(b)" [attr.aria-label]="b.title | translate">
+        (click)="open(b, $event)" (auxclick)="open(b, $event)" (keydown.enter)="openFromKeyboard(b, $event)" [attr.aria-label]="b.title | translate">
         <div class="cb-cover">
           @if (hasPhoto(b)) {
             <img class="cb-cover__img" [src]="b.mainPhotoUrl" alt="" loading="lazy" (error)="onPhotoError(b)" />
@@ -96,7 +96,7 @@
       </thead>
       <tbody>
         @for (b of buildings; track b.id; let i = $index) {
-          <tr [style.--d]="i < 15 ? i : 15" tabindex="0" (click)="open(b, $event)" (auxclick)="open(b, $event)" (keydown.enter)="open(b)">
+          <tr [style.--d]="i < 15 ? i : 15" tabindex="0" (click)="open(b, $event)" (auxclick)="open(b, $event)" (keydown.enter)="openFromKeyboard(b, $event)">
             <td>
               <div class="cb-who">
                 <span class="cb-thumb">

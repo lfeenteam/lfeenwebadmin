@@ -1,5 +1,8 @@
 <div class="unit-deposit-review" [dir]="currentDir">
-  <app-unit-review-stepper current="deposit"></app-unit-review-stepper>
+  <!-- BUG-3839: a missing / forbidden unit shows only its state, no section bar. -->
+  @if (loadState !== 'notFound' && loadState !== 'forbidden') {
+    <app-unit-review-stepper current="deposit"></app-unit-review-stepper>
+  }
 
   @if (isLoading) {
     <div class="loading-wrap">

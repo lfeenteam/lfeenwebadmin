@@ -24,6 +24,7 @@ import { ConnectTabsComponent } from '../components/connect-tabs.component';
 import { ConnectConfirmData, ConnectConfirmDialogComponent, ConnectConfirmResult, CONNECT_CONFIRM_A11Y } from '../components/connect-confirm-dialog.component';
 import { canManageConnect, connectDate, connectErrorMessage, labelOr, readConnectError } from '../connectivity.util';
 import { ISSUE_SEVERITY_TONES, ISSUE_STATUS_TONES } from '../connectivity.labels';
+import { RovingFocusDirective } from '../../../directives/roving-focus.directive';
 
 const PAGE_SIZE = 20;
 /** The two calendar (iCal) issue types are new — marked in the list. */
@@ -32,7 +33,7 @@ const CALENDAR_TYPES = new Set(['CalendarFeedFailing', 'CalendarFeedMassRemoval'
 @Component({
   selector: 'app-channel-issues',
   standalone: true,
-  imports: [CommonModule, MaterialModule, TablerIconsModule, TranslateModule, DashboardEmptyComponent, DashboardLoadingComponent, ConnectTabsComponent],
+  imports: [RovingFocusDirective, CommonModule, MaterialModule, TablerIconsModule, TranslateModule, DashboardEmptyComponent, DashboardLoadingComponent, ConnectTabsComponent],
   templateUrl: './channel-issues.component.html',
   styleUrl: './channel-issues.component.scss'
 })

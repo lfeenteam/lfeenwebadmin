@@ -73,6 +73,8 @@ export class CancelPolicyReviewComponent implements OnInit, OnDestroy {
   loadError = false;
   // The unit doesn't exist (404 / malformed id) — the page body and its buttons stay hidden.
   notFound = false;
+  /** The policy read was refused with a 403 (BUG-3836). */
+  forbidden = false;
   isReadOnly = false;
   private perms = inject(PermissionService);
   currentLang = 'ar';
@@ -215,6 +217,7 @@ export class CancelPolicyReviewComponent implements OnInit, OnDestroy {
     if (!this.unitId) return;
     this.loadError = false;
     this.notFound = false;
+    this.forbidden = false;
     if (showSpinner) this.isLoading = true;
     this.unitsService.getUnitCancellationPolicy(this.unitId)
       .pipe(takeUntilDestroyed(this.destroyRef))
@@ -227,9 +230,14 @@ export class CancelPolicyReviewComponent implements OnInit, OnDestroy {
         error: (err) => {
           // A missing unit gets the shared "unit not found" state instead of a retry box —
           // retrying can't bring it back.
-          if (classifyLoadError(err) === 'notFound') {
+          const failure = classifyLoadError(err);
+          if (failure === 'notFound') {
             this.policy   = null;
             this.notFound = true;
+          } else if (failure === 'forbidden') {
+            // BUG-3836: no permission — said plainly, without a retry that can't help.
+            this.policy    = null;
+            this.forbidden = true;
           } else {
             this.loadError = true;
           }

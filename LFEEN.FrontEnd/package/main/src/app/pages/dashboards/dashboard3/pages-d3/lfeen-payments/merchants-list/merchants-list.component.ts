@@ -193,6 +193,13 @@ export class LpMerchantsListComponent implements OnInit {
         this.loaded = false;
         this.all = [];
         this.pageRows = [];
+        // BUG-3835: no count, total or "awaiting review" from an earlier answer next to the error.
+        this.countsSub?.unsubscribe();
+        this.counts = {};
+        this.serverTotal = 0;
+        this.serverPages = 0;
+        this.pendingAll = null;
+        this.allCount = null;
         this.loadError = isModuleOff(err) ? 'off' : isForbiddenError(err) ? 'forbidden' : 'error';
       },
     });
@@ -244,8 +251,12 @@ export class LpMerchantsListComponent implements OnInit {
     return this.status ? scoped.filter(m => m.status === this.status) : scoped;
   }
 
-  /** null while a server count is loading or couldn't be read. */
+  /**
+   * null while a server count is loading or couldn't be read — and before the first answer or
+   * after a failed load, when an empty list would otherwise count as 0 (BUG-3835).
+   */
   statusCount(s: MerchantStatus | ''): number | null {
+    if (this.loadError || !this.loaded) return null;
     if (this.mode === 'server') return this.counts[s] ?? null;
     const scoped = this.scoped;
     return s ? scoped.filter(m => m.status === s).length : scoped.length;
@@ -253,7 +264,7 @@ export class LpMerchantsListComponent implements OnInit {
 
   countLabel(s: MerchantStatus | ''): string {
     const n = this.statusCount(s);
-    return n == null ? '–' : this.num(n);
+    return n == null ? '—' : this.num(n);
   }
 
   /** Over the whole list, whatever the filters — for the "awaiting review" callout. */

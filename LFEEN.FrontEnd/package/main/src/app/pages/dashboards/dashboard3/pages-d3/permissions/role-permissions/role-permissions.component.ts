@@ -17,7 +17,7 @@ import {
 import { DepartmentManager, PermissionGroup, RolePermission } from '../../../interfaces/department.model';
 import { PageTitleOverrideService } from '../../../services/page-title-override.service';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
-import { extractApiErrorMessage } from '../../../utils/api-error.util';
+import { actionErrorMessage, extractApiErrorMessage } from '../../../utils/api-error.util';
 import { resolveBilingualText } from '../../../utils/bilingual.util';
 import { resolveTransitiveImpliedIds } from '../../../utils/permission-graph.util';
 import { buildPermissionTree, PermissionTreeGroup } from '../../../utils/permission-tree.util';
@@ -438,7 +438,8 @@ export class RolePermissionsComponent implements OnInit, OnDestroy, HasUnsavedCh
           if (roleId === this.roleId) this.reload$.next();
           return;
         }
-        this.toastr.error(extractApiErrorMessage(err, this.translate.instant('d3.toast.saveError')));
+        // BUG-3836: a 403 without a message reads "no permission", not "error saving".
+        this.toastr.error(actionErrorMessage(err, this.translate, 'd3.toast.saveError'));
         // Nothing was written (the save is atomic). Reload the server's assignment but keep the admin's
         // edits, so the next save sends the same change against the up-to-date original.
         if (roleId === this.roleId) this.reload$.next();

@@ -1303,6 +1303,7 @@
       "loadError": "Could not load data",
       "updating": "Updating…",
       "loadErrorDesc": "We couldn't reach the server. Check your connection and try again.",
+      "serverErrorDesc": "The server couldn't complete the request. Try again, and contact support if the problem continues.",
       "forbidden": "No permission",
       "forbiddenDesc": "You don't have permission to view this data. Contact your system administrator if you need it.",
       "retry": "Retry"
@@ -1337,6 +1338,7 @@
       "supervisorTitle": "LFEEN Supervisor",
       "openMenu": "Open menu",
       "back": "Back",
+      "skipToMain": "Skip to main content",
       "onlineHint": "Online — data and alerts arrive live",
       "offlineHint": "No internet connection — the data shown may be out of date",
       "account": "Account menu",
@@ -1585,6 +1587,7 @@
     },
     "toast": {
       "errorOp": "Error during operation",
+      "forbidden": "You don't have permission to perform this action. Contact your system administrator if you need it.",
       "successOp": "Operation completed successfully",
       "fillRequired": "Please fill required fields",
       "fillAllRequired": "Please fill in all required fields",
@@ -1908,7 +1911,8 @@
         "maxAmountLink": "Maximum per payment link",
         "maxAmountHint": "Any payment above this amount is refused.",
         "maxAmountLinkHint": "The cap for each payment link the merchant creates.",
-        "invalid": "Enter an amount above zero with at most two decimals.",
+        "invalid": "Enter an amount between {{min}} and {{max}} SAR, with at most two decimals.",
+        "rejected": "The limits weren't saved: each limit must be between {{min}} and {{max}} SAR.",
         "required": "This field is required — the limit can't be removed."
       },
       "status": {
@@ -4825,6 +4829,7 @@
       "baseBadge": "Base",
       "filterAll": "All",
       "filterSelected": "Selected only",
+      "filterLabel": "Show permissions",
       "expandAll": "Expand all",
       "collapseAll": "Collapse all",
       "viewOnly": "View only",
@@ -7289,6 +7294,7 @@
           "close": "Close",
           "details": "Details",
           "raw": "Full record",
+          "viewLabel": "View",
           "copy": "Copy",
           "copied": "Copied",
           "noDetails": "This alert has no extra details."

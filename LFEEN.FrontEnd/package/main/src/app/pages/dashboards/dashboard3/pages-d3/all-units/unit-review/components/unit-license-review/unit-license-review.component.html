@@ -1,5 +1,8 @@
 <div class="unit-license-review" [dir]="currentDir">
-  <app-unit-review-stepper current="license"></app-unit-review-stepper>
+  <!-- BUG-3839: a missing / forbidden unit shows only its state, no section bar. -->
+  @if (loadState !== 'notFound' && loadState !== 'forbidden') {
+    <app-unit-review-stepper current="license"></app-unit-review-stepper>
+  }
 
   @if (!isLoading && loadState !== 'loaded') {
     <app-unit-load-state [state]="loadState" (retry)="loadLicense()"></app-unit-load-state>

@@ -282,7 +282,7 @@ $graphite: linear-gradient(135deg, #5a5853 0%, #34332f 45%, #1a1a19 100%);
   &::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
   &.is-succeeded { border-color: var(--d3-green-200); background: var(--d3-green-50); color: var(--d3-green-700); }
   &.is-pending { border-color: var(--d3-amber-200); background: var(--d3-amber-50); color: var(--d3-amber-800); }
-  &.is-failed { border-color: var(--d3-red-200); background: var(--d3-red-50); color: var(--d3-red-600); }
+  &.is-failed { border-color: var(--d3-red-200); background: var(--d3-red-50); color: var(--d3-red-700); }
 }
 
 .rq-go {

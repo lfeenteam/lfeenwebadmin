@@ -16,26 +16,40 @@
 
   @switch (view) {
     @case ('days') {
-      <div class="sdc-weekdays">
-        @for (wd of weekdayLabels; track wd) {
+      <!-- Each day's aria-label already carries the weekday, so the short header names are visual only. -->
+      <div class="sdc-weekdays" aria-hidden="true">
+        @for (wd of weekdayLabels; track $index) {
           <span class="sdc-weekday">{{ wd }}</span>
         }
       </div>
 
-      <div class="sdc-days-grid">
-        @for (day of days; track day.date.getTime()) {
-          <button
-            type="button"
-            class="sdc-day"
-            [class.sdc-day-empty]="!day.inCurrentMonth"
-            [class.sdc-day-today]="day.isToday"
-            [class.sdc-day-selected]="day.isSelected"
-            [class.sdc-day-blocked]="day.inCurrentMonth && day.isBlocked"
-            [disabled]="!day.inCurrentMonth || day.isBlocked"
-            [attr.aria-hidden]="day.inCurrentMonth ? null : 'true'"
-            (click)="selectDay(day)">
-            @if (day.inCurrentMonth) { {{ dayNumberLabel(day.date) }} }
-          </button>
+      <!-- Roving tabindex: one day is the Tab stop, arrows / Home / End / PageUp / PageDown move it.
+           Blocked days use aria-disabled (not disabled) so the arrows can pass over them and readers announce them. -->
+      <div class="sdc-days-grid" role="grid" [attr.aria-label]="monthLabel" (keydown)="onGridKeydown($event)">
+        @for (week of weeks; track $index) {
+          <div class="sdc-week" role="row">
+            @for (day of week; track day.date.getTime()) {
+              <button
+                type="button"
+                class="sdc-day"
+                role="gridcell"
+                [class.sdc-day-empty]="!day.inCurrentMonth"
+                [class.sdc-day-today]="day.isToday"
+                [class.sdc-day-selected]="day.isSelected"
+                [class.sdc-day-blocked]="day.inCurrentMonth && day.isBlocked"
+                [disabled]="!day.inCurrentMonth"
+                [attr.tabindex]="day.inCurrentMonth ? (isTabStop(day) ? 0 : -1) : null"
+                [attr.aria-hidden]="day.inCurrentMonth ? null : 'true'"
+                [attr.aria-label]="day.inCurrentMonth ? fullDateLabel(day.date) : null"
+                [attr.aria-selected]="day.inCurrentMonth ? day.isSelected : null"
+                [attr.aria-current]="day.inCurrentMonth && day.isToday ? 'date' : null"
+                [attr.aria-disabled]="day.inCurrentMonth && day.isBlocked ? 'true' : null"
+                (focus)="onDayFocus(day)"
+                (click)="selectDay(day)">
+                @if (day.inCurrentMonth) { {{ dayNumberLabel(day.date) }} }
+              </button>
+            }
+          </div>
         }
       </div>
     }

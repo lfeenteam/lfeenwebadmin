@@ -36,7 +36,7 @@
       </div>
     </div>
     <!-- Status: a compact segmented control; the line below explains the chosen state -->
-    <div class="ssx-state" role="radiogroup" [attr.aria-label]="'d3.subscriptions.serviceSettings.state.currentStatus' | translate">
+    <div class="ssx-state" role="radiogroup" appRovingFocus [attr.aria-label]="'d3.subscriptions.serviceSettings.state.currentStatus' | translate">
       @for (opt of stateOptions; track opt.value) {
         <button type="button" role="radio" [class]="'is-' + opt.value" [attr.aria-checked]="serviceState === opt.value"
           [disabled]="!canManageCatalog && serviceState !== opt.value" (click)="pickState(opt.value)">

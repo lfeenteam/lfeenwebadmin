@@ -34,7 +34,7 @@
           <div class="cxd-step__body">
             <h3>{{ 'd3.callScripts.dialog.scenarioSection' | translate }}</h3>
             <p class="cxd-sub">{{ 'd3.callScripts.layout.scenarioSub' | translate }}</p>
-            <div class="cxd-choice" role="radiogroup" [attr.aria-label]="'d3.callScripts.dialog.scenarioSection' | translate">
+            <div class="cxd-choice" role="radiogroup" appRovingFocus [attr.aria-label]="'d3.callScripts.dialog.scenarioSection' | translate">
               @for (scenario of data.scenarios; track scenario) {
                 <button type="button" class="cxd-opt" role="radio" [attr.aria-checked]="form.get('scenarioType')?.value === scenario" (click)="pickScenario(scenario)">
                   <span class="cxd-opt__ic"><i-tabler [name]="scenarioIcon(scenario)" class="icon-16"></i-tabler></span>

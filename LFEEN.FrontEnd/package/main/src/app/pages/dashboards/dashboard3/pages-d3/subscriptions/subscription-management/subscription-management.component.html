@@ -72,7 +72,7 @@
           <span>{{ 'd3.subscriptions.table.fees' | translate }}</span>
           <span>{{ 'd3.subscriptions.table.status' | translate }}</span>
         </div>
-        <div class="sm-facs" role="listbox" [attr.aria-label]="'d3.subscriptions.listTitle' | translate">
+        <div class="sm-facs" role="listbox" appRovingFocus [attr.aria-label]="'d3.subscriptions.listTitle' | translate">
           @for (account of accounts; track account.id; let i = $index) {
             <button type="button" class="sm-fac sm-lt" role="option" [attr.aria-selected]="selectedAccount?.id === account.id" [style.--d]="i" (click)="select(account)">
               <span class="sm-fac__id">

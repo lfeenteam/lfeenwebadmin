@@ -8,6 +8,7 @@ import { MaterialModule } from 'src/app/material.module';
 import { SubscriptionsService } from '../../../services/subscriptions.service';
 import { IntegrationFieldType, SubscriptionIntegrationField } from '../interfaces/subscription.model';
 import { atLengthLimit, resolveSubscriptionError } from '../interfaces/subscription-error.util';
+import { RovingFocusDirective } from '../../../directives/roving-focus.directive';
 
 export interface IntegrationFieldDialogData {
   subscriptionServiceId: number;
@@ -28,7 +29,7 @@ const LABEL_MAX = 200;
 @Component({
   selector: 'app-integration-field-dialog',
   standalone: true,
-  imports: [CommonModule, FormsModule, MaterialModule, TranslateModule, TablerIconsModule],
+  imports: [RovingFocusDirective, CommonModule, FormsModule, MaterialModule, TranslateModule, TablerIconsModule],
   templateUrl: './integration-field-dialog.component.html',
   styleUrls: [
     '../subscription-discount-codes/create-discount-code-dialog/create-discount-code-dialog.component.scss',

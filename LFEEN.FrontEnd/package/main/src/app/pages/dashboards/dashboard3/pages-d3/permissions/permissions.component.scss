@@ -411,7 +411,8 @@
         font-weight: 700;
         font-size: 11px;
         line-height: 17.88px;
-        color: color-mix(in srgb, var(--d3-amber-700) 80%, transparent);
+        // Solid amber-800: amber-700 at 80% was 3.42:1 (BUG-3842).
+        color: var(--d3-amber-800);
         margin: 0;
     }
   }

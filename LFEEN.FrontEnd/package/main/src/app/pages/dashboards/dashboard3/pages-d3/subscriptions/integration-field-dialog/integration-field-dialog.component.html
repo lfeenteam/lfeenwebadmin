@@ -41,7 +41,7 @@
     <!-- Required or optional: an explicit choice, nothing preselected -->
     <div class="form-field">
       <span class="field-label" id="if-required-label">{{ 'd3.integrationField.requiredQuestion' | translate }} *</span>
-      <div class="choice-grid" role="radiogroup" aria-labelledby="if-required-label">
+      <div class="choice-grid" role="radiogroup" appRovingFocus aria-labelledby="if-required-label">
         <button type="button" class="choice-card" role="radio"
           [class.active]="isRequired === true" [attr.aria-checked]="isRequired === true"
           (click)="isRequired = true">

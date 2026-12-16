@@ -20,7 +20,7 @@ import { ReviewEmptyStateComponent } from 'src/app/components/dashboard3/review-
 import { UnitLoadStateComponent } from 'src/app/components/dashboard3/unit-load-state/unit-load-state.component';
 import { UnitReviewStepperComponent } from '../unit-review-stepper/unit-review-stepper.component';
 import { CountUpDirective } from '../../../../../directives/count-up.directive';
-import { classifyLoadError, extractApiErrorMessage, LoadFailure } from '../../../../../utils/api-error.util';
+import { actionErrorMessage, classifyLoadError, LoadFailure } from '../../../../../utils/api-error.util';
 import { REVIEW_REJECTION_REASON_MAX } from '../../../../../interfaces/review-text-limits.model';
 
 type UnitPhotoDecision = 'pending' | 'approved' | 'rejected';
@@ -312,7 +312,7 @@ export class UnitImagesReviewComponent implements OnInit, OnDestroy {
         },
         error: (err) => {
           this.isSubmitting = false;
-          this.toastr.error(extractApiErrorMessage(err, this.translate.instant('d3.toast.errorOp')));
+          this.toastr.error(actionErrorMessage(err, this.translate, 'd3.toast.errorOp')); // BUG-3836
         }
       });
     });

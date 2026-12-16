@@ -197,7 +197,7 @@
   &--credit.active {
     background: var(--d3-green-50);
     border-color: var(--d3-green-600);
-    color: var(--d3-green-600);
+    color: var(--d3-green-700); // green-600 on green-50 is 3.14:1 (BUG-3842)
   }
 
   &--debit.active {

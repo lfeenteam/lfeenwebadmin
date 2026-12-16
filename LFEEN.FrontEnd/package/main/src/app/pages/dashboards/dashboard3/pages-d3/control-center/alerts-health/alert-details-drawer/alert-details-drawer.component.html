@@ -41,7 +41,7 @@
       </dl>
 
       <div class="ad-json-head d3-no-print">
-        <div class="ad-segmented" role="radiogroup">
+        <div class="ad-segmented" role="radiogroup" appRovingFocus [attr.aria-label]="'d3.controlCenter.alerts.drawer.viewLabel' | translate">
           <button type="button" role="radio" [class.active]="!showRaw" [attr.aria-checked]="!showRaw" (click)="showRaw = false">
             {{ 'd3.controlCenter.alerts.drawer.details' | translate }}
           </button>

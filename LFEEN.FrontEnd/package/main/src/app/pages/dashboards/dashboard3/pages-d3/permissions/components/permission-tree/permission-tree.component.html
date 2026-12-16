@@ -12,7 +12,7 @@
     }
   </div>
 
-  <div class="pt-segment" role="radiogroup">
+  <div class="pt-segment" role="radiogroup" appRovingFocus [attr.aria-label]="'d3.addRolePage.filterLabel' | translate">
     <button type="button" role="radio" [attr.aria-checked]="!selectedOnly" [class.is-on]="!selectedOnly"
       (click)="selectedOnly = false">{{ 'd3.addRolePage.filterAll' | translate }}</button>
     <button type="button" role="radio" [attr.aria-checked]="selectedOnly" [class.is-on]="selectedOnly"

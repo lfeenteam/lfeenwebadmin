@@ -15,6 +15,18 @@
         {{ 'd3.buildReview.loadState.backToBuildings' | translate }}
       </button>
     </div>
+  } @else if (loadState === 'forbidden') {
+    <!-- BUG-3836: 403 — no permission; a retry can't help. -->
+    <app-review-empty-state
+      icon="lock"
+      titleKey="d3.state.forbidden"
+      descKey="d3.state.forbiddenDesc">
+    </app-review-empty-state>
+    <div class="state-actions">
+      <button class="state-action-btn" type="button" (click)="goToBuildings()">
+        {{ 'd3.buildReview.loadState.backToBuildings' | translate }}
+      </button>
+    </div>
   } @else if (loadState === 'error') {
     <app-review-empty-state
       icon="alert-circle"

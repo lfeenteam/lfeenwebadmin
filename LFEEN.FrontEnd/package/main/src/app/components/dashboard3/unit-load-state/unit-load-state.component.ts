@@ -9,7 +9,7 @@ import { LoadFailure } from 'src/app/pages/dashboards/dashboard3/utils/api-error
  * Shown by the unit-review pages instead of their body when the unit couldn't be loaded,
  * so an unknown or deleted unit never renders an empty review with approve/reject buttons.
  * "Not found" leads back to the units list (the unit's own review page is just as missing);
- * any other failure offers a retry.
+ * "forbidden" (403) says so and offers no retry; any other failure offers a retry.
  */
 @Component({
   selector: 'app-unit-load-state',
@@ -21,6 +21,18 @@ import { LoadFailure } from 'src/app/pages/dashboards/dashboard3/utils/api-error
         icon="home-off"
         titleKey="d3.unitReview.loadState.notFoundTitle"
         descKey="d3.unitReview.loadState.notFoundDescription">
+      </app-review-empty-state>
+      <div class="state-actions">
+        <button mat-stroked-button type="button" (click)="goToUnits()">
+          {{ 'd3.unitReview.loadState.backToUnits' | translate }}
+        </button>
+      </div>
+    } @else if (state === 'forbidden') {
+      <!-- BUG-3836: 403 — a permission problem, not the connection; retrying won't help. -->
+      <app-review-empty-state
+        icon="lock"
+        titleKey="d3.state.forbidden"
+        descKey="d3.state.forbiddenDesc">
       </app-review-empty-state>
       <div class="state-actions">
         <button mat-stroked-button type="button" (click)="goToUnits()">
@@ -51,6 +63,12 @@ import { LoadFailure } from 'src/app/pages/dashboards/dashboard3/utils/api-error
       justify-content: center;
       gap: 12px;
       margin-top: 16px;
+    }
+    /* BUG-3839: the theme's #0085DB on white is 3.9:1; the d3 ink token passes 4.5:1 in light and dark. */
+    .state-actions .mat-mdc-outlined-button:not(:disabled) {
+      --mdc-outlined-button-label-text-color: var(--d3-ink-900, #111110);
+      --mat-button-outlined-label-text-color: var(--d3-ink-900, #111110);
+      color: var(--d3-ink-900, #111110);
     }
   `]
 })

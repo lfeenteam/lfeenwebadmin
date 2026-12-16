@@ -1,4 +1,10 @@
 <div class="dashboard-wrapper d-flex" [attr.dir]="currentDir()" [class.sidebar-mobile-open]="sidebarMobileOpen" [class.with-flow-report]="flowReportOn">
+  <!-- BUG-4215 (WCAG 2.4.1): the first thing Tab reaches; hidden until focused. Not while the mobile
+       drawer is open (the content behind it is inert and can't take focus). -->
+  @if (!isLoginRoute && !drawerModal) {
+    <a class="d3-skip-link" href="#d3-main-content" (click)="skipToMain($event)">{{ 'd3.header.skipToMain' | translate }}</a>
+  }
+
   <!-- Sidebar -->
   @if (!isLoginRoute) {
     <app-dashboard3-sidebar
@@ -47,7 +53,8 @@
 
     <!-- Routed Page Content: the page's one <main> landmark (BUG-3622). The header above stays
          outside it as the banner; pages use <section>/<div>, never a <main> of their own. -->
-    <main #pageContent class="page-content" id="d3-main-content" [class.p-0]="isLoginRoute">
+    <main #pageContent class="page-content" id="d3-main-content" [class.p-0]="isLoginRoute"
+          [attr.aria-labelledby]="isLoginRoute ? null : 'd3-page-heading'">
       <router-outlet></router-outlet>
     </main>
   </div>

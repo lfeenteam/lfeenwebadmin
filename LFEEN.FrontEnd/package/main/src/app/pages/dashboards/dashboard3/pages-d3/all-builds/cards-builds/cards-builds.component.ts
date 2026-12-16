@@ -87,6 +87,16 @@ export class CardsBuildsComponent {
     this.rowLinks.open(this.buildingTree(b), event);
   }
 
+  /**
+   * Enter on the card/row itself opens it. Enter on a button inside (ban, view) bubbles up here
+   * too — that button handles its own action, so ignore it (BUG-4229/4228: it navigated away
+   * behind the ban dialog, and Esc then dropped focus on <body>).
+   */
+  openFromKeyboard(b: BuildingCardItem, event: Event): void {
+    if (event.target !== event.currentTarget) return;
+    this.open(b);
+  }
+
   statusKey(b: BuildingCardItem): string {
     switch (b.tab) {
       case 'rejected':       return 'd3.allBuilds.buildingCard.statusRejected';

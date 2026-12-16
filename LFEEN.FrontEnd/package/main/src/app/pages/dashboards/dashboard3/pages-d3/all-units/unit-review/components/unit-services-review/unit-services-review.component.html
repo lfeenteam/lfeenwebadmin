@@ -1,5 +1,8 @@
 <div class="unit-services-review" [dir]="currentDir">
-  <app-unit-review-stepper current="services"></app-unit-review-stepper>
+  <!-- BUG-3839: a missing / forbidden unit shows only its state, no section bar. -->
+  @if (loadState !== 'notFound' && loadState !== 'forbidden') {
+    <app-unit-review-stepper current="services"></app-unit-review-stepper>
+  }
 
   @if (isLoading) {
     <div class="loading-wrap">
@@ -10,6 +13,18 @@
       icon="home-off"
       titleKey="d3.unitReview.servicesView.notFoundTitle"
       descKey="d3.unitReview.servicesView.notFoundDescription">
+    </app-review-empty-state>
+    <div class="state-actions">
+      <button mat-stroked-button type="button" (click)="goToUnits()">
+        {{ 'd3.unitReview.servicesView.backToUnits' | translate }}
+      </button>
+    </div>
+  } @else if (loadState === 'forbidden') {
+    <!-- BUG-3836: 403 — no permission; a retry can't help. -->
+    <app-review-empty-state
+      icon="lock"
+      titleKey="d3.state.forbidden"
+      descKey="d3.state.forbiddenDesc">
     </app-review-empty-state>
     <div class="state-actions">
       <button mat-stroked-button type="button" (click)="goToUnits()">

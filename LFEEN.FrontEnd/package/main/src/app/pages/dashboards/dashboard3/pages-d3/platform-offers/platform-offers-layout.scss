@@ -1000,10 +1000,11 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
 
 // ── Form: accordion sections ──
 .offer-form-page {
-  // The shell leaves 96px under every page for the chat button (bottom corner). Here the
-  // page ends with the save bar, so most of it is taken back (24px stays); the buttons sit
-  // at the opposite end, away from the chat button.
-  &.po { padding-bottom: 0; margin-bottom: -72px; }
+  // The shell leaves room under every page (.page-content: 104/96/88px) for the floating
+  // chat button (56px, 28px — 16px on phones — from the bottom end corner). BUG-3847: the
+  // save bar's hint («تبقّى N من الحقول المطلوبة») is its last item, on that same end side,
+  // so the room is kept whole: at the end of the scroll the bar sits above the button.
+  &.po { padding-bottom: 0; }
   > form { margin-bottom: 0; }
 
   .form-layout { grid-template-columns: minmax(0, 1fr) 300px; gap: 16px; }

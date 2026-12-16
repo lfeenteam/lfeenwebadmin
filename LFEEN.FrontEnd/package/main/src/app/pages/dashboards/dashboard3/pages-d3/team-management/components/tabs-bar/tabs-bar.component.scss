@@ -24,7 +24,7 @@
     flex-shrink: 0;
     font-size: 14px;
     font-weight: 600;
-    color: var(--d3-ink-500);
+    color: var(--d3-ink-600); // ink-500 on the grey strip is 4.41:1 (BUG-3842)
     padding: 0 14px;
     min-width: unset !important;
     height: 52px;

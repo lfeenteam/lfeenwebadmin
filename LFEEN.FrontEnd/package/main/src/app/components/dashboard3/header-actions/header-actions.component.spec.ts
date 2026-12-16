@@ -87,7 +87,7 @@ describe('HeaderActionsComponent: mark all as read focus (BUG-4019)', () => {
   const markAllButton = () => $<HTMLButtonElement>('.d3-notif-link');
   const settle = () => new Promise(r => setTimeout(r));
   /** MatMenu reads the legacy keyCode, which a synthetic KeyboardEvent leaves at 0. */
-  const KEY_CODES: Record<string, number> = { ArrowDown: 40, Escape: 27 };
+  const KEY_CODES: Record<string, number> = { ArrowDown: 40, ArrowUp: 38, Home: 36, End: 35, Escape: 27, Tab: 9 };
   const key = (k: string) => {
     const e = new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true });
     Object.defineProperty(e, 'keyCode', { get: () => KEY_CODES[k] });
@@ -172,6 +172,88 @@ describe('HeaderActionsComponent: mark all as read focus (BUG-4019)', () => {
     await settle();
 
     expect(document.activeElement).toBe($('.d3-notif-footer'));
+  });
+
+  // ── BUG-4222: "mark all as read" reachable from the keyboard; unread state in the item's name ──
+  async function openMenu(): Promise<void> {
+    (fixture.nativeElement.querySelector('.d3-notification-btn') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    await settle();
+    fixture.detectChanges();
+    await settle();
+  }
+  const press = async (k: string) => { key(k); fixture.detectChanges(); await settle(); };
+
+  it('BUG-4222: "mark all as read" is a menu item; opening still focuses the first notification', async () => {
+    await openMenu();
+    expect(markAllButton()!.getAttribute('role')).toBe('menuitem');
+    expect(document.activeElement).toBe(items()[0]);
+  });
+
+  it('BUG-4222: ArrowUp / Home reach "mark all", ArrowDown goes back to the notifications', async () => {
+    await openMenu();
+    await press('ArrowUp');
+    expect(document.activeElement).toBe(markAllButton());
+    await press('ArrowDown');
+    expect(document.activeElement).toBe(items()[0]);
+    await press('End');
+    expect(document.activeElement).toBe($('.d3-notif-footer'));
+    await press('Home');
+    expect(document.activeElement).toBe(markAllButton());
+  });
+
+  it('BUG-4222: the arrow cycle wraps through "mark all" (mark all + notifications + footer)', async () => {
+    await openMenu();
+    const seen = new Set<Element | null>();
+    for (let i = 0; i < 8; i++) { await press('ArrowDown'); seen.add(document.activeElement); }
+    expect(seen.has(markAllButton())).toBeTrue();
+    expect(seen.size).toBe(1 + items().length + 1);
+  });
+
+  it('BUG-4222: Enter on "mark all" reached with the arrows marks all and keeps the menu open', async () => {
+    await openMenu();
+    await press('ArrowUp');
+    const button = markAllButton()!;
+    button.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 0 }));
+    fixture.detectChanges();
+    expect(store.markAllAsRead).toHaveBeenCalled();
+    resolveRequest(true);
+    await settle();
+    expect($('.d3-notif-panel')).not.toBeNull();
+    expect(document.activeElement).toBe(items()[0]);
+  });
+
+  it('BUG-4222: failure returns focus to "mark all" and the key manager follows (ArrowDown → first notification)', async () => {
+    await openMenuAndPressMarkAll();
+    resolveRequest(false);
+    await settle();
+    expect(document.activeElement).toBe(markAllButton());
+    await press('ArrowDown');
+    expect(document.activeElement).toBe(items()[0]);
+  });
+
+  it('BUG-4222: a disabled "mark all" (request running) is skipped by the arrows', async () => {
+    await openMenu();
+    store.markingAll.set(true);
+    fixture.detectChanges();
+    items()[0].focus();
+    await press('ArrowUp');
+    expect(document.activeElement).not.toBe(markAllButton());
+    store.markingAll.set(false);
+  });
+
+  it('BUG-4222: unread items carry "unread" in their text; the dot is hidden from assistive tech', async () => {
+    store.items.set([notification('1'), { ...notification('2'), isRead: true }]);
+    store.unreadCount.set(1);
+    fixture.detectChanges();
+    await openMenu();
+    const [unread, read] = items();
+    // No translation loader here: the pipe returns the key.
+    expect(unread.textContent!.trim().startsWith('d3.header.unread:')).toBeTrue();
+    expect(read.textContent).not.toContain('d3.header.unread');
+    const dot = unread.querySelector('.d3-notif-unread')!;
+    expect(dot.getAttribute('aria-hidden')).toBe('true');
+    expect(dot.hasAttribute('aria-label')).toBeFalse();
   });
 });
 

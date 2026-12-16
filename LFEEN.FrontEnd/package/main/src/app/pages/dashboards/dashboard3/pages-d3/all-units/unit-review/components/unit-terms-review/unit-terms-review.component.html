@@ -1,5 +1,8 @@
 <div class="unit-terms-review" [dir]="currentDir">
-  <app-unit-review-stepper current="terms"></app-unit-review-stepper>
+  <!-- BUG-3839: a missing / forbidden unit shows only its state, no section bar. -->
+  @if (loadState !== 'notFound' && loadState !== 'forbidden') {
+    <app-unit-review-stepper current="terms"></app-unit-review-stepper>
+  }
 
   @if (isLoading) {
     <div style="display:flex; justify-content:center; align-items:center; padding:4rem;">

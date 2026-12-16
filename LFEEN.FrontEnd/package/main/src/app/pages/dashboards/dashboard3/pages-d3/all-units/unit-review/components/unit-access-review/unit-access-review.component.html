@@ -1,5 +1,8 @@
 <div class="unit-access-review" [dir]="currentDir">
-  <app-unit-review-stepper current="access"></app-unit-review-stepper>
+  <!-- BUG-3839: a missing / forbidden unit shows only its state, no section bar. -->
+  @if (loadState !== 'notFound' && loadState !== 'forbidden') {
+    <app-unit-review-stepper current="access"></app-unit-review-stepper>
+  }
 
   @if (isLoading) {
     <app-dashboard-loading variant="review" [rows]="3"></app-dashboard-loading>

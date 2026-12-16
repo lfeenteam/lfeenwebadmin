@@ -1,5 +1,8 @@
 <div class="unit-pricing-review" [dir]="currentDir">
-  <app-unit-review-stepper current="pricing"></app-unit-review-stepper>
+  <!-- BUG-3839: a missing / forbidden unit shows only its state, no section bar. -->
+  @if (loadState !== 'notFound' && loadState !== 'forbidden') {
+    <app-unit-review-stepper current="pricing"></app-unit-review-stepper>
+  }
 
   @if (loadState !== 'loaded') {
     <app-unit-load-state [state]="loadState" (retry)="retryLoad()"></app-unit-load-state>

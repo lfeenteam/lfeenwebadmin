@@ -75,7 +75,7 @@
               <small>{{ 'd3.demoAccounts.create.rows.kind' | translate }}</small>
             </div>
             <div class="dc-row__field">
-              <div class="dc-options dc-options--2" role="radiogroup" aria-labelledby="da-kind-label">
+              <div class="dc-options dc-options--2" role="radiogroup" appRovingFocus aria-labelledby="da-kind-label">
                 @for (k of kinds; track k) {
                   <button type="button" role="radio" class="dc-option dc-option--card" [class.active]="kind === k" [attr.aria-checked]="kind === k"
                           [disabled]="submitting" (click)="setKind(k)">
@@ -285,7 +285,7 @@
               <small>{{ 'd3.demoAccounts.create.rows.channel' | translate }}</small>
             </div>
             <div class="dc-row__field da-field">
-              <div class="dc-options dc-options--4" role="radiogroup" aria-labelledby="da-channel-label"
+              <div class="dc-options dc-options--4" role="radiogroup" appRovingFocus aria-labelledby="da-channel-label"
                    [appFieldError]="errors.channel" fieldErrorId="da-channel-err">
                 <button type="button" role="radio" class="dc-option dc-option--channel" [class.active]="channel === null"
                         [attr.aria-checked]="channel === null" [disabled]="submitting" (click)="setChannel(null)"

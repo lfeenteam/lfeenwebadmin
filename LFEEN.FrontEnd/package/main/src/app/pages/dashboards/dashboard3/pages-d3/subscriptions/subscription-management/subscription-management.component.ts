@@ -23,6 +23,7 @@ import { appLocale } from 'src/app/utils/locale-format.util';
 import { AppPluralPipe } from 'src/app/pipes/app-plural.pipe';
 import { TruncateTitleDirective } from 'src/app/components/dashboard3/truncate-title/truncate-title.directive';
 import { nameInitials } from 'src/app/pages/dashboards/dashboard3/utils/user-initials.util';
+import { RovingFocusDirective } from '../../../directives/roving-focus.directive';
 
 interface SubscriptionStatCard {
   labelKey: string;
@@ -41,7 +42,7 @@ const MAX_SERVICE_ICONS = 2;
 @Component({
   selector: 'app-subscription-management',
   standalone: true,
-  imports: [CommonModule, MaterialModule, TablerIconsModule, TranslateModule, DashboardEmptyComponent, DashboardLoadingComponent, AppPluralPipe, TruncateTitleDirective],
+  imports: [RovingFocusDirective, CommonModule, MaterialModule, TablerIconsModule, TranslateModule, DashboardEmptyComponent, DashboardLoadingComponent, AppPluralPipe, TruncateTitleDirective],
   templateUrl: './subscription-management.component.html',
   styleUrls: ['./subscription-management.component.scss', './subscription-management-layout.scss']
 })

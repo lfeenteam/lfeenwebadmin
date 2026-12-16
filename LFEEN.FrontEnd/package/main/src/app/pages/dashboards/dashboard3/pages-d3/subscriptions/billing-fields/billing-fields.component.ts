@@ -8,6 +8,7 @@ import { BillingFormValue, billingFieldsError } from '../interfaces/billing-fiel
 import { appLocale } from 'src/app/utils/locale-format.util';
 import { translatePlural } from 'src/app/pipes/app-plural.pipe';
 import { NumericInputDirective } from '../../../directives/numeric-input.directive';
+import { RovingFocusDirective } from '../../../directives/roving-focus.directive';
 
 /**
  * A service's billing setup as the catalog stores it: the type (Paid / Free / BuiltIn, only
@@ -18,7 +19,7 @@ import { NumericInputDirective } from '../../../directives/numeric-input.directi
 @Component({
   selector: 'app-billing-fields',
   standalone: true,
-  imports: [CommonModule, FormsModule, TranslateModule, TablerIconsModule, NumericInputDirective],
+  imports: [RovingFocusDirective, CommonModule, FormsModule, TranslateModule, TablerIconsModule, NumericInputDirective],
   templateUrl: './billing-fields.component.html',
   styleUrls: ['./billing-fields.component.scss', './billing-fields-layout.scss'],
 })

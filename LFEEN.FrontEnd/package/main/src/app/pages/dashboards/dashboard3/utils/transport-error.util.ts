@@ -48,6 +48,16 @@ export function isForbiddenError(err: unknown): boolean {
 }
 
 /**
+ * The server was reached and answered with an error (400, 404, 500, 503…), as opposed to
+ * no response at all (status 0) or the client's own dropped connection (408). Only those
+ * two should say "check your connection" (BUG-3837).
+ */
+export function isServerResponseError(err: unknown): boolean {
+  const status = statusOf(err);
+  return status !== 0 && status !== 408;
+}
+
+/**
  * Delay before the one automatic retry of a read, from Retry-After (seconds or an HTTP date).
  * The header is only readable when the API exposes it over CORS; otherwise the default applies.
  */

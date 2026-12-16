@@ -6,6 +6,7 @@ import { CommonModule } from '@angular/common';
 import { TranslateModule } from '@ngx-translate/core';
 import { TablerIconsModule } from 'angular-tabler-icons';
 import { ComplaintTab } from '../../interfaces/complaint.model';
+import { RovingFocusDirective } from '../../../../directives/roving-focus.directive';
 
 /**
  * Segmented tab control: a white thumb slides under the active tab. Each tab can show its
@@ -14,7 +15,7 @@ import { ComplaintTab } from '../../interfaces/complaint.model';
 @Component({
   selector: 'app-complaint-tabs-bar',
   standalone: true,
-  imports: [CommonModule, TranslateModule, TablerIconsModule],
+  imports: [RovingFocusDirective, CommonModule, TranslateModule, TablerIconsModule],
   templateUrl: './complaint-tabs-bar.component.html',
   styleUrl: './complaint-tabs-bar.component.scss'
 })

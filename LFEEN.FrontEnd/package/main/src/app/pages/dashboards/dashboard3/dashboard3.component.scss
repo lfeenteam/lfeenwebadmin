@@ -118,7 +118,37 @@
     }
   }
 
+  // BUG-4215: «تخطَّ إلى المحتوى الرئيسي» — off screen (still in the Tab order) until focused,
+  // then a pill at the top start corner, above the sidebar and the header.
+  .d3-skip-link {
+    position: fixed;
+    top: 12px;
+    inset-inline-start: 12px;
+    z-index: 10000;
+    padding: 8px 16px;
+    border-radius: 999px;
+    background: var(--d3-green-700);
+    color: #fff;
+    font-size: 14px;
+    font-weight: 600;
+    text-decoration: none;
+    box-shadow: 0 6px 18px rgba(15, 23, 43, 0.25);
+    transform: translateY(calc(-100% - 24px));
+
+    &:focus,
+    &:focus-visible {
+      transform: none;
+      outline: 2px solid #fff;
+      outline-offset: -4px;
+    }
+  }
+
   .page-content {
+    // Programmatic focus target only (tabindex=-1 while focused): no ring around the whole page.
+    &[data-route-focus]:focus {
+      outline: none;
+    }
+
     // Fills exactly the space under the header (any height) and is the only scroller.
     flex: 1 1 0;
     min-height: 0;

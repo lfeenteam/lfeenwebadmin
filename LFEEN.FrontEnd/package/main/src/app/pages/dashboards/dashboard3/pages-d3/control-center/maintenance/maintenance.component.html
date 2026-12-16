@@ -19,8 +19,8 @@
 
     <div class="cc-segments-row">
       <div class="cc-field">
-        <span class="cc-label">{{ 'd3.controlCenter.maintenance.targetApp' | translate }}</span>
-        <div class="cc-segmented" role="radiogroup">
+        <span class="cc-label" id="mt-app-label">{{ 'd3.controlCenter.maintenance.targetApp' | translate }}</span>
+        <div class="cc-segmented" role="radiogroup" appRovingFocus="focus" aria-labelledby="mt-app-label">
           @for (opt of appOptions; track opt.value) {
             <button type="button" role="radio" class="cc-segment" [class.active]="selectedApp === opt.value"
               [attr.aria-checked]="selectedApp === opt.value" [attr.title]="opt.labelKey | translate"
@@ -32,8 +32,8 @@
       </div>
 
       <div class="cc-field">
-        <span class="cc-label">{{ 'd3.controlCenter.maintenance.targetPlatform' | translate }}</span>
-        <div class="cc-segmented" role="radiogroup">
+        <span class="cc-label" id="mt-target-label">{{ 'd3.controlCenter.maintenance.targetPlatform' | translate }}</span>
+        <div class="cc-segmented" role="radiogroup" appRovingFocus="focus" aria-labelledby="mt-target-label">
           @for (opt of targetOptions; track opt.value) {
             <button type="button" role="radio" class="cc-segment" [class.active]="form.controls.target.value === opt.value"
               [attr.aria-checked]="form.controls.target.value === opt.value" [attr.title]="opt.labelKey | translate"

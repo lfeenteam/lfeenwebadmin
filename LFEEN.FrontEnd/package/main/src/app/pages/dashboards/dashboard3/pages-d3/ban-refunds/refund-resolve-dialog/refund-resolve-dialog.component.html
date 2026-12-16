@@ -16,7 +16,7 @@
   </p>
 
   <!-- BUG-1481: two ways to close — refunded through the gateway, or settled without a refund. -->
-  <div class="rr-modes" role="radiogroup" [attr.aria-label]="'d3.banRefunds.resolveDialog.modeLabel' | translate">
+  <div class="rr-modes" role="radiogroup" appRovingFocus [attr.aria-label]="'d3.banRefunds.resolveDialog.modeLabel' | translate">
     <button type="button" role="radio" class="rr-mode" [class.is-active]="mode === 'gateway'"
       [attr.aria-checked]="mode === 'gateway'" [disabled]="submitting" (click)="setMode('gateway')">
       <i-tabler name="credit-card" class="icon-16"></i-tabler>

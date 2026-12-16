@@ -38,8 +38,9 @@
 
   <!-- Level — kept in place (disabled) on a demo account, so the dialog doesn't jump when it's found out -->
   <fieldset class="sx-field" [disabled]="submitting || demoBlocked">
-    <legend class="sx-label">{{ 'd3.sanctions.dialog.levelLabel' | translate }}</legend>
-    <div class="sx-levels" role="radiogroup">
+    <legend class="sx-label" id="sx-level-label">{{ 'd3.sanctions.dialog.levelLabel' | translate }}</legend>
+    <!-- BUG-4213: one Tab stop, arrows move and choose; named by the legend -->
+    <div class="sx-levels" role="radiogroup" appRovingFocus aria-labelledby="sx-level-label">
       @for (l of levels; track l) {
         <button type="button" role="radio" class="sx-level" [ngClass]="'is-' + l"
           [class.is-active]="level === l" [attr.aria-checked]="level === l" (click)="selectLevel(l)">

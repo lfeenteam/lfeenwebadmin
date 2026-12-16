@@ -171,7 +171,7 @@
                             <span class="tw-truncate">{{ role.departmentName }}</span>
                           </span>
                         } @else {
-                          <span class="tw-inline-block tw-max-w-full tw-truncate tw-rounded-full tw-border tw-border-dashed tw-border-line-strong tw-px-2.5 tw-py-1 tw-text-xs tw-font-semibold tw-text-faint">
+                          <span class="tw-inline-block tw-max-w-full tw-truncate tw-rounded-full tw-border tw-border-dashed tw-border-line-strong tw-px-2.5 tw-py-1 tw-text-xs tw-font-semibold tw-text-muted">
                             {{ 'd3.rolesPage.noDepartment' | translate }}
                           </span>
                         }
@@ -186,7 +186,7 @@
                       {{ role.departmentName }}
                     </span>
                   } @else {
-                    <span class="tw-whitespace-nowrap tw-rounded-full tw-border tw-border-dashed tw-border-line-strong tw-px-2.5 tw-py-1 tw-text-xs tw-font-semibold tw-text-faint">
+                    <span class="tw-whitespace-nowrap tw-rounded-full tw-border tw-border-dashed tw-border-line-strong tw-px-2.5 tw-py-1 tw-text-xs tw-font-semibold tw-text-muted">
                       {{ 'd3.rolesPage.noDepartment' | translate }}
                     </span>
                   }
@@ -195,7 +195,7 @@
                   @if (role.description) {
                     <span class="tw-line-clamp-2 tw-text-[13px] tw-leading-relaxed tw-text-body" dir="auto">{{ role.description }}</span>
                   } @else {
-                    <span class="tw-text-[13px] tw-italic tw-text-faint">{{ 'd3.rolesPage.noDescription' | translate }}</span>
+                    <span class="tw-text-[13px] tw-italic tw-text-muted">{{ 'd3.rolesPage.noDescription' | translate }}</span>
                   }
                 </td>
                 <td>

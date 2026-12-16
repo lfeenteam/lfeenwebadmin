@@ -24,6 +24,7 @@ import {
   esimDurationKey, esimIsClosed, esimIsUnlimited, esimStatusKey,
 } from './interfaces/esim.model';
 import { isEsimStateStale, resolveEsimError } from './interfaces/esim-error.util';
+import { isForbiddenError } from '../../utils/transport-error.util';
 import { EsimService } from './services/esim.service';
 import { EsimDetailDrawerComponent } from './esim-detail-drawer/esim-detail-drawer.component';
 import { EsimFilterDialogComponent } from './esim-filter-dialog/esim-filter-dialog.component';
@@ -106,13 +107,16 @@ export class EsimComponent implements OnInit {
 
   loading = false;
   loadError = false;
+  /** The failed list load was a 403 (only meaningful while loadError is true) — BUG-3836. */
+  loadForbidden = false;
 
   summary: EsimSummary | null = null;
   /** SIM shown in the detail drawer; null = drawer closed. */
   selectedSim: EsimDetail | null = null;
   pagedRows: EsimRow[] = [];
   totalCount = 0;
-  private scopeCounts: Record<EsimScope, number> = { Global: 0, Regional: 0, Local: 0 };
+  /** SIMs per scope from the last list answer; null before the first one and after a failed load (BUG-3835). */
+  private scopeCounts: Record<EsimScope, number> | null = null;
   /** esimId with a state change in flight — its row actions are disabled meanwhile. */
   actingId: string | null = null;
 
@@ -176,7 +180,9 @@ export class EsimComponent implements OnInit {
     this.attentionCount = summary?.needsSupportAttentionCount ?? null;
   }
 
-  get statusSum(): number {
+  /** null while no status count is known (summary loading or failed) — shown as «—», not 0 (BUG-3835). */
+  get statusSum(): number | null {
+    if (this.statusOrder.every(s => this.statusCounts[s] == null)) return null;
     return this.statusOrder.reduce((n, s) => n + (this.statusCounts[s] ?? 0), 0);
   }
 
@@ -307,6 +313,7 @@ export class EsimComponent implements OnInit {
     this.listRequest?.unsubscribe();
     this.loading = true;
     this.loadError = false;
+    this.loadForbidden = false;
 
     this.listRequest = this.service.getList(this.buildQuery(this.filters, this.currentPage, PAGE_SIZE)).subscribe({
       next: res => {
@@ -319,12 +326,13 @@ export class EsimComponent implements OnInit {
         if (this.currentPage > this.totalPages) this.changePage(this.totalPages);
         this.settleRefundFocus();
       },
-      error: () => {
+      error: err => {
         this.pagedRows = [];
         this.totalCount = 0;
-        this.scopeCounts = { Global: 0, Regional: 0, Local: 0 };
+        this.scopeCounts = null;
         this.loading = false;
         this.loadError = true;
+        this.loadForbidden = isForbiddenError(err);
         this.settleRefundFocus();
       },
     });
@@ -344,9 +352,16 @@ export class EsimComponent implements OnInit {
     };
   }
 
-  tabCount(tab: ScopeTab): number {
+  /** null when the counts aren't known (first load, or the list failed) — the tab shows «—». */
+  tabCount(tab: ScopeTab): number | null {
     const c = this.scopeCounts;
+    if (!c) return null;
     return tab === 'all' ? c.Global + c.Regional + c.Local : c[tab];
+  }
+
+  tabCountLabel(tab: ScopeTab): string {
+    const n = this.tabCount(tab);
+    return n == null ? '—' : this.fmt(n);
   }
 
   setActiveTab(tab: ScopeTab): void {

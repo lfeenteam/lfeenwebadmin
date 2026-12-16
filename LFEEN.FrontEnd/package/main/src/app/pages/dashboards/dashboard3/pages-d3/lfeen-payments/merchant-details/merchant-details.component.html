@@ -389,7 +389,7 @@
                   [attr.aria-required]="merchant.maxAmount != null" [disabled]="limitsSaving" />
                 <app-lp-riyal [size]="1.1"></app-lp-riyal>
               </div>
-              @if (maxAmountInvalid) { <span class="lp-error">{{ 'd3.lfeenPayments.limits.invalid' | translate }}</span> }
+              @if (maxAmountInvalid) { <span class="lp-error" data-limit-error="maxAmount">{{ 'd3.lfeenPayments.limits.invalid' | translate: limitsRange }}</span> }
               @if (maxAmountMissing) { <span class="lp-error">{{ 'd3.lfeenPayments.limits.required' | translate }}</span> }
             </label>
             <label class="lp-field">
@@ -400,7 +400,7 @@
                   [attr.aria-required]="merchant.maxAmountLink != null" [disabled]="limitsSaving" />
                 <app-lp-riyal [size]="1.1"></app-lp-riyal>
               </div>
-              @if (maxAmountLinkInvalid) { <span class="lp-error">{{ 'd3.lfeenPayments.limits.invalid' | translate }}</span> }
+              @if (maxAmountLinkInvalid) { <span class="lp-error" data-limit-error="maxAmountLink">{{ 'd3.lfeenPayments.limits.invalid' | translate: limitsRange }}</span> }
               @if (maxAmountLinkMissing) { <span class="lp-error">{{ 'd3.lfeenPayments.limits.required' | translate }}</span> }
             </label>
             @if (limitsError) { <p class="lp-error" role="alert"><i-tabler name="alert-circle" class="icon-14"></i-tabler>{{ limitsError }}</p> }

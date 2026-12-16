@@ -7,6 +7,7 @@ import { MaterialModule } from 'src/app/material.module';
 import { RolePermission } from '../../../../interfaces/department.model';
 import { resolveBilingualText } from '../../../../utils/bilingual.util';
 import { PermissionTreeGroup } from '../../../../utils/permission-tree.util';
+import { RovingFocusDirective } from '../../../../directives/roving-focus.directive';
 
 export interface SelectablePermission extends RolePermission {
   selected: boolean;
@@ -42,7 +43,7 @@ type PermBlock =
 @Component({
   selector: 'app-permission-tree',
   standalone: true,
-  imports: [CommonModule, FormsModule, MaterialModule, TablerIconsModule, TranslateModule],
+  imports: [RovingFocusDirective, CommonModule, FormsModule, MaterialModule, TablerIconsModule, TranslateModule],
   templateUrl: './permission-tree.component.html',
   styleUrl: './permission-tree.component.scss'
 })

@@ -8,12 +8,13 @@ import { formatLocalizedNumber } from 'src/app/utils/pagination.util';
 import { formatRiyadh } from '../../interfaces/riyadh-time.util';
 import { OpsAlert } from '../../interfaces/ops-alerts.model';
 import { CopyService } from '../../../../services/copy.service';
+import { RovingFocusDirective } from '../../../../directives/roving-focus.directive';
 
 /** Side drawer with one alert's full record and its `details` as formatted JSON. */
 @Component({
   selector: 'app-alert-details-drawer',
   standalone: true,
-  imports: [CommonModule, A11yModule, TablerIconsModule, TranslateModule],
+  imports: [RovingFocusDirective, CommonModule, A11yModule, TablerIconsModule, TranslateModule],
   templateUrl: './alert-details-drawer.component.html',
   styleUrl: './alert-details-drawer.component.scss'
 })

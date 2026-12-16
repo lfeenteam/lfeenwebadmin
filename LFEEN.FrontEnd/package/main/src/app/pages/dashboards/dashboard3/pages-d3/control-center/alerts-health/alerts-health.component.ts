@@ -25,6 +25,7 @@ import {
 import { ControlCenterService } from '../services/control-center.service';
 import { AlertDetailsDrawerComponent } from './alert-details-drawer/alert-details-drawer.component';
 import { HealthSettingsComponent } from './health-settings/health-settings.component';
+import { RovingFocusDirective } from '../../../directives/roving-focus.directive';
 
 interface HealthCard {
   app: HealthApp;
@@ -43,7 +44,7 @@ interface HealthCard {
 @Component({
   selector: 'app-control-center-alerts',
   standalone: true,
-  imports: [CommonModule, FormsModule, MaterialModule, TablerIconsModule, TranslateModule, AppPluralPipe, DashboardEmptyComponent, DashboardLoadingComponent, AlertDetailsDrawerComponent, HealthSettingsComponent],
+  imports: [RovingFocusDirective, CommonModule, FormsModule, MaterialModule, TablerIconsModule, TranslateModule, AppPluralPipe, DashboardEmptyComponent, DashboardLoadingComponent, AlertDetailsDrawerComponent, HealthSettingsComponent],
   templateUrl: './alerts-health.component.html',
   styleUrl: './alerts-health.component.scss'
 })

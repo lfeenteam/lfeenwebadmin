@@ -1,5 +1,5 @@
 import { ChangeDetectorRef, Component, DestroyRef, computed, inject, OnInit } from '@angular/core';
-import { isForbiddenError } from '../../utils/transport-error.util';
+import { isForbiddenError, isServerResponseError } from '../../utils/transport-error.util';
 import { ADMIN_SEARCH_MAX_LENGTH, clampSearch } from '../../utils/search-text.util';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
@@ -19,7 +19,7 @@ import { ChangeUnitDialogComponent } from './components/change-unit-dialog/chang
 import { CancelBookingDialogComponent } from './components/cancel-booking-dialog/cancel-booking-dialog.component';
 import { DashboardLoadingComponent } from 'src/app/components/dashboard3/dashboard-loading/dashboard-loading.component';
 import { DashboardEmptyComponent } from 'src/app/components/dashboard3/dashboard-empty/dashboard-empty.component';
-import { getVisiblePages, formatLocalizedNumber } from 'src/app/utils/pagination.util';
+import { getVisiblePages, formatLocalizedNumber, readPageParam } from 'src/app/utils/pagination.util';
 import { LoginService } from '../../services/login/login.service';
 import { ReviewReportsComponent, ReviewReportsCount } from './components/review-reports/review-reports.component';
 import { BlockedWordsComponent } from './components/blocked-words/blocked-words.component';
@@ -116,6 +116,8 @@ export class AllBookingsComponent implements OnInit {
   loadError = false;
   /** The failed load was a 403 — the inline error says "no permission" (BUG-2496). */
   loadForbidden = false;
+  /** The server answered with an error (not a dropped connection) — don't tell the admin to check their connection (BUG-3837). */
+  loadServerError = false;
   bookings: Booking[] = [];
   totalCount = 0;
   totalPages = 1;
@@ -252,20 +254,25 @@ export class AllBookingsComponent implements OnInit {
           // A failed load shows an inline error + retry (handled below), not a toast.
           catchError((err) => {
             this.loadForbidden = isForbiddenError(err);
+            this.loadServerError = !this.loadForbidden && isServerResponseError(err);
             return of(null);
           })
         )),
         takeUntilDestroyed(this.destroyRef),
       )
       .subscribe((res: BookingListResponse | null) => {
-        // A restored ?page= (or bookings removed since) can point past the last page — step back.
-        if (res && res.data.length === 0 && res.totalCount > 0 && this.currentPage > res.totalPages) {
+        // A restored ?page= (or bookings removed since) can point past the last page — step back,
+        // to page 1 when the filters match nothing at all (BUG-3837).
+        if (res && res.data.length === 0 && this.currentPage > Math.max(1, res.totalPages)) {
           this.currentPage = Math.max(1, res.totalPages);
           this.reload();
           return;
         }
         this.loadError = !res;
-        if (res) this.loadForbidden = false;
+        if (res) {
+          this.loadForbidden = false;
+          this.loadServerError = false;
+        }
         if (res) {
           this.bookings = res.data.map(item => this.bookingService.mapApiItemToBooking(item, this.currentLang));
           this.totalCount = res.totalCount;
@@ -355,8 +362,8 @@ export class AllBookingsComponent implements OnInit {
       this.selectedOrigin = origin as BookingOrigin;
     }
 
-    const page = Number(qp.get('page'));
-    if (Number.isInteger(page) && page >= 1) this.currentPage = page;
+    // Capped at the API limit, else ?page=999999 is a 400 that Retry can't get past (BUG-3837).
+    this.currentPage = readPageParam(qp.get('page'));
   }
 
   private syncQueryParams(): void {
@@ -540,6 +547,8 @@ export class AllBookingsComponent implements OnInit {
   private calDays = new Map<string, Booking[]>();
   /** Days whose request hit the page cap (more bookings than were fetched). */
   private calCapped = new Set<string>();
+  /** Capped days → the API's totalCount, so counts show the real number, not just the fetched page. */
+  private calTotals = new Map<string, number>();
   private calCacheKey = '';
   private calLoad$ = new Subject<void>();
   private readonly calPageSize = 50;
@@ -620,6 +629,13 @@ export class AllBookingsComponent implements OnInit {
     return this.calCapped.has(this.dayKey(day));
   }
 
+  /** Real booking count for the day: the API's totalCount when the page was capped, else what was loaded. */
+  dayTotal(day: Date | null): number {
+    if (!day) return 0;
+    const key = this.dayKey(day);
+    return this.calTotals.get(key) ?? this.calDays.get(key)?.length ?? 0;
+  }
+
   get selectedDayBookings(): Booking[] {
     const time = (b: Booking) => (this.calMode === 'in' ? b.checkIn : b.checkOut)?.getTime() ?? 0;
     return [...this.dayBookings(this.calSelected)].sort((a, b) => time(a) - time(b));
@@ -627,7 +643,7 @@ export class AllBookingsComponent implements OnInit {
 
   get calMonthTotal(): number {
     let n = 0;
-    this.calDays.forEach(list => n += list.length);
+    this.calDays.forEach((list, key) => n += this.calTotals.get(key) ?? list.length);
     return n;
   }
 
@@ -686,6 +702,7 @@ export class AllBookingsComponent implements OnInit {
           this.calError = false;
           this.calDays = new Map();
           this.calCapped = new Set();
+          this.calTotals = new Map();
           this.cdr.markForCheck();
         }),
         switchMap(() => {
@@ -723,7 +740,11 @@ export class AllBookingsComponent implements OnInit {
               return !!d && this.dayKey(d) === key;
             });
           if (list.length) this.calDays.set(key, list);
-          if (res.totalCount > res.data.length && list.length >= res.data.length) this.calCapped.add(key);
+          // Every fetched item matched the day, so the server's totalCount is trustworthy for it.
+          if (res.totalCount > res.data.length && list.length >= res.data.length) {
+            this.calCapped.add(key);
+            this.calTotals.set(key, res.totalCount);
+          }
         }
         this.cdr.markForCheck();
       });

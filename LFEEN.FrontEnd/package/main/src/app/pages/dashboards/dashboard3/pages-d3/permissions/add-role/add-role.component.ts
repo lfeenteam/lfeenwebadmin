@@ -13,7 +13,8 @@ import { EMPTY, forkJoin, merge, Observable, of, Subject, Subscription } from 'r
 import { switchMap, map, catchError, distinctUntilChanged, tap } from 'rxjs/operators';
 import { DepartmentService } from '../../../services/department.service';
 import { Department, PermissionGroup, RolePayload, RolePermission } from '../../../interfaces/department.model';
-import { extractApiErrorMessage } from '../../../utils/api-error.util';
+import { actionErrorMessage, extractApiErrorMessage, FORBIDDEN_ACTION_KEY } from '../../../utils/api-error.util';
+import { isForbiddenError } from '../../../utils/transport-error.util';
 import { resolveBilingualText } from '../../../utils/bilingual.util';
 import { resolveTransitiveImpliedIds } from '../../../utils/permission-graph.util';
 import { buildPermissionTree, PermissionTreeGroup } from '../../../utils/permission-tree.util';
@@ -438,7 +439,11 @@ export class AddRoleComponent implements OnInit, OnDestroy, HasUnsavedChanges {
         if (result.permsFailed) {
           this.toastr.warning(this.translate.instant('d3.addRolePage.roleCreatedPermsFailed'));
           // BUG-4116: the server says why, e.g. a permission the admin doesn't hold themselves.
-          const reason = extractApiErrorMessage(result.permsError, '');
+          // BUG-3836: a 403 without a message still says "no permission".
+          const reason = extractApiErrorMessage(
+            result.permsError,
+            isForbiddenError(result.permsError) ? this.translate.instant(FORBIDDEN_ACTION_KEY) : '',
+          );
           if (reason) this.toastr.error(reason);
         } else {
           this.toastr.success(this.translate.instant('d3.toast.addRoleSuccess'));
@@ -448,13 +453,14 @@ export class AddRoleComponent implements OnInit, OnDestroy, HasUnsavedChanges {
       },
       error: (err) => {
         this.isSubmitting = false;
+        // BUG-3836: a 403 without a message reads "no permission", not "error saving".
         if (deptId !== this.deptId) {
-          this.toastr.error(extractApiErrorMessage(err, this.translate.instant('d3.toast.saveError')));
+          this.toastr.error(actionErrorMessage(err, this.translate, 'd3.toast.saveError'));
           return;
         }
         const field = applyRoleNameServerError(err, this.roleForm);
         if (field && field !== this.primaryNameField) this.showNameSecondary = true;
-        this.toastr.error(extractApiErrorMessage(err, this.translate.instant('d3.toast.saveError')));
+        this.toastr.error(actionErrorMessage(err, this.translate, 'd3.toast.saveError'));
       }
     });
   }

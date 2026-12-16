@@ -159,6 +159,9 @@
           @if (noChangeNeeded) {
             <span class="field-hint field-hint--danger span-2">* {{ 'd3.wallet.correct.noChange' | translate }}</span>
           }
+          @if (amountNotPositive) {
+            <span class="field-hint field-hint--danger span-2">* {{ 'd3.wallet.errors.invalidAmount' | translate }}</span>
+          }
           @if (tooManyDecimals) {
             <span class="field-hint field-hint--danger span-2">* {{ 'd3.wallet.errors.tooManyDecimals' | translate }}</span>
           }

@@ -1,3 +1,6 @@
+import { TranslateService } from '@ngx-translate/core';
+import { isForbiddenError } from './transport-error.util';
+
 export function extractApiErrorMessage(err: any, fallback: string): string {
   const apiErrors = err?.error?.errors;
   if (Array.isArray(apiErrors) && apiErrors.length > 0) {
@@ -6,16 +9,32 @@ export function extractApiErrorMessage(err: any, fallback: string): string {
   return err?.error?.message || fallback;
 }
 
-export type LoadFailure = 'notFound' | 'error';
+/** Generic "no permission for this action" toast (BUG-3836). */
+export const FORBIDDEN_ACTION_KEY = 'd3.toast.forbidden';
 
 /**
- * Sorts a failed page load into "the record doesn't exist" vs. anything else.
+ * Toast text for a failed write action. Same as extractApiErrorMessage, except that a 403
+ * the server sent without a message — the real [HasPermission] refusal has an empty body —
+ * reads "no permission" instead of the generic "couldn't save" fallback (BUG-3836).
+ * A 403 that carries its own message (a business rule) still shows that message.
+ */
+export function actionErrorMessage(err: any, translate: TranslateService, fallbackKey: string): string {
+  const fallback = translate.instant(isForbiddenError(err) ? FORBIDDEN_ACTION_KEY : fallbackKey);
+  return extractApiErrorMessage(err, fallback);
+}
+
+export type LoadFailure = 'notFound' | 'forbidden' | 'error';
+
+/**
+ * Sorts a failed page load into "the record doesn't exist", "no permission" and anything else.
  * 404 / *_NOT_FOUND is a missing record; 400 is what the API returns for a
  * malformed id (e.g. "xyz"), which is just as missing from the user's view.
+ * 403 is a missing permission — a retry can't help, so it isn't a connection error (BUG-3836).
  */
 export function classifyLoadError(err: any): LoadFailure {
   const code = String(err?.error?.code ?? err?.error?.errorCode ?? '');
-  return err?.status === 404 || err?.status === 400 || code.endsWith('NOT_FOUND') ? 'notFound' : 'error';
+  if (err?.status === 404 || err?.status === 400 || code.endsWith('NOT_FOUND')) return 'notFound';
+  return isForbiddenError(err) ? 'forbidden' : 'error';
 }
 
 export interface ApiFieldError {

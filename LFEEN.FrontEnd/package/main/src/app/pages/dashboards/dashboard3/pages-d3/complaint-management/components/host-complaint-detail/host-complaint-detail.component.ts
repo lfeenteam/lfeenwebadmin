@@ -22,12 +22,14 @@ import { LoginService } from '../../../../services/login/login.service';
 import { DashboardEmptyComponent } from '../../../../../../../components/dashboard3/dashboard-empty/dashboard-empty.component';
 import { TextDirPipe } from '../../../../../../../pipes/text-dir.pipe';
 import { nameInitials } from 'src/app/pages/dashboards/dashboard3/utils/user-initials.util';
+import { isForbiddenError } from 'src/app/pages/dashboards/dashboard3/utils/transport-error.util';
 
-type LoadState = 'loading' | 'ready' | 'notFound' | 'error';
+/** 'forbidden': the ticket read was refused with a 403 — "no permission", not a connection error (BUG-3836). */
+type LoadState = 'loading' | 'ready' | 'notFound' | 'forbidden' | 'error';
 
 type LoadResult =
   | { kind: 'ok'; detail: TicketDetail }
-  | { kind: 'notFound' | 'error' };
+  | { kind: 'notFound' | 'forbidden' | 'error' };
 
 @Component({
   selector: 'app-host-complaint-detail',
@@ -125,7 +127,9 @@ export class HostComplaintDetailComponent implements OnInit, OnDestroy {
         : this.service.getTicketById(id).pipe(
             map((detail): LoadResult => ({ kind: 'ok', detail })),
             catchError(err => of<LoadResult>({
-              kind: err?.status === 404 || err?.status === 400 ? 'notFound' : 'error',
+              kind: err?.status === 404 || err?.status === 400 ? 'notFound'
+                : isForbiddenError(err) ? 'forbidden'
+                : 'error',
             })),
           )),
       takeUntilDestroyed(this.destroyRef),
