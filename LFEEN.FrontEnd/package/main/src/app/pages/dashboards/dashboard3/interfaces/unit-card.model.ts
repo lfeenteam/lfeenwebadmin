@@ -442,7 +442,20 @@ export interface UnitBasicDataResponse {
   rooms: UnitBasicDataRoom[];
   services: UnitBasicDataService[];
   facilities: UnitBasicDataFacility[];
+  // BUG-4172: views the host picked for the unit itself (from the property's views).
+  // While an edit is unapproved these are the pending views. [] → the unit has no
+  // views of its own and the client search falls back to the property's views.
+  // Absent on an Admin API without the field.
+  viewTypes?: UnitBasicDataViewType[] | null;
   pendingData: unknown;
+}
+
+// Same shape as the main API's UnitViewTypeDto — no `key` (that is property-level only).
+export interface UnitBasicDataViewType {
+  id: number;
+  name: string;
+  iconKey?: string | null;
+  iconUrl?: string | null;
 }
 
 // ── Pricing endpoint (/units/{id}/pricing) ───────────────────────────────────
@@ -513,6 +526,17 @@ export interface UnitPricingResponse {
   reviewedAt: string | null;
   basePricePerNight: number;
   minimumPricePerNight: number;
+  /**
+   * Highest nightly price the pricing engine may reach; null = no ceiling set.
+   * Missing on an older API (BUG-4181).
+   */
+  maximumPricePerNight?: number | null;
+  /**
+   * False while the host hasn't set the unit's pricing yet: basePricePerNight then comes from the
+   * unit and minimumPricePerNight is 0, not real values, and the server refuses an approval.
+   * Missing on an older API → treat as configured.
+   */
+  isConfigured?: boolean | null;
   adultCapacity?: number;
   childrenCapacity?: number;
   // Default row (full capacity) first, then the optional adult/children combinations.

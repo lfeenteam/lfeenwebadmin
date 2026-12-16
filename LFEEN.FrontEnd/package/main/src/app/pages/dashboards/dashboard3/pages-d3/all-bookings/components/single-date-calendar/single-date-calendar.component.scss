@@ -97,7 +97,8 @@
   cursor: pointer;
   border-radius: 8px;
 
-  &:hover:not(:disabled) { background: var(--d3-ink-100); }
+  // Not on the selected day: the hover grey would replace its dark fill under white text.
+  &:hover:not(:disabled):not(.sdc-day-selected) { background: var(--d3-ink-100); }
 
   &:disabled {
     cursor: default;
@@ -141,7 +142,7 @@
   cursor: pointer;
   border-radius: 8px;
 
-  &:hover:not(:disabled) { background: var(--d3-ink-100); }
+  &:hover:not(:disabled):not(.sdc-year-selected) { background: var(--d3-ink-100); }
 
   &:disabled {
     color: var(--d3-ink-400);

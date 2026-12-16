@@ -163,6 +163,17 @@
 
 .log-item-meta { color: var(--d3-slate-500); }
 
+// Reason / payment summary — free text from the API, can be long.
+.log-item-details {
+  margin: 2px 0;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.6;
+  color: var(--d3-slate-700, var(--d3-ink-700));
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .log-item { animation: none; }
 }

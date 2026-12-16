@@ -18,6 +18,7 @@ import { AssignableEmployee, COMPLAINT_PERMISSION_PREFIXES, CLIENT_TICKETS_PAGE_
 import { ClientSupportHubService } from '../../services/client-support-hub.service';
 import { LoginService } from '../../services/login/login.service';
 import { DashboardEmptyComponent } from 'src/app/components/dashboard3/dashboard-empty/dashboard-empty.component';
+import { transportErrorMessage } from '../../utils/transport-error.util';
 
 @Component({
   selector: 'app-complaint-management',
@@ -404,7 +405,29 @@ export class ComplaintManagementComponent implements OnDestroy {
           error: () => this.selectedComplaint.set(fallback),
         });
       },
-      error: () => this.toastr.error(this.translate.instant('d3.toast.errorOp')),
+      error: err => {
+        // BUG-4182: a missing ticket says so (the API answers 404 NOT_FOUND, 400 for a malformed id)
+        // instead of the generic "operation failed"; other failures keep their usual text.
+        const status = (err as { status?: number })?.status;
+        const message = status === 404 || status === 400
+          ? this.translate.instant('d3.complaints.openTicketNotFound')
+          : transportErrorMessage(err, this.translate) ?? this.translate.instant('d3.toast.errorOp');
+        this.toastr.error(message);
+        // A ticket that failed to open leaves no one-shot deep-link param behind, so a refresh or a
+        // copied link doesn't show the same error again. A ticket that did open keeps today's URL.
+        this.clearOpenTicketParams();
+      },
+    });
+  }
+
+  /** Drops ?openTicket=/&type= without a history entry; the follow-up emission has no id, so nothing reopens. */
+  private clearOpenTicketParams(): void {
+    if (!this.route.snapshot.queryParamMap.has('openTicket')) return;
+    this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { openTicket: null, type: null },
+      queryParamsHandling: 'merge',
+      replaceUrl: true,
     });
   }
 

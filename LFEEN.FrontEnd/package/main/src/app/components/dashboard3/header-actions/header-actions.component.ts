@@ -164,18 +164,36 @@ export class HeaderActionsComponent {
   }
 
   // ── Language / account ──
+  /**
+   * Opens the same page under the chosen language. The language is applied (and saved as the
+   * preference) only once that navigation succeeds: a page can still refuse to be left (a guard
+   * answering "stay"), and the screen, <html dir> and the saved preference must then stay as they
+   * were (BUG-3696). languageSyncGuard already applies the URL's language while the navigation
+   * activates, before the page's first request.
+   */
   changeLanguage(lang: AppLanguage): void {
-    const dir = lang.code === 'ar' ? 'rtl' : 'ltr';
-    this.settings.setOptions({ language: lang.code, dir }, true);
-    this.translate.use(lang.code);
-
     const urlSegments = this.router.url.split('/').filter(Boolean);
     if (urlSegments.length > 0 && this.languages.some(l => l.code === urlSegments[0])) {
       urlSegments[0] = lang.code;
     } else {
       urlSegments.unshift(lang.code);
     }
-    this.router.navigateByUrl('/' + urlSegments.join('/'));
+    const target = '/' + urlSegments.join('/');
+
+    // Already there (the current language picked again): the router would skip it, so just save it.
+    if (target === this.router.url) {
+      this.applyLanguage(lang.code);
+      return;
+    }
+    this.router.navigateByUrl(target).then(
+      (ok) => { if (ok) this.applyLanguage(lang.code); },
+      () => {},
+    );
+  }
+
+  private applyLanguage(code: string): void {
+    this.settings.setOptions({ language: code, dir: code === 'ar' ? 'rtl' : 'ltr' }, true);
+    this.translate.use(code);
   }
 
   private langPrefix(): string {

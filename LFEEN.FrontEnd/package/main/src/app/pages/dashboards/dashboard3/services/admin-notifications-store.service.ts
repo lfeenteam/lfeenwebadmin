@@ -18,6 +18,26 @@ const PAGE_SIZE = 20;
 // since the browser may have throttled or dropped the hub connection meanwhile.
 const STALE_AFTER_HIDDEN_MS = 2 * 60 * 1000;
 
+/** A page request that added nothing new, remembered with the list length it was made at. */
+interface StalledPage {
+  page: number;
+  shown: number;
+}
+
+/**
+ * BUG-3707: the page to ask for when a feed already shows `shown` items. The list length is
+ * the server offset of the next item (deletes shrink both, live items grow both), so asking
+ * page+1 after a delete would skip the items that slid up into the loaded pages. The page that
+ * holds position `shown` starts at or before it, so nothing is skipped and the overlap is dropped
+ * by the id dedupe; it also ends past it, so every request brings at least one new item.
+ * If the same request already came back with nothing new (list out of step with the server,
+ * e.g. a delete in another tab), it moves on to the next page instead of repeating it.
+ */
+function nextPageFor(shown: number, stalled: StalledPage | null): number {
+  const page = Math.floor(shown / PAGE_SIZE) + 1;
+  return stalled && stalled.shown === shown && stalled.page >= page ? stalled.page + 1 : page;
+}
+
 function fromRealtime(event: AdminNotificationRealtimeEvent, lang: string): AdminNotification {
   const ar = lang === 'ar';
   return {
@@ -65,9 +85,11 @@ export class AdminNotificationsStore {
   readonly forbidden = signal(false);
   readonly initialized = signal(false);
 
-  private readonly page = signal(0);
-  private readonly totalPages = signal(0);
-  readonly hasMore = computed(() => this.page() < this.totalPages());
+  // Server total, kept in step locally (−1 per delete, +1 per live item) so "show older"
+  // stays right between requests.
+  private readonly totalCount = signal(0);
+  private stalled: StalledPage | null = null;
+  readonly hasMore = computed(() => this.items().length < this.totalCount());
 
   /**
    * Category tab feed (notifications page): its own list, filtered by the tab's types on
@@ -79,9 +101,9 @@ export class AdminNotificationsStore {
   readonly categoryLoadingMore = signal(false);
   readonly categoryListError = signal(false);
   readonly categoryLoadMoreError = signal(false);
-  private readonly categoryPage = signal(0);
-  private readonly categoryTotalPages = signal(0);
-  readonly categoryHasMore = computed(() => this.categoryPage() < this.categoryTotalPages());
+  private readonly categoryTotalCount = signal(0);
+  private categoryStalled: StalledPage | null = null;
+  readonly categoryHasMore = computed(() => this.categoryItems().length < this.categoryTotalCount());
   private categoryTypes: string[] | null = null;
   private categorySub: Subscription | null = null;
   private categoryMoreSub: Subscription | null = null;
@@ -180,8 +202,8 @@ export class AdminNotificationsStore {
     this.categorySub = this.categoryMoreSub = null;
     this.liveDuringCategoryRefresh = [];
     this.categoryItems.set([]);
-    this.categoryPage.set(0);
-    this.categoryTotalPages.set(0);
+    this.categoryTotalCount.set(0);
+    this.categoryStalled = null;
     this.categoryLoading.set(false);
     this.categoryLoadingMore.set(false);
     this.categoryListError.set(false);
@@ -194,16 +216,19 @@ export class AdminNotificationsStore {
     if (!types || this.categoryLoadingMore() || this.categoryLoading() || !this.categoryHasMore()) return;
     this.categoryLoadingMore.set(true);
     this.categoryLoadMoreError.set(false);
+    const shown = this.categoryItems().length;
+    const page = nextPageFor(shown, this.categoryStalled);
     this.categoryMoreSub = this.api
-      .getNotifications({ page: this.categoryPage() + 1, pageSize: PAGE_SIZE, types })
+      .getNotifications({ page, pageSize: PAGE_SIZE, types })
       .subscribe({
         next: res => {
+          const before = this.categoryItems().length;
           this.categoryItems.update(list => {
             const ids = new Set(list.map(n => n.id));
             return [...list, ...res.items.filter(n => !ids.has(n.id))];
           });
-          this.categoryPage.set(res.page);
-          this.categoryTotalPages.set(res.totalPages);
+          this.categoryStalled = this.categoryItems().length === before ? { page, shown } : null;
+          this.categoryTotalCount.set(res.totalCount);
           this.categoryLoadingMore.set(false);
         },
         error: () => {
@@ -229,16 +254,19 @@ export class AdminNotificationsStore {
     if (this.loadingMore() || this.loading() || !this.hasMore()) return;
     this.loadingMore.set(true);
     this.loadMoreError.set(false);
-    this.loadMoreSub = this.api.getNotifications({ page: this.page() + 1, pageSize: PAGE_SIZE }).subscribe({
+    const shown = this.items().length;
+    const page = nextPageFor(shown, this.stalled);
+    this.loadMoreSub = this.api.getNotifications({ page, pageSize: PAGE_SIZE }).subscribe({
       next: res => {
-        // Live items prepended since page 1 shift server offsets, so later pages
-        // can repeat items already shown — dedupe by id.
+        // The page is picked by offset (see nextPageFor), so its start can repeat items
+        // already shown — dedupe by id.
+        const before = this.items().length;
         this.items.update(list => {
           const ids = new Set(list.map(n => n.id));
           return [...list, ...res.items.filter(n => !ids.has(n.id))];
         });
-        this.page.set(res.page);
-        this.totalPages.set(res.totalPages);
+        this.stalled = this.items().length === before ? { page, shown } : null;
+        this.totalCount.set(res.totalCount);
         this.loadingMore.set(false);
       },
       error: () => {
@@ -289,8 +317,15 @@ export class AdminNotificationsStore {
     } catch (err) {
       if (!(err instanceof HttpErrorResponse && err.status === 404)) return false;
     }
+    // Gone on the server either way (a 404 too), so both totals drop. The "all" feed holds
+    // every type, so it always counts; a category feed only when the item was in it or is of its types.
+    const item = this.items().find(n => n.id === id);
+    const inCategory =
+      this.categoryItems().some(n => n.id === id) || (!!item && !!this.categoryTypes?.includes(item.type));
     this.items.update(list => list.filter(n => n.id !== id));
     this.categoryItems.update(list => list.filter(n => n.id !== id));
+    this.totalCount.update(c => Math.max(0, c - 1));
+    if (inCategory) this.categoryTotalCount.update(c => Math.max(0, c - 1));
     this.refreshUnreadCount();
     return true;
   }
@@ -298,10 +333,17 @@ export class AdminNotificationsStore {
   private receive(event: AdminNotificationRealtimeEvent): void {
     const item = fromRealtime(event, this.lang);
     // Same event can reach us via REST and SignalR, or across tabs — id is the only safe key.
-    this.items.update(list => (list.some(n => n.id === item.id) ? list : [item, ...list]));
+    // A new item also pushes everything down on the server, so the total grows with it.
+    if (!this.items().some(n => n.id === item.id)) {
+      this.items.update(list => [item, ...list]);
+      this.totalCount.update(c => c + 1);
+    }
     if (this.listSub) this.liveDuringRefresh.push(item);
     if (this.categoryTypes?.includes(item.type)) {
-      this.categoryItems.update(list => (list.some(n => n.id === item.id) ? list : [item, ...list]));
+      if (!this.categoryItems().some(n => n.id === item.id)) {
+        this.categoryItems.update(list => [item, ...list]);
+        this.categoryTotalCount.update(c => c + 1);
+      }
       if (this.categorySub) this.liveDuringCategoryRefresh.push(item);
     }
     this.unreadCount.set(event.unreadCount);
@@ -326,8 +368,9 @@ export class AdminNotificationsStore {
         const ids = new Set(res.items.map(n => n.id));
         const missed = this.liveDuringRefresh.filter(n => !ids.has(n.id));
         this.items.set([...missed, ...res.items]);
-        this.page.set(res.page);
-        this.totalPages.set(res.totalPages);
+        // Live items the response missed were created after it was counted.
+        this.totalCount.set(res.totalCount + missed.length);
+        this.stalled = null;
         this.forbidden.set(false);
         this.finishRefresh();
       },
@@ -360,8 +403,8 @@ export class AdminNotificationsStore {
         const ids = new Set(res.items.map(n => n.id));
         const missed = this.liveDuringCategoryRefresh.filter(n => !ids.has(n.id));
         this.categoryItems.set([...missed, ...res.items]);
-        this.categoryPage.set(res.page);
-        this.categoryTotalPages.set(res.totalPages);
+        this.categoryTotalCount.set(res.totalCount + missed.length);
+        this.categoryStalled = null;
         done();
       },
       error: (err: HttpErrorResponse) => {
@@ -460,8 +503,8 @@ export class AdminNotificationsStore {
     this.browserAlertsEnabled.set(true);
     this.items.set([]);
     this.unreadCount.set(0);
-    this.page.set(0);
-    this.totalPages.set(0);
+    this.totalCount.set(0);
+    this.stalled = null;
     this.loading.set(false);
     this.loadingMore.set(false);
     this.markingAll.set(false);

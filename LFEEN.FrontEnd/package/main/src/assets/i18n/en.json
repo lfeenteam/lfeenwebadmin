@@ -244,6 +244,8 @@
         "title": "System details",
         "createdAt": "Added on",
         "noScopes": "No scopes",
+        "notFoundDesc": "The system may have been removed, or the link is wrong.",
+        "backToList": "Back to connected systems",
         "tabsLabel": "System sections",
         "tabs": {
           "status": "Status",
@@ -362,6 +364,7 @@
         "largest": "Largest",
         "ready": "Ready",
         "notReady": "Not ready",
+        "readyHint": "Go-live readiness is checked on the first {{days}} days, whatever comparison period is shown.",
         "emptyTitle": "No mapped units",
         "emptyDesc": "Units show here once the system maps them.",
         "table": {
@@ -392,7 +395,8 @@
         "noRate": "Missing",
         "closed": "Closed",
         "empty": "No nights in this period",
-        "notReadyDetail": "Missing nights: {{missing}} — held nights: {{held}}",
+        "notReadyDetail": "Go-live is checked on the first {{days}} days: missing nights {{missing}} — held nights {{held}}",
+        "liveCheckHint": "Go-live is checked on the first {{days}} days, not on the period shown.",
         "allowOffers": "Allow Lfeen offers and coupons on top of the system’s rate",
         "goLive": "Go Live",
         "goLiveAnyway": "Go Live anyway",
@@ -3007,6 +3011,13 @@
       "creating": "Creating…",
       "publishing": "Publishing…",
       "editDraftTitle": "Edit {{type}} draft",
+      "aria": {
+        "deleteClause": "Delete clause {{num}}: {{name}}",
+        "moveUp": "Move clause {{num}} up",
+        "moveDown": "Move clause {{num}} down",
+        "versionActions": "Actions: version {{name}}",
+        "editVersion": "Edit: version {{name}}"
+      },
       "actions": {
         "newDraft": "New draft",
         "retry": "Try again",
@@ -3259,6 +3270,11 @@
       "actions": {
         "retry": "Retry",
         "resolve": "Mark resolved"
+      },
+      "aria": {
+        "details": "Show details: booking {{ref}}",
+        "resolve": "Mark resolved: booking {{ref}}",
+        "retry": "Retry: booking {{ref}}"
       },
       "resolveDialog": {
         "title": "Close as refunded manually",
@@ -4228,7 +4244,9 @@
         "manager": "Manager In Charge",
         "employees": "Employee Count",
         "permissions": "Department Permissions",
-        "view": "View department"
+        "view": "View department",
+        "permissionsAria": "Department Permissions: {{name}}",
+        "viewAria": "View department: {{name}}"
       },
       "deptManagerTitle": "{{name}} Manager",
       "deptEmployees": "Department Employees List",
@@ -5371,6 +5389,10 @@
         "issueDateLabel": "License Issue Date",
         "expiryDateLabel": "License Expiry Date",
         "businessTypeLabel": "Facility Activity Type",
+        "commercialNameLabel": "Commercial Name",
+        "facilityLocationLabel": "Facility Location",
+        "classificationLabel": "Classification",
+        "statusLabel": "License Status",
         "verificationStatus": "Automated Verification: Matches Ministry of Commerce data",
         "emptyTitle": "No license data available",
         "emptyDescription": "The host has not provided license information or an attachment for this property.",
@@ -5599,6 +5621,8 @@
         "highlightedInDescription": "Highlighted in description",
         "descriptionTitle": "Unit Description",
         "descriptionHint": "Auto-generated text — cross-check it against the highlighted facilities below",
+        "viewTypesLabel": "Unit views",
+        "viewTypesEmpty": "No unit-specific views — the property's views apply",
         "servicesLabel": "Services",
         "privateFacilitiesLabel": "Private Facilities",
         "stats": {
@@ -5798,7 +5822,14 @@
         "checkBaseOk": "Base price is above the safety floor",
         "checkBaseBad": "Base price is below the safety floor",
         "checkNightsOk": "No nights below the safety floor this month",
-        "checkNightsBad": "{{count}} nights below the safety floor this month"
+        "checkNightsBad": "{{count}} nights below the safety floor this month",
+        "maxPrice": "Maximum price per night",
+        "maxPriceNone": "Not set",
+        "checkMaxOk": "Base price is within the maximum price per night",
+        "checkMaxBad": "Base price is above the maximum price per night",
+        "notConfiguredTitle": "The host hasn't set this unit's pricing yet",
+        "notConfiguredDesc": "The prices shown come from the unit's data, not from set pricing. This section can't be approved until the host sets the pricing.",
+        "checkNotConfigured": "Pricing isn't set, so it can't be approved"
       },
       "pricingView": {
         "pageTitle": "Pricing Policy Review",
@@ -6260,6 +6291,9 @@
         "status": "Status",
         "date": "Date",
         "assign": "Assign",
+        "assignTicketAria": "Assign complaint {{ticket}}",
+        "assigneeTicketAria": "{{label}} — assignee of complaint {{ticket}}",
+        "openTicketAria": "Open complaint {{ticket}}",
         "host": "Host",
         "subject": "Issue subject",
         "action": "Action",
@@ -6501,6 +6535,7 @@
           "desc": "Viewing complaints against employees needs a permission your account doesn't have."
         }
       },
+      "openTicketNotFound": "Ticket not found. It may have been deleted, or the link is incorrect.",
       "assignDialog": {
         "title": "Assign Complaint to Employee",
         "ticketLabel": "Ticket",
@@ -6739,6 +6774,8 @@
           "hintUp": "The new price is higher; the difference is owed by the guest.",
           "hintDown": "The new price is lower; the difference is in the guest's favor.",
           "noPricing": "The unit was changed. Check the booking details to confirm the price.",
+          "accessResendTitle": "Access needs to be resent",
+          "accessResendDesc": "The guest is staying now, and their access didn't move to the new unit automatically. The host must resend the access details to the guest.",
           "doneBtn": "Done"
         }
       },
@@ -6782,7 +6819,14 @@
         "guestSection": {
           "guestName": "Guest Name",
           "phone": "Phone Number",
-          "companions": "Companions"
+          "companions": "Companions",
+          "adults": "Adults",
+          "children": "Children"
+        },
+        "hold": {
+          "expiresTitle": "The hold expires on",
+          "keptTitle": "Kept on hold by a pending payment",
+          "keptFallback": "The booking won't be cancelled automatically until the payment gateway finishes processing the payment."
         },
         "unitSection": {
           "title": "Unit Information",
@@ -6931,7 +6975,9 @@
         "actionSoleProprietorship": "Sole Proprietorship",
         "actionIndividual": "Individual",
         "walletAction": "Wallet",
-        "viewAccountAction": "View account"
+        "viewAccountAction": "View account",
+        "walletAria": "Wallet: {{name}}",
+        "viewAccountAria": "View account: {{name}}"
       },
       "pagination": {
         "total": { "one": "{{count}} account", "other": "{{count}} accounts" }
@@ -7165,7 +7211,9 @@
             "Last7Days": "Last 7 days"
           },
           "platforms": {
-            "all": "All platforms"
+            "all": "All platforms",
+            "unknown": "Unknown platform",
+            "unknownHint": "Requests sent without an X-Platform or X-Channel header, so their platform couldn't be identified"
           },
           "noData": "No data for this period",
           "bucketNote": { "one": "Each chart point covers {{count}} minute", "other": "Each chart point covers {{count}} minutes" },
@@ -7968,6 +8016,7 @@
         "uploadHint": "Click to upload the receipt or drag the file here",
         "uploadFormats": "Supports JPG, PNG, PDF (max 5MB)",
         "confirmTransferBtn": "Confirm & Accept Settlement",
+        "missingFields": "Complete these fields to enable confirmation: {{fields}}",
         "successTitle": "Settlement Completed Successfully",
         "successMessage": "The transfer request has been processed and notifications sent to the relevant parties",
         "trxNumber": "Transaction Number",
@@ -8335,6 +8384,7 @@
       "Messaging": "Messaging",
       "Erp": "ERP",
       "Payments": "Payments",
+      "Calls": "Calls",
       "Other": "Other"
     },
     "serviceForm": {
@@ -8555,6 +8605,7 @@
         "subtitle": "Enable or disable each service, and adjust its details and prices set in Saudi Riyal",
         "searchPlaceholder": "Search for a service name...",
         "configureBtn": "Service settings",
+        "configureAria": "Service settings: {{name}}",
         "trialBadge": { "one": "1-day free trial", "other": "{{count}}-day free trial" },
         "trialOpsBadge": { "one": "1 free operation", "other": "{{count}} free operations" },
         "typeBadge": {
@@ -9086,6 +9137,8 @@
       "copyCode": "Copy code {{code}}",
       "immutableNote": "Codes can't be edited after creation, and can only be deleted if they haven't been used yet. To change a code, deactivate or delete it and create a new one.",
       "deleteBtn": "Delete code",
+      "deleteAria": "Delete code {{code}}",
+      "toggleAria": "Enable code {{code}}",
       "deleted": "Discount code deleted",
       "table": {
         "code": "Code",
@@ -9159,6 +9212,7 @@
       "notFound": "Item not found",
       "stale": "This item was already changed — the list has been refreshed",
       "generic": "Something went wrong",
+      "invalidCategory": "The server doesn't recognise this service's category. Pick another category from \"Edit details\" and try again.",
       "codes": {
         "SUBSCRIPTION_SERVICE_BUILT_IN": "This is a built-in service activated through its own flow — it can't be priced or ordered here.",
         "SUBSCRIPTION_SERVICE_FREE_NO_PRICING": "This service is free — it takes no pricing, tiers, period options or discount codes.",
@@ -9469,6 +9523,7 @@
       "loadMore": "Show older notifications",
       "markAllRead": "Mark all as read",
       "delete": "Delete notification",
+      "deleteAria": "Delete notification: {{name}}",
       "loadError": "Couldn't load notifications",
       "forbidden": "You don't have access to notifications",
       "retry": "Retry",
@@ -9583,7 +9638,7 @@
       "empty": { "title": "No offers yet", "text": "Platform offers you create will appear here." },
       "errors": { "title": "We couldn't load the offers", "load": "Unable to load platform offers.", "detail": "Unable to load offer details.", "action": "Unable to complete this action.", "save": "Unable to save this offer.", "stats": "Unable to load the offer statistics." },
       "rangeErrors": { "title": "Invalid discount range", "negative": "The discount can't be less than zero.", "tooLarge": "The discount you entered is too large.", "minGtMax": "Min discount can't be greater than max discount.", "invalid": "The discount filter value is invalid.", "clear": "Clear discount range" },
-      "validation": { "required": "This field is required.", "positive": "Value must be greater than zero.", "rowIncomplete": "Complete every field in this row or remove it.", "fixErrors": "Please complete the required fields highlighted in red.", "maxLength": "Maximum {{max}} characters.", "notNegative": "Value cannot be negative.", "wholeNumber": "Value must be a whole number.", "invalidValue": "This value is not valid.", "serverFieldErrors": "The offer was not saved. Check the fields highlighted in red.", "maxValue": "Value must not exceed {{max}}.", "codePattern": "Use English letters, numbers, - and _ only, with no spaces.", "days": "Use comma-separated weekdays only: Sat,Sun,Mon,Tue,Wed,Thu,Fri", "time": "Offer time must be between 00:00 and 23:59.", "happyHourBoth": "Set both the offer start and end time.", "happyHourSame": "Offer start time must differ from the end time.", "endBeforeStart": "End date must be after the start date.", "endInPast": "End date cannot be in the past.", "tooFar": "Date cannot be more than {{years}} years from today.", "minGtMax": "Maximum stay must be greater than or equal to the minimum stay.", "dailyGtTotal": "Daily limit cannot exceed the total limit.", "userGtTotal": "Per-customer total cannot exceed the total usage limit.", "unitsRequired": "Select at least one unit.", "exclusionRange": "Exclusion end must be after its start.", "exclusionOutside": "Exclusion period must be inside the offer period.", "usageLimitRequired": "The chosen expiration policy depends on a usage limit: set a maximum total usage greater than zero, or choose \"By date\" or \"Automatic\" as the expiration policy." },
+      "validation": { "required": "This field is required.", "positive": "Value must be greater than zero.", "rowIncomplete": "Complete every field in this row or remove it.", "fixErrors": "Please complete the required fields highlighted in red.", "maxLength": "Maximum {{max}} characters.", "notNegative": "Value cannot be negative.", "wholeNumber": "Value must be a whole number.", "invalidValue": "This value is not valid.", "serverFieldErrors": "The offer was not saved. Check the fields highlighted in red.", "maxValue": "Value must not exceed {{max}}.", "codePattern": "Use English letters, numbers, - and _ only, with no spaces.", "days": "Use comma-separated weekdays only: Sat,Sun,Mon,Tue,Wed,Thu,Fri", "time": "Offer time must be between 00:00 and 23:59.", "happyHourBoth": "Set both the offer start and end time.", "happyHourSame": "Offer start time must differ from the end time.", "endBeforeStart": "End date must be after the start date.", "startInPast": "Start date cannot be in the past.", "endInPast": "End date cannot be in the past.", "tooFar": "Date cannot be more than {{years}} years from today.", "minGtMax": "Maximum stay must be greater than or equal to the minimum stay.", "dailyGtTotal": "Daily limit cannot exceed the total limit.", "userGtTotal": "Per-customer total cannot exceed the total usage limit.", "unitsRequired": "Select at least one unit.", "exclusionRange": "The exclusion end date can't be before its start date.", "exclusionPast": "An exclusion period can't use a day that has passed.", "exclusionOutside": "Exclusion period must be inside the offer period.", "usageLimitRequired": "The chosen expiration policy depends on a usage limit: set a maximum total usage greater than zero, or choose \"By date\" or \"Automatic\" as the expiration policy." },
       "happyHour": { "hint": "From {{start}} to {{end}}", "hintNextDay": "From {{start}} to {{end}} (next day)", "summary": "Available from {{start}} to {{end}}", "summaryNextDay": "Available from {{start}} to {{end}} (next day)", "from": "From {{start}}", "until": "Until {{end}}" },
       "weekDays": { "Sat": "Saturday", "Sun": "Sunday", "Mon": "Monday", "Tue": "Tuesday", "Wed": "Wednesday", "Thu": "Thursday", "Fri": "Friday", "All": "Every day" },
       "yes": "Yes",
@@ -9594,7 +9649,7 @@
       "fields": { "internalAr": "Internal Name (Arabic)", "internalEn": "Internal Name (English)", "externalAr": "Display Name (Arabic)", "externalEn": "Display Name (English)", "descriptionAr": "Description (Arabic)", "descriptionEn": "Description (English)", "banner": "Banner Image", "changeBanner": "Change Banner Image", "bannerHint": "JPG, PNG or WEBP, up to {{maxMb}} MB", "bannerErrors": { "type": "Only JPEG, PNG and WEBP images are allowed.", "size": "The banner image must not exceed {{maxMb}} MB.", "empty": "The selected file is empty. Please choose another image." },"trigger": "Trigger Type", "code": "Coupon Code", "discountType": "Discount Type", "value": "Discount Value", "maxDiscount": "Max Discount Amount", "appliedTo": "Applied To", "unitIds": "Units", "start": "Start Date", "end": "End Date", "days": "Days of Week", "happyStart": "Happy Hour Start", "happyEnd": "Happy Hour End", "happyHour": "Offer Time", "stayStart": "Stay Start Date", "stayEnd": "Stay End Date", "stayDays": "Check-in days", "minArrival": "Min Days Before Arrival", "minStay": "Min Stay Days", "maxStay": "Max Stay Days", "maxTotal": "Max Total Usage", "maxDaily": "Max Daily Usage", "maxDailyUser": "Max Daily Usage / User", "maxTotalUser": "Max Total Usage / User", "payment": "Allowed Payment Methods", "minBooking": "Min Booking Amount", "channel": "Display Channel", "expiration": "Expiration Policy", "points": "Loyalty Points Multiplier", "combined": "Can Be Combined With Other Offers", "reason": "Reason" },
       "code": { "idle": "", "checking": "Checking availability…", "ok": "Code is available", "taken": "This code is already in use" },
       "unitPicker": { "search": "Search units…", "clear": "Clear search", "loading": "Loading units…", "error": "Unable to load units.", "retry": "Retry", "empty": "No matching units", "loadMore": "Show more ({{shown}} of {{total}})", "count": { "one": "{{count}} unit", "other": "{{count}} units" }, "selected": { "one": "{{count}} unit selected", "other": "{{count}} units selected" } },
-      "form": { "createTitle": "Create Platform Offer", "editTitle": "Edit Platform Offer", "subtitle": "Configure an offer that applies across the platform, regardless of merchant.", "preview": "Preview", "unnamed": "Unnamed offer", "save": "Save Offer", "saving": "Saving…", "addExclusion": "Add Exclusion Period", "addMessage": "Add Message", "addTerm": "Add Term", "prefillFromForecast": "The stay period was filled from the occupancy forecast. Review it before saving.", "prefillFromForecastCity": "The stay period was filled from the occupancy forecast for {{city}}. Offers have no city scope: to target {{city}}, choose its units under “Scope”." }
+      "form": { "createTitle": "Create Platform Offer", "editTitle": "Edit Platform Offer", "subtitle": "Configure an offer that applies across the platform, regardless of merchant.", "preview": "Preview", "unnamed": "Unnamed offer", "save": "Save Offer", "saving": "Saving…", "addExclusion": "Add Exclusion Period", "exclusionHint": "Both the start and end days are excluded. To exclude a single night, pick the same day for start and end.","addMessage": "Add Message", "addTerm": "Add Term", "prefillFromForecast": "The stay period was filled from the occupancy forecast. Review it before saving.", "prefillFromForecastCity": "The stay period was filled from the occupancy forecast for {{city}}. Offers have no city scope: to target {{city}}, choose its units under “Scope”." }
     },
     "contactUs": {
       "layout": {
@@ -9665,6 +9720,12 @@
         "activate": "Activate",
         "deactivate": "Deactivate",
         "delete": "Delete"
+      },
+      "aria": {
+        "edit": "Edit question: {{name}}",
+        "activate": "Activate question: {{name}}",
+        "deactivate": "Deactivate question: {{name}}",
+        "delete": "Delete question: {{name}}"
       },
       "delete": {
         "title": "Delete this question?",

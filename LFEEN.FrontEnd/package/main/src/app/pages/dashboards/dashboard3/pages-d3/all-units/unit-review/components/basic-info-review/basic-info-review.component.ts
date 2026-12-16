@@ -102,6 +102,16 @@ export class BasicInfoReviewComponent implements OnInit, OnDestroy {
 
   get unitDescription(): string { return this.unitData?.description?.trim() ?? ''; }
 
+  // BUG-4172: null → the Admin API doesn't send the field yet, so the section stays
+  // hidden; [] → no views of its own, so the guest sees the property's views.
+  get unitViewTypes(): { name: string; iconKey: string | null; iconUrl: string | null }[] | null {
+    const views = this.unitData?.viewTypes;
+    if (!Array.isArray(views)) return null;
+    return views
+      .map(view => ({ name: view.name?.trim() ?? '', iconKey: view.iconKey ?? null, iconUrl: view.iconUrl ?? null }))
+      .filter(view => !!view.name);
+  }
+
   get unitFacilities(): string[] {
     return this.unitData?.facilities.map(f => f.facilityTypeName) ?? [];
   }

@@ -64,7 +64,9 @@ $pad: 20px;
   color: var(--d3-ink-0);
   box-shadow: none;
 
-  &:hover { filter: none; opacity: 0.88; }
+  // :not(:disabled) — this file loads after the component styles, so a bare :hover here overrode the
+  // disabled opacity (0.5) and a locked button lit up under the mouse as if it could be pressed.
+  &:hover:not(:disabled) { filter: none; opacity: 0.88; }
 }
 
 .is-wide .btn { height: 48px; border-radius: 13px; }

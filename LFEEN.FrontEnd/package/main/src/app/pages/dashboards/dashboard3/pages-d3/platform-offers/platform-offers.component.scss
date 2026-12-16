@@ -810,7 +810,9 @@
   grid-template-columns: 1fr 1fr 1fr 38px;
   gap: 8px;
 }
-.repeat-row button {
+// The row's delete button — not the exclusion date pills, which are buttons too and
+// would turn red and lose their border.
+.repeat-row button:not(.date-pill) {
   border: 0;
   background: var(--d3-rose-50);
   color: var(--d3-red-700);

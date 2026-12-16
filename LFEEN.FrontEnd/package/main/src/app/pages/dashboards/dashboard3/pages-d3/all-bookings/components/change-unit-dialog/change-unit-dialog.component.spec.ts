@@ -106,6 +106,13 @@ describe('ChangeUnitDialogComponent — change-unit error codes (BUG-3894)', () 
     expect(component.errorKey).toBeNull();
   });
 
+  it('success keeps accessResendRequired so the notice can show (BUG-4181)', () => {
+    service.changeBookingUnit.and.returnValue(of({ priceDifference: 0, accessResendRequired: true } as any));
+    component.confirm();
+    expect(component.result?.accessResendRequired).toBeTrue();
+    expect(dialogRef.close).not.toHaveBeenCalled();
+  });
+
   it('maps no code the server does not send', () => {
     expect(Object.keys(CHANGE_UNIT_ERRORS)).not.toContain('UNIT_NOT_FOUND');
     expect(Object.keys(CHANGE_UNIT_ERRORS)).not.toContain('DIFFERENT_PROPERTY');

@@ -87,6 +87,12 @@ export class UnitPricingReviewComponent implements OnInit, OnDestroy {
   currentMonth = new Date();
   basePrice: number | null = null;
   safetyFloorPrice: number | null = null;
+  /** Engine ceiling per night; null = none set (or an older API). */
+  maxPrice: number | null = null;
+  /** The API sent maximumPricePerNight at all — an older one doesn't, then the line stays hidden. */
+  hasMaxPriceField = false;
+  /** BUG-4181: false → the host hasn't set pricing yet; approving is blocked (the server refuses it too). */
+  pricingConfigured = true;
   currentLang = 'ar';
   isReadOnly = false;
   private perms = inject(PermissionService);
@@ -299,6 +305,16 @@ export class UnitPricingReviewComponent implements OnInit, OnDestroy {
     return this.pricedDays.filter(c => (c.price as number) < (this.safetyFloorPrice as number)).length;
   }
 
+  /** Base price within the engine ceiling; true when no ceiling is set. */
+  get baseWithinMax(): boolean {
+    return this.maxPrice == null || this.basePrice == null || this.basePrice <= this.maxPrice;
+  }
+
+  /** Approve only once the host has actually set the pricing. */
+  get canApprove(): boolean {
+    return this.pricingConfigured && !this.rejectionNote.trim();
+  }
+
   private readonly toastr = inject(ToastrService);
 
   constructor(
@@ -363,6 +379,9 @@ export class UnitPricingReviewComponent implements OnInit, OnDestroy {
         next: data => {
           this.basePrice = data.basePricePerNight ?? null;
           this.safetyFloorPrice = data.minimumPricePerNight ?? null;
+          this.pricingConfigured = data.isConfigured !== false;
+          this.hasMaxPriceField = Object.prototype.hasOwnProperty.call(data, 'maximumPricePerNight');
+          this.maxPrice = typeof data.maximumPricePerNight === 'number' ? data.maximumPricePerNight : null;
           this.rebuildMonth();
           this.occupancyPrices = this.mapOccupancyPrices(data);
           this.applyPricingPolicies(data);
@@ -498,6 +517,7 @@ export class UnitPricingReviewComponent implements OnInit, OnDestroy {
     if (this.isReadOnly) return;
     if (!this.unitId) return;
     const isApprove = decision === 'approved';
+    if (isApprove && !this.pricingConfigured) return;
     const dialogRef = this.dialog.open(ReviewConfirmDialogComponent, {
       width: '440px',
       maxWidth: '92vw',

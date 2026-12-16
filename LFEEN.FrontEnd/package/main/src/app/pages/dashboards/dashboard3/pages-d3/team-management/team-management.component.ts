@@ -249,7 +249,8 @@ export class TeamManagementComponent implements OnInit, OnDestroy {
 
   /**
    * ?employeeId=<userId> (the header search, TAS-2999): there's no employee page, so the
-   * employees list is narrowed to that one employee — searched by e-mail, which is unique.
+   * employees list is narrowed to that one employee — searched by name (then phone), the
+   * only fields the employees search matches; an e-mail there finds nothing (BUG-4151).
    * The param is dropped once read; the search box keeps the filter until it's cleared.
    */
   private focusEmployee(employeeId: unknown): void {
@@ -260,7 +261,7 @@ export class TeamManagementComponent implements OnInit, OnDestroy {
       next: employee => {
         this.departmentService.setEmployeeRoleId(null);
         this.departmentService.setEmployeeDeptFilter(null);
-        this.departmentService.setEmployeeSearch(employee.email || employee.fullName || '');
+        this.departmentService.setEmployeeSearch(employee.fullName?.trim() || employee.phoneNumber?.trim() || '');
         this.cdr.markForCheck();
       },
       error: () => this.toastr.error(this.translate.instant('d3.globalSearch.itemNotFound')),

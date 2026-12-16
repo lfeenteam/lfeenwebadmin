@@ -337,6 +337,14 @@ export const RELEASABLE_STATUS = 'OnHold';
 export const HOLD_REASON_MAX = 2000;
 /** release-hold refused because the admin releasing it is the one who held it (four-eyes rule, BUG-1288) — HTTP 400. */
 export const RELEASE_HOLD_SAME_ADMIN_CODE = 'RELEASE_HOLD_SAME_ADMIN_NOT_ALLOWED';
+/**
+ * BUG-4183: execute / fail / hold / release-hold / retry refused because the payout is no longer in a
+ * status that action accepts (another admin acted). The message is English or Arabic depending on the
+ * action and language, so only this code is reliable.
+ */
+export const PAYOUT_STATUS_CONFLICT_CODE = 'PAYOUT_STATUS_CONFLICT';
+/** BUG-4183: execute refused because confirmedIban no longer matches the IBAN on file. */
+export const PAYOUT_IBAN_MISMATCH_CODE = 'PAYOUT_IBAN_MISMATCH';
 
 /**
  * Payouts not transferred yet — the only ones recalculation-preview covers and that can be

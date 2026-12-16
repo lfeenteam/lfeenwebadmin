@@ -170,15 +170,25 @@ export function offerFormValidator(
     const now = new Date();
     const maxDate = new Date(now);
     maxDate.setFullYear(maxDate.getFullYear() + OFFER_LIMITS.maxYearsAhead);
+    // A day the admin picks can't be in the past: every date on create, and on edit only
+    // a date changed in this edit — a running offer whose start has passed stays savable.
+    const today = todayDay();
+    const picked = (name: string) => isCreate() || !!g.get(name)?.dirty;
+    const pastDay = (name: string) => picked(name) && !!dayOf(v[name]) && dayOf(v[name]) < today;
     if (start && end && end <= start) fields['offerEndDate'] = 'endBeforeStart';
     else if (end && isCreate() && end < now) fields['offerEndDate'] = 'endInPast';
+    // On edit the end may move to today (to stop the offer), not to an earlier day.
+    else if (pastDay('offerEndDate')) fields['offerEndDate'] = 'endInPast';
     else if (end && end > maxDate) fields['offerEndDate'] = 'tooFar';
-    if (start && start > maxDate) fields['offerStartDate'] = 'tooFar';
+    if (pastDay('offerStartDate')) fields['offerStartDate'] = 'startInPast';
+    else if (start && start > maxDate) fields['offerStartDate'] = 'tooFar';
 
     const stayStart = parseLocal(v.stayStartDate);
     const stayEnd = parseLocal(v.stayEndDate);
     if (stayStart && stayEnd && stayEnd <= stayStart)
       fields['stayEndDate'] = 'endBeforeStart';
+    else if (pastDay('stayEndDate')) fields['stayEndDate'] = 'endInPast';
+    if (pastDay('stayStartDate')) fields['stayStartDate'] = 'startInPast';
 
     // Same rules as the API, reported on HappyHourStart like it does. Start > end is
     // allowed: the window crosses midnight.
@@ -230,15 +240,47 @@ export function offerFormValidator(
   };
 }
 
-/** Exclusion row: end after start, and inside the offer period when it is set. */
+/**
+ * The calendar day ("YYYY-MM-DD") of a form date value, or '' when it isn't one.
+ * Accepts "YYYY-MM-DD", "YYYY-MM-DDTHH:mm" and the API's "YYYY-MM-DDTHH:mm:ss".
+ */
+export function dayOf(v: unknown): string {
+  if (empty(v)) return '';
+  const day = String(v).slice(0, 10);
+  return /^\d{4}-\d{2}-\d{2}$/.test(day) && parseLocal(day) ? day : '';
+}
+
+/** Today's local calendar day, "YYYY-MM-DD". */
+export function todayDay(now = new Date()): string {
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+}
+
+/**
+ * Exclusion row (BUG-4170): whole days with both ends included, as the API applies it
+ * (OfferExclusionPeriodRules) — the same day for start and end excludes one night.
+ * The end can't be before the start, and both days must fall inside the offer's days.
+ * Times are ignored, so the offer's start/end hour never rejects a day it covers.
+ *
+ * A day the admin picks can't be in the past. Only a new row or a day changed in this
+ * edit is checked, so a saved period that has since passed doesn't block saving the offer.
+ */
 export const exclusionRowValidator: ValidatorFn = (row) => {
-  const s = parseLocal(row.get('startDate')?.value);
-  const e = parseLocal(row.get('endDate')?.value);
+  const startCtrl = row.get('startDate');
+  const endCtrl = row.get('endDate');
+  const s = dayOf(startCtrl?.value);
+  const e = dayOf(endCtrl?.value);
   if (!s || !e) return null;
-  if (e <= s) return { exclusionRange: true };
+  if (e < s) return { exclusionRange: true };
+  const isNew = empty(row.get('id')?.value);
+  const today = todayDay();
+  if (
+    ((isNew || startCtrl?.dirty) && s < today) ||
+    ((isNew || endCtrl?.dirty) && e < today)
+  )
+    return { exclusionPast: true };
   const form = row.parent?.parent;
-  const offerStart = parseLocal(form?.get('offerStartDate')?.value);
-  const offerEnd = parseLocal(form?.get('offerEndDate')?.value);
+  const offerStart = dayOf(form?.get('offerStartDate')?.value);
+  const offerEnd = dayOf(form?.get('offerEndDate')?.value);
   if ((offerStart && s < offerStart) || (offerEnd && e > offerEnd))
     return { exclusionOutside: true };
   return null;

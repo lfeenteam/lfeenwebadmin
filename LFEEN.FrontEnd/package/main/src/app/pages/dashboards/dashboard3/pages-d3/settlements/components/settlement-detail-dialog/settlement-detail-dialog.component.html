@@ -693,12 +693,21 @@
 
     <ng-container *ngTemplateOutlet="actionErrorAlert"></ng-container>
 
+    <!-- Why confirm is still locked: the fields left to fill -->
+    @if (missingTransferFieldsText) {
+      <span class="action-blocked-hint" id="settlement-missing-fields" aria-live="polite">
+        * {{ 'd3.settlements.detail.missingFields' | translate: { fields: missingTransferFieldsText } }}
+      </span>
+    }
+
     <!-- Actions -->
     <div class="detail-actions">
       <button type="button" class="btn btn-outline" (click)="close()">
         {{ 'common.cancel' | translate }}
       </button>
-      <button type="button" class="btn btn-accept" [disabled]="!canConfirmTransfer" (click)="confirmTransfer()">
+      <button type="button" class="btn btn-accept" [disabled]="!canConfirmTransfer"
+              [attr.aria-describedby]="missingTransferFieldsText ? 'settlement-missing-fields' : null"
+              (click)="confirmTransfer()">
         {{ 'd3.settlements.detail.confirmTransferBtn' | translate }}
       </button>
     </div>

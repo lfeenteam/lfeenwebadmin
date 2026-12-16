@@ -21,8 +21,12 @@ const VISUAL_BY_KEY: Record<string, ServiceVisual> = {
   buyNowPayLater: { icon: 'credit-card', tone: 'blue' },
 };
 
-/** Raw category keys, as the catalog POST/PUT accepts them. */
-export const SUBSCRIPTION_CATEGORY_KEYS = ['Compliance', 'SmartLock', 'GovernmentPlatform', 'Maps', 'ChannelManager', 'Messaging', 'Erp', 'Payments', 'Other'] as const;
+/**
+ * Raw category keys, as the catalog POST/PUT accepts them (the core's SubscriptionServiceCategory
+ * enum). A key missing here breaks every save of a service in that category on /ar: its Arabic
+ * label can't be mapped back, so it goes out as-is and the API refuses it (BUG-4156: Calls).
+ */
+export const SUBSCRIPTION_CATEGORY_KEYS = ['Compliance', 'SmartLock', 'GovernmentPlatform', 'Maps', 'ChannelManager', 'Messaging', 'Erp', 'Payments', 'Calls', 'Other'] as const;
 
 const VISUAL_BY_CATEGORY: Record<string, ServiceVisual> = {
   Compliance: { icon: 'receipt-tax', tone: 'purple' },
@@ -33,6 +37,7 @@ const VISUAL_BY_CATEGORY: Record<string, ServiceVisual> = {
   Messaging: { icon: 'message-2', tone: 'green' },
   Erp: { icon: 'building-warehouse', tone: 'purple' },
   Payments: { icon: 'credit-card', tone: 'blue' },
+  Calls: { icon: 'phone-call', tone: 'green' },
   Other: { icon: 'apps', tone: 'orange' },
 };
 
@@ -47,6 +52,7 @@ const CATEGORY_BY_LABEL: Record<string, string> = {
   'المدفوعات': 'Payments',
   'الأقفال الذكية': 'SmartLock',
   'القفل الذكي': 'SmartLock',
+  'المكالمات': 'Calls',
   'أخرى': 'Other',
   'tax compliance': 'Compliance',
   'compliance': 'Compliance',
@@ -57,6 +63,7 @@ const CATEGORY_BY_LABEL: Record<string, string> = {
   'erp': 'Erp',
   'payments': 'Payments',
   'smart lock': 'SmartLock',
+  'calls': 'Calls',
   'other': 'Other',
 };
 

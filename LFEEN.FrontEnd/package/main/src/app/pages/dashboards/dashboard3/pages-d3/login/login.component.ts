@@ -1,4 +1,4 @@
-import { Component, signal } from '@angular/core';
+import { Component, ElementRef, inject, signal } from '@angular/core';
 import { MaterialModule } from '../../../../../material.module';
 import { RouterModule } from '@angular/router';
 import { TablerIconsModule } from 'angular-tabler-icons';
@@ -18,6 +18,7 @@ import { TranslateService } from '@ngx-translate/core';
 import { finalize } from 'rxjs';
 import { CoreService } from '../../../../../services/core.service';
 import { extractApiErrorMessage } from '../../utils/api-error.util';
+import { emailWithDomainValidator } from '../../utils/email.util';
 import { ThemeToggleComponent } from '../../../../../components/dashboard3/theme-toggle/theme-toggle.component';
 import { AuthShowcaseComponent } from './auth-showcase/auth-showcase.component';
 import { TwoFactorExit, TwoFactorStepComponent } from './two-factor-step/two-factor-step.component';
@@ -71,6 +72,7 @@ export class LoginComponent {
   /** The challenge timed out: shown above the password form once the admin is sent back. */
   readonly twoFactorExpired = signal(false);
   private submitted = false;
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   get currentDir(): 'ltr' | 'rtl' {
     return this.translate.currentLang === 'ar' ? 'rtl' : 'ltr';
@@ -109,7 +111,7 @@ export class LoginComponent {
   ) {
     const savedEmail = localStorage.getItem('rememberedEmail');
     this.loginForm = this.fb.group({
-      email: [savedEmail || '', [Validators.required, Validators.email]],
+      email: [savedEmail || '', [Validators.required, emailWithDomainValidator]],
       password: ['', [Validators.required]],
       rememberMe: [!!savedEmail],
     });
@@ -175,6 +177,18 @@ export class LoginComponent {
     this.capsLock.set(!!event.getModifierState?.('CapsLock'));
   }
 
+  /**
+   * Sends keyboard and screen-reader users to the first field that failed (BUG-3732);
+   * otherwise focus stays where Enter was pressed (the password). Deferred so the error
+   * text and aria-invalid are rendered first and read out with the field.
+   */
+  private focusFirstInvalid(): void {
+    const fields: [string, string][] = [['email', 'login-email'], ['password', 'login-password']];
+    const id = fields.find(([name]) => this.loginForm.controls[name].invalid)?.[1];
+    if (!id) return;
+    setTimeout(() => this.host.nativeElement.querySelector<HTMLElement>(`#${id}`)?.focus());
+  }
+
   private shakeForm(): void {
     this.shake.set(false);
     requestAnimationFrame(() => this.shake.set(true));
@@ -190,6 +204,7 @@ export class LoginComponent {
     if (this.loginForm.invalid) {
       this.loginForm.markAllAsTouched();
       this.shakeForm();
+      this.focusFirstInvalid();
       return;
     }
 

@@ -64,7 +64,9 @@ import {
   OFFER_LIMITS,
   daysFromApi,
   daysOfWeekValidator,
+  dayOf,
   daysToApi,
+  todayDay,
   discountValueMaxValidator,
   LoadedExpiration,
   exclusionRowValidator,
@@ -717,32 +719,65 @@ export class PlatformOfferFormComponent implements OnInit, HasUnsavedChanges {
     const v = (c?.value as string) || '';
     return v.length >= 16 ? v.slice(11, 16) : '';
   }
+  // Dirty before the value: the form validator checks a date changed in this edit
+  // against today, and it runs on setValue.
   setDatePart(c: AbstractControl | null, iso: string) {
     if (!c) return;
-    c.setValue(`${iso}T${this.timePart(c) || '00:00'}`);
     c.markAsDirty();
+    c.setValue(`${iso}T${this.timePart(c) || '00:00'}`);
   }
   setTimePart(c: AbstractControl | null, time: string) {
     if (!c) return;
     const datePart = this.datePart(c) || this.todayIso();
-    c.setValue(time ? `${datePart}T${time}` : datePart);
     c.markAsDirty();
+    c.setValue(time ? `${datePart}T${time}` : datePart);
+  }
+  /**
+   * First day a calendar can pick: today, or a later day it must not precede (the
+   * start, for an end date). A saved past value still shows as selected. Only a lower
+   * bound — an upper one would grey out every later day with no reason shown.
+   */
+  notBefore(...after: unknown[]): string {
+    return [todayDay(), ...after.map(dayOf)].reduce((a, b) => (b > a ? b : a));
   }
   private todayIso() {
     const d = new Date();
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   }
+  /**
+   * Sets an exclusion day (BUG-4170). Exclusion periods are whole days, so the value
+   * is the date alone ("YYYY-MM-DD") — the API applies only the date.
+   */
+  setDay(c: AbstractControl | null, iso: string) {
+    if (!c) return;
+    // Dirty first: the row validator checks a changed day against today.
+    c.markAsDirty();
+    c.setValue(iso);
+    // A start picked after the row's end moves the end to the same day (one night),
+    // instead of leaving the row red until the end is picked again.
+    const end = c.parent?.get('endDate');
+    if (end && c === c.parent?.get('startDate') && dayOf(end.value) && dayOf(end.value) < iso) {
+      end.markAsDirty();
+      end.setValue(iso);
+    }
+  }
   dateTimeLabel(c: AbstractControl | null) {
+    const formatted = this.dateLabel(c);
+    return formatted
+      ? `${formatted} - ${this.formatTime12(this.timePart(c) || '00:00')}`
+      : '';
+  }
+  /** "15 Dec 2026" — the day alone, for the exclusion periods. */
+  dateLabel(c: AbstractControl | null) {
     const iso = this.datePart(c);
     if (!iso) return '';
     const [y, m, d] = iso.split('-').map(Number);
     const locale = appLocale(this.dir() === 'rtl' ? 'ar' : 'en');
-    const formatted = new Intl.DateTimeFormat(locale, {
+    return new Intl.DateTimeFormat(locale, {
       day: 'numeric',
       month: 'short',
       year: 'numeric',
     }).format(new Date(y, m - 1, d));
-    return `${formatted} - ${this.formatTime12(this.timePart(c) || '00:00')}`;
   }
   timeLabel(hhmm: string | null | undefined) {
     return hhmm ? this.formatTime12(hhmm) : '';
@@ -831,8 +866,9 @@ export class PlatformOfferFormComponent implements OnInit, HasUnsavedChanges {
     return this.fb.group(
       {
         id: [v.id],
-        startDate: [v.startDate?.slice(0, 16) || '', Validators.required],
-        endDate: [v.endDate?.slice(0, 16) || '', Validators.required],
+        // Whole days (BUG-4170): a loaded "2026-09-16T00:00:00" becomes "2026-09-16".
+        startDate: [dayOf(v.startDate), Validators.required],
+        endDate: [dayOf(v.endDate), Validators.required],
         reason: [v.reason || '', Validators.maxLength(OFFER_LIMITS.nameMax)],
       },
       { validators: exclusionRowValidator },
@@ -899,13 +935,9 @@ export class PlatformOfferFormComponent implements OnInit, HasUnsavedChanges {
   /** Translated error for an exclusion row. */
   rowError(row: AbstractControl): string {
     if (!(row.touched || row.dirty || this.submitted) || row.valid) return '';
-    const k = row.hasError('exclusionRange')
-      ? 'exclusionRange'
-      : row.hasError('exclusionOutside')
-        ? 'exclusionOutside'
-        : row.get('reason')?.hasError('maxlength')
-          ? 'maxLength'
-          : 'rowIncomplete';
+    const k = (['exclusionRange', 'exclusionPast', 'exclusionOutside'] as const).find(
+      (e) => row.hasError(e),
+    ) ?? (row.get('reason')?.hasError('maxlength') ? 'maxLength' : 'rowIncomplete');
     return this.tr.instant(`d3.platformOffers.validation.${k}`, {
       max: OFFER_LIMITS.nameMax,
     });

@@ -8,7 +8,7 @@ import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { ToastrService } from 'ngx-toastr';
 import { DashboardLoadingComponent } from 'src/app/components/dashboard3/dashboard-loading/dashboard-loading.component';
 import { ConnectivityService } from '../../../services/connectivity.service';
-import { MappingMode, MappingModeBody, ShadowComparison, ShadowNight } from '../../../interfaces/connectivity.model';
+import { LIVE_CHECK_DAYS, MappingMode, MappingModeBody, ShadowComparison, ShadowNight } from '../../../interfaces/connectivity.model';
 import { connectErrorMessage, connectNumber, percent, readConnectError } from '../connectivity.util';
 import { ConnectConfirmData, ConnectConfirmDialogComponent, ConnectConfirmResult, CONNECT_CONFIRM_A11Y } from './connect-confirm-dialog.component';
 
@@ -112,10 +112,17 @@ type NightState = 'held' | 'closed' | 'missing' | 'ok';
             <div class="da-alert__body">
               <p>{{ 'd3.connect.errors.PARTNER_NOT_READY_FOR_LIVE' | translate }}</p>
               @if (notReady.nightsMissingPartnerRate !== undefined) {
-                <p>{{ 'd3.connect.nights.notReadyDetail' | translate: { missing: notReady.nightsMissingPartnerRate, held: notReady.nightsHeld } }}</p>
+                <p>{{ 'd3.connect.nights.notReadyDetail' | translate: { days: notReady.days || liveCheckDays, missing: notReady.nightsMissingPartnerRate, held: notReady.nightsHeld ?? 0 } }}</p>
               }
             </div>
           </div>
+        }
+
+        @if (data.canManage && mode === 'Shadow' && !notReady && data.days !== liveCheckDays) {
+          <p class="nd__hint">
+            <i-tabler name="info-circle" class="icon-16"></i-tabler>
+            {{ 'd3.connect.nights.liveCheckHint' | translate: { days: liveCheckDays } }}
+          </p>
         }
 
         @if (data.canManage && mode === 'Shadow') {
@@ -176,6 +183,7 @@ type NightState = 'held' | 'closed' | 'missing' | 'ok';
       &.held { background: var(--d3-amber-100); color: var(--d3-amber-800); }
       &.closed { background: var(--d3-slate-200); color: var(--d3-slate-700); }
       &.missing { background: var(--d3-red-100); color: var(--d3-red-700); } }
+    .nd__hint { margin: 0; display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: var(--d3-ink-600); }
     .nd__empty { text-align: center !important; color: var(--d3-ink-500); padding: 24px !important; }
   `]
 })
@@ -188,6 +196,7 @@ export class UnitNightsDialogComponent implements OnInit {
   private readonly toastr = inject(ToastrService);
   private readonly service = inject(ConnectivityService);
 
+  readonly liveCheckDays = LIVE_CHECK_DAYS;
   unit: ShadowComparison = this.data.summary;
   mode: MappingMode = this.data.summary.mode;
   nights: ShadowNight[] = [];
@@ -257,8 +266,10 @@ export class UnitNightsDialogComponent implements OnInit {
         this.notReady = null;
         this.modeChanged = true;
         this.mode = res?.mode ?? body.mode;
-        if (res?.shadow) this.unit = { ...this.unit, ...res.shadow, nights: null };
+        this.unit = { ...this.unit, mode: this.mode };
         this.toastr.success(this.translate.instant(this.mode === 'Live' ? 'd3.connect.toasts.wentLive' : 'd3.connect.toasts.backToShadow'));
+        // res.shadow is always the core's 30-day summary — reload at the period on screen so the cards match the table.
+        this.load();
       },
       error: err => {
         this.switching = false;

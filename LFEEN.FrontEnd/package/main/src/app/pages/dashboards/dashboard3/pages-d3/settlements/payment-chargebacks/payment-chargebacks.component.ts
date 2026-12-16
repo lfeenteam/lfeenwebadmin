@@ -5,6 +5,7 @@ import { ActivatedRoute, ParamMap, Router } from '@angular/router';
 import { MatDialog } from '@angular/material/dialog';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { TablerIconsModule } from 'angular-tabler-icons';
+import { ToastrService } from 'ngx-toastr';
 import { Subject, Subscription, debounceTime, distinctUntilChanged, map } from 'rxjs';
 import { DashboardEmptyComponent } from 'src/app/components/dashboard3/dashboard-empty/dashboard-empty.component';
 import { DashboardLoadingComponent } from 'src/app/components/dashboard3/dashboard-loading/dashboard-loading.component';
@@ -47,6 +48,7 @@ export class PaymentChargebacksComponent implements OnInit {
   private dialog = inject(MatDialog);
   private route = inject(ActivatedRoute);
   private router = inject(Router);
+  private toastr = inject(ToastrService);
 
   /** Settlements.Execute — record and resolve. */
   @Input() canExecute = false;
@@ -236,9 +238,18 @@ export class PaymentChargebacksComponent implements OnInit {
   private openById(id: string): void {
     const row = this.items.find(i => i.id === id);
     if (row) return this.openDetails(row);
+    // BUG-4182: the list stays on screen either way, but the admin who followed the link is told why
+    // nothing opened — a silent tab reads as a broken "open chargeback" button.
+    const notFound = () => this.toastr.error(this.translate.instant('d3.chargebacks.errors.CHARGEBACK_NOT_FOUND'));
     this.service.get(id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: cb => { if (cb?.id) this.openDetails(cb); },
-      error: () => { /* A missing chargeback just leaves the list showing. */ }
+      next: cb => { if (cb?.id) this.openDetails(cb); else notFound(); },
+      error: err => {
+        // This route is known to exist (the list uses the same API), so any 404 — with or without
+        // CHARGEBACK_NOT_FOUND — and a 400 for a malformed id both mean the chargeback isn't there.
+        const status = (err as { status?: number })?.status;
+        if (status === 404 || status === 400) notFound();
+        else this.toastr.error(this.translate.instant(resolveChargebackError(err).key));
+      }
     });
   }
 

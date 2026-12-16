@@ -122,6 +122,24 @@ $d3-dark:    var(--d3-ink-900);
     .field-error-icon { display: flex; flex-shrink: 0; width: 16px; height: 16px; margin-top: 2px; }
   }
 
+  // ── Resident guest needs a new access code (BUG-4181) ─────
+  .access-notice {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    margin-bottom: 14px;
+    padding: 12px 14px;
+    border: 1px solid var(--d3-amber-200);
+    border-radius: 12px;
+    background: var(--d3-amber-50);
+    color: var(--d3-amber-700);
+    text-align: start;
+
+    .access-notice-icon { display: flex; flex-shrink: 0; width: 18px; height: 18px; margin-top: 2px; }
+    strong { display: block; font-size: 13px; font-weight: 800; }
+    p { margin: 2px 0 0; font-size: 12px; font-weight: 500; line-height: 1.7; }
+  }
+
   // ── Result (after a successful change) ────────────────────
   .result-icon {
     display: inline-flex;

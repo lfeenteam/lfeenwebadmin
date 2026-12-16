@@ -98,6 +98,8 @@ export interface NewPartnerCredential {
 
 export type MappingMode = 'Shadow' | 'Live';
 export const SHADOW_DAY_OPTIONS = [7, 30, 90] as const;
+/** The core always judges Shadow → Live on this many nights (PartnerShadowComparison.DefaultDays), whatever period is shown. */
+export const LIVE_CHECK_DAYS = 30;
 
 export interface ShadowNight {
   date: string;

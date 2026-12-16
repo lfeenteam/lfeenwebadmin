@@ -18,9 +18,9 @@ import {
   DEMO_KINDS,
   DEMO_KIND_ICONS,
   DEMO_LIMITS,
-  DEMO_PERMISSIONS,
   DemoAccountKind
 } from '../../../../interfaces/demo-account.model';
+import { canOpenDemoSignupLinks } from 'src/app/guards/page-access';
 import {
   DEMO_SIGNUP_LIMITS,
   DEMO_SIGNUP_TEXT_FORBIDDEN,
@@ -79,9 +79,8 @@ export class SignupLinksCreateComponent implements OnInit, HasUnsavedChanges {
   private readonly injector = inject(Injector);
   readonly invitation = inject(InvitationEditorStore);
 
-  readonly canManage = computed(() =>
-    this.login.permissions().some(p => p.toLowerCase() === DEMO_PERMISSIONS.manage)
-  );
+  /** Same permission the API checks (DemoSignupLinks.Manage), not DemoAccounts.Manage (BUG-4157). */
+  readonly canManage = computed(() => canOpenDemoSignupLinks(this.login.permissions()));
 
   /** Follows the sidebar language switch (the route reuses this component, so it isn't re-created). */
   lang = this.translate.currentLang || 'ar';

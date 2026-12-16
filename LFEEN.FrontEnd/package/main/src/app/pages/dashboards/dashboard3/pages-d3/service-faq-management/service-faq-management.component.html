@@ -141,7 +141,7 @@
               <!-- BUG-2739 / BUG-4133: each button only with the ClientFaq permission the API checks for it -->
               @if (can().update) {
               <button class="row-menu-btn" type="button" [disabled]="isBusy(f.id)" (click)="openEditDialog(f)"
-                [matTooltip]="'common.edit' | translate" [attr.aria-label]="'common.edit' | translate">
+                [matTooltip]="'common.edit' | translate" [attr.aria-label]="'d3.serviceFaq.aria.edit' | translate: { name: question(f) }">
                 <i-tabler name="pencil" class="icon-18"></i-tabler>
               </button>
               }
@@ -149,13 +149,13 @@
               <button class="row-menu-btn" type="button" [disabled]="isBusy(f.id)" (click)="toggleActive(f)"
                 [class.sfq-btn-success]="!f.isActive" [class.sfq-btn-warn]="f.isActive"
                 [matTooltip]="(f.isActive ? 'd3.serviceFaq.menu.deactivate' : 'd3.serviceFaq.menu.activate') | translate"
-                [attr.aria-label]="(f.isActive ? 'd3.serviceFaq.menu.deactivate' : 'd3.serviceFaq.menu.activate') | translate">
+                [attr.aria-label]="(f.isActive ? 'd3.serviceFaq.aria.deactivate' : 'd3.serviceFaq.aria.activate') | translate: { name: question(f) }">
                 <i-tabler [name]="f.isActive ? 'player-pause' : 'player-play'" class="icon-18"></i-tabler>
               </button>
               }
               @if (can().delete) {
               <button class="row-menu-btn sfq-btn-danger" type="button" [disabled]="isBusy(f.id)" (click)="deleteFaq(f)"
-                [matTooltip]="'d3.serviceFaq.menu.delete' | translate" [attr.aria-label]="'d3.serviceFaq.menu.delete' | translate">
+                [matTooltip]="'d3.serviceFaq.menu.delete' | translate" [attr.aria-label]="'d3.serviceFaq.aria.delete' | translate: { name: question(f) }">
                 <i-tabler name="trash" class="icon-18"></i-tabler>
               </button>
               }

@@ -150,14 +150,14 @@
                   <span class="dc-acts">
                     @if (canDelete(row)) {
                       <button type="button" class="dc-ib is-danger" data-row-action="delete"
-                        [attr.aria-label]="'d3.discountCodes.deleteBtn' | translate" [attr.title]="'d3.discountCodes.deleteBtn' | translate"
+                        [attr.aria-label]="'d3.discountCodes.deleteAria' | translate: { code: row.code.code }" [attr.title]="'d3.discountCodes.deleteBtn' | translate"
                         [disabled]="deletingId !== null" (click)="deleteCode(row)">
                         <i-tabler name="trash" class="icon-14"></i-tabler>
                       </button>
                     }
                     <button type="button" class="dc-switch" role="switch" data-row-action="toggle"
                       [class.on]="row.code.isActive" [attr.aria-checked]="row.code.isActive"
-                      [attr.aria-label]="'d3.discountCodes.table.enabled' | translate"
+                      [attr.aria-label]="'d3.discountCodes.toggleAria' | translate: { code: row.code.code }"
                       [disabled]="!canManage || togglingId === row.code.id || deletingId === row.code.id"
                       (click)="toggleActive(row)"></button>
                   </span>

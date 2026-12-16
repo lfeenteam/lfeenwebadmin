@@ -128,6 +128,8 @@ export class ReviewLicenseComponent implements OnInit {
       this.license.expiryDate ||
       this.license.licenseType ||
       this.license.facilityName ||
+      this.license.commercialName ||
+      this.license.facilityLocation ||
       this.license.classification ||
       this.license.licenseStatusName ||
       this.license.documentStatus
@@ -142,6 +144,8 @@ export class ReviewLicenseComponent implements OnInit {
       this.license.licenseType ||
       this.license.licenseAttachmentUrl ||
       this.license.facilityName ||
+      this.license.commercialName ||
+      this.license.facilityLocation ||
       this.license.classification ||
       this.license.issueDate ||
       this.license.expiryDate ||

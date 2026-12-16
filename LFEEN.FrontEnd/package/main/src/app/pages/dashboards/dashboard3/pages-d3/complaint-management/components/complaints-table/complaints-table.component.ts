@@ -448,6 +448,16 @@ export class ComplaintsTableComponent implements OnChanges {
     return complaint.assignedAdminName || this.translate.instant('d3.complaints.table.assign');
   }
 
+  /** BUG-3693: the assign button's accessible name carries the ticket number so screen readers
+   * don't list «Assign» × N. It starts with the visible text (WCAG 2.5.3); the lock/delay note
+   * in [title] is still read as the description. */
+  assignAriaLabel(complaint: Complaint, visibleText: string): string {
+    const ticket = complaint.ticketId || complaint.id;
+    return visibleText === this.translate.instant('d3.complaints.table.assign')
+      ? this.translate.instant('d3.complaints.table.assignTicketAria', { ticket })
+      : this.translate.instant('d3.complaints.table.assigneeTicketAria', { label: visibleText, ticket });
+  }
+
   /** Locked only once someone has actually engaged with the ticket (status moved past 'new') —
    * a bare assignment with no reply yet still lets anyone reassign it. My own tickets are never
    * locked, and neither are stalled ones (isDelayed) — a non-responsive assignee shouldn't block

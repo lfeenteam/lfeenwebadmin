@@ -209,7 +209,8 @@
             <span class="sv-card__state" [class.is-on]="offer.active">
               {{ (offer.active ? 'd3.subscriptions.settings.status.enabled' : 'd3.subscriptions.settings.status.disabled') | translate }}
             </span>
-            <button type="button" class="sv-go" (click)="openServiceSettings(offer, $event)" (auxclick)="openServiceSettings(offer, $event)">
+            <button type="button" class="sv-go" (click)="openServiceSettings(offer, $event)" (auxclick)="openServiceSettings(offer, $event)"
+              [attr.aria-label]="'d3.subscriptions.settings.configureAria' | translate: { name: offerName(offer) }">
               <i-tabler name="settings" class="icon-14"></i-tabler>
               {{ 'd3.subscriptions.settings.configureBtn' | translate }}
               <i-tabler [name]="currentDir === 'rtl' ? 'chevron-left' : 'chevron-right'" class="icon-12"></i-tabler>

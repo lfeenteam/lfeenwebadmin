@@ -255,10 +255,16 @@ export class AlertsHealthComponent implements OnInit {
   }
 
   platformLabel(entry: HealthEntry): string {
+    if (entry.unknownPlatform) return this.translate.instant('d3.controlCenter.alerts.health.platforms.unknown');
     if (!entry.platform) return '';
     const key = `d3.controlCenter.platforms.${entry.platform.charAt(0).toUpperCase()}${entry.platform.slice(1).toLowerCase()}`;
     const translated = this.translate.instant(key);
     return translated !== key ? translated : entry.platform;
+  }
+
+  /** Tooltip explaining the unknown-platform row; null (no title) for real platforms. */
+  platformHint(entry: HealthEntry): string | null {
+    return entry.unknownPlatform ? this.translate.instant('d3.controlCenter.alerts.health.platforms.unknownHint') : null;
   }
 
   healthStatusLabel(entry: HealthEntry): string {

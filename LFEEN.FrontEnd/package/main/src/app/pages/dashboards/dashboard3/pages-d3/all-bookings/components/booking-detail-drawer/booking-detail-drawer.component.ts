@@ -12,6 +12,7 @@ import { BookingServicesTabComponent } from '../booking-services-tab/booking-ser
 import { BookingLogTabComponent } from '../booking-log-tab/booking-log-tab.component';
 import { CatalogIconComponent } from 'src/app/components/dashboard3/catalog-icon/catalog-icon.component';
 import { formatLocalizedDateTime } from 'src/app/utils/date-format.util';
+import { formatAppNumber } from 'src/app/utils/locale-format.util';
 import { AppPluralPipe } from 'src/app/pipes/app-plural.pipe';
 import { CopyService } from '../../../../services/copy.service';
 
@@ -27,7 +28,18 @@ interface BookingDetailView {
     phone: string;
     companionsCount: number;
     companions: string[];
+    /** The API sends the counts at all — an older build doesn't, then the rows are hidden. */
+    showCounts: boolean;
+    /** null = sent but not recorded (e.g. a booking entered without a client): shown as "—". */
+    adults: number | null;
+    children: number | null;
   };
+  /** Only for an OnHold booking that has hold info; null otherwise. */
+  hold: {
+    keptByPayment: boolean;
+    reason: string | null;
+    expiresAt: { date: string; time: string } | null;
+  } | null;
   unit: {
     number: string;
     type: string;
@@ -194,11 +206,13 @@ export class BookingDetailDrawerComponent implements OnChanges, OnDestroy {
     const companions: string[] = (item.companions ?? [])
       .map(c => c.name?.trim())
       .filter((name): name is string => !!name);
+    const status = this.bookingService.mapStatus(item.displayStatusKey);
 
     return {
       // Bare number: the template adds the "#" and the copy button copies it as is.
       number: item.bookingNumber?.toString().trim() ?? '',
-      status: this.bookingService.mapStatus(item.displayStatusKey),
+      status,
+      hold: this.mapHold(item, status),
       guest: {
         initials: this.bookingService.getInitials(item.customerName),
         colorIndex: this.bookingService.colorIndexForId(item.bookingId),
@@ -206,6 +220,9 @@ export class BookingDetailDrawerComponent implements OnChanges, OnDestroy {
         phone: item.customerPhone?.trim() || '-',
         companionsCount: companions.length,
         companions,
+        showCounts: 'adultCount' in item || 'childrenCount' in item,
+        adults: typeof item.adultCount === 'number' ? item.adultCount : null,
+        children: typeof item.childrenCount === 'number' ? item.childrenCount : null,
       },
       unit: {
         number: item.unitNumber?.trim() || '-',
@@ -225,6 +242,23 @@ export class BookingDetailDrawerComponent implements OnChanges, OnDestroy {
       },
       dateRangeLabel: checkIn && checkOut ? `${checkIn.date} — ${checkOut.date}` : '-',
     };
+  }
+
+  /**
+   * Why an OnHold booking is still alive (BUG-4181): kept by a payment being settled, or the time
+   * it expires. Other statuses, or an older API with neither field, show nothing.
+   */
+  private mapHold(item: BookingDetailApiItem, status: BookingStatus): BookingDetailView['hold'] {
+    if (status !== 'on_hold') return null;
+    const keptByPayment = item.holdKeptByPayment === true;
+    const expiresAt = this.formatDateParts(item.holdExpiresAtUtc ?? null);
+    if (!keptByPayment && !expiresAt) return null;
+    return { keptByPayment, reason: item.holdKeptReason?.trim() || null, expiresAt };
+  }
+
+  /** Number in the app's digits for the guest-count rows. */
+  formatCount(n: number): string {
+    return formatAppNumber(n, this.translate.currentLang || this.translate.defaultLang || 'ar');
   }
 
   private formatDateParts(iso: string | null): { date: string; time: string } | null {

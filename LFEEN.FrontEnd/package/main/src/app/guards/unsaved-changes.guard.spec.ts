@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRouteSnapshot, RouterStateSnapshot } from '@angular/router';
 import { LoginService } from '../pages/dashboards/dashboard3/services/login/login.service';
-import { HasUnsavedChanges, unsavedChangesGuard } from './unsaved-changes.guard';
+import { HasUnsavedChanges, isLanguageSwitchOnly, unsavedChangesGuard } from './unsaved-changes.guard';
 
 /** A page whose dirty state, confirm answer and in-flight save the test controls. */
 class FakePage implements HasUnsavedChanges {
@@ -134,5 +134,62 @@ describe('unsavedChangesGuard (BUG-3885)', () => {
     // Once answered, a later navigation asks again.
     run(page);
     expect(page.confirms).toBe(2);
+  });
+});
+
+describe('unsavedChangesGuard: language switch (BUG-3696)', () => {
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [{ provide: LoginService, useValue: { isLoggedIn: () => true } }],
+    });
+  });
+
+  const go = (page: HasUnsavedChanges, from: string, to: string) =>
+    TestBed.runInInjectionContext(() =>
+      unsavedChangesGuard(
+        page,
+        {} as ActivatedRouteSnapshot,
+        { url: from } as RouterStateSnapshot,
+        { url: to } as RouterStateSnapshot,
+      ),
+    ) as boolean | Promise<boolean>;
+
+  it('lets a dirty page switch language without asking (the page and its edits stay)', () => {
+    const page = new FakePage();
+    expect(go(page, '/ar/d3/roles/add', '/en/d3/roles/add')).toBeTrue();
+    expect(go(page, '/en/d3/platform-offers/create', '/ar/d3/platform-offers/create')).toBeTrue();
+    expect(page.confirms).toBe(0);
+  });
+
+  it('keeps query params in the comparison', () => {
+    const page = new FakePage();
+    expect(go(page, '/ar/d3/settings?tab=2', '/en/d3/settings?tab=2')).toBeTrue();
+    expect(page.confirms).toBe(0);
+    go(page, '/ar/d3/settings?tab=2', '/en/d3/settings?tab=3');
+    expect(page.confirms).toBe(1);
+  });
+
+  it('still asks when the page changes too (unchanged behavior)', () => {
+    const page = new FakePage();
+    go(page, '/ar/d3/roles/add', '/en/d3/roles');
+    expect(page.confirms).toBe(1);
+  });
+
+  it('still asks when leaving to another page in the same language (unchanged behavior)', () => {
+    const page = new FakePage();
+    go(page, '/ar/d3/roles/add', '/ar/d3/roles');
+    expect(page.confirms).toBe(1);
+  });
+});
+
+describe('isLanguageSwitchOnly (BUG-3696)', () => {
+  it('is true only when the language segment alone differs', () => {
+    expect(isLanguageSwitchOnly('/ar/d3/roles/add', '/en/d3/roles/add')).toBeTrue();
+    expect(isLanguageSwitchOnly('/ar', '/en')).toBeTrue();
+    expect(isLanguageSwitchOnly('/ar/d3/roles/add', '/ar/d3/roles/add')).toBeFalse();
+    expect(isLanguageSwitchOnly('/ar/d3/roles/add', '/en/d3/roles/5')).toBeFalse();
+    expect(isLanguageSwitchOnly('/ar/d3/x', '/fr/d3/x')).toBeFalse();
+    expect(isLanguageSwitchOnly('/arabic/d3/x', '/en/d3/x')).toBeFalse();
+    expect(isLanguageSwitchOnly(undefined, '/en/d3/x')).toBeFalse();
   });
 });

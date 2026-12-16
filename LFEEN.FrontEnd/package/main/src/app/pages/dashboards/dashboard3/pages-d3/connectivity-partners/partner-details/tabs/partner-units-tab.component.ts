@@ -2,14 +2,14 @@ import { Component, DestroyRef, EventEmitter, Input, OnInit, Output, inject } fr
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
 import { MatDialog } from '@angular/material/dialog';
-import { Subscription } from 'rxjs';
+import { Subscription, catchError, forkJoin, map, of } from 'rxjs';
 import { TablerIconsModule } from 'angular-tabler-icons';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { AppPluralPipe } from 'src/app/pipes/app-plural.pipe';
 import { DashboardEmptyComponent } from 'src/app/components/dashboard3/dashboard-empty/dashboard-empty.component';
 import { DashboardLoadingComponent } from 'src/app/components/dashboard3/dashboard-loading/dashboard-loading.component';
 import { ConnectivityService } from '../../../../services/connectivity.service';
-import { ConnectivityPartner, SHADOW_DAY_OPTIONS, ShadowComparison } from '../../../../interfaces/connectivity.model';
+import { ConnectivityPartner, LIVE_CHECK_DAYS, SHADOW_DAY_OPTIONS, ShadowComparison } from '../../../../interfaces/connectivity.model';
 import { connectErrorMessage, connectNumber, percent, readConnectError } from '../../connectivity.util';
 import { UnitNightsDialogComponent, UnitNightsDialogData } from '../../components/unit-nights-dialog.component';
 
@@ -29,6 +29,12 @@ import { UnitNightsDialogComponent, UnitNightsDialogData } from '../../component
           }
         </div>
       </div>
+      @if (days !== liveCheckDays) {
+        <p class="un__hint">
+          <i-tabler name="info-circle" class="icon-16"></i-tabler>
+          {{ 'd3.connect.units.readyHint' | translate: { days: liveCheckDays } }}
+        </p>
+      }
 
       @if (loading) {
         <app-dashboard-loading variant="table" [rows]="5"></app-dashboard-loading>
@@ -46,7 +52,7 @@ import { UnitNightsDialogComponent, UnitNightsDialogData } from '../../component
                   <th>{{ 'd3.connect.units.table.held' | translate }}</th>
                   <th>{{ 'd3.connect.units.table.closed' | translate }}</th>
                   <th>{{ 'd3.connect.units.table.difference' | translate }}</th>
-                  <th>{{ 'd3.connect.units.table.ready' | translate }}</th>
+                  <th [attr.title]="'d3.connect.units.readyHint' | translate: { days: liveCheckDays }">{{ 'd3.connect.units.table.ready' | translate }}</th>
                 </tr>
               </thead>
               <tbody>
@@ -77,10 +83,14 @@ import { UnitNightsDialogComponent, UnitNightsDialogData } from '../../component
                     </td>
                     <td>
                       <span class="mobile-field-label">{{ 'd3.connect.units.table.ready' | translate }}</span>
-                      @if (u.readyForLive) {
-                        <span class="cn-badge tone-green"><i-tabler name="check" class="icon-14"></i-tabler>{{ 'd3.connect.units.ready' | translate }}</span>
-                      } @else {
-                        <span class="cn-badge tone-amber"><i-tabler name="x" class="icon-14"></i-tabler>{{ 'd3.connect.units.notReady' | translate }}</span>
+                      @switch (ready(u)) {
+                        @case (true) {
+                          <span class="cn-badge tone-green"><i-tabler name="check" class="icon-14"></i-tabler>{{ 'd3.connect.units.ready' | translate }}</span>
+                        }
+                        @case (false) {
+                          <span class="cn-badge tone-amber"><i-tabler name="x" class="icon-14"></i-tabler>{{ 'd3.connect.units.notReady' | translate }}</span>
+                        }
+                        @default { <span class="cn-cell">—</span> }
                       }
                     </td>
                   </tr>
@@ -113,6 +123,7 @@ import { UnitNightsDialogComponent, UnitNightsDialogData } from '../../component
     .un__days { width: 300px; max-width: 100%; }
     .un__bad { color: var(--d3-red-600); font-weight: 700; }
     .un__warn { color: var(--d3-amber-700); font-weight: 700; }
+    .un__hint { margin: -8px 0 0; display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: var(--d3-ink-600); }
   `]
 })
 export class PartnerUnitsTabComponent implements OnInit {
@@ -126,10 +137,17 @@ export class PartnerUnitsTabComponent implements OnInit {
   private readonly service = inject(ConnectivityService);
 
   readonly dayOptions = SHADOW_DAY_OPTIONS;
-  days: number = 30;
+  readonly liveCheckDays = LIVE_CHECK_DAYS;
+  days: number = LIVE_CHECK_DAYS;
   items: ShadowComparison[] = [];
   loading = false;
   loadError: string | null = null;
+  /**
+   * Go-live readiness by mappingId, from the core's 30-day comparison (the same check PUT mode applies).
+   * null = the period on screen is 30 days, so each row's own readyForLive already is that check.
+   * An empty map after a failed side request shows "—" rather than a guess.
+   */
+  private liveReady: Map<string, boolean> | null = null;
   private request?: Subscription;
 
   ngOnInit(): void {
@@ -146,17 +164,33 @@ export class PartnerUnitsTabComponent implements OnInit {
     this.request?.unsubscribe();
     this.loading = true;
     this.loadError = null;
-    this.request = this.service.partnerShadow(this.partner.id, this.days).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: list => {
-        this.items = list;
-        this.loading = false;
-      },
-      error: err => {
-        this.items = [];
-        this.loading = false;
-        this.loadError = connectErrorMessage(readConnectError(err), this.translate);
-      },
-    });
+    const readiness$ = this.days === LIVE_CHECK_DAYS
+      ? of(null)
+      : this.service.partnerShadow(this.partner.id, LIVE_CHECK_DAYS).pipe(
+          map(list => new Map(list.map(u => [u.mappingId, u.readyForLive] as [string, boolean]))),
+          catchError(() => of(new Map<string, boolean>())),
+        );
+    this.request = forkJoin({ list: this.service.partnerShadow(this.partner.id, this.days), ready: readiness$ })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: ({ list, ready }) => {
+          this.items = list;
+          this.liveReady = ready;
+          this.loading = false;
+        },
+        error: err => {
+          this.items = [];
+          this.liveReady = null;
+          this.loading = false;
+          this.loadError = connectErrorMessage(readConnectError(err), this.translate);
+        },
+      });
+  }
+
+  /** true / false = the core's go-live verdict on the first 30 days; null = unknown (side request failed). */
+  ready(u: ShadowComparison): boolean | null {
+    if (!this.liveReady) return u.readyForLive;
+    return this.liveReady.get(u.mappingId) ?? null;
   }
 
   open(u: ShadowComparison): void {

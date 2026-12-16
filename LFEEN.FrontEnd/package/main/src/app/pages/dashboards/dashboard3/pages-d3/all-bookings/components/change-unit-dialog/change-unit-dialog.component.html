@@ -14,6 +14,15 @@
     </div>
 
     <div class="dialog-body">
+      @if (res.accessResendRequired === true) {
+        <div class="access-notice" role="alert">
+          <i-tabler name="key" class="access-notice-icon"></i-tabler>
+          <div>
+            <strong>{{ 'd3.bookings.changeUnitDialog.result.accessResendTitle' | translate }}</strong>
+            <p>{{ 'd3.bookings.changeUnitDialog.result.accessResendDesc' | translate }}</p>
+          </div>
+        </div>
+      }
       @if (hasPricing) {
         <div class="price-summary">
           <div class="price-row">

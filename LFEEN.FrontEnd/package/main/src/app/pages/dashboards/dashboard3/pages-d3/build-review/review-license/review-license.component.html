@@ -59,6 +59,20 @@
           }
         </div>
         <div class="tw-grid tw-grid-cols-1 tw-gap-3 sm:tw-grid-cols-2">
+          <!-- BUG-4193: the licence's trade name, so the admin can compare it with the building's name. -->
+          @if (license?.commercialName) {
+            <div class="li-meta sm:tw-col-span-2">
+              <small>{{ 'd3.buildReview.license.commercialNameLabel' | translate }}</small>
+              <b dir="auto" class="tw-break-words">{{ license?.commercialName }}</b>
+            </div>
+          }
+          <!-- The licence's facility location, to compare with the building's address in the header. -->
+          @if (license?.facilityLocation) {
+            <div class="li-meta sm:tw-col-span-2">
+              <small>{{ 'd3.buildReview.license.facilityLocationLabel' | translate }}</small>
+              <b dir="auto" class="tw-break-words">{{ license?.facilityLocation }}</b>
+            </div>
+          }
           @if (license?.issueDate) {
             <div class="li-meta">
               <small>{{ 'd3.buildReview.license.issueDateLabel' | translate }}</small>
@@ -87,15 +101,24 @@
               </span>
             </div>
           }
-          @if (license?.facilityName || license?.classification) {
+          <!-- BUG-4193: classification gets its own row; the activity type shows facilityName only. -->
+          @if (license?.classification) {
+            <div class="li-meta">
+              <small>{{ 'd3.buildReview.license.classificationLabel' | translate }}</small>
+              <b dir="auto">{{ license?.classification }}</b>
+            </div>
+          }
+          @if (license?.facilityName) {
+            <div class="li-meta">
+              <small>{{ 'd3.buildReview.license.businessTypeLabel' | translate }}</small>
+              <b dir="auto">{{ license?.facilityName }}</b>
+            </div>
+          }
+          <!-- Status no longer depends on facilityName being present. -->
+          @if (license?.licenseStatusName || license?.documentStatus) {
             <div class="li-meta tw-flex tw-flex-wrap tw-items-center tw-justify-between tw-gap-2.5 sm:tw-col-span-2">
-              <div>
-                <small>{{ 'd3.buildReview.license.businessTypeLabel' | translate }}</small>
-                <b>{{ license?.facilityName || license?.classification }}</b>
-              </div>
-              @if (license?.licenseStatusName || license?.documentStatus) {
-                <span class="rs-pill" [ngClass]="isExpired ? 'is-bad' : 'is-ok'">{{ license?.licenseStatusName || license?.documentStatus }}</span>
-              }
+              <span class="tw-text-xs tw-font-bold tw-text-site-faint">{{ 'd3.buildReview.license.statusLabel' | translate }}</span>
+              <span class="rs-pill" [ngClass]="isExpired ? 'is-bad' : 'is-ok'">{{ license?.licenseStatusName || license?.documentStatus }}</span>
             </div>
           }
         </div>

@@ -75,6 +75,22 @@
             </div>
           </div>
         </div>
+
+        <!-- OnHold: why it's still alive / when it ends (BUG-4181) -->
+        @if (bookingDetail.hold; as hold) {
+          <div class="bd-hold" [class.is-kept]="hold.keptByPayment" role="status">
+            <i-tabler [name]="hold.keptByPayment ? 'credit-card' : 'hourglass'" class="bd-hold-icon"></i-tabler>
+            <div class="tw-min-w-0">
+              @if (hold.keptByPayment) {
+                <strong>{{ 'd3.bookings.detail.hold.keptTitle' | translate }}</strong>
+                <p>{{ hold.reason || ('d3.bookings.detail.hold.keptFallback' | translate) }}</p>
+              } @else if (hold.expiresAt) {
+                <strong>{{ 'd3.bookings.detail.hold.expiresTitle' | translate }}</strong>
+                <p>{{ hold.expiresAt.date }} - {{ hold.expiresAt.time }}</p>
+              }
+            </div>
+          </div>
+        }
       }
     </header>
 
@@ -129,6 +145,26 @@
               <span class="bd-row-label">{{ 'd3.bookings.detail.guestSection.phone' | translate }}</span>
               <span class="bd-row-value bd-ltr">{{ bookingDetail.guest.phone }}</span>
             </div>
+            @if (bookingDetail.guest.showCounts) {
+              <div class="bd-row">
+                <span class="bd-row-icon"><i-tabler name="user" class="icon-16"></i-tabler></span>
+                <span class="bd-row-label">{{ 'd3.bookings.detail.guestSection.adults' | translate }}</span>
+                @if (bookingDetail.guest.adults !== null) {
+                  <span class="bd-row-value">{{ formatCount(bookingDetail.guest.adults) }}</span>
+                } @else {
+                  <span class="bd-row-value bd-row-value--muted">—</span>
+                }
+              </div>
+              <div class="bd-row">
+                <span class="bd-row-icon"><i-tabler name="mood-kid" class="icon-16"></i-tabler></span>
+                <span class="bd-row-label">{{ 'd3.bookings.detail.guestSection.children' | translate }}</span>
+                @if (bookingDetail.guest.children !== null) {
+                  <span class="bd-row-value">{{ formatCount(bookingDetail.guest.children) }}</span>
+                } @else {
+                  <span class="bd-row-value bd-row-value--muted">—</span>
+                }
+              </div>
+            }
             <div class="bd-row bd-row--wrap">
               <span class="bd-row-icon"><i-tabler name="users" class="icon-16"></i-tabler></span>
               <span class="bd-row-label">{{ 'd3.bookings.detail.guestSection.companions' | translate }} ({{ bookingDetail.guest.companionsCount }})</span>

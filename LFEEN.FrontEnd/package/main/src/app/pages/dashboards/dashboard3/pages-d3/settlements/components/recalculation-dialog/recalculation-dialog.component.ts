@@ -1,4 +1,4 @@
-import { Component, ElementRef, Inject, ViewChild, inject } from '@angular/core';
+import { ChangeDetectorRef, Component, DestroyRef, ElementRef, Inject, ViewChild, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
@@ -47,6 +47,8 @@ export class RecalculationDialogComponent {
   private translate = inject(TranslateService);
   private toastr = inject(ToastrService);
   private service = inject(SettlementsService);
+  private cdr = inject(ChangeDetectorRef);
+  private destroyed = false;
 
   readonly emptyValue = EMPTY;
 
@@ -72,6 +74,7 @@ export class RecalculationDialogComponent {
     public dialogRef: MatDialogRef<RecalculationDialogComponent, RecalculationDialogResult>,
     @Inject(MAT_DIALOG_DATA) public data: RecalculationDialogData
   ) {
+    inject(DestroyRef).onDestroy(() => (this.destroyed = true));
     dialogRef.disableClose = true;
     dialogRef.backdropClick().subscribe(() => this.close());
     dialogRef.keydownEvents().pipe(filter(e => e.key === 'Escape')).subscribe(() => this.close());
@@ -107,9 +110,17 @@ export class RecalculationDialogComponent {
     this.focusAfterRender(() => this.dialogTitle?.nativeElement);
   }
 
-  /** Runs after change detection has rendered the new view, so the target element exists. */
+  /**
+   * Render now, then focus: with eventCoalescing the app's own render waits for the next animation
+   * frame, so a bare setTimeout ran before "Close window" existed and fell back to the title
+   * (BUG-3881 re-test). Same approach as BUG-3632 / BUG-3640.
+   */
   private focusAfterRender(target: () => HTMLElement | undefined): void {
-    setTimeout(() => target()?.focus());
+    if (this.destroyed) return;
+    this.cdr.detectChanges();
+    setTimeout(() => {
+      if (!this.destroyed) target()?.focus();
+    });
   }
 
   get figures(): FigureRow[] {

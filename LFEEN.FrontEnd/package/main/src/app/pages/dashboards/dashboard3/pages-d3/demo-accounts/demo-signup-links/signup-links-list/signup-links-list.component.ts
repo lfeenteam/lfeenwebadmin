@@ -16,7 +16,8 @@ import { formatLocalizedNumber, getVisiblePages } from 'src/app/utils/pagination
 import { LoginService } from '../../../../services/login/login.service';
 import { DemoSignupLinksService } from '../../../../services/demo-signup-links.service';
 import { ShellScrollRestorationService } from '../../../../services/shell-scroll-restoration.service';
-import { DEMO_KIND_ICONS, DEMO_LIMITS, DEMO_PERMISSIONS, toLocalPhone } from '../../../../interfaces/demo-account.model';
+import { canOpenDemoSignupLinks } from 'src/app/guards/page-access';
+import { DEMO_KIND_ICONS, DEMO_LIMITS, toLocalPhone } from '../../../../interfaces/demo-account.model';
 import {
   DEMO_SIGNUP_STATES,
   DemoSignupBatch,
@@ -73,9 +74,8 @@ export class SignupLinksListComponent implements OnInit {
   /** The d3 shell's scroller; optional so the page still works (and tests) outside the shell. */
   private readonly shellScroll = inject(ShellScrollRestorationService, { optional: true });
 
-  readonly canManage = computed(() =>
-    this.login.permissions().some(p => p.toLowerCase() === DEMO_PERMISSIONS.manage)
-  );
+  /** Same permission the API checks (DemoSignupLinks.Manage), not DemoAccounts.Manage (BUG-4157). */
+  readonly canManage = computed(() => canOpenDemoSignupLinks(this.login.permissions()));
 
   readonly states = DEMO_SIGNUP_STATES;
   readonly all = 'all';

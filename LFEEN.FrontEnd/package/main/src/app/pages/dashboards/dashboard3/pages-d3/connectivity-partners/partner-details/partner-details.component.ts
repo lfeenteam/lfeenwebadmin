@@ -52,6 +52,8 @@ export class PartnerDetailsComponent implements OnInit {
   tab: PartnerTab = 'status';
   loading = false;
   loadError: string | null = null;
+  /** The partner doesn't exist (404 / PARTNER_NOT_FOUND) — shown with "back", not "retry". */
+  notFound = false;
   logoBroken = false;
 
   constructor() {
@@ -75,17 +77,27 @@ export class PartnerDetailsComponent implements OnInit {
   load(silent = false): void {
     if (!silent) this.loading = true;
     this.loadError = null;
+    this.notFound = false;
     this.service.getPartner(this.partnerId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: p => {
         this.loading = false;
         this.partner = p;
-        if (!p) this.loadError = this.translate.instant('d3.connect.errors.PARTNER_NOT_FOUND');
+        if (!p) this.notFound = true;
       },
       error: err => {
         this.loading = false;
-        if (!silent || !this.partner) this.loadError = connectErrorMessage(readConnectError(err), this.translate);
+        if (silent && this.partner) return;
+        const e = readConnectError(err);
+        // BUG-4182: a missing partner gets the "not found" state like every other details page,
+        // not the retryable load error — retrying can't bring it back.
+        if (e.code === 'PARTNER_NOT_FOUND' || e.status === 404) this.notFound = true;
+        else this.loadError = connectErrorMessage(e, this.translate);
       },
     });
+  }
+
+  backToList(): void {
+    this.router.navigate(['/', this.lang, 'd3', 'connectivity-partners']);
   }
 
   onPartnerChanged(p: ConnectivityPartner | null): void {

@@ -194,6 +194,10 @@ export interface PropertyLicenseResponse {
   licenseType: string | null;
   licenseAttachmentUrl: string | null;
   facilityName: string | null;
+  /** Trade name printed on the licence — compared by the admin against the building's name. */
+  commercialName?: string | null;
+  /** Facility location printed on the licence — compared against the building's address. */
+  facilityLocation?: string | null;
   classification: string | null;
   issueDate: string | null;
   expiryDate: string | null;
@@ -309,7 +313,37 @@ export interface PropertyNearbyPlace {
   isLandmark: boolean;
 }
 
-export interface PropertyLocationResponse {
+/**
+ * Both languages of each address part (BUG-4181). The plain region / city / … fields can come back
+ * as raw Arabic even in English, so these win when present. Any of them can be null (data gaps),
+ * and all are missing on an older API.
+ */
+export interface LocalizedAddressFields {
+  regionAr?: string | null;
+  regionEn?: string | null;
+  cityAr?: string | null;
+  cityEn?: string | null;
+  districtAr?: string | null;
+  districtEn?: string | null;
+  streetNameAr?: string | null;
+  streetNameEn?: string | null;
+  formattedAddressAr?: string | null;
+  formattedAddressEn?: string | null;
+}
+
+type AddressPart = 'region' | 'city' | 'district' | 'streetName' | 'formattedAddress';
+
+/** The address part in the UI language, else the plain field; null when both are empty. */
+export function localizedAddressPart(
+  data: LocalizedAddressFields & Partial<Record<AddressPart, string | null>>,
+  part: AddressPart,
+  lang: string
+): string | null {
+  const localized = data[`${part}${lang === 'en' ? 'En' : 'Ar'}` as keyof LocalizedAddressFields];
+  return localized?.trim() || data[part]?.trim() || null;
+}
+
+export interface PropertyLocationResponse extends LocalizedAddressFields {
   propertyId: number;
   decision: SectionDecisionStatus;
   rejectionReason: string | null;
@@ -387,7 +421,7 @@ export interface SectionReview {
   reviewedAt: string | null;
 }
 
-export interface PropertyDetailResponse {
+export interface PropertyDetailResponse extends LocalizedAddressFields {
   propertyId: number;
   externalId: string;
   name: string;

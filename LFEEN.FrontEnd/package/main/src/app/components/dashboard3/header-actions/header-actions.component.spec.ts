@@ -1,8 +1,9 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Component, signal } from '@angular/core';
-import { provideRouter } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
-import { TranslateModule } from '@ngx-translate/core';
+import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { CoreService } from 'src/app/services/core.service';
 import { TablerIconsModule } from 'angular-tabler-icons';
 import { ToastrService } from 'ngx-toastr';
 
@@ -171,5 +172,93 @@ describe('HeaderActionsComponent: mark all as read focus (BUG-4019)', () => {
     await settle();
 
     expect(document.activeElement).toBe($('.d3-notif-footer'));
+  });
+});
+
+/** BUG-3696: the header's language switch must not change anything when the page refuses to be left. */
+describe('HeaderActionsComponent: language switch (BUG-3696)', () => {
+  let component: HeaderActionsComponent;
+  let router: Router;
+  let core: CoreService;
+  let translate: TranslateService;
+  let saved: Record<string, string | null>;
+
+  const KEYS = ['preferred_language', 'app_settings'];
+
+  beforeEach(() => {
+    saved = {};
+    KEYS.forEach(k => (saved[k] = localStorage.getItem(k)));
+    localStorage.setItem('preferred_language', 'ar');
+
+    TestBed.configureTestingModule({
+      imports: [HeaderActionsComponent, TranslateModule.forRoot(), TablerIconsModule.pick({})],
+      providers: [
+        provideRouter([]),
+        provideNoopAnimations(),
+        { provide: AdminNotificationsStore, useValue: { items: signal([]), unreadCount: signal(0), markingAll: signal(false), loading: signal(false), listError: signal(false), forbidden: signal(false), refresh: () => {}, markAllAsRead: () => Promise.resolve(true) } },
+        { provide: NotificationNavigator, useValue: { openingId: signal(null), open: () => true } },
+        { provide: LoginService, useValue: { currentUser: signal(null) } },
+        { provide: ToastrService, useValue: { error: () => {} } },
+      ],
+    });
+    TestBed.overrideComponent(HeaderActionsComponent, {
+      remove: { imports: [ThemeToggleComponent] },
+      add: { imports: [ThemeToggleStub] },
+    });
+    router = TestBed.inject(Router);
+    core = TestBed.inject(CoreService);
+    translate = TestBed.inject(TranslateService);
+    core.setOptions({ language: 'ar', dir: 'rtl' });
+    translate.use('ar');
+    spyOnProperty(router, 'url', 'get').and.returnValue('/ar/d3/roles/add');
+    component = TestBed.createComponent(HeaderActionsComponent).componentInstance;
+  });
+
+  afterEach(() => {
+    KEYS.forEach(k => (saved[k] === null ? localStorage.removeItem(k) : localStorage.setItem(k, saved[k]!)));
+  });
+
+  const english = { language: 'English', code: 'en', icon: '' };
+  const settle = () => new Promise(r => setTimeout(r));
+
+  it('navigates first and changes nothing while the page is still asking', () => {
+    const navigate = spyOn(router, 'navigateByUrl').and.returnValue(new Promise<boolean>(() => {}));
+    component.changeLanguage(english);
+
+    expect(navigate).toHaveBeenCalledWith('/en/d3/roles/add');
+    expect(core.getLanguage()).toBe('ar');
+    expect(translate.currentLang).toBe('ar');
+    expect(localStorage.getItem('preferred_language')).toBe('ar');
+  });
+
+  it('"Cancel" (navigation refused) keeps Arabic and the saved preference', async () => {
+    spyOn(router, 'navigateByUrl').and.resolveTo(false);
+    component.changeLanguage(english);
+    await settle();
+
+    expect(core.getLanguage()).toBe('ar');
+    expect(core.getOptions().dir).toBe('rtl');
+    expect(translate.currentLang).toBe('ar');
+    expect(localStorage.getItem('preferred_language')).toBe('ar');
+  });
+
+  it('a successful switch saves the new language as the preference', async () => {
+    spyOn(router, 'navigateByUrl').and.resolveTo(true);
+    component.changeLanguage(english);
+    await settle();
+
+    expect(core.getLanguage()).toBe('en');
+    expect(core.getOptions().dir).toBe('ltr');
+    expect(translate.currentLang).toBe('en');
+    expect(localStorage.getItem('preferred_language')).toBe('en');
+  });
+
+  it('picking the current language again saves it without navigating', () => {
+    const navigate = spyOn(router, 'navigateByUrl');
+    localStorage.removeItem('preferred_language');
+    component.changeLanguage({ language: 'العربية', code: 'ar', icon: '' });
+
+    expect(navigate).not.toHaveBeenCalled();
+    expect(localStorage.getItem('preferred_language')).toBe('ar');
   });
 });

@@ -124,7 +124,8 @@
             </div>
 
             @if (v.status === 'Draft' && canEdit()) {
-              <button type="button" class="ag-btn agx-v__cta" (click)="$event.stopPropagation(); open(v)">
+              <button type="button" class="ag-btn agx-v__cta" (click)="$event.stopPropagation(); open(v)"
+                [attr.aria-label]="'d3.agreements.aria.editVersion' | translate: { name: labels.statusLabel(v) + ' · ' + labels.title(v) }">
                 <i-tabler name="pencil" class="ag-btn-icon"></i-tabler>
                 {{ 'd3.agreements.actions.edit' | translate }}
               </button>
@@ -135,7 +136,8 @@
 
             <span class="agx-v__menu" (click)="$event.stopPropagation()" (keydown.enter)="$event.stopPropagation()">
               <button type="button" class="ag-kebab" [matMenuTriggerFor]="rowMenu" [matMenuTriggerData]="{ v: v }"
-                [disabled]="busyId() === v.id" [attr.aria-label]="'d3.agreements.table.actions' | translate">
+                [disabled]="busyId() === v.id"
+                [attr.aria-label]="'d3.agreements.aria.versionActions' | translate: { name: (v.status === 'Draft' ? labels.statusLabel(v) : labels.num(v.version)) + ' · ' + labels.title(v) }">
                 <i-tabler name="dots-vertical"></i-tabler>
               </button>
             </span>

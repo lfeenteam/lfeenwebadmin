@@ -181,7 +181,7 @@
                     <td class="am-row-end">
                       @if (canViewWallet) {
                         <button type="button" class="am-row-btn" (click)="goToWallet(account, $event)"
-                          [attr.aria-label]="'d3.accountManagement.card.walletAction' | translate"
+                          [attr.aria-label]="'d3.accountManagement.card.walletAria' | translate: { name: account.name || '—' }"
                           [title]="'d3.accountManagement.card.walletAction' | translate">
                           <i-tabler name="wallet" class="icon-16"></i-tabler>
                         </button>

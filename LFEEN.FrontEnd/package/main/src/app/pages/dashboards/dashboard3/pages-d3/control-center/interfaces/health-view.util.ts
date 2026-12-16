@@ -25,6 +25,12 @@ export interface HealthPoint {
 export interface HealthEntry {
   /** "Android" / "Ios" / "Web", as the API sends it; null when the payload has none. */
   platform: string | null;
+  /**
+   * True for the `items` row the core sends with `platform: null`: requests it couldn't tie to a
+   * platform (no X-Platform / X-Channel header). False for a bare single-entry response, which
+   * simply has no platform field.
+   */
+  unknownPlatform: boolean;
   /** e.g. "Healthy" / "Degraded". */
   status: string | null;
   metrics: HealthMetric[];
@@ -96,7 +102,7 @@ function readSeries(arrays: unknown[][]): { points: HealthPoint[]; key: string |
   return { points: [], key: null };
 }
 
-function readEntry(item: JsonObject, fallbackWindow: number | null): HealthEntry {
+function readEntry(item: JsonObject, fallbackWindow: number | null, fromItems: boolean): HealthEntry {
   const numbers = Object.entries(item).filter(([k, v]) => isNumber(v) && !NOT_A_METRIC.test(k)) as [string, number][];
   const rank = (k: string) => {
     // 503s from maintenance mode and 426s from a forced update matter only while they happen:
@@ -115,8 +121,10 @@ function readEntry(item: JsonObject, fallbackWindow: number | null): HealthEntry
   // The item's own `series` first; any other array of points as a fallback.
   const arrays = [item['series'], item['points'], ...Object.values(item)].filter(Array.isArray) as unknown[][];
   const series = readSeries(arrays);
+  const platform = typeof item['platform'] === 'string' && item['platform'] ? item['platform'] as string : null;
   return {
-    platform: typeof item['platform'] === 'string' ? item['platform'] as string : null,
+    platform,
+    unknownPlatform: fromItems && !platform,
     status: statusKey ? item[statusKey] as string : null,
     metrics,
     points: series.points,
@@ -131,8 +139,15 @@ export function readHealth(body: unknown): HealthView {
   const windowMinutes = readWindow(obj);
   const items = Array.isArray(obj['items']) ? (obj['items'] as unknown[]).filter(isObject) : null;
   // Without `items` the whole response is read as a single entry.
-  const entries = items ? items.map(i => readEntry(i, windowMinutes)) : [readEntry(obj, windowMinutes)];
-  return { bucketMinutes, entries: entries.filter(e => e.metrics.length || e.points.length || e.status) };
+  const entries = items ? items.map(i => readEntry(i, windowMinutes, true)) : [readEntry(obj, windowMinutes, false)];
+  return {
+    bucketMinutes,
+    entries: entries
+      .filter(e => e.metrics.length || e.points.length || e.status)
+      // The unknown-platform row goes after the real platforms whatever order the API uses
+      // (sort is stable, so the others keep theirs).
+      .sort((a, b) => Number(a.unknownPlatform) - Number(b.unknownPlatform)),
+  };
 }
 
 /**

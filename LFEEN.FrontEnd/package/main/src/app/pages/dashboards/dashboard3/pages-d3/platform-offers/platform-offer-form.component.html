@@ -381,6 +381,7 @@
                                   [value]="
                                     datePart(form.controls.offerStartDate)
                                   "
+                                  [minDate]="notBefore()"
                                   (dateSelected)="
                                     setDatePart(
                                       form.controls.offerStartDate,
@@ -435,6 +436,7 @@
                               >
                                 <app-single-date-calendar
                                   [value]="datePart(form.controls.offerEndDate)"
+                                  [minDate]="notBefore(form.controls.offerStartDate.value)"
                                   (dateSelected)="
                                     setDatePart(
                                       form.controls.offerEndDate,
@@ -577,6 +579,7 @@
                                   [value]="
                                     datePart(form.controls.stayStartDate)
                                   "
+                                  [minDate]="notBefore()"
                                   (dateSelected)="
                                     setDatePart(
                                       form.controls.stayStartDate,
@@ -631,6 +634,7 @@
                               >
                                 <app-single-date-calendar
                                   [value]="datePart(form.controls.stayEndDate)"
+                                  [minDate]="notBefore(form.controls.stayStartDate.value)"
                                   (dateSelected)="
                                     setDatePart(
                                       form.controls.stayEndDate,
@@ -802,6 +806,9 @@
                     }
                     @case ("exclusions") {
                       <div formArrayName="exclusionPeriods" class="repeat">
+                        <small class="field-hint">{{
+                          "d3.platformOffers.form.exclusionHint" | translate
+                        }}</small>
                         @for (row of exclusions.controls; track $index) {
                           <div [formGroupName]="$index" class="repeat-row">
                             <button
@@ -817,7 +824,7 @@
                               ></i-tabler>
                               <span class="date-label">
                                 {{
-                                  dateTimeLabel(row.get("startDate")) ||
+                                  dateLabel(row.get("startDate")) ||
                                     ("d3.platformOffers.pickDate" | translate)
                                 }}
                               </span>
@@ -833,16 +840,11 @@
                                 >
                                   <app-single-date-calendar
                                     [value]="datePart(row.get('startDate'))"
+                                    [minDate]="notBefore()"
                                     (dateSelected)="
-                                      setDatePart(row.get('startDate'), $event)
+                                      setDay(row.get('startDate'), $event)
                                     "
                                   ></app-single-date-calendar>
-                                  <app-time-select
-                                    [value]="timePart(row.get('startDate'))"
-                                    (timeSelected)="
-                                      setTimePart(row.get('startDate'), $event)
-                                    "
-                                  ></app-time-select>
                                 </div>
                               </ng-template>
                             </mat-menu>
@@ -859,7 +861,7 @@
                               ></i-tabler>
                               <span class="date-label">
                                 {{
-                                  dateTimeLabel(row.get("endDate")) ||
+                                  dateLabel(row.get("endDate")) ||
                                     ("d3.platformOffers.pickDate" | translate)
                                 }}
                               </span>
@@ -875,16 +877,11 @@
                                 >
                                   <app-single-date-calendar
                                     [value]="datePart(row.get('endDate'))"
+                                    [minDate]="notBefore(row.get('startDate')?.value)"
                                     (dateSelected)="
-                                      setDatePart(row.get('endDate'), $event)
+                                      setDay(row.get('endDate'), $event)
                                     "
                                   ></app-single-date-calendar>
-                                  <app-time-select
-                                    [value]="timePart(row.get('endDate'))"
-                                    (timeSelected)="
-                                      setTimePart(row.get('endDate'), $event)
-                                    "
-                                  ></app-time-select>
                                 </div>
                               </ng-template>
                             </mat-menu>

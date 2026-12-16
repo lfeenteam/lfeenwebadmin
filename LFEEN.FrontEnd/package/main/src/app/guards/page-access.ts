@@ -176,10 +176,15 @@ export function canOpenWalletApprovals(permissions: readonly string[] | null | u
   });
 }
 
-/** Demo sign-up links (/api/admin/demo-signup-links) aren't readable with DemoAccounts.View alone. */
-export function canOpenDemoSignupLinks(permissions: string[] | null | undefined): boolean {
-  return canAccessPage({ permissionPrefixes: ['demosignuplinks'] }, permissions, null)
-    || hasPermission(permissions, 'demoaccounts.manage');
+/**
+ * The one permission DemoSignupLinksController checks on every call (list, batches, create, edit,
+ * cancel). It is a base permission of its own: DemoAccounts.Manage / .View don't include it (BUG-4157).
+ */
+export const DEMO_SIGNUP_LINKS_PERMISSION = 'demosignuplinks.manage';
+
+/** Demo sign-up links (/api/admin/demo-signup-links): the tab, both routes and every action. */
+export function canOpenDemoSignupLinks(permissions: readonly string[] | null | undefined): boolean {
+  return hasPermission(permissions as string[] | null | undefined, DEMO_SIGNUP_LINKS_PERMISSION);
 }
 
 export function canAccessPage(

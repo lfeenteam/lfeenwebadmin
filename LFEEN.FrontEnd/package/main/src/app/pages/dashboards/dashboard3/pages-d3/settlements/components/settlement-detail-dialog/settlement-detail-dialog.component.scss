@@ -774,7 +774,8 @@
   font-weight: 800;
   transition: filter 0.18s ease, transform 0.12s ease;
 
-  &:active { transform: scale(0.98); }
+  // A disabled button must not "press" — that read as a click that did nothing.
+  &:active:not(:disabled) { transform: scale(0.98); }
 }
 
 .btn-reject {

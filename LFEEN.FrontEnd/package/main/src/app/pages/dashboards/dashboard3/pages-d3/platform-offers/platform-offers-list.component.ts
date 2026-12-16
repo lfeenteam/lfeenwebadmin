@@ -26,6 +26,7 @@ import { PermissionService } from '../../services/permission.service';
 import { canToggleActive } from 'src/app/guards/page-access';
 import { AppPluralPipe, translatePlural } from 'src/app/pipes/app-plural.pipe';
 import { CopyService } from '../../services/copy.service';
+import { offerPeriodLabel, offerPeriodPct } from './platform-offer-period';
 import {
   DiscountRangeError,
   OffersListState,
@@ -267,31 +268,16 @@ export class PlatformOffersListComponent implements OnInit, OnDestroy {
     this.copier.copy(code, { successKey: 'd3.platformOffers.layout.codeCopied' });
   }
 
-  private time(v?: string | null): number | null {
-    if (!v) return null;
-    const t = new Date(v).getTime();
-    return Number.isNaN(t) ? null : t;
-  }
-
-  /** How far through its period the offer is (0–100). */
+  /** How far through its period the offer is (0–100), in Saudi calendar days (BUG-4185). */
   periodPct(item: PlatformOfferListItem): number {
-    const start = this.time(item.offerStartDate), end = this.time(item.offerEndDate);
-    if (item.isExpired) return 100;
-    if (start === null || end === null || end <= start) return 0;
-    return Math.max(0, Math.min(100, ((Date.now() - start) / (end - start)) * 100));
+    return offerPeriodPct(item);
   }
 
-  /** "12 days left" / "Starts in 3 days" / "Ended" / "Stopped". */
+  /** "12 days left" / "Starts in 3 days" / "Ended" / "Stopped" — the end day counts until midnight Riyadh. */
   periodLabel(item: PlatformOfferListItem): string {
-    const t = (k: string) => this.translate.instant(`d3.platformOffers.layout.${k}`);
-    const tn = (k: string, n: number) => translatePlural(this.translate, `d3.platformOffers.layout.${k}`, n);
-    const day = 86_400_000;
-    const start = this.time(item.offerStartDate), end = this.time(item.offerEndDate), now = Date.now();
-    if (item.isExpired || (end !== null && end < now)) return t('ended');
-    if (!item.isActive) return t('stopped');
-    if (start !== null && start > now) return tn('startsIn', Math.ceil((start - now) / day));
-    if (end !== null) return tn('daysLeft', Math.max(1, Math.ceil((end - now) / day)));
-    return t('noEnd');
+    const p = offerPeriodLabel(item);
+    const key = `d3.platformOffers.layout.${p.key}`;
+    return 'count' in p ? translatePlural(this.translate, key, p.count) : this.translate.instant(key);
   }
 
   ngOnInit() {

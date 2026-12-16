@@ -12,7 +12,7 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { BuildingReviewService } from '../../services/building-review.service';
 import { UnitsService } from '../../services/units.service';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
-import { BuildingReviewInfo, SectionDecisionStatus, SectionReviewResponse } from '../../interfaces/building-card.model';
+import { BuildingReviewInfo, SectionDecisionStatus, SectionReviewResponse, localizedAddressPart } from '../../interfaces/building-card.model';
 import { ToastrService } from 'ngx-toastr';
 import { MatDialog } from '@angular/material/dialog';
 import { ReviewConfirmDialogComponent } from './review-confirm-dialog/review-confirm-dialog.component';
@@ -266,20 +266,24 @@ export class BuildReviewComponent implements OnInit, OnDestroy {
       this.imageError = false;
       this.orgLogoError = false;
       this.buildingService.getPropertyById(this.buildingId).subscribe({ next: data => {
+        // BUG-4181: Ar/En address parts when sent, else the plain fields.
+        const lang = this.translate.currentLang || this.translate.defaultLang || 'ar';
+        const city = localizedAddressPart(data, 'city', lang);
+        const district = localizedAddressPart(data, 'district', lang);
         this.building = {
           id:                  data.externalId,
           name:                data.name,
-          location:            data.formattedAddress || [data.city, data.district].filter(Boolean).join(' - '),
+          location:            localizedAddressPart(data, 'formattedAddress', lang) || [city, district].filter(Boolean).join(' - '),
           organization:        data.accountName ?? '',
           organizationLogoUrl: data.accountLogoUrl,
           totalUnits:          String(data.totalUnits),
           imageUrl:            data.mainPhotoUrl ?? '',
           propertyTypeName:    data.propertyTypeName ?? '',
           businessType:        data.businessType ?? '',
-          region:              data.region ?? '',
-          city:                data.city ?? '',
-          district:            data.district ?? '',
-          streetName:          data.streetName ?? '',
+          region:              localizedAddressPart(data, 'region', lang) ?? '',
+          city:                city ?? '',
+          district:            district ?? '',
+          streetName:          localizedAddressPart(data, 'streetName', lang) ?? '',
           buildingNumber:      data.buildingNumber ?? '',
           postalCode:          data.postalCode ?? '',
           latitude:            data.latitude,

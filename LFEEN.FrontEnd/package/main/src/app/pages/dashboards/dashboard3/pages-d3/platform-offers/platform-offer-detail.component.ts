@@ -25,6 +25,7 @@ import {
 } from './interfaces/platform-offer.model';
 import { PlatformOffersService } from './services/platform-offers.service';
 import { OFFER_DAYS, daysFromApi, happyHourWindow, isOfferId, toHhmm } from './platform-offer.validators';
+import { offerPeriodLabel, offerPeriodPct } from './platform-offer-period';
 import { DashboardEmptyComponent } from 'src/app/components/dashboard3/dashboard-empty/dashboard-empty.component';
 import { appLocale } from 'src/app/utils/locale-format.util';
 import { PermissionService } from '../../services/permission.service';
@@ -353,29 +354,15 @@ export class PlatformOfferDetailComponent implements OnInit {
     });
   }
 
-  private time(v?: string | null): number | null {
-    if (!v) return null;
-    const t = new Date(v).getTime();
-    return Number.isNaN(t) ? null : t;
-  }
-
+  /** Counted in Saudi calendar days — the end day is live until midnight Riyadh (BUG-4185). */
   periodPct(o: PlatformOfferDetail): number {
-    const start = this.time(o.offerStartDate), end = this.time(o.offerEndDate);
-    if (o.isExpired) return 100;
-    if (start === null || end === null || end <= start) return 0;
-    return Math.max(0, Math.min(100, ((Date.now() - start) / (end - start)) * 100));
+    return offerPeriodPct(o);
   }
 
   periodLabel(o: PlatformOfferDetail): string {
-    const t = (k: string) => this.tr.instant(`d3.platformOffers.layout.${k}`);
-    const tn = (k: string, n: number) => translatePlural(this.tr, `d3.platformOffers.layout.${k}`, n);
-    const day = 86_400_000;
-    const start = this.time(o.offerStartDate), end = this.time(o.offerEndDate), now = Date.now();
-    if (o.isExpired || (end !== null && end < now)) return t('ended');
-    if (!o.isActive) return t('stopped');
-    if (start !== null && start > now) return tn('startsIn', Math.ceil((start - now) / day));
-    if (end !== null) return tn('daysLeft', Math.max(1, Math.ceil((end - now) / day)));
-    return t('noEnd');
+    const p = offerPeriodLabel(o);
+    const key = `d3.platformOffers.layout.${p.key}`;
+    return 'count' in p ? translatePlural(this.tr, key, p.count) : this.tr.instant(key);
   }
 
   monthPct(s: PlatformOfferStatistics, which: 'current' | 'previous'): number {

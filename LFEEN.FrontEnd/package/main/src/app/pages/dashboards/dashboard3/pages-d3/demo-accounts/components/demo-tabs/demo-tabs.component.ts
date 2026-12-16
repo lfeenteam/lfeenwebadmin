@@ -1,8 +1,10 @@
-import { Component, ElementRef, Injector, afterNextRender, inject } from '@angular/core';
+import { Component, ElementRef, Injector, afterNextRender, computed, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink, RouterLinkActive } from '@angular/router';
 import { TablerIconsModule } from 'angular-tabler-icons';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { canOpenDemoSignupLinks } from 'src/app/guards/page-access';
+import { LoginService } from '../../../../services/login/login.service';
 
 // "Demo accounts · Activation requests · Demo links" tabs, shown on top of those screens.
 @Component({
@@ -21,11 +23,14 @@ import { TranslateModule, TranslateService } from '@ngx-translate/core';
         <i-tabler name="user-star" class="icon-16"></i-tabler>
         {{ 'd3.demoAccounts.tabs.activationRequests' | translate }}
       </a>
-      <a class="dt__tab" [routerLink]="['/', lang, 'd3', 'demo-accounts', 'signup-links']"
-         routerLinkActive="active" ariaCurrentWhenActive="page">
-        <i-tabler name="link" class="icon-16"></i-tabler>
-        {{ 'd3.demoAccounts.tabs.signupLinks' | translate }}
-      </a>
+      <!-- Only for DemoSignupLinks.Manage — the route and the API need it (BUG-4157). -->
+      @if (canSeeSignupLinks()) {
+        <a class="dt__tab" [routerLink]="['/', lang, 'd3', 'demo-accounts', 'signup-links']"
+           routerLinkActive="active" ariaCurrentWhenActive="page">
+          <i-tabler name="link" class="icon-16"></i-tabler>
+          {{ 'd3.demoAccounts.tabs.signupLinks' | translate }}
+        </a>
+      }
     </nav>
   `,
   styles: [`
@@ -45,6 +50,8 @@ import { TranslateModule, TranslateService } from '@ngx-translate/core';
 })
 export class DemoTabsComponent {
   private readonly translate = inject(TranslateService);
+  private readonly login = inject(LoginService);
+  readonly canSeeSignupLinks = computed(() => canOpenDemoSignupLinks(this.login.permissions()));
   /** Follows the sidebar language switch, so the tab links keep the current /ar or /en prefix. */
   lang = this.translate.currentLang || 'ar';
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);

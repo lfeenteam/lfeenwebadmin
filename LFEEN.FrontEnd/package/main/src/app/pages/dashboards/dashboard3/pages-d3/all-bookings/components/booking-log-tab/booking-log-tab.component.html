@@ -21,6 +21,9 @@
         <div class="log-item">
           <div class="log-item-content">
             <span class="log-item-title">{{ activity.title }}</span>
+            @if (activity.details) {
+              <span class="log-item-details">{{ activity.details }}</span>
+            }
             <span class="log-item-meta">{{ activity.date }} - {{ activity.time }}</span>
             <span class="log-item-meta">{{ 'd3.bookings.detail.logTab.byLabel' | translate }}: {{ activity.actor }}</span>
           </div>

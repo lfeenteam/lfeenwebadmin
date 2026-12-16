@@ -22,6 +22,9 @@ export function resolveSubscriptionError(err: unknown, translate: TranslateServi
   const code: string = typeof e?.error?.errorCode === 'string' ? e.error.errorCode : '';
 
   if (code && message && SERVER_MESSAGE_FIRST_CODES.has(code)) return message;
+  // BUG-4156: a refused category comes back as a bare English «Invalid value.» — say what it is.
+  // Only this field: other VALIDATION_ERRORs carry a useful server message (e.g. the length limit).
+  if (code === 'VALIDATION_ERROR' && hasFieldError(e?.error, 'category')) return t('invalidCategory');
   if (code) {
     const key = `d3.subscriptionErrors.codes.${code}`;
     const translated = translate.instant(key);
@@ -39,6 +42,24 @@ export function resolveSubscriptionError(err: unknown, translate: TranslateServi
   if (e.status === 409) return t('stale');
 
   return t('generic');
+}
+
+/**
+ * True when a VALIDATION_ERROR body names `field` — as `errors: [{ field, message }]` or as a
+ * `errors` / `fieldErrors` object keyed by field. Matched case-insensitively, by last path segment
+ * (`Category`, `request.category`).
+ */
+function hasFieldError(body: any, field: string): boolean {
+  const matches = (name: unknown) =>
+    typeof name === 'string' && name.split('.').pop()!.toLowerCase() === field.toLowerCase();
+  for (const bag of [body?.errors, body?.fieldErrors]) {
+    if (Array.isArray(bag)) {
+      if (bag.some(x => matches(x?.field))) return true;
+    } else if (bag && typeof bag === 'object') {
+      if (Object.keys(bag).some(matches)) return true;
+    }
+  }
+  return false;
 }
 
 /**

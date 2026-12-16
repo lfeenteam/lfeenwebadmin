@@ -1,4 +1,4 @@
-import { Component, ElementRef, Inject, ViewChild, inject } from '@angular/core';
+import { ChangeDetectorRef, Component, DestroyRef, ElementRef, Inject, ViewChild, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { MAT_DIALOG_DATA, MatDialog, MatDialogRef } from '@angular/material/dialog';
@@ -196,6 +196,8 @@ export class SettlementDetailDialogComponent {
   private service = inject(SettlementsService);
   private dialog = inject(MatDialog);
   private router = inject(Router);
+  private cdr = inject(ChangeDetectorRef);
+  private destroyed = false;
 
   readonly emptyValue = EMPTY;
 
@@ -259,6 +261,7 @@ export class SettlementDetailDialogComponent {
     @Inject(MAT_DIALOG_DATA) public data: SettlementDetailDialogData
   ) {
     this.actualAmount = data.netAmount;
+    inject(DestroyRef).onDestroy(() => (this.destroyed = true));
 
     // Once the backend has recorded a result, dismissing by backdrop/Esc must still
     // hand that result back, so the list reloads instead of showing a stale row.
@@ -417,7 +420,8 @@ export class SettlementDetailDialogComponent {
   private handleHoldError(err: unknown): void {
     this.submitting = false;
     const status = (err as { status?: number })?.status;
-    if (status === 409 || status === 404) {
+    // isStaleStateError also covers PAYOUT_STATUS_CONFLICT when it arrives as 400 (BUG-4183).
+    if (status === 409 || status === 404 || isStaleStateError(err)) {
       this.toastr.error(resolveSettlementError(err, this.translate));
       this.dialogRef.close({ decision: 'refresh' });
       return;
@@ -520,9 +524,19 @@ export class SettlementDetailDialogComponent {
     this.focusAfterRender(() => this.receiptDropzone?.nativeElement);
   }
 
-  /** Runs after change detection has swapped the dropzone/chip, so the target element exists. */
+  /**
+   * Focus an element of the view that is about to render (new step, success view, dropzone/chip).
+   * BUG-3881 re-test: a bare setTimeout raced the coalesced change detection (eventCoalescing
+   * renders on the next animation frame), so after a slow HTTP reply it often ran before the
+   * success view existed and focus stayed on <body>. Render now (as in BUG-3632 / BUG-3640), then
+   * focus after NgModel's microtasks, so fields re-enabled by that render can take focus too.
+   */
   private focusAfterRender(target: () => HTMLElement | undefined): void {
-    setTimeout(() => target()?.focus());
+    if (this.destroyed) return;
+    this.cdr.detectChanges();
+    setTimeout(() => {
+      if (!this.destroyed) target()?.focus();
+    });
   }
 
   // The backend doesn't validate the receipt's type or size, so this is the only gate.
@@ -569,6 +583,28 @@ export class SettlementDetailDialogComponent {
       && !!trx && trx.length <= TRX_REFERENCE_MAX
       && (!this.isPartialTransfer || !!this.partialReason.trim())
       && !!this.receiptFile;
+  }
+
+  /**
+   * Labels of the transfer form fields still empty, so a locked confirm button says why. Empty when
+   * something else locks it — those cases (no IBAN, IBAN changed, hold, block, recalculation) have
+   * their own alert — and an over-limit amount already shows its own hint under the field.
+   */
+  get missingTransferFields(): string[] {
+    if (this.submitting || !this.data.hasIban || this.ibanMismatch
+      || this.mustRecalculate || this.isOnHold || this.checkingRecalc || this.heldBySanction
+      || (this.block && this.block.kind !== 'refundInProgress')) return [];
+    const keys: string[] = [];
+    if (this.actualAmount === null || this.actualAmount <= 0) keys.push('actualAmount');
+    if (this.isPartialTransfer && !this.partialReason.trim()) keys.push('partialReasonLabel');
+    if (!this.trxId.trim()) keys.push('trxId');
+    if (!this.receiptFile) keys.push('receiptLabel');
+    return keys.map(k => this.translate.instant(`d3.settlements.detail.${k}`));
+  }
+
+  get missingTransferFieldsText(): string {
+    const sep = this.translate.currentLang === 'en' ? ', ' : '، ';
+    return this.missingTransferFields.join(sep);
   }
 
   /**

@@ -175,6 +175,7 @@
               [disabled]="!canManage()"
               [matMenuTriggerFor]="assignMenuFor(c)"
               [title]="assignButtonTitle(c)"
+              [attr.aria-label]="assignAriaLabel(c, displayAssignedAdminName(c))"
               (menuOpened)="focusAssignSearch()"
               (click)="$event.stopPropagation(); onAssignBtnClick(c)">
               <i-tabler name="user-plus" class="icon-16"></i-tabler>
@@ -183,7 +184,8 @@
           </div>
 
           <div class="col-action">
-            <button class="row-action-btn" type="button" (click)="$event.stopPropagation(); detailSelect.emit(c)">
+            <button class="row-action-btn" type="button" (click)="$event.stopPropagation(); detailSelect.emit(c)"
+              [attr.aria-label]="'d3.complaints.table.openTicketAria' | translate: { ticket: c.ticketId || c.id }">
               <i-tabler [name]="currentDir === 'rtl' ? 'arrow-left' : 'arrow-right'" class="icon-18"></i-tabler>
             </button>
           </div>
@@ -252,6 +254,7 @@
               [disabled]="!canManage()"
               [matMenuTriggerFor]="assignMenuFor(c)"
               [title]="assignButtonTitle(c)"
+              [attr.aria-label]="assignAriaLabel(c, c.assignedAdminName || ('d3.complaints.table.assign' | translate))"
               (menuOpened)="focusAssignSearch()"
               (click)="$event.stopPropagation(); onAssignBtnClick(c)">
               <span class="assign-circle"><i-tabler name="user-plus" class="icon-16"></i-tabler></span>

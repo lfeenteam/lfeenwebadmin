@@ -1,0 +1,215 @@
+import { TestBed } from '@angular/core/testing';
+import { signal } from '@angular/core';
+import { Subject, of } from 'rxjs';
+import { ToastrService } from 'ngx-toastr';
+import { CoreService } from 'src/app/services/core.service';
+import { LoginService } from './login/login.service';
+import { AdminNotificationsService } from './admin-notifications.service';
+import { AdminNotificationsStore } from './admin-notifications-store.service';
+import {
+  AdminNotification,
+  AdminNotificationQuery,
+  AdminNotificationRealtimeEvent,
+} from '../interfaces/admin-notification.model';
+
+const COMPLAINT = 'ComplaintCreated';
+const ALERT = 'SystemAlert';
+
+const notification = (n: number, type = ALERT): AdminNotification => ({
+  id: `n${n}`, type, title: `Notification ${n}`, body: '', isRead: false, readAt: null,
+  createdAt: new Date(2026, 0, 1, 0, 0, 1000 - n).toISOString(), referenceId: null, referenceType: null,
+});
+
+const ids = (list: AdminNotification[]) => list.map(n => n.id);
+
+/**
+ * In-memory stand-in for AdminNotificationsController: newest first, `Skip((page-1)*pageSize)`,
+ * optional `types` filter, and DELETE removes the row, so later rows slide up like on the real server.
+ */
+class FakeNotificationsApi {
+  rows: AdminNotification[] = [];
+  requests: AdminNotificationQuery[] = [];
+
+  getNotifications(query: AdminNotificationQuery = {}) {
+    this.requests.push(query);
+    const page = query.page ?? 1;
+    const pageSize = query.pageSize ?? 20;
+    const rows = query.types?.length ? this.rows.filter(n => query.types!.includes(n.type)) : this.rows;
+    return of({
+      items: rows.slice((page - 1) * pageSize, page * pageSize),
+      totalCount: rows.length,
+      page,
+      pageSize,
+      totalPages: Math.ceil(rows.length / pageSize),
+    });
+  }
+
+  getUnreadCount() {
+    return of({ unreadCount: this.rows.filter(n => !n.isRead).length });
+  }
+
+  delete(id: string) {
+    this.rows = this.rows.filter(n => n.id !== id);
+    return of({ success: true, message: '' });
+  }
+
+  markAsRead() {
+    return of({ success: true, message: '' });
+  }
+
+  markAllAsRead() {
+    return of({ success: true, message: '' });
+  }
+}
+
+/** BUG-3707: "show older notifications" after a delete must not skip the items that slid up. */
+describe('AdminNotificationsStore: show older after delete (BUG-3707)', () => {
+  let store: AdminNotificationsStore;
+  let api: FakeNotificationsApi;
+
+  /** Clicks "show older" until the button would hide, like an admin scrolling to the end. */
+  const loadAll = (load: () => void, hasMore: () => boolean) => {
+    for (let i = 0; i < 20 && hasMore(); i++) load();
+  };
+
+  beforeEach(() => {
+    api = new FakeNotificationsApi();
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: AdminNotificationsService, useValue: api },
+        { provide: LoginService, useValue: { loggingOut$: new Subject<void>(), getToken: () => '' } },
+        {
+          provide: CoreService,
+          useValue: { getLanguage: () => 'ar', getOptionsSignal: () => signal({ language: 'ar' }) },
+        },
+        { provide: ToastrService, useValue: { info: jasmine.createSpy('info') } },
+      ],
+    });
+    store = TestBed.inject(AdminNotificationsStore);
+  });
+
+  describe('"All" feed', () => {
+    beforeEach(() => {
+      api.rows = Array.from({ length: 45 }, (_, i) => notification(i + 1));
+      store.refresh();
+    });
+
+    it('without deletes pages 2, 3 as before and shows all 45', () => {
+      loadAll(() => store.loadMore(), () => store.hasMore());
+
+      expect(api.requests.map(r => r.page)).toEqual([1, 2, 3]);
+      expect(ids(store.items())).toEqual(ids(api.rows));
+      expect(store.hasMore()).toBeFalse();
+    });
+
+    it('delete 1 of the first 20 → #21 still appears, all 44 once and in order', async () => {
+      await store.delete('n5');
+      loadAll(() => store.loadMore(), () => store.hasMore());
+
+      expect(store.items().length).toBe(44);
+      expect(ids(store.items())).toEqual(ids(api.rows));
+      expect(ids(store.items())).toContain('n21');
+      expect(ids(store.items())).not.toContain('n5');
+      expect(store.hasMore()).toBeFalse();
+    });
+
+    it('delete 3 of the first 20 → none of the 3 that slid up is skipped', async () => {
+      await store.delete('n2');
+      await store.delete('n10');
+      await store.delete('n19');
+      loadAll(() => store.loadMore(), () => store.hasMore());
+
+      expect(store.items().length).toBe(42);
+      expect(ids(store.items())).toEqual(ids(api.rows));
+      expect(new Set(ids(store.items())).size).toBe(42);
+    });
+
+    it('delete after page 2 is loaded → page 3 still brings every remaining item', async () => {
+      store.loadMore();
+      await store.delete('n3');
+      await store.delete('n33');
+      loadAll(() => store.loadMore(), () => store.hasMore());
+
+      expect(ids(store.items())).toEqual(ids(api.rows));
+    });
+
+    it('deleting everything shown hides "show older" only once the server has nothing left', async () => {
+      for (let i = 1; i <= 20; i++) await store.delete(`n${i}`);
+
+      expect(store.items().length).toBe(0);
+      expect(store.hasMore()).toBeTrue();
+      loadAll(() => store.loadMore(), () => store.hasMore());
+      expect(ids(store.items())).toEqual(ids(api.rows));
+    });
+
+    it('a live notification plus a delete → no duplicates and nothing missing', async () => {
+      const live = notification(0);
+      api.rows = [live, ...api.rows];
+      const event: AdminNotificationRealtimeEvent = {
+        id: live.id, type: live.type, titleAr: live.title, titleEn: live.title, bodyAr: '', bodyEn: '',
+        isRead: false, createdAt: live.createdAt, referenceId: null, referenceType: null, unreadCount: 46,
+      };
+      (store as unknown as { receive(e: AdminNotificationRealtimeEvent): void }).receive(event);
+      await store.delete('n7');
+      loadAll(() => store.loadMore(), () => store.hasMore());
+
+      expect(ids(store.items())).toEqual(ids(api.rows));
+      expect(new Set(ids(store.items())).size).toBe(api.rows.length);
+    });
+
+    it('a page that brings nothing new moves on to the next page instead of repeating it', () => {
+      // List out of step with the server (e.g. a delete made in another tab): page 2 repeats what's shown.
+      const realGet = api.getNotifications.bind(api);
+      let first = true;
+      spyOn(api, 'getNotifications').and.callFake((q: AdminNotificationQuery = {}) => {
+        if (q.page === 2 && first) {
+          first = false;
+          api.requests.push(q);
+          return of({ items: api.rows.slice(0, 20), totalCount: 45, page: 2, pageSize: 20, totalPages: 3 });
+        }
+        return realGet(q);
+      });
+
+      store.loadMore();
+      expect(store.items().length).toBe(20);
+      store.loadMore();
+      expect(api.requests.map(r => r.page)).toEqual([1, 2, 3]);
+    });
+  });
+
+  describe('category tab feed', () => {
+    beforeEach(() => {
+      // 45 complaints mixed with other types, so the tab's server-side filter is exercised.
+      api.rows = Array.from({ length: 90 }, (_, i) => notification(i + 1, i % 2 === 0 ? COMPLAINT : ALERT));
+      store.refresh();
+      store.setCategoryTypes([COMPLAINT]);
+    });
+
+    const complaints = () => api.rows.filter(n => n.type === COMPLAINT);
+
+    it('delete 1 in the tab → the complaint that slid up still appears', async () => {
+      const deleted = store.categoryItems()[4].id;
+      await store.delete(deleted);
+      loadAll(() => store.loadMoreCategory(), () => store.categoryHasMore());
+
+      expect(store.categoryItems().length).toBe(44);
+      expect(ids(store.categoryItems())).toEqual(ids(complaints()));
+      expect(api.requests.filter(r => r.types).every(r => r.types![0] === COMPLAINT)).toBeTrue();
+    });
+
+    it('delete 3 in the tab → all remaining complaints once and in order', async () => {
+      for (const i of [0, 8, 15]) await store.delete(store.categoryItems()[i].id);
+      loadAll(() => store.loadMoreCategory(), () => store.categoryHasMore());
+
+      expect(ids(store.categoryItems())).toEqual(ids(complaints()));
+      expect(new Set(ids(store.categoryItems())).size).toBe(42);
+    });
+
+    it('a delete in the tab also keeps the "All" feed complete', async () => {
+      await store.delete(store.categoryItems()[2].id);
+      loadAll(() => store.loadMore(), () => store.hasMore());
+
+      expect(ids(store.items())).toEqual(ids(api.rows));
+    });
+  });
+});

@@ -78,6 +78,11 @@ export interface ChangeBookingUnitResult {
   // newTotalPrice − oldTotalPrice; negative when the new unit is cheaper.
   priceDifference: number | null;
   currencyCode: string | null;
+  /**
+   * The guest is staying and the access code / smart lock couldn't follow them to the new unit:
+   * the host has to resend the access (BUG-1569). Missing on an older API.
+   */
+  accessResendRequired?: boolean | null;
 }
 
 export interface BookingApiItem {
@@ -131,6 +136,15 @@ export interface BookingDetailApiItem {
   displayStatusKey: string;
   displayStatusLabel: string;
   createdAtUtc: string;
+  // ── Added with BUG-4181; all missing on an older API ──
+  /** When an OnHold booking expires if nothing is paid; null for other statuses. */
+  holdExpiresAtUtc?: string | null;
+  /** The OnHold booking is kept past its expiry because gateway money is still being settled (BUG-3179). */
+  holdKeptByPayment?: boolean | null;
+  /** Server text saying which payment keeps it; may be null even when holdKeptByPayment is true. */
+  holdKeptReason?: string | null;
+  adultCount?: number | null;
+  childrenCount?: number | null;
 }
 
 export interface BookingFinancialSummary {
@@ -237,10 +251,24 @@ export type BookingActivityLogSource = 'Admin' | 'Merchant' | 'Guest' | 'System'
 
 export interface BookingActivityLogApiItem {
   actionKey: string;
+  /** Localized by Accept-Language. */
   label: string;
+  /** Both languages, so a language switch needs no refetch (BUG-4181). Missing on an older API. */
+  labelAr?: string | null;
+  labelEn?: string | null;
   actorName: string | null;
   source: BookingActivityLogSource;
   atUtc: string;
+  /**
+   * Why the action happened: the reason typed for a cancel / ban / edit, or the payment summary
+   * (core: log.Reason ?? Details.Summary). Localized by Accept-Language; null when there is none.
+   * Missing on an older API.
+   */
+  details?: string | null;
+  detailsAr?: string | null;
+  detailsEn?: string | null;
+  // sourceLabel / sourceLabelAr / sourceLabelEn are also sent but not read: the core still
+  // tags every audit row and recorded payment as "Merchant" (even guest / system actions).
 }
 
 export interface BookingStats {
