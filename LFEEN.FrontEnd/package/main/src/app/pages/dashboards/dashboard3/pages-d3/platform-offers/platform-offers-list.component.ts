@@ -567,4 +567,14 @@ export class PlatformOffersListComponent implements OnInit, OnDestroy {
   open(id: number, event?: Event) {
     this.rowLinks.open(this.offerTree(id), event);
   }
+
+  /**
+   * Enter on the row itself opens the offer. Enter on a button inside it (⋮, copy code) bubbles
+   * up here too — that button handles its own action, so ignore it (BUG-4229: it navigated to the
+   * offer instead of opening the menu / copying the code).
+   */
+  onRowEnter(id: number, event: Event) {
+    if (event.target !== event.currentTarget) return;
+    this.open(id);
+  }
 }

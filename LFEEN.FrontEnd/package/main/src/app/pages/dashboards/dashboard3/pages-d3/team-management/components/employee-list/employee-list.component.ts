@@ -6,7 +6,7 @@ import { TablerIconsModule } from 'angular-tabler-icons';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { Subject } from 'rxjs';
 import { debounceTime, takeUntil } from 'rxjs/operators';
-import { AllEmployeesComponent, NO_EMPLOYEE_ACTIONS } from '../all-employees/all-employees.component';
+import { AllEmployeesComponent, EmployeeRowAction, NO_EMPLOYEE_ACTIONS } from '../all-employees/all-employees.component';
 import { ModuleActions } from 'src/app/guards/page-access';
 import { Employee } from '../../../../interfaces/department.model';
 import { AppPluralPipe } from 'src/app/pipes/app-plural.pipe';
@@ -34,9 +34,9 @@ export class EmployeeListComponent implements OnDestroy {
   @Input() showAdd = false;
 
   @Output() clearFilters = new EventEmitter<void>();
-  @Output() edit = new EventEmitter<Employee>();
-  @Output() delete = new EventEmitter<Employee>();
-  @Output() toggleStatus = new EventEmitter<Employee>();
+  @Output() edit = new EventEmitter<EmployeeRowAction>();
+  @Output() delete = new EventEmitter<EmployeeRowAction>();
+  @Output() toggleStatus = new EventEmitter<EmployeeRowAction>();
   @Output() pageChange = new EventEmitter<number>();
   @Output() searchChange = new EventEmitter<string>();
   @Output() addEmployee = new EventEmitter<void>();
@@ -71,16 +71,16 @@ export class EmployeeListComponent implements OnDestroy {
     return Array.from({ length: this.totalPages }, (_, i) => i + 1);
   }
 
-  onEdit(employee: Employee): void {
-    this.edit.emit(employee);
+  onEdit(action: EmployeeRowAction): void {
+    this.edit.emit(action);
   }
 
-  onDelete(employee: Employee): void {
-    this.delete.emit(employee);
+  onDelete(action: EmployeeRowAction): void {
+    this.delete.emit(action);
   }
 
-  onToggleStatus(employee: Employee): void {
-    this.toggleStatus.emit(employee);
+  onToggleStatus(action: EmployeeRowAction): void {
+    this.toggleStatus.emit(action);
   }
 
   changePage(page: number): void {

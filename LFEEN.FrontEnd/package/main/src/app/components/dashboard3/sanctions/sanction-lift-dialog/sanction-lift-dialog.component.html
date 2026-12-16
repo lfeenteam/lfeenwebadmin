@@ -26,9 +26,10 @@
       <label class="sx-label" for="sx-lift-reason">{{ 'd3.sanctions.lift.reasonLabel' | translate }}</label>
       <textarea id="sx-lift-reason" class="sx-textarea" rows="3" [maxlength]="maxLength" [disabled]="submitting"
         [(ngModel)]="reason" (ngModelChange)="reasonError = null"
+        [appFieldError]="reasonError" fieldErrorId="sx-lift-reason-err"
         [placeholder]="'d3.sanctions.lift.reasonPlaceholder' | translate"></textarea>
       <div class="sx-row-between">
-        @if (reasonError) { <small class="sx-error">{{ reasonError }}</small> } @else { <span></span> }
+        @if (reasonError) { <small class="sx-error" id="sx-lift-reason-err" role="alert">{{ reasonError }}</small> } @else { <span></span> }
         <small class="sx-counter" dir="ltr">{{ reason.length }}/{{ maxLength }}</small>
       </div>
     </div>

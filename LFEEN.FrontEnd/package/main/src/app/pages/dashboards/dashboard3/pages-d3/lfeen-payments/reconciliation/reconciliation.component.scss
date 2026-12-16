@@ -221,7 +221,7 @@ $soft: var(--d3-slate-100);
     border: 0;
     border-radius: 9px;
     background: transparent;
-    color: $sub;
+    color: var(--d3-slate-600); // not $sub: slate-500 on $soft is 4.34:1 in light mode
     font: inherit;
     font-size: 12.5px;
     font-weight: 800;

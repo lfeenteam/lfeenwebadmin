@@ -6,6 +6,7 @@ import { FormsModule } from '@angular/forms';
 import { A11yModule } from '@angular/cdk/a11y';
 import { TablerIconsModule } from 'angular-tabler-icons';
 import { TranslateModule } from '@ngx-translate/core';
+import { BidiIsolatePipe } from 'src/app/pipes/bidi-isolate.pipe';
 import { lpFocusAfterRender } from '../lp-focus';
 
 export const LP_REASON_MAX = 500;
@@ -21,7 +22,7 @@ export const LP_REASON_MAX = 500;
 @Component({
   selector: 'app-lp-confirm-dialog',
   standalone: true,
-  imports: [CommonModule, FormsModule, A11yModule, TablerIconsModule, TranslateModule],
+  imports: [CommonModule, FormsModule, A11yModule, TablerIconsModule, TranslateModule, BidiIsolatePipe],
   templateUrl: './lp-confirm-dialog.component.html',
   styleUrl: './lp-confirm-dialog.component.scss',
 })

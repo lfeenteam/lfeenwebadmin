@@ -1,4 +1,4 @@
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, ElementRef, Injector, OnInit, afterNextRender, inject, signal, viewChild } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ReactiveFormsModule } from '@angular/forms';
 import { sixDigitCodeControl } from './two-factor-form.util';
@@ -31,6 +31,9 @@ export class AuthenticatorSetupDialogComponent implements OnInit {
   private translate = inject(TranslateService);
   private toastr = inject(ToastrService);
   private copier = inject(CopyService);
+  private injector = inject(Injector);
+  private codeInput = viewChild<ElementRef<HTMLInputElement>>('codeInput');
+  private codeError = viewChild<ElementRef<HTMLElement>>('codeError');
   readonly dialogRef = inject(MatDialogRef<AuthenticatorSetupDialogComponent, TwoFactorCodesResponse>);
 
   readonly loading = signal(true);
@@ -107,7 +110,24 @@ export class AuthenticatorSetupDialogComponent implements OnInit {
               : extractApiErrorMessage(err, this.translate.instant('d3.profile.twoFactor.errors.enableFailed'))
           );
           this.code.setValue('', { emitEvent: false });
+          this.revealError();
         },
       });
+  }
+
+  /**
+   * The code field sits at the bottom of a tall, scrolling content area, so the error line
+   * that appears under it landed below the fold, behind the buttons (BUG-3866). Once it is
+   * drawn: put the cursor back in the (now empty) field without jumping, then scroll the
+   * content just enough to show the message.
+   */
+  private revealError(): void {
+    afterNextRender(
+      () => {
+        this.codeInput()?.nativeElement.focus({ preventScroll: true });
+        this.codeError()?.nativeElement.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' });
+      },
+      { injector: this.injector }
+    );
   }
 }

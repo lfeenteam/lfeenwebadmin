@@ -254,7 +254,7 @@
                 @if (can.manageMerchants) { <i-tabler [name]="capMenu === k ? 'chevron-up' : 'chevron-down'" class="icon-14 dt-muted"></i-tabler> }
               </button>
               @if (capMenu === k) {
-                <div class="dt-menu" role="menu">
+                <div class="dt-menu" role="menu" appRovingFocus>
                   @for (s of capabilityStates; track s) {
                     <button type="button" role="menuitemradio" class="dt-menu-opt" [attr.aria-checked]="capDraft[k] === s" (click)="setCap(k, s)">
                       <span class="dt-cap-state" [ngClass]="capTone(s)"><i></i></span>

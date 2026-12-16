@@ -21,9 +21,10 @@
       <div class="form-field">
         <label class="field-label" for="if-key">{{ 'd3.integrationField.key' | translate }} *</label>
         <input id="if-key" type="text" class="field-input" dir="ltr" placeholder="ntmp_username"
-          [attr.maxlength]="keyMax" [(ngModel)]="key" />
+          [attr.maxlength]="keyMax" [(ngModel)]="key"
+          [appFieldError]="keyError" fieldErrorId="if-key-err" />
         @if (keyError) {
-          <span class="field-error">{{ keyError | translate }}</span>
+          <span class="field-error" id="if-key-err" role="alert">{{ keyError | translate }}</span>
         } @else if (atLimit(key, keyMax)) {
           <span class="field-note limit-hint">{{ 'd3.subscriptionErrors.maxLength' | translate: { max: keyMax } }}</span>
         }

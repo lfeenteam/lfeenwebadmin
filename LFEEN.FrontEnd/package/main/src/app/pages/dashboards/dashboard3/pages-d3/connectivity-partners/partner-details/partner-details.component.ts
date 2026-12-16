@@ -15,6 +15,7 @@ import { PartnerStatusTabComponent } from './tabs/partner-status-tab.component';
 import { PartnerCredentialsTabComponent } from './tabs/partner-credentials-tab.component';
 import { PartnerCertificationTabComponent } from './tabs/partner-certification-tab.component';
 import { PartnerUnitsTabComponent } from './tabs/partner-units-tab.component';
+import { RovingFocusDirective } from '../../../directives/roving-focus.directive';
 
 export type PartnerTab = 'status' | 'credentials' | 'certification' | 'units';
 const TABS: { key: PartnerTab; icon: string }[] = [
@@ -29,7 +30,7 @@ const TABS: { key: PartnerTab; icon: string }[] = [
   standalone: true,
   imports: [
     CommonModule, TablerIconsModule, TranslateModule, DashboardEmptyComponent, DashboardLoadingComponent,
-    PartnerStatusTabComponent, PartnerCredentialsTabComponent, PartnerCertificationTabComponent, PartnerUnitsTabComponent,
+    PartnerStatusTabComponent, PartnerCredentialsTabComponent, PartnerCertificationTabComponent, PartnerUnitsTabComponent, RovingFocusDirective,
   ],
   templateUrl: './partner-details.component.html',
   styleUrl: './partner-details.component.scss'

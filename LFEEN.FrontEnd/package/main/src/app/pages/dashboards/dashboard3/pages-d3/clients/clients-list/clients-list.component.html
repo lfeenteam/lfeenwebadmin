@@ -7,7 +7,7 @@
     </div>
   </header>
 
-  <div class="cl-tabs" role="tablist">
+  <div class="cl-tabs" role="tablist" appRovingFocus>
     <button type="button" role="tab" class="cl-tab" [class.is-active]="tab === 'clients'" [attr.aria-selected]="tab === 'clients'" (click)="setTab('clients')">
       <i-tabler name="users" class="icon-16"></i-tabler>{{ 'd3.clients.tabs.clients' | translate }}
     </button>

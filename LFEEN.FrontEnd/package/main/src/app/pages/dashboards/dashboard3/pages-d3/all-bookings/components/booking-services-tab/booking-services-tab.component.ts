@@ -3,7 +3,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { TablerIconsModule } from 'angular-tabler-icons';
-import { EMPTY, expand, reduce } from 'rxjs';
+import { EMPTY, Subscription, expand, reduce } from 'rxjs';
 import { BookingService } from '../../services/booking.service';
 import { BookingServiceRequestApiItem, BookingServiceRequestListResponse } from '../../interfaces/booking.model';
 import { formatLocalizedDayMonth } from 'src/app/utils/date-format.util';
@@ -63,6 +63,7 @@ export class BookingServicesTabComponent implements OnChanges {
   requests: ServiceRequestView[] = [];
   /** Server-side count; may exceed requests.length only if the page cap was hit. */
   totalCount = 0;
+  private loadSub?: Subscription;
 
   ngOnChanges(changes: SimpleChanges): void {
     if (changes['bookingId'] && this.bookingId) {
@@ -83,13 +84,20 @@ export class BookingServicesTabComponent implements OnChanges {
     return (this.translate.currentLang || this.translate.defaultLang) === 'en';
   }
 
+  /** «إعادة المحاولة» after a failed load: asks the API again without closing the drawer. */
+  retry(): void {
+    if (this.bookingId) this.fetchServiceRequests(this.bookingId);
+  }
+
   private fetchServiceRequests(bookingId: string): void {
+    // A late reply from an earlier request (other booking, or the failed try) must not win.
+    this.loadSub?.unsubscribe();
     this.loading = true;
     this.loadError = false;
     this.requests = [];
     this.totalCount = 0;
 
-    this.bookingService.getBookingServiceRequests(bookingId, 1, SERVICE_REQUESTS_PAGE_SIZE)
+    this.loadSub = this.bookingService.getBookingServiceRequests(bookingId, 1, SERVICE_REQUESTS_PAGE_SIZE)
       .pipe(
         expand(res => {
           const next = this.nextPageOf(res);

@@ -912,7 +912,7 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
   font-size: 12px;
   font-weight: 800;
 
-  &.is-down { background: var(--d3-red-50); color: var(--d3-red-600); }
+  &.is-down { background: var(--d3-red-50); color: var(--d3-danger-text); }
 }
 
 .po-mrow {

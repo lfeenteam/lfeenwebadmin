@@ -293,7 +293,7 @@
   border: 1px solid var(--d3-slate-200);
 
   &.type-topup { color: var(--d3-green-600); background-color: var(--d3-green-50); border-color: var(--d3-green-100); }
-  &.type-charge { color: var(--d3-red-600); background-color: var(--d3-red-50); border-color: var(--d3-red-100); }
+  &.type-charge { color: var(--d3-danger-text); background-color: var(--d3-red-50); border-color: var(--d3-red-100); }
   &.type-refund { color: var(--d3-blue-500); background-color: var(--d3-blue-50); border-color: var(--d3-blue-100); }
   &.type-adjustment { color: var(--d3-violet-600); background-color: var(--d3-violet-50); border-color: var(--d3-violet-100); }
 }

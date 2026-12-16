@@ -30,6 +30,16 @@ export function isFocusLost(): boolean {
 }
 
 /**
+ * BUG-4237: a dialog opened from a mat-menu item gives focus back to that item when it closes,
+ * but the menu is gone by then, so focus falls to <body>. Call it in `afterClosed()` with the
+ * menu's ⋮ button to put focus back there. Does nothing when MatDialog already restored focus
+ * somewhere sensible, or the button was removed or disabled meanwhile.
+ */
+export function refocusMenuTrigger(trigger: HTMLElement | null | undefined): void {
+  if (isFocusLost() && trigger?.isConnected && !trigger.hasAttribute('disabled')) trigger.focus();
+}
+
+/**
  * BUG-3882: after a money action ends (confirmed, failed or stale), focus goes back to the row's
  * button, or to `fallback` (the list heading, `tabindex="-1"`) when that row was removed or stays
  * locked. Renders first so released locks and removed rows are applied, then acts only while focus

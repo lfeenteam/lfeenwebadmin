@@ -144,7 +144,7 @@
           </thead>
           <tbody>
             @for (item of items(); track item.id; let i = $index) {
-              <tr class="po-row" [style.--d]="i" tabindex="0" (click)="open(item.id, $event)" (auxclick)="open(item.id, $event)" (keydown.enter)="open(item.id)">
+              <tr class="po-row" [style.--d]="i" tabindex="0" (click)="open(item.id, $event)" (auxclick)="open(item.id, $event)" (keydown.enter)="onRowEnter(item.id, $event)">
                 <td>
                   <div class="po-offer">
                     @if (hasBanner(item)) {

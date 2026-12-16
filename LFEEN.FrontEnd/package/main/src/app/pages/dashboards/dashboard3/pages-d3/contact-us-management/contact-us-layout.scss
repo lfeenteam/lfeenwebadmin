@@ -758,7 +758,26 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 @media (max-width: 560px) {
-  .cu-dhead { flex-wrap: wrap; }
+  // Small screens: status + nav share the top row; date + subject take the full width below,
+  // and a long subject is clamped to 3 lines (tap to expand) so the fixed header stays short.
+  .detail-drawer > header.cu-dhead { flex-wrap: wrap; row-gap: 10px; }
+  .cu-dhead .cu-pill { order: 0; }
+  .cu-dhead .cu-dnav { order: 1; margin-inline-start: auto; }
+  .cu-dhead__text {
+    flex: 1 0 100%;
+    order: 2;
+
+    h2 {
+      display: -webkit-box;
+      overflow: hidden;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 3;
+      line-clamp: 3;
+      cursor: pointer;
+
+      &.is-open { display: block; overflow: visible; -webkit-line-clamp: unset; line-clamp: none; }
+    }
+  }
   .cu-track li small { display: none; }
 }
 

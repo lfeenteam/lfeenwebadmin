@@ -48,9 +48,17 @@ export interface ApiFieldError {
   message: string | null;
 }
 
-/** "$.displayOrder" / "DisplayOrder" → "displayorder". */
+/**
+ * "$.displayOrder" / "DisplayOrder" → "displayorder".
+ * The API names validator fields after the request property, e.g. "Request.CurrentPassword"
+ * → "currentpassword" (BUG-3865). A bare "request" (the whole body failed to bind) is kept.
+ */
 export function normalizeApiField(field: unknown): string {
-  return String(field ?? '').trim().replace(/^\$\.?/, '').toLowerCase();
+  return String(field ?? '')
+    .trim()
+    .replace(/^\$\.?/, '')
+    .replace(/^request\./i, '')
+    .toLowerCase();
 }
 
 /**

@@ -15,6 +15,7 @@ import { formatLocalizedDateTime } from 'src/app/utils/date-format.util';
 import { formatAppNumber } from 'src/app/utils/locale-format.util';
 import { AppPluralPipe } from 'src/app/pipes/app-plural.pipe';
 import { CopyService } from '../../../../services/copy.service';
+import { RovingFocusDirective } from '../../../../directives/roving-focus.directive';
 
 type BookingDetailTab =   'details' | 'finance' |  'log' | 'services'  ;
 
@@ -62,7 +63,7 @@ interface BookingDetailView {
 @Component({
   selector: 'app-booking-detail-drawer',
   standalone: true,
-  imports: [CommonModule, A11yModule, TablerIconsModule, TranslateModule, BookingFinanceTabComponent, BookingServicesTabComponent, BookingLogTabComponent, CatalogIconComponent, AppPluralPipe],
+  imports: [CommonModule, A11yModule, TablerIconsModule, TranslateModule, BookingFinanceTabComponent, BookingServicesTabComponent, BookingLogTabComponent, CatalogIconComponent, AppPluralPipe, RovingFocusDirective],
   templateUrl: './booking-detail-drawer.component.html',
   styleUrl: './booking-detail-drawer.component.scss'
 })

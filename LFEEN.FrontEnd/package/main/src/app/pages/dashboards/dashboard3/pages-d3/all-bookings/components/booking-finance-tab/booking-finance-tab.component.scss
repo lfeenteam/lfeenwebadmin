@@ -120,6 +120,26 @@
   ::ng-deep svg { width: 24px; height: 24px; stroke-width: 1.5; }
 }
 
+// «إعادة المحاولة» under a failed tab load (same look as the reviews queue retry).
+.tab-retry-btn {
+  display: inline-flex;
+  align-items: center;
+  height: 36px;
+  padding: 0 14px;
+  border: 1px solid var(--d3-ink-200);
+  border-radius: 12px;
+  background: var(--d3-ink-0);
+  color: var(--d3-ink-900);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.15s;
+
+  &:hover { background: var(--d3-ink-50); }
+  &:focus-visible { outline: 2px solid var(--d3-ink-900); outline-offset: 2px; }
+}
+
 .spin {
   ::ng-deep svg { animation: financeTabSpin 1s linear infinite; }
 }

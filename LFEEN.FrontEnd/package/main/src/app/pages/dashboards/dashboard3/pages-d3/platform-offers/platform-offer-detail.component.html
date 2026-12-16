@@ -113,7 +113,7 @@
       </header>
 
       <!-- Tabs -->
-      <nav class="po-dtabs" role="tablist">
+      <nav class="po-dtabs" role="tablist" appRovingFocus>
         <!-- BUG-4120: «الإحصائيات» only with PlatformOffers.ViewUsage -->
         @for (t of tabs(); track t) {
           <button type="button" role="tab" [attr.aria-selected]="activeTab() === t" [class.active]="activeTab() === t" (click)="selectTab(t)">

@@ -31,7 +31,7 @@
           <i class="is-rejected" [style.flex-grow]="summary.rejected"></i>
         }
       </div>
-      <div class="acp-parts" role="tablist">
+      <div class="acp-parts" role="tablist" appRovingFocus>
         @for (view of views; track view) {
           <button type="button" role="tab" class="acp-part" [attr.aria-selected]="activeView === view"
             [attr.title]="('d3.additionalConditions.layout.status.' + view) | translate" (click)="setView(view)">
@@ -46,7 +46,7 @@
 
   <!-- Levels -->
   <div class="acp-bar">
-    <div class="acp-tabs" role="tablist" [appScrollHint]="activeTab">
+    <div class="acp-tabs" role="tablist" appRovingFocus [appScrollHint]="activeTab">
       @if (thumb) {
         <span class="acp-tabs__thumb" aria-hidden="true" [class.is-ready]="thumbReady"
           [style.width.px]="thumb.width" [style.height.px]="thumb.height"

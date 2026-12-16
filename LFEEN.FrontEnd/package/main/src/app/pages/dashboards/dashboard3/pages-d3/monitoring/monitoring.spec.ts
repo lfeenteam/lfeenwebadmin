@@ -6,7 +6,7 @@ import {
   EMPTY_STATS, MonitoringOverview, classifyError, clampHours, fillHourlySeries, healthOf, isDbBound, latencyPos,
   p95Level, slowCause, statsForArea, statusLevel,
 } from './monitoring.model';
-import { fmtMs, fmtPercent } from './monitoring-format';
+import { AXIS_LABEL_GAP, axisLabelsForWidth, fmtDayLabel, fmtMs, fmtPercent } from './monitoring-format';
 
 describe('monitoring model helpers (TAS-2944)', () => {
   it('colours p95: green under 500ms, amber up to 2000ms, red above', () => {
@@ -106,6 +106,77 @@ describe('monitoring model helpers (TAS-2944)', () => {
     expect(fmtMs(1500, 'en')).toBe('1.5 s');
     expect(fmtMs(5410, 'en')).toBe('5.41 s');
     expect(fmtPercent(0.67, 'en')).toBe('0.67%');
+  });
+});
+
+describe('x-axis labels of the hourly chart (BUG-3871)', () => {
+  // `count` hourly points ending at 2026-12-16 20:00 UTC (23:00 Riyadh).
+  const hourly = (count: number) => {
+    const end = Date.parse('2026-12-16T20:00:00Z');
+    return Array.from({ length: count }, (_, i) => ({ hourUtc: new Date(end - (count - 1 - i) * 3_600_000).toISOString() }));
+  };
+  // A fixed, font-independent width: ~6.5 px a character (11px Cairo is about that).
+  const measure = (t: string) => t.length * 6.5;
+  const shownIdx = (labels: string[]) => labels.map((l, i) => (l ? i : -1)).filter(i => i >= 0);
+
+  /** Every pair of neighbouring labels has the free gap between them. */
+  const fits = (labels: string[], plotWidth: number) => {
+    const px = plotWidth / labels.length;
+    const idx = shownIdx(labels);
+    return idx.every((i, k) => k === 0 || (i - idx[k - 1]) * px >= measure(labels[idx[k - 1]]) / 2 + measure(labels[i]) / 2 + AXIS_LABEL_GAP / 2);
+  };
+
+  for (const lang of ['ar', 'en']) {
+    for (const hours of [24, 48, 168, 336]) {
+      it(`never crowds the axis: ${hours} h, ${lang}, from phone to desktop`, () => {
+        for (const width of [200, 250, 300, 500, 800, 1100, 1400]) {
+          const labels = axisLabelsForWidth(hourly(hours), lang, width, measure);
+          expect(labels.length).withContext(`${width}px`).toBe(hours);
+          expect(shownIdx(labels).length).withContext(`${width}px`).toBeGreaterThan(0);
+          if (shownIdx(labels).length > 1) expect(fits(labels, width)).withContext(`${width}px`).toBeTrue();
+        }
+      });
+    }
+  }
+
+  it('24 hours on a phone (~200px): 3–4 hour labels on round hours', () => {
+    const labels = axisLabelsForWidth(hourly(24), 'en', 200, measure);
+    const idx = shownIdx(labels);
+    expect(idx.length).toBeGreaterThanOrEqual(2);
+    expect(idx.length).toBeLessThanOrEqual(4);
+    // Evenly spaced.
+    const steps = idx.slice(1).map((i, k) => i - idx[k]);
+    expect(new Set(steps).size).toBe(1);
+    // Hour only, no day.
+    labels.filter(Boolean).forEach(l => expect(l).not.toMatch(/Dec/));
+  });
+
+  it('24 hours on a desktop: many labels, like before', () => {
+    expect(shownIdx(axisLabelsForWidth(hourly(24), 'en', 1100, measure)).length).toBeGreaterThanOrEqual(8);
+  });
+
+  it('7 and 14 days on a phone: the day only, at most 4 labels, at Riyadh midnight', () => {
+    for (const hours of [168, 336]) {
+      const points = hourly(hours);
+      const labels = axisLabelsForWidth(points, 'en', 200, measure);
+      const idx = shownIdx(labels);
+      expect(idx.length).toBeGreaterThanOrEqual(2);
+      expect(idx.length).toBeLessThanOrEqual(4);
+      idx.forEach(i => {
+        expect(labels[i]).toMatch(/^[A-Z][a-z]{2} \d{1,2}$/); // "Dec 3"
+        expect(new Date(points[i].hourUtc).getUTCHours()).toBe(21); // 00:00 Riyadh
+      });
+    }
+  });
+
+  it('an empty series has no labels, a zero width still gives a sparse axis', () => {
+    expect(axisLabelsForWidth([], 'ar', 300, measure)).toEqual([]);
+    expect(shownIdx(axisLabelsForWidth(hourly(168), 'ar', 0, measure)).length).toBeLessThanOrEqual(1);
+  });
+
+  it('formats a day label without the hour', () => {
+    expect(fmtDayLabel('2026-12-03T09:00:00Z', 'en')).toBe('Dec 3');
+    expect(fmtDayLabel('2026-12-03T09:00:00Z', 'ar')).toContain('3');
   });
 });
 

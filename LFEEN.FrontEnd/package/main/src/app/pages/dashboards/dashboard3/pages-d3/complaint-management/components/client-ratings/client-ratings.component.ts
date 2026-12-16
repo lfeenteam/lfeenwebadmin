@@ -27,6 +27,7 @@ import { appLocale } from 'src/app/utils/locale-format.util';
 import { AppPluralPipe } from 'src/app/pipes/app-plural.pipe';
 import { CountUpDirective } from '../../../../directives/count-up.directive';
 import { nameInitials } from 'src/app/pages/dashboards/dashboard3/utils/user-initials.util';
+import { RovingFocusDirective } from '../../../../directives/roving-focus.directive';
 
 type RatingsView = 'list' | 'agents';
 
@@ -39,7 +40,7 @@ const CLOSED_BY_KEYS: Record<string, string> = {
 @Component({
   selector: 'app-client-ratings',
   standalone: true,
-  imports: [CommonModule, TablerIconsModule, TranslateModule, MaterialModule, TabsFilterComponent, SingleDateCalendarComponent, DashboardEmptyComponent, DashboardLoadingComponent, AppPluralPipe, CountUpDirective],
+  imports: [CommonModule, TablerIconsModule, TranslateModule, MaterialModule, TabsFilterComponent, SingleDateCalendarComponent, DashboardEmptyComponent, DashboardLoadingComponent, AppPluralPipe, CountUpDirective, RovingFocusDirective],
   templateUrl: './client-ratings.component.html',
   styleUrl: './client-ratings.component.scss'
 })

@@ -24,6 +24,8 @@ import { AppPluralPipe } from 'src/app/pipes/app-plural.pipe';
 import { TruncateTitleDirective } from 'src/app/components/dashboard3/truncate-title/truncate-title.directive';
 import { nameInitials } from 'src/app/pages/dashboards/dashboard3/utils/user-initials.util';
 import { RovingFocusDirective } from '../../../directives/roving-focus.directive';
+import { CoreService } from 'src/app/services/core.service';
+import { languageSwitches } from 'src/app/pages/dashboards/dashboard3/utils/language-switch.util';
 
 interface SubscriptionStatCard {
   labelKey: string;
@@ -51,6 +53,7 @@ export class SubscriptionManagementComponent implements OnInit {
   private subscriptionsService = inject(SubscriptionsService);
   private translate = inject(TranslateService);
   private toastr = inject(ToastrService);
+  private core = inject(CoreService);
 
   readonly maxServiceIcons = MAX_SERVICE_ICONS;
 
@@ -132,6 +135,13 @@ export class SubscriptionManagementComponent implements OnInit {
       });
     this.loadOverview();
     this.loadPage();
+
+    // Category, plan, status and service names come back per Accept-Language, and the dates
+    // are formatted once per load — refetch the same page on a language switch (BUG-4155),
+    // keeping the facility open in the details. The overview is numbers only: no refetch.
+    languageSwitches(this.translate, this.core.getLanguage())
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => this.loadPage(true));
   }
 
   loadOverview(): void {
@@ -165,7 +175,9 @@ export class SubscriptionManagementComponent implements OnInit {
   }
 
   // Paginated by merchant row — a merchant's services array is never itself paginated.
-  loadPage(): void {
+  /** @param keepSelection keep the open facility when it's still on the page (language switch). */
+  loadPage(keepSelection = false): void {
+    const selectedId = keepSelection ? this.expandedId : null;
     this.pageRequest?.unsubscribe();
     this.listLoading = true;
     this.listError = false;
@@ -181,7 +193,7 @@ export class SubscriptionManagementComponent implements OnInit {
           this.accounts = page.data.map(m => this.toAccount(m));
           this.totalCount = page.totalCount;
           this.totalPages = page.totalPages;
-          this.expandedId = null;
+          this.expandedId = selectedId && this.accounts.some(a => a.id === selectedId) ? selectedId : null;
           this.listLoading = false;
         },
         error: err => {

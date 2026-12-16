@@ -2,7 +2,7 @@
 
 @if (showServiceTab) {
   <!-- Client app / service (worker) app FAQ — ?tab=service in the URL -->
-  <div class="faq-tabs" role="tablist" [class.is-service]="activeTab() === 'service'">
+  <div class="faq-tabs" role="tablist" appRovingFocus [class.is-service]="activeTab() === 'service'">
     <span class="faq-tab-indicator" aria-hidden="true"></span>
     <button type="button" role="tab" class="faq-tab" [class.active]="activeTab() === 'client'"
       [attr.aria-selected]="activeTab() === 'client'" (click)="setTab('client')">
@@ -190,7 +190,8 @@
             <!-- BUG-2739 / BUG-4090: the menu holds only write actions, each with its own permission;
                  an admin with none of them for this row gets no ⋮ button -->
             @if (hasRowActions(article)) {
-            <button class="row-menu-btn" type="button" [matMenuTriggerFor]="rowMenu"
+            <!-- #rowMenuBtn: the delete/toggle dialogs give focus back to it on close (BUG-4237). -->
+            <button class="row-menu-btn" type="button" [matMenuTriggerFor]="rowMenu" #rowMenuBtn
               [attr.aria-label]="'d3.faq.table.rowActionsAria' | translate: { name: isEn() ? (article.titleEn || article.titleAr) : (article.titleAr || article.titleEn) }">
               <i-tabler name="dots-vertical" class="icon-18"></i-tabler>
             </button>
@@ -203,19 +204,19 @@
               }
               @if (canToggle(article)) {
                 @if (article.status === 'active') {
-                  <button mat-menu-item type="button" class="menu-item-warn" (click)="toggleStatus(article)">
+                  <button mat-menu-item type="button" class="menu-item-warn" (click)="toggleStatus(article, rowMenuBtn)">
                     <i-tabler name="circle-x" class="icon-16"></i-tabler>
                     {{ 'd3.faq.menu.deactivate' | translate }}
                   </button>
                 } @else {
-                  <button mat-menu-item type="button" class="menu-item-success" (click)="toggleStatus(article)">
+                  <button mat-menu-item type="button" class="menu-item-success" (click)="toggleStatus(article, rowMenuBtn)">
                     <i-tabler name="circle-check" class="icon-16"></i-tabler>
                     {{ 'd3.faq.menu.activate' | translate }}
                   </button>
                 }
               }
               @if (can().delete) {
-                <button mat-menu-item type="button" class="menu-item-danger" (click)="deleteArticle(article)">
+                <button mat-menu-item type="button" class="menu-item-danger" (click)="deleteArticle(article, rowMenuBtn)">
                   <i-tabler name="trash" class="icon-16"></i-tabler>
                   {{ 'd3.faq.menu.delete' | translate }}
                 </button>

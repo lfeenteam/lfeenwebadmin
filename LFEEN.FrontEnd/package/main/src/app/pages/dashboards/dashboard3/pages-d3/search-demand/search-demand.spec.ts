@@ -1,9 +1,15 @@
-import { TestBed } from '@angular/core/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { NoopAnimationsModule } from '@angular/platform-browser/animations';
+import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { TablerIconsModule } from 'angular-tabler-icons';
+import * as TablerIcons from 'angular-tabler-icons/icons';
+import { of } from 'rxjs';
 import { SearchDemandService } from '../../services/search-demand.service';
+import { SearchDemandComponent } from './search-demand.component';
 import {
-  SearchDemandCity, addDays, availabilityGap, isOutsideCities, lastDays, periodDays, riyadhToday,
+  SearchDemandCity, SearchDemandReport, addDays, availabilityGap, isOutsideCities, lastDays, periodDays, riyadhToday,
 } from './search-demand.model';
 
 describe('search-demand model helpers (TAS-2854)', () => {
@@ -42,6 +48,85 @@ describe('search-demand model helpers (TAS-2854)', () => {
     expect(isOutsideCities(city)).toBeTrue();
     expect(isOutsideCities({ ...city, cityId: 0 })).toBeTrue();
     expect(isOutsideCities({ ...city, cityId: 2 })).toBeFalse();
+  });
+});
+
+describe('SearchDemandComponent city expand buttons (BUG-4224)', () => {
+  let fixture: ComponentFixture<SearchDemandComponent>;
+
+  const stats = { searches: 10, zeroResultSearches: 2, noUnitsInAreaSearches: 1, zeroResultShare: 0.2, averageResults: 3 };
+  const city = (cityId: number | null, cityNameAr: string, cityNameEn: string): SearchDemandCity => ({
+    ...stats, cityId, cityNameAr, cityNameEn, topCheckInDates: [], topPlaces: [], districts: [],
+  });
+  const report: SearchDemandReport = {
+    from: '2026-11-17', to: '2026-12-16', cityId: null, totals: stats,
+    cities: [city(1, 'الرياض', 'Riyadh'), city(2, 'جدة', 'Jeddah'), city(null, '', '')],
+  };
+
+  const buttons = (): HTMLButtonElement[] => Array.from(fixture.nativeElement.querySelectorAll('button.sd-chev'));
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      imports: [SearchDemandComponent, NoopAnimationsModule, TranslateModule.forRoot(), TablerIconsModule.pick(TablerIcons)],
+      providers: [{ provide: SearchDemandService, useValue: { getReport: () => of(structuredClone(report)) } }],
+    });
+    const translate = TestBed.inject(TranslateService);
+    translate.setTranslation('ar', {
+      d3: { searchDemand: { outsideCities: 'خارج مدن لفين', table: { details: 'التفاصيل', detailsAria: 'عرض التفاصيل: {{name}}' } } },
+    });
+    translate.use('ar');
+    fixture = TestBed.createComponent(SearchDemandComponent);
+    fixture.detectChanges();
+  });
+
+  afterEach(() => fixture?.destroy());
+
+  it('names each button after its city, so no two share a name', () => {
+    const labels = buttons().map(b => b.getAttribute('aria-label'));
+    expect(labels).toEqual(['عرض التفاصيل: الرياض', 'عرض التفاصيل: جدة', 'عرض التفاصيل: خارج مدن لفين']);
+    expect(new Set(labels).size).toBe(labels.length);
+  });
+
+  it('keeps the column header as plain "التفاصيل"', () => {
+    expect(fixture.nativeElement.querySelector('th.sd-col-chev').textContent.trim()).toBe('التفاصيل');
+  });
+
+  it('points a closed button at nothing (its details row is not rendered)', () => {
+    const first = buttons()[0];
+    expect(first.getAttribute('aria-expanded')).toBe('false');
+    expect(first.hasAttribute('aria-controls')).toBeFalse();
+    expect(fixture.nativeElement.querySelector('tr.sd-detail')).toBeNull();
+  });
+
+  it('links the opened button to the details row it shows, and unlinks on close', () => {
+    const riyadh = buttons()[0];
+    riyadh.click();
+    fixture.detectChanges();
+
+    expect(riyadh.getAttribute('aria-expanded')).toBe('true');
+    const controls = riyadh.getAttribute('aria-controls');
+    expect(controls).toBe('sd-detail-city-1');
+    const row = fixture.nativeElement.querySelector(`#${controls}`) as HTMLElement;
+    expect(row).not.toBeNull();
+    expect(row.classList).toContain('sd-detail');
+    // The details row sits right after Riyadh's row.
+    expect(riyadh.closest('tr')!.nextElementSibling).toBe(row);
+    // The others stay closed.
+    expect(buttons()[1].hasAttribute('aria-controls')).toBeFalse();
+
+    riyadh.click();
+    fixture.detectChanges();
+    expect(riyadh.getAttribute('aria-expanded')).toBe('false');
+    expect(riyadh.hasAttribute('aria-controls')).toBeFalse();
+    expect(fixture.nativeElement.querySelector('tr.sd-detail')).toBeNull();
+  });
+
+  it('gives every open row a unique id, the outside row included', () => {
+    buttons().forEach(b => b.click());
+    fixture.detectChanges();
+    const ids = Array.from(fixture.nativeElement.querySelectorAll('tr.sd-detail')).map((r: any) => r.id);
+    expect(ids).toEqual(['sd-detail-city-1', 'sd-detail-city-2', 'sd-detail-outside']);
+    buttons().forEach((b, i) => expect(b.getAttribute('aria-controls')).toBe(ids[i]));
   });
 });
 

@@ -27,6 +27,7 @@ import { ReviewConfirmDialogComponent } from '../build-review/review-confirm-dia
 import { HasUnsavedChanges } from 'src/app/guards/unsaved-changes.guard';
 import { confirmLeaveUnsaved } from 'src/app/utils/confirm-leave-unsaved.util';
 import { NumericInputDirective } from '../../directives/numeric-input.directive';
+import { FieldErrorDirective } from '../../directives/field-error.directive';
 
 type GeneralField = keyof UpdatePlatformGeneralSettings;
 
@@ -71,7 +72,7 @@ interface LoginLog {
 @Component({
   selector: 'app-platform-settings',
   standalone: true,
-  imports: [CommonModule, FormsModule, TablerIconsModule, TranslateModule, MaterialModule, NumericInputDirective],
+  imports: [CommonModule, FormsModule, TablerIconsModule, TranslateModule, MaterialModule, NumericInputDirective, FieldErrorDirective],
   templateUrl: './platform-settings.component.html',
   styleUrl: './platform-settings.component.scss'
 })
@@ -311,6 +312,8 @@ export class PlatformSettingsComponent implements OnInit, OnDestroy, HasUnsavedC
     const firstInvalid = GENERAL_FIELD_ORDER.find(f => errors[f]);
     if (firstInvalid) {
       this.fieldErrors = errors;
+      // Render first so the field is already marked and linked to its message when focus lands (BUG-4210).
+      this.cdr.detectChanges();
       document.getElementById(firstInvalid)?.focus();
       return;
     }
@@ -442,6 +445,9 @@ export class PlatformSettingsComponent implements OnInit, OnDestroy, HasUnsavedC
         min: errorKey === REWARD_MIN_AMOUNT_KEY ? this.rewardMin() : REVIEW_REWARD_LIMITS.min,
         max: this.rewardMax(),
       });
+      // From the save button too: land on the field so its reason is read out (BUG-4210).
+      this.cdr.detectChanges();
+      document.getElementById('rewardAmount')?.focus();
       return;
     }
     this.saveReward({ isEnabled: true, amountSar: amount as number });

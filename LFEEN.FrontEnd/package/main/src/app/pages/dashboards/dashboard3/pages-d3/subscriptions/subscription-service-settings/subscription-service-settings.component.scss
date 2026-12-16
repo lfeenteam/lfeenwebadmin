@@ -198,7 +198,7 @@
   }
 
   &.state-stopped {
-    color: var(--d3-red-600);
+    color: var(--d3-danger-text);
     background-color: var(--d3-red-50);
     border-color: var(--d3-red-200);
   }

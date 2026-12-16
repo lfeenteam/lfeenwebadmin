@@ -35,10 +35,11 @@ import { ToastrService } from 'ngx-toastr';
 import { OfferConfirmDialogComponent } from './components/offer-confirm-dialog/offer-confirm-dialog.component';
 import { CopyService } from '../../services/copy.service';
 import { captureDialogTrigger, refocusDialogTrigger } from 'src/app/utils/dialog-trigger-focus.util';
+import { RovingFocusDirective } from '../../directives/roving-focus.directive';
 @Component({
   selector: 'app-platform-offer-detail',
   standalone: true,
-  imports: [CommonModule, RouterModule, TranslateModule, TablerIconsModule, DashboardEmptyComponent, AppPluralPipe],
+  imports: [CommonModule, RouterModule, TranslateModule, TablerIconsModule, DashboardEmptyComponent, AppPluralPipe, RovingFocusDirective],
   templateUrl: './platform-offer-detail.component.html',
   styleUrls: ['./platform-offers.component.scss', './platform-offers-layout.scss'],
 })

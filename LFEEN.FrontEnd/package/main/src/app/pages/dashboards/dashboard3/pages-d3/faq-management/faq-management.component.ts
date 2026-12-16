@@ -11,7 +11,8 @@ import { MaterialModule } from 'src/app/material.module';
 import { MatDialog } from '@angular/material/dialog';
 import { ToastrService } from 'ngx-toastr';
 import { AddFaqDialogComponent } from './components/add-faq-dialog/add-faq-dialog.component';
-import { DeleteConfirmDialogComponent } from '../team-management/components/delete-confirm-dialog/delete-confirm-dialog.component';
+import { DELETE_CONFIRM_A11Y, DeleteConfirmDialogComponent } from '../team-management/components/delete-confirm-dialog/delete-confirm-dialog.component';
+import { refocusMenuTrigger } from 'src/app/utils/dialog-trigger-focus.util';
 import { DashboardLoadingComponent } from 'src/app/components/dashboard3/dashboard-loading/dashboard-loading.component';
 import { DashboardEmptyComponent } from 'src/app/components/dashboard3/dashboard-empty/dashboard-empty.component';
 import { FAQ_DEPARTMENT_OPTIONS, FaqArticle, FaqArticleDto, FaqDepartment, FaqDepartmentOption } from './interfaces/faq.model';
@@ -21,13 +22,14 @@ import { extractApiErrorMessage } from '../../utils/api-error.util';
 import { PermissionService } from '../../services/permission.service';
 import { canToggleActive } from 'src/app/guards/page-access';
 import { CountUpDirective } from '../../directives/count-up.directive';
+import { RovingFocusDirective } from '../../directives/roving-focus.directive';
 
 type FaqTab = 'client' | 'service';
 
 @Component({
   selector: 'app-faq-management',
   standalone: true,
-  imports: [CommonModule, TranslateModule, TablerIconsModule, MaterialModule, DashboardLoadingComponent, DashboardEmptyComponent, ServiceFaqManagementComponent, CountUpDirective],
+  imports: [CommonModule, TranslateModule, TablerIconsModule, MaterialModule, DashboardLoadingComponent, DashboardEmptyComponent, ServiceFaqManagementComponent, CountUpDirective, RovingFocusDirective],
   templateUrl: './faq-management.component.html',
   styleUrl: './faq-management.component.scss'
 })
@@ -277,7 +279,8 @@ export class FaqManagementComponent implements OnInit {
     this.toastr.error(extractApiErrorMessage(err, this.translate.instant('d3.toast.errorOp')));
   }
 
-  toggleStatus(article: FaqArticle): void {
+  /** `trigger`: the row's ⋮ button — the menu item that opened the dialog is gone when it closes (BUG-4237). */
+  toggleStatus(article: FaqArticle, trigger?: HTMLElement): void {
     if (!this.canToggle(article)) return;
     const isActivating = article.status === 'inactive';
     const titleKey = isActivating ? 'd3.faq.toggle.activateTitle' : 'd3.faq.toggle.deactivateTitle';
@@ -286,10 +289,12 @@ export class FaqManagementComponent implements OnInit {
     const dialogRef = this.dialog.open(DeleteConfirmDialogComponent, {
       width: '440px',
       data: { title: titleKey, message: messageKey, tone: isActivating ? 'success' : 'warning' },
-      panelClass: 'custom-confirm-dialog'
+      panelClass: 'custom-confirm-dialog',
+      ...DELETE_CONFIRM_A11Y
     });
 
     dialogRef.afterClosed().subscribe(confirmed => {
+      refocusMenuTrigger(trigger);
       if (!confirmed) return;
 
       const request$ = isActivating
@@ -306,15 +311,17 @@ export class FaqManagementComponent implements OnInit {
     });
   }
 
-  deleteArticle(article: FaqArticle): void {
+  deleteArticle(article: FaqArticle, trigger?: HTMLElement): void {
     if (!this.can().delete) return;
     const dialogRef = this.dialog.open(DeleteConfirmDialogComponent, {
       width: '440px',
       data: { title: 'd3.faq.delete.title', message: 'd3.faq.delete.message' },
-      panelClass: 'custom-confirm-dialog'
+      panelClass: 'custom-confirm-dialog',
+      ...DELETE_CONFIRM_A11Y
     });
 
     dialogRef.afterClosed().subscribe(confirmed => {
+      refocusMenuTrigger(trigger);
       if (!confirmed) return;
 
       this.faqService.deleteArticle(article.externalId).subscribe({

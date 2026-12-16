@@ -9,8 +9,8 @@ import {
   UrlSegment,
   UrlTree,
 } from '@angular/router';
-import { TranslateService } from '@ngx-translate/core';
 import { CoreService } from '../services/core.service';
+import { TranslateLanguageService } from '../services/translate-language.service';
 
 const SUPPORTED_LANGS = ['ar', 'en'];
 
@@ -69,7 +69,7 @@ function fallbackLanguage(core: CoreService): string {
  */
 function syncLanguageFromRoute(route: ActivatedRouteSnapshot): boolean {
   const core = inject(CoreService);
-  const translate = inject(TranslateService);
+  const translate = inject(TranslateLanguageService);
 
   // ':lang' is not a path-less route, so a deep child snapshot may not carry the
   // param — walk up until we find it.
@@ -85,9 +85,8 @@ function syncLanguageFromRoute(route: ActivatedRouteSnapshot): boolean {
   if (core.getLanguage() !== lang) {
     core.setOptions({ language: lang, dir: lang === 'ar' ? 'rtl' : 'ltr' });
   }
-  if (translate.currentLang !== lang) {
-    translate.use(lang);
-  }
+  // Runs on every route level of the navigation: the service makes the repeats no-ops (BUG-4154).
+  translate.use(lang);
   return true;
 }
 

@@ -1,4 +1,6 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, input, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy, Component, DestroyRef, ElementRef, afterNextRender, computed, inject, input, signal,
+} from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
   ApexAnnotations, ApexAxisChartSeries, ApexChart, ApexDataLabels, ApexFill, ApexGrid, ApexLegend, ApexMarkers,
@@ -7,7 +9,7 @@ import {
 import { TranslateService } from '@ngx-translate/core';
 import { ThemeService } from 'src/app/services/theme.service';
 import { MonitoringSeriesPoint, P95_GOOD_MS, P95_WARN_MS } from '../monitoring.model';
-import { fmtHourLabel, fmtInt, fmtMs } from '../monitoring-format';
+import { axisLabelsForWidth, fmtHourLabel, fmtInt, fmtMs } from '../monitoring-format';
 
 interface ChartOptions {
   series: ApexAxisChartSeries;
@@ -35,9 +37,26 @@ const GOOD_TOKEN = '--d3-green-700';
 const SLOW_ZONE_TOKEN = '--d3-red-50';
 const AXIS_TOKEN = '--d3-slate-500';
 const GRID_TOKEN = '--d3-slate-100';
-const MAX_X_LABELS = 8;
 /** The ms axis always shows the 2 s line with room above it. */
 const MIN_MS_AXIS = 2400;
+/** Room taken by the two y axes and the grid padding (the x labels get the rest of the width). */
+const Y_AXES_WIDTH = 96;
+const X_LABEL_FONT = "600 11px Cairo, sans-serif";
+
+let measureCtx: CanvasRenderingContext2D | null | undefined;
+/** Width in px of an x-axis label (same font as the axis); a safe estimate without canvas. */
+function measureLabel(text: string): number {
+  if (measureCtx === undefined) {
+    measureCtx = typeof document !== 'undefined' ? document.createElement('canvas').getContext('2d') : null;
+  }
+  if (!measureCtx) return text.length * 7;
+  measureCtx.font = X_LABEL_FONT;
+  return measureCtx.measureText(text).width;
+}
+
+function sameLabels(a: string[], b: string[]): boolean {
+  return a.length === b.length && a.every((v, i) => v === b[i]);
+}
 
 function escapeHtml(text: string): string {
   return text.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
@@ -66,13 +85,16 @@ function niceMax(v: number): number {
   imports: [NgApexchartsModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div class="mc" [attr.dir]="'ltr'">
-      @let o = options();
-      <apx-chart
-        [series]="o.series" [chart]="o.chart" [xaxis]="o.xaxis" [yaxis]="o.yaxis" [stroke]="o.stroke"
-        [fill]="o.fill" [grid]="o.grid" [dataLabels]="o.dataLabels" [tooltip]="o.tooltip" [markers]="o.markers"
-        [plotOptions]="o.plotOptions" [legend]="o.legend" [annotations]="o.annotations" [colors]="o.colors">
-      </apx-chart>
+    <div class="mc" [attr.dir]="'ltr'" [style.min-height.px]="width() ? null : height()">
+      <!-- Drawn once the width is known, so the x labels are picked for the real size. -->
+      @if (width() > 0) {
+        @let o = options();
+        <apx-chart
+          [series]="o.series" [chart]="o.chart" [xaxis]="o.xaxis" [yaxis]="o.yaxis" [stroke]="o.stroke"
+          [fill]="o.fill" [grid]="o.grid" [dataLabels]="o.dataLabels" [tooltip]="o.tooltip" [markers]="o.markers"
+          [plotOptions]="o.plotOptions" [legend]="o.legend" [annotations]="o.annotations" [colors]="o.colors">
+        </apx-chart>
+      }
     </div>
   `,
   styleUrl: './monitoring-chart.component.scss',
@@ -90,11 +112,34 @@ export class MonitoringChartComponent {
   readonly height = input(280);
 
   readonly lang = signal(this.translate.currentLang || 'ar');
+  /** Width of the chart in px (0 until measured). */
+  readonly width = signal(0);
+
+  /**
+   * The x-axis label of each point ('' = none), picked for the chart's width (BUG-3871). Only
+   * a different set of labels redraws the chart, not every pixel of a resize.
+   */
+  private readonly axisLabels = computed(
+    () => axisLabelsForWidth(this.points() ?? [], this.lang(), this.width() - Y_AXES_WIDTH, measureLabel),
+    { equal: sameLabels },
+  );
 
   constructor() {
+    const destroyRef = inject(DestroyRef);
+    const host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+
     this.translate.onLangChange
-      .pipe(takeUntilDestroyed(inject(DestroyRef)))
+      .pipe(takeUntilDestroyed(destroyRef))
       .subscribe(e => this.lang.set(e.lang));
+
+    afterNextRender(() => {
+      const read = () => this.width.set(Math.round(host.getBoundingClientRect().width));
+      read();
+      if (typeof ResizeObserver === 'undefined') return;
+      const observer = new ResizeObserver(read);
+      observer.observe(host);
+      destroyRef.onDestroy(() => observer.disconnect());
+    });
   }
 
   readonly options = computed<ChartOptions>(() => {
@@ -103,8 +148,7 @@ export class MonitoringChartComponent {
     const showAvg = this.showAvg();
     this.theme.resolved(); // colours follow light / dark
 
-    const withDay = points.length > 25;
-    const axisLabels = points.map(p => fmtHourLabel(p.hourUtc, lang, withDay));
+    const axisLabels = this.axisLabels();
     const tipLabels = points.map(p => fmtHourLabel(p.hourUtc, lang, true, true));
 
     const t = (k: string) => this.translate.instant(`d3.monitoring.chart.${k}`);
@@ -195,8 +239,11 @@ export class MonitoringChartComponent {
         padding: { left: 8, right: 8, top: 0, bottom: 0 },
       },
       xaxis: {
+        // Points without a label are '' (axisLabelsForWidth). 'dataPoints' = one slot per point and
+        // keeps ApexCharts' own overlap check on as a safety net; a numeric tickAmount would turn it
+        // off and space labels by count instead of by width (BUG-3871).
         categories: axisLabels,
-        tickAmount: Math.min(MAX_X_LABELS, Math.max(1, points.length - 1)),
+        tickAmount: 'dataPoints',
         labels: { rotate: 0, hideOverlappingLabels: true, trim: false, style: labelStyle },
         axisBorder: { show: true, color: c.grid },
         axisTicks: { show: false },

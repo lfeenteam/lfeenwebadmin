@@ -763,8 +763,28 @@
   border-color: var(--d3-ink-900);
   background: var(--d3-stone-100);
 }
+// BUG-4217: visually hidden, not display:none — display:none took the file input out of
+// the Tab order and the accessibility tree, so the banner could only be picked by mouse.
+// Hidden this way it stays a Tab stop named by the label text, Enter/Space open the file
+// picker, its aria-describedby (hint/error) is read, and a label click still opens it.
 .upload input {
-  display: none;
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+  opacity: 0;
+}
+// The input itself is invisible, so show the keyboard focus ring on the whole drop zone.
+.upload:has(input:focus-visible) {
+  outline: 2px solid var(--d3-ink-900);
+  outline-offset: 2px;
+  border-color: var(--d3-ink-900);
 }
 .upload img {
   position: absolute;

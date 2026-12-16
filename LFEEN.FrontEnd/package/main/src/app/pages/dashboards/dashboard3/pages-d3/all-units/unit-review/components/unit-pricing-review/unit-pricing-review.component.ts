@@ -23,6 +23,7 @@ import { ToastrService } from 'ngx-toastr';
 import { sectionDecisionMessage } from '../../section-decision-message';
 import { AppAmountPipe } from 'src/app/pipes/app-amount.pipe';
 import { UnitReviewStepperComponent } from '../unit-review-stepper/unit-review-stepper.component';
+import { RovingFocusDirective } from '../../../../../directives/roving-focus.directive';
 
 interface CalendarDay {
   day: number | null;
@@ -71,7 +72,7 @@ interface PlatformPricingRow {
 @Component({
   selector: 'app-unit-pricing-review',
   standalone: true,
-  imports: [CommonModule, FormsModule, TablerIconsModule, TranslateModule, MaterialModule, UnitLoadStateComponent, AppAmountPipe, UnitReviewStepperComponent],
+  imports: [CommonModule, FormsModule, TablerIconsModule, TranslateModule, MaterialModule, UnitLoadStateComponent, AppAmountPipe, UnitReviewStepperComponent, RovingFocusDirective],
   templateUrl: './unit-pricing-review.component.html',
   styleUrls: ['./unit-pricing-review.component.scss', '../../unit-section-shell.scss', './unit-pricing-layout.scss']
 })

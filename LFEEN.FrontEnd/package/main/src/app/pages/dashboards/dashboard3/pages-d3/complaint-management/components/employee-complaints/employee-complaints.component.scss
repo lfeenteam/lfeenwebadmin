@@ -29,7 +29,7 @@
   @extend %ec-pill;
 
   &[data-reason='noservice']           { border-color: var(--d3-amber-200); background: var(--d3-amber-50); color: var(--d3-amber-700); }
-  &[data-reason='inappropriatemanner'] { border-color: var(--d3-red-200);   background: var(--d3-red-50);   color: var(--d3-red-600); }
+  &[data-reason='inappropriatemanner'] { border-color: var(--d3-red-200);   background: var(--d3-red-50);   color: var(--d3-danger-text); }
   &[data-reason='dissatisfaction']     { border-color: var(--d3-orange-200, var(--d3-amber-200)); background: var(--d3-orange-50, var(--d3-amber-50)); color: var(--d3-orange-700, var(--d3-amber-700)); }
 }
 

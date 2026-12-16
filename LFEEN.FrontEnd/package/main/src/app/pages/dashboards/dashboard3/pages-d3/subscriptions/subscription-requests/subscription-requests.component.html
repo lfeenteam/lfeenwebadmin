@@ -15,7 +15,7 @@
   </header>
 
   <!-- Status tabs with counts -->
-  <div class="rq-tabs" role="tablist" [attr.aria-label]="'d3.subscriptionRequests.table.status' | translate">
+  <div class="rq-tabs" role="tablist" appRovingFocus [attr.aria-label]="'d3.subscriptionRequests.table.status' | translate">
     @if (thumb) {
       <span class="rq-tabs__thumb" [class.is-ready]="thumbReady" aria-hidden="true"
         [style.width.px]="thumb.width" [style.height.px]="thumb.height"

@@ -13,6 +13,7 @@ import { ControlCenterError, parseControlCenterError } from '../../interfaces/co
 import { SettingBounds, SettingField, applySettings, fieldGroup, fieldLabel, settingBounds, settingFields } from '../../interfaces/health-view.util';
 import { JsonObject } from '../../interfaces/ops-alerts.model';
 import { ControlCenterService } from '../../services/control-center.service';
+import { NumericInputDirective } from '../../../../directives/numeric-input.directive';
 
 type SettingValue = number | boolean | string | null;
 
@@ -24,7 +25,7 @@ type SettingValue = number | boolean | string | null;
 @Component({
   selector: 'app-health-settings',
   standalone: true,
-  imports: [CommonModule, FormsModule, MaterialModule, TablerIconsModule, TranslateModule, DashboardEmptyComponent, DashboardLoadingComponent],
+  imports: [CommonModule, FormsModule, MaterialModule, TablerIconsModule, TranslateModule, NumericInputDirective, DashboardEmptyComponent, DashboardLoadingComponent],
   templateUrl: './health-settings.component.html',
   styleUrl: './health-settings.component.scss'
 })

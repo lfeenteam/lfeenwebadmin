@@ -1,4 +1,4 @@
-<div class="tabs-wrapper" [class.no-border]="noBorder" role="tablist">
+<div class="tabs-wrapper" [class.no-border]="noBorder" role="tablist" appRovingFocus>
   <button mat-button class="tab-btn" role="tab" [class.active]="activeTab === 'structure'"
     [attr.aria-selected]="activeTab === 'structure'" (click)="tabChange.emit('structure')">
     <span class="tab-inner">

@@ -1,4 +1,4 @@
-import { Component, DestroyRef, inject } from '@angular/core';
+import { ChangeDetectorRef, Component, DestroyRef, ElementRef, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -42,6 +42,8 @@ import { LoginService } from 'src/app/pages/dashboards/dashboard3/services/login
 import { PAGE_ACCESS, canAccessPage } from 'src/app/guards/page-access';
 import { PAGE_FLAGS } from 'src/app/config/page-flags';
 import { RovingFocusDirective } from '../../../../pages/dashboards/dashboard3/directives/roving-focus.directive';
+import { FieldErrorDirective } from '../../../../pages/dashboards/dashboard3/directives/field-error.directive';
+import { focusFirstInvalid } from 'src/app/utils/focus-first-invalid.util';
 
 /**
  * Search terms for finding a merchant's demo account: the phone's last 9 digits (matches both
@@ -70,7 +72,7 @@ type PreviewState = 'idle' | 'loading' | 'ready' | 'error';
 @Component({
   selector: 'app-sanction-action-dialog',
   standalone: true,
-  imports: [RovingFocusDirective, CommonModule, FormsModule, RouterLink, MaterialModule, TablerIconsModule, TranslateModule, SanctionEndFieldComponent],
+  imports: [RovingFocusDirective, CommonModule, FormsModule, RouterLink, MaterialModule, TablerIconsModule, TranslateModule, SanctionEndFieldComponent, FieldErrorDirective],
   templateUrl: './sanction-action-dialog.component.html',
   styleUrls: ['../sanction-dialog.scss'],
 })
@@ -81,6 +83,8 @@ export class SanctionActionDialogComponent {
   private translate = inject(TranslateService);
   private toastr = inject(ToastrService);
   private destroyRef = inject(DestroyRef);
+  private cdr = inject(ChangeDetectorRef);
+  private host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   readonly levels = SANCTION_LEVELS;
   readonly maxLength = SANCTION_REASON_MAX_LENGTH;
@@ -394,15 +398,19 @@ export class SanctionActionDialogComponent {
       case 'SANCTION_REASON_REQUIRED':
         unlock();
         this.reasonError = message || this.translate.instant('d3.sanctions.dialog.errors.reasonRequired');
+        // The confirm button was disabled while sending: land on the field the server refused (BUG-4210).
+        focusFirstInvalid(this.cdr, this.host.nativeElement);
         return;
       case 'SANCTION_END_REQUIRED':
       case 'SANCTION_END_TOO_FAR':
         unlock();
         this.endError = message || this.translate.instant(code === 'SANCTION_END_TOO_FAR' ? 'd3.sanctions.dialog.errors.endTooFar' : 'd3.sanctions.dialog.errors.endRequired');
+        focusFirstInvalid(this.cdr, this.host.nativeElement);
         return;
       case 'SANCTION_BOOKINGS_ACTION_INVALID':
         unlock();
         this.bookingsError = message || this.translate.instant('d3.toast.errorOp');
+        focusFirstInvalid(this.cdr, this.host.nativeElement);
         return;
       case 'SANCTION_IN_PROGRESS':
         unlock();

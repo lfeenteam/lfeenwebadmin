@@ -28,7 +28,7 @@
   } @else {
     <!-- filters -->
     <div class="sl-tools">
-      <div class="sl-chips" role="tablist" [attr.aria-label]="'d3.lfeenPayments.clients.col.status' | translate">
+      <div class="sl-chips" role="tablist" appRovingFocus [attr.aria-label]="'d3.lfeenPayments.clients.col.status' | translate">
         @for (f of filters; track f) {
           <button type="button" role="tab" class="sl-chip" [class.is-on]="filter === f" [attr.aria-selected]="filter === f" [attr.data-f]="f" (click)="setFilter(f)">
             @if (f) { <span class="sl-dot" aria-hidden="true"></span> }

@@ -9,7 +9,10 @@ import { TablerIconsModule } from 'angular-tabler-icons';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { DashboardEmptyComponent } from 'src/app/components/dashboard3/dashboard-empty/dashboard-empty.component';
 import { DashboardLoadingComponent } from 'src/app/components/dashboard3/dashboard-loading/dashboard-loading.component';
-import { catchError, forkJoin, of } from 'rxjs';
+import { Subscription, catchError, forkJoin, of } from 'rxjs';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { CoreService } from 'src/app/services/core.service';
+import { languageSwitches } from 'src/app/pages/dashboards/dashboard3/utils/language-switch.util';
 import {
   OfferPriceKind,
   SubscriptionCatalogItem,
@@ -46,6 +49,9 @@ export class SubscriptionSettingsComponent implements OnInit {
   private toastr = inject(ToastrService);
   private dialog = inject(MatDialog);
   private rowLinks = inject(RowLinkService);
+  private core = inject(CoreService);
+  /** The catalog load in flight — a newer one (language switch, retry) replaces it. */
+  private catalogRequest?: Subscription;
 
   constructor(private translate: TranslateService, private router: Router) {}
 
@@ -113,13 +119,19 @@ export class SubscriptionSettingsComponent implements OnInit {
   // failing only blanks the price box — the cards still load.
   ngOnInit(): void {
     this.loadCatalog();
+
+    // categoryLabel comes back per Accept-Language — refetch on a language switch (BUG-4155).
+    languageSwitches(this.translate, this.core.getLanguage())
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => this.loadCatalog());
   }
 
   loadCatalog(): void {
     this.isLoading = true;
     this.loadError = false;
     this.loadForbidden = false;
-    forkJoin({
+    this.catalogRequest?.unsubscribe();
+    this.catalogRequest = forkJoin({
       catalog: this.subscriptionsService.getCatalog(),
       pricing: this.subscriptionsService.getPricing().pipe(catchError(() => of([] as SubscriptionPricingItem[]))),
       options: this.subscriptionsService.getPeriodOptions().pipe(catchError(() => of([] as SubscriptionPeriodOption[]))),

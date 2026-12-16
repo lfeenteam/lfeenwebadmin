@@ -96,7 +96,7 @@
   &--pending  { color: var(--d3-amber-700); background: var(--d3-amber-50); }
   &--update   { color: var(--d3-blue-700); background: var(--d3-blue-50); }
   &--approved { color: var(--d3-emerald-600); background: var(--d3-emerald-50); }
-  &--rejected { color: var(--d3-red-600); background: var(--d3-red-50); }
+  &--rejected { color: var(--d3-danger-text); background: var(--d3-red-50); }
   &--muted    { color: var(--d3-ink-600); background: var(--d3-ink-100); }
   &--visible  { color: var(--d3-ink-900); background: var(--d3-ink-50); }
 }
@@ -168,7 +168,7 @@
   background: var(--d3-red-50);
   border-radius: 14px;
   padding: 12px 14px;
-  color: var(--d3-red-600);
+  color: var(--d3-danger-text);
 
   i-tabler { width: 18px; height: 18px; flex-shrink: 0; ::ng-deep svg { width: 18px; height: 18px; } }
   strong { font-size: 12px; }

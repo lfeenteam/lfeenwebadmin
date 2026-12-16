@@ -110,8 +110,9 @@
                       multiple
                       (selectionChange)="onRoleChange()"
                       [aria-label]="'d3.teamManagement.addEmployeeDialog.jobRole' | translate"
+                      aria-describedby="add-emp-role-hint"
                       [placeholder]="'d3.teamManagement.addEmployeeDialog.jobRolePlaceholder' | translate"
-                      panelClass="add-emp-select-panel">
+                      [panelClass]="['add-emp-select-panel', 'add-emp-select-panel--multi']">
             <mat-select-trigger>{{ getSelectedRoleName() }}</mat-select-trigger>
             @for (role of roleOptions; track role.id) {
               <mat-option [value]="role.id">
@@ -125,6 +126,9 @@
             }
           </mat-select>
         </mat-form-field>
+        <p id="add-emp-role-hint" class="field-hint-msg">
+          {{ 'd3.teamManagement.addEmployeeDialog.jobRoleMultiHint' | translate }}
+        </p>
         @if (employeeForm.get('roleIds')?.invalid && employeeForm.get('roleIds')?.touched) {
           <p class="field-error-msg">
             {{ 'd3.teamManagement.addEmployeeDialog.validation.roleRequired' | translate }}

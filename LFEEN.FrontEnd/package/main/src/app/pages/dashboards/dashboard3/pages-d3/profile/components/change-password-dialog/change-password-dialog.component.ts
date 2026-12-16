@@ -9,6 +9,7 @@ import { ToastrService } from 'ngx-toastr';
 import { LoginService } from '../../../../services/login/login.service';
 import { extractApiErrorMessage, extractApiFieldErrors } from '../../../../utils/api-error.util';
 import { PASSWORD_RULES, PasswordRuleKey, passwordComplexityValidator } from '../../../../utils/password-rules.util';
+import { FieldErrorDirective } from '../../../../directives/field-error.directive';
 
 function passwordsMatchValidator(control: AbstractControl): ValidationErrors | null {
   const newPassword = control.get('newPassword')?.value;
@@ -36,7 +37,7 @@ const FIELD_CONTROLS: Record<string, 'currentPassword' | 'newPassword' | 'confir
 @Component({
   selector: 'app-change-password-dialog',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, MaterialModule, TablerIconsModule, TranslateModule],
+  imports: [CommonModule, ReactiveFormsModule, MaterialModule, TablerIconsModule, TranslateModule, FieldErrorDirective],
   templateUrl: './change-password-dialog.component.html',
   styleUrl: './change-password-dialog.component.scss'
 })
@@ -80,6 +81,16 @@ export class ChangePasswordDialogComponent {
 
   serverErrors(name: string): string[] {
     return this.form.get(name)?.errors?.['server'] ?? [];
+  }
+
+  /** True while any message shows under this field — the same conditions as the template (BUG-4210). */
+  errorShown(name: 'currentPassword' | 'newPassword' | 'confirmPassword'): boolean {
+    const control = this.form.get(name);
+    if (control?.hasError('required') && control.touched) return true;
+    if (this.serverErrors(name).length) return true;
+    if (name === 'newPassword') return !!this.form.errors?.['sameAsCurrent'] && this.showErrors(name);
+    if (name === 'confirmPassword') return !!this.form.errors?.['passwordsMismatch'] && this.showErrors(name);
+    return false;
   }
 
   save(): void {

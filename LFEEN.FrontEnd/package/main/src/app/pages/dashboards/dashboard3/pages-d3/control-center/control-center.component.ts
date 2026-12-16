@@ -19,6 +19,7 @@ import { AlertsHealthComponent } from './alerts-health/alerts-health.component';
 import { APP_RUNTIME_PERMISSIONS, hasAppRuntimePermission } from './interfaces/control-center-permissions';
 import { LoginService } from '../../services/login/login.service';
 import { ActivatedRoute, Router } from '@angular/router';
+import { RovingFocusDirective } from '../../directives/roving-focus.directive';
 
 const DEFAULT_TAB: ControlCenterTab = 'maintenance';
 
@@ -29,7 +30,7 @@ const DEFAULT_TAB: ControlCenterTab = 'maintenance';
 @Component({
   selector: 'app-control-center',
   standalone: true,
-  imports: [CommonModule, TablerIconsModule, TranslateModule, AppPluralPipe, DashboardEmptyComponent, DashboardLoadingComponent, AppUpdatesComponent, MaintenanceComponent, SeasonalThemesComponent, AlertsHealthComponent],
+  imports: [CommonModule, TablerIconsModule, TranslateModule, AppPluralPipe, DashboardEmptyComponent, DashboardLoadingComponent, AppUpdatesComponent, MaintenanceComponent, SeasonalThemesComponent, AlertsHealthComponent, RovingFocusDirective],
   templateUrl: './control-center.component.html',
   styleUrl: './control-center.component.scss'
 })

@@ -268,6 +268,9 @@
       td.cn-wide { grid-column: 1 / -1; }
       td.cn-empty { grid-column: 1 / -1; }
       .cn-cell { white-space: normal; word-break: break-word; }
+      // The global `.table-responsive td { white-space: nowrap }` reaches names and sub-lines too:
+      // a long unit/partner name ran past the card edge and was clipped with no "…" (BUG-4161).
+      .cn-name, .cn-sub { white-space: normal; word-break: break-word; }
     }
   }
 }

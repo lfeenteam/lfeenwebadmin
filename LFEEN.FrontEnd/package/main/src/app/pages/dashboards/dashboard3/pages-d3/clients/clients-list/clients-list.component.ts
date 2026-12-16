@@ -19,6 +19,7 @@ import { ClientsService } from '../../../services/clients.service';
 import { ClientListItem, ClientProfileFilter, ClientSanctionFilter, clientName } from '../../../interfaces/client.model';
 import { isForbiddenError } from '../../../utils/transport-error.util';
 import { ADMIN_SEARCH_MAX_LENGTH, clampSearch } from '../../../utils/search-text.util';
+import { RovingFocusDirective } from '../../../directives/roving-focus.directive';
 
 const PAGE_SIZE = 20;
 const SANCTION_VALUES: ClientSanctionFilter[] = ['', 'active', 'suspension', 'ban', 'none'];
@@ -32,7 +33,7 @@ const PROFILE_VALUES: ClientProfileFilter[] = ['', 'completed', 'incomplete'];
   selector: 'app-clients-list',
   standalone: true,
   imports: [CommonModule, FormsModule, TablerIconsModule, TranslateModule, DashboardEmptyComponent, DashboardLoadingComponent,
-    SanctionBadgesComponent, SanctionsLogComponent, AppPluralPipe, SanctionSelectComponent],
+    SanctionBadgesComponent, SanctionsLogComponent, AppPluralPipe, SanctionSelectComponent, RovingFocusDirective],
   templateUrl: './clients-list.component.html',
   styleUrl: './clients-list.component.scss',
 })

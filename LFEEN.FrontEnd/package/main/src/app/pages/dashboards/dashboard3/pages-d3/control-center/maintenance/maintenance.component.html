@@ -59,6 +59,13 @@
         </div>
       }
 
+      @if (expiredNote; as note) {
+        <div class="cc-info-note">
+          <i-tabler name="clock" class="icon-16"></i-tabler>
+          <span>{{ note }}</span>
+        </div>
+      }
+
       <div class="cc-toggle-row">
         <div class="cc-stack">
           <strong>
@@ -180,7 +187,7 @@
   <aside class="cc-preview">
     <header class="cc-preview-head">
       <span>{{ 'd3.controlCenter.preview.title' | translate }}</span>
-      <span class="cc-badge">{{ 'd3.controlCenter.preview.badge' | translate }}</span>
+      <span class="cc-badge">{{ (form.controls.enabled.value ? 'd3.controlCenter.preview.badge' : 'd3.controlCenter.preview.badgeOff') | translate }}</span>
     </header>
 
     <div class="cc-preview-stage">

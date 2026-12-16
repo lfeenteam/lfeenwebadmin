@@ -183,6 +183,8 @@ export class ForecastComponent {
     });
   });
   readonly cityLabel = computed(() => {
+    // instant() isn't a signal: read lang() so "All cities" follows a language switch (BUG-4155).
+    this.lang();
     const key = this.city();
     if (key === ALL_CITIES) return this.translate.instant('d3.forecast.allCities') as string;
     return this.cityOptions().find((o) => o.key === key)?.label ?? key;

@@ -12,6 +12,7 @@ import { ToastrService } from 'ngx-toastr';
 import { appLocale } from 'src/app/utils/locale-format.util';
 import { hasAtMostDecimals } from '../../../utils/number-validators';
 import { NumericInputDirective } from '../../../directives/numeric-input.directive';
+import { FieldErrorDirective } from '../../../directives/field-error.directive';
 
 /** NameAr/NameEn are nvarchar(100) on SubscriptionServicePeriodOption. */
 const NAME_MAX = 100;
@@ -50,7 +51,7 @@ const PRESETS: DurationPreset[] = [
 @Component({
   selector: 'app-period-option-dialog',
   standalone: true,
-  imports: [CommonModule, FormsModule, MaterialModule, TranslateModule, TablerIconsModule, NumericInputDirective],
+  imports: [CommonModule, FormsModule, MaterialModule, TranslateModule, TablerIconsModule, NumericInputDirective, FieldErrorDirective],
   templateUrl: './period-option-dialog.component.html',
   styleUrls: [
     '../subscription-discount-codes/create-discount-code-dialog/create-discount-code-dialog.component.scss',

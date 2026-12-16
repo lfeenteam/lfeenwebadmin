@@ -49,6 +49,8 @@ export class ContactUsManagementComponent implements OnInit, OnDestroy {
   readonly canClose = computed(() => this.login.permissions().some(p => p.toLowerCase() === 'contactus.close'.toLowerCase()));
   items = signal<ContactUsListItem[]>([]); loading = signal(false); error = signal(''); forbidden = signal(false);
   selected = signal<ContactUsDetail | null>(null); detailLoading = signal(false); detailError = signal('');
+  /** Small screens clamp a long subject in the drawer header; tapping it shows the whole subject. */
+  subjectOpen = signal(false);
   status = signal<ContactUsStatus | 'all'>('all'); search = ''; page = signal(1); pageSize = 20;
   totalCount = signal(0); totalPages = signal(1); closeDialogOpen = signal(false); closing = signal(false); closeNote = '';
   previewAttachment = signal<ContactUsAttachment | null>(null);
@@ -232,7 +234,7 @@ export class ContactUsManagementComponent implements OnInit, OnDestroy {
   private openById(externalId: string, trigger?: Event, listedStatus?: ContactUsStatus): void {
     this.detailRequest?.unsubscribe();
     this.drawerTrigger = trigger?.currentTarget as HTMLElement | undefined;
-    this.detailLoading.set(true); this.detailError.set(''); this.selected.set(null);
+    this.detailLoading.set(true); this.detailError.set(''); this.selected.set(null); this.subjectOpen.set(false);
     this.detailRequest = this.service.getRequest(externalId).subscribe({
       next: detail => { if (listedStatus !== undefined && listedStatus !== detail.status) this.loadCounts(); this.selected.set(detail); this.detailLoading.set(false); this.items.update(rows => rows.map(r => r.externalId === externalId ? { ...r, status: detail.status } : r)); if (listedStatus !== undefined && listedStatus !== detail.status && this.status() !== 'all') this.load(); },
       error: e => { this.detailError.set(extractApiErrorMessage(e, this.translate.instant('d3.contactUs.errors.detail'))); this.detailLoading.set(false); }

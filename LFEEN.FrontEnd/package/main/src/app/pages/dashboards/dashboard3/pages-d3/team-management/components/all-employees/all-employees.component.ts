@@ -1,6 +1,7 @@
 import { Component, Input, Output, EventEmitter } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { MaterialModule } from 'src/app/material.module';
+import { MatIconButton } from '@angular/material/button';
 import { TablerIconsModule } from 'angular-tabler-icons';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { DashboardEmptyComponent } from 'src/app/components/dashboard3/dashboard-empty/dashboard-empty.component';
@@ -8,6 +9,21 @@ import { Employee } from '../../../../interfaces/department.model';
 import { avatarTone } from '../../../../utils/avatar-tone.util';
 import { nameInitials } from 'src/app/pages/dashboards/dashboard3/utils/user-initials.util';
 import { ModuleActions, canToggleActive } from 'src/app/guards/page-access';
+
+/**
+ * A row's ⋮ menu action, with the ⋮ button itself: the menu item that opens a dialog is gone
+ * when the dialog closes, so the page gives focus back to this button instead (BUG-4237).
+ */
+export interface EmployeeRowAction {
+  employee: Employee;
+  trigger?: HTMLElement | null;
+}
+
+/** The ⋮ button's element: `#menuBtn` on a mat-icon-button refers to the MatIconButton. */
+function menuButtonElement(btn?: MatIconButton | HTMLElement | null): HTMLElement | null {
+  if (!btn) return null;
+  return btn instanceof HTMLElement ? btn : btn._elementRef?.nativeElement ?? null;
+}
 
 /** Nothing allowed: the default until the page passes the admin's Departments.* actions. */
 export const NO_EMPLOYEE_ACTIONS: ModuleActions = Object.freeze({
@@ -65,25 +81,25 @@ export class AllEmployeesComponent {
     return this._actions.update || this.canDelete(employee) || this.canToggle(employee);
   }
   @Output() clearFilters = new EventEmitter<void>();
-  @Output() edit = new EventEmitter<Employee>();
-  @Output() delete = new EventEmitter<Employee>();
-  @Output() toggleStatus = new EventEmitter<Employee>();
+  @Output() edit = new EventEmitter<EmployeeRowAction>();
+  @Output() delete = new EventEmitter<EmployeeRowAction>();
+  @Output() toggleStatus = new EventEmitter<EmployeeRowAction>();
   @Output() addEmployee = new EventEmitter<void>();
 
   displayedColumns: string[] = ['employee', 'phone', 'role', 'status'];
 
   constructor(private translate: TranslateService) {}
 
-  onEdit(employee: Employee): void {
-    this.edit.emit(employee);
+  onEdit(employee: Employee, menuBtn?: MatIconButton | HTMLElement | null): void {
+    this.edit.emit({ employee, trigger: menuButtonElement(menuBtn) });
   }
 
-  onDelete(employee: Employee): void {
-    this.delete.emit(employee);
+  onDelete(employee: Employee, menuBtn?: MatIconButton | HTMLElement | null): void {
+    this.delete.emit({ employee, trigger: menuButtonElement(menuBtn) });
   }
 
-  onToggleStatus(employee: Employee): void {
-    this.toggleStatus.emit(employee);
+  onToggleStatus(employee: Employee, menuBtn?: MatIconButton | HTMLElement | null): void {
+    this.toggleStatus.emit({ employee, trigger: menuButtonElement(menuBtn) });
   }
 
   onAddEmployee(): void {

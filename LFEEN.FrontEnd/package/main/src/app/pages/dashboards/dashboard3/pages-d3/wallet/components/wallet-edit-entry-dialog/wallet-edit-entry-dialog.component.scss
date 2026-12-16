@@ -11,9 +11,9 @@
   &.is-removed {
     background: var(--d3-red-50);
     border-color: var(--d3-red-100);
-    color: var(--d3-red-600);
+    color: var(--d3-danger-text);
 
-    .file-link { text-decoration: line-through; color: var(--d3-red-600); }
+    .file-link { text-decoration: line-through; color: var(--d3-danger-text); }
   }
 }
 

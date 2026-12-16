@@ -108,7 +108,7 @@
 
     <!-- Tabs -->
     <nav class="bd-tabs-wrap d3-no-print">
-      <div class="bd-tabs" role="tablist">
+      <div class="bd-tabs" role="tablist" appRovingFocus>
         <button type="button" role="tab" class="bd-tab" [class.is-on]="activeDetailTab === 'details'" [attr.aria-selected]="activeDetailTab === 'details'" (click)="setDetailTab('details')">
           <i-tabler name="home" class="icon-16"></i-tabler>
           <span>{{ 'd3.bookings.detail.tabs.details' | translate }}</span>

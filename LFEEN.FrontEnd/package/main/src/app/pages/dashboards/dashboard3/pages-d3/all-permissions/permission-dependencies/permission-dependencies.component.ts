@@ -10,7 +10,7 @@ import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { forkJoin } from 'rxjs';
 import { DepartmentService } from '../../../services/department.service';
 import { Permission, PermissionDependency } from '../../../interfaces/department.model';
-import { DeleteConfirmDialogComponent } from '../../team-management/components/delete-confirm-dialog/delete-confirm-dialog.component';
+import { DELETE_CONFIRM_A11Y, DeleteConfirmDialogComponent } from '../../team-management/components/delete-confirm-dialog/delete-confirm-dialog.component';
 import { extractApiErrorMessage } from '../../../utils/api-error.util';
 import { resolveBilingualText } from '../../../utils/bilingual.util';
 
@@ -231,6 +231,7 @@ export class PermissionDependenciesComponent implements OnInit {
 
   removeDependency(dependency: PermissionDependency): void {
     const ref = this.dialog.open(DeleteConfirmDialogComponent, {
+      ...DELETE_CONFIRM_A11Y,
       width: '440px',
       panelClass: 'custom-confirm-dialog',
       data: {

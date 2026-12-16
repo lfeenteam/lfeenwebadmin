@@ -338,7 +338,9 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
   &.is-ok { border-color: var(--d3-emerald-200); background: var(--d3-emerald-50); color: var(--d3-emerald-700); }
   &.is-danger { border-color: var(--d3-red-200); background: var(--d3-red-50); color: var(--d3-red-700); }
   &.is-danger:hover:not(:disabled):not([aria-disabled='true']) { border-color: var(--d3-red-400); }
-  &.is-danger-solid { border-color: var(--d3-red-600); background: var(--d3-red-600); color: #fff; }
+  // ink-0 is white in light and near-black in dark, where red-600/700 turn light (BUG-3875).
+  &.is-danger-solid { border-color: var(--d3-red-600); background: var(--d3-red-600); color: var(--d3-ink-0); }
+  &.is-danger-solid:hover:not(:disabled):not([aria-disabled='true']) { border-color: var(--d3-red-700); background: var(--d3-red-700); }
 }
 
 .lp-error { display: flex; align-items: flex-start; gap: 6px; margin: 0; color: var(--d3-red-700); font-size: 13px; font-weight: 700; line-height: 1.7; }

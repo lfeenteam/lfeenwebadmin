@@ -2517,6 +2517,7 @@
         "share": "Share",
         "avgResults": "Avg. results",
         "details": "Details",
+        "detailsAria": "Show details: {{name}}",
         "causes": "No units / unavailable"
       },
       "details": {
@@ -3019,6 +3020,8 @@
         "deleteClause": "Delete clause {{num}}: {{name}}",
         "moveUp": "Move clause {{num}} up",
         "moveDown": "Move clause {{num}} down",
+        "clauseMoved": "Clause moved to position {{num}}",
+        "clauseDeleted": "Clause {{num}} deleted: {{name}}",
         "versionActions": "Actions: version {{name}}",
         "editVersion": "Edit: version {{name}}"
       },
@@ -4272,6 +4275,7 @@
         "departmentPlaceholder": "Choose Department",
         "jobRole": "Job Role",
         "jobRolePlaceholder": "Choose Job Role",
+        "jobRoleMultiHint": "You can choose more than one role",
         "tempPassword": "Temporary Password",
         "passwordHint": "A temporary password will be generated and sent to the employee's email automatically.",
         "submit": "Save and Send",
@@ -6752,6 +6756,12 @@
         "unitPlaceholder": "Pick a unit from the list...",
         "unitLoading": "Loading units...",
         "unitEmpty": "No other published units in this property",
+        "unitSearch": "Search units...",
+        "unitSearchClear": "Clear search",
+        "unitNoMatch": "No units match your search",
+        "unitLoadError": "Couldn't load the units.",
+        "unitRetry": "Retry",
+        "unitLoadMore": "Show more units",
         "unitHint": "Only published units in the booking's property are shown.",
         "missingProperty": "The booking's property couldn't be determined, so the unit can't be changed.",
         "reasonLabel": "Reason for change (optional)",
@@ -6898,14 +6908,16 @@
             "expired": "Booking expired, no deposit is required",
             "noShow": "Guest did not show up, no deposit is required",
             "closed": "Booking closed, no deposit is required"
-          }
+          },
+          "loadError": "Couldn't load the financial summary"
         },
         "servicesTab": {
           "title": "Service Requests",
           "totalLabel": "Total",
           "free": "Free",
           "proposed": "Proposed",
-          "empty": "No service requests"
+          "empty": "No service requests",
+          "loadError": "Couldn't load service requests"
         },
         "logTab": {
           "recentActivityTitle": {
@@ -6915,6 +6927,7 @@
           },
           "byLabel": "By",
           "empty": "No activity log",
+          "loadError": "Couldn't load the booking log",
           "source": {
             "admin": "Admin",
             "merchant": "Merchant",
@@ -6924,6 +6937,7 @@
         },
         "loading": "Loading booking details...",
         "loadError": "Failed to load booking details",
+        "retry": "Try again",
         "close": "Close",
         "copyNumber": "Copy booking number",
         "copied": "Copied"
@@ -7060,8 +7074,22 @@
         "save": "Save maintenance settings",
         "cancel": "Discard changes",
         "saveSuccess": "Maintenance settings saved",
-        "mixedNote": "Maintenance is on for {{platform}} only.",
-        "mixedNoteSave": "Saving applies these settings to both platforms.",
+        "mixedNote": "The platforms have different maintenance settings — {{details}}.",
+        "mixedNoteSave": "Saving here applies the same schedule and messages to both platforms.",
+        "expiredNote": "The scheduled maintenance on {{platform}} ended on {{end}}; the app is running now.",
+        "states": {
+          "off": "running, no maintenance",
+          "expired": "maintenance window ended",
+          "activeOpen": "under maintenance until switched off",
+          "activeUntil": "under maintenance until {{end}}",
+          "scheduledFrom": "maintenance scheduled from {{start}}",
+          "scheduledWindow": "maintenance scheduled from {{start}} to {{end}}"
+        },
+        "confirmUnify": {
+          "title": "Apply to both platforms?",
+          "message": "{{details}} Saving replaces both platforms' settings with the ones in the form.",
+          "action": "Save for both"
+        },
         "confirm": {
           "title": "Enable maintenance mode?",
           "message": "{{app}} ({{platforms}}) will be locked for every user right away, until maintenance is switched off.",
@@ -7077,6 +7105,7 @@
       "preview": {
         "title": "Preview of what users will see",
         "badge": "Preview",
+        "badgeOff": "Preview — maintenance is off",
         "retry": "Try again",
         "retryHint": "You can try again in a few minutes",
         "note": "App settings and payment gateways keep working during maintenance.",
@@ -10008,7 +10037,8 @@
       },
       "activateConfirm": {
         "title": "Confirm Activation",
-        "message": "Activating this version will deactivate the currently active script for this scenario. Continue?"
+        "message": "Activating this version will deactivate the currently active script for this scenario. Continue?",
+        "messageNoActive": "The \"{{scenario}}\" scenario has no active version right now; once activated, this version is the message guests hear. Continue?"
       },
       "lastActiveConfirm": {
         "title": "Deactivate the last active version?",
@@ -10019,6 +10049,10 @@
         "title": "Activate a version whose audio file wasn't verified?",
         "messageError": "The audio file could not be loaded from this URL. Once saved, this version is the active version of the \"{{scenario}}\" scenario and any other active version of it is stopped, so guests may not hear its message. Continue?",
         "messageLoading": "The audio file check hasn't finished yet. Once saved, this version is the active version of the \"{{scenario}}\" scenario and any other active version of it is stopped. Continue without waiting for the check?",
+        "activateError": "This version's audio file could not be loaded. Once activated, it is the active version of the \"{{scenario}}\" scenario and the currently active version is stopped, so guests may not hear its message. Continue?",
+        "activateErrorNoActive": "This version's audio file could not be loaded. Once activated, it is the active version of the \"{{scenario}}\" scenario, and guests may not hear its message. Continue?",
+        "activateLoading": "The check of this version's audio file hasn't finished yet. Once activated, it is the active version of the \"{{scenario}}\" scenario and the currently active version is stopped. Continue without waiting for the check?",
+        "activateLoadingNoActive": "The check of this version's audio file hasn't finished yet. Once activated, it is the active version of the \"{{scenario}}\" scenario. Continue without waiting for the check?",
         "action": "Activate anyway"
       },
       "deleteConfirm": {

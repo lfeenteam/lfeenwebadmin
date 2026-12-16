@@ -33,6 +33,29 @@ import { RovingFocusDirective } from './roving-focus.directive';
         <button type="button" role="option" [attr.aria-selected]="picked === o" (click)="picked = o">{{ o }}</button>
       }
     </div>
+
+    <div id="menu" role="menu" appRovingFocus>
+      @for (o of options; track o) {
+        <button type="button" role="menuitemradio" [attr.aria-checked]="state === o" (click)="state = o">{{ o }}</button>
+      }
+    </div>
+
+    <div id="hidden-tabs" role="tablist" appRovingFocus>
+      <button type="button" role="tab" aria-selected="true">1</button>
+      <button type="button" role="tab" aria-selected="false" style="display: none">2</button>
+      <button type="button" role="tab" aria-selected="false">3</button>
+    </div>
+
+    <!-- A month: 2 blanks, then days 1–10 (day 4 disabled) in rows of 7 -->
+    <div id="cal" role="group" appRovingFocus [rovingColumns]="7" [attr.dir]="dir">
+      @for (c of cells; track $index) {
+        @if (c) {
+          <button type="button" data-roving-cell [attr.aria-pressed]="day === c" [disabled]="c === 4" (click)="day = c">{{ c }}</button>
+        } @else {
+          <span data-roving-cell="empty"></span>
+        }
+      }
+    </div>
   `,
 })
 class HostComponent {
@@ -44,6 +67,9 @@ class HostComponent {
   disabledOption: string | null = null;
   locked = false;
   dir: 'ltr' | 'rtl' = 'ltr';
+  state = 'B';
+  cells: (number | null)[] = [null, null, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+  day = 1;
 }
 
 describe('RovingFocusDirective (BUG-4213)', () => {
@@ -208,6 +234,79 @@ describe('RovingFocusDirective (BUG-4213)', () => {
     expect(right.defaultPrevented).toBeFalse();
     // Nothing picked yet: the Tab stop follows the last focused option.
     expect(tabindexes('list')).toEqual(['-1', '0', '-1']);
+  });
+
+  it('menu: ↑↓ move between menu items without choosing; the Tab stop is the checked one', async () => {
+    expect(tabindexes('menu')).toEqual(['-1', '0', '-1']);
+    const [, b, c] = items('menu');
+    b.focus();
+    await press(b, 'ArrowDown');
+    expect(document.activeElement).toBe(c);
+    expect(host.state).toBe('B');
+  });
+
+  it('skips an item hidden with display:none', async () => {
+    const [one, , three] = items('hidden-tabs');
+    one.focus();
+    await press(one, 'ArrowRight');
+    expect(document.activeElement).toBe(three);
+  });
+
+  describe('calendar ([rovingColumns]="7")', () => {
+    const day = (n: number) => items('cal').find(b => b.textContent?.trim() === String(n))!;
+    const cal = () => fixture.nativeElement.querySelector('#cal') as HTMLElement;
+
+    it('one Tab stop on the chosen day; blanks never get a tabindex', async () => {
+      expect(day(1).getAttribute('tabindex')).toBe('0');
+      expect(items('cal').filter(b => b.getAttribute('tabindex') === '0').length).toBe(1);
+      expect(cal().querySelectorAll('span[tabindex]').length).toBe(0);
+    });
+
+    it('→ / ← move a day (and choose it), skipping a disabled day; no wrap at the ends', async () => {
+      day(3).click();
+      await settle();
+      day(3).focus();
+      await press(day(3), 'ArrowRight');
+      expect(document.activeElement).toBe(day(5));
+      expect(host.day).toBe(5);
+
+      await press(day(5), 'ArrowLeft');
+      expect(host.day).toBe(3);
+
+      day(1).click();
+      await settle();
+      day(1).focus();
+      await press(day(1), 'ArrowLeft');
+      expect(document.activeElement).toBe(day(1));
+      expect(host.day).toBe(1);
+    });
+
+    it('↓ / ↑ move a week in the same column', async () => {
+      day(2).focus();
+      await press(day(2), 'ArrowDown');
+      expect(document.activeElement).toBe(day(9));
+      expect(host.day).toBe(9);
+      await press(day(9), 'ArrowUp');
+      expect(host.day).toBe(2);
+    });
+
+    it('Home / End go to the start / end of the week row', async () => {
+      day(8).click();
+      await settle();
+      day(8).focus();
+      await press(day(8), 'Home');
+      expect(host.day).toBe(6);
+      await press(day(6), 'End');
+      expect(host.day).toBe(10);
+    });
+
+    it('RTL: ← is the next day', async () => {
+      host.dir = 'rtl';
+      await settle();
+      day(1).focus();
+      await press(day(1), 'ArrowLeft');
+      expect(host.day).toBe(2);
+    });
   });
 
   it('keeps the group name (aria-labelledby) untouched', () => {

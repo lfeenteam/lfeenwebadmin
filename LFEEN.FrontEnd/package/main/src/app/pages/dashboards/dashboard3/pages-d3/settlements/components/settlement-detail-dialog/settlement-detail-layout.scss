@@ -185,7 +185,7 @@ $pad: 20px;
 
   &.status-pending { border-color: var(--d3-amber-200); background: var(--d3-amber-50); color: var(--d3-amber-800); }
   &.status-approved { border-color: var(--d3-green-200); background: var(--d3-green-50); color: var(--d3-green-700); }
-  &.status-rejected { border-color: var(--d3-red-200); background: var(--d3-red-50); color: var(--d3-red-600); }
+  &.status-rejected { border-color: var(--d3-red-200); background: var(--d3-red-50); color: var(--d3-danger-text); }
 }
 
 .sd-flow {

@@ -11,6 +11,7 @@ import { MaterialModule } from 'src/app/material.module';
 import { DashboardEmptyComponent } from 'src/app/components/dashboard3/dashboard-empty/dashboard-empty.component';
 import { DashboardLoadingComponent } from 'src/app/components/dashboard3/dashboard-loading/dashboard-loading.component';
 import { getVisiblePages } from 'src/app/utils/pagination.util';
+import { bidiIsolateParams } from 'src/app/pipes/bidi-isolate.pipe';
 import { LoginService } from '../../../services/login/login.service';
 import { ConnectivityService } from '../../../services/connectivity.service';
 import {
@@ -155,10 +156,10 @@ export class ChannelConnectionsComponent implements OnInit {
   setStatus(c: ChannelConnection, status: ChannelConnectionStatus): void {
     this.confirm({
       title: this.t('connections.statusTitle'),
-      lines: [this.translate.instant('d3.connect.connections.statusConfirm', {
+      lines: [this.translate.instant('d3.connect.connections.statusConfirm', bidiIsolateParams({
         name: c.displayName || c.externalPropertyId || c.id,
         status: this.statusLabel(status),
-      })],
+      }))],
       confirmLabel: this.t('actions.confirm'),
       icon: 'toggle-right',
     }).subscribe(r => {

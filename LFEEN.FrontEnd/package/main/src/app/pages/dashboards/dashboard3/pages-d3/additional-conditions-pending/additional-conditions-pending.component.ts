@@ -15,6 +15,7 @@ import { AdditionalConditionListResult, AdditionalConditionScope, AdminAdditiona
 import { LoginService } from '../../services/login/login.service';
 import { PAGE_ACCESS, PageAccessRule, canAccessPage } from 'src/app/guards/page-access';
 import { ScrollHintDirective } from '../../directives/scroll-hint.directive';
+import { RovingFocusDirective } from '../../directives/roving-focus.directive';
 
 const PAGE_SIZE = 20;
 
@@ -42,7 +43,7 @@ const STATUS_FILTER: Record<ConditionsView, 'Pending' | 'Approved' | 'Rejected'>
 @Component({
   selector: 'app-additional-conditions-pending',
   standalone: true,
-  imports: [CommonModule, FormsModule, TranslateModule, TablerIconsModule, AdditionalConditionsReviewComponent, DashboardEmptyComponent, ScrollHintDirective],
+  imports: [CommonModule, FormsModule, TranslateModule, TablerIconsModule, AdditionalConditionsReviewComponent, DashboardEmptyComponent, ScrollHintDirective, RovingFocusDirective],
   templateUrl: './additional-conditions-pending.component.html',
   styleUrl: './additional-conditions-pending.component.scss'
 })

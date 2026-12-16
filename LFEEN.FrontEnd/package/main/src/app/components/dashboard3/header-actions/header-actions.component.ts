@@ -9,6 +9,7 @@ import { TablerIconsModule } from 'angular-tabler-icons';
 import { ToastrService } from 'ngx-toastr';
 import { MaterialModule } from 'src/app/material.module';
 import { CoreService } from 'src/app/services/core.service';
+import { TranslateLanguageService } from 'src/app/services/translate-language.service';
 import { LoginService } from 'src/app/pages/dashboards/dashboard3/services/login/login.service';
 import { AdminNotificationsStore } from 'src/app/pages/dashboards/dashboard3/services/admin-notifications-store.service';
 import { NotificationNavigator } from 'src/app/pages/dashboards/dashboard3/services/notification-navigator.service';
@@ -49,6 +50,7 @@ export class HeaderActionsComponent {
   private readonly translate = inject(TranslateService);
   private readonly router = inject(Router);
   private readonly settings = inject(CoreService);
+  private readonly translateLanguage = inject(TranslateLanguageService);
   private readonly toastr = inject(ToastrService);
   private readonly navigator = inject(NotificationNavigator);
   private readonly cdr = inject(ChangeDetectorRef);
@@ -221,7 +223,8 @@ export class HeaderActionsComponent {
 
   private applyLanguage(code: string): void {
     this.settings.setOptions({ language: code, dir: code === 'ar' ? 'rtl' : 'ltr' }, true);
-    this.translate.use(code);
+    // The guard has usually applied it already; the service skips a repeat (BUG-4154).
+    this.translateLanguage.use(code);
   }
 
   private langPrefix(): string {

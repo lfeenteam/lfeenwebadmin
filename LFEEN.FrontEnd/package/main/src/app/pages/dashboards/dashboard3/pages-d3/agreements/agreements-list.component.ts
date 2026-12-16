@@ -19,6 +19,7 @@ import { AgreementLabelsService } from './services/agreement-labels.service';
 import { AgreementsService } from './services/agreements.service';
 import { AgreementApiError, parseAgreementError } from './utils/agreement-errors.util';
 import { AppPluralPipe } from 'src/app/pipes/app-plural.pipe';
+import { RovingFocusDirective } from '../../directives/roving-focus.directive';
 
 const PAGE_SIZE = 10;
 
@@ -33,7 +34,7 @@ const PAGE_SIZE = 10;
     TablerIconsModule,
     DashboardEmptyComponent,
     DashboardLoadingComponent,
-    AppPluralPipe
+    AppPluralPipe, RovingFocusDirective
   ],
   templateUrl: './agreements-list.component.html',
   styleUrls: ['./agreements.component.scss', './agreements-layout.scss'],

@@ -6,8 +6,8 @@
         <i-tabler [name]="icon" class="icon-22"></i-tabler>
       </span>
       <div class="lp-dlg-copy">
-        <h2 id="lpc-title">{{ titleKey | translate: titleParams }}</h2>
-        @if (descKey) { <p>{{ descKey | translate: descParams }}</p> }
+        <h2 id="lpc-title">{{ titleKey | translate: (titleParams | bidiIsolate) }}</h2>
+        @if (descKey) { <p>{{ descKey | translate: (descParams | bidiIsolate) }}</p> }
       </div>
       <button type="button" class="lp-close" (click)="close()" [disabled]="busy" [attr.aria-label]="'d3.lfeenPayments.close' | translate">
         <i-tabler name="x" class="icon-18"></i-tabler>

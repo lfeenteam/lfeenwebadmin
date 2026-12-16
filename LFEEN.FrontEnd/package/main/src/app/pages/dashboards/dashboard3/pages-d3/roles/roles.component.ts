@@ -12,7 +12,7 @@ import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { DepartmentService } from '../../services/department.service';
 import { Department, DepartmentRole } from '../../interfaces/department.model';
 import { AddRoleDialogComponent } from '../permissions/components/add-role-dialog/add-role-dialog.component';
-import { DeleteConfirmDialogComponent } from '../team-management/components/delete-confirm-dialog/delete-confirm-dialog.component';
+import { DELETE_CONFIRM_A11Y, DeleteConfirmDialogComponent } from '../team-management/components/delete-confirm-dialog/delete-confirm-dialog.component';
 import { extractApiErrorMessage } from '../../utils/api-error.util';
 import { resolveBilingualText } from '../../utils/bilingual.util';
 import { DashboardEmptyComponent } from 'src/app/components/dashboard3/dashboard-empty/dashboard-empty.component';
@@ -306,7 +306,8 @@ export class RolesComponent implements OnInit, OnDestroy {
           confirmLabel: 'common.close',
           hideCancel: true
         },
-        panelClass: 'custom-confirm-dialog'
+        panelClass: 'custom-confirm-dialog',
+        ...DELETE_CONFIRM_A11Y
       }).afterClosed().subscribe(() => this.restoreFocusTo(trigger));
       return;
     }
@@ -317,7 +318,8 @@ export class RolesComponent implements OnInit, OnDestroy {
         title: this.translate.instant('d3.toast.deleteRoleTitle'),
         message: this.translate.instant('d3.toast.deleteRoleMessage')
       },
-      panelClass: 'custom-confirm-dialog'
+      panelClass: 'custom-confirm-dialog',
+      ...DELETE_CONFIRM_A11Y
     });
 
     dialogRef.afterClosed().subscribe(confirmed => {

@@ -24,6 +24,8 @@ import { isForbiddenError } from 'src/app/pages/dashboards/dashboard3/utils/tran
 import { SanctionDialogsService } from '../sanction-dialogs.service';
 import { liftLine, plural, riyadhDate, sanctionAbilities } from '../sanction-ui.util';
 
+let nextPanelId = 0;
+
 /**
  * The "Actions" tab of a merchant or a client: the current state (with lift / release)
  * and the full history, newest first. Reloads itself after every action and every time
@@ -56,6 +58,8 @@ export class SanctionPanelComponent implements OnChanges {
   state: SanctionState | null = null;
   loading = false;
   loadError: 'error' | 'forbidden' | null = null;
+  /** Id of the visible "lift the suspension or ban first" line, read by screen readers on the locked button. */
+  readonly releaseLockedId = `sp-release-locked-${++nextPanelId}`;
   private loadSub?: Subscription;
 
   ngOnChanges(changes: SimpleChanges): void {

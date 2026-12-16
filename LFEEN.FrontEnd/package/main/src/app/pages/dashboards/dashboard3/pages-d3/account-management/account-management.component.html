@@ -92,7 +92,7 @@
   <!-- Board: tabs + view switch + content -->
   <section class="am-board">
     <div class="am-board-top">
-      <div class="am-tabs" role="tablist">
+      <div class="am-tabs" role="tablist" appRovingFocus>
         @for (t of pageTabs; track t.key; let i = $index) {
           <button type="button" role="tab" class="am-tab" [style.--i]="i" [class.is-active]="activeTab === t.key"
             [attr.aria-selected]="activeTab === t.key" (click)="setActiveTab(t.key)">

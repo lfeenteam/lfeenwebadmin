@@ -23,6 +23,7 @@ import {
 } from '../lfeen-payments.model';
 import { CopyService } from '../../../services/copy.service';
 import { lpFocusAfterRender } from '../lp-focus';
+import { RovingFocusDirective } from '../../../directives/roving-focus.directive';
 
 type ClientFilter = '' | 'active' | 'notConnected' | 'suspended';
 type RowAction = { kind: 'issue' | 'suspend' | 'reactivate'; client: PayClient };
@@ -36,7 +37,7 @@ type RowAction = { kind: 'issue' | 'suspend' | 'reactivate'; client: PayClient }
   selector: 'app-lp-clients-list',
   standalone: true,
   imports: [CommonModule, TablerIconsModule, TranslateModule, DashboardEmptyComponent, DashboardLoadingComponent, LpNavComponent,
-    LpClientFormDialogComponent, LpSecretOnceDialogComponent, LpConfirmDialogComponent, AppPluralPipe],
+    LpClientFormDialogComponent, LpSecretOnceDialogComponent, LpConfirmDialogComponent, AppPluralPipe, RovingFocusDirective],
   templateUrl: './clients-list.component.html',
   styleUrl: './clients-list.component.scss',
 })

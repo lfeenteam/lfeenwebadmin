@@ -7,7 +7,7 @@
       <h2 #listHeading tabindex="-1">{{ 'd3.settlements.layout.title' | translate }}</h2>
       <p>{{ 'd3.settlements.layout.subtitle' | translate }}</p>
     </div>
-    <div class="sl-tabs" role="tablist">
+    <div class="sl-tabs" role="tablist" appRovingFocus>
       @if (thumb) {
         <span class="sl-tabs__thumb" aria-hidden="true" [class.is-ready]="thumbReady"
           [style.width.px]="thumb.width" [style.height.px]="thumb.height"

@@ -77,9 +77,10 @@ $line: var(--d3-slate-200);
   &.is-green { background: var(--d3-green-600); color: var(--d3-ink-0); }
   &.is-ghost { background: var(--d3-ink-0); color: var(--d3-slate-700); border-color: $line; height: 32px; padding: 0 10px; font-size: 12px; }
 
-  &:hover:not(:disabled) { filter: brightness(1.1); }
+  &:hover:not(:disabled):not([aria-disabled='true']) { filter: brightness(1.1); }
   &:focus-visible { outline: 2px solid var(--d3-blue-500); outline-offset: 2px; }
-  &:disabled { background: var(--d3-slate-200); color: var(--d3-slate-500); cursor: not-allowed; }
+  &:disabled,
+  &[aria-disabled='true'] { background: var(--d3-slate-200); color: var(--d3-slate-500); cursor: not-allowed; }
 }
 
 .sp-now-rows { display: flex; flex-direction: column; gap: 10px; }
@@ -102,7 +103,12 @@ $line: var(--d3-slate-200);
   &.is-red    { background: var(--d3-red-50); border-color: var(--d3-red-200); > i-tabler { color: var(--d3-red-600); } }
   &.is-ink    { background: var(--d3-slate-50); > i-tabler { color: var(--d3-slate-600); } }
   &.is-green  { background: var(--d3-green-50); border-color: var(--d3-green-200); > i-tabler { color: var(--d3-green-600); } }
+
+  // The release button + its "why it's locked" line: sized to its content, not stretched like the text column.
+  > .sp-release { flex: 0 1 auto; min-width: 0; align-items: flex-start; gap: 4px; }
 }
+
+.sp-release-locked { max-width: 260px; }
 
 .sp-state {
   display: flex;

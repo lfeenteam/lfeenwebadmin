@@ -76,13 +76,13 @@
   @if (level === 'Suspension' && !checkingTarget) {
     <div class="sx-field">
       <label class="sx-label" for="sx-ends">{{ 'd3.sanctions.dialog.endsAtLabel' | translate }}</label>
-      <app-sanction-end-field inputId="sx-ends" [disabled]="submitting" [invalid]="!!endError || (!!endsAtLocal && !!endProblem)"
+      <app-sanction-end-field inputId="sx-ends" errorId="sx-ends-err" [disabled]="submitting" [invalid]="!!endError || (!!endsAtLocal && !!endProblem)"
         [value]="endsAtLocal" (valueChange)="endsAtLocal = $event; endError = null"></app-sanction-end-field>
       <small class="sx-hint">{{ 'd3.sanctions.dialog.endsAtHint' | translate }}</small>
       @if (endError) {
-        <small class="sx-error">{{ endError }}</small>
+        <small class="sx-error" id="sx-ends-err" role="alert">{{ endError }}</small>
       } @else if (endsAtLocal && endProblem) {
-        <small class="sx-error">{{ endProblem | translate }}</small>
+        <small class="sx-error" id="sx-ends-err" role="alert">{{ endProblem | translate }}</small>
       }
     </div>
   }
@@ -92,9 +92,10 @@
     <label class="sx-label" for="sx-reason">{{ 'd3.sanctions.dialog.reasonLabel' | translate }}</label>
     <textarea id="sx-reason" class="sx-textarea" rows="3" [maxlength]="maxLength" [disabled]="submitting"
       [(ngModel)]="reason" (ngModelChange)="reasonError = null"
+      [appFieldError]="reasonError" fieldErrorId="sx-reason-err"
       [placeholder]="'d3.sanctions.dialog.reasonPlaceholder' | translate"></textarea>
     <div class="sx-row-between">
-      @if (reasonError) { <small class="sx-error">{{ reasonError }}</small> } @else { <span></span> }
+      @if (reasonError) { <small class="sx-error" id="sx-reason-err" role="alert">{{ reasonError }}</small> } @else { <span></span> }
       <small class="sx-counter" dir="ltr">{{ reason.length }}/{{ maxLength }}</small>
     </div>
   </div>
@@ -107,14 +108,16 @@
     <fieldset class="sx-field" [disabled]="submitting">
       <legend class="sx-label">{{ bookingsLine }}</legend>
       <label class="sx-radio">
-        <input type="radio" name="sx-bookings" value="Keep" [(ngModel)]="bookingsAction" (ngModelChange)="onBookingsActionChange()" />
+        <input type="radio" name="sx-bookings" value="Keep" [(ngModel)]="bookingsAction" (ngModelChange)="onBookingsActionChange()"
+          [appFieldError]="bookingsError" fieldErrorId="sx-bookings-err" />
         <span>{{ 'd3.sanctions.dialog.bookingsKeep' | translate }}</span>
       </label>
       <label class="sx-radio">
-        <input type="radio" name="sx-bookings" value="Cancel" [(ngModel)]="bookingsAction" (ngModelChange)="onBookingsActionChange()" />
+        <input type="radio" name="sx-bookings" value="Cancel" [(ngModel)]="bookingsAction" (ngModelChange)="onBookingsActionChange()"
+          [appFieldError]="bookingsError" fieldErrorId="sx-bookings-err" />
         <span>{{ 'd3.sanctions.dialog.bookingsCancel' | translate: { amount: refundTotalLabel } }}</span>
       </label>
-      @if (bookingsError) { <small class="sx-error">{{ bookingsError }}</small> }
+      @if (bookingsError) { <small class="sx-error" id="sx-bookings-err" role="alert">{{ bookingsError }}</small> }
     </fieldset>
   }
 

@@ -71,7 +71,7 @@
     &--stopped {
       background: var(--d3-red-50);
       border: 1px solid var(--d3-red-200);
-      .status-text { color: var(--d3-red-600); }
+      .status-text { color: var(--d3-danger-text); }
     }
   }
 
@@ -445,7 +445,7 @@
   &--stopped {
     background: var(--d3-red-50);
     border: 1px solid var(--d3-red-200);
-    color: var(--d3-red-600);
+    color: var(--d3-danger-text);
     .status-dot { background: var(--d3-red-600); }
   }
 }

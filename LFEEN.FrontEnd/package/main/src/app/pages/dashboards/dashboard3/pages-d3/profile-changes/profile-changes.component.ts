@@ -17,11 +17,12 @@ type SectionFilter = 'all' | ProfileSectionRoute;
 // register), oldest first. Shown as a tab inside account management; a row opens
 // that account's review screen.
 import { AppDatePipe } from 'src/app/pipes/app-date.pipe';
+import { RovingFocusDirective } from '../../directives/roving-focus.directive';
 
 @Component({
   selector: 'app-profile-changes',
   standalone: true,
-  imports: [CommonModule, TranslateModule, TablerIconsModule, AppDatePipe],
+  imports: [CommonModule, TranslateModule, TablerIconsModule, AppDatePipe, RovingFocusDirective],
   templateUrl: './profile-changes.component.html',
   styleUrl: './profile-changes.component.scss'
 })

@@ -24,7 +24,7 @@
 
   <!-- Filters: status as tabs, kind as a segmented control, then the search (same handlers as before) -->
   <div class="dl-bar">
-    <div class="dl-stabs" role="tablist" [attr.aria-label]="'d3.demoAccounts.table.status' | translate">
+    <div class="dl-stabs" role="tablist" appRovingFocus [attr.aria-label]="'d3.demoAccounts.table.status' | translate">
       <button type="button" role="tab" class="dl-stab" [class.active]="!status" [attr.aria-selected]="!status"
               (click)="onStatusChange(allStatuses)">
         {{ 'd3.demoAccounts.filters.all' | translate }}

@@ -26,6 +26,7 @@ import { normalizeTwoFactorMethods, twoFactorDeadline } from '../../../interface
 import { extractApiErrorMessage } from '../../../utils/api-error.util';
 import { sanitizeNumericText } from '../../../utils/digits.util';
 import { AppPluralPipe, translatePlural } from 'src/app/pipes/app-plural.pipe';
+import { RovingFocusDirective } from '../../../directives/roving-focus.directive';
 
 /** Why the step hands back to the password form. */
 export type TwoFactorExit = 'cancel' | 'expired';
@@ -40,7 +41,7 @@ const DIGITS_ONLY = /^\d{6}$/;
 @Component({
   selector: 'app-two-factor-step',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, TablerIconsModule, TranslateModule, AppPluralPipe],
+  imports: [CommonModule, ReactiveFormsModule, TablerIconsModule, TranslateModule, AppPluralPipe, RovingFocusDirective],
   templateUrl: './two-factor-step.component.html',
   styleUrls: ['../login.component.scss', '../auth-pages.scss', './two-factor-step.component.scss'],
 })
@@ -109,6 +110,11 @@ export class TwoFactorStepComponent implements OnInit, OnDestroy {
   ngOnDestroy(): void {
     clearInterval(this.ticker);
     clearTimeout(this.expiryTimer);
+  }
+
+  /** Both live methods on and not on the recovery code: the method tabs (and their tabpanel) show. */
+  get showTabs(): boolean {
+    return this.primaryMethods.length > 1 && !this.isRecovery();
   }
 
   get methodIcon(): string {

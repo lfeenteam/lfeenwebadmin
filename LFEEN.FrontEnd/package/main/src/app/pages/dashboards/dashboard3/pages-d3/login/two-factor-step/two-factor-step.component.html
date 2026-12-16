@@ -24,14 +24,18 @@
     </div>
   }
 
-  <!-- Both live methods on: let the admin pick -->
-  @if (primaryMethods.length > 1 && !isRecovery()) {
-    <div class="tf-tabs" role="tablist" [attr.aria-label]="'d3.loginPage.twoFactor.chooseMethod' | translate">
+  <!-- Both live methods on: let the admin pick.
+       BUG-3863: WAI-ARIA tabs — one Tab stop, ←/→ (by reading direction) + Home/End move focus
+       (appRovingFocus, focus only: Enter/Space picks, so an arrow never sends an email code). -->
+  @if (showTabs) {
+    <div class="tf-tabs" role="tablist" appRovingFocus [attr.aria-label]="'d3.loginPage.twoFactor.chooseMethod' | translate">
       @for (option of primaryMethods; track option) {
         <button
           type="button"
           role="tab"
           class="tf-tab"
+          [id]="'tf-tab-' + option"
+          aria-controls="tf-panel"
           [class.active]="method() === option"
           [attr.aria-selected]="method() === option"
           (click)="method() !== option && selectMethod(option)">
@@ -42,7 +46,11 @@
     </div>
   }
 
-  <div class="field-group">
+  <div
+    class="field-group"
+    id="tf-panel"
+    [attr.role]="showTabs ? 'tabpanel' : null"
+    [attr.aria-labelledby]="showTabs ? 'tf-tab-' + method() : null">
     <label class="field-label" for="tf-code">
       {{ (isRecovery() ? 'd3.loginPage.twoFactor.recoveryLabel' : 'd3.loginPage.twoFactor.codeLabel') | translate }}
     </label>

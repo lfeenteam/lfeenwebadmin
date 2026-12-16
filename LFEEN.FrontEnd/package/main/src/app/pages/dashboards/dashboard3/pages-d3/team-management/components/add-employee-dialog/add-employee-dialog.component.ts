@@ -98,12 +98,24 @@ export class AddEmployeeDialogComponent implements OnInit, AfterViewInit, OnDest
   private iti: Iti | null = null;
   private langSub: Subscription | null = null;
 
+  /**
+   * Every UI text intl-tel-input shows or reads aloud: any key left out falls back to the
+   * library's English default (BUG-4216). The ${countryName}/${dialCode} placeholders are
+   * replaced by the library, so this must stay a plain string, not a template literal.
+   */
   private readonly arUiTranslations: UiTranslations = {
+    selectedCountryAriaLabel: 'تغيير الدولة، المختارة حاليًا: ${countryName} (${dialCode})',
     searchPlaceholder: 'بحث',
     noCountrySelected: 'اختر دولة',
     countryListAriaLabel: 'قائمة الدول',
     clearSearchAriaLabel: 'مسح البحث',
     searchEmptyState: 'لا توجد نتائج',
+    searchSummaryAria: (count: number) => {
+      if (count === 0) return 'لا توجد نتائج';
+      if (count === 1) return 'نتيجة واحدة';
+      if (count === 2) return 'نتيجتان';
+      return count <= 10 ? `${count} نتائج` : `${count} نتيجة`;
+    },
   };
 
   private readonly fieldMap: Record<string, string> = {

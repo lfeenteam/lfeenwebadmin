@@ -33,6 +33,7 @@ import {
   accountStatusLabel, accountTone, accountTypeLabel, accountWalletLink,
 } from './account-display.util';
 import { ADMIN_SEARCH_MAX_LENGTH, clampSearch } from '../../utils/search-text.util';
+import { RovingFocusDirective } from '../../directives/roving-focus.directive';
 
 @Component({
   selector: 'app-account-management',
@@ -49,7 +50,7 @@ import { ADMIN_SEARCH_MAX_LENGTH, clampSearch } from '../../utils/search-text.ut
     AppPluralPipe,
     CountUpDirective,
     SanctionBadgesComponent,
-    SanctionSelectComponent
+    SanctionSelectComponent, RovingFocusDirective
   ],
   templateUrl: './account-management.component.html',
   styleUrl: './account-management.component.scss'

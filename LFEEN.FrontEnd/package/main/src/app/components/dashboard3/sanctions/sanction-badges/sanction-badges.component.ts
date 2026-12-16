@@ -43,7 +43,7 @@ import { riyadhDate } from '../sanction-ui.util';
       i-tabler { display: inline-flex; flex-shrink: 0; }
     }
     .is-orange { color: var(--d3-orange-700); background: var(--d3-orange-50); border-color: var(--d3-orange-200); }
-    .is-red    { color: var(--d3-red-600); background: var(--d3-red-50); border-color: var(--d3-red-200); }
+    .is-red    { color: var(--d3-danger-text); background: var(--d3-red-50); border-color: var(--d3-red-200); }
     .is-ink    { color: var(--d3-slate-700); background: var(--d3-slate-100); border-color: var(--d3-slate-200); }
     .is-blue   { color: var(--d3-blue-700); background: var(--d3-blue-50); border-color: var(--d3-blue-200); }
   `],

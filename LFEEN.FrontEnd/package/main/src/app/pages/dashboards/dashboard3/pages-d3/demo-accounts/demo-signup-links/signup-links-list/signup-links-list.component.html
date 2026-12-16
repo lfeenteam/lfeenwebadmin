@@ -24,7 +24,7 @@
 
   <!-- Filters: state as tabs, then the batch picker and the search, in one bar (same handlers as before) -->
   <div class="dl-bar">
-    <div class="dl-stabs" role="tablist" [attr.aria-label]="'d3.demoAccounts.signupLinks.table.state' | translate">
+    <div class="dl-stabs" role="tablist" appRovingFocus [attr.aria-label]="'d3.demoAccounts.signupLinks.table.state' | translate">
       <button type="button" role="tab" class="dl-stab" [class.active]="!state" [attr.aria-selected]="!state" (click)="onStateChange(all)">
         {{ 'd3.demoAccounts.filters.all' | translate }}
       </button>

@@ -20,6 +20,7 @@ import { AppPluralPipe } from 'src/app/pipes/app-plural.pipe';
 import { CountUpDirective } from '../../directives/count-up.directive';
 import { CatalogIconComponent } from 'src/app/components/dashboard3/catalog-icon/catalog-icon.component';
 import { ADMIN_SEARCH_MAX_LENGTH, clampSearch } from '../../utils/search-text.util';
+import { RovingFocusDirective } from '../../directives/roving-focus.directive';
 
 /** The service's starting tab — left out of the URL. */
 const DEFAULT_UNIT_TAB: UnitTab = 'new';
@@ -37,7 +38,7 @@ const DEFAULT_UNIT_TAB: UnitTab = 'new';
     CardsUnitsComponent,
     AppPluralPipe,
     CountUpDirective,
-    CatalogIconComponent
+    CatalogIconComponent, RovingFocusDirective
   ],
   templateUrl: './all-units.component.html',
   styleUrl: './all-units.component.scss'

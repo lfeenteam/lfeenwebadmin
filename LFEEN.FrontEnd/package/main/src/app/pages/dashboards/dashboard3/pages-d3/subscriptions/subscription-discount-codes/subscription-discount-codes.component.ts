@@ -5,7 +5,9 @@ import { MatDialog } from '@angular/material/dialog';
 import { TablerIconsModule } from 'angular-tabler-icons';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { ToastrService } from 'ngx-toastr';
-import { catchError, filter, forkJoin, map, of } from 'rxjs';
+import { Subscription, catchError, filter, forkJoin, map, of } from 'rxjs';
+import { CoreService } from 'src/app/services/core.service';
+import { languageSwitches } from 'src/app/pages/dashboards/dashboard3/utils/language-switch.util';
 import { ActivatedRoute, Router } from '@angular/router';
 import { MaterialModule } from 'src/app/material.module';
 import { DashboardEmptyComponent } from 'src/app/components/dashboard3/dashboard-empty/dashboard-empty.component';
@@ -52,6 +54,9 @@ export class SubscriptionDiscountCodesComponent implements OnInit {
   private router = inject(Router);
   private cdr = inject(ChangeDetectorRef);
   private host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private core = inject(CoreService);
+  /** The list load in flight — a newer one (language switch, retry, after a change) replaces it. */
+  private loadRequest?: Subscription;
 
   /** Where focus goes when the row that opened the delete dialog is gone or still locked (BUG-4014). */
   private listHeading = viewChild<ElementRef<HTMLElement>>('listHeading');
@@ -75,6 +80,11 @@ export class SubscriptionDiscountCodesComponent implements OnInit {
 
   ngOnInit(): void {
     this.load();
+
+    // A code's serviceName comes back per Accept-Language — refetch on a language switch (BUG-4155).
+    languageSwitches(this.translate, this.core.getLanguage())
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => this.load());
 
     // ?id=<codeId> narrows the list to that code and highlights it; dropped once read.
     this.route.queryParamMap
@@ -150,7 +160,8 @@ export class SubscriptionDiscountCodesComponent implements OnInit {
   load(): void {
     this.loading = true;
     this.loadError = false;
-    forkJoin({
+    this.loadRequest?.unsubscribe();
+    this.loadRequest = forkJoin({
       codes: this.service.getDiscountCodes(),
       // Only used for service names in the create dialog and as a fallback label.
       catalog: this.service.getCatalog().pipe(catchError(() => of([] as SubscriptionCatalogItem[]))),

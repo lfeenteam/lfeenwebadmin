@@ -306,7 +306,7 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
   font-size: 10px;
   font-weight: 800;
 
-  &.is-red { border-color: var(--d3-red-200); background: var(--d3-red-50); color: var(--d3-red-600); }
+  &.is-red { border-color: var(--d3-red-200); background: var(--d3-red-50); color: var(--d3-danger-text); }
 }
 
 .md-amt {

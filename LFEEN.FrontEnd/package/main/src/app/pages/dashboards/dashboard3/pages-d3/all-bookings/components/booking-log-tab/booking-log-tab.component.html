@@ -4,9 +4,12 @@
     <span>{{ 'd3.bookings.detail.loading' | translate }}</span>
   </div>
 } @else if (loadError) {
-  <div class="finance-placeholder">
+  <div class="finance-placeholder" role="alert" data-testid="log-load-error">
     <i-tabler name="alert-circle" class="icon-24"></i-tabler>
-    <span>{{ 'd3.bookings.detail.loadError' | translate }}</span>
+    <span>{{ 'd3.bookings.detail.logTab.loadError' | translate }}</span>
+    <button type="button" class="tab-retry-btn" data-testid="log-retry" (click)="retry()">
+      {{ 'd3.bookings.detail.retry' | translate }}
+    </button>
   </div>
 } @else {
 

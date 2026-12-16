@@ -14,6 +14,7 @@ import {
 import { resolveSubscriptionError } from '../interfaces/subscription-error.util';
 import { hasAtMostDecimals } from '../../../utils/number-validators';
 import { NumericInputDirective } from '../../../directives/numeric-input.directive';
+import { FieldErrorDirective } from '../../../directives/field-error.directive';
 
 /** Decimal places the form accepts for the percent, the SAR amount and the cap. */
 const MAX_DECIMALS = 2;
@@ -36,7 +37,7 @@ type RateType = Exclude<SubscriptionUsageUnitType, 'None'>;
 @Component({
   selector: 'app-pricing-row-dialog',
   standalone: true,
-  imports: [CommonModule, FormsModule, MaterialModule, TranslateModule, TablerIconsModule, NumericInputDirective],
+  imports: [CommonModule, FormsModule, MaterialModule, TranslateModule, TablerIconsModule, NumericInputDirective, FieldErrorDirective],
   templateUrl: './pricing-row-dialog.component.html',
   styleUrls: [
     '../subscription-discount-codes/create-discount-code-dialog/create-discount-code-dialog.component.scss',

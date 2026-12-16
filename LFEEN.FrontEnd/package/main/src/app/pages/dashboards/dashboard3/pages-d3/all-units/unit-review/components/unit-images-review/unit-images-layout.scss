@@ -266,9 +266,9 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
 
   // Hover tint only for the unselected button (it outranked .is-on and painted the text
   // the same colour as the filled background), and only on devices with a real hover
-  // (touch leaves :hover stuck after a tap).
+  // (touch leaves :hover stuck after a tap). Green text uses -700: green-600 on white is only 3.3.
   @media (hover: hover) {
-    &--ok:hover:not(:disabled):not(.is-on) { border-color: var(--d3-green-200); color: var(--d3-green-600); }
+    &--ok:hover:not(:disabled):not(.is-on) { border-color: var(--d3-green-200); color: var(--d3-green-700); }
     &--bad:hover:not(:disabled):not(.is-on) { border-color: var(--d3-red-200); color: var(--d3-red-600); }
   }
   // The green/red fills lighten in dark mode, so the text uses --d3-ink-0 (white in light,
@@ -305,7 +305,7 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
   white-space: nowrap;
 
   &.is-ok   { color: var(--d3-green-600); background: var(--d3-green-50); border-color: var(--d3-green-200); }
-  &.is-bad  { color: var(--d3-red-600); background: var(--d3-red-50); border-color: var(--d3-red-200); }
+  &.is-bad  { color: var(--d3-danger-text); background: var(--d3-red-50); border-color: var(--d3-red-200); }
   &.is-mute { color: $sub;    background: var(--d3-ink-100); border-color: $line; }
 }
 

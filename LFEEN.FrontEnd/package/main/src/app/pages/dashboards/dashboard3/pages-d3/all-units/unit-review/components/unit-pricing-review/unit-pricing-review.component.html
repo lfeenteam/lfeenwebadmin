@@ -113,7 +113,7 @@
         </div>
       }
 
-      <div class="up-lanes" [class.is-loading]="calendarState === 'loading'" [attr.aria-busy]="calendarState === 'loading'">
+      <div class="up-lanes" role="group" appRovingFocus [rovingColumns]="7" [attr.aria-label]="'d3.unitReview.pricingView.calendarTitle' | translate" [class.is-loading]="calendarState === 'loading'" [attr.aria-busy]="calendarState === 'loading'">
         @for (week of weeks; track $index; let wi = $index) {
           <div class="up-lane" [style.--w]="wi">
             <div class="up-lane__label">
@@ -123,7 +123,7 @@
             <div class="up-caps">
               @for (cell of week; track $index; let di = $index) {
                 @if (cell.day) {
-                  <button type="button" class="up-cap"
+                  <button type="button" class="up-cap" data-roving-cell [attr.aria-pressed]="cell.day === selectedDay"
                     [class.is-off]="cell.available === false"
                     [class.is-diff]="cell.available !== false && dayPct(cell) !== 0"
                     [class.is-peak]="isPeak(cell)"
@@ -147,7 +147,7 @@
                     </span>
                   </button>
                 } @else {
-                  <span class="up-cap is-ghost"></span>
+                  <span class="up-cap is-ghost" data-roving-cell="empty"></span>
                 }
               }
             </div>

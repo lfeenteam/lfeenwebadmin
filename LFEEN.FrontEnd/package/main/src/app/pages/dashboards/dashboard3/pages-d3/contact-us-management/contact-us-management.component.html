@@ -136,7 +136,7 @@
         <div class="cu-dhead__text">
           @if (selected(); as d) {
             <small>{{ fmtDateTime(d.createdAt) }}</small>
-            <h2 id="contact-detail-title">{{ d.subject }}</h2>
+            <h2 id="contact-detail-title" [class.is-open]="subjectOpen()" [attr.title]="d.subject" (click)="subjectOpen.set(!subjectOpen())">{{ d.subject }}</h2>
           } @else {
             <small>{{ 'd3.contactUs.detail.title' | translate }}</small>
           }

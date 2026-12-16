@@ -3,7 +3,7 @@ import { signal } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { provideRouter } from '@angular/router';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
-import { TranslateModule } from '@ngx-translate/core';
+import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { TablerIconsModule } from 'angular-tabler-icons';
 import { IconCheck, IconChevronDown, IconMapPin, IconSearch } from 'angular-tabler-icons/icons';
 import { Observable, Subject, of, throwError } from 'rxjs';
@@ -142,6 +142,25 @@ describe('ForecastComponent (TAS-3223)', () => {
     (q('[data-role=city-filter]') as HTMLButtonElement).click();
     cd();
   };
+
+  it('"All cities" follows a language switch without a reload (BUG-4155)', () => {
+    setup(() => of(DATA));
+    const translate = TestBed.inject(TranslateService);
+    translate.setTranslation('ar', { d3: { forecast: { allCities: 'جميع المدن', cityFilter: 'المدينة' } } });
+    translate.setTranslation('en', { d3: { forecast: { allCities: 'All cities', cityFilter: 'City' } } });
+    const filter = () => q('[data-role=city-filter]')!;
+
+    translate.use('en');
+    cd();
+    expect(filter().textContent).toContain('All cities');
+    expect(filter().getAttribute('aria-label')).toBe('City: All cities');
+
+    translate.use('ar');
+    cd();
+    expect(filter().textContent).toContain('جميع المدن');
+    expect(filter().getAttribute('aria-label')).toBe('المدينة: جميع المدن');
+    expect(getForecast).toHaveBeenCalledTimes(1); // labels only: no new request
+  });
 
   it('filters by city locally, without another request', () => {
     setup(() => of(DATA));

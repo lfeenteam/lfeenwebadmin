@@ -32,8 +32,8 @@
             @case ('number') {
               <label class="cc-field">
                 <span class="cc-label">{{ label(f.path) }}</span>
-                <input type="number" class="cc-input" dir="ltr" step="any" inputmode="decimal" [name]="f.path"
-                  [attr.min]="bounds(f)?.min ?? null" [attr.max]="bounds(f)?.max ?? null"
+                <!-- BUG-4146: type=text + appNumericInput so «١٥» / «١٢٫٥» become 15 / 12.5 (type=number drops them). -->
+                <input type="text" appNumericInput="decimal" inputmode="decimal" class="cc-input" dir="ltr" [name]="f.path"
                   [ngModel]="values[f.path]" (ngModelChange)="setValue(f.path, $event)"
                   [class.is-invalid]="invalid(f) || fieldError(f.path)"
                   [attr.aria-invalid]="invalid(f) || !!fieldError(f.path)" />

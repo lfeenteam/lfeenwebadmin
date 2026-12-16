@@ -38,6 +38,7 @@ import { appLocale } from 'src/app/utils/locale-format.util';
 import { AppPluralPipe, translatePlural } from 'src/app/pipes/app-plural.pipe';
 import { nameInitials } from 'src/app/pages/dashboards/dashboard3/utils/user-initials.util';
 import { normalizeSearchText } from 'src/app/pages/dashboards/dashboard3/utils/search-text.util';
+import { RovingFocusDirective } from '../../directives/roving-focus.directive';
 
 /** Kept in the URL as `?tab=` (absent = current) so a link can open the debts tab directly. */
 type SettlementTab = 'current' | 'previous' | 'debts' | 'chargebacks';
@@ -93,7 +94,7 @@ const STATUS_META: Record<string, { key: string; cls: StatusClass }> = {
 @Component({
   selector: 'app-settlements',
   standalone: true,
-  imports: [CommonModule, FormsModule, MaterialModule, TablerIconsModule, TranslateModule, DashboardEmptyComponent, DashboardLoadingComponent, MerchantDebtsComponent, PaymentChargebacksComponent, AppPluralPipe],
+  imports: [CommonModule, FormsModule, MaterialModule, TablerIconsModule, TranslateModule, DashboardEmptyComponent, DashboardLoadingComponent, MerchantDebtsComponent, PaymentChargebacksComponent, AppPluralPipe, RovingFocusDirective],
   templateUrl: './settlements.component.html',
   styleUrls: ['./settlements.component.scss', './settlements-layout.scss']
 })

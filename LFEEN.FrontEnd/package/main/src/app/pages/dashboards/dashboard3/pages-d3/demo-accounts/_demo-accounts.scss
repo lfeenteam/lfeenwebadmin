@@ -68,7 +68,7 @@
 }
 
 .ar-interest {
-  &.in-hot  { color: var(--d3-red-600); background: var(--d3-red-50); border-color: var(--d3-red-100); }
+  &.in-hot  { color: var(--d3-danger-text); background: var(--d3-red-50); border-color: var(--d3-red-100); }
   &.in-warm { color: var(--d3-orange-600); background: var(--d3-orange-50); border-color: var(--d3-orange-100); }
   &.in-cold { color: var(--d3-slate-500); background: var(--d3-ink-0); border-color: var(--d3-slate-200); .dot { background: var(--d3-ink-0); border: 1.5px solid var(--d3-slate-400); } }
 }

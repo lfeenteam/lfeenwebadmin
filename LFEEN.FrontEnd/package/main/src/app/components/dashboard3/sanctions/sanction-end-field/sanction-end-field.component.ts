@@ -7,6 +7,7 @@ import { SingleDateCalendarComponent } from 'src/app/pages/dashboards/dashboard3
 import { TimeSelectComponent } from 'src/app/pages/dashboards/dashboard3/pages-d3/platform-offers/components/time-select/time-select.component';
 import { SANCTION_MAX_DAYS, riyadhLocalToUtcIso, utcToRiyadhLocal } from 'src/app/pages/dashboards/dashboard3/interfaces/sanction.model';
 import { riyadhDate } from '../sanction-ui.util';
+import { FieldErrorDirective } from 'src/app/pages/dashboards/dashboard3/directives/field-error.directive';
 
 const PRESET_DAYS = [1, 3, 7, 14, 30];
 const QUARTER_HOUR_MS = 900_000;
@@ -19,7 +20,7 @@ const QUARTER_HOUR_MS = 900_000;
 @Component({
   selector: 'app-sanction-end-field',
   standalone: true,
-  imports: [CommonModule, MatMenuModule, TablerIconsModule, TranslateModule, SingleDateCalendarComponent, TimeSelectComponent],
+  imports: [CommonModule, MatMenuModule, TablerIconsModule, TranslateModule, SingleDateCalendarComponent, TimeSelectComponent, FieldErrorDirective],
   templateUrl: './sanction-end-field.component.html',
   styleUrl: './sanction-end-field.component.scss',
 })
@@ -30,6 +31,8 @@ export class SanctionEndFieldComponent {
   @Input() disabled = false;
   @Input() invalid = false;
   @Input() inputId = 'sx-ends';
+  /** id of the parent's message for `invalid`; ties it to the date button for screen readers (BUG-4210). */
+  @Input() errorId = '';
   @Output() valueChange = new EventEmitter<string>();
 
   readonly presets = PRESET_DAYS;

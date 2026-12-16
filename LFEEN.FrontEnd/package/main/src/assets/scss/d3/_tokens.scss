@@ -37,6 +37,10 @@
   --d3-success-soft: #E7F8F0;
   --d3-danger: #E7000B;
   --d3-danger-soft: #FEF0F0;
+  // Text (labels, counts, messages) on a red-50 / danger-soft fill. red-600 there is
+  // 4.41:1, under WCAG AA 4.5; red-700 is 5.91:1 (BUG-4239). Icons, dots, borders and
+  // solid red buttons keep --d3-red-600.
+  --d3-danger-text: var(--d3-red-700);
   --d3-warning: #D97706;
   --d3-warning-soft: #FFF7E6;
 
@@ -124,6 +128,8 @@
   --d3-success-soft: var(--d3-emerald-50);
   --d3-danger: var(--d3-red-600);
   --d3-danger-soft: var(--d3-red-50);
+  // Dark already passes with red-600 (6.80:1 on dark red-50); keep it unchanged.
+  --d3-danger-text: var(--d3-red-600);
   --d3-warning: var(--d3-amber-600);
   --d3-warning-soft: var(--d3-amber-50);
 

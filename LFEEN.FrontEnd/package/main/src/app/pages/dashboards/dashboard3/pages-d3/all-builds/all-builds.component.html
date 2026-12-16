@@ -57,7 +57,7 @@
   <!-- Toolbar: tabs + view, then filters -->
   <section class="ab-toolbar ab-rise" style="--d: 2">
     <div class="ab-toolbar__row">
-      <div class="ab-seg" role="tablist" #tabsSeg>
+      <div class="ab-seg" role="tablist" appRovingFocus #tabsSeg>
         <span class="ab-seg__thumb" aria-hidden="true"></span>
         @for (t of tabs; track t.id) {
           <button type="button" role="tab" [class.is-active]="activeTab === t.id" [attr.aria-selected]="activeTab === t.id" (click)="onTabChange(t.id)">

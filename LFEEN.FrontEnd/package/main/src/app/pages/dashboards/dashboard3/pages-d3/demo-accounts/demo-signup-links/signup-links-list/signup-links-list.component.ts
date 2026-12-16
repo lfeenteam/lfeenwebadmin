@@ -44,6 +44,7 @@ import {
   signupStateClass,
   signupStateLabel
 } from '../demo-signup-links.util';
+import { RovingFocusDirective } from '../../../../directives/roving-focus.directive';
 
 const EMPTY = '—';
 /** Batch ids are GUIDs; anything else in ?batchId= is a 400 from the server. */
@@ -57,7 +58,7 @@ const BATCH_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$
 @Component({
   selector: 'app-signup-links-list',
   standalone: true,
-  imports: [CommonModule, MaterialModule, TablerIconsModule, TranslateModule, DashboardEmptyComponent, DashboardLoadingComponent, DemoTabsComponent, AppPluralPipe],
+  imports: [CommonModule, MaterialModule, TablerIconsModule, TranslateModule, DashboardEmptyComponent, DashboardLoadingComponent, DemoTabsComponent, AppPluralPipe, RovingFocusDirective],
   templateUrl: './signup-links-list.component.html',
   styleUrls: ['../../demo-accounts.component.scss', './signup-links-list.component.scss', '../../demo-accounts-layout.scss', './signup-links-list-layout.scss']
 })

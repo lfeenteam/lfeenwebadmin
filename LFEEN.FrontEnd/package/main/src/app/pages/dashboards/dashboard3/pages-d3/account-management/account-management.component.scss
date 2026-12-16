@@ -487,7 +487,7 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
 
   &.is-ok   { color: $ok;   background: var(--d3-green-50); border-color: var(--d3-green-200); }
   &.is-warn { color: var(--d3-amber-700); background: var(--d3-amber-50); border-color: var(--d3-amber-200); }
-  &.is-bad  { color: $bad;  background: var(--d3-red-50); border-color: var(--d3-red-200); }
+  &.is-bad  { color: var(--d3-danger-text);  background: var(--d3-red-50); border-color: var(--d3-red-200); }
   &.is-mute { color: $sub;  background: var(--d3-ink-100); border-color: $line; }
 
   &--lg { align-self: flex-start; padding: 4px 12px; font-size: 13px; }

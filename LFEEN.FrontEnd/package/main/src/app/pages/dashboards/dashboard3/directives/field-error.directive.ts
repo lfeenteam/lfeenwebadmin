@@ -1,5 +1,6 @@
 import { Directive, ElementRef, Input, OnChanges, OnDestroy, inject } from '@angular/core';
 import { MatSelect } from '@angular/material/select';
+import { MatInput } from '@angular/material/input';
 
 /**
  * Ties a hand-rolled inline error message to its field for screen readers, the way
@@ -13,6 +14,9 @@ import { MatSelect } from '@angular/material/select';
  *
  * On a mat-select the error state goes through its errorStateMatcher, so its own
  * aria-invalid binding agrees instead of overwriting ours.
+ *
+ * On a matInput only aria-describedby is ours (MatInput keeps ids it didn't add); aria-invalid
+ * stays bound to the input's own error state, so the form field's look doesn't change (BUG-4210).
  */
 @Directive({
   selector: '[appFieldError]',
@@ -26,6 +30,7 @@ export class FieldErrorDirective implements OnChanges, OnDestroy {
 
   private el: HTMLElement = inject(ElementRef<HTMLElement>).nativeElement;
   private select = inject(MatSelect, { self: true, optional: true });
+  private matInput = inject(MatInput, { self: true, optional: true });
   private linkedId: string | null = null;
 
   constructor() {
@@ -36,7 +41,7 @@ export class FieldErrorDirective implements OnChanges, OnDestroy {
 
   ngOnChanges(): void {
     const invalid = !!this.error;
-    if (!this.select) {
+    if (!this.select && !this.matInput) {
       if (invalid) this.el.setAttribute('aria-invalid', 'true');
       else this.el.removeAttribute('aria-invalid');
     }

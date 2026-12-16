@@ -103,7 +103,7 @@
           <i-tabler [name]="currentDir === 'rtl' ? 'chevron-right' : 'chevron-left'" class="icon-16"></i-tabler>
         </button>
       }
-      <nav #tabsNav class="cc-tabs" role="tablist" (scroll)="updateTabsScroll()">
+      <nav #tabsNav class="cc-tabs" role="tablist" appRovingFocus [attr.aria-label]="'d3.controlCenter.title' | translate" (scroll)="updateTabsScroll()">
         @for (tab of tabs; track tab.value) {
           <button type="button" role="tab" class="cc-tab" [class.active]="activeTab === tab.value"
             [attr.aria-selected]="activeTab === tab.value" (click)="setActiveTab(tab.value, $event)">

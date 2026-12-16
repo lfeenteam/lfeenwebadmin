@@ -70,20 +70,56 @@
       <label class="field-label">{{ 'd3.bookings.changeUnitDialog.unitLabel' | translate }}</label>
       <div class="select-wrapper" [class.has-error]="errorKey">
         <i-tabler name="building-community" class="field-icon"></i-tabler>
+        <!-- BUG-4205: searched on the server a page at a time, so every unit of a large property can be reached -->
         <mat-select
+          #unitSelect
           class="unit-select"
           [(value)]="selectedUnitId"
           (selectionChange)="onUnitChange()"
-          [disabled]="loadingUnits || missingProperty"
+          (openedChange)="unitPickerToggled($event, unitSelect, unitSearchInput)"
+          [disabled]="missingProperty"
           disableOptionCentering
-          panelClass="permission-group-select-panel"
-          [placeholder]="(loadingUnits ? 'd3.bookings.changeUnitDialog.unitLoading' : 'd3.bookings.changeUnitDialog.unitPlaceholder') | translate">
-          @for (unit of units; track unit.id) {
+          panelClass="permission-group-select-panel change-unit-panel"
+          [placeholder]="(loadingUnits && !units.length && !unitSearchText ? 'd3.bookings.changeUnitDialog.unitLoading' : 'd3.bookings.changeUnitDialog.unitPlaceholder') | translate">
+          <div class="unit-picker-search">
+            <i-tabler name="search"></i-tabler>
+            <input
+              #unitSearchInput
+              type="text"
+              autocomplete="off"
+              maxlength="100"
+              [value]="unitSearchText"
+              [placeholder]="'d3.bookings.changeUnitDialog.unitSearch' | translate"
+              [attr.aria-label]="'d3.bookings.changeUnitDialog.unitSearch' | translate"
+              [attr.aria-controls]="unitSelect.id + '-panel'"
+              [attr.aria-activedescendant]="unitSelect._getAriaActiveDescendant()"
+              (input)="unitSearchChanged(unitSearchInput.value)"
+              (keydown)="unitSearchKeydown($event, unitSearchInput)" />
+            @if (unitSearchText) {
+              <button
+                type="button"
+                class="unit-picker-clear"
+                [attr.aria-label]="'d3.bookings.changeUnitDialog.unitSearchClear' | translate"
+                (click)="$event.stopPropagation(); unitSearchChanged(''); unitSearchInput.focus()">
+                <i-tabler name="x"></i-tabler>
+              </button>
+            }
+          </div>
+          @for (unit of unitOptions; track unit.id) {
             <mat-option [value]="unit.id">{{ unit.name }}</mat-option>
           }
-          @if (!loadingUnits && units.length === 0) {
-            <mat-option [disabled]="true">{{ 'd3.bookings.changeUnitDialog.unitEmpty' | translate }}</mat-option>
-          }
+          <div class="unit-picker-status" aria-live="polite">
+            @if (loadingUnits) {
+              <span>{{ 'd3.bookings.changeUnitDialog.unitLoading' | translate }}</span>
+            } @else if (unitsFailed) {
+              <span>{{ 'd3.bookings.changeUnitDialog.unitLoadError' | translate }}</span>
+              <button type="button" (click)="retryUnits($event)">{{ 'd3.bookings.changeUnitDialog.unitRetry' | translate }}</button>
+            } @else if (unitsHasMore) {
+              <button type="button" (click)="loadMoreUnits($event)">{{ 'd3.bookings.changeUnitDialog.unitLoadMore' | translate }}</button>
+            } @else if (!units.length) {
+              <span>{{ (unitSearchText.trim() ? 'd3.bookings.changeUnitDialog.unitNoMatch' : 'd3.bookings.changeUnitDialog.unitEmpty') | translate }}</span>
+            }
+          </div>
         </mat-select>
       </div>
       @if (errorKey) {

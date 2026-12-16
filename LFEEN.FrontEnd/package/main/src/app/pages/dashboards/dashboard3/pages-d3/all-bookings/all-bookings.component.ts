@@ -30,6 +30,7 @@ import { PermissionService } from '../../services/permission.service';
 import { BOOKING_CANCEL_PERMISSION } from 'src/app/guards/page-access';
 import { AppPluralPipe } from 'src/app/pipes/app-plural.pipe';
 import { riyadhToday } from '../control-center/interfaces/riyadh-time.util';
+import { RovingFocusDirective } from '../../directives/roving-focus.directive';
 
 /** Page-level view; the reported-reviews queue lives at ?tab=reviews, the blocklist at ?tab=blocked-words. */
 type BookingsView = 'bookings' | 'reviews' | 'blocked-words';
@@ -55,7 +56,7 @@ interface MetricFilter {
 @Component({
   selector: 'app-all-bookings',
   standalone: true,
-  imports: [CommonModule, FormsModule, TablerIconsModule, TranslateModule, MaterialModule, SingleDateCalendarComponent, BookingDetailDrawerComponent, DashboardLoadingComponent, DashboardEmptyComponent, ReviewReportsComponent, BlockedWordsComponent, AppPluralPipe],
+  imports: [CommonModule, FormsModule, TablerIconsModule, TranslateModule, MaterialModule, SingleDateCalendarComponent, BookingDetailDrawerComponent, DashboardLoadingComponent, DashboardEmptyComponent, ReviewReportsComponent, BlockedWordsComponent, AppPluralPipe, RovingFocusDirective],
   // Dialog components are opened imperatively via MatDialog, so they are not
   // listed in `imports`.
   templateUrl: './all-bookings.component.html',

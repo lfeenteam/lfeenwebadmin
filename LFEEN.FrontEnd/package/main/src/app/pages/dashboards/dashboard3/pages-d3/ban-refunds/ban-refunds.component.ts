@@ -24,6 +24,7 @@ import { captureDialogTrigger, refocusDialogTrigger, refocusTriggerOr } from 'sr
 import { AppPluralPipe } from 'src/app/pipes/app-plural.pipe';
 import { normalizeSearchText } from 'src/app/pages/dashboards/dashboard3/utils/search-text.util';
 import { SanctionSelectComponent, SanctionSelectOption } from 'src/app/components/dashboard3/sanctions/sanction-select/sanction-select.component';
+import { RovingFocusDirective } from '../../directives/roving-focus.directive';
 
 type RefundTab = RefundStatus | 'All';
 
@@ -55,7 +56,7 @@ const ERROR_KEYS: Record<string, string> = {
 @Component({
   selector: 'app-ban-refunds',
   standalone: true,
-  imports: [CommonModule, TablerIconsModule, TranslateModule, MatTooltipModule, DashboardEmptyComponent, DashboardLoadingComponent, AppPluralPipe, SanctionSelectComponent],
+  imports: [CommonModule, TablerIconsModule, TranslateModule, MatTooltipModule, DashboardEmptyComponent, DashboardLoadingComponent, AppPluralPipe, SanctionSelectComponent, RovingFocusDirective],
   templateUrl: './ban-refunds.component.html',
   styleUrls: ['./ban-refunds.component.scss', './ban-refunds-layout.scss']
 })

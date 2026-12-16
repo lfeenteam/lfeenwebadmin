@@ -63,3 +63,72 @@ export function fmtHourLabel(utc: string, lang: string, withDay: boolean, long =
   };
   return new Intl.DateTimeFormat(appLocale(lang), options).format(d);
 }
+
+/** Only the day in Riyadh, for the x axis of long periods: "3 ديسمبر" / "Dec 3". */
+export function fmtDayLabel(utc: string, lang: string): string {
+  const d = new Date(utc);
+  if (isNaN(d.getTime())) return utc;
+  return new Intl.DateTimeFormat(appLocale(lang), { timeZone: RIYADH_TZ, day: 'numeric', month: 'short' }).format(d);
+}
+
+// ---- x-axis labels of the hourly chart (BUG-3871) ----
+
+/** Riyadh is UTC+3 all year (no daylight saving), so hours / days are plain arithmetic. */
+const RIYADH_OFFSET_MS = 3 * 3_600_000;
+const DAY_MS = 86_400_000;
+/** Minimum free space between two x-axis labels, in px. */
+export const AXIS_LABEL_GAP = 16;
+
+type AxisLabelFormat = 'hour' | 'dayHour' | 'day';
+interface AxisStep { hours: number; format: AxisLabelFormat; }
+
+/** Up to a day: the hour only, every 1…12 hours (all divide 24, so labels fall on round hours). */
+const SHORT_STEPS: AxisStep[] = [1, 2, 3, 4, 6, 12].map(hours => ({ hours, format: 'hour' as const }));
+/** Longer periods: day + hour every 3…12 hours, then the day only every 1…14 days (at midnight). */
+const LONG_STEPS: AxisStep[] = [
+  ...[3, 6, 12].map(hours => ({ hours, format: 'dayHour' as const })),
+  ...[1, 2, 3, 4, 7, 14].map(days => ({ hours: days * 24, format: 'day' as const })),
+];
+
+function labelsForStep(points: { hourUtc: string }[], times: number[], step: AxisStep, lang: string): string[] {
+  return points.map((p, i) => {
+    const t = times[i];
+    if (!Number.isFinite(t)) return '';
+    const local = t + RIYADH_OFFSET_MS;
+    const hour = Math.floor(local / 3_600_000) % 24;
+    if (step.format === 'day') {
+      const day = Math.floor(local / DAY_MS);
+      return hour === 0 && day % (step.hours / 24) === 0 ? fmtDayLabel(p.hourUtc, lang) : '';
+    }
+    return hour % step.hours === 0 ? fmtHourLabel(p.hourUtc, lang, step.format === 'dayHour') : '';
+  });
+}
+
+/**
+ * One x-axis label per point, '' where no label is drawn. The step is the densest one whose
+ * labels still fit side by side in `plotWidth` px with AXIS_LABEL_GAP between them, so a
+ * phone gets 3–4 labels and a desktop more. `measure` returns a label's width in px.
+ */
+export function axisLabelsForWidth(
+  points: { hourUtc: string }[],
+  lang: string,
+  plotWidth: number,
+  measure: (text: string) => number,
+): string[] {
+  if (!points.length) return [];
+  const times = points.map(p => Date.parse(p.hourUtc));
+  const steps = points.length > 25 ? LONG_STEPS : SHORT_STEPS;
+  const pxPerPoint = Math.max(0, plotWidth) / points.length;
+
+  let fallback: string[] | null = null;
+  for (const step of steps) {
+    const labels = labelsForStep(points, times, step, lang);
+    const shown = labels.filter(Boolean);
+    if (!shown.length) continue;
+    fallback = labels;
+    const widest = Math.max(...shown.map(measure));
+    if (step.hours * pxPerPoint >= widest + AXIS_LABEL_GAP) return labels;
+  }
+  // Nothing fits (a very narrow chart): the sparsest step; never a crowded axis.
+  return fallback ?? points.map(() => '');
+}

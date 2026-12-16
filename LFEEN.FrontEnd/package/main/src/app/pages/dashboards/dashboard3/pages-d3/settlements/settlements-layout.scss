@@ -127,7 +127,7 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
     padding: 0 6px;
     border-radius: 999px;
     background: var(--d3-red-50);
-    color: var(--d3-red-600);
+    color: var(--d3-danger-text);
     font-size: 11px;
     font-variant-numeric: tabular-nums;
   }
@@ -457,7 +457,7 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
 
   &.is-amber { border-color: var(--d3-amber-200); background: var(--d3-amber-50); color: var(--d3-amber-800); }
   &.is-green { border-color: var(--d3-green-200); background: var(--d3-green-50); color: var(--d3-green-700); }
-  &.is-red { border-color: var(--d3-red-200); background: var(--d3-red-50); color: var(--d3-red-600); }
+  &.is-red { border-color: var(--d3-red-200); background: var(--d3-red-50); color: var(--d3-danger-text); }
 }
 
 // TAS-2552: held by a platform action on the merchant

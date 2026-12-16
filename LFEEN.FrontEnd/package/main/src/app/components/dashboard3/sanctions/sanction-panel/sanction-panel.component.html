@@ -57,11 +57,19 @@
               <small>{{ 'd3.sanctions.panel.payoutsHeldHint' | translate }}</small>
             </div>
             @if (showRelease) {
-              <span [matTooltip]="state.canReleasePayouts ? '' : ('d3.sanctions.panel.releaseLocked' | translate)">
-                <button type="button" class="sp-btn is-ink" [disabled]="!state.canReleasePayouts" (click)="release()">
+              <!-- Locked = aria-disabled (not [disabled]) so it stays in the Tab order; release() ignores the click,
+                   and the reason is visible text tied to the button, not a hover-only tooltip. -->
+              <div class="sp-release">
+                <button type="button" class="sp-btn is-ink"
+                  [attr.aria-disabled]="state.canReleasePayouts ? null : 'true'"
+                  [attr.aria-describedby]="state.canReleasePayouts ? null : releaseLockedId"
+                  (click)="release()">
                   <i-tabler name="cash" class="icon-16"></i-tabler>{{ 'd3.sanctions.panel.release' | translate }}
                 </button>
-              </span>
+                @if (!state.canReleasePayouts) {
+                  <small class="sp-release-locked" [id]="releaseLockedId">{{ 'd3.sanctions.panel.releaseLocked' | translate }}</small>
+                }
+              </div>
             }
           </div>
         }

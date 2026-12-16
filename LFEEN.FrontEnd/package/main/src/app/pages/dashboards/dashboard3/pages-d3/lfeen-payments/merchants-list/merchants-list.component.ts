@@ -18,6 +18,7 @@ import {
   MERCHANT_STATUSES, MerchantDocsSummary, MerchantStatus, PayClient, PayMerchant, documentTypeKey, isMerchantStatus,
   isModuleOff, lpDate, merchantDocsSummary, merchantMatches, merchantName, shortKey,
 } from '../lfeen-payments.model';
+import { RovingFocusDirective } from '../../../directives/roving-focus.directive';
 
 const PAGE_SIZE = 20;
 
@@ -47,7 +48,7 @@ interface SystemOption {
   selector: 'app-lp-merchants-list',
   standalone: true,
   imports: [CommonModule, TablerIconsModule, TranslateModule, DashboardEmptyComponent, DashboardLoadingComponent,
-    AppPluralPipe, LpNavComponent],
+    AppPluralPipe, LpNavComponent, RovingFocusDirective],
   templateUrl: './merchants-list.component.html',
   styleUrl: './merchants-list.component.scss',
 })

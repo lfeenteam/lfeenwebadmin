@@ -1,7 +1,7 @@
 <div class="pcq" [class.pcq--embedded]="embedded" [dir]="dir">
 
   <div class="pcq-toolbar">
-    <div class="pcq-tabs" role="tablist">
+    <div class="pcq-tabs" role="tablist" appRovingFocus>
       @for (filter of filters; track filter) {
         <button type="button" role="tab" class="pcq-tab" [class.active]="activeFilter === filter"
                 [attr.aria-selected]="activeFilter === filter" (click)="setFilter(filter)">

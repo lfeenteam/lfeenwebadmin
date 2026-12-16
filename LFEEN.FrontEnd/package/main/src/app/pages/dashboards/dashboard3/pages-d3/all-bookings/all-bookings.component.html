@@ -8,7 +8,7 @@
 
   <!-- Page tabs: bookings list | reported guest reviews -->
   @if (canViewReviews()) {
-    <div class="page-tabs" role="tablist">
+    <div class="page-tabs" role="tablist" appRovingFocus>
       <button
         type="button"
         role="tab"
@@ -89,7 +89,7 @@
   <!-- Origin Tabs -->
   <div class="bk-board tw-animate-enter" style="animation-delay: 220ms">
   <div class="bk-board-top">
-  <div class="origin-tabs" role="tablist">
+  <div class="origin-tabs" role="tablist" appRovingFocus>
     @for (opt of originOptions; track opt.value) {
       <button
         type="button"
@@ -104,7 +104,7 @@
   </div>
 
   <!-- Table / calendar -->
-    <div class="bk-view-switch" role="tablist">
+    <div class="bk-view-switch" role="tablist" appRovingFocus>
       <button type="button" role="tab" [class.is-on]="viewMode === 'table'" [attr.aria-selected]="viewMode === 'table'" (click)="setViewMode('table')">
         <i-tabler name="table" class="icon-16"></i-tabler>
         {{ 'd3.bookings.calendar.viewTable' | translate }}
@@ -323,7 +323,7 @@
             </button>
           </div>
           <div class="tw-flex tw-flex-wrap tw-items-center tw-gap-2">
-            <div class="bk-seg" role="tablist">
+            <div class="bk-seg" role="tablist" appRovingFocus>
               <button type="button" role="tab" [class.is-on]="calMode === 'in'" [attr.aria-selected]="calMode === 'in'" (click)="setCalMode('in')">
                 <i-tabler name="login" class="icon-14"></i-tabler>{{ 'd3.bookings.calendar.arrivals' | translate }}
               </button>
@@ -346,10 +346,10 @@
           <div class="bk-cal-grid bk-cal-weekdays" aria-hidden="true">
             @for (w of calWeekdays; track $index) { <span>{{ w }}</span> }
           </div>
-          <div class="bk-cal-grid" [class.is-loading]="calLoading">
+          <div class="bk-cal-grid" role="group" appRovingFocus [rovingColumns]="7" [attr.aria-label]="'d3.bookings.calendar.viewCalendar' | translate" [class.is-loading]="calLoading">
             @for (day of calCells; track $index) {
               @if (day) {
-                <button type="button" class="bk-day"
+                <button type="button" class="bk-day" data-roving-cell
                   [class.is-past]="isPast(day)" [class.is-today]="isToday(day)"
                   [class.is-out]="!inDateRange(day)" [disabled]="!inDateRange(day)"
                   [attr.aria-pressed]="isSelected(day)" (click)="selectDay(day)">
@@ -366,7 +366,7 @@
                   }
                 </button>
               } @else {
-                <span></span>
+                <span data-roving-cell="empty"></span>
               }
             }
           </div>

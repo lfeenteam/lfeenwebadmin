@@ -20,6 +20,8 @@ import { ListingBanService } from '../../../services/listing-ban.service';
 import { transportErrorMessage } from '../../../utils/transport-error.util';
 import { NumericInputDirective } from '../../../directives/numeric-input.directive';
 import { RovingFocusDirective } from '../../../directives/roving-focus.directive';
+import { FieldErrorDirective } from '../../../directives/field-error.directive';
+import { focusFirstInvalid } from 'src/app/utils/focus-first-invalid.util';
 
 export interface RefundResolveDialogData {
   row: ListingBanRefund;
@@ -54,7 +56,7 @@ export type RefundResolveResult =
 @Component({
   selector: 'app-refund-resolve-dialog',
   standalone: true,
-  imports: [RovingFocusDirective, FormsModule, TablerIconsModule, TranslateModule, NumericInputDirective],
+  imports: [RovingFocusDirective, FormsModule, TablerIconsModule, TranslateModule, NumericInputDirective, FieldErrorDirective],
   templateUrl: './refund-resolve-dialog.component.html',
   styleUrls: ['../../esim/esim-refund-dialog/esim-refund-dialog.component.scss', './refund-resolve-dialog.component.scss'],
 })
@@ -175,7 +177,12 @@ export class RefundResolveDialogComponent {
 
   submit(): void {
     this.submitted = true;
-    if (this.submitting || this.hasErrors) return;
+    if (this.submitting) return;
+    if (this.hasErrors) {
+      // Land on the first wrong field so its reason is read out (BUG-4210).
+      focusFirstInvalid(this.cdr, this.host.nativeElement);
+      return;
+    }
     this.submitting = true;
     this.serverError = null;
     this.banService.markRefundResolved(this.data.row.id, this.buildRequest())

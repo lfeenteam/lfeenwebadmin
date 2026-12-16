@@ -183,7 +183,8 @@
                   <td class="is-num sd-muted sd-c-avg" [attr.data-label]="'d3.searchDemand.table.avgResults' | translate">{{ avg(city.averageResults) }}</td>
                   <td class="sd-col-chev">
                     <button type="button" class="sd-chev" [attr.aria-expanded]="isOpen(city)"
-                      [attr.aria-label]="'d3.searchDemand.table.details' | translate"
+                      [attr.aria-controls]="isOpen(city) ? detailId(city) : null"
+                      [attr.aria-label]="'d3.searchDemand.table.detailsAria' | translate: { name: cityName(city) }"
                       (click)="$event.stopPropagation(); toggle(city)">
                       <i-tabler name="chevron-down" class="icon-16"></i-tabler>
                     </button>
@@ -191,7 +192,7 @@
                 </tr>
 
                 @if (isOpen(city)) {
-                  <tr class="sd-detail">
+                  <tr class="sd-detail" [id]="detailId(city)">
                     <td colspan="7">
                       @if (isOutside(city)) {
                         <!-- Outside Lfeen cities: the places guests asked for are the point -->

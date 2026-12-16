@@ -15,9 +15,11 @@ import { TranslateService, TranslateModule } from '@ngx-translate/core';
 import { MatDialog } from '@angular/material/dialog';
 import { ToastrService } from 'ngx-toastr';
 import { AddEmployeeDialogComponent } from './components/add-employee-dialog/add-employee-dialog.component';
-import { DeleteConfirmDialogComponent } from './components/delete-confirm-dialog/delete-confirm-dialog.component';
+import { DELETE_CONFIRM_A11Y, DeleteConfirmDialogComponent } from './components/delete-confirm-dialog/delete-confirm-dialog.component';
 import { TeamHeaderComponent } from './components/team-header/team-header.component';
 import { EmployeeListComponent } from './components/employee-list/employee-list.component';
+import { EmployeeRowAction } from './components/all-employees/all-employees.component';
+import { refocusMenuTrigger } from 'src/app/utils/dialog-trigger-focus.util';
 import { StatsRowComponent } from './components/stats-row/stats-row.component';
 import { TabsBarComponent } from './components/tabs-bar/tabs-bar.component';
 import { DeptCardComponent } from './components/dept-card/dept-card.component';
@@ -471,7 +473,8 @@ export class TeamManagementComponent implements OnInit, OnDestroy {
     this.departmentService.goToEmployeePage(page);
   }
 
-  onEditEmployee(employee: Employee): void {
+  /** Row ⋮ actions carry the ⋮ button: focus goes back to it when their dialog closes (BUG-4237). */
+  onEditEmployee({ employee, trigger }: EmployeeRowAction): void {
     if (!this.can().update) return;
     const deptId = this.departmentId || employee.departmentId || '';
 
@@ -483,6 +486,7 @@ export class TeamManagementComponent implements OnInit, OnDestroy {
     });
 
     dialogRef.afterClosed().subscribe(result => {
+      refocusMenuTrigger(trigger);
       if (result) {
         if (this.departmentId) this.loadDepartmentDetails(this.departmentId);
         else this.loadAllEmployees();
@@ -490,15 +494,17 @@ export class TeamManagementComponent implements OnInit, OnDestroy {
     });
   }
 
-  onDeleteEmployee(employee: Employee): void {
+  onDeleteEmployee({ employee, trigger }: EmployeeRowAction): void {
     if (!this.can().delete) return;
     const dialogRef = this.dialog.open(DeleteConfirmDialogComponent, {
       width: '440px',
       data: { title: 'common.deleteConfirmTitle', message: 'common.deleteConfirmMessage' },
-      panelClass: 'custom-confirm-dialog'
+      panelClass: 'custom-confirm-dialog',
+      ...DELETE_CONFIRM_A11Y
     });
 
     dialogRef.afterClosed().subscribe(result => {
+      refocusMenuTrigger(trigger);
       if (result) {
         this.departmentService.deleteEmployee(employee.userId).subscribe({
           next: () => {
@@ -512,7 +518,7 @@ export class TeamManagementComponent implements OnInit, OnDestroy {
     });
   }
 
-  onToggleStatusEmployee(employee: Employee): void {
+  onToggleStatusEmployee({ employee, trigger }: EmployeeRowAction): void {
     if (!canToggleActive(this.can(), employee.isActive)) return;
     const isActivating = !employee.isActive;
     const titleKey = isActivating ? 'common.activateConfirmTitle' : 'common.deactivateConfirmTitle';
@@ -521,10 +527,12 @@ export class TeamManagementComponent implements OnInit, OnDestroy {
     const dialogRef = this.dialog.open(DeleteConfirmDialogComponent, {
       width: '440px',
       data: { title: titleKey, message: messageKey, tone: isActivating ? 'success' : 'warning' },
-      panelClass: 'custom-confirm-dialog'
+      panelClass: 'custom-confirm-dialog',
+      ...DELETE_CONFIRM_A11Y
     });
 
     dialogRef.afterClosed().subscribe(result => {
+      refocusMenuTrigger(trigger);
       if (result) {
         const call$ = isActivating
           ? this.departmentService.activateEmployee(employee.userId)

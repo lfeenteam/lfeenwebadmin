@@ -18,9 +18,10 @@
   <label class="rf-label" for="cr-resolve-amount">{{ 'd3.cancellationRefunds.resolveDialog.amountLabel' | translate }}</label>
   <!-- text + appNumericInput, not type=number: that drops Arabic digits «١٥٠» (BUG-3887) -->
   <input id="cr-resolve-amount" name="amount" class="rf-input" type="text" inputmode="decimal" appNumericInput="decimal"
-    dir="ltr" [(ngModel)]="amount" [disabled]="submitting" [class.has-error]="submitted && amountError" />
+    dir="ltr" [(ngModel)]="amount" [disabled]="submitting" [class.has-error]="submitted && amountError"
+    [appFieldError]="submitted && amountError" fieldErrorId="cr-resolve-amount-err" />
   @if (submitted && amountError) {
-    <span class="rf-error">{{ amountError | translate: { amount: amountText, currency: data.currencyLabel } }}</span>
+    <span class="rf-error" id="cr-resolve-amount-err" role="alert">{{ amountError | translate: { amount: amountText, currency: data.currencyLabel } }}</span>
   }
 
   <label class="rf-label rf-label--gap" for="cr-resolve-reference">{{ 'd3.cancellationRefunds.resolveDialog.referenceLabel' | translate }}</label>

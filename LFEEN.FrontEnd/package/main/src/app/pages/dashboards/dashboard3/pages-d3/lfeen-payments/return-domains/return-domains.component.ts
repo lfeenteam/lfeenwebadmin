@@ -16,6 +16,7 @@ import {
   PayClient, ReturnDomain, ReturnDomainStatus, isModuleOff, isUncertainWrite, lfeenAbilities, lpDate, lpErrorKey, shortKey,
 } from '../lfeen-payments.model';
 import { lpFocusAfterRender } from '../lp-focus';
+import { RovingFocusDirective } from '../../../directives/roving-focus.directive';
 
 /**
  * TAS-3055 — return domains (contract §5): where the customer goes back after paying. A
@@ -26,7 +27,7 @@ import { lpFocusAfterRender } from '../lp-focus';
   selector: 'app-lp-return-domains',
   standalone: true,
   imports: [CommonModule, TablerIconsModule, TranslateModule, DashboardEmptyComponent, DashboardLoadingComponent, LpNavComponent,
-    LpConfirmDialogComponent],
+    LpConfirmDialogComponent, RovingFocusDirective],
   templateUrl: './return-domains.component.html',
   styleUrl: './return-domains.component.scss',
 })

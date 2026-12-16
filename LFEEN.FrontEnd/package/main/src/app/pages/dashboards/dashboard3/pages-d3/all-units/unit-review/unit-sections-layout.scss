@@ -45,7 +45,7 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
 
   &.is-ok { border-color: var(--d3-green-200); background: var(--d3-green-50); color: var(--d3-green-700); }
   &.is-warn { border-color: var(--d3-amber-200); background: var(--d3-amber-50); color: var(--d3-amber-800); }
-  &.is-bad { border-color: var(--d3-red-200); background: var(--d3-red-50); color: var(--d3-red-600); }
+  &.is-bad { border-color: var(--d3-red-200); background: var(--d3-red-50); color: var(--d3-danger-text); }
   &.is-glass { border-color: transparent; background: rgba(17, 17, 16, 0.72); color: #fff; }
 }
 
@@ -654,7 +654,7 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
     &:disabled { opacity: 0.5; cursor: not-allowed; }
     &:focus-visible { outline: 2px solid var(--d3-ink-900); }
     &.is-ok[aria-pressed='true'] { background: var(--d3-green-50); color: var(--d3-green-700); }
-    &.is-no[aria-pressed='true'] { background: var(--d3-red-50); color: var(--d3-red-600); }
+    &.is-no[aria-pressed='true'] { background: var(--d3-red-50); color: var(--d3-danger-text); }
   }
 }
 

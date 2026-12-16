@@ -13,7 +13,7 @@
     }
   </header>
 
-  <div class="ag-tabs" role="tablist">
+  <div class="ag-tabs" role="tablist" appRovingFocus>
     @for (t of types; track t) {
       <button type="button" role="tab" class="ag-tab" [class.is-active]="type() === t"
         [attr.aria-selected]="type() === t" (click)="selectType(t)">

@@ -12,7 +12,7 @@ import { PermissionGroup } from '../../interfaces/department.model';
 import { extractApiErrorMessage } from '../../utils/api-error.util';
 import { resolveBilingualText } from '../../utils/bilingual.util';
 import { AddPermissionGroupDialogComponent } from './components/add-permission-group-dialog/add-permission-group-dialog.component';
-import { DeleteConfirmDialogComponent } from '../team-management/components/delete-confirm-dialog/delete-confirm-dialog.component';
+import { DELETE_CONFIRM_A11Y, DeleteConfirmDialogComponent } from '../team-management/components/delete-confirm-dialog/delete-confirm-dialog.component';
 import { AppPluralPipe } from 'src/app/pipes/app-plural.pipe';
 
 @Component({
@@ -137,6 +137,7 @@ export class PermissionGroupsComponent implements OnInit, OnDestroy {
 
   private confirmDeleteGroup(group: PermissionGroup, message: string): void {
     const dialogRef = this.dialog.open(DeleteConfirmDialogComponent, {
+      ...DELETE_CONFIRM_A11Y,
       width: '440px',
       data: {
         title: this.translate.instant('d3.toast.deletePermissionGroupTitle'),

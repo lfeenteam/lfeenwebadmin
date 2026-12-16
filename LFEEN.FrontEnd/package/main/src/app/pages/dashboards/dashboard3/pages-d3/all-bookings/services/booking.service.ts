@@ -3,7 +3,7 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { TranslateService } from '@ngx-translate/core';
 import { Observable, map } from 'rxjs';
 import { environment } from 'src/environments/environment';
-import { Booking, BookingActivityLogApiItem, BookingApiItem, BookingDetailApiItem, BookingFaultClassification, BookingFinancialSummary, BookingListResponse, BookingQueryParams, BookingServiceRequestListResponse, BookingStatus, BookingUnitOption, ChangeBookingUnitResult, PublishedUnitsPage } from '../interfaces/booking.model';
+import { Booking, BookingActivityLogApiItem, BookingApiItem, BookingDetailApiItem, BookingFaultClassification, BookingFinancialSummary, BookingListResponse, BookingQueryParams, BookingServiceRequestListResponse, BookingStatus, ChangeBookingUnitResult, PublishedUnitsPage } from '../interfaces/booking.model';
 import { ApproveReviewReportRequest, BlockedWordItem, ReviewReportItem, ReviewTargetField } from '../interfaces/review-report.model';
 import { PaginatedUnitResponse } from '../../../interfaces/unit-card.model';
 import { formatLocalizedNumber } from 'src/app/utils/pagination.util';
@@ -67,16 +67,10 @@ export class BookingService {
   }
 
   /**
-   * Published (review status 3 = Approved) units of one property (change-unit dialog).
-   * Only the first page comes back — the API caps pageSize at 100.
-   */
-  getPublishedUnits(propertyId?: number): Observable<BookingUnitOption[]> {
-    return this.searchPublishedUnits({ propertyId, pageSize: 500 }).pipe(map(r => r.items));
-  }
-
-  /**
-   * One page of published units, searched on the server. Used where the whole
-   * platform is in scope (platform offers): there are far more units than one page holds.
+   * One page of published (review status 3 = Approved) units, searched on the server.
+   * The API caps pageSize at 100, so callers page through with `page` instead of asking
+   * for a bigger page: platform offers (whole platform) and the change-unit dialog
+   * (one property, BUG-4205 — a large hotel holds more units than one page).
    */
   searchPublishedUnits(query: {
     search?: string;

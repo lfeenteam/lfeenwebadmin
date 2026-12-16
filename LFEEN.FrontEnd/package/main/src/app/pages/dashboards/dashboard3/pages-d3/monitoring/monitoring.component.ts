@@ -25,6 +25,7 @@ import { RouteDetailDrawerComponent } from './route-detail-drawer/route-detail-d
 import { CopyService } from '../../services/copy.service';
 import { AppPluralPipe } from 'src/app/pipes/app-plural.pipe';
 import { ScrollHintDirective } from '../../directives/scroll-hint.directive';
+import { RovingFocusDirective } from '../../directives/roving-focus.directive';
 
 type Phase = 'checking' | 'disabled' | 'ready' | 'statusError';
 type Tab = 'routes' | 'slow';
@@ -73,7 +74,7 @@ const SORT_COLUMNS: MonitoringSort[] = ['requests', 'p95', 'avg', 'max', 'errors
   imports: [
     CommonModule, TablerIconsModule, TranslateModule, MatTooltipModule,
     DashboardEmptyComponent, DashboardLoadingComponent, MonitoringChartComponent, RouteDetailDrawerComponent,
-    AppPluralPipe, ScrollHintDirective,
+    AppPluralPipe, ScrollHintDirective, RovingFocusDirective,
   ],
   templateUrl: './monitoring.component.html',
   styleUrls: ['./monitoring.component.scss'],

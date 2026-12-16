@@ -15,6 +15,8 @@ import {
 import { CancellationRefundsService } from '../cancellation-refunds.service';
 import { transportErrorMessage } from '../../../utils/transport-error.util';
 import { NumericInputDirective } from '../../../directives/numeric-input.directive';
+import { FieldErrorDirective } from '../../../directives/field-error.directive';
+import { focusFirstInvalid } from 'src/app/utils/focus-first-invalid.util';
 
 export interface CancellationResolveDialogData {
   row: CancellationRefund;
@@ -36,7 +38,7 @@ export type CancellationResolveResult =
 @Component({
   selector: 'app-cancellation-resolve-dialog',
   standalone: true,
-  imports: [FormsModule, TablerIconsModule, TranslateModule, NumericInputDirective],
+  imports: [FormsModule, TablerIconsModule, TranslateModule, NumericInputDirective, FieldErrorDirective],
   templateUrl: './cancellation-resolve-dialog.component.html',
   styleUrl: '../../esim/esim-refund-dialog/esim-refund-dialog.component.scss'
 })
@@ -103,7 +105,12 @@ export class CancellationResolveDialogComponent {
 
   submit(): void {
     this.submitted = true;
-    if (this.submitting || this.amountError) return;
+    if (this.submitting) return;
+    if (this.amountError) {
+      // Land on the wrong field so its reason is read out (BUG-4210).
+      focusFirstInvalid(this.cdr, this.host.nativeElement);
+      return;
+    }
     this.submitting = true;
     this.serverError = null;
     const reference = this.referenceNumber.trim();

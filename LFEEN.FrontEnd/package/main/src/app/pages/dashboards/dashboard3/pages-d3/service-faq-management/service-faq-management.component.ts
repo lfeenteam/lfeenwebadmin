@@ -12,7 +12,7 @@ import { CoreService } from 'src/app/services/core.service';
 import { AR_LOCALE } from 'src/app/utils/locale-format.util';
 import { DashboardLoadingComponent } from 'src/app/components/dashboard3/dashboard-loading/dashboard-loading.component';
 import { DashboardEmptyComponent } from 'src/app/components/dashboard3/dashboard-empty/dashboard-empty.component';
-import { DeleteConfirmDialogComponent } from '../team-management/components/delete-confirm-dialog/delete-confirm-dialog.component';
+import { DELETE_CONFIRM_A11Y, DeleteConfirmDialogComponent } from '../team-management/components/delete-confirm-dialog/delete-confirm-dialog.component';
 import { ServiceFaqDialogComponent, ServiceFaqDialogData } from './components/service-faq-dialog/service-faq-dialog.component';
 import { SERVICE_FAQ_CATEGORY_OPTIONS, ServiceFaqCategory, ServiceFaqDto } from './interfaces/service-faq.model';
 import { parseServiceFaqError } from './interfaces/service-faq-error.util';
@@ -261,6 +261,7 @@ export class ServiceFaqManagementComponent implements OnInit {
   deleteFaq(faq: ServiceFaqDto): void {
     if (!this.can().delete) return;
     const ref = this.dialog.open(DeleteConfirmDialogComponent, {
+      ...DELETE_CONFIRM_A11Y,
       width: '440px',
       data: { title: 'd3.serviceFaq.delete.title', message: 'd3.serviceFaq.delete.message' },
       panelClass: 'custom-confirm-dialog',

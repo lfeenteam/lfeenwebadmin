@@ -73,7 +73,7 @@
     </section>
 
     <!-- Tabs -->
-    <nav class="pd__tabs" role="tablist" [attr.aria-label]="'d3.connect.details.tabsLabel' | translate">
+    <nav class="pd__tabs" role="tablist" appRovingFocus [attr.aria-label]="'d3.connect.details.tabsLabel' | translate">
       @for (t of tabs; track t.key) {
         <button type="button" class="pd__tab" role="tab" [class.active]="tab === t.key"
                 [attr.aria-selected]="tab === t.key" (click)="selectTab(t.key)">

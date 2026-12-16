@@ -26,7 +26,7 @@
     </section>
   } @else {
     <!-- ===== Status chips ===== -->
-    <div class="ml-chips" role="tablist" [attr.aria-label]="'d3.lfeenPayments.merchants.statusFilter' | translate">
+    <div class="ml-chips" role="tablist" appRovingFocus [attr.aria-label]="'d3.lfeenPayments.merchants.statusFilter' | translate">
       <button type="button" role="tab" class="ml-chip" [class.is-on]="status === ''" [attr.aria-selected]="status === ''" (click)="setStatus('')">
         {{ 'd3.lfeenPayments.all' | translate }}
         <span class="ml-chip-n">{{ countLabel('') }}</span>
@@ -62,7 +62,7 @@
             <i-tabler [name]="systemOpen ? 'chevron-up' : 'chevron-down'" class="icon-16"></i-tabler>
           </button>
           @if (systemOpen) {
-            <div class="ml-menu" role="listbox" [attr.aria-label]="'d3.lfeenPayments.merchants.systemFilter' | translate">
+            <div class="ml-menu" role="listbox" appRovingFocus [attr.aria-label]="'d3.lfeenPayments.merchants.systemFilter' | translate">
               <button type="button" role="option" class="ml-opt" [class.is-on]="!clientKey" [attr.aria-selected]="!clientKey" (click)="pickSystem('')">
                 <span class="ml-check">@if (!clientKey) { <i-tabler name="check" class="icon-16"></i-tabler> }</span>
                 <span class="ml-opt-text"><b>{{ 'd3.lfeenPayments.allSystems' | translate }}</b></span>

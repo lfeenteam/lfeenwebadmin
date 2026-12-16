@@ -34,13 +34,14 @@
       {{ 'd3.banRefunds.resolveDialog.reasonLabel' | translate }} <span class="rr-req">*</span>
     </label>
     <select id="br-resolve-reason" name="reasonCategory" class="rf-input rr-select"
-      [(ngModel)]="reasonCategory" [disabled]="submitting" [class.has-error]="submitted && reasonError">
+      [(ngModel)]="reasonCategory" [disabled]="submitting" [class.has-error]="submitted && reasonError"
+      [appFieldError]="submitted && reasonError" fieldErrorId="br-resolve-reason-err">
       <option [ngValue]="null" disabled>{{ 'd3.banRefunds.resolveDialog.reasonPlaceholder' | translate }}</option>
       @for (opt of reasonOptions; track opt.value) {
         <option [ngValue]="opt.value">{{ opt.labelKey | translate }}</option>
       }
     </select>
-    @if (submitted && reasonError) { <span class="rf-error">{{ reasonError | translate }}</span> }
+    @if (submitted && reasonError) { <span class="rf-error" id="br-resolve-reason-err" role="alert">{{ reasonError | translate }}</span> }
   }
 
   @if (showsAmount) {
@@ -50,9 +51,10 @@
     </label>
     <!-- text + appNumericInput, not type=number: that drops Arabic digits «١٥٠» (BUG-3887) -->
     <input id="br-resolve-amount" name="amount" class="rf-input" type="text" inputmode="decimal" appNumericInput="decimal"
-      dir="ltr" [(ngModel)]="amount" [disabled]="submitting" [class.has-error]="submitted && amountError" />
+      dir="ltr" [(ngModel)]="amount" [disabled]="submitting" [class.has-error]="submitted && amountError"
+      [appFieldError]="submitted && amountError" fieldErrorId="br-resolve-amount-err" />
     @if (submitted && amountError) {
-      <span class="rf-error">{{ amountError | translate: { amount: amountText, currency: data.currencyLabel } }}</span>
+      <span class="rf-error" id="br-resolve-amount-err" role="alert">{{ amountError | translate: { amount: amountText, currency: data.currencyLabel } }}</span>
     } @else if (isWalletCredit) {
       <span class="rf-hint">{{ 'd3.banRefunds.resolveDialog.walletAmountHint' | translate }}</span>
     }
@@ -72,11 +74,12 @@
   <textarea id="br-resolve-note" name="note" class="rf-textarea" rows="3"
     [maxlength]="noteMax" [(ngModel)]="note" [disabled]="submitting"
     [class.has-error]="submitted && noteError"
+    [appFieldError]="submitted && noteError" fieldErrorId="br-resolve-note-err"
     [placeholder]="(mode === 'noRefund' ? 'd3.banRefunds.resolveDialog.justificationPlaceholder' : 'd3.banRefunds.resolveDialog.notePlaceholder') | translate"></textarea>
   @if (mode === 'noRefund') {
     <div class="rf-row">
       @if (submitted && noteError) {
-        <span class="rf-error">{{ noteError | translate: { min: noteMin } }}</span>
+        <span class="rf-error" id="br-resolve-note-err" role="alert">{{ noteError | translate: { min: noteMin } }}</span>
       } @else {
         <span class="rf-hint">{{ 'd3.banRefunds.resolveDialog.justificationHint' | translate: { min: noteMin } }}</span>
       }
@@ -86,9 +89,10 @@
     <label class="rf-label rf-label--gap" for="br-resolve-attachment">{{ 'd3.banRefunds.resolveDialog.attachmentLabel' | translate }}</label>
     <input id="br-resolve-attachment" name="attachmentUrl" class="rf-input" type="url" dir="ltr"
       [(ngModel)]="attachmentUrl" [disabled]="submitting" [class.has-error]="submitted && attachmentError"
+      [appFieldError]="submitted && attachmentError" fieldErrorId="br-resolve-attachment-err"
       placeholder="https://" />
     @if (submitted && attachmentError) {
-      <span class="rf-error">{{ attachmentError | translate }}</span>
+      <span class="rf-error" id="br-resolve-attachment-err" role="alert">{{ attachmentError | translate }}</span>
     } @else {
       <span class="rf-hint">{{ 'd3.banRefunds.resolveDialog.attachmentHint' | translate }}</span>
     }

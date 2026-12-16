@@ -208,6 +208,13 @@
     margin: 4px 4px 0;
   }
 
+  .field-hint-msg {
+    font-size: 12px;
+    color: var(--d3-ink-500);
+    text-align: start;
+    margin: 4px 4px 0;
+  }
+
   ::ng-deep .field-invalid .mat-mdc-text-field-wrapper {
     border-color: var(--d3-red-500) !important;
   }
@@ -335,7 +342,8 @@
       input, .mat-mdc-select { font-size: 13px !important; }
     }
 
-    .field-error-msg { font-size: 11px; }
+    .field-error-msg,
+    .field-hint-msg { font-size: 11px; }
 
     .password-hint { font-size: 10px; }
 
@@ -702,8 +710,25 @@
     background: var(--d3-ink-100) !important;
   }
 
-  .mat-mdc-option .mat-pseudo-checkbox {
+  // Single-select (department): the grey row is enough, and the panel closes on pick.
+  &:not(.add-emp-select-panel--multi) .mat-mdc-option .mat-pseudo-checkbox {
     display: none;
+  }
+
+  // Multi-select (job roles): the panel stays open after each pick, so every option keeps a
+  // visible checkbox to show what is picked and that more than one can be (BUG-4216).
+  &.add-emp-select-panel--multi {
+    --mat-full-pseudo-checkbox-unselected-icon-color: var(--d3-ink-500);
+    --mat-full-pseudo-checkbox-selected-icon-color: var(--d3-ink-900);
+    --mat-full-pseudo-checkbox-selected-checkmark-color: var(--d3-ink-0);
+
+    .mat-mdc-option .mat-pseudo-checkbox {
+      margin-inline-end: 12px;
+    }
+
+    .mat-mdc-option.mdc-list-item--selected .mdc-list-item__primary-text {
+      font-weight: 700;
+    }
   }
 
   .role-option {

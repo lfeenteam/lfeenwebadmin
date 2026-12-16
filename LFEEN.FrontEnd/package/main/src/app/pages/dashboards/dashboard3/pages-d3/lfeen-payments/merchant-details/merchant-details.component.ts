@@ -28,6 +28,7 @@ import {
 } from '../lfeen-payments.model';
 import { CopyService } from '../../../services/copy.service';
 import { lpFocusAfterRender } from '../lp-focus';
+import { RovingFocusDirective } from '../../../directives/roving-focus.directive';
 
 type LoadState = 'loaded' | 'notFound' | 'error' | 'forbidden' | 'off';
 
@@ -49,7 +50,7 @@ const GENERIC_NAME_WORDS = new Set([
   standalone: true,
   imports: [CommonModule, FormsModule, RouterLink, MatTooltipModule, TablerIconsModule, TranslateModule, DashboardLoadingComponent,
     ReviewEmptyStateComponent, LpConfirmDialogComponent, LpMerchantStatusDialogComponent, LpDocumentViewerComponent, LpRiyalComponent,
-    AppPluralPipe],
+    AppPluralPipe, RovingFocusDirective],
   templateUrl: './merchant-details.component.html',
   styleUrl: './merchant-details.component.scss',
 })

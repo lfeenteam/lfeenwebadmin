@@ -140,7 +140,7 @@
                     <b [title]="s.audioFileUrl">{{ fileName(s.audioFileUrl) }}</b>
                     <small>
                       <span class="cx-eq" [class.is-on]="isPlaying('row' + s.id)"><i></i><i></i><i></i></span>
-                      @if (audioError() === 'row' + s.id) {
+                      @if (audioError() === 'row' + s.id || fileFailed(s.audioFileUrl)) {
                         <span class="cx-err">{{ 'd3.callScripts.layout.playError' | translate }}</span>
                       } @else {
                         {{ durationOf(s.audioFileUrl) }}
@@ -206,13 +206,19 @@
         <div class="cx-meta">
           <span><i-tabler name="clock" class="icon-14"></i-tabler>{{ 'd3.callScripts.layout.updated' | translate }} <b>{{ relative(s.updatedAt) }}</b></span>
           <span><i-tabler name="dialpad" class="icon-14"></i-tabler><b>{{ 'd3.callScripts.layout.optionsCount' | appPlural: s.options.length }}</b></span>
-          <span><i-tabler name="volume" class="icon-14"></i-tabler>{{ 'd3.callScripts.layout.messageLength' | translate }} <b>{{ durationOf(s.audioFileUrl) }}</b></span>
+          <span><i-tabler name="volume" class="icon-14"></i-tabler>{{ 'd3.callScripts.layout.messageLength' | translate }}
+            @if (fileFailed(s.audioFileUrl)) {
+              <b class="cx-err">{{ 'd3.callScripts.layout.loadErrorTitle' | translate }}</b>
+            } @else {
+              <b>{{ durationOf(s.audioFileUrl) }}</b>
+            }
+          </span>
         </div>
       </header>
 
       <div class="cx-panel__body">
         <!-- The recording is the main thing: a large player on a dark card -->
-        <section class="cx-hero" [class.is-error]="audioError() === 'panel'" style="--d: 0" [attr.aria-label]="'d3.callScripts.layout.mainMessage' | translate">
+        <section class="cx-hero" [class.is-error]="audioError() === 'panel' || fileFailed(s.audioFileUrl)" style="--d: 0" [attr.aria-label]="'d3.callScripts.layout.mainMessage' | translate">
           <div class="cx-hero__label">
             <i-tabler name="volume" class="icon-14"></i-tabler>{{ 'd3.callScripts.layout.mainMessageHint' | translate }}
             <span class="cx-hero__dur">{{ durationOf(s.audioFileUrl) }}</span>
@@ -236,7 +242,7 @@
             <span>{{ playingKey() === 'panel' ? fmtTime(currentTime()) : '0:00' }}</span>
             <span>{{ durationOf(s.audioFileUrl) }}</span>
           </div>
-          @if (audioError() === 'panel') {
+          @if (audioError() === 'panel' || fileFailed(s.audioFileUrl)) {
             <div class="cx-hero__err" role="alert">
               <i-tabler name="alert-triangle" class="icon-16"></i-tabler>
               <span><b>{{ 'd3.callScripts.layout.loadErrorTitle' | translate }}</b> {{ 'd3.callScripts.layout.loadErrorBody' | translate }}</span>

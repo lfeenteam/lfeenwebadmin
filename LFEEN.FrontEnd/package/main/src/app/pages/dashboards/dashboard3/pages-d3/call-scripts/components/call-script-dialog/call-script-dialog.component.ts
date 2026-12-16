@@ -1,4 +1,4 @@
-import { Component, DestroyRef, ElementRef, Inject, Injector, NgZone, computed, inject, signal } from '@angular/core';
+import { ChangeDetectorRef, Component, DestroyRef, ElementRef, Inject, Injector, NgZone, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Observable, debounceTime, distinctUntilChanged, interval, startWith } from 'rxjs';
 import { CommonModule } from '@angular/common';
@@ -7,7 +7,7 @@ import { TablerIconsModule } from 'angular-tabler-icons';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { AbstractControl, FormArray, FormBuilder, FormControl, FormGroup, ReactiveFormsModule, ValidationErrors, Validators } from '@angular/forms';
 import { MatDialog, MatDialogRef, MAT_DIALOG_DATA } from '@angular/material/dialog';
-import { DeleteConfirmDialogComponent } from '../../../team-management/components/delete-confirm-dialog/delete-confirm-dialog.component';
+import { DELETE_CONFIRM_A11Y, DeleteConfirmDialogComponent } from '../../../team-management/components/delete-confirm-dialog/delete-confirm-dialog.component';
 import { CoreService } from 'src/app/services/core.service';
 import { CallScript, CallScriptScenarioType, scenarioDisplayName, scenarioHint } from '../../interfaces/call-script.model';
 import { CallScriptsService } from '../../services/call-scripts.service';
@@ -15,6 +15,8 @@ import { isLastActiveConfirmRequired, resolveCallScriptError } from '../../inter
 import { scrollToFirstError } from 'src/app/utils/scroll-to-error.util';
 import { toLatinDigits } from '../../../../utils/digits.util';
 import { RovingFocusDirective } from '../../../../directives/roving-focus.directive';
+import { FieldErrorDirective } from '../../../../directives/field-error.directive';
+import { focusFirstInvalid } from 'src/app/utils/focus-first-invalid.util';
 
 /** An option key as the API reads it: trimmed, Arabic-Indic/Persian digits as 0-9 («١» → «1», BUG-4032). */
 export function normalizeOptionDigit(value: unknown): string {
@@ -101,7 +103,7 @@ export type CallScriptDialogResult = CallScript;
 @Component({
   selector: 'app-call-script-dialog',
   standalone: true,
-  imports: [RovingFocusDirective, CommonModule, MaterialModule, TablerIconsModule, TranslateModule, ReactiveFormsModule],
+  imports: [RovingFocusDirective, CommonModule, MaterialModule, TablerIconsModule, TranslateModule, ReactiveFormsModule, FieldErrorDirective],
   templateUrl: './call-script-dialog.component.html',
   styleUrls: ['./call-script-dialog.component.scss', './call-script-dialog-layout.scss']
 })
@@ -113,6 +115,7 @@ export class CallScriptDialogComponent {
   private host = inject<ElementRef<HTMLElement>>(ElementRef);
   private injector = inject(Injector);
   private matDialog = inject(MatDialog);
+  private cdr = inject(ChangeDetectorRef);
 
   /** True while the create/update request is in flight — blocks double submits and closing. */
   readonly submitting = signal(false);
@@ -395,6 +398,7 @@ export class CallScriptDialogComponent {
     const type = this.form.getRawValue().scenarioType as CallScriptScenarioType;
     const scenario = this.scenarioName(type, this.data.script?.scenarioLabel);
     this.matDialog.open(DeleteConfirmDialogComponent, {
+      ...DELETE_CONFIRM_A11Y,
       width: '460px',
       data: {
         title: 'd3.callScripts.unverifiedFileConfirm.title',
@@ -427,6 +431,8 @@ export class CallScriptDialogComponent {
       // The footer button stays in view while the error can sit below the dialog body's fold
       // (390px: message at y≈871, body visible to y≈699), so bring the first message into view (BUG-2666).
       scrollToFirstError(this.host.nativeElement, this.injector, '.field-error-msg');
+      // And put focus on that field so its reason is read out; the scroll above places the view (BUG-4210).
+      focusFirstInvalid(this.cdr, this.host.nativeElement, { preventScroll: true });
       return;
     }
 
@@ -470,6 +476,7 @@ export class CallScriptDialogComponent {
   private confirmLeaveScenarioEmpty(): void {
     const scenario = this.scenarioName(this.data.script!.scenarioType, this.data.script!.scenarioLabel);
     this.matDialog.open(DeleteConfirmDialogComponent, {
+      ...DELETE_CONFIRM_A11Y,
       width: '460px',
       data: {
         title: 'd3.callScripts.lastActiveConfirm.title',

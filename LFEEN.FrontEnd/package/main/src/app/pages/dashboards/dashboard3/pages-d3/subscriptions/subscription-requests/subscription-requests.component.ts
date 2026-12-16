@@ -22,6 +22,7 @@ import { appLocale } from 'src/app/utils/locale-format.util';
 import { AppPluralPipe } from 'src/app/pipes/app-plural.pipe';
 import { nameInitials } from 'src/app/pages/dashboards/dashboard3/utils/user-initials.util';
 import { ShellScrollRestorationService } from 'src/app/pages/dashboards/dashboard3/services/shell-scroll-restoration.service';
+import { RovingFocusDirective } from '../../../directives/roving-focus.directive';
 
 type RequestTab = 'all' | 'pending' | 'succeeded' | 'cancelled' | 'failed';
 
@@ -60,7 +61,7 @@ const STATUS_BY_TAB: Record<RequestTab, SubscriptionOrderStatus | undefined> = {
 @Component({
   selector: 'app-subscription-requests',
   standalone: true,
-  imports: [CommonModule, MaterialModule, TablerIconsModule, TranslateModule, DashboardEmptyComponent, DashboardLoadingComponent, RequestDetailDrawerComponent, AppPluralPipe],
+  imports: [CommonModule, MaterialModule, TablerIconsModule, TranslateModule, DashboardEmptyComponent, DashboardLoadingComponent, RequestDetailDrawerComponent, AppPluralPipe, RovingFocusDirective],
   templateUrl: './subscription-requests.component.html',
   styleUrls: ['./subscription-requests.component.scss', './subscription-requests-layout.scss']
 })

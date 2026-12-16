@@ -26,6 +26,12 @@ export interface DeleteConfirmDialogData {
   hideCancel?: boolean;
 }
 
+/**
+ * BUG-4237: spread into every `dialog.open(DeleteConfirmDialogComponent, …)` config so the
+ * dialog container (role="dialog") is named by the title and described by the message.
+ */
+export const DELETE_CONFIRM_A11Y = { ariaLabelledBy: 'd3c-title', ariaDescribedBy: 'd3c-message' } as const;
+
 const TONE_ICONS: Record<ConfirmTone, string> = {
   danger: 'trash',
   warning: 'alert-triangle',

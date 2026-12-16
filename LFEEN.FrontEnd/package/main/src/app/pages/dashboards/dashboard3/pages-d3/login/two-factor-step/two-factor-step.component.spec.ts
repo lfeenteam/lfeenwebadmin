@@ -209,6 +209,90 @@ describe('TwoFactorStepComponent (TAS-2362)', () => {
     fixture.destroy();
   }));
 
+  describe('method tabs keyboard (BUG-3863)', () => {
+    const tabs = (): HTMLButtonElement[] => Array.from(fixture.nativeElement.querySelectorAll('[role="tab"]'));
+    const tab = (method: string) => fixture.nativeElement.querySelector(`#tf-tab-${method}`) as HTMLButtonElement;
+    const panel = () => fixture.nativeElement.querySelector('#tf-panel') as HTMLElement;
+    const press = (el: HTMLElement, key: string) => {
+      const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true });
+      el.dispatchEvent(event);
+      return event;
+    };
+    /** The roving directive re-syncs tabindex from a MutationObserver: let it run. */
+    const settle = async () => {
+      fixture.detectChanges();
+      await new Promise((resolve) => setTimeout(resolve));
+    };
+
+    function createTabs(dir: 'rtl' | 'ltr'): void {
+      create(['Authenticator', 'Email', 'RecoveryCode']);
+      (fixture.nativeElement as HTMLElement).style.direction = dir;
+    }
+
+    it('gives one Tab stop (the selected tab) and links each tab to the panel', () => {
+      createTabs('rtl');
+      expect(tabs().map((t) => t.getAttribute('tabindex'))).toEqual(['0', '-1']);
+      expect(tabs().every((t) => t.getAttribute('aria-controls') === 'tf-panel')).toBeTrue();
+      expect(panel().getAttribute('role')).toBe('tabpanel');
+      expect(panel().getAttribute('aria-labelledby')).toBe('tf-tab-Authenticator');
+    });
+
+    it('moves focus with the arrows by reading direction (RTL: left = next) without picking or sending', () => {
+      createTabs('rtl');
+      tab('Authenticator').focus();
+
+      const left = press(tab('Authenticator'), 'ArrowLeft');
+      expect(left.defaultPrevented).toBeTrue();
+      expect(document.activeElement).toBe(tab('Email'));
+      expect(component.method()).toBe('Authenticator');
+      expect(loginService.sendTwoFactorCode).not.toHaveBeenCalled();
+
+      press(tab('Email'), 'ArrowRight');
+      expect(document.activeElement).toBe(tab('Authenticator'));
+    });
+
+    it('follows LTR in English (right = next) and supports Home / End', () => {
+      createTabs('ltr');
+      tab('Authenticator').focus();
+
+      press(tab('Authenticator'), 'ArrowRight');
+      expect(document.activeElement).toBe(tab('Email'));
+
+      press(tab('Email'), 'Home');
+      expect(document.activeElement).toBe(tab('Authenticator'));
+
+      press(tab('Authenticator'), 'End');
+      expect(document.activeElement).toBe(tab('Email'));
+      expect(component.method()).toBe('Authenticator');
+    });
+
+    it('moves the Tab stop and the panel label when a tab is picked', async () => {
+      createTabs('rtl');
+      tab('Email').click();
+      await settle();
+
+      expect(component.method()).toBe('Email');
+      expect(loginService.sendTwoFactorCode).toHaveBeenCalledTimes(1);
+      expect(tab('Email').getAttribute('tabindex')).toBe('0');
+      expect(tab('Authenticator').getAttribute('tabindex')).toBe('-1');
+      expect(panel().getAttribute('aria-labelledby')).toBe('tf-tab-Email');
+    });
+
+    it('drops the tabpanel role when there are no tabs (single method / recovery code)', () => {
+      create(['Authenticator', 'RecoveryCode']);
+      expect(fixture.nativeElement.querySelector('[role="tablist"]')).toBeNull();
+      expect(panel().hasAttribute('role')).toBeFalse();
+      expect(panel().hasAttribute('aria-labelledby')).toBeFalse();
+
+      fixture.destroy();
+      create(['Authenticator', 'Email', 'RecoveryCode']);
+      component.useRecoveryCode();
+      fixture.detectChanges();
+      expect(fixture.nativeElement.querySelector('[role="tablist"]')).toBeNull();
+      expect(panel().hasAttribute('role')).toBeFalse();
+    });
+  });
+
   it('hands back with "expired" when the server names the token', () => {
     create(['Authenticator']);
     const exit = jasmine.createSpy('exit');

@@ -12,7 +12,7 @@ import { DepartmentService } from '../../services/department.service';
 import { DepartmentManager, DepartmentRole } from '../../interfaces/department.model';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { AddRoleDialogComponent } from './components/add-role-dialog/add-role-dialog.component';
-import { DeleteConfirmDialogComponent } from '../team-management/components/delete-confirm-dialog/delete-confirm-dialog.component';
+import { DELETE_CONFIRM_A11Y, DeleteConfirmDialogComponent } from '../team-management/components/delete-confirm-dialog/delete-confirm-dialog.component';
 import { PageTitleOverrideService } from '../../services/page-title-override.service';
 import { resolveBilingualText } from '../../utils/bilingual.util';
 import { extractApiErrorMessage } from '../../utils/api-error.util';
@@ -235,6 +235,7 @@ editRole(role: RoleRow): void {
     // so explain that instead of offering a delete that can never succeed.
     if (employeeCount > 0) {
       this.dialog.open(DeleteConfirmDialogComponent, {
+        ...DELETE_CONFIRM_A11Y,
         width: '440px',
         data: {
           title: this.translate.instant('d3.toast.deleteRoleBlockedTitle'),
@@ -249,6 +250,7 @@ editRole(role: RoleRow): void {
     }
 
     const dialogRef = this.dialog.open(DeleteConfirmDialogComponent, {
+      ...DELETE_CONFIRM_A11Y,
       width: '440px',
       data: {
         title: this.translate.instant('d3.toast.deleteRoleTitle'),

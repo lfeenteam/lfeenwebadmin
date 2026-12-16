@@ -3,6 +3,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { TablerIconsModule } from 'angular-tabler-icons';
+import { Subscription } from 'rxjs';
 import { BookingService } from '../../services/booking.service';
 import { BookingActivityLogApiItem, BookingActivityLogSource } from '../../interfaces/booking.model';
 import { formatLocalizedDateTime } from 'src/app/utils/date-format.util';
@@ -75,6 +76,7 @@ export class BookingLogTabComponent implements OnChanges {
   loading = false;
   loadError = false;
   activities: LogActivityView[] = [];
+  private loadSub?: Subscription;
 
   ngOnChanges(changes: SimpleChanges): void {
     if (changes['bookingId'] && this.bookingId) {
@@ -82,12 +84,19 @@ export class BookingLogTabComponent implements OnChanges {
     }
   }
 
+  /** «إعادة المحاولة» after a failed load: asks the API again without closing the drawer. */
+  retry(): void {
+    if (this.bookingId) this.fetchActivityLog(this.bookingId);
+  }
+
   private fetchActivityLog(bookingId: string): void {
+    // A late reply from an earlier request (other booking, or the failed try) must not win.
+    this.loadSub?.unsubscribe();
     this.loading = true;
     this.loadError = false;
     this.activities = [];
 
-    this.bookingService.getBookingActivityLog(bookingId)
+    this.loadSub = this.bookingService.getBookingActivityLog(bookingId)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
       next: items => {
