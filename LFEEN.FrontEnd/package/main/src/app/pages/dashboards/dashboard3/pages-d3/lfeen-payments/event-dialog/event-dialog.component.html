@@ -3,7 +3,7 @@
   <section class="lp-dialog ev" role="dialog" aria-modal="true" aria-labelledby="ev-title" cdkTrapFocus [cdkTrapFocusAutoCapture]="true">
     <header class="lp-dlg-head">
       <span class="lp-dlg-ic" [class.is-bad]="event.deliveryStatus === 'dead_lettered'" [class.is-ok]="event.deliveryStatus === 'delivered'"
-        [class.is-warn]="event.deliveryStatus === 'pending'"><i-tabler name="send" class="icon-22"></i-tabler></span>
+        [class.is-warn]="shown === 'pending'"><i-tabler name="send" class="icon-22"></i-tabler></span>
       <div class="lp-dlg-copy">
         <h2 id="ev-title"><bdi class="lp-mono" dir="ltr">{{ event.type }}</bdi></h2>
         <p><bdi class="lp-mono" dir="ltr">{{ event.publicId }}</bdi> · {{ date(event.createdAtUtc) }}</p>
@@ -20,9 +20,9 @@
 
       <dl class="ev-kv">
         <div><dt>{{ 'd3.lfeenPayments.events.col.delivery' | translate }}</dt>
-          <dd><span class="lp-pill" [ngClass]="tone(event.deliveryStatus)"><i></i>{{ statusKey(event.deliveryStatus) ? (statusKey(event.deliveryStatus)! | translate) : event.deliveryStatus }}</span></dd></div>
+          <dd><span class="lp-pill" [ngClass]="tone(shown)" [attr.data-delivery]="shown"><i></i>{{ statusKey(shown) ? (statusKey(shown)! | translate) : shown }}</span></dd></div>
         <div><dt>{{ 'd3.lfeenPayments.events.col.attempts' | translate }}</dt><dd>{{ event.attempts ?? 0 }}</dd></div>
-        @if (event.nextAttemptAtUtc) {
+        @if (shown !== 'undeliverable' && event.nextAttemptAtUtc) {
           <div><dt>{{ 'd3.lfeenPayments.events.nextAttempt' | translate }}</dt><dd>{{ relative(event.nextAttemptAtUtc) }}</dd></div>
         }
         @if (event.deliveredAtUtc) {
@@ -79,7 +79,7 @@
       } @else {
         <button type="button" class="lp-btn" data-ev-close (click)="close()">{{ 'd3.lfeenPayments.close' | translate }}</button>
         @if (canRedeliver) {
-          <button type="button" class="lp-btn is-primary" data-ev-redeliver (click)="confirming = true; error = null">
+          <button type="button" class="lp-btn is-primary" data-ev-redeliver (click)="startConfirm()">
             <i-tabler name="send" class="icon-16"></i-tabler>{{ 'd3.lfeenPayments.events.redeliver' | translate }}
           </button>
         }

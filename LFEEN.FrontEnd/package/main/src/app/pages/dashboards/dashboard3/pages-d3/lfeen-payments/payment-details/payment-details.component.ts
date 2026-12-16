@@ -14,8 +14,8 @@ import { isForbiddenError } from '../../../utils/transport-error.util';
 import { LpRiyalComponent } from '../lp-riyal/lp-riyal.component';
 import { LpEventDialogComponent } from '../event-dialog/event-dialog.component';
 import {
-  DELIVERY_STATUSES, INTENT_CHANNELS, INTENT_FAILURE_CODES, INTENT_STATUSES, PayAttempt, PayEvent, PayIntentDetail, REFUND_REASONS,
-  REFUND_STATUSES, isModuleOff, ledgerGroups, lpDate, lpIntentMethod, lpMethodList, lpMethodName, lpRiyals, lpTone, lpValueKey,
+  EVENT_DISPLAY_STATUSES, INTENT_CHANNELS, INTENT_FAILURE_CODES, INTENT_STATUSES, PayAttempt, PayEvent, PayIntentDetail, REFUND_REASONS,
+  REFUND_STATUSES, isModuleOff, ledgerGroups, lpDate, lpEventStatus, lpIntentMethod, lpMethodList, lpMethodName, lpRiyals, lpTone, lpValueKey,
 } from '../lfeen-payments.model';
 import { AppPluralPipe } from 'src/app/pipes/app-plural.pipe';
 
@@ -137,9 +137,14 @@ export class LpPaymentDetailsComponent implements OnInit, OnDestroy {
     const known: Record<string, readonly string[]> = {
       intentStatus: INTENT_STATUSES, channel: INTENT_CHANNELS, failureCode: INTENT_FAILURE_CODES,
       attemptStatus: ATTEMPT_STATUSES, lateRefund: LATE_REFUND, refundStatus: REFUND_STATUSES, refundReason: REFUND_REASONS,
-      deliveryStatus: DELIVERY_STATUSES,
+      deliveryStatus: EVENT_DISPLAY_STATUSES,
     };
     return lpValueKey(group, v, known[group] ?? []);
+  }
+
+  /** An event's delivery pill value: `pending` that will never be sent shows as «لن يُرسل» (BUG-4162). */
+  eventStatus(e: PayEvent): string {
+    return lpEventStatus(e);
   }
 
   label(group: string, v: string | null | undefined): string {

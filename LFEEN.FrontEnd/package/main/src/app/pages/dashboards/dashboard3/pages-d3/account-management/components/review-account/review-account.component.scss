@@ -435,6 +435,60 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
   width: 100%;
   justify-content: center;
   margin-top: 14px;
+
+  // BUG-4199: locked while the owner's new IBAN waits for a decision
+  &:disabled,
+  &:disabled:hover { cursor: not-allowed; opacity: 0.55; border-color: $line; background: var(--d3-ink-0); }
+}
+
+.ra-bank-update-note {
+  margin: 8px 0 0;
+  color: $sub;
+  font-size: 12px;
+  line-height: 1.7;
+  text-align: center;
+}
+
+// BUG-4199: a settings change the owner submitted that is waiting for review
+.ra-pending {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin-block: 0 14px;
+  padding: 12px 14px;
+  border: 1px solid var(--d3-amber-200);
+  border-radius: 16px;
+  background: var(--d3-amber-50);
+
+  b { display: block; color: var(--d3-amber-700); font-size: 13px; font-weight: 800; }
+  p { margin: 2px 0 0; color: $sub; font-size: 13px; line-height: 1.7; overflow-wrap: anywhere; }
+}
+
+.ra-pending-text { min-width: 0; }
+
+.ra-pending-val { color: $ink !important; font-weight: 700; }
+
+.ra-pending-ic {
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  border-radius: 10px;
+  background: var(--d3-ink-0);
+  color: var(--d3-amber-700);
+}
+
+.ra-pending-link {
+  display: inline-block;
+  margin-top: 6px;
+  color: var(--d3-amber-700);
+  font-size: 13px;
+  font-weight: 800;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+
+  &:focus-visible { outline: 2px solid $ink; outline-offset: 2px; border-radius: 4px; }
 }
 
 .ra-card-head {

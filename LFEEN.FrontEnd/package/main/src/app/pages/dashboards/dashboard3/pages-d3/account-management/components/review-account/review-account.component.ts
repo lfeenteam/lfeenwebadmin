@@ -2,7 +2,7 @@ import { Component, OnInit, OnDestroy, inject, DestroyRef, computed, ViewChild }
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { MaterialModule } from 'src/app/material.module';
 import { TablerIconsModule } from 'angular-tabler-icons';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
@@ -28,6 +28,15 @@ import { sanctionAbilities } from 'src/app/components/dashboard3/sanctions/sanct
 import { SanctionState, SanctionTarget } from '../../../../interfaces/sanction.model';
 import { CopyService } from '../../../../services/copy.service';
 import { RequestBankUpdateDialogComponent, RequestBankUpdateDialogData } from '../request-bank-update-dialog/request-bank-update-dialog.component';
+import { AccountProfileChangesService } from '../../../../services/account-profile-changes.service';
+import {
+  AccountProfile,
+  BankValues,
+  BrandingValues,
+  CommercialRegisterValues,
+  ProfileSectionView
+} from '../../../../interfaces/account-profile-change.model';
+import { PAGE_FLAGS } from 'src/app/config/page-flags';
 
 /** Shown when the account was already accepted/rejected (ACCOUNT_NOT_PENDING_REVIEW) */
 const NOT_PENDING_KEY = 'd3.reviewAccount.decision.errors.notPending';
@@ -35,7 +44,7 @@ const NOT_PENDING_KEY = 'd3.reviewAccount.decision.errors.notPending';
 @Component({
   selector: 'app-review-account',
   standalone: true,
-  imports: [CommonModule, FormsModule, MaterialModule, TablerIconsModule, TranslateModule, AdditionalConditionsReviewComponent, AppDatePipe, ReviewEmptyStateComponent, SanctionPanelComponent, SanctionBadgesComponent],
+  imports: [CommonModule, FormsModule, RouterLink, MaterialModule, TablerIconsModule, TranslateModule, AdditionalConditionsReviewComponent, AppDatePipe, ReviewEmptyStateComponent, SanctionPanelComponent, SanctionBadgesComponent],
   templateUrl: './review-account.component.html',
   styleUrl: './review-account.component.scss'
 })
@@ -51,6 +60,7 @@ export class ReviewAccountComponent implements OnInit, OnDestroy {
   private pageTitleOverride = inject(PageTitleOverrideService);
   private perms = inject(PermissionService);
   private login = inject(LoginService);
+  private profileChanges = inject(AccountProfileChangesService);
 
   /**
    * BUG-2739: a view-only admin sees the account but not the accept/reject decision.
@@ -97,7 +107,8 @@ export class ReviewAccountComponent implements OnInit, OnDestroy {
   }
 
   openRequestBankUpdate(): void {
-    if (!this.accountId || !this.canRequestBankUpdate) return;
+    // BUG-4199: the owner already sent a new IBAN — review it instead of asking again.
+    if (!this.accountId || !this.canRequestBankUpdate || this.pendingBank) return;
     // BUG-3632: an individual/demo account may have no legal or beneficiary name — fall back to the
     // name the header shows, then the reference code; the dialog has its own wording when all are empty.
     const tradeName = this.tradeName !== '—' ? this.tradeName.trim() : '';
@@ -113,6 +124,58 @@ export class ReviewAccountComponent implements OnInit, OnDestroy {
           || this.account?.referenceCode?.trim()
           || ''
       } as RequestBankUpdateDialogData
+    }).afterClosed().subscribe(() => {
+      // The owner may have submitted meanwhile (the API then refuses the request) — show it.
+      if (this.account?.accountId) this.loadPendingProfile(this.account.accountId, true);
+    });
+  }
+
+  // ── BUG-4199: settings changes the owner submitted and the admin hasn't decided yet ──
+
+  /** GET accounts/{id}/profile-changes — null until loaded, when it fails, or for a non-approved account. */
+  pendingProfile: AccountProfile | null = null;
+  private pendingProfileFor: string | null = null;
+  private pendingProfileSub?: Subscription;
+
+  private pendingOf<T>(view: ProfileSectionView<T> | null | undefined): ProfileSectionView<T> | null {
+    return view?.status === 'PendingReview' && view.requested ? view : null;
+  }
+
+  get pendingBank(): ProfileSectionView<BankValues> | null {
+    return this.pendingOf(this.pendingProfile?.bank);
+  }
+
+  get pendingBranding(): ProfileSectionView<BrandingValues> | null {
+    return this.pendingOf(this.pendingProfile?.branding);
+  }
+
+  get pendingCommercialRegister(): ProfileSectionView<CommercialRegisterValues> | null {
+    return this.pendingOf(this.pendingProfile?.commercialRegister);
+  }
+
+  /** The review screen of this account's pending changes (opened with ?tab=profile-changes, like the queue). */
+  get profileChangesLink(): string[] {
+    return ['/', this.currentLang, 'd3', 'account-management', 'profile-changes', this.account?.accountId ?? ''];
+  }
+
+  /**
+   * Changes are submitted after approval only, so other accounts aren't asked. Loaded once per
+   * account (not on a language switch); `force` re-reads it. A failure (403, 404, older API) only
+   * leaves the cards as they were — it never breaks the page.
+   */
+  private loadPendingProfile(accountId: string, force = false): void {
+    if (!PAGE_FLAGS['profile-changes']) return;
+    if (!force && this.pendingProfileFor === accountId) return;
+    this.pendingProfileFor = accountId;
+    this.pendingProfileSub?.unsubscribe();
+    this.pendingProfileSub = this.profileChanges.getProfile(accountId).subscribe({
+      next: profile => {
+        if (this.accountId !== accountId) return;
+        this.pendingProfile = profile ?? null;
+      },
+      error: () => {
+        if (this.accountId === accountId) this.pendingProfile = null;
+      }
     });
   }
 
@@ -228,6 +291,9 @@ export class ReviewAccountComponent implements OnInit, OnDestroy {
     this.basicNameAr = '';
     this.basicNameEn = '';
     this.showBasicNameSecondary = false;
+    this.pendingProfileSub?.unsubscribe();
+    this.pendingProfile = null;
+    this.pendingProfileFor = null;
   }
 
   private loadAccount(): void {
@@ -248,6 +314,7 @@ export class ReviewAccountComponent implements OnInit, OnDestroy {
         this.basicNameEn ||= business?.basicNameEn || business?.tradeNameEn || '';
         this.isLoading = false;
         this.pageTitleOverride.set(this.tradeName !== '—' ? this.tradeName : null);
+        if (data.onboardingStatus === 'Approved') this.loadPendingProfile(data.accountId);
         const isDemo = data.isDemo === true;
         if (this.sanctionTarget?.id !== data.accountId || this.sanctionTarget.name !== this.tradeName
           || (this.sanctionTarget.isDemo === true) !== isDemo) {
@@ -281,6 +348,7 @@ export class ReviewAccountComponent implements OnInit, OnDestroy {
   ngOnDestroy(): void {
     this.loadSub?.unsubscribe();
     this.sanctionRefreshSub?.unsubscribe();
+    this.pendingProfileSub?.unsubscribe();
     clearTimeout(this.refCopiedTimer);
     this.pageTitleOverride.clear();
   }

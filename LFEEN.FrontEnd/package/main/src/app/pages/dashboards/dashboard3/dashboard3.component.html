@@ -53,7 +53,8 @@
   </div>
 
   <!-- Floating customer-chat button (not on the complaints pages, which show the chats themselves) -->
-  @if (!isLoginRoute && !isComplaintsRoute) {
+  <!-- BUG-4171: only for users who may list customer tickets (ClientTickets.View) -->
+  @if (!isLoginRoute && !isComplaintsRoute && canSeeChatFab()) {
     <app-client-chat-fab [attr.inert]="drawerModal ? '' : null"></app-client-chat-fab>
   }
 </div>

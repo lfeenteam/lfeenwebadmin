@@ -7,7 +7,8 @@
     </div>
     @if (canRun && loadError !== 'off') {
       <div class="lp-top-actions">
-        <button type="button" class="lp-btn rc-black" [class.is-busy]="sweeping" [disabled]="sweeping" (click)="runSweep()">
+        <button type="button" class="lp-btn rc-black" data-sweep [class.is-busy]="sweeping" [attr.aria-disabled]="sweeping ? 'true' : null"
+          (click)="runSweep()">
           <i-tabler [name]="sweeping ? 'loader-2' : 'refresh'" class="icon-16"></i-tabler>{{ 'd3.lfeenPayments.recon.sweep' | translate }}
         </button>
       </div>

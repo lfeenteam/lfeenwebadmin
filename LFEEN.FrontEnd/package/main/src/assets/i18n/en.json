@@ -1353,7 +1353,7 @@
       "trigger": "Search the dashboard…",
       "label": "Search the dashboard",
       "placeholder": "Search by name, number, phone or code…",
-      "minLength": "Type at least {{n}} characters to search",
+      "minLength": { "one": "Type at least 1 character to search", "other": "Type at least {{count}} characters to search" },
       "loading": "Searching…",
       "noResults": "No results match “{{q}}”",
       "error": "Search couldn't be completed",
@@ -1735,7 +1735,7 @@
       "lateRefund": {"pending":"Refund pending","refunded":"Refunded","failed":"Refund failed","manual":"Needs manual action"},
       "refundStatus": {"pending":"Pending","succeeded":"Succeeded","failed":"Failed"},
       "refundReason": {"requested_by_customer":"Customer request","duplicate":"Duplicate","fraudulent":"Fraudulent","other":"Other"},
-      "deliveryStatus": {"pending":"Sending","delivered":"Delivered","dead_lettered":"Stopped"},
+      "deliveryStatus": {"pending":"Sending","delivered":"Delivered","dead_lettered":"Stopped","undeliverable":"Won't be sent — no endpoint"},
       "payments": {"title":"Payments","detailsTitle":"Payment details","intro":"Every payment a connected system created for a merchant, its status and attempts.","searchPlaceholder":"Search by pi_…, merchant reference or HyperPay transaction id","col":{"payment":"Payment","merchant":"Merchant","amount":"Amount","channel":"Channel","method":"Method"},"refundedPart":"{{amount}} refunded","noResults":"No matching payments","empty":"No payments yet","emptyDesc":"Payments created by connected systems show up here.","total":{"zero":"No payments","one":"1 payment","other":"{{count}} payments"},"notFoundDesc":"The id may be wrong, or the payment is in another environment.","backToList":"Back to payments","received":"Received","refunded":"Refunded","reserved":"{{amount}} held for refunds","fee":"Fee","net":"Net to merchant","refundable":"Refundable","attempts":"Payment attempts","hyperpay":"HyperPay result","gatewayTx":"HyperPay transaction","ourTx":"Our transaction","completedAt":"Completed","lateRefund":"Money taken on a payment that could not accept it","noAttempts":"The customer has not started paying yet.","details":"Payment data","reference":"Merchant reference","authCode":"Authorization code","paidAt":"Paid","canceledAt":"Canceled","expiresAt":"Expires","methodsOffered":"Methods offered","description":"Description","returnUrl":"Return URL","ledger":"Ledger entries","noLedger":"No ledger entries for this payment.","noRefunds":"No refunds.","noEvents":"No events."},
       "refunds": {"title":"Refunds","intro":"Money the connected systems returned to their merchants' customers.","searchPlaceholder":"Search by re_…, the payment pi_…, reference or HyperPay transaction id","pendingNote":"A pending refund waits for the gateway's final answer; the periodic review asks for it. The money is held and never sent twice.","col":{"refund":"Refund","payment":"Payment","reason":"Reason"},"completedAt":"Completed {{date}}","noResults":"No matching refunds","empty":"No refunds yet","emptyDesc":"Refunds made by connected systems show up here.","total":{"zero":"No refunds","one":"1 refund","other":"{{count}} refunds"}},
       "events": {"title":"Events","intro":"Notifications the gateway sends to the connected systems (webhooks), and whether they arrived.","searchPlaceholder":"Search by evt_… or what it is about (pi_… / re_… / mer_…)","typeFilter":"Type","col":{"event":"Event","object":"About","system":"System","delivery":"Delivery","lastError":"Last error","attempts":"Attempts"},"attemptsN":{"zero":"No attempts","one":"1 attempt","other":"{{count}} attempts"},"nextIn":"next try {{when}}","nextAttempt":"Next attempt","deliveredAt":"Delivered","endpoint":"Webhook URL","hasEndpoint":"Set, takes this event","noEndpoint":"None","payload":"Payload as the system receives it","loadingPayload":"Loading the payload…","redeliver":"Resend","confirmButton":"Confirm resend","confirmTitle":"Resend this event?","confirmBody":"The event goes back to the queue and is sent within seconds. The system may get an event older than ones it already received; it compares the event id and date.","redelivered":"The event is back in the sending queue.","redeliverUncertain":"The connection dropped before the reply; the event may be queued already. Refresh before trying again.","noResults":"No matching events","empty":"No events yet","emptyDesc":"Notifications sent to the connected systems show up here.","total":{"zero":"No events","one":"1 event","other":"{{count}} events"}},
@@ -6568,6 +6568,8 @@
       },
       "loading": "Loading...",
       "empty": "No active conversations right now",
+      "loadError": "Unable to load conversations.",
+      "retry": "Retry",
       "viewAll": "View all chats",
       "unassigned": "Not assigned",
       "assignedByPrefix": "By:",
@@ -8526,6 +8528,8 @@
       },
       "table": {
         "feesPerMonth": "per month (approx.)",
+        "usageBased": "Usage-based",
+        "plusPacks": "+ message packs",
         "feesTooltip": "What the merchant pays per month on average: packages = period price ÷ its months; per-operation = what was actually charged in the last 30 days.",
         "facility": "Facility / Classification",
         "activeServices": "Active Services",
@@ -9342,7 +9346,16 @@
         "send": "Send request",
         "sentTitle": "Sent to the owner",
         "sentMessage": "The account owner has been notified.",
-        "invalidReason": "The reason isn't valid. Check it and try again"
+        "invalidReason": "The reason isn't valid. Check it and try again",
+        "alreadyPending": "The owner has already submitted a bank account update that is waiting for review. Review it instead of sending a new request."
+      },
+      "pendingChanges": {
+        "bankTitle": "A new IBAN is waiting for review",
+        "brandingTitle": "A commercial identity change is waiting for review",
+        "commercialRegisterTitle": "A commercial register update is waiting for review",
+        "newExpiryDate": "New expiry date",
+        "submittedAt": "Submitted",
+        "review": "Review the request"
       },
       "bankInfo": {
         "cardTitle": "Bank Account Information",
@@ -9648,7 +9661,7 @@
       "sections": { "basics": "Basic Info", "discount": "Discount", "scope": "Scope", "timing": "Timing", "stay": "Stay Conditions", "usage": "Usage Limits", "settings": "Settings", "bookingDiscount": "Booking & Discount", "exclusions": "Exclusion Periods", "messages": "Custom Messages", "terms": "Terms & Conditions" },
       "fields": { "internalAr": "Internal Name (Arabic)", "internalEn": "Internal Name (English)", "externalAr": "Display Name (Arabic)", "externalEn": "Display Name (English)", "descriptionAr": "Description (Arabic)", "descriptionEn": "Description (English)", "banner": "Banner Image", "changeBanner": "Change Banner Image", "bannerHint": "JPG, PNG or WEBP, up to {{maxMb}} MB", "bannerErrors": { "type": "Only JPEG, PNG and WEBP images are allowed.", "size": "The banner image must not exceed {{maxMb}} MB.", "empty": "The selected file is empty. Please choose another image." },"trigger": "Trigger Type", "code": "Coupon Code", "discountType": "Discount Type", "value": "Discount Value", "maxDiscount": "Max Discount Amount", "appliedTo": "Applied To", "unitIds": "Units", "start": "Start Date", "end": "End Date", "days": "Days of Week", "happyStart": "Happy Hour Start", "happyEnd": "Happy Hour End", "happyHour": "Offer Time", "stayStart": "Stay Start Date", "stayEnd": "Stay End Date", "stayDays": "Check-in days", "minArrival": "Min Days Before Arrival", "minStay": "Min Stay Days", "maxStay": "Max Stay Days", "maxTotal": "Max Total Usage", "maxDaily": "Max Daily Usage", "maxDailyUser": "Max Daily Usage / User", "maxTotalUser": "Max Total Usage / User", "payment": "Allowed Payment Methods", "minBooking": "Min Booking Amount", "channel": "Display Channel", "expiration": "Expiration Policy", "points": "Loyalty Points Multiplier", "combined": "Can Be Combined With Other Offers", "reason": "Reason" },
       "code": { "idle": "", "checking": "Checking availability…", "ok": "Code is available", "taken": "This code is already in use" },
-      "unitPicker": { "search": "Search units…", "clear": "Clear search", "loading": "Loading units…", "error": "Unable to load units.", "retry": "Retry", "empty": "No matching units", "loadMore": "Show more ({{shown}} of {{total}})", "count": { "one": "{{count}} unit", "other": "{{count}} units" }, "selected": { "one": "{{count}} unit selected", "other": "{{count}} units selected" } },
+      "unitPicker": { "search": "Search units…", "clear": "Clear search", "loading": "Loading units…", "error": "Unable to load units.", "retry": "Retry", "empty": "No matching units", "noPermission": "You don't have permission to view units, so “Specific units” can't be selected.", "loadMore": "Show more ({{shown}} of {{total}})", "count": { "one": "{{count}} unit", "other": "{{count}} units" }, "selected": { "one": "{{count}} unit selected", "other": "{{count}} units selected" } },
       "form": { "createTitle": "Create Platform Offer", "editTitle": "Edit Platform Offer", "subtitle": "Configure an offer that applies across the platform, regardless of merchant.", "preview": "Preview", "unnamed": "Unnamed offer", "save": "Save Offer", "saving": "Saving…", "addExclusion": "Add Exclusion Period", "exclusionHint": "Both the start and end days are excluded. To exclude a single night, pick the same day for start and end.","addMessage": "Add Message", "addTerm": "Add Term", "prefillFromForecast": "The stay period was filled from the occupancy forecast. Review it before saving.", "prefillFromForecastCity": "The stay period was filled from the occupancy forecast for {{city}}. Offers have no city scope: to target {{city}}, choose its units under “Scope”." }
     },
     "contactUs": {

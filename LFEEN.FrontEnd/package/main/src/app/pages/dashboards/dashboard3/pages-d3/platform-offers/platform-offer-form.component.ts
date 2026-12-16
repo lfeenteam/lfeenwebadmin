@@ -133,6 +133,13 @@ export class PlatformOfferFormComponent implements OnInit, HasUnsavedChanges {
   canManage(): boolean {
     return this.id === undefined ? this.can().create : this.can().update;
   }
+  /**
+   * BUG-4171: the unit picker searches GET units (Units.View), which PlatformOffers.Create/
+   * Update don't imply. Without it the search isn't sent (it would only answer 403),
+   * "Specific units" can't be picked for a new scope, and a note says why. An offer that
+   * already has specific units keeps them — their names come with the offer itself.
+   */
+  readonly canListUnits = computed(() => this.perms.has('Units.View'));
   dir =computed(() => this.core.getOptionsSignal()().dir);
   id?: number;
   loading = signal(false);
@@ -397,6 +404,8 @@ export class PlatformOfferFormComponent implements OnInit, HasUnsavedChanges {
       .subscribe((search) => this.unitLoad$.next({ search, page: 1 }));
     this.unitLoad$
       .pipe(
+        // BUG-4171: no unit search without Units.View.
+        filter(() => this.canListUnits()),
         // A newer search or page cancels the one in flight, so stale results never land.
         switchMap((q) => {
           this.unitQuery = q;

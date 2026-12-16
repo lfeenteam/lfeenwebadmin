@@ -18,6 +18,7 @@ import { PageBreadcrumbTrailService } from './services/page-breadcrumb-trail.ser
 import { ClientSupportHubService } from './services/client-support-hub.service';
 import { AdminNotificationsStore } from './services/admin-notifications-store.service';
 import { ShellScrollRestorationService } from './services/shell-scroll-restoration.service';
+import { PermissionService } from './services/permission.service';
 import { Title } from '@angular/platform-browser';
 import { TranslateService } from '@ngx-translate/core';
 import { environment } from 'src/environments/environment';
@@ -112,6 +113,12 @@ export class AppDashboard3Component implements OnInit, OnDestroy {
 
   isLoginRoute = false;
   isComplaintsRoute = false;
+
+  // BUG-4171: the floating chat button lists customer tickets (GET client-tickets needs
+  // ClientTickets.View). Without it the server answers 403, so the button isn't shown at
+  // all — no request, and no "no active conversations" that hides the missing permission.
+  private readonly perms = inject(PermissionService);
+  readonly canSeeChatFab = computed(() => this.perms.has('ClientTickets.View'));
 
   private routeSub?: Subscription;
   private languageSub?: Subscription;

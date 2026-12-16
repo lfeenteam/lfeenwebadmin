@@ -11,6 +11,7 @@ import { ComplaintChatComponent } from 'src/app/pages/dashboards/dashboard3/page
 import { appLocale } from 'src/app/utils/locale-format.util';
 import { nameInitials } from 'src/app/pages/dashboards/dashboard3/utils/user-initials.util';
 import { AppPluralPipe } from 'src/app/pipes/app-plural.pipe';
+import { PermissionService } from 'src/app/pages/dashboards/dashboard3/services/permission.service';
 
 // Global floating action button (all d3 pages) surfacing the customer-support "Help
 // Center" panel — a short list of active (non-closed) customer chats. Opening an item
@@ -28,10 +29,13 @@ export class ClientChatFabComponent implements OnInit, OnDestroy {
   private hub = inject(ClientSupportHubService);
   private translate = inject(TranslateService);
   private router = inject(Router);
+  private perms = inject(PermissionService);
   private hubSubs = new Subscription();
 
   panelOpen = signal(false);
   loading = signal(false);
+  /** BUG-4171: the last load failed — shown as an error, never as "no active conversations". */
+  loadFailed = signal(false);
   activeChats = signal<Complaint[]>([]);
   // BUG-3898: total open chats from the server (totalCount), not just the ones listed —
   // the panel shows at most PANEL_LIMIT rows, but the badge/subtitle count them all.
@@ -71,7 +75,10 @@ export class ClientChatFabComponent implements OnInit, OnDestroy {
     );
   }
 
-  private loadActiveChats(): void {
+  loadActiveChats(): void {
+    // BUG-4171: the shell hides the button without ClientTickets.View; this guard keeps
+    // a forbidden request from going out (e.g. a hub event after the permission is gone).
+    if (!this.perms.has('ClientTickets.View')) return;
     this.loading.set(true);
     this.service
       // BUG-3898: open tickets only, filtered by the server (isOpen=true excludes
@@ -81,6 +88,7 @@ export class ClientChatFabComponent implements OnInit, OnDestroy {
       .pipe(catchError(() => of(null)))
       .subscribe(res => {
         this.loading.set(false);
+        this.loadFailed.set(!res);
         if (!res) return;
         // Safety net: same closed set the chat screen treats as resolved.
         const open = res.data.filter(t => !ClientChatFabComponent.CLOSED_STATUSES.includes(t.status));

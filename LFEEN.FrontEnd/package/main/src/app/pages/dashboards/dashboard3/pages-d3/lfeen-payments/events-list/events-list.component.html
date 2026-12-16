@@ -64,10 +64,10 @@
                   <td><span class="lp-mlabel">{{ 'd3.lfeenPayments.events.col.system' | translate }}</span><bdi>{{ e.clientName || '—' }}</bdi></td>
                   <td>
                     <span class="lp-mlabel">{{ 'd3.lfeenPayments.events.col.delivery' | translate }}</span>
-                    <span class="lp-pill" [ngClass]="tone(e.deliveryStatus)"><i></i>{{ statusKey(e.deliveryStatus) ? (statusKey(e.deliveryStatus)! | translate) : e.deliveryStatus }}</span>
+                    <span class="lp-pill" [ngClass]="tone(shown(e))" [attr.data-delivery]="shown(e)"><i></i>{{ statusKey(shown(e)) ? (statusKey(shown(e))! | translate) : shown(e) }}</span>
                     <span class="pl-sub">
                       {{ 'd3.lfeenPayments.events.attemptsN' | appPlural: (e.attempts ?? 0) }}
-                      @if (e.deliveryStatus === 'pending' && e.nextAttemptAtUtc) { · {{ 'd3.lfeenPayments.events.nextIn' | translate: { when: relative(e.nextAttemptAtUtc) } }} }
+                      @if (queued(e) && e.nextAttemptAtUtc) { · {{ 'd3.lfeenPayments.events.nextIn' | translate: { when: relative(e.nextAttemptAtUtc) } }} }
                     </span>
                   </td>
                   <td>

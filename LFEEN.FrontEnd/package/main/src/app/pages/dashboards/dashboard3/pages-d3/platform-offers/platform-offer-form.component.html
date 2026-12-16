@@ -266,10 +266,17 @@
                             panelClass="d3-offer-select-panel"
                           >
                             <mat-option value="AllUnits">{{ enumLabel("AllUnits") }}</mat-option>
-                            <mat-option value="SpecificUnits"
+                            <mat-option
+                              value="SpecificUnits"
+                              [disabled]="!canListUnits() && form.value.appliedTo !== 'SpecificUnits'"
                               >{{ enumLabel("SpecificUnits") }}</mat-option
                             >
                           </mat-select>
+                          @if (!canListUnits()) {
+                            <small class="field-hint" data-role="units-no-permission">{{
+                              "d3.platformOffers.unitPicker.noPermission" | translate
+                            }}</small>
+                          }
                         </label>
                         @if (form.value.appliedTo === "SpecificUnits") {
                           <label>
@@ -281,7 +288,7 @@
                               panelClass="d3-offer-select-panel d3-offer-unit-panel"
                               (openedChange)="unitPickerToggled($event, unitSelect, unitSearchInput)"
                             >
-                              <div class="unit-picker-search">
+                              <div class="unit-picker-search" [style.display]="canListUnits() ? null : 'none'">
                                 <i-tabler name="search" class="icon-16"></i-tabler>
                                 <input
                                   #unitSearchInput
@@ -310,7 +317,9 @@
                                 }}</mat-option>
                               }
                               <div class="unit-picker-status">
-                                @if (unitsLoading()) {
+                                @if (!canListUnits()) {
+                                  <span>{{ "d3.platformOffers.unitPicker.noPermission" | translate }}</span>
+                                } @else if (unitsLoading()) {
                                   <span>{{ "d3.platformOffers.unitPicker.loading" | translate }}</span>
                                 } @else if (unitsFailed()) {
                                   <span>{{ "d3.platformOffers.unitPicker.error" | translate }}</span>

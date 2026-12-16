@@ -65,7 +65,10 @@ export class RequestBankUpdateDialogComponent {
       error: (err) => {
         this.state = 'error';
         const status = err?.status;
+        const code: string | undefined = err?.error?.errorCode ?? err?.error?.code;
         this.errorKey = !navigator.onLine || status === 0 ? 'common.noInternet'
+          // BUG-4199: the owner already submitted a new IBAN that waits for review
+          : code === 'BANK_CHANGE_PENDING' || status === 409 ? 'd3.reviewAccount.bankUpdate.alreadyPending'
           : status === 403 ? 'd3.profileChanges.errors.forbidden'
           : status === 404 ? 'd3.profileChanges.errors.accountNotFound'
           : status === 400 ? 'd3.reviewAccount.bankUpdate.invalidReason'

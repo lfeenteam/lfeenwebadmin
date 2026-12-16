@@ -35,6 +35,13 @@
         <div class="chat-fab-panel-body">
           @if (loading()) {
             <div class="chat-fab-state">{{ 'd3.chatFab.loading' | translate }}</div>
+          } @else if (loadFailed() && activeChats().length === 0) {
+            <div class="chat-fab-state" role="alert" data-role="chat-fab-error">
+              {{ 'd3.chatFab.loadError' | translate }}
+              <button type="button" class="chat-fab-retry" (click)="loadActiveChats()">
+                {{ 'd3.chatFab.retry' | translate }}
+              </button>
+            </div>
           } @else if (activeChats().length === 0) {
             <div class="chat-fab-state">{{ 'd3.chatFab.empty' | translate }}</div>
           } @else {

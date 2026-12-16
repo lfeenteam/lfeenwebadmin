@@ -30,6 +30,7 @@ import {
 import { TextPart, cleanSearchQuery, highlightParts, normalizeSearchText } from 'src/app/pages/dashboards/dashboard3/utils/search-text.util';
 import { displayMeta, displayStatus } from 'src/app/pages/dashboards/dashboard3/utils/admin-search-display';
 import { formatLocalizedNumber } from 'src/app/utils/pagination.util';
+import { AppPluralPipe } from 'src/app/pipes/app-plural.pipe';
 
 /** Fewer characters than this don't reach the server (pages still match from one). */
 export const MIN_QUERY_LENGTH = 2;
@@ -108,7 +109,7 @@ const ALL_RESULTS_ID = 'gs-all-results';
 @Component({
   selector: 'app-d3-global-search-panel',
   standalone: true,
-  imports: [CommonModule, TablerIconsModule, TranslateModule],
+  imports: [CommonModule, TablerIconsModule, TranslateModule, AppPluralPipe],
   host: { '[class.is-dropdown]': "mode() === 'dropdown'", '[class.is-sheet]': "mode() === 'sheet'" },
   templateUrl: './global-search-panel.component.html',
   styleUrl: './global-search-panel.component.scss',

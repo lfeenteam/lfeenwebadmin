@@ -1,4 +1,4 @@
-import { Component, DestroyRef, OnInit, inject } from '@angular/core';
+import { ChangeDetectorRef, Component, DestroyRef, ElementRef, OnInit, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -21,6 +21,7 @@ import {
   lfeenAbilities, lpDate, lpErrorCode, lpErrorKey, lpRiyals, reconCurrentChecks, reconCurrentHealthy, reconDayChecks, reconDayHealthy,
   reconDayMovements, reconDayUnbalanced, reconPendingTotal, riyadhToday, shiftIsoDate,
 } from '../lfeen-payments.model';
+import { lpFocusAfterRender } from '../lp-focus';
 
 /** The ledger accounts the contract names; any other comes back under its own name. */
 const KNOWN_LEDGERS = ['GatewayClearing', 'MerchantPayable', 'GatewayFees'];
@@ -45,6 +46,13 @@ export class LpReconciliationComponent implements OnInit {
   private route = inject(ActivatedRoute);
   private router = inject(Router);
   private destroyRef = inject(DestroyRef);
+  private host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private cdr = inject(ChangeDetectorRef);
+  private destroyed = false;
+
+  constructor() {
+    this.destroyRef.onDestroy(() => (this.destroyed = true));
+  }
 
   readonly pendingKeys = RECON_PENDING_KEYS;
   readonly sweepKeys = SWEEP_KEYS;
@@ -161,17 +169,32 @@ export class LpReconciliationComponent implements OnInit {
         this.sweeping = false;
         this.sweepResult = r ?? {};
         this.load();
+        this.focusSweep();
       },
       error: err => {
         this.sweeping = false;
         if (isUncertainWrite(err)) {
           this.sweepError = this.translate.instant('d3.lfeenPayments.recon.sweepUncertain');
-          return;
+        } else {
+          const key = lpErrorKey(err, 'recon');
+          this.sweepError = key ? this.translate.instant(key)
+            : transportErrorMessage(err, this.translate) ?? this.translate.instant('d3.lfeenPayments.errors.generic');
         }
-        const key = lpErrorKey(err, 'recon');
-        this.sweepError = key ? this.translate.instant(key)
-          : transportErrorMessage(err, this.translate) ?? this.translate.instant('d3.lfeenPayments.errors.generic');
+        this.focusSweep();
       },
+    });
+  }
+
+  /**
+   * BUG-3750 — «تشغيل المراجعة الآن» stays focusable while the sweep runs (aria-disabled; runSweep()
+   * ignores presses), and once it ends focus goes back to it if it was lost, so the keyboard user
+   * isn't left on <body>. The result / error banner (role status / alert) is announced on its own.
+   */
+  private focusSweep(): void {
+    lpFocusAfterRender({
+      cdr: this.cdr,
+      alive: () => !this.destroyed,
+      target: () => this.host.nativeElement.querySelector<HTMLElement>('[data-sweep]'),
     });
   }
 

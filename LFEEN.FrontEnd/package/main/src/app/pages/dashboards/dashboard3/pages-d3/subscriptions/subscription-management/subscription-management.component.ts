@@ -18,6 +18,7 @@ import { SubscriptionsService } from '../../../services/subscriptions.service';
 import { serviceVisual } from '../interfaces/service-visual.util';
 import { resolveSubscriptionError } from '../interfaces/subscription-error.util';
 import { periodText } from '../interfaces/period-text.util';
+import { accountFeesSummary, lineChargeKind } from '../interfaces/account-fees.util';
 import { appLocale } from 'src/app/utils/locale-format.util';
 import { AppPluralPipe } from 'src/app/pipes/app-plural.pipe';
 import { TruncateTitleDirective } from 'src/app/components/dashboard3/truncate-title/truncate-title.directive';
@@ -210,6 +211,8 @@ export class SubscriptionManagementComponent implements OnInit {
       // Only currently-active lines, as a monthly figure. The annual total is just this ×12 —
       // there's no annual price any more — so it isn't shown.
       feesAmountValue: m.monthlyEquivalentTotal ?? 0,
+      // Message packs aren't in that figure and unused per-operation lines add 0 to it (BUG-3815).
+      feesSummary: accountFeesSummary(activeServices.map(s => s.chargeKind ?? 'package'), m.monthlyEquivalentTotal ?? 0),
       services,
       activeServices,
       activeCount: typeof m.activeServiceCount === 'number' ? m.activeServiceCount : activeServices.length,
@@ -238,6 +241,7 @@ export class SubscriptionManagementComponent implements OnInit {
       // A service subscribed per property (e.g. the tourism platform) appears once per property —
       // the name tells those lines apart (BUG-3925).
       propertyName: s.propertyName?.trim() || '',
+      chargeKind: lineChargeKind(s),
     };
     // How much of the period has passed (display only), from the raw dates before they're formatted.
     const start = parseApiUtc(s.startDate ?? null)?.getTime() ?? NaN;

@@ -8,6 +8,7 @@ import { Observable, Subject, catchError, combineLatest, debounceTime, distinctU
 import { CoreService } from 'src/app/services/core.service';
 import { PAGE_ACCESS, canAccessPage } from 'src/app/guards/page-access';
 import { formatLocalizedNumber } from 'src/app/utils/pagination.util';
+import { AppPluralPipe } from 'src/app/pipes/app-plural.pipe';
 import { LoginService } from '../../services/login/login.service';
 import { AdminSearchService, EXPANDED_TAKE, SEARCH_TAKE } from '../../services/admin-search.service';
 import { ADMIN_SEARCH_TYPES, AdminSearchItem, AdminSearchResult, AdminSearchType } from '../../interfaces/admin-search.model';
@@ -58,7 +59,7 @@ interface TypeSection {
 @Component({
   selector: 'app-d3-search-results',
   standalone: true,
-  imports: [CommonModule, RouterModule, TablerIconsModule, TranslateModule],
+  imports: [CommonModule, RouterModule, TablerIconsModule, TranslateModule, AppPluralPipe],
   templateUrl: './search-results.component.html',
   styleUrl: './search-results.component.scss',
 })

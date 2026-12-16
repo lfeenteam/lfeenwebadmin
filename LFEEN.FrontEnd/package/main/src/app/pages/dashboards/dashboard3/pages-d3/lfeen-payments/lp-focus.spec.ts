@@ -143,10 +143,10 @@ describe('Lfeen Payments focus after actions (BUG-4112)', () => {
       });
     });
 
-    function setup() {
+    function setup(startConfirming = true) {
       const fixture = TestBed.createComponent(LpEventDialogComponent);
       fixture.componentRef.setInput('event', { id: 'e1', publicId: 'evt_1', type: 'payment.succeeded', canRedeliver: true } as PayEvent);
-      fixture.componentRef.setInput('startConfirming', true);
+      fixture.componentRef.setInput('startConfirming', startConfirming);
       fixture.detectChanges();
       const q = (s: string) => fixture.nativeElement.querySelector(s) as HTMLButtonElement | null;
       return { fixture, q };
@@ -196,6 +196,29 @@ describe('Lfeen Payments focus after actions (BUG-4112)', () => {
       back.click();
       await flush();
       expect(document.activeElement).toBe(q('[data-ev-redeliver]'));
+    });
+
+    it('the drawer\'s «إعادة الإرسال» opens the confirmation with focus on «تأكيد إعادة الإرسال» (BUG-3734)', async () => {
+      const { fixture, q } = setup(false);
+      const redeliver = q('[data-ev-redeliver]')!;
+      redeliver.focus();
+      redeliver.click();
+      await flush();
+      expect(fixture.componentInstance.confirming).toBeTrue();
+      expect(fixture.componentInstance.error).toBeNull();
+      expect(q('[data-ev-redeliver]')).toBeNull();
+      expect(document.activeElement).toBe(q('[data-ev-confirm]'));
+    });
+
+    it('full keyboard path: «إعادة الإرسال» → confirm → success ends on «إغلاق» (BUG-3734)', async () => {
+      const { q } = setup(false);
+      q('[data-ev-redeliver]')!.focus();
+      q('[data-ev-redeliver]')!.click();
+      await flush();
+      (document.activeElement as HTMLElement).click();
+      reply.next({ id: 'e1', canRedeliver: false } as PayEvent);
+      await flush();
+      expect(document.activeElement).toBe(q('[data-ev-close]'));
     });
 
     for (const status of [500, 409, 504]) {

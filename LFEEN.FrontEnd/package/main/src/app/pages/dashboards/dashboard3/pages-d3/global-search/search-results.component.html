@@ -48,7 +48,7 @@
   } @else if (q().length < minLength) {
     <div class="sr-state" role="status">
       <span class="sr-state-icon" aria-hidden="true"><i-tabler name="search"></i-tabler></span>
-      <p class="sr-state-title">{{ 'd3.globalSearch.minLength' | translate: { n: fmt(minLength) } }}</p>
+      <p class="sr-state-title">{{ 'd3.globalSearch.minLength' | appPlural: minLength }}</p>
     </div>
   } @else if (status() === 'error') {
     <div class="sr-state" role="alert">

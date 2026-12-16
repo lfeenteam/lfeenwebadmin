@@ -260,6 +260,19 @@
   padding: 24px 12px;
 }
 
+// BUG-4171: retry under the load-error message.
+.chat-fab-retry {
+  display: block;
+  margin: 10px auto 0;
+  padding: 6px 14px;
+  border: 1px solid var(--d3-ink-100);
+  border-radius: 999px;
+  background: var(--d3-ink-0);
+  color: var(--d3-zinc-900);
+  font-size: 13px;
+  cursor: pointer;
+}
+
 .chat-fab-item {
   display: block;
   padding: 12px;

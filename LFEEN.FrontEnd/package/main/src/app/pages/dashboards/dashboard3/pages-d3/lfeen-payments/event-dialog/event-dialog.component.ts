@@ -9,7 +9,8 @@ import { LoginService } from '../../../services/login/login.service';
 import { CopyService } from '../../../services/copy.service';
 import { transportErrorMessage } from '../../../utils/transport-error.util';
 import {
-  DELIVERY_STATUSES, PayEvent, isUncertainWrite, lfeenAbilities, lpDate, lpErrorKey, lpRelative, lpTone, lpValueKey, prettyJson,
+  EVENT_DISPLAY_STATUSES, PayEvent, isUncertainWrite, lfeenAbilities, lpDate, lpErrorKey, lpEventStatus, lpRelative, lpTone, lpValueKey,
+  prettyJson,
 } from '../lfeen-payments.model';
 import { lpFocusAfterRender } from '../lp-focus';
 
@@ -90,6 +91,17 @@ export class LpEventDialogComponent implements OnInit {
   }
 
   /**
+   * The drawer's «إعادة الإرسال» opens the confirmation step. Its footer is replaced, so the
+   * pressed button leaves the DOM — focus goes to «تأكيد إعادة الإرسال» (BUG-3734).
+   */
+  startConfirm(): void {
+    if (this.busy || !this.canRedeliver) return;
+    this.confirming = true;
+    this.error = null;
+    this.focusAfterRender('[data-ev-confirm]');
+  }
+
+  /**
    * The confirm button stays focusable while the call runs (aria-disabled, guarded here), so focus
    * isn't lost (BUG-4112). Sent: the confirmation footer goes away, so focus goes to «إغلاق».
    * Failed: back on the confirm button.
@@ -151,7 +163,15 @@ export class LpEventDialogComponent implements OnInit {
   }
 
   statusKey(s: string): string | null {
-    return lpValueKey('deliveryStatus', s, DELIVERY_STATUSES);
+    return lpValueKey('deliveryStatus', s, EVENT_DISPLAY_STATUSES);
+  }
+
+  /**
+   * The pill's value: `pending` that will never be sent shows as «لن يُرسل», with no
+   * «المحاولة التالية» (BUG-4162).
+   */
+  get shown(): string {
+    return lpEventStatus(this.event);
   }
 
   date(v: string | null | undefined): string {

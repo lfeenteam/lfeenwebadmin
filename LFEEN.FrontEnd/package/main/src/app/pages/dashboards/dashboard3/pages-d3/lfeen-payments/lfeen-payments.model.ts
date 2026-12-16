@@ -914,6 +914,25 @@ export interface PayEvent {
   createdAtUtc?: string | null;
 }
 
+/**
+ * BUG-4162: what an event's delivery pill shows. A `pending` event the API marks
+ * `deliverable: false` (no active system / webhook URL / secret, or the URL came after the event)
+ * will never be sent, and the daily reconciliation doesn't count it as pending — so it shows as
+ * «لن يُرسل» (grey) instead of «جارٍ الإرسال». Only an explicit `false` counts: an older API that
+ * doesn't send the field keeps the event as it was. Display only — never sent as a filter.
+ */
+export const EVENT_DISPLAY_STATUSES = [...DELIVERY_STATUSES, 'undeliverable'] as const;
+
+export function lpEventStatus(e: Pick<PayEvent, 'deliveryStatus' | 'deliverable'> | null | undefined): string {
+  if (!e) return '';
+  return e.deliveryStatus === 'pending' && e.deliverable === false ? 'undeliverable' : e.deliveryStatus;
+}
+
+/** The event really waits in the delivery queue, so its «المحاولة التالية» means something (BUG-4162). */
+export function lpEventQueued(e: Pick<PayEvent, 'deliveryStatus' | 'deliverable'> | null | undefined): boolean {
+  return lpEventStatus(e) === 'pending';
+}
+
 export interface PayEventDetail {
   event: PayEvent;
   /** The body exactly as the system receives it. */
@@ -928,7 +947,7 @@ export function lpTone(status: string | null | undefined): '' | 'is-ok' | 'is-wa
     case 'succeeded': case 'delivered': case 'refunded': return 'is-ok';
     case 'requires_payment': case 'processing': case 'requires_capture': case 'pending': case 'open': return 'is-warn';
     case 'failed': case 'dead_lettered': case 'manual': return 'is-bad';
-    case 'canceled': case 'expired': case 'abandoned': return '';
+    case 'canceled': case 'expired': case 'abandoned': case 'undeliverable': return '';
     default: return 'is-info';
   }
 }

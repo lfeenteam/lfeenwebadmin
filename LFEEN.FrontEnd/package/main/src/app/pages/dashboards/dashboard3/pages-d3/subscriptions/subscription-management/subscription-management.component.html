@@ -106,8 +106,16 @@
                 @if (singleActiveService(account); as only) {
                   <ng-container *ngTemplateOutlet="linePrice; context: { $implicit: only }"></ng-container>
                 } @else {
-                  <b>{{ fmtPrecise(account.feesAmountValue) }}<img [src]="currencyIconSrc" [alt]="currencyIconAlt" class="sm-riyal" [class.is-en]="currencyIconEn" /></b>
-                  <small>{{ 'd3.subscriptions.table.feesPerMonth' | translate }}</small>
+                  <!-- Never "0 per month" for a paying merchant; packs aren't in the figure (BUG-3815) -->
+                  @switch (account.feesSummary) {
+                    @case ('free') { <b>{{ 'd3.subscriptions.detail.free' | translate }}</b> }
+                    @case ('usage') { <b>{{ 'd3.subscriptions.table.usageBased' | translate }}</b> }
+                    @default {
+                      <b>{{ fmtPrecise(account.feesAmountValue) }}<img [src]="currencyIconSrc" [alt]="currencyIconAlt" class="sm-riyal" [class.is-en]="currencyIconEn" /></b>
+                      <small>{{ 'd3.subscriptions.table.feesPerMonth' | translate }}</small>
+                      @if (account.feesSummary === 'monthlyPlusPacks') { <small>{{ 'd3.subscriptions.table.plusPacks' | translate }}</small> }
+                    }
+                  }
                 }
               </span>
               <span class="sm-dot" [class.is-on]="account.status === 'active'">{{ account.statusLabel || (('d3.subscriptions.status.' + account.status) | translate) }}</span>
@@ -156,8 +164,15 @@
                 @if (singleActiveService(a); as only) {
                   <div class="is-light"><ng-container *ngTemplateOutlet="linePrice; context: { $implicit: only }"></ng-container></div>
                 } @else {
-                  <b>{{ fmtPrecise(a.feesAmountValue) }}<img [src]="currencyIconSrc" [alt]="currencyIconAlt" class="sm-riyal is-light" [class.is-en]="currencyIconEn" /></b>
-                  <em>{{ 'd3.subscriptions.table.feesPerMonth' | translate }}</em>
+                  @switch (a.feesSummary) {
+                    @case ('free') { <b>{{ 'd3.subscriptions.detail.free' | translate }}</b> }
+                    @case ('usage') { <b>{{ 'd3.subscriptions.table.usageBased' | translate }}</b> }
+                    @default {
+                      <b>{{ fmtPrecise(a.feesAmountValue) }}<img [src]="currencyIconSrc" [alt]="currencyIconAlt" class="sm-riyal is-light" [class.is-en]="currencyIconEn" /></b>
+                      <em>{{ 'd3.subscriptions.table.feesPerMonth' | translate }}</em>
+                      @if (a.feesSummary === 'monthlyPlusPacks') { <em>{{ 'd3.subscriptions.table.plusPacks' | translate }}</em> }
+                    }
+                  }
                 }
               </div>
             </div>

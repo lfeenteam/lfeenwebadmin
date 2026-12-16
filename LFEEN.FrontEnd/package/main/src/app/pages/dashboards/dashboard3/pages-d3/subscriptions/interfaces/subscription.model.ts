@@ -1,6 +1,8 @@
 // Mirrors LFEENAdmin.API's /api/subscriptions surface (Package/Transaction pricing model).
 // Every enum travels as a string.
 
+import type { AccountFeesSummary, LineChargeKind } from './account-fees.util';
+
 export type SubscriptionStatus = 'active' | 'suspended' | 'expired';
 export type SubscriptionBillingModel = 'Paid' | 'Free' | 'BuiltIn';
 /** Only meaningful when billingModel is Paid. Locked once any price / period option exists. */
@@ -25,6 +27,8 @@ export interface SubscriptionServiceItem {
   statusLabel: string;
   /** The property a per-property line belongs to; '' for account-wide lines (BUG-3925). */
   propertyName: string;
+  /** How the line is charged — decides what the multi-line fees cell says (BUG-3815). */
+  chargeKind?: LineChargeKind;
 }
 
 export interface SubscriberAccount {
@@ -36,6 +40,11 @@ export interface SubscriberAccount {
   statusLabel: string;
   /** monthlyEquivalentTotal: Package lines price ÷ (days ÷ 30), Transaction lines the last 30 days' usage. */
   feesAmountValue: number;
+  /**
+   * How to read feesAmountValue: it leaves message packs out and is 0 for unused per-operation
+   * lines, so it's never shown alone as "0 per month" for a paying merchant (BUG-3815).
+   */
+  feesSummary?: AccountFeesSummary;
   /** Every line, lapsed ones included — the details table. */
   services: SubscriptionServiceItem[];
   /** Only the currently-active lines — the "Active services" column (BUG-2416). */

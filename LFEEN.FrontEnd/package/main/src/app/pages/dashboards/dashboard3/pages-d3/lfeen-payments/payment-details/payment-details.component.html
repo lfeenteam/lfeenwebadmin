@@ -180,7 +180,7 @@
               @for (e of detail.events; track e.id) {
                 <tr class="is-link" tabindex="0" (click)="openedEvent = e" (keydown.enter)="$event.preventDefault(); openedEvent = e">
                   <td><bdi class="lp-mono" dir="ltr">{{ e.type }}</bdi></td>
-                  <td><span class="lp-pill" [ngClass]="tone(e.deliveryStatus)"><i></i>{{ label('deliveryStatus', e.deliveryStatus) }}</span></td>
+                  <td><span class="lp-pill" [ngClass]="tone(eventStatus(e))" [attr.data-delivery]="eventStatus(e)"><i></i>{{ label('deliveryStatus', eventStatus(e)) }}</span></td>
                   <td>@if (e.lastError) { <bdi class="lp-mono pd-err" dir="ltr">{{ e.lastError }}</bdi> } @else { <span class="lp-muted">—</span> }</td>
                   <td>{{ date(e.createdAtUtc) }}</td>
                 </tr>

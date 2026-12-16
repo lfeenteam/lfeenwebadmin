@@ -19,8 +19,8 @@ import {
   EMPTY_LIST_STATE, LpListState, hasListFilters, listQuery, listStateKey, listStateParams, readListState,
 } from '../lp-list/lp-list-state';
 import {
-  DELIVERY_STATUSES, LFEEN_PAY_ERRORS, PayClient, PayEvent, isModuleOff, lfeenAbilities, lpDate, lpErrorCode, lpRelative,
-  lpServerMessage, lpTone, lpValueKey,
+  DELIVERY_STATUSES, EVENT_DISPLAY_STATUSES, LFEEN_PAY_ERRORS, PayClient, PayEvent, isModuleOff, lfeenAbilities, lpDate, lpErrorCode,
+  lpEventQueued, lpEventStatus, lpRelative, lpServerMessage, lpTone, lpValueKey,
 } from '../lfeen-payments.model';
 import { lpFocusAfterRender } from '../lp-focus';
 
@@ -196,7 +196,16 @@ export class LpEventsListComponent implements OnInit {
   }
 
   statusKey(s: string): string | null {
-    return lpValueKey('deliveryStatus', s, DELIVERY_STATUSES);
+    return lpValueKey('deliveryStatus', s, EVENT_DISPLAY_STATUSES);
+  }
+
+  /** The pill's value: `pending` that will never be sent shows as «لن يُرسل» (BUG-4162). */
+  shown(e: PayEvent): string {
+    return lpEventStatus(e);
+  }
+
+  queued(e: PayEvent): boolean {
+    return lpEventQueued(e);
   }
 
   date(v: string | null | undefined): string {

@@ -88,6 +88,15 @@ describe('RequestBankUpdateDialogComponent (BUG-3632)', () => {
     });
   }
 
+  // BUG-4199: the owner already submitted a new IBAN — say so instead of a generic error.
+  for (const error of [{ status: 409 }, { status: 400, error: { errorCode: 'BANK_CHANGE_PENDING' } }]) {
+    it(`${error.status} ${error.error?.errorCode ?? ''}: shows "already pending"`, async () => {
+      await setup();
+      await sendAndAnswer(s => s.error(new HttpErrorResponse(error)));
+      expect(q('.d3c__error[role=alert]')!.textContent).toContain('d3.reviewAccount.bankUpdate.alreadyPending');
+    });
+  }
+
   it('closing the dialog before the answer arrives throws nothing and focuses nothing in it', async () => {
     await setup();
     typeReason('سبب');
