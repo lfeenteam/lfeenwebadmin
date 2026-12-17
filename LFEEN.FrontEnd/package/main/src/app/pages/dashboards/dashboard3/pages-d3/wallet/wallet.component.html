@@ -37,7 +37,7 @@
           <h3 id="wallet-pending-title">{{ 'd3.wallet.approvals.pendingTitle' | translate }} ({{ fmt(pendingRows.length) }})</h3>
           <p>{{ 'd3.wallet.approvals.pendingDesc' | translate }}</p>
         </div>
-        <a class="pending-link" [routerLink]="['/d3/wallet-approvals']">
+        <a class="pending-link" [routerLink]="['/', currentLang, 'd3', 'wallet-approvals']">
           {{ 'd3.wallet.approvals.title' | translate }}
           <i-tabler name="chevron-right" class="icon-16 dir-icon"></i-tabler>
         </a>

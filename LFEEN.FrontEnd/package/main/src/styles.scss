@@ -487,17 +487,35 @@ html[dir="rtl"] .dir-icon {
 // the selected one looks like the rest. Keyed on the ARIA state every one of them
 // already sets, so new pages are covered as long as they set it too. !important
 // beats the scoped component rules (higher specificity) and only applies here.
+// forced-color-adjust and the outline need !important too (BUG-4282): most d3 buttons
+// reset themselves with `all: unset` in a more specific scoped rule, which puts
+// forced-color-adjust back to auto. The browser then paints a white Canvas backplate
+// behind the white HighlightText, so the selected label becomes an unreadable white block.
 // ─────────────────────────────────────────────────────────────────────────────
 @media (forced-colors: active) {
   button[aria-pressed='true'],
   [role='tab'][aria-selected='true'],
   button[aria-current='page'] {
-    forced-color-adjust: none;
+    forced-color-adjust: none !important;
     background: Highlight !important;
     border-color: Highlight !important;
     color: HighlightText !important;
-    outline: 2px solid CanvasText;
-    outline-offset: 1px;
+    outline: 2px solid CanvasText !important;
+    outline-offset: 1px !important;
+  }
+
+  // With forced-color-adjust: none the system no longer recolours the focus ring
+  // (BUG-2589's var(--d3-ink-900), which is dark and disappears on a dark contrast theme),
+  // so give these the system text colour. `html body` outranks the BUG-2589 rule.
+  html body :is(
+    button[aria-pressed='true'],
+    [role='tab'][aria-selected='true'],
+    button[aria-current='page'],
+    button[role='switch']:not(.mdc-switch),
+    input[type='checkbox'][role='switch']
+  ):focus-visible {
+    outline-color: CanvasText !important;
+    outline-offset: 2px !important;
   }
 
   // Custom on/off switches (BUG-3985): track and knob are drawn with background only
@@ -508,7 +526,7 @@ html[dir="rtl"] .dir-icon {
   // below (they follow the user's contrast theme), so the knob stays visible.
   button[role='switch']:not(.mdc-switch),
   input[type='checkbox'][role='switch'] {
-    forced-color-adjust: none;
+    forced-color-adjust: none !important; // beats `all: unset` (BUG-4282)
     border: 1px solid ButtonText !important;
     background: Canvas !important;
 

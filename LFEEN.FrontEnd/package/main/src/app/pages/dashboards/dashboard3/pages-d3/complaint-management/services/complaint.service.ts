@@ -1,7 +1,7 @@
 import { Injectable, inject, signal } from '@angular/core';
 import { HttpClient, HttpErrorResponse, HttpParams } from '@angular/common/http';
 import { EMPTY, Observable, delay, expand, map, of, reduce } from 'rxjs';
-import { isClosedTicketStatus, AssignableEmployee, AssignableEmployeePage, AssignClientTicketRequest, AssignTicketRequest, ChatMessage, ClientChatMessageOption, ClientChatMessageOptions, ClientChat,ClientChatMessage, ClientTicket, ClientTicketDetail, ClientTicketListResponse, ClientTicketMessage, ClientTicketMessagesPage, ClientTicketMessageAttachment, ClientTicketQueryParams, ClientTicketQueueQueryParams, Complaint, ComplaintStatus, AR_DATE_LOCALE, EmployeeComplaintDetail, EmployeeComplaintListItem, EmployeeComplaintListResponse, EmployeeComplaintQueryParams, Ticket, TicketActionResult, TicketDetail, TicketListResponse, ResolvedOutcome, TicketPropertyFilterItem, TicketQueryParams, TicketsOverviewItem, TicketsOverviewQueryParams, TicketsOverviewResponse, UpdateClientTicketStatusRequest, UpdateStatusRequest, ticketAccount, ticketClient } from '../interfaces/complaint.model';
+import { isClosedTicketStatus, AssignableEmployee, AssignableEmployeePage, AssignClientTicketRequest, AssignTicketRequest, ChatMessage, ClientChatMessageOption, ClientChatMessageOptions, ClientChat,ClientChatMessage, ClientTicket, ClientTicketDetail, ClientTicketListResponse, ClientTicketMessage, ClientTicketMessagesPage, ClientTicketMessageAttachment, ClientTicketQueryParams, ClientTicketQueueQueryParams, Complaint, ComplaintStatus, AR_DATE_LOCALE, EmployeeComplaintDetail, EmployeeComplaintListItem, EmployeeComplaintListResponse, EmployeeComplaintQueryParams, Ticket, TicketActionResult, TicketDetail, TicketListResponse, ResolvedOutcome, TicketPropertyFilterItem, TicketQueryParams, TicketsOverviewItem, TicketsOverviewQueryParams, TicketsOverviewResponse, UpdateClientTicketStatusRequest, UpdateStatusRequest, ticketAccount, ticketClient, ticketCloserOf } from '../interfaces/complaint.model';
 import { ClientRatingByAgentItem, ClientRatingByAgentQueryParams, ClientRatingListResponse, ClientRatingQueryParams } from '../interfaces/ratings.model';
 import { PaginatedEmployeeResponse } from '../../../interfaces/department.model';
 import { PaginatedPropertyResponse } from '../../../interfaces/building-card.model';
@@ -669,9 +669,25 @@ export class ComplaintService {
   }
 
   private mapResolvedOutcome(item: TicketsOverviewItem): ResolvedOutcome {
-    if (item.closedBySelf === true || item.status === 'ClosedByClient') return 'closedBySelf';
+    // Client tickets name the closer in their own status — unchanged.
+    if (item.status === 'ClosedByClient') return 'closedBySelf';
     if (item.status === 'ClosedByAdmin') return 'closedByAdmin';
+    // BUG-4126: a host ticket's status is just "Closed" whoever closed it — read closedByType
+    // (skipped for Resolved: a ticket closed, reopened and then resolved may keep an old closer).
+    if (item.ticketType === 'Merchant' && !this.isResolvedStatus(item.status)) {
+      switch (ticketCloserOf(item.closedByType)) {
+        case 'system':   return 'autoClosed';
+        case 'admin':    return 'closedByAdmin';
+        case 'merchant': return 'closedBySelf';
+      }
+    }
+    // Older responses without closedByType keep the previous behaviour.
+    if (item.closedBySelf === true) return 'closedBySelf';
     return 'resolvedByAgent';
+  }
+
+  private isResolvedStatus(status: string | null | undefined): boolean {
+    return status != null && ['resolved', '4'].includes(String(status).trim().toLowerCase());
   }
 
   mapTicketStatus(status: string | number): ComplaintStatus {

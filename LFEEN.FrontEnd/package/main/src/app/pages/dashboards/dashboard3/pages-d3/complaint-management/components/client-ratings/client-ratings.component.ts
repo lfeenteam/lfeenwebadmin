@@ -137,10 +137,11 @@ export class ClientRatingsComponent implements OnInit {
             this.rebuildFilters();
           },
           // BUG-4123: say why the agent filter is empty instead of leaving it silently blank.
+          // This toast has no retry button, so it uses its own wording (no "try again").
           error: (err: unknown) => this.toastr.warning(this.translate.instant(
             err instanceof HttpErrorResponse && err.status === 403
               ? 'd3.complaints.assignDialog.employeesForbidden'
-              : 'd3.complaints.assignDialog.employeesLoadError')),
+              : 'd3.complaints.ratings.agentFilterLoadError')),
         });
     }
   }

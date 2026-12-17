@@ -108,6 +108,70 @@ describe('ComplaintService ticket account (BUG-4108)', () => {
   });
 });
 
+// BUG-4126: a host ticket is "Closed" whoever closed it — the resolved-tab badge follows
+// closedByType (last statusHistory entry to Closed), not closedBySelf alone.
+describe('ComplaintService resolved outcome (BUG-4126)', () => {
+  let service: ComplaintService;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
+    service = TestBed.inject(ComplaintService);
+  });
+
+  const host = (extra: Partial<TicketsOverviewItem> = {}): TicketsOverviewItem => ({
+    externalId: 'h1', ticketNumber: 'TK-20261110-6222', ticketType: 'Merchant', userName: 'محمد علاء الدين',
+    subject: 's', repliedAtUtc: null, createdAt: '2026-11-10T00:00:00Z', status: 'Closed', closedBySelf: false, ...extra,
+  });
+  const client = (extra: Partial<TicketsOverviewItem> = {}): TicketsOverviewItem =>
+    host({ ticketType: 'Client', ticketNumber: 'CTK-1', closedByType: undefined, ...extra });
+  const outcome = (item: TicketsOverviewItem) => service.mapTicketsOverviewItemToComplaint(item).resolvedOutcome;
+
+  it('a host ticket closed by the system is "auto-closed", not resolved by an agent', () => {
+    expect(outcome(host({ closedByType: 'System' }))).toBe('autoClosed');
+    expect(outcome(host({ closedByType: 3 }))).toBe('autoClosed');
+    expect(outcome(host({ closedByType: ' system ' }))).toBe('autoClosed');
+  });
+
+  it('a host ticket closed by an admin is "closed by admin"', () => {
+    expect(outcome(host({ closedByType: 'Admin' }))).toBe('closedByAdmin');
+    expect(outcome(host({ closedByType: 2 }))).toBe('closedByAdmin');
+  });
+
+  it('a host ticket closed by the merchant is "closed by self"', () => {
+    expect(outcome(host({ closedByType: 'Merchant', closedBySelf: true }))).toBe('closedBySelf');
+    expect(outcome(host({ closedByType: 1 }))).toBe('closedBySelf');
+  });
+
+  it('closedByType wins over a stale closedBySelf', () => {
+    expect(outcome(host({ closedByType: 'System', closedBySelf: true }))).toBe('autoClosed');
+  });
+
+  it('keeps the previous behaviour when closedByType is missing or unknown', () => {
+    expect(outcome(host({ closedBySelf: true }))).toBe('closedBySelf');
+    expect(outcome(host({ closedBySelf: false }))).toBe('resolvedByAgent');
+    expect(outcome(host({ closedByType: null, closedBySelf: true }))).toBe('closedBySelf');
+    expect(outcome(host({ closedByType: 'Other' }))).toBe('resolvedByAgent');
+  });
+
+  it('a Resolved host ticket stays "resolved by agent" even with an old closer', () => {
+    expect(outcome(host({ status: 'Resolved', closedByType: 'System' }))).toBe('resolvedByAgent');
+  });
+
+  it('client tickets are unchanged', () => {
+    expect(outcome(client({ status: 'ClosedByClient' }))).toBe('closedBySelf');
+    expect(outcome(client({ status: 'ClosedByAdmin' }))).toBe('closedByAdmin');
+    expect(outcome(client({ status: 'Resolved' }))).toBe('resolvedByAgent');
+    expect(outcome(client({ status: 'Resolved', closedBySelf: true }))).toBe('closedBySelf');
+    // closedByType is host-only — ignored on a client row.
+    expect(outcome(client({ status: 'Resolved', closedByType: 'System' }))).toBe('resolvedByAgent');
+  });
+
+  it('host rows show the requester name (userName), falling back to the account', () => {
+    expect(service.mapTicketsOverviewItemToComplaint(host()).clientName).toBe('محمد علاء الدين');
+    expect(service.mapTicketsOverviewItemToComplaint(host({ userName: null, accountName: 'Lfeen' })).clientName).toBe('Lfeen');
+  });
+});
+
 // BUG-4107: a client ticket carries the client's user id (profile link) and phone, so
 // clients sharing the same name can be told apart.
 describe('ComplaintService ticket client (BUG-4107)', () => {

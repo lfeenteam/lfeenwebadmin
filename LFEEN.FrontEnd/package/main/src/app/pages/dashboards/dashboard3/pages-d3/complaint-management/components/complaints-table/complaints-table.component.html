@@ -111,7 +111,7 @@
 
           <!-- Status -->
           <div class="col-r-status">
-            <span class="resolved-badge" [class.resolved-badge-closed]="c.resolvedOutcome === 'closedBySelf' || c.resolvedOutcome === 'closedByAdmin'">
+            <span class="resolved-badge" [class.resolved-badge-closed]="c.resolvedOutcome === 'closedBySelf' || c.resolvedOutcome === 'closedByAdmin' || c.resolvedOutcome === 'autoClosed'">
               <i-tabler [name]="c.resolvedOutcome === 'resolvedByAgent' || !c.resolvedOutcome ? 'circle-check' : 'circle-x'" class="icon-14"></i-tabler>
               {{ resolvedOutcomeLabelKey(c) | translate }}
             </span>
@@ -366,9 +366,12 @@
         @if (!assignLoading && assignError) {
           <div class="assign-popover-error" role="alert" (click)="$event.stopPropagation()">
             <span>{{ (assignForbidden ? 'd3.complaints.assignDialog.employeesForbidden' : 'd3.complaints.assignDialog.employeesLoadError') | translate }}</span>
-            <button type="button" class="assign-popover-retry" (click)="retryAssignEmployees($event)">
-              <i-tabler name="refresh" class="icon-14"></i-tabler>
-              {{ 'd3.state.retry' | translate }}
+            <button mat-menu-item type="button" class="assign-popover-retry"
+              (click)="retryAssignEmployees($event)" (keydown)="onAssignRetryKeydown($event)">
+              <span class="assign-popover-retry-label">
+                <i-tabler name="refresh" class="icon-14"></i-tabler>
+                {{ 'd3.state.retry' | translate }}
+              </span>
             </button>
           </div>
         } @else if (!assignLoading && assignEmployees.length === 0) {

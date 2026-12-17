@@ -52,7 +52,7 @@
               <td class="p-24">
                 <span class="mobile-field-label">{{ 'd3.wallet.approvals.merchant' | translate }}</span>
                 @if (row.item.accountId) {
-                  <a class="merchant-link" dir="auto" [routerLink]="['/d3/wallet', row.item.accountId]" [title]="row.item.accountId">{{ row.merchantLabel }}</a>
+                  <a class="merchant-link" dir="auto" [routerLink]="['/', currentLang, 'd3', 'wallet', row.item.accountId]" [title]="row.item.accountId">{{ row.merchantLabel }}</a>
                 } @else {
                   <span>{{ row.merchantLabel }}</span>
                 }

@@ -21,13 +21,6 @@
   <!-- Only this part scrolls, and only when it has to (e.g. the calendar is open on a short screen) -->
   <div class="sx-body">
 
-  @if (formError) {
-    <div class="sx-alert is-red" role="alert">
-      <i-tabler name="alert-circle" class="icon-18"></i-tabler>
-      <span>{{ formError }}</span>
-    </div>
-  }
-
   <!-- A client who is also a host: only the client app is affected -->
   @if (!demoBlocked && preview?.alsoHostMember) {
     <div class="sx-alert is-blue" role="note">
@@ -180,6 +173,14 @@
   }
 
   </div>
+
+  <!-- BUG-4321: outside the scrolling body, next to the buttons, so it is always in view after a failed confirm -->
+  @if (formError) {
+    <div class="sx-alert is-red sx-form-error" role="alert" tabindex="-1">
+      <i-tabler name="alert-circle" class="icon-18"></i-tabler>
+      <span>{{ formError }}</span>
+    </div>
+  }
 
   <div class="sx-actions" [class.is-single]="demoBlocked">
     <button type="button" class="sx-cancel" [disabled]="submitting" (click)="close()">

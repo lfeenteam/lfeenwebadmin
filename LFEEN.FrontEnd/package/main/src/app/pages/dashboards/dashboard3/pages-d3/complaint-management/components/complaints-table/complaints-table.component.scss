@@ -1098,23 +1098,34 @@
   text-align: center;
 }
 
-.assign-popover-retry {
-  all: unset;
-  box-sizing: border-box;
-  cursor: pointer;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 5px 12px;
+// A mat-menu-item so the arrow keys reach it — sized back down from the menu-item defaults.
+.assign-popover-retry.mat-mdc-menu-item {
+  width: auto;
+  min-height: 32px;
+  padding: 0 12px;
   border-radius: 8px;
   border: 1px solid var(--d3-red-200);
   background: var(--d3-red-50);
   color: var(--d3-red-700);
   font-size: 12px;
   font-weight: 700;
+  line-height: normal;
 
-  &:hover { background: var(--d3-red-100); }
+  &:hover,
+  &.cdk-keyboard-focused,
+  &.cdk-program-focused { background: var(--d3-red-100); }
   &:focus-visible { outline: 2px solid var(--d3-red-500); outline-offset: 2px; }
+}
+
+// mat-menu-item wraps content in an inline <span> — keep the icon and label on one centred row.
+// The menu's own typography sits on that wrapper, so the label sets its own.
+.assign-popover-retry-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--d3-red-700);
+  font-size: 12px;
+  font-weight: 700;
 }
 
 .assign-popover-loading .spin {

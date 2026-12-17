@@ -28,6 +28,7 @@ import {
   riyadhLocalToUtcIso,
 } from 'src/app/pages/dashboards/dashboard3/interfaces/sanction.model';
 import {
+  focusFormError,
   formatSar,
   genericSanctionError,
   isUncertainFailure,
@@ -103,7 +104,7 @@ export class SanctionActionDialogComponent {
   preview: SanctionPreview | null = null;
 
   submitting = false;
-  /** Shown above the form: concurrency, uncertain result, or any unmapped server message. */
+  /** Shown above the buttons: concurrency, uncertain result, or any unmapped server message. */
   formError: string | null = null;
   reasonError: string | null = null;
   endError: string | null = null;
@@ -423,8 +424,8 @@ export class SanctionActionDialogComponent {
         return;
       case 'SANCTION_IN_PROGRESS':
         unlock();
-        this.formError = this.translate.instant(this.isClient ? 'd3.sanctions.errors.inProgressClient' : 'd3.sanctions.errors.inProgress');
         this.retryPreview();
+        this.showFormError(this.translate.instant(this.isClient ? 'd3.sanctions.errors.inProgressClient' : 'd3.sanctions.errors.inProgress'));
         return;
       case 'SANCTION_DEMO_ACCOUNT':
         unlock();
@@ -441,7 +442,13 @@ export class SanctionActionDialogComponent {
       return;
     }
     unlock();
-    this.formError = genericSanctionError(err, this.translate);
+    this.showFormError(genericSanctionError(err, this.translate));
+  }
+
+  /** BUG-4321: the message goes next to the buttons, and focus goes to it (the button was disabled while sending). */
+  private showFormError(message: string): void {
+    this.formError = message;
+    focusFormError(this.cdr, this.host.nativeElement);
   }
 
   /** The response was lost: look at the history before telling the admin anything (§10.1). */
@@ -458,11 +465,11 @@ export class SanctionActionDialogComponent {
           return;
         }
         this.submitting = false;
-        this.formError = this.translate.instant('d3.sanctions.errors.unconfirmed');
+        this.showFormError(this.translate.instant('d3.sanctions.errors.unconfirmed'));
       },
       error: () => {
         this.submitting = false;
-        this.formError = `${genericSanctionError(err, this.translate)} ${this.translate.instant('d3.sanctions.errors.unconfirmed')}`;
+        this.showFormError(`${genericSanctionError(err, this.translate)} ${this.translate.instant('d3.sanctions.errors.unconfirmed')}`);
       },
     });
   }

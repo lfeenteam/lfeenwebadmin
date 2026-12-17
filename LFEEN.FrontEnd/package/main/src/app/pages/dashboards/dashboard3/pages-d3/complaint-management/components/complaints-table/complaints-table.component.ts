@@ -6,7 +6,7 @@ import { MatMenu } from '@angular/material/menu';
 import { TablerIconsModule } from 'angular-tabler-icons';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { translatePlural } from 'src/app/pipes/app-plural.pipe';
-import { Subject, debounceTime, distinctUntilChanged, finalize } from 'rxjs';
+import { Subject, Subscription, debounceTime, distinctUntilChanged, finalize } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ToastrService } from 'ngx-toastr';
 import { DashboardLoadingComponent } from 'src/app/components/dashboard3/dashboard-loading/dashboard-loading.component';
@@ -99,6 +99,9 @@ export class ComplaintsTableComponent implements OnChanges {
   private assignPage = 1;
   private assignTotalPages = 1;
   readonly assignPageSize = 10;
+  /** Only the latest employee-list request may update the popover — an older search answering
+   * late used to overwrite (or, failing, flag an error over) the newer results. */
+  private assignSub?: Subscription;
 
   constructor() {
     this.searchSubject
@@ -243,6 +246,8 @@ export class ComplaintsTableComponent implements OnChanges {
           : 'd3.complaints.resolvedOutcome.closedByClient';
       case 'closedByAdmin':
         return 'd3.complaints.resolvedOutcome.closedByAdmin';
+      case 'autoClosed':
+        return 'd3.complaints.resolvedOutcome.autoClosed';
       default:
         return 'd3.complaints.resolvedOutcome.resolvedByAgent';
     }
@@ -492,6 +497,7 @@ export class ComplaintsTableComponent implements OnChanges {
   }
 
   onAssignMenuClosed(): void {
+    this.assignSub?.unsubscribe();
     this.assigningComplaint = null;
     this.assignEmployees = [];
     this.assignSearchTerm = '';
@@ -536,10 +542,12 @@ export class ComplaintsTableComponent implements OnChanges {
       this.assignPage = 1;
       this.assignEmployees = [];
     }
+    // Cancel first: its finalize clears assignLoading, which is set again just below.
+    this.assignSub?.unsubscribe();
     this.assignLoading = true;
     this.assignError = false;
     this.assignForbidden = false;
-    this.complaintService.getAssignableEmployees(search || undefined, this.assignPage, this.assignPageSize)
+    this.assignSub = this.complaintService.getAssignableEmployees(search || undefined, this.assignPage, this.assignPageSize)
       .pipe(finalize(() => this.assignLoading = false))
       .subscribe({
         next: result => {
@@ -561,6 +569,15 @@ export class ComplaintsTableComponent implements OnChanges {
     // Rows on screen mean the failure was a "load more" — refetch the page after them.
     if (this.assignEmployees.length > 0) this.assignPage += 1;
     this.loadAssignEmployees(this.assignSearchTerm);
+  }
+
+  /** The retry is a menu item (reachable with the arrow keys) — ArrowUp from it goes back to the
+   * search when no employee row sits above it. */
+  onAssignRetryKeydown(event: KeyboardEvent): void {
+    if (event.key !== 'ArrowUp' || this.assignEmployees.some(e => !this.isAssignInactive(e))) return;
+    event.preventDefault();
+    event.stopPropagation();
+    this.assignSearchInput?.nativeElement.focus();
   }
 
   onAssignListScroll(event: Event): void {

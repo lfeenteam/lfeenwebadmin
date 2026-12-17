@@ -6292,7 +6292,8 @@
         "forbidden": {
           "title": "You don't have permission to view ratings",
           "desc": "Contact your system administrator to request access."
-        }
+        },
+        "agentFilterLoadError": "Couldn't load the employee list, so the employee filter has no employees. Reopen the page later."
       },
       "table": {
         "searchPlaceholder": "Search by name, complaint ID...",
@@ -6379,7 +6380,8 @@
         "resolvedByAgent": "Resolved by an agent",
         "closedByClient": "Closed by the client",
         "closedByHost": "Closed by the host",
-        "closedByAdmin": "Closed by an admin"
+        "closedByAdmin": "Closed by an admin",
+        "autoClosed": "Closed automatically"
       },
       "subjects": {
         "payment": "Payment",

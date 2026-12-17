@@ -595,7 +595,7 @@ export interface TicketClosure {
 const isResolvedTicketStatus = (s: string | number | null | undefined): boolean =>
   s != null && ['resolved', '4'].includes(String(s).toLowerCase());
 
-function ticketCloserOf(type: string | number | null | undefined): TicketCloser {
+export function ticketCloserOf(type: string | number | null | undefined): TicketCloser {
   switch (String(type ?? '').trim().toLowerCase()) {
     case 'system': case '3': return 'system';
     case 'admin': case '2': return 'admin';
@@ -665,10 +665,13 @@ export interface TicketsOverviewItem {
   status?: string | null;
   /** True when the requester (client/host) closed it themselves. */
   closedBySelf?: boolean | null;
+  /** BUG-4126: host tickets — who moved it to Closed (last statusHistory entry):
+   * Merchant / Admin / System. Absent on older API responses. */
+  closedByType?: string | number | null;
 }
 
 /** How a ticket in the "resolved" tab actually ended — drives its status badge. */
-export type ResolvedOutcome = 'closedBySelf' | 'closedByAdmin' | 'resolvedByAgent';
+export type ResolvedOutcome = 'closedBySelf' | 'closedByAdmin' | 'autoClosed' | 'resolvedByAgent';
 
 export interface TicketsOverviewResponse {
   data: TicketsOverviewItem[];

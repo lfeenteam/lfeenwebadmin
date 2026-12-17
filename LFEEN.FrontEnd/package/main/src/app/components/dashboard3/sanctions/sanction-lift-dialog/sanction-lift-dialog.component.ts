@@ -15,7 +15,7 @@ import {
   SanctionState,
   SanctionTarget,
 } from 'src/app/pages/dashboards/dashboard3/interfaces/sanction.model';
-import { genericSanctionError, isUncertainFailure, sanctionErrorCode, sanctionServerMessage } from '../sanction-ui.util';
+import { focusFormError, genericSanctionError, isUncertainFailure, sanctionErrorCode, sanctionServerMessage } from '../sanction-ui.util';
 import { FieldErrorDirective } from 'src/app/pages/dashboards/dashboard3/directives/field-error.directive';
 import { focusFirstInvalid } from 'src/app/utils/focus-first-invalid.util';
 
@@ -151,7 +151,13 @@ export class SanctionLiftDialogComponent {
       return;
     }
     unlock();
-    this.formError = genericSanctionError(err, this.translate);
+    this.showFormError(genericSanctionError(err, this.translate));
+  }
+
+  /** BUG-4321: the message goes next to the buttons, and focus goes to it (the button was disabled while sending). */
+  private showFormError(message: string): void {
+    this.formError = message;
+    focusFormError(this.cdr, this.host.nativeElement);
   }
 
   /** Lost response: check whether it went through before saying anything (§10.1). */
@@ -168,12 +174,12 @@ export class SanctionLiftDialogComponent {
         }
         this.submitting = false;
         this.dialogRef.disableClose = false;
-        this.formError = this.translate.instant('d3.sanctions.errors.unconfirmed');
+        this.showFormError(this.translate.instant('d3.sanctions.errors.unconfirmed'));
       },
       error: () => {
         this.submitting = false;
         this.dialogRef.disableClose = false;
-        this.formError = `${genericSanctionError(err, this.translate)} ${this.translate.instant('d3.sanctions.errors.unconfirmed')}`;
+        this.showFormError(`${genericSanctionError(err, this.translate)} ${this.translate.instant('d3.sanctions.errors.unconfirmed')}`);
       },
     });
   }
