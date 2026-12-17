@@ -45,6 +45,15 @@ export function resolveSubscriptionError(err: unknown, translate: TranslateServi
 }
 
 /**
+ * BUG-4347: the server refused the request's category (400 VALIDATION_ERROR on `category`). The create
+ * form shows this on the category field itself; resolveSubscriptionError keeps the edit wording.
+ */
+export function isCategoryValidationError(err: unknown): boolean {
+  const e = err as HttpErrorResponse;
+  return e?.error?.errorCode === 'VALIDATION_ERROR' && hasFieldError(e?.error, 'category');
+}
+
+/**
  * True when a VALIDATION_ERROR body names `field` — as `errors: [{ field, message }]` or as a
  * `errors` / `fieldErrors` object keyed by field. Matched case-insensitively, by last path segment
  * (`Category`, `request.category`).

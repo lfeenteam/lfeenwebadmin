@@ -15,7 +15,7 @@ import { AddRoleDialogComponent } from './components/add-role-dialog/add-role-di
 import { DELETE_CONFIRM_A11Y, DeleteConfirmDialogComponent } from '../team-management/components/delete-confirm-dialog/delete-confirm-dialog.component';
 import { PageTitleOverrideService } from '../../services/page-title-override.service';
 import { resolveBilingualText } from '../../utils/bilingual.util';
-import { extractApiErrorMessage } from '../../utils/api-error.util';
+import { extractApiErrorMessage, isRecordGoneError } from '../../utils/api-error.util';
 import { PermissionService } from '../../services/permission.service';
 import { ADD_ROLE_PERMISSIONS } from 'src/app/guards/page-access';
 import { AppPluralPipe, translatePlural } from 'src/app/pipes/app-plural.pipe';
@@ -272,6 +272,12 @@ editRole(role: RoleRow): void {
         },
         error: (err) => {
           this.deletingId = null;
+          // BUG-4375: deleted from another tab — refresh (refreshRoles drops it even if that fails).
+          if (isRecordGoneError(err)) {
+            this.toastr.error(this.translate.instant('d3.toast.roleGone'));
+            this.refreshRoles(role.id);
+            return;
+          }
           this.toastr.error(extractApiErrorMessage(err, this.translate.instant('d3.toast.deleteError')));
         }
       });

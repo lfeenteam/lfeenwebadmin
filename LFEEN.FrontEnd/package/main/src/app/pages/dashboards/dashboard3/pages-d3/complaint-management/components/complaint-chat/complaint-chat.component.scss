@@ -483,6 +483,16 @@
       opacity: 1;
       cursor: not-allowed;
     }
+
+    // BUG-4336: a reply is in flight.
+    &.is-sending {
+      cursor: progress;
+      opacity: 0.75;
+    }
+
+    .send-spin {
+      animation: chatSendSpin 0.9s linear infinite;
+    }
   }
 
   .msg-input {
@@ -905,6 +915,16 @@
     &:hover {
       transform: translateY(-1px);
     }
+  }
+}
+
+@keyframes chatSendSpin {
+  to { transform: rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chat-footer .send-btn .send-spin {
+    animation: none;
   }
 }
 

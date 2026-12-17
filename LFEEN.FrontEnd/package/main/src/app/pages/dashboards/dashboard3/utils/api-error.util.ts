@@ -23,6 +23,26 @@ export function actionErrorMessage(err: any, translate: TranslateService, fallba
   return extractApiErrorMessage(err, fallback);
 }
 
+/**
+ * True when a write action (activate / deactivate / delete…) failed because the record no
+ * longer exists — deleted from another tab or by another admin. The caller then refreshes
+ * its list instead of leaving a row whose every button fails again (BUG-4375).
+ *
+ * - A *_NOT_FOUND code counts whatever the status (some services turn a 200
+ *   { success: false } into a 400).
+ * - A bare 404 counts only with an API body (object): a missing route or a proxy page
+ *   (no body / HTML) is not a deleted record.
+ * - Unlike classifyLoadError, a 400 without the code does not count: on an action it is
+ *   a business-rule refusal, not a missing record.
+ */
+export function isRecordGoneError(err: any): boolean {
+  if (!err?.status) return false;
+  const body = err?.error;
+  const code = [body?.errorCode, body?.code].find((v): v is string => typeof v === 'string') ?? '';
+  if (/NOT_FOUND$/i.test(code.trim())) return true;
+  return err.status === 404 && !!body && typeof body === 'object';
+}
+
 export type LoadFailure = 'notFound' | 'forbidden' | 'error';
 
 /**

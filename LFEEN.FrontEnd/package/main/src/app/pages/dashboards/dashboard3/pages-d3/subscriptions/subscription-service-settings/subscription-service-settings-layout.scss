@@ -297,6 +297,8 @@ $graphite: linear-gradient(135deg, #5a5853 0%, #34332f 45%, #1a1a19 100%);
     > small, .ssx-plan__meta { color: rgba(255, 255, 255, 0.65); }
     > s { color: rgba(255, 255, 255, 0.45); }
     .ssx-plan__off { background: rgba(34, 197, 94, 0.22); color: #bbf7d0; }
+    // The global .money-value sets its own dark ink; the price here must follow the card's white.
+    .money-value { color: inherit; }
     ::ng-deep .currency-icon-sm { background-color: #fff; }
   }
 

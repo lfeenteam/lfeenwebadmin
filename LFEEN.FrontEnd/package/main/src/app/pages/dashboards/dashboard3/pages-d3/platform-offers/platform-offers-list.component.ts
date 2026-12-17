@@ -14,7 +14,7 @@ import { MatDialog } from '@angular/material/dialog';
 import { CoreService } from 'src/app/services/core.service';
 import { OfferConfirmDialogComponent } from './components/offer-confirm-dialog/offer-confirm-dialog.component';
 import { getVisiblePages } from 'src/app/utils/pagination.util';
-import { actionErrorMessage, extractApiErrorMessage, extractApiFieldErrors } from '../../utils/api-error.util';
+import { actionErrorMessage, extractApiErrorMessage, extractApiFieldErrors, isRecordGoneError } from '../../utils/api-error.util';
 import { ADMIN_SEARCH_MAX_LENGTH, clampSearch } from '../../utils/search-text.util';
 import {
   OfferTriggerType,
@@ -519,12 +519,21 @@ export class PlatformOffersListComponent implements OnInit, OnDestroy {
         this.loadCounts();
         this.toastr.success(this.translate.instant('d3.platformOffers.saved'));
       },
-      error: (e) => {
-        this.busyId.set(null);
-        // BUG-3836: a 403 without a message reads "no permission".
-        this.toastr.error(actionErrorMessage(e, this.translate, 'd3.platformOffers.errors.action'));
-      },
+      error: (e) => this.onActionError(e),
     });
+  }
+  /** Shared by toggle and delete. */
+  private onActionError(e: unknown) {
+    this.busyId.set(null);
+    // BUG-4375: deleted from another tab — refresh so the row and the counters catch up.
+    if (isRecordGoneError(e)) {
+      this.toastr.error(this.translate.instant('d3.platformOffers.gone'));
+      this.load();
+      this.loadCounts();
+      return;
+    }
+    // BUG-3836: a 403 without a message reads "no permission".
+    this.toastr.error(actionErrorMessage(e, this.translate, 'd3.platformOffers.errors.action'));
   }
   remove(item: PlatformOfferListItem) {
     if (!this.can().delete) return;
@@ -555,11 +564,7 @@ export class PlatformOffersListComponent implements OnInit, OnDestroy {
           this.translate.instant('d3.platformOffers.deleted'),
         );
       },
-      error: (e) => {
-        this.busyId.set(null);
-        // BUG-3836: a 403 without a message reads "no permission".
-        this.toastr.error(actionErrorMessage(e, this.translate, 'd3.platformOffers.errors.action'));
-      },
+      error: (e) => this.onActionError(e),
     });
   }
   lang() {

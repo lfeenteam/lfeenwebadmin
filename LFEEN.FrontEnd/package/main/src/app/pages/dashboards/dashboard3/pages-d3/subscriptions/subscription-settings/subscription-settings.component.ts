@@ -66,7 +66,14 @@ export class SubscriptionSettingsComponent implements OnInit {
   statusFilter: StatusFilter = 'all';
 
   offers: SubscriptionOfferCard[] = [];
+  /** The PUT is in flight — the switch is disabled. */
   togglingId: string | null = null;
+  /**
+   * The stop dialog is loading or open. Kept apart from togglingId so the switch is NOT disabled
+   * meanwhile: MatDialog can't hand focus back to a disabled element, so after Esc / Cancel it
+   * would land on <body> (BUG-4345, same pattern as BUG-4366). A second click is stopped in code.
+   */
+  confirmingId: string | null = null;
 
   /** Keyed by offer.id (the catalog key) — the PUT needs the full original item. */
   private catalogByKey = new Map<string, SubscriptionCatalogItem>();
@@ -364,7 +371,7 @@ export class SubscriptionSettingsComponent implements OnInit {
 
   toggleActive(offer: SubscriptionOfferCard): void {
     const item = this.catalogByKey.get(offer.id);
-    if (!item || !this.canManageCatalog || this.togglingId) return;
+    if (!item || !this.canManageCatalog || this.togglingId || this.confirmingId) return;
 
     // Turning it back on isn't confirmed — only switching off a service every merchant sees (BUG-4345).
     if (!item.isActive) {
@@ -373,13 +380,13 @@ export class SubscriptionSettingsComponent implements OnInit {
     }
 
     // Held while the subscriber count loads and the dialog is open, so a second click does nothing.
-    this.togglingId = offer.id;
+    this.confirmingId = offer.id;
     confirmServiceStateChange(
       { dialog: this.dialog, subscriptions: this.subscriptionsService, translate: this.translate },
       item,
       'stopped',
     ).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(confirmed => {
-      this.togglingId = null;
+      this.confirmingId = null;
       // The catalog may have reloaded meanwhile (language switch) — act on the current copy only.
       const current = this.catalogByKey.get(offer.id);
       if (!confirmed || !current?.isActive) return;

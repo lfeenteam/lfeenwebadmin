@@ -4,7 +4,7 @@ import { MatDialog } from '@angular/material/dialog';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { ToastrService } from 'ngx-toastr';
-import { BehaviorSubject, of, throwError } from 'rxjs';
+import { BehaviorSubject, Subject, of, throwError } from 'rxjs';
 import { LoginService } from '../../services/login/login.service';
 import { SubscriptionsService } from '../../services/subscriptions.service';
 import { OfferConfirmDialogData } from '../platform-offers/components/offer-confirm-dialog/offer-confirm-dialog.component';
@@ -136,6 +136,38 @@ describe('Confirm before stopping / suspending a subscription service (BUG-4345)
     });
   });
 
+  /**
+   * Since BUG-4346 (deploy-api 3997c2198) a suspended service (isActive, !isAvailable) stays visible
+   * to its current subscribers — no new subscription or renewal — and is hidden from other merchants.
+   * The suspend text must say that; the stop text (isActive=false) still says everyone loses it.
+   */
+  describe('dialog text matches what the core does', () => {
+    const texts = async (lang: 'ar' | 'en') =>
+      (await (await fetch(`/assets/i18n/${lang}.json`)).json()).d3.subscriptions.serviceSettings.stateChange;
+
+    it('ar: suspend keeps current subscribers, stop removes it for everyone', async () => {
+      const t = await texts('ar');
+      for (const key of ['suspendMessage', 'suspendMessageNoCount']) {
+        expect(t[key]).toContain('تجديدات');
+        expect(t[key]).toContain('ويظل المشتركون الحاليون يرونها');
+        expect(t[key]).not.toContain('بمن فيهم المشتركون الحاليون');
+      }
+      expect(t.suspendMessage).toContain('{{count}}');
+      expect(t.stopMessage).toContain('بمن فيهم المشتركون الحاليون');
+    });
+
+    it('en: the same meaning', async () => {
+      const t = await texts('en');
+      for (const key of ['suspendMessage', 'suspendMessageNoCount']) {
+        expect(t[key]).toContain('renewals');
+        expect(t[key]).toContain('Current subscribers keep seeing it');
+        expect(t[key]).not.toContain('current subscribers included');
+      }
+      expect(t.suspendMessage).toContain('{{count}}');
+      expect(t.stopMessage).toContain('current subscribers included');
+    });
+  });
+
   describe('services list — the card switch', () => {
     let c: SubscriptionSettingsComponent;
 
@@ -166,6 +198,22 @@ describe('Confirm before stopping / suspending a subscription service (BUG-4345)
       expect(id).toBe(7);
       expect(body.isActive).toBeFalse();
       expect(c.offers[0].active).toBeFalse();
+    });
+
+    it('focus: the switch stays enabled while the dialog is open (so Esc / Cancel can return focus to it)', () => {
+      const closed = new Subject<boolean>();
+      dialog.open.and.returnValue({ afterClosed: () => closed } as any);
+      c.toggleActive(c.offers[0]);
+
+      expect(c.togglingId).toBeNull();          // what the template disables on
+      expect(c.confirmingId).toBe('smsGateway');
+
+      c.toggleActive(c.offers[0]);              // a second click while it's open
+      expect(dialog.open).toHaveBeenCalledTimes(1);
+
+      closed.next(false);
+      expect(c.confirmingId).toBeNull();
+      expect(api.updateCatalogItem).not.toHaveBeenCalled();
     });
 
     it('unchanged: switching a stopped service back on is not asked about', () => {
@@ -228,6 +276,24 @@ describe('Confirm before stopping / suspending a subscription service (BUG-4345)
 
       expect(stateDialogs().length).toBe(1);
       expect(api.updateCatalogItem).not.toHaveBeenCalled();
+    });
+
+    it('focus: Save is held in code, not disabled, while the dialog is open; a second Save does nothing', () => {
+      const closed = new Subject<boolean>();
+      dialog.open.and.returnValue({ afterClosed: () => closed } as any);
+      c.pickState('stopped');
+      c.saveSettings();
+
+      expect(c.saving).toBeFalse();             // the only flag the Save button is disabled on
+      expect(c.confirmingState).toBeTrue();
+
+      c.saveSettings();
+      c.openPeriodOption();
+      expect(dialog.open).toHaveBeenCalledTimes(1);
+
+      closed.next(true);
+      expect(c.confirmingState).toBeFalse();
+      expect(api.updateCatalogItem).toHaveBeenCalledTimes(1);
     });
 
     it('unchanged: Save with no state change opens no state dialog', () => {

@@ -17,7 +17,7 @@ import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { AppPluralPipe, translatePlural } from 'src/app/pipes/app-plural.pipe';
 import { TablerIconsModule } from 'angular-tabler-icons';
 import { CoreService } from 'src/app/services/core.service';
-import { actionErrorMessage, extractApiErrorMessage } from '../../utils/api-error.util';
+import { actionErrorMessage, extractApiErrorMessage, isRecordGoneError } from '../../utils/api-error.util';
 import {
   PlatformOfferDetail,
   PlatformOfferStatistics,
@@ -275,13 +275,24 @@ export class PlatformOfferDetailComponent implements OnInit {
           this.pendingFocus = trigger;
           this.load(true);
         },
-        error: (e) => {
-          this.busy.set(false);
-          this.restoreActionFocus(trigger);
-          this.toastr.error(actionErrorMessage(e, this.tr, 'd3.platformOffers.errors.action')); // BUG-3836
-        },
+        error: (e) => this.onActionError(e, trigger),
       });
     });
+  }
+
+  /**
+   * Shared by toggle and delete. BUG-4375: when the offer was deleted from another tab, reload it —
+   * the 404 of that reload shows the page's "offer not found" state instead of a dead offer.
+   */
+  private onActionError(e: unknown, trigger: HTMLElement | null) {
+    this.busy.set(false);
+    this.restoreActionFocus(trigger);
+    if (isRecordGoneError(e)) {
+      this.toastr.error(this.tr.instant('d3.platformOffers.notFoundTitle'));
+      this.load(true);
+      return;
+    }
+    this.toastr.error(actionErrorMessage(e, this.tr, 'd3.platformOffers.errors.action')); // BUG-3836
   }
 
   remove() {
@@ -307,11 +318,7 @@ export class PlatformOfferDetailComponent implements OnInit {
       this.busy.set(true);
       this.service.delete(this.id).subscribe({
         next: () => { this.busy.set(false); this.toastr.success(this.tr.instant('d3.platformOffers.deleted')); this.router.navigate(this.listLink()); },
-        error: (e) => {
-          this.busy.set(false);
-          this.restoreActionFocus(trigger);
-          this.toastr.error(actionErrorMessage(e, this.tr, 'd3.platformOffers.errors.action')); // BUG-3836
-        },
+        error: (e) => this.onActionError(e, trigger),
       });
     });
   }

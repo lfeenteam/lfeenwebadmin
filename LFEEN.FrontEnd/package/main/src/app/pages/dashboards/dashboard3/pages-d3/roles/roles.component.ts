@@ -13,7 +13,7 @@ import { DepartmentService } from '../../services/department.service';
 import { Department, DepartmentRole } from '../../interfaces/department.model';
 import { AddRoleDialogComponent } from '../permissions/components/add-role-dialog/add-role-dialog.component';
 import { DELETE_CONFIRM_A11Y, DeleteConfirmDialogComponent } from '../team-management/components/delete-confirm-dialog/delete-confirm-dialog.component';
-import { extractApiErrorMessage } from '../../utils/api-error.util';
+import { extractApiErrorMessage, isRecordGoneError } from '../../utils/api-error.util';
 import { resolveBilingualText } from '../../utils/bilingual.util';
 import { normalizeSearchText } from '../../utils/search-text.util';
 import { DashboardEmptyComponent } from 'src/app/components/dashboard3/dashboard-empty/dashboard-empty.component';
@@ -337,6 +337,12 @@ export class RolesComponent implements OnInit, OnDestroy {
         },
         error: (err) => {
           this.deletingId = null;
+          // BUG-4375: deleted from another tab — refresh so the row goes away.
+          if (isRecordGoneError(err)) {
+            this.toastr.error(this.translate.instant('d3.toast.roleGone'));
+            this.loadData();
+            return;
+          }
           this.toastr.error(extractApiErrorMessage(err, this.translate.instant('d3.toast.deleteError')));
         }
       });

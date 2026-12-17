@@ -87,7 +87,38 @@
 
   tbody td { text-align: start; vertical-align: middle; }
 
+  // BUG-4376: the global `.table-responsive td { white-space: nowrap }` kept the
+  // date («17 ديسمبر 2026 | 10:30 ص», 166px) and the merchant name on one line,
+  // so in the fixed-layout table they ran over the merchant and amount columns at
+  // 768–1024. These two cells wrap inside their own column instead; on a wide
+  // screen the text fits on one line, so nothing changes there.
+  tbody td:nth-child(-n + 2) {
+    white-space: normal;
+    overflow-wrap: anywhere; // last resort for a single word wider than the column
+  }
+
   .approval-row { border-bottom: 1px solid var(--d3-slate-100); }
+}
+
+// BUG-4376: with 24px padding on each side the date column (14%) had ~53px of
+// content box in a ~720px table (768 screen). Lighter padding when the table
+// itself is narrow (follows the sidebar too, not just the viewport); table mode
+// only (≤576 is cards). A wide table keeps its 24px padding.
+@media (min-width: 577px) {
+  .table-box { container: wallet-approvals / inline-size; }
+
+  @container wallet-approvals (max-width: 1199.98px) {
+    .approvals-table {
+      thead th,
+      tbody td.p-24 { padding-inline: 12px !important; }
+
+      // The nowrap amount («−50.20 SAR», wider with thousands) needs more than 11%;
+      // the room comes from the actions column, whose buttons already wrap.
+      // `!important` because the widths are inline on the <col>s.
+      col:nth-child(3) { width: 14% !important; }
+      col:nth-child(7) { width: 18% !important; }
+    }
+  }
 }
 
 .entry-date { display: block; font-size: 12px; font-weight: 600; color: var(--d3-ink-600); }

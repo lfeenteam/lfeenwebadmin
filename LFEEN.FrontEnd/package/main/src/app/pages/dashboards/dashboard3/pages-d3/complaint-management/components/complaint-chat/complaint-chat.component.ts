@@ -459,7 +459,7 @@ export class ComplaintChatComponent implements OnChanges, OnDestroy, AfterViewCh
           next: sent => this.onReplySent(ticketId, sent),
           error: (err: unknown) => {
             // Restore what the agent typed — a failed send shouldn't lose their message.
-            this.messageText = text;
+            this.restoreFailedReply(ticketId, text);
             // BUG-3905: only the API's too-long rejection gets its own message; every other
             // failure keeps the generic toast.
             const tooLong = err instanceof HttpErrorResponse
@@ -470,9 +470,19 @@ export class ComplaintChatComponent implements OnChanges, OnDestroy, AfterViewCh
     }, err => {
       // Nothing was sent — give the agent their text back with the reason.
       this.sending.set(false);
-      this.messageText = text;
+      this.restoreFailedReply(ticketId, text);
       this.toastr.error(this.onClaimConflict(err, ticketId));
     });
+  }
+
+  /** BUG-4336: the composer stays editable while a reply is in flight, so on failure the
+   * reply goes back in front of whatever the agent typed meanwhile instead of replacing it.
+   * If the agent has moved to another ticket, the reply isn't put in that ticket's composer
+   * (it would go to the wrong client) — the error toast still shows. */
+  private restoreFailedReply(ticketId: string, text: string): void {
+    if (this.complaint?.id !== ticketId) return;
+    const typedMeanwhile = this.messageText.trim();
+    this.messageText = typedMeanwhile ? `${text} ${typedMeanwhile}` : text;
   }
 
   onKeydown(event: KeyboardEvent): void {
@@ -556,8 +566,9 @@ export class ComplaintChatComponent implements OnChanges, OnDestroy, AfterViewCh
     return this.translate.currentLang === 'en' ? 'ltr' : 'rtl';
   }
 
+  /** BUG-4336: not while a reply is in flight — send() ignores it then, so the button says so. */
   get canSend(): boolean {
-    return !!this.messageText.trim();
+    return !!this.messageText.trim() && !this.sending();
   }
 
   isImageAttachment(attachment: { contentType: string }): boolean {

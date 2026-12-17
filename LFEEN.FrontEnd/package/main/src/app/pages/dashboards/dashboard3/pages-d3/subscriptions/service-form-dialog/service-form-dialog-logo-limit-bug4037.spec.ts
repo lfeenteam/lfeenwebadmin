@@ -33,6 +33,7 @@ describe('ServiceFormDialogComponent — logo URL length (BUG-4037)', () => {
     component.key = 'myService';
     component.nameAr = 'خدمة';
     component.nameEn = 'Service';
+    component.category = 'Other'; // required on create (BUG-4347)
     // A complete billing setup, so only the logo decides whether the form can be sent.
     component.billing = { ...component.billing, billingModel: 'Free' };
   });

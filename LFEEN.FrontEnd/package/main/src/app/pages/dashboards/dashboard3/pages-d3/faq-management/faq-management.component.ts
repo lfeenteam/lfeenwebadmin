@@ -18,7 +18,7 @@ import { DashboardEmptyComponent } from 'src/app/components/dashboard3/dashboard
 import { FAQ_DEPARTMENT_OPTIONS, FaqArticle, FaqArticleDto, FaqDepartment, FaqDepartmentOption } from './interfaces/faq.model';
 import { FaqService } from './services/faq.service';
 import { CoreService } from 'src/app/services/core.service';
-import { extractApiErrorMessage } from '../../utils/api-error.util';
+import { extractApiErrorMessage, isRecordGoneError } from '../../utils/api-error.util';
 import { normalizeSearchText } from '../../utils/search-text.util';
 import { PermissionService } from '../../services/permission.service';
 import { canToggleActive } from 'src/app/guards/page-access';
@@ -278,6 +278,13 @@ export class FaqManagementComponent implements OnInit {
   }
 
   private showError(err: unknown): void {
+    // BUG-4375: the article was deleted from another tab — refresh so it leaves the list
+    // (same as the service-app tab does).
+    if (isRecordGoneError(err)) {
+      this.toastr.error(this.translate.instant('d3.faq.toast.notFound'));
+      this.loadArticles();
+      return;
+    }
     this.toastr.error(extractApiErrorMessage(err, this.translate.instant('d3.toast.errorOp')));
   }
 

@@ -13,7 +13,7 @@ import {
 } from '../interfaces/subscription.model';
 import { SUBSCRIPTION_CATEGORY_KEYS, categoryKeyFromLabel, serviceVisual } from '../interfaces/service-visual.util';
 import { buildCatalogUpdate } from '../interfaces/catalog-update.util';
-import { STALE_DIALOG_RESULT, atLengthLimit, isCatalogConflict, resolveSubscriptionError } from '../interfaces/subscription-error.util';
+import { STALE_DIALOG_RESULT, atLengthLimit, isCatalogConflict, isCategoryValidationError, resolveSubscriptionError } from '../interfaces/subscription-error.util';
 import { ToastrService } from 'ngx-toastr';
 import { BillingFormValue, billingFieldsError, billingRequestFields } from '../interfaces/billing-fields.util';
 import { BillingFieldsComponent } from '../billing-fields/billing-fields.component';
@@ -77,6 +77,8 @@ export class ServiceFormDialogComponent {
 
   submitting = false;
   serverError = '';
+  /** BUG-4347: the server refused the chosen category on create — shown on the field until another is picked. */
+  categoryRejected = false;
 
   constructor(
     public dialogRef: MatDialogRef<ServiceFormDialogComponent, SubscriptionCatalogItem | typeof STALE_DIALOG_RESULT>,
@@ -151,10 +153,19 @@ export class ServiceFormDialogComponent {
     return fits(this.descriptionAr) && fits(this.descriptionEn);
   }
 
+  /**
+   * BUG-4347: POST /catalog needs a category (CreateSubscriptionServiceCommand.Category is a
+   * non-nullable enum) — null came back as 400 «Invalid value.». Create only: on edit an empty or
+   * unknown category is resent as loaded (buildCatalogUpdate), so it never blocks saving.
+   */
+  get categoryOk(): boolean {
+    return this.isEdit || (!!this.category && !this.categoryRejected);
+  }
+
   get canSubmit(): boolean {
     return !this.submitting
       && this.namesOk && this.descriptionsOk
-      && (this.isEdit || (!!this.key.trim() && !this.keyError && !billingFieldsError(this.billing)))
+      && (this.isEdit || (this.categoryOk && !!this.key.trim() && !this.keyError && !billingFieldsError(this.billing)))
       && !this.logoError && !this.displayOrderInvalid;
   }
 
@@ -169,7 +180,9 @@ export class ServiceFormDialogComponent {
   }
 
   pickCategory(key: string): void {
-    if (!this.submitting) this.category = key;
+    if (this.submitting) return;
+    if (key !== this.category) this.categoryRejected = false;
+    this.category = key;
   }
 
   /** The card icon the catalog will use (known key first, then the category). */
@@ -200,6 +213,7 @@ export class ServiceFormDialogComponent {
   get checks(): { ok: boolean; labelKey: string }[] {
     const list = [{ ok: this.namesOk && this.descriptionsOk, labelKey: 'd3.serviceForm.layout.checkNames' }];
     if (!this.isEdit) {
+      list.push({ ok: this.categoryOk, labelKey: 'd3.serviceForm.layout.checkCategory' });
       list.push({ ok: !!this.key.trim() && !this.keyError, labelKey: 'd3.serviceForm.layout.checkKey' });
       list.push({ ok: !billingFieldsError(this.billing), labelKey: 'd3.serviceForm.layout.checkBilling' });
     } else {
@@ -261,6 +275,11 @@ export class ServiceFormDialogComponent {
           // message and close, so the page reloads the service (and its rowVersion) first (BUG-3697).
           this.toastr.warning(resolveSubscriptionError(err, this.translate));
           this.dialogRef.close(STALE_DIALOG_RESULT);
+          return;
+        }
+        if (this.data.mode === 'create' && isCategoryValidationError(err)) {
+          // BUG-4347: point at the category field — the edit wording («…من تعديل البيانات») doesn't fit here.
+          this.categoryRejected = true;
           return;
         }
         this.serverError = resolveSubscriptionError(err, this.translate);

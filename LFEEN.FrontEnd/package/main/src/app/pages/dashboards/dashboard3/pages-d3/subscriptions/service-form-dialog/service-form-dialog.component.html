@@ -84,8 +84,11 @@
         </div>
 
         <div class="sfd-f">
-          <span class="sfd-lbl" id="sf-cat-label">{{ 'd3.serviceForm.category' | translate }}</span>
-          <div class="sfd-cats" role="radiogroup" appRovingFocus aria-labelledby="sf-cat-label">
+          <span class="sfd-lbl" id="sf-cat-label">{{ 'd3.serviceForm.category' | translate }}@if (!isEdit) { <small>{{ 'd3.serviceForm.layout.required' | translate }}</small> }</span>
+          <div class="sfd-cats" role="radiogroup" appRovingFocus aria-labelledby="sf-cat-label"
+               [attr.aria-required]="isEdit ? null : 'true'"
+               [attr.aria-invalid]="categoryRejected ? 'true' : null"
+               [attr.aria-describedby]="categoryRejected ? 'sf-cat-error' : null">
             @if (unknownCategoryLabel; as unknown) {
               <!-- The backend's category didn't match a known key: keep it selected as is. -->
               <button type="button" role="radio" aria-checked="true"><i-tabler name="tag" class="icon-14"></i-tabler>{{ unknown }}</button>
@@ -96,6 +99,9 @@
               </button>
             }
           </div>
+          @if (categoryRejected) {
+            <span class="field-error" id="sf-cat-error" role="alert">{{ 'd3.serviceForm.errors.categoryRejected' | translate }}</span>
+          }
         </div>
       </section>
 

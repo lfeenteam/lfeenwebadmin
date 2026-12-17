@@ -29,6 +29,16 @@ export interface PeriodOptionDialogData {
   nextDisplayOrder: number;
 }
 
+/**
+ * Whole-number rounding with an exact .5 going to the even neighbour, like .NET's
+ * Math.Round(decimal, 0). The tolerance absorbs float noise (e.g. 12.499999999 for 12.5).
+ */
+function roundHalfToEven(x: number): number {
+  const floor = Math.floor(x);
+  if (Math.abs(x - floor - 0.5) < 1e-9) return floor % 2 === 0 ? floor : floor + 1;
+  return Math.round(x);
+}
+
 /** Quick picks for the duration; the API only stores the day count. */
 interface DurationPreset {
   days: number;
@@ -191,11 +201,15 @@ export class PeriodOptionDialogComponent {
     return Math.round(original * 100) / 100;
   }
 
-  /** The saving as a percent of the original price, for the preview line. */
+  /**
+   * The saving as a percent of the original price, for the preview line. Rounded the way the
+   * server rounds the discountPercent it saves and shows on the card — a whole number, an exact
+   * .5 going to the even one (.NET Math.Round's default) — so both read the same (BUG-4341).
+   */
   get discountPercentPreview(): number | null {
     const original = this.originalPricePreview;
     if (original === null || this.price === null || !(original > 0)) return null;
-    return Math.round((1 - this.price / original) * 1000) / 10;
+    return roundHalfToEven((original - this.price) / original * 100);
   }
 
   fmt(n: number): string {

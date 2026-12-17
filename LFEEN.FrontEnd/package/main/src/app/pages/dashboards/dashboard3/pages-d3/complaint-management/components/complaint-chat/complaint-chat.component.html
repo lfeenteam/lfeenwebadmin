@@ -144,10 +144,17 @@
   <div class="chat-composer">
     <div class="chat-footer">
       <!-- BUG-4326: icon-only button needs an accessible name -->
+      <!-- BUG-4336: shows that a reply is being sent (button/Enter wait until it lands) -->
       <button class="send-btn" type="button" (click)="send()" [disabled]="!canSend"
-              [attr.aria-label]="'d3.complaints.chat.sendBtn' | translate"
-              [title]="'d3.complaints.chat.sendBtn' | translate">
-        <i-tabler name="send-2" class="icon-22" aria-hidden="true"></i-tabler>
+              [class.is-sending]="sending()"
+              [attr.aria-busy]="sending()"
+              [attr.aria-label]="(sending() ? 'd3.complaints.chat.sending' : 'd3.complaints.chat.sendBtn') | translate"
+              [title]="(sending() ? 'd3.complaints.chat.sending' : 'd3.complaints.chat.sendBtn') | translate">
+        @if (sending()) {
+          <i-tabler name="loader-2" class="icon-22 send-spin" aria-hidden="true"></i-tabler>
+        } @else {
+          <i-tabler name="send-2" class="icon-22" aria-hidden="true"></i-tabler>
+        }
       </button>
       <input
         type="text"

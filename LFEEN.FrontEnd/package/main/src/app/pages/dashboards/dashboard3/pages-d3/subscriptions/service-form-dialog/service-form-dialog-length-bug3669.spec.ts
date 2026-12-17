@@ -34,6 +34,7 @@ describe('ServiceFormDialogComponent — name/description length (BUG-3669)', ()
     component.key = 'myService';
     component.nameAr = 'خدمة';
     component.nameEn = 'Service';
+    component.category = 'Other'; // required on create (BUG-4347)
     component.billing = { ...component.billing, billingModel: 'Free' };
   });
 

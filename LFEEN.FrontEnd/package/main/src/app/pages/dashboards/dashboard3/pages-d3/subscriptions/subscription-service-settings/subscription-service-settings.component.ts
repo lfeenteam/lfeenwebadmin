@@ -99,7 +99,10 @@ export class SubscriptionServiceSettingsComponent implements OnInit, HasUnsavedC
   loadError = false;
   loadForbidden = false;
   saving = false;
-  /** Counting subscribers / waiting on the state-change dialog — Save stays disabled meanwhile (BUG-4345). */
+  /**
+   * Counting subscribers / waiting on the state-change dialog. A second Save is stopped in code, not
+   * by disabling the button — MatDialog can't return focus to a disabled one after Esc / Cancel (BUG-4345).
+   */
   confirmingState = false;
 
   catalogItem: SubscriptionCatalogItem | null = null;
@@ -573,19 +576,36 @@ export class SubscriptionServiceSettingsComponent implements OnInit, HasUnsavedC
     });
   }
 
-  // There's no edit or delete endpoint — a field is deactivated and recreated to change it.
+  // There's no edit, delete or reactivate endpoint — a field is deactivated and recreated to change
+  // it, so deactivating is confirmed first.
   deactivateField(field: SubscriptionIntegrationField): void {
     if (this.deactivatingFieldId !== null || !this.canManageCatalog) return;
-    this.deactivatingFieldId = field.id;
-    this.subscriptionsService.deactivateIntegrationField(field.id).subscribe({
-      next: () => {
-        this.deactivatingFieldId = null;
-        this.integrationFields = this.integrationFields.filter(f => f.id !== field.id);
-      },
-      error: err => {
-        this.deactivatingFieldId = null;
-        this.toastr.error(resolveSubscriptionError(err, this.translate));
-      },
+    this.dialog.open(OfferConfirmDialogComponent, {
+      width: '440px',
+      maxWidth: '95vw',
+      panelClass: 'custom-confirm-dialog',
+      data: {
+        title: 'd3.subscriptions.serviceSettings.integration.deactivateTitle',
+        message: 'd3.subscriptions.serviceSettings.integration.deactivateMessage',
+        messageParams: { name: this.fieldLabel(field) },
+        confirmLabel: 'd3.subscriptions.serviceSettings.integration.deactivate',
+        icon: 'ban',
+        tone: 'warning',
+      } as OfferConfirmDialogData,
+    }).afterClosed().subscribe(confirmed => {
+      if (!confirmed || this.deactivatingFieldId !== null) return;
+      this.deactivatingFieldId = field.id;
+      this.subscriptionsService.deactivateIntegrationField(field.id).subscribe({
+        next: () => {
+          this.deactivatingFieldId = null;
+          this.integrationFields = this.integrationFields.filter(f => f.id !== field.id);
+          this.toastr.success(this.translate.instant('d3.subscriptions.serviceSettings.integration.deactivated'));
+        },
+        error: err => {
+          this.deactivatingFieldId = null;
+          this.toastr.error(resolveSubscriptionError(err, this.translate));
+        },
+      });
     });
   }
 
@@ -955,18 +975,35 @@ export class SubscriptionServiceSettingsComponent implements OnInit, HasUnsavedC
   }
 
   // No update endpoint — changing the wording means deactivating and adding a new one.
+  // Hiding can't be undone (no reactivate endpoint), so it's confirmed first — like retiring a period.
   deactivateFeature(f: SubscriptionServiceFeature): void {
     if (this.deactivatingFeatureId !== null || !this.canManageCatalog) return;
-    this.deactivatingFeatureId = f.id;
-    this.subscriptionsService.deactivateFeature(f.id).subscribe({
-      next: () => {
-        this.deactivatingFeatureId = null;
-        this.features = this.features.filter(x => x.id !== f.id);
-      },
-      error: err => {
-        this.deactivatingFeatureId = null;
-        this.toastr.error(resolveSubscriptionError(err, this.translate));
-      },
+    this.dialog.open(OfferConfirmDialogComponent, {
+      width: '440px',
+      maxWidth: '95vw',
+      panelClass: 'custom-confirm-dialog',
+      data: {
+        title: 'd3.serviceFeatures.deactivateTitle',
+        message: 'd3.serviceFeatures.deactivateMessage',
+        messageParams: { name: this.featureText(f) },
+        confirmLabel: 'd3.serviceFeatures.deactivate',
+        icon: 'eye-off',
+        tone: 'warning',
+      } as OfferConfirmDialogData,
+    }).afterClosed().subscribe(confirmed => {
+      if (!confirmed || this.deactivatingFeatureId !== null) return;
+      this.deactivatingFeatureId = f.id;
+      this.subscriptionsService.deactivateFeature(f.id).subscribe({
+        next: () => {
+          this.deactivatingFeatureId = null;
+          this.features = this.features.filter(x => x.id !== f.id);
+          this.toastr.success(this.translate.instant('d3.serviceFeatures.deactivated'));
+        },
+        error: err => {
+          this.deactivatingFeatureId = null;
+          this.toastr.error(resolveSubscriptionError(err, this.translate));
+        },
+      });
     });
   }
 
@@ -1162,9 +1199,10 @@ export class SubscriptionServiceSettingsComponent implements OnInit, HasUnsavedC
   private get billingChangeWarningKey(): string | null {
     const from = this.savedBillingModel;
     const to = this.billing.billingModel;
-    // Switching to Paid changes no data (free subscribers keep their snapshot), so it isn't
-    // confirmed — only a switch that deactivates prices, period options and tiers is.
-    if (from === to || to === 'Paid') return null;
+    if (from === to) return null;
+    // BUG-4352: switching to Paid changes no data, but it's still asked about — current subscribers
+    // stay free on their own snapshot, and no new subscription is accepted until a price is added.
+    if (to === 'Paid') return 'd3.subscriptions.serviceSettings.billingChange.toPaid';
     return from === 'Paid'
       ? 'd3.subscriptions.serviceSettings.billingChange.toFree'
       : 'd3.subscriptions.serviceSettings.billingChange.other';
