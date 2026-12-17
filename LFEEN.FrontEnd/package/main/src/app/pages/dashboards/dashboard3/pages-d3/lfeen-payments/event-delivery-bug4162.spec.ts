@@ -1,6 +1,8 @@
 import { TestBed } from '@angular/core/testing';
 import { signal } from '@angular/core';
-import { provideRouter } from '@angular/router';
+import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { of } from 'rxjs';
 import { TablerIconsModule } from 'angular-tabler-icons';
@@ -10,7 +12,7 @@ import { LoginService } from '../../services/login/login.service';
 import { CopyService } from '../../services/copy.service';
 import { LpEventDialogComponent } from './event-dialog/event-dialog.component';
 import { LpEventsListComponent } from './events-list/events-list.component';
-import { DELIVERY_STATUSES, PayEvent, lpEventQueued, lpEventStatus, lpTone } from './lfeen-payments.model';
+import { DELIVERY_STATUSES, EVENT_FILTER_STATUSES, PayEvent, lpEventQueued, lpEventStatus, lpTone } from './lfeen-payments.model';
 
 /**
  * BUG-4162: a `pending` event with `deliverable: false` (no webhook URL) will never be sent and the
@@ -29,7 +31,8 @@ const queued = ev({ id: 'e2', publicId: 'evt_q', deliveryStatus: 'pending', deli
 const AR = {
   d3: { lfeenPayments: {
     deliveryStatus: { pending: 'جارٍ الإرسال', delivered: 'وصل', dead_lettered: 'توقف الإرسال', undeliverable: 'لن يُرسَل — لا يوجد رابط استقبال' },
-    events: { nextIn: 'المحاولة التالية {{when}}', nextAttempt: 'المحاولة التالية', noEndpoint: 'غير موجود', hasEndpoint: 'موجود' },
+    events: { nextIn: 'المحاولة التالية {{when}}', nextAttempt: 'المحاولة التالية', noEndpoint: 'غير موجود', hasEndpoint: 'موجود',
+      filterUndeliverable: 'لن تُرسَل', filterUndeliverableHint: 'أحداث معلّقة لا يوجد رابط استقبال سيستقبلها' },
   } },
 };
 
@@ -58,8 +61,9 @@ describe('Events that will never be sent (BUG-4162)', () => {
       expect(lpEventStatus(null)).toBe('');
     });
 
-    it('does not add «لن يُرسل» to the filter chips (they go to the API as deliveryStatus)', () => {
+    it('keeps the API field values as they are; the filter adds «لن تُرسَل» (TAS-3599)', () => {
       expect([...DELIVERY_STATUSES]).toEqual(['pending', 'delivered', 'dead_lettered']);
+      expect([...EVENT_FILTER_STATUSES]).toEqual(['pending', 'undeliverable', 'delivered', 'dead_lettered']);
     });
   });
 
@@ -149,10 +153,92 @@ describe('Events that will never be sent (BUG-4162)', () => {
       expect(q.textContent).toContain('المحاولة التالية');
     });
 
-    it('keeps only the three API statuses as filter chips', () => {
+    it('shows four filter chips, «لن تُرسَل» grey with its hint, none on at first (TAS-3599)', () => {
       const el = render([stuck]);
-      expect(el.querySelectorAll('.pl-chip').length).toBe(3);
+      const chips = Array.from(el.querySelectorAll<HTMLElement>('.pl-chip'));
+      expect(chips.map(c => c.getAttribute('data-status'))).toEqual(['pending', 'undeliverable', 'delivered', 'dead_lettered']);
+      const u = chips[1];
+      expect(u.textContent!.trim()).toBe('لن تُرسَل');
+      expect(u.getAttribute('title')).toBe('أحداث معلّقة لا يوجد رابط استقبال سيستقبلها');
+      expect(u.getAttribute('data-tone')).toBe('');
+      expect(u.getAttribute('aria-pressed')).toBe('false');
+      // The other chips keep their labels and no hint.
+      expect(chips[0].textContent!.trim()).toBe('جارٍ الإرسال');
+      expect(chips[0].hasAttribute('title')).toBeFalse();
       expect(sentStatus ?? []).toEqual([]);
     });
+
+    it('clicking «لن تُرسَل» asks the API for undeliverable, alone or with other statuses', async () => {
+      const el = render([stuck]);
+      const chip = (s: string) => el.querySelector<HTMLElement>(`.pl-chip[data-status="${s}"]`)!;
+
+      chip('undeliverable').click();
+      await new Promise(r => setTimeout(r));
+      expect(sentStatus).toEqual(['undeliverable']);
+
+      chip('pending').click();
+      await new Promise(r => setTimeout(r));
+      expect(sentStatus).toEqual(['undeliverable', 'pending']);
+
+      chip('undeliverable').click();
+      await new Promise(r => setTimeout(r));
+      expect(sentStatus).toEqual(['pending']);
+    });
+  });
+
+  describe('events list opened from a link', () => {
+    function renderAt(status: string) {
+      let sent: string[] | undefined;
+      TestBed.configureTestingModule({
+        imports: [LpEventsListComponent, TranslateModule.forRoot(), TablerIconsModule.pick(TABLER_ICONS)],
+        providers: [
+          provideRouter([]),
+          { provide: ActivatedRoute, useValue: { queryParamMap: of(convertToParamMap({ status })) } },
+          {
+            provide: LfeenPaymentsService, useValue: {
+              events: (q: { status?: string[] }) => {
+                sent = q.status;
+                return of({ items: [], totalCount: 0, totalPages: 0, legacy: false });
+              },
+              clients: () => of([]),
+            },
+          },
+          { provide: LoginService, useValue: { permissions: signal([]) } },
+          { provide: CopyService, useValue: { copy: () => true } },
+        ],
+      });
+      const t = TestBed.inject(TranslateService);
+      t.setTranslation('ar', AR);
+      t.use('ar');
+      const fixture = TestBed.createComponent(LpEventsListComponent);
+      fixture.detectChanges();
+      return { el: fixture.nativeElement as HTMLElement, sent: () => sent };
+    }
+
+    it('?status=undeliverable turns the chip on and filters by it', () => {
+      const { el, sent } = renderAt('undeliverable');
+      expect(sent()).toEqual(['undeliverable']);
+      expect(el.querySelector('.pl-chip[data-status="undeliverable"]')!.getAttribute('aria-pressed')).toBe('true');
+    });
+
+    it('an unknown status in the link is still dropped', () => {
+      const { sent } = renderAt('bogus,delivered');
+      expect(sent()).toEqual(['delivered']);
+    });
+  });
+});
+
+describe('LfeenPaymentsService.events — undeliverable on the wire (TAS-3599)', () => {
+  it('sends the statuses as deliveryStatus, comma-separated, never as status', () => {
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
+    const service = TestBed.inject(LfeenPaymentsService);
+    const http = TestBed.inject(HttpTestingController);
+
+    service.events({ pageNumber: 1, status: ['pending', 'undeliverable'] }).subscribe();
+    const req = http.expectOne(r => r.url.endsWith('/events'));
+    expect(req.request.params.get('deliveryStatus')).toBe('pending,undeliverable');
+    expect(req.request.params.has('status')).toBeFalse();
+    req.flush({ data: { items: [], totalCount: 0, totalPages: 0 } });
+    http.verify();
   });
 });

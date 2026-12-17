@@ -32,6 +32,19 @@ export function isLastActiveConfirmRequired(err: unknown): boolean {
     .some(v => typeof v === 'string' && v.includes(LAST_ACTIVE_CONFIRM_REQUIRED));
 }
 
+export const SCRIPT_NOT_FOUND = 'IVR_SCRIPT_NOT_FOUND';
+
+/**
+ * True when the API says the version no longer exists (deleted from another tab or by another
+ * admin). Matched by the code only, like the rest of this file: the service turns a
+ * 200 { success: false } into a 400, so the status alone can't tell (BUG-4359).
+ */
+export function isCallScriptNotFound(err: unknown): boolean {
+  const body = (err as HttpErrorResponse)?.error;
+  return [body?.errorCode, body?.code, body?.message]
+    .some(v => typeof v === 'string' && v.includes(SCRIPT_NOT_FOUND));
+}
+
 export function resolveCallScriptError(err: unknown, translate: TranslateService): string {
   const e = err as HttpErrorResponse;
   const t = (key: string) => translate.instant(`d3.callScripts.errors.${key}`);

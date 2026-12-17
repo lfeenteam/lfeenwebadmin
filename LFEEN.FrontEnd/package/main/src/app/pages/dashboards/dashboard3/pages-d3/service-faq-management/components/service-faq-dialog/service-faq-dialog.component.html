@@ -143,7 +143,7 @@
         <mat-spinner diameter="18" class="submit-spinner"></mat-spinner>
         {{ 'd3.faq.dialog.saving' | translate }}
       } @else {
-        {{ (isEditMode ? 'common.save' : 'd3.faq.dialog.create') | translate }}
+        {{ (isEditMode ? 'common.save' : 'd3.serviceFaq.dialog.create') | translate }}
       }
     </button>
     <button class="clear-btn" type="button" [disabled]="saving" (click)="close()">

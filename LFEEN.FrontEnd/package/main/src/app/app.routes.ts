@@ -9,7 +9,7 @@ import { settingsViewGuard } from './guards/settings-view.guard';
 import { cancellationRefundsViewGuard } from './guards/cancellation-refunds-view.guard';
 import { settlementDebtsRedirectGuard } from './guards/settlement-debts-redirect.guard';
 import { serviceFaqRedirectGuard } from './guards/service-faq-redirect.guard';
-import { pageAccessGuard, pageActionGuard, pageWriteGuard, permissionGuard } from './guards/page-access.guard';
+import { pageAccessGuard, pageActionGuard, permissionGuard } from './guards/page-access.guard';
 import { ADD_ROLE_PERMISSIONS, canOpenDemoSignupLinks, canOpenWalletApprovals, hasPermission } from './guards/page-access';
 import { unsavedChangesGuard } from './guards/unsaved-changes.guard';
 import {
@@ -1074,23 +1074,6 @@ export const routes: Routes = [
                   breadcrumbKey: 'd3.rolesPage.title',
                   breadcrumbRoute: 'roles',
                   showBack: true
-                },
-              },
-              {
-                path: 'complaints/:id/assign',
-                canActivate: [authGuard, pageAccessGuard('complaints'), pageWriteGuard(['complaints', 'clienttickets', 'hosttickets', 'tickets'])],
-                loadComponent: () =>
-                  import(
-                    './pages/dashboards/dashboard3/pages-d3/complaint-management/components/assign-employee-page/assign-employee-page.component'
-                  ).then((m) => m.AssignEmployeePageComponent),
-                data: {
-                  header: 'page',
-                  titleKey: 'd3.complaints.assignDialog.title',
-                  breadcrumbKey: 'd3.complaints.title',
-                  breadcrumbRoute: 'complaints',
-                  showBack: true,
-                  showLive: false,
-                  showDate: false,
                 },
               },
               {

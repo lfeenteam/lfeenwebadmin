@@ -12,6 +12,7 @@ import { LoginService } from '../../../services/login/login.service';
 import { ConnectivityService } from '../../../services/connectivity.service';
 import { ConnectivityPartner, PartnerStatus } from '../../../interfaces/connectivity.model';
 import { ConnectTabsComponent } from '../components/connect-tabs.component';
+import { normalizeSearchText } from '../../../utils/search-text.util';
 import {
   canManageConnect,
   connectDate,
@@ -62,10 +63,11 @@ export class PartnersListComponent implements OnInit {
   }
 
   get filtered(): ConnectivityPartner[] {
-    const q = this.search.trim().toLowerCase();
+    // Folded like the other admin lists — hamza / taa marbuta / case don't matter (BUG-4363).
+    const q = normalizeSearchText(this.search);
     if (!q) return this.items;
     return this.items.filter(p =>
-      [p.code, p.name, p.nameAr, p.contactEmail].some(v => (v ?? '').toLowerCase().includes(q))
+      [p.code, p.name, p.nameAr, p.contactEmail].some(v => normalizeSearchText(v).includes(q))
     );
   }
 

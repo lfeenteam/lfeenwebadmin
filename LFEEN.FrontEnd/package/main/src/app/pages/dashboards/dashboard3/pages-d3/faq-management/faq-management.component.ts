@@ -19,6 +19,7 @@ import { FAQ_DEPARTMENT_OPTIONS, FaqArticle, FaqArticleDto, FaqDepartment, FaqDe
 import { FaqService } from './services/faq.service';
 import { CoreService } from 'src/app/services/core.service';
 import { extractApiErrorMessage } from '../../utils/api-error.util';
+import { normalizeSearchText } from '../../utils/search-text.util';
 import { PermissionService } from '../../services/permission.service';
 import { canToggleActive } from 'src/app/guards/page-access';
 import { CountUpDirective } from '../../directives/count-up.directive';
@@ -79,11 +80,12 @@ export class FaqManagementComponent implements OnInit {
 
   filteredArticles = computed(() => {
     const filter = this.departmentFilter();
-    const term = this.searchTerm().trim().toLowerCase();
+    // «الغاء الحجز» also finds «إلغاء الحجز» (BUG-4363).
+    const term = normalizeSearchText(this.searchTerm());
     let list = filter === 'all' ? this.articles() : this.articles().filter(a => a.department === filter);
     if (term) {
       list = list.filter(a =>
-        [a.titleAr, a.titleEn, a.contentAr, a.contentEn].some(v => (v || '').toLowerCase().includes(term)));
+        [a.titleAr, a.titleEn, a.contentAr, a.contentEn].some(v => normalizeSearchText(v).includes(term)));
     }
     // displayOrder is per department (BUG-3222), so "all" keeps each department's articles
     // together, in the chips' order, instead of interleaving every department's 1, 2, 3…

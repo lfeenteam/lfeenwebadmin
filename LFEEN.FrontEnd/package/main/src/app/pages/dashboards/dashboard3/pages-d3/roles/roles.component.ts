@@ -15,6 +15,7 @@ import { AddRoleDialogComponent } from '../permissions/components/add-role-dialo
 import { DELETE_CONFIRM_A11Y, DeleteConfirmDialogComponent } from '../team-management/components/delete-confirm-dialog/delete-confirm-dialog.component';
 import { extractApiErrorMessage } from '../../utils/api-error.util';
 import { resolveBilingualText } from '../../utils/bilingual.util';
+import { normalizeSearchText } from '../../utils/search-text.util';
 import { DashboardEmptyComponent } from 'src/app/components/dashboard3/dashboard-empty/dashboard-empty.component';
 import { PermissionService } from '../../services/permission.service';
 import { ADD_ROLE_PERMISSIONS } from 'src/app/guards/page-access';
@@ -229,10 +230,11 @@ export class RolesComponent implements OnInit, OnDestroy {
 
   private recomputeRoles(): void {
     const dept = this.selectedDeptFilter;
-    const q = this.searchQuery.trim().toLowerCase();
+    // «خدمة العملاء» also finds «خدمه العملاء» (BUG-4363).
+    const q = normalizeSearchText(this.searchQuery);
     this.roles = this.allRoles.filter(r =>
       (!dept || (dept === this.NO_DEPT ? !r.departmentId : r.departmentId === dept)) &&
-      (!q || r.name.toLowerCase().includes(q) || (r.description ?? '').toLowerCase().includes(q)));
+      (!q || normalizeSearchText(r.name).includes(q) || normalizeSearchText(r.description).includes(q)));
   }
 
   applyFilter(): void {

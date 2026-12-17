@@ -13,6 +13,7 @@ import { Subscription, catchError, forkJoin, of } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CoreService } from 'src/app/services/core.service';
 import { languageSwitches } from 'src/app/pages/dashboards/dashboard3/utils/language-switch.util';
+import { normalizeSearchText } from 'src/app/pages/dashboards/dashboard3/utils/search-text.util';
 import {
   OfferPriceKind,
   SubscriptionCatalogItem,
@@ -23,6 +24,7 @@ import {
 import { serviceVisual } from '../interfaces/service-visual.util';
 import { pricingStyleOf } from '../interfaces/pricing-style.util';
 import { buildCatalogUpdate } from '../interfaces/catalog-update.util';
+import { confirmServiceStateChange } from '../interfaces/service-state-confirm.util';
 import { formatLocalizedNumber } from 'src/app/utils/pagination.util';
 import { SubscriptionsService } from '../../../services/subscriptions.service';
 import { LoginService } from '../../../services/login/login.service';
@@ -229,9 +231,10 @@ export class SubscriptionSettingsComponent implements OnInit {
     if (this.statusFilter === 'disabled') list = list.filter(o => !o.active);
     if (this.statusFilter === 'soon') list = list.filter(o => o.active && !o.available);
     if (this.typeFilter) list = list.filter(o => (o.billingModel ?? 'Paid') === this.typeFilter);
-    const q = this.searchQuery.trim();
+    // Folded like the other admin lists: «الفوتره» finds «الفوترة», «zatca» finds «ZATCA» (BUG-4363).
+    const q = normalizeSearchText(this.searchQuery);
     if (q) {
-      list = list.filter(o => o.nameAr.includes(q) || o.nameEn.includes(q));
+      list = list.filter(o => normalizeSearchText(o.nameAr).includes(q) || normalizeSearchText(o.nameEn).includes(q));
     }
     return list;
   }
@@ -362,6 +365,29 @@ export class SubscriptionSettingsComponent implements OnInit {
   toggleActive(offer: SubscriptionOfferCard): void {
     const item = this.catalogByKey.get(offer.id);
     if (!item || !this.canManageCatalog || this.togglingId) return;
+
+    // Turning it back on isn't confirmed — only switching off a service every merchant sees (BUG-4345).
+    if (!item.isActive) {
+      this.sendToggle(offer, item);
+      return;
+    }
+
+    // Held while the subscriber count loads and the dialog is open, so a second click does nothing.
+    this.togglingId = offer.id;
+    confirmServiceStateChange(
+      { dialog: this.dialog, subscriptions: this.subscriptionsService, translate: this.translate },
+      item,
+      'stopped',
+    ).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(confirmed => {
+      this.togglingId = null;
+      // The catalog may have reloaded meanwhile (language switch) — act on the current copy only.
+      const current = this.catalogByKey.get(offer.id);
+      if (!confirmed || !current?.isActive) return;
+      this.sendToggle(this.offers.find(o => o.id === offer.id) ?? offer, current);
+    });
+  }
+
+  private sendToggle(offer: SubscriptionOfferCard, item: SubscriptionCatalogItem): void {
     this.togglingId = offer.id;
 
     this.subscriptionsService.updateCatalogItem(item.id, buildCatalogUpdate(item, { isActive: !item.isActive })).subscribe({

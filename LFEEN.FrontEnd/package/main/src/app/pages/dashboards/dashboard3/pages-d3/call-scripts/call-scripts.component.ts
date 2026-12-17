@@ -13,11 +13,12 @@ import { DashboardEmptyComponent } from 'src/app/components/dashboard3/dashboard
 import { DELETE_CONFIRM_A11Y, DeleteConfirmDialogComponent } from '../team-management/components/delete-confirm-dialog/delete-confirm-dialog.component';
 import { LoginService } from '../../services/login/login.service';
 import { CALL_SCRIPT_SCENARIOS, CallScript, scenarioDisplayName, scenarioHint } from './interfaces/call-script.model';
-import { resolveCallScriptError } from './interfaces/call-script-error.util';
+import { isCallScriptNotFound, resolveCallScriptError } from './interfaces/call-script-error.util';
 import { CallScriptsService } from './services/call-scripts.service';
 import { CallScriptDialogComponent, CallScriptDialogResult, CallScriptFileState } from './components/call-script-dialog/call-script-dialog.component';
 import { activateConfirmContent } from './interfaces/call-script-activate.util';
 import { appLocale } from 'src/app/utils/locale-format.util';
+import { normalizeSearchText } from '../../utils/search-text.util';
 import { CopyService } from '../../services/copy.service';
 import { AppPluralPipe } from 'src/app/pipes/app-plural.pipe';
 
@@ -85,9 +86,10 @@ export class CallScriptsComponent implements OnInit {
   private matches(s: CallScript): boolean {
     if (this.statusFilter() === 'active' && !s.isActive) return false;
     if (this.statusFilter() === 'inactive' && s.isActive) return false;
-    const q = this.search().trim().toLowerCase();
+    // Folded like the other admin lists — hamza / taa marbuta / case don't matter (BUG-4363).
+    const q = normalizeSearchText(this.search());
     if (!q) return true;
-    const hay = `#${s.id} ${s.id} ${s.audioFileUrl} ${s.options.map(o => `${o.digit} ${o.description}`).join(' ')}`.toLowerCase();
+    const hay = normalizeSearchText(`#${s.id} ${s.id} ${s.audioFileUrl} ${s.options.map(o => `${o.digit} ${o.description}`).join(' ')}`);
     return hay.includes(q);
   }
 
@@ -454,6 +456,7 @@ export class CallScriptsComponent implements OnInit {
 
     dialogRef.afterClosed().subscribe((saved?: CallScriptDialogResult) => {
       if (!saved) return;
+      if (saved === 'notFound') { this.onScriptGone(); return; }
       this.toastr.success(this.translate.instant('d3.callScripts.toast.updateSuccess'));
       this.load();
     });
@@ -489,7 +492,7 @@ export class CallScriptsComponent implements OnInit {
           this.toastr.success(this.translate.instant('d3.callScripts.toast.activateSuccess'));
           this.load();
         },
-        error: err => this.toastr.error(resolveCallScriptError(err, this.translate)),
+        error: err => this.onActionError(err),
       });
     });
   }
@@ -513,9 +516,21 @@ export class CallScriptsComponent implements OnInit {
           this.toastr.success(this.translate.instant('d3.callScripts.toast.deleteSuccess'));
           this.load();
         },
-        error: err => this.toastr.error(resolveCallScriptError(err, this.translate)),
+        error: err => this.onActionError(err),
       });
     });
+  }
+
+  /** A version deleted elsewhere (BUG-4359) refreshes the list; any other failure keeps its message only. */
+  private onActionError(err: unknown): void {
+    if (isCallScriptNotFound(err)) { this.onScriptGone(); return; }
+    this.toastr.error(resolveCallScriptError(err, this.translate));
+  }
+
+  /** The list drops the deleted version, and load() closes its side panel if it was open. */
+  private onScriptGone(): void {
+    this.toastr.error(this.translate.instant('d3.callScripts.toast.notFound'));
+    this.load();
   }
 
   private hasPermission(permission: string): boolean {

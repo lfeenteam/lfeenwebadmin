@@ -32,10 +32,10 @@ interface LogRow {
   time: string;
   /** The first few meaningful "Key=Value" pairs; empty when `details` is free text (see detailsText). */
   detailPairs: DetailPair[];
+  /** The pairs beyond the first few, revealed in the row by the "+N" button (BUG-4356). */
+  extraPairs: DetailPair[];
   /** How many more pairs exist beyond the ones shown. */
   detailsMore: number;
-  /** Every pair as one line, for the "+N" tooltip. */
-  detailsTooltip: string;
   detailsText: string;
   /** Who acted, for the actor chip (system / admin / merchant). */
   actorKind: string;
@@ -70,7 +70,7 @@ const TEXT_DETAIL_KEYS = new Set(['Code', 'Name', 'Note', 'Reason', 'Tier', 'Ser
 const TRAILING_TEXT_DETAIL = /(?:^|,)\s*(RefundError)\s*=([\s\S]*)$/;
 const PLAIN_NUMBER = /^-?\d+(\.\d+)?$/;
 // Keys whose values are SAR amounts.
-const MONEY_DETAIL_KEYS = new Set(['Price', 'Setup', 'SetupFee', 'Discount', 'Total', 'Subtotal', 'Tax', 'Amount', 'Charged', 'Refunded']);
+const MONEY_DETAIL_KEYS = new Set(['Price', 'Setup', 'SetupFee', 'Discount', 'Total', 'Subtotal', 'Tax', 'Amount', 'Charged', 'Refunded', 'BalanceBefore']);
 
 /**
  * Whole English sentences the backend still writes into `details` instead of an `actionKey`
@@ -142,6 +142,11 @@ export class SubscriptionLogComponent implements OnInit {
 
   entries: LogRow[] = [];
   services: SubscriptionCatalogItem[] = [];
+  /**
+   * Rows whose hidden details are shown. The extra pairs open in the row itself rather than a
+   * hover tooltip, so keyboard and touch reach them and amounts keep the riyal mark (BUG-4356).
+   */
+  expandedRows = new Set<number>();
 
   private pageRequest?: Subscription;
 
@@ -192,6 +197,7 @@ export class SubscriptionLogComponent implements OnInit {
       pageSize: PAGE_SIZE,
     }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: res => {
+        this.expandedRows.clear();
         this.entries = (res.data ?? []).map(e => this.toRow(e));
         this.totalCount = res.totalCount ?? this.entries.length;
         this.totalPages = Math.max(1, res.totalPages ?? 1);
@@ -228,9 +234,9 @@ export class SubscriptionLogComponent implements OnInit {
   }
 
   // A structured sentence id wins; otherwise fall back to parsing the free-text `details`.
-  private rowDetails(e: SubscriptionAuditLog): Pick<LogRow, 'detailPairs' | 'detailsMore' | 'detailsTooltip' | 'detailsText'> {
+  private rowDetails(e: SubscriptionAuditLog): Pick<LogRow, 'detailPairs' | 'extraPairs' | 'detailsMore' | 'detailsText'> {
     const sentence = e.actionKey ? this.sentence(e.actionKey, e.params ?? {}) : null;
-    if (sentence) return { detailPairs: [], detailsMore: 0, detailsTooltip: '', detailsText: sentence };
+    if (sentence) return { detailPairs: [], extraPairs: [], detailsMore: 0, detailsText: sentence };
     return this.parseDetails(e.details);
   }
 
@@ -252,8 +258,8 @@ export class SubscriptionLogComponent implements OnInit {
 
   // Splits "Price=100, Setup=0" into labelled pairs. Anything that isn't entirely made of
   // Key=Value parts (an admin's note, a rejection reason) is kept as plain text.
-  private parseDetails(raw: string | null): Pick<LogRow, 'detailPairs' | 'detailsMore' | 'detailsTooltip' | 'detailsText'> {
-    const empty = { detailPairs: [], detailsMore: 0, detailsTooltip: '' };
+  private parseDetails(raw: string | null): Pick<LogRow, 'detailPairs' | 'extraPairs' | 'detailsMore' | 'detailsText'> {
+    const empty = { detailPairs: [], extraPairs: [], detailsMore: 0 };
     const text = raw?.trim() ?? '';
     if (!text) return { ...empty, detailsText: '—' };
 
@@ -300,9 +306,8 @@ export class SubscriptionLogComponent implements OnInit {
 
     return {
       detailPairs: pairs.slice(0, MAX_DETAILS),
+      extraPairs: pairs.slice(MAX_DETAILS),
       detailsMore: Math.max(0, pairs.length - MAX_DETAILS),
-      // One detail per line (the tooltip style keeps the line breaks).
-      detailsTooltip: pairs.map(p => `${p.label}: ${p.from ? `${p.from} → ` : ''}${p.value}`).join('\n'),
       detailsText: '',
     };
   }
@@ -372,6 +377,11 @@ export class SubscriptionLogComponent implements OnInit {
       else groups.push({ date: e.date, items: [e] });
     }
     return groups;
+  }
+
+  toggleDetails(id: number): void {
+    if (this.expandedRows.has(id)) this.expandedRows.delete(id);
+    else this.expandedRows.add(id);
   }
 
   toneIcon(tone: ActionTone): string {

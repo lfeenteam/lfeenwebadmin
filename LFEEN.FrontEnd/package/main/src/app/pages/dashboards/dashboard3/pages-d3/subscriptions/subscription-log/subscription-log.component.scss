@@ -606,15 +606,3 @@
   .log-table { table-layout: auto; }
   .log-table th, .log-table td { width: auto !important; }
 }
-
-// The "+N" tooltip lists every detail, one per line. It renders in the overlay, outside
-// this component, hence ::ng-deep.
-::ng-deep .log-details-tooltip .mdc-tooltip__surface {
-  white-space: pre-line;
-  text-align: start;
-  max-width: 320px;
-  padding: 10px 14px;
-  font-family: "Cairo", sans-serif;
-  font-size: 12px;
-  line-height: 1.9;
-}

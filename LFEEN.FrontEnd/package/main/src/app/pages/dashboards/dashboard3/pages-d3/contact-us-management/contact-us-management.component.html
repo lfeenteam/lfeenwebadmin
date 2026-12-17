@@ -93,7 +93,7 @@
               <span class="cu-who__text"><b dir="auto" [title]="item.name">{{ item.name }}</b><small dir="ltr" [title]="item.email || item.phone">{{ item.email || item.phone }}</small></span>
             </span>
             <span class="cu-subj">
-              <span class="cu-subj__text">{{ item.subject }}</span>
+              <span class="cu-subj__text" dir="auto">{{ item.subject }}</span>
               @if (item.attachmentsCount) {
                 <span class="cu-clip"><i-tabler name="paperclip" class="icon-12"></i-tabler>{{ fmt(item.attachmentsCount) }}</span>
               }
@@ -136,7 +136,7 @@
         <div class="cu-dhead__text">
           @if (selected(); as d) {
             <small>{{ fmtDateTime(d.createdAt) }}</small>
-            <h2 id="contact-detail-title" [class.is-open]="subjectOpen()" [attr.title]="d.subject" (click)="subjectOpen.set(!subjectOpen())">{{ d.subject }}</h2>
+            <h2 id="contact-detail-title" dir="auto" [class.is-open]="subjectOpen()" [attr.title]="d.subject" (click)="subjectOpen.set(!subjectOpen())">{{ d.subject }}</h2>
           } @else {
             <small>{{ 'd3.contactUs.detail.title' | translate }}</small>
           }
@@ -164,7 +164,7 @@
           <section class="cu-box cu-sender">
             <span class="cu-av cu-av--lg">{{ detail.name.charAt(0) }}</span>
             <div class="cu-sender__text">
-              <b>{{ detail.name }}</b>
+              <b dir="auto">{{ detail.name }}</b>
               <div class="cu-contacts">
                 @if (detail.email) {
                   <button type="button" class="cu-chip" (click)="copy(detail.email)" [attr.aria-label]="('d3.contactUs.layout.copy' | translate) + ': ' + detail.email">
@@ -182,7 +182,7 @@
 
           <section class="cu-box">
             <h4><i-tabler name="message-2" class="icon-14"></i-tabler>{{ 'd3.contactUs.detail.message' | translate }}</h4>
-            <p class="cu-msg">{{ detail.message }}</p>
+            <p class="cu-msg" dir="auto">{{ detail.message }}</p>
           </section>
 
           @if (detail.attachments.length) {

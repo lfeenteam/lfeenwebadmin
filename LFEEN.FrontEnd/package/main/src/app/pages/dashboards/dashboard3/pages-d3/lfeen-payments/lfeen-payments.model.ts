@@ -932,9 +932,16 @@ export interface PayEvent {
  * `deliverable: false` (no active system / webhook URL / secret, or the URL came after the event)
  * will never be sent, and the daily reconciliation doesn't count it as pending — so it shows as
  * «لن يُرسل» (grey) instead of «جارٍ الإرسال». Only an explicit `false` counts: an older API that
- * doesn't send the field keeps the event as it was. Display only — never sent as a filter.
+ * doesn't send the field keeps the event as it was.
  */
 export const EVENT_DISPLAY_STATUSES = [...DELIVERY_STATUSES, 'undeliverable'] as const;
+
+/**
+ * TAS-3599 (backend BUG-4206): the events list's delivery filter chips, sent comma-separated as
+ * `deliveryStatus`. The API now splits `pending` (will really be sent) from `undeliverable`
+ * (pending, but no webhook endpoint will ever take it). `DELIVERY_STATUSES` stays the field's own values.
+ */
+export const EVENT_FILTER_STATUSES = ['pending', 'undeliverable', 'delivered', 'dead_lettered'] as const;
 
 export function lpEventStatus(e: Pick<PayEvent, 'deliveryStatus' | 'deliverable'> | null | undefined): string {
   if (!e) return '';

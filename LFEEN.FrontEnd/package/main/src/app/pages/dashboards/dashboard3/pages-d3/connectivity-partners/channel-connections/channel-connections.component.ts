@@ -26,6 +26,7 @@ import {
   SyncRatesResponse,
 } from '../../../interfaces/connectivity.model';
 import { ConnectTabsComponent } from '../components/connect-tabs.component';
+import { normalizeSearchText } from '../../../utils/search-text.util';
 import { ConnectConfirmData, ConnectConfirmDialogComponent, ConnectConfirmResult, CONNECT_CONFIRM_A11Y } from '../components/connect-confirm-dialog.component';
 import { canManageConnect, connectDate, connectErrorMessage, connectNumber, labelOr, readConnectError } from '../connectivity.util';
 import { CONNECTION_STATUS_TONES, feedErrorGroup } from '../connectivity.labels';
@@ -91,11 +92,12 @@ export class ChannelConnectionsComponent implements OnInit {
   }
 
   get filtered(): ChannelConnection[] {
-    const q = this.search.trim().toLowerCase();
+    // Folded like the other admin lists — hamza / taa marbuta / case don't matter (BUG-4363).
+    const q = normalizeSearchText(this.search);
     if (!q) return this.items;
     return this.items.filter(c =>
       [c.displayName, c.externalPropertyId, c.providerCode, c.platform, c.accountId, c.propertyId?.toString()]
-        .some(v => (v ?? '').toLowerCase().includes(q))
+        .some(v => normalizeSearchText(v).includes(q))
     );
   }
 

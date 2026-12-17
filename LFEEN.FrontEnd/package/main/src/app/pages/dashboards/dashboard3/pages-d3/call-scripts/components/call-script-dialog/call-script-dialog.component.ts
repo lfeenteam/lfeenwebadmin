@@ -11,7 +11,7 @@ import { DELETE_CONFIRM_A11Y, DeleteConfirmDialogComponent } from '../../../team
 import { CoreService } from 'src/app/services/core.service';
 import { CallScript, CallScriptScenarioType, scenarioDisplayName, scenarioHint } from '../../interfaces/call-script.model';
 import { CallScriptsService } from '../../services/call-scripts.service';
-import { isLastActiveConfirmRequired, resolveCallScriptError } from '../../interfaces/call-script-error.util';
+import { isCallScriptNotFound, isLastActiveConfirmRequired, resolveCallScriptError } from '../../interfaces/call-script-error.util';
 import { scrollToFirstError } from 'src/app/utils/scroll-to-error.util';
 import { toLatinDigits } from '../../../../utils/digits.util';
 import { RovingFocusDirective } from '../../../../directives/roving-focus.directive';
@@ -98,8 +98,11 @@ export interface CallScriptDialogData {
   script?: CallScript;
 }
 
-/** Returned via afterClosed() only after the API accepted the create/update. */
-export type CallScriptDialogResult = CallScript;
+/**
+ * Returned via afterClosed(): the saved script once the API accepted the create/update, or
+ * 'notFound' when the edited version was deleted meanwhile — the page then reloads its list (BUG-4359).
+ */
+export type CallScriptDialogResult = CallScript | 'notFound';
 
 @Component({
   selector: 'app-call-script-dialog',
@@ -486,6 +489,12 @@ export class CallScriptDialogComponent {
         // The API saved nothing: ask once, then send the same body again with the confirmation.
         if (!confirmLeaveScenarioWithoutScript && this.data.script && isLastActiveConfirmRequired(err)) {
           this.confirmLeaveScenarioEmpty();
+          return;
+        }
+        // The version is gone: retrying can only fail again, so close and let the page refresh (BUG-4359).
+        if (this.data.script && isCallScriptNotFound(err)) {
+          this.stopPreview();
+          this.dialogRef.close('notFound');
           return;
         }
         this.serverError.set(resolveCallScriptError(err, this.translate));

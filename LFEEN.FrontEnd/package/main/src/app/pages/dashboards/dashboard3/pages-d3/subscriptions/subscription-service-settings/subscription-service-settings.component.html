@@ -543,7 +543,7 @@
       <p>{{ 'd3.subscriptions.serviceSettings.footerNote' | translate }}</p>
       <div class="ssx-save__btns">
         <button type="button" class="ssx-btn" [disabled]="saving" (click)="goBack()">{{ 'd3.subscriptions.serviceSettings.cancelBtn' | translate }}</button>
-        <button type="button" class="ssx-btn is-ink" [disabled]="saving" [attr.title]="'d3.subscriptions.serviceSettings.footerNote' | translate" (click)="saveSettings()">
+        <button type="button" class="ssx-btn is-ink" [disabled]="saving || confirmingState" [attr.title]="'d3.subscriptions.serviceSettings.footerNote' | translate" (click)="saveSettings()">
           @if (saving) { <span class="ssx-spin"></span> } @else { <i-tabler name="check" class="icon-16"></i-tabler> }
           {{ (saving ? 'd3.subscriptions.serviceSettings.saving' : 'd3.subscriptions.serviceSettings.saveBtn') | translate }}
         </button>

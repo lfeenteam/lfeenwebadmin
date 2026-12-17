@@ -279,6 +279,15 @@
   table-layout: fixed;
   border-collapse: collapse;
 
+  // Column shares (moved out of inline styles so the mid-width range below can retune them).
+  col.col-date { width: 16%; }
+  col.col-type { width: 13%; }
+  col.col-category { width: 11%; }
+  col.col-description { width: 20%; }
+  col.col-amount { width: 12%; }
+  col.col-balance { width: 12%; }
+  col.col-actions { width: 16%; }
+
   thead {
     background-color: var(--d3-slate-50);
     border-bottom: 1px solid var(--d3-slate-200);
@@ -495,6 +504,43 @@
   font-size: 14px;
   font-weight: 700;
   color: var(--d3-ink-500);
+}
+
+// ── Mid widths (tablet / small laptop) ──────────────────────
+// BUG-4372: between the card view (≤576) and a wide desktop, the fixed-layout
+// table gave the type column ~46px of content box (13% minus 24px padding each
+// side), so the nowrap type pill (97–150px) spilled over the category text, and
+// the nowrap category/date spilled over their neighbours. Here the cells get
+// lighter padding, the type column takes room from the ellipsised description,
+// and date/type/category wrap inside their own column instead of overflowing.
+@media (min-width: 577px) and (max-width: 1439px) {
+  .wallet-table {
+    col.col-date { width: 15%; }
+    col.col-type { width: 18%; }
+    col.col-category { width: 12%; }
+    col.col-description { width: 15%; }
+
+    thead th,
+    tbody td.p-24 { padding-inline: 12px !important; }
+
+    // The global `.table-responsive td { white-space: nowrap }` keeps these on one line.
+    tbody td:nth-child(-n + 3) { white-space: normal; }
+  }
+
+  .entry-date { white-space: normal; }
+
+  .entry-type {
+    max-width: 100%;
+    padding: 4px 10px;
+    gap: 4px;
+    line-height: 1.35;
+    white-space: normal;
+    overflow-wrap: anywhere; // last resort for a single word wider than the column
+
+    i-tabler { flex-shrink: 0; }
+  }
+
+  .entry-category { overflow-wrap: anywhere; }
 }
 
 // ── Mobile ──────────────────────────────────────────────────

@@ -44,11 +44,7 @@ import { AppPluralPipe } from 'src/app/pipes/app-plural.pipe';
 import { NumericInputDirective } from '../../../directives/numeric-input.directive';
 import { RovingFocusDirective } from '../../../directives/roving-focus.directive';
 
-// The catalog only has two flags, so only three states exist:
-//   active    = isActive && isAvailable
-//   suspended = isActive && !isAvailable   (exists, but merchants can't subscribe right now)
-//   stopped   = !isActive                  (soft-deleted)
-type ServiceState = 'active' | 'suspended' | 'stopped';
+import { ServiceState, confirmServiceStateChange, stateChangeNeedsConfirm } from '../interfaces/service-state-confirm.util';
 
 interface SubscriberRow {
   name: string;
@@ -103,6 +99,8 @@ export class SubscriptionServiceSettingsComponent implements OnInit, HasUnsavedC
   loadError = false;
   loadForbidden = false;
   saving = false;
+  /** Counting subscribers / waiting on the state-change dialog — Save stays disabled meanwhile (BUG-4345). */
+  confirmingState = false;
 
   catalogItem: SubscriptionCatalogItem | null = null;
   /** Every pricing row of this service, active or not (any row locks the billing style). */
@@ -146,6 +144,7 @@ export class SubscriptionServiceSettingsComponent implements OnInit, HasUnsavedC
 
     this.serviceId = id;
     this.leavingAfterSave = false;
+    this.confirmingState = false;
     this.serviceIcon = serviceVisual(id).icon;
     this.heroLogoBroken = false;
     this.loadError = false;
@@ -1177,7 +1176,7 @@ export class SubscriptionServiceSettingsComponent implements OnInit, HasUnsavedC
    * confirmation) when the form differs, then runs `proceed` — one click instead of two.
    */
   private ensureBillingSaved(proceed: () => void): void {
-    if (this.saving || !this.catalogItem) return;
+    if (this.saving || this.confirmingState || !this.catalogItem) return;
     if (!this.pricingNeedsSave) {
       proceed();
       return;
@@ -1187,7 +1186,8 @@ export class SubscriptionServiceSettingsComponent implements OnInit, HasUnsavedC
       this.toastr.error(this.translate.instant(billingError));
       return;
     }
-    this.confirmBillingChange(() => {
+    // catalogRequest() also sends a picked state, so it's confirmed here too, not only on Save (BUG-4345).
+    this.confirmCatalogChanges(() => {
       const catalog$ = this.catalogRequest() as Observable<SubscriptionCatalogItem> | null;
       if (!catalog$) {
         proceed();
@@ -1220,6 +1220,38 @@ export class SubscriptionServiceSettingsComponent implements OnInit, HasUnsavedC
     });
   }
 
+  /**
+   * The one gate before anything that runs catalogRequest(): the state change first, then the
+   * billing-model switch. Each asks only when its own part changed, so other saves go straight through.
+   */
+  private confirmCatalogChanges(proceed: () => void): void {
+    this.confirmStateChange(() => this.confirmBillingChange(proceed));
+  }
+
+  /**
+   * BUG-4345: stopping or suspending a service changes it for every merchant — ask first, with the
+   * service name and its active subscriber count. Going back to a lighter state isn't asked about.
+   */
+  private confirmStateChange(proceed: () => void): void {
+    const item = this.catalogItem;
+    const target = this.serviceState;
+    if (!item || !stateChangeNeedsConfirm(this.originalState, target)) {
+      proceed();
+      return;
+    }
+    this.confirmingState = true;
+    // Added to serviceRequests: a switch to another service drops it (and closes the dialog).
+    this.serviceRequests.add(confirmServiceStateChange(
+      { dialog: this.dialog, subscriptions: this.subscriptionsService, translate: this.translate },
+      item,
+      target,
+    ).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(confirmed => {
+      this.confirmingState = false;
+      // Same service and the same choice as when asked — otherwise the answer no longer applies.
+      if (confirmed && this.catalogItem?.id === item.id && this.serviceState === target) proceed();
+    }));
+  }
+
   /** Asks before a billing-model switch (it closes or reopens pricing), then runs `proceed`. */
   private confirmBillingChange(proceed: () => void): void {
     const warningKey = this.billingChangeWarningKey;
@@ -1244,7 +1276,7 @@ export class SubscriptionServiceSettingsComponent implements OnInit, HasUnsavedC
   }
 
   saveSettings(): void {
-    if (!this.canSaveSettings || this.saving || !this.catalogItem) return;
+    if (!this.canSaveSettings || this.saving || this.confirmingState || !this.catalogItem) return;
     const billingError = this.billingError;
     if (billingError) {
       this.toastr.error(this.translate.instant(billingError));
@@ -1255,7 +1287,7 @@ export class SubscriptionServiceSettingsComponent implements OnInit, HasUnsavedC
       return;
     }
     if (!this.hasUnsavedDraft) {
-      this.confirmBillingChange(() => this.runSave());
+      this.confirmCatalogChanges(() => this.runSave());
       return;
     }
     // The draft isn't part of this save — ask before it's lost, and stay on the page if kept.
@@ -1266,7 +1298,7 @@ export class SubscriptionServiceSettingsComponent implements OnInit, HasUnsavedC
     ).then(discard => {
       if (!discard || this.catalogItem?.id !== savedId) return;
       this.discardDrafts();
-      this.confirmBillingChange(() => this.runSave());
+      this.confirmCatalogChanges(() => this.runSave());
     });
   }
 

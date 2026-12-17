@@ -24,8 +24,10 @@
       <div class="pl-chips" role="group" [attr.aria-label]="'d3.lfeenPayments.events.col.delivery' | translate">
         @for (s of statuses; track s) {
           <button type="button" class="pl-chip" [class.is-on]="state.status.includes(s)" [attr.aria-pressed]="state.status.includes(s)"
-            [attr.data-tone]="tone(s)" (click)="toggleStatus(s)">
-            <span class="pl-dot" aria-hidden="true"></span>{{ 'd3.lfeenPayments.deliveryStatus.' + s | translate }}
+            [attr.data-tone]="tone(s)" [attr.data-status]="s"
+            [attr.title]="s === 'undeliverable' ? ('d3.lfeenPayments.events.filterUndeliverableHint' | translate) : null"
+            (click)="toggleStatus(s)">
+            <span class="pl-dot" aria-hidden="true"></span>{{ chipKey(s) | translate }}
           </button>
         }
       </div>

@@ -19,7 +19,7 @@ import {
   EMPTY_LIST_STATE, LpListState, hasListFilters, listQuery, listStateKey, listStateParams, readListState,
 } from '../lp-list/lp-list-state';
 import {
-  DELIVERY_STATUSES, EVENT_DISPLAY_STATUSES, LFEEN_PAY_ERRORS, PayClient, PayEvent, isModuleOff, lfeenAbilities, lpDate, lpErrorCode,
+  EVENT_DISPLAY_STATUSES, EVENT_FILTER_STATUSES, LFEEN_PAY_ERRORS, PayClient, PayEvent, isModuleOff, lfeenAbilities, lpDate, lpErrorCode,
   lpEventQueued, lpEventStatus, lpRelative, lpServerMessage, lpTone, lpValueKey,
 } from '../lfeen-payments.model';
 import { lpFocusAfterRender } from '../lp-focus';
@@ -49,7 +49,7 @@ export class LpEventsListComponent implements OnInit {
   private cdr = inject(ChangeDetectorRef);
   private destroyed = false;
 
-  readonly statuses = DELIVERY_STATUSES;
+  readonly statuses = EVENT_FILTER_STATUSES;
 
   state: LpListState = { ...EMPTY_LIST_STATE };
   rows: PayEvent[] = [];
@@ -71,7 +71,7 @@ export class LpEventsListComponent implements OnInit {
   ngOnInit(): void {
     this.destroyRef.onDestroy(() => (this.destroyed = true));
     this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(q => {
-      const s = readListState(q, DELIVERY_STATUSES, 'type');
+      const s = readListState(q, EVENT_FILTER_STATUSES, 'type');
       const key = listStateKey(s);
       if (key === this.urlKey) return;
       this.urlKey = key;
@@ -197,6 +197,11 @@ export class LpEventsListComponent implements OnInit {
 
   statusKey(s: string): string | null {
     return lpValueKey('deliveryStatus', s, EVENT_DISPLAY_STATUSES);
+  }
+
+  /** A filter chip's label: «لن تُرسَل» is short on the chip; the row pill keeps the long text (TAS-3599). */
+  chipKey(s: string): string {
+    return s === 'undeliverable' ? 'd3.lfeenPayments.events.filterUndeliverable' : 'd3.lfeenPayments.deliveryStatus.' + s;
   }
 
   /** The pill's value: `pending` that will never be sent shows as «لن يُرسل» (BUG-4162). */
