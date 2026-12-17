@@ -169,7 +169,10 @@
     @if (!isFinalApproved || finalNotes.trim()) {
       <div>
         <label for="ur-notes" class="tw-mb-1.5 tw-flex tw-flex-wrap tw-justify-between tw-gap-2 tw-text-[13px] tw-font-extrabold tw-text-site-ink">
-          {{ (unitDetail?.overallStatus === 'Rejected' ? 'd3.unitReview.finalNotes.rejectionReasonLabel' : 'd3.unitReview.finalNotes.label') | translate }}
+          <!-- BUG-4284: "Added" only labels saved notes shown read-only; an editable box gets the input label. -->
+          {{ (unitDetail?.overallStatus === 'Rejected'
+                ? 'd3.unitReview.finalNotes.rejectionReasonLabel'
+                : (isReadOnly && finalNotes.trim() ? 'd3.unitReview.finalNotes.savedLabel' : 'd3.unitReview.finalNotes.label')) | translate }}
           @if (!isReadOnly) {
             <small class="tw-text-xs tw-font-semibold tw-text-site-faint">{{ (unitDetail?.isDisplayed ? 'd3.unitReview.finalNotes.requiredHint' : 'd3.unitReview.finalNotes.optionalHint') | translate }}</small>
           }

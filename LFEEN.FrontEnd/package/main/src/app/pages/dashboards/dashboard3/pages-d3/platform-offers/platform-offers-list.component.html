@@ -70,7 +70,7 @@
       <input [maxLength]="searchMax" [ngModel]="search" (ngModelChange)="onSearch($event)" [placeholder]="'d3.platformOffers.filters.search' | translate" [attr.aria-label]="'d3.platformOffers.filters.search' | translate" />
     </label>
 
-    <button type="button" class="po-btn" [class.is-on]="hasRange" [matMenuTriggerFor]="rangeMenu">
+    <button type="button" class="po-btn" [class.is-on]="hasRange" [matMenuTriggerFor]="rangeMenu" (menuOpened)="focusRangeMin(rangeMin)">
       <i-tabler name="adjustments-horizontal" class="icon-16"></i-tabler>
       {{ "d3.platformOffers.layout.discountRange" | translate }}
       @if (hasRange) { <span class="po-dot"></span> }
@@ -80,7 +80,7 @@
         <span>{{ "d3.platformOffers.layout.discountRange" | translate }}</span>
         <div class="po-range__row">
           <!-- text + appNumericInput, not type=number: that drops Arabic digits «١٥» (BUG-3887) -->
-          <input type="text" inputmode="decimal" appNumericInput="decimal" [(ngModel)]="minDiscount" (change)="apply()" [class.is-invalid]="minInvalid" [attr.aria-invalid]="minInvalid ? true : null" [attr.aria-describedby]="rangeIssue ? 'po-range-err' : null" [placeholder]="'d3.platformOffers.filters.min' | translate" [attr.aria-label]="'d3.platformOffers.filters.min' | translate" />
+          <input #rangeMin type="text" inputmode="decimal" appNumericInput="decimal" [(ngModel)]="minDiscount" (change)="apply()" [class.is-invalid]="minInvalid" [attr.aria-invalid]="minInvalid ? true : null" [attr.aria-describedby]="rangeIssue ? 'po-range-err' : null" [placeholder]="'d3.platformOffers.filters.min' | translate" [attr.aria-label]="'d3.platformOffers.filters.min' | translate" />
           <i>–</i>
           <input type="text" inputmode="decimal" appNumericInput="decimal" [(ngModel)]="maxDiscount" (change)="apply()" [class.is-invalid]="maxInvalid" [attr.aria-invalid]="maxInvalid ? true : null" [attr.aria-describedby]="rangeIssue ? 'po-range-err' : null" [placeholder]="'d3.platformOffers.filters.max' | translate" [attr.aria-label]="'d3.platformOffers.filters.max' | translate" />
         </div>

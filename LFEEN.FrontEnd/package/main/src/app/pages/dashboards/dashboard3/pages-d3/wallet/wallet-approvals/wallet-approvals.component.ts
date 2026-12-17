@@ -17,6 +17,14 @@ import { appLocale } from 'src/app/utils/locale-format.util';
 import { captureDialogTrigger, refocusTriggerOr } from 'src/app/utils/dialog-trigger-focus.util';
 import { WalletCategory, WalletPendingAdjustment } from '../interfaces/wallet.model';
 import { resolveWalletError, walletErrorCode } from '../interfaces/wallet-error.util';
+import {
+  PendingAttachmentView,
+  pendingAttachmentCount,
+  pendingAttachments,
+  pendingBalance,
+  pendingMerchantName,
+  shortAccountId,
+} from '../interfaces/pending-adjustment.util';
 import { WalletService } from '../services/wallet.service';
 import {
   WalletDecisionDialogComponent,
@@ -26,13 +34,22 @@ import {
 
 interface PendingRow {
   item: WalletPendingAdjustment;
+  /** The trade name, or the short account id when the API sent no name. */
   merchantLabel: string;
+  /** The short account id shown under the name, so two merchants never look alike (BUG-4132). */
+  merchantIdHint: string | null;
   isCredit: boolean;
   amount: number;
   categoryName: string;
   reason: string;
   requestedBy: string | null;
   date: Date | null;
+  currentBalance: number | null;
+  balanceAfter: number | null;
+  insufficientBalance: boolean;
+  /** Attachments that can be opened (BUG-4132). */
+  attachments: PendingAttachmentView[];
+  /** All attachments, openable or not — an older API sends only this count. */
   attachmentCount: number;
 }
 
@@ -146,6 +163,16 @@ export class WalletApprovalsComponent implements OnInit {
     });
   }
 
+  /** A balance: a minus sign only when it is below zero. */
+  fmtBalance(value: number | null): string {
+    if (value === null) return EMPTY;
+    return `${value < 0 ? '−' : ''}${this.fmtAmount(value)}`;
+  }
+
+  attachmentName(a: PendingAttachmentView, index: number): string {
+    return a.fileName || this.translate.instant('d3.wallet.approvals.attachmentFallback', { n: index + 1 });
+  }
+
   formatDate(date: Date | null): string {
     if (!date) return EMPTY;
     const locale = this.currentLang === 'en' ? enUS : ar;
@@ -173,7 +200,13 @@ export class WalletApprovalsComponent implements OnInit {
         amountText: `${row.isCredit ? '+' : '−'}${this.fmtAmount(row.amount)}`,
         isCredit: row.isCredit,
         merchantLabel: row.merchantLabel,
+        merchantIdHint: row.merchantIdHint,
         requestedBy: row.requestedBy,
+        currentBalanceText: row.currentBalance === null ? null : this.fmtBalance(row.currentBalance),
+        balanceAfterText: row.balanceAfter === null ? null : this.fmtBalance(row.balanceAfter),
+        insufficientBalance: row.insufficientBalance,
+        currencyIconSrc: this.currencyIconSrc,
+        isTextCurrency: this.isTextCurrency,
       } as WalletDecisionDialogData,
     });
 
@@ -230,19 +263,26 @@ export class WalletApprovalsComponent implements OnInit {
     const category = i.category ? this.categories.find(c => c.value === i.category) : undefined;
     const categoryName = (category && (this.currentLang === 'en' ? category.nameEn : category.nameAr))
       || i.category || EMPTY;
-    const accountId = i.accountId ?? '';
     const amount = Number(i.amount) || 0;
+    const shortId = shortAccountId(i.accountId);
+    const name = pendingMerchantName(i, this.currentLang);
+    const balance = pendingBalance(i);
     return {
       item: i,
-      // The API sends no merchant name; the link opens the merchant's wallet.
-      merchantLabel: accountId ? `${accountId.slice(0, 8)}…` : EMPTY,
+      // BUG-4132: the trade name — the first characters of the id are shared by different merchants.
+      merchantLabel: name || shortId || EMPTY,
+      merchantIdHint: name && shortId ? shortId : null,
       isCredit: amount > 0,
       amount,
       categoryName,
       reason: i.reason?.trim() || EMPTY,
       requestedBy: i.requestedByAdminName?.trim() || null,
       date: parseApiUtc(i.createdAt),
-      attachmentCount: Math.max(0, Number(i.attachmentCount) || 0),
+      currentBalance: balance.current,
+      balanceAfter: balance.after,
+      insufficientBalance: balance.insufficient,
+      attachments: pendingAttachments(i),
+      attachmentCount: pendingAttachmentCount(i),
     };
   }
 }

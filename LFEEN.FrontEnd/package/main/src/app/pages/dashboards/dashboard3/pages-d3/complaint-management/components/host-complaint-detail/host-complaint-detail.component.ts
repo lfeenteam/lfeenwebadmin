@@ -15,6 +15,7 @@ import {
   AR_DATE_LOCALE, COMPLAINT_PERMISSION_PREFIXES, ComplaintStatus, TICKET_ATTACHMENT_ACCEPT, TICKET_ATTACHMENT_MAX_BYTES,
   TICKET_ATTACHMENT_NAME_MAX_LENGTH, TICKET_ATTACHMENT_URL_FRESH_MS, TicketAttachment, TicketDetail, TicketMessage,
   findTicketAttachment, isClosedTicketStatus, ticketAccount, ticketAttachmentRejection,
+  ticketClosure, ticketLastUpdate,
 } from '../../interfaces/complaint.model';
 import { PermissionService } from '../../../../services/permission.service';
 import { PageTitleOverrideService } from '../../../../services/page-title-override.service';
@@ -393,12 +394,39 @@ export class HostComplaintDetailComponent implements OnInit, OnDestroy {
     return t.propertyName ? `${role} · ${t.propertyName}` : role;
   }
 
+  /** BUG-4256: updatedAt / closedAtUtc / status changes count too — an auto-closed ticket
+   * used to show the date of its last message instead of the day it was closed. */
   get lastUpdateDate(): string {
-    const t = this.ticket();
-    if (!t) return '';
-    const all = [t.initialMessage, ...t.messages];
-    const last = all[all.length - 1];
-    return this.formatDate(last.createdAt);
+    const at = ticketLastUpdate(this.ticket());
+    return at ? this.formatDate(at) : '-';
+  }
+
+  /** How the finished ticket was finished — null while it is open (BUG-4256). */
+  readonly closure = computed(() => ticketClosure(this.ticket()));
+
+  /**
+   * BUG-4256: the read-only banner said "answered and closed successfully" however the ticket
+   * ended. A Closed ticket now says who closed it and when (the system for no merchant reply
+   * within 3 days, the merchant, or an admin). Resolved tickets, Closed tickets without a
+   * history entry, and the view-only mode keep the original text.
+   */
+  get closedBannerText(): string {
+    const c = this.closure();
+    const fallback = this.translate.instant('d3.complaints.closeDialog.closedBanner');
+    if (!c || c.kind !== 'closed' || c.by === 'unknown') return fallback;
+    const date = c.at ? this.formatDate(c.at) : '';
+    const base = 'd3.complaints.hostDetail.closedBy';
+    switch (c.by) {
+      case 'system':
+        return this.translate.instant(date ? `${base}.system` : `${base}.systemNoDate`, { date });
+      case 'merchant':
+        return this.translate.instant(date ? `${base}.merchant` : `${base}.merchantNoDate`, { date });
+      case 'admin':
+        if (c.byName) {
+          return this.translate.instant(date ? `${base}.admin` : `${base}.adminNoDate`, { name: c.byName, date });
+        }
+        return this.translate.instant(date ? `${base}.adminUnnamed` : `${base}.adminUnnamedNoDate`, { date });
+    }
   }
 
   trackById(_: number, item: TicketAttachment | TicketMessage): string {

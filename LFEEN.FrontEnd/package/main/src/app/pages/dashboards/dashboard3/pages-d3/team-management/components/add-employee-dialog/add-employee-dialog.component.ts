@@ -23,6 +23,7 @@ import {
 import { Department, DepartmentRole, Employee, EmployeeRole } from '../../../../interfaces/department.model';
 import intlTelInput from 'intl-tel-input';
 import type { Iti, SomeOptions, UiTranslations } from 'intl-tel-input';
+import { guardDialogDismiss } from 'src/app/utils/guard-dialog-dismiss.util';
 
 /** Same formats the API accepts: 05XXXXXXXX, 5XXXXXXXX or +9665XXXXXXXX. */
 const SAUDI_MOBILE_REGEX = /^(?:05\d{8}|5\d{8}|\+9665\d{8})$/;
@@ -180,6 +181,15 @@ export class AddEmployeeDialogComponent implements OnInit, AfterViewInit, OnDest
     if (this.data.fromAllEmployees) {
       this.employeeForm.get('roleIds')?.disable();
     }
+
+    // Esc / backdrop ask first when the admin changed something; never mid-save (BUG-4246).
+    // `dirty` (not a value snapshot): the phone field and the fresh details are re-set by code
+    // after opening, which must not count as an edit; only the admin's own input marks it.
+    guardDialogDismiss({
+      dialogRef,
+      isDirty: () => this.employeeForm.dirty || (!!this.data.fromAllEmployees && !!this.selectedDept),
+      isBusy: () => this.isSubmitting,
+    });
   }
 
   ngOnInit(): void {

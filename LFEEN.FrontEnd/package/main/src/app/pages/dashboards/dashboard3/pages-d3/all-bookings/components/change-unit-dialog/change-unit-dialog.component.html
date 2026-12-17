@@ -107,6 +107,10 @@
           </div>
           @for (unit of unitOptions; track unit.id) {
             <mat-option [value]="unit.id">{{ unit.name }}</mat-option>
+          } @empty {
+            <!-- mat-select won't open without an option: this hidden one keeps the panel (search, loading,
+                 error + retry, empty) reachable when the list is empty (BUG-4205). -->
+            <mat-option class="unit-picker-keep-open" [disabled]="true" aria-hidden="true"></mat-option>
           }
           <div class="unit-picker-status" aria-live="polite">
             @if (loadingUnits) {
@@ -126,6 +130,13 @@
         <p class="field-error" role="alert">
           <i-tabler name="alert-circle" class="field-error-icon"></i-tabler>
           {{ errorKey | translate }}
+        </p>
+      } @else if (unitsFailed && !units.length) {
+        <!-- The first page failed: say so next to the field too, without opening the list (BUG-4205). -->
+        <p class="field-error" role="alert">
+          <i-tabler name="alert-circle" class="field-error-icon"></i-tabler>
+          <span>{{ 'd3.bookings.changeUnitDialog.unitLoadError' | translate }}</span>
+          <button type="button" class="field-retry" (click)="retryUnits()">{{ 'd3.bookings.changeUnitDialog.unitRetry' | translate }}</button>
         </p>
       } @else {
         <p class="field-hint">{{ (missingProperty ? 'd3.bookings.changeUnitDialog.missingProperty' : 'd3.bookings.changeUnitDialog.unitHint') | translate }}</p>

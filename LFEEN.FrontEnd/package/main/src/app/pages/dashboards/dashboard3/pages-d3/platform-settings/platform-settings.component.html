@@ -59,7 +59,7 @@
                    [class.has-error]="fieldErrors.platformUrl"
                    [appFieldError]="fieldErrors.platformUrl" fieldErrorId="platformUrl-err"
                    [(ngModel)]="form.platformUrl" (ngModelChange)="clearFieldError('platformUrl')"
-                   [disabled]="!canManage() || saving()" />
+                   [disabled]="!canManage() || saving() || isLocked('platformUrl')" />
             @if (fieldErrors.platformUrl) { <span class="field-error" id="platformUrl-err" role="alert">{{ fieldErrors.platformUrl }}</span> }
           </div>
           <div class="info-field">
@@ -68,7 +68,7 @@
                    [class.has-error]="fieldErrors.supportEmail"
                    [appFieldError]="fieldErrors.supportEmail" fieldErrorId="supportEmail-err"
                    [(ngModel)]="form.supportEmail" (ngModelChange)="clearFieldError('supportEmail')"
-                   [disabled]="!canManage() || saving()" />
+                   [disabled]="!canManage() || saving() || isLocked('supportEmail')" />
             @if (fieldErrors.supportEmail) { <span class="field-error" id="supportEmail-err" role="alert">{{ fieldErrors.supportEmail }}</span> }
           </div>
           <div class="info-field">
@@ -77,7 +77,7 @@
                     [class.has-error]="fieldErrors.timeZone"
                     [appFieldError]="fieldErrors.timeZone" fieldErrorId="timeZone-err"
                     [(ngModel)]="form.timeZone" (ngModelChange)="clearFieldError('timeZone')"
-                    [disabled]="!canManage() || saving()">
+                    [disabled]="!canManage() || saving() || isLocked('timeZone')">
               @for (tz of timeZoneOptions; track tz.id) {
                 <option [value]="tz.id">{{ tz.label }}</option>
               }
@@ -85,6 +85,12 @@
             @if (fieldErrors.timeZone) { <span class="field-error" id="timeZone-err" role="alert">{{ fieldErrors.timeZone }}</span> }
           </div>
         </div>
+        @if (hasLockedFields()) {
+          <p class="defaults-note">
+            <i-tabler name="lock" class="icon-16"></i-tabler>
+            {{ 'd3.settings.sysInfo.lockedNote' | translate }}
+          </p>
+        }
         @if (!generalUpdatedAt()) {
           <p class="defaults-note">{{ 'd3.settings.sysInfo.defaultsNote' | translate }}</p>
         }

@@ -549,6 +549,8 @@ export const routes: Routes = [
                 path: 'control-center',
                 // authGuard first: it may refresh the token, which reloads the permissions.
                 canActivate: [authGuard, pageFlagGuard('control-center'), appRuntimeViewGuard],
+                // BUG-4245: unsaved maintenance / release / alert-threshold edits.
+                canDeactivate: [unsavedChangesGuard],
                 loadComponent: () =>
                   import(
                     './pages/dashboards/dashboard3/pages-d3/control-center/control-center.component'

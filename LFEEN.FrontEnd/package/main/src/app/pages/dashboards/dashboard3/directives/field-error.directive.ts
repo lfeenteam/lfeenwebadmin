@@ -1,4 +1,4 @@
-import { Directive, ElementRef, Input, OnChanges, OnDestroy, inject } from '@angular/core';
+import { AfterViewChecked, Directive, ElementRef, Input, OnChanges, OnDestroy, inject } from '@angular/core';
 import { MatSelect } from '@angular/material/select';
 import { MatInput } from '@angular/material/input';
 
@@ -15,14 +15,17 @@ import { MatInput } from '@angular/material/input';
  * On a mat-select the error state goes through its errorStateMatcher, so its own
  * aria-invalid binding agrees instead of overwriting ours.
  *
- * On a matInput only aria-describedby is ours (MatInput keeps ids it didn't add); aria-invalid
- * stays bound to the input's own error state, so the form field's look doesn't change (BUG-4210).
+ * On a matInput, MatInput keeps aria-describedby ids it didn't add, but its own aria-invalid
+ * binding — `(empty && required) ? null : errorState` — says nothing for an empty required field
+ * or a FormGroup-level error (passwords don't match). So while the message shows, aria-invalid is
+ * forced to "true" after each check (after MatInput's binding); when it goes, MatInput's own value
+ * is put back. The error state itself is left alone, so the form field's look doesn't change (BUG-4210).
  */
 @Directive({
   selector: '[appFieldError]',
   standalone: true,
 })
-export class FieldErrorDirective implements OnChanges, OnDestroy {
+export class FieldErrorDirective implements OnChanges, AfterViewChecked, OnDestroy {
   /** The field's current error: any truthy value (usually the message) means invalid. */
   @Input('appFieldError') error: unknown;
   /** id of the element that shows the error message. */
@@ -32,6 +35,8 @@ export class FieldErrorDirective implements OnChanges, OnDestroy {
   private select = inject(MatSelect, { self: true, optional: true });
   private matInput = inject(MatInput, { self: true, optional: true });
   private linkedId: string | null = null;
+  /** matInput only: aria-invalid is currently ours, not MatInput's. */
+  private forcedInvalid = false;
 
   constructor() {
     if (this.select) {
@@ -47,6 +52,21 @@ export class FieldErrorDirective implements OnChanges, OnDestroy {
     }
     this.unlink();
     if (invalid && this.fieldErrorId) this.link(this.fieldErrorId);
+  }
+
+  /** Runs after MatInput's host bindings in the same check, so the value set here is the one that stays. */
+  ngAfterViewChecked(): void {
+    const input = this.matInput;
+    if (!input) return;
+    if (this.error) {
+      if (this.el.getAttribute('aria-invalid') !== 'true') this.el.setAttribute('aria-invalid', 'true');
+      this.forcedInvalid = true;
+    } else if (this.forcedInvalid) {
+      // MatInput only writes when its own value changes, so put that value back ourselves.
+      this.forcedInvalid = false;
+      if (input.empty && input.required) this.el.removeAttribute('aria-invalid');
+      else this.el.setAttribute('aria-invalid', String(input.errorState));
+    }
   }
 
   ngOnDestroy(): void {

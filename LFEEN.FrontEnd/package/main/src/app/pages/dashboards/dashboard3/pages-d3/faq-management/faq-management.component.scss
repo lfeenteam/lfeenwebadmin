@@ -837,13 +837,15 @@
   color: var(--d3-ink-0);
 }
 
+// BUG-4294: questions wrap instead of being cut with "…" — on narrow screens there was
+// no way to read the full question (no tooltip, and expanding shows only the answer).
+// Wide screens are unchanged: a question that fits stays on one line.
 .row-title {
   font-size: 13.5px;
   font-weight: 700;
   color: var(--faq-ink);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  white-space: normal;
+  overflow-wrap: anywhere;
   max-width: 100%;
   transition: color 0.2s;
 }
@@ -852,9 +854,8 @@
   font-size: 12px;
   font-weight: 500;
   color: var(--d3-ink-550);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  white-space: normal;
+  overflow-wrap: anywhere;
   max-width: 100%;
 }
 

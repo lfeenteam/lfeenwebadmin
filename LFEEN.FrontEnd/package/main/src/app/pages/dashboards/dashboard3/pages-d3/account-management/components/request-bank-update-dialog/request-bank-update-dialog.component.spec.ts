@@ -5,7 +5,7 @@ import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { TranslateModule } from '@ngx-translate/core';
 import { TablerIconsModule } from 'angular-tabler-icons';
 import { IconAlertCircle, IconBuildingBank, IconCheck, IconX } from 'angular-tabler-icons/icons';
-import { Subject } from 'rxjs';
+import { NEVER, Subject } from 'rxjs';
 
 import { RequestBankUpdateDialogComponent, RequestBankUpdateDialogData } from './request-bank-update-dialog.component';
 import { AccountProfileChangesService } from '../../../../services/account-profile-changes.service';
@@ -32,7 +32,7 @@ describe('RequestBankUpdateDialogComponent (BUG-3632)', () => {
         // Same as app.config: the app's own render waits for the next animation frame.
         provideZoneChangeDetection({ eventCoalescing: true }),
         { provide: AccountProfileChangesService, useValue: { requestBankUpdate } },
-        { provide: MatDialogRef, useValue: { close: jasmine.createSpy('close') } },
+        { provide: MatDialogRef, useValue: { close: jasmine.createSpy('close'), backdropClick: () => NEVER, keydownEvents: () => NEVER } },
         { provide: MAT_DIALOG_DATA, useValue: data },
       ],
     });

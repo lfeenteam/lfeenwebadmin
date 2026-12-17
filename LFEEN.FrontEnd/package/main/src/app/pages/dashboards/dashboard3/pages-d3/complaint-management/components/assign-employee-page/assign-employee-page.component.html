@@ -98,7 +98,20 @@
             </tr>
           }
 
-          @if (!loadingEmployees() && employees().length === 0) {
+          @if (!loadingEmployees() && employeesError()) {
+            <tr class="empty-row error-row">
+              <td colspan="3">
+                <div class="employees-error" role="alert">
+                  <i-tabler [name]="employeesForbidden() ? 'lock' : 'alert-triangle'" class="icon-18"></i-tabler>
+                  <span>{{ (employeesForbidden() ? 'd3.complaints.assignDialog.employeesForbidden' : 'd3.complaints.assignDialog.employeesLoadError') | translate }}</span>
+                  <button type="button" class="employees-retry-btn" (click)="retryEmployees()">
+                    <i-tabler name="refresh" class="icon-14"></i-tabler>
+                    {{ 'd3.state.retry' | translate }}
+                  </button>
+                </div>
+              </td>
+            </tr>
+          } @else if (!loadingEmployees() && employees().length === 0) {
             <tr class="empty-row">
               <td colspan="3">{{ 'd3.complaints.assignDialog.empty' | translate }}</td>
             </tr>
@@ -107,7 +120,7 @@
       </table>
     </div>
 
-    <div class="assign-pagination">
+    <div class="assign-pagination" [hidden]="employeesError()">
       <div class="pagination-controls">
         <button
           class="page-nav-btn" [attr.aria-label]="'common.pagination.previousPage' | translate"

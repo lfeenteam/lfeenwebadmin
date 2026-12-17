@@ -13,6 +13,8 @@ import { BookingService } from '../../services/booking.service';
 import { BookingUnitOption, ChangeBookingUnitResult, PublishedUnitsPage } from '../../interfaces/booking.model';
 import { appLocale } from 'src/app/utils/locale-format.util';
 import { clampSearch, cleanSearchQuery } from 'src/app/pages/dashboards/dashboard3/utils/search-text.util';
+import { PagedListState, PagedQuery } from 'src/app/pages/dashboards/dashboard3/utils/paged-list-state';
+import { guardDialogDismiss } from 'src/app/utils/guard-dialog-dismiss.util';
 
 /** Units per request — the API caps a page at 100 (BUG-4205). */
 export const CHANGE_UNIT_PAGE_SIZE = 50;
@@ -63,25 +65,18 @@ export class ChangeUnitDialogComponent implements OnInit {
   private destroyRef = inject(DestroyRef);
 
   /**
-   * Units found by the current search (all pages loaded so far), without the booking's
-   * own unit. BUG-4205: searched on the server a page at a time — one request can't hold
-   * every unit of a large hotel (the API caps a page at 100).
+   * BUG-4205: units are searched on the server a page at a time — one request can't hold
+   * every unit of a large hotel (the API caps a page at 100). Which page to ask for, and
+   * what happens after a failed one, is decided by the shared PagedListState.
    */
-  units: BookingUnitOption[] = [];
-  loadingUnits = true;
-  /** The last page request failed; the panel offers a retry. */
-  unitsFailed = false;
-  /** More pages of the current search wait on the server. */
-  unitsHasMore = false;
+  readonly unitPaging = new PagedListState<BookingUnitOption>();
   /** The text in the picker's search box. */
   unitSearchText = '';
   selectedUnitId: number | null = null;
   /** The picked unit, kept so its option and name survive a later search that doesn't return it. */
   private selectedUnit: BookingUnitOption | null = null;
-  /** The search the shown units belong to (load-more continues it). */
-  private unitQuery = { search: '', page: 1 };
   private unitSearch$ = new Subject<string>();
-  private unitLoad$ = new Subject<{ search: string; page: number }>();
+  private unitLoad$ = new Subject<PagedQuery>();
   private unitPanelScroll?: { el: HTMLElement; fn: () => void };
   reason = '';
   submitting = false;
@@ -92,9 +87,28 @@ export class ChangeUnitDialogComponent implements OnInit {
   /** Error shown inside the dialog so the admin can pick another unit. */
   errorKey: string | null = null;
 
+  constructor() {
+    // Esc / backdrop ask first when a unit / reason was entered (BUG-4246). Ignored mid-request,
+    // and on the price summary after a change, which must not be dismissed by accident.
+    guardDialogDismiss({
+      dialogRef: this.dialogRef,
+      isDirty: () => this.selectedUnitId != null || !!this.reason.trim(),
+      isBusy: () => this.submitting || !!this.result,
+      close: () => this.close(),
+    });
+  }
+
   get currentDir(): 'rtl' | 'ltr' {
     return this.translate.currentLang === 'en' ? 'ltr' : 'rtl';
   }
+
+  /** Units found by the current search (all pages that arrived), without the booking's own unit. */
+  get units(): BookingUnitOption[] { return this.unitPaging.items; }
+  get loadingUnits(): boolean { return this.unitPaging.loading; }
+  /** The last page request failed; only «retry» continues. */
+  get unitsFailed(): boolean { return this.unitPaging.failed; }
+  /** More pages of the current search wait on the server. */
+  get unitsHasMore(): boolean { return this.unitPaging.hasMore; }
 
   get selectedUnitName(): string {
     return this.selectedUnit?.name ?? this.units.find(u => u.id === this.selectedUnitId)?.name ?? '';
@@ -120,7 +134,6 @@ export class ChangeUnitDialogComponent implements OnInit {
     // Never fall back to every published unit — a booking can only move within its own property
     if (propertyId == null) {
       this.missingProperty = true;
-      this.loadingUnits = false;
       return;
     }
 
@@ -131,15 +144,13 @@ export class ChangeUnitDialogComponent implements OnInit {
         distinctUntilChanged(),
         takeUntilDestroyed(this.destroyRef),
       )
-      .subscribe(search => this.unitLoad$.next({ search, page: 1 }));
+      .subscribe(search => this.unitLoad$.next(this.unitPaging.first(search)));
 
     this.unitLoad$
       .pipe(
         // A newer search or page cancels the one in flight, so stale results never land.
         switchMap(q => {
-          this.unitQuery = q;
-          this.loadingUnits = true;
-          this.unitsFailed = false;
+          this.unitPaging.begin(q);
           return this.bookingService
             .searchPublishedUnits({ propertyId, search: q.search, page: q.page, pageSize: CHANGE_UNIT_PAGE_SIZE })
             .pipe(
@@ -151,27 +162,16 @@ export class ChangeUnitDialogComponent implements OnInit {
         takeUntilDestroyed(this.destroyRef),
       )
       .subscribe(({ q, r }) => {
-        this.loadingUnits = false;
         if (!r) {
-          this.unitsFailed = true;
-          if (q.page === 1) {
-            this.units = [];
-            this.unitsHasMore = false;
-          }
+          this.unitPaging.fail(q);
           return;
         }
         // Also filter client-side: a booking only moves within its own property, never onto its own unit.
-        const fresh = r.items.filter(u => u.propertyId === propertyId && u.id !== this.data.currentUnitId);
-        if (q.page === 1) {
-          this.units = fresh;
-        } else {
-          const seen = new Set(this.units.map(u => u.id));
-          this.units = [...this.units, ...fresh.filter(u => !seen.has(u.id))];
-        }
-        this.unitsHasMore = r.hasMore;
+        const items = r.items.filter(u => u.propertyId === propertyId && u.id !== this.data.currentUnitId);
+        this.unitPaging.succeed(q, { items, hasMore: r.hasMore, totalCount: r.totalCount });
       });
 
-    this.unitLoad$.next({ search: '', page: 1 });
+    this.unitLoad$.next(this.unitPaging.first(''));
   }
 
   onUnitChange(): void {
@@ -184,15 +184,17 @@ export class ChangeUnitDialogComponent implements OnInit {
     this.unitSearch$.next(value);
   }
 
+  /** Scroll / «more»: the page after the last one that arrived — never while loading or after a failure. */
   loadMoreUnits(e?: Event): void {
     e?.stopPropagation();
-    if (this.loadingUnits || !this.unitsHasMore) return;
-    this.unitLoad$.next({ ...this.unitQuery, page: this.unitQuery.page + 1 });
+    const q = this.unitPaging.next();
+    if (q) this.unitLoad$.next(q);
   }
 
+  /** Asks again for the very page that failed. */
   retryUnits(e?: Event): void {
     e?.stopPropagation();
-    this.unitLoad$.next({ ...this.unitQuery });
+    this.unitLoad$.next(this.unitPaging.retry());
   }
 
   /**

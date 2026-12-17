@@ -76,6 +76,11 @@ export class AssignEmployeePageComponent implements OnInit, OnDestroy {
 
   employees = signal<AssignableEmployee[]>([]);
   loadingEmployees = signal(false);
+  /** BUG-4123: the employee list failed to load — shown as an error with retry, never as
+   * "no matching employees" (which used to leave the confirm button locked with no hint why). */
+  employeesError = signal(false);
+  /** The failed employee-list load was a 403. */
+  employeesForbidden = signal(false);
   submitting = signal(false);
   searchTerm = signal('');
   selected = signal<AssignableEmployee | null>(null);
@@ -163,6 +168,8 @@ export class AssignEmployeePageComponent implements OnInit, OnDestroy {
     this.submitting.set(false);
     this.employees.set([]);
     this.loadingEmployees.set(false);
+    this.employeesError.set(false);
+    this.employeesForbidden.set(false);
     this.currentPage.set(1);
     this.totalPages.set(1);
     this.totalCount.set(0);
@@ -237,15 +244,30 @@ export class AssignEmployeePageComponent implements OnInit, OnDestroy {
     if (!this.canAssign) return;
     this.employeesSub?.unsubscribe();
     this.loadingEmployees.set(true);
+    this.employeesError.set(false);
+    this.employeesForbidden.set(false);
     this.employeesSub = this.service.getAssignableEmployees(search, this.currentPage(), this.pageSize)
       .pipe(finalize(() => this.loadingEmployees.set(false)))
-      .subscribe(result => {
-        this.employees.set(result.data);
-        this.totalPages.set(result.totalPages);
-        this.totalCount.set(result.totalCount);
-        this.reconcileSelection(result.data);
-        this.tryPreselectByName(result.data);
+      .subscribe({
+        next: result => {
+          this.employees.set(result.data);
+          this.totalPages.set(result.totalPages);
+          this.totalCount.set(result.totalCount);
+          this.reconcileSelection(result.data);
+          this.tryPreselectByName(result.data);
+        },
+        error: err => {
+          this.employees.set([]);
+          this.totalPages.set(1);
+          this.totalCount.set(0);
+          this.employeesForbidden.set(isForbiddenError(err));
+          this.employeesError.set(true);
+        },
       });
+  }
+
+  retryEmployees(): void {
+    this.loadEmployees(this.searchTerm());
   }
 
   // The current assignee is pre-selected from the ticket alone, before we know whether

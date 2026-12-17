@@ -1513,6 +1513,22 @@ $bk-ease: cubic-bezier(0.22, 1, 0.36, 1);
   }
 }
 
+// The compact step above (bookings-table ≤1199.98) set 12px on `table th/td`, but the
+// `.bk-board table` padding (16px, 24px at the ends) is more specific and came later, so it
+// never applied: at 1280 (sidebar open) the table was 995px in 958px and "⋮" was cut off
+// behind a horizontal scroll (BUG-4313). Same step, restated here so it wins. The card layout
+// (≤719.98) keeps its own `!important` padding.
+@container bookings-table (max-width: 1199.98px) {
+  .bk-board table {
+    th.mat-mdc-header-cell,
+    td.mat-mdc-cell,
+    th.mat-mdc-header-cell:first-child,
+    td.mat-mdc-cell:first-child,
+    th.mat-mdc-header-cell:last-child,
+    td.mat-mdc-cell:last-child { padding-inline: 12px; }
+  }
+}
+
 .bk-board .booking-id {
   font-family: 'IBM Plex Mono', ui-monospace, 'SFMono-Regular', Consolas, monospace !important;
   font-size: 12px;

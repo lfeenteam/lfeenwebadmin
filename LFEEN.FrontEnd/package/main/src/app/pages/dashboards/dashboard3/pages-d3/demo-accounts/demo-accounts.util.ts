@@ -218,6 +218,17 @@ export function formatRiyadhDate(value: string | Date | null | undefined, lang: 
   return `${day} ${p['hour']}:${p['minute']} ${period}`;
 }
 
+/**
+ * Label before the end date of an account with no time left to show (Expired / Disabled).
+ * Stopped before its end date → "was until" (as the details page says), never "ended on" a future date.
+ */
+export function demoEndedLabelKey(item: Pick<DemoAccount, 'status' | 'expiresAt'>, now = Date.now()): string {
+  const end = parseApiUtc(item.expiresAt);
+  return item.status === 'Disabled' && end !== null && end.getTime() > now
+    ? 'd3.demoAccounts.details.wasUntil'
+    : 'd3.demoAccounts.table.endedOn';
+}
+
 /** 523 KB / 2.4 MB — always LTR digits. */
 export function formatFileSize(bytes: number): string {
   if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;

@@ -395,16 +395,30 @@ export class PlatformOffersListComponent implements OnInit, OnDestroy {
     this.search$.next(v.trim());
   }
   /**
+   * BUG-4280: mat-menu only focuses mat-menu-item children, so on open focus stayed on the
+   * «قيمة الخصم» button and the first Tab closed the panel. Move it to «أقل خصم» once the
+   * menu has run its own first-item focus.
+   */
+  focusRangeMin(input: HTMLInputElement) {
+    setTimeout(() => input.focus());
+  }
+  /**
    * Keys typed in the discount-range inputs must not reach mat-menu, whose key manager would
-   * swallow arrows/Home/End and close the menu on any Tab. Escape still closes it, and a Tab
-   * that leaves the panel closes it too, like any mat-menu, instead of focusing the page behind it.
+   * swallow arrows/Home/End and close the menu on any Tab. Tab / Shift+Tab move between the
+   * inputs and wrap, so the panel keeps focus (BUG-4280); Escape still reaches mat-menu, which
+   * closes the panel and returns focus to the «قيمة الخصم» button.
    */
   rangeKeydown(e: KeyboardEvent) {
     if (e.key === 'Escape') return;
     if (e.key === 'Tab') {
-      const inputs = (e.currentTarget as HTMLElement).querySelectorAll('input');
-      const edge = e.shiftKey ? inputs[0] : inputs[inputs.length - 1];
-      if (e.target === edge) return;
+      const inputs = Array.from((e.currentTarget as HTMLElement).querySelectorAll('input'));
+      if (inputs.length) {
+        e.preventDefault();
+        const at = inputs.indexOf(e.target as HTMLInputElement);
+        const step = e.shiftKey ? -1 : 1;
+        const next = at < 0 ? (e.shiftKey ? inputs.length - 1 : 0) : (at + step + inputs.length) % inputs.length;
+        inputs[next].focus();
+      }
     }
     e.stopPropagation();
   }

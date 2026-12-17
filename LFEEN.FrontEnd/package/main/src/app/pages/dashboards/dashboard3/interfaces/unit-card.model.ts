@@ -87,6 +87,12 @@ export interface BuildingWithUnits {
    * `buildingsWithUnitsSignal`, it is how many of its units are on the loaded page.
    */
   unitsCount: number;
+  /**
+   * BUG-4297: set on the units page while the building's real total is still loading, or when
+   * it couldn't be read — then `unitsCount` is only the page count and must not be shown as
+   * the total. Absent means `unitsCount` is final.
+   */
+  unitsCountState?: 'loading' | 'unavailable';
   image: string;
   units: UnitCardItem[];
   needsPropertyReview?: boolean;

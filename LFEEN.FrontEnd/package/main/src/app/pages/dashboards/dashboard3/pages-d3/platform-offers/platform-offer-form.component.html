@@ -322,6 +322,10 @@
                                 <mat-option [value]="u.id">{{
                                   u.name
                                 }}</mat-option>
+                              } @empty {
+                                <!-- mat-select won't open without an option: this hidden one keeps the panel
+                                     (search, loading, error + retry, empty) reachable on an empty list (BUG-4205). -->
+                                <mat-option class="unit-picker-keep-open" [disabled]="true" aria-hidden="true"></mat-option>
                               }
                               <div class="unit-picker-status">
                                 @if (!canListUnits()) {

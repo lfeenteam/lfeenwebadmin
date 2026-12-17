@@ -1,6 +1,6 @@
 import { Component, NgZone, provideZoneChangeDetection, Type } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { FormControl, ReactiveFormsModule } from '@angular/forms';
+import { FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { MAT_DIALOG_DATA, MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -232,10 +232,64 @@ describe('FieldErrorDirective on a matInput (BUG-4210)', () => {
     expect(input.getAttribute('aria-describedby')).toBe('rules');
   });
 
-  it('leaves aria-invalid to MatInput, so the form field keeps its own error look', () => {
-    fixture.componentInstance.error = 'too short';
+  it('sets aria-invalid="true" while the message shows, even though MatInput itself says false', () => {
+    fixture.componentInstance.error = 'passwords differ';
+    fixture.detectChanges();
+    expect(input.getAttribute('aria-invalid')).toBe('true');
+    // Still true after more checks: MatInput's binding doesn't take it back.
+    fixture.detectChanges();
+    fixture.detectChanges();
+    expect(input.getAttribute('aria-invalid')).toBe('true');
+  });
+
+  it('gives MatInput its own value back when the message goes', () => {
+    fixture.componentInstance.error = 'passwords differ';
+    fixture.detectChanges();
+    fixture.componentInstance.error = null;
     fixture.detectChanges();
     expect(input.getAttribute('aria-invalid')).toBe('false');
+  });
+
+  it('does not touch the error state, so the form field keeps its look', () => {
+    fixture.componentInstance.error = 'passwords differ';
+    fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('.mat-form-field-invalid')).toBeNull();
+  });
+});
+
+@Component({
+  standalone: true,
+  imports: [ReactiveFormsModule, MatFormFieldModule, MatInputModule, FieldErrorDirective],
+  template: `
+    <mat-form-field>
+      <input matInput id="req" [formControl]="ctrl" [appFieldError]="error" fieldErrorId="req-err" />
+    </mat-form-field>
+    @if (error) { <p id="req-err">{{ error }}</p> }
+  `,
+})
+class RequiredMatInputHostComponent {
+  ctrl = new FormControl('', Validators.required);
+  error: string | null = null;
+}
+
+describe('FieldErrorDirective on an empty required matInput (BUG-4210 reopen)', () => {
+  it('is "true" while «مطلوب» shows (MatInput alone gives null), and MatInput\'s null comes back after', () => {
+    TestBed.configureTestingModule({ imports: [RequiredMatInputHostComponent], providers: [provideNoopAnimations()] });
+    const fixture = TestBed.createComponent(RequiredMatInputHostComponent);
+    fixture.detectChanges();
+    const input = fixture.nativeElement.querySelector('#req') as HTMLInputElement;
+
+    fixture.componentInstance.ctrl.markAsTouched();
+    fixture.detectChanges();
+    expect(input.getAttribute('aria-invalid')).withContext('MatInput on its own').toBeNull();
+
+    fixture.componentInstance.error = 'required';
+    fixture.detectChanges();
+    expect(input.getAttribute('aria-invalid')).toBe('true');
+    expect(input.getAttribute('aria-describedby')).toContain('req-err');
+
+    fixture.componentInstance.error = null;
+    fixture.detectChanges();
+    expect(input.hasAttribute('aria-invalid')).toBeFalse();
   });
 });

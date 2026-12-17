@@ -109,7 +109,8 @@ export class AccountService {
       type:             this.mapBusinessType(item.businessType),
       status:           this.mapStatus(item),
       onboardingStatus: item.onboardingStatus,
-      // The card labels this field "Commercial Register"; referenceCode is an internal code, not the CR number
+      // CR number for a company; for an individual (SoleProprietorship) core stores the owner's national ID
+      // here, and the card labels it "ID Number" (BUG-4260). referenceCode is an internal code, not either.
       idNumber:         item.companyNumber ?? '',
       joinDate:         this.requestDate(item, lang),
       propertyCount:    item.propertyCount,
@@ -122,12 +123,10 @@ export class AccountService {
     };
   }
 
+  // BUG-4260: SoleProprietorship is the individual account (core stores the owner's national ID
+  // and the host shows it as "Individual account"), not an "establishment" with a commercial register.
   private mapBusinessType(businessType: string): Account['type'] {
-    switch (businessType) {
-      case 'RegisteredEntity':   return 'company';
-      case 'SoleProprietorship': return 'sole_proprietorship';
-      default:                   return 'individual';
-    }
+    return businessType === 'RegisteredEntity' ? 'company' : 'individual';
   }
 
   // "Request date" = when the host submitted, not when the account was created (BUG-2530).

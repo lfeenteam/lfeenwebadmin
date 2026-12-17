@@ -18,6 +18,7 @@ import { resolveSubscriptionError } from '../../interfaces/subscription-error.ut
 import { appLocale } from 'src/app/utils/locale-format.util';
 import { NumericInputDirective } from '../../../../directives/numeric-input.directive';
 import { FieldErrorDirective } from '../../../../directives/field-error.directive';
+import { guardDialogDismiss } from 'src/app/utils/guard-dialog-dismiss.util';
 
 export interface CreateDiscountCodeDialogData {
   services: SubscriptionCatalogItem[];
@@ -65,7 +66,24 @@ export class CreateDiscountCodeDialogComponent {
   constructor(
     public dialogRef: MatDialogRef<CreateDiscountCodeDialogComponent, SubscriptionDiscountCode>,
     @Inject(MAT_DIALOG_DATA) public data: CreateDiscountCodeDialogData,
-  ) {}
+  ) {
+    // Esc / backdrop ask first when something was entered; never mid-request (BUG-4246).
+    guardDialogDismiss({ dialogRef, isDirty: () => this.isDirty, isBusy: () => this.submitting, close: () => this.close() });
+  }
+
+  /** Anything changed from the defaults the dialog opens with. */
+  private get isDirty(): boolean {
+    return !!this.code.trim()
+      || this.serviceSelection !== 'all'
+      || this.discountType !== 'Percentage'
+      || this.discountValue !== null
+      || this.maxDiscountAmount !== null
+      || !this.appliesToSubscriptionFee
+      || !this.appliesToSetupFee
+      || this.maxRedemptions !== null
+      || !!this.validFrom
+      || !!this.validTo;
+  }
 
   get currentDir(): 'rtl' | 'ltr' {
     return this.translate.currentLang === 'en' ? 'ltr' : 'rtl';

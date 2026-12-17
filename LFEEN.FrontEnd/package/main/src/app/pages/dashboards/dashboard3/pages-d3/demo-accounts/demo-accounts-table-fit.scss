@@ -1,0 +1,59 @@
+// Demo accounts list only (not shared with the activation-requests / demo-links lists, which load
+// demo-accounts.component.scss and demo-accounts-layout.scss too).
+//
+// Every cell is nowrap (global `.table-responsive td`), so the table can't get narrower than its
+// content. The "Created by" column and its "demo link" chip took it to 1161px in a 958px box at
+// 1280 (sidebar open) and 1143px in 1118px at 1440, so "⋮" was cut off or behind a horizontal
+// scroll (BUG-4313). The steps follow the width the table gets (sidebar open or closed), not the
+// viewport, and only apply in table mode (≤1024 is cards, see demo-accounts.component.scss).
+// At full width nothing changes.
+
+@media (min-width: 1025px) {
+  .table-box { container: dl-accounts / inline-size; }
+
+  // Safety net for whatever still overflows (an unusually long name or email): "⋮" stays pinned to
+  // the row's end edge (right in en, left in ar) instead of scrolling out of view. When the table
+  // fits, sticky does nothing. Opaque backgrounds so the cells behind don't show through.
+  .da-table {
+    thead th.dl-col-actions,
+    tbody td.da-actions-cell {
+      position: sticky;
+      inset-inline-end: 0;
+      z-index: 1;
+    }
+
+    thead th.dl-col-actions { background: var(--d3-ink-50); }
+    .da-row td.da-actions-cell { background: var(--d3-ink-0); }
+    .da-row:focus-visible td.da-actions-cell { background: var(--d3-ink-50); }
+    @media (hover: hover) { .da-row:hover td.da-actions-cell { background: var(--d3-ink-50); } }
+  }
+
+  // 1440 with the sidebar open (table ≈ 1118) and 1280 with it closed.
+  @container dl-accounts (max-width: 1199.98px) {
+    .da-table {
+      thead th,
+      tbody td { padding-inline: 12px; }
+    }
+
+    // The activation-request chip drops under the name only when there's no room beside it.
+    .da-table td.da-name-cell .dl-who__line { flex-wrap: wrap; row-gap: 4px; }
+
+    // A long email/phone ends in «…» (the full value is in its title) instead of widening the table.
+    .da-table td.dl-col-contact .dl-contact > span {
+      display: block;
+      max-width: 200px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+  }
+
+  // 1280 with the sidebar open (table ≈ 958): "Created by" is on the details page.
+  @container dl-accounts (max-width: 1023.98px) {
+    .da-table .dl-col-by { display: none; }
+  }
+
+  // 1025–1180 with the sidebar open: the channel is on the details page too.
+  @container dl-accounts (max-width: 899.98px) {
+    .da-table .dl-col-channel { display: none; }
+  }
+}

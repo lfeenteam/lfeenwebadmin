@@ -128,14 +128,19 @@ export class ClientRatingsComponent implements OnInit {
     this.loadList();
 
     if (this.canViewAll()) {
-      this.service.getAssignableEmployees(undefined, 1, 50)
+      // All pages — a single page of 50 cut the filter off for larger teams.
+      this.service.getAllAssignableEmployees()
         .pipe(takeUntilDestroyed(this.destroyRef))
         .subscribe({
-          next: page => {
-            this.employees = Array.isArray(page?.data) ? page.data : [];
+          next: list => {
+            this.employees = list;
             this.rebuildFilters();
           },
-          error: () => { /* agent filter simply stays empty if this call fails */ },
+          // BUG-4123: say why the agent filter is empty instead of leaving it silently blank.
+          error: (err: unknown) => this.toastr.warning(this.translate.instant(
+            err instanceof HttpErrorResponse && err.status === 403
+              ? 'd3.complaints.assignDialog.employeesForbidden'
+              : 'd3.complaints.assignDialog.employeesLoadError')),
         });
     }
   }

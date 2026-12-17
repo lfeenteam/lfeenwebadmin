@@ -1,6 +1,7 @@
 import { signal } from '@angular/core';
 import { Subject, of } from 'rxjs';
 import { PlatformOfferFormComponent } from './platform-offer-form.component';
+import { PagedListState } from '../../utils/paged-list-state';
 
 /**
  * BUG-4171: the offer form's unit picker searches GET units (Units.View), which
@@ -19,7 +20,7 @@ describe('Platform offer form — unit picker needs Units.View (BUG-4171)', () =
       canListUnits: signal(canList),
       unitSearch$: new Subject<string>(),
       unitLoad$: new Subject<{ search: string; page: number }>(),
-      unitQuery: { search: '', page: 1 },
+      unitPaging: new PagedListState(),
       bookingService: { searchPublishedUnits },
       unitResults: signal<any[]>([]),
       unitTotal: signal(0),

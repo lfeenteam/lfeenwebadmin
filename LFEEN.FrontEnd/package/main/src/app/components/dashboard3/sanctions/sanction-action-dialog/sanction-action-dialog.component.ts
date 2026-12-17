@@ -38,6 +38,7 @@ import {
 } from '../sanction-ui.util';
 import { SanctionEndFieldComponent } from '../sanction-end-field/sanction-end-field.component';
 import { RouterLink } from '@angular/router';
+import { guardDialogDismiss } from 'src/app/utils/guard-dialog-dismiss.util';
 import { LoginService } from 'src/app/pages/dashboards/dashboard3/services/login/login.service';
 import { PAGE_ACCESS, canAccessPage } from 'src/app/guards/page-access';
 import { PAGE_FLAGS } from 'src/app/config/page-flags';
@@ -165,6 +166,16 @@ export class SanctionActionDialogComponent {
   }
 
   constructor() {
+    // Esc / backdrop ask first when something was chosen or typed; never mid-request — a sent
+    // sanction may still be landing (BUG-4246).
+    guardDialogDismiss({
+      dialogRef: this.dialogRef,
+      isDirty: () => !!this.level || !!this.endsAtLocal || !!this.reason.trim()
+        || this.bookingsAction !== 'Keep' || this.acknowledged,
+      isBusy: () => this.submitting,
+      close: () => this.close(),
+    });
+
     if (this.demoBlocked) this.lookupDemo();
 
     this.preview$
@@ -350,7 +361,6 @@ export class SanctionActionDialogComponent {
     this.reasonError = null;
     this.endError = null;
     this.bookingsError = null;
-    this.dialogRef.disableClose = true;
     const startedAt = Date.now();
 
     // Never retried automatically: a timed-out request may still have gone through (§10.1).
@@ -391,7 +401,6 @@ export class SanctionActionDialogComponent {
     const message = sanctionServerMessage(err);
     const unlock = () => {
       this.submitting = false;
-      this.dialogRef.disableClose = false;
     };
 
     switch (code) {
@@ -449,12 +458,10 @@ export class SanctionActionDialogComponent {
           return;
         }
         this.submitting = false;
-        this.dialogRef.disableClose = false;
         this.formError = this.translate.instant('d3.sanctions.errors.unconfirmed');
       },
       error: () => {
         this.submitting = false;
-        this.dialogRef.disableClose = false;
         this.formError = `${genericSanctionError(err, this.translate)} ${this.translate.instant('d3.sanctions.errors.unconfirmed')}`;
       },
     });

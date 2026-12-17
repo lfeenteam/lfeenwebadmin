@@ -82,10 +82,21 @@ export function isPendingApproval(res: WalletAdjustResult | null | undefined): b
   return !!res?.pendingApprovalId && !res.ledgerEntryId;
 }
 
+/** A file attached to a pending request. Unlike a ledger attachment it has no id yet. */
+export interface WalletPendingAttachment {
+  fileName?: string | null;
+  /** Signed, time-limited link to the private file. */
+  url?: string | null;
+  contentType?: string | null;
+  /** Bytes. */
+  size?: number | null;
+}
+
 /**
- * A row of GET /api/wallet/adjustments/pending (PendingWalletAdjustmentDto). The API
- * sends no merchant name, no localized category name and only a count of attachments —
- * the category name comes from /categories.
+ * A row of GET /api/wallet/adjustments/pending (PendingWalletAdjustmentDto). Since BUG-4132
+ * it also carries what the reviewer needs before deciding: the merchant's name, the live
+ * balance and the balance after the adjustment, and the attachments' links. The localized
+ * category name still comes from /categories.
  */
 export interface WalletPendingAdjustment {
   id: string;
@@ -97,6 +108,17 @@ export interface WalletPendingAdjustment {
   category?: WalletCategoryValue | null;
   requestedByAdminUserId?: string | null;
   requestedByAdminName?: string | null;
+  /** The business's trade names (BUG-4132). */
+  merchantNameAr?: string | null;
+  merchantNameEn?: string | null;
+  /** The merchant's balance when the list was read, not when the request was made. */
+  currentBalance?: number | null;
+  /** currentBalance + amount. */
+  balanceAfter?: number | null;
+  /** A debit larger than the balance: approving it is refused (WALLET_ADJUSTMENT_INSUFFICIENT_BALANCE). */
+  insufficientBalance?: boolean | null;
+  attachments?: WalletPendingAttachment[] | null;
+  /** Sent before BUG-4132 instead of `attachments`. */
   attachmentCount?: number | null;
   /** UTC, may come without a trailing `Z` — parse with parseApiUtc(). */
   createdAt?: string | null;

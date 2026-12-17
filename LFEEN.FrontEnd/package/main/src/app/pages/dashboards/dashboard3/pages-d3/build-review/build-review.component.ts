@@ -132,12 +132,11 @@ export class BuildReviewComponent implements OnInit, OnDestroy {
     return this.translate.currentLang === 'en' ? 'ltr' : 'rtl';
   }
 
-  // The operator field is labelled by account type: a registered company or a sole
-  // proprietorship is an "establishment"; anything else is an individual operator
-  // (same RegisteredEntity/SoleProprietorship split as account.service.ts).
+  // The operator field is labelled by account type: only a registered company is an
+  // "establishment"; SoleProprietorship is the individual account, so it gets "Operator"
+  // (same split as account.service.ts, BUG-4260).
   get operatorLabelKey(): string {
-    const t = this.building.businessType;
-    return t === 'RegisteredEntity' || t === 'SoleProprietorship'
+    return this.building.businessType === 'RegisteredEntity'
       ? 'd3.buildReview.buildingInfo.operatorLabelEstablishment'
       : 'd3.buildReview.buildingInfo.operatorLabelIndividual';
   }

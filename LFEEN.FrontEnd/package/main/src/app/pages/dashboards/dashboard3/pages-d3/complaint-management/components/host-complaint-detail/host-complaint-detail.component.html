@@ -228,7 +228,7 @@
       @if (readOnly()) {
         <div class="resolved-notice-bar">
           <i-tabler name="circle-check" class="icon-16"></i-tabler>
-          {{ 'd3.complaints.closeDialog.closedBanner' | translate }}
+          <span>{{ closedBannerText }}</span>
         </div>
       } @else if (canManage()) {
         <div class="notice-bar">

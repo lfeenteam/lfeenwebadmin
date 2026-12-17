@@ -322,6 +322,38 @@
   color: var(--d3-ink-450);
 }
 
+// BUG-4123: failed employee-list load — error + retry instead of "no matching employees".
+.employees-error {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px 10px;
+  max-width: 100%;
+  color: var(--d3-red-700);
+  font-weight: 600;
+  line-height: 1.6;
+}
+
+.employees-retry-btn {
+  all: unset;
+  box-sizing: border-box;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--d3-red-200);
+  background: var(--d3-red-50);
+  color: var(--d3-red-700);
+  font-size: 12px;
+  font-weight: 700;
+
+  &:hover { background: var(--d3-red-100); }
+  &:focus-visible { outline: 2px solid var(--d3-red-500); outline-offset: 2px; }
+}
+
 .assign-pagination {
   min-height: 42px;
   padding: 14px 4px 0;

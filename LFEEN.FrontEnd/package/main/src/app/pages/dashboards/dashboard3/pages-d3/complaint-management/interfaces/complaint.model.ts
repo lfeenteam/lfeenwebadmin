@@ -201,7 +201,9 @@ export function findTicketAttachment(ticket: TicketDetail, externalId: string): 
 export interface TicketStatusHistory {
   fromStatus: string | null;
   toStatus: string;
-  changedByType: number;
+  /** GET api/tickets/{id} sends the name ("Merchant" / "Admin" / "System"); the numeric
+   * codes (1 / 2 / 3) are accepted too (BUG-4256). */
+  changedByType: string | number;
   changedByUserId: string;
   changedByName: string;
   adminSenderRole: string | null;
@@ -245,6 +247,9 @@ export interface TicketDetail {
   createdByType: string;
   createdByUserId: string;
   closedAtUtc: string | null;
+  /** BUG-4256: changes with any status change, not only with messages. */
+  updatedAt?: string | null;
+  lastMessageAtUtc?: string | null;
   source?: TicketSource;
   sourceName?: string | null;
   isFromWorker?: boolean;
@@ -572,6 +577,75 @@ const CLOSED_TICKET_STATUSES = new Set(['resolved', 'closed', 'closedbyclient', 
 export function isClosedTicketStatus(status: string | number | null | undefined, closedAtUtc?: string | null): boolean {
   if (closedAtUtc) return true;
   return status != null && CLOSED_TICKET_STATUSES.has(String(status).toLowerCase());
+}
+
+/** Who closed a host ticket, read from its status history (BUG-4256). */
+export type TicketCloser = 'system' | 'merchant' | 'admin' | 'unknown';
+
+export interface TicketClosure {
+  /** 'resolved': an admin resolved it (status Resolved). 'closed': status Closed — by the
+   * system (no merchant reply within 3 days), the merchant, or an admin. */
+  kind: 'resolved' | 'closed';
+  by: TicketCloser;
+  byName: string | null;
+  /** closedAtUtc, else the closing history entry's own time. */
+  at: string | null;
+}
+
+const isResolvedTicketStatus = (s: string | number | null | undefined): boolean =>
+  s != null && ['resolved', '4'].includes(String(s).toLowerCase());
+
+function ticketCloserOf(type: string | number | null | undefined): TicketCloser {
+  switch (String(type ?? '').trim().toLowerCase()) {
+    case 'system': case '3': return 'system';
+    case 'admin': case '2': return 'admin';
+    case 'merchant': case '1': return 'merchant';
+    default: return 'unknown';
+  }
+}
+
+/**
+ * BUG-4256: how a finished host ticket was finished, or null while it is still open.
+ * A Closed ticket is told apart by the last statusHistory entry that moved it to Closed
+ * (changedByType System / Merchant / Admin); old tickets without that entry give 'unknown'.
+ */
+export function ticketClosure(t: Pick<TicketDetail, 'status' | 'closedAtUtc' | 'statusHistory'> | null | undefined): TicketClosure | null {
+  if (!t || !isClosedTicketStatus(t.status, t.closedAtUtc)) return null;
+  const history = (t.statusHistory ?? []).filter(h => h != null);
+  if (isResolvedTicketStatus(t.status)) {
+    return { kind: 'resolved', by: 'admin', byName: null, at: t.closedAtUtc ?? null };
+  }
+  let entry: TicketStatusHistory | undefined;
+  for (let i = history.length - 1; i >= 0; i--) {
+    const h = history[i];
+    if (isClosedTicketStatus(h.toStatus) && !isResolvedTicketStatus(h.toStatus)) { entry = h; break; }
+  }
+  return {
+    kind: 'closed',
+    by: entry ? ticketCloserOf(entry.changedByType) : 'unknown',
+    byName: entry?.changedByName?.trim() || null,
+    at: t.closedAtUtc || entry?.createdAt || null,
+  };
+}
+
+/** BUG-4256: «Last update» — the latest of updatedAt, closedAtUtc, any status change and any
+ * message, so a status change (e.g. the system auto-close) moves it, not only a new message. */
+export function ticketLastUpdate(t: TicketDetail | null | undefined): string | null {
+  if (!t) return null;
+  const candidates: (string | null | undefined)[] = [
+    t.updatedAt, t.closedAtUtc, t.lastMessageAtUtc,
+    t.initialMessage?.createdAt,
+    ...(t.messages ?? []).map(m => m?.createdAt),
+    ...(t.statusHistory ?? []).map(h => h?.createdAt),
+  ];
+  let best: string | null = null;
+  let bestMs = -Infinity;
+  for (const c of candidates) {
+    if (!c) continue;
+    const ms = new Date(c).getTime();
+    if (Number.isFinite(ms) && ms > bestMs) { bestMs = ms; best = c; }
+  }
+  return best;
 }
 
 export interface TicketsOverviewItem {

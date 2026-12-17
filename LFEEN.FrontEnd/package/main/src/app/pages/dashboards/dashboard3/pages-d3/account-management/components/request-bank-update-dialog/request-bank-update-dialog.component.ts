@@ -7,6 +7,7 @@ import { TranslateModule } from '@ngx-translate/core';
 import { TablerIconsModule } from 'angular-tabler-icons';
 import { AccountProfileChangesService } from '../../../../services/account-profile-changes.service';
 import { BANK_UPDATE_REASON_MAX } from '../../../../interfaces/account-profile-change.model';
+import { guardDialogDismiss } from 'src/app/utils/guard-dialog-dismiss.util';
 
 export interface RequestBankUpdateDialogData {
   accountId: string;
@@ -36,6 +37,12 @@ export class RequestBankUpdateDialogComponent {
 
   constructor() {
     inject(DestroyRef).onDestroy(() => this.destroyed = true);
+    // Esc / backdrop ask first when a reason was typed and not sent; never mid-request (BUG-4246).
+    guardDialogDismiss({
+      dialogRef: this.dialogRef,
+      isDirty: () => this.state !== 'success' && !!this.reason.trim(),
+      isBusy: () => this.isLoading,
+    });
   }
 
   readonly reasonMax = BANK_UPDATE_REASON_MAX;

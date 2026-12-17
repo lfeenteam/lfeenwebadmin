@@ -20,6 +20,7 @@ import { ADMIN_SEARCH_MAX_LENGTH, clampSearch, normalizeSearchText } from '../..
 import { nameInitials } from 'src/app/pages/dashboards/dashboard3/utils/user-initials.util';
 import { RouterLink } from '@angular/router';
 import { PAGE_ACCESS, canAccessPage } from 'src/app/guards/page-access';
+import { isForbiddenError } from '../../../../utils/transport-error.util';
 
 @Component({
   selector: 'app-complaints-table',
@@ -91,6 +92,9 @@ export class ComplaintsTableComponent implements OnChanges {
   assignSearchTerm = '';
   assignEmployees: AssignableEmployee[] = [];
   assignLoading = false;
+  /** BUG-4123: the employee list failed to load — shown as an error with retry, not as "no matching employees". */
+  assignError = false;
+  assignForbidden = false;
   assignSubmitting = false;
   private assignPage = 1;
   private assignTotalPages = 1;
@@ -491,6 +495,8 @@ export class ComplaintsTableComponent implements OnChanges {
     this.assigningComplaint = null;
     this.assignEmployees = [];
     this.assignSearchTerm = '';
+    this.assignError = false;
+    this.assignForbidden = false;
   }
 
   /** BUG-3326: MatMenu focuses its first item once it renders, which leaves the search out of reach
@@ -531,12 +537,30 @@ export class ComplaintsTableComponent implements OnChanges {
       this.assignEmployees = [];
     }
     this.assignLoading = true;
+    this.assignError = false;
+    this.assignForbidden = false;
     this.complaintService.getAssignableEmployees(search || undefined, this.assignPage, this.assignPageSize)
       .pipe(finalize(() => this.assignLoading = false))
-      .subscribe(result => {
-        this.assignEmployees = this.assignPage === 1 ? result.data : [...this.assignEmployees, ...result.data];
-        this.assignTotalPages = result.totalPages;
+      .subscribe({
+        next: result => {
+          this.assignEmployees = this.assignPage === 1 ? result.data : [...this.assignEmployees, ...result.data];
+          this.assignTotalPages = result.totalPages;
+        },
+        error: err => {
+          // A failed "load more" keeps the rows already shown; step back so retry refetches the same page.
+          if (this.assignPage > 1) this.assignPage -= 1;
+          this.assignForbidden = isForbiddenError(err);
+          this.assignError = true;
+        },
       });
+  }
+
+  retryAssignEmployees(event: Event): void {
+    // Keep the mat-menu open — a click inside it would otherwise close it.
+    event.stopPropagation();
+    // Rows on screen mean the failure was a "load more" — refetch the page after them.
+    if (this.assignEmployees.length > 0) this.assignPage += 1;
+    this.loadAssignEmployees(this.assignSearchTerm);
   }
 
   onAssignListScroll(event: Event): void {

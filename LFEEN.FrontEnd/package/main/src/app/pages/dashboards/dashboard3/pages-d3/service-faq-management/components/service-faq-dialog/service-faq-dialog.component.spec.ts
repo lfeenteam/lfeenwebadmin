@@ -6,7 +6,7 @@ import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { TranslateModule } from '@ngx-translate/core';
 import { TablerIconsModule } from 'angular-tabler-icons';
 import { IconAlertCircle, IconChevronDown, IconX } from 'angular-tabler-icons/icons';
-import { Subject } from 'rxjs';
+import { NEVER, Subject } from 'rxjs';
 
 import { ServiceFaqDialogComponent, ServiceFaqDialogData } from './service-faq-dialog.component';
 import { ServiceFaqService } from '../../services/service-faq.service';
@@ -39,7 +39,7 @@ describe('ServiceFaqDialogComponent (BUG-3677)', () => {
         provideNoopAnimations(),
         { provide: ServiceFaqService, useValue: { create, update: create } },
         { provide: CoreService, useValue: { getOptionsSignal: () => signal({ dir: 'rtl' }) } },
-        { provide: MatDialogRef, useValue: { close, disableClose: false } },
+        { provide: MatDialogRef, useValue: { close, disableClose: false, backdropClick: () => NEVER, keydownEvents: () => NEVER } },
         { provide: MAT_DIALOG_DATA, useValue: data },
       ],
     });

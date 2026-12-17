@@ -1,8 +1,13 @@
-import { TestBed, fakeAsync, tick } from '@angular/core/testing';
+import { ComponentFixture, TestBed, fakeAsync, flush, tick } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
+import { provideNoopAnimations } from '@angular/platform-browser/animations';
+import { MatSelect } from '@angular/material/select';
+import { TablerIconsModule } from 'angular-tabler-icons';
+import { TABLER_ICONS } from 'src/app/icon/tabler-icons';
 import { MatDialogRef, MAT_DIALOG_DATA } from '@angular/material/dialog';
 import { TranslateModule } from '@ngx-translate/core';
 import { ToastrService } from 'ngx-toastr';
-import { of, throwError } from 'rxjs';
+import { NEVER, of, throwError } from 'rxjs';
 import { BookingService } from '../../services/booking.service';
 import { ChangeUnitDialogComponent, ChangeUnitDialogData, CHANGE_UNIT_ERRORS, CHANGE_UNIT_PAGE_SIZE } from './change-unit-dialog.component';
 
@@ -34,7 +39,7 @@ describe('ChangeUnitDialogComponent — change-unit error codes (BUG-3894)', () 
       hasMore: false,
     }));
     toastr = jasmine.createSpyObj<ToastrService>('ToastrService', ['error', 'success']);
-    dialogRef = jasmine.createSpyObj('MatDialogRef', ['close']);
+    dialogRef = jasmine.createSpyObj('MatDialogRef', { close: undefined, backdropClick: NEVER, keydownEvents: NEVER });
     TestBed.configureTestingModule({
       imports: [TranslateModule.forRoot()],
       providers: [
@@ -142,7 +147,7 @@ describe('ChangeUnitDialogComponent — unit picker pages and search (BUG-4205)'
     TestBed.configureTestingModule({
       imports: [TranslateModule.forRoot()],
       providers: [
-        { provide: MatDialogRef, useValue: jasmine.createSpyObj('MatDialogRef', ['close']) },
+        { provide: MatDialogRef, useValue: jasmine.createSpyObj('MatDialogRef', { close: undefined, backdropClick: NEVER, keydownEvents: NEVER }) },
         { provide: MAT_DIALOG_DATA, useValue: data },
         { provide: BookingService, useValue: service },
         { provide: ToastrService, useValue: jasmine.createSpyObj('ToastrService', ['error', 'success']) },
@@ -225,7 +230,7 @@ describe('ChangeUnitDialogComponent — unit picker pages and search (BUG-4205)'
     TestBed.configureTestingModule({
       imports: [TranslateModule.forRoot()],
       providers: [
-        { provide: MatDialogRef, useValue: jasmine.createSpyObj('MatDialogRef', ['close']) },
+        { provide: MatDialogRef, useValue: jasmine.createSpyObj('MatDialogRef', { close: undefined, backdropClick: NEVER, keydownEvents: NEVER }) },
         { provide: MAT_DIALOG_DATA, useValue: { ...data, propertyId: null } },
         { provide: BookingService, useValue: service },
         { provide: ToastrService, useValue: jasmine.createSpyObj('ToastrService', ['error', 'success']) },
@@ -236,4 +241,106 @@ describe('ChangeUnitDialogComponent — unit picker pages and search (BUG-4205)'
     expect(component.missingProperty).toBeTrue();
     expect(service.searchPublishedUnits).not.toHaveBeenCalled();
   });
+
+  it('a failed middle page is not skipped by scrolling on: retry fetches it, then paging goes on', () => {
+    // 150 units in 3 pages; page 2 fails the first time (the rejected scenario).
+    let page2Fails = true;
+    service.searchPublishedUnits.and.callFake((q: any) => {
+      if (q.page === 2 && page2Fails) return throwError(() => ({ status: 500 }));
+      const from = (q.page - 1) * 50 + 1;
+      return of(page(Array.from({ length: 50 }, (_, i) => unit(from + i + 100)), q.page, q.page < 3));
+    });
+    create();
+    component.loadMoreUnits(); // page 2 → fails
+    expect(component.unitsFailed).toBeTrue();
+    component.loadMoreUnits(); // more scrolling
+    component.loadMoreUnits();
+    expect(service.searchPublishedUnits.calls.allArgs().map(a => a[0]!.page)).toEqual([1, 2]); // no page 3
+    page2Fails = false;
+    component.retryUnits();
+    expect(service.searchPublishedUnits.calls.mostRecent().args[0]!.page).toBe(2);
+    component.loadMoreUnits();
+    expect(service.searchPublishedUnits.calls.mostRecent().args[0]!.page).toBe(3);
+    expect(component.units.length).toBe(150);
+    expect(new Set(component.units.map(u => u.id)).size).toBe(150);
+  });
+});
+
+describe('ChangeUnitDialogComponent — the unit picker opens on an empty list (BUG-4205)', () => {
+  const data: ChangeUnitDialogData = { bookingId: 'b-1', bookingNumber: '1', currentUnitId: 44, propertyId: 7 };
+  let service: jasmine.SpyObj<BookingService>;
+  let fixture: ComponentFixture<ChangeUnitDialogComponent>;
+
+  const render = () => {
+    TestBed.configureTestingModule({
+      imports: [ChangeUnitDialogComponent, TranslateModule.forRoot(), TablerIconsModule.pick(TABLER_ICONS)],
+      providers: [
+        provideNoopAnimations(),
+        { provide: MatDialogRef, useValue: jasmine.createSpyObj('MatDialogRef', { close: undefined, backdropClick: NEVER, keydownEvents: NEVER }) },
+        { provide: MAT_DIALOG_DATA, useValue: data },
+        { provide: BookingService, useValue: service },
+        { provide: ToastrService, useValue: jasmine.createSpyObj('ToastrService', ['error', 'success']) },
+      ],
+    });
+    fixture = TestBed.createComponent(ChangeUnitDialogComponent);
+    document.body.appendChild(fixture.nativeElement);
+    fixture.detectChanges();
+  };
+  const select = () => fixture.debugElement.query(By.directive(MatSelect)).componentInstance as MatSelect;
+  const open = () => { select().open(); fixture.detectChanges(); flush(); fixture.detectChanges(); };
+  const panelText = () => document.querySelector('.change-unit-panel')?.textContent ?? '';
+
+  beforeEach(() => {
+    service = jasmine.createSpyObj<BookingService>('BookingService', ['searchPublishedUnits', 'changeBookingUnit']);
+  });
+
+  afterEach(() => {
+    select()?.close();
+    fixture.nativeElement.remove();
+  });
+
+  it('first load failed: error + retry under the field, the list still opens, retry asks again', fakeAsync(() => {
+    let fail = true;
+    service.searchPublishedUnits.and.callFake(() =>
+      fail ? throwError(() => ({ status: 500 })) : of({ items: [{ id: 45, name: 'غرفة 45', propertyId: 7 }], totalCount: 1, page: 1, hasMore: false }));
+    render();
+    const retry = fixture.nativeElement.querySelector('.field-retry') as HTMLButtonElement;
+    expect(retry).withContext('retry under the field').not.toBeNull();
+    open();
+    expect(select().panelOpen).toBeTrue();
+    expect(panelText()).toContain('d3.bookings.changeUnitDialog.unitLoadError');
+    select().close();
+    fixture.detectChanges();
+    flush();
+    fail = false;
+    retry.click();
+    fixture.detectChanges();
+    expect(service.searchPublishedUnits).toHaveBeenCalledTimes(2);
+    expect(fixture.nativeElement.querySelector('.field-retry')).toBeNull();
+  }));
+
+  it('a property with no other unit: the list opens and says so', fakeAsync(() => {
+    service.searchPublishedUnits.and.returnValue(of({ items: [{ id: 44, name: 'Current', propertyId: 7 }], totalCount: 1, page: 1, hasMore: false }));
+    render();
+    open();
+    expect(select().panelOpen).toBeTrue();
+    expect(panelText()).toContain('d3.bookings.changeUnitDialog.unitEmpty');
+  }));
+
+  it('a search with no match, closed, can be opened again (and cleared)', fakeAsync(() => {
+    service.searchPublishedUnits.and.callFake((q: any) =>
+      of({ items: q?.search ? [] : [{ id: 45, name: 'غرفة 45', propertyId: 7 }], totalCount: 1, page: 1, hasMore: false }));
+    render();
+    open();
+    fixture.componentInstance.unitSearchChanged('zz');
+    tick(350);
+    fixture.detectChanges();
+    expect(panelText()).toContain('d3.bookings.changeUnitDialog.unitNoMatch');
+    select().close();
+    fixture.detectChanges();
+    flush();
+    open();
+    expect(select().panelOpen).toBeTrue();
+    expect(document.querySelector('.change-unit-panel .unit-picker-clear')).not.toBeNull();
+  }));
 });

@@ -24,6 +24,7 @@ import { ControlCenterService } from '../services/control-center.service';
 import { PhoneFrameComponent } from '../phone-frame/phone-frame.component';
 import { appLocale } from 'src/app/utils/locale-format.util';
 import { RovingFocusDirective } from '../../../directives/roving-focus.directive';
+import { confirmLeaveUnsaved } from 'src/app/utils/confirm-leave-unsaved.util';
 
 const MESSAGE_MAX = 1000;
 
@@ -156,10 +157,31 @@ export class MaintenanceComponent implements OnInit {
 
   // ── Loading ─────────────────────────────────────────────────
 
-  selectApp(app: ControlCenterApp): void {
+  /**
+   * Edits not saved yet (BUG-4245). False while the releases load or failed to load: the
+   * form then shows nothing the admin typed for this app.
+   */
+  hasUnsavedChanges(): boolean {
+    return this.canManage && this.form.dirty && !this.loading && !this.loadError;
+  }
+
+  /**
+   * Runs `action` right away when nothing would be lost; otherwise only after the admin agrees
+   * to drop the edits. Synchronous in the first case, so nothing changes for a clean form.
+   */
+  private afterDiscard(action: () => void): void | Promise<void> {
+    if (!this.hasUnsavedChanges()) return action();
+    return confirmLeaveUnsaved(this.dialog).then(leave => { if (leave) action(); });
+  }
+
+  selectApp(app: ControlCenterApp): void | Promise<void> {
     if (app === this.selectedApp || this.saving) return;
-    this.selectedApp = app;
-    this.load();
+    return this.afterDiscard(() => {
+      // Another pick may have landed while the confirm was open.
+      if (app === this.selectedApp || this.saving) return;
+      this.selectedApp = app;
+      this.load();
+    });
   }
 
   load(): void {
@@ -180,10 +202,15 @@ export class MaintenanceComponent implements OnInit {
     });
   }
 
-  /** Switching the target re-reads that platform's saved values (pending edits are dropped). */
-  setTarget(target: MaintenanceTarget): void {
+  /**
+   * Switching the target re-reads that platform's saved values, so pending edits are asked
+   * about first (BUG-4245).
+   */
+  setTarget(target: MaintenanceTarget): void | Promise<void> {
     if (target === this.form.controls.target.value) return;
-    this.applyFromReleases(target);
+    return this.afterDiscard(() => {
+      if (target !== this.form.controls.target.value) this.applyFromReleases(target);
+    });
   }
 
   private rowsFor(target: MaintenanceTarget): ReleaseConfig[] {

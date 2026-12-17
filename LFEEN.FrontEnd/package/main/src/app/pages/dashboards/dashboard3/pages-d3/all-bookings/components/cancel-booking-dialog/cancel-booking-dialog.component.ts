@@ -7,6 +7,7 @@ import { TablerIconsModule } from 'angular-tabler-icons';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { MatDialogRef, MAT_DIALOG_DATA } from '@angular/material/dialog';
 import { ToastrService } from 'ngx-toastr';
+import { guardDialogDismiss } from 'src/app/utils/guard-dialog-dismiss.util';
 import { BookingService } from '../../services/booking.service';
 import { PermissionService } from '../../../../services/permission.service';
 import {
@@ -47,6 +48,15 @@ export class CancelBookingDialogComponent {
   // ── Full refund override (off by default: the dialog then works exactly as before) ──
   fullRefund = false;
   faultClassification: BookingFaultClassification | null = null;
+
+  constructor() {
+    // Esc / backdrop ask first when a reason / override was entered; never mid-request (BUG-4246).
+    guardDialogDismiss({
+      dialogRef: this.dialogRef,
+      isDirty: () => !!this.reason.trim() || this.fullRefund || !!this.faultClassification,
+      isBusy: () => this.submitting,
+    });
+  }
 
   get currentDir(): 'rtl' | 'ltr' {
     return this.translate.currentLang === 'en' ? 'ltr' : 'rtl';

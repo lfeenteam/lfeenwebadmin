@@ -150,7 +150,8 @@ export interface RejectAccountRequest {
 export interface Account {
   id: string;
   name: string;
-  type: 'individual' | 'company' | 'sole_proprietorship';
+  // SoleProprietorship is the host's individual account (owner's national ID, no CR) → 'individual' (BUG-4260)
+  type: 'individual' | 'company';
   // 'incomplete' = created but never submitted for review (a draft), BUG-2530
   status: 'active' | 'suspended' | 'under_review' | 'rejected' | 'incomplete';
   onboardingStatus: OnboardingStatus;

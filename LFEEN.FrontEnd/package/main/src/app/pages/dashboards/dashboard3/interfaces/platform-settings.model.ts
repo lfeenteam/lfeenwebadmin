@@ -41,9 +41,17 @@ export interface PlatformGeneralSettings {
   timeZone: string;
   /** null = never saved, these are the built-in defaults. */
   updatedAt: string | null;
+  /**
+   * Fixed platform-wide (BUG-4131): the API accepts only the current value, so the field is shown
+   * read-only. Missing on older backends → treated as editable.
+   */
+  isTimeZoneReadOnly?: boolean;
+  isPlatformUrlReadOnly?: boolean;
+  isSupportEmailReadOnly?: boolean;
 }
 
-export type UpdatePlatformGeneralSettings = Omit<PlatformGeneralSettings, 'updatedAt'>;
+/** The PUT body: the four values only, every time (full replace). */
+export type UpdatePlatformGeneralSettings = Pick<PlatformGeneralSettings, 'platformName' | 'platformUrl' | 'supportEmail' | 'timeZone'>;
 
 /** GET/PUT /api/settings/review-reward — stay-review cashback, paid as wallet points. */
 export interface ReviewRewardSettings {

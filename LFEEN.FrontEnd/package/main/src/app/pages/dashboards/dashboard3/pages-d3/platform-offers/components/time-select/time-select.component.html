@@ -1,9 +1,16 @@
+<!--
+  BUG-4282: each button carries aria-pressed so the selected period/hour/minute is
+  announced to screen readers, and the global forced-colors rule in styles.scss
+  (button[aria-pressed='true'] → Highlight) keeps it visible in high contrast.
+  The ts-*-selected classes stay for the normal-mode look.
+-->
 <div class="ts-root">
-  <div class="ts-period-row">
+  <div class="ts-period-row" role="group" [attr.aria-label]="periodGroupLabel">
     <button
       type="button"
       class="ts-period"
       [class.ts-period-selected]="selectedPeriod === 'AM'"
+      [attr.aria-pressed]="selectedPeriod === 'AM'"
       (click)="pickPeriod('AM')"
     >
       {{ amLabel }}
@@ -12,29 +19,34 @@
       type="button"
       class="ts-period"
       [class.ts-period-selected]="selectedPeriod === 'PM'"
+      [attr.aria-pressed]="selectedPeriod === 'PM'"
       (click)="pickPeriod('PM')"
     >
       {{ pmLabel }}
     </button>
   </div>
-  <div class="ts-hours">
+  <div class="ts-hours" role="group" [attr.aria-label]="hourGroupLabel">
     @for (h of hours; track h) {
       <button
         type="button"
         class="ts-cell"
         [class.ts-cell-selected]="h === selectedHour"
+        [attr.aria-pressed]="h === selectedHour"
+        [attr.aria-label]="hourGroupLabel + ' ' + h"
         (click)="pickHour(h)"
       >
         {{ h }}
       </button>
     }
   </div>
-  <div class="ts-minutes">
+  <div class="ts-minutes" role="group" [attr.aria-label]="minuteGroupLabel">
     @for (m of minutes; track m) {
       <button
         type="button"
         class="ts-cell"
         [class.ts-cell-selected]="m === selectedMinute"
+        [attr.aria-pressed]="m === selectedMinute"
+        [attr.aria-label]="minuteGroupLabel + ' ' + m"
         (click)="pickMinute(m)"
       >
         {{ m }}

@@ -142,6 +142,11 @@ export class HealthSettingsComponent implements OnInit {
     return this.fields.some(f => this.values[f.path] !== f.value);
   }
 
+  /** Threshold edits not saved yet — the page asks before they are dropped (BUG-4245). */
+  hasUnsavedChanges(): boolean {
+    return this.dirty && !this.loading;
+  }
+
   get canSave(): boolean {
     return this.dirty && !this.saving && !this.loading && !this.fields.some(f => this.invalid(f));
   }

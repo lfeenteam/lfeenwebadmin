@@ -246,6 +246,10 @@
   padding-top: 0 !important;
   max-height: 360px;
 }
+/* Only there so mat-select can open on an empty list (BUG-4205); never seen or announced. */
+::ng-deep .d3-offer-unit-panel .mat-mdc-option.unit-picker-keep-open {
+  display: none !important;
+}
 ::ng-deep .d3-offer-unit-panel .unit-picker-search {
   position: sticky;
   top: 0;

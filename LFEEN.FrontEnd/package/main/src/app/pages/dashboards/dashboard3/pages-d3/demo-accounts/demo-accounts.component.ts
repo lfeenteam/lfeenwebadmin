@@ -29,7 +29,7 @@ import {
   demoKindOf,
   toLocalPhone
 } from '../../interfaces/demo-account.model';
-import { demoErrorMessage, formatRiyadhDate, readDemoError } from './demo-accounts.util';
+import { demoEndedLabelKey, demoErrorMessage, formatRiyadhDate, readDemoError } from './demo-accounts.util';
 import { DEMO_DEFAULT_PAGE_SIZE, DEMO_PAGE_SIZES, demoListState } from './demo-list-state';
 import { DemoTabsComponent } from './components/demo-tabs/demo-tabs.component';
 import { AppPluralPipe } from 'src/app/pipes/app-plural.pipe';
@@ -43,7 +43,7 @@ const EMPTY = '—';
   standalone: true,
   imports: [RovingFocusDirective, CommonModule, MaterialModule, TablerIconsModule, TranslateModule, DashboardEmptyComponent, DashboardLoadingComponent, DemoTabsComponent, AppPluralPipe],
   templateUrl: './demo-accounts.component.html',
-  styleUrls: ['./demo-accounts.component.scss', './demo-accounts-layout.scss']
+  styleUrls: ['./demo-accounts.component.scss', './demo-accounts-layout.scss', './demo-accounts-table-fit.scss']
 })
 export class DemoAccountsComponent implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
@@ -260,6 +260,11 @@ export class DemoAccountsComponent implements OnInit {
   daysLeft(item: DemoAccount): string | null {
     if (item.status === 'Expired' || item.status === 'Disabled') return null;
     return translatePlural(this.translate, 'd3.demoAccounts.days', Math.max(0, item.daysLeft ?? 0));
+  }
+
+  /** "Ended on" — or "Was until" for an account stopped before its end date. */
+  endedLabelKey(item: DemoAccount): string {
+    return demoEndedLabelKey(item);
   }
 
   /** Circumference of the "days left" ring (r = 16). */

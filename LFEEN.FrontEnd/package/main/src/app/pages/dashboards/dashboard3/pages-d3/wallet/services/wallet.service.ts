@@ -1,5 +1,5 @@
 import { inject, Injectable } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable, map, shareReplay, tap } from 'rxjs';
 import { environment } from 'src/environments/environment';
 import {
@@ -51,8 +51,10 @@ export class WalletService {
   }
 
   // Adjustments above the threshold wait here for a second admin (maker-checker).
-  getPendingAdjustments(): Observable<WalletPendingAdjustment[]> {
-    return this.http.get<WalletPendingAdjustment[] | { items?: WalletPendingAdjustment[] }>(`${this.url}/adjustments/pending`).pipe(
+  // With `accountId`, only that merchant's requests (the merchant's wallet page, BUG-4132).
+  getPendingAdjustments(accountId?: string): Observable<WalletPendingAdjustment[]> {
+    const params = accountId ? new HttpParams().set('accountId', accountId) : undefined;
+    return this.http.get<WalletPendingAdjustment[] | { items?: WalletPendingAdjustment[] }>(`${this.url}/adjustments/pending`, { params }).pipe(
       map(res => (Array.isArray(res) ? res : res?.items ?? [])),
     );
   }

@@ -1,4 +1,4 @@
-import { Component, DestroyRef, OnInit, inject } from '@angular/core';
+import { Component, DestroyRef, OnInit, ViewChild, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -56,7 +56,15 @@ export class AlertsHealthComponent implements OnInit {
   private login = inject(LoginService);
   private service = inject(ControlCenterService);
 
+  /** Thresholds form — rendered for AppRuntime.ManageAlerts holders only. */
+  @ViewChild(HealthSettingsComponent) private healthSettings?: HealthSettingsComponent;
+
   currentLang = this.translate.currentLang || 'ar';
+
+  /** Unsaved threshold edits, so the page can ask before dropping them (BUG-4245). */
+  hasUnsavedChanges(): boolean {
+    return this.healthSettings?.hasUnsavedChanges() ?? false;
+  }
 
   readonly severities = OPS_ALERT_SEVERITIES;
   readonly statuses = OPS_ALERT_STATUSES;

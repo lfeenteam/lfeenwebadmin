@@ -23,6 +23,7 @@ import {
 import { ServiceFaqFormField, parseServiceFaqError } from '../../interfaces/service-faq-error.util';
 import { ServiceFaqService } from '../../services/service-faq.service';
 import { NumericInputDirective } from '../../../../directives/numeric-input.directive';
+import { guardDialogDismiss, valueSnapshot } from 'src/app/utils/guard-dialog-dismiss.util';
 
 export interface ServiceFaqDialogData {
   faq?: ServiceFaqDto;
@@ -111,6 +112,15 @@ export class ServiceFaqDialogComponent {
       ]],
       isActive: [f?.isActive ?? true],
     });
+
+    const initial = valueSnapshot(this.form.getRawValue());
+    // Esc / backdrop ask first when something was changed; never mid-save (BUG-4246).
+    guardDialogDismiss({
+      dialogRef,
+      isDirty: () => valueSnapshot(this.form.getRawValue()) !== initial,
+      isBusy: () => this.saving,
+      close: () => this.close(),
+    });
   }
 
   get isEditMode(): boolean {
@@ -190,11 +200,9 @@ export class ServiceFaqDialogComponent {
     const request$ = this.data.faq ? this.api.update(this.data.faq.id, body) : this.api.create(body);
 
     this.saving = true;
-    this.dialogRef.disableClose = true;
     request$
       .pipe(finalize(() => {
         this.saving = false;
-        this.dialogRef.disableClose = false;
       }))
       .subscribe({
         next: dto => this.dialogRef.close(dto),

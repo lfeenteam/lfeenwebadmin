@@ -363,7 +363,15 @@
           </div>
         }
 
-        @if (!assignLoading && assignEmployees.length === 0) {
+        @if (!assignLoading && assignError) {
+          <div class="assign-popover-error" role="alert" (click)="$event.stopPropagation()">
+            <span>{{ (assignForbidden ? 'd3.complaints.assignDialog.employeesForbidden' : 'd3.complaints.assignDialog.employeesLoadError') | translate }}</span>
+            <button type="button" class="assign-popover-retry" (click)="retryAssignEmployees($event)">
+              <i-tabler name="refresh" class="icon-14"></i-tabler>
+              {{ 'd3.state.retry' | translate }}
+            </button>
+          </div>
+        } @else if (!assignLoading && assignEmployees.length === 0) {
           <div class="assign-popover-empty">{{ 'd3.complaints.assignDialog.empty' | translate }}</div>
         }
       </div>

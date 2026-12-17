@@ -3680,7 +3680,7 @@
         "pendingAfterRejectionBadge": "Changes After Rejection"
       },
       "filters": {
-        "searchPlaceholder": "Search by building name or city...",
+        "searchPlaceholder": "Search by building name...",
         "allStatuses": "All Statuses",
         "allCities": "All Cities",
         "allTypes": "All Types",
@@ -3831,6 +3831,8 @@
           "pendingChanges": { "one": "1 unit with pending changes", "other": "{{count}} units with pending changes" },
           "banned": { "one": "1 banned unit", "other": "{{count}} banned units" }
         },
+        "unitsCountLoading": "Loading unit count…",
+        "unitsCountUnavailable": "Unit count unavailable",
         "approvedBadge": "Approved",
         "activationNotice": {
           "title": "Activation System Notice",
@@ -6044,7 +6046,8 @@
         }
       },
       "finalNotes": {
-        "label": "Final Notes Added",
+        "label": "Final Notes (for Host)",
+        "savedLabel": "Final Notes Added",
         "rejectionReasonLabel": "Rejection Reason",
         "optionalHint": "Optional when approving, required when rejecting",
         "requiredHint": "Required when rejecting",
@@ -6434,6 +6437,16 @@
         "submittedDate": "14 November 2023",
         "lastUpdate": "Last update",
         "lastUpdateValue": "15 minutes ago",
+        "closedBy": {
+          "system": "Closed automatically by the system on {{date}} because the merchant didn't reply within 3 days",
+          "systemNoDate": "Closed automatically by the system because the merchant didn't reply within 3 days",
+          "merchant": "Closed by the merchant on {{date}}",
+          "merchantNoDate": "Closed by the merchant",
+          "admin": "Closed by {{name}} (admin) on {{date}}",
+          "adminNoDate": "Closed by {{name}} (admin)",
+          "adminUnnamed": "Closed by an admin on {{date}}",
+          "adminUnnamedNoDate": "Closed by an admin"
+        },
         "followedBy": "Followed by employee",
         "followedByValue": "14 November 2023 - 9:45 AM",
         "issueType": "Issue type",
@@ -6555,6 +6568,8 @@
           "phone": "Phone"
         },
         "empty": "No matching employees",
+        "employeesLoadError": "Couldn't load the employee list. Please try again.",
+        "employeesForbidden": "You don't have permission to view the employee list. Contact your system administrator if you need it.",
         "selectHint": "Choose an employee from the list to follow up this complaint.",
         "inactive": "Inactive",
         "confirmTextPrefix": "You selected",
@@ -6994,7 +7009,7 @@
         "idFieldIndividual": "ID Number",
         "actionCompany": "Company",
         "actionSoleProprietorship": "Sole Proprietorship",
-        "actionIndividual": "Individual",
+        "actionIndividual": "Individual account",
         "walletAction": "Wallet",
         "viewAccountAction": "View account",
         "walletAria": "Wallet: {{name}}",
@@ -8213,7 +8228,15 @@
         "loadTitle": "Couldn't load the requests",
         "forbidden": "You are not allowed to review wallet adjustment requests",
         "emptyTitle": "No pending requests",
-        "emptyDesc": "All balance adjustment requests have been reviewed"
+        "emptyDesc": "All balance adjustment requests have been reviewed",
+        "balance": "Balance",
+        "currentBalance": "Current balance",
+        "balanceAfter": "After approval",
+        "insufficientBalance": "Insufficient balance",
+        "insufficientBalanceDesc": "The debit is larger than the merchant's current balance, so it will be refused if you approve it.",
+        "attachmentFallback": "Attachment {{n}}",
+        "pendingTitle": "Requests awaiting approval",
+        "pendingDesc": "Adjustments to this merchant's balance that haven't been applied yet and are waiting for another admin's approval."
       },
       "empty": {
         "title": "No transactions",
@@ -9321,7 +9344,9 @@
       },
       "facilityInfo": {
         "cardTitle": "Facility Information",
+        "ownerCardTitle": "Account Holder Information",
         "unifiedNumber": "Unified Number",
+        "identityNumber": "ID Number",
         "dataStatus": "Data Status",
         "dataVerified": "Data Verified",
         "dataNotVerified": "Not Verified",
@@ -9488,9 +9513,9 @@
         "supportEmail": "Support Email",
         "timezone": "Timezone",
         "notifSection": "Notification Preferences",
-        "notifSectionSub": "Automatic notifications from the platform",
-        "emailNotif": "Email Notifications",
-        "emailNotifDesc": "Send notifications for new service applications",
+        "notifSectionSub": "Control the notifications the platform sends",
+        "emailNotif": "New service requests (email)",
+        "emailNotifDesc": "Send an email when new service requests arrive",
         "urgentBookings": "Urgent Booking Alerts",
         "urgentBookingsDesc": "Send an SMS when an upcoming booking is within 2 hours",
         "monthlyReports": "Monthly Performance Reports",
@@ -9504,6 +9529,7 @@
         "generateNew": "Generate New",
         "copy": "Copy",
         "defaultsNote": "These are the built-in defaults; the settings haven't been saved yet",
+        "lockedNote": "The platform URL, support email and time zone are fixed platform-wide and can't be changed here; all times are shown in Riyadh time.",
         "errors": {
           "required": {
             "platformName": "Platform name is required",

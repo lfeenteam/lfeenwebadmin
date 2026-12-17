@@ -530,12 +530,37 @@ export class ReviewAccountComponent implements OnInit, OnDestroy {
     }
   }
 
+  /**
+   * BUG-4260: SoleProprietorship is the individual account — core stores the owner's national ID in
+   * unifiedNationalNumber/companyNumber and there is no commercial register. Same split as the list.
+   */
+  get isIndividual(): boolean {
+    return !!this.account && this.account.businessType !== 'RegisteredEntity';
+  }
+
   get typeLabelKey(): string {
-    switch (this.account?.businessType) {
-      case 'RegisteredEntity':   return 'd3.accountManagement.card.actionCompany';
-      case 'SoleProprietorship': return 'd3.accountManagement.card.actionSoleProprietorship';
-      default:                   return 'd3.accountManagement.card.actionIndividual';
-    }
+    return this.isIndividual
+      ? 'd3.accountManagement.card.actionIndividual'
+      : 'd3.accountManagement.card.actionCompany';
+  }
+
+  /** For an individual, companyNumber is the national ID again — shown only if it is a different number. */
+  get showCompanyNumber(): boolean {
+    const b = this.account?.business;
+    return !this.isIndividual || (!!b?.companyNumber && b.companyNumber !== b.unifiedNationalNumber);
+  }
+
+  /** Commercial-register fields don't apply to an individual: shown for one only when they actually hold a value. */
+  get showLegalEntityName(): boolean {
+    return !this.isIndividual || !!this.account?.business?.legalEntityName;
+  }
+
+  get showCommercialExpiryDate(): boolean {
+    return !this.isIndividual || !!this.account?.business?.commercialExpiryDate;
+  }
+
+  get showWathqStatus(): boolean {
+    return !this.isIndividual || this.wathqChecked;
   }
 
   /** The four review sections, in the order the host fills them. */
@@ -562,8 +587,11 @@ export class ReviewAccountComponent implements OnInit, OnDestroy {
   /** How many of the shown facility fields have a value (header hint). */
   get facilityFilled(): { done: number; total: number } {
     const b = this.account?.business;
-    const values = [b?.unifiedNationalNumber, b?.businessCategory, b?.companyNumber, b?.legalEntityName,
-      b?.nationalCategory, b?.businessSubcategory, b?.commercialExpiryDate];
+    const values = [b?.unifiedNationalNumber, b?.businessCategory,
+      ...(this.showCompanyNumber ? [b?.companyNumber] : []),
+      ...(this.showLegalEntityName ? [b?.legalEntityName] : []),
+      b?.nationalCategory, b?.businessSubcategory,
+      ...(this.showCommercialExpiryDate ? [b?.commercialExpiryDate] : [])];
     return { done: values.filter(v => !!v).length, total: values.length };
   }
 

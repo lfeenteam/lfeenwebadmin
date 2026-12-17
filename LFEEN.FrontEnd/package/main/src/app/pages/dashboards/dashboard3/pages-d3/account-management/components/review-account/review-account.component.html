@@ -168,7 +168,7 @@
       <section class="ra-card ra-rise" style="--d: 3">
         <div class="ra-card-head">
           <span class="ra-card-ic"><i-tabler name="building-store" class="icon-18"></i-tabler></span>
-          <h3>{{ 'd3.reviewAccount.facilityInfo.cardTitle' | translate }}</h3>
+          <h3>{{ (isIndividual ? 'd3.reviewAccount.facilityInfo.ownerCardTitle' : 'd3.reviewAccount.facilityInfo.cardTitle') | translate }}</h3>
           <span class="ra-count">{{ 'd3.reviewAccount.layout.filledCount' | translate: facilityFilled }}</span>
         </div>
         <!-- BUG-2645: Wathq says the commercial registry is suspended or struck off -->
@@ -200,8 +200,8 @@
           </div>
         }
         <div class="ra-grid">
-          <div class="ra-f">
-            <small>{{ 'd3.reviewAccount.facilityInfo.unifiedNumber' | translate }}</small>
+          <div class="ra-f ra-f-unified">
+            <small>{{ (isIndividual ? 'd3.reviewAccount.facilityInfo.identityNumber' : 'd3.reviewAccount.facilityInfo.unifiedNumber') | translate }}</small>
             @if (account.business?.unifiedNationalNumber) { <span class="ra-mono" dir="ltr">{{ account.business!.unifiedNationalNumber }}</span> } @else { <ng-container *ngTemplateOutlet="notAdded"></ng-container> }
           </div>
           <div class="ra-f">
@@ -216,26 +216,35 @@
             <small>{{ 'd3.reviewAccount.facilityInfo.businessCategory' | translate }}</small>
             @if (account.business?.businessCategory) { <span>{{ businessCategoryLabel }}</span> } @else { <ng-container *ngTemplateOutlet="notAdded"></ng-container> }
           </div>
-          <div class="ra-f">
-            <small>{{ 'd3.reviewAccount.facilityInfo.companyNumber' | translate }}</small>
-            @if (account.business?.companyNumber) { <span class="ra-mono" dir="ltr">{{ account.business!.companyNumber }}</span> } @else { <ng-container *ngTemplateOutlet="notAdded"></ng-container> }
-          </div>
-          <div class="ra-f">
-            <small>{{ 'd3.reviewAccount.facilityInfo.legalEntityName' | translate }}</small>
-            @if (account.business?.legalEntityName) { <span>{{ account.business!.legalEntityName }}</span> } @else { <ng-container *ngTemplateOutlet="notAdded"></ng-container> }
-          </div>
-          <div class="ra-f">
-            <small>{{ 'd3.reviewAccount.facilityInfo.commercialExpiryDate' | translate }}</small>
-            @if (account.business?.commercialExpiryDate) { <span>{{ account.business!.commercialExpiryDate | appDate: 'mediumDate' }}</span> } @else { <ng-container *ngTemplateOutlet="notAdded"></ng-container> }
-          </div>
-          <div class="ra-f">
-            <small>{{ 'd3.reviewAccount.facilityInfo.wathqStatus' | translate }}</small>
-            @if (wathqStatusLabel) {
-              <span class="ra-pill" [ngClass]="'is-' + wathqTone">{{ wathqStatusLabel }}</span>
-            } @else {
-              <span class="ra-pill is-mute">{{ 'd3.reviewAccount.facilityInfo.wathqNotChecked' | translate }}</span>
-            }
-          </div>
+          <!-- BUG-4260: commercial-register fields are hidden for an individual account unless they hold a value -->
+          @if (showCompanyNumber) {
+            <div class="ra-f ra-f-company-number">
+              <small>{{ 'd3.reviewAccount.facilityInfo.companyNumber' | translate }}</small>
+              @if (account.business?.companyNumber) { <span class="ra-mono" dir="ltr">{{ account.business!.companyNumber }}</span> } @else { <ng-container *ngTemplateOutlet="notAdded"></ng-container> }
+            </div>
+          }
+          @if (showLegalEntityName) {
+            <div class="ra-f ra-f-legal-name">
+              <small>{{ 'd3.reviewAccount.facilityInfo.legalEntityName' | translate }}</small>
+              @if (account.business?.legalEntityName) { <span>{{ account.business!.legalEntityName }}</span> } @else { <ng-container *ngTemplateOutlet="notAdded"></ng-container> }
+            </div>
+          }
+          @if (showCommercialExpiryDate) {
+            <div class="ra-f ra-f-cr-expiry">
+              <small>{{ 'd3.reviewAccount.facilityInfo.commercialExpiryDate' | translate }}</small>
+              @if (account.business?.commercialExpiryDate) { <span>{{ account.business!.commercialExpiryDate | appDate: 'mediumDate' }}</span> } @else { <ng-container *ngTemplateOutlet="notAdded"></ng-container> }
+            </div>
+          }
+          @if (showWathqStatus) {
+            <div class="ra-f ra-f-wathq">
+              <small>{{ 'd3.reviewAccount.facilityInfo.wathqStatus' | translate }}</small>
+              @if (wathqStatusLabel) {
+                <span class="ra-pill" [ngClass]="'is-' + wathqTone">{{ wathqStatusLabel }}</span>
+              } @else {
+                <span class="ra-pill is-mute">{{ 'd3.reviewAccount.facilityInfo.wathqNotChecked' | translate }}</span>
+              }
+            </div>
+          }
           @if (wathqChecked) {
             <div class="ra-f">
               <small>{{ 'd3.reviewAccount.facilityInfo.wathqConfirmationDate' | translate }}</small>

@@ -6,7 +6,7 @@ import { MatMenuModule } from '@angular/material/menu';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { TablerIconsModule } from 'angular-tabler-icons';
-import { filter } from 'rxjs';
+import { guardDialogDismiss } from 'src/app/utils/guard-dialog-dismiss.util';
 import { formatApiDateLocal } from 'src/app/utils/date-format.util';
 import { SingleDateCalendarComponent } from '../../../all-bookings/components/single-date-calendar/single-date-calendar.component';
 import { appLocale } from 'src/app/utils/locale-format.util';
@@ -101,12 +101,25 @@ export class ChargebackDialogComponent {
     this.step = this.data.mode === 'create' ? 'create' : (this.data.startResolve && this.canResolve ? 'resolve' : 'details');
 
     inject(DestroyRef).onDestroy(() => this.destroyed = true);
-    this.dialogRef.disableClose = true;
-    this.dialogRef.backdropClick().subscribe(() => this.close());
-    this.dialogRef.keydownEvents().pipe(filter(e => e.key === 'Escape')).subscribe(() => this.close());
+    // Esc / backdrop ask first when a create / resolve form has input; never mid-request (BUG-4246).
+    guardDialogDismiss({
+      dialogRef: this.dialogRef,
+      isDirty: () => this.isDirty,
+      isBusy: () => this.submitting,
+      close: () => this.close(),
+    });
 
     // The list row may be stale — show it at once, then refresh it from the server.
     if (this.chargeback) this.refresh();
+  }
+
+  /** Typed into the create or resolve form and not sent. Details / result steps hold nothing to lose. */
+  private get isDirty(): boolean {
+    if (this.step === 'create') {
+      return [this.paymentNumber, this.amount, this.reference, this.reason].some(v => !!v.trim()) || !!this.disputedAt;
+    }
+    if (this.step === 'resolve') return !!this.outcome || !!this.note.trim();
+    return false;
   }
 
   get currentLang(): string {

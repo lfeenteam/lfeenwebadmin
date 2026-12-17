@@ -104,6 +104,9 @@ export class PlatformSettingsComponent implements OnInit, OnDestroy, HasUnsavedC
   readonly generalError = signal(false);
   readonly saving = signal(false);
   fieldErrors: Partial<Record<GeneralField, string>> = {};
+  /** Fields the API keeps fixed platform-wide (BUG-4131): shown read-only, sent back unchanged. */
+  readonly lockedFields = signal<ReadonlySet<GeneralField>>(new Set());
+  readonly hasLockedFields = computed(() => this.lockedFields().size > 0);
 
   // Platform notification switches — GET/PUT /api/settings/notifications
   readonly notifications = signal<PlatformNotificationSetting[]>([]);
@@ -263,6 +266,10 @@ export class PlatformSettingsComponent implements OnInit, OnDestroy, HasUnsavedC
     });
   }
 
+  isLocked(field: GeneralField): boolean {
+    return this.lockedFields().has(field);
+  }
+
   clearFieldError(field: GeneralField): void {
     if (this.fieldErrors[field]) this.fieldErrors = { ...this.fieldErrors, [field]: undefined };
   }
@@ -301,12 +308,14 @@ export class PlatformSettingsComponent implements OnInit, OnDestroy, HasUnsavedC
   onSave(): void {
     if (!this.canManage() || this.saving()) return;
 
-    // Full replace: all four fields every time.
+    // Full replace: all four fields every time. Locked fields go back exactly as the server sent them.
+    const saved = this.savedGeneral;
+    const pick = (field: GeneralField, value: string) => (this.isLocked(field) && saved ? saved[field] : value);
     const body: UpdatePlatformGeneralSettings = {
       platformName: this.form.platformName.trim(),
-      platformUrl: this.form.platformUrl.trim(),
-      supportEmail: this.form.supportEmail.trim(),
-      timeZone: this.form.timeZone,
+      platformUrl: pick('platformUrl', this.form.platformUrl.trim()),
+      supportEmail: pick('supportEmail', this.form.supportEmail.trim()),
+      timeZone: pick('timeZone', this.form.timeZone),
     };
     const errors = this.validateGeneral(body);
     const firstInvalid = GENERAL_FIELD_ORDER.find(f => errors[f]);
@@ -513,12 +522,14 @@ export class PlatformSettingsComponent implements OnInit, OnDestroy, HasUnsavedC
     const errors: Partial<Record<GeneralField, string>> = {};
 
     for (const field of GENERAL_FIELD_ORDER) {
+      // Not editable here, so a local message would have no fix; the server still checks it.
+      if (this.isLocked(field)) continue;
       const value = body[field] ?? '';
       if (!value) errors[field] = t(`required.${field}`);
       else if (value.length > GENERAL_MAX_LENGTH[field]) errors[field] = t('maxLength', { max: GENERAL_MAX_LENGTH[field] });
     }
-    if (!errors.platformUrl && !this.isHttpUrl(body.platformUrl)) errors.platformUrl = t('urlInvalid');
-    if (!errors.supportEmail && !EMAIL_PATTERN.test(body.supportEmail)) errors.supportEmail = t('emailInvalid');
+    if (!this.isLocked('platformUrl') && !errors.platformUrl && !this.isHttpUrl(body.platformUrl)) errors.platformUrl = t('urlInvalid');
+    if (!this.isLocked('supportEmail') && !errors.supportEmail && !EMAIL_PATTERN.test(body.supportEmail)) errors.supportEmail = t('emailInvalid');
     return errors;
   }
 
@@ -546,6 +557,11 @@ export class PlatformSettingsComponent implements OnInit, OnDestroy, HasUnsavedC
       timeZone: res.timeZone ?? '',
     };
     this.savedGeneral = { ...this.form };
+    const locked = new Set<GeneralField>();
+    if (res.isTimeZoneReadOnly === true) locked.add('timeZone');
+    if (res.isPlatformUrlReadOnly === true) locked.add('platformUrl');
+    if (res.isSupportEmailReadOnly === true) locked.add('supportEmail');
+    this.lockedFields.set(locked);
     this.generalUpdatedAt.set(res.updatedAt);
     this.fieldErrors = {};
   }
@@ -558,7 +574,7 @@ export class PlatformSettingsComponent implements OnInit, OnDestroy, HasUnsavedC
   private get generalDirty(): boolean {
     const saved = this.savedGeneral;
     if (!saved) return false;
-    return GENERAL_FIELD_ORDER.some(f => (this.form[f] ?? '').trim() !== (saved[f] ?? '').trim());
+    return GENERAL_FIELD_ORDER.some(f => !this.isLocked(f) && (this.form[f] ?? '').trim() !== (saved[f] ?? '').trim());
   }
 
   hasUnsavedChanges(): boolean {

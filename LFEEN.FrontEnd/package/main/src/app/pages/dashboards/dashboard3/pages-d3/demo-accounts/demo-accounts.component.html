@@ -73,12 +73,12 @@
           <thead>
             <tr>
               <th>{{ 'd3.demoAccounts.table.account' | translate }}</th>
-              <th>{{ 'd3.demoAccounts.table.contact' | translate }}</th>
-              <th>{{ 'd3.demoAccounts.table.channel' | translate }}</th>
+              <th class="dl-col-contact">{{ 'd3.demoAccounts.table.contact' | translate }}</th>
+              <th class="dl-col-channel">{{ 'd3.demoAccounts.table.channel' | translate }}</th>
               <th>{{ 'd3.demoAccounts.table.status' | translate }}</th>
               <th>{{ 'd3.demoAccounts.table.remaining' | translate }}</th>
-              <th>{{ 'd3.demoAccounts.table.createdBy' | translate }}</th>
-              <th></th>
+              <th class="dl-col-by">{{ 'd3.demoAccounts.table.createdBy' | translate }}</th>
+              <th class="dl-col-actions"></th>
             </tr>
           </thead>
           <tbody>
@@ -107,20 +107,20 @@
                     </span>
                   </div>
                 </td>
-                <td>
+                <td class="dl-col-contact">
                   <span class="mobile-field-label">{{ 'd3.demoAccounts.table.contact' | translate }}</span>
                   @if (item.email || item.contactPhone) {
                     <span class="dl-contact">
-                      @if (item.email) { <span class="da-ltr dl-contact__main">{{ item.email }}</span> }
+                      @if (item.email) { <span class="da-ltr dl-contact__main" [title]="item.email">{{ item.email }}</span> }
                       @if (item.contactPhone) {
-                        <span class="da-ltr" [class.dl-contact__main]="!item.email" [class.dl-contact__sub]="!!item.email" dir="ltr">{{ phone(item.contactPhone) }}</span>
+                        <span class="da-ltr" [class.dl-contact__main]="!item.email" [class.dl-contact__sub]="!!item.email" dir="ltr" [title]="phone(item.contactPhone)">{{ phone(item.contactPhone) }}</span>
                       }
                     </span>
                   } @else {
                     <span class="da-muted">{{ emptyValue }}</span>
                   }
                 </td>
-                <td>
+                <td class="dl-col-channel">
                   <span class="mobile-field-label">{{ 'd3.demoAccounts.table.channel' | translate }}</span>
                   <span class="da-channel" [class.ch-whatsapp]="item.channel === 'WhatsApp'">
                     <i-tabler [name]="channelIcons[item.channel] || 'send'" class="icon-16"></i-tabler>
@@ -153,12 +153,12 @@
                     <span class="dl-left is-over">
                       <span class="dl-left__text">
                         <strong class="da-muted">{{ emptyValue }}</strong>
-                        <small>{{ 'd3.demoAccounts.table.endedOn' | translate }} <span class="da-ltr" dir="ltr">{{ date(item.expiresAt) }}</span></small>
+                        <small>{{ endedLabelKey(item) | translate }} <span class="da-ltr" dir="ltr">{{ date(item.expiresAt) }}</span></small>
                       </span>
                     </span>
                   }
                 </td>
-                <td>
+                <td class="dl-col-by">
                   <span class="mobile-field-label">{{ 'd3.demoAccounts.table.createdBy' | translate }}</span>
                   @let by = creatorParts(item.createdByAdminName);
                   <span class="dl-by">

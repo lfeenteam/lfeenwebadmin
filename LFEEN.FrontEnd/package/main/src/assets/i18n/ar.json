@@ -3742,7 +3742,7 @@
         "pendingAfterRejectionBadge": "تعديلات بعد الرفض"
       },
       "filters": {
-        "searchPlaceholder": "بحث باسم المبنى أو المدينة...",
+        "searchPlaceholder": "بحث باسم المبنى...",
         "allStatuses": "كل الحالات",
         "allCities": "كل المدن",
         "allTypes": "كل الأنواع",
@@ -3893,6 +3893,8 @@
           "pendingChanges": { "one": "وحدة واحدة بتعديلات قيد المراجعة", "two": "وحدتان بتعديلات قيد المراجعة", "few": "{{count}} وحدات بتعديلات قيد المراجعة", "other": "{{count}} وحدة بتعديلات قيد المراجعة" },
           "banned": { "one": "وحدة محظورة واحدة", "two": "وحدتان محظورتان", "few": "{{count}} وحدات محظورة", "other": "{{count}} وحدة محظورة" }
         },
+        "unitsCountLoading": "جارٍ تحميل عدد الوحدات…",
+        "unitsCountUnavailable": "تعذّر تحميل عدد الوحدات",
         "approvedBadge": "معتمد",
         "activationNotice": {
           "title": "تنبيه نظام التفعيل",
@@ -5489,6 +5491,16 @@
         "submittedDate": "١٤ نوفمبر ٢٠٢٣",
         "lastUpdate": "آخر تحديث",
         "lastUpdateValue": "منذ ١٥ دقيقة",
+        "closedBy": {
+          "system": "أغلق النظام هذه الشكوى تلقائيًا في {{date}} لعدم ردّ التاجر خلال 3 أيام",
+          "systemNoDate": "أغلق النظام هذه الشكوى تلقائيًا لعدم ردّ التاجر خلال 3 أيام",
+          "merchant": "أغلق التاجر هذه الشكوى في {{date}}",
+          "merchantNoDate": "أغلق التاجر هذه الشكوى",
+          "admin": "أغلق المشرف {{name}} هذه الشكوى في {{date}}",
+          "adminNoDate": "أغلق المشرف {{name}} هذه الشكوى",
+          "adminUnnamed": "أغلق أحد المشرفين هذه الشكوى في {{date}}",
+          "adminUnnamedNoDate": "أغلق أحد المشرفين هذه الشكوى"
+        },
         "followedBy": "تحت المتابعة بواسطة الموظف",
         "followedByValue": "١٤ نوفمبر ٢٠٢٣ - ٩:٤٥ ص",
         "issueType": "نوع المشكلة",
@@ -5610,6 +5622,8 @@
           "phone": "رقم الجوال"
         },
         "empty": "لا يوجد موظفون مطابقون",
+        "employeesLoadError": "تعذّر تحميل قائمة الموظفين. أعد المحاولة.",
+        "employeesForbidden": "ليس لديك صلاحية لعرض قائمة الموظفين. تواصل مع مسؤول النظام إذا كنت تحتاج إليها.",
         "selectHint": "اختر موظفاً من القائمة لمتابعة هذه الشكوى.",
         "inactive": "غير نشط",
         "confirmTextPrefix": "لقد اخترت الموظف",
@@ -6058,7 +6072,7 @@
         "idFieldIndividual": "رقم الهوية",
         "actionCompany": "شركة",
         "actionSoleProprietorship": "مؤسسة فردية",
-        "actionIndividual": "أفراد",
+        "actionIndividual": "حساب فردي",
         "walletAction": "المحفظة",
         "viewAccountAction": "عرض الحساب",
         "walletAria": "المحفظة: {{name}}",
@@ -7280,7 +7294,15 @@
         "loadTitle": "تعذّر تحميل الطلبات",
         "forbidden": "غير مصرّح لك بمراجعة طلبات تعديل المحفظة",
         "emptyTitle": "لا توجد طلبات معلّقة",
-        "emptyDesc": "كل طلبات تعديل الرصيد تمت مراجعتها"
+        "emptyDesc": "كل طلبات تعديل الرصيد تمت مراجعتها",
+        "balance": "الرصيد",
+        "currentBalance": "الرصيد الحالي",
+        "balanceAfter": "بعد التنفيذ",
+        "insufficientBalance": "الرصيد غير كافٍ",
+        "insufficientBalanceDesc": "مبلغ الخصم أكبر من رصيد التاجر الحالي، ولن يُنفَّذ إذا وافقت عليه.",
+        "attachmentFallback": "مرفق {{n}}",
+        "pendingTitle": "طلبات بانتظار الموافقة",
+        "pendingDesc": "تعديلات على رصيد هذا التاجر لم تُنفَّذ بعد، وتنتظر موافقة أدمن آخر."
       },
       "empty": {
         "title": "لا توجد حركات",
@@ -8398,7 +8420,9 @@
       },
       "facilityInfo": {
         "cardTitle": "معلومات المنشأة",
+        "ownerCardTitle": "بيانات صاحب الحساب",
         "unifiedNumber": "الرقم الموحد",
+        "identityNumber": "رقم الهوية",
         "dataStatus": "حالة البيانات",
         "dataVerified": "تم التحقق من البيانات",
         "dataNotVerified": "لم يتم التحقق",
@@ -9419,7 +9443,8 @@
         }
       },
       "finalNotes": {
-        "label": "الملاحظات النهائية المضافة",
+        "label": "الملاحظات النهائية (للمضيف)",
+        "savedLabel": "الملاحظات النهائية المضافة",
         "rejectionReasonLabel": "سبب الرفض",
         "optionalHint": "اختياري في حالة الاعتماد، إلزامي في حالة الرفض",
         "requiredHint": "إلزامي في حالة الرفض",
@@ -9588,11 +9613,11 @@
         "supportEmail": "بريد الدعم الفني",
         "timezone": "التوقيت الزمني",
         "notifSection": "تفضيلات الإشعارات",
-        "notifSectionSub": "تلقائي إشعارات حالية من المنصة",
-        "emailNotif": "إشعارات البريد الإلكتروني",
-        "emailNotifDesc": "إرسال مزيد لأذهاب تطبيقات الخدمة الجديدة",
+        "notifSectionSub": "تحكّم في الإشعارات التي ترسلها المنصة",
+        "emailNotif": "طلبات الخدمة الجديدة (بريد)",
+        "emailNotifDesc": "إرسال بريد إلكتروني عند وصول طلبات خدمة جديدة",
         "urgentBookings": "تنبيهات الحجوزات العاجلة",
-        "urgentBookingsDesc": "إرسال رسالة نصية (SMS) عند وجود حجز وشيك خلال ساعتين فأكثر",
+        "urgentBookingsDesc": "إرسال رسالة نصية (SMS) عند وجود حجز يبدأ خلال ساعتين",
         "monthlyReports": "تقارير الأداء الشهرية",
         "monthlyReportsDesc": "تحميل وإرسال تقرير PDF شامل في نهاية كل شهر ميلادي",
         "apiSection": "مفاتيح الوصول (API)",
@@ -9604,6 +9629,7 @@
         "generateNew": "توليد جديد",
         "copy": "نسخ",
         "defaultsNote": "هذه هي القيم الافتراضية ولم يتم حفظ الإعدادات بعد",
+        "lockedNote": "رابط المنصة وبريد الدعم الفني والتوقيت الزمني قيم ثابتة على مستوى المنصة ولا يمكن تعديلها من هنا، وتُعرض جميع الأوقات بتوقيت الرياض.",
         "errors": {
           "required": {
             "platformName": "اسم المنصة مطلوب",

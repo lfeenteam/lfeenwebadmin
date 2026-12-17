@@ -144,6 +144,12 @@
     display: flex;
     align-items: center;
   }
+
+  // BUG-4297: the building's total isn't known yet / couldn't be read — no number is shown.
+  .units-count--loading,
+  .units-count--unavailable {
+    font-weight: 500;
+  }
 }
 
 // The location <p> keeps the global paragraph bottom margin, which pushed the account line far below it.

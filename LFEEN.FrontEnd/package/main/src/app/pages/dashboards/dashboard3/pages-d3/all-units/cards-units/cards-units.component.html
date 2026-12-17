@@ -91,7 +91,17 @@
          <p class="building-meta">
   <i-tabler name="map-pin" class="meta-icon"></i-tabler>
   {{ getLocationLabel(building) }} · 
-  {{ unitsCountKey | appPlural: building.unitsCount }}
+  @switch (building.unitsCountState) {
+    @case ('loading') {
+      <span class="units-count units-count--loading" aria-busy="true">{{ 'd3.allUnits.cardsUnits.unitsCountLoading' | translate }}</span>
+    }
+    @case ('unavailable') {
+      <span class="units-count units-count--unavailable">{{ 'd3.allUnits.cardsUnits.unitsCountUnavailable' | translate }}</span>
+    }
+    @default {
+      {{ unitsCountKey | appPlural: building.unitsCount }}
+    }
+  }
 </p>
             <ng-container *ngTemplateOutlet="accountLine; context: { $implicit: building }"></ng-container>
           </div>

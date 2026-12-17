@@ -120,6 +120,20 @@ $d3-dark:    var(--d3-ink-900);
     text-align: start;
 
     .field-error-icon { display: flex; flex-shrink: 0; width: 16px; height: 16px; margin-top: 2px; }
+
+    .field-retry {
+      all: unset;
+      margin-inline-start: auto;
+      padding: 0 10px;
+      border: 1px solid var(--d3-red-300);
+      border-radius: 8px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+
+      &:hover,
+      &:focus-visible { background: var(--d3-red-50); }
+    }
   }
 
   // ── Resident guest needs a new access code (BUG-4181) ─────
@@ -328,6 +342,9 @@ $d3-dark:    var(--d3-ink-900);
   padding-top: 0 !important;
   max-height: 360px;
 }
+
+// Only there so mat-select can open on an empty list; never seen or announced.
+::ng-deep .change-unit-panel .mat-mdc-option.unit-picker-keep-open { display: none !important; }
 
 ::ng-deep .change-unit-panel .unit-picker-search {
   position: sticky;

@@ -92,6 +92,8 @@ describe('UnitsService building totals (BUG-3915)', () => {
 
   const headerCount = (propertyId: number) =>
     service.paginatedBuildings().find(b => b.id === String(propertyId))?.unitsCount;
+  const headerState = (propertyId: number) =>
+    service.paginatedBuildings().find(b => b.id === String(propertyId))?.unitsCountState;
 
   it('shows each building\'s real total in the published tab, not its units on this page', fakeAsync(() => {
     // Page: 13 units of building 4054 and 7 of building 4053 (20 in all).
@@ -101,8 +103,9 @@ describe('UnitsService building totals (BUG-3915)', () => {
     ];
     openTab('published', data);
 
-    // Before the totals arrive, the page count is shown.
-    expect(headerCount(4054)).toBe(13);
+    // BUG-4297: before the totals arrive, the page count isn't presented as the total.
+    expect(headerState(4054)).toBe('loading');
+    expect(headerState(4053)).toBe('loading');
 
     const counts = http.match(r => isCount(r.urlWithParams));
     expect(counts.length).toBe(2);
@@ -116,6 +119,8 @@ describe('UnitsService building totals (BUG-3915)', () => {
 
     expect(headerCount(4054)).toBe(26);
     expect(headerCount(4053)).toBe(14);
+    expect(headerState(4054)).toBeUndefined();
+    expect(headerState(4053)).toBeUndefined();
     // The raw grouping (used by the unit review screens) is unchanged.
     expect(service.buildingsWithUnitsSignal().find(b => b.id === '4054')!.unitsCount).toBe(13);
   }));
@@ -131,15 +136,38 @@ describe('UnitsService building totals (BUG-3915)', () => {
     expect(headerCount(10)).toBe(4);
   }));
 
-  it('keeps the page count for a building whose count request fails, without breaking the others', fakeAsync(() => {
+  it('marks only the building whose count request fails as unavailable, without breaking the others (BUG-4297)', fakeAsync(() => {
     openTab('published', [unit(1, 1), unit(2, 1), unit(3, 2)]);
     const counts = http.match(r => isCount(r.urlWithParams));
     counts.find(r => params(r).get('propertyId') === '1')!.flush(null, { status: 500, statusText: 'Error' });
     counts.find(r => params(r).get('propertyId') === '2')!.flush(page([], 9));
     settle();
 
-    expect(headerCount(1)).toBe(2);
+    expect(headerState(1)).toBe('unavailable');
+    expect(headerState(2)).toBeUndefined();
     expect(headerCount(2)).toBe(9);
+  }));
+
+  it('marks a building unavailable when the count response has no totalCount (BUG-4297)', fakeAsync(() => {
+    openTab('published', [unit(1, 1)]);
+    http.expectOne(r => isCount(r.urlWithParams)).flush({ data: [] });
+    settle();
+    expect(headerState(1)).toBe('unavailable');
+  }));
+
+  it('does not show the previous tab\'s totals while the new tab\'s totals load (BUG-4297)', fakeAsync(() => {
+    openTab('published', [unit(1, 1)]);
+    http.expectOne(r => isCount(r.urlWithParams)).flush(page([], 7));
+    settle();
+    expect(headerCount(1)).toBe(7);
+
+    openTab('rejected', [unit(2, 1, 4)]);
+    expect(headerState(1)).toBe('loading');
+    const r = http.expectOne(req => isCount(req.urlWithParams));
+    r.flush(page([], 2));
+    settle();
+    expect(headerState(1)).toBeUndefined();
+    expect(headerCount(1)).toBe(2);
   }));
 
   it('never shows fewer than the units actually on the page', fakeAsync(() => {
@@ -168,5 +196,7 @@ describe('UnitsService building totals (BUG-3915)', () => {
 
     expect(http.match(r => isCount(r.urlWithParams)).length).toBe(0);
     expect(headerCount(3)).toBeGreaterThan(0);
+    // No count is pending there, so the header is never stuck on "loading".
+    expect(headerState(3)).toBeUndefined();
   }));
 });

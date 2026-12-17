@@ -43,6 +43,12 @@ interface BuildingTotalsRequest {
   accountId: string;
 }
 
+/** The building totals together with the request they answer, so stale totals are never shown. */
+interface BuildingTotalsResult {
+  request: BuildingTotalsRequest | undefined;
+  totals: Map<string, number | null>;
+}
+
 export interface FilterItem {
   value: string;
   labelKey: string;
@@ -208,30 +214,35 @@ export class UnitsService {
    * Requested only after the page itself has arrived, so the filters read here are the ones
    * that page was loaded with.
    */
+  private readonly _buildingTotalsRequest = computed((): BuildingTotalsRequest | undefined => {
+    if (!this._unitsResource.value()) return undefined;
+    const tab = this.activeTab();
+    // That tab already pulls every unit of both its statuses, so the page count is the total.
+    if (tab === 'pendingChanges') return undefined;
+    const status = tab === 'banned' ? 'Banned' : this.tabToStatus(tab);
+    if (status === undefined) return undefined;
+    const propertyIds = this.buildingsWithUnitsSignal().map(b => b.id);
+    if (propertyIds.length === 0) return undefined;
+    return {
+      propertyIds,
+      status,
+      search:    this.search.applied(),
+      accountId: this.accountId(),
+    };
+  });
+
   private readonly _buildingTotalsResource = rxResource({
-    request: (): BuildingTotalsRequest | undefined => {
-      if (!this._unitsResource.value()) return undefined;
-      const tab = this.activeTab();
-      // That tab already pulls every unit of both its statuses, so the page count is the total.
-      if (tab === 'pendingChanges') return undefined;
-      const status = tab === 'banned' ? 'Banned' : this.tabToStatus(tab);
-      if (status === undefined) return undefined;
-      const propertyIds = this.buildingsWithUnitsSignal().map(b => b.id);
-      if (propertyIds.length === 0) return undefined;
-      return {
-        propertyIds,
-        status,
-        search:    this.search.applied(),
-        accountId: this.accountId(),
-      };
-    },
+    request: () => this._buildingTotalsRequest(),
     loader: ({ request }) => {
-      if (!request) return of(new Map<string, number | null>());
+      if (!request) return of<BuildingTotalsResult>({ request, totals: new Map() });
       const { propertyIds, ...filters } = request;
       return forkJoin(
         propertyIds.map(propertyId => this.countUnitsInBuilding({ ...filters, propertyId }))
       ).pipe(
-        map(counts => new Map(propertyIds.map((id, i) => [id, counts[i]] as const)))
+        map((counts): BuildingTotalsResult => ({
+          request,
+          totals: new Map(propertyIds.map((id, i) => [id, counts[i]] as const)),
+        }))
       );
     },
   });
@@ -260,17 +271,29 @@ export class UnitsService {
 
   /**
    * What the units page shows: the page's buildings with their real totals (BUG-3915). The
-   * page count stays until the totals arrive, or when a building's total couldn't be read,
-   * and the number never drops below the units actually shown. `units` keeps its reference,
-   * so the unit cards don't re-render when the totals land.
+   * number never drops below the units actually shown. When a building's total is still
+   * loading, or couldn't be read, its page count is NOT shown as the total (BUG-4297):
+   * `unitsCountState` tells the card to show "loading" / "unavailable" instead, and only for
+   * that building. Totals left over from a previous request (another page, tab or filter)
+   * are never used. `units` keeps its reference, so the unit cards don't re-render when the
+   * totals land.
    */
   readonly paginatedBuildings = computed<BuildingWithUnits[]>(() => {
     const buildings = this.buildingsWithUnitsSignal();
-    const totals = this._buildingTotalsResource.value();
-    if (!totals) return buildings;
-    return buildings.map(b => {
+    const request = this._buildingTotalsRequest();
+    // No count needed (e.g. pending-changes loads every unit): the page count is the total.
+    if (!request) return buildings;
+    const result = this._buildingTotalsResource.value();
+    const totals = result?.request === request ? result.totals : undefined;
+    const failed = this._buildingTotalsResource.status() === ResourceStatus.Error;
+    return buildings.map((b): BuildingWithUnits => {
+      if (!totals || !totals.has(b.id)) {
+        return { ...b, unitsCountState: failed ? 'unavailable' : 'loading' };
+      }
       const total = totals.get(b.id);
-      return total == null ? b : { ...b, unitsCount: Math.max(total, b.units.length) };
+      return total == null
+        ? { ...b, unitsCountState: 'unavailable' }
+        : { ...b, unitsCount: Math.max(total, b.units.length) };
     });
   });
 

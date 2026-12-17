@@ -6,8 +6,8 @@ import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { TablerIconsModule } from 'angular-tabler-icons';
 import { MaterialModule } from 'src/app/material.module';
 import { ToastrService } from 'ngx-toastr';
-import { filter } from 'rxjs';
 import { format } from 'date-fns';
+import { guardDialogDismiss, textChanged } from 'src/app/utils/guard-dialog-dismiss.util';
 import { parseApiUtc } from 'src/app/utils/date-format.util';
 import {
   CATEGORIES_REQUIRING_REASON,
@@ -103,11 +103,24 @@ export class WalletAdjustDialogComponent {
       });
     }
 
+    this.initialReason = this.reason;
     // There's no server-side undo for an adjustment, so dismissing by backdrop/Esc
     // is only ever a cancel before submit — never a way to skip past a recorded result.
-    dialogRef.disableClose = true;
-    dialogRef.backdropClick().subscribe(() => this.close());
-    dialogRef.keydownEvents().pipe(filter(e => e.key === 'Escape')).subscribe(() => this.close());
+    // Before submit it asks first when something was entered (BUG-4246).
+    guardDialogDismiss({ dialogRef, isDirty: () => this.isDirty, isBusy: () => this.submitting, close: () => this.close() });
+  }
+
+  private readonly initialReason: string;
+
+  /** Entered but not recorded yet. After the result (success / pending) nothing can be lost. */
+  private get isDirty(): boolean {
+    if (this.step !== 'form' && this.step !== 'confirm') return false;
+    return this.amount !== null
+      || this.files.length > 0
+      || this.shouldNotExist
+      || this.direction !== 'Credit'
+      || this.category !== (this.isCorrection ? 'Correction' : null)
+      || textChanged(this.reason, this.initialReason);
   }
 
   get currentDir(): 'rtl' | 'ltr' {

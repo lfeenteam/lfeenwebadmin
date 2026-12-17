@@ -17,6 +17,7 @@ import { toLatinDigits } from '../../../../utils/digits.util';
 import { RovingFocusDirective } from '../../../../directives/roving-focus.directive';
 import { FieldErrorDirective } from '../../../../directives/field-error.directive';
 import { focusFirstInvalid } from 'src/app/utils/focus-first-invalid.util';
+import { guardDialogDismiss } from 'src/app/utils/guard-dialog-dismiss.util';
 
 /** An option key as the API reads it: trimmed, Arabic-Indic/Persian digits as 0-9 («١» → «1», BUG-4032). */
 export function normalizeOptionDigit(value: unknown): string {
@@ -160,6 +161,25 @@ export class CallScriptDialogComponent {
 
     // Call timer on the phone preview (decorative).
     interval(1000).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(n => this.callSec.set(n + 1));
+
+    this.initialSnapshot = this.formSnapshot();
+    // Esc / backdrop ask first when something was changed; never mid-save (BUG-4246).
+    guardDialogDismiss({ dialogRef, isDirty: () => this.formSnapshot() !== this.initialSnapshot, isBusy: () => this.submitting(), close: () => this.close() });
+  }
+
+  private readonly initialSnapshot: string;
+
+  /** The form as it would be sent (trimmed), so typing then deleting isn't an edit. */
+  private formSnapshot(): string {
+    const v = this.form.getRawValue();
+    return JSON.stringify([
+      v.scenarioType ?? '',
+      `${v.audioFileUrl ?? ''}`.trim(),
+      !!v.isActive,
+      (v.options ?? []).map((o: { digit?: string; description?: string; responseMessageFileUrl?: string | null }) => [
+        `${o.digit ?? ''}`.trim(), `${o.description ?? ''}`.trim(), `${o.responseMessageFileUrl ?? ''}`.trim(),
+      ]),
+    ]);
   }
 
   // ── Phone preview + readiness rings (display only) ──
@@ -496,9 +516,8 @@ export class CallScriptDialogComponent {
     this.dialogRef.close();
   }
 
-  // Backdrop click / Esc must not discard an in-flight save either.
+  // Backdrop click / Esc are ignored while this is on (guardDialogDismiss keeps disableClose on).
   private setSubmitting(value: boolean): void {
     this.submitting.set(value);
-    this.dialogRef.disableClose = value;
   }
 }

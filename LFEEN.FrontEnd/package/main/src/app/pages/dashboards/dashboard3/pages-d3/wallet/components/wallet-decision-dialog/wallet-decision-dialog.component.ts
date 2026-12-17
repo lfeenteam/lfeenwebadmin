@@ -12,7 +12,16 @@ export interface WalletDecisionDialogData {
   amountText: string;
   isCredit: boolean;
   merchantLabel: string;
+  /** Short account id under the name, when a name is shown (BUG-4132). */
+  merchantIdHint?: string | null;
   requestedBy: string | null;
+  /** Already formatted; null when the API didn't send the balance (BUG-4132). */
+  currentBalanceText?: string | null;
+  balanceAfterText?: string | null;
+  /** A debit larger than the balance — the server refuses to approve it. */
+  insufficientBalance?: boolean;
+  currencyIconSrc?: string;
+  isTextCurrency?: boolean;
 }
 
 /** `undefined` = cancelled. For a rejection, `reason` is what the admin typed (may be empty). */

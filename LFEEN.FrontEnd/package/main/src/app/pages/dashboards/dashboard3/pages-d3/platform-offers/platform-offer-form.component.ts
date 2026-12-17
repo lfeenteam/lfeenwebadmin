@@ -44,6 +44,7 @@ import { CoreService } from 'src/app/services/core.service';
 import { extractApiErrorMessage, extractApiFieldErrors } from '../../utils/api-error.util';
 import { SingleDateCalendarComponent } from '../all-bookings/components/single-date-calendar/single-date-calendar.component';
 import { BookingUnitOption, PublishedUnitsPage } from '../all-bookings/interfaces/booking.model';
+import { PagedListState, PagedQuery } from '../../utils/paged-list-state';
 import { BookingService } from '../all-bookings/services/booking.service';
 import { TimeSelectComponent } from './components/time-select/time-select.component';
 import {
@@ -165,10 +166,13 @@ export class PlatformOfferFormComponent implements OnInit, HasUnsavedChanges {
   unitsFailed = signal(false);
   /** The text in the picker's search box. */
   unitSearchText = signal('');
-  /** The search the shown results belong to (load-more continues it). */
-  private unitQuery = { search: '', page: 1 };
+  /**
+   * Which page to ask for next and what a failed page means (BUG-4205: a failed page is
+   * retried, never skipped). The signals above mirror it for the template.
+   */
+  private unitPaging = new PagedListState<BookingUnitOption>();
   private unitSearch$ = new Subject<string>();
-  private unitLoad$ = new Subject<{ search: string; page: number }>();
+  private unitLoad$ = new Subject<PagedQuery>();
   /**
    * Names of every unit seen so far — search results and the offer's saved units —
    * so a selected unit keeps its name after the search moves on.
@@ -401,14 +405,14 @@ export class PlatformOfferFormComponent implements OnInit, HasUnsavedChanges {
         map((s) => s.trim()),
         distinctUntilChanged(),
       )
-      .subscribe((search) => this.unitLoad$.next({ search, page: 1 }));
+      .subscribe((search) => this.unitLoad$.next(this.unitPaging.first(search)));
     this.unitLoad$
       .pipe(
         // BUG-4171: no unit search without Units.View.
         filter(() => this.canListUnits()),
         // A newer search or page cancels the one in flight, so stale results never land.
         switchMap((q) => {
-          this.unitQuery = q;
+          this.unitPaging.begin(q);
           this.unitsLoading.set(true);
           this.unitsFailed.set(false);
           return this.bookingService
@@ -421,26 +425,20 @@ export class PlatformOfferFormComponent implements OnInit, HasUnsavedChanges {
         }),
       )
       .subscribe(({ q, r }) => {
-        this.unitsLoading.set(false);
         if (!r) {
-          this.unitsFailed.set(true);
-          if (q.page === 1) {
-            this.unitResults.set([]);
-            this.unitHasMore.set(false);
-          }
-          return;
+          this.unitPaging.fail(q);
+        } else {
+          r.items.forEach((u) => this.unitLabels.set(u.id, u.name));
+          this.unitPaging.succeed(q, r);
         }
-        r.items.forEach((u) => this.unitLabels.set(u.id, u.name));
-        if (q.page === 1) this.unitResults.set(r.items);
-        else
-          this.unitResults.update((prev) => {
-            const seen = new Set(prev.map((u) => u.id));
-            return [...prev, ...r.items.filter((u) => !seen.has(u.id))];
-          });
-        this.unitTotal.set(r.totalCount);
-        this.unitHasMore.set(r.hasMore);
+        const p = this.unitPaging;
+        this.unitsLoading.set(p.loading);
+        this.unitsFailed.set(p.failed);
+        this.unitResults.set(p.items);
+        this.unitTotal.set(p.total);
+        this.unitHasMore.set(p.hasMore);
       });
-    this.unitLoad$.next({ search: '', page: 1 });
+    this.unitLoad$.next(this.unitPaging.first(''));
   }
 
   unitSearchChanged(value: string) {
@@ -448,15 +446,17 @@ export class PlatformOfferFormComponent implements OnInit, HasUnsavedChanges {
     this.unitSearch$.next(value);
   }
 
+  /** Scroll / «more»: the page after the last one that arrived — never while loading or after a failure (BUG-4205). */
   loadMoreUnits(e?: Event) {
     e?.stopPropagation();
-    if (this.unitsLoading() || !this.unitHasMore()) return;
-    this.unitLoad$.next({ ...this.unitQuery, page: this.unitQuery.page + 1 });
+    const q = this.unitPaging.next();
+    if (q) this.unitLoad$.next(q);
   }
 
+  /** Asks again for the very page that failed. */
   retryUnits(e?: Event) {
     e?.stopPropagation();
-    this.unitLoad$.next({ ...this.unitQuery });
+    this.unitLoad$.next(this.unitPaging.retry());
   }
 
   private unitPanelScroll?: { el: HTMLElement; fn: () => void };

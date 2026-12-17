@@ -21,6 +21,8 @@ import { APP_RUNTIME_PERMISSIONS, hasAppRuntimePermission } from '../interfaces/
 import { ControlCenterService } from '../services/control-center.service';
 import { PhoneFrameComponent } from '../phone-frame/phone-frame.component';
 import { RovingFocusDirective } from '../../../directives/roving-focus.directive';
+import { MatDialog } from '@angular/material/dialog';
+import { confirmLeaveUnsaved } from 'src/app/utils/confirm-leave-unsaved.util';
 
 const MESSAGE_MAX = 1000;
 const STORE_URL = /^(https?|itms-apps|market):\/\/\S+$/i;
@@ -61,6 +63,7 @@ export class AppUpdatesComponent implements OnInit {
   private translate = inject(TranslateService);
   private toastr = inject(ToastrService);
   private fb = inject(FormBuilder);
+  private dialog = inject(MatDialog);
   private login = inject(LoginService);
   private service = inject(ControlCenterService);
 
@@ -164,16 +167,40 @@ export class AppUpdatesComponent implements OnInit {
 
   // ── Target selection ────────────────────────────────────────
 
-  selectApp(app: ControlCenterApp): void {
-    if (app === this.selectedApp || this.saving) return;
-    this.selectedApp = app;
-    this.load();
+  /**
+   * Edits not saved yet (BUG-4245). False while the releases load or failed to load: the
+   * form then shows nothing the admin typed for this app.
+   */
+  hasUnsavedChanges(): boolean {
+    return this.canManage && this.form.dirty && !this.loading && !this.loadError;
   }
 
-  selectPlatform(platform: ControlCenterPlatform): void {
+  /**
+   * Runs `action` right away when nothing would be lost; otherwise only after the admin agrees
+   * to drop the edits. Synchronous in the first case, so nothing changes for a clean form.
+   */
+  private afterDiscard(action: () => void): void | Promise<void> {
+    if (!this.hasUnsavedChanges()) return action();
+    return confirmLeaveUnsaved(this.dialog).then(leave => { if (leave) action(); });
+  }
+
+  selectApp(app: ControlCenterApp): void | Promise<void> {
+    if (app === this.selectedApp || this.saving) return;
+    return this.afterDiscard(() => {
+      // Another pick may have landed while the confirm was open.
+      if (app === this.selectedApp || this.saving) return;
+      this.selectedApp = app;
+      this.load();
+    });
+  }
+
+  selectPlatform(platform: ControlCenterPlatform): void | Promise<void> {
     if (platform === this.selectedPlatform || this.saving) return;
-    this.selectedPlatform = platform;
-    this.applyPlatform();
+    return this.afterDiscard(() => {
+      if (platform === this.selectedPlatform || this.saving) return;
+      this.selectedPlatform = platform;
+      this.applyPlatform();
+    });
   }
 
   setPolicy(policy: UpdatePolicy): void {

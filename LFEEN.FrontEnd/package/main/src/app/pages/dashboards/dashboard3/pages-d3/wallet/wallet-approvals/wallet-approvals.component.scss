@@ -104,6 +104,47 @@
   &:hover { text-decoration: underline; }
 }
 
+.merchant-id { unicode-bidi: isolate; }
+
+// ── Balance (BUG-4132) ──────────────────────────────────────
+.balance-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+
+  & + & { margin-top: 4px; }
+}
+
+.balance-label { font-size: 10px; font-weight: 600; color: var(--d3-ink-500); }
+
+.balance-value {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--d3-ink-900);
+  white-space: nowrap;
+
+  &.is-negative { color: var(--d3-red-700); }
+}
+
+.balance-warning {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 6px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--d3-red-50);
+  color: var(--d3-red-700);
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.attach-size { margin-inline-start: 4px; font-size: 11px; color: var(--d3-ink-500); }
+
 .entry-description {
   display: block;
   overflow: hidden;
@@ -228,8 +269,8 @@
     background: var(--d3-ink-0);
 
     td { padding: 8px 12px !important; }
-    td:nth-child(1), td:nth-child(2), td:nth-child(5), td:nth-child(6) { grid-column: 1 / -1; }
-    td:nth-child(6) { border-top: 1px solid var(--d3-slate-100); }
+    td:nth-child(1), td:nth-child(2), td:nth-child(5), td:nth-child(6), td:nth-child(7) { grid-column: 1 / -1; }
+    td:nth-child(7) { border-top: 1px solid var(--d3-slate-100); }
   }
 
   .row-actions { justify-content: stretch; }
