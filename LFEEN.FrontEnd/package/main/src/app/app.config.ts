@@ -26,7 +26,8 @@ import { TranslateLoader, TranslateModule } from '@ngx-translate/core';
 import { HttpLoaderFactory } from './services/fresh-translate.loader';
 
 import { ToastrModule } from 'ngx-toastr';
-import { provideToastr } from 'ngx-toastr';
+import { provideToastr, ToastrService } from 'ngx-toastr';
+import { SessionAwareToastrService } from './services/session-aware-toastr.service';
 import { AuthInterceptor } from './guards/auth.interceptor';
 import { ServiceBusyInterceptor } from './guards/service-busy.interceptor';
 import { SidebarCountsInterceptor } from './guards/sidebar-counts.interceptor';
@@ -139,5 +140,8 @@ export const appConfig: ApplicationConfig = {
         },
       })
     ),
+    // Last, so it wins over ngx-toastr's own ToastrService: no raw error toast on top of
+    // the login page's "session ended" banner (BUG-4325).
+    { provide: ToastrService, useClass: SessionAwareToastrService },
   ],
 };

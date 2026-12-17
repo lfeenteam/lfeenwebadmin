@@ -6419,6 +6419,7 @@
         "noMessages": "No messages yet",
         "reconnecting": "Offline — reconnecting…",
         "placeholder": "Type your reply...",
+        "sendBtn": "Send reply",
         "resolveBtn": "Close & Resolve",
         "tooLong": "The message must not exceed 4,000 characters"
       },

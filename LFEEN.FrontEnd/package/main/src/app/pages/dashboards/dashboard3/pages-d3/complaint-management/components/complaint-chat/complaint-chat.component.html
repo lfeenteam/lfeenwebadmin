@@ -143,8 +143,11 @@
   @if (!readOnly && canManage()) {
   <div class="chat-composer">
     <div class="chat-footer">
-      <button class="send-btn" type="button" (click)="send()" [disabled]="!canSend">
-        <i-tabler name="send-2" class="icon-22"></i-tabler>
+      <!-- BUG-4326: icon-only button needs an accessible name -->
+      <button class="send-btn" type="button" (click)="send()" [disabled]="!canSend"
+              [attr.aria-label]="'d3.complaints.chat.sendBtn' | translate"
+              [title]="'d3.complaints.chat.sendBtn' | translate">
+        <i-tabler name="send-2" class="icon-22" aria-hidden="true"></i-tabler>
       </button>
       <input
         type="text"

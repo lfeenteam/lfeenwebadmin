@@ -1,4 +1,4 @@
-import { Injectable } from '@angular/core';
+import { Injectable, inject } from '@angular/core';
 import {
   HttpEvent,
   HttpHandler,
@@ -13,9 +13,12 @@ import { LoginService } from '../pages/dashboards/dashboard3/services/login/logi
 import { safeReturnUrl } from './return-url.util';
 import { isSessionClosedError, sessionEndReason } from './session-end.util';
 import { CoreService } from '../services/core.service';
+import { SessionEndingState } from './session-ending.state';
 
 @Injectable()
 export class AuthInterceptor implements HttpInterceptor {
+  private readonly sessionEnding = inject(SessionEndingState);
+
   constructor(
     private loginService: LoginService,
     private router: Router,
@@ -98,6 +101,9 @@ export class AuthInterceptor implements HttpInterceptor {
   }
 
   private logoutAndRedirect(error: unknown): Observable<never> {
+    // The login page's banner says why; the page that made this request still gets the
+    // error, but must not toast it (raw "Invalid refresh token." on top) — BUG-4325.
+    this.sessionEnding.begin();
     // Several requests can fail together: log out and redirect once.
     if (this.loginService.isLoggedIn()) {
       // The server already refused this session — nothing left to revoke there.

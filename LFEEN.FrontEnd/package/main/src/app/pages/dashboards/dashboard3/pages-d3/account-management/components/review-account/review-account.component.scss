@@ -854,6 +854,7 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
 .ra-btn-no {
   flex: 1;
   height: 44px;
+  min-height: 44px; // keeps the touch target if a column layout lets flex shrink it (BUG-4328)
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -918,6 +919,9 @@ i-tabler[class*='icon-'] {
 @media (max-width: 440px) {
   .ra-facts, .ra-steps, .ra-grid { grid-template-columns: minmax(0, 1fr); }
   .ra-actions { flex-direction: column; }
+  // In a column, flex:1 (basis 0) overrides height:44px and squashes the buttons
+  // to one text line. Size them from their height instead; width still stretches.
+  .ra-btn-ok, .ra-btn-no { flex: 0 0 auto; }
 }
 
 @media (prefers-reduced-motion: reduce) {
