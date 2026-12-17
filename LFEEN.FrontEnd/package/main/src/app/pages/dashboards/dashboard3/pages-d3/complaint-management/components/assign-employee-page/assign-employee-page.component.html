@@ -120,7 +120,9 @@
       </table>
     </div>
 
-    <div class="assign-pagination" [hidden]="employeesError()">
+    <!-- BUG-4123: @if, not [hidden] — .assign-pagination's display:flex overrides the hidden attribute. -->
+    @if (!employeesError()) {
+    <div class="assign-pagination">
       <div class="pagination-controls">
         <button
           class="page-nav-btn" [attr.aria-label]="'common.pagination.previousPage' | translate"
@@ -156,6 +158,7 @@
 
       <span class="pagination-total">{{ paginationSummary }}</span>
     </div>
+    }
 
     <div class="assign-footer">
       @if (selected(); as picked) {

@@ -132,7 +132,11 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  flex: 1;
+  // A real basis, not `flex: 1` (basis 0): with basis 0 the row never wraps it, so on a phone
+  // it was squeezed next to the date — the category overflowed onto the date and the reason
+  // shrank to nothing (BUG-4132 retest). Now it drops to its own line when there's no room,
+  // and still grows to fill the row on wider screens.
+  flex: 1 1 220px;
   min-width: 0;
 }
 
@@ -146,7 +150,8 @@
   color: var(--d3-slate-600);
 }
 
-.pending-by { font-size: 11px; font-weight: 600; color: var(--d3-ink-500); }
+// min-width: 0 lets a long requester name wrap instead of widening the row.
+.pending-by { font-size: 11px; font-weight: 600; color: var(--d3-ink-500); min-width: 0; }
 
 .adjust-btn {
   all: unset;

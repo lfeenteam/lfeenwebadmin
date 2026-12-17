@@ -81,6 +81,7 @@ describe('AssignEmployeePageComponent employee list errors (BUG-4123)', () => {
 
   const text = () => (fixture.nativeElement as HTMLElement).textContent ?? '';
   const retryBtn = () => (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('.employees-retry-btn');
+  const pagination = () => (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('.assign-pagination');
 
   it('403: shows a no-permission error with retry instead of "no matching employees"', () => {
     setup(() => throwError(() => httpError(403)));
@@ -91,7 +92,9 @@ describe('AssignEmployeePageComponent employee list errors (BUG-4123)', () => {
     expect(text()).toContain('d3.complaints.assignDialog.employeesForbidden');
     expect(text()).not.toContain('d3.complaints.assignDialog.empty');
     expect(retryBtn()).not.toBeNull();
-    expect((fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('.assign-pagination')!.hidden).toBeTrue();
+    // Gone from the DOM — a [hidden] attribute alone lost to the class's display:flex on staging.
+    expect(pagination()).toBeNull();
+    expect(text()).not.toContain('عرض 0 من أصل 0');
   });
 
   it('500 / network: shows the generic load error', () => {
@@ -100,6 +103,7 @@ describe('AssignEmployeePageComponent employee list errors (BUG-4123)', () => {
     expect(fixture.componentInstance.employeesForbidden()).toBeFalse();
     expect(text()).toContain('d3.complaints.assignDialog.employeesLoadError');
     expect(text()).not.toContain('d3.complaints.assignDialog.empty');
+    expect(pagination()).toBeNull();
   });
 
   it('retry refetches and, on success, shows the employees and clears the error', () => {
@@ -115,6 +119,10 @@ describe('AssignEmployeePageComponent employee list errors (BUG-4123)', () => {
     expect(retryBtn()).toBeNull();
     expect(text()).toContain('أحمد علي');
     expect(text()).not.toContain('d3.complaints.assignDialog.employeesLoadError');
+    // The pager and summary come back, visibly, once the list loads.
+    expect(pagination()).not.toBeNull();
+    expect(getComputedStyle(pagination()!).display).not.toBe('none');
+    expect(text()).toContain('عرض 2 من أصل 2 موظف');
   });
 
   it('a later search clears the error state before the new request', fakeAsync(() => {
@@ -136,6 +144,9 @@ describe('AssignEmployeePageComponent employee list errors (BUG-4123)', () => {
     expect(fixture.componentInstance.employeesError()).toBeFalse();
     expect(text()).toContain('d3.complaints.assignDialog.empty');
     expect(retryBtn()).toBeNull();
+    // Unchanged: a real empty result still shows the pager with "0 of 0".
+    expect(pagination()).not.toBeNull();
+    expect(text()).toContain('عرض 0 من أصل 0 موظف');
   });
 
   it('unchanged: a successful result lists employees and selecting one enables confirm', () => {
