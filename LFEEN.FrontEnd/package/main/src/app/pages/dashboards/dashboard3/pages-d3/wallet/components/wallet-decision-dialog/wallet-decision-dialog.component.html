@@ -22,7 +22,13 @@
     </div>
     <div class="decision-row">
       <span class="row-label">{{ 'd3.wallet.table.amount' | translate }}</span>
-      <span class="row-value amount" [class.amount-credit]="data.isCredit" [class.amount-debit]="!data.isCredit">{{ data.amountText }}</span>
+      <!-- BUG-4434: the riyal icon, as on the balance rows and the table's amount column. -->
+      <span class="row-value amount" [class.amount-credit]="data.isCredit" [class.amount-debit]="!data.isCredit">
+        {{ data.amountText }}
+        @if (data.currencyIconSrc) {
+          <img [src]="data.currencyIconSrc" alt="" class="riyal-icon-sm" [class.is-text-currency]="data.isTextCurrency">
+        }
+      </span>
     </div>
     @if (data.currentBalanceText) {
       <div class="decision-row">

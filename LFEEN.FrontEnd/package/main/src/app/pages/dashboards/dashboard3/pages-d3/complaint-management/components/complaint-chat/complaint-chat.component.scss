@@ -137,6 +137,8 @@
     font-weight: 800;
     line-height: 1.25;
     max-width: 230px;
+    // BUG-4436: hug the text so dir="auto" never pushes a short name to the other side of the header
+    align-self: flex-start;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;

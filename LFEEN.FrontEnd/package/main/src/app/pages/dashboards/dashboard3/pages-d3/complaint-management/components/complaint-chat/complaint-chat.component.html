@@ -12,7 +12,8 @@
           {{ complaint.clientInitials }}
         </div>
         <div class="client-meta">
-          <span class="client-name">{{ displayClientName }}</span>
+          <!-- BUG-4436: dir="auto" so a long Arabic name is cut at its end (not its start) on /en, + full name on hover -->
+          <span class="client-name" dir="auto" [title]="displayClientName">{{ displayClientName }}</span>
           @if (complaint.ticketId) {
             <span class="client-ticket">{{ complaint.ticketId }}</span>
           }

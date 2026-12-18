@@ -130,6 +130,14 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
   min-width: 0;
 }
 
+// Long unbroken text (a Google Maps link in a title, description or rejection reason) wraps inside
+// the card instead of being clipped by .acg-group. Text only, so button labels never break mid-word.
+.acg-doc,
+.acg-trans > div,
+.acg-reason {
+  overflow-wrap: anywhere;
+}
+
 .acg-top {
   display: flex;
   flex-wrap: wrap;

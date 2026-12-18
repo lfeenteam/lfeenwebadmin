@@ -258,6 +258,9 @@
   font-size: 14px;
   font-weight: 400;
   white-space: pre-line; // keep the line breaks of the complaint description
+  // A pasted link or long unspaced word wraps inside the card instead of running past it
+  // (clipped by .convo-card, or pushing the employee page sideways) — BUG-4438.
+  overflow-wrap: anywhere;
 }
 
 .attachment-section {
@@ -467,6 +470,7 @@
   font-weight: 500;
   line-height: 1.9;
   white-space: pre-line; // keep the line breaks of multi-line replies and notes
+  overflow-wrap: anywhere; // long links / unspaced words wrap inside the card (BUG-4438)
 }
 
 .support-reply-footer {

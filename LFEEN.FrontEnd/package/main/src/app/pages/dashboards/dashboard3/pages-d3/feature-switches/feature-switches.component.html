@@ -147,7 +147,7 @@
               <span class="fs-ic"><i-tabler [name]="icon(f.key)" class="icon-18"></i-tabler></span>
               <div class="fs-c-feature__body">
                 <div class="fs-c-feature__title">
-                  <button type="button" class="fs-open" [attr.aria-expanded]="openKey === f.key"
+                  <button type="button" class="fs-open" [attr.aria-expanded]="openKey === f.key" [attr.title]="name(f)"
                     (click)="$event.stopPropagation(); openDrawer(f)">{{ name(f) }}</button>
                   <code class="fs-key">{{ f.key }}</code>
                 </div>

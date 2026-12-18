@@ -135,10 +135,12 @@
                         }
                       }
                       @for (f of flags; track f.key) {
-                        <button mat-menu-item (click)="toggleFlag(c, f.key)">
+                        <!-- A checkbox item with its state in text too, not only the icon; turning it off asks first (BUG-4423). -->
+                        <button mat-menu-item role="menuitemcheckbox" [attr.aria-checked]="!!c[f.key]" (click)="toggleFlag(c, f.key)">
                           <span class="menu-item-row">
-                            <i-tabler [name]="c[f.key] ? 'square-check' : 'square'" class="icon-16"></i-tabler>
+                            <i-tabler [name]="c[f.key] ? 'square-check' : 'square'" class="icon-16" aria-hidden="true"></i-tabler>
                             {{ ('d3.connect.connections.flags.' + f.key) | translate }}
+                            <span class="cc-menu-state" [class.on]="c[f.key]">{{ (c[f.key] ? 'd3.connect.connections.on' : 'd3.connect.connections.off') | translate }}</span>
                           </span>
                         </button>
                       }

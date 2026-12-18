@@ -31,6 +31,16 @@ const ROLES: PageAccessRule = {
   permissionPrefixes: ['roles'],
 };
 
+/**
+ * The complaints page's permission modules (BUG-4242): each of its tabs has its own —
+ * Complaints.*, ClientTickets.*, MerchantTickets.* (hosttickets/tickets are older names
+ * of it) and TicketsOverview.View. Holding any of them opens the page; the page then
+ * shows only the admin's own tabs (visibleComplaintTabs).
+ */
+export const COMPLAINT_PERMISSION_PREFIXES = [
+  'complaints', 'clienttickets', 'merchanttickets', 'hosttickets', 'tickets', 'ticketsoverview',
+];
+
 export const PAGE_ACCESS = {
   dashboard:        { sidebarKeys: ['dashboard'], permissionPrefixes: ['dashboard'] },
   buildings:        { sidebarKeys: ['properties'], permissionPrefixes: ['properties', 'buildings'] },
@@ -65,7 +75,7 @@ export const PAGE_ACCESS = {
   additionalConditions: { sidebarKeys: ['additional-conditions'],
                           permissionPrefixes: ['additionalconditions', 'accounts', 'properties', 'units'] },
   wallet:           { permissionPrefixes: ['wallet'] },
-  complaints:       { sidebarKeys: ['complaints'], permissionPrefixes: ['complaints', 'clienttickets', 'hosttickets', 'tickets'] },
+  complaints:       { sidebarKeys: ['complaints'], permissionPrefixes: COMPLAINT_PERMISSION_PREFIXES },
   bookings:         { sidebarKeys: ['bookings'], permissionPrefixes: ['bookings'] },
   contactUs:        { sidebarKeys: ['contact-us', 'contactus', 'contact_us'], permissionPrefixes: ['contactus'] },
   platformOffers:   { sidebarKeys: ['platform-offers'], permissionPrefixes: ['platformoffers', 'offers'] },

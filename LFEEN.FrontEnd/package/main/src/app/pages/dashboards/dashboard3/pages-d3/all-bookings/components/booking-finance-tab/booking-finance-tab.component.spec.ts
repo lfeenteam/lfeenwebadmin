@@ -28,6 +28,7 @@ const AR = {
       discount: 'خصم {{amount}}',
       cancellation: '{{amount}} أُسقطت بالإلغاء',
       noShow: '{{amount}} أُسقطت لعدم الحضور',
+      expiry: '{{amount}} أُسقطت لانتهاء صلاحية الحجز',
       earlyCheckout: '{{amount}} أُسقطت بسبب الخروج المبكر',
       fees: 'رسوم {{amount}}',
     },
@@ -35,11 +36,13 @@ const AR = {
       discount: 'الخصم',
       cancellation: 'المُسقَط بسبب الإلغاء',
       noShow: 'المُسقَط لعدم حضور الضيف',
+      expiry: 'المُسقَط بسبب انتهاء الصلاحية',
       earlyCheckout: 'المُسقَط بسبب الخروج المبكر',
     },
     waivedNote: {
       cancellation: 'أُلغي الحجز، فلا يوجد مبلغ مستحق',
       noShow: 'لم يحضر الضيف، فلا يوجد مبلغ مستحق',
+      expiry: 'انتهت صلاحية الحجز، فلا يوجد مبلغ مستحق',
     },
     refundDue: 'مستحق للضيف (استرداد)',
     noDeposit: 'لا يوجد مبلغ تأمين لهذه الوحدة',
@@ -125,6 +128,23 @@ describe('BookingFinanceTabComponent (BUG-2646)', () => {
     const el = render({ pricePerNight: 600, baseRentAmount: 600, additionalFeesAmount: 0, discountAmount: 600, totalRentAmount: 0 }, 'no_show');
     expect(text(el, '[data-testid=finance-hero-breakdown]')).toBe('لم يحضر الضيف، فلا يوجد مبلغ مستحق');
     expect(text(el, '[data-testid=finance-reduction-row]')).toContain('المُسقَط لعدم حضور الضيف');
+  });
+
+  it('BUG-4444: expired booking with total 0 (261213134914768): says it expired, not a discount', () => {
+    const el = render({ pricePerNight: 730, baseRentAmount: 730, additionalFeesAmount: 0, discountAmount: 730, totalRentAmount: 0, discountReason: null }, 'expired');
+    expect(text(el, '[data-testid=finance-hero-breakdown]')).toBe('انتهت صلاحية الحجز، فلا يوجد مبلغ مستحق');
+    expect(text(el, '[data-testid=finance-hero-breakdown]')).not.toContain('خصم');
+    const row = text(el, '[data-testid=finance-reduction-row]');
+    expect(row).toContain('المُسقَط بسبب انتهاء الصلاحية');
+    expect(row).toContain('−730');
+    expect(row).not.toContain('الخصم');
+    expect(el.querySelector('[data-testid=finance-early-checkout-row]')).toBeNull();
+  });
+
+  it('BUG-4444: expired booking with a real coupon and a total above 0 keeps the discount', () => {
+    const el = render({ baseRentAmount: 1000, additionalFeesAmount: 0, discountAmount: 50, totalRentAmount: 950 }, 'expired');
+    expect(text(el, '[data-testid=finance-hero-breakdown]')).toBe('إيجار 1,000 − خصم 50');
+    expect(text(el, '[data-testid=finance-reduction-row]')).toContain('الخصم');
   });
 
   it('cancelled booking with a partial charge: shows the amount waived by the cancellation', () => {

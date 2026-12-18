@@ -187,7 +187,9 @@
                       <span class="tw-grid tw-h-9 tw-w-9 tw-shrink-0 tw-place-items-center tw-rounded-full tw-text-xs tw-font-extrabold"
                         [ngClass]="avatarTone(row.clientName)">{{ initials(row.clientName) }}</span>
                       <div class="tw-min-w-0">
-                        <span class="tw-block tw-truncate tw-text-sm tw-font-extrabold">{{ row.clientName || '—' }}</span>
+                        <!-- BUG-4436: dir="auto" cuts a long Arabic name at its end on /en; w-fit keeps a short one at the same side -->
+                        <span class="tw-block tw-w-fit tw-max-w-full tw-truncate tw-text-sm tw-font-extrabold" dir="auto"
+                          [title]="row.clientName || ''">{{ row.clientName || '—' }}</span>
                         <span class="cr-session" dir="ltr">{{ row.sessionNumber || '—' }}</span>
                       </div>
                     </div>

@@ -469,6 +469,13 @@
           "receiveReservationsEnabled": "Receive reservations",
           "publishRatesEnabled": "Send rates"
         },
+        "flagOff": {
+          "title": "Turn off \"{{flag}}\"",
+          "action": "Turn off",
+          "publishAvailabilityEnabled": "Availability for \"{{name}}\" won't be sent to the channels until you turn it back on, so booked nights may stay on sale on Booking, Airbnb and others — which can cause double bookings.",
+          "receiveReservationsEnabled": "Channel reservations (Booking, Airbnb and others) for \"{{name}}\" won't reach Lfeen until you turn it back on, which can cause double bookings.",
+          "publishRatesEnabled": "Rate changes for \"{{name}}\" won't be sent to the channels until you turn it back on; the current rates stay listed there."
+        },
         "setStatus": "Set status to \"{{status}}\"",
         "statusTitle": "Change link status",
         "statusConfirm": "Change \"{{name}}\" to \"{{status}}\"?",
@@ -1313,6 +1320,7 @@
       "title": "You don't have permission to access this page",
       "subtitle": "Your account lacks the permission needed to open this page. Contact your system administrator if you need it.",
       "emptySubtitle": "Your account hasn't been given any admin panel permissions yet. Contact your system administrator.",
+      "noPageSubtitle": "Your account's current permissions don't include a page in the side menu. Contact your system administrator if you need access to a specific page.",
       "homeButton": "Go to my home page",
       "logoutButton": "Log out"
     },
@@ -6692,15 +6700,31 @@
             "tooShort": "Too short — use at least {{min}} characters.",
             "notInComment": "This word or phrase doesn't appear in the comment."
           },
-          "confirmBtn": "Delete & block word"
+          "confirmBtn": "Delete & block word",
+          "titleWithImage": "Confirm offensive content",
+          "warningTitleWithImage": "The content can't be restored",
+          "warningDescImageOnly": "The reported image is permanently deleted from the review.",
+          "warningDescImageAndComment": "The comment and its image are permanently deleted. You can optionally block a word from the comment — any future comment containing it will be rejected automatically.",
+          "imageLabel": "Reported image",
+          "optional": "optional",
+          "blockedWordOptionalHint": "Leave it empty if only the image is the problem; a word you type must appear in the comment.",
+          "confirmBtnDelete": "Delete"
+        },
+        "image": {
+          "alt": "Reported image",
+          "open": "Open the image full size",
+          "loadError": "Couldn't load the image"
         },
         "rejectDialog": {
           "title": "Dismiss reports?",
           "messageHidden": "The comment was auto-hidden — it will be restored and visible to everyone again. All pending reports on it will be closed.",
-          "messageVisible": "The comment stays as it is. All pending reports on it will be closed and won't count toward auto-hiding again."
+          "messageVisible": "The comment stays as it is. All pending reports on it will be closed and won't count toward auto-hiding again.",
+          "messageHiddenWithImage": "The content was auto-hidden — it will be restored with its image and visible to everyone again. All pending reports on it will be closed.",
+          "messageVisibleWithImage": "The content and its image stay as they are. All pending reports on it will be closed and won't count toward auto-hiding again."
         },
         "toast": {
           "approved": "Comment removed and word added to the blocklist.",
+          "approvedNoWord": "The reported content was removed.",
           "rejected": "Reports dismissed.",
           "alreadyHandled": "This comment was already handled."
         }
@@ -6902,6 +6926,7 @@
             "discount": "discount {{amount}}",
             "cancellation": "{{amount}} waived on cancellation",
             "noShow": "{{amount}} waived for no-show",
+            "expiry": "{{amount}} waived on expiry",
             "earlyCheckout": "{{amount}} waived on early checkout",
             "fees": "fees {{amount}}"
           },
@@ -6909,11 +6934,13 @@
             "discount": "Discount",
             "cancellation": "Waived on cancellation",
             "noShow": "Waived for no-show",
+            "expiry": "Waived on expiry",
             "earlyCheckout": "Waived on early checkout"
           },
           "waivedNote": {
             "cancellation": "Booking cancelled, nothing is due",
-            "noShow": "Guest did not show up, nothing is due"
+            "noShow": "Guest did not show up, nothing is due",
+            "expiry": "Booking expired, nothing is due"
           },
           "remainingAmount": "Remaining Amount",
           "paidAmount": "Paid Amount",

@@ -36,6 +36,18 @@ export class NoAccessComponent {
     return url.endsWith('/d3/no-access') ? null : url;
   });
 
+  /**
+   * BUG-4242: "no permissions at all" is only said to an admin who really holds none.
+   * One who holds permissions but has no page in the menu (e.g. Wallet.View alone) is
+   * told just that.
+   */
+  readonly subtitleKey = computed(() => {
+    if (this.homeUrl()) return 'd3.noAccess.subtitle';
+    return (this.loginService.permissions() ?? []).length
+      ? 'd3.noAccess.noPageSubtitle'
+      : 'd3.noAccess.emptySubtitle';
+  });
+
   goHome(): void {
     const url = this.homeUrl();
     if (url) this.router.navigateByUrl(url);

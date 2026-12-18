@@ -17,6 +17,18 @@
   &.on { background: var(--d3-green-50); color: var(--d3-green-700); }
 }
 
+// The flag's current state beside its name in the ⋮ menu (BUG-4423).
+.cc-menu-state {
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  background: var(--d3-slate-100);
+  color: var(--d3-ink-600);
+
+  &.on { background: var(--d3-green-50); color: var(--d3-green-700); }
+}
+
 // Block-level flex so the failure date drops under the success date; inline-flex overrode .cn-sub's
 // display:block and put both dates on one line, widening the table past 1440 (BUG-3516).
 .cc-fail { display: flex; align-items: center; gap: 4px; color: var(--d3-red-600); white-space: nowrap; }

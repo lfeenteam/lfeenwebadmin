@@ -169,6 +169,22 @@ export class SidebarService {
       }, ['/d3/settlements'], 'finance', grouped);
     }
 
+    // Complaints (BUG-4242): the payload sends it to holders of any tickets permission; this
+    // fallback only covers a payload that still ties it to Complaints.View alone, so a
+    // tickets-only role isn't left with an empty menu. Same rule as its route guard.
+    if (
+      PAGE_FLAGS['complaints'] !== false
+      && canAccessPage(PAGE_ACCESS.complaints, this.loginService.permissions(), dynamicSidebar)
+      && !items.find(i => i.link === '/d3/complaints')
+    ) {
+      this.insertFallback(items, {
+        key: 'complaints',
+        translationKey: 'd3.sidebar.complaints',
+        icon: 'message-exclamation',
+        link: '/d3/complaints'
+      }, ['/d3/contact-us', '/d3/client-faq', '/d3/bookings'], 'support', grouped);
+    }
+
     // Settings isn't in the payload; it's a frontend-only page, shown only with Settings.View.
     const canViewSettings = hasSettingsPermission(this.loginService, SETTINGS_PERMISSIONS.view);
     items = items.filter(i => i.link !== '/d3/settings' || canViewSettings);

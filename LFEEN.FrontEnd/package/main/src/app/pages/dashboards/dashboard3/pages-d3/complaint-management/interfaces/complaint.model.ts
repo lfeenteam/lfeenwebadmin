@@ -525,7 +525,7 @@ export const CLIENT_TICKET_STATUS = {
 
 /** The complaints page's permission modules (PAGE_ACCESS.complaints) — for
  * `PermissionService.canWrite`, so view-only admins get no reply/close/assign (BUG-2739). */
-export const COMPLAINT_PERMISSION_PREFIXES = ['complaints', 'clienttickets', 'hosttickets', 'tickets'];
+export { COMPLAINT_PERMISSION_PREFIXES } from 'src/app/guards/page-access';
 
 /** Tab strip order on the complaints page. */
 export const COMPLAINT_TAB_ORDER: ComplaintTab[] = ['hosts', 'customers', 'resolved', 'ratings', 'employees'];

@@ -169,10 +169,30 @@ export class ChannelConnectionsComponent implements OnInit {
     });
   }
 
+  /**
+   * Turning a flag back on is sent at once. Turning it off stops real traffic with the channel
+   * (e.g. Booking/Airbnb reservations no longer reach the property → double bookings), so it's
+   * confirmed first with what it stops — like «تغيير حالة الرابط» (BUG-4423).
+   */
   toggleFlag(c: ChannelConnection, key: FlagKey): void {
     const body: ChannelConnectionUpdate = {};
     body[key] = !c[key];
-    this.update(c, body);
+    if (body[key]) {
+      this.update(c, body);
+      return;
+    }
+    const flag = this.t(`connections.flags.${key}`);
+    this.confirm({
+      title: this.translate.instant('d3.connect.connections.flagOff.title', { flag }),
+      lines: [this.translate.instant(`d3.connect.connections.flagOff.${key}`, bidiIsolateParams({
+        name: c.displayName || c.externalPropertyId || c.id,
+      }))],
+      confirmLabel: this.t('connections.flagOff.action'),
+      tone: 'danger',
+      icon: 'alert-triangle',
+    }).subscribe(r => {
+      if (r?.action === 'confirm') this.update(c, body);
+    });
   }
 
   private update(c: ChannelConnection, body: ChannelConnectionUpdate): void {

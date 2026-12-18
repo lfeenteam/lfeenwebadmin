@@ -883,10 +883,21 @@
   .table-responsive { overflow-x: visible; }
 
   .section-table {
+    // Block, not table: auto table layout grows to the longest unbreakable
+    // line and pushes the cards past the section (page scrolls sideways).
+    display: block;
     min-width: 0;
     width: 100%;
 
     thead { display: none; }
+
+    // The global `.table-responsive td { white-space: nowrap }` is meant for the
+    // scrollable desktop table; in stacked cards long names must wrap instead.
+    td:not(.date-cell) {
+      white-space: normal;
+      overflow-wrap: anywhere;
+      min-width: 0;
+    }
 
     tbody, tr, td { display: block; width: 100%; }
 

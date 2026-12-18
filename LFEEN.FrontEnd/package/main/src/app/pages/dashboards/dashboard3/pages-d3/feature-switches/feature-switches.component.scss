@@ -448,6 +448,15 @@ $cols: minmax(0, 1fr) 184px 176px 96px;
     .fs-c-ctrl { grid-area: ctrl; }
     .fs-c-last { grid-area: last; display: block; justify-self: start; padding-inline-start: 48px; }
     .fs-c-feature__desc, .fs-key, .fs-chev { display: none; }
+
+    // BUG-4441: on a phone the name had ~120px and was cut with "…" (14 of 17 in ar), with the
+    // description hidden there was no way to tell which feature the switch beside it locks.
+    // The name wraps instead, like the drawer title; wide screens keep the one-line name.
+    .fs-open {
+      white-space: normal;
+      overflow-wrap: anywhere;
+      line-height: 1.45;
+    }
   }
 }
 

@@ -14,10 +14,13 @@ import { AppPluralPipe } from 'src/app/pipes/app-plural.pipe';
  * - `discount`: a coupon or offer lowered the price.
  * - `cancellation` / `noShow`: the booking was cancelled or the guest did not show up,
  *   so the nights (or part of them) are no longer charged — not a discount.
+ * - `expiry`: the unpaid hold expired, so the whole rent is no longer charged (the API sends it
+ *   as a discount of the full rent, like a cancellation). Only when nothing is left to charge:
+ *   an expired booking with a real coupon and a total above 0 keeps the discount label.
  * An early checkout is not a kind here: the API sends its part of the reduction on its own
  * (earlyCheckoutReductionAmount), shown in its own row next to whatever is left.
  */
-type ReductionKind = 'discount' | 'cancellation' | 'noShow';
+type ReductionKind = 'discount' | 'cancellation' | 'noShow' | 'expiry';
 
 /** discountReason value for a reduction that comes from an early-checkout settlement. */
 const EARLY_CHECKOUT_REASON = 'EarlyCheckout';
@@ -182,6 +185,7 @@ export class BookingFinanceTabComponent implements OnChanges {
   get reductionKind(): ReductionKind {
     if (this.bookingStatus === 'cancelled') return 'cancellation';
     if (this.bookingStatus === 'no_show') return 'noShow';
+    if (this.bookingStatus === 'expired' && !!this.finance && this.finance.totalRent <= 0) return 'expiry';
     return 'discount';
   }
 
@@ -205,7 +209,7 @@ export class BookingFinanceTabComponent implements OnChanges {
     return !!this.finance && (this.finance.reduction > 0 || this.finance.additionalFees > 0);
   }
 
-  /** Cancelled / no-show booking with nothing left to charge: say so instead of showing a sum. */
+  /** Cancelled / no-show / expired booking with nothing left to charge: say so instead of showing a sum. */
   get isWaivedEntirely(): boolean {
     return !!this.finance && this.reductionKind !== 'discount' && this.finance.reduction > 0 && this.finance.totalRent <= 0;
   }
