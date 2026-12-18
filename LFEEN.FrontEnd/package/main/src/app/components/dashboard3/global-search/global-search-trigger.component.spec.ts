@@ -2,6 +2,7 @@ import { ComponentFixture, TestBed, fakeAsync, tick } from '@angular/core/testin
 import { signal } from '@angular/core';
 import { provideRouter } from '@angular/router';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
+import { MatDialog } from '@angular/material/dialog';
 import { TranslateModule } from '@ngx-translate/core';
 import { ToastrService } from 'ngx-toastr';
 import { TablerIconsModule } from 'angular-tabler-icons';
@@ -64,6 +65,59 @@ describe('GlobalSearchTriggerComponent (TAS-2999)', () => {
     expect(component.isOpen()).toBeTrue();
     key('Tab');
     expect(component.isOpen()).toBeFalse();
+    tick(500);
+  }));
+
+  describe('with a modal dialog open (BUG-4412)', () => {
+    const field = () => fixture.nativeElement.querySelector('.gs-box-input') as HTMLInputElement;
+    const openDialogs = (ids: string[]) =>
+      spyOnProperty(TestBed.inject(MatDialog), 'openDialogs', 'get').and.returnValue(ids.map(id => ({ id })) as never);
+    const ctrlK = () => {
+      const event = new KeyboardEvent('keydown', { key: 'k', code: 'KeyK', ctrlKey: true, bubbles: true, cancelable: true });
+      document.dispatchEvent(event);
+      return event;
+    };
+
+    it('Ctrl+K does nothing: focus stays put, no list, and the browser shortcut is still taken', fakeAsync(() => {
+      openDialogs(['faq-dialog']);
+      const event = ctrlK();
+      expect(event.defaultPrevented).toBeTrue();
+      expect(document.activeElement).not.toBe(field());
+      expect(component.isOpen()).toBeFalse();
+      tick(500);
+    }));
+
+    it('the list never opens over it', fakeAsync(() => {
+      openDialogs(['faq-dialog']);
+      component.openList();
+      expect(component.isOpen()).toBeFalse();
+      tick(500);
+    }));
+
+    it("the search's own full-screen sheet doesn't count as a blocking dialog", fakeAsync(() => {
+      openDialogs(['d3-global-search']);
+      component.openList();
+      expect(component.isOpen()).toBeTrue();
+      tick(500);
+    }));
+  });
+
+  it('Esc in the field never reaches a dialog or drawer listening on the document (BUG-4412)', fakeAsync(() => {
+    const input = fixture.nativeElement.querySelector('.gs-box-input') as HTMLInputElement;
+    const outside = jasmine.createSpy('document Esc');
+    document.addEventListener('keydown', outside);
+    try {
+      const esc = () => input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+      component.onInput('علاء');
+      esc(); // closes the list
+      expect(component.isOpen()).toBeFalse();
+      esc(); // clears the text
+      expect(lastQuery()).toBe('');
+      esc(); // leaves the field
+      expect(outside).not.toHaveBeenCalled();
+    } finally {
+      document.removeEventListener('keydown', outside);
+    }
     tick(500);
   }));
 });

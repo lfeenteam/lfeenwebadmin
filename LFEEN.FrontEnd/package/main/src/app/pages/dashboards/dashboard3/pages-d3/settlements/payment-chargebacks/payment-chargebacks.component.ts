@@ -1,4 +1,4 @@
-import { Component, DestroyRef, EventEmitter, Input, OnInit, Output, inject } from '@angular/core';
+import { Component, DestroyRef, EventEmitter, Input, OnInit, Output, computed, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, ParamMap, Router } from '@angular/router';
@@ -24,6 +24,8 @@ import { paymentMethodKey } from '../interfaces/settlement-labels.util';
 import { PaymentChargebacksService } from '../services/payment-chargebacks.service';
 import { ADMIN_SEARCH_MAX_LENGTH, clampSearch } from '../../../utils/search-text.util';
 import { ChargebackDialogComponent, ChargebackDialogData, ChargebackDialogResult } from './chargeback-dialog/chargeback-dialog.component';
+import { LoginService } from '../../../services/login/login.service';
+import { PAGE_ACCESS, canAccessPage } from 'src/app/guards/page-access';
 
 type StatusFilter = 'all' | 'Open' | 'Won' | 'Lost';
 
@@ -49,6 +51,14 @@ export class PaymentChargebacksComponent implements OnInit {
   private route = inject(ActivatedRoute);
   private router = inject(Router);
   private toastr = inject(ToastrService);
+  private login = inject(LoginService);
+
+  /**
+   * The merchant's page runs pageAccessGuard('accounts'): the merchant name links to it
+   * only when that same check passes, or it'd lead to 403 (BUG-4386).
+   */
+  readonly canOpenMerchant = computed(() =>
+    canAccessPage(PAGE_ACCESS.accounts, this.login.permissions(), this.login.sidebar()));
 
   /** Settlements.Execute — record and resolve. */
   @Input() canExecute = false;
@@ -273,7 +283,7 @@ export class PaymentChargebacksComponent implements OnInit {
 
   openMerchant(item: PaymentChargeback, event: Event): void {
     event.stopPropagation();
-    if (!item.accountId) return;
+    if (!item.accountId || !this.canOpenMerchant()) return;
     const lang = this.currentLang || 'ar';
     this.router.navigate([lang, 'd3', 'account-management', 'review', item.accountId]);
   }

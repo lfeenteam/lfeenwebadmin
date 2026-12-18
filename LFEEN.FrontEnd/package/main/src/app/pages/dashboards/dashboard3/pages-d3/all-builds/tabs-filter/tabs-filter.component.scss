@@ -549,7 +549,8 @@
   overflow: hidden;
   display: flex;
   flex-direction: column;
-  direction: rtl;
+  /* BUG-4426: no fixed direction — the menu overlay takes it from the app's
+     Directionality (rtl in /ar, ltr in /en). */
   border-radius: 14px;
 }
 
@@ -592,7 +593,7 @@
   font-family: 'Cairo', sans-serif;
   font-size: 14px;
   font-weight: 600;
-  text-align: right;
+  text-align: start;
 
   .mat-mdc-menu-item-text {
     width: 100%;
@@ -634,8 +635,9 @@
   font-weight: 600;
   color: var(--d3-ink-900);
   outline: none;
-  text-align: right;
-  direction: rtl;
+  /* BUG-4426: follow the page language (placeholder at the start side); a typed term
+     gets dir="auto" from the template so Arabic/English text aligns by its own script. */
+  text-align: start;
 
   &::placeholder { color: var(--d3-ink-450); font-weight: 500; }
   &:focus { border-color: var(--d3-ink-400); background: var(--d3-ink-0); }

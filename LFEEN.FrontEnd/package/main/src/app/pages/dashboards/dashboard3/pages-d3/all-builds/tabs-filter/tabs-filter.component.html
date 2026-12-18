@@ -66,6 +66,7 @@
                   <input
                     type="text"
                     class="filter-search-input"
+                    [attr.dir]="filterSearchTerms[filter.id] ? 'auto' : null"
                     [maxLength]="searchMaxLength"
                     [placeholder]="'d3.allBuilds.filters.filterSearchPlaceholder' | translate"
                     [ngModel]="filterSearchTerms[filter.id]"
@@ -137,6 +138,7 @@
                   <input
                     type="text"
                     class="filter-search-input"
+                    [attr.dir]="filterSearchTerms[filter.id] ? 'auto' : null"
                     [maxLength]="searchMaxLength"
                     [placeholder]="'d3.allBuilds.filters.filterSearchPlaceholder' | translate"
                     [ngModel]="filterSearchTerms[filter.id]"

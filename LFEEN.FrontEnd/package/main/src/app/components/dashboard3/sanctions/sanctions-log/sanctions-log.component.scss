@@ -43,7 +43,7 @@ $line: var(--d3-slate-200);
   min-width: 0;
   i-tabler { display: flex; }
   input { border: 0; outline: none; background: transparent; flex: 1; min-width: 0; font: inherit; font-size: 14px; color: $ink; }
-  &:focus-within { border-color: var(--d3-slate-400); }
+  &:focus-within { border-color: var(--d3-ink-900); box-shadow: var(--d3-focus-ring); } // BUG-4411: slate-400 was 2.56:1
 }
 
 .sl2-select {

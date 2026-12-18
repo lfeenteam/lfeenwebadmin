@@ -6,7 +6,7 @@ import { environment } from 'src/environments/environment';
 import { Booking, BookingActivityLogApiItem, BookingApiItem, BookingDetailApiItem, BookingFaultClassification, BookingFinancialSummary, BookingListResponse, BookingQueryParams, BookingServiceRequestListResponse, BookingStatus, ChangeBookingUnitResult, PublishedUnitsPage } from '../interfaces/booking.model';
 import { ApproveReviewReportRequest, BlockedWordItem, ReviewReportItem, ReviewTargetField } from '../interfaces/review-report.model';
 import { PaginatedUnitResponse } from '../../../interfaces/unit-card.model';
-import { formatLocalizedNumber } from 'src/app/utils/pagination.util';
+import { formatSarAmount } from 'src/app/utils/locale-format.util';
 import { formatLocalizedDayMonth, parseApiUtc, riyadhCalendarDaysBetween } from 'src/app/utils/date-format.util';
 import { nameInitials } from 'src/app/pages/dashboards/dashboard3/utils/user-initials.util';
 
@@ -214,7 +214,7 @@ export class BookingService {
       isClientPortalBooking,
       checkInLabel: formatLocalizedDayMonth(item.checkIn, lang),
       checkOutLabel: formatLocalizedDayMonth(item.checkOut, lang),
-      amountLabel: formatLocalizedNumber(amount, lang),
+      amountLabel: formatSarAmount(amount, lang),
       statusLabel: status ? this.translate.instant(BOOKING_STATUS_LABEL_KEY[status]) : '-',
       canModify: isClientPortalBooking && MODIFIABLE_STATUSES.has(status),
       isOverdueArrival: this.isOverdueArrival(status, item.checkIn),

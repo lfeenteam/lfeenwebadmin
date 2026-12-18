@@ -5,7 +5,7 @@ import { FormsModule } from '@angular/forms';
 import { MatDialogRef, MAT_DIALOG_DATA } from '@angular/material/dialog';
 import { TablerIconsModule } from 'angular-tabler-icons';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
-import { appLocale } from 'src/app/utils/locale-format.util';
+import { formatSarAmount } from 'src/app/utils/locale-format.util';
 import { focusAfterRender } from 'src/app/utils/dialog-trigger-focus.util';
 import {
   ListingBanRefund,
@@ -91,10 +91,7 @@ export class RefundResolveDialogComponent {
   }
 
   get amountText(): string {
-    return this.data.row.amount.toLocaleString(appLocale(this.translate.currentLang), {
-      minimumFractionDigits: 0,
-      maximumFractionDigits: 2,
-    });
+    return formatSarAmount(this.data.row.amount ?? 0, this.translate.currentLang);
   }
 
   get isWalletCredit(): boolean {

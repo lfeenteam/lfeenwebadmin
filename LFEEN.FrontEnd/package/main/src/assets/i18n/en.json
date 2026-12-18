@@ -2660,6 +2660,7 @@
           "banned": "Client banned"
         },
         "bookingsCancelled": {
+          "zero": "no bookings cancelled",
           "one": "{{count}} booking cancelled",
           "other": "{{count}} bookings cancelled"
         },
@@ -2732,6 +2733,7 @@
         "bookings": "Bookings",
         "bookingsKept": "Bookings kept",
         "bookingsCancelled": {
+          "zero": "No bookings cancelled",
           "one": "{{count}} booking cancelled",
           "other": "{{count}} bookings cancelled"
         },
@@ -6081,9 +6083,9 @@
       },
       "finalReview": {
         "title": "Final Review",
-        "approvedStat": { "one": "1 approved section", "other": "{{count}} approved sections" },
-        "rejectedStat": { "one": "1 rejected section", "other": "{{count}} rejected sections" },
-        "pendingStat": { "one": "1 pending section", "other": "{{count}} pending sections" },
+        "approvedStat": { "zero": "No approved sections", "one": "1 approved section", "other": "{{count}} approved sections" },
+        "rejectedStat": { "zero": "No rejected sections", "one": "1 rejected section", "other": "{{count}} rejected sections" },
+        "pendingStat": { "zero": "No pending sections", "one": "1 pending section", "other": "{{count}} pending sections" },
         "hasRejectionWarning": "There are rejected sections — the unit cannot be approved until they are resolved",
         "readyToApprove": "All sections reviewed — the unit is ready for final approval",
         "alreadyApproved": "This unit has already been approved",
@@ -6555,7 +6557,7 @@
         "table": {
           "status": "Status",
           "view": "View complaint",
-          "total": { "one": "{{count}} complaint", "other": "{{count}} complaints" }
+          "total": { "zero": "No complaints", "one": "{{count}} complaint", "other": "{{count}} complaints" }
         },
         "empty": {
           "title": "No complaints against employees",
@@ -7934,7 +7936,8 @@
           "needsRecalculation": "This payout must be recalculated before it can be executed.",
           "refundInProgress": "A refund on this payout is still in progress — please try again later.",
           "debtOutstanding": "This merchant has an outstanding settlement debt.",
-          "sanctionHold": "This merchant's payouts are held by a platform suspension or ban. Release them from the account page first."
+          "sanctionHold": "This merchant's payouts are held by a platform suspension or ban. Release them from the account page first.",
+          "sanctionHoldNoAccess": "This merchant's payouts are held by a platform suspension or ban. Releasing them needs an admin with account management access."
         }
       },
       "hold": {
@@ -7958,6 +7961,8 @@
         "badge": "Held by a merchant action",
         "detail": "All of this merchant's payouts are held by a platform suspension or ban and can't be executed until they're released from the merchant's page. Holding and releasing a single payout still work.",
         "tooltip": "Release the merchant's payouts from the account page first",
+        "detailNoAccess": "All of this merchant's payouts are held by a platform suspension or ban and can't be executed until an admin with account management access releases them. Holding and releasing a single payout still work.",
+        "tooltipNoAccess": "Releasing this merchant's payouts needs an admin with account management access",
         "openMerchant": "Open the merchant's page",
         "filter": "Held by an action only"
       },

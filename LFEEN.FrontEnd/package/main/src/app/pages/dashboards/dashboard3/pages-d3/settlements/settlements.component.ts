@@ -11,6 +11,7 @@ import { ToastrService } from 'ngx-toastr';
 import { ActivatedRoute, ParamMap, Router } from '@angular/router';
 import { Subscription, catchError, forkJoin, map, of } from 'rxjs';
 import { PAGE_FLAGS } from 'src/app/config/page-flags';
+import { PAGE_ACCESS, canAccessPage } from 'src/app/guards/page-access';
 import { format } from 'date-fns';
 import { ar, enUS } from 'date-fns/locale';
 import { DashboardEmptyComponent } from 'src/app/components/dashboard3/dashboard-empty/dashboard-empty.component';
@@ -110,6 +111,12 @@ export class SettlementsComponent implements OnInit {
   private route = inject(ActivatedRoute);
 
   readonly canExecute = computed(() => this.hasPermission('settlements.execute'));
+  /**
+   * The merchant's page (account-management/review) runs pageAccessGuard('accounts'):
+   * its links show only when that same check passes, or they'd lead to 403 (BUG-4386).
+   */
+  readonly canOpenMerchant = computed(() =>
+    canAccessPage(PAGE_ACCESS.accounts, this.login.permissions(), this.login.sidebar()));
 
   readonly debtsEnabled = PAGE_FLAGS['settlement-debts'];
   /** BUG-1485: "Bank chargebacks" tab (its own list, like debts). */
@@ -554,6 +561,7 @@ export class SettlementsComponent implements OnInit {
 
   openHeldMerchant(row: SettlementRow, event: Event): void {
     event.stopPropagation();
+    if (!this.canOpenMerchant()) return;
     const lang = this.translate.currentLang || 'ar';
     this.router.navigate([lang, 'd3', 'account-management', 'review', row.accountId], { queryParams: { tab: 'sanctions' } });
   }

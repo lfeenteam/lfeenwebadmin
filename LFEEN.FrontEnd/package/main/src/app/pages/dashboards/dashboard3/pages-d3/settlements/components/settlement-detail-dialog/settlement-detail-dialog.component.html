@@ -370,13 +370,18 @@
       <div class="action-blocked-alert payout-block-alert" role="note">
         <i-tabler name="lock" class="icon-18"></i-tabler>
         <div class="payout-block-body">
-          <span>{{ 'd3.settlements.sanctionHold.detail' | translate }}</span>
-          <div class="block-actions">
-            <button type="button" class="block-action-btn" (click)="openMerchantSanctions()">
-              <i-tabler name="external-link" class="icon-16"></i-tabler>
-              {{ 'd3.settlements.sanctionHold.openMerchant' | translate }}
-            </button>
-          </div>
+          <!-- BUG-4386: the link only for admins who may open the merchant's page -->
+          @if (canOpenMerchant) {
+            <span>{{ 'd3.settlements.sanctionHold.detail' | translate }}</span>
+            <div class="block-actions">
+              <button type="button" class="block-action-btn" (click)="openMerchantSanctions()">
+                <i-tabler name="external-link" class="icon-16"></i-tabler>
+                {{ 'd3.settlements.sanctionHold.openMerchant' | translate }}
+              </button>
+            </div>
+          } @else {
+            <span>{{ 'd3.settlements.sanctionHold.detailNoAccess' | translate }}</span>
+          }
         </div>
       </div>
     }
@@ -787,7 +792,7 @@
     <i-tabler [name]="block?.kind === 'refundInProgress' ? 'clock' : 'alert-triangle'" class="icon-18"></i-tabler>
     <div class="payout-block-body">
       <span>{{ blockMessage }}</span>
-      @if (block?.kind === 'sanctionHold') {
+      @if (block?.kind === 'sanctionHold' && canOpenMerchant) {
         <div class="block-actions">
           <button type="button" class="block-action-btn" (click)="openMerchantSanctions()">
             <i-tabler name="external-link" class="icon-16"></i-tabler>

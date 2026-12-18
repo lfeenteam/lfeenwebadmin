@@ -8,7 +8,7 @@ import { SubscriptionCatalogItem, SubscriptionOrder, SubscriptionOrderItem, subs
 import { orderStatusKind, OrderStatusKind } from '../request-status.util';
 import { serviceVisual } from '../../interfaces/service-visual.util';
 import { periodText } from '../../interfaces/period-text.util';
-import { appLocale } from 'src/app/utils/locale-format.util';
+import { appLocale, formatSarAmount } from 'src/app/utils/locale-format.util';
 
 /** Read-only order details — orders activate on payment, the admin doesn't approve or reject them. */
 @Component({
@@ -121,7 +121,7 @@ export class RequestDetailDrawerComponent implements OnChanges, OnDestroy {
   }
 
   fmtAmount(value: number): string {
-    return value.toLocaleString(appLocale(this.currentLang), { maximumFractionDigits: 2 });
+    return formatSarAmount(value, this.currentLang);
   }
 
   fmtPrecise(value: number): string {

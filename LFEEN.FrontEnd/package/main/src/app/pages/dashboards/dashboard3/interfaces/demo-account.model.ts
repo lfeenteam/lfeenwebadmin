@@ -1,4 +1,5 @@
 import type { DemoAccountSignupLink } from './demo-signup-link.model';
+import { toLatinDigits } from '../utils/digits.util';
 
 // Demo (trial) host accounts — /api/admin/demo-accounts. Plain JSON responses
 // (no success/data envelope). View needs DemoAccounts.View, every action DemoAccounts.Manage.
@@ -389,9 +390,18 @@ export const DEMO_ATTACHMENT_LIMITS = {
 export const SAUDI_MOBILE_PATTERN = /^(05[013-9]\d{7}|\+9665[013-9]\d{7})$/;
 export const DEMO_EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-/** Spaces and dashes are allowed while typing; they are stripped before validating/sending. */
+/** Invisible direction marks a paste may carry (WhatsApp wraps numbers in U+2068…U+2069). */
+const PHONE_DIRECTION_MARKS = /[\u061C\u200E\u200F\u202A-\u202E\u2066-\u2069\uFEFF]/g;
+
+/**
+ * What the contact-phone fields validate and send (BUG-4408): Arabic-Indic/Persian digits
+ * become 0-9, and the spaces, dashes, brackets, dots and direction marks a user may type or
+ * paste are stripped. "+" and the digits are kept as they are.
+ */
 export function normalizePhoneInput(value: string | null | undefined): string {
-  return (value ?? '').replace(/[\s-]/g, '');
+  return toLatinDigits(value)
+    .replace(PHONE_DIRECTION_MARKS, '')
+    .replace(/[\s\-().]/g, '');
 }
 
 /** Exactly 6 digits, not all the same (111111) and not a straight run (123456 / 654321). */

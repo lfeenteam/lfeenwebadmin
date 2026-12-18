@@ -214,10 +214,17 @@
                     <span class="sl-pill is-plain"><i-tabler name="clock-pause" class="icon-12"></i-tabler>{{ 'd3.settlements.recalc.onHoldBadge' | translate }}</span>
                   }
                   @if (row.payoutsHeld) {
-                    <button type="button" class="sl-pill is-red is-plain sl-held" (click)="openHeldMerchant(row, $event)"
-                      [title]="'d3.settlements.sanctionHold.tooltip' | translate">
-                      <i-tabler name="lock" class="icon-12"></i-tabler>{{ 'd3.settlements.sanctionHold.badge' | translate }}
-                    </button>
+                    <!-- BUG-4386: a link only for admins who may open the merchant's page -->
+                    @if (canOpenMerchant()) {
+                      <button type="button" class="sl-pill is-red is-plain sl-held" (click)="openHeldMerchant(row, $event)"
+                        [title]="'d3.settlements.sanctionHold.tooltip' | translate">
+                        <i-tabler name="lock" class="icon-12"></i-tabler>{{ 'd3.settlements.sanctionHold.badge' | translate }}
+                      </button>
+                    } @else {
+                      <span class="sl-pill is-red is-plain" [title]="'d3.settlements.sanctionHold.tooltipNoAccess' | translate">
+                        <i-tabler name="lock" class="icon-12"></i-tabler>{{ 'd3.settlements.sanctionHold.badge' | translate }}
+                      </span>
+                    }
                   }
                 </div>
                 @if (row.status === 'Failed' && row.rejectionReason !== undefined) {

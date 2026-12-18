@@ -899,6 +899,15 @@
       min-width: 0;
     }
 
+    // Plan badge shows the tier name, which can be long: wrap inside the card.
+    // border-box keeps the badge padding within max-width.
+    .plan-badge {
+      white-space: normal;
+      overflow-wrap: anywhere;
+      max-width: 100%;
+      box-sizing: border-box;
+    }
+
     tbody, tr, td { display: block; width: 100%; }
 
     tr {

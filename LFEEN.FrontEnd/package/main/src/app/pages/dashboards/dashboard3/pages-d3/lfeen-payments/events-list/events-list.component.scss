@@ -24,7 +24,7 @@
     color: $ink;
     outline: none;
   }
-  &:focus-within { border-color: var(--d3-slate-400); }
+  &:focus-within { border-color: var(--d3-ink-900); box-shadow: var(--d3-focus-ring); }
 }
 
 [dir='rtl'] .ev-type { padding: 0 12px 0 4px; }

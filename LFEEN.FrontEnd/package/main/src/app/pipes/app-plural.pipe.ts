@@ -13,6 +13,16 @@ function pluralRules(locale: string): Intl.PluralRules {
   return rules;
 }
 
+/** Whether `baseKey.zero` is in `lang`'s own translations, without falling back to another language. */
+function hasOwnZero(translate: TranslateService, lang: string, baseKey: string): boolean {
+  let node: unknown = translate.translations?.[lang];
+  for (const part of `${baseKey}.zero`.split('.')) {
+    if (!node || typeof node !== 'object') return false;
+    node = (node as Record<string, unknown>)[part];
+  }
+  return typeof node === 'string';
+}
+
 /**
  * Translates `baseKey` in the plural form that fits `count`, for code that can't use the pipe
  * (services building dialog text, toasts…). See {@link AppPluralPipe} for the key shape.
@@ -28,8 +38,11 @@ export function translatePlural(
   const lang = translate.currentLang || translate.defaultLang || 'ar';
   const interpolate = { ...params, count: formatAppNumber(n, lang) };
 
+  // `zero` only when the current language really has it: instant() falls back to defaultLang,
+  // which stays 'ar' after switching to English, so a missing en `zero` showed Arabic (BUG-4413).
+  // Without it, 0 takes the language's own plural rule (English: "0 days").
   const candidates = [
-    ...(n === 0 ? ['zero'] : []),
+    ...(n === 0 && hasOwnZero(translate, lang, baseKey) ? ['zero'] : []),
     pluralRules(appLocale(lang)).select(n),
     'other',
   ];
@@ -45,7 +58,8 @@ export function translatePlural(
  * Picks the plural form of a translation by count, since ngx-translate has no ICU plural.
  * The base key is an object of CLDR categories (zero / one / two / few / many / other):
  * Arabic uses all of them (ليلة واحدة، ليلتان، ٣ ليالٍ، ١١ ليلة), English only one / other.
- * A missing category falls back to `other`; `zero` is also honoured for 0 in English.
+ * A missing category falls back to `other`; `zero` is also honoured for 0 in English, but only
+ * when the current language's own file has it (never another language's `zero`).
  *
  *   {{ 'd3.bookings.detail.staySection.nights' | appPlural: count }}
  *   {{ 'd3.bookings.detail.financeTab.nightsBreakdown' | appPlural: count : { rate } }}

@@ -8,7 +8,7 @@ import { confirmLeaveUnsaved } from 'src/app/utils/confirm-leave-unsaved.util';
 import { focusAfterRender } from 'src/app/utils/dialog-trigger-focus.util';
 import { TablerIconsModule } from 'angular-tabler-icons';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
-import { appLocale } from 'src/app/utils/locale-format.util';
+import { formatSarAmount } from 'src/app/utils/locale-format.util';
 import {
   CancellationRefund, RESOLVE_NOTE_MAX_LENGTH, RESOLVE_REFERENCE_MAX_LENGTH,
 } from '../cancellation-refund.model';
@@ -84,10 +84,7 @@ export class CancellationResolveDialogComponent {
   }
 
   get amountText(): string {
-    return this.data.row.amount.toLocaleString(appLocale(this.translate.currentLang), {
-      minimumFractionDigits: 0,
-      maximumFractionDigits: 2,
-    });
+    return formatSarAmount(this.data.row.amount ?? 0, this.translate.currentLang);
   }
 
   private get parsedAmount(): number {

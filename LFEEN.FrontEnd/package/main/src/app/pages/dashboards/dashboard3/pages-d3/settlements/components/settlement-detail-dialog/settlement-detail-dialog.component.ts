@@ -21,6 +21,8 @@ import { appLocale } from 'src/app/utils/locale-format.util';
 import { RecalculationDialogComponent, RecalculationDialogData, RecalculationDialogResult } from '../recalculation-dialog/recalculation-dialog.component';
 import { CopyService } from '../../../../services/copy.service';
 import { NumericInputDirective } from '../../../../directives/numeric-input.directive';
+import { LoginService } from '../../../../services/login/login.service';
+import { PAGE_ACCESS, canAccessPage } from 'src/app/guards/page-access';
 
 export interface SettlementDetailDialogData {
   id: string;
@@ -197,7 +199,14 @@ export class SettlementDetailDialogComponent {
   private dialog = inject(MatDialog);
   private router = inject(Router);
   private cdr = inject(ChangeDetectorRef);
+  private login = inject(LoginService);
   private destroyed = false;
+
+  /**
+   * The merchant's page runs pageAccessGuard('accounts'): "Open the merchant's page" shows
+   * only when that same check passes, or it'd lead to 403 (BUG-4386).
+   */
+  readonly canOpenMerchant = canAccessPage(PAGE_ACCESS.accounts, this.login.permissions(), this.login.sidebar());
 
   readonly emptyValue = EMPTY;
 
@@ -730,6 +739,10 @@ export class SettlementDetailDialogComponent {
   }
 
   get blockMessage(): string {
+    // BUG-4386: the server's text sends the admin to the merchant's page — say who can release instead.
+    if (this.block?.kind === 'sanctionHold' && !this.canOpenMerchant) {
+      return this.translate.instant('d3.settlements.errors.block.sanctionHoldNoAccess');
+    }
     if (this.block) return this.block.message || this.translate.instant(`d3.settlements.errors.block.${this.block.kind}`);
     return this.translate.instant('d3.settlements.errors.block.needsRecalculation');
   }
@@ -770,6 +783,7 @@ export class SettlementDetailDialogComponent {
 
   /** The merchant's page, on the actions tab — where the payouts are released. */
   openMerchantSanctions(): void {
+    if (!this.canOpenMerchant) return;
     const lang = this.router.url.split('/')[1] || 'ar';
     this.dialogRef.close(this.block ? { decision: 'refresh' } : undefined);
     this.router.navigate(['/', lang, 'd3', 'account-management', 'review', this.data.accountId], { queryParams: { tab: 'sanctions' } });

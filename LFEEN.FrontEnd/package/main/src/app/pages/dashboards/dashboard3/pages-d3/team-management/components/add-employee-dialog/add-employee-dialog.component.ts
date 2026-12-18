@@ -28,16 +28,28 @@ import { guardDialogDismiss } from 'src/app/utils/guard-dialog-dismiss.util';
 /** Same formats the API accepts: 05XXXXXXXX, 5XXXXXXXX or +9665XXXXXXXX. */
 const SAUDI_MOBILE_REGEX = /^(?:05\d{8}|5\d{8}|\+9665\d{8})$/;
 
-/** Drops the spaces/dashes/brackets intl-tel-input or the user may add, and maps Arabic-Indic digits to 0-9. */
-function normalizeEmployeePhone(value: unknown): string {
+/**
+ * Invisible direction/format marks that copying from WhatsApp or Arabic text wraps a number in
+ * (U+2066-U+2069, U+202A-U+202E, U+200E/U+200F, U+061C, zero-width chars, BOM) - BUG-4406.
+ */
+const INVISIBLE_MARKS_REGEX = /[\u061C\u200B-\u200F\u202A-\u202E\u2060-\u2069\uFEFF]/g;
+
+/**
+ * Drops invisible direction marks, a leading "tel:" (copied links), the spaces/dashes/brackets
+ * intl-tel-input or the user may add, and maps Arabic-Indic digits to 0-9.
+ */
+export function normalizeEmployeePhone(value: unknown): string {
   return String(value ?? '')
+    .replace(INVISIBLE_MARKS_REGEX, '')
+    .trim()
+    .replace(/^tel:/i, '')
     .replace(/[٠-٩]/g, d => String(d.charCodeAt(0) - 0x0660))
     .replace(/[۰-۹]/g, d => String(d.charCodeAt(0) - 0x06F0))
     .replace(/[\s\-().]/g, '');
 }
 
 /** The phone is optional (as in the API): empty passes, anything else must be a Saudi mobile number. */
-function saudiMobileValidator(control: AbstractControl): ValidationErrors | null {
+export function saudiMobileValidator(control: AbstractControl): ValidationErrors | null {
   const value = normalizeEmployeePhone(control.value);
   if (!value) return null;
   return SAUDI_MOBILE_REGEX.test(value) ? null : { pattern: true };
@@ -97,6 +109,8 @@ export class AddEmployeeDialogComponent implements OnInit, AfterViewInit, OnDest
 
   @ViewChild('phoneInputRef') private phoneInputRef!: ElementRef<HTMLInputElement>;
   private iti: Iti | null = null;
+  /** Removes the phone sync listener when intl-tel-input is re-created or the dialog closes. */
+  private phoneSyncAbort: AbortController | null = null;
   private langSub: Subscription | null = null;
 
   /**
@@ -268,6 +282,7 @@ export class AddEmployeeDialogComponent implements OnInit, AfterViewInit, OnDest
   }
 
   ngOnDestroy(): void {
+    this.phoneSyncAbort?.abort();
     this.iti?.destroy();
     this.langSub?.unsubscribe();
   }
@@ -292,6 +307,7 @@ export class AddEmployeeDialogComponent implements OnInit, AfterViewInit, OnDest
     };
 
     this.iti = intlTelInput(input, options);
+    this.bindPhoneSync(input);
 
     const number = restoreNumber ?? this.data.employee?.phoneNumber;
     if (number) {
@@ -299,6 +315,27 @@ export class AddEmployeeDialogComponent implements OnInit, AfterViewInit, OnDest
       const national = input.value;
       this.employeeForm.get('phoneNumber')?.setValue(national, { emitEvent: false });
     }
+  }
+
+  /**
+   * intl-tel-input (strictMode) cleans a paste — and strips a typed dial code — inside its own
+   * input listener, writing the input without a new input event. Angular's listener ran before it
+   * and kept the raw text (e.g. WhatsApp's direction marks, "tel:"), so the control was invalid
+   * while the field showed a valid number (BUG-4406). This listener is added after the library's,
+   * so it runs once the cleaning is done and copies the shown value into the control.
+   * Only real user input: the library's own synthetic events (setNumber / country change) are
+   * CustomEvents and keep their current handling.
+   */
+  private bindPhoneSync(input: HTMLInputElement): void {
+    this.phoneSyncAbort?.abort();
+    this.phoneSyncAbort = new AbortController();
+    input.addEventListener('input', (event: Event) => {
+      if (event instanceof CustomEvent) return;
+      const control = this.employeeForm.get('phoneNumber');
+      if (!control || control.value === input.value) return;
+      // The view already shows this value; only the model is behind.
+      control.setValue(input.value, { emitModelToViewChange: false });
+    }, { signal: this.phoneSyncAbort.signal });
   }
 
   private reinitPhoneInput(): void {

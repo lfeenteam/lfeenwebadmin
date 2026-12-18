@@ -18,7 +18,7 @@ import { resolveSubscriptionError } from '../interfaces/subscription-error.util'
 import { RequestDetailDrawerComponent } from './request-detail-drawer/request-detail-drawer.component';
 import { orderStatusKind, OrderStatusKind } from './request-status.util';
 import { serviceVisual } from '../interfaces/service-visual.util';
-import { appLocale } from 'src/app/utils/locale-format.util';
+import { appLocale, formatSarAmount } from 'src/app/utils/locale-format.util';
 import { AppPluralPipe } from 'src/app/pipes/app-plural.pipe';
 import { nameInitials } from 'src/app/pages/dashboards/dashboard3/utils/user-initials.util';
 import { ShellScrollRestorationService } from 'src/app/pages/dashboards/dashboard3/services/shell-scroll-restoration.service';
@@ -215,7 +215,7 @@ export class SubscriptionRequestsComponent implements OnInit {
   }
 
   fmtAmount(value: number): string {
-    return value.toLocaleString(appLocale(this.currentLang), { maximumFractionDigits: 2 });
+    return formatSarAmount(value, this.currentLang);
   }
 
   formatDate(row: RequestRow): string {

@@ -41,6 +41,18 @@ export function formatAppAmount(
   });
 }
 
+/**
+ * A riyal amount on the admin's money screens: always exactly two decimals ("717.50",
+ * "1,000.00", "0.00"), matching settlements and the wallet (BUG-4404).
+ * null/undefined/non-numbers → "-".
+ */
+export function formatSarAmount(
+  value: number | string | null | undefined,
+  lang: string | null | undefined
+): string {
+  return formatAppAmount(value, lang, true);
+}
+
 /** Named presets for the appDate pipe (mirrors the Angular DatePipe names used in templates). */
 export const APP_DATE_PRESETS: Record<string, Intl.DateTimeFormatOptions> = {
   mediumDate: { day: 'numeric', month: 'long', year: 'numeric' },

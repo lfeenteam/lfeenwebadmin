@@ -11,7 +11,7 @@ import { DashboardEmptyComponent } from 'src/app/components/dashboard3/dashboard
 import { DashboardLoadingComponent } from 'src/app/components/dashboard3/dashboard-loading/dashboard-loading.component';
 import { formatApiDateLocal, parseApiUtc } from 'src/app/utils/date-format.util';
 import { getVisiblePages, formatLocalizedNumber } from 'src/app/utils/pagination.util';
-import { appLocale } from 'src/app/utils/locale-format.util';
+import { formatSarAmount } from 'src/app/utils/locale-format.util';
 import { captureDialogTrigger, refocusDialogTrigger, refocusTriggerOr } from 'src/app/utils/dialog-trigger-focus.util';
 import { MatDialog } from '@angular/material/dialog';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -363,10 +363,7 @@ export class CancellationRefundsComponent implements OnInit {
   }
 
   fmtAmountValue(row: CancellationRefund): string {
-    return (row.amount ?? 0).toLocaleString(appLocale(this.translate.currentLang), {
-      minimumFractionDigits: 0,
-      maximumFractionDigits: 2,
-    });
+    return formatSarAmount(row.amount ?? 0, this.translate.currentLang);
   }
 
   /** "محمد علاء الدين" → "مع"; one word → its first letter. */
@@ -406,7 +403,7 @@ export class CancellationRefundsComponent implements OnInit {
   /** Sum of the amounts on this page (the API gives no total amount). */
   get pageAmountText(): string {
     const sum = this.rows.reduce((t, r) => t + (r.amount ?? 0), 0);
-    return sum.toLocaleString(appLocale(this.translate.currentLang), { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+    return formatSarAmount(sum, this.translate.currentLang);
   }
 
   isSar(row: CancellationRefund): boolean {

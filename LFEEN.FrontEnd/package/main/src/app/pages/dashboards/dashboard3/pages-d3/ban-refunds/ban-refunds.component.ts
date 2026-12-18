@@ -16,10 +16,11 @@ import { getVisiblePages, formatLocalizedNumber } from 'src/app/utils/pagination
 import { ListingBanService } from '../../services/listing-ban.service';
 import { isForbiddenError, transportErrorMessage } from '../../utils/transport-error.util';
 import { LoginService } from '../../services/login/login.service';
+import { PAGE_ACCESS, canAccessPage } from 'src/app/guards/page-access';
 import { ListingBanRefund, NO_REFUND_REASON_OPTIONS, REFUND_SOURCES, RefundListFilters, RefundSource, RefundStatus } from '../../interfaces/listing-ban.model';
 import { RefundResolveDialogComponent, RefundResolveDialogData, RefundResolveResult } from './refund-resolve-dialog/refund-resolve-dialog.component';
 import { RefundRetryDialogComponent, RefundRetryDialogData } from './refund-retry-dialog/refund-retry-dialog.component';
-import { appLocale } from 'src/app/utils/locale-format.util';
+import { formatSarAmount } from 'src/app/utils/locale-format.util';
 import { captureDialogTrigger, refocusDialogTrigger, refocusTriggerOr } from 'src/app/utils/dialog-trigger-focus.util';
 import { AppPluralPipe } from 'src/app/pipes/app-plural.pipe';
 import { normalizeSearchText } from 'src/app/pages/dashboards/dashboard3/utils/search-text.util';
@@ -267,14 +268,18 @@ export class BanRefundsComponent implements OnInit {
     }
   }
 
+  /** The merchant's page runs pageAccessGuard('accounts') — the link shows only when it would open (BUG-4386). */
+  readonly canOpenMerchantPage = computed(() =>
+    canAccessPage(PAGE_ACCESS.accounts, this.login.permissions(), this.login.sidebar()));
+
   /** Merchant action → the merchant's page (actions tab). Clients carry no id on the row, so no link. */
   canOpenSourceAccount(row: ListingBanRefund): boolean {
-    return row.source === 'MerchantSanction' && !!row.accountId;
+    return row.source === 'MerchantSanction' && !!row.accountId && this.canOpenMerchantPage();
   }
 
   openSourceAccount(row: ListingBanRefund, event: Event): void {
     event.stopPropagation();
-    if (!row.accountId) return;
+    if (!this.canOpenSourceAccount(row)) return;
     const lang = this.translate.currentLang || 'ar';
     this.router.navigate([lang, 'd3', 'account-management', 'review', row.accountId], { queryParams: { tab: 'sanctions' } });
   }
@@ -667,10 +672,7 @@ export class BanRefundsComponent implements OnInit {
 
   /** Number only — the table renders the riyal symbol next to it (see `isSar`). */
   fmtAmountValue(row: ListingBanRefund): string {
-    return row.amount.toLocaleString(appLocale(this.translate.currentLang), {
-      minimumFractionDigits: 0,
-      maximumFractionDigits: 2,
-    });
+    return formatSarAmount(row.amount ?? 0, this.translate.currentLang);
   }
 
   /** Plain-text amount for places that can't show the icon (e.g. the resolve dialog copy). */

@@ -114,7 +114,7 @@
   background: var(--d3-slate-50);
   color: $sub;
   input { flex: 1; min-width: 0; border: 0; outline: none; background: transparent; font: inherit; font-size: 14px; color: $ink; }
-  &:focus-within { border-color: var(--d3-slate-400); background: var(--d3-ink-0); }
+  &:focus-within { border-color: var(--d3-ink-900); background: var(--d3-ink-0); box-shadow: var(--d3-focus-ring); }
 }
 
 .ml-muted { color: $sub; font-weight: 600; }
