@@ -4,6 +4,7 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { AppPluralPipe } from 'src/app/pipes/app-plural.pipe';
 import { TablerIconsModule } from 'angular-tabler-icons';
 import { MatDialog } from '@angular/material/dialog';
 import { MaterialModule } from 'src/app/material.module';
@@ -55,7 +56,7 @@ interface SetView {
 @Component({
   selector: 'app-cancel-policy-review',
   standalone: true,
-  imports: [CommonModule, FormsModule, TablerIconsModule, TranslateModule, MaterialModule, ReviewEmptyStateComponent, UnitLoadStateComponent, AppAmountPipe, UnitReviewStepperComponent],
+  imports: [CommonModule, FormsModule, TablerIconsModule, TranslateModule, AppPluralPipe, MaterialModule, ReviewEmptyStateComponent, UnitLoadStateComponent, AppAmountPipe, UnitReviewStepperComponent],
   templateUrl: './cancel-policy-review.component.html',
   styleUrls: ['./cancel-policy-review.component.scss', '../../unit-section-shell.scss', '../../unit-sections-layout.scss']
 })

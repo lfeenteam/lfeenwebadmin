@@ -57,7 +57,7 @@
             <div class="sx-tile is-ink" style="--d: 0">
               <small><i-tabler name="settings" class="icon-14"></i-tabler>{{ 'd3.unitReview.sectionsLayout.allServices' | translate }}</small>
               <b>{{ allServices.length }}</b>
-              <em>{{ 'd3.unitReview.sectionsLayout.inGroups' | translate: { count: serviceGroups.length } }}</em>
+              <em>{{ 'd3.unitReview.sectionsLayout.inGroups' | appPlural: serviceGroups.length }}</em>
             </div>
             <div class="sx-tile" style="--d: 1">
               <small><i-tabler name="gift" class="icon-14"></i-tabler>{{ 'd3.unitReview.sectionsLayout.free' | translate }}</small>
@@ -87,7 +87,7 @@
                 <span class="sx-head__ic"><i-tabler name="settings" class="icon-18"></i-tabler></span>
                 <div class="sx-head__text">
                   <h3>{{ group.title }}</h3>
-                  <small>{{ 'd3.unitReview.sectionsLayout.servicesCount' | translate: { count: group.items.length } }}</small>
+                  <small>{{ 'd3.unitReview.sectionsLayout.servicesCount' | appPlural: group.items.length }}</small>
                 </div>
               </div>
               <div class="sx-svc-grid">

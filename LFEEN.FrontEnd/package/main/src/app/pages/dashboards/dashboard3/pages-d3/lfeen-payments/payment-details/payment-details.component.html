@@ -24,7 +24,7 @@
           <div class="pd-amount">{{ riyals(detail.intent.amount) }} <app-lp-riyal [size]="0.75"></app-lp-riyal></div>
           <div class="pd-meta">
             <span class="lp-pill" [ngClass]="tone(detail.intent.status)"><i></i>{{ label('intentStatus', detail.intent.status) }}</span>
-            <button type="button" class="pd-chip" (click)="copy(detail.intent.publicId)" [attr.aria-label]="'d3.lfeenPayments.copy' | translate">
+            <button type="button" class="pd-chip" (click)="copy(detail.intent.publicId)" [attr.aria-label]="('d3.lfeenPayments.copy' | translate) + ' ' + detail.intent.publicId">
               <bdi class="lp-mono" dir="ltr">{{ detail.intent.publicId }}</bdi><i-tabler name="copy" class="icon-14"></i-tabler>
             </button>
             <span class="pd-env">{{ label('channel', detail.intent.channel) }}</span>

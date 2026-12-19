@@ -12,7 +12,7 @@ import { DashboardEmptyComponent } from 'src/app/components/dashboard3/dashboard
 import { DashboardLoadingComponent } from 'src/app/components/dashboard3/dashboard-loading/dashboard-loading.component';
 import { formatLocalizedDateTime } from 'src/app/utils/date-format.util';
 import { formatAppNumber } from 'src/app/utils/locale-format.util';
-import { translatePlural } from 'src/app/pipes/app-plural.pipe';
+import { AppPluralPipe, translatePlural } from 'src/app/pipes/app-plural.pipe';
 import { hasPermission } from 'src/app/guards/page-access';
 import { FeatureSwitchesService } from '../../services/feature-switches.service';
 import { LoginService } from '../../services/login/login.service';
@@ -47,7 +47,7 @@ const TOAST_MS = 3500;
   selector: 'app-feature-switches',
   standalone: true,
   imports: [
-    CommonModule, FormsModule, TablerIconsModule, TranslateModule, MatTooltipModule,
+    CommonModule, FormsModule, TablerIconsModule, TranslateModule, AppPluralPipe, MatTooltipModule,
     DashboardEmptyComponent, DashboardLoadingComponent,
     FeatureSwitchConfirmComponent, FeatureSwitchDrawerComponent,
   ],

@@ -5,6 +5,7 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { AppPluralPipe } from 'src/app/pipes/app-plural.pipe';
 import { TablerIconsModule } from 'angular-tabler-icons';
 import { MatDialog } from '@angular/material/dialog';
 import { MaterialModule } from 'src/app/material.module';
@@ -72,7 +73,7 @@ interface PlatformPricingRow {
 @Component({
   selector: 'app-unit-pricing-review',
   standalone: true,
-  imports: [CommonModule, FormsModule, TablerIconsModule, TranslateModule, MaterialModule, UnitLoadStateComponent, AppAmountPipe, UnitReviewStepperComponent, RovingFocusDirective],
+  imports: [CommonModule, FormsModule, TablerIconsModule, TranslateModule, AppPluralPipe, MaterialModule, UnitLoadStateComponent, AppAmountPipe, UnitReviewStepperComponent, RovingFocusDirective],
   templateUrl: './unit-pricing-review.component.html',
   styleUrls: ['./unit-pricing-review.component.scss', '../../unit-section-shell.scss', './unit-pricing-layout.scss']
 })

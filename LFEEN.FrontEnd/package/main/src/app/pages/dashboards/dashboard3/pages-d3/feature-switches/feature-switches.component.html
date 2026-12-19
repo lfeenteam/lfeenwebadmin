@@ -91,7 +91,7 @@
           @if (notReady.length === 1) {
             {{ 'd3.featureSwitches.callout.one' | translate: { name: name(notReady[0]) } }}
           } @else {
-            {{ 'd3.featureSwitches.callout.many' | translate: { count: fmt(notReady.length) } }}
+            {{ 'd3.featureSwitches.callout.many' | appPlural: notReady.length }}
           }
         </p>
         <button type="button" class="fs-text-btn" (click)="openDrawer(notReady[0])">

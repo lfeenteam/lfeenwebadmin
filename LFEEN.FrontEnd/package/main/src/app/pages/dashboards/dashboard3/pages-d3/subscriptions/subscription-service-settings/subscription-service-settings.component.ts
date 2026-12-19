@@ -422,20 +422,23 @@ export class SubscriptionServiceSettingsComponent implements OnInit, HasUnsavedC
     }
   }
 
-  /** The sticky step bar: one entry per section, with its setup state. */
-  get setupSteps(): { id: string; titleKey: string; state: 'ok' | 'todo' | 'opt' | 'skip' | 'info'; noteKey: string; noteParams?: object }[] {
+  /**
+   * The sticky step bar: one entry per section, with its setup state.
+   * A note with `noteCount` is a plural key (one / two / few / many / other) shown through appPlural.
+   */
+  get setupSteps(): { id: string; titleKey: string; state: 'ok' | 'todo' | 'opt' | 'skip' | 'info'; noteKey: string; noteCount?: number }[] {
     const s = 'd3.subscriptions.serviceSettings.steps.state.';
     const l = 'd3.subscriptions.serviceSettings.layout.';
     const pricing = !this.isPaidService ? { state: 'skip' as const, noteKey: s + 'skipped' }
       : this.misconfiguredKey === 'd3.subscriptions.serviceSettings.misconfigured.noPrice' || !this.priceCount
         ? { state: 'todo' as const, noteKey: s + 'todo' }
-        : { state: 'ok' as const, noteKey: l + 'pricesCount', noteParams: { count: this.fmt(this.priceCount) } };
+        : { state: 'ok' as const, noteKey: l + 'pricesCount', noteCount: this.priceCount };
     return [
       { id: 'ss-sec-billing', titleKey: l + 'stepBilling', ...(this.billingError ? { state: 'todo' as const, noteKey: s + 'todo' } : { state: 'ok' as const, noteKey: s + 'done' }) },
       { id: 'ss-sec-pricing', titleKey: l + 'stepPricing', ...pricing },
       { id: 'ss-sec-integration', titleKey: l + 'stepIntegration',
         ...(this.integrationFields.length
-          ? { state: 'ok' as const, noteKey: l + 'fieldsCount', noteParams: { count: this.fmt(this.integrationFields.length) } }
+          ? { state: 'ok' as const, noteKey: l + 'fieldsCount', noteCount: this.integrationFields.length }
           : { state: (this.isBuiltInService ? 'skip' : 'opt') as 'skip' | 'opt', noteKey: s + (this.isBuiltInService ? 'skipped' : 'optional') }) },
       { id: 'ss-sec-details', titleKey: l + 'stepDetails',
         ...(this.serviceDescription

@@ -56,7 +56,7 @@
       @if (pricedDays.length) {
         <b>{{ monthMax | appAmount }}<img [src]="currencyIconSrc" alt="" class="up-sar" [class.is-text-currency]="currentLang === 'en'"></b>
         <em class="up-link">
-          {{ peakDays.length ? ('d3.unitReview.pricingLayout.peakNights' | translate: { count: peakDays.length }) : ('d3.unitReview.pricingLayout.allBase' | translate) }}
+          {{ peakDays.length ? ('d3.unitReview.pricingLayout.peakNights' | appPlural: peakDays.length) : ('d3.unitReview.pricingLayout.allBase' | translate) }}
         </em>
       } @else {
         <b>—</b>
@@ -107,7 +107,7 @@
               } @else {
                 {{ 'd3.unitReview.pricingView.legend.unavailable' | translate }}
               }
-              <small>{{ 'd3.unitReview.pricingLayout.nights' | translate: { count: t.count } }}</small>
+              <small>{{ 'd3.unitReview.pricingLayout.nights' | appPlural: t.count }}</small>
             </button>
           }
         </div>
@@ -315,7 +315,7 @@
         @if (pricedDays.length) {
           <li [class.is-bad]="nightsBelowFloor > 0">
             <i-tabler [name]="nightsBelowFloor ? 'alert-triangle' : 'circle-check'" class="icon-16"></i-tabler>
-            {{ (nightsBelowFloor ? 'd3.unitReview.pricingLayout.checkNightsBad' : 'd3.unitReview.pricingLayout.checkNightsOk') | translate: { count: nightsBelowFloor } }}
+            {{ nightsBelowFloor ? ('d3.unitReview.pricingLayout.checkNightsBad' | appPlural: nightsBelowFloor) : ('d3.unitReview.pricingLayout.checkNightsOk' | translate) }}
           </li>
         }
       }

@@ -155,7 +155,7 @@
                 </div>
                 <h5 class="perm-title f-s-14 f-w-700 m-b-4">{{ group.name }}</h5>
                 <p class="perm-desc f-s-11 m-0">
-                  {{ 'd3.addDepartment.permissionCount' | translate: { count: group.permissionIds.length } }}
+                  {{ 'd3.addDepartment.permissionCount' | appPlural: group.permissionIds.length }}
                 </p>
               </div>
             </div>

@@ -63,7 +63,7 @@
                     <span class="pl-sub"><bdi class="lp-mono" dir="ltr">{{ e.publicId }}</bdi></span>
                   </td>
                   <td><span class="lp-mlabel">{{ 'd3.lfeenPayments.events.col.object' | translate }}</span><bdi class="lp-mono pl-id" dir="ltr">{{ e.objectId || '—' }}</bdi></td>
-                  <td><span class="lp-mlabel">{{ 'd3.lfeenPayments.events.col.system' | translate }}</span><bdi>{{ e.clientName || '—' }}</bdi></td>
+                  <td><span class="lp-mlabel">{{ 'd3.lfeenPayments.events.col.system' | translate }}</span><bdi class="pl-name" [title]="e.clientName || ''">{{ e.clientName || '—' }}</bdi></td>
                   <td>
                     <span class="lp-mlabel">{{ 'd3.lfeenPayments.events.col.delivery' | translate }}</span>
                     <span class="lp-pill" [ngClass]="tone(shown(e))" [attr.data-delivery]="shown(e)"><i></i>{{ statusKey(shown(e)) ? (statusKey(shown(e))! | translate) : shown(e) }}</span>

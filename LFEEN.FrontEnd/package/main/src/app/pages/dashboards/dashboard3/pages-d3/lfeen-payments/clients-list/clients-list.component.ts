@@ -2,6 +2,7 @@ import { ChangeDetectorRef, Component, DestroyRef, ElementRef, HostListener, OnI
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, Router } from '@angular/router';
+import { Subject, debounceTime, distinctUntilChanged } from 'rxjs';
 import { RowLinkService } from 'src/app/services/row-link.service';
 import { TablerIconsModule } from 'angular-tabler-icons';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
@@ -83,10 +84,28 @@ export class LpClientsListComponent implements OnInit {
   revealedId: string | null = null;
   private timer?: ReturnType<typeof setTimeout>;
 
+  /** Typed search, written to the URL after a pause (BUG-4384); the list itself filters at once. */
+  private search$ = new Subject<string>();
+
   ngOnInit(): void {
-    const f = this.route.snapshot.queryParamMap.get('filter') as ClientFilter | null;
+    const q = this.route.snapshot.queryParamMap;
+    const f = q.get('filter') as ClientFilter | null;
     if (f && this.filters.includes(f)) this.filter = f;
+    // BUG-4384: the search lives in the URL like the other lists, so Back / reload keep it.
+    this.search = q.get('search') ?? '';
+    this.search$
+      .pipe(debounceTime(300), distinctUntilChanged(), takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => this.syncUrl());
     this.load();
+  }
+
+  /** Filter and search together, so writing one never drops the other. */
+  private syncUrl(): void {
+    this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { filter: this.filter || null, search: this.search.trim() || null },
+      replaceUrl: true,
+    });
   }
 
   get lang(): string {
@@ -160,11 +179,20 @@ export class LpClientsListComponent implements OnInit {
 
   setFilter(f: ClientFilter): void {
     this.filter = f;
-    this.router.navigate([], { relativeTo: this.route, queryParams: { filter: f || null }, replaceUrl: true });
+    this.syncUrl();
   }
 
   onSearch(v: string): void {
     this.search = v;
+    this.search$.next(v.trim());
+  }
+
+  /** «Reset filters» on the no-results state: clears both, in the list and the URL. */
+  resetFilters(): void {
+    this.search = '';
+    this.search$.next('');
+    this.filter = '';
+    this.syncUrl();
   }
 
   // ===== Display =====

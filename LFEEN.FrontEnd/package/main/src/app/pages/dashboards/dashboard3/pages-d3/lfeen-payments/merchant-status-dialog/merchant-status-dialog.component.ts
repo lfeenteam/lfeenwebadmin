@@ -3,6 +3,8 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { A11yModule } from '@angular/cdk/a11y';
+import { MatDialog } from '@angular/material/dialog';
+import { confirmLeaveUnsaved } from 'src/app/utils/confirm-leave-unsaved.util';
 import { TablerIconsModule } from 'angular-tabler-icons';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { LfeenPaymentsService } from '../../../services/lfeen-payments.service';
@@ -30,6 +32,11 @@ export class LpMerchantStatusDialogComponent implements OnInit {
   private service = inject(LfeenPaymentsService);
   private translate = inject(TranslateService);
   private destroyRef = inject(DestroyRef);
+  private dialog = inject(MatDialog);
+  /** A "leave without saving?" confirm is already showing. */
+  private confirmingLeave = false;
+  /** The status the form opened with (the "activate" shortcut pre-selects one) — not an edit. */
+  private initialTarget: MerchantStatus | '' = '';
 
   @Input({ required: true }) merchant!: PayMerchant;
   @Input() dir: 'rtl' | 'ltr' = 'rtl';
@@ -56,6 +63,7 @@ export class LpMerchantStatusDialogComponent implements OnInit {
   ngOnInit(): void {
     const preset = this.initialStatus && this.initialStatus !== this.merchant.status ? this.initialStatus : '';
     this.target = preset;
+    this.initialTarget = preset;
   }
 
   get options(): MerchantStatus[] {
@@ -124,9 +132,32 @@ export class LpMerchantStatusDialogComponent implements OnInit {
     return transportErrorMessage(err, this.translate) ?? this.translate.instant('d3.lfeenPayments.errors.generic');
   }
 
-  @HostListener('document:keydown.escape')
+  /** Cancel / ✕: a deliberate choice, closes right away. */
   close(): void {
     if (this.busy) return;
     this.closed.emit();
+  }
+
+  /** A status other than the one it opened with, a reason typed, or the force step reached. */
+  get isDirty(): boolean {
+    return this.target !== this.initialTarget || !!this.reason.trim() || this.step === 'force';
+  }
+
+  /**
+   * Esc / backdrop: never mid-request; asks "leave without saving?" first when something was
+   * changed (BUG-4389, as BUG-4246). While that confirm is open its own Esc closes only the confirm.
+   */
+  @HostListener('document:keydown.escape')
+  dismiss(): void {
+    if (this.busy || this.confirmingLeave) return;
+    if (!this.isDirty) {
+      this.close();
+      return;
+    }
+    this.confirmingLeave = true;
+    confirmLeaveUnsaved(this.dialog).then(leave => {
+      this.confirmingLeave = false;
+      if (leave) this.close();
+    });
   }
 }

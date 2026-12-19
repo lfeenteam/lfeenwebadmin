@@ -105,7 +105,7 @@ describe('BookingFinanceTabComponent (BUG-2646)', () => {
   it('discounted booking (735e7f33): 500 − 25 = 475 with a «الخصم» row', () => {
     const el = render({ baseRentAmount: 500, additionalFeesAmount: 0, discountAmount: 25, totalRentAmount: 475, remainingRentAmount: 475 });
     expect(text(el, '.fn-hero-label')).toBe('المبلغ الإجمالي');
-    expect(text(el, '[data-testid=finance-hero-breakdown]')).toBe('إيجار 500 − خصم 25');
+    expect(text(el, '[data-testid=finance-hero-breakdown]')).toBe('إيجار 500.00 − خصم 25.00');
     const row = text(el, '[data-testid=finance-reduction-row]');
     expect(row).toContain('الخصم');
     expect(row).toContain('−25');
@@ -114,7 +114,7 @@ describe('BookingFinanceTabComponent (BUG-2646)', () => {
 
   it('older API without discountAmount: works the discount out from the totals', () => {
     const el = render({ baseRentAmount: 1000, additionalFeesAmount: 0, totalRentAmount: 950 }, 'expired');
-    expect(text(el, '[data-testid=finance-hero-breakdown]')).toBe('إيجار 1,000 − خصم 50');
+    expect(text(el, '[data-testid=finance-hero-breakdown]')).toBe('إيجار 1,000.00 − خصم 50.00');
   });
 
   it('cancelled booking with total 0 (029dacd0): says it was cancelled, not a discount', () => {
@@ -143,21 +143,21 @@ describe('BookingFinanceTabComponent (BUG-2646)', () => {
 
   it('BUG-4444: expired booking with a real coupon and a total above 0 keeps the discount', () => {
     const el = render({ baseRentAmount: 1000, additionalFeesAmount: 0, discountAmount: 50, totalRentAmount: 950 }, 'expired');
-    expect(text(el, '[data-testid=finance-hero-breakdown]')).toBe('إيجار 1,000 − خصم 50');
+    expect(text(el, '[data-testid=finance-hero-breakdown]')).toBe('إيجار 1,000.00 − خصم 50.00');
     expect(text(el, '[data-testid=finance-reduction-row]')).toContain('الخصم');
   });
 
   it('BUG-4470: cancelled booking with a total above 0: the reduction is a discount, not waived', () => {
     const el = render({ nights: 2, baseRentAmount: 1000, additionalFeesAmount: 0, discountAmount: 600, totalRentAmount: 400 }, 'cancelled');
-    expect(text(el, '[data-testid=finance-hero-breakdown]')).toBe('إيجار 1,000 − خصم 600');
-    expect(text(el, '.fn-list')).toContain('ليلتان × 500 ريال');
+    expect(text(el, '[data-testid=finance-hero-breakdown]')).toBe('إيجار 1,000.00 − خصم 600.00');
+    expect(text(el, '.fn-list')).toContain('ليلتان × 500.00 ريال');
   });
 
   it('BUG-4470: no-show 261206102734571 (500 − 25 = 475, paid 475): «خصم 25», not «أُسقطت لعدم الحضور»', () => {
     const el = render({ baseRentAmount: 500, additionalFeesAmount: 0, discountAmount: 25, discountReason: null,
       totalRentAmount: 475, paidRentAmount: 475, remainingRentAmount: 0 }, 'no_show');
     expect(text(el, '.fn-hero-amount')).toContain('475');
-    expect(text(el, '[data-testid=finance-hero-breakdown]')).toBe('إيجار 500 − خصم 25');
+    expect(text(el, '[data-testid=finance-hero-breakdown]')).toBe('إيجار 500.00 − خصم 25.00');
     const row = text(el, '[data-testid=finance-reduction-row]');
     expect(row).toContain('الخصم');
     expect(row).toContain('−25');
@@ -170,35 +170,35 @@ describe('BookingFinanceTabComponent (BUG-2646)', () => {
     const el = render({ baseRentAmount: 140, additionalFeesAmount: 0, discountAmount: 14, discountReason: null,
       totalRentAmount: 126, paidRentAmount: 0, remainingRentAmount: 126 }, 'cancelled');
     expect(text(el, '.fn-hero-amount')).toContain('126');
-    expect(text(el, '[data-testid=finance-hero-breakdown]')).toBe('إيجار 140 − خصم 14');
+    expect(text(el, '[data-testid=finance-hero-breakdown]')).toBe('إيجار 140.00 − خصم 14.00');
     expect(text(el, '[data-testid=finance-reduction-row]')).toContain('الخصم');
     expect(el.textContent).not.toContain('بالإلغاء');
-    expect(text(el, '[data-testid=finance-remaining]')).toBe('0');
+    expect(text(el, '[data-testid=finance-remaining]')).toBe('0.00');
   });
 
   it('BUG-4470: no-show 261126135226013 (1000 − 990 = 10): still a discount while the total is above 0', () => {
     const el = render({ baseRentAmount: 1000, additionalFeesAmount: 0, discountAmount: 990, totalRentAmount: 10 }, 'no_show');
-    expect(text(el, '[data-testid=finance-hero-breakdown]')).toBe('إيجار 1,000 − خصم 990');
+    expect(text(el, '[data-testid=finance-hero-breakdown]')).toBe('إيجار 1,000.00 − خصم 990.00');
   });
 
   it('BUG-4470: expired booking with an unpaid remainder: remaining 0', () => {
     const el = render({ baseRentAmount: 500, discountAmount: 0, totalRentAmount: 500, remainingRentAmount: 500 }, 'expired');
-    expect(text(el, '[data-testid=finance-remaining]')).toBe('0');
+    expect(text(el, '[data-testid=finance-remaining]')).toBe('0.00');
   });
 
   it('BUG-4470: no-show remainder is shown as the API sends it (not forced to 0)', () => {
     const el = render({ totalRentAmount: 500, paidRentAmount: 200, remainingRentAmount: 300 }, 'no_show');
-    expect(text(el, '[data-testid=finance-remaining]')).toBe('300');
+    expect(text(el, '[data-testid=finance-remaining]')).toBe('300.00');
   });
 
   it('BUG-4470: live booking keeps its remainder (regression)', () => {
     const el = render({ totalRentAmount: 500, paidRentAmount: 100, remainingRentAmount: 400 }, 'awaiting_checkin');
-    expect(text(el, '[data-testid=finance-remaining]')).toBe('400');
+    expect(text(el, '[data-testid=finance-remaining]')).toBe('400.00');
   });
 
   it('fees after booking still show rent + fees', () => {
     const el = render({ baseRentAmount: 500, additionalFeesAmount: 100, discountAmount: 0, totalRentAmount: 600 });
-    expect(text(el, '[data-testid=finance-hero-breakdown]')).toBe('إيجار 500 + رسوم 100');
+    expect(text(el, '[data-testid=finance-hero-breakdown]')).toBe('إيجار 500.00 + رسوم 100.00');
     expect(el.querySelector('[data-testid=finance-reduction-row]')).toBeNull();
     expect(text(el, '.fn-list')).toContain('الرسوم الإضافية');
   });
@@ -241,21 +241,21 @@ describe('BookingFinanceTabComponent (BUG-3921: overpaid rent, closed-booking de
 
   it('overpaid, up-to-date API: remaining 0 and «مستحق للضيف (استرداد) 475»', () => {
     const el = render({ ...overpaid, remainingRentAmount: 0, refundDueAmount: 475 }, 'completed');
-    expect(text(el, '[data-testid=finance-remaining]')).toBe('0');
+    expect(text(el, '[data-testid=finance-remaining]')).toBe('0.00');
     expect(text(el, '[data-testid=finance-refund-due]')).toContain('مستحق للضيف (استرداد)');
     expect(text(el, '[data-testid=finance-refund-due]')).toContain('475');
   });
 
   it('overpaid, older API (-475, refundDue 0): remaining shows 0, never «-475», and no refund row is invented', () => {
     const el = render({ ...overpaid, remainingRentAmount: -475, refundDueAmount: 0 }, 'completed');
-    expect(text(el, '[data-testid=finance-remaining]')).toBe('0');
+    expect(text(el, '[data-testid=finance-remaining]')).toBe('0.00');
     expect(el.textContent).not.toContain('-475');
     expect(refundRow(el)).toBeNull();
   });
 
   it('overpaid, API without refundDueAmount at all: remaining 0, no refund row', () => {
     const el = render({ ...overpaid, remainingRentAmount: -475 }, 'completed');
-    expect(text(el, '[data-testid=finance-remaining]')).toBe('0');
+    expect(text(el, '[data-testid=finance-remaining]')).toBe('0.00');
     expect(refundRow(el)).toBeNull();
   });
 
@@ -266,7 +266,7 @@ describe('BookingFinanceTabComponent (BUG-3921: overpaid rent, closed-booking de
 
   it('booking still owed (regression): remaining stays positive, no refund row', () => {
     const el = render({ totalRentAmount: 1000, paidRentAmount: 400, remainingRentAmount: 600, refundDueAmount: 0 }, 'checked_in');
-    expect(text(el, '[data-testid=finance-remaining]')).toBe('600');
+    expect(text(el, '[data-testid=finance-remaining]')).toBe('600.00');
     expect(refundRow(el)).toBeNull();
   });
 
@@ -358,7 +358,7 @@ describe('BookingFinanceTabComponent (BUG-3922: nights waived by an early checko
 
   it('mixed (261209122638241): «− 475 أُسقطت بسبب الخروج المبكر − خصم 50», never «خصم 525»', () => {
     const el = render(mixed);
-    expect(text(el, '[data-testid=finance-hero-breakdown]')).toBe('إيجار 1,000 − 475 أُسقطت بسبب الخروج المبكر − خصم 50');
+    expect(text(el, '[data-testid=finance-hero-breakdown]')).toBe('إيجار 1,000.00 − 475.00 أُسقطت بسبب الخروج المبكر − خصم 50.00');
     expect(text(el, '[data-testid=finance-early-checkout-row]')).toContain('المُسقَط بسبب الخروج المبكر');
     expect(text(el, '[data-testid=finance-early-checkout-row]')).toContain('−475');
     expect(text(el, '[data-testid=finance-reduction-row]')).toContain('الخصم');
@@ -369,13 +369,13 @@ describe('BookingFinanceTabComponent (BUG-3922: nights waived by an early checko
   it('mixed: total, paid, remaining and refund are unchanged', () => {
     const el = render(mixed);
     expect(text(el, '.fn-hero-amount')).toContain('475');
-    expect(text(el, '[data-testid=finance-remaining]')).toBe('0');
+    expect(text(el, '[data-testid=finance-remaining]')).toBe('0.00');
     expect(text(el, '[data-testid=finance-refund-due]')).toContain('475');
   });
 
   it('early checkout only (reduction = discountAmount): one early-checkout row, no «الخصم» row', () => {
     const el = render({ ...mixed, earlyCheckoutReductionAmount: 525 });
-    expect(text(el, '[data-testid=finance-hero-breakdown]')).toBe('إيجار 1,000 − 525 أُسقطت بسبب الخروج المبكر');
+    expect(text(el, '[data-testid=finance-hero-breakdown]')).toBe('إيجار 1,000.00 − 525.00 أُسقطت بسبب الخروج المبكر');
     expect(earlyRow(el)).not.toBeNull();
     expect(discountRow(el)).toBeNull();
   });
@@ -395,19 +395,19 @@ describe('BookingFinanceTabComponent (BUG-3922: nights waived by an early checko
 
   it('no reason (real discount, or an early checkout without a settlement): «خصم» as before', () => {
     const el = render({ ...mixed, discountReason: null, earlyCheckoutReductionAmount: null });
-    expect(text(el, '[data-testid=finance-hero-breakdown]')).toBe('إيجار 1,000 − خصم 525');
+    expect(text(el, '[data-testid=finance-hero-breakdown]')).toBe('إيجار 1,000.00 − خصم 525.00');
     expect(earlyRow(el)).toBeNull();
   });
 
   it('unknown reason value: ignored, «خصم» as before', () => {
     const el = render({ ...mixed, discountReason: 'Coupon' });
-    expect(text(el, '[data-testid=finance-hero-breakdown]')).toBe('إيجار 1,000 − خصم 525');
+    expect(text(el, '[data-testid=finance-hero-breakdown]')).toBe('إيجار 1,000.00 − خصم 525.00');
     expect(earlyRow(el)).toBeNull();
   });
 
   it('older API without the new fields: unchanged', () => {
     const el = render({ ...mixed, discountReason: undefined, earlyCheckoutReductionAmount: undefined });
-    expect(text(el, '[data-testid=finance-hero-breakdown]')).toBe('إيجار 1,000 − خصم 525');
+    expect(text(el, '[data-testid=finance-hero-breakdown]')).toBe('إيجار 1,000.00 − خصم 525.00');
     expect(earlyRow(el)).toBeNull();
   });
 
@@ -415,11 +415,11 @@ describe('BookingFinanceTabComponent (BUG-3922: nights waived by an early checko
     const data = { nights: 2, baseRentAmount: 1000, additionalFeesAmount: 0, discountAmount: 600, totalRentAmount: 400,
       discountReason: 'EarlyCheckout', earlyCheckoutReductionAmount: 600 };
     let el = render(data, 'cancelled');
-    expect(text(el, '[data-testid=finance-hero-breakdown]')).toBe('إيجار 1,000 − خصم 600');
+    expect(text(el, '[data-testid=finance-hero-breakdown]')).toBe('إيجار 1,000.00 − خصم 600.00');
     expect(earlyRow(el)).toBeNull();
 
     el = render(data, 'no_show');
-    expect(text(el, '[data-testid=finance-hero-breakdown]')).toBe('إيجار 1,000 − خصم 600');
+    expect(text(el, '[data-testid=finance-hero-breakdown]')).toBe('إيجار 1,000.00 − خصم 600.00');
     expect(earlyRow(el)).toBeNull();
   });
 
@@ -505,9 +505,87 @@ describe('BookingFinanceTabComponent (BUG-3933: unit without a deposit)', () => 
     expect(el.textContent).toContain('300');
   });
 
+  it('BUG-4499: deposit amounts show two decimals', () => {
+    const el = render({ unitHasDeposit: true, requiredDepositAmount: 1000, paidDepositAmount: 250.5, remainingDepositAmount: 749.5 });
+    expect(text(el, '[data-testid=finance-deposit-remaining]')).toContain('749.50');
+    expect(el.textContent).toContain('1,000.00');
+    expect(el.textContent).toContain('250.50');
+  });
+
   it('rent section is unchanged for a unit without a deposit', () => {
     const el = render({ ...noDeposit, totalRentAmount: 500, paidRentAmount: 500, remainingRentAmount: 0 }, 'completed');
     expect(text(el, '.fn-hero-amount')).toContain('500');
-    expect(text(el, '[data-testid=finance-remaining]')).toBe('0');
+    expect(text(el, '[data-testid=finance-remaining]')).toBe('0.00');
+  });
+});
+
+describe('BookingFinanceTabComponent (BUG-4499: amounts always show two decimals, like the list)', () => {
+  let fixture: ComponentFixture<BookingFinanceTabComponent>;
+  let response: BookingFinancialSummary;
+  let translate: TranslateService;
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      imports: [BookingFinanceTabComponent, TranslateModule.forRoot(), TablerIconsModule.pick({ IconLoader2, IconAlertCircle, IconInfoCircle })],
+      providers: [{ provide: BookingService, useValue: { getBookingFinancialSummary: () => of(response) } }],
+    })
+      .overrideComponent(BookingFinanceTabComponent, { set: { styleUrl: undefined, styles: [] } })
+      .compileComponents();
+
+    translate = TestBed.inject(TranslateService);
+    translate.setTranslation('ar', AR);
+    translate.use('ar');
+  });
+
+  function render(data: Partial<BookingFinancialSummary>, status: BookingStatus | null): HTMLElement {
+    response = summary(data);
+    fixture = TestBed.createComponent(BookingFinanceTabComponent);
+    const c = fixture.componentInstance;
+    c.bookingId = 'b1';
+    c.bookingStatus = status;
+    c.ngOnChanges({ bookingId: new SimpleChange(null, 'b1', true) });
+    fixture.detectChanges();
+    return fixture.nativeElement as HTMLElement;
+  }
+
+  const text = (el: HTMLElement, sel: string) => el.querySelector(sel)?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
+  const values = (el: HTMLElement) =>
+    Array.from(el.querySelectorAll('.finance-amount-value')).map(v => v.textContent?.replace(/\s+/g, ' ').trim() ?? '');
+
+  it('ar, 261210083424350 (345 − 34.5 = 310.5, paid): 310.50 / 345.00 / −34.50 / 0.00', () => {
+    const el = render({ pricePerNight: 345, nights: 1, baseRentAmount: 345, additionalFeesAmount: 0, discountAmount: 34.5,
+      totalRentAmount: 310.5, paidRentAmount: 310.5, remainingRentAmount: 0 }, 'no_show');
+    expect(text(el, '.fn-hero-amount')).toBe('310.50');
+    expect(text(el, '[data-testid=finance-remaining]')).toBe('0.00');
+    expect(text(el, '[data-testid=finance-reduction-row]')).toContain('−34.50');
+    expect(text(el, '[data-testid=finance-hero-breakdown]')).toBe('إيجار 345.00 − خصم 34.50');
+    expect(text(el, '.fn-list')).toContain('ليلة واحدة × 345.00 ريال');
+    for (const v of values(el)) expect(v).toMatch(/^−?[0-9,]+\.[0-9]{2}$/);
+  });
+
+  it('en, 261009142957277 (cancelled, total 0, paid 648.7 refunded): 0.00 / 648.70', () => {
+    translate.use('en');
+    const el = render({ pricePerNight: 648.7, nights: 1, baseRentAmount: 648.7, additionalFeesAmount: 0, discountAmount: 648.7,
+      totalRentAmount: 0, paidRentAmount: 648.7, remainingRentAmount: 0, refundDueAmount: 648.7 }, 'cancelled');
+    expect(text(el, '.fn-hero-amount')).toBe('0.00');
+    expect(text(el, '[data-testid=finance-remaining]')).toBe('0.00');
+    expect(text(el, '[data-testid=finance-refund-due]')).toContain('648.70');
+    const v = values(el);
+    expect(v).toContain('648.70');
+    expect(v).not.toContain('648.7');
+    expect(v).not.toContain('0');
+    for (const x of v) expect(x).toMatch(/^−?[0-9,]+\.[0-9]{2}$/);
+  });
+
+  it('large amounts keep the thousands separator: 12,500.00', () => {
+    const el = render({ pricePerNight: 12500, baseRentAmount: 12500, totalRentAmount: 12500, paidRentAmount: 0, remainingRentAmount: 12500 }, 'confirmed');
+    expect(text(el, '.fn-hero-amount')).toBe('12,500.00');
+    expect(text(el, '[data-testid=finance-remaining]')).toBe('12,500.00');
+  });
+
+  it('a missing amount shows «-» instead of breaking the tab', () => {
+    render({}, 'confirmed');
+    expect(fixture.componentInstance.formatAmount(null)).toBe('-');
+    expect(fixture.componentInstance.formatAmount(undefined)).toBe('-');
   });
 });

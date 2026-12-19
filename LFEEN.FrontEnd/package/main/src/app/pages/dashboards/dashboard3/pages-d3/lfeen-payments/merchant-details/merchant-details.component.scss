@@ -48,7 +48,7 @@ $soft: var(--d3-slate-100);
   align-items: baseline;
   gap: 4px 12px;
   h2 { margin: 0; font-size: 26px; font-weight: 900; line-height: 1.35; color: $ink; overflow-wrap: anywhere; }
-  > span { font-size: 14px; font-weight: 600; color: $sub; }
+  > span { font-size: 14px; font-weight: 600; color: var(--d3-slate-600); } // not $sub: 4.34:1 on the slate-100 header
 }
 
 .dt-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }

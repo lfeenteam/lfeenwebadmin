@@ -1081,7 +1081,7 @@
       </div>
       <footer class="sticky-actions">
         @if (missingCount(); as n) {
-          <span class="po-foot-hint">{{ "d3.platformOffers.layout.missing" | translate: { count: n } }}</span>
+          <span class="po-foot-hint">{{ "d3.platformOffers.layout.missing" | appPlural: n }}</span>
         } @else {
           <span class="po-foot-hint is-ok">{{ "d3.platformOffers.layout.readyToSave" | translate }}</span>
         }

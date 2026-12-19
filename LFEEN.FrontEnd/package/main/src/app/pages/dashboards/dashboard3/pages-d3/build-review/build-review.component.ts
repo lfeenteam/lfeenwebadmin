@@ -161,6 +161,11 @@ export class BuildReviewComponent implements OnInit, OnDestroy {
     if (status === 'Rejected') {
       return { labelKey: 'd3.buildReview.status.rejected', icon: 'circle-x', mod: 'rejected' };
     }
+    // BUG-4500: a live building whose host edited it — it stays published while the
+    // edit waits, so it must not read as a first-time "pending administrative review".
+    if (status === 'HasPendingChanges') {
+      return { labelKey: 'd3.buildReview.status.publishedWithPendingChanges', icon: 'edit', mod: 'pending' };
+    }
     if (this.originTab === 'draft' || !status) {
       return { labelKey: 'd3.buildReview.status.draftLabel', icon: 'file-text', mod: 'draft' };
     }
@@ -302,12 +307,14 @@ export class BuildReviewComponent implements OnInit, OnDestroy {
 
         this.reviewSections[1].completed = this.isFinalDecision(data.photosSection.decision);
         this.reviewSections[1].status    = this.mapDecision(data.photosSection.decision);
+        this.reviewSections[1].hasUpdate = this.isPendingUpdate(data.photosSection.decision);
         if (data.photosSection.rejectionReason) {
           this.reviewSections[1].notes = data.photosSection.rejectionReason;
         }
 
         this.reviewSections[3].completed = this.isFinalDecision(data.termsSection.decision);
         this.reviewSections[3].status    = this.mapDecision(data.termsSection.decision);
+        this.reviewSections[3].hasUpdate = this.isPendingUpdate(data.termsSection.decision);
         if (data.termsSection.rejectionReason) {
           this.reviewSections[3].notes = data.termsSection.rejectionReason;
         }
@@ -317,6 +324,7 @@ export class BuildReviewComponent implements OnInit, OnDestroy {
         // than a Pending decision. Drop it from the review flow entirely instead of
         // blocking approval on a section that will never be decided.
         this.reviewSections[4].applicable = !!data.licenseSection;
+        this.reviewSections[4].hasUpdate  = !!data.licenseSection && this.isPendingUpdate(data.licenseSection.decision);
         if (data.licenseSection) {
           this.reviewSections[4].completed = this.isFinalDecision(data.licenseSection.decision);
           this.reviewSections[4].status    = this.mapDecision(data.licenseSection.decision);
@@ -331,12 +339,14 @@ export class BuildReviewComponent implements OnInit, OnDestroy {
 
         this.reviewSections[0].completed = this.isFinalDecision(data.basicDataSection.decision);
         this.reviewSections[0].status    = this.mapDecision(data.basicDataSection.decision);
+        this.reviewSections[0].hasUpdate = this.isPendingUpdate(data.basicDataSection.decision);
         if (data.basicDataSection.rejectionReason) {
           this.reviewSections[0].notes = data.basicDataSection.rejectionReason;
         }
 
         this.reviewSections[2].completed = this.isFinalDecision(data.locationSection.decision);
         this.reviewSections[2].status    = this.mapDecision(data.locationSection.decision);
+        this.reviewSections[2].hasUpdate = this.isPendingUpdate(data.locationSection.decision);
         if (data.locationSection.rejectionReason) {
           this.reviewSections[2].notes = data.locationSection.rejectionReason;
         }
@@ -371,6 +381,13 @@ export class BuildReviewComponent implements OnInit, OnDestroy {
     return decision === 'Approved' || decision === 'Rejected';
   }
 
+  // BUG-4500: the host edited a section that was already decided. It still counts as
+  // pending (progress, gating and "next" are unchanged); only its label differs, so the
+  // admin doesn't read it as a new section nobody has looked at yet.
+  private isPendingUpdate(decision: SectionDecisionStatus): boolean {
+    return decision === 'PendingUpdate' || decision === 'HasPendingChanges';
+  }
+
   private mapDecision(decision: SectionDecisionStatus): 'pending' | 'accepted' | 'rejected' {
     switch (decision) {
       case 'Approved': return 'accepted';
@@ -390,6 +407,9 @@ export class BuildReviewComponent implements OnInit, OnDestroy {
     // False when this property doesn't require this section at all (currently only
     // the license section, for property types that have no license requirement).
     applicable: boolean;
+    // BUG-4500: pending because the host edited it after a decision (PendingUpdate),
+    // not because it was never reviewed. Only changes the label.
+    hasUpdate: boolean;
   }[] = [
     {
       index:      0,
@@ -398,7 +418,8 @@ export class BuildReviewComponent implements OnInit, OnDestroy {
       completed:  false,
       status:     'pending',
       notes:      '',
-      applicable: true
+      applicable: true,
+      hasUpdate:  false
     },
     {
       index:     1,
@@ -407,7 +428,8 @@ export class BuildReviewComponent implements OnInit, OnDestroy {
       completed: false,
       status:    'pending',
       notes:     '',
-      applicable: true
+      applicable: true,
+      hasUpdate:  false
     },
     {
       index:      2,
@@ -416,7 +438,8 @@ export class BuildReviewComponent implements OnInit, OnDestroy {
       completed:  false,
       status:     'pending',
       notes:      '',
-      applicable: true
+      applicable: true,
+      hasUpdate:  false
     },
     {
       index:     3,
@@ -425,7 +448,8 @@ export class BuildReviewComponent implements OnInit, OnDestroy {
       completed: false,
       status:    'pending',
       notes:     '',
-      applicable: true
+      applicable: true,
+      hasUpdate:  false
     },
     {
       index:     4,
@@ -434,9 +458,30 @@ export class BuildReviewComponent implements OnInit, OnDestroy {
       completed: false,
       status:    'pending',
       notes:     '',
-      applicable: true
+      applicable: true,
+      hasUpdate:  false
     }
   ];
+
+  // ── Section labels (BUG-4500: an edited section reads "update pending review") ──
+  sectionStatusKey(section: { status: string; hasUpdate: boolean }): string {
+    if (section.status === 'accepted') return 'd3.buildReview.sections.statusAccepted';
+    if (section.status === 'rejected') return 'd3.buildReview.sections.statusRejected';
+    return section.hasUpdate ? 'd3.buildReview.sections.statusPendingUpdate' : 'd3.buildReview.sections.statusPending';
+  }
+
+  sectionStatusMod(section: { status: string; hasUpdate: boolean }): string {
+    if (section.status === 'accepted') return 'approved';
+    if (section.status === 'rejected') return 'rejected';
+    return section.hasUpdate ? 'pending' : 'draft';
+  }
+
+  sectionNoteKey(section: { status: string; hasUpdate: boolean }): string {
+    if (section.status === 'accepted') return 'd3.buildReview.layout.acceptedNote';
+    return section.status === 'pending' && section.hasUpdate
+      ? 'd3.buildReview.layout.pendingUpdateNote'
+      : 'd3.buildReview.layout.pendingNote';
+  }
 
   // The list view, progress bar, and approve/reject gating should only consider
   // sections that actually apply to this property (see `applicable` above).
@@ -607,6 +652,7 @@ export class BuildReviewComponent implements OnInit, OnDestroy {
     const hasRejection = result?.decision === 'Rejected';
     this.reviewSections[index].completed = true;
     this.reviewSections[index].status    = hasRejection ? 'rejected' : 'accepted';
+    this.reviewSections[index].hasUpdate = false;
 
     // `canFinalApprove` is loaded with the initial property details. After the
     // reviewer decides the last section, keeping that old value prevents the

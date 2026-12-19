@@ -3,7 +3,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { MatDialogRef, MAT_DIALOG_DATA } from '@angular/material/dialog';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { ToastrService } from 'ngx-toastr';
-import { of } from 'rxjs';
+import { NEVER, of } from 'rxjs';
 import { SubscriptionsService } from '../../../services/subscriptions.service';
 import { ServiceFormDialogComponent } from '../service-form-dialog/service-form-dialog.component';
 import { buildCatalogUpdate } from './catalog-update.util';
@@ -74,7 +74,7 @@ describe('Calls subscription category (BUG-4156)', () => {
       TestBed.configureTestingModule({
         imports: [TranslateModule.forRoot()],
         providers: [
-          { provide: MatDialogRef, useValue: jasmine.createSpyObj('MatDialogRef', ['close']) },
+          { provide: MatDialogRef, useValue: jasmine.createSpyObj('MatDialogRef', { close: undefined, backdropClick: NEVER, keydownEvents: NEVER }) },
           { provide: MAT_DIALOG_DATA, useValue: { mode: 'edit', item: item('المكالمات') } },
           { provide: SubscriptionsService, useValue: service },
           { provide: ToastrService, useValue: jasmine.createSpyObj('ToastrService', ['warning']) },

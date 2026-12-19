@@ -5,6 +5,7 @@ import { Router, ActivatedRoute } from '@angular/router';
 import { MaterialModule } from 'src/app/material.module';
 import { TablerIconsModule } from 'angular-tabler-icons';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { AppPluralPipe } from 'src/app/pipes/app-plural.pipe';
 import { catchError, map, switchMap } from 'rxjs/operators';
 import { forkJoin, Observable, of, Subscription, throwError } from 'rxjs';
 import { ToastrService } from 'ngx-toastr';
@@ -49,7 +50,7 @@ export function readCreatedId(res: any): string | null {
 @Component({
   selector: 'app-add-department',
   standalone: true,
-  imports: [CommonModule, FormsModule, ReactiveFormsModule, MaterialModule, TablerIconsModule, TranslateModule],
+  imports: [CommonModule, FormsModule, ReactiveFormsModule, MaterialModule, TablerIconsModule, TranslateModule, AppPluralPipe],
   templateUrl: './add-department.component.html',
   styleUrl: './add-department.component.scss'
 })

@@ -67,7 +67,7 @@
           </span>
           <div class="tf-row-info">
             <span class="notif-title">{{ 'd3.profile.twoFactor.recoveryTitle' | translate }}</span>
-            <span class="notif-desc">{{ 'd3.profile.twoFactor.recoveryRemaining' | translate: { count: s.recoveryCodesRemaining } }}</span>
+            <span class="notif-desc">{{ 'd3.profile.twoFactor.recoveryRemaining' | appPlural: s.recoveryCodesRemaining }}</span>
             @if (s.recoveryCodesRemaining <= lowCodes) {
               <span class="notif-hint">{{ 'd3.profile.twoFactor.recoveryLow' | translate }}</span>
             }

@@ -48,6 +48,32 @@
 .pl-card { overflow: visible; border-radius: 22px; }
 .pl-table { min-width: 1000px; td { white-space: nowrap; padding-block: 14px; } }
 
+// Free-text names (merchant legalName ≤200, client name ≤120) would stretch the nowrap table past
+// the card at 1440 and hide the last columns: wrap and cap at two lines, like the merchants list.
+.pl-name {
+  display: -webkit-box;
+  max-width: 220px;
+  overflow: hidden;
+  white-space: normal;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow-wrap: anywhere;
+}
+.pl-sub.pl-name { max-width: 200px; }
+// The underline lives on the button; carry it onto the block-level clamped name.
+.pl-link { text-align: start; .pl-name { text-decoration: inherit; text-decoration-color: inherit; text-underline-offset: inherit; } }
+
+// Merchant reference (≤100, usually no spaces): one line with an ellipsis; full value in the title.
+.pl-ref {
+  display: inline-block;
+  max-width: 180px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: bottom;
+}
+
 .pl-id { font-size: 12.5px; font-weight: 600; color: $ink; }
 .pl-sub { display: block; margin-top: 2px; font-size: 12px; font-weight: 600; color: $sub; &.is-warn { color: var(--d3-amber-700, #b45309); } &.is-bad { color: var(--d3-red-700); } }
 .pl-amount { display: inline-flex; align-items: center; gap: 4px; font-size: 14.5px; font-weight: 900; font-variant-numeric: tabular-nums; app-lp-riyal { color: $sub; } }
@@ -72,5 +98,7 @@
 
 @media (max-width: 760px) {
   .pl-table { min-width: 0; td { white-space: normal; } }
+  .pl-name, .pl-sub.pl-name { max-width: none; }
+  .pl-ref { max-width: 100%; }
   .pl-go { display: none !important; }
 }

@@ -11,8 +11,14 @@
       </app-dashboard-empty>
     </div>
   } @else if (!serviceFound) {
-    <div class="section-card text-center text-muted-cell empty-cell">
-      {{ 'd3.subscriptions.serviceSettings.notFound' | translate }}
+    <!-- BUG-4497: the shared not-found state (icon + title + description + back), like the other detail pages. -->
+    <div class="section-card">
+      <app-dashboard-empty variant="empty" icon="file-off"
+        titleKey="d3.subscriptions.serviceSettings.notFoundTitle"
+        descKey="d3.subscriptions.serviceSettings.notFoundDesc"
+        actionKey="d3.subscriptions.serviceSettings.backToSettings" actionIcon="arrow-back-up"
+        (action)="goBack()">
+      </app-dashboard-empty>
     </div>
   } @else {
 
@@ -684,7 +690,7 @@
                 }
               </i>
               {{ st.titleKey | translate }}
-              <em>{{ st.noteKey | translate: st.noteParams }}</em>
+              <em>{{ st.noteCount != null ? (st.noteKey | appPlural: st.noteCount) : (st.noteKey | translate) }}</em>
             </button>
           </li>
         }

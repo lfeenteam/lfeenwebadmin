@@ -1,7 +1,9 @@
 <div class="wallet-container" [dir]="currentDir">
 
   @if (notFound) {
-  <app-dashboard-empty variant="error" icon="user-off" titleKey="d3.wallet.errors.notFoundTitle" descKey="d3.wallet.errors.accountNotFound"></app-dashboard-empty>
+  <!-- BUG-4497: same not-found state as the other detail pages — a way back to the accounts list. -->
+  <app-dashboard-empty variant="error" icon="user-off" titleKey="d3.wallet.errors.notFoundTitle" descKey="d3.wallet.errors.accountNotFound"
+    actionKey="d3.wallet.errors.backToAccounts" actionIcon="arrow-back-up" (action)="backToAccounts()"></app-dashboard-empty>
   } @else {
 
   <!-- Balance hero -->

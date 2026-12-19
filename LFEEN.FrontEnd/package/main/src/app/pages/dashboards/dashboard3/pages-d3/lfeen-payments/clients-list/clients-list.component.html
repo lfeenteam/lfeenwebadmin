@@ -158,7 +158,7 @@
                         actionKey="d3.state.retry" actionIcon="refresh" (action)="load()"></app-dashboard-empty>
                     } @else if (rows.length) {
                       <app-dashboard-empty variant="search" titleKey="d3.lfeenPayments.systems.noResults" descKey="d3.lfeenPayments.merchants.noResultsDesc"
-                        actionKey="d3.lfeenPayments.resetFilters" actionIcon="x" (action)="search = ''; setFilter('')"></app-dashboard-empty>
+                        actionKey="d3.lfeenPayments.resetFilters" actionIcon="x" (action)="resetFilters()"></app-dashboard-empty>
                     } @else {
                       <app-dashboard-empty icon="plug-connected" titleKey="d3.lfeenPayments.clients.empty" descKey="d3.lfeenPayments.clients.emptyDesc"></app-dashboard-empty>
                     }

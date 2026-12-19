@@ -144,7 +144,7 @@
             <b>{{ 'd3.unitReview.sectionsLayout.photosOf' | translate: { done: reviewedCount, total: accessPhotos.length } }}</b>
             <small>
               @if (hasRejectedPhoto) {
-                {{ 'd3.unitReview.sectionsLayout.rejectedCount' | translate: { count: rejectedCount } }}
+                {{ 'd3.unitReview.sectionsLayout.rejectedCount' | appPlural: rejectedCount }}
               } @else if (allReviewed) {
                 {{ 'd3.unitReview.sectionsLayout.allAccepted' | translate }}
               } @else {

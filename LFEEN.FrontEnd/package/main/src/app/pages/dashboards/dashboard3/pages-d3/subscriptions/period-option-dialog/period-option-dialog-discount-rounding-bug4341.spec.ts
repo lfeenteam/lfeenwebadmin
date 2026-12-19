@@ -1,5 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
+import { NEVER } from 'rxjs';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { ToastrService } from 'ngx-toastr';
@@ -23,7 +24,7 @@ describe('Period option dialog: discount percent preview matches the server (BUG
     TestBed.configureTestingModule({
       imports: [PeriodOptionDialogComponent, TranslateModule.forRoot(), TablerIconsModule.pick(TablerIcons), NoopAnimationsModule],
       providers: [
-        { provide: MatDialogRef, useValue: { close: jasmine.createSpy('close') } },
+        { provide: MatDialogRef, useValue: { close: jasmine.createSpy('close'), backdropClick: () => NEVER, keydownEvents: () => NEVER } },
         { provide: MAT_DIALOG_DATA, useValue: data },
         { provide: SubscriptionsService, useValue: {} },
         { provide: ToastrService, useValue: jasmine.createSpyObj('ToastrService', ['warning', 'error', 'success']) },

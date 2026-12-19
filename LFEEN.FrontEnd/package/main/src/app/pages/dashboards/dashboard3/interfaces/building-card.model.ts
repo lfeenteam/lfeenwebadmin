@@ -293,7 +293,17 @@ export interface PropertyBasicDataResponse {
   // null for individual-account properties (section hidden); shows the draft's
   // languages while a basic-data change is under review. Optional — older backends omit it.
   spokenLanguages?: PropertyBasicDataSpokenLanguage[] | null;
+  // BUG-4500 (backend BUG-4285): while the section is PendingUpdate the fields above are
+  // the host's edit, not what guests see. `current` holds the published values (same
+  // shape), and `changedFields` names the fields that really changed (reordered rows or
+  // new IDs don't count). No edit → false / null / []. Optional — older backends omit them.
+  hasPendingChanges?: boolean;
+  current?: PropertyBasicDataSnapshot | null;
+  changedFields?: string[] | null;
 }
+
+/** The published values of the basic-data section (BUG-4500). */
+export type PropertyBasicDataSnapshot = Omit<PropertyBasicDataResponse, 'hasPendingChanges' | 'current' | 'changedFields'>;
 
 export interface BasicDataReviewPayload {
   decision: '1' | '2';

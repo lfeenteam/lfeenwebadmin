@@ -3,7 +3,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { MatDialogRef, MAT_DIALOG_DATA } from '@angular/material/dialog';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { ToastrService } from 'ngx-toastr';
-import { of, throwError } from 'rxjs';
+import { NEVER, of, throwError } from 'rxjs';
 import { SubscriptionsService } from '../../../services/subscriptions.service';
 import { isCategoryValidationError, resolveSubscriptionError } from '../interfaces/subscription-error.util';
 import { SubscriptionCatalogItem } from '../interfaces/subscription.model';
@@ -27,7 +27,7 @@ describe('ServiceFormDialogComponent — category on create (BUG-4347)', () => {
     service = jasmine.createSpyObj<SubscriptionsService>('SubscriptionsService', ['createCatalogItem', 'updateCatalogItem']);
     service.createCatalogItem.and.returnValue(of({} as any));
     service.updateCatalogItem.and.returnValue(of({} as any));
-    dialogRef = jasmine.createSpyObj('MatDialogRef', ['close']);
+    dialogRef = jasmine.createSpyObj('MatDialogRef', { close: undefined, backdropClick: NEVER, keydownEvents: NEVER });
     TestBed.configureTestingModule({
       imports: [TranslateModule.forRoot()],
       providers: [

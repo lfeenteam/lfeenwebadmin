@@ -3,7 +3,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { MatDialogRef, MAT_DIALOG_DATA } from '@angular/material/dialog';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { ToastrService } from 'ngx-toastr';
-import { of } from 'rxjs';
+import { NEVER, of } from 'rxjs';
 import { SubscriptionsService } from '../../../services/subscriptions.service';
 import { atLengthLimit, resolveSubscriptionError } from '../interfaces/subscription-error.util';
 import { SERVICE_FORM_LIMITS, ServiceFormDialogComponent } from './service-form-dialog.component';
@@ -22,7 +22,7 @@ describe('ServiceFormDialogComponent — name/description length (BUG-3669)', ()
     TestBed.configureTestingModule({
       imports: [TranslateModule.forRoot()],
       providers: [
-        { provide: MatDialogRef, useValue: jasmine.createSpyObj('MatDialogRef', ['close']) },
+        { provide: MatDialogRef, useValue: jasmine.createSpyObj('MatDialogRef', { close: undefined, backdropClick: NEVER, keydownEvents: NEVER }) },
         { provide: MAT_DIALOG_DATA, useValue: { mode: 'create' } },
         { provide: SubscriptionsService, useValue: service },
         { provide: ToastrService, useValue: jasmine.createSpyObj('ToastrService', ['warning']) },

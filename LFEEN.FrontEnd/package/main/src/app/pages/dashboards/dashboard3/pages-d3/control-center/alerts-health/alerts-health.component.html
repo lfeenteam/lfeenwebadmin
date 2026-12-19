@@ -192,7 +192,7 @@
         (action)="clearFilters()"></app-dashboard-empty>
     } @else {
       <p class="ah-count" aria-live="polite">
-        {{ 'd3.controlCenter.alerts.list.count' | translate:{ count: fmt(alerts.length) } }}
+        {{ 'd3.controlCenter.alerts.list.count' | appPlural: alerts.length }}
         <span class="ah-muted">· {{ 'd3.controlCenter.alerts.list.riyadhTime' | translate }}</span>
       </p>
 

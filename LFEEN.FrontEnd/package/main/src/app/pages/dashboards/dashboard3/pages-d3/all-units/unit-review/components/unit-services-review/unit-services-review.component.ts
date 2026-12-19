@@ -3,6 +3,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, Router } from '@angular/router';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { AppPluralPipe } from 'src/app/pipes/app-plural.pipe';
 import { TablerIconsModule } from 'angular-tabler-icons';
 import { MaterialModule } from 'src/app/material.module';
 import { UnitsService } from '../../../../../services/units.service';
@@ -29,7 +30,7 @@ interface ServiceGroup {
 @Component({
   selector: 'app-unit-services-review',
   standalone: true,
-  imports: [CommonModule, TablerIconsModule, TranslateModule, MaterialModule, ReviewEmptyStateComponent, UnitReviewStepperComponent],
+  imports: [CommonModule, TablerIconsModule, TranslateModule, AppPluralPipe, MaterialModule, ReviewEmptyStateComponent, UnitReviewStepperComponent],
   templateUrl: './unit-services-review.component.html',
   styleUrls: ['./unit-services-review.component.scss', '../../unit-section-shell.scss', '../../unit-sections-layout.scss']
 })

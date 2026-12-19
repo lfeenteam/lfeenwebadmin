@@ -13,6 +13,7 @@ import { appLocale } from 'src/app/utils/locale-format.util';
 import { hasAtMostDecimals } from '../../../utils/number-validators';
 import { NumericInputDirective } from '../../../directives/numeric-input.directive';
 import { FieldErrorDirective } from '../../../directives/field-error.directive';
+import { guardDialogDismiss, valueSnapshot } from 'src/app/utils/guard-dialog-dismiss.util';
 
 /** NameAr/NameEn are nvarchar(100) on SubscriptionServicePeriodOption. */
 const NAME_MAX = 100;
@@ -107,6 +108,19 @@ export class PeriodOptionDialogComponent {
     const hasDiscount = (o?.discountType === 'Percentage' || o?.discountType === 'FixedAmount') && o.discountValue != null;
     this.discountType = hasDiscount ? o!.discountType! : 'none';
     this.discountValue = hasDiscount ? o!.discountValue! : null;
+    // Esc / backdrop ask first when something was changed; never mid-save (BUG-4389).
+    this.initialSnapshot = this.formSnapshot();
+    guardDialogDismiss({ dialogRef, isDirty: () => this.formSnapshot() !== this.initialSnapshot, isBusy: () => this.submitting, close: () => this.close() });
+  }
+
+  /** What the form opened with — an edit left unchanged closes without asking. */
+  private readonly initialSnapshot: string;
+
+  private formSnapshot(): string {
+    return valueSnapshot({
+      tier: this.tierSelection, days: this.durationInDays, nameAr: this.nameAr, nameEn: this.nameEn, price: this.price,
+      displayOrder: this.displayOrder, discountType: this.discountType, discountValue: this.discountValue,
+    });
   }
 
   get currentDir(): 'rtl' | 'ltr' {

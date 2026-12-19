@@ -1,13 +1,14 @@
 import { CommonModule } from '@angular/common';
 import { ChangeDetectorRef, Component, DestroyRef, ElementRef, OnInit, computed, inject, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, Router, RouterModule } from '@angular/router';
+import { ActivatedRoute, NavigationEnd, Router, RouterModule } from '@angular/router';
 import {
   EMPTY,
   Subject,
   Subscription,
   catchError,
   distinctUntilChanged,
+  filter,
   map,
   merge,
   switchMap,
@@ -36,6 +37,7 @@ import { OfferConfirmDialogComponent } from './components/offer-confirm-dialog/o
 import { CopyService } from '../../services/copy.service';
 import { captureDialogTrigger, refocusDialogTrigger } from 'src/app/utils/dialog-trigger-focus.util';
 import { RovingFocusDirective } from '../../directives/roving-focus.directive';
+import { PageTitleOverrideService } from '../../services/page-title-override.service';
 @Component({
   selector: 'app-platform-offer-detail',
   standalone: true,
@@ -54,6 +56,7 @@ export class PlatformOfferDetailComponent implements OnInit {
   private dialog = inject(MatDialog);
   private toastr = inject(ToastrService);
   private cdr = inject(ChangeDetectorRef);
+  private pageTitleOverride = inject(PageTitleOverrideService);
   /** The offer's name in the hero: where focus goes when the action button is gone (BUG-3676). */
   private heading = viewChild<ElementRef<HTMLElement>>('heading');
   /** The button that opened the last confirm dialog, focused again once the silent reload lands. */
@@ -117,6 +120,8 @@ export class PlatformOfferDetailComponent implements OnInit {
         this.offer.set(null);
         this.resetStats();
         this.tab.set('overview');
+        // BUG-4391: never leave the previous offer's name in the header while the next one loads.
+        this.applyHeaderTitle();
       }),
     );
     merge(
@@ -134,6 +139,7 @@ export class PlatformOfferDetailComponent implements OnInit {
           if (!isOfferId(id)) {
             this.notFound.set(true);
             this.loading.set(false);
+            this.applyHeaderTitle();
             return EMPTY;
           }
           if (!silent) this.loading.set(true);
@@ -142,6 +148,7 @@ export class PlatformOfferDetailComponent implements OnInit {
               next: (o) => {
                 this.offer.set(o);
                 this.loading.set(false);
+                this.applyHeaderTitle();
                 this.settleFocus();
                 // Stats already asked for (tab opened before): refresh them with the offer,
                 // keeping the current numbers on screen meanwhile.
@@ -152,6 +159,7 @@ export class PlatformOfferDetailComponent implements OnInit {
                 this.loading.set(false);
                 if (e?.status === 404) {
                   this.notFound.set(true);
+                  this.applyHeaderTitle();
                   return;
                 }
                 this.error.set(
@@ -161,6 +169,7 @@ export class PlatformOfferDetailComponent implements OnInit {
                   ),
                 );
                 this.loading.set(false);
+                this.applyHeaderTitle();
               },
             }),
             catchError(() => EMPTY),
@@ -169,7 +178,36 @@ export class PlatformOfferDetailComponent implements OnInit {
         takeUntilDestroyed(this.destroyRef),
       )
       .subscribe();
-    this.destroyRef.onDestroy(() => this.statsSub?.unsubscribe());
+    // dashboard3 clears the header title on every NavigationEnd (subscribed before this page, so it
+    // runs first). A navigation that keeps this page — e.g. switching ar ⇄ en only changes the
+    // URL's language — would otherwise leave the header without the offer's name.
+    merge(
+      this.router.events.pipe(filter((e) => e instanceof NavigationEnd)),
+      this.tr.onLangChange,
+    )
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => this.applyHeaderTitle());
+    this.destroyRef.onDestroy(() => {
+      this.statsSub?.unsubscribe();
+      this.pageTitleOverride.clear();
+    });
+  }
+
+  /**
+   * BUG-4391: the header shows "Platform Offers › <offer name>" once the offer is on screen;
+   * otherwise (loading, error, not found) the route's own "Offer details" title.
+   */
+  private applyHeaderTitle() {
+    const o = this.offer();
+    if (!o || this.notFound() || this.error()) {
+      this.pageTitleOverride.clear();
+      return;
+    }
+    const ar = this.lang() !== 'en';
+    const own = ar ? o.internalNameAr : o.internalNameEn;
+    const other = ar ? o.internalNameEn : o.internalNameAr;
+    // An empty name in this language falls back to the other one, then to the route's title.
+    this.pageTitleOverride.set(own?.trim() || other);
   }
   load(silent = false) {
     this.reload$.next(silent);

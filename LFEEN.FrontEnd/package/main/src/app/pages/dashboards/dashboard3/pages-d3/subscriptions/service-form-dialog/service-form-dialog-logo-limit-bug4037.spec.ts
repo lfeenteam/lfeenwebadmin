@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { MatDialogRef, MAT_DIALOG_DATA } from '@angular/material/dialog';
 import { TranslateModule } from '@ngx-translate/core';
 import { ToastrService } from 'ngx-toastr';
-import { of } from 'rxjs';
+import { NEVER, of } from 'rxjs';
 import { SubscriptionsService } from '../../../services/subscriptions.service';
 import { SERVICE_FORM_LIMITS, ServiceFormDialogComponent } from './service-form-dialog.component';
 
@@ -21,7 +21,7 @@ describe('ServiceFormDialogComponent — logo URL length (BUG-4037)', () => {
     TestBed.configureTestingModule({
       imports: [TranslateModule.forRoot()],
       providers: [
-        { provide: MatDialogRef, useValue: jasmine.createSpyObj('MatDialogRef', ['close']) },
+        { provide: MatDialogRef, useValue: jasmine.createSpyObj('MatDialogRef', { close: undefined, backdropClick: NEVER, keydownEvents: NEVER }) },
         { provide: MAT_DIALOG_DATA, useValue: { mode: 'create' } },
         { provide: SubscriptionsService, useValue: service },
         { provide: ToastrService, useValue: jasmine.createSpyObj('ToastrService', ['warning']) },

@@ -10,6 +10,7 @@ import { IntegrationFieldType, SubscriptionIntegrationField } from '../interface
 import { atLengthLimit, resolveSubscriptionError } from '../interfaces/subscription-error.util';
 import { RovingFocusDirective } from '../../../directives/roving-focus.directive';
 import { FieldErrorDirective } from '../../../directives/field-error.directive';
+import { guardDialogDismiss, textChanged } from 'src/app/utils/guard-dialog-dismiss.util';
 
 export interface IntegrationFieldDialogData {
   subscriptionServiceId: number;
@@ -59,7 +60,16 @@ export class IntegrationFieldDialogComponent {
   constructor(
     public dialogRef: MatDialogRef<IntegrationFieldDialogComponent, SubscriptionIntegrationField>,
     @Inject(MAT_DIALOG_DATA) public data: IntegrationFieldDialogData,
-  ) {}
+  ) {
+    // Esc / backdrop ask first when something was entered; never mid-save (BUG-4389).
+    guardDialogDismiss({ dialogRef, isDirty: () => this.isDirty, isBusy: () => this.submitting, close: () => this.close() });
+  }
+
+  /** Anything entered or picked beyond the empty form it opens with. */
+  get isDirty(): boolean {
+    return textChanged(this.labelAr, '') || textChanged(this.labelEn, '') || textChanged(this.key, '')
+      || this.fieldType !== 'Text' || this.isRequired !== null;
+  }
 
   get currentDir(): 'rtl' | 'ltr' {
     return this.translate.currentLang === 'en' ? 'ltr' : 'rtl';

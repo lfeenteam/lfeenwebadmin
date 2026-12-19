@@ -2,7 +2,7 @@ import { Component, DestroyRef, OnDestroy, OnInit, computed, inject } from '@ang
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { MaterialModule } from 'src/app/material.module';
 import { TablerIconsModule } from 'angular-tabler-icons';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
@@ -112,6 +112,7 @@ const TYPE_META: Record<string, { key: string; icon: string; cls: TypeClass }> =
 export class WalletComponent implements OnInit, OnDestroy {
   private readonly destroyRef = inject(DestroyRef);
   private route = inject(ActivatedRoute);
+  private router = inject(Router);
   private translate = inject(TranslateService);
   private dialog = inject(MatDialog);
   private toastr = inject(ToastrService);
@@ -326,6 +327,11 @@ export class WalletComponent implements OnInit, OnDestroy {
       },
       error: () => {},
     });
+  }
+
+  /** Not-found state's way out (BUG-4497) — the route's parent page, as in its breadcrumb. */
+  backToAccounts(): void {
+    this.router.navigate(['/', this.currentLang, 'd3', 'account-management']);
   }
 
   // The account is checked first: the wallet endpoints answer 200 with a zero balance even

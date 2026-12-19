@@ -6,7 +6,7 @@ import { TablerIconsModule } from 'angular-tabler-icons';
 import { Subscription } from 'rxjs';
 import { BookingService } from '../../services/booking.service';
 import { BookingFinancialSummary, BookingStatus } from '../../interfaces/booking.model';
-import { appLocale } from 'src/app/utils/locale-format.util';
+import { formatSarAmount } from 'src/app/utils/locale-format.util';
 import { AppPluralPipe } from 'src/app/pipes/app-plural.pipe';
 
 /**
@@ -268,9 +268,10 @@ export class BookingFinanceTabComponent implements OnChanges {
     return Math.max(0, Math.min(100, ((this.finance?.paidAmount ?? 0) / total) * 100));
   }
 
-  formatAmount(amount: number): string {
+  /** Always two decimals ("648.70", "0.00"), like the bookings list behind the drawer (BUG-4404, BUG-4499). */
+  formatAmount(amount: number | null | undefined): string {
     const lang = this.translate.currentLang || this.translate.defaultLang || 'ar';
-    return amount.toLocaleString(appLocale(lang));
+    return formatSarAmount(amount, lang);
   }
 
   get currencyIconEn(): boolean {

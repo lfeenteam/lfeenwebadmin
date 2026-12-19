@@ -19,6 +19,7 @@ import { BillingFormValue, billingFieldsError, billingRequestFields } from '../i
 import { BillingFieldsComponent } from '../billing-fields/billing-fields.component';
 import { NumericInputDirective } from '../../../directives/numeric-input.directive';
 import { RovingFocusDirective } from '../../../directives/roving-focus.directive';
+import { guardDialogDismiss, valueSnapshot } from 'src/app/utils/guard-dialog-dismiss.util';
 
 /** `create` = POST /catalog, billing setup included. `edit` = PUT /catalog/{id} for the
  *  descriptive fields only — state and billing stay on the service settings page. */
@@ -95,6 +96,20 @@ export class ServiceFormDialogComponent {
       this.logoUrl = item.logoUrl ?? '';
       this.displayOrder = item.displayOrder;
     }
+    // Esc / backdrop ask first when something was changed; never mid-save (BUG-4389).
+    this.initialSnapshot = this.formSnapshot();
+    guardDialogDismiss({ dialogRef, isDirty: () => this.formSnapshot() !== this.initialSnapshot, isBusy: () => this.submitting, close: () => this.close() });
+  }
+
+  /** What the form opened with — an edit left unchanged closes without asking. */
+  private readonly initialSnapshot: string;
+
+  private formSnapshot(): string {
+    return valueSnapshot({
+      key: this.key, nameAr: this.nameAr, nameEn: this.nameEn, descriptionAr: this.descriptionAr,
+      descriptionEn: this.descriptionEn, category: this.category, logoUrl: this.logoUrl,
+      isAvailable: this.isAvailable, displayOrder: this.displayOrder, billing: this.billing,
+    });
   }
 
   get isEdit(): boolean {

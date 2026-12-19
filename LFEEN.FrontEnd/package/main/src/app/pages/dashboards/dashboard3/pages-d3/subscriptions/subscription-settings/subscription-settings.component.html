@@ -160,7 +160,7 @@
                   @case ('package') {
                     <div><small>{{ 'd3.subscriptions.settings.fromPrice' | translate }}</small><ng-container *ngTemplateOutlet="amount; context: { value: offer.fromPrice, main: true }"></ng-container></div>
                     <span class="sv-price__sep"></span>
-                    <div><small>{{ 'd3.subscriptions.settings.periodOptions' | translate }}</small><b class="is-text">{{ 'd3.subscriptions.settings.optionsCount' | translate: { count: fmt(offer.optionsCount) } }}</b></div>
+                    <div><small>{{ 'd3.subscriptions.settings.periodOptions' | translate }}</small><b class="is-text">{{ 'd3.subscriptions.settings.optionsCount' | appPlural: offer.optionsCount }}</b></div>
                   }
                   @case ('transaction') {
                     <div>
@@ -184,7 +184,7 @@
                       <small>{{ 'd3.subscriptions.settings.packPrice' | translate }}</small>
                       <ng-container *ngTemplateOutlet="amount; context: { value: offer.packPrice, main: true }"></ng-container>
                       @if (offer.packPrice !== null && offer.messagesPerPack) {
-                        <small>{{ 'd3.subscriptions.settings.packMessages' | translate: { count: fmt(offer.messagesPerPack) } }}</small>
+                        <small>{{ 'd3.subscriptions.settings.packMessages' | appPlural: offer.messagesPerPack }}</small>
                       }
                     </div>
                     <span class="sv-price__sep"></span>

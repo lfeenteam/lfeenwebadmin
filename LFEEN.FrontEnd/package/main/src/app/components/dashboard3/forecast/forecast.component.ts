@@ -3,6 +3,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
 import { RouterModule } from '@angular/router';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { AppPluralPipe } from 'src/app/pipes/app-plural.pipe';
 import { MatMenuItem, MatMenuModule, MatMenuTrigger } from '@angular/material/menu';
 import { TablerIconsModule } from 'angular-tabler-icons';
 import {
@@ -139,7 +140,7 @@ export function formatPeriod(start: string, end: string, lang: string): string {
 @Component({
   selector: 'app-dashboard3-forecast',
   standalone: true,
-  imports: [CommonModule, RouterModule, TranslateModule, NgApexchartsModule, MatMenuModule, TablerIconsModule, D3IconComponent],
+  imports: [CommonModule, RouterModule, TranslateModule, AppPluralPipe, NgApexchartsModule, MatMenuModule, TablerIconsModule, D3IconComponent],
   templateUrl: './forecast.component.html',
   styleUrl: './forecast.component.scss',
 })

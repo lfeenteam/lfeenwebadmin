@@ -11,7 +11,7 @@ import { ToastrService } from 'ngx-toastr';
 import { Subject, catchError, debounceTime, distinctUntilChanged, map, of, switchMap } from 'rxjs';
 import { BookingService } from '../../services/booking.service';
 import { BookingUnitOption, ChangeBookingUnitResult, PublishedUnitsPage } from '../../interfaces/booking.model';
-import { appLocale } from 'src/app/utils/locale-format.util';
+import { formatSarAmount } from 'src/app/utils/locale-format.util';
 import { clampSearch, cleanSearchQuery } from 'src/app/pages/dashboards/dashboard3/utils/search-text.util';
 import { PagedListState, PagedQuery } from 'src/app/pages/dashboards/dashboard3/utils/paged-list-state';
 import { guardDialogDismiss } from 'src/app/utils/guard-dialog-dismiss.util';
@@ -282,11 +282,8 @@ export class ChangeUnitDialogComponent implements OnInit {
 
   fmtMoney(value: number | null | undefined): string {
     if (value == null) return '—';
-    const amount = Math.abs(value).toLocaleString(appLocale(this.translate.currentLang), {
-      minimumFractionDigits: 0,
-      maximumFractionDigits: 2,
-    });
-    return `${amount} ${this.currencyLabel}`;
+    // Two decimals, like the bookings list and the finance tab (BUG-4404, BUG-4499).
+    return `${formatSarAmount(Math.abs(value), this.translate.currentLang)} ${this.currencyLabel}`;
   }
 
   get currencyLabel(): string {

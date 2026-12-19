@@ -43,9 +43,9 @@
           <small>{{ 'd3.unitReview.cancelPolicyView.heading' | translate }}</small>
           <h2>{{ set.name || ('d3.unitReview.cancelPolicyView.unnamedPolicy' | translate) }}</h2>
           <div class="sx-chips">
-            <span class="sx-pill">{{ 'd3.unitReview.sectionsLayout.rulesCount' | translate: { count: set.rules.length } }}</span>
+            <span class="sx-pill">{{ 'd3.unitReview.sectionsLayout.rulesCount' | appPlural: set.rules.length }}</span>
             @if (reasonsCount(set)) {
-              <span class="sx-pill">{{ 'd3.unitReview.sectionsLayout.reasonsCount' | translate: { count: reasonsCount(set) } }}</span>
+              <span class="sx-pill">{{ 'd3.unitReview.sectionsLayout.reasonsCount' | appPlural: reasonsCount(set) }}</span>
             }
           </div>
         </div>
@@ -96,7 +96,7 @@
                   <small><i-tabler name="receipt" class="icon-14"></i-tabler>{{ 'd3.unitReview.cancelPolicyView.refundValueLabel' | translate }}</small>
                   @if (rule.isFlexible) {
                     <b>{{ 'd3.unitReview.sectionsLayout.byTime' | translate }}</b>
-                    <em>{{ 'd3.unitReview.sectionsLayout.periodsCount' | translate: { count: rule.periods.length } }}</em>
+                    <em>{{ 'd3.unitReview.sectionsLayout.periodsCount' | appPlural: rule.periods.length }}</em>
                   } @else if (rule.isPercentage) {
                     <b>{{ rule.refundPercentage ?? 0 }}{{ 'd3.unitReview.cancelPolicyView.percentShort' | translate }} {{ 'd3.unitReview.sectionsLayout.ofBooking' | translate }}</b>
                     <em>{{ 'd3.unitReview.sectionsLayout.fixedRate' | translate }}</em>

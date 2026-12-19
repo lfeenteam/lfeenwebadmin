@@ -15,6 +15,7 @@ import { resolveSubscriptionError } from '../interfaces/subscription-error.util'
 import { hasAtMostDecimals } from '../../../utils/number-validators';
 import { NumericInputDirective } from '../../../directives/numeric-input.directive';
 import { FieldErrorDirective } from '../../../directives/field-error.directive';
+import { guardDialogDismiss, valueSnapshot } from 'src/app/utils/guard-dialog-dismiss.util';
 
 /** Decimal places the form accepts for the percent, the SAR amount and the cap. */
 const MAX_DECIMALS = 2;
@@ -69,6 +70,18 @@ export class PricingRowDialogComponent {
     @Inject(MAT_DIALOG_DATA) public data: PricingRowDialogData,
   ) {
     this.loadExisting();
+    // Esc / backdrop ask first when the rate was edited; never mid-save (BUG-4389).
+    guardDialogDismiss({ dialogRef, isDirty: () => this.rateSnapshot() !== this.loadedSnapshot, isBusy: () => this.submitting, close: () => this.close() });
+  }
+
+  /**
+   * The rate as last loaded for the chosen tier. Picking a tier fills the form from its active
+   * rate, which isn't an edit — only what the admin types after that is.
+   */
+  private loadedSnapshot = '';
+
+  private rateSnapshot(): string {
+    return valueSnapshot({ type: this.usageUnitType, price: this.usageUnitPrice, cap: this.usageMaxFeeAmount });
   }
 
   get currentDir(): 'rtl' | 'ltr' {
@@ -107,6 +120,7 @@ export class PricingRowDialogComponent {
     const unit = typeof row?.usageUnitPrice === 'number' ? row.usageUnitPrice : null;
     this.usageUnitPrice = unit === null ? null : this.isPercentage ? +(unit * 100).toFixed(4) : unit;
     this.usageMaxFeeAmount = typeof row?.usageMaxFeeAmount === 'number' ? row.usageMaxFeeAmount : null;
+    this.loadedSnapshot = this.rateSnapshot();
   }
 
   // ── Validation (mirrors SUBSCRIPTION_PRICING_* so the form explains the problem first) ──

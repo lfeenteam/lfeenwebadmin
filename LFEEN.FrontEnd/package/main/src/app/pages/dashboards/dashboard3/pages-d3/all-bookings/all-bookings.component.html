@@ -398,7 +398,7 @@
               <div class="tw-text-xs tw-text-muted">{{ (calMode === 'in' ? 'd3.bookings.calendar.dayArrivals' : 'd3.bookings.calendar.dayDepartures') | translate }}</div>
             </div>
           </div>
-          <span class="bk-legend-count tw-shrink-0">{{ 'd3.bookings.calendar.dayCount' | translate: { count: dayTotal(calSelected) } }}</span>
+          <span class="bk-legend-count tw-shrink-0">{{ 'd3.bookings.calendar.dayCount' | appPlural: dayTotal(calSelected) }}</span>
         </div>
 
         <div class="tw-flex tw-flex-col tw-gap-3 tw-p-4">

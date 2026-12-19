@@ -3,6 +3,7 @@ import { animate, style, transition, trigger } from '@angular/animations';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { AppPluralPipe } from 'src/app/pipes/app-plural.pipe';
 import { TablerIconsModule } from 'angular-tabler-icons';
 import { MatDialog } from '@angular/material/dialog';
 import { ToastrService } from 'ngx-toastr';
@@ -77,7 +78,7 @@ function diffWords(before: string, after: string): ConditionDiffPart[] {
 @Component({
   selector: 'app-additional-conditions-review',
   standalone: true,
-  imports: [CommonModule, FormsModule, TranslateModule, TablerIconsModule, AppDatePipe],
+  imports: [CommonModule, FormsModule, TranslateModule, AppPluralPipe, TablerIconsModule, AppDatePipe],
   templateUrl: './additional-conditions-review.component.html',
   styleUrls: ['./additional-conditions-review.component.scss', './additional-conditions-grouped.scss'],
   animations: [

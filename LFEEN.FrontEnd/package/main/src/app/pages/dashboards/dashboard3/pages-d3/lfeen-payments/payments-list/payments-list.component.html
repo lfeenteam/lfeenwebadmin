@@ -67,14 +67,14 @@
                 <tr class="is-link" tabindex="0" (click)="open(p, $event)" (auxclick)="open(p, $event)" (keydown.enter)="open(p)">
                   <td>
                     <bdi class="lp-mono pl-id" dir="ltr"><a class="d3-row-link" [href]="paymentHref(p)" tabindex="-1">{{ p.publicId }}</a></bdi>
-                    @if (p.merchantReference) { <span class="pl-sub"><bdi dir="ltr">{{ p.merchantReference }}</bdi></span> }
+                    @if (p.merchantReference) { <span class="pl-sub"><bdi class="pl-ref" dir="ltr" [title]="p.merchantReference">{{ p.merchantReference }}</bdi></span> }
                   </td>
                   <td>
                     <span class="lp-mlabel">{{ 'd3.lfeenPayments.payments.col.merchant' | translate }}</span>
                     @if (p.merchantKey) {
-                      <button type="button" class="pl-link" (click)="openMerchant(p, $event)" (keydown.enter)="$event.stopPropagation()"><bdi>{{ p.merchantName || p.merchantPublicId || '—' }}</bdi></button>
-                    } @else { <bdi>{{ p.merchantName || p.merchantPublicId || '—' }}</bdi> }
-                    @if (p.clientName) { <span class="pl-sub"><bdi>{{ p.clientName }}</bdi></span> }
+                      <button type="button" class="pl-link" (click)="openMerchant(p, $event)" (keydown.enter)="$event.stopPropagation()"><bdi class="pl-name" [title]="p.merchantName || p.merchantPublicId || ''">{{ p.merchantName || p.merchantPublicId || '—' }}</bdi></button>
+                    } @else { <bdi class="pl-name" [title]="p.merchantName || p.merchantPublicId || ''">{{ p.merchantName || p.merchantPublicId || '—' }}</bdi> }
+                    @if (p.clientName) { <span class="pl-sub pl-name" [title]="p.clientName"><bdi>{{ p.clientName }}</bdi></span> }
                   </td>
                   <td>
                     <span class="lp-mlabel">{{ 'd3.lfeenPayments.payments.col.amount' | translate }}</span>

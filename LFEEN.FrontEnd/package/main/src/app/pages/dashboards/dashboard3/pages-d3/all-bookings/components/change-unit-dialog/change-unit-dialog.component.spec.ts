@@ -127,6 +127,16 @@ describe('ChangeUnitDialogComponent — change-unit error codes (BUG-3894)', () 
     expect(Object.keys(CHANGE_UNIT_ERRORS)).not.toContain('UNIT_NOT_FOUND');
     expect(Object.keys(CHANGE_UNIT_ERRORS)).not.toContain('DIFFERENT_PROPERTY');
   });
+
+  it('BUG-4499: prices always show two decimals, the sign is left to the template', () => {
+    const amount = (v: number) => component.fmtMoney(v).split(' ')[0];
+    expect(amount(310.5)).toBe('310.50');
+    expect(amount(345)).toBe('345.00');
+    expect(amount(0)).toBe('0.00');
+    expect(amount(-34.5)).toBe('34.50');
+    expect(amount(1000)).toBe('1,000.00');
+    expect(component.fmtMoney(null)).toBe('—');
+  });
 });
 
 describe('ChangeUnitDialogComponent — unit picker pages and search (BUG-4205)', () => {

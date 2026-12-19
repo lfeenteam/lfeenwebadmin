@@ -1077,6 +1077,13 @@ export const routes: Routes = [
                 },
               },
               {
+                // BUG-4497: the old assign page is gone (assigning happens in the complaints list
+                // now). Old links open the ticket itself, so an unknown id shows "Ticket not found"
+                // instead of the generic 404 page.
+                path: 'complaints/:id/assign',
+                redirectTo: 'complaints/:id',
+              },
+              {
                 // A complaint against an employee (api/complaints) — not a ticket, so it
                 // has its own read-only page and no "Close & resolve" button (BUG-2813).
                 path: 'complaints/employee/:id',
@@ -1201,7 +1208,9 @@ export const routes: Routes = [
                   ).then((m) => m.PlatformOfferDetailComponent),
                 data: {
                   header: 'page',
-                  titleKey: 'd3.platformOffers.title',
+                  // BUG-4391: its own title (was the list's, so the header read "Platform Offers › Platform Offers");
+                  // the component replaces it with the offer's name once loaded.
+                  titleKey: 'd3.platformOffers.detailTitle',
                   breadcrumbKey: 'd3.platformOffers.title',
                   breadcrumbRoute: 'platform-offers',
                   showLive: false,

@@ -93,7 +93,7 @@
             <dd>
               <span class="d3-forecast-tile-value" dir="ltr">{{ pct(t.confirmed) }}</span>
               <span class="d3-forecast-tile-hint" data-role="confirmed-nights">
-                {{ 'd3.forecast.confirmedNights' | translate: { nights: count(t.confirmedNights), total: count(t.availableNights) } }}
+                {{ 'd3.forecast.confirmedNights' | appPlural: t.confirmedNights : { nights: count(t.confirmedNights), total: count(t.availableNights) } }}
               </span>
             </dd>
           </div>
