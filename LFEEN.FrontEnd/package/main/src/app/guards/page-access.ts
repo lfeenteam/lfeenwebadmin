@@ -23,7 +23,8 @@ const AUDIT_LOG_KEY = /audit|^logs?$|(operation|ops|activity)s?[-_]?logs?/i;
 
 const TEAM_MANAGEMENT: PageAccessRule = {
   sidebarKeys: [/^department/, 'admin-users', AUDIT_LOG_KEY],
-  permissionPrefixes: ['departments', 'adminusers', 'operationaudits'],
+  // Admins.* opens the employees screen: the API accepts Admins.View for its reads (BUG-4286).
+  permissionPrefixes: ['departments', 'adminusers', 'admins', 'operationaudits'],
 };
 
 const ROLES: PageAccessRule = {
@@ -162,11 +163,38 @@ export const REVIEW_PERMISSION = {
 export const BOOKING_CANCEL_PERMISSION = 'bookings.cancel';
 
 /**
- * Adding a role creates it (Roles.Create) and then assigns its permissions under
- * /roles/{id}/permissions (Roles.Update). A role needs at least one permission, so
- * both are required, or the save would leave an empty role behind (BUG-4116).
+ * Adding a role sends it with its permissions in one POST /api/roles (permissionIds), which
+ * needs Roles.Create alone; Roles.Create also reads the permission catalog (BUG-4286).
+ * Roles.Update stays for editing an existing role's permissions.
  */
-export const ADD_ROLE_PERMISSIONS = ['roles.create', 'roles.update'] as const;
+export const ADD_ROLE_PERMISSIONS = ['roles.create'] as const;
+
+/**
+ * IT.Manage / CS.Manage / Ops.Manage: create, edit and assign roles to the employees of the
+ * admin's own department. The API refuses any other department with a DepartmentId
+ * validation error, which the employee dialog shows (BUG-4286).
+ */
+export const DEPARTMENT_MANAGE_PERMISSIONS = ['it.manage', 'cs.manage', 'ops.manage'] as const;
+
+/**
+ * Employee actions of team management (DepartmentsController employee endpoints, BUG-4286):
+ *  - create (POST departments/{id}/employees, enroll): Departments.Create, Admins.Create or *.Manage
+ *  - update (PUT departments/{id}/employees/{userId}): Departments.Update or *.Manage
+ *  - delete (DELETE departments/employees/{userId}): Departments.Delete or Admins.Delete
+ *  - activate / deactivate: Departments.Activate / Departments.Deactivate only (unchanged)
+ * Department actions (add a department…) still use moduleActions(perms, 'departments').
+ */
+export function employeeActions(permissions: string[] | null | undefined): ModuleActions {
+  const dept = moduleActions(permissions, 'departments');
+  const manages = DEPARTMENT_MANAGE_PERMISSIONS.some(p => hasPermission(permissions, p));
+  return {
+    create: dept.create || hasPermission(permissions, 'admins.create') || manages,
+    update: dept.update || manages,
+    delete: dept.delete || hasPermission(permissions, 'admins.delete'),
+    activate: dept.activate,
+    deactivate: dept.deactivate,
+  };
+}
 
 export function hasAllPermissions(permissions: readonly string[] | null | undefined, names: readonly string[]): boolean {
   return names.every(name => hasPermission(permissions as string[] | null | undefined, name));
@@ -196,6 +224,24 @@ export const DEMO_SIGNUP_LINKS_PERMISSION = 'demosignuplinks.manage';
 export function canOpenDemoSignupLinks(permissions: readonly string[] | null | undefined): boolean {
   return hasPermission(permissions as string[] | null | undefined, DEMO_SIGNUP_LINKS_PERMISSION);
 }
+
+/**
+ * Team management's «هيكل الأقسام» / «كل الموظفين» tabs and every list they load
+ * (departments, departments/employees) are under DepartmentsController, which needs
+ * Departments.View — or Admins.View, which the API accepts for those reads (BUG-4286).
+ * An admin holding only OperationAudits.View reaches the page for its log tab: for them
+ * those tabs are hidden and nothing of theirs is requested (BUG-3704).
+ * An admin with neither permission keeps the page as it was.
+ */
+export function canViewTeamDepartments(permissions: readonly string[] | null | undefined): boolean {
+  const perms = permissions as string[] | null | undefined;
+  return hasPermission(perms, 'departments.view')
+    || hasPermission(perms, 'admins.view')
+    || !hasPermission(perms, 'operationaudits.view');
+}
+
+/** Downloading the operation log as CSV: GET operation-audits/export (BUG-4286). */
+export const OPERATION_AUDITS_EXPORT_PERMISSION = 'operationaudits.export';
 
 export function canAccessPage(
   rule: PageAccessRule,

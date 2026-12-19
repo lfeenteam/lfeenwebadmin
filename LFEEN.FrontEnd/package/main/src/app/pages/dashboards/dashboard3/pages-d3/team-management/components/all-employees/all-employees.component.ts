@@ -76,7 +76,7 @@ export class AllEmployeesComponent {
     return !this.isSelf(employee) && canToggleActive(this._actions, !!employee.isActive);
   }
 
-  /** Delete needs Departments.Delete and is never offered on your own row. */
+  /** Delete needs Departments.Delete or Admins.Delete (employeeActions) and is never offered on your own row. */
   canDelete(employee: Employee): boolean {
     return this._actions.delete && !this.isSelf(employee);
   }

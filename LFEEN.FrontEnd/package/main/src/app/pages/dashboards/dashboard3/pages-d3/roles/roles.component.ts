@@ -44,7 +44,7 @@ export class RolesComponent implements OnInit, OnDestroy {
   private perms = inject(PermissionService);
   /**
    * Each action needs its own permission: edit = Roles.Update, delete = Roles.Delete,
-   * add = Roles.Create + Roles.Update (it also assigns the new role's permissions).
+   * add = Roles.Create (the role and its permissions go in one request, BUG-4286).
    * Roles.View-only admins just browse (BUG-2739, BUG-4116).
    */
   readonly can = computed(() => this.perms.actions('roles'));

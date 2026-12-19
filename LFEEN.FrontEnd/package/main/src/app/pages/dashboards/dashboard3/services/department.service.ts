@@ -23,6 +23,8 @@ import {
   PaginatedPermissionsResponse,
   PermissionDependency
 } from '../interfaces/department.model';
+import { LoginService } from './login/login.service';
+import { canViewTeamDepartments } from 'src/app/guards/page-access';
 import { CoreService } from 'src/app/services/core.service';
 import { environment } from 'src/environments/environment';
 
@@ -117,11 +119,21 @@ export class DepartmentService {
   readonly currentPage = signal(1);
   readonly pageSize = signal(9);
 
+  private readonly loginService = inject(LoginService);
+  /**
+   * BUG-3704: an admin with only OperationAudits.View would get 403 from both lists below.
+   * Their request is then `undefined`, which keeps the resources idle (no call, no error).
+   */
+  readonly listsAllowed = computed(() => canViewTeamDepartments(this.loginService.permissions()));
+
   private readonly _departmentsResource = rxResource({
-    request: () => ({ page: this.currentPage(), pageSize: this.pageSize(), lang: this.coreService.getOptionsSignal()().language }),
+    request: () => this.listsAllowed()
+      ? { page: this.currentPage(), pageSize: this.pageSize(), lang: this.coreService.getOptionsSignal()().language }
+      : undefined,
+    // Angular never calls the loader for an `undefined` request.
     loader: ({ request }) =>
       this.http.get<PaginatedDepartmentResponse>(
-        `${this.apiUrl}?page=${request.page}&pageSize=${request.pageSize}`
+        `${this.apiUrl}?page=${request!.page}&pageSize=${request!.pageSize}`
       )
   });
 
@@ -153,15 +165,16 @@ export class DepartmentService {
   readonly employeeRoleId = signal<string | null>(null);
 
   private readonly _employeesResource = rxResource({
-    request: () => ({
+    request: () => this.listsAllowed() ? {
       deptId: this.employeeDeptId(),
       page: this.employeeCurrentPage(),
       pageSize: this.employeePageSize(),
       search: this.employeeSearch(),
       roleId: this.employeeRoleId(),
       lang: this.coreService.getOptionsSignal()().language,
-    }),
-    loader: ({ request }) => {
+    } : undefined,
+    loader: ({ request: req }) => {
+      const request = req!; // never `undefined` here: Angular skips the loader for it
       const params = new URLSearchParams({
         page: String(request.page),
         pageSize: String(request.pageSize)
@@ -336,10 +349,6 @@ export class DepartmentService {
   /** The whole permission catalog (all pages). */
   getPermissions(): Observable<RolePermission[]> {
     return this.fetchAllPages<RolePermission>(this.permissionsApiUrl);
-  }
-
-  bulkAssignPermissions(roleId: string, permissionIds: string[]): Observable<any> {
-    return this.http.post(`${this.rolesApiUrl}/${roleId}/permissions/bulk`, { permissionIds });
   }
 
   // ── Permission Groups ──────────────────────────────────────

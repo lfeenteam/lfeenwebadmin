@@ -1,4 +1,5 @@
 <div class="tabs-wrapper" [class.no-border]="noBorder" role="tablist" appRovingFocus>
+  @if (showDepartments) {
   <button mat-button class="tab-btn" role="tab" [class.active]="activeTab === 'structure'"
     [attr.aria-selected]="activeTab === 'structure'" (click)="tabChange.emit('structure')">
     <span class="tab-inner">
@@ -13,6 +14,7 @@
       {{ 'd3.teamManagement.tabs.allEmployees' | translate }}
     </span>
   </button>
+  }
   @if (showLogs) {
     <button mat-button class="tab-btn" role="tab" [class.active]="activeTab === 'logs'"
       [attr.aria-selected]="activeTab === 'logs'" (click)="tabChange.emit('logs')">

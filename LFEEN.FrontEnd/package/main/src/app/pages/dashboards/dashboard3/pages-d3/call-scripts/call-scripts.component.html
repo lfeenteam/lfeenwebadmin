@@ -107,11 +107,13 @@
       @for (g of groups(); track g.type; let gi = $index) {
         <button type="button" class="cx-grp" [attr.aria-expanded]="!collapsed().has(g.type)" (click)="toggleGroup(g.type)">
           <span class="cx-grp__ic"><i-tabler [name]="scenarioIcon(g.type)" class="icon-16"></i-tabler></span>
-          <b>{{ scenarioLabel(g.type) }}</b>
-          <small>
-            {{ 'd3.callScripts.layout.versionsCount' | appPlural: g.items.length }} ·
-            {{ (g.hasActive ? 'd3.callScripts.layout.activeFirst' : 'd3.callScripts.layout.noActive') | translate }}
-          </small>
+          <span class="cx-grp__txt">
+            <b>{{ scenarioLabel(g.type) }}</b>
+            <small>
+              {{ 'd3.callScripts.layout.versionsCount' | appPlural: g.items.length }} ·
+              {{ (g.hasActive ? 'd3.callScripts.layout.activeFirst' : 'd3.callScripts.layout.noActive') | translate }}
+            </small>
+          </span>
           @if (!g.scenarioHasActive) {
             <span class="cx-pill is-warn">{{ 'd3.callScripts.layout.scenarioWithoutScript' | translate }}</span>
           }

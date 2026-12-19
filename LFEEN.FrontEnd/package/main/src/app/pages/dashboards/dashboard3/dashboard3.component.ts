@@ -20,6 +20,7 @@ import { AdminNotificationsStore } from './services/admin-notifications-store.se
 import { ShellScrollRestorationService } from './services/shell-scroll-restoration.service';
 import { ShellMainFocusService } from './services/shell-main-focus.service';
 import { PermissionService } from './services/permission.service';
+import { recallListQuery } from './utils/list-query-memory';
 import { Title } from '@angular/platform-browser';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { environment } from 'src/environments/environment';
@@ -232,7 +233,13 @@ export class AppDashboard3Component implements OnInit, OnDestroy {
       // BUG-2602: the list page travels with it, so the breadcrumb returns to that page too.
       const tab = child?.snapshot.queryParamMap.get('tab');
       const page = child?.snapshot.queryParamMap.get('page');
-      this.pageBreadcrumbQueryParams = tab ? { tab, ...(page ? { page } : {}) } : null;
+      // BUG-4392: lists whose filters aren't in the details URL (demo accounts, platform offers)
+      // remember them instead — the breadcrumb goes back to the same tab, like the back arrow.
+      this.pageBreadcrumbQueryParams = tab
+        ? { tab, ...(page ? { page } : {}) }
+        : data.breadcrumbKeepListQuery
+          ? recallListQuery(data.breadcrumbRoute)
+          : null;
     } else {
       this.pageBreadcrumbRoute = null;
       this.pageBreadcrumbQueryParams = null;

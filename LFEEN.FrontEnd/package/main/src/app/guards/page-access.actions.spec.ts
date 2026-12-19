@@ -31,8 +31,8 @@ describe('exact action permissions (BUG-4116)', () => {
     expect(hasPermission(['Bookings.CancelFullRefund'], BOOKING_CANCEL_PERMISSION)).toBeFalse();
   });
 
-  it('adding a role needs Roles.Create and Roles.Update', () => {
-    expect(hasAllPermissions(['Roles.Create'], ADD_ROLE_PERMISSIONS)).toBeFalse();
+  it('adding a role needs Roles.Create alone (BUG-4286: role + permissions in one request)', () => {
+    expect(hasAllPermissions(['Roles.Create'], ADD_ROLE_PERMISSIONS)).toBeTrue();
     expect(hasAllPermissions(['Roles.Update'], ADD_ROLE_PERMISSIONS)).toBeFalse();
     expect(hasAllPermissions(['roles.create', 'ROLES.UPDATE'], ADD_ROLE_PERMISSIONS)).toBeTrue();
     expect(hasAllPermissions(null, ADD_ROLE_PERMISSIONS)).toBeFalse();

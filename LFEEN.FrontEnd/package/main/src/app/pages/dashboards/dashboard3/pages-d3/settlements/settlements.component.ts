@@ -295,12 +295,24 @@ export class SettlementsComponent implements OnInit {
     return h != null && h / 24 > LATE_AFTER_DAYS;
   }
 
+  /** Oldest age rounded like hoursLabel, so the day check matches what is shown (23.96 → 24 → "1 day"). */
+  private get oldestHours(): number | null {
+    const h = this.summary?.oldestOutstandingPayoutAgeHours;
+    return h == null ? null : Math.round(h * 10) / 10;
+  }
+
   /** Oldest pending request in days (hours under a day). */
   get oldestAgeLabel(): string {
-    const h = this.summary?.oldestOutstandingPayoutAgeHours;
+    const h = this.oldestHours;
     if (h == null) return EMPTY;
     if (h < 24) return this.hoursLabel(h);
     return translatePlural(this.translate, 'd3.settlements.layout.days', Math.floor(h / 24));
+  }
+
+  /** BUG-4402: the hours line only adds something once the big value is in days. */
+  get oldestShowsHours(): boolean {
+    const h = this.oldestHours;
+    return h != null && h >= 24;
   }
 
   ngOnInit(): void {

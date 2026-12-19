@@ -313,6 +313,14 @@
       }
 
       .stat-item { min-width: 0; }
+
+      // BUG-4489: wrap the manager's name in the narrow stat box instead of cutting it.
+      .manager-chip .manager-chip-name {
+        white-space: normal;
+        overflow: visible;
+        text-overflow: clip;
+        overflow-wrap: anywhere;
+      }
     }
 
     .perms-card {

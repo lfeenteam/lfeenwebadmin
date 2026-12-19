@@ -476,6 +476,7 @@ export const routes: Routes = [
                   titleKey: 'd3.demoAccounts.detailsTitle',
                   breadcrumbKey: 'd3.demoAccounts.title',
                   breadcrumbRoute: 'demo-accounts',
+                  breadcrumbKeepListQuery: true,
                   showBack: true,
                   recreateOnParamChange: true
                 },
@@ -1213,6 +1214,7 @@ export const routes: Routes = [
                   titleKey: 'd3.platformOffers.detailTitle',
                   breadcrumbKey: 'd3.platformOffers.title',
                   breadcrumbRoute: 'platform-offers',
+                  breadcrumbKeepListQuery: true,
                   showLive: false,
                   showDate: false,
                   showBack: true

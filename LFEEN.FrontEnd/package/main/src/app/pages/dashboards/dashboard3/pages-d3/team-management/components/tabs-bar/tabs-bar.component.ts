@@ -17,5 +17,7 @@ export class TabsBarComponent {
   @Input() noBorder = false;
   /** Operation audit tab requires the OperationAudits.View permission. */
   @Input() showLogs = false;
+  /** «هيكل الأقسام» and «كل الموظفين» require Departments.View (BUG-3704). */
+  @Input() showDepartments = true;
   @Output() tabChange = new EventEmitter<'structure' | 'employees' | 'logs'>();
 }

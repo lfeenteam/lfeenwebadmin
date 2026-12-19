@@ -41,8 +41,8 @@ export class PermissionsComponent implements OnInit, OnDestroy {
   private dataSub!: Subscription;
   private perms = inject(PermissionService);
   /**
-   * Edit = Roles.Update, delete = Roles.Delete, add = Roles.Create + Roles.Update
-   * (it also assigns the new role's permissions) (BUG-2739, BUG-4116).
+   * Edit = Roles.Update, delete = Roles.Delete, add = Roles.Create — the role and its
+   * permissions go in one request (BUG-2739, BUG-4116, BUG-4286).
    */
   readonly can = computed(() => this.perms.actions('roles'));
   readonly canAddRole = computed(() => this.perms.hasAll(...ADD_ROLE_PERMISSIONS));

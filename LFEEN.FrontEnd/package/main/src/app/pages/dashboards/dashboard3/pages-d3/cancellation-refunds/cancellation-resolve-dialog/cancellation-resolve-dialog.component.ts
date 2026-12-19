@@ -15,6 +15,12 @@ import {
 import { CancellationRefundsService } from '../cancellation-refunds.service';
 import { transportErrorMessage } from '../../../utils/transport-error.util';
 import { NumericInputDirective } from '../../../directives/numeric-input.directive';
+import { hasAtMostDecimals } from '../../../utils/number-validators';
+import { AMOUNT_SLOT, AmountSentence, splitAtAmount } from '../../../utils/amount-sentence.util';
+import { LpRiyalComponent } from '../../lfeen-payments/lp-riyal/lp-riyal.component';
+
+/** SAR is stored with halalas only; a third place would be rounded silently (BUG-3828). */
+const AMOUNT_DECIMALS = 2;
 import { FieldErrorDirective } from '../../../directives/field-error.directive';
 import { focusFirstInvalid } from 'src/app/utils/focus-first-invalid.util';
 
@@ -38,7 +44,7 @@ export type CancellationResolveResult =
 @Component({
   selector: 'app-cancellation-resolve-dialog',
   standalone: true,
-  imports: [FormsModule, TablerIconsModule, TranslateModule, NumericInputDirective, FieldErrorDirective],
+  imports: [LpRiyalComponent,FormsModule, TablerIconsModule, TranslateModule, NumericInputDirective, FieldErrorDirective],
   templateUrl: './cancellation-resolve-dialog.component.html',
   styleUrl: '../../esim/esim-refund-dialog/esim-refund-dialog.component.scss'
 })
@@ -87,6 +93,24 @@ export class CancellationResolveDialogComponent {
     return formatSarAmount(this.data.row.amount ?? 0, this.translate.currentLang);
   }
 
+  /** Riyal amounts show the riyal symbol, like the list; other currencies keep their code as text. */
+  get isSar(): boolean {
+    const code = this.data.row.currencyCode;
+    return !code || code.toUpperCase() === 'SAR';
+  }
+
+  /** The intro sentence, split around the amount so the riyal symbol can sit next to it. */
+  get descSentence(): AmountSentence {
+    return splitAtAmount(this.translate.instant('d3.cancellationRefunds.resolveDialog.desc', {
+      booking: this.data.row.bookingNumber || '—', amount: AMOUNT_SLOT, currency: '',
+    }));
+  }
+
+  /** The amount error, split the same way ("can't exceed what's due (100 + symbol)"). */
+  get amountErrorSentence(): AmountSentence {
+    return splitAtAmount(this.amountError ? this.translate.instant(this.amountError, { amount: AMOUNT_SLOT, currency: '' }) : '');
+  }
+
   private get parsedAmount(): number {
     return this.amount === null || this.amount === '' ? NaN : Number(this.amount);
   }
@@ -96,6 +120,7 @@ export class CancellationResolveDialogComponent {
     if (this.amount === null || this.amount === '') return 'd3.cancellationRefunds.resolveDialog.errors.amountRequired';
     const n = this.parsedAmount;
     if (!Number.isFinite(n) || n <= 0) return 'd3.cancellationRefunds.resolveDialog.errors.amountPositive';
+    if (!hasAtMostDecimals(n, AMOUNT_DECIMALS)) return 'd3.cancellationRefunds.resolveDialog.errors.amountDecimals';
     if (this.data.row.amount > 0 && n > this.data.row.amount) return 'd3.cancellationRefunds.resolveDialog.errors.amountAbove';
     return null;
   }
@@ -113,7 +138,8 @@ export class CancellationResolveDialogComponent {
     const reference = this.referenceNumber.trim();
     const note = this.note.trim();
     this.service.markResolved(this.data.row.id, {
-      refundedAmount: this.parsedAmount,
+      // Already checked to two places; this only drops float noise such as 0.1 + 0.2.
+      refundedAmount: Math.round(this.parsedAmount * 100) / 100,
       ...(reference ? { referenceNumber: reference } : {}),
       ...(note ? { note } : {}),
     })

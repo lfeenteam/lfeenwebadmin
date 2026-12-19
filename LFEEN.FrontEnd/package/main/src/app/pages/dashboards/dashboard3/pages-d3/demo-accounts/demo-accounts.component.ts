@@ -31,6 +31,7 @@ import {
 } from '../../interfaces/demo-account.model';
 import { demoEndedLabelKey, demoErrorMessage, formatRiyadhDate, readDemoError } from './demo-accounts.util';
 import { DEMO_DEFAULT_PAGE_SIZE, DEMO_PAGE_SIZES, demoListState } from './demo-list-state';
+import { rememberListQuery } from '../../utils/list-query-memory';
 import { DemoTabsComponent } from './components/demo-tabs/demo-tabs.component';
 import { AppPluralPipe } from 'src/app/pipes/app-plural.pipe';
 import { nameInitials } from 'src/app/pages/dashboards/dashboard3/utils/user-initials.util';
@@ -114,6 +115,8 @@ export class DemoAccountsComponent implements OnInit {
       demoListState.query = Object.fromEntries(
         ['search', 'status', 'kind', 'page', 'size'].filter(k => params.get(k)).map(k => [k, params.get(k)!])
       );
+      // …and for its header breadcrumb (BUG-4392).
+      rememberListQuery('demo-accounts', demoListState.query);
       this.load();
     });
 

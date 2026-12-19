@@ -39,7 +39,8 @@
     }
   </mat-select>
 
-  <!-- Departments -->
+  <!-- Departments: the list comes from GET /api/departments (Departments.View, BUG-3704) -->
+  @if (showDepts) {
   <mat-select
     class="filter-select-native"
     [value]="selectedDept"
@@ -51,6 +52,7 @@
       <mat-option [value]="opt.value">{{ opt.label }}</mat-option>
     }
   </mat-select>
+  }
 
   <!-- Status -->
   <mat-select
@@ -83,6 +85,15 @@
     <button type="button" class="clear-filters-btn" (click)="onClearFilters()">
       <i-tabler name="filter-off" class="icon-16"></i-tabler>
       {{ 'd3.teamManagement.opsLog.filters.clear' | translate }}
+    </button>
+  }
+
+  <!-- Export the rows of the current filters as CSV (OperationAudits.Export, BUG-4286) -->
+  @if (showExport) {
+    <button type="button" class="export-csv-btn" [disabled]="exporting"
+            [attr.aria-busy]="exporting" (click)="export.emit()">
+      <i-tabler [name]="exporting ? 'loader-2' : 'download'" class="icon-16" [class.spin]="exporting"></i-tabler>
+      {{ (exporting ? 'd3.teamManagement.opsLog.export.exporting' : 'd3.teamManagement.opsLog.export.button') | translate }}
     </button>
   }
 

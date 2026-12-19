@@ -22,6 +22,19 @@ import { NumericInputDirective } from '../../../directives/numeric-input.directi
 import { RovingFocusDirective } from '../../../directives/roving-focus.directive';
 import { FieldErrorDirective } from '../../../directives/field-error.directive';
 import { focusFirstInvalid } from 'src/app/utils/focus-first-invalid.util';
+import { hasAtMostDecimals } from '../../../utils/number-validators';
+import { AMOUNT_SLOT, AmountSentence, splitAtAmount } from '../../../utils/amount-sentence.util';
+import { LpRiyalComponent } from '../../lfeen-payments/lp-riyal/lp-riyal.component';
+
+/** SAR is stored with halalas only; a third place would be rounded silently (BUG-3828). */
+const AMOUNT_DECIMALS = 2;
+
+/**
+ * The backend uses one code for every reason the refund can't be recorded (amount ≤ 0, too many
+ * decimals, above what's owed, booking gone, no payment to refund), so its own message is shown.
+ * Our text is only the fallback when that message is missing (BUG-3828).
+ */
+const RECORD_FAILED = 'REFUND_RECORD_FAILED';
 
 export interface RefundResolveDialogData {
   row: ListingBanRefund;
@@ -34,7 +47,6 @@ const STALE_CODES = new Set(['REFUND_NOT_IN_MANUAL_REVIEW', 'NOT_FOUND']);
 
 /** BUG-1481 validation codes, explained in our words next to the form. */
 const ERROR_KEYS: Record<string, string> = {
-  REFUND_RECORD_FAILED:          'd3.banRefunds.resolveDialog.errors.recordFailed',
   NO_REFUND_REASON_REQUIRED:     'd3.banRefunds.resolveDialog.errors.reasonRequired',
   NO_REFUND_NOTE_TOO_SHORT:      'd3.banRefunds.resolveDialog.errors.noteTooShort',
   WALLET_CREDIT_AMOUNT_REQUIRED: 'd3.banRefunds.resolveDialog.errors.walletAmountRequired',
@@ -56,7 +68,7 @@ export type RefundResolveResult =
 @Component({
   selector: 'app-refund-resolve-dialog',
   standalone: true,
-  imports: [RovingFocusDirective, FormsModule, TablerIconsModule, TranslateModule, NumericInputDirective, FieldErrorDirective],
+  imports: [LpRiyalComponent, RovingFocusDirective, FormsModule, TablerIconsModule, TranslateModule, NumericInputDirective, FieldErrorDirective],
   templateUrl: './refund-resolve-dialog.component.html',
   styleUrls: ['../../esim/esim-refund-dialog/esim-refund-dialog.component.scss', './refund-resolve-dialog.component.scss'],
 })
@@ -116,6 +128,24 @@ export class RefundResolveDialogComponent {
     this.amount = mode === 'gateway' && this.data.row.amount > 0 ? this.data.row.amount : null;
   }
 
+  /** Riyal amounts show the riyal symbol, like the list; other currencies keep their code as text. */
+  get isSar(): boolean {
+    const code = this.data.row.currencyCode;
+    return !code || code.toUpperCase() === 'SAR';
+  }
+
+  /** The intro sentence, split around the amount so the riyal symbol can sit next to it. */
+  get descSentence(): AmountSentence {
+    return splitAtAmount(this.translate.instant('d3.banRefunds.resolveDialog.desc', {
+      booking: this.data.row.bookingNumber || '—', amount: AMOUNT_SLOT,
+    }));
+  }
+
+  /** The amount error, split the same way ("can't exceed what's due 100 + symbol"). */
+  get amountErrorSentence(): AmountSentence {
+    return splitAtAmount(this.amountError ? this.translate.instant(this.amountError, { amount: AMOUNT_SLOT, currency: '' }) : '');
+  }
+
   private get parsedAmount(): number {
     return this.amount === null || this.amount === '' ? NaN : Number(this.amount);
   }
@@ -126,6 +156,8 @@ export class RefundResolveDialogComponent {
     if (this.amount === null || this.amount === '') return 'd3.banRefunds.resolveDialog.errors.amountRequired';
     const n = this.parsedAmount;
     if (!Number.isFinite(n) || n <= 0) return 'd3.banRefunds.resolveDialog.errors.amountPositive';
+    // Both uses: a gateway refund and a wallet credit (BUG-3828).
+    if (!hasAtMostDecimals(n, AMOUNT_DECIMALS)) return 'd3.banRefunds.resolveDialog.errors.amountDecimals';
     if (this.mode === 'gateway' && this.data.row.amount > 0 && n > this.data.row.amount) {
       return 'd3.banRefunds.resolveDialog.errors.amountAbove';
     }
@@ -150,13 +182,18 @@ export class RefundResolveDialogComponent {
     return !!(this.amountError || this.reasonError || this.noteError || this.attachmentError);
   }
 
+  /** Already checked to two places; this only drops float noise such as 0.1 + 0.2. */
+  private get roundedAmount(): number {
+    return Math.round(this.parsedAmount * 100) / 100;
+  }
+
   private buildRequest(): MarkBanRefundResolvedRequest {
     const note = this.note.trim();
     if (this.mode === 'gateway') {
       const reference = this.gatewayReference.trim();
       return {
         resolvedWithoutRefund: false,
-        refundedAmount: this.parsedAmount,
+        refundedAmount: this.roundedAmount,
         gatewayReference: reference || null,
         note: note || null,
       };
@@ -167,7 +204,7 @@ export class RefundResolveDialogComponent {
       noRefundReasonCategory: this.reasonCategory,
       note,
       // Only meaningful for WalletCredit (the SAR credited to the guest's points wallet).
-      refundedAmount: this.isWalletCredit ? this.parsedAmount : null,
+      refundedAmount: this.isWalletCredit ? this.roundedAmount : null,
       attachmentUrl: attachment || null,
     };
   }
@@ -213,6 +250,7 @@ export class RefundResolveDialogComponent {
     const transport = transportErrorMessage(err, this.translate);
     if (transport) return transport;
     if (message && err.status < 500) return message;
+    if (code === RECORD_FAILED) return this.translate.instant('d3.banRefunds.resolveDialog.errors.recordFailed');
     return this.translate.instant(err.status >= 500 ? 'd3.listingBan.errors.serviceUnavailable' : 'd3.toast.errorOp');
   }
 

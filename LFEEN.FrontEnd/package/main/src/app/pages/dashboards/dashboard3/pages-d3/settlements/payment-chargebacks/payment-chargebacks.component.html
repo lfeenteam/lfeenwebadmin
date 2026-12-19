@@ -91,9 +91,9 @@
                       @if (item.accountId && item.merchantName && canOpenMerchant()) {
                         <button type="button" class="cb-link" [title]="item.merchantName" (click)="openMerchant(item, $event)">{{ item.merchantName }}</button>
                       } @else {
-                        <span class="cb-strong">{{ item.merchantName || emptyValue }}</span>
+                        <span class="cb-strong" [title]="item.merchantName || ''">{{ item.merchantName || emptyValue }}</span>
                       }
-                      <small>{{ 'd3.chargebacks.bookingShort' | translate }} <bdi class="cb-num">{{ item.bookingNumber || emptyValue }}</bdi></small>
+                      <small class="cb-booking" [title]="item.bookingNumber || ''">{{ 'd3.chargebacks.bookingShort' | translate }} <bdi class="cb-num">{{ item.bookingNumber || emptyValue }}</bdi></small>
                     </div>
                   </div>
                 </td>

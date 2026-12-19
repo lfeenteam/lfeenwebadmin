@@ -318,12 +318,22 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
     height: 32px;
     border: 1px solid var(--d3-ink-200);
     border-radius: 10px;
+    flex-shrink: 0;
     background: var(--d3-ink-25);
+  }
+
+  // Name + count stay side by side on wide screens (same as before); on phones they stack (BUG-4490).
+  &__txt {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 2px 10px;
+    min-width: 0;
   }
 
   b { font-size: 13px; font-weight: 900; }
   small { color: var(--d3-ink-500); font-size: 12px; font-weight: 700; }
-  &__chev { margin-inline-start: auto; transition: transform 0.3s $ease; }
+  &__chev { flex-shrink: 0; margin-inline-start: auto; transition: transform 0.3s $ease; }
   &[aria-expanded='false'] .cx-grp__chev { transform: rotate(-90deg); }
 }
 
@@ -1003,6 +1013,35 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
 @media (max-width: 520px) {
   .cx-flowgrid { grid-template-columns: minmax(0, 1fr); }
   .cx-padwrap { display: none; }
+
+  // BUG-4490: icon · name/count · chevron on the first line, the warning pill on its own line
+  // under the name — nothing squeezed word-per-line, nothing clipped past the card.
+  .cx-grp {
+    flex-wrap: wrap;
+    row-gap: 8px;
+    padding-inline: 14px;
+
+    // Fills the first line (100% − icon 32 − chevron 16 − two 10px gaps), so the pill always wraps below.
+    &__txt {
+      flex: 1 1 calc(100% - 68px);
+      flex-direction: column;
+      align-items: flex-start;
+      overflow-wrap: anywhere;
+    }
+
+    &__chev { order: 2; }
+
+    .cx-pill {
+      order: 3;
+      max-width: calc(100% - 42px);
+      height: auto;
+      min-height: 24px;
+      margin-inline-start: 42px; // 32px icon + 10px gap: lines up under the name
+      padding-block: 3px;
+      white-space: normal;
+      line-height: 1.4;
+    }
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

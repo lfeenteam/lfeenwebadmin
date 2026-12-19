@@ -18,7 +18,7 @@
        parameter, so a search box on this tab would look active but filter nothing. -->
   @if (activeTab === 'structure' && !departmentId) {
     <div class="d-flex align-items-end justify-content-between m-b-16 flex-wrap gap-16 border-bottom-gray">
-      <app-tabs-bar [activeTab]="activeTab" [noBorder]="true" [showLogs]="canViewAudits()" (tabChange)="onTabChange($event)"></app-tabs-bar>
+      <app-tabs-bar [activeTab]="activeTab" [noBorder]="true" [showLogs]="canViewAudits()" [showDepartments]="canViewDepartments()" (tabChange)="onTabChange($event)"></app-tabs-bar>
     </div>
   }
 
@@ -29,7 +29,7 @@
       actionLabel="d3.teamManagement.addEmployee"
       actionIcon="user-plus"
       [showFilters]="true"
-      [showAction]="can().create && (employees.length > 0 || hasEmployeeFilters)"
+      [showAction]="employeeCan().create && (employees.length > 0 || hasEmployeeFilters)"
       [departments]="filterDepartments"
       [roles]="filterRoles"
       [searchValue]="employeeFilters.search"
@@ -42,7 +42,7 @@
     </app-team-header>
 
     <div class="border-bottom-gray m-b-24">
-      <app-tabs-bar [activeTab]="activeTab" [showLogs]="canViewAudits()" (tabChange)="onTabChange($event)"></app-tabs-bar>
+      <app-tabs-bar [activeTab]="activeTab" [showLogs]="canViewAudits()" [showDepartments]="canViewDepartments()" (tabChange)="onTabChange($event)"></app-tabs-bar>
     </div>
   }
 
@@ -52,7 +52,11 @@
       [initialSelection]="audits.filterSelection()"
       [actionGroups]="auditActionGroups()"
       [depts]="logsDeptOptions"
+      [showDepts]="canViewDepartments()"
       [statuses]="auditStatuses"
+      [showExport]="canExportAudits()"
+      [exporting]="audits.exporting()"
+      (export)="audits.exportCsv()"
       (searchQueryChange)="audits.setSearch($event)"
       (filterActionChange)="audits.setActionCode($event)"
       (filterDeptChange)="audits.setDepartment($event)"
@@ -62,7 +66,7 @@
     </app-logs-filter>
 
     <div class="border-bottom-gray m-b-24">
-      <app-tabs-bar [activeTab]="activeTab" [showLogs]="canViewAudits()" (tabChange)="onTabChange($event)"></app-tabs-bar>
+      <app-tabs-bar [activeTab]="activeTab" [showLogs]="canViewAudits()" [showDepartments]="canViewDepartments()" (tabChange)="onTabChange($event)"></app-tabs-bar>
     </div>
   }
 
@@ -127,12 +131,12 @@
       <app-employee-list
         [employees]="employees"
         [showHeader]="!!departmentId"
-        [showAdd]="!!departmentId && !!selectedDepartment && can().create"
+        [showAdd]="!!departmentId && !!selectedDepartment && employeeCan().create"
         [totalPages]="employeeTotalPages"
         [currentPage]="employeeCurrentPage"
         [totalCount]="employeeTotalCount"
         [hasFilters]="hasEmployeeFilters"
-        [actions]="can()"
+        [actions]="employeeCan()"
         [currentUserId]="currentUserId()"
         (clearFilters)="clearEmployeeFilters()"
         (edit)="onEditEmployee($event)"

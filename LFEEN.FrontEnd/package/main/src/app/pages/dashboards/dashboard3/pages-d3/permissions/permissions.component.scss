@@ -108,6 +108,10 @@
         gap: 16px;
       }
 
+      // BUG-4489: in a column the 260px basis became a 260px height (empty gap) —
+      // size the name block to its content instead.
+      .department-summary { flex: 0 0 auto; }
+
       .dept-icon-wrapper {
         width: 48px;
         height: 48px;
@@ -123,6 +127,14 @@
 
       .stat-item {
         min-width: 0;
+      }
+
+      // BUG-4489: the narrow stat box can't fit a full name — wrap it instead of cutting it.
+      .manager-chip .manager-chip-name {
+        white-space: normal;
+        overflow: visible;
+        text-overflow: clip;
+        overflow-wrap: anywhere;
       }
     }
   }

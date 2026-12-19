@@ -2938,11 +2938,12 @@
           "amountRequired": "Amount is required",
           "amountPositive": "The amount must be greater than zero",
           "amountAbove": "The amount can't exceed what's due: {{amount}} {{currency}}",
+          "amountDecimals": "The amount accepts up to 2 decimal places",
           "reasonRequired": "Please choose a reason",
           "noteTooShort": "The justification must be at least {{min}} characters",
           "walletAmountRequired": "Please enter the wallet credit amount",
           "noClientForWallet": "This booking isn't linked to a guest account, so no wallet credit can be added. Choose another reason.",
-          "recordFailed": "The amount exceeds what's still outstanding on this booking",
+          "recordFailed": "The refund couldn't be recorded. Check the amount and the booking, then try again.",
           "attachmentInvalid": "The link must start with http:// or https://",
           "uncertain": "The connection dropped before a reply came back, and the case may already be closed. Refresh the list before trying again."
         }
@@ -3308,6 +3309,7 @@
           "amountRequired": "Enter the amount that was refunded",
           "amountPositive": "Amount must be greater than zero",
           "amountAbove": "Amount can't be more than what's due ({{amount}} {{currency}})",
+          "amountDecimals": "Amount accepts up to 2 decimal places",
           "uncertain": "No response from the server. The case may already be closed — refresh the list before trying again."
         }
       },
@@ -3993,7 +3995,12 @@
       "unavailable": "Unavailable",
       "points": "pts",
       "requiredSource": "Required source",
-      "viewList": "View list"
+      "viewList": "View list",
+      "sources": {
+        "AppStoreAndGooglePlayAnalytics": "Requires App Store & Google Play analytics",
+        "MerchantAppRatingSource": "Requires the host app rating source",
+        "unknown": "This metric isn't connected to a data source yet"
+      }
     },
     "chart": {
       "title": "Platform Growth Analysis",
@@ -4307,6 +4314,13 @@
         "total": { "one": "{{count}} employee", "other": "{{count}} employees" }
       },
       "opsLog": {
+        "export": {
+          "button": "Export CSV",
+          "exporting": "Exporting...",
+          "success": "The operation log file was downloaded.",
+          "tooManyRows": "Too many operations match these filters to export (limit 20,000). Narrow the period or the filters and try again.",
+          "failed": "Couldn't export the operation log. Please try again."
+        },
         "filters": {
           "searchPlaceholder": "Search by employee name, email, or entity...",
           "actionType": "Action Type",

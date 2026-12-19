@@ -157,4 +157,10 @@ describe('Bank chargebacks — merchant name links follow Accounts access (BUG-4
     fixture.componentInstance.openMerchant(ITEM, new Event('click'));
     expect(nav).toHaveBeenCalledWith([jasmine.any(String), 'd3', 'account-management', 'review', 'a1']);
   });
+
+  it('the booking line and the plain merchant name carry the full value as a title (BUG-4455)', () => {
+    setup(SETTLEMENTS_ONLY);
+    expect(row()?.querySelector('.cb-booking')?.getAttribute('title')).toBe('B-1');
+    expect(row()?.querySelector('.cb-strong')?.getAttribute('title')).toBe('Mock Success Name');
+  });
 });

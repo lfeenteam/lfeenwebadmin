@@ -83,7 +83,9 @@
         }
       </div>
 
-      <div class="tw-mt-auto tw-grid tw-grid-cols-1 tw-gap-2.5 sm:tw-grid-cols-3">
+      <!-- BUG-4506: columns follow the card's own width (not the viewport) so a narrow
+           hero column (768–1439 beside the sidebar) stacks the facts instead of squeezing them. -->
+      <div class="br-facts tw-mt-auto tw-grid tw-grid-cols-1 tw-gap-2.5 sm:tw-grid-cols-[repeat(auto-fit,minmax(170px,1fr))]">
         <div class="br-fact tw-animate-rise" style="animation-delay: 120ms">
           <span class="tw-grid tw-h-[34px] tw-w-[34px] tw-shrink-0 tw-place-items-center tw-overflow-hidden tw-rounded-[10px] tw-bg-site-ink tw-text-xs tw-font-black tw-text-white">
             @if (building.organizationLogoUrl && !orgLogoError) {
@@ -94,7 +96,8 @@
           </span>
           <div class="tw-min-w-0">
             <small class="tw-block tw-text-[11px] tw-font-bold tw-text-site-faint">{{ operatorLabelKey | translate }}</small>
-            <b class="tw-block tw-truncate tw-text-sm tw-font-black tw-text-site-ink">{{ building.organization || '—' }}</b>
+            <b class="br-fact__val tw-line-clamp-3 tw-break-words tw-text-sm tw-font-black tw-text-site-ink"
+              [attr.title]="building.organization || null">{{ building.organization || '—' }}</b>
           </div>
         </div>
         <div class="br-fact tw-animate-rise" style="animation-delay: 190ms">
@@ -109,7 +112,8 @@
             <span class="br-fact__ic"><i-tabler name="building" class="icon-18"></i-tabler></span>
             <div class="tw-min-w-0">
               <small class="tw-block tw-text-[11px] tw-font-bold tw-text-site-faint">{{ 'd3.buildReview.layout.propertyType' | translate }}</small>
-              <b class="tw-block tw-truncate tw-text-sm tw-font-black tw-text-site-ink">{{ building.propertyTypeName }}</b>
+              <b class="br-fact__val tw-line-clamp-3 tw-break-words tw-text-sm tw-font-black tw-text-site-ink"
+                [attr.title]="building.propertyTypeName">{{ building.propertyTypeName }}</b>
             </div>
           </div>
         }

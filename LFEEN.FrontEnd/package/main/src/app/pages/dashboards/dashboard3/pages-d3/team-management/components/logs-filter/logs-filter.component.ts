@@ -40,8 +40,15 @@ export class LogsFilterComponent implements OnChanges {
   @Input() initialSelection: AuditFilterSelection | null = null;
   @Input() actionGroups: readonly AdminAuditActionGroup[] = [];
   @Input() depts: LogsFilterOption[] = [];
+  /** Hidden without Departments.View: the options can't be loaded (BUG-3704). */
+  @Input() showDepts = true;
   @Input() statuses: readonly AdminAuditStatus[] = [];
   @Input() datePresets: readonly AuditDatePreset[] = ['today', 'week', 'month'];
+  /** «تصدير CSV»: shown only with OperationAudits.Export (BUG-4286). */
+  @Input() showExport = false;
+  /** A download is running: the button is disabled so it isn't requested twice. */
+  @Input() exporting = false;
+  @Output() export = new EventEmitter<void>();
 
   @Output() searchQueryChange = new EventEmitter<string>();
   @Output() filterActionChange = new EventEmitter<string>();

@@ -35,7 +35,13 @@ import { DashboardEmptyComponent } from 'src/app/components/dashboard3/dashboard
 import { PageTitleOverrideService } from '../../services/page-title-override.service';
 import { appLocale } from 'src/app/utils/locale-format.util';
 import { PermissionService } from '../../services/permission.service';
-import { canToggleActive } from 'src/app/guards/page-access';
+import {
+  canToggleActive,
+  canViewTeamDepartments,
+  employeeActions,
+  hasPermission,
+  OPERATION_AUDITS_EXPORT_PERMISSION
+} from 'src/app/guards/page-access';
 import { AppPluralPipe } from 'src/app/pipes/app-plural.pipe';
 import { employeeActionErrorMessage, isEmployeeGoneError } from './employee-action-error.util';
 
@@ -85,6 +91,23 @@ export class TeamManagementComponent implements OnInit, OnDestroy {
    * Holding one of them no longer shows the others (BUG-2739, BUG-4116).
    */
   readonly can = computed(() => this.perms.actions('departments'));
+  /**
+   * Employee rows and «إضافة موظف»: Admins.Create / Admins.Delete and IT/CS/Ops.Manage also
+   * count here, beside the Departments.* ones (BUG-4286). See employeeActions.
+   */
+  readonly employeeCan = computed(() => employeeActions(this.loginService.permissions()));
+  /** «تصدير CSV» on the log tab needs OperationAudits.Export (BUG-4286). */
+  readonly canExportAudits = computed(() =>
+    hasPermission(this.loginService.permissions(), OPERATION_AUDITS_EXPORT_PERMISSION)
+  );
+
+  /**
+   * «هيكل الأقسام» / «كل الموظفين» and the departments list need Departments.View; an admin
+   * with only OperationAudits.View gets the log tab alone (BUG-3704). See canViewTeamDepartments.
+   */
+  readonly canViewDepartments = computed(() => canViewTeamDepartments(this.loginService.permissions()));
+  /** The employees' role filter reads GET /api/roles, which needs Roles.View (BUG-3704). */
+  readonly canViewRoles = computed(() => this.perms.has('roles.view'));
 
   activeTab: 'structure' | 'employees' | 'logs' = 'structure';
   stats: StatItem[] = [];
@@ -214,6 +237,11 @@ export class TeamManagementComponent implements OnInit, OnDestroy {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(([params, queryParams]) => {
         const nextId = params['id'] || null;
+        // A department's page is all DepartmentsController: a log-only admin goes to the log (BUG-3704).
+        if (nextId && !this.canViewDepartments()) {
+          this.router.navigate(['/', this.currentLang, 'd3', 'team-management'], { queryParams: { tab: 'logs' }, replaceUrl: true });
+          return;
+        }
         if (nextId !== this.departmentId) {
           this.deptNotFound = false;
           this.selectedDepartment = null;
@@ -224,10 +252,11 @@ export class TeamManagementComponent implements OnInit, OnDestroy {
           this.loadDepartmentDetails(this.departmentId);
         } else {
           this.pageTitleOverride.clear();
-          if (queryParams['tab'] === 'employees') {
+          if (queryParams['tab'] === 'employees' && this.canViewDepartments()) {
             this.setActiveTab('employees');
             this.focusEmployee(queryParams['employeeId']);
-          } else if (queryParams['tab'] === 'logs' && this.canViewAudits()) {
+          } else if ((queryParams['tab'] === 'logs' || !this.canViewDepartments()) && this.canViewAudits()) {
+            // Without Departments.View the log is the page's only tab, whatever ?tab says (BUG-3704).
             // BUG-3952: the page is set before the tab opens, so the first request asks for it.
             // Already on the log, only the page moves — no extra reload of the same page.
             const page = this.auditPageFrom(queryParams['page']);
@@ -271,7 +300,10 @@ export class TeamManagementComponent implements OnInit, OnDestroy {
   }
 
   // Cancelled on leave: a late failure must not toast on the next page (BUG-4036).
+  // Each list is asked for only when its permission is held, so a 403 can't toast (BUG-3704).
   loadEmployeeFilterOptions(): void {
+    if (!this.canViewDepartments()) return;
+
     this.departmentService.getAllDepartmentsForDropdown().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: departments => {
         this.filterDepartments = departments;
@@ -284,6 +316,7 @@ export class TeamManagementComponent implements OnInit, OnDestroy {
       error: () => this.toastr.error(this.translate.instant('d3.toast.errorOp'))
     });
 
+    if (!this.canViewRoles()) return;
     this.departmentService.getAllRolesForDropdown().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: roles => {
         this.filterRoles = roles.filter(role => !role.isDeleted);
@@ -386,6 +419,7 @@ export class TeamManagementComponent implements OnInit, OnDestroy {
 
   setActiveTab(tab: 'structure' | 'employees' | 'logs'): void {
     if (tab === 'logs' && !this.canViewAudits()) return;
+    if (tab !== 'logs' && !this.canViewDepartments()) return;
 
     this.activeTab = tab;
     if (tab === 'employees' && !this.departmentId) {
@@ -431,17 +465,19 @@ export class TeamManagementComponent implements OnInit, OnDestroy {
   updateStats(): void {
     if (this.departmentId && this.selectedDepartment) {
       const s = this.departmentService.deptEmployeeStats();
+      // BUG-4507: tabler icons take the card's text-{color}; the old <img> SVGs had
+      // fixed strokes (#111110) that disappeared in dark mode.
       this.stats = [
-        { label: 'd3.teamManagement.stats.totalEmployees', value: s?.totalTeam ?? this.selectedDepartment.employeeCount, icon: 'assets/images/svgs/Group.svg', color: 'primary', valueColor: 'var(--d3-ink-950)' },
-        { label: 'd3.teamManagement.stats.activeManagers', value: s?.activeManagers ?? 0, icon: 'assets/images/svgs/Group (2).svg', color: 'success', valueColor: 'var(--d3-green-700)' },
-        { label: 'd3.teamManagement.stats.pendingActivation', value: s?.inactiveEmployees ?? 0, icon: 'assets/images/svgs/Group (3).svg', color: 'warning', valueColor: 'var(--d3-amber-700)' }
+        { label: 'd3.teamManagement.stats.totalEmployees', value: s?.totalTeam ?? this.selectedDepartment.employeeCount, icon: 'users', color: 'primary', valueColor: 'var(--d3-ink-950)' },
+        { label: 'd3.teamManagement.stats.activeManagers', value: s?.activeManagers ?? 0, icon: 'user-check', color: 'success', valueColor: 'var(--d3-green-700)' },
+        { label: 'd3.teamManagement.stats.pendingActivation', value: s?.inactiveEmployees ?? 0, icon: 'clock-hour-4', color: 'warning', valueColor: 'var(--d3-amber-700)' }
       ];
     } else if (this.activeTab === 'structure') {
       const s = this.departmentService.departmentStats();
       this.stats = [
-        { label: 'd3.teamManagement.stats.totalEmployees',  value: s?.totalEmployees  ?? '—', icon: 'assets/images/svgs/Group.svg',     color: 'primary', valueColor: 'var(--d3-ink-950)'    },
-        { label: 'd3.teamManagement.stats.departmentCount', value: s?.totalDepartments ?? '—', icon: 'assets/images/svgs/Group (1).svg', color: 'accent',  valueColor: 'var(--d3-ink-950)'    },
-        { label: 'd3.teamManagement.stats.activeManagers',  value: s?.activeManagers   ?? '—', icon: 'assets/images/svgs/Group (2).svg', color: 'success', valueColor: 'var(--d3-green-700)' },
+        { label: 'd3.teamManagement.stats.totalEmployees',  value: s?.totalEmployees  ?? '—', icon: 'users',      color: 'primary', valueColor: 'var(--d3-ink-950)'    },
+        { label: 'd3.teamManagement.stats.departmentCount', value: s?.totalDepartments ?? '—', icon: 'archive',    color: 'accent',  valueColor: 'var(--d3-ink-950)'    },
+        { label: 'd3.teamManagement.stats.activeManagers',  value: s?.activeManagers   ?? '—', icon: 'user-check', color: 'success', valueColor: 'var(--d3-green-700)' },
       ];
     } else if (this.activeTab === 'logs') {
       const s = this.audits.stats();
@@ -457,8 +493,8 @@ export class TeamManagementComponent implements OnInit, OnDestroy {
     } else {
       const s = this.departmentService.departmentStats();
       this.stats = [
-        { label: 'd3.teamManagement.stats.totalEmployees',  value: s?.totalEmployees   ?? '—', icon: 'assets/images/svgs/Group.svg',     color: 'primary', valueColor: 'var(--d3-ink-950)' },
-        { label: 'd3.teamManagement.stats.departmentCount', value: s?.totalDepartments ?? '—', icon: 'assets/images/svgs/Group (1).svg', color: 'accent',  valueColor: 'var(--d3-ink-950)' },
+        { label: 'd3.teamManagement.stats.totalEmployees',  value: s?.totalEmployees   ?? '—', icon: 'users',   color: 'primary', valueColor: 'var(--d3-ink-950)' },
+        { label: 'd3.teamManagement.stats.departmentCount', value: s?.totalDepartments ?? '—', icon: 'archive', color: 'accent',  valueColor: 'var(--d3-ink-950)' },
       ];
     }
   }
@@ -475,7 +511,7 @@ export class TeamManagementComponent implements OnInit, OnDestroy {
 
   /** Row ⋮ actions carry the ⋮ button: focus goes back to it when their dialog closes (BUG-4237). */
   onEditEmployee({ employee, trigger }: EmployeeRowAction): void {
-    if (!this.can().update) return;
+    if (!this.employeeCan().update) return;
     const deptId = this.departmentId || employee.departmentId || '';
 
     const dialogRef = this.dialog.open(AddEmployeeDialogComponent, {
@@ -496,7 +532,7 @@ export class TeamManagementComponent implements OnInit, OnDestroy {
   }
 
   onDeleteEmployee({ employee, trigger }: EmployeeRowAction): void {
-    if (!this.can().delete) return;
+    if (!this.employeeCan().delete) return;
     const dialogRef = this.dialog.open(DeleteConfirmDialogComponent, {
       width: '440px',
       data: { title: 'common.deleteConfirmTitle', message: 'common.deleteConfirmMessage' },
@@ -520,7 +556,7 @@ export class TeamManagementComponent implements OnInit, OnDestroy {
   }
 
   onToggleStatusEmployee({ employee, trigger }: EmployeeRowAction): void {
-    if (!canToggleActive(this.can(), employee.isActive)) return;
+    if (!canToggleActive(this.employeeCan(), employee.isActive)) return;
     const isActivating = !employee.isActive;
     const titleKey = isActivating ? 'common.activateConfirmTitle' : 'common.deactivateConfirmTitle';
     const messageKey = isActivating ? 'common.activateConfirmMessage' : 'common.deactivateConfirmMessage';
@@ -577,7 +613,7 @@ export class TeamManagementComponent implements OnInit, OnDestroy {
   }
 
   openAddEmployeeDialog(): void {
-    if (!this.can().create) return;
+    if (!this.employeeCan().create) return;
     const dialogRef = this.dialog.open(AddEmployeeDialogComponent, {
       width: '640px',
       maxWidth: '95vw',

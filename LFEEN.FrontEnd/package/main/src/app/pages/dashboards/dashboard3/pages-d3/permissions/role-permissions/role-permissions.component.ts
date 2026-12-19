@@ -14,7 +14,8 @@ import {
   isConcurrencyConflict,
   readConcurrencyStamp
 } from '../../../services/department.service';
-import { DepartmentManager, PermissionGroup, RolePermission } from '../../../interfaces/department.model';
+import { Department, DepartmentManager, PermissionGroup, RolePermission } from '../../../interfaces/department.model';
+import { fallbackOnForbidden } from '../../../utils/transport-error.util';
 import { PageTitleOverrideService } from '../../../services/page-title-override.service';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { actionErrorMessage, extractApiErrorMessage } from '../../../utils/api-error.util';
@@ -172,12 +173,17 @@ export class RolePermissionsComponent implements OnInit, OnDestroy, HasUnsavedCh
       this.permissions.filter(p => !p.selected && this.originalSelectedIds.has(p.id)).map(p => p.id)
     );
 
+    // BUG-4286: Roles.Update now reads the permission catalog without Permissions.View. The groups
+    // and the department header are side reads: refused (403), the page still opens — the tree
+    // lists every permission under "ungrouped" and the header falls back to the role's own department.
     return forkJoin({
       perms: this.departmentService.getPermissions(),
-      groups: this.departmentService.getAllPermissionGroupsForDropdown(),
+      groups: this.departmentService.getAllPermissionGroupsForDropdown().pipe(fallbackOnForbidden<PermissionGroup[]>([])),
       rolePermsState: this.departmentService.getRolePermissionsWithVersion(roleId),
       role: this.departmentService.getRoleById(roleId),
-      dept: deptId ? this.departmentService.getDepartmentById(deptId) : of(null)
+      dept: deptId
+        ? this.departmentService.getDepartmentById(deptId).pipe(fallbackOnForbidden<Department | null>(null))
+        : of(null)
     }).pipe(
       tap(({ perms, groups, rolePermsState, role, dept }) => {
         const rolePerms = rolePermsState.permissions;

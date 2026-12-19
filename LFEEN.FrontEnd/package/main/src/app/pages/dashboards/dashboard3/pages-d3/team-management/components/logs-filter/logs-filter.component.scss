@@ -169,6 +169,49 @@
   }
 }
 
+.export-csv-btn {
+  height: 44px;
+  padding: 0 14px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: 0 0 auto;
+  border: 1px solid var(--d3-ink-200);
+  border-radius: 12px;
+  background: var(--d3-ink-0);
+  color: var(--d3-ink-900);
+  font-family: 'Cairo', sans-serif;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+
+  &:hover:not(:disabled) {
+    background: var(--d3-ink-50);
+    border-color: var(--d3-ink-900);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--d3-ink-900);
+    outline-offset: 2px;
+  }
+
+  &:disabled {
+    cursor: progress;
+    opacity: 0.7;
+  }
+
+  .spin {
+    animation: lfSpin 0.9s linear infinite;
+    @media (prefers-reduced-motion: reduce) { animation: none; }
+  }
+}
+
+@keyframes lfSpin {
+  to { transform: rotate(360deg); }
+}
+
 .filter-icon-btn {
   width: 40px;
   height: 40px;

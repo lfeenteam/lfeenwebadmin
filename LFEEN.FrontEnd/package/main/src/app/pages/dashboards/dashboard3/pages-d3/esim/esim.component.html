@@ -41,7 +41,7 @@
           <span>{{ 'd3.esim.stats.totalUsers' | translate }} · {{ summary ? fmtSigned(summary.newUsersThisMonth) : '—' }} {{ 'd3.esim.layout.new' | translate }}</span>
         </div>
         <div>
-          <b><span [d3CountUp]="summary?.activePercentage ?? null" [d3CountUpFallback]="'—'" [d3CountUpFormat]="fmtPercent"></span>%</b>
+          <b [d3CountUp]="summary?.activePercentage ?? null" [d3CountUpFallback]="'—'" [d3CountUpFormat]="fmtPercent"></b>
           <span>{{ 'd3.esim.layout.activeShare' | translate }}</span>
         </div>
       </div>

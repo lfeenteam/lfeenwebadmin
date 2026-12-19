@@ -37,6 +37,7 @@ import {
   readOffersListState,
 } from './platform-offers-list-state';
 import { NumericInputDirective } from '../../directives/numeric-input.directive';
+import { rememberListQuery } from '../../utils/list-query-memory';
 
 /** Why the list wasn't loaded for the discount range: our own check (key) or the API's 400 (text). */
 type RangeProblem = { key: string; text?: undefined } | { text: string; key?: undefined };
@@ -359,6 +360,10 @@ export class PlatformOffersListComponent implements OnInit, OnDestroy {
   /** Loads the list for filters found in the URL (first open, Back, or an edited address). */
   private applyUrl(q: ParamMap) {
     const s = readOffersListState(q);
+    // BUG-4392: every URL change (ours included) is the list's current view — the offer
+    // details breadcrumb returns to it. Before the early return, so a first open on «All»
+    // replaces filters left from an earlier visit.
+    rememberListQuery('platform-offers', offersListParams(s));
     const key = offersListKey(s);
     // Our own URL write: the list was already loaded by the action that made it.
     if (key === this.urlKey) return;

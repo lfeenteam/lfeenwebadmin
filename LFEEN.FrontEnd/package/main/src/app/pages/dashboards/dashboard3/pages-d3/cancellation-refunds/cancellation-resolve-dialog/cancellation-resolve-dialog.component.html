@@ -12,7 +12,12 @@
 
   <div class="rf-body">
   <p class="rf-desc">
-    {{ 'd3.cancellationRefunds.resolveDialog.desc' | translate: { booking: data.row.bookingNumber || '—', amount: amountText, currency: data.currencyLabel } }}
+    @if (isSar) {
+      <!-- The riyal symbol, like the list — not the text «ر.س» -->
+      {{ descSentence.before }}<span style="white-space: nowrap">{{ amountText }}&nbsp;<app-lp-riyal></app-lp-riyal></span>{{ descSentence.after }}
+    } @else {
+      {{ 'd3.cancellationRefunds.resolveDialog.desc' | translate: { booking: data.row.bookingNumber || '—', amount: amountText, currency: data.currencyLabel } }}
+    }
   </p>
 
   <label class="rf-label" for="cr-resolve-amount">{{ 'd3.cancellationRefunds.resolveDialog.amountLabel' | translate }}</label>
@@ -21,7 +26,13 @@
     dir="ltr" [(ngModel)]="amount" [disabled]="submitting" [class.has-error]="submitted && amountError"
     [appFieldError]="submitted && amountError" fieldErrorId="cr-resolve-amount-err" />
   @if (submitted && amountError) {
-    <span class="rf-error" id="cr-resolve-amount-err" role="alert">{{ amountError | translate: { amount: amountText, currency: data.currencyLabel } }}</span>
+    <span class="rf-error" id="cr-resolve-amount-err" role="alert">
+      @if (isSar && amountErrorSentence.hasAmount) {
+        {{ amountErrorSentence.before }}<span style="white-space: nowrap">{{ amountText }}&nbsp;<app-lp-riyal></app-lp-riyal></span>{{ amountErrorSentence.after }}
+      } @else {
+        {{ amountError | translate: { amount: amountText, currency: data.currencyLabel } }}
+      }
+    </span>
   }
 
   <label class="rf-label rf-label--gap" for="cr-resolve-reference">{{ 'd3.cancellationRefunds.resolveDialog.referenceLabel' | translate }}</label>

@@ -160,7 +160,8 @@ export class EsimComponent implements OnInit {
   /** Formatters handed to the count-up directive. */
   readonly fmtInt = (n: number) => this.fmt(Math.round(n));
   readonly fmtMoney = (n: number) => this.fmtAmount(n);
-  readonly fmtPercent = (n: number) => this.fmt(Math.round(n * 10) / 10);
+  /** BUG-4491: the «%» is part of the formatted number so it shares the KPI's size/weight (the «—» fallback carries none). */
+  readonly fmtPercent = (n: number) => `${this.fmt(Math.round(n * 10) / 10)}%`;
 
   readonly statusOrder: EsimStatusBucket[] = ['Active', 'PendingActivation', 'Suspended', 'Expired', 'Cancelled'];
   /** SIMs per status over all SIMs (no other filter), from the summary; null until it loads. */

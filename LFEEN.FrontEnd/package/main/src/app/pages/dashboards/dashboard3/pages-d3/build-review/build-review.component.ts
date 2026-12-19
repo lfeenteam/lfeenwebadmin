@@ -423,7 +423,9 @@ export class BuildReviewComponent implements OnInit, OnDestroy {
     },
     {
       index:     1,
-      iconUrl:   'assets/images/svgs/SVG.svg',
+      // BUG-4507: theme-coloured tabler icon; the old <img> SVG had a fixed #111110
+      // stroke that vanished on the dark-mode icon box.
+      tablerIcon: 'photo',
       titleKey:  'd3.buildReview.sections.photosTitle',
       completed: false,
       status:    'pending',
@@ -443,7 +445,7 @@ export class BuildReviewComponent implements OnInit, OnDestroy {
     },
     {
       index:     3,
-      iconUrl:   'assets/images/svgs/SVG (1).svg',
+      tablerIcon: 'file-text',
       titleKey:  'd3.buildReview.sections.termsTitle',
       completed: false,
       status:    'pending',
@@ -453,7 +455,7 @@ export class BuildReviewComponent implements OnInit, OnDestroy {
     },
     {
       index:     4,
-      iconUrl:   'assets/images/svgs/SVG (2).svg',
+      tablerIcon: 'license',
       titleKey:  'd3.buildReview.sections.licenseTitle',
       completed: false,
       status:    'pending',

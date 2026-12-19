@@ -452,6 +452,12 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
   .cb-mlabel { display: inline; flex-shrink: 0; color: var(--d3-ink-500); font-size: 12px; font-weight: 700; }
   .cb-stack { align-items: flex-end; }
   .cb-table td.cb-actions { justify-content: flex-end; }
+  // The booking number is what admins search by: on 360/390 "Booking 260922131001268" is wider than
+  // the column, and the cell's overflow:hidden cut it with no "…" (BUG-4455). Let it wrap under the
+  // label, and break inside the digits when the number alone is still wider (≈102px at 360).
+  .cb-who__text small { white-space: normal; overflow-wrap: anywhere; }
+  // Plain-text merchant name (no Accounts access) gets the same ellipsis as the link.
+  .cb-who__text .cb-strong { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 }
 
 @media (prefers-reduced-motion: reduce) {

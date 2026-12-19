@@ -12,7 +12,12 @@
 
   <div class="rf-body">
   <p class="rf-desc">
-    {{ 'd3.banRefunds.resolveDialog.desc' | translate: { booking: data.row.bookingNumber || '—', amount: amountText + ' ' + data.currencyLabel } }}
+    @if (isSar) {
+      <!-- The riyal symbol, like the list — not the text «ر.س» -->
+      {{ descSentence.before }}<span style="white-space: nowrap">{{ amountText }}&nbsp;<app-lp-riyal></app-lp-riyal></span>{{ descSentence.after }}
+    } @else {
+      {{ 'd3.banRefunds.resolveDialog.desc' | translate: { booking: data.row.bookingNumber || '—', amount: amountText + ' ' + data.currencyLabel } }}
+    }
   </p>
 
   <!-- BUG-1481: two ways to close — refunded through the gateway, or settled without a refund. -->
@@ -54,7 +59,13 @@
       dir="ltr" [(ngModel)]="amount" [disabled]="submitting" [class.has-error]="submitted && amountError"
       [appFieldError]="submitted && amountError" fieldErrorId="br-resolve-amount-err" />
     @if (submitted && amountError) {
-      <span class="rf-error" id="br-resolve-amount-err" role="alert">{{ amountError | translate: { amount: amountText, currency: data.currencyLabel } }}</span>
+      <span class="rf-error" id="br-resolve-amount-err" role="alert">
+        @if (isSar && amountErrorSentence.hasAmount) {
+          {{ amountErrorSentence.before }}<span style="white-space: nowrap">{{ amountText }}&nbsp;<app-lp-riyal></app-lp-riyal></span>{{ amountErrorSentence.after }}
+        } @else {
+          {{ amountError | translate: { amount: amountText, currency: data.currencyLabel } }}
+        }
+      </span>
     } @else if (isWalletCredit) {
       <span class="rf-hint">{{ 'd3.banRefunds.resolveDialog.walletAmountHint' | translate }}</span>
     }

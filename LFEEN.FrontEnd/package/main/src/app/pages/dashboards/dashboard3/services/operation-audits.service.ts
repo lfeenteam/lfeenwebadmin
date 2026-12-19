@@ -18,6 +18,8 @@ import {
   AuditFilterSelection
 } from '../interfaces/operation-audit.model';
 import { clampSearch } from '../utils/search-text.util';
+import { FORBIDDEN_ACTION_KEY } from '../utils/api-error.util';
+import { saveBlob } from '../pages-d3/demo-accounts/demo-accounts.util';
 
 const DEFAULT_PAGE_SIZE = 10;
 
@@ -232,15 +234,99 @@ export class OperationAuditsService {
     this.loadFailed.set(true);
   }
 
+  // ── Export (BUG-4286) ──────────────────────────────────────
+  /** A CSV download is running: the button is disabled meanwhile. */
+  readonly exporting = signal(false);
+
+  /**
+   * Downloads the operations of the current filters as CSV: GET operation-audits/export takes the
+   * list's filters without page/pageSize (OperationAudits.Export). Over 20,000 rows the API answers
+   * 400 OPERATION_AUDITS_EXPORT_TOO_MANY_ROWS: the admin is asked to narrow the period or filters.
+   */
+  exportCsv(): void {
+    if (this.exporting()) return;
+    const { page: _page, pageSize: _pageSize, ...filters } = this.filters();
+    this.exporting.set(true);
+    this.http
+      .get(this.buildUrl(filters, 'export'), { observe: 'response', responseType: 'blob' })
+      .pipe(finalize(() => this.exporting.set(false)))
+      .subscribe({
+        next: res => {
+          if (!res.body || res.body.size === 0) {
+            this.toastr.error(this.translate.instant('d3.teamManagement.opsLog.export.failed'));
+            return;
+          }
+          saveBlob(res.body, auditExportFileName(res.headers.get('Content-Disposition')));
+          this.toastr.success(this.translate.instant('d3.teamManagement.opsLog.export.success'));
+        },
+        error: (err: HttpErrorResponse) => void this.handleExportError(err)
+      });
+  }
+
+  private async handleExportError(err: HttpErrorResponse): Promise<void> {
+    // responseType 'blob' also delivers the error body as a Blob.
+    const body = await readErrorBody(err?.error);
+    if (body?.['errorCode'] === AUDIT_EXPORT_TOO_MANY_ROWS) {
+      this.toastr.warning(this.translate.instant('d3.teamManagement.opsLog.export.tooManyRows'));
+      return;
+    }
+    const message = typeof body?.['message'] === 'string' ? body['message'].trim() : '';
+    if (message) {
+      this.toastr.error(message);
+      return;
+    }
+    this.toastr.error(this.translate.instant(
+      err?.status === 403 ? FORBIDDEN_ACTION_KEY : 'd3.teamManagement.opsLog.export.failed'
+    ));
+  }
+
   // URLSearchParams (unlike Angular's HttpParams) encodes "+" in timezone
   // offsets such as +03:00, which the API would otherwise read as a space.
-  private buildUrl(filters: AdminOperationAuditFilters): string {
+  private buildUrl(filters: Partial<AdminOperationAuditFilters>, path = ''): string {
     const params = new URLSearchParams();
     Object.entries(filters).forEach(([key, value]) => {
       if (value !== undefined && value !== null && value !== '') params.set(key, String(value));
     });
-    return `${this.apiUrl}?${params}`;
+    return `${this.apiUrl}${path ? `/${path}` : ''}?${params}`;
   }
+}
+
+/** Error code of GET operation-audits/export when the filters match more than 20,000 rows. */
+export const AUDIT_EXPORT_TOO_MANY_ROWS = 'OPERATION_AUDITS_EXPORT_TOO_MANY_ROWS';
+
+/**
+ * The file name from `Content-Disposition` (filename* or filename). The header is only readable
+ * when the API exposes it over CORS; otherwise the same pattern the API uses is built here.
+ */
+export function auditExportFileName(contentDisposition: string | null, now = new Date()): string {
+  const header = contentDisposition ?? '';
+  const star = /filename\*\s*=\s*(?:UTF-8'')?"?([^";]+)"?/i.exec(header)?.[1];
+  if (star) {
+    try {
+      return decodeURIComponent(star.trim());
+    } catch {
+      return star.trim();
+    }
+  }
+  const plain = /filename\s*=\s*"?([^";]+)"?/i.exec(header)?.[1]?.trim();
+  if (plain) return plain;
+  const pad = (n: number) => String(n).padStart(2, '0');
+  const stamp = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}-`
+    + `${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`;
+  return `operation-audits-${stamp}.csv`;
+}
+
+/** An error body as an object: a JSON Blob (responseType 'blob') is read and parsed. */
+async function readErrorBody(error: unknown): Promise<Record<string, unknown> | null> {
+  if (error instanceof Blob) {
+    try {
+      const parsed = JSON.parse(await error.text());
+      return parsed && typeof parsed === 'object' ? parsed : null;
+    } catch {
+      return null;
+    }
+  }
+  return error && typeof error === 'object' ? (error as Record<string, unknown>) : null;
 }
 
 type CatalogRecord = Record<string, unknown>;
