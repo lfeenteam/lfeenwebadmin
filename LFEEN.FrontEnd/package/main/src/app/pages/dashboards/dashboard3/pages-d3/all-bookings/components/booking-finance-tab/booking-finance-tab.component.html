@@ -43,7 +43,7 @@
     <div class="tw-text-end">
       <span class="fn-split-label tw-justify-end"><i class="fn-dot fn-dot--due"></i>{{ 'd3.bookings.detail.financeTab.remainingAmount' | translate }}</span>
       <span class="finance-amount finance-amount--orange" data-testid="finance-remaining">
-        <span class="finance-amount-value">{{ formatAmount(finance.remainingAmount) }}</span>
+        <span class="finance-amount-value">{{ formatAmount(rentRemaining) }}</span>
         <span class="finance-amount-currency-icon" [class.is-text-currency]="currencyIconEn"></span>
       </span>
     </div>

@@ -54,6 +54,11 @@ export class RequestDetailDrawerComponent implements OnChanges, OnDestroy {
       : './assets/images/logos/saudi-riyal.svg';
   }
 
+  /** Accessible name of the riyal icon — the icon is always the riyal glyph, so name it per UI language (BUG-4379). */
+  get currencyIconAlt(): string {
+    return this.currentLang === 'en' ? 'SAR' : 'ريال سعودي';
+  }
+
   get currencyIconEn(): boolean {
     return this.currentLang === 'en';
   }

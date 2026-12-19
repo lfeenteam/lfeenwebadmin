@@ -12,11 +12,11 @@ import { AppPluralPipe } from 'src/app/pipes/app-plural.pipe';
 /**
  * Why the total is below the base rent:
  * - `discount`: a coupon or offer lowered the price.
- * - `cancellation` / `noShow`: the booking was cancelled or the guest did not show up,
- *   so the nights (or part of them) are no longer charged — not a discount.
- * - `expiry`: the unpaid hold expired, so the whole rent is no longer charged (the API sends it
- *   as a discount of the full rent, like a cancellation). Only when nothing is left to charge:
- *   an expired booking with a real coupon and a total above 0 keeps the discount label.
+ * - `cancellation` / `noShow` / `expiry`: the booking was cancelled, the guest did not show up,
+ *   or the unpaid hold expired, so the whole rent is no longer charged (the API sends it as a
+ *   discount of the full rent). Only when nothing is left to charge: a closed booking with a
+ *   total above 0 keeps the discount label, as its reduction is the coupon / offer applied
+ *   when it was booked (BUG-4444, BUG-4470).
  * An early checkout is not a kind here: the API sends its part of the reduction on its own
  * (earlyCheckoutReductionAmount), shown in its own row next to whatever is left.
  */
@@ -59,6 +59,12 @@ const roundMoney = (value: number): number => Math.round(value * 100) / 100;
 
 /** Booking statuses after which no deposit is collected from the guest. */
 const DEPOSIT_CLOSED_STATUSES: ReadonlySet<BookingStatus> = new Set<BookingStatus>(['cancelled', 'expired', 'no_show']);
+
+/**
+ * Booking statuses after which no rent is collected from the guest. A no-show is left out:
+ * whether the guest still owes for it is the API's call, so its remainder is shown as sent.
+ */
+const RENT_CLOSED_STATUSES: ReadonlySet<BookingStatus> = new Set<BookingStatus>(['cancelled', 'expired']);
 
 @Component({
   selector: 'app-booking-finance-tab',
@@ -182,20 +188,34 @@ export class BookingFinanceTabComponent implements OnChanges {
     return `d3.bookings.detail.financeTab.depositClosedNote.${reason}`;
   }
 
+  /**
+   * A cancelled / no-show / expired booking is labelled as waived only when its whole rent was
+   * dropped (total 0). With a total above 0 the reduction is the coupon / offer applied when it
+   * was booked, so it stays a discount (BUG-4470, same rule as BUG-4444 for expired).
+   */
   get reductionKind(): ReductionKind {
+    if (!this.finance || this.finance.totalRent > 0) return 'discount';
     if (this.bookingStatus === 'cancelled') return 'cancellation';
     if (this.bookingStatus === 'no_show') return 'noShow';
-    if (this.bookingStatus === 'expired' && !!this.finance && this.finance.totalRent <= 0) return 'expiry';
+    if (this.bookingStatus === 'expired') return 'expiry';
     return 'discount';
   }
 
   /**
-   * Part of the reduction waived by an early checkout. A cancelled / no-show booking keeps its
-   * own label for the whole amount (the API sends no early-checkout reason for those anyway).
+   * Part of the reduction waived by an early checkout. Never for a cancelled / no-show booking:
+   * the guest never stayed, so there is no early checkout (the API sends no such reason anyway).
    */
   get earlyCheckoutReduction(): number {
     if (!this.finance || this.reductionKind !== 'discount') return 0;
+    if (this.bookingStatus === 'cancelled' || this.bookingStatus === 'no_show') return 0;
     return this.finance.earlyCheckoutReduction;
+  }
+
+  /** Rent still to collect from the guest: 0 once the booking is cancelled or expired. */
+  get rentRemaining(): number {
+    if (!this.finance) return 0;
+    if (this.bookingStatus && RENT_CLOSED_STATUSES.has(this.bookingStatus)) return 0;
+    return this.finance.remainingAmount;
   }
 
   /** What is left of the reduction after the early checkout: the discount / cancellation / no-show row. */

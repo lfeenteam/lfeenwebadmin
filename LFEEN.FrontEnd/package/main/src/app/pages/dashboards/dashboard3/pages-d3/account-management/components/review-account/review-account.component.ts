@@ -584,13 +584,23 @@ export class ReviewAccountComponent implements OnInit, OnDestroy {
     return this.reviewSteps.filter(s => s.tone === 'ok').length;
   }
 
+  /** BUG-4493: shown only when it has a value (no "not added" state), so the counter must follow the same rule. */
+  get showNationalCategory(): boolean {
+    return !!this.account?.business?.nationalCategory;
+  }
+
+  get showBusinessSubcategory(): boolean {
+    return !!this.account?.business?.businessSubcategory;
+  }
+
   /** How many of the shown facility fields have a value (header hint). */
   get facilityFilled(): { done: number; total: number } {
     const b = this.account?.business;
     const values = [b?.unifiedNationalNumber, b?.businessCategory,
       ...(this.showCompanyNumber ? [b?.companyNumber] : []),
       ...(this.showLegalEntityName ? [b?.legalEntityName] : []),
-      b?.nationalCategory, b?.businessSubcategory,
+      ...(this.showNationalCategory ? [b?.nationalCategory] : []),
+      ...(this.showBusinessSubcategory ? [b?.businessSubcategory] : []),
       ...(this.showCommercialExpiryDate ? [b?.commercialExpiryDate] : [])];
     return { done: values.filter(v => !!v).length, total: values.length };
   }

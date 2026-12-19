@@ -162,8 +162,8 @@ describe('BUG-4260 SoleProprietorship is an individual account', () => {
       expect(el.querySelector('.ra-f-cr-expiry')).toBeNull();
       expect(el.querySelector('.ra-f-wathq')).toBeNull();
       expect(el.querySelector('.ra-f-unified')!.textContent).toContain('1001020306');
-      // Counter only counts what is shown: ID number + category + national/sub category
-      expect(cmp.facilityFilled).toEqual({ done: 1, total: 4 });
+      // Counter only counts what is shown: ID number + category (BUG-4493: empty national/sub category are hidden)
+      expect(cmp.facilityFilled).toEqual({ done: 1, total: 2 });
       fixture.destroy();
     });
 
@@ -189,8 +189,51 @@ describe('BUG-4260 SoleProprietorship is an individual account', () => {
       expect(el.querySelector('.ra-f-legal-name')).not.toBeNull();
       expect(el.querySelector('.ra-f-cr-expiry')).not.toBeNull();
       expect(el.querySelector('.ra-f-wathq')).not.toBeNull();
-      expect(cmp.facilityFilled.total).toBe(7);
+      expect(cmp.facilityFilled.total).toBe(5);
       fixture.destroy();
+    });
+
+    // BUG-4493: the "X of N added" counter must match the fields actually shown in the card.
+    describe('BUG-4493 facility counter matches the shown fields', () => {
+      it('company without national/sub category: "3 of 5", both fields hidden', () => {
+        const { fixture, cmp, el } = render(detail('RegisteredEntity', {
+          unifiedNationalNumber: '7001234567', companyNumber: '1010101010', businessCategory: 'Hospitality',
+          nationalCategory: null, businessSubcategory: null,
+        }));
+        expect(cmp.facilityFilled).toEqual({ done: 3, total: 5 });
+        expect(el.querySelector('.ra-f-national-category')).toBeNull();
+        expect(el.querySelector('.ra-f-business-subcategory')).toBeNull();
+        fixture.destroy();
+      });
+
+      it('individual with ID + category only: "2 of 2"', () => {
+        const { fixture, cmp } = render(detail('SoleProprietorship', {
+          unifiedNationalNumber: '1001020306', companyNumber: '1001020306', businessCategory: 'Hospitality',
+        }));
+        expect(cmp.facilityFilled).toEqual({ done: 2, total: 2 });
+        fixture.destroy();
+      });
+
+      it('national/sub category with a value are shown and counted as added', () => {
+        const { fixture, cmp, el } = render(detail('RegisteredEntity', {
+          unifiedNationalNumber: '7001234567', companyNumber: '1010101010', businessCategory: 'Hospitality',
+          nationalCategory: '551010', businessSubcategory: 'Hotels',
+        }));
+        expect(cmp.facilityFilled).toEqual({ done: 5, total: 7 });
+        expect(el.querySelector('.ra-f-national-category')!.textContent).toContain('551010');
+        expect(el.querySelector('.ra-f-business-subcategory')!.textContent).toContain('Hotels');
+        fixture.destroy();
+      });
+
+      it('only one of them filled: counted once, the other stays out', () => {
+        const { fixture, cmp, el } = render(detail('SoleProprietorship', {
+          unifiedNationalNumber: '1001020306', businessCategory: 'Hospitality', nationalCategory: '551010',
+        }));
+        expect(cmp.facilityFilled).toEqual({ done: 3, total: 3 });
+        expect(el.querySelector('.ra-f-national-category')).not.toBeNull();
+        expect(el.querySelector('.ra-f-business-subcategory')).toBeNull();
+        fixture.destroy();
+      });
     });
   });
 });

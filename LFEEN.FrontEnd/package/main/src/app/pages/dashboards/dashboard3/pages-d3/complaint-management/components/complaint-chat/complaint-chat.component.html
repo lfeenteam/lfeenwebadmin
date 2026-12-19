@@ -46,7 +46,7 @@
     </div>
 
     @if (!readOnly) {
-      @if (canManage()) {
+      @if (canManage() && loadState !== 'forbidden') {
         <button class="resolve-chat-btn" type="button" (click)="onResolve()">
           <i-tabler name="circle-check" class="icon-18"></i-tabler>
           {{ 'd3.complaints.chat.resolveBtn' | translate }}
@@ -76,7 +76,17 @@
       </div>
     }
 
-    @if (complaint.messages.length === 0) {
+    <!-- BUG-4459: a refused read says "no permission", and an empty thread still loading
+         isn't announced as "no messages yet" -->
+    @if (loadState === 'forbidden') {
+      <app-dashboard-empty variant="error" icon="lock"
+        titleKey="d3.state.forbidden" descKey="d3.state.forbiddenDesc">
+      </app-dashboard-empty>
+    } @else if (loadState === 'loading' && complaint.messages.length === 0) {
+      <div class="no-messages older-messages-loading" role="status" [attr.aria-busy]="true">
+        <span class="reply-spinner"></span>
+      </div>
+    } @else if (complaint.messages.length === 0) {
       <div class="no-messages">
         <i-tabler name="message-2" class="icon-32"></i-tabler>
         <span>{{ 'd3.complaints.chat.noMessages' | translate }}</span>
@@ -141,7 +151,7 @@
   </div>
 
   <!-- Input (BUG-2739: hidden from view-only admins too; BUG-3904: and on a finished session) -->
-  @if (!readOnly && canManage()) {
+  @if (!readOnly && canManage() && loadState !== 'forbidden') {
   <div class="chat-composer">
     <div class="chat-footer">
       <!-- BUG-4326: icon-only button needs an accessible name -->

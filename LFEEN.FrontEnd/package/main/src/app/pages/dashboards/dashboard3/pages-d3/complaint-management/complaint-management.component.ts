@@ -8,7 +8,7 @@ import { ToastrService } from 'ngx-toastr';
 import { TablerIconsModule } from 'angular-tabler-icons';
 import { ComplaintTabsBarComponent } from './components/complaint-tabs-bar/complaint-tabs-bar.component';
 import { ComplaintsTableComponent } from './components/complaints-table/complaints-table.component';
-import { ComplaintChatComponent } from './components/complaint-chat/complaint-chat.component';
+import { ChatLoadState, ComplaintChatComponent } from './components/complaint-chat/complaint-chat.component';
 import { ClientRatingsComponent } from './components/client-ratings/client-ratings.component';
 import { EmployeeComplaintsComponent } from './components/employee-complaints/employee-complaints.component';
 import { TabsFilterComponent, BuildFilterOption } from '../all-builds/tabs-filter/tabs-filter.component';
@@ -18,7 +18,7 @@ import { AssignableEmployee, COMPLAINT_PERMISSION_PREFIXES, CLIENT_TICKETS_PAGE_
 import { ClientSupportHubService } from '../../services/client-support-hub.service';
 import { LoginService } from '../../services/login/login.service';
 import { DashboardEmptyComponent } from 'src/app/components/dashboard3/dashboard-empty/dashboard-empty.component';
-import { transportErrorMessage } from '../../utils/transport-error.util';
+import { isForbiddenError, transportErrorMessage } from '../../utils/transport-error.util';
 
 @Component({
   selector: 'app-complaint-management',
@@ -74,6 +74,13 @@ export class ComplaintManagementComponent implements OnDestroy {
   activeTab         = signal<ComplaintTab>('customers');
   selectedComplaint = signal<Complaint | null>(null);
   loading           = signal(false);
+  /** BUG-4459: the open client ticket's read state, keyed by ticket id so it never carries
+   * over to another ticket (deep links, the floating chat… show as 'ready'). */
+  private chatLoad = signal<{ id: string; state: ChatLoadState } | null>(null);
+  readonly chatLoadState = computed<ChatLoadState>(() => {
+    const load = this.chatLoad();
+    return load && load.id === this.selectedComplaint()?.id ? load.state : 'ready';
+  });
 
   private resolvedTickets = signal<Complaint[]>([]);
 
@@ -868,27 +875,47 @@ export class ComplaintManagementComponent implements OnDestroy {
 
   private loadClientTicketDetail(complaint: Complaint): void {
     if (complaint.type !== 'customer') return;
+    this.chatLoad.set({ id: complaint.id, state: 'loading' });
 
     if (!complaint.chatExternalId) {
-      // Defensive fallback — every row from the list carries chatExternalId today,
-      // but don't leave the chat unopenable if a row somehow doesn't.
+      // Defensive fallback — rows of the open-tickets list carry chatExternalId; resolved-tab
+      // rows (tickets-overview) don't, so they read the ticket itself.
       this.service.getClientTicketById(complaint.id).subscribe({
         next: detail => {
+          this.finishChatLoad(complaint.id, 'ready');
           if (this.selectedComplaint()?.id !== complaint.id) return;
           this.selectedComplaint.set(this.service.mapClientTicketDetailToComplaint(detail, complaint));
         },
-        error: () => this.toastr.error(this.translate.instant('d3.toast.errorOp')),
+        error: err => this.onClientTicketLoadError(complaint.id, err),
       });
       return;
     }
 
     this.service.getClientChatById(complaint.chatExternalId).subscribe({
       next: chat => {
+        this.finishChatLoad(complaint.id, 'ready');
         if (this.selectedComplaint()?.id !== complaint.id) return;
         this.selectedComplaint.set(this.service.mapClientChatToComplaint(chat, complaint));
       },
-      error: () => this.toastr.error(this.translate.instant('d3.toast.errorOp')),
+      error: err => this.onClientTicketLoadError(complaint.id, err),
     });
+  }
+
+  /** BUG-4459: a 403 (no ClientTickets.View) shows "no permission" in the drawer, like a host
+   * ticket's detail page does, instead of a generic error toast over an empty thread. Any
+   * other failure keeps the toast. */
+  private onClientTicketLoadError(id: string, err: unknown): void {
+    if (isForbiddenError(err)) {
+      this.finishChatLoad(id, 'forbidden');
+      return;
+    }
+    this.finishChatLoad(id, 'ready');
+    this.toastr.error(this.translate.instant('d3.toast.errorOp'));
+  }
+
+  /** Only the latest opened ticket's answer may change the drawer's state. */
+  private finishChatLoad(id: string, state: ChatLoadState): void {
+    if (this.chatLoad()?.id === id) this.chatLoad.set({ id, state });
   }
 
   // The table already performed the assignTicket call and shown the success/error toast —

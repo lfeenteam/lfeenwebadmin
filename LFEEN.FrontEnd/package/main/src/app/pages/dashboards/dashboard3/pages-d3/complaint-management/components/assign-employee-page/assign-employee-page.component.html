@@ -104,10 +104,12 @@
                 <div class="employees-error" role="alert">
                   <i-tabler [name]="employeesForbidden() ? 'lock' : 'alert-triangle'" class="icon-18"></i-tabler>
                   <span>{{ (employeesForbidden() ? 'd3.complaints.assignDialog.employeesForbidden' : 'd3.complaints.assignDialog.employeesLoadError') | translate }}</span>
-                  <button type="button" class="employees-retry-btn" (click)="retryEmployees()">
-                    <i-tabler name="refresh" class="icon-14"></i-tabler>
-                    {{ 'd3.state.retry' | translate }}
-                  </button>
+                  @if (canManage()) {
+                    <button type="button" class="employees-retry-btn" (click)="retryEmployees()">
+                      <i-tabler name="refresh" class="icon-14"></i-tabler>
+                      {{ 'd3.state.retry' | translate }}
+                    </button>
+                  }
                 </div>
               </td>
             </tr>

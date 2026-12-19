@@ -25,6 +25,12 @@ function menuButtonElement(btn?: MatIconButton | HTMLElement | null): HTMLElemen
   return btn instanceof HTMLElement ? btn : btn._elementRef?.nativeElement ?? null;
 }
 
+/** The employee is the signed-in admin (ids compared trimmed and case-insensitively). */
+export function isSameUser(employeeUserId: string | null | undefined, currentUserId: string | null | undefined): boolean {
+  const me = (currentUserId ?? '').trim().toLowerCase();
+  return !!me && (employeeUserId ?? '').trim().toLowerCase() === me;
+}
+
 /** Nothing allowed: the default until the page passes the admin's Departments.* actions. */
 export const NO_EMPLOYEE_ACTIONS: ModuleActions = Object.freeze({
   create: false, update: false, delete: false, activate: false, deactivate: false,
@@ -62,8 +68,7 @@ export class AllEmployeesComponent {
 
   /** This row is the signed-in admin (ids compared case-insensitively). */
   isSelf(employee: Employee): boolean {
-    const me = (this.currentUserId ?? '').trim().toLowerCase();
-    return !!me && (employee?.userId ?? '').trim().toLowerCase() === me;
+    return isSameUser(employee?.userId, this.currentUserId);
   }
 
   /** Activate for an inactive employee, Deactivate for an active one — never on your own row. */

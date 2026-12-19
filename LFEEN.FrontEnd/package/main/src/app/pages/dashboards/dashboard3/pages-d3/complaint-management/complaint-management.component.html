@@ -118,6 +118,7 @@
         <app-complaint-chat
           [complaint]="selectedComplaint()!"
           [viewOnly]="activeTab() === 'resolved' || activeTab() === 'ratings'"
+          [loadState]="chatLoadState()"
           (close)="closeChat()"
           (resolve)="onResolve(selectedComplaint()!)"
           (claimed)="onTicketClaimed($event)"

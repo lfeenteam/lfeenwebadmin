@@ -30,6 +30,7 @@ export interface BuildingCardItem {
   typeIconKey?: string | null;
   typeIconUrl?: string | null;
   units: number;
+  /** Percentage 0..100 of the building's units that are occupied (see occupancyPercent). */
   occupancy: number;
   bookings: number;
   lastUpdate: string;
@@ -66,6 +67,7 @@ export interface PropertyApiItem {
   mainPhotoUrl: string | null;
   city: string | null;
   district: string | null;
+  /** Number of occupied units (a count, not a percentage). */
   occupancyCount: number;
   activeBookingsCount: number;
   isActive: boolean;

@@ -16,24 +16,32 @@ import { appLocale } from 'src/app/utils/locale-format.util';
 import { TextDirPipe } from 'src/app/pipes/text-dir.pipe';
 import { RouterLink } from '@angular/router';
 import { PAGE_ACCESS, canAccessPage } from 'src/app/guards/page-access';
+import { DashboardEmptyComponent } from 'src/app/components/dashboard3/dashboard-empty/dashboard-empty.component';
+
+/** BUG-4459: the ticket's own read — 'loading' until it lands, 'forbidden' on a 403. */
+export type ChatLoadState = 'ready' | 'loading' | 'forbidden';
 
 @Component({
   selector: 'app-complaint-chat',
   standalone: true,
-  imports: [A11yModule, CommonModule, FormsModule, TablerIconsModule, TranslateModule, TextDirPipe, RouterLink],
+  imports: [A11yModule, CommonModule, FormsModule, TablerIconsModule, TranslateModule, TextDirPipe, RouterLink, DashboardEmptyComponent],
   templateUrl: './complaint-chat.component.html',
   styleUrl: './complaint-chat.component.scss'
 })
 export class ComplaintChatComponent implements OnChanges, OnDestroy, AfterViewChecked {
   @Input() complaint!: Complaint;
   @Input() viewOnly = false;
+  /** BUG-4459: a 403 shows "no permission" instead of an empty thread ("no messages yet"). */
+  @Input() loadState: ChatLoadState = 'ready';
   @Output() close = new EventEmitter<void>();
   @Output() resolve = new EventEmitter<void>();
   /** Fired once the current agent's first reply successfully claims a previously
    * unassigned ticket — lets the parent drop it out of the Queue-priority list right away. */
   @Output() claimed = new EventEmitter<{ complaintId: string; agentUserId: string; agentName: string }>();
   /** BUG-3906: the auto-claim before a reply/close hit TICKET_ASSIGN_CONFLICT (another agent
-   * took the ticket meanwhile) — the parent reloads the ticket so the real assignee shows. */
+   * took the ticket meanwhile) — the parent reloads the ticket so the real assignee shows.
+   * BUG-4473: also fired when the reply/close itself is refused because the ticket changed
+   * elsewhere (e.g. 422 TICKET_CLOSED), so a now-closed ticket turns read-only on its own. */
   @Output() claimConflict = new EventEmitter<string>();
 
   @ViewChild('messagesEnd') private messagesEnd!: ElementRef;
@@ -206,6 +214,7 @@ export class ComplaintChatComponent implements OnChanges, OnDestroy, AfterViewCh
 
     const complaintChange = changes['complaint'];
     if (complaintChange) {
+      this.dropCloseDialogIfClosedElsewhere(complaintChange.previousValue, complaintChange.currentValue);
       const previousId = complaintChange.previousValue?.id;
       const currentId = complaintChange.currentValue?.id;
       if (previousId !== currentId) {
@@ -229,6 +238,19 @@ export class ComplaintChatComponent implements OnChanges, OnDestroy, AfterViewCh
         });
       }
     }
+  }
+
+  /** BUG-4473: the reload after a refused close shows the same ticket now closed — the dialog
+   * (hidden by readOnly) has nothing left to do, so drop it and keep its reason as a toast,
+   * like the host ticket page. */
+  private dropCloseDialogIfClosedElsewhere(previous: Complaint | undefined, current: Complaint | undefined): void {
+    if (!this.showCloseDialog() || !previous || !current) return;
+    if (previous.id !== current.id || previous.resolved || !current.resolved) return;
+    const reason = this.closeError();
+    this.showCloseDialog.set(false);
+    this.closeNote = '';
+    this.closeError.set(null);
+    if (reason) this.toastr.error(reason);
   }
 
   /** Claims the ticket for the current agent only when they actually reply — merely
@@ -264,6 +286,21 @@ export class ComplaintChatComponent implements OnChanges, OnDestroy, AfterViewCh
     const message = this.service.assignErrorMessage(err) ?? this.translate.instant('d3.toast.errorOp');
     this.claimConflict.emit(ticketId);
     return message;
+  }
+
+  /** Statuses the API uses when a write is refused because the ticket changed elsewhere
+   * (closed, gone, or taken) — the same set the host ticket page reloads on, plus 422. */
+  private static readonly STALE_TICKET_STATUSES = [400, 404, 409, 422];
+
+  /** BUG-4473: a reply/close refused because the ticket changed elsewhere (e.g. 422
+   * TICKET_CLOSED) shows the API's own reason and asks the parent to reload the ticket, so
+   * the composer and the close button go away once it reads as closed. Any other failure
+   * (500, network…) returns null and keeps the caller's old generic message, with no reload. */
+  private onStaleTicketWrite(err: unknown, ticketId: string): string | null {
+    const status = err instanceof HttpErrorResponse ? err.status : 0;
+    if (!ComplaintChatComponent.STALE_TICKET_STATUSES.includes(status)) return null;
+    this.claimConflict.emit(ticketId);
+    return this.service.assignErrorMessage(err);
   }
 
   ngOnDestroy(): void {
@@ -423,9 +460,10 @@ export class ComplaintChatComponent implements OnChanges, OnDestroy, AfterViewCh
           this.closeNote = '';
           this.resolve.emit();
         },
-        error: () => {
+        error: (err: unknown) => {
           this.closingTicket.set(false);
-          this.closeError.set(this.translate.instant('d3.toast.errorOp'));
+          // BUG-4473: closed elsewhere meanwhile — the API's reason, and the ticket reloads.
+          this.closeError.set(this.onStaleTicketWrite(err, ticketId) ?? this.translate.instant('d3.toast.errorOp'));
         },
       });
     }, err => {
@@ -464,7 +502,12 @@ export class ComplaintChatComponent implements OnChanges, OnDestroy, AfterViewCh
             // failure keeps the generic toast.
             const tooLong = err instanceof HttpErrorResponse
               && err.error?.errorCode === 'SUPPORT_CHAT_MESSAGE_TOO_LONG';
-            this.toastr.error(this.translate.instant(tooLong ? 'd3.complaints.chat.tooLong' : 'd3.toast.errorOp'));
+            if (tooLong) {
+              this.toastr.error(this.translate.instant('d3.complaints.chat.tooLong'));
+              return;
+            }
+            // BUG-4473: e.g. the ticket was closed in another tab — say so and reload it.
+            this.toastr.error(this.onStaleTicketWrite(err, ticketId) ?? this.translate.instant('d3.toast.errorOp'));
           },
         });
     }, err => {

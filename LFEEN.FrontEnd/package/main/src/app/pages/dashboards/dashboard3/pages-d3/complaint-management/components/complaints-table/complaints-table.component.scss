@@ -317,6 +317,14 @@
     background: var(--d3-ink-50);
     color: var(--d3-ink-900);
   }
+
+  // BUG-4459: no permission for this ticket type
+  &:disabled {
+    cursor: not-allowed;
+    opacity: 0.4;
+    background: none;
+    color: var(--d3-ink-600);
+  }
 }
 
 .col-client {

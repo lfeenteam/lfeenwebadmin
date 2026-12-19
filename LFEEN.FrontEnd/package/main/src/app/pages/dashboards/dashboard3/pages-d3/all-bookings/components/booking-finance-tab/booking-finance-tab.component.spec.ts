@@ -147,10 +147,53 @@ describe('BookingFinanceTabComponent (BUG-2646)', () => {
     expect(text(el, '[data-testid=finance-reduction-row]')).toContain('الخصم');
   });
 
-  it('cancelled booking with a partial charge: shows the amount waived by the cancellation', () => {
+  it('BUG-4470: cancelled booking with a total above 0: the reduction is a discount, not waived', () => {
     const el = render({ nights: 2, baseRentAmount: 1000, additionalFeesAmount: 0, discountAmount: 600, totalRentAmount: 400 }, 'cancelled');
-    expect(text(el, '[data-testid=finance-hero-breakdown]')).toBe('إيجار 1,000 − 600 أُسقطت بالإلغاء');
+    expect(text(el, '[data-testid=finance-hero-breakdown]')).toBe('إيجار 1,000 − خصم 600');
     expect(text(el, '.fn-list')).toContain('ليلتان × 500 ريال');
+  });
+
+  it('BUG-4470: no-show 261206102734571 (500 − 25 = 475, paid 475): «خصم 25», not «أُسقطت لعدم الحضور»', () => {
+    const el = render({ baseRentAmount: 500, additionalFeesAmount: 0, discountAmount: 25, discountReason: null,
+      totalRentAmount: 475, paidRentAmount: 475, remainingRentAmount: 0 }, 'no_show');
+    expect(text(el, '.fn-hero-amount')).toContain('475');
+    expect(text(el, '[data-testid=finance-hero-breakdown]')).toBe('إيجار 500 − خصم 25');
+    const row = text(el, '[data-testid=finance-reduction-row]');
+    expect(row).toContain('الخصم');
+    expect(row).toContain('−25');
+    expect(row).not.toContain('المُسقَط');
+    expect(el.textContent).not.toContain('لعدم الحضور');
+    expect(el.textContent).not.toContain('فلا يوجد مبلغ مستحق');
+  });
+
+  it('BUG-4470: cancelled 261210074726997 (140 − 14 = 126, unpaid): «خصم 14» and remaining 0', () => {
+    const el = render({ baseRentAmount: 140, additionalFeesAmount: 0, discountAmount: 14, discountReason: null,
+      totalRentAmount: 126, paidRentAmount: 0, remainingRentAmount: 126 }, 'cancelled');
+    expect(text(el, '.fn-hero-amount')).toContain('126');
+    expect(text(el, '[data-testid=finance-hero-breakdown]')).toBe('إيجار 140 − خصم 14');
+    expect(text(el, '[data-testid=finance-reduction-row]')).toContain('الخصم');
+    expect(el.textContent).not.toContain('بالإلغاء');
+    expect(text(el, '[data-testid=finance-remaining]')).toBe('0');
+  });
+
+  it('BUG-4470: no-show 261126135226013 (1000 − 990 = 10): still a discount while the total is above 0', () => {
+    const el = render({ baseRentAmount: 1000, additionalFeesAmount: 0, discountAmount: 990, totalRentAmount: 10 }, 'no_show');
+    expect(text(el, '[data-testid=finance-hero-breakdown]')).toBe('إيجار 1,000 − خصم 990');
+  });
+
+  it('BUG-4470: expired booking with an unpaid remainder: remaining 0', () => {
+    const el = render({ baseRentAmount: 500, discountAmount: 0, totalRentAmount: 500, remainingRentAmount: 500 }, 'expired');
+    expect(text(el, '[data-testid=finance-remaining]')).toBe('0');
+  });
+
+  it('BUG-4470: no-show remainder is shown as the API sends it (not forced to 0)', () => {
+    const el = render({ totalRentAmount: 500, paidRentAmount: 200, remainingRentAmount: 300 }, 'no_show');
+    expect(text(el, '[data-testid=finance-remaining]')).toBe('300');
+  });
+
+  it('BUG-4470: live booking keeps its remainder (regression)', () => {
+    const el = render({ totalRentAmount: 500, paidRentAmount: 100, remainingRentAmount: 400 }, 'awaiting_checkin');
+    expect(text(el, '[data-testid=finance-remaining]')).toBe('400');
   });
 
   it('fees after booking still show rent + fees', () => {
@@ -368,10 +411,22 @@ describe('BookingFinanceTabComponent (BUG-3922: nights waived by an early checko
     expect(earlyRow(el)).toBeNull();
   });
 
-  it('cancelled booking keeps its cancellation label even if a reason is sent', () => {
-    const el = render({ nights: 2, baseRentAmount: 1000, additionalFeesAmount: 0, discountAmount: 600, totalRentAmount: 400,
-      discountReason: 'EarlyCheckout', earlyCheckoutReductionAmount: 600 }, 'cancelled');
-    expect(text(el, '[data-testid=finance-hero-breakdown]')).toBe('إيجار 1,000 − 600 أُسقطت بالإلغاء');
+  it('cancelled / no-show booking never shows an early-checkout row, even if a reason is sent', () => {
+    const data = { nights: 2, baseRentAmount: 1000, additionalFeesAmount: 0, discountAmount: 600, totalRentAmount: 400,
+      discountReason: 'EarlyCheckout', earlyCheckoutReductionAmount: 600 };
+    let el = render(data, 'cancelled');
+    expect(text(el, '[data-testid=finance-hero-breakdown]')).toBe('إيجار 1,000 − خصم 600');
+    expect(earlyRow(el)).toBeNull();
+
+    el = render(data, 'no_show');
+    expect(text(el, '[data-testid=finance-hero-breakdown]')).toBe('إيجار 1,000 − خصم 600');
+    expect(earlyRow(el)).toBeNull();
+  });
+
+  it('cancelled booking with total 0 and an early-checkout reason: still the cancellation note', () => {
+    const el = render({ baseRentAmount: 1000, additionalFeesAmount: 0, discountAmount: 1000, totalRentAmount: 0,
+      discountReason: 'EarlyCheckout', earlyCheckoutReductionAmount: 1000 }, 'cancelled');
+    expect(text(el, '[data-testid=finance-hero-breakdown]')).toBe('أُلغي الحجز، فلا يوجد مبلغ مستحق');
     expect(earlyRow(el)).toBeNull();
   });
 });

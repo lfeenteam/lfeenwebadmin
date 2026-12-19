@@ -67,6 +67,13 @@ function employeeRoleIds(employee: Partial<Employee> | null | undefined): string
   return Array.from(new Set(ids));
 }
 
+/** The API refused the update because it changes the signed-in admin's own roles (BUG-4476). */
+export function isOwnRolesError(err: unknown): boolean {
+  const body = (err as { error?: { errorCode?: unknown; code?: unknown; errors?: { errorCode?: unknown; code?: unknown }[] } | null } | null)?.error;
+  const codes = [body?.errorCode, body?.code, ...(Array.isArray(body?.errors) ? body!.errors.flatMap(e => [e?.errorCode, e?.code]) : [])];
+  return codes.some(c => String(c ?? '').toLowerCase() === 'cannotmodifyownroles');
+}
+
 @Component({
   selector: 'app-add-employee-dialog',
   standalone: true,
@@ -175,7 +182,7 @@ export class AddEmployeeDialogComponent implements OnInit, AfterViewInit, OnDest
     private cdr: ChangeDetectorRef,
     private toastr: ToastrService,
     public dialogRef: MatDialogRef<AddEmployeeDialogComponent>,
-    @Inject(MAT_DIALOG_DATA) public data: { departmentId: string; employee?: Partial<Employee>; fromAllEmployees?: boolean }
+    @Inject(MAT_DIALOG_DATA) public data: { departmentId: string; employee?: Partial<Employee>; fromAllEmployees?: boolean; isSelf?: boolean }
   ) {
     this.employeeForm = this.fb.group({
       fullName: [this.data.employee?.fullName || '', [Validators.required, Validators.minLength(2)]],
@@ -196,6 +203,12 @@ export class AddEmployeeDialogComponent implements OnInit, AfterViewInit, OnDest
       this.employeeForm.get('roleIds')?.disable();
     }
 
+    // Editing your own account: the API refuses changing your own roles, so they are shown but locked;
+    // the other fields stay editable and the save sends the current roles unchanged (BUG-4476).
+    if (this.ownRolesLocked) {
+      this.employeeForm.get('roleIds')?.disable();
+    }
+
     // Esc / backdrop ask first when the admin changed something; never mid-save (BUG-4246).
     // `dirty` (not a value snapshot): the phone field and the fresh details are re-set by code
     // after opening, which must not count as an edit; only the admin's own input marks it.
@@ -205,6 +218,13 @@ export class AddEmployeeDialogComponent implements OnInit, AfterViewInit, OnDest
       isBusy: () => this.isSubmitting,
     });
   }
+
+  /** Edit mode on the signed-in admin's own account: the roles can't be changed (BUG-4476). */
+  get ownRolesLocked(): boolean {
+    return !!this.data.employee && (!!this.data.isSelf || this.ownRolesRefused);
+  }
+  /** The server answered CannotModifyOwnRoles although the row wasn't passed as yours. */
+  private ownRolesRefused = false;
 
   ngOnInit(): void {
     if (this.data.fromAllEmployees) {
@@ -464,7 +484,10 @@ export class AddEmployeeDialogComponent implements OnInit, AfterViewInit, OnDest
         email: formData.email,
         phoneNumber: normalizeEmployeePhone(formData.phoneNumber) || null,
         // Every selected role: the update replaces all of the employee's roles (BUG-4128).
-        roleIds: Array.from(new Set<string>(formData.roleIds ?? []))
+        // Locked (own account): `value` skips a disabled control, so send its current roles unchanged (BUG-4476).
+        roleIds: Array.from(new Set<string>(
+          (this.ownRolesLocked ? this.employeeForm.get('roleIds')?.value : formData.roleIds) ?? []
+        ))
       };
 
       const deptId = this.data.fromAllEmployees ? this.selectedDept!.id : this.data.departmentId;
@@ -494,6 +517,17 @@ export class AddEmployeeDialogComponent implements OnInit, AfterViewInit, OnDest
             // Show the server's (localized) message and reload the details before another save.
             this.toastr.warning(conflictMessage(err, this.translate.instant('d3.toast.employeeConflict')));
             this.loadEmployeeDetails(true);
+            this.cdr.detectChanges();
+            return;
+          }
+          if (this.data.employee && isOwnRolesError(err)) {
+            // Your own roles were changed (the row wasn't recognised as yours): say it under the
+            // role field instead of a toast only, and lock the field back to the saved roles.
+            this.serverErrors['roleIds'] = this.translate.instant('d3.teamManagement.addEmployeeDialog.ownRolesLocked');
+            const roleControl = this.employeeForm.get('roleIds');
+            roleControl?.setValue(employeeRoleIds({ roles: this.currentEmployeeRoles }));
+            roleControl?.disable();
+            this.ownRolesRefused = true;
             this.cdr.detectChanges();
             return;
           }

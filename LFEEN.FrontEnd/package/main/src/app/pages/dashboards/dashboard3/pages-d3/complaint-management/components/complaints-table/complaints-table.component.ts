@@ -10,9 +10,8 @@ import { Subject, Subscription, debounceTime, distinctUntilChanged, finalize } f
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ToastrService } from 'ngx-toastr';
 import { DashboardLoadingComponent } from 'src/app/components/dashboard3/dashboard-loading/dashboard-loading.component';
-import { ASSIGN_DELAY_THRESHOLD_HOURS, AssignableEmployee, CLIENT_TICKET_DEPARTMENT_OPTIONS, COMPLAINT_PERMISSION_PREFIXES, Complaint, ComplaintTab, isInactiveEmployee, isUnengagedStatus, ticketSubjectLabelKey } from '../../interfaces/complaint.model';
+import { ASSIGN_DELAY_THRESHOLD_HOURS, AssignableEmployee, CLIENT_TICKET_DEPARTMENT_OPTIONS, Complaint, canAssignTicket, canOpenTicketType, ComplaintTab, isInactiveEmployee, isUnengagedStatus, ticketSubjectLabelKey } from '../../interfaces/complaint.model';
 import { LoginService } from '../../../../services/login/login.service';
-import { PermissionService } from '../../../../services/permission.service';
 import { ComplaintService } from '../../services/complaint.service';
 import { appLocale } from 'src/app/utils/locale-format.util';
 import { getVisiblePages } from 'src/app/utils/pagination.util';
@@ -69,9 +68,21 @@ export class ComplaintsTableComponent implements OnChanges {
   private toastr = inject(ToastrService);
   private loginService = inject(LoginService);
   private complaintService = inject(ComplaintService);
-  private perms = inject(PermissionService);
-  /** BUG-2739: view-only admins see who a ticket is assigned to but can't (re)assign it. */
-  readonly canManage = computed(() => this.perms.canWrite(COMPLAINT_PERMISSION_PREFIXES));
+  /** BUG-2739: view-only admins see who a ticket is assigned to but can't (re)assign it.
+   * BUG-4460: a client ticket needs ClientTickets.Assign itself — Reply/Update/Claim opened a
+   * popover whose employee list the API refuses. See canAssignTicket. */
+  private readonly canAssignClient = computed(() => canAssignTicket(this.loginService.permissions(), 'customer'));
+  private readonly canAssignHost = computed(() => canAssignTicket(this.loginService.permissions(), 'host'));
+  canAssign(complaint: Complaint): boolean {
+    return complaint.type === 'customer' ? this.canAssignClient() : this.canAssignHost();
+  }
+  /** BUG-4459: the resolved tab's open arrow is off for a ticket type the admin can't read
+   * (client → ClientTickets.View, host → MerchantTickets.View) instead of leading to a 403. */
+  private readonly canOpenClient = computed(() => canOpenTicketType(this.loginService.permissions(), 'customer'));
+  private readonly canOpenHost = computed(() => canOpenTicketType(this.loginService.permissions(), 'host'));
+  canOpenResolved(complaint: Complaint): boolean {
+    return complaint.type === 'customer' ? this.canOpenClient() : this.canOpenHost();
+  }
   /** BUG-4108: the account name links to its page only for admins who can open account-management. */
   private readonly canOpenAccounts = computed(() =>
     canAccessPage(PAGE_ACCESS.accounts, this.loginService.permissions(), this.loginService.sidebar()));
@@ -478,7 +489,7 @@ export class ComplaintsTableComponent implements OnChanges {
   }
 
   onAssignBtnClick(complaint: Complaint): void {
-    if (!this.canManage()) return;
+    if (!this.canAssign(complaint)) return;
     if (this.isAssignLocked(complaint)) {
       this.toastr.info(this.assignButtonTitle(complaint));
       return;
@@ -493,7 +504,7 @@ export class ComplaintsTableComponent implements OnChanges {
 
   /** null closes the popover for locked rows without opening the shared mat-menu instance. */
   assignMenuFor(complaint: Complaint): MatMenu | null {
-    return !this.canManage() || this.isAssignLocked(complaint) ? null : this.assignMenu;
+    return !this.canAssign(complaint) || this.isAssignLocked(complaint) ? null : this.assignMenu;
   }
 
   onAssignMenuClosed(): void {
@@ -604,7 +615,7 @@ export class ComplaintsTableComponent implements OnChanges {
   selectAssignEmployee(employee: AssignableEmployee): void {
     const complaint = this.assigningComplaint;
     // A deactivated employee can't sign in to handle the ticket (BUG-2501).
-    if (!complaint || this.assignSubmitting || isInactiveEmployee(employee) || !this.canManage()) return;
+    if (!complaint || this.assignSubmitting || isInactiveEmployee(employee) || !this.canAssign(complaint)) return;
 
     this.assignSubmitting = true;
     const request$ = complaint.type === 'customer'
@@ -625,6 +636,7 @@ export class ComplaintsTableComponent implements OnChanges {
   }
 
   onResolvedAction(complaint: Complaint): void {
+    if (!this.canOpenResolved(complaint)) return;
     if (complaint.type === 'customer') {
       this.rowSelect.emit(complaint);
     } else {

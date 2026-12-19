@@ -43,6 +43,17 @@ import { environment } from 'src/environments/environment';
 import { formatApiDateLocal } from 'src/app/utils/date-format.util';
 import { DebouncedSearch } from '../utils/debounced-search.util';
 
+/**
+ * BUG-4488: the API's `occupancyCount` is the number of occupied units, not a percentage.
+ * Returns occupied ÷ units × 100, rounded and clamped to 0..100 (0 when the building has no units).
+ */
+export function occupancyPercent(occupiedUnits: number | null | undefined, unitCount: number | null | undefined): number {
+  const occupied = Number(occupiedUnits) || 0;
+  const units    = Number(unitCount) || 0;
+  if (units <= 0 || occupied <= 0) return 0;
+  return Math.min(100, Math.round((occupied / units) * 100));
+}
+
 @Injectable({ providedIn: 'root' })
 export class BuildingReviewService {
   private http        = inject(HttpClient);
@@ -177,7 +188,7 @@ export class BuildingReviewService {
 
   private mapToBuilding(p: PropertyApiItem): BuildingCardItem {
     const lang             = this.coreService.getLanguage();
-    const occupancyPercent = p.occupancyCount ?? 0;
+    const occupancy        = occupancyPercent(p.occupancyCount, p.unitCount);
     const isPendingAfterRejection = this.hasReviewStatus(p, PropertyAdminReviewStatusValue.PendingAfterRejection);
     const isHasPendingChanges     = this.hasReviewStatus(p, PropertyAdminReviewStatusValue.HasPendingChanges);
     // The 'draft' tab fetches by `status=0` directly (see _propertiesResource) rather
@@ -195,7 +206,7 @@ export class BuildingReviewService {
       typeIconKey: p.propertyTypeIconKey ?? null,
       typeIconUrl: p.propertyTypeIconUrl ?? null,
       units:      p.unitCount,
-      occupancy:  occupancyPercent,
+      occupancy,
       bookings:   p.activeBookingsCount,
       // Full year like every other admin screen ("25 نوفمبر 2026"); a 2-digit year read as a day range.
       lastUpdate: formatApiDateLocal(p.updatedAt, lang) ?? '-',

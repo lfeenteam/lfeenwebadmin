@@ -126,9 +126,18 @@
             }
           </mat-select>
         </mat-form-field>
-        <p id="add-emp-role-hint" class="field-hint-msg">
-          {{ 'd3.teamManagement.addEmployeeDialog.jobRoleMultiHint' | translate }}
-        </p>
+        @if (ownRolesLocked) {
+          <!-- Your own account: roles are locked (BUG-4476); the inline error below says it when the save was refused. -->
+          @if (!serverErrors['roleIds']) {
+            <p id="add-emp-role-hint" class="field-hint-msg">
+              {{ 'd3.teamManagement.addEmployeeDialog.ownRolesLocked' | translate }}
+            </p>
+          }
+        } @else {
+          <p id="add-emp-role-hint" class="field-hint-msg">
+            {{ 'd3.teamManagement.addEmployeeDialog.jobRoleMultiHint' | translate }}
+          </p>
+        }
         @if (employeeForm.get('roleIds')?.invalid && employeeForm.get('roleIds')?.touched) {
           <p class="field-error-msg">
             {{ 'd3.teamManagement.addEmployeeDialog.validation.roleRequired' | translate }}

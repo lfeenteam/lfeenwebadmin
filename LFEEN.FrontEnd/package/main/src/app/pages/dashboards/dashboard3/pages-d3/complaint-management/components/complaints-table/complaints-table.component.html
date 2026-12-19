@@ -123,10 +123,15 @@
           }
 
           <!-- Action -->
-          <div class="col-r-action">
+          <!-- BUG-4459: off for a ticket type this admin can't open (the API would answer 403);
+               the hint sits on the wrapper since a disabled button gets no hover. -->
+          <div class="col-r-action"
+               [attr.title]="canOpenResolved(c) ? null : ('d3.complaints.table.openTicketForbidden' | translate)">
             <button
               class="row-action-btn"
               type="button"
+              [disabled]="!canOpenResolved(c)"
+              [attr.aria-label]="(canOpenResolved(c) ? 'd3.complaints.table.openTicketAria' : 'd3.complaints.table.openTicketForbidden') | translate: { ticket: c.ticketId || c.id }"
               (click)="$event.stopPropagation(); onResolvedAction(c)">
               <i-tabler [name]="currentDir === 'rtl' ? 'arrow-left' : 'arrow-right'" class="icon-18"></i-tabler>
             </button>
@@ -172,7 +177,7 @@
               [class.is-assigned]="!!c.assignedAdminName"
               [class.is-locked]="isAssignLocked(c)"
               [class.is-delayed]="isDelayed(c)"
-              [disabled]="!canManage()"
+              [disabled]="!canAssign(c)"
               [matMenuTriggerFor]="assignMenuFor(c)"
               [title]="assignButtonTitle(c)"
               [attr.aria-label]="assignAriaLabel(c, displayAssignedAdminName(c))"
@@ -251,7 +256,7 @@
               [class.is-assigned]="!!c.assignedAdminName"
               [class.is-locked]="isAssignLocked(c)"
               [class.is-delayed]="isDelayed(c)"
-              [disabled]="!canManage()"
+              [disabled]="!canAssign(c)"
               [matMenuTriggerFor]="assignMenuFor(c)"
               [title]="assignButtonTitle(c)"
               [attr.aria-label]="assignAriaLabel(c, c.assignedAdminName || ('d3.complaints.table.assign' | translate))"

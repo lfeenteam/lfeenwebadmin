@@ -255,14 +255,14 @@
               @if (wathqCheckedAt) { <span>{{ wathqCheckedAt | appDate: 'medium' }}</span> } @else { <ng-container *ngTemplateOutlet="notAdded"></ng-container> }
             </div>
           }
-          @if (account.business?.nationalCategory) {
-            <div class="ra-f">
+          @if (showNationalCategory) {
+            <div class="ra-f ra-f-national-category">
               <small>{{ 'd3.reviewAccount.facilityInfo.nationalCategory' | translate }}</small>
               <span>{{ account.business!.nationalCategory }}</span>
             </div>
           }
-          @if (account.business?.businessSubcategory) {
-            <div class="ra-f">
+          @if (showBusinessSubcategory) {
+            <div class="ra-f ra-f-business-subcategory">
               <small>{{ 'd3.reviewAccount.facilityInfo.businessSubcategory' | translate }}</small>
               <span>{{ account.business!.businessSubcategory }}</span>
             </div>

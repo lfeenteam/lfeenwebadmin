@@ -12,8 +12,8 @@ import {
   distinctUntilChanged, finalize, map, of, startWith, switchMap, tap,
 } from 'rxjs';
 import { ComplaintService } from '../../services/complaint.service';
-import { AssignableEmployee, COMPLAINT_PERMISSION_PREFIXES, isClosedTicketStatus, isInactiveEmployee } from '../../interfaces/complaint.model';
-import { PermissionService } from '../../../../services/permission.service';
+import { AssignableEmployee, canAssignTicket, isClosedTicketStatus, isInactiveEmployee } from '../../interfaces/complaint.model';
+import { LoginService } from '../../../../services/login/login.service';
 import { PageBreadcrumbTrailService } from '../../../../services/page-breadcrumb-trail.service';
 import { DashboardEmptyComponent } from '../../../../../../../components/dashboard3/dashboard-empty/dashboard-empty.component';
 import { appLocale } from 'src/app/utils/locale-format.util';
@@ -53,9 +53,12 @@ export class AssignEmployeePageComponent implements OnInit, OnDestroy {
   private toastr = inject(ToastrService);
   private breadcrumbTrail = inject(PageBreadcrumbTrailService);
   private destroyRef = inject(DestroyRef);
-  private perms = inject(PermissionService);
-  /** BUG-2739: assigning needs a tickets write permission, not just a view one. */
-  readonly canManage = computed(() => this.perms.canWrite(COMPLAINT_PERMISSION_PREFIXES));
+  private login = inject(LoginService);
+  /** The ticket type in the URL, as a signal so canManage follows it. */
+  private readonly complaintTypeSig = signal<ComplaintType>('customer');
+  /** BUG-2739: assigning needs a tickets write permission, not just a view one.
+   * BUG-4460: a client ticket needs ClientTickets.Assign itself. See canAssignTicket. */
+  readonly canManage = computed(() => canAssignTicket(this.login.permissions(), this.complaintTypeSig()));
   private search$ = new Subject<string>();
   private reload$ = new Subject<void>();
   private employeesSub?: Subscription;
@@ -157,6 +160,7 @@ export class AssignEmployeePageComponent implements OnInit, OnDestroy {
   private resetFor(id: string, type: ComplaintType): void {
     this.ticketExternalId = id;
     this.complaintType = type;
+    this.complaintTypeSig.set(type);
     this.employeesSub?.unsubscribe();
     this.loadState.set('loading');
     this.ticketClosed.set(false);
@@ -241,7 +245,15 @@ export class AssignEmployeePageComponent implements OnInit, OnDestroy {
   }
 
   private loadEmployees(search?: string): void {
-    if (!this.canAssign) return;
+    if (!this.canAssign) {
+      // BUG-4460: no assign permission — say so up front instead of an empty "no employees"
+      // list (the API would refuse the list anyway); the template drops the retry for it.
+      if (this.loadState() === 'ready' && !this.ticketClosed() && !this.canManage()) {
+        this.employeesForbidden.set(true);
+        this.employeesError.set(true);
+      }
+      return;
+    }
     this.employeesSub?.unsubscribe();
     this.loadingEmployees.set(true);
     this.employeesError.set(false);

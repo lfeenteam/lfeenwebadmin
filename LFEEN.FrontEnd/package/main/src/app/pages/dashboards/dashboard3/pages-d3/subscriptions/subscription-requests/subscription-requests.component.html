@@ -96,7 +96,7 @@
                       {{ fmtAmount(row.order.totalAmount) }}
                       <span class="rq-riyal" [class.is-en]="currencyIconEn"
                         [style.-webkit-mask-image]="'url(' + currencyIconSrc + ')'" [style.mask-image]="'url(' + currencyIconSrc + ')'"
-                        role="img" [attr.aria-label]="row.order.currencyCode"></span>
+                        role="img" [attr.aria-label]="currencyIconAlt"></span>
                     </span>
                     @if (hasTrial(row)) {
                       <span class="rq-trial rq-trial--sub">{{ 'd3.subscriptionRequests.detail.trialIncluded' | translate }}</span>

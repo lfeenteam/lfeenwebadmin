@@ -1,4 +1,5 @@
 import { AR_LOCALE } from 'src/app/utils/locale-format.util';
+import { canWriteModule, hasPermission } from 'src/app/guards/page-access';
 
 export type ComplaintStatus ='new' | 'bot' | 'in_progress' | 'closed' | 'pending' | 'replied' | 'resolved';
 
@@ -527,6 +528,22 @@ export const CLIENT_TICKET_STATUS = {
  * `PermissionService.canWrite`, so view-only admins get no reply/close/assign (BUG-2739). */
 export { COMPLAINT_PERMISSION_PREFIXES } from 'src/app/guards/page-access';
 
+/** The merchant tickets permission module (hosttickets/tickets are older names of it). */
+const HOST_TICKET_PERMISSION_PREFIXES = ['merchanttickets', 'hosttickets', 'tickets'];
+
+/**
+ * BUG-4460: who may (re)assign a ticket. A client ticket needs ClientTickets.Assign itself —
+ * PATCH client-tickets/{id}/assign and the employee list (departments/employees) both refuse
+ * Reply/Update/Claim, so any other write permission led to a "no permission" dead end.
+ * A host ticket keeps needing a write permission of its own module (no longer of any
+ * complaints module, so ClientTickets.* / Complaints.* no longer unlock it).
+ */
+export function canAssignTicket(permissions: string[] | null | undefined, type: Complaint['type']): boolean {
+  return type === 'customer'
+    ? hasPermission(permissions, 'ClientTickets.Assign')
+    : canWriteModule(permissions, HOST_TICKET_PERMISSION_PREFIXES);
+}
+
 /** Tab strip order on the complaints page. */
 export const COMPLAINT_TAB_ORDER: ComplaintTab[] = ['hosts', 'customers', 'resolved', 'ratings', 'employees'];
 
@@ -560,6 +577,21 @@ export function visibleComplaintTabs(permissions: string[] | null | undefined): 
   const visible = COMPLAINT_TAB_ORDER.filter(tab => COMPLAINT_TAB_PERMISSION_MODULES[tab].some(holdsView));
   // Never leave the page without a tab strip — the 403 states cover that case.
   return visible.length ? visible : [...COMPLAINT_TAB_ORDER];
+}
+
+/**
+ * BUG-4459: whether the admin may open a ticket of this type — the resolved tab lists both
+ * types for anyone holding TicketsOverview.View, but GET client-tickets/{id} needs
+ * ClientTickets.View and GET tickets/{id} needs MerchantTickets.View. Same fallback as
+ * visibleComplaintTabs: an admin holding none of the complaints modules keeps the link
+ * (the 403 states still cover them).
+ */
+export function canOpenTicketType(permissions: string[] | null | undefined, type: Complaint['type']): boolean {
+  const perms = (permissions ?? []).map(p => (p ?? '').toLowerCase());
+  const allModules = COMPLAINT_TAB_ORDER.flatMap(tab => COMPLAINT_TAB_PERMISSION_MODULES[tab]);
+  if (!allModules.some(module => perms.some(p => p.startsWith(module + '.')))) return true;
+  const modules = COMPLAINT_TAB_PERMISSION_MODULES[type === 'customer' ? 'customers' : 'hosts'];
+  return modules.some(module => perms.some(p => p.startsWith(module + '.view')));
 }
 
 /** The tab the page opens on: the requested one when visible, else "customers" (the page's

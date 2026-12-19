@@ -18,7 +18,7 @@ import { AddEmployeeDialogComponent } from './components/add-employee-dialog/add
 import { DELETE_CONFIRM_A11Y, DeleteConfirmDialogComponent } from './components/delete-confirm-dialog/delete-confirm-dialog.component';
 import { TeamHeaderComponent } from './components/team-header/team-header.component';
 import { EmployeeListComponent } from './components/employee-list/employee-list.component';
-import { EmployeeRowAction } from './components/all-employees/all-employees.component';
+import { EmployeeRowAction, isSameUser } from './components/all-employees/all-employees.component';
 import { refocusMenuTrigger } from 'src/app/utils/dialog-trigger-focus.util';
 import { StatsRowComponent } from './components/stats-row/stats-row.component';
 import { TabsBarComponent } from './components/tabs-bar/tabs-bar.component';
@@ -481,7 +481,8 @@ export class TeamManagementComponent implements OnInit, OnDestroy {
     const dialogRef = this.dialog.open(AddEmployeeDialogComponent, {
       width: '640px',
       maxWidth: '95vw',
-      data: { departmentId: deptId, employee },
+      // Your own row: the API refuses changing your own roles (CannotModifyOwnRoles), so the dialog locks them (BUG-4476).
+      data: { departmentId: deptId, employee, isSelf: isSameUser(employee.userId, this.currentUserId()) },
       panelClass: 'custom-dialog-container'
     });
 

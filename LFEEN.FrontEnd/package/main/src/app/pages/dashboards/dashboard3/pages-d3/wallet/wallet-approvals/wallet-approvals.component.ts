@@ -176,7 +176,10 @@ export class WalletApprovalsComponent implements OnInit {
   formatDate(date: Date | null): string {
     if (!date) return EMPTY;
     const locale = this.currentLang === 'en' ? enUS : ar;
-    return `${format(date, 'd MMMM yyyy', { locale })} | ${format(date, 'hh:mm a', { locale })}`;
+    // BUG-4377: the date cell wraps (BUG-4376), so at 1280–1440 «م» fell alone onto the
+    // next line. Non-breaking spaces (\u00A0) keep «2026 |» and «03:50 م» together: the only
+    // break left is after «|» — the date on one line, the time on the next.
+    return `${format(date, 'd MMMM yyyy', { locale })}\u00A0| ${format(date, 'hh:mm', { locale })}\u00A0${format(date, 'a', { locale })}`;
   }
 
   approve(row: PendingRow): void {

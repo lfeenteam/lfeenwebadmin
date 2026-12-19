@@ -47,7 +47,12 @@ export class ComplaintTabsBarComponent implements AfterViewInit, OnChanges, OnDe
   canScrollEnd = false;
 
   private resizeObserver?: ResizeObserver;
-  private lastScrolledTab?: ComplaintTab;
+  /**
+   * BUG-4484: the tab (and its width) last brought into view. A tab's count arrives after it
+   * loads and widens it, so the same tab is revealed again when its width changes — but not on
+   * every resize, so a strip the user scrolled by hand stays where they left it.
+   */
+  private lastRevealed?: { tab: ComplaintTab; width: number };
 
   constructor(private zone: NgZone) {}
 
@@ -110,11 +115,15 @@ export class ComplaintTabsBarComponent implements AfterViewInit, OnChanges, OnDe
   /** Bring a newly selected tab fully into the strip if it sits half under an edge. */
   private revealActiveTab(button: HTMLElement): void {
     const el = this.track?.nativeElement;
-    if (!el || this.lastScrolledTab === this.activeTab || el.scrollWidth - el.clientWidth <= 1) return;
-    this.lastScrolledTab = this.activeTab;
+    if (!el || el.scrollWidth - el.clientWidth <= 1) return;
+    const width = button.offsetWidth;
+    if (this.lastRevealed?.tab === this.activeTab && this.lastRevealed.width === width) return;
+    this.lastRevealed = { tab: this.activeTab, width };
     const strip = el.getBoundingClientRect();
     const tab = button.getBoundingClientRect();
-    const pad = 32; // keep the tab clear of the arrow
+    // Keep the tab clear of the edge arrow (4px inset + 24px) with a little air;
+    // matches scroll-padding-inline on .tabs-wrapper.
+    const pad = 36;
     if (tab.left < strip.left + pad) {
       el.scrollBy({ left: tab.left - strip.left - pad, behavior: 'smooth' });
     } else if (tab.right > strip.right - pad) {
