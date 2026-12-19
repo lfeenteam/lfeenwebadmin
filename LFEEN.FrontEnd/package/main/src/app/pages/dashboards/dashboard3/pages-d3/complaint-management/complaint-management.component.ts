@@ -14,7 +14,7 @@ import { EmployeeComplaintsComponent } from './components/employee-complaints/em
 import { TabsFilterComponent, BuildFilterOption } from '../all-builds/tabs-filter/tabs-filter.component';
 import { ComplaintService } from './services/complaint.service';
 import { PermissionService } from '../../services/permission.service';
-import { AssignableEmployee, COMPLAINT_PERMISSION_PREFIXES, CLIENT_TICKETS_PAGE_SIZE, CLIENT_TICKET_DEPARTMENT_OPTIONS, CLIENT_TICKET_PRIORITY_OPTIONS, CLIENT_TICKET_STATUS_OPTIONS, Complaint, ComplaintTab, HOST_TICKETS_PAGE_SIZE, HOST_TICKET_DEPARTMENT_OPTIONS, HOST_TICKET_PRIORITY_OPTIONS, HOST_TICKET_SOURCE_OPTIONS, HOST_TICKET_STATUS_OPTIONS, RESOLVED_TICKETS_PAGE_SIZE, RESOLVED_TYPE_OPTIONS, TicketPropertyFilterItem, TicketSource, clientTicketStatusesFor, initialComplaintTab, visibleComplaintTabs } from './interfaces/complaint.model';
+import { AssignableEmployee, COMPLAINT_PERMISSION_PREFIXES, CLIENT_TICKETS_PAGE_SIZE, CLIENT_TICKET_DEPARTMENT_OPTIONS, CLIENT_TICKET_PRIORITY_OPTIONS, CLIENT_TICKET_STATUS_OPTIONS, Complaint, ComplaintTab, HOST_TICKETS_PAGE_SIZE, HOST_TICKET_DEPARTMENT_OPTIONS, HOST_TICKET_PRIORITY_OPTIONS, HOST_TICKET_SOURCE_OPTIONS, HOST_TICKET_STATUS_OPTIONS, hostTicketsIsOpen, RESOLVED_TICKETS_PAGE_SIZE, RESOLVED_TYPE_OPTIONS, TicketPropertyFilterItem, TicketSource, clientTicketStatusesFor, initialComplaintTab, visibleComplaintTabs } from './interfaces/complaint.model';
 import { ClientSupportHubService } from '../../services/client-support-hub.service';
 import { LoginService } from '../../services/login/login.service';
 import { DashboardEmptyComponent } from 'src/app/components/dashboard3/dashboard-empty/dashboard-empty.component';
@@ -297,6 +297,7 @@ export class ComplaintManagementComponent implements OnDestroy {
     if (Number.isInteger(page) && page >= 1) this.setPageFor(this.activeTab(), page);
     this.watchListLoads();
     this.loadTabData(this.activeTab());
+    this.loadHostBadgeCount();
     this.watchLiveUpdates();
     this.watchHostPropertySearch();
     this.loadHostFilterSources();
@@ -620,6 +621,8 @@ export class ComplaintManagementComponent implements OnDestroy {
       this.hostLoad$.pipe(
         tap(() => { this.loading.set(true); this.hostError.set(false); this.hostForbidden.set(false); }),
         switchMap(() => this.service.getTickets({
+          // BUG-3902: "all statuses" = open tickets only — finished ones live in the resolved tab.
+          isOpen: hostTicketsIsOpen(this.hostStatus()),
           propertyId: this.hostPropertyId() ?? undefined,
           assignedAdminUserId: this.hostAssignedAdminUserId() ?? undefined,
           status: this.hostStatus() ?? undefined,
@@ -702,6 +705,19 @@ export class ComplaintManagementComponent implements OnDestroy {
 
   private loadHostTickets(): void {
     this.hostLoad$.next();
+  }
+
+  /** BUG-3902: the hosts badge shows its open-ticket count from the first load, like the
+   * customers one, instead of staying blank until the hosts tab is opened. One row is enough —
+   * only totalCount is read. Skipped when the hosts list loads itself (it sets the badge) or
+   * the tab is hidden; a failure just leaves the badge blank as before. */
+  private loadHostBadgeCount(): void {
+    if (this.activeTab() === 'hosts' || !this.visibleTabs().includes('hosts')) return;
+    this.service.getTickets({ isOpen: true, page: 1, pageSize: 1 }).subscribe({
+      // Never overwrite a count the hosts list already set (it may carry filters).
+      next: res => { if (this.hostTotalCount() === null) this.hostTotalCount.set(res.totalCount); },
+      error: () => { /* badge stays blank */ },
+    });
   }
 
   onHostSearchInput(term: string): void {

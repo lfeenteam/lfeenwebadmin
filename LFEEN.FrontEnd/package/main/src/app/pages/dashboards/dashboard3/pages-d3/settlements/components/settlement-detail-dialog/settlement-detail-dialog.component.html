@@ -580,7 +580,7 @@
       <div class="detail-row">
         <span class="row-label">{{ 'd3.settlements.detail.ibanNumber' | translate }}</span>
         <div class="iban-copy-value">
-          <span class="row-value iban-value">{{ data.iban }}</span>
+          <span class="row-value iban-value">{{ ibanGrouped }}</span>
           <button #copyIbanBtn type="button" class="copy-btn" [attr.aria-label]="'common.copy' | translate" (click)="copyIban()">
             <i-tabler name="copy" class="icon-14"></i-tabler>
           </button>

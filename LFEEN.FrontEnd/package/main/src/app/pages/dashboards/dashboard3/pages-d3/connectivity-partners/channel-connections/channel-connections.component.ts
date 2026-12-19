@@ -3,7 +3,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, Router } from '@angular/router';
 import { MatDialog } from '@angular/material/dialog';
-import { Observable, Subscription } from 'rxjs';
+import { Observable, Subscription, tap } from 'rxjs';
 import { TablerIconsModule } from 'angular-tabler-icons';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { ToastrService } from 'ngx-toastr';
@@ -11,6 +11,7 @@ import { MaterialModule } from 'src/app/material.module';
 import { DashboardEmptyComponent } from 'src/app/components/dashboard3/dashboard-empty/dashboard-empty.component';
 import { DashboardLoadingComponent } from 'src/app/components/dashboard3/dashboard-loading/dashboard-loading.component';
 import { getVisiblePages } from 'src/app/utils/pagination.util';
+import { refocusMenuTrigger } from 'src/app/utils/dialog-trigger-focus.util';
 import { bidiIsolateParams } from 'src/app/pipes/bidi-isolate.pipe';
 import { LoginService } from '../../../services/login/login.service';
 import { ConnectivityService } from '../../../services/connectivity.service';
@@ -155,7 +156,8 @@ export class ChannelConnectionsComponent implements OnInit {
 
   // ── Actions (Manage, not on CalendarSync) ────────────────
 
-  setStatus(c: ChannelConnection, status: ChannelConnectionStatus): void {
+  /** `trigger`: the row's ⋮ button — focus goes back to it when the dialog closes (BUG-4469). */
+  setStatus(c: ChannelConnection, status: ChannelConnectionStatus, trigger?: HTMLElement | null): void {
     this.confirm({
       title: this.t('connections.statusTitle'),
       lines: [this.translate.instant('d3.connect.connections.statusConfirm', bidiIsolateParams({
@@ -164,7 +166,8 @@ export class ChannelConnectionsComponent implements OnInit {
       }))],
       confirmLabel: this.t('actions.confirm'),
       icon: 'toggle-right',
-    }).subscribe(r => {
+      initialFocus: 'cancel',
+    }, trigger).subscribe(r => {
       if (r?.action === 'confirm') this.update(c, { status });
     });
   }
@@ -172,9 +175,10 @@ export class ChannelConnectionsComponent implements OnInit {
   /**
    * Turning a flag back on is sent at once. Turning it off stops real traffic with the channel
    * (e.g. Booking/Airbnb reservations no longer reach the property → double bookings), so it's
-   * confirmed first with what it stops — like «تغيير حالة الرابط» (BUG-4423).
+   * confirmed first with what it stops — like «تغيير حالة الرابط» (BUG-4423). The dialog opens on
+   * «إلغاء», and focus goes back to the row's ⋮ `trigger` when it closes (BUG-4469).
    */
-  toggleFlag(c: ChannelConnection, key: FlagKey): void {
+  toggleFlag(c: ChannelConnection, key: FlagKey, trigger?: HTMLElement | null): void {
     const body: ChannelConnectionUpdate = {};
     body[key] = !c[key];
     if (body[key]) {
@@ -190,7 +194,8 @@ export class ChannelConnectionsComponent implements OnInit {
       confirmLabel: this.t('connections.flagOff.action'),
       tone: 'danger',
       icon: 'alert-triangle',
-    }).subscribe(r => {
+      initialFocus: 'cancel',
+    }, trigger).subscribe(r => {
       if (r?.action === 'confirm') this.update(c, body);
     });
   }
@@ -320,7 +325,11 @@ export class ChannelConnectionsComponent implements OnInit {
     return connectNumber(v, this.lang);
   }
 
-  private confirm(data: ConnectConfirmData): Observable<ConnectConfirmResult | undefined> {
+  /**
+   * `trigger`: the ⋮ button whose menu item opened the dialog. That item is gone when the dialog
+   * closes, so MatDialog's restore lands on <body> — put focus back on ⋮ instead (BUG-4469, as BUG-4237).
+   */
+  private confirm(data: ConnectConfirmData, trigger?: HTMLElement | null): Observable<ConnectConfirmResult | undefined> {
     return this.dialog.open<ConnectConfirmDialogComponent, ConnectConfirmData, ConnectConfirmResult>(ConnectConfirmDialogComponent, {
       ...CONNECT_CONFIRM_A11Y,
       width: '500px',
@@ -328,7 +337,7 @@ export class ChannelConnectionsComponent implements OnInit {
       disableClose: true,
       direction: this.dir,
       data,
-    }).afterClosed();
+    }).afterClosed().pipe(tap(() => refocusMenuTrigger(trigger)));
   }
 
   private t(key: string): string {

@@ -122,21 +122,22 @@
                 </td>
                 <td class="cn-actions-cell">
                   @if (canManage() && !readOnly(c)) {
-                    <button type="button" class="da-icon-btn" [matMenuTriggerFor]="rowMenu" [disabled]="busyId === c.id"
+                    <!-- #moreBtn: the status / flag dialogs give focus back to it on close (BUG-4469). -->
+                    <button type="button" class="da-icon-btn" [matMenuTriggerFor]="rowMenu" [disabled]="busyId === c.id" #moreBtn
                             [attr.aria-label]="'d3.connect.actions.more' | translate">
                       @if (busyId === c.id) { <span class="da-spin"></span> } @else { <i-tabler name="dots-vertical" class="icon-18"></i-tabler> }
                     </button>
                     <mat-menu #rowMenu="matMenu" [xPosition]="dir === 'rtl' ? 'after' : 'before'">
                       @for (s of statuses; track s) {
                         @if (s !== c.status) {
-                          <button mat-menu-item (click)="setStatus(c, s)">
+                          <button mat-menu-item (click)="setStatus(c, s, moreBtn)">
                             <span class="menu-item-row"><i-tabler name="toggle-right" class="icon-16"></i-tabler>{{ 'd3.connect.connections.setStatus' | translate: { status: statusLabel(s) } }}</span>
                           </button>
                         }
                       }
                       @for (f of flags; track f.key) {
                         <!-- A checkbox item with its state in text too, not only the icon; turning it off asks first (BUG-4423). -->
-                        <button mat-menu-item role="menuitemcheckbox" [attr.aria-checked]="!!c[f.key]" (click)="toggleFlag(c, f.key)">
+                        <button mat-menu-item role="menuitemcheckbox" [attr.aria-checked]="!!c[f.key]" (click)="toggleFlag(c, f.key, moreBtn)">
                           <span class="menu-item-row">
                             <i-tabler [name]="c[f.key] ? 'square-check' : 'square'" class="icon-16" aria-hidden="true"></i-tabler>
                             {{ ('d3.connect.connections.flags.' + f.key) | translate }}

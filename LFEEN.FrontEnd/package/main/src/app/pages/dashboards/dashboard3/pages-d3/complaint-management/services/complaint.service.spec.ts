@@ -57,6 +57,40 @@ describe('ComplaintService.getClientTickets status param (BUG-3917)', () => {
   });
 });
 
+// BUG-3902: GET /api/tickets takes isOpen like client-tickets; omitted keeps every status.
+describe('ComplaintService.getTickets isOpen param (BUG-3902)', () => {
+  let service: ComplaintService;
+  let http: HttpTestingController;
+  const url = `${environment.apiBaseUrl}/api/tickets`;
+  const empty = { data: [], totalCount: 0, totalPages: 0, page: 1, nextpage: null, stats: null };
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
+    service = TestBed.inject(ComplaintService);
+    http = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => http.verify());
+
+  it('sends isOpen=true / false as given', () => {
+    service.getTickets({ isOpen: true }).subscribe();
+    service.getTickets({ isOpen: false }).subscribe();
+    const [open, closed] = http.match(r => r.url === url);
+    expect(open.request.params.get('isOpen')).toBe('true');
+    expect(closed.request.params.get('isOpen')).toBe('false');
+    open.flush(empty);
+    closed.flush(empty);
+  });
+
+  it('sends no isOpen when it is not given (old behaviour)', () => {
+    service.getTickets({ status: '5' }).subscribe();
+    const req = http.expectOne(r => r.url === url);
+    expect(req.request.params.has('isOpen')).toBeFalse();
+    expect(req.request.params.get('status')).toBe('5');
+    req.flush(empty);
+  });
+});
+
 // BUG-4108: a host ticket carries the account it was opened from (SupportTicket.AccountId).
 describe('ComplaintService ticket account (BUG-4108)', () => {
   let service: ComplaintService;

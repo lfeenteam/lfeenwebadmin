@@ -191,6 +191,9 @@ export class ComplaintService {
     if (params.source) {
       httpParams = httpParams.set('source', params.source);
     }
+    if (params.isOpen !== undefined) {
+      httpParams = httpParams.set('isOpen', String(params.isOpen));
+    }
 
     return this.http.get<TicketListResponse>(`${environment.apiBaseUrl}/api/tickets`, { params: httpParams });
   }

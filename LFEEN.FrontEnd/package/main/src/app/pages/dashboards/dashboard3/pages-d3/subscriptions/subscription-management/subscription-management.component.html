@@ -16,7 +16,12 @@
           <div><b>{{ fmt(statValue(3)!) }}<img [src]="currencyIconSrc" [alt]="currencyIconAlt" class="sm-riyal" [class.is-en]="currencyIconEn" /></b><small>{{ 'd3.subscriptions.layout.yearRevenue' | translate }}</small></div>
         }
         @if (statValue(0) !== null) { <div><b>{{ fmt(statValue(0)!) }}</b><small>{{ 'd3.subscriptions.stats.total' | translate }}</small></div> }
-        @if (statValue(1) !== null) { <div class="is-live"><b>{{ fmt(statValue(1)!) }}</b><small>{{ 'd3.subscriptions.stats.active' | translate }}</small></div> }
+        <!-- Services, not facilities: say across how many facilities, so 10 beside 6 reads right (BUG-4487). -->
+        @if (statValue(1) !== null) {
+          <div class="is-live"><b>{{ fmt(statValue(1)!) }}</b><small>{{ 'd3.subscriptions.stats.active' | translate }}</small>
+            @if (statValue(0); as facilities) { <small class="is-sub">{{ 'd3.subscriptions.stats.activeAcross' | appPlural: facilities }}</small> }
+          </div>
+        }
         @if (statValue(4) !== null) { <div><b>{{ fmt(statValue(4)!) }}</b><small>{{ 'd3.subscriptions.stats.free' | translate }}</small></div> }
       </div>
     }

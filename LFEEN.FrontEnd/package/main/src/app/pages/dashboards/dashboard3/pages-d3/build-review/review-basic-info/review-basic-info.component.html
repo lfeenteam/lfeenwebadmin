@@ -157,7 +157,7 @@
         @if (isBlockChanged('floors')) {
           <span class="bi-changed-tag"><i-tabler name="edit" class="icon-12"></i-tabler>{{ 'd3.buildReview.basicInfo.pendingUpdate.changedTag' | translate }}</span>
         }
-        <span class="bi-count">{{ 'd3.buildReview.basicInfo.floorsTotalLabel' | translate }} {{ totalFloors }} {{ 'd3.buildReview.basicInfo.floorsUnit' | translate }}</span>
+        <span class="bi-count">{{ 'd3.buildReview.basicInfo.floorsTotalLabel' | translate }} {{ 'd3.buildReview.basicInfo.floorsCount' | appPlural: totalFloors }}</span>
         @if (floors.length > 0) {
           <span class="bi-count">{{ 'd3.buildReview.layout.capacityTotal' | translate: { count: totalUnits } }}</span>
         }

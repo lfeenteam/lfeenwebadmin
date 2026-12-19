@@ -2,7 +2,7 @@ import {
   TICKET_ATTACHMENT_ACCEPT, TICKET_ATTACHMENT_MAX_BYTES, TicketDetail,
   findTicketAttachment, isAllowedTicketAttachment, ticketAttachmentRejection,
   normalizeComplaintReason, isClosedTicketStatus,
-  CLIENT_TICKET_STATUS_OPTIONS, clientTicketStatusesFor, HOST_TICKET_STATUS_OPTIONS,
+  CLIENT_TICKET_STATUS_OPTIONS, clientTicketStatusesFor, HOST_TICKET_STATUS_OPTIONS, hostTicketsIsOpen,
   visibleComplaintTabs, initialComplaintTab, ComplaintTab,
 } from './complaint.model';
 import { ComplaintService } from '../services/complaint.service';
@@ -120,6 +120,21 @@ describe('host ticket status filter (BUG-3935)', () => {
   it('keeps the existing codes 1 and 2 so saved filter links still work', () => {
     expect(HOST_TICKET_STATUS_OPTIONS.find(o => o.value === '1')?.labelKey).toBe('d3.complaints.status.new');
     expect(HOST_TICKET_STATUS_OPTIONS.find(o => o.value === '2')?.labelKey).toBe('d3.complaints.status.pending');
+  });
+});
+
+// BUG-3902: "all statuses" on the hosts tab is the open queue; a picked status goes alone.
+describe('hostTicketsIsOpen (BUG-3902)', () => {
+  it('asks for open tickets only when no status is picked', () => {
+    expect(hostTicketsIsOpen(null)).toBeTrue();
+    expect(hostTicketsIsOpen(undefined)).toBeTrue();
+    expect(hostTicketsIsOpen('')).toBeTrue();
+  });
+
+  it('sends no isOpen with a picked status, so Resolved/Closed stay reachable', () => {
+    for (const o of HOST_TICKET_STATUS_OPTIONS) {
+      expect(hostTicketsIsOpen(o.value)).withContext(o.value).toBeUndefined();
+    }
   });
 });
 

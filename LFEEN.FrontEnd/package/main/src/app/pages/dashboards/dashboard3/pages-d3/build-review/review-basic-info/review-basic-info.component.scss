@@ -347,7 +347,14 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
     small { color: $faint; font-size: 11px; font-weight: 700; }
   }
   &__old > span { color: $sub; }
-  &__new { border-color: var(--d3-amber-300); background: var(--d3-amber-50); color: $ink; }
+  &__new {
+    border-color: var(--d3-amber-300);
+    background: var(--d3-amber-50);
+    color: $ink;
+
+    // ink-500 drops below 4.5:1 on the dark amber-50 card; ink-600 clears it in both themes.
+    small { color: $sub; }
+  }
 
   &__chip {
     display: inline-flex;

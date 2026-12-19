@@ -73,11 +73,20 @@ export interface TicketQueryParams {
   dateTo?: string;
   /** ServiceApp = worker tickets only, HostApp = host tickets only, omitted = all. */
   source?: TicketSource;
+  /** BUG-3902: true = every status except Resolved/Closed, false = only those, omitted = all.
+   * Filtered server-side, so totalCount/totalPages count only the matching tickets. */
+  isOpen?: boolean;
   page?: number;
   pageSize?: number;
 }
 
 export const HOST_TICKETS_PAGE_SIZE = 20;
+
+/** BUG-3902: the hosts tab with no status picked is the open work queue (like the customers
+ * tab); a picked status is sent alone, so Resolved/Closed stay reachable from the filter. */
+export function hostTicketsIsOpen(status: string | null | undefined): true | undefined {
+  return status ? undefined : true;
+}
 
 export const HOST_TICKET_SOURCE_OPTIONS: { value: TicketSource; labelKey: string }[] = [
   { value: 'HostApp', labelKey: 'd3.complaints.hostFilters.source.host' },

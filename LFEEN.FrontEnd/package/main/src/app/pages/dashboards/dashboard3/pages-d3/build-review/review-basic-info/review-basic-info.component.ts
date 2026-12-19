@@ -65,7 +65,7 @@ import { BuildingReviewService } from '../../../services/building-review.service
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ReviewEmptyStateComponent } from 'src/app/components/dashboard3/review-empty-state/review-empty-state.component';
 import { CatalogIconComponent } from 'src/app/components/dashboard3/catalog-icon/catalog-icon.component';
-import { AppPluralPipe } from 'src/app/pipes/app-plural.pipe';
+import { AppPluralPipe, translatePlural } from 'src/app/pipes/app-plural.pipe';
 import { CountUpDirective } from '../../../directives/count-up.directive';
 import { REVIEW_REJECTION_REASON_MAX, reviewTextTooLongMessage } from '../../../interfaces/review-text-limits.model';
 
@@ -200,7 +200,7 @@ export class ReviewBasicInfoComponent implements OnInit {
       case 'facilities':
         this.diffInto(row, (before.facilities ?? []).map(f => f.facilityTypeName), (after.facilities ?? []).map(f => f.facilityTypeName)); break;
       case 'floors': {
-        const floorsLabel = (n: number) => `${n} ${this.translate.instant('d3.buildReview.basicInfo.floorsUnit')}`;
+        const floorsLabel = (n: number) => translatePlural(this.translate, 'd3.buildReview.basicInfo.floorsCount', n);
         if ((before.numberOfFloors ?? 0) !== (after.numberOfFloors ?? 0)) {
           row.current = floorsLabel(before.numberOfFloors ?? 0);
           row.next = floorsLabel(after.numberOfFloors ?? 0);

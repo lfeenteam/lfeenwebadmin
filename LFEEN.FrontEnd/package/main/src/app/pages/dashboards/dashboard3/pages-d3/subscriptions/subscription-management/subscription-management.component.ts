@@ -152,6 +152,8 @@ export class SubscriptionManagementComponent implements OnInit {
       next: (overview) => {
         // No distinct "total subscribers" figure (nor a growth %) exists in the API — the closest
         // available number is the count of merchants with an active subscription.
+        // Units differ (BUG-4487): [0] counts facilities; [1] active and [4] free count services
+        // (one facility can have several), so the labels name the unit and [1] says across how many.
         // Any figure the response leaves out stays null and its card is hidden — an undefined
         // value would otherwise throw in fmt() and stop the rest of the page from rendering.
         const num = (v: unknown) => (typeof v === 'number' ? v : null);
