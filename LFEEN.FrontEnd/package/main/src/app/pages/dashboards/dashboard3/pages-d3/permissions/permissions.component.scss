@@ -58,7 +58,9 @@
       min-width: 0;
       text-align: start;
 
-      h2 {
+      // BUG-4539: a <p> now (was an h2 repeating the page h1) — margin-top 0 keeps the old spacing.
+      .dept-name {
+        margin-top: 0;
         overflow-wrap: break-word; // wrap at word boundaries, not mid-word
         font-size: 17px !important;
       }
@@ -108,6 +110,10 @@
         gap: 16px;
       }
 
+      // BUG-4489: in a column the 260px basis became a 260px height (empty gap) —
+      // size the name block to its content instead.
+      .department-summary { flex: 0 0 auto; }
+
       .dept-icon-wrapper {
         width: 48px;
         height: 48px;
@@ -115,7 +121,7 @@
         border-radius: 14px !important;
       }
 
-      .department-details h2 { font-size: 17px; }
+      .department-details .dept-name { font-size: 17px; }
 
       .header-stats {
         grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -123,6 +129,14 @@
 
       .stat-item {
         min-width: 0;
+      }
+
+      // BUG-4489: the narrow stat box can't fit a full name — wrap it instead of cutting it.
+      .manager-chip .manager-chip-name {
+        white-space: normal;
+        overflow: visible;
+        text-overflow: clip;
+        overflow-wrap: anywhere;
       }
     }
   }
@@ -144,7 +158,7 @@
         border-radius: 12px !important;
       }
 
-      .department-details h2 { font-size: 15px; }
+      .department-details .dept-name { font-size: 15px; }
       .permissions-description { font-size: 11px; }
 
       // keep stats side-by-side, just smaller
@@ -397,7 +411,7 @@
         }
     }
     
-    h4 {
+    h2 { // BUG-4539: was h4 (h1 → h4 skip)
         font-family: 'Cairo', sans-serif !important;
         font-weight: 900;
         font-size: 12px;
@@ -411,7 +425,8 @@
         font-weight: 700;
         font-size: 11px;
         line-height: 17.88px;
-        color: color-mix(in srgb, var(--d3-amber-700) 80%, transparent);
+        // Solid amber-800: amber-700 at 80% was 3.42:1 (BUG-3842).
+        color: var(--d3-amber-800);
         margin: 0;
     }
   }

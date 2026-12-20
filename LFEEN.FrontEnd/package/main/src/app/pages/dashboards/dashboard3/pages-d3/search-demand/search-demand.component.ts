@@ -218,6 +218,11 @@ export class SearchDemandComponent implements OnInit {
     return this.openKeys.has(this.rowKey(city));
   }
 
+  /** id of the row's details, which its expand button controls. */
+  detailId(city: SearchDemandCity): string {
+    return `sd-detail-${this.rowKey(city)}`;
+  }
+
   toggle(city: SearchDemandCity): void {
     const key = this.rowKey(city);
     if (this.openKeys.has(key)) this.openKeys.delete(key);

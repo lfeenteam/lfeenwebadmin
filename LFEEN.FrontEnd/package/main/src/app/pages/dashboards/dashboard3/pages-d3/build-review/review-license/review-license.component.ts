@@ -7,6 +7,9 @@ import { ToastrService } from 'ngx-toastr';
 import { MatDialog } from '@angular/material/dialog';
 import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { BuildingReviewService } from '../../../services/building-review.service';
+import { FORBIDDEN_ACTION_KEY } from '../../../utils/api-error.util';
+import { isForbiddenError } from '../../../utils/transport-error.util';
+import { REVIEW_REJECTION_REASON_MAX, reviewTextTooLongMessage } from '../../../interfaces/review-text-limits.model';
 import {
   LicenseReviewPayload,
   LicenseReviewResponse,
@@ -46,13 +49,26 @@ export class ReviewLicenseComponent implements OnInit {
   isSubmitting = false;
   license: PropertyLicenseResponse | null = null;
   rejectionReason = '';
+  readonly reasonMax = REVIEW_REJECTION_REASON_MAX;
 
   // The attachment can be a PDF or an image; an <img> tag can't render a PDF (it 404s
   // the "error" handler even on a valid URL), so preview both through a sandboxed iframe.
-  get safeDocumentUrl(): SafeResourceUrl | null {
-    const url = this.license?.licenseAttachmentUrl;
-    if (!url) return null;
+  // Angular compares a SafeResourceUrl by reference, so a getter returning a fresh one each
+  // change-detection cycle (header/sidebar polling runs every few seconds) re-set the iframe
+  // src and reloaded the PDF. Build it once per URL instead.
+  private previewUrl: string | null = null;
+  private previewSafeUrl: SafeResourceUrl | null = null;
 
+  get safeDocumentUrl(): SafeResourceUrl | null {
+    const url = this.license?.licenseAttachmentUrl ?? null;
+    if (url !== this.previewUrl) {
+      this.previewUrl = url;
+      this.previewSafeUrl = url ? this.buildPreviewUrl(url) : null;
+    }
+    return this.previewSafeUrl;
+  }
+
+  private buildPreviewUrl(url: string): SafeResourceUrl {
     // For PDFs, the browser's built-in viewer otherwise renders its own toolbar and
     // grey page background around the document. These open-params (supported by
     // Chrome/Edge's native PDF viewer) hide that chrome and fit the page to width,
@@ -80,9 +96,10 @@ export class ReviewLicenseComponent implements OnInit {
         this.license = data;
         this.rejectionReason = data.rejectionReason ?? '';
       },
-      error: () => {
+      error: (err) => {
         this.isLoading = false;
-        this.toastr.error(this.translate.instant('d3.toast.errorOp'));
+        // BUG-3836: a 403 says "no permission to view", not a generic failure.
+        this.toastr.error(this.translate.instant(isForbiddenError(err) ? 'd3.state.forbiddenDesc' : 'd3.toast.errorOp'));
       }
     });
   }
@@ -114,6 +131,8 @@ export class ReviewLicenseComponent implements OnInit {
       this.license.expiryDate ||
       this.license.licenseType ||
       this.license.facilityName ||
+      this.license.commercialName ||
+      this.license.facilityLocation ||
       this.license.classification ||
       this.license.licenseStatusName ||
       this.license.documentStatus
@@ -128,6 +147,8 @@ export class ReviewLicenseComponent implements OnInit {
       this.license.licenseType ||
       this.license.licenseAttachmentUrl ||
       this.license.facilityName ||
+      this.license.commercialName ||
+      this.license.facilityLocation ||
       this.license.classification ||
       this.license.issueDate ||
       this.license.expiryDate ||
@@ -195,8 +216,9 @@ export class ReviewLicenseComponent implements OnInit {
         const errorCode = err?.error?.code ?? err?.error?.errorCode;
         const messageKey = errorCode === 'REJECTION_REASON_REQUIRED'
           ? 'd3.buildReview.license.rejectionReasonRequired'
+          : isForbiddenError(err) ? FORBIDDEN_ACTION_KEY // BUG-3836
           : 'd3.toast.errorOp';
-        this.toastr.error(this.translate.instant(messageKey));
+        this.toastr.error(reviewTextTooLongMessage(errorCode, this.translate) ?? this.translate.instant(messageKey));
       }
     });
   }

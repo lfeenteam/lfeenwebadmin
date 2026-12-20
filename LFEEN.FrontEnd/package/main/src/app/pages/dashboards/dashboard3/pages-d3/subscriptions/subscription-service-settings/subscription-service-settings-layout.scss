@@ -297,6 +297,8 @@ $graphite: linear-gradient(135deg, #5a5853 0%, #34332f 45%, #1a1a19 100%);
     > small, .ssx-plan__meta { color: rgba(255, 255, 255, 0.65); }
     > s { color: rgba(255, 255, 255, 0.45); }
     .ssx-plan__off { background: rgba(34, 197, 94, 0.22); color: #bbf7d0; }
+    // The global .money-value sets its own dark ink; the price here must follow the card's white.
+    .money-value { color: inherit; }
     ::ng-deep .currency-icon-sm { background-color: #fff; }
   }
 
@@ -331,7 +333,8 @@ $graphite: linear-gradient(135deg, #5a5853 0%, #34332f 45%, #1a1a19 100%);
   background: var(--d3-ink-0);
 
   p { flex: 1; min-width: 220px; margin: 0; color: var(--d3-ink-500); font-size: 12px; font-weight: 600; line-height: 1.6; }
-  &__btns { display: flex; gap: 8px; }
+  // BUG-4534: the nowrap buttons were wider than the card at 320–360 and pushed the page sideways.
+  &__btns { display: flex; flex-wrap: wrap; gap: 8px; min-width: 0; max-width: 100%; }
 }
 
 .ssx-search {
@@ -517,6 +520,11 @@ $graphite: linear-gradient(135deg, #5a5853 0%, #34332f 45%, #1a1a19 100%);
 @media (max-width: 480px) {
   .ssx-state { flex-direction: column; }
   .ssx-state button { width: 100%; justify-content: flex-start; }
+
+  // BUG-4534: the save buttons take the card's full width and stack when they don't fit side by side.
+  .ssx-save p { min-width: 0; }
+  .ssx-save__btns { flex: 1 1 100%; }
+  .ssx-save__btns .ssx-btn { flex: 1 1 auto; }
 }
 
 @media (prefers-reduced-motion: reduce) {

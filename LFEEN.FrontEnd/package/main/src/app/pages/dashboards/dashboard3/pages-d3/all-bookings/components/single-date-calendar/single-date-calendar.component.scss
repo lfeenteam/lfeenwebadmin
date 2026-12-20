@@ -60,6 +60,11 @@
 
   &:hover { background: var(--d3-ink-50); }
 
+  &:focus-visible {
+    outline: 2px solid var(--d3-ink-900);
+    outline-offset: 2px;
+  }
+
   ::ng-deep svg { width: 16px; height: 16px; stroke-width: 2; }
 }
 
@@ -75,12 +80,22 @@
   font-weight: 700;
   color: var(--d3-ink-500);
   text-transform: uppercase;
+  // Guard: a long label clips inside its own column instead of running into the next one.
+  min-width: 0;
+  padding-inline: 1px;
+  white-space: nowrap;
+  overflow: hidden;
 }
 
 .sdc-days-grid {
   display: grid;
   grid-template-columns: repeat(7, 1fr);
   row-gap: 2px;
+}
+
+// ARIA rows only — the days stay direct grid items, so the 7-column layout is unchanged.
+.sdc-week {
+  display: contents;
 }
 
 .sdc-day {
@@ -97,10 +112,16 @@
   cursor: pointer;
   border-radius: 8px;
 
-  &:hover:not(:disabled) { background: var(--d3-ink-100); }
+  // Not on the selected day: the hover grey would replace its dark fill under white text.
+  &:hover:not(:disabled):not(.sdc-day-selected):not(.sdc-day-blocked) { background: var(--d3-ink-100); }
 
   &:disabled {
     cursor: default;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--d3-ink-900);
+    outline-offset: 1px;
   }
 
   // Padding cells from the neighbouring months stay invisible; days before minDate stay visible but muted.
@@ -141,7 +162,12 @@
   cursor: pointer;
   border-radius: 8px;
 
-  &:hover:not(:disabled) { background: var(--d3-ink-100); }
+  &:hover:not(:disabled):not(.sdc-year-selected) { background: var(--d3-ink-100); }
+
+  &:focus-visible {
+    outline: 2px solid var(--d3-ink-900);
+    outline-offset: 1px;
+  }
 
   &:disabled {
     color: var(--d3-ink-400);

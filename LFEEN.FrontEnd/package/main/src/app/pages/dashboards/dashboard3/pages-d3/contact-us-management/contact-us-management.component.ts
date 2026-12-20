@@ -3,7 +3,7 @@ import { Component, ElementRef, HostListener, OnDestroy, OnInit, QueryList, View
 import { A11yModule } from '@angular/cdk/a11y';
 import { FormsModule } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, ParamMap, Router } from '@angular/router';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { TablerIconsModule } from 'angular-tabler-icons';
 import { ToastrService } from 'ngx-toastr';
@@ -13,12 +13,14 @@ import { DashboardLoadingComponent } from 'src/app/components/dashboard3/dashboa
 import { DashboardEmptyComponent } from 'src/app/components/dashboard3/dashboard-empty/dashboard-empty.component';
 import { getVisiblePages, formatLocalizedNumber } from 'src/app/utils/pagination.util';
 import { extractApiErrorMessage } from '../../utils/api-error.util';
+import { ADMIN_SEARCH_MAX_LENGTH, clampSearch } from '../../utils/search-text.util';
 import { LoginService } from '../../services/login/login.service';
 import { ContactUsAttachment, ContactUsDetail, ContactUsListItem, ContactUsStatus } from './interfaces/contact-us.model';
 import { ContactUsService } from './services/contact-us.service';
 import { appLocale } from 'src/app/utils/locale-format.util';
 import { AppPluralPipe } from 'src/app/pipes/app-plural.pipe';
 import { CopyService } from '../../services/copy.service';
+import { ShellScrollRestorationService } from '../../services/shell-scroll-restoration.service';
 
 @Component({
   selector: 'app-contact-us-management', standalone: true,
@@ -34,6 +36,8 @@ export class ContactUsManagementComponent implements OnInit, OnDestroy {
   private readonly login = inject(LoginService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
+  /** The d3 shell's scroller; optional so the page still works (and tests) outside the shell. */
+  private readonly shellScroll = inject(ShellScrollRestorationService, { optional: true });
   private readonly searchChanges = new Subject<string>();
   private readonly destroy$ = new Subject<void>();
   private detailRequest?: Subscription;
@@ -45,9 +49,13 @@ export class ContactUsManagementComponent implements OnInit, OnDestroy {
   readonly canClose = computed(() => this.login.permissions().some(p => p.toLowerCase() === 'contactus.close'.toLowerCase()));
   items = signal<ContactUsListItem[]>([]); loading = signal(false); error = signal(''); forbidden = signal(false);
   selected = signal<ContactUsDetail | null>(null); detailLoading = signal(false); detailError = signal('');
+  /** Small screens clamp a long subject in the drawer header; tapping it shows the whole subject. */
+  subjectOpen = signal(false);
   status = signal<ContactUsStatus | 'all'>('all'); search = ''; page = signal(1); pageSize = 20;
   totalCount = signal(0); totalPages = signal(1); closeDialogOpen = signal(false); closing = signal(false); closeNote = '';
   previewAttachment = signal<ContactUsAttachment | null>(null);
+  /** The API rejects a longer search with a 400 (BUG-3872). */
+  readonly searchMax = ADMIN_SEARCH_MAX_LENGTH;
   /** Whether the list on screen was loaded with a search term (decides the empty message). */
   hasSearch = signal(false);
 
@@ -153,8 +161,11 @@ export class ContactUsManagementComponent implements OnInit, OnDestroy {
 
   ngOnInit(): void {
     this.loadCounts();
-    this.searchChanges.pipe(debounceTime(350), distinctUntilChanged(), takeUntil(this.destroy$)).subscribe(() => { this.page.set(1); this.load(); });
-    this.load();
+    this.searchChanges.pipe(debounceTime(350), distinctUntilChanged(), takeUntil(this.destroy$)).subscribe(() => { this.page.set(1); this.syncUrl(); this.load(); });
+    // BUG-3952: the status tab and page live in the URL so a copied link opens on them.
+    // Followed (not read once) since the side menu reuses this page when only the query
+    // changes; the first emission (synchronous) sets the state and makes the first load.
+    this.route.queryParamMap.pipe(takeUntil(this.destroy$)).subscribe(q => this.applyUrl(q));
     // ?id=<externalId> (from a "new contact request" notification) opens that request's
     // details. The param is dropped once read, so a reload or closing the drawer doesn't
     // reopen it; the list keeps loading underneath as usual.
@@ -166,11 +177,37 @@ export class ContactUsManagementComponent implements OnInit, OnDestroy {
     });
   }
   ngOnDestroy(): void { this.countRequests.forEach(r => r.unsubscribe()); this.detailRequest?.unsubscribe(); this.listRequest?.unsubscribe(); this.destroy$.next(); this.destroy$.complete(); }
-  onSearch(value: string): void { this.search = value; this.searchChanges.next(value.trim()); }
+  onSearch(value: string): void { value = clampSearch(value); this.search = value; this.searchChanges.next(value.trim()); }
   clearSearch(): void { this.onSearch(''); }
   setStatus(value: ContactUsStatus | 'all'): void {
     // The thumb slides only when the user changes tab.
-    this.thumbReady = true; this.status.set(value); this.page.set(1); setTimeout(() => this.moveThumb()); this.load(); }
+    this.thumbReady = true; this.status.set(value); this.page.set(1); this.syncUrl(); setTimeout(() => this.moveThumb()); this.load(); }
+  /** The status/page last read from or written to the URL — skips the echo of our own writes. */
+  private urlKey = '';
+  private applyUrl(q: ParamMap): void {
+    const s = q.get('status')?.trim().toLowerCase();
+    const status = this.statusOptions.find(o => o.toLowerCase() === s) ?? 'all';
+    const n = Number(q.get('page'));
+    const page = Number.isInteger(n) && n >= 1 ? n : 1;
+    const key = `${status}:${page}`;
+    if (key === this.urlKey) return;
+    const statusChanged = status !== this.status();
+    this.urlKey = key;
+    this.status.set(status);
+    this.page.set(page);
+    this.load();
+    if (statusChanged) setTimeout(() => this.moveThumb());
+  }
+  /** Writes the status tab and page to the URL — defaults (and the search text) stay out of it. */
+  private syncUrl(): void {
+    this.urlKey = `${this.status()}:${this.page()}`;
+    this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { status: this.status() === 'all' ? null : this.status(), page: this.page() > 1 ? this.page() : null },
+      queryParamsHandling: 'merge',
+      replaceUrl: true,
+    });
+  }
   load(): void {
     this.listRequest?.unsubscribe();
     this.loading.set(true); this.error.set('');
@@ -178,7 +215,7 @@ export class ContactUsManagementComponent implements OnInit, OnDestroy {
     this.listRequest = this.service.getRequests({ status: this.status() === 'all' ? undefined : this.status() as ContactUsStatus, search: this.search.trim() || undefined, page: this.page(), pageSize: this.pageSize }).subscribe({
       next: r => {
         const pages = Math.max(1, r.totalPages || 1);
-        if (this.page() > pages) { this.page.set(pages); this.load(); return; }
+        if (this.page() > pages) { this.page.set(pages); this.syncUrl(); this.load(); return; }
         this.items.set(r.data || []); this.totalCount.set(r.totalCount || 0); this.totalPages.set(pages); this.loading.set(false);
       },
       // The list's own error state only shows the localized fallback text — the raw
@@ -191,13 +228,13 @@ export class ContactUsManagementComponent implements OnInit, OnDestroy {
       }
     });
   }
-  changePage(value: number): void { if (value < 1 || value > this.totalPages() || value === this.page()) return; this.page.set(value); this.load(); }
+  changePage(value: number): void { if (value < 1 || value > this.totalPages() || value === this.page()) return; this.page.set(value); this.syncUrl(); this.shellScroll?.scrollToTop(); this.load(); }
   open(item: ContactUsListItem, trigger?: Event): void { this.openById(item.externalId, trigger, item.status); }
   /** listedStatus: the row's status as shown, when opened from the list (a change reloads a filtered list). */
   private openById(externalId: string, trigger?: Event, listedStatus?: ContactUsStatus): void {
     this.detailRequest?.unsubscribe();
     this.drawerTrigger = trigger?.currentTarget as HTMLElement | undefined;
-    this.detailLoading.set(true); this.detailError.set(''); this.selected.set(null);
+    this.detailLoading.set(true); this.detailError.set(''); this.selected.set(null); this.subjectOpen.set(false);
     this.detailRequest = this.service.getRequest(externalId).subscribe({
       next: detail => { if (listedStatus !== undefined && listedStatus !== detail.status) this.loadCounts(); this.selected.set(detail); this.detailLoading.set(false); this.items.update(rows => rows.map(r => r.externalId === externalId ? { ...r, status: detail.status } : r)); if (listedStatus !== undefined && listedStatus !== detail.status && this.status() !== 'all') this.load(); },
       error: e => { this.detailError.set(extractApiErrorMessage(e, this.translate.instant('d3.contactUs.errors.detail'))); this.detailLoading.set(false); }

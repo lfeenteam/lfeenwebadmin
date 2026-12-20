@@ -1,4 +1,4 @@
-import { Component, DestroyRef, ElementRef, Inject, Injector, NgZone, computed, inject, signal } from '@angular/core';
+import { ChangeDetectorRef, Component, DestroyRef, ElementRef, Inject, Injector, NgZone, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Observable, debounceTime, distinctUntilChanged, interval, startWith } from 'rxjs';
 import { CommonModule } from '@angular/common';
@@ -7,12 +7,22 @@ import { TablerIconsModule } from 'angular-tabler-icons';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { AbstractControl, FormArray, FormBuilder, FormControl, FormGroup, ReactiveFormsModule, ValidationErrors, Validators } from '@angular/forms';
 import { MatDialog, MatDialogRef, MAT_DIALOG_DATA } from '@angular/material/dialog';
-import { DeleteConfirmDialogComponent } from '../../../team-management/components/delete-confirm-dialog/delete-confirm-dialog.component';
+import { DELETE_CONFIRM_A11Y, DeleteConfirmDialogComponent } from '../../../team-management/components/delete-confirm-dialog/delete-confirm-dialog.component';
 import { CoreService } from 'src/app/services/core.service';
 import { CallScript, CallScriptScenarioType, scenarioDisplayName, scenarioHint } from '../../interfaces/call-script.model';
 import { CallScriptsService } from '../../services/call-scripts.service';
-import { isLastActiveConfirmRequired, resolveCallScriptError } from '../../interfaces/call-script-error.util';
+import { isCallScriptNotFound, isLastActiveConfirmRequired, resolveCallScriptError } from '../../interfaces/call-script-error.util';
 import { scrollToFirstError } from 'src/app/utils/scroll-to-error.util';
+import { toLatinDigits } from '../../../../utils/digits.util';
+import { RovingFocusDirective } from '../../../../directives/roving-focus.directive';
+import { FieldErrorDirective } from '../../../../directives/field-error.directive';
+import { focusFirstInvalid } from 'src/app/utils/focus-first-invalid.util';
+import { guardDialogDismiss } from 'src/app/utils/guard-dialog-dismiss.util';
+
+/** An option key as the API reads it: trimmed, Arabic-Indic/Persian digits as 0-9 («١» → «1», BUG-4032). */
+export function normalizeOptionDigit(value: unknown): string {
+  return toLatinDigits(value).trim();
+}
 
 // Validators.required lets "   " through; the API would then reject the trimmed empty value.
 function requiredTrimmed(control: AbstractControl): ValidationErrors | null {
@@ -40,7 +50,7 @@ function httpsAudioUrl(control: AbstractControl): ValidationErrors | null {
 }
 
 function digitFormat(control: AbstractControl): ValidationErrors | null {
-  const value = typeof control.value === 'string' ? control.value.trim() : '';
+  const value = typeof control.value === 'string' ? normalizeOptionDigit(control.value) : '';
   return !value || DIGIT_PATTERN.test(value) ? null : { digit: true };
 }
 
@@ -58,12 +68,27 @@ function optionsRules(control: AbstractControl): ValidationErrors | null {
   if (rows.length > CALL_SCRIPT_OPTIONS_MAX) errors['maxOptions'] = true;
   const seen = new Set<string>();
   for (const row of rows) {
-    const digit = (row.get('digit')?.value ?? '').trim();
+    const digit = normalizeOptionDigit(row.get('digit')?.value);
     if (!digit) continue;
     if (seen.has(digit)) { errors['duplicateDigit'] = true; break; }
     seen.add(digit);
   }
   return Object.keys(errors).length ? errors : null;
+}
+
+/** Result of the in-browser check of the main audio file. */
+export type CallScriptFileState = 'idle' | 'loading' | 'ok' | 'error';
+
+/**
+ * Which confirmation to show before saving a version that will be active although its main file
+ * did not pass the in-browser check (BUG-4127): 'error' = the file failed to load, 'loading' =
+ * the check has not finished yet; null = no confirmation. Inactive versions are not asked about:
+ * they don't reach any call, and the field already shows the error. Not a hard block, because the
+ * browser can fail on files the IVR plays (e.g. .wma in Chromium, or a host this network can't reach).
+ */
+export function unverifiedAudioConfirm(fileState: CallScriptFileState, willBeActive: boolean): 'error' | 'loading' | null {
+  if (!willBeActive) return null;
+  return fileState === 'error' || fileState === 'loading' ? fileState : null;
 }
 
 export interface CallScriptDialogData {
@@ -73,13 +98,16 @@ export interface CallScriptDialogData {
   script?: CallScript;
 }
 
-/** Returned via afterClosed() only after the API accepted the create/update. */
-export type CallScriptDialogResult = CallScript;
+/**
+ * Returned via afterClosed(): the saved script once the API accepted the create/update, or
+ * 'notFound' when the edited version was deleted meanwhile — the page then reloads its list (BUG-4359).
+ */
+export type CallScriptDialogResult = CallScript | 'notFound';
 
 @Component({
   selector: 'app-call-script-dialog',
   standalone: true,
-  imports: [CommonModule, MaterialModule, TablerIconsModule, TranslateModule, ReactiveFormsModule],
+  imports: [RovingFocusDirective, CommonModule, MaterialModule, TablerIconsModule, TranslateModule, ReactiveFormsModule, FieldErrorDirective],
   templateUrl: './call-script-dialog.component.html',
   styleUrls: ['./call-script-dialog.component.scss', './call-script-dialog-layout.scss']
 })
@@ -91,6 +119,7 @@ export class CallScriptDialogComponent {
   private host = inject<ElementRef<HTMLElement>>(ElementRef);
   private injector = inject(Injector);
   private matDialog = inject(MatDialog);
+  private cdr = inject(ChangeDetectorRef);
 
   /** True while the create/update request is in flight — blocks double submits and closing. */
   readonly submitting = signal(false);
@@ -135,6 +164,25 @@ export class CallScriptDialogComponent {
 
     // Call timer on the phone preview (decorative).
     interval(1000).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(n => this.callSec.set(n + 1));
+
+    this.initialSnapshot = this.formSnapshot();
+    // Esc / backdrop ask first when something was changed; never mid-save (BUG-4246).
+    guardDialogDismiss({ dialogRef, isDirty: () => this.formSnapshot() !== this.initialSnapshot, isBusy: () => this.submitting(), close: () => this.close() });
+  }
+
+  private readonly initialSnapshot: string;
+
+  /** The form as it would be sent (trimmed), so typing then deleting isn't an edit. */
+  private formSnapshot(): string {
+    const v = this.form.getRawValue();
+    return JSON.stringify([
+      v.scenarioType ?? '',
+      `${v.audioFileUrl ?? ''}`.trim(),
+      !!v.isActive,
+      (v.options ?? []).map((o: { digit?: string; description?: string; responseMessageFileUrl?: string | null }) => [
+        `${o.digit ?? ''}`.trim(), `${o.description ?? ''}`.trim(), `${o.responseMessageFileUrl ?? ''}`.trim(),
+      ]),
+    ]);
   }
 
   // ── Phone preview + readiness rings (display only) ──
@@ -150,7 +198,7 @@ export class CallScriptDialogComponent {
   }
 
   get usedDigits(): string[] {
-    return this.options.controls.map(c => `${c.get('digit')?.value ?? ''}`.trim()).filter(Boolean);
+    return this.options.controls.map(c => normalizeOptionDigit(c.get('digit')?.value)).filter(Boolean);
   }
 
   /** Rows whose digit and description are both valid. */
@@ -203,7 +251,7 @@ export class CallScriptDialogComponent {
 
   /** Digits typed so far, for the flow summary at the top. */
   get digits(): string[] {
-    return this.options.controls.map(c => `${c.get('digit')?.value ?? ''}`.trim() || '?');
+    return this.options.controls.map(c => normalizeOptionDigit(c.get('digit')?.value) || '?');
   }
 
   get currentScenario(): string {
@@ -215,7 +263,7 @@ export class CallScriptDialogComponent {
   private readonly zone = inject(NgZone);
   private readonly player = typeof Audio !== 'undefined' ? new Audio() : null;
   /** idle = nothing to check · loading · ok · error (the browser could not load the file). */
-  readonly fileState = signal<'idle' | 'loading' | 'ok' | 'error'>('idle');
+  readonly fileState = signal<CallScriptFileState>('idle');
   readonly fileDuration = signal(0);
   readonly previewKey = signal<string | null>(null);
   readonly previewProgress = signal(0);
@@ -311,9 +359,9 @@ export class CallScriptDialogComponent {
 
   /** True when this row's digit is also used by another row — marks both rows, not just the array. */
   isDuplicateDigit(index: number): boolean {
-    const digit = (this.options.at(index).get('digit')?.value ?? '').trim();
+    const digit = normalizeOptionDigit(this.options.at(index).get('digit')?.value);
     if (!digit) return false;
-    return this.options.controls.some((row, i) => i !== index && (row.get('digit')?.value ?? '').trim() === digit);
+    return this.options.controls.some((row, i) => i !== index && normalizeOptionDigit(row.get('digit')?.value) === digit);
   }
 
   descriptionLength(index: number): number {
@@ -355,7 +403,39 @@ export class CallScriptDialogComponent {
       this.confirmLeaveScenarioEmpty();
       return;
     }
+    // The two confirmations never meet: this one needs the toggle on, the one above needs it off.
+    const unverified = this.unverifiedFile;
+    if (!this.submitting() && this.form.valid && unverified) {
+      this.confirmUnverifiedFile(unverified);
+      return;
+    }
     this.submit(false);
+  }
+
+  /** Set when the version will be active but its main file did not pass the check (BUG-4127). */
+  get unverifiedFile(): 'error' | 'loading' | null {
+    return unverifiedAudioConfirm(this.fileState(), !!this.activeCtrl.value);
+  }
+
+  private confirmUnverifiedFile(reason: 'error' | 'loading'): void {
+    const type = this.form.getRawValue().scenarioType as CallScriptScenarioType;
+    const scenario = this.scenarioName(type, this.data.script?.scenarioLabel);
+    this.matDialog.open(DeleteConfirmDialogComponent, {
+      ...DELETE_CONFIRM_A11Y,
+      width: '460px',
+      data: {
+        title: 'd3.callScripts.unverifiedFileConfirm.title',
+        message: this.translate.instant(
+          reason === 'error' ? 'd3.callScripts.unverifiedFileConfirm.messageError' : 'd3.callScripts.unverifiedFileConfirm.messageLoading',
+          { scenario }
+        ),
+        tone: 'warning',
+        confirmLabel: 'd3.callScripts.unverifiedFileConfirm.action',
+      },
+      panelClass: ['custom-confirm-dialog', 'd3c-ink-btn'],
+    }).afterClosed().pipe(takeUntilDestroyed(this.destroyRef)).subscribe(confirmed => {
+      if (confirmed) this.submit(false);
+    });
   }
 
   /**
@@ -374,6 +454,8 @@ export class CallScriptDialogComponent {
       // The footer button stays in view while the error can sit below the dialog body's fold
       // (390px: message at y≈871, body visible to y≈699), so bring the first message into view (BUG-2666).
       scrollToFirstError(this.host.nativeElement, this.injector, '.field-error-msg');
+      // And put focus on that field so its reason is read out; the scroll above places the view (BUG-4210).
+      focusFirstInvalid(this.cdr, this.host.nativeElement, { preventScroll: true });
       return;
     }
 
@@ -381,7 +463,7 @@ export class CallScriptDialogComponent {
     const value = this.form.getRawValue();
     const audioFileUrl: string = value.audioFileUrl.trim();
     const options = value.options.map((o: { digit: string; description: string; responseMessageFileUrl: string }) => ({
-      digit: o.digit.trim(),
+      digit: normalizeOptionDigit(o.digit),
       description: o.description.trim(),
       responseMessageFileUrl: o.responseMessageFileUrl?.trim() || null,
     }));
@@ -409,6 +491,12 @@ export class CallScriptDialogComponent {
           this.confirmLeaveScenarioEmpty();
           return;
         }
+        // The version is gone: retrying can only fail again, so close and let the page refresh (BUG-4359).
+        if (this.data.script && isCallScriptNotFound(err)) {
+          this.stopPreview();
+          this.dialogRef.close('notFound');
+          return;
+        }
         this.serverError.set(resolveCallScriptError(err, this.translate));
       },
     });
@@ -417,6 +505,7 @@ export class CallScriptDialogComponent {
   private confirmLeaveScenarioEmpty(): void {
     const scenario = this.scenarioName(this.data.script!.scenarioType, this.data.script!.scenarioLabel);
     this.matDialog.open(DeleteConfirmDialogComponent, {
+      ...DELETE_CONFIRM_A11Y,
       width: '460px',
       data: {
         title: 'd3.callScripts.lastActiveConfirm.title',
@@ -436,9 +525,8 @@ export class CallScriptDialogComponent {
     this.dialogRef.close();
   }
 
-  // Backdrop click / Esc must not discard an in-flight save either.
+  // Backdrop click / Esc are ignored while this is on (guardDialogDismiss keeps disableClose on).
   private setSubmitting(value: boolean): void {
     this.submitting.set(value);
-    this.dialogRef.disableClose = value;
   }
 }

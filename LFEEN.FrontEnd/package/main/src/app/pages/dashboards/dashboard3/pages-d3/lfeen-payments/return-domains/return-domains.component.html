@@ -15,7 +15,7 @@
         actionKey="d3.state.retry" actionIcon="refresh" (action)="load()"></app-dashboard-empty>
     </section>
   } @else {
-    <div class="lp-tabs" role="tablist">
+    <div class="lp-tabs" role="tablist" appRovingFocus>
       <button type="button" role="tab" class="lp-tab" [class.is-active]="status === 'pending_review'" [attr.aria-selected]="status === 'pending_review'"
         (click)="setStatus('pending_review')">
         <i-tabler name="clock-hour-4" class="icon-16"></i-tabler>{{ 'd3.lfeenPayments.domains.pending' | translate }}
@@ -28,7 +28,7 @@
     </div>
 
     @if (notice) {
-      <p class="lp-banner is-ok" role="status"><i-tabler name="circle-check" class="icon-16"></i-tabler>{{ notice }}</p>
+      <p class="lp-banner is-ok" role="status" tabindex="-1" data-notice><i-tabler name="circle-check" class="icon-16"></i-tabler>{{ notice }}</p>
     }
 
     @if (loading && !rows.length) {
@@ -43,7 +43,7 @@
                 <th>{{ 'd3.lfeenPayments.domains.col.system' | translate }}</th>
                 <th>{{ 'd3.lfeenPayments.domains.col.owner' | translate }}</th>
                 <th>{{ 'd3.lfeenPayments.domains.col.created' | translate }}</th>
-                @if (canApprove && status === 'pending_review') { <th></th> }
+                @if (canApprove && status === 'pending_review') { <th><span class="tw-sr-only">{{ 'common.actions' | translate }}</span></th> }
               </tr>
             </thead>
             <tbody>

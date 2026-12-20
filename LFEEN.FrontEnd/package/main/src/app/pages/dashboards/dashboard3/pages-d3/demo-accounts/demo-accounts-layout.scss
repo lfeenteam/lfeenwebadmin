@@ -279,6 +279,25 @@ $graphite: linear-gradient(135deg, #5a5853 0%, #34332f 45%, #1a1a19 100%);
   .dl-search { flex: 1 1 100%; }
 }
 
+// Table layout only (≤1024 is cards, below). The cell is nowrap (global `.table-responsive td`) and
+// a table column grows to its content, so a long name (up to 200 chars) widened the table and hid
+// «المدة المتبقية» behind a horizontal scroll at 1280/1440 (BUG-3961). Cap it and end it in «…»;
+// the full name is already in its title. The badge beside it keeps its size.
+@media (min-width: 1025px) {
+  .da-table td.da-name-cell {
+    .da-name {
+      flex: 0 1 auto;
+      min-width: 0;
+      max-width: 240px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .da-req-badge { flex-shrink: 0; }
+  }
+}
+
 @media (max-width: 1024px) {
   .da-row {
     border-color: var(--d3-ink-200) !important;

@@ -32,10 +32,10 @@ interface LogRow {
   time: string;
   /** The first few meaningful "Key=Value" pairs; empty when `details` is free text (see detailsText). */
   detailPairs: DetailPair[];
+  /** The pairs beyond the first few, revealed in the row by the "+N" button (BUG-4356). */
+  extraPairs: DetailPair[];
   /** How many more pairs exist beyond the ones shown. */
   detailsMore: number;
-  /** Every pair as one line, for the "+N" tooltip. */
-  detailsTooltip: string;
   detailsText: string;
   /** Who acted, for the actor chip (system / admin / merchant). */
   actorKind: string;
@@ -54,15 +54,23 @@ interface DetailPair {
 const MAX_DETAILS = 5;
 // Already shown in the row's own columns, so repeating them in the details is noise.
 const HIDDEN_DETAIL_KEYS = new Set(['Key', 'NameAr', 'NameEn', 'ServiceKey']);
+// Internal row ids (a feature, a period option it replaced…) mean nothing to an admin.
+const ID_DETAIL_KEYS = new Set(['FeatureId', 'PeriodOptionId', 'SupersededPeriodOptionId']);
+// On integration-field entries "Key" is the field's key (e.g. sender_name), not the service's.
+const INTEGRATION_FIELD_ACTION = /^IntegrationField/;
 
 // `details` on system-generated entries is a technical "Key=Value, Key=Value" string.
 const DETAIL_PAIR = /^\s*([A-Za-z][A-Za-z0-9_]*)\s*=\s*(.*?)\s*$/;
 
 // Values that are names, not amounts: a numeric discount code must stay as typed.
-const TEXT_DETAIL_KEYS = new Set(['Code', 'Name', 'Note', 'Reason', 'Tier', 'Service']);
+// A payment result code ("05") is an identifier too, not a number to re-format.
+const TEXT_DETAIL_KEYS = new Set(['Code', 'Name', 'Note', 'Reason', 'Tier', 'Service', 'Action', 'Key', 'ResultCode', 'RefundError']);
+// A refund error message is free text the backend always writes last; it can itself contain
+// commas, "=" or "->", so everything after the key is kept as its value, untouched.
+const TRAILING_TEXT_DETAIL = /(?:^|,)\s*(RefundError)\s*=([\s\S]*)$/;
 const PLAIN_NUMBER = /^-?\d+(\.\d+)?$/;
 // Keys whose values are SAR amounts.
-const MONEY_DETAIL_KEYS = new Set(['Price', 'Setup', 'SetupFee', 'Discount', 'Total', 'Subtotal', 'Tax', 'Amount']);
+const MONEY_DETAIL_KEYS = new Set(['Price', 'Setup', 'SetupFee', 'Discount', 'Total', 'Subtotal', 'Tax', 'Amount', 'Charged', 'Refunded', 'BalanceBefore']);
 
 /**
  * Whole English sentences the backend still writes into `details` instead of an `actionKey`
@@ -101,6 +109,7 @@ const ACTION_TONES: Record<string, ActionTone> = {
   DiscountCodeActivated: 'add',
   DiscountCodeDeleted: 'cancel',
   UsageChargeGenerated: 'neutral',
+  TrialExpired: 'cancel',
 };
 
 @Component({
@@ -133,6 +142,11 @@ export class SubscriptionLogComponent implements OnInit {
 
   entries: LogRow[] = [];
   services: SubscriptionCatalogItem[] = [];
+  /**
+   * Rows whose hidden details are shown. The extra pairs open in the row itself rather than a
+   * hover tooltip, so keyboard and touch reach them and amounts keep the riyal mark (BUG-4356).
+   */
+  expandedRows = new Set<number>();
 
   private pageRequest?: Subscription;
 
@@ -183,6 +197,7 @@ export class SubscriptionLogComponent implements OnInit {
       pageSize: PAGE_SIZE,
     }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: res => {
+        this.expandedRows.clear();
         this.entries = (res.data ?? []).map(e => this.toRow(e));
         this.totalCount = res.totalCount ?? this.entries.length;
         this.totalPages = Math.max(1, res.totalPages ?? 1);
@@ -219,9 +234,9 @@ export class SubscriptionLogComponent implements OnInit {
   }
 
   // A structured sentence id wins; otherwise fall back to parsing the free-text `details`.
-  private rowDetails(e: SubscriptionAuditLog): Pick<LogRow, 'detailPairs' | 'detailsMore' | 'detailsTooltip' | 'detailsText'> {
+  private rowDetails(e: SubscriptionAuditLog): Pick<LogRow, 'detailPairs' | 'extraPairs' | 'detailsMore' | 'detailsText'> {
     const sentence = e.actionKey ? this.sentence(e.actionKey, e.params ?? {}) : null;
-    if (sentence) return { detailPairs: [], detailsMore: 0, detailsTooltip: '', detailsText: sentence };
+    if (sentence) return { detailPairs: [], extraPairs: [], detailsMore: 0, detailsText: sentence };
     return this.parseDetails(e.details);
   }
 
@@ -243,22 +258,26 @@ export class SubscriptionLogComponent implements OnInit {
 
   // Splits "Price=100, Setup=0" into labelled pairs. Anything that isn't entirely made of
   // Key=Value parts (an admin's note, a rejection reason) is kept as plain text.
-  private parseDetails(raw: string | null): Pick<LogRow, 'detailPairs' | 'detailsMore' | 'detailsTooltip' | 'detailsText'> {
-    const empty = { detailPairs: [], detailsMore: 0, detailsTooltip: '' };
+  private parseDetails(raw: string | null): Pick<LogRow, 'detailPairs' | 'extraPairs' | 'detailsMore' | 'detailsText'> {
+    const empty = { detailPairs: [], extraPairs: [], detailsMore: 0 };
     const text = raw?.trim() ?? '';
     if (!text) return { ...empty, detailsText: '—' };
 
     const sentence = this.knownSentence(text);
     if (sentence) return { ...empty, detailsText: sentence };
 
-    const matches = text.split(',').map(part => DETAIL_PAIR.exec(part));
+    const trailing = TRAILING_TEXT_DETAIL.exec(text);
+    const head = trailing ? text.slice(0, trailing.index) : text;
+    const matches = head.trim() ? head.split(',').map(part => DETAIL_PAIR.exec(part)) : [];
     if (matches.some(m => !m)) return { ...empty, detailsText: text };
 
+    const isIntegrationField = matches.some(m => m![1] === 'Action' && INTEGRATION_FIELD_ACTION.test(m![2]));
     const pairs: DetailPair[] = [];
     for (const m of matches) {
       const key = m![1];
       const value = m![2];
-      if (HIDDEN_DETAIL_KEYS.has(key)) continue;
+      if (ID_DETAIL_KEYS.has(key)) continue;
+      if (HIDDEN_DETAIL_KEYS.has(key) && !(key === 'Key' && isIntegrationField)) continue;
       // "Deactivated…=0" counters: nothing was closed, so there's nothing to report.
       if (key.startsWith('Deactivated') && value === '0') continue;
 
@@ -278,14 +297,17 @@ export class SubscriptionLogComponent implements OnInit {
       pairs.push({ label: this.detailLabel('detailKeys', key), value: this.detailValue(key, value), money: MONEY_DETAIL_KEYS.has(key) });
     }
 
+    if (trailing) {
+      pairs.push({ label: this.detailLabel('detailKeys', trailing[1]), value: trailing[2].trim() || '—' });
+    }
+
     // Every field was unchanged or already shown elsewhere.
     if (!pairs.length) return { ...empty, detailsText: '—' };
 
     return {
       detailPairs: pairs.slice(0, MAX_DETAILS),
+      extraPairs: pairs.slice(MAX_DETAILS),
       detailsMore: Math.max(0, pairs.length - MAX_DETAILS),
-      // One detail per line (the tooltip style keeps the line breaks).
-      detailsTooltip: pairs.map(p => `${p.label}: ${p.from ? `${p.from} → ` : ''}${p.value}`).join('\n'),
       detailsText: '',
     };
   }
@@ -355,6 +377,11 @@ export class SubscriptionLogComponent implements OnInit {
       else groups.push({ date: e.date, items: [e] });
     }
     return groups;
+  }
+
+  toggleDetails(id: number): void {
+    if (this.expandedRows.has(id)) this.expandedRows.delete(id);
+    else this.expandedRows.add(id);
   }
 
   toneIcon(tone: ActionTone): string {

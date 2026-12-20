@@ -1,4 +1,5 @@
-import { Component, DestroyRef, ElementRef, HostListener, OnInit, QueryList, ViewChildren, afterNextRender, computed, inject, NgZone } from '@angular/core';
+import { ChangeDetectorRef, Component, DestroyRef, ElementRef, HostListener, OnInit, QueryList, ViewChildren, afterNextRender, computed, inject, NgZone, viewChild } from '@angular/core';
+import { captureDialogTrigger, refocusTriggerOr } from 'src/app/utils/dialog-trigger-focus.util';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -10,6 +11,7 @@ import { ToastrService } from 'ngx-toastr';
 import { ActivatedRoute, ParamMap, Router } from '@angular/router';
 import { Subscription, catchError, forkJoin, map, of } from 'rxjs';
 import { PAGE_FLAGS } from 'src/app/config/page-flags';
+import { PAGE_ACCESS, canAccessPage } from 'src/app/guards/page-access';
 import { format } from 'date-fns';
 import { ar, enUS } from 'date-fns/locale';
 import { DashboardEmptyComponent } from 'src/app/components/dashboard3/dashboard-empty/dashboard-empty.component';
@@ -17,20 +19,27 @@ import { DashboardLoadingComponent } from 'src/app/components/dashboard3/dashboa
 import { getVisiblePages, formatLocalizedNumber } from 'src/app/utils/pagination.util';
 import { parseApiUtc, riyadhCalendarDaysBetween } from 'src/app/utils/date-format.util';
 import { LoginService } from '../../services/login/login.service';
-import { SettlementDetailDialogChargeback, SettlementDetailDialogComponent, SettlementDetailDialogData, SettlementDialogResult, SettlementRemainderInfo } from './components/settlement-detail-dialog/settlement-detail-dialog.component';
+import {
+  SettlementDetailDialogChargeback, SettlementDetailDialogComponent, SettlementDetailDialogData, SettlementDetailDialogPlatformDiscount,
+  SettlementDialogResult, SettlementPlatformDiscountReconcile, SettlementRemainderInfo,
+} from './components/settlement-detail-dialog/settlement-detail-dialog.component';
 import { RecalculationDialogComponent, RecalculationDialogData, RecalculationDialogResult } from './components/recalculation-dialog/recalculation-dialog.component';
 import {
-  ACTIONABLE_STATUSES, CURRENT_TAB_STATUSES, OPTIONAL_LIST_STATUSES, PREVIOUS_TAB_STATUSES, RECALCULABLE_STATUSES,
-  RecalculationPreviewItem, RecalculationState,
-  Settlement, SettlementChargeback, SettlementDetail, SettlementSummary, recalculationStateOf,
+  ACTIONABLE_STATUSES, CURRENT_TAB_STATUSES, HOLDABLE_STATUSES, OPTIONAL_LIST_STATUSES, PREVIOUS_TAB_STATUSES, RECALCULABLE_STATUSES,
+  RELEASABLE_STATUS, RecalculationPreviewItem, RecalculationState,
+  Settlement, SettlementChargeback, SettlementDetail, SettlementPlatformFundedDiscount, SettlementSummary, isLatePayout, recalculationStateOf,
 } from './interfaces/settlement.model';
 import { resolveSettlementError } from './interfaces/settlement-error.util';
+import { isForbiddenError } from '../../utils/transport-error.util';
 import { SettlementsService } from './services/settlements.service';
 import { MerchantDebtsComponent } from './merchant-debts/merchant-debts.component';
 import { PaymentChargebacksComponent } from './payment-chargebacks/payment-chargebacks.component';
 import { PaymentChargebacksService } from './services/payment-chargebacks.service';
 import { appLocale } from 'src/app/utils/locale-format.util';
 import { AppPluralPipe, translatePlural } from 'src/app/pipes/app-plural.pipe';
+import { nameInitials } from 'src/app/pages/dashboards/dashboard3/utils/user-initials.util';
+import { normalizeSearchText } from 'src/app/pages/dashboards/dashboard3/utils/search-text.util';
+import { RovingFocusDirective } from '../../directives/roving-focus.directive';
 
 /** Kept in the URL as `?tab=` (absent = current) so a link can open the debts tab directly. */
 type SettlementTab = 'current' | 'previous' | 'debts' | 'chargebacks';
@@ -67,8 +76,11 @@ interface SettlementRow {
 }
 
 const PAGE_SIZE = 8;
-/** A pending request older than this many days is flagged as late. */
-const LATE_AFTER_DAYS = 3;
+/**
+ * The "oldest pending request" card warns past this many days. It is not the "Late" filter
+ * (isLatePayout, TAS-3648): the card's age comes from outstandingSinceUtc over more statuses.
+ */
+const OLDEST_FOLLOW_UP_DAYS = 3;
 const EMPTY = '-';
 
 // Backend status → the existing status pill styles + translation keys.
@@ -86,7 +98,7 @@ const STATUS_META: Record<string, { key: string; cls: StatusClass }> = {
 @Component({
   selector: 'app-settlements',
   standalone: true,
-  imports: [CommonModule, FormsModule, MaterialModule, TablerIconsModule, TranslateModule, DashboardEmptyComponent, DashboardLoadingComponent, MerchantDebtsComponent, PaymentChargebacksComponent, AppPluralPipe],
+  imports: [CommonModule, FormsModule, MaterialModule, TablerIconsModule, TranslateModule, DashboardEmptyComponent, DashboardLoadingComponent, MerchantDebtsComponent, PaymentChargebacksComponent, AppPluralPipe, RovingFocusDirective],
   templateUrl: './settlements.component.html',
   styleUrls: ['./settlements.component.scss', './settlements-layout.scss']
 })
@@ -102,6 +114,12 @@ export class SettlementsComponent implements OnInit {
   private route = inject(ActivatedRoute);
 
   readonly canExecute = computed(() => this.hasPermission('settlements.execute'));
+  /**
+   * The merchant's page (account-management/review) runs pageAccessGuard('accounts'):
+   * its links show only when that same check passes, or they'd lead to 403 (BUG-4386).
+   */
+  readonly canOpenMerchant = computed(() =>
+    canAccessPage(PAGE_ACCESS.accounts, this.login.permissions(), this.login.sidebar()));
 
   readonly debtsEnabled = PAGE_FLAGS['settlement-debts'];
   /** BUG-1485: "Bank chargebacks" tab (its own list, like debts). */
@@ -119,6 +137,15 @@ export class SettlementsComponent implements OnInit {
   private recalcCheckRequest?: Subscription;
   recalculatingId: string | null = null;
 
+  private cdr = inject(ChangeDetectorRef);
+  /** Where focus goes when the row that opened the recalculation dialog is gone (BUG-3882). */
+  private listHeading = viewChild<ElementRef<HTMLElement>>('listHeading');
+  /** Set by an applied recalculation: refocus once its reload has rendered (undefined = nothing pending). */
+  private focusAfterLoad?: HTMLElement | null;
+  /** List requests aren't cancelled on leave, so focus work must check this. */
+  private destroyed = false;
+  private readonly markDestroyed = inject(DestroyRef).onDestroy(() => { this.destroyed = true; });
+
   currentLang = this.translate.currentLang || 'ar';
   activeTab: SettlementTab = 'current';
   searchQuery = '';
@@ -128,7 +155,11 @@ export class SettlementsComponent implements OnInit {
 
   loading = false;
   loadError = false;
+  /** The failed load was a 403 (only meaningful while loadError is true) — BUG-3836. */
+  loadForbidden = false;
   viewingId: string | null = null;
+  /** BUG-3953: the in-flight details request — the admin's latest pick replaces it, Escape cancels it. */
+  private detailRequest?: Subscription;
 
   /** Rows of the active tab (all statuses of that tab, all pages). */
   private allSettlements: SettlementRow[] = [];
@@ -246,8 +277,9 @@ export class SettlementsComponent implements OnInit {
     return date ? Math.max(0, riyadhCalendarDaysBetween(date)) : 0;
   }
 
+  /** Same rule as the dashboard's "Delayed payouts" insight, so both list the same payouts (TAS-3648). */
   isLate(row: SettlementRow): boolean {
-    return this.ageDays(row.requestDate) > LATE_AFTER_DAYS;
+    return isLatePayout(row.status, row.requestDate);
   }
 
   /** "Today" / "1 day ago" / "5 days ago" for a pending request. */
@@ -264,15 +296,27 @@ export class SettlementsComponent implements OnInit {
 
   get oldestIsLate(): boolean {
     const h = this.summary?.oldestOutstandingPayoutAgeHours;
-    return h != null && h / 24 > LATE_AFTER_DAYS;
+    return h != null && h / 24 > OLDEST_FOLLOW_UP_DAYS;
+  }
+
+  /** Oldest age rounded like hoursLabel, so the day check matches what is shown (23.96 → 24 → "1 day"). */
+  private get oldestHours(): number | null {
+    const h = this.summary?.oldestOutstandingPayoutAgeHours;
+    return h == null ? null : Math.round(h * 10) / 10;
   }
 
   /** Oldest pending request in days (hours under a day). */
   get oldestAgeLabel(): string {
-    const h = this.summary?.oldestOutstandingPayoutAgeHours;
+    const h = this.oldestHours;
     if (h == null) return EMPTY;
     if (h < 24) return this.hoursLabel(h);
     return translatePlural(this.translate, 'd3.settlements.layout.days', Math.floor(h / 24));
+  }
+
+  /** BUG-4402: the hours line only adds something once the big value is in days. */
+  get oldestShowsHours(): boolean {
+    const h = this.oldestHours;
+    return h != null && h >= 24;
   }
 
   ngOnInit(): void {
@@ -288,8 +332,22 @@ export class SettlementsComponent implements OnInit {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(params => {
         this.applyTab(this.tabFrom(params));
+        this.quickFilterFromUrl(params);
         this.openFromUrl(params);
       });
+  }
+
+  /**
+   * ?filter=late (the dashboard's "Delayed payouts" insight, TAS-3648) opens the current tab on
+   * the "Late" chip. The param is dropped once read, so the chips stay the admin's own after that.
+   */
+  private quickFilterFromUrl(params: ParamMap): void {
+    if (params.get('filter') !== 'late') return;
+    this.router.navigate([], { relativeTo: this.route, queryParams: { filter: null }, queryParamsHandling: 'merge', replaceUrl: true });
+    if (this.activeTab !== 'current') return;
+    this.quickFilter = 'late';
+    this.currentPage = 1;
+    this.applyFilters();
   }
 
   /**
@@ -335,6 +393,7 @@ export class SettlementsComponent implements OnInit {
     this.listRequest?.unsubscribe();
     this.loading = true;
     this.loadError = false;
+    this.loadForbidden = false;
 
     const statuses = this.activeTab === 'current' ? CURRENT_TAB_STATUSES : PREVIOUS_TAB_STATUSES;
     // Pending / OnHold (current tab) and Failed (previous tab) can all need recalculation, so the
@@ -350,17 +409,18 @@ export class SettlementsComponent implements OnInit {
         this.loading = false;
         this.applyFilters();
         this.checkRecalculations(unchecked);
+        this.settleActionFocus();
       },
       error: err => {
         this.summary = null;
         this.allSettlements = [];
         this.loading = false;
         this.loadError = true;
+        // 403 is the only case where a retry can't help: the inline state says "no permission"
+        // instead of blaming the connection, with no retry button (BUG-3836).
+        this.loadForbidden = isForbiddenError(err);
         this.applyFilters();
-        // 403 is the only case where a retry can't help.
-        if ((err as { status?: number })?.status === 403) {
-          this.toastr.error(resolveSettlementError(err, this.translate));
-        }
+        this.settleActionFocus();
       },
     });
   }
@@ -400,6 +460,8 @@ export class SettlementsComponent implements OnInit {
     // The first tab appears in place; later changes come from the user, so they scroll smoothly.
     const smooth = this.tabResolved;
     this.tabResolved = true;
+    // BUG-3953: details still loading for a row of the tab being left must not open over the new one.
+    this.cancelPendingView();
     this.activeTab = tab;
     setTimeout(() => { this.moveThumb(); this.revealActiveTab(smooth); });
     this.currentPage = 1;
@@ -529,6 +591,7 @@ export class SettlementsComponent implements OnInit {
 
   openHeldMerchant(row: SettlementRow, event: Event): void {
     event.stopPropagation();
+    if (!this.canOpenMerchant()) return;
     const lang = this.translate.currentLang || 'ar';
     this.router.navigate([lang, 'd3', 'account-management', 'review', row.accountId], { queryParams: { tab: 'sanctions' } });
   }
@@ -573,16 +636,42 @@ export class SettlementsComponent implements OnInit {
     return `${format(date, 'd MMMM', { locale })} ${time}`;
   }
 
+  /**
+   * BUG-3953: picking another payout while one is still loading switches to it — the earlier request
+   * is dropped, so the dialog that opens (with its execute/reject actions) is always the latest pick.
+   * Clicking the payout already loading just keeps waiting for it.
+   */
   onView(row: SettlementRow, trigger?: HTMLElement): void {
-    if (this.viewingId) return;
-    this.viewingId = row.id;
+    if (this.viewingId === row.id) return;
+    this.loadDetails(row.id, trigger);
+  }
 
-    this.service.get(row.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+  /** Escape before the details arrive cancels opening them (once the dialog is up, it handles Escape itself). */
+  @HostListener('document:keydown.escape')
+  onEscape(): void {
+    if (this.viewingId !== null && this.dialog.openDialogs.length === 0) this.cancelPendingView();
+  }
+
+  /** Drops a details request that hasn't answered yet, so its dialog never opens. */
+  private cancelPendingView(): void {
+    this.detailRequest?.unsubscribe();
+    this.detailRequest = undefined;
+    this.viewingId = null;
+  }
+
+  /** Loads a payout's details and opens its dialog, replacing any request still in flight. */
+  private loadDetails(id: string, trigger?: HTMLElement, onLoaded?: (detail: SettlementDetail) => void): void {
+    this.cancelPendingView();
+    this.viewingId = id;
+    this.detailRequest = this.service.get(id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: detail => {
+        this.detailRequest = undefined;
         this.viewingId = null;
+        onLoaded?.(detail);
         this.openDetailDialog(detail, trigger);
       },
       error: err => {
+        this.detailRequest = undefined;
         this.viewingId = null;
         this.toastr.error(resolveSettlementError(err, this.translate));
       },
@@ -619,6 +708,9 @@ export class SettlementsComponent implements OnInit {
           || !!this.allSettlements.find(r => r.id === detail.id)?.payoutsHeld,
         // A Failed / OnHold payout can't be executed here, but can (and may need to) be recalculated.
         canRecalculate: this.canExecute() && RECALCULABLE_STATUSES.includes(detail.status),
+        // BUG-3879: same Settlements.Execute permission; independent of the merchant-wide sanction hold.
+        canHold: this.canExecute() && HOLDABLE_STATUSES.includes(detail.status),
+        canReleaseHold: this.canExecute() && detail.status === RELEASABLE_STATUS,
         accountName: detail.merchantName?.trim() || EMPTY,
         hostName: detail.hostName?.trim() || EMPTY,
         phone: detail.contactPhoneNumber?.trim() || EMPTY,
@@ -662,6 +754,8 @@ export class SettlementsComponent implements OnInit {
         originatingReference: originRef,
         remainder: isRemainder ? this.toRemainderInfo(detail, originalId) : null,
         chargebacks: (detail.chargebacks ?? []).map(c => this.toChargebackLine(c)),
+        platformDiscounts: (detail.platformFundedDiscounts ?? []).map(d => this.toPlatformDiscountLine(d)),
+        platformDiscountsReconcile: isRemainder ? null : this.toPlatformDiscountReconcile(detail),
       } as SettlementDetailDialogData
     });
 
@@ -707,17 +801,7 @@ export class SettlementsComponent implements OnInit {
   /** Opens a payout's details by id — e.g. a remainder's original, which may be on another tab. */
   private openById(id: string, trigger?: HTMLElement): void {
     if (this.viewingId) return;
-    this.viewingId = id;
-    this.service.get(id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: detail => {
-        this.viewingId = null;
-        this.openDetailDialog(detail, trigger);
-      },
-      error: err => {
-        this.viewingId = null;
-        this.toastr.error(resolveSettlementError(err, this.translate));
-      },
-    });
+    this.loadDetails(id, trigger);
   }
 
   /** BUG-1485: a payout's chargeback, as the detail dialog lists it. */
@@ -736,29 +820,58 @@ export class SettlementsComponent implements OnInit {
     };
   }
 
+  /** BUG-3877: one platform-funded discount line; the offer / coupon split only when both are there. */
+  private toPlatformDiscountLine(d: SettlementPlatformFundedDiscount): SettlementDetailDialogPlatformDiscount {
+    const offer = typeof d.offerAmount === 'number' ? d.offerAmount : 0;
+    const coupon = typeof d.groupCouponAmount === 'number' ? d.groupCouponAmount : 0;
+    const amount = typeof d.amount === 'number' ? d.amount : offer + coupon;
+    const split = offer > 0 && coupon > 0;
+    return {
+      bookingNumber: d.bookingNumber?.trim() || EMPTY,
+      offerId: d.offerId != null ? String(d.offerId) : '',
+      offerAmount: split ? this.fmtAmount(offer) : null,
+      groupCouponAmount: coupon > 0 && (split || !d.offerId) ? this.fmtAmount(coupon) : null,
+      amount: (amount > 0 ? '+' : '') + this.fmtAmount(amount),
+    };
+  }
+
+  /**
+   * BUG-3877: "bookings gross + platform discounts = payout gross", shown only when it holds
+   * (chargeback lines or an older API can make it not add up — then no line rather than a wrong one).
+   */
+  private toPlatformDiscountReconcile(detail: SettlementDetail): SettlementPlatformDiscountReconcile | null {
+    const discounts = detail.platformFundedDiscounts ?? [];
+    const entries = detail.entries ?? [];
+    if (!discounts.length || !entries.length) return null;
+    const cents = (v: number): number => Math.round(v * 100);
+    const entriesGross = entries.reduce((s, e) => s + cents(e.grossAmount ?? 0), 0);
+    const discountTotal = discounts.reduce((s, d) => s + cents(typeof d.amount === 'number' ? d.amount : 0), 0);
+    if (entriesGross + discountTotal !== cents(detail.grossAmount ?? 0)) return null;
+    return {
+      entriesGross: this.fmtAmount(entriesGross / 100),
+      discounts: this.fmtAmount(discountTotal / 100),
+      gross: this.fmtAmount(detail.grossAmount),
+    };
+  }
+
   private reopen(id: string, trigger?: HTMLElement): void {
-    this.viewingId = id;
-    this.service.get(id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: detail => {
-        this.viewingId = null;
-        this.recalcStates.delete(detail.id);
-        this.recalcStates.delete(detail.payoutReference);
-        this.openDetailDialog(detail, trigger);
-      },
-      error: err => {
-        this.viewingId = null;
-        this.toastr.error(resolveSettlementError(err, this.translate));
-      },
+    this.loadDetails(id, trigger, detail => {
+      this.recalcStates.delete(detail.id);
+      this.recalcStates.delete(detail.payoutReference);
     });
   }
 
   onRecalculate(row: SettlementRow): void {
     if (this.recalculatingId || !this.canExecute()) return;
+    const trigger = captureDialogTrigger();
     this.recalculatingId = row.id;
     this.dialog.open<RecalculationDialogComponent, RecalculationDialogData, RecalculationDialogResult>(RecalculationDialogComponent, {
       width: '560px',
       maxWidth: '92vw',
       maxHeight: '92vh',
+      ariaLabelledBy: 'recalculation-dialog-title',
+      // Every row's button stays disabled until afterClosed, so focus is put back there by hand (BUG-3882).
+      restoreFocus: false,
       data: {
         id: row.id,
         payoutReference: row.payoutReference || EMPTY,
@@ -768,10 +881,29 @@ export class SettlementsComponent implements OnInit {
       },
     }).afterClosed().subscribe(result => {
       this.recalculatingId = null;
-      if (!result?.applied) return;
-      this.load();
-      this.refreshDebtsCount();
+      if (result?.applied) {
+        this.load();
+        this.refreshDebtsCount();
+      }
+      this.restoreActionFocus(trigger);
     });
+  }
+
+  /**
+   * BUG-3882: back to the row's button, or to the page heading when that row is gone. After an
+   * applied recalculation the row may lose its button once the reload renders, so it is checked again then.
+   */
+  private restoreActionFocus(trigger: HTMLElement | null): void {
+    if (this.destroyed) return;
+    refocusTriggerOr(trigger, this.cdr, this.listHeading()?.nativeElement);
+    if (this.loading) this.focusAfterLoad = trigger;
+  }
+
+  private settleActionFocus(): void {
+    if (this.destroyed || this.focusAfterLoad === undefined) return;
+    const trigger = this.focusAfterLoad;
+    this.focusAfterLoad = undefined;
+    refocusTriggerOr(trigger, this.cdr, this.listHeading()?.nativeElement);
   }
 
   private fmtDetailDate(value: string | null, withTime = false): string {
@@ -797,7 +929,8 @@ export class SettlementsComponent implements OnInit {
       status: s.status,
       statusKey: meta ? `d3.settlements.status.${meta.key}` : null,
       statusClass: meta?.cls ?? '',
-      searchText: `${name} ${s.payoutReference ?? ''} ${s.bankTransferReference ?? ''}`.toLowerCase(),
+      // BUG-3888: folded the same way as the query, so «C٤٢٣٤» finds «PAY-…-C4234AC7».
+      searchText: normalizeSearchText(`${name} ${s.payoutReference ?? ''} ${s.bankTransferReference ?? ''}`),
       transferredAmount: typeof s.transferredAmount === 'number' ? s.transferredAmount
         : s.status === 'Completed' && typeof s.netAmount === 'number' ? s.netAmount : null,
       transferRef: s.bankTransferReference?.trim() || '',
@@ -808,13 +941,12 @@ export class SettlementsComponent implements OnInit {
   }
 
   private initialsOf(name: string): string {
-    const words = name.split(/\s+/).filter(Boolean);
-    const letters = words.length > 1 ? words[0][0] + words[1][0] : words[0].slice(0, 2);
-    return letters.toUpperCase();
+    return nameInitials(name, { fallback: EMPTY });
   }
 
   private applyFilters(): void {
-    const q = this.searchQuery.trim().toLowerCase();
+    // Arabic / Persian digits as Latin, case and hamza forms folded (BUG-3888).
+    const q = normalizeSearchText(this.searchQuery);
     let list = q ? this.allSettlements.filter(r => r.searchText.includes(q)) : [...this.allSettlements];
     // Every page of the tab is already loaded, so this is the same as ?payoutsOnHold=true on the server.
     if (this.onlyHeld) list = list.filter(r => r.payoutsHeld);

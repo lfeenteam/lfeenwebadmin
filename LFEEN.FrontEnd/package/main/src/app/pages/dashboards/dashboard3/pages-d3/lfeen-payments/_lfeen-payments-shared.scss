@@ -111,7 +111,8 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
   color: $sub;
   min-width: 0;
   input { border: 0; outline: none; background: transparent; flex: 1; min-width: 0; font: inherit; font-size: 14px; color: $ink; }
-  &:focus-within { border-color: var(--d3-slate-400); }
+  // ink-900 + ring like the rest of the admin: slate-400 was 2.56:1 (2.98:1 dark), under 3:1 (BUG-4411).
+  &:focus-within { border-color: var(--d3-ink-900); box-shadow: var(--d3-focus-ring); }
 }
 
 .lp-filter {
@@ -133,7 +134,7 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
   font-size: 14px;
   width: 100%;
   box-sizing: border-box;
-  &:focus { outline: none; border-color: var(--d3-slate-400); }
+  &:focus { outline: none; border-color: var(--d3-ink-900); box-shadow: var(--d3-focus-ring); }
   &.is-set { border-color: $ink; }
   &.is-invalid { border-color: var(--d3-red-500); }
   &:disabled { opacity: 0.6; cursor: not-allowed; }
@@ -325,19 +326,22 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
   text-decoration: none;
   transition: border-color 0.2s ease, background 0.2s ease, opacity 0.2s ease;
 
-  &:hover:not(:disabled) { border-color: var(--d3-ink-400); }
+  &:hover:not(:disabled):not([aria-disabled='true']) { border-color: var(--d3-ink-400); }
   &:focus-visible { outline: 2px solid var(--d3-ink-900); outline-offset: 2px; }
-  &:disabled { cursor: not-allowed; opacity: 0.5; }
+  // aria-disabled (BUG-4112): a busy button keeps focus but looks and acts like a disabled one.
+  &:disabled, &[aria-disabled='true'] { cursor: not-allowed; opacity: 0.5; }
   &.is-busy i-tabler { animation: lp-spin 0.9s linear infinite; }
   &.is-sm { height: 32px; padding: 0 10px; font-size: 12.5px; border-radius: 9px; }
 
   &.is-ghost { border-color: transparent; background: var(--d3-ink-100); }
   &.is-primary { border-color: var(--d3-ink-900); background: var(--d3-ink-900); color: var(--d3-ink-0); }
-  &.is-primary:hover:not(:disabled) { border-color: var(--d3-ink-700); background: var(--d3-ink-700); }
+  &.is-primary:hover:not(:disabled):not([aria-disabled='true']) { border-color: var(--d3-ink-700); background: var(--d3-ink-700); }
   &.is-ok { border-color: var(--d3-emerald-200); background: var(--d3-emerald-50); color: var(--d3-emerald-700); }
   &.is-danger { border-color: var(--d3-red-200); background: var(--d3-red-50); color: var(--d3-red-700); }
-  &.is-danger:hover:not(:disabled) { border-color: var(--d3-red-400); }
-  &.is-danger-solid { border-color: var(--d3-red-600); background: var(--d3-red-600); color: #fff; }
+  &.is-danger:hover:not(:disabled):not([aria-disabled='true']) { border-color: var(--d3-red-400); }
+  // ink-0 is white in light and near-black in dark, where red-600/700 turn light (BUG-3875).
+  &.is-danger-solid { border-color: var(--d3-red-600); background: var(--d3-red-600); color: var(--d3-ink-0); }
+  &.is-danger-solid:hover:not(:disabled):not([aria-disabled='true']) { border-color: var(--d3-red-700); background: var(--d3-red-700); }
 }
 
 .lp-error { display: flex; align-items: flex-start; gap: 6px; margin: 0; color: var(--d3-red-700); font-size: 13px; font-weight: 700; line-height: 1.7; }

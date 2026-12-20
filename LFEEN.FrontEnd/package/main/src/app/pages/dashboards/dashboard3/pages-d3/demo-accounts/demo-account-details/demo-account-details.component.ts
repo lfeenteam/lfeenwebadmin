@@ -12,6 +12,7 @@ import { Subscription } from 'rxjs';
 import { DashboardLoadingComponent } from 'src/app/components/dashboard3/dashboard-loading/dashboard-loading.component';
 import { DashboardEmptyComponent } from 'src/app/components/dashboard3/dashboard-empty/dashboard-empty.component';
 import { AppPluralPipe } from 'src/app/pipes/app-plural.pipe';
+import { canOpenDemoSignupLinks } from 'src/app/guards/page-access';
 import { LoginService } from '../../../services/login/login.service';
 import { DemoAccountsService } from '../../../services/demo-accounts.service';
 import { DemoSignupLinksService } from '../../../services/demo-signup-links.service';
@@ -96,6 +97,8 @@ export class DemoAccountDetailsComponent implements OnInit, OnDestroy {
   readonly canManage = computed(() =>
     this.login.permissions().some(p => p.toLowerCase() === DEMO_PERMISSIONS.manage)
   );
+  /** The links table (and its API) needs DemoSignupLinks.Manage, not DemoAccounts.* (BUG-4157). */
+  readonly canOpenSignupLinks = computed(() => canOpenDemoSignupLinks(this.login.permissions()));
 
   readonly actions = DEMO_ACTION_BUTTONS;
   readonly channelIcons = DEMO_CHANNEL_ICONS;
@@ -346,6 +349,8 @@ export class DemoAccountDetailsComponent implements OnInit, OnDestroy {
     this.linkFromTable = null;
     this.linkLookupPending = false;
     if (account.signupLink || account.channel !== 'None' || !account.loginPhone) return;
+    // Without DemoSignupLinks.Manage the API answers 403 — don't ask.
+    if (!this.canOpenSignupLinks()) return;
 
     const local = toLocalPhone(account.loginPhone);
     const searches = [...new Set([account.loginPhone, local].filter((s): s is string => !!s))];

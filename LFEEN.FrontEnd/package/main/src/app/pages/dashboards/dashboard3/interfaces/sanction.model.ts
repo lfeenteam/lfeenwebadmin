@@ -147,8 +147,14 @@ export interface SanctionState {
 }
 
 export type SanctionTarget =
-  | { type: 'Merchant'; id: string; name: string }
-  | { type: 'Client'; id: string; name: string; phone?: string | null };
+  | {
+      type: 'Merchant'; id: string; name: string; isDemo?: boolean;
+      /** BUG-4103: the account's phone / email — used only to find its demo account when the action is refused. */
+      contacts?: (string | null | undefined)[];
+      /** The account is disabled by the admins (an expired / stopped demo). */
+      isDisabled?: boolean;
+    }
+  | { type: 'Client'; id: string; name: string; phone?: string | null; isDemo?: boolean };
 
 // ── Display helpers ──────────────────────────────────────────────────────
 
@@ -226,10 +232,14 @@ export function parseUtc(value: string | null | undefined): Date | null {
   return isNaN(d.getTime()) ? null : d;
 }
 
-/** Whole days left until `end` (at least 1 while it hasn't passed), or 0 when it has. */
+/**
+ * Days left until `end`, rounded to the nearest whole day (at least 1 while it hasn't passed),
+ * or 0 when it has. Rounding (not ceil) keeps a fresh "1 day" suspension that overshoots by a
+ * few minutes at "1 day left" instead of "2 days" (BUG-4101).
+ */
 export function daysLeft(end: string | null | undefined, now = Date.now()): number {
   const d = parseUtc(end);
   if (!d) return 0;
   const diff = d.getTime() - now;
-  return diff <= 0 ? 0 : Math.ceil(diff / 86_400_000);
+  return diff <= 0 ? 0 : Math.max(1, Math.round(diff / 86_400_000));
 }

@@ -2,7 +2,7 @@ import { inject } from '@angular/core';
 import { CanActivateFn, Router, RouterStateSnapshot, UrlTree } from '@angular/router';
 import { LoginService } from '../pages/dashboards/dashboard3/services/login/login.service';
 import { SidebarService } from '../pages/dashboards/dashboard3/services/sidebar.service';
-import { PAGE_ACCESS, PageAccessKey, canAccessPage, canWriteModule } from './page-access';
+import { PAGE_ACCESS, PageAccessKey, canAccessPage, canWriteModule, hasAllPermissions } from './page-access';
 
 function langOf(state: RouterStateSnapshot): string {
   const lang = state.url.split('/')[1];
@@ -44,6 +44,14 @@ export function pageAccessGuard(key: PageAccessKey): CanActivateFn {
  */
 export function pageWriteGuard(prefixes: string | string[]): CanActivateFn {
   return permissionGuard(perms => canWriteModule(perms, prefixes));
+}
+
+/**
+ * For create/edit pages whose API checks exact permissions: requires every one of
+ * them, e.g. `pageActionGuard('departments.create')` (BUG-4116). Put it after pageAccessGuard.
+ */
+export function pageActionGuard(...permissions: string[]): CanActivateFn {
+  return permissionGuard(perms => hasAllPermissions(perms, permissions));
 }
 
 /**

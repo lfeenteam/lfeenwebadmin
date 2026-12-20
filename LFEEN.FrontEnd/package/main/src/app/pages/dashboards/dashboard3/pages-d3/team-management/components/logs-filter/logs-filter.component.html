@@ -4,6 +4,7 @@
   <div class="logs-search-wrapper position-relative flex-grow-1">
     <i-tabler name="search" class="icon-18 logs-search-icon"></i-tabler>
     <input type="text" class="logs-search-input"
+           [maxLength]="searchMax"
            [value]="searchQuery"
            [placeholder]="'d3.teamManagement.opsLog.filters.searchPlaceholder' | translate"
            (input)="onSearchChange($any($event.target).value)" />
@@ -30,15 +31,16 @@
       <div class="ops-log-action-empty">{{ 'd3.teamManagement.opsLog.filters.noActionsFound' | translate }}</div>
     }
     @for (group of visibleActionGroups; track group.key) {
-      <mat-optgroup [label]="'d3.teamManagement.opsLog.actionGroups.' + group.key | translate">
+      <mat-optgroup [label]="groupLabel(group)">
         @for (code of group.codes; track code) {
-          <mat-option [value]="code">{{ 'd3.teamManagement.opsLog.actions.' + code | translate }}</mat-option>
+          <mat-option [value]="code">{{ actionLabel(group, code) }}</mat-option>
         }
       </mat-optgroup>
     }
   </mat-select>
 
-  <!-- Departments -->
+  <!-- Departments: the list comes from GET /api/departments (Departments.View, BUG-3704) -->
+  @if (showDepts) {
   <mat-select
     class="filter-select-native"
     [value]="selectedDept"
@@ -50,6 +52,7 @@
       <mat-option [value]="opt.value">{{ opt.label }}</mat-option>
     }
   </mat-select>
+  }
 
   <!-- Status -->
   <mat-select
@@ -82,6 +85,15 @@
     <button type="button" class="clear-filters-btn" (click)="onClearFilters()">
       <i-tabler name="filter-off" class="icon-16"></i-tabler>
       {{ 'd3.teamManagement.opsLog.filters.clear' | translate }}
+    </button>
+  }
+
+  <!-- Export the rows of the current filters as CSV (OperationAudits.Export, BUG-4286) -->
+  @if (showExport) {
+    <button type="button" class="export-csv-btn" [disabled]="exporting"
+            [attr.aria-busy]="exporting" (click)="export.emit()">
+      <i-tabler [name]="exporting ? 'loader-2' : 'download'" class="icon-16" [class.spin]="exporting"></i-tabler>
+      {{ (exporting ? 'd3.teamManagement.opsLog.export.exporting' : 'd3.teamManagement.opsLog.export.button') | translate }}
     </button>
   }
 

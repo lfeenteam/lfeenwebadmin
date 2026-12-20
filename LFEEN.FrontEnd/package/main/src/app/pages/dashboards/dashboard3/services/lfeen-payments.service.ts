@@ -1,6 +1,6 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
-import { Observable, map } from 'rxjs';
+import { Observable, catchError, concatMap, from, map, of, switchMap, toArray } from 'rxjs';
 import { environment } from 'src/environments/environment';
 import {
   CapabilitiesRequest, CreateClientRequest, LP_PAGE_SIZE, LimitsRequest, LpListQuery, LpPage, MerchantStatus, MerchantStatusRequest,
@@ -26,6 +26,19 @@ export class LfeenPaymentsService {
 
   private id(v: string): string {
     return encodeURIComponent(v);
+  }
+
+  /**
+   * Why a screen got a bare 404 (no errorCode). With the module off EVERY route answers 404,
+   * so if the cheapest read (GET clients) still works the module is on and only this screen's
+   * route is missing in the Admin API (e.g. contract v2 routes not relayed yet) — saying
+   * "the module is off" then would mislead the admin (QA on TAS-3054, 09/12).
+   */
+  notFoundReason(): Observable<'off' | 'unavailable'> {
+    return this.http.get<unknown>(`${this.url}/clients`).pipe(
+      map(() => 'unavailable' as const),
+      catchError(() => of('off' as const)),
+    );
   }
 
   /** §6.3 filters: only the ones set are sent; status goes comma-separated. */
@@ -55,6 +68,46 @@ export class LfeenPaymentsService {
    */
   merchantsPage(q: LpListQuery): Observable<LpPage<PayMerchant> & { legacy: boolean }> {
     return this.page<PayMerchant>('merchants', q);
+  }
+
+  /**
+   * Every merchant — of one system when `client` (its id) is set — read a page of 100 at a time
+   * (§4.1 v2), so a system's screens are no longer capped at the newest 500 of all merchants.
+   * Pages are read one after another; a merchant that moved across a page boundary meanwhile
+   * is kept once. If the API still answers the v1 array, or the paged call fails, this falls
+   * back to the v1 list filtered here — exactly what the screens showed before.
+   */
+  allMerchants(client?: string | null): Observable<PayMerchant[]> {
+    const size = 100;
+    const maxPages = 50;
+    const mine = (list: PayMerchant[] | null | undefined) =>
+      client ? (list ?? []).filter(m => m.clientKey === client) : (list ?? []);
+    const query = (pageNumber: number): LpListQuery => ({ pageNumber, pageSize: size, client: client || null });
+    const v1 = () => this.merchants(null).pipe(map(mine));
+
+    return this.merchantsPage(query(1)).pipe(
+      switchMap(first => {
+        if (first.legacy) return of(mine(first.items));
+        const pages = Math.min(first.totalPages, maxPages);
+        if (pages <= 1) return of(first.items);
+        const rest = Array.from({ length: pages - 1 }, (_, i) => i + 2);
+        return from(rest).pipe(
+          concatMap(n => this.merchantsPage(query(n)).pipe(map(p => p.items))),
+          toArray(),
+          map(more => [first.items, ...more].flat()),
+        );
+      }),
+      map(list => {
+        const seen = new Set<string>();
+        return list.filter(m => {
+          if (!m?.id) return true;
+          if (seen.has(m.id)) return false;
+          seen.add(m.id);
+          return true;
+        });
+      }),
+      catchError(() => v1()),
+    );
   }
 
   // ===== Payments (§7), refunds (§8), events (§9) — contract v2 =====

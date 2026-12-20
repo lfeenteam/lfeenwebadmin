@@ -1,7 +1,13 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { TranslateService } from '@ngx-translate/core';
 import { transportErrorMessage } from '../../../utils/transport-error.util';
-import { PAYOUT_BLOCK_CODES, PayoutBlockKind } from './settlement.model';
+import {
+  PAYOUT_BLOCK_CODES,
+  PAYOUT_IBAN_MISMATCH_CODE,
+  PAYOUT_STATUS_CONFLICT_CODE,
+  PayoutBlockKind,
+  RELEASE_HOLD_SAME_ADMIN_CODE,
+} from './settlement.model';
 
 /**
  * Settlement errors come in several shapes: a localized validation payload, an
@@ -19,6 +25,10 @@ export function resolveSettlementError(err: unknown, translate: TranslateService
   if (block) return block.message || t(`block.${block.kind}`);
 
   if (isReceiptRequiredError(err)) return t('receiptRequired');
+  if (isReleaseHoldSameAdminError(err)) return t('releaseHoldSameAdmin');
+  // BUG-4183: matched by errorCode whatever the HTTP status (400 or 409) and the message language.
+  if (settlementErrorCode(err) === PAYOUT_IBAN_MISMATCH_CODE) return t('ibanMismatch');
+  if (settlementErrorCode(err) === PAYOUT_STATUS_CONFLICT_CODE) return t('stale');
 
   const transport = transportErrorMessage(err, translate);
   if (transport) return transport;
@@ -49,12 +59,20 @@ export function resolveSettlementError(err: unknown, translate: TranslateService
   return t('generic');
 }
 
+/** `errorCode` (or `code`) from the body, upper-cased; the relay may wrap it once more under `error`. */
+export function settlementErrorCode(err: unknown): string {
+  const body = (err as HttpErrorResponse)?.error;
+  const code = body?.errorCode ?? body?.code ?? body?.error?.errorCode;
+  return typeof code === 'string' ? code.trim().toUpperCase() : '';
+}
+
 /**
- * 409 on execute because confirmedIban no longer matches the IBAN on file — the host
- * changed it after the dialog was opened. Both 409 causes share the CONFLICT code, so
- * the message text is the only way to tell them apart until the backend splits them.
+ * Execute refused because confirmedIban no longer matches the IBAN on file — the host changed it
+ * after the dialog was opened. Identified by PAYOUT_IBAN_MISMATCH (BUG-4183); the English
+ * "confirmedIban" text check stays only for a core that still answers with the generic CONFLICT code.
  */
 export function isIbanMismatchError(err: unknown): boolean {
+  if (settlementErrorCode(err) === PAYOUT_IBAN_MISMATCH_CODE) return true;
   const e = err as HttpErrorResponse;
   const message: string = typeof e?.error?.message === 'string' ? e.error.message : '';
   return e?.status === 409 && message.toLowerCase().includes('confirmediban');
@@ -66,8 +84,18 @@ export function isReceiptRequiredError(err: unknown): boolean {
   return String(body?.errorCode ?? body?.code ?? '').toUpperCase() === 'RECEIPT_REQUIRED';
 }
 
-/** 409 = the payout already moved on (someone else acted, or a retried request landed). */
+/** BUG-3879: 400 on release-hold — the admin who held the payout can't release it (four-eyes rule). */
+export function isReleaseHoldSameAdminError(err: unknown): boolean {
+  const body = (err as HttpErrorResponse)?.error;
+  return String(body?.errorCode ?? body?.code ?? '').toUpperCase() === RELEASE_HOLD_SAME_ADMIN_CODE;
+}
+
+/**
+ * The payout already moved on (someone else acted, or a retried request landed): PAYOUT_STATUS_CONFLICT
+ * at any HTTP status (BUG-4183), or any other 409 that isn't an IBAN mismatch or a block.
+ */
 export function isStaleStateError(err: unknown): boolean {
+  if (settlementErrorCode(err) === PAYOUT_STATUS_CONFLICT_CODE) return true;
   return (err as HttpErrorResponse)?.status === 409 && !isIbanMismatchError(err) && !payoutBlockOf(err);
 }
 

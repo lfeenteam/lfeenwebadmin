@@ -5,7 +5,7 @@
     <div class="cr-head-main">
       <span class="cr-head-icon"><i-tabler name="receipt-refund"></i-tabler></span>
       <div class="cr-head-text">
-        <h2 class="cr-title">
+        <h2 #listHeading class="cr-title" tabindex="-1">
           {{ 'd3.cancellationRefunds.title' | translate }}
           @if (!loadError && totalCount > 0) {
             <!-- totalCount comes from the API, so it covers every page. -->
@@ -88,7 +88,7 @@
         <div class="crx-item" [class.is-open]="open">
           <div class="crx-r cr-row" [class.is-focused]="isFocused(row)" [class.is-queued]="queuedIds.has(row.id)">
             <button type="button" class="crx-tg" [attr.aria-expanded]="open" [attr.aria-controls]="'crx-det-' + row.id"
-                    [attr.aria-label]="'d3.cancellationRefunds.layout.details' | translate" (click)="toggleOpen(row)">
+                    [attr.aria-label]="'d3.cancellationRefunds.aria.details' | translate: { ref: row.bookingNumber || '—' }" (click)="toggleOpen(row)">
               <i-tabler name="chevron-down" class="icon-16"></i-tabler>
             </button>
 
@@ -128,12 +128,14 @@
 
             <span class="crx-acts">
               @if (canManage() && !queuedIds.has(row.id)) {
-                <button type="button" class="crx-btn" [class.is-primary]="manual" [disabled]="busyIds.has(row.id)" (click)="resolve(row)">
+                <button type="button" class="crx-btn" [class.is-primary]="manual" [disabled]="busyIds.has(row.id)" (click)="resolve(row)"
+                        [attr.aria-label]="'d3.cancellationRefunds.aria.resolve' | translate: { ref: row.bookingNumber || '—' }">
                   <i-tabler name="circle-check" class="icon-16"></i-tabler>
                   {{ 'd3.cancellationRefunds.actions.resolve' | translate }}
                 </button>
                 @if (!manual) {
-                  <button type="button" class="crx-btn is-primary" [disabled]="busyIds.has(row.id)" (click)="retry(row)">
+                  <button type="button" class="crx-btn is-primary" [disabled]="busyIds.has(row.id)" (click)="retry(row)"
+                          [attr.aria-label]="'d3.cancellationRefunds.aria.retry' | translate: { ref: row.bookingNumber || '—' }">
                     <i-tabler name="refresh" class="icon-16"></i-tabler>
                     {{ 'd3.cancellationRefunds.actions.retry' | translate }}
                   </button>

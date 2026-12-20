@@ -2,12 +2,15 @@
 
   <!-- Tabs -->
   <div class="tabs-row">
-    <div class="tabs">
+    <!-- BUG-4526: announce the selected category (role=tab + aria-selected), like the other dashboard tab bars. -->
+    <div class="tabs" role="tablist" appRovingFocus [attr.aria-label]="'d3.notifications.tabsLabel' | translate">
       @for (category of categories; track category) {
         <button
           class="tab-btn"
           type="button"
+          role="tab"
           [class.active]="activeCategory() === category"
+          [attr.aria-selected]="activeCategory() === category"
           (click)="setCategory(category)">
           {{ 'd3.notifications.tabs.' + category | translate }}
         </button>
@@ -60,7 +63,7 @@
           [class.unread]="!item.isRead"
           [class.opening]="openingId() === item.id"
           [attr.aria-busy]="openingId() === item.id || null"
-          (click)="open(item)">
+          (click)="open(item, $event)" (auxclick)="open(item, $event)">
 
           <div class="icon-circle" [ngClass]="severityClass(item.type)">
             <i-tabler [name]="iconName(item.type)" class="icon-inner"></i-tabler>
@@ -75,7 +78,7 @@
                 <span class="unread-dot"></span>
               }
             </div>
-            <h4 class="item-title">{{ item.title }}</h4>
+            <h2 class="item-title">{{ item.title }}</h2>
             <p class="item-subtitle">{{ item.body }}</p>
           </div>
 
@@ -85,7 +88,7 @@
               <button
                 class="delete-btn"
                 type="button"
-                [attr.aria-label]="'d3.notifications.delete' | translate"
+                [attr.aria-label]="item.title ? ('d3.notifications.deleteAria' | translate: { name: item.title }) : ('d3.notifications.delete' | translate)"
                 (click)="remove(item, $event)">
                 <i-tabler name="trash" class="icon-16"></i-tabler>
               </button>

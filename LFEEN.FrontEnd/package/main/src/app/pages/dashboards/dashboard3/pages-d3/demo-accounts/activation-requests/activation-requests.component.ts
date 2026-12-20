@@ -126,8 +126,9 @@ export class ActivationRequestsComponent implements OnInit {
         this.totalCount = res.totalCount ?? 0;
         this.totalPages = Math.max(1, res.totalPages ?? 1);
         this.loading = false;
+        // Replace, not push: otherwise Back lands on the bad page again and loops (BUG-4048).
         if (!this.items.length && this.page > this.totalPages) {
-          this.updateQuery({ page: this.totalPages > 1 ? this.totalPages : null });
+          this.updateQuery({ page: this.totalPages > 1 ? this.totalPages : null }, true);
           return;
         }
         if (this.pendingOpenId) this.openPending();
@@ -248,11 +249,12 @@ export class ActivationRequestsComponent implements OnInit {
     return formatLocalizedNumber(value ?? 0, this.currentLang);
   }
 
-  private updateQuery(changes: Record<string, string | number | null>): void {
+  private updateQuery(changes: Record<string, string | number | null>, replaceUrl = false): void {
     this.router.navigate([], {
       relativeTo: this.route,
       queryParams: changes,
       queryParamsHandling: 'merge',
+      replaceUrl,
     });
   }
 }

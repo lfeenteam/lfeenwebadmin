@@ -6,6 +6,9 @@ import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { ToastrService } from 'ngx-toastr';
 import { MatDialog } from '@angular/material/dialog';
 import { BuildingReviewService } from '../../../services/building-review.service';
+import { FORBIDDEN_ACTION_KEY } from '../../../utils/api-error.util';
+import { isForbiddenError } from '../../../utils/transport-error.util';
+import { REVIEW_REJECTION_REASON_MAX, reviewTextTooLongMessage } from '../../../interfaces/review-text-limits.model';
 import {
   PropertyTermCondition,
   TermsReviewPayload,
@@ -61,6 +64,7 @@ export class ReviewTermsComponent implements OnInit {
   private rawEarlyCheckInFrom: string | null = null;
   earlyCheckIn = false;
   rejectionReason = '';
+  readonly reasonMax = REVIEW_REJECTION_REASON_MAX;
   generalRules: Rule[] = [];
   customRules: string[] = [];
   additionalConditions: AdminAdditionalCondition[] = [];
@@ -113,9 +117,10 @@ export class ReviewTermsComponent implements OnInit {
         this.customRules = data.customRules.map(rule => rule.description);
         this.additionalConditions = data.additionalConditions ?? [];
       },
-      error: () => {
+      error: (err) => {
         this.isLoading = false;
-        this.toastr.error(this.translate.instant('d3.toast.errorOp'));
+        // BUG-3836: a 403 says "no permission to view", not a generic failure.
+        this.toastr.error(this.translate.instant(isForbiddenError(err) ? 'd3.state.forbiddenDesc' : 'd3.toast.errorOp'));
       }
     });
   }
@@ -173,8 +178,9 @@ export class ReviewTermsComponent implements OnInit {
         const errorCode = err?.error?.code ?? err?.error?.errorCode;
         const messageKey = errorCode === 'REJECTION_REASON_REQUIRED'
           ? 'd3.buildReview.terms.rejectionReasonRequired'
+          : isForbiddenError(err) ? FORBIDDEN_ACTION_KEY // BUG-3836
           : 'd3.toast.errorOp';
-        this.toastr.error(this.translate.instant(messageKey));
+        this.toastr.error(reviewTextTooLongMessage(errorCode, this.translate) ?? this.translate.instant(messageKey));
       }
     });
   }

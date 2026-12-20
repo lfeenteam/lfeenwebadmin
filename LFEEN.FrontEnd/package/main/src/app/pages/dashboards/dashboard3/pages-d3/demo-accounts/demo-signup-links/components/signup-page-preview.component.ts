@@ -126,16 +126,16 @@ import { InvitationEditorStore } from '../../components/invitation-editor/invita
     }
     .spp__head { display: flex; align-items: center; gap: 10px; }
     .spp__head-icon {
-      width: 32px; height: 32px; border-radius: 10px; background: #F1F5F9; color: #111110;
+      width: 32px; height: 32px; border-radius: 10px; background: var(--d3-slate-100); color: var(--d3-ink-900);
       display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
     }
     .spp__head-text { display: flex; flex-direction: column; min-width: 0; flex: 1 1 auto;
-      strong { font-size: 14px; font-weight: 800; color: #111110; }
-      span { font-size: 11.5px; font-weight: 500; color: #9E9E9A; }
+      strong { font-size: 14px; font-weight: 800; color: var(--d3-ink-900); }
+      span { font-size: 11.5px; font-weight: 500; color: var(--d3-ink-500); }
     }
     .spp__live {
       display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px;
-      font-size: 11px; font-weight: 700; color: #45556C; background: #F8FAFC; border: 1px solid #E2E8F0; white-space: nowrap;
+      font-size: 11px; font-weight: 700; color: var(--d3-slate-600); background: var(--d3-slate-50); border: 1px solid var(--d3-slate-200); white-space: nowrap;
       .da-spin { width: 10px; height: 10px; border-width: 1.5px; }
     }
     .spp__dot { width: 6px; height: 6px; border-radius: 50%; background: #111110; }

@@ -22,7 +22,15 @@ export interface DeleteConfirmDialogData {
   details?: { name: string; meta?: string; icon?: string };
   /** The admin types this word before the confirm button unlocks. */
   typeToConfirm?: string;
+  /** Informational popup: show only the confirm button (no Cancel). Default false. */
+  hideCancel?: boolean;
 }
+
+/**
+ * BUG-4237: spread into every `dialog.open(DeleteConfirmDialogComponent, …)` config so the
+ * dialog container (role="dialog") is named by the title and described by the message.
+ */
+export const DELETE_CONFIRM_A11Y = { ariaLabelledBy: 'd3c-title', ariaDescribedBy: 'd3c-message' } as const;
 
 const TONE_ICONS: Record<ConfirmTone, string> = {
   danger: 'trash',

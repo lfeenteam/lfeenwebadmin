@@ -10,6 +10,7 @@ import { MaterialModule } from 'src/app/material.module';
 import { ReviewConfirmDialogComponent } from '../../../../build-review/review-confirm-dialog/review-confirm-dialog.component';
 import { UnitReviewDecision, UnitsService } from '../../../../../services/units.service';
 import { PermissionService } from '../../../../../services/permission.service';
+import { REVIEW_PERMISSION } from 'src/app/guards/page-access';
 import {
   UnitBasicDataFacility,
   UnitBasicDataResponse,
@@ -25,8 +26,10 @@ import { ReviewEmptyStateComponent } from 'src/app/components/dashboard3/review-
 import { CatalogIconComponent } from 'src/app/components/dashboard3/catalog-icon/catalog-icon.component';
 import { UnitLoadStateComponent } from 'src/app/components/dashboard3/unit-load-state/unit-load-state.component';
 import { UnitReviewStepperComponent } from '../unit-review-stepper/unit-review-stepper.component';
-import { classifyLoadError, extractApiErrorMessage, LoadFailure } from '../../../../../utils/api-error.util';
+import { actionErrorMessage, classifyLoadError, LoadFailure } from '../../../../../utils/api-error.util';
+import { REVIEW_REJECTION_REASON_MAX } from '../../../../../interfaces/review-text-limits.model';
 import { ToastrService } from 'ngx-toastr';
+import { sectionDecisionMessage } from '../../section-decision-message';
 
 @Component({
   selector: 'app-basic-info-review',
@@ -40,6 +43,8 @@ export class BasicInfoReviewComponent implements OnInit, OnDestroy {
   unitData: UnitBasicDataResponse | null = null;
   dynamicRooms: UnitRoomSection[] = [];
   finalNotes = '';
+  /** BUG-3848: column limit of the section rejection reason this field is sent as. */
+  readonly reasonMax = REVIEW_REJECTION_REASON_MAX;
   buildingId = '';
   unitId = '';
   isLoading = false;
@@ -97,6 +102,16 @@ export class BasicInfoReviewComponent implements OnInit, OnDestroy {
 
   get unitDescription(): string { return this.unitData?.description?.trim() ?? ''; }
 
+  // BUG-4172: null → the Admin API doesn't send the field yet, so the section stays
+  // hidden; [] → no views of its own, so the guest sees the property's views.
+  get unitViewTypes(): { name: string; iconKey: string | null; iconUrl: string | null }[] | null {
+    const views = this.unitData?.viewTypes;
+    if (!Array.isArray(views)) return null;
+    return views
+      .map(view => ({ name: view.name?.trim() ?? '', iconKey: view.iconKey ?? null, iconUrl: view.iconUrl ?? null }))
+      .filter(view => !!view.name);
+  }
+
   get unitFacilities(): string[] {
     return this.unitData?.facilities.map(f => f.facilityTypeName) ?? [];
   }
@@ -117,7 +132,7 @@ export class BasicInfoReviewComponent implements OnInit, OnDestroy {
     this.unitId     = this.route.snapshot.paramMap.get('unitId')     ?? '';
     this.isReadOnly = this.route.snapshot.queryParamMap.get('mode') === 'view'
       // BUG-2739: no section decision for an admin who can't write units.
-      || !this.perms.canWrite('units');
+      || !this.perms.has(REVIEW_PERMISSION.unit);
 
     this.loadData();
 
@@ -195,10 +210,11 @@ export class BasicInfoReviewComponent implements OnInit, OnDestroy {
           if (this.buildingId) {
             this.unitsService.setReviewDecision(this.buildingId, this.unitId, 'basicInfo', decision);
           }
+          this.toastr.success(sectionDecisionMessage(this.translate, 'basicInfo', isApprove));
           this.onBack();
         },
         error: (err) => {
-          this.toastr.error(extractApiErrorMessage(err, this.translate.instant('d3.toast.errorOp')));
+          this.toastr.error(actionErrorMessage(err, this.translate, 'd3.toast.errorOp')); // BUG-3836
         }
       });
     });

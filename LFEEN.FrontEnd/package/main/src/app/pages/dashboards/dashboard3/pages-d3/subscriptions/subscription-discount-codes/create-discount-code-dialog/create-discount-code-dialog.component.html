@@ -10,10 +10,11 @@
       <div class="code-row">
         <input id="dc-code" type="text" class="field-input code-input" placeholder="MYCODE"
           [attr.maxlength]="codeMax"
-          [(ngModel)]="code" (ngModelChange)="normalizeCode()" />
+          [(ngModel)]="code" (ngModelChange)="normalizeCode()"
+          [appFieldError]="codeError" fieldErrorId="dc-code-err" />
         <button type="button" class="ghost-btn" (click)="generateCode()">{{ 'd3.discountCodes.create.generate' | translate }}</button>
       </div>
-      @if (codeError) { <span class="field-error">{{ codeError | translate }}</span> }
+      @if (codeError) { <span class="field-error" id="dc-code-err" role="alert">{{ codeError | translate }}</span> }
     </div>
 
     <!-- Service -->
@@ -42,7 +43,8 @@
         <label class="field-label" for="dc-value">{{ 'd3.discountCodes.create.value' | translate }}</label>
         <div class="field-input-wrap">
           <!-- text + appNumericInput, not type=number: that drops Arabic digits «١٥٠» (BUG-2958) -->
-          <input id="dc-value" type="text" inputmode="decimal" appNumericInput="decimal" class="field-input" placeholder="0" [(ngModel)]="discountValue" />
+          <input id="dc-value" type="text" inputmode="decimal" appNumericInput="decimal" class="field-input" placeholder="0" [(ngModel)]="discountValue"
+            [appFieldError]="valueError" fieldErrorId="dc-value-err" />
           @if (isPercentage) {
             <span class="field-suffix">%</span>
           } @else {
@@ -50,7 +52,7 @@
           }
         </div>
         @if (valueError) {
-          <span class="field-error">
+          <span class="field-error" id="dc-value-err" role="alert">
             {{ valueError | translate }}
             @if (valueError === 'd3.discountCodes.create.errors.fixedMax') {
               <span class="error-amount">
@@ -68,10 +70,11 @@
         <div class="form-field">
           <label class="field-label" for="dc-cap">{{ 'd3.discountCodes.create.maxDiscount' | translate }}</label>
           <div class="field-input-wrap">
-            <input id="dc-cap" type="text" inputmode="decimal" appNumericInput="decimal" class="field-input" placeholder="0" [(ngModel)]="maxDiscountAmount" />
+            <input id="dc-cap" type="text" inputmode="decimal" appNumericInput="decimal" class="field-input" placeholder="0" [(ngModel)]="maxDiscountAmount"
+              [appFieldError]="maxDiscountError" fieldErrorId="dc-cap-err" />
             <img [src]="currencyIconSrc" alt="" class="field-suffix-icon" />
           </div>
-          @if (maxDiscountError) { <span class="field-error">{{ maxDiscountError | translate }}</span> }
+          @if (maxDiscountError) { <span class="field-error" id="dc-cap-err" role="alert">{{ maxDiscountError | translate }}</span> }
         </div>
       }
     </div>
@@ -81,15 +84,17 @@
       <label class="field-label">{{ 'd3.discountCodes.create.appliesTo' | translate }}</label>
       <div class="check-group">
         <label class="check-row">
-          <input type="checkbox" [(ngModel)]="appliesToSubscriptionFee" />
+          <input type="checkbox" [(ngModel)]="appliesToSubscriptionFee"
+            [appFieldError]="appliesToError" fieldErrorId="dc-applies-err" />
           <span>{{ 'd3.discountCodes.subscriptionFee' | translate }}</span>
         </label>
         <label class="check-row">
-          <input type="checkbox" [(ngModel)]="appliesToSetupFee" />
+          <input type="checkbox" [(ngModel)]="appliesToSetupFee"
+            [appFieldError]="appliesToError" fieldErrorId="dc-applies-err" />
           <span>{{ 'd3.discountCodes.setupFee' | translate }}</span>
         </label>
       </div>
-      @if (appliesToError) { <span class="field-error">{{ 'd3.discountCodes.create.errors.appliesTo' | translate }}</span> }
+      @if (appliesToError) { <span class="field-error" id="dc-applies-err" role="alert">{{ 'd3.discountCodes.create.errors.appliesTo' | translate }}</span> }
     </div>
 
     <!-- Max redemptions -->
@@ -97,8 +102,9 @@
       <label class="field-label" for="dc-max">{{ 'd3.discountCodes.create.maxRedemptions' | translate }}</label>
       <input id="dc-max" type="text" inputmode="numeric" appNumericInput class="field-input"
         [placeholder]="'d3.discountCodes.create.unlimitedPlaceholder' | translate"
-        [(ngModel)]="maxRedemptions" />
-      @if (redemptionsError) { <span class="field-error">{{ redemptionsError | translate }}</span> }
+        [(ngModel)]="maxRedemptions"
+        [appFieldError]="redemptionsError" fieldErrorId="dc-max-err" />
+      @if (redemptionsError) { <span class="field-error" id="dc-max-err" role="alert">{{ redemptionsError | translate }}</span> }
     </div>
 
     <!-- Dates -->
@@ -130,7 +136,8 @@
       <div class="form-field">
         <span class="field-label">{{ 'd3.discountCodes.create.validTo' | translate }}</span>
         <div class="date-pill-wrap">
-          <button type="button" class="field-input date-pill" [matMenuTriggerFor]="toMenu" #toTrigger="matMenuTrigger">
+          <button type="button" class="field-input date-pill" [matMenuTriggerFor]="toMenu" #toTrigger="matMenuTrigger"
+            [appFieldError]="datesError" fieldErrorId="dc-dates-err">
             <i-tabler name="calendar" class="icon-16 date-icon"></i-tabler>
             <span class="date-label" [class.is-placeholder]="!validTo">{{ dateLabel(validTo) }}</span>
           </button>
@@ -151,7 +158,7 @@
           </ng-template>
         </mat-menu>
       </div>
-      @if (datesError) { <span class="field-error span-2">{{ 'd3.discountCodes.create.errors.dates' | translate }}</span> }
+      @if (datesError) { <span class="field-error span-2" id="dc-dates-err" role="alert">{{ 'd3.discountCodes.create.errors.dates' | translate }}</span> }
     </div>
 
   </div>

@@ -1,8 +1,10 @@
+<!-- BUG-4525: in the list view the card is a row of the units table (cards-units), its columns are cells -->
 <article class="unit-card" [dir]="currentDir"
+  [attr.role]="viewMode === 'list' ? 'row' : null"
   [class.unit-card--list]="viewMode === 'list'"
   [class.stopped]="isLockedDisplay"
   [class.under-review]="!isLockedDisplay"
-  (click)="!isLockedDisplay && goToReview()">
+  (click)="!isLockedDisplay && goToReview($event)" (auxclick)="!isLockedDisplay && goToReview($event)">
 
   @if (viewMode === 'grid') {
     <div class="uc" [class.is-wide]="wide" [class.is-locked]="isLockedDisplay" [class.is-clickable]="!isLockedDisplay"
@@ -10,7 +12,7 @@
       <div class="uc-top">
         <span class="uc-no">{{ unit.unitNumber }}</span>
         <div class="uc-title">
-          <h3 [title]="unit.title">{{ unit.title }}</h3>
+          <h3 [title]="unit.title"><a class="d3-row-link" [attr.href]="reviewHref" tabindex="-1">{{ unit.title }}</a></h3>
           <small>{{ unit.floor }} · {{ unit.capacity }}</small>
         </div>
         <span class="uc-pill" [ngClass]="'is-' + tone">{{ badgeConfig.labelKey | translate }}</span>
@@ -40,7 +42,7 @@
         @if (isLockedDisplay) {
           <span class="uc-locked"><i-tabler name="lock" class="icon-14"></i-tabler>{{ badgeConfig.labelKey | translate }}</span>
         } @else {
-          <button class="uc-view" type="button" (click)="$event.stopPropagation(); goToReview()">
+          <button class="uc-view" type="button" (click)="$event.stopPropagation(); goToReview($event)">
             {{ 'd3.allUnits.layout.reviewUnit' | translate }}
             <i-tabler [name]="currentDir === 'rtl' ? 'arrow-left' : 'arrow-right'" class="icon-16"></i-tabler>
           </button>
@@ -56,28 +58,28 @@
 
   @if (viewMode === 'list') {
     <!-- col 1: unit number -->
-    <div class="list-num-col">
+    <div class="list-num-col" role="cell">
       <span class="unit-num-badge">{{ unit.unitNumber }}</span>
     </div>
 
     <!-- col 2: title + floor/capacity -->
-    <div class="list-info-col">
-      <span class="list-title">{{ unit.title }}</span>
+    <div class="list-info-col" role="cell">
+      <span class="list-title"><a class="d3-row-link" [attr.href]="reviewHref" tabindex="-1">{{ unit.title }}</a></span>
       <span class="list-sub">{{ unit.floor }} · {{ unit.capacity }}</span>
     </div>
 
     <!-- col 3: type -->
-    <div class="list-type-col">
+    <div class="list-type-col" role="cell">
       {{ unit.type }}
     </div>
 
     <!-- col 4: description -->
-    <div class="list-desc-col">
+    <div class="list-desc-col" role="cell">
       {{ unit.description }}
     </div>
 
     <!-- col 5: status badge -->
-    <div class="list-status-col">
+    <div class="list-status-col" role="cell">
       <span class="status-badge" [ngClass]="'status-badge--' + badgeConfig.mod">
         <span class="status-dot"></span>
         {{ badgeConfig.labelKey | translate }}
@@ -85,7 +87,7 @@
     </div>
 
     <!-- col 6: actions -->
-    <div class="list-actions-col">
+    <div class="list-actions-col" role="cell">
       @if (unit.canBan) {
         <app-ban-listing-button
           kind="unit"

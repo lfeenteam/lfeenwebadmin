@@ -10,7 +10,15 @@ import {
   ReactiveFormsModule,
   Validators,
 } from '@angular/forms';
-import { ActivatedRoute, Router, RouterModule } from '@angular/router';
+import {
+  ActivatedRoute,
+  NavigationCancel,
+  NavigationEnd,
+  NavigationError,
+  NavigationSkipped,
+  Router,
+  RouterModule,
+} from '@angular/router';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { TablerIconsModule } from 'angular-tabler-icons';
 import { ToastrService } from 'ngx-toastr';
@@ -21,11 +29,13 @@ import {
   catchError,
   debounceTime,
   distinctUntilChanged,
+  filter,
   map,
   merge,
   of,
   startWith,
   switchMap,
+  take,
   tap,
 } from 'rxjs';
 import { MatSelect } from '@angular/material/select';
@@ -34,9 +44,11 @@ import { CoreService } from 'src/app/services/core.service';
 import { extractApiErrorMessage, extractApiFieldErrors } from '../../utils/api-error.util';
 import { SingleDateCalendarComponent } from '../all-bookings/components/single-date-calendar/single-date-calendar.component';
 import { BookingUnitOption, PublishedUnitsPage } from '../all-bookings/interfaces/booking.model';
+import { PagedListState, PagedQuery } from '../../utils/paged-list-state';
 import { BookingService } from '../all-bookings/services/booking.service';
 import { TimeSelectComponent } from './components/time-select/time-select.component';
 import {
+  OfferExpirationPolicy,
   OfferFormValue,
   PLATFORM_OFFER_BANNER_ACCEPT,
   PLATFORM_OFFER_BANNER_MAX_BYTES,
@@ -46,13 +58,18 @@ import {
   platformOfferBannerRejection,
 } from './interfaces/platform-offer.model';
 import { PlatformOffersService } from './services/platform-offers.service';
-import { appLocale } from 'src/app/utils/locale-format.util';
+import { appLocale, formatAppNumber } from 'src/app/utils/locale-format.util';
 import { PermissionService } from '../../services/permission.service';
 import {
   OFFER_DAYS,
   OFFER_LIMITS,
+  daysFromApi,
   daysOfWeekValidator,
+  dayOf,
+  daysToApi,
+  todayDay,
   discountValueMaxValidator,
+  LoadedExpiration,
   exclusionRowValidator,
   happyHourWindow,
   isOfferId,
@@ -68,6 +85,7 @@ import { ForecastOfferPrefill, parseForecastOfferPrefill } from './platform-offe
 import { AppPluralPipe } from 'src/app/pipes/app-plural.pipe';
 import { FieldErrorDirective } from '../../directives/field-error.directive';
 import { DashboardEmptyComponent } from 'src/app/components/dashboard3/dashboard-empty/dashboard-empty.component';
+import { NumericInputDirective } from '../../directives/numeric-input.directive';
 
 /** A whole number from 0 to `max` (the API binds these fields as int). */
 const wholeCount = (max: number) => [Validators.min(0), maxValueValidator(max), wholeNumberValidator];
@@ -86,7 +104,8 @@ const wholeCount = (max: number) => [Validators.min(0), maxValueValidator(max), 
     TimeSelectComponent,
     AppPluralPipe,
     FieldErrorDirective,
-    DashboardEmptyComponent
+    DashboardEmptyComponent,
+    NumericInputDirective
   ],
   templateUrl: './platform-offer-form.component.html',
   styleUrls: ['./platform-offers.component.scss', './platform-offers-layout.scss'],
@@ -104,10 +123,24 @@ export class PlatformOfferFormComponent implements OnInit, HasUnsavedChanges {
   private toast = inject(ToastrService);
   private code$ = new Subject<string>();
   private destroyRef = inject(DestroyRef);
+  private destroyed = false;
   private reload$ = new Subject<void>();
   private perms = inject(PermissionService);
-  /** BUG-2739: a view-only admin who opens /create or /edit by URL can't save. */
-  readonly canManage = computed(() => this.perms.canWrite(['platformoffers', 'offers']));
+  /**
+   * BUG-2739 / BUG-4090: saving a new offer needs PlatformOffers.Create (POST) and
+   * saving an existing one PlatformOffers.Update (PUT) — the routes check the same.
+   */
+  private readonly can = computed(() => this.perms.actions('platformoffers'));
+  canManage(): boolean {
+    return this.id === undefined ? this.can().create : this.can().update;
+  }
+  /**
+   * BUG-4171: the unit picker searches GET units (Units.View), which PlatformOffers.Create/
+   * Update don't imply. Without it the search isn't sent (it would only answer 403),
+   * "Specific units" can't be picked for a new scope, and a note says why. An offer that
+   * already has specific units keeps them — their names come with the offer itself.
+   */
+  readonly canListUnits = computed(() => this.perms.has('Units.View'));
   dir =computed(() => this.core.getOptionsSignal()().dir);
   id?: number;
   loading = signal(false);
@@ -133,10 +166,13 @@ export class PlatformOfferFormComponent implements OnInit, HasUnsavedChanges {
   unitsFailed = signal(false);
   /** The text in the picker's search box. */
   unitSearchText = signal('');
-  /** The search the shown results belong to (load-more continues it). */
-  private unitQuery = { search: '', page: 1 };
+  /**
+   * Which page to ask for next and what a failed page means (BUG-4205: a failed page is
+   * retried, never skipped). The signals above mirror it for the template.
+   */
+  private unitPaging = new PagedListState<BookingUnitOption>();
   private unitSearch$ = new Subject<string>();
-  private unitLoad$ = new Subject<{ search: string; page: number }>();
+  private unitLoad$ = new Subject<PagedQuery>();
   /**
    * Names of every unit seen so far — search results and the offer's saved units —
    * so a selected unit keeps its name after the search moves on.
@@ -144,6 +180,8 @@ export class PlatformOfferFormComponent implements OnInit, HasUnsavedChanges {
   private unitLabels = new Map<number, string>();
   readonly limits = OFFER_LIMITS;
   days = OFFER_DAYS;
+  /** BUG-3736: the expiration policy + total limit the edited offer came with. */
+  private loadedExpiration: LoadedExpiration | null = null;
   form = this.fb.group(
     {
       internalNameAr: ['', [Validators.required, notBlankValidator, Validators.maxLength(OFFER_LIMITS.nameMax)]],
@@ -181,13 +219,15 @@ export class PlatformOfferFormComponent implements OnInit, HasUnsavedChanges {
       minBookingAmount: [null as number | null, [Validators.min(0), maxValueValidator(OFFER_LIMITS.amountMax)]],
       displayChannel: ['All', Validators.required],
       canBeCombined: [false],
-      expirationPolicy: ['WhicheverFirst'],
+      // BUG-3660: no policy by default — null isn't sent, so the API picks it
+      // (by date when there's no total usage limit).
+      expirationPolicy: [null as OfferExpirationPolicy | null],
       loyaltyPointsMultiplier: [1, Validators.min(0)],
       exclusionPeriods: this.fb.array([]),
       customMessages: this.fb.array([]),
       offerTerms: this.fb.array([]),
     },
-    { validators: offerFormValidator(() => !this.id) },
+    { validators: offerFormValidator(() => !this.id, () => this.loadedExpiration) },
   );
   /** The empty form's values, to start over when the URL moves to another offer. */
   private readonly emptyValue = this.form.getRawValue();
@@ -229,6 +269,7 @@ export class PlatformOfferFormComponent implements OnInit, HasUnsavedChanges {
     return label === key ? '—' : label;
   }
   ngOnInit() {
+    this.destroyRef.onDestroy(() => (this.destroyed = true));
     this.syncCodeValidators();
     this.form.controls.triggerType.valueChanges.subscribe(() =>
       this.syncCodeValidators(),
@@ -318,6 +359,7 @@ export class PlatformOfferFormComponent implements OnInit, HasUnsavedChanges {
   /** Clears everything that belonged to the offer shown before. */
   private resetFor(id: number | undefined) {
     this.id = id;
+    this.loadedExpiration = null;
     this.loading.set(false);
     this.error.set('');
     this.notFound.set(false);
@@ -363,12 +405,14 @@ export class PlatformOfferFormComponent implements OnInit, HasUnsavedChanges {
         map((s) => s.trim()),
         distinctUntilChanged(),
       )
-      .subscribe((search) => this.unitLoad$.next({ search, page: 1 }));
+      .subscribe((search) => this.unitLoad$.next(this.unitPaging.first(search)));
     this.unitLoad$
       .pipe(
+        // BUG-4171: no unit search without Units.View.
+        filter(() => this.canListUnits()),
         // A newer search or page cancels the one in flight, so stale results never land.
         switchMap((q) => {
-          this.unitQuery = q;
+          this.unitPaging.begin(q);
           this.unitsLoading.set(true);
           this.unitsFailed.set(false);
           return this.bookingService
@@ -381,26 +425,20 @@ export class PlatformOfferFormComponent implements OnInit, HasUnsavedChanges {
         }),
       )
       .subscribe(({ q, r }) => {
-        this.unitsLoading.set(false);
         if (!r) {
-          this.unitsFailed.set(true);
-          if (q.page === 1) {
-            this.unitResults.set([]);
-            this.unitHasMore.set(false);
-          }
-          return;
+          this.unitPaging.fail(q);
+        } else {
+          r.items.forEach((u) => this.unitLabels.set(u.id, u.name));
+          this.unitPaging.succeed(q, r);
         }
-        r.items.forEach((u) => this.unitLabels.set(u.id, u.name));
-        if (q.page === 1) this.unitResults.set(r.items);
-        else
-          this.unitResults.update((prev) => {
-            const seen = new Set(prev.map((u) => u.id));
-            return [...prev, ...r.items.filter((u) => !seen.has(u.id))];
-          });
-        this.unitTotal.set(r.totalCount);
-        this.unitHasMore.set(r.hasMore);
+        const p = this.unitPaging;
+        this.unitsLoading.set(p.loading);
+        this.unitsFailed.set(p.failed);
+        this.unitResults.set(p.items);
+        this.unitTotal.set(p.total);
+        this.unitHasMore.set(p.hasMore);
       });
-    this.unitLoad$.next({ search: '', page: 1 });
+    this.unitLoad$.next(this.unitPaging.first(''));
   }
 
   unitSearchChanged(value: string) {
@@ -408,15 +446,17 @@ export class PlatformOfferFormComponent implements OnInit, HasUnsavedChanges {
     this.unitSearch$.next(value);
   }
 
+  /** Scroll / «more»: the page after the last one that arrived — never while loading or after a failure (BUG-4205). */
   loadMoreUnits(e?: Event) {
     e?.stopPropagation();
-    if (this.unitsLoading() || !this.unitHasMore()) return;
-    this.unitLoad$.next({ ...this.unitQuery, page: this.unitQuery.page + 1 });
+    const q = this.unitPaging.next();
+    if (q) this.unitLoad$.next(q);
   }
 
+  /** Asks again for the very page that failed. */
   retryUnits(e?: Event) {
     e?.stopPropagation();
-    this.unitLoad$.next({ ...this.unitQuery });
+    this.unitLoad$.next(this.unitPaging.retry());
   }
 
   private unitPanelScroll?: { el: HTMLElement; fn: () => void };
@@ -426,9 +466,13 @@ export class PlatformOfferFormComponent implements OnInit, HasUnsavedChanges {
    * near its end. The panel lives in an overlay, so the listener is added by hand.
    */
   unitPickerToggled(open: boolean, select: MatSelect, input: HTMLInputElement) {
+    const panelEl = this.unitPanelScroll?.el;
     this.unitPanelScroll?.el.removeEventListener('scroll', this.unitPanelScroll.fn);
     this.unitPanelScroll = undefined;
-    if (!open) return;
+    if (!open) {
+      this.restoreUnitPickerFocus(select, panelEl);
+      return;
+    }
     setTimeout(() => input.focus());
     const el = select.panel?.nativeElement as HTMLElement | undefined;
     if (!el) return;
@@ -439,12 +483,40 @@ export class PlatformOfferFormComponent implements OnInit, HasUnsavedChanges {
     this.unitPanelScroll = { el, fn };
   }
 
+  /** Keys the search box hands on to mat-select (its panel listens for keydown). */
+  private static readonly UNIT_PICKER_KEYS = new Set([
+    'ArrowDown', 'ArrowUp', 'PageDown', 'PageUp', 'Enter', 'Escape', 'Tab',
+  ]);
+
   /**
-   * Keys typed in the search box must not reach mat-select, which would treat
-   * space as "toggle option" and letters as type-ahead. Escape and Tab still close it.
+   * BUG-4218: arrows/Page keys move the active unit, Enter toggles it, Escape and Tab
+   * close the panel — all handled by mat-select once the event reaches its panel.
+   * Text keys stay in the search box (letters would trigger type-ahead); Space stays
+   * there too, since unit names contain spaces, and only toggles the active unit when
+   * the box is empty. Home/End keep moving the caret.
    */
-  unitSearchKeydown(e: KeyboardEvent) {
-    if (e.key !== 'Escape' && e.key !== 'Tab') e.stopPropagation();
+  unitSearchKeydown(e: KeyboardEvent, input: HTMLInputElement) {
+    if (PlatformOfferFormComponent.UNIT_PICKER_KEYS.has(e.key)) return;
+    if (e.key === ' ' && !input.value) return;
+    e.stopPropagation();
+  }
+
+  /** After a unit is picked mat-select focuses its trigger; keep typing in the search box. */
+  unitPicked(select: MatSelect, input: HTMLInputElement) {
+    if (select.panelOpen) setTimeout(() => select.panelOpen && input.focus());
+  }
+
+  /**
+   * mat-select assumes focus never left its trigger, so closing doesn't restore it.
+   * Ours sat in the search box inside the overlay: when that goes, focus would fall
+   * to <body>. Put it back on the select — but leave it alone if it already moved on
+   * (e.g. Tab to the next field).
+   */
+  private restoreUnitPickerFocus(select: MatSelect, panel?: HTMLElement) {
+    const active = document.activeElement;
+    if (!active || active === document.body || !active.isConnected || panel?.contains(active)) {
+      select.focus();
+    }
   }
 
   private unitLabel(id: number) {
@@ -501,7 +573,7 @@ export class PlatformOfferFormComponent implements OnInit, HasUnsavedChanges {
     discountType: 'Percentage',
     appliedTo: 'AllUnits',
     displayChannel: 'All',
-    expirationPolicy: 'WhicheverFirst',
+    expirationPolicy: null,
     canBeCombined: false,
   };
 
@@ -551,6 +623,20 @@ export class PlatformOfferFormComponent implements OnInit, HasUnsavedChanges {
   hasDay(name: 'offerDaysOfWeek' | 'stayDaysOfWeek', day: string): boolean {
     const v = `${this.form.get(name)?.value ?? ''}`.toLowerCase();
     return v.split(',').map((p) => p.trim()).includes(day.toLowerCase());
+  }
+
+  /** No day picked means the offer runs every day (sent as "All"), so "كل الأيام" shows as on. */
+  isAllDays(name: 'offerDaysOfWeek' | 'stayDaysOfWeek'): boolean {
+    return `${this.form.get(name)?.value ?? ''}`.trim() === '';
+  }
+
+  /** "كل الأيام" clears the specific days. */
+  setAllDays(name: 'offerDaysOfWeek' | 'stayDaysOfWeek') {
+    const c = this.form.get(name);
+    if (!c || this.isAllDays(name)) return;
+    c.setValue('');
+    c.markAsDirty();
+    c.markAsTouched();
   }
 
   /** Writes the same CSV the text input used to take ("Sat,Sun"), in week order. */
@@ -606,6 +692,13 @@ export class PlatformOfferFormComponent implements OnInit, HasUnsavedChanges {
       if (!this.unitLabels.has(u.unitId))
         this.unitLabels.set(u.unitId, title || u.unitExternalId || `#${u.unitId}`);
     });
+    // Set before patching: the form re-validates while the values land.
+    const loadedTotal = d.maxTotalUsage;
+    this.loadedExpiration = {
+      policy: d.expirationPolicy ?? null,
+      maxTotalUsage:
+        loadedTotal === null || loadedTotal === undefined || `${loadedTotal}` === '' ? null : Number(loadedTotal),
+    };
     this.form.patchValue({
       ...d,
       offerStartDate: date(d.offerStartDate),
@@ -619,6 +712,9 @@ export class PlatformOfferFormComponent implements OnInit, HasUnsavedChanges {
       // Older API builds send the channel as its number ("1") — map it back to the
       // name so editing an offer keeps its channel; only a truly unknown value is cleared.
       displayChannel: normalizeDisplayChannel(d.displayChannel) ?? '',
+      // The API stores days as "1" / "6,0" / "All"; the day buttons work with names (BUG-3955).
+      offerDaysOfWeek: daysFromApi(d.offerDaysOfWeek),
+      stayDaysOfWeek: daysFromApi(d.stayDaysOfWeek),
     } as any);
     this.banner = undefined;
     this.setPreview(d.banner || '');
@@ -664,32 +760,65 @@ export class PlatformOfferFormComponent implements OnInit, HasUnsavedChanges {
     const v = (c?.value as string) || '';
     return v.length >= 16 ? v.slice(11, 16) : '';
   }
+  // Dirty before the value: the form validator checks a date changed in this edit
+  // against today, and it runs on setValue.
   setDatePart(c: AbstractControl | null, iso: string) {
     if (!c) return;
-    c.setValue(`${iso}T${this.timePart(c) || '00:00'}`);
     c.markAsDirty();
+    c.setValue(`${iso}T${this.timePart(c) || '00:00'}`);
   }
   setTimePart(c: AbstractControl | null, time: string) {
     if (!c) return;
     const datePart = this.datePart(c) || this.todayIso();
-    c.setValue(time ? `${datePart}T${time}` : datePart);
     c.markAsDirty();
+    c.setValue(time ? `${datePart}T${time}` : datePart);
+  }
+  /**
+   * First day a calendar can pick: today, or a later day it must not precede (the
+   * start, for an end date). A saved past value still shows as selected. Only a lower
+   * bound — an upper one would grey out every later day with no reason shown.
+   */
+  notBefore(...after: unknown[]): string {
+    return [todayDay(), ...after.map(dayOf)].reduce((a, b) => (b > a ? b : a));
   }
   private todayIso() {
     const d = new Date();
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   }
+  /**
+   * Sets an exclusion day (BUG-4170). Exclusion periods are whole days, so the value
+   * is the date alone ("YYYY-MM-DD") — the API applies only the date.
+   */
+  setDay(c: AbstractControl | null, iso: string) {
+    if (!c) return;
+    // Dirty first: the row validator checks a changed day against today.
+    c.markAsDirty();
+    c.setValue(iso);
+    // A start picked after the row's end moves the end to the same day (one night),
+    // instead of leaving the row red until the end is picked again.
+    const end = c.parent?.get('endDate');
+    if (end && c === c.parent?.get('startDate') && dayOf(end.value) && dayOf(end.value) < iso) {
+      end.markAsDirty();
+      end.setValue(iso);
+    }
+  }
   dateTimeLabel(c: AbstractControl | null) {
+    const formatted = this.dateLabel(c);
+    return formatted
+      ? `${formatted} - ${this.formatTime12(this.timePart(c) || '00:00')}`
+      : '';
+  }
+  /** "15 Dec 2026" — the day alone, for the exclusion periods. */
+  dateLabel(c: AbstractControl | null) {
     const iso = this.datePart(c);
     if (!iso) return '';
     const [y, m, d] = iso.split('-').map(Number);
     const locale = appLocale(this.dir() === 'rtl' ? 'ar' : 'en');
-    const formatted = new Intl.DateTimeFormat(locale, {
+    return new Intl.DateTimeFormat(locale, {
       day: 'numeric',
       month: 'short',
       year: 'numeric',
     }).format(new Date(y, m - 1, d));
-    return `${formatted} - ${this.formatTime12(this.timePart(c) || '00:00')}`;
   }
   timeLabel(hhmm: string | null | undefined) {
     return hhmm ? this.formatTime12(hhmm) : '';
@@ -766,6 +895,9 @@ export class PlatformOfferFormComponent implements OnInit, HasUnsavedChanges {
     return {
       ...trim(raw),
       code: normalizeOfferCode(raw['code']),
+      // Names → the API's numbers (0 = Sunday); no day picked is sent as "All" (BUG-3955).
+      offerDaysOfWeek: daysToApi(raw['offerDaysOfWeek']),
+      stayDaysOfWeek: daysToApi(raw['stayDaysOfWeek']),
       exclusionPeriods: rows('exclusionPeriods'),
       customMessages: rows('customMessages'),
       offerTerms: rows('offerTerms'),
@@ -775,8 +907,9 @@ export class PlatformOfferFormComponent implements OnInit, HasUnsavedChanges {
     return this.fb.group(
       {
         id: [v.id],
-        startDate: [v.startDate?.slice(0, 16) || '', Validators.required],
-        endDate: [v.endDate?.slice(0, 16) || '', Validators.required],
+        // Whole days (BUG-4170): a loaded "2026-09-16T00:00:00" becomes "2026-09-16".
+        startDate: [dayOf(v.startDate), Validators.required],
+        endDate: [dayOf(v.endDate), Validators.required],
         reason: [v.reason || '', Validators.maxLength(OFFER_LIMITS.nameMax)],
       },
       { validators: exclusionRowValidator },
@@ -786,15 +919,15 @@ export class PlatformOfferFormComponent implements OnInit, HasUnsavedChanges {
     return this.fb.group({
       id: [v.id],
       type: [v.type || 'None', Validators.required],
-      messageAr: [v.messageAr || '', [Validators.required, notBlankValidator]],
-      messageEn: [v.messageEn || '', [Validators.required, notBlankValidator]],
+      messageAr: [v.messageAr || '', [Validators.required, notBlankValidator, Validators.maxLength(OFFER_LIMITS.messageMax)]],
+      messageEn: [v.messageEn || '', [Validators.required, notBlankValidator, Validators.maxLength(OFFER_LIMITS.messageMax)]],
     });
   }
   term(v: any = {}) {
     return this.fb.group({
       id: [v.id],
-      termAr: [v.termAr || '', [Validators.required, notBlankValidator]],
-      termEn: [v.termEn || '', [Validators.required, notBlankValidator]],
+      termAr: [v.termAr || '', [Validators.required, notBlankValidator, Validators.maxLength(OFFER_LIMITS.termMax)]],
+      termEn: [v.termEn || '', [Validators.required, notBlankValidator, Validators.maxLength(OFFER_LIMITS.termMax)]],
       order: [
         v.order ?? this.terms.length + 1,
         [
@@ -828,7 +961,7 @@ export class PlatformOfferFormComponent implements OnInit, HasUnsavedChanges {
         return key('maxLength', { max: e['maxlength'].requiredLength });
       if (e['min'])
         return key(e['min'].min > 0 ? 'positive' : 'notNegative');
-      if (e['maxValue']) return key('maxValue', { max: e['maxValue'].max.toLocaleString() });
+      if (e['maxValue']) return key('maxValue', { max: this.formatLimit(e['maxValue'].max) });
       if (e['wholeNumber']) return key('wholeNumber');
       if (e['codePattern']) return key('codePattern');
       if (e['days']) return key('days');
@@ -843,13 +976,9 @@ export class PlatformOfferFormComponent implements OnInit, HasUnsavedChanges {
   /** Translated error for an exclusion row. */
   rowError(row: AbstractControl): string {
     if (!(row.touched || row.dirty || this.submitted) || row.valid) return '';
-    const k = row.hasError('exclusionRange')
-      ? 'exclusionRange'
-      : row.hasError('exclusionOutside')
-        ? 'exclusionOutside'
-        : row.get('reason')?.hasError('maxlength')
-          ? 'maxLength'
-          : 'rowIncomplete';
+    const k = (['exclusionRange', 'exclusionPast', 'exclusionOutside'] as const).find(
+      (e) => row.hasError(e),
+    ) ?? (row.get('reason')?.hasError('maxlength') ? 'maxLength' : 'rowIncomplete');
     return this.tr.instant(`d3.platformOffers.validation.${k}`, {
       max: OFFER_LIMITS.nameMax,
     });
@@ -863,10 +992,27 @@ export class PlatformOfferFormComponent implements OnInit, HasUnsavedChanges {
     if (order?.value !== null && order?.value !== '') {
       if (order?.hasError('min')) return key('positive');
       if (order?.hasError('maxValue'))
-        return key('maxValue', { max: OFFER_LIMITS.orderMax.toLocaleString() });
+        return key('maxValue', { max: this.formatLimit(OFFER_LIMITS.orderMax) });
       if (order?.hasError('wholeNumber')) return key('wholeNumber');
     }
+    // BUG-4037: a too-long term says so instead of "complete the row".
+    if (['termAr', 'termEn'].some((f) => row.get(f)?.hasError('maxlength')))
+      return key('maxLength', { max: this.formatLimit(OFFER_LIMITS.termMax) });
     return key('rowIncomplete');
+  }
+
+  /** Error under a custom-message row: the length limit when it fails, else "complete the row" (BUG-4037). */
+  messageRowError(row: AbstractControl): string {
+    const key = (k: string, p?: object) =>
+      this.tr.instant(`d3.platformOffers.validation.${k}`, p);
+    if (['messageAr', 'messageEn'].some((f) => row.get(f)?.hasError('maxlength')))
+      return key('maxLength', { max: this.formatLimit(OFFER_LIMITS.messageMax) });
+    return key('rowIncomplete');
+  }
+
+  /** A limit in a validation message, in the panel's language (Latin digits) — never the browser's (BUG-4080). */
+  private formatLimit(max: number): string {
+    return formatAppNumber(max, this.dir() === 'rtl' ? 'ar' : 'en');
   }
 
   submitted = false;
@@ -898,6 +1044,13 @@ export class PlatformOfferFormComponent implements OnInit, HasUnsavedChanges {
 
   confirmDiscard(): Promise<boolean> {
     return confirmLeaveUnsaved(this.dialog);
+  }
+
+  /** The save in flight (BUG-3885): leaving meanwhile waits for it instead of warning. */
+  private saveInFlight: Promise<boolean> | null = null;
+
+  pendingSave(): Promise<boolean> | null {
+    return this.saveInFlight;
   }
 
   @HostListener('window:beforeunload', ['$event'])
@@ -985,6 +1138,13 @@ export class PlatformOfferFormComponent implements OnInit, HasUnsavedChanges {
     // The offer the admin is saving, kept even if the URL moves on while the request runs.
     const id = this.id;
     const value = this.cleanValue();
+    let settle: (ok: boolean) => void = () => {};
+    const inFlight = new Promise<boolean>((resolve) => (settle = resolve));
+    this.saveInFlight = inFlight;
+    const finish = (ok: boolean) => {
+      if (this.saveInFlight === inFlight) this.saveInFlight = null;
+      settle(ok);
+    };
     const onDone = (newId?: number) => {
       this.saved = true;
       this.toast.success(this.tr.instant('d3.platformOffers.saved'));
@@ -992,12 +1152,14 @@ export class PlatformOfferFormComponent implements OnInit, HasUnsavedChanges {
       // before the (async) navigation lands would let one more click create a duplicate offer.
       const savedId = id || (typeof newId === 'number' && newId > 0 ? newId : undefined);
       const target = savedId ? [...this.listLink(), savedId] : this.listLink();
-      this.router.navigate(target).then(
-        (ok) => !ok && this.saving.set(false),
-        () => this.saving.set(false),
-      );
+      // BUG-3885: the admin clicked away while saving and that navigation waits on this save
+      // in the leave guard. Let it go where the admin asked instead of replacing it with ours.
+      if (this.router.getCurrentNavigation()) this.leaveAfterNavigation(id, target);
+      else this.goAfterSave(target);
+      finish(true);
     };
     const onErr = (e: unknown) => {
+      finish(false);
       this.saving.set(false);
       // The form now shows another offer: its fields must not get this save's errors.
       if (this.id !== id) {
@@ -1031,5 +1193,48 @@ export class PlatformOfferFormComponent implements OnInit, HasUnsavedChanges {
       this.service
         .create(value, this.banner)
         .subscribe({ next: (r) => onDone(r), error: onErr });
+  }
+
+  /** After a save: to the saved offer (or the list). The button stays locked until it lands. */
+  private goAfterSave(target: unknown[]) {
+    this.router.navigate(target).then(
+      (ok) => !ok && this.saving.set(false),
+      () => this.saving.set(false),
+    );
+  }
+
+  /**
+   * The save landed while the admin's own navigation was waiting on it. That navigation
+   * normally leaves this page; if it ends with the form still here (cancelled, or blocked
+   * further on), fall back to the usual post-save page so a saved form is never left
+   * open to be submitted again.
+   */
+  private leaveAfterNavigation(savedOfferId: number | undefined, target: unknown[]) {
+    this.router.events
+      .pipe(
+        filter(
+          (e) =>
+            e instanceof NavigationEnd ||
+            e instanceof NavigationCancel ||
+            e instanceof NavigationError ||
+            e instanceof NavigationSkipped,
+        ),
+        take(1),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe(() =>
+        // A redirect starts its navigation right after the cancel: let it begin first.
+        setTimeout(() => {
+          if (this.destroyed) return;
+          if (this.router.getCurrentNavigation()) {
+            this.leaveAfterNavigation(savedOfferId, target);
+          } else if (this.id !== savedOfferId) {
+            // The admin went to another offer on this same form: they are where they asked.
+            this.saving.set(false);
+          } else {
+            this.goAfterSave(target);
+          }
+        }),
+      );
   }
 }

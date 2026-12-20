@@ -85,6 +85,8 @@
   font-weight: 600;
   color: var(--d3-ink-900);
   white-space: pre-line;
+  // Long unbroken text (e.g. a pasted URL) wraps inside the card, like the host note.
+  overflow-wrap: anywhere;
 }
 
 .arp-buttons {

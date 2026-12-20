@@ -313,4 +313,11 @@
   display: flex;
   justify-content: center;
   margin-top: 16px;
+
+  // BUG-3839: the theme's #0085DB on white is 3.9:1; the d3 ink token passes 4.5:1.
+  .mat-mdc-outlined-button:not(:disabled) {
+    --mdc-outlined-button-label-text-color: var(--d3-ink-900, #111110);
+    --mat-button-outlined-label-text-color: var(--d3-ink-900, #111110);
+    color: var(--d3-ink-900, #111110);
+  }
 }

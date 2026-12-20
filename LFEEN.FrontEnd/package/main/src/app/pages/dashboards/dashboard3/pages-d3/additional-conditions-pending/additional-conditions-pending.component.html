@@ -11,7 +11,7 @@
     </div>
     <label class="acp-search">
       <i-tabler name="search" class="icon-16"></i-tabler>
-      <input type="search" [(ngModel)]="search" (ngModelChange)="onSearch($event)"
+      <input type="search" [maxLength]="searchMax" [(ngModel)]="search" (ngModelChange)="onSearch($event)"
         [placeholder]="'d3.additionalConditions.searchPlaceholder' | translate">
     </label>
   </header>
@@ -19,7 +19,7 @@
   <!-- Status summary of the active level; each part filters the list -->
   <section class="acp-summary">
     <div class="acp-total">
-      <small>{{ 'd3.additionalConditions.layout.total' | translate }}</small>
+      <small>{{ (search.trim() ? 'd3.additionalConditions.layout.totalSearch' : 'd3.additionalConditions.layout.total') | translate }}</small>
       <b>{{ summary ? summaryTotal : '—' }}</b>
       <em>{{ ('d3.additionalConditions.layout.totalIn.' + activeTab) | translate }}</em>
     </div>
@@ -31,7 +31,7 @@
           <i class="is-rejected" [style.flex-grow]="summary.rejected"></i>
         }
       </div>
-      <div class="acp-parts" role="tablist">
+      <div class="acp-parts" role="tablist" appRovingFocus>
         @for (view of views; track view) {
           <button type="button" role="tab" class="acp-part" [attr.aria-selected]="activeView === view"
             [attr.title]="('d3.additionalConditions.layout.status.' + view) | translate" (click)="setView(view)">
@@ -46,7 +46,7 @@
 
   <!-- Levels -->
   <div class="acp-bar">
-    <div class="acp-tabs" role="tablist">
+    <div class="acp-tabs" role="tablist" appRovingFocus [appScrollHint]="activeTab">
       @if (thumb) {
         <span class="acp-tabs__thumb" aria-hidden="true" [class.is-ready]="thumbReady"
           [style.width.px]="thumb.width" [style.height.px]="thumb.height"

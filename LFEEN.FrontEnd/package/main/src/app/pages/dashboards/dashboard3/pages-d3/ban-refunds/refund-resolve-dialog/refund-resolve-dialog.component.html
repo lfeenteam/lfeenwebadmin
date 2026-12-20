@@ -10,12 +10,18 @@
     </button>
   </div>
 
+  <div class="rf-body">
   <p class="rf-desc">
-    {{ 'd3.banRefunds.resolveDialog.desc' | translate: { booking: data.row.bookingNumber || '—', amount: amountText + ' ' + data.currencyLabel } }}
+    @if (isSar) {
+      <!-- The riyal symbol, like the list — not the text «ر.س» -->
+      {{ descSentence.before }}<span style="white-space: nowrap">{{ amountText }}&nbsp;<app-lp-riyal></app-lp-riyal></span>{{ descSentence.after }}
+    } @else {
+      {{ 'd3.banRefunds.resolveDialog.desc' | translate: { booking: data.row.bookingNumber || '—', amount: amountText + ' ' + data.currencyLabel } }}
+    }
   </p>
 
   <!-- BUG-1481: two ways to close — refunded through the gateway, or settled without a refund. -->
-  <div class="rr-modes" role="radiogroup" [attr.aria-label]="'d3.banRefunds.resolveDialog.modeLabel' | translate">
+  <div class="rr-modes" role="radiogroup" appRovingFocus [attr.aria-label]="'d3.banRefunds.resolveDialog.modeLabel' | translate">
     <button type="button" role="radio" class="rr-mode" [class.is-active]="mode === 'gateway'"
       [attr.aria-checked]="mode === 'gateway'" [disabled]="submitting" (click)="setMode('gateway')">
       <i-tabler name="credit-card" class="icon-16"></i-tabler>
@@ -33,13 +39,14 @@
       {{ 'd3.banRefunds.resolveDialog.reasonLabel' | translate }} <span class="rr-req">*</span>
     </label>
     <select id="br-resolve-reason" name="reasonCategory" class="rf-input rr-select"
-      [(ngModel)]="reasonCategory" [disabled]="submitting" [class.has-error]="submitted && reasonError">
+      [(ngModel)]="reasonCategory" [disabled]="submitting" [class.has-error]="submitted && reasonError"
+      [appFieldError]="submitted && reasonError" fieldErrorId="br-resolve-reason-err">
       <option [ngValue]="null" disabled>{{ 'd3.banRefunds.resolveDialog.reasonPlaceholder' | translate }}</option>
       @for (opt of reasonOptions; track opt.value) {
         <option [ngValue]="opt.value">{{ opt.labelKey | translate }}</option>
       }
     </select>
-    @if (submitted && reasonError) { <span class="rf-error">{{ reasonError | translate }}</span> }
+    @if (submitted && reasonError) { <span class="rf-error" id="br-resolve-reason-err" role="alert">{{ reasonError | translate }}</span> }
   }
 
   @if (showsAmount) {
@@ -47,10 +54,18 @@
       {{ (isWalletCredit ? 'd3.banRefunds.resolveDialog.walletAmountLabel' : 'd3.banRefunds.resolveDialog.amountLabel') | translate }}
       <span class="rr-req">*</span>
     </label>
-    <input id="br-resolve-amount" name="amount" class="rf-input" type="number" inputmode="decimal" min="0" step="0.01"
-      dir="ltr" [(ngModel)]="amount" [disabled]="submitting" [class.has-error]="submitted && amountError" />
+    <!-- text + appNumericInput, not type=number: that drops Arabic digits «١٥٠» (BUG-3887) -->
+    <input id="br-resolve-amount" name="amount" class="rf-input" type="text" inputmode="decimal" appNumericInput="decimal"
+      dir="ltr" [(ngModel)]="amount" [disabled]="submitting" [class.has-error]="submitted && amountError"
+      [appFieldError]="submitted && amountError" fieldErrorId="br-resolve-amount-err" />
     @if (submitted && amountError) {
-      <span class="rf-error">{{ amountError | translate: { amount: amountText, currency: data.currencyLabel } }}</span>
+      <span class="rf-error" id="br-resolve-amount-err" role="alert">
+        @if (isSar && amountErrorSentence.hasAmount) {
+          {{ amountErrorSentence.before }}<span style="white-space: nowrap">{{ amountText }}&nbsp;<app-lp-riyal></app-lp-riyal></span>{{ amountErrorSentence.after }}
+        } @else {
+          {{ amountError | translate: { amount: amountText, currency: data.currencyLabel } }}
+        }
+      </span>
     } @else if (isWalletCredit) {
       <span class="rf-hint">{{ 'd3.banRefunds.resolveDialog.walletAmountHint' | translate }}</span>
     }
@@ -70,11 +85,12 @@
   <textarea id="br-resolve-note" name="note" class="rf-textarea" rows="3"
     [maxlength]="noteMax" [(ngModel)]="note" [disabled]="submitting"
     [class.has-error]="submitted && noteError"
+    [appFieldError]="submitted && noteError" fieldErrorId="br-resolve-note-err"
     [placeholder]="(mode === 'noRefund' ? 'd3.banRefunds.resolveDialog.justificationPlaceholder' : 'd3.banRefunds.resolveDialog.notePlaceholder') | translate"></textarea>
   @if (mode === 'noRefund') {
     <div class="rf-row">
       @if (submitted && noteError) {
-        <span class="rf-error">{{ noteError | translate: { min: noteMin } }}</span>
+        <span class="rf-error" id="br-resolve-note-err" role="alert">{{ noteError | translate: { min: noteMin } }}</span>
       } @else {
         <span class="rf-hint">{{ 'd3.banRefunds.resolveDialog.justificationHint' | translate: { min: noteMin } }}</span>
       }
@@ -84,20 +100,22 @@
     <label class="rf-label rf-label--gap" for="br-resolve-attachment">{{ 'd3.banRefunds.resolveDialog.attachmentLabel' | translate }}</label>
     <input id="br-resolve-attachment" name="attachmentUrl" class="rf-input" type="url" dir="ltr"
       [(ngModel)]="attachmentUrl" [disabled]="submitting" [class.has-error]="submitted && attachmentError"
+      [appFieldError]="submitted && attachmentError" fieldErrorId="br-resolve-attachment-err"
       placeholder="https://" />
     @if (submitted && attachmentError) {
-      <span class="rf-error">{{ attachmentError | translate }}</span>
+      <span class="rf-error" id="br-resolve-attachment-err" role="alert">{{ attachmentError | translate }}</span>
     } @else {
       <span class="rf-hint">{{ 'd3.banRefunds.resolveDialog.attachmentHint' | translate }}</span>
     }
   }
 
   @if (serverError) {
-    <div class="rf-server-error" role="alert">
+    <div class="rf-server-error" role="alert" tabindex="-1">
       <i-tabler name="alert-circle"></i-tabler>
       <span>{{ serverError }}</span>
     </div>
   }
+  </div>
 
   <div class="rf-actions">
     <button type="button" class="rf-cancel" [disabled]="submitting" (click)="close()">{{ 'd3.listingBan.dialog.cancelBtn' | translate }}</button>

@@ -18,10 +18,14 @@ export function formatDecimal(value: number, lang: string): string {
   }).format(value);
 }
 
-/** Money without a currency symbol; the template renders the riyal icon next to it. */
+/**
+ * Money without a currency symbol; the template renders the riyal icon next to it.
+ * Always two decimals ("337.50", "80.00", "0.00") so amounts side by side on the same
+ * card share one shape (BUG-3852).
+ */
 export function formatMoney(value: number, lang: string): string {
   return new Intl.NumberFormat(dashboardLocale(lang), {
-    minimumFractionDigits: 0,
+    minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   }).format(value);
 }

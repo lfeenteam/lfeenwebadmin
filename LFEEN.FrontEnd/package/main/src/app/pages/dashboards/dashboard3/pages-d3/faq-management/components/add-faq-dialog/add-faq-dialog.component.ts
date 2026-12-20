@@ -22,6 +22,7 @@ import { FaqService } from '../../services/faq.service';
 import { wholeNumberValidator } from '../../../../utils/number-validators';
 import { NumericInputDirective } from '../../../../directives/numeric-input.directive';
 import { translatePlural } from 'src/app/pipes/app-plural.pipe';
+import { guardDialogDismiss, textChanged } from 'src/app/utils/guard-dialog-dismiss.util';
 
 /** Length rules on the trimmed text, so whitespace-only input counts as empty. */
 function trimmedText(min: number, max: number): ValidatorFn {
@@ -99,6 +100,21 @@ export class AddFaqDialogComponent {
         labelAr: department,
       };
     }
+
+    this.initialValue = this.faqForm.getRawValue();
+    this.initialDept = this.selectedDept?.value ?? null;
+    // Esc / backdrop ask first when something was typed; never while saving (BUG-4246).
+    guardDialogDismiss({ dialogRef, isDirty: () => this.isDirty, isBusy: () => this.saving, close: () => this.close() });
+  }
+
+  private readonly initialValue: Record<string, unknown>;
+  private readonly initialDept: string | null;
+
+  /** Compared with what the dialog opened with, so typing then deleting isn't an edit. */
+  private get isDirty(): boolean {
+    const value = this.faqForm.getRawValue();
+    return Object.keys(this.initialValue).some(key => textChanged(value[key], this.initialValue[key]))
+      || (this.selectedDept?.value ?? null) !== this.initialDept;
   }
 
   get isEditMode(): boolean {
@@ -188,14 +204,12 @@ export class AddFaqDialogComponent {
       : this.faqService.createArticle(payload);
 
     this.saving = true;
-    this.dialogRef.disableClose = true;
     request$.subscribe({
       // Stays saving on success: the dialog is still on screen during its close
       // animation, and re-enabling the buttons there would allow a second save.
       next: dto => this.dialogRef.close(dto),
       error: err => {
         this.saving = false;
-        this.dialogRef.disableClose = false;
         this.applySaveError(err);
       }
     });

@@ -231,13 +231,14 @@
                 <i-tabler [name]="c.open ? 'chevron-up' : 'chevron-down'" class="agv-chevron"></i-tabler>
               </button>
               <div class="agv-clause-tools">
-                <button type="button" class="agv-link-danger" (click)="removeClause(i)">{{ 'd3.agreements.actions.delete' | translate }}</button>
-                <button type="button" class="agv-tool" [disabled]="first" (click)="moveClause(i, -1)"
-                  [attr.aria-label]="'d3.agreements.form.moveUp' | translate">
+                <button type="button" class="agv-link-danger" (click)="removeClause(i)"
+                  [attr.aria-label]="'d3.agreements.aria.deleteClause' | translate: { num: labels.num(i + 1), name: clauseHeading(c) }">{{ 'd3.agreements.actions.delete' | translate }}</button>
+                <button type="button" class="agv-tool" data-move="up" [disabled]="first" (click)="moveClause(i, -1)"
+                  [attr.aria-label]="'d3.agreements.aria.moveUp' | translate: { num: labels.num(i + 1) }">
                   <i-tabler name="arrow-up"></i-tabler>
                 </button>
-                <button type="button" class="agv-tool" [disabled]="last" (click)="moveClause(i, 1)"
-                  [attr.aria-label]="'d3.agreements.form.moveDown' | translate">
+                <button type="button" class="agv-tool" data-move="down" [disabled]="last" (click)="moveClause(i, 1)"
+                  [attr.aria-label]="'d3.agreements.aria.moveDown' | translate: { num: labels.num(i + 1) }">
                   <i-tabler name="arrow-down"></i-tabler>
                 </button>
                 <!-- Mouse/touch only: the keyboard and screen readers use the move up/down buttons beside it (BUG-3503) -->

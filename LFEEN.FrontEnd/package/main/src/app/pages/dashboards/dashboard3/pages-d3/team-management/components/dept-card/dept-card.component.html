@@ -12,7 +12,7 @@
     </div>
 
     <!-- Title -->
-    <h4 class="f-s-20 f-w-900 m-b-4 dept-title">{{ dept.name || (currentLang === 'ar' ? dept.nameAr : dept.nameEn) }}</h4>
+    <h2 class="f-s-20 f-w-900 m-b-4 dept-title">{{ displayName }}</h2>
 
     <!-- Description -->
     <p class="dept-description m-b-20">{{ dept.description || (currentLang === 'ar' ? dept.descriptionAr : dept.descriptionEn) }}</p>
@@ -24,14 +24,16 @@
           <span class="info-icon"><i-tabler name="user-cog" class="icon-16"></i-tabler></span>
           {{ 'd3.teamManagement.deptCard.manager' | translate }}
         </div>
-        <span class="info-value manager-name">
+        <span class="info-value manager-name"
+          [matTooltip]="managersTooltip"
+          [matTooltipDisabled]="!managersTooltip">
           @if (dept.managers.length) {
-            {{ dept.managers[0].fullName }}
+            <span class="manager-text">{{ dept.managers[0].fullName }}</span>
             @if (dept.managers.length > 1) {
               <span class="more-chip">+{{ dept.managers.length - 1 }}</span>
             }
           } @else {
-            <span class="text-muted">{{ dept.managerFullName || '---' }}</span>
+            <span class="manager-text text-muted">{{ dept.managerFullName || '---' }}</span>
           }
         </span>
       </div>
@@ -48,7 +50,8 @@
     <!-- Action Buttons -->
     <div class="dept-actions d-flex gap-8">
       <button mat-flat-button color="dark" class="flex-grow-1 permissions-btn"
-        [routerLink]="['../permissions', dept.id]">
+        [routerLink]="['../permissions', dept.id]"
+        [attr.aria-label]="displayName ? ('d3.teamManagement.deptCard.permissionsAria' | translate: { name: displayName }) : null">
         <div class="d-flex align-items-center justify-content-center gap-8">
           <i-tabler name="shield-check" class="icon-16"></i-tabler>
           {{ 'd3.teamManagement.deptCard.permissions' | translate }}
@@ -58,7 +61,7 @@
         class="view-btn icon-40 p-0 min-width-40 d-flex align-items-center justify-content-center"
         [routerLink]="[dept.id]"
         [matTooltip]="'d3.teamManagement.deptCard.view' | translate"
-        [attr.aria-label]="'d3.teamManagement.deptCard.view' | translate">
+        [attr.aria-label]="displayName ? ('d3.teamManagement.deptCard.viewAria' | translate: { name: displayName }) : ('d3.teamManagement.deptCard.view' | translate)">
         <i-tabler name="eye" class="icon-20"></i-tabler>
       </button>
     </div>

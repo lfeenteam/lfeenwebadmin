@@ -5,7 +5,7 @@ import { TablerIconsModule } from 'angular-tabler-icons';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { ToastrService } from 'ngx-toastr';
 import { Observable, Subscription, catchError, filter, forkJoin, map, of, switchMap } from 'rxjs';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, ParamMap, Router } from '@angular/router';
 import { MaterialModule } from 'src/app/material.module';
 import { DashboardEmptyComponent } from 'src/app/components/dashboard3/dashboard-empty/dashboard-empty.component';
 import { DashboardLoadingComponent } from 'src/app/components/dashboard3/dashboard-loading/dashboard-loading.component';
@@ -18,8 +18,11 @@ import { resolveSubscriptionError } from '../interfaces/subscription-error.util'
 import { RequestDetailDrawerComponent } from './request-detail-drawer/request-detail-drawer.component';
 import { orderStatusKind, OrderStatusKind } from './request-status.util';
 import { serviceVisual } from '../interfaces/service-visual.util';
-import { appLocale } from 'src/app/utils/locale-format.util';
+import { appLocale, formatSarAmount } from 'src/app/utils/locale-format.util';
 import { AppPluralPipe } from 'src/app/pipes/app-plural.pipe';
+import { nameInitials } from 'src/app/pages/dashboards/dashboard3/utils/user-initials.util';
+import { ShellScrollRestorationService } from 'src/app/pages/dashboards/dashboard3/services/shell-scroll-restoration.service';
+import { RovingFocusDirective } from '../../../directives/roving-focus.directive';
 
 type RequestTab = 'all' | 'pending' | 'succeeded' | 'cancelled' | 'failed';
 
@@ -58,7 +61,7 @@ const STATUS_BY_TAB: Record<RequestTab, SubscriptionOrderStatus | undefined> = {
 @Component({
   selector: 'app-subscription-requests',
   standalone: true,
-  imports: [CommonModule, MaterialModule, TablerIconsModule, TranslateModule, DashboardEmptyComponent, DashboardLoadingComponent, RequestDetailDrawerComponent, AppPluralPipe],
+  imports: [CommonModule, MaterialModule, TablerIconsModule, TranslateModule, DashboardEmptyComponent, DashboardLoadingComponent, RequestDetailDrawerComponent, AppPluralPipe, RovingFocusDirective],
   templateUrl: './subscription-requests.component.html',
   styleUrls: ['./subscription-requests.component.scss', './subscription-requests-layout.scss']
 })
@@ -70,6 +73,8 @@ export class SubscriptionRequestsComponent implements OnInit {
   private breakpoints = inject(BreakpointObserver);
   private route = inject(ActivatedRoute);
   private router = inject(Router);
+  /** The d3 shell's scroller; optional so the page still works (and tests) outside the shell. */
+  private readonly shellScroll = inject(ShellScrollRestorationService, { optional: true });
 
   /** Phone width (same 576px breakpoint as the card layout): the pager shows fewer numbers. */
   private compactPager = false;
@@ -118,7 +123,12 @@ export class SubscriptionRequestsComponent implements OnInit {
         this.catalogById = new Map(catalog.map(c => [c.id, c]));
         this.rebuildRows();
       });
-    this.load();
+    // BUG-3952: the tab and page live in the URL so a copied link opens on them. Followed (not
+    // read once) since the side menu reuses this page when only the query changes; the first
+    // emission (synchronous) sets the state and makes the first load.
+    this.route.queryParamMap
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(q => this.applyUrl(q));
     this.loadPendingCount();
     this.loadTabCounts();
 
@@ -177,6 +187,11 @@ export class SubscriptionRequestsComponent implements OnInit {
       : './assets/images/logos/saudi-riyal.svg';
   }
 
+  /** Accessible name of the riyal icon — the icon is always the riyal glyph, so name it per UI language (BUG-4379). */
+  get currencyIconAlt(): string {
+    return this.currentLang === 'en' ? 'SAR' : 'ريال سعودي';
+  }
+
   get currencyIconEn(): boolean {
     return this.currentLang === 'en';
   }
@@ -199,13 +214,13 @@ export class SubscriptionRequestsComponent implements OnInit {
       : this.translate.instant(`d3.subscriptionRequests.tabs.${row.kind}`);
   }
 
-  /** Names of the services hidden behind "+N". */
+  /** Names of the services counted by "+N": every service after the first, whose name is shown (BUG-4058). */
   moreServicesTooltip(row: RequestRow): string {
-    return row.services.slice(MAX_SERVICE_ICONS).map(s => s.name).join('\n');
+    return row.services.slice(1).map(s => s.name).join('\n');
   }
 
   fmtAmount(value: number): string {
-    return value.toLocaleString(appLocale(this.currentLang), { maximumFractionDigits: 2 });
+    return formatSarAmount(value, this.currentLang);
   }
 
   formatDate(row: RequestRow): string {
@@ -225,6 +240,7 @@ export class SubscriptionRequestsComponent implements OnInit {
         // The page we asked for no longer exists (orders dropped out) — go to the last one.
         if (!page.data.length && this.totalCount > 0 && this.currentPage > this.totalPages) {
           this.currentPage = this.totalPages;
+          this.syncUrl();
           this.load();
           return;
         }
@@ -262,10 +278,43 @@ export class SubscriptionRequestsComponent implements OnInit {
     this.loadTabCounts();
   }
 
+  /** The tab/page last read from or written to the URL — skips the echo of our own writes. */
+  private urlKey = '';
+
+  private applyUrl(q: ParamMap): void {
+    const t = q.get('tab');
+    const tab = this.tabs.find(x => x.value === t)?.value ?? 'all';
+    const n = Number(q.get('page'));
+    const page = Number.isInteger(n) && n >= 1 ? n : 1;
+    const key = `${tab}:${page}`;
+    if (key === this.urlKey) return;
+    const tabChanged = tab !== this.activeTab;
+    this.urlKey = key;
+    this.activeTab = tab;
+    this.currentPage = page;
+    this.load();
+    if (tabChanged) setTimeout(() => this.moveThumb());
+  }
+
+  /** Writes the tab and page to the URL — defaults stay out of it. */
+  private syncUrl(): void {
+    this.urlKey = `${this.activeTab}:${this.currentPage}`;
+    this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: {
+        tab: this.activeTab === 'all' ? null : this.activeTab,
+        page: this.currentPage > 1 ? this.currentPage : null,
+      },
+      queryParamsHandling: 'merge',
+      replaceUrl: true,
+    });
+  }
+
   setTab(tab: RequestTab): void {
     if (tab === this.activeTab) return;
     this.activeTab = tab;
     this.currentPage = 1;
+    this.syncUrl();
     this.load();
     this.thumbReady = true;
     setTimeout(() => this.moveThumb());
@@ -295,9 +344,7 @@ export class SubscriptionRequestsComponent implements OnInit {
   }
 
   initials(name: string): string {
-    const words = name.trim().split(/\s+/).filter(Boolean);
-    if (!words.length) return '-';
-    return (words.length > 1 ? words[0][0] + words[1][0] : words[0].slice(0, 2)).toUpperCase();
+    return nameInitials(name, { fallback: '-' });
   }
 
   /** A short reference for the order: the first block of its id. */
@@ -311,6 +358,11 @@ export class SubscriptionRequestsComponent implements OnInit {
 
   isFree(row: RequestRow): boolean {
     return row.order.totalAmount === 0 && !!row.order.items.length && row.order.items[0].billingModel === 'Free';
+  }
+
+  /** BUG-3923: the order has at least one free-trial line (a Paid service at 0 for now). */
+  hasTrial(row: RequestRow): boolean {
+    return row.order.items.some(i => i.isTrial === true);
   }
 
   // Sliding tab thumb (same pattern as the other redesigned pages)
@@ -354,6 +406,8 @@ export class SubscriptionRequestsComponent implements OnInit {
   changePage(page: number): void {
     if (page < 1 || page > this.totalPages || page === this.currentPage) return;
     this.currentPage = page;
+    this.syncUrl();
+    this.shellScroll?.scrollToTop();
     this.load();
   }
 

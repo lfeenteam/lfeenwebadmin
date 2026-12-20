@@ -134,13 +134,15 @@ $graphite: linear-gradient(135deg, #5a5853 0%, #34332f 45%, #1a1a19 100%);
 :host-context(.dark-theme) .rq-tabs button[aria-selected='true'] span:not(.is-hot) { background: rgba(17, 17, 16, 0.12); }
 
 // ── Table ──
-.rq-card { overflow: hidden; border: 1px solid var(--d3-ink-200); border-radius: 22px; background: var(--d3-ink-0); }
+// Rows turn into cards from the card's own width, not the viewport's: with the sidebar open
+// a 1024 screen leaves ~700px (BUG-3929). See @container rq-list below.
+.rq-card { overflow: hidden; border: 1px solid var(--d3-ink-200); border-radius: 22px; background: var(--d3-ink-0); container-type: inline-size; container-name: rq-list; }
 .rq-pad { padding: 16px; }
 .rq-scroll { overflow-x: auto; overflow-y: hidden; }
 
+// No fixed min-width: 900px was wider than the box at 1024/768 and hid "Details" (BUG-3929).
 .rq-table {
   width: 100%;
-  min-width: 900px;
   border-collapse: collapse;
 
   th { height: 44px; padding: 0 14px; border-bottom: 1px solid var(--d3-ink-200); background: var(--d3-ink-25); color: var(--d3-ink-500); font-size: 12px; font-weight: 800; text-align: start; white-space: nowrap; }
@@ -169,6 +171,18 @@ $graphite: linear-gradient(135deg, #5a5853 0%, #34332f 45%, #1a1a19 100%);
   small { display: block; color: var(--d3-ink-500); font-family: ui-monospace, Consolas, monospace; font-size: 11px; font-weight: 600; text-align: start; }
 }
 
+// Merchant and service names are free text: two lines at most, full name in the title.
+.rq-m__text, .rq-svcs__text { min-width: 0; }
+.rq-m__text b, .rq-svcs__text b {
+  display: -webkit-box;
+  max-width: 200px;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow-wrap: anywhere;
+}
+
 .rq-av {
   display: inline-flex;
   flex: none;
@@ -190,6 +204,15 @@ $graphite: linear-gradient(135deg, #5a5853 0%, #34332f 45%, #1a1a19 100%);
 
   b { display: block; font-size: 13px; font-weight: 800; }
   small { display: block; color: var(--d3-ink-500); font-size: 11.5px; font-weight: 700; }
+}
+
+// The "+N" tooltip lists the other services, one per line (BUG-4058). It renders in the
+// overlay, outside this component, hence ::ng-deep.
+::ng-deep .rq-services-tooltip .mdc-tooltip__surface {
+  white-space: pre-line;
+  text-align: start;
+  max-width: 320px;
+  line-height: 1.8;
 }
 
 .rq-stack {
@@ -238,6 +261,9 @@ $graphite: linear-gradient(135deg, #5a5853 0%, #34332f 45%, #1a1a19 100%);
 }
 
 .rq-free { display: inline-flex; align-items: center; height: 24px; padding: 0 10px; border-radius: 999px; background: var(--d3-green-50); color: var(--d3-green-700); font-size: 12px; font-weight: 800; }
+// BUG-3923: free-trial order (or an order that includes a trial line).
+.rq-trial { display: inline-flex; align-items: center; height: 24px; padding: 0 10px; border-radius: 999px; background: var(--d3-violet-50); color: var(--d3-violet-700); font-size: 12px; font-weight: 800; white-space: nowrap; }
+.rq-trial--sub { height: 20px; margin-inline-start: 6px; padding: 0 8px; font-size: 11px; font-weight: 700; }
 
 .rq-pill {
   display: inline-flex;
@@ -256,7 +282,7 @@ $graphite: linear-gradient(135deg, #5a5853 0%, #34332f 45%, #1a1a19 100%);
   &::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
   &.is-succeeded { border-color: var(--d3-green-200); background: var(--d3-green-50); color: var(--d3-green-700); }
   &.is-pending { border-color: var(--d3-amber-200); background: var(--d3-amber-50); color: var(--d3-amber-800); }
-  &.is-failed { border-color: var(--d3-red-200); background: var(--d3-red-50); color: var(--d3-red-600); }
+  &.is-failed { border-color: var(--d3-red-200); background: var(--d3-red-50); color: var(--d3-red-700); }
 }
 
 .rq-go {
@@ -317,6 +343,33 @@ $graphite: linear-gradient(135deg, #5a5853 0%, #34332f 45%, #1a1a19 100%);
 }
 
 .rq-ellipsis { display: inline-flex; align-items: center; padding: 0 4px; }
+
+// Field labels show only on cards.
+.rq-mlabel { display: none; }
+
+// Cards when the box is too narrow for six columns (1024 with the sidebar open, tablets,
+// phones): merchant on top, the fields two per line, "Details" at the end (BUG-3929).
+// 800: in English the six columns need ~790px.
+@container rq-list (max-width: 800px) {
+  .rq-table thead { display: none; }
+  .rq-table, .rq-table tbody { display: block; width: 100%; }
+
+  .rq-table tbody tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px 14px;
+    padding: 14px 16px;
+    border-bottom: 1px solid var(--d3-ink-100);
+
+    &:last-child { border-bottom: 0; }
+  }
+
+  .rq-table td { display: block; min-width: 0; padding: 0; border: 0; }
+  .rq-table td:first-child, .rq-table td.rq-col-act { grid-column: 1 / -1; }
+  .rq-table td.rq-col-act { width: auto; text-align: start !important; }
+  .rq-m__text b, .rq-svcs__text b { max-width: 100%; }
+  .rq-mlabel { display: block; margin-bottom: 4px; color: var(--d3-ink-500); font-size: 10px; font-weight: 800; }
+}
 
 @media (max-width: 560px) {
   .rq-figs { width: 100%; > div { flex: 1; min-width: 0; } }

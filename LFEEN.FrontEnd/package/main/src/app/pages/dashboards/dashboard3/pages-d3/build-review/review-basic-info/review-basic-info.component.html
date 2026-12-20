@@ -4,7 +4,7 @@
   <section class="tw-grid tw-grid-cols-2 tw-gap-3 lg:tw-grid-cols-4">
     @for (s of [
       { icon: 'stairs', key: 'd3.buildReview.layout.statFloors', value: totalFloors },
-      { icon: 'door', key: 'd3.buildReview.layout.statUnits', value: totalUnits },
+      { icon: 'door', key: 'd3.buildReview.layout.statCapacity', value: totalUnits },
       { icon: 'list-details', key: 'd3.buildReview.layout.statServices', value: amenities.length },
       { icon: 'eye', key: 'd3.buildReview.layout.statViews', value: viewTypes.length }
     ]; track s.key; let i = $index) {
@@ -25,8 +25,62 @@
   <!-- ===== Content ===== -->
   <div class="tw-flex tw-min-w-0 tw-flex-col tw-gap-4">
 
+    <!-- BUG-4500: the host edited a published building — what guests see now vs. the edit -->
+    @if (isPendingUpdate) {
+      <section class="bi-card bi-update tw-animate-rise" style="animation-delay: 80ms">
+        <div class="bi-update__banner">
+          <i-tabler name="alert-triangle" class="icon-18"></i-tabler>
+          <p class="tw-m-0">{{ 'd3.buildReview.basicInfo.pendingUpdate.banner' | translate }}</p>
+        </div>
+        @if (changeRows.length) {
+          <h3 class="bi-head__title tw-mb-2.5 tw-mt-3.5">{{ 'd3.buildReview.basicInfo.pendingUpdate.changesTitle' | translate }}</h3>
+          <div class="tw-flex tw-flex-col tw-gap-2">
+            @for (row of changeRows; track row.rawField) {
+              <div class="bi-diff">
+                <b class="bi-diff__label">{{ row.labelKey ? (row.labelKey | translate) : row.rawField }}</b>
+                @if (row.current !== null || row.next !== null) {
+                  <div class="bi-diff__pair">
+                    <span class="bi-diff__old">
+                      <small>{{ 'd3.buildReview.basicInfo.pendingUpdate.currentLabel' | translate }}</small>
+                      <span>{{ row.current ?? '—' }}</span>
+                    </span>
+                    <span class="bi-diff__new">
+                      <small>{{ 'd3.buildReview.basicInfo.pendingUpdate.pendingLabel' | translate }}</small>
+                      <span>{{ row.next ?? '—' }}</span>
+                    </span>
+                  </div>
+                }
+                @if (row.added.length || row.removed.length) {
+                  <div class="tw-flex tw-flex-wrap tw-gap-1.5">
+                    @for (item of row.added; track $index) {
+                      <span class="bi-diff__chip is-added">
+                        <i-tabler name="plus" class="icon-12"></i-tabler>{{ item }}
+                      </span>
+                    }
+                    @for (item of row.removed; track $index) {
+                      <span class="bi-diff__chip is-removed">
+                        <i-tabler name="minus" class="icon-12"></i-tabler>{{ item }}
+                      </span>
+                    }
+                  </div>
+                }
+                @if (row.current === null && row.next === null && !row.added.length && !row.removed.length) {
+                  <small class="tw-text-xs tw-text-site-sub">{{ 'd3.buildReview.basicInfo.pendingUpdate.changedNoDetail' | translate }}</small>
+                }
+              </div>
+            }
+          </div>
+        } @else {
+          <p class="tw-m-0 tw-mt-2.5 tw-text-xs tw-text-site-sub">{{ 'd3.buildReview.basicInfo.pendingUpdate.noFieldChanges' | translate }}</p>
+        }
+      </section>
+    }
+
     <!-- Identity + features -->
-    <section class="bi-card tw-animate-rise" style="animation-delay: 120ms">
+    <section class="bi-card tw-animate-rise" style="animation-delay: 120ms" [class.bi-card--changed]="isBlockChanged('identity')">
+      @if (isBlockChanged('identity')) {
+        <span class="bi-changed-tag"><i-tabler name="edit" class="icon-12"></i-tabler>{{ 'd3.buildReview.basicInfo.pendingUpdate.changedTag' | translate }}</span>
+      }
       <div class="tw-grid tw-gap-4 lg:tw-grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
         <div class="tw-min-w-0">
           <div class="tw-mb-3.5 tw-flex tw-items-center tw-gap-3.5 tw-border-0 tw-border-b tw-border-solid tw-border-site-line tw-pb-3.5">
@@ -96,13 +150,16 @@
     </section>
 
     <!-- Floors: a light drawing of the building beside the list; hovering one lights the other -->
-    <section class="bi-card tw-animate-rise" style="animation-delay: 180ms">
+    <section class="bi-card tw-animate-rise" style="animation-delay: 180ms" [class.bi-card--changed]="isBlockChanged('floors')">
       <div class="bi-head">
         <span class="bi-head__ic"><i-tabler name="stairs" class="icon-18"></i-tabler></span>
         <h3 class="bi-head__title">{{ 'd3.buildReview.basicInfo.floorsTitle' | translate }}</h3>
-        <span class="bi-count">{{ 'd3.buildReview.basicInfo.floorsTotalLabel' | translate }} {{ totalFloors }} {{ 'd3.buildReview.basicInfo.floorsUnit' | translate }}</span>
+        @if (isBlockChanged('floors')) {
+          <span class="bi-changed-tag"><i-tabler name="edit" class="icon-12"></i-tabler>{{ 'd3.buildReview.basicInfo.pendingUpdate.changedTag' | translate }}</span>
+        }
+        <span class="bi-count">{{ 'd3.buildReview.basicInfo.floorsTotalLabel' | translate }} {{ 'd3.buildReview.basicInfo.floorsCount' | appPlural: totalFloors }}</span>
         @if (floors.length > 0) {
-          <span class="bi-count">{{ 'd3.buildReview.layout.unitsTotal' | translate: { count: totalUnits } }}</span>
+          <span class="bi-count">{{ 'd3.buildReview.layout.capacityTotal' | translate: { count: totalUnits } }}</span>
         }
       </div>
       @if (floors.length > 0) {
@@ -142,10 +199,13 @@
     </section>
 
     <!-- Services & amenities as tiles -->
-    <section class="bi-card tw-animate-rise" style="animation-delay: 240ms">
+    <section class="bi-card tw-animate-rise" style="animation-delay: 240ms" [class.bi-card--changed]="isBlockChanged('amenities')">
       <div class="bi-head">
         <span class="bi-head__ic"><i-tabler name="list-details" class="icon-18"></i-tabler></span>
         <h3 class="bi-head__title">{{ 'd3.buildReview.basicInfo.amenitiesTitle' | translate }}</h3>
+        @if (isBlockChanged('amenities')) {
+          <span class="bi-changed-tag"><i-tabler name="edit" class="icon-12"></i-tabler>{{ 'd3.buildReview.basicInfo.pendingUpdate.changedTag' | translate }}</span>
+        }
         @if (highlightedAmenities.length) {
           <span class="tw-inline-flex tw-items-center tw-gap-1.5 tw-text-xs tw-font-bold tw-text-site-sub">
             <span class="tw-grid tw-h-4 tw-w-4 tw-place-items-center tw-rounded-full tw-bg-green-600 tw-text-white"><i-tabler name="star" class="icon-10"></i-tabler></span>
@@ -189,16 +249,18 @@
         </label>
         <textarea id="bi-notes" rows="4"
           [(ngModel)]="rejectionReason"
+          [attr.maxlength]="reasonMax"
           [placeholder]="'d3.buildReview.basicInfo.notesPlaceholder' | translate"
           class="tw-box-border tw-w-full tw-resize-none tw-rounded-xl tw-border tw-border-solid tw-border-site-line tw-px-3 tw-py-2.5 tw-font-cairo tw-text-[13px] tw-leading-relaxed tw-text-site-ink tw-outline-none tw-transition-shadow tw-duration-hover placeholder:tw-text-site-faint focus:tw-border-site-ink focus:tw-shadow-[0_0_0_3px_rgba(17,17,16,0.06)]"></textarea>
+        <div class="tw-mt-1 tw-text-end tw-text-[11px] tw-tabular-nums tw-text-site-faint"><span dir="ltr">{{ (rejectionReason || '').length }} / {{ reasonMax }}</span></div>
         <div class="tw-mt-3 tw-flex tw-flex-col tw-gap-2 sm:tw-flex-row xl:tw-flex-col">
           <button type="button" (click)="confirmDecision('Approved')" [disabled]="isLoading || isSubmitting"
-            class="tw-inline-flex tw-h-11 tw-flex-1 tw-cursor-pointer tw-items-center tw-justify-center tw-gap-2 tw-rounded-xl tw-border-0 tw-bg-site-ink tw-font-cairo tw-text-sm tw-font-extrabold tw-text-white tw-transition-colors tw-duration-hover hover:enabled:tw-bg-black disabled:tw-cursor-not-allowed disabled:tw-opacity-40">
+            class="tw-inline-flex tw-h-11 tw-flex-1 xl:tw-flex-none tw-cursor-pointer tw-items-center tw-justify-center tw-gap-2 tw-rounded-xl tw-border-0 tw-bg-site-ink tw-font-cairo tw-text-sm tw-font-extrabold tw-text-white tw-transition-colors tw-duration-hover hover:enabled:tw-bg-black disabled:tw-cursor-not-allowed disabled:tw-opacity-40">
             <i-tabler name="circle-check" class="icon-18"></i-tabler>
             {{ 'd3.buildReview.basicInfo.approveBtn' | translate }}
           </button>
           <button type="button" (click)="confirmDecision('Rejected')" [disabled]="isLoading || isSubmitting"
-            class="tw-inline-flex tw-h-11 tw-flex-1 tw-cursor-pointer tw-items-center tw-justify-center tw-gap-2 tw-rounded-xl tw-border tw-border-solid tw-border-red-200 tw-bg-white tw-font-cairo tw-text-sm tw-font-extrabold tw-text-red-600 tw-transition-colors tw-duration-hover hover:enabled:tw-bg-red-50 disabled:tw-cursor-not-allowed disabled:tw-opacity-40">
+            class="tw-inline-flex tw-h-11 tw-flex-1 xl:tw-flex-none tw-cursor-pointer tw-items-center tw-justify-center tw-gap-2 tw-rounded-xl tw-border tw-border-solid tw-border-red-200 tw-bg-white tw-font-cairo tw-text-sm tw-font-extrabold tw-text-red-600 tw-transition-colors tw-duration-hover hover:enabled:tw-bg-red-50 disabled:tw-cursor-not-allowed disabled:tw-opacity-40">
             <i-tabler name="circle-x" class="icon-18"></i-tabler>
             {{ 'd3.buildReview.basicInfo.rejectBtn' | translate }}
           </button>

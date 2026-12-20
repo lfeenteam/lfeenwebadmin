@@ -1,5 +1,18 @@
 import { appLocale } from './locale-format.util';
 
+/** The API rejects a pageNumber above this with 400 VALIDATION_ERROR. */
+export const MAX_PAGE_NUMBER = 100_000;
+
+/**
+ * A ?page= value from the URL, made safe to send as pageNumber: a non-integer or < 1 → 1,
+ * anything above the API limit → the limit. A page past the real last page still reaches
+ * the API (200, empty) so the list can step back to its last page (BUG-3837).
+ */
+export function readPageParam(raw: string | null | undefined): number {
+  const page = Number(raw);
+  return Number.isInteger(page) && page >= 1 ? Math.min(MAX_PAGE_NUMBER, page) : 1;
+}
+
 /**
  * Builds a compact page-number list for a pager, e.g. [1, 2, 3, '...', 8, 9, 10].
  * `edgeCount` controls how many pages are shown around the current page / far edge

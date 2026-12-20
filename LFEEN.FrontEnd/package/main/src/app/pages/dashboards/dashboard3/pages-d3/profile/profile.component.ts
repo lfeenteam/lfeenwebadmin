@@ -14,6 +14,7 @@ import { PlatformSettingsService } from '../../services/platform-settings.servic
 import { AdminNotificationsStore } from '../../services/admin-notifications-store.service';
 import { NotificationKeys, UserNotificationPreference } from '../../interfaces/platform-settings.model';
 import { TwoFactorSettingsComponent } from './components/two-factor/two-factor-settings.component';
+import { nameInitials } from 'src/app/pages/dashboards/dashboard3/utils/user-initials.util';
 
 @Component({
   selector: 'app-profile',
@@ -54,8 +55,7 @@ export class ProfileComponent implements OnInit {
   /** Admins have no photo: two initials of the name ("Super Admin" → "SA"). */
   get initials(): string {
     const name: string = this.loginService.getUser()?.fullName || this.loginService.getUser()?.email || '';
-    const words = name.trim().split(/\s+/).filter(Boolean);
-    return words.slice(0, 2).map(w => w.charAt(0)).join('').toUpperCase() || '?';
+    return nameInitials(name, { fallback: '?', singleWord: 1 });
   }
 
   /** The signed-in roles, as the header shows them. */

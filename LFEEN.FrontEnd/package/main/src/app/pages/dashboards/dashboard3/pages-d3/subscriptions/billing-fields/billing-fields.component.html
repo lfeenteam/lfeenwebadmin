@@ -4,7 +4,7 @@
   @if (showModel) {
     <div class="bf-field">
       <span class="bf-label" [id]="idPrefix + '-model-label'">{{ 'd3.subscriptions.serviceSettings.billingModelLabel' | translate }}</span>
-      <div class="bf-choices bf-choices--3" role="radiogroup" [attr.aria-labelledby]="idPrefix + '-model-label'">
+      <div class="bf-choices bf-choices--3" role="radiogroup" appRovingFocus [attr.aria-labelledby]="idPrefix + '-model-label'">
         @for (m of models; track m.value) {
           <button type="button" class="bf-choice" role="radio"
             [class.active]="value.billingModel === m.value"
@@ -27,7 +27,7 @@
     <!-- How the service is charged -->
     <div class="bf-field">
       <span class="bf-label" [id]="idPrefix + '-style-label'">{{ 'd3.billingFields.style' | translate }} <span class="bf-required">*</span></span>
-      <div class="bf-choices" role="radiogroup" [attr.aria-labelledby]="idPrefix + '-style-label'">
+      <div class="bf-choices" role="radiogroup" appRovingFocus [attr.aria-labelledby]="idPrefix + '-style-label'">
         @for (s of styles; track s.value) {
           <button type="button" class="bf-choice" role="radio"
             [class.active]="value.billingStyle === s.value"
@@ -75,7 +75,8 @@
         </label>
         @if (value.hasSetupFee) {
           <div class="bf-input-wrap">
-            <input [id]="idPrefix + '-setup-price'" type="number" min="0.01" step="0.01" class="bf-input"
+            <!-- text + appNumericInput, not type=number: that drops Arabic digits «١٥٠» (BUG-3887) -->
+            <input [id]="idPrefix + '-setup-price'" type="text" inputmode="decimal" appNumericInput="decimal" class="bf-input"
               [disabled]="disabled"
               [placeholder]="'d3.billingFields.setupFeePrice' | translate"
               [attr.aria-label]="'d3.billingFields.setupFeePrice' | translate"
@@ -99,7 +100,7 @@
         </label>
         @if (value.hasTrial && value.billingStyle === 'Package') {
           <div class="bf-input-wrap">
-            <input [id]="idPrefix + '-trial-days'" type="number" min="1" step="1" class="bf-input"
+            <input [id]="idPrefix + '-trial-days'" type="text" inputmode="numeric" appNumericInput="decimal" class="bf-input"
               [disabled]="disabled"
               [placeholder]="'d3.billingFields.trialDays' | translate"
               [attr.aria-label]="'d3.billingFields.trialDays' | translate"
@@ -108,7 +109,7 @@
           </div>
         } @else if (value.hasTrial && value.billingStyle === 'Transaction') {
           <div class="bf-input-wrap">
-            <input [id]="idPrefix + '-trial-count'" type="number" min="1" step="1" class="bf-input"
+            <input [id]="idPrefix + '-trial-count'" type="text" inputmode="numeric" appNumericInput="decimal" class="bf-input"
               [disabled]="disabled"
               [placeholder]="'d3.billingFields.trialCount' | translate"
               [attr.aria-label]="'d3.billingFields.trialCount' | translate"

@@ -4,6 +4,7 @@ import { MatDialog } from '@angular/material/dialog';
 import { MaterialModule } from 'src/app/material.module';
 import { TablerIconsModule } from 'angular-tabler-icons';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { AppPluralPipe } from 'src/app/pipes/app-plural.pipe';
 import { ToastrService } from 'ngx-toastr';
 import { LoginService } from '../../../../services/login/login.service';
 import { TwoFactorService } from '../../../../services/two-factor.service';
@@ -18,7 +19,7 @@ import type { TwoFactorPasswordAction } from './two-factor-password-dialog.compo
 @Component({
   selector: 'app-two-factor-settings',
   standalone: true,
-  imports: [CommonModule, MaterialModule, TablerIconsModule, TranslateModule],
+  imports: [CommonModule, MaterialModule, TablerIconsModule, TranslateModule, AppPluralPipe],
   templateUrl: './two-factor-settings.component.html',
   styleUrls: ['../../profile.component.scss', '../../profile-layout.scss', './two-factor-settings.component.scss'],
 })

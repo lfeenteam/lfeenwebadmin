@@ -33,39 +33,44 @@
   }
 
   <!-- Table -->
-  <div class="complaints-table" [class.host-support-table]="hostSupportMode" [class.resolved-table]="resolvedMode" [class.compact-mode]="compact && resolvedMode" [class.customer-table]="!resolvedMode && !hostSupportMode" [class.chat-compact]="compact && !resolvedMode && !hostSupportMode">
+  <!-- BUG-4525: a div grid, so it carries table roles for screen readers (column name read with each cell).
+       Only while rows are shown — loading/empty keep plain content and the header is hidden. -->
+  @let asTable = !loading && pagedComplaints.length > 0;
+  <div class="complaints-table" [class.host-support-table]="hostSupportMode" [class.resolved-table]="resolvedMode" [class.compact-mode]="compact && resolvedMode" [class.customer-table]="!resolvedMode && !hostSupportMode" [class.chat-compact]="compact && !resolvedMode && !hostSupportMode"
+       [attr.role]="asTable ? 'table' : null">
     <!-- Header -->
     @if (resolvedMode) {
-      <div class="table-head resolved-head">
-        <div class="col-r-user">{{ 'd3.complaints.table.user' | translate }}</div>
-        <div class="col-r-type">{{ 'd3.complaints.table.type' | translate }}</div>
-        <div class="col-r-ticket">{{ 'd3.complaints.table.ticket' | translate }}</div>
-        <div class="col-r-subject">{{ 'd3.complaints.table.resolvedSubject' | translate }}</div>
-        <div class="col-r-status">{{ 'd3.complaints.table.status' | translate }}</div>
+      <div class="table-head resolved-head" role="row" [attr.aria-hidden]="asTable ? null : 'true'">
+        <div class="col-r-user" role="columnheader">{{ 'd3.complaints.table.user' | translate }}</div>
+        <div class="col-r-type" role="columnheader">{{ 'd3.complaints.table.type' | translate }}</div>
+        <div class="col-r-ticket" role="columnheader">{{ 'd3.complaints.table.ticket' | translate }}</div>
+        <div class="col-r-subject" role="columnheader">{{ 'd3.complaints.table.resolvedSubject' | translate }}</div>
+        <div class="col-r-status" role="columnheader">{{ 'd3.complaints.table.status' | translate }}</div>
         @if (!compact) {
-          <div class="col-r-date">{{ 'd3.complaints.table.replyDate' | translate }}</div>
+          <div class="col-r-date" role="columnheader">{{ 'd3.complaints.table.replyDate' | translate }}</div>
         }
-        <div class="col-r-action">{{ 'd3.complaints.table.action' | translate }}</div>
+        <div class="col-r-action" role="columnheader">{{ 'd3.complaints.table.action' | translate }}</div>
       </div>
     } @else if (hostSupportMode) {
-      <div class="table-head host-head">
-        <div class="col-host-client">{{ 'd3.complaints.table.host' | translate }}</div>
-        <div class="col-subject">{{ 'd3.complaints.table.subject' | translate }}</div>
-        <div class="col-property">{{ 'd3.complaints.hostFilters.property' | translate }}</div>
-        <div class="col-department">{{ 'd3.complaints.hostFilters.department' | translate }}</div>
-        <div class="col-status">{{ 'd3.complaints.table.status' | translate }}</div>
-        <div class="col-date">{{ 'd3.complaints.table.date' | translate }}</div>
-        <div class="col-assign">{{ 'd3.complaints.table.assign' | translate }}</div>
-        <div class="col-action">{{ 'd3.complaints.table.action' | translate }}</div>
+      <div class="table-head host-head" role="row" [attr.aria-hidden]="asTable ? null : 'true'">
+        <div class="col-host-client" role="columnheader">{{ 'd3.complaints.table.host' | translate }}</div>
+        <div class="col-subject" role="columnheader">{{ 'd3.complaints.table.subject' | translate }}</div>
+        <div class="col-property" role="columnheader">{{ 'd3.complaints.hostFilters.property' | translate }}</div>
+        <div class="col-department" role="columnheader">{{ 'd3.complaints.hostFilters.department' | translate }}</div>
+        <div class="col-status" role="columnheader">{{ 'd3.complaints.table.status' | translate }}</div>
+        <div class="col-date" role="columnheader">{{ 'd3.complaints.table.date' | translate }}</div>
+        <div class="col-assign" role="columnheader">{{ 'd3.complaints.table.assign' | translate }}</div>
+        <div class="col-action" role="columnheader">{{ 'd3.complaints.table.action' | translate }}</div>
       </div>
     } @else {
-      <div class="table-head">
-        <div class="col-ticket">{{ 'd3.complaints.table.ticket' | translate }}</div>
-        <div class="col-client">{{ 'd3.complaints.table.client' | translate }}</div>
-        <div class="col-status">{{ 'd3.complaints.table.status' | translate }}</div>
-        <div class="col-activity">{{ 'd3.complaints.table.lastActivity' | translate }}</div>
-        <div class="col-assign">{{ 'd3.complaints.table.assign' | translate }}</div>
-        <div class="col-go"></div>
+      <div class="table-head" role="row" [attr.aria-hidden]="asTable ? null : 'true'">
+        <div class="col-ticket" role="columnheader">{{ 'd3.complaints.table.ticket' | translate }}</div>
+        <div class="col-client" role="columnheader">{{ 'd3.complaints.table.client' | translate }}</div>
+        <div class="col-status" role="columnheader">{{ 'd3.complaints.table.status' | translate }}</div>
+        <div class="col-activity" role="columnheader">{{ 'd3.complaints.table.lastActivity' | translate }}</div>
+        <div class="col-assign" role="columnheader">{{ 'd3.complaints.table.assign' | translate }}</div>
+        <!-- decorative chevron column: hidden here like in the rows, so columns and cells line up -->
+        <div class="col-go" aria-hidden="true"></div>
       </div>
     }
 
@@ -76,6 +81,7 @@
     @for (c of pagedComplaints; track c.id) {
       <div
         class="table-row"
+        role="row"
         [class.host-row]="hostSupportMode"
         [class.resolved-row]="resolvedMode"
         [class.selected]="selectedId === c.id"
@@ -84,33 +90,34 @@
 
         @if (resolvedMode) {
           <!-- User col -->
-          <div class="col-r-user">
+          <div class="col-r-user" role="cell">
             <div class="client-avatar" [attr.data-color]="c.clientInitials.charCodeAt(0) % 5">
               {{ c.clientInitials }}
             </div>
             <div class="client-info">
               <span class="client-name" dir="auto" [title]="displayClientName(c)">{{ displayClientName(c) }}</span>
+              <ng-container *ngTemplateOutlet="accountLine; context: { $implicit: c }"></ng-container>
             </div>
           </div>
 
           <!-- Type badge -->
-          <div class="col-r-type">
+          <div class="col-r-type" role="cell">
             <span class="type-badge" [class.type-customer]="c.type === 'customer'" [class.type-host]="c.type === 'host'">
               {{ (c.type === 'customer' ? 'd3.complaints.table.typeClient' : 'd3.complaints.table.typeMerchant') | translate }}
             </span>
           </div>
 
           <!-- Ticket number -->
-          <div class="col-r-ticket">
+          <div class="col-r-ticket" role="cell">
             <span class="ticket-id">{{ c.ticketId }}</span>
           </div>
 
           <!-- Subject -->
-          <div class="col-r-subject">{{ displayResolvedSubject(c) }}</div>
+          <div class="col-r-subject" role="cell">{{ displayResolvedSubject(c) }}</div>
 
           <!-- Status -->
-          <div class="col-r-status">
-            <span class="resolved-badge" [class.resolved-badge-closed]="c.resolvedOutcome === 'closedBySelf' || c.resolvedOutcome === 'closedByAdmin'">
+          <div class="col-r-status" role="cell">
+            <span class="resolved-badge" [class.resolved-badge-closed]="c.resolvedOutcome === 'closedBySelf' || c.resolvedOutcome === 'closedByAdmin' || c.resolvedOutcome === 'autoClosed'">
               <i-tabler [name]="c.resolvedOutcome === 'resolvedByAgent' || !c.resolvedOutcome ? 'circle-check' : 'circle-x'" class="icon-14"></i-tabler>
               {{ resolvedOutcomeLabelKey(c) | translate }}
             </span>
@@ -118,21 +125,26 @@
 
           <!-- Reply date -->
           @if (!compact) {
-            <div class="col-r-date">{{ displayReplyDate(c) }}</div>
+            <div class="col-r-date" role="cell">{{ displayReplyDate(c) }}</div>
           }
 
           <!-- Action -->
-          <div class="col-r-action">
+          <!-- BUG-4459: off for a ticket type this admin can't open (the API would answer 403);
+               the hint sits on the wrapper since a disabled button gets no hover. -->
+          <div class="col-r-action" role="cell"
+               [attr.title]="canOpenResolved(c) ? null : ('d3.complaints.table.openTicketForbidden' | translate)">
             <button
               class="row-action-btn"
               type="button"
+              [disabled]="!canOpenResolved(c)"
+              [attr.aria-label]="(canOpenResolved(c) ? 'd3.complaints.table.openTicketAria' : 'd3.complaints.table.openTicketForbidden') | translate: { ticket: c.ticketId || c.id }"
               (click)="$event.stopPropagation(); onResolvedAction(c)">
               <i-tabler [name]="currentDir === 'rtl' ? 'arrow-left' : 'arrow-right'" class="icon-18"></i-tabler>
             </button>
           </div>
 
         } @else if (hostSupportMode) {
-          <div class="col-host-client">
+          <div class="col-host-client" role="cell">
             <div
               class="host-avatar"
               [attr.data-initials]="c.clientInitials">
@@ -146,33 +158,35 @@
                 }
               </span>
               <span class="client-code">{{ c.ticketId }}</span>
+              <ng-container *ngTemplateOutlet="accountLine; context: { $implicit: c }"></ng-container>
             </div>
           </div>
 
-          <div class="col-subject">{{ displaySubject(c) }}</div>
+          <div class="col-subject" role="cell">{{ displaySubject(c) }}</div>
 
-          <div class="col-property" dir="auto" [title]="displayPropertyName(c)">{{ displayPropertyName(c) }}</div>
+          <div class="col-property" role="cell" dir="auto" [title]="displayPropertyName(c)">{{ displayPropertyName(c) }}</div>
 
-          <div class="col-department" dir="auto" [title]="displayDepartmentName(c)">{{ displayDepartmentName(c) }}</div>
+          <div class="col-department" role="cell" dir="auto" [title]="displayDepartmentName(c)">{{ displayDepartmentName(c) }}</div>
 
-          <div class="col-status">
+          <div class="col-status" role="cell">
             <span class="status-badge" [class]="'status-' + c.status">
               {{ statusLabelKey(c.status) | translate }}
             </span>
           </div>
 
-          <div class="col-date">{{ displayDate(c) }}</div>
+          <div class="col-date" role="cell">{{ displayDate(c) }}</div>
 
-          <div class="col-assign">
+          <div class="col-assign" role="cell">
             <button
               class="assign-btn"
               type="button"
               [class.is-assigned]="!!c.assignedAdminName"
               [class.is-locked]="isAssignLocked(c)"
               [class.is-delayed]="isDelayed(c)"
-              [disabled]="!canManage()"
+              [disabled]="!canAssign(c)"
               [matMenuTriggerFor]="assignMenuFor(c)"
               [title]="assignButtonTitle(c)"
+              [attr.aria-label]="assignAriaLabel(c, displayAssignedAdminName(c))"
               (menuOpened)="focusAssignSearch()"
               (click)="$event.stopPropagation(); onAssignBtnClick(c)">
               <i-tabler name="user-plus" class="icon-16"></i-tabler>
@@ -180,21 +194,22 @@
             </button>
           </div>
 
-          <div class="col-action">
-            <button class="row-action-btn" type="button" (click)="$event.stopPropagation(); detailSelect.emit(c)">
+          <div class="col-action" role="cell">
+            <button class="row-action-btn" type="button" (click)="$event.stopPropagation(); detailSelect.emit(c)"
+              [attr.aria-label]="'d3.complaints.table.openTicketAria' | translate: { ticket: c.ticketId || c.id }">
               <i-tabler [name]="currentDir === 'rtl' ? 'arrow-left' : 'arrow-right'" class="icon-18"></i-tabler>
             </button>
           </div>
         } @else {
           <!-- Ticket ID + department tag -->
-          <div class="col-ticket">
+          <div class="col-ticket" role="cell">
             <span class="ticket-id">{{ c.ticketId }}</span>
             @if (c.department) {
               <span class="dept-tag">{{ clientDepartmentLabel(c) }}</span>
             }
           </div>
 
-          <div class="col-client">
+          <div class="col-client" role="cell">
             <div
               class="client-avatar"
               [attr.data-color]="c.clientInitials.charCodeAt(0) % 5"
@@ -203,19 +218,31 @@
             </div>
             <div class="client-info">
               <span class="client-name" dir="auto" [title]="displayClientName(c)">{{ displayClientName(c) }}</span>
-              <span class="client-code">{{ c.clientCode }}</span>
+              <!-- BUG-4107: the client's phone (links to their profile) — tells apart same-name clients -->
+              @if (clientLink(c); as link) {
+                <a class="client-code client-profile-link" dir="ltr"
+                   [routerLink]="link"
+                   [title]="'d3.complaints.table.viewClientProfile' | translate"
+                   [attr.aria-label]="('d3.complaints.table.viewClientProfile' | translate) + ' — ' + displayClientName(c)"
+                   (click)="$event.stopPropagation()">
+                  <span>{{ c.clientPhone || ('d3.complaints.table.viewClientProfile' | translate) }}</span>
+                  <i-tabler name="external-link" class="icon-14 link-hint"></i-tabler>
+                </a>
+              } @else {
+                <span class="client-code">{{ c.clientCode }}</span>
+              }
             </div>
           </div>
 
           <!-- Status -->
-          <div class="col-status">
+          <div class="col-status" role="cell">
             <span class="status-badge" [class]="'status-' + c.status">
               {{ statusLabelKey(c.status) | translate }}
             </span>
           </div>
 
           <!-- Last activity: relative time, a bar that fills over 30 days, the date -->
-          <div class="col-activity">
+          <div class="col-activity" role="cell">
             @if (activityOf(c); as act) {
               <div class="activity" [class.is-late]="act.tone === 'late'" [class.is-overdue]="act.tone === 'overdue'">
                 <span class="activity-ago">{{ act.ago }}</span>
@@ -228,16 +255,17 @@
           </div>
 
           <!-- Assign -->
-          <div class="col-assign">
+          <div class="col-assign" role="cell">
             <button
               class="assign-btn"
               type="button"
               [class.is-assigned]="!!c.assignedAdminName"
               [class.is-locked]="isAssignLocked(c)"
               [class.is-delayed]="isDelayed(c)"
-              [disabled]="!canManage()"
+              [disabled]="!canAssign(c)"
               [matMenuTriggerFor]="assignMenuFor(c)"
               [title]="assignButtonTitle(c)"
+              [attr.aria-label]="assignAriaLabel(c, c.assignedAdminName || ('d3.complaints.table.assign' | translate))"
               (menuOpened)="focusAssignSearch()"
               (click)="$event.stopPropagation(); onAssignBtnClick(c)">
               <span class="assign-circle"><i-tabler name="user-plus" class="icon-16"></i-tabler></span>
@@ -346,11 +374,43 @@
           </div>
         }
 
-        @if (!assignLoading && assignEmployees.length === 0) {
+        @if (!assignLoading && assignError) {
+          <div class="assign-popover-error" role="alert" (click)="$event.stopPropagation()">
+            <span>{{ (assignForbidden ? 'd3.complaints.assignDialog.employeesForbidden' : 'd3.complaints.assignDialog.employeesLoadError') | translate }}</span>
+            <button mat-menu-item type="button" class="assign-popover-retry"
+              (click)="retryAssignEmployees($event)" (keydown)="onAssignRetryKeydown($event)">
+              <span class="assign-popover-retry-label">
+                <i-tabler name="refresh" class="icon-14"></i-tabler>
+                {{ 'd3.state.retry' | translate }}
+              </span>
+            </button>
+          </div>
+        } @else if (!assignLoading && assignEmployees.length === 0) {
           <div class="assign-popover-empty">{{ 'd3.complaints.assignDialog.empty' | translate }}</div>
         }
       </div>
     </div>
   </mat-menu>
+
+  <!-- BUG-4108: the account (business) a host ticket was opened from — SupportTicket.AccountId -->
+  <ng-template #accountLine let-c>
+    @if (accountLabel(c); as account) {
+      @if (accountLink(c); as link) {
+        <a class="client-account is-link" dir="auto"
+           [routerLink]="link"
+           [title]="account"
+           (click)="$event.stopPropagation()">
+          <i-tabler name="building-store" class="icon-14"></i-tabler>
+          <span>{{ account }}</span>
+          <i-tabler name="external-link" class="icon-14 link-hint"></i-tabler>
+        </a>
+      } @else {
+        <span class="client-account" dir="auto" [title]="account">
+          <i-tabler name="building-store" class="icon-14"></i-tabler>
+          <span>{{ account }}</span>
+        </span>
+      }
+    }
+  </ng-template>
 
 </div>

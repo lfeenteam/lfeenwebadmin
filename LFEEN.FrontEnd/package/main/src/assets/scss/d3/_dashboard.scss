@@ -248,6 +248,13 @@
   .d3-apx-tip-value {
     font-weight: 800;
     font-variant-numeric: tabular-nums;
+
+    // A sentence in place of a figure (e.g. "No historical data for this season").
+    &.is-muted {
+      font-size: 11px;
+      font-weight: 600;
+      color: color-mix(in srgb, var(--d3-ink-0) 70%, transparent);
+    }
   }
 
   // Donut: dim the slices that aren't hovered.

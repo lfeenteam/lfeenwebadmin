@@ -12,11 +12,13 @@ import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { DepartmentService } from '../../services/department.service';
 import { Department, DepartmentRole } from '../../interfaces/department.model';
 import { AddRoleDialogComponent } from '../permissions/components/add-role-dialog/add-role-dialog.component';
-import { DeleteConfirmDialogComponent } from '../team-management/components/delete-confirm-dialog/delete-confirm-dialog.component';
-import { extractApiErrorMessage } from '../../utils/api-error.util';
+import { DELETE_CONFIRM_A11Y, DeleteConfirmDialogComponent } from '../team-management/components/delete-confirm-dialog/delete-confirm-dialog.component';
+import { extractApiErrorMessage, isRecordGoneError } from '../../utils/api-error.util';
 import { resolveBilingualText } from '../../utils/bilingual.util';
+import { normalizeSearchText } from '../../utils/search-text.util';
 import { DashboardEmptyComponent } from 'src/app/components/dashboard3/dashboard-empty/dashboard-empty.component';
 import { PermissionService } from '../../services/permission.service';
+import { ADD_ROLE_PERMISSIONS } from 'src/app/guards/page-access';
 import { AppPluralPipe, translatePlural } from 'src/app/pipes/app-plural.pipe';
 import { CountUpDirective } from '../../directives/count-up.directive';
 
@@ -40,8 +42,13 @@ interface RoleRow {
 export class RolesComponent implements OnInit, OnDestroy {
   private langSub!: Subscription;
   private perms = inject(PermissionService);
-  /** Add/edit/delete need a Roles write permission; Roles.View-only admins just browse (BUG-2739). */
-  readonly canManage = computed(() => this.perms.canWrite('roles'));
+  /**
+   * Each action needs its own permission: edit = Roles.Update, delete = Roles.Delete,
+   * add = Roles.Create (the role and its permissions go in one request, BUG-4286).
+   * Roles.View-only admins just browse (BUG-2739, BUG-4116).
+   */
+  readonly can = computed(() => this.perms.actions('roles'));
+  readonly canAddRole = computed(() => this.perms.hasAll(...ADD_ROLE_PERMISSIONS));
 
   isLoading = true;
   loadError = false;
@@ -223,10 +230,11 @@ export class RolesComponent implements OnInit, OnDestroy {
 
   private recomputeRoles(): void {
     const dept = this.selectedDeptFilter;
-    const q = this.searchQuery.trim().toLowerCase();
+    // «خدمة العملاء» also finds «خدمه العملاء» (BUG-4363).
+    const q = normalizeSearchText(this.searchQuery);
     this.roles = this.allRoles.filter(r =>
       (!dept || (dept === this.NO_DEPT ? !r.departmentId : r.departmentId === dept)) &&
-      (!q || r.name.toLowerCase().includes(q) || (r.description ?? '').toLowerCase().includes(q)));
+      (!q || normalizeSearchText(r.name).includes(q) || normalizeSearchText(r.description).includes(q)));
   }
 
   applyFilter(): void {
@@ -235,7 +243,7 @@ export class RolesComponent implements OnInit, OnDestroy {
   }
 
   openAddRole(): void {
-    if (!this.canManage()) return;
+    if (!this.canAddRole()) return;
     this.router.navigate([`/${this.currentLang}/d3/roles/add`]);
   }
 
@@ -256,7 +264,7 @@ export class RolesComponent implements OnInit, OnDestroy {
   }
 
   editRole(role: RoleRow, trigger?: HTMLElement): void {
-    if (!this.canManage()) return;
+    if (!this.can().update) return;
     const ref = this.dialog.open(AddRoleDialogComponent, {
       width: '560px',
       maxWidth: '600px',
@@ -280,7 +288,7 @@ export class RolesComponent implements OnInit, OnDestroy {
   }
 
   deleteRole(role: RoleRow, trigger?: HTMLElement): void {
-    if (!this.canManage()) return;
+    if (!this.can().delete) return;
     this.departmentService.getEmployeeCountForRole(role.id).subscribe({
       next: (count) => this.confirmDeleteRole(role, count, trigger),
       error: () => this.confirmDeleteRole(role, 0, trigger)
@@ -288,15 +296,32 @@ export class RolesComponent implements OnInit, OnDestroy {
   }
 
   private confirmDeleteRole(role: RoleRow, employeeCount: number, trigger?: HTMLElement): void {
+    // The API refuses to delete a role that still has employees (RoleHasAssignedEmployees),
+    // so explain that instead of offering a delete that can never succeed.
+    if (employeeCount > 0) {
+      this.dialog.open(DeleteConfirmDialogComponent, {
+        width: '440px',
+        data: {
+          title: this.translate.instant('d3.toast.deleteRoleBlockedTitle'),
+          message: translatePlural(this.translate, 'd3.toast.deleteRoleMessageWithEmployees', employeeCount),
+          tone: 'warning',
+          confirmLabel: 'common.close',
+          hideCancel: true
+        },
+        panelClass: 'custom-confirm-dialog',
+        ...DELETE_CONFIRM_A11Y
+      }).afterClosed().subscribe(() => this.restoreFocusTo(trigger));
+      return;
+    }
+
     const dialogRef = this.dialog.open(DeleteConfirmDialogComponent, {
       width: '440px',
       data: {
         title: this.translate.instant('d3.toast.deleteRoleTitle'),
-        message: employeeCount > 0
-          ? translatePlural(this.translate, 'd3.toast.deleteRoleMessageWithEmployees', employeeCount)
-          : this.translate.instant('d3.toast.deleteRoleMessage')
+        message: this.translate.instant('d3.toast.deleteRoleMessage')
       },
-      panelClass: 'custom-confirm-dialog'
+      panelClass: 'custom-confirm-dialog',
+      ...DELETE_CONFIRM_A11Y
     });
 
     dialogRef.afterClosed().subscribe(confirmed => {
@@ -312,6 +337,12 @@ export class RolesComponent implements OnInit, OnDestroy {
         },
         error: (err) => {
           this.deletingId = null;
+          // BUG-4375: deleted from another tab — refresh so the row goes away.
+          if (isRecordGoneError(err)) {
+            this.toastr.error(this.translate.instant('d3.toast.roleGone'));
+            this.loadData();
+            return;
+          }
           this.toastr.error(extractApiErrorMessage(err, this.translate.instant('d3.toast.deleteError')));
         }
       });

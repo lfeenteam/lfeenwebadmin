@@ -87,7 +87,85 @@
 
   tbody td { text-align: start; vertical-align: middle; }
 
+  // BUG-4376: the global `.table-responsive td { white-space: nowrap }` kept the
+  // date («17 ديسمبر 2026 | 10:30 ص», 166px) and the merchant name on one line,
+  // so in the fixed-layout table they ran over the merchant and amount columns at
+  // 768–1024. These two cells wrap inside their own column instead; on a wide
+  // screen the text fits on one line, so nothing changes there.
+  tbody td:nth-child(-n + 2) {
+    white-space: normal;
+    overflow-wrap: anywhere; // last resort for a single word wider than the column
+  }
+
+  // BUG-4442: same global nowrap on the balance and category cells. The balance
+  // labels («After approval» / «بعد التنفيذ») may now wrap (the numbers keep their
+  // own nowrap), and a category from the API wraps inside its column instead of
+  // running into the reason. A label/category that fits stays on one line.
+  tbody td:nth-child(4),
+  tbody td:nth-child(5) {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
   .approval-row { border-bottom: 1px solid var(--d3-slate-100); }
+}
+
+// BUG-4376: with 24px padding on each side the date column (14%) had ~53px of
+// content box in a ~720px table (768 screen). Lighter padding when the table
+// itself is narrow (follows the sidebar too, not just the viewport); table mode
+// only (≤576 is cards). A wide table keeps its 24px padding.
+@media (min-width: 577px) {
+  .table-box { container: wallet-approvals / inline-size; }
+
+  @container wallet-approvals (max-width: 1199.98px) {
+    .approvals-table {
+      thead th,
+      tbody td.p-24 { padding-inline: 12px !important; }
+
+      // The nowrap amount («−50.20 SAR», wider with thousands) needs more than 11%;
+      // the room comes from the actions column, whose buttons already wrap.
+      // `!important` because the widths are inline on the <col>s.
+      // BUG-4442: amounts/balances in the hundreds of thousands («+200,000.00 SAR»)
+      // and «Compensation» still didn't fit at 768–1024. Measured in Cairo on the
+      // narrowest table here (682px, 1024 with the sidebar), with the 24px padding:
+      // amount ~119 (at 13px), balance ~107, category ~97, actions ~95, date ~76,
+      // merchant ~72 (its longest word). The room comes from the actions (the two
+      // buttons are stacked here anyway) and the reason (clamped below, full text
+      // in its title).
+      col:nth-child(1) { width: 13% !important; }
+      col:nth-child(2) { width: 14% !important; }
+      col:nth-child(3) { width: 18% !important; }
+      col:nth-child(4) { width: 16% !important; }
+      col:nth-child(5) { width: 15% !important; }
+      col:nth-child(6) { width: 10% !important; }
+      col:nth-child(7) { width: 14% !important; }
+
+      // Under `.approvals-table` on purpose: the base rules of these classes come
+      // later in this file, so the same specificity would lose to them.
+      .amount-value { font-size: 13px; }
+
+      // BUG-4442: label above its value, so the cell needs only the number's width
+      // instead of label + number side by side.
+      .balance-line {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 0;
+
+        & + .balance-line { margin-top: 6px; }
+      }
+
+      // Narrower column: up to three lines (the row is that tall anyway, the date
+      // wraps) instead of one before the ellipsis.
+      .entry-description {
+        display: -webkit-box;
+        -webkit-box-orient: vertical;
+        -webkit-line-clamp: 3;
+        line-clamp: 3;
+        white-space: normal;
+        overflow-wrap: anywhere;
+      }
+    }
+  }
 }
 
 .entry-date { display: block; font-size: 12px; font-weight: 600; color: var(--d3-ink-600); }
@@ -103,6 +181,50 @@
 
   &:hover { text-decoration: underline; }
 }
+
+.merchant-id { unicode-bidi: isolate; }
+
+// ── Balance (BUG-4132) ──────────────────────────────────────
+.balance-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+
+  & + & { margin-top: 4px; }
+}
+
+.balance-label { font-size: 10px; font-weight: 600; color: var(--d3-ink-500); }
+
+.balance-value {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--d3-ink-900);
+  white-space: nowrap;
+  // BUG-4442: the number never breaks; for a value too long for the column
+  // (millions) the currency icon goes under it instead of over the next column.
+  flex-wrap: wrap;
+
+  &.is-negative { color: var(--d3-red-700); }
+}
+
+.balance-warning {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 6px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--d3-red-50);
+  color: var(--d3-red-700);
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.attach-size { margin-inline-start: 4px; font-size: 11px; color: var(--d3-ink-500); }
 
 .entry-description {
   display: block;
@@ -123,6 +245,7 @@
   font-size: 14px;
   font-weight: 700;
   white-space: nowrap;
+  flex-wrap: wrap; // BUG-4442: as .balance-value
 
   &.amount-credit { color: var(--d3-green-600); }
   &.amount-debit { color: var(--d3-red-600); }
@@ -135,6 +258,9 @@
 
   &.is-text-currency { width: 20px; height: auto; }
 }
+
+// BUG-4535: the riyal SVGs paint dark inside <img>.
+:host-context(.dark-theme) .riyal-icon-sm { filter: brightness(0) invert(1); }
 
 .row-actions {
   display: flex;
@@ -228,8 +354,8 @@
     background: var(--d3-ink-0);
 
     td { padding: 8px 12px !important; }
-    td:nth-child(1), td:nth-child(2), td:nth-child(5), td:nth-child(6) { grid-column: 1 / -1; }
-    td:nth-child(6) { border-top: 1px solid var(--d3-slate-100); }
+    td:nth-child(1), td:nth-child(2), td:nth-child(5), td:nth-child(6), td:nth-child(7) { grid-column: 1 / -1; }
+    td:nth-child(7) { border-top: 1px solid var(--d3-slate-100); }
   }
 
   .row-actions { justify-content: stretch; }

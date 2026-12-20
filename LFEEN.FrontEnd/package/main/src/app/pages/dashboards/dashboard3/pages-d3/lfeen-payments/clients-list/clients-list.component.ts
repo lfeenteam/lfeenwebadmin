@@ -1,7 +1,9 @@
-import { Component, DestroyRef, ElementRef, HostListener, OnInit, inject } from '@angular/core';
+import { ChangeDetectorRef, Component, DestroyRef, ElementRef, HostListener, OnInit, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, Router } from '@angular/router';
+import { Subject, debounceTime, distinctUntilChanged } from 'rxjs';
+import { RowLinkService } from 'src/app/services/row-link.service';
 import { TablerIconsModule } from 'angular-tabler-icons';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { DashboardEmptyComponent } from 'src/app/components/dashboard3/dashboard-empty/dashboard-empty.component';
@@ -21,6 +23,8 @@ import {
   textMatches, usableSecrets,
 } from '../lfeen-payments.model';
 import { CopyService } from '../../../services/copy.service';
+import { lpFocusAfterRender } from '../lp-focus';
+import { RovingFocusDirective } from '../../../directives/roving-focus.directive';
 
 type ClientFilter = '' | 'active' | 'notConnected' | 'suspended';
 type RowAction = { kind: 'issue' | 'suspend' | 'reactivate'; client: PayClient };
@@ -34,7 +38,7 @@ type RowAction = { kind: 'issue' | 'suspend' | 'reactivate'; client: PayClient }
   selector: 'app-lp-clients-list',
   standalone: true,
   imports: [CommonModule, TablerIconsModule, TranslateModule, DashboardEmptyComponent, DashboardLoadingComponent, LpNavComponent,
-    LpClientFormDialogComponent, LpSecretOnceDialogComponent, LpConfirmDialogComponent, AppPluralPipe],
+    LpClientFormDialogComponent, LpSecretOnceDialogComponent, LpConfirmDialogComponent, AppPluralPipe, RovingFocusDirective],
   templateUrl: './clients-list.component.html',
   styleUrl: './clients-list.component.scss',
 })
@@ -44,9 +48,12 @@ export class LpClientsListComponent implements OnInit {
   private translate = inject(TranslateService);
   private login = inject(LoginService);
   private router = inject(Router);
+  private rowLinks = inject(RowLinkService);
   private route = inject(ActivatedRoute);
   private host = inject<ElementRef<HTMLElement>>(ElementRef);
   private destroyRef = inject(DestroyRef);
+  private cdr = inject(ChangeDetectorRef);
+  private destroyed = false;
 
   readonly filters: ClientFilter[] = ['', 'active', 'notConnected', 'suspended'];
   readonly scopeTotal = CLIENT_SCOPES.length;
@@ -55,6 +62,8 @@ export class LpClientsListComponent implements OnInit {
   merchants: PayMerchant[] = [];
   loading = false;
   loadError: 'error' | 'forbidden' | 'off' | null = null;
+  /** The list answered at least once since the last failure — until then the chip counts aren't known (BUG-3835). */
+  private loaded = false;
 
   filter: ClientFilter = '';
   search = '';
@@ -75,10 +84,28 @@ export class LpClientsListComponent implements OnInit {
   revealedId: string | null = null;
   private timer?: ReturnType<typeof setTimeout>;
 
+  /** Typed search, written to the URL after a pause (BUG-4384); the list itself filters at once. */
+  private search$ = new Subject<string>();
+
   ngOnInit(): void {
-    const f = this.route.snapshot.queryParamMap.get('filter') as ClientFilter | null;
+    const q = this.route.snapshot.queryParamMap;
+    const f = q.get('filter') as ClientFilter | null;
     if (f && this.filters.includes(f)) this.filter = f;
+    // BUG-4384: the search lives in the URL like the other lists, so Back / reload keep it.
+    this.search = q.get('search') ?? '';
+    this.search$
+      .pipe(debounceTime(300), distinctUntilChanged(), takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => this.syncUrl());
     this.load();
+  }
+
+  /** Filter and search together, so writing one never drops the other. */
+  private syncUrl(): void {
+    this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { filter: this.filter || null, search: this.search.trim() || null },
+      replaceUrl: true,
+    });
   }
 
   get lang(): string {
@@ -99,16 +126,18 @@ export class LpClientsListComponent implements OnInit {
     this.service.clients().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: list => {
         this.rows = list ?? [];
+        this.loaded = true;
         this.loading = false;
       },
       error: err => {
         this.loading = false;
+        this.loaded = false;
         this.rows = [];
         this.loadError = isModuleOff(err) ? 'off' : isForbiddenError(err) ? 'forbidden' : 'error';
       },
     });
     // Merchants per system. Not a blocker: the column shows "—" without it.
-    this.service.merchants(null).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    this.service.allMerchants().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: list => (this.merchants = list ?? []),
       error: () => (this.merchants = []),
     });
@@ -133,8 +162,15 @@ export class LpClientsListComponent implements OnInit {
     return this.searched.filter(c => this.matches(c, this.filter));
   }
 
-  count(f: ClientFilter): number {
+  /** null before the first answer and after a failed load: an empty list there isn't «0 systems» (BUG-3835). */
+  count(f: ClientFilter): number | null {
+    if (this.loadError || !this.loaded) return null;
     return this.searched.filter(c => this.matches(c, f)).length;
+  }
+
+  countLabel(f: ClientFilter): string {
+    const n = this.count(f);
+    return n == null ? '—' : this.num(n);
   }
 
   get notConnectedTotal(): number {
@@ -143,17 +179,41 @@ export class LpClientsListComponent implements OnInit {
 
   setFilter(f: ClientFilter): void {
     this.filter = f;
-    this.router.navigate([], { relativeTo: this.route, queryParams: { filter: f || null }, replaceUrl: true });
+    this.syncUrl();
   }
 
   onSearch(v: string): void {
     this.search = v;
+    this.search$.next(v.trim());
+  }
+
+  /** «Reset filters» on the no-results state: clears both, in the list and the URL. */
+  resetFilters(): void {
+    this.search = '';
+    this.search$.next('');
+    this.filter = '';
+    this.syncUrl();
   }
 
   // ===== Display =====
 
-  open(c: PayClient): void {
-    this.router.navigate([this.lang, 'd3', 'lfeen-payments', 'clients', c.id]);
+  private clientTree(c: PayClient) {
+    return this.router.createUrlTree([this.lang, 'd3', 'lfeen-payments', 'clients', c.id]);
+  }
+
+  /** The row's real address, for its link (BUG-4026). */
+  clientHref(c: PayClient): string {
+    return this.rowLinks.href(this.clientTree(c));
+  }
+
+  open(c: PayClient, event?: Event): void {
+    this.rowLinks.open(this.clientTree(c), event);
+  }
+
+  /** BUG-4139: Enter opens the system only when it's on the row itself, not on a button inside it (copy, ⋮, menu items). */
+  onRowEnter(c: PayClient, e: Event): void {
+    if (e.target !== e.currentTarget) return;
+    this.open(c);
   }
 
   initial(c: PayClient): string {
@@ -258,9 +318,65 @@ export class LpClientsListComponent implements OnInit {
       : Math.max(8, btn.right - width);
     this.menuPos = { top, left: Math.max(8, left) };
     this.menuFor = c.id;
+    // BUG-4139: opened with Enter / Space (a click with no pointer) — focus goes to the first item.
+    if (e instanceof MouseEvent && e.detail === 0) this.focusMenuItem('first');
   }
 
   menuPos: { top: number; left: number } | null = null;
+
+  /** BUG-4139: ArrowDown / ArrowUp on ⋮ open the menu on its first / last item. */
+  onMoreKeydown(c: PayClient, e: KeyboardEvent): void {
+    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+    e.preventDefault();
+    e.stopPropagation();
+    if (this.menuFor !== c.id) this.toggleMenu(c, e);
+    this.focusMenuItem(e.key === 'ArrowDown' ? 'first' : 'last');
+  }
+
+  /** BUG-4139: arrows / Home / End move between the menu items; Tab closes the menu and leaves from ⋮. */
+  onMenuKeydown(c: PayClient, e: KeyboardEvent): void {
+    const menu = e.currentTarget as HTMLElement;
+    const items = Array.from(menu.querySelectorAll<HTMLElement>('[role="menuitem"]'));
+    if (!items.length) return;
+    const at = items.indexOf(document.activeElement as HTMLElement);
+    let next: number | null = null;
+    switch (e.key) {
+      case 'ArrowDown': next = at < 0 ? 0 : (at + 1) % items.length; break;
+      case 'ArrowUp': next = at < 0 ? items.length - 1 : (at - 1 + items.length) % items.length; break;
+      case 'Home': next = 0; break;
+      case 'End': next = items.length - 1; break;
+      case 'Tab':
+        this.menuFor = null;
+        this.moreButton(c.id)?.focus();
+        return;
+      default: return;
+    }
+    e.preventDefault();
+    e.stopPropagation();
+    items[next].focus();
+  }
+
+  private focusMenuItem(which: 'first' | 'last'): void {
+    lpFocusAfterRender({
+      cdr: this.cdr,
+      alive: () => !this.destroyed,
+      target: () => {
+        const items = this.host.nativeElement.querySelectorAll<HTMLElement>('.sl-menu [role="menuitem"]');
+        return which === 'first' ? items[0] : items[items.length - 1];
+      },
+      within: () => this.host.nativeElement.querySelector('.sl-menu-wrap.is-open'),
+    });
+  }
+
+  private moreButton(id: string): HTMLElement | null {
+    return this.host.nativeElement.querySelector<HTMLElement>(`.sl-more[data-menu-for="${CSS.escape(id)}"]`);
+  }
+
+  /** BUG-4139: after a dialog opened from the ⋮ menu closes, focus goes back to that ⋮ (only when it was lost). */
+  private focusMoreButton(id: string | null | undefined): void {
+    if (!id) return;
+    lpFocusAfterRender({ cdr: this.cdr, alive: () => !this.destroyed, target: () => this.moreButton(id) });
+  }
 
   @HostListener('document:click', ['$event'])
   onDocClick(e: MouseEvent): void {
@@ -272,7 +388,13 @@ export class LpClientsListComponent implements OnInit {
 
   @HostListener('document:keydown.escape')
   onEscape(): void {
+    const id = this.menuFor;
+    if (!id) return;
+    const menu = this.host.nativeElement.querySelector('.sl-menu');
+    const inMenu = !!menu && menu.contains(document.activeElement);
     this.menuFor = null;
+    // BUG-4139: Escape from inside the menu puts focus back on its ⋮.
+    if (inMenu) this.moreButton(id)?.focus();
   }
 
   /** A fixed menu would drift from its row on scroll / resize — close it instead. */
@@ -282,6 +404,7 @@ export class LpClientsListComponent implements OnInit {
   }
 
   constructor() {
+    this.destroyRef.onDestroy(() => (this.destroyed = true));
     // Capture phase: the dashboard scrolls inside its own container, not the window.
     const onScroll = (e: Event) => {
       if (this.menuFor && !(e.target instanceof Node && this.host.nativeElement.querySelector('.sl-menu')?.contains(e.target))) {
@@ -313,7 +436,15 @@ export class LpClientsListComponent implements OnInit {
 
   closePending(): void {
     if (this.busy) return;
+    const id = this.pending?.client?.id;
     this.pending = null;
+    this.focusMoreButton(id);
+  }
+
+  closeForm(): void {
+    const id = this.editing?.id;
+    this.formOpen = false;
+    this.focusMoreButton(id);
   }
 
   onCreated(reply: PayClientWithSecret): void {
@@ -354,6 +485,13 @@ export class LpClientsListComponent implements OnInit {
         this.pending = null;
         this.replace(reply);
         this.flash(p.kind === 'suspend' ? 'd3.lfeenPayments.clients.suspended' : 'd3.lfeenPayments.clients.reactivated');
+        // The dialog was opened from the row's ⋮ menu, which is closed now: when focus was lost,
+        // put it on the success notice (BUG-4112).
+        lpFocusAfterRender({
+          cdr: this.cdr,
+          alive: () => !this.destroyed,
+          target: () => this.host.nativeElement.querySelector<HTMLElement>('[data-notice]'),
+        });
       },
       error: err => this.fail(err),
     });

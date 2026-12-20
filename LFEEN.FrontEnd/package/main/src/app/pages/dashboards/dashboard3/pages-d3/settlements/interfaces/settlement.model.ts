@@ -103,6 +103,20 @@ export interface SettlementChargeback {
   currencyCode?: string | null;
 }
 
+/**
+ * BUG-3877 / TAS-2959: a discount the platform funds on the merchant's behalf (a platform offer
+ * and/or a group coupon). `amount` = offerAmount + groupCouponAmount, is credited to the merchant
+ * and is in grossAmount / netAmount (no platform fee on it) but NOT in `entries`.
+ */
+export interface SettlementPlatformFundedDiscount {
+  bookingNumber: string | null;
+  offerId?: number | null;
+  offerAmount?: number | null;
+  groupCouponAmount?: number | null;
+  amount: number;
+  currencyCode?: string | null;
+}
+
 export interface SettlementDetail extends Settlement {
   /** Detail endpoint only — the list response doesn't carry it. */
   hostName: string | null;
@@ -116,6 +130,8 @@ export interface SettlementDetail extends Settlement {
   entries: SettlementEntry[];
   /** BUG-1485; absent on an older API. */
   chargebacks?: SettlementChargeback[] | null;
+  /** BUG-3877 (TAS-2959); absent on an older API. */
+  platformFundedDiscounts?: SettlementPlatformFundedDiscount[] | null;
 
   // ── Remainder of a partial transfer (BUG-1489 / TAS-3075). Absent on an older API. ──
   isRemainder?: boolean;
@@ -311,6 +327,26 @@ export type PayoutBlockKind = 'needsRecalculation' | 'refundInProgress' | 'debtO
 export const ACTIONABLE_STATUSES: readonly string[] = ['Pending', 'Processing'];
 
 /**
+ * BUG-3879: statuses POST hold accepts (Pending / Processing / Failed → OnHold). release-hold is
+ * accepted on OnHold only and always returns the payout to Pending. Neither depends on the
+ * merchant-wide sanction hold (accountPayoutsOnHold).
+ */
+export const HOLDABLE_STATUSES: readonly string[] = ['Pending', 'Processing', 'Failed'];
+export const RELEASABLE_STATUS = 'OnHold';
+/** hold's reason is required, up to 2000 characters (HoldSettlementValidator). */
+export const HOLD_REASON_MAX = 2000;
+/** release-hold refused because the admin releasing it is the one who held it (four-eyes rule, BUG-1288) — HTTP 400. */
+export const RELEASE_HOLD_SAME_ADMIN_CODE = 'RELEASE_HOLD_SAME_ADMIN_NOT_ALLOWED';
+/**
+ * BUG-4183: execute / fail / hold / release-hold / retry refused because the payout is no longer in a
+ * status that action accepts (another admin acted). The message is English or Arabic depending on the
+ * action and language, so only this code is reliable.
+ */
+export const PAYOUT_STATUS_CONFLICT_CODE = 'PAYOUT_STATUS_CONFLICT';
+/** BUG-4183: execute refused because confirmedIban no longer matches the IBAN on file. */
+export const PAYOUT_IBAN_MISMATCH_CODE = 'PAYOUT_IBAN_MISMATCH';
+
+/**
  * Payouts not transferred yet — the only ones recalculation-preview covers and that can be
  * recalculated (guide §4.1 / §6.1). Processing payouts have left the bank and never need it.
  */
@@ -324,6 +360,21 @@ export const RECALCULABLE_STATUSES: readonly string[] = ['Pending', 'Failed', 'O
 export const CURRENT_TAB_STATUSES: readonly string[] = ['Pending', 'Processing', 'OnHold'];
 export const OPTIONAL_LIST_STATUSES: readonly string[] = ['OnHold'];
 export const PREVIOUS_TAB_STATUSES: readonly string[] = ['Completed', 'PartiallyCompleted', 'Failed'];
+
+/**
+ * TAS-3648: "Late" means exactly what the dashboard's DELAYED_PAYOUTS insight counts
+ * (GetAdminDashboardInsightsQueryHandler): Pending or Processing, created more than 48 hours ago
+ * (createdAtUtc < now − 48h, so exactly 48h is not late yet). OnHold / Failed have their own
+ * insight (FAILED_OR_HELD_PAYOUTS). Keep in step with the backend if its threshold changes.
+ */
+export const LATE_PAYOUT_STATUSES: readonly string[] = ['Pending', 'Processing'];
+export const LATE_PAYOUT_AFTER_HOURS = 48;
+
+/** True when the payout counts in the DELAYED_PAYOUTS insight. `createdAt` is the payout's createdAtUtc. */
+export function isLatePayout(status: string, createdAt: Date | null, now: Date = new Date()): boolean {
+  if (!createdAt || !LATE_PAYOUT_STATUSES.includes(status)) return false;
+  return now.getTime() - createdAt.getTime() > LATE_PAYOUT_AFTER_HOURS * 3_600_000;
+}
 
 // Receipt upload rules — the server doesn't enforce them, so the UI must.
 export const RECEIPT_MAX_BYTES = 5 * 1024 * 1024;

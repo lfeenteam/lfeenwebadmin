@@ -81,8 +81,18 @@ export interface BuildingWithUnits {
   id: string;
   name: string;
   location: string;
-  /** Units of this building in the loaded page of the current tab — not the building's published total. */
+  /**
+   * Units of this building in the current tab and filters. On the units page this becomes
+   * the building's real total once it loads (BUG-3915); until then, and in
+   * `buildingsWithUnitsSignal`, it is how many of its units are on the loaded page.
+   */
   unitsCount: number;
+  /**
+   * BUG-4297: set on the units page while the building's real total is still loading, or when
+   * it couldn't be read — then `unitsCount` is only the page count and must not be shown as
+   * the total. Absent means `unitsCount` is final.
+   */
+  unitsCountState?: 'loading' | 'unavailable';
   image: string;
   units: UnitCardItem[];
   needsPropertyReview?: boolean;
@@ -138,6 +148,11 @@ export interface UnitApiItem {
   /** The building's own main photo (separate from the unit's `mainPhotoUrl`). */
   propertyMainPhotoUrl?: string | null;
   maxGuests: number | null;
+  /**
+   * BUG-3913: booked ÷ sellable nights over the last 30 days (Confirmed/Completed), 0..100 —
+   * the dashboard's definition. What `sortBy=occupancy` orders by; absent on older APIs.
+   */
+  occupancyPercent?: number | null;
   district: string | null;
   hasLock: boolean;
   reviewStatus: UnitReviewStatusCode;
@@ -272,6 +287,8 @@ export interface UnitAccessResponse {
   unitId: number;
   unitNumber: number | null;
   floorNumber: number | null;
+  // BUG-4098: returned by GET units/{id}/access; optional in case an older API omits it.
+  district?: string | null;
   mainPhotoUrl: string | null;
   decision: string;
   rejectionReason: string | null;
@@ -436,7 +453,20 @@ export interface UnitBasicDataResponse {
   rooms: UnitBasicDataRoom[];
   services: UnitBasicDataService[];
   facilities: UnitBasicDataFacility[];
+  // BUG-4172: views the host picked for the unit itself (from the property's views).
+  // While an edit is unapproved these are the pending views. [] → the unit has no
+  // views of its own and the client search falls back to the property's views.
+  // Absent on an Admin API without the field.
+  viewTypes?: UnitBasicDataViewType[] | null;
   pendingData: unknown;
+}
+
+// Same shape as the main API's UnitViewTypeDto — no `key` (that is property-level only).
+export interface UnitBasicDataViewType {
+  id: number;
+  name: string;
+  iconKey?: string | null;
+  iconUrl?: string | null;
 }
 
 // ── Pricing endpoint (/units/{id}/pricing) ───────────────────────────────────
@@ -507,6 +537,17 @@ export interface UnitPricingResponse {
   reviewedAt: string | null;
   basePricePerNight: number;
   minimumPricePerNight: number;
+  /**
+   * Highest nightly price the pricing engine may reach; null = no ceiling set.
+   * Missing on an older API (BUG-4181).
+   */
+  maximumPricePerNight?: number | null;
+  /**
+   * False while the host hasn't set the unit's pricing yet: basePricePerNight then comes from the
+   * unit and minimumPricePerNight is 0, not real values, and the server refuses an approval.
+   * Missing on an older API → treat as configured.
+   */
+  isConfigured?: boolean | null;
   adultCapacity?: number;
   childrenCapacity?: number;
   // Default row (full capacity) first, then the optional adult/children combinations.

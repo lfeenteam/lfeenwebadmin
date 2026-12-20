@@ -7,7 +7,7 @@
     </div>
   </header>
 
-  <div class="cl-tabs" role="tablist">
+  <div class="cl-tabs" role="tablist" appRovingFocus>
     <button type="button" role="tab" class="cl-tab" [class.is-active]="tab === 'clients'" [attr.aria-selected]="tab === 'clients'" (click)="setTab('clients')">
       <i-tabler name="users" class="icon-16"></i-tabler>{{ 'd3.clients.tabs.clients' | translate }}
     </button>
@@ -23,7 +23,7 @@
       <div class="cl-search-wrap">
         <label class="cl-search">
           <i-tabler name="search" class="icon-16"></i-tabler>
-          <input type="search" [value]="search" (input)="onSearch($any($event.target).value)"
+          <input type="search" [maxLength]="searchMax" [value]="search" (input)="onSearch($any($event.target).value)"
             [placeholder]="'d3.clients.searchPlaceholder' | translate" [attr.aria-label]="'d3.clients.searchPlaceholder' | translate"
             aria-describedby="cl-search-hint" />
         </label>
@@ -61,8 +61,8 @@
             </thead>
             <tbody>
               @for (c of rows; track c.userId) {
-                <tr tabindex="0" (click)="open(c)" (keydown.enter)="open(c)">
-                  <td><span class="cl-mlabel">{{ 'd3.clients.col.name' | translate }}</span><b dir="auto">{{ name(c) }}</b></td>
+                <tr tabindex="0" (click)="open(c, $event)" (auxclick)="open(c, $event)" (keydown.enter)="open(c)">
+                  <td><span class="cl-mlabel">{{ 'd3.clients.col.name' | translate }}</span><b class="cl-name" dir="auto" [title]="name(c)"><a class="d3-row-link" [href]="clientHref(c)" tabindex="-1">{{ name(c) }}</a></b></td>
                   <td>
                     <span class="cl-mlabel">{{ 'd3.clients.col.status' | translate }}</span>
                     <app-sanction-badges [sanctionKey]="c.sanctionKey" [endsAtUtc]="c.sanctionEndsAtUtc" [hostMember]="c.isHostMember"></app-sanction-badges>

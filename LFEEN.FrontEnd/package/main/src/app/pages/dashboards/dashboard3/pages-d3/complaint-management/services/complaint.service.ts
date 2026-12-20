@@ -1,11 +1,12 @@
 import { Injectable, inject, signal } from '@angular/core';
 import { HttpClient, HttpErrorResponse, HttpParams } from '@angular/common/http';
 import { EMPTY, Observable, delay, expand, map, of, reduce } from 'rxjs';
-import { AssignableEmployee, AssignableEmployeePage, AssignClientTicketRequest, AssignTicketRequest, ChatMessage, ClientChatMessageOption, ClientChatMessageOptions, ClientChat,ClientChatMessage, ClientTicket, ClientTicketDetail, ClientTicketListResponse, ClientTicketMessage, ClientTicketMessagesPage, ClientTicketMessageAttachment, ClientTicketQueryParams, ClientTicketQueueQueryParams, Complaint, ComplaintStatus, AR_DATE_LOCALE, EmployeeComplaintDetail, EmployeeComplaintListItem, EmployeeComplaintListResponse, EmployeeComplaintQueryParams, Ticket, TicketActionResult, TicketDetail, TicketListResponse, ResolvedOutcome, TicketPropertyFilterItem, TicketQueryParams, TicketsOverviewItem, TicketsOverviewQueryParams, TicketsOverviewResponse, UpdateClientTicketStatusRequest, UpdateStatusRequest } from '../interfaces/complaint.model';
+import { isClosedTicketStatus, AssignableEmployee, AssignableEmployeePage, AssignClientTicketRequest, AssignTicketRequest, ChatMessage, ClientChatMessageOption, ClientChatMessageOptions, ClientChat,ClientChatMessage, ClientTicket, ClientTicketDetail, ClientTicketListResponse, ClientTicketMessage, ClientTicketMessagesPage, ClientTicketMessageAttachment, ClientTicketQueryParams, ClientTicketQueueQueryParams, Complaint, ComplaintStatus, AR_DATE_LOCALE, EmployeeComplaintDetail, EmployeeComplaintListItem, EmployeeComplaintListResponse, EmployeeComplaintQueryParams, UpdateEmployeeComplaintStatusRequest, Ticket, TicketActionResult, TicketDetail, TicketListResponse, ResolvedOutcome, TicketPropertyFilterItem, TicketQueryParams, TicketsOverviewItem, TicketsOverviewQueryParams, TicketsOverviewResponse, UpdateClientTicketStatusRequest, UpdateStatusRequest, ticketAccount, ticketClient, ticketCloserOf } from '../interfaces/complaint.model';
 import { ClientRatingByAgentItem, ClientRatingByAgentQueryParams, ClientRatingListResponse, ClientRatingQueryParams } from '../interfaces/ratings.model';
 import { PaginatedEmployeeResponse } from '../../../interfaces/department.model';
 import { PaginatedPropertyResponse } from '../../../interfaces/building-card.model';
 import { environment } from 'src/environments/environment';
+import { nameInitials } from 'src/app/pages/dashboards/dashboard3/utils/user-initials.util';
 
 @Injectable({ providedIn: 'root' })
 export class ComplaintService {
@@ -48,11 +49,33 @@ export class ComplaintService {
 
   // The endpoint expects multipart/form-data (lowercase field names), not JSON —
   // a plain JSON body gets a 415 Unsupported Media Type back.
-  sendClientTicketMessage(ticketId: string, body: string, attachment?: File | null): Observable<void> {
+  // BUG-4118: emits the saved message from the response so the chat can show it without
+  // waiting for the hub — or null when the response carries none (empty body / no externalId).
+  sendClientTicketMessage(ticketId: string, body: string, attachment?: File | null): Observable<ClientChatMessage | null> {
     const form = new FormData();
     form.append('body', body);
     if (attachment) form.append('attachment', attachment);
-    return this.http.post<void>(`${environment.apiBaseUrl}/api/client-tickets/${ticketId}/messages`, form);
+    return this.http
+      .post<unknown>(`${environment.apiBaseUrl}/api/client-tickets/${ticketId}/messages`, form)
+      .pipe(map(raw => this.readSentClientMessage(raw)));
+  }
+
+  private readSentClientMessage(raw: unknown): ClientChatMessage | null {
+    if (!raw || typeof raw !== 'object') return null;
+    const outer = raw as Record<string, unknown>;
+    const m = (outer['data'] && typeof outer['data'] === 'object' ? outer['data'] : outer) as Record<string, unknown>;
+    const externalId = m['externalId'];
+    if (typeof externalId !== 'string' || !externalId) return null;
+    const str = (v: unknown): string => (typeof v === 'string' ? v : '');
+    return {
+      externalId,
+      senderType: str(m['senderType']) || 'Agent',
+      senderName: str(m['senderName']),
+      body: str(m['body']),
+      options: null,
+      attachment: (m['attachment'] as ClientChatMessage['attachment']) ?? null,
+      createdAt: str(m['createdAt']) || str(m['createdAtUtc']) || new Date().toISOString(),
+    };
   }
 
   getTicketById(externalId: string): Observable<TicketDetail> {
@@ -62,6 +85,23 @@ export class ComplaintService {
   /** A complaint against an employee (ComplaintCreated notifications) — not a ticket. */
   getEmployeeComplaintById(id: string): Observable<EmployeeComplaintDetail> {
     return this.http.get<EmployeeComplaintDetail>(`${environment.apiBaseUrl}/api/complaints/${id}`);
+  }
+
+  // Managing a complaint against an employee (Complaints.Manage, BUG-4119). Each call answers
+  // { success, message } without the complaint, so the page re-reads it afterwards.
+
+  /** Leaving out resolutionSummary keeps the stored one (needed for Resolved / Dismissed). */
+  updateEmployeeComplaintStatus(id: string, body: UpdateEmployeeComplaintStatusRequest): Observable<void> {
+    return this.http.patch<void>(`${environment.apiBaseUrl}/api/complaints/${id}/status`, body);
+  }
+
+  /** null removes the investigator. The accused employee can't be the investigator (400). */
+  assignEmployeeComplaint(id: string, investigatorUserId: string | null): Observable<void> {
+    return this.http.patch<void>(`${environment.apiBaseUrl}/api/complaints/${id}/assign`, { investigatorUserId });
+  }
+
+  addEmployeeComplaintNote(id: string, note: string): Observable<void> {
+    return this.http.post<void>(`${environment.apiBaseUrl}/api/complaints/${id}/notes`, { note });
   }
 
   /** Complaints filed by clients/hosts against employees (GET /api/complaints). The list's
@@ -168,18 +208,25 @@ export class ComplaintService {
     if (params.source) {
       httpParams = httpParams.set('source', params.source);
     }
+    if (params.isOpen !== undefined) {
+      httpParams = httpParams.set('isOpen', String(params.isOpen));
+    }
 
     return this.http.get<TicketListResponse>(`${environment.apiBaseUrl}/api/tickets`, { params: httpParams });
   }
 
-  getPropertiesForFilter(): Observable<TicketPropertyFilterItem[]> {
-    const params = new HttpParams()
+  /** Building filter entries. BUG-3918: with a search term the server searches every
+   * building (the list alone is only the newest page), so older buildings can be picked. */
+  getPropertiesForFilter(search = ''): Observable<TicketPropertyFilterItem[]> {
+    let params = new HttpParams()
       .set('pageNumber', '1')
       .set('pageSize', '50')
       .set('newestFirst', 'true');
+    const term = search.trim();
+    if (term) params = params.set('search', term);
     return this.http
       .get<PaginatedPropertyResponse>(`${environment.apiBaseUrl}/api/properties`, { params })
-      .pipe(map(res => res.data.map(p => ({ propertyId: p.propertyId, name: p.name }))));
+      .pipe(map(res => (res?.data ?? []).map(p => ({ propertyId: p.propertyId, name: p.name }))));
   }
 
   mapTicketToComplaint(t: Ticket): Complaint {
@@ -199,6 +246,7 @@ export class ComplaintService {
       assignedAdminUserId: t.assignedAdminUserId,
       assignedAdminName: t.assignedAdminName,
       propertyName: t.propertyName ?? null,
+      ...ticketAccount(t),
       departmentName: t.departmentName,
       priorityName: t.priorityName,
       priorityRaw: typeof t.priority === 'string' ? t.priority : undefined,
@@ -217,7 +265,11 @@ export class ComplaintService {
       .set('pageSize', (params.pageSize ?? 20).toString());
 
     if (params.status !== undefined && params.status !== null) {
-      httpParams = httpParams.set('status', params.status.toString());
+      // BUG-3917: one ?status= per value (repeated), never a comma-joined single value.
+      const statuses = Array.isArray(params.status) ? params.status : [params.status];
+      for (const s of new Set(statuses.map(v => String(v).trim()).filter(Boolean))) {
+        httpParams = httpParams.append('status', s);
+      }
     }
     if (params.department !== undefined && params.department !== null) {
       httpParams = httpParams.set('department', params.department.toString());
@@ -361,19 +413,22 @@ export class ComplaintService {
 
   mapClientTicketToComplaint(t: ClientTicket): Complaint {
     const clientName = t.clientName ?? '-';
+    // BUG-4107: the phone under the name tells apart clients sharing the same name.
+    const client = ticketClient(t);
     return {
       id: t.externalId ?? '-',
       chatExternalId: t.chatExternalId,
       ticketId: t.sessionNumber ?? t.ticketNumber ?? '-',
       clientName,
       clientInitials: this.getInitials(clientName),
-      clientCode: '-',
+      clientCode: client.clientPhone ?? '-',
+      ...client,
       status: this.mapClientTicketStatus(t.status),
       department: t.department,
       date: t.createdAt ? new Date(t.createdAt).toLocaleDateString(AR_DATE_LOCALE, { year: 'numeric', month: 'short', day: 'numeric' }) : '-',
       dateEn: t.createdAt ? new Date(t.createdAt).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' }) : '-',
       type: 'customer',
-      resolved: t.status === 'Resolved' || t.status === 'Closed',
+      resolved: isClosedTicketStatus(t.status),
       messages: [],
       subject: t.subject ?? undefined,
       assignedAdminUserId: t.assignedAgentUserId ?? null,
@@ -390,18 +445,20 @@ export class ComplaintService {
 
   mapClientTicketDetailToComplaint(detail: ClientTicketDetail, fallback?: Complaint): Complaint {
     const clientName = detail.clientName || fallback?.clientName || '-';
+    const client = ticketClient(detail, fallback);
 
     return {
       id: detail.externalId,
       ticketId: detail.sessionNumber ?? detail.ticketNumber ?? '-',
       clientName,
       clientInitials: this.getInitials(clientName),
-      clientCode: fallback?.clientCode ?? '-',
+      clientCode: client.clientPhone ?? fallback?.clientCode ?? '-',
+      ...client,
       status: this.mapClientTicketStatus(detail.status),
       date: new Date(detail.createdAt).toLocaleDateString(AR_DATE_LOCALE, { year: 'numeric', month: 'short', day: 'numeric' }),
       dateEn: new Date(detail.createdAt).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' }),
       type: 'customer',
-      resolved: detail.status === 'Resolved' || detail.status === 'Closed' || !!detail.closedAtUtc,
+      resolved: isClosedTicketStatus(detail.status, detail.closedAtUtc),
       messages: detail.messages.map(m => this.mapClientTicketMessage(m)),
       subject: detail.subject,
       assignedAdminName: detail.assignedAgentName,
@@ -492,6 +549,8 @@ export class ComplaintService {
     const session = chat.sessions.find(s => s.externalId === chat.currentSessionExternalId)
       ?? chat.sessions[chat.sessions.length - 1];
     const clientName = fallback?.clientName || '-';
+    // The chat payload has no client fields — keep the ones the list/detail already had.
+    const client = ticketClient(fallback);
 
     if (!session) {
       return {
@@ -501,6 +560,7 @@ export class ComplaintService {
         clientName,
         clientInitials: this.getInitials(clientName),
         clientCode: fallback?.clientCode ?? '-',
+        ...client,
         status: fallback?.status ?? 'new',
         date: fallback?.date ?? '-',
         dateEn: fallback?.dateEn ?? '-',
@@ -520,11 +580,12 @@ export class ComplaintService {
       clientName,
       clientInitials: this.getInitials(clientName),
       clientCode: fallback?.clientCode ?? '-',
+      ...client,
       status: this.mapClientTicketStatus(session.status),
       date: new Date(session.createdAt).toLocaleDateString(AR_DATE_LOCALE, { year: 'numeric', month: 'short', day: 'numeric' }),
       dateEn: new Date(session.createdAt).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' }),
       type: 'customer',
-      resolved: session.status === 'Resolved' || session.status === 'Closed' || !!session.closedAtUtc,
+      resolved: isClosedTicketStatus(session.status, session.closedAtUtc),
       messages: this.mapClientChatMessages(session.messages),
       hasMoreMessages: session.hasMoreMessages,
       subject: fallback?.subject,
@@ -617,6 +678,8 @@ export class ComplaintService {
       type: item.ticketType === 'Client' ? 'customer' : 'host',
       resolved: true,
       messages: [],
+      // BUG-4108: host tickets only — a client ticket has no account.
+      ...(item.ticketType === 'Client' ? {} : ticketAccount(item)),
       subject: item.subject,
       subjectEn: item.subjectEn?.trim() || undefined,
       replyDate: repliedAt ? repliedAt.toLocaleDateString(AR_DATE_LOCALE, replyDateOptions) : '-',
@@ -626,9 +689,25 @@ export class ComplaintService {
   }
 
   private mapResolvedOutcome(item: TicketsOverviewItem): ResolvedOutcome {
-    if (item.closedBySelf === true || item.status === 'ClosedByClient') return 'closedBySelf';
+    // Client tickets name the closer in their own status — unchanged.
+    if (item.status === 'ClosedByClient') return 'closedBySelf';
     if (item.status === 'ClosedByAdmin') return 'closedByAdmin';
+    // BUG-4126: a host ticket's status is just "Closed" whoever closed it — read closedByType
+    // (skipped for Resolved: a ticket closed, reopened and then resolved may keep an old closer).
+    if (item.ticketType === 'Merchant' && !this.isResolvedStatus(item.status)) {
+      switch (ticketCloserOf(item.closedByType)) {
+        case 'system':   return 'autoClosed';
+        case 'admin':    return 'closedByAdmin';
+        case 'merchant': return 'closedBySelf';
+      }
+    }
+    // Older responses without closedByType keep the previous behaviour.
+    if (item.closedBySelf === true) return 'closedBySelf';
     return 'resolvedByAgent';
+  }
+
+  private isResolvedStatus(status: string | null | undefined): boolean {
+    return status != null && ['resolved', '4'].includes(String(status).trim().toLowerCase());
   }
 
   mapTicketStatus(status: string | number): ComplaintStatus {
@@ -647,11 +726,6 @@ export class ComplaintService {
   }
 
   private getInitials(name: string): string {
-    return name
-      .split(' ')
-      .slice(0, 2)
-      .map(w => w[0] ?? '')
-      .join('')
-      .toUpperCase();
+    return nameInitials(name, { fallback: '-', singleWord: 1 });
   }
 }

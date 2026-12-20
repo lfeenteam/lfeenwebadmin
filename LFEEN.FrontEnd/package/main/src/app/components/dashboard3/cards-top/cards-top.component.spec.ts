@@ -1,7 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { computed, signal } from '@angular/core';
 import { provideRouter } from '@angular/router';
-import { TranslateModule } from '@ngx-translate/core';
+import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { of } from 'rxjs';
 
 import { CardsTopComponent } from './cards-top.component';
@@ -33,7 +33,10 @@ const SUMMARY = {
   revenueSources: [], dataQuality: [],
 } as DashboardSummary;
 
-function setup(allowed: DashboardWidgetId[], part: 'platform' | 'apps', summary: DashboardSummary = SUMMARY) {
+function setup(
+  allowed: DashboardWidgetId[], part: 'platform' | 'apps', summary: DashboardSummary = SUMMARY,
+  i18n?: { lang: string; translations: object },
+) {
   const widgets = DASHBOARD_WIDGETS.filter((w) => allowed.includes(w.id));
   const access: Partial<DashboardAccessService> = {
     visible: computed(() => widgets),
@@ -51,6 +54,11 @@ function setup(allowed: DashboardWidgetId[], part: 'platform' | 'apps', summary:
   });
   // `part` is a static host attribute, read at construction.
   TestBed.overrideComponent(CardsTopComponent, { set: { host: { part } } });
+  if (i18n) {
+    const translate = TestBed.inject(TranslateService);
+    translate.setTranslation(i18n.lang, i18n.translations);
+    translate.use(i18n.lang);
+  }
   const fixture: ComponentFixture<CardsTopComponent> = TestBed.createComponent(CardsTopComponent);
   fixture.detectChanges();
   return fixture;
@@ -111,6 +119,46 @@ describe('CardsTopComponent (permission-aware cards)', () => {
     expect(panels.map((p) => p.key)).toEqual(['hosts']);
     expect(panels[0].cols).toBe(3);
     expect(panels[0].cards.map((k) => k.id)).toEqual(['activeHosts', 'listedUnits', 'occupancyRate']);
+  });
+
+  describe('unavailable downloads tooltip (BUG-4398)', () => {
+    const withSource = (requiredSource: string) => ({
+      ...SUMMARY,
+      guestApp: { ...SUMMARY.guestApp!, downloads: { value: null, availability: 'notConfigured', requiredSource } },
+    } as DashboardSummary);
+    const downloadsHint = (fixture: ComponentFixture<CardsTopComponent>) =>
+      fixture.componentInstance.appPanels()
+        .find((p) => p.key === 'guests')!.cards.find((c) => c.id === 'appDownloads')!.unavailableHint;
+    const titles = (fixture: ComponentFixture<CardsTopComponent>) =>
+      Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('[title]')).map((e) => e.getAttribute('title'));
+
+    it('shows the translated source message, never the raw code', () => {
+      const fixture = setup(['registeredGuests', 'appDownloads'], 'apps', withSource('AppStoreAndGooglePlayAnalytics'), {
+        lang: 'ar',
+        translations: { d3: { cards: { sources: {
+          AppStoreAndGooglePlayAnalytics: 'يتطلب ربط إحصائيات App Store وGoogle Play', unknown: 'عام',
+        } } } },
+      });
+      expect(downloadsHint(fixture)).toBe('يتطلب ربط إحصائيات App Store وGoogle Play');
+      expect(titles(fixture)).toContain('يتطلب ربط إحصائيات App Store وGoogle Play');
+      expect((fixture.nativeElement as HTMLElement).innerHTML).not.toContain('AppStoreAndGooglePlayAnalytics');
+    });
+
+    it('an unknown code falls back to the generic message', () => {
+      const fixture = setup(['registeredGuests', 'appDownloads'], 'apps', withSource('stores'), {
+        lang: 'en', translations: { d3: { cards: { sources: { unknown: 'Not connected yet' } } } },
+      });
+      expect(downloadsHint(fixture)).toBe('Not connected yet');
+      expect(titles(fixture)).toContain('Not connected yet');
+      expect(titles(fixture).some((t) => t?.includes('stores'))).toBeFalse();
+    });
+
+    it('a loaded downloads value has no tooltip', () => {
+      const s = { ...SUMMARY, guestApp: { ...SUMMARY.guestApp!, downloads: { value: 120, availability: 'available', requiredSource: 'x' } } } as DashboardSummary;
+      const fixture = setup(['registeredGuests', 'appDownloads'], 'apps', s);
+      const card = fixture.componentInstance.appPanels()[0].cards.find((c) => c.id === 'appDownloads')!;
+      expect(card.unavailableHint).toBeUndefined();
+    });
   });
 
   it('beside the other panel, an odd last tile spans its row instead of leaving a gap', () => {

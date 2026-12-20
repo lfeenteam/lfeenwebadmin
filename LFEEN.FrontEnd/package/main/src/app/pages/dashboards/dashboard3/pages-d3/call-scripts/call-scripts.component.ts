@@ -1,4 +1,5 @@
 import { Component, DestroyRef, ElementRef, HostListener, NgZone, OnInit, QueryList, ViewChildren, afterNextRender, computed, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { A11yModule } from '@angular/cdk/a11y';
 import { CommonModule } from '@angular/common';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
@@ -9,19 +10,22 @@ import { ToastrService } from 'ngx-toastr';
 import { CoreService } from 'src/app/services/core.service';
 import { DashboardLoadingComponent } from 'src/app/components/dashboard3/dashboard-loading/dashboard-loading.component';
 import { DashboardEmptyComponent } from 'src/app/components/dashboard3/dashboard-empty/dashboard-empty.component';
-import { DeleteConfirmDialogComponent } from '../team-management/components/delete-confirm-dialog/delete-confirm-dialog.component';
+import { DELETE_CONFIRM_A11Y, DeleteConfirmDialogComponent } from '../team-management/components/delete-confirm-dialog/delete-confirm-dialog.component';
 import { LoginService } from '../../services/login/login.service';
 import { CALL_SCRIPT_SCENARIOS, CallScript, scenarioDisplayName, scenarioHint } from './interfaces/call-script.model';
-import { resolveCallScriptError } from './interfaces/call-script-error.util';
+import { isCallScriptNotFound, resolveCallScriptError } from './interfaces/call-script-error.util';
 import { CallScriptsService } from './services/call-scripts.service';
-import { CallScriptDialogComponent, CallScriptDialogResult } from './components/call-script-dialog/call-script-dialog.component';
+import { CallScriptDialogComponent, CallScriptDialogResult, CallScriptFileState } from './components/call-script-dialog/call-script-dialog.component';
+import { activateConfirmContent } from './interfaces/call-script-activate.util';
 import { appLocale } from 'src/app/utils/locale-format.util';
+import { normalizeSearchText } from '../../utils/search-text.util';
 import { CopyService } from '../../services/copy.service';
+import { AppPluralPipe } from 'src/app/pipes/app-plural.pipe';
 
 @Component({
   selector: 'app-call-scripts',
   standalone: true,
-  imports: [CommonModule, TranslateModule, TablerIconsModule, MaterialModule, DashboardLoadingComponent, DashboardEmptyComponent, A11yModule],
+  imports: [CommonModule, TranslateModule, TablerIconsModule, MaterialModule, DashboardLoadingComponent, DashboardEmptyComponent, A11yModule, AppPluralPipe],
   templateUrl: './call-scripts.component.html',
   styleUrls: ['./call-scripts.component.scss', './call-scripts-layout.scss']
 })
@@ -33,6 +37,7 @@ export class CallScriptsComponent implements OnInit {
   private service = inject(CallScriptsService);
   private coreService = inject(CoreService);
   private login = inject(LoginService);
+  private readonly destroyRef = inject(DestroyRef);
 
   readonly canManage = computed(() => this.hasPermission('callscripts.manage'));
   readonly dirSignal = computed(() => this.coreService.getOptionsSignal()().dir);
@@ -54,6 +59,8 @@ export class CallScriptsComponent implements OnInit {
 
   totalCount = computed(() => this.scripts().length);
   activeCount = computed(() => this.scripts().filter(s => s.isActive).length);
+  /** Scenarios that actually hold at least one version (not every defined scenario). */
+  usedScenarioCount = computed(() => new Set(this.scripts().map(s => s.scenarioType)).size);
 
   // ── Filters & grouping (display only) ──
 
@@ -79,9 +86,10 @@ export class CallScriptsComponent implements OnInit {
   private matches(s: CallScript): boolean {
     if (this.statusFilter() === 'active' && !s.isActive) return false;
     if (this.statusFilter() === 'inactive' && s.isActive) return false;
-    const q = this.search().trim().toLowerCase();
+    // Folded like the other admin lists — hamza / taa marbuta / case don't matter (BUG-4363).
+    const q = normalizeSearchText(this.search());
     if (!q) return true;
-    const hay = `#${s.id} ${s.id} ${s.audioFileUrl} ${s.options.map(o => `${o.digit} ${o.description}`).join(' ')}`.toLowerCase();
+    const hay = normalizeSearchText(`#${s.id} ${s.id} ${s.audioFileUrl} ${s.options.map(o => `${o.digit} ${o.description}`).join(' ')}`);
     return hay.includes(q);
   }
 
@@ -186,6 +194,28 @@ export class CallScriptsComponent implements OnInit {
   currentTime = signal(0);
   audioError = signal<string | null>(null);
   private durations = signal(new Map<string, number>());
+  /** Result of the in-browser check of each file URL (BUG-4147); a URL not in the map wasn't checked yet. */
+  private fileStates = signal(new Map<string, CallScriptFileState>());
+  /** URL last given to the shared player, as written in the data (a.src may be normalised). */
+  private playerUrl = '';
+  /** Keeps the metadata probes referenced until they answer. */
+  private readonly probes = new Set<HTMLAudioElement>();
+
+  private setFileState(url: string, state: CallScriptFileState): void {
+    if (!url || this.fileStates().get(url) === state) return;
+    this.fileStates.update(m => new Map(m).set(url, state));
+  }
+
+  /** 'loading' until the check answers — also for a URL past the probe cap, so activation still asks. */
+  fileStateOf(url: string): CallScriptFileState {
+    if (!url) return 'idle';
+    if (typeof Audio === 'undefined') return 'idle';
+    return this.fileStates().get(url) ?? 'loading';
+  }
+
+  fileFailed(url: string): boolean {
+    return this.fileStates().get(url) === 'error';
+  }
 
   private initAudio(): void {
     const a = this.audio;
@@ -198,10 +228,13 @@ export class CallScriptsComponent implements OnInit {
     }));
     a.addEventListener('loadedmetadata', () => run(() => {
       if (isFinite(a.duration)) this.durations.update(m => new Map(m).set(a.currentSrc || a.src, a.duration));
+      // A retry that now loads clears the error shown in the drawer and the list.
+      this.setFileState(this.playerUrl, 'ok');
     }));
     a.addEventListener('ended', () => run(() => this.stopAudio()));
     a.addEventListener('error', () => run(() => {
       if (!this.playingKey()) return;
+      this.setFileState(this.playerUrl, 'error');
       this.audioError.set(this.playingKey());
       this.playingKey.set(null);
       this.toastr.error(this.translate.instant('d3.callScripts.layout.playError'));
@@ -219,6 +252,7 @@ export class CallScriptsComponent implements OnInit {
     if (this.playingKey() === key) { a.pause(); this.playingKey.set(null); return; }
     this.audioError.set(null);
     if (a.src !== url || a.error) { a.src = url; this.progress.set(0); this.currentTime.set(0); }
+    this.playerUrl = url;
     this.playingKey.set(key);
     a.play().catch(() => {
       // Autoplay refusal or a missing file: the 'error' handler covers the latter.
@@ -243,18 +277,36 @@ export class CallScriptsComponent implements OnInit {
     this.currentTime.set(0);
   }
 
-  /** Reads each main file's length from its metadata only (no full download), for the list. */
+  /**
+   * Reads each file's length from its metadata only (no full download), for the list — and records
+   * whether it loaded at all, so the drawer and activation can tell a broken file (BUG-4147).
+   */
   private probeDurations(scripts: CallScript[]): void {
     if (typeof Audio === 'undefined') return;
-    const urls = [...new Set(scripts.flatMap(s => [s.audioFileUrl, ...s.options.map(o => o.responseMessageFileUrl ?? '')]).filter(Boolean))]
-      .filter(u => !this.durations().has(u))
+    // Main files first: they are the ones activation checks, and the cap must not crowd them out.
+    const urls = [...new Set([
+      ...scripts.map(s => s.audioFileUrl),
+      ...scripts.flatMap(s => s.options.map(o => o.responseMessageFileUrl ?? '')),
+    ].filter(Boolean))]
+      // A failed file is checked again on reload (it may have been uploaded since).
+      .filter(u => !this.durations().has(u) && this.fileStates().get(u) !== 'ok' && this.fileStates().get(u) !== 'loading')
       .slice(0, 80);
     for (const url of urls) {
       const probe = new Audio();
       probe.preload = 'metadata';
+      this.probes.add(probe);
+      this.setFileState(url, 'loading');
+      const done = () => { probe.removeAttribute('src'); this.probes.delete(probe); };
       probe.addEventListener('loadedmetadata', () => this.zone.run(() => {
         if (isFinite(probe.duration)) this.durations.update(m => new Map(m).set(url, probe.duration));
-        probe.removeAttribute('src');
+        this.setFileState(url, 'ok');
+        done();
+      }), { once: true });
+      probe.addEventListener('error', () => this.zone.run(() => {
+        // Only while still unanswered: removeAttribute('src') above can itself fire 'error'.
+        if (!this.probes.has(probe)) return;
+        this.setFileState(url, 'error');
+        done();
       }), { once: true });
       probe.src = url;
     }
@@ -339,7 +391,8 @@ export class CallScriptsComponent implements OnInit {
     this.loadError.set(false);
     this.forbidden.set(false);
 
-    this.service.list().subscribe({
+    // Cancelled on leave: a late failure must not toast on the next page (BUG-4036).
+    this.service.list().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: scripts => {
         this.scripts.set(scripts);
         this.loading.set(false);
@@ -403,6 +456,7 @@ export class CallScriptsComponent implements OnInit {
 
     dialogRef.afterClosed().subscribe((saved?: CallScriptDialogResult) => {
       if (!saved) return;
+      if (saved === 'notFound') { this.onScriptGone(); return; }
       this.toastr.success(this.translate.instant('d3.callScripts.toast.updateSuccess'));
       this.load();
     });
@@ -411,10 +465,19 @@ export class CallScriptsComponent implements OnInit {
   activateScript(script: CallScript): void {
     if (!this.canManage() || script.isActive) return;
 
+    // BUG-4147: same file check as the form (BUG-4127), and the message only mentions stopping
+    // an active version when the scenario has one. The request below is unchanged.
+    const c = activateConfirmContent(this.fileStateOf(script.audioFileUrl), this.scenarioHasActive(script.scenarioType));
     const dialogRef = this.dialog.open(DeleteConfirmDialogComponent, {
-      width: '440px',
-      data: { title: 'd3.callScripts.activateConfirm.title', message: 'd3.callScripts.activateConfirm.message', tone: 'success' },
-      panelClass: 'custom-confirm-dialog',
+      ...DELETE_CONFIRM_A11Y,
+      width: c.tone === 'warning' ? '460px' : '440px',
+      data: {
+        title: c.title,
+        message: this.translate.instant(c.messageKey, { scenario: this.scenarioName(script) }),
+        tone: c.tone,
+        ...(c.confirmLabel ? { confirmLabel: c.confirmLabel } : {}),
+      },
+      panelClass: c.tone === 'warning' ? ['custom-confirm-dialog', 'd3c-ink-btn'] : 'custom-confirm-dialog',
     });
 
     dialogRef.afterClosed().subscribe(confirmed => {
@@ -429,7 +492,7 @@ export class CallScriptsComponent implements OnInit {
           this.toastr.success(this.translate.instant('d3.callScripts.toast.activateSuccess'));
           this.load();
         },
-        error: err => this.toastr.error(resolveCallScriptError(err, this.translate)),
+        error: err => this.onActionError(err),
       });
     });
   }
@@ -439,6 +502,7 @@ export class CallScriptsComponent implements OnInit {
     if (!this.canManage() || script.isActive) return;
 
     const dialogRef = this.dialog.open(DeleteConfirmDialogComponent, {
+      ...DELETE_CONFIRM_A11Y,
       width: '440px',
       data: { title: 'd3.callScripts.deleteConfirm.title', message: 'd3.callScripts.deleteConfirm.message' },
       panelClass: 'custom-confirm-dialog',
@@ -452,9 +516,21 @@ export class CallScriptsComponent implements OnInit {
           this.toastr.success(this.translate.instant('d3.callScripts.toast.deleteSuccess'));
           this.load();
         },
-        error: err => this.toastr.error(resolveCallScriptError(err, this.translate)),
+        error: err => this.onActionError(err),
       });
     });
+  }
+
+  /** A version deleted elsewhere (BUG-4359) refreshes the list; any other failure keeps its message only. */
+  private onActionError(err: unknown): void {
+    if (isCallScriptNotFound(err)) { this.onScriptGone(); return; }
+    this.toastr.error(resolveCallScriptError(err, this.translate));
+  }
+
+  /** The list drops the deleted version, and load() closes its side panel if it was open. */
+  private onScriptGone(): void {
+    this.toastr.error(this.translate.instant('d3.callScripts.toast.notFound'));
+    this.load();
   }
 
   private hasPermission(permission: string): boolean {

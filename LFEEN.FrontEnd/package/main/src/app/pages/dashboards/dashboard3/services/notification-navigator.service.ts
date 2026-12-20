@@ -2,6 +2,7 @@ import { Injectable, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { Observable, map } from 'rxjs';
 import { CoreService } from 'src/app/services/core.service';
+import { RowLinkService } from 'src/app/services/row-link.service';
 import { AdminNotificationsStore } from './admin-notifications-store.service';
 import { HttpClient } from '@angular/common/http';
 import { environment } from 'src/environments/environment';
@@ -25,6 +26,7 @@ import {
 export class NotificationNavigator {
   private readonly store = inject(AdminNotificationsStore);
   private readonly router = inject(Router);
+  private readonly rowLinks = inject(RowLinkService);
   private readonly settings = inject(CoreService);
   // Plain GETs rather than UnitsService / BuildingReviewService: injecting those from the
   // header would create them at login and fire their list requests on the dashboard (BUG-3353).
@@ -60,6 +62,30 @@ export class NotificationNavigator {
     return true;
   }
 
+  /**
+   * Opens the notification's target in a new tab (Ctrl/⌘+click or middle click, BUG-4026);
+   * this page stays where it is. The tab is opened right away — a tab opened after the
+   * unit/property lookup would be blocked as a popup — and pointed at the target once known.
+   */
+  openInNewTab(item: AdminNotification): void {
+    const fallback = routeFor(item);
+    if (!fallback) return;
+    this.store.markAsRead(item.id);
+
+    const lookup = this.resolveDestination(item);
+    if (!lookup) {
+      window.open(this.hrefOf(fallback), '_blank', 'noopener');
+      return;
+    }
+    const tab = window.open('', '_blank');
+    if (!tab) return;
+    tab.opener = null;
+    lookup.subscribe({
+      next: destination => { tab.location.href = this.hrefOf(destination); },
+      error: () => { tab.location.href = this.hrefOf(fallback); },
+    });
+  }
+
   hasDestination(item: AdminNotification): boolean {
     return routeFor(item) !== null;
   }
@@ -83,5 +109,13 @@ export class NotificationNavigator {
     this.router.navigate([`/${this.lang()}`, 'd3', ...destination.commands], {
       queryParams: destination.queryParams,
     });
+  }
+
+  /** The full address of a destination, for a new tab. */
+  private hrefOf(destination: NotificationDestination): string {
+    const tree = this.router.createUrlTree([`/${this.lang()}`, 'd3', ...destination.commands], {
+      queryParams: destination.queryParams,
+    });
+    return new URL(this.rowLinks.href(tree), window.location.href).href;
   }
 }

@@ -72,7 +72,7 @@
       </div>
     } @else if (tooShort() && !groups().length) {
       <div class="gs-state gs-state--compact" role="status">
-        <p class="gs-state-desc">{{ 'd3.globalSearch.minLength' | translate: { n: fmt(minLength) } }}</p>
+        <p class="gs-state-desc">{{ 'd3.globalSearch.minLength' | appPlural: minLength }}</p>
       </div>
     }
 

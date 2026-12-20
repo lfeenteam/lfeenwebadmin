@@ -1,6 +1,7 @@
 import { Component, Input, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Router, ActivatedRoute } from '@angular/router';
+import { RowLinkService } from 'src/app/services/row-link.service';
 import { TablerIconsModule } from 'angular-tabler-icons';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { UnitCardItem } from '../../../../interfaces/unit-card.model';
@@ -27,6 +28,7 @@ export class UnitCardComponent {
   @Input() index = 0;
 
   private unitsService = inject(UnitsService);
+  private rowLinks = inject(RowLinkService);
 
   constructor(
     private translate: TranslateService,
@@ -62,14 +64,16 @@ export class UnitCardComponent {
     }
   }
 
-  goToReview(): void {
-    this.router.navigate(
+  goToReview(event?: Event): void {
+    const tree = this.router.createUrlTree(
       ['../unit-review', this.buildingId, this.unit.id],
       {
         relativeTo: this.route,
         queryParams: { mode: 'view', ...(this.activeTab === 'draft' ? { tab: 'draft' } : {}) }
       }
     );
+    // Ctrl/⌘+click or a middle click opens the unit in a new tab (BUG-4026).
+    this.rowLinks.open(tree, event);
   }
 
   onBanChanged(): void {

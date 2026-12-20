@@ -2,7 +2,7 @@ import { Component, DestroyRef, OnInit, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Router } from '@angular/router';
+import { ActivatedRoute, ParamMap, Router } from '@angular/router';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { TablerIconsModule } from 'angular-tabler-icons';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
@@ -23,6 +23,9 @@ import { fmtDecimal, fmtInt, fmtMs, fmtPercent, fmtRiyadhDateTime, fmtRiyadhTime
 import { MonitoringChartComponent } from './monitoring-chart/monitoring-chart.component';
 import { RouteDetailDrawerComponent } from './route-detail-drawer/route-detail-drawer.component';
 import { CopyService } from '../../services/copy.service';
+import { AppPluralPipe } from 'src/app/pipes/app-plural.pipe';
+import { ScrollHintDirective } from '../../directives/scroll-hint.directive';
+import { RovingFocusDirective } from '../../directives/roving-focus.directive';
 
 type Phase = 'checking' | 'disabled' | 'ready' | 'statusError';
 type Tab = 'routes' | 'slow';
@@ -46,6 +49,9 @@ interface AttentionItem {
   titleKey: string;
   descKey: string;
   params: Record<string, string>;
+  /** When set, the title / description key is a plural object (appPlural) picked by this count. */
+  titleCount?: number;
+  descCount?: number;
   /** Filter the page to this app, or open the slow-requests tab. */
   area?: string;
   slowTab?: boolean;
@@ -68,6 +74,7 @@ const SORT_COLUMNS: MonitoringSort[] = ['requests', 'p95', 'avg', 'max', 'errors
   imports: [
     CommonModule, TablerIconsModule, TranslateModule, MatTooltipModule,
     DashboardEmptyComponent, DashboardLoadingComponent, MonitoringChartComponent, RouteDetailDrawerComponent,
+    AppPluralPipe, ScrollHintDirective, RovingFocusDirective,
   ],
   templateUrl: './monitoring.component.html',
   styleUrls: ['./monitoring.component.scss'],
@@ -78,6 +85,9 @@ export class MonitoringComponent implements OnInit {
   private service = inject(MonitoringService);
   private translate = inject(TranslateService);
   private router = inject(Router);
+  private route = inject(ActivatedRoute);
+  /** The tab/page last read from or written to the URL — skips the echo of our own writes. */
+  private urlKey = '';
 
   readonly hoursOptions = MONITORING_HOURS;
   readonly areas = MONITORING_AREAS;
@@ -134,7 +144,41 @@ export class MonitoringComponent implements OnInit {
   }
 
   ngOnInit(): void {
+    // BUG-3952: the tab and the slow-requests page live in the URL. Followed (not read once)
+    // since the side menu reuses this page when only the query changes. Runs before the
+    // status check so the first load already uses them.
+    this.route.queryParamMap
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(q => this.applyUrl(q));
     this.checkStatus();
+  }
+
+  private applyUrl(q: ParamMap): void {
+    const tab: Tab = q.get('tab') === 'slow' ? 'slow' : 'routes';
+    const n = Number(q.get('page'));
+    const page = tab === 'slow' && Number.isInteger(n) && n >= 1 ? n : 1;
+    const key = this.keyOf(tab, page);
+    if (key === this.urlKey) return;
+    this.urlKey = key;
+    this.tab = tab;
+    this.slowPage = page;
+    if (this.phase === 'ready') this.loadTables();
+  }
+
+  private keyOf(tab: Tab, page: number): string {
+    return tab === 'slow' ? `slow:${page}` : 'routes';
+  }
+
+  /** Writes the open tab (and the slow page) to the URL — defaults stay out of it. */
+  private syncUrl(): void {
+    const slow = this.tab === 'slow';
+    this.urlKey = this.keyOf(this.tab, this.slowPage);
+    this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { tab: slow ? 'slow' : null, page: slow && this.slowPage > 1 ? this.slowPage : null },
+      queryParamsHandling: 'merge',
+      replaceUrl: true,
+    });
   }
 
   // ── Flag ────────────────────────────────────────────────────────────────
@@ -195,6 +239,7 @@ export class MonitoringComponent implements OnInit {
   setTab(tab: Tab): void {
     if (tab === this.tab) return;
     this.tab = tab;
+    this.syncUrl();
     const p = tab === 'routes' ? this.routes : this.slow;
     if (!p.data && !p.loading) this.loadActiveTab();
   }
@@ -301,6 +346,8 @@ export class MonitoringComponent implements OnInit {
   }
 
   loadSlow(): void {
+    // Every slow-page change (pager, search, filters, past-the-end fix) goes through here.
+    if (this.tab === 'slow') this.syncUrl();
     const p = this.slow;
     this.start(p);
     p.sub = this.service.slowRequests({
@@ -444,7 +491,7 @@ export class MonitoringComponent implements OnInit {
   /** Apps with no traffic in the period, named in one line under the list. */
   get quietAreas(): string {
     const busy = new Set(this.areaRows.map(a => a.area));
-    return MONITORING_AREAS.filter(a => !busy.has(a) && a !== 'Other').map(a => this.areaLabel(a)).join('، ');
+    return MONITORING_AREAS.filter(a => !busy.has(a) && a !== 'Other').map(a => this.areaLabel(a)).join(this.lang === 'en' ? ', ' : '، ');
   }
 
   /** What deserves a look, worst first, from the overview alone. */
@@ -455,7 +502,7 @@ export class MonitoringComponent implements OnInit {
       if ((a.p95Ms ?? 0) > P95_WARN_MS) {
         items.push({
           level: 'bad', titleKey: 'd3.monitoring.attention.areaSlow', descKey: 'd3.monitoring.attention.areaSlowDesc',
-          params: { app: this.areaLabel(a.area), p95: this.ms(a.p95Ms), slow: this.int(a.slowRequests) }, area: a.area,
+          params: { app: this.areaLabel(a.area), p95: this.ms(a.p95Ms) }, descCount: a.slowRequests ?? 0, area: a.area,
         });
       }
     }
@@ -463,7 +510,7 @@ export class MonitoringComponent implements OnInit {
       if ((a.errors5xx ?? 0) > 0) {
         items.push({
           level: 'bad', titleKey: 'd3.monitoring.attention.areaErrors', descKey: 'd3.monitoring.attention.areaErrorsDesc',
-          params: { app: this.areaLabel(a.area), count: this.int(a.errors5xx), rate: this.pct(a.errorRatePercent) }, area: a.area,
+          params: { app: this.areaLabel(a.area), rate: this.pct(a.errorRatePercent) }, titleCount: a.errors5xx ?? 0, area: a.area,
         });
       }
     }
@@ -471,7 +518,7 @@ export class MonitoringComponent implements OnInit {
     if (slow > 0) {
       items.push({
         level: 'warn', titleKey: 'd3.monitoring.attention.slow', descKey: 'd3.monitoring.attention.slowDesc',
-        params: { count: this.int(slow), max: this.ms(this.stats.maxMs) }, slowTab: true,
+        params: { max: this.ms(this.stats.maxMs) }, titleCount: slow, slowTab: true,
       });
     }
     return items.slice(0, 4);
@@ -485,6 +532,7 @@ export class MonitoringComponent implements OnInit {
       this.tab = 'routes';
       this.area = item.area;
       this.slowPage = 1;
+      this.syncUrl();
       this.loadTables();
       this.scrollToTables();
     }

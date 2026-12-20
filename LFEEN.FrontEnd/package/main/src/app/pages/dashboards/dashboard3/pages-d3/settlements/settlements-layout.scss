@@ -127,7 +127,7 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
     padding: 0 6px;
     border-radius: 999px;
     background: var(--d3-red-50);
-    color: var(--d3-red-600);
+    color: var(--d3-danger-text);
     font-size: 11px;
     font-variant-numeric: tabular-nums;
   }
@@ -312,6 +312,10 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
   border-radius: 22px;
   background: var(--d3-ink-0);
   animation: sl-rise 0.55s 0.26s $ease both;
+  // Rows turn into cards from the card's own width, not the viewport's: with the sidebar
+  // open a 1024 screen leaves ~650px (BUG-3929). See @container sl-list below.
+  container-type: inline-size;
+  container-name: sl-list;
 }
 
 // Only sideways scrolling: rows animating in must never trigger a vertical scrollbar.
@@ -360,7 +364,21 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
   min-width: 0;
 
   > div { min-width: 0; }
-  b { display: block; max-width: 260px; overflow: hidden; font-size: 13px; font-weight: 900; white-space: nowrap; text-overflow: ellipsis; }
+  // Up to two lines, then "…" (full name in the title): one 260px line made this the widest
+  // column and pushed "View settlement" out of the box (BUG-3929).
+  // min-width: never squeezed to a letter per line when the table is at its tightest.
+  b {
+    display: -webkit-box;
+    min-width: 7.5em;
+    max-width: 200px;
+    overflow: hidden;
+    font-size: 13px;
+    font-weight: 900;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    overflow-wrap: anywhere;
+  }
   small { display: block; color: var(--d3-ink-500); font-family: ui-monospace, Consolas, monospace; font-size: 11px; font-weight: 600; direction: ltr; text-align: start; }
 }
 
@@ -409,7 +427,16 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
   small { color: var(--d3-ink-500); font-size: 11px; font-weight: 700; &.is-late { color: var(--d3-amber-800); } }
 }
 
+// Previous tab: "22 December 2026 | 07:45 PM" on one line made the seven columns ~1000px.
+// It may break before the time, like the current tab's date over its age line (BUG-3929).
+.sl-table.is-wide .sl-date { min-width: 8.5em; white-space: normal; }
+
 .sl-flags { display: flex; flex-wrap: wrap; gap: 6px; }
+
+// The extra badges ("Needs recalculation", "Held by an action on the merchant") may wrap to a
+// second line when space is tight: on one line the held badge alone was ~180px and pushed
+// "View settlement" out of the box (BUG-3929). The status pill itself stays on one line.
+.sl-flags .sl-pill.is-plain { height: auto; min-height: 26px; padding-block: 3px; line-height: 1.5; white-space: normal; }
 
 .sl-pill {
   display: inline-flex;
@@ -430,7 +457,7 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
 
   &.is-amber { border-color: var(--d3-amber-200); background: var(--d3-amber-50); color: var(--d3-amber-800); }
   &.is-green { border-color: var(--d3-green-200); background: var(--d3-green-50); color: var(--d3-green-700); }
-  &.is-red { border-color: var(--d3-red-200); background: var(--d3-red-50); color: var(--d3-red-600); }
+  &.is-red { border-color: var(--d3-red-200); background: var(--d3-red-50); color: var(--d3-danger-text); }
 }
 
 // TAS-2552: held by a platform action on the merchant
@@ -458,12 +485,35 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
   i-tabler { display: flex; color: var(--d3-red-600); }
 }
 
-.sl-reason { display: block; margin-top: 4px; color: var(--d3-ink-500); font-size: 11px; font-weight: 600; }
+// The reason can be up to 2000 characters: two lines then "…" (full text in the title and in the
+// settlement details), so one rejected payout no longer stretches its row/card (BUG-3880).
+.sl-reason {
+  display: -webkit-box;
+  max-width: 240px;
+  margin-top: 4px;
+  overflow: hidden;
+  color: var(--d3-ink-500);
+  font-size: 11px;
+  font-weight: 600;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow-wrap: anywhere;
+}
 
+// "Recalculate" may drop above the eye when space is tight: side by side they made this the
+// widest column and pushed "View settlement" out of the box (BUG-3929).
 .sl-actions {
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
   gap: 6px;
+}
+
+// Table mode: 12px between columns, the outer edges keep 16px (BUG-3929).
+@container sl-list (min-width: 761px) {
+  .sl-table th:not(:first-child), .sl-table td:not(:first-child) { padding-inline-start: 12px; }
+  .sl-table th:not(:last-child), .sl-table td:not(:last-child) { padding-inline-end: 12px; }
 }
 
 .sl-ico,
@@ -571,20 +621,30 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
   .sl-kpis { grid-template-columns: minmax(0, 1fr); }
 }
 
-// Phones: each row becomes a stacked card (no sideways scroll).
 @media (max-width: 640px) {
   .sl { padding: 16px; }
   .sl-tabs { width: 100%; }
   .filter-select-native.sl-sort { width: 100% !important; }
-
-  .sl-table thead { display: none; }
-  .sl-table, .sl-table tbody, .sl-table tr, .sl-table td { display: block; width: 100%; }
-  .sl-row { padding: 12px 14px; border-bottom: 1px solid var(--d3-ink-200); }
-  .sl-table td { padding: 6px 0; border: 0; }
-  .sl-mlabel { display: block; margin-bottom: 2px; color: var(--d3-ink-500); font-size: 10px; font-weight: 800; }
-  .sl-actions { justify-content: flex-start; }
-  .sl-who b { max-width: 100%; }
 }
+
+// Each row becomes a stacked card (no sideways scroll) when the table box is too narrow for
+// its columns: phones as before, and now 1024 with the sidebar open / 768 too (BUG-3929).
+@mixin sl-cards($tbl) {
+  #{$tbl} thead { display: none; }
+  #{$tbl}, #{$tbl} tbody, #{$tbl} tr, #{$tbl} td { display: block; width: 100%; }
+  #{$tbl} .sl-row { padding: 12px 14px; border-bottom: 1px solid var(--d3-ink-200); }
+  #{$tbl} td { padding: 6px 0; border: 0; }
+  #{$tbl} .sl-mlabel { display: block; margin-bottom: 2px; color: var(--d3-ink-500); font-size: 10px; font-weight: 800; }
+  #{$tbl} .sl-actions { justify-content: flex-start; }
+  #{$tbl} .sl-who b { max-width: 100%; }
+  #{$tbl} .sl-reason { max-width: 100%; }
+}
+
+// Five columns (current tab) fit down to ~760px.
+@container sl-list (max-width: 760px) { @include sl-cards('.sl-table'); }
+
+// The previous tab adds "Transferred" and "Transfer reference" (seven columns): ~900px.
+@container sl-list (max-width: 900px) { @include sl-cards('.sl-table.is-wide'); }
 
 @media (prefers-reduced-motion: reduce) {
   .sl-top, .sl-kpi, .sl-tools, .sl-chips, .sl-card, .sl-row, .sl-spin { animation: none; }

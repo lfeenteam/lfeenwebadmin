@@ -7,6 +7,8 @@ import { TablerIconsModule } from 'angular-tabler-icons';
 export interface OfferConfirmDialogData {
   title: string;
   message: string;
+  /** Values for the message's {{placeholders}} — optional, so plain messages are unchanged. */
+  messageParams?: Record<string, unknown>;
   confirmLabel: string;
   icon: string;
   tone: 'success' | 'warning' | 'danger' | 'info';

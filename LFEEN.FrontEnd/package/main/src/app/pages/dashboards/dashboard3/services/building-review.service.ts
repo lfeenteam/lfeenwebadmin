@@ -40,7 +40,43 @@ import { EMPTY, Observable, forkJoin } from 'rxjs';
 import { expand, map, reduce } from 'rxjs/operators';
 import { CoreService } from 'src/app/services/core.service';
 import { environment } from 'src/environments/environment';
-import { appLocale } from 'src/app/utils/locale-format.util';
+import { formatApiDateLocal } from 'src/app/utils/date-format.util';
+import { DebouncedSearch } from '../utils/debounced-search.util';
+import { sortByOccupancy } from '../utils/occupancy-sort.util';
+
+interface PropertyListFilters {
+  search: string;
+  city: string;
+  propertyTypeId: string;
+  newestFirst: boolean;
+  /** BUG-3913: adds `sortBy=occupancy` — the server orders every page by occupancy. */
+  byOccupancy: boolean;
+}
+
+/**
+ * BUG-4488: the API's `occupancyCount` is the number of occupied units, not a percentage.
+ * Returns occupied ÷ units × 100, rounded and clamped to 0..100 (0 when the building has no units).
+ */
+export function occupancyPercent(occupiedUnits: number | null | undefined, unitCount: number | null | undefined): number {
+  const occupied = Number(occupiedUnits) || 0;
+  const units    = Number(unitCount) || 0;
+  if (units <= 0 || occupied <= 0) return 0;
+  return Math.min(100, Math.round((occupied / units) * 100));
+}
+
+/**
+ * BUG-3913: the building's occupancy as shown. The API's 30-day `occupancyPercent` is what the
+ * "highest occupancy" sort orders by, so the column shows that (clamped to 0..100, 2 decimals)
+ * when it's present; an API without it keeps the BUG-4488 share of occupied units.
+ */
+export function buildingOccupancy(p: Pick<PropertyApiItem, 'occupancyPercent' | 'occupancyCount' | 'unitCount'>): number {
+  const pct = p.occupancyPercent;
+  if (pct == null || !Number.isFinite(Number(pct))) return occupancyPercent(p.occupancyCount, p.unitCount);
+  return Math.min(100, Math.max(0, Math.round(Number(pct) * 100) / 100));
+}
+
+/** Building list order: the dropdown's values, sent to the API (BUG-3913). */
+export type BuildingSortOrder = 'newest' | 'oldest' | 'occupancy';
 
 @Injectable({ providedIn: 'root' })
 export class BuildingReviewService {
@@ -50,11 +86,15 @@ export class BuildingReviewService {
 
   readonly currentPage = signal(1);
   readonly pageSize    = signal(18);
-  readonly searchQuery = signal('');
+  /** BUG-3950: the box updates at once; the list request waits for a pause in typing. */
+  private readonly search = new DebouncedSearch(() => this.currentPage.set(1));
+  readonly searchQuery = this.search.typed;
   readonly activeTab   = signal<BuildingTab>('published');
   readonly city        = signal('');
   readonly propertyTypeId = signal('');
-  readonly newestFirst = signal(true);
+  readonly sortOrder   = signal<BuildingSortOrder>('newest');
+  /** Kept for callers reading the old flag; derived from {@link sortOrder}. */
+  readonly newestFirst = computed(() => this.sortOrder() !== 'oldest');
 
   // The backend filters by status name, so every tab is a single server-paginated request.
   private readonly tabStatus: Record<Exclude<BuildingTab, 'pendingChanges'>, PropertyAdminReviewStatus> = {
@@ -70,18 +110,19 @@ export class BuildingReviewService {
     request: () => ({
       page:     this.currentPage(),
       pageSize: this.pageSize(),
-      search:   this.searchQuery(),
+      search:   this.search.applied(),
       tab:      this.activeTab(),
       city:     this.city(),
       propertyTypeId: this.propertyTypeId(),
-      newestFirst: this.newestFirst(),
+      sort:     this.sortOrder(),
     }),
     loader: ({ request }) => {
-      const filters = {
+      const filters: PropertyListFilters = {
         search: request.search,
         city: request.city,
         propertyTypeId: request.propertyTypeId,
-        newestFirst: request.newestFirst,
+        newestFirst: request.sort !== 'oldest',
+        byOccupancy: request.sort === 'occupancy',
       };
 
       if (request.tab !== 'pendingChanges') {
@@ -95,7 +136,9 @@ export class BuildingReviewService {
         this.getAllProperties(filters, 'PendingAfterRejection'),
       ]).pipe(
         map(([hasPendingChanges, pendingAfterRejection]) => {
-          const matching   = [...hasPendingChanges.data, ...pendingAfterRejection.data];
+          const merged     = [...hasPendingChanges.data, ...pendingAfterRejection.data];
+          // Both lists are complete, so the merged one is ordered as a whole before paging.
+          const matching   = filters.byOccupancy ? sortByOccupancy(merged) : merged;
           const totalCount = matching.length;
           const totalPages = Math.max(1, Math.ceil(totalCount / request.pageSize));
           const start      = (request.page - 1) * request.pageSize;
@@ -116,7 +159,7 @@ export class BuildingReviewService {
   private fetchPropertiesPage(
     page: number,
     pageSize: number | string,
-    filters: { search: string; city: string; propertyTypeId: string; newestFirst: boolean },
+    filters: PropertyListFilters,
     status: PropertyAdminReviewStatus
   ): Observable<PaginatedPropertyResponse> {
     const params = new URLSearchParams({
@@ -125,6 +168,8 @@ export class BuildingReviewService {
       newestFirst: String(filters.newestFirst),
       status,
     });
+    // BUG-3913: only "highest occupancy" adds sortBy; newest / oldest are sent as before.
+    if (filters.byOccupancy) params.set('sortBy', 'occupancy');
     if (filters.search) params.set('search', filters.search);
     if (filters.city) params.set('city', filters.city);
     if (filters.propertyTypeId) params.set('propertyTypeId', filters.propertyTypeId);
@@ -132,7 +177,7 @@ export class BuildingReviewService {
   }
 
   private getAllProperties(
-    filters: { search: string; city: string; propertyTypeId: string; newestFirst: boolean },
+    filters: PropertyListFilters,
     status: PropertyAdminReviewStatus
   ): Observable<PaginatedPropertyResponse> {
     return this.fetchPropertiesPage(1, 50, filters, status).pipe(
@@ -174,7 +219,7 @@ export class BuildingReviewService {
 
   private mapToBuilding(p: PropertyApiItem): BuildingCardItem {
     const lang             = this.coreService.getLanguage();
-    const occupancyPercent = p.occupancyCount ?? 0;
+    const occupancy        = buildingOccupancy(p);
     const isPendingAfterRejection = this.hasReviewStatus(p, PropertyAdminReviewStatusValue.PendingAfterRejection);
     const isHasPendingChanges     = this.hasReviewStatus(p, PropertyAdminReviewStatusValue.HasPendingChanges);
     // The 'draft' tab fetches by `status=0` directly (see _propertiesResource) rather
@@ -192,9 +237,10 @@ export class BuildingReviewService {
       typeIconKey: p.propertyTypeIconKey ?? null,
       typeIconUrl: p.propertyTypeIconUrl ?? null,
       units:      p.unitCount,
-      occupancy:  occupancyPercent,
+      occupancy,
       bookings:   p.activeBookingsCount,
-      lastUpdate: this.formatDate(p.updatedAt, lang),
+      // Full year like every other admin screen ("25 نوفمبر 2026"); a 2-digit year read as a day range.
+      lastUpdate: formatApiDateLocal(p.updatedAt, lang) ?? '-',
       tab,
       mainPhotoUrl: p.mainPhotoUrl,
       pendingChangesReason: isPendingAfterRejection ? 'pendingAfterRejection' : isHasPendingChanges ? 'hasPendingChanges' : undefined,
@@ -224,31 +270,23 @@ export class BuildingReviewService {
     return property.reviewStatus === PropertyAdminReviewStatusValue[status];
   }
 
-  private formatDate(dateStr: string, lang: string): string {
-    const d = new Date(dateStr);
-    return d.toLocaleDateString(appLocale(lang), {
-      day: 'numeric', month: 'long', year: '2-digit'
-    });
-  }
-
   setTab(tab: BuildingTab): void {
     this.activeTab.set(tab);
     this.currentPage.set(1);
   }
 
   setSearch(query: string): void {
-    this.searchQuery.set(query);
-    this.currentPage.set(1);
+    this.search.set(query);
   }
 
   setFilters(filters: {
     city?: string;
     propertyTypeId?: string;
-    newestFirst?: boolean;
+    sort?: BuildingSortOrder;
   }): void {
     this.city.set(filters.city ?? '');
     this.propertyTypeId.set(filters.propertyTypeId ?? '');
-    this.newestFirst.set(filters.newestFirst ?? true);
+    this.sortOrder.set(filters.sort ?? 'newest');
     this.currentPage.set(1);
   }
 

@@ -19,8 +19,8 @@
 
     <div class="cc-segments-row">
       <div class="cc-field">
-        <span class="cc-label">{{ 'd3.controlCenter.updates.selectApp' | translate }}</span>
-        <div class="cc-segmented" role="radiogroup">
+        <span class="cc-label" id="up-app-label">{{ 'd3.controlCenter.updates.selectApp' | translate }}</span>
+        <div class="cc-segmented" role="radiogroup" appRovingFocus="focus" aria-labelledby="up-app-label">
           @for (opt of appOptions; track opt.value) {
             <button type="button" role="radio" class="cc-segment" [class.active]="selectedApp === opt.value"
               [attr.aria-checked]="selectedApp === opt.value" [attr.title]="opt.labelKey | translate"
@@ -32,8 +32,8 @@
       </div>
 
       <div class="cc-field">
-        <span class="cc-label">{{ 'd3.controlCenter.updates.platform' | translate }}</span>
-        <div class="cc-segmented" role="radiogroup">
+        <span class="cc-label" id="up-platform-label">{{ 'd3.controlCenter.updates.platform' | translate }}</span>
+        <div class="cc-segmented" role="radiogroup" appRovingFocus="focus" aria-labelledby="up-platform-label">
           @for (opt of platformOptions; track opt.value) {
             <button type="button" role="radio" class="cc-segment" [class.active]="selectedPlatform === opt.value"
               [attr.aria-checked]="selectedPlatform === opt.value" [attr.title]="opt.labelKey | translate"
@@ -97,13 +97,21 @@
             <i-tabler name="chart-bar-off" class="icon-16"></i-tabler>
             <span>{{ 'd3.controlCenter.updates.impact.noData' | translate }}</span>
           </div>
+        } @else if (impact.affectedInstalls === 0) {
+          <!-- Data exists but no install is below the new minimum: nothing to warn about. -->
+          <div class="cc-info-note">
+            <i-tabler name="circle-check" class="icon-16"></i-tabler>
+            <span>
+              {{ 'd3.controlCenter.updates.impact.none' | translate:{ version: impact.minVersion } }}
+            </span>
+          </div>
         } @else {
           <div class="cc-warn-note">
             <i-tabler name="alert-triangle" class="icon-16"></i-tabler>
             <div class="up-impact">
               <span>
-                {{ 'd3.controlCenter.updates.impact.warning' | translate:{
-                  version: impact.minVersion, count: fmt(impact.affectedInstalls), percent: fmt(impact.affectedPercent)
+                {{ 'd3.controlCenter.updates.impact.warning' | appPlural: impact.affectedInstalls : {
+                  version: impact.minVersion, percent: fmt(impact.affectedPercent)
                 } }}
               </span>
               @if (impact.affectedVersions.length) {
@@ -120,8 +128,8 @@
 
       <!-- Policy -->
       <div class="cc-field">
-        <span class="cc-label">{{ 'd3.controlCenter.updates.policy' | translate }}</span>
-        <div class="up-policies" role="radiogroup">
+        <span class="cc-label" id="up-policy-label">{{ 'd3.controlCenter.updates.policy' | translate }}</span>
+        <div class="up-policies" role="radiogroup" appRovingFocus aria-labelledby="up-policy-label">
           @for (opt of policyOptions; track opt.value) {
             <button type="button" role="radio" class="up-policy" [class.active]="policy === opt.value"
               [attr.aria-checked]="policy === opt.value" [disabled]="!canManage" (click)="setPolicy(opt.value)">
@@ -205,7 +213,7 @@
           <h4 class="mp-title">
             {{ (policy === 'Forced' ? 'd3.controlCenter.updates.previewForced' : 'd3.controlCenter.updates.previewOptional') | translate }}
           </h4>
-          <p class="mp-message">{{ previewMessage || ('d3.controlCenter.updates.previewFallback' | translate) }}</p>
+          <p class="mp-message">{{ previewMessage || (previewFallbackKey | translate) }}</p>
           <button type="button" class="mp-retry is-clickable" (click)="openStore()">
             <i-tabler name="download" class="icon-14"></i-tabler>
             {{ 'd3.controlCenter.updates.updateNow' | translate }}

@@ -211,24 +211,50 @@
     font-weight: 800;
   }
 
-  .d3-notif-link {
+  // A mat-menu-item (BUG-4222) kept looking like the small header link it was.
+  .d3-notif-link.mat-mdc-menu-item {
     --d3-icon-size: 14px;
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
+    flex: 0 0 auto;
+    width: auto;
+    min-height: 0;
     padding: 4px 8px;
     border: 0;
     border-radius: var(--d3-radius-sm);
     background: transparent;
     color: var(--d3-accent);
-    font: inherit;
-    font-size: var(--d3-fs-xs);
-    font-weight: 700;
     cursor: pointer;
     transition: background-color var(--d3-dur-fast) ease;
 
-    &:hover:not([disabled]) { background: var(--d3-accent-soft); }
+    .mat-mdc-menu-item-text {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      white-space: nowrap;
+      color: inherit;
+      font-family: var(--d3-font);
+      font-size: var(--d3-fs-xs);
+      font-weight: 700;
+      line-height: 1.5;
+      letter-spacing: normal;
+    }
+
+    &:not([disabled]):hover,
+    &:not([disabled]).cdk-keyboard-focused,
+    &:not([disabled]).cdk-program-focused { background: var(--d3-accent-soft); }
     &[disabled] { opacity: 0.5; cursor: default; }
+  }
+
+  // Read by screen readers only (the global .d3-sr-only lives under .d3-dash; this menu is in the overlay).
+  .d3-notif-sr {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
   }
 
   .d3-notif-body {

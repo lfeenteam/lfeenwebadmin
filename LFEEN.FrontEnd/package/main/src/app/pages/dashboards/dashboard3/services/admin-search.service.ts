@@ -2,19 +2,29 @@ import { Injectable, inject, signal } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable, map } from 'rxjs';
 import { environment } from 'src/environments/environment';
-import { AdminSearchResult, AdminSearchType } from '../interfaces/admin-search.model';
+import { ADMIN_SEARCH_RECENT_KEY, AdminSearchResult, AdminSearchType } from '../interfaces/admin-search.model';
+import { LoginService } from './login/login.service';
 
 /** Results per type in the panel; "view all" asks for up to EXPANDED_TAKE of one type. */
 export const SEARCH_TAKE = 5;
 export const EXPANDED_TAKE = 50;
 
-const RECENT_KEY = 'd3.globalSearch.recent';
+const RECENT_KEY = ADMIN_SEARCH_RECENT_KEY;
 const MAX_RECENT = 5;
 
 @Injectable({ providedIn: 'root' })
 export class AdminSearchService {
   private http = inject(HttpClient);
   private readonly url = `${environment.apiBaseUrl}/api/admin/search`;
+
+  constructor() {
+    // This service is app-wide: without this, the next admin to sign in on the same tab
+    // would see the previous admin's recent searches and last query (phones, names) — BUG-3735.
+    inject(LoginService).loggingOut$.subscribe(() => {
+      this.clearRecent();
+      this.lastQuery.set('');
+    });
+  }
 
   /** The last query typed, so reopening the panel (Ctrl+K) shows it again. */
   readonly lastQuery = signal('');

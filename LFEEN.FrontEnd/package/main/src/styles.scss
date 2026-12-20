@@ -487,17 +487,100 @@ html[dir="rtl"] .dir-icon {
 // the selected one looks like the rest. Keyed on the ARIA state every one of them
 // already sets, so new pages are covered as long as they set it too. !important
 // beats the scoped component rules (higher specificity) and only applies here.
+// forced-color-adjust and the outline need !important too (BUG-4282): most d3 buttons
+// reset themselves with `all: unset` in a more specific scoped rule, which puts
+// forced-color-adjust back to auto. The browser then paints a white Canvas backplate
+// behind the white HighlightText, so the selected label becomes an unreadable white block.
 // ─────────────────────────────────────────────────────────────────────────────
 @media (forced-colors: active) {
   button[aria-pressed='true'],
   [role='tab'][aria-selected='true'],
   button[aria-current='page'] {
-    forced-color-adjust: none;
+    forced-color-adjust: none !important;
     background: Highlight !important;
     border-color: Highlight !important;
     color: HighlightText !important;
-    outline: 2px solid CanvasText;
-    outline-offset: 1px;
+    outline: 2px solid CanvasText !important;
+    outline-offset: 1px !important;
+  }
+
+  // With forced-color-adjust: none the system no longer recolours the focus ring
+  // (BUG-2589's var(--d3-ink-900), which is dark and disappears on a dark contrast theme),
+  // so give these the system text colour. `html body` outranks the BUG-2589 rule.
+  html body :is(
+    button[aria-pressed='true'],
+    [role='tab'][aria-selected='true'],
+    button[aria-current='page'],
+    button[role='switch']:not(.mdc-switch),
+    input[type='checkbox'][role='switch']
+  ):focus-visible {
+    outline-color: CanvasText !important;
+    outline-offset: 2px !important;
+  }
+
+  // Custom on/off switches (BUG-3985): track and knob are drawn with background only
+  // (border 0, white ::after knob), so forced-colors paints both Canvas and the whole
+  // switch disappears. Keyed on role="switch" so every custom switch (sv/dc/ar/fs/rd/
+  // ra/sfd/bf…) is covered. mat-slide-toggle's own button (.mdc-switch) is excluded —
+  // Material already handles it. forced-color-adjust: none keeps the system colours
+  // below (they follow the user's contrast theme), so the knob stays visible.
+  button[role='switch']:not(.mdc-switch),
+  input[type='checkbox'][role='switch'] {
+    forced-color-adjust: none !important; // beats `all: unset` (BUG-4282)
+    border: 1px solid ButtonText !important;
+    background: Canvas !important;
+
+    &::after {
+      background: ButtonText !important;
+      box-shadow: none !important;
+    }
+
+    &:focus-visible {
+      outline: 2px solid CanvasText !important;
+      outline-offset: 2px;
+    }
+  }
+
+  button[role='switch'][aria-checked='true']:not(.mdc-switch),
+  input[type='checkbox'][role='switch']:checked {
+    border-color: Highlight !important;
+    background: Highlight !important;
+
+    &::after { background: HighlightText !important; }
+  }
+
+  button[role='switch']:not(.mdc-switch):disabled,
+  input[type='checkbox'][role='switch']:disabled {
+    border-color: GrayText !important;
+
+    &::after { background: GrayText !important; }
+  }
+
+  // Background-only buttons (BUG-3985 follow-up): border 0 + a fill colour, so forced-
+  // colors leaves bare text with no button shape. Give them a system-colour frame here
+  // only — normal mode is untouched. Listed explicitly (from the QA forced-colors scan)
+  // rather than all buttons, so icon / ghost buttons don't suddenly get a frame.
+  button.save-btn,
+  button.add-btn,
+  button.ac-cta,
+  button.cb-add,
+  button.review-btn,
+  button.adjust-btn,
+  button.acg-btn.is-approve,
+  button.cc-btn-primary,
+  button.cp-save-btn,
+  button.cp-cancel-btn {
+    border: 1px solid ButtonText !important;
+
+    &:disabled { border-color: GrayText !important; }
+  }
+
+  // Disabled but on (e.g. read-only admin): filled GrayText track so "on" still reads.
+  button[role='switch'][aria-checked='true']:not(.mdc-switch):disabled,
+  input[type='checkbox'][role='switch']:checked:disabled {
+    background: GrayText !important;
+
+    &::after { background: Canvas !important; }
   }
 }
 
@@ -542,6 +625,58 @@ html[dir="rtl"] .dir-icon {
     display: none !important;
   }
 
+  // BUG-4073: a side drawer that is open (mark its <aside> with .d3-print-drawer) prints
+  // alone, full width, on as many pages as its own content needs. Drawers are rendered
+  // only while open and live inside the page, so: hide every element that is neither the
+  // drawer, nor one of its ancestors, nor inside it; flatten the ancestors to plain blocks.
+  // With no drawer open none of this matches and the page prints as before.
+  body:has(.d3-print-drawer) *:not(.d3-print-drawer):not(:has(.d3-print-drawer)):not(.d3-print-drawer *) {
+    display: none !important;
+  }
+
+  body:has(.d3-print-drawer) :has(.d3-print-drawer) {
+    display: block !important;
+    width: auto !important;
+    max-width: none !important;
+    height: auto !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: visible !important;
+    transform: none !important;
+    animation: none !important;
+  }
+
+  .d3-print-drawer {
+    position: static !important;
+    inset: auto !important;
+    display: block !important;
+    width: 100% !important;
+    max-width: none !important;
+    height: auto !important;
+    max-height: none !important;
+    overflow: visible !important;
+    border: 0 !important;
+    box-shadow: none !important;
+    transform: none !important;
+
+    // Header / scrolling body / footer: no inner scroll, so nothing is cut off.
+    > * {
+      flex: none !important;
+      height: auto !important;
+      max-height: none !important;
+      min-height: 0 !important;
+      overflow: visible !important;
+    }
+
+    // An element caught mid-animation would print half-faded or off its place.
+    &,
+    * {
+      animation: none !important;
+      transition: none !important;
+    }
+  }
+
   // Print backgrounds, badges and status colours as they look on screen.
   * {
     -webkit-print-color-adjust: exact;
@@ -560,4 +695,16 @@ html[dir="rtl"] .dir-icon {
 
 .d3-global-search-backdrop {
   background: rgba(15, 23, 43, 0.45);
+}
+
+// BUG-4026: the real link inside a clickable list row (for "Open in new tab" and middle click).
+// It looks exactly like the text it wraps; the row's own hover/click styles stay in charge.
+a.d3-row-link,
+a.d3-row-link:hover,
+a.d3-row-link:focus,
+a.d3-row-link:visited {
+  color: inherit;
+  font: inherit;
+  text-decoration: none;
+  cursor: inherit;
 }

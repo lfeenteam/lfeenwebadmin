@@ -463,5 +463,6 @@
   .cbd { padding: 18px 16px; }
   .cbd-row, .cbd-kv, .cbd-choices { grid-template-columns: minmax(0, 1fr); }
   .cbd-hero, .cbd-summary { flex-wrap: wrap; }
-  .cbd-foot { flex-direction: column-reverse; .cbd-btn { width: 100%; } }
+  // In a column, flex:1 (basis 0) on --grow overrides height:48px and collapses the button to its content.
+  .cbd-foot { flex-direction: column-reverse; .cbd-btn { width: 100%; flex: 0 0 auto; } }
 }

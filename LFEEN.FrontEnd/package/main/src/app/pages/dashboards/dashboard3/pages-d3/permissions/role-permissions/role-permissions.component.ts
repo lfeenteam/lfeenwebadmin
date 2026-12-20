@@ -1,4 +1,6 @@
-import { Component, OnInit, OnDestroy, computed, inject } from '@angular/core';
+import { Component, HostListener, OnInit, OnDestroy, computed, inject } from '@angular/core';
+import { HasUnsavedChanges } from 'src/app/guards/unsaved-changes.guard';
+import { confirmLeaveUnsaved } from 'src/app/utils/confirm-leave-unsaved.util';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, Router, RouterModule } from '@angular/router';
 import { MaterialModule } from 'src/app/material.module';
@@ -6,11 +8,17 @@ import { TablerIconsModule } from 'angular-tabler-icons';
 import { ToastrService } from 'ngx-toastr';
 import { EMPTY, forkJoin, merge, Observable, of, Subject, Subscription } from 'rxjs';
 import { catchError, distinctUntilChanged, map, switchMap, tap } from 'rxjs/operators';
-import { DepartmentService } from '../../../services/department.service';
-import { DepartmentManager, PermissionGroup, RolePermission } from '../../../interfaces/department.model';
+import {
+  DepartmentService,
+  conflictMessage,
+  isConcurrencyConflict,
+  readConcurrencyStamp
+} from '../../../services/department.service';
+import { Department, DepartmentManager, PermissionGroup, RolePermission } from '../../../interfaces/department.model';
+import { fallbackOnForbidden } from '../../../utils/transport-error.util';
 import { PageTitleOverrideService } from '../../../services/page-title-override.service';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
-import { extractApiErrorMessage } from '../../../utils/api-error.util';
+import { actionErrorMessage, extractApiErrorMessage } from '../../../utils/api-error.util';
 import { resolveBilingualText } from '../../../utils/bilingual.util';
 import { resolveTransitiveImpliedIds } from '../../../utils/permission-graph.util';
 import { buildPermissionTree, PermissionTreeGroup } from '../../../utils/permission-tree.util';
@@ -38,13 +46,16 @@ type PermissionGroupSection = PermissionTreeGroup<PermissionRow>;
   templateUrl: './role-permissions.component.html',
   styleUrl: './role-permissions.component.scss'
 })
-export class RolePermissionsComponent implements OnInit, OnDestroy {
+export class RolePermissionsComponent implements OnInit, OnDestroy, HasUnsavedChanges {
   private readonly subs = new Subscription();
   /** Reload the same role (retry, language change, failed save) — keeps in-progress edits. */
   private readonly reload$ = new Subject<void>();
   private perms = inject(PermissionService);
-  /** This page both views and edits a role: without a Roles write permission it is read-only (BUG-2739). */
-  readonly canManage = computed(() => this.perms.canWrite('roles'));
+  /**
+   * This page both views and edits a role: saving its permissions needs Roles.Update
+   * (every /roles/{id}/permissions endpoint); without it the page is read-only (BUG-2739, BUG-4116).
+   */
+  readonly canManage = computed(() => this.perms.actions('roles').update);
   deptId: string | null = null;
   roleId: string | null = null;
 
@@ -63,6 +74,11 @@ export class RolePermissionsComponent implements OnInit, OnDestroy {
 
   permissions: PermissionRow[] = [];
   private originalSelectedIds = new Set<string>();
+  /**
+   * The version of the assignment `originalSelectedIds` came from; sent with the save so a stale
+   * page (another tab/admin saved in between) is refused instead of silently overwriting (BUG-3697).
+   */
+  private concurrencyStamp: string | null = null;
   groupedPermissions: PermissionGroupSection[] = [];
 
   constructor(
@@ -120,6 +136,7 @@ export class RolePermissionsComponent implements OnInit, OnDestroy {
   private resetState(): void {
     this.permissions = [];
     this.originalSelectedIds = new Set<string>();
+    this.concurrencyStamp = null;
     this.groupedPermissions = [];
     this.deptName = '';
     this.managers = [];
@@ -144,23 +161,53 @@ export class RolePermissionsComponent implements OnInit, OnDestroy {
     this.isLoading = true;
     this.loadError = false;
 
-    // Preserve in-progress edits across a reload of the same role (language change, retry)
-    const keptSelected = new Set(this.permissions.filter(p => p.selected).map(p => p.id));
+    // Preserve in-progress edits across a reload of the same role (language change, retry, a refused save).
+    // Kept as the admin's own changes (ticked / cleared) rather than the whole selection, so they are
+    // re-applied on top of the server's current assignment — a permission someone else added or removed
+    // in the meantime is kept as they left it instead of being undone by the next save (BUG-3697).
     const wasTouched = keepEdits && this.isDirty;
+    const addedByAdmin = new Set(
+      this.permissions.filter(p => p.selected && !this.originalSelectedIds.has(p.id)).map(p => p.id)
+    );
+    const removedByAdmin = new Set(
+      this.permissions.filter(p => !p.selected && this.originalSelectedIds.has(p.id)).map(p => p.id)
+    );
 
+    // BUG-4286: Roles.Update now reads the permission catalog without Permissions.View. The groups
+    // and the department header are side reads: refused (403), the page still opens — the tree
+    // lists every permission under "ungrouped" and the header falls back to the role's own department.
     return forkJoin({
       perms: this.departmentService.getPermissions(),
-      groups: this.departmentService.getAllPermissionGroupsForDropdown(),
-      rolePerms: this.departmentService.getRolePermissions(roleId),
+      groups: this.departmentService.getAllPermissionGroupsForDropdown().pipe(fallbackOnForbidden<PermissionGroup[]>([])),
+      rolePermsState: this.departmentService.getRolePermissionsWithVersion(roleId),
       role: this.departmentService.getRoleById(roleId),
-      dept: deptId ? this.departmentService.getDepartmentById(deptId) : of(null)
+      dept: deptId
+        ? this.departmentService.getDepartmentById(deptId).pipe(fallbackOnForbidden<Department | null>(null))
+        : of(null)
     }).pipe(
-      tap(({ perms, groups, rolePerms, role, dept }) => {
+      tap(({ perms, groups, rolePermsState, role, dept }) => {
+        const rolePerms = rolePermsState.permissions;
+        // The URL pairs the role with a department it doesn't belong to (edited or stale link):
+        // open it under its own department (or the roles list for a general role) instead of showing
+        // another department's header over it — a save would edit that other role (BUG-3683).
+        if (deptId && (role.departmentId ?? '').toLowerCase() !== deptId.toLowerCase()) {
+          const target = role.departmentId
+            ? ['/', this.currentLang, 'd3', 'permissions', role.departmentId, 'role', role.id || roleId]
+            : ['/', this.currentLang, 'd3', 'roles', role.id || roleId];
+          this.router.navigate(target, { replaceUrl: true });
+          return;
+        }
+
         this.originalSelectedIds = new Set(rolePerms.map(p => p.id));
+        this.concurrencyStamp = rolePermsState.concurrencyStamp;
         this.permissions = perms.map(p => ({
           ...p,
-          selected: wasTouched ? keptSelected.has(p.id) : this.originalSelectedIds.has(p.id)
+          selected: wasTouched
+            ? addedByAdmin.has(p.id) || (this.originalSelectedIds.has(p.id) && !removedByAdmin.has(p.id))
+            : this.originalSelectedIds.has(p.id)
         }));
+        // A permission the admin cleared may now be required by one someone else added — keep it on.
+        if (wasTouched) this.selectImpliedOfSelected();
         this.buildGroups(groups);
 
         this.hasDepartmentContext = !!dept;
@@ -261,9 +308,20 @@ export class RolePermissionsComponent implements OnInit, OnDestroy {
     if (pending.size > 0) {
       this.toastr.warning(
         this.translate.instant('d3.addRolePage.dependencyBlocked', {
-          names: [...pending].map(p => this.permName(p)).join('، ')
+          names: [...pending].map(p => this.permName(p)).join(this.currentLang === 'en' ? ', ' : '، ')
         })
       );
+    }
+  }
+
+  /** Ticks everything a ticked permission implies, so a merged selection never breaks a dependency. */
+  private selectImpliedOfSelected(): void {
+    const byId = new Map(this.permissions.map(p => [p.id, p]));
+    for (const p of this.permissions.filter(x => x.selected)) {
+      this.impliedIdsOf(p.id).forEach(id => {
+        const implied = byId.get(id);
+        if (implied) implied.selected = true;
+      });
     }
   }
 
@@ -300,7 +358,7 @@ export class RolePermissionsComponent implements OnInit, OnDestroy {
     if (dependents.length > 0) {
       this.toastr.warning(
         this.translate.instant('d3.addRolePage.dependencyBlocked', {
-          names: dependents.map(d => this.permName(d)).join('، ')
+          names: dependents.map(d => this.permName(d)).join(this.currentLang === 'en' ? ', ' : '، ')
         })
       );
       return;
@@ -363,19 +421,31 @@ export class RolePermissionsComponent implements OnInit, OnDestroy {
 
     // One atomic request with the full final list: the server applies the whole change or none of it,
     // so a failed save never leaves the role half-updated.
+    // The version the page was loaded with: the server refuses the save if the role changed since (BUG-3697).
     this.isSaving = true;
-    this.departmentService.replaceRolePermissions(roleId, [...currentIds]).subscribe({
-      next: () => {
+    this.departmentService.replaceRolePermissions(roleId, [...currentIds], this.concurrencyStamp).subscribe({
+      next: (res) => {
         this.isSaving = false;
         this.toastr.success(this.translate.instant('d3.permissions.rolePermsEdit.saveSuccess'));
         // Only touch the page if it still shows the role that was saved
         if (roleId !== this.roleId) return;
         this.originalSelectedIds = new Set(currentIds);
+        // Older servers answer without a stamp; keep the current one rather than dropping the check.
+        this.concurrencyStamp = readConcurrencyStamp(res) ?? this.concurrencyStamp;
         this.router.navigate([backRoute]);
       },
       error: (err) => {
         this.isSaving = false;
-        this.toastr.error(extractApiErrorMessage(err, this.translate.instant('d3.toast.saveError')));
+        if (isConcurrencyConflict(err)) {
+          // Someone else saved this role's permissions after the page loaded: nothing was written.
+          // The reload below brings their changes in (and a fresh stamp) and re-applies the admin's on top,
+          // to review and save again. The server's message comes localized by Accept-Language.
+          this.toastr.warning(conflictMessage(err, this.translate.instant('d3.permissions.rolePermsEdit.conflict')));
+          if (roleId === this.roleId) this.reload$.next();
+          return;
+        }
+        // BUG-3836: a 403 without a message reads "no permission", not "error saving".
+        this.toastr.error(actionErrorMessage(err, this.translate, 'd3.toast.saveError'));
         // Nothing was written (the save is atomic). Reload the server's assignment but keep the admin's
         // edits, so the next save sends the same change against the up-to-date original.
         if (roleId === this.roleId) this.reload$.next();
@@ -384,6 +454,25 @@ export class RolePermissionsComponent implements OnInit, OnDestroy {
   }
 
   cancel(): void {
-    this.router.navigate([this.backRoute]);
+    this.router.navigate([this.backRoute]); // the leave guard asks first when something changed
+  }
+
+  // ── Unsaved changes (BUG-3687) ────────────────────────────
+
+  /** Permissions ticked or cleared and not saved yet (a successful save resets the original first). */
+  hasUnsavedChanges(): boolean {
+    return this.canManage() && this.isDirty;
+  }
+
+  confirmDiscard(): Promise<boolean> {
+    return confirmLeaveUnsaved(this.dialog);
+  }
+
+  @HostListener('window:beforeunload', ['$event'])
+  onBeforeUnload(event: BeforeUnloadEvent): void {
+    if (this.hasUnsavedChanges()) {
+      event.preventDefault();
+      event.returnValue = '';
+    }
   }
 }

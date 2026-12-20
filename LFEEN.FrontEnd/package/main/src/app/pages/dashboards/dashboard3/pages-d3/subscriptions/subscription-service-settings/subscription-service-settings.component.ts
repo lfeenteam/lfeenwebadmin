@@ -31,7 +31,7 @@ import { SubscriptionsService } from '../../../services/subscriptions.service';
 import { LoginService } from '../../../services/login/login.service';
 import { buildCatalogUpdate } from '../interfaces/catalog-update.util';
 import { serviceVisual } from '../interfaces/service-visual.util';
-import { resolveSubscriptionError } from '../interfaces/subscription-error.util';
+import { STALE_DIALOG_RESULT, atLengthLimit, isCatalogConflict, resolveSubscriptionError } from '../interfaces/subscription-error.util';
 import { PricingStyle, pricingStyleOf } from '../interfaces/pricing-style.util';
 import { periodText } from '../interfaces/period-text.util';
 import { BillingFormValue, billingFieldsError, billingRequestFields } from '../interfaces/billing-fields.util';
@@ -41,12 +41,10 @@ import { appLocale } from 'src/app/utils/locale-format.util';
 import { HasUnsavedChanges } from 'src/app/guards/unsaved-changes.guard';
 import { confirmLeaveUnsaved } from 'src/app/utils/confirm-leave-unsaved.util';
 import { AppPluralPipe } from 'src/app/pipes/app-plural.pipe';
+import { NumericInputDirective } from '../../../directives/numeric-input.directive';
+import { RovingFocusDirective } from '../../../directives/roving-focus.directive';
 
-// The catalog only has two flags, so only three states exist:
-//   active    = isActive && isAvailable
-//   suspended = isActive && !isAvailable   (exists, but merchants can't subscribe right now)
-//   stopped   = !isActive                  (soft-deleted)
-type ServiceState = 'active' | 'suspended' | 'stopped';
+import { ServiceState, confirmServiceStateChange, stateChangeNeedsConfirm } from '../interfaces/service-state-confirm.util';
 
 interface SubscriberRow {
   name: string;
@@ -61,12 +59,22 @@ interface SubscriberRow {
 }
 
 const TIER_KEY_PATTERN = /^[A-Za-z0-9_-]+$/;
+/** Column sizes in the core DB: tier NameAr/NameEn nvarchar(200), Key nvarchar(100); feature TextAr/TextEn nvarchar(300). */
+const TIER_NAME_MAX = 200;
+const TIER_KEY_MAX = 100;
+const FEATURE_TEXT_MAX = 300;
+
+/** Filled in and within the column size (maxlength stops typing past it; this covers any other way in). */
+const fitsText = (value: string, max: number): boolean => {
+  const v = value.trim();
+  return !!v && v.length <= max;
+};
 const SUBSCRIBERS_PAGE_SIZE = 10;
 
 @Component({
   selector: 'app-subscription-service-settings',
   standalone: true,
-  imports: [CommonModule, FormsModule, MaterialModule, TablerIconsModule, TranslateModule, BillingFieldsComponent, DashboardLoadingComponent, DashboardEmptyComponent, AppPluralPipe],
+  imports: [RovingFocusDirective, CommonModule, FormsModule, MaterialModule, TablerIconsModule, TranslateModule, BillingFieldsComponent, DashboardLoadingComponent, DashboardEmptyComponent, AppPluralPipe, NumericInputDirective],
   templateUrl: './subscription-service-settings.component.html',
   styleUrls: ['./subscription-service-settings.component.scss', './subscription-service-settings-layout.scss']
 })
@@ -91,6 +99,11 @@ export class SubscriptionServiceSettingsComponent implements OnInit, HasUnsavedC
   loadError = false;
   loadForbidden = false;
   saving = false;
+  /**
+   * Counting subscribers / waiting on the state-change dialog. A second Save is stopped in code, not
+   * by disabling the button — MatDialog can't return focus to a disabled one after Esc / Cancel (BUG-4345).
+   */
+  confirmingState = false;
 
   catalogItem: SubscriptionCatalogItem | null = null;
   /** Every pricing row of this service, active or not (any row locks the billing style). */
@@ -134,6 +147,7 @@ export class SubscriptionServiceSettingsComponent implements OnInit, HasUnsavedC
 
     this.serviceId = id;
     this.leavingAfterSave = false;
+    this.confirmingState = false;
     this.serviceIcon = serviceVisual(id).icon;
     this.heroLogoBroken = false;
     this.loadError = false;
@@ -408,20 +422,23 @@ export class SubscriptionServiceSettingsComponent implements OnInit, HasUnsavedC
     }
   }
 
-  /** The sticky step bar: one entry per section, with its setup state. */
-  get setupSteps(): { id: string; titleKey: string; state: 'ok' | 'todo' | 'opt' | 'skip' | 'info'; noteKey: string; noteParams?: object }[] {
+  /**
+   * The sticky step bar: one entry per section, with its setup state.
+   * A note with `noteCount` is a plural key (one / two / few / many / other) shown through appPlural.
+   */
+  get setupSteps(): { id: string; titleKey: string; state: 'ok' | 'todo' | 'opt' | 'skip' | 'info'; noteKey: string; noteCount?: number }[] {
     const s = 'd3.subscriptions.serviceSettings.steps.state.';
     const l = 'd3.subscriptions.serviceSettings.layout.';
     const pricing = !this.isPaidService ? { state: 'skip' as const, noteKey: s + 'skipped' }
       : this.misconfiguredKey === 'd3.subscriptions.serviceSettings.misconfigured.noPrice' || !this.priceCount
         ? { state: 'todo' as const, noteKey: s + 'todo' }
-        : { state: 'ok' as const, noteKey: l + 'pricesCount', noteParams: { count: this.fmt(this.priceCount) } };
+        : { state: 'ok' as const, noteKey: l + 'pricesCount', noteCount: this.priceCount };
     return [
       { id: 'ss-sec-billing', titleKey: l + 'stepBilling', ...(this.billingError ? { state: 'todo' as const, noteKey: s + 'todo' } : { state: 'ok' as const, noteKey: s + 'done' }) },
       { id: 'ss-sec-pricing', titleKey: l + 'stepPricing', ...pricing },
       { id: 'ss-sec-integration', titleKey: l + 'stepIntegration',
         ...(this.integrationFields.length
-          ? { state: 'ok' as const, noteKey: l + 'fieldsCount', noteParams: { count: this.fmt(this.integrationFields.length) } }
+          ? { state: 'ok' as const, noteKey: l + 'fieldsCount', noteCount: this.integrationFields.length }
           : { state: (this.isBuiltInService ? 'skip' : 'opt') as 'skip' | 'opt', noteKey: s + (this.isBuiltInService ? 'skipped' : 'optional') }) },
       { id: 'ss-sec-details', titleKey: l + 'stepDetails',
         ...(this.serviceDescription
@@ -562,19 +579,36 @@ export class SubscriptionServiceSettingsComponent implements OnInit, HasUnsavedC
     });
   }
 
-  // There's no edit or delete endpoint — a field is deactivated and recreated to change it.
+  // There's no edit, delete or reactivate endpoint — a field is deactivated and recreated to change
+  // it, so deactivating is confirmed first.
   deactivateField(field: SubscriptionIntegrationField): void {
     if (this.deactivatingFieldId !== null || !this.canManageCatalog) return;
-    this.deactivatingFieldId = field.id;
-    this.subscriptionsService.deactivateIntegrationField(field.id).subscribe({
-      next: () => {
-        this.deactivatingFieldId = null;
-        this.integrationFields = this.integrationFields.filter(f => f.id !== field.id);
-      },
-      error: err => {
-        this.deactivatingFieldId = null;
-        this.toastr.error(resolveSubscriptionError(err, this.translate));
-      },
+    this.dialog.open(OfferConfirmDialogComponent, {
+      width: '440px',
+      maxWidth: '95vw',
+      panelClass: 'custom-confirm-dialog',
+      data: {
+        title: 'd3.subscriptions.serviceSettings.integration.deactivateTitle',
+        message: 'd3.subscriptions.serviceSettings.integration.deactivateMessage',
+        messageParams: { name: this.fieldLabel(field) },
+        confirmLabel: 'd3.subscriptions.serviceSettings.integration.deactivate',
+        icon: 'ban',
+        tone: 'warning',
+      } as OfferConfirmDialogData,
+    }).afterClosed().subscribe(confirmed => {
+      if (!confirmed || this.deactivatingFieldId !== null) return;
+      this.deactivatingFieldId = field.id;
+      this.subscriptionsService.deactivateIntegrationField(field.id).subscribe({
+        next: () => {
+          this.deactivatingFieldId = null;
+          this.integrationFields = this.integrationFields.filter(f => f.id !== field.id);
+          this.toastr.success(this.translate.instant('d3.subscriptions.serviceSettings.integration.deactivated'));
+        },
+        error: err => {
+          this.deactivatingFieldId = null;
+          this.toastr.error(resolveSubscriptionError(err, this.translate));
+        },
+      });
     });
   }
 
@@ -716,7 +750,8 @@ export class SubscriptionServiceSettingsComponent implements OnInit, HasUnsavedC
       } as PeriodOptionDialogData,
     }).afterClosed().subscribe(saved => {
       if (!saved) return;
-      this.toastr.success(this.translate.instant('d3.periodOption.saved'));
+      // 'stale': the option changed since the list loaded (409) — its message was shown; reload only.
+      if (saved !== STALE_DIALOG_RESULT) this.toastr.success(this.translate.instant('d3.periodOption.saved'));
       this.loadPeriodOptions();
     });
   }
@@ -868,7 +903,8 @@ export class SubscriptionServiceSettingsComponent implements OnInit, HasUnsavedC
       data: { mode: 'edit', item } as ServiceFormDialogData,
     }).afterClosed().subscribe(saved => {
       if (!saved) return;
-      this.toastr.success(this.translate.instant('d3.subscriptions.serviceSettings.saved'));
+      // 'stale': the dialog's save was refused (409) — its message was shown there; reload only.
+      if (saved !== STALE_DIALOG_RESULT) this.toastr.success(this.translate.instant('d3.subscriptions.serviceSettings.saved'));
       this.load();
     });
   }
@@ -880,13 +916,17 @@ export class SubscriptionServiceSettingsComponent implements OnInit, HasUnsavedC
   savingFeature = false;
   deactivatingFeatureId: number | null = null;
   newFeature = { textAr: '', textEn: '' };
+  readonly featureTextMax = FEATURE_TEXT_MAX;
+  /** BUG-3669: shows "at most N characters" once a field reaches its column size. */
+  readonly atLimit = atLengthLimit;
 
   featureText(f: SubscriptionServiceFeature): string {
     return (this.currentLang === 'en' ? f.textEn : f.textAr) || f.textAr || f.textEn;
   }
 
   get canSaveFeature(): boolean {
-    return !this.savingFeature && !!this.newFeature.textAr.trim() && !!this.newFeature.textEn.trim();
+    return !this.savingFeature
+      && fitsText(this.newFeature.textAr, FEATURE_TEXT_MAX) && fitsText(this.newFeature.textEn, FEATURE_TEXT_MAX);
   }
 
   private loadFeatures(): void {
@@ -938,18 +978,35 @@ export class SubscriptionServiceSettingsComponent implements OnInit, HasUnsavedC
   }
 
   // No update endpoint — changing the wording means deactivating and adding a new one.
+  // Hiding can't be undone (no reactivate endpoint), so it's confirmed first — like retiring a period.
   deactivateFeature(f: SubscriptionServiceFeature): void {
     if (this.deactivatingFeatureId !== null || !this.canManageCatalog) return;
-    this.deactivatingFeatureId = f.id;
-    this.subscriptionsService.deactivateFeature(f.id).subscribe({
-      next: () => {
-        this.deactivatingFeatureId = null;
-        this.features = this.features.filter(x => x.id !== f.id);
-      },
-      error: err => {
-        this.deactivatingFeatureId = null;
-        this.toastr.error(resolveSubscriptionError(err, this.translate));
-      },
+    this.dialog.open(OfferConfirmDialogComponent, {
+      width: '440px',
+      maxWidth: '95vw',
+      panelClass: 'custom-confirm-dialog',
+      data: {
+        title: 'd3.serviceFeatures.deactivateTitle',
+        message: 'd3.serviceFeatures.deactivateMessage',
+        messageParams: { name: this.featureText(f) },
+        confirmLabel: 'd3.serviceFeatures.deactivate',
+        icon: 'eye-off',
+        tone: 'warning',
+      } as OfferConfirmDialogData,
+    }).afterClosed().subscribe(confirmed => {
+      if (!confirmed || this.deactivatingFeatureId !== null) return;
+      this.deactivatingFeatureId = f.id;
+      this.subscriptionsService.deactivateFeature(f.id).subscribe({
+        next: () => {
+          this.deactivatingFeatureId = null;
+          this.features = this.features.filter(x => x.id !== f.id);
+          this.toastr.success(this.translate.instant('d3.serviceFeatures.deactivated'));
+        },
+        error: err => {
+          this.deactivatingFeatureId = null;
+          this.toastr.error(resolveSubscriptionError(err, this.translate));
+        },
+      });
     });
   }
 
@@ -984,8 +1041,12 @@ export class SubscriptionServiceSettingsComponent implements OnInit, HasUnsavedC
 
   get canSaveTier(): boolean {
     const t = this.newTier;
-    return !this.savingTier && !!t.key.trim() && !this.newTierKeyInvalid && !!t.nameAr.trim() && !!t.nameEn.trim();
+    return !this.savingTier && fitsText(t.key, TIER_KEY_MAX) && !this.newTierKeyInvalid
+      && fitsText(t.nameAr, TIER_NAME_MAX) && fitsText(t.nameEn, TIER_NAME_MAX);
   }
+
+  readonly tierNameMax = TIER_NAME_MAX;
+  readonly tierKeyMax = TIER_KEY_MAX;
 
   private loadTiers(): void {
     if (!this.catalogItem) return;
@@ -1141,9 +1202,10 @@ export class SubscriptionServiceSettingsComponent implements OnInit, HasUnsavedC
   private get billingChangeWarningKey(): string | null {
     const from = this.savedBillingModel;
     const to = this.billing.billingModel;
-    // Switching to Paid changes no data (free subscribers keep their snapshot), so it isn't
-    // confirmed — only a switch that deactivates prices, period options and tiers is.
-    if (from === to || to === 'Paid') return null;
+    if (from === to) return null;
+    // BUG-4352: switching to Paid changes no data, but it's still asked about — current subscribers
+    // stay free on their own snapshot, and no new subscription is accepted until a price is added.
+    if (to === 'Paid') return 'd3.subscriptions.serviceSettings.billingChange.toPaid';
     return from === 'Paid'
       ? 'd3.subscriptions.serviceSettings.billingChange.toFree'
       : 'd3.subscriptions.serviceSettings.billingChange.other';
@@ -1155,7 +1217,7 @@ export class SubscriptionServiceSettingsComponent implements OnInit, HasUnsavedC
    * confirmation) when the form differs, then runs `proceed` — one click instead of two.
    */
   private ensureBillingSaved(proceed: () => void): void {
-    if (this.saving || !this.catalogItem) return;
+    if (this.saving || this.confirmingState || !this.catalogItem) return;
     if (!this.pricingNeedsSave) {
       proceed();
       return;
@@ -1165,7 +1227,8 @@ export class SubscriptionServiceSettingsComponent implements OnInit, HasUnsavedC
       this.toastr.error(this.translate.instant(billingError));
       return;
     }
-    this.confirmBillingChange(() => {
+    // catalogRequest() also sends a picked state, so it's confirmed here too, not only on Save (BUG-4345).
+    this.confirmCatalogChanges(() => {
       const catalog$ = this.catalogRequest() as Observable<SubscriptionCatalogItem> | null;
       if (!catalog$) {
         proceed();
@@ -1180,8 +1243,9 @@ export class SubscriptionServiceSettingsComponent implements OnInit, HasUnsavedC
           // The route may have switched to another service while this was in flight.
           if (!item || item.id !== savedId) return;
           if (updated) {
-            // The PUT answer has no feature list; keep the loaded one.
-            this.catalogItem = { ...item, ...updated, features: item.features };
+            // The PUT answer has no feature list; keep the loaded one. Its rowVersion is the new one
+            // the next save must send (BUG-3697) — never the pre-save value, which would now be refused.
+            this.catalogItem = { ...item, ...updated, features: item.features, rowVersion: updated.rowVersion ?? null };
             this.serviceState = this.originalState = this.stateOf(this.catalogItem);
             this.billing = this.billingOf(this.catalogItem);
           }
@@ -1190,9 +1254,43 @@ export class SubscriptionServiceSettingsComponent implements OnInit, HasUnsavedC
         error: err => {
           this.saving = false;
           this.toastr.error(resolveSubscriptionError(err, this.translate));
+          // Someone else saved the service since it loaded: reload it (and its rowVersion) before another try.
+          if (isCatalogConflict(err) && this.catalogItem?.id === savedId) this.load();
         },
       });
     });
+  }
+
+  /**
+   * The one gate before anything that runs catalogRequest(): the state change first, then the
+   * billing-model switch. Each asks only when its own part changed, so other saves go straight through.
+   */
+  private confirmCatalogChanges(proceed: () => void): void {
+    this.confirmStateChange(() => this.confirmBillingChange(proceed));
+  }
+
+  /**
+   * BUG-4345: stopping or suspending a service changes it for every merchant — ask first, with the
+   * service name and its active subscriber count. Going back to a lighter state isn't asked about.
+   */
+  private confirmStateChange(proceed: () => void): void {
+    const item = this.catalogItem;
+    const target = this.serviceState;
+    if (!item || !stateChangeNeedsConfirm(this.originalState, target)) {
+      proceed();
+      return;
+    }
+    this.confirmingState = true;
+    // Added to serviceRequests: a switch to another service drops it (and closes the dialog).
+    this.serviceRequests.add(confirmServiceStateChange(
+      { dialog: this.dialog, subscriptions: this.subscriptionsService, translate: this.translate },
+      item,
+      target,
+    ).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(confirmed => {
+      this.confirmingState = false;
+      // Same service and the same choice as when asked — otherwise the answer no longer applies.
+      if (confirmed && this.catalogItem?.id === item.id && this.serviceState === target) proceed();
+    }));
   }
 
   /** Asks before a billing-model switch (it closes or reopens pricing), then runs `proceed`. */
@@ -1219,7 +1317,7 @@ export class SubscriptionServiceSettingsComponent implements OnInit, HasUnsavedC
   }
 
   saveSettings(): void {
-    if (!this.canSaveSettings || this.saving || !this.catalogItem) return;
+    if (!this.canSaveSettings || this.saving || this.confirmingState || !this.catalogItem) return;
     const billingError = this.billingError;
     if (billingError) {
       this.toastr.error(this.translate.instant(billingError));
@@ -1230,7 +1328,7 @@ export class SubscriptionServiceSettingsComponent implements OnInit, HasUnsavedC
       return;
     }
     if (!this.hasUnsavedDraft) {
-      this.confirmBillingChange(() => this.runSave());
+      this.confirmCatalogChanges(() => this.runSave());
       return;
     }
     // The draft isn't part of this save — ask before it's lost, and stay on the page if kept.
@@ -1241,7 +1339,7 @@ export class SubscriptionServiceSettingsComponent implements OnInit, HasUnsavedC
     ).then(discard => {
       if (!discard || this.catalogItem?.id !== savedId) return;
       this.discardDrafts();
-      this.confirmBillingChange(() => this.runSave());
+      this.confirmCatalogChanges(() => this.runSave());
     });
   }
 
@@ -1276,7 +1374,9 @@ export class SubscriptionServiceSettingsComponent implements OnInit, HasUnsavedC
     this.saving = false;
     if (error) {
       this.toastr.error(resolveSubscriptionError(error, this.translate));
-      if (partial) this.load();
+      // A 409 on the catalog PUT means someone else saved the service first (stale rowVersion, BUG-3697):
+      // nothing was written, and the page must reload before the admin can save again.
+      if (partial || isCatalogConflict(error)) this.load();
       return;
     }
     this.toastr.success(this.translate.instant('d3.subscriptions.serviceSettings.saved'));

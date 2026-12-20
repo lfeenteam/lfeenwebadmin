@@ -26,6 +26,8 @@ import {
 import { appLocale } from 'src/app/utils/locale-format.util';
 import { AppPluralPipe } from 'src/app/pipes/app-plural.pipe';
 import { CountUpDirective } from '../../../../directives/count-up.directive';
+import { nameInitials } from 'src/app/pages/dashboards/dashboard3/utils/user-initials.util';
+import { RovingFocusDirective } from '../../../../directives/roving-focus.directive';
 
 type RatingsView = 'list' | 'agents';
 
@@ -38,7 +40,7 @@ const CLOSED_BY_KEYS: Record<string, string> = {
 @Component({
   selector: 'app-client-ratings',
   standalone: true,
-  imports: [CommonModule, TablerIconsModule, TranslateModule, MaterialModule, TabsFilterComponent, SingleDateCalendarComponent, DashboardEmptyComponent, DashboardLoadingComponent, AppPluralPipe, CountUpDirective],
+  imports: [CommonModule, TablerIconsModule, TranslateModule, MaterialModule, TabsFilterComponent, SingleDateCalendarComponent, DashboardEmptyComponent, DashboardLoadingComponent, AppPluralPipe, CountUpDirective, RovingFocusDirective],
   templateUrl: './client-ratings.component.html',
   styleUrl: './client-ratings.component.scss'
 })
@@ -102,6 +104,7 @@ export class ClientRatingsComponent implements OnInit {
   agentRows: ClientRatingByAgentItem[] = [];
   agentsLoading = false;
   agentsError = false;
+  agentsForbidden = false;
 
   private employees: AssignableEmployee[] = [];
   private listSub?: Subscription;
@@ -125,20 +128,27 @@ export class ClientRatingsComponent implements OnInit {
     this.loadList();
 
     if (this.canViewAll()) {
-      this.service.getAssignableEmployees(undefined, 1, 50)
+      // All pages — a single page of 50 cut the filter off for larger teams.
+      this.service.getAllAssignableEmployees()
         .pipe(takeUntilDestroyed(this.destroyRef))
         .subscribe({
-          next: page => {
-            this.employees = Array.isArray(page?.data) ? page.data : [];
+          next: list => {
+            this.employees = list;
             this.rebuildFilters();
           },
-          error: () => { /* agent filter simply stays empty if this call fails */ },
+          // BUG-4123: say why the agent filter is empty instead of leaving it silently blank.
+          // This toast has no retry button, so it uses its own wording (no "try again").
+          error: (err: unknown) => this.toastr.warning(this.translate.instant(
+            err instanceof HttpErrorResponse && err.status === 403
+              ? 'd3.complaints.assignDialog.employeesForbidden'
+              : 'd3.complaints.ratings.agentFilterLoadError')),
         });
     }
   }
 
   setView(view: RatingsView): void {
     if (view === this.view) return;
+    if (view === 'agents' && !this.canViewAll()) return;
     this.view = view;
     this.rebuildFilters();
     this.reload();
@@ -241,6 +251,7 @@ export class ClientRatingsComponent implements OnInit {
     this.agentsSub?.unsubscribe();
     this.agentsLoading = true;
     this.agentsError = false;
+    this.agentsForbidden = false;
     this.agentsSub = this.service.getClientRatingsByAgent({
       department: this.department ?? undefined,
       from: this.fromIso(),
@@ -253,10 +264,13 @@ export class ClientRatingsComponent implements OnInit {
             .sort((a, b) => b.averageRating - a.averageRating || b.totalRated - a.totalRated);
           this.agentsLoading = false;
         },
-        error: () => {
+        error: (err: HttpErrorResponse) => {
           this.agentRows = [];
           this.agentsLoading = false;
-          this.agentsError = true;
+          // 403 = ViewAllRatings was revoked while this session still holds the old permission
+          // list; retrying can never succeed, so show the permission message instead.
+          this.agentsForbidden = err?.status === 403;
+          this.agentsError = !this.agentsForbidden;
         },
       });
   }
@@ -363,9 +377,7 @@ export class ClientRatingsComponent implements OnInit {
   }
 
   initials(name: string | null | undefined): string {
-    const parts = (name ?? '').trim().split(/s+/).filter(Boolean);
-    if (!parts.length) return '—';
-    return parts.length === 1 ? parts[0].slice(0, 2) : parts[0][0] + parts[1][0];
+    return nameInitials(name, { upper: false });
   }
 
   avatarTone(name: string | null | undefined): string {

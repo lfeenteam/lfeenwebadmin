@@ -1,5 +1,7 @@
+import { ChangeDetectorRef } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { TranslateService } from '@ngx-translate/core';
+import { isFocusLost } from 'src/app/utils/dialog-trigger-focus.util';
 import { hasPermission } from 'src/app/guards/page-access';
 import { translatePlural } from 'src/app/pipes/app-plural.pipe';
 import { appLocale, formatAppDate } from 'src/app/utils/locale-format.util';
@@ -48,6 +50,25 @@ export function sanctionServerMessage(err: unknown): string {
 export function isUncertainFailure(err: unknown): boolean {
   const status = (err as HttpErrorResponse)?.status ?? 0;
   return status === 0 || status === 408 || status >= 500;
+}
+
+/**
+ * BUG-4321: the dialog-level error (.sx-form-error) sits right above the buttons, outside the part
+ * that scrolls. The confirm button was disabled while sending, so focus fell to <body>: move it to
+ * the message so it is seen (and brought into view) and read out. Focus the admin already moved
+ * elsewhere outside the dialog is left alone.
+ */
+export function focusFormError(cdr: ChangeDetectorRef, root: HTMLElement): void {
+  if (!root.isConnected) return;
+  cdr.detectChanges();
+  Promise.resolve().then(() => {
+    if (!root.isConnected) return;
+    if (!isFocusLost() && !root.contains(document.activeElement)) return;
+    const alert = root.querySelector<HTMLElement>('.sx-form-error');
+    if (!alert) return;
+    alert.focus({ preventScroll: true });
+    alert.scrollIntoView?.({ block: 'nearest' });
+  });
 }
 
 /** Generic fallback: transport text, 403, the server message, or "operation failed". */

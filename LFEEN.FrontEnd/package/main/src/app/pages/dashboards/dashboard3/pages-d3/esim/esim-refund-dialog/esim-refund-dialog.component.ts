@@ -1,4 +1,4 @@
-import { Component, DestroyRef, inject } from '@angular/core';
+import { ChangeDetectorRef, Component, DestroyRef, ElementRef, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { HttpErrorResponse } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
@@ -6,9 +6,13 @@ import { MatDialogRef, MAT_DIALOG_DATA } from '@angular/material/dialog';
 import { TablerIconsModule } from 'angular-tabler-icons';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { appLocale } from 'src/app/utils/locale-format.util';
+import { focusAfterRender } from 'src/app/utils/dialog-trigger-focus.util';
 import { ESIM_REFUND_REASON_MAX_LENGTH, EsimOrder } from '../interfaces/esim.model';
 import { resolveEsimError } from '../interfaces/esim-error.util';
 import { EsimService } from '../services/esim.service';
+import { NumericInputDirective } from '../../../directives/numeric-input.directive';
+import { FieldErrorDirective } from '../../../directives/field-error.directive';
+import { focusFirstInvalid } from 'src/app/utils/focus-first-invalid.util';
 
 export interface EsimRefundDialogData {
   orderId: string;
@@ -46,7 +50,7 @@ const STALE_CODES = new Set(['ESIM_REFUND_IN_PROGRESS', 'ESIM_ORDER_NOT_REFUNDAB
 @Component({
   selector: 'app-esim-refund-dialog',
   standalone: true,
-  imports: [FormsModule, TablerIconsModule, TranslateModule],
+  imports: [FormsModule, TablerIconsModule, TranslateModule, NumericInputDirective, FieldErrorDirective],
   templateUrl: './esim-refund-dialog.component.html',
   styleUrls: ['./esim-refund-dialog.component.scss', './esim-refund-dialog-layout.scss']
 })
@@ -56,6 +60,8 @@ export class EsimRefundDialogComponent {
   private service = inject(EsimService);
   private translate = inject(TranslateService);
   private destroyRef = inject(DestroyRef);
+  private cdr = inject(ChangeDetectorRef);
+  private host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   readonly maxLength = ESIM_REFUND_REASON_MAX_LENGTH;
   /** Bound to a number input: null/'' when empty. */
@@ -155,7 +161,12 @@ export class EsimRefundDialogComponent {
 
   submit(): void {
     this.submitted = true;
-    if (this.submitting || this.amountError || this.reasonError) return;
+    if (this.submitting) return;
+    if (this.amountError || this.reasonError) {
+      // Land on the first wrong field so its reason is read out (BUG-4210).
+      focusFirstInvalid(this.cdr, this.host.nativeElement);
+      return;
+    }
     this.submitting = true;
     this.serverError = null;
     this.service.refundOrder(this.data.orderId, { amount: this.parsedAmount, reason: this.reason.trim() })
@@ -170,6 +181,8 @@ export class EsimRefundDialogComponent {
             ? this.translate.instant('d3.esim.refund.errors.uncertain')
             : resolveEsimError(err, this.translate, 'orderNotFound');
           if (!err?.status) this.stale = true;
+          // The confirm button had focus and was disabled while sending (BUG-3882).
+          focusAfterRender(this.cdr, this.host.nativeElement, '.ezr-server', 'button[type="submit"]');
         },
       });
   }

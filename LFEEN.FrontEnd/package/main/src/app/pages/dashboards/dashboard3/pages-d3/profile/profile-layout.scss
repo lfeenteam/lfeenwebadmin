@@ -86,17 +86,30 @@ $graphite: linear-gradient(135deg, #5a5853 0%, #34332f 45%, #1a1a19 100%);
   box-shadow: 0 0 0 5px var(--d3-ink-0), 0 10px 22px -12px rgba(0, 0, 0, 0.5);
 }
 
+// Grows with its text: several or long role names wrap inside the grey chip instead of spilling out of a fixed 28px.
+// One short role keeps the old look (5 + 18 + 5 = 28px tall, radius 14 = a full pill).
 .pf-role {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  height: 28px;
-  padding: 0 12px;
-  border-radius: 999px;
+  min-height: 28px;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  padding: 5px 12px;
+  border-radius: 14px;
   background: var(--d3-ink-100);
   color: var(--d3-ink-700);
   font-size: 12px;
   font-weight: 700;
+  line-height: 18px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+
+  > i-tabler { flex-shrink: 0; }
+
+  // Beside the name, a very long role must not squeeze the name column to nothing.
+  @media (min-width: 641px) { max-width: 360px; }
 }
 
 // Details as four tiles across the card.

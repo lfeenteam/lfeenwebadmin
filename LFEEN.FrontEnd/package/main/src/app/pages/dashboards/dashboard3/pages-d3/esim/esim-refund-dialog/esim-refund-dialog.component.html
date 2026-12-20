@@ -49,8 +49,10 @@
         <small>{{ 'd3.esim.layout.maxAmount' | translate }} {{ fmtMoney(data.remainingSar) }}<img [src]="currencyIconSrc" alt="" class="ezr-riyal" [class.is-text-currency]="isEn"></small>
       </div>
       <label class="ezr-amount" [class.is-invalid]="submitted && amountError">
-        <input id="esim-refund-amount" name="amount" type="number" inputmode="decimal" min="0" step="0.01"
+        <!-- text + appNumericInput, not type=number: that drops Arabic digits «١٥٠» (BUG-3887) -->
+        <input id="esim-refund-amount" name="amount" type="text" inputmode="decimal" appNumericInput="decimal"
           dir="ltr" [(ngModel)]="amount" [disabled]="submitting"
+          [appFieldError]="submitted && amountError" fieldErrorId="esim-refund-amount-err"
           [placeholder]="'d3.esim.refund.amountPlaceholder' | translate" />
         <img [src]="currencyIconSrc" alt="" class="ezr-riyal is-lg" [class.is-text-currency]="isEn">
       </label>
@@ -62,7 +64,7 @@
         }
       </div>
       @if (submitted && amountError) {
-        <span class="ezr-error">{{ amountError | translate: { remaining: fmt(data.remainingSar) } }}@if (amountError === 'd3.esim.refund.errors.amountAboveRemaining') {<img [src]="currencyIconSrc" alt="" class="ezr-riyal" [class.is-text-currency]="isEn">}</span>
+        <span class="ezr-error" id="esim-refund-amount-err" role="alert">{{ amountError | translate: { remaining: fmt(data.remainingSar) } }}@if (amountError === 'd3.esim.refund.errors.amountAboveRemaining') {<img [src]="currencyIconSrc" alt="" class="ezr-riyal" [class.is-text-currency]="isEn">}</span>
       } @else {
         <span class="ezr-hint">{{ 'd3.esim.refund.amountHint' | translate }}</span>
       }
@@ -81,14 +83,15 @@
       <textarea id="esim-refund-reason" name="reason" class="ezr-textarea" rows="3"
         [maxlength]="maxLength" [(ngModel)]="reason" [disabled]="submitting"
         [class.is-invalid]="submitted && reasonError"
+        [appFieldError]="submitted && reasonError" fieldErrorId="esim-refund-reason-err"
         [placeholder]="'d3.esim.refund.reasonPlaceholder' | translate"></textarea>
       @if (submitted && reasonError) {
-        <span class="ezr-error">{{ reasonError | translate }}</span>
+        <span class="ezr-error" id="esim-refund-reason-err" role="alert">{{ reasonError | translate }}</span>
       }
     </div>
 
     @if (serverError) {
-      <div class="ezr-server" role="alert">
+      <div class="ezr-server" role="alert" tabindex="-1">
         <i-tabler name="alert-circle" class="icon-16"></i-tabler>
         <span>{{ serverError }}</span>
       </div>

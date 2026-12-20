@@ -54,18 +54,22 @@
       {{ 'd3.bookings.cancelBookingDialog.reasonLabel' | translate }}
       @if (fullRefund) { <span class="req">*</span> }
     </label>
-    <div class="textarea-wrapper" [class.is-invalid]="fullRefund && reasonLength > 0 && reasonTooShort">
+    <div class="textarea-wrapper" [class.is-invalid]="(fullRefund && reasonLength > 0 && reasonTooShort) || reasonTooLong">
+      <!-- BUG-4094: the API refuses a longer reason (CANCELLATION_REASON_TOO_LONG). -->
       <textarea
         class="reason-textarea"
         rows="3"
+        [maxlength]="maxReasonLength"
         [(ngModel)]="reason"
         [placeholder]="'d3.bookings.cancelBookingDialog.reasonPlaceholder' | translate"></textarea>
     </div>
-    @if (fullRefund) {
-      <p class="reason-counter" [class.is-short]="reasonTooShort">
-        {{ 'd3.bookings.cancelBookingDialog.fullRefund.reasonCounter' | translate: { count: reasonLength, min: minReasonLength } }}
-      </p>
-    }
+    <p class="reason-counter" [class.is-short]="reasonTooShort || reasonTooLong">
+      @if (fullRefund) {
+        {{ 'd3.bookings.cancelBookingDialog.fullRefund.reasonCounter' | translate: { count: reasonLength, min: minReasonLength, max: maxReasonLength } }}
+      } @else {
+        {{ 'd3.bookings.cancelBookingDialog.reasonCounter' | translate: { count: reasonLength, max: maxReasonLength } }}
+      }
+    </p>
 
   </div>
 

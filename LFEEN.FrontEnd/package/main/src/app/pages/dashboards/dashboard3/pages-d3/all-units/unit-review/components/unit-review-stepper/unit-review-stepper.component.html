@@ -28,7 +28,7 @@
             <i [ngClass]="'is-' + step.state" [style.animation-delay.ms]="200 + i * 120"></i>
           </span>
         }
-        <button type="button" class="us-step__btn" (click)="open(step)" [attr.aria-current]="step.key === current ? 'step' : null">
+        <button type="button" class="us-step__btn" (click)="open(step)" [attr.aria-current]="step.key === current ? 'step' : null" [title]="step.titleKey | translate">
           <span class="us-dot" [ngClass]="'is-' + step.state" [class.is-current]="step.key === current" [style.animation-delay.ms]="i * 80">
             @if (step.state === 'approved') {
               <i-tabler name="check" class="icon-16"></i-tabler>
@@ -45,4 +45,9 @@
       </li>
     }
   </ol>
+
+  <!-- Phones: the step labels are hidden, so the current section's name gets its own full-width line. -->
+  @if (currentStep; as cur) {
+    <p class="us-now" aria-hidden="true">{{ cur.titleKey | translate }}</p>
+  }
 </section>

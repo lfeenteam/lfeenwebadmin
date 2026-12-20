@@ -26,6 +26,8 @@
   box-sizing: border-box;
   overflow-x: auto;
   overflow-y: hidden;
+  // BUG-4484: tabs the browser scrolls into view (keyboard focus) stop clear of the edge arrows.
+  scroll-padding-inline: 36px;
   scrollbar-width: none;
   -ms-overflow-style: none;
 

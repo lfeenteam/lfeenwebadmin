@@ -1,9 +1,9 @@
-import { ChangeDetectorRef, Component, DestroyRef, ElementRef, HostListener, OnInit, QueryList, ViewChildren, afterNextRender, computed, inject, NgZone } from '@angular/core';
+import { ChangeDetectorRef, Component, DestroyRef, ElementRef, HostListener, OnInit, QueryList, ViewChildren, afterNextRender, computed, inject, NgZone, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { MatDialog } from '@angular/material/dialog';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, ParamMap, Router } from '@angular/router';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { TablerIconsModule } from 'angular-tabler-icons';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
@@ -14,15 +14,18 @@ import { DashboardLoadingComponent } from 'src/app/components/dashboard3/dashboa
 import { formatApiDateLocal } from 'src/app/utils/date-format.util';
 import { getVisiblePages, formatLocalizedNumber } from 'src/app/utils/pagination.util';
 import { ListingBanService } from '../../services/listing-ban.service';
-import { transportErrorMessage } from '../../utils/transport-error.util';
+import { isForbiddenError, transportErrorMessage } from '../../utils/transport-error.util';
 import { LoginService } from '../../services/login/login.service';
+import { PAGE_ACCESS, canAccessPage } from 'src/app/guards/page-access';
 import { ListingBanRefund, NO_REFUND_REASON_OPTIONS, REFUND_SOURCES, RefundListFilters, RefundSource, RefundStatus } from '../../interfaces/listing-ban.model';
 import { RefundResolveDialogComponent, RefundResolveDialogData, RefundResolveResult } from './refund-resolve-dialog/refund-resolve-dialog.component';
 import { RefundRetryDialogComponent, RefundRetryDialogData } from './refund-retry-dialog/refund-retry-dialog.component';
-import { appLocale } from 'src/app/utils/locale-format.util';
-import { captureDialogTrigger, refocusDialogTrigger } from 'src/app/utils/dialog-trigger-focus.util';
+import { formatSarAmount } from 'src/app/utils/locale-format.util';
+import { captureDialogTrigger, refocusDialogTrigger, refocusTriggerOr } from 'src/app/utils/dialog-trigger-focus.util';
 import { AppPluralPipe } from 'src/app/pipes/app-plural.pipe';
+import { normalizeSearchText } from 'src/app/pages/dashboards/dashboard3/utils/search-text.util';
 import { SanctionSelectComponent, SanctionSelectOption } from 'src/app/components/dashboard3/sanctions/sanction-select/sanction-select.component';
+import { RovingFocusDirective } from '../../directives/roving-focus.directive';
 
 type RefundTab = RefundStatus | 'All';
 
@@ -54,7 +57,7 @@ const ERROR_KEYS: Record<string, string> = {
 @Component({
   selector: 'app-ban-refunds',
   standalone: true,
-  imports: [CommonModule, TablerIconsModule, TranslateModule, MatTooltipModule, DashboardEmptyComponent, DashboardLoadingComponent, AppPluralPipe, SanctionSelectComponent],
+  imports: [CommonModule, TablerIconsModule, TranslateModule, MatTooltipModule, DashboardEmptyComponent, DashboardLoadingComponent, AppPluralPipe, SanctionSelectComponent, RovingFocusDirective],
   templateUrl: './ban-refunds.component.html',
   styleUrls: ['./ban-refunds.component.scss', './ban-refunds-layout.scss']
 })
@@ -85,6 +88,8 @@ export class BanRefundsComponent implements OnInit {
   totalCount = 0;
   loading = false;
   loadError = false;
+  /** The failed list load was a 403 (only meaningful while loadError is true) — BUG-3836. */
+  loadForbidden = false;
   /** Row ids with a retry/resolve request in flight. */
   busyIds = new Set<number>();
   /** Rows retried in this session and waiting for the background attempt. */
@@ -93,6 +98,11 @@ export class BanRefundsComponent implements OnInit {
   private loadSub?: Subscription;
   private refreshSub?: Subscription;
   private countSubs: Subscription[] = [];
+
+  /** Where focus goes when the row that opened a dialog is gone or still locked (BUG-3882). */
+  private listHeading = viewChild<ElementRef<HTMLElement>>('listHeading');
+  /** Set by an action that reloads the list: refocus once that reload has rendered (undefined = nothing pending). */
+  private focusAfterLoad?: HTMLElement | null;
 
   // ── Layout state (display only) ──
 
@@ -168,9 +178,10 @@ export class BanRefundsComponent implements OnInit {
 
   /** Rows to show: the search filter, and in "All" the ones waiting for a decision first. */
   get visibleRows(): ListingBanRefund[] {
-    const q = this.searchQuery.trim().toLowerCase();
+    // «٢٦٠٩…» finds booking «2609…» (BUG-3888).
+    const q = normalizeSearchText(this.searchQuery);
     const rows = q
-      ? this.rows.filter(r => `${r.bookingNumber ?? ''} ${r.guestName ?? ''}`.toLowerCase().includes(q))
+      ? this.rows.filter(r => normalizeSearchText(`${r.bookingNumber ?? ''} ${r.guestName ?? ''}`).includes(q))
       : this.rows;
     if (this.activeTab !== 'All') return rows;
     return [...rows].sort((a, b) => Number(b.status === 'ManualReview') - Number(a.status === 'ManualReview'));
@@ -235,7 +246,8 @@ export class BanRefundsComponent implements OnInit {
     if (value === this.sourceFilter) return;
     this.sourceFilter = value;
     this.currentPage = 1;
-    this.router.navigate([], { relativeTo: this.route, queryParams: { source: value || null }, queryParamsHandling: 'merge', replaceUrl: true });
+    this.urlKey = this.keyOf(this.activeTab, 1);
+    this.router.navigate([], { relativeTo: this.route, queryParams: { source: value || null, page: null }, queryParamsHandling: 'merge', replaceUrl: true });
     this.refreshAll();
   }
 
@@ -243,7 +255,8 @@ export class BanRefundsComponent implements OnInit {
     this.sanctionIdFilter = null;
     this.accountIdFilter = null;
     this.currentPage = 1;
-    this.router.navigate([], { relativeTo: this.route, queryParams: { sanctionId: null, accountId: null }, queryParamsHandling: 'merge', replaceUrl: true });
+    this.urlKey = this.keyOf(this.activeTab, 1);
+    this.router.navigate([], { relativeTo: this.route, queryParams: { sanctionId: null, accountId: null, page: null }, queryParamsHandling: 'merge', replaceUrl: true });
     this.refreshAll();
   }
 
@@ -255,14 +268,18 @@ export class BanRefundsComponent implements OnInit {
     }
   }
 
+  /** The merchant's page runs pageAccessGuard('accounts') — the link shows only when it would open (BUG-4386). */
+  readonly canOpenMerchantPage = computed(() =>
+    canAccessPage(PAGE_ACCESS.accounts, this.login.permissions(), this.login.sidebar()));
+
   /** Merchant action → the merchant's page (actions tab). Clients carry no id on the row, so no link. */
   canOpenSourceAccount(row: ListingBanRefund): boolean {
-    return row.source === 'MerchantSanction' && !!row.accountId;
+    return row.source === 'MerchantSanction' && !!row.accountId && this.canOpenMerchantPage();
   }
 
   openSourceAccount(row: ListingBanRefund, event: Event): void {
     event.stopPropagation();
-    if (!row.accountId) return;
+    if (!this.canOpenSourceAccount(row)) return;
     const lang = this.translate.currentLang || 'ar';
     this.router.navigate([lang, 'd3', 'account-management', 'review', row.accountId], { queryParams: { tab: 'sanctions' } });
   }
@@ -309,7 +326,8 @@ export class BanRefundsComponent implements OnInit {
 
   clearFocus(): void {
     this.focusBooking = null;
-    this.router.navigate([], { relativeTo: this.route, queryParams: { bookingNumber: null, status: null }, queryParamsHandling: 'merge', replaceUrl: true });
+    // BUG-3952: ?status= is now the open tab, so it stays — only the highlight goes.
+    this.router.navigate([], { relativeTo: this.route, queryParams: { bookingNumber: null }, queryParamsHandling: 'merge', replaceUrl: true });
   }
 
   private scrollToFocused(): void {
@@ -324,6 +342,8 @@ export class BanRefundsComponent implements OnInit {
     const status = params.get('status')?.trim();
     const tab = this.tabs.find(t => t.id.toLowerCase() === status?.toLowerCase());
     if (tab) this.activeTab = tab.id;
+    this.currentPage = this.pageFrom(params);
+    this.urlKey = this.keyOf(this.activeTab, this.currentPage);
     const source = REFUND_SOURCES.find(s => s.toLowerCase() === params.get('source')?.trim().toLowerCase());
     if (source) this.sourceFilter = source;
     const sanctionId = Number(params.get('sanctionId'));
@@ -335,6 +355,50 @@ export class BanRefundsComponent implements OnInit {
     this.translate.onLangChange
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(() => this.load());
+    // BUG-3952: a later query change on this same page (the side menu) moves the tab/page too.
+    this.route.queryParamMap
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(q => this.applyUrl(q));
+  }
+
+  /** The tab/page last read from or written to the URL — skips the echo of our own writes. */
+  private urlKey = '';
+
+  private keyOf(tab: RefundTab, page: number): string {
+    return `${tab}:${page}`;
+  }
+
+  private pageFrom(q: ParamMap): number {
+    const n = Number(q.get('page'));
+    return Number.isInteger(n) && n >= 1 ? n : 1;
+  }
+
+  private applyUrl(q: ParamMap): void {
+    const status = q.get('status')?.trim().toLowerCase();
+    const tab = this.tabs.find(t => t.id.toLowerCase() === status)?.id ?? 'All';
+    const page = this.pageFrom(q);
+    const key = this.keyOf(tab, page);
+    if (key === this.urlKey) return;
+    this.urlKey = key;
+    this.activeTab = tab;
+    this.currentPage = page;
+    this.openIds.clear();
+    setTimeout(() => this.moveThumb());
+    this.load();
+  }
+
+  /** The tab (as ?status=, already read on open) and the page go in the URL — defaults stay out. */
+  private syncUrl(): void {
+    this.urlKey = this.keyOf(this.activeTab, this.currentPage);
+    this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: {
+        status: this.activeTab === 'All' ? null : this.activeTab,
+        page: this.currentPage > 1 ? this.currentPage : null,
+      },
+      queryParamsHandling: 'merge',
+      replaceUrl: true,
+    });
   }
 
   setTab(tab: RefundTab): void {
@@ -344,6 +408,7 @@ export class BanRefundsComponent implements OnInit {
     this.activeTab = tab;
     this.currentPage = 1;
     this.openIds.clear();
+    this.syncUrl();
     setTimeout(() => this.moveThumb());
     this.load();
   }
@@ -351,6 +416,7 @@ export class BanRefundsComponent implements OnInit {
   changePage(page: number): void {
     if (page < 1 || page > this.totalPages || page === this.currentPage) return;
     this.currentPage = page;
+    this.syncUrl();
     this.load();
   }
 
@@ -358,11 +424,19 @@ export class BanRefundsComponent implements OnInit {
     this.loadSub?.unsubscribe();
     this.loading = true;
     this.loadError = false;
+    this.loadForbidden = false;
     const status = this.activeTab === 'All' ? null : this.activeTab;
     this.loadSub = this.banService.getRefunds({ ...this.filterBase, status }, this.currentPage, PAGE_SIZE)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: res => {
+          // A page past the end (e.g. an old link): go to the last one.
+          if (!res.items.length && res.totalCount > 0 && this.currentPage > Math.ceil(res.totalCount / PAGE_SIZE)) {
+            this.currentPage = Math.ceil(res.totalCount / PAGE_SIZE);
+            this.syncUrl();
+            this.load();
+            return;
+          }
           this.rows = res.items;
           this.totalCount = res.totalCount;
           this.counts[this.activeTab] = res.totalCount;
@@ -372,6 +446,7 @@ export class BanRefundsComponent implements OnInit {
             if (r.status !== 'Pending') this.retryingIds.delete(r.id);
           }
           this.scrollToFocused();
+          this.settleActionFocus();
         },
         error: err => {
           // A source the server doesn't know (LISTING_BAN_REFUND_FILTER_SOURCE_INVALID): back to every source.
@@ -383,6 +458,8 @@ export class BanRefundsComponent implements OnInit {
           this.rows = [];
           this.loading = false;
           this.loadError = true;
+          this.loadForbidden = isForbiddenError(err);
+          this.settleActionFocus();
         },
       });
   }
@@ -406,7 +483,9 @@ export class BanRefundsComponent implements OnInit {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(confirmed => {
         if (confirmed) {
-          this.sendRetry(row);
+          // The row stays locked while sending — park focus on the heading meanwhile (BUG-3882).
+          this.restoreActionFocus(trigger);
+          this.sendRetry(row, trigger);
           return;
         }
         this.busyIds.delete(row.id);
@@ -415,7 +494,7 @@ export class BanRefundsComponent implements OnInit {
   }
 
   /** One request per confirmation; the backend rejects a second one with REFUND_NOT_IN_MANUAL_REVIEW. */
-  private sendRetry(row: ListingBanRefund): void {
+  private sendRetry(row: ListingBanRefund, trigger: HTMLElement | null): void {
     this.banService.retryRefund(row.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: updated => {
         // Mark it retrying before freeing it, so the buttons never come back in between.
@@ -424,10 +503,13 @@ export class BanRefundsComponent implements OnInit {
         this.replaceRow(updated);
         this.toastr.info(this.translate.instant('d3.banRefunds.toast.retryQueued'));
         this.scheduleRefresh();
+        // A retrying row has no buttons any more, so this lands on the heading.
+        this.restoreActionFocus(trigger);
       },
       error: err => {
         this.busyIds.delete(row.id);
         this.handleError(err);
+        this.restoreActionFocus(trigger);
       },
     });
   }
@@ -461,11 +543,29 @@ export class BanRefundsComponent implements OnInit {
         if (result.kind === 'stale') {
           this.toastr.error(result.message);
           this.load();
-          return;
+        } else {
+          this.toastr.success(this.translate.instant('d3.banRefunds.toast.resolved'));
+          this.refreshAll();
         }
-        this.toastr.success(this.translate.instant('d3.banRefunds.toast.resolved'));
-        this.refreshAll();
+        this.restoreActionFocus(trigger);
       });
+  }
+
+  /**
+   * BUG-3882: after a confirmed action focus goes back to the row's button, or to the list heading
+   * when that row is locked or gone. If the action started a reload, it is checked again once the
+   * new rows have rendered (the row may disappear then).
+   */
+  private restoreActionFocus(trigger: HTMLElement | null): void {
+    refocusTriggerOr(trigger, this.cdr, this.listHeading()?.nativeElement);
+    if (this.loading) this.focusAfterLoad = trigger;
+  }
+
+  private settleActionFocus(): void {
+    if (this.focusAfterLoad === undefined || this.loading) return;
+    const trigger = this.focusAfterLoad;
+    this.focusAfterLoad = undefined;
+    refocusTriggerOr(trigger, this.cdr, this.listHeading()?.nativeElement);
   }
 
   // ── How a Resolved refund was closed (BUG-1481) ─────────────────────────
@@ -572,10 +672,7 @@ export class BanRefundsComponent implements OnInit {
 
   /** Number only — the table renders the riyal symbol next to it (see `isSar`). */
   fmtAmountValue(row: ListingBanRefund): string {
-    return row.amount.toLocaleString(appLocale(this.translate.currentLang), {
-      minimumFractionDigits: 0,
-      maximumFractionDigits: 2,
-    });
+    return formatSarAmount(row.amount ?? 0, this.translate.currentLang);
   }
 
   /** Plain-text amount for places that can't show the icon (e.g. the resolve dialog copy). */

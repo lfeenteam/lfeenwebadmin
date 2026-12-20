@@ -7,8 +7,18 @@ import { TablerIconsModule } from 'angular-tabler-icons';
 import { MaterialModule } from 'src/app/material.module';
 import { SubscriptionsService } from '../../../services/subscriptions.service';
 import { PeriodOptionDiscountType, SubscriptionPeriodOption, SubscriptionTier } from '../interfaces/subscription.model';
-import { resolveSubscriptionError } from '../interfaces/subscription-error.util';
+import { STALE_DIALOG_RESULT, atLengthLimit, isCatalogConflict, resolveSubscriptionError } from '../interfaces/subscription-error.util';
+import { ToastrService } from 'ngx-toastr';
 import { appLocale } from 'src/app/utils/locale-format.util';
+import { hasAtMostDecimals } from '../../../utils/number-validators';
+import { NumericInputDirective } from '../../../directives/numeric-input.directive';
+import { FieldErrorDirective } from '../../../directives/field-error.directive';
+import { guardDialogDismiss, valueSnapshot } from 'src/app/utils/guard-dialog-dismiss.util';
+
+/** NameAr/NameEn are nvarchar(100) on SubscriptionServicePeriodOption. */
+const NAME_MAX = 100;
+/** Price and DiscountValue are decimal(18,2): more places would be rounded silently. */
+const MAX_DECIMALS = 2;
 
 export interface PeriodOptionDialogData {
   subscriptionServiceId: number;
@@ -18,6 +28,16 @@ export interface PeriodOptionDialogData {
   option: SubscriptionPeriodOption | null;
   /** Used as the default order of a new option. */
   nextDisplayOrder: number;
+}
+
+/**
+ * Whole-number rounding with an exact .5 going to the even neighbour, like .NET's
+ * Math.Round(decimal, 0). The tolerance absorbs float noise (e.g. 12.499999999 for 12.5).
+ */
+function roundHalfToEven(x: number): number {
+  const floor = Math.floor(x);
+  if (Math.abs(x - floor - 0.5) < 1e-9) return floor % 2 === 0 ? floor : floor + 1;
+  return Math.round(x);
 }
 
 /** Quick picks for the duration; the API only stores the day count. */
@@ -42,7 +62,7 @@ const PRESETS: DurationPreset[] = [
 @Component({
   selector: 'app-period-option-dialog',
   standalone: true,
-  imports: [CommonModule, FormsModule, MaterialModule, TranslateModule, TablerIconsModule],
+  imports: [CommonModule, FormsModule, MaterialModule, TranslateModule, TablerIconsModule, NumericInputDirective, FieldErrorDirective],
   templateUrl: './period-option-dialog.component.html',
   styleUrls: [
     '../subscription-discount-codes/create-discount-code-dialog/create-discount-code-dialog.component.scss',
@@ -52,8 +72,11 @@ const PRESETS: DurationPreset[] = [
 export class PeriodOptionDialogComponent {
   private translate = inject(TranslateService);
   private service = inject(SubscriptionsService);
+  private toastr = inject(ToastrService);
 
   readonly presets = PRESETS;
+  readonly nameMax = NAME_MAX;
+  readonly atLimit = atLengthLimit;
   readonly isEdit: boolean;
 
   /** 'default' rather than null: mat-select renders a null value as an empty field. */
@@ -72,7 +95,7 @@ export class PeriodOptionDialogComponent {
   serverError = '';
 
   constructor(
-    public dialogRef: MatDialogRef<PeriodOptionDialogComponent, boolean>,
+    public dialogRef: MatDialogRef<PeriodOptionDialogComponent, boolean | typeof STALE_DIALOG_RESULT>,
     @Inject(MAT_DIALOG_DATA) public data: PeriodOptionDialogData,
   ) {
     const o = data.option;
@@ -85,6 +108,19 @@ export class PeriodOptionDialogComponent {
     const hasDiscount = (o?.discountType === 'Percentage' || o?.discountType === 'FixedAmount') && o.discountValue != null;
     this.discountType = hasDiscount ? o!.discountType! : 'none';
     this.discountValue = hasDiscount ? o!.discountValue! : null;
+    // Esc / backdrop ask first when something was changed; never mid-save (BUG-4389).
+    this.initialSnapshot = this.formSnapshot();
+    guardDialogDismiss({ dialogRef, isDirty: () => this.formSnapshot() !== this.initialSnapshot, isBusy: () => this.submitting, close: () => this.close() });
+  }
+
+  /** What the form opened with — an edit left unchanged closes without asking. */
+  private readonly initialSnapshot: string;
+
+  private formSnapshot(): string {
+    return valueSnapshot({
+      tier: this.tierSelection, days: this.durationInDays, nameAr: this.nameAr, nameEn: this.nameEn, price: this.price,
+      displayOrder: this.displayOrder, discountType: this.discountType, discountValue: this.discountValue,
+    });
   }
 
   get currentDir(): 'rtl' | 'ltr' {
@@ -121,8 +157,18 @@ export class PeriodOptionDialogComponent {
     return d !== null && !(Number.isInteger(d) && d > 0);
   }
 
-  get priceError(): boolean {
-    return this.price !== null && !(this.price > 0);
+  /** Translation key of the price's error, or null. */
+  get priceError(): string | null {
+    if (this.price === null) return null;
+    if (!(this.price > 0)) return 'd3.periodOption.errors.price';
+    if (!hasAtMostDecimals(this.price, MAX_DECIMALS)) return 'd3.periodOption.errors.priceDecimals';
+    return null;
+  }
+
+  /** maxlength stops typing past the limit; this also covers a value set some other way. */
+  private nameOk(name: string): boolean {
+    const n = name.trim();
+    return !!n && n.length <= NAME_MAX;
   }
 
   get displayOrderError(): boolean {
@@ -152,6 +198,7 @@ export class PeriodOptionDialogComponent {
     const v = this.discountValue;
     if (!(v > 0)) return 'd3.periodOption.errors.discountValue';
     if (this.isPercentDiscount && v >= 100) return 'd3.periodOption.errors.discountPercentMax';
+    if (!hasAtMostDecimals(v, MAX_DECIMALS)) return 'd3.periodOption.errors.discountDecimals';
     return null;
   }
 
@@ -168,11 +215,15 @@ export class PeriodOptionDialogComponent {
     return Math.round(original * 100) / 100;
   }
 
-  /** The saving as a percent of the original price, for the preview line. */
+  /**
+   * The saving as a percent of the original price, for the preview line. Rounded the way the
+   * server rounds the discountPercent it saves and shows on the card — a whole number, an exact
+   * .5 going to the even one (.NET Math.Round's default) — so both read the same (BUG-4341).
+   */
   get discountPercentPreview(): number | null {
     const original = this.originalPricePreview;
     if (original === null || this.price === null || !(original > 0)) return null;
-    return Math.round((1 - this.price / original) * 1000) / 10;
+    return roundHalfToEven((original - this.price) / original * 100);
   }
 
   fmt(n: number): string {
@@ -185,7 +236,7 @@ export class PeriodOptionDialogComponent {
       && this.price !== null && !this.priceError
       && this.displayOrder !== null && !this.displayOrderError
       && (!this.hasDiscount || (this.discountValue !== null && !this.discountError))
-      && !!this.nameAr.trim() && !!this.nameEn.trim();
+      && this.nameOk(this.nameAr) && this.nameOk(this.nameEn);
   }
 
   submit(): void {
@@ -205,7 +256,12 @@ export class PeriodOptionDialogComponent {
     };
     const option = this.data.option;
     const request$ = option
-      ? this.service.updatePeriodOption(option.id, { ...fields, currencyCode: option.currencyCode })
+      ? this.service.updatePeriodOption(option.id, {
+          ...fields,
+          currencyCode: option.currencyCode,
+          // The version the list loaded: refused (409) if someone else edited the option since (BUG-3697).
+          ...(option.rowVersion ? { expectedRowVersion: option.rowVersion } : {}),
+        })
       : this.service.createPeriodOption({
           ...fields,
           subscriptionServiceId: this.data.subscriptionServiceId,
@@ -221,6 +277,13 @@ export class PeriodOptionDialogComponent {
       },
       error: err => {
         this.submitting = false;
+        if (option && isCatalogConflict(err)) {
+          // The option changed since the list loaded: nothing was written. Show the server's message and
+          // close, so the page reloads the list (with the current rowVersion) before another edit.
+          this.toastr.warning(resolveSubscriptionError(err, this.translate));
+          this.dialogRef.close(STALE_DIALOG_RESULT);
+          return;
+        }
         this.serverError = resolveSubscriptionError(err, this.translate);
       },
     });

@@ -25,6 +25,8 @@ import { LoginResponse, TwoFactorChallenge, TwoFactorMethod } from '../../../int
 import { normalizeTwoFactorMethods, twoFactorDeadline } from '../../../interfaces/two-factor.model';
 import { extractApiErrorMessage } from '../../../utils/api-error.util';
 import { sanitizeNumericText } from '../../../utils/digits.util';
+import { AppPluralPipe, translatePlural } from 'src/app/pipes/app-plural.pipe';
+import { RovingFocusDirective } from '../../../directives/roving-focus.directive';
 
 /** Why the step hands back to the password form. */
 export type TwoFactorExit = 'cancel' | 'expired';
@@ -39,7 +41,7 @@ const DIGITS_ONLY = /^\d{6}$/;
 @Component({
   selector: 'app-two-factor-step',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, TablerIconsModule, TranslateModule],
+  imports: [CommonModule, ReactiveFormsModule, TablerIconsModule, TranslateModule, AppPluralPipe, RovingFocusDirective],
   templateUrl: './two-factor-step.component.html',
   styleUrls: ['../login.component.scss', '../auth-pages.scss', './two-factor-step.component.scss'],
 })
@@ -79,6 +81,8 @@ export class TwoFactorStepComponent implements OnInit, OnDestroy {
 
   private ticker?: ReturnType<typeof setInterval>;
   private expiryTimer?: ReturnType<typeof setTimeout>;
+  /** Local time a 429 wait ends; blockedFor is counted from it so it never ends early. */
+  private blockedUntil: number | null = null;
   /** Local time the challenge token stops working (see twoFactorDeadline). */
   private deadline: number | null = null;
 
@@ -90,7 +94,7 @@ export class TwoFactorStepComponent implements OnInit, OnDestroy {
 
     this.ticker = setInterval(() => {
       if (this.resendIn() > 0) this.resendIn.update((s) => s - 1);
-      if (this.blockedFor() > 0) this.blockedFor.update((s) => s - 1);
+      this.tickBlock();
     }, 1000);
 
     // Waiting on this screen past the token's life can't succeed: go back with the reason.
@@ -106,6 +110,11 @@ export class TwoFactorStepComponent implements OnInit, OnDestroy {
   ngOnDestroy(): void {
     clearInterval(this.ticker);
     clearTimeout(this.expiryTimer);
+  }
+
+  /** Both live methods on and not on the recovery code: the method tabs (and their tabpanel) show. */
+  get showTabs(): boolean {
+    return this.primaryMethods.length > 1 && !this.isRecovery();
   }
 
   get methodIcon(): string {
@@ -211,8 +220,9 @@ export class TwoFactorStepComponent implements OnInit, OnDestroy {
   private handleError(err: unknown, fallbackKey: string): void {
     const wait = retryAfterSeconds(err);
     if (wait !== null) {
+      this.blockedUntil = Date.now() + wait * 1000;
       this.blockedFor.set(wait);
-      this.error.set(this.translate.instant('d3.loginPage.twoFactor.errors.tooManyAttempts', { seconds: wait }));
+      this.error.set(translatePlural(this.translate, 'd3.loginPage.twoFactor.errors.tooManyAttempts', wait));
       this.shakeForm();
       return;
     }
@@ -222,6 +232,20 @@ export class TwoFactorStepComponent implements OnInit, OnDestroy {
     }
     this.error.set(extractApiErrorMessage(err, this.translate.instant(fallbackKey)));
     this.shakeForm();
+  }
+
+  /**
+   * Counts a 429 wait down from its end time (BUG-4018). When it ends, the "too many attempts"
+   * alert goes too: nothing else can set an error while blocked, so clearing it is safe.
+   */
+  private tickBlock(): void {
+    if (this.blockedUntil === null) return;
+    const left = Math.max(0, Math.ceil((this.blockedUntil - Date.now()) / 1000));
+    this.blockedFor.set(left);
+    if (left === 0) {
+      this.blockedUntil = null;
+      this.error.set(null);
+    }
   }
 
   /** A 401 for the token (not the code): expired by its own clock, or named so by the server. */

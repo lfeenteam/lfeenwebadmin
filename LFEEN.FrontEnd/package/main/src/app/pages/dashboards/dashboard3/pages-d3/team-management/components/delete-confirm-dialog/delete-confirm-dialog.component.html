@@ -40,8 +40,10 @@
       }
       {{ confirmLabel | translate }}
     </button>
-    <button type="button" class="d3c__btn d3c__btn--ghost" cdkFocusInitial (click)="dialogRef.close(false)">
-      {{ 'common.cancel' | translate }}
-    </button>
+    @if (!data.hideCancel) {
+      <button type="button" class="d3c__btn d3c__btn--ghost" cdkFocusInitial (click)="dialogRef.close(false)">
+        {{ 'common.cancel' | translate }}
+      </button>
+    }
   </div>
 </section>

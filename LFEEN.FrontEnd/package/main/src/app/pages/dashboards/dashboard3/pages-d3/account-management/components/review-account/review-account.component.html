@@ -123,7 +123,7 @@
 
   <!-- ===== TAS-2552: account details / platform actions ===== -->
   @if (showSanctions) {
-    <div class="ra-tabs" role="tablist">
+    <div class="ra-tabs" role="tablist" appRovingFocus>
       <button type="button" role="tab" class="ra-tab" [class.is-active]="!showSanctionsTab"
         [attr.aria-selected]="!showSanctionsTab" (click)="setTab('details')">
         <i-tabler name="id" class="icon-16"></i-tabler>{{ 'd3.sanctions.tabs.details' | translate }}
@@ -168,7 +168,7 @@
       <section class="ra-card ra-rise" style="--d: 3">
         <div class="ra-card-head">
           <span class="ra-card-ic"><i-tabler name="building-store" class="icon-18"></i-tabler></span>
-          <h3>{{ 'd3.reviewAccount.facilityInfo.cardTitle' | translate }}</h3>
+          <h3>{{ (isIndividual ? 'd3.reviewAccount.facilityInfo.ownerCardTitle' : 'd3.reviewAccount.facilityInfo.cardTitle') | translate }}</h3>
           <span class="ra-count">{{ 'd3.reviewAccount.layout.filledCount' | translate: facilityFilled }}</span>
         </div>
         <!-- BUG-2645: Wathq says the commercial registry is suspended or struck off -->
@@ -181,9 +181,27 @@
             </div>
           </div>
         }
+        <!-- BUG-4199: a commercial register update waiting for a decision -->
+        @if (pendingCommercialRegister; as cr) {
+          <div class="ra-pending" role="status">
+            <span class="ra-pending-ic"><i-tabler name="clock" class="icon-18"></i-tabler></span>
+            <div class="ra-pending-text">
+              <b>{{ 'd3.reviewAccount.pendingChanges.commercialRegisterTitle' | translate }}</b>
+              @if (cr.requested?.expiryDate) {
+                <p>{{ 'd3.reviewAccount.pendingChanges.newExpiryDate' | translate }}: {{ cr.requested!.expiryDate | appDate: 'mediumDate' }}</p>
+              }
+              @if (cr.submittedAt) {
+                <p>{{ 'd3.reviewAccount.pendingChanges.submittedAt' | translate }}: {{ cr.submittedAt | appDate: 'medium' }}</p>
+              }
+              <a class="ra-pending-link" [routerLink]="profileChangesLink" [queryParams]="{ tab: 'profile-changes' }">
+                {{ 'd3.reviewAccount.pendingChanges.review' | translate }}
+              </a>
+            </div>
+          </div>
+        }
         <div class="ra-grid">
-          <div class="ra-f">
-            <small>{{ 'd3.reviewAccount.facilityInfo.unifiedNumber' | translate }}</small>
+          <div class="ra-f ra-f-unified">
+            <small>{{ (isIndividual ? 'd3.reviewAccount.facilityInfo.identityNumber' : 'd3.reviewAccount.facilityInfo.unifiedNumber') | translate }}</small>
             @if (account.business?.unifiedNationalNumber) { <span class="ra-mono" dir="ltr">{{ account.business!.unifiedNationalNumber }}</span> } @else { <ng-container *ngTemplateOutlet="notAdded"></ng-container> }
           </div>
           <div class="ra-f">
@@ -198,26 +216,35 @@
             <small>{{ 'd3.reviewAccount.facilityInfo.businessCategory' | translate }}</small>
             @if (account.business?.businessCategory) { <span>{{ businessCategoryLabel }}</span> } @else { <ng-container *ngTemplateOutlet="notAdded"></ng-container> }
           </div>
-          <div class="ra-f">
-            <small>{{ 'd3.reviewAccount.facilityInfo.companyNumber' | translate }}</small>
-            @if (account.business?.companyNumber) { <span class="ra-mono" dir="ltr">{{ account.business!.companyNumber }}</span> } @else { <ng-container *ngTemplateOutlet="notAdded"></ng-container> }
-          </div>
-          <div class="ra-f">
-            <small>{{ 'd3.reviewAccount.facilityInfo.legalEntityName' | translate }}</small>
-            @if (account.business?.legalEntityName) { <span>{{ account.business!.legalEntityName }}</span> } @else { <ng-container *ngTemplateOutlet="notAdded"></ng-container> }
-          </div>
-          <div class="ra-f">
-            <small>{{ 'd3.reviewAccount.facilityInfo.commercialExpiryDate' | translate }}</small>
-            @if (account.business?.commercialExpiryDate) { <span>{{ account.business!.commercialExpiryDate | appDate: 'mediumDate' }}</span> } @else { <ng-container *ngTemplateOutlet="notAdded"></ng-container> }
-          </div>
-          <div class="ra-f">
-            <small>{{ 'd3.reviewAccount.facilityInfo.wathqStatus' | translate }}</small>
-            @if (wathqStatusLabel) {
-              <span class="ra-pill" [ngClass]="'is-' + wathqTone">{{ wathqStatusLabel }}</span>
-            } @else {
-              <span class="ra-pill is-mute">{{ 'd3.reviewAccount.facilityInfo.wathqNotChecked' | translate }}</span>
-            }
-          </div>
+          <!-- BUG-4260: commercial-register fields are hidden for an individual account unless they hold a value -->
+          @if (showCompanyNumber) {
+            <div class="ra-f ra-f-company-number">
+              <small>{{ 'd3.reviewAccount.facilityInfo.companyNumber' | translate }}</small>
+              @if (account.business?.companyNumber) { <span class="ra-mono" dir="ltr">{{ account.business!.companyNumber }}</span> } @else { <ng-container *ngTemplateOutlet="notAdded"></ng-container> }
+            </div>
+          }
+          @if (showLegalEntityName) {
+            <div class="ra-f ra-f-legal-name">
+              <small>{{ 'd3.reviewAccount.facilityInfo.legalEntityName' | translate }}</small>
+              @if (account.business?.legalEntityName) { <span>{{ account.business!.legalEntityName }}</span> } @else { <ng-container *ngTemplateOutlet="notAdded"></ng-container> }
+            </div>
+          }
+          @if (showCommercialExpiryDate) {
+            <div class="ra-f ra-f-cr-expiry">
+              <small>{{ 'd3.reviewAccount.facilityInfo.commercialExpiryDate' | translate }}</small>
+              @if (account.business?.commercialExpiryDate) { <span>{{ account.business!.commercialExpiryDate | appDate: 'mediumDate' }}</span> } @else { <ng-container *ngTemplateOutlet="notAdded"></ng-container> }
+            </div>
+          }
+          @if (showWathqStatus) {
+            <div class="ra-f ra-f-wathq">
+              <small>{{ 'd3.reviewAccount.facilityInfo.wathqStatus' | translate }}</small>
+              @if (wathqStatusLabel) {
+                <span class="ra-pill" [ngClass]="'is-' + wathqTone">{{ wathqStatusLabel }}</span>
+              } @else {
+                <span class="ra-pill is-mute">{{ 'd3.reviewAccount.facilityInfo.wathqNotChecked' | translate }}</span>
+              }
+            </div>
+          }
           @if (wathqChecked) {
             <div class="ra-f">
               <small>{{ 'd3.reviewAccount.facilityInfo.wathqConfirmationDate' | translate }}</small>
@@ -228,14 +255,14 @@
               @if (wathqCheckedAt) { <span>{{ wathqCheckedAt | appDate: 'medium' }}</span> } @else { <ng-container *ngTemplateOutlet="notAdded"></ng-container> }
             </div>
           }
-          @if (account.business?.nationalCategory) {
-            <div class="ra-f">
+          @if (showNationalCategory) {
+            <div class="ra-f ra-f-national-category">
               <small>{{ 'd3.reviewAccount.facilityInfo.nationalCategory' | translate }}</small>
               <span>{{ account.business!.nationalCategory }}</span>
             </div>
           }
-          @if (account.business?.businessSubcategory) {
-            <div class="ra-f">
+          @if (showBusinessSubcategory) {
+            <div class="ra-f ra-f-business-subcategory">
               <small>{{ 'd3.reviewAccount.facilityInfo.businessSubcategory' | translate }}</small>
               <span>{{ account.business!.businessSubcategory }}</span>
             </div>
@@ -442,6 +469,21 @@
           <span class="ra-card-ic"><i-tabler name="certificate-2" class="icon-18"></i-tabler></span>
           <h3>{{ 'd3.reviewAccount.tradeName.cardTitle' | translate }}</h3>
         </div>
+        <!-- BUG-4199: a trade name / logo change waiting for a decision -->
+        @if (pendingBranding; as branding) {
+          <div class="ra-pending" role="status">
+            <span class="ra-pending-ic"><i-tabler name="clock" class="icon-18"></i-tabler></span>
+            <div class="ra-pending-text">
+              <b>{{ 'd3.reviewAccount.pendingChanges.brandingTitle' | translate }}</b>
+              @if (branding.submittedAt) {
+                <p>{{ 'd3.reviewAccount.pendingChanges.submittedAt' | translate }}: {{ branding.submittedAt | appDate: 'medium' }}</p>
+              }
+              <a class="ra-pending-link" [routerLink]="profileChangesLink" [queryParams]="{ tab: 'profile-changes' }">
+                {{ 'd3.reviewAccount.pendingChanges.review' | translate }}
+              </a>
+            </div>
+          </div>
+        }
         <div class="ra-brand">
           @if (hasLogo) {
             <img class="ra-logo ra-logo--sm ra-logo--img" [src]="account.business?.logoUrl" alt="" />
@@ -517,6 +559,27 @@
             <span class="ra-pill is-ok" [title]="'d3.reviewAccount.bankInfo.bankVerified' | translate">{{ 'd3.reviewAccount.sectionStatus.Approved' | translate }}</span>
           }
         </div>
+        <!-- BUG-4199: the owner submitted a new IBAN that is waiting for a decision -->
+        @if (pendingBank; as bank) {
+          <div class="ra-pending" role="status">
+            <span class="ra-pending-ic"><i-tabler name="clock" class="icon-18"></i-tabler></span>
+            <div class="ra-pending-text">
+              <b>{{ 'd3.reviewAccount.pendingChanges.bankTitle' | translate }}</b>
+              @if (bank.requested?.iban || bank.requested?.ibanLast4) {
+                <p class="ra-pending-val">
+                  <span class="ra-mono" dir="ltr">{{ bank.requested?.iban || ('…' + bank.requested?.ibanLast4) }}</span>
+                  @if (bank.requested?.bankName) { <span> · {{ bank.requested!.bankName }}</span> }
+                </p>
+              }
+              @if (bank.submittedAt) {
+                <p>{{ 'd3.reviewAccount.pendingChanges.submittedAt' | translate }}: {{ bank.submittedAt | appDate: 'medium' }}</p>
+              }
+              <a class="ra-pending-link" [routerLink]="profileChangesLink" [queryParams]="{ tab: 'profile-changes' }">
+                {{ 'd3.reviewAccount.pendingChanges.review' | translate }}
+              </a>
+            </div>
+          </div>
+        }
         <div class="ra-list">
           <div class="ra-row">
             <small>{{ 'd3.reviewAccount.layout.bankName' | translate }}</small>
@@ -537,10 +600,14 @@
         </div>
         @if (canRequestBankUpdate) {
           <!-- BUG-1486: notifies the owner only, nothing on the account changes -->
-          <button type="button" class="ra-btn-ghost ra-bank-update" (click)="openRequestBankUpdate()">
+          <button type="button" class="ra-btn-ghost ra-bank-update" (click)="openRequestBankUpdate()"
+            [disabled]="!!pendingBank" [attr.aria-describedby]="pendingBank ? 'ra-bank-update-note' : null">
             <i-tabler name="send" class="icon-16"></i-tabler>
             {{ 'd3.reviewAccount.bankUpdate.button' | translate }}
           </button>
+          @if (pendingBank) {
+            <p id="ra-bank-update-note" class="ra-bank-update-note">{{ 'd3.reviewAccount.bankUpdate.alreadyPending' | translate }}</p>
+          }
         }
       </section>
     </aside>

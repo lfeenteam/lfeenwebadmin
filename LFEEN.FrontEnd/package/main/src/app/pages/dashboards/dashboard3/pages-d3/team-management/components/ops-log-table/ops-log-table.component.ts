@@ -1,5 +1,8 @@
-import { Component, EventEmitter, Input, Output } from '@angular/core';
+import { Component, EventEmitter, Input, Output, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { BreakpointObserver } from '@angular/cdk/layout';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { getCompactVisiblePages, getVisiblePages } from 'src/app/utils/pagination.util';
 import { MaterialModule } from 'src/app/material.module';
 import { TablerIconsModule } from 'angular-tabler-icons';
 import { TranslateModule } from '@ngx-translate/core';
@@ -41,12 +44,21 @@ export class OpsLogTableComponent {
   readonly initials = auditInitials;
   readonly avatarTone = avatarTone;
 
-  // The audit log grows without bound, so show a 5-page window around the current page.
-  get pageNumbers(): number[] {
-    const windowSize = 5;
-    const start = Math.max(1, Math.min(this.currentPage - 2, this.totalPages - windowSize + 1));
-    const end = Math.min(this.totalPages, start + windowSize - 1);
-    return Array.from({ length: end - start + 1 }, (_, i) => start + i);
+  /** Phones get the five-slot pager so it fits next to the arrows (same as the other lists). */
+  private compactPager = false;
+
+  constructor() {
+    inject(BreakpointObserver)
+      .observe('(max-width: 576px)')
+      .pipe(takeUntilDestroyed())
+      .subscribe(state => (this.compactPager = state.matches));
+  }
+
+  // Same pager as the other lists: first/last pages always shown, gaps as "..." (e.g. 1 2 3 ... 8 ... 119 120 121).
+  get visiblePages(): (number | '...')[] {
+    return this.compactPager
+      ? getCompactVisiblePages(this.currentPage, this.totalPages)
+      : getVisiblePages(this.currentPage, this.totalPages);
   }
 
   formatDate(value: string): { date: string; time: string } {

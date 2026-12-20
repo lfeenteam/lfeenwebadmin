@@ -2,7 +2,7 @@ import { Component, DestroyRef, OnDestroy, OnInit, computed, inject } from '@ang
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { MaterialModule } from 'src/app/material.module';
 import { TablerIconsModule } from 'angular-tabler-icons';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
@@ -36,11 +36,15 @@ import {
   WalletCategory,
   WalletEntryType,
   WalletLedgerEntry,
+  WalletPendingAdjustment,
 } from './interfaces/wallet.model';
 import { resolveWalletError } from './interfaces/wallet-error.util';
+import { PendingAttachmentView, pendingAttachmentCount, pendingAttachments } from './interfaces/pending-adjustment.util';
+import { canOpenWalletApprovals } from 'src/app/guards/page-access';
 import { WalletService } from './services/wallet.service';
 import { appLocale } from 'src/app/utils/locale-format.util';
 import { AppPluralPipe } from 'src/app/pipes/app-plural.pipe';
+import { normalizeSearchText } from 'src/app/pages/dashboards/dashboard3/utils/search-text.util';
 
 type TypeFilter = 'all' | WalletEntryType;
 type TypeClass = 'type-topup' | 'type-charge' | 'type-refund' | 'type-adjustment' | '';
@@ -65,6 +69,20 @@ interface WalletLedgerRow {
   searchText: string;
 }
 
+/** A request for this merchant still waiting for a second admin (BUG-4132). */
+interface WalletPendingRow {
+  id: string;
+  item: WalletPendingAdjustment;
+  amount: number;
+  isCredit: boolean;
+  categoryName: string;
+  reason: string;
+  requestedBy: string | null;
+  date: Date | null;
+  attachments: PendingAttachmentView[];
+  attachmentCount: number;
+}
+
 const PAGE_SIZE = 8;
 const EMPTY = '-';
 const GUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -77,18 +95,24 @@ const TYPE_META: Record<string, { key: string; icon: string; cls: TypeClass }> =
   CallRefundAdjustment: { key: 'callRefund', icon: 'rotate', cls: 'type-refund' },
   AdminAdjustment: { key: 'adminAdjustment', icon: 'user-cog', cls: 'type-adjustment' },
   SubscriptionPayment: { key: 'subscriptionPayment', icon: 'receipt', cls: 'type-charge' },
+  SubscriptionPaymentRefund: { key: 'subscriptionPaymentRefund', icon: 'receipt-refund', cls: 'type-refund' },
+  SubscriptionUsageCharge: { key: 'subscriptionUsageCharge', icon: 'message', cls: 'type-charge' },
+  SubscriptionUsageReservation: { key: 'subscriptionUsageReservation', icon: 'lock', cls: 'type-charge' },
+  SubscriptionUsageReservationRefund: { key: 'subscriptionUsageReservationRefund', icon: 'lock-open', cls: 'type-refund' },
+  MessageBalanceAutoTopUp: { key: 'messageBalanceAutoTopUp', icon: 'refresh', cls: 'type-charge' },
 };
 
 @Component({
   selector: 'app-wallet',
   standalone: true,
-  imports: [CommonModule, FormsModule, MaterialModule, TablerIconsModule, TranslateModule, DashboardEmptyComponent, DashboardLoadingComponent, AppPluralPipe],
+  imports: [CommonModule, FormsModule, RouterLink, MaterialModule, TablerIconsModule, TranslateModule, DashboardEmptyComponent, DashboardLoadingComponent, AppPluralPipe],
   templateUrl: './wallet.component.html',
   styleUrl: './wallet.component.scss'
 })
 export class WalletComponent implements OnInit, OnDestroy {
   private readonly destroyRef = inject(DestroyRef);
   private route = inject(ActivatedRoute);
+  private router = inject(Router);
   private translate = inject(TranslateService);
   private dialog = inject(MatDialog);
   private toastr = inject(ToastrService);
@@ -125,12 +149,25 @@ export class WalletComponent implements OnInit, OnDestroy {
 
   private loadRequest?: Subscription;
 
+  /**
+   * BUG-4132: this merchant's requests still waiting for a second admin, so a second request
+   * isn't sent for the same thing. Only for admins who can see the queue (Wallet.Adjust).
+   */
+  pendingRows: WalletPendingRow[] = [];
+  readonly canSeePending = computed(() => canOpenWalletApprovals(this.login.permissions()));
+  private pendingRequest?: Subscription;
+
   readonly typeOptions: { value: TypeFilter; labelKey: string }[] = [
     { value: 'all', labelKey: 'd3.wallet.filters.all' },
     { value: 'TopUp', labelKey: 'd3.wallet.filters.topUp' },
     { value: 'CallCharge', labelKey: 'd3.wallet.filters.callCharge' },
     { value: 'CallRefundAdjustment', labelKey: 'd3.wallet.filters.callRefund' },
     { value: 'SubscriptionPayment', labelKey: 'd3.wallet.filters.subscriptionPayment' },
+    { value: 'SubscriptionPaymentRefund', labelKey: 'd3.wallet.filters.subscriptionPaymentRefund' },
+    { value: 'SubscriptionUsageCharge', labelKey: 'd3.wallet.filters.subscriptionUsageCharge' },
+    { value: 'SubscriptionUsageReservation', labelKey: 'd3.wallet.filters.subscriptionUsageReservation' },
+    { value: 'SubscriptionUsageReservationRefund', labelKey: 'd3.wallet.filters.subscriptionUsageReservationRefund' },
+    { value: 'MessageBalanceAutoTopUp', labelKey: 'd3.wallet.filters.messageBalanceAutoTopUp' },
     { value: 'AdminAdjustment', labelKey: 'd3.wallet.filters.adminAdjustment' },
   ];
 
@@ -147,6 +184,7 @@ export class WalletComponent implements OnInit, OnDestroy {
       .subscribe(event => {
         this.currentLang = event.lang;
         this.rebuildRows();
+        this.pendingRows = this.pendingRows.map(r => this.toPendingRow(r.item));
       });
   }
 
@@ -178,6 +216,50 @@ export class WalletComponent implements OnInit, OnDestroy {
     this.currentPage = 1;
     this.applyFilters();
     this.load();
+    this.loadPending();
+  }
+
+  /**
+   * Separate from the wallet itself: if it fails, the wallet page works exactly as before and
+   * the section stays hidden (the approvals page still lists the requests).
+   */
+  private loadPending(): void {
+    this.pendingRequest?.unsubscribe();
+    this.pendingRows = [];
+    const id = this.merchantAccountId;
+    if (!GUID_PATTERN.test(id) || !this.canSeePending()) return;
+    this.pendingRequest = this.service.getPendingAdjustments(id).pipe(
+      catchError(() => of([] as WalletPendingAdjustment[])),
+      takeUntilDestroyed(this.destroyRef),
+    ).subscribe(list => {
+      if (id !== this.merchantAccountId) return;
+      // Only this merchant's requests, even from an API that ignores ?accountId=.
+      const mine = (Array.isArray(list) ? list : []).filter(i => i?.accountId?.toLowerCase() === id.toLowerCase());
+      this.pendingRows = mine
+        .map(i => this.toPendingRow(i))
+        .sort((a, b) => (b.date?.getTime() ?? 0) - (a.date?.getTime() ?? 0));
+    });
+  }
+
+  pendingAttachmentName(a: PendingAttachmentView, index: number): string {
+    return a.fileName || this.translate.instant('d3.wallet.approvals.attachmentFallback', { n: index + 1 });
+  }
+
+  private toPendingRow(i: WalletPendingAdjustment): WalletPendingRow {
+    const amount = Number(i.amount) || 0;
+    const category = i.category ? this.categories.find(c => c.value === i.category) : undefined;
+    return {
+      id: i.id,
+      item: i,
+      amount,
+      isCredit: amount > 0,
+      categoryName: (category && (this.currentLang === 'en' ? category.nameEn : category.nameAr)) || i.category || EMPTY,
+      reason: i.reason?.trim() || EMPTY,
+      requestedBy: i.requestedByAdminName?.trim() || null,
+      date: parseApiUtc(i.createdAt),
+      attachments: pendingAttachments(i),
+      attachmentCount: pendingAttachmentCount(i),
+    };
   }
 
   /** Adjust/correct/edit are offered only once this merchant's wallet has actually loaded. */
@@ -238,9 +320,18 @@ export class WalletComponent implements OnInit, OnDestroy {
   // retry the (uncached-on-error) request when opened.
   private loadCategories(): void {
     this.service.getCategories().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: list => { this.categories = list; },
+      next: list => {
+        this.categories = list;
+        // Pending rows may have arrived first, with raw category values.
+        this.pendingRows = this.pendingRows.map(r => this.toPendingRow(r.item));
+      },
       error: () => {},
     });
+  }
+
+  /** Not-found state's way out (BUG-4497) — the route's parent page, as in its breadcrumb. */
+  backToAccounts(): void {
+    this.router.navigate(['/', this.currentLang, 'd3', 'account-management']);
   }
 
   // The account is checked first: the wallet endpoints answer 200 with a zero balance even
@@ -385,7 +476,9 @@ export class WalletComponent implements OnInit, OnDestroy {
       // itself, so the ledger is re-fetched to show the entry immediately.
       // A pending (above-threshold) request changes nothing until a second admin approves it.
       dialogRef.afterClosed().subscribe((result?: WalletAdjustDialogResult) => {
-        if (!result || 'pending' in result || accountId !== this.merchantAccountId) return;
+        if (!result || accountId !== this.merchantAccountId) return;
+        // BUG-4132: the new request shows in the pending section right away.
+        if ('pending' in result) { this.loadPending(); return; }
         this.balance = result.newBalance;
         this.load();
       });
@@ -446,7 +539,7 @@ export class WalletComponent implements OnInit, OnDestroy {
       wasEdited: !!e.updatedAtUtc,
       attachments: e.attachments ?? [],
       isManual: e.type === MANUAL_ENTRY_TYPE,
-      searchText: description.toLowerCase(),
+      searchText: normalizeSearchText(description),
     };
   }
 
@@ -457,7 +550,7 @@ export class WalletComponent implements OnInit, OnDestroy {
   }
 
   private applyFilters(): void {
-    const q = this.searchQuery.trim().toLowerCase();
+    const q = normalizeSearchText(this.searchQuery); // Arabic digits as Latin (BUG-3888)
     let list = this.typeFilter === 'all' ? [...this.allEntries] : this.allEntries.filter(r => r.type === this.typeFilter);
     if (q) list = list.filter(r => r.searchText.includes(q));
     const time = (r: WalletLedgerRow) => r.date?.getTime() ?? 0;

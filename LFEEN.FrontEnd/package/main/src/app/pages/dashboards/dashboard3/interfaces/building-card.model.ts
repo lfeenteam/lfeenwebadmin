@@ -30,6 +30,10 @@ export interface BuildingCardItem {
   typeIconKey?: string | null;
   typeIconUrl?: string | null;
   units: number;
+  /**
+   * Occupancy 0..100: the API's 30-day `occupancyPercent` (BUG-3913) — the value the
+   * "highest occupancy" sort uses — or, on an API without it, the share of occupied units (BUG-4488).
+   */
   occupancy: number;
   bookings: number;
   lastUpdate: string;
@@ -66,7 +70,13 @@ export interface PropertyApiItem {
   mainPhotoUrl: string | null;
   city: string | null;
   district: string | null;
+  /** Number of occupied units (a count, not a percentage). */
   occupancyCount: number;
+  /**
+   * BUG-3913: booked ÷ sellable nights of all the building's units over the last 30 days
+   * (Confirmed/Completed), 0..100 — what `sortBy=occupancy` orders by; absent on older APIs.
+   */
+  occupancyPercent?: number | null;
   activeBookingsCount: number;
   isActive: boolean;
   banReason?: string | null;
@@ -194,6 +204,10 @@ export interface PropertyLicenseResponse {
   licenseType: string | null;
   licenseAttachmentUrl: string | null;
   facilityName: string | null;
+  /** Trade name printed on the licence — compared by the admin against the building's name. */
+  commercialName?: string | null;
+  /** Facility location printed on the licence — compared against the building's address. */
+  facilityLocation?: string | null;
   classification: string | null;
   issueDate: string | null;
   expiryDate: string | null;
@@ -287,7 +301,17 @@ export interface PropertyBasicDataResponse {
   // null for individual-account properties (section hidden); shows the draft's
   // languages while a basic-data change is under review. Optional — older backends omit it.
   spokenLanguages?: PropertyBasicDataSpokenLanguage[] | null;
+  // BUG-4500 (backend BUG-4285): while the section is PendingUpdate the fields above are
+  // the host's edit, not what guests see. `current` holds the published values (same
+  // shape), and `changedFields` names the fields that really changed (reordered rows or
+  // new IDs don't count). No edit → false / null / []. Optional — older backends omit them.
+  hasPendingChanges?: boolean;
+  current?: PropertyBasicDataSnapshot | null;
+  changedFields?: string[] | null;
 }
+
+/** The published values of the basic-data section (BUG-4500). */
+export type PropertyBasicDataSnapshot = Omit<PropertyBasicDataResponse, 'hasPendingChanges' | 'current' | 'changedFields'>;
 
 export interface BasicDataReviewPayload {
   decision: '1' | '2';
@@ -309,7 +333,37 @@ export interface PropertyNearbyPlace {
   isLandmark: boolean;
 }
 
-export interface PropertyLocationResponse {
+/**
+ * Both languages of each address part (BUG-4181). The plain region / city / … fields can come back
+ * as raw Arabic even in English, so these win when present. Any of them can be null (data gaps),
+ * and all are missing on an older API.
+ */
+export interface LocalizedAddressFields {
+  regionAr?: string | null;
+  regionEn?: string | null;
+  cityAr?: string | null;
+  cityEn?: string | null;
+  districtAr?: string | null;
+  districtEn?: string | null;
+  streetNameAr?: string | null;
+  streetNameEn?: string | null;
+  formattedAddressAr?: string | null;
+  formattedAddressEn?: string | null;
+}
+
+type AddressPart = 'region' | 'city' | 'district' | 'streetName' | 'formattedAddress';
+
+/** The address part in the UI language, else the plain field; null when both are empty. */
+export function localizedAddressPart(
+  data: LocalizedAddressFields & Partial<Record<AddressPart, string | null>>,
+  part: AddressPart,
+  lang: string
+): string | null {
+  const localized = data[`${part}${lang === 'en' ? 'En' : 'Ar'}` as keyof LocalizedAddressFields];
+  return localized?.trim() || data[part]?.trim() || null;
+}
+
+export interface PropertyLocationResponse extends LocalizedAddressFields {
   propertyId: number;
   decision: SectionDecisionStatus;
   rejectionReason: string | null;
@@ -387,7 +441,7 @@ export interface SectionReview {
   reviewedAt: string | null;
 }
 
-export interface PropertyDetailResponse {
+export interface PropertyDetailResponse extends LocalizedAddressFields {
   propertyId: number;
   externalId: string;
   name: string;

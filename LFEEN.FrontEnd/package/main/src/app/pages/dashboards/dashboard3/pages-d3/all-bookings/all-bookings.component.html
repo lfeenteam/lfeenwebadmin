@@ -8,7 +8,7 @@
 
   <!-- Page tabs: bookings list | reported guest reviews -->
   @if (canViewReviews()) {
-    <div class="page-tabs" role="tablist">
+    <div class="page-tabs" role="tablist" appRovingFocus>
       <button
         type="button"
         role="tab"
@@ -89,7 +89,7 @@
   <!-- Origin Tabs -->
   <div class="bk-board tw-animate-enter" style="animation-delay: 220ms">
   <div class="bk-board-top">
-  <div class="origin-tabs" role="tablist">
+  <div class="origin-tabs" role="tablist" appRovingFocus>
     @for (opt of originOptions; track opt.value) {
       <button
         type="button"
@@ -104,7 +104,7 @@
   </div>
 
   <!-- Table / calendar -->
-    <div class="bk-view-switch" role="tablist">
+    <div class="bk-view-switch" role="tablist" appRovingFocus>
       <button type="button" role="tab" [class.is-on]="viewMode === 'table'" [attr.aria-selected]="viewMode === 'table'" (click)="setViewMode('table')">
         <i-tabler name="table" class="icon-16"></i-tabler>
         {{ 'd3.bookings.calendar.viewTable' | translate }}
@@ -323,7 +323,7 @@
             </button>
           </div>
           <div class="tw-flex tw-flex-wrap tw-items-center tw-gap-2">
-            <div class="bk-seg" role="tablist">
+            <div class="bk-seg" role="tablist" appRovingFocus>
               <button type="button" role="tab" [class.is-on]="calMode === 'in'" [attr.aria-selected]="calMode === 'in'" (click)="setCalMode('in')">
                 <i-tabler name="login" class="icon-14"></i-tabler>{{ 'd3.bookings.calendar.arrivals' | translate }}
               </button>
@@ -346,10 +346,10 @@
           <div class="bk-cal-grid bk-cal-weekdays" aria-hidden="true">
             @for (w of calWeekdays; track $index) { <span>{{ w }}</span> }
           </div>
-          <div class="bk-cal-grid" [class.is-loading]="calLoading">
+          <div class="bk-cal-grid" role="group" appRovingFocus [rovingColumns]="7" [attr.aria-label]="'d3.bookings.calendar.viewCalendar' | translate" [class.is-loading]="calLoading">
             @for (day of calCells; track $index) {
               @if (day) {
-                <button type="button" class="bk-day"
+                <button type="button" class="bk-day" data-roving-cell
                   [class.is-past]="isPast(day)" [class.is-today]="isToday(day)"
                   [class.is-out]="!inDateRange(day)" [disabled]="!inDateRange(day)"
                   [attr.aria-pressed]="isSelected(day)" (click)="selectDay(day)">
@@ -359,14 +359,14 @@
                       @for (b of dayBookings(day).slice(0, 3); track b.id) {
                         <span class="bk-dot" [style.background]="calStatusColor[b.status] || 'var(--d3-ink-500)'"></span>
                       }
-                      @if (dayBookings(day).length > 3 || isCapped(day)) {
-                        <span class="bk-day-more">+{{ dayBookings(day).length - 3 > 0 ? dayBookings(day).length - 3 : '' }}</span>
+                      @if (dayTotal(day) > 3) {
+                        <span class="bk-day-more">+{{ dayTotal(day) - 3 }}</span>
                       }
                     </span>
                   }
                 </button>
               } @else {
-                <span></span>
+                <span data-roving-cell="empty"></span>
               }
             }
           </div>
@@ -398,7 +398,7 @@
               <div class="tw-text-xs tw-text-muted">{{ (calMode === 'in' ? 'd3.bookings.calendar.dayArrivals' : 'd3.bookings.calendar.dayDepartures') | translate }}</div>
             </div>
           </div>
-          <span class="bk-legend-count tw-shrink-0">{{ 'd3.bookings.calendar.dayCount' | translate: { count: selectedDayBookings.length } }}</span>
+          <span class="bk-legend-count tw-shrink-0">{{ 'd3.bookings.calendar.dayCount' | appPlural: dayTotal(calSelected) }}</span>
         </div>
 
         <div class="tw-flex tw-flex-col tw-gap-3 tw-p-4">
@@ -459,7 +459,7 @@
     <app-dashboard-loading variant="table" [rows]="pageSize"></app-dashboard-loading>
   } @else if (loadError) {
     <app-dashboard-empty variant="error"
-      [titleKey]="loadForbidden ? 'd3.state.forbidden' : 'd3.state.loadError'" [descKey]="loadForbidden ? 'd3.state.forbiddenDesc' : 'd3.state.loadErrorDesc'"
+      [titleKey]="loadForbidden ? 'd3.state.forbidden' : 'd3.state.loadError'" [descKey]="loadForbidden ? 'd3.state.forbiddenDesc' : loadServerError ? 'd3.state.serverErrorDesc' : 'd3.state.loadErrorDesc'"
       actionKey="d3.state.retry" actionIcon="refresh" (action)="retryLoad()">
     </app-dashboard-empty>
   } @else {
@@ -552,7 +552,8 @@
 
       <!-- Action Column -->
       <ng-container matColumnDef="action">
-        <th mat-header-cell *matHeaderCellDef></th>
+        <!-- BUG-4525: the column has a name for screen readers, hidden on screen -->
+        <th mat-header-cell *matHeaderCellDef><span class="tw-sr-only">{{ 'common.actions' | translate }}</span></th>
         <td mat-cell *matCellDef="let booking">
           <button
             mat-icon-button
@@ -588,15 +589,19 @@
         <i-tabler name="eye" class="icon-16"></i-tabler>
         <span>{{ 'd3.bookings.actions.view' | translate }}</span>
       </button>
-      @if (booking.canModify && canManageBookings()) {
-        <button mat-menu-item type="button" (click)="openChangeUnit(booking)">
-          <i-tabler name="replace" class="icon-16"></i-tabler>
-          <span>{{ 'd3.bookings.actions.changeUnit' | translate }}</span>
-        </button>
-        <button mat-menu-item type="button" class="danger-item" (click)="openCancelBooking(booking)">
-          <i-tabler name="trash" class="icon-16"></i-tabler>
-          <span>{{ 'd3.bookings.actions.cancel' | translate }}</span>
-        </button>
+      @if (booking.canModify) {
+        @if (canChangeUnit()) {
+          <button mat-menu-item type="button" (click)="openChangeUnit(booking)">
+            <i-tabler name="replace" class="icon-16"></i-tabler>
+            <span>{{ 'd3.bookings.actions.changeUnit' | translate }}</span>
+          </button>
+        }
+        @if (canCancelBooking()) {
+          <button mat-menu-item type="button" class="danger-item" (click)="openCancelBooking(booking)">
+            <i-tabler name="trash" class="icon-16"></i-tabler>
+            <span>{{ 'd3.bookings.actions.cancel' | translate }}</span>
+          </button>
+        }
       }
     </ng-template>
   </mat-menu>

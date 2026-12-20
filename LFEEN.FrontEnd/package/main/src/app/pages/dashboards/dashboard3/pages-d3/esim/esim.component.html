@@ -4,7 +4,7 @@
   <header class="ez-top">
     <span class="ez-badge"><i-tabler name="device-sim" class="icon-22"></i-tabler></span>
     <div class="ez-top__text">
-      <h2>{{ 'd3.esim.heading' | translate }}</h2>
+      <h2 #listHeading tabindex="-1">{{ 'd3.esim.heading' | translate }}</h2>
       <p>{{ 'd3.esim.subtitle' | translate }}</p>
     </div>
     <button type="button" class="ez-btn" (click)="load()" [disabled]="loading">
@@ -41,7 +41,7 @@
           <span>{{ 'd3.esim.stats.totalUsers' | translate }} · {{ summary ? fmtSigned(summary.newUsersThisMonth) : '—' }} {{ 'd3.esim.layout.new' | translate }}</span>
         </div>
         <div>
-          <b><span [d3CountUp]="summary?.activePercentage ?? null" [d3CountUpFallback]="'—'" [d3CountUpFormat]="fmtPercent"></span>%</b>
+          <b [d3CountUp]="summary?.activePercentage ?? null" [d3CountUpFallback]="'—'" [d3CountUpFormat]="fmtPercent"></b>
           <span>{{ 'd3.esim.layout.activeShare' | translate }}</span>
         </div>
       </div>
@@ -49,7 +49,7 @@
 
     <div class="ez-dist">
       <div class="ez-dist__head">
-        <b [d3CountUp]="statusSum" [d3CountUpFormat]="fmtInt"></b>
+        <b [d3CountUp]="statusSum" [d3CountUpFallback]="'—'" [d3CountUpFormat]="fmtInt"></b>
         <span>{{ 'd3.esim.layout.byStatus' | translate }}</span>
         @if (attentionCount) {
           <em class="is-warn">{{ 'd3.esim.layout.attentionCount' | translate: { count: fmt(attentionCount) } }}</em>
@@ -68,7 +68,7 @@
         @for (s of statusOrder; track s; let i = $index) {
           <button type="button" [class]="'is-' + statusKey(s)" [style.--d]="i" [attr.aria-pressed]="filters.status === s" (click)="pickStatus(s)">
             <span>{{ 'd3.esim.status.' + statusKey(s) | translate }}</span>
-            <b [d3CountUp]="statusCounts[s]" [d3CountUpFormat]="fmtInt"></b>
+            <b [d3CountUp]="statusCounts[s]" [d3CountUpFallback]="'—'" [d3CountUpFormat]="fmtInt"></b>
           </button>
         }
       </div>
@@ -86,7 +86,7 @@
       @for (tab of tabs; track tab.value) {
         <button #tabBtn type="button" [attr.data-tab]="tab.value" [attr.aria-pressed]="activeTab === tab.value" (click)="setActiveTab(tab.value)">
           {{ tab.labelKey | translate }}
-          <span>{{ fmt(tabCount(tab.value)) }}</span>
+          <span>{{ tabCountLabel(tab.value) }}</span>
         </button>
       }
     </div>
@@ -116,7 +116,10 @@
       <app-dashboard-loading variant="table" [rows]="5"></app-dashboard-loading>
     } @else {
       <!-- States live outside the scrolling table: inside a 980px row they were centered off-screen on mobile. -->
-      @if (loadError) {
+      @if (loadError && loadForbidden) {
+        <!-- BUG-3836: 403 — no permission; a retry can't help. -->
+        <app-dashboard-empty variant="error" icon="lock" titleKey="d3.state.forbidden" descKey="d3.state.forbiddenDesc"></app-dashboard-empty>
+      } @else if (loadError) {
         <app-dashboard-empty variant="error" icon="cloud-off" titleKey="d3.esim.errors.loadTitle" descKey="d3.esim.errors.network">
           <button type="button" class="ez-btn" (click)="load()">
             <i-tabler name="refresh" class="icon-16"></i-tabler>
@@ -149,41 +152,46 @@
                   <td>
                     <div class="ez-user">
                       <span class="ez-av" [class]="'ez-av ' + avatarTone(i)">{{ row.initials }}</span>
-                      <div>
-                        <b>{{ row.userName }}</b>
-                        <small>{{ row.email }}</small>
+                      <div class="ez-user__text">
+                        <b [title]="row.userName">{{ row.userName }}</b>
+                        <small class="ez-email" [title]="row.email">{{ row.email }}</small>
                         <small>{{ 'd3.esim.table.purchased' | translate }} {{ fmtDate(row.purchasedAt) }}</small>
                       </div>
                     </div>
                   </td>
                   <td>
+                    <span class="ez-mlabel">{{ 'd3.esim.table.coverage' | translate }}</span>
                     <div class="ez-dest">
                       <span class="ez-code">{{ row.coverageCode }}</span>
-                      <div>
-                        <b>{{ row.coverageName }}</b>
+                      <div class="ez-dest__text">
+                        <b [title]="row.coverageName">{{ row.coverageName }}</b>
                         <small>{{ 'd3.esim.scope.' + row.scope.toLowerCase() | translate }}</small>
                       </div>
                     </div>
                   </td>
                   <td>
+                    <span class="ez-mlabel">{{ 'd3.esim.table.plan' | translate }}</span>
                     <div class="ez-plan">
                       <b>{{ row.volumeText }} <span class="ez-chip" [class.is-unlimited]="row.isUnlimited">{{ row.planLabel }}</span></b>
                       <small>{{ durationKey(row) | translate:{ count: fmt(row.duration), unit: row.durationUnit } }}</small>
                     </div>
                   </td>
                   <td>
+                    <span class="ez-mlabel">{{ 'd3.esim.table.network' | translate }}</span>
                     <div class="ez-net">
                       <b dir="ltr">{{ row.networkType }}</b>
                       <small>{{ row.carrier }}</small>
                     </div>
                   </td>
                   <td>
+                    <span class="ez-mlabel">{{ 'd3.esim.table.price' | translate }}</span>
                     <span class="ez-price">
                       {{ fmtAmount(row.price) }}
                       <img [src]="currencyIconSrc" alt="" class="ez-riyal" [class.is-text-currency]="currentLang === 'en'">
                     </span>
                   </td>
                   <td>
+                    <span class="ez-mlabel">{{ 'd3.esim.table.status' | translate }}</span>
                     <div class="ez-st">
                       <span class="ez-pill" [class]="'ez-pill is-' + statusKey(row.status)">{{ 'd3.esim.status.' + statusKey(row.status) | translate }}</span>
                       <!-- The list has no activation date; it's only shown in the detail drawer. -->
@@ -209,7 +217,7 @@
                       </button>
                       <!-- "View" is the eye button beside it. Only the refund left: a direct button, no one-item menu. -->
                       @if (canManageState && !canSuspend(row) && !canUnsuspend(row) && !canRevoke(row)) {
-                        <button type="button" class="ez-ib" [disabled]="!!actingId" (click)="onRefundRow(row)"
+                        <button type="button" class="ez-ib" [disabled]="!!actingId" (click)="onRefundRow(row)" [attr.data-row-action]="row.id"
                           [attr.aria-label]="'d3.esim.refund.action' | translate" [attr.title]="'d3.esim.refund.action' | translate">
                           @if (actingId === row.id) {
                             <mat-spinner diameter="16"></mat-spinner>
@@ -218,7 +226,7 @@
                           }
                         </button>
                       } @else if (canManageState) {
-                        <button type="button" class="ez-ib" [matMenuTriggerFor]="rowMenu"
+                        <button type="button" class="ez-ib" [matMenuTriggerFor]="rowMenu" [attr.data-row-action]="row.id"
                           [disabled]="actingId === row.id" [attr.aria-label]="'d3.esim.table.action' | translate">
                           @if (actingId === row.id) {
                             <mat-spinner diameter="16"></mat-spinner>

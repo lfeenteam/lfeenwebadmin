@@ -116,7 +116,7 @@
       font-weight: 700;
       font-size: 11px;
       text-align: start;
-      color: var(--d3-slate-400);
+      color: var(--d3-slate-600); // slate-400 on slate-50 is 2.45:1 (BUG-3842)
       padding: 16px 14px;
       white-space: nowrap;
     }

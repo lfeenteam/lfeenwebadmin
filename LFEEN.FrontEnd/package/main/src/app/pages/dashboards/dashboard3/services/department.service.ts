@@ -23,8 +23,49 @@ import {
   PaginatedPermissionsResponse,
   PermissionDependency
 } from '../interfaces/department.model';
+import { LoginService } from './login/login.service';
+import { canViewTeamDepartments } from 'src/app/guards/page-access';
 import { CoreService } from 'src/app/services/core.service';
 import { environment } from 'src/environments/environment';
+
+/** A role's assigned permissions with the stamp the server versions them with (BUG-3697). */
+export interface RolePermissionsState {
+  permissions: RolePermission[];
+  /** null when the server doesn't return one — saves then go unchecked, as before. */
+  concurrencyStamp: string | null;
+}
+
+/**
+ * `concurrencyStamp` from a response body (top level, or inside a `data` object), or null when
+ * missing / empty. The value is opaque: it is sent back exactly as received (BUG-3697).
+ */
+export function readConcurrencyStamp(body: unknown): string | null {
+  const b = body as { concurrencyStamp?: unknown; data?: unknown } | null | undefined;
+  const own = b?.concurrencyStamp;
+  if (typeof own === 'string' && own !== '') return own;
+  const data = b?.data;
+  if (data && typeof data === 'object' && !Array.isArray(data)) {
+    const nested = (data as { concurrencyStamp?: unknown }).concurrencyStamp;
+    if (typeof nested === 'string' && nested !== '') return nested;
+  }
+  return null;
+}
+
+/**
+ * The save was refused because someone else saved the same record since it was loaded
+ * (409 CONFLICT). Nothing was written; the caller shows the server's message and reloads.
+ */
+export function isConcurrencyConflict(err: unknown): boolean {
+  const e = err as { status?: number; error?: { errorCode?: string; code?: string } | null } | null;
+  const code = e?.error?.errorCode ?? e?.error?.code;
+  return e?.status === 409 || code === 'CONFLICT';
+}
+
+/** The server's localized conflict message, or `fallback` when it sent none. */
+export function conflictMessage(err: unknown, fallback: string): string {
+  const message = (err as { error?: { message?: unknown } | null } | null)?.error?.message;
+  return typeof message === 'string' && message.trim() ? message.trim() : fallback;
+}
 
 @Injectable({
   providedIn: 'root'
@@ -44,9 +85,16 @@ export class DepartmentService {
    * in case a row moved between pages while they were loading).
    */
   private fetchAllPages<T extends { id: string }>(baseUrl: string): Observable<T[]> {
+    return this.fetchAllPagesWithEnvelope<T>(baseUrl).pipe(map(r => r.items));
+  }
+
+  /** Same as fetchAllPages, plus the first page's envelope (for extra fields the list carries, e.g. a version). */
+  private fetchAllPagesWithEnvelope<T extends { id: string }>(
+    baseUrl: string
+  ): Observable<{ items: T[]; first: Record<string, unknown> | null }> {
     const pageSize = DepartmentService.MAX_PAGE_SIZE;
     const pageUrl = (page: number) => `${baseUrl}?page=${page}&pageSize=${pageSize}`;
-    type Page = { data?: T[] | null; totalPages?: number | null };
+    type Page = { data?: T[] | null; totalPages?: number | null } & Record<string, unknown>;
 
     return this.http.get<Page>(pageUrl(1)).pipe(
       switchMap(first => {
@@ -63,7 +111,7 @@ export class DepartmentService {
           seen.add(item.id);
           items.push(item);
         }
-        return items;
+        return { items, first: (pages[0] as Record<string, unknown> | null) ?? null };
       })
     );
   }
@@ -71,11 +119,21 @@ export class DepartmentService {
   readonly currentPage = signal(1);
   readonly pageSize = signal(9);
 
+  private readonly loginService = inject(LoginService);
+  /**
+   * BUG-3704: an admin with only OperationAudits.View would get 403 from both lists below.
+   * Their request is then `undefined`, which keeps the resources idle (no call, no error).
+   */
+  readonly listsAllowed = computed(() => canViewTeamDepartments(this.loginService.permissions()));
+
   private readonly _departmentsResource = rxResource({
-    request: () => ({ page: this.currentPage(), pageSize: this.pageSize(), lang: this.coreService.getOptionsSignal()().language }),
+    request: () => this.listsAllowed()
+      ? { page: this.currentPage(), pageSize: this.pageSize(), lang: this.coreService.getOptionsSignal()().language }
+      : undefined,
+    // Angular never calls the loader for an `undefined` request.
     loader: ({ request }) =>
       this.http.get<PaginatedDepartmentResponse>(
-        `${this.apiUrl}?page=${request.page}&pageSize=${request.pageSize}`
+        `${this.apiUrl}?page=${request!.page}&pageSize=${request!.pageSize}`
       )
   });
 
@@ -107,15 +165,16 @@ export class DepartmentService {
   readonly employeeRoleId = signal<string | null>(null);
 
   private readonly _employeesResource = rxResource({
-    request: () => ({
+    request: () => this.listsAllowed() ? {
       deptId: this.employeeDeptId(),
       page: this.employeeCurrentPage(),
       pageSize: this.employeePageSize(),
       search: this.employeeSearch(),
       roleId: this.employeeRoleId(),
       lang: this.coreService.getOptionsSignal()().language,
-    }),
-    loader: ({ request }) => {
+    } : undefined,
+    loader: ({ request: req }) => {
+      const request = req!; // never `undefined` here: Angular skips the loader for it
       const params = new URLSearchParams({
         page: String(request.page),
         pageSize: String(request.pageSize)
@@ -207,8 +266,14 @@ export class DepartmentService {
     return this.http.get<Employee>(`${this.apiUrl}/employees/${userId}`);
   }
 
-  updateEmployee(departmentId: string, userId: string, employee: UpdateEmployeePayload): Observable<void> {
-    return this.http.put<void>(`${this.apiUrl}/${departmentId}/employees/${userId}`, employee);
+  /**
+   * With `expectedConcurrencyStamp` (from getEmployeeById) the server refuses the save with
+   * 409 CONFLICT when someone else changed the employee since; without it the save is unchecked (BUG-3697).
+   */
+  updateEmployee(departmentId: string, userId: string, employee: UpdateEmployeePayload): Observable<unknown> {
+    const body: UpdateEmployeePayload = { ...employee };
+    if (!body.expectedConcurrencyStamp) delete body.expectedConcurrencyStamp;
+    return this.http.put<unknown>(`${this.apiUrl}/${departmentId}/employees/${userId}`, body);
   }
 
   deleteEmployee(userId: string): Observable<void> {
@@ -226,7 +291,6 @@ export class DepartmentService {
   createDepartment(data: { nameAr: string; nameEn: string; code: string; descriptionAr: string; descriptionEn: string; managerId: string }): Observable<any> {
     return this.http.post(this.apiUrl, data);
   }
-
   // ── Roles ──────────────────────────────────────────────────
   private rolesApiUrl = `${environment.apiBaseUrl}/api/roles`;
 
@@ -251,9 +315,32 @@ export class DepartmentService {
     return this.fetchAllPages<RolePermission>(`${this.rolesApiUrl}/${roleId}/permissions`);
   }
 
-  /** Replaces the role's whole assignment with `permissionIds` in one server-side transaction. */
-  replaceRolePermissions(roleId: string, permissionIds: string[]): Observable<any> {
-    return this.http.put(`${this.rolesApiUrl}/${roleId}/permissions`, { permissionIds });
+  /**
+   * Every permission assigned to the role (all pages), plus the role's `concurrencyStamp`
+   * (null when the server doesn't send one) so a save can be rejected if someone else changed it (BUG-3697).
+   */
+  getRolePermissionsWithVersion(roleId: string): Observable<RolePermissionsState> {
+    return this.fetchAllPagesWithEnvelope<RolePermission>(`${this.rolesApiUrl}/${roleId}/permissions`).pipe(
+      map(({ items, first }) => ({ permissions: items, concurrencyStamp: readConcurrencyStamp(first) }))
+    );
+  }
+
+  /**
+   * Replaces the role's whole assignment with `permissionIds` in one server-side transaction.
+   * With `expectedConcurrencyStamp` the server refuses (409 CONFLICT) when the role's permissions
+   * changed since that stamp; without it (null/empty) the field isn't sent and the save goes through
+   * unchecked, as before.
+   */
+  replaceRolePermissions(
+    roleId: string,
+    permissionIds: string[],
+    expectedConcurrencyStamp?: string | null
+  ): Observable<{ success?: boolean; concurrencyStamp?: string | null } | null> {
+    const body: { permissionIds: string[]; expectedConcurrencyStamp?: string } = { permissionIds };
+    if (expectedConcurrencyStamp) body.expectedConcurrencyStamp = expectedConcurrencyStamp;
+    return this.http.put<{ success?: boolean; concurrencyStamp?: string | null } | null>(
+      `${this.rolesApiUrl}/${roleId}/permissions`, body
+    );
   }
 
   // ── Permissions ────────────────────────────────────────────
@@ -262,10 +349,6 @@ export class DepartmentService {
   /** The whole permission catalog (all pages). */
   getPermissions(): Observable<RolePermission[]> {
     return this.fetchAllPages<RolePermission>(this.permissionsApiUrl);
-  }
-
-  bulkAssignPermissions(roleId: string, permissionIds: string[]): Observable<any> {
-    return this.http.post(`${this.rolesApiUrl}/${roleId}/permissions/bulk`, { permissionIds });
   }
 
   // ── Permission Groups ──────────────────────────────────────

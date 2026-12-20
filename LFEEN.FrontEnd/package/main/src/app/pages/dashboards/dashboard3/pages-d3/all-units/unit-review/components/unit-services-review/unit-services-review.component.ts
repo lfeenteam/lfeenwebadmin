@@ -3,6 +3,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, Router } from '@angular/router';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { AppPluralPipe } from 'src/app/pipes/app-plural.pipe';
 import { TablerIconsModule } from 'angular-tabler-icons';
 import { MaterialModule } from 'src/app/material.module';
 import { UnitsService } from '../../../../../services/units.service';
@@ -29,7 +30,7 @@ interface ServiceGroup {
 @Component({
   selector: 'app-unit-services-review',
   standalone: true,
-  imports: [CommonModule, TablerIconsModule, TranslateModule, MaterialModule, ReviewEmptyStateComponent, UnitReviewStepperComponent],
+  imports: [CommonModule, TablerIconsModule, TranslateModule, AppPluralPipe, MaterialModule, ReviewEmptyStateComponent, UnitReviewStepperComponent],
   templateUrl: './unit-services-review.component.html',
   styleUrls: ['./unit-services-review.component.scss', '../../unit-section-shell.scss', '../../unit-sections-layout.scss']
 })
@@ -42,7 +43,7 @@ export class UnitServicesReviewComponent implements OnInit, OnDestroy {
   currentLang = 'ar';
   isLoading = false;
   // A failed request must not look like "the host added no services".
-  loadState: 'loaded' | 'notFound' | 'error' = 'loaded';
+  loadState: 'loaded' | 'notFound' | 'forbidden' | 'error' = 'loaded';
   serviceGroups: ServiceGroup[] = [];
 
   get currencyIconSrc(): string {
@@ -110,7 +111,9 @@ export class UnitServicesReviewComponent implements OnInit, OnDestroy {
         error: (err) => {
           const code = err?.error?.code ?? err?.error?.errorCode;
           this.serviceGroups = [];
-          this.loadState = err?.status === 404 || code === 'UNIT_NOT_FOUND' ? 'notFound' : 'error';
+          this.loadState = err?.status === 404 || code === 'UNIT_NOT_FOUND' ? 'notFound'
+            : err?.status === 403 ? 'forbidden' // BUG-3836
+            : 'error';
           this.isLoading = false;
         }
       });

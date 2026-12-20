@@ -3,6 +3,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, ParamMap, Router } from '@angular/router';
+import { RowLinkService } from 'src/app/services/row-link.service';
 import { TablerIconsModule } from 'angular-tabler-icons';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { Subject, Subscription, debounceTime, distinctUntilChanged } from 'rxjs';
@@ -17,6 +18,8 @@ import { getVisiblePages } from 'src/app/utils/pagination.util';
 import { ClientsService } from '../../../services/clients.service';
 import { ClientListItem, ClientProfileFilter, ClientSanctionFilter, clientName } from '../../../interfaces/client.model';
 import { isForbiddenError } from '../../../utils/transport-error.util';
+import { ADMIN_SEARCH_MAX_LENGTH, clampSearch } from '../../../utils/search-text.util';
+import { RovingFocusDirective } from '../../../directives/roving-focus.directive';
 
 const PAGE_SIZE = 20;
 const SANCTION_VALUES: ClientSanctionFilter[] = ['', 'active', 'suspension', 'ban', 'none'];
@@ -30,7 +33,7 @@ const PROFILE_VALUES: ClientProfileFilter[] = ['', 'completed', 'incomplete'];
   selector: 'app-clients-list',
   standalone: true,
   imports: [CommonModule, FormsModule, TablerIconsModule, TranslateModule, DashboardEmptyComponent, DashboardLoadingComponent,
-    SanctionBadgesComponent, SanctionsLogComponent, AppPluralPipe, SanctionSelectComponent],
+    SanctionBadgesComponent, SanctionsLogComponent, AppPluralPipe, SanctionSelectComponent, RovingFocusDirective],
   templateUrl: './clients-list.component.html',
   styleUrl: './clients-list.component.scss',
 })
@@ -39,6 +42,7 @@ export class ClientsListComponent implements OnInit {
   private translate = inject(TranslateService);
   private route = inject(ActivatedRoute);
   private router = inject(Router);
+  private rowLinks = inject(RowLinkService);
   private destroyRef = inject(DestroyRef);
 
   readonly sanctionOptions: SanctionSelectOption[] = SANCTION_VALUES.map(v => ({ value: v, label: `d3.sanctions.filter.${v || 'all'}` }));
@@ -46,6 +50,8 @@ export class ClientsListComponent implements OnInit {
 
   tab: 'clients' | 'sanctions' = 'clients';
   search = '';
+  /** The API rejects a longer search with a 400 (BUG-3872). */
+  readonly searchMax = ADMIN_SEARCH_MAX_LENGTH;
   sanction: ClientSanctionFilter = '';
   profile: ClientProfileFilter = '';
   currentPage = 1;
@@ -89,7 +95,8 @@ export class ClientsListComponent implements OnInit {
       return;
     }
 
-    const search = q.get('search') ?? '';
+    // An address edited by hand can carry a longer search than the box allows (BUG-3872).
+    const search = clampSearch(q.get('search'));
     const s = (q.get('sanction') ?? '') as ClientSanctionFilter;
     const sanction = SANCTION_VALUES.includes(s) ? s : '';
     const p = (q.get('profile') ?? '') as ClientProfileFilter;
@@ -138,6 +145,7 @@ export class ClientsListComponent implements OnInit {
   }
 
   onSearch(value: string): void {
+    value = clampSearch(value);
     this.search = value;
     this.search$.next(value.trim());
   }
@@ -217,8 +225,17 @@ export class ClientsListComponent implements OnInit {
     });
   }
 
-  open(c: ClientListItem): void {
-    this.router.navigate([this.lang, 'd3', 'clients', c.userId]);
+  private clientTree(c: ClientListItem) {
+    return this.router.createUrlTree([this.lang, 'd3', 'clients', c.userId]);
+  }
+
+  /** The row's real address, for its link (BUG-4026). */
+  clientHref(c: ClientListItem): string {
+    return this.rowLinks.href(this.clientTree(c));
+  }
+
+  open(c: ClientListItem, event?: Event): void {
+    this.rowLinks.open(this.clientTree(c), event);
   }
 
   name(c: ClientListItem): string {

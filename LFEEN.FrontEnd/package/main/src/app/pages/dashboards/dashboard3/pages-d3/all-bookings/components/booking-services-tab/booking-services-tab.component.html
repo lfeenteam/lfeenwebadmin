@@ -4,15 +4,18 @@
     <span>{{ 'd3.bookings.detail.loading' | translate }}</span>
   </div>
 } @else if (loadError) {
-  <div class="finance-placeholder">
+  <div class="finance-placeholder" role="alert" data-testid="services-load-error">
     <i-tabler name="alert-circle" class="icon-24"></i-tabler>
-    <span>{{ 'd3.bookings.detail.loadError' | translate }}</span>
+    <span>{{ 'd3.bookings.detail.servicesTab.loadError' | translate }}</span>
+    <button type="button" class="tab-retry-btn" data-testid="services-retry" (click)="retry()">
+      {{ 'd3.bookings.detail.retry' | translate }}
+    </button>
   </div>
 } @else {
 
 <section class="detail-section">
   <h4 class="detail-section-title">
-    {{ 'd3.bookings.detail.servicesTab.title' | translate }} ({{ formatAmount(requests.length) }})
+    {{ 'd3.bookings.detail.servicesTab.title' | translate }} ({{ formatAmount(totalCount) }})
   </h4>
 
   @if (requests.length) {
@@ -40,7 +43,10 @@
               </span>
             </div>
           </div>
-          <span class="service-item-price">
+          <span class="service-item-price" [class.service-item-price--proposed]="request.isProposed">
+            @if (request.isProposed) {
+              <span class="service-proposed-tag">{{ 'd3.bookings.detail.servicesTab.proposed' | translate }}</span>
+            }
             @if (request.isFree) {
               <span class="service-amount-value service-amount-free">{{ 'd3.bookings.detail.servicesTab.free' | translate }}</span>
             } @else if (request.price !== null) {

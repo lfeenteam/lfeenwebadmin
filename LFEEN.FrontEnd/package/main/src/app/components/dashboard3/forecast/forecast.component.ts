@@ -3,6 +3,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
 import { RouterModule } from '@angular/router';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { AppPluralPipe } from 'src/app/pipes/app-plural.pipe';
 import { MatMenuItem, MatMenuModule, MatMenuTrigger } from '@angular/material/menu';
 import { TablerIconsModule } from 'angular-tabler-icons';
 import {
@@ -139,7 +140,7 @@ export function formatPeriod(start: string, end: string, lang: string): string {
 @Component({
   selector: 'app-dashboard3-forecast',
   standalone: true,
-  imports: [CommonModule, RouterModule, TranslateModule, NgApexchartsModule, MatMenuModule, TablerIconsModule, D3IconComponent],
+  imports: [CommonModule, RouterModule, TranslateModule, AppPluralPipe, NgApexchartsModule, MatMenuModule, TablerIconsModule, D3IconComponent],
   templateUrl: './forecast.component.html',
   styleUrl: './forecast.component.scss',
 })
@@ -183,6 +184,8 @@ export class ForecastComponent {
     });
   });
   readonly cityLabel = computed(() => {
+    // instant() isn't a signal: read lang() so "All cities" follows a language switch (BUG-4155).
+    this.lang();
     const key = this.city();
     if (key === ALL_CITIES) return this.translate.instant('d3.forecast.allCities') as string;
     return this.cityOptions().find((o) => o.key === key)?.label ?? key;
@@ -201,17 +204,27 @@ export class ForecastComponent {
 
   readonly hasHistory = computed(() => (this.view()?.weeks ?? []).some((w) => w.historical != null));
 
+  /**
+   * BUG-3983 — at least one week has no historical average (no earlier data for that season,
+   * e.g. Ramadan and Eid move every year). The backend's null is correct; the card says why
+   * the ring is missing instead of leaving a bare "—".
+   */
+  readonly missingHistory = computed(() => (this.view()?.weeks ?? []).some((w) => w.historical == null));
+
   readonly opportunities = computed(() => this.view()?.opportunities ?? []);
   readonly visibleOpportunities = computed(() =>
     this.showAllOpportunities() ? this.opportunities() : this.opportunities().slice(0, OPPORTUNITIES_PREVIEW)
   );
   readonly hiddenOpportunities = computed(() => Math.max(0, this.opportunities().length - OPPORTUNITIES_PREVIEW));
 
-  /** The shortcut is only offered to an admin who may open and save platform offers. */
+  /**
+   * The shortcut is only offered to an admin who may open platform offers and create one
+   * (the create route and POST need PlatformOffers.Create — BUG-4090).
+   */
   readonly canCreateOffer = computed(
     () =>
       canAccessPage(PAGE_ACCESS.platformOffers, this.login.permissions(), this.login.sidebar()) &&
-      this.perms.canWrite(['platformoffers', 'offers'])
+      this.perms.actions('platformoffers').create
   );
 
   readonly asOf = computed(() => {
@@ -447,15 +460,20 @@ export class ForecastComponent {
         custom: ({ dataPointIndex }: { dataPointIndex: number }) => {
           const w = weeks[dataPointIndex];
           if (!w) return '';
-          const row = (color: string, name: string, value: string) =>
+          const row = (color: string, name: string, value: string, muted = false) =>
             `<div class="d3-apx-tip-row"><span class="d3-apx-tip-dot" style="background:${color}"></span>` +
-            `<span class="d3-apx-tip-name">${escapeHtml(name)}</span><span class="d3-apx-tip-value">${escapeHtml(value)}</span></div>`;
+            `<span class="d3-apx-tip-name">${escapeHtml(name)}</span>` +
+            `<span class="d3-apx-tip-value${muted ? ' is-muted' : ''}">${escapeHtml(value)}</span></div>`;
           const rows = [row(confirmedColor, t('d3.forecast.legendConfirmed'), formatShare(w.confirmed, lang))];
           if (withRange) {
             rows.push(row(midColor, t('d3.forecast.legendMid'), formatShare(w.mid, lang)));
             rows.push(row(upperColor, t('d3.forecast.legendRange'), `${formatShare(w.low, lang)} – ${formatShare(w.high, lang)}`));
           }
-          rows.push(row(historyColor, t('d3.forecast.legendHistorical'), w.historical == null ? EM_DASH : formatShare(w.historical, lang)));
+          rows.push(
+            w.historical == null
+              ? row(historyColor, t('d3.forecast.legendHistorical'), t('d3.forecast.noHistory'), true)
+              : row(historyColor, t('d3.forecast.legendHistorical'), formatShare(w.historical, lang))
+          );
           return `<div class="d3-apx-tip"><div class="d3-apx-tip-date">${escapeHtml(formatPeriod(w.periodStart, w.periodEnd, lang))}</div>${rows.join('')}</div>`;
         },
       },

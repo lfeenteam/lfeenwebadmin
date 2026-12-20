@@ -304,6 +304,40 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
   }
 }
 
+.pagination-wrapper .page-ellipsis {
+  width: 28px;
+  height: 36px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  color: var(--d3-ink-500);
+}
+
+// Phones: the count above the pager, smaller buttons, wrapping as a last resort.
+@media (max-width: 576px) {
+  .pagination-wrapper {
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .pagination-controls {
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+
+  .pagination-wrapper .page-nav-btn,
+  .pagination-wrapper .page-number-btn {
+    width: 32px;
+    height: 32px;
+  }
+
+  .pagination-wrapper .page-ellipsis {
+    width: 20px;
+    height: 32px;
+  }
+}
+
 .expand-row-btn.mat-mdc-icon-button {
   width: 32px !important;
   height: 32px !important;

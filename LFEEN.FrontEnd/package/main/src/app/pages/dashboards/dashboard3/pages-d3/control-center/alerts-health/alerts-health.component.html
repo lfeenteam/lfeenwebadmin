@@ -11,13 +11,13 @@
         </div>
       </div>
       <div class="ah-health-controls">
-        <div class="cc-segmented" role="radiogroup" [attr.aria-label]="'d3.controlCenter.alerts.health.range' | translate">
+        <div class="cc-segmented" role="radiogroup" appRovingFocus [attr.aria-label]="'d3.controlCenter.alerts.health.range' | translate">
           @for (r of ranges; track r.value) {
             <button type="button" role="radio" class="cc-segment" [class.active]="range === r.value"
               [attr.aria-checked]="range === r.value" (click)="setRange(r.value)">{{ r.labelKey | translate }}</button>
           }
         </div>
-        <div class="cc-segmented" role="radiogroup" [attr.aria-label]="'d3.controlCenter.alerts.health.platform' | translate">
+        <div class="cc-segmented" role="radiogroup" appRovingFocus [attr.aria-label]="'d3.controlCenter.alerts.health.platform' | translate">
           @for (p of platforms; track p.labelKey) {
             <button type="button" role="radio" class="cc-segment" [class.active]="platform === p.value"
               [attr.aria-checked]="platform === p.value" (click)="setPlatform(p.value)">{{ p.labelKey | translate }}</button>
@@ -47,13 +47,19 @@
               <!-- One block per platform the API returned for this app. -->
               @for (entry of card.view.entries; track $index) {
                 <div class="ah-entry">
-                  @if (entry.platform || entry.status) {
+                  @if (entry.platform || entry.unknownPlatform || entry.status) {
                     <div class="ah-entry-head">
-                      <span class="ah-entry-platform">{{ platformLabel(entry) }}</span>
+                      <span class="ah-entry-platform" [class.is-unknown]="entry.unknownPlatform"
+                        [attr.title]="platformHint(entry)">
+                        @if (entry.unknownPlatform) {
+                          <i-tabler name="help-circle" class="icon-14" aria-hidden="true"></i-tabler>
+                        }
+                        {{ platformLabel(entry) }}
+                      </span>
                       @if (entry.status) {
-                        <span class="ah-health-status" [attr.data-tone]="healthTone(entry)">
-                          <span class="dot"></span>{{ healthStatusLabel(entry) }}
-                        </span>
+                        <span class="ah-health-status" [attr.data-tone]="healthTone(entry)"
+                          [attr.title]="healthStatusHint(entry)">
+                          <span class="dot"></span>{{ healthStatusLabel(entry) }}                        </span>
                       }
                     </div>
                   }
@@ -186,7 +192,7 @@
         (action)="clearFilters()"></app-dashboard-empty>
     } @else {
       <p class="ah-count" aria-live="polite">
-        {{ 'd3.controlCenter.alerts.list.count' | translate:{ count: fmt(alerts.length) } }}
+        {{ 'd3.controlCenter.alerts.list.count' | appPlural: alerts.length }}
         <span class="ah-muted">· {{ 'd3.controlCenter.alerts.list.riyadhTime' | translate }}</span>
       </p>
 

@@ -41,6 +41,9 @@ interface ShortcutLink {
   link: string;
   title?: string;
   translationKey?: string;
+  /** The sidebar section a nested page sits under (BUG-3853), so «Refunds» reads as «Lfeen Pay › Refunds». */
+  parentTitle?: string;
+  parentTranslationKey?: string;
 }
 
 /** How many of the admin's own pages the no-statistics state offers. */
@@ -87,9 +90,13 @@ export class CeoPageComponent {
   readonly detailsGridClass = computed(() => DETAILS_GRID[this.detailsCount()] ?? DETAILS_GRID[3]);
 
   /** The admin's own pages (from the server-filtered sidebar), for the no-statistics state. */
-  readonly shortcuts = computed<ShortcutLink[]>(() =>
-    leafLinks(this.sidebar.sidebarItems()).filter((l) => l.link !== '/d3/ceo').slice(0, MAX_SHORTCUTS)
-  );
+  // Standalone pages first, then nested ones (BUG-3853): a section with many children early
+  // in the sidebar must not crowd out the everyday pages. Each group keeps the sidebar order.
+  readonly shortcuts = computed<ShortcutLink[]>(() => {
+    const links = leafLinks(this.sidebar.sidebarItems()).filter((l) => l.link !== '/d3/ceo');
+    const isNested = (l: ShortcutLink) => !!(l.parentTitle || l.parentTranslationKey);
+    return [...links.filter((l) => !isNested(l)), ...links.filter(isNested)].slice(0, MAX_SHORTCUTS);
+  });
 
   get currentDir(): 'rtl' | 'ltr' {
     return this.translate.currentLang === 'en' ? 'ltr' : 'rtl';
@@ -100,12 +107,22 @@ export class CeoPageComponent {
   }
 }
 
-function leafLinks(items: NavItem[]): ShortcutLink[] {
+/** Flattens the sidebar into its pages, each nested page carrying its nearest titled section. */
+function leafLinks(items: NavItem[], parent?: NavItem): ShortcutLink[] {
   const out: ShortcutLink[] = [];
   for (const item of items) {
     if (item.divider) continue;
-    if (item.children?.length) out.push(...leafLinks(item.children));
-    else if (item.link) out.push({ link: item.link, title: item.title, translationKey: item.translationKey });
+    if (item.children?.length) {
+      const titled = item.title || item.translationKey ? item : parent;
+      out.push(...leafLinks(item.children, titled));
+    } else if (item.link) {
+      out.push({
+        link: item.link,
+        title: item.title,
+        translationKey: item.translationKey,
+        ...(parent && { parentTitle: parent.title, parentTranslationKey: parent.translationKey }),
+      });
+    }
   }
   return out;
 }

@@ -242,6 +242,23 @@
   color: var(--d3-zinc-400);
 }
 
+.chat-fab-panel-viewall {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-top: 4px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--d3-zinc-900);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.chat-fab-panel-heading:hover .chat-fab-panel-viewall,
+.chat-fab-panel-heading:focus-visible .chat-fab-panel-viewall {
+  text-decoration-thickness: 2px;
+}
+
 .chat-fab-panel-body {
   flex: 1;
   overflow-y: auto;
@@ -258,6 +275,19 @@
   font-size: 13px;
   text-align: center;
   padding: 24px 12px;
+}
+
+// BUG-4171: retry under the load-error message.
+.chat-fab-retry {
+  display: block;
+  margin: 10px auto 0;
+  padding: 6px 14px;
+  border: 1px solid var(--d3-ink-100);
+  border-radius: 999px;
+  background: var(--d3-ink-0);
+  color: var(--d3-zinc-900);
+  font-size: 13px;
+  cursor: pointer;
 }
 
 .chat-fab-item {

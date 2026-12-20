@@ -8,15 +8,16 @@ import { ToastrService } from 'ngx-toastr';
 import { TablerIconsModule } from 'angular-tabler-icons';
 import { ComplaintTabsBarComponent } from './components/complaint-tabs-bar/complaint-tabs-bar.component';
 import { ComplaintsTableComponent } from './components/complaints-table/complaints-table.component';
-import { ComplaintChatComponent } from './components/complaint-chat/complaint-chat.component';
+import { ChatLoadState, ComplaintChatComponent } from './components/complaint-chat/complaint-chat.component';
 import { ClientRatingsComponent } from './components/client-ratings/client-ratings.component';
 import { EmployeeComplaintsComponent } from './components/employee-complaints/employee-complaints.component';
 import { TabsFilterComponent, BuildFilterOption } from '../all-builds/tabs-filter/tabs-filter.component';
 import { ComplaintService } from './services/complaint.service';
-import { PermissionService } from '../../services/permission.service';
-import { AssignableEmployee, COMPLAINT_PERMISSION_PREFIXES, CLIENT_TICKETS_PAGE_SIZE, CLIENT_TICKET_DEPARTMENT_OPTIONS, CLIENT_TICKET_PRIORITY_OPTIONS, CLIENT_TICKET_STATUS_OPTIONS, Complaint, ComplaintTab, HOST_TICKETS_PAGE_SIZE, HOST_TICKET_DEPARTMENT_OPTIONS, HOST_TICKET_PRIORITY_OPTIONS, HOST_TICKET_SOURCE_OPTIONS, HOST_TICKET_STATUS_OPTIONS, RESOLVED_TICKETS_PAGE_SIZE, RESOLVED_TYPE_OPTIONS, TicketPropertyFilterItem, TicketSource } from './interfaces/complaint.model';
+import { AssignableEmployee, CLIENT_TICKETS_PAGE_SIZE, CLIENT_TICKET_DEPARTMENT_OPTIONS, CLIENT_TICKET_PRIORITY_OPTIONS, CLIENT_TICKET_STATUS_OPTIONS, Complaint, ComplaintTab, HOST_TICKETS_PAGE_SIZE, HOST_TICKET_DEPARTMENT_OPTIONS, HOST_TICKET_PRIORITY_OPTIONS, HOST_TICKET_SOURCE_OPTIONS, HOST_TICKET_STATUS_OPTIONS, hostTicketsIsOpen, RESOLVED_TICKETS_PAGE_SIZE, RESOLVED_TYPE_OPTIONS, TicketPropertyFilterItem, TicketSource, clientTicketStatusesFor, initialComplaintTab, ticketActions, visibleComplaintTabs } from './interfaces/complaint.model';
 import { ClientSupportHubService } from '../../services/client-support-hub.service';
+import { LoginService } from '../../services/login/login.service';
 import { DashboardEmptyComponent } from 'src/app/components/dashboard3/dashboard-empty/dashboard-empty.component';
+import { isForbiddenError, transportErrorMessage } from '../../utils/transport-error.util';
 
 @Component({
   selector: 'app-complaint-management',
@@ -44,9 +45,18 @@ export class ComplaintManagementComponent implements OnDestroy {
   private route = inject(ActivatedRoute);
   private hub = inject(ClientSupportHubService);
   private toastr = inject(ToastrService);
-  private perms = inject(PermissionService);
-  /** BUG-2739: the "a reply assigns it to you" hint only matters to admins who can reply. */
-  readonly canManage = computed(() => this.perms.canWrite(COMPLAINT_PERMISSION_PREFIXES));
+  private login = inject(LoginService);
+  /** BUG-2739 / BUG-4117: the "a reply assigns it to you" hint shows on the open tickets tabs only
+   * to admins whose reply really does that — they can reply, and assign (host ticket) or claim
+   * (client ticket) in that ticket's own module. */
+  readonly showAssignHint = computed(() => {
+    const tab = this.activeTab();
+    if (tab !== 'hosts' && tab !== 'customers') return false;
+    const can = ticketActions(this.login.permissions(), tab === 'hosts' ? 'host' : 'customer');
+    return can.reply && (tab === 'hosts' ? can.assign : can.claim);
+  });
+  /** BUG-4124: only the tabs whose API this admin's role may read. */
+  readonly visibleTabs = computed(() => visibleComplaintTabs(this.login.permissions()));
   private hubSubs = new Subscription();
   private hostSearchSub?: Subscription;
   private hostSearchSubject = new Subject<string>();
@@ -69,6 +79,13 @@ export class ComplaintManagementComponent implements OnDestroy {
   activeTab         = signal<ComplaintTab>('customers');
   selectedComplaint = signal<Complaint | null>(null);
   loading           = signal(false);
+  /** BUG-4459: the open client ticket's read state, keyed by ticket id so it never carries
+   * over to another ticket (deep links, the floating chat… show as 'ready'). */
+  private chatLoad = signal<{ id: string; state: ChatLoadState } | null>(null);
+  readonly chatLoadState = computed<ChatLoadState>(() => {
+    const load = this.chatLoad();
+    return load && load.id === this.selectedComplaint()?.id ? load.state : 'ready';
+  });
 
   private resolvedTickets = signal<Complaint[]>([]);
 
@@ -114,6 +131,10 @@ export class ComplaintManagementComponent implements OnDestroy {
   hostError       = signal(false);
   customerError   = signal(false);
   resolvedError   = signal(false);
+  /** BUG-4124: a 403 on a list shows "no permission", not a connection error + retry. */
+  hostForbidden     = signal(false);
+  customerForbidden = signal(false);
+  resolvedForbidden = signal(false);
 
   readonly hostStatusOptions     = HOST_TICKET_STATUS_OPTIONS;
   readonly hostDepartmentOptions = HOST_TICKET_DEPARTMENT_OPTIONS;
@@ -122,6 +143,18 @@ export class ComplaintManagementComponent implements OnDestroy {
 
   hostProperties  = signal<TicketPropertyFilterItem[]>([]);
   hostEmployees   = signal<AssignableEmployee[]>([]);
+
+  /** BUG-3918: the building menu is searched on the server — only the newest page is loaded
+   * up front, so a local search could never reach older buildings. */
+  readonly hostServerSearchFilterIds = ['property'];
+  readonly hostPropertiesLoading = signal(false);
+  /** Ids of server-searched menus still loading, passed to the filter bar. */
+  readonly hostLoadingFilterIds = computed(() => (this.hostPropertiesLoading() ? ['property'] : []));
+  private hostPropertySearchTerm = '';
+  private hostPropertySearch$ = new Subject<string>();
+  private hostPropertySearchSub?: Subscription;
+  /** Kept so the chosen building stays on the pill and in the menu when a search doesn't return it. */
+  private selectedHostProperty = signal<TicketPropertyFilterItem | null>(null);
 
   hostHasActiveFilters = computed(() =>
     !!this.hostSearch() ||
@@ -166,7 +199,7 @@ export class ComplaintManagementComponent implements OnDestroy {
         labelKey: 'd3.complaints.hostFilters.allProperties',
         items: [
           allItem('d3.complaints.hostFilters.allProperties'),
-          ...(Array.isArray(this.hostProperties()) ? this.hostProperties() : [])
+          ...this.hostPropertyMenuItems()
             .map(p => ({ value: String(p.propertyId), labelKey: p.name })),
         ],
       },
@@ -181,6 +214,14 @@ export class ComplaintManagementComponent implements OnDestroy {
       },
     ];
   });
+
+  /** Search results, with the chosen building kept first when the results don't include it. */
+  private hostPropertyMenuItems(): TicketPropertyFilterItem[] {
+    const items = Array.isArray(this.hostProperties()) ? this.hostProperties() : [];
+    const selected = this.selectedHostProperty();
+    if (!selected || this.hostPropertyId() !== selected.propertyId) return items;
+    return items.some(p => p.propertyId === selected.propertyId) ? items : [selected, ...items];
+  }
 
   readonly hostActiveFiltersSnapshot = computed<Record<string, string>>(() => ({
     status: this.hostStatus() ?? 'all',
@@ -253,17 +294,18 @@ export class ComplaintManagementComponent implements OnDestroy {
   employeeComplaintsPage  = signal(1);
 
   constructor() {
-    const tab = this.route.snapshot.queryParamMap.get('tab') as ComplaintTab | null;
-    if (tab === 'customers' || tab === 'hosts' || tab === 'resolved' || tab === 'ratings' || tab === 'employees') {
-      this.activeTab.set(tab);
-    }
+    // BUG-4124: a ?tab= the admin can't open (old link, hand-typed URL) falls back to an allowed tab.
+    this.activeTab.set(initialComplaintTab(this.route.snapshot.queryParamMap.get('tab'), this.visibleTabs()));
     // BUG-2602: restore the list page from the URL so coming back from a ticket's detail
     // page (browser/header back, breadcrumb, "back to list") lands on the same page.
     const page = Number(this.route.snapshot.queryParamMap.get('page'));
     if (Number.isInteger(page) && page >= 1) this.setPageFor(this.activeTab(), page);
     this.watchListLoads();
     this.loadTabData(this.activeTab());
+    this.loadHostBadgeCount();
+    this.loadCustomerBadgeCount();
     this.watchLiveUpdates();
+    this.watchHostPropertySearch();
     this.loadHostFilterSources();
 
     this.hostSearchSub = this.hostSearchSubject
@@ -364,11 +406,42 @@ export class ComplaintManagementComponent implements OnDestroy {
           return;
         }
         this.service.getClientChatById(ticket.chatExternalId).subscribe({
-          next: chat => this.selectedComplaint.set(this.service.mapClientChatToComplaint(chat, fallback)),
+          next: chat => {
+            const fromChat = this.service.mapClientChatToComplaint(chat, fallback);
+            // BUG-3904: the chat endpoint maps to its current (or, with none, its latest)
+            // session. When the link points at another session of the same chat, show that
+            // session itself from the ticket detail — otherwise the header, the messages and
+            // every reply/close would belong to a different session than the one linked.
+            this.selectedComplaint.set(fromChat.id === ticket.externalId
+              ? fromChat
+              : { ...fallback, hasMoreMessages: ticket.hasMoreMessages ?? false });
+          },
           error: () => this.selectedComplaint.set(fallback),
         });
       },
-      error: () => this.toastr.error(this.translate.instant('d3.toast.errorOp')),
+      error: err => {
+        // BUG-4182: a missing ticket says so (the API answers 404 NOT_FOUND, 400 for a malformed id)
+        // instead of the generic "operation failed"; other failures keep their usual text.
+        const status = (err as { status?: number })?.status;
+        const message = status === 404 || status === 400
+          ? this.translate.instant('d3.complaints.openTicketNotFound')
+          : transportErrorMessage(err, this.translate) ?? this.translate.instant('d3.toast.errorOp');
+        this.toastr.error(message);
+        // A ticket that failed to open leaves no one-shot deep-link param behind, so a refresh or a
+        // copied link doesn't show the same error again. A ticket that did open keeps today's URL.
+        this.clearOpenTicketParams();
+      },
+    });
+  }
+
+  /** Drops ?openTicket=/&type= without a history entry; the follow-up emission has no id, so nothing reopens. */
+  private clearOpenTicketParams(): void {
+    if (!this.route.snapshot.queryParamMap.has('openTicket')) return;
+    this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { openTicket: null, type: null },
+      queryParamsHandling: 'merge',
+      replaceUrl: true,
     });
   }
 
@@ -379,6 +452,7 @@ export class ComplaintManagementComponent implements OnDestroy {
     this.customerSearchSub?.unsubscribe();
     this.langSub?.unsubscribe();
     this.openTicketSub?.unsubscribe();
+    this.hostPropertySearchSub?.unsubscribe();
   }
 
   private watchLiveUpdates(): void {
@@ -405,6 +479,11 @@ export class ComplaintManagementComponent implements OnDestroy {
 
     this.hubSubs.add(
       this.hub.sessionResolved$.subscribe(() => this.refreshClientTicketsSilently())
+    );
+
+    // BUG-4027: events sent while the hub was down are lost — resync the list once it's back.
+    this.hubSubs.add(
+      this.hub.resynced$.subscribe(() => this.refreshClientTicketsSilently())
     );
 
     this.hubSubs.add(
@@ -453,11 +532,33 @@ export class ComplaintManagementComponent implements OnDestroy {
     }
   }
 
-  private loadHostFilterSources(): void {
-    this.service.getPropertiesForFilter().subscribe({
-      next: properties => this.hostProperties.set(Array.isArray(properties) ? properties : []),
-      error: () => { /* property filter simply stays empty if this call fails */ },
+  /** BUG-3918: one stream for the building menu — switchMap drops a slower, older search so
+   * its results can never replace the latest term's. */
+  private watchHostPropertySearch(): void {
+    this.hostPropertySearchSub = this.hostPropertySearch$.pipe(
+      tap(() => this.hostPropertiesLoading.set(true)),
+      switchMap(term => this.service.getPropertiesForFilter(term).pipe(
+        // property filter simply stays empty if this call fails
+        catchError(() => of([] as TicketPropertyFilterItem[])),
+      )),
+    ).subscribe(properties => {
+      this.hostProperties.set(Array.isArray(properties) ? properties : []);
+      this.hostPropertiesLoading.set(false);
     });
+  }
+
+  /** Typed in the building menu's search box (already debounced by the filter bar). */
+  onHostFilterSearch(change: { filterId: string; term: string }): void {
+    if (change.filterId !== 'property') return;
+    const term = (change.term ?? '').trim();
+    if (term === this.hostPropertySearchTerm) return;
+    this.hostPropertySearchTerm = term;
+    this.hostPropertySearch$.next(term);
+  }
+
+  private loadHostFilterSources(): void {
+    // Re-runs the current building search (first load, and after a language change).
+    this.hostPropertySearch$.next(this.hostPropertySearchTerm);
     // All pages, not just the first — a single page of 50 silently dropped everyone after it.
     this.service.getAllAssignableEmployees().subscribe({
       next: employees => this.hostEmployees.set(employees),
@@ -476,12 +577,13 @@ export class ComplaintManagementComponent implements OnDestroy {
           if (silent) return;
           this.loading.set(true);
           this.customerError.set(false);
+          this.customerForbidden.set(false);
         }),
         switchMap(silent => this.service.getClientTickets({
           // Work queue: open tickets only, filtered by the server so every page is full
           // and totalCount/totalPages count exactly what this tab can show.
           isOpen: true,
-          status: this.customerStatus() ?? undefined,
+          status: clientTicketStatusesFor(this.customerStatus()),
           department: this.customerDepartment() ?? undefined,
           priority: this.customerPriority() ?? undefined,
           assignedAgentUserId: this.customerAssignedAgentUserId() ?? undefined,
@@ -494,11 +596,14 @@ export class ComplaintManagementComponent implements OnDestroy {
             totalCount: res.totalCount,
             totalPages: res.totalPages,
           })),
-          catchError(() => {
+          catchError(err => {
             // A failed background refresh keeps the current list as-is.
             if (silent) return of(null);
-            // Inline error + retry instead of a toast over an empty "no complaints" table.
-            this.customerError.set(true);
+            // Inline error + retry instead of a toast over an empty "no complaints" table;
+            // a 403 shows "no permission" instead (BUG-4124).
+            const forbidden = err?.status === 403;
+            this.customerForbidden.set(forbidden);
+            this.customerError.set(!forbidden);
             return of({ complaints: [] as Complaint[], totalCount: 0, totalPages: 1 });
           }),
         )),
@@ -512,7 +617,7 @@ export class ComplaintManagementComponent implements OnDestroy {
         }
         this.customerAllTickets.set(res.complaints);
         // A failed load hides the tab badge (null) instead of claiming "0 complaints".
-        this.customerTotalCount.set(this.customerError() ? null : res.totalCount);
+        this.customerTotalCount.set(this.customerError() || this.customerForbidden() ? null : res.totalCount);
         this.customerTotalPages.set(res.totalPages);
         this.loading.set(false);
       })
@@ -520,8 +625,10 @@ export class ComplaintManagementComponent implements OnDestroy {
 
     this.listLoadSubs.add(
       this.hostLoad$.pipe(
-        tap(() => { this.loading.set(true); this.hostError.set(false); }),
+        tap(() => { this.loading.set(true); this.hostError.set(false); this.hostForbidden.set(false); }),
         switchMap(() => this.service.getTickets({
+          // BUG-3902: "all statuses" = open tickets only — finished ones live in the resolved tab.
+          isOpen: hostTicketsIsOpen(this.hostStatus()),
           propertyId: this.hostPropertyId() ?? undefined,
           assignedAdminUserId: this.hostAssignedAdminUserId() ?? undefined,
           status: this.hostStatus() ?? undefined,
@@ -537,8 +644,12 @@ export class ComplaintManagementComponent implements OnDestroy {
             totalCount: res.totalCount,
             totalPages: res.totalPages,
           })),
-          catchError(() => {
-            this.hostError.set(true);
+          catchError(err => {
+            const forbidden = err?.status === 403;
+            this.hostForbidden.set(forbidden);
+            this.hostError.set(!forbidden);
+            // No badge count for a list this admin can't read.
+            if (forbidden) this.hostTotalCount.set(null);
             return of(null);
           }),
         )),
@@ -562,7 +673,7 @@ export class ComplaintManagementComponent implements OnDestroy {
 
     this.listLoadSubs.add(
       this.resolvedLoad$.pipe(
-        tap(() => { this.loading.set(true); this.resolvedError.set(false); }),
+        tap(() => { this.loading.set(true); this.resolvedError.set(false); this.resolvedForbidden.set(false); }),
         switchMap(() => this.service.getResolvedTicketsOverview({
           type: this.resolvedType() ?? undefined,
           search: this.resolvedSearch() || undefined,
@@ -574,9 +685,12 @@ export class ComplaintManagementComponent implements OnDestroy {
             totalCount: res.totalCount,
             totalPages: res.totalPages,
           })),
-          catchError(() => {
-            // Inline error + retry instead of a toast over an empty "no complaints" table.
-            this.resolvedError.set(true);
+          catchError(err => {
+            // Inline error + retry instead of a toast over an empty "no complaints" table;
+            // a 403 shows "no permission" instead (BUG-4124).
+            const forbidden = err?.status === 403;
+            this.resolvedForbidden.set(forbidden);
+            this.resolvedError.set(!forbidden);
             return of({ complaints: [] as Complaint[], totalCount: 0, totalPages: 1 });
           }),
         )),
@@ -588,7 +702,7 @@ export class ComplaintManagementComponent implements OnDestroy {
           return;
         }
         this.resolvedTickets.set(res.complaints);
-        this.resolvedTotalCount.set(this.resolvedError() ? null : res.totalCount);
+        this.resolvedTotalCount.set(this.resolvedError() || this.resolvedForbidden() ? null : res.totalCount);
         this.resolvedTotalPages.set(res.totalPages);
         this.loading.set(false);
       })
@@ -597,6 +711,30 @@ export class ComplaintManagementComponent implements OnDestroy {
 
   private loadHostTickets(): void {
     this.hostLoad$.next();
+  }
+
+  /** BUG-3902: the hosts badge shows its open-ticket count from the first load, like the
+   * customers one, instead of staying blank until the hosts tab is opened. One row is enough —
+   * only totalCount is read. Skipped when the hosts list loads itself (it sets the badge) or
+   * the tab is hidden; a failure just leaves the badge blank as before. */
+  private loadHostBadgeCount(): void {
+    if (this.activeTab() === 'hosts' || !this.visibleTabs().includes('hosts')) return;
+    this.service.getTickets({ isOpen: true, page: 1, pageSize: 1 }).subscribe({
+      // Never overwrite a count the hosts list already set (it may carry filters).
+      next: res => { if (this.hostTotalCount() === null) this.hostTotalCount.set(res.totalCount); },
+      error: () => { /* badge stays blank */ },
+    });
+  }
+
+  /** BUG-3902: same for the customers badge when the page opens on another tab
+   * (?tab=hosts / ?tab=resolved) — the open-ticket count, like the customers list sends. */
+  private loadCustomerBadgeCount(): void {
+    if (this.activeTab() === 'customers' || !this.visibleTabs().includes('customers')) return;
+    this.service.getClientTickets({ isOpen: true, page: 1, pageSize: 1 }).subscribe({
+      // Never overwrite a count the customers list already set (it may carry filters).
+      next: res => { if (this.customerTotalCount() === null) this.customerTotalCount.set(res.totalCount); },
+      error: () => { /* badge stays blank */ },
+    });
   }
 
   onHostSearchInput(term: string): void {
@@ -617,7 +755,13 @@ export class ComplaintManagementComponent implements OnDestroy {
     this.hostPriority.set(norm(filters['priority']));
     const source = filters['source'];
     this.hostSource.set(source === 'HostApp' || source === 'ServiceApp' ? source : null);
-    this.hostPropertyId.set(filters['property'] && filters['property'] !== 'all' ? Number(filters['property']) : null);
+    const propertyId = filters['property'] && filters['property'] !== 'all' ? Number(filters['property']) : null;
+    this.hostPropertyId.set(propertyId);
+    if (propertyId === null) {
+      this.selectedHostProperty.set(null);
+    } else if (this.selectedHostProperty()?.propertyId !== propertyId) {
+      this.selectedHostProperty.set(this.hostProperties().find(p => p.propertyId === propertyId) ?? null);
+    }
     this.hostAssignedAdminUserId.set(filters['employee'] && filters['employee'] !== 'all' ? filters['employee'] : null);
     this.goToPage('hosts', 1);
     this.loadHostTickets();
@@ -637,6 +781,15 @@ export class ComplaintManagementComponent implements OnDestroy {
     (this.activeTab() === 'customers' && this.customerError()) ||
     (this.activeTab() === 'resolved' && this.resolvedError()));
 
+  /** BUG-4124: the active hosts/customers/resolved list was refused with a 403. */
+  readonly listForbidden = computed(() =>
+    (this.activeTab() === 'hosts' && this.hostForbidden()) ||
+    (this.activeTab() === 'customers' && this.customerForbidden()) ||
+    (this.activeTab() === 'resolved' && this.resolvedForbidden()));
+
+  /** Description under "no permission" for the active list. */
+  readonly forbiddenDescKey = computed(() => `d3.complaints.tabForbidden.${this.activeTab()}`);
+
   retryLoadActiveTab(): void {
     this.loadTabData(this.activeTab());
   }
@@ -644,6 +797,7 @@ export class ComplaintManagementComponent implements OnDestroy {
   resetHostFilters(): void {
     this.hostSearch.set('');
     this.hostPropertyId.set(null);
+    this.selectedHostProperty.set(null);
     this.hostAssignedAdminUserId.set(null);
     this.hostStatus.set(null);
     this.hostDepartment.set(null);
@@ -717,6 +871,7 @@ export class ComplaintManagementComponent implements OnDestroy {
   }
 
   setTab(tab: ComplaintTab): void {
+    if (!this.visibleTabs().includes(tab)) return;
     this.activeTab.set(tab);
     this.selectedComplaint.set(null);
     // Each tab keeps its own page in memory — show the new tab's page in the URL, not the old one's.
@@ -753,27 +908,47 @@ export class ComplaintManagementComponent implements OnDestroy {
 
   private loadClientTicketDetail(complaint: Complaint): void {
     if (complaint.type !== 'customer') return;
+    this.chatLoad.set({ id: complaint.id, state: 'loading' });
 
     if (!complaint.chatExternalId) {
-      // Defensive fallback — every row from the list carries chatExternalId today,
-      // but don't leave the chat unopenable if a row somehow doesn't.
+      // Defensive fallback — rows of the open-tickets list carry chatExternalId; resolved-tab
+      // rows (tickets-overview) don't, so they read the ticket itself.
       this.service.getClientTicketById(complaint.id).subscribe({
         next: detail => {
+          this.finishChatLoad(complaint.id, 'ready');
           if (this.selectedComplaint()?.id !== complaint.id) return;
           this.selectedComplaint.set(this.service.mapClientTicketDetailToComplaint(detail, complaint));
         },
-        error: () => this.toastr.error(this.translate.instant('d3.toast.errorOp')),
+        error: err => this.onClientTicketLoadError(complaint.id, err),
       });
       return;
     }
 
     this.service.getClientChatById(complaint.chatExternalId).subscribe({
       next: chat => {
+        this.finishChatLoad(complaint.id, 'ready');
         if (this.selectedComplaint()?.id !== complaint.id) return;
         this.selectedComplaint.set(this.service.mapClientChatToComplaint(chat, complaint));
       },
-      error: () => this.toastr.error(this.translate.instant('d3.toast.errorOp')),
+      error: err => this.onClientTicketLoadError(complaint.id, err),
     });
+  }
+
+  /** BUG-4459: a 403 (no ClientTickets.View) shows "no permission" in the drawer, like a host
+   * ticket's detail page does, instead of a generic error toast over an empty thread. Any
+   * other failure keeps the toast. */
+  private onClientTicketLoadError(id: string, err: unknown): void {
+    if (isForbiddenError(err)) {
+      this.finishChatLoad(id, 'forbidden');
+      return;
+    }
+    this.finishChatLoad(id, 'ready');
+    this.toastr.error(this.translate.instant('d3.toast.errorOp'));
+  }
+
+  /** Only the latest opened ticket's answer may change the drawer's state. */
+  private finishChatLoad(id: string, state: ChatLoadState): void {
+    if (this.chatLoad()?.id === id) this.chatLoad.set({ id, state });
   }
 
   // The table already performed the assignTicket call and shown the success/error toast —
@@ -808,6 +983,14 @@ export class ComplaintManagementComponent implements OnDestroy {
       this.selectedComplaint.update(c => c && { ...c, ...assignment });
     }
 
+    this.refreshClientTicketsSilently();
+  }
+
+  // BUG-3906: the chat's auto-claim found the ticket already taken by another agent —
+  // reload it so the chat shows the real assignee, and resync the list row.
+  onTicketClaimConflict(complaintId: string): void {
+    const current = this.selectedComplaint();
+    if (current?.id === complaintId) this.loadClientTicketDetail(current);
     this.refreshClientTicketsSilently();
   }
 

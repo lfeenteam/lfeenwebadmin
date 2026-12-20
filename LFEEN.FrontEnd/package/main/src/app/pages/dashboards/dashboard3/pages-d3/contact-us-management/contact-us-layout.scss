@@ -85,13 +85,18 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
   background: var(--d3-ink-100);
 
   i { display: block; height: 100%; flex-basis: 0; transition: flex-grow 0.6s $ease; }
+
+  // Once segments fill the bar, the gaps show the card instead of the grey track,
+  // so every segment is measured against the card (WCAG 1.4.11 ≥ 3:1).
+  &:has(> i) { background: transparent; }
 }
 
+// Fills chosen for ≥ 3:1 against the card in light and dark (ink-300/amber-500/green-500 were 1.3–2.3 in light).
 .cu-sbar i,
 .cu-legend i {
-  &.is-amber { background: var(--d3-amber-500); }
-  &.is-grey { background: var(--d3-ink-300); }
-  &.is-green { background: var(--d3-green-500); }
+  &.is-amber { background: var(--d3-amber-600); }
+  &.is-grey { background: var(--d3-ink-500); }
+  &.is-green { background: var(--d3-green-600); }
 }
 
 .cu-legend {
@@ -758,7 +763,26 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 @media (max-width: 560px) {
-  .cu-dhead { flex-wrap: wrap; }
+  // Small screens: status + nav share the top row; date + subject take the full width below,
+  // and a long subject is clamped to 3 lines (tap to expand) so the fixed header stays short.
+  .detail-drawer > header.cu-dhead { flex-wrap: wrap; row-gap: 10px; }
+  .cu-dhead .cu-pill { order: 0; }
+  .cu-dhead .cu-dnav { order: 1; margin-inline-start: auto; }
+  .cu-dhead__text {
+    flex: 1 0 100%;
+    order: 2;
+
+    h2 {
+      display: -webkit-box;
+      overflow: hidden;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 3;
+      line-clamp: 3;
+      cursor: pointer;
+
+      &.is-open { display: block; overflow: visible; -webkit-line-clamp: unset; line-clamp: none; }
+    }
+  }
   .cu-track li small { display: none; }
 }
 

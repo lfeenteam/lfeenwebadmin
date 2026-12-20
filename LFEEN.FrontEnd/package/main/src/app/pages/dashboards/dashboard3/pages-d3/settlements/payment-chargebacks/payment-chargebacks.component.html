@@ -38,7 +38,7 @@
     <div class="cb-tools__end">
       <label class="cb-search">
         <i-tabler name="search" class="icon-16"></i-tabler>
-        <input type="search" [value]="searchQuery" (input)="onSearch($any($event.target).value)"
+        <input type="search" [maxLength]="searchMax" [value]="searchQuery" (input)="onSearch($any($event.target).value)"
                [placeholder]="'d3.chargebacks.searchPlaceholder' | translate"
                [attr.aria-label]="'d3.chargebacks.searchPlaceholder' | translate" />
       </label>
@@ -71,12 +71,12 @@
           </colgroup>
           <thead>
             <tr>
-              <th>{{ 'd3.chargebacks.fields.merchantAndBooking' | translate }}</th>
-              <th>{{ 'd3.chargebacks.fields.payment' | translate }}</th>
-              <th>{{ 'd3.chargebacks.fields.amount' | translate }}</th>
-              <th>{{ 'd3.chargebacks.fields.reference' | translate }}</th>
-              <th>{{ 'd3.chargebacks.fields.status' | translate }}</th>
-              <th>{{ 'd3.chargebacks.fields.recorded' | translate }}</th>
+              <th [title]="'d3.chargebacks.fields.merchantAndBooking' | translate">{{ 'd3.chargebacks.fields.merchantAndBooking' | translate }}</th>
+              <th [title]="'d3.chargebacks.fields.payment' | translate">{{ 'd3.chargebacks.fields.payment' | translate }}</th>
+              <th [title]="'d3.chargebacks.fields.amount' | translate">{{ 'd3.chargebacks.fields.amount' | translate }}</th>
+              <th [title]="'d3.chargebacks.fields.reference' | translate">{{ 'd3.chargebacks.fields.reference' | translate }}</th>
+              <th [title]="'d3.chargebacks.fields.status' | translate">{{ 'd3.chargebacks.fields.status' | translate }}</th>
+              <th [title]="'d3.chargebacks.fields.recorded' | translate">{{ 'd3.chargebacks.fields.recorded' | translate }}</th>
               <th><span class="cb-hidden">{{ 'd3.chargebacks.fields.actions' | translate }}</span></th>
             </tr>
           </thead>
@@ -88,12 +88,12 @@
                   <div class="cb-who">
                     <span class="cb-av" aria-hidden="true">{{ initials(item.merchantName) }}</span>
                     <div class="cb-who__text">
-                      @if (item.accountId && item.merchantName) {
+                      @if (item.accountId && item.merchantName && canOpenMerchant()) {
                         <button type="button" class="cb-link" [title]="item.merchantName" (click)="openMerchant(item, $event)">{{ item.merchantName }}</button>
                       } @else {
-                        <span class="cb-strong">{{ item.merchantName || emptyValue }}</span>
+                        <span class="cb-strong" [title]="item.merchantName || ''">{{ item.merchantName || emptyValue }}</span>
                       }
-                      <small>{{ 'd3.chargebacks.bookingShort' | translate }} <bdi class="cb-num">{{ item.bookingNumber || emptyValue }}</bdi></small>
+                      <small class="cb-booking" [title]="item.bookingNumber || ''">{{ 'd3.chargebacks.bookingShort' | translate }} <bdi class="cb-num">{{ item.bookingNumber || emptyValue }}</bdi></small>
                     </div>
                   </div>
                 </td>

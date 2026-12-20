@@ -111,7 +111,8 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
   &.is-text-currency { width: auto; height: 0.75em; }
 }
 
-:host-context(.dark-theme) .ezr-riyal:not(.is-text-currency) { filter: brightness(0) invert(1); }
+// BUG-4535: SAR (#0F172B) needs it as much as the riyal sign.
+:host-context(.dark-theme) .ezr-riyal { filter: brightness(0) invert(1); }
 
 // Meter
 .ezr-meter {

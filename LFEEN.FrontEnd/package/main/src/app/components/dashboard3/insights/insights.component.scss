@@ -377,6 +377,9 @@
   height: 16px;
 }
 
+// BUG-4535: the riyal SVGs paint dark inside <img>.
+:host-context(.dark-theme) .d3-donut-riyal { filter: brightness(0) invert(1); }
+
 .d3-donut-skeleton {
   width: 180px;
   height: 180px;

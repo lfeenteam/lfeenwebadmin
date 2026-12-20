@@ -1,5 +1,5 @@
 @if (open) {
-  <div class="drawer-backdrop" (click)="saving || close()"></div>
+  <div class="drawer-backdrop" (click)="dismiss()"></div>
   <aside class="theme-dialog" [dir]="currentDir" role="dialog" aria-modal="true" aria-labelledby="theme-form-title"
     cdkTrapFocus [cdkTrapFocusAutoCapture]="true">
 
@@ -41,8 +41,8 @@
         </label>
 
         <div class="cc-field">
-          <span class="cc-label">{{ 'd3.controlCenter.themes.form.app' | translate }}</span>
-          <div class="cc-segmented" role="radiogroup">
+          <span class="cc-label" id="tf-app-label">{{ 'd3.controlCenter.themes.form.app' | translate }}</span>
+          <div class="cc-segmented" role="radiogroup" appRovingFocus aria-labelledby="tf-app-label">
             @for (opt of appOptions; track opt.value) {
               <button type="button" role="radio" class="cc-segment" [class.active]="form.controls.app.value === opt.value"
                 [attr.aria-checked]="form.controls.app.value === opt.value" (click)="setApp(opt.value)">

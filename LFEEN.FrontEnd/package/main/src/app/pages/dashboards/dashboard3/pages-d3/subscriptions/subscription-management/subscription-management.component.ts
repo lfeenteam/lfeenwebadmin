@@ -1,5 +1,6 @@
 import { Component, DestroyRef, OnInit, inject } from '@angular/core';
 import { isForbiddenError } from '../../../utils/transport-error.util';
+import { ADMIN_SEARCH_MAX_LENGTH, clampSearch } from '../../../utils/search-text.util';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
 import { Router } from '@angular/router';
@@ -17,9 +18,14 @@ import { SubscriptionsService } from '../../../services/subscriptions.service';
 import { serviceVisual } from '../interfaces/service-visual.util';
 import { resolveSubscriptionError } from '../interfaces/subscription-error.util';
 import { periodText } from '../interfaces/period-text.util';
+import { accountFeesSummary, lineChargeKind } from '../interfaces/account-fees.util';
 import { appLocale } from 'src/app/utils/locale-format.util';
 import { AppPluralPipe } from 'src/app/pipes/app-plural.pipe';
 import { TruncateTitleDirective } from 'src/app/components/dashboard3/truncate-title/truncate-title.directive';
+import { nameInitials } from 'src/app/pages/dashboards/dashboard3/utils/user-initials.util';
+import { RovingFocusDirective } from '../../../directives/roving-focus.directive';
+import { CoreService } from 'src/app/services/core.service';
+import { languageSwitches } from 'src/app/pages/dashboards/dashboard3/utils/language-switch.util';
 
 interface SubscriptionStatCard {
   labelKey: string;
@@ -38,7 +44,7 @@ const MAX_SERVICE_ICONS = 2;
 @Component({
   selector: 'app-subscription-management',
   standalone: true,
-  imports: [CommonModule, MaterialModule, TablerIconsModule, TranslateModule, DashboardEmptyComponent, DashboardLoadingComponent, AppPluralPipe, TruncateTitleDirective],
+  imports: [RovingFocusDirective, CommonModule, MaterialModule, TablerIconsModule, TranslateModule, DashboardEmptyComponent, DashboardLoadingComponent, AppPluralPipe, TruncateTitleDirective],
   templateUrl: './subscription-management.component.html',
   styleUrls: ['./subscription-management.component.scss', './subscription-management-layout.scss']
 })
@@ -47,6 +53,7 @@ export class SubscriptionManagementComponent implements OnInit {
   private subscriptionsService = inject(SubscriptionsService);
   private translate = inject(TranslateService);
   private toastr = inject(ToastrService);
+  private core = inject(CoreService);
 
   readonly maxServiceIcons = MAX_SERVICE_ICONS;
 
@@ -61,6 +68,8 @@ export class SubscriptionManagementComponent implements OnInit {
   /** The failed load was a 403 — the inline error says "no permission" (BUG-2496). */
   listForbidden = false;
   searchQuery = '';
+  /** The API rejects a longer search with a 400 (BUG-3872). */
+  readonly searchMax = ADMIN_SEARCH_MAX_LENGTH;
   expandedId: string | null = null;
 
   currentPage = 1;
@@ -126,6 +135,13 @@ export class SubscriptionManagementComponent implements OnInit {
       });
     this.loadOverview();
     this.loadPage();
+
+    // Category, plan, status and service names come back per Accept-Language, and the dates
+    // are formatted once per load — refetch the same page on a language switch (BUG-4155),
+    // keeping the facility open in the details. The overview is numbers only: no refetch.
+    languageSwitches(this.translate, this.core.getLanguage())
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => this.loadPage(true));
   }
 
   loadOverview(): void {
@@ -136,6 +152,8 @@ export class SubscriptionManagementComponent implements OnInit {
       next: (overview) => {
         // No distinct "total subscribers" figure (nor a growth %) exists in the API — the closest
         // available number is the count of merchants with an active subscription.
+        // Units differ (BUG-4487): [0] counts facilities; [1] active and [4] free count services
+        // (one facility can have several), so the labels name the unit and [1] says across how many.
         // Any figure the response leaves out stays null and its card is hidden — an undefined
         // value would otherwise throw in fmt() and stop the rest of the page from rendering.
         const num = (v: unknown) => (typeof v === 'number' ? v : null);
@@ -159,7 +177,9 @@ export class SubscriptionManagementComponent implements OnInit {
   }
 
   // Paginated by merchant row — a merchant's services array is never itself paginated.
-  loadPage(): void {
+  /** @param keepSelection keep the open facility when it's still on the page (language switch). */
+  loadPage(keepSelection = false): void {
+    const selectedId = keepSelection ? this.expandedId : null;
     this.pageRequest?.unsubscribe();
     this.listLoading = true;
     this.listError = false;
@@ -175,7 +195,7 @@ export class SubscriptionManagementComponent implements OnInit {
           this.accounts = page.data.map(m => this.toAccount(m));
           this.totalCount = page.totalCount;
           this.totalPages = page.totalPages;
-          this.expandedId = null;
+          this.expandedId = selectedId && this.accounts.some(a => a.id === selectedId) ? selectedId : null;
           this.listLoading = false;
         },
         error: err => {
@@ -198,6 +218,7 @@ export class SubscriptionManagementComponent implements OnInit {
     return {
       id: m.accountId,
       facilityName: m.merchantName?.trim() || '-',
+      category: m.merchantCategory?.trim() || '',
       // "Active" if any service is active, "Expired" once all of them have lapsed.
       status: (m.overallStatus ?? '').toLowerCase() === 'active' ? 'active' : 'expired',
       // Already localized by the API; the badge falls back to our own label without it.
@@ -205,6 +226,8 @@ export class SubscriptionManagementComponent implements OnInit {
       // Only currently-active lines, as a monthly figure. The annual total is just this ×12 —
       // there's no annual price any more — so it isn't shown.
       feesAmountValue: m.monthlyEquivalentTotal ?? 0,
+      // Message packs aren't in that figure and unused per-operation lines add 0 to it (BUG-3815).
+      feesSummary: accountFeesSummary(activeServices.map(s => s.chargeKind ?? 'package'), m.monthlyEquivalentTotal ?? 0),
       services,
       activeServices,
       activeCount: typeof m.activeServiceCount === 'number' ? m.activeServiceCount : activeServices.length,
@@ -230,6 +253,10 @@ export class SubscriptionManagementComponent implements OnInit {
       expired: (s.status ?? '').toLowerCase() !== 'active',
       billingModel: s.billingModel ?? 'Paid',
       statusLabel: s.statusLabel?.trim() || '',
+      // A service subscribed per property (e.g. the tourism platform) appears once per property —
+      // the name tells those lines apart (BUG-3925).
+      propertyName: s.propertyName?.trim() || '',
+      chargeKind: lineChargeKind(s),
     };
     // How much of the period has passed (display only), from the raw dates before they're formatted.
     const start = parseApiUtc(s.startDate ?? null)?.getTime() ?? NaN;
@@ -288,9 +315,7 @@ export class SubscriptionManagementComponent implements OnInit {
   }
 
   initials(name: string): string {
-    const words = name.trim().split(/\s+/).filter(Boolean);
-    if (!words.length) return '-';
-    return (words.length > 1 ? words[0][0] + words[1][0] : words[0].slice(0, 2)).toUpperCase();
+    return nameInitials(name, { fallback: '-' });
   }
 
   statValue(i: number): number | null {
@@ -315,6 +340,7 @@ export class SubscriptionManagementComponent implements OnInit {
 
   /** Searched on the server across all merchants, not just the page on screen (BUG-2405). */
   onSearchChange(value: string): void {
+    value = clampSearch(value);
     this.searchQuery = value;
     this.search$.next(value.trim());
   }

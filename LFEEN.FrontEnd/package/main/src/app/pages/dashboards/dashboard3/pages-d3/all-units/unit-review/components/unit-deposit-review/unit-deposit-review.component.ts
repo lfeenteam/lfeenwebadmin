@@ -10,11 +10,15 @@ import { MaterialModule } from 'src/app/material.module';
 import { ReviewConfirmDialogComponent } from '../../../../build-review/review-confirm-dialog/review-confirm-dialog.component';
 import { UnitReviewDecision, UnitsService } from '../../../../../services/units.service';
 import { PermissionService } from '../../../../../services/permission.service';
+import { REVIEW_PERMISSION } from 'src/app/guards/page-access';
 import { UnitDepositResponse } from '../../../../../interfaces/unit-card.model';
 import { PageBreadcrumbTrailService } from '../../../../../services/page-breadcrumb-trail.service';
 import { ReviewEmptyStateComponent } from 'src/app/components/dashboard3/review-empty-state/review-empty-state.component';
 import { UnitLoadStateComponent } from 'src/app/components/dashboard3/unit-load-state/unit-load-state.component';
-import { classifyLoadError, LoadFailure } from '../../../../../utils/api-error.util';
+import { classifyLoadError, extractApiErrorMessage, LoadFailure } from '../../../../../utils/api-error.util';
+import { REVIEW_REJECTION_REASON_MAX } from '../../../../../interfaces/review-text-limits.model';
+import { ToastrService } from 'ngx-toastr';
+import { sectionDecisionMessage } from '../../section-decision-message';
 import { AppAmountPipe } from 'src/app/pipes/app-amount.pipe';
 import { UnitReviewStepperComponent } from '../unit-review-stepper/unit-review-stepper.component';
 
@@ -32,6 +36,8 @@ export class UnitDepositReviewComponent implements OnInit, OnDestroy {
   buildingId = '';
   unitId = '';
   rejectionNote = '';
+  /** BUG-3848: column limit of the section rejection reason this field is sent as. */
+  readonly reasonMax = REVIEW_REJECTION_REASON_MAX;
   deposit: UnitDepositResponse | null = null;
   isLoading = false;
   isReadOnly = false;
@@ -53,6 +59,8 @@ export class UnitDepositReviewComponent implements OnInit, OnDestroy {
       ? './assets/images/logos/saudi-riyal-en.svg'
       : './assets/images/logos/saudi-riyal.svg';
   }
+
+  private readonly toastr = inject(ToastrService);
 
   constructor(
     private route: ActivatedRoute,
@@ -76,7 +84,7 @@ export class UnitDepositReviewComponent implements OnInit, OnDestroy {
     this.unitId     = this.route.snapshot.paramMap.get('unitId')     ?? '';
     this.isReadOnly = this.route.snapshot.queryParamMap.get('mode') === 'view'
       // BUG-2739: no section decision for an admin who can't write units.
-      || !this.perms.canWrite('units');
+      || !this.perms.has(REVIEW_PERMISSION.unit);
 
     if (!this.unitId) {
       this.loadState = 'notFound';
@@ -143,7 +151,11 @@ export class UnitDepositReviewComponent implements OnInit, OnDestroy {
             if (this.buildingId) {
               this.unitsService.setReviewDecision(this.buildingId, this.unitId, 'deposit', decision);
             }
+            this.toastr.success(sectionDecisionMessage(this.translate, 'deposit', isApprove));
             this.onBack();
+          },
+          error: (err) => {
+            this.toastr.error(extractApiErrorMessage(err, this.translate.instant('d3.toast.errorOp')));
           }
         });
     });

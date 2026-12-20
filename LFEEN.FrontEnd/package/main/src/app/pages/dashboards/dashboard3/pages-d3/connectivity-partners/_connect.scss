@@ -185,7 +185,7 @@
   &.tone-gray   { color: var(--d3-slate-600); background: var(--d3-slate-100); border-color: var(--d3-slate-200); }
   &.tone-blue   { color: var(--d3-blue-700); background: var(--d3-blue-50); border-color: var(--d3-blue-100); }
   &.tone-green  { color: var(--d3-green-700); background: var(--d3-green-50); border-color: var(--d3-green-100); }
-  &.tone-red    { color: var(--d3-red-600); background: var(--d3-red-50); border-color: var(--d3-red-100); }
+  &.tone-red    { color: var(--d3-red-700); background: var(--d3-red-50); border-color: var(--d3-red-100); }
   &.tone-amber  { color: var(--d3-amber-700); background: var(--d3-amber-50); border-color: var(--d3-amber-100); }
   &.tone-orange { color: var(--d3-orange-600); background: var(--d3-orange-50); border-color: var(--d3-orange-100); }
   &.tone-violet { color: var(--d3-violet-600); background: var(--d3-violet-50); border-color: var(--d3-violet-100); }
@@ -226,7 +226,8 @@
   font-weight: 600;
 
   &:disabled { opacity: 0.4; cursor: not-allowed; }
-  &:not(:disabled):hover { background: var(--d3-neutral-100); }
+  // Not on the current page: this rule outranks `.active` and left white text on a light fill.
+  &:not(:disabled):not(.active):hover { background: var(--d3-neutral-100); }
   &.active { background: var(--d3-blue-950); color: var(--d3-ink-0); border-color: var(--d3-blue-950); }
 }
 
@@ -267,6 +268,9 @@
       td.cn-wide { grid-column: 1 / -1; }
       td.cn-empty { grid-column: 1 / -1; }
       .cn-cell { white-space: normal; word-break: break-word; }
+      // The global `.table-responsive td { white-space: nowrap }` reaches names and sub-lines too:
+      // a long unit/partner name ran past the card edge and was clipped with no "…" (BUG-4161).
+      .cn-name, .cn-sub { white-space: normal; word-break: break-word; }
     }
   }
 }

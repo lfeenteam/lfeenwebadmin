@@ -6,7 +6,7 @@ import { MatDialogRef, MAT_DIALOG_DATA } from '@angular/material/dialog';
 import { TablerIconsModule } from 'angular-tabler-icons';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { ESIM_STATE_REASON_MAX_LENGTH } from '../interfaces/esim.model';
-import { resolveEsimError } from '../interfaces/esim-error.util';
+import { isEsimStateStale, resolveEsimError } from '../interfaces/esim-error.util';
 import { EsimService } from '../services/esim.service';
 
 /** Only the actions that need a reason open this dialog; unsuspend runs directly. */
@@ -20,8 +20,8 @@ export interface EsimStateReasonDialogData {
 }
 
 /**
- * changed = done; refresh = no answer from the server (the action may have gone through),
- * so the caller should re-fetch.
+ * changed = done; refresh = no answer from the server (the action may have gone through), or the
+ * server said the SIM's state already moved on — either way the caller should re-fetch.
  */
 export type EsimStateReasonResult = { kind: 'changed' } | { kind: 'refresh' };
 
@@ -49,6 +49,8 @@ export class EsimStateReasonDialogComponent {
   submitting = false;
   submitted = false;
   serverError: string | null = null;
+  /** The provider refused because the SIM's state changed — resending can't succeed (BUG-3907). */
+  rejected = false;
   private stale = false;
 
   get isRevoke(): boolean {
@@ -65,7 +67,7 @@ export class EsimStateReasonDialogComponent {
 
   submit(): void {
     this.submitted = true;
-    if (this.submitting || this.reasonError) return;
+    if (this.submitting || this.rejected || this.reasonError) return;
     this.submitting = true;
     this.serverError = null;
     this.service.changeState(this.data.esimId, this.data.action, this.reason)
@@ -79,6 +81,11 @@ export class EsimStateReasonDialogComponent {
             this.stale = true;
             this.serverError = this.translate.instant('d3.esim.stateReason.errors.uncertain');
             return;
+          }
+          // Another tab / admin changed the SIM first: say so, block the resend, and refresh on close.
+          if (isEsimStateStale(err)) {
+            this.rejected = true;
+            this.stale = true;
           }
           this.serverError = resolveEsimError(err, this.translate);
         },

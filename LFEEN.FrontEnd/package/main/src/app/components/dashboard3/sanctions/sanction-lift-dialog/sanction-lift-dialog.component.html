@@ -12,13 +12,6 @@
     </button>
   </div>
 
-  @if (formError) {
-    <div class="sx-alert is-red" role="alert">
-      <i-tabler name="alert-circle" class="icon-18"></i-tabler>
-      <span>{{ formError }}</span>
-    </div>
-  }
-
   @if (isRelease) {
     <p class="sx-desc">{{ 'd3.sanctions.release.desc' | translate: { name: data.target.name } }}</p>
   } @else {
@@ -26,9 +19,10 @@
       <label class="sx-label" for="sx-lift-reason">{{ 'd3.sanctions.lift.reasonLabel' | translate }}</label>
       <textarea id="sx-lift-reason" class="sx-textarea" rows="3" [maxlength]="maxLength" [disabled]="submitting"
         [(ngModel)]="reason" (ngModelChange)="reasonError = null"
+        [appFieldError]="reasonError" fieldErrorId="sx-lift-reason-err"
         [placeholder]="'d3.sanctions.lift.reasonPlaceholder' | translate"></textarea>
       <div class="sx-row-between">
-        @if (reasonError) { <small class="sx-error">{{ reasonError }}</small> } @else { <span></span> }
+        @if (reasonError) { <small class="sx-error" id="sx-lift-reason-err" role="alert">{{ reasonError }}</small> } @else { <span></span> }
         <small class="sx-counter" dir="ltr">{{ reason.length }}/{{ maxLength }}</small>
       </div>
     </div>
@@ -42,6 +36,14 @@
         <li><i-tabler name="info-circle" class="icon-16"></i-tabler>{{ 'd3.sanctions.lift.notePayouts' | translate }}</li>
       }
     </ul>
+  }
+
+  <!-- BUG-4321: next to the buttons, like the action dialog -->
+  @if (formError) {
+    <div class="sx-alert is-red sx-form-error" role="alert" tabindex="-1">
+      <i-tabler name="alert-circle" class="icon-18"></i-tabler>
+      <span>{{ formError }}</span>
+    </div>
   }
 
   <div class="sx-actions">

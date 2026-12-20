@@ -196,6 +196,9 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
   gap: 16px;
   min-width: 0;
   padding: 22px;
+  // The legend's columns follow this box's width, not the viewport's: beside the sidebar
+  // and the total a 1024px screen leaves it ~370px, too narrow for 4 columns (BUG-3939).
+  container-type: inline-size;
 }
 
 .ab-bar {
@@ -227,6 +230,11 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
   gap: 10px;
 }
 
+// Below this width a 4-column legend can't fit one word of the English labels.
+@container (max-width: 560px) {
+  .ab-parts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
 .ab-part {
   display: flex;
   flex-direction: column;
@@ -241,16 +249,29 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
 
   small {
     display: flex;
-    align-items: center;
+    // Top-aligned so the dot stays on the first line of a wrapped label; the extra height of
+    // a short label in a row of wrapped ones goes here, keeping the figures level (BUG-3939).
+    flex: 1 0 auto;
+    align-items: flex-start;
     gap: 6px;
     min-width: 0;
     color: $sub;
     font-size: 12px;
     font-weight: 700;
 
-    // Ellipsis must sit on the text box: a flex container can't draw "…" (BUG-3064).
-    span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    i { width: 8px; height: 8px; flex-shrink: 0; border-radius: 50%; }
+    // Wrap to a second line rather than cut the label; clamp only past two lines.
+    // The clamp sits on the text box: a flex container can't draw "…" (BUG-3064).
+    span {
+      min-width: 0;
+      display: -webkit-box;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 2;
+      line-clamp: 2;
+      overflow: hidden;
+      overflow-wrap: break-word;
+    }
+    // Centred on the first line, as align-items: center did for a single line.
+    i { width: 8px; height: 8px; flex-shrink: 0; margin-block-start: calc((1lh - 8px) / 2); border-radius: 50%; }
     i.is-light { outline: 1px solid $line-strong; }
   }
 
@@ -331,7 +352,7 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
     box-sizing: border-box;
     border-radius: 999px;
     background: var(--d3-red-50);
-    color: var(--d3-red-600);
+    color: var(--d3-danger-text);
     font-size: 11px;
     font-weight: 800;
   }
@@ -432,7 +453,8 @@ i-tabler[class*='icon-'] {
   cursor: pointer;
   transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;
 
-  &:hover:not(:disabled) { background: $canvas; border-color: $line-strong; }
+  // Not on the current page: this rule outranks `.active` and left white text on a light fill.
+  &:hover:not(:disabled):not(.active) { background: $canvas; border-color: $line-strong; }
   &:disabled { opacity: 0.4; cursor: not-allowed; }
   &:focus-visible { outline: 2px solid $ink; outline-offset: 2px; }
 }

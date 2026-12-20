@@ -6,7 +6,7 @@
       <i-tabler name="calculator" class="icon-20"></i-tabler>
     </div>
     <div class="header-text">
-      <h2>{{ 'd3.settlements.recalc.title' | translate }}</h2>
+      <h2 #dialogTitle id="recalculation-dialog-title" tabindex="-1">{{ 'd3.settlements.recalc.title' | translate }}</h2>
       <p>
         <span class="ltr">{{ preview?.payoutReference || data.payoutReference }}</span>
         @if (preview?.status) {
@@ -41,7 +41,7 @@
       <!-- Saved: the figures below are the POST response, not the preview -->
       <div class="recalc-alert recalc-alert--info" role="status">
         <i-tabler name="circle-check" class="icon-18"></i-tabler>
-        <span>{{ 'd3.settlements.recalc.appliedHint' | translate }}</span>
+        <span id="recalc-outcome-applied">{{ 'd3.settlements.recalc.appliedHint' | translate }}</span>
       </div>
     } @else {
       <p class="dry-run-hint">
@@ -79,7 +79,7 @@
     @if (hasNothingToApply) {
       <div class="recalc-alert recalc-alert--info">
         <i-tabler name="circle-check" class="icon-18"></i-tabler>
-        <span>{{ 'd3.settlements.recalc.noChanges' | translate }}</span>
+        <span id="recalc-outcome-none">{{ 'd3.settlements.recalc.noChanges' | translate }}</span>
       </div>
     }
 
@@ -139,7 +139,8 @@
     <div class="recalc-actions">
       @if (applied || hasNothingToApply) {
         <!-- Saved, or nothing to apply: only a way out -->
-        <button type="button" class="btn btn-primary" (click)="close()">
+        <button #doneBtn type="button" class="btn btn-primary"
+                [attr.aria-describedby]="applied ? 'recalc-outcome-applied' : 'recalc-outcome-none'" (click)="close()">
           {{ 'd3.settlements.detail.closeWindowBtn' | translate }}
         </button>
       } @else {

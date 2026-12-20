@@ -14,6 +14,7 @@ import { MerchantDebt, MerchantDebtLine } from '../interfaces/settlement.model';
 import { resolveSettlementError } from '../interfaces/settlement-error.util';
 import { DEBT_LINE_KIND_KEY, adjustmentKindKey, paymentMethodKey } from '../interfaces/settlement-labels.util';
 import { SettlementsService } from '../services/settlements.service';
+import { normalizeSearchText } from '../../../utils/search-text.util';
 
 interface DebtLineRow {
   /** Label key of the line's kind — "refund after settlement" when the API sends none. */
@@ -121,9 +122,23 @@ export class MerchantDebtsComponent implements OnInit {
       : './assets/images/logos/saudi-riyal.svg';
   }
 
-  get filteredMerchantName(): string {
+  /**
+   * Name of the filtered merchant, or null when it isn't in the list (debt settled after the
+   * notification, or none at all) or has no name — the chip then says "Unknown merchant" (BUG-3708).
+   */
+  get filteredMerchantName(): string | null {
     const name = this.rows.find(r => r.accountId === this.accountFilter)?.merchant;
-    return name && name !== NO_NAME ? name : this.accountFilter ?? '';
+    return name && name !== NO_NAME ? name : null;
+  }
+
+  /** The API listed at least one merchant — an empty table then means the filters hide them. */
+  get hasDebts(): boolean {
+    return this.rows.length > 0;
+  }
+
+  /** `?accountId=` points to a merchant the debts list doesn't have, while other merchants are listed. */
+  get accountNotListed(): boolean {
+    return !!this.accountFilter && this.rows.length > 0 && !this.rows.some(r => r.accountId === this.accountFilter);
   }
 
   load(): void {
@@ -156,6 +171,13 @@ export class MerchantDebtsComponent implements OnInit {
     this.router.navigate([], { relativeTo: this.route, queryParams: { accountId: null }, queryParamsHandling: 'merge' });
   }
 
+  /** Clears the search and the "Claims only" chip; the merchant filter keeps its own "Show all". */
+  clearFilters(): void {
+    this.searchQuery = '';
+    this.onlyClaims = false;
+    this.applyFilters();
+  }
+
   toggle(row: DebtRow): void {
     if (this.expanded.has(row.accountId)) this.expanded.delete(row.accountId);
     else this.expanded.add(row.accountId);
@@ -170,7 +192,7 @@ export class MerchantDebtsComponent implements OnInit {
   }
 
   private applyFilters(): void {
-    const q = this.searchQuery.trim().toLowerCase();
+    const q = normalizeSearchText(this.searchQuery); // «٠٥٠» finds «050» (BUG-3888)
     this.visibleRows = this.rows.filter(r =>
       (!this.accountFilter || r.accountId === this.accountFilter) && (!q || r.searchText.includes(q))
       && (!this.onlyClaims || r.isClaim));
@@ -244,7 +266,7 @@ export class MerchantDebtsComponent implements OnInit {
       showBooking,
       showPayoutRef,
       lineColumns,
-      searchText: `${merchant} ${d.accountId}`.toLowerCase(),
+      searchText: normalizeSearchText(`${merchant} ${d.accountId}`),
     };
   }
 

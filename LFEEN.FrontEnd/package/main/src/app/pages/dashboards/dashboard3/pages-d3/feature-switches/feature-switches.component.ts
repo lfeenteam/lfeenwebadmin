@@ -12,6 +12,7 @@ import { DashboardEmptyComponent } from 'src/app/components/dashboard3/dashboard
 import { DashboardLoadingComponent } from 'src/app/components/dashboard3/dashboard-loading/dashboard-loading.component';
 import { formatLocalizedDateTime } from 'src/app/utils/date-format.util';
 import { formatAppNumber } from 'src/app/utils/locale-format.util';
+import { AppPluralPipe, translatePlural } from 'src/app/pipes/app-plural.pipe';
 import { hasPermission } from 'src/app/guards/page-access';
 import { FeatureSwitchesService } from '../../services/feature-switches.service';
 import { LoginService } from '../../services/login/login.service';
@@ -46,7 +47,7 @@ const TOAST_MS = 3500;
   selector: 'app-feature-switches',
   standalone: true,
   imports: [
-    CommonModule, FormsModule, TablerIconsModule, TranslateModule, MatTooltipModule,
+    CommonModule, FormsModule, TablerIconsModule, TranslateModule, AppPluralPipe, MatTooltipModule,
     DashboardEmptyComponent, DashboardLoadingComponent,
     FeatureSwitchConfirmComponent, FeatureSwitchDrawerComponent,
   ],
@@ -164,13 +165,14 @@ export class FeatureSwitchesComponent implements OnInit {
     return (this.items ?? []).filter(f => featureStatus(f) === 'ServerNotReady');
   }
 
-  /** "Updated 40 s ago" for the refresh button. */
+  /** "Updated 40 seconds ago" for the refresh button; plural forms, hours past the first hour (BUG-3972). */
   get updatedAgo(): string {
     if (!this.loadedAt) return '';
     const s = Math.max(0, Math.floor((this.now - this.loadedAt) / 1000));
     if (s < 10) return this.translate.instant('d3.featureSwitches.updated.now');
-    if (s < 60) return this.translate.instant('d3.featureSwitches.updated.seconds', { n: this.fmt(s) });
-    return this.translate.instant('d3.featureSwitches.updated.minutes', { n: this.fmt(Math.floor(s / 60)) });
+    if (s < 60) return translatePlural(this.translate, 'd3.featureSwitches.updated.seconds', s);
+    if (s < 3600) return translatePlural(this.translate, 'd3.featureSwitches.updated.minutes', Math.floor(s / 60));
+    return translatePlural(this.translate, 'd3.featureSwitches.updated.hours', Math.floor(s / 3600));
   }
 
   // ── Filtering ──
@@ -225,7 +227,7 @@ export class FeatureSwitchesComponent implements OnInit {
 
   changedDateTime(f: FeatureSwitch): string | null {
     const dt = formatLocalizedDateTime(f.changedAtUtc, this.lang);
-    return dt ? `${dt.date}، ${dt.time}` : null;
+    return dt ? `${dt.date}${this.lang === 'en' ? ', ' : '، '}${dt.time}` : null;
   }
 
   /** Seconds left while servers pick up the last change, else null. */

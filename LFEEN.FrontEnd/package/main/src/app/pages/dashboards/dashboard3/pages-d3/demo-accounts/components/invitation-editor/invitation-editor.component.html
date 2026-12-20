@@ -7,7 +7,7 @@
     }
 
     <!-- Language of the text (dates and day counts) -->
-    <div class="da-segmented ie-lang" role="radiogroup" [attr.aria-label]="'d3.demoAccounts.invitation.language' | translate">
+    <div class="da-segmented ie-lang" role="radiogroup" appRovingFocus [attr.aria-label]="'d3.demoAccounts.invitation.language' | translate">
       @for (l of store.languages; track l) {
         <button type="button" role="radio" [class.active]="store.language === l" [attr.aria-checked]="store.language === l"
                 [disabled]="disabled" (click)="store.setLanguage(l)">
@@ -63,8 +63,8 @@
   <!-- Subject: Email only -->
   @if (store.isEmail) {
     <div class="da-field">
-      <label for="ie-subject" (click)="subjectField.focus()">{{ 'd3.demoAccounts.create.subject' | translate }}</label>
-      <app-token-field #subjectField fieldId="ie-subject"
+      <label id="ie-subject-label" for="ie-subject" (click)="subjectField.focus()">{{ 'd3.demoAccounts.create.subject' | translate }}</label>
+      <app-token-field #subjectField fieldId="ie-subject" labelledBy="ie-subject-label"
                        [value]="store.subject" (valueChange)="store.setSubject($event)"
                        [variables]="store.variables" [english]="store.uiEnglish" [issues]="store.issues('Subject')"
                        [placeholder]="store.subjectPlaceholder" [disabled]="disabled"
@@ -91,8 +91,8 @@
 
   <!-- Message: every channel -->
   <div class="da-field">
-    <label for="ie-message" (click)="messageField.focus()">{{ messageLabelKey | translate }}</label>
-    <app-token-field #messageField fieldId="ie-message" [multiline]="true"
+    <label id="ie-message-label" for="ie-message" (click)="messageField.focus()">{{ messageLabelKey | translate }}</label>
+    <app-token-field #messageField fieldId="ie-message" labelledBy="ie-message-label" [multiline]="true"
                      [value]="store.message" (valueChange)="store.setMessage($event)"
                      [variables]="store.variables" [english]="store.uiEnglish" [issues]="store.issues('Message')"
                      [placeholder]="messagePlaceholderKey | translate" [disabled]="disabled"

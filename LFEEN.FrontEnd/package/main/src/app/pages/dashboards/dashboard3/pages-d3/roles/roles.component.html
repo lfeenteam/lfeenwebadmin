@@ -13,7 +13,7 @@
         </div>
       </div>
 
-      @if (canManage()) {
+      @if (canAddRole()) {
         <button type="button" class="rp-primary" (click)="openAddRole()">
           <i-tabler name="plus" class="icon-18"></i-tabler>
           {{ 'd3.rolesPage.addRoleBtn' | translate }}
@@ -109,7 +109,7 @@
     }
 
     <!-- Roles (sideways scroll only, so rows sliding in never flash a vertical scrollbar) -->
-    <div class="tw-overflow-x-auto tw-overflow-y-hidden">
+    <div class="rp-scroll tw-overflow-x-auto tw-overflow-y-hidden">
       <table class="rp-table">
         <thead>
           <tr>
@@ -153,15 +153,29 @@
                       [style.background]="deptTone(role.departmentId).soft" [style.color]="deptTone(role.departmentId).text">
                       <i-tabler name="user-circle" class="icon-20"></i-tabler>
                     </span>
-                    <div class="tw-min-w-0">
+                    <!-- flex-1: fill the cell so the phone-only department chip below gets the cell's width, not the role name's (BUG-3938). -->
+                    <div class="tw-min-w-0 tw-flex-1">
                       <span class="tw-block tw-text-sm tw-font-extrabold" dir="auto">{{ role.name }}</span>
                       @if (role.isManagerRole) {
-                        <span class="tw-mt-1 tw-inline-flex tw-items-center tw-gap-1 tw-rounded-full tw-bg-amber-50 tw-px-2 tw-py-px tw-text-[11px] tw-font-bold tw-text-amber-700"
+                        <span class="tw-mt-1 tw-inline-flex tw-items-center tw-gap-1 tw-whitespace-nowrap tw-rounded-full tw-bg-amber-50 tw-px-2 tw-py-px tw-text-[11px] tw-font-bold tw-text-amber-700"
                           [matTooltip]="'d3.permissions.table.managerRoleTooltip' | translate">
                           <i-tabler name="crown" class="icon-14"></i-tabler>
                           {{ 'd3.rolesPage.managerBadge' | translate }}
                         </span>
                       }
+                      <!-- Phones only: the department sits under the name so the actions column stays on screen (BUG-3684). -->
+                      <div class="rp-dept-inline">
+                        @if (role.departmentName) {
+                          <span class="tw-inline-flex tw-max-w-full tw-items-center tw-gap-1.5 tw-rounded-full tw-border tw-border-solid tw-border-line-strong tw-bg-white tw-px-2.5 tw-py-1 tw-text-xs tw-font-bold tw-text-body">
+                            <span class="tw-h-2 tw-w-2 tw-shrink-0 tw-rounded-full" [style.background]="deptTone(role.departmentId).dot"></span>
+                            <span class="tw-truncate">{{ role.departmentName }}</span>
+                          </span>
+                        } @else {
+                          <span class="tw-inline-block tw-max-w-full tw-truncate tw-rounded-full tw-border tw-border-dashed tw-border-line-strong tw-px-2.5 tw-py-1 tw-text-xs tw-font-semibold tw-text-muted">
+                            {{ 'd3.rolesPage.noDepartment' | translate }}
+                          </span>
+                        }
+                      </div>
                     </div>
                   </div>
                 </td>
@@ -172,7 +186,7 @@
                       {{ role.departmentName }}
                     </span>
                   } @else {
-                    <span class="tw-whitespace-nowrap tw-rounded-full tw-border tw-border-dashed tw-border-line-strong tw-px-2.5 tw-py-1 tw-text-xs tw-font-semibold tw-text-faint">
+                    <span class="tw-whitespace-nowrap tw-rounded-full tw-border tw-border-dashed tw-border-line-strong tw-px-2.5 tw-py-1 tw-text-xs tw-font-semibold tw-text-muted">
                       {{ 'd3.rolesPage.noDepartment' | translate }}
                     </span>
                   }
@@ -181,7 +195,7 @@
                   @if (role.description) {
                     <span class="tw-line-clamp-2 tw-text-[13px] tw-leading-relaxed tw-text-body" dir="auto">{{ role.description }}</span>
                   } @else {
-                    <span class="tw-text-[13px] tw-italic tw-text-faint">{{ 'd3.rolesPage.noDescription' | translate }}</span>
+                    <span class="tw-text-[13px] tw-italic tw-text-muted">{{ 'd3.rolesPage.noDescription' | translate }}</span>
                   }
                 </td>
                 <td>
@@ -194,25 +208,29 @@
                         <i-tabler name="eye" class="icon-16"></i-tabler>
                         <span class="rp-ghost-label">{{ 'd3.rolesPage.viewPermissions' | translate }}</span>
                       </button>
-                      @if (canManage()) {
+                      @if (can().update || can().delete) {
                         <button type="button" class="rp-dots" [matMenuTriggerFor]="rowMenu" #rowMenuBtn
                           [attr.aria-label]="'d3.permissions.table.roleActionsAria' | translate: { name: role.name }">
                           <i-tabler name="dots-vertical" class="icon-18"></i-tabler>
                         </button>
                         <!-- Inside the same @if as its trigger so the items can hand #rowMenuBtn to the dialogs (BUG-3417). -->
                         <mat-menu #rowMenu="matMenu" xPosition="before" class="role-row-menu">
-                          <button mat-menu-item (click)="editRole(role, rowMenuBtn)">
-                            <span class="menu-item-row">
-                              <i-tabler name="edit" class="icon-16 menu-icon"></i-tabler>
-                              <span>{{ 'd3.permissions.table.editBtn' | translate }}</span>
-                            </span>
-                          </button>
-                          <button mat-menu-item class="delete-item" (click)="deleteRole(role, rowMenuBtn)">
-                            <span class="menu-item-row">
-                              <i-tabler name="trash" class="icon-16 menu-icon delete-icon"></i-tabler>
-                              <span>{{ 'd3.permissions.table.deleteBtn' | translate }}</span>
-                            </span>
-                          </button>
+                          @if (can().update) {
+                            <button mat-menu-item (click)="editRole(role, rowMenuBtn)">
+                              <span class="menu-item-row">
+                                <i-tabler name="edit" class="icon-16 menu-icon"></i-tabler>
+                                <span>{{ 'd3.permissions.table.editBtn' | translate }}</span>
+                              </span>
+                            </button>
+                          }
+                          @if (can().delete) {
+                            <button mat-menu-item class="delete-item" (click)="deleteRole(role, rowMenuBtn)">
+                              <span class="menu-item-row">
+                                <i-tabler name="trash" class="icon-16 menu-icon delete-icon"></i-tabler>
+                                <span>{{ 'd3.permissions.table.deleteBtn' | translate }}</span>
+                              </span>
+                            </button>
+                          }
                         </mat-menu>
                       }
                     </div>
@@ -236,7 +254,11 @@
               <i-tabler [name]="currentLang === 'en' ? 'chevron-left' : 'chevron-right'" class="icon-16"></i-tabler>
             </button>
             @for (p of pageNumbers; track p) {
-              <button type="button" class="rp-page" [class.is-on]="p === currentPage" (click)="changePage(p)">{{ p }}</button>
+              <!-- BUG-4526: name each page and mark the current one, like the shared pagination. -->
+              <button type="button" class="rp-page" [class.is-on]="p === currentPage"
+                [attr.aria-current]="p === currentPage ? 'page' : null"
+                [attr.aria-label]="'common.pagination.page' | translate: { page: p }"
+                (click)="changePage(p)">{{ p }}</button>
             }
             <button type="button" class="rp-page" [attr.aria-label]="'common.pagination.nextPage' | translate"
               [disabled]="currentPage === totalPages" (click)="changePage(currentPage + 1)">

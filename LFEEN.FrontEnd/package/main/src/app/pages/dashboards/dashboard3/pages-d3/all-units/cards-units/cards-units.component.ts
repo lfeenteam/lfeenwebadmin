@@ -32,6 +32,18 @@ export class CardsUnitsComponent {
 
   private unitsService = inject(UnitsService);
 
+  /** BUG-4068: image URLs (building photo / account logo) that failed to load fall back to
+   *  initials / the store icon, like the buildings page. Keyed by URL so a replaced image is tried again. */
+  private brokenImages = new Set<string>();
+
+  canShowImage(url: string | null | undefined): boolean {
+    return !!url && !this.brokenImages.has(url);
+  }
+
+  onImageError(url: string | null | undefined): void {
+    if (url) this.brokenImages.add(url);
+  }
+
   get isBannedTab(): boolean {
     return this.activeTab === 'banned';
   }

@@ -317,6 +317,14 @@
     background: var(--d3-ink-50);
     color: var(--d3-ink-900);
   }
+
+  // BUG-4459: no permission for this ticket type
+  &:disabled {
+    cursor: not-allowed;
+    opacity: 0.4;
+    background: none;
+    color: var(--d3-ink-600);
+  }
 }
 
 .col-client {
@@ -461,6 +469,83 @@
     color: var(--d3-neutral-500);
     direction: ltr;
     text-align: right;
+  }
+
+  // BUG-4107: the client's phone as a link to their profile (customer tickets).
+  .client-profile-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    align-self: flex-start; // hug the text at the row's start side instead of stretching
+    max-width: 100%;
+    text-decoration: none;
+    cursor: pointer;
+
+    span {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      text-decoration: underline dotted;
+      text-underline-offset: 3px;
+    }
+
+    .link-hint { opacity: 0.7; flex-shrink: 0; }
+
+    &:hover { color: var(--d3-ink-900); }
+    &:hover span { text-decoration-style: solid; }
+    &:hover .link-hint { opacity: 1; }
+
+    &:focus-visible {
+      outline: 2px solid var(--d3-ink-900);
+      outline-offset: 2px;
+      border-radius: 4px;
+    }
+  }
+}
+
+// BUG-4108: the ticket's account under the user's name; a link when the admin can open it.
+.client-account {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  max-width: 100%;
+  margin-top: 2px;
+  font-size: 11px;
+  line-height: 1.3;
+  font-weight: 600;
+  color: var(--d3-ink-600);
+  text-decoration: none;
+
+  i-tabler { flex-shrink: 0; }
+
+  span {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  // Clickable: dotted underline + link icon at rest, solid underline on hover.
+  &.is-link {
+    color: var(--d3-ink-700);
+    cursor: pointer;
+
+    span {
+      text-decoration: underline dotted;
+      text-underline-offset: 3px;
+    }
+
+    .link-hint { opacity: 0.7; }
+
+    &:hover { color: var(--d3-ink-900); }
+    &:hover span { text-decoration-style: solid; }
+    &:hover .link-hint { opacity: 1; }
+
+    &:focus-visible {
+      outline: 2px solid var(--d3-ink-900);
+      outline-offset: 2px;
+      border-radius: 4px;
+    }
   }
 }
 
@@ -1005,6 +1090,50 @@
   padding: 14px 8px;
   color: var(--d3-ink-500);
   font-size: 12px;
+}
+
+// BUG-4123: failed employee-list load — error + retry instead of "no matching employees".
+.assign-popover-error {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 14px 10px;
+  color: var(--d3-red-700);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.6;
+  text-align: center;
+}
+
+// A mat-menu-item so the arrow keys reach it — sized back down from the menu-item defaults.
+.assign-popover-retry.mat-mdc-menu-item {
+  width: auto;
+  min-height: 32px;
+  padding: 0 12px;
+  border-radius: 8px;
+  border: 1px solid var(--d3-red-200);
+  background: var(--d3-red-50);
+  color: var(--d3-red-700);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: normal;
+
+  &:hover,
+  &.cdk-keyboard-focused,
+  &.cdk-program-focused { background: var(--d3-red-100); }
+  &:focus-visible { outline: 2px solid var(--d3-red-500); outline-offset: 2px; }
+}
+
+// mat-menu-item wraps content in an inline <span> — keep the icon and label on one centred row.
+// The menu's own typography sits on that wrapper, so the label sets its own.
+.assign-popover-retry-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--d3-red-700);
+  font-size: 12px;
+  font-weight: 700;
 }
 
 .assign-popover-loading .spin {

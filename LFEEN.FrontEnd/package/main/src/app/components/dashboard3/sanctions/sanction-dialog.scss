@@ -131,6 +131,16 @@ $ink:     var(--d3-ink-950);
   &.is-blue { background: var(--d3-blue-50); color: var(--d3-blue-800); border: 1px solid var(--d3-blue-200); }
 }
 
+// BUG-4321: the dialog-level error above the buttons. It doesn't scroll away with the body; a long
+// message scrolls on its own instead of pushing the buttons off a short screen.
+.sx-form-error {
+  flex-shrink: 0;
+  max-height: 30vh;
+  overflow-y: auto;
+  &:focus { outline: none; }
+  &:focus-visible { outline: 2px solid var(--d3-red-500); outline-offset: 2px; }
+}
+
 .sx-field {
   border: 0;
   margin: 0;
@@ -346,6 +356,7 @@ fieldset:disabled .sx-level { cursor: not-allowed; opacity: 0.7; }
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 14px;
+  &.is-single { grid-template-columns: 1fr; }
 }
 
 .sx-cancel,

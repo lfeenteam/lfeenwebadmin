@@ -4,12 +4,14 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { AppPluralPipe } from 'src/app/pipes/app-plural.pipe';
 import { TablerIconsModule } from 'angular-tabler-icons';
 import { MatDialog } from '@angular/material/dialog';
 import { MaterialModule } from 'src/app/material.module';
 import { ReviewConfirmDialogComponent } from '../../../../build-review/review-confirm-dialog/review-confirm-dialog.component';
 import { UnitReviewDecision, UnitsService } from '../../../../../services/units.service';
 import { PermissionService } from '../../../../../services/permission.service';
+import { REVIEW_PERMISSION } from 'src/app/guards/page-access';
 import {
   CancelPolicyRule,
   CancelPolicySet,
@@ -19,7 +21,10 @@ import {
 import { PageBreadcrumbTrailService } from '../../../../../services/page-breadcrumb-trail.service';
 import { ReviewEmptyStateComponent } from 'src/app/components/dashboard3/review-empty-state/review-empty-state.component';
 import { UnitLoadStateComponent } from 'src/app/components/dashboard3/unit-load-state/unit-load-state.component';
-import { classifyLoadError } from '../../../../../utils/api-error.util';
+import { classifyLoadError, extractApiErrorMessage } from '../../../../../utils/api-error.util';
+import { REVIEW_REJECTION_REASON_MAX } from '../../../../../interfaces/review-text-limits.model';
+import { ToastrService } from 'ngx-toastr';
+import { sectionDecisionMessage } from '../../section-decision-message';
 import { AppAmountPipe } from 'src/app/pipes/app-amount.pipe';
 import { UnitReviewStepperComponent } from '../unit-review-stepper/unit-review-stepper.component';
 
@@ -51,7 +56,7 @@ interface SetView {
 @Component({
   selector: 'app-cancel-policy-review',
   standalone: true,
-  imports: [CommonModule, FormsModule, TablerIconsModule, TranslateModule, MaterialModule, ReviewEmptyStateComponent, UnitLoadStateComponent, AppAmountPipe, UnitReviewStepperComponent],
+  imports: [CommonModule, FormsModule, TablerIconsModule, TranslateModule, AppPluralPipe, MaterialModule, ReviewEmptyStateComponent, UnitLoadStateComponent, AppAmountPipe, UnitReviewStepperComponent],
   templateUrl: './cancel-policy-review.component.html',
   styleUrls: ['./cancel-policy-review.component.scss', '../../unit-section-shell.scss', '../../unit-sections-layout.scss']
 })
@@ -62,11 +67,15 @@ export class CancelPolicyReviewComponent implements OnInit, OnDestroy {
   buildingId = '';
   unitId = '';
   rejectionNote = '';
+  /** BUG-3848: column limit of the section rejection reason this field is sent as. */
+  readonly reasonMax = REVIEW_REJECTION_REASON_MAX;
   policy: UnitCancellationPolicyResponse | null = null;
   isLoading = false;
   loadError = false;
   // The unit doesn't exist (404 / malformed id) — the page body and its buttons stay hidden.
   notFound = false;
+  /** The policy read was refused with a 403 (BUG-3836). */
+  forbidden = false;
   isReadOnly = false;
   private perms = inject(PermissionService);
   currentLang = 'ar';
@@ -74,6 +83,8 @@ export class CancelPolicyReviewComponent implements OnInit, OnDestroy {
   /** Display-ready models, rebuilt on load and on language change. */
   viewSet: SetView | null = null;
   viewBaseline: SetView | null = null;
+
+  private readonly toastr = inject(ToastrService);
 
   constructor(
     private route: ActivatedRoute,
@@ -177,7 +188,7 @@ export class CancelPolicyReviewComponent implements OnInit, OnDestroy {
     this.unitId     = this.route.snapshot.paramMap.get('unitId')     ?? '';
     this.isReadOnly = this.route.snapshot.queryParamMap.get('mode') === 'view'
       // BUG-2739: no section decision for an admin who can't write units.
-      || !this.perms.canWrite('units');
+      || !this.perms.has(REVIEW_PERMISSION.unit);
 
     if (!this.unitId) {
       this.notFound = true;
@@ -207,6 +218,7 @@ export class CancelPolicyReviewComponent implements OnInit, OnDestroy {
     if (!this.unitId) return;
     this.loadError = false;
     this.notFound = false;
+    this.forbidden = false;
     if (showSpinner) this.isLoading = true;
     this.unitsService.getUnitCancellationPolicy(this.unitId)
       .pipe(takeUntilDestroyed(this.destroyRef))
@@ -219,9 +231,14 @@ export class CancelPolicyReviewComponent implements OnInit, OnDestroy {
         error: (err) => {
           // A missing unit gets the shared "unit not found" state instead of a retry box —
           // retrying can't bring it back.
-          if (classifyLoadError(err) === 'notFound') {
+          const failure = classifyLoadError(err);
+          if (failure === 'notFound') {
             this.policy   = null;
             this.notFound = true;
+          } else if (failure === 'forbidden') {
+            // BUG-3836: no permission — said plainly, without a retry that can't help.
+            this.policy    = null;
+            this.forbidden = true;
           } else {
             this.loadError = true;
           }
@@ -313,7 +330,11 @@ export class CancelPolicyReviewComponent implements OnInit, OnDestroy {
             if (this.buildingId) {
               this.unitsService.setReviewDecision(this.buildingId, this.unitId, 'cancelPolicy', decision);
             }
+            this.toastr.success(sectionDecisionMessage(this.translate, 'cancelPolicy', isApprove));
             this.onBack();
+          },
+          error: (err) => {
+            this.toastr.error(extractApiErrorMessage(err, this.translate.instant('d3.toast.errorOp')));
           }
         });
     });

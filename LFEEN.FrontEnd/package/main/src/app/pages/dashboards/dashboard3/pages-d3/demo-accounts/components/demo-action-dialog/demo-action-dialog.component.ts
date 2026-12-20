@@ -15,6 +15,7 @@ import {
   isStrongDemoPin
 } from '../../../../interfaces/demo-account.model';
 import { DemoApiError, demoErrorMessage, formatRiyadhDate, readDemoError } from '../../demo-accounts.util';
+import { NumericInputDirective } from '../../../../directives/numeric-input.directive';
 
 /** Every account action. Resend has its own page (it holds the invitation editor). */
 export type DemoAction = 'resend' | 'resetPin' | 'extend' | 'unlock' | 'disable';
@@ -41,7 +42,7 @@ export const DEMO_PAGE_LEVEL_CODES = new Set(['DEMO_ACCOUNT_NOT_FOUND', 'DEMO_AC
 @Component({
   selector: 'app-demo-action-dialog',
   standalone: true,
-  imports: [CommonModule, FormsModule, TablerIconsModule, TranslateModule],
+  imports: [CommonModule, FormsModule, TablerIconsModule, TranslateModule, NumericInputDirective],
   templateUrl: './demo-action-dialog.component.html',
   styleUrl: './demo-action-dialog.component.scss'
 })

@@ -7,7 +7,7 @@
 .sl-count {
   &.ls-used       { color: var(--d3-green-600); background: var(--d3-green-50); border-color: var(--d3-green-100); }
   &.ls-open       { color: var(--d3-slate-600); background: var(--d3-slate-100); border-color: var(--d3-slate-200); }
-  &.ls-cancelled  { color: var(--d3-red-600); background: var(--d3-red-50); border-color: var(--d3-red-100); }
+  &.ls-cancelled  { color: var(--d3-danger-text); background: var(--d3-red-50); border-color: var(--d3-red-100); }
   &.ls-expired    { color: var(--d3-orange-600); background: var(--d3-orange-50); border-color: var(--d3-orange-100); }
   &.ls-inprogress { color: var(--d3-blue-700); background: var(--d3-blue-50); border-color: var(--d3-blue-100); }
 }
@@ -170,7 +170,7 @@
 
   &.as-active   { color: var(--d3-green-700); background: var(--d3-green-50); border-color: var(--d3-green-100); }
   &.as-expired  { color: var(--d3-amber-700); background: var(--d3-amber-50); border-color: var(--d3-amber-100); }
-  &.as-disabled { color: var(--d3-red-600); background: var(--d3-red-50); border-color: var(--d3-red-100); }
+  &.as-disabled { color: var(--d3-danger-text); background: var(--d3-red-50); border-color: var(--d3-red-100); }
 }
 
 // The row menu's cancel item (the menu renders in an overlay, outside this component).

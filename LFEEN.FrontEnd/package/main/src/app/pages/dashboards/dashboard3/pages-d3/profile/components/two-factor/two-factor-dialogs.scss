@@ -173,7 +173,10 @@
     font-size: 14px;
     font-weight: 700;
     letter-spacing: 0.06em;
-    word-break: break-all;
+    // Wrap at the spaces between the four-letter groups, not inside a group ("IJ / KL",
+    // BUG-3866); a group is only split if it can't fit on a line by itself.
+    word-break: normal;
+    overflow-wrap: anywhere;
     color: var(--d3-ink-900);
   }
 }

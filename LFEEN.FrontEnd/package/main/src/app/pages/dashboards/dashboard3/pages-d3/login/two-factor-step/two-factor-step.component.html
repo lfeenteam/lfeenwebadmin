@@ -18,19 +18,24 @@
       <i-tabler [name]="blockedFor() > 0 ? 'clock-exclamation' : 'alert-circle'" class="icon-20"></i-tabler>
       <div>
         <strong>{{ (blockedFor() > 0 ? 'd3.loginPage.twoFactor.errors.tooManyTitle' : 'd3.loginPage.twoFactor.errors.title') | translate }}</strong>
-        <span>{{ message }}</span>
+        <!-- While blocked, count down live so the alert matches the button (BUG-4018) -->
+        <span>{{ blockedFor() > 0 ? ('d3.loginPage.twoFactor.errors.tooManyAttempts' | appPlural: blockedFor()) : message }}</span>
       </div>
     </div>
   }
 
-  <!-- Both live methods on: let the admin pick -->
-  @if (primaryMethods.length > 1 && !isRecovery()) {
-    <div class="tf-tabs" role="tablist" [attr.aria-label]="'d3.loginPage.twoFactor.chooseMethod' | translate">
+  <!-- Both live methods on: let the admin pick.
+       BUG-3863: WAI-ARIA tabs — one Tab stop, ←/→ (by reading direction) + Home/End move focus
+       (appRovingFocus, focus only: Enter/Space picks, so an arrow never sends an email code). -->
+  @if (showTabs) {
+    <div class="tf-tabs" role="tablist" appRovingFocus [attr.aria-label]="'d3.loginPage.twoFactor.chooseMethod' | translate">
       @for (option of primaryMethods; track option) {
         <button
           type="button"
           role="tab"
           class="tf-tab"
+          [id]="'tf-tab-' + option"
+          aria-controls="tf-panel"
           [class.active]="method() === option"
           [attr.aria-selected]="method() === option"
           (click)="method() !== option && selectMethod(option)">
@@ -41,7 +46,11 @@
     </div>
   }
 
-  <div class="field-group">
+  <div
+    class="field-group"
+    id="tf-panel"
+    [attr.role]="showTabs ? 'tabpanel' : null"
+    [attr.aria-labelledby]="showTabs ? 'tf-tab-' + method() : null">
     <label class="field-label" for="tf-code">
       {{ (isRecovery() ? 'd3.loginPage.twoFactor.recoveryLabel' : 'd3.loginPage.twoFactor.codeLabel') | translate }}
     </label>
@@ -75,7 +84,7 @@
       @if (sending()) {
         <span class="tf-muted">{{ 'd3.loginPage.twoFactor.sending' | translate }}</span>
       } @else if (resendIn() > 0) {
-        <span class="tf-muted">{{ 'd3.loginPage.twoFactor.resendIn' | translate: { seconds: resendIn() } }}</span>
+        <span class="tf-muted">{{ 'd3.loginPage.twoFactor.resendIn' | appPlural: resendIn() }}</span>
       } @else {
         <button type="button" class="tf-link" [disabled]="blockedFor() > 0" (click)="sendEmailCode()">
           <i-tabler name="refresh" class="icon-16"></i-tabler>
@@ -95,7 +104,7 @@
         <span class="button-spinner" aria-hidden="true"></span>
         <span>{{ 'd3.loginPage.twoFactor.verifying' | translate }}</span>
       } @else if (blockedFor() > 0) {
-        <span>{{ 'd3.loginPage.twoFactor.waitSeconds' | translate: { seconds: blockedFor() } }}</span>
+        <span>{{ 'd3.loginPage.twoFactor.waitSeconds' | appPlural: blockedFor() }}</span>
       } @else {
         <span>{{ 'd3.loginPage.twoFactor.submit' | translate }}</span>
         <i-tabler [name]="dir === 'rtl' ? 'arrow-left' : 'arrow-right'" class="icon-20"></i-tabler>

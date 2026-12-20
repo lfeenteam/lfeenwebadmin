@@ -19,8 +19,8 @@
 
     <div class="cc-segments-row">
       <div class="cc-field">
-        <span class="cc-label">{{ 'd3.controlCenter.maintenance.targetApp' | translate }}</span>
-        <div class="cc-segmented" role="radiogroup">
+        <span class="cc-label" id="mt-app-label">{{ 'd3.controlCenter.maintenance.targetApp' | translate }}</span>
+        <div class="cc-segmented" role="radiogroup" appRovingFocus="focus" aria-labelledby="mt-app-label">
           @for (opt of appOptions; track opt.value) {
             <button type="button" role="radio" class="cc-segment" [class.active]="selectedApp === opt.value"
               [attr.aria-checked]="selectedApp === opt.value" [attr.title]="opt.labelKey | translate"
@@ -32,8 +32,8 @@
       </div>
 
       <div class="cc-field">
-        <span class="cc-label">{{ 'd3.controlCenter.maintenance.targetPlatform' | translate }}</span>
-        <div class="cc-segmented" role="radiogroup">
+        <span class="cc-label" id="mt-target-label">{{ 'd3.controlCenter.maintenance.targetPlatform' | translate }}</span>
+        <div class="cc-segmented" role="radiogroup" appRovingFocus="focus" aria-labelledby="mt-target-label">
           @for (opt of targetOptions; track opt.value) {
             <button type="button" role="radio" class="cc-segment" [class.active]="form.controls.target.value === opt.value"
               [attr.aria-checked]="form.controls.target.value === opt.value" [attr.title]="opt.labelKey | translate"
@@ -56,6 +56,13 @@
         <div class="cc-info-note">
           <i-tabler name="info-circle" class="icon-16"></i-tabler>
           <span>{{ mixedNote }} {{ 'd3.controlCenter.maintenance.mixedNoteSave' | translate }}</span>
+        </div>
+      }
+
+      @if (expiredNote; as note) {
+        <div class="cc-info-note">
+          <i-tabler name="clock" class="icon-16"></i-tabler>
+          <span>{{ note }}</span>
         </div>
       }
 
@@ -155,7 +162,7 @@
     @if (generalServerError; as err) {
       <div class="cc-form-error" role="alert">
         <i-tabler name="alert-circle" class="icon-16"></i-tabler>
-        <span>{{ err }}</span>
+        <span dir="auto">{{ err }}</span>
       </div>
     }
 
@@ -180,7 +187,7 @@
   <aside class="cc-preview">
     <header class="cc-preview-head">
       <span>{{ 'd3.controlCenter.preview.title' | translate }}</span>
-      <span class="cc-badge">{{ 'd3.controlCenter.preview.badge' | translate }}</span>
+      <span class="cc-badge">{{ (form.controls.enabled.value ? 'd3.controlCenter.preview.badge' : 'd3.controlCenter.preview.badgeOff') | translate }}</span>
     </header>
 
     <div class="cc-preview-stage">

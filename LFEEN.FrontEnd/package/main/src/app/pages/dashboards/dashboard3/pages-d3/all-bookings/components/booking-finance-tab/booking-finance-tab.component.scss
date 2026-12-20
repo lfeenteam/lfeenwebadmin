@@ -57,6 +57,7 @@
   color: var(--d3-ink-900);
   &.finance-amount--orange { color: var(--d3-amber-600); }
   &.finance-amount--green  { color: var(--d3-emerald-600); }
+  &.finance-amount--blue   { color: var(--d3-blue-600); }
 }
 
 .finance-amount-value {
@@ -117,6 +118,26 @@
   font-size: 13px;
 
   ::ng-deep svg { width: 24px; height: 24px; stroke-width: 1.5; }
+}
+
+// «إعادة المحاولة» under a failed tab load (same look as the reviews queue retry).
+.tab-retry-btn {
+  display: inline-flex;
+  align-items: center;
+  height: 36px;
+  padding: 0 14px;
+  border: 1px solid var(--d3-ink-200);
+  border-radius: 12px;
+  background: var(--d3-ink-0);
+  color: var(--d3-ink-900);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.15s;
+
+  &:hover { background: var(--d3-ink-50); }
+  &:focus-visible { outline: 2px solid var(--d3-ink-900); outline-offset: 2px; }
 }
 
 .spin {
@@ -217,6 +238,31 @@ $fn-line: var(--d3-slate-100);
 
   &--paid { background: var(--d3-emerald-500); }
   &--due { background: var(--d3-amber-500); }
+  &--refund { background: var(--d3-blue-500); }
+}
+
+// Overpaid booking: what is owed back to the guest, under paid / remaining.
+.fn-refund-due {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 12px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--d3-blue-50);
+}
+
+// Closed booking: why no deposit is collected.
+.fn-note {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  color: $fn-muted;
+  font-size: 12px;
+
+  ::ng-deep svg { width: 16px; height: 16px; flex-shrink: 0; }
 }
 
 .fn-list {

@@ -7,11 +7,13 @@ import { A11yModule } from '@angular/cdk/a11y';
 import { TablerIconsModule } from 'angular-tabler-icons';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { formatAppNumber } from 'src/app/utils/locale-format.util';
+import { BidiIsolatePipe } from 'src/app/pipes/bidi-isolate.pipe';
 import { FeatureSwitchesService } from '../../../services/feature-switches.service';
 import {
   FEATURE_SWITCH_NOTE_MAX, FeatureSwitch, FeatureSwitchImpact, featureIcon, pickText,
 } from '../feature-switches.model';
 import { featureErrorMessage } from '../feature-switches-errors';
+import { FieldErrorDirective } from '../../../directives/field-error.directive';
 
 /**
  * Switch-off confirmation (TAS-2929). Loads GET {key} for `impact` — what runs on the
@@ -21,7 +23,7 @@ import { featureErrorMessage } from '../feature-switches-errors';
 @Component({
   selector: 'app-feature-switch-confirm',
   standalone: true,
-  imports: [CommonModule, FormsModule, A11yModule, TablerIconsModule, TranslateModule],
+  imports: [CommonModule, FormsModule, A11yModule, TablerIconsModule, TranslateModule, BidiIsolatePipe, FieldErrorDirective],
   templateUrl: './feature-switch-confirm.component.html',
   styleUrl: './feature-switch-confirm.component.scss',
 })

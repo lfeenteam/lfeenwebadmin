@@ -147,6 +147,14 @@ $warn-pos: 76.7%;
     &.active { background: var(--d3-ink-900); color: var(--d3-ink-0); font-weight: 800; }
     &:focus-visible { outline: 2px solid var(--d3-ink-900); outline-offset: 2px; }
   }
+
+  // Phones (BUG-3886): the five periods share the full row with tighter padding so they
+  // fit at 390px; narrower screens still scroll, with a faded edge (appScrollHint).
+  @media (max-width: 480px) {
+    width: 100%;
+
+    button { flex: 1 0 auto; padding: 0 8px; }
+  }
 }
 
 .mon-select {
@@ -296,11 +304,14 @@ $warn-pos: 76.7%;
   &__lbl { color: var(--d3-ink-600); font-size: 12px; font-weight: 800; }
   &__aside { color: var(--d3-ink-500); font-size: 12px; font-weight: 700; }
 
+  // A long total (7+ digits) on a narrow card: the sparkline shrinks first, then wraps under
+  // the number — it never overflows the card (BUG-3870).
   &__row {
     display: flex;
+    flex-wrap: wrap;
     align-items: flex-end;
     justify-content: space-between;
-    gap: 12px;
+    gap: 8px 12px;
   }
 
   &__val {
@@ -325,11 +336,13 @@ $warn-pos: 76.7%;
 }
 
 .mon-spark {
-  flex: none;
-  max-width: 45%;
+  // 120px when there's room, down to 72px beside the number; below that it wraps to its own line.
+  flex: 1 1 72px;
+  max-width: 120px;
 
   &__area { fill: var(--d3-ink-100); }
-  &__line { fill: none; stroke: var(--d3-ink-900); stroke-width: 1.6; }
+  // The path is stretched to the box width — keep the line weight as drawn.
+  &__line { fill: none; stroke: var(--d3-ink-900); stroke-width: 1.6; vector-effect: non-scaling-stroke; }
 }
 
 .mon-split {
@@ -560,6 +573,13 @@ $warn-pos: 76.7%;
     color: var(--d3-red-700);
     font-size: 11px;
     font-weight: 800;
+  }
+
+  // Phones (BUG-3886): tighter padding so both tabs (with the slow-requests count) fit at 390px.
+  @media (max-width: 480px) {
+    padding: 0 4px;
+
+    button { flex: 1 0 auto; justify-content: center; padding: 0 8px; }
   }
 }
 

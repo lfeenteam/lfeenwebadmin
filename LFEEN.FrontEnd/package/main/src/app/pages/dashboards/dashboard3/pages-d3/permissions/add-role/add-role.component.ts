@@ -9,11 +9,12 @@ import { MaterialModule } from 'src/app/material.module';
 import { TablerIconsModule } from 'angular-tabler-icons';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { ToastrService } from 'ngx-toastr';
-import { EMPTY, forkJoin, merge, Observable, of, Subject, Subscription } from 'rxjs';
+import { EMPTY, forkJoin, merge, Observable, Subject, Subscription } from 'rxjs';
 import { switchMap, map, catchError, distinctUntilChanged, tap } from 'rxjs/operators';
 import { DepartmentService } from '../../../services/department.service';
 import { Department, PermissionGroup, RolePayload, RolePermission } from '../../../interfaces/department.model';
-import { extractApiErrorMessage } from '../../../utils/api-error.util';
+import { actionErrorMessage, extractApiErrorMessage } from '../../../utils/api-error.util';
+import { fallbackOnForbidden } from '../../../utils/transport-error.util';
 import { resolveBilingualText } from '../../../utils/bilingual.util';
 import { resolveTransitiveImpliedIds } from '../../../utils/permission-graph.util';
 import { buildPermissionTree, PermissionTreeGroup } from '../../../utils/permission-tree.util';
@@ -169,12 +170,15 @@ export class AddRoleComponent implements OnInit, OnDestroy, HasUnsavedChanges {
 
     this.isLoadingPerms = true;
     this.permsLoadError = false;
+    // BUG-4286: Roles.Create now reads the permission catalog. The groups and the departments
+    // dropdown are side reads: an admin refused one of them (403) still gets the form — the tree
+    // lists every permission under "ungrouped", and the role is saved as a general one.
     return forkJoin({
       perms: this.departmentService.getPermissions(),
-      groups: this.departmentService.getAllPermissionGroupsForDropdown(),
+      groups: this.departmentService.getAllPermissionGroupsForDropdown().pipe(fallbackOnForbidden<PermissionGroup[]>([])),
       ...(deptId
         ? { dept: this.departmentService.getDepartmentById(deptId) }
-        : { allDepts: this.departmentService.getAllDepartmentsForDropdown() })
+        : { allDepts: this.departmentService.getAllDepartmentsForDropdown().pipe(fallbackOnForbidden<Department[]>([])) })
     }).pipe(
       tap((res: any) => {
         this.permissions = (res.perms as RolePermission[]).map(permission => ({
@@ -329,7 +333,7 @@ export class AddRoleComponent implements OnInit, OnDestroy, HasUnsavedChanges {
     if (pending.size > 0) {
       this.toastr.warning(
         this.translate.instant('d3.addRolePage.dependencyBlocked', {
-          names: [...pending].map(p => this.permDisplayName(p)).join('، ')
+          names: [...pending].map(p => this.permDisplayName(p)).join(this.currentLang === 'en' ? ', ' : '، ')
         })
       );
     }
@@ -369,7 +373,7 @@ export class AddRoleComponent implements OnInit, OnDestroy, HasUnsavedChanges {
     if (dependents.length > 0) {
       this.toastr.warning(
         this.translate.instant('d3.addRolePage.dependencyBlocked', {
-          names: dependents.map(d => this.permDisplayName(d)).join('، ')
+          names: dependents.map(d => this.permDisplayName(d)).join(this.currentLang === 'en' ? ', ' : '، ')
         })
       );
       return;
@@ -395,8 +399,7 @@ export class AddRoleComponent implements OnInit, OnDestroy, HasUnsavedChanges {
       return;
     }
 
-    // A role is created first and its permissions are assigned in a second request,
-    // so the backend can't enforce this — a new role with no permissions is useless.
+    // The API accepts a role with no permissions, but a new role with none is useless.
     if (this.selectedCount === 0) {
       this.noPermsError = true;
       this.toastr.warning(this.translate.instant('d3.addRolePage.validation.permissionsRequired'));
@@ -415,43 +418,31 @@ export class AddRoleComponent implements OnInit, OnDestroy, HasUnsavedChanges {
       descriptionAr: v.descriptionAr || v.descriptionEn,
       descriptionEn: v.descriptionEn || v.descriptionAr,
       isManagerRole: v.isManagerRole,
-      ...((deptId || v.departmentId) ? { departmentId: deptId || v.departmentId } : {})
+      ...((deptId || v.departmentId) ? { departmentId: deptId || v.departmentId } : {}),
+      // BUG-4286: the role and its permissions are created in one request, under Roles.Create alone.
+      // The old second call (POST roles/{id}/permissions/bulk) needed Roles.Update and could leave
+      // an empty role behind when it failed. Either the whole role is saved, or nothing is.
+      permissionIds: this.permissions.filter(p => p.selected).map(p => p.id)
     };
 
-    this.departmentService.createRole(payload).pipe(
-      switchMap((newRole: any) => {
-        const roleId = newRole?.id ?? newRole?.data?.id;
-        const selectedIds = this.permissions.filter(p => p.selected).map(p => p.id);
-        if (!roleId || selectedIds.length === 0) {
-          return of({ permsFailed: false });
-        }
-        return this.departmentService.bulkAssignPermissions(roleId, selectedIds).pipe(
-          map(() => ({ permsFailed: false })),
-          catchError(() => of({ permsFailed: true }))
-        );
-      })
-    ).subscribe({
-      next: (result: { permsFailed: boolean }) => {
+    this.departmentService.createRole(payload).subscribe({
+      next: () => {
         this.isSubmitting = false;
-        // The role exists now (even if its permissions failed): nothing left unsaved.
         this.saved = true;
-        if (result.permsFailed) {
-          this.toastr.warning(this.translate.instant('d3.addRolePage.roleCreatedPermsFailed'));
-        } else {
-          this.toastr.success(this.translate.instant('d3.toast.addRoleSuccess'));
-        }
+        this.toastr.success(this.translate.instant('d3.toast.addRoleSuccess'));
         // Only leave the page if it still shows the department the role was created in
         if (deptId === this.deptId) this.router.navigate([backRoute]);
       },
       error: (err) => {
         this.isSubmitting = false;
+        // BUG-3836: a 403 without a message reads "no permission", not "error saving".
         if (deptId !== this.deptId) {
-          this.toastr.error(extractApiErrorMessage(err, this.translate.instant('d3.toast.saveError')));
+          this.toastr.error(actionErrorMessage(err, this.translate, 'd3.toast.saveError'));
           return;
         }
         const field = applyRoleNameServerError(err, this.roleForm);
         if (field && field !== this.primaryNameField) this.showNameSecondary = true;
-        this.toastr.error(extractApiErrorMessage(err, this.translate.instant('d3.toast.saveError')));
+        this.toastr.error(actionErrorMessage(err, this.translate, 'd3.toast.saveError'));
       }
     });
   }

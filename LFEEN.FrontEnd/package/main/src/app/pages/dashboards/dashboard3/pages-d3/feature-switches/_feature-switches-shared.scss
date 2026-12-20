@@ -45,7 +45,8 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
   &.is-danger { border-color: var(--d3-red-200); background: var(--d3-red-50); color: var(--d3-red-700); }
   &.is-danger:hover:not(:disabled) { border-color: var(--d3-red-400); }
 
-  &.is-danger-solid { border-color: var(--d3-red-600); background: var(--d3-red-600); color: #fff; }
+  // ink-0 is white in light and near-black in dark, where red-600/700 turn light (BUG-3875).
+  &.is-danger-solid { border-color: var(--d3-red-600); background: var(--d3-red-600); color: var(--d3-ink-0); }
   &.is-danger-solid:hover:not(:disabled) { border-color: var(--d3-red-700); background: var(--d3-red-700); }
 }
 

@@ -1,8 +1,163 @@
 import {
   TICKET_ATTACHMENT_ACCEPT, TICKET_ATTACHMENT_MAX_BYTES, TicketDetail,
   findTicketAttachment, isAllowedTicketAttachment, ticketAttachmentRejection,
-  normalizeComplaintReason,
+  normalizeComplaintReason, isClosedTicketStatus,
+  CLIENT_TICKET_STATUS_OPTIONS, clientTicketStatusesFor, HOST_TICKET_STATUS_OPTIONS, hostTicketsIsOpen,
+  visibleComplaintTabs, initialComplaintTab, ComplaintTab,
 } from './complaint.model';
+import { ComplaintService } from '../services/complaint.service';
+
+// BUG-4124: each complaints tab shows only for a role whose API it may read.
+describe('complaints tabs by permission (BUG-4124)', () => {
+  const ALL: ComplaintTab[] = ['hosts', 'customers', 'resolved', 'ratings', 'employees'];
+
+  it('ClientTickets.View only → customers and ratings', () => {
+    expect(visibleComplaintTabs(['ClientTickets.View'])).toEqual(['customers', 'ratings']);
+  });
+
+  it('maps each module to its tab', () => {
+    expect(visibleComplaintTabs(['MerchantTickets.View'])).toEqual(['hosts']);
+    expect(visibleComplaintTabs(['TicketsOverview.View'])).toEqual(['resolved']);
+    expect(visibleComplaintTabs(['Complaints.View'])).toEqual(['employees']);
+    expect(visibleComplaintTabs(['clienttickets.viewallratings'])).toEqual(['customers', 'ratings']);
+  });
+
+  it('every view permission → all five tabs in strip order', () => {
+    expect(visibleComplaintTabs([
+      'Complaints.View', 'TicketsOverview.View', 'ClientTickets.View', 'MerchantTickets.View',
+    ])).toEqual(ALL);
+  });
+
+  it('does not read TicketsOverview as the tickets module', () => {
+    expect(visibleComplaintTabs(['TicketsOverview.View', 'ClientTickets.View'])).toEqual(['customers', 'resolved', 'ratings']);
+  });
+
+  it('keeps every tab when none of the modules is known (no regression)', () => {
+    expect(visibleComplaintTabs([])).toEqual(ALL);
+    expect(visibleComplaintTabs(null)).toEqual(ALL);
+    expect(visibleComplaintTabs(['Bookings.View'])).toEqual(ALL);
+  });
+
+  it('keeps every tab when the role holds the modules but no view permission', () => {
+    expect(visibleComplaintTabs(['Complaints.Manage'])).toEqual(ALL);
+  });
+
+  it('opens the requested tab only when visible, else customers, else the first visible', () => {
+    expect(initialComplaintTab('hosts', ['customers', 'ratings'])).toBe('customers');
+    expect(initialComplaintTab('ratings', ['customers', 'ratings'])).toBe('ratings');
+    expect(initialComplaintTab(null, ['hosts', 'resolved'])).toBe('hosts');
+    expect(initialComplaintTab('bogus', ['employees'])).toBe('employees');
+    expect(initialComplaintTab(null, ALL)).toBe('customers');
+  });
+});
+
+// BUG-3917: each customers-tab status option returns exactly the rows badged with its label.
+describe('client ticket status filter (BUG-3917)', () => {
+  it('"In Progress" covers Assigned and InProgress', () => {
+    expect(clientTicketStatusesFor('Assigned')).toEqual(['Assigned', 'InProgress']);
+  });
+
+  it('offers "Replied" for WaitingForClient', () => {
+    const replied = CLIENT_TICKET_STATUS_OPTIONS.find(o => o.labelKey === 'd3.complaints.status.replied');
+    expect(replied?.statuses).toEqual(['WaitingForClient']);
+    expect(clientTicketStatusesFor('WaitingForClient')).toEqual(['WaitingForClient']);
+  });
+
+  it('keeps the single-status options as before', () => {
+    expect(clientTicketStatusesFor('BotHandling')).toEqual(['BotHandling']);
+    expect(clientTicketStatusesFor('PendingAgent')).toEqual(['PendingAgent']);
+  });
+
+  it('sends no status for "all", and an unknown value as-is', () => {
+    expect(clientTicketStatusesFor(null)).toBeUndefined();
+    expect(clientTicketStatusesFor(undefined)).toBeUndefined();
+    expect(clientTicketStatusesFor('')).toBeUndefined();
+    expect(clientTicketStatusesFor('Something')).toEqual(['Something']);
+  });
+
+  it('labels every option the way its rows are badged', () => {
+    const badgeKey: Record<string, string> = {
+      bot: 'd3.complaints.status.bot', pending: 'd3.complaints.status.pending',
+      in_progress: 'd3.complaints.status.inProgress', replied: 'd3.complaints.status.replied',
+    };
+    const service = Object.create(ComplaintService.prototype) as ComplaintService;
+    for (const o of CLIENT_TICKET_STATUS_OPTIONS) {
+      for (const s of o.statuses) {
+        expect(badgeKey[service.mapClientTicketStatus(s)]).withContext(s).toBe(o.labelKey);
+      }
+    }
+  });
+
+  it('covers every open status a row can show', () => {
+    const covered = CLIENT_TICKET_STATUS_OPTIONS.flatMap(o => o.statuses);
+    for (const s of ['BotHandling', 'PendingAgent', 'Assigned', 'InProgress', 'WaitingForClient']) {
+      expect(covered).withContext(s).toContain(s);
+    }
+  });
+});
+
+// BUG-3935: the hosts-tab status filter offers every status a host ticket row can show
+// (New=1 … Closed=5), each named like its row badge.
+describe('host ticket status filter (BUG-3935)', () => {
+  const badgeKey: Record<string, string> = {
+    new: 'd3.complaints.status.new', pending: 'd3.complaints.status.pending',
+    in_progress: 'd3.complaints.status.inProgress', resolved: 'd3.complaints.status.resolved',
+    closed: 'd3.complaints.status.closed',
+  };
+
+  it('offers the five GET /api/tickets status codes', () => {
+    expect(HOST_TICKET_STATUS_OPTIONS.map(o => o.value)).toEqual(['1', '2', '3', '4', '5']);
+  });
+
+  it('labels every option the way its rows are badged', () => {
+    const service = Object.create(ComplaintService.prototype) as ComplaintService;
+    for (const o of HOST_TICKET_STATUS_OPTIONS) {
+      expect(badgeKey[service.mapTicketStatus(o.value)]).withContext(o.value).toBe(o.labelKey);
+      expect(badgeKey[service.mapTicketStatus(Number(o.value))]).withContext(`#${o.value}`).toBe(o.labelKey);
+    }
+  });
+
+  it('keeps the existing codes 1 and 2 so saved filter links still work', () => {
+    expect(HOST_TICKET_STATUS_OPTIONS.find(o => o.value === '1')?.labelKey).toBe('d3.complaints.status.new');
+    expect(HOST_TICKET_STATUS_OPTIONS.find(o => o.value === '2')?.labelKey).toBe('d3.complaints.status.pending');
+  });
+});
+
+// BUG-3902: "all statuses" on the hosts tab is the open queue; a picked status goes alone.
+describe('hostTicketsIsOpen (BUG-3902)', () => {
+  it('asks for open tickets only when no status is picked', () => {
+    expect(hostTicketsIsOpen(null)).toBeTrue();
+    expect(hostTicketsIsOpen(undefined)).toBeTrue();
+    expect(hostTicketsIsOpen('')).toBeTrue();
+  });
+
+  it('sends no isOpen with a picked status, so Resolved/Closed stay reachable', () => {
+    for (const o of HOST_TICKET_STATUS_OPTIONS) {
+      expect(hostTicketsIsOpen(o.value)).withContext(o.value).toBeUndefined();
+    }
+  });
+});
+
+// BUG-3904: the client chat opens read-only for every final session state, not only
+// Resolved/Closed — ClosedByAdmin/ClosedByClient deep links offered Close and a composer.
+describe('isClosedTicketStatus', () => {
+  it('treats every final client session state as closed', () => {
+    for (const s of ['Resolved', 'Closed', 'ClosedByClient', 'ClosedByAdmin']) {
+      expect(isClosedTicketStatus(s)).withContext(s).toBeTrue();
+    }
+  });
+
+  it('treats any status with a closedAtUtc as closed', () => {
+    expect(isClosedTicketStatus('InProgress', '2026-12-01T03:50:00Z')).toBeTrue();
+  });
+
+  it('keeps open states open', () => {
+    for (const s of ['New', 'BotHandling', 'PendingAgent', 'Assigned', 'InProgress', 'WaitingForClient']) {
+      expect(isClosedTicketStatus(s, null)).withContext(s).toBeFalse();
+    }
+    expect(isClosedTicketStatus(undefined)).toBeFalse();
+  });
+});
 
 // TAS-0363: a complaint's reason is shown by its name whichever way the API sends it.
 describe('normalizeComplaintReason', () => {

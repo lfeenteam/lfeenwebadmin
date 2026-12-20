@@ -14,6 +14,7 @@ import {
   isTwoFactorChallenge,
 } from '../../interfaces/login.model';
 import { TwoFactorMessageResponse } from '../../interfaces/two-factor.model';
+import { ADMIN_SEARCH_RECENT_KEY } from '../../interfaces/admin-search.model';
 import { environment } from 'src/environments/environment';
 
 @Injectable({
@@ -510,6 +511,10 @@ export class LoginService {
     sessionStorage.removeItem(this.userKey);
     sessionStorage.removeItem(this.sidebarKey);
     sessionStorage.removeItem(this.permissionsKey);
+
+    // The previous admin's recent searches (phones, names). AdminSearchService also clears
+    // them on loggingOut$; this covers a logout before that service was ever created (BUG-3735).
+    sessionStorage.removeItem(ADMIN_SEARCH_RECENT_KEY);
   }
 
   private handleAuthentication(response: LoginResponse): void {

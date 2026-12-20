@@ -7,7 +7,7 @@
       <h2>{{ "d3.platformOffers.title" | translate }}</h2>
       <p>{{ "d3.platformOffers.subtitle" | translate }}</p>
     </div>
-    @if (canManage()) {
+    @if (can().create) {
       <a class="po-btn is-ink" [routerLink]="createLink()">
         <i-tabler name="plus" class="icon-16"></i-tabler>
         {{ "d3.platformOffers.add" | translate }}
@@ -67,22 +67,26 @@
     <div class="po-bar__row">
     <label class="po-search">
       <i-tabler name="search" class="icon-16"></i-tabler>
-      <input [ngModel]="search" (ngModelChange)="onSearch($event)" [placeholder]="'d3.platformOffers.filters.search' | translate" [attr.aria-label]="'d3.platformOffers.filters.search' | translate" />
+      <input [maxLength]="searchMax" [ngModel]="search" (ngModelChange)="onSearch($event)" [placeholder]="'d3.platformOffers.filters.search' | translate" [attr.aria-label]="'d3.platformOffers.filters.search' | translate" />
     </label>
 
-    <button type="button" class="po-btn" [class.is-on]="hasRange" [matMenuTriggerFor]="rangeMenu">
+    <button type="button" class="po-btn" [class.is-on]="hasRange" [matMenuTriggerFor]="rangeMenu" (menuOpened)="focusRangeMin(rangeMin)">
       <i-tabler name="adjustments-horizontal" class="icon-16"></i-tabler>
       {{ "d3.platformOffers.layout.discountRange" | translate }}
       @if (hasRange) { <span class="po-dot"></span> }
     </button>
     <mat-menu #rangeMenu="matMenu" class="po-range-menu" [xPosition]="dir() === 'rtl' ? 'after' : 'before'">
-      <div class="po-range" (click)="$event.stopPropagation()" (keydown)="$event.stopPropagation()">
+      <div class="po-range" (click)="$event.stopPropagation()" (keydown)="rangeKeydown($event)">
         <span>{{ "d3.platformOffers.layout.discountRange" | translate }}</span>
         <div class="po-range__row">
-          <input type="number" [(ngModel)]="minDiscount" (change)="apply()" [placeholder]="'d3.platformOffers.filters.min' | translate" [attr.aria-label]="'d3.platformOffers.filters.min' | translate" />
+          <!-- text + appNumericInput, not type=number: that drops Arabic digits «١٥» (BUG-3887) -->
+          <input #rangeMin type="text" inputmode="decimal" appNumericInput="decimal" [(ngModel)]="minDiscount" (change)="apply()" [class.is-invalid]="minInvalid" [attr.aria-invalid]="minInvalid ? true : null" [attr.aria-describedby]="rangeIssue ? 'po-range-err' : null" [placeholder]="'d3.platformOffers.filters.min' | translate" [attr.aria-label]="'d3.platformOffers.filters.min' | translate" />
           <i>–</i>
-          <input type="number" [(ngModel)]="maxDiscount" (change)="apply()" [placeholder]="'d3.platformOffers.filters.max' | translate" [attr.aria-label]="'d3.platformOffers.filters.max' | translate" />
+          <input type="text" inputmode="decimal" appNumericInput="decimal" [(ngModel)]="maxDiscount" (change)="apply()" [class.is-invalid]="maxInvalid" [attr.aria-invalid]="maxInvalid ? true : null" [attr.aria-describedby]="rangeIssue ? 'po-range-err' : null" [placeholder]="'d3.platformOffers.filters.max' | translate" [attr.aria-label]="'d3.platformOffers.filters.max' | translate" />
         </div>
+        @if (rangeIssue; as issue) {
+          <small id="po-range-err" class="po-range__err" role="alert">{{ rangeErrorKey(issue) | translate }}</small>
+        }
       </div>
     </mat-menu>
 
@@ -97,6 +101,13 @@
   <article class="po-card">
     @if (loading()) {
       <app-dashboard-loading variant="table" [rows]="7"></app-dashboard-loading>
+    } @else if (rangeProblem()) {
+      <div class="po-state" role="alert">
+        <i-tabler name="alert-circle" class="icon-24"></i-tabler>
+        <h3>{{ "d3.platformOffers.rangeErrors.title" | translate }}</h3>
+        <p>{{ rangeProblem()?.key ? (rangeProblem()!.key! | translate) : rangeProblem()?.text }}</p>
+        <button type="button" class="po-btn" (click)="clearRange()">{{ "d3.platformOffers.rangeErrors.clear" | translate }}</button>
+      </div>
     } @else if (error()) {
       <div class="po-state">
         <i-tabler name="alert-circle" class="icon-24"></i-tabler>
@@ -133,18 +144,18 @@
           </thead>
           <tbody>
             @for (item of items(); track item.id; let i = $index) {
-              <tr class="po-row" [style.--d]="i" tabindex="0" (click)="open(item.id)" (keydown.enter)="open(item.id)">
+              <tr class="po-row" [style.--d]="i" tabindex="0" (click)="open(item.id, $event)" (auxclick)="open(item.id, $event)" (keydown.enter)="onRowEnter(item.id, $event)">
                 <td>
                   <div class="po-offer">
-                    @if (item.banner) {
-                      <img class="po-thumb" [src]="item.banner" alt="" />
+                    @if (hasBanner(item)) {
+                      <img class="po-thumb" [src]="item.banner" alt="" (error)="onBannerError(item)" />
                     } @else {
                       <span class="po-thumb is-empty"><i-tabler name="photo" class="icon-16"></i-tabler></span>
                     }
                     <span class="po-offer__text">
-                      <b>{{ dir() === "rtl" ? item.internalNameAr : item.internalNameEn }}</b>
+                      <b [title]="(dir() === 'rtl' ? item.internalNameAr : item.internalNameEn) || ''"><a class="d3-row-link" [href]="offerHref(item.id)" tabindex="-1">{{ dir() === "rtl" ? item.internalNameAr : item.internalNameEn }}</a></b>
                       @if (dir() === "rtl" ? item.externalNameAr : item.externalNameEn) {
-                        <small>{{ dir() === "rtl" ? item.externalNameAr : item.externalNameEn }}</small>
+                        <small [title]="(dir() === 'rtl' ? item.externalNameAr : item.externalNameEn) || ''">{{ dir() === "rtl" ? item.externalNameAr : item.externalNameEn }}</small>
                       }
                     </span>
                   </div>
@@ -152,7 +163,7 @@
                 <td>
                   @if (item.triggerType === "Coupon" && item.code) {
                     <button type="button" class="po-code" (click)="$event.stopPropagation(); copyCode(item.code)" [attr.aria-label]="('d3.platformOffers.layout.copyCode' | translate) + ': ' + item.code">
-                      {{ item.code }}<i-tabler name="copy" class="icon-12"></i-tabler>
+                      <span class="po-code__t" [title]="item.code">{{ item.code }}</span><i-tabler name="copy" class="icon-12"></i-tabler>
                     </button>
                   } @else {
                     <span class="po-auto"><i-tabler name="bolt" class="icon-14"></i-tabler>{{ enumLabel("Automatic") }}</span>
@@ -187,16 +198,20 @@
                         <i-tabler name="eye"></i-tabler>
                         <span>{{ "d3.platformOffers.viewDetails" | translate }}</span>
                       </button>
-                      <!-- BUG-2739: edit/activate/delete only for admins who can manage offers -->
-                      @if (canManage()) {
+                      <!-- BUG-2739 / BUG-4090: each action only with its own permission -->
+                      @if (can().update) {
                         <button mat-menu-item [routerLink]="editLink(item.id)">
                           <i-tabler name="edit"></i-tabler>
                           <span>{{ "d3.platformOffers.edit" | translate }}</span>
                         </button>
+                      }
+                      @if (canToggle(item)) {
                         <button mat-menu-item (click)="toggle(item)">
                           <i-tabler [name]="item.isActive ? 'player-pause' : 'player-play'"></i-tabler>
                           <span>{{ (item.isActive ? "d3.platformOffers.deactivate" : "d3.platformOffers.activate") | translate }}</span>
                         </button>
+                      }
+                      @if (can().delete) {
                         <mat-divider></mat-divider>
                         <button mat-menu-item class="text-danger" (click)="remove(item)">
                           <i-tabler name="trash"></i-tabler>
@@ -214,7 +229,7 @@
       @if (pages() > 1) {
         <footer class="po-foot">
           <span>{{ "d3.platformOffers.total" | appPlural: total() }}</span>
-          <nav class="po-pager" aria-label="Pagination">
+          <nav class="po-pager" [attr.aria-label]="'common.pagination.label' | translate">
             <button type="button" [attr.aria-label]="'d3.contactUs.previousPage' | translate" [disabled]="page() === 1" (click)="goto(page() - 1)">
               <i-tabler [name]="dir() === 'rtl' ? 'chevron-right' : 'chevron-left'" class="icon-16"></i-tabler>
             </button>

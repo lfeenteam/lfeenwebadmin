@@ -3,6 +3,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Router } from '@angular/router';
+import { RowLinkService } from 'src/app/services/row-link.service';
 import { TablerIconsModule } from 'angular-tabler-icons';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { Subscription } from 'rxjs';
@@ -22,13 +23,14 @@ import {
   EmployeeComplaintListItem,
   normalizeComplaintReason,
 } from '../../interfaces/complaint.model';
+import { nameInitials } from 'src/app/pages/dashboards/dashboard3/utils/user-initials.util';
 
 const T = 'd3.complaints.employeeDetail';
 
 /**
  * "Complaints against employees" tab: complaints a client (support chat) or a host (support
  * ticket) filed on the Lfeen employee who served them — GET /api/complaints. Each row opens
- * the read-only detail page (complaints/employee/:id).
+ * the detail page (complaints/employee/:id), managed there with Complaints.Manage (BUG-4119).
  */
 @Component({
   selector: 'app-employee-complaints',
@@ -48,6 +50,7 @@ export class EmployeeComplaintsComponent implements OnInit {
   private service = inject(ComplaintService);
   private translate = inject(TranslateService);
   private router = inject(Router);
+  private rowLinks = inject(RowLinkService);
 
   status: string | null = null;
   reason: string | null = null;
@@ -122,12 +125,21 @@ export class EmployeeComplaintsComponent implements OnInit {
     this.load();
   }
 
-  open(row: EmployeeComplaintListItem): void {
-    if (!row.id) return;
+  private complaintTree(row: EmployeeComplaintListItem) {
     const lang = this.translate.currentLang || 'ar';
-    this.router.navigate([lang, 'd3', 'complaints', 'employee', row.id], {
+    return this.router.createUrlTree([lang, 'd3', 'complaints', 'employee', row.id], {
       queryParams: { tab: 'employees', ...(this.currentPage > 1 ? { page: this.currentPage } : {}) },
     });
+  }
+
+  /** The row's real address, for its link (BUG-4026). */
+  complaintHref(row: EmployeeComplaintListItem): string | null {
+    return row.id ? this.rowLinks.href(this.complaintTree(row)) : null;
+  }
+
+  open(row: EmployeeComplaintListItem, event?: Event): void {
+    if (!row.id) return;
+    this.rowLinks.open(this.complaintTree(row), event);
   }
 
   private goTo(page: number): void {
@@ -241,9 +253,7 @@ export class EmployeeComplaintsComponent implements OnInit {
   }
 
   initials(name: string | null | undefined): string {
-    const parts = (name ?? '').trim().split(/\s+/).filter(Boolean);
-    if (!parts.length) return '—';
-    return parts.length === 1 ? parts[0].slice(0, 2) : parts[0][0] + parts[1][0];
+    return nameInitials(name, { upper: false });
   }
 
   fmtDate(iso: string | null | undefined): string {

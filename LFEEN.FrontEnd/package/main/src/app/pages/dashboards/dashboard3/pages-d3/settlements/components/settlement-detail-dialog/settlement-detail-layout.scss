@@ -43,6 +43,36 @@ $pad: 20px;
     border-top: 1px solid var(--d3-ink-200);
     background: var(--d3-ink-0);
   }
+
+  // BUG-3878: the hold / block alerts sit between the scrolling body and the actions. With several
+  // open refunds a hold alert grew to ~500px and squeezed the body to 32px on a phone, so cap it and
+  // let it scroll on its own. vh, not %: the dialog only has a max-height, so a % would not resolve.
+  // BUG-4536: the cap alone is enough — the alert must not shrink. With `flex: 0 1 auto` it shared the
+  // overflow of a long .sd (21 bookings) and fell to 37–52px, hiding «إعادة الحساب», the only way to
+  // unlock «قبول وتحويل». Now .sd (flex-shrink 1, its own min-height) absorbs all of it.
+  > .payout-block-alert {
+    flex: none;
+    max-height: min(35vh, 260px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    scrollbar-color: currentColor transparent;
+  }
+
+  // Two alerts at once (merchant held by a sanction + recalculation / hold) split the cap, so their sum
+  // stays what one alert could take and the actions are never pushed out of the 92vh dialog.
+  > .payout-block-alert ~ .payout-block-alert,
+  > .payout-block-alert:has(~ .payout-block-alert) {
+    max-height: min(17vh, 130px);
+  }
+
+  // Very short viewports (landscape phone): header + actions + body min + a full 35vh alert would pass
+  // 92vh — a smaller cap keeps the actions inside the dialog (the alert scrolls instead).
+  @media (max-height: 520px) {
+    > .payout-block-alert { max-height: 20vh; }
+    > .payout-block-alert ~ .payout-block-alert,
+    > .payout-block-alert:has(~ .payout-block-alert) { max-height: 12vh; }
+  }
 }
 
 // Approve in the site's ink, like the other review screens.
@@ -51,14 +81,17 @@ $pad: 20px;
   color: var(--d3-ink-0);
   box-shadow: none;
 
-  &:hover { filter: none; opacity: 0.88; }
+  // :not(:disabled) — this file loads after the component styles, so a bare :hover here overrode the
+  // disabled opacity (0.5) and a locked button lit up under the mouse as if it could be pressed.
+  &:hover:not(:disabled) { filter: none; opacity: 0.88; }
 }
 
 .is-wide .btn { height: 48px; border-radius: 13px; }
 
 .sd {
   flex: 1;
-  min-height: 0;
+  // BUG-3878: keep the amount readable even when alerts stack under it (the hero alone is taller).
+  min-height: min(25vh, 160px);
   display: flex;
   flex-direction: column;
   gap: 14px;
@@ -169,7 +202,7 @@ $pad: 20px;
 
   &.status-pending { border-color: var(--d3-amber-200); background: var(--d3-amber-50); color: var(--d3-amber-800); }
   &.status-approved { border-color: var(--d3-green-200); background: var(--d3-green-50); color: var(--d3-green-700); }
-  &.status-rejected { border-color: var(--d3-red-200); background: var(--d3-red-50); color: var(--d3-red-600); }
+  &.status-rejected { border-color: var(--d3-red-200); background: var(--d3-red-50); color: var(--d3-danger-text); }
 }
 
 .sd-flow {
@@ -293,7 +326,7 @@ $pad: 20px;
   background: var(--d3-ink-25);
 
   b { color: var(--d3-ink-700); font-size: 12px; font-weight: 900; }
-  span { color: var(--d3-ink-900); font-size: 13px; font-weight: 600; line-height: 1.7; white-space: pre-line; }
+  span { color: var(--d3-ink-900); font-size: 13px; font-weight: 600; line-height: 1.7; white-space: pre-line; overflow-wrap: anywhere; }
 
   &--red { margin-top: 0; border-color: var(--d3-red-200); background: var(--d3-red-50); b { color: var(--d3-red-600); } }
 }
@@ -381,6 +414,22 @@ $pad: 20px;
 
   &__status { color: var(--d3-ink-600); font-size: 11px; font-weight: 800; white-space: nowrap; }
   &__amt { display: inline-flex; align-items: center; font-weight: 900; white-space: nowrap; }
+}
+
+// Platform-funded discounts (BUG-3877) — reuses the chargeback line, without the status / link columns
+.sd-pfd {
+  &__line { grid-template-columns: minmax(0, 1fr) auto; }
+
+  &__sum {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin: 10px 0 0;
+    color: var(--d3-ink-600);
+    font-size: 12px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
 }
 
 // Bank

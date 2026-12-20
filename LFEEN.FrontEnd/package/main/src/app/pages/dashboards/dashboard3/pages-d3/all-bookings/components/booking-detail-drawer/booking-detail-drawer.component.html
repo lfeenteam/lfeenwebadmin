@@ -1,17 +1,17 @@
 @if (open) {
   <div class="booking-detail-backdrop" (click)="close()"></div>
-  <aside class="booking-detail-drawer bd" role="dialog" aria-modal="true" aria-labelledby="booking-detail-title"
+  <aside class="booking-detail-drawer bd d3-print-drawer" role="dialog" aria-modal="true" aria-labelledby="booking-detail-title"
     cdkTrapFocus [cdkTrapFocusAutoCapture]="true">
 
     <!-- Header: number, status, close -->
     <header class="bd-head">
       <div class="tw-flex tw-items-start tw-justify-between tw-gap-3">
         <div class="tw-min-w-0">
-          <h2 id="booking-detail-title" class="tw-m-0 tw-text-xs tw-font-semibold tw-text-faint">{{ 'd3.bookings.detail.title' | translate }}</h2>
+          <h2 id="booking-detail-title" class="tw-m-0 tw-text-xs tw-font-semibold tw-text-muted">{{ 'd3.bookings.detail.title' | translate }}</h2>
           <div class="tw-mt-1 tw-flex tw-flex-wrap tw-items-center tw-gap-2">
             <span class="bd-number" dir="ltr">{{ bookingDetail?.number ? '#' + bookingDetail?.number : '-' }}</span>
             @if (bookingDetail) {
-              <button type="button" class="bd-icon-btn bd-icon-btn--sm" (click)="copyNumber()"
+              <button type="button" class="bd-icon-btn bd-icon-btn--sm d3-no-print" (click)="copyNumber()"
                 [attr.aria-label]="'d3.bookings.detail.copyNumber' | translate"
                 [title]="(numberCopied ? 'd3.bookings.detail.copied' : 'd3.bookings.detail.copyNumber') | translate">
                 <i-tabler [name]="numberCopied ? 'check' : 'copy'" class="icon-16" [class.tw-text-emerald-600]="numberCopied"></i-tabler>
@@ -20,7 +20,7 @@
             }
           </div>
         </div>
-        <button type="button" class="bd-icon-btn" cdkFocusInitial (click)="close()" [attr.aria-label]="'d3.bookings.detail.close' | translate">
+        <button type="button" class="bd-icon-btn d3-no-print" cdkFocusInitial (click)="close()" [attr.aria-label]="'d3.bookings.detail.close' | translate">
           <i-tabler name="x" class="icon-16"></i-tabler>
         </button>
       </div>
@@ -75,6 +75,22 @@
             </div>
           </div>
         </div>
+
+        <!-- OnHold: why it's still alive / when it ends (BUG-4181) -->
+        @if (bookingDetail.hold; as hold) {
+          <div class="bd-hold" [class.is-kept]="hold.keptByPayment" role="status">
+            <i-tabler [name]="hold.keptByPayment ? 'credit-card' : 'hourglass'" class="bd-hold-icon"></i-tabler>
+            <div class="tw-min-w-0">
+              @if (hold.keptByPayment) {
+                <strong>{{ 'd3.bookings.detail.hold.keptTitle' | translate }}</strong>
+                <p>{{ hold.reason || ('d3.bookings.detail.hold.keptFallback' | translate) }}</p>
+              } @else if (hold.expiresAt) {
+                <strong>{{ 'd3.bookings.detail.hold.expiresTitle' | translate }}</strong>
+                <p>{{ hold.expiresAt.date }} - {{ hold.expiresAt.time }}</p>
+              }
+            </div>
+          </div>
+        }
       }
     </header>
 
@@ -91,8 +107,8 @@
     } @else {
 
     <!-- Tabs -->
-    <nav class="bd-tabs-wrap">
-      <div class="bd-tabs" role="tablist">
+    <nav class="bd-tabs-wrap d3-no-print">
+      <div class="bd-tabs" role="tablist" appRovingFocus>
         <button type="button" role="tab" class="bd-tab" [class.is-on]="activeDetailTab === 'details'" [attr.aria-selected]="activeDetailTab === 'details'" (click)="setDetailTab('details')">
           <i-tabler name="home" class="icon-16"></i-tabler>
           <span>{{ 'd3.bookings.detail.tabs.details' | translate }}</span>
@@ -129,6 +145,26 @@
               <span class="bd-row-label">{{ 'd3.bookings.detail.guestSection.phone' | translate }}</span>
               <span class="bd-row-value bd-ltr">{{ bookingDetail.guest.phone }}</span>
             </div>
+            @if (bookingDetail.guest.showCounts) {
+              <div class="bd-row">
+                <span class="bd-row-icon"><i-tabler name="user" class="icon-16"></i-tabler></span>
+                <span class="bd-row-label">{{ 'd3.bookings.detail.guestSection.adults' | translate }}</span>
+                @if (bookingDetail.guest.adults !== null) {
+                  <span class="bd-row-value">{{ formatCount(bookingDetail.guest.adults) }}</span>
+                } @else {
+                  <span class="bd-row-value bd-row-value--muted">—</span>
+                }
+              </div>
+              <div class="bd-row">
+                <span class="bd-row-icon"><i-tabler name="mood-kid" class="icon-16"></i-tabler></span>
+                <span class="bd-row-label">{{ 'd3.bookings.detail.guestSection.children' | translate }}</span>
+                @if (bookingDetail.guest.children !== null) {
+                  <span class="bd-row-value">{{ formatCount(bookingDetail.guest.children) }}</span>
+                } @else {
+                  <span class="bd-row-value bd-row-value--muted">—</span>
+                }
+              </div>
+            }
             <div class="bd-row bd-row--wrap">
               <span class="bd-row-icon"><i-tabler name="users" class="icon-16"></i-tabler></span>
               <span class="bd-row-label">{{ 'd3.bookings.detail.guestSection.companions' | translate }} ({{ bookingDetail.guest.companionsCount }})</span>

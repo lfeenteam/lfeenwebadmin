@@ -18,6 +18,13 @@ import { SeasonalThemesComponent } from './seasonal-themes/seasonal-themes.compo
 import { AlertsHealthComponent } from './alerts-health/alerts-health.component';
 import { APP_RUNTIME_PERMISSIONS, hasAppRuntimePermission } from './interfaces/control-center-permissions';
 import { LoginService } from '../../services/login/login.service';
+import { ActivatedRoute, Router } from '@angular/router';
+import { RovingFocusDirective } from '../../directives/roving-focus.directive';
+import { MatDialog } from '@angular/material/dialog';
+import { HasUnsavedChanges } from 'src/app/guards/unsaved-changes.guard';
+import { confirmLeaveUnsaved } from 'src/app/utils/confirm-leave-unsaved.util';
+
+const DEFAULT_TAB: ControlCenterTab = 'maintenance';
 
 /**
  * Control Center page: summary cards + platform status (GET /summary) above the tabs,
@@ -26,22 +33,29 @@ import { LoginService } from '../../services/login/login.service';
 @Component({
   selector: 'app-control-center',
   standalone: true,
-  imports: [CommonModule, TablerIconsModule, TranslateModule, AppPluralPipe, DashboardEmptyComponent, DashboardLoadingComponent, AppUpdatesComponent, MaintenanceComponent, SeasonalThemesComponent, AlertsHealthComponent],
+  imports: [CommonModule, TablerIconsModule, TranslateModule, AppPluralPipe, DashboardEmptyComponent, DashboardLoadingComponent, AppUpdatesComponent, MaintenanceComponent, SeasonalThemesComponent, AlertsHealthComponent, RovingFocusDirective],
   templateUrl: './control-center.component.html',
   styleUrl: './control-center.component.scss'
 })
-export class ControlCenterComponent implements OnInit, AfterViewInit {
+export class ControlCenterComponent implements OnInit, AfterViewInit, HasUnsavedChanges {
   private readonly destroyRef = inject(DestroyRef);
   private translate = inject(TranslateService);
   private service = inject(ControlCenterService);
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
 
   @ViewChild('tabsNav') private tabsNav?: ElementRef<HTMLElement>;
+  @ViewChild(MaintenanceComponent) private maintenanceTab?: MaintenanceComponent;
+  @ViewChild(AppUpdatesComponent) private updatesTab?: AppUpdatesComponent;
+  @ViewChild(AlertsHealthComponent) private alertsTab?: AlertsHealthComponent;
+  private readonly dialog = inject(MatDialog);
+  private openConfirm: Promise<boolean> | null = null;
   /** More tabs hidden past the start / end edge — drives the arrow cues on narrow screens. */
   canScrollStart = false;
   canScrollEnd = false;
 
   currentLang = this.translate.currentLang || 'ar';
-  activeTab: ControlCenterTab = 'maintenance';
+  activeTab: ControlCenterTab = DEFAULT_TAB;
 
   summary: ControlCenterSummary | null = null;
   summaryError: string | null = null;
@@ -69,7 +83,53 @@ export class ControlCenterComponent implements OnInit, AfterViewInit {
   }
 
   ngOnInit(): void {
+    // Followed, not read once: the side menu reuses this page when only the query changes.
+    // A query-only change doesn't run the route's canDeactivate, so unsaved edits in the
+    // open tab are asked about here (BUG-4245).
+    this.route.queryParamMap
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(q => {
+        const tab = q.get('tab');
+        const next = this.tabs.find(t => t.value === tab)?.value ?? DEFAULT_TAB;
+        if (next === this.activeTab) return;
+        if (!this.hasUnsavedChanges()) {
+          this.activeTab = next;
+          return;
+        }
+        this.confirmDiscard().then(leave => {
+          if (leave) this.activeTab = next;
+          // Staying: put the open tab back in the address bar.
+          else this.syncTabToUrl(this.activeTab);
+        });
+      });
     this.loadSummary();
+  }
+
+  // ── Unsaved edits (BUG-4245) ───────────────────────────────
+
+  /** Only the open tab is rendered, so at most one of these exists at a time. */
+  hasUnsavedChanges(): boolean {
+    return [this.maintenanceTab, this.updatesTab, this.alertsTab].some(tab => tab?.hasUnsavedChanges() ?? false);
+  }
+
+  /** One "leave without saving?" at a time, whatever asked for it (tab, side menu, guard). */
+  confirmDiscard(): Promise<boolean> {
+    if (!this.openConfirm) {
+      const answer = confirmLeaveUnsaved(this.dialog);
+      const clear = () => { if (this.openConfirm === answer) this.openConfirm = null; };
+      answer.then(clear, clear);
+      this.openConfirm = answer;
+    }
+    return this.openConfirm;
+  }
+
+  /** Reload / closing the browser tab: the browser's own "leave site?" prompt. */
+  @HostListener('window:beforeunload', ['$event'])
+  onBeforeUnload(event: BeforeUnloadEvent): void {
+    if (this.hasUnsavedChanges()) {
+      event.preventDefault();
+      event.returnValue = '';
+    }
   }
 
   ngAfterViewInit(): void {
@@ -127,10 +187,28 @@ export class ControlCenterComponent implements OnInit, AfterViewInit {
 
   // ── Tabs ────────────────────────────────────────────────────
 
-  setActiveTab(tab: ControlCenterTab, event?: Event): void {
-    this.activeTab = tab;
-    // Bring a half-hidden tab fully into view once picked.
-    (event?.currentTarget as HTMLElement | undefined)?.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'nearest' });
+  setActiveTab(tab: ControlCenterTab, event?: Event): void | Promise<void> {
+    // Read now: currentTarget is cleared once the click has been handled.
+    const button = event?.currentTarget as HTMLElement | undefined;
+    const open = () => {
+      this.activeTab = tab;
+      this.syncTabToUrl(tab);
+      // Bring a half-hidden tab fully into view once picked.
+      button?.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'nearest' });
+    };
+    // Leaving the open tab destroys its form, so unsaved edits are asked about first (BUG-4245).
+    if (tab === this.activeTab || !this.hasUnsavedChanges()) return open();
+    return this.confirmDiscard().then(leave => { if (leave) open(); });
+  }
+
+  /** BUG-3952: the tab lives in the URL so a copied link opens on it. */
+  private syncTabToUrl(tab: ControlCenterTab): void {
+    this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { tab: tab === DEFAULT_TAB ? null : tab },
+      queryParamsHandling: 'merge',
+      replaceUrl: true,
+    });
   }
 
   @HostListener('window:resize')

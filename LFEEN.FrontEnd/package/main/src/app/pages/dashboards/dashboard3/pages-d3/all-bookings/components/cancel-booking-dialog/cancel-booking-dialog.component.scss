@@ -18,6 +18,16 @@ $d3-surface:   var(--d3-slate-50);
   background: var(--d3-ink-0);
   font-family: 'Cairo', sans-serif;
   position: relative;
+  // Never taller than the viewport: the header and the actions stay put and the
+  // body between them scrolls instead (BUG-4029).
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100vh - 32px);
+  max-height: calc(100dvh - 32px);
+
+  > .dialog-header,
+  > .dialog-actions { flex-shrink: 0; }
 
   * { font-family: 'Cairo', sans-serif !important; }
 
@@ -69,6 +79,11 @@ $d3-surface:   var(--d3-slate-50);
 
   .dialog-body {
     padding: 12px 28px 24px;
+    // The scrolling part; min-height: 0 lets the flex child shrink below its content.
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
   }
 
   // ── Warning banner ────────────────────────────────────────
@@ -184,7 +199,25 @@ $d3-surface:   var(--d3-slate-50);
 
     .field-label { margin-top: 14px; }
 
-    .fault-field { width: 100%; }
+    // Black switch, same as the rest of D3 (not the theme's blue).
+    .override-toggle {
+      --mdc-switch-selected-track-color: var(--d3-ink-900);
+      --mdc-switch-selected-hover-track-color: var(--d3-ink-800);
+      --mdc-switch-selected-focus-track-color: var(--d3-ink-900);
+      --mdc-switch-selected-pressed-track-color: var(--d3-ink-900);
+      --mdc-switch-selected-handle-color: var(--d3-ink-0);
+      --mdc-switch-selected-hover-handle-color: var(--d3-ink-0);
+      --mdc-switch-selected-focus-handle-color: var(--d3-ink-0);
+      --mdc-switch-selected-pressed-handle-color: var(--d3-ink-0);
+      --mdc-switch-selected-icon-color: var(--d3-ink-900);
+    }
+
+    // Black focus outline and arrow on the classification select (not the theme's blue).
+    .fault-field {
+      width: 100%;
+      --mdc-outlined-text-field-focus-outline-color: var(--d3-ink-900);
+      --mat-select-focused-arrow-color: var(--d3-ink-900);
+    }
   }
 
   .dialog-actions {

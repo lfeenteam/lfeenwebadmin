@@ -30,6 +30,9 @@ export function buildCatalogUpdate(
     hasTrial: item.hasTrial ?? false,
     trialDurationDays: item.hasTrial ? item.trialDurationDays ?? null : null,
     trialTransactionCount: item.hasTrial ? item.trialTransactionCount ?? null : null,
+    // The version the item was loaded with: the server refuses (409) a save over someone else's newer
+    // change. Left out when the API didn't send one, so the save goes through as before (BUG-3697).
+    ...(item.rowVersion ? { expectedRowVersion: item.rowVersion } : {}),
     ...changes,
   };
 }

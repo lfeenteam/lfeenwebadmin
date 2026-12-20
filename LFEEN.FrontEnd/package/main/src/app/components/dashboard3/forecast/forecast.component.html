@@ -93,7 +93,7 @@
             <dd>
               <span class="d3-forecast-tile-value" dir="ltr">{{ pct(t.confirmed) }}</span>
               <span class="d3-forecast-tile-hint" data-role="confirmed-nights">
-                {{ 'd3.forecast.confirmedNights' | translate: { nights: count(t.confirmedNights), total: count(t.availableNights) } }}
+                {{ 'd3.forecast.confirmedNights' | appPlural: t.confirmedNights : { nights: count(t.confirmedNights), total: count(t.availableNights) } }}
               </span>
             </dd>
           </div>
@@ -112,8 +112,13 @@
           <div class="d3-forecast-tile is-history">
             <dt><i class="d3-dot is-ring" style="--c: var(--d3-gray-900)"></i>{{ 'd3.forecast.historical' | translate }}</dt>
             <dd>
-              <span class="d3-forecast-tile-value" dir="ltr">{{ pct(t.historical) }}</span>
-              <span class="d3-forecast-tile-hint">{{ 'd3.forecast.historicalHint' | translate }}</span>
+              @if (t.historical != null) {
+                <span class="d3-forecast-tile-value" dir="ltr">{{ pct(t.historical) }}</span>
+                <span class="d3-forecast-tile-hint">{{ 'd3.forecast.historicalHint' | translate }}</span>
+              } @else {
+                <span class="d3-forecast-tile-value">—</span>
+                <span class="d3-forecast-tile-hint" data-role="no-history-tile">{{ 'd3.forecast.noHistory' | translate }}</span>
+              }
             </dd>
           </div>
         </dl>
@@ -128,6 +133,14 @@
         <p class="d3-forecast-note">
           <app-d3-icon name="info"></app-d3-icon>
           {{ 'd3.forecast.thinCities' | translate: { count: count(v.thinCities) } }}
+        </p>
+      }
+
+      <!-- BUG-3983: weeks with no earlier data for their season get no history ring; say why. -->
+      @if (missingHistory()) {
+        <p class="d3-forecast-note" data-role="no-history">
+          <app-d3-icon name="info"></app-d3-icon>
+          {{ 'd3.forecast.noHistoryNote' | translate }}
         </p>
       }
 
@@ -178,7 +191,7 @@
                   <th scope="row">{{ period(w.periodStart, w.periodEnd) }}</th>
                   <td>{{ pct(w.confirmed) }}</td>
                   <td>{{ v.hasEnoughData ? pct(w.low) + ' – ' + pct(w.high) : '—' }}</td>
-                  <td>{{ pct(w.historical) }}</td>
+                  <td>{{ w.historical == null ? ('d3.forecast.noHistory' | translate) : pct(w.historical) }}</td>
                 </tr>
               }
             </tbody>

@@ -605,7 +605,7 @@ $bd-ease: cubic-bezier(0.22, 1, 0.36, 1);
   font-weight: 700;
 
   &--in { color: var(--d3-emerald-700); }
-  &--out { color: var(--d3-rose-600); }
+  &--out { color: var(--d3-rose-700); } // rose-600 on slate-50 is 4.48:1 (BUG-3842)
 }
 
 .bd-stay-line {
@@ -644,6 +644,23 @@ $bd-ease: cubic-bezier(0.22, 1, 0.36, 1);
   border-top: 1px dashed $bd-line-strong;
 
   @media (max-width: 480px) { grid-template-columns: 1fr; }
+}
+
+// OnHold booking: expiry time, or the pending payment that keeps it (BUG-4181).
+.bd-hold {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin-top: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--d3-amber-200);
+  border-radius: 14px;
+  background: var(--d3-amber-50);
+  color: var(--d3-amber-700);
+
+  .bd-hold-icon { display: flex; flex-shrink: 0; width: 18px; height: 18px; margin-top: 2px; }
+  strong { display: block; font-size: 12px; font-weight: 800; }
+  p { margin: 2px 0 0; font-size: 12px; font-weight: 600; line-height: 1.6; overflow-wrap: anywhere; }
 }
 
 .bd-actual-item {

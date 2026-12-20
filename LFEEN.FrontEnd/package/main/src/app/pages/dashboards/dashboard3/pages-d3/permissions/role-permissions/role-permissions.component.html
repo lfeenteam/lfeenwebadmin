@@ -30,7 +30,7 @@
           </div>
         </div>
         @if (hasDepartmentContext) {
-          <div class="d-flex gap-16">
+          <div class="role-header-stats d-flex gap-16">
             <div class="stat-item managers-stat">
               <span class="stat-label d-block m-b-8">{{ 'd3.permissions.manager' | translate }}</span>
               <div class="d-flex flex-wrap gap-8">
@@ -39,7 +39,7 @@
                     <div class="manager-chip-avatar d-flex align-items-center justify-content-center">
                       {{ mgr.fullName.charAt(0) }}
                     </div>
-                    <span class="manager-chip-name f-s-13 f-w-600">{{ mgr.fullName }}</span>
+                    <span class="manager-chip-name f-s-13 f-w-600" dir="auto">{{ mgr.fullName }}</span>
                   </div>
                 }
                 @empty {
@@ -62,7 +62,9 @@
 
         <!-- Card Header -->
         <div class="perms-card-header p-x-24 p-y-16 d-flex align-items-center justify-content-between flex-wrap gap-12">
-          <span class="role-badge">{{ roleName }}</span>
+          @if (roleName) {
+            <span class="role-badge">{{ roleName }}</span>
+          }
           @if (!loadError && groupedPermissions.length > 0) {
             <div class="d-flex align-items-center flex-wrap gap-8">
               @if (canManage()) {
@@ -85,7 +87,7 @@
           <div class="perms-empty text-center p-40">
             <i-tabler name="alert-triangle" class="icon-40 m-b-12"></i-tabler>
             <p class="m-b-16">{{ 'd3.addRolePage.loadError' | translate }}</p>
-            <button type="button" class="select-all-btn d-inline-flex align-items-center gap-6" (click)="retryLoad()">
+            <button type="button" class="retry-btn" (click)="retryLoad()">
               <i-tabler name="refresh" class="icon-16"></i-tabler>
               {{ 'd3.addRolePage.retry' | translate }}
             </button>

@@ -73,7 +73,7 @@
             <h4 class="d3-decision-name">{{ item.title }}</h4>
             <p class="d3-decision-desc">{{ item.description }}</p>
             @if (item.actionPath) {
-              <button type="button" class="d3-decision-action" (click)="open(item.actionPath)">
+              <button type="button" class="d3-decision-action" (click)="open(item.actionPath, item.key)">
                 <span>{{ 'd3.insights.viewDetails' | translate }}</span>
                 <app-d3-icon [name]="isRtl ? 'chevron-left' : 'chevron-right'" class="d3-decision-action-icon"></app-d3-icon>
               </button>

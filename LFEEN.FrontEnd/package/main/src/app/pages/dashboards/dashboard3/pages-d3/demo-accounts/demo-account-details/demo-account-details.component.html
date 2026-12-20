@@ -230,10 +230,12 @@
             <h3><i-tabler name="link" class="icon-18"></i-tabler>{{ 'd3.demoAccounts.signupLinkInfo.title' | translate }}</h3>
             <span class="dd-link__actions">
             <span class="dd-link__code da-ltr da-mono" dir="ltr" [title]="'d3.demoAccounts.signupLinkInfo.code' | translate">{{ sl.code }}</span>
-            <button type="button" class="da-btn sm" (click)="openSignupLink(sl.batchId, sl.code)">
-              <i-tabler name="list-details" class="icon-16"></i-tabler>
-              {{ 'd3.demoAccounts.signupLinkInfo.track' | translate }}
-            </button>
+            @if (canOpenSignupLinks()) {
+              <button type="button" class="da-btn sm" (click)="openSignupLink(sl.batchId, sl.code)">
+                <i-tabler name="list-details" class="icon-16"></i-tabler>
+                {{ 'd3.demoAccounts.signupLinkInfo.track' | translate }}
+              </button>
+            }
             </span>
           </div>
           <dl class="dd-tiles">

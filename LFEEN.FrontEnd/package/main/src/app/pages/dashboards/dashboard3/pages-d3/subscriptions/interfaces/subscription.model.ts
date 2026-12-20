@@ -1,6 +1,8 @@
 // Mirrors LFEENAdmin.API's /api/subscriptions surface (Package/Transaction pricing model).
 // Every enum travels as a string.
 
+import type { AccountFeesSummary, LineChargeKind } from './account-fees.util';
+
 export type SubscriptionStatus = 'active' | 'suspended' | 'expired';
 export type SubscriptionBillingModel = 'Paid' | 'Free' | 'BuiltIn';
 /** Only meaningful when billingModel is Paid. Locked once any price / period option exists. */
@@ -23,15 +25,26 @@ export interface SubscriptionServiceItem {
   expired: boolean;
   billingModel: SubscriptionBillingModel;
   statusLabel: string;
+  /** The property a per-property line belongs to; '' for account-wide lines (BUG-3925). */
+  propertyName: string;
+  /** How the line is charged — decides what the multi-line fees cell says (BUG-3815). */
+  chargeKind?: LineChargeKind;
 }
 
 export interface SubscriberAccount {
   id: string;
   facilityName: string;
+  /** The merchant's category, already localized by the API; '' when missing (BUG-3925). */
+  category: string;
   status: SubscriptionStatus;
   statusLabel: string;
   /** monthlyEquivalentTotal: Package lines price ÷ (days ÷ 30), Transaction lines the last 30 days' usage. */
   feesAmountValue: number;
+  /**
+   * How to read feesAmountValue: it leaves message packs out and is 0 for unused per-operation
+   * lines, so it's never shown alone as "0 per month" for a paying merchant (BUG-3815).
+   */
+  feesSummary?: AccountFeesSummary;
   /** Every line, lapsed ones included — the details table. */
   services: SubscriptionServiceItem[];
   /** Only the currently-active lines — the "Active services" column (BUG-2416). */
@@ -65,6 +78,11 @@ export interface SubscriptionOrderItem {
   tierName: string | null;
   billingModel: SubscriptionBillingModel;
   lineStatus: string | null;
+  /**
+   * BUG-3923: a first-time Subscribe on a service with a trial — amount is 0 now and the fee is
+   * charged from the first paid renewal. Optional: older responses don't send it.
+   */
+  isTrial?: boolean;
 }
 
 export interface SubscriptionOrder {
@@ -119,6 +137,8 @@ export interface SubscriptionCatalogItem {
   trialTransactionCount: number | null;
   isFree: boolean;
   isBuiltIn: boolean;
+  /** Opaque version token; sent back as `expectedRowVersion` on PUT (BUG-3697). Older builds omit it. */
+  rowVersion?: string | null;
 }
 
 /** Shared by POST and PUT /catalog. */
@@ -149,6 +169,11 @@ export interface UpdateSubscriptionServiceRequest extends SubscriptionServiceFie
   isActive: boolean;
   displayOrder: number;
   billingModel: SubscriptionBillingModel | null;
+  /**
+   * The item's `rowVersion` as loaded: the server refuses the save (409) when it changed since.
+   * Left out when unknown — the save is then unchecked, as before (BUG-3697).
+   */
+  expectedRowVersion?: string;
 }
 
 // ── /api/subscriptions/pricing (Transaction rate & MessagePack only) ──
@@ -226,6 +251,8 @@ export interface SubscriptionPeriodOption {
   originalPrice?: number | null;
   /** Server-computed percent, also for a FixedAmount discount. */
   discountPercent?: number | null;
+  /** Opaque version token; sent back as `expectedRowVersion` on PUT (BUG-3697). Older builds omit it. */
+  rowVersion?: string | null;
 }
 
 export interface CreatePeriodOptionRequest {
@@ -244,7 +271,10 @@ export interface CreatePeriodOptionRequest {
 }
 
 /** PUT supersedes: the row in the route is closed and a new one (new id) is returned. */
-export type UpdatePeriodOptionRequest = Omit<CreatePeriodOptionRequest, 'subscriptionServiceId' | 'subscriptionServiceTierId'>;
+export type UpdatePeriodOptionRequest = Omit<CreatePeriodOptionRequest, 'subscriptionServiceId' | 'subscriptionServiceTierId'> & {
+  /** The option's `rowVersion` as loaded (409 when it changed since); left out when unknown (BUG-3697). */
+  expectedRowVersion?: string;
+};
 
 // ── /api/subscriptions/{id}/integration-fields ────────────────
 export type IntegrationFieldType = 'Text' | 'Secret' | 'Url';
@@ -306,6 +336,8 @@ export interface ServiceSubscriber extends MerchantSubscriptionLine {
 export interface MerchantSubscription {
   accountId: string;
   merchantName?: string | null;
+  /** Hotels / Holiday Homes … — what tells two merchants with the same name apart. */
+  merchantCategory?: string | null;
   /** "Active" if any service is active, "Expired" otherwise. */
   overallStatus?: string | null;
   overallStatusLabel?: string | null;

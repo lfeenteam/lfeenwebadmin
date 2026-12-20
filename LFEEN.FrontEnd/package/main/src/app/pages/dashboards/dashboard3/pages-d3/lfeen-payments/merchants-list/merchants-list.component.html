@@ -26,7 +26,7 @@
     </section>
   } @else {
     <!-- ===== Status chips ===== -->
-    <div class="ml-chips" role="tablist" [attr.aria-label]="'d3.lfeenPayments.merchants.statusFilter' | translate">
+    <div class="ml-chips" role="tablist" appRovingFocus [attr.aria-label]="'d3.lfeenPayments.merchants.statusFilter' | translate">
       <button type="button" role="tab" class="ml-chip" [class.is-on]="status === ''" [attr.aria-selected]="status === ''" (click)="setStatus('')">
         {{ 'd3.lfeenPayments.all' | translate }}
         <span class="ml-chip-n">{{ countLabel('') }}</span>
@@ -62,7 +62,7 @@
             <i-tabler [name]="systemOpen ? 'chevron-up' : 'chevron-down'" class="icon-16"></i-tabler>
           </button>
           @if (systemOpen) {
-            <div class="ml-menu" role="listbox" [attr.aria-label]="'d3.lfeenPayments.merchants.systemFilter' | translate">
+            <div class="ml-menu" role="listbox" appRovingFocus [attr.aria-label]="'d3.lfeenPayments.merchants.systemFilter' | translate">
               <button type="button" role="option" class="ml-opt" [class.is-on]="!clientKey" [attr.aria-selected]="!clientKey" (click)="pickSystem('')">
                 <span class="ml-check">@if (!clientKey) { <i-tabler name="check" class="icon-16"></i-tabler> }</span>
                 <span class="ml-opt-text"><b>{{ 'd3.lfeenPayments.allSystems' | translate }}</b></span>
@@ -106,12 +106,12 @@
             </thead>
             <tbody>
               @for (m of rows; track m.id) {
-                <tr class="is-link" [class.is-pending]="m.status === 'pending_review'" tabindex="0" (click)="open(m)" (keydown.enter)="open(m)">
+                <tr class="is-link" [class.is-pending]="m.status === 'pending_review'" tabindex="0" (click)="open(m, $event)" (auxclick)="open(m, $event)" (keydown.enter)="open(m)">
                   <td>
                     <div class="ml-who">
                       <span class="ml-avatar" [ngClass]="statusTone(m.status)" aria-hidden="true">{{ initial(m) }}</span>
                       <div class="ml-who-text">
-                        <b><bdi>{{ name(m) }}</bdi></b>
+                        <b [title]="name(m)"><a class="d3-row-link" [href]="merchantHref(m)" tabindex="-1"><bdi>{{ name(m) }}</bdi></a></b>
                         @if (m.reference) { <bdi class="lp-mono ml-ref" dir="ltr" [title]="m.reference">{{ m.reference }}</bdi> }
                       </div>
                     </div>
@@ -146,9 +146,9 @@
                       }
                     }
                   </td>
-                  <td><span class="lp-mlabel">{{ 'd3.lfeenPayments.merchants.col.cr' | translate }}</span><bdi dir="ltr">{{ m.crNumber || '—' }}</bdi></td>
-                  <td><span class="lp-mlabel">{{ 'd3.lfeenPayments.merchants.col.system' | translate }}</span><span><bdi>{{ systemName(m.clientKey) }}</bdi></span></td>
-                  <td><span class="lp-mlabel">{{ 'd3.lfeenPayments.merchants.col.created' | translate }}</span>{{ date(m.createdAtUtc) }}</td>
+                  <td><span class="lp-mlabel">{{ 'd3.lfeenPayments.merchants.col.cr' | translate }}</span><bdi class="ml-cr" dir="ltr">{{ m.crNumber || '—' }}</bdi></td>
+                  <td><span class="lp-mlabel">{{ 'd3.lfeenPayments.merchants.col.system' | translate }}</span><span class="ml-sysname" [title]="systemName(m.clientKey)"><bdi>{{ systemName(m.clientKey) }}</bdi></span></td>
+                  <td><span class="lp-mlabel">{{ 'd3.lfeenPayments.merchants.col.created' | translate }}</span><span class="ml-date">{{ date(m.createdAtUtc) }}</span></td>
                   <td class="ml-col-go"><i-tabler [name]="dir === 'rtl' ? 'chevron-left' : 'chevron-right'" class="icon-18"></i-tabler></td>
                 </tr>
               } @empty {
@@ -172,7 +172,8 @@
           </table>
         </div>
 
-        <!-- ===== Footer ===== -->
+        <!-- ===== Footer ===== (none next to a load error: «لا يوجد تجار» would contradict it — BUG-3835) -->
+        @if (!loadError) {
         <div class="lp-foot">
           <span>
             {{ 'd3.lfeenPayments.merchants.total' | appPlural: shownTotal }}
@@ -200,6 +201,7 @@
           }
           <span class="ml-tz"><i-tabler name="clock" class="icon-14"></i-tabler>{{ 'd3.lfeenPayments.merchants.riyadhNote' | translate }}</span>
         </div>
+        }
       }
     </section>
   }

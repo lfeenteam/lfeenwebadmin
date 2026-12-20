@@ -1,10 +1,11 @@
 import { CommonModule } from '@angular/common';
-import { Component, inject, effect, signal, ChangeDetectorRef, AfterViewInit, OnDestroy, ElementRef, ViewChild, NgZone, Injector, afterNextRender } from '@angular/core';
-import { rxResource } from '@angular/core/rxjs-interop';
+import { Component, inject, effect, signal, untracked, ChangeDetectorRef, AfterViewInit, OnDestroy, ElementRef, ViewChild, NgZone, Injector, afterNextRender } from '@angular/core';
+import { rxResource, takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { skip } from 'rxjs';
 import { TablerIconsModule } from 'angular-tabler-icons';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { MatDialog } from '@angular/material/dialog';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, ParamMap, Router } from '@angular/router';
 import { MaterialModule } from 'src/app/material.module';
 import { DashboardLoadingComponent } from 'src/app/components/dashboard3/dashboard-loading/dashboard-loading.component';
 import { DashboardEmptyComponent } from 'src/app/components/dashboard3/dashboard-empty/dashboard-empty.component';
@@ -19,6 +20,10 @@ import { AppPluralPipe } from 'src/app/pipes/app-plural.pipe';
 import { CountUpDirective } from '../../directives/count-up.directive';
 import { CatalogIconComponent } from 'src/app/components/dashboard3/catalog-icon/catalog-icon.component';
 import { ADMIN_SEARCH_MAX_LENGTH, clampSearch } from '../../utils/search-text.util';
+import { RovingFocusDirective } from '../../directives/roving-focus.directive';
+
+/** The service's starting tab — left out of the URL. */
+const DEFAULT_UNIT_TAB: UnitTab = 'new';
 
 @Component({
   selector: 'app-all-units',
@@ -33,7 +38,7 @@ import { ADMIN_SEARCH_MAX_LENGTH, clampSearch } from '../../utils/search-text.ut
     CardsUnitsComponent,
     AppPluralPipe,
     CountUpDirective,
-    CatalogIconComponent
+    CatalogIconComponent, RovingFocusDirective
   ],
   templateUrl: './all-units.component.html',
   styleUrl: './all-units.component.scss'
@@ -112,12 +117,14 @@ export class AllUnitsComponent implements AfterViewInit, OnDestroy {
   /** Kept so the chosen entry stays in its dropdown (and on the pill) when a search doesn't return it. */
   private readonly selectedPropertyItem = signal<FilterItem | null>(null);
   private readonly selectedAccountItem  = signal<FilterItem | null>(null);
+  /** The account chosen in this page's account dropdown ('' = all); narrows the building dropdown (BUG-3914). */
+  private readonly chosenAccountId = signal('');
 
   // Owned by this component (not the root UnitsService) so leaving the page cancels any
-  // filter request still in flight; a new search term cancels the previous one.
+  // filter request still in flight; a new search term or account cancels the previous one.
   private readonly propertiesFilterResource = rxResource({
-    request: () => this.propertyFilterSearch(),
-    loader: ({ request }) => this.unitsService.searchPropertiesForFilter(request),
+    request: () => ({ search: this.propertyFilterSearch(), accountId: this.chosenAccountId() }),
+    loader: ({ request }) => this.unitsService.searchPropertiesForFilter(request.search, request.accountId),
   });
   private readonly accountsFilterResource = rxResource({
     request: () => this.accountFilterSearch(),
@@ -136,8 +143,8 @@ export class AllUnitsComponent implements AfterViewInit, OnDestroy {
 
   private findFilterItem(filterId: string, value: string): FilterItem | null {
     if (!value) return null;
-    const item = this.filterOptions.find(f => f.id === filterId)?.items.find(i => i.value === value);
-    return item ? { value: item.value, labelKey: item.labelKey } : null;
+    const item = this.filterOptions.find(f => f.id === filterId)?.items.find(i => i.value === value) as FilterItem | undefined;
+    return item ? { value: item.value, labelKey: item.labelKey, accountId: item.accountId, accountName: item.accountName } : null;
   }
 
   retryLoad(): void {
@@ -221,21 +228,94 @@ export class AllUnitsComponent implements AfterViewInit, OnDestroy {
       });
       this.cdr.markForCheck();
     });
+
+    // BUG-3952: the tab and page are written to the URL whenever they change.
+    effect(() => {
+      const tab = this.unitsService.activeTab();
+      const page = this.unitsService.buildingsPage();
+      untracked(() => this.syncUrl(tab, page));
+    });
+
+    // A page past the end (e.g. an old link): go to the last one.
+    effect(() => {
+      if (this.unitsService.isLoading() || this.unitsService.loadFailed()) return;
+      const last = this.unitsService.totalBuildingPages();
+      if (this.unitsService.totalCount() > 0 && this.unitsService.buildingsPage() > last) {
+        this.unitsService.goToBuildingPage(last);
+      }
+    });
+
+    // Later query changes on this same page (the side menu, an in-app link).
+    this.route.queryParamMap
+      .pipe(skip(1), takeUntilDestroyed())
+      .subscribe(q => {
+        if (!this.applyTabFromUrl(q)) this.syncUrl(this.unitsService.activeTab(), this.unitsService.buildingsPage());
+      });
   }
 
   // A link may ask for a tab (e.g. a unit notification whose unit couldn't be opened lands
-  // on "pending changes"). The param is dropped once applied so it doesn't stick around
-  // after the admin switches tabs.
-  private applyTabFromUrl(): void {
-    const tab = this.route.snapshot.queryParamMap.get('tab');
-    if (!tab || !this.tabs.some(t => t.id === tab)) return;
-    this.onTabChange(tab);
+  // on "pending changes"). BUG-3952: the tab and page now stay in the URL (kept in step by
+  // syncUrl) so a copied link opens on them; only the one-off building narrowing
+  // (property / propertyName) is dropped once applied. Without ?tab= / ?page= the tab and
+  // page the service kept (coming back from a unit's review) stay. Returns whether the URL
+  // changed the service state.
+  private applyTabFromUrl(params: ParamMap = this.route.snapshot.queryParamMap): boolean {
+    const hasTab = params.has('tab');
+    if (!hasTab && !params.has('page')) return false;
+    const t = params.get('tab');
+    const validTab = !!t && this.tabs.some(x => x.id === t);
+    const tab = validTab ? t! : DEFAULT_UNIT_TAB;
+    const n = Number(params.get('page'));
+    const page = Number.isInteger(n) && n >= 1 ? n : 1;
+    let changed = false;
+    if (tab !== this.unitsService.activeTab()) {
+      this.onTabChange(tab);
+      changed = true;
+    }
+    // Before the page: setting the building filter sends the list back to page 1.
+    if (validTab && params.get('property')) {
+      this.applyPropertyFromUrl(params.get('property'), params.get('propertyName'));
+      changed = true;
+      this.router.navigate([], {
+        relativeTo: this.route,
+        queryParams: { property: null, propertyName: null },
+        queryParamsHandling: 'merge',
+        replaceUrl: true,
+      });
+    }
+    if (page !== this.unitsService.buildingsPage()) {
+      this.unitsService.goToBuildingPage(page);
+      changed = true;
+    }
+    return changed;
+  }
+
+  private syncUrl(tab: string, page: number): void {
+    const q = this.route.snapshot.queryParamMap;
+    const wantTab = tab === DEFAULT_UNIT_TAB ? null : tab;
+    const wantPage = page > 1 ? String(page) : null;
+    if (q.get('tab') === wantTab && q.get('page') === wantPage) return;
     this.router.navigate([], {
       relativeTo: this.route,
-      queryParams: { tab: null },
+      queryParams: { tab: wantTab, page: wantPage },
       queryParamsHandling: 'merge',
       replaceUrl: true,
     });
+  }
+
+  // BUG-4096: a unit's final review lands here narrowed to that unit's building. Set the
+  // pill (with the building's name, since its dropdown hasn't loaded yet) together with
+  // the service filter, so the list and the pill agree and "clear filters" undoes both.
+  private applyPropertyFromUrl(propertyId: string | null, propertyName: string | null): void {
+    if (!propertyId) return;
+    const item: FilterItem = { value: propertyId, labelKey: propertyName || propertyId };
+    this.selectedPropertyItem.set(item);
+    this.selectedFilters = { ...this.selectedFilters, property: propertyId };
+    this.activeFilters = { ...this.selectedFilters };
+    this.filterOptions = this.filterOptions.map(f =>
+      f.id === 'property' ? { ...f, items: [...f.items, item] } : f
+    );
+    this.unitsService.setPropertyFilter(propertyId);
   }
 
   get currentDir(): 'rtl' | 'ltr' {
@@ -289,6 +369,7 @@ export class AllUnitsComponent implements AfterViewInit, OnDestroy {
     this.activeFilters = { account: 'all', property: 'all' };
     this.selectedAccountItem.set(null);
     this.selectedPropertyItem.set(null);
+    this.chosenAccountId.set('');
     this.unitsService.setAccountFilter('');
     this.unitsService.setPropertyFilter('');
   }
@@ -296,8 +377,19 @@ export class AllUnitsComponent implements AfterViewInit, OnDestroy {
   onFiltersChange(filters: Record<string, string>): void {
     this.selectedFilters = { ...this.selectedFilters, ...filters };
     const accountId  = filters['account']  === 'all' ? '' : (filters['account']  ?? '');
-    const propertyId = filters['property'] === 'all' ? '' : (filters['property'] ?? '');
+    let   propertyId = filters['property'] === 'all' ? '' : (filters['property'] ?? '');
     const sort       = (filters['sort'] ?? 'newest') as UnitSortOrder;
+    // BUG-3914: moving to another account drops a chosen building that isn't that account's
+    // (or whose account isn't known, e.g. one opened from a link), instead of listing nothing.
+    // Going back to "all accounts" keeps it.
+    if (propertyId && accountId && accountId !== this.chosenAccountId()) {
+      const property = this.findFilterItem('property', propertyId) ?? this.selectedPropertyItem();
+      if (property?.accountId !== accountId) {
+        propertyId = '';
+        this.selectedFilters = { ...this.selectedFilters, property: 'all' };
+      }
+    }
+    this.chosenAccountId.set(accountId);
     this.selectedAccountItem.set(this.findFilterItem('account', accountId));
     this.selectedPropertyItem.set(this.findFilterItem('property', propertyId));
     this.unitsService.setAccountFilter(accountId);
@@ -313,7 +405,8 @@ export class AllUnitsComponent implements AfterViewInit, OnDestroy {
   // ── Redesign: summary + toolbar (same as the buildings page) ─────────────
 
   /** Current value of each dropdown (account, property, sort). */
-  selectedFilters: Record<string, string> = { account: 'all', property: 'all', sort: 'newest' };
+  // The service keeps the sort across navigation, so the dropdown starts from it (BUG-3913).
+  selectedFilters: Record<string, string> = { account: 'all', property: 'all', sort: this.unitsService.sortOrder() };
 
   /** Stats split for the summary panel; null while loading or after a failed load. */
   summary: { total: number; parts: { labelKey: string; count: number; color: string }[] } | null = null;
@@ -357,6 +450,15 @@ export class AllUnitsComponent implements AfterViewInit, OnDestroy {
       return this.translate.instant(id === 'account' ? 'd3.allUnits.filters.allAccounts' : 'd3.allUnits.filters.allProperties');
     }
     return this.translate.instant(item.labelKey);
+  }
+
+  /**
+   * The owning account shown beside a building in its dropdown while no account is chosen,
+   * so same-named buildings can be told apart (BUG-3914). Empty once an account narrows the list.
+   */
+  propertyOwner(id: string, item: FilterItem): string {
+    if (id !== 'property' || item.value === 'all' || this.chosenAccountId()) return '';
+    return item.accountName?.trim() ?? '';
   }
 
   ddLabel(id: string): string {

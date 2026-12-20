@@ -6,6 +6,7 @@ import { TranslateModule } from '@ngx-translate/core';
 import { DEMO_CHANNEL_ICONS, DemoChannel } from '../../../../interfaces/demo-account.model';
 import { InvitationEditorStore } from './invitation-editor.store';
 import { AppPluralPipe } from 'src/app/pipes/app-plural.pipe';
+import { RovingFocusDirective } from '../../../../directives/roving-focus.directive';
 
 // The server-rendered invitation in three tabs (Email · WhatsApp · SMS), plus the
 // "send a copy to my email" button. The email HTML is shown only inside an iframe
@@ -13,7 +14,7 @@ import { AppPluralPipe } from 'src/app/pipes/app-plural.pipe';
 @Component({
   selector: 'app-invitation-preview',
   standalone: true,
-  imports: [CommonModule, TablerIconsModule, TranslateModule, AppPluralPipe],
+  imports: [CommonModule, TablerIconsModule, TranslateModule, AppPluralPipe, RovingFocusDirective],
   templateUrl: './invitation-preview.component.html',
   styleUrls: ['./invitation-preview.component.scss', './invitation-preview-layout.scss']
 })

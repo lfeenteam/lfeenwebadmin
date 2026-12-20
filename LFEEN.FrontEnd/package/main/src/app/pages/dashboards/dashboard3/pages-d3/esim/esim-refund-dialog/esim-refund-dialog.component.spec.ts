@@ -1,3 +1,4 @@
+import { ChangeDetectorRef, ElementRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { MatDialogRef, MAT_DIALOG_DATA } from '@angular/material/dialog';
 import { TranslateModule } from '@ngx-translate/core';
@@ -35,6 +36,9 @@ describe('EsimRefundDialogComponent — amount validation (BUG-2650)', () => {
         { provide: MatDialogRef, useValue: jasmine.createSpyObj('MatDialogRef', ['close']) },
         { provide: MAT_DIALOG_DATA, useValue: data },
         { provide: EsimService, useValue: service },
+        // Not rendered here, so the view-level tokens the dialog injects (focus after an error, BUG-3882) are stubbed.
+        { provide: ChangeDetectorRef, useValue: { detectChanges: () => undefined } },
+        { provide: ElementRef, useValue: new ElementRef(document.createElement('div')) },
       ],
     });
     // Only the class logic is under test, so the template isn't rendered.

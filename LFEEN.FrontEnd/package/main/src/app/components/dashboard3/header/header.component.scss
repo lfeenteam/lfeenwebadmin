@@ -124,7 +124,8 @@
   &.is-offline {
     border-color: var(--d3-red-200);
     background: var(--d3-danger-soft);
-    color: var(--d3-danger);
+    // Text in red-700: --d3-danger (#E7000B) on the soft red is 4.3:1. The dot keeps --d3-danger (BUG-3842).
+    color: var(--d3-red-700);
 
     .d3-conn-dot { background: var(--d3-danger); box-shadow: 0 0 0 3px rgba(231, 0, 11, 0.15); }
   }

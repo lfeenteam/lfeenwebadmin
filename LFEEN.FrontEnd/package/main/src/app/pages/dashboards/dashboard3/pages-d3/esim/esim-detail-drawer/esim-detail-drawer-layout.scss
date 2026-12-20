@@ -394,7 +394,8 @@ $graphite: linear-gradient(135deg, #64625c 0%, #3a3935 40%, #1c1c1b 100%);
   &.is-text-currency { width: auto; height: 0.75em; }
 }
 
-:host-context(.dark-theme) .ezd-riyal:not(.is-text-currency) { filter: brightness(0) invert(1); }
+// BUG-4535: SAR (#0F172B) needs it as much as the riyal sign.
+:host-context(.dark-theme) .ezd-riyal { filter: brightness(0) invert(1); }
 
 .ezd-paybar {
   display: flex;
@@ -532,4 +533,13 @@ $graphite: linear-gradient(135deg, #64625c 0%, #3a3935 40%, #1c1c1b 100%);
 @media (prefers-reduced-motion: reduce) {
   .ezd-body > *, .ezd-card, .ezd-card::after, .ezd-chip, .ezd-gauge .fg, .ezd-journey li > i, .ezd-journey__fill,
   .ezd-paybar i, .ezd-log li, .ezd-pill.is-active::before { animation: none !important; }
+}
+
+// BUG-4073: print the card still (the float / sheen loop would print mid-motion). These
+// selectors outrank the global print rule in styles.scss, so they need their own copy.
+@media print {
+  .ezd-body > *, .ezd-card, .ezd-card::after, .ezd-chip, .ezd-gauge .fg, .ezd-journey li > i, .ezd-journey__fill,
+  .ezd-paybar i, .ezd-log li, .ezd-pill.is-active::before { animation: none !important; }
+
+  .ezd-card::after { display: none; }
 }

@@ -3,8 +3,9 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { TablerIconsModule } from 'angular-tabler-icons';
+import { EMPTY, Subscription, expand, reduce } from 'rxjs';
 import { BookingService } from '../../services/booking.service';
-import { BookingServiceRequestApiItem } from '../../interfaces/booking.model';
+import { BookingServiceRequestApiItem, BookingServiceRequestListResponse } from '../../interfaces/booking.model';
 import { formatLocalizedDayMonth } from 'src/app/utils/date-format.util';
 import { formatLocalizedNumber } from 'src/app/utils/pagination.util';
 
@@ -18,14 +19,30 @@ interface ServiceRequestView {
   isFree: boolean;
   statusLabel: string;
   statusTone: ServiceRequestStatusTone;
-  /** Cancelled / rejected requests don't count toward the total. */
+  /** Only prices the guest agreed to count toward the total (not proposed / cancelled / rejected). */
   countsTowardTotal: boolean;
+  /** Priced but not yet agreed (e.g. PriceProposed): shown with a «proposed» hint, kept out of the total. */
+  isProposed: boolean;
   rating: number | null;
   ratingLabel: string | null;
   icon: string;
 }
 
 const CLOSED_STATUS_KEYS = ['cancelled', 'canceled', 'rejected'];
+
+/** Fallback when the API doesn't send countsTowardTotal: statuses with an agreed price. */
+const AGREED_PRICE_STATUS_KEYS = [
+  'priceapproved',
+  'paymentpendingmanual',
+  'paidmanually',
+  'releasedtotask',
+  'inprogress',
+  'completed',
+];
+
+/** The API caps pageSize at 50; follow pages so the list and total aren't cut at 50. */
+const SERVICE_REQUESTS_PAGE_SIZE = 50;
+const SERVICE_REQUESTS_MAX_PAGES = 20;
 
 @Component({
   selector: 'app-booking-services-tab',
@@ -44,6 +61,9 @@ export class BookingServicesTabComponent implements OnChanges {
   loading = false;
   loadError = false;
   requests: ServiceRequestView[] = [];
+  /** Server-side count; may exceed requests.length only if the page cap was hit. */
+  totalCount = 0;
+  private loadSub?: Subscription;
 
   ngOnChanges(changes: SimpleChanges): void {
     if (changes['bookingId'] && this.bookingId) {
@@ -64,16 +84,43 @@ export class BookingServicesTabComponent implements OnChanges {
     return (this.translate.currentLang || this.translate.defaultLang) === 'en';
   }
 
+  /** «إعادة المحاولة» after a failed load: asks the API again without closing the drawer. */
+  retry(): void {
+    if (this.bookingId) this.fetchServiceRequests(this.bookingId);
+  }
+
   private fetchServiceRequests(bookingId: string): void {
+    // A late reply from an earlier request (other booking, or the failed try) must not win.
+    this.loadSub?.unsubscribe();
     this.loading = true;
     this.loadError = false;
     this.requests = [];
+    this.totalCount = 0;
 
-    this.bookingService.getBookingServiceRequests(bookingId)
-      .pipe(takeUntilDestroyed(this.destroyRef))
+    this.loadSub = this.bookingService.getBookingServiceRequests(bookingId, 1, SERVICE_REQUESTS_PAGE_SIZE)
+      .pipe(
+        expand(res => {
+          const next = this.nextPageOf(res);
+          return next !== null && next <= SERVICE_REQUESTS_MAX_PAGES
+            ? this.bookingService.getBookingServiceRequests(bookingId, next, SERVICE_REQUESTS_PAGE_SIZE)
+            : EMPTY;
+        }),
+        reduce(
+          (acc, res) => ({
+            items: acc.items.concat(res.data ?? []),
+            totalCount: Math.max(acc.totalCount, res.totalCount ?? 0),
+          }),
+          { items: [] as BookingServiceRequestApiItem[], totalCount: 0 },
+        ),
+        takeUntilDestroyed(this.destroyRef),
+      )
       .subscribe({
-      next: res => {
-        this.requests = res.data.map(item => this.mapRequest(item));
+      next: ({ items, totalCount }) => {
+        // Guard against an item repeated across pages if the list shifted mid-load.
+        const seen = new Set<string>();
+        const unique = items.filter(item => !seen.has(item.externalId) && !!seen.add(item.externalId));
+        this.requests = unique.map(item => this.mapRequest(item));
+        this.totalCount = Math.max(totalCount, this.requests.length);
         this.loading = false;
       },
       error: () => {
@@ -89,20 +136,33 @@ export class BookingServicesTabComponent implements OnChanges {
     const statusKey = (item.statusKey || item.status || '').toLowerCase().replace(/[^a-z]/g, '');
     const isClosed = CLOSED_STATUS_KEYS.includes(statusKey);
     const hasRating = item.isRated && item.overallRating !== null && item.overallRating !== undefined;
+    const isFree = (item.pricingStatus || '').toLowerCase() === 'free';
+    // Prefer the API's flag; fall back to the agreed-price statuses for older API builds.
+    const countsTowardTotal = typeof item.countsTowardTotal === 'boolean'
+      ? item.countsTowardTotal
+      : AGREED_PRICE_STATUS_KEYS.includes(statusKey);
 
     return {
       id: item.externalId,
       name: item.title?.trim() || '-',
       date: this.formatDate(item.createdAtUtc),
       price: item.price,
-      isFree: (item.pricingStatus || '').toLowerCase() === 'free',
+      isFree,
       statusLabel: item.statusLabel?.trim() || item.status || '',
       statusTone: statusKey === 'completed' ? 'done' : isClosed ? 'closed' : 'open',
-      countsTowardTotal: !isClosed,
+      countsTowardTotal,
+      isProposed: !countsTowardTotal && !isClosed && !isFree && item.price !== null && item.price !== undefined,
       rating: hasRating ? item.overallRating : null,
       ratingLabel: hasRating ? (item.overallRatingLabel?.trim() || null) : null,
       icon: this.iconFor(item.requestTypeKey),
     };
+  }
+
+  private nextPageOf(res: BookingServiceRequestListResponse): number | null {
+    if (!res?.data?.length) return null;
+    if (typeof res.nextPage === 'number') return res.nextPage > res.page ? res.nextPage : null;
+    if (res.nextPage === null) return null;
+    return res.page < (res.totalPages ?? 0) ? res.page + 1 : null;
   }
 
   private formatDate(iso: string | null): string {

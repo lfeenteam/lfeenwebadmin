@@ -235,11 +235,11 @@ export class SanctionsLogComponent implements OnInit {
     return plural(this.translate, 'd3.sanctions.history.bookingsCancelled', s.cancelledBookingsCount);
   }
 
-  liftText(s: Sanction): string {
+  /** Who lifted it — the date goes on its own line under it, like the «By» column (BUG-3809). */
+  liftWho(s: Sanction): string {
     if (!s.liftedAtUtc) return '—';
-    const who = s.liftedAutomatically || !s.liftedByAdminName
+    return s.liftedAutomatically || !s.liftedByAdminName
       ? this.translate.instant('d3.sanctions.log.liftedAuto')
       : s.liftedByAdminName;
-    return `${who} · ${this.date(s.liftedAtUtc)}`;
   }
 }

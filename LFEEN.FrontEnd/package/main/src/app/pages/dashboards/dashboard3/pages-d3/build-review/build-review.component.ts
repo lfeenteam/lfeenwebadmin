@@ -1,4 +1,5 @@
-import { Component, DestroyRef, OnDestroy, OnInit, computed, inject } from '@angular/core';
+import { Component, DestroyRef, HostListener, OnDestroy, OnInit, computed, inject } from '@angular/core';
+import { A11yModule } from '@angular/cdk/a11y';
 import { CommonModule, Location } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { TablerIconsModule } from 'angular-tabler-icons';
@@ -9,8 +10,11 @@ import { ReviewBasicInfoComponent } from './review-basic-info/review-basic-info.
 import { ReviewLocationComponent } from './review-location/review-location.component';
 import { ActivatedRoute, Router } from '@angular/router';
 import { BuildingReviewService } from '../../services/building-review.service';
+import { FORBIDDEN_ACTION_KEY } from '../../utils/api-error.util';
+import { isForbiddenError } from '../../utils/transport-error.util';
+import { UnitsService } from '../../services/units.service';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
-import { BuildingReviewInfo, SectionDecisionStatus, SectionReviewResponse } from '../../interfaces/building-card.model';
+import { BuildingReviewInfo, SectionDecisionStatus, SectionReviewResponse, localizedAddressPart } from '../../interfaces/building-card.model';
 import { ToastrService } from 'ngx-toastr';
 import { MatDialog } from '@angular/material/dialog';
 import { ReviewConfirmDialogComponent } from './review-confirm-dialog/review-confirm-dialog.component';
@@ -23,14 +27,16 @@ import { BanListingButtonComponent } from 'src/app/components/dashboard3/ban-lis
 import { ReviewEmptyStateComponent } from 'src/app/components/dashboard3/review-empty-state/review-empty-state.component';
 import { HttpErrorResponse } from '@angular/common/http';
 import { PermissionService } from '../../services/permission.service';
+import { REVIEW_PERMISSION } from 'src/app/guards/page-access';
 import { CopyService } from '../../services/copy.service';
+import { REVIEW_FINAL_NOTES_MAX, reviewTextTooLongMessage } from '../../interfaces/review-text-limits.model';
 
 type SectionView = 'list' | 'basicInfo' | 'images' | 'location' | 'terms' | 'license' | 'final';
 
 @Component({
   selector: 'app-build-review',
   standalone: true,
-  imports: [CommonModule, FormsModule, TablerIconsModule, ReviewImageComponent, ReviewTermsComponent, ReviewLicenseComponent, ReviewBasicInfoComponent, ReviewLocationComponent, TranslateModule, ListingBanBannerComponent, BanListingButtonComponent, ReviewEmptyStateComponent],
+  imports: [A11yModule, CommonModule, FormsModule, TablerIconsModule, ReviewImageComponent, ReviewTermsComponent, ReviewLicenseComponent, ReviewBasicInfoComponent, ReviewLocationComponent, TranslateModule, ListingBanBannerComponent, BanListingButtonComponent, ReviewEmptyStateComponent],
   templateUrl: './build-review.component.html',
   styleUrl: './build-review.component.scss'
 })
@@ -76,13 +82,22 @@ export class BuildReviewComponent implements OnInit, OnDestroy {
   isLoaded = false;
   // The page body (and every decision button in it) renders only once this is 'loaded',
   // so an unknown or deleted building never shows an empty review with a reject button.
-  loadState: 'loading' | 'loaded' | 'notFound' | 'error' = 'loading';
+  loadState: 'loading' | 'loaded' | 'notFound' | 'forbidden' | 'error' = 'loading';
   banReason: string | null = null;
   bannedAt: string | null = null;
   private forcedViewOnly = false;
   private originTab = '';
   private perms = inject(PermissionService);
-  readonly canManage = computed(() => this.perms.canWrite(['properties', 'buildings']));
+  private unitsService = inject(UnitsService);
+  /**
+   * BUG-4095: units of this building waiting for review, fetched when the building is
+   * approved. `building.totalUnits` can't be used for this: it counts every submitted unit,
+   * approved and rejected ones included. Null = the count couldn't be loaded, so the modal
+   * falls back to the plain "Review units now" button.
+   */
+  pendingUnitsCount: number | null = null;
+  /** Every review call of a building needs Properties.Review; Properties.Ban etc. don't (BUG-4116). */
+  readonly canManage = computed(() => this.perms.has(REVIEW_PERMISSION.property));
 
   building: BuildingReviewInfo = {
     id: '',
@@ -117,12 +132,11 @@ export class BuildReviewComponent implements OnInit, OnDestroy {
     return this.translate.currentLang === 'en' ? 'ltr' : 'rtl';
   }
 
-  // The operator field is labelled by account type: a registered company or a sole
-  // proprietorship is an "establishment"; anything else is an individual operator
-  // (same RegisteredEntity/SoleProprietorship split as account.service.ts).
+  // The operator field is labelled by account type: only a registered company is an
+  // "establishment"; SoleProprietorship is the individual account, so it gets "Operator"
+  // (same split as account.service.ts, BUG-4260).
   get operatorLabelKey(): string {
-    const t = this.building.businessType;
-    return t === 'RegisteredEntity' || t === 'SoleProprietorship'
+    return this.building.businessType === 'RegisteredEntity'
       ? 'd3.buildReview.buildingInfo.operatorLabelEstablishment'
       : 'd3.buildReview.buildingInfo.operatorLabelIndividual';
   }
@@ -146,6 +160,11 @@ export class BuildReviewComponent implements OnInit, OnDestroy {
     }
     if (status === 'Rejected') {
       return { labelKey: 'd3.buildReview.status.rejected', icon: 'circle-x', mod: 'rejected' };
+    }
+    // BUG-4500: a live building whose host edited it — it stays published while the
+    // edit waits, so it must not read as a first-time "pending administrative review".
+    if (status === 'HasPendingChanges') {
+      return { labelKey: 'd3.buildReview.status.publishedWithPendingChanges', icon: 'edit', mod: 'pending' };
     }
     if (this.originTab === 'draft' || !status) {
       return { labelKey: 'd3.buildReview.status.draftLabel', icon: 'file-text', mod: 'draft' };
@@ -253,20 +272,24 @@ export class BuildReviewComponent implements OnInit, OnDestroy {
       this.imageError = false;
       this.orgLogoError = false;
       this.buildingService.getPropertyById(this.buildingId).subscribe({ next: data => {
+        // BUG-4181: Ar/En address parts when sent, else the plain fields.
+        const lang = this.translate.currentLang || this.translate.defaultLang || 'ar';
+        const city = localizedAddressPart(data, 'city', lang);
+        const district = localizedAddressPart(data, 'district', lang);
         this.building = {
           id:                  data.externalId,
           name:                data.name,
-          location:            data.formattedAddress || [data.city, data.district].filter(Boolean).join(' - '),
+          location:            localizedAddressPart(data, 'formattedAddress', lang) || [city, district].filter(Boolean).join(' - '),
           organization:        data.accountName ?? '',
           organizationLogoUrl: data.accountLogoUrl,
           totalUnits:          String(data.totalUnits),
           imageUrl:            data.mainPhotoUrl ?? '',
           propertyTypeName:    data.propertyTypeName ?? '',
           businessType:        data.businessType ?? '',
-          region:              data.region ?? '',
-          city:                data.city ?? '',
-          district:            data.district ?? '',
-          streetName:          data.streetName ?? '',
+          region:              localizedAddressPart(data, 'region', lang) ?? '',
+          city:                city ?? '',
+          district:            district ?? '',
+          streetName:          localizedAddressPart(data, 'streetName', lang) ?? '',
           buildingNumber:      data.buildingNumber ?? '',
           postalCode:          data.postalCode ?? '',
           latitude:            data.latitude,
@@ -284,12 +307,14 @@ export class BuildReviewComponent implements OnInit, OnDestroy {
 
         this.reviewSections[1].completed = this.isFinalDecision(data.photosSection.decision);
         this.reviewSections[1].status    = this.mapDecision(data.photosSection.decision);
+        this.reviewSections[1].hasUpdate = this.isPendingUpdate(data.photosSection.decision);
         if (data.photosSection.rejectionReason) {
           this.reviewSections[1].notes = data.photosSection.rejectionReason;
         }
 
         this.reviewSections[3].completed = this.isFinalDecision(data.termsSection.decision);
         this.reviewSections[3].status    = this.mapDecision(data.termsSection.decision);
+        this.reviewSections[3].hasUpdate = this.isPendingUpdate(data.termsSection.decision);
         if (data.termsSection.rejectionReason) {
           this.reviewSections[3].notes = data.termsSection.rejectionReason;
         }
@@ -299,6 +324,7 @@ export class BuildReviewComponent implements OnInit, OnDestroy {
         // than a Pending decision. Drop it from the review flow entirely instead of
         // blocking approval on a section that will never be decided.
         this.reviewSections[4].applicable = !!data.licenseSection;
+        this.reviewSections[4].hasUpdate  = !!data.licenseSection && this.isPendingUpdate(data.licenseSection.decision);
         if (data.licenseSection) {
           this.reviewSections[4].completed = this.isFinalDecision(data.licenseSection.decision);
           this.reviewSections[4].status    = this.mapDecision(data.licenseSection.decision);
@@ -313,12 +339,14 @@ export class BuildReviewComponent implements OnInit, OnDestroy {
 
         this.reviewSections[0].completed = this.isFinalDecision(data.basicDataSection.decision);
         this.reviewSections[0].status    = this.mapDecision(data.basicDataSection.decision);
+        this.reviewSections[0].hasUpdate = this.isPendingUpdate(data.basicDataSection.decision);
         if (data.basicDataSection.rejectionReason) {
           this.reviewSections[0].notes = data.basicDataSection.rejectionReason;
         }
 
         this.reviewSections[2].completed = this.isFinalDecision(data.locationSection.decision);
         this.reviewSections[2].status    = this.mapDecision(data.locationSection.decision);
+        this.reviewSections[2].hasUpdate = this.isPendingUpdate(data.locationSection.decision);
         if (data.locationSection.rejectionReason) {
           this.reviewSections[2].notes = data.locationSection.rejectionReason;
         }
@@ -328,7 +356,9 @@ export class BuildReviewComponent implements OnInit, OnDestroy {
       }, error: (err: HttpErrorResponse) => {
         // A reload that fails (language switch, ban change) keeps the page already shown.
         if (this.isLoaded) return;
-        this.loadState = err?.status === 404 || err?.status === 400 ? 'notFound' : 'error';
+        this.loadState = err?.status === 404 || err?.status === 400 ? 'notFound'
+          : err?.status === 403 ? 'forbidden' // BUG-3836
+          : 'error';
       } });
     } else {
       this.loadState = 'notFound';
@@ -351,6 +381,13 @@ export class BuildReviewComponent implements OnInit, OnDestroy {
     return decision === 'Approved' || decision === 'Rejected';
   }
 
+  // BUG-4500: the host edited a section that was already decided. It still counts as
+  // pending (progress, gating and "next" are unchanged); only its label differs, so the
+  // admin doesn't read it as a new section nobody has looked at yet.
+  private isPendingUpdate(decision: SectionDecisionStatus): boolean {
+    return decision === 'PendingUpdate' || decision === 'HasPendingChanges';
+  }
+
   private mapDecision(decision: SectionDecisionStatus): 'pending' | 'accepted' | 'rejected' {
     switch (decision) {
       case 'Approved': return 'accepted';
@@ -370,6 +407,9 @@ export class BuildReviewComponent implements OnInit, OnDestroy {
     // False when this property doesn't require this section at all (currently only
     // the license section, for property types that have no license requirement).
     applicable: boolean;
+    // BUG-4500: pending because the host edited it after a decision (PendingUpdate),
+    // not because it was never reviewed. Only changes the label.
+    hasUpdate: boolean;
   }[] = [
     {
       index:      0,
@@ -378,16 +418,20 @@ export class BuildReviewComponent implements OnInit, OnDestroy {
       completed:  false,
       status:     'pending',
       notes:      '',
-      applicable: true
+      applicable: true,
+      hasUpdate:  false
     },
     {
       index:     1,
-      iconUrl:   'assets/images/svgs/SVG.svg',
+      // BUG-4507: theme-coloured tabler icon; the old <img> SVG had a fixed #111110
+      // stroke that vanished on the dark-mode icon box.
+      tablerIcon: 'photo',
       titleKey:  'd3.buildReview.sections.photosTitle',
       completed: false,
       status:    'pending',
       notes:     '',
-      applicable: true
+      applicable: true,
+      hasUpdate:  false
     },
     {
       index:      2,
@@ -396,27 +440,50 @@ export class BuildReviewComponent implements OnInit, OnDestroy {
       completed:  false,
       status:     'pending',
       notes:      '',
-      applicable: true
+      applicable: true,
+      hasUpdate:  false
     },
     {
       index:     3,
-      iconUrl:   'assets/images/svgs/SVG (1).svg',
+      tablerIcon: 'file-text',
       titleKey:  'd3.buildReview.sections.termsTitle',
       completed: false,
       status:    'pending',
       notes:     '',
-      applicable: true
+      applicable: true,
+      hasUpdate:  false
     },
     {
       index:     4,
-      iconUrl:   'assets/images/svgs/SVG (2).svg',
+      tablerIcon: 'license',
       titleKey:  'd3.buildReview.sections.licenseTitle',
       completed: false,
       status:    'pending',
       notes:     '',
-      applicable: true
+      applicable: true,
+      hasUpdate:  false
     }
   ];
+
+  // ── Section labels (BUG-4500: an edited section reads "update pending review") ──
+  sectionStatusKey(section: { status: string; hasUpdate: boolean }): string {
+    if (section.status === 'accepted') return 'd3.buildReview.sections.statusAccepted';
+    if (section.status === 'rejected') return 'd3.buildReview.sections.statusRejected';
+    return section.hasUpdate ? 'd3.buildReview.sections.statusPendingUpdate' : 'd3.buildReview.sections.statusPending';
+  }
+
+  sectionStatusMod(section: { status: string; hasUpdate: boolean }): string {
+    if (section.status === 'accepted') return 'approved';
+    if (section.status === 'rejected') return 'rejected';
+    return section.hasUpdate ? 'pending' : 'draft';
+  }
+
+  sectionNoteKey(section: { status: string; hasUpdate: boolean }): string {
+    if (section.status === 'accepted') return 'd3.buildReview.layout.acceptedNote';
+    return section.status === 'pending' && section.hasUpdate
+      ? 'd3.buildReview.layout.pendingUpdateNote'
+      : 'd3.buildReview.layout.pendingNote';
+  }
 
   // The list view, progress bar, and approve/reject gating should only consider
   // sections that actually apply to this property (see `applicable` above).
@@ -426,6 +493,7 @@ export class BuildReviewComponent implements OnInit, OnDestroy {
 
   finalRejectionNotes = '';
   finalNotes = '';
+  readonly finalNotesMax = REVIEW_FINAL_NOTES_MAX;
   isFinalSubmitting = false;
   showSuccessModal = false;
 
@@ -586,6 +654,7 @@ export class BuildReviewComponent implements OnInit, OnDestroy {
     const hasRejection = result?.decision === 'Rejected';
     this.reviewSections[index].completed = true;
     this.reviewSections[index].status    = hasRejection ? 'rejected' : 'accepted';
+    this.reviewSections[index].hasUpdate = false;
 
     // `canFinalApprove` is loaded with the initial property details. After the
     // reviewer decides the last section, keeping that old value prevents the
@@ -658,10 +727,10 @@ export class BuildReviewComponent implements OnInit, OnDestroy {
     this.isFinalSubmitting = true;
     request.subscribe({
       next: () => {
-        this.isFinalSubmitting = false;
         if (decision === 'Approved') {
-          this.showSuccessModal = true;
+          this.openSuccessModal();
         } else {
+          this.isFinalSubmitting = false;
           this.toastr.success(this.translate.instant('d3.buildReview.finalDecision.rejectSuccess'));
           this.router.navigate(['../../buildings'], { relativeTo: this.route });
         }
@@ -681,13 +750,40 @@ export class BuildReviewComponent implements OnInit, OnDestroy {
         // Banned elsewhere while this page was open: reload so the page locks itself
         // and shows the Unban action.
         if (errorCode === 'LISTING_BANNED' || errorCode === 'IsBanned') this.loadProperty();
-        this.toastr.error(this.translate.instant(keyByCode[errorCode] ?? 'd3.toast.errorOp'));
+        // BUG-3836: a 403 with no known code reads "no permission", not the generic failure.
+        const fallbackKey = isForbiddenError(err) ? FORBIDDEN_ACTION_KEY : 'd3.toast.errorOp';
+        this.toastr.error(reviewTextTooLongMessage(errorCode, this.translate)
+          ?? this.translate.instant(keyByCode[errorCode] ?? fallbackKey));
       }
     });
   }
 
+  /**
+   * BUG-4095: the modal opens once the pending-units count is in, so it renders its final
+   * buttons right away (focus lands on the right one and never jumps). The approval itself
+   * already succeeded: a failed count only drops the number from the button.
+   */
+  private openSuccessModal(): void {
+    const show = (count: number | null) => {
+      this.pendingUnitsCount = count;
+      this.isFinalSubmitting = false;
+      this.showSuccessModal = true;
+    };
+    if (!this.buildingId) { show(null); return; }
+    this.unitsService.countPendingUnits(this.buildingId)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({ next: count => show(count), error: () => show(null) });
+  }
+
   goToUnits(): void {
-    this.router.navigate(['../../units'], { relativeTo: this.route });
+    // BUG-4095: open the "new" tab narrowed to this building (same URL params as BUG-4096),
+    // so the list matches the count shown on the button.
+    this.router.navigate(['../../units'], {
+      relativeTo: this.route,
+      queryParams: this.buildingId
+        ? { tab: 'new', property: this.buildingId, propertyName: this.building.name || null }
+        : { tab: 'new' }
+    });
     this.showSuccessModal = false;
   }
 
@@ -695,5 +791,12 @@ export class BuildReviewComponent implements OnInit, OnDestroy {
     this.showSuccessModal = false;
     this.buildingService.setTab('published');
     this.router.navigate(['../../buildings'], { relativeTo: this.route });
+  }
+
+  /** BUG-4093: Esc on the "building approved" modal does what "Later" does. */
+  @HostListener('document:keydown.escape')
+  onSuccessModalEscape(): void {
+    if (!this.showSuccessModal) return;
+    this.closeModal();
   }
 }

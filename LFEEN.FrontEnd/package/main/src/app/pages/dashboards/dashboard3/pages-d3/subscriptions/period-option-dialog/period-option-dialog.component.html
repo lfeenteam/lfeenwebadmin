@@ -29,20 +29,24 @@
         }
       </div>
       <div class="field-input-wrap">
-        <input id="po-days" type="number" min="1" step="1" class="field-input" placeholder="30" [(ngModel)]="durationInDays" />
+        <!-- text + appNumericInput, not type=number: that drops Arabic digits «١٤» (BUG-3887) -->
+        <input id="po-days" type="text" inputmode="numeric" appNumericInput="decimal" class="field-input" placeholder="30" [(ngModel)]="durationInDays"
+          [appFieldError]="durationError" fieldErrorId="po-days-err" />
         <span class="field-suffix">{{ 'd3.periodOption.days' | translate }}</span>
       </div>
-      @if (durationError) { <span class="field-error">{{ 'd3.periodOption.errors.duration' | translate }}</span> }
+      @if (durationError) { <span class="field-error" id="po-days-err" role="alert">{{ 'd3.periodOption.errors.duration' | translate }}</span> }
     </div>
 
     <div class="form-grid">
       <div class="form-field">
         <label class="field-label" for="po-name-ar">{{ 'd3.periodOption.nameAr' | translate }} *</label>
-        <input id="po-name-ar" type="text" class="field-input" placeholder="شهر واحد" [(ngModel)]="nameAr" />
+        <input id="po-name-ar" type="text" class="field-input" placeholder="شهر واحد" [attr.maxlength]="nameMax" [(ngModel)]="nameAr" />
+        @if (atLimit(nameAr, nameMax)) { <span class="field-error is-note limit-hint">{{ 'd3.subscriptionErrors.maxLength' | translate: { max: nameMax } }}</span> }
       </div>
       <div class="form-field">
         <label class="field-label" for="po-name-en">{{ 'd3.periodOption.nameEn' | translate }} *</label>
-        <input id="po-name-en" type="text" class="field-input" dir="ltr" placeholder="1 Month" [(ngModel)]="nameEn" />
+        <input id="po-name-en" type="text" class="field-input" dir="ltr" placeholder="1 Month" [attr.maxlength]="nameMax" [(ngModel)]="nameEn" />
+        @if (atLimit(nameEn, nameMax)) { <span class="field-error is-note limit-hint">{{ 'd3.subscriptionErrors.maxLength' | translate: { max: nameMax } }}</span> }
       </div>
     </div>
 
@@ -50,15 +54,17 @@
       <div class="form-field">
         <label class="field-label" for="po-price">{{ (hasDiscount ? 'd3.periodOption.priceAfterDiscount' : 'd3.periodOption.price') | translate }} *</label>
         <div class="field-input-wrap">
-          <input id="po-price" type="number" min="0.01" step="0.01" class="field-input" placeholder="0" [(ngModel)]="price" />
+          <input id="po-price" type="text" inputmode="decimal" appNumericInput="decimal" class="field-input" placeholder="0" [(ngModel)]="price"
+            [appFieldError]="priceError" fieldErrorId="po-price-err" />
           <img [src]="currencyIconSrc" alt="" class="field-suffix-icon" />
         </div>
-        @if (priceError) { <span class="field-error">{{ 'd3.periodOption.errors.price' | translate }}</span> }
+        @if (priceError) { <span class="field-error" id="po-price-err" role="alert">{{ priceError | translate }}</span> }
       </div>
       <div class="form-field">
         <label class="field-label" for="po-order">{{ 'd3.periodOption.displayOrder' | translate }} *</label>
-        <input id="po-order" type="number" min="0" step="1" class="field-input" [(ngModel)]="displayOrder" />
-        @if (displayOrderError) { <span class="field-error">{{ 'd3.serviceForm.errors.displayOrder' | translate }}</span> }
+        <input id="po-order" type="text" inputmode="numeric" appNumericInput="decimal" class="field-input" [(ngModel)]="displayOrder"
+          [appFieldError]="displayOrderError" fieldErrorId="po-order-err" />
+        @if (displayOrderError) { <span class="field-error" id="po-order-err" role="alert">{{ 'd3.serviceForm.errors.displayOrder' | translate }}</span> }
       </div>
     </div>
 
@@ -76,15 +82,16 @@
       <div class="form-field">
         <label class="field-label" for="po-discount">{{ 'd3.periodOption.discountValue' | translate }} *</label>
         <div class="field-input-wrap">
-          <input id="po-discount" type="number" min="0.01" step="0.01" class="field-input" placeholder="0"
-            [attr.max]="isPercentDiscount ? 99.99 : null" [(ngModel)]="discountValue" />
+          <input id="po-discount" type="text" inputmode="decimal" appNumericInput="decimal" class="field-input" placeholder="0"
+            [(ngModel)]="discountValue"
+            [appFieldError]="discountError" fieldErrorId="po-discount-err" />
           @if (isPercentDiscount) {
             <span class="field-suffix">%</span>
           } @else {
             <img [src]="currencyIconSrc" alt="" class="field-suffix-icon" />
           }
         </div>
-        @if (discountError) { <span class="field-error">{{ discountError | translate }}</span> }
+        @if (discountError) { <span class="field-error" id="po-discount-err" role="alert">{{ discountError | translate }}</span> }
       </div>
 
       @if (originalPricePreview !== null && price !== null) {

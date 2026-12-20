@@ -3,6 +3,7 @@ import * as signalR from '@microsoft/signalr';
 import { Subject } from 'rxjs';
 import { LoginService } from './login/login.service';
 import { environment } from 'src/environments/environment';
+import { ENDLESS_HUB_RETRY, hubRetryDelay } from './hub-retry.util';
 
 export interface HubMessageAttachment {
   fileName: string;
@@ -84,6 +85,13 @@ export interface TypingIndicatorEvent {
   isTyping: boolean;
 }
 
+/** BUG-4028: someone joined (ParticipantOnline) or left (ParticipantOffline) the chat room
+ * this connection is in. Like TypingIndicator it carries no chat id. */
+export interface ParticipantPresenceEvent {
+  userId: string;
+  isAgent: boolean;
+}
+
 // Single shared SignalR connection for the Client Support Hub. Connect once when
 // entering the d3 section (AppDashboard3Component) and keep it alive across
 // navigation — do not reconnect per ticket/component per the API's integration guide.
@@ -103,6 +111,8 @@ export class ClientSupportHubService {
   private readonly _sessionResolved = new Subject<SessionResolvedEvent>();
   private readonly _messagesSeen = new Subject<MessagesSeenEvent>();
   private readonly _typingIndicator = new Subject<TypingIndicatorEvent>();
+  private readonly _participantOnline = new Subject<ParticipantPresenceEvent>();
+  private readonly _participantOffline = new Subject<ParticipantPresenceEvent>();
 
   readonly newClientTicket$ = this._newClientTicket.asObservable();
   readonly sessionEscalated$ = this._sessionEscalated.asObservable();
@@ -114,51 +124,143 @@ export class ClientSupportHubService {
   readonly sessionResolved$ = this._sessionResolved.asObservable();
   readonly messagesSeen$ = this._messagesSeen.asObservable();
   readonly typingIndicator$ = this._typingIndicator.asObservable();
+  readonly participantOnline$ = this._participantOnline.asObservable();
+  readonly participantOffline$ = this._participantOffline.asObservable();
+
+  /** Fires after the connection comes back (automatic reconnect or a fresh start) — the hub
+   * never replays what was sent while it was down, so screens re-read their data from REST. */
+  private readonly _resynced = new Subject<void>();
+  readonly resynced$ = this._resynced.asObservable();
 
   readonly connected = signal(false);
+  /** True only while a connection that should be up is down (not during the very first
+   * connect), so screens can show a "reconnecting" hint without flashing it on load. */
+  readonly reconnecting = signal(false);
+
+  private restartTimer: ReturnType<typeof setTimeout> | null = null;
+  private restartAttempt = 0;
 
   constructor(private loginService: LoginService) {
     // The login page lives inside Dashboard3Component, so its ngOnDestroy doesn't run
     // on logout — close the hub here, or it stays open (and reconnecting) signed out.
     this.loginService.loggingOut$.subscribe(() => this.disconnect());
+
+    // BUG-4027: bring a closed connection back as soon as the network or the tab returns,
+    // instead of waiting for the next scheduled retry (or a reload).
+    if (typeof window !== 'undefined') {
+      window.addEventListener('online', () => this.ensureConnected());
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') this.ensureConnected();
+      });
+    }
   }
 
   connect(): void {
-    if (this.connection) return;
+    if (this.connection) {
+      // Called on every navigation — a connection that's down gets another try.
+      this.ensureConnected();
+      return;
+    }
 
     const connection = new signalR.HubConnectionBuilder()
       .withUrl(`${environment.apiBaseUrl}/hubs/client-support`, {
         accessTokenFactory: () => this.loginService.getToken() ?? '',
       })
-      .withAutomaticReconnect()
+      .withAutomaticReconnect(ENDLESS_HUB_RETRY)
       .build();
 
     this.registerHandlers(connection);
 
     connection.onreconnected(() => {
+      if (this.connection !== connection) return;
       this.connected.set(true);
+      this.reconnecting.set(false);
       if (this.joinedChatId) {
         connection.invoke('JoinChat', this.joinedChatId).catch(() => undefined);
       }
+      this._resynced.next();
     });
-    connection.onreconnecting(() => this.connected.set(false));
-    connection.onclose(() => this.connected.set(false));
+    connection.onreconnecting(() => {
+      if (this.connection !== connection) return;
+      this.connected.set(false);
+      this.reconnecting.set(true);
+    });
+    connection.onclose(() => {
+      // disconnect() drops this.connection before stopping, so only an unexpected close
+      // (e.g. the server closed it with an error) gets here with it still current.
+      if (this.connection !== connection) return;
+      this.connected.set(false);
+      this.reconnecting.set(true);
+      this.scheduleRestart();
+    });
 
     this.connection = connection;
-    this.startPromise = connection
-      .start()
-      .then(() => this.connected.set(true))
-      .catch(() => {
-        this.connected.set(false);
-      });
+    this.restartAttempt = 0;
+    this.startConnection(connection, false);
   }
 
   disconnect(): void {
+    this.clearRestartTimer();
+    this.restartAttempt = 0;
     this.joinedChatId = null;
-    this.connection?.stop();
+    const connection = this.connection;
+    // Cleared before stop(): stopping a reconnecting connection fires onclose synchronously,
+    // and it must not read as an unexpected close and schedule a restart.
     this.connection = null;
     this.startPromise = null;
     this.connected.set(false);
+    this.reconnecting.set(false);
+    connection?.stop().catch(() => undefined);
+  }
+
+  /** Starts the current connection again if it's fully closed. No-op while it's connected,
+   * connecting or already reconnecting on its own. */
+  private ensureConnected(): void {
+    const connection = this.connection;
+    if (!connection || connection.state !== signalR.HubConnectionState.Disconnected) return;
+    this.clearRestartTimer();
+    this.startConnection(connection, true);
+  }
+
+  private startConnection(connection: signalR.HubConnection, isRestart: boolean): void {
+    this.startPromise = connection
+      .start()
+      .then(() => {
+        if (this.connection !== connection) return;
+        this.restartAttempt = 0;
+        this.connected.set(true);
+        this.reconnecting.set(false);
+        if (!isRestart) return;
+        // A fresh connection has a new id and isn't in any chat room yet.
+        if (this.joinedChatId) {
+          connection.invoke('JoinChat', this.joinedChatId).catch(() => undefined);
+        }
+        this._resynced.next();
+      })
+      .catch(() => {
+        if (this.connection !== connection) return;
+        this.connected.set(false);
+        // Automatic reconnect only covers a connection that was up — a failed start
+        // (offline, server down, deploy) needs its own retry.
+        if (isRestart) this.reconnecting.set(true);
+        this.scheduleRestart();
+      });
+  }
+
+  private scheduleRestart(): void {
+    if (this.restartTimer || !this.connection) return;
+    const delay = hubRetryDelay(this.restartAttempt++);
+    this.restartTimer = setTimeout(() => {
+      this.restartTimer = null;
+      this.ensureConnected();
+    }, delay);
+  }
+
+  private clearRestartTimer(): void {
+    if (this.restartTimer) {
+      clearTimeout(this.restartTimer);
+      this.restartTimer = null;
+    }
   }
 
   joinChat(chatExternalId: string | null | undefined): Promise<void> {
@@ -198,6 +300,8 @@ export class ClientSupportHubService {
     connection.on('SessionResolved', (payload: SessionResolvedEvent) => this._sessionResolved.next(payload));
     connection.on('MessagesSeen', (payload: MessagesSeenEvent) => this._messagesSeen.next(payload));
     connection.on('TypingIndicator', (payload: TypingIndicatorEvent) => this._typingIndicator.next(payload));
+    connection.on('ParticipantOnline', (payload: ParticipantPresenceEvent) => this._participantOnline.next(payload));
+    connection.on('ParticipantOffline', (payload: ParticipantPresenceEvent) => this._participantOffline.next(payload));
   }
 
   private invoke(method: string, ...args: unknown[]): Promise<void> {

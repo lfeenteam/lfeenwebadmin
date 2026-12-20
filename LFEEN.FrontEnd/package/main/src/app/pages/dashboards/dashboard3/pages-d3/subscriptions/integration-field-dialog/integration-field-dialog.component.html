@@ -7,11 +7,13 @@
     <div class="form-grid">
       <div class="form-field">
         <label class="field-label" for="if-label-ar">{{ 'd3.integrationField.labelAr' | translate }} *</label>
-        <input id="if-label-ar" type="text" class="field-input" placeholder="اسم المستخدم" [(ngModel)]="labelAr" />
+        <input id="if-label-ar" type="text" class="field-input" placeholder="اسم المستخدم" [attr.maxlength]="labelMax" [(ngModel)]="labelAr" />
+        @if (atLimit(labelAr, labelMax)) { <span class="field-note limit-hint">{{ 'd3.subscriptionErrors.maxLength' | translate: { max: labelMax } }}</span> }
       </div>
       <div class="form-field">
         <label class="field-label" for="if-label-en">{{ 'd3.integrationField.labelEn' | translate }} *</label>
-        <input id="if-label-en" type="text" class="field-input" dir="ltr" placeholder="Username" [(ngModel)]="labelEn" />
+        <input id="if-label-en" type="text" class="field-input" dir="ltr" placeholder="Username" [attr.maxlength]="labelMax" [(ngModel)]="labelEn" />
+        @if (atLimit(labelEn, labelMax)) { <span class="field-note limit-hint">{{ 'd3.subscriptionErrors.maxLength' | translate: { max: labelMax } }}</span> }
       </div>
     </div>
 
@@ -19,8 +21,13 @@
       <div class="form-field">
         <label class="field-label" for="if-key">{{ 'd3.integrationField.key' | translate }} *</label>
         <input id="if-key" type="text" class="field-input" dir="ltr" placeholder="ntmp_username"
-          [attr.maxlength]="keyMax" [(ngModel)]="key" />
-        @if (keyError) { <span class="field-error">{{ keyError | translate }}</span> }
+          [attr.maxlength]="keyMax" [(ngModel)]="key"
+          [appFieldError]="keyError" fieldErrorId="if-key-err" />
+        @if (keyError) {
+          <span class="field-error" id="if-key-err" role="alert">{{ keyError | translate }}</span>
+        } @else if (atLimit(key, keyMax)) {
+          <span class="field-note limit-hint">{{ 'd3.subscriptionErrors.maxLength' | translate: { max: keyMax } }}</span>
+        }
       </div>
       <div class="form-field">
         <span class="field-label">{{ 'd3.subscriptions.serviceSettings.integration.dataType' | translate }}</span>
@@ -35,7 +42,7 @@
     <!-- Required or optional: an explicit choice, nothing preselected -->
     <div class="form-field">
       <span class="field-label" id="if-required-label">{{ 'd3.integrationField.requiredQuestion' | translate }} *</span>
-      <div class="choice-grid" role="radiogroup" aria-labelledby="if-required-label">
+      <div class="choice-grid" role="radiogroup" appRovingFocus aria-labelledby="if-required-label">
         <button type="button" class="choice-card" role="radio"
           [class.active]="isRequired === true" [attr.aria-checked]="isRequired === true"
           (click)="isRequired = true">

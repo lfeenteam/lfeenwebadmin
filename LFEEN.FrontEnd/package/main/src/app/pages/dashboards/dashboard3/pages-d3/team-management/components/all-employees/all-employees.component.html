@@ -15,16 +15,17 @@
                 </div>
               }
               <div>
-                <div class="d-flex align-items-center gap-6">
-                  <h6 class="m-0 employee-name" dir="auto">{{ element.fullName }}</h6>
-                  @if (element.roles?.[0]?.isManagerRole) {
+                <div class="d-flex align-items-center gap-6 emp-name-row">
+                  <!-- BUG-4539: a table cell value, not a heading. -->
+                  <span class="m-0 employee-name" dir="auto">{{ element.fullName }}</span>
+                  @if (isManager(element)) {
                     <span class="manager-chip">
                       <i-tabler name="crown" class="crown-icon"></i-tabler>
                       {{ 'd3.teamManagement.managerBadge' | translate }}
                     </span>
                   }
                 </div>
-                <span class="f-s-12 text-muted employee-email" dir="auto">{{ element.email }}</span>
+                <span class="f-s-12 text-muted employee-email" dir="auto" [title]="element.email">{{ element.email }}</span>
               </div>
             </div>
           </td>
@@ -71,35 +72,47 @@
 
         <!-- Action Column -->
         <ng-container matColumnDef="action">
-          <th mat-header-cell *matHeaderCellDef></th>
+          <th mat-header-cell *matHeaderCellDef><span class="tw-sr-only">{{ 'common.actions' | translate }}</span></th>
           <td mat-cell *matCellDef="let element">
-            <button mat-icon-button [matMenuTriggerFor]="menu" #trigger="matMenuTrigger"
+            <!-- BUG-4116: each item needs its own permission; no ⋮ on a row with no item. -->
+            @if (hasRowActions(element)) {
+            <!-- #menuBtn: the edit/toggle/delete dialogs give focus back to it on close (BUG-4237). -->
+            <button mat-icon-button [matMenuTriggerFor]="menu" #trigger="matMenuTrigger" #menuBtn
                     class="action-btn" [class.menu-open]="trigger.menuOpen"
                     [attr.aria-label]="'d3.teamManagement.table.employeeActionsAria' | translate: { name: element.fullName }">
               <i-tabler name="dots-vertical" class="icon-18 icon-muted"></i-tabler>
             </button>
             <mat-menu #menu="matMenu" xPosition="before" class="emp-row-menu">
-              <button mat-menu-item class="menu-neutral" (click)="onEdit(element)">
-                <i-tabler name="edit" class="icon-16"></i-tabler>
-                <span>{{ 'common.edit' | translate }}</span>
-              </button>
-              @if (element.isActive) {
-                <button mat-menu-item class="menu-warn" (click)="onToggleStatus(element)">
-                  <i-tabler name="user-off" class="icon-16"></i-tabler>
-                  <span>{{ 'common.deactivate' | translate }}</span>
-                </button>
-              } @else {
-                <button mat-menu-item class="menu-success" (click)="onToggleStatus(element)">
-                  <i-tabler name="user-check" class="icon-16"></i-tabler>
-                  <span>{{ 'common.activate' | translate }}</span>
+              @if (actions.update) {
+                <button mat-menu-item class="menu-neutral" (click)="onEdit(element, menuBtn)">
+                  <i-tabler name="edit" class="icon-16"></i-tabler>
+                  <span>{{ 'common.edit' | translate }}</span>
                 </button>
               }
-              <div class="menu-sep"></div>
-              <button mat-menu-item class="menu-danger" (click)="onDelete(element)">
-                <i-tabler name="trash" class="icon-16"></i-tabler>
-                <span>{{ 'common.delete' | translate }}</span>
-              </button>
+              @if (canToggle(element)) {
+                @if (element.isActive) {
+                  <button mat-menu-item class="menu-warn" (click)="onToggleStatus(element, menuBtn)">
+                    <i-tabler name="user-off" class="icon-16"></i-tabler>
+                    <span>{{ 'common.deactivate' | translate }}</span>
+                  </button>
+                } @else {
+                  <button mat-menu-item class="menu-success" (click)="onToggleStatus(element, menuBtn)">
+                    <i-tabler name="user-check" class="icon-16"></i-tabler>
+                    <span>{{ 'common.activate' | translate }}</span>
+                  </button>
+                }
+              }
+              @if (canDelete(element)) {
+                @if (actions.update || canToggle(element)) {
+                  <div class="menu-sep"></div>
+                }
+                <button mat-menu-item class="menu-danger" (click)="onDelete(element, menuBtn)">
+                  <i-tabler name="trash" class="icon-16"></i-tabler>
+                  <span>{{ 'common.delete' | translate }}</span>
+                </button>
+              }
             </mat-menu>
+            }
           </td>
         </ng-container>
 
@@ -119,9 +132,9 @@
             } @else {
               <div class="empty-state">
                 <img src="assets/images/backgrounds/employee.jpg" alt="no employees" class="empty-state-img" />
-                <h5>{{ 'd3.teamManagement.noEmployees.title' | translate }}</h5>
+                <h2>{{ 'd3.teamManagement.noEmployees.title' | translate }}</h2>
                 <p>{{ 'd3.teamManagement.noEmployees.description' | translate }}</p>
-                @if (canManage) {
+                @if (actions.create) {
                   <button class="add-first-btn" (click)="onAddEmployee()">
                     <i-tabler name="plus" class="icon-18"></i-tabler>
                     {{ 'd3.teamManagement.noEmployees.addFirstBtn' | translate }}

@@ -52,7 +52,7 @@
       @if (sending()) {
         <span>{{ 'd3.profile.twoFactor.emailDialog.sending' | translate }}</span>
       } @else if (resendIn() > 0) {
-        <span>{{ 'd3.loginPage.twoFactor.resendIn' | translate: { seconds: resendIn() } }}</span>
+        <span>{{ 'd3.loginPage.twoFactor.resendIn' | appPlural: resendIn() }}</span>
       } @else {
         <span>{{ 'd3.profile.twoFactor.emailDialog.noCode' | translate }}</span>
         <button type="button" (click)="sendCode()">

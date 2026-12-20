@@ -11,6 +11,8 @@ import { UnitsService } from '../../../services/units.service';
 import { transportErrorMessage } from '../../../utils/transport-error.util';
 import { UnitAutoApprovalSettings } from '../../../interfaces/unit-card.model';
 import { appLocale } from 'src/app/utils/locale-format.util';
+import { maxDecimalsValidator } from '../../../utils/number-validators';
+import { NumericInputDirective } from '../../../directives/numeric-input.directive';
 
 type SettingsField = 'pricingTolerancePercent' | 'depositTolerancePercent';
 
@@ -23,7 +25,7 @@ const EXAMPLE_BASE: Record<SettingsField, number> = {
 @Component({
   selector: 'app-auto-approval-settings-dialog',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, MaterialModule, TablerIconsModule, TranslateModule],
+  imports: [CommonModule, ReactiveFormsModule, MaterialModule, TablerIconsModule, TranslateModule, NumericInputDirective],
   templateUrl: './auto-approval-settings-dialog.component.html',
   styleUrl: './auto-approval-settings-dialog.component.scss'
 })
@@ -36,9 +38,10 @@ export class AutoApprovalSettingsDialogComponent implements OnInit {
 
   readonly fields: SettingsField[] = ['pricingTolerancePercent', 'depositTolerancePercent'];
 
+  // Both columns are decimal(5,2), so a third decimal place (12.555) would be rounded on save.
   readonly form = this.fb.group({
-    pricingTolerancePercent: this.fb.control<number | null>(null, [Validators.required, Validators.min(0), Validators.max(100)]),
-    depositTolerancePercent: this.fb.control<number | null>(null, [Validators.required, Validators.min(0), Validators.max(100)]),
+    pricingTolerancePercent: this.fb.control<number | null>(null, [Validators.required, Validators.min(0), Validators.max(100), maxDecimalsValidator(2)]),
+    depositTolerancePercent: this.fb.control<number | null>(null, [Validators.required, Validators.min(0), Validators.max(100), maxDecimalsValidator(2)]),
   });
 
   isLoading = true;
@@ -90,6 +93,13 @@ export class AutoApprovalSettingsDialogComponent implements OnInit {
   hasError(field: SettingsField): boolean {
     const control = this.form.controls[field];
     return control.invalid && (control.dirty || control.touched);
+  }
+
+  /** The message for an invalid field: too many decimal places, or out of the 0–100 range. */
+  fieldErrorKey(field: SettingsField): string {
+    return this.form.controls[field].hasError('maxDecimals')
+      ? 'd3.allUnits.autoApproval.errors.decimals'
+      : 'd3.allUnits.autoApproval.errors.range';
   }
 
   /** "100 → 75 – 125" for the sample base value, or null while the input isn't a valid percentage. */

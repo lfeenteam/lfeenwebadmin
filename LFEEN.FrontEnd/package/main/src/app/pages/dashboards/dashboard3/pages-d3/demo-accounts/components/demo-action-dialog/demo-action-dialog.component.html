@@ -52,8 +52,9 @@
                     [attr.aria-label]="'d3.demoAccounts.create.decrease' | translate" (click)="stepDays(-1)">
               <i-tabler name="minus" class="icon-16"></i-tabler>
             </button>
-            <input id="da-extend-days" name="days" type="number" class="da-input" dir="ltr" inputmode="numeric"
-                   [min]="limits.minDays" [max]="limits.maxDays" step="1" [class.invalid]="fieldError || !daysValid"
+            <!-- text + appNumericInput, not type=number: that drops Arabic digits «١٤» (BUG-3887) -->
+            <input id="da-extend-days" name="days" type="text" class="da-input" dir="ltr" inputmode="numeric"
+                   appNumericInput="decimal" [class.invalid]="fieldError || !daysValid"
                    [disabled]="submitting" [(ngModel)]="days" (ngModelChange)="fieldError = null" />
             <button type="button" class="da-btn sm" [disabled]="submitting || (days ?? 0) >= limits.maxDays"
                     [attr.aria-label]="'d3.demoAccounts.create.increase' | translate" (click)="stepDays(1)">

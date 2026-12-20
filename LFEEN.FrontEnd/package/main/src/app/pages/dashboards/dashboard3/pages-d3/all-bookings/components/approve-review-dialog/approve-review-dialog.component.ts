@@ -14,11 +14,13 @@ import {
   MIN_BLOCKED_WORD_LENGTH,
   REVIEW_TARGET_FIELD_LABEL_KEY,
   ReviewReportItem,
+  hasReviewReportComment,
   isReviewReportGone,
   normalizeReviewChar,
   normalizeReviewText,
   reviewReportErrorCode,
   reviewReportErrorMessage,
+  reviewReportImageUrl,
 } from '../../interfaces/review-report.model';
 
 /** 'approved' on success; 'gone' when the reports were already actioned elsewhere. */
@@ -78,6 +80,22 @@ export class ApproveReviewDialogComponent {
     { text: '', owner: [] as number[] },
   );
 
+  /**
+   * BUG-4179 — a report targets the whole section (comment + image). With an image the blocked
+   * word is optional (the API deletes the section without one); a text-only section still needs it.
+   */
+  readonly imageUrl = reviewReportImageUrl(this.data);
+  readonly hasComment = hasReviewReportComment(this.data);
+  /** Word is optional only when the section has an image. */
+  readonly wordOptional = !!this.imageUrl;
+  /**
+   * The word field is shown unless it could never be valid: an image-only section has no text for
+   * the word to be found in, so the API would refuse any word (NOT_IN_COMMENT) — delete without one.
+   * A section with no image keeps the field exactly as before.
+   */
+  readonly showWordField = !this.imageUrl || this.hasComment;
+  imageLoadFailed = false;
+
   private _blockedWord = '';
   /** Token indices the typed word matches, recomputed only when the input changes. */
   private matchedTokens = new Set<number>();
@@ -103,7 +121,40 @@ export class ApproveReviewDialogComponent {
   }
 
   get canConfirm(): boolean {
-    return !this.submitting && !!this._blockedWord.trim() && !this._blockedWordError;
+    if (this.submitting || this._blockedWordError) return false;
+    // Text-only: a word is required, as before. With an image: optional, but if typed it must be valid.
+    return this.wordOptional || !!this._blockedWord.trim();
+  }
+
+  /** Whether this approve will also blocklist a word — drives the button and toast wording. */
+  get willBlockWord(): boolean {
+    return !!this._blockedWord.trim();
+  }
+
+  // Text-only sections keep the original keys untouched; image sections get their own wording.
+  get titleKey(): string {
+    return this.imageUrl
+      ? 'd3.bookings.reviewReports.approveDialog.titleWithImage'
+      : 'd3.bookings.reviewReports.approveDialog.title';
+  }
+
+  get warningTitleKey(): string {
+    return this.imageUrl
+      ? 'd3.bookings.reviewReports.approveDialog.warningTitleWithImage'
+      : 'd3.bookings.reviewReports.approveDialog.warningTitle';
+  }
+
+  get warningDescKey(): string {
+    if (!this.imageUrl) return 'd3.bookings.reviewReports.approveDialog.warningDesc';
+    return this.showWordField
+      ? 'd3.bookings.reviewReports.approveDialog.warningDescImageAndComment'
+      : 'd3.bookings.reviewReports.approveDialog.warningDescImageOnly';
+  }
+
+  get confirmBtnKey(): string {
+    return this.wordOptional && !this.willBlockWord
+      ? 'd3.bookings.reviewReports.approveDialog.confirmBtnDelete'
+      : 'd3.bookings.reviewReports.approveDialog.confirmBtn';
   }
 
   get currentDir(): 'rtl' | 'ltr' {
@@ -142,13 +193,16 @@ export class ApproveReviewDialogComponent {
 
   confirm(): void {
     if (!this.canConfirm) return;
+    // '' only for a section with an image — the API deletes it without blocklisting anything.
     const word = this._blockedWord.trim().replace(/\s+/g, ' ');
     this.submitting = true;
     this.bookingService
       .approveReviewReport(this.data.bookingReviewId, this.data.targetField, word)
       .subscribe({
         next: () => {
-          this.toastr.success(this.translate.instant('d3.bookings.reviewReports.toast.approved'));
+          this.toastr.success(this.translate.instant(
+            word ? 'd3.bookings.reviewReports.toast.approved' : 'd3.bookings.reviewReports.toast.approvedNoWord',
+          ));
           this.dialogRef.close('approved');
         },
         error: (err: HttpErrorResponse) => {

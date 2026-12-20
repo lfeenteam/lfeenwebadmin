@@ -1,4 +1,4 @@
-import { Component, inject } from '@angular/core';
+import { Component, DestroyRef, ElementRef, Injector, afterNextRender, inject, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink, RouterLinkActive } from '@angular/router';
 import { TablerIconsModule } from 'angular-tabler-icons';
@@ -11,10 +11,11 @@ import { TranslateModule, TranslateService } from '@ngx-translate/core';
   standalone: true,
   imports: [RouterLink, RouterLinkActive, TablerIconsModule, TranslateModule],
   template: `
-    <nav class="da-root ct" [attr.aria-label]="'d3.connect.title' | translate">
+    <nav #strip class="da-root ct" [attr.aria-label]="'d3.connect.title' | translate">
       @for (tab of tabs; track tab.path) {
         <a class="ct__tab" [routerLink]="link(tab.path)"
-           routerLinkActive="active" [routerLinkActiveOptions]="{ exact: !tab.path }" ariaCurrentWhenActive="page">
+           routerLinkActive="active" [routerLinkActiveOptions]="{ exact: !tab.path }" ariaCurrentWhenActive="page"
+           (isActiveChange)="$event && revealActiveTab()">
           <i-tabler [name]="tab.icon" class="icon-16"></i-tabler>
           {{ tab.labelKey | translate }}
         </a>
@@ -47,8 +48,43 @@ export class ConnectTabsComponent {
     { path: 'channel-issues', icon: 'alert-triangle', labelKey: 'd3.connect.tabs.issues' },
   ];
 
+  private readonly injector = inject(Injector);
+  private readonly strip = viewChild<ElementRef<HTMLElement>>('strip');
+  private destroyed = false;
+
   constructor() {
-    this.translate.onLangChange.pipe(takeUntilDestroyed()).subscribe(e => { this.lang = e.lang; });
+    // BUG-4422: every screen creates its own strip, so it always opens at its start; at 390px
+    // the active tab ("Channel issues", "Channel links") sits off-screen. Bring it into view
+    // once routerLinkActive marks it, once drawn, when the web font lands (tab widths change)
+    // and after a language switch — same approach as lfeen-payments' lp-nav (BUG-4091).
+    inject(DestroyRef).onDestroy(() => (this.destroyed = true));
+    afterNextRender(() => {
+      this.revealActiveTab();
+      document.fonts?.ready.then(() => this.revealActiveTab());
+    });
+    this.translate.onLangChange.pipe(takeUntilDestroyed()).subscribe(e => {
+      this.lang = e.lang;
+      afterNextRender(() => this.revealActiveTab(), { injector: this.injector });
+    });
+  }
+
+  /**
+   * Scrolls only the tab strip itself (never the page, unlike scrollIntoView, which would
+   * jump the page when the strip is above the fold). Works from rect deltas, so RTL and LTR
+   * need no special handling. No-op when the strip doesn't overflow (desktop).
+   */
+  revealActiveTab(): void {
+    const nav = this.strip()?.nativeElement;
+    if (this.destroyed || !nav || nav.scrollWidth <= nav.clientWidth) return;
+    const tab = nav.querySelector<HTMLElement>('.ct__tab.active');
+    if (!tab) return;
+    const gap = 4; // the strip's padding, so the tab doesn't touch the edge
+    const n = nav.getBoundingClientRect();
+    const t = tab.getBoundingClientRect();
+    let delta = 0;
+    if (t.left < n.left + gap) delta = t.left - n.left - gap;
+    else if (t.right > n.right - gap) delta = t.right - n.right + gap;
+    if (delta) nav.scrollLeft += delta;
   }
 
   link(path: string): string[] {

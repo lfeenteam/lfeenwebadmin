@@ -11,22 +11,26 @@ import { MaterialModule } from 'src/app/material.module';
 import { MatDialog } from '@angular/material/dialog';
 import { ToastrService } from 'ngx-toastr';
 import { AddFaqDialogComponent } from './components/add-faq-dialog/add-faq-dialog.component';
-import { DeleteConfirmDialogComponent } from '../team-management/components/delete-confirm-dialog/delete-confirm-dialog.component';
+import { DELETE_CONFIRM_A11Y, DeleteConfirmDialogComponent } from '../team-management/components/delete-confirm-dialog/delete-confirm-dialog.component';
+import { refocusMenuTrigger } from 'src/app/utils/dialog-trigger-focus.util';
 import { DashboardLoadingComponent } from 'src/app/components/dashboard3/dashboard-loading/dashboard-loading.component';
 import { DashboardEmptyComponent } from 'src/app/components/dashboard3/dashboard-empty/dashboard-empty.component';
 import { FAQ_DEPARTMENT_OPTIONS, FaqArticle, FaqArticleDto, FaqDepartment, FaqDepartmentOption } from './interfaces/faq.model';
 import { FaqService } from './services/faq.service';
 import { CoreService } from 'src/app/services/core.service';
-import { extractApiErrorMessage } from '../../utils/api-error.util';
+import { extractApiErrorMessage, isRecordGoneError } from '../../utils/api-error.util';
+import { normalizeSearchText } from '../../utils/search-text.util';
 import { PermissionService } from '../../services/permission.service';
+import { canToggleActive } from 'src/app/guards/page-access';
 import { CountUpDirective } from '../../directives/count-up.directive';
+import { RovingFocusDirective } from '../../directives/roving-focus.directive';
 
 type FaqTab = 'client' | 'service';
 
 @Component({
   selector: 'app-faq-management',
   standalone: true,
-  imports: [CommonModule, TranslateModule, TablerIconsModule, MaterialModule, DashboardLoadingComponent, DashboardEmptyComponent, ServiceFaqManagementComponent, CountUpDirective],
+  imports: [CommonModule, TranslateModule, TablerIconsModule, MaterialModule, DashboardLoadingComponent, DashboardEmptyComponent, ServiceFaqManagementComponent, CountUpDirective, RovingFocusDirective],
   templateUrl: './faq-management.component.html',
   styleUrl: './faq-management.component.scss'
 })
@@ -35,8 +39,19 @@ export class FaqManagementComponent implements OnInit {
   private router = inject(Router);
   private destroyRef = inject(DestroyRef);
   private perms = inject(PermissionService);
-  /** BUG-2739: add/edit/delete/activate are hidden from view-only admins. */
-  readonly canManage = computed(() => this.perms.canWrite(['clientfaq', 'faq', 'faqs']));
+  /**
+   * BUG-2739 / BUG-4090: each action shows only with its own permission — the API checks
+   * ClientFaq.Create / Update / Delete / Activate / Deactivate separately.
+   */
+  readonly can = computed(() => this.perms.actions('clientfaq'));
+  /** The activate/deactivate item for an article in its current state. */
+  canToggle(article: FaqArticle): boolean {
+    return canToggleActive(this.can(), article.status === 'active');
+  }
+  /** Whether the row menu has any item (otherwise the ⋮ button is not shown). */
+  hasRowActions(article: FaqArticle): boolean {
+    return this.can().update || this.can().delete || this.canToggle(article);
+  }
 
   /** Client app FAQ / service (worker) app FAQ — kept in the URL as ?tab=service (TAS-2317). */
   readonly showServiceTab = PAGE_FLAGS['service-faq'] !== false;
@@ -53,6 +68,10 @@ export class FaqManagementComponent implements OnInit {
   loadForbidden = signal(false);
 
   private articles = signal<FaqArticle[]>([]);
+  /** The list has arrived at least once — until then the counts are unknown, not 0 (BUG-3959). */
+  private loaded = signal(false);
+  /** Stat cards and chip counts show real figures; otherwise "—". */
+  readonly statsReady = computed(() => this.loaded() && !this.loadError());
 
   /** Client-side search over both languages' titles and answers. */
   searchTerm = signal('');
@@ -61,11 +80,12 @@ export class FaqManagementComponent implements OnInit {
 
   filteredArticles = computed(() => {
     const filter = this.departmentFilter();
-    const term = this.searchTerm().trim().toLowerCase();
+    // «الغاء الحجز» also finds «إلغاء الحجز» (BUG-4363).
+    const term = normalizeSearchText(this.searchTerm());
     let list = filter === 'all' ? this.articles() : this.articles().filter(a => a.department === filter);
     if (term) {
       list = list.filter(a =>
-        [a.titleAr, a.titleEn, a.contentAr, a.contentEn].some(v => (v || '').toLowerCase().includes(term)));
+        [a.titleAr, a.titleEn, a.contentAr, a.contentEn].some(v => normalizeSearchText(v).includes(term)));
     }
     // displayOrder is per department (BUG-3222), so "all" keeps each department's articles
     // together, in the chips' order, instead of interleaving every department's 1, 2, 3…
@@ -163,11 +183,13 @@ export class FaqManagementComponent implements OnInit {
     this.faqService.getArticles({ activeOnly: false }).subscribe({
       next: (response) => {
         this.articles.set(response.data.map(dto => this.mapDtoToArticle(dto)));
+        this.loaded.set(true);
         this.loading.set(false);
       },
       error: (err) => {
         // Inline error state + retry instead of a toast over an empty table.
         this.articles.set([]);
+        this.loaded.set(false);
         this.loadForbidden.set(isForbiddenError(err));
         this.loadError.set(true);
         this.loading.set(false);
@@ -211,7 +233,7 @@ export class FaqManagementComponent implements OnInit {
   }
 
   openAddDialog(): void {
-    if (!this.canManage()) return;
+    if (!this.can().create) return;
     const nextOrder = this.articles().reduce((max, a) => Math.max(max, a.order), 0) + 1;
     // The order is per department, so the dialog suggests the next one of the department picked.
     const nextOrderByDept: Record<string, number> = {};
@@ -234,7 +256,7 @@ export class FaqManagementComponent implements OnInit {
   }
 
   openEditDialog(article: FaqArticle): void {
-    if (!this.canManage()) return;
+    if (!this.can().update) return;
     this.faqService.getArticleById(article.externalId).subscribe({
       next: (dto) => {
         const fresh = this.mapDtoToArticle(dto);
@@ -256,11 +278,19 @@ export class FaqManagementComponent implements OnInit {
   }
 
   private showError(err: unknown): void {
+    // BUG-4375: the article was deleted from another tab — refresh so it leaves the list
+    // (same as the service-app tab does).
+    if (isRecordGoneError(err)) {
+      this.toastr.error(this.translate.instant('d3.faq.toast.notFound'));
+      this.loadArticles();
+      return;
+    }
     this.toastr.error(extractApiErrorMessage(err, this.translate.instant('d3.toast.errorOp')));
   }
 
-  toggleStatus(article: FaqArticle): void {
-    if (!this.canManage()) return;
+  /** `trigger`: the row's ⋮ button — the menu item that opened the dialog is gone when it closes (BUG-4237). */
+  toggleStatus(article: FaqArticle, trigger?: HTMLElement): void {
+    if (!this.canToggle(article)) return;
     const isActivating = article.status === 'inactive';
     const titleKey = isActivating ? 'd3.faq.toggle.activateTitle' : 'd3.faq.toggle.deactivateTitle';
     const messageKey = isActivating ? 'd3.faq.toggle.activateMessage' : 'd3.faq.toggle.deactivateMessage';
@@ -268,10 +298,12 @@ export class FaqManagementComponent implements OnInit {
     const dialogRef = this.dialog.open(DeleteConfirmDialogComponent, {
       width: '440px',
       data: { title: titleKey, message: messageKey, tone: isActivating ? 'success' : 'warning' },
-      panelClass: 'custom-confirm-dialog'
+      panelClass: 'custom-confirm-dialog',
+      ...DELETE_CONFIRM_A11Y
     });
 
     dialogRef.afterClosed().subscribe(confirmed => {
+      refocusMenuTrigger(trigger);
       if (!confirmed) return;
 
       const request$ = isActivating
@@ -288,15 +320,17 @@ export class FaqManagementComponent implements OnInit {
     });
   }
 
-  deleteArticle(article: FaqArticle): void {
-    if (!this.canManage()) return;
+  deleteArticle(article: FaqArticle, trigger?: HTMLElement): void {
+    if (!this.can().delete) return;
     const dialogRef = this.dialog.open(DeleteConfirmDialogComponent, {
       width: '440px',
       data: { title: 'd3.faq.delete.title', message: 'd3.faq.delete.message' },
-      panelClass: 'custom-confirm-dialog'
+      panelClass: 'custom-confirm-dialog',
+      ...DELETE_CONFIRM_A11Y
     });
 
     dialogRef.afterClosed().subscribe(confirmed => {
+      refocusMenuTrigger(trigger);
       if (!confirmed) return;
 
       this.faqService.deleteArticle(article.externalId).subscribe({

@@ -12,6 +12,7 @@ import { SanctionBadgesComponent } from 'src/app/components/dashboard3/sanctions
 import { SanctionPanelComponent } from 'src/app/components/dashboard3/sanctions/sanction-panel/sanction-panel.component';
 import { plural, riyadhDate, sanctionAbilities } from 'src/app/components/dashboard3/sanctions/sanction-ui.util';
 import { formatAppDate } from 'src/app/utils/locale-format.util';
+import { formatRelativeTime } from 'src/app/utils/date-format.util';
 import { ClientsService } from '../../../services/clients.service';
 import { SanctionsService } from '../../../services/sanctions.service';
 import { LoginService } from '../../../services/login/login.service';
@@ -149,14 +150,9 @@ export class ClientDetailsComponent implements OnInit, OnDestroy {
   get lastActivity(): string {
     const d = parseUtc(this.detail?.lastClientActivityUtc);
     if (!d) return '—';
-    const diffSec = Math.round((d.getTime() - Date.now()) / 1000);
-    const abs = Math.abs(diffSec);
-    const rtf = new Intl.RelativeTimeFormat(this.lang === 'en' ? 'en' : 'ar', { numeric: 'auto' });
-    if (abs < 60) return rtf.format(Math.round(diffSec), 'second');
-    if (abs < 3600) return rtf.format(Math.round(diffSec / 60), 'minute');
-    if (abs < 86400) return rtf.format(Math.round(diffSec / 3600), 'hour');
-    if (abs < 86400 * 30) return rtf.format(Math.round(diffSec / 86400), 'day');
-    return formatAppDate(d, this.lang);
+    const now = Date.now();
+    if (Math.abs(d.getTime() - now) >= 86_400_000 * 30) return formatAppDate(d, this.lang);
+    return formatRelativeTime(d.getTime(), this.lang === 'en' ? 'en' : 'ar', { now });
   }
 
   /** Two letters from the first two words of the name; nothing when there is no name. */

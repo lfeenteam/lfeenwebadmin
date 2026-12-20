@@ -24,7 +24,7 @@
 
     @if (phase === 'ready') {
       <div class="mon-tools">
-        <div class="mon-seg" role="group" [attr.aria-label]="'d3.monitoring.period.label' | translate">
+        <div class="mon-seg" role="group" [attr.aria-label]="'d3.monitoring.period.label' | translate" [appScrollHint]="hours">
           @for (h of hoursOptions; track h) {
             <button type="button" [class.active]="hours === h" [attr.aria-pressed]="hours === h" (click)="setHours(h)">
               {{ 'd3.monitoring.period.h' + h | translate }}
@@ -117,7 +117,7 @@
             <div class="mon-kpi__row">
               <b class="mon-kpi__val num">{{ int(stats.requests) }}</b>
               @if (sparkLine && !area) {
-                <svg class="mon-spark" [attr.width]="sparkW" [attr.height]="sparkH" [attr.viewBox]="'0 0 ' + sparkW + ' ' + sparkH" aria-hidden="true">
+                <svg class="mon-spark" [attr.width]="sparkW" [attr.height]="sparkH" [attr.viewBox]="'0 0 ' + sparkW + ' ' + sparkH" preserveAspectRatio="none" aria-hidden="true">
                   <path [attr.d]="sparkArea" class="mon-spark__area"></path>
                   <path [attr.d]="sparkLine" class="mon-spark__line"></path>
                 </svg>
@@ -187,8 +187,20 @@
                     <li class="mon-alert" [attr.data-level]="item.level">
                       <i class="mon-alert__dot" aria-hidden="true"></i>
                       <div class="mon-alert__text">
-                        <b>{{ item.titleKey | translate: item.params }}</b>
-                        <span>{{ item.descKey | translate: item.params }}</span>
+                        <b>
+                          @if (item.titleCount != null) {
+                            {{ item.titleKey | appPlural: item.titleCount : item.params }}
+                          } @else {
+                            {{ item.titleKey | translate: item.params }}
+                          }
+                        </b>
+                        <span>
+                          @if (item.descCount != null) {
+                            {{ item.descKey | appPlural: item.descCount : item.params }}
+                          } @else {
+                            {{ item.descKey | translate: item.params }}
+                          }
+                        </span>
                       </div>
                       <button type="button" class="mon-btn is-sm" (click)="act(item)">
                         {{ (item.slowTab ? 'd3.monitoring.attention.viewLog' : 'd3.monitoring.attention.viewApis') | translate }}
@@ -265,7 +277,7 @@
       <!-- ── Tabs ── -->
       @if (overview.data && !isEmpty) {
         <section class="mon-card mon-tables" id="mon-tables">
-          <div class="mon-tabs" role="tablist">
+          <div class="mon-tabs" role="tablist" appRovingFocus [appScrollHint]="tab">
             <button type="button" role="tab" id="mon-tab-routes" aria-controls="mon-panel"
               [class.active]="tab === 'routes'" [attr.aria-selected]="tab === 'routes'" (click)="setTab('routes')">
               {{ 'd3.monitoring.tabs.routes' | translate }}
@@ -422,7 +434,7 @@
                 </label>
                 <span class="mon-note">{{ 'd3.monitoring.slow.hint' | translate }}</span>
                 @if (slow.data) {
-                  <span class="mon-bar__count">{{ 'd3.monitoring.slow.count' | translate: { count: int(slow.data.totalCount) } }}</span>
+                  <span class="mon-bar__count">{{ 'd3.monitoring.slow.count' | appPlural: slow.data.totalCount }}</span>
                 }
               </div>
 
@@ -482,7 +494,7 @@
                               <span class="mon-sqlx" [class.is-db]="dbBound(r)"
                                 [matTooltip]="(dbBound(r) ? 'd3.monitoring.slow.dbBound' : 'd3.monitoring.slow.codeBound') | translate">
                                 <span class="mon-sqlx__bar" dir="ltr"><i [style.width.%]="sqlShare(r)"></i></span>
-                                <span>{{ 'd3.monitoring.slow.sqlCell' | translate: { count: int(r.sqlCommands), ms: ms(r.sqlMs) } }}</span>
+                                <span>{{ 'd3.monitoring.slow.sqlCell' | appPlural: r.sqlCommands : { ms: ms(r.sqlMs) } }}</span>
                               </span>
                             </td>
                             <td class="c-trace" data-label="traceId">

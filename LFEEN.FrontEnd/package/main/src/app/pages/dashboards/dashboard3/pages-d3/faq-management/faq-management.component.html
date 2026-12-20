@@ -2,7 +2,7 @@
 
 @if (showServiceTab) {
   <!-- Client app / service (worker) app FAQ — ?tab=service in the URL -->
-  <div class="faq-tabs" role="tablist" [class.is-service]="activeTab() === 'service'">
+  <div class="faq-tabs" role="tablist" appRovingFocus [class.is-service]="activeTab() === 'service'">
     <span class="faq-tab-indicator" aria-hidden="true"></span>
     <button type="button" role="tab" class="faq-tab" [class.active]="activeTab() === 'client'"
       [attr.aria-selected]="activeTab() === 'client'" (click)="setTab('client')">
@@ -42,7 +42,7 @@
         </div>
       </div>
 
-      @if (canManage()) {
+      @if (can().create) {
         <button class="add-article-btn" type="button" (click)="openAddDialog()">
           <span class="btn-plus"><i-tabler name="plus" class="icon-16"></i-tabler></span>
           {{ 'd3.faq.addArticle' | translate }}
@@ -54,7 +54,7 @@
       <div class="stat-card stat-total" style="--d: 0">
         <span class="stat-icon"><i-tabler name="files" class="icon-20"></i-tabler></span>
         <div class="stat-body">
-          <span class="stat-value" [appCountUp]="loadError() ? '—' : totalCount()"></span>
+          <span class="stat-value" [appCountUp]="statsReady() ? totalCount() : '—'"></span>
           <span class="stat-label">{{ 'd3.faq.stats.total' | translate }}</span>
         </div>
       </div>
@@ -62,19 +62,19 @@
       <div class="stat-card stat-active" style="--d: 1">
         <span class="stat-icon"><i-tabler name="circle-check" class="icon-20"></i-tabler></span>
         <div class="stat-body">
-          <span class="stat-value" [appCountUp]="loadError() ? '—' : activeCount()"></span>
+          <span class="stat-value" [appCountUp]="statsReady() ? activeCount() : '—'"></span>
           <span class="stat-label">{{ 'd3.faq.stats.active' | translate }}</span>
         </div>
-        <div class="stat-meter" [attr.title]="activePercent() + '% ' + ('d3.faq.stats.activeRate' | translate)">
-          <span class="stat-meter-fill" [style.width.%]="loadError() ? 0 : activePercent()"></span>
+        <div class="stat-meter" [attr.title]="statsReady() ? activePercent() + '% ' + ('d3.faq.stats.activeRate' | translate) : null">
+          <span class="stat-meter-fill" [style.width.%]="statsReady() ? activePercent() : 0"></span>
         </div>
-        <span class="stat-percent" [appCountUp]="loadError() ? '' : activePercent()" countUpSuffix="%"></span>
+        <span class="stat-percent" [appCountUp]="statsReady() ? activePercent() : ''" countUpSuffix="%"></span>
       </div>
 
       <div class="stat-card stat-inactive" style="--d: 2">
         <span class="stat-icon"><i-tabler name="circle-off" class="icon-20"></i-tabler></span>
         <div class="stat-body">
-          <span class="stat-value" [appCountUp]="loadError() ? '—' : inactiveCount()"></span>
+          <span class="stat-value" [appCountUp]="statsReady() ? inactiveCount() : '—'"></span>
           <span class="stat-label">{{ 'd3.faq.stats.inactive' | translate }}</span>
         </div>
       </div>
@@ -110,27 +110,29 @@
       <button type="button" class="dept-chip" [class.active]="departmentFilter() === 'all'"
         [attr.aria-pressed]="departmentFilter() === 'all'" (click)="setDeptFilter('all')">
         {{ 'd3.faq.filter.all' | translate }}
-        <span class="chip-count">{{ loadError() ? '—' : totalCount() }}</span>
+        <span class="chip-count">{{ statsReady() ? totalCount() : '—' }}</span>
       </button>
       @for (dept of departmentOptions; track dept.value) {
         <button type="button" class="dept-chip" [class]="'dept-chip chip-' + dept.value" [class.active]="departmentFilter() === dept.value"
           [attr.aria-pressed]="departmentFilter() === dept.value" (click)="setDeptFilter(dept.value)">
           <span class="chip-dot"></span>
           {{ deptOptionLabel(dept) }}
-          <span class="chip-count">{{ loadError() ? '—' : (deptCounts()[dept.value] || 0) }}</span>
+          <span class="chip-count">{{ statsReady() ? (deptCounts()[dept.value] || 0) : '—' }}</span>
         </button>
       }
     </div>
 
-    <div class="faq-table" [class.no-order]="!showOrderColumn()">
-      <div class="table-head">
-        <div class="col-title">{{ 'd3.faq.table.articleTitle' | translate }}</div>
-        <div class="col-dept">{{ 'd3.faq.table.department' | translate }}</div>
+    <!-- BUG-4525: a div grid, so it carries table roles (column name read with each cell) while rows are shown -->
+    @let asTable = !loading() && !loadError() && filteredArticles().length > 0;
+    <div class="faq-table" [class.no-order]="!showOrderColumn()" [attr.role]="asTable ? 'table' : null">
+      <div class="table-head" role="row" [attr.aria-hidden]="asTable ? null : 'true'">
+        <div class="col-title" role="columnheader">{{ 'd3.faq.table.articleTitle' | translate }}</div>
+        <div class="col-dept" role="columnheader">{{ 'd3.faq.table.department' | translate }}</div>
         @if (showOrderColumn()) {
-          <div class="col-order">{{ 'd3.faq.table.order' | translate }}</div>
+          <div class="col-order" role="columnheader">{{ 'd3.faq.table.order' | translate }}</div>
         }
-        <div class="col-status">{{ 'd3.faq.table.status' | translate }}</div>
-        <div class="col-actions">{{ 'd3.faq.table.actions' | translate }}</div>
+        <div class="col-status" role="columnheader">{{ 'd3.faq.table.status' | translate }}</div>
+        <div class="col-actions" role="columnheader">{{ 'd3.faq.table.actions' | translate }}</div>
       </div>
 
       @if (loading()) {
@@ -145,8 +147,10 @@
       @for (article of filteredArticles(); track article.externalId; let i = $index) {
         <div class="row-wrap" [class.is-open]="isExpanded(article.externalId)"
           [class.is-inactive]="article.status === 'inactive'" [style.--i]="i">
-        <div class="table-row">
+        <div class="table-row" role="row">
 
+          <!-- the cell is display:contents, so the button stays the grid item and keeps its own role -->
+          <div class="col-title-cell" role="cell">
           <button type="button" class="col-title title-toggle" (click)="toggleExpand(article.externalId)"
             [attr.aria-expanded]="isExpanded(article.externalId)"
             [attr.title]="(isExpanded(article.externalId) ? 'd3.faq.table.hideAnswer' : 'd3.faq.table.showAnswer') | translate">
@@ -165,8 +169,9 @@
               }
             </span>
           </button>
+          </div>
 
-          <div class="col-dept">
+          <div class="col-dept" role="cell">
             @if (article.department) {
               <span class="dept-badge" [class]="'dept-badge dept-' + article.department">{{ departmentLabel(article.department) || article.department }}</span>
             } @else {
@@ -175,44 +180,52 @@
           </div>
 
           @if (showOrderColumn()) {
-            <div class="col-order">
+            <div class="col-order" role="cell">
               <span class="order-badge" [class.order-badge-inactive]="article.status === 'inactive'">{{ article.order }}</span>
             </div>
           }
 
-          <div class="col-status">
+          <div class="col-status" role="cell">
             <span class="status-pill" [class.status-active]="article.status === 'active'" [class.status-inactive]="article.status === 'inactive'">
               {{ (article.status === 'active' ? 'd3.faq.status.active' : 'd3.faq.status.inactive') | translate }}
             </span>
           </div>
 
-          <div class="col-actions">
-            <!-- BUG-2739: the menu holds only write actions, so view-only admins get none -->
-            @if (canManage()) {
-            <button class="row-menu-btn" type="button" [matMenuTriggerFor]="rowMenu"
+          <div class="col-actions" role="cell">
+            <!-- BUG-2739 / BUG-4090: the menu holds only write actions, each with its own permission;
+                 an admin with none of them for this row gets no ⋮ button -->
+            @if (hasRowActions(article)) {
+            <!-- #rowMenuBtn: the delete/toggle dialogs give focus back to it on close (BUG-4237). -->
+            <button class="row-menu-btn" type="button" [matMenuTriggerFor]="rowMenu" #rowMenuBtn
               [attr.aria-label]="'d3.faq.table.rowActionsAria' | translate: { name: isEn() ? (article.titleEn || article.titleAr) : (article.titleAr || article.titleEn) }">
               <i-tabler name="dots-vertical" class="icon-18"></i-tabler>
             </button>
             <mat-menu #rowMenu="matMenu" class="faq-row-menu">
-              <button mat-menu-item type="button" (click)="openEditDialog(article)">
-                <i-tabler name="pencil" class="icon-16"></i-tabler>
-                {{ 'common.edit' | translate }}
-              </button>
-              @if (article.status === 'active') {
-                <button mat-menu-item type="button" class="menu-item-warn" (click)="toggleStatus(article)">
-                  <i-tabler name="circle-x" class="icon-16"></i-tabler>
-                  {{ 'd3.faq.menu.deactivate' | translate }}
-                </button>
-              } @else {
-                <button mat-menu-item type="button" class="menu-item-success" (click)="toggleStatus(article)">
-                  <i-tabler name="circle-check" class="icon-16"></i-tabler>
-                  {{ 'd3.faq.menu.activate' | translate }}
+              @if (can().update) {
+                <button mat-menu-item type="button" (click)="openEditDialog(article)">
+                  <i-tabler name="pencil" class="icon-16"></i-tabler>
+                  {{ 'common.edit' | translate }}
                 </button>
               }
-              <button mat-menu-item type="button" class="menu-item-danger" (click)="deleteArticle(article)">
-                <i-tabler name="trash" class="icon-16"></i-tabler>
-                {{ 'd3.faq.menu.delete' | translate }}
-              </button>
+              @if (canToggle(article)) {
+                @if (article.status === 'active') {
+                  <button mat-menu-item type="button" class="menu-item-warn" (click)="toggleStatus(article, rowMenuBtn)">
+                    <i-tabler name="circle-x" class="icon-16"></i-tabler>
+                    {{ 'd3.faq.menu.deactivate' | translate }}
+                  </button>
+                } @else {
+                  <button mat-menu-item type="button" class="menu-item-success" (click)="toggleStatus(article, rowMenuBtn)">
+                    <i-tabler name="circle-check" class="icon-16"></i-tabler>
+                    {{ 'd3.faq.menu.activate' | translate }}
+                  </button>
+                }
+              }
+              @if (can().delete) {
+                <button mat-menu-item type="button" class="menu-item-danger" (click)="deleteArticle(article, rowMenuBtn)">
+                  <i-tabler name="trash" class="icon-16"></i-tabler>
+                  {{ 'd3.faq.menu.delete' | translate }}
+                </button>
+              }
             </mat-menu>
             }
           </div>
@@ -220,8 +233,9 @@
         </div>
 
         <!-- Answer preview (opens from the title) -->
-        <div class="row-answer" [attr.aria-hidden]="!isExpanded(article.externalId)">
-          <div class="row-answer-inner">
+        <!-- the answer is its own row, one cell across the columns -->
+        <div class="row-answer" role="row" [attr.aria-hidden]="!isExpanded(article.externalId)">
+          <div class="row-answer-inner" role="cell" [attr.aria-colspan]="showOrderColumn() ? 5 : 4">
             <div class="answer-box">
               <i-tabler name="message-2" class="icon-16 answer-icon"></i-tabler>
               @if (answer(article)) {
@@ -241,7 +255,7 @@
           <span>{{ (hasFilters() ? 'd3.faq.table.emptyFiltered' : 'd3.faq.table.empty') | translate }}</span>
           @if (hasFilters()) {
             <button class="clear-btn" type="button" (click)="clearFilters()">{{ 'd3.faq.filter.clear' | translate }}</button>
-          } @else if (canManage()) {
+          } @else if (can().create) {
             <button class="clear-btn" type="button" (click)="openAddDialog()">{{ 'd3.faq.addArticle' | translate }}</button>
           }
         </div>

@@ -2,7 +2,10 @@
 // per refund with its actions in the row, and the details (reason, path) opening under the row.
 
 $ease: cubic-bezier(0.22, 1, 0.36, 1);
-$cols: 28px minmax(140px, 1.05fr) minmax(170px, 1.4fr) 160px 92px 110px minmax(200px, auto);
+// The header and every row are separate grids, so no track may size from its own content: an `auto`
+// actions column grew to ~255px on retryable rows (two buttons) and pushed kind/age/amount off their
+// headings. 264px fits both buttons in Arabic and English; a wider label wraps inside the cell instead.
+$cols: 28px minmax(140px, 1.05fr) minmax(170px, 1.4fr) 160px 92px 110px 264px;
 
 @keyframes crx-rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
 @keyframes crx-open { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }

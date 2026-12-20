@@ -1,5 +1,6 @@
 <!-- Same pill + popover as Platform Offers' start / end dates -->
 <button type="button" class="date-pill" [id]="inputId" [class.is-invalid]="invalid" [disabled]="disabled"
+  [appFieldError]="invalid" [fieldErrorId]="errorId"
   [matMenuTriggerFor]="endMenu">
   <i-tabler name="calendar" class="date-icon"></i-tabler>
   <span class="date-label" [class.is-placeholder]="!value">{{ value ? label : ('d3.sanctions.endField.placeholder' | translate) }}</span>

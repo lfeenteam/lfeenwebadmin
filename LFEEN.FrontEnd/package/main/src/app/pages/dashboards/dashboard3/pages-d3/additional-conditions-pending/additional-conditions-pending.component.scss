@@ -292,6 +292,20 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
   .acp-order { margin-inline-start: 0; }
 }
 
+// Phones (BUG-3886): the three level tabs fill the row and drop their icons so they all
+// fit at 390px; on narrower screens the strip still scrolls, with a faded edge (appScrollHint).
+@media (max-width: 480px) {
+  .acp-tabs { display: flex; width: 100%; }
+  .acp-tab {
+    flex: 1 0 auto;
+    justify-content: center;
+    gap: 6px;
+    padding: 0 10px;
+
+    > i-tabler { display: none; }
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .acp > *, .acp-spin { animation: none; }
   .acp-tabs__thumb, .acp-part, .acp-sbar i { transition: none; }

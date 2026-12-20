@@ -22,8 +22,10 @@ import {
   REVIEW_TARGET_FIELD_ICON,
   REVIEW_TARGET_FIELD_LABEL_KEY,
   ReviewReportItem,
+  hasReviewReportComment,
   isReviewReportGone,
   reviewReportErrorMessage,
+  reviewReportImageUrl,
   reviewReportKey,
 } from '../../interfaces/review-report.model';
 import { ApproveReviewDialogComponent, ApproveReviewDialogResult } from '../approve-review-dialog/approve-review-dialog.component';
@@ -46,6 +48,10 @@ interface ReviewReportRow {
   reasonGroups: ReasonGroup[];
   /** Reporters who left the reason blank. */
   silentCount: number;
+  /** The reported section's image (BUG-4179) — shown even while hidden; null when it has none. */
+  imageUrl: string | null;
+  /** false for an image-only section — no empty comment box then. */
+  hasComment: boolean;
 }
 
 @Component({
@@ -74,6 +80,8 @@ export class ReviewReportsComponent implements OnInit {
   forbidden = false;
   /** Rows with a reject request in flight. */
   busyKeys = new Set<string>();
+  /** Rows whose image failed to load — a fallback with the link is shown instead. */
+  brokenImageKeys = new Set<string>();
 
   private loadSub?: Subscription;
 
@@ -103,6 +111,7 @@ export class ReviewReportsComponent implements OnInit {
       .subscribe({
         next: items => {
           // Already sorted server-side (high priority → report count → oldest) — keep that order.
+          this.brokenImageKeys = new Set();
           this.rows = items.map(item => this.toRow(item));
           this.loading = false;
           this.emitCount();
@@ -140,9 +149,14 @@ export class ReviewReportsComponent implements OnInit {
       maxWidth: '95vw',
       data: {
         title: 'd3.bookings.reviewReports.rejectDialog.title',
+        // With an image, say that dismissing keeps (or restores) the image too, not only the text.
         message: row.item.isHighPriority
-          ? 'd3.bookings.reviewReports.rejectDialog.messageHidden'
-          : 'd3.bookings.reviewReports.rejectDialog.messageVisible',
+          ? (row.imageUrl
+            ? 'd3.bookings.reviewReports.rejectDialog.messageHiddenWithImage'
+            : 'd3.bookings.reviewReports.rejectDialog.messageHidden')
+          : (row.imageUrl
+            ? 'd3.bookings.reviewReports.rejectDialog.messageVisibleWithImage'
+            : 'd3.bookings.reviewReports.rejectDialog.messageVisible'),
         confirmLabel: 'd3.bookings.reviewReports.actions.reject',
         icon: 'shield-x',
         tone: 'warning',
@@ -210,7 +224,13 @@ export class ReviewReportsComponent implements OnInit {
       targetIcon: REVIEW_TARGET_FIELD_ICON[item.targetField] ?? 'message',
       reasonGroups: [...groups.values()].sort((a, b) => b.count - a.count),
       silentCount: Math.max(0, (item.reportCount ?? 0) - reasons.length),
+      imageUrl: reviewReportImageUrl(item),
+      hasComment: hasReviewReportComment(item),
     };
+  }
+
+  onImageError(key: string): void {
+    this.brokenImageKeys.add(key);
   }
 
   private removeRow(key: string): void {

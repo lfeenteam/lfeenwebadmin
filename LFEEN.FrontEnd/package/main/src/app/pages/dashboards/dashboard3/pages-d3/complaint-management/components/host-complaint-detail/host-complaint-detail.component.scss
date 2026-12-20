@@ -110,18 +110,61 @@
   background: var(--d3-pink-700);
 }
 
-.host-profile h2 {
+// BUG-4539: the ticket page's party names are h3 (under the "Parties" h2) and are styled by
+// class; the bare h2 selector stays for the employee-complaint page, which shares this file.
+.host-profile h2,
+.host-profile .host-name-row {
   margin: 0;
   font-size: 15px;
   font-weight: 700;
   color: var(--d3-ink-900);
 }
 
-.host-profile h2.host-name-row {
+.host-profile .host-name-row {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: 8px;
+}
+
+// BUG-4108: the account party — a link to account-management when the admin can open it.
+.party-text {
+  min-width: 0;
+}
+
+// Clickable: dotted underline + link icon at rest, solid underline on hover.
+.host-profile .account-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--d3-ink-900);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+
+  span {
+    text-decoration: underline dotted;
+    text-underline-offset: 4px;
+  }
+
+  .link-hint {
+    flex-shrink: 0;
+    color: var(--d3-ink-600);
+  }
+
+  &:hover span { text-decoration-style: solid; }
+  &:hover .link-hint { color: var(--d3-ink-900); }
+
+  &:focus-visible {
+    outline: 2px solid var(--d3-ink-900);
+    outline-offset: 2px;
+    border-radius: 4px;
+  }
+}
+
+.host-profile .account-unknown {
+  color: var(--d3-ink-600);
+  font-weight: 600;
 }
 
 // Same violet badge as the tickets table — marks a ticket opened from the service (worker) app.
@@ -204,7 +247,10 @@
   line-height: 1.8;
 }
 
+// BUG-4539: .message-title is the ticket page's problem heading (h2); h3 stays for the
+// employee-complaint page, which shares this file.
 .message-card h3,
+.message-card .message-title,
 .attachment-section h3,
 .reply-section h3 {
   margin: 0 0 12px;
@@ -217,6 +263,10 @@
   margin: 0 0 10px;
   font-size: 14px;
   font-weight: 400;
+  white-space: pre-line; // keep the line breaks of the complaint description
+  // A pasted link or long unspaced word wraps inside the card instead of running past it
+  // (clipped by .convo-card, or pushing the employee page sideways) — BUG-4438.
+  overflow-wrap: anywhere;
 }
 
 .attachment-section {
@@ -392,7 +442,7 @@
   }
 
   span:not(.support-avatar) {
-    color: var(--d3-emerald-600);
+    color: var(--d3-emerald-700); // emerald-600 on white is 3.76:1 (BUG-3842)
     font-size: 11px;
     font-weight: 700;
   }
@@ -411,7 +461,7 @@
 }
 
 .support-reply-header time {
-  color: var(--d3-stone-400);
+  color: var(--d3-stone-500); // stone-400 on white is 2.52:1 (BUG-3842)
   font-size: 11px;
   font-weight: 600;
   white-space: nowrap;
@@ -425,6 +475,8 @@
   font-size: 14px;
   font-weight: 500;
   line-height: 1.9;
+  white-space: pre-line; // keep the line breaks of multi-line replies and notes
+  overflow-wrap: anywhere; // long links / unspaced words wrap inside the card (BUG-4438)
 }
 
 .support-reply-footer {
@@ -526,7 +578,7 @@
   border: 1px solid var(--d3-green-200);
   border-radius: 12px;
   background: var(--d3-green-50);
-  color: var(--d3-green-600);
+  color: var(--d3-green-700); // green-600 on green-50 is 3.14:1 (BUG-3842)
   display: flex;
   align-items: center;
   justify-content: center;
@@ -670,7 +722,7 @@
   border-radius: 8px;
   background: var(--d3-red-50);
   border: 1px solid var(--d3-red-200);
-  color: var(--d3-red-600);
+  color: var(--d3-danger-text);
   font-size: 12px;
   font-weight: 600;
 }
@@ -955,7 +1007,8 @@ $hd-ease: cubic-bezier(0.22, 1, 0.36, 1);
     background: var(--d3-ink-0);
     color: var(--d3-ink-700);
 
-    h3 {
+    h3,
+    .message-title {
       margin-bottom: 8px;
       font-size: 18px;
       font-weight: 900;
@@ -1169,7 +1222,8 @@ $hd-ease: cubic-bezier(0.22, 1, 0.36, 1);
       border-top: 1px solid var(--d3-ink-100);
     }
 
-    h2 {
+    h2,
+    .host-name-row {
       font-size: 14px;
       font-weight: 800;
     }

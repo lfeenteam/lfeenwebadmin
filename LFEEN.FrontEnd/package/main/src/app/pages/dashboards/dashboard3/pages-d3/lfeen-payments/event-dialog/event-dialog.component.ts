@@ -1,4 +1,4 @@
-import { Component, DestroyRef, EventEmitter, HostListener, Input, OnInit, Output, inject } from '@angular/core';
+import { ChangeDetectorRef, Component, DestroyRef, ElementRef, EventEmitter, HostListener, Input, OnInit, Output, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
 import { A11yModule } from '@angular/cdk/a11y';
@@ -9,8 +9,10 @@ import { LoginService } from '../../../services/login/login.service';
 import { CopyService } from '../../../services/copy.service';
 import { transportErrorMessage } from '../../../utils/transport-error.util';
 import {
-  DELIVERY_STATUSES, PayEvent, isUncertainWrite, lfeenAbilities, lpDate, lpErrorKey, lpRelative, lpTone, lpValueKey, prettyJson,
+  EVENT_DISPLAY_STATUSES, PayEvent, isUncertainWrite, lfeenAbilities, lpDate, lpErrorKey, lpEventStatus, lpRelative, lpTone, lpValueKey,
+  prettyJson,
 } from '../lfeen-payments.model';
+import { lpFocusAfterRender } from '../lp-focus';
 
 /**
  * One event (contract v2 §9.2): delivery state, attempts, last error, and the payload exactly as
@@ -31,6 +33,13 @@ export class LpEventDialogComponent implements OnInit {
   private login = inject(LoginService);
   private copier = inject(CopyService);
   private destroyRef = inject(DestroyRef);
+  private host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private cdr = inject(ChangeDetectorRef);
+  private destroyed = false;
+
+  constructor() {
+    this.destroyRef.onDestroy(() => (this.destroyed = true));
+  }
 
   /** The row the dialog opened from — shown at once while the detail loads. */
   @Input({ required: true }) event!: PayEvent;
@@ -81,6 +90,22 @@ export class LpEventDialogComponent implements OnInit {
     });
   }
 
+  /**
+   * The drawer's «إعادة الإرسال» opens the confirmation step. Its footer is replaced, so the
+   * pressed button leaves the DOM — focus goes to «تأكيد إعادة الإرسال» (BUG-3734).
+   */
+  startConfirm(): void {
+    if (this.busy || !this.canRedeliver) return;
+    this.confirming = true;
+    this.error = null;
+    this.focusAfterRender('[data-ev-confirm]');
+  }
+
+  /**
+   * The confirm button stays focusable while the call runs (aria-disabled, guarded here), so focus
+   * isn't lost (BUG-4112). Sent: the confirmation footer goes away, so focus goes to «إغلاق».
+   * Failed: back on the confirm button.
+   */
   redeliver(): void {
     if (this.busy || !this.canRedeliver) return;
     this.busy = true;
@@ -92,17 +117,40 @@ export class LpEventDialogComponent implements OnInit {
         this.done = true;
         this.event = { ...this.event, ...(ev ?? {}), canRedeliver: ev?.canRedeliver ?? false };
         this.redelivered.emit(this.event);
+        this.focusAfterRender('[data-ev-close]');
       },
       error: err => {
         this.busy = false;
         if (isUncertainWrite(err)) {
           this.error = this.translate.instant('d3.lfeenPayments.events.redeliverUncertain');
-          return;
+        } else {
+          const key = lpErrorKey(err, 'event');
+          this.error = key ? this.translate.instant(key)
+            : transportErrorMessage(err, this.translate) ?? this.translate.instant('d3.lfeenPayments.errors.generic');
         }
-        const key = lpErrorKey(err, 'event');
-        this.error = key ? this.translate.instant(key)
-          : transportErrorMessage(err, this.translate) ?? this.translate.instant('d3.lfeenPayments.errors.generic');
+        this.focusAfterRender('[data-ev-confirm]');
       },
+    });
+  }
+
+  /**
+   * Leaves the confirmation step («رجوع» or Esc). Its buttons leave the DOM, so focus goes to the
+   * drawer's «إعادة الإرسال» (or «إغلاق» when redelivery isn't offered) — BUG-4112.
+   */
+  cancelConfirm(): void {
+    if (this.busy) return;
+    this.confirming = false;
+    this.focusAfterRender('[data-ev-redeliver]', '[data-ev-close]');
+  }
+
+  /** Focus the first of `selectors` found after rendering. */
+  private focusAfterRender(...selectors: string[]): void {
+    const root = this.host.nativeElement;
+    lpFocusAfterRender({
+      cdr: this.cdr,
+      alive: () => !this.destroyed,
+      target: () => selectors.map(s => root.querySelector<HTMLElement>(s)).find(el => !!el),
+      within: () => root,
     });
   }
 
@@ -115,7 +163,15 @@ export class LpEventDialogComponent implements OnInit {
   }
 
   statusKey(s: string): string | null {
-    return lpValueKey('deliveryStatus', s, DELIVERY_STATUSES);
+    return lpValueKey('deliveryStatus', s, EVENT_DISPLAY_STATUSES);
+  }
+
+  /**
+   * The pill's value: `pending` that will never be sent shows as «لن يُرسل», with no
+   * «المحاولة التالية» (BUG-4162).
+   */
+  get shown(): string {
+    return lpEventStatus(this.event);
   }
 
   date(v: string | null | undefined): string {
@@ -130,7 +186,7 @@ export class LpEventDialogComponent implements OnInit {
   close(): void {
     if (this.busy) return;
     if (this.confirming) {
-      this.confirming = false;
+      this.cancelConfirm();
       return;
     }
     this.closed.emit();

@@ -4,10 +4,10 @@
   <header class="sl-top">
     <span class="sl-badge"><i-tabler name="cash" class="icon-22"></i-tabler></span>
     <div class="sl-top__text">
-      <h2>{{ 'd3.settlements.layout.title' | translate }}</h2>
+      <h2 #listHeading tabindex="-1">{{ 'd3.settlements.layout.title' | translate }}</h2>
       <p>{{ 'd3.settlements.layout.subtitle' | translate }}</p>
     </div>
-    <div class="sl-tabs" role="tablist">
+    <div class="sl-tabs" role="tablist" appRovingFocus>
       @if (thumb) {
         <span class="sl-tabs__thumb" aria-hidden="true" [class.is-ready]="thumbReady"
           [style.width.px]="thumb.width" [style.height.px]="thumb.height"
@@ -74,7 +74,9 @@
       <small><i-tabler name="clock" class="icon-14"></i-tabler>{{ 'd3.settlements.layout.oldest' | translate }}</small>
       @if (summary?.oldestOutstandingPayoutAgeHours != null) {
         <b>{{ oldestAgeLabel }}</b>
-        <em>{{ hoursLabel(summary!.oldestOutstandingPayoutAgeHours!) }}@if (oldestIsLate) { · {{ 'd3.settlements.layout.needsFollowUp' | translate }} }</em>
+        @if (oldestShowsHours || oldestIsLate) {
+          <em>{{ hoursLabel(summary!.oldestOutstandingPayoutAgeHours!) }}@if (oldestIsLate) { · {{ 'd3.settlements.layout.needsFollowUp' | translate }} }</em>
+        }
       } @else {
         <b>{{ emptyValue }}</b>
       }
@@ -144,7 +146,7 @@
   <!-- Table -->
   <section class="sl-card">
     <div class="sl-scroll">
-      <table class="sl-table">
+      <table class="sl-table" [class.is-wide]="activeTab === 'previous'">
         <thead>
           <tr>
             <th>{{ 'd3.settlements.table.account' | translate }}</th>
@@ -160,7 +162,7 @@
         </thead>
         <tbody>
           @for (row of pagedSettlements; track row.id; let i = $index) {
-            <tr class="sl-row" [style.--d]="i" (click)="viewingId === null && onView(row, viewBtn)">
+            <tr class="sl-row" [style.--d]="i" (click)="onView(row, viewBtn)">
               <td>
                 <div class="sl-who">
                   <span class="sl-av">{{ row.accountInitials }}</span>
@@ -214,14 +216,21 @@
                     <span class="sl-pill is-plain"><i-tabler name="clock-pause" class="icon-12"></i-tabler>{{ 'd3.settlements.recalc.onHoldBadge' | translate }}</span>
                   }
                   @if (row.payoutsHeld) {
-                    <button type="button" class="sl-pill is-red is-plain sl-held" (click)="openHeldMerchant(row, $event)"
-                      [title]="'d3.settlements.sanctionHold.tooltip' | translate">
-                      <i-tabler name="lock" class="icon-12"></i-tabler>{{ 'd3.settlements.sanctionHold.badge' | translate }}
-                    </button>
+                    <!-- BUG-4386: a link only for admins who may open the merchant's page -->
+                    @if (canOpenMerchant()) {
+                      <button type="button" class="sl-pill is-red is-plain sl-held" (click)="openHeldMerchant(row, $event)"
+                        [title]="'d3.settlements.sanctionHold.tooltip' | translate">
+                        <i-tabler name="lock" class="icon-12"></i-tabler>{{ 'd3.settlements.sanctionHold.badge' | translate }}
+                      </button>
+                    } @else {
+                      <span class="sl-pill is-red is-plain" [title]="'d3.settlements.sanctionHold.tooltipNoAccess' | translate">
+                        <i-tabler name="lock" class="icon-12"></i-tabler>{{ 'd3.settlements.sanctionHold.badge' | translate }}
+                      </span>
+                    }
                   }
                 </div>
                 @if (row.status === 'Failed' && row.rejectionReason !== undefined) {
-                  <small class="sl-reason">{{ 'd3.settlements.rejectionReasonPrefix' | translate }}: {{ row.rejectionReason || emptyValue }}</small>
+                  <small class="sl-reason" [attr.title]="row.rejectionReason || null">{{ 'd3.settlements.rejectionReasonPrefix' | translate }}: {{ row.rejectionReason || emptyValue }}</small>
                 }
               </td>
               <td>
@@ -234,9 +243,9 @@
                       {{ 'd3.settlements.recalc.openBtn' | translate }}
                     </button>
                   }
-                  <!-- aria-disabled, not disabled: a disabled button drops keyboard focus to <body> while the details load,
-                       and the dialog then restores focus there instead of back to this button. onView() guards re-entry. -->
-                  <button #viewBtn type="button" class="sl-ico" [attr.aria-label]="'d3.settlements.table.viewDetails' | translate" [attr.aria-disabled]="viewingId !== null || null" [attr.aria-busy]="viewingId === row.id || null" (click)="$event.stopPropagation(); onView(row, viewBtn)">
+                  <!-- Never disabled while details load (BUG-3953): another row's button switches to that payout,
+                       and the loading one only spins — onView() ignores a repeat click on it. -->
+                  <button #viewBtn type="button" class="sl-ico" [attr.aria-label]="'d3.settlements.table.viewDetails' | translate" [attr.aria-busy]="viewingId === row.id || null" (click)="$event.stopPropagation(); onView(row, viewBtn)">
                     <i-tabler [name]="viewingId === row.id ? 'loader-2' : 'eye'" class="icon-16" [class.sl-spin]="viewingId === row.id"></i-tabler>
                   </button>
                 </div>
@@ -245,7 +254,10 @@
           } @empty {
             <tr class="sl-empty-row">
               <td [attr.colspan]="activeTab === 'previous' ? 7 : 5">
-                @if (loadError) {
+                @if (loadError && loadForbidden) {
+                  <!-- BUG-3836: 403 — no permission; a retry can't help. -->
+                  <app-dashboard-empty variant="error" icon="lock" titleKey="d3.state.forbidden" descKey="d3.state.forbiddenDesc"></app-dashboard-empty>
+                } @else if (loadError) {
                   <app-dashboard-empty variant="error" icon="cloud-off" titleKey="d3.settlements.errors.loadTitle" descKey="d3.settlements.errors.network">
                     <button type="button" class="sl-retry" (click)="load()">
                       <i-tabler name="refresh" class="icon-16"></i-tabler>

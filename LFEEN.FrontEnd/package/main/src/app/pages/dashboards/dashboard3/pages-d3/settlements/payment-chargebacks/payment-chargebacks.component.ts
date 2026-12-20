@@ -1,10 +1,11 @@
-import { Component, DestroyRef, EventEmitter, Input, OnInit, Output, inject } from '@angular/core';
+import { Component, DestroyRef, EventEmitter, Input, OnInit, Output, computed, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, ParamMap, Router } from '@angular/router';
 import { MatDialog } from '@angular/material/dialog';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { TablerIconsModule } from 'angular-tabler-icons';
+import { ToastrService } from 'ngx-toastr';
 import { Subject, Subscription, debounceTime, distinctUntilChanged, map } from 'rxjs';
 import { DashboardEmptyComponent } from 'src/app/components/dashboard3/dashboard-empty/dashboard-empty.component';
 import { DashboardLoadingComponent } from 'src/app/components/dashboard3/dashboard-loading/dashboard-loading.component';
@@ -21,7 +22,10 @@ import {
 import { resolveChargebackError } from '../interfaces/chargeback-error.util';
 import { paymentMethodKey } from '../interfaces/settlement-labels.util';
 import { PaymentChargebacksService } from '../services/payment-chargebacks.service';
+import { ADMIN_SEARCH_MAX_LENGTH, clampSearch } from '../../../utils/search-text.util';
 import { ChargebackDialogComponent, ChargebackDialogData, ChargebackDialogResult } from './chargeback-dialog/chargeback-dialog.component';
+import { LoginService } from '../../../services/login/login.service';
+import { PAGE_ACCESS, canAccessPage } from 'src/app/guards/page-access';
 
 type StatusFilter = 'all' | 'Open' | 'Won' | 'Lost';
 
@@ -46,6 +50,15 @@ export class PaymentChargebacksComponent implements OnInit {
   private dialog = inject(MatDialog);
   private route = inject(ActivatedRoute);
   private router = inject(Router);
+  private toastr = inject(ToastrService);
+  private login = inject(LoginService);
+
+  /**
+   * The merchant's page runs pageAccessGuard('accounts'): the merchant name links to it
+   * only when that same check passes, or it'd lead to 403 (BUG-4386).
+   */
+  readonly canOpenMerchant = computed(() =>
+    canAccessPage(PAGE_ACCESS.accounts, this.login.permissions(), this.login.sidebar()));
 
   /** Settlements.Execute — record and resolve. */
   @Input() canExecute = false;
@@ -64,6 +77,8 @@ export class PaymentChargebacksComponent implements OnInit {
   items: PaymentChargeback[] = [];
   /** Sent to the API (filtered before paging, so the count and pages follow it). */
   searchQuery = '';
+  /** The API rejects a longer search with a 400 (BUG-3872). */
+  readonly searchMax = ADMIN_SEARCH_MAX_LENGTH;
   private readonly search$ = new Subject<string>();
   totalCount = 0;
   openCount: number | null = null;
@@ -110,6 +125,7 @@ export class PaymentChargebacksComponent implements OnInit {
   }
 
   onSearch(value: string): void {
+    value = clampSearch(value);
     this.searchQuery = value;
     this.search$.next(value);
   }
@@ -232,9 +248,18 @@ export class PaymentChargebacksComponent implements OnInit {
   private openById(id: string): void {
     const row = this.items.find(i => i.id === id);
     if (row) return this.openDetails(row);
+    // BUG-4182: the list stays on screen either way, but the admin who followed the link is told why
+    // nothing opened — a silent tab reads as a broken "open chargeback" button.
+    const notFound = () => this.toastr.error(this.translate.instant('d3.chargebacks.errors.CHARGEBACK_NOT_FOUND'));
     this.service.get(id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: cb => { if (cb?.id) this.openDetails(cb); },
-      error: () => { /* A missing chargeback just leaves the list showing. */ }
+      next: cb => { if (cb?.id) this.openDetails(cb); else notFound(); },
+      error: err => {
+        // This route is known to exist (the list uses the same API), so any 404 — with or without
+        // CHARGEBACK_NOT_FOUND — and a 400 for a malformed id both mean the chargeback isn't there.
+        const status = (err as { status?: number })?.status;
+        if (status === 404 || status === 400) notFound();
+        else this.toastr.error(this.translate.instant(resolveChargebackError(err).key));
+      }
     });
   }
 
@@ -258,7 +283,7 @@ export class PaymentChargebacksComponent implements OnInit {
 
   openMerchant(item: PaymentChargeback, event: Event): void {
     event.stopPropagation();
-    if (!item.accountId) return;
+    if (!item.accountId || !this.canOpenMerchant()) return;
     const lang = this.currentLang || 'ar';
     this.router.navigate([lang, 'd3', 'account-management', 'review', item.accountId]);
   }

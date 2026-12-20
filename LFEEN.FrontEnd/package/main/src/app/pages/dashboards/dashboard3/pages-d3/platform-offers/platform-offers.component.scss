@@ -246,6 +246,10 @@
   padding-top: 0 !important;
   max-height: 360px;
 }
+/* Only there so mat-select can open on an empty list (BUG-4205); never seen or announced. */
+::ng-deep .d3-offer-unit-panel .mat-mdc-option.unit-picker-keep-open {
+  display: none !important;
+}
 ::ng-deep .d3-offer-unit-panel .unit-picker-search {
   position: sticky;
   top: 0;
@@ -716,6 +720,9 @@
 }
 .fields label {
   display: grid;
+  // Keep the title and input at the top: when a neighbour in the row shows an error
+  // (and the row grows), this field must not spread its rows and drop out of line.
+  align-content: start;
   gap: 6px;
   color: var(--d3-stone-600);
   font-size: 11px;
@@ -760,8 +767,28 @@
   border-color: var(--d3-ink-900);
   background: var(--d3-stone-100);
 }
+// BUG-4217: visually hidden, not display:none — display:none took the file input out of
+// the Tab order and the accessibility tree, so the banner could only be picked by mouse.
+// Hidden this way it stays a Tab stop named by the label text, Enter/Space open the file
+// picker, its aria-describedby (hint/error) is read, and a label click still opens it.
 .upload input {
-  display: none;
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+  opacity: 0;
+}
+// The input itself is invisible, so show the keyboard focus ring on the whole drop zone.
+.upload:has(input:focus-visible) {
+  outline: 2px solid var(--d3-ink-900);
+  outline-offset: 2px;
+  border-color: var(--d3-ink-900);
 }
 .upload img {
   position: absolute;
@@ -807,7 +834,9 @@
   grid-template-columns: 1fr 1fr 1fr 38px;
   gap: 8px;
 }
-.repeat-row button {
+// The row's delete button — not the exclusion date pills, which are buttons too and
+// would turn red and lose their border.
+.repeat-row button:not(.date-pill) {
   border: 0;
   background: var(--d3-rose-50);
   color: var(--d3-red-700);

@@ -55,6 +55,9 @@
     font-size: 16px;
     font-weight: 800;
     color: var(--d3-ink-900);
+
+    // Focused by script only (tabindex="-1", BUG-4134) to announce the step — not a control.
+    &:focus { outline: none; }
   }
 
   p {
@@ -175,7 +178,7 @@
 
   &.status-approved { background: var(--d3-green-50); color: var(--d3-green-600); border-color: var(--d3-green-100); }
   &.status-pending  { background: var(--d3-amber-50); color: var(--d3-amber-700); border-color: var(--d3-amber-100); }
-  &.status-rejected { background: var(--d3-red-50); color: var(--d3-red-600); border-color: var(--d3-red-100); }
+  &.status-rejected { background: var(--d3-red-50); color: var(--d3-danger-text); border-color: var(--d3-red-100); }
 }
 
 .receipt-link {
@@ -383,14 +386,20 @@
 }
 
 // ── IBAN copy row ───────────────────────────────────────────
+// min-width: 0 lets the group shrink inside .detail-row on narrow phones, and
+// the IBAN wraps (at the group spaces, or anywhere as a fallback) instead of
+// pushing the copy button out of the card.
 .iban-copy-value {
   display: flex;
   align-items: center;
   gap: 8px;
+  min-width: 0;
 }
 
 .iban-value {
   direction: ltr;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .copy-btn {
@@ -431,7 +440,8 @@
 // Recolored variant: the SVG itself is a flat black glyph, so an <img> can't be tinted
 // via `color` — mask it onto a solid-color span instead to get an exact color match.
 .riyal-icon--accent,
-.riyal-icon--danger {
+.riyal-icon--danger,
+.riyal-icon--ink {
   display: inline-block;
   width: 18px;
   height: 18px;
@@ -450,6 +460,7 @@
 
 .riyal-icon--accent { background-color: var(--d3-green-600); }
 .riyal-icon--danger { background-color: var(--d3-red-600); }
+.riyal-icon--ink { background-color: var(--d3-ink-900); }
 
 // ── IBAN ────────────────────────────────────────────────────
 .iban-block {
@@ -557,6 +568,10 @@
 
   &::placeholder { color: var(--d3-ink-500); }
   &:focus { border-color: var(--d3-red-600); }
+
+  // BUG-4134: red focus is for the reject reason only — a hold / partial-transfer reason isn't an error.
+  &--neutral:focus { border-color: var(--d3-ink-900); }
+  &--accent:focus { border-color: var(--d3-green-600); }
 }
 
 .reject-reason-hint {
@@ -655,6 +670,13 @@
 
 // ── Receipt upload ──────────────────────────────────────────
 .upload-dropzone {
+  // A native <button> (keyboard + screen-reader reachable) — reset the UA button look.
+  appearance: none;
+  box-sizing: border-box;
+  width: 100%;
+  margin: 0;
+  font: inherit;
+  color: inherit;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -671,6 +693,12 @@
   &:hover, &.is-dragging {
     border-color: var(--d3-green-600);
     background: var(--d3-green-50);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--d3-ink-900);
+    outline-offset: 2px;
+    border-color: var(--d3-green-600);
   }
 }
 
@@ -728,6 +756,7 @@
   transition: background 0.2s ease;
 
   &:hover { background: var(--d3-green-100); }
+  &:focus-visible { outline: 2px solid var(--d3-ink-900); outline-offset: 2px; }
 }
 
 // ── Actions ─────────────────────────────────────────────────
@@ -751,7 +780,8 @@
   font-weight: 800;
   transition: filter 0.18s ease, transform 0.12s ease;
 
-  &:active { transform: scale(0.98); }
+  // A disabled button must not "press" — that read as a click that did nothing.
+  &:active:not(:disabled) { transform: scale(0.98); }
 }
 
 .btn-reject {
@@ -804,11 +834,46 @@
   }
 }
 
+// BUG-3879: hold / release-hold — secondary, kept apart from reject / accept on the start side.
+.btn-hold {
+  flex: 0 0 auto;
+  gap: 6px;
+  padding-inline: 18px;
+  margin-inline-end: auto;
+  background: var(--d3-ink-0);
+  color: var(--d3-amber-800);
+  border: 1px solid var(--d3-amber-200);
+  &:hover { background: var(--d3-amber-50); }
+  &:focus-visible { outline: 2px solid var(--d3-ink-900); outline-offset: 2px; }
+}
+
+.hold-note {
+  margin: 4px 0 12px;
+  color: var(--d3-ink-700);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.7;
+}
+
+// Four-eyes hint on the release step — same look as the field hints, with room before the actions.
+.hold-hint {
+  margin: -6px 0 12px;
+  color: var(--d3-ink-500);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.6;
+}
+
+.btn-outline:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
 @media (max-width: 480px) {
   .settlement-detail-dialog { padding: 16px; }
 
   .detail-actions { flex-direction: column-reverse; }
-  .btn-reject, .btn-outline { flex: 1 1 auto; }
+  .btn-reject, .btn-outline, .btn-hold { flex: 1 1 auto; margin-inline-end: 0; }
 }
 
 // ── Success view ────────────────────────────────────────────

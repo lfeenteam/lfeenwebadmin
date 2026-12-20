@@ -58,25 +58,27 @@
                     <b dir="auto" [class.is-empty]="entry.merchantName === '-'">{{ entry.merchantName === '-' ? '—' : entry.merchantName }}</b>
                     <span class="lg-ev__act">{{ entry.actionLabel }}</span>
                     @if (entry.serviceName !== '-') {
-                      <span class="lg-ev__svc"><i-tabler name="apps" class="icon-12"></i-tabler><span dir="auto">{{ entry.serviceName }}</span></span>
+                      <span class="lg-ev__svc" [attr.title]="entry.serviceName"><i-tabler name="apps" class="icon-12"></i-tabler><span dir="auto">{{ entry.serviceName }}</span></span>
                     }
                   </div>
                   @if (entry.detailPairs.length) {
                     <div class="lg-ev__meta">
                       @for (pair of entry.detailPairs; track $index) {
-                        <span class="lg-kv">
-                          {{ pair.label }}
-                          @if (pair.from) {
-                            <s dir="auto">{{ pair.from }}@if (pair.money) {<ng-container *ngTemplateOutlet="riyal"></ng-container>}</s>
-                            <i-tabler [name]="currentDir === 'rtl' ? 'arrow-left' : 'arrow-right'" class="icon-12"></i-tabler>
-                          }
-                          <b dir="auto">{{ pair.value }}@if (pair.money) {<ng-container *ngTemplateOutlet="riyal"></ng-container>}</b>
-                        </span>
+                        <ng-container *ngTemplateOutlet="kv; context: { $implicit: pair }"></ng-container>
                       }
                       @if (entry.detailsMore > 0) {
-                        <span class="lg-kv is-more" [matTooltip]="entry.detailsTooltip" matTooltipClass="log-details-tooltip">
-                          {{ 'd3.subscriptionLog.moreDetails' | translate: { count: fmt(entry.detailsMore) } }}
-                        </span>
+                        @if (expandedRows.has(entry.id)) {
+                          @for (pair of entry.extraPairs; track $index) {
+                            <ng-container *ngTemplateOutlet="kv; context: { $implicit: pair }"></ng-container>
+                          }
+                        }
+                        <button type="button" class="lg-kv is-more" [attr.aria-expanded]="expandedRows.has(entry.id)" (click)="toggleDetails(entry.id)">
+                          @if (expandedRows.has(entry.id)) {
+                            {{ 'd3.subscriptionLog.lessDetails' | translate }}
+                          } @else {
+                            {{ 'd3.subscriptionLog.moreDetails' | translate: { count: fmt(entry.detailsMore) } }}
+                          }
+                        </button>
                       }
                     </div>
                   } @else if (entry.detailsText && entry.detailsText !== '—') {
@@ -118,6 +120,17 @@
   </section>
 
 </div>
+
+<ng-template #kv let-pair>
+  <span class="lg-kv">
+    {{ pair.label }}
+    @if (pair.from) {
+      <s dir="auto">{{ pair.from }}@if (pair.money) {<ng-container *ngTemplateOutlet="riyal"></ng-container>}</s>
+      <i-tabler [name]="currentDir === 'rtl' ? 'arrow-left' : 'arrow-right'" class="icon-12"></i-tabler>
+    }
+    <b dir="auto">{{ pair.value }}@if (pair.money) {<ng-container *ngTemplateOutlet="riyal"></ng-container>}</b>
+  </span>
+</ng-template>
 
 <ng-template #riyal>
   <span class="lg-riyal" [class.is-en]="currencyIconEn"

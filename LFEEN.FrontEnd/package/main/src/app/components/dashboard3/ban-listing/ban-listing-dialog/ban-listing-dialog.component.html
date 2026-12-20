@@ -4,14 +4,15 @@
       <span class="heading-icon">
         <i-tabler [name]="mode === 'unban' ? 'lock-open' : mode === 'editReason' ? 'edit' : 'alert-triangle'"></i-tabler>
       </span>
-      <h2 class="dialog-title">{{ key('title') | translate }}</h2>
+      <h2 class="dialog-title" id="ban-listing-dialog-title">{{ key('title') | translate }}</h2>
     </div>
-    <button type="button" class="close-btn" [disabled]="submitting" (click)="close()">
-      <i-tabler name="x"></i-tabler>
+    <button type="button" class="close-btn" [disabled]="submitting" (click)="close()"
+      [attr.aria-label]="'common.close' | translate" [attr.title]="'common.close' | translate">
+      <i-tabler name="x" aria-hidden="true"></i-tabler>
     </button>
   </div>
 
-  <p class="dialog-desc">{{ key('desc') | translate }}</p>
+  <p class="dialog-desc" id="ban-listing-dialog-desc">{{ key('desc') | translate }}</p>
 
   @if (needsReason) {
     <label class="field-label" for="ban-reason">{{ 'd3.listingBan.dialog.reasonLabel' | translate }}</label>

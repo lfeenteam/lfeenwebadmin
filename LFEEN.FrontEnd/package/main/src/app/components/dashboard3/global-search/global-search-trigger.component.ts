@@ -104,6 +104,13 @@ export class GlobalSearchTriggerComponent {
     if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey) return;
     if (event.code !== 'KeyK' && event.key.toLowerCase() !== 'k') return;
     if (!this.login.isLoggedIn()) return;
+    // A modal dialog is open (BUG-4412): the header is behind its backdrop, so the shortcut does
+    // nothing — focus and typing stay in the dialog, and no result can navigate away under it.
+    // The key is still taken, so the browser doesn't jump to its own address bar.
+    if (this.isDialogOpen()) {
+      event.preventDefault();
+      return;
+    }
     // Both headers may be in the DOM for a moment: only the visible one answers.
     const field = this.field().nativeElement;
     const iconBtn = this.iconBtn().nativeElement;
@@ -134,6 +141,10 @@ export class GlobalSearchTriggerComponent {
     switch (event.key) {
       case 'Escape':
         event.preventDefault();
+        // The field owns this Esc (BUG-4412): it must not also reach an open dialog's Esc
+        // (CDK dispatches keydown from <body> to the top overlay) or a drawer's
+        // document:keydown.escape — one Esc, one action.
+        event.stopPropagation();
         // First Esc closes the list, the next clears the text, the last leaves the field.
         if (this.isOpen()) this.closeList();
         else if (this.query()) this.query.set('');
@@ -162,6 +173,8 @@ export class GlobalSearchTriggerComponent {
 
   openList(): void {
     if (this.overlayRef) return;
+    // Never over a modal dialog (BUG-4412), e.g. when focus comes back to the field on its own.
+    if (this.isDialogOpen()) return;
     // The list hangs right under the field, edge to edge with it, as one piece.
     const positionStrategy = this.overlay.position()
       .flexibleConnectedTo(this.box())
@@ -214,6 +227,11 @@ export class GlobalSearchTriggerComponent {
   private listWidth(): number {
     const field = this.box().nativeElement.getBoundingClientRect().width;
     return Math.min(Math.max(field, MIN_LIST_WIDTH), window.innerWidth - 32);
+  }
+
+  /** A modal dialog other than the search's own full-screen sheet is open (all app dialogs have a backdrop). */
+  private isDialogOpen(): boolean {
+    return this.dialog.openDialogs.some(d => d.id !== SHEET_ID);
   }
 
   private closeList(): void {

@@ -3,12 +3,12 @@
   <!-- Header: title + view switch -->
   <header class="tw-flex tw-flex-wrap tw-items-end tw-justify-between tw-gap-4 tw-px-6 tw-pb-4 tw-pt-6 tw-animate-enter">
     <div>
-      <h2 class="tw-m-0 tw-text-xl tw-font-black">{{ 'd3.complaints.ratings.summary.title' | translate }}</h2>
-      <p class="tw-m-0 tw-mt-1 tw-text-[13px] tw-text-muted">{{ 'd3.complaints.ratings.summary.subtitle' | translate }}</p>
+      <h2 class="tw-m-0 tw-text-xl tw-font-black">{{ (canViewAll() ? 'd3.complaints.ratings.summary.title' : 'd3.complaints.ratings.summary.ownTitle') | translate }}</h2>
+      <p class="tw-m-0 tw-mt-1 tw-text-[13px] tw-text-muted">{{ (canViewAll() ? 'd3.complaints.ratings.summary.subtitle' : 'd3.complaints.ratings.summary.ownSubtitle') | translate }}</p>
     </div>
 
     @if (canViewAll()) {
-      <div class="tw-inline-flex tw-rounded-xl tw-border tw-border-solid tw-border-line-strong tw-bg-white tw-p-[3px]" role="tablist">
+      <div class="tw-inline-flex tw-rounded-xl tw-border tw-border-solid tw-border-line-strong tw-bg-white tw-p-[3px]" role="tablist" appRovingFocus>
         <button type="button" role="tab" class="cr-view-btn" [class.is-active]="view === 'list'"
           [attr.aria-selected]="view === 'list'" (click)="setView('list')">
           <i-tabler name="list" class="icon-16"></i-tabler>
@@ -174,7 +174,7 @@
                 <th>{{ 'd3.complaints.ratings.table.rating' | translate }}</th>
                 <th>{{ 'd3.complaints.ratings.table.comment' | translate }}</th>
                 <th>{{ 'd3.complaints.ratings.table.ratedAt' | translate }}</th>
-                <th></th>
+                <th><span class="tw-sr-only">{{ 'common.actions' | translate }}</span></th>
               </tr>
             </thead>
             <tbody>
@@ -187,7 +187,9 @@
                       <span class="tw-grid tw-h-9 tw-w-9 tw-shrink-0 tw-place-items-center tw-rounded-full tw-text-xs tw-font-extrabold"
                         [ngClass]="avatarTone(row.clientName)">{{ initials(row.clientName) }}</span>
                       <div class="tw-min-w-0">
-                        <span class="tw-block tw-truncate tw-text-sm tw-font-extrabold">{{ row.clientName || '—' }}</span>
+                        <!-- BUG-4436: dir="auto" cuts a long Arabic name at its end on /en; w-fit keeps a short one at the same side -->
+                        <span class="tw-block tw-w-fit tw-max-w-full tw-truncate tw-text-sm tw-font-extrabold" dir="auto"
+                          [title]="row.clientName || ''">{{ row.clientName || '—' }}</span>
                         <span class="cr-session" dir="ltr">{{ row.sessionNumber || '—' }}</span>
                       </div>
                     </div>
@@ -351,7 +353,9 @@
               } @empty {
                 <tr>
                   <td colspan="4" class="cr-empty-cell">
-                    @if (agentsError) {
+                    @if (agentsForbidden) {
+                      <app-dashboard-empty variant="error" icon="lock" titleKey="d3.complaints.ratings.forbidden.title" descKey="d3.complaints.ratings.forbidden.desc"></app-dashboard-empty>
+                    } @else if (agentsError) {
                       <app-dashboard-empty variant="error" icon="cloud-off" titleKey="d3.complaints.ratings.error.title" descKey="d3.complaints.ratings.error.desc">
                         <button type="button" class="cr-btn cr-empty-retry" (click)="reload()">
                           <i-tabler name="refresh" class="cr-btn-icon"></i-tabler>

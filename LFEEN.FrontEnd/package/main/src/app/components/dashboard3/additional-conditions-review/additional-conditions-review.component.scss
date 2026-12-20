@@ -96,7 +96,7 @@
   &--pending  { color: var(--d3-amber-700); background: var(--d3-amber-50); }
   &--update   { color: var(--d3-blue-700); background: var(--d3-blue-50); }
   &--approved { color: var(--d3-emerald-600); background: var(--d3-emerald-50); }
-  &--rejected { color: var(--d3-red-600); background: var(--d3-red-50); }
+  &--rejected { color: var(--d3-danger-text); background: var(--d3-red-50); }
   &--muted    { color: var(--d3-ink-600); background: var(--d3-ink-100); }
   &--visible  { color: var(--d3-ink-900); background: var(--d3-ink-50); }
 }
@@ -134,6 +134,7 @@
   flex-direction: column;
   gap: 4px;
   text-align: start;
+  overflow-wrap: anywhere;
 
   h4 { font-size: 15px; font-weight: 900; color: var(--d3-ink-900); margin: 0; line-height: 1.6; }
   p  { font-size: 13px; color: var(--d3-ink-700); margin: 4px 0 0; line-height: 1.6; }
@@ -141,7 +142,7 @@
 
 .ac-compare {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
 
   &__col {
@@ -168,11 +169,12 @@
   background: var(--d3-red-50);
   border-radius: 14px;
   padding: 12px 14px;
-  color: var(--d3-red-600);
+  color: var(--d3-danger-text);
 
   i-tabler { width: 18px; height: 18px; flex-shrink: 0; ::ng-deep svg { width: 18px; height: 18px; } }
   strong { font-size: 12px; }
-  p { margin: 2px 0 0; font-size: 13px; color: var(--d3-red-900); }
+  > div { min-width: 0; }
+  p { margin: 2px 0 0; font-size: 13px; color: var(--d3-red-900); overflow-wrap: anywhere; }
 }
 
 .ac-meta {
@@ -255,6 +257,6 @@
 
 @media (max-width: 576px) {
   .ac-card { padding: 14px; border-radius: 16px; }
-  .ac-compare { grid-template-columns: 1fr; }
+  .ac-compare { grid-template-columns: minmax(0, 1fr); }
   .ac-actions .ac-btn { flex: 1; }
 }

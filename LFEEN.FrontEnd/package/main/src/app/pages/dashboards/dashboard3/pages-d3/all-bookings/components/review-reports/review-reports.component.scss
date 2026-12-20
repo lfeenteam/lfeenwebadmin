@@ -171,6 +171,49 @@ $amber-bg: var(--d3-amber-50);
   overflow-wrap: anywhere;
 }
 
+// BUG-4179 — the reported section's image; opens full size in a new tab.
+.report-image {
+  align-self: flex-start;
+  display: inline-flex;
+  width: 180px;
+  max-width: 100%;
+  aspect-ratio: 4 / 3;
+  border-radius: 14px;
+  overflow: hidden;
+  border: 1px solid var(--d3-slate-200);
+  background: var(--d3-slate-50);
+  cursor: zoom-in;
+  transition: box-shadow 0.15s;
+
+  &:hover { box-shadow: 0 2px 10px rgba(15, 23, 42, 0.12); }
+
+  &:focus-visible {
+    outline: 2px solid var(--d3-gray-400);
+    outline-offset: 2px;
+  }
+
+  img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+
+  .image-fallback {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 8px;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--d3-slate-500);
+    text-align: center;
+  }
+}
+
 .reasons {
   display: flex;
   align-items: flex-start;

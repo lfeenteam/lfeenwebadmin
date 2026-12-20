@@ -1,5 +1,8 @@
 <div class="unit-deposit-review" [dir]="currentDir">
-  <app-unit-review-stepper current="deposit"></app-unit-review-stepper>
+  <!-- BUG-3839: a missing / forbidden unit shows only its state, no section bar. -->
+  @if (loadState !== 'notFound' && loadState !== 'forbidden') {
+    <app-unit-review-stepper current="deposit"></app-unit-review-stepper>
+  }
 
   @if (isLoading) {
     <div class="loading-wrap">
@@ -59,10 +62,12 @@
       <i-tabler name="message-2"></i-tabler>
       <textarea
         [(ngModel)]="rejectionNote"
+        [attr.maxlength]="reasonMax"
         [placeholder]="'d3.unitReview.depositView.notesPlaceholder' | translate"
         rows="3">
       </textarea>
     </div>
+    <div class="tw-mt-1 tw-text-end tw-text-[11px] tw-tabular-nums tw-text-site-faint"><span dir="ltr">{{ (rejectionNote || '').length }} / {{ reasonMax }}</span></div>
   </section>
 
   <div class="action-buttons">

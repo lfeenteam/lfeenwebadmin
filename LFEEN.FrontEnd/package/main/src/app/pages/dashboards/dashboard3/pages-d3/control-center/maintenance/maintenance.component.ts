@@ -19,14 +19,52 @@ import {
 } from '../interfaces/control-center.model';
 import { ControlCenterError, parseControlCenterError } from '../interfaces/control-center-error.util';
 import { APP_RUNTIME_PERMISSIONS, hasAppRuntimePermission } from '../interfaces/control-center-permissions';
-import { riyadhLocalToOffset, riyadhNowLocal, riyadhToday, utcToRiyadhLocal } from '../interfaces/riyadh-time.util';
+import { formatRiyadh, riyadhLocalToOffset, riyadhNowLocal, riyadhToday, utcToRiyadhLocal } from '../interfaces/riyadh-time.util';
 import { ControlCenterService } from '../services/control-center.service';
 import { PhoneFrameComponent } from '../phone-frame/phone-frame.component';
 import { appLocale } from 'src/app/utils/locale-format.util';
+import { RovingFocusDirective } from '../../../directives/roving-focus.directive';
+import { confirmLeaveUnsaved } from 'src/app/utils/confirm-leave-unsaved.util';
 
 const MESSAGE_MAX = 1000;
 
 type ScheduleField = 'startsAt' | 'endsAt';
+
+/**
+ * What a platform is really doing, like the API's AppRuntimeRules: `isMaintenanceEnabled`
+ * alone stays true after the window ended and is also true for a window still ahead.
+ */
+export type MaintenanceState = 'off' | 'active' | 'scheduled' | 'expired';
+
+const toMs = (utc: string | null): number | null => {
+  if (!utc) return null;
+  const ms = Date.parse(utc);
+  return Number.isNaN(ms) ? null : ms;
+};
+
+export function maintenanceState(r: ReleaseConfig, now = Date.now()): MaintenanceState {
+  if (!r.isMaintenanceEnabled) return 'off';
+  const end = toMs(r.maintenanceEndsAtUtc);
+  if (end !== null && end <= now) return 'expired';
+  if (r.isMaintenanceActiveNow) return 'active';
+  const start = toMs(r.maintenanceStartsAtUtc);
+  return start !== null && start > now ? 'scheduled' : 'active';
+}
+
+/** Two platforms "agree" when they'd behave the same; an ended window counts as off. */
+function stateKey(r: ReleaseConfig): string {
+  const state = maintenanceState(r);
+  if (state === 'off' || state === 'expired') return 'off';
+  return `${state}|${toMs(r.maintenanceStartsAtUtc) ?? ''}|${toMs(r.maintenanceEndsAtUtc) ?? ''}`;
+}
+
+/**
+ * The stored messages, kept even while maintenance is off (BUG-4528). Empty, null and
+ * whitespace-only all mean "the app's default text", so they count as the same.
+ */
+function messageKey(r: ReleaseConfig): string {
+  return JSON.stringify([(r.maintenanceMessageAr ?? '').trim(), (r.maintenanceMessageEn ?? '').trim()]);
+}
 
 /**
  * A schedule needs at least one end of the window: an empty start means "from now",
@@ -47,7 +85,7 @@ function scheduleValidator(group: AbstractControl): ValidationErrors | null {
 @Component({
   selector: 'app-control-center-maintenance',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, MaterialModule, TablerIconsModule, TranslateModule, DashboardEmptyComponent, DashboardLoadingComponent, PhoneFrameComponent, SingleDateCalendarComponent, TimeSelectComponent],
+  imports: [RovingFocusDirective, CommonModule, ReactiveFormsModule, MaterialModule, TablerIconsModule, TranslateModule, DashboardEmptyComponent, DashboardLoadingComponent, PhoneFrameComponent, SingleDateCalendarComponent, TimeSelectComponent],
   templateUrl: './maintenance.component.html',
   styleUrl: './maintenance.component.scss'
 })
@@ -127,10 +165,31 @@ export class MaintenanceComponent implements OnInit {
 
   // ── Loading ─────────────────────────────────────────────────
 
-  selectApp(app: ControlCenterApp): void {
+  /**
+   * Edits not saved yet (BUG-4245). False while the releases load or failed to load: the
+   * form then shows nothing the admin typed for this app.
+   */
+  hasUnsavedChanges(): boolean {
+    return this.canManage && this.form.dirty && !this.loading && !this.loadError;
+  }
+
+  /**
+   * Runs `action` right away when nothing would be lost; otherwise only after the admin agrees
+   * to drop the edits. Synchronous in the first case, so nothing changes for a clean form.
+   */
+  private afterDiscard(action: () => void): void | Promise<void> {
+    if (!this.hasUnsavedChanges()) return action();
+    return confirmLeaveUnsaved(this.dialog).then(leave => { if (leave) action(); });
+  }
+
+  selectApp(app: ControlCenterApp): void | Promise<void> {
     if (app === this.selectedApp || this.saving) return;
-    this.selectedApp = app;
-    this.load();
+    return this.afterDiscard(() => {
+      // Another pick may have landed while the confirm was open.
+      if (app === this.selectedApp || this.saving) return;
+      this.selectedApp = app;
+      this.load();
+    });
   }
 
   load(): void {
@@ -151,10 +210,15 @@ export class MaintenanceComponent implements OnInit {
     });
   }
 
-  /** Switching the target re-reads that platform's saved values (pending edits are dropped). */
-  setTarget(target: MaintenanceTarget): void {
+  /**
+   * Switching the target re-reads that platform's saved values, so pending edits are asked
+   * about first (BUG-4245).
+   */
+  setTarget(target: MaintenanceTarget): void | Promise<void> {
     if (target === this.form.controls.target.value) return;
-    this.applyFromReleases(target);
+    return this.afterDiscard(() => {
+      if (target !== this.form.controls.target.value) this.applyFromReleases(target);
+    });
   }
 
   private rowsFor(target: MaintenanceTarget): ReleaseConfig[] {
@@ -162,17 +226,19 @@ export class MaintenanceComponent implements OnInit {
   }
 
   /**
-   * Fills the form from the targeted rows. With "All" the platforms may disagree; the
-   * enabled one wins (that's the state worth seeing), else iOS. `mixedNote` explains it.
+   * Fills the form from the targeted rows. With "All" the platforms may disagree; the one
+   * locking users out now wins, then a scheduled one, else iOS. `mixedNote` explains it.
+   * A window that already ended is shown as off (its old dates dropped), so only the
+   * message can be edited without first inventing a new future end time.
    */
   private applyFromReleases(target: MaintenanceTarget): void {
-    const rows = this.rowsFor(target);
-    const source = rows.find(r => r.isMaintenanceEnabled) ?? rows.find(r => r.platform === 'Ios') ?? rows[0];
-    const startsAt = source?.maintenanceStartsAtUtc ? utcToRiyadhLocal(source.maintenanceStartsAtUtc) : null;
-    const endsAt = source?.maintenanceEndsAtUtc ? utcToRiyadhLocal(source.maintenanceEndsAtUtc) : null;
+    const source = this.sourceFor(target);
+    const live = !!source && (maintenanceState(source) === 'active' || maintenanceState(source) === 'scheduled');
+    const startsAt = live && source.maintenanceStartsAtUtc ? utcToRiyadhLocal(source.maintenanceStartsAtUtc) : null;
+    const endsAt = live && source.maintenanceEndsAtUtc ? utcToRiyadhLocal(source.maintenanceEndsAtUtc) : null;
     this.form.reset({
       target,
-      enabled: !!source?.isMaintenanceEnabled,
+      enabled: live,
       scheduled: !!(startsAt || endsAt),
       startsAt,
       endsAt,
@@ -183,14 +249,80 @@ export class MaintenanceComponent implements OnInit {
     this.serverError = null;
   }
 
-  /** "Maintenance is on for Android only" — shown when "All" covers platforms in different states. */
+  /** The row whose values fill the form: the one locking users out now, then a scheduled one, else iOS. */
+  private sourceFor(target: MaintenanceTarget): ReleaseConfig | undefined {
+    const rows = this.rowsFor(target);
+    return rows.find(r => maintenanceState(r) === 'active')
+      ?? rows.find(r => maintenanceState(r) === 'scheduled')
+      ?? rows.find(r => r.platform === 'Ios')
+      ?? rows[0];
+  }
+
+  /** iOS and Android would behave differently (state or window). */
+  private get statesDiffer(): boolean {
+    return this.releases.length >= 2 && new Set(this.releases.map(stateKey)).size > 1;
+  }
+
+  /** iOS and Android keep different messages — "All" shows only one of them (BUG-4528). */
+  private get messagesDiffer(): boolean {
+    return this.releases.length >= 2 && new Set(this.releases.map(messageKey)).size > 1;
+  }
+
+  /** The platforms disagree on state, window or message — "All" can show only one. */
+  get platformsDiffer(): boolean {
+    return this.statesDiffer || this.messagesDiffer;
+  }
+
+  /** "Settings differ — Android: …, iOS: …" — shown under "All" when the platforms disagree. */
   get mixedNote(): string | null {
-    if (this.form.controls.target.value !== 'All' || this.releases.length < 2) return null;
-    const on = this.releases.filter(r => r.isMaintenanceEnabled);
-    if (on.length !== 1) return null;
-    return this.translate.instant('d3.controlCenter.maintenance.mixedNote', {
-      platform: this.translate.instant(`d3.controlCenter.platforms.${on[0].platform}`),
-    });
+    if (this.form.controls.target.value !== 'All' || !this.platformsDiffer) return null;
+    const parts = this.statesDiffer
+      ? this.releases.map(r => `${this.platformLabel(r)}: ${this.describeState(r)}`)
+      : [];
+    const shown = this.sourceFor('All');
+    if (this.messagesDiffer && shown) {
+      parts.push(this.translate.instant('d3.controlCenter.maintenance.messagesDiffer', { platform: this.platformLabel(shown) }));
+    }
+    const details = parts.join(this.currentLang === 'en' ? '; ' : '، ');
+    return this.translate.instant('d3.controlCenter.maintenance.mixedNote', { details });
+  }
+
+  /**
+   * "The scheduled maintenance on Android ended on …" — the window passed, so the form shows
+   * it as off. Not shown when another targeted platform is still on (`mixedNote` covers it).
+   */
+  get expiredNote(): string | null {
+    const rows = this.rowsFor(this.form.controls.target.value);
+    if (rows.some(r => maintenanceState(r) === 'active' || maintenanceState(r) === 'scheduled')) return null;
+    const notes = rows
+      .filter(r => maintenanceState(r) === 'expired')
+      .map(r => this.translate.instant('d3.controlCenter.maintenance.expiredNote', {
+        platform: this.platformLabel(r),
+        end: formatRiyadh(r.maintenanceEndsAtUtc!, this.currentLang),
+      }));
+    return notes.length ? notes.join(' ') : null;
+  }
+
+  private platformLabel(r: ReleaseConfig): string {
+    return this.translate.instant(`d3.controlCenter.platforms.${r.platform}`);
+  }
+
+  private describeState(r: ReleaseConfig): string {
+    const key = 'd3.controlCenter.maintenance.states';
+    const start = r.maintenanceStartsAtUtc ? formatRiyadh(r.maintenanceStartsAtUtc, this.currentLang) : null;
+    const end = r.maintenanceEndsAtUtc ? formatRiyadh(r.maintenanceEndsAtUtc, this.currentLang) : null;
+    switch (maintenanceState(r)) {
+      case 'active':
+        return end ? this.translate.instant(`${key}.activeUntil`, { end }) : this.translate.instant(`${key}.activeOpen`);
+      case 'scheduled':
+        return end
+          ? this.translate.instant(`${key}.scheduledWindow`, { start, end })
+          : this.translate.instant(`${key}.scheduledFrom`, { start });
+      case 'expired':
+        return this.translate.instant(`${key}.expired`);
+      default:
+        return this.translate.instant(`${key}.off`);
+    }
   }
 
   /** Locked out right now on at least one targeted platform. */
@@ -292,11 +424,43 @@ export class MaintenanceComponent implements OnInit {
 
   onSave(): void {
     if (!this.canSave) return;
+    if (!this.revalidate()) return;
+
+    const v = this.form.getRawValue();
+    // Turning maintenance on locks every user of the targeted platforms out — confirm first.
+    // A window that already ended counts as off: re-enabling it locks users out again.
+    const turningOn = v.enabled && this.rowsFor(v.target).some(r => {
+      const state = maintenanceState(r);
+      return state === 'off' || state === 'expired';
+    });
+    const scheduledStart = v.scheduled && !!v.startsAt;
+    // Saving "All" over platforms that disagree overwrites one of them — say so first.
+    const unifying = v.target === 'All' && this.platformsDiffer;
+    const confirmed$: Observable<boolean> = unifying
+      ? this.confirmUnify(turningOn, scheduledStart)
+      : turningOn ? this.confirmEnable(v.target, scheduledStart) : of(true);
+    confirmed$.pipe(filter(Boolean), takeUntilDestroyed(this.destroyRef)).subscribe(() => {
+      // The end time may have passed while the confirmation was open — check "now" again.
+      if (!this.revalidate()) return;
+      this.submit(this.buildBody());
+    });
+  }
+
+  /**
+   * The schedule check compares against "now", but Angular only re-runs validators when a value
+   * changes — so a form left open past its end time would still look valid. Re-run it before
+   * sending (without emitting, so a shown server error isn't cleared) and reveal any error.
+   */
+  private revalidate(): boolean {
+    this.form.updateValueAndValidity({ emitEvent: false });
     if (this.form.invalid) {
       this.form.markAllAsTouched();
-      return;
+      return false;
     }
+    return true;
+  }
 
+  private buildBody(): SaveMaintenanceRequest {
     const v = this.form.getRawValue();
     // Both messages always go: the API overwrites each with what it receives (a missing one is
     // wiped), and with "All" it would otherwise copy one platform's stored text onto both.
@@ -311,21 +475,34 @@ export class MaintenanceComponent implements OnInit {
       body.startsAt = v.scheduled && v.startsAt ? riyadhLocalToOffset(v.startsAt) : null;
       body.endsAt = v.scheduled && v.endsAt ? riyadhLocalToOffset(v.endsAt) : null;
     }
+    return body;
+  }
 
-    // Turning maintenance on locks every user of the targeted platforms out — confirm first.
-    const turningOn = v.enabled && this.rowsFor(v.target).some(r => !r.isMaintenanceEnabled);
-    const confirmed$: Observable<boolean> = turningOn ? this.confirmEnable(v.target, v.scheduled && !!v.startsAt) : of(true);
-    confirmed$.pipe(filter(Boolean), takeUntilDestroyed(this.destroyRef)).subscribe(() => this.submit(body));
+  private enableMessage(target: MaintenanceTarget, scheduled: boolean): string {
+    return this.translate.instant(scheduled ? 'd3.controlCenter.maintenance.confirm.scheduledMessage' : 'd3.controlCenter.maintenance.confirm.message', {
+      app: this.translate.instant(`d3.controlCenter.apps.${API_APP[this.selectedApp]}`),
+      platforms: this.translate.instant(`d3.controlCenter.maintenance.targets.${target.toLowerCase()}`),
+    });
   }
 
   private confirmEnable(target: MaintenanceTarget, scheduled: boolean): Observable<boolean> {
     const data: OfferConfirmDialogData = {
       title: 'd3.controlCenter.maintenance.confirm.title',
-      message: this.translate.instant(scheduled ? 'd3.controlCenter.maintenance.confirm.scheduledMessage' : 'd3.controlCenter.maintenance.confirm.message', {
-        app: this.translate.instant(`d3.controlCenter.apps.${API_APP[this.selectedApp]}`),
-        platforms: this.translate.instant(`d3.controlCenter.maintenance.targets.${target.toLowerCase()}`),
-      }),
+      message: this.enableMessage(target, scheduled),
       confirmLabel: 'd3.controlCenter.maintenance.confirm.action',
+      icon: 'tool',
+      tone: 'warning',
+    };
+    return this.dialog.open(OfferConfirmDialogComponent, { width: '420px', data }).afterClosed();
+  }
+
+  /** One dialog for "All" over differing platforms; it also carries the lock-out warning when turning on. */
+  private confirmUnify(turningOn: boolean, scheduled: boolean): Observable<boolean> {
+    const unify = this.translate.instant('d3.controlCenter.maintenance.confirmUnify.message', { details: this.mixedNote ?? '' });
+    const data: OfferConfirmDialogData = {
+      title: 'd3.controlCenter.maintenance.confirmUnify.title',
+      message: turningOn ? `${unify} ${this.enableMessage('All', scheduled)}` : unify,
+      confirmLabel: 'd3.controlCenter.maintenance.confirmUnify.action',
       icon: 'tool',
       tone: 'warning',
     };
@@ -347,6 +524,13 @@ export class MaintenanceComponent implements OnInit {
       error: err => {
         this.saving = false;
         const parsed = parseControlCenterError(err, this.translate);
+        // The end time can pass between the click and the server's check: if the schedule is
+        // now invalid here too, show our own translated message under the schedule instead of
+        // the server's text in the general box.
+        if (parsed.status === 400 && !this.revalidate() && this.scheduleError) {
+          this.serverError = null;
+          return;
+        }
         this.serverError = parsed;
         if (parsed.status === 403 || parsed.status >= 500 || !parsed.status) this.toastr.error(parsed.message);
       },

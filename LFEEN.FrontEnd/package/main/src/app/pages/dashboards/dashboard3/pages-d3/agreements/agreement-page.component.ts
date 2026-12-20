@@ -15,6 +15,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
+import { LiveAnnouncer } from '@angular/cdk/a11y';
 import { CdkDragDrop, DragDropModule, moveItemInArray } from '@angular/cdk/drag-drop';
 import { TextFieldModule } from '@angular/cdk/text-field';
 import { MatMenuModule } from '@angular/material/menu';
@@ -73,6 +74,7 @@ export class AgreementPageComponent implements OnInit, HasUnsavedChanges {
   private service = inject(AgreementsService);
   private translate = inject(TranslateService);
   private toastr = inject(ToastrService);
+  private announcer = inject(LiveAnnouncer);
   readonly actions = inject(AgreementActionsService);
   readonly labels = inject(AgreementLabelsService);
 
@@ -289,9 +291,19 @@ export class AgreementPageComponent implements OnInit, HasUnsavedChanges {
   }
 
   removeClause(index: number): void {
+    const removed = this.clauses[index];
+    if (!removed) return;
+    const name = this.clauseHeading(removed);
     this.clauses = this.clauses.filter((_, i) => i !== index);
     this.markDirty();
     this.dropClauseErrors();
+    // The deleted card took the focused button with it: move focus to the clause now in its
+    // place, else the one before it, else "Add clause" (BUG-4219).
+    const target = this.clauses[index] ?? this.clauses[index - 1];
+    setTimeout(() =>
+      this.focusFirst(target ? [`#agc-card-${target.key} .agv-clause-toggle`] : ['.agv-add']),
+    );
+    this.announce('d3.agreements.aria.clauseDeleted', { num: this.labels.num(index + 1), name });
   }
 
   moveClause(index: number, delta: -1 | 1): void {
@@ -302,6 +314,15 @@ export class AgreementPageComponent implements OnInit, HasUnsavedChanges {
     this.clauses = next;
     this.markDirty();
     this.dropClauseErrors();
+    // Keep focus on the moved clause: the same arrow, or the other one when it reached the
+    // top/bottom and this one is now disabled, or its heading (BUG-4219).
+    const card = `#agc-card-${next[to].key}`;
+    const same = delta < 0 ? 'up' : 'down';
+    const other = delta < 0 ? 'down' : 'up';
+    setTimeout(() =>
+      this.focusFirst([`${card} [data-move="${same}"]`, `${card} [data-move="${other}"]`, `${card} .agv-clause-toggle`]),
+    );
+    this.announce('d3.agreements.aria.clauseMoved', { num: this.labels.num(to + 1) });
   }
 
   dropClause(event: CdkDragDrop<ClauseFormRow[]>): void {
@@ -311,6 +332,7 @@ export class AgreementPageComponent implements OnInit, HasUnsavedChanges {
     this.clauses = next;
     this.markDirty();
     this.dropClauseErrors();
+    this.announce('d3.agreements.aria.clauseMoved', { num: this.labels.num(event.currentIndex + 1) });
   }
 
   toggleClause(row: ClauseFormRow): void {
@@ -382,8 +404,34 @@ export class AgreementPageComponent implements OnInit, HasUnsavedChanges {
 
   // ── save ──────────────────────────────────────────────────────
 
+  /**
+   * The «Save» the admin clicked, while it is on its way (BUG-3885): leaving meanwhile waits
+   * for it instead of warning that the edits will be lost. Silent saves (before preview,
+   * publish or copy) aren't exposed: those flows carry on after the save on this page.
+   */
+  private manualSave: Promise<boolean> | null = null;
+
+  pendingSave(): Promise<boolean> | null {
+    return this.manualSave;
+  }
+
   /** PUT the whole draft. Resolves true when the server has what is on screen. */
-  async save(silent = false): Promise<boolean> {
+  save(silent = false): Promise<boolean> {
+    const busyBefore = this.saving();
+    const run = this.putDraft(silent);
+    // Track it only if this call really sent a request (putDraft sets `saving` before its
+    // first await; with nothing to save or a save already running it just answers false).
+    const started = !busyBefore && this.saving();
+    if (silent || !started) return run;
+    this.manualSave = run;
+    const clear = () => {
+      if (this.manualSave === run) this.manualSave = null;
+    };
+    run.then(clear, clear);
+    return run;
+  }
+
+  private async putDraft(silent: boolean): Promise<boolean> {
     const v = this.version();
     if (!v || !this.editable() || this.saving()) return false;
     const body = this.buildBody();
@@ -445,6 +493,22 @@ export class AgreementPageComponent implements OnInit, HasUnsavedChanges {
     if (!el) return;
     el.scrollIntoView({ behavior: 'smooth', block: 'center' });
     el.focus({ preventScroll: true });
+  }
+
+  /** Focuses the first enabled match, scrolling only as far as needed to show it. */
+  private focusFirst(selectors: string[]): void {
+    const root = this.host.nativeElement as HTMLElement;
+    for (const selector of selectors) {
+      const el = root.querySelector(selector) as HTMLElement | null;
+      if (!el || (el as HTMLButtonElement).disabled) continue;
+      el.focus({ preventScroll: true });
+      el.scrollIntoView({ block: 'nearest' });
+      return;
+    }
+  }
+
+  private announce(key: string, params: Record<string, unknown>): void {
+    void this.announcer.announce(this.translate.instant(key, params), 'polite');
   }
 
   private refreshKeepingForm(): void {

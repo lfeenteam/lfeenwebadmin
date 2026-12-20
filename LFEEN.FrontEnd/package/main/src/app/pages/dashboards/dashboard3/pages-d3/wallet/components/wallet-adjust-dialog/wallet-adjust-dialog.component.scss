@@ -10,6 +10,16 @@
   padding: 20px 24px;
   background: var(--d3-ink-0);
   font-family: 'Cairo', sans-serif;
+  // Never taller than the viewport: the header and the actions stay put and the
+  // body between them (.form-scroll / .confirm-scroll) scrolls instead (BUG-4023).
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100vh - 32px);
+  max-height: calc(100dvh - 32px);
+
+  > .detail-header,
+  > .detail-actions { flex-shrink: 0; }
 
   h2, p, span, div, button, label, textarea, input {
     font-family: 'Cairo', sans-serif;
@@ -80,6 +90,18 @@
 .form-scroll {
   margin-bottom: 16px;
 }
+
+// The scrolling body on every screen size; min-height: 0 lets the flex child shrink below its content.
+.form-scroll,
+.confirm-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+// The confirm cards keep their usual gap inside the wrapper (:last-of-type would zero it).
+.confirm-scroll > .detail-card { margin-bottom: 14px; }
 
 .form-card {
   padding: 18px 20px;
@@ -175,13 +197,13 @@
   &--credit.active {
     background: var(--d3-green-50);
     border-color: var(--d3-green-600);
-    color: var(--d3-green-600);
+    color: var(--d3-green-700); // green-600 on green-50 is 3.14:1 (BUG-3842)
   }
 
   &--debit.active {
     background: var(--d3-red-50);
     border-color: var(--d3-red-600);
-    color: var(--d3-red-600);
+    color: var(--d3-danger-text);
   }
 }
 
@@ -267,6 +289,9 @@ img.riyal-icon {
   mask-image: none;
   -webkit-mask-image: none;
 }
+
+// BUG-4535: only the <img> needs it — the masked <span> already takes currentColor.
+:host-context(.dark-theme) img.riyal-icon { filter: brightness(0) invert(1); }
 
 // ── Form fields ─────────────────────────────────────────────
 .form-field {

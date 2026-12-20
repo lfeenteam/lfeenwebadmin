@@ -14,8 +14,8 @@ import { isForbiddenError } from '../../../utils/transport-error.util';
 import { LpRiyalComponent } from '../lp-riyal/lp-riyal.component';
 import { LpEventDialogComponent } from '../event-dialog/event-dialog.component';
 import {
-  DELIVERY_STATUSES, INTENT_CHANNELS, INTENT_FAILURE_CODES, INTENT_STATUSES, PayAttempt, PayEvent, PayIntentDetail, REFUND_REASONS,
-  REFUND_STATUSES, isModuleOff, ledgerGroups, lpDate, lpIntentMethod, lpMethodList, lpMethodName, lpRiyals, lpTone, lpValueKey,
+  EVENT_DISPLAY_STATUSES, INTENT_CHANNELS, INTENT_FAILURE_CODES, INTENT_STATUSES, PayAttempt, PayEvent, PayIntentDetail, REFUND_REASONS,
+  REFUND_STATUSES, isModuleOff, ledgerGroups, lpDate, lpEventStatus, lpIntentMethod, lpMethodList, lpMethodName, lpRiyals, lpTone, lpValueKey,
 } from '../lfeen-payments.model';
 import { AppPluralPipe } from 'src/app/pipes/app-plural.pipe';
 
@@ -51,7 +51,8 @@ export class LpPaymentDetailsComponent implements OnInit, OnDestroy {
 
   detail: PayIntentDetail | null = null;
   loading = true;
-  loadState: 'loaded' | 'notFound' | 'error' | 'forbidden' | 'off' = 'loaded';
+  /** 'unavailable' = the module works but this route isn't in the Admin API yet. */
+  loadState: 'loaded' | 'notFound' | 'error' | 'forbidden' | 'off' | 'unavailable' = 'loaded';
   openedEvent: PayEvent | null = null;
 
   ngOnInit(): void {
@@ -89,8 +90,16 @@ export class LpPaymentDetailsComponent implements OnInit, OnDestroy {
       error: err => {
         this.loading = false;
         if (this.detail) return;
-        this.loadState = isModuleOff(err) ? 'off'
-          : isForbiddenError(err) ? 'forbidden'
+        // A bare 404 (no PAY_INTENT_NOT_FOUND): module off, or this route not in the Admin API yet.
+        if (isModuleOff(err)) {
+          this.loading = true;
+          this.loadSub = this.service.notFoundReason().pipe(takeUntilDestroyed(this.destroyRef)).subscribe(r => {
+            this.loading = false;
+            this.loadState = r;
+          });
+          return;
+        }
+        this.loadState = isForbiddenError(err) ? 'forbidden'
           : err?.status === 404 || err?.status === 400 ? 'notFound'
           : 'error';
       },
@@ -128,9 +137,14 @@ export class LpPaymentDetailsComponent implements OnInit, OnDestroy {
     const known: Record<string, readonly string[]> = {
       intentStatus: INTENT_STATUSES, channel: INTENT_CHANNELS, failureCode: INTENT_FAILURE_CODES,
       attemptStatus: ATTEMPT_STATUSES, lateRefund: LATE_REFUND, refundStatus: REFUND_STATUSES, refundReason: REFUND_REASONS,
-      deliveryStatus: DELIVERY_STATUSES,
+      deliveryStatus: EVENT_DISPLAY_STATUSES,
     };
     return lpValueKey(group, v, known[group] ?? []);
+  }
+
+  /** An event's delivery pill value: `pending` that will never be sent shows as «لن يُرسل» (BUG-4162). */
+  eventStatus(e: PayEvent): string {
+    return lpEventStatus(e);
   }
 
   label(group: string, v: string | null | undefined): string {

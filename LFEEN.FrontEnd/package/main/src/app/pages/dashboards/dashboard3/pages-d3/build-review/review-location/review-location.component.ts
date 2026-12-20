@@ -9,10 +9,12 @@ import {
   BuildingReviewInfo,
   LocationReviewPayload,
   LocationReviewResponse,
-  PropertyLocationResponse
+  PropertyLocationResponse,
+  localizedAddressPart
 } from '../../../interfaces/building-card.model';
 import { ReviewConfirmDialogComponent } from '../review-confirm-dialog/review-confirm-dialog.component';
 import { BuildingReviewService } from '../../../services/building-review.service';
+import { REVIEW_REJECTION_REASON_MAX, reviewTextTooLongMessage } from '../../../interfaces/review-text-limits.model';
 import { GoogleMapsLoaderService } from 'src/app/services/google-maps-loader.service';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ReviewEmptyStateComponent } from 'src/app/components/dashboard3/review-empty-state/review-empty-state.component';
@@ -95,6 +97,7 @@ export class ReviewLocationComponent implements OnInit, AfterViewInit {
   mapError = false;
   mapReady = false;
   rejectionReason = '';
+  readonly reasonMax = REVIEW_REJECTION_REASON_MAX;
 
   nearbyPlacesPage = 1;
   readonly nearbyPlacesPageSize = 12;
@@ -165,6 +168,9 @@ export class ReviewLocationComponent implements OnInit, AfterViewInit {
     const data = this.location;
     const lat = data.latitude;
     const lng = data.longitude;
+    // BUG-4181: the Ar/En address fields when sent, else the plain (possibly Arabic-only) ones.
+    const lang = this.translate.currentLang || this.translate.defaultLang || 'ar';
+    const part = (p: 'region' | 'city' | 'district' | 'streetName' | 'formattedAddress') => localizedAddressPart(data, p, lang);
 
     return {
       propertyId: data.propertyId,
@@ -172,21 +178,21 @@ export class ReviewLocationComponent implements OnInit, AfterViewInit {
       addressRows: [
         {
           label: this.translate.instant('d3.buildReview.location.cityLabel'),
-          value: data.city || data.region || '-',
+          value: part('city') || part('region') || '-',
           icon: 'building'
         },
         {
           label: this.translate.instant('d3.buildReview.location.districtLabel'),
-          value: data.district || '-',
+          value: part('district') || '-',
           icon: 'map-2'
         },
         {
           label: this.translate.instant('d3.buildReview.location.streetLabel'),
-          value: data.streetName || '-',
+          value: part('streetName') || '-',
           icon: 'road'
         }
       ],
-      fullAddress: data.formattedAddress || '-',
+      fullAddress: part('formattedAddress') || '-',
       accessDescription: data.accessDescription || '-',
       latitude: lat,
       longitude: lng,
@@ -373,7 +379,7 @@ export class ReviewLocationComponent implements OnInit, AfterViewInit {
         const messageKey = errorCode === 'REJECTION_REASON_REQUIRED'
           ? 'd3.buildReview.location.rejectionReasonRequired'
           : 'd3.toast.errorOp';
-        this.toastr.error(this.translate.instant(messageKey));
+        this.toastr.error(reviewTextTooLongMessage(errorCode, this.translate) ?? this.translate.instant(messageKey));
       }
     });
   }

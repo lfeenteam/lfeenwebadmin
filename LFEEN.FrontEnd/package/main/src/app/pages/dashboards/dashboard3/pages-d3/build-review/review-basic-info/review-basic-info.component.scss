@@ -271,6 +271,106 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
   }
 }
 
+// ── BUG-4500: pending edit of a published building ──────────────────────────
+// A block holding a changed field: amber edge + "Edited" tag (same tone as the pending pill).
+.bi-card--changed {
+  border-color: var(--d3-amber-300);
+  box-shadow: inset 3px 0 0 var(--d3-amber-400);
+
+  &:hover { border-color: var(--d3-amber-400); }
+}
+:host-context([dir='rtl']) .bi-card--changed { box-shadow: inset -3px 0 0 var(--d3-amber-400); }
+
+.bi-changed-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 9px;
+  border: 1px solid var(--d3-amber-200);
+  border-radius: 999px;
+  background: var(--d3-amber-50);
+  color: var(--d3-amber-700);
+  font-size: 11px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.bi-card > .bi-changed-tag { margin-bottom: 10px; }
+
+.bi-update {
+  border-color: var(--d3-amber-200);
+
+  &__banner {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    padding: 10px 12px;
+    border: 1px solid var(--d3-amber-200);
+    border-radius: 12px;
+    background: var(--d3-amber-50);
+    color: var(--d3-amber-800);
+    font-size: 13px;
+    font-weight: 700;
+    line-height: 1.6;
+  }
+}
+
+.bi-diff {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid $line;
+  border-radius: 14px;
+  background: $canvas;
+
+  &__label { color: $ink; font-size: 13px; font-weight: 900; }
+
+  &__pair {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+    gap: 8px;
+  }
+
+  &__old, &__new {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+    padding: 8px 10px;
+    border: 1px solid $line;
+    border-radius: 10px;
+    background: var(--d3-ink-0);
+    font-size: 13px;
+    font-weight: 800;
+    overflow-wrap: anywhere;
+
+    small { color: $faint; font-size: 11px; font-weight: 700; }
+  }
+  &__old > span { color: $sub; }
+  &__new {
+    border-color: var(--d3-amber-300);
+    background: var(--d3-amber-50);
+    color: $ink;
+
+    // ink-500 drops below 4.5:1 on the dark amber-50 card; ink-600 clears it in both themes.
+    small { color: $sub; }
+  }
+
+  &__chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 3px 9px;
+    border: 1px solid transparent;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 800;
+
+    &.is-added   { color: var(--d3-green-700); background: var(--d3-green-50); border-color: var(--d3-green-200); }
+    &.is-removed { color: var(--d3-red-600); background: var(--d3-red-50); border-color: var(--d3-red-200); text-decoration: line-through; }
+  }
+}
+
 // Sized icons: centre them (icon-N classes force a taller line-height).
 i-tabler[class*='icon-'] {
   display: inline-flex;

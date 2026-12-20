@@ -48,7 +48,7 @@ $soft: var(--d3-slate-100);
   align-items: baseline;
   gap: 4px 12px;
   h2 { margin: 0; font-size: 26px; font-weight: 900; line-height: 1.35; color: $ink; overflow-wrap: anywhere; }
-  > span { font-size: 14px; font-weight: 600; color: $sub; }
+  > span { font-size: 14px; font-weight: 600; color: var(--d3-slate-600); } // not $sub: 4.34:1 on the slate-100 header
 }
 
 .dt-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
@@ -80,7 +80,7 @@ $soft: var(--d3-slate-100);
   border-color: $ink !important;
   background: $ink !important;
   color: var(--d3-ink-0) !important;
-  &:hover:not(:disabled) { opacity: 0.88; }
+  &:hover:not(:disabled):not([aria-disabled='true']) { opacity: 0.88; }
 }
 
 .dt-secondary { background: var(--d3-ink-0); border-color: $card-line; color: $ink; }
@@ -231,6 +231,8 @@ $soft: var(--d3-slate-100);
 }
 
 .dt-card-b { padding: 14px 18px 18px; display: flex; flex-direction: column; gap: 10px; flex: 1 1 auto; }
+// The limits' "Saved" live region stays in the DOM; while empty it takes back the column gap.
+.dt-live:empty { margin-top: -10px; }
 
 .dt-count { font-size: 12.5px; font-weight: 800; color: $sub; &.is-ok { color: var(--d3-emerald-700); } }
 
@@ -352,6 +354,8 @@ $soft: var(--d3-slate-100);
   border-radius: 18px;
   border: 1px solid $card-line;
   background: var(--d3-slate-100);
+  // slate-600 labels on this card in both modes: slate-500 on slate-100 is 4.34:1 (BUG-3842).
+  --lp-sub: var(--d3-slate-600);
   padding: 18px;
   display: flex;
   flex-direction: column;
@@ -376,7 +380,8 @@ $soft: var(--d3-slate-100);
   dd { margin: 0; font-size: 14px; font-weight: 800; color: $ink; min-width: 0; text-align: end; overflow-wrap: anywhere; }
 }
 
-.dt-ref { display: inline-block; max-width: 170px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; font-size: 12.5px; }
+// BUG-4534: min(…, 100%) so a long reference truncates inside its row on narrow screens instead of overflowing.
+.dt-ref { display: inline-block; max-width: min(170px, 100%); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; font-size: 12.5px; }
 
 // Contact
 .dt-person {
@@ -416,9 +421,23 @@ $soft: var(--d3-slate-100);
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px;
-  > div { padding: 14px; border-radius: 16px; background: var(--d3-slate-50); min-width: 0; }
+  // inline-size container: 100cqi = the tile's content width, so the amount can size itself to it.
+  > div { padding: 14px; border-radius: 16px; background: var(--d3-slate-50); min-width: 0; container-type: inline-size; }
   small { display: block; font-size: 12px; font-weight: 700; color: $sub; }
-  b { display: flex; align-items: center; gap: 6px; margin-top: 4px; font-size: 22px; font-weight: 900; color: $ink; font-variant-numeric: tabular-nums; }
+  b {
+    display: flex;
+    flex-wrap: wrap; // no room left: the currency drops under the amount instead of spilling out of the tile
+    align-items: center;
+    gap: 2px 6px;
+    margin-top: 4px;
+    font-size: 22px; // fallback where container units aren't supported
+    // An amount is ~0.52em per character, so a short one (≤ 10 chars, e.g. 100,000.00) keeps 22px on
+    // every tile width the card gets, and a long one (1,234,567.89) shrinks just enough to fit.
+    font-size: clamp(14px, calc(100cqi / (var(--dt-len, 1) * 0.52)), 22px);
+    font-weight: 900;
+    color: $ink;
+    font-variant-numeric: tabular-nums;
+  }
   app-lp-riyal { color: $sub; }
 }
 
@@ -463,9 +482,13 @@ $soft: var(--d3-slate-100);
   .dt-actions { width: 100%; .lp-btn { flex: 1; } }
 }
 
-// Documents table
-.dt-docs { margin-top: 14px; border-top: 1px solid var(--d3-slate-100); }
+// Documents table. Its layout follows this box's width, not the viewport's (BUG-3929).
+.dt-docs { margin-top: 14px; border-top: 1px solid var(--d3-slate-100); container-type: inline-size; container-name: dt-docs; }
+// Short values stay on one line; the hint under the name and the date may wrap, so the
+// actions never end up past the box (719px in 702 at 1024 before, BUG-3929).
 .dt-docs .lp-table td { white-space: nowrap; }
+.dt-docs .dt-doc-name small, .dt-docs .dt-date { white-space: normal; }
+.dt-docs .dt-doc-name small { max-width: 260px; }
 .dt-docs tr[data-state="notRequired"] td { color: $sub; }
 .dt-docs tr[data-state="missing"] { background: var(--d3-amber-50); }
 .dt-docs tr[data-state="rejected"] { background: var(--d3-red-50); }
@@ -498,3 +521,15 @@ $soft: var(--d3-slate-100);
   > small { font-size: 12px; font-weight: 700; color: $sub; } }
 
 @media (max-width: 760px) { .dt-docs .lp-table td { white-space: normal; } }
+
+// Cards when the box is too narrow for the five columns (1024 with the sidebar open,
+// tablets): the same card layout the shared .lp-table gives phones at ≤760px viewport.
+@container dt-docs (max-width: 760px) {
+  .dt-docs .lp-table thead { display: none; }
+  .dt-docs .lp-table, .dt-docs .lp-table tbody, .dt-docs .lp-table tr, .dt-docs .lp-table td { display: block; width: 100%; box-sizing: border-box; }
+  .dt-docs .lp-table tr { padding: 8px 0; border-bottom: 1px solid $line; }
+  .dt-docs .lp-table td { padding: 5px 14px; border: 0; white-space: normal; }
+  .dt-docs .lp-mlabel { display: block; font-size: 11.5px; font-weight: 700; color: $sub; }
+  .dt-docs .lp-actions { justify-content: flex-start; }
+  .dt-docs .dt-doc-name small { max-width: none; }
+}

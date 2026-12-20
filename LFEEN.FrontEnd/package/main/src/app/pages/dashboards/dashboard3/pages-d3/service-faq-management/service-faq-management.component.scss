@@ -24,7 +24,11 @@
   border: 1px solid var(--d3-ink-200);
   border-radius: 10px;
   background: var(--d3-ink-0);
-  min-width: 220px;
+  // BUG-4357: same box as the client FAQ search (.faq-search), so the input gets 250px and
+  // "Search questions and answers..." fits; a bare min-width left it at 170px and clipped it.
+  width: 300px;
+  max-width: 100%;
+  box-sizing: border-box;
   color: var(--d3-ink-500);
 
   input {

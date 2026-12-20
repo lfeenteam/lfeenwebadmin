@@ -2,6 +2,7 @@ import { Component, DestroyRef, OnInit, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, Router } from '@angular/router';
+import { RowLinkService } from 'src/app/services/row-link.service';
 import { TablerIconsModule } from 'angular-tabler-icons';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { Subscription } from 'rxjs';
@@ -39,6 +40,7 @@ export class LpPaymentsListComponent implements OnInit {
   private translate = inject(TranslateService);
   private route = inject(ActivatedRoute);
   private router = inject(Router);
+  private rowLinks = inject(RowLinkService);
   private destroyRef = inject(DestroyRef);
 
   readonly statuses = INTENT_STATUSES;
@@ -50,7 +52,8 @@ export class LpPaymentsListComponent implements OnInit {
   pages = 0;
   clients: PayClient[] = [];
   loading = false;
-  loadError: 'error' | 'forbidden' | 'off' | 'filter' | null = null;
+  /** 'unavailable' = the module works but this route isn't in the Admin API yet. */
+  loadError: 'error' | 'forbidden' | 'off' | 'unavailable' | 'filter' | null = null;
   errorText = '';
   private urlKey = '';
   private loadSub?: Subscription;
@@ -107,10 +110,23 @@ export class LpPaymentsListComponent implements OnInit {
             this.errorText = lpServerMessage(err);
             return;
           }
-          this.loadError = isModuleOff(err) ? 'off' : isForbiddenError(err) ? 'forbidden' : 'error';
+          if (isModuleOff(err)) {
+            this.explainNotFound();
+            return;
+          }
+          this.loadError = isForbiddenError(err) ? 'forbidden' : 'error';
           this.errorText = transportErrorMessage(err, this.translate) ?? '';
         },
       });
+  }
+
+  /** A bare 404: the whole module off, or only this route missing — the spinner stays until we know. */
+  private explainNotFound(): void {
+    this.loading = true;
+    this.loadSub = this.service.notFoundReason().pipe(takeUntilDestroyed(this.destroyRef)).subscribe(r => {
+      this.loading = false;
+      this.loadError = r;
+    });
   }
 
   /** Writes the state to the URL; the URL subscription loads. A filter change goes back to page 1. */
@@ -133,8 +149,17 @@ export class LpPaymentsListComponent implements OnInit {
     this.router.navigate([], { relativeTo: this.route, queryParams: {}, replaceUrl: true });
   }
 
-  open(p: PayIntent): void {
-    this.router.navigate([this.lang, 'd3', 'lfeen-payments', 'payments', p.publicId || p.id]);
+  private paymentTree(p: PayIntent) {
+    return this.router.createUrlTree([this.lang, 'd3', 'lfeen-payments', 'payments', p.publicId || p.id]);
+  }
+
+  /** The row's real address, for its link (BUG-4026). */
+  paymentHref(p: PayIntent): string {
+    return this.rowLinks.href(this.paymentTree(p));
+  }
+
+  open(p: PayIntent, event?: Event): void {
+    this.rowLinks.open(this.paymentTree(p), event);
   }
 
   openMerchant(p: PayIntent, e: Event): void {

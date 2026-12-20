@@ -47,6 +47,19 @@ export class TimeSelectComponent implements OnChanges {
     return this.isRtl ? 'مساءً' : 'PM';
   }
 
+  /** Accessible names for the three button groups (BUG-4282). */
+  get periodGroupLabel(): string {
+    return this.isRtl ? 'الفترة' : 'Period';
+  }
+
+  get hourGroupLabel(): string {
+    return this.isRtl ? 'الساعة' : 'Hour';
+  }
+
+  get minuteGroupLabel(): string {
+    return this.isRtl ? 'الدقيقة' : 'Minute';
+  }
+
   ngOnChanges(changes: SimpleChanges): void {
     if (changes['value']) {
       const [hStr, mStr] = (this.value || '00:00').split(':');

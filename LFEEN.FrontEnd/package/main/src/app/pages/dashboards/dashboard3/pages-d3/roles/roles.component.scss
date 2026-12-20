@@ -189,6 +189,13 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
   &.is-on { color: $ink; font-weight: 800; }
 }
 
+// The table's layout follows this box's width, not the viewport's: with the sidebar open a
+// 1024 screen leaves ~700px, under the table's 760px minimum (BUG-3929).
+.rp-scroll {
+  container-type: inline-size;
+  container-name: rp-list;
+}
+
 .rp-table {
   width: 100%;
   min-width: 760px;
@@ -299,11 +306,29 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
   }
 }
 
-// Phones: no sideways scroll — drop the description column, icon-only permissions button.
+// Department chip repeated under the role name; only shown on phones.
+.rp-dept-inline { display: none; }
+
+// Box narrower than the 760px table (1024 with the sidebar open, 768): drop the description
+// column — it is shown in full on the role's permissions page — so the department and the
+// actions stay in view without a sideways scroll (BUG-3929). Phones go further below.
+@container rp-list (max-width: 760px) {
+  .rp-table {
+    min-width: 0;
+
+    th:nth-child(3),
+    td:nth-child(3) { display: none; }
+  }
+}
+
+// Phones: no sideways scroll — drop the description column, move the department
+// under the name (BUG-3684), icon-only permissions button.
 @media (max-width: 767px) {
   .rp-table {
     min-width: 0;
 
+    th:nth-child(2),
+    td:nth-child(2),
     th:nth-child(3),
     td:nth-child(3) { display: none; }
 
@@ -312,6 +337,18 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
 
     th:last-child,
     td:last-child { padding-inline-end: 16px; }
+  }
+
+  // width: 0 + min-width: 100% keeps a long department name from widening the
+  // table (it adds nothing to the column's min width) while still filling the
+  // cell, so the chip truncates instead of pushing the actions off screen.
+  // The 100% is of the text column, which is flex-1 so it spans the cell —
+  // otherwise a short role name would cap the chip's width (BUG-3938).
+  .rp-dept-inline {
+    display: block;
+    width: 0;
+    min-width: 100%;
+    margin-top: 6px;
   }
 
   .rp-ghost { width: 36px; padding: 0; justify-content: center; }

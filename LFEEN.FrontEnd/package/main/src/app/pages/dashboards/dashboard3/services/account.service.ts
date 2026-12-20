@@ -8,7 +8,9 @@ import { AccountItem, AccountStats, PaginatedAccountResponse, Account, AccountDe
 import { AccountTab } from '../pages-d3/account-management/components/account-tabs-bar/account-tabs-bar.component';
 import { CoreService } from 'src/app/services/core.service';
 import { environment } from 'src/environments/environment';
+import { DebouncedSearch } from '../utils/debounced-search.util';
 import { appLocale } from 'src/app/utils/locale-format.util';
+import { nameInitials } from 'src/app/pages/dashboards/dashboard3/utils/user-initials.util';
 
 @Injectable({ providedIn: 'root' })
 export class AccountService {
@@ -18,7 +20,9 @@ export class AccountService {
 
   readonly currentPage  = signal(1);
   readonly pageSize     = signal(15);
-  readonly searchQuery  = signal('');
+  /** BUG-3950: the box updates at once; the list request waits for a pause in typing. */
+  private readonly search = new DebouncedSearch(() => this.currentPage.set(1));
+  readonly searchQuery  = this.search.typed;
   readonly activeTab    = signal<AccountTab>('all');
   readonly newestFirst  = signal(true);
   /** TAS-2552: platform action filter ('' = all), on top of the status tab. */
@@ -28,7 +32,7 @@ export class AccountService {
     request: () => ({
       page:        this.currentPage(),
       pageSize:    this.pageSize(),
-      search:      this.searchQuery(),
+      search:      this.search.applied(),
       tab:         this.activeTab(),
       newestFirst: this.newestFirst(),
       sanction:    this.sanctionFilter(),
@@ -42,8 +46,9 @@ export class AccountService {
       });
       if (request.search) params.set('search', request.search);
       // Filtered on the server so totalCount/totalPages match the tab (empty = all).
-      const statusParam = this.tabToStatusParam(request.tab);
-      if (statusParam !== null) params.set('status', statusParam);
+      const filter = this.tabToFilterParams(request.tab);
+      if (filter.status !== null) params.set('status', filter.status);
+      if (filter.isDisabled !== null) params.set('isDisabled', filter.isDisabled);
       if (request.sanction) params.set('sanction', request.sanction);
       return this.http.get<PaginatedAccountResponse>(`${this.apiUrl}?${params}`).pipe(
         catchError(err => {
@@ -65,12 +70,15 @@ export class AccountService {
   // PendingReview=1 | Approved=2 | Rejected=3. Drafts share PendingReview with real requests;
   // the server's PendingReview filter also requires SubmittedForReviewAtUtc, so drafts
   // appear under "all" only, not in the review queue (BUG-2530).
-  private tabToStatusParam(tab: AccountTab): string | null {
+  // BUG-3920: "Active" = Approved and not disabled — the same rule as stats.activeOrPublished and
+  // the dashboard's activeMerchants — so the tab's rows match its count. Disabled ones get their own tab.
+  tabToFilterParams(tab: AccountTab): { status: string | null; isDisabled: 'true' | 'false' | null } {
     switch (tab) {
-      case 'under_review': return '1';
-      case 'active':       return '2';
-      case 'rejected':     return '3';
-      default:             return null;
+      case 'under_review': return { status: '1', isDisabled: null };
+      case 'active':       return { status: '2', isDisabled: 'false' };
+      case 'disabled':     return { status: '2', isDisabled: 'true' };
+      case 'rejected':     return { status: '3', isDisabled: null };
+      default:             return { status: null, isDisabled: null };
     }
   }
 
@@ -101,7 +109,8 @@ export class AccountService {
       type:             this.mapBusinessType(item.businessType),
       status:           this.mapStatus(item),
       onboardingStatus: item.onboardingStatus,
-      // The card labels this field "Commercial Register"; referenceCode is an internal code, not the CR number
+      // CR number for a company; for an individual (SoleProprietorship) core stores the owner's national ID
+      // here, and the card labels it "ID Number" (BUG-4260). referenceCode is an internal code, not either.
       idNumber:         item.companyNumber ?? '',
       joinDate:         this.requestDate(item, lang),
       propertyCount:    item.propertyCount,
@@ -110,15 +119,14 @@ export class AccountService {
       sanctionKey:      item.sanctionKey ?? null,
       sanctionEndsAtUtc: item.sanctionEndsAtUtc ?? null,
       payoutsOnHold:    !!item.payoutsOnHold,
+      isDisabled:       item.isDisabled === true,
     };
   }
 
+  // BUG-4260: SoleProprietorship is the individual account (core stores the owner's national ID
+  // and the host shows it as "Individual account"), not an "establishment" with a commercial register.
   private mapBusinessType(businessType: string): Account['type'] {
-    switch (businessType) {
-      case 'RegisteredEntity':   return 'company';
-      case 'SoleProprietorship': return 'sole_proprietorship';
-      default:                   return 'individual';
-    }
+    return businessType === 'RegisteredEntity' ? 'company' : 'individual';
   }
 
   // "Request date" = when the host submitted, not when the account was created (BUG-2530).
@@ -138,10 +146,7 @@ export class AccountService {
   }
 
   private getInitials(name: string): string {
-    if (!name) return 'A';
-    const parts = name.trim().split(/\s+/);
-    if (parts.length >= 2) return (parts[0][0] + parts[1][0]).toUpperCase();
-    return name.substring(0, 2).toUpperCase();
+    return nameInitials(name, { fallback: 'A' });
   }
 
   private formatDate(dateStr: string, lang: string): string {
@@ -165,8 +170,7 @@ export class AccountService {
   }
 
   setSearch(query: string): void {
-    this.searchQuery.set(query);
-    this.currentPage.set(1);
+    this.search.set(query);
   }
 
   setNewestFirst(value: boolean): void {

@@ -10,11 +10,15 @@ export interface AdminAuditActionGroup {
   /** i18n key under d3.teamManagement.opsLog.actionGroups */
   key: string;
   codes: readonly string[];
+  /** Localized group name from GET operation-audits/catalog; absent in the built-in fallback. */
+  name?: string;
+  /** Localized action names from the catalog, by code; absent in the built-in fallback. */
+  codeNames?: Readonly<Record<string, string>>;
 }
 
-// Action codes audited by the API today, grouped for the action-type filter.
-// New codes can appear at any time, so UI code must always fall back to the
-// server-provided actionText.
+// Fallback for the action-type filter, used only when GET operation-audits/catalog
+// is unavailable (older API or a failed request). The catalog covers every code the
+// API audits (BUG-3701), so new codes no longer need to be added here.
 export const ADMIN_AUDIT_ACTION_GROUPS: readonly AdminAuditActionGroup[] = [
   {
     key: 'employees',
@@ -116,6 +120,8 @@ export interface AdminOperationAuditItem {
   actionCode: string;
   actionText: string;
   entityType: string;
+  /** Localized entity type name (BUG-3701); absent on older APIs. */
+  entityTypeText?: string | null;
   entityId: string | null;
   entityDisplayName: string | null;
   affectedDepartmentId: string | null;
@@ -130,6 +136,8 @@ export interface AdminOperationAuditItem {
 
 export interface AdminOperationAuditDetail extends AdminOperationAuditItem {
   metadata: Record<string, unknown> | null;
+  /** Localized names of the metadata keys (BUG-3701); absent on older APIs. */
+  metadataLabels?: Record<string, string> | null;
   ipAddress: string | null;
   userAgent: string | null;
   correlationId: string | null;

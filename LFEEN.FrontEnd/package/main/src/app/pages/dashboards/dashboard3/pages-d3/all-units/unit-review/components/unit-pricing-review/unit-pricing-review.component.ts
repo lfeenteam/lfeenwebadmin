@@ -5,20 +5,26 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { AppPluralPipe } from 'src/app/pipes/app-plural.pipe';
 import { TablerIconsModule } from 'angular-tabler-icons';
 import { MatDialog } from '@angular/material/dialog';
 import { MaterialModule } from 'src/app/material.module';
 import { ReviewConfirmDialogComponent } from '../../../../build-review/review-confirm-dialog/review-confirm-dialog.component';
 import { UnitReviewDecision, UnitsService } from '../../../../../services/units.service';
 import { PermissionService } from '../../../../../services/permission.service';
+import { REVIEW_PERMISSION } from 'src/app/guards/page-access';
 import { AdminOccupancyPrice, UnitPricingResponse } from '../../../../../interfaces/unit-card.model';
 import { PageBreadcrumbTrailService } from '../../../../../services/page-breadcrumb-trail.service';
 import { startOfMonth, getDay, getDaysInMonth, addMonths, subMonths, format } from 'date-fns';
 import { ar, enUS } from 'date-fns/locale';
 import { UnitLoadStateComponent } from 'src/app/components/dashboard3/unit-load-state/unit-load-state.component';
-import { classifyLoadError, LoadFailure } from '../../../../../utils/api-error.util';
+import { classifyLoadError, extractApiErrorMessage, LoadFailure } from '../../../../../utils/api-error.util';
+import { REVIEW_REJECTION_REASON_MAX } from '../../../../../interfaces/review-text-limits.model';
+import { ToastrService } from 'ngx-toastr';
+import { sectionDecisionMessage } from '../../section-decision-message';
 import { AppAmountPipe } from 'src/app/pipes/app-amount.pipe';
 import { UnitReviewStepperComponent } from '../unit-review-stepper/unit-review-stepper.component';
+import { RovingFocusDirective } from '../../../../../directives/roving-focus.directive';
 
 interface CalendarDay {
   day: number | null;
@@ -67,7 +73,7 @@ interface PlatformPricingRow {
 @Component({
   selector: 'app-unit-pricing-review',
   standalone: true,
-  imports: [CommonModule, FormsModule, TablerIconsModule, TranslateModule, MaterialModule, UnitLoadStateComponent, AppAmountPipe, UnitReviewStepperComponent],
+  imports: [CommonModule, FormsModule, TablerIconsModule, TranslateModule, AppPluralPipe, MaterialModule, UnitLoadStateComponent, AppAmountPipe, UnitReviewStepperComponent, RovingFocusDirective],
   templateUrl: './unit-pricing-review.component.html',
   styleUrls: ['./unit-pricing-review.component.scss', '../../unit-section-shell.scss', './unit-pricing-layout.scss']
 })
@@ -78,9 +84,17 @@ export class UnitPricingReviewComponent implements OnInit, OnDestroy {
   buildingId = '';
   unitId = '';
   rejectionNote = '';
+  /** BUG-3848: column limit of the section rejection reason this field is sent as. */
+  readonly reasonMax = REVIEW_REJECTION_REASON_MAX;
   currentMonth = new Date();
   basePrice: number | null = null;
   safetyFloorPrice: number | null = null;
+  /** Engine ceiling per night; null = none set (or an older API). */
+  maxPrice: number | null = null;
+  /** The API sent maximumPricePerNight at all — an older one doesn't, then the line stays hidden. */
+  hasMaxPriceField = false;
+  /** BUG-4181: false → the host hasn't set pricing yet; approving is blocked (the server refuses it too). */
+  pricingConfigured = true;
   currentLang = 'ar';
   isReadOnly = false;
   private perms = inject(PermissionService);
@@ -293,6 +307,18 @@ export class UnitPricingReviewComponent implements OnInit, OnDestroy {
     return this.pricedDays.filter(c => (c.price as number) < (this.safetyFloorPrice as number)).length;
   }
 
+  /** Base price within the engine ceiling; true when no ceiling is set. */
+  get baseWithinMax(): boolean {
+    return this.maxPrice == null || this.basePrice == null || this.basePrice <= this.maxPrice;
+  }
+
+  /** Approve only once the host has actually set the pricing. */
+  get canApprove(): boolean {
+    return this.pricingConfigured && !this.rejectionNote.trim();
+  }
+
+  private readonly toastr = inject(ToastrService);
+
   constructor(
     private route: ActivatedRoute,
     private router: Router,
@@ -315,7 +341,7 @@ export class UnitPricingReviewComponent implements OnInit, OnDestroy {
     this.unitId     = this.route.snapshot.paramMap.get('unitId')     ?? '';
     this.isReadOnly = this.route.snapshot.queryParamMap.get('mode') === 'view'
       // BUG-2739: no section decision for an admin who can't write units.
-      || !this.perms.canWrite('units');
+      || !this.perms.has(REVIEW_PERMISSION.unit);
 
     if (this.unitId) {
       this.initCalendarStream();
@@ -355,6 +381,9 @@ export class UnitPricingReviewComponent implements OnInit, OnDestroy {
         next: data => {
           this.basePrice = data.basePricePerNight ?? null;
           this.safetyFloorPrice = data.minimumPricePerNight ?? null;
+          this.pricingConfigured = data.isConfigured !== false;
+          this.hasMaxPriceField = Object.prototype.hasOwnProperty.call(data, 'maximumPricePerNight');
+          this.maxPrice = typeof data.maximumPricePerNight === 'number' ? data.maximumPricePerNight : null;
           this.rebuildMonth();
           this.occupancyPrices = this.mapOccupancyPrices(data);
           this.applyPricingPolicies(data);
@@ -490,6 +519,7 @@ export class UnitPricingReviewComponent implements OnInit, OnDestroy {
     if (this.isReadOnly) return;
     if (!this.unitId) return;
     const isApprove = decision === 'approved';
+    if (isApprove && !this.pricingConfigured) return;
     const dialogRef = this.dialog.open(ReviewConfirmDialogComponent, {
       width: '440px',
       maxWidth: '92vw',
@@ -511,7 +541,11 @@ export class UnitPricingReviewComponent implements OnInit, OnDestroy {
           if (this.buildingId) {
             this.unitsService.setReviewDecision(this.buildingId, this.unitId, 'pricing', decision);
           }
+          this.toastr.success(sectionDecisionMessage(this.translate, 'pricing', isApprove));
           this.onBack();
+        },
+        error: (err) => {
+          this.toastr.error(extractApiErrorMessage(err, this.translate.instant('d3.toast.errorOp')));
         }
       });
     });

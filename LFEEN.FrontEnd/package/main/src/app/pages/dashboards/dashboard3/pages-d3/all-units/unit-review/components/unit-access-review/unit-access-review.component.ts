@@ -11,11 +11,15 @@ import { ReviewConfirmDialogComponent } from '../../../../build-review/review-co
 import { BuildingWithUnits, UnitAccessResponse, UnitApiDetailItem, UnitCardItem } from '../../../../../interfaces/unit-card.model';
 import { UnitReviewDecision, UnitsService } from '../../../../../services/units.service';
 import { PermissionService } from '../../../../../services/permission.service';
+import { REVIEW_PERMISSION } from 'src/app/guards/page-access';
 import { PageBreadcrumbTrailService } from '../../../../../services/page-breadcrumb-trail.service';
 import { ReviewEmptyStateComponent } from 'src/app/components/dashboard3/review-empty-state/review-empty-state.component';
 import { DashboardLoadingComponent } from 'src/app/components/dashboard3/dashboard-loading/dashboard-loading.component';
 import { UnitLoadStateComponent } from 'src/app/components/dashboard3/unit-load-state/unit-load-state.component';
-import { classifyLoadError, LoadFailure } from '../../../../../utils/api-error.util';
+import { classifyLoadError, extractApiErrorMessage, LoadFailure } from '../../../../../utils/api-error.util';
+import { REVIEW_REJECTION_REASON_MAX } from '../../../../../interfaces/review-text-limits.model';
+import { ToastrService } from 'ngx-toastr';
+import { sectionDecisionMessage } from '../../section-decision-message';
 import { AppPluralPipe } from 'src/app/pipes/app-plural.pipe';
 import { UnitReviewStepperComponent } from '../unit-review-stepper/unit-review-stepper.component';
 
@@ -69,6 +73,8 @@ export class UnitAccessReviewComponent implements OnInit, OnDestroy {
   buildingId = '';
   unitId = '';
   rejectionNote = '';
+  /** BUG-3848: column limit of the section rejection reason this field is sent as. */
+  readonly reasonMax = REVIEW_REJECTION_REASON_MAX;
   isLoading = false;
   isReadOnly = false;
   private perms = inject(PermissionService);
@@ -78,6 +84,8 @@ export class UnitAccessReviewComponent implements OnInit, OnDestroy {
   accessData: UnitAccessResponse | null = null;
   accessPhotos: AccessPhoto[] = [];
   mainPhotoLoadFailed = false;
+
+  private readonly toastr = inject(ToastrService);
 
   constructor(
     private route: ActivatedRoute,
@@ -132,12 +140,26 @@ export class UnitAccessReviewComponent implements OnInit, OnDestroy {
     return this.accessPhotos.filter(p => p.decision === 'rejected').length;
   }
 
+  // BUG-3946: like the other sections, a rejection needs a section reason and a
+  // reason on every rejected photo — whitespace alone does not count.
+  get sectionReasonMissing(): boolean {
+    return !this.rejectionNote.trim();
+  }
+
+  get rejectedPhotosWithoutReason(): AccessPhoto[] {
+    return this.accessPhotos.filter(p => p.decision === 'rejected' && !p.rejectionReason.trim());
+  }
+
+  get canReject(): boolean {
+    return this.allReviewed && !this.sectionReasonMissing && this.rejectedPhotosWithoutReason.length === 0;
+  }
+
   ngOnInit(): void {
     this.buildingId = this.route.snapshot.paramMap.get('buildingId') ?? '';
     this.unitId     = this.route.snapshot.paramMap.get('unitId')     ?? '';
     this.isReadOnly = this.route.snapshot.queryParamMap.get('mode') === 'view'
       // BUG-2739: no section decision for an admin who can't write units.
-      || !this.perms.canWrite('units');
+      || !this.perms.has(REVIEW_PERMISSION.unit);
 
     this.unitsService.getBuildingsWithUnits()
       .pipe(takeUntilDestroyed(this.destroyRef))
@@ -211,6 +233,20 @@ export class UnitAccessReviewComponent implements OnInit, OnDestroy {
     if (!this.unitId) return;
     const isApprove = decision === 'approved';
 
+    // BUG-3946: never send a rejection the API will refuse for a missing reason.
+    if (!isApprove) {
+      const missingPhoto = this.rejectedPhotosWithoutReason[0];
+      if (missingPhoto) {
+        this.toastr.warning(this.translate.instant('d3.unitReview.imagesView.rejectionReasonRequired'));
+        this.scrollToPhoto(missingPhoto);
+        return;
+      }
+      if (this.sectionReasonMissing) {
+        this.toastr.warning(this.translate.instant('d3.unitReview.accessView.sectionReasonRequired'));
+        return;
+      }
+    }
+
     const dialogRef = this.dialog.open(ReviewConfirmDialogComponent, {
       width: '440px',
       maxWidth: '92vw',
@@ -242,7 +278,11 @@ export class UnitAccessReviewComponent implements OnInit, OnDestroy {
               if (this.buildingId) {
                 this.unitsService.setReviewDecision(this.buildingId, this.unitId, 'access', decision);
               }
+              this.toastr.success(sectionDecisionMessage(this.translate, 'access', isApprove));
               this.onBack();
+            },
+            error: (err) => {
+              this.toastr.error(extractApiErrorMessage(err, this.translate.instant('d3.toast.errorOp')));
             }
           });
       });
@@ -250,6 +290,22 @@ export class UnitAccessReviewComponent implements OnInit, OnDestroy {
 
   onBack(): void {
     this.router.navigate(['../'], { relativeTo: this.route });
+  }
+
+  photoCardId(photo: AccessPhoto): string {
+    return `access-photo-card-${photo.category}`;
+  }
+
+  photoIndex(photo: AccessPhoto): number {
+    return this.accessPhotos.indexOf(photo) + 1;
+  }
+
+  /** Jumps from a missing-reason row back to its photo and focuses the reason input. */
+  scrollToPhoto(photo: AccessPhoto): void {
+    const card = document.getElementById(this.photoCardId(photo));
+    if (!card) return;
+    card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    card.querySelector<HTMLInputElement>('.sx-stop__reason')?.focus({ preventScroll: true });
   }
 
   private mapApiPhotoDecision(decision: string | null | undefined): AccessPhotoDecision {

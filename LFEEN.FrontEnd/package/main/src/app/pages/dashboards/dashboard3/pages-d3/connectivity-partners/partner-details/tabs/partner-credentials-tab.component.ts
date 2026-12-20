@@ -1,4 +1,4 @@
-import { Component, DestroyRef, EventEmitter, Input, Output, inject } from '@angular/core';
+import { ChangeDetectorRef, Component, DestroyRef, ElementRef, EventEmitter, Input, Output, inject, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
 import { MatDialog } from '@angular/material/dialog';
@@ -15,6 +15,7 @@ import {
 } from '../../components/connect-confirm-dialog.component';
 import { ConnectSecretData, ConnectSecretDialogComponent } from '../../components/connect-secret-dialog.component';
 import { connectDate, connectErrorMessage, readConnectError } from '../../connectivity.util';
+import { captureDialogTrigger, refocusTriggerOr } from '../../../../../../../utils/dialog-trigger-focus.util';
 
 @Component({
   selector: 'app-partner-credentials-tab',
@@ -24,9 +25,9 @@ import { connectDate, connectErrorMessage, readConnectError } from '../../connec
     <div class="da-root cr">
       <section class="da-card">
         <div class="cr__head">
-          <h3><i-tabler name="key" class="icon-18"></i-tabler>{{ 'd3.connect.credentials.title' | translate }}</h3>
+          <h3 #heading tabindex="-1"><i-tabler name="key" class="icon-18"></i-tabler>{{ 'd3.connect.credentials.title' | translate }}</h3>
           @if (canManage) {
-            <button type="button" class="da-btn primary sm" [disabled]="creating" (click)="createKey()">
+            <button #newKeyBtn type="button" class="da-btn primary sm" [disabled]="creating" (click)="createKey()">
               @if (creating) { <span class="da-spin"></span> } @else { <i-tabler name="plus" class="icon-16"></i-tabler> }
               {{ 'd3.connect.credentials.new' | translate }}
             </button>
@@ -44,7 +45,7 @@ import { connectDate, connectErrorMessage, readConnectError } from '../../connec
                   <th>{{ 'd3.connect.credentials.createdAt' | translate }}</th>
                   <th>{{ 'd3.connect.credentials.lastUsed' | translate }}</th>
                   <th>{{ 'd3.connect.credentials.state' | translate }}</th>
-                  <th></th>
+                  <th><span class="tw-sr-only">{{ 'common.actions' | translate }}</span></th>
                 </tr>
               </thead>
               <tbody>
@@ -73,7 +74,8 @@ import { connectDate, connectErrorMessage, readConnectError } from '../../connec
                     </td>
                     <td class="cn-actions-cell">
                       @if (canManage && !c.revokedAtUtc) {
-                        <button type="button" class="da-btn sm danger-outline" [disabled]="busyId === c.id" (click)="revoke(c)">
+                        <button type="button" class="da-btn sm danger-outline" [attr.data-cred-id]="c.id"
+                                [disabled]="busyId === c.id" (click)="revoke(c)">
                           {{ 'd3.connect.credentials.revoke' | translate }}
                         </button>
                       }
@@ -128,6 +130,10 @@ export class PartnerCredentialsTabComponent {
   private readonly translate = inject(TranslateService);
   private readonly toastr = inject(ToastrService);
   private readonly service = inject(ConnectivityService);
+  private readonly cdr = inject(ChangeDetectorRef);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly heading = viewChild<ElementRef<HTMLElement>>('heading');
+  private readonly newKeyBtn = viewChild<ElementRef<HTMLElement>>('newKeyBtn');
 
   creating = false;
   rotating = false;
@@ -138,21 +144,26 @@ export class PartnerCredentialsTabComponent {
   }
 
   createKey(): void {
+    // BUG-4159: the button is disabled while the request runs, so focus falls to <body> before the
+    // secret dialog opens — capture it now and focus it again ourselves when the dialog closes.
+    const trigger = captureDialogTrigger();
     this.creating = true;
     this.service.createCredential(this.partner.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: cred => {
         this.creating = false;
-        this.showSecret({ mode: 'credential', clientId: cred.clientId, secret: cred.clientSecret });
+        this.showSecret({ mode: 'credential', clientId: cred.clientId, secret: cred.clientSecret }, trigger);
         cred.clientSecret = '';
       },
       error: err => {
         this.creating = false;
         this.toastr.error(connectErrorMessage(readConnectError(err), this.translate));
+        refocusTriggerOr(trigger, this.cdr, this.heading()?.nativeElement);
       },
     });
   }
 
   revoke(c: PartnerCredential): void {
+    const trigger = captureDialogTrigger();
     this.confirm({
       title: this.t('credentials.revokeTitle'),
       lines: [this.t('credentials.revokeConfirm')],
@@ -166,18 +177,37 @@ export class PartnerCredentialsTabComponent {
       this.service.revokeCredential(this.partner.id, c.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
         next: () => {
           this.busyId = null;
+          // BUG-4159: a revoked key has no "revoke" button, so focus would fall to <body>. Show the row
+          // as revoked now (the reload below confirms it) and move focus to the nearest key that can
+          // still be revoked, else "new key", else the heading.
+          const target = this.revokeFocusTarget(c);
+          c.revokedAtUtc = new Date().toISOString();
           this.toastr.success(this.t('toasts.credentialRevoked'));
+          refocusTriggerOr(target, this.cdr, this.newKeyBtn()?.nativeElement ?? this.heading()?.nativeElement);
           this.changed.emit();
         },
         error: err => {
           this.busyId = null;
           this.toastr.error(connectErrorMessage(readConnectError(err), this.translate));
+          refocusTriggerOr(trigger, this.cdr, this.heading()?.nativeElement);
         },
       });
     });
   }
 
+  /** The "revoke" button of the next active key after `c` (or the one before it), if any. */
+  private revokeFocusTarget(c: PartnerCredential): HTMLElement | null {
+    const list = this.partner.credentials ?? [];
+    const i = list.findIndex(x => x.id === c.id);
+    const active = (x: PartnerCredential) => x.id !== c.id && !x.revokedAtUtc;
+    const next = list.slice(i + 1).find(active) ?? list.slice(0, Math.max(i, 0)).reverse().find(active);
+    if (!next) return null;
+    return Array.from(this.host.nativeElement.querySelectorAll<HTMLElement>('button[data-cred-id]'))
+      .find(b => b.getAttribute('data-cred-id') === next.id) ?? null;
+  }
+
   rotateWebhook(): void {
+    const trigger = captureDialogTrigger();
     this.confirm({
       title: this.t('webhook.rotateTitle'),
       lines: [this.t('webhook.rotateConfirm')],
@@ -190,24 +220,33 @@ export class PartnerCredentialsTabComponent {
       this.service.rotateWebhookSecret(this.partner.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
         next: secret => {
           this.rotating = false;
-          this.showSecret({ mode: 'webhook', secret });
+          this.showSecret({ mode: 'webhook', secret }, trigger);
         },
         error: err => {
           this.rotating = false;
           this.toastr.error(connectErrorMessage(readConnectError(err), this.translate));
+          refocusTriggerOr(trigger, this.cdr, this.heading()?.nativeElement);
         },
       });
     });
   }
 
-  private showSecret(data: ConnectSecretData): void {
+  /**
+   * The trigger was disabled while its request ran, so MatDialog may have recorded <body> as the
+   * element to return to (BUG-4159) — restore focus to the captured trigger instead.
+   */
+  private showSecret(data: ConnectSecretData, trigger: HTMLElement | null): void {
     this.dialog.open(ConnectSecretDialogComponent, {
       width: '560px',
       maxWidth: '94vw',
       disableClose: true,
+      restoreFocus: false,
       direction: this.translate.currentLang === 'en' ? 'ltr' : 'rtl',
       data,
-    }).afterClosed().subscribe(() => this.changed.emit());
+    }).afterClosed().subscribe(() => {
+      refocusTriggerOr(trigger, this.cdr, this.heading()?.nativeElement);
+      this.changed.emit();
+    });
   }
 
   private confirm(data: ConnectConfirmData) {

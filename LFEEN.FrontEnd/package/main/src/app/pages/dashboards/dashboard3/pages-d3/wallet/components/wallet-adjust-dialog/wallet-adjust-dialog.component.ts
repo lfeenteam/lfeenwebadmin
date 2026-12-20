@@ -6,8 +6,8 @@ import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { TablerIconsModule } from 'angular-tabler-icons';
 import { MaterialModule } from 'src/app/material.module';
 import { ToastrService } from 'ngx-toastr';
-import { filter } from 'rxjs';
 import { format } from 'date-fns';
+import { guardDialogDismiss, textChanged } from 'src/app/utils/guard-dialog-dismiss.util';
 import { parseApiUtc } from 'src/app/utils/date-format.util';
 import {
   CATEGORIES_REQUIRING_REASON,
@@ -22,6 +22,7 @@ import { resolveWalletError } from '../../interfaces/wallet-error.util';
 import { WalletService } from '../../services/wallet.service';
 import { WalletFilePickerComponent } from '../wallet-file-picker/wallet-file-picker.component';
 import { appLocale } from 'src/app/utils/locale-format.util';
+import { NumericInputDirective } from '../../../../directives/numeric-input.directive';
 
 export interface WalletAdjustDialogData {
   merchantAccountId: string;
@@ -60,7 +61,7 @@ function newIdempotencyKey(): string {
 @Component({
   selector: 'app-wallet-adjust-dialog',
   standalone: true,
-  imports: [CommonModule, FormsModule, MaterialModule, TranslateModule, TablerIconsModule, WalletFilePickerComponent],
+  imports: [CommonModule, FormsModule, MaterialModule, TranslateModule, TablerIconsModule, WalletFilePickerComponent, NumericInputDirective],
   templateUrl: './wallet-adjust-dialog.component.html',
   styleUrl: './wallet-adjust-dialog.component.scss'
 })
@@ -102,11 +103,24 @@ export class WalletAdjustDialogComponent {
       });
     }
 
+    this.initialReason = this.reason;
     // There's no server-side undo for an adjustment, so dismissing by backdrop/Esc
     // is only ever a cancel before submit — never a way to skip past a recorded result.
-    dialogRef.disableClose = true;
-    dialogRef.backdropClick().subscribe(() => this.close());
-    dialogRef.keydownEvents().pipe(filter(e => e.key === 'Escape')).subscribe(() => this.close());
+    // Before submit it asks first when something was entered (BUG-4246).
+    guardDialogDismiss({ dialogRef, isDirty: () => this.isDirty, isBusy: () => this.submitting, close: () => this.close() });
+  }
+
+  private readonly initialReason: string;
+
+  /** Entered but not recorded yet. After the result (success / pending) nothing can be lost. */
+  private get isDirty(): boolean {
+    if (this.step !== 'form' && this.step !== 'confirm') return false;
+    return this.amount !== null
+      || this.files.length > 0
+      || this.shouldNotExist
+      || this.direction !== 'Credit'
+      || this.category !== (this.isCorrection ? 'Correction' : null)
+      || textChanged(this.reason, this.initialReason);
   }
 
   get currentDir(): 'rtl' | 'ltr' {
@@ -154,7 +168,8 @@ export class WalletAdjustDialogComponent {
 
   /** What the admin typed, with the sign from the toggle. In correction mode: the amount the entry should have had. */
   private get typedSigned(): number {
-    const magnitude = round2(this.amount ?? 0);
+    // The toggle alone decides the sign — a negative typed value never flips a Credit into a debit (BUG-3846).
+    const magnitude = round2(Math.abs(this.amount ?? 0));
     return this.direction === 'Debit' ? -magnitude : magnitude;
   }
 
@@ -172,6 +187,11 @@ export class WalletAdjustDialogComponent {
   /** Correction mode: the typed "correct amount" equals what's already recorded. */
   get noChangeNeeded(): boolean {
     return this.isCorrection && this.hasAmountInput && this.signedAmount === 0;
+  }
+
+  /** Something was typed but it isn't above zero — say why Continue stays disabled (BUG-3846). */
+  get amountNotPositive(): boolean {
+    return !this.shouldNotExist && this.amount != null && this.amount <= 0;
   }
 
   get tooManyDecimals(): boolean {

@@ -42,7 +42,10 @@ export class LpListBarComponent implements OnInit {
   @Output() reset = new EventEmitter<void>();
 
   readonly searchMax = LP_SEARCH_MAX;
-  readonly today = riyadhToday();
+  /** Read on every use (BUG-3957): the range's upper bound follows the Riyadh day past midnight. */
+  get today(): string {
+    return riyadhToday();
+  }
   private typed$ = new Subject<string>();
 
   ngOnInit(): void {

@@ -9,6 +9,7 @@ import { Observable, finalize } from 'rxjs';
 import { TwoFactorService, retryAfterSeconds } from '../../../../services/two-factor.service';
 import { TwoFactorCodesResponse, TwoFactorMessageResponse } from '../../../../interfaces/two-factor.model';
 import { extractApiErrorMessage } from '../../../../utils/api-error.util';
+import { translatePlural } from 'src/app/pipes/app-plural.pipe';
 
 /** disable: turn 2FA off entirely · regenerate: replace the recovery codes. */
 export type TwoFactorPasswordAction = 'disable' | 'regenerate';
@@ -69,7 +70,7 @@ export class TwoFactorPasswordDialogComponent {
         const wait = retryAfterSeconds(err);
         this.error.set(
           wait !== null
-            ? this.translate.instant('d3.profile.twoFactor.errors.tooManyAttempts', { seconds: wait })
+            ? translatePlural(this.translate, 'd3.profile.twoFactor.errors.tooManyAttempts', wait)
             : extractApiErrorMessage(err, this.translate.instant('d3.toast.errorOp'))
         );
       },

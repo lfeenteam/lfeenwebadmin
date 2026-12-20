@@ -11,8 +11,14 @@
       </app-dashboard-empty>
     </div>
   } @else if (!serviceFound) {
-    <div class="section-card text-center text-muted-cell empty-cell">
-      {{ 'd3.subscriptions.serviceSettings.notFound' | translate }}
+    <!-- BUG-4497: the shared not-found state (icon + title + description + back), like the other detail pages. -->
+    <div class="section-card">
+      <app-dashboard-empty variant="empty" icon="file-off"
+        titleKey="d3.subscriptions.serviceSettings.notFoundTitle"
+        descKey="d3.subscriptions.serviceSettings.notFoundDesc"
+        actionKey="d3.subscriptions.serviceSettings.backToSettings" actionIcon="arrow-back-up"
+        (action)="goBack()">
+      </app-dashboard-empty>
     </div>
   } @else {
 
@@ -36,7 +42,7 @@
       </div>
     </div>
     <!-- Status: a compact segmented control; the line below explains the chosen state -->
-    <div class="ssx-state" role="radiogroup" [attr.aria-label]="'d3.subscriptions.serviceSettings.state.currentStatus' | translate">
+    <div class="ssx-state" role="radiogroup" appRovingFocus [attr.aria-label]="'d3.subscriptions.serviceSettings.state.currentStatus' | translate">
       @for (opt of stateOptions; track opt.value) {
         <button type="button" role="radio" [class]="'is-' + opt.value" [attr.aria-checked]="serviceState === opt.value"
           [disabled]="!canManageCatalog && serviceState !== opt.value" (click)="pickState(opt.value)">
@@ -225,7 +231,8 @@
             <span class="currency-icon-sm field-currency" [class.currency-icon-en]="currencyIconEn"
               [style.-webkit-mask-image]="'url(' + currencyIconSrc + ')'"
               [style.mask-image]="'url(' + currencyIconSrc + ')'"></span>
-            <input id="pack-price" type="number" min="0.01" step="0.01" class="inline-input inline-input--full" [(ngModel)]="packPrice"
+            <!-- text + appNumericInput, not type=number: that drops Arabic digits «١٥٠» (BUG-3887) -->
+            <input id="pack-price" type="text" inputmode="decimal" appNumericInput="decimal" class="inline-input inline-input--full" [(ngModel)]="packPrice"
               [disabled]="!canManagePricing"
               [placeholder]="'d3.subscriptions.serviceSettings.pricing.noPricePlaceholder' | translate" />
           </div>
@@ -235,7 +242,7 @@
           <label class="field-label" for="messages-per-pack">{{ 'd3.smsPricing.messagesPerPack' | translate }}</label>
           <div class="number-field position-relative">
             <i-tabler name="message-2" class="icon-18 field-currency field-leading-icon"></i-tabler>
-            <input id="messages-per-pack" type="number" min="1" step="1" class="inline-input inline-input--full" [(ngModel)]="messagesPerPack"
+            <input id="messages-per-pack" type="text" inputmode="numeric" appNumericInput="decimal" class="inline-input inline-input--full" [(ngModel)]="messagesPerPack"
               [disabled]="!canManagePricing" placeholder="500" />
           </div>
           @if (messagesPerPackInvalid) {
@@ -327,18 +334,22 @@
             <div class="tier-form-grid">
               <div class="tier-form-field">
                 <label class="field-label" for="tier-name-ar">{{ 'd3.serviceTiers.form.nameAr' | translate }} *</label>
-                <input id="tier-name-ar" type="text" class="inline-input" [(ngModel)]="newTier.nameAr"
+                <input id="tier-name-ar" type="text" class="inline-input" [attr.maxlength]="tierNameMax" [(ngModel)]="newTier.nameAr"
                   [placeholder]="'d3.serviceTiers.form.nameArPlaceholder' | translate" />
+                @if (atLimit(newTier.nameAr, tierNameMax)) { <span class="tier-form-hint limit-hint">{{ 'd3.subscriptionErrors.maxLength' | translate: { max: tierNameMax } }}</span> }
               </div>
               <div class="tier-form-field">
                 <label class="field-label" for="tier-name-en">{{ 'd3.serviceTiers.form.nameEn' | translate }} *</label>
-                <input id="tier-name-en" type="text" class="inline-input" dir="ltr" [(ngModel)]="newTier.nameEn" placeholder="Premium" />
+                <input id="tier-name-en" type="text" class="inline-input" dir="ltr" [attr.maxlength]="tierNameMax" [(ngModel)]="newTier.nameEn" placeholder="Premium" />
+                @if (atLimit(newTier.nameEn, tierNameMax)) { <span class="tier-form-hint limit-hint">{{ 'd3.subscriptionErrors.maxLength' | translate: { max: tierNameMax } }}</span> }
               </div>
               <div class="tier-form-field">
                 <label class="field-label" for="tier-key">{{ 'd3.serviceTiers.form.key' | translate }} *</label>
-                <input id="tier-key" type="text" class="inline-input" dir="ltr" [(ngModel)]="newTier.key" placeholder="premium" />
+                <input id="tier-key" type="text" class="inline-input" dir="ltr" [attr.maxlength]="tierKeyMax" [(ngModel)]="newTier.key" placeholder="premium" />
                 @if (newTierKeyInvalid) {
                   <span class="field-error">{{ 'd3.serviceTiers.keyInvalid' | translate }}</span>
+                } @else if (atLimit(newTier.key, tierKeyMax)) {
+                  <span class="tier-form-hint limit-hint">{{ 'd3.subscriptionErrors.maxLength' | translate: { max: tierKeyMax } }}</span>
                 } @else {
                   <span class="tier-form-hint">{{ 'd3.serviceTiers.form.keyHint' | translate }}</span>
                 }
@@ -424,7 +435,7 @@
                   </button>
                   <mat-menu #fieldMenu="matMenu" xPosition="before">
                     <button mat-menu-item [disabled]="deactivatingFieldId === field.id" (click)="deactivateField(field)">
-                      <i-tabler name="trash" class="icon-16 menu-icon"></i-tabler>
+                      <i-tabler name="ban" class="icon-16 menu-icon"></i-tabler>
                       <span>{{ 'd3.subscriptions.serviceSettings.integration.deactivate' | translate }}</span>
                     </button>
                   </mat-menu>
@@ -497,7 +508,7 @@
               <button type="button" class="row-action-btn" [attr.aria-label]="'d3.serviceFeatures.deactivate' | translate"
                 [matTooltip]="'d3.serviceFeatures.deactivate' | translate"
                 [disabled]="deactivatingFeatureId === f.id" (click)="deactivateFeature(f)">
-                <i-tabler name="trash" class="icon-16"></i-tabler>
+                <i-tabler name="eye-off" class="icon-16"></i-tabler>
               </button>
             }
           </li>
@@ -512,8 +523,8 @@
 
       @if (addingFeature) {
         <div class="inline-form m-t-16">
-          <input type="text" class="inline-input" [(ngModel)]="newFeature.textAr" [placeholder]="'d3.serviceFeatures.textAr' | translate" />
-          <input type="text" class="inline-input" dir="ltr" [(ngModel)]="newFeature.textEn" [placeholder]="'d3.serviceFeatures.textEn' | translate" />
+          <input type="text" class="inline-input" [attr.maxlength]="featureTextMax" [(ngModel)]="newFeature.textAr" [placeholder]="'d3.serviceFeatures.textAr' | translate" />
+          <input type="text" class="inline-input" dir="ltr" [attr.maxlength]="featureTextMax" [(ngModel)]="newFeature.textEn" [placeholder]="'d3.serviceFeatures.textEn' | translate" />
           <div class="d-flex align-items-center gap-8">
             <button type="button" class="confirm-btn" [disabled]="!canSaveFeature" (click)="saveFeature()">{{ 'common.save' | translate }}</button>
             <button type="button" class="row-action-btn" [attr.aria-label]="'common.cancel' | translate" [disabled]="savingFeature" (click)="cancelAddFeature()">
@@ -521,6 +532,10 @@
             </button>
           </div>
         </div>
+        <!-- Outside .inline-form so its 3-column grid stays as it is. -->
+        @if (atLimit(newFeature.textAr, featureTextMax) || atLimit(newFeature.textEn, featureTextMax)) {
+          <span class="tier-form-hint limit-hint d-block m-t-8">{{ 'd3.subscriptionErrors.maxLength' | translate: { max: featureTextMax } }}</span>
+        }
       }
 
       <p class="section-desc m-t-12 m-b-0">{{ 'd3.serviceFeatures.note' | translate }}</p>
@@ -675,7 +690,7 @@
                 }
               </i>
               {{ st.titleKey | translate }}
-              <em>{{ st.noteKey | translate: st.noteParams }}</em>
+              <em>{{ st.noteCount != null ? (st.noteKey | appPlural: st.noteCount) : (st.noteKey | translate) }}</em>
             </button>
           </li>
         }

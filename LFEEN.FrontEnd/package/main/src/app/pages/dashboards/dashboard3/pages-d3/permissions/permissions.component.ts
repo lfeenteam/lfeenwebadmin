@@ -12,10 +12,12 @@ import { DepartmentService } from '../../services/department.service';
 import { DepartmentManager, DepartmentRole } from '../../interfaces/department.model';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { AddRoleDialogComponent } from './components/add-role-dialog/add-role-dialog.component';
-import { DeleteConfirmDialogComponent } from '../team-management/components/delete-confirm-dialog/delete-confirm-dialog.component';
+import { DELETE_CONFIRM_A11Y, DeleteConfirmDialogComponent } from '../team-management/components/delete-confirm-dialog/delete-confirm-dialog.component';
 import { PageTitleOverrideService } from '../../services/page-title-override.service';
 import { resolveBilingualText } from '../../utils/bilingual.util';
+import { extractApiErrorMessage, isRecordGoneError } from '../../utils/api-error.util';
 import { PermissionService } from '../../services/permission.service';
+import { ADD_ROLE_PERMISSIONS } from 'src/app/guards/page-access';
 import { AppPluralPipe, translatePlural } from 'src/app/pipes/app-plural.pipe';
 import { DashboardEmptyComponent } from 'src/app/components/dashboard3/dashboard-empty/dashboard-empty.component';
 
@@ -38,8 +40,12 @@ interface RoleRow {
 export class PermissionsComponent implements OnInit, OnDestroy {
   private dataSub!: Subscription;
   private perms = inject(PermissionService);
-  /** Add/edit/delete role need a Roles write permission (BUG-2739). */
-  readonly canManage = computed(() => this.perms.canWrite('roles'));
+  /**
+   * Edit = Roles.Update, delete = Roles.Delete, add = Roles.Create — the role and its
+   * permissions go in one request (BUG-2739, BUG-4116, BUG-4286).
+   */
+  readonly can = computed(() => this.perms.actions('roles'));
+  readonly canAddRole = computed(() => this.perms.hasAll(...ADD_ROLE_PERMISSIONS));
   deptId: string | null = null;
   deptName = '';
   deptEnglishName = '';
@@ -186,7 +192,7 @@ export class PermissionsComponent implements OnInit, OnDestroy {
   }
 
 openAddRoleDialog(): void {
-  if (!this.canManage()) return;
+  if (!this.canAddRole()) return;
   this.router.navigate([`/${this.translate.currentLang || 'ar'}/d3/permissions/${this.deptId}/add-role`]);
 }
 
@@ -196,7 +202,7 @@ viewPermissions(role: RoleRow): void {
 }
 
 editRole(role: RoleRow): void {
-  if (!this.canManage()) return;
+  if (!this.can().update) return;
   const ref = this.dialog.open(AddRoleDialogComponent, {
     width: '560px',
     maxWidth: '600px',
@@ -217,7 +223,7 @@ editRole(role: RoleRow): void {
 
 
   deleteRole(role: RoleRow): void {
-    if (!this.canManage()) return;
+    if (!this.can().delete) return;
     this.departmentService.getEmployeeCountForRole(role.id).subscribe({
       next: (count) => this.confirmDeleteRole(role, count),
       error: () => this.confirmDeleteRole(role, 0)
@@ -225,13 +231,30 @@ editRole(role: RoleRow): void {
   }
 
   private confirmDeleteRole(role: RoleRow, employeeCount: number): void {
+    // The API refuses to delete a role that still has employees (RoleHasAssignedEmployees),
+    // so explain that instead of offering a delete that can never succeed.
+    if (employeeCount > 0) {
+      this.dialog.open(DeleteConfirmDialogComponent, {
+        ...DELETE_CONFIRM_A11Y,
+        width: '440px',
+        data: {
+          title: this.translate.instant('d3.toast.deleteRoleBlockedTitle'),
+          message: translatePlural(this.translate, 'd3.toast.deleteRoleMessageWithEmployees', employeeCount),
+          tone: 'warning',
+          confirmLabel: 'common.close',
+          hideCancel: true
+        },
+        panelClass: 'custom-confirm-dialog'
+      });
+      return;
+    }
+
     const dialogRef = this.dialog.open(DeleteConfirmDialogComponent, {
+      ...DELETE_CONFIRM_A11Y,
       width: '440px',
       data: {
         title: this.translate.instant('d3.toast.deleteRoleTitle'),
-        message: employeeCount > 0
-          ? translatePlural(this.translate, 'd3.toast.deleteRoleMessageWithEmployees', employeeCount)
-          : this.translate.instant('d3.toast.deleteRoleMessage')
+        message: this.translate.instant('d3.toast.deleteRoleMessage')
       },
       panelClass: 'custom-confirm-dialog'
     });
@@ -247,11 +270,15 @@ editRole(role: RoleRow): void {
           );
           this.refreshRoles(role.id);
         },
-        error: () => {
+        error: (err) => {
           this.deletingId = null;
-          this.toastr.error(
-            this.translate.instant('d3.toast.deleteError')
-          );
+          // BUG-4375: deleted from another tab — refresh (refreshRoles drops it even if that fails).
+          if (isRecordGoneError(err)) {
+            this.toastr.error(this.translate.instant('d3.toast.roleGone'));
+            this.refreshRoles(role.id);
+            return;
+          }
+          this.toastr.error(extractApiErrorMessage(err, this.translate.instant('d3.toast.deleteError')));
         }
       });
     });

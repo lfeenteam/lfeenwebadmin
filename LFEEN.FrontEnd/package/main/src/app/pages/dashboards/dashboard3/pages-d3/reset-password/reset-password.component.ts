@@ -134,7 +134,8 @@ export class ResetPasswordComponent {
 
     if (err.status === 400) {
       // Invalid / used / expired token, or a tampered email — all mean "this link is dead".
-      if (errors.some(e => e.field === 'Token' || e.field === 'Request.Email')) {
+      // BUG-3864: the API names request fields "Request.*" (unknown email / locked account also come back as Request.Token).
+      if (errors.some(e => e.field === 'Request.Token' || e.field === 'Token' || e.field === 'Request.Email')) {
         this.linkInvalid.set(true);
         // BUG-3646: the form (and the focused button) is replaced — move focus to the "link expired" heading.
         this.focusAfterRender(() => this.invalidTitle);

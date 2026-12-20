@@ -3,12 +3,17 @@ import { CountUpDirective } from 'src/app/components/dashboard3/count-up/count-u
 import { isForbiddenError } from '../../../utils/transport-error.util';
 import { CommonModule } from '@angular/common';
 import { Router } from '@angular/router';
+import { RowLinkService } from 'src/app/services/row-link.service';
 import { MaterialModule } from 'src/app/material.module';
 import { TablerIconsModule } from 'angular-tabler-icons';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { DashboardEmptyComponent } from 'src/app/components/dashboard3/dashboard-empty/dashboard-empty.component';
 import { DashboardLoadingComponent } from 'src/app/components/dashboard3/dashboard-loading/dashboard-loading.component';
-import { catchError, forkJoin, of } from 'rxjs';
+import { Subscription, catchError, forkJoin, of } from 'rxjs';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { CoreService } from 'src/app/services/core.service';
+import { languageSwitches } from 'src/app/pages/dashboards/dashboard3/utils/language-switch.util';
+import { normalizeSearchText } from 'src/app/pages/dashboards/dashboard3/utils/search-text.util';
 import {
   OfferPriceKind,
   SubscriptionCatalogItem,
@@ -19,11 +24,12 @@ import {
 import { serviceVisual } from '../interfaces/service-visual.util';
 import { pricingStyleOf } from '../interfaces/pricing-style.util';
 import { buildCatalogUpdate } from '../interfaces/catalog-update.util';
+import { confirmServiceStateChange } from '../interfaces/service-state-confirm.util';
 import { formatLocalizedNumber } from 'src/app/utils/pagination.util';
 import { SubscriptionsService } from '../../../services/subscriptions.service';
 import { LoginService } from '../../../services/login/login.service';
 import { ToastrService } from 'ngx-toastr';
-import { resolveSubscriptionError } from '../interfaces/subscription-error.util';
+import { isCatalogConflict, resolveSubscriptionError } from '../interfaces/subscription-error.util';
 import { MatDialog } from '@angular/material/dialog';
 import { ServiceFormDialogComponent, ServiceFormDialogData } from '../service-form-dialog/service-form-dialog.component';
 import { appLocale } from 'src/app/utils/locale-format.util';
@@ -44,6 +50,10 @@ export class SubscriptionSettingsComponent implements OnInit {
   private login = inject(LoginService);
   private toastr = inject(ToastrService);
   private dialog = inject(MatDialog);
+  private rowLinks = inject(RowLinkService);
+  private core = inject(CoreService);
+  /** The catalog load in flight — a newer one (language switch, retry) replaces it. */
+  private catalogRequest?: Subscription;
 
   constructor(private translate: TranslateService, private router: Router) {}
 
@@ -56,7 +66,14 @@ export class SubscriptionSettingsComponent implements OnInit {
   statusFilter: StatusFilter = 'all';
 
   offers: SubscriptionOfferCard[] = [];
+  /** The PUT is in flight — the switch is disabled. */
   togglingId: string | null = null;
+  /**
+   * The stop dialog is loading or open. Kept apart from togglingId so the switch is NOT disabled
+   * meanwhile: MatDialog can't hand focus back to a disabled element, so after Esc / Cancel it
+   * would land on <body> (BUG-4345, same pattern as BUG-4366). A second click is stopped in code.
+   */
+  confirmingId: string | null = null;
 
   /** Keyed by offer.id (the catalog key) — the PUT needs the full original item. */
   private catalogByKey = new Map<string, SubscriptionCatalogItem>();
@@ -111,13 +128,19 @@ export class SubscriptionSettingsComponent implements OnInit {
   // failing only blanks the price box — the cards still load.
   ngOnInit(): void {
     this.loadCatalog();
+
+    // categoryLabel comes back per Accept-Language — refetch on a language switch (BUG-4155).
+    languageSwitches(this.translate, this.core.getLanguage())
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => this.loadCatalog());
   }
 
   loadCatalog(): void {
     this.isLoading = true;
     this.loadError = false;
     this.loadForbidden = false;
-    forkJoin({
+    this.catalogRequest?.unsubscribe();
+    this.catalogRequest = forkJoin({
       catalog: this.subscriptionsService.getCatalog(),
       pricing: this.subscriptionsService.getPricing().pipe(catchError(() => of([] as SubscriptionPricingItem[]))),
       options: this.subscriptionsService.getPeriodOptions().pipe(catchError(() => of([] as SubscriptionPeriodOption[]))),
@@ -215,9 +238,10 @@ export class SubscriptionSettingsComponent implements OnInit {
     if (this.statusFilter === 'disabled') list = list.filter(o => !o.active);
     if (this.statusFilter === 'soon') list = list.filter(o => o.active && !o.available);
     if (this.typeFilter) list = list.filter(o => (o.billingModel ?? 'Paid') === this.typeFilter);
-    const q = this.searchQuery.trim();
+    // Folded like the other admin lists: «الفوتره» finds «الفوترة», «zatca» finds «ZATCA» (BUG-4363).
+    const q = normalizeSearchText(this.searchQuery);
     if (q) {
-      list = list.filter(o => o.nameAr.includes(q) || o.nameEn.includes(q));
+      list = list.filter(o => normalizeSearchText(o.nameAr).includes(q) || normalizeSearchText(o.nameEn).includes(q));
     }
     return list;
   }
@@ -347,24 +371,60 @@ export class SubscriptionSettingsComponent implements OnInit {
 
   toggleActive(offer: SubscriptionOfferCard): void {
     const item = this.catalogByKey.get(offer.id);
-    if (!item || !this.canManageCatalog || this.togglingId) return;
+    if (!item || !this.canManageCatalog || this.togglingId || this.confirmingId) return;
+
+    // Turning it back on isn't confirmed — only switching off a service every merchant sees (BUG-4345).
+    if (!item.isActive) {
+      this.sendToggle(offer, item);
+      return;
+    }
+
+    // Held while the subscriber count loads and the dialog is open, so a second click does nothing.
+    this.confirmingId = offer.id;
+    confirmServiceStateChange(
+      { dialog: this.dialog, subscriptions: this.subscriptionsService, translate: this.translate },
+      item,
+      'stopped',
+    ).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(confirmed => {
+      this.confirmingId = null;
+      // The catalog may have reloaded meanwhile (language switch) — act on the current copy only.
+      const current = this.catalogByKey.get(offer.id);
+      if (!confirmed || !current?.isActive) return;
+      this.sendToggle(this.offers.find(o => o.id === offer.id) ?? offer, current);
+    });
+  }
+
+  private sendToggle(offer: SubscriptionOfferCard, item: SubscriptionCatalogItem): void {
     this.togglingId = offer.id;
 
     this.subscriptionsService.updateCatalogItem(item.id, buildCatalogUpdate(item, { isActive: !item.isActive })).subscribe({
       next: updated => {
         this.togglingId = null;
-        this.catalogByKey.set(updated.key ?? item.key, { ...item, ...updated });
+        // The answer's rowVersion replaces the loaded one, so the next toggle isn't refused as stale (BUG-3697).
+        this.catalogByKey.set(updated.key ?? item.key, { ...item, ...updated, rowVersion: updated.rowVersion ?? null });
         offer.active = updated.isActive;
       },
       error: err => {
         this.togglingId = null;
         this.toastr.error(resolveSubscriptionError(err, this.translate));
+        // 409: someone else saved this service since the page loaded (stale rowVersion), or it's gone (404).
+        // Nothing was written — reload so the card and its rowVersion are current before another try (BUG-3697).
+        if (isCatalogConflict(err) || err?.status === 404) this.loadCatalog();
       },
     });
   }
 
-  openServiceSettings(offer: SubscriptionOfferCard): void {
+  private serviceSettingsTree(offer: SubscriptionOfferCard) {
     const lang = this.router.url.split('/')[1] || 'ar';
-    this.router.navigate([lang, 'd3', 'subscriptions', 'settings', offer.id]);
+    return this.router.createUrlTree([lang, 'd3', 'subscriptions', 'settings', offer.id]);
+  }
+
+  /** The card's real address, for its link (BUG-4026). */
+  serviceSettingsHref(offer: SubscriptionOfferCard): string {
+    return this.rowLinks.href(this.serviceSettingsTree(offer));
+  }
+
+  openServiceSettings(offer: SubscriptionOfferCard, event?: Event): void {
+    this.rowLinks.open(this.serviceSettingsTree(offer), event);
   }
 }

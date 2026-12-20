@@ -51,7 +51,7 @@
   }
 
   &.rejected {
-    color: var(--d3-red-600);
+    color: var(--d3-danger-text);
     background: var(--d3-red-50);
 
     .status-dot { background: var(--d3-red-600); }
@@ -403,7 +403,7 @@
 
         &.stopped { background: var(--d3-ink-50); }
         &.rejected {
-          color: var(--d3-red-600);
+          color: var(--d3-danger-text);
           background: var(--d3-red-50);
 
           .status-dot { background: var(--d3-red-600); }

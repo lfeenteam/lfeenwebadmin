@@ -1,4 +1,4 @@
-import { Component, inject } from '@angular/core';
+import { ChangeDetectorRef, Component, ElementRef, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
@@ -15,7 +15,9 @@ import {
   SanctionState,
   SanctionTarget,
 } from 'src/app/pages/dashboards/dashboard3/interfaces/sanction.model';
-import { genericSanctionError, isUncertainFailure, sanctionErrorCode, sanctionServerMessage } from '../sanction-ui.util';
+import { focusFormError, genericSanctionError, isUncertainFailure, sanctionErrorCode, sanctionServerMessage } from '../sanction-ui.util';
+import { FieldErrorDirective } from 'src/app/pages/dashboards/dashboard3/directives/field-error.directive';
+import { focusFirstInvalid } from 'src/app/utils/focus-first-invalid.util';
 
 export interface SanctionLiftDialogData {
   target: SanctionTarget;
@@ -39,7 +41,7 @@ const STALE_CODES: Record<string, string> = {
 @Component({
   selector: 'app-sanction-lift-dialog',
   standalone: true,
-  imports: [CommonModule, FormsModule, MaterialModule, TablerIconsModule, TranslateModule],
+  imports: [CommonModule, FormsModule, MaterialModule, TablerIconsModule, TranslateModule, FieldErrorDirective],
   templateUrl: './sanction-lift-dialog.component.html',
   styleUrls: ['../sanction-dialog.scss'],
 })
@@ -49,6 +51,8 @@ export class SanctionLiftDialogComponent {
   private service = inject(SanctionsService);
   private translate = inject(TranslateService);
   private toastr = inject(ToastrService);
+  private cdr = inject(ChangeDetectorRef);
+  private host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   readonly maxLength = SANCTION_REASON_MAX_LENGTH;
   readonly isClient = this.data.target.type === 'Client';
@@ -131,6 +135,8 @@ export class SanctionLiftDialogComponent {
     if (code === 'SANCTION_REASON_REQUIRED') {
       unlock();
       this.reasonError = sanctionServerMessage(err) || this.translate.instant('d3.sanctions.dialog.errors.reasonRequired');
+      // The confirm button was disabled while sending: land on the field the server refused (BUG-4210).
+      focusFirstInvalid(this.cdr, this.host.nativeElement);
       return;
     }
     const staleKey = STALE_CODES[code];
@@ -145,7 +151,13 @@ export class SanctionLiftDialogComponent {
       return;
     }
     unlock();
-    this.formError = genericSanctionError(err, this.translate);
+    this.showFormError(genericSanctionError(err, this.translate));
+  }
+
+  /** BUG-4321: the message goes next to the buttons, and focus goes to it (the button was disabled while sending). */
+  private showFormError(message: string): void {
+    this.formError = message;
+    focusFormError(this.cdr, this.host.nativeElement);
   }
 
   /** Lost response: check whether it went through before saying anything (§10.1). */
@@ -162,12 +174,12 @@ export class SanctionLiftDialogComponent {
         }
         this.submitting = false;
         this.dialogRef.disableClose = false;
-        this.formError = this.translate.instant('d3.sanctions.errors.unconfirmed');
+        this.showFormError(this.translate.instant('d3.sanctions.errors.unconfirmed'));
       },
       error: () => {
         this.submitting = false;
         this.dialogRef.disableClose = false;
-        this.formError = `${genericSanctionError(err, this.translate)} ${this.translate.instant('d3.sanctions.errors.unconfirmed')}`;
+        this.showFormError(`${genericSanctionError(err, this.translate)} ${this.translate.instant('d3.sanctions.errors.unconfirmed')}`);
       },
     });
   }

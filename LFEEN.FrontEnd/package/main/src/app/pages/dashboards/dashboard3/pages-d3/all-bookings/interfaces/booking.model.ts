@@ -78,6 +78,11 @@ export interface ChangeBookingUnitResult {
   // newTotalPrice − oldTotalPrice; negative when the new unit is cheaper.
   priceDifference: number | null;
   currencyCode: string | null;
+  /**
+   * The guest is staying and the access code / smart lock couldn't follow them to the new unit:
+   * the host has to resend the access (BUG-1569). Missing on an older API.
+   */
+  accessResendRequired?: boolean | null;
 }
 
 export interface BookingApiItem {
@@ -131,6 +136,15 @@ export interface BookingDetailApiItem {
   displayStatusKey: string;
   displayStatusLabel: string;
   createdAtUtc: string;
+  // ── Added with BUG-4181; all missing on an older API ──
+  /** When an OnHold booking expires if nothing is paid; null for other statuses. */
+  holdExpiresAtUtc?: string | null;
+  /** The OnHold booking is kept past its expiry because gateway money is still being settled (BUG-3179). */
+  holdKeptByPayment?: boolean | null;
+  /** Server text saying which payment keeps it; may be null even when holdKeptByPayment is true. */
+  holdKeptReason?: string | null;
+  adultCount?: number | null;
+  childrenCount?: number | null;
 }
 
 export interface BookingFinancialSummary {
@@ -144,18 +158,41 @@ export interface BookingFinancialSummary {
   /** Fees added to the booking after it was made (e.g. early check-in). */
   additionalFeesAmount?: number;
   /**
-   * How far the total falls below the base rent (coupon, offer, or a cancellation / no-show
-   * that waived the nights). Never set together with additionalFeesAmount.
+   * How far the total falls below the base rent (coupon, offer, nights waived by an early
+   * checkout, or a cancellation / no-show that waived the nights). Never set together with
+   * additionalFeesAmount.
    */
   discountAmount?: number;
+  /**
+   * Why part of discountAmount was taken off, when the API knows it. Only "EarlyCheckout" today
+   * (the booking has an early-checkout settlement); null otherwise. Missing on an older API.
+   */
+  discountReason?: string | null;
+  /**
+   * The part of discountAmount waived by the early-checkout settlement (unused nights). Set
+   * together with discountReason "EarlyCheckout"; the rest of discountAmount is a real discount.
+   */
+  earlyCheckoutReductionAmount?: number | null;
   /** Total amount due: baseRentAmount − discountAmount + additionalFeesAmount. */
   totalRentAmount: number;
   paidRentAmount: number;
+  /** Still owed by the guest. Never negative on an up-to-date API (an older one can send < 0). */
   remainingRentAmount: number;
+  /**
+   * Paid above what is due, owed back to the guest. 0 when nothing is owed or the refund
+   * was closed without paying (ResolvedWithoutRefund). Missing on an older API.
+   */
+  refundDueAmount?: number;
+  /** False when the unit takes no deposit; the three amounts below are then null. */
   unitHasDeposit: boolean;
-  requiredDepositAmount: number;
-  paidDepositAmount: number;
-  remainingDepositAmount: number;
+  requiredDepositAmount: number | null;
+  paidDepositAmount: number | null;
+  remainingDepositAmount: number | null;
+  /**
+   * The booking is closed (cancelled / expired / no-show), so no deposit will be collected
+   * and remainingDepositAmount is 0. Missing on an older API.
+   */
+  depositCollectionClosed?: boolean;
 }
 
 export interface BookingServiceRequestApiItem {
@@ -195,6 +232,11 @@ export interface BookingServiceRequestApiItem {
   ratedAtUtc: string | null;
   overallRating: number | null;
   overallRatingLabel: string | null;
+  /**
+   * True only for requests whose price the guest has agreed to (PriceApproved and later).
+   * Optional: older API builds don't send it, the services tab then falls back to the status.
+   */
+  countsTowardTotal?: boolean | null;
 }
 
 export interface BookingServiceRequestListResponse {
@@ -209,10 +251,24 @@ export type BookingActivityLogSource = 'Admin' | 'Merchant' | 'Guest' | 'System'
 
 export interface BookingActivityLogApiItem {
   actionKey: string;
+  /** Localized by Accept-Language. */
   label: string;
+  /** Both languages, so a language switch needs no refetch (BUG-4181). Missing on an older API. */
+  labelAr?: string | null;
+  labelEn?: string | null;
   actorName: string | null;
   source: BookingActivityLogSource;
   atUtc: string;
+  /**
+   * Why the action happened: the reason typed for a cancel / ban / edit, or the payment summary
+   * (core: log.Reason ?? Details.Summary). Localized by Accept-Language; null when there is none.
+   * Missing on an older API.
+   */
+  details?: string | null;
+  detailsAr?: string | null;
+  detailsEn?: string | null;
+  // sourceLabel / sourceLabelAr / sourceLabelEn are also sent but not read: the core still
+  // tags every audit row and recorded payment as "Merchant" (even guest / system actions).
 }
 
 export interface BookingStats {
@@ -282,6 +338,9 @@ export const BOOKING_FAULT_CLASSIFICATION_OPTIONS: { value: BookingFaultClassifi
 
 /** The backend refuses a full-refund override with a shorter cancellation note. */
 export const FULL_REFUND_REASON_MIN_LENGTH = 10;
+
+/** The backend refuses a longer cancellation reason (CANCELLATION_REASON_TOO_LONG, BUG-4094). */
+export const CANCEL_REASON_MAX_LENGTH = 500;
 
 /** Separate from the permission that gates a normal cancel. */
 export const BOOKING_CANCEL_FULL_REFUND_PERMISSION = 'Bookings.CancelFullRefund';

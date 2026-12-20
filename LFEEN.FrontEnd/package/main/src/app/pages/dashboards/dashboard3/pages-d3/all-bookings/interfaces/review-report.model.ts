@@ -10,8 +10,16 @@ export interface ReviewReportItem {
   bookingReviewId: number;
   reviewExternalId: string;
   targetField: ReviewTargetField;
-  /** Always the real text, even when already auto-hidden from the public. */
+  /**
+   * The real text, even when already auto-hidden from the public. '' when the section has only
+   * an image (BUG-4179) — a report targets the whole section: its comment and its image.
+   */
   commentText: string;
+  /**
+   * The section's image, returned even while hidden (BUG-4179); null/absent when it has none.
+   * With an image the blocked word is optional on approve; a text-only section still needs one.
+   */
+  imageUrl?: string | null;
   reportCount: number;
   /** true once the auto-hide threshold (5) was reached — the comment is hidden publicly. */
   isHighPriority: boolean;
@@ -142,6 +150,17 @@ export const BLOCKED_WORD_ERROR_BY_CODE: Record<string, BlockedWordError> = {
   BOOKING_REVIEW_REPORT_BLOCKED_WORD_TOO_SHORT: 'tooShort',
   BOOKING_REVIEW_REPORT_BLOCKED_WORD_NOT_IN_COMMENT: 'notInComment',
 };
+
+/** The section's image URL, or null when it has none (absent, null or blank). */
+export function reviewReportImageUrl(item: Pick<ReviewReportItem, 'imageUrl'>): string | null {
+  const url = typeof item?.imageUrl === 'string' ? item.imageUrl.trim() : '';
+  return url || null;
+}
+
+/** Whether the section has comment text to show ('' / whitespace for an image-only section). */
+export function hasReviewReportComment(item: Pick<ReviewReportItem, 'commentText'>): boolean {
+  return !!item?.commentText?.trim();
+}
 
 export function reviewReportKey(item: Pick<ReviewReportItem, 'bookingReviewId' | 'targetField'>): string {
   return `${item.bookingReviewId}:${item.targetField}`;

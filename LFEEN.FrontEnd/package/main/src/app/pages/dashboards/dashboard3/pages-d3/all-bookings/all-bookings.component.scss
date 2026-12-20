@@ -782,7 +782,8 @@ table {
   transition: background 0.12s;
 
   &:disabled { color: var(--d3-ink-400); cursor: not-allowed; }
-  &:not(:disabled):hover { background: var(--d3-ink-50); }
+  // Not on the current page: this rule outranks `.active` and left white text on a light fill.
+  &:not(:disabled):not(.active):hover { background: var(--d3-ink-50); }
 
   ::ng-deep svg { width: 14px; height: 14px; stroke-width: 2; }
 }
@@ -1509,6 +1510,22 @@ $bk-ease: cubic-bezier(0.22, 1, 0.36, 1);
     @media (hover: hover) {
       &:hover { background-color: var(--d3-gray-50); }
     }
+  }
+}
+
+// The compact step above (bookings-table ≤1199.98) set 12px on `table th/td`, but the
+// `.bk-board table` padding (16px, 24px at the ends) is more specific and came later, so it
+// never applied: at 1280 (sidebar open) the table was 995px in 958px and "⋮" was cut off
+// behind a horizontal scroll (BUG-4313). Same step, restated here so it wins. The card layout
+// (≤719.98) keeps its own `!important` padding.
+@container bookings-table (max-width: 1199.98px) {
+  .bk-board table {
+    th.mat-mdc-header-cell,
+    td.mat-mdc-cell,
+    th.mat-mdc-header-cell:first-child,
+    td.mat-mdc-cell:first-child,
+    th.mat-mdc-header-cell:last-child,
+    td.mat-mdc-cell:last-child { padding-inline: 12px; }
   }
 }
 

@@ -32,6 +32,8 @@ export interface AccountItem {
   sanctionEndsAtUtc?: string | null;
   /** Can stay true after the lift, until an admin releases the payouts. */
   payoutsOnHold?: boolean;
+  /** BUG-3920: disabled by the admins (e.g. an expired demo). Separate from onboardingStatus. */
+  isDisabled?: boolean;
 }
 
 /** `sanction=` filter of GET /api/accounts (TAS-2552); '' = all. */
@@ -63,6 +65,8 @@ export interface AccountDetail {
   sanctionKey?: SanctionKey;
   sanctionEndsAtUtc?: string | null;
   payoutsOnHold?: boolean;
+  /** BUG-4103: a demo account is stopped from the demo accounts page, never sanctioned. Not sent by the API yet. */
+  isDemo?: boolean;
   businessType: string;
   createdAt: string;
   updatedAt: string | null;
@@ -146,7 +150,8 @@ export interface RejectAccountRequest {
 export interface Account {
   id: string;
   name: string;
-  type: 'individual' | 'company' | 'sole_proprietorship';
+  // SoleProprietorship is the host's individual account (owner's national ID, no CR) → 'individual' (BUG-4260)
+  type: 'individual' | 'company';
   // 'incomplete' = created but never submitted for review (a draft), BUG-2530
   status: 'active' | 'suspended' | 'under_review' | 'rejected' | 'incomplete';
   onboardingStatus: OnboardingStatus;
@@ -160,4 +165,6 @@ export interface Account {
   sanctionKey?: SanctionKey;
   sanctionEndsAtUtc?: string | null;
   payoutsOnHold?: boolean;
+  /** BUG-3920: an approved account the admins disabled; shown as "Disabled", not "Active". */
+  isDisabled?: boolean;
 }

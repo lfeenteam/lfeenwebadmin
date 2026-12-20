@@ -2,6 +2,12 @@
 // Response: { success, data: { <type>: { total, items } | null } }. A type is null when the
 // admin lacks its permission; phones / national ids arrive already masked ("050•••4567").
 
+/**
+ * sessionStorage key of the admin's recent searches. Lives here (not in AdminSearchService)
+ * so LoginService can clear it on logout without importing the search service (BUG-3735).
+ */
+export const ADMIN_SEARCH_RECENT_KEY = 'd3.globalSearch.recent';
+
 /** Display order of the groups in the search panel (pages come first, from the frontend). */
 export const ADMIN_SEARCH_TYPES = [
   'accounts',

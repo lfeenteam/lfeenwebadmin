@@ -4,6 +4,17 @@
 
 .lp-dialog * { font-family: 'Cairo', sans-serif; }
 
+// A long single-word title (e.g. "Commercial") must wrap inside its column, never spill under the header buttons.
+.lp-dlg-copy h2 { overflow-wrap: anywhere; }
+
+// This header is the only one with an extra action beside close: on narrow screens the nowrap
+// "Open in a new tab" button left the title/hint a ~55px column. Move that button to its own row.
+@media (max-width: 600px) {
+  .lp-dlg-head { flex-wrap: wrap; row-gap: 10px; }
+  .lp-close { order: 2; }
+  .dv-open { order: 3; flex-basis: 100%; }
+}
+
 .dv-body {
   flex: 1 1 auto;
   min-height: 0;

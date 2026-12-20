@@ -1,6 +1,7 @@
 import { Component, Input, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Router, ActivatedRoute } from '@angular/router';
+import { RowLinkService } from 'src/app/services/row-link.service';
 import { TablerIconsModule } from 'angular-tabler-icons';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { UnitCardItem } from '../../../../interfaces/unit-card.model';
@@ -28,6 +29,7 @@ export class UnitCardReviewComponent {
   @Input() index = 0;
 
   private unitsService = inject(UnitsService);
+  private rowLinks = inject(RowLinkService);
 
   constructor(
     private router: Router,
@@ -77,11 +79,20 @@ export class UnitCardReviewComponent {
     return this.unit.servicesPricingType === 'free';
   }
 
-  goToReview(): void {
-    this.router.navigate(['../unit-review', this.buildingId, this.unit.id], {
+  private reviewTree() {
+    return this.router.createUrlTree(['../unit-review', this.buildingId, this.unit.id], {
       relativeTo: this.route,
       queryParams: this.activeTab ? { tab: this.activeTab } : {}
     });
+  }
+
+  /** The unit's real address, for its link (BUG-4026); none while the card is locked. */
+  get reviewHref(): string | null {
+    return this.isLockedDisplay ? null : this.rowLinks.href(this.reviewTree());
+  }
+
+  goToReview(event?: Event): void {
+    this.rowLinks.open(this.reviewTree(), event);
   }
 
   onBanChanged(): void {

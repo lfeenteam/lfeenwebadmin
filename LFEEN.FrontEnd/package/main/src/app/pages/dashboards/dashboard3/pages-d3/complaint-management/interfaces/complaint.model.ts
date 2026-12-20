@@ -1,4 +1,5 @@
 import { AR_LOCALE } from 'src/app/utils/locale-format.util';
+import { hasPermission } from 'src/app/guards/page-access';
 
 export type ComplaintStatus ='new' | 'bot' | 'in_progress' | 'closed' | 'pending' | 'replied' | 'resolved';
 
@@ -17,6 +18,10 @@ export interface Ticket {
   propertyId: number | null;
   propertyExternalId: string | null;
   propertyName: string | null;
+  /** BUG-4108: the account (business) the ticket was opened from — SupportTicket.AccountId.
+   * Null on old tickets saved without an account; never guessed from the user's memberships. */
+  accountId?: string | null;
+  accountName?: string | null;
   createdByName: string | null;
   subject: string;
   department: string;
@@ -68,21 +73,35 @@ export interface TicketQueryParams {
   dateTo?: string;
   /** ServiceApp = worker tickets only, HostApp = host tickets only, omitted = all. */
   source?: TicketSource;
+  /** BUG-3902: true = every status except Resolved/Closed, false = only those, omitted = all.
+   * Filtered server-side, so totalCount/totalPages count only the matching tickets. */
+  isOpen?: boolean;
   page?: number;
   pageSize?: number;
 }
 
 export const HOST_TICKETS_PAGE_SIZE = 20;
 
+/** BUG-3902: the hosts tab with no status picked is the open work queue (like the customers
+ * tab); a picked status is sent alone, so Resolved/Closed stay reachable from the filter. */
+export function hostTicketsIsOpen(status: string | null | undefined): true | undefined {
+  return status ? undefined : true;
+}
+
 export const HOST_TICKET_SOURCE_OPTIONS: { value: TicketSource; labelKey: string }[] = [
   { value: 'HostApp', labelKey: 'd3.complaints.hostFilters.source.host' },
   { value: 'ServiceApp', labelKey: 'd3.complaints.hostFilters.source.worker' },
 ];
 
-// GET /api/tickets status codes: 1=New, 2=PendingAdminReply.
+// GET /api/tickets status codes: 1=New, 2=PendingAdminReply, 3=WaitingMerchant, 4=Resolved, 5=Closed.
+// BUG-3935: every status a row can show, labelled with the row badge keys (mapTicketStatus)
+// so the filter reads the same as the badges.
 export const HOST_TICKET_STATUS_OPTIONS: { value: string; labelKey: string }[] = [
-  { value: '1', labelKey: 'd3.complaints.hostFilters.status.new' },
-  { value: '2', labelKey: 'd3.complaints.hostFilters.status.pendingAdminReply' },
+  { value: '1', labelKey: 'd3.complaints.status.new' },
+  { value: '2', labelKey: 'd3.complaints.status.pending' },
+  { value: '3', labelKey: 'd3.complaints.status.inProgress' },
+  { value: '4', labelKey: 'd3.complaints.status.resolved' },
+  { value: '5', labelKey: 'd3.complaints.status.closed' },
 ];
 
 // GET /api/tickets department names: Technical=1, Payments=2, Bookings=3, Other=4.
@@ -192,7 +211,9 @@ export function findTicketAttachment(ticket: TicketDetail, externalId: string): 
 export interface TicketStatusHistory {
   fromStatus: string | null;
   toStatus: string;
-  changedByType: number;
+  /** GET api/tickets/{id} sends the name ("Merchant" / "Admin" / "System"); the numeric
+   * codes (1 / 2 / 3) are accepted too (BUG-4256). */
+  changedByType: string | number;
   changedByUserId: string;
   changedByName: string;
   adminSenderRole: string | null;
@@ -227,13 +248,18 @@ export interface TicketDetail {
   department: string;
   departmentName?: string;
   propertyName?: string;
-  accountName?: string;
+  /** BUG-4108: the ticket's own account (SupportTicket.AccountId) — null on old tickets. */
+  accountId?: string | null;
+  accountName?: string | null;
   createdByName?: string | null;
   assignedAdminUserId: string | null;
   assignedAdminName: string | null;
   createdByType: string;
   createdByUserId: string;
   closedAtUtc: string | null;
+  /** BUG-4256: changes with any status change, not only with messages. */
+  updatedAt?: string | null;
+  lastMessageAtUtc?: string | null;
   source?: TicketSource;
   sourceName?: string | null;
   isFromWorker?: boolean;
@@ -277,6 +303,10 @@ export interface ClientTicket {
   currentHandler?: string;
   priority: string;
   clientName: string | null;
+  /** BUG-4107: the client's own user id (links to clients/{userId}) and phone — tells apart
+   * clients sharing the same name. Optional until every API build sends them. */
+  clientUserId?: string | null;
+  clientPhone?: string | null;
   assignedAgentName: string | null;
   /** Requested from the backend — optional until the API sends them. */
   assignedAgentUserId?: string | null;
@@ -337,6 +367,9 @@ export interface ClientTicketDetail {
   currentHandler?: string;
   priority: string;
   clientName: string | null;
+  /** BUG-4107: see ClientTicket.clientUserId / clientPhone. */
+  clientUserId?: string | null;
+  clientPhone?: string | null;
   assignedAgentName: string | null;
   /** Optional until every API build sends it. */
   assignedAgentUserId?: string | null;
@@ -401,7 +434,9 @@ export interface ClientChat {
 export interface ClientTicketQueryParams {
   // Enum params are the API's own string names (status=PendingAgent, department=Booking,
   // priority=High …) — GET /api/client-tickets does not accept numeric codes.
-  status?: string;
+  // BUG-3917: several statuses go as a repeated ?status=A&status=B (matched as "any of").
+  // Never join them with a comma — the API ORs "A,B" bitwise into an unrelated status.
+  status?: string | string[];
   department?: string;
   priority?: string;
   assignedAgentUserId?: string;
@@ -424,11 +459,22 @@ export const CLIENT_TICKETS_PAGE_SIZE = 8;
 // `value` is the status name GET /api/client-tickets filters on. The customers tab always
 // sends isOpen=true, so only open statuses belong here — Resolved/Closed* live in the
 // "resolved" tab. Labels reuse the row badge keys so the filter matches what rows show.
-export const CLIENT_TICKET_STATUS_OPTIONS: { value: string; labelKey: string }[] = [
-  { value: 'BotHandling',  labelKey: 'd3.complaints.status.bot' },
-  { value: 'PendingAgent', labelKey: 'd3.complaints.status.pending' },
-  { value: 'Assigned',     labelKey: 'd3.complaints.status.inProgress' },
+// BUG-3917: `statuses` are the API statuses each option covers — the same grouping as
+// mapClientTicketStatus, so "In Progress" returns every row badged "In Progress"
+// (Assigned + InProgress) and "Replied" finds the tickets waiting on the client.
+export const CLIENT_TICKET_STATUS_OPTIONS: { value: string; labelKey: string; statuses: string[] }[] = [
+  { value: 'BotHandling',      labelKey: 'd3.complaints.status.bot',        statuses: ['BotHandling'] },
+  { value: 'PendingAgent',     labelKey: 'd3.complaints.status.pending',    statuses: ['PendingAgent'] },
+  { value: 'Assigned',         labelKey: 'd3.complaints.status.inProgress', statuses: ['Assigned', 'InProgress'] },
+  { value: 'WaitingForClient', labelKey: 'd3.complaints.status.replied',    statuses: ['WaitingForClient'] },
 ];
+
+/** The API statuses to send for a customers-tab status filter value; undefined = no filter.
+ * A value that is not one of the options is sent as-is. */
+export function clientTicketStatusesFor(value: string | null | undefined): string[] | undefined {
+  if (!value) return undefined;
+  return CLIENT_TICKET_STATUS_OPTIONS.find(o => o.value === value)?.statuses ?? [value];
+}
 
 // department / priority filter values — the same string names the API expects.
 export const CLIENT_TICKET_DEPARTMENT_OPTIONS: { value: string; labelKey: string }[] = [
@@ -489,7 +535,107 @@ export const CLIENT_TICKET_STATUS = {
 
 /** The complaints page's permission modules (PAGE_ACCESS.complaints) — for
  * `PermissionService.canWrite`, so view-only admins get no reply/close/assign (BUG-2739). */
-export const COMPLAINT_PERMISSION_PREFIXES = ['complaints', 'clienttickets', 'hosttickets', 'tickets'];
+export { COMPLAINT_PERMISSION_PREFIXES } from 'src/app/guards/page-access';
+
+/** The merchant tickets permission module (hosttickets/tickets are older names of it). */
+const HOST_TICKET_PERMISSION_PREFIXES = ['merchanttickets', 'hosttickets', 'tickets'];
+
+/** What an admin may do on a ticket — one API permission per action (BUG-4117). */
+export interface TicketActions {
+  /** POST tickets/{id}/replies · client-tickets/{id}/messages — `<module>.Reply`. */
+  reply: boolean;
+  /** PATCH …/status (close & resolve) and …/priority — `<module>.Update`. */
+  update: boolean;
+  /** PATCH tickets/{id}/assignment · client-tickets/{id}/assign, and the employee list — `<module>.Assign`. */
+  assign: boolean;
+  /** POST client-tickets/{id}/claim — ClientTickets.Claim. Host tickets have no claim. */
+  claim: boolean;
+}
+
+/**
+ * BUG-4117: each ticket button follows the exact permission its API checks, in the ticket's
+ * own module — MerchantTickets.* for a host ticket (hosttickets/tickets are older names of it),
+ * ClientTickets.* for a client ticket. Any other write permission (another action, the other
+ * ticket module, Complaints.Manage) no longer shows a button the API would refuse with 403.
+ */
+export function ticketActions(permissions: string[] | null | undefined, type: Complaint['type']): TicketActions {
+  const modules = type === 'customer' ? ['clienttickets'] : HOST_TICKET_PERMISSION_PREFIXES;
+  const holds = (action: string) => modules.some(m => hasPermission(permissions, `${m}.${action}`));
+  return {
+    reply: holds('reply'),
+    update: holds('update'),
+    assign: holds('assign'),
+    claim: type === 'customer' && holds('claim'),
+  };
+}
+
+/**
+ * BUG-4460: who may (re)assign a ticket. A client ticket needs ClientTickets.Assign itself —
+ * PATCH client-tickets/{id}/assign and the employee list (departments/employees) both refuse
+ * Reply/Update/Claim, so any other write permission led to a "no permission" dead end.
+ * BUG-4117: a host ticket likewise needs MerchantTickets.Assign (PATCH tickets/{id}/assignment).
+ */
+export function canAssignTicket(permissions: string[] | null | undefined, type: Complaint['type']): boolean {
+  return ticketActions(permissions, type).assign;
+}
+
+/** Tab strip order on the complaints page. */
+export const COMPLAINT_TAB_ORDER: ComplaintTab[] = ['hosts', 'customers', 'resolved', 'ratings', 'employees'];
+
+/**
+ * BUG-4124: the permission modules whose view permission each tab's API needs —
+ * GET tickets = MerchantTickets.View (hosttickets/tickets are older names of it),
+ * GET client-tickets and client ratings = ClientTickets.View*, GET tickets-overview/resolved =
+ * TicketsOverview.View, GET complaints = Complaints.View.
+ */
+export const COMPLAINT_TAB_PERMISSION_MODULES: Record<ComplaintTab, string[]> = {
+  hosts:     ['merchanttickets', 'hosttickets', 'tickets'],
+  customers: ['clienttickets'],
+  resolved:  ['ticketsoverview'],
+  ratings:   ['clienttickets'],
+  employees: ['complaints'],
+};
+
+/**
+ * BUG-4124: the complaints tabs this admin may open, in strip order. A tab shows when the
+ * admin holds a view permission (`<module>.View…`) of one of its modules. When the admin holds
+ * none of these modules at all (page opened through the sidebar key, or permission names this
+ * list doesn't know), every tab stays visible as before — each tab still shows "no permission"
+ * on a 403 — so nobody loses a tab they could open.
+ */
+export function visibleComplaintTabs(permissions: string[] | null | undefined): ComplaintTab[] {
+  const perms = (permissions ?? []).map(p => (p ?? '').toLowerCase());
+  const holdsView = (module: string) => perms.some(p => p.startsWith(module + '.view'));
+  const holdsAnyModule = (module: string) => perms.some(p => p.startsWith(module + '.'));
+  const allModules = COMPLAINT_TAB_ORDER.flatMap(tab => COMPLAINT_TAB_PERMISSION_MODULES[tab]);
+  if (!allModules.some(holdsAnyModule)) return [...COMPLAINT_TAB_ORDER];
+  const visible = COMPLAINT_TAB_ORDER.filter(tab => COMPLAINT_TAB_PERMISSION_MODULES[tab].some(holdsView));
+  // Never leave the page without a tab strip — the 403 states cover that case.
+  return visible.length ? visible : [...COMPLAINT_TAB_ORDER];
+}
+
+/**
+ * BUG-4459: whether the admin may open a ticket of this type — the resolved tab lists both
+ * types for anyone holding TicketsOverview.View, but GET client-tickets/{id} needs
+ * ClientTickets.View and GET tickets/{id} needs MerchantTickets.View. Same fallback as
+ * visibleComplaintTabs: an admin holding none of the complaints modules keeps the link
+ * (the 403 states still cover them).
+ */
+export function canOpenTicketType(permissions: string[] | null | undefined, type: Complaint['type']): boolean {
+  const perms = (permissions ?? []).map(p => (p ?? '').toLowerCase());
+  const allModules = COMPLAINT_TAB_ORDER.flatMap(tab => COMPLAINT_TAB_PERMISSION_MODULES[tab]);
+  if (!allModules.some(module => perms.some(p => p.startsWith(module + '.')))) return true;
+  const modules = COMPLAINT_TAB_PERMISSION_MODULES[type === 'customer' ? 'customers' : 'hosts'];
+  return modules.some(module => perms.some(p => p.startsWith(module + '.view')));
+}
+
+/** The tab the page opens on: the requested one when visible, else "customers" (the page's
+ * long-standing default) when visible, else the first visible tab. */
+export function initialComplaintTab(requested: string | null | undefined, visible: ComplaintTab[]): ComplaintTab {
+  if (requested && (visible as string[]).includes(requested)) return requested as ComplaintTab;
+  if (visible.includes('customers')) return 'customers';
+  return visible[0] ?? 'customers';
+}
 
 const CLOSED_TICKET_STATUSES = new Set(['resolved', 'closed', 'closedbyclient', 'closedbyadmin', '5']);
 
@@ -500,11 +646,82 @@ export function isClosedTicketStatus(status: string | number | null | undefined,
   return status != null && CLOSED_TICKET_STATUSES.has(String(status).toLowerCase());
 }
 
+/** Who closed a host ticket, read from its status history (BUG-4256). */
+export type TicketCloser = 'system' | 'merchant' | 'admin' | 'unknown';
+
+export interface TicketClosure {
+  /** 'resolved': an admin resolved it (status Resolved). 'closed': status Closed — by the
+   * system (no merchant reply within 3 days), the merchant, or an admin. */
+  kind: 'resolved' | 'closed';
+  by: TicketCloser;
+  byName: string | null;
+  /** closedAtUtc, else the closing history entry's own time. */
+  at: string | null;
+}
+
+const isResolvedTicketStatus = (s: string | number | null | undefined): boolean =>
+  s != null && ['resolved', '4'].includes(String(s).toLowerCase());
+
+export function ticketCloserOf(type: string | number | null | undefined): TicketCloser {
+  switch (String(type ?? '').trim().toLowerCase()) {
+    case 'system': case '3': return 'system';
+    case 'admin': case '2': return 'admin';
+    case 'merchant': case '1': return 'merchant';
+    default: return 'unknown';
+  }
+}
+
+/**
+ * BUG-4256: how a finished host ticket was finished, or null while it is still open.
+ * A Closed ticket is told apart by the last statusHistory entry that moved it to Closed
+ * (changedByType System / Merchant / Admin); old tickets without that entry give 'unknown'.
+ */
+export function ticketClosure(t: Pick<TicketDetail, 'status' | 'closedAtUtc' | 'statusHistory'> | null | undefined): TicketClosure | null {
+  if (!t || !isClosedTicketStatus(t.status, t.closedAtUtc)) return null;
+  const history = (t.statusHistory ?? []).filter(h => h != null);
+  if (isResolvedTicketStatus(t.status)) {
+    return { kind: 'resolved', by: 'admin', byName: null, at: t.closedAtUtc ?? null };
+  }
+  let entry: TicketStatusHistory | undefined;
+  for (let i = history.length - 1; i >= 0; i--) {
+    const h = history[i];
+    if (isClosedTicketStatus(h.toStatus) && !isResolvedTicketStatus(h.toStatus)) { entry = h; break; }
+  }
+  return {
+    kind: 'closed',
+    by: entry ? ticketCloserOf(entry.changedByType) : 'unknown',
+    byName: entry?.changedByName?.trim() || null,
+    at: t.closedAtUtc || entry?.createdAt || null,
+  };
+}
+
+/** BUG-4256: «Last update» — the latest of updatedAt, closedAtUtc, any status change and any
+ * message, so a status change (e.g. the system auto-close) moves it, not only a new message. */
+export function ticketLastUpdate(t: TicketDetail | null | undefined): string | null {
+  if (!t) return null;
+  const candidates: (string | null | undefined)[] = [
+    t.updatedAt, t.closedAtUtc, t.lastMessageAtUtc,
+    t.initialMessage?.createdAt,
+    ...(t.messages ?? []).map(m => m?.createdAt),
+    ...(t.statusHistory ?? []).map(h => h?.createdAt),
+  ];
+  let best: string | null = null;
+  let bestMs = -Infinity;
+  for (const c of candidates) {
+    if (!c) continue;
+    const ms = new Date(c).getTime();
+    if (Number.isFinite(ms) && ms > bestMs) { bestMs = ms; best = c; }
+  }
+  return best;
+}
+
 export interface TicketsOverviewItem {
   externalId: string;
   ticketNumber: string;
   ticketType: 'Client' | 'Merchant';
   userName: string | null;
+  /** BUG-4108: the ticket's own account (st.AccountId) — host tickets only. */
+  accountId?: string | null;
   accountName?: string | null;
   subject: string;
   /** English label of a known topic (null for free text) — BUG-2525. */
@@ -515,10 +732,13 @@ export interface TicketsOverviewItem {
   status?: string | null;
   /** True when the requester (client/host) closed it themselves. */
   closedBySelf?: boolean | null;
+  /** BUG-4126: host tickets — who moved it to Closed (last statusHistory entry):
+   * Merchant / Admin / System. Absent on older API responses. */
+  closedByType?: string | number | null;
 }
 
 /** How a ticket in the "resolved" tab actually ended — drives its status badge. */
-export type ResolvedOutcome = 'closedBySelf' | 'closedByAdmin' | 'resolvedByAgent';
+export type ResolvedOutcome = 'closedBySelf' | 'closedByAdmin' | 'autoClosed' | 'resolvedByAgent';
 
 export interface TicketsOverviewResponse {
   data: TicketsOverviewItem[];
@@ -553,6 +773,9 @@ export interface Complaint {
   clientNameEn?: string;
   clientInitials: string;
   clientCode: string;
+  /** BUG-4107: customer tickets — the client's user id (profile link) and phone, null when unknown. */
+  clientUserId?: string | null;
+  clientPhone?: string | null;
   status: ComplaintStatus;
   date: string;
   dateEn?: string;
@@ -570,6 +793,9 @@ export interface Complaint {
   assignedAdminUserId?: string | null;
   assignedAdminName?: string | null;
   propertyName?: string | null;
+  /** BUG-4108: host tickets — the account the ticket was opened from (null when unknown). */
+  accountId?: string | null;
+  accountName?: string | null;
   departmentName?: string;
   /** Raw department enum name from the client-tickets API (e.g. "General"); localized in the table. */
   department?: string;
@@ -581,6 +807,26 @@ export interface Complaint {
   /** Host tickets only — opened from the service (worker) app. Still type 'host'. */
   isFromWorker?: boolean;
   sourceName?: string | null;
+}
+
+/** BUG-4107: a client ticket's client id and phone as sent by the API, trimmed — blank strings
+ * count as missing. Falls back to the given values (e.g. the list row) when the source lacks them. */
+export function ticketClient(
+  src: { clientUserId?: string | null; clientPhone?: string | null } | null | undefined,
+  fallback?: { clientUserId?: string | null; clientPhone?: string | null } | null,
+): { clientUserId: string | null; clientPhone: string | null } {
+  const clientUserId = src?.clientUserId?.trim() || fallback?.clientUserId?.trim() || null;
+  const clientPhone = src?.clientPhone?.trim() || fallback?.clientPhone?.trim() || null;
+  return { clientUserId, clientPhone };
+}
+
+/** BUG-4108: a ticket's account as sent by the API, trimmed — blank strings count as missing. */
+export function ticketAccount(
+  src: { accountId?: string | null; accountName?: string | null } | null | undefined,
+): { accountId: string | null; accountName: string | null } {
+  const accountId = src?.accountId?.trim() || null;
+  const accountName = src?.accountName?.trim() || null;
+  return { accountId, accountName };
 }
 
 /** Hours an assigned ticket may sit without the agent acting before anyone can reassign it. */
@@ -639,11 +885,36 @@ export interface EmployeeComplaintDetail {
   assignedInvestigatorUserId?: string | null;
   assignedInvestigatorName?: string | null;
   resolutionSummary?: string | null;
-  /** Shape not confirmed yet (only seen empty) — not shown. */
-  notes?: unknown[];
+  /** Internal notes — never shown to the complainant (BUG-4119). */
+  notes?: EmployeeComplaintNote[] | null;
   /** Offset-aware ISO-8601. */
   createdAt: string;
 }
+
+/** An internal note on a complaint against an employee — GET /api/complaints/{id} notes[]. */
+export interface EmployeeComplaintNote {
+  id?: string | null;
+  authorUserId?: string | null;
+  authorName?: string | null;
+  note: string;
+  /** Offset-aware ISO-8601. */
+  createdAt?: string | null;
+}
+
+/**
+ * PATCH /api/complaints/{id}/status (Complaints.Manage). Leaving out resolutionSummary keeps
+ * the stored one; it is required for Resolved and Dismissed (BUG-4119).
+ */
+export interface UpdateEmployeeComplaintStatusRequest {
+  status: EmployeeComplaintStatus;
+  resolutionSummary?: string;
+}
+
+/** API limit of a note and of the resolution summary (4001 characters → 400). */
+export const EMPLOYEE_COMPLAINT_TEXT_MAX = 4000;
+
+/** Statuses that close a complaint and need a resolution summary. */
+export const EMPLOYEE_COMPLAINT_CLOSED_STATUSES: readonly EmployeeComplaintStatus[] = ['Resolved', 'Dismissed'];
 
 /** A row of GET /api/complaints — same fields as the detail (the list may omit some). */
 export type EmployeeComplaintListItem = EmployeeComplaintDetail;
@@ -684,6 +955,15 @@ export function normalizeComplaintReason(value: string | number | null | undefin
   return EMPLOYEE_COMPLAINT_REASONS.find(r => r.toLowerCase() === lower) ?? v;
 }
 
-export const EMPLOYEE_COMPLAINT_STATUSES = ['New', 'UnderInvestigation', 'InProgress', 'Resolved', 'Closed', 'Rejected'] as const;
+/** The API's ComplaintStatus — anything else is rejected by GET /api/complaints?status= (400). */
+export const EMPLOYEE_COMPLAINT_STATUSES = ['New', 'UnderReview', 'Resolved', 'Dismissed'] as const;
+
+export type EmployeeComplaintStatus = typeof EMPLOYEE_COMPLAINT_STATUSES[number];
+
+/** The status as the API's enum name, whatever its casing — null for anything unknown. */
+export function normalizeEmployeeComplaintStatus(value: string | null | undefined): EmployeeComplaintStatus | null {
+  const lower = String(value ?? '').trim().toLowerCase();
+  return EMPLOYEE_COMPLAINT_STATUSES.find(s => s.toLowerCase() === lower) ?? null;
+}
 
 export const EMPLOYEE_COMPLAINANT_TYPES = ['Client', 'MerchantHost'] as const;

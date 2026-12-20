@@ -34,7 +34,8 @@
           <div class="cxd-step__body">
             <h3>{{ 'd3.callScripts.dialog.scenarioSection' | translate }}</h3>
             <p class="cxd-sub">{{ 'd3.callScripts.layout.scenarioSub' | translate }}</p>
-            <div class="cxd-choice" role="radiogroup" [attr.aria-label]="'d3.callScripts.dialog.scenarioSection' | translate">
+            <div class="cxd-choice" role="radiogroup" appRovingFocus [attr.aria-label]="'d3.callScripts.dialog.scenarioSection' | translate"
+              [appFieldError]="form.get('scenarioType')?.invalid && form.get('scenarioType')?.touched" fieldErrorId="cs-scenario-err">
               @for (scenario of data.scenarios; track scenario) {
                 <button type="button" class="cxd-opt" role="radio" [attr.aria-checked]="form.get('scenarioType')?.value === scenario" (click)="pickScenario(scenario)">
                   <span class="cxd-opt__ic"><i-tabler [name]="scenarioIcon(scenario)" class="icon-16"></i-tabler></span>
@@ -47,7 +48,7 @@
               }
             </div>
             @if (form.get('scenarioType')?.invalid && form.get('scenarioType')?.touched) {
-              <p class="field-error-msg">{{ 'd3.callScripts.dialog.validation.scenarioRequired' | translate }}</p>
+              <p class="field-error-msg" id="cs-scenario-err" role="alert">{{ 'd3.callScripts.dialog.validation.scenarioRequired' | translate }}</p>
             }
           </div>
         </section>
@@ -60,7 +61,9 @@
           <p class="cxd-sub">{{ 'd3.callScripts.layout.audioSub' | translate }}</p>
           <label class="cxd-in" [class.is-invalid]="(form.get('audioFileUrl')?.invalid && form.get('audioFileUrl')?.touched) || fileState() === 'error'">
             <i-tabler name="link" class="icon-16"></i-tabler>
-            <input type="text" dir="ltr" formControlName="audioFileUrl" [placeholder]="'d3.callScripts.dialog.audioUrlPlaceholder' | translate">
+            <input type="text" dir="ltr" formControlName="audioFileUrl" [placeholder]="'d3.callScripts.dialog.audioUrlPlaceholder' | translate"
+              [appFieldError]="controlError(form.get('audioFileUrl'), [['required', 'audioUrlRequired'], ['audioUrl', 'audioUrlInvalid']]) || fileState() === 'error'"
+              fieldErrorId="cs-audio-err">
             <!-- File check: the browser loads the file's metadata -->
             @switch (fileState()) {
               @case ('idle') {
@@ -78,9 +81,9 @@
             }
           </label>
           @if (controlError(form.get('audioFileUrl'), [['required', 'audioUrlRequired'], ['audioUrl', 'audioUrlInvalid']]); as key) {
-            <p class="field-error-msg">{{ 'd3.callScripts.dialog.validation.' + key | translate }}</p>
+            <p class="field-error-msg" id="cs-audio-err" role="alert">{{ 'd3.callScripts.dialog.validation.' + key | translate }}</p>
           } @else if (fileState() === 'error') {
-            <p class="field-error-msg" role="alert">{{ 'd3.callScripts.layout.verifyError' | translate }}</p>
+            <p class="field-error-msg" id="cs-audio-err" role="alert">{{ 'd3.callScripts.layout.verifyError' | translate }}</p>
           }
 
           @if (fileState() === 'ok') {
@@ -115,17 +118,23 @@
               <div class="cxd-row" [formGroupName]="i">
                 <label class="cxd-key" [class.is-invalid]="(option.get('digit')?.invalid && option.get('digit')?.touched) || isDuplicateDigit(i)">
                   <span class="cxd-hidden">{{ 'd3.callScripts.dialog.digit' | translate }}</span>
-                  <input type="text" dir="ltr" inputmode="numeric" formControlName="digit" maxlength="1" [placeholder]="'d3.callScripts.dialog.digitPlaceholder' | translate">
+                  <input type="text" dir="ltr" inputmode="numeric" formControlName="digit" maxlength="1" [placeholder]="'d3.callScripts.dialog.digitPlaceholder' | translate"
+                    [appFieldError]="controlError(option.get('digit'), [['required', 'digitRequired'], ['digit', 'digitInvalid']]) || isDuplicateDigit(i)"
+                    [fieldErrorId]="controlError(option.get('digit'), [['required', 'digitRequired'], ['digit', 'digitInvalid']]) ? 'cs-digit-err-' + i : 'cs-digit-dup-err'">
                 </label>
                 <div class="cxd-row__fields">
                   <div class="cxd-label"><span>{{ 'd3.callScripts.dialog.description' | translate }}</span><small [class.is-full]="descriptionLength(i) >= descriptionMax">{{ descriptionLength(i) }} / {{ descriptionMax }}</small></div>
                   <label class="cxd-in is-sm" [class.is-invalid]="option.get('description')?.invalid && option.get('description')?.touched">
-                    <input type="text" formControlName="description" [attr.maxlength]="descriptionMax" [placeholder]="'d3.callScripts.dialog.descriptionPlaceholder' | translate">
+                    <input type="text" formControlName="description" [attr.maxlength]="descriptionMax" [placeholder]="'d3.callScripts.dialog.descriptionPlaceholder' | translate"
+                      [appFieldError]="controlError(option.get('description'), [['required', 'descriptionRequired'], ['maxlength', 'descriptionTooLong']])"
+                      [fieldErrorId]="'cs-desc-err-' + i">
                   </label>
                   <div class="cxd-label"><span>{{ 'd3.callScripts.dialog.responseUrl' | translate }}</span></div>
                   <div class="cxd-in is-sm" [class.is-invalid]="option.get('responseMessageFileUrl')?.invalid && option.get('responseMessageFileUrl')?.touched">
                     <i-tabler name="link" class="icon-16"></i-tabler>
-                    <input type="text" dir="ltr" formControlName="responseMessageFileUrl" [placeholder]="'d3.callScripts.dialog.responseUrlPlaceholder' | translate" [attr.aria-label]="'d3.callScripts.dialog.responseUrl' | translate">
+                    <input type="text" dir="ltr" formControlName="responseMessageFileUrl" [placeholder]="'d3.callScripts.dialog.responseUrlPlaceholder' | translate" [attr.aria-label]="'d3.callScripts.dialog.responseUrl' | translate"
+                      [appFieldError]="controlError(option.get('responseMessageFileUrl'), [['audioUrl', 'responseUrlInvalid']])"
+                      [fieldErrorId]="'cs-reply-err-' + i">
                     @if (option.get('responseMessageFileUrl')?.value && option.get('responseMessageFileUrl')?.valid) {
                       <button type="button" class="cxd-mini" [class.is-on]="previewKey() === 'opt' + i" (click)="togglePreview('opt' + i, option.get('responseMessageFileUrl')?.value)"
                         [attr.aria-label]="(previewKey() === 'opt' + i ? 'd3.callScripts.layout.pause' : 'd3.callScripts.layout.playReply') | translate">
@@ -134,13 +143,13 @@
                     }
                   </div>
                   @if (controlError(option.get('digit'), [['required', 'digitRequired'], ['digit', 'digitInvalid']]); as key) {
-                    <p class="field-error-msg row-error">{{ 'd3.callScripts.dialog.validation.' + key | translate }}</p>
+                    <p class="field-error-msg row-error" [id]="'cs-digit-err-' + i" role="alert">{{ 'd3.callScripts.dialog.validation.' + key | translate }}</p>
                   }
                   @if (controlError(option.get('description'), [['required', 'descriptionRequired'], ['maxlength', 'descriptionTooLong']]); as key) {
-                    <p class="field-error-msg row-error">{{ 'd3.callScripts.dialog.validation.' + key | translate: { max: descriptionMax } }}</p>
+                    <p class="field-error-msg row-error" [id]="'cs-desc-err-' + i" role="alert">{{ 'd3.callScripts.dialog.validation.' + key | translate: { max: descriptionMax } }}</p>
                   }
                   @if (controlError(option.get('responseMessageFileUrl'), [['audioUrl', 'responseUrlInvalid']]); as key) {
-                    <p class="field-error-msg">{{ 'd3.callScripts.dialog.validation.' + key | translate }}</p>
+                    <p class="field-error-msg" [id]="'cs-reply-err-' + i" role="alert">{{ 'd3.callScripts.dialog.validation.' + key | translate }}</p>
                   }
                 </div>
                 <button class="cxd-ico is-danger" type="button" [disabled]="options.length <= 1" (click)="removeOption(i)"
@@ -151,10 +160,10 @@
             }
           </div>
           @if (options.hasError('duplicateDigit')) {
-            <p class="field-error-msg" role="alert">{{ 'd3.callScripts.dialog.validation.digitDuplicate' | translate }}</p>
+            <p class="field-error-msg" id="cs-digit-dup-err" role="alert">{{ 'd3.callScripts.dialog.validation.digitDuplicate' | translate }}</p>
           }
           @if (options.hasError('maxOptions')) {
-            <p class="field-error-msg">{{ 'd3.callScripts.dialog.validation.optionsMax' | translate: { max: optionsMax } }}</p>
+            <p class="field-error-msg" role="alert">{{ 'd3.callScripts.dialog.validation.optionsMax' | translate: { max: optionsMax } }}</p>
           }
           <button class="cxd-add" type="button" [disabled]="!canAddOption" (click)="addOption()"
             [attr.title]="canAddOption ? null : ('d3.callScripts.dialog.validation.optionsMax' | translate: { max: optionsMax })">
@@ -262,6 +271,10 @@
         @if (leavesScenarioEmpty) {
           <small id="cs-active-hint" class="cxd-toggle__warn" role="status">
             <i-tabler name="alert-triangle" class="icon-14"></i-tabler>{{ 'd3.callScripts.layout.willLeaveScenarioEmpty' | translate }}
+          </small>
+        } @else if (unverifiedFile === 'error') {
+          <small id="cs-active-hint" class="cxd-toggle__warn" role="status">
+            <i-tabler name="alert-triangle" class="icon-14"></i-tabler>{{ 'd3.callScripts.layout.willActivateUnverified' | translate }}
           </small>
         } @else {
           <small id="cs-active-hint">{{ (activeCtrl.value ? 'd3.callScripts.layout.willBeActive' : 'd3.callScripts.layout.willBeInactive') | translate }}</small>

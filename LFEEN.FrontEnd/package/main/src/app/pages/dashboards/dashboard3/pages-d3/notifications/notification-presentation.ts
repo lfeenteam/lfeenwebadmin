@@ -15,6 +15,8 @@ interface TypePresentation {
 // fall back to DEFAULT_PRESENTATION and only show under the "all" tab.
 const TYPE_PRESENTATION: Record<string, TypePresentation> = {
   ComplaintCreated:              { category: 'complaints', icon: 'message-report',   severity: 'error' },
+  // The admin was made investigator of a complaint against an employee (referenceType Complaint) — BUG-4119.
+  ComplaintAssignedToYou:        { category: 'complaints', icon: 'user-search',      severity: 'warning' },
   BookingIssueReported:          { category: 'complaints', icon: 'calendar-event',   severity: 'error' },
   PropertyReviewRequested:       { category: 'reviews',    icon: 'building',         severity: 'warning' },
   UnitReviewRequested:           { category: 'reviews',    icon: 'home',             severity: 'warning' },
@@ -49,6 +51,11 @@ export const NOTIFICATION_CATEGORIES: NotificationCategory[] = [
   'all', 'complaints', 'reviews', 'inquiries', 'finance', 'system',
 ];
 
+/** BUG-4517: the tab in ?tab=; missing or unknown values open «الكل». */
+export function categoryFromQuery(value: string | null): NotificationCategory {
+  return NOTIFICATION_CATEGORIES.find(c => c === value) ?? 'all';
+}
+
 export function categoryOf(type: string): NotificationCategory | null {
   return TYPE_PRESENTATION[type]?.category ?? null;
 }
@@ -79,7 +86,7 @@ export interface NotificationDestination {
 // Reference types without a matching admin screen (e.g. Payment) stay on the
 // notifications page.
 const REFERENCE_ROUTES: Record<string, (id: string) => NotificationDestination> = {
-  // ComplaintCreated: referenceId is a complaint against an employee (GET /api/complaints/{id}),
+  // ComplaintCreated / ComplaintAssignedToYou: referenceId is a complaint against an employee (GET /api/complaints/{id}),
   // not a ticket — it has its own page; complaints/:id only loads tickets (BUG-2813).
   Complaint:         id => ({ commands: ['complaints', 'employee', id] }),
   // SupportTicketCreated: referenceId is the merchant ticket's externalId, which the
@@ -107,7 +114,9 @@ const REFERENCE_ROUTES: Record<string, (id: string) => NotificationDestination> 
   // MerchantSettlementDebt: referenceId = the merchant's accountId — opens the
   // "Merchant debts" tab of Settlements filtered on that merchant.
   MerchantSettlement: id => ({ commands: ['settlements'], queryParams: { tab: 'debts', accountId: id } }),
-  Booking:           () => ({ commands: ['bookings'] }),
+  // referenceId = the booking's id — opens the bookings list with that booking's details
+  // drawer open, through the same ?booking= the header search uses (TAS-2999, BUG-3987).
+  Booking:           id => ({ commands: ['bookings'], queryParams: { booking: id } }),
   // Opens the activation-requests tab with this request open (no single-request endpoint).
   DemoActivationRequest: id => ({ commands: ['demo-accounts', 'activation-requests', id] }),
   // referenceId = the demo account's id (DemoSignupOpened) — its page has new PIN / extend / stop.

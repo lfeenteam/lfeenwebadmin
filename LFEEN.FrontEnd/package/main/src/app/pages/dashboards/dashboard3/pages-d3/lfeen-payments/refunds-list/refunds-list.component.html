@@ -9,9 +9,11 @@
 
   <app-lp-nav active="refunds"></app-lp-nav>
 
-  @if (loadError === 'off') {
+  @if (loadError === 'off' || loadError === 'unavailable') {
     <section class="lp-card">
-      <app-dashboard-empty icon="plug-connected-x" titleKey="d3.lfeenPayments.moduleOff" descKey="d3.lfeenPayments.moduleOffDesc"
+      <app-dashboard-empty icon="plug-connected-x"
+        [titleKey]="loadError === 'off' ? 'd3.lfeenPayments.moduleOff' : 'd3.lfeenPayments.screenUnavailable'"
+        [descKey]="loadError === 'off' ? 'd3.lfeenPayments.moduleOffDesc' : 'd3.lfeenPayments.screenUnavailableDesc'"
         actionKey="d3.state.retry" actionIcon="refresh" (action)="load()"></app-dashboard-empty>
     </section>
   } @else {
@@ -60,15 +62,15 @@
                   (click)="openPayment(r)" (keydown.enter)="openPayment(r)">
                   <td>
                     <bdi class="lp-mono pl-id" dir="ltr">{{ r.publicId }}</bdi>
-                    @if (r.merchantReference) { <span class="pl-sub"><bdi dir="ltr">{{ r.merchantReference }}</bdi></span> }
+                    @if (r.merchantReference) { <span class="pl-sub"><bdi class="pl-ref" dir="ltr" [title]="r.merchantReference">{{ r.merchantReference }}</bdi></span> }
                   </td>
                   <td><span class="lp-mlabel">{{ 'd3.lfeenPayments.refunds.col.payment' | translate }}</span><bdi class="lp-mono pl-id" dir="ltr">{{ r.paymentIntentPublicId || '—' }}</bdi></td>
                   <td>
                     <span class="lp-mlabel">{{ 'd3.lfeenPayments.payments.col.merchant' | translate }}</span>
                     @if (r.merchantKey) {
-                      <button type="button" class="pl-link" (click)="openMerchant(r, $event)" (keydown.enter)="$event.stopPropagation()"><bdi>{{ r.merchantName || r.merchantPublicId || '—' }}</bdi></button>
-                    } @else { <bdi>{{ r.merchantName || r.merchantPublicId || '—' }}</bdi> }
-                    @if (r.clientName) { <span class="pl-sub"><bdi>{{ r.clientName }}</bdi></span> }
+                      <button type="button" class="pl-link" (click)="openMerchant(r, $event)" (keydown.enter)="$event.stopPropagation()"><bdi class="pl-name" [title]="r.merchantName || r.merchantPublicId || ''">{{ r.merchantName || r.merchantPublicId || '—' }}</bdi></button>
+                    } @else { <bdi class="pl-name" [title]="r.merchantName || r.merchantPublicId || ''">{{ r.merchantName || r.merchantPublicId || '—' }}</bdi> }
+                    @if (r.clientName) { <span class="pl-sub pl-name" [title]="r.clientName"><bdi>{{ r.clientName }}</bdi></span> }
                   </td>
                   <td><span class="lp-mlabel">{{ 'd3.lfeenPayments.payments.col.amount' | translate }}</span><b class="pl-amount">{{ riyals(r.amount) }} <app-lp-riyal></app-lp-riyal></b></td>
                   <td>
@@ -78,7 +80,7 @@
                       <span class="pl-sub is-bad"><bdi class="lp-mono" dir="ltr">{{ r.failureCode || r.gatewayResultCode }}</bdi></span>
                     }
                   </td>
-                  <td><span class="lp-mlabel">{{ 'd3.lfeenPayments.refunds.col.reason' | translate }}</span>{{ reasonKey(r.reason) ? (reasonKey(r.reason)! | translate) : (r.reason || '—') }}</td>
+                  <td><span class="lp-mlabel">{{ 'd3.lfeenPayments.refunds.col.reason' | translate }}</span>@if (reasonKey(r.reason)) { {{ reasonKey(r.reason)! | translate }} } @else { <span class="pl-name" [title]="r.reason || ''">{{ r.reason || '—' }}</span> }</td>
                   <td>
                     <span class="lp-mlabel">{{ 'd3.lfeenPayments.list.created' | translate }}</span>{{ date(r.createdAtUtc) }}
                     @if (r.completedAtUtc) { <span class="pl-sub">{{ 'd3.lfeenPayments.refunds.completedAt' | translate: { date: date(r.completedAtUtc) } }}</span> }

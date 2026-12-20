@@ -297,6 +297,17 @@ $ring: color-mix(in srgb, var(--d3-ink-900) 8%, transparent);
     color: $ink;
     background: var(--d3-ink-0);
   }
+
+  // BUG-4520: the stepper clips (overflow: hidden), so the global focus ring (offset +2px,
+  // styles.scss) was cut off and «−», the field and «+» all looked the same — only the
+  // :focus-within frame showed. Draw the ring inside each part instead. -4px (not -3px)
+  // keeps the ring's corners inside the stepper's 12px/14px rounded corners.
+  // !important: the global rule's offset is !important too.
+  button:focus-visible,
+  input:focus-visible {
+    outline: 2px solid $ink !important;
+    outline-offset: -4px !important;
+  }
 }
 
 .dc-chips { display: flex; gap: 8px; flex-wrap: wrap; }

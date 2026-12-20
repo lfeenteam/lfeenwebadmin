@@ -168,7 +168,7 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
   border-radius: 9px;
   background: rgba(17, 17, 16, 0.55);
   backdrop-filter: blur(6px);
-  color: var(--d3-ink-0);
+  color: #fff; // fixed: always on a dark chip, in both themes
   font-size: 12px;
   font-weight: 700;
 }
@@ -264,9 +264,16 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
   &:disabled { opacity: 0.4; cursor: not-allowed; }
   &:focus-visible { outline: 2px solid $ink; outline-offset: 2px; }
 
-  &--ok:hover:not(:disabled) { border-color: var(--d3-green-200); color: var(--d3-green-600); }
-  &--bad:hover:not(:disabled) { border-color: var(--d3-red-200); color: var(--d3-red-600); }
-  &--ok.is-on { border-color: var(--d3-green-600); background: var(--d3-green-600); color: var(--d3-ink-0); }
+  // Hover tint only for the unselected button (it outranked .is-on and painted the text
+  // the same colour as the filled background), and only on devices with a real hover
+  // (touch leaves :hover stuck after a tap). Green text uses -700: green-600 on white is only 3.3.
+  @media (hover: hover) {
+    &--ok:hover:not(:disabled):not(.is-on) { border-color: var(--d3-green-200); color: var(--d3-green-700); }
+    &--bad:hover:not(:disabled):not(.is-on) { border-color: var(--d3-red-200); color: var(--d3-red-600); }
+  }
+  // The green/red fills lighten in dark mode, so the text uses --d3-ink-0 (white in light,
+  // near-black in dark) instead of fixed white. Green uses -700: white on green-600 is only 3.3.
+  &--ok.is-on { border-color: var(--d3-green-700); background: var(--d3-green-700); color: var(--d3-ink-0); }
   &--bad.is-on { border-color: var(--d3-red-600); background: var(--d3-red-600); color: var(--d3-ink-0); }
 }
 
@@ -298,7 +305,7 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
   white-space: nowrap;
 
   &.is-ok   { color: var(--d3-green-600); background: var(--d3-green-50); border-color: var(--d3-green-200); }
-  &.is-bad  { color: var(--d3-red-600); background: var(--d3-red-50); border-color: var(--d3-red-200); }
+  &.is-bad  { color: var(--d3-danger-text); background: var(--d3-red-50); border-color: var(--d3-red-200); }
   &.is-mute { color: $sub;    background: var(--d3-ink-100); border-color: $line; }
 }
 
@@ -331,16 +338,18 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
       max-height: calc(100dvh - 120px);
       object-fit: contain;
       border-radius: 16px;
-      background: var(--d3-ink-950);
+      background: #000;
     }
 
+    // The lightbox backdrop is dark in both themes, so its contents use fixed
+    // light colours instead of theme tokens (which flip in dark mode).
     figcaption {
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 12px;
       margin-top: 10px;
-      color: var(--d3-ink-0);
+      color: #fff;
       font-size: 13px;
       font-weight: 700;
     }
@@ -353,11 +362,11 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
       flex-shrink: 0;
       border: 0;
       border-radius: 11px;
-      background: color-mix(in srgb, var(--d3-ink-0) 14%, transparent);
-      color: var(--d3-ink-0);
+      background: rgba(255, 255, 255, 0.14);
+      color: #fff;
       cursor: pointer;
 
-      &:hover { background: color-mix(in srgb, var(--d3-ink-0) 24%, transparent); }
+      &:hover { background: rgba(255, 255, 255, 0.24); }
     }
   }
 }
@@ -446,6 +455,10 @@ i-tabler[class*='icon-'] {
   font-weight: 800;
   cursor: pointer;
   transition: opacity 0.25s ease, background-color 0.25s ease;
+
+  // At xl the button row stacks into a column (xl:tw-flex-col), where flex: 1 would
+  // size the height from 0 and ignore the 44px; keep the fixed height there.
+  @media (min-width: 1280px) { flex: none; }
 
   &:disabled { opacity: 0.4; cursor: not-allowed; }
   &--ok { border: 0; background: var(--d3-ink-900); color: var(--d3-ink-0); &:hover:not(:disabled) { opacity: 0.88; } }

@@ -10,6 +10,7 @@ import { Subject, Subscription, catchError, debounceTime, distinctUntilChanged, 
 import { DashboardEmptyComponent } from 'src/app/components/dashboard3/dashboard-empty/dashboard-empty.component';
 import { DashboardLoadingComponent } from 'src/app/components/dashboard3/dashboard-loading/dashboard-loading.component';
 import { formatLocalizedNumber } from 'src/app/utils/pagination.util';
+import { AppPluralPipe } from 'src/app/pipes/app-plural.pipe';
 import { LoginService } from '../../../services/login/login.service';
 import {
   API_PLATFORM, CONTROL_CENTER_APP_OPTIONS, ControlCenterApp,ControlCenterPlatform, ReleaseConfig, SaveReleaseRequest, UpdatePolicy,
@@ -19,6 +20,9 @@ import { ControlCenterError, parseControlCenterError } from '../interfaces/contr
 import { APP_RUNTIME_PERMISSIONS, hasAppRuntimePermission } from '../interfaces/control-center-permissions';
 import { ControlCenterService } from '../services/control-center.service';
 import { PhoneFrameComponent } from '../phone-frame/phone-frame.component';
+import { RovingFocusDirective } from '../../../directives/roving-focus.directive';
+import { MatDialog } from '@angular/material/dialog';
+import { confirmLeaveUnsaved } from 'src/app/utils/confirm-leave-unsaved.util';
 
 const MESSAGE_MAX = 1000;
 const STORE_URL = /^(https?|itms-apps|market):\/\/\S+$/i;
@@ -50,7 +54,7 @@ const SERVER_FIELD: Record<FieldName, string> = {
 @Component({
   selector: 'app-control-center-updates',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, MaterialModule, TablerIconsModule, TranslateModule, DashboardEmptyComponent, DashboardLoadingComponent, PhoneFrameComponent],
+  imports: [RovingFocusDirective, CommonModule, ReactiveFormsModule, MaterialModule, TablerIconsModule, TranslateModule, DashboardEmptyComponent, DashboardLoadingComponent, PhoneFrameComponent, AppPluralPipe],
   templateUrl: './app-updates.component.html',
   styleUrl: './app-updates.component.scss'
 })
@@ -59,6 +63,7 @@ export class AppUpdatesComponent implements OnInit {
   private translate = inject(TranslateService);
   private toastr = inject(ToastrService);
   private fb = inject(FormBuilder);
+  private dialog = inject(MatDialog);
   private login = inject(LoginService);
   private service = inject(ControlCenterService);
 
@@ -162,16 +167,40 @@ export class AppUpdatesComponent implements OnInit {
 
   // ── Target selection ────────────────────────────────────────
 
-  selectApp(app: ControlCenterApp): void {
-    if (app === this.selectedApp || this.saving) return;
-    this.selectedApp = app;
-    this.load();
+  /**
+   * Edits not saved yet (BUG-4245). False while the releases load or failed to load: the
+   * form then shows nothing the admin typed for this app.
+   */
+  hasUnsavedChanges(): boolean {
+    return this.canManage && this.form.dirty && !this.loading && !this.loadError;
   }
 
-  selectPlatform(platform: ControlCenterPlatform): void {
+  /**
+   * Runs `action` right away when nothing would be lost; otherwise only after the admin agrees
+   * to drop the edits. Synchronous in the first case, so nothing changes for a clean form.
+   */
+  private afterDiscard(action: () => void): void | Promise<void> {
+    if (!this.hasUnsavedChanges()) return action();
+    return confirmLeaveUnsaved(this.dialog).then(leave => { if (leave) action(); });
+  }
+
+  selectApp(app: ControlCenterApp): void | Promise<void> {
+    if (app === this.selectedApp || this.saving) return;
+    return this.afterDiscard(() => {
+      // Another pick may have landed while the confirm was open.
+      if (app === this.selectedApp || this.saving) return;
+      this.selectedApp = app;
+      this.load();
+    });
+  }
+
+  selectPlatform(platform: ControlCenterPlatform): void | Promise<void> {
     if (platform === this.selectedPlatform || this.saving) return;
-    this.selectedPlatform = platform;
-    this.applyPlatform();
+    return this.afterDiscard(() => {
+      if (platform === this.selectedPlatform || this.saving) return;
+      this.selectedPlatform = platform;
+      this.applyPlatform();
+    });
   }
 
   setPolicy(policy: UpdatePolicy): void {
@@ -312,6 +341,16 @@ export class AppUpdatesComponent implements OnInit {
   get previewMessage(): string {
     const ar = this.form.controls.messageAr.value.trim();
     return this.currentLang === 'en' ? this.form.controls.messageEn.value.trim() || ar : ar;
+  }
+
+  /**
+   * Default text when no message is typed — follows the policy like the title and "Later":
+   * an optional update must not read as "required… to continue".
+   */
+  get previewFallbackKey(): string {
+    return this.policy === 'Forced'
+      ? 'd3.controlCenter.updates.previewFallbackForced'
+      : 'd3.controlCenter.updates.previewFallbackOptional';
   }
 
   get minVersionLabel(): string {

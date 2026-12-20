@@ -2,6 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { hasPermission } from 'src/app/guards/page-access';
 import { riyadhDate } from 'src/app/components/dashboard3/sanctions/sanction-ui.util';
 import { formatAppAmount } from 'src/app/utils/locale-format.util';
+import { formatRelativeTime } from 'src/app/utils/date-format.util';
 import { normalizeSearchText } from '../../utils/search-text.util';
 
 /**
@@ -171,7 +172,18 @@ export interface Reconciliation {
   eventsPendingOverAnHour?: number | null;
   eventsDeadLettered?: number | null;
   intentsOpenPastTheirTime?: number | null;
+  /** Day checks AND the current state — kept by the API for compatibility; the page no longer reads it. */
   healthy?: boolean | null;
+  // BUG-3930 — the day apart from the current state. `ledgerBalances`, `unbalancedLedgerGroups`
+  // and the pending counters are as of now (`asOfUtc`), whatever day is asked for.
+  /** match && no succeeded intent without movement && no unbalanced group opened on the day. */
+  dayHealthy?: boolean | null;
+  /** Ledger balances sum to zero && every pending counter is zero (as of now). */
+  currentHealthy?: boolean | null;
+  asOfUtc?: string | null;
+  dayUnbalancedLedgerGroups?: unknown[] | null;
+  /** Each account's movement on the day only, in halalas. Empty `{}` on a day with no movement. */
+  dayLedgerMovements?: Record<string, number> | null;
 }
 
 /** The "pending work" counters, in display order. */
@@ -179,6 +191,65 @@ export const RECON_PENDING_KEYS = [
   'refundsPending', 'refundsPendingOverAnHour', 'lateRefundsPending', 'lateRefundsFailed',
   'eventsPendingOverAnHour', 'eventsDeadLettered', 'intentsOpenPastTheirTime',
 ] as const;
+
+/** BUG-3930 — does the API split the day from the current state? (older builds don't). */
+export function reconHasDayFields(r: Reconciliation | null | undefined): boolean {
+  return !!r && (typeof r.dayHealthy === 'boolean' || Array.isArray(r.dayUnbalancedLedgerGroups) || isLedgerMap(r.dayLedgerMovements));
+}
+
+function isLedgerMap(v: unknown): v is Record<string, number> {
+  return !!v && typeof v === 'object' && !Array.isArray(v);
+}
+
+function ledgerSum(v: Record<string, number> | null | undefined): number {
+  return Object.values(v ?? {}).reduce((s, a) => s + (Number(a) || 0), 0);
+}
+
+/** Unbalanced groups of the chosen day. An older API has only the all-time list — the safe stand-in. */
+export function reconDayUnbalanced(r: Reconciliation | null | undefined): unknown[] {
+  if (!r) return [];
+  return Array.isArray(r.dayUnbalancedLedgerGroups) ? r.dayUnbalancedLedgerGroups : (r.unbalancedLedgerGroups ?? []);
+}
+
+/** The checks that belong to the chosen day only — never the balances or the pending work. */
+export function reconDayChecks(r: Reconciliation | null | undefined): { key: 'match' | 'balanced' | 'movement'; ok: boolean }[] {
+  return [
+    { key: 'match', ok: r?.paymentsMatchIntents !== false },
+    { key: 'balanced', ok: reconDayUnbalanced(r).length === 0 },
+    { key: 'movement', ok: (r?.succeededIntentsWithoutMovement ?? []).length === 0 },
+  ];
+}
+
+/** The day's verdict: the API's `dayHealthy`, or the day checks themselves on an older API. */
+export function reconDayHealthy(r: Reconciliation | null | undefined): boolean {
+  if (typeof r?.dayHealthy === 'boolean') return r.dayHealthy;
+  return reconDayChecks(r).every(c => c.ok);
+}
+
+export function reconPendingTotal(r: Reconciliation | null | undefined): number {
+  return RECON_PENDING_KEYS.reduce((sum, k) => sum + (Number(r?.[k] ?? 0) || 0), 0);
+}
+
+/**
+ * The state as of now, the same on every day: balances sum to zero, nothing pending, and no
+ * unbalanced group left from any day (`currentHealthy` doesn't cover the all-time list).
+ */
+export function reconCurrentChecks(r: Reconciliation | null | undefined): { key: 'balances' | 'unbalanced' | 'pending'; ok: boolean }[] {
+  return [
+    { key: 'balances', ok: ledgerSum(r?.ledgerBalances) === 0 },
+    { key: 'unbalanced', ok: (r?.unbalancedLedgerGroups ?? []).length === 0 },
+    { key: 'pending', ok: reconPendingTotal(r) === 0 },
+  ];
+}
+
+export function reconCurrentHealthy(r: Reconciliation | null | undefined): boolean {
+  return r?.currentHealthy !== false && reconCurrentChecks(r).every(c => c.ok);
+}
+
+/** The day's movement per account, or null when the API doesn't send it (older build). */
+export function reconDayMovements(r: Reconciliation | null | undefined): Record<string, number> | null {
+  return isLedgerMap(r?.dayLedgerMovements) ? r!.dayLedgerMovements! : null;
+}
 
 export const SWEEP_KEYS = [
   'refundsSettled', 'refundsWaiting', 'lateRefundsRecorded', 'lateRefundsResent', 'lateRefundsWaiting',
@@ -252,6 +323,9 @@ export function lpErrorKey(
   }
   if (status === 403) return 'd3.lfeenPayments.errors.forbidden';
   if (status === 404) {
+    // A v2 action (event / payment) is only reached from a screen that already loaded, so the
+    // module is on: a bare 404 there means the route isn't in the Admin API yet.
+    if (isModuleOff(err) && (context === 'event' || context === 'intent')) return 'd3.lfeenPayments.screenUnavailable';
     if (isModuleOff(err) && context !== 'domain') return 'd3.lfeenPayments.errors.moduleOff';
     return context === 'domain' ? 'd3.lfeenPayments.errors.domainNotFound'
       : context === 'intent' ? 'd3.lfeenPayments.errors.intentNotFound'
@@ -306,6 +380,19 @@ export function riyalsToHalalas(input: string | number | null | undefined): numb
   if (!/^\d+(\.\d{1,2})?$/.test(text)) return null;
   const halalas = Math.round(Number(text) * 100);
   return halalas > 0 && Number.isSafeInteger(halalas) ? halalas : null;
+}
+
+/**
+ * The amounts the API takes for a merchant's limits (core PayMerchantRules: MinAmount and
+ * MaxConfigurableAmount) — 1 to 1,000,000 riyals. Outside them PUT …/limits answers 400
+ * PAY_MERCHANT_INVALID, so the form checks the same range before sending (BUG-3829).
+ */
+export const LIMIT_MIN_HALALAS = 100;
+export const LIMIT_MAX_HALALAS = 100_000_000;
+
+export function isLimitInRange(halalas: number | null | undefined): boolean {
+  return typeof halalas === 'number' && Number.isInteger(halalas)
+    && halalas >= LIMIT_MIN_HALALAS && halalas <= LIMIT_MAX_HALALAS;
 }
 
 // ===== Display helpers =====
@@ -376,6 +463,18 @@ export function isIsoDate(v: string | null | undefined): v is string {
   return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === v;
 }
 
+/**
+ * BUG-4030 — the days the reconciliation API accepts (PayReportService.TryRiyadhDay, BUG-3277);
+ * anything outside comes back as LFEEN_PAYMENTS_DATE_INVALID.
+ */
+export const LP_MIN_DAY = '2000-01-01';
+export const LP_MAX_DAY = '2100-12-31';
+
+/** A valid yyyy-MM-dd the reconciliation can show: from LP_MIN_DAY up to `today` (never past LP_MAX_DAY). */
+export function isReconDay(v: string | null | undefined, today: string): v is string {
+  return isIsoDate(v) && v >= LP_MIN_DAY && v <= today && v <= LP_MAX_DAY;
+}
+
 /** The Admin API passes the backend body through: `{ success, data }` or the payload itself. */
 export function unwrapData<T>(res: unknown): T {
   const body = res as { data?: unknown; success?: unknown } | null;
@@ -414,7 +513,7 @@ export function lpDate(value: string | null | undefined, lang: string, withTime 
 /** Halalas shown as riyals with separators ("50,000" / "97.12"); '—' when missing. */
 export function lpRiyals(halalas: number | null | undefined, lang: string): string {
   const r = halalasToRiyals(halalas);
-  return r == null ? '—' : formatAppAmount(r, lang);
+  return r == null ? '—' : formatAppAmount(r, lang, true);
 }
 
 // ===== Documents at a glance (merchants list) =====
@@ -552,14 +651,12 @@ export function lpRelative(value: string | null | undefined, lang: string, now =
   if (!value) return '';
   const t = Date.parse(/(Z|[+-]\d{2}:?\d{2})$/i.test(value) ? value : `${value}Z`);
   if (Number.isNaN(t)) return '';
-  const diff = Math.round((t - now) / 1000);
-  const abs = Math.abs(diff);
-  const rtf = new Intl.RelativeTimeFormat(lang === 'en' ? 'en' : 'ar', { numeric: 'auto' });
-  if (abs < 60) return rtf.format(diff, 'second');
-  if (abs < 3600) return rtf.format(Math.round(diff / 60), 'minute');
-  if (abs < 86400) return rtf.format(Math.round(diff / 3600), 'hour');
-  if (abs < 86400 * 30) return rtf.format(Math.round(diff / 86400), 'day');
-  return rtf.format(Math.round(diff / (86400 * 30)), 'month');
+  const locale = lang === 'en' ? 'en' : 'ar';
+  const diffDays = (t - now) / 86_400_000;
+  if (Math.abs(diffDays) < 30) return formatRelativeTime(t, locale, { now });
+  // Whole months only (45 days is "1 month", not "2 months").
+  const months = Math.sign(diffDays) * Math.max(1, Math.trunc(Math.abs(diffDays) / 30));
+  return new Intl.RelativeTimeFormat(locale, { numeric: 'auto' }).format(months, 'month');
 }
 
 /** The newest use of any of the system's keys. */
@@ -829,6 +926,32 @@ export interface PayEvent {
   createdAtUtc?: string | null;
 }
 
+/**
+ * BUG-4162: what an event's delivery pill shows. A `pending` event the API marks
+ * `deliverable: false` (no active system / webhook URL / secret, or the URL came after the event)
+ * will never be sent, and the daily reconciliation doesn't count it as pending — so it shows as
+ * «لن يُرسل» (grey) instead of «جارٍ الإرسال». Only an explicit `false` counts: an older API that
+ * doesn't send the field keeps the event as it was.
+ */
+export const EVENT_DISPLAY_STATUSES = [...DELIVERY_STATUSES, 'undeliverable'] as const;
+
+/**
+ * TAS-3599 (backend BUG-4206): the events list's delivery filter chips, sent comma-separated as
+ * `deliveryStatus`. The API now splits `pending` (will really be sent) from `undeliverable`
+ * (pending, but no webhook endpoint will ever take it). `DELIVERY_STATUSES` stays the field's own values.
+ */
+export const EVENT_FILTER_STATUSES = ['pending', 'undeliverable', 'delivered', 'dead_lettered'] as const;
+
+export function lpEventStatus(e: Pick<PayEvent, 'deliveryStatus' | 'deliverable'> | null | undefined): string {
+  if (!e) return '';
+  return e.deliveryStatus === 'pending' && e.deliverable === false ? 'undeliverable' : e.deliveryStatus;
+}
+
+/** The event really waits in the delivery queue, so its «المحاولة التالية» means something (BUG-4162). */
+export function lpEventQueued(e: Pick<PayEvent, 'deliveryStatus' | 'deliverable'> | null | undefined): boolean {
+  return lpEventStatus(e) === 'pending';
+}
+
 export interface PayEventDetail {
   event: PayEvent;
   /** The body exactly as the system receives it. */
@@ -843,7 +966,7 @@ export function lpTone(status: string | null | undefined): '' | 'is-ok' | 'is-wa
     case 'succeeded': case 'delivered': case 'refunded': return 'is-ok';
     case 'requires_payment': case 'processing': case 'requires_capture': case 'pending': case 'open': return 'is-warn';
     case 'failed': case 'dead_lettered': case 'manual': return 'is-bad';
-    case 'canceled': case 'expired': case 'abandoned': return '';
+    case 'canceled': case 'expired': case 'abandoned': case 'undeliverable': return '';
     default: return 'is-info';
   }
 }

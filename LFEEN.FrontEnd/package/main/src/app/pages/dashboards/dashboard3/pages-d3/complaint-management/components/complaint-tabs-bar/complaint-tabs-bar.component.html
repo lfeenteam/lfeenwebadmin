@@ -1,5 +1,5 @@
 <div class="tabs-scroll" [class.can-scroll-start]="canScrollStart" [class.can-scroll-end]="canScrollEnd">
-  <div class="tabs-wrapper" #track role="tablist" (scroll)="updateScrollState()">
+  <div class="tabs-wrapper" #track role="tablist" appRovingFocus (scroll)="updateScrollState()">
     <span
       class="tab-thumb"
       [class.ready]="thumb.ready"
@@ -7,7 +7,7 @@
       [style.width.px]="thumb.width"
       aria-hidden="true"></span>
 
-    @for (tab of tabs; track tab.key) {
+    @for (tab of shownTabs; track tab.key) {
       <button
         #tabBtn
         type="button"

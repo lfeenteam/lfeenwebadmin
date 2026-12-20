@@ -25,19 +25,23 @@
         <div class="sfd-g2">
           <div class="sfd-f">
             <label for="sf-name-ar">{{ 'd3.serviceForm.nameAr' | translate }} <small>{{ 'd3.serviceForm.layout.required' | translate }}</small></label>
-            <input id="sf-name-ar" type="text" class="sfd-in" [(ngModel)]="nameAr" />
+            <input id="sf-name-ar" type="text" class="sfd-in" [attr.maxlength]="limits.nameMax" [(ngModel)]="nameAr" />
+            @if (atLimit(nameAr, limits.nameMax)) { <span class="sfd-hint limit-hint">{{ 'd3.subscriptionErrors.maxLength' | translate: { max: limits.nameMax } }}</span> }
           </div>
           <div class="sfd-f">
             <label for="sf-name-en">{{ 'd3.serviceForm.nameEn' | translate }} <small>{{ 'd3.serviceForm.layout.required' | translate }}</small></label>
-            <input id="sf-name-en" type="text" class="sfd-in" dir="ltr" [(ngModel)]="nameEn" />
+            <input id="sf-name-en" type="text" class="sfd-in" dir="ltr" [attr.maxlength]="limits.nameMax" [(ngModel)]="nameEn" />
+            @if (atLimit(nameEn, limits.nameMax)) { <span class="sfd-hint limit-hint">{{ 'd3.subscriptionErrors.maxLength' | translate: { max: limits.nameMax } }}</span> }
           </div>
           <div class="sfd-f">
             <label for="sf-desc-ar">{{ 'd3.serviceForm.descriptionAr' | translate }}</label>
-            <textarea id="sf-desc-ar" class="sfd-in sfd-ta" rows="3" [(ngModel)]="descriptionAr"></textarea>
+            <textarea id="sf-desc-ar" class="sfd-in sfd-ta" rows="3" [attr.maxlength]="limits.descriptionMax" [(ngModel)]="descriptionAr"></textarea>
+            @if (atLimit(descriptionAr, limits.descriptionMax)) { <span class="sfd-hint limit-hint">{{ 'd3.subscriptionErrors.maxLength' | translate: { max: limits.descriptionMax } }}</span> }
           </div>
           <div class="sfd-f">
             <label for="sf-desc-en">{{ 'd3.serviceForm.descriptionEn' | translate }}</label>
-            <textarea id="sf-desc-en" class="sfd-in sfd-ta" rows="3" dir="ltr" [(ngModel)]="descriptionEn"></textarea>
+            <textarea id="sf-desc-en" class="sfd-in sfd-ta" rows="3" dir="ltr" [attr.maxlength]="limits.descriptionMax" [(ngModel)]="descriptionEn"></textarea>
+            @if (atLimit(descriptionEn, limits.descriptionMax)) { <span class="sfd-hint limit-hint">{{ 'd3.subscriptionErrors.maxLength' | translate: { max: limits.descriptionMax } }}</span> }
           </div>
 
           <!-- Key: set once, never editable -->
@@ -60,10 +64,10 @@
             <label for="sf-logo">{{ 'd3.serviceForm.logoUrl' | translate }}</label>
             <div class="sfd-wrap" [class.is-invalid]="logoError">
               <i-tabler name="link" class="icon-16"></i-tabler>
-              <input id="sf-logo" type="url" dir="ltr" placeholder="https://..." [(ngModel)]="logoUrl" (ngModelChange)="brokenPreviewLogo = false" />
+              <input id="sf-logo" type="url" dir="ltr" placeholder="https://..." [attr.maxlength]="limits.logoMax" [(ngModel)]="logoUrl" (ngModelChange)="brokenPreviewLogo = false" />
             </div>
-            @if (logoError) {
-              <span class="field-error">{{ 'd3.serviceForm.errors.logo' | translate }}</span>
+            @if (logoErrorKey; as err) {
+              <span class="field-error">{{ err | translate: { max: limits.logoMax } }}</span>
             } @else {
               <span class="sfd-hint">{{ 'd3.serviceForm.layout.logoHint' | translate }}</span>
             }
@@ -72,15 +76,19 @@
           @if (isEdit) {
             <div class="sfd-f">
               <label for="sf-order">{{ 'd3.serviceForm.displayOrder' | translate }}</label>
-              <input id="sf-order" type="number" min="0" step="1" class="sfd-in" [(ngModel)]="displayOrder" />
+              <!-- text + appNumericInput, not type=number: that drops Arabic digits «١٤» (BUG-3887) -->
+              <input id="sf-order" type="text" inputmode="numeric" appNumericInput="decimal" class="sfd-in" [(ngModel)]="displayOrder" />
               @if (displayOrderInvalid) { <span class="field-error">{{ 'd3.serviceForm.errors.displayOrder' | translate }}</span> }
             </div>
           }
         </div>
 
         <div class="sfd-f">
-          <span class="sfd-lbl" id="sf-cat-label">{{ 'd3.serviceForm.category' | translate }}</span>
-          <div class="sfd-cats" role="radiogroup" aria-labelledby="sf-cat-label">
+          <span class="sfd-lbl" id="sf-cat-label">{{ 'd3.serviceForm.category' | translate }}@if (!isEdit) { <small>{{ 'd3.serviceForm.layout.required' | translate }}</small> }</span>
+          <div class="sfd-cats" role="radiogroup" appRovingFocus aria-labelledby="sf-cat-label"
+               [attr.aria-required]="isEdit ? null : 'true'"
+               [attr.aria-invalid]="categoryRejected ? 'true' : null"
+               [attr.aria-describedby]="categoryRejected ? 'sf-cat-error' : null">
             @if (unknownCategoryLabel; as unknown) {
               <!-- The backend's category didn't match a known key: keep it selected as is. -->
               <button type="button" role="radio" aria-checked="true"><i-tabler name="tag" class="icon-14"></i-tabler>{{ unknown }}</button>
@@ -91,6 +99,9 @@
               </button>
             }
           </div>
+          @if (categoryRejected) {
+            <span class="field-error" id="sf-cat-error" role="alert">{{ 'd3.serviceForm.errors.categoryRejected' | translate }}</span>
+          }
         </div>
       </section>
 

@@ -5,12 +5,12 @@
     <div class="queue-summary">
       @if (!loading && !loadError && !forbidden && rows.length) {
         <span class="summary-total">
-          {{ 'd3.bookings.reviewReports.summary.total' | translate: { count: fmt(rows.length) } }}
+          {{ 'd3.bookings.reviewReports.summary.total' | appPlural: rows.length }}
         </span>
         @if (highPriorityCount) {
           <span class="summary-urgent">
             <i-tabler name="eye-off" class="icon-14"></i-tabler>
-            {{ 'd3.bookings.reviewReports.summary.hidden' | translate: { count: fmt(highPriorityCount) } }}
+            {{ 'd3.bookings.reviewReports.summary.hidden' | appPlural: highPriorityCount }}
           </span>
         }
       }
@@ -68,7 +68,32 @@
             </span>
           </header>
 
-          <blockquote class="comment-text" dir="auto">{{ row.item.commentText }}</blockquote>
+          <!-- An image-only section (BUG-4179) shows its image instead of an empty comment box. -->
+          @if (row.hasComment || !row.imageUrl) {
+            <blockquote class="comment-text" dir="auto">{{ row.item.commentText }}</blockquote>
+          }
+
+          @if (row.imageUrl) {
+            <a class="report-image"
+               data-testid="report-image"
+               [href]="row.imageUrl"
+               target="_blank"
+               rel="noopener noreferrer"
+               [title]="'d3.bookings.reviewReports.image.open' | translate"
+               [attr.aria-label]="'d3.bookings.reviewReports.image.open' | translate">
+              @if (brokenImageKeys.has(row.key)) {
+                <span class="image-fallback" data-testid="report-image-error">
+                  <i-tabler name="photo-off" class="icon-20"></i-tabler>
+                  {{ 'd3.bookings.reviewReports.image.loadError' | translate }}
+                </span>
+              } @else {
+                <img [src]="row.imageUrl"
+                     [alt]="'d3.bookings.reviewReports.image.alt' | translate"
+                     loading="lazy"
+                     (error)="onImageError(row.key)" />
+              }
+            </a>
+          }
 
           @if (row.reasonGroups.length || row.silentCount) {
             <div class="reasons">
@@ -84,7 +109,7 @@
                 }
                 @if (row.silentCount) {
                   <span class="reason-chip muted">
-                    {{ 'd3.bookings.reviewReports.noReason' | translate: { count: fmt(row.silentCount) } }}
+                    {{ 'd3.bookings.reviewReports.noReason' | appPlural: row.silentCount }}
                   </span>
                 }
               </div>

@@ -1,6 +1,6 @@
 @if (alert; as a) {
   <div class="ad-backdrop" (click)="close()"></div>
-  <aside class="ad-drawer" [dir]="currentDir" role="dialog" aria-modal="true" aria-labelledby="ad-title"
+  <aside class="ad-drawer d3-print-drawer"[dir]="currentDir" role="dialog" aria-modal="true" aria-labelledby="ad-title"
     cdkTrapFocus [cdkTrapFocusAutoCapture]="true">
     <header class="ad-head">
       <div class="ad-head-copy">
@@ -10,7 +10,7 @@
         </span>
         <h2 id="ad-title" dir="auto">{{ a.title || a.eventType || ('d3.controlCenter.alerts.drawer.title' | translate) }}</h2>
       </div>
-      <button type="button" class="ad-close" cdkFocusInitial (click)="close()" [attr.aria-label]="'d3.controlCenter.alerts.drawer.close' | translate">
+      <button type="button" class="ad-close d3-no-print"cdkFocusInitial (click)="close()" [attr.aria-label]="'d3.controlCenter.alerts.drawer.close' | translate">
         <i-tabler name="x" class="icon-18"></i-tabler>
       </button>
     </header>
@@ -40,8 +40,8 @@
         }
       </dl>
 
-      <div class="ad-json-head">
-        <div class="ad-segmented" role="radiogroup">
+      <div class="ad-json-head d3-no-print">
+        <div class="ad-segmented" role="radiogroup" appRovingFocus [attr.aria-label]="'d3.controlCenter.alerts.drawer.viewLabel' | translate">
           <button type="button" role="radio" [class.active]="!showRaw" [attr.aria-checked]="!showRaw" (click)="showRaw = false">
             {{ 'd3.controlCenter.alerts.drawer.details' | translate }}
           </button>

@@ -6,13 +6,14 @@ import { TranslateModule } from '@ngx-translate/core';
 import { InvitationField, InvitationVariable } from '../../../../interfaces/demo-account.model';
 import { InvitationEditorStore } from './invitation-editor.store';
 import { TokenFieldComponent } from './token-field.component';
+import { RovingFocusDirective } from '../../../../directives/roving-focus.directive';
 
 // The invitation text editor: presets, language, variable chips, subject (Email only)
 // and message. Variables sit in the text as locked chips; the preview's issues are marked in place.
 @Component({
   selector: 'app-invitation-editor',
   standalone: true,
-  imports: [CommonModule, MatTooltipModule, TablerIconsModule, TranslateModule, TokenFieldComponent],
+  imports: [RovingFocusDirective, CommonModule, MatTooltipModule, TablerIconsModule, TranslateModule, TokenFieldComponent],
   templateUrl: './invitation-editor.component.html',
   styleUrl: './invitation-editor.component.scss'
 })

@@ -1,6 +1,6 @@
 import { ComponentFixture, TestBed, fakeAsync, tick } from '@angular/core/testing';
 import { HttpErrorResponse, HttpHeaders } from '@angular/common/http';
-import { TranslateModule } from '@ngx-translate/core';
+import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { TablerIconsModule } from 'angular-tabler-icons';
 import * as TablerIcons from 'angular-tabler-icons/icons';
 import { of, throwError } from 'rxjs';
@@ -142,6 +142,155 @@ describe('TwoFactorStepComponent (TAS-2362)', () => {
 
     component.code.setValue('222222');
     expect(loginService.verifyTwoFactor).toHaveBeenCalledTimes(1);
+  });
+
+  it('counts the 429 alert down with the button and clears it when the wait ends (BUG-4018)', fakeAsync(() => {
+    const translate = TestBed.inject(TranslateService);
+    translate.setTranslation('en', {
+      d3: {
+        loginPage: {
+          twoFactor: {
+            waitSeconds: { one: 'Wait 1 second', other: 'Wait {{count}} seconds' },
+            errors: {
+              title: "Couldn't verify",
+              tooManyTitle: 'Too many attempts',
+              tooManyAttempts: { one: 'Try again in 1 second.', other: 'Try again in {{count}} seconds.' },
+            },
+          },
+        },
+      },
+    });
+    translate.use('en');
+    create(['Authenticator']);
+    loginService.verifyTwoFactor.and.returnValue(
+      throwError(() => new HttpErrorResponse({ status: 429, headers: new HttpHeaders({ 'Retry-After': '3' }) }))
+    );
+
+    const el: HTMLElement = fixture.nativeElement;
+    const alert = () => el.querySelector('.form-alert')?.textContent ?? null;
+    const button = () => (el.querySelector('.login-button') as HTMLButtonElement);
+    const inputHasError = () => el.querySelector('.input-control')!.classList.contains('has-error');
+
+    // The ticker runs from ngOnInit; land the 429 mid-second, as on a real screen.
+    tick(800);
+    component.code.setValue('111111');
+    fixture.detectChanges();
+    expect(alert()).toContain('Too many attempts');
+    expect(alert()).toContain('Try again in 3 seconds.');
+    expect(button().textContent).toContain('Wait 3 seconds');
+    expect(button().disabled).toBeTrue();
+
+    // First tick lands 0.2s later: the wait must not shrink early.
+    tick(200);
+    fixture.detectChanges();
+    expect(alert()).toContain('Try again in 3 seconds.');
+    expect(button().textContent).toContain('Wait 3 seconds');
+
+    tick(1000);
+    fixture.detectChanges();
+    expect(alert()).toContain('Try again in 2 seconds.');
+    expect(button().textContent).toContain('Wait 2 seconds');
+    expect(inputHasError()).toBeFalse();
+
+    // The wait is over: no stale alert, no red field, the button works again.
+    tick(2000);
+    fixture.detectChanges();
+    expect(component.blockedFor()).toBe(0);
+    expect(component.error()).toBeNull();
+    expect(alert()).toBeNull();
+    expect(inputHasError()).toBeFalse();
+    expect(button().disabled).toBeFalse();
+    expect(button().textContent).not.toContain('Wait');
+
+    // A new code is sent normally after the wait.
+    loginService.verifyTwoFactor.and.returnValue(of(session));
+    component.code.setValue('222222');
+    expect(loginService.verifyTwoFactor).toHaveBeenCalledTimes(2);
+    fixture.destroy();
+  }));
+
+  describe('method tabs keyboard (BUG-3863)', () => {
+    const tabs = (): HTMLButtonElement[] => Array.from(fixture.nativeElement.querySelectorAll('[role="tab"]'));
+    const tab = (method: string) => fixture.nativeElement.querySelector(`#tf-tab-${method}`) as HTMLButtonElement;
+    const panel = () => fixture.nativeElement.querySelector('#tf-panel') as HTMLElement;
+    const press = (el: HTMLElement, key: string) => {
+      const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true });
+      el.dispatchEvent(event);
+      return event;
+    };
+    /** The roving directive re-syncs tabindex from a MutationObserver: let it run. */
+    const settle = async () => {
+      fixture.detectChanges();
+      await new Promise((resolve) => setTimeout(resolve));
+    };
+
+    function createTabs(dir: 'rtl' | 'ltr'): void {
+      create(['Authenticator', 'Email', 'RecoveryCode']);
+      (fixture.nativeElement as HTMLElement).style.direction = dir;
+    }
+
+    it('gives one Tab stop (the selected tab) and links each tab to the panel', () => {
+      createTabs('rtl');
+      expect(tabs().map((t) => t.getAttribute('tabindex'))).toEqual(['0', '-1']);
+      expect(tabs().every((t) => t.getAttribute('aria-controls') === 'tf-panel')).toBeTrue();
+      expect(panel().getAttribute('role')).toBe('tabpanel');
+      expect(panel().getAttribute('aria-labelledby')).toBe('tf-tab-Authenticator');
+    });
+
+    it('moves focus with the arrows by reading direction (RTL: left = next) without picking or sending', () => {
+      createTabs('rtl');
+      tab('Authenticator').focus();
+
+      const left = press(tab('Authenticator'), 'ArrowLeft');
+      expect(left.defaultPrevented).toBeTrue();
+      expect(document.activeElement).toBe(tab('Email'));
+      expect(component.method()).toBe('Authenticator');
+      expect(loginService.sendTwoFactorCode).not.toHaveBeenCalled();
+
+      press(tab('Email'), 'ArrowRight');
+      expect(document.activeElement).toBe(tab('Authenticator'));
+    });
+
+    it('follows LTR in English (right = next) and supports Home / End', () => {
+      createTabs('ltr');
+      tab('Authenticator').focus();
+
+      press(tab('Authenticator'), 'ArrowRight');
+      expect(document.activeElement).toBe(tab('Email'));
+
+      press(tab('Email'), 'Home');
+      expect(document.activeElement).toBe(tab('Authenticator'));
+
+      press(tab('Authenticator'), 'End');
+      expect(document.activeElement).toBe(tab('Email'));
+      expect(component.method()).toBe('Authenticator');
+    });
+
+    it('moves the Tab stop and the panel label when a tab is picked', async () => {
+      createTabs('rtl');
+      tab('Email').click();
+      await settle();
+
+      expect(component.method()).toBe('Email');
+      expect(loginService.sendTwoFactorCode).toHaveBeenCalledTimes(1);
+      expect(tab('Email').getAttribute('tabindex')).toBe('0');
+      expect(tab('Authenticator').getAttribute('tabindex')).toBe('-1');
+      expect(panel().getAttribute('aria-labelledby')).toBe('tf-tab-Email');
+    });
+
+    it('drops the tabpanel role when there are no tabs (single method / recovery code)', () => {
+      create(['Authenticator', 'RecoveryCode']);
+      expect(fixture.nativeElement.querySelector('[role="tablist"]')).toBeNull();
+      expect(panel().hasAttribute('role')).toBeFalse();
+      expect(panel().hasAttribute('aria-labelledby')).toBeFalse();
+
+      fixture.destroy();
+      create(['Authenticator', 'Email', 'RecoveryCode']);
+      component.useRecoveryCode();
+      fixture.detectChanges();
+      expect(fixture.nativeElement.querySelector('[role="tablist"]')).toBeNull();
+      expect(panel().hasAttribute('role')).toBeFalse();
+    });
   });
 
   it('hands back with "expired" when the server names the token', () => {

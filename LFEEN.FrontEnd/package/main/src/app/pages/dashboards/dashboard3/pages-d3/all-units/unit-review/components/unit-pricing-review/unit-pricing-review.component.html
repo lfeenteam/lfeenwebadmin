@@ -1,5 +1,8 @@
 <div class="unit-pricing-review" [dir]="currentDir">
-  <app-unit-review-stepper current="pricing"></app-unit-review-stepper>
+  <!-- BUG-3839: a missing / forbidden unit shows only its state, no section bar. -->
+  @if (loadState !== 'notFound' && loadState !== 'forbidden') {
+    <app-unit-review-stepper current="pricing"></app-unit-review-stepper>
+  }
 
   @if (loadState !== 'loaded') {
     <app-unit-load-state [state]="loadState" (retry)="retryLoad()"></app-unit-load-state>
@@ -7,24 +10,53 @@
   <div class="uss-cols">
   <div class="uss-main">
 
+  <!-- BUG-4181: the host hasn't set pricing yet — the figures below aren't real -->
+  @if (!pricingConfigured) {
+    <div class="up-unset" role="alert">
+      <i-tabler name="alert-triangle" class="up-unset__ic"></i-tabler>
+      <div>
+        <strong>{{ 'd3.unitReview.pricingLayout.notConfiguredTitle' | translate }}</strong>
+        <p>{{ 'd3.unitReview.pricingLayout.notConfiguredDesc' | translate }}</p>
+      </div>
+    </div>
+  }
+
   <!-- ===== Price tiles ===== -->
   <section class="up-tiles">
     <div class="up-tile is-ink" style="--d: 0">
       <small><i-tabler name="tag" class="icon-14"></i-tabler>{{ 'd3.unitReview.pricingView.basePrice' | translate }}</small>
-      <b>{{ basePrice | appAmount }}<img [src]="currencyIconSrc" alt="" class="up-sar up-sar--inv" [class.is-text-currency]="currentLang === 'en'"></b>
+      @if (pricingConfigured) {
+        <b>{{ basePrice | appAmount }}<img [src]="currencyIconSrc" alt="" class="up-sar up-sar--inv" [class.is-text-currency]="currentLang === 'en'"></b>
+      } @else {
+        <b>—</b>
+      }
       <em>{{ 'd3.unitReview.pricingLayout.perNight' | translate }}</em>
     </div>
     <div class="up-tile" style="--d: 1">
       <small><i-tabler name="shield-check" class="icon-14"></i-tabler>{{ 'd3.unitReview.pricingView.safetyFloor' | translate }}</small>
-      <b>{{ safetyFloorPrice | appAmount }}<img [src]="currencyIconSrc" alt="" class="up-sar" [class.is-text-currency]="currentLang === 'en'"></b>
+      @if (pricingConfigured) {
+        <b>{{ safetyFloorPrice | appAmount }}<img [src]="currencyIconSrc" alt="" class="up-sar" [class.is-text-currency]="currentLang === 'en'"></b>
+      } @else {
+        <b>—</b>
+      }
       <em>{{ 'd3.unitReview.pricingLayout.floorHint' | translate }}</em>
+      @if (hasMaxPriceField) {
+        <em class="up-tile__max">
+          {{ 'd3.unitReview.pricingLayout.maxPrice' | translate }}:
+          @if (maxPrice !== null) {
+            <b class="up-tile__max-val">{{ maxPrice | appAmount }}<img [src]="currencyIconSrc" alt="" class="up-sar up-sar--sm" [class.is-text-currency]="currentLang === 'en'"></b>
+          } @else {
+            {{ 'd3.unitReview.pricingLayout.maxPriceNone' | translate }}
+          }
+        </em>
+      }
     </div>
     <button type="button" class="up-tile is-link" style="--d: 2" (click)="jumpToPeak()" [disabled]="!pricedDays.length">
       <small><i-tabler name="trending-up" class="icon-14 up-amber"></i-tabler>{{ 'd3.unitReview.pricingLayout.highest' | translate }}</small>
       @if (pricedDays.length) {
         <b>{{ monthMax | appAmount }}<img [src]="currencyIconSrc" alt="" class="up-sar" [class.is-text-currency]="currentLang === 'en'"></b>
         <em class="up-link">
-          {{ peakDays.length ? ('d3.unitReview.pricingLayout.peakNights' | translate: { count: peakDays.length }) : ('d3.unitReview.pricingLayout.allBase' | translate) }}
+          {{ peakDays.length ? ('d3.unitReview.pricingLayout.peakNights' | appPlural: peakDays.length) : ('d3.unitReview.pricingLayout.allBase' | translate) }}
         </em>
       } @else {
         <b>—</b>
@@ -75,13 +107,13 @@
               } @else {
                 {{ 'd3.unitReview.pricingView.legend.unavailable' | translate }}
               }
-              <small>{{ 'd3.unitReview.pricingLayout.nights' | translate: { count: t.count } }}</small>
+              <small>{{ 'd3.unitReview.pricingLayout.nights' | appPlural: t.count }}</small>
             </button>
           }
         </div>
       }
 
-      <div class="up-lanes" [class.is-loading]="calendarState === 'loading'" [attr.aria-busy]="calendarState === 'loading'">
+      <div class="up-lanes" role="group" appRovingFocus [rovingColumns]="7" [attr.aria-label]="'d3.unitReview.pricingView.calendarTitle' | translate" [class.is-loading]="calendarState === 'loading'" [attr.aria-busy]="calendarState === 'loading'">
         @for (week of weeks; track $index; let wi = $index) {
           <div class="up-lane" [style.--w]="wi">
             <div class="up-lane__label">
@@ -91,7 +123,7 @@
             <div class="up-caps">
               @for (cell of week; track $index; let di = $index) {
                 @if (cell.day) {
-                  <button type="button" class="up-cap"
+                  <button type="button" class="up-cap" data-roving-cell [attr.aria-pressed]="cell.day === selectedDay"
                     [class.is-off]="cell.available === false"
                     [class.is-diff]="cell.available !== false && dayPct(cell) !== 0"
                     [class.is-peak]="isPeak(cell)"
@@ -115,7 +147,7 @@
                     </span>
                   </button>
                 } @else {
-                  <span class="up-cap is-ghost"></span>
+                  <span class="up-cap is-ghost" data-roving-cell="empty"></span>
                 }
               }
             </div>
@@ -263,15 +295,29 @@
     <h3 class="uss-decision__title">{{ 'd3.buildReview.layout.decisionTitle' | translate }}</h3>
     <!-- Quick checks for the reviewer, from the prices on this page -->
     <ul class="up-checks">
-      <li [class.is-bad]="!baseAboveFloor">
-        <i-tabler [name]="baseAboveFloor ? 'circle-check' : 'alert-triangle'" class="icon-16"></i-tabler>
-        {{ (baseAboveFloor ? 'd3.unitReview.pricingLayout.checkBaseOk' : 'd3.unitReview.pricingLayout.checkBaseBad') | translate }}
-      </li>
-      @if (pricedDays.length) {
-        <li [class.is-bad]="nightsBelowFloor > 0">
-          <i-tabler [name]="nightsBelowFloor ? 'alert-triangle' : 'circle-check'" class="icon-16"></i-tabler>
-          {{ (nightsBelowFloor ? 'd3.unitReview.pricingLayout.checkNightsBad' : 'd3.unitReview.pricingLayout.checkNightsOk') | translate: { count: nightsBelowFloor } }}
+      @if (!pricingConfigured) {
+        <!-- The prices aren't real yet, so the floor checks would be misleading -->
+        <li class="is-bad">
+          <i-tabler name="alert-triangle" class="icon-16"></i-tabler>
+          {{ 'd3.unitReview.pricingLayout.checkNotConfigured' | translate }}
         </li>
+      } @else {
+        <li [class.is-bad]="!baseAboveFloor">
+          <i-tabler [name]="baseAboveFloor ? 'circle-check' : 'alert-triangle'" class="icon-16"></i-tabler>
+          {{ (baseAboveFloor ? 'd3.unitReview.pricingLayout.checkBaseOk' : 'd3.unitReview.pricingLayout.checkBaseBad') | translate }}
+        </li>
+        @if (maxPrice !== null) {
+          <li [class.is-bad]="!baseWithinMax">
+            <i-tabler [name]="baseWithinMax ? 'circle-check' : 'alert-triangle'" class="icon-16"></i-tabler>
+            {{ (baseWithinMax ? 'd3.unitReview.pricingLayout.checkMaxOk' : 'd3.unitReview.pricingLayout.checkMaxBad') | translate }}
+          </li>
+        }
+        @if (pricedDays.length) {
+          <li [class.is-bad]="nightsBelowFloor > 0">
+            <i-tabler [name]="nightsBelowFloor ? 'alert-triangle' : 'circle-check'" class="icon-16"></i-tabler>
+            {{ nightsBelowFloor ? ('d3.unitReview.pricingLayout.checkNightsBad' | appPlural: nightsBelowFloor) : ('d3.unitReview.pricingLayout.checkNightsOk' | translate) }}
+          </li>
+        }
       }
     </ul>
     <!-- Notes -->
@@ -284,10 +330,12 @@
         <i-tabler name="message-2"></i-tabler>
         <textarea
           [(ngModel)]="rejectionNote"
+          [attr.maxlength]="reasonMax"
           [placeholder]="'d3.unitReview.pricingView.notesPlaceholder' | translate"
           rows="3">
         </textarea>
       </div>
+      <div class="tw-mt-1 tw-text-end tw-text-[11px] tw-tabular-nums tw-text-site-faint"><span dir="ltr">{{ (rejectionNote || '').length }} / {{ reasonMax }}</span></div>
     </section>
 
     <!-- Action Buttons -->
@@ -296,7 +344,8 @@
         <span>{{ 'd3.unitReview.pricingView.rejectBtn' | translate }}</span>
         <i-tabler name="circle-x"></i-tabler>
       </button>
-      <button class="btn btn-approve" type="button" [disabled]="!!rejectionNote.trim()" (click)="submitDecision('approved')">
+      <button class="btn btn-approve" type="button" [disabled]="!canApprove" (click)="submitDecision('approved')"
+              [title]="pricingConfigured ? '' : ('d3.unitReview.pricingLayout.notConfiguredTitle' | translate)">
         <span>{{ 'd3.unitReview.pricingView.approveBtn' | translate }}</span>
         <i-tabler name="circle-check"></i-tabler>
       </button>

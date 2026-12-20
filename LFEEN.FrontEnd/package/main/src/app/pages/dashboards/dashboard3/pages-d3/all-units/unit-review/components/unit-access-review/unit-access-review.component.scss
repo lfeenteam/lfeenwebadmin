@@ -684,3 +684,61 @@
     height: 140px;
   }
 }
+
+// BUG-3946: missing rejection reasons (section + rejected photos).
+:host .notes-input-wrap.is-invalid,
+:host .notes-input-wrap.is-invalid:focus-within {
+  border-color: var(--d3-red-600) !important;
+}
+
+:host .sx-stop .sx-stop__reason.is-invalid {
+  border-color: var(--d3-red-600);
+}
+
+.notes-error {
+  margin: 0;
+  color: var(--d3-red-600);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.missing-reasons {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  &__item {
+    display: flex;
+    gap: 8px;
+    width: 100%;
+    padding: 8px 10px;
+    border: 1px solid var(--d3-red-200);
+    border-radius: 12px;
+    background: var(--d3-red-50);
+    font-family: 'Cairo', sans-serif;
+    text-align: start;
+    cursor: pointer;
+    transition: border-color 0.25s ease;
+
+    &:hover,
+    &:focus-visible { border-color: var(--d3-red-600); outline: 0; }
+
+    i-tabler { flex-shrink: 0; margin-top: 2px; color: var(--d3-red-600); }
+
+    span { min-width: 0; }
+
+    b {
+      display: block;
+      overflow: hidden;
+      color: var(--d3-ink-900);
+      font-size: 12px;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    small { color: var(--d3-ink-600); font-size: 12px; }
+  }
+}

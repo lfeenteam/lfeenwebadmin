@@ -1,5 +1,5 @@
 import {
-  Component, DestroyRef, ElementRef, HostListener, NgZone, OnInit, QueryList, ViewChildren, afterNextRender, inject,
+  ChangeDetectorRef, Component, DestroyRef, ElementRef, HostListener, NgZone, OnInit, QueryList, ViewChildren, afterNextRender, inject, viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
@@ -23,7 +23,8 @@ import {
   EsimListQuery, EsimScope, EsimStateAction, EsimStatusBucket, EsimSummary,
   esimDurationKey, esimIsClosed, esimIsUnlimited, esimStatusKey,
 } from './interfaces/esim.model';
-import { resolveEsimError } from './interfaces/esim-error.util';
+import { isEsimStateStale, resolveEsimError } from './interfaces/esim-error.util';
+import { isForbiddenError } from '../../utils/transport-error.util';
 import { EsimService } from './services/esim.service';
 import { EsimDetailDrawerComponent } from './esim-detail-drawer/esim-detail-drawer.component';
 import { EsimFilterDialogComponent } from './esim-filter-dialog/esim-filter-dialog.component';
@@ -32,7 +33,9 @@ import {
   EsimReasonAction, EsimStateReasonDialogComponent, EsimStateReasonDialogData, EsimStateReasonResult,
 } from './esim-state-reason-dialog/esim-state-reason-dialog.component';
 import { appLocale } from 'src/app/utils/locale-format.util';
+import { refocusTriggerOr } from 'src/app/utils/dialog-trigger-focus.util';
 import { ADMIN_SEARCH_MAX_LENGTH, clampSearch } from '../../utils/search-text.util';
+import { nameInitials } from 'src/app/pages/dashboards/dashboard3/utils/user-initials.util';
 
 type ScopeTab = EsimScope | 'all';
 
@@ -75,6 +78,15 @@ export class EsimComponent implements OnInit {
   private dialog = inject(MatDialog);
   private login = inject(LoginService);
   private service = inject(EsimService);
+  private cdr = inject(ChangeDetectorRef);
+  private host = inject<ElementRef<HTMLElement>>(ElementRef);
+
+  /** Where focus goes when the row that opened the refund dialog is gone (BUG-3882). */
+  private listHeading = viewChild<ElementRef<HTMLElement>>('listHeading');
+  /** Row whose refund reloaded the list: refocus its action button once the reload renders (BUG-3882). */
+  private focusRowAfterLoad: string | null = null;
+  /** List requests aren't cancelled on leave, so focus work must check this. */
+  private destroyed = false;
 
   currentLang = this.translate.currentLang || 'ar';
   activeTab: ScopeTab = 'all';
@@ -95,13 +107,16 @@ export class EsimComponent implements OnInit {
 
   loading = false;
   loadError = false;
+  /** The failed list load was a 403 (only meaningful while loadError is true) — BUG-3836. */
+  loadForbidden = false;
 
   summary: EsimSummary | null = null;
   /** SIM shown in the detail drawer; null = drawer closed. */
   selectedSim: EsimDetail | null = null;
   pagedRows: EsimRow[] = [];
   totalCount = 0;
-  private scopeCounts: Record<EsimScope, number> = { Global: 0, Regional: 0, Local: 0 };
+  /** SIMs per scope from the last list answer; null before the first one and after a failed load (BUG-3835). */
+  private scopeCounts: Record<EsimScope, number> | null = null;
   /** esimId with a state change in flight — its row actions are disabled meanwhile. */
   actingId: string | null = null;
 
@@ -145,7 +160,8 @@ export class EsimComponent implements OnInit {
   /** Formatters handed to the count-up directive. */
   readonly fmtInt = (n: number) => this.fmt(Math.round(n));
   readonly fmtMoney = (n: number) => this.fmtAmount(n);
-  readonly fmtPercent = (n: number) => this.fmt(Math.round(n * 10) / 10);
+  /** BUG-4491: the «%» is part of the formatted number so it shares the KPI's size/weight (the «—» fallback carries none). */
+  readonly fmtPercent = (n: number) => `${this.fmt(Math.round(n * 10) / 10)}%`;
 
   readonly statusOrder: EsimStatusBucket[] = ['Active', 'PendingActivation', 'Suspended', 'Expired', 'Cancelled'];
   /** SIMs per status over all SIMs (no other filter), from the summary; null until it loads. */
@@ -165,7 +181,9 @@ export class EsimComponent implements OnInit {
     this.attentionCount = summary?.needsSupportAttentionCount ?? null;
   }
 
-  get statusSum(): number {
+  /** null while no status count is known (summary loading or failed) — shown as «—», not 0 (BUG-3835). */
+  get statusSum(): number | null {
+    if (this.statusOrder.every(s => this.statusCounts[s] == null)) return null;
     return this.statusOrder.reduce((n, s) => n + (this.statusCounts[s] ?? 0), 0);
   }
 
@@ -194,6 +212,8 @@ export class EsimComponent implements OnInit {
   /** False for the first placement, so the thumb appears in place instead of sliding in. */
   thumbReady = false;
   private tabsObserver?: ResizeObserver;
+
+  private readonly markDestroyed = this.destroyRef.onDestroy(() => { this.destroyed = true; });
 
   private readonly thumbInit = afterNextRender(() => {
     this.tabBtns?.changes.subscribe(() => { this.observeTabs(); this.moveThumb(); });
@@ -294,6 +314,7 @@ export class EsimComponent implements OnInit {
     this.listRequest?.unsubscribe();
     this.loading = true;
     this.loadError = false;
+    this.loadForbidden = false;
 
     this.listRequest = this.service.getList(this.buildQuery(this.filters, this.currentPage, PAGE_SIZE)).subscribe({
       next: res => {
@@ -304,13 +325,16 @@ export class EsimComponent implements OnInit {
         this.loading = false;
         // The page can fall off the end after a filter change or a revoke elsewhere.
         if (this.currentPage > this.totalPages) this.changePage(this.totalPages);
+        this.settleRefundFocus();
       },
-      error: () => {
+      error: err => {
         this.pagedRows = [];
         this.totalCount = 0;
-        this.scopeCounts = { Global: 0, Regional: 0, Local: 0 };
+        this.scopeCounts = null;
         this.loading = false;
         this.loadError = true;
+        this.loadForbidden = isForbiddenError(err);
+        this.settleRefundFocus();
       },
     });
   }
@@ -329,9 +353,16 @@ export class EsimComponent implements OnInit {
     };
   }
 
-  tabCount(tab: ScopeTab): number {
+  /** null when the counts aren't known (first load, or the list failed) — the tab shows «—». */
+  tabCount(tab: ScopeTab): number | null {
     const c = this.scopeCounts;
+    if (!c) return null;
     return tab === 'all' ? c.Global + c.Regional + c.Local : c[tab];
+  }
+
+  tabCountLabel(tab: ScopeTab): string {
+    const n = this.tabCount(tab);
+    return n == null ? '—' : this.fmt(n);
   }
 
   setActiveTab(tab: ScopeTab): void {
@@ -471,6 +502,11 @@ export class EsimComponent implements OnInit {
       error: err => {
         this.actingId = null;
         this.toastr.error(resolveEsimError(err, this.translate));
+        // The SIM's state moved on elsewhere — re-fetch so the stale action disappears (BUG-3907).
+        if (isEsimStateStale(err)) {
+          this.load();
+          if (this.selectedSim?.esimId === esimId) this.openDetail(esimId);
+        }
       },
     });
   }
@@ -487,34 +523,67 @@ export class EsimComponent implements OnInit {
     this.service.getDetail(row.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: detail => {
         this.actingId = null;
-        this.openRefund(detail);
+        // The row's button was disabled while loading, so focus is on <body> by now — MatDialog
+        // would restore it there; the row's button is put back by hand instead (BUG-3882).
+        this.openRefund(detail, row.id);
       },
       error: err => {
         this.actingId = null;
         this.toastr.error(resolveEsimError(err, this.translate));
+        this.refocusRow(row.id);
       },
     });
+  }
+
+  /** The row's refund button, or its "⋯" menu button when the refund sits in the menu. */
+  private rowActionButton(esimId: string): HTMLElement | null {
+    return Array.from(this.host.nativeElement.querySelectorAll<HTMLElement>('[data-row-action]'))
+      .find(el => el.dataset['rowAction'] === esimId) ?? null;
+  }
+
+  /** BUG-3882: back to the row's action button, or to the page heading when that row is gone. */
+  private refocusRow(esimId: string): void {
+    if (this.destroyed) return;
+    // Render first: after a reload the new rows aren't in the DOM yet, so the lookup would miss
+    // the row's button and send focus to the heading (BUG-4017).
+    this.cdr.detectChanges();
+    refocusTriggerOr(this.rowActionButton(esimId), this.cdr, this.listHeading()?.nativeElement);
+  }
+
+  private settleRefundFocus(): void {
+    // Not yet when this load chained another one (an emptied last page).
+    if (this.focusRowAfterLoad === null || this.loading || this.destroyed) return;
+    const esimId = this.focusRowAfterLoad;
+    this.focusRowAfterLoad = null;
+    // Looked up again: the rows were re-rendered by the reload.
+    this.refocusRow(esimId);
   }
 
   onRefundSelected(): void {
     if (this.selectedSim) this.openRefund(this.selectedSim);
   }
 
-  /** Refunds the whole ORDER behind this SIM — one order can cover several SIMs. */
-  private openRefund(sim: EsimDetail): void {
+  /**
+   * Refunds the whole ORDER behind this SIM — one order can cover several SIMs.
+   * `fromRowId`: opened from that list row, whose button gets focus back on close (BUG-3882);
+   * from the detail drawer MatDialog's own focus restore is kept.
+   */
+  private openRefund(sim: EsimDetail, fromRowId?: string): void {
     if (this.actingId) return;
     if (!sim.orderId || !sim.isRefundable) {
       this.toastr.info(this.translate.instant('d3.esim.refund.notRefundable'));
+      if (fromRowId) this.refocusRow(fromRowId);
       return;
     }
     const esimId = sim.esimId;
-    this.dialog
+    const ref = this.dialog
       .open<EsimRefundDialogComponent, EsimRefundDialogData, EsimRefundResult | undefined>(EsimRefundDialogComponent, {
         width: '560px',
         maxWidth: '95vw',
         ariaLabelledBy: 'esim-refund-title',
         // The dialog owns the request; a stray backdrop click mustn't hide an in-flight refund.
         disableClose: true,
+        ...(fromRowId ? { restoreFocus: false } : {}),
         data: {
           orderId: sim.orderId,
           packageName: sim.packageName,
@@ -522,8 +591,15 @@ export class EsimComponent implements OnInit {
           refundedSar: sim.refundedSar,
           remainingSar: sim.refundableRemainingSar,
         },
-      })
-      .afterClosed()
+      });
+    if (fromRowId) {
+      // Every close, Cancel included; a refund's reload checks again once the rows render.
+      ref.afterClosed().pipe(takeUntilDestroyed(this.destroyRef)).subscribe(result => {
+        if (result) this.focusRowAfterLoad = fromRowId;
+        this.refocusRow(fromRowId);
+      });
+    }
+    ref.afterClosed()
       .pipe(filter((r): r is EsimRefundResult => !!r), takeUntilDestroyed(this.destroyRef))
       .subscribe(result => {
         if (result.kind === 'refunded') {
@@ -577,9 +653,6 @@ export class EsimComponent implements OnInit {
   }
 
   private initialsOf(name: string): string {
-    const words = name.trim().split(/\s+/).filter(Boolean);
-    if (!words.length) return '-';
-    const letters = words.length > 1 ? words[0][0] + words[1][0] : words[0].slice(0, 2);
-    return letters.toUpperCase();
+    return nameInitials(name, { fallback: '-' });
   }
 }

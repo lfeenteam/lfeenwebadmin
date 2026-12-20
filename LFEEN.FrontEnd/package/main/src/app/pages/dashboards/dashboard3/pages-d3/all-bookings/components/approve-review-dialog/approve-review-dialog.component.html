@@ -4,7 +4,7 @@
   </button>
 
   <div class="dialog-header">
-    <h2 class="dialog-title">{{ 'd3.bookings.reviewReports.approveDialog.title' | translate }}</h2>
+    <h2 class="dialog-title">{{ titleKey | translate }}</h2>
   </div>
 
   <div class="dialog-body">
@@ -12,32 +12,69 @@
     <div class="warning-box">
       <i-tabler name="alert-triangle" class="warning-icon"></i-tabler>
       <div class="warning-text">
-        <p class="warning-title">{{ 'd3.bookings.reviewReports.approveDialog.warningTitle' | translate }}</p>
-        <p class="warning-desc">{{ 'd3.bookings.reviewReports.approveDialog.warningDesc' | translate }}</p>
+        <p class="warning-title">{{ warningTitleKey | translate }}</p>
+        <p class="warning-desc" data-testid="approve-warning-desc">{{ warningDescKey | translate }}</p>
       </div>
     </div>
 
+    <!-- BUG-4179: the reported section's image — what the report may actually be about. -->
+    @if (imageUrl) {
+      <div class="field-label-row">
+        <span class="field-label">{{ 'd3.bookings.reviewReports.approveDialog.imageLabel' | translate }}</span>
+        <span class="target-chip">{{ targetLabelKey | translate }}</span>
+      </div>
+      <a class="image-box"
+         data-testid="approve-image"
+         [href]="imageUrl"
+         target="_blank"
+         rel="noopener noreferrer"
+         [title]="'d3.bookings.reviewReports.image.open' | translate"
+         [attr.aria-label]="'d3.bookings.reviewReports.image.open' | translate">
+        @if (imageLoadFailed) {
+          <span class="image-fallback">
+            <i-tabler name="photo-off" class="icon-20"></i-tabler>
+            {{ 'd3.bookings.reviewReports.image.loadError' | translate }}
+          </span>
+        } @else {
+          <img [src]="imageUrl" [alt]="'d3.bookings.reviewReports.image.alt' | translate" (error)="imageLoadFailed = true" />
+        }
+      </a>
+    }
+
+    @if (showWordField) {
     <div class="field-label-row">
       <label class="field-label">{{ 'd3.bookings.reviewReports.approveDialog.commentLabel' | translate }}</label>
-      <span class="target-chip">{{ targetLabelKey | translate }}</span>
+      @if (!imageUrl) {
+        <span class="target-chip">{{ targetLabelKey | translate }}</span>
+      }
     </div>
     <p class="pick-hint">{{ 'd3.bookings.reviewReports.approveDialog.pickHint' | translate }}</p>
-    <div class="comment-box" dir="auto">
+    <!-- Words are plain inline spans, not <button>s: a button is an atomic inline the bidi algorithm
+         treats as a neutral, so a Latin run inside an Arabic comment (or the reverse) came out reversed. -->
+    <div class="comment-box" dir="auto" data-testid="approve-comment">
       @for (token of tokens; track $index) {
         @if (token.word) {
-          <button
-            type="button"
+          <span
             class="comment-word"
+            role="button"
+            [attr.tabindex]="submitting ? -1 : 0"
+            [attr.aria-disabled]="submitting ? 'true' : null"
             [class.picked]="isPicked($index)"
-            [disabled]="submitting"
-            (click)="pick(token)">{{ token.text }}</button>
+            (click)="pick(token)"
+            (keydown.enter)="$event.preventDefault(); pick(token)"
+            (keydown.space)="$event.preventDefault(); pick(token)">{{ token.text }}</span>
         } @else {
           <span>{{ token.text }}</span>
         }
       }
     </div>
 
-    <label class="field-label" for="blocked-word-input">{{ 'd3.bookings.reviewReports.approveDialog.blockedWordLabel' | translate }}</label>
+    <label class="field-label" for="blocked-word-input">
+      {{ 'd3.bookings.reviewReports.approveDialog.blockedWordLabel' | translate }}
+      @if (wordOptional) {
+        <span class="optional-tag" data-testid="approve-word-optional">({{ 'd3.bookings.reviewReports.approveDialog.optional' | translate }})</span>
+      }
+    </label>
     <div class="input-wrapper" [class.invalid]="blockedWordError || serverError">
       <input
         id="blocked-word-input"
@@ -60,13 +97,18 @@
         {{ 'd3.bookings.reviewReports.approveDialog.errors.' + blockedWordError | translate: { min: minLength } }}
       </p>
     }
-    <p id="blocked-word-hint" class="field-hint">{{ 'd3.bookings.reviewReports.approveDialog.blockedWordHint' | translate }}</p>
+    <p id="blocked-word-hint" class="field-hint">
+      {{ (wordOptional
+        ? 'd3.bookings.reviewReports.approveDialog.blockedWordOptionalHint'
+        : 'd3.bookings.reviewReports.approveDialog.blockedWordHint') | translate }}
+    </p>
+    }
 
   </div>
 
   <div class="dialog-actions">
-    <button type="button" class="confirm-btn" [disabled]="!canConfirm" (click)="confirm()">
-      {{ 'd3.bookings.reviewReports.approveDialog.confirmBtn' | translate }}
+    <button type="button" class="confirm-btn" data-testid="approve-confirm" [disabled]="!canConfirm" (click)="confirm()">
+      {{ confirmBtnKey | translate }}
     </button>
     <button type="button" class="cancel-btn" [disabled]="submitting" (click)="dialogRef.close()">
       {{ 'common.cancel' | translate }}

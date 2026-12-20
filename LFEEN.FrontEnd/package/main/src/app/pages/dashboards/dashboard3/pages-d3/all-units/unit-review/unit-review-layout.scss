@@ -31,7 +31,8 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
   color: var(--d3-ink-0);
   animation: ur-pop 0.55s 0.1s $ease both;
 
-  small { font-size: 11px; font-weight: 700; opacity: 0.6; }
+  // 0.6 blended to 4.47:1 in dark mode (inverted tile); 0.75 keeps ≥6:1 in both themes
+  small { font-size: 11px; font-weight: 700; opacity: 0.75; }
   b { font-size: 26px; font-weight: 900; line-height: 1.1; font-variant-numeric: tabular-nums; }
 }
 

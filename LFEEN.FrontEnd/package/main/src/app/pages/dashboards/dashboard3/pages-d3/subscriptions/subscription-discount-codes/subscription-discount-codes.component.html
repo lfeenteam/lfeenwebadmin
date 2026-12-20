@@ -4,7 +4,7 @@
   <header class="dc-head">
     <span class="dc-badge"><i-tabler name="discount" class="icon-22"></i-tabler></span>
     <div class="dc-head__text">
-      <h2>{{ 'd3.discountCodes.title' | translate }}</h2>
+      <h2 #listHeading tabindex="-1">{{ 'd3.discountCodes.title' | translate }}</h2>
       <p>{{ 'd3.discountCodes.subtitle' | translate }}</p>
     </div>
     @if (!loading && !loadError) {
@@ -67,10 +67,11 @@
           </thead>
           <tbody>
             @for (row of visibleRows; track row.code.id; let i = $index) {
-              <tr [class.is-dim]="isDim(row)" [class.is-focused]="focusedId === row.code.id" [style.--d]="i">
+              <tr [class.is-dim]="isDim(row)" [class.is-focused]="focusedId === row.code.id" [style.--d]="i" [attr.data-code-id]="row.code.id">
                 <td>
+                  <span class="dc-mlabel">{{ 'd3.discountCodes.table.code' | translate }}</span>
                   <span class="dc-coupon">
-                    <code>{{ row.code.code }}</code>
+                    <code [title]="row.code.code">{{ row.code.code }}</code>
                     <button type="button" class="dc-copy" [class.is-done]="copiedId === row.code.id"
                       [attr.aria-label]="'d3.discountCodes.copyCode' | translate: { code: row.code.code }"
                       [attr.title]="'d3.discountCodes.copyCode' | translate: { code: row.code.code }"
@@ -80,6 +81,7 @@
                   </span>
                 </td>
                 <td>
+                  <span class="dc-mlabel">{{ 'd3.discountCodes.table.discount' | translate }}</span>
                   <div class="dc-val">
                     @if (row.isPercentage) {
                       <b>{{ fmt(row.code.discountValue) }}%</b>
@@ -102,6 +104,7 @@
                   </div>
                 </td>
                 <td>
+                  <span class="dc-mlabel">{{ 'd3.discountCodes.layout.serviceAndFees' | translate }}</span>
                   <div class="dc-svc">
                     <b>{{ row.serviceName ?? ('d3.discountCodes.allServices' | translate) }}</b>
                     <small>
@@ -111,6 +114,7 @@
                   </div>
                 </td>
                 <td>
+                  <span class="dc-mlabel">{{ 'd3.discountCodes.table.usage' | translate }}</span>
                   <div class="dc-usage">
                     @if (row.usagePercent !== null) {
                       <svg viewBox="0 0 36 36" aria-hidden="true">
@@ -125,32 +129,35 @@
                   </div>
                 </td>
                 <td>
+                  <span class="dc-mlabel">{{ 'd3.discountCodes.table.validity' | translate }}</span>
                   <div class="dc-valid">
                     <b>
                       @if (!row.code.validFrom && !row.code.validTo) {
                         {{ 'd3.discountCodes.openEnded' | translate }}
                       } @else {
-                        {{ formatDate(row.code.validFrom) ?? '' }} — {{ formatDate(row.code.validTo) ?? '' }}
+                        <span class="dc-date">{{ formatDate(row.code.validFrom) ?? '' }} —</span> <span class="dc-date">{{ formatDate(row.code.validTo) ?? '' }}</span>
                       }
                     </b>
                     <small [class]="'is-' + row.state">{{ ('d3.discountCodes.layout.notes.' + row.state) | translate }}</small>
                   </div>
                 </td>
                 <td>
+                  <span class="dc-mlabel">{{ 'd3.discountCodes.table.status' | translate }}</span>
                   <span class="dc-pill" [class]="'dc-pill is-' + row.state">{{ ('d3.discountCodes.state.' + row.state) | translate }}</span>
                 </td>
                 <td class="dc-col-act">
+                  <span class="dc-mlabel">{{ 'd3.discountCodes.table.enabled' | translate }}</span>
                   <span class="dc-acts">
                     @if (canDelete(row)) {
-                      <button type="button" class="dc-ib is-danger"
-                        [attr.aria-label]="'d3.discountCodes.deleteBtn' | translate" [attr.title]="'d3.discountCodes.deleteBtn' | translate"
+                      <button type="button" class="dc-ib is-danger" data-row-action="delete"
+                        [attr.aria-label]="'d3.discountCodes.deleteAria' | translate: { code: row.code.code }" [attr.title]="'d3.discountCodes.deleteBtn' | translate"
                         [disabled]="deletingId !== null" (click)="deleteCode(row)">
                         <i-tabler name="trash" class="icon-14"></i-tabler>
                       </button>
                     }
-                    <button type="button" class="dc-switch" role="switch"
+                    <button type="button" class="dc-switch" role="switch" data-row-action="toggle"
                       [class.on]="row.code.isActive" [attr.aria-checked]="row.code.isActive"
-                      [attr.aria-label]="'d3.discountCodes.table.enabled' | translate"
+                      [attr.aria-label]="'d3.discountCodes.toggleAria' | translate: { code: row.code.code }"
                       [disabled]="!canManage || togglingId === row.code.id || deletingId === row.code.id"
                       (click)="toggleActive(row)"></button>
                   </span>

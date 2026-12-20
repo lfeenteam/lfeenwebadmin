@@ -16,7 +16,12 @@
           <div><b>{{ fmt(statValue(3)!) }}<img [src]="currencyIconSrc" [alt]="currencyIconAlt" class="sm-riyal" [class.is-en]="currencyIconEn" /></b><small>{{ 'd3.subscriptions.layout.yearRevenue' | translate }}</small></div>
         }
         @if (statValue(0) !== null) { <div><b>{{ fmt(statValue(0)!) }}</b><small>{{ 'd3.subscriptions.stats.total' | translate }}</small></div> }
-        @if (statValue(1) !== null) { <div class="is-live"><b>{{ fmt(statValue(1)!) }}</b><small>{{ 'd3.subscriptions.stats.active' | translate }}</small></div> }
+        <!-- Services, not facilities: say across how many facilities, so 10 beside 6 reads right (BUG-4487). -->
+        @if (statValue(1) !== null) {
+          <div class="is-live"><b>{{ fmt(statValue(1)!) }}</b><small>{{ 'd3.subscriptions.stats.active' | translate }}</small>
+            @if (statValue(0); as facilities) { <small class="is-sub">{{ 'd3.subscriptions.stats.activeAcross' | appPlural: facilities }}</small> }
+          </div>
+        }
         @if (statValue(4) !== null) { <div><b>{{ fmt(statValue(4)!) }}</b><small>{{ 'd3.subscriptions.stats.free' | translate }}</small></div> }
       </div>
     }
@@ -46,7 +51,7 @@
       <div class="sm-list__head">
         <label class="sm-search">
           <i-tabler name="search" class="icon-16"></i-tabler>
-          <input type="text" [placeholder]="'d3.subscriptions.searchPlaceholder' | translate" [attr.aria-label]="'d3.subscriptions.searchPlaceholder' | translate"
+          <input type="text" [maxLength]="searchMax" [placeholder]="'d3.subscriptions.searchPlaceholder' | translate" [attr.aria-label]="'d3.subscriptions.searchPlaceholder' | translate"
             [value]="searchQuery" (input)="onSearchChange($any($event.target).value)" />
         </label>
       </div>
@@ -66,43 +71,65 @@
           <app-dashboard-empty icon="users" titleKey="d3.subscriptions.empty.title" descKey="d3.subscriptions.empty.desc"></app-dashboard-empty>
         }
       } @else {
+        <!-- BUG-4525: the rows are listbox options (one button each), so they can't hold table cells; every value
+             inside reads its own column name (tw-sr-only, kept off the row's direct children so the grid
+             columns don't shift), and this visual header stays hidden to avoid hearing it twice -->
         <div class="sm-lt is-head" aria-hidden="true">
           <span>{{ 'd3.subscriptions.table.facility' | translate }}</span>
           <span>{{ 'd3.subscriptions.table.activeServices' | translate }}</span>
           <span>{{ 'd3.subscriptions.table.fees' | translate }}</span>
           <span>{{ 'd3.subscriptions.table.status' | translate }}</span>
         </div>
-        <div class="sm-facs" role="listbox" [attr.aria-label]="'d3.subscriptions.listTitle' | translate">
+        <div class="sm-facs" role="listbox" appRovingFocus [attr.aria-label]="'d3.subscriptions.listTitle' | translate">
           @for (account of accounts; track account.id; let i = $index) {
             <button type="button" class="sm-fac sm-lt" role="option" [attr.aria-selected]="selectedAccount?.id === account.id" [style.--d]="i" (click)="select(account)">
               <span class="sm-fac__id">
                 <span class="sm-fac__av">{{ initials(account.facilityName) }}</span>
                 <span class="sm-fac__text">
+                  <span class="tw-sr-only">{{ 'd3.subscriptions.table.facility' | translate }}: </span>
                   <!-- dir=auto: a Latin name in /ar is cut at its end, not its start; title only while cut (BUG-3123) -->
                   <b dir="auto" d3TruncateTitle>{{ account.facilityName }}</b>
-                  @if (sinceOf(account); as since) { <small d3TruncateTitle>{{ 'd3.subscriptions.layout.since' | translate: { date: since } }}</small> }
+                  <!-- The category tells merchants with the same name apart (BUG-3925) -->
+                  @let since = sinceOf(account);
+                  @if (account.category || since) {
+                    <small d3TruncateTitle>
+                      @if (account.category) { <span dir="auto">{{ account.category }}</span> }
+                      @if (account.category && since) { · }
+                      @if (since) { {{ 'd3.subscriptions.layout.since' | translate: { date: since } }} }
+                    </small>
+                  }
                 </span>
               </span>
               <span class="sm-fac__svcs">
+                <span class="tw-sr-only">{{ 'd3.subscriptions.table.activeServices' | translate }}: </span>
                 @if (account.activeServices.length) {
                   <!-- Active lines only, as icons; lapsed ones are listed in the statement (BUG-2416) -->
                   <span class="sm-stack" aria-hidden="true">
                     @for (svc of account.activeServices.slice(0, 3); track $index) {
-                      <span [title]="svc.name"><i-tabler [name]="svc.icon" class="icon-12"></i-tabler></span>
+                      <span [title]="svc.propertyName ? svc.name + ' · ' + svc.propertyName : svc.name"><i-tabler [name]="svc.icon" class="icon-12"></i-tabler></span>
                     }
                   </span>
                 }
                 <em>{{ fmt(account.activeCount) }}</em>
               </span>
               <span class="sm-fac__fee">
+                <span class="tw-sr-only">{{ 'd3.subscriptions.table.fees' | translate }}: </span>
                 @if (singleActiveService(account); as only) {
                   <ng-container *ngTemplateOutlet="linePrice; context: { $implicit: only }"></ng-container>
                 } @else {
-                  <b>{{ fmtPrecise(account.feesAmountValue) }}<img [src]="currencyIconSrc" [alt]="currencyIconAlt" class="sm-riyal" [class.is-en]="currencyIconEn" /></b>
-                  <small>{{ 'd3.subscriptions.table.feesPerMonth' | translate }}</small>
+                  <!-- Never "0 per month" for a paying merchant; packs aren't in the figure (BUG-3815) -->
+                  @switch (account.feesSummary) {
+                    @case ('free') { <b>{{ 'd3.subscriptions.detail.free' | translate }}</b> }
+                    @case ('usage') { <b>{{ 'd3.subscriptions.table.usageBased' | translate }}</b> }
+                    @default {
+                      <b>{{ fmtPrecise(account.feesAmountValue) }}<img [src]="currencyIconSrc" [alt]="currencyIconAlt" class="sm-riyal" [class.is-en]="currencyIconEn" /></b>
+                      <small>{{ 'd3.subscriptions.table.feesPerMonth' | translate }}</small>
+                      @if (account.feesSummary === 'monthlyPlusPacks') { <small>{{ 'd3.subscriptions.table.plusPacks' | translate }}</small> }
+                    }
+                  }
                 }
               </span>
-              <span class="sm-dot" [class.is-on]="account.status === 'active'">{{ account.statusLabel || (('d3.subscriptions.status.' + account.status) | translate) }}</span>
+              <span class="sm-dot" [class.is-on]="account.status === 'active'"><span class="tw-sr-only">{{ 'd3.subscriptions.table.status' | translate }}: </span>{{ account.statusLabel || (('d3.subscriptions.status.' + account.status) | translate) }}</span>
             </button>
           }
         </div>
@@ -141,14 +168,22 @@
               <div class="sm-stmt__id">
                 <small>{{ 'd3.subscriptions.layout.statement' | translate }}</small>
                 <h2>{{ a.facilityName }}</h2>
+                @if (a.category) { <small class="sm-stmt__cat" dir="auto">{{ a.category }}</small> }
               </div>
               <div class="sm-stmt__total">
                 <small>{{ 'd3.subscriptions.layout.currentFees' | translate }}</small>
                 @if (singleActiveService(a); as only) {
                   <div class="is-light"><ng-container *ngTemplateOutlet="linePrice; context: { $implicit: only }"></ng-container></div>
                 } @else {
-                  <b>{{ fmtPrecise(a.feesAmountValue) }}<img [src]="currencyIconSrc" [alt]="currencyIconAlt" class="sm-riyal is-light" [class.is-en]="currencyIconEn" /></b>
-                  <em>{{ 'd3.subscriptions.table.feesPerMonth' | translate }}</em>
+                  @switch (a.feesSummary) {
+                    @case ('free') { <b>{{ 'd3.subscriptions.detail.free' | translate }}</b> }
+                    @case ('usage') { <b>{{ 'd3.subscriptions.table.usageBased' | translate }}</b> }
+                    @default {
+                      <b>{{ fmtPrecise(a.feesAmountValue) }}<img [src]="currencyIconSrc" [alt]="currencyIconAlt" class="sm-riyal is-light" [class.is-en]="currencyIconEn" /></b>
+                      <em>{{ 'd3.subscriptions.table.feesPerMonth' | translate }}</em>
+                      @if (a.feesSummary === 'monthlyPlusPacks') { <em>{{ 'd3.subscriptions.table.plusPacks' | translate }}</em> }
+                    }
+                  }
                 }
               </div>
             </div>
@@ -200,6 +235,8 @@
     </span>
     <div class="sm-line__text">
       <b>{{ svc.name }}</b>
+      <!-- Per-property lines (one per property) are told apart by the property (BUG-3925) -->
+      @if (svc.propertyName) { <small class="sm-line__prop"><i-tabler name="building" class="icon-12" aria-hidden="true"></i-tabler><span dir="auto">{{ svc.propertyName }}</span></small> }
       <small>{{ svc.categoryLabel }}@if (svc.periodLabel !== '-') { · {{ svc.periodLabel }} }</small>
       <small>
         @if (svc.expired) {

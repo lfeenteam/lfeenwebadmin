@@ -198,7 +198,7 @@
   }
 
   &.state-stopped {
-    color: var(--d3-red-600);
+    color: var(--d3-danger-text);
     background-color: var(--d3-red-50);
     border-color: var(--d3-red-200);
   }
@@ -883,10 +883,30 @@
   .table-responsive { overflow-x: visible; }
 
   .section-table {
+    // Block, not table: auto table layout grows to the longest unbreakable
+    // line and pushes the cards past the section (page scrolls sideways).
+    display: block;
     min-width: 0;
     width: 100%;
 
     thead { display: none; }
+
+    // The global `.table-responsive td { white-space: nowrap }` is meant for the
+    // scrollable desktop table; in stacked cards long names must wrap instead.
+    td:not(.date-cell) {
+      white-space: normal;
+      overflow-wrap: anywhere;
+      min-width: 0;
+    }
+
+    // Plan badge shows the tier name, which can be long: wrap inside the card.
+    // border-box keeps the badge padding within max-width.
+    .plan-badge {
+      white-space: normal;
+      overflow-wrap: anywhere;
+      max-width: 100%;
+      box-sizing: border-box;
+    }
 
     tbody, tr, td { display: block; width: 100%; }
 

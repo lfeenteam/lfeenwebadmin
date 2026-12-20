@@ -9,8 +9,8 @@ import { settingsViewGuard } from './guards/settings-view.guard';
 import { cancellationRefundsViewGuard } from './guards/cancellation-refunds-view.guard';
 import { settlementDebtsRedirectGuard } from './guards/settlement-debts-redirect.guard';
 import { serviceFaqRedirectGuard } from './guards/service-faq-redirect.guard';
-import { pageAccessGuard, pageWriteGuard, permissionGuard } from './guards/page-access.guard';
-import { canOpenDemoSignupLinks, canOpenWalletApprovals, hasPermission } from './guards/page-access';
+import { pageAccessGuard, pageActionGuard, permissionGuard } from './guards/page-access.guard';
+import { ADD_ROLE_PERMISSIONS, canOpenDemoSignupLinks, canOpenWalletApprovals, hasPermission } from './guards/page-access';
 import { unsavedChangesGuard } from './guards/unsaved-changes.guard';
 import {
   agreementsViewGuard,
@@ -316,7 +316,7 @@ export const routes: Routes = [
               },
               {
                 path: 'team-management/add',
-                canActivate: [authGuard, pageFlagGuard('add-department'), pageAccessGuard('teamManagement'), pageWriteGuard('departments')],
+                canActivate: [authGuard, pageFlagGuard('add-department'), pageAccessGuard('teamManagement'), pageActionGuard('departments.create')],
                 loadComponent: () =>
                   import(
                     './pages/dashboards/dashboard3/pages-d3/team-management/components/add-department/add-department.component'
@@ -418,6 +418,7 @@ export const routes: Routes = [
               {
                 path: 'demo-accounts/signup-links/new',
                 canActivate: [authGuard, pageFlagGuard('demo-accounts'), pageAccessGuard('demoAccounts'), permissionGuard(canOpenDemoSignupLinks)],
+                canDeactivate: [unsavedChangesGuard],
                 loadComponent: () =>
                   import(
                     './pages/dashboards/dashboard3/pages-d3/demo-accounts/demo-signup-links/signup-links-create/signup-links-create.component'
@@ -449,6 +450,7 @@ export const routes: Routes = [
               {
                 path: 'demo-accounts/:id/resend',
                 canActivate: [authGuard, pageFlagGuard('demo-accounts'), pageAccessGuard('demoAccounts'), permissionGuard(p => hasPermission(p, 'demoaccounts.manage'))],
+                canDeactivate: [unsavedChangesGuard],
                 loadComponent: () =>
                   import(
                     './pages/dashboards/dashboard3/pages-d3/demo-accounts/demo-account-resend/demo-account-resend.component'
@@ -474,6 +476,7 @@ export const routes: Routes = [
                   titleKey: 'd3.demoAccounts.detailsTitle',
                   breadcrumbKey: 'd3.demoAccounts.title',
                   breadcrumbRoute: 'demo-accounts',
+                  breadcrumbKeepListQuery: true,
                   showBack: true,
                   recreateOnParamChange: true
                 },
@@ -547,6 +550,8 @@ export const routes: Routes = [
                 path: 'control-center',
                 // authGuard first: it may refresh the token, which reloads the permissions.
                 canActivate: [authGuard, pageFlagGuard('control-center'), appRuntimeViewGuard],
+                // BUG-4245: unsaved maintenance / release / alert-threshold edits.
+                canDeactivate: [unsavedChangesGuard],
                 loadComponent: () =>
                   import(
                     './pages/dashboards/dashboard3/pages-d3/control-center/control-center.component'
@@ -992,7 +997,7 @@ export const routes: Routes = [
               },
               {
                 path: 'permissions/:id/add-role',
-                canActivate: [authGuard, pageFlagGuard('permissions'), pageAccessGuard('permissions'), pageWriteGuard('roles')],
+                canActivate: [authGuard, pageFlagGuard('permissions'), pageAccessGuard('permissions'), pageActionGuard(...ADD_ROLE_PERMISSIONS)],
                 canDeactivate: [unsavedChangesGuard],
                 loadComponent: () =>
                   import(
@@ -1009,6 +1014,7 @@ export const routes: Routes = [
               {
                 path: 'permissions/:id/role/:roleId',
                 canActivate: [authGuard, pageFlagGuard('permissions'), pageAccessGuard('permissions')],
+                canDeactivate: [unsavedChangesGuard],
                 loadComponent: () =>
                   import(
                     './pages/dashboards/dashboard3/pages-d3/permissions/role-permissions/role-permissions.component'
@@ -1041,7 +1047,7 @@ export const routes: Routes = [
               // Components kept on disk under pages-d3/all-permissions & pages-d3/permission-groups.
               {
                 path: 'roles/add',
-                canActivate: [authGuard, pageAccessGuard('roles'), pageWriteGuard('roles')],
+                canActivate: [authGuard, pageAccessGuard('roles'), pageActionGuard(...ADD_ROLE_PERMISSIONS)],
                 canDeactivate: [unsavedChangesGuard],
                 loadComponent: () =>
                   import(
@@ -1058,6 +1064,7 @@ export const routes: Routes = [
               {
                 path: 'roles/:roleId',
                 canActivate: [authGuard, pageAccessGuard('roles')],
+                canDeactivate: [unsavedChangesGuard],
                 loadComponent: () =>
                   import(
                     './pages/dashboards/dashboard3/pages-d3/permissions/role-permissions/role-permissions.component'
@@ -1071,25 +1078,16 @@ export const routes: Routes = [
                 },
               },
               {
+                // BUG-4497: the old assign page is gone (assigning happens in the complaints list
+                // now). Old links open the ticket itself, so an unknown id shows "Ticket not found"
+                // instead of the generic 404 page.
                 path: 'complaints/:id/assign',
-                canActivate: [authGuard, pageAccessGuard('complaints'), pageWriteGuard(['complaints', 'clienttickets', 'hosttickets', 'tickets'])],
-                loadComponent: () =>
-                  import(
-                    './pages/dashboards/dashboard3/pages-d3/complaint-management/components/assign-employee-page/assign-employee-page.component'
-                  ).then((m) => m.AssignEmployeePageComponent),
-                data: {
-                  header: 'page',
-                  titleKey: 'd3.complaints.assignDialog.title',
-                  breadcrumbKey: 'd3.complaints.title',
-                  breadcrumbRoute: 'complaints',
-                  showBack: true,
-                  showLive: false,
-                  showDate: false,
-                },
+                redirectTo: 'complaints/:id',
               },
               {
                 // A complaint against an employee (api/complaints) — not a ticket, so it
-                // has its own read-only page and no "Close & resolve" button (BUG-2813).
+                // has its own page (BUG-2813). Read-only with Complaints.View; status,
+                // investigator and notes need Complaints.Manage, checked on the page (BUG-4119).
                 path: 'complaints/employee/:id',
                 canActivate: [authGuard, pageAccessGuard('complaints')],
                 loadComponent: () =>
@@ -1186,7 +1184,8 @@ export const routes: Routes = [
               },
               {
                 path: 'platform-offers/create',
-                canActivate: [authGuard, pageAccessGuard('platformOffers'), pageWriteGuard(['platformoffers', 'offers'])],
+                // BUG-4090: POST platform-offers needs PlatformOffers.Create, not just any offer permission.
+                canActivate: [authGuard, pageAccessGuard('platformOffers'), permissionGuard(p => hasPermission(p, 'platformoffers.create'))],
                 canDeactivate: [unsavedChangesGuard],
                 loadComponent: () =>
                   import(
@@ -1211,9 +1210,12 @@ export const routes: Routes = [
                   ).then((m) => m.PlatformOfferDetailComponent),
                 data: {
                   header: 'page',
-                  titleKey: 'd3.platformOffers.title',
+                  // BUG-4391: its own title (was the list's, so the header read "Platform Offers › Platform Offers");
+                  // the component replaces it with the offer's name once loaded.
+                  titleKey: 'd3.platformOffers.detailTitle',
                   breadcrumbKey: 'd3.platformOffers.title',
                   breadcrumbRoute: 'platform-offers',
+                  breadcrumbKeepListQuery: true,
                   showLive: false,
                   showDate: false,
                   showBack: true
@@ -1221,7 +1223,8 @@ export const routes: Routes = [
               },
               {
                 path: 'platform-offers/:id/edit',
-                canActivate: [authGuard, pageAccessGuard('platformOffers'), pageWriteGuard(['platformoffers', 'offers'])],
+                // BUG-4090: PUT platform-offers/{id} needs PlatformOffers.Update.
+                canActivate: [authGuard, pageAccessGuard('platformOffers'), permissionGuard(p => hasPermission(p, 'platformoffers.update'))],
                 canDeactivate: [unsavedChangesGuard],
                 loadComponent: () =>
                   import(

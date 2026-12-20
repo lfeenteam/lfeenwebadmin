@@ -3,7 +3,7 @@
   <div class="intro-card">
     <div class="intro-icon"><i-tabler name="shield-check" class="icon-20"></i-tabler></div>
     <div>
-      <h3>{{ 'd3.wallet.approvals.introTitle' | translate }}</h3>
+      <h3 #listHeading tabindex="-1">{{ 'd3.wallet.approvals.introTitle' | translate }}</h3>
       <p>{{ 'd3.wallet.approvals.introDesc' | translate }}</p>
     </div>
     <button type="button" class="refresh-btn" [disabled]="loading" (click)="load()"
@@ -20,21 +20,23 @@
     <div class="table-responsive">
       <table class="table approvals-table m-0">
         <colgroup>
-          <col style="width: 16%">
+          <col style="width: 14%">
           <col style="width: 15%">
-          <col style="width: 12%">
           <col style="width: 11%">
-          <col style="width: 22%">
-          <col style="width: 24%">
+          <col style="width: 15%">
+          <col style="width: 9%">
+          <col style="width: 15%">
+          <col style="width: 21%">
         </colgroup>
         <thead>
           <tr>
             <th>{{ 'd3.wallet.approvals.requestedAt' | translate }}</th>
             <th>{{ 'd3.wallet.approvals.merchant' | translate }}</th>
             <th>{{ 'd3.wallet.table.amount' | translate }}</th>
+            <th>{{ 'd3.wallet.approvals.balance' | translate }}</th>
             <th>{{ 'd3.wallet.table.category' | translate }}</th>
             <th>{{ 'd3.wallet.adjust.reasonLabel' | translate }}</th>
-            <th></th>
+            <th><span class="tw-sr-only">{{ 'common.actions' | translate }}</span></th>
           </tr>
         </thead>
         <tbody>
@@ -49,7 +51,14 @@
               </td>
               <td class="p-24">
                 <span class="mobile-field-label">{{ 'd3.wallet.approvals.merchant' | translate }}</span>
-                <a class="merchant-link" [routerLink]="['/d3/wallet', row.item.merchantAccountId]">{{ row.merchantLabel }}</a>
+                @if (row.item.accountId) {
+                  <a class="merchant-link" dir="auto" [routerLink]="['/', currentLang, 'd3', 'wallet', row.item.accountId]" [title]="row.item.accountId">{{ row.merchantLabel }}</a>
+                } @else {
+                  <span>{{ row.merchantLabel }}</span>
+                }
+                @if (row.merchantIdHint) {
+                  <span class="entry-meta merchant-id" dir="ltr">{{ row.merchantIdHint }}</span>
+                }
               </td>
               <td class="p-24">
                 <span class="mobile-field-label">{{ 'd3.wallet.table.amount' | translate }}</span>
@@ -57,6 +66,33 @@
                   {{ row.isCredit ? '+' : '−' }}{{ fmtAmount(row.amount) }}
                   <img [src]="currencyIconSrc" alt="" class="riyal-icon-sm" [class.is-text-currency]="isTextCurrency">
                 </span>
+              </td>
+              <td class="p-24">
+                <span class="mobile-field-label">{{ 'd3.wallet.approvals.balance' | translate }}</span>
+                @if (row.currentBalance !== null || row.balanceAfter !== null) {
+                  <span class="balance-line">
+                    <span class="balance-label">{{ 'd3.wallet.approvals.currentBalance' | translate }}</span>
+                    <span class="balance-value">
+                      {{ fmtBalance(row.currentBalance) }}
+                      <img [src]="currencyIconSrc" alt="" class="riyal-icon-sm" [class.is-text-currency]="isTextCurrency">
+                    </span>
+                  </span>
+                  <span class="balance-line">
+                    <span class="balance-label">{{ 'd3.wallet.approvals.balanceAfter' | translate }}</span>
+                    <span class="balance-value" [class.is-negative]="row.insufficientBalance">
+                      {{ fmtBalance(row.balanceAfter) }}
+                      <img [src]="currencyIconSrc" alt="" class="riyal-icon-sm" [class.is-text-currency]="isTextCurrency">
+                    </span>
+                  </span>
+                } @else {
+                  <span class="entry-category">{{ emptyValue }}</span>
+                }
+                @if (row.insufficientBalance) {
+                  <span class="balance-warning" [title]="'d3.wallet.approvals.insufficientBalanceDesc' | translate">
+                    <i-tabler name="alert-triangle" class="icon-14"></i-tabler>
+                    {{ 'd3.wallet.approvals.insufficientBalance' | translate }}
+                  </span>
+                }
               </td>
               <td class="p-24">
                 <span class="mobile-field-label">{{ 'd3.wallet.table.category' | translate }}</span>
@@ -69,19 +105,32 @@
               <td class="p-24">
                 <div class="row-actions">
                   @if (row.attachments.length) {
+                    <!-- BUG-4132: signed links, so the reviewer can open the files before deciding. -->
                     <button type="button" class="row-action-btn" [matMenuTriggerFor]="attachmentsMenu"
-                            [attr.aria-label]="'d3.wallet.table.attachments' | translate">
+                            [attr.aria-label]="('d3.wallet.table.attachments' | translate) + ': ' + row.attachments.length"
+                            [title]="'d3.wallet.table.attachments' | translate">
                       <i-tabler name="paperclip" class="icon-16"></i-tabler>
                       <span class="attach-count">{{ row.attachments.length }}</span>
                     </button>
                     <mat-menu #attachmentsMenu="matMenu">
-                      @for (a of row.attachments; track a.id) {
-                        <a mat-menu-item [href]="a.url" target="_blank" rel="noopener">
-                          <i-tabler [name]="a.contentType === 'application/pdf' ? 'file-type-pdf' : 'photo'" class="icon-16"></i-tabler>
-                          <span>{{ a.fileName }}</span>
+                      @for (a of row.attachments; track $index) {
+                        <a mat-menu-item [href]="a.url" target="_blank" rel="noopener noreferrer">
+                          <i-tabler [name]="a.isPdf ? 'file-type-pdf' : 'photo'" class="icon-16"></i-tabler>
+                          <span dir="auto">{{ attachmentName(a, $index) }}</span>
+                          @if (a.sizeText) {
+                            <span class="attach-size" dir="ltr">({{ a.sizeText }})</span>
+                          }
                         </a>
                       }
                     </mat-menu>
+                  } @else if (row.attachmentCount) {
+                    <!-- An API without links (before BUG-4132) sends only a count. -->
+                    <span class="row-action-btn" role="img"
+                          [attr.aria-label]="('d3.wallet.table.attachments' | translate) + ': ' + row.attachmentCount"
+                          [title]="'d3.wallet.table.attachments' | translate">
+                      <i-tabler name="paperclip" class="icon-16"></i-tabler>
+                      <span class="attach-count">{{ row.attachmentCount }}</span>
+                    </span>
                   }
                   <button type="button" class="decision-btn decision-btn--reject" [disabled]="busy.has(row.item.id)" (click)="reject(row)">
                     {{ 'd3.wallet.approvals.reject' | translate }}
@@ -94,7 +143,7 @@
             </tr>
           } @empty {
             <tr>
-              <td colspan="6" class="p-0">
+              <td colspan="7" class="p-0">
                 @if (loadError) {
                   @if (forbidden) {
                     <app-dashboard-empty variant="error" icon="lock" titleKey="d3.wallet.approvals.loadTitle" descKey="d3.wallet.approvals.forbidden"></app-dashboard-empty>

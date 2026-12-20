@@ -7,6 +7,13 @@
     actionKey="d3.complaints.hostDetail.backToList" actionIcon="arrow-back-up"
     (action)="backToList()">
   </app-dashboard-empty>
+  } @else if (loadState() === 'forbidden') {
+  <!-- BUG-3836: 403 — no permission; a retry can't help, so only "back to list". -->
+  <app-dashboard-empty variant="error" icon="lock"
+    titleKey="d3.state.forbidden" descKey="d3.state.forbiddenDesc"
+    actionKey="d3.complaints.hostDetail.backToList" actionIcon="arrow-back-up"
+    (action)="backToList()">
+  </app-dashboard-empty>
   } @else if (loadState() === 'error') {
   <app-dashboard-empty variant="error"
     titleKey="d3.state.loadError" descKey="d3.state.loadErrorDesc"
@@ -33,7 +40,7 @@
       </div>
     }
 
-    @if (loadState() === 'ready' && !isClosed() && canManage()) {
+    @if (loadState() === 'ready' && !isClosed() && canClose()) {
       <button type="button" class="resolve-btn" (click)="openCloseDialog()">
         <i-tabler name="circle-check" class="icon-18"></i-tabler>
         {{ 'd3.complaints.chat.resolveBtn' | translate }}
@@ -53,7 +60,7 @@
           <span class="skel skel-text" style="width:85%;margin-bottom:8px"></span>
           <span class="skel skel-text" style="width:60%"></span>
         } @else if (ticket()) {
-          <h3>{{ 'd3.complaints.hostDetail.problemTitle' | translate }}: <bdi [attr.dir]="ticket()!.subject | textDir">{{ (ticket()!.subject || '').trim() ||('d3.complaints.subjects.none' | translate) }}</bdi></h3>
+          <h2 class="message-title">{{ 'd3.complaints.hostDetail.problemTitle' | translate }}: <bdi [attr.dir]="ticket()!.subject | textDir">{{ (ticket()!.subject || '').trim() ||('d3.complaints.subjects.none' | translate) }}</bdi></h2>
           <p [attr.dir]="ticket()!.initialMessage.body | textDir">{{ ticket()!.initialMessage.body }}</p>
           @if (ticket()!.initialMessage.attachment) {
             <ng-container [ngTemplateOutlet]="attachmentCard" [ngTemplateOutletContext]="{ att: ticket()!.initialMessage.attachment }"></ng-container>
@@ -158,7 +165,7 @@
       </div>
 
       <!-- Reply input -->
-      @if (!readOnly() && canManage()) {
+      @if (!readOnly() && canReply()) {
         <section class="reply-section">
           <h3>
             <i-tabler name="corner-up-left" class="icon-16"></i-tabler>
@@ -221,9 +228,9 @@
       @if (readOnly()) {
         <div class="resolved-notice-bar">
           <i-tabler name="circle-check" class="icon-16"></i-tabler>
-          {{ 'd3.complaints.closeDialog.closedBanner' | translate }}
+          <span>{{ closedBannerText }}</span>
         </div>
-      } @else if (canManage()) {
+      } @else if (canReply()) {
         <div class="notice-bar">
           <i-tabler name="info-circle" class="icon-14"></i-tabler>
           {{ 'd3.complaints.hostDetail.notice' | translate }}
@@ -235,7 +242,7 @@
     <!-- Side panel: ticket facts and the two parties -->
     <aside class="detail-side">
       <section class="side-card">
-        <h3 class="side-title">{{ 'd3.complaints.hostDetail.detailsTitle' | translate }}</h3>
+        <h2 class="side-title">{{ 'd3.complaints.hostDetail.detailsTitle' | translate }}</h2>
         <!-- Summary strip -->
         <section class="summary-strip">
           <div class="summary-item">
@@ -290,7 +297,7 @@
       </section>
 
       <section class="side-card">
-        <h3 class="side-title">{{ 'd3.complaints.hostDetail.partiesTitle' | translate }}</h3>
+        <h2 class="side-title">{{ 'd3.complaints.hostDetail.partiesTitle' | translate }}</h2>
         <!-- Host profile -->
         <section class="host-profile">
           @if (loading()) {
@@ -309,23 +316,38 @@
               </div>
             </div>
           } @else if (ticket()) {
+            <!-- BUG-4108: the account (business) the ticket was opened from -->
             <div class="host-profile-item">
-              <div class="host-avatar">{{ getInitials(accountDisplayName) }}</div>
-              <div>
-                <h2 class="host-name-row">
-                  <span>{{ accountDisplayName }}</span>
+              <div class="host-avatar">
+                <i-tabler name="building-store" class="icon-18"></i-tabler>
+              </div>
+              <div class="party-text">
+                <h3 class="host-name-row">
+                  @if (accountName && accountLink) {
+                    <a class="account-link" dir="auto" [routerLink]="accountLink" [title]="accountName">
+                      <span>{{ accountName }}</span>
+                      <i-tabler name="external-link" class="icon-16 link-hint"></i-tabler>
+                    </a>
+                  } @else if (accountName) {
+                    <span dir="auto">{{ accountName }}</span>
+                  } @else {
+                    <span class="account-unknown">{{ 'd3.complaints.hostDetail.accountUnknown' | translate }}</span>
+                  }
+                </h3>
+                <p>{{ 'd3.complaints.hostDetail.accountRole' | translate }}</p>
+              </div>
+            </div>
+            <!-- The user who opened it (host or worker) -->
+            <div class="host-profile-item">
+              <div class="host-avatar host-avatar-alt">{{ getInitials(openerName) }}</div>
+              <div class="party-text">
+                <h3 class="host-name-row">
+                  <span dir="auto">{{ openerName }}</span>
                   @if (isFromWorker) {
                     <span class="worker-badge">{{ workerLabel }}</span>
                   }
-                </h2>
+                </h3>
                 <p>{{ hostSubtitle }}</p>
-              </div>
-            </div>
-            <div class="host-profile-item">
-              <div class="host-avatar host-avatar-alt">{{ getInitials(ticket()!.initialMessage.senderName) }}</div>
-              <div>
-                <h2>{{ ticket()!.initialMessage.senderName }}</h2>
-                <p>{{ senderRoleLabel(ticket()!.initialMessage) }}</p>
               </div>
             </div>
           }
@@ -385,21 +407,29 @@
   <!-- Close dialog — داخل الـ root div عشان ما يتقطعش -->
   @if (showCloseDialog()) {
     <div class="dialog-backdrop" (click)="cancelClose()">
-      <div class="close-dialog" [dir]="currentDir" (click)="$event.stopPropagation()">
+      <!-- BUG-4093: a real modal — focus moves in and stays in, Esc closes, and focus goes back
+           to the button that opened it (cdkTrapFocusAutoCapture restores it on close). -->
+      <div class="close-dialog" [dir]="currentDir"
+           role="dialog" aria-modal="true"
+           aria-labelledby="host-close-dialog-title" aria-describedby="host-close-dialog-desc"
+           cdkTrapFocus [cdkTrapFocusAutoCapture]="true"
+           (click)="$event.stopPropagation()">
 
         <div class="close-dialog-header">
-          <span class="close-dialog-icon">
+          <span class="close-dialog-icon" aria-hidden="true">
             <i-tabler name="alert-circle" class="icon-24"></i-tabler>
           </span>
           <div>
-            <h2>{{ 'd3.complaints.closeDialog.title' | translate }}</h2>
-            <p>{{ 'd3.complaints.closeDialog.desc' | translate }}</p>
+            <h2 id="host-close-dialog-title">{{ 'd3.complaints.closeDialog.title' | translate }}</h2>
+            <p id="host-close-dialog-desc">{{ 'd3.complaints.closeDialog.desc' | translate }}</p>
           </div>
         </div>
 
         <div class="close-dialog-note">
-          <label>{{ 'd3.complaints.closeDialog.noteLabel' | translate }} <span>{{ 'd3.complaints.closeDialog.optional' | translate }}</span></label>
+          <label for="host-close-dialog-note">{{ 'd3.complaints.closeDialog.noteLabel' | translate }} <span>{{ 'd3.complaints.closeDialog.optional' | translate }}</span></label>
           <textarea
+            id="host-close-dialog-note"
+            cdkFocusInitial
             [(ngModel)]="closeNote"
             [placeholder]="'d3.complaints.closeDialog.notePlaceholder' | translate"></textarea>
         </div>
@@ -418,9 +448,9 @@
             [disabled]="closingTicket()"
             (click)="confirmClose()">
             @if (closingTicket()) {
-              <span class="reply-spinner"></span>
+              <span class="reply-spinner" aria-hidden="true"></span>
             } @else {
-              <i-tabler name="circle-check" class="icon-16"></i-tabler>
+              <i-tabler name="circle-check" class="icon-16" aria-hidden="true"></i-tabler>
             }
             {{ 'd3.complaints.closeDialog.confirm' | translate }}
           </button>

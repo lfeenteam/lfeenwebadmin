@@ -26,6 +26,8 @@ import {
 import { ReviewConfirmDialogComponent } from '../build-review/review-confirm-dialog/review-confirm-dialog.component';
 import { HasUnsavedChanges } from 'src/app/guards/unsaved-changes.guard';
 import { confirmLeaveUnsaved } from 'src/app/utils/confirm-leave-unsaved.util';
+import { NumericInputDirective } from '../../directives/numeric-input.directive';
+import { FieldErrorDirective } from '../../directives/field-error.directive';
 
 type GeneralField = keyof UpdatePlatformGeneralSettings;
 
@@ -46,6 +48,8 @@ const GENERAL_MAX_LENGTH: Record<GeneralField, number> = {
 };
 const GENERAL_FIELD_ORDER: GeneralField[] = ['platformName', 'platformUrl', 'supportEmail', 'timeZone'];
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+/** An enabled review reward must be worth at least 1 point. */
+const REWARD_MIN_AMOUNT_KEY = 'd3.settings.reviewReward.errors.minAmount';
 
 interface ActiveSession {
   id: string;
@@ -68,7 +72,7 @@ interface LoginLog {
 @Component({
   selector: 'app-platform-settings',
   standalone: true,
-  imports: [CommonModule, FormsModule, TablerIconsModule, TranslateModule, MaterialModule],
+  imports: [CommonModule, FormsModule, TablerIconsModule, TranslateModule, MaterialModule, NumericInputDirective, FieldErrorDirective],
   templateUrl: './platform-settings.component.html',
   styleUrl: './platform-settings.component.scss'
 })
@@ -100,6 +104,9 @@ export class PlatformSettingsComponent implements OnInit, OnDestroy, HasUnsavedC
   readonly generalError = signal(false);
   readonly saving = signal(false);
   fieldErrors: Partial<Record<GeneralField, string>> = {};
+  /** Fields the API keeps fixed platform-wide (BUG-4131): shown read-only, sent back unchanged. */
+  readonly lockedFields = signal<ReadonlySet<GeneralField>>(new Set());
+  readonly hasLockedFields = computed(() => this.lockedFields().size > 0);
 
   // Platform notification switches — GET/PUT /api/settings/notifications
   readonly notifications = signal<PlatformNotificationSetting[]>([]);
@@ -123,6 +130,19 @@ export class PlatformSettingsComponent implements OnInit, OnDestroy, HasUnsavedC
   readonly rewardEditable = computed(() => this.canManage() && !!this.reward() && !this.reward()!.isReadOnly);
   readonly rewardMax = computed(() => this.reward()?.maxAmountSar || REVIEW_REWARD_LIMITS.max);
   readonly rewardDefault = computed(() => this.reward()?.defaultAmountSar || REVIEW_REWARD_LIMITS.defaultAmount);
+  /**
+   * Smallest amount worth at least 1 point. The server's minAmountSar when sent; otherwise the
+   * smallest whole-halala amount strictly above half a point, since the backend rounds .5 to even
+   * (0.025 / 0.05 = 0.5 → 0 points). 0.05 SAR per point → 0.03.
+   */
+  readonly rewardMin = computed(() => {
+    const saved = this.reward();
+    if (saved?.minAmountSar && saved.minAmountSar > 0) return saved.minAmountSar;
+    if (!saved || !(saved.pointsToSarRate > 0)) return 0.01;
+    // toFixed drops float noise (0.05 * 50 = 2.5000000000000004) before flooring.
+    const halfPointInHalalas = Number((saved.pointsToSarRate * 50).toFixed(6));
+    return (Math.floor(halfPointInHalalas) + 1) / 100;
+  });
 
   // Security — 2FA, sessions and the login log below are sample data with no API
   // behind them, so the tab shows "coming soon" until this is wired.
@@ -246,6 +266,10 @@ export class PlatformSettingsComponent implements OnInit, OnDestroy, HasUnsavedC
     });
   }
 
+  isLocked(field: GeneralField): boolean {
+    return this.lockedFields().has(field);
+  }
+
   clearFieldError(field: GeneralField): void {
     if (this.fieldErrors[field]) this.fieldErrors = { ...this.fieldErrors, [field]: undefined };
   }
@@ -284,17 +308,21 @@ export class PlatformSettingsComponent implements OnInit, OnDestroy, HasUnsavedC
   onSave(): void {
     if (!this.canManage() || this.saving()) return;
 
-    // Full replace: all four fields every time.
+    // Full replace: all four fields every time. Locked fields go back exactly as the server sent them.
+    const saved = this.savedGeneral;
+    const pick = (field: GeneralField, value: string) => (this.isLocked(field) && saved ? saved[field] : value);
     const body: UpdatePlatformGeneralSettings = {
       platformName: this.form.platformName.trim(),
-      platformUrl: this.form.platformUrl.trim(),
-      supportEmail: this.form.supportEmail.trim(),
-      timeZone: this.form.timeZone,
+      platformUrl: pick('platformUrl', this.form.platformUrl.trim()),
+      supportEmail: pick('supportEmail', this.form.supportEmail.trim()),
+      timeZone: pick('timeZone', this.form.timeZone),
     };
     const errors = this.validateGeneral(body);
     const firstInvalid = GENERAL_FIELD_ORDER.find(f => errors[f]);
     if (firstInvalid) {
       this.fieldErrors = errors;
+      // Render first so the field is already marked and linked to its message when focus lands (BUG-4210).
+      this.cdr.detectChanges();
       document.getElementById(firstInvalid)?.focus();
       return;
     }
@@ -356,6 +384,17 @@ export class PlatformSettingsComponent implements OnInit, OnDestroy, HasUnsavedC
     return Math.round(Number((amount / saved.pointsToSarRate).toFixed(6)));
   }
 
+  /**
+   * Live warning while the switch is on and the amount is under 1 point, shown instead of
+   * "= 0 points". Also covers older saved data below the minimum.
+   */
+  get rewardMinError(): string | null {
+    if (!this.rewardEnabled || !this.reward()) return null;
+    return this.rewardValidationKey(this.rewardAmount) === REWARD_MIN_AMOUNT_KEY
+      ? this.translate.instant(REWARD_MIN_AMOUNT_KEY, { min: this.rewardMin() })
+      : null;
+  }
+
   get rewardPointsLabel(): string {
     return formatAppNumber(this.rewardPoints, this.translate.currentLang);
   }
@@ -412,9 +451,12 @@ export class PlatformSettingsComponent implements OnInit, OnDestroy, HasUnsavedC
     const errorKey = this.rewardValidationKey(amount);
     if (errorKey) {
       this.rewardFieldError = this.translate.instant(errorKey, {
-        min: REVIEW_REWARD_LIMITS.min,
+        min: errorKey === REWARD_MIN_AMOUNT_KEY ? this.rewardMin() : REVIEW_REWARD_LIMITS.min,
         max: this.rewardMax(),
       });
+      // From the save button too: land on the field so its reason is read out (BUG-4210).
+      this.cdr.detectChanges();
+      document.getElementById('rewardAmount')?.focus();
       return;
     }
     this.saveReward({ isEnabled: true, amountSar: amount as number });
@@ -436,6 +478,12 @@ export class PlatformSettingsComponent implements OnInit, OnDestroy, HasUnsavedC
         revertSwitch?.();
 
         if (err.status === 400) {
+          // The server's text for this one is English-only with the raw field name; show ours.
+          const code = err.error?.errorCode ?? err.error?.code;
+          if (code === 'REVIEW_REWARD_AMOUNT_TOO_SMALL') {
+            this.rewardFieldError = this.translate.instant(REWARD_MIN_AMOUNT_KEY, { min: this.rewardMin() });
+            return;
+          }
           const errors: { field?: string; message?: string }[] = Array.isArray(err.error?.errors) ? err.error.errors : [];
           const fieldMsg = errors.find(e => /amountsar$/i.test(e.field ?? '') && e.message)?.message;
           if (fieldMsg) {
@@ -457,12 +505,14 @@ export class PlatformSettingsComponent implements OnInit, OnDestroy, HasUnsavedC
     });
   }
 
-  /** Mirrors the backend rules (0–max, ≤ 2 decimals); above 0 while the switch is on. */
+  /** Mirrors the backend rules (0–max, ≤ 2 decimals, ≥ 1 point); above 0 while the switch is on. */
   private rewardValidationKey(amount: number | null): string | null {
     if (amount === null || amount === undefined || !isFinite(amount)) return 'd3.settings.reviewReward.errors.required';
     if (amount <= 0) return 'd3.settings.reviewReward.errors.aboveZero';
     if (amount > this.rewardMax()) return 'd3.settings.reviewReward.errors.range';
     if (Math.abs(amount * 100 - Math.round(amount * 100)) > 1e-6) return 'd3.settings.reviewReward.errors.decimals';
+    // Small epsilon so 0.03 typed by hand isn't refused against a computed 0.03.
+    if (amount < this.rewardMin() - 1e-9) return REWARD_MIN_AMOUNT_KEY;
     return null;
   }
 
@@ -472,12 +522,14 @@ export class PlatformSettingsComponent implements OnInit, OnDestroy, HasUnsavedC
     const errors: Partial<Record<GeneralField, string>> = {};
 
     for (const field of GENERAL_FIELD_ORDER) {
+      // Not editable here, so a local message would have no fix; the server still checks it.
+      if (this.isLocked(field)) continue;
       const value = body[field] ?? '';
       if (!value) errors[field] = t(`required.${field}`);
       else if (value.length > GENERAL_MAX_LENGTH[field]) errors[field] = t('maxLength', { max: GENERAL_MAX_LENGTH[field] });
     }
-    if (!errors.platformUrl && !this.isHttpUrl(body.platformUrl)) errors.platformUrl = t('urlInvalid');
-    if (!errors.supportEmail && !EMAIL_PATTERN.test(body.supportEmail)) errors.supportEmail = t('emailInvalid');
+    if (!this.isLocked('platformUrl') && !errors.platformUrl && !this.isHttpUrl(body.platformUrl)) errors.platformUrl = t('urlInvalid');
+    if (!this.isLocked('supportEmail') && !errors.supportEmail && !EMAIL_PATTERN.test(body.supportEmail)) errors.supportEmail = t('emailInvalid');
     return errors;
   }
 
@@ -505,6 +557,11 @@ export class PlatformSettingsComponent implements OnInit, OnDestroy, HasUnsavedC
       timeZone: res.timeZone ?? '',
     };
     this.savedGeneral = { ...this.form };
+    const locked = new Set<GeneralField>();
+    if (res.isTimeZoneReadOnly === true) locked.add('timeZone');
+    if (res.isPlatformUrlReadOnly === true) locked.add('platformUrl');
+    if (res.isSupportEmailReadOnly === true) locked.add('supportEmail');
+    this.lockedFields.set(locked);
     this.generalUpdatedAt.set(res.updatedAt);
     this.fieldErrors = {};
   }
@@ -517,7 +574,7 @@ export class PlatformSettingsComponent implements OnInit, OnDestroy, HasUnsavedC
   private get generalDirty(): boolean {
     const saved = this.savedGeneral;
     if (!saved) return false;
-    return GENERAL_FIELD_ORDER.some(f => (this.form[f] ?? '').trim() !== (saved[f] ?? '').trim());
+    return GENERAL_FIELD_ORDER.some(f => !this.isLocked(f) && (this.form[f] ?? '').trim() !== (saved[f] ?? '').trim());
   }
 
   hasUnsavedChanges(): boolean {

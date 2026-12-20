@@ -5,7 +5,7 @@
     <header class="fc-head">
       <span class="fc-head__ic"><i-tabler [name]="icon" class="icon-24"></i-tabler></span>
       <div class="fc-head__copy">
-        <h2 id="fc-title">{{ 'd3.featureSwitches.confirm.title' | translate: { name: name } }}</h2>
+        <h2 id="fc-title">{{ 'd3.featureSwitches.confirm.title' | translate: ({ name: name } | bidiIsolate) }}</h2>
         <p>{{ 'd3.featureSwitches.confirm.subtitle' | translate }}</p>
       </div>
       <button type="button" class="fc-close" (click)="close()" [disabled]="saving" [attr.aria-label]="'d3.featureSwitches.close' | translate">
@@ -58,10 +58,11 @@
         <span>{{ 'd3.featureSwitches.confirm.noteLabel' | translate }} <small>{{ 'd3.featureSwitches.confirm.optional' | translate }}</small></span>
         <textarea rows="3" [(ngModel)]="note" [disabled]="saving" [attr.maxlength]="noteMax"
           [class.is-invalid]="noteTooLong"
+          [appFieldError]="noteTooLong" fieldErrorId="fc-note-count"
           [placeholder]="'d3.featureSwitches.confirm.notePlaceholder' | translate"></textarea>
         <span class="fc-note__foot">
           <small><i-tabler name="history" class="icon-14"></i-tabler>{{ 'd3.featureSwitches.confirm.noteHint' | translate }}</small>
-          <small class="fc-note__count" [class.is-over]="noteTooLong">{{ fmt(noteLength) }} / {{ fmt(noteMax) }}</small>
+          <small class="fc-note__count" id="fc-note-count" [class.is-over]="noteTooLong">{{ fmt(noteLength) }} / {{ fmt(noteMax) }}</small>
         </span>
       </label>
 

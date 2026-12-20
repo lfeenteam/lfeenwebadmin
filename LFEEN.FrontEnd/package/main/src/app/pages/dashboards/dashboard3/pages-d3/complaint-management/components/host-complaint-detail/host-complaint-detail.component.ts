@@ -1,34 +1,40 @@
-import { Component, inject, signal, computed, OnInit, OnDestroy, effect, DestroyRef } from '@angular/core';
+import { Component, inject, signal, computed, OnInit, OnDestroy, effect, DestroyRef, HostListener } from '@angular/core';
+import { A11yModule } from '@angular/cdk/a11y';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
+import { HttpErrorResponse } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { PAGE_ACCESS, canAccessPage } from 'src/app/guards/page-access';
 import { Observable, Subject, catchError, combineLatest, map, of, startWith, switchMap, tap } from 'rxjs';
 import { TablerIconsModule } from 'angular-tabler-icons';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { ToastrService } from 'ngx-toastr';
 import { ComplaintService } from '../../services/complaint.service';
 import {
-  AR_DATE_LOCALE, COMPLAINT_PERMISSION_PREFIXES, ComplaintStatus, TICKET_ATTACHMENT_ACCEPT, TICKET_ATTACHMENT_MAX_BYTES,
+  AR_DATE_LOCALE, ComplaintStatus, TICKET_ATTACHMENT_ACCEPT, TICKET_ATTACHMENT_MAX_BYTES,
   TICKET_ATTACHMENT_NAME_MAX_LENGTH, TICKET_ATTACHMENT_URL_FRESH_MS, TicketAttachment, TicketDetail, TicketMessage,
-  findTicketAttachment, isClosedTicketStatus, ticketAttachmentRejection,
+  findTicketAttachment, isClosedTicketStatus, ticketAccount, ticketActions, ticketAttachmentRejection,
+  ticketClosure, ticketLastUpdate,
 } from '../../interfaces/complaint.model';
-import { PermissionService } from '../../../../services/permission.service';
 import { PageTitleOverrideService } from '../../../../services/page-title-override.service';
 import { LoginService } from '../../../../services/login/login.service';
 import { DashboardEmptyComponent } from '../../../../../../../components/dashboard3/dashboard-empty/dashboard-empty.component';
 import { TextDirPipe } from '../../../../../../../pipes/text-dir.pipe';
+import { nameInitials } from 'src/app/pages/dashboards/dashboard3/utils/user-initials.util';
+import { isForbiddenError } from 'src/app/pages/dashboards/dashboard3/utils/transport-error.util';
 
-type LoadState = 'loading' | 'ready' | 'notFound' | 'error';
+/** 'forbidden': the ticket read was refused with a 403 — "no permission", not a connection error (BUG-3836). */
+type LoadState = 'loading' | 'ready' | 'notFound' | 'forbidden' | 'error';
 
 type LoadResult =
   | { kind: 'ok'; detail: TicketDetail }
-  | { kind: 'notFound' | 'error' };
+  | { kind: 'notFound' | 'forbidden' | 'error' };
 
 @Component({
   selector: 'app-host-complaint-detail',
   standalone: true,
-  imports: [CommonModule, FormsModule, TablerIconsModule, TranslateModule, DashboardEmptyComponent, TextDirPipe],
+  imports: [A11yModule, CommonModule, FormsModule, RouterLink, TablerIconsModule, TranslateModule, DashboardEmptyComponent, TextDirPipe],
   templateUrl: './host-complaint-detail.component.html',
   styleUrl: './host-complaint-detail.component.scss'
 })
@@ -41,10 +47,17 @@ export class HostComplaintDetailComponent implements OnInit, OnDestroy {
   private loginService = inject(LoginService);
   private toastr = inject(ToastrService);
   private destroyRef = inject(DestroyRef);
-  private perms = inject(PermissionService);
-  /** BUG-2739: view-only admins can read the ticket but not reply to or close it. Kept
-   * apart from readOnly so an open ticket isn't shown with the "closed" banner. */
-  readonly canManage = computed(() => this.perms.canWrite(COMPLAINT_PERMISSION_PREFIXES));
+  /** BUG-2739 / BUG-4117: what this admin may do on a host ticket, one MerchantTickets
+   * permission per action — kept apart from readOnly so an open ticket isn't shown with
+   * the "closed" banner to a view-only admin. */
+  private readonly actions = computed(() => ticketActions(this.loginService.permissions(), 'host'));
+  /** «الرد الرسمي» and its send / attach — MerchantTickets.Reply. */
+  readonly canReply = computed(() => this.actions().reply);
+  /** «إغلاق وحل الشكوى» here and in the page header — MerchantTickets.Update. */
+  readonly canClose = computed(() => this.actions().update);
+  /** BUG-4108: the account name links to its page only for admins who can open account-management. */
+  private readonly canOpenAccounts = computed(() =>
+    canAccessPage(PAGE_ACCESS.accounts, this.loginService.permissions(), this.loginService.sidebar()));
 
   replyText       = '';
   closeNote       = '';
@@ -98,9 +111,9 @@ export class HostComplaintDetailComponent implements OnInit, OnDestroy {
 
     // Tell the page header (outside this component) to hide "Close & resolve" unless a ticket
     // is actually on screen (not while loading, not found or failed — BUG-2813), on a finished
-    // ticket, or for an admin who can't write tickets (BUG-2739).
+    // ticket, or for an admin who can't close tickets (BUG-2739, BUG-4117: MerchantTickets.Update).
     effect(() => this.service.detailReadOnly.set(
-      this.loadState() !== 'ready' || this.isClosed() || !this.canManage()));
+      this.loadState() !== 'ready' || this.isClosed() || !this.canClose()));
   }
 
   ngOnInit(): void {
@@ -118,7 +131,9 @@ export class HostComplaintDetailComponent implements OnInit, OnDestroy {
         : this.service.getTicketById(id).pipe(
             map((detail): LoadResult => ({ kind: 'ok', detail })),
             catchError(err => of<LoadResult>({
-              kind: err?.status === 404 || err?.status === 400 ? 'notFound' : 'error',
+              kind: err?.status === 404 || err?.status === 400 ? 'notFound'
+                : isForbiddenError(err) ? 'forbidden'
+                : 'error',
             })),
           )),
       takeUntilDestroyed(this.destroyRef),
@@ -169,8 +184,9 @@ export class HostComplaintDetailComponent implements OnInit, OnDestroy {
     this.loadState.set('loading');
   }
 
-  private get canWrite(): boolean {
-    return this.loadState() === 'ready' && !!this.ticket() && !!this.ticketId && !this.readOnly() && this.canManage();
+  /** A ticket is on screen and still open — whether this admin may act on it is checked apart. */
+  private get isWritable(): boolean {
+    return this.loadState() === 'ready' && !!this.ticket() && !!this.ticketId && !this.readOnly();
   }
 
   ngOnDestroy(): void {
@@ -183,15 +199,29 @@ export class HostComplaintDetailComponent implements OnInit, OnDestroy {
   }
 
   getInitials(name: string | null | undefined): string {
-    if (!name) return '';
-    return name.split(' ').slice(0, 2).map(w => w[0] ?? '').join('').toUpperCase();
+    return nameInitials(name, { fallback: '', singleWord: 1 });
   }
 
-  /** The API only returns `accountName` for some ticket sources — fall back to
-   * `createdByName` (always present) so the profile card never renders blank. */
-  get accountDisplayName(): string {
+  /** BUG-4108: the account (business) the ticket was opened from — SupportTicket.AccountId.
+   * Null on old tickets saved without one; never replaced by the user's name, which is
+   * shown as its own party (it used to appear twice, once as host and once as merchant). */
+  get accountName(): string | null {
+    return ticketAccount(this.ticket()).accountName;
+  }
+
+  /** Router commands to the account's review page — only when the ticket carries an
+   * account id and the admin can open account-management. */
+  get accountLink(): string[] | null {
+    const { accountId } = ticketAccount(this.ticket());
+    if (!accountId || !this.canOpenAccounts()) return null;
+    const lang = this.translate.currentLang === 'en' ? 'en' : 'ar';
+    return ['/', lang, 'd3', 'account-management', 'review', accountId];
+  }
+
+  /** The user who opened the ticket (host or worker). */
+  get openerName(): string {
     const t = this.ticket();
-    return t?.accountName || t?.createdByName || '-';
+    return t?.createdByName?.trim() || t?.initialMessage?.senderName?.trim() || '-';
   }
 
   formatDate(dateStr: string): string {
@@ -368,12 +398,39 @@ export class HostComplaintDetailComponent implements OnInit, OnDestroy {
     return t.propertyName ? `${role} · ${t.propertyName}` : role;
   }
 
+  /** BUG-4256: updatedAt / closedAtUtc / status changes count too — an auto-closed ticket
+   * used to show the date of its last message instead of the day it was closed. */
   get lastUpdateDate(): string {
-    const t = this.ticket();
-    if (!t) return '';
-    const all = [t.initialMessage, ...t.messages];
-    const last = all[all.length - 1];
-    return this.formatDate(last.createdAt);
+    const at = ticketLastUpdate(this.ticket());
+    return at ? this.formatDate(at) : '-';
+  }
+
+  /** How the finished ticket was finished — null while it is open (BUG-4256). */
+  readonly closure = computed(() => ticketClosure(this.ticket()));
+
+  /**
+   * BUG-4256: the read-only banner said "answered and closed successfully" however the ticket
+   * ended. A Closed ticket now says who closed it and when (the system for no merchant reply
+   * within 3 days, the merchant, or an admin). Resolved tickets, Closed tickets without a
+   * history entry, and the view-only mode keep the original text.
+   */
+  get closedBannerText(): string {
+    const c = this.closure();
+    const fallback = this.translate.instant('d3.complaints.closeDialog.closedBanner');
+    if (!c || c.kind !== 'closed' || c.by === 'unknown') return fallback;
+    const date = c.at ? this.formatDate(c.at) : '';
+    const base = 'd3.complaints.hostDetail.closedBy';
+    switch (c.by) {
+      case 'system':
+        return this.translate.instant(date ? `${base}.system` : `${base}.systemNoDate`, { date });
+      case 'merchant':
+        return this.translate.instant(date ? `${base}.merchant` : `${base}.merchantNoDate`, { date });
+      case 'admin':
+        if (c.byName) {
+          return this.translate.instant(date ? `${base}.admin` : `${base}.adminNoDate`, { name: c.byName, date });
+        }
+        return this.translate.instant(date ? `${base}.adminUnnamed` : `${base}.adminUnnamedNoDate`, { date });
+    }
   }
 
   trackById(_: number, item: TicketAttachment | TicketMessage): string {
@@ -411,7 +468,7 @@ export class HostComplaintDetailComponent implements OnInit, OnDestroy {
   sendReply(): void {
     const body = this.replyText.trim();
     const attachment = this.selectedFile();
-    if ((!body && !attachment) || this.sendingReply() || !this.canWrite) return;
+    if ((!body && !attachment) || this.sendingReply() || !this.isWritable || !this.canReply()) return;
 
     // Pin the target once: the whole assign → reply → refresh chain goes to the
     // ticket that was on screen when the admin pressed send.
@@ -444,20 +501,46 @@ export class HostComplaintDetailComponent implements OnInit, OnDestroy {
             });
           }
         },
-        error: () => {
+        error: err => {
           if (id !== this.ticketId) return;
           this.sendingReply.set(false);
-          this.toastr.error(this.translate.instant('d3.toast.errorOp'));
+          // BUG-3911: show the server's own reason (e.g. the ticket was closed elsewhere)
+          // and re-read the ticket so the page stops offering a reply it will refuse.
+          this.toastr.error(this.service.assignErrorMessage(err) ?? this.translate.instant('d3.toast.errorOp'));
+          this.refreshAfterRejectedWrite(id, err);
         },
       });
     });
   }
 
+  /**
+   * BUG-3911: there is no live update on this page, so the ticket can be closed elsewhere
+   * (by the host or another admin) while it is open here. When a write is refused as invalid
+   * or missing, re-read the ticket quietly — without resetting the page or the draft — so a
+   * now-closed ticket locks the reply box and the close button on its own. `onDone` is told
+   * whether the fresh ticket turned out closed.
+   */
+  private refreshAfterRejectedWrite(id: string, err: unknown, onDone?: (closed: boolean) => void): void {
+    const status = err instanceof HttpErrorResponse ? err.status : 0;
+    if (status !== 400 && status !== 404 && status !== 409) { onDone?.(false); return; }
+    this.service.getTicketById(id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: detail => {
+        if (id !== this.ticketId) return;
+        this.ticket.set(detail);
+        this.loadedAt = Date.now();
+        onDone?.(this.isClosed());
+      },
+      error: () => { if (id === this.ticketId) onDone?.(false); },
+    });
+  }
+
   /** Assigns the ticket to the current user only when they actually reply — merely
-   * viewing the ticket must not claim it and lock out reassignment. */
+   * viewing the ticket must not claim it and lock out reassignment. BUG-4117: skipped without
+   * MerchantTickets.Assign — the API would refuse it, and the reply doesn't need it (the API
+   * takes a reply on any open ticket, assigned or not). */
   private assignToCurrentUserIfUnassigned(id: string): Promise<void> {
     const t = this.ticket();
-    if (!t || t.assignedAdminUserId) return Promise.resolve();
+    if (!t || t.assignedAdminUserId || !this.actions().assign) return Promise.resolve();
     const user = this.loginService.getUser();
     if (!user?.userId) return Promise.resolve();
 
@@ -479,7 +562,7 @@ export class HostComplaintDetailComponent implements OnInit, OnDestroy {
   openCloseDialog(): void {
     // The header "resolve" button doesn't know the page state — never offer to
     // close a ticket that failed to load, doesn't exist, or is still loading.
-    if (!this.canWrite) return;
+    if (!this.isWritable || !this.canClose()) return;
     this.closeError.set(null);
     this.showCloseDialog.set(true);
   }
@@ -490,12 +573,21 @@ export class HostComplaintDetailComponent implements OnInit, OnDestroy {
     this.closeError.set(null);
   }
 
+  /** BUG-4093: Esc dismisses the close dialog — but not while the close request is in flight. */
+  @HostListener('document:keydown.escape')
+  onEscape(): void {
+    if (!this.showCloseDialog() || this.closingTicket()) return;
+    this.cancelClose();
+  }
+
   confirmClose(): void {
-    if (this.closingTicket() || !this.canWrite) return;
+    if (this.closingTicket() || !this.isWritable || !this.canClose()) return;
     const id = this.ticketId;
     this.closingTicket.set(true);
     this.closeError.set(null);
-    this.service.updateTicketStatus(id, '5', this.closeNote.trim() || undefined).subscribe({
+    // BUG-4117: the status goes by name — the API now hands it to the core as-is, and the core
+    // reads names ('Closed' is 5 in mapTicketStatus, the same outcome as before).
+    this.service.updateTicketStatus(id, 'Closed', this.closeNote.trim() || undefined).subscribe({
       next: () => {
         if (id !== this.ticketId) return;
         this.closingTicket.set(false);
@@ -505,10 +597,21 @@ export class HostComplaintDetailComponent implements OnInit, OnDestroy {
           queryParams: { tab: 'resolved' },
         });
       },
-      error: () => {
+      error: err => {
         if (id !== this.ticketId) return;
         this.closingTicket.set(false);
-        this.closeError.set(this.translate.instant('d3.complaints.closeDialog.error'));
+        // BUG-3911: the server's reason first; the generic text only when it sent none.
+        const message = this.service.assignErrorMessage(err) ?? this.translate.instant('d3.complaints.closeDialog.error');
+        this.closeError.set(message);
+        this.refreshAfterRejectedWrite(id, err, closed => {
+          // Already closed elsewhere: the dialog has nothing left to do — drop it and keep
+          // the reason visible as a toast while the page now shows the closed ticket.
+          if (!closed || !this.showCloseDialog()) return;
+          this.showCloseDialog.set(false);
+          this.closeNote = '';
+          this.closeError.set(null);
+          this.toastr.error(message);
+        });
       },
     });
   }

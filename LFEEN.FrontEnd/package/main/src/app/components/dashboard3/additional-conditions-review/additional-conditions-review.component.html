@@ -12,7 +12,7 @@
         </span>
         <div class="acg-ghead__text">
           <b>{{ g.name }}</b>
-          <small>{{ 'd3.additionalConditions.layout.conditionsCount' | translate: { count: g.items.length } }}</small>
+          <small>{{ 'd3.additionalConditions.layout.conditionsCount' | appPlural: g.items.length }}</small>
         </div>
         <button type="button" class="acg-link" (click)="openTarget.emit(g.first)">
           {{ 'd3.additionalConditions.actions.openTarget.' + scope | translate }}

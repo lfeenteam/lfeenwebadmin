@@ -14,12 +14,15 @@ import { BuildingWithUnits, UnitApiDetailItem, UnitCardItem, totalGuests } from 
 import { DashboardLoadingComponent } from 'src/app/components/dashboard3/dashboard-loading/dashboard-loading.component';
 import { PageTitleOverrideService } from '../../../services/page-title-override.service';
 import { PermissionService } from '../../../services/permission.service';
+import { REVIEW_PERMISSION } from 'src/app/guards/page-access';
 import { PageBreadcrumbTrailService } from '../../../services/page-breadcrumb-trail.service';
 import { ListingBanBannerComponent } from 'src/app/components/dashboard3/ban-listing/listing-ban-banner/listing-ban-banner.component';
 import { BanListingButtonComponent } from 'src/app/components/dashboard3/ban-listing/ban-listing-button/ban-listing-button.component';
 import { formatLocalizedNumber } from 'src/app/utils/pagination.util';
 import { UnitLoadStateComponent } from 'src/app/components/dashboard3/unit-load-state/unit-load-state.component';
 import { classifyLoadError, LoadFailure } from '../../../utils/api-error.util';
+import { REVIEW_FINAL_NOTES_MAX, reviewTextTooLongMessage } from '../../../interfaces/review-text-limits.model';
+import { AppPluralPipe } from 'src/app/pipes/app-plural.pipe';
 
 interface UnitReviewSection {
   key: string;
@@ -32,7 +35,7 @@ interface UnitReviewSection {
 @Component({
   selector: 'app-unit-review',
   standalone: true,
-  imports: [CommonModule, FormsModule, TablerIconsModule, TranslateModule, MaterialModule, DashboardLoadingComponent, ListingBanBannerComponent, BanListingButtonComponent, UnitLoadStateComponent],
+  imports: [CommonModule, FormsModule, TablerIconsModule, TranslateModule, MaterialModule, DashboardLoadingComponent, ListingBanBannerComponent, BanListingButtonComponent, UnitLoadStateComponent, AppPluralPipe],
   templateUrl: './unit-review.component.html',
   styleUrls: ['./unit-review.component.scss', './unit-review-layout.scss']
 })
@@ -46,6 +49,7 @@ export class UnitReviewComponent implements OnInit, OnDestroy {
   unitDetail: UnitApiDetailItem | undefined;
 
   finalNotes = '';
+  readonly finalNotesMax = REVIEW_FINAL_NOTES_MAX;
   buildingId = '';
   unitId = '';
   reviewDecisions: Record<string, UnitReviewDecision> = {};
@@ -176,7 +180,7 @@ export class UnitReviewComponent implements OnInit, OnDestroy {
   }
 
   // BUG-2739: an admin who can't write units views the review without decisions.
-  readonly canManage = computed(() => this.perms.canWrite('units'));
+  readonly canManage = computed(() => this.perms.has(REVIEW_PERMISSION.unit));
 
   get isReadOnly(): boolean {
     return this.isViewMode || !this.canManage();
@@ -366,6 +370,21 @@ export class UnitReviewComponent implements OnInit, OnDestroy {
     this.router.navigate(['../../../units'], { relativeTo: this.route });
   }
 
+  // BUG-4096: after a final decision, confirm it and land on the tab the unit moved to,
+  // narrowed to its building so the admin can see it there (not the whole platform list).
+  // The units page reads these params once and drops them from the URL.
+  private afterFinalDecision(messageKey: string, tab: 'published' | 'rejected'): void {
+    this.toastr.success(this.translate.instant(messageKey, { name: this.unit?.title ?? '' }));
+    const propertyId = this.unitDetail?.propertyId != null ? String(this.unitDetail.propertyId) : '';
+    this.unitsService.setTab(tab);
+    this.router.navigate(['../../../units'], {
+      relativeTo: this.route,
+      queryParams: propertyId
+        ? { tab, property: propertyId, propertyName: this.unitDetail?.propertyName || null }
+        : { tab }
+    });
+  }
+
   onApprove(): void {
     if (this.isReadOnly || this.isApproveDisabled) return;
     const dialogRef = this.dialog.open(ReviewConfirmDialogComponent, {
@@ -386,10 +405,7 @@ export class UnitReviewComponent implements OnInit, OnDestroy {
         this.unitsService.approveUnit(this.unitId, this.finalNotes)
           .pipe(takeUntilDestroyed(this.destroyRef))
           .subscribe({
-            next: () => {
-              this.unitsService.setTab('published');
-              this.onBack();
-            },
+            next: () => this.afterFinalDecision('d3.unitReview.finalReview.approveSuccess', 'published'),
             error: (err) => this.showFinalDecisionError(err)
           });
       });
@@ -415,7 +431,7 @@ export class UnitReviewComponent implements OnInit, OnDestroy {
         this.unitsService.rejectUnit(this.unitId, this.finalNotes)
           .pipe(takeUntilDestroyed(this.destroyRef))
           .subscribe({
-            next: () => this.onBack(),
+            next: () => this.afterFinalDecision('d3.unitReview.finalReview.rejectSuccess', 'rejected'),
             error: (err) => this.showFinalDecisionError(err)
           });
       });
@@ -440,7 +456,8 @@ export class UnitReviewComponent implements OnInit, OnDestroy {
     };
     // Banned while this page was open: reload so the page locks itself and shows the Unban action.
     if (errorCode === 'IsBanned') this.loadUnit();
-    this.toastr.error(this.translate.instant(keyByCode[errorCode ?? ''] ?? 'd3.toast.errorOp'));
+    this.toastr.error(reviewTextTooLongMessage(errorCode, this.translate)
+      ?? this.translate.instant(keyByCode[errorCode ?? ''] ?? 'd3.toast.errorOp'));
   }
 
   onReviewSection(section: UnitReviewSection): void {

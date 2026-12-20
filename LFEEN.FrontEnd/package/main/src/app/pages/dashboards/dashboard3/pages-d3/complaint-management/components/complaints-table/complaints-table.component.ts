@@ -6,22 +6,26 @@ import { MatMenu } from '@angular/material/menu';
 import { TablerIconsModule } from 'angular-tabler-icons';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { translatePlural } from 'src/app/pipes/app-plural.pipe';
-import { Subject, debounceTime, distinctUntilChanged, finalize } from 'rxjs';
+import { Subject, Subscription, debounceTime, distinctUntilChanged, finalize } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ToastrService } from 'ngx-toastr';
 import { DashboardLoadingComponent } from 'src/app/components/dashboard3/dashboard-loading/dashboard-loading.component';
-import { ASSIGN_DELAY_THRESHOLD_HOURS, AssignableEmployee, CLIENT_TICKET_DEPARTMENT_OPTIONS, COMPLAINT_PERMISSION_PREFIXES, Complaint, ComplaintTab, isInactiveEmployee, isUnengagedStatus, ticketSubjectLabelKey } from '../../interfaces/complaint.model';
+import { ASSIGN_DELAY_THRESHOLD_HOURS, AssignableEmployee, CLIENT_TICKET_DEPARTMENT_OPTIONS, Complaint, canAssignTicket, canOpenTicketType, ComplaintTab, isInactiveEmployee, isUnengagedStatus, ticketSubjectLabelKey } from '../../interfaces/complaint.model';
 import { LoginService } from '../../../../services/login/login.service';
-import { PermissionService } from '../../../../services/permission.service';
 import { ComplaintService } from '../../services/complaint.service';
 import { appLocale } from 'src/app/utils/locale-format.util';
+import { formatRelativeTime, parseApiUtc } from 'src/app/utils/date-format.util';
 import { getVisiblePages } from 'src/app/utils/pagination.util';
-import { ADMIN_SEARCH_MAX_LENGTH, clampSearch } from '../../../../utils/search-text.util';
+import { ADMIN_SEARCH_MAX_LENGTH, clampSearch, normalizeSearchText } from '../../../../utils/search-text.util';
+import { nameInitials } from 'src/app/pages/dashboards/dashboard3/utils/user-initials.util';
+import { RouterLink } from '@angular/router';
+import { PAGE_ACCESS, canAccessPage } from 'src/app/guards/page-access';
+import { isForbiddenError } from '../../../../utils/transport-error.util';
 
 @Component({
   selector: 'app-complaints-table',
   standalone: true,
-  imports: [CommonModule, FormsModule, MaterialModule, TablerIconsModule, TranslateModule, DashboardLoadingComponent],
+  imports: [CommonModule, FormsModule, MaterialModule, TablerIconsModule, TranslateModule, DashboardLoadingComponent, RouterLink],
   templateUrl: './complaints-table.component.html',
   styleUrl: './complaints-table.component.scss'
 })
@@ -65,9 +69,27 @@ export class ComplaintsTableComponent implements OnChanges {
   private toastr = inject(ToastrService);
   private loginService = inject(LoginService);
   private complaintService = inject(ComplaintService);
-  private perms = inject(PermissionService);
-  /** BUG-2739: view-only admins see who a ticket is assigned to but can't (re)assign it. */
-  readonly canManage = computed(() => this.perms.canWrite(COMPLAINT_PERMISSION_PREFIXES));
+  /** BUG-2739: view-only admins see who a ticket is assigned to but can't (re)assign it.
+   * BUG-4460: a client ticket needs ClientTickets.Assign itself — Reply/Update/Claim opened a
+   * popover whose employee list the API refuses. See canAssignTicket. */
+  private readonly canAssignClient = computed(() => canAssignTicket(this.loginService.permissions(), 'customer'));
+  private readonly canAssignHost = computed(() => canAssignTicket(this.loginService.permissions(), 'host'));
+  canAssign(complaint: Complaint): boolean {
+    return complaint.type === 'customer' ? this.canAssignClient() : this.canAssignHost();
+  }
+  /** BUG-4459: the resolved tab's open arrow is off for a ticket type the admin can't read
+   * (client → ClientTickets.View, host → MerchantTickets.View) instead of leading to a 403. */
+  private readonly canOpenClient = computed(() => canOpenTicketType(this.loginService.permissions(), 'customer'));
+  private readonly canOpenHost = computed(() => canOpenTicketType(this.loginService.permissions(), 'host'));
+  canOpenResolved(complaint: Complaint): boolean {
+    return complaint.type === 'customer' ? this.canOpenClient() : this.canOpenHost();
+  }
+  /** BUG-4108: the account name links to its page only for admins who can open account-management. */
+  private readonly canOpenAccounts = computed(() =>
+    canAccessPage(PAGE_ACCESS.accounts, this.loginService.permissions(), this.loginService.sidebar()));
+  /** BUG-4107: the client's phone links to their profile only for admins who can open the clients page. */
+  private readonly canOpenClients = computed(() =>
+    canAccessPage(PAGE_ACCESS.clients, this.loginService.permissions(), this.loginService.sidebar()));
   private searchSubject = new Subject<string>();
   private assignSearchSubject = new Subject<string>();
 
@@ -82,10 +104,16 @@ export class ComplaintsTableComponent implements OnChanges {
   assignSearchTerm = '';
   assignEmployees: AssignableEmployee[] = [];
   assignLoading = false;
+  /** BUG-4123: the employee list failed to load — shown as an error with retry, not as "no matching employees". */
+  assignError = false;
+  assignForbidden = false;
   assignSubmitting = false;
   private assignPage = 1;
   private assignTotalPages = 1;
   readonly assignPageSize = 10;
+  /** Only the latest employee-list request may update the popover — an older search answering
+   * late used to overwrite (or, failing, flag an error over) the newer results. */
+  private assignSub?: Subscription;
 
   constructor() {
     this.searchSubject
@@ -111,14 +139,12 @@ export class ComplaintsTableComponent implements OnChanges {
   }
 
   get filtered(): Complaint[] {
-    const q = this.searchQuery.trim().toLowerCase();
+    // Arabic / Persian digits as Latin, case and hamza forms folded (BUG-3888).
+    const q = normalizeSearchText(this.searchQuery);
     if (!q) return this.complaints;
     return this.complaints.filter(c =>
-      c.clientName.toLowerCase().includes(q) ||
-      (c.clientNameEn ?? '').toLowerCase().includes(q) ||
-      c.clientCode.toLowerCase().includes(q) ||
-      (c.subject ?? '').toLowerCase().includes(q) ||
-      (c.subjectEn ?? '').toLowerCase().includes(q)
+      [c.clientName, c.clientNameEn, c.clientCode, c.subject, c.subjectEn]
+        .some(field => normalizeSearchText(field).includes(q))
     );
   }
 
@@ -232,6 +258,8 @@ export class ComplaintsTableComponent implements OnChanges {
           : 'd3.complaints.resolvedOutcome.closedByClient';
       case 'closedByAdmin':
         return 'd3.complaints.resolvedOutcome.closedByAdmin';
+      case 'autoClosed':
+        return 'd3.complaints.resolvedOutcome.autoClosed';
       default:
         return 'd3.complaints.resolvedOutcome.resolvedByAgent';
     }
@@ -253,18 +281,15 @@ export class ComplaintsTableComponent implements OnChanges {
     const cached = this.activityCache.get(complaint);
     if (cached?.key === key) return cached.value;
 
-    // The API's UTC timestamps sometimes come without a zone suffix.
-    const time = Date.parse(/[zZ]|[+-]dd:?dd$/.test(iso) ? iso : `${iso}Z`);
-    if (Number.isNaN(time)) return null;
+    // The API's UTC timestamps sometimes come without a zone suffix; an offset (+03:00) is kept as-is.
+    const parsed = parseApiUtc(iso);
+    if (!parsed) return null;
 
-    const minutes = Math.max(0, (Date.now() - time) / 60000);
-    const days = minutes / 1440;
-    const rtf = new Intl.RelativeTimeFormat(lang === 'ar' ? 'ar-u-nu-latn' : 'en', { numeric: 'auto' });
-    const ago = minutes < 60
-      ? rtf.format(-Math.max(1, Math.round(minutes)), 'minute')
-      : minutes < 1440
-        ? rtf.format(-Math.round(minutes / 60), 'hour')
-        : rtf.format(-Math.round(days), 'day');
+    const now = Date.now();
+    // A time slightly ahead of the local clock reads as "1 minute ago", never "in 1 minute".
+    const time = Math.min(parsed.getTime(), now);
+    const days = (now - time) / 86_400_000;
+    const ago = formatRelativeTime(time, lang === 'ar' ? 'ar-u-nu-latn' : 'en', { now, minUnit: 'minute' });
 
     const value = {
       ago,
@@ -337,6 +362,28 @@ export class ComplaintsTableComponent implements OnChanges {
     return this.displayDate(complaint);
   }
 
+  /** BUG-4108: the account a host ticket was opened from, shown under the user's name.
+   * Hidden when unknown (old tickets) or when it is already the name shown (resolved tab
+   * falls back to the account name when the user name is empty). */
+  accountLabel(complaint: Complaint): string | null {
+    if (complaint.type !== 'host' || !complaint.accountName) return null;
+    return complaint.accountName === complaint.clientName ? null : complaint.accountName;
+  }
+
+  /** Router commands to the account's review page, or null when it can't be opened. */
+  accountLink(complaint: Complaint): string[] | null {
+    if (complaint.type !== 'host' || !complaint.accountId || !this.canOpenAccounts()) return null;
+    const lang = this.translate.currentLang === 'en' ? 'en' : 'ar';
+    return ['/', lang, 'd3', 'account-management', 'review', complaint.accountId];
+  }
+
+  /** BUG-4107: router commands to a customer ticket's client profile, or null when it can't be opened. */
+  clientLink(complaint: Complaint): string[] | null {
+    if (complaint.type !== 'customer' || !complaint.clientUserId || !this.canOpenClients()) return null;
+    const lang = this.translate.currentLang === 'en' ? 'en' : 'ar';
+    return ['/', lang, 'd3', 'clients', complaint.clientUserId];
+  }
+
   displayPropertyName(complaint: Complaint): string {
     return complaint.propertyName ?? '-';
   }
@@ -362,6 +409,10 @@ export class ComplaintsTableComponent implements OnChanges {
       return this.currentDir === 'rtl'
         ? 'بحث باسم المستخدم، رقم التذكرة، أو الموضوع...'
         : 'Search by user, ticket number, or subject...';
+    }
+    // BUG-4107: the client-tickets search also matches the client's phone.
+    if (this.activeTab === 'customers') {
+      return this.translate.instant('d3.complaints.table.customerSearchPlaceholder');
     }
     return this.translate.instant('d3.complaints.table.searchPlaceholder');
   }
@@ -415,6 +466,16 @@ export class ComplaintsTableComponent implements OnChanges {
     return complaint.assignedAdminName || this.translate.instant('d3.complaints.table.assign');
   }
 
+  /** BUG-3693: the assign button's accessible name carries the ticket number so screen readers
+   * don't list «Assign» × N. It starts with the visible text (WCAG 2.5.3); the lock/delay note
+   * in [title] is still read as the description. */
+  assignAriaLabel(complaint: Complaint, visibleText: string): string {
+    const ticket = complaint.ticketId || complaint.id;
+    return visibleText === this.translate.instant('d3.complaints.table.assign')
+      ? this.translate.instant('d3.complaints.table.assignTicketAria', { ticket })
+      : this.translate.instant('d3.complaints.table.assigneeTicketAria', { label: visibleText, ticket });
+  }
+
   /** Locked only once someone has actually engaged with the ticket (status moved past 'new') —
    * a bare assignment with no reply yet still lets anyone reassign it. My own tickets are never
    * locked, and neither are stalled ones (isDelayed) — a non-responsive assignee shouldn't block
@@ -426,7 +487,7 @@ export class ComplaintsTableComponent implements OnChanges {
   }
 
   onAssignBtnClick(complaint: Complaint): void {
-    if (!this.canManage()) return;
+    if (!this.canAssign(complaint)) return;
     if (this.isAssignLocked(complaint)) {
       this.toastr.info(this.assignButtonTitle(complaint));
       return;
@@ -441,13 +502,16 @@ export class ComplaintsTableComponent implements OnChanges {
 
   /** null closes the popover for locked rows without opening the shared mat-menu instance. */
   assignMenuFor(complaint: Complaint): MatMenu | null {
-    return !this.canManage() || this.isAssignLocked(complaint) ? null : this.assignMenu;
+    return !this.canAssign(complaint) || this.isAssignLocked(complaint) ? null : this.assignMenu;
   }
 
   onAssignMenuClosed(): void {
+    this.assignSub?.unsubscribe();
     this.assigningComplaint = null;
     this.assignEmployees = [];
     this.assignSearchTerm = '';
+    this.assignError = false;
+    this.assignForbidden = false;
   }
 
   /** BUG-3326: MatMenu focuses its first item once it renders, which leaves the search out of reach
@@ -487,13 +551,42 @@ export class ComplaintsTableComponent implements OnChanges {
       this.assignPage = 1;
       this.assignEmployees = [];
     }
+    // Cancel first: its finalize clears assignLoading, which is set again just below.
+    this.assignSub?.unsubscribe();
     this.assignLoading = true;
-    this.complaintService.getAssignableEmployees(search || undefined, this.assignPage, this.assignPageSize)
+    this.assignError = false;
+    this.assignForbidden = false;
+    this.assignSub = this.complaintService.getAssignableEmployees(search || undefined, this.assignPage, this.assignPageSize)
       .pipe(finalize(() => this.assignLoading = false))
-      .subscribe(result => {
-        this.assignEmployees = this.assignPage === 1 ? result.data : [...this.assignEmployees, ...result.data];
-        this.assignTotalPages = result.totalPages;
+      .subscribe({
+        next: result => {
+          this.assignEmployees = this.assignPage === 1 ? result.data : [...this.assignEmployees, ...result.data];
+          this.assignTotalPages = result.totalPages;
+        },
+        error: err => {
+          // A failed "load more" keeps the rows already shown; step back so retry refetches the same page.
+          if (this.assignPage > 1) this.assignPage -= 1;
+          this.assignForbidden = isForbiddenError(err);
+          this.assignError = true;
+        },
       });
+  }
+
+  retryAssignEmployees(event: Event): void {
+    // Keep the mat-menu open — a click inside it would otherwise close it.
+    event.stopPropagation();
+    // Rows on screen mean the failure was a "load more" — refetch the page after them.
+    if (this.assignEmployees.length > 0) this.assignPage += 1;
+    this.loadAssignEmployees(this.assignSearchTerm);
+  }
+
+  /** The retry is a menu item (reachable with the arrow keys) — ArrowUp from it goes back to the
+   * search when no employee row sits above it. */
+  onAssignRetryKeydown(event: KeyboardEvent): void {
+    if (event.key !== 'ArrowUp' || this.assignEmployees.some(e => !this.isAssignInactive(e))) return;
+    event.preventDefault();
+    event.stopPropagation();
+    this.assignSearchInput?.nativeElement.focus();
   }
 
   onAssignListScroll(event: Event): void {
@@ -510,7 +603,7 @@ export class ComplaintsTableComponent implements OnChanges {
   }
 
   getAssignInitials(name: string): string {
-    return name.split(' ').slice(0, 2).map(w => w[0] ?? '').join('').toUpperCase();
+    return nameInitials(name, { fallback: '', singleWord: 1 });
   }
 
   isAssignInactive(employee: AssignableEmployee): boolean {
@@ -520,7 +613,7 @@ export class ComplaintsTableComponent implements OnChanges {
   selectAssignEmployee(employee: AssignableEmployee): void {
     const complaint = this.assigningComplaint;
     // A deactivated employee can't sign in to handle the ticket (BUG-2501).
-    if (!complaint || this.assignSubmitting || isInactiveEmployee(employee) || !this.canManage()) return;
+    if (!complaint || this.assignSubmitting || isInactiveEmployee(employee) || !this.canAssign(complaint)) return;
 
     this.assignSubmitting = true;
     const request$ = complaint.type === 'customer'
@@ -541,6 +634,7 @@ export class ComplaintsTableComponent implements OnChanges {
   }
 
   onResolvedAction(complaint: Complaint): void {
+    if (!this.canOpenResolved(complaint)) return;
     if (complaint.type === 'customer') {
       this.rowSelect.emit(complaint);
     } else {

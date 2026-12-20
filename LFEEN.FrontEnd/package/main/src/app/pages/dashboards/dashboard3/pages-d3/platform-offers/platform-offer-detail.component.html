@@ -39,26 +39,31 @@
           <div class="po-hero__top">
             <div class="po-hero__title">
               <span class="po-pill" [ngClass]="'is-' + status(o)">{{ "d3.platformOffers.status." + status(o) | translate }}</span>
-              <h2>{{ dir() === "rtl" ? o.internalNameAr : o.internalNameEn }}</h2>
+              <h2 #heading tabindex="-1">{{ dir() === "rtl" ? o.internalNameAr : o.internalNameEn }}</h2>
               @if (dir() === "rtl" ? o.descriptionAr : o.descriptionEn) {
                 <p>{{ dir() === "rtl" ? o.descriptionAr : o.descriptionEn }}</p>
               }
             </div>
-            @if (canManage()) {
+            <!-- BUG-4090: each button only with its own permission -->
+            @if (hasActions(o)) {
               <div class="po-hero__acts">
-                @if (!o.isExpired) {
+                @if (canToggle(o)) {
                   <button type="button" class="po-btn" [disabled]="busy()" (click)="toggle(o)">
                     <i-tabler [name]="o.isActive ? 'player-pause' : 'player-play'" class="icon-16"></i-tabler>
                     {{ (o.isActive ? "d3.platformOffers.deactivate" : "d3.platformOffers.activate") | translate }}
                   </button>
                 }
-                <a class="po-btn is-ink" [routerLink]="editLink()">
-                  <i-tabler name="edit" class="icon-16"></i-tabler>
-                  {{ "d3.platformOffers.edit" | translate }}
-                </a>
-                <button type="button" class="po-ico is-danger is-lg" [disabled]="busy()" (click)="remove()" [attr.aria-label]="'d3.platformOffers.delete' | translate" [title]="'d3.platformOffers.delete' | translate">
-                  <i-tabler name="trash" class="icon-16"></i-tabler>
-                </button>
+                @if (can().update) {
+                  <a class="po-btn is-ink" [routerLink]="editLink()">
+                    <i-tabler name="edit" class="icon-16"></i-tabler>
+                    {{ "d3.platformOffers.edit" | translate }}
+                  </a>
+                }
+                @if (can().delete) {
+                  <button type="button" class="po-ico is-danger is-lg" [disabled]="busy()" (click)="remove()" [attr.aria-label]="'d3.platformOffers.delete' | translate" [title]="'d3.platformOffers.delete' | translate">
+                    <i-tabler name="trash" class="icon-16"></i-tabler>
+                  </button>
+                }
               </div>
             }
           </div>
@@ -108,9 +113,10 @@
       </header>
 
       <!-- Tabs -->
-      <nav class="po-dtabs" role="tablist">
-        @for (t of ["overview", "rules", "units", "content", "statistics"]; track t) {
-          <button type="button" role="tab" [attr.aria-selected]="tab() === t" [class.active]="tab() === t" (click)="tab.set(t)">
+      <nav class="po-dtabs" role="tablist" appRovingFocus>
+        <!-- BUG-4120: «الإحصائيات» only with PlatformOffers.ViewUsage -->
+        @for (t of tabs(); track t) {
+          <button type="button" role="tab" [attr.aria-selected]="activeTab() === t" [class.active]="activeTab() === t" (click)="selectTab(t)">
             <i-tabler [name]="tabIcon(t)" class="icon-16"></i-tabler>
             {{ "d3.platformOffers.tabs." + t | translate }}
           </button>
@@ -118,7 +124,7 @@
       </nav>
 
       <div class="po-pane">
-        @switch (tab()) {
+        @switch (activeTab()) {
           @case ("overview") {
             <div class="po-grid3">
               @for (k of overviewFacts(o); track k.label) {
@@ -228,7 +234,8 @@
             </div>
           }
           @case ("statistics") {
-            @if (stats(); as s) {
+            <!-- BUG-4120: content / no permission (403) / error + retry; spinner only while loading -->
+            @if (statsState() === "ready" ? stats() : null; as s) {
               <div class="po-stats">
                 <div class="po-stat is-ink">
                   <small><i-tabler name="ticket" class="icon-14"></i-tabler>{{ "d3.platformOffers.stats.redemptions" | translate }}</small>
@@ -246,7 +253,7 @@
                 <div class="po-stat">
                   <small><i-tabler name="users" class="icon-14"></i-tabler>{{ "d3.platformOffers.stats.customers" | translate }}</small>
                   <b>{{ s.uniqueCustomersCount | number }}</b>
-                  <em>{{ "d3.platformOffers.layout.inUnits" | translate: { count: s.totalUnitsCount } }}</em>
+                  <em>{{ "d3.platformOffers.layout.inUnits" | appPlural: s.totalUnitsCount }}</em>
                 </div>
               </div>
               <section class="po-group po-month">
@@ -268,6 +275,17 @@
                   {{ "d3.platformOffers.stats.unused" | translate }}
                 </div>
               }
+            } @else if (statsState() === "forbidden") {
+              <div class="po-state" role="status">
+                <i-tabler name="lock" class="icon-24"></i-tabler>
+                <p>{{ "d3.platformOffers.stats.noPermission" | translate }}</p>
+              </div>
+            } @else if (statsState() === "error") {
+              <div class="po-state" role="alert">
+                <i-tabler name="alert-circle" class="icon-24"></i-tabler>
+                <p>{{ statsError() }}</p>
+                <button type="button" class="po-btn" (click)="loadStats()">{{ "d3.platformOffers.retry" | translate }}</button>
+              </div>
             } @else {
               <div class="po-state"><span class="spinner"></span></div>
             }

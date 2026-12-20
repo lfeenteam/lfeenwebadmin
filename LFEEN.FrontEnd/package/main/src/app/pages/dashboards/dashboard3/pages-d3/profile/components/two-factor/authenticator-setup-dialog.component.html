@@ -65,6 +65,7 @@
           <p class="tf-step-title">{{ 'd3.profile.twoFactor.authDialog.step3Title' | translate }}</p>
           <div class="tf-field">
             <input
+              #codeInput
               class="tf-input tf-input--code"
               [class.has-error]="!!error()"
               type="text"
@@ -76,7 +77,7 @@
               [attr.aria-label]="'d3.profile.twoFactor.codeLabel' | translate"
               [attr.aria-invalid]="!!error()" />
             @if (error()) {
-              <span class="tf-error" role="alert">{{ error() }}</span>
+              <span #codeError class="tf-error" role="alert">{{ error() }}</span>
             }
           </div>
         </div>

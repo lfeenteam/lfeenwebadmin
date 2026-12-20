@@ -78,13 +78,30 @@ export const KPI_GRID_CLASS: Record<number, string> = {
   1: 'tw-grid-cols-[minmax(0,420px)] max-[575px]:tw-grid-cols-1',
 };
 
-/** App tile columns (2 beside the other panel, up to 4 when alone); narrow screens auto-fit. */
+/**
+ * App tile columns: at most `cols` (2 beside the other panel, up to 4 when alone), and fewer
+ * when the PANEL is too narrow for a 190px tile (BUG-3963). Sized on the panel's own width,
+ * not the screen's, so an open sidebar (1024–1366) drops a column instead of cutting the
+ * titles to two letters. Each track is max(190px, its 1/cols share) — the share caps the count,
+ * the 190px floor drops columns; min(100%, …) keeps a single tile inside a very narrow panel.
+ * The gap in the calc is tw-gap-3 (12px) on the tile grid.
+ */
 export const TILE_GRID_CLASS: Record<number, string> = {
   1: 'tw-grid-cols-1',
-  2: 'tw-grid-cols-2 max-md:tw-grid-cols-[repeat(auto-fit,minmax(170px,1fr))] max-[400px]:tw-grid-cols-1',
-  3: 'tw-grid-cols-3 max-md:tw-grid-cols-[repeat(auto-fit,minmax(170px,1fr))] max-[400px]:tw-grid-cols-1',
-  4: 'tw-grid-cols-4 max-md:tw-grid-cols-[repeat(auto-fit,minmax(170px,1fr))] max-[400px]:tw-grid-cols-1',
+  2: 'tw-grid-cols-[repeat(auto-fit,minmax(min(100%,max(190px,calc((100%_-_12px)/2))),1fr))]',
+  3: 'tw-grid-cols-[repeat(auto-fit,minmax(min(100%,max(190px,calc((100%_-_24px)/3))),1fr))]',
+  4: 'tw-grid-cols-[repeat(auto-fit,minmax(min(100%,max(190px,calc((100%_-_36px)/4))),1fr))]',
 };
+
+/**
+ * Host / guest panels: side by side while each still gets 440px, stacked below that — on the
+ * space the section really has (sidebar open or not), not on the screen width (BUG-3963).
+ * Two at most; the gap in the calc is tw-gap-4 (16px).
+ */
+export const APP_PANELS_GRID_CLASS = {
+  solo: 'tw-grid-cols-1',
+  pair: 'tw-grid-cols-[repeat(auto-fit,minmax(min(100%,max(440px,calc((100%_-_16px)/2))),1fr))]',
+} as const;
 
 export const TREND_CHIP_CLASS = {
   // -700 text: ≥ 4.5:1 on the -50 chip (WCAG AA)

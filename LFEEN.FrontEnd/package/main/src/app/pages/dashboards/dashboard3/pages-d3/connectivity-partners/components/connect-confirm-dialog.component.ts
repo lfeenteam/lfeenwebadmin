@@ -32,6 +32,12 @@ export interface ConnectConfirmData {
   checkbox?: { label: string; checked: boolean };
   /** A second, secondary way out besides cancel (e.g. "Open the report"). */
   altLabel?: string;
+  /**
+   * Which button gets focus when the dialog opens. Default 'confirm' (unchanged for the existing
+   * callers). 'cancel' for a dialog opened from a menu item by keyboard, so a second Enter does not
+   * confirm by mistake (BUG-4469).
+   */
+  initialFocus?: 'confirm' | 'cancel';
 }
 
 export interface ConnectConfirmResult {
@@ -99,11 +105,12 @@ export interface ConnectConfirmResult {
       </div>
 
       <div class="da-dialog__footer">
-        <button type="button" class="da-btn" (click)="cancel()">{{ 'd3.connect.actions.cancel' | translate }}</button>
+        <button type="button" class="da-btn cc-cancel" [attr.cdkFocusInitial]="focusCancel ? '' : null"
+                (click)="cancel()">{{ 'd3.connect.actions.cancel' | translate }}</button>
         @if (data.altLabel) {
           <button type="button" class="da-btn" (click)="close('alt')">{{ data.altLabel }}</button>
         }
-        <button type="button" class="da-btn" cdkFocusInitial
+        <button type="button" class="da-btn cc-confirm" [attr.cdkFocusInitial]="focusCancel ? null : ''"
                 [class.primary]="data.tone !== 'danger'" [class.danger]="data.tone === 'danger'"
                 [disabled]="typedMismatch" (click)="close('confirm')">
           {{ data.confirmLabel }}
@@ -133,6 +140,7 @@ export class ConnectConfirmDialogComponent {
 
   readonly titleId = CONNECT_CONFIRM_A11Y.ariaLabelledBy;
   readonly descId = CONNECT_CONFIRM_A11Y.ariaDescribedBy;
+  readonly focusCancel = this.data.initialFocus === 'cancel';
 
   constructor() {
     // Opened with disableClose (a backdrop click must not dismiss it) — Esc still cancels, like the cancel button.

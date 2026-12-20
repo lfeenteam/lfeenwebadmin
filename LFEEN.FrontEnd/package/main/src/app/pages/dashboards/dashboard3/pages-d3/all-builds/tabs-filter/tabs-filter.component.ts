@@ -12,6 +12,7 @@ import {
   ViewChild
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { A11yModule } from '@angular/cdk/a11y';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Subject } from 'rxjs';
 import { debounceTime, distinctUntilChanged } from 'rxjs/operators';
@@ -30,12 +31,14 @@ export interface BuildFilterOption {
 @Component({
   selector: 'app-tabs-filter',
   standalone: true,
-  imports: [CommonModule, FormsModule, TablerIconsModule, TranslateModule, MaterialModule, CatalogIconComponent],
+  imports: [A11yModule, CommonModule, FormsModule, TablerIconsModule, TranslateModule, MaterialModule, CatalogIconComponent],
   templateUrl: './tabs-filter.component.html',
   styleUrl: './tabs-filter.component.scss'
 })
 export class TabsFilterComponent implements AfterViewInit, OnChanges, OnDestroy {
   @Input() activeTab: string = '';
+  /** Screen-reader name of the tabs row. Generic by default — the component also serves complaints (BUG-4096). */
+  @Input() tabsAriaLabelKey = 'common.filterTabs';
   @Input() searchQuery = '';
   /** Longest search the box (and the server-searched filter menus) accept — the API 400s past it (BUG-3634). */
   @Input() searchMaxLength = ADMIN_SEARCH_MAX_LENGTH;
@@ -107,6 +110,10 @@ export class TabsFilterComponent implements AfterViewInit, OnChanges, OnDestroy 
    * the loaded items locally, and the parent replaces `items` with the results. */
   @Input() serverSearchFilterIds: string[] = [];
 
+  /** Server-searched filter ids whose results are still loading — shows "searching…"
+   * instead of "no results" while the request is in flight (BUG-3918). */
+  @Input() loadingFilterIds: string[] = [];
+
   @Output() activeTabChange = new EventEmitter<string>();
   @Output() searchQueryChange = new EventEmitter<string>();
   @Output() filtersChange = new EventEmitter<Record<string, string>>();
@@ -132,6 +139,10 @@ export class TabsFilterComponent implements AfterViewInit, OnChanges, OnDestroy 
   filterSearchTerms: Record<string, string> = {};
 
   mobileFilterOpen = false;
+
+  /** A page can hold two of these filters, so the sheet's aria id is unique per instance. */
+  private static nextInstanceId = 0;
+  readonly sheetTitleId = `tabs-filter-sheet-title-${++TabsFilterComponent.nextInstanceId}`;
 
   /** Overflow affordance for the horizontally scrolling tab strip (mobile view):
    * whether there are more tabs hidden past the start / end edge. */
@@ -218,6 +229,18 @@ export class TabsFilterComponent implements AfterViewInit, OnChanges, OnDestroy 
     );
   }
 
+  isFilterLoading(filter: BuildFilterOption): boolean {
+    return this.isServerSearch(filter) && this.loadingFilterIds.includes(filter.id);
+  }
+
+  /** BUG-3918: a typed search that matches nothing says so, instead of leaving only the
+   * "all" entry (which reads as if the menu simply has nothing to pick). */
+  showNoFilterResults(filter: BuildFilterOption): boolean {
+    if (!(this.filterSearchTerms[filter.id] ?? '').trim()) return false;
+    if (this.isFilterLoading(filter)) return false;
+    return !this.getFilteredItems(filter).some(item => item.value !== 'all');
+  }
+
   stopPropagation(e: Event): void {
     e.stopPropagation();
   }
@@ -228,6 +251,14 @@ export class TabsFilterComponent implements AfterViewInit, OnChanges, OnDestroy 
 
   closeMobileFilter(): void {
     this.mobileFilterOpen = false;
+  }
+
+  /** BUG-4093: Esc closes the mobile filter sheet. An Esc that a filter menu open over the
+   * sheet already handled (mat-menu calls preventDefault) only closes that menu. */
+  @HostListener('document:keydown.escape', ['$event'])
+  onEscape(event: Event): void {
+    if (!this.mobileFilterOpen || event.defaultPrevented) return;
+    this.closeMobileFilter();
   }
 
   selectTab(tab: string): void {
@@ -258,6 +289,11 @@ export class TabsFilterComponent implements AfterViewInit, OnChanges, OnDestroy 
   selectFilterOption(filterId: string, value: string): void {
     this.selectedFilters = { ...this.selectedFilters, [filterId]: value };
     this.filtersChange.emit(this.selectedFilters);
+    // A server-searched menu starts from the full list next time it opens (BUG-3918).
+    if (this.serverSearchFilterIds.includes(filterId) && (this.filterSearchTerms[filterId] ?? '').trim()) {
+      this.filterSearchTerms[filterId] = '';
+      this.filterSearchInput$.next({ filterId, term: '' });
+    }
   }
 
   isFilterSelected(filterId: string, value: string): boolean {

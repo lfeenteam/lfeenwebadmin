@@ -1,4 +1,4 @@
-import { Component, Inject, inject } from '@angular/core';
+import { ChangeDetectorRef, Component, DestroyRef, ElementRef, Inject, ViewChild, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { MAT_DIALOG_DATA, MatDialog, MatDialogRef } from '@angular/material/dialog';
@@ -12,14 +12,17 @@ import { format } from 'date-fns';
 import { ar, enUS } from 'date-fns/locale';
 import { parseApiUtc } from 'src/app/utils/date-format.util';
 import {
-  PayoutBlocker, RECEIPT_ALLOWED_TYPES, RECEIPT_MAX_BYTES, RecalculationBlocker, RecalculationState, SettlementActionResult, recalculationStateOf,
+  HOLD_REASON_MAX, PayoutBlocker, RECEIPT_ALLOWED_TYPES, RECEIPT_MAX_BYTES, RecalculationBlocker, RecalculationState, SettlementActionResult, recalculationStateOf,
 } from '../../interfaces/settlement.model';
-import { isIbanMismatchError, isReceiptRequiredError, isStaleStateError, PayoutBlock, payoutBlockOf, resolveSettlementError } from '../../interfaces/settlement-error.util';
+import { isIbanMismatchError, isReceiptRequiredError, isReleaseHoldSameAdminError, isStaleStateError, PayoutBlock, payoutBlockOf, resolveSettlementError } from '../../interfaces/settlement-error.util';
 import { PayoutBlockersComponent } from '../payout-blockers/payout-blockers.component';
 import { SettlementsService } from '../../services/settlements.service';
 import { appLocale } from 'src/app/utils/locale-format.util';
 import { RecalculationDialogComponent, RecalculationDialogData, RecalculationDialogResult } from '../recalculation-dialog/recalculation-dialog.component';
 import { CopyService } from '../../../../services/copy.service';
+import { NumericInputDirective } from '../../../../directives/numeric-input.directive';
+import { LoginService } from '../../../../services/login/login.service';
+import { PAGE_ACCESS, canAccessPage } from 'src/app/guards/page-access';
 
 export interface SettlementDetailDialogData {
   id: string;
@@ -35,6 +38,10 @@ export interface SettlementDetailDialogData {
   canExecute: boolean;
   /** Execute permission AND a not-yet-transferred status (Pending / Failed / OnHold) — may be recalculated. */
   canRecalculate: boolean;
+  /** BUG-3879: Execute permission AND Pending / Processing / Failed — may be put on hold. */
+  canHold?: boolean;
+  /** BUG-3879: Execute permission AND OnHold — may be released back to Pending. */
+  canReleaseHold?: boolean;
   accountName: string;
   hostName: string;
   phone: string;
@@ -87,6 +94,33 @@ export interface SettlementDetailDialogData {
   accountPayoutsOnHold?: boolean;
   /** BUG-1485: chargebacks settled in this payout, pre-formatted by the opener. */
   chargebacks?: SettlementDetailDialogChargeback[];
+  /** BUG-3877: platform-funded discounts credited in this payout, pre-formatted by the opener. */
+  platformDiscounts?: SettlementDetailDialogPlatformDiscount[];
+  /**
+   * Bookings gross + platform discounts = payout gross — set by the opener only when the
+   * figures really add up, so the line never shows a wrong sum.
+   */
+  platformDiscountsReconcile?: SettlementPlatformDiscountReconcile | null;
+}
+
+/**
+ * One platform-funded discount (offer and/or group coupon). Credited to the merchant on top
+ * of the bookings table — inside the payout's gross and net, never inside `entries`.
+ */
+export interface SettlementDetailDialogPlatformDiscount {
+  bookingNumber: string;
+  /** '' = no platform offer on this line (group coupon only). */
+  offerId: string;
+  /** Shown only when both parts are present — otherwise the total already says it. */
+  offerAmount: string | null;
+  groupCouponAmount: string | null;
+  amount: string;
+}
+
+export interface SettlementPlatformDiscountReconcile {
+  entriesGross: string;
+  discounts: string;
+  gross: string;
 }
 
 /**
@@ -137,9 +171,11 @@ export type SettlementDialogResult =
   | { decision: 'refresh' }
   | { decision: 'recalculated' }
   | { decision: 'openOriginal'; id: string; refresh: boolean }
+  | { decision: 'held' }
+  | { decision: 'released' }
   | undefined;
 
-type DialogStep = 'details' | 'confirmTransfer' | 'success' | 'confirmReject' | 'rejectSuccess';
+type DialogStep = 'details' | 'confirmTransfer' | 'success' | 'confirmReject' | 'rejectSuccess' | 'confirmHold' | 'confirmRelease';
 
 const TRX_REFERENCE_MAX = 200;
 const REJECT_REASON_MAX = 2000;
@@ -151,7 +187,7 @@ const round2 = (value: number): number => Math.round(value * 100) / 100;
 @Component({
   selector: 'app-settlement-detail-dialog',
   standalone: true,
-  imports: [CommonModule, FormsModule, MaterialModule, TranslateModule, TablerIconsModule, PayoutBlockersComponent],
+  imports: [CommonModule, FormsModule, MaterialModule, TranslateModule, TablerIconsModule, PayoutBlockersComponent, NumericInputDirective],
   templateUrl: './settlement-detail-dialog.component.html',
   styleUrls: ['./settlement-detail-dialog.component.scss', './settlement-detail-layout.scss']
 })
@@ -162,6 +198,15 @@ export class SettlementDetailDialogComponent {
   private service = inject(SettlementsService);
   private dialog = inject(MatDialog);
   private router = inject(Router);
+  private cdr = inject(ChangeDetectorRef);
+  private login = inject(LoginService);
+  private destroyed = false;
+
+  /**
+   * The merchant's page runs pageAccessGuard('accounts'): "Open the merchant's page" shows
+   * only when that same check passes, or it'd lead to 403 (BUG-4386).
+   */
+  readonly canOpenMerchant = canAccessPage(PAGE_ACCESS.accounts, this.login.permissions(), this.login.sidebar());
 
   readonly emptyValue = EMPTY;
 
@@ -177,6 +222,7 @@ export class SettlementDetailDialogComponent {
   checkingRecalc = false;
   readonly trxReferenceMax = TRX_REFERENCE_MAX;
   readonly rejectReasonMax = REJECT_REASON_MAX;
+  readonly holdReasonMax = HOLD_REASON_MAX;
 
   step: DialogStep = 'details';
   submitting = false;
@@ -191,6 +237,15 @@ export class SettlementDetailDialogComponent {
   /** The file the backend already holds for this payout — a retried execute doesn't upload it again. */
   private uploadedReceipt: File | null = null;
   isDragging = false;
+  @ViewChild('receiptDropzone') private receiptDropzone?: ElementRef<HTMLButtonElement>;
+  @ViewChild('receiptRemoveBtn') private receiptRemoveBtn?: ElementRef<HTMLButtonElement>;
+  // BUG-4134: the button that opens a confirmation step is removed with the details step,
+  // so focus is moved into the new step instead of falling to <body>.
+  @ViewChild('stepTitle') private stepTitle?: ElementRef<HTMLElement>;
+  // BUG-3881: the confirm button is removed with its step too — the success views start on their close button.
+  @ViewChild('successCloseBtn') private successCloseBtn?: ElementRef<HTMLButtonElement>;
+  @ViewChild('rejectReasonInput') private rejectReasonInput?: ElementRef<HTMLTextAreaElement>;
+  @ViewChild('holdReasonInput') private holdReasonInput?: ElementRef<HTMLTextAreaElement>;
   // The host changed their IBAN after this dialog was opened. The money was most likely
   // already sent to the old one, so this needs a person to check — never a silent retry
   // against the new IBAN, which would record a transfer that didn't happen.
@@ -205,11 +260,17 @@ export class SettlementDetailDialogComponent {
   rejectReason = '';
   rejectionTime: Date | null = null;
 
+  // ── Hold confirmation step (BUG-3879) ──────────────────────
+  holdReason = '';
+  /** This admin placed the hold — release-hold can only fail again for them, so it stays locked. */
+  releaseRefusedSameAdmin = false;
+
   constructor(
     public dialogRef: MatDialogRef<SettlementDetailDialogComponent, SettlementDialogResult>,
     @Inject(MAT_DIALOG_DATA) public data: SettlementDetailDialogData
   ) {
     this.actualAmount = data.netAmount;
+    inject(DestroyRef).onDestroy(() => (this.destroyed = true));
 
     // Once the backend has recorded a result, dismissing by backdrop/Esc must still
     // hand that result back, so the list reloads instead of showing a stale row.
@@ -255,6 +316,8 @@ export class SettlementDetailDialogComponent {
       case 'confirmTransfer': return 'circle-check';
       case 'confirmReject':   return 'circle-x';
       case 'rejectSuccess':   return 'circle-check';
+      case 'confirmHold':     return 'clock-pause';
+      case 'confirmRelease':  return 'clock-play';
       default:                return 'eye';
     }
   }
@@ -264,6 +327,8 @@ export class SettlementDetailDialogComponent {
       case 'confirmTransfer': return 'd3.settlements.detail.confirmTransferTitle';
       case 'confirmReject':   return 'd3.settlements.detail.confirmRejectTitle';
       case 'rejectSuccess':   return 'd3.settlements.detail.rejectSuccessTitle';
+      case 'confirmHold':     return 'd3.settlements.hold.confirmHoldTitle';
+      case 'confirmRelease':  return 'd3.settlements.hold.confirmReleaseTitle';
       default:                return 'd3.settlements.detail.title';
     }
   }
@@ -285,12 +350,93 @@ export class SettlementDetailDialogComponent {
     this.actionError = null;
     this.step = 'confirmTransfer';
     this.dialogRef.updateSize(NARROW_WIDTH);
+    // BUG-3881: the first control is the IBAN "Copy" button, which says nothing about the step —
+    // land on the step title so "Confirm transfer and upload the receipt" is announced.
+    this.focusStep(() => undefined);
   }
 
   goToConfirmReject(): void {
     this.actionError = null;
     this.step = 'confirmReject';
     this.dialogRef.updateSize(NARROW_WIDTH);
+    this.focusStep(() => this.rejectReasonInput?.nativeElement);
+  }
+
+  goToConfirmHold(): void {
+    this.actionError = null;
+    this.step = 'confirmHold';
+    this.dialogRef.updateSize(NARROW_WIDTH);
+    this.focusStep(() => this.holdReasonInput?.nativeElement);
+  }
+
+  goToConfirmRelease(): void {
+    this.actionError = null;
+    this.step = 'confirmRelease';
+    this.dialogRef.updateSize(NARROW_WIDTH);
+    // No field here and the first control is "Cancel" — land on the step title so it is announced.
+    this.focusStep(() => undefined);
+  }
+
+  /** Focus the new step's first field, falling back to its title (never <body>). */
+  private focusStep(target: () => HTMLElement | undefined): void {
+    this.focusAfterRender(() => target() ?? this.stepTitle?.nativeElement);
+  }
+
+  /** Success / reject-success: "Close window" — it is described by the view's title and message, so both are read out. */
+  private focusSuccess(): void {
+    this.focusAfterRender(() => this.successCloseBtn?.nativeElement);
+  }
+
+  // ── Hold / release-hold (BUG-3879) ──────────────────────────
+
+  get canConfirmHold(): boolean {
+    const reason = this.holdReason.trim();
+    return !this.submitting && !!this.data.canHold && !!reason && reason.length <= HOLD_REASON_MAX;
+  }
+
+  confirmHold(): void {
+    if (!this.canConfirmHold) return;
+    this.submitting = true;
+    this.actionError = null;
+    this.service.hold(this.data.id, this.holdReason.trim()).subscribe({
+      next: () => {
+        this.submitting = false;
+        this.toastr.success(this.translate.instant('d3.settlements.hold.heldToast'));
+        this.dialogRef.close({ decision: 'held' });
+      },
+      error: err => this.handleHoldError(err),
+    });
+  }
+
+  confirmRelease(): void {
+    if (this.submitting || !this.data.canReleaseHold || this.releaseRefusedSameAdmin) return;
+    this.submitting = true;
+    this.actionError = null;
+    this.service.releaseHold(this.data.id).subscribe({
+      next: () => {
+        this.submitting = false;
+        this.toastr.success(this.translate.instant('d3.settlements.hold.releasedToast'));
+        this.dialogRef.close({ decision: 'released' });
+      },
+      error: err => this.handleHoldError(err),
+    });
+  }
+
+  /**
+   * 409 / 404 = the payout is no longer in a state this action accepts (someone else acted) —
+   * reload the list. Anything else (four-eyes refusal, validation, network…) stays in the dialog.
+   */
+  private handleHoldError(err: unknown): void {
+    this.submitting = false;
+    const status = (err as { status?: number })?.status;
+    // isStaleStateError also covers PAYOUT_STATUS_CONFLICT when it arrives as 400 (BUG-4183).
+    if (status === 409 || status === 404 || isStaleStateError(err)) {
+      this.toastr.error(resolveSettlementError(err, this.translate));
+      this.dialogRef.close({ decision: 'refresh' });
+      return;
+    }
+    if (isReleaseHoldSameAdminError(err)) this.releaseRefusedSameAdmin = true;
+    this.actionError = resolveSettlementError(err, this.translate);
   }
 
   // ── Reject ──────────────────────────────────────────────────
@@ -310,6 +456,7 @@ export class SettlementDetailDialogComponent {
         this.rejectionTime = parseApiUtc(res.lastActionAtUtc) ?? new Date();
         this.submitting = false;
         this.step = 'rejectSuccess';
+        this.focusSuccess();
       },
       error: err => this.handleActionError(err),
     });
@@ -382,6 +529,23 @@ export class SettlementDetailDialogComponent {
     event.stopPropagation();
     this.receiptFile = null;
     this.uploadedReceipt = null;
+    // The chip (and its focused remove button) is replaced by the dropzone — keep keyboard focus in place.
+    this.focusAfterRender(() => this.receiptDropzone?.nativeElement);
+  }
+
+  /**
+   * Focus an element of the view that is about to render (new step, success view, dropzone/chip).
+   * BUG-3881 re-test: a bare setTimeout raced the coalesced change detection (eventCoalescing
+   * renders on the next animation frame), so after a slow HTTP reply it often ran before the
+   * success view existed and focus stayed on <body>. Render now (as in BUG-3632 / BUG-3640), then
+   * focus after NgModel's microtasks, so fields re-enabled by that render can take focus too.
+   */
+  private focusAfterRender(target: () => HTMLElement | undefined): void {
+    if (this.destroyed) return;
+    this.cdr.detectChanges();
+    setTimeout(() => {
+      if (!this.destroyed) target()?.focus();
+    });
   }
 
   // The backend doesn't validate the receipt's type or size, so this is the only gate.
@@ -394,9 +558,13 @@ export class SettlementDetailDialogComponent {
       this.toastr.error(this.translate.instant('d3.settlements.errors.receiptSize'));
       return;
     }
+    // Picked via the (focused) dropzone → it is about to disappear; hand focus to the chip's remove button.
+    // A mouse drop doesn't focus the dropzone, so drag-and-drop doesn't move focus.
+    const dropzoneHadFocus = !!this.receiptDropzone && document.activeElement === this.receiptDropzone.nativeElement;
     this.receiptFile = file;
     // A new file must reach the backend before the next execute.
     this.uploadedReceipt = null;
+    if (dropzoneHadFocus) this.focusAfterRender(() => this.receiptRemoveBtn?.nativeElement);
   }
 
   // ── Execute ─────────────────────────────────────────────────
@@ -424,6 +592,28 @@ export class SettlementDetailDialogComponent {
       && !!trx && trx.length <= TRX_REFERENCE_MAX
       && (!this.isPartialTransfer || !!this.partialReason.trim())
       && !!this.receiptFile;
+  }
+
+  /**
+   * Labels of the transfer form fields still empty, so a locked confirm button says why. Empty when
+   * something else locks it — those cases (no IBAN, IBAN changed, hold, block, recalculation) have
+   * their own alert — and an over-limit amount already shows its own hint under the field.
+   */
+  get missingTransferFields(): string[] {
+    if (this.submitting || !this.data.hasIban || this.ibanMismatch
+      || this.mustRecalculate || this.isOnHold || this.checkingRecalc || this.heldBySanction
+      || (this.block && this.block.kind !== 'refundInProgress')) return [];
+    const keys: string[] = [];
+    if (this.actualAmount === null || this.actualAmount <= 0) keys.push('actualAmount');
+    if (this.isPartialTransfer && !this.partialReason.trim()) keys.push('partialReasonLabel');
+    if (!this.trxId.trim()) keys.push('trxId');
+    if (!this.receiptFile) keys.push('receiptLabel');
+    return keys.map(k => this.translate.instant(`d3.settlements.detail.${k}`));
+  }
+
+  get missingTransferFieldsText(): string {
+    const sep = this.translate.currentLang === 'en' ? ', ' : '، ';
+    return this.missingTransferFields.join(sep);
   }
 
   /**
@@ -469,6 +659,7 @@ export class SettlementDetailDialogComponent {
         this.applyExecutionResult(res);
         this.submitting = false;
         this.step = 'success';
+        this.focusSuccess();
       },
       error: err => {
         // The backend doesn't hold the receipt after all — the next attempt uploads it again.
@@ -548,6 +739,10 @@ export class SettlementDetailDialogComponent {
   }
 
   get blockMessage(): string {
+    // BUG-4386: the server's text sends the admin to the merchant's page — say who can release instead.
+    if (this.block?.kind === 'sanctionHold' && !this.canOpenMerchant) {
+      return this.translate.instant('d3.settlements.errors.block.sanctionHoldNoAccess');
+    }
     if (this.block) return this.block.message || this.translate.instant(`d3.settlements.errors.block.${this.block.kind}`);
     return this.translate.instant('d3.settlements.errors.block.needsRecalculation');
   }
@@ -559,6 +754,7 @@ export class SettlementDetailDialogComponent {
       width: '560px',
       maxWidth: '92vw',
       maxHeight: '92vh',
+      ariaLabelledBy: 'recalculation-dialog-title',
       data: {
         id: this.data.id,
         payoutReference: this.data.payoutReference,
@@ -587,6 +783,7 @@ export class SettlementDetailDialogComponent {
 
   /** The merchant's page, on the actions tab — where the payouts are released. */
   openMerchantSanctions(): void {
+    if (!this.canOpenMerchant) return;
     const lang = this.router.url.split('/')[1] || 'ar';
     this.dialogRef.close(this.block ? { decision: 'refresh' } : undefined);
     this.router.navigate(['/', lang, 'd3', 'account-management', 'review', this.data.accountId], { queryParams: { tab: 'sanctions' } });
@@ -609,6 +806,12 @@ export class SettlementDetailDialogComponent {
   /** Already inside a payment line's amount — information only, never added to the totals again. */
   get chargebackInfo(): SettlementDetailDialogChargeback[] {
     return (this.data.chargebacks ?? []).filter(c => c.kind === 'paymentLine');
+  }
+
+  // ── Platform-funded discounts (BUG-3877) ────────────────────
+
+  get platformDiscounts(): SettlementDetailDialogPlatformDiscount[] {
+    return this.data.platformDiscounts ?? [];
   }
 
   openChargeback(id: string | null): void {

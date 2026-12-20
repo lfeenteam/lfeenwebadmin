@@ -16,6 +16,9 @@ import { AppPluralPipe } from '../../../pipes/app-plural.pipe';
 import { formatInteger, formatMoney, formatRate } from '../../../pages/dashboards/dashboard3/pages-d3/ceo-page/dashboard-format';
 import { D3IconComponent, D3IconName } from '../d3-icon/d3-icon.component';
 import { ThemeService } from '../../../services/theme.service';
+import { LoginService } from '../../../pages/dashboards/dashboard3/services/login/login.service';
+import { PAGE_ACCESS, PageAccessKey, canAccessPage } from '../../../guards/page-access';
+import { PAGE_FLAGS, PageFlagKey } from '../../../config/page-flags';
 
 // Severity is never shown by color alone: each level also has an icon and a text label.
 /** Decision cards per page (one row on a wide screen). */
@@ -57,6 +60,53 @@ const ACTION_PATH_SEGMENT_MAP: Record<string, string> = {
   dashboard: 'ceo',
 };
 
+/**
+ * The guard each d3 route (first segment, after ACTION_PATH_SEGMENT_MAP) runs in
+ * app.routes.ts — pageAccessGuard(access) and, where present, pageFlagGuard(flag).
+ * "View details" is offered only when that same check passes, so it never leads to
+ * the no-access page (BUG-4177). A segment not listed here keeps its button as before.
+ * NOTE: keep in step with app.routes.ts when a route's guard changes.
+ */
+const ROUTE_ACCESS: Record<string, { access: PageAccessKey; flag?: PageFlagKey }> = {
+  ceo: { access: 'dashboard', flag: 'dashboard' },
+  buildings: { access: 'buildings' },
+  units: { access: 'units' },
+  'unit-review': { access: 'units' },
+  'team-management': { access: 'teamManagement' },
+  settlements: { access: 'settlements', flag: 'settlements' },
+  'demo-accounts': { access: 'demoAccounts', flag: 'demo-accounts' },
+  'connectivity-partners': { access: 'connectivityPartners', flag: 'connectivity-partners' },
+  esim: { access: 'esim', flag: 'esim' },
+  'search-demand': { access: 'searchDemand', flag: 'search-demand' },
+  monitoring: { access: 'monitoring', flag: 'monitoring' },
+  'feature-switches': { access: 'featureSwitches', flag: 'feature-switches' },
+  'lfeen-payments': { access: 'lfeenPayments', flag: 'lfeen-payments' },
+  'ban-refunds': { access: 'banRefunds' },
+  'account-management': { access: 'accounts' },
+  'merchant-sanctions': { access: 'merchantSanctions', flag: 'merchant-sanctions' },
+  clients: { access: 'clients', flag: 'clients' },
+  'additional-conditions': { access: 'additionalConditions', flag: 'additional-conditions' },
+  wallet: { access: 'wallet', flag: 'wallet' },
+  permissions: { access: 'permissions', flag: 'permissions' },
+  roles: { access: 'roles' },
+  complaints: { access: 'complaints' },
+  bookings: { access: 'bookings' },
+  'contact-us': { access: 'contactUs' },
+  'platform-offers': { access: 'platformOffers' },
+  'client-faq': { access: 'clientFaq' },
+  'call-scripts': { access: 'callScripts', flag: 'call-scripts' },
+  subscriptions: { access: 'subscriptions' },
+};
+
+/**
+ * Insights whose page has a matching filter: "View details" opens it already applied, so the
+ * admin sees the same rows the card counted. Keyed by the insight key, upper-cased.
+ * TAS-3648: DELAYED_PAYOUTS ↔ the settlements "Late" chip (same rule, see isLatePayout).
+ */
+const INSIGHT_QUERY: Record<string, { segment: string; query: string }> = {
+  DELAYED_PAYOUTS: { segment: 'settlements', query: 'filter=late' },
+};
+
 type InsightsPart = 'decisions' | 'revenue' | 'cities';
 
 interface PanelHead {
@@ -85,6 +135,7 @@ export class InsightsComponent {
   private readonly router = inject(Router);
   private readonly translate = inject(TranslateService);
   private readonly theme = inject(ThemeService);
+  private readonly login = inject(LoginService);
 
   /** Which card(s) this instance renders; 'all' keeps the original three-card row. */
   readonly part = dashboardPart<InsightsPart>();
@@ -213,7 +264,8 @@ export class InsightsComponent {
         icon: meta.icon,
         type: meta.type,
         severityLabel: meta.labelKey,
-        actionPath: item.actionPath,
+        // Only a page the admin may open (BUG-4177); otherwise the card is read-only.
+        actionPath: this.canOpen(item.actionPath) ? item.actionPath : null,
       };
     })
     // Most pressing first, so the collapsed list always shows what matters.
@@ -291,10 +343,39 @@ export class InsightsComponent {
   }
 
   // actionPath is an internal admin route, never an external URL.
-  open(actionPath: string | null) {
+  open(actionPath: string | null, key?: string) {
+    if (!this.canOpen(actionPath)) return;
     const target = this.resolveActionPath(actionPath);
     if (!target) return;
-    this.router.navigateByUrl(target);
+    this.router.navigateByUrl(this.withInsightQuery(target, actionPath, key));
+  }
+
+  /** Adds the page filter that matches the insight (INSIGHT_QUERY); any other target is left as is. */
+  private withInsightQuery(target: string, actionPath: string | null, key?: string): string {
+    const extra = key ? INSIGHT_QUERY[key.toUpperCase()] : undefined;
+    if (!extra || this.targetSegment(actionPath?.split(/[?#]/)[0] ?? null) !== extra.segment) return target;
+    return target + (target.includes('?') ? '&' : '?') + extra.query;
+  }
+
+  /**
+   * Same check the target route's guards run (pageFlagGuard + pageAccessGuard), so the
+   * button shows exactly when the click would open the page (BUG-4177).
+   */
+  private canOpen(actionPath: string | null): boolean {
+    const segment = this.targetSegment(actionPath);
+    if (!segment) return false;
+    const rule = ROUTE_ACCESS[segment];
+    if (!rule) return true;
+    if (rule.flag && !PAGE_FLAGS[rule.flag]) return false;
+    return canAccessPage(PAGE_ACCESS[rule.access], this.login.permissions(), this.login.sidebar());
+  }
+
+  /** The d3 route segment an actionPath opens (aliases applied), or null when it isn't one. */
+  private targetSegment(actionPath: string | null): string | null {
+    if (!actionPath || !actionPath.startsWith('/') || actionPath.startsWith('//')) return null;
+    const first = actionPath.split('/').filter(Boolean)[0];
+    if (!first) return null;
+    return ACTION_PATH_SEGMENT_MAP[first] ?? first;
   }
 
   // Every real route lives under "/:lang/d3/...", so the bare slug the API sends

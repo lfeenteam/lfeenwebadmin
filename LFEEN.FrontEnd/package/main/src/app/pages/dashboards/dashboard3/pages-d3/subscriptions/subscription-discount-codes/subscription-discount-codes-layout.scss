@@ -173,12 +173,15 @@ $graphite: linear-gradient(135deg, #5a5853 0%, #34332f 45%, #1a1a19 100%);
 }
 
 // ── Table ──
-.dc-card { overflow: hidden; border: 1px solid var(--d3-ink-200); border-radius: 22px; background: var(--d3-ink-0); }
+// Rows turn into cards from the card's own width, not the viewport's (sidebar open at 1024
+// leaves ~700px) — see @container dc-list below (BUG-3929).
+.dc-card { overflow: hidden; border: 1px solid var(--d3-ink-200); border-radius: 22px; background: var(--d3-ink-0); container-type: inline-size; container-name: dc-list; }
 .dc-scroll { overflow-x: auto; overflow-y: hidden; }
 
+// No fixed min-width: the old 980px alone was wider than the box at 1280 (958px) and hid
+// the "Enabled" switches behind an unmarked horizontal scroll (BUG-3929).
 .dc-table {
   width: 100%;
-  min-width: 980px;
   border-collapse: collapse;
 
   th { height: 44px; padding: 0 14px; border-bottom: 1px solid var(--d3-ink-200); background: var(--d3-ink-25); color: var(--d3-ink-500); font-size: 12px; font-weight: 800; text-align: start; white-space: nowrap; }
@@ -200,6 +203,13 @@ $graphite: linear-gradient(135deg, #5a5853 0%, #34332f 45%, #1a1a19 100%);
   }
 }
 
+// Table mode only: 10px between columns, the outer edges keep 14px, so seven columns fit
+// the ~958px box at 1280 with the sidebar open (BUG-3929).
+@container dc-list (min-width: 941px) {
+  .dc-table th:not(:first-child), .dc-table td:not(:first-child) { padding-inline-start: 10px; }
+  .dc-table th:not(:last-child), .dc-table td:not(:last-child) { padding-inline-end: 10px; }
+}
+
 .dc-col-act { width: 1%; text-align: end !important; }
 .dc-empty { padding: 0 !important; }
 
@@ -210,11 +220,14 @@ $graphite: linear-gradient(135deg, #5a5853 0%, #34332f 45%, #1a1a19 100%);
   gap: 8px;
   height: 40px;
   padding-inline: 14px 6px;
+  max-width: 100%;
   border: 1.5px dashed var(--d3-ink-300);
   border-radius: 10px;
   background: var(--d3-ink-25);
 
-  code { padding: 0; background: none; color: var(--d3-ink-900); font-family: ui-monospace, Consolas, monospace; font-size: 14px; font-weight: 800; letter-spacing: 0.06em; white-space: nowrap; direction: ltr; }
+  // A code can be 50 characters: cut it with "…" (full code in the title and copy button).
+  code { min-width: 0; max-width: 130px; overflow: hidden; padding: 0; background: none; color: var(--d3-ink-900); font-family: ui-monospace, Consolas, monospace; font-size: 14px; font-weight: 800; letter-spacing: 0.06em; white-space: nowrap; text-overflow: ellipsis; direction: ltr; }
+  .dc-copy { flex: none; }
 }
 
 .dc-copy {
@@ -300,8 +313,10 @@ $graphite: linear-gradient(135deg, #5a5853 0%, #34332f 45%, #1a1a19 100%);
   small { color: var(--d3-ink-500); font-size: 11px; font-weight: 700; }
 }
 
+// The range may break between its two dates, never inside one (BUG-3929).
 .dc-valid {
-  b { display: block; font-size: 12.5px; font-weight: 800; white-space: nowrap; }
+  b { display: block; font-size: 12.5px; font-weight: 800; }
+  .dc-date { white-space: nowrap; }
   small { color: var(--d3-ink-500); font-size: 11px; font-weight: 700; }
   small.is-exhausted, small.is-scheduled { color: var(--d3-amber-800); }
   small.is-expired { color: var(--d3-red-600); }
@@ -324,7 +339,7 @@ $graphite: linear-gradient(135deg, #5a5853 0%, #34332f 45%, #1a1a19 100%);
   &::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
   &.is-active { border-color: var(--d3-green-200); background: var(--d3-green-50); color: var(--d3-green-700); &::before { animation: dc-pulse 1.8s ease-out infinite; } }
   &.is-scheduled { border-color: var(--d3-amber-200); background: var(--d3-amber-50); color: var(--d3-amber-800); }
-  &.is-expired { border-color: var(--d3-red-200); background: var(--d3-red-50); color: var(--d3-red-600); }
+  &.is-expired { border-color: var(--d3-red-200); background: var(--d3-red-50); color: var(--d3-danger-text); }
 }
 
 .dc-acts { display: inline-flex; align-items: center; gap: 8px; }
@@ -366,6 +381,35 @@ $graphite: linear-gradient(135deg, #5a5853 0%, #34332f 45%, #1a1a19 100%);
 [dir='rtl'] .dc-switch.on::after { transform: translateX(-18px); }
 
 .dc-note { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--d3-ink-500); font-size: 12px; font-weight: 700; }
+
+// Field labels show only on cards.
+.dc-mlabel { display: none; }
+
+// Cards when the box is too narrow for seven columns (1024 with the sidebar open, tablets,
+// phones): code and switch share the first line, the other fields two per line (BUG-3929).
+// 940: with a long code in English the columns need ~935px; the box is ~958px at 1280.
+@container dc-list (max-width: 940px) {
+  .dc-table thead { display: none; }
+  .dc-table, .dc-table tbody { display: block; width: 100%; }
+
+  .dc-table tbody tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px 14px;
+    padding: 14px 16px;
+    border-bottom: 1px solid var(--d3-ink-100);
+
+    &:last-child { border-bottom: 0; }
+  }
+
+  .dc-table td { display: block; min-width: 0; padding: 4px 0; border: 0; }
+  .dc-table td:first-child { grid-row: 1; grid-column: 1; }
+  .dc-table td.dc-col-act { grid-row: 1; grid-column: 2; width: auto; }
+  .dc-table td.dc-empty { grid-column: 1 / -1; }
+
+  .dc-mlabel { display: block; margin-bottom: 4px; color: var(--d3-ink-500); font-size: 10px; font-weight: 800; }
+  .dc-coupon code { max-width: none; }
+}
 
 @media (max-width: 560px) {
   .dc-figs { width: 100%; > div { flex: 1; min-width: 0; } }

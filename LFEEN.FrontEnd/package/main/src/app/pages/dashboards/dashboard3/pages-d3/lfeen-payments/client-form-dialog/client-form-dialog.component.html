@@ -1,4 +1,4 @@
-<div class="lp-backdrop" (click)="close()"></div>
+<div class="lp-backdrop" (click)="dismiss()"></div>
 <div class="lp-wrap" [dir]="dir">
   <section class="lp-dialog" role="dialog" aria-modal="true" aria-labelledby="lpf-title" cdkTrapFocus [cdkTrapFocusAutoCapture]="true">
     <header class="lp-dlg-head">
@@ -42,7 +42,7 @@
           }
         </div>
         @if (unknownScopes.length) {
-          <small class="lp-hint">{{ 'd3.lfeenPayments.clients.unknownScopes' | translate: { scopes: unknownScopes.join('، ') } }}</small>
+          <small class="lp-hint">{{ 'd3.lfeenPayments.clients.unknownScopes' | translate: { scopes: unknownScopesText } }}</small>
         }
         @if (touched && noScopes) {
           <span class="lp-error"><i-tabler name="alert-circle" class="icon-14"></i-tabler>{{ 'd3.lfeenPayments.clients.scopesRequired' | translate }}</span>

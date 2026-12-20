@@ -15,6 +15,10 @@ import { riyadhToday } from '../../interfaces/riyadh-time.util';
 import { ControlCenterService } from '../../services/control-center.service';
 import { ColorFieldComponent } from '../../color-field/color-field.component';
 import { appLocale } from 'src/app/utils/locale-format.util';
+import { RovingFocusDirective } from '../../../../directives/roving-focus.directive';
+import { MatDialog } from '@angular/material/dialog';
+import { confirmLeaveUnsaved } from 'src/app/utils/confirm-leave-unsaved.util';
+import { valueSnapshot } from 'src/app/utils/guard-dialog-dismiss.util';
 
 /** #RRGGBB or #AARRGGBB, as the API accepts. */
 const HEX_PATTERN = /^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$/;
@@ -41,7 +45,7 @@ function dateOrderValidator(group: AbstractControl): ValidationErrors | null {
 @Component({
   selector: 'app-theme-form-drawer',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, A11yModule, MaterialModule, TablerIconsModule, TranslateModule, SingleDateCalendarComponent, ColorFieldComponent],
+  imports: [RovingFocusDirective, CommonModule, ReactiveFormsModule, A11yModule, MaterialModule, TablerIconsModule, TranslateModule, SingleDateCalendarComponent, ColorFieldComponent],
   templateUrl: './theme-form-drawer.component.html',
   styleUrl: './theme-form-drawer.component.scss'
 })
@@ -64,6 +68,11 @@ export class ThemeFormDrawerComponent implements OnChanges, OnDestroy {
   /** The stored theme while editing — only changed fields are sent back. */
   private original: SeasonalTheme | null = null;
   private request?: Subscription;
+  private dialog = inject(MatDialog);
+  /** The form as last filled (blank or the stored theme) — what an unsaved edit is compared with. */
+  private baseline = '';
+  /** A "leave without saving?" confirm is already showing. */
+  private confirmingLeave = false;
 
   readonly appOptions: { value: ThemeTargetApp; labelKey: string }[] = [
     { value: 'Client', labelKey: 'd3.controlCenter.apps.Client' },
@@ -109,7 +118,24 @@ export class ThemeFormDrawerComponent implements OnChanges, OnDestroy {
 
   @HostListener('document:keydown.escape')
   onEscape(): void {
-    if (this.open && !this.saving) this.close();
+    if (this.open) this.dismiss();
+  }
+
+  /**
+   * Esc / backdrop: never mid-save; asks "leave without saving?" first when the form differs from
+   * what it opened with (BUG-4246). While that confirm is open its own Esc closes only the confirm.
+   */
+  dismiss(): void {
+    if (this.saving || this.confirmingLeave) return;
+    if (valueSnapshot(this.form.getRawValue()) === this.baseline) {
+      this.close();
+      return;
+    }
+    this.confirmingLeave = true;
+    confirmLeaveUnsaved(this.dialog).then(leave => {
+      this.confirmingLeave = false;
+      if (leave && this.open && !this.saving) this.close();
+    });
   }
 
   get isEdit(): boolean {
@@ -167,6 +193,7 @@ export class ThemeFormDrawerComponent implements OnChanges, OnDestroy {
       bannerUrl: t?.bannerUrl ?? '',
       isActive: t?.isActive ?? true,
     }, { emitEvent: false });
+    this.baseline = valueSnapshot(this.form.getRawValue());
   }
 
   // ── Dates (Saudi days, inclusive) ───────────────────────────

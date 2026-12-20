@@ -85,7 +85,7 @@
 
     <!-- Expand Column -->
     <ng-container matColumnDef="expand">
-      <th mat-header-cell *matHeaderCellDef></th>
+      <th mat-header-cell *matHeaderCellDef><span class="tw-sr-only">{{ 'common.details' | translate }}</span></th>
       <td mat-cell *matCellDef="let row">
         <button mat-icon-button class="expand-row-btn"
                 [attr.aria-label]="'d3.teamManagement.opsLog.details.title' | translate"
@@ -112,19 +112,24 @@
     <span class="f-s-13 text-muted">
       {{ 'd3.teamManagement.opsLog.pagination.total' | appPlural: totalCount }}
     </span>
-    <div class="d-flex align-items-center gap-4">
+    <div class="pagination-controls d-flex align-items-center gap-4">
       <button type="button" class="page-nav-btn" [attr.aria-label]="'common.pagination.previousPage' | translate"
         [disabled]="currentPage === 1 || isLoading"
         (click)="pageChange.emit(currentPage - 1)">
         <i-tabler name="chevron-left" class="icon-18 dir-icon"></i-tabler>
       </button>
-      @for (p of pageNumbers; track p) {
-        <button type="button" class="page-number-btn"
-          [class.active]="p === currentPage"
-          [disabled]="isLoading"
-          (click)="pageChange.emit(p)">
-          {{ p }}
-        </button>
+      @for (p of visiblePages; track p === '...' ? 'gap-' + $index : p) {
+        @if (p === '...') {
+          <span class="page-ellipsis" aria-hidden="true">...</span>
+        } @else {
+          <button type="button" class="page-number-btn"
+            [class.active]="p === currentPage"
+            [attr.aria-current]="p === currentPage ? 'page' : null"
+            [disabled]="isLoading"
+            (click)="pageChange.emit(p)">
+            {{ p }}
+          </button>
+        }
       }
       <button type="button" class="page-nav-btn" [attr.aria-label]="'common.pagination.nextPage' | translate"
         [disabled]="currentPage === totalPages || isLoading"

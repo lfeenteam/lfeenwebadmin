@@ -1,4 +1,4 @@
-import { Component, DestroyRef, OnInit, inject } from '@angular/core';
+import { Component, DestroyRef, OnInit, ViewChild, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -10,7 +10,7 @@ import { ToastrService } from 'ngx-toastr';
 import { Subject, Subscription, debounceTime, filter } from 'rxjs';
 import { DashboardEmptyComponent } from 'src/app/components/dashboard3/dashboard-empty/dashboard-empty.component';
 import { DashboardLoadingComponent } from 'src/app/components/dashboard3/dashboard-loading/dashboard-loading.component';
-import { AppPluralPipe } from 'src/app/pipes/app-plural.pipe';
+import { AppPluralPipe, translatePlural } from 'src/app/pipes/app-plural.pipe';
 import { formatLocalizedNumber } from 'src/app/utils/pagination.util';
 import { LoginService } from '../../../services/login/login.service';
 import { OfferConfirmDialogComponent, OfferConfirmDialogData } from '../../platform-offers/components/offer-confirm-dialog/offer-confirm-dialog.component';
@@ -25,6 +25,7 @@ import {
 import { ControlCenterService } from '../services/control-center.service';
 import { AlertDetailsDrawerComponent } from './alert-details-drawer/alert-details-drawer.component';
 import { HealthSettingsComponent } from './health-settings/health-settings.component';
+import { RovingFocusDirective } from '../../../directives/roving-focus.directive';
 
 interface HealthCard {
   app: HealthApp;
@@ -43,7 +44,7 @@ interface HealthCard {
 @Component({
   selector: 'app-control-center-alerts',
   standalone: true,
-  imports: [CommonModule, FormsModule, MaterialModule, TablerIconsModule, TranslateModule, AppPluralPipe, DashboardEmptyComponent, DashboardLoadingComponent, AlertDetailsDrawerComponent, HealthSettingsComponent],
+  imports: [RovingFocusDirective, CommonModule, FormsModule, MaterialModule, TablerIconsModule, TranslateModule, AppPluralPipe, DashboardEmptyComponent, DashboardLoadingComponent, AlertDetailsDrawerComponent, HealthSettingsComponent],
   templateUrl: './alerts-health.component.html',
   styleUrl: './alerts-health.component.scss'
 })
@@ -55,7 +56,15 @@ export class AlertsHealthComponent implements OnInit {
   private login = inject(LoginService);
   private service = inject(ControlCenterService);
 
+  /** Thresholds form — rendered for AppRuntime.ManageAlerts holders only. */
+  @ViewChild(HealthSettingsComponent) private healthSettings?: HealthSettingsComponent;
+
   currentLang = this.translate.currentLang || 'ar';
+
+  /** Unsaved threshold edits, so the page can ask before dropping them (BUG-4245). */
+  hasUnsavedChanges(): boolean {
+    return this.healthSettings?.hasUnsavedChanges() ?? false;
+  }
 
   readonly severities = OPS_ALERT_SEVERITIES;
   readonly statuses = OPS_ALERT_STATUSES;
@@ -255,10 +264,16 @@ export class AlertsHealthComponent implements OnInit {
   }
 
   platformLabel(entry: HealthEntry): string {
+    if (entry.unknownPlatform) return this.translate.instant('d3.controlCenter.alerts.health.platforms.unknown');
     if (!entry.platform) return '';
     const key = `d3.controlCenter.platforms.${entry.platform.charAt(0).toUpperCase()}${entry.platform.slice(1).toLowerCase()}`;
     const translated = this.translate.instant(key);
     return translated !== key ? translated : entry.platform;
+  }
+
+  /** Tooltip explaining the unknown-platform row; null (no title) for real platforms. */
+  platformHint(entry: HealthEntry): string | null {
+    return entry.unknownPlatform ? this.translate.instant('d3.controlCenter.alerts.health.platforms.unknownHint') : null;
   }
 
   healthStatusLabel(entry: HealthEntry): string {
@@ -268,8 +283,21 @@ export class AlertsHealthComponent implements OnInit {
     return translated !== key ? translated : raw;
   }
 
-  healthTone(entry: HealthEntry): 'good' | 'warn' | 'bad' | 'neutral' {
+  /**
+   * The badge is the core's verdict on its short evaluation window (e.g. the last 5 minutes),
+   * while the numbers and chart cover the selected range — say so, or «No data» next to
+   * «Requests 68» reads as a contradiction.
+   */
+  healthStatusHint(entry: HealthEntry): string {
+    return entry.windowMinutes
+      ? translatePlural(this.translate, 'd3.controlCenter.alerts.health.statusHint', entry.windowMinutes)
+      : this.translate.instant('d3.controlCenter.alerts.health.statusHintGeneric');
+  }
+
+  healthTone(entry: HealthEntry): 'good' | 'warn' | 'bad' | 'maintenance' | 'neutral' {
     const s = (entry.status ?? '').toLowerCase();
+    // Planned downtime, not a fault: its own tone, checked first.
+    if (s.includes('maintenance')) return 'maintenance';
     if (/(unhealthy|critical|down|bad|fail)/.test(s)) return 'bad';
     if (/(degraded|warn|elevated)/.test(s)) return 'warn';
     if (/(healthy|ok|good|normal|running)/.test(s)) return 'good';

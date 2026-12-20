@@ -10,13 +10,17 @@ import { ReviewConfirmDialogComponent } from '../../../../build-review/review-co
 import { UnitTermsResponse } from '../../../../../interfaces/unit-card.model';
 import { UnitReviewDecision, UnitsService } from '../../../../../services/units.service';
 import { PermissionService } from '../../../../../services/permission.service';
+import { REVIEW_PERMISSION } from 'src/app/guards/page-access';
 import { PageBreadcrumbTrailService } from '../../../../../services/page-breadcrumb-trail.service';
 import { ReviewEmptyStateComponent } from 'src/app/components/dashboard3/review-empty-state/review-empty-state.component';
 import { AdditionalConditionsReviewComponent } from 'src/app/components/dashboard3/additional-conditions-review/additional-conditions-review.component';
 import { AdminAdditionalCondition } from '../../../../../interfaces/additional-condition.model';
 import { formatTimeOfDay } from 'src/app/utils/date-format.util';
 import { UnitLoadStateComponent } from 'src/app/components/dashboard3/unit-load-state/unit-load-state.component';
-import { classifyLoadError, LoadFailure } from '../../../../../utils/api-error.util';
+import { classifyLoadError, extractApiErrorMessage, LoadFailure } from '../../../../../utils/api-error.util';
+import { REVIEW_REJECTION_REASON_MAX } from '../../../../../interfaces/review-text-limits.model';
+import { ToastrService } from 'ngx-toastr';
+import { sectionDecisionMessage } from '../../section-decision-message';
 import { UnitReviewStepperComponent } from '../unit-review-stepper/unit-review-stepper.component';
 
 interface UnitRule {
@@ -37,6 +41,8 @@ export class UnitTermsReviewComponent implements OnInit, OnDestroy {
   buildingId = '';
   unitId = '';
   finalNotes = '';
+  /** BUG-3848: column limit of the section rejection reason this field is sent as. */
+  readonly reasonMax = REVIEW_REJECTION_REASON_MAX;
   earlyCheckInEnabled = false;
   isLoading = false;
   isReadOnly = false;
@@ -53,6 +59,8 @@ export class UnitTermsReviewComponent implements OnInit, OnDestroy {
     RequiresIdIdentification: 'id',
     AllowChildren: 'mood-kid',
   };
+
+  private readonly toastr = inject(ToastrService);
 
   constructor(
     private route: ActivatedRoute,
@@ -80,7 +88,7 @@ export class UnitTermsReviewComponent implements OnInit, OnDestroy {
     this.unitId     = this.route.snapshot.paramMap.get('unitId')     ?? '';
     this.isReadOnly = this.route.snapshot.queryParamMap.get('mode') === 'view'
       // BUG-2739: no section decision for an admin who can't write units.
-      || !this.perms.canWrite('units');
+      || !this.perms.has(REVIEW_PERMISSION.unit);
 
     if (this.unitId) {
       this.loadTerms();
@@ -151,7 +159,11 @@ export class UnitTermsReviewComponent implements OnInit, OnDestroy {
           if (this.buildingId) {
             this.unitsService.setReviewDecision(this.buildingId, this.unitId, 'terms', decision);
           }
+          this.toastr.success(sectionDecisionMessage(this.translate, 'terms', isApprove));
           this.onBack();
+        },
+        error: (err) => {
+          this.toastr.error(extractApiErrorMessage(err, this.translate.instant('d3.toast.errorOp')));
         }
       });
     });

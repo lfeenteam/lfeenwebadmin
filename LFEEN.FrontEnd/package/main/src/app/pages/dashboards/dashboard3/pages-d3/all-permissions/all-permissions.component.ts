@@ -12,7 +12,7 @@ import { Permission } from '../../interfaces/department.model';
 import { extractApiErrorMessage } from '../../utils/api-error.util';
 import { resolveBilingualText } from '../../utils/bilingual.util';
 import { AddPermissionDialogComponent } from './components/add-permission-dialog/add-permission-dialog.component';
-import { DeleteConfirmDialogComponent } from '../team-management/components/delete-confirm-dialog/delete-confirm-dialog.component';
+import { DELETE_CONFIRM_A11Y, DeleteConfirmDialogComponent } from '../team-management/components/delete-confirm-dialog/delete-confirm-dialog.component';
 import { AppPluralPipe } from 'src/app/pipes/app-plural.pipe';
 
 @Component({
@@ -121,7 +121,7 @@ export class AllPermissionsComponent implements OnInit, OnDestroy {
         const dependents = allDependencies.filter(d => d.requiredPermissionId === permission.id);
         const message = dependents.length > 0
           ? this.translate.instant('d3.toast.deletePermissionUsedAsDependencyMessage', {
-              codes: dependents.map(d => d.sourcePermissionCode).join('، ')
+              codes: dependents.map(d => d.sourcePermissionCode).join(this.currentLang === 'en' ? ', ' : '، ')
             })
           : this.translate.instant('d3.toast.deletePermissionMessage');
         this.confirmDelete(permission, message);
@@ -135,6 +135,7 @@ export class AllPermissionsComponent implements OnInit, OnDestroy {
 
   private confirmDelete(permission: Permission, message: string): void {
     const dialogRef = this.dialog.open(DeleteConfirmDialogComponent, {
+      ...DELETE_CONFIRM_A11Y,
       width: '440px',
       data: {
         title: this.translate.instant('d3.toast.deletePermissionTitle'),

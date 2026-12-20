@@ -48,39 +48,49 @@
             <label for="platformName">{{ 'd3.settings.sysInfo.platformName' | translate }}</label>
             <input id="platformName" class="info-val info-input" type="text" maxlength="200"
                    [class.has-error]="fieldErrors.platformName"
+                   [appFieldError]="fieldErrors.platformName" fieldErrorId="platformName-err"
                    [(ngModel)]="form.platformName" (ngModelChange)="clearFieldError('platformName')"
                    [disabled]="!canManage() || saving()" />
-            @if (fieldErrors.platformName) { <span class="field-error">{{ fieldErrors.platformName }}</span> }
+            @if (fieldErrors.platformName) { <span class="field-error" id="platformName-err" role="alert">{{ fieldErrors.platformName }}</span> }
           </div>
           <div class="info-field">
             <label for="platformUrl">{{ 'd3.settings.sysInfo.platformUrl' | translate }}</label>
             <input id="platformUrl" class="info-val info-input" type="url" dir="ltr" maxlength="500"
                    [class.has-error]="fieldErrors.platformUrl"
+                   [appFieldError]="fieldErrors.platformUrl" fieldErrorId="platformUrl-err"
                    [(ngModel)]="form.platformUrl" (ngModelChange)="clearFieldError('platformUrl')"
-                   [disabled]="!canManage() || saving()" />
-            @if (fieldErrors.platformUrl) { <span class="field-error">{{ fieldErrors.platformUrl }}</span> }
+                   [disabled]="!canManage() || saving() || isLocked('platformUrl')" />
+            @if (fieldErrors.platformUrl) { <span class="field-error" id="platformUrl-err" role="alert">{{ fieldErrors.platformUrl }}</span> }
           </div>
           <div class="info-field">
             <label for="supportEmail">{{ 'd3.settings.sysInfo.supportEmail' | translate }}</label>
             <input id="supportEmail" class="info-val info-input" type="email" dir="ltr" maxlength="256"
                    [class.has-error]="fieldErrors.supportEmail"
+                   [appFieldError]="fieldErrors.supportEmail" fieldErrorId="supportEmail-err"
                    [(ngModel)]="form.supportEmail" (ngModelChange)="clearFieldError('supportEmail')"
-                   [disabled]="!canManage() || saving()" />
-            @if (fieldErrors.supportEmail) { <span class="field-error">{{ fieldErrors.supportEmail }}</span> }
+                   [disabled]="!canManage() || saving() || isLocked('supportEmail')" />
+            @if (fieldErrors.supportEmail) { <span class="field-error" id="supportEmail-err" role="alert">{{ fieldErrors.supportEmail }}</span> }
           </div>
           <div class="info-field">
             <label for="timeZone">{{ 'd3.settings.sysInfo.timezone' | translate }}</label>
             <select id="timeZone" class="info-val info-input timezone-val"
                     [class.has-error]="fieldErrors.timeZone"
+                    [appFieldError]="fieldErrors.timeZone" fieldErrorId="timeZone-err"
                     [(ngModel)]="form.timeZone" (ngModelChange)="clearFieldError('timeZone')"
-                    [disabled]="!canManage() || saving()">
+                    [disabled]="!canManage() || saving() || isLocked('timeZone')">
               @for (tz of timeZoneOptions; track tz.id) {
                 <option [value]="tz.id">{{ tz.label }}</option>
               }
             </select>
-            @if (fieldErrors.timeZone) { <span class="field-error">{{ fieldErrors.timeZone }}</span> }
+            @if (fieldErrors.timeZone) { <span class="field-error" id="timeZone-err" role="alert">{{ fieldErrors.timeZone }}</span> }
           </div>
         </div>
+        @if (hasLockedFields()) {
+          <p class="defaults-note">
+            <i-tabler name="lock" class="icon-16"></i-tabler>
+            {{ 'd3.settings.sysInfo.lockedNote' | translate }}
+          </p>
+        }
         @if (!generalUpdatedAt()) {
           <p class="defaults-note">{{ 'd3.settings.sysInfo.defaultsNote' | translate }}</p>
         }
@@ -122,14 +132,18 @@
           <div class="reward-body">
             <div class="info-field reward-field">
               <label for="rewardAmount">{{ 'd3.settings.reviewReward.amount' | translate }}</label>
-              <input id="rewardAmount" class="info-val info-input" type="number" dir="ltr" inputmode="decimal"
-                     step="0.01" [min]="rewardLimits.min" [max]="rewardMax()"
-                     [class.has-error]="rewardFieldError"
+              <!-- text + appNumericInput, not type=number: that drops Arabic digits «١٥٠» (BUG-3887) -->
+              <input id="rewardAmount" class="info-val info-input" type="text" dir="ltr" inputmode="decimal"
+                     appNumericInput="decimal"
+                     [class.has-error]="rewardFieldError || rewardMinError"
+                     [appFieldError]="rewardFieldError || rewardMinError" fieldErrorId="rewardAmount-err"
                      [(ngModel)]="rewardAmount" (ngModelChange)="onRewardAmountChange()"
                      (keydown.enter)="onSaveReward()"
                      [disabled]="!rewardEditable() || !rewardEnabled || rewardSaving()" />
               @if (rewardFieldError) {
-                <span class="field-error">{{ rewardFieldError }}</span>
+                <span class="field-error" id="rewardAmount-err" role="alert">{{ rewardFieldError }}</span>
+              } @else if (rewardMinError) {
+                <span class="field-error" id="rewardAmount-err" role="alert">{{ rewardMinError }}</span>
               } @else if (rewardEnabled && rewardPoints !== null) {
                 <span class="reward-points">{{ 'd3.settings.reviewReward.pointsHint' | translate: { points: rewardPointsLabel } }}</span>
               }
@@ -191,7 +205,7 @@
         </div>
       } @else {
         @if (notifCardError()) {
-          <p class="field-error">{{ notifCardError() }}</p>
+          <p class="field-error" role="alert">{{ notifCardError() }}</p>
         }
         <!-- Rendered as returned: new backend keys appear without a frontend release. -->
         @for (row of notifications(); track row.key; let last = $last) {

@@ -2,7 +2,7 @@ import { Injectable, signal, computed, inject, ResourceStatus } from '@angular/c
 import { isForbiddenError } from '../utils/transport-error.util';
 import { HttpClient } from '@angular/common/http';
 import { rxResource, toObservable } from '@angular/core/rxjs-interop';
-import { BehaviorSubject, EMPTY, Observable, forkJoin } from 'rxjs';
+import { BehaviorSubject, EMPTY, Observable, forkJoin, of } from 'rxjs';
 import { catchError, expand, map, reduce } from 'rxjs/operators';
 import { AccountItem, PaginatedAccountResponse } from '../interfaces/account.model';
 import { PaginatedPropertyResponse } from '../interfaces/building-card.model';
@@ -31,13 +31,32 @@ import {
 } from '../interfaces/unit-card.model';
 import { CoreService } from 'src/app/services/core.service';
 import { environment } from 'src/environments/environment';
+import { DebouncedSearch } from '../utils/debounced-search.util';
+import { sortByOccupancy } from '../utils/occupancy-sort.util';
 
 export type UnitReviewDecision = 'approved' | 'rejected';
 export type UnitSortOrder = 'newest' | 'oldest' | 'highestOccupancy';
 
+interface BuildingTotalsRequest {
+  propertyIds: string[];
+  status: number | string;
+  search: string;
+  accountId: string;
+}
+
+/** The building totals together with the request they answer, so stale totals are never shown. */
+interface BuildingTotalsResult {
+  request: BuildingTotalsRequest | undefined;
+  totals: Map<string, number | null>;
+}
+
 export interface FilterItem {
   value: string;
   labelKey: string;
+  /** Building filter only: the building's account, so a change of account can drop it (BUG-3914). */
+  accountId?: string;
+  /** Building filter only: shown beside the name to tell same-named buildings apart. */
+  accountName?: string | null;
 }
 
 @Injectable({ providedIn: 'root' })
@@ -49,16 +68,18 @@ export class UnitsService {
   private readonly propertiesApiUrl = `${environment.apiBaseUrl}/api/properties`;
   private readonly defaultBuildingImage = '';
 
-  readonly searchQuery  = signal('');
   readonly activeTab    = signal<UnitTab>('new');
   readonly accountId    = signal('');
   readonly propertyId   = signal('');
   readonly sortOrder    = signal<UnitSortOrder>('newest');
   readonly buildingsPage = signal(1);
+  /** BUG-3950: the box updates at once; the list request waits for a pause in typing. */
+  private readonly search = new DebouncedSearch(() => this.buildingsPage.set(1));
+  readonly searchQuery  = this.search.typed;
 
   private readonly _unitsResource = rxResource({
     request: () => ({
-      search:     this.searchQuery(),
+      search:     this.search.applied(),
       accountId:  this.accountId(),
       propertyId: this.propertyId(),
       tab:        this.activeTab(),
@@ -67,12 +88,15 @@ export class UnitsService {
     }),
     loader: ({ request }) => {
       const newestFirst = request.sort !== 'oldest';
+      // BUG-3913: "highest occupancy" is ordered by the server across every page. Newest /
+      // oldest send exactly the request they always did (no sortBy).
+      const byOccupancy = request.sort === 'highestOccupancy';
 
       // 'draft' has no distinct backend status yet (status=0 still returns Pending-status
       // units), so per the same decision made for properties, we trust the request itself
       // and label whatever comes back as Draft rather than cross-checking reviewStatus.
       if (request.tab === 'draft') {
-        return this.fetchUnitsPage({ ...request, status: 0, newestFirst });
+        return this.fetchUnitsPage({ ...request, status: 0, newestFirst, byOccupancy });
       }
 
       // The 'pendingChanges' tab covers two distinct statuses (HasPendingChanges and
@@ -81,22 +105,27 @@ export class UnitsService {
       // and merges client-side — it's a much smaller dataset than the other tabs in practice.
       if (request.tab === 'pendingChanges') {
         return forkJoin([
-          this.getAllUnitPages({ ...request, status: 5, newestFirst }),
-          this.getAllUnitPages({ ...request, status: 6, newestFirst }),
+          this.getAllUnitPages({ ...request, status: 5, newestFirst, byOccupancy }),
+          this.getAllUnitPages({ ...request, status: 6, newestFirst, byOccupancy }),
         ]).pipe(
-          map(([hasPendingChanges, pendingAfterRejection]) => ({
-            ...hasPendingChanges,
-            data: [...hasPendingChanges.data, ...pendingAfterRejection.data].filter(u =>
+          map(([hasPendingChanges, pendingAfterRejection]) => {
+            const merged = [...hasPendingChanges.data, ...pendingAfterRejection.data].filter(u =>
               this.isReviewStatus(u, 5) || this.isReviewStatus(u, 6)
-            ),
-            totalCount: hasPendingChanges.totalCount + pendingAfterRejection.totalCount,
-          }))
+            );
+            return {
+              ...hasPendingChanges,
+              // Each list is already in occupancy order; the merged (complete) list is re-ordered
+              // as one. A stable sort keeps the server's order between equal values.
+              data: byOccupancy ? sortByOccupancy(merged) : merged,
+              totalCount: hasPendingChanges.totalCount + pendingAfterRejection.totalCount,
+            };
+          })
         );
       }
 
       // Banned has no numeric code on our side; the backend accepts the status name directly.
       if (request.tab === 'banned') {
-        return this.fetchUnitsPage({ ...request, status: 'Banned', newestFirst });
+        return this.fetchUnitsPage({ ...request, status: 'Banned', newestFirst, byOccupancy });
       }
 
       const status = this.tabToStatus(request.tab)!;
@@ -104,6 +133,7 @@ export class UnitsService {
         ...request,
         status,
         newestFirst,
+        byOccupancy,
       }).pipe(
         // Defensive: only keep units whose actual reviewStatus matches this tab, in case
         // the backend's numeric `status` filter drifts out of sync with our enum again.
@@ -120,13 +150,10 @@ export class UnitsService {
     loader: () => this.http.get<PaginatedUnitResponse>(`${this.apiUrl}?pageNumber=1&pageSize=1&newestFirst=true`)
   });
 
-  readonly rawUnits = computed(() => {
-    const data = this._unitsResource.value()?.data ?? [];
-    if (this.sortOrder() === 'highestOccupancy') {
-      return [...data].sort((a, b) => (b.maxGuests ?? 0) - (a.maxGuests ?? 0));
-    }
-    return data;
-  });
+  // BUG-3913: no client-side re-sort — the order is the server's (it used to re-sort only the
+  // page on screen, by capacity). Grouping by building below keeps first-appearance order, so
+  // under "highest occupancy" buildings follow their best unit and units stay highest-first.
+  readonly rawUnits = computed(() => this._unitsResource.value()?.data ?? []);
   readonly totalCount = computed(() => this._unitsResource.value()?.totalCount ?? 0);
   readonly isLoading  = this._unitsResource.isLoading;
   /** The list request failed — pages show an error + retry instead of "no units". */
@@ -186,7 +213,96 @@ export class UnitsService {
 
   readonly totalBuildingPages = computed(() => this._unitsResource.value()?.totalPages ?? 1);
 
-  readonly paginatedBuildings = computed<BuildingWithUnits[]>(() => this.buildingsWithUnitsSignal());
+  /**
+   * BUG-3915: the list is paged by units (20 per page), so grouping them only tells how many
+   * of a building's units landed on this page — the header showed e.g. "13" for a building
+   * with 26. Once a page is loaded, each building on it gets its real total for the current
+   * tab and filters (the same list query with `propertyId`, one-row page, `totalCount` only).
+   * Requested only after the page itself has arrived, so the filters read here are the ones
+   * that page was loaded with.
+   */
+  private readonly _buildingTotalsRequest = computed((): BuildingTotalsRequest | undefined => {
+    if (!this._unitsResource.value()) return undefined;
+    const tab = this.activeTab();
+    // That tab already pulls every unit of both its statuses, so the page count is the total.
+    if (tab === 'pendingChanges') return undefined;
+    const status = tab === 'banned' ? 'Banned' : this.tabToStatus(tab);
+    if (status === undefined) return undefined;
+    const propertyIds = this.buildingsWithUnitsSignal().map(b => b.id);
+    if (propertyIds.length === 0) return undefined;
+    return {
+      propertyIds,
+      status,
+      search:    this.search.applied(),
+      accountId: this.accountId(),
+    };
+  });
+
+  private readonly _buildingTotalsResource = rxResource({
+    request: () => this._buildingTotalsRequest(),
+    loader: ({ request }) => {
+      if (!request) return of<BuildingTotalsResult>({ request, totals: new Map() });
+      const { propertyIds, ...filters } = request;
+      return forkJoin(
+        propertyIds.map(propertyId => this.countUnitsInBuilding({ ...filters, propertyId }))
+      ).pipe(
+        map((counts): BuildingTotalsResult => ({
+          request,
+          totals: new Map(propertyIds.map((id, i) => [id, counts[i]] as const)),
+        }))
+      );
+    },
+  });
+
+  /** One building's total in the given status and filters; null when the count couldn't be read. */
+  private countUnitsInBuilding(filters: {
+    propertyId: string;
+    status: number | string;
+    search?: string;
+    accountId?: string;
+  }): Observable<number | null> {
+    const params = new URLSearchParams({
+      pageNumber: '1',
+      pageSize:   '1',
+      propertyId: filters.propertyId,
+      status:     String(filters.status),
+    });
+    if (filters.search)    params.set('search',    filters.search);
+    if (filters.accountId) params.set('accountId', filters.accountId);
+    return this.http.get<PaginatedUnitResponse>(`${this.apiUrl}?${params}`).pipe(
+      map(res => (typeof res.totalCount === 'number' ? res.totalCount : null)),
+      // A failed count keeps the page count for that building instead of failing the list.
+      catchError(() => of(null))
+    );
+  }
+
+  /**
+   * What the units page shows: the page's buildings with their real totals (BUG-3915). The
+   * number never drops below the units actually shown. When a building's total is still
+   * loading, or couldn't be read, its page count is NOT shown as the total (BUG-4297):
+   * `unitsCountState` tells the card to show "loading" / "unavailable" instead, and only for
+   * that building. Totals left over from a previous request (another page, tab or filter)
+   * are never used. `units` keeps its reference, so the unit cards don't re-render when the
+   * totals land.
+   */
+  readonly paginatedBuildings = computed<BuildingWithUnits[]>(() => {
+    const buildings = this.buildingsWithUnitsSignal();
+    const request = this._buildingTotalsRequest();
+    // No count needed (e.g. pending-changes loads every unit): the page count is the total.
+    if (!request) return buildings;
+    const result = this._buildingTotalsResource.value();
+    const totals = result?.request === request ? result.totals : undefined;
+    const failed = this._buildingTotalsResource.status() === ResourceStatus.Error;
+    return buildings.map((b): BuildingWithUnits => {
+      if (!totals || !totals.has(b.id)) {
+        return { ...b, unitsCountState: failed ? 'unavailable' : 'loading' };
+      }
+      const total = totals.get(b.id);
+      return total == null
+        ? { ...b, unitsCountState: 'unavailable' }
+        : { ...b, unitsCount: Math.max(total, b.units.length) };
+    });
+  });
 
   // Fetches exactly the page the backend reports (page/totalPages/nextpage passed through
   // untouched), so the UI's pagination controls drive real server-side pagination instead
@@ -197,6 +313,7 @@ export class UnitsService {
     propertyId?: string;
     status?: number | string;
     newestFirst?: boolean;
+    byOccupancy?: boolean;
     page: number;
   }): Observable<PaginatedUnitResponse> {
     const params = new URLSearchParams({
@@ -204,11 +321,30 @@ export class UnitsService {
       pageSize:    '20',
       newestFirst: filters.newestFirst === false ? 'false' : 'true',
     });
+    if (filters.byOccupancy)         params.set('sortBy',     'occupancy');
     if (filters.search)              params.set('search',     filters.search);
     if (filters.accountId)           params.set('accountId',  filters.accountId);
     if (filters.propertyId)          params.set('propertyId', filters.propertyId);
     if (filters.status !== undefined) params.set('status',    String(filters.status));
     return this.http.get<PaginatedUnitResponse>(`${this.apiUrl}?${params}`);
+  }
+
+  /**
+   * BUG-4095: how many of a building's units are waiting for review — the same query the
+   * units page's "new" tab runs for that building (status 1 = Pending), so the number on the
+   * "building approved" modal matches the list its button opens. Only `totalCount` is read,
+   * hence a one-row page.
+   */
+  countPendingUnits(propertyId: string): Observable<number> {
+    const params = new URLSearchParams({
+      pageNumber: '1',
+      pageSize:   '1',
+      propertyId,
+      status:     String(this.tabToStatus('new')),
+    });
+    return this.http.get<PaginatedUnitResponse>(`${this.apiUrl}?${params}`).pipe(
+      map(res => res.totalCount ?? 0)
+    );
   }
 
   private getAllUnitPages(filters: {
@@ -217,6 +353,7 @@ export class UnitsService {
     propertyId?: string;
     status?: number | string;
     newestFirst?: boolean;
+    byOccupancy?: boolean;
   }): Observable<PaginatedUnitResponse> {
     const fetchPage = (page: number): Observable<PaginatedUnitResponse> => {
       const params = new URLSearchParams({
@@ -224,6 +361,7 @@ export class UnitsService {
         pageSize:    '20',
         newestFirst: filters.newestFirst === false ? 'false' : 'true',
       });
+      if (filters.byOccupancy)         params.set('sortBy',     'occupancy');
       if (filters.search)              params.set('search',     filters.search);
       if (filters.accountId)           params.set('accountId',  filters.accountId);
       if (filters.propertyId)          params.set('propertyId', filters.propertyId);
@@ -249,16 +387,23 @@ export class UnitsService {
    * The list of every building (2000+) is never pulled: the dropdown shows the first page and
    * typing narrows it via `search`. The caller owns the subscription (see AllUnitsComponent),
    * so leaving the page cancels any request still in flight.
+   * With an account chosen, only that account's buildings are listed and searched (BUG-3914).
    */
-  searchPropertiesForFilter(search: string): Observable<FilterItem[]> {
+  searchPropertiesForFilter(search: string, accountId = ''): Observable<FilterItem[]> {
     const params = new URLSearchParams({
       pageNumber:  '1',
       pageSize:    String(UnitsService.FILTER_PAGE_SIZE),
       newestFirst: 'true',
     });
-    if (search) params.set('search', search);
+    if (search)    params.set('search', search);
+    if (accountId) params.set('accountId', accountId);
     return this.http.get<PaginatedPropertyResponse>(`${this.propertiesApiUrl}?${params}`).pipe(
-      map(res => (res.data ?? []).map(p => ({ value: String(p.propertyId), labelKey: p.name })))
+      map(res => (res.data ?? []).map(p => ({
+        value:       String(p.propertyId),
+        labelKey:    p.name,
+        accountId:   p.accountId,
+        accountName: p.accountName,
+      })))
     );
   }
 
@@ -516,8 +661,7 @@ export class UnitsService {
   }
 
   setSearch(query: string): void {
-    this.searchQuery.set(query);
-    this.buildingsPage.set(1);
+    this.search.set(query);
   }
 
   setSortOrder(order: UnitSortOrder): void {

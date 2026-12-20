@@ -11,10 +11,76 @@ import {
   unwrapPage,
 } from './lfeen-payments.model';
 import {
-  PayMerchant, docTileHintKey, isIsoDate, isModuleOff, lfeenAbilities, looksLikeMerchant, lpErrorKey, merchantDocTiles, merchantDocsSummary,
+  PayMerchant, docTileHintKey, isIsoDate, isReconDay, isModuleOff, lfeenAbilities, looksLikeMerchant, lpErrorKey, merchantDocTiles, merchantDocsSummary,
   merchantJourney, merchantMatches, merchantName, requiredDocTypes,
   requirementDocType, riyadhToday, riyalsToHalalas, halalasToRiyals, secretState, shiftIsoDate, textMatches, unwrapData, unwrapList,
 } from './lfeen-payments.model';
+import {
+  Reconciliation, reconCurrentChecks, reconCurrentHealthy, reconDayChecks, reconDayHealthy, reconDayMovements, reconDayUnbalanced,
+  reconHasDayFields,
+} from './lfeen-payments.model';
+
+describe('Daily reconciliation: the chosen day vs the state as of now (BUG-3930)', () => {
+  const balances = { GatewayClearing: 300505, MerchantPayable: -291592, GatewayFees: -8913 };
+  // The real test-env answer for 15/12/2026: a quiet day, four dead-lettered events right now.
+  const quietDay: Reconciliation = {
+    date: '2026-12-15', paymentsAmount: 0, intentsPaidAmount: 0, paymentsMatchIntents: true,
+    succeededIntentsWithoutMovement: [], unbalancedLedgerGroups: [], ledgerBalances: balances,
+    refundsPending: 0, eventsDeadLettered: 4, healthy: false,
+    dayHealthy: true, currentHealthy: false, dayUnbalancedLedgerGroups: [], dayLedgerMovements: {}, asOfUtc: '2026-12-15T08:18:42.488Z',
+  };
+
+  it('keeps an old quiet day healthy although work is pending now', () => {
+    const day = { ...quietDay, date: '2020-01-01' };
+    expect(reconDayHealthy(day)).toBeTrue();
+    expect(reconDayChecks(day).every(c => c.ok)).toBeTrue();
+    expect(reconDayChecks(day).map(c => c.key)).not.toContain('pending' as any);
+    expect(reconCurrentHealthy(day)).toBeFalse();
+    expect(reconCurrentChecks(day).find(c => c.key === 'pending')!.ok).toBeFalse();
+    expect(reconCurrentChecks(day).find(c => c.key === 'balances')!.ok).toBeTrue(); // 300505 − 291592 − 8913 = 0
+  });
+
+  it('reads an empty day movement {} as "no movement", not as a missing field', () => {
+    expect(reconHasDayFields(quietDay)).toBeTrue();
+    expect(reconDayMovements(quietDay)).toEqual({});
+  });
+
+  it('judges the day by its own unbalanced groups, never by the all-time list', () => {
+    const oldGroupLeft = { ...quietDay, unbalancedLedgerGroups: ['grp_old'], dayUnbalancedLedgerGroups: [] };
+    expect(reconDayUnbalanced(oldGroupLeft)).toEqual([]);
+    expect(reconDayChecks(oldGroupLeft).find(c => c.key === 'balanced')!.ok).toBeTrue();
+    // …but the leftover still shows in the current state, even though the API's currentHealthy doesn't cover it.
+    const leftNow = { ...oldGroupLeft, eventsDeadLettered: 0, currentHealthy: true };
+    expect(reconCurrentHealthy(leftNow)).toBeFalse();
+    expect(reconCurrentChecks(leftNow).find(c => c.key === 'unbalanced')!.ok).toBeFalse();
+  });
+
+  it('turns the day red for a mismatch, a payment without an entry or an unbalanced group of the day', () => {
+    const bad = { ...quietDay, dayHealthy: false, dayUnbalancedLedgerGroups: [{ groupId: 'grp_1', sum: 100 }] };
+    expect(reconDayHealthy(bad)).toBeFalse();
+    expect(reconDayChecks(bad).find(c => c.key === 'balanced')!.ok).toBeFalse();
+    expect(reconDayChecks({ ...quietDay, paymentsMatchIntents: false }).find(c => c.key === 'match')!.ok).toBeFalse();
+    expect(reconDayChecks({ ...quietDay, succeededIntentsWithoutMovement: ['pi_1'] }).find(c => c.key === 'movement')!.ok).toBeFalse();
+  });
+
+  it('is healthy now when balances sum to zero and nothing is pending', () => {
+    expect(reconCurrentHealthy({ ...quietDay, eventsDeadLettered: 0, currentHealthy: true })).toBeTrue();
+    expect(reconCurrentHealthy({ ...quietDay, eventsDeadLettered: 0, currentHealthy: true, ledgerBalances: { GatewayClearing: 5 } })).toBeFalse();
+  });
+
+  it('still works with an API that has no day fields yet (falls back to the day checks, never to `healthy`)', () => {
+    const older: Reconciliation = {
+      date: '2020-01-01', paymentsMatchIntents: true, succeededIntentsWithoutMovement: [], unbalancedLedgerGroups: [],
+      ledgerBalances: balances, eventsDeadLettered: 1, healthy: false,
+    };
+    expect(reconHasDayFields(older)).toBeFalse();
+    expect(reconDayMovements(older)).toBeNull();
+    expect(reconDayHealthy(older)).toBeTrue();
+    expect(reconCurrentHealthy(older)).toBeFalse();
+    // With no day list, the all-time one is the safe stand-in for the day.
+    expect(reconDayUnbalanced({ ...older, unbalancedLedgerGroups: ['grp_x'] })).toEqual(['grp_x']);
+  });
+});
 
 const httpError = (status: number, errorCode?: string) =>
   new HttpErrorResponse({ status, error: errorCode ? { success: false, errorCode, message: 'English text' } : null });
@@ -123,6 +189,20 @@ describe('Lfeen Payments model (TAS-3055)', () => {
     expect(isIsoDate('2026-12-03')).toBeTrue();
     expect(isIsoDate('2026-02-30')).toBeFalse();
     expect(isIsoDate('03/12/2026')).toBeFalse();
+  });
+
+  it('keeps the reconciliation day inside what the API accepts (BUG-4030)', () => {
+    const today = '2026-12-14';
+    expect(isReconDay('2000-01-01', today)).toBeTrue();
+    expect(isReconDay('2026-12-13', today)).toBeTrue();
+    expect(isReconDay(today, today)).toBeTrue();
+    expect(isReconDay('1999-12-31', today)).toBeFalse();
+    expect(isReconDay('1900-01-01', today)).toBeFalse();
+    expect(isReconDay('0001-01-01', today)).toBeFalse();
+    expect(isReconDay('2026-12-15', today)).toBeFalse();
+    expect(isReconDay('2026-02-30', today)).toBeFalse();
+    expect(isReconDay(null, today)).toBeFalse();
+    expect(isReconDay('2101-01-01', '2101-06-01')).toBeFalse(); // never past the API's last day
   });
 
   it('sums up documents for the list the way the real test merchants read', () => {
@@ -247,6 +327,68 @@ describe('LfeenPaymentsService (TAS-3055)', () => {
     req.flush({ success: true, data: [] });
   });
 
+  describe('allMerchants (a system\'s merchants without the 500 cap)', () => {
+    const mer = (id: string, clientKey = 'c1') => ({ id, clientKey, status: 'active' });
+    const page = (items: unknown[], pageNumber: number, totalPages: number, totalCount: number) =>
+      ({ success: true, data: { items, pageNumber, pageSize: 100, totalCount, totalPages, hasNextPage: pageNumber < totalPages, hasPreviousPage: pageNumber > 1 } });
+    const isMerchants = (r: { url: string }) => r.url.endsWith('/api/admin/lfeen-payments/merchants');
+
+    it('asks the server for the system, 100 a page, and reads every page in order', () => {
+      let out: PayMerchant[] = [];
+      service.allMerchants('c1').subscribe(l => (out = l));
+      const p1 = http.expectOne(isMerchants);
+      expect(p1.request.params.get('client')).toBe('c1');
+      expect(p1.request.params.get('pageSize')).toBe('100');
+      expect(p1.request.params.get('pageNumber')).toBe('1');
+      p1.flush(page([mer('a'), mer('b')], 1, 3, 5));
+      const p2 = http.expectOne(isMerchants);
+      expect(p2.request.params.get('pageNumber')).toBe('2');
+      p2.flush(page([mer('b'), mer('c')], 2, 3, 5)); // b slid over a page boundary: kept once
+      const p3 = http.expectOne(isMerchants);
+      expect(p3.request.params.get('pageNumber')).toBe('3');
+      p3.flush(page([mer('d')], 3, 3, 5));
+      expect(out.map(m => m.id)).toEqual(['a', 'b', 'c', 'd']);
+    });
+
+    it('makes one call for a single page and none more for an empty system', () => {
+      let out: PayMerchant[] | null = null;
+      service.allMerchants('c1').subscribe(l => (out = l));
+      http.expectOne(isMerchants).flush(page([], 1, 0, 0));
+      expect(out!).toEqual([]);
+    });
+
+    it('without a system reads all merchants (no client param)', () => {
+      service.allMerchants().subscribe();
+      const req = http.expectOne(isMerchants);
+      expect(req.request.params.has('client')).toBeFalse();
+      req.flush(page([mer('a')], 1, 1, 1));
+    });
+
+    it('on a v1 API (array answer) filters the system here, as before', () => {
+      let out: PayMerchant[] = [];
+      service.allMerchants('c1').subscribe(l => (out = l));
+      http.expectOne(isMerchants).flush({ success: true, data: [mer('a'), mer('x', 'c2'), mer('b')] });
+      expect(out.map(m => m.id)).toEqual(['a', 'b']);
+    });
+
+    it('falls back to the v1 list when the paged call fails', () => {
+      let out: PayMerchant[] = [];
+      service.allMerchants('c1').subscribe(l => (out = l));
+      http.expectOne(isMerchants).flush({ success: false, errorCode: 'LFEEN_PAYMENTS_FILTER_INVALID' }, { status: 400, statusText: 'Bad Request' });
+      const v1 = http.expectOne(r => isMerchants(r) && !r.params.has('pageNumber'));
+      v1.flush({ success: true, data: [mer('a'), mer('x', 'c2')] });
+      expect(out.map(m => m.id)).toEqual(['a']);
+    });
+
+    it('still reports an error when the v1 list fails too', () => {
+      let failed = false;
+      service.allMerchants('c1').subscribe({ error: () => (failed = true) });
+      http.expectOne(isMerchants).flush(null, { status: 403, statusText: 'Forbidden' });
+      http.expectOne(r => isMerchants(r) && !r.params.has('pageNumber')).flush(null, { status: 403, statusText: 'Forbidden' });
+      expect(failed).toBeTrue();
+    });
+  });
+
   it('sends force only when asked, with the reason', () => {
     service.setMerchantStatus('m1', { status: 'active', reason: null, force: true }).subscribe();
     const req = http.expectOne(r => r.url.endsWith('/merchants/m1/status'));
@@ -345,9 +487,31 @@ describe('LfeenPaymentsService (TAS-3055)', () => {
     expect(post.request.body).toBeNull();
     post.flush({ success: true, data: { id: 'e', publicId: 'evt_1', type: 't', deliveryStatus: 'pending' } });
   });
+
+  // TAS-3055 review 10/12: a v2 route missing in the Admin API must not read "module off".
+  it('tells a missing route (clients still answer) from a module that is off (clients 404 too)', () => {
+    let reason: string | undefined;
+    service.notFoundReason().subscribe(r => (reason = r));
+    http.expectOne(r => r.url.endsWith('/clients')).flush({ success: true, data: [] });
+    expect(reason).toBe('unavailable');
+
+    service.notFoundReason().subscribe(r => (reason = r));
+    http.expectOne(r => r.url.endsWith('/clients')).flush(null, { status: 404, statusText: 'Not Found' });
+    expect(reason).toBe('off');
+  });
 });
 
 describe('Lfeen Payments v2 rules (TAS-3055)', () => {
+  it('reads a bare 404 on an event or payment action as "screen not on the server yet", not "module off"', () => {
+    const bare = new HttpErrorResponse({ status: 404, error: null });
+    expect(lpErrorKey(bare, 'event')).toBe('d3.lfeenPayments.screenUnavailable');
+    expect(lpErrorKey(bare, 'intent')).toBe('d3.lfeenPayments.screenUnavailable');
+    // v1 screens keep their meaning: a bare 404 there is still the module off.
+    expect(lpErrorKey(bare, 'merchant')).toBe('d3.lfeenPayments.errors.moduleOff');
+    expect(lpErrorKey(new HttpErrorResponse({ status: 404, error: { errorCode: 'PAY_EVENT_NOT_FOUND' } }), 'event'))
+      .toBe('d3.lfeenPayments.errors.eventNotFound');
+  });
+
   it('reads a page whatever wraps it, and counts pages when the server leaves them out', () => {
     expect(unwrapPage({ success: true, data: { items: [1, 2], totalCount: 45, pageSize: 20 } }).totalPages).toBe(3);
     expect(unwrapPage({ items: [], totalCount: 0, totalPages: 0 }).totalPages).toBe(0);

@@ -2,6 +2,7 @@ import { Component, DestroyRef, OnInit, computed, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, Router } from '@angular/router';
+import { RowLinkService } from 'src/app/services/row-link.service';
 import { TablerIconsModule } from 'angular-tabler-icons';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { Subject, Subscription } from 'rxjs';
@@ -9,10 +10,11 @@ import { debounceTime, map } from 'rxjs/operators';
 import { MaterialModule } from 'src/app/material.module';
 import { DashboardEmptyComponent } from 'src/app/components/dashboard3/dashboard-empty/dashboard-empty.component';
 import { DashboardLoadingComponent } from 'src/app/components/dashboard3/dashboard-loading/dashboard-loading.component';
-import { formatLocalizedNumber, getVisiblePages } from 'src/app/utils/pagination.util';
+import { formatLocalizedNumber, getVisiblePages, readPageParam } from 'src/app/utils/pagination.util';
 import { translatePlural } from 'src/app/pipes/app-plural.pipe';
 import { LoginService } from '../../services/login/login.service';
 import { DemoAccountsService } from '../../services/demo-accounts.service';
+import { ShellScrollRestorationService } from '../../services/shell-scroll-restoration.service';
 import {
   DEMO_CHANNEL_ICONS,
   DEMO_KINDS,
@@ -27,27 +29,33 @@ import {
   demoKindOf,
   toLocalPhone
 } from '../../interfaces/demo-account.model';
-import { demoErrorMessage, formatRiyadhDate, readDemoError } from './demo-accounts.util';
+import { demoEndedLabelKey, demoErrorMessage, formatRiyadhDate, readDemoError } from './demo-accounts.util';
 import { DEMO_DEFAULT_PAGE_SIZE, DEMO_PAGE_SIZES, demoListState } from './demo-list-state';
+import { rememberListQuery } from '../../utils/list-query-memory';
 import { DemoTabsComponent } from './components/demo-tabs/demo-tabs.component';
 import { AppPluralPipe } from 'src/app/pipes/app-plural.pipe';
+import { nameInitials } from 'src/app/pages/dashboards/dashboard3/utils/user-initials.util';
+import { RovingFocusDirective } from '../../directives/roving-focus.directive';
 
 const EMPTY = '—';
 
 @Component({
   selector: 'app-demo-accounts',
   standalone: true,
-  imports: [CommonModule, MaterialModule, TablerIconsModule, TranslateModule, DashboardEmptyComponent, DashboardLoadingComponent, DemoTabsComponent, AppPluralPipe],
+  imports: [RovingFocusDirective, CommonModule, MaterialModule, TablerIconsModule, TranslateModule, DashboardEmptyComponent, DashboardLoadingComponent, DemoTabsComponent, AppPluralPipe],
   templateUrl: './demo-accounts.component.html',
-  styleUrls: ['./demo-accounts.component.scss', './demo-accounts-layout.scss']
+  styleUrls: ['./demo-accounts.component.scss', './demo-accounts-layout.scss', './demo-accounts-table-fit.scss']
 })
 export class DemoAccountsComponent implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
+  private readonly rowLinks = inject(RowLinkService);
   private readonly translate = inject(TranslateService);
   private readonly service = inject(DemoAccountsService);
   private readonly login = inject(LoginService);
+  /** The d3 shell's scroller; optional so the page still works (and tests) outside the shell. */
+  private readonly shellScroll = inject(ShellScrollRestorationService, { optional: true });
 
   readonly canManage = computed(() =>
     this.login.permissions().some(p => p.toLowerCase() === DEMO_PERMISSIONS.manage)
@@ -96,17 +104,19 @@ export class DemoAccountsComponent implements OnInit {
     this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(params => {
       const status = params.get('status') as DemoAccountStatus | null;
       const kind = params.get('kind') as DemoAccountKind | null;
-      const page = Number(params.get('page'));
       const size = Number(params.get('size'));
       this.searchText = (params.get('search') ?? '').slice(0, DEMO_LIMITS.search);
       this.status = status && DEMO_STATUSES.includes(status) ? status : null;
       this.kind = kind && DEMO_KINDS.includes(kind) ? kind : null;
-      this.page = Number.isInteger(page) && page > 0 ? page : 1;
+      // Capped at the API limit, else ?page=999999 is a 400 that Retry can't get past (BUG-3837).
+      this.page = readPageParam(params.get('page'));
       this.pageSize = (DEMO_PAGE_SIZES as readonly number[]).includes(size) ? size : DEMO_DEFAULT_PAGE_SIZE;
       // Remembered for the details page's back button.
       demoListState.query = Object.fromEntries(
         ['search', 'status', 'kind', 'page', 'size'].filter(k => params.get(k)).map(k => [k, params.get(k)!])
       );
+      // …and for its header breadcrumb (BUG-4392).
+      rememberListQuery('demo-accounts', demoListState.query);
       this.load();
     });
 
@@ -152,8 +162,9 @@ export class DemoAccountsComponent implements OnInit {
         this.totalPages = Math.max(1, res.totalPages ?? 1);
         this.loading = false;
         // A page past the end (stale bookmark, rows removed) → go to the last real page.
+        // Replace, not push: otherwise Back lands on the bad page again and loops (BUG-4048).
         if (!this.items.length && this.page > this.totalPages) {
-          this.updateQuery({ page: this.totalPages > 1 ? this.totalPages : null });
+          this.updateQuery({ page: this.totalPages > 1 ? this.totalPages : null }, true);
         }
       },
       error: err => {
@@ -183,6 +194,7 @@ export class DemoAccountsComponent implements OnInit {
 
   changePage(page: number): void {
     if (page < 1 || page > this.totalPages || page === this.page) return;
+    this.shellScroll?.scrollToTop();
     this.updateQuery({ page: page === 1 ? null : page });
   }
 
@@ -196,8 +208,17 @@ export class DemoAccountsComponent implements OnInit {
   }
 
   // Row click and the ⋮ menu's only item (§4.1: every other action lives on the details page).
-  open(item: DemoAccount): void {
-    this.router.navigate(['/', this.currentLang, 'd3', 'demo-accounts', item.id]);
+  private accountTree(item: DemoAccount) {
+    return this.router.createUrlTree(['/', this.currentLang, 'd3', 'demo-accounts', item.id]);
+  }
+
+  /** The row's real address, for its link (BUG-4026). */
+  accountHref(item: DemoAccount): string {
+    return this.rowLinks.href(this.accountTree(item));
+  }
+
+  open(item: DemoAccount, event?: Event): void {
+    this.rowLinks.open(this.accountTree(item), event);
   }
 
   // The create form has its own page (/demo-accounts/new): it holds the invitation editor and preview.
@@ -244,13 +265,17 @@ export class DemoAccountsComponent implements OnInit {
     return translatePlural(this.translate, 'd3.demoAccounts.days', Math.max(0, item.daysLeft ?? 0));
   }
 
+  /** "Ended on" — or "Was until" for an account stopped before its end date. */
+  endedLabelKey(item: DemoAccount): string {
+    return demoEndedLabelKey(item);
+  }
+
   /** Circumference of the "days left" ring (r = 16). */
   readonly ringLength = 2 * Math.PI * 16;
 
   /** Up to two initials for the avatar; digits ("حساب تجريبي 2") are skipped. */
   initials(name: string | null | undefined): string {
-    const words = (name ?? '').replace(/[0-9٠-٩]/g, '').trim().split(/\s+/).filter(Boolean);
-    return words.slice(0, 2).map(w => w.charAt(0)).join('').toUpperCase() || '?';
+    return nameInitials(name, { fallback: '?', singleWord: 1 });
   }
 
   /** Share of the trial still left (0–1), from its creation to its end date. */
@@ -278,11 +303,12 @@ export class DemoAccountsComponent implements OnInit {
     return formatLocalizedNumber(value, this.currentLang);
   }
 
-  private updateQuery(changes: Record<string, string | number | null>): void {
+  private updateQuery(changes: Record<string, string | number | null>, replaceUrl = false): void {
     this.router.navigate([], {
       relativeTo: this.route,
       queryParams: changes,
       queryParamsHandling: 'merge',
+      replaceUrl,
     });
   }
 }

@@ -71,7 +71,7 @@
     &--stopped {
       background: var(--d3-red-50);
       border: 1px solid var(--d3-red-200);
-      .status-text { color: var(--d3-red-600); }
+      .status-text { color: var(--d3-danger-text); }
     }
   }
 
@@ -352,12 +352,12 @@
   .list-desc-col {
     font-size: 12px;
     font-weight: 600;
-    color: var(--d3-amber-700);
+    // Solid amber-800, no opacity: amber-700 at 0.8 was 3.42:1 (BUG-3842).
+    color: var(--d3-amber-800);
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    opacity: 0.8;
   }
 
   .list-status-col {
@@ -445,7 +445,7 @@
   &--stopped {
     background: var(--d3-red-50);
     border: 1px solid var(--d3-red-200);
-    color: var(--d3-red-600);
+    color: var(--d3-danger-text);
     .status-dot { background: var(--d3-red-600); }
   }
 }

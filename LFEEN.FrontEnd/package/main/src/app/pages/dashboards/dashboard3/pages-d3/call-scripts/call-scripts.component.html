@@ -35,7 +35,13 @@
       <div class="cx-kpi is-ink" style="--d: 0">
         <small><i-tabler name="files" class="icon-14"></i-tabler>{{ 'd3.callScripts.layout.kpiTotal' | translate }}</small>
         <b>{{ totalCount() }}</b>
-        <em>{{ 'd3.callScripts.layout.kpiTotalHint' | translate: { count: scenarioTabs().length } }}</em>
+        <em>
+          @if (usedScenarioCount() > 0) {
+            {{ 'd3.callScripts.layout.kpiTotalHint' | appPlural: usedScenarioCount() }}
+          } @else {
+            &nbsp;
+          }
+        </em>
       </div>
       <div class="cx-kpi" style="--d: 1">
         <small><i-tabler name="circle-check" class="icon-14"></i-tabler>{{ 'd3.callScripts.layout.kpiActive' | translate }}</small>
@@ -89,7 +95,9 @@
 
     <!-- Grouped table -->
     <section class="cx-card">
-      <div class="cx-thead">
+      <!-- BUG-4525: group buttons sit between the rows, so this is not a real table; each cell reads its
+           column name itself (tw-sr-only), and this visual header is left out to avoid hearing it twice -->
+      <div class="cx-thead" aria-hidden="true">
         <span>{{ 'd3.callScripts.layout.colVersion' | translate }}</span>
         <span>{{ 'd3.callScripts.table.audio' | translate }}</span>
         <span>{{ 'd3.callScripts.table.options' | translate }}</span>
@@ -101,11 +109,13 @@
       @for (g of groups(); track g.type; let gi = $index) {
         <button type="button" class="cx-grp" [attr.aria-expanded]="!collapsed().has(g.type)" (click)="toggleGroup(g.type)">
           <span class="cx-grp__ic"><i-tabler [name]="scenarioIcon(g.type)" class="icon-16"></i-tabler></span>
-          <b>{{ scenarioLabel(g.type) }}</b>
-          <small>
-            {{ 'd3.callScripts.layout.versionsCount' | translate: { count: g.items.length } }} ·
-            {{ (g.hasActive ? 'd3.callScripts.layout.activeFirst' : 'd3.callScripts.layout.noActive') | translate }}
-          </small>
+          <span class="cx-grp__txt">
+            <b>{{ scenarioLabel(g.type) }}</b>
+            <small>
+              {{ 'd3.callScripts.layout.versionsCount' | appPlural: g.items.length }} ·
+              {{ (g.hasActive ? 'd3.callScripts.layout.activeFirst' : 'd3.callScripts.layout.noActive') | translate }}
+            </small>
+          </span>
           @if (!g.scenarioHasActive) {
             <span class="cx-pill is-warn">{{ 'd3.callScripts.layout.scenarioWithoutScript' | translate }}</span>
           }
@@ -125,6 +135,7 @@
                   <small>{{ (s.isActive ? 'd3.callScripts.layout.playingNow' : 'd3.callScripts.layout.previousVersion') | translate }}</small>
                 </div>
                 <div class="cx-aud">
+                  <span class="tw-sr-only">{{ 'd3.callScripts.table.audio' | translate }}: </span>
                   <button type="button" class="cx-pb" [class.is-on]="isPlaying('row' + s.id)"
                     (click)="$event.stopPropagation(); togglePlay('row' + s.id, s.audioFileUrl)"
                     [attr.aria-label]="(isPlaying('row' + s.id) ? 'd3.callScripts.layout.pause' : 'd3.callScripts.layout.play') | translate">
@@ -134,7 +145,7 @@
                     <b [title]="s.audioFileUrl">{{ fileName(s.audioFileUrl) }}</b>
                     <small>
                       <span class="cx-eq" [class.is-on]="isPlaying('row' + s.id)"><i></i><i></i><i></i></span>
-                      @if (audioError() === 'row' + s.id) {
+                      @if (audioError() === 'row' + s.id || fileFailed(s.audioFileUrl)) {
                         <span class="cx-err">{{ 'd3.callScripts.layout.playError' | translate }}</span>
                       } @else {
                         {{ durationOf(s.audioFileUrl) }}
@@ -143,11 +154,12 @@
                   </span>
                 </div>
                 <div class="cx-keys">
+                  <span class="tw-sr-only">{{ 'd3.callScripts.table.options' | translate }}: </span>
                   @for (o of s.options.slice(0, 4); track $index) { <span class="cx-kc">{{ o.digit }}</span> }
                   @if (s.options.length > 4) { <span class="cx-more">+{{ s.options.length - 4 }}</span> }
                 </div>
-                <div class="cx-date">{{ formatDate(s.updatedAt) }}<small>{{ relative(s.updatedAt) }}</small></div>
-                <div><span class="cx-pill" [class.is-on]="s.isActive">{{ (s.isActive ? 'd3.callScripts.status.active' : 'd3.callScripts.status.inactive') | translate }}</span></div>
+                <div class="cx-date"><span class="tw-sr-only">{{ 'd3.callScripts.table.updated' | translate }}: </span>{{ formatDate(s.updatedAt) }}<small>{{ relative(s.updatedAt) }}</small></div>
+                <div><span class="tw-sr-only">{{ 'd3.callScripts.table.status' | translate }}: </span><span class="cx-pill" [class.is-on]="s.isActive">{{ (s.isActive ? 'd3.callScripts.status.active' : 'd3.callScripts.status.inactive') | translate }}</span></div>
                 <div class="cx-go"><i-tabler [name]="dirSignal() === 'rtl' ? 'chevron-left' : 'chevron-right'" class="icon-16"></i-tabler></div>
               </div>
             }
@@ -171,7 +183,7 @@
         </div>
       }
       @if (filteredCount() !== totalCount() && filteredCount()) {
-        <div class="cx-foot">{{ 'd3.callScripts.layout.showing' | translate: { shown: filteredCount(), total: totalCount() } }}</div>
+        <div class="cx-foot">{{ 'd3.callScripts.layout.showing' | appPlural: totalCount() : { shown: filteredCount() } }}</div>
       }
     </section>
   }
@@ -199,14 +211,20 @@
         </div>
         <div class="cx-meta">
           <span><i-tabler name="clock" class="icon-14"></i-tabler>{{ 'd3.callScripts.layout.updated' | translate }} <b>{{ relative(s.updatedAt) }}</b></span>
-          <span><i-tabler name="dialpad" class="icon-14"></i-tabler><b>{{ s.options.length }}</b> {{ 'd3.callScripts.layout.optionsWord' | translate }}</span>
-          <span><i-tabler name="volume" class="icon-14"></i-tabler>{{ 'd3.callScripts.layout.messageLength' | translate }} <b>{{ durationOf(s.audioFileUrl) }}</b></span>
+          <span><i-tabler name="dialpad" class="icon-14"></i-tabler><b>{{ 'd3.callScripts.layout.optionsCount' | appPlural: s.options.length }}</b></span>
+          <span><i-tabler name="volume" class="icon-14"></i-tabler>{{ 'd3.callScripts.layout.messageLength' | translate }}
+            @if (fileFailed(s.audioFileUrl)) {
+              <b class="cx-err">{{ 'd3.callScripts.layout.loadErrorTitle' | translate }}</b>
+            } @else {
+              <b>{{ durationOf(s.audioFileUrl) }}</b>
+            }
+          </span>
         </div>
       </header>
 
       <div class="cx-panel__body">
         <!-- The recording is the main thing: a large player on a dark card -->
-        <section class="cx-hero" [class.is-error]="audioError() === 'panel'" style="--d: 0" [attr.aria-label]="'d3.callScripts.layout.mainMessage' | translate">
+        <section class="cx-hero" [class.is-error]="audioError() === 'panel' || fileFailed(s.audioFileUrl)" style="--d: 0" [attr.aria-label]="'d3.callScripts.layout.mainMessage' | translate">
           <div class="cx-hero__label">
             <i-tabler name="volume" class="icon-14"></i-tabler>{{ 'd3.callScripts.layout.mainMessageHint' | translate }}
             <span class="cx-hero__dur">{{ durationOf(s.audioFileUrl) }}</span>
@@ -230,7 +248,7 @@
             <span>{{ playingKey() === 'panel' ? fmtTime(currentTime()) : '0:00' }}</span>
             <span>{{ durationOf(s.audioFileUrl) }}</span>
           </div>
-          @if (audioError() === 'panel') {
+          @if (audioError() === 'panel' || fileFailed(s.audioFileUrl)) {
             <div class="cx-hero__err" role="alert">
               <i-tabler name="alert-triangle" class="icon-16"></i-tabler>
               <span><b>{{ 'd3.callScripts.layout.loadErrorTitle' | translate }}</b> {{ 'd3.callScripts.layout.loadErrorBody' | translate }}</span>
@@ -322,7 +340,7 @@
           <div><dt>{{ 'd3.callScripts.layout.created' | translate }}</dt><dd>{{ formatDate(s.createdAt) }}</dd></div>
           <div><dt>{{ 'd3.callScripts.table.updated' | translate }}</dt><dd>{{ formatDate(s.updatedAt) }}</dd></div>
           <div><dt>{{ 'd3.callScripts.table.scenario' | translate }}</dt><dd>{{ scenarioLabel(s.scenarioType, s.scenarioLabel) }}</dd></div>
-          <div><dt>{{ 'd3.callScripts.layout.scenarioVersions' | translate }}</dt><dd>{{ 'd3.callScripts.layout.versionsCount' | translate: { count: countFor(s.scenarioType) } }}</dd></div>
+          <div><dt>{{ 'd3.callScripts.layout.scenarioVersions' | translate }}</dt><dd>{{ 'd3.callScripts.layout.versionsCount' | appPlural: countFor(s.scenarioType) }}</dd></div>
         </dl>
       </div>
 

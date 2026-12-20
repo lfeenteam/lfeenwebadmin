@@ -8,7 +8,7 @@ import { ToastrService } from 'ngx-toastr';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { DepartmentService } from '../../../../services/department.service';
 import { DepartmentRole, RolePayload } from '../../../../interfaces/department.model';
-import { extractApiErrorMessage } from '../../../../utils/api-error.util';
+import { actionErrorMessage } from '../../../../utils/api-error.util';
 import { applyRoleNameServerError, RoleNameField } from '../../../../utils/role-error.util';
 
 @Component({
@@ -180,7 +180,7 @@ export class AddRoleDialogComponent implements OnInit {
         const field = applyRoleNameServerError(err, this.roleForm);
         const primary = this.currentLang === 'ar' ? 'nameAr' : 'nameEn';
         if (field && field !== primary) this.showNameSecondary = true;
-        this.toastr.error(extractApiErrorMessage(err, this.translate.instant('d3.toast.errorOp')));
+        this.toastr.error(actionErrorMessage(err, this.translate, 'd3.toast.errorOp')); // BUG-3836
         this.cdr.detectChanges();
       }
     });

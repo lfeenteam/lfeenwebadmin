@@ -23,13 +23,24 @@ const AUDIT_LOG_KEY = /audit|^logs?$|(operation|ops|activity)s?[-_]?logs?/i;
 
 const TEAM_MANAGEMENT: PageAccessRule = {
   sidebarKeys: [/^department/, 'admin-users', AUDIT_LOG_KEY],
-  permissionPrefixes: ['departments', 'adminusers', 'operationaudits'],
+  // Admins.* opens the employees screen: the API accepts Admins.View for its reads (BUG-4286).
+  permissionPrefixes: ['departments', 'adminusers', 'admins', 'operationaudits'],
 };
 
 const ROLES: PageAccessRule = {
   sidebarKeys: ['roles'],
   permissionPrefixes: ['roles'],
 };
+
+/**
+ * The complaints page's permission modules (BUG-4242): each of its tabs has its own —
+ * Complaints.*, ClientTickets.*, MerchantTickets.* (hosttickets/tickets are older names
+ * of it) and TicketsOverview.View. Holding any of them opens the page; the page then
+ * shows only the admin's own tabs (visibleComplaintTabs).
+ */
+export const COMPLAINT_PERMISSION_PREFIXES = [
+  'complaints', 'clienttickets', 'merchanttickets', 'hosttickets', 'tickets', 'ticketsoverview',
+];
 
 export const PAGE_ACCESS = {
   dashboard:        { sidebarKeys: ['dashboard'], permissionPrefixes: ['dashboard'] },
@@ -65,7 +76,7 @@ export const PAGE_ACCESS = {
   additionalConditions: { sidebarKeys: ['additional-conditions'],
                           permissionPrefixes: ['additionalconditions', 'accounts', 'properties', 'units'] },
   wallet:           { permissionPrefixes: ['wallet'] },
-  complaints:       { sidebarKeys: ['complaints'], permissionPrefixes: ['complaints', 'clienttickets', 'hosttickets', 'tickets'] },
+  complaints:       { sidebarKeys: ['complaints'], permissionPrefixes: COMPLAINT_PERMISSION_PREFIXES },
   bookings:         { sidebarKeys: ['bookings'], permissionPrefixes: ['bookings'] },
   contactUs:        { sidebarKeys: ['contact-us', 'contactus', 'contact_us'], permissionPrefixes: ['contactus'] },
   platformOffers:   { sidebarKeys: ['platform-offers'], permissionPrefixes: ['platformoffers', 'offers'] },
@@ -107,6 +118,95 @@ export function canWriteModule(permissions: string[] | null | undefined, prefixe
   });
 }
 
+/** Which of a module's write actions the admin may do — one permission per action. */
+export interface ModuleActions {
+  create: boolean;
+  update: boolean;
+  delete: boolean;
+  activate: boolean;
+  deactivate: boolean;
+}
+
+/**
+ * For modules whose API guards each action with its own permission
+ * (`<module>.create` / `.update` / `.delete` / `.activate` / `.deactivate`), e.g.
+ * PlatformOffers and ClientFaq. Holding one of them no longer unlocks the others (BUG-4090).
+ */
+export function moduleActions(permissions: string[] | null | undefined, module: string): ModuleActions {
+  const m = module.toLowerCase();
+  return {
+    create: hasPermission(permissions, `${m}.create`),
+    update: hasPermission(permissions, `${m}.update`),
+    delete: hasPermission(permissions, `${m}.delete`),
+    activate: hasPermission(permissions, `${m}.activate`),
+    deactivate: hasPermission(permissions, `${m}.deactivate`),
+  };
+}
+
+/** Whether the activate/deactivate button of an item is offered: it calls the action for its current state. */
+export function canToggleActive(actions: ModuleActions, isActive: boolean): boolean {
+  return isActive ? actions.deactivate : actions.activate;
+}
+
+/**
+ * The one permission the API checks on every review call of a unit, building or
+ * account (approve, reject, section decisions, notes…). Other write permissions of
+ * the module, e.g. Units.Ban, don't allow reviewing (BUG-4116).
+ */
+export const REVIEW_PERMISSION = {
+  unit: 'units.review',
+  property: 'properties.review',
+  account: 'accounts.review',
+} as const;
+
+/** Cancelling a booking: POST bookings/{id}/cancel (change-unit is Bookings.Update) (BUG-4116). */
+export const BOOKING_CANCEL_PERMISSION = 'bookings.cancel';
+
+/**
+ * Managing a complaint against an employee — status, investigator and notes
+ * (api/complaints/{id}/status|assign|notes). Ticket permissions (ClientTickets.*,
+ * MerchantTickets.*) don't allow it (BUG-4119).
+ */
+export const COMPLAINTS_MANAGE_PERMISSION = 'complaints.manage';
+
+/**
+ * Adding a role sends it with its permissions in one POST /api/roles (permissionIds), which
+ * needs Roles.Create alone; Roles.Create also reads the permission catalog (BUG-4286).
+ * Roles.Update stays for editing an existing role's permissions.
+ */
+export const ADD_ROLE_PERMISSIONS = ['roles.create'] as const;
+
+/**
+ * IT.Manage / CS.Manage / Ops.Manage: create, edit and assign roles to the employees of the
+ * admin's own department. The API refuses any other department with a DepartmentId
+ * validation error, which the employee dialog shows (BUG-4286).
+ */
+export const DEPARTMENT_MANAGE_PERMISSIONS = ['it.manage', 'cs.manage', 'ops.manage'] as const;
+
+/**
+ * Employee actions of team management (DepartmentsController employee endpoints, BUG-4286):
+ *  - create (POST departments/{id}/employees, enroll): Departments.Create, Admins.Create or *.Manage
+ *  - update (PUT departments/{id}/employees/{userId}): Departments.Update or *.Manage
+ *  - delete (DELETE departments/employees/{userId}): Departments.Delete or Admins.Delete
+ *  - activate / deactivate: Departments.Activate / Departments.Deactivate only (unchanged)
+ * Department actions (add a department…) still use moduleActions(perms, 'departments').
+ */
+export function employeeActions(permissions: string[] | null | undefined): ModuleActions {
+  const dept = moduleActions(permissions, 'departments');
+  const manages = DEPARTMENT_MANAGE_PERMISSIONS.some(p => hasPermission(permissions, p));
+  return {
+    create: dept.create || hasPermission(permissions, 'admins.create') || manages,
+    update: dept.update || manages,
+    delete: dept.delete || hasPermission(permissions, 'admins.delete'),
+    activate: dept.activate,
+    deactivate: dept.deactivate,
+  };
+}
+
+export function hasAllPermissions(permissions: readonly string[] | null | undefined, names: readonly string[]): boolean {
+  return names.every(name => hasPermission(permissions as string[] | null | undefined, name));
+}
+
 // Pages whose data call needs more than their module's view permission (BUG-2739).
 
 /**
@@ -121,11 +221,34 @@ export function canOpenWalletApprovals(permissions: readonly string[] | null | u
   });
 }
 
-/** Demo sign-up links (/api/admin/demo-signup-links) aren't readable with DemoAccounts.View alone. */
-export function canOpenDemoSignupLinks(permissions: string[] | null | undefined): boolean {
-  return canAccessPage({ permissionPrefixes: ['demosignuplinks'] }, permissions, null)
-    || hasPermission(permissions, 'demoaccounts.manage');
+/**
+ * The one permission DemoSignupLinksController checks on every call (list, batches, create, edit,
+ * cancel). It is a base permission of its own: DemoAccounts.Manage / .View don't include it (BUG-4157).
+ */
+export const DEMO_SIGNUP_LINKS_PERMISSION = 'demosignuplinks.manage';
+
+/** Demo sign-up links (/api/admin/demo-signup-links): the tab, both routes and every action. */
+export function canOpenDemoSignupLinks(permissions: readonly string[] | null | undefined): boolean {
+  return hasPermission(permissions as string[] | null | undefined, DEMO_SIGNUP_LINKS_PERMISSION);
 }
+
+/**
+ * Team management's «هيكل الأقسام» / «كل الموظفين» tabs and every list they load
+ * (departments, departments/employees) are under DepartmentsController, which needs
+ * Departments.View — or Admins.View, which the API accepts for those reads (BUG-4286).
+ * An admin holding only OperationAudits.View reaches the page for its log tab: for them
+ * those tabs are hidden and nothing of theirs is requested (BUG-3704).
+ * An admin with neither permission keeps the page as it was.
+ */
+export function canViewTeamDepartments(permissions: readonly string[] | null | undefined): boolean {
+  const perms = permissions as string[] | null | undefined;
+  return hasPermission(perms, 'departments.view')
+    || hasPermission(perms, 'admins.view')
+    || !hasPermission(perms, 'operationaudits.view');
+}
+
+/** Downloading the operation log as CSV: GET operation-audits/export (BUG-4286). */
+export const OPERATION_AUDITS_EXPORT_PERMISSION = 'operationaudits.export';
 
 export function canAccessPage(
   rule: PageAccessRule,

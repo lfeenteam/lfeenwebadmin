@@ -1,6 +1,6 @@
 <div class="d3-actions">
   <button class="d3-icon-btn d3-notification-btn d3-mh" type="button"
-          [matMenuTriggerFor]="notifMenu" (menuOpened)="onNotificationsOpened()"
+          #notifTrigger="matMenuTrigger" [matMenuTriggerFor]="notifMenu" (menuOpened)="onNotificationsOpened()"
           [attr.aria-label]="('d3.sidebar.notifications' | translate) + (notificationsStore.unreadCount() ? ' (' + (notificationsStore.unreadCount() > 99 ? ('d3.notifications.unreadOverflow' | translate) : notificationsStore.unreadCount()) + ')' : '')">
     <app-d3-icon name="bell"></app-d3-icon>
     @if (notificationsStore.unreadCount() > 0) {
@@ -39,7 +39,9 @@
         }
       </div>
       @if (notificationsStore.unreadCount() > 0) {
-        <button type="button" class="d3-notif-link" [disabled]="notificationsStore.markingAll()" (click)="markAllAsRead($event)">
+        <!-- BUG-4222: a menu item, so the arrow keys reach it (Tab closes a mat-menu). -->
+        <button #notifMarkAll mat-menu-item type="button" class="d3-notif-link"
+                [disabled]="notificationsStore.markingAll()" (click)="markAllAsRead($event)">
           <app-d3-icon name="check-all"></app-d3-icon>
           {{ 'd3.notifications.markAllRead' | translate }}
         </button>
@@ -65,7 +67,7 @@
         </div>
       } @else {
         @for (item of latest(); track item.id) {
-          <button mat-menu-item type="button" class="d3-notif-item" [class.is-unread]="!item.isRead"
+          <button #notifItem mat-menu-item type="button" class="d3-notif-item" [class.is-unread]="!item.isRead"
                   [class.is-opening]="openingId() === item.id"
                   [attr.aria-busy]="openingId() === item.id || null"
                   (click)="openNotification(item)">
@@ -73,6 +75,10 @@
               <i-tabler [name]="notificationIcon(item.type)"></i-tabler>
             </span>
             <span class="d3-notif-text">
+              @if (!item.isRead) {
+                <!-- BUG-4222: the dot is visual only; this puts "Unread" in the item's name. -->
+                <span class="d3-notif-sr">{{ 'd3.header.unread' | translate }}: </span>
+              }
               <span class="d3-notif-title">{{ item.title || (typeLabelKey(item.type) | translate) }}</span>
               @if (item.body) {
                 <span class="d3-notif-desc">{{ item.body }}</span>
@@ -80,14 +86,14 @@
               <span class="d3-notif-time">{{ timeLabel(item) }}</span>
             </span>
             @if (!item.isRead) {
-              <span class="d3-notif-unread" [attr.aria-label]="'d3.header.unread' | translate"></span>
+              <span class="d3-notif-unread" aria-hidden="true"></span>
             }
           </button>
         }
       }
     </div>
 
-    <button mat-menu-item type="button" class="d3-notif-footer" (click)="navigateTo('notifications')">
+    <button #notifFooter mat-menu-item type="button" class="d3-notif-footer" (click)="navigateTo('notifications')">
       {{ 'd3.header.viewAllNotifications' | translate }}
       <i-tabler [name]="isRtl() ? 'arrow-left' : 'arrow-right'"></i-tabler>
     </button>

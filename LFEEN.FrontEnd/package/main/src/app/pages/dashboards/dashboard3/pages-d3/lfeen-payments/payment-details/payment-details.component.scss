@@ -47,7 +47,8 @@ $soft: var(--d3-slate-100);
 }
 
 .pd-env { height: 26px; padding: 0 11px; border-radius: 999px; background: var(--d3-ink-0); border: 1px solid $card-line; font-size: 12.5px; font-weight: 700; display: inline-flex; align-items: center; color: var(--d3-slate-700); }
-.pd-via { font-size: 13px; font-weight: 700; color: $sub; a { color: $ink; font-weight: 800; } }
+// not $sub: slate-500 on the slate-100 header is 4.34:1 in light mode (dark already uses slate-600)
+.pd-via { font-size: 13px; font-weight: 700; color: var(--d3-slate-600); a { color: $ink; font-weight: 800; } }
 .pd-fail { display: flex; align-items: center; gap: 6px; margin: 0; font-size: 13px; font-weight: 800; color: var(--d3-red-700); .lp-mono { font-weight: 600; } }
 
 .pd-strip {

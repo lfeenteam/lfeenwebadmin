@@ -8,7 +8,7 @@
     }
   </div>
 
-  <div class="ip-tabs" role="tablist">
+  <div class="ip-tabs" role="tablist" appRovingFocus>
     @for (t of tabs; track t) {
       <button type="button" role="tab" [ngClass]="'ch-' + t.toLowerCase()" [class.active]="tab === t"
               [attr.aria-selected]="tab === t" (click)="pick(t)">

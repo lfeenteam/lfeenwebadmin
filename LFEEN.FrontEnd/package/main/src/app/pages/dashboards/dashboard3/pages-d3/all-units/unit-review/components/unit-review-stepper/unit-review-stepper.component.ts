@@ -86,9 +86,24 @@ export class UnitReviewStepperComponent implements OnInit {
           lastUnit.set(unitId, d);
           this.apply(d);
         },
-        // The bar still works without statuses.
-        error: () => { this.ready = true; }
+        // BUG-3839: no unit, no statuses. Keep the circles neutral (still clickable) instead of
+        // claiming "section N of 9 · awaiting decision". A missing / forbidden unit also drops
+        // its stale cache entry; other failures keep the last known unit if there is one.
+        error: (err) => {
+          if (err?.status === 404 || err?.status === 403) {
+            lastUnit.delete(unitId);
+            this.reset();
+          }
+        }
       });
+  }
+
+  private reset(): void {
+    this.ready = false;
+    this.instant = false;
+    this.unitName = '';
+    this.propertyName = '';
+    this.steps = SECTIONS.map(s => ({ ...s, state: 'pending' as StepState }));
   }
 
   private apply(d: UnitApiDetailItem): void {

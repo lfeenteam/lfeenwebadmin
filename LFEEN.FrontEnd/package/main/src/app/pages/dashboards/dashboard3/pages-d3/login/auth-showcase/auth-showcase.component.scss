@@ -151,12 +151,8 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
 
   // Two versions of the drawing: the original (on white paper) and a dark-background one
   // (login_image1-dark.png: paper made transparent, lines light, greens kept).
-  &.is-dark { display: none; mix-blend-mode: normal; }
-
-  :host-context(.dark-theme) & {
-    &.is-light { display: none; }
-    &.is-dark { display: inline-block; }
-  }
+  // The template renders only the one for the current theme (BUG-3726).
+  &.is-dark { mix-blend-mode: normal; }
 
 }
 

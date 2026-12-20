@@ -7,7 +7,10 @@ import { TablerIconsModule } from 'angular-tabler-icons';
 import { MaterialModule } from 'src/app/material.module';
 import { SubscriptionsService } from '../../../services/subscriptions.service';
 import { IntegrationFieldType, SubscriptionIntegrationField } from '../interfaces/subscription.model';
-import { resolveSubscriptionError } from '../interfaces/subscription-error.util';
+import { atLengthLimit, resolveSubscriptionError } from '../interfaces/subscription-error.util';
+import { RovingFocusDirective } from '../../../directives/roving-focus.directive';
+import { FieldErrorDirective } from '../../../directives/field-error.directive';
+import { guardDialogDismiss, textChanged } from 'src/app/utils/guard-dialog-dismiss.util';
 
 export interface IntegrationFieldDialogData {
   subscriptionServiceId: number;
@@ -17,6 +20,8 @@ export interface IntegrationFieldDialogData {
 
 const KEY_PATTERN = /^[A-Za-z0-9_]+$/;
 const KEY_MAX = 50;
+/** LabelAr/LabelEn are nvarchar(200) on SubscriptionServiceIntegrationFields. */
+const LABEL_MAX = 200;
 
 /**
  * Adds one integration field (POST /integration-fields): what the merchant must submit to
@@ -26,7 +31,7 @@ const KEY_MAX = 50;
 @Component({
   selector: 'app-integration-field-dialog',
   standalone: true,
-  imports: [CommonModule, FormsModule, MaterialModule, TranslateModule, TablerIconsModule],
+  imports: [RovingFocusDirective, CommonModule, FormsModule, MaterialModule, TranslateModule, TablerIconsModule, FieldErrorDirective],
   templateUrl: './integration-field-dialog.component.html',
   styleUrls: [
     '../subscription-discount-codes/create-discount-code-dialog/create-discount-code-dialog.component.scss',
@@ -39,6 +44,8 @@ export class IntegrationFieldDialogComponent {
 
   readonly fieldTypes: IntegrationFieldType[] = ['Text', 'Secret', 'Url'];
   readonly keyMax = KEY_MAX;
+  readonly labelMax = LABEL_MAX;
+  readonly atLimit = atLengthLimit;
 
   labelAr = '';
   labelEn = '';
@@ -53,7 +60,16 @@ export class IntegrationFieldDialogComponent {
   constructor(
     public dialogRef: MatDialogRef<IntegrationFieldDialogComponent, SubscriptionIntegrationField>,
     @Inject(MAT_DIALOG_DATA) public data: IntegrationFieldDialogData,
-  ) {}
+  ) {
+    // Esc / backdrop ask first when something was entered; never mid-save (BUG-4389).
+    guardDialogDismiss({ dialogRef, isDirty: () => this.isDirty, isBusy: () => this.submitting, close: () => this.close() });
+  }
+
+  /** Anything entered or picked beyond the empty form it opens with. */
+  get isDirty(): boolean {
+    return textChanged(this.labelAr, '') || textChanged(this.labelEn, '') || textChanged(this.key, '')
+      || this.fieldType !== 'Text' || this.isRequired !== null;
+  }
 
   get currentDir(): 'rtl' | 'ltr' {
     return this.translate.currentLang === 'en' ? 'ltr' : 'rtl';
@@ -66,8 +82,14 @@ export class IntegrationFieldDialogComponent {
     return this.data.existingKeys.includes(key) ? 'd3.integrationField.errors.keyExists' : null;
   }
 
+  /** maxlength stops typing past the limit; this also covers a value set some other way. */
+  private labelOk(label: string): boolean {
+    const l = label.trim();
+    return !!l && l.length <= LABEL_MAX;
+  }
+
   get canSubmit(): boolean {
-    return !this.submitting && !!this.labelAr.trim() && !!this.labelEn.trim()
+    return !this.submitting && this.labelOk(this.labelAr) && this.labelOk(this.labelEn)
       && !!this.key.trim() && !this.keyError && this.isRequired !== null;
   }
 

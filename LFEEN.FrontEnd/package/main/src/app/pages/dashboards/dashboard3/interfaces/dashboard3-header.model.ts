@@ -5,6 +5,8 @@ export interface D3RouteHeaderData {
   titleKey?: string;
   breadcrumbKey?: string;
   breadcrumbRoute?: string;
+  /** BUG-4392: the breadcrumb returns to its list with the filters the list last had (list-query-memory). */
+  breadcrumbKeepListQuery?: boolean;
   showLive?: boolean;
   showDate?: boolean;
   showBack?: boolean;

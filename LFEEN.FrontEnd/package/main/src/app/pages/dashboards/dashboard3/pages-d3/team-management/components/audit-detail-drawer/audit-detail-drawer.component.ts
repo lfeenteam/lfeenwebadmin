@@ -67,7 +67,6 @@ export class AuditDetailDrawerComponent implements OnInit {
   readonly initials = auditInitials(this.item.actorName);
   readonly avatarTone = avatarTone;
   readonly entityRoute = auditEntityRoute(this.item);
-  readonly entityTypeLabel = this.translateOr(`${I18N}.entityTypes.${this.item.entityType}`, this.item.entityType);
   readonly durationLabel = this.formatDuration(this.item.durationMilliseconds);
 
   ngOnInit(): void {
@@ -98,15 +97,24 @@ export class AuditDetailDrawerComponent implements OnInit {
       });
   }
 
+  /** The API's localized name (BUG-3701) first; local translation and the raw type for older APIs. */
+  get entityTypeLabel(): string {
+    const fromApi = this.detail()?.entityTypeText || this.item.entityTypeText;
+    if (fromApi) return fromApi;
+    return this.translateOr(`${I18N}.entityTypes.${this.item.entityType}`, this.item.entityType);
+  }
+
   // Metadata values are unknown JSON; they are rendered through interpolation
   // (escaped text), never as HTML.
   get metadataEntries(): { key: string; label: string; value: string }[] {
-    const metadata = this.detail()?.metadata;
+    const detail = this.detail();
+    const metadata = detail?.metadata;
     if (!metadata) return [];
+    const labels = detail?.metadataLabels ?? {};
 
     return Object.entries(metadata).map(([key, value]) => ({
       key,
-      label: this.translateOr(`${I18N}.metadataKeys.${key}`, humanizeKey(key)),
+      label: labels[key] || this.translateOr(`${I18N}.metadataKeys.${key}`, humanizeKey(key)),
       value: this.formatValue(value)
     }));
   }

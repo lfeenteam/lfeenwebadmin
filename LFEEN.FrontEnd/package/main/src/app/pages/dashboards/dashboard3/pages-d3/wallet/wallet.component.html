@@ -1,7 +1,9 @@
 <div class="wallet-container" [dir]="currentDir">
 
   @if (notFound) {
-  <app-dashboard-empty variant="error" icon="user-off" titleKey="d3.wallet.errors.notFoundTitle" descKey="d3.wallet.errors.accountNotFound"></app-dashboard-empty>
+  <!-- BUG-4497: same not-found state as the other detail pages — a way back to the accounts list. -->
+  <app-dashboard-empty variant="error" icon="user-off" titleKey="d3.wallet.errors.notFoundTitle" descKey="d3.wallet.errors.accountNotFound"
+    actionKey="d3.wallet.errors.backToAccounts" actionIcon="arrow-back-up" (action)="backToAccounts()"></app-dashboard-empty>
   } @else {
 
   <!-- Balance hero -->
@@ -27,6 +29,71 @@
       </button>
     }
   </div>
+
+  <!-- BUG-4132: requests for this merchant still waiting for a second admin -->
+  @if (pendingRows.length && walletReady) {
+    <section class="pending-card" aria-labelledby="wallet-pending-title">
+      <div class="pending-head">
+        <div class="pending-icon"><i-tabler name="hourglass" class="icon-18"></i-tabler></div>
+        <div class="pending-text">
+          <h3 id="wallet-pending-title">{{ 'd3.wallet.approvals.pendingTitle' | translate }} ({{ fmt(pendingRows.length) }})</h3>
+          <p>{{ 'd3.wallet.approvals.pendingDesc' | translate }}</p>
+        </div>
+        <a class="pending-link" [routerLink]="['/', currentLang, 'd3', 'wallet-approvals']">
+          {{ 'd3.wallet.approvals.title' | translate }}
+          <i-tabler name="chevron-right" class="icon-16 dir-icon"></i-tabler>
+        </a>
+      </div>
+      <ul class="pending-list">
+        @for (p of pendingRows; track p.id) {
+          <li class="pending-item">
+            <span class="amount-value pending-amount" [class.amount-credit]="p.isCredit" [class.amount-debit]="!p.isCredit">
+              {{ p.isCredit ? '+' : '−' }}{{ fmtAmount(p.amount) }}
+              <img [src]="currencyIconSrc" alt="" class="riyal-icon-sm" [class.is-text-currency]="isTextCurrency">
+            </span>
+            <span class="pending-meta">
+              <span class="pending-category">{{ p.categoryName }}</span>
+              @if (p.reason !== emptyValue) {
+                <span class="pending-reason" dir="auto" [title]="p.reason">{{ p.reason }}</span>
+              }
+            </span>
+            <span class="pending-by">
+              {{ formatEntryDate(p.date) }}
+              @if (p.requestedBy) {
+                · {{ 'd3.wallet.table.by' | translate }} {{ p.requestedBy }}
+              }
+            </span>
+            @if (p.attachments.length) {
+              <button type="button" class="row-action-btn" [matMenuTriggerFor]="pendingAttachmentsMenu"
+                      [attr.aria-label]="('d3.wallet.table.attachments' | translate) + ': ' + p.attachments.length"
+                      [title]="'d3.wallet.table.attachments' | translate">
+                <i-tabler name="paperclip" class="icon-16"></i-tabler>
+                <span class="attach-count">{{ p.attachments.length }}</span>
+              </button>
+              <mat-menu #pendingAttachmentsMenu="matMenu">
+                @for (a of p.attachments; track $index) {
+                  <a mat-menu-item [href]="a.url" target="_blank" rel="noopener noreferrer">
+                    <i-tabler [name]="a.isPdf ? 'file-type-pdf' : 'photo'" class="icon-16"></i-tabler>
+                    <span dir="auto">{{ pendingAttachmentName(a, $index) }}</span>
+                    @if (a.sizeText) {
+                      <span dir="ltr">&nbsp;({{ a.sizeText }})</span>
+                    }
+                  </a>
+                }
+              </mat-menu>
+            } @else if (p.attachmentCount) {
+              <span class="row-action-btn" role="img"
+                    [attr.aria-label]="('d3.wallet.table.attachments' | translate) + ': ' + p.attachmentCount"
+                    [title]="'d3.wallet.table.attachments' | translate">
+                <i-tabler name="paperclip" class="icon-16"></i-tabler>
+                <span class="attach-count">{{ p.attachmentCount }}</span>
+              </span>
+            }
+          </li>
+        }
+      </ul>
+    </section>
+  }
 
   <!-- Filter bar -->
   <div class="filter-bar d-flex align-items-center gap-16 flex-wrap">
@@ -85,13 +152,13 @@
     <div class="table-responsive">
       <table class="table wallet-table m-0">
         <colgroup>
-          <col style="width: 16%">
-          <col style="width: 13%">
-          <col style="width: 11%">
-          <col style="width: 20%">
-          <col style="width: 12%">
-          <col style="width: 12%">
-          <col style="width: 16%">
+          <col class="col-date">
+          <col class="col-type">
+          <col class="col-category">
+          <col class="col-description">
+          <col class="col-amount">
+          <col class="col-balance">
+          <col class="col-actions">
         </colgroup>
         <thead>
           <tr>
@@ -101,7 +168,7 @@
             <th>{{ 'd3.wallet.table.description' | translate }}</th>
             <th>{{ 'd3.wallet.table.amount' | translate }}</th>
             <th>{{ 'd3.wallet.table.balanceAfter' | translate }}</th>
-            <th></th>
+            <th><span class="tw-sr-only">{{ 'common.actions' | translate }}</span></th>
           </tr>
         </thead>
         <tbody>

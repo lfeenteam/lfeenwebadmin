@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
 import { TablerIconsModule } from 'angular-tabler-icons';
 import { TranslateModule } from '@ngx-translate/core';
+import { ThemeService } from 'src/app/services/theme.service';
 
 /**
  * The animated brand panel beside the login, forgot-password and reset-password forms:
@@ -17,6 +18,8 @@ import { TranslateModule } from '@ngx-translate/core';
   host: { 'aria-hidden': 'true' },
 })
 export class AuthShowcaseComponent {
+  /** Picks which drawing is rendered, so the other theme's image is never downloaded. */
+  readonly theme = inject(ThemeService);
   readonly activityKeys = ['booking', 'unit', 'host', 'refund'];
   readonly activityIndex = signal(0);
 

@@ -12,7 +12,7 @@
       </div>
 
       <h2 id="settlement-detail-title" class="success-title">{{ 'd3.settlements.detail.successTitle' | translate }}</h2>
-      <p class="success-message">{{ 'd3.settlements.detail.successMessage' | translate }}</p>
+      <p id="settlement-success-message" class="success-message">{{ 'd3.settlements.detail.successMessage' | translate }}</p>
 
       <div class="detail-card success-card">
         <div class="detail-row">
@@ -35,7 +35,8 @@
         </div>
       </div>
 
-      <button type="button" class="btn btn-close-window" (click)="finish()">
+      <button #successCloseBtn type="button" class="btn btn-close-window"
+              aria-describedby="settlement-detail-title settlement-success-message" (click)="finish()">
         {{ 'd3.settlements.detail.closeWindowBtn' | translate }}
       </button>
     </div>
@@ -50,7 +51,7 @@
       <i-tabler [name]="headerIconName" class="icon-20"></i-tabler>
     </div>
     <div class="header-text">
-      <h2 id="settlement-detail-title">{{ headerTitleKey | translate }}</h2>
+      <h2 #stepTitle id="settlement-detail-title" tabindex="-1">{{ headerTitleKey | translate }}</h2>
       @if (headerSubtitleKey) {
         <p>{{ headerSubtitleKey | translate }}</p>
       }
@@ -260,6 +261,48 @@
       </section>
     </div>
 
+    <!-- BUG-3877: discounts the platform funds — in the gross / net above, not in the bookings table -->
+    @if (platformDiscounts.length) {
+      <section class="sd-box sd-cb sd-pfd">
+        <h3>
+          <i-tabler name="discount" class="icon-16"></i-tabler>{{ 'd3.settlements.detail.platformDiscounts.title' | translate }}
+          <span class="sd-count">{{ platformDiscounts.length }}</span>
+        </h3>
+        <p class="sd-cb__hint">{{ 'd3.settlements.detail.platformDiscounts.hint' | translate }}</p>
+        <div class="sd-entries">
+          @for (pd of platformDiscounts; track $index) {
+            <div class="sd-cb__line sd-pfd__line is-return">
+              <span class="sd-cb__main">
+                <b>
+                  @if (pd.offerId) {
+                    {{ 'd3.settlements.detail.platformDiscounts.offer' | translate }} <bdi class="sd-mono">#{{ pd.offerId }}</bdi>
+                  } @else {
+                    {{ 'd3.settlements.detail.platformDiscounts.groupCoupon' | translate }}
+                  }
+                </b>
+                <small>
+                  {{ 'd3.settlements.detail.bookingNumber' | translate }}: <bdi class="sd-mono">{{ pd.bookingNumber }}</bdi>
+                  @if (pd.offerAmount) {
+                    · {{ 'd3.settlements.detail.platformDiscounts.offerAmount' | translate }}: <bdi dir="ltr">{{ pd.offerAmount }}</bdi>
+                  }
+                  @if (pd.groupCouponAmount && pd.offerId) {
+                    · {{ 'd3.settlements.detail.platformDiscounts.groupCoupon' | translate }}: <bdi dir="ltr">{{ pd.groupCouponAmount }}</bdi>
+                  }
+                </small>
+              </span>
+              <span class="sd-cb__amt"><bdi dir="ltr">{{ pd.amount }}</bdi><img [src]="data.currencyIconSrc" alt="" class="sd-sar sd-sar--sm" [class.is-text-currency]="data.isTextCurrency"></span>
+            </div>
+          }
+        </div>
+        @if (data.platformDiscountsReconcile; as rc) {
+          <p class="sd-pfd__sum">
+            <i-tabler name="equal" class="icon-14"></i-tabler>
+            <span>{{ 'd3.settlements.detail.platformDiscounts.reconcile' | translate: rc }}</span>
+          </p>
+        }
+      </section>
+    }
+
     <!-- BUG-1485: bank chargebacks settled in this payout -->
     @if (chargebackLines.length || chargebackInfo.length) {
       <section class="sd-box sd-cb">
@@ -327,13 +370,18 @@
       <div class="action-blocked-alert payout-block-alert" role="note">
         <i-tabler name="lock" class="icon-18"></i-tabler>
         <div class="payout-block-body">
-          <span>{{ 'd3.settlements.sanctionHold.detail' | translate }}</span>
-          <div class="block-actions">
-            <button type="button" class="block-action-btn" (click)="openMerchantSanctions()">
-              <i-tabler name="external-link" class="icon-16"></i-tabler>
-              {{ 'd3.settlements.sanctionHold.openMerchant' | translate }}
-            </button>
-          </div>
+          <!-- BUG-4386: the link only for admins who may open the merchant's page -->
+          @if (canOpenMerchant) {
+            <span>{{ 'd3.settlements.sanctionHold.detail' | translate }}</span>
+            <div class="block-actions">
+              <button type="button" class="block-action-btn" (click)="openMerchantSanctions()">
+                <i-tabler name="external-link" class="icon-16"></i-tabler>
+                {{ 'd3.settlements.sanctionHold.openMerchant' | translate }}
+              </button>
+            </div>
+          } @else {
+            <span>{{ 'd3.settlements.sanctionHold.detailNoAccess' | translate }}</span>
+          }
         </div>
       </div>
     }
@@ -347,6 +395,10 @@
       <!-- Known up front from the dry run: stop before the admin fills the transfer form -->
       <ng-container *ngTemplateOutlet="recalcStatus"></ng-container>
       <div class="detail-actions">
+        <!-- BUG-3879: hold works even while the merchant's payouts are held by a sanction -->
+        @if (data.canHold) {
+          <ng-container *ngTemplateOutlet="holdBtn"></ng-container>
+        }
         <button type="button" class="btn btn-reject" (click)="goToConfirmReject()">
           {{ 'd3.settlements.detail.rejectBtn' | translate }}
         </button>
@@ -355,9 +407,25 @@
           {{ 'd3.settlements.detail.acceptBtn' | translate }}
         </button>
       </div>
-    } @else if (data.canRecalculate) {
+    } @else if (data.canRecalculate || data.canHold || data.canReleaseHold) {
       <!-- Failed / OnHold: no execute here, but the payout may still need recalculating (guide §6.1) -->
-      <ng-container *ngTemplateOutlet="recalcStatus"></ng-container>
+      @if (data.canRecalculate) {
+        <ng-container *ngTemplateOutlet="recalcStatus"></ng-container>
+      }
+      <!-- BUG-3879: a Failed payout can be held; an OnHold one can only leave that state from here -->
+      @if (data.canHold || data.canReleaseHold) {
+        <div class="detail-actions">
+          @if (data.canHold) {
+            <ng-container *ngTemplateOutlet="holdBtn"></ng-container>
+          }
+          @if (data.canReleaseHold) {
+            <button type="button" class="btn btn-hold" (click)="goToConfirmRelease()">
+              <i-tabler name="clock-play" class="icon-18" aria-hidden="true"></i-tabler>
+              {{ 'd3.settlements.hold.releaseBtn' | translate }}
+            </button>
+          }
+        </div>
+      }
     }
 
   } @else if (step === 'confirmReject') {
@@ -383,8 +451,11 @@
 
     <!-- Reason -->
     <div class="reject-reason-field">
-      <label class="field-label">{{ 'd3.settlements.detail.rejectReasonLabel' | translate }}</label>
+      <label class="field-label" for="settlement-reject-reason">{{ 'd3.settlements.detail.rejectReasonLabel' | translate }}</label>
       <textarea
+        #rejectReasonInput
+        id="settlement-reject-reason"
+        aria-describedby="settlement-detail-title"
         class="reject-reason-textarea"
         rows="4"
         [attr.maxlength]="rejectReasonMax"
@@ -406,6 +477,61 @@
       </button>
     </div>
 
+  } @else if (step === 'confirmHold') {
+
+    <!-- BUG-3879: hold summary -->
+    <ng-container *ngTemplateOutlet="holdSummary"></ng-container>
+
+    <p class="hold-note">{{ 'd3.settlements.hold.holdNote' | translate }}</p>
+
+    <div class="reject-reason-field">
+      <label class="field-label" for="settlement-hold-reason">{{ 'd3.settlements.hold.reasonLabel' | translate }}</label>
+      <textarea
+        #holdReasonInput
+        id="settlement-hold-reason"
+        aria-describedby="settlement-detail-title"
+        class="reject-reason-textarea reject-reason-textarea--neutral"
+        rows="4"
+        [attr.maxlength]="holdReasonMax"
+        [placeholder]="'d3.settlements.hold.reasonPlaceholder' | translate"
+        [(ngModel)]="holdReason">
+      </textarea>
+      <span class="reject-reason-hint">* {{ 'd3.settlements.hold.reasonHint' | translate: { max: holdReasonMax } }}</span>
+    </div>
+
+    <ng-container *ngTemplateOutlet="actionErrorAlert"></ng-container>
+
+    <div class="detail-actions">
+      <button type="button" class="btn btn-outline" [disabled]="submitting" (click)="close()">
+        {{ 'common.cancel' | translate }}
+      </button>
+      <button type="button" class="btn btn-danger" [disabled]="!canConfirmHold" (click)="confirmHold()">
+        {{ 'd3.settlements.hold.confirmHoldBtn' | translate }}
+      </button>
+    </div>
+
+  } @else if (step === 'confirmRelease') {
+
+    <!-- BUG-3879: release-hold summary -->
+    <ng-container *ngTemplateOutlet="holdSummary"></ng-container>
+
+    <p class="hold-note">{{ 'd3.settlements.hold.releaseNote' | translate }}</p>
+    <!-- Said by the error itself once the server refused this admin — don't repeat it -->
+    @if (!releaseRefusedSameAdmin) {
+      <p class="hold-hint">* {{ 'd3.settlements.hold.fourEyesHint' | translate }}</p>
+    }
+
+    <ng-container *ngTemplateOutlet="actionErrorAlert"></ng-container>
+
+    <div class="detail-actions">
+      <button type="button" class="btn btn-outline" [disabled]="submitting" (click)="close()">
+        {{ 'common.cancel' | translate }}
+      </button>
+      <button type="button" class="btn btn-accept" [disabled]="submitting || releaseRefusedSameAdmin" (click)="confirmRelease()">
+        {{ 'd3.settlements.hold.confirmReleaseBtn' | translate }}
+      </button>
+    </div>
+
   } @else if (step === 'rejectSuccess') {
 
     <!-- Reject success -->
@@ -420,7 +546,7 @@
       </div>
 
       <h2 id="settlement-detail-title" class="success-title">{{ 'd3.settlements.detail.rejectDoneTitle' | translate }}</h2>
-      <p class="success-message">{{ 'd3.settlements.detail.rejectDoneMessage' | translate }}</p>
+      <p id="settlement-success-message" class="success-message">{{ 'd3.settlements.detail.rejectDoneMessage' | translate }}</p>
 
       <div class="detail-card success-card">
         <div class="form-field">
@@ -436,7 +562,8 @@
         </div>
       </div>
 
-      <button type="button" class="btn btn-close-window" (click)="finishReject()">
+      <button #successCloseBtn type="button" class="btn btn-close-window"
+              aria-describedby="settlement-detail-title settlement-success-message" (click)="finishReject()">
         {{ 'd3.settlements.detail.closeWindowBtn' | translate }}
       </button>
     </div>
@@ -453,8 +580,8 @@
       <div class="detail-row">
         <span class="row-label">{{ 'd3.settlements.detail.ibanNumber' | translate }}</span>
         <div class="iban-copy-value">
-          <span class="row-value iban-value">{{ data.iban }}</span>
-          <button type="button" class="copy-btn" [attr.aria-label]="'common.copy' | translate" (click)="copyIban()">
+          <span class="row-value iban-value">{{ ibanGrouped }}</span>
+          <button #copyIbanBtn type="button" class="copy-btn" [attr.aria-label]="'common.copy' | translate" (click)="copyIban()">
             <i-tabler name="copy" class="icon-14"></i-tabler>
           </button>
         </div>
@@ -484,10 +611,11 @@
       <div class="form-field">
         <label class="field-label">{{ 'd3.settlements.detail.actualAmount' | translate }}</label>
         <div class="field-input-wrap">
+          <!-- text + appNumericInput, not type=number: that drops Arabic digits «١٥٠» (BUG-3887) -->
           <input
-            type="number"
-            min="0"
-            step="0.01"
+            type="text"
+            inputmode="decimal"
+            appNumericInput="decimal"
             class="field-input"
             [placeholder]="data.amountFormatted"
             [(ngModel)]="actualAmount" />
@@ -502,7 +630,7 @@
         <div class="form-field">
           <label class="field-label">{{ 'd3.settlements.detail.partialReasonLabel' | translate }}</label>
           <textarea
-            class="reject-reason-textarea"
+            class="reject-reason-textarea reject-reason-textarea--accent"
             rows="3"
             maxlength="2000"
             [placeholder]="'d3.settlements.detail.partialReasonPlaceholder' | translate"
@@ -526,26 +654,30 @@
       </div>
 
       <div class="form-field">
-        <label class="field-label">{{ 'd3.settlements.detail.receiptLabel' | translate }}</label>
+        <label class="field-label" id="settlement-receipt-label">{{ 'd3.settlements.detail.receiptLabel' | translate }}</label>
 
         <input #fileInput type="file" accept=".jpg,.jpeg,.png,.pdf" hidden (change)="onFileInputChange($event)" />
 
         @if (!receiptFile) {
-          <div class="upload-dropzone"
-               [class.is-dragging]="isDragging"
-               (click)="fileInput.click()"
-               (dragover)="onDragOver($event)"
-               (dragleave)="onDragLeave()"
-               (drop)="onDrop($event)">
-            <i-tabler name="cloud-upload" class="icon-28 upload-icon"></i-tabler>
-            <span class="upload-text">{{ 'd3.settlements.detail.uploadHint' | translate }}</span>
-            <span class="upload-subtext">{{ 'd3.settlements.detail.uploadFormats' | translate }}</span>
-          </div>
+          <button #receiptDropzone
+                  type="button"
+                  class="upload-dropzone"
+                  aria-labelledby="settlement-receipt-label settlement-receipt-hint"
+                  aria-describedby="settlement-receipt-formats"
+                  [class.is-dragging]="isDragging"
+                  (click)="fileInput.click()"
+                  (dragover)="onDragOver($event)"
+                  (dragleave)="onDragLeave()"
+                  (drop)="onDrop($event)">
+            <i-tabler name="cloud-upload" class="icon-28 upload-icon" aria-hidden="true"></i-tabler>
+            <span class="upload-text" id="settlement-receipt-hint">{{ 'd3.settlements.detail.uploadHint' | translate }}</span>
+            <span class="upload-subtext" id="settlement-receipt-formats">{{ 'd3.settlements.detail.uploadFormats' | translate }}</span>
+          </button>
         } @else {
           <div class="uploaded-file-chip">
-            <i-tabler name="file-check" class="icon-18"></i-tabler>
-            <span class="file-name">{{ receiptFile.name }}</span>
-            <button type="button" class="remove-file-btn" [attr.aria-label]="'common.delete' | translate" (click)="removeFile($event)">
+            <i-tabler name="file-check" class="icon-18" aria-hidden="true"></i-tabler>
+            <span class="file-name" id="settlement-receipt-file">{{ receiptFile.name }}</span>
+            <button #receiptRemoveBtn type="button" class="remove-file-btn" [attr.aria-label]="'common.delete' | translate" aria-describedby="settlement-receipt-file" (click)="removeFile($event)">
               <i-tabler name="x" class="icon-14"></i-tabler>
             </button>
           </div>
@@ -566,12 +698,21 @@
 
     <ng-container *ngTemplateOutlet="actionErrorAlert"></ng-container>
 
+    <!-- Why confirm is still locked: the fields left to fill -->
+    @if (missingTransferFieldsText) {
+      <span class="action-blocked-hint" id="settlement-missing-fields" aria-live="polite">
+        * {{ 'd3.settlements.detail.missingFields' | translate: { fields: missingTransferFieldsText } }}
+      </span>
+    }
+
     <!-- Actions -->
     <div class="detail-actions">
       <button type="button" class="btn btn-outline" (click)="close()">
         {{ 'common.cancel' | translate }}
       </button>
-      <button type="button" class="btn btn-accept" [disabled]="!canConfirmTransfer" (click)="confirmTransfer()">
+      <button type="button" class="btn btn-accept" [disabled]="!canConfirmTransfer"
+              [attr.aria-describedby]="missingTransferFieldsText ? 'settlement-missing-fields' : null"
+              (click)="confirmTransfer()">
         {{ 'd3.settlements.detail.confirmTransferBtn' | translate }}
       </button>
     </div>
@@ -590,6 +731,40 @@
       <span>{{ actionError }}</span>
     </div>
   }
+</ng-template>
+
+<!-- BUG-3879: "Hold settlement" — the same button in the execute row and on a Failed payout -->
+<ng-template #holdBtn>
+  <button type="button" class="btn btn-hold" (click)="goToConfirmHold()">
+    <i-tabler name="clock-pause" class="icon-18" aria-hidden="true"></i-tabler>
+    {{ 'd3.settlements.hold.holdBtn' | translate }}
+  </button>
+</ng-template>
+
+<!-- BUG-3879: who / how much, shown on both hold confirmation steps -->
+<ng-template #holdSummary>
+  <div class="detail-card">
+    <div class="detail-row">
+      <span class="row-label">{{ 'd3.settlements.detail.companyAccount' | translate }}</span>
+      <span class="row-value">{{ data.accountName }}</span>
+    </div>
+    <div class="detail-row">
+      <span class="row-label">{{ 'd3.settlements.detail.settlementAmount' | translate }}</span>
+      <span class="amount-value">
+        {{ data.amountFormatted }}
+        <span class="riyal-icon riyal-icon--ink"
+              [class.is-text-currency]="data.isTextCurrency"
+              [style.-webkit-mask-image]="'url(' + data.currencyIconSrc + ')'"
+              [style.mask-image]="'url(' + data.currencyIconSrc + ')'"></span>
+      </span>
+    </div>
+    @if (data.payoutReference && data.payoutReference !== emptyValue) {
+      <div class="detail-row">
+        <span class="row-label">{{ 'd3.settlements.hold.reference' | translate }}</span>
+        <span class="row-value">{{ data.payoutReference }}</span>
+      </div>
+    }
+  </div>
 </ng-template>
 
 <!-- What the dry run said about a payout listed by recalculation-preview -->
@@ -617,7 +792,7 @@
     <i-tabler [name]="block?.kind === 'refundInProgress' ? 'clock' : 'alert-triangle'" class="icon-18"></i-tabler>
     <div class="payout-block-body">
       <span>{{ blockMessage }}</span>
-      @if (block?.kind === 'sanctionHold') {
+      @if (block?.kind === 'sanctionHold' && canOpenMerchant) {
         <div class="block-actions">
           <button type="button" class="block-action-btn" (click)="openMerchantSanctions()">
             <i-tabler name="external-link" class="icon-16"></i-tabler>

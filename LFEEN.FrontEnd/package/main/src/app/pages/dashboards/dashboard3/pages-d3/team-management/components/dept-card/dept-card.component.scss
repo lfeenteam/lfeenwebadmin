@@ -170,12 +170,24 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
     display: inline-flex;
     align-items: center;
     gap: 6px;
+    max-width: 100%;
+    overflow: hidden;
+  }
+
+  // The ellipsis must live on a real child: text placed directly inside a
+  // flex container becomes an anonymous flex item that can't shrink or truncate.
+  .manager-text {
+    min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+    // Lay out an Arabic name RTL even in the English UI (and vice versa),
+    // so it is trimmed at its logical end rather than losing its first letter.
+    unicode-bidi: plaintext;
   }
 
   .more-chip {
+    flex-shrink: 0;
     display: inline-flex;
     align-items: center;
     height: 20px;

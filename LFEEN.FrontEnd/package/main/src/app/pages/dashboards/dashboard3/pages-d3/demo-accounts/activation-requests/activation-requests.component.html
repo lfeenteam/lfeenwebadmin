@@ -58,7 +58,7 @@
           <tbody>
             @for (r of items; track r.id) {
               <tr class="da-row" tabindex="0" (click)="open(r)" (keydown.enter)="open(r)">
-                <td class="da-name-cell"><span class="da-name" [title]="r.contactName">{{ r.contactName }}</span></td>
+                <td class="da-name-cell"><span class="da-name" dir="auto" [title]="r.contactName">{{ r.contactName }}</span></td>
                 <td>
                   <span class="mobile-field-label">{{ 'd3.demoAccounts.activation.table.phone' | translate }}</span>
                   @if (phone(r.contactPhone); as p) {

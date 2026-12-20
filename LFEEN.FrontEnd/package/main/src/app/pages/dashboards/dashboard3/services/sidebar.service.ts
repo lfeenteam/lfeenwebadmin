@@ -25,6 +25,12 @@ export interface NavItem {
 /** The section the sidebar pins to its footer, next to the account card (per the design). */
 export const FOOTER_GROUP_KEY = 'system';
 
+/**
+ * Pages any of several roles can open but that are no role's own page (BUG-4178): never
+ * picked as the landing page while the admin has another page.
+ */
+const SECONDARY_LINKS = new Set(['/d3/additional-conditions', '/d3/wallet-approvals']);
+
 @Injectable({
   providedIn: 'root'
 })
@@ -75,14 +81,47 @@ export class SidebarService {
     return prefix + (first ?? '/d3/no-access');
   }
 
+  /**
+   * The first page of the menu, skipping the secondary pages (BUG-4178) unless they are
+   * the admin's only pages — so a role's own page stays the landing page even when a
+   * secondary entry sits alone in a section ranked above it.
+   */
   private firstLink(items: NavItem[]): string | null {
+    return this.findLink(items, true) ?? this.findLink(items, false);
+  }
+
+  private findLink(items: NavItem[], skipSecondary: boolean): string | null {
     for (const item of items) {
       if (item.divider) continue;
-      if (item.link && item.link !== '/d3/ceo') return item.link;
-      const child = item.children?.length ? this.firstLink(item.children) : null;
+      if (item.link && item.link !== '/d3/ceo' && !(skipSecondary && SECONDARY_LINKS.has(item.link))) {
+        return item.link;
+      }
+      const child = item.children?.length ? this.findLink(item.children, skipSecondary) : null;
       if (child) return child;
     }
     return null;
+  }
+
+  /**
+   * Inserts a fallback entry (BUG-4178): after the first anchor present, joining its
+   * section; else at the end of the section the payload uses for it (`groupKey`); else, in
+   * a grouped menu, at the end of the last non-footer section — never left without a
+   * section, which would put it alone above every section. A flat menu appends it.
+   */
+  private insertFallback(items: NavItem[], entry: NavItem, anchors: string[], groupKey: string, grouped: boolean): void {
+    const at = (index: number) => items.splice(index + 1, 0, { ...entry, group: items[index].group ?? null });
+
+    const anchorIndex = anchors.map(link => items.findIndex(i => i.link === link)).find(i => i >= 0);
+    if (anchorIndex !== undefined) return void at(anchorIndex);
+
+    if (grouped) {
+      const sectionEnd = items.map(i => i.group?.key).lastIndexOf(groupKey);
+      if (sectionEnd >= 0) return void at(sectionEnd);
+      const lastSection = items.map(i => !!i.group && i.group.key !== FOOTER_GROUP_KEY).lastIndexOf(true);
+      if (lastSection >= 0) return void at(lastSection);
+    }
+
+    items.push({ ...entry, group: null });
   }
 
   private computeNavItems(dynamicSidebar: any[]): NavItem[] {
@@ -98,38 +137,52 @@ export class SidebarService {
 
     // The additional-conditions and wallet-approvals entries now come in the payload
     // (TAS-2711); these fallbacks only add them for a payload that doesn't send them.
-    // A fallback entry joins the section of the entry it's placed after.
+    // A fallback entry joins a section (see insertFallback, BUG-4178).
     // Only for admins who may open it — same rule as its route guard (BUG-2496).
     if (
       PAGE_FLAGS['additional-conditions']
       && canAccessPage(PAGE_ACCESS.additionalConditions, this.loginService.permissions(), dynamicSidebar)
       && !items.find(i => i.link === '/d3/additional-conditions')
     ) {
-      const unitsIndex = items.findIndex(i => i.link === '/d3/units');
-      items.splice(unitsIndex >= 0 ? unitsIndex + 1 : items.length, 0, {
+      // The payload puts it in the properties section, after Units.
+      this.insertFallback(items, {
         key: 'additional-conditions',
         translationKey: 'd3.sidebar.additionalConditions',
         icon: 'list-check',
-        link: '/d3/additional-conditions',
-        group: unitsIndex >= 0 ? items[unitsIndex].group ?? null : null
-      });
+        link: '/d3/additional-conditions'
+      }, ['/d3/units', '/d3/buildings', '/d3/account-management'], 'properties', grouped);
     }
 
     // Wallet approvals: shown only to admins who can open it — same rule as its route
-    // guard (BUG-3104). Placed after Settlements, the other money-movement page.
+    // guard (BUG-3104). Placed after Settlements, the other money-movement page; the
+    // payload puts it in the finance section.
     if (
       PAGE_FLAGS['wallet-approvals']
       && canOpenWalletApprovals(this.loginService.permissions())
       && !items.find(i => i.link === '/d3/wallet-approvals')
     ) {
-      const settlementsIndex = items.findIndex(i => i.link === '/d3/settlements');
-      items.splice(settlementsIndex >= 0 ? settlementsIndex + 1 : items.length, 0, {
+      this.insertFallback(items, {
         key: 'wallet-approvals',
         translationKey: 'd3.sidebar.walletApprovals',
         icon: 'shield-check',
-        link: '/d3/wallet-approvals',
-        group: settlementsIndex >= 0 ? items[settlementsIndex].group ?? null : null
-      });
+        link: '/d3/wallet-approvals'
+      }, ['/d3/settlements'], 'finance', grouped);
+    }
+
+    // Complaints (BUG-4242): the payload sends it to holders of any tickets permission; this
+    // fallback only covers a payload that still ties it to Complaints.View alone, so a
+    // tickets-only role isn't left with an empty menu. Same rule as its route guard.
+    if (
+      PAGE_FLAGS['complaints'] !== false
+      && canAccessPage(PAGE_ACCESS.complaints, this.loginService.permissions(), dynamicSidebar)
+      && !items.find(i => i.link === '/d3/complaints')
+    ) {
+      this.insertFallback(items, {
+        key: 'complaints',
+        translationKey: 'd3.sidebar.complaints',
+        icon: 'message-exclamation',
+        link: '/d3/complaints'
+      }, ['/d3/contact-us', '/d3/client-faq', '/d3/bookings'], 'support', grouped);
     }
 
     // Settings isn't in the payload; it's a frontend-only page, shown only with Settings.View.

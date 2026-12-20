@@ -6,7 +6,7 @@ import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { TablerIconsModule } from 'angular-tabler-icons';
 import { MaterialModule } from 'src/app/material.module';
 import { ToastrService } from 'ngx-toastr';
-import { filter } from 'rxjs';
+import { guardDialogDismiss } from 'src/app/utils/guard-dialog-dismiss.util';
 import {
   CATEGORIES_REQUIRING_REASON,
   WALLET_MAX_ATTACHMENTS,
@@ -63,9 +63,8 @@ export class WalletEditEntryDialogComponent {
     this.category = data.entry.category;
     this.reason = data.entry.description ?? '';
 
-    dialogRef.disableClose = true;
-    dialogRef.backdropClick().subscribe(() => this.close());
-    dialogRef.keydownEvents().pipe(filter(e => e.key === 'Escape')).subscribe(() => this.close());
+    // Esc / backdrop ask first when the entry was edited; never mid-save (BUG-4246).
+    guardDialogDismiss({ dialogRef, isDirty: () => this.hasChanges, isBusy: () => this.submitting, close: () => this.close() });
   }
 
   get currentDir(): 'rtl' | 'ltr' {

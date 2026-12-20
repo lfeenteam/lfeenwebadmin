@@ -6,6 +6,7 @@ import { CommonModule } from '@angular/common';
 import { TranslateModule } from '@ngx-translate/core';
 import { TablerIconsModule } from 'angular-tabler-icons';
 import { ComplaintTab } from '../../interfaces/complaint.model';
+import { RovingFocusDirective } from '../../../../directives/roving-focus.directive';
 
 /**
  * Segmented tab control: a white thumb slides under the active tab. Each tab can show its
@@ -14,13 +15,15 @@ import { ComplaintTab } from '../../interfaces/complaint.model';
 @Component({
   selector: 'app-complaint-tabs-bar',
   standalone: true,
-  imports: [CommonModule, TranslateModule, TablerIconsModule],
+  imports: [RovingFocusDirective, CommonModule, TranslateModule, TablerIconsModule],
   templateUrl: './complaint-tabs-bar.component.html',
   styleUrl: './complaint-tabs-bar.component.scss'
 })
 export class ComplaintTabsBarComponent implements AfterViewInit, OnChanges, OnDestroy {
   @Input() activeTab: ComplaintTab = 'customers';
   @Input() counts: Partial<Record<ComplaintTab, number | null>> = {};
+  /** BUG-4124: the tabs this admin may open; null shows all of them. */
+  @Input() visibleTabs: ComplaintTab[] | null = null;
   @Output() tabChange = new EventEmitter<ComplaintTab>();
 
   @ViewChild('track') track?: ElementRef<HTMLElement>;
@@ -34,6 +37,9 @@ export class ComplaintTabsBarComponent implements AfterViewInit, OnChanges, OnDe
     { key: 'employees', labelKey: 'd3.complaints.tabs.employees' },
   ];
 
+  /** The tabs actually rendered — the button QueryList follows this list's order. */
+  shownTabs = this.tabs;
+
   thumb = { left: 0, width: 0, ready: false };
 
   /** Whether tabs are hidden past the start / end edge of the scrolling strip. */
@@ -41,7 +47,12 @@ export class ComplaintTabsBarComponent implements AfterViewInit, OnChanges, OnDe
   canScrollEnd = false;
 
   private resizeObserver?: ResizeObserver;
-  private lastScrolledTab?: ComplaintTab;
+  /**
+   * BUG-4484: the tab (and its width) last brought into view. A tab's count arrives after it
+   * loads and widens it, so the same tab is revealed again when its width changes — but not on
+   * every resize, so a strip the user scrolled by hand stays where they left it.
+   */
+  private lastRevealed?: { tab: ComplaintTab; width: number };
 
   constructor(private zone: NgZone) {}
 
@@ -56,6 +67,8 @@ export class ComplaintTabsBarComponent implements AfterViewInit, OnChanges, OnDe
   }
 
   ngOnChanges(): void {
+    const visible = this.visibleTabs;
+    this.shownTabs = visible ? this.tabs.filter(t => visible.includes(t.key)) : this.tabs;
     queueMicrotask(() => this.placeThumb());
   }
 
@@ -91,7 +104,7 @@ export class ComplaintTabsBarComponent implements AfterViewInit, OnChanges, OnDe
   }
 
   private placeThumb(): void {
-    const index = this.tabs.findIndex(t => t.key === this.activeTab);
+    const index = this.shownTabs.findIndex(t => t.key === this.activeTab);
     const button = this.tabButtons?.get(index)?.nativeElement;
     if (!button) return;
     this.thumb = { left: button.offsetLeft, width: button.offsetWidth, ready: true };
@@ -102,11 +115,15 @@ export class ComplaintTabsBarComponent implements AfterViewInit, OnChanges, OnDe
   /** Bring a newly selected tab fully into the strip if it sits half under an edge. */
   private revealActiveTab(button: HTMLElement): void {
     const el = this.track?.nativeElement;
-    if (!el || this.lastScrolledTab === this.activeTab || el.scrollWidth - el.clientWidth <= 1) return;
-    this.lastScrolledTab = this.activeTab;
+    if (!el || el.scrollWidth - el.clientWidth <= 1) return;
+    const width = button.offsetWidth;
+    if (this.lastRevealed?.tab === this.activeTab && this.lastRevealed.width === width) return;
+    this.lastRevealed = { tab: this.activeTab, width };
     const strip = el.getBoundingClientRect();
     const tab = button.getBoundingClientRect();
-    const pad = 32; // keep the tab clear of the arrow
+    // Keep the tab clear of the edge arrow (4px inset + 24px) with a little air;
+    // matches scroll-padding-inline on .tabs-wrapper.
+    const pad = 36;
     if (tab.left < strip.left + pad) {
       el.scrollBy({ left: tab.left - strip.left - pad, behavior: 'smooth' });
     } else if (tab.right > strip.right - pad) {

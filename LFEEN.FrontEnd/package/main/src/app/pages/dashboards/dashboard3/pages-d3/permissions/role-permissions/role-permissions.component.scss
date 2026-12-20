@@ -173,6 +173,29 @@
       i-tabler { color: var(--d3-ink-400); }
 
       p { font-size: 14px; font-weight: 700; }
+
+      // Same look as the add-role page's retry button (.ar-outline-btn) — BUG-3964.
+      .retry-btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        height: 36px;
+        padding: 0 12px;
+        border: 1px solid var(--d3-slate-200);
+        border-radius: 10px;
+        background: var(--d3-ink-0);
+        color: var(--d3-slate-600);
+        font-family: inherit;
+        font-size: 13px;
+        font-weight: 700;
+        cursor: pointer;
+        transition: background-color 0.26s ease, border-color 0.26s ease;
+
+        i-tabler { color: inherit; }
+
+        &:hover:not(:disabled) { background: var(--d3-slate-50); border-color: var(--d3-slate-300); }
+        &:disabled { opacity: 0.5; cursor: not-allowed; }
+      }
     }
 
     // Group / permission styles live in the shared permission-tree component.
@@ -201,7 +224,8 @@
         cursor: pointer;
         transition: background 0.15s, color 0.15s, border-color 0.15s;
 
-        &:hover:not(:disabled) { background: var(--d3-ink-50); color: var(--d3-ink-900); }
+        // Not on the current page: this rule outranks `.active` and hid the current-page fill.
+        &:hover:not(:disabled):not(.active) { background: var(--d3-ink-50); color: var(--d3-ink-900); }
         &:disabled { opacity: 0.4; cursor: not-allowed; }
       }
 
@@ -280,13 +304,23 @@
         padding: 16px !important;
       }
 
-      mat-card-content > div:last-child {
+      // Target the stats row by class: without a department context it isn't
+      // rendered, and a :last-child selector would grab the icon + name group.
+      .role-header-stats {
         display: grid !important;
         grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
         gap: 8px !important;
       }
 
       .stat-item { min-width: 0; }
+
+      // BUG-4489: wrap the manager's name in the narrow stat box instead of cutting it.
+      .manager-chip .manager-chip-name {
+        white-space: normal;
+        overflow: visible;
+        text-overflow: clip;
+        overflow-wrap: anywhere;
+      }
     }
 
     .perms-card {

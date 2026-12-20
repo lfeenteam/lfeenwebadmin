@@ -6,7 +6,8 @@ import { TablerIconsModule } from 'angular-tabler-icons';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { Subject } from 'rxjs';
 import { debounceTime, takeUntil } from 'rxjs/operators';
-import { AllEmployeesComponent } from '../all-employees/all-employees.component';
+import { AllEmployeesComponent, EmployeeRowAction, NO_EMPLOYEE_ACTIONS } from '../all-employees/all-employees.component';
+import { ModuleActions } from 'src/app/guards/page-access';
 import { Employee } from '../../../../interfaces/department.model';
 import { AppPluralPipe } from 'src/app/pipes/app-plural.pipe';
 
@@ -25,15 +26,17 @@ export class EmployeeListComponent implements OnDestroy {
   @Input() currentPage = 1;
   @Input() totalCount = 0;
   @Input() hasFilters = false;
-  /** False for view-only admins: row actions and "add first" are hidden (BUG-2739). */
-  @Input() canManage = true;
+  /** Which row actions and "add first" the admin may use (BUG-2739, BUG-4116). */
+  @Input() actions: ModuleActions = NO_EMPLOYEE_ACTIONS;
+  /** The signed-in admin's id, so their own row hides Deactivate / Delete (BUG-3908). */
+  @Input() currentUserId: string | null = null;
   /** Shows the "add employee" button in the table toolbar (department view, managers only). */
   @Input() showAdd = false;
 
   @Output() clearFilters = new EventEmitter<void>();
-  @Output() edit = new EventEmitter<Employee>();
-  @Output() delete = new EventEmitter<Employee>();
-  @Output() toggleStatus = new EventEmitter<Employee>();
+  @Output() edit = new EventEmitter<EmployeeRowAction>();
+  @Output() delete = new EventEmitter<EmployeeRowAction>();
+  @Output() toggleStatus = new EventEmitter<EmployeeRowAction>();
   @Output() pageChange = new EventEmitter<number>();
   @Output() searchChange = new EventEmitter<string>();
   @Output() addEmployee = new EventEmitter<void>();
@@ -68,16 +71,16 @@ export class EmployeeListComponent implements OnDestroy {
     return Array.from({ length: this.totalPages }, (_, i) => i + 1);
   }
 
-  onEdit(employee: Employee): void {
-    this.edit.emit(employee);
+  onEdit(action: EmployeeRowAction): void {
+    this.edit.emit(action);
   }
 
-  onDelete(employee: Employee): void {
-    this.delete.emit(employee);
+  onDelete(action: EmployeeRowAction): void {
+    this.delete.emit(action);
   }
 
-  onToggleStatus(employee: Employee): void {
-    this.toggleStatus.emit(employee);
+  onToggleStatus(action: EmployeeRowAction): void {
+    this.toggleStatus.emit(action);
   }
 
   changePage(page: number): void {

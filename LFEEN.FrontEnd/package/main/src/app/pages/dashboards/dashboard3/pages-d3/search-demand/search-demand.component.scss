@@ -491,6 +491,7 @@ $red: var(--d3-red-700);
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+    text-align: right; // a place name with dir="auto" stays aligned to the list (BUG-4421; ltr below)
 
     small { margin-inline-start: 6px; color: var(--d3-ink-600); font-size: 12px; font-weight: 600; }
   }
@@ -545,12 +546,19 @@ $red: var(--d3-red-700);
   border-collapse: collapse;
   table-layout: fixed;
 
+  .sd-mini__name { width: 40%; }
+
   // Long names (or test data) are cut with "…" — the full name is in the tooltip.
-  .sd-mini__name {
-    width: 40%;
+  // The cut lives on the name itself, which has dir="auto" (BUG-4421): on the RTL cell a Latin
+  // name was cut from its start ("…limaniyah"); with its own direction it is cut at its end.
+  // Its alignment is set by the page direction (see the ltr rule below), so a Latin name still
+  // lines up with the Arabic ones in the column.
+  .sd-mini__text {
+    display: block;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+    text-align: right;
   }
 
   th, td { padding: 7px 8px; text-align: start; }
@@ -558,6 +566,12 @@ $red: var(--d3-red-700);
   td { border-bottom: 1px dashed var(--d3-ink-200); font-size: 13px; }
   tr:last-child td { border-bottom: 0; }
   .is-num { text-align: end; }
+}
+
+// Names carry dir="auto", so "start" would follow the name's script instead of the page (BUG-4421).
+:host-context([dir='ltr']) {
+  .sd-mini__text,
+  .sd-li__name { text-align: left; }
 }
 
 .sd-none { margin: 6px 0 0; color: var(--d3-ink-600); font-size: 12px; font-weight: 600; }
@@ -655,6 +669,33 @@ $red: var(--d3-red-700);
   .sd-col.is-wide,
   .sd-chips,
   .sd-strip__intro { flex: 1 1 100%; }
+}
+
+// ── Phone-width card: districts mini-table headers (BUG-3943) ──
+// At 390 the mini-table sits at its 300px min-width, so with the name at 40% each number
+// column is 45px (29px of text) and the nowrap English headers ran into each other
+// ("SearchesNo resultsNo units"). Here the name column gives up some width and number
+// headers may wrap onto two lines. Wider cards (768 / 1440) keep the rules above unchanged.
+@container sd-cities (max-width: 519.98px) {
+  .sd-mini {
+    .sd-mini__name { width: 32%; }
+
+    // The tooltip does not show on touch, so at phone width a long district name wraps
+    // onto a second line instead of being cut at once; only past two lines does "…" appear (BUG-4421).
+    .sd-mini__text {
+      display: -webkit-box;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 2;
+      line-clamp: 2;
+      white-space: normal;
+      overflow-wrap: anywhere;
+      line-height: 1.35;
+    }
+
+    th { line-height: 1.25; vertical-align: bottom; }
+    th.is-num { white-space: normal; }
+    .is-num { padding-inline: 6px; }
+  }
 }
 
 // Calendar popover — duplicated as in period-filter.component.scss: a component's ::ng-deep

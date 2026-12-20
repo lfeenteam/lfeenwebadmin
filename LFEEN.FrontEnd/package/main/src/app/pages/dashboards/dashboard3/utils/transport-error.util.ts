@@ -1,5 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { TranslateService } from '@ngx-translate/core';
+import { OperatorFunction, of, throwError } from 'rxjs';
+import { catchError } from 'rxjs/operators';
 
 /**
  * BUG-1848: the API now tells a busy server apart from a dropped client connection.
@@ -45,6 +47,24 @@ export function isTooManyRequestsError(err: unknown): boolean {
  */
 export function isForbiddenError(err: unknown): boolean {
   return statusOf(err) === 403;
+}
+
+/**
+ * For a side read a page can do without: a 403 becomes `fallback`, so the page still loads
+ * for an admin who lacks that one read. Any other error is passed on unchanged (BUG-4286).
+ */
+export function fallbackOnForbidden<T>(fallback: T): OperatorFunction<T, T> {
+  return catchError(err => (isForbiddenError(err) ? of(fallback) : throwError(() => err)));
+}
+
+/**
+ * The server was reached and answered with an error (400, 404, 500, 503…), as opposed to
+ * no response at all (status 0) or the client's own dropped connection (408). Only those
+ * two should say "check your connection" (BUG-3837).
+ */
+export function isServerResponseError(err: unknown): boolean {
+  const status = statusOf(err);
+  return status !== 0 && status !== 408;
 }
 
 /**

@@ -37,25 +37,28 @@
           {{ (isPercentage ? 'd3.subscriptions.serviceSettings.usage.percentLabel' : 'd3.subscriptions.serviceSettings.usage.perUnitLabel') | translate }} *
         </label>
         <div class="field-input-wrap">
-          <input id="pr-unit" type="number" min="0" step="0.01" class="field-input" placeholder="0" [(ngModel)]="usageUnitPrice" />
+          <!-- text + appNumericInput, not type=number: that drops Arabic digits «١٥٠» (BUG-3887) -->
+          <input id="pr-unit" type="text" inputmode="decimal" appNumericInput="decimal" class="field-input" placeholder="0" [(ngModel)]="usageUnitPrice"
+            [appFieldError]="unitPriceError" fieldErrorId="pr-unit-err" />
           @if (isPercentage) {
             <span class="field-suffix">%</span>
           } @else {
             <img [src]="currencyIconSrc" alt="" class="field-suffix-icon" />
           }
         </div>
-        @if (unitPriceError) { <span class="field-error">{{ unitPriceError | translate }}</span> }
+        @if (unitPriceError) { <span class="field-error" id="pr-unit-err" role="alert">{{ unitPriceError | translate }}</span> }
       </div>
       <div class="form-field">
         <label class="field-label" for="pr-cap">
           {{ 'd3.subscriptions.serviceSettings.usage.capLabel' | translate }}{{ isPercentage ? ' *' : '' }}
         </label>
         <div class="field-input-wrap">
-          <input id="pr-cap" type="number" min="0" step="0.01" class="field-input"
-            [placeholder]="(isPercentage ? '0' : ('d3.pricingRow.noCap' | translate))" [(ngModel)]="usageMaxFeeAmount" />
+          <input id="pr-cap" type="text" inputmode="decimal" appNumericInput="decimal" class="field-input"
+            [placeholder]="(isPercentage ? '0' : ('d3.pricingRow.noCap' | translate))" [(ngModel)]="usageMaxFeeAmount"
+            [appFieldError]="capError" fieldErrorId="pr-cap-err" />
           <img [src]="currencyIconSrc" alt="" class="field-suffix-icon" />
         </div>
-        @if (capError) { <span class="field-error">{{ capError | translate }}</span> }
+        @if (capError) { <span class="field-error" id="pr-cap-err" role="alert">{{ capError | translate }}</span> }
       </div>
     </div>
 

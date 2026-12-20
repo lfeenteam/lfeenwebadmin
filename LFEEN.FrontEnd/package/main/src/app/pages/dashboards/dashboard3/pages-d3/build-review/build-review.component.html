@@ -15,6 +15,18 @@
         {{ 'd3.buildReview.loadState.backToBuildings' | translate }}
       </button>
     </div>
+  } @else if (loadState === 'forbidden') {
+    <!-- BUG-3836: 403 — no permission; a retry can't help. -->
+    <app-review-empty-state
+      icon="lock"
+      titleKey="d3.state.forbidden"
+      descKey="d3.state.forbiddenDesc">
+    </app-review-empty-state>
+    <div class="state-actions">
+      <button class="state-action-btn" type="button" (click)="goToBuildings()">
+        {{ 'd3.buildReview.loadState.backToBuildings' | translate }}
+      </button>
+    </div>
   } @else if (loadState === 'error') {
     <app-review-empty-state
       icon="alert-circle"
@@ -71,7 +83,9 @@
         }
       </div>
 
-      <div class="tw-mt-auto tw-grid tw-grid-cols-1 tw-gap-2.5 sm:tw-grid-cols-3">
+      <!-- BUG-4506: columns follow the card's own width (not the viewport) so a narrow
+           hero column (768–1439 beside the sidebar) stacks the facts instead of squeezing them. -->
+      <div class="br-facts tw-mt-auto tw-grid tw-grid-cols-1 tw-gap-2.5 sm:tw-grid-cols-[repeat(auto-fit,minmax(170px,1fr))]">
         <div class="br-fact tw-animate-rise" style="animation-delay: 120ms">
           <span class="tw-grid tw-h-[34px] tw-w-[34px] tw-shrink-0 tw-place-items-center tw-overflow-hidden tw-rounded-[10px] tw-bg-site-ink tw-text-xs tw-font-black tw-text-white">
             @if (building.organizationLogoUrl && !orgLogoError) {
@@ -82,13 +96,14 @@
           </span>
           <div class="tw-min-w-0">
             <small class="tw-block tw-text-[11px] tw-font-bold tw-text-site-faint">{{ operatorLabelKey | translate }}</small>
-            <b class="tw-block tw-truncate tw-text-sm tw-font-black tw-text-site-ink">{{ building.organization || '—' }}</b>
+            <b class="br-fact__val tw-line-clamp-3 tw-break-words tw-text-sm tw-font-black tw-text-site-ink"
+              [attr.title]="building.organization || null">{{ building.organization || '—' }}</b>
           </div>
         </div>
         <div class="br-fact tw-animate-rise" style="animation-delay: 190ms">
           <span class="br-fact__ic"><i-tabler name="door" class="icon-18"></i-tabler></span>
           <div class="tw-min-w-0">
-            <small class="tw-block tw-text-[11px] tw-font-bold tw-text-site-faint">{{ 'd3.buildReview.buildingInfo.totalUnitsLabel' | translate }}</small>
+            <small class="tw-block tw-text-[11px] tw-font-bold tw-text-site-faint">{{ 'd3.buildReview.buildingInfo.submittedUnitsLabel' | translate }}</small>
             <b class="tw-block tw-text-sm tw-font-black tw-tabular-nums tw-text-site-ink">{{ building.totalUnits }}</b>
           </div>
         </div>
@@ -97,7 +112,8 @@
             <span class="br-fact__ic"><i-tabler name="building" class="icon-18"></i-tabler></span>
             <div class="tw-min-w-0">
               <small class="tw-block tw-text-[11px] tw-font-bold tw-text-site-faint">{{ 'd3.buildReview.layout.propertyType' | translate }}</small>
-              <b class="tw-block tw-truncate tw-text-sm tw-font-black tw-text-site-ink">{{ building.propertyTypeName }}</b>
+              <b class="br-fact__val tw-line-clamp-3 tw-break-words tw-text-sm tw-font-black tw-text-site-ink"
+                [attr.title]="building.propertyTypeName">{{ building.propertyTypeName }}</b>
             </div>
           </div>
         }
@@ -128,10 +144,8 @@
           <h2 class="tw-m-0 tw-text-lg tw-font-black tw-text-site-ink">{{ cur.titleKey | translate }}</h2>
         </div>
         <span class="tw-inline-flex tw-items-center tw-gap-1.5 tw-whitespace-nowrap tw-rounded-full tw-border tw-border-solid tw-px-3 tw-py-1 tw-text-xs tw-font-extrabold"
-          [ngClass]="pillClass(cur.status === 'accepted' ? 'approved' : cur.status === 'rejected' ? 'rejected' : 'draft')">
-          {{ (cur.status === 'accepted'
-            ? 'd3.buildReview.sections.statusAccepted'
-            : cur.status === 'rejected' ? 'd3.buildReview.sections.statusRejected' : 'd3.buildReview.sections.statusPending') | translate }}
+          [ngClass]="pillClass(sectionStatusMod(cur))">
+          {{ sectionStatusKey(cur) | translate }}
         </span>
       </div>
 
@@ -210,7 +224,7 @@
         @for (section of visibleReviewSections; track section.titleKey; let i = $index) {
           <button type="button" (click)="openSection(section.index)"
             class="br-sec tw-font-cairo tw-group/sec tw-relative tw-flex tw-cursor-pointer tw-flex-col tw-gap-3 tw-rounded-[18px] tw-border tw-border-solid tw-bg-white tw-p-3.5 tw-text-start tw-animate-rise tw-transition-[transform,border-color,box-shadow] tw-duration-300 tw-ease-soft hover:-tw-translate-y-[3px] hover:tw-shadow-[0_18px_32px_-22px_rgba(17,17,16,0.3)]"
-            [ngClass]="section.status === 'accepted' ? 'tw-border-green-200' : section.status === 'rejected' ? 'tw-border-red-200' : (section.index === nextSectionIndex ? 'tw-border-site-ink' : 'tw-border-site-line hover:tw-border-site-line-strong')"
+            [ngClass]="section.status === 'accepted' ? 'tw-border-green-200' : section.status === 'rejected' ? 'tw-border-red-200' : (section.index === nextSectionIndex ? 'tw-border-site-ink' : section.hasUpdate ? 'tw-border-amber-200 hover:tw-border-site-line-strong' : 'tw-border-site-line hover:tw-border-site-line-strong')"
             [style.animation-delay.ms]="160 + i * 70">
             @if (section.index === nextSectionIndex && !viewOnly) {
               <span class="tw-absolute -tw-top-2.5 tw-end-3.5 tw-rounded-full tw-bg-site-ink tw-px-2 tw-py-px tw-text-[11px] tw-font-extrabold tw-text-white">{{ (completedCount ? 'd3.buildReview.layout.next' : 'd3.buildReview.layout.startHere') | translate }}</span>
@@ -239,16 +253,15 @@
               [ngClass]="section.status === 'rejected' ? 'tw-text-red-600' : 'tw-text-site-sub'">
               {{ section.status === 'rejected' && section.notes
                 ? section.notes
-                : ((section.status === 'accepted' ? 'd3.buildReview.layout.acceptedNote' : 'd3.buildReview.layout.pendingNote') | translate) }}
+                : (sectionNoteKey(section) | translate) }}
             </p>
             <div class="tw-flex tw-items-center tw-justify-between tw-gap-2">
-              <span class="tw-inline-flex tw-items-center tw-gap-1.5 tw-whitespace-nowrap tw-rounded-full tw-border tw-border-solid tw-px-2.5 tw-py-0.5 tw-text-xs tw-font-extrabold"
-                [ngClass]="pillClass(section.status === 'accepted' ? 'approved' : section.status === 'rejected' ? 'rejected' : 'draft')">
-                {{ (section.status === 'accepted'
-                  ? 'd3.buildReview.sections.statusAccepted'
-                  : section.status === 'rejected'
-                    ? 'd3.buildReview.sections.statusRejected'
-                    : 'd3.buildReview.sections.statusPending') | translate }}
+              <span class="br-sec-status tw-inline-flex tw-items-center tw-gap-1.5 tw-whitespace-nowrap tw-rounded-full tw-border tw-border-solid tw-px-2.5 tw-py-0.5 tw-text-xs tw-font-extrabold"
+                [ngClass]="pillClass(sectionStatusMod(section))">
+                @if (section.status === 'pending' && section.hasUpdate) {
+                  <i-tabler name="edit" class="icon-14"></i-tabler>
+                }
+                {{ sectionStatusKey(section) | translate }}
               </span>
               <span class="tw-inline-flex tw-items-center tw-gap-1.5 tw-text-xs tw-font-extrabold tw-text-site-ink">
                 {{ (section.status === 'pending' && !viewOnly ? 'd3.buildReview.layout.startReview' : 'd3.buildReview.layout.open') | translate }}
@@ -320,8 +333,12 @@
           <textarea id="br-final-notes" rows="3"
             [(ngModel)]="finalNotes"
             [readonly]="viewOnly"
+            [attr.maxlength]="finalNotesMax"
             [placeholder]="'d3.buildReview.finalDecision.finalNotesOptionalPlaceholder' | translate"
             class="tw-box-border tw-w-full tw-resize-none tw-rounded-xl tw-border tw-border-solid tw-border-site-line tw-px-3 tw-py-2.5 tw-font-cairo tw-text-[13px] tw-leading-relaxed tw-text-site-ink tw-outline-none tw-transition-shadow tw-duration-hover placeholder:tw-text-site-faint focus:tw-border-site-ink focus:tw-shadow-[0_0_0_3px_rgba(17,17,16,0.06)] read-only:tw-bg-site-canvas"></textarea>
+          @if (!viewOnly) {
+            <div class="tw-mt-1 tw-text-end tw-text-[11px] tw-tabular-nums tw-text-site-faint"><span dir="ltr">{{ (finalNotes || '').length }} / {{ finalNotesMax }}</span></div>
+          }
         </div>
       }
 
@@ -401,7 +418,8 @@
 
                 <div class="final-notes-input">
                     <span class="input-label">{{ 'd3.buildReview.finalDecision.finalNotesLabel' | translate }}</span>
-                    <textarea [(ngModel)]="finalRejectionNotes" [placeholder]="'d3.buildReview.finalDecision.finalNotesPlaceholder' | translate" rows="3"></textarea>
+                    <textarea [(ngModel)]="finalRejectionNotes" [attr.maxlength]="finalNotesMax" [placeholder]="'d3.buildReview.finalDecision.finalNotesPlaceholder' | translate" rows="3"></textarea>
+                    <div class="tw-mt-1 tw-text-end tw-text-[11px] tw-tabular-nums tw-text-site-faint"><span dir="ltr">{{ (finalRejectionNotes || '').length }} / {{ finalNotesMax }}</span></div>
                 </div>
             </div>
         }
@@ -428,9 +446,13 @@
 
   <!-- Success Modal Overlay -->
   <div class="modal-overlay" *ngIf="showSuccessModal">
-    <div class="success-modal">
+    <!-- BUG-4093: a real modal — focus lands on "Review units now" and stays inside; Esc = "Later". -->
+    <div class="success-modal"
+         role="dialog" aria-modal="true"
+         aria-labelledby="build-success-modal-title" aria-describedby="build-success-modal-desc"
+         cdkTrapFocus [cdkTrapFocusAutoCapture]="true">
         <div class="modal-content">
-            <div class="success-icon-container">
+            <div class="success-icon-container" aria-hidden="true">
                 <div class="confetti-bg">
                     <i-tabler name="confetti"></i-tabler>
                 </div>
@@ -439,19 +461,30 @@
                 </div>
             </div>
 
-            <h3 class="modal-title">{{ 'd3.buildReview.successModal.title' | translate }}</h3>
-            <p class="modal-description">
-                {{ 'd3.buildReview.successModal.description' | translate: { buildingName: building.name } }}
+            <h3 class="modal-title" id="build-success-modal-title">{{ 'd3.buildReview.successModal.title' | translate }}</h3>
+            <!-- BUG-4095: the count is the building's units waiting for review (pendingUnitsCount),
+                 not building.totalUnits; with none, there's nothing to send the admin to. -->
+            <p class="modal-description" id="build-success-modal-desc">
+                {{ (pendingUnitsCount === 0 ? 'd3.buildReview.successModal.descriptionNoUnits' : 'd3.buildReview.successModal.description') | translate: { buildingName: building.name } }}
             </p>
 
             <div class="modal-actions">
-                <button class="btn-primary-modal" (click)="goToUnits()">
-                    <span>{{ 'd3.buildReview.successModal.reviewUnitsBtn' | translate: { count: building.totalUnits } }}</span>
-                    <i-tabler [name]="currentDir === 'rtl' ? 'arrow-left' : 'arrow-right'"></i-tabler>
-                </button>
-                <button class="btn-secondary-modal" (click)="closeModal()">
-                    {{ 'd3.buildReview.successModal.laterBtn' | translate }}
-                </button>
+                @if (pendingUnitsCount === 0) {
+                    <button type="button" class="btn-primary-modal" cdkFocusInitial (click)="closeModal()">
+                        <span>{{ 'd3.buildReview.successModal.backToBuildingsBtn' | translate }}</span>
+                        <i-tabler [name]="currentDir === 'rtl' ? 'arrow-left' : 'arrow-right'" aria-hidden="true"></i-tabler>
+                    </button>
+                } @else {
+                    <button type="button" class="btn-primary-modal" cdkFocusInitial (click)="goToUnits()">
+                        <span>{{ pendingUnitsCount === null
+                            ? ('d3.buildReview.successModal.reviewUnitsBtnNoCount' | translate)
+                            : ('d3.buildReview.successModal.reviewUnitsBtn' | translate: { count: pendingUnitsCount }) }}</span>
+                        <i-tabler [name]="currentDir === 'rtl' ? 'arrow-left' : 'arrow-right'" aria-hidden="true"></i-tabler>
+                    </button>
+                    <button type="button" class="btn-secondary-modal" (click)="closeModal()">
+                        {{ 'd3.buildReview.successModal.laterBtn' | translate }}
+                    </button>
+                }
             </div>
         </div>
     </div>

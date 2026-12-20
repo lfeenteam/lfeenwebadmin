@@ -98,7 +98,22 @@
             </tr>
           }
 
-          @if (!loadingEmployees() && employees().length === 0) {
+          @if (!loadingEmployees() && employeesError()) {
+            <tr class="empty-row error-row">
+              <td colspan="3">
+                <div class="employees-error" role="alert">
+                  <i-tabler [name]="employeesForbidden() ? 'lock' : 'alert-triangle'" class="icon-18"></i-tabler>
+                  <span>{{ (employeesForbidden() ? 'd3.complaints.assignDialog.employeesForbidden' : 'd3.complaints.assignDialog.employeesLoadError') | translate }}</span>
+                  @if (canManage()) {
+                    <button type="button" class="employees-retry-btn" (click)="retryEmployees()">
+                      <i-tabler name="refresh" class="icon-14"></i-tabler>
+                      {{ 'd3.state.retry' | translate }}
+                    </button>
+                  }
+                </div>
+              </td>
+            </tr>
+          } @else if (!loadingEmployees() && employees().length === 0) {
             <tr class="empty-row">
               <td colspan="3">{{ 'd3.complaints.assignDialog.empty' | translate }}</td>
             </tr>
@@ -107,6 +122,8 @@
       </table>
     </div>
 
+    <!-- BUG-4123: @if, not [hidden] — .assign-pagination's display:flex overrides the hidden attribute. -->
+    @if (!employeesError()) {
     <div class="assign-pagination">
       <div class="pagination-controls">
         <button
@@ -143,6 +160,7 @@
 
       <span class="pagination-total">{{ paginationSummary }}</span>
     </div>
+    }
 
     <div class="assign-footer">
       @if (selected(); as picked) {

@@ -1,5 +1,8 @@
 <div class="unit-license-review" [dir]="currentDir">
-  <app-unit-review-stepper current="license"></app-unit-review-stepper>
+  <!-- BUG-3839: a missing / forbidden unit shows only its state, no section bar. -->
+  @if (loadState !== 'notFound' && loadState !== 'forbidden') {
+    <app-unit-review-stepper current="license"></app-unit-review-stepper>
+  }
 
   @if (!isLoading && loadState !== 'loaded') {
     <app-unit-load-state [state]="loadState" (retry)="loadLicense()"></app-unit-load-state>
@@ -48,6 +51,11 @@
           <i-tabler name="file-off"></i-tabler>
         </div>
       }
+      @if (!isLoading && isExpired) {
+        <div class="expired-overlay">
+          <span class="expired-stamp">{{ 'd3.buildReview.license.expiredTag' | translate }}</span>
+        </div>
+      }
     </div>
   </section>
 
@@ -63,7 +71,15 @@
         @for (item of licenseDetails; track item.labelKey) {
           <div class="detail-item" [class.detail-item--wide]="item.wide">
             <span class="detail-label">{{ item.labelKey | translate }}</span>
-            <strong>{{ item.value || '-' }}</strong>
+            <div class="detail-value-row">
+              <strong [class.is-danger]="item.danger">{{ item.value || '-' }}</strong>
+              @if (item.tagKey) {
+                <span class="expired-tag">{{ item.tagKey | translate }}</span>
+              }
+            </div>
+            @if (item.note) {
+              <small class="detail-note" [class.is-danger]="item.danger">{{ item.note }}</small>
+            }
             @if (item.badgeKey && item.showBadge) {
               <span class="verified-badge">
                 <i-tabler name="circle-check"></i-tabler>
@@ -115,10 +131,12 @@
         <i-tabler name="message-2"></i-tabler>
         <textarea
           [(ngModel)]="rejectionNote"
+          [attr.maxlength]="reasonMax"
           [placeholder]="'d3.unitReview.licenseView.notesPlaceholder' | translate"
           rows="3">
         </textarea>
       </div>
+      <div class="tw-mt-1 tw-text-end tw-text-[11px] tw-tabular-nums tw-text-site-faint"><span dir="ltr">{{ (rejectionNote || '').length }} / {{ reasonMax }}</span></div>
     </section>
 
     <div class="action-buttons">
@@ -129,12 +147,18 @@
         <i-tabler name="circle-x"></i-tabler>
       </button>
       <button class="btn btn-approve" type="button"
-              [disabled]="!!rejectionNote.trim()"
+              [disabled]="!!rejectionNote.trim() || isExpired"
               (click)="submitDecision('approved')">
         <span>{{ 'd3.unitReview.licenseView.approveBtn' | translate }}</span>
         <i-tabler name="circle-check"></i-tabler>
       </button>
     </div>
+    @if (isExpired) {
+      <p class="expired-approve-hint">
+        <i-tabler name="alert-triangle"></i-tabler>
+        <span>{{ 'd3.unitReview.licenseView.expiredApproveHint' | translate }}</span>
+      </p>
+    }
     </div>
   } @else {
     <div class="uss-decision uss-decision--ro">

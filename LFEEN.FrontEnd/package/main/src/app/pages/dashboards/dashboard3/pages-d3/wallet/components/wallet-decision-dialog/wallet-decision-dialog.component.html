@@ -13,12 +13,45 @@
   <div class="decision-card">
     <div class="decision-row">
       <span class="row-label">{{ 'd3.wallet.approvals.merchant' | translate }}</span>
-      <span class="row-value">{{ data.merchantLabel }}</span>
+      <span class="row-value">
+        <span dir="auto">{{ data.merchantLabel }}</span>
+        @if (data.merchantIdHint) {
+          <span class="row-hint" dir="ltr">{{ data.merchantIdHint }}</span>
+        }
+      </span>
     </div>
     <div class="decision-row">
       <span class="row-label">{{ 'd3.wallet.table.amount' | translate }}</span>
-      <span class="row-value amount" [class.amount-credit]="data.isCredit" [class.amount-debit]="!data.isCredit">{{ data.amountText }}</span>
+      <!-- BUG-4434: the riyal icon, as on the balance rows and the table's amount column. -->
+      <span class="row-value amount" [class.amount-credit]="data.isCredit" [class.amount-debit]="!data.isCredit">
+        {{ data.amountText }}
+        @if (data.currencyIconSrc) {
+          <img [src]="data.currencyIconSrc" alt="" class="riyal-icon-sm" [class.is-text-currency]="data.isTextCurrency">
+        }
+      </span>
     </div>
+    @if (data.currentBalanceText) {
+      <div class="decision-row">
+        <span class="row-label">{{ 'd3.wallet.approvals.currentBalance' | translate }}</span>
+        <span class="row-value balance">
+          {{ data.currentBalanceText }}
+          @if (data.currencyIconSrc) {
+            <img [src]="data.currencyIconSrc" alt="" class="riyal-icon-sm" [class.is-text-currency]="data.isTextCurrency">
+          }
+        </span>
+      </div>
+    }
+    @if (data.balanceAfterText) {
+      <div class="decision-row">
+        <span class="row-label">{{ 'd3.wallet.approvals.balanceAfter' | translate }}</span>
+        <span class="row-value balance" [class.is-negative]="data.insufficientBalance">
+          {{ data.balanceAfterText }}
+          @if (data.currencyIconSrc) {
+            <img [src]="data.currencyIconSrc" alt="" class="riyal-icon-sm" [class.is-text-currency]="data.isTextCurrency">
+          }
+        </span>
+      </div>
+    }
     @if (data.requestedBy) {
       <div class="decision-row">
         <span class="row-label">{{ 'd3.wallet.approvals.requestedBy' | translate }}</span>
@@ -37,6 +70,12 @@
       [(ngModel)]="reason">
     </textarea>
   } @else {
+    @if (data.insufficientBalance) {
+      <p class="warning-note is-danger" role="alert">
+        <i-tabler name="alert-triangle" class="icon-14"></i-tabler>
+        {{ 'd3.wallet.approvals.insufficientBalanceDesc' | translate }}
+      </p>
+    }
     <p class="warning-note">
       <i-tabler name="alert-triangle" class="icon-14"></i-tabler>
       {{ 'd3.wallet.adjust.irreversibleWarning' | translate }}

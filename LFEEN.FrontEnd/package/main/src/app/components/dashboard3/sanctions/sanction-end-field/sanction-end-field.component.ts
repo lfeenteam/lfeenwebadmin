@@ -7,6 +7,7 @@ import { SingleDateCalendarComponent } from 'src/app/pages/dashboards/dashboard3
 import { TimeSelectComponent } from 'src/app/pages/dashboards/dashboard3/pages-d3/platform-offers/components/time-select/time-select.component';
 import { SANCTION_MAX_DAYS, riyadhLocalToUtcIso, utcToRiyadhLocal } from 'src/app/pages/dashboards/dashboard3/interfaces/sanction.model';
 import { riyadhDate } from '../sanction-ui.util';
+import { FieldErrorDirective } from 'src/app/pages/dashboards/dashboard3/directives/field-error.directive';
 
 const PRESET_DAYS = [1, 3, 7, 14, 30];
 const QUARTER_HOUR_MS = 900_000;
@@ -19,7 +20,7 @@ const QUARTER_HOUR_MS = 900_000;
 @Component({
   selector: 'app-sanction-end-field',
   standalone: true,
-  imports: [CommonModule, MatMenuModule, TablerIconsModule, TranslateModule, SingleDateCalendarComponent, TimeSelectComponent],
+  imports: [CommonModule, MatMenuModule, TablerIconsModule, TranslateModule, SingleDateCalendarComponent, TimeSelectComponent, FieldErrorDirective],
   templateUrl: './sanction-end-field.component.html',
   styleUrl: './sanction-end-field.component.scss',
 })
@@ -30,6 +31,8 @@ export class SanctionEndFieldComponent {
   @Input() disabled = false;
   @Input() invalid = false;
   @Input() inputId = 'sx-ends';
+  /** id of the parent's message for `invalid`; ties it to the date button for screen readers (BUG-4210). */
+  @Input() errorId = '';
   @Output() valueChange = new EventEmitter<string>();
 
   readonly presets = PRESET_DAYS;
@@ -65,8 +68,13 @@ export class SanctionEndFieldComponent {
     return utcToRiyadhLocal(new Date(Math.ceil(Date.now() / QUARTER_HOUR_MS) * QUARTER_HOUR_MS)).slice(11, 16);
   }
 
-  private presetValue(days: number): string {
-    return utcToRiyadhLocal(new Date(Math.ceil(Date.now() / QUARTER_HOUR_MS) * QUARTER_HOUR_MS + days * 86_400_000));
+  /**
+   * Now + `days`, with the time rounded DOWN to the quarter hour, so the suspension never runs
+   * longer than the duration picked (rounding up made "1 day" 24h + minutes — BUG-4101).
+   * Stays fixed within a quarter hour, so isPresetActive keeps the chosen chip highlighted.
+   */
+  presetValue(days: number): string {
+    return utcToRiyadhLocal(new Date(Math.floor(Date.now() / QUARTER_HOUR_MS) * QUARTER_HOUR_MS + days * 86_400_000));
   }
 
   private emit(v: string): void {

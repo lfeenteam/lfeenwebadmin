@@ -38,6 +38,8 @@ import { CredentialsDialogComponent, CredentialsDialogData } from '../components
 import { FieldErrorDirective } from '../../../directives/field-error.directive';
 import { NumericInputDirective } from '../../../directives/numeric-input.directive';
 import { sanitizeNumericText } from '../../../utils/digits.util';
+import { nameInitials } from 'src/app/pages/dashboards/dashboard3/utils/user-initials.util';
+import { RovingFocusDirective } from '../../../directives/roving-focus.directive';
 
 type CreateSection = 'account' | 'trial' | 'message';
 type CreateField ='fullName' | 'channel' | 'email' | 'phoneNumber' | 'durationDays' | 'pin' | 'note';
@@ -55,7 +57,7 @@ const TRIAL_FIELDS: CreateField[] = ['durationDays', 'pin', 'note'];
   imports: [
     CommonModule, FormsModule, TablerIconsModule, TranslateModule,
     DemoAttachmentsComponent, InvitationEditorComponent, InvitationPreviewComponent, AppPluralPipe,
-    FieldErrorDirective, NumericInputDirective,
+    FieldErrorDirective, NumericInputDirective, RovingFocusDirective,
   ],
   providers: [InvitationEditorStore],
   templateUrl: './demo-account-create.component.html',
@@ -208,8 +210,7 @@ export class DemoAccountCreateComponent implements OnInit, HasUnsavedChanges {
 
   /** Up to two initials of the typed name for the header card. */
   get initials(): string {
-    const words = this.fullName.trim().split(/\s+/).filter(Boolean);
-    return words.slice(0, 2).map(w => w.charAt(0)).join('').toUpperCase();
+    return nameInitials(this.fullName, { fallback: '', singleWord: 1 });
   }
 
   /** «A host account for X, 14 days until …, and the invitation goes by email.» — typed values are escaped. */

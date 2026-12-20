@@ -1,4 +1,4 @@
-import { ChangeDetectorRef, Component, HostListener, OnDestroy, OnInit, computed, effect, inject } from '@angular/core';
+import { ChangeDetectorRef, Component, ElementRef, HostListener, OnDestroy, OnInit, ViewChild, computed, effect, inject } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
 import { ActivatedRoute, NavigationEnd, Router, RouterModule } from '@angular/router';
 import { SidebarComponent } from '../../../components/dashboard3/sidebar/sidebar.component';
@@ -17,8 +17,12 @@ import { PageTitleOverrideService } from './services/page-title-override.service
 import { PageBreadcrumbTrailService } from './services/page-breadcrumb-trail.service';
 import { ClientSupportHubService } from './services/client-support-hub.service';
 import { AdminNotificationsStore } from './services/admin-notifications-store.service';
+import { ShellScrollRestorationService } from './services/shell-scroll-restoration.service';
+import { ShellMainFocusService } from './services/shell-main-focus.service';
+import { PermissionService } from './services/permission.service';
+import { recallListQuery } from './utils/list-query-memory';
 import { Title } from '@angular/platform-browser';
-import { TranslateService } from '@ngx-translate/core';
+import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { environment } from 'src/environments/environment';
 
 const SIDEBAR_COLLAPSED_KEY = 'd3.sidebarCollapsed';
@@ -43,12 +47,21 @@ function readSidebarCollapsed(): boolean {
     CommonModule,
     FormsModule,
     MaterialModule,
+    TranslateModule,
   ],
   templateUrl: './dashboard3.component.html',
   styleUrl: './dashboard3.component.scss',
+  providers: [ShellScrollRestorationService, ShellMainFocusService],
 })
 export class AppDashboard3Component implements OnInit, OnDestroy {
   private settings = inject(CoreService);
+
+  // main.page-content is the shell's only scroller, so back/forward restore its scroll here
+  // (the router's withInMemoryScrolling only handles the window) — BUG-3973.
+  @ViewChild('pageContent', { static: true }) private pageContent?: ElementRef<HTMLElement>;
+  private readonly scrollRestoration = inject(ShellScrollRestorationService);
+  // BUG-4215: skip link target, and focus back to the content after opening a page from inside it.
+  private readonly mainFocus = inject(ShellMainFocusService);
 
   // Sourced from CoreService's signal (not translate.currentLang) so the dir
   // attribute — which the sidebar/header/every routed page inherit from —
@@ -106,6 +119,12 @@ export class AppDashboard3Component implements OnInit, OnDestroy {
   isLoginRoute = false;
   isComplaintsRoute = false;
 
+  // BUG-4171: the floating chat button lists customer tickets (GET client-tickets needs
+  // ClientTickets.View). Without it the server answers 403, so the button isn't shown at
+  // all — no request, and no "no active conversations" that hides the missing permission.
+  private readonly perms = inject(PermissionService);
+  readonly canSeeChatFab = computed(() => this.perms.has('ClientTickets.View'));
+
   private routeSub?: Subscription;
   private languageSub?: Subscription;
 
@@ -135,6 +154,10 @@ export class AppDashboard3Component implements OnInit, OnDestroy {
     this.applyRouteHeaderData();
     this.updateBrowserTitle();
     this.connectHubIfAuthenticated();
+    if (this.pageContent) {
+      this.scrollRestoration.attach(this.pageContent.nativeElement);
+      this.mainFocus.attach(this.pageContent.nativeElement);
+    }
     this.routeSub = this.router.events
       .pipe(filter((event) => event instanceof NavigationEnd))
       .subscribe(() => {
@@ -210,7 +233,13 @@ export class AppDashboard3Component implements OnInit, OnDestroy {
       // BUG-2602: the list page travels with it, so the breadcrumb returns to that page too.
       const tab = child?.snapshot.queryParamMap.get('tab');
       const page = child?.snapshot.queryParamMap.get('page');
-      this.pageBreadcrumbQueryParams = tab ? { tab, ...(page ? { page } : {}) } : null;
+      // BUG-4392: lists whose filters aren't in the details URL (demo accounts, platform offers)
+      // remember them instead — the breadcrumb goes back to the same tab, like the back arrow.
+      this.pageBreadcrumbQueryParams = tab
+        ? { tab, ...(page ? { page } : {}) }
+        : data.breadcrumbKeepListQuery
+          ? recallListQuery(data.breadcrumbRoute)
+          : null;
     } else {
       this.pageBreadcrumbRoute = null;
       this.pageBreadcrumbQueryParams = null;
@@ -263,6 +292,15 @@ export class AppDashboard3Component implements OnInit, OnDestroy {
   onEscape(): void {
     if (!this.sidebarMobileOpen || this.dialog.openDialogs.length) return;
     this.closeMobileSidebar();
+  }
+
+  /**
+   * «تخطَّ إلى المحتوى الرئيسي». Always handled here: with hash routing a bare "#d3-main-content"
+   * would go through the router instead of to <main>.
+   */
+  skipToMain(event: Event): void {
+    event.preventDefault();
+    this.mainFocus.focusMain();
   }
 
   onPageBack(): void {

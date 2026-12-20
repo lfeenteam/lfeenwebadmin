@@ -9,9 +9,11 @@
 
   <app-lp-nav active="events"></app-lp-nav>
 
-  @if (loadError === 'off') {
+  @if (loadError === 'off' || loadError === 'unavailable') {
     <section class="lp-card">
-      <app-dashboard-empty icon="plug-connected-x" titleKey="d3.lfeenPayments.moduleOff" descKey="d3.lfeenPayments.moduleOffDesc"
+      <app-dashboard-empty icon="plug-connected-x"
+        [titleKey]="loadError === 'off' ? 'd3.lfeenPayments.moduleOff' : 'd3.lfeenPayments.screenUnavailable'"
+        [descKey]="loadError === 'off' ? 'd3.lfeenPayments.moduleOffDesc' : 'd3.lfeenPayments.screenUnavailableDesc'"
         actionKey="d3.state.retry" actionIcon="refresh" (action)="load()"></app-dashboard-empty>
     </section>
   } @else {
@@ -22,8 +24,10 @@
       <div class="pl-chips" role="group" [attr.aria-label]="'d3.lfeenPayments.events.col.delivery' | translate">
         @for (s of statuses; track s) {
           <button type="button" class="pl-chip" [class.is-on]="state.status.includes(s)" [attr.aria-pressed]="state.status.includes(s)"
-            [attr.data-tone]="tone(s)" (click)="toggleStatus(s)">
-            <span class="pl-dot" aria-hidden="true"></span>{{ 'd3.lfeenPayments.deliveryStatus.' + s | translate }}
+            [attr.data-tone]="tone(s)" [attr.data-status]="s"
+            [attr.title]="s === 'undeliverable' ? ('d3.lfeenPayments.events.filterUndeliverableHint' | translate) : null"
+            (click)="toggleStatus(s)">
+            <span class="pl-dot" aria-hidden="true"></span>{{ chipKey(s) | translate }}
           </button>
         }
       </div>
@@ -53,19 +57,19 @@
             </thead>
             <tbody>
               @for (e of rows; track e.id) {
-                <tr class="is-link" [class.ev-dead]="e.deliveryStatus === 'dead_lettered'" tabindex="0" (click)="open(e)" (keydown.enter)="open(e)">
+                <tr class="is-link" [class.ev-dead]="e.deliveryStatus === 'dead_lettered'" tabindex="0" [attr.data-event-id]="e.id" (click)="open(e)" (keydown.enter)="$event.preventDefault(); open(e)">
                   <td>
                     <bdi class="lp-mono pl-id" dir="ltr">{{ e.type }}</bdi>
                     <span class="pl-sub"><bdi class="lp-mono" dir="ltr">{{ e.publicId }}</bdi></span>
                   </td>
                   <td><span class="lp-mlabel">{{ 'd3.lfeenPayments.events.col.object' | translate }}</span><bdi class="lp-mono pl-id" dir="ltr">{{ e.objectId || '—' }}</bdi></td>
-                  <td><span class="lp-mlabel">{{ 'd3.lfeenPayments.events.col.system' | translate }}</span><bdi>{{ e.clientName || '—' }}</bdi></td>
+                  <td><span class="lp-mlabel">{{ 'd3.lfeenPayments.events.col.system' | translate }}</span><bdi class="pl-name" [title]="e.clientName || ''">{{ e.clientName || '—' }}</bdi></td>
                   <td>
                     <span class="lp-mlabel">{{ 'd3.lfeenPayments.events.col.delivery' | translate }}</span>
-                    <span class="lp-pill" [ngClass]="tone(e.deliveryStatus)"><i></i>{{ statusKey(e.deliveryStatus) ? (statusKey(e.deliveryStatus)! | translate) : e.deliveryStatus }}</span>
+                    <span class="lp-pill" [ngClass]="tone(shown(e))" [attr.data-delivery]="shown(e)"><i></i>{{ statusKey(shown(e)) ? (statusKey(shown(e))! | translate) : shown(e) }}</span>
                     <span class="pl-sub">
                       {{ 'd3.lfeenPayments.events.attemptsN' | appPlural: (e.attempts ?? 0) }}
-                      @if (e.deliveryStatus === 'pending' && e.nextAttemptAtUtc) { · {{ 'd3.lfeenPayments.events.nextIn' | translate: { when: relative(e.nextAttemptAtUtc) } }} }
+                      @if (queued(e) && e.nextAttemptAtUtc) { · {{ 'd3.lfeenPayments.events.nextIn' | translate: { when: relative(e.nextAttemptAtUtc) } }} }
                     </span>
                   </td>
                   <td>
@@ -113,5 +117,5 @@
 
 @if (opened) {
   <app-lp-event-dialog [event]="opened" [dir]="dir" [startConfirming]="openConfirming"
-    (redelivered)="onRedelivered($event)" (closed)="opened = null"></app-lp-event-dialog>
+    (redelivered)="onRedelivered($event)" (closed)="closeDialog()"></app-lp-event-dialog>
 }

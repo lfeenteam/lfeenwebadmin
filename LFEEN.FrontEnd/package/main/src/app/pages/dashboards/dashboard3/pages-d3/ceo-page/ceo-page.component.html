@@ -102,7 +102,12 @@
             @for (s of shortcuts(); track s.link) {
               <li>
                 <a data-role="shortcut" [routerLink]="langPrefix + s.link" [class]="S.shortcut">
-                  <span>{{ s.translationKey ? (s.translationKey | translate) : s.title }}</span>
+                  <span class="tw-flex tw-flex-col tw-min-w-0">
+                    @if (s.parentTranslationKey || s.parentTitle) {
+                      <span data-role="shortcut-section" class="tw-text-[12px] tw-font-semibold tw-text-faint">{{ s.parentTranslationKey ? (s.parentTranslationKey | translate) : s.parentTitle }}<span class="tw-sr-only"> › </span></span>
+                    }
+                    <span>{{ s.translationKey ? (s.translationKey | translate) : s.title }}</span>
+                  </span>
                   <svg viewBox="0 0 24 24" aria-hidden="true"
                        class="tw-w-4 tw-h-4 tw-shrink-0 tw-fill-none tw-stroke-current tw-stroke-2 tw-text-faint tw-transition-transform tw-duration-icon tw-ease-soft rtl:tw-scale-x-[-1] ltr:can-hover:group-hover:tw-translate-x-[3px] rtl:can-hover:group-hover:tw-translate-x-[-3px]">
                     <path d="M9 6l6 6-6 6" stroke-linecap="round" stroke-linejoin="round" />

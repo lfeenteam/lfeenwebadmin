@@ -1,6 +1,7 @@
 import { Params } from '@angular/router';
 import { AdminAuditStatus, AdminOperationAuditItem } from '../../../../interfaces/operation-audit.model';
 import { appLocale } from 'src/app/utils/locale-format.util';
+import { nameInitials } from 'src/app/pages/dashboards/dashboard3/utils/user-initials.util';
 
 const ACTION_ICONS: Record<string, string> = {
   UserRoleAssigned: 'shield-plus',
@@ -107,12 +108,7 @@ export function auditDepartmentName(item: AdminOperationAuditItem): string | nul
 }
 
 export function auditInitials(name: string): string {
-  return (name || '')
-    .split(' ')
-    .filter(Boolean)
-    .slice(0, 2)
-    .map(part => part[0])
-    .join('');
+  return nameInitials(name, { fallback: '', singleWord: 1, upper: false });
 }
 
 export function formatAuditDate(value: string, lang: string): { date: string; time: string } {
@@ -171,18 +167,28 @@ export interface AuditEntityRoute {
   queryParams?: Params;
 }
 
+/** An all-zero GUID: the API logs it when the entity's real id wasn't known (BUG-4003). */
+const EMPTY_GUID = /^0{8}-0{4}-0{4}-0{4}-0{12}$/;
+
 /**
  * Maps an audited entity to a page in this admin app.
  * Entities with a per-entity page open it when the id is known (create actions
  * have no id yet); the others open their list page.
- * Returns null when there is nowhere sensible to go.
+ * Returns null when there is nowhere sensible to go — including an all-zero entity id,
+ * which points at no real item, so the "open related page" button is hidden.
  */
 export function auditEntityRoute(item: AdminOperationAuditItem): AuditEntityRoute | null {
+  const rawId = item.entityId?.trim() || null;
+  if (rawId && EMPTY_GUID.test(rawId)) return null;
+
   const routes: Record<string, (id: string | null) => AuditEntityRoute | null> = {
     MerchantAccount: id => (id ? { path: ['wallet', id] } : null),
-    Booking: () => ({ path: ['bookings'] }),
-    Settlement: () => ({ path: ['settlements'] }),
-    SubscriptionOrder: () => ({ path: ['subscriptions', 'requests'] }),
+    // Same deep links the header search and the notifications use: each page opens
+    // that item's details over its list (BUG-3987, TAS-2999).
+    Booking: id => (id ? { path: ['bookings'], queryParams: { booking: id } } : { path: ['bookings'] }),
+    Settlement: id => (id ? { path: ['settlements'], queryParams: { settlementId: id } } : { path: ['settlements'] }),
+    SubscriptionOrder: id =>
+      id ? { path: ['subscriptions', 'requests'], queryParams: { id } } : { path: ['subscriptions', 'requests'] },
     // Unit review pages also need the building id, which the audit row doesn't carry.
     Unit: () => ({ path: ['units'] }),
     Property: () => ({ path: ['buildings'] }),
@@ -199,5 +205,5 @@ export function auditEntityRoute(item: AdminOperationAuditItem): AuditEntityRout
     ClientFaq: () => ({ path: ['client-faq'] })
   };
 
-  return routes[item.entityType]?.(item.entityId) ?? null;
+  return routes[item.entityType]?.(rawId) ?? null;
 }

@@ -24,7 +24,7 @@
 
   <!-- Filters: status as tabs, kind as a segmented control, then the search (same handlers as before) -->
   <div class="dl-bar">
-    <div class="dl-stabs" role="tablist" [attr.aria-label]="'d3.demoAccounts.table.status' | translate">
+    <div class="dl-stabs" role="tablist" appRovingFocus [attr.aria-label]="'d3.demoAccounts.table.status' | translate">
       <button type="button" role="tab" class="dl-stab" [class.active]="!status" [attr.aria-selected]="!status"
               (click)="onStatusChange(allStatuses)">
         {{ 'd3.demoAccounts.filters.all' | translate }}
@@ -39,7 +39,7 @@
     </div>
 
     <!-- Account kind: host / guest; "All" sends no kind -->
-    <div class="dl-seg" role="radiogroup" [attr.aria-label]="'d3.demoAccounts.table.kind' | translate">
+    <div class="dl-seg" role="radiogroup" appRovingFocus [attr.aria-label]="'d3.demoAccounts.table.kind' | translate">
       <button type="button" role="radio" [class.active]="!kind" [attr.aria-checked]="!kind" (click)="onKindChange(allKinds)">
         {{ 'd3.demoAccounts.filters.all' | translate }}
       </button>
@@ -73,24 +73,24 @@
           <thead>
             <tr>
               <th>{{ 'd3.demoAccounts.table.account' | translate }}</th>
-              <th>{{ 'd3.demoAccounts.table.contact' | translate }}</th>
-              <th>{{ 'd3.demoAccounts.table.channel' | translate }}</th>
+              <th class="dl-col-contact">{{ 'd3.demoAccounts.table.contact' | translate }}</th>
+              <th class="dl-col-channel">{{ 'd3.demoAccounts.table.channel' | translate }}</th>
               <th>{{ 'd3.demoAccounts.table.status' | translate }}</th>
               <th>{{ 'd3.demoAccounts.table.remaining' | translate }}</th>
-              <th>{{ 'd3.demoAccounts.table.createdBy' | translate }}</th>
-              <th></th>
+              <th class="dl-col-by">{{ 'd3.demoAccounts.table.createdBy' | translate }}</th>
+              <th class="dl-col-actions"><span class="tw-sr-only">{{ 'common.actions' | translate }}</span></th>
             </tr>
           </thead>
           <tbody>
             @for (item of items; track item.id) {
-              <tr class="da-row" tabindex="0" (click)="open(item)" (keydown.enter)="open(item)">
+              <tr class="da-row" tabindex="0" (click)="open(item, $event)" (auxclick)="open(item, $event)" (keydown.enter)="open(item)">
                 <td class="da-name-cell">
                   @let k = kindOf(item);
                   <div class="dl-who">
                     <span class="dl-av" [class.is-host]="k === 'Merchant'" aria-hidden="true">{{ initials(item.fullName) }}</span>
                     <span class="dl-who__text">
                       <span class="dl-who__line">
-                        <span class="da-name" [title]="item.fullName">{{ item.fullName }}</span>
+                        <span class="da-name" [title]="item.fullName"><a class="d3-row-link" [href]="accountHref(item)" tabindex="-1">{{ item.fullName }}</a></span>
                         <!-- Latest activation request, coloured by its status -->
                         @if (item.activationRequestStatus; as rs) {
                           <span class="ar-status da-req-badge" [ngClass]="'ar-' + rs.toLowerCase()"
@@ -107,20 +107,20 @@
                     </span>
                   </div>
                 </td>
-                <td>
+                <td class="dl-col-contact">
                   <span class="mobile-field-label">{{ 'd3.demoAccounts.table.contact' | translate }}</span>
                   @if (item.email || item.contactPhone) {
                     <span class="dl-contact">
-                      @if (item.email) { <span class="da-ltr dl-contact__main">{{ item.email }}</span> }
+                      @if (item.email) { <span class="da-ltr dl-contact__main" [title]="item.email">{{ item.email }}</span> }
                       @if (item.contactPhone) {
-                        <span class="da-ltr" [class.dl-contact__main]="!item.email" [class.dl-contact__sub]="!!item.email" dir="ltr">{{ phone(item.contactPhone) }}</span>
+                        <span class="da-ltr" [class.dl-contact__main]="!item.email" [class.dl-contact__sub]="!!item.email" dir="ltr" [title]="phone(item.contactPhone)">{{ phone(item.contactPhone) }}</span>
                       }
                     </span>
                   } @else {
                     <span class="da-muted">{{ emptyValue }}</span>
                   }
                 </td>
-                <td>
+                <td class="dl-col-channel">
                   <span class="mobile-field-label">{{ 'd3.demoAccounts.table.channel' | translate }}</span>
                   <span class="da-channel" [class.ch-whatsapp]="item.channel === 'WhatsApp'">
                     <i-tabler [name]="channelIcons[item.channel] || 'send'" class="icon-16"></i-tabler>
@@ -153,12 +153,12 @@
                     <span class="dl-left is-over">
                       <span class="dl-left__text">
                         <strong class="da-muted">{{ emptyValue }}</strong>
-                        <small>{{ 'd3.demoAccounts.table.endedOn' | translate }} <span class="da-ltr" dir="ltr">{{ date(item.expiresAt) }}</span></small>
+                        <small>{{ endedLabelKey(item) | translate }} <span class="da-ltr" dir="ltr">{{ date(item.expiresAt) }}</span></small>
                       </span>
                     </span>
                   }
                 </td>
-                <td>
+                <td class="dl-col-by">
                   <span class="mobile-field-label">{{ 'd3.demoAccounts.table.createdBy' | translate }}</span>
                   @let by = creatorParts(item.createdByAdminName);
                   <span class="dl-by">
@@ -224,8 +224,9 @@
     </div>
   }
 
-  <!-- Same pager as the buildings page: total always, page size 20/50/100, pages when more than one -->
-  @if (!loading && totalCount > 0) {
+  <!-- Same pager as the buildings page: total always, page size 20/50/100, pages when more than one.
+       Not gated on loading (a failed load zeroes totalCount), so the focused page button survives a page change (BUG-4049). -->
+  @if (totalCount > 0) {
     <div class="pagination-wrapper">
       <div class="pagination-meta">
         <span class="pagination-total">
@@ -246,11 +247,12 @@
         <button type="button" class="page-nav-btn" [attr.aria-label]="'common.pagination.previousPage' | translate" [disabled]="page === 1" (click)="changePage(page - 1)">
           <i-tabler [name]="dir === 'rtl' ? 'chevron-right' : 'chevron-left'" class="icon-18"></i-tabler>
         </button>
-        @for (p of visiblePages; track $index) {
+        @for (p of visiblePages; track p === '...' ? 'gap-' + $index : p) {
           @if (p === '...') {
             <span class="page-ellipsis">...</span>
           } @else {
-            <button type="button" class="page-number-btn" [class.active]="page === p" (click)="changePage($any(p))">
+            <button type="button" class="page-number-btn" [class.active]="page === p" [attr.aria-current]="page === p ? 'page' : null"
+                    [attr.aria-label]="'common.pagination.page' | translate: { page: fmt($any(p)) }" (click)="changePage($any(p))">
               {{ fmt($any(p)) }}
             </button>
           }

@@ -181,9 +181,10 @@
                     @case ("discount") {
                       <div class="fields two">
                         <label>
-                          {{ "d3.platformOffers.fields.trigger" | translate }}
+                          <span id="po-triggerType-label">{{ "d3.platformOffers.fields.trigger" | translate }}</span>
                           <mat-select
                             formControlName="triggerType"
+                            aria-labelledby="po-triggerType-label"
                             panelClass="d3-offer-select-panel"
                           >
                             <mat-option value="Automatic">{{ enumLabel("Automatic") }}</mat-option>
@@ -212,11 +213,12 @@
                           </label>
                         }
                         <label>
-                          {{
+                          <span id="po-discountType-label">{{
                             "d3.platformOffers.fields.discountType" | translate
-                          }}
+                          }}</span>
                           <mat-select
                             formControlName="discountType"
+                            aria-labelledby="po-discountType-label"
                             panelClass="d3-offer-select-panel"
                           >
                             <mat-option value="Percentage"
@@ -232,15 +234,10 @@
                         </label>
                         <label>
                           {{ "d3.platformOffers.fields.value" | translate }}*
+                          <!-- text + appNumericInput, not type=number: that drops Arabic digits «١٥» (BUG-3887) -->
                           <input
-                            type="number"
+                            type="text" inputmode="decimal" appNumericInput="decimal"
                             formControlName="discountValue" [appFieldError]="fieldError('discountValue')" fieldErrorId="po-discountValue-err"
-                            min="0.01"
-                            [attr.max]="
-                              form.value.discountType === 'Percentage'
-                                ? limits.percentMax
-                                : limits.amountMax
-                            "
                           />
                           @if (fieldError("discountValue"); as msg) {
                             <small class="field-error" id="po-discountValue-err">{{ msg }}</small>
@@ -252,9 +249,7 @@
                               "d3.platformOffers.fields.maxDiscount" | translate
                             }}
                             <input
-                              type="number"
-                              min="0"
-                              [attr.max]="limits.amountMax"
+                              type="text" inputmode="decimal" appNumericInput="decimal"
                               formControlName="maxDiscountAmount" [appFieldError]="fieldError('maxDiscountAmount')" fieldErrorId="po-maxDiscountAmount-err"
                             />
                             @if (fieldError("maxDiscountAmount"); as msg) {
@@ -267,28 +262,38 @@
                     @case ("scope") {
                       <div class="fields two">
                         <label>
-                          {{ "d3.platformOffers.fields.appliedTo" | translate }}
+                          <span id="po-appliedTo-label">{{ "d3.platformOffers.fields.appliedTo" | translate }}</span>
                           <mat-select
                             formControlName="appliedTo"
+                            aria-labelledby="po-appliedTo-label"
                             panelClass="d3-offer-select-panel"
                           >
                             <mat-option value="AllUnits">{{ enumLabel("AllUnits") }}</mat-option>
-                            <mat-option value="SpecificUnits"
+                            <mat-option
+                              value="SpecificUnits"
+                              [disabled]="!canListUnits() && form.value.appliedTo !== 'SpecificUnits'"
                               >{{ enumLabel("SpecificUnits") }}</mat-option
                             >
                           </mat-select>
+                          @if (!canListUnits()) {
+                            <small class="field-hint" data-role="units-no-permission">{{
+                              "d3.platformOffers.unitPicker.noPermission" | translate
+                            }}</small>
+                          }
                         </label>
                         @if (form.value.appliedTo === "SpecificUnits") {
                           <label>
-                            {{ "d3.platformOffers.fields.unitIds" | translate }}
+                            <span id="po-unitIds-label">{{ "d3.platformOffers.fields.unitIds" | translate }}</span>
                             <mat-select
                               #unitSelect
                               formControlName="unitIds" [appFieldError]="fieldError('unitIds')" fieldErrorId="po-unitIds-err"
+                              aria-labelledby="po-unitIds-label"
                               multiple
                               panelClass="d3-offer-select-panel d3-offer-unit-panel"
                               (openedChange)="unitPickerToggled($event, unitSelect, unitSearchInput)"
+                              (selectionChange)="unitPicked(unitSelect, unitSearchInput)"
                             >
-                              <div class="unit-picker-search">
+                              <div class="unit-picker-search" [style.display]="canListUnits() ? null : 'none'">
                                 <i-tabler name="search" class="icon-16"></i-tabler>
                                 <input
                                   #unitSearchInput
@@ -297,8 +302,10 @@
                                   [value]="unitSearchText()"
                                   [placeholder]="'d3.platformOffers.unitPicker.search' | translate"
                                   [attr.aria-label]="'d3.platformOffers.unitPicker.search' | translate"
+                                  [attr.aria-controls]="unitSelect.id + '-panel'"
+                                  [attr.aria-activedescendant]="unitSelect._getAriaActiveDescendant()"
                                   (input)="unitSearchChanged(unitSearchInput.value)"
-                                  (keydown)="unitSearchKeydown($event)"
+                                  (keydown)="unitSearchKeydown($event, unitSearchInput)"
                                 />
                                 @if (unitSearchText()) {
                                   <button
@@ -315,9 +322,15 @@
                                 <mat-option [value]="u.id">{{
                                   u.name
                                 }}</mat-option>
+                              } @empty {
+                                <!-- mat-select won't open without an option: this hidden one keeps the panel
+                                     (search, loading, error + retry, empty) reachable on an empty list (BUG-4205). -->
+                                <mat-option class="unit-picker-keep-open" [disabled]="true" aria-hidden="true"></mat-option>
                               }
                               <div class="unit-picker-status">
-                                @if (unitsLoading()) {
+                                @if (!canListUnits()) {
+                                  <span>{{ "d3.platformOffers.unitPicker.noPermission" | translate }}</span>
+                                } @else if (unitsLoading()) {
                                   <span>{{ "d3.platformOffers.unitPicker.loading" | translate }}</span>
                                 } @else if (unitsFailed()) {
                                   <span>{{ "d3.platformOffers.unitPicker.error" | translate }}</span>
@@ -388,6 +401,7 @@
                                   [value]="
                                     datePart(form.controls.offerStartDate)
                                   "
+                                  [minDate]="notBefore()"
                                   (dateSelected)="
                                     setDatePart(
                                       form.controls.offerStartDate,
@@ -442,6 +456,7 @@
                               >
                                 <app-single-date-calendar
                                   [value]="datePart(form.controls.offerEndDate)"
+                                  [minDate]="notBefore(form.controls.offerStartDate.value)"
                                   (dateSelected)="
                                     setDatePart(
                                       form.controls.offerEndDate,
@@ -468,6 +483,7 @@
                         <label>
                           {{ "d3.platformOffers.fields.days" | translate }}
                           <span class="po-daypick" role="group" [attr.aria-label]="'d3.platformOffers.fields.days' | translate">
+                            <button type="button" class="po-daypick-all" [attr.aria-pressed]="isAllDays('offerDaysOfWeek')" (click)="setAllDays('offerDaysOfWeek')">{{ "d3.platformOffers.weekDays.All" | translate }}</button>
                             @for (d of offerDays; track d) {
                               <button type="button" [attr.aria-pressed]="hasDay('offerDaysOfWeek', d)" (click)="toggleDay('offerDaysOfWeek', d)">{{ "d3.platformOffers.weekDays." + d | translate }}</button>
                             }
@@ -583,6 +599,7 @@
                                   [value]="
                                     datePart(form.controls.stayStartDate)
                                   "
+                                  [minDate]="notBefore()"
                                   (dateSelected)="
                                     setDatePart(
                                       form.controls.stayStartDate,
@@ -637,6 +654,7 @@
                               >
                                 <app-single-date-calendar
                                   [value]="datePart(form.controls.stayEndDate)"
+                                  [minDate]="notBefore(form.controls.stayStartDate.value)"
                                   (dateSelected)="
                                     setDatePart(
                                       form.controls.stayEndDate,
@@ -663,11 +681,12 @@
                         <label>
                           {{ "d3.platformOffers.fields.stayDays" | translate }}
                           <span class="po-daypick" role="group" [attr.aria-label]="'d3.platformOffers.fields.stayDays' | translate">
+                            <button type="button" class="po-daypick-all" [attr.aria-pressed]="isAllDays('stayDaysOfWeek')" (click)="setAllDays('stayDaysOfWeek')">{{ "d3.platformOffers.weekDays.All" | translate }}</button>
                             @for (d of offerDays; track d) {
                               <button type="button" [attr.aria-pressed]="hasDay('stayDaysOfWeek', d)" (click)="toggleDay('stayDaysOfWeek', d)">{{ "d3.platformOffers.weekDays." + d | translate }}</button>
                             }
                           </span>
-                          <small class="po-sub">{{ "d3.platformOffers.layout.daysHint" | translate }}</small>
+                          <small class="po-sub">{{ "d3.platformOffers.layout.stayDaysHint" | translate }}</small>
                           @if (fieldError("stayDaysOfWeek"); as msg) {
                             <small class="field-error" id="po-stayDaysOfWeek-err">{{ msg }}</small>
                           }
@@ -676,10 +695,7 @@
                           {{
                             "d3.platformOffers.fields.minArrival" | translate
                           }}
-                          <input min="0"
-                            type="number"
-                            step="1"
-                            [attr.max]="limits.arrivalDaysMax"
+                          <input type="text" inputmode="numeric" appNumericInput="decimal"
                             formControlName="minDaysBeforeArrival" [appFieldError]="fieldError('minDaysBeforeArrival')" fieldErrorId="po-minDaysBeforeArrival-err"
                           />
                           @if (fieldError("minDaysBeforeArrival"); as msg) {
@@ -688,14 +704,14 @@
                         </label>
                         <label>
                           {{ "d3.platformOffers.fields.minStay" | translate }}
-                          <input min="0" step="1" [attr.max]="limits.stayDaysMax" type="number" formControlName="minStayDays" [appFieldError]="fieldError('minStayDays')" fieldErrorId="po-minStayDays-err" />
+                          <input type="text" inputmode="numeric" appNumericInput="decimal" formControlName="minStayDays" [appFieldError]="fieldError('minStayDays')" fieldErrorId="po-minStayDays-err" />
                           @if (fieldError("minStayDays"); as msg) {
                             <small class="field-error" id="po-minStayDays-err">{{ msg }}</small>
                           }
                         </label>
                         <label>
                           {{ "d3.platformOffers.fields.maxStay" | translate }}
-                          <input min="0" step="1" [attr.max]="limits.stayDaysMax" type="number" formControlName="maxStayDays" [appFieldError]="fieldError('maxStayDays')" fieldErrorId="po-maxStayDays-err" />
+                          <input type="text" inputmode="numeric" appNumericInput="decimal" formControlName="maxStayDays" [appFieldError]="fieldError('maxStayDays')" fieldErrorId="po-maxStayDays-err" />
                           @if (fieldError("maxStayDays"); as msg) {
                             <small class="field-error" id="po-maxStayDays-err">{{ msg }}</small>
                           }
@@ -706,10 +722,7 @@
                       <div class="fields two">
                         <label>
                           {{ "d3.platformOffers.fields.maxTotal" | translate }}
-                          <input min="0"
-                            type="number"
-                            step="1"
-                            [attr.max]="limits.usageMax"
+                          <input type="text" inputmode="numeric" appNumericInput="decimal"
                             formControlName="maxTotalUsage" [appFieldError]="fieldError('maxTotalUsage')" fieldErrorId="po-maxTotalUsage-err"
                           />
                           @if (fieldError("maxTotalUsage"); as msg) {
@@ -718,11 +731,8 @@
                         </label>
                         <label>
                           {{ "d3.platformOffers.fields.maxDaily" | translate }}
-                          <input min="0"
-                            type="number"
-                            step="1"
-                            [attr.max]="limits.usageMax"
-                            formControlName="maxDailyUsage" [appFieldError]="fieldError('maxDailyUsage')" fieldErrorId="po-maxDailyUsage-err"
+                          <input type="text" inputmode="numeric" appNumericInput="decimal"
+                            formControlName="maxDailyUsage"[appFieldError]="fieldError('maxDailyUsage')" fieldErrorId="po-maxDailyUsage-err"
                           />
                           @if (fieldError("maxDailyUsage"); as msg) {
                             <small class="field-error" id="po-maxDailyUsage-err">{{ msg }}</small>
@@ -732,10 +742,7 @@
                           {{
                             "d3.platformOffers.fields.maxDailyUser" | translate
                           }}
-                          <input min="0"
-                            type="number"
-                            step="1"
-                            [attr.max]="limits.usageMax"
+                          <input type="text" inputmode="numeric" appNumericInput="decimal"
                             formControlName="maxDailyUsagePerUser" [appFieldError]="fieldError('maxDailyUsagePerUser')" fieldErrorId="po-maxDailyUsagePerUser-err"
                           />
                           @if (fieldError("maxDailyUsagePerUser"); as msg) {
@@ -746,10 +753,7 @@
                           {{
                             "d3.platformOffers.fields.maxTotalUser" | translate
                           }}
-                          <input min="0"
-                            type="number"
-                            step="1"
-                            [attr.max]="limits.usageMax"
+                          <input type="text" inputmode="numeric" appNumericInput="decimal"
                             formControlName="maxTotalUsagePerUser" [appFieldError]="fieldError('maxTotalUsagePerUser')" fieldErrorId="po-maxTotalUsagePerUser-err"
                           />
                           @if (fieldError("maxTotalUsagePerUser"); as msg) {
@@ -768,9 +772,7 @@
                           {{
                             "d3.platformOffers.fields.minBooking" | translate
                           }}
-                          <input min="0"
-                            type="number"
-                            [attr.max]="limits.amountMax"
+                          <input type="text" inputmode="decimal" appNumericInput="decimal"
                             formControlName="minBookingAmount" [appFieldError]="fieldError('minBookingAmount')" fieldErrorId="po-minBookingAmount-err"
                           />
                           @if (fieldError("minBookingAmount"); as msg) {
@@ -778,9 +780,10 @@
                           }
                         </label>
                         <label>
-                          {{ "d3.platformOffers.fields.channel" | translate }}
+                          <span id="po-displayChannel-label">{{ "d3.platformOffers.fields.channel" | translate }}</span>
                           <mat-select
                             formControlName="displayChannel" [appFieldError]="fieldError('displayChannel')" fieldErrorId="po-displayChannel-err"
+                            aria-labelledby="po-displayChannel-label"
                             panelClass="d3-offer-select-panel"
                           >
                             <mat-option value="All">{{ enumLabel("All") }}</mat-option>
@@ -792,13 +795,16 @@
                           }
                         </label>
                         <label>
-                          {{
+                          <span id="po-expirationPolicy-label">{{
                             "d3.platformOffers.fields.expiration" | translate
-                          }}
+                          }}</span>
                           <mat-select
-                            formControlName="expirationPolicy"
+                            formControlName="expirationPolicy" [appFieldError]="fieldError('expirationPolicy')" fieldErrorId="po-expirationPolicy-err"
+                            aria-labelledby="po-expirationPolicy-label"
+                            [placeholder]="'d3.platformOffers.enums.AutoExpiration' | translate"
                             panelClass="d3-offer-select-panel"
                           >
+                            <mat-option [value]="null">{{ "d3.platformOffers.enums.AutoExpiration" | translate }}</mat-option>
                             <mat-option value="WhicheverFirst"
                               >{{ enumLabel("WhicheverFirst") }}</mat-option
                             >
@@ -807,6 +813,9 @@
                               >{{ enumLabel("ByUsageLimit") }}</mat-option
                             >
                           </mat-select>
+                          @if (fieldError("expirationPolicy"); as msg) {
+                            <small class="field-error" id="po-expirationPolicy-err">{{ msg }}</small>
+                          }
                         </label>
                         <label class="check settings-check">
                           <input
@@ -819,6 +828,9 @@
                     }
                     @case ("exclusions") {
                       <div formArrayName="exclusionPeriods" class="repeat">
+                        <small class="field-hint">{{
+                          "d3.platformOffers.form.exclusionHint" | translate
+                        }}</small>
                         @for (row of exclusions.controls; track $index) {
                           <div [formGroupName]="$index" class="repeat-row">
                             <button
@@ -834,7 +846,7 @@
                               ></i-tabler>
                               <span class="date-label">
                                 {{
-                                  dateTimeLabel(row.get("startDate")) ||
+                                  dateLabel(row.get("startDate")) ||
                                     ("d3.platformOffers.pickDate" | translate)
                                 }}
                               </span>
@@ -850,16 +862,11 @@
                                 >
                                   <app-single-date-calendar
                                     [value]="datePart(row.get('startDate'))"
+                                    [minDate]="notBefore()"
                                     (dateSelected)="
-                                      setDatePart(row.get('startDate'), $event)
+                                      setDay(row.get('startDate'), $event)
                                     "
                                   ></app-single-date-calendar>
-                                  <app-time-select
-                                    [value]="timePart(row.get('startDate'))"
-                                    (timeSelected)="
-                                      setTimePart(row.get('startDate'), $event)
-                                    "
-                                  ></app-time-select>
                                 </div>
                               </ng-template>
                             </mat-menu>
@@ -876,7 +883,7 @@
                               ></i-tabler>
                               <span class="date-label">
                                 {{
-                                  dateTimeLabel(row.get("endDate")) ||
+                                  dateLabel(row.get("endDate")) ||
                                     ("d3.platformOffers.pickDate" | translate)
                                 }}
                               </span>
@@ -892,16 +899,11 @@
                                 >
                                   <app-single-date-calendar
                                     [value]="datePart(row.get('endDate'))"
+                                    [minDate]="notBefore(row.get('startDate')?.value)"
                                     (dateSelected)="
-                                      setDatePart(row.get('endDate'), $event)
+                                      setDay(row.get('endDate'), $event)
                                     "
                                   ></app-single-date-calendar>
-                                  <app-time-select
-                                    [value]="timePart(row.get('endDate'))"
-                                    (timeSelected)="
-                                      setTimePart(row.get('endDate'), $event)
-                                    "
-                                  ></app-time-select>
                                 </div>
                               </ng-template>
                             </mat-menu>
@@ -953,9 +955,9 @@
                                 <mat-option [value]="type">{{ enumLabel(type) }}</mat-option>
                               }
                             </mat-select>
-                            <input formControlName="messageAr"
+                            <input formControlName="messageAr" [attr.maxlength]="limits.messageMax"
                               [appFieldError]="showError(row)" [fieldErrorId]="'po-message-' + $index + '-err'" />
-                            <input formControlName="messageEn" dir="ltr"
+                            <input formControlName="messageEn" dir="ltr" [attr.maxlength]="limits.messageMax"
                               [appFieldError]="showError(row)" [fieldErrorId]="'po-message-' + $index + '-err'" />
                             <button
                               type="button"
@@ -965,7 +967,7 @@
                             </button>
                           </div>
                           @if (showError(row)) {
-                            <small class="field-error" [id]="'po-message-' + $index + '-err'">{{ "d3.platformOffers.validation.rowIncomplete" | translate }}</small>
+                            <small class="field-error" [id]="'po-message-' + $index + '-err'">{{ messageRowError(row) }}</small>
                           }
                         }
                         <button
@@ -982,11 +984,11 @@
                       <div formArrayName="offerTerms" class="repeat">
                         @for (row of terms.controls; track $index) {
                           <div [formGroupName]="$index" class="repeat-row">
-                            <input formControlName="termAr"
+                            <input formControlName="termAr" [attr.maxlength]="limits.termMax"
                               [appFieldError]="showError(row)" [fieldErrorId]="'po-term-' + $index + '-err'" />
-                            <input formControlName="termEn" dir="ltr"
+                            <input formControlName="termEn" dir="ltr" [attr.maxlength]="limits.termMax"
                               [appFieldError]="showError(row)" [fieldErrorId]="'po-term-' + $index + '-err'" />
-                            <input type="number" min="1" step="1" [attr.max]="limits.orderMax" formControlName="order"
+                            <input type="text" inputmode="numeric" appNumericInput="decimal" formControlName="order"
                               [appFieldError]="showError(row)" [fieldErrorId]="'po-term-' + $index + '-err'" />
                             <button
                               type="button"
@@ -1079,7 +1081,7 @@
       </div>
       <footer class="sticky-actions">
         @if (missingCount(); as n) {
-          <span class="po-foot-hint">{{ "d3.platformOffers.layout.missing" | translate: { count: n } }}</span>
+          <span class="po-foot-hint">{{ "d3.platformOffers.layout.missing" | appPlural: n }}</span>
         } @else {
           <span class="po-foot-hint is-ok">{{ "d3.platformOffers.layout.readyToSave" | translate }}</span>
         }

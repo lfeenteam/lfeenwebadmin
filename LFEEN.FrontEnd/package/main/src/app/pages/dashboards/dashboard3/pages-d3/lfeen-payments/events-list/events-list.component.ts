@@ -1,4 +1,4 @@
-import { Component, DestroyRef, OnInit, inject } from '@angular/core';
+import { ChangeDetectorRef, Component, DestroyRef, ElementRef, OnInit, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -19,9 +19,10 @@ import {
   EMPTY_LIST_STATE, LpListState, hasListFilters, listQuery, listStateKey, listStateParams, readListState,
 } from '../lp-list/lp-list-state';
 import {
-  DELIVERY_STATUSES, LFEEN_PAY_ERRORS, PayClient, PayEvent, isModuleOff, lfeenAbilities, lpDate, lpErrorCode, lpRelative,
-  lpServerMessage, lpTone, lpValueKey,
+  EVENT_DISPLAY_STATUSES, EVENT_FILTER_STATUSES, LFEEN_PAY_ERRORS, PayClient, PayEvent, isModuleOff, lfeenAbilities, lpDate, lpErrorCode,
+  lpEventQueued, lpEventStatus, lpRelative, lpServerMessage, lpTone, lpValueKey,
 } from '../lfeen-payments.model';
+import { lpFocusAfterRender } from '../lp-focus';
 
 /**
  * TAS-3055 / contract v2 §9 — events sent to the connected systems: delivery status, attempts,
@@ -44,8 +45,11 @@ export class LpEventsListComponent implements OnInit {
   private route = inject(ActivatedRoute);
   private router = inject(Router);
   private destroyRef = inject(DestroyRef);
+  private host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private cdr = inject(ChangeDetectorRef);
+  private destroyed = false;
 
-  readonly statuses = DELIVERY_STATUSES;
+  readonly statuses = EVENT_FILTER_STATUSES;
 
   state: LpListState = { ...EMPTY_LIST_STATE };
   rows: PayEvent[] = [];
@@ -53,7 +57,8 @@ export class LpEventsListComponent implements OnInit {
   pages = 0;
   clients: PayClient[] = [];
   loading = false;
-  loadError: 'error' | 'forbidden' | 'off' | 'filter' | null = null;
+  /** 'unavailable' = the module works but this route isn't in the Admin API yet. */
+  loadError: 'error' | 'forbidden' | 'off' | 'unavailable' | 'filter' | null = null;
   errorText = '';
 
   opened: PayEvent | null = null;
@@ -64,8 +69,9 @@ export class LpEventsListComponent implements OnInit {
   private loadSub?: Subscription;
 
   ngOnInit(): void {
+    this.destroyRef.onDestroy(() => (this.destroyed = true));
     this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(q => {
-      const s = readListState(q, DELIVERY_STATUSES, 'type');
+      const s = readListState(q, EVENT_FILTER_STATUSES, 'type');
       const key = listStateKey(s);
       if (key === this.urlKey) return;
       this.urlKey = key;
@@ -120,10 +126,23 @@ export class LpEventsListComponent implements OnInit {
             this.errorText = lpServerMessage(err);
             return;
           }
-          this.loadError = isModuleOff(err) ? 'off' : isForbiddenError(err) ? 'forbidden' : 'error';
+          if (isModuleOff(err)) {
+            this.explainNotFound();
+            return;
+          }
+          this.loadError = isForbiddenError(err) ? 'forbidden' : 'error';
           this.errorText = transportErrorMessage(err, this.translate) ?? '';
         },
       });
+  }
+
+  /** A bare 404: the whole module off, or only this route missing — the spinner stays until we know. */
+  private explainNotFound(): void {
+    this.loading = true;
+    this.loadSub = this.service.notFoundReason().pipe(takeUntilDestroyed(this.destroyRef)).subscribe(r => {
+      this.loading = false;
+      this.loadError = r;
+    });
   }
 
   update(patch: Partial<LpListState>): void {
@@ -155,12 +174,43 @@ export class LpEventsListComponent implements OnInit {
     this.rows = this.rows.map(r => (r.id === e.id ? { ...r, ...e } : r));
   }
 
+  /**
+   * The dialog gives focus back to what opened it; when that was the row's «إعادة الإرسال», the
+   * button is gone after a redelivery, so focus falls on <body> — put it on the event's row then (BUG-4112).
+   */
+  closeDialog(): void {
+    const raw = this.opened?.id;
+    this.opened = null;
+    if (raw == null || raw === '') return;
+    const id = String(raw); // the API may answer a numeric id; the attribute is always text
+    lpFocusAfterRender({
+      cdr: this.cdr,
+      alive: () => !this.destroyed,
+      target: () => Array.from(this.host.nativeElement.querySelectorAll<HTMLElement>('tr[data-event-id]'))
+        .find(r => r.getAttribute('data-event-id') === id),
+    });
+  }
+
   tone(s: string | null | undefined): string {
     return lpTone(s);
   }
 
   statusKey(s: string): string | null {
-    return lpValueKey('deliveryStatus', s, DELIVERY_STATUSES);
+    return lpValueKey('deliveryStatus', s, EVENT_DISPLAY_STATUSES);
+  }
+
+  /** A filter chip's label: «لن تُرسَل» is short on the chip; the row pill keeps the long text (TAS-3599). */
+  chipKey(s: string): string {
+    return s === 'undeliverable' ? 'd3.lfeenPayments.events.filterUndeliverable' : 'd3.lfeenPayments.deliveryStatus.' + s;
+  }
+
+  /** The pill's value: `pending` that will never be sent shows as «لن يُرسل» (BUG-4162). */
+  shown(e: PayEvent): string {
+    return lpEventStatus(e);
+  }
+
+  queued(e: PayEvent): boolean {
+    return lpEventQueued(e);
   }
 
   date(v: string | null | undefined): string {

@@ -45,9 +45,10 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
 
   &::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
 
-  &.is-ok   { color: var(--d3-green-600); background: var(--d3-green-50); border-color: var(--d3-green-200); }
+  // green-700: green-600 on green-50 is 3.14:1 (BUG-3842).
+  &.is-ok   { color: var(--d3-green-700); background: var(--d3-green-50); border-color: var(--d3-green-200); }
   &.is-warn { color: var(--d3-amber-700); background: var(--d3-amber-50); border-color: var(--d3-amber-200); }
-  &.is-bad  { color: var(--d3-red-600); background: var(--d3-red-50); border-color: var(--d3-red-200); }
+  &.is-bad  { color: var(--d3-danger-text); background: var(--d3-red-50); border-color: var(--d3-red-200); }
   &.is-mute { color: $sub;    background: var(--d3-ink-100); border-color: $line; }
 }
 
@@ -281,17 +282,22 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
 
 // ── Table ───────────────────────────────────────────────────────────────────
 // overflow-y hidden: the row entrance never shows a transient vertical scrollbar.
+// Rows turn into cards from this box's own width, not the viewport's: with the sidebar open
+// a 1024 screen leaves ~680px (BUG-3929). See @container cb-list below.
 .cb-table-wrap {
   overflow-x: auto;
   overflow-y: hidden;
   border: 1px solid $line;
   border-radius: 22px;
   background: var(--d3-ink-0);
+  container-type: inline-size;
+  container-name: cb-list;
 }
 
+// No fixed min-width: 940px plus a long English location pushed "View building" out of the
+// 938px box at 1280 (BUG-3929).
 .cb-table {
   width: 100%;
-  min-width: 940px;
   border-collapse: collapse;
 
   th {
@@ -344,8 +350,18 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
     flex-direction: column;
     min-width: 0;
 
+    // Building and host names are free text: two lines at most, full name in the title.
+    b, span {
+      display: -webkit-box;
+      max-width: 220px;
+      overflow: hidden;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 2;
+      line-clamp: 2;
+      overflow-wrap: anywhere;
+    }
     b { font-weight: 800; }
-    span { color: $faint; font-size: 12px; }
+    span { color: $faint; font-size: 12px; -webkit-line-clamp: 1; line-clamp: 1; }
   }
 }
 
@@ -367,7 +383,19 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
 
 .cb-muted { color: $sub !important; white-space: nowrap; }
 
-.cb-loc { display: inline-flex; align-items: center; gap: 4px; }
+.cb-loc { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; }
+
+// The location may wrap to a second line instead of widening the table (BUG-3929).
+.cb-loc__t {
+  display: -webkit-box;
+  min-width: 0;
+  max-width: 170px;
+  overflow: hidden;
+  white-space: normal;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
 
 .cb-num { font-weight: 800; font-variant-numeric: tabular-nums; }
 
@@ -423,6 +451,43 @@ i-tabler[class*='icon-'] {
 
 @media (max-width: 680px) {
   .cb-grid { grid-template-columns: minmax(0, 1fr); }
+}
+
+// Field labels show only on cards.
+.cb-mlabel { display: none; }
+
+// Table mode: 12px between columns, the outer edges keep 16px.
+@container cb-list (min-width: 861px) {
+  .cb-table th:not(:first-child), .cb-table td:not(:first-child) { padding-inline-start: 12px; }
+  .cb-table th:not(:last-child), .cb-table td:not(:last-child) { padding-inline-end: 12px; }
+}
+
+// Cards when the box is too narrow for eight columns (1024 with the sidebar open, tablets,
+// phones): building on top, the figures three per line, actions at the end (BUG-3929).
+@container cb-list (max-width: 860px) {
+  .cb-table thead { display: none; }
+  .cb-table, .cb-table tbody { display: block; width: 100%; }
+
+  .cb-table tbody tr {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px 14px;
+    padding: 14px 16px;
+    border-bottom: 1px solid $line;
+
+    &:last-child { border-bottom: 0; }
+  }
+
+  .cb-table td { display: block; min-width: 0; padding: 0; border: 0 !important; }
+  .cb-table td:first-child, .cb-table td.cb-end { grid-column: 1 / -1; }
+  .cb-table td.cb-end { width: auto; }
+  .cb-acts { justify-content: flex-start; }
+  .cb-who__text b, .cb-who__text span, .cb-loc__t { max-width: 100%; }
+  .cb-mlabel { display: block; margin-bottom: 4px; color: $faint; font-size: 10px; font-weight: 800; }
+}
+
+@container cb-list (max-width: 480px) {
+  .cb-table tbody tr { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 @media (prefers-reduced-motion: reduce) {
