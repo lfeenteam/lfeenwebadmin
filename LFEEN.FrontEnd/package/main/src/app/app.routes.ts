@@ -39,16 +39,6 @@ export const routes: Routes = [
         component: BlankComponent,
         children: [
           {
-            // Platform picker (Lfeen / Lfeen Ride): a full page, outside the d3 sidebar layout,
-            // so it is matched before the 'd3' route below.
-            path: 'd3/platforms',
-            canActivate: [authGuard, pageFlagGuard('ride')],
-            loadComponent: () =>
-              import(
-                './pages/dashboards/dashboard3/pages-d3/platform-picker/platform-picker.component'
-              ).then((m) => m.PlatformPickerComponent),
-          },
-          {
             path: 'd3',
             loadComponent: () =>
               import('./pages/dashboards/dashboard3/dashboard3.component').then(
@@ -1430,13 +1420,13 @@ export const routes: Routes = [
                 },
               },
               {
-                // Lfeen Ride: its pages are registered in apps/ride/ride.routes.ts.
-                path: 'ride',
-                canActivate: [authGuard, pageFlagGuard('ride')],
+                // The driver app: its pages are registered in apps/drivers/drivers.routes.ts.
+                path: 'drivers',
+                canActivate: [authGuard, pageFlagGuard('drivers')],
                 loadChildren: () =>
                   import(
-                    './pages/dashboards/dashboard3/apps/ride/ride.routes'
-                  ).then((m) => m.RIDE_ROUTES),
+                    './pages/dashboards/dashboard3/apps/drivers/drivers.routes'
+                  ).then((m) => m.DRIVERS_ROUTES),
               },
               {
                 // Where permission guards send an admin who may not open a page (BUG-2496).

@@ -20,11 +20,6 @@
     }
   </div>
 
-  <!-- Current platform, with the switch between Lfeen and Lfeen Ride (ride page flag) -->
-  @if (platform.enabled) {
-    <app-platform-switcher [iconOnly]="isIconOnly" (navigated)="mobileMode && closeMobile()"></app-platform-switcher>
-  }
-
   <!-- Main navigation (its own scroll area, so the brand and footer stay put) -->
   <div class="d3-nav-scroll">
     @if (sections().top.length) {

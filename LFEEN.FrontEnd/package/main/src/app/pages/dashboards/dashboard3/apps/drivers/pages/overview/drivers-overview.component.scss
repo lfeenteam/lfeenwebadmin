@@ -1,4 +1,4 @@
-.ride-soon {
+.drivers-overview {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -6,7 +6,7 @@
   padding: 24px 16px;
 }
 
-.ride-soon-card {
+.drivers-overview-card {
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -15,7 +15,7 @@
   text-align: center;
 }
 
-.ride-soon-icon {
+.drivers-overview-icon {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -27,22 +27,14 @@
   color: var(--d3-text-2);
 }
 
-.icon-32 {
-  display: inline-flex;
-  width: 32px;
-  height: 32px;
-
-  ::ng-deep svg { width: 100%; height: 100%; stroke-width: 1.75; }
-}
-
-.ride-soon-title {
+.drivers-overview-title {
   margin: 0;
   font-size: 20px;
   font-weight: 700;
   color: var(--d3-text);
 }
 
-.ride-soon-subtitle {
+.drivers-overview-subtitle {
   margin: 0;
   font-size: 14px;
   line-height: 1.7;

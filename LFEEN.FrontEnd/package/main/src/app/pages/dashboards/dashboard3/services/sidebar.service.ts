@@ -8,7 +8,6 @@ import { CoreService } from '../../../../services/core.service';
 import { PAGE_FLAGS } from '../../../../config/page-flags';
 import { SETTINGS_PERMISSIONS, hasSettingsPermission } from '../interfaces/platform-settings.model';
 import { PAGE_ACCESS, canAccessPage, canOpenWalletApprovals } from '../../../../guards/page-access';
-import { platformLandingPath } from './platform.service';
 
 export interface NavItem {
   id?: string;
@@ -73,14 +72,6 @@ export class SidebarService {
    * is right straight after login, before the rebuild effect has run.
    */
   landingUrl(lang: string): string {
-    // Lfeen Ride (ride page flag): the platform picker, or the last platform used.
-    const platformPath = platformLandingPath();
-    if (platformPath) return `/${lang === 'en' ? 'en' : 'ar'}${platformPath}`;
-    return this.adminLandingUrl(lang);
-  }
-
-  /** The Lfeen admin's landing page, ignoring the platforms (the switcher's Lfeen entry). */
-  adminLandingUrl(lang: string): string {
     const prefix = `/${lang === 'en' ? 'en' : 'ar'}`;
     const sidebar = this.loginService.sidebar();
     if (PAGE_FLAGS['dashboard'] && canAccessPage(PAGE_ACCESS.dashboard, this.loginService.permissions(), sidebar)) {
