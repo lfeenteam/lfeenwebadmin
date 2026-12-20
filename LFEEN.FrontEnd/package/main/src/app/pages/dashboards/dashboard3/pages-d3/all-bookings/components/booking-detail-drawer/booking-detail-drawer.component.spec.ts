@@ -90,4 +90,43 @@ describe('BookingDetailDrawerComponent — hold info and guest counts (BUG-4181)
     expect(v.guest.adults).toBe(1);
     expect(v.guest.children).toBe(0);
   });
+
+  // BUG-4547: on phones the summary scrolls away under the stuck tabs.
+  describe('switching tabs on a phone (summary scrolls with the content)', () => {
+    const SUMMARY_HEIGHT = 330;
+    let scroller: { scrollTop: number };
+
+    beforeEach(() => {
+      scroller = { scrollTop: 0 };
+      (component as any).bdScroll = { nativeElement: scroller };
+      (component as any).bdSummary = { nativeElement: { offsetHeight: SUMMARY_HEIGHT } };
+    });
+
+    it('scrolled deep into a tab: the next tab opens from its top, tabs still in view', () => {
+      scroller.scrollTop = 900;
+      component.setDetailTab('finance');
+      expect(component.activeDetailTab).toBe('finance');
+      expect(scroller.scrollTop).toBe(SUMMARY_HEIGHT);
+    });
+
+    it('summary still (partly) visible: the scroll is left where it is', () => {
+      scroller.scrollTop = 120;
+      component.setDetailTab('log');
+      expect(scroller.scrollTop).toBe(120);
+    });
+
+    it('tapping the tab that is already open does not move the page', () => {
+      scroller.scrollTop = 900;
+      component.setDetailTab('details');
+      expect(scroller.scrollTop).toBe(900);
+    });
+
+    it('wide screen (the wrapper never scrolls) or not rendered yet: nothing breaks', () => {
+      component.setDetailTab('services');
+      expect(scroller.scrollTop).toBe(0);
+      (component as any).bdScroll = undefined;
+      expect(() => component.setDetailTab('finance')).not.toThrow();
+      expect(component.visitedTabs.finance).toBeTrue();
+    });
+  });
 });

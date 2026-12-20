@@ -1,0 +1,42 @@
+.drivers-overview {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 60vh;
+  padding: 24px 16px;
+}
+
+.drivers-overview-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  max-width: 460px;
+  text-align: center;
+}
+
+.drivers-overview-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 72px;
+  height: 72px;
+  margin-bottom: 8px;
+  border-radius: 50%;
+  background: var(--d3-surface-hover);
+  color: var(--d3-text-2);
+}
+
+.drivers-overview-title {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--d3-text);
+}
+
+.drivers-overview-subtitle {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.7;
+  color: var(--d3-text-3);
+}

@@ -44,9 +44,9 @@
             @if (loading) { <span class="da-spin dd-head__spin"></span> }
           </div>
           <p class="dd-hero__meta">
-            {{ 'd3.demoAccounts.details.createdBy' | translate: { name: account.createdByAdminName || emptyValue } }}
+            {{ 'd3.demoAccounts.details.createdBy' | translate: { name: creatorName || emptyValue } }}
             · <span class="da-ltr" dir="ltr">{{ date(account.createdAt, false) || emptyValue }}</span>
-            @if (fromSignupLink) { · {{ 'd3.demoAccounts.details.fromLink' | translate }} }
+            @if (createdFromLink) { · {{ 'd3.demoAccounts.details.fromLink' | translate }} }
           </p>
         </div>
       </div>
@@ -277,7 +277,7 @@
           <li class="dd-path__step is-done">
             <span class="dd-path__dot"><i-tabler name="check" class="icon-14"></i-tabler></span>
             <strong>{{ 'd3.demoAccounts.details.created' | translate }}</strong>
-            <small>{{ account.createdByAdminName || emptyValue }} · <span class="da-ltr" dir="ltr">{{ date(account.createdAt) || emptyValue }}</span></small>
+            <small>{{ creatorName || emptyValue }} · <span class="da-ltr" dir="ltr">{{ date(account.createdAt) || emptyValue }}</span></small>
           </li>
           <li class="dd-path__step" [class.is-done]="reachedStep2">
             <span class="dd-path__dot">@if (reachedStep2) { <i-tabler name="check" class="icon-14"></i-tabler> }</span>

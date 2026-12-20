@@ -175,6 +175,50 @@ $d3-surface:   var(--d3-slate-50);
     &.is-short { color: $d3-red; }
   }
 
+  // ── Policy rejection (BUG-4557) ───────────────────────────
+  .policy-rejection {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 12px 14px;
+    margin-bottom: 16px;
+    border: 1px solid $d3-red;
+    border-radius: 14px;
+    background: var(--d3-ink-0);
+
+    .policy-icon {
+      flex-shrink: 0;
+      width: 18px;
+      height: 18px;
+      color: $d3-red;
+      margin-top: 2px;
+    }
+
+    .policy-text {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      min-width: 0;
+    }
+
+    .policy-reason {
+      margin: 0;
+      font-size: 13px;
+      font-weight: 700;
+      line-height: 1.7;
+      color: $d3-text;
+      overflow-wrap: anywhere;
+    }
+
+    .policy-hint {
+      margin: 0;
+      font-size: 12px;
+      font-weight: 500;
+      line-height: 1.7;
+      color: $d3-muted;
+    }
+  }
+
   // ── Full refund override (BUG-1302) ───────────────────────
   .override-box {
     padding: 14px 16px;
@@ -185,6 +229,7 @@ $d3-surface:   var(--d3-slate-50);
     transition: border-color 0.2s, background 0.2s;
 
     &.is-on { border-color: var(--d3-gray-400); background: var(--d3-ink-0); }
+    &.is-suggested { border-color: var(--d3-ink-900); }
 
     .override-title { font-size: 14px; font-weight: 800; color: $d3-text; }
 

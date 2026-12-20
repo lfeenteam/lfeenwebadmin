@@ -1420,6 +1420,15 @@ export const routes: Routes = [
                 },
               },
               {
+                // The driver app: its pages are registered in apps/drivers/drivers.routes.ts.
+                path: 'drivers',
+                canActivate: [authGuard, pageFlagGuard('drivers')],
+                loadChildren: () =>
+                  import(
+                    './pages/dashboards/dashboard3/apps/drivers/drivers.routes'
+                  ).then((m) => m.DRIVERS_ROUTES),
+              },
+              {
                 // Where permission guards send an admin who may not open a page (BUG-2496).
                 path: 'no-access',
                 canActivate: [authGuard],

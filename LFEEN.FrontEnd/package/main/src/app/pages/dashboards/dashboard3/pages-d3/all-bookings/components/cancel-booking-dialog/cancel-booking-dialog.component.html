@@ -17,9 +17,22 @@
       </div>
     </div>
 
+    <!-- BUG-4557: the cancellation policy refused the cancel — say why, and point to the override. -->
+    @if (policyRejection) {
+      <div class="policy-rejection" role="alert">
+        <i-tabler name="info-circle" class="policy-icon"></i-tabler>
+        <div class="policy-text">
+          <p class="policy-reason">{{ policyRejection }}</p>
+          @if (canFullRefund && !fullRefund) {
+            <p class="policy-hint">{{ 'd3.bookings.cancelBookingDialog.errors.policyRejectedHint' | translate }}</p>
+          }
+        </div>
+      </div>
+    }
+
     <!-- BUG-1302: full refund override — only for Bookings.CancelFullRefund. -->
     @if (canFullRefund) {
-      <div class="override-box" [class.is-on]="fullRefund">
+      <div class="override-box" [class.is-on]="fullRefund" [class.is-suggested]="!!policyRejection && !fullRefund">
         <mat-slide-toggle
           class="override-toggle"
           [checked]="fullRefund"

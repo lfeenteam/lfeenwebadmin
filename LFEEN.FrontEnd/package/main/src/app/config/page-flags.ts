@@ -28,6 +28,7 @@ export const PAGE_FLAGS: Record<string, boolean> = {
   'merchant-sanctions': true,       // TAS-2552: "Merchant actions" log, wired to /api/sanctions
   clients: true,                    // TAS-2552 phase 2: clients list, details and client actions, wired to /api/clients
   'lfeen-payments': true,           // TAS-3055: wired to /api/admin/lfeen-payments (contract v1: merchants, systems, return domains, reconciliation)
+  drivers: false,                   // driver app (apps/drivers, /d3/drivers): starter page only, no backend endpoints yet
 };
 
 export type PageFlagKey = keyof typeof PAGE_FLAGS;

@@ -160,10 +160,10 @@
                 </td>
                 <td class="dl-col-by">
                   <span class="mobile-field-label">{{ 'd3.demoAccounts.table.createdBy' | translate }}</span>
-                  @let by = creatorParts(item.createdByAdminName);
+                  @let by = creatorParts(item);
                   <span class="dl-by">
                     <span class="da-cell-text">{{ by.name || emptyValue }}</span>
-                    @if (by.source) { <span class="dl-by__src">{{ by.source }}</span> }
+                    @if (by.fromLink) { <span class="dl-by__src">{{ 'd3.demoAccounts.table.viaDemoLink' | translate }}</span> }
                   </span>
                 </td>
                 <td class="da-actions-cell">

@@ -42,6 +42,9 @@ export const CANCEL_BOOKING_ERRORS: Record<string, { key: string; scope: 'form' 
   FULL_REFUND_NOTE_TOO_SHORT:      { key: FR + 'reasonTooShort',       scope: 'form' },
   // Only the full refund is refused — a normal cancel is still allowed.
   FULL_REFUND_PERMISSION_REQUIRED: { key: FR + 'forbidden',            scope: 'form' },
+  // The cancellation policy refuses a normal cancel (BUG-4557); the full refund override skips
+  // it, so the dialog stays open. The server's own (already translated) reason is shown first.
+  CANCELLATION_POLICY_REJECTED:    { key: ERR + 'policyRejected',      scope: 'form' },
   BOOKING_NOT_FOUND:               { key: ERR + 'notFound',            scope: 'booking' },
   NOT_FOUND:                       { key: ERR + 'notFound',            scope: 'booking' },
   // A booking the host created: it can't be managed from the admin panel.
@@ -79,6 +82,9 @@ export class CancelBookingDialogComponent {
   // ── Full refund override (off by default: the dialog then works exactly as before) ──
   fullRefund = false;
   faultClassification: BookingFaultClassification | null = null;
+
+  /** BUG-4557: why the cancellation policy refused the last attempt, shown inside the dialog. */
+  policyRejection: string | null = null;
 
   constructor() {
     // Esc / backdrop ask first when a reason / override was entered; never mid-request (BUG-4246).
@@ -140,6 +146,7 @@ export class CancelBookingDialogComponent {
       : undefined;
 
     this.submitting = true;
+    this.policyRejection = null;
     this.bookingService
       .cancelBooking(this.data.bookingId, this.reason.trim(), override)
       .subscribe({
@@ -163,6 +170,11 @@ export class CancelBookingDialogComponent {
 
     if (code === 'BOOKING_NOT_CANCELLABLE') {
       this.toastr.error(this.notCancellableMessage(err?.error?.data?.holdStatus));
+    } else if (code === 'CANCELLATION_POLICY_REJECTED') {
+      const serverMessage = typeof err?.error?.message === 'string' ? err.error.message.trim() : '';
+      const reason: string = serverMessage || this.translate.instant(known.key);
+      this.policyRejection = reason;
+      this.toastr.error(reason);
     } else {
       this.toastr.error(this.translate.instant(known.key, { min: this.minReasonLength, max: this.maxReasonLength }));
     }

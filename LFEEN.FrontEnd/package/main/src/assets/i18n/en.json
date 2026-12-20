@@ -1023,7 +1023,8 @@
         "contact": "Contact",
         "remaining": "Time left",
         "until": "Until",
-        "endedOn": "Ended on"
+        "endedOn": "Ended on",
+        "viaDemoLink": "Demo link"
       },
       "pagination": {
         "total": { "one": "{{count}} account", "other": "{{count}} accounts" },
@@ -1316,6 +1317,14 @@
       "forbidden": "No permission",
       "forbiddenDesc": "You don't have permission to view this data. Contact your system administrator if you need it.",
       "retry": "Retry"
+    },
+    "drivers": {
+      "appName": "Driver app",
+      "overview": {
+        "title": "Overview",
+        "heading": "Driver app",
+        "subtitle": "Trips, drivers, vehicles and earnings will appear here once this section is enabled."
+      }
     },
     "noAccess": {
       "pageTitle": "No access",
@@ -2811,7 +2820,7 @@
       "copy": "Copy",
       "copied": "Copied",
       "bookingsTitle": "Bookings",
-      "stats": { "upcoming": "Upcoming", "inProgress": "Staying now", "completed": "Completed", "cancelled": "Cancelled" },
+      "stats": { "upcoming": "Upcoming", "inProgress": "Staying now", "completed": "Completed", "cancelled": "Cancelled", "noShow": "No-show" },
       "empty": "No clients",
       "emptyDesc": "Everyone who signs in to the client app shows up here.",
       "noResults": "No results",
@@ -6933,7 +6942,9 @@
           "hostBooking": "This booking was created by the host and can't be managed from the admin panel.",
           "alreadyCheckedIn": "The booking can't be cancelled more than 30 minutes after the guest checked in.",
           "notCancellable": "The booking's current status doesn't allow cancelling it.",
-          "notCancellableStatus": "The booking can't be cancelled because its status is \"{{status}}\"."
+          "notCancellableStatus": "The booking can't be cancelled because its status is \"{{status}}\".",
+          "policyRejected": "The cancellation policy doesn't allow cancelling this booking.",
+          "policyRejectedHint": "Turn on \"Cancel with full refund\" to override the cancellation policy."
         },
         "fullRefund": {
           "toggle": "Cancel with full refund",
@@ -7146,7 +7157,7 @@
       "pendingAlertAction": "Review themes",
       "stats": {
         "platforms": "App platforms",
-        "platformsNote": "Client, merchant & service · iOS Android",
+        "platformsNote": "Client, merchant, service & driver · iOS Android",
         "maintenance": "Platforms under maintenance",
         "allRunning": "All systems operational",
         "someDown": "Some platforms are paused",
@@ -7159,6 +7170,9 @@
         "Client": "Client app",
         "Host": "Merchant app",
         "ServiceApp": "Service app",
+        "Driver": "Driver app",
+        "latest": "Latest {{version}}",
+        "min": "Min {{version}}",
         "all": "All apps"
       },
       "platforms": {

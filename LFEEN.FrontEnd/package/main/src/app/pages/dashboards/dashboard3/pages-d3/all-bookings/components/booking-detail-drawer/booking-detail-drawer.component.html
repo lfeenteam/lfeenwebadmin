@@ -3,8 +3,8 @@
   <aside class="booking-detail-drawer bd d3-print-drawer" role="dialog" aria-modal="true" aria-labelledby="booking-detail-title"
     cdkTrapFocus [cdkTrapFocusAutoCapture]="true">
 
-    <!-- Header: number, status, close -->
-    <header class="bd-head">
+    <!-- Header: number, status, close (always in view; guest + stay sit in .bd-scroll below, BUG-4547) -->
+    <header class="bd-head" [class.bd-head--split]="bookingDetail && !loading && !loadError">
       <div class="tw-flex tw-items-start tw-justify-between tw-gap-3">
         <div class="tw-min-w-0">
           <h2 id="booking-detail-title" class="tw-m-0 tw-text-xs tw-font-semibold tw-text-muted">{{ 'd3.bookings.detail.title' | translate }}</h2>
@@ -24,10 +24,26 @@
           <i-tabler name="x" class="icon-16"></i-tabler>
         </button>
       </div>
+    </header>
 
-      @if (bookingDetail && !loading && !loadError) {
+    @if (loading) {
+      <div class="detail-placeholder">
+        <i-tabler name="loader-2" class="icon-24 spin"></i-tabler>
+        <span>{{ 'd3.bookings.detail.loading' | translate }}</span>
+      </div>
+    } @else if (loadError || !bookingDetail) {
+      <div class="detail-placeholder">
+        <i-tabler name="alert-circle" class="icon-24"></i-tabler>
+        <span>{{ 'd3.bookings.detail.loadError' | translate }}</span>
+      </div>
+    } @else {
+
+    <!-- Wide/tall screens: a plain column (only .detail-body scrolls, as before).
+         Phones and short screens: this whole part scrolls, the tabs stay stuck on top (BUG-4547). -->
+    <div class="bd-scroll" #bdScroll>
+      <div class="bd-summary" #bdSummary>
         <!-- Guest -->
-        <div class="tw-mt-4 tw-flex tw-items-center tw-gap-3">
+        <div class="tw-flex tw-items-center tw-gap-3">
           <div class="client-avatar" [attr.data-color]="bookingDetail.guest.colorIndex">{{ bookingDetail.guest.initials }}</div>
           <div class="tw-min-w-0">
             <div class="tw-truncate tw-text-[15px] tw-font-black">{{ bookingDetail.guest.name }}</div>
@@ -91,20 +107,7 @@
             </div>
           </div>
         }
-      }
-    </header>
-
-    @if (loading) {
-      <div class="detail-placeholder">
-        <i-tabler name="loader-2" class="icon-24 spin"></i-tabler>
-        <span>{{ 'd3.bookings.detail.loading' | translate }}</span>
       </div>
-    } @else if (loadError || !bookingDetail) {
-      <div class="detail-placeholder">
-        <i-tabler name="alert-circle" class="icon-24"></i-tabler>
-        <span>{{ 'd3.bookings.detail.loadError' | translate }}</span>
-      </div>
-    } @else {
 
     <!-- Tabs -->
     <nav class="bd-tabs-wrap d3-no-print">
@@ -216,6 +219,7 @@
       @if (visitedTabs.log) {
         <app-booking-log-tab [bookingId]="bookingId" [hidden]="activeDetailTab !== 'log'"></app-booking-log-tab>
       }
+    </div>
     </div>
 
     }

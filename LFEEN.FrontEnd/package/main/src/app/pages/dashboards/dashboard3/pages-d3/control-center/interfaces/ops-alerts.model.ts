@@ -53,7 +53,7 @@ export interface OpsAlert {
   raw: Record<string, unknown>;
 }
 
-export type HealthApp = 'client' | 'host' | 'service';
+export type HealthApp = 'client' | 'host' | 'service' | 'driver';
 export type HealthRange = 'LastHour' | 'Last24Hours' | 'Last7Days';
 /** null = every platform (the query parameter is left out). */
 export type HealthPlatform = 'android' | 'ios' | null;
@@ -62,6 +62,7 @@ export const HEALTH_APPS: { value: HealthApp; labelKey: string }[] = [
   { value: 'client', labelKey: 'd3.controlCenter.apps.Client' },
   { value: 'host', labelKey: 'd3.controlCenter.apps.Host' },
   { value: 'service', labelKey: 'd3.controlCenter.apps.ServiceApp' },
+  { value: 'driver', labelKey: 'd3.controlCenter.apps.Driver' },
 ];
 
 export const HEALTH_RANGES: { value: HealthRange; labelKey: string }[] = [

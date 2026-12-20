@@ -2,14 +2,23 @@
 // ("client", "host", "ios", "android"); JSON bodies use PascalCase enums.
 
 /** URL form of the apps this screen manages. */
-export type ControlCenterApp = 'client' | 'host' | 'serviceapp';
+export type ControlCenterApp = 'client' | 'host' | 'serviceapp' | 'driver';
 /** URL form of the two platforms this screen manages (Web is never touched here). */
 export type ControlCenterPlatform = 'android' | 'ios';
 
-export type ApiApp = 'Client' | 'Host' | 'ServiceApp';
+export type ApiApp = 'Client' | 'Host' | 'ServiceApp' | 'Driver';
 export type ApiPlatform = 'Android' | 'Ios' | 'Web';
 
-export const API_APP: Record<ControlCenterApp, ApiApp> = { client: 'Client', host: 'Host', serviceapp: 'ServiceApp' };
+/**
+ * Key order = the order of the app pickers and the summary cards.
+ * Driver (TAS-3515) is mobile only and is never a theme target (see ThemeTargetApp).
+ */
+export const API_APP: Record<ControlCenterApp, ApiApp> = {
+  client: 'Client',
+  host: 'Host',
+  serviceapp: 'ServiceApp',
+  driver: 'Driver',
+};
 
 /** App picker shared by the updates and maintenance tabs. */
 export const CONTROL_CENTER_APP_OPTIONS: { value: ControlCenterApp; labelKey: string }[] =
@@ -21,6 +30,12 @@ export type ControlCenterTab = 'maintenance' | 'updates' | 'themes' | 'alerts';
 // ── Summary ───────────────────────────────────────────────────
 
 export type PlatformRunStatus = 'Running' | 'UnderMaintenance' | 'MaintenanceScheduled';
+
+/** One summary card: an app with its Android and iOS rows. */
+export interface SummaryAppGroup {
+  app: ApiApp;
+  platforms: SummaryPlatform[];
+}
 
 export interface SummaryPlatform {
   app: ApiApp;

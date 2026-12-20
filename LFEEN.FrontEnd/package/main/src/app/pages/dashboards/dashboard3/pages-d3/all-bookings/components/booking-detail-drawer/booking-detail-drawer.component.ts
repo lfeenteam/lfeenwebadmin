@@ -1,4 +1,4 @@
-import { Component, DestroyRef, EventEmitter, HostListener, Input, OnChanges, OnDestroy, Output, SimpleChanges, inject } from '@angular/core';
+import { Component, DestroyRef, ElementRef, EventEmitter, HostListener, Input, OnChanges, OnDestroy, Output, SimpleChanges, ViewChild, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
 import { A11yModule } from '@angular/cdk/a11y';
@@ -147,8 +147,27 @@ export class BookingDetailDrawerComponent implements OnChanges, OnDestroy {
   }
 
   setDetailTab(tab: BookingDetailTab): void {
+    const changed = tab !== this.activeDetailTab;
     this.activeDetailTab = tab;
     this.visitedTabs[tab] = true;
+    if (changed) this.showNewTabFromTop();
+  }
+
+  @ViewChild('bdScroll') private bdScroll?: ElementRef<HTMLElement>;
+  @ViewChild('bdSummary') private bdSummary?: ElementRef<HTMLElement>;
+
+  /**
+   * Phones / short screens (BUG-4547): the summary and the tab content scroll together under
+   * the stuck tabs. Scrolled down into one tab, the next one would open halfway down, so go
+   * back to just under the summary (the tabs stay where they are). On wide screens
+   * .bd-scroll itself never scrolls (scrollTop stays 0) and nothing changes.
+   */
+  private showNewTabFromTop(): void {
+    const scroller = this.bdScroll?.nativeElement;
+    const summary = this.bdSummary?.nativeElement;
+    if (!scroller || !summary) return;
+    const tabsTop = summary.offsetHeight;
+    if (scroller.scrollTop > tabsTop) scroller.scrollTop = tabsTop;
   }
 
   close(): void {

@@ -225,7 +225,7 @@ $line: var(--d3-slate-200);
 // ── Booking numbers ───────────────────────────────────────────────────
 .cd-stats {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 12px;
 }
 
@@ -247,6 +247,7 @@ $line: var(--d3-slate-200);
   &.is-teal  { --tone-bg: var(--d3-teal-50);    --tone-fg: var(--d3-teal-600); }
   &.is-green { --tone-bg: var(--d3-green-50);   --tone-fg: var(--d3-green-600); }
   &.is-red   { --tone-bg: var(--d3-red-50);     --tone-fg: var(--d3-red-600); }
+  &.is-amber { --tone-bg: var(--d3-amber-50);   --tone-fg: var(--d3-amber-600); }
 
   // Zero stays readable but quiet, so the non-zero numbers stand out.
   &.is-zero {
@@ -278,6 +279,7 @@ $line: var(--d3-slate-200);
     row-gap: 14px;
   }
   .cd-fact { padding-inline: 0; & + & { border-inline-start: 0; } }
+  .cd-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 
 @media (max-width: 760px) {
@@ -285,6 +287,8 @@ $line: var(--d3-slate-200);
   .cd-contact { grid-template-columns: 1fr; }
   .cd-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .cd-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  // Five cards in two columns: the odd last one spans the row instead of sitting alone.
+  .cd-stat:last-child:nth-child(odd) { grid-column: 1 / -1; }
   .cd-btn { width: 100%; justify-content: center; }
 }
 

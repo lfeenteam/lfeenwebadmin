@@ -37,6 +37,7 @@ import {
   DEMO_ACTION_BUTTONS,
   DemoApiError,
   deliveryErrorText,
+  demoCreator,
   demoActionToast,
   demoErrorMessage,
   demoFileIcon,
@@ -284,6 +285,19 @@ export class DemoAccountDetailsComponent implements OnInit, OnDestroy {
    */
   get fromSignupLink(): boolean {
     return !!this.signupLink;
+  }
+
+  /** The admin's name with no source suffix glued on (BUG-4396). */
+  get creatorName(): string {
+    return demoCreator(this.account).name;
+  }
+
+  /**
+   * "From a demo link" in the header: the link row is known, or the server says so (createdVia /
+   * the old " · demo link" suffix). Only the header uses this — the journey keeps fromSignupLink.
+   */
+  get createdFromLink(): boolean {
+    return this.fromSignupLink || demoCreator(this.account).fromLink;
   }
 
   /**

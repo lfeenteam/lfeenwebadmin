@@ -43,7 +43,6 @@ export class ComplaintChatComponent implements OnChanges, OnDestroy, AfterViewCh
    * elsewhere (e.g. 422 TICKET_CLOSED), so a now-closed ticket turns read-only on its own. */
   @Output() claimConflict = new EventEmitter<string>();
 
-  @ViewChild('messagesEnd') private messagesEnd!: ElementRef;
   @ViewChild('messagesContainer') private messagesContainer!: ElementRef<HTMLDivElement>;
 
   private service = inject(ComplaintService);
@@ -643,9 +642,16 @@ export class ComplaintChatComponent implements OnChanges, OnDestroy, AfterViewCh
       : message.timestamp;
   }
 
+  /** BUG-4548: scroll only the messages panel. scrollIntoView() also scrolled every clipping
+   * ancestor (.chat-column, .content-area, .board — all overflow: hidden), which pushed the chat
+   * header out of view under the tickets list with no way for the user to scroll it back. */
   private scrollToBottom(): void {
+    const container = this.messagesContainer?.nativeElement;
+    if (!container) return;
     try {
-      this.messagesEnd?.nativeElement.scrollIntoView({ behavior: 'smooth' });
-    } catch {}
+      container.scrollTo({ top: container.scrollHeight, behavior: 'smooth' });
+    } catch {
+      container.scrollTop = container.scrollHeight;
+    }
   }
 }

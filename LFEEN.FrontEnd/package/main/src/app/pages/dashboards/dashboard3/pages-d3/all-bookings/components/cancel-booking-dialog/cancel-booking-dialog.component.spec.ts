@@ -141,10 +141,63 @@ describe('CancelBookingDialogComponent — cancel error codes (BUG-4094)', () =>
     });
   });
 
+  describe('CANCELLATION_POLICY_REJECTED (BUG-4557)', () => {
+    const POLICY_MSG = 'لا يمكن إلغاء الحجز لعدم وجود سياسة إلغاء مقبولة.';
+
+    it('shows the server reason, keeps the dialog open and remembers it for the inline banner', () => {
+      failWith(400, 'CANCELLATION_POLICY_REJECTED', { message: `  ${POLICY_MSG}  ` });
+      component.confirm();
+      expect(toastr.error).toHaveBeenCalledOnceWith(POLICY_MSG);
+      expect(component.policyRejection).toBe(POLICY_MSG);
+      expect(dialogRef.close).not.toHaveBeenCalled();
+      expect(component.submitting).toBeFalse();
+    });
+
+    for (const message of [undefined, null, '', '   ', 42]) {
+      it(`message ${JSON.stringify(message)}: falls back to the policy key`, () => {
+        failWith(400, 'CANCELLATION_POLICY_REJECTED', message === undefined ? {} : { message });
+        component.confirm();
+        expect(toastr.error).toHaveBeenCalledOnceWith(ERR + 'policyRejected');
+        expect(component.policyRejection).toBe(ERR + 'policyRejected');
+        expect(dialogRef.close).not.toHaveBeenCalled();
+      });
+    }
+
+    it('without the full-refund permission it still shows the reason and stays open', () => {
+      TestBed.resetTestingModule();
+      create(false);
+      failWith(400, 'CANCELLATION_POLICY_REJECTED', { message: POLICY_MSG });
+      component.confirm();
+      expect(component.canFullRefund).toBeFalse();
+      expect(toastr.error).toHaveBeenCalledOnceWith(POLICY_MSG);
+      expect(dialogRef.close).not.toHaveBeenCalled();
+    });
+
+    it('the next attempt clears the old reason and the full refund then succeeds', () => {
+      failWith(400, 'CANCELLATION_POLICY_REJECTED', { message: POLICY_MSG });
+      component.confirm();
+      expect(component.policyRejection).toBe(POLICY_MSG);
+
+      turnOnFullRefund();
+      component.reason = 'خطأ من المضيف في التسعير';
+      service.cancelBooking.and.returnValue(NEVER);
+      component.confirm();
+      expect(component.policyRejection).toBeNull();
+      expect(service.cancelBooking).toHaveBeenCalledWith(
+        data.bookingId, 'خطأ من المضيف في التسعير', { fullRefund: true, faultClassification: 2 });
+    });
+
+    it('any other error does not leave a policy reason behind', () => {
+      failWith(400, 'CANCELLATION_REASON_TOO_LONG');
+      component.confirm();
+      expect(component.policyRejection).toBeNull();
+    });
+  });
+
   it('maps every code the cancel endpoint returns', () => {
     expect(Object.keys(CANCEL_BOOKING_ERRORS).sort()).toEqual([
       'BOOKING_ALREADY_CHECKED_IN', 'BOOKING_NOT_CANCELLABLE', 'BOOKING_NOT_FOUND',
-      'CANCELLATION_REASON_REQUIRED', 'CANCELLATION_REASON_TOO_LONG', 'FAULT_CLASSIFICATION_REQUIRED',
+      'CANCELLATION_POLICY_REJECTED', 'CANCELLATION_REASON_REQUIRED', 'CANCELLATION_REASON_TOO_LONG', 'FAULT_CLASSIFICATION_REQUIRED',
       'FORBIDDEN', 'FULL_REFUND_NOTE_TOO_SHORT', 'FULL_REFUND_PERMISSION_REQUIRED', 'NOT_FOUND',
     ]);
   });

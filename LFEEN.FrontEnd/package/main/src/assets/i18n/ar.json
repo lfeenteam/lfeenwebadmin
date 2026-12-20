@@ -1035,7 +1035,8 @@
         "contact": "التواصل",
         "remaining": "المدة المتبقية",
         "until": "حتى",
-        "endedOn": "انتهى في"
+        "endedOn": "انتهى في",
+        "viaDemoLink": "رابط تجريبي"
       },
       "pagination": {
         "total": { "one": "حساب واحد", "two": "حسابان", "few": "{{count}} حسابات", "many": "{{count}} حسابًا", "other": "{{count}} حساب" },
@@ -1328,6 +1329,14 @@
       "forbidden": "ليس لديك صلاحية",
       "forbiddenDesc": "ليس لديك صلاحية لعرض هذه البيانات. تواصل مع مسؤول النظام إذا كنت تحتاج إليها.",
       "retry": "إعادة المحاولة"
+    },
+    "drivers": {
+      "appName": "تطبيق السائقين",
+      "overview": {
+        "title": "نظرة عامة",
+        "heading": "تطبيق السائقين",
+        "subtitle": "ستظهر هنا متابعة الرحلات والسائقين والمركبات والأرباح عند تفعيل هذا القسم."
+      }
     },
     "noAccess": {
       "pageTitle": "لا تملك صلاحية",
@@ -2853,7 +2862,7 @@
       "copy": "نسخ",
       "copied": "تم النسخ",
       "bookingsTitle": "الحجوزات",
-      "stats": { "upcoming": "حجوزات قادمة", "inProgress": "إقامة جارية", "completed": "مكتملة", "cancelled": "ملغاة" },
+      "stats": { "upcoming": "حجوزات قادمة", "inProgress": "إقامة جارية", "completed": "مكتملة", "cancelled": "ملغاة", "noShow": "لم يحضر" },
       "empty": "لا يوجد عملاء",
       "emptyDesc": "سيظهر هنا كل من يسجّل الدخول إلى تطبيق العميل.",
       "noResults": "لا توجد نتائج",
@@ -5973,7 +5982,9 @@
           "hostBooking": "هذا الحجز أنشأه المضيف، ولا يمكن إدارته من لوحة الإدارة.",
           "alreadyCheckedIn": "لا يمكن إلغاء الحجز بعد مرور 30 دقيقة على تسجيل دخول الضيف.",
           "notCancellable": "حالة الحجز الحالية لا تسمح بإلغائه.",
-          "notCancellableStatus": "لا يمكن إلغاء الحجز لأن حالته «{{status}}»."
+          "notCancellableStatus": "لا يمكن إلغاء الحجز لأن حالته «{{status}}».",
+          "policyRejected": "سياسة الإلغاء لا تسمح بإلغاء هذا الحجز.",
+          "policyRejectedHint": "يمكنك تفعيل «إلغاء مع استرداد كامل» لتجاوز سياسة الإلغاء."
         },
         "fullRefund": {
           "toggle": "إلغاء مع استرداد كامل",
@@ -6192,7 +6203,7 @@
       "pendingAlertAction": "مراجعة الثيمات",
       "stats": {
         "platforms": "منصات التطبيقات",
-        "platformsNote": "عميل وتاجر وخدمة · iOS Android",
+        "platformsNote": "عميل وتاجر وخدمة وسائق · iOS Android",
         "maintenance": "منصات تحت الصيانة",
         "allRunning": "جميع الأنظمة تعمل",
         "someDown": "بعض المنصات متوقفة مؤقتًا",
@@ -6205,6 +6216,9 @@
         "Client": "تطبيق العميل",
         "Host": "تطبيق التاجر",
         "ServiceApp": "تطبيق الخدمة",
+        "Driver": "تطبيق السائق",
+        "latest": "أحدث {{version}}",
+        "min": "الأدنى {{version}}",
         "all": "كل التطبيقات"
       },
       "platforms": {

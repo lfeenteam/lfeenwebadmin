@@ -42,6 +42,8 @@ export interface ClientDetail {
   staysInProgress: number;
   completedBookings: number;
   cancelledBookings: number;
+  /** BUG-4504: NoShow bookings (already in the list's bookingsCount). Optional until every API returns it. */
+  noShowBookings?: number;
   sanctions: ClientSanctionState;
 }
 

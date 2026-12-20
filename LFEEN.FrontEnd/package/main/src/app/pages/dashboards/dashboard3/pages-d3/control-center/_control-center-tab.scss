@@ -53,6 +53,10 @@
   gap: 16px;
 }
 
+// App picker (4 apps) beside the platform picker (2–3 options): share the row by segment
+// count so every segment gets about the same width and «تطبيق السائق» isn't cut off.
+.cc-segments-row.is-app-row { grid-template-columns: minmax(0, 4fr) minmax(0, 3fr); }
+
 .cc-field {
   display: flex;
   flex-direction: column;
@@ -486,6 +490,11 @@
 @container cc-form (max-width: 669.98px) {
   .cc-segments-row { grid-template-columns: 1fr; }
   .cc-segmented .cc-segment { flex: 1 1 auto; }
+}
+
+// The app row holds 4 + 3 segments: ≈ 7 × 103 + gaps ≈ 780px of form width.
+@container cc-form (max-width: 779.98px) {
+  .cc-segments-row.is-app-row { grid-template-columns: 1fr; }
 }
 
 @media (max-width: 991px) {

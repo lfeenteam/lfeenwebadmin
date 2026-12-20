@@ -66,26 +66,36 @@
     </header>
 
     @if (summary) {
-      <div class="cc-apps-grid">
-        @for (item of platforms; track trackPlatform(item)) {
-          <div class="cc-app-cell">
-            <div class="cc-app-info">
+      <!-- One card per app (Android row, then iOS), so a new app adds a card instead of reflowing cells. -->
+      <ul class="cc-apps-grid">
+        @for (group of appGroups; track group.app) {
+          <li class="cc-app-card">
+            <h3 class="cc-app-head">
               <span class="cc-app-icon"><i-tabler name="device-mobile" class="icon-16"></i-tabler></span>
-              <div class="cc-stack">
-                <strong>{{ 'd3.controlCenter.apps.' + item.app | translate }}</strong>
-                <small>{{ 'd3.controlCenter.platforms.' + item.platform | translate }}</small>
-                @if (scheduledAt(item); as at) {
-                  <small class="cc-scheduled-at">{{ 'd3.controlCenter.status.scheduledAt' | translate:{ time: at } }}</small>
-                }
-              </div>
-            </div>
-            <span class="cc-status" [class]="'cc-status status-' + item.status">
-              {{ statusKey(item) | translate }}
-              <span class="dot"></span>
-            </span>
-          </div>
+              {{ 'd3.controlCenter.apps.' + group.app | translate }}
+            </h3>
+            <ul class="cc-app-platforms">
+              @for (item of group.platforms; track trackPlatform(item)) {
+                <li class="cc-app-cell">
+                  <div class="cc-stack">
+                    <strong>{{ 'd3.controlCenter.platforms.' + item.platform | translate }}</strong>
+                    @if (versionsLabel(item); as versions) {
+                      <small class="cc-app-versions" dir="auto">{{ versions }}</small>
+                    }
+                    @if (scheduledAt(item); as at) {
+                      <small class="cc-scheduled-at">{{ 'd3.controlCenter.status.scheduledAt' | translate:{ time: at } }}</small>
+                    }
+                  </div>
+                  <span class="cc-status" [class]="'cc-status status-' + item.status">
+                    {{ statusKey(item) | translate }}
+                    <span class="dot"></span>
+                  </span>
+                </li>
+              }
+            </ul>
+          </li>
         }
-      </div>
+      </ul>
     } @else if (summaryError) {
       <app-dashboard-empty variant="error" titleKey="d3.controlCenter.errors.loadTitle" [descKey]="summaryError"
         actionKey="d3.controlCenter.errors.retry" actionIcon="refresh" (action)="loadSummary()"></app-dashboard-empty>
