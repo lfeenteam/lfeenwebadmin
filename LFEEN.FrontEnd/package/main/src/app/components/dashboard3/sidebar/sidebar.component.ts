@@ -16,6 +16,9 @@ import { PAGE_FLAGS } from 'src/app/config/page-flags';
 import {
   SETTINGS_PERMISSIONS, hasSettingsPermission,
 } from '../../../pages/dashboards/dashboard3/interfaces/platform-settings.model';
+import { PlatformService } from '../../../pages/dashboards/dashboard3/services/platform.service';
+import { rideNavItems } from '../../../pages/dashboards/dashboard3/apps/ride/ride-nav';
+import { PlatformSwitcherComponent } from '../platform-switcher/platform-switcher.component';
 
 /** A titled sidebar section (TAS-2711); `icon` is its first page's, used in the icon-only rail. */
 export interface NavSection {
@@ -31,7 +34,7 @@ const DANGER_COUNT_KEYS = new Set(['complaints']);
 @Component({
   selector: 'app-dashboard3-sidebar',
   standalone: true,
-  imports: [MaterialModule, RouterModule, TablerIconsModule, CommonModule, TranslateModule, A11yModule],
+  imports: [MaterialModule, RouterModule, TablerIconsModule, CommonModule, TranslateModule, A11yModule, PlatformSwitcherComponent],
   templateUrl: './sidebar.component.html',
   styleUrl: './sidebar.component.scss'
 })
@@ -57,6 +60,8 @@ export class SidebarComponent {
   }
 
   private rowLinks = inject(RowLinkService);
+  /** Lfeen / Lfeen Ride (behind the `ride` page flag): each platform has its own menu. */
+  readonly platform = inject(PlatformService);
 
   expandedItems: { [key: string]: boolean } = {};
   /** Tracks router.url so the active-link lookup is computed once per navigation. */
@@ -69,6 +74,11 @@ export class SidebarComponent {
   // Settings stays in the list on every page (the sidebar footer that duplicated it is gone);
   // it is only hidden from admins who can't open it.
   filteredNavItems = computed(() => {
+    if (this.platform.enabled && this.platform.current() === 'ride') {
+      // Read so the section headings re-translate when the language changes.
+      this.settings.getOptionsSignal()().language;
+      return rideNavItems(key => this.translate.instant(key));
+    }
     const canSettings = this.canViewSettings();
     const visible = this.sidebarService.sidebarItems().filter(item =>
       canSettings || (item.translationKey !== 'd3.sidebar.settings' && item.key !== 'settings')

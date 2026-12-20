@@ -1318,12 +1318,148 @@
       "forbiddenDesc": "You don't have permission to view this data. Contact your system administrator if you need it.",
       "retry": "Retry"
     },
-    "drivers": {
-      "appName": "Driver app",
-      "overview": {
-        "title": "Overview",
-        "heading": "Driver app",
-        "subtitle": "Trips, drivers, vehicles and earnings will appear here once this section is enabled."
+    "ride": {
+      "appName": "Lfeen Ride",
+      "currency": "SAR",
+      "nav": {
+        "groups": {
+          "operations": "Operations",
+          "captains": "Captains",
+          "pricing": "Pricing",
+          "finance": "Finance",
+          "support": "Support & safety",
+          "team": "Team & oversight",
+          "system": "System"
+        },
+        "pages": {
+          "dashboard": "Dashboard",
+          "operations-map": "Operations map",
+          "trips": "Trips",
+          "dispatch": "Dispatch monitor",
+          "approvals": "Approval requests",
+          "captains": "Captains",
+          "vehicles": "Vehicles",
+          "document-expiry": "Document expiry",
+          "zones": "Zones & categories",
+          "pricing": "Pricing & commission",
+          "fixed-price": "Fixed price & offers",
+          "finance": "Finance overview",
+          "payments": "Payments & refunds",
+          "commissions": "Captain commissions",
+          "settlements": "Settlements & transfers",
+          "reconciliation": "Reconciliation & invoices",
+          "financial-reports": "Financial reports",
+          "support": "Lfeen Ride support",
+          "disputes": "Disputes",
+          "lost-items": "Lost items & complaints",
+          "sos": "SOS center",
+          "team": "Lfeen Ride team",
+          "permissions": "Permissions",
+          "audit-log": "Audit log",
+          "operations-reports": "Operations reports",
+          "system-health": "System health",
+          "settings": "Settings"
+        }
+      },
+      "comingSoon": {
+        "heading": "This page is being built",
+        "subtitle": "It will be available once it is connected to the Lfeen Ride service."
+      },
+      "dashboard": {
+        "title": "Lfeen Ride performance",
+        "subtitle": "Today's trips, captains and revenue compared with yesterday",
+        "sampleNote": "Sample data for the design, until this page is connected to the Lfeen Ride service.",
+        "period": {
+          "label": "Period",
+          "today": "Today",
+          "week": "This week",
+          "month": "Last 30 days"
+        },
+        "kpis": {
+          "commission": "Lfeen commission today",
+          "completedTrips": "Completed trips",
+          "onlineCaptains": "Captains online now",
+          "cancelRate": "Trip cancellation rate",
+          "vsYesterday": "vs yesterday",
+          "vsSameTime": "vs this time yesterday"
+        },
+        "decisions": {
+          "title": "Needs a decision",
+          "subtitle": "{{count}} open items, by priority",
+          "critical": "Critical",
+          "warning": "Warning",
+          "sos": {
+            "title": "Active SOS alert",
+            "body": "Trip {{trip}}: the rider pressed the emergency button {{minutes}} minutes ago.",
+            "action": "Open SOS center"
+          },
+          "approvals": {
+            "title": "Captain approvals piling up",
+            "body": "{{count}} requests waiting over 24 hours, {{expiring}} with licences expiring this month.",
+            "action": "Review requests"
+          },
+          "settlements": {
+            "title": "Late transfer reconciliation",
+            "body": "{{count}} captain settlements not matched with the bank for two days.",
+            "action": "Open settlements"
+          }
+        },
+        "trips": {
+          "title": "Latest trips",
+          "subtitle": "Live",
+          "viewAll": "View all trips",
+          "cols": {
+            "id": "Trip",
+            "rider": "Rider",
+            "captain": "Captain",
+            "pricing": "Pricing",
+            "fare": "Fare",
+            "status": "Status",
+            "time": "Time"
+          },
+          "pricing": {
+            "fixed": "Fixed price",
+            "offer": "Rider offer"
+          },
+          "status": {
+            "active": "In progress",
+            "completed": "Completed",
+            "searching": "Finding a captain",
+            "sos": "SOS"
+          }
+        }
+      }
+    },
+    "platforms": {
+      "switchLabel": "Switch platform",
+      "showPicker": "Show the platform picker",
+      "lfeen": {
+        "name": "Lfeen",
+        "subtitle": "Stays · Buildings and hosts"
+      },
+      "ride": {
+        "name": "Lfeen Ride",
+        "subtitle": "Transport · Captains and riders"
+      },
+      "picker": {
+        "pageTitle": "Choose a platform",
+        "badge": "Lfeen admin panel",
+        "greeting": "Welcome, {{name}}",
+        "greetingNoName": "Welcome",
+        "subtitle": "Which platform are you working on today? You can switch any time from the top of the sidebar.",
+        "lastUsed": "Last used",
+        "enter": "Open {{name}}",
+        "autoOpen": "Open the platform I used last automatically next time",
+        "logout": "Sign out",
+        "statsPending": "Numbers appear once the platform is connected"
+      },
+      "stats": {
+        "approvals": "Approval requests",
+        "sos": "SOS alerts",
+        "tickets": "Support tickets",
+        "buildingsReview": "Buildings to review",
+        "openComplaints": "Open complaints",
+        "lateSettlements": "Late settlements"
       }
     },
     "noAccess": {

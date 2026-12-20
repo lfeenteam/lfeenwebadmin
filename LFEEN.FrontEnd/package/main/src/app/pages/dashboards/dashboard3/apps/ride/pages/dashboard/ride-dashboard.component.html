@@ -1,0 +1,115 @@
+<section class="ride-dash">
+  <p class="ride-sample-note" role="note">
+    <i-tabler name="info-circle" class="icon-16" aria-hidden="true"></i-tabler>
+    {{ 'd3.ride.dashboard.sampleNote' | translate }}
+  </p>
+
+  <!-- Today's performance -->
+  <div class="ride-panel">
+    <div class="ride-panel-head">
+      <div>
+        <h2 class="ride-h2">{{ 'd3.ride.dashboard.title' | translate }}</h2>
+        <p class="ride-sub">{{ 'd3.ride.dashboard.subtitle' | translate }}</p>
+      </div>
+      <div class="ride-segmented" role="group" [attr.aria-label]="'d3.ride.dashboard.period.label' | translate">
+        @for (p of periods; track p) {
+          <button type="button" [class.is-active]="period() === p" [attr.aria-pressed]="period() === p" (click)="period.set(p)">
+            {{ 'd3.ride.dashboard.period.' + p | translate }}
+          </button>
+        }
+      </div>
+    </div>
+
+    <div class="ride-kpis">
+      @for (kpi of kpis; track kpi.labelKey) {
+        <div class="ride-kpi">
+          <div class="ride-kpi-top">
+            <span class="ride-kpi-label">{{ 'd3.ride.dashboard.kpis.' + kpi.labelKey | translate }}</span>
+            <span class="ride-kpi-icon" aria-hidden="true"><i-tabler [name]="kpi.icon" class="icon-18"></i-tabler></span>
+          </div>
+          <span class="ride-kpi-value" dir="ltr">{{ kpi.value }}</span>
+          <span class="ride-kpi-foot">
+            <span class="ride-chip" [attr.data-tone]="kpi.deltaTone" dir="ltr">{{ kpi.delta }}</span>
+            {{ 'd3.ride.dashboard.kpis.' + kpi.compareKey | translate }}
+          </span>
+        </div>
+      }
+    </div>
+  </div>
+
+  <!-- Needs a decision -->
+  <div class="ride-panel">
+    <div class="ride-panel-head">
+      <div>
+        <h2 class="ride-h2">{{ 'd3.ride.dashboard.decisions.title' | translate }}</h2>
+        <p class="ride-sub">{{ 'd3.ride.dashboard.decisions.subtitle' | translate: { count: decisions.length } }}</p>
+      </div>
+      <div class="ride-chips">
+        <span class="ride-chip" data-tone="danger">{{ 'd3.ride.dashboard.decisions.critical' | translate }} {{ criticalCount }}</span>
+        <span class="ride-chip" data-tone="warning">{{ 'd3.ride.dashboard.decisions.warning' | translate }} {{ warningCount }}</span>
+      </div>
+    </div>
+
+    <div class="ride-decisions">
+      @for (d of decisions; track d.key) {
+        <article class="ride-decision" [attr.data-severity]="d.severity">
+          <div class="ride-decision-top">
+            <span class="ride-decision-icon" aria-hidden="true"><i-tabler [name]="d.icon" class="icon-18"></i-tabler></span>
+            <span class="ride-chip" [attr.data-tone]="d.severity === 'critical' ? 'danger' : 'warning'">
+              {{ 'd3.ride.dashboard.decisions.' + d.severity | translate }}
+            </span>
+          </div>
+          <h3 class="ride-decision-title">{{ 'd3.ride.dashboard.decisions.' + d.key + '.title' | translate }}</h3>
+          <p class="ride-decision-body">{{ 'd3.ride.dashboard.decisions.' + d.key + '.body' | translate: d.params }}</p>
+          <a class="ride-btn-outline" [routerLink]="['..', d.slug]">
+            {{ 'd3.ride.dashboard.decisions.' + d.key + '.action' | translate }}
+          </a>
+        </article>
+      }
+    </div>
+  </div>
+
+  <!-- Latest trips -->
+  <div class="ride-panel">
+    <div class="ride-panel-head">
+      <div>
+        <h2 class="ride-h2">{{ 'd3.ride.dashboard.trips.title' | translate }}</h2>
+        <p class="ride-sub">{{ 'd3.ride.dashboard.trips.subtitle' | translate }}</p>
+      </div>
+      <a class="ride-btn-outline" [routerLink]="['..', 'trips']">{{ 'd3.ride.dashboard.trips.viewAll' | translate }}</a>
+    </div>
+
+    <div class="ride-table-wrap">
+      <table class="ride-table">
+        <thead>
+          <tr>
+            <th scope="col">{{ 'd3.ride.dashboard.trips.cols.id' | translate }}</th>
+            <th scope="col">{{ 'd3.ride.dashboard.trips.cols.rider' | translate }}</th>
+            <th scope="col">{{ 'd3.ride.dashboard.trips.cols.captain' | translate }}</th>
+            <th scope="col">{{ 'd3.ride.dashboard.trips.cols.pricing' | translate }}</th>
+            <th scope="col">{{ 'd3.ride.dashboard.trips.cols.fare' | translate }}</th>
+            <th scope="col">{{ 'd3.ride.dashboard.trips.cols.status' | translate }}</th>
+            <th scope="col">{{ 'd3.ride.dashboard.trips.cols.time' | translate }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (t of trips; track t.id) {
+            <tr>
+              <td class="ride-trip-id" dir="ltr">{{ t.id }}</td>
+              <td>{{ t.rider }}</td>
+              <td>{{ t.captain ?? '—' }}</td>
+              <td><span class="ride-tag">{{ 'd3.ride.dashboard.trips.pricing.' + t.pricing | translate }}</span></td>
+              <td class="ride-num">{{ t.fare }} {{ 'd3.ride.currency' | translate }}</td>
+              <td>
+                <span class="ride-chip" [attr.data-tone]="statusTone(t.status)">
+                  {{ 'd3.ride.dashboard.trips.status.' + t.status | translate }}
+                </span>
+              </td>
+              <td class="ride-num" dir="ltr">{{ t.time }}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
