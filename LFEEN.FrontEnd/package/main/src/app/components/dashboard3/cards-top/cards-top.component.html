@@ -133,7 +133,7 @@
         <!-- No currency beside the em dash of a null value (BUG-3245). -->
         @if (card.currency && card.raw != null) {
           <img [src]="currencyIconSrc" [alt]="currencyIconAlt"
-               [class]="'tw-shrink-0 tw-object-contain ' + (currencyIconEn ? 'tw-h-[18px] tw-min-w-[30px] tw-w-auto' : 'tw-h-[22px] tw-w-[22px]')" />
+               [class]="'d3-ct-riyal tw-shrink-0 tw-object-contain ' + (currencyIconEn ? 'tw-h-[18px] tw-min-w-[30px] tw-w-auto' : 'tw-h-[22px] tw-w-[22px]')" />
         }
       </div>
     </div>

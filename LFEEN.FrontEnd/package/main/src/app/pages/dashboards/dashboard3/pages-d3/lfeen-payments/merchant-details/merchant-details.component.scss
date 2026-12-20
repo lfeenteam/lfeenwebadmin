@@ -380,7 +380,8 @@ $soft: var(--d3-slate-100);
   dd { margin: 0; font-size: 14px; font-weight: 800; color: $ink; min-width: 0; text-align: end; overflow-wrap: anywhere; }
 }
 
-.dt-ref { display: inline-block; max-width: 170px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; font-size: 12.5px; }
+// BUG-4534: min(…, 100%) so a long reference truncates inside its row on narrow screens instead of overflowing.
+.dt-ref { display: inline-block; max-width: min(170px, 100%); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; font-size: 12.5px; }
 
 // Contact
 .dt-person {

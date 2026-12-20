@@ -128,7 +128,13 @@ describe('HostComplaintDetailComponent closed banner & last update (BUG-4256)', 
         },
         { provide: PermissionService, useValue: { canWrite: () => true } },
         { provide: PageTitleOverrideService, useValue: { set: () => {}, clear: () => {} } },
-        { provide: LoginService, useValue: { permissions: signal([]), sidebar: signal([]), getUser: () => null } },
+        {
+          provide: LoginService,
+          useValue: {
+            permissions: signal(['MerchantTickets.View', 'MerchantTickets.Reply', 'MerchantTickets.Update', 'MerchantTickets.Assign']),
+            sidebar: signal([]), getUser: () => null,
+          },
+        },
         { provide: ToastrService, useValue: { success: () => {}, error: () => {}, warning: () => {}, info: () => {} } },
       ],
     });

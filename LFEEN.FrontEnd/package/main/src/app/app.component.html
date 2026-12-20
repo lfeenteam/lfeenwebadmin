@@ -3,6 +3,7 @@
   @if (chunkRecovery.failedUrl()) {
     <app-page-load-failed
       [canClose]="hasPage"
+      [offline]="chunkRecovery.offline()"
       (retry)="retryPageLoad()"
       (closed)="closePageLoadFailed()"
     ></app-page-load-failed>

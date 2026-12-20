@@ -405,7 +405,8 @@ export class AllUnitsComponent implements AfterViewInit, OnDestroy {
   // ── Redesign: summary + toolbar (same as the buildings page) ─────────────
 
   /** Current value of each dropdown (account, property, sort). */
-  selectedFilters: Record<string, string> = { account: 'all', property: 'all', sort: 'newest' };
+  // The service keeps the sort across navigation, so the dropdown starts from it (BUG-3913).
+  selectedFilters: Record<string, string> = { account: 'all', property: 'all', sort: this.unitsService.sortOrder() };
 
   /** Stats split for the summary panel; null while loading or after a failed load. */
   summary: { total: number; parts: { labelKey: string; count: number; color: string }[] } | null = null;

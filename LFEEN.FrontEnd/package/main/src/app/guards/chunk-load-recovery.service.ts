@@ -27,13 +27,32 @@ export class ChunkLoadRecoveryService {
   /** The page that could not be loaded; set while the message is shown. */
   readonly failedUrl = signal<string | null>(null);
 
+  /** Browser connectivity, for the message's "no internet" note. */
+  readonly offline = signal(typeof navigator !== 'undefined' && !navigator.onLine);
+
+  /** The message came from a failure while offline: retry by itself once back online. */
+  private failedOffline = false;
+
+  constructor() {
+    if (typeof window === 'undefined') return;
+    window.addEventListener('offline', () => this.zone.run(() => this.offline.set(true)));
+    window.addEventListener('online', () =>
+      this.zone.run(() => {
+        this.offline.set(false);
+        if (this.failedOffline && this.failedUrl()) this.retry();
+      })
+    );
+  }
+
   /** Called from the router's navigation error handler (app.config.ts). */
   handleNavigationError(event: NavigationError): void {
     if (!isChunkLoadError(event.error)) return;
     this.markHandled(event.error);
 
     const url = event.url;
-    const action = chunkRecoveryAction(url, this.readRetry(), Date.now());
+    // Offline a reload would only land on the browser's own error page (BUG-4519).
+    const online = navigator.onLine;
+    const action = chunkRecoveryAction(url, this.readRetry(), Date.now(), online);
 
     // The router restores the previous URL right after this handler returns (when it
     // emits NavigationError), so act on the next task, once it is done.
@@ -43,7 +62,11 @@ export class ChunkLoadRecoveryService {
         this.reloadAt(url);
       } else {
         this.setBrowserUrl(url);
-        this.zone.run(() => this.failedUrl.set(url));
+        this.failedOffline = !online;
+        this.zone.run(() => {
+          this.offline.set(!online);
+          this.failedUrl.set(url);
+        });
       }
     });
   }
@@ -57,19 +80,29 @@ export class ChunkLoadRecoveryService {
   /** A navigation finished: the app loads pages again, so forget the last retry. */
   navigationSucceeded(): void {
     this.clearRetry();
+    this.failedOffline = false;
     this.failedUrl.set(null);
   }
 
-  /** "Retry": one more full reload of the page. A failure right after shows the message again. */
+  /**
+   * "Retry": one more full reload of the page. A failure right after shows the message again.
+   * Offline it waits instead (the message says so) and retries once the connection is back.
+   */
   retry(): void {
     const url = this.failedUrl();
     if (!url) return;
+    if (!navigator.onLine) {
+      this.offline.set(true);
+      this.failedOffline = true;
+      return;
+    }
     this.writeRetry({ url, at: Date.now() });
     this.reloadAt(url);
   }
 
   /** "Close": back to the page that is still on screen, at its own URL. */
   dismiss(currentUrl: string): void {
+    this.failedOffline = false;
     this.failedUrl.set(null);
     this.setBrowserUrl(currentUrl);
   }

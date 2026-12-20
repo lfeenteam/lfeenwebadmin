@@ -290,6 +290,9 @@ img.riyal-icon {
   -webkit-mask-image: none;
 }
 
+// BUG-4535: only the <img> needs it — the masked <span> already takes currentColor.
+:host-context(.dark-theme) img.riyal-icon { filter: brightness(0) invert(1); }
+
 // ── Form fields ─────────────────────────────────────────────
 .form-field {
   display: flex;

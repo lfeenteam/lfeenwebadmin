@@ -104,9 +104,7 @@ export class AppComponent implements OnInit {
     if (!this.settings.hasPreferredLanguage() && !langFromUrl()) {
       this.settings.updateFromBrowserLanguage();
     }
-
-    // App bootstrapped successfully, so a future chunk-load error is a
-    // fresh occurrence and should be allowed to trigger another reload.
-    sessionStorage.removeItem('chunk-load-error-reloaded');
+    // 'chunk-load-error-reloaded' is no longer cleared here: it holds the time of the last
+    // reload, and clearing it on every start let a failing chunk reload on every click (BUG-4519).
   }
 }

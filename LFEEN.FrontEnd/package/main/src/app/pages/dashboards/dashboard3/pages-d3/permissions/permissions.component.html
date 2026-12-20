@@ -26,7 +26,8 @@
           <i-tabler name="briefcase" class="icon-32"></i-tabler>
         </div>
         <div class="department-details">
-          <h2 class="f-s-20 f-w-900 m-b-4">{{ currentLang === 'ar' ? deptName : deptEnglishName }}</h2>
+          <!-- BUG-4539: the page h1 already shows the department name; this is its visual label. -->
+          <p class="dept-name f-s-20 f-w-900 m-b-4">{{ currentLang === 'ar' ? deptName : deptEnglishName }}</p>
           @if ((currentLang === 'ar' ? deptDescAr : deptDescEn); as desc) {
             <p class="permissions-description m-0">{{ desc }}</p>
           }
@@ -152,7 +153,7 @@
   <div class="alert-box rounded p-24 m-b-24 d-flex gap-16 align-items-start">
     <i-tabler name="alert-triangle" class="icon-24 text-warning"></i-tabler>
     <div>
-      <h4>{{ 'd3.permissions.alert.title' | translate }}</h4>
+      <h2>{{ 'd3.permissions.alert.title' | translate }}</h2>
       <p>{{ 'd3.permissions.alert.message' | appPlural: employeeCount : { dept: currentLang === 'ar' ? deptName : deptEnglishName } }}</p>
     </div>
   </div>

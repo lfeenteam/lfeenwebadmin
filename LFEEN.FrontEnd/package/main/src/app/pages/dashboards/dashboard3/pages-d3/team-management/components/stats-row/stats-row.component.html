@@ -17,7 +17,8 @@
         </div>
         <div class="stat-text">
           <span class="stat-label d-block text-start">{{ stat.label | translate }}</span>
-          <h2 class="stat-value m-0 text-start" [style.color]="stat.valueColor" [appCountUp]="stat.value"></h2>
+          <!-- BUG-4539: a figure, not a section heading. -->
+          <p class="stat-value m-0 text-start" [style.color]="stat.valueColor" [appCountUp]="stat.value"></p>
         </div>
       </mat-card-content>
     </mat-card>

@@ -148,6 +148,11 @@ export interface UnitApiItem {
   /** The building's own main photo (separate from the unit's `mainPhotoUrl`). */
   propertyMainPhotoUrl?: string | null;
   maxGuests: number | null;
+  /**
+   * BUG-3913: booked ÷ sellable nights over the last 30 days (Confirmed/Completed), 0..100 —
+   * the dashboard's definition. What `sortBy=occupancy` orders by; absent on older APIs.
+   */
+  occupancyPercent?: number | null;
   district: string | null;
   hasLock: boolean;
   reviewStatus: UnitReviewStatusCode;

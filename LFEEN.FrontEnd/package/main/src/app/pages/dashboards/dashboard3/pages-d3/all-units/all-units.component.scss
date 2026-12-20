@@ -46,8 +46,9 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
   gap: 16px;
   flex-wrap: wrap;
 
-  h2 { margin: 0; color: $ink; font-size: 24px; font-weight: 900; line-height: 1.4; }
   p { margin: 4px 0 0; color: $sub; font-size: 13px; }
+  // BUG-4539: visual title only (not a heading) — the page h1 already names the page.
+  .ab-head__title { margin: 0; color: $ink; font-size: 24px; font-weight: 900; line-height: 1.4; }
 }
 
 .ab-tools {

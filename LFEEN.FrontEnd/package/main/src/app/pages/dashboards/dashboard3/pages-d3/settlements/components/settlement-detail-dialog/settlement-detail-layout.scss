@@ -47,14 +47,31 @@ $pad: 20px;
   // BUG-3878: the hold / block alerts sit between the scrolling body and the actions. With several
   // open refunds a hold alert grew to ~500px and squeezed the body to 32px on a phone, so cap it and
   // let it scroll on its own. vh, not %: the dialog only has a max-height, so a % would not resolve.
+  // BUG-4536: the cap alone is enough — the alert must not shrink. With `flex: 0 1 auto` it shared the
+  // overflow of a long .sd (21 bookings) and fell to 37–52px, hiding «إعادة الحساب», the only way to
+  // unlock «قبول وتحويل». Now .sd (flex-shrink 1, its own min-height) absorbs all of it.
   > .payout-block-alert {
-    flex: 0 1 auto;
-    min-height: 0;
+    flex: none;
     max-height: min(35vh, 260px);
     overflow-y: auto;
     overscroll-behavior: contain;
     scrollbar-width: thin;
     scrollbar-color: currentColor transparent;
+  }
+
+  // Two alerts at once (merchant held by a sanction + recalculation / hold) split the cap, so their sum
+  // stays what one alert could take and the actions are never pushed out of the 92vh dialog.
+  > .payout-block-alert ~ .payout-block-alert,
+  > .payout-block-alert:has(~ .payout-block-alert) {
+    max-height: min(17vh, 130px);
+  }
+
+  // Very short viewports (landscape phone): header + actions + body min + a full 35vh alert would pass
+  // 92vh — a smaller cap keeps the actions inside the dialog (the alert scrolls instead).
+  @media (max-height: 520px) {
+    > .payout-block-alert { max-height: 20vh; }
+    > .payout-block-alert ~ .payout-block-alert,
+    > .payout-block-alert:has(~ .payout-block-alert) { max-height: 12vh; }
   }
 }
 

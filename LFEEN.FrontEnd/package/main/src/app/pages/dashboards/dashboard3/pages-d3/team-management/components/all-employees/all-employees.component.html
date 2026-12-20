@@ -16,7 +16,8 @@
               }
               <div>
                 <div class="d-flex align-items-center gap-6 emp-name-row">
-                  <h6 class="m-0 employee-name" dir="auto">{{ element.fullName }}</h6>
+                  <!-- BUG-4539: a table cell value, not a heading. -->
+                  <span class="m-0 employee-name" dir="auto">{{ element.fullName }}</span>
                   @if (isManager(element)) {
                     <span class="manager-chip">
                       <i-tabler name="crown" class="crown-icon"></i-tabler>
@@ -131,7 +132,7 @@
             } @else {
               <div class="empty-state">
                 <img src="assets/images/backgrounds/employee.jpg" alt="no employees" class="empty-state-img" />
-                <h5>{{ 'd3.teamManagement.noEmployees.title' | translate }}</h5>
+                <h2>{{ 'd3.teamManagement.noEmployees.title' | translate }}</h2>
                 <p>{{ 'd3.teamManagement.noEmployees.description' | translate }}</p>
                 @if (actions.create) {
                   <button class="add-first-btn" (click)="onAddEmployee()">

@@ -40,7 +40,7 @@
       </div>
     }
 
-    @if (loadState() === 'ready' && !isClosed() && canManage()) {
+    @if (loadState() === 'ready' && !isClosed() && canClose()) {
       <button type="button" class="resolve-btn" (click)="openCloseDialog()">
         <i-tabler name="circle-check" class="icon-18"></i-tabler>
         {{ 'd3.complaints.chat.resolveBtn' | translate }}
@@ -60,7 +60,7 @@
           <span class="skel skel-text" style="width:85%;margin-bottom:8px"></span>
           <span class="skel skel-text" style="width:60%"></span>
         } @else if (ticket()) {
-          <h3>{{ 'd3.complaints.hostDetail.problemTitle' | translate }}: <bdi [attr.dir]="ticket()!.subject | textDir">{{ (ticket()!.subject || '').trim() ||('d3.complaints.subjects.none' | translate) }}</bdi></h3>
+          <h2 class="message-title">{{ 'd3.complaints.hostDetail.problemTitle' | translate }}: <bdi [attr.dir]="ticket()!.subject | textDir">{{ (ticket()!.subject || '').trim() ||('d3.complaints.subjects.none' | translate) }}</bdi></h2>
           <p [attr.dir]="ticket()!.initialMessage.body | textDir">{{ ticket()!.initialMessage.body }}</p>
           @if (ticket()!.initialMessage.attachment) {
             <ng-container [ngTemplateOutlet]="attachmentCard" [ngTemplateOutletContext]="{ att: ticket()!.initialMessage.attachment }"></ng-container>
@@ -165,7 +165,7 @@
       </div>
 
       <!-- Reply input -->
-      @if (!readOnly() && canManage()) {
+      @if (!readOnly() && canReply()) {
         <section class="reply-section">
           <h3>
             <i-tabler name="corner-up-left" class="icon-16"></i-tabler>
@@ -230,7 +230,7 @@
           <i-tabler name="circle-check" class="icon-16"></i-tabler>
           <span>{{ closedBannerText }}</span>
         </div>
-      } @else if (canManage()) {
+      } @else if (canReply()) {
         <div class="notice-bar">
           <i-tabler name="info-circle" class="icon-14"></i-tabler>
           {{ 'd3.complaints.hostDetail.notice' | translate }}
@@ -242,7 +242,7 @@
     <!-- Side panel: ticket facts and the two parties -->
     <aside class="detail-side">
       <section class="side-card">
-        <h3 class="side-title">{{ 'd3.complaints.hostDetail.detailsTitle' | translate }}</h3>
+        <h2 class="side-title">{{ 'd3.complaints.hostDetail.detailsTitle' | translate }}</h2>
         <!-- Summary strip -->
         <section class="summary-strip">
           <div class="summary-item">
@@ -297,7 +297,7 @@
       </section>
 
       <section class="side-card">
-        <h3 class="side-title">{{ 'd3.complaints.hostDetail.partiesTitle' | translate }}</h3>
+        <h2 class="side-title">{{ 'd3.complaints.hostDetail.partiesTitle' | translate }}</h2>
         <!-- Host profile -->
         <section class="host-profile">
           @if (loading()) {
@@ -322,7 +322,7 @@
                 <i-tabler name="building-store" class="icon-18"></i-tabler>
               </div>
               <div class="party-text">
-                <h2 class="host-name-row">
+                <h3 class="host-name-row">
                   @if (accountName && accountLink) {
                     <a class="account-link" dir="auto" [routerLink]="accountLink" [title]="accountName">
                       <span>{{ accountName }}</span>
@@ -333,7 +333,7 @@
                   } @else {
                     <span class="account-unknown">{{ 'd3.complaints.hostDetail.accountUnknown' | translate }}</span>
                   }
-                </h2>
+                </h3>
                 <p>{{ 'd3.complaints.hostDetail.accountRole' | translate }}</p>
               </div>
             </div>
@@ -341,12 +341,12 @@
             <div class="host-profile-item">
               <div class="host-avatar host-avatar-alt">{{ getInitials(openerName) }}</div>
               <div class="party-text">
-                <h2 class="host-name-row">
+                <h3 class="host-name-row">
                   <span dir="auto">{{ openerName }}</span>
                   @if (isFromWorker) {
                     <span class="worker-badge">{{ workerLabel }}</span>
                   }
-                </h2>
+                </h3>
                 <p>{{ hostSubtitle }}</p>
               </div>
             </div>

@@ -58,7 +58,9 @@
       min-width: 0;
       text-align: start;
 
-      h2 {
+      // BUG-4539: a <p> now (was an h2 repeating the page h1) — margin-top 0 keeps the old spacing.
+      .dept-name {
+        margin-top: 0;
         overflow-wrap: break-word; // wrap at word boundaries, not mid-word
         font-size: 17px !important;
       }
@@ -119,7 +121,7 @@
         border-radius: 14px !important;
       }
 
-      .department-details h2 { font-size: 17px; }
+      .department-details .dept-name { font-size: 17px; }
 
       .header-stats {
         grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -156,7 +158,7 @@
         border-radius: 12px !important;
       }
 
-      .department-details h2 { font-size: 15px; }
+      .department-details .dept-name { font-size: 15px; }
       .permissions-description { font-size: 11px; }
 
       // keep stats side-by-side, just smaller
@@ -409,7 +411,7 @@
         }
     }
     
-    h4 {
+    h2 { // BUG-4539: was h4 (h1 → h4 skip)
         font-family: 'Cairo', sans-serif !important;
         font-weight: 900;
         font-size: 12px;

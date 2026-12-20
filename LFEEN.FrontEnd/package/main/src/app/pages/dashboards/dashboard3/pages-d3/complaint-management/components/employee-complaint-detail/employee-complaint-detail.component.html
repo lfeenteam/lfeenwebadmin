@@ -24,15 +24,37 @@
 
   @let c = complaint();
 
-  <!-- Status -->
+  <!-- Status, with the status actions on the other side (Complaints.Manage only, BUG-4119) -->
   @if (c) {
-    <div class="ticket-meta">
-      @if (c.status) {
-        <span class="ticket-status-badge" [attr.data-status]="statusAttr(c.status)">
-          {{ enumLabel('status', c.status) }}
-        </span>
+    <header class="detail-head">
+      <div class="ticket-meta">
+        @if (c.status) {
+          <span class="ticket-status-badge" [attr.data-status]="statusAttr(c.status)">
+            {{ enumLabel('status', c.status) }}
+          </span>
+        }
+      </div>
+
+      @if (manageable() && statusActions().length) {
+        <div class="ec-status-actions">
+          @for (a of statusActions(); track a.key) {
+            <button type="button"
+              [class]="a.primary ? 'resolve-btn' : 'ec-action-btn'"
+              [attr.data-action]="a.key"
+              [disabled]="busy()"
+              [attr.aria-busy]="statusBusy() === a.target && !summaryTarget() ? 'true' : null"
+              (click)="runStatusAction(a)">
+              @if (statusBusy() === a.target && !summaryTarget()) {
+                <span class="ec-spinner" aria-hidden="true"></span>
+              } @else {
+                <i-tabler [name]="a.icon" class="icon-18" aria-hidden="true"></i-tabler>
+              }
+              {{ 'd3.complaints.employeeDetail.manage.' + a.key | translate }}
+            </button>
+          }
+        </div>
       }
-    </div>
+    </header>
   }
 
   <!-- Summary strip -->
@@ -70,6 +92,12 @@
         <span class="skel skel-text skel-sm"></span>
       } @else {
         <strong>{{ c?.assignedInvestigatorName?.trim() || ('d3.complaints.employeeDetail.noInvestigator' | translate) }}</strong>
+        @if (manageable()) {
+          <button type="button" class="ec-link-btn" [disabled]="busy()" (click)="openAssignDialog()">
+            <i-tabler [name]="c?.assignedInvestigatorUserId ? 'replace' : 'user-plus'" class="icon-14" aria-hidden="true"></i-tabler>
+            {{ (c?.assignedInvestigatorUserId ? 'd3.complaints.employeeDetail.manage.changeInvestigator' : 'd3.complaints.employeeDetail.manage.assignInvestigator') | translate }}
+          </button>
+        }
       }
     </div>
 
@@ -141,6 +169,200 @@
     </section>
   }
 
+  <!-- Internal notes: never shown to the complainant. View-only admins see them read-only;
+       the section is hidden when there is nothing to show and nothing they may add. -->
+  @if (!loading() && c && (manageable() || notes().length)) {
+    <section class="message-card ec-notes" aria-labelledby="ec-notes-title">
+      <h3 id="ec-notes-title">
+        {{ 'd3.complaints.employeeDetail.manage.notesTitle' | translate }}
+        <span class="ec-notes-hint">{{ 'd3.complaints.employeeDetail.manage.notesHint' | translate }}</span>
+      </h3>
+
+      @if (notes().length) {
+        <ul class="ec-note-list">
+          @for (n of notes(); track n.id ?? $index) {
+            <li class="ec-note">
+              <div class="ec-note-head">
+                <strong>{{ n.authorName?.trim() || '-' }}</strong>
+                <span>{{ formatDate(n.createdAt) }}</span>
+              </div>
+              <p [attr.dir]="n.note | textDir">{{ n.note }}</p>
+            </li>
+          }
+        </ul>
+      } @else {
+        <p class="ec-notes-empty">{{ 'd3.complaints.employeeDetail.manage.noNotes' | translate }}</p>
+      }
+
+      @if (manageable()) {
+        <form class="ec-note-form" (ngSubmit)="addNote()">
+          <label class="sr-only" for="ec-note-input">{{ 'd3.complaints.employeeDetail.manage.addNote' | translate }}</label>
+          <textarea id="ec-note-input" name="note"
+            [(ngModel)]="noteDraft"
+            [maxlength]="textMax"
+            [disabled]="noteBusy()"
+            [placeholder]="'d3.complaints.employeeDetail.manage.notePlaceholder' | translate"></textarea>
+          <div class="ec-note-form-foot">
+            <span class="ec-counter" [class.ec-counter-max]="noteLength >= textMax">{{ noteLength }} / {{ textMax }}</span>
+            <button type="submit" class="ec-action-btn" [disabled]="noteBusy() || !noteLength || noteLength > textMax">
+              @if (noteBusy()) {
+                <span class="ec-spinner" aria-hidden="true"></span>
+              } @else {
+                <i-tabler name="note" class="icon-16" aria-hidden="true"></i-tabler>
+              }
+              {{ 'd3.complaints.employeeDetail.manage.addNote' | translate }}
+            </button>
+          </div>
+        </form>
+      }
+    </section>
+  }
+
+  }
+
+  <!-- Resolve / dismiss: asks for the resolution summary (required by the API) -->
+  @if (summaryTarget(); as target) {
+    <div class="dialog-backdrop" (click)="cancelSummary()">
+      <div class="close-dialog" [dir]="currentDir"
+           role="dialog" aria-modal="true"
+           aria-labelledby="ec-summary-title" aria-describedby="ec-summary-desc"
+           cdkTrapFocus [cdkTrapFocusAutoCapture]="true"
+           (click)="$event.stopPropagation()">
+
+        <div class="close-dialog-header">
+          <span class="close-dialog-icon" [class.ec-icon-ok]="target === 'Resolved'" aria-hidden="true">
+            <i-tabler [name]="target === 'Resolved' ? 'circle-check' : 'circle-x'" class="icon-24"></i-tabler>
+          </span>
+          <div>
+            <h2 id="ec-summary-title">{{ (target === 'Resolved' ? 'd3.complaints.employeeDetail.manage.resolveTitle' : 'd3.complaints.employeeDetail.manage.dismissTitle') | translate }}</h2>
+            <p id="ec-summary-desc">{{ 'd3.complaints.employeeDetail.manage.summaryDesc' | translate }}</p>
+          </div>
+        </div>
+
+        <div class="close-dialog-note">
+          <label for="ec-summary-input">{{ 'd3.complaints.employeeDetail.resolutionTitle' | translate }}</label>
+          <textarea id="ec-summary-input"
+            cdkFocusInitial
+            [(ngModel)]="summaryText"
+            [maxlength]="textMax"
+            [disabled]="!!statusBusy()"
+            [placeholder]="'d3.complaints.employeeDetail.manage.summaryPlaceholder' | translate"></textarea>
+          <span class="ec-counter" [class.ec-counter-max]="summaryText.trim().length >= textMax">{{ summaryText.trim().length }} / {{ textMax }}</span>
+        </div>
+
+        @if (summaryError()) {
+          <p class="close-error" role="alert">{{ summaryError() }}</p>
+        }
+
+        <div class="close-dialog-actions">
+          <button class="dialog-cancel-btn" type="button" [disabled]="!!statusBusy()" (click)="cancelSummary()">
+            {{ 'd3.complaints.closeDialog.cancel' | translate }}
+          </button>
+          <button class="dialog-confirm-btn" type="button"
+            [class.ec-confirm-ok]="target === 'Resolved'"
+            [disabled]="!!statusBusy() || !summaryText.trim()"
+            (click)="confirmSummary()">
+            @if (statusBusy()) {
+              <span class="reply-spinner" aria-hidden="true"></span>
+            } @else {
+              <i-tabler [name]="target === 'Resolved' ? 'circle-check' : 'circle-x'" class="icon-16" aria-hidden="true"></i-tabler>
+            }
+            {{ (target === 'Resolved' ? 'd3.complaints.employeeDetail.manage.resolve' : 'd3.complaints.employeeDetail.manage.dismiss') | translate }}
+          </button>
+        </div>
+      </div>
+    </div>
+  }
+
+  <!-- Assign / change / remove the investigator -->
+  @if (showAssignDialog()) {
+    <div class="dialog-backdrop" (click)="closeAssignDialog()">
+      <div class="close-dialog ec-assign-dialog" [dir]="currentDir"
+           role="dialog" aria-modal="true" aria-labelledby="ec-assign-title"
+           cdkTrapFocus [cdkTrapFocusAutoCapture]="true"
+           (click)="$event.stopPropagation()">
+
+        <div class="close-dialog-header">
+          <span class="close-dialog-icon ec-icon-neutral" aria-hidden="true">
+            <i-tabler name="user-search" class="icon-24"></i-tabler>
+          </span>
+          <div>
+            <h2 id="ec-assign-title">{{ 'd3.complaints.employeeDetail.manage.assignTitle' | translate }}</h2>
+            <p>{{ 'd3.complaints.employeeDetail.manage.assignDesc' | translate }}</p>
+          </div>
+        </div>
+
+        <div class="ec-search">
+          <i-tabler name="search" class="icon-16" aria-hidden="true"></i-tabler>
+          <input type="search" cdkFocusInitial
+            [attr.aria-label]="'d3.complaints.employeeDetail.manage.searchPlaceholder' | translate"
+            [placeholder]="'d3.complaints.employeeDetail.manage.searchPlaceholder' | translate"
+            [value]="investigatorSearch"
+            (input)="onSearchInput($any($event.target).value)">
+        </div>
+
+        <ul class="ec-employee-list" role="listbox" [attr.aria-label]="'d3.complaints.employeeDetail.investigatorLabel' | translate">
+          @for (e of employees(); track e.userId) {
+            @let block = investigatorBlock(e);
+            <li role="option" [attr.aria-selected]="isSelected(e)" [attr.aria-disabled]="block ? 'true' : null">
+              <button type="button" class="ec-employee"
+                [class.ec-employee-selected]="isSelected(e)"
+                [disabled]="!!block || assignBusy()"
+                (click)="selectInvestigator(e)">
+                <span class="host-avatar ec-employee-avatar">{{ getInitials(e.fullName) }}</span>
+                <span class="ec-employee-text">
+                  <strong>{{ e.fullName || '-' }}</strong>
+                  @if (e.email) { <bdi dir="ltr">{{ e.email }}</bdi> }
+                </span>
+                @if (block) {
+                  <span class="ec-employee-tag">{{ 'd3.complaints.employeeDetail.manage.block.' + block | translate }}</span>
+                } @else if (isSelected(e)) {
+                  <i-tabler name="check" class="icon-18" aria-hidden="true"></i-tabler>
+                }
+              </button>
+            </li>
+          }
+        </ul>
+
+        @if (loadingEmployees()) {
+          <p class="ec-list-state"><span class="ec-spinner ec-spinner-dark" aria-hidden="true"></span>{{ 'd3.complaints.employeeDetail.manage.loadingEmployees' | translate }}</p>
+        } @else if (employeesFailed()) {
+          <p class="ec-list-state">
+            {{ 'd3.complaints.employeeDetail.manage.employeesError' | translate }}
+            <button type="button" class="ec-link-btn" (click)="loadEmployees(1)">{{ 'd3.state.retry' | translate }}</button>
+          </p>
+        } @else if (!employees().length) {
+          <p class="ec-list-state">{{ 'd3.complaints.employeeDetail.manage.noEmployees' | translate }}</p>
+        } @else if (employeesPage() < employeesTotalPages()) {
+          <button type="button" class="ec-link-btn ec-load-more" (click)="loadMoreEmployees()">
+            {{ 'd3.complaints.employeeDetail.manage.loadMore' | translate }}
+          </button>
+        }
+
+        @if (assignError()) {
+          <p class="close-error" role="alert">{{ assignError() }}</p>
+        }
+
+        <div class="close-dialog-actions">
+          @if (complaint()?.assignedInvestigatorUserId) {
+            <button type="button" class="dialog-cancel-btn ec-unassign-btn" [disabled]="assignBusy()" (click)="unassign()">
+              {{ 'd3.complaints.employeeDetail.manage.unassign' | translate }}
+            </button>
+          }
+          <button class="dialog-cancel-btn" type="button" [disabled]="assignBusy()" (click)="closeAssignDialog()">
+            {{ 'd3.complaints.closeDialog.cancel' | translate }}
+          </button>
+          <button class="dialog-confirm-btn ec-confirm-ink" type="button"
+            [disabled]="assignBusy() || !selectedInvestigator()"
+            (click)="confirmAssign()">
+            @if (assignBusy()) {
+              <span class="reply-spinner" aria-hidden="true"></span>
+            }
+            {{ 'd3.complaints.employeeDetail.manage.assignConfirm' | translate }}
+          </button>
+        </div>
+      </div>
+    </div>
   }
 
 </div>

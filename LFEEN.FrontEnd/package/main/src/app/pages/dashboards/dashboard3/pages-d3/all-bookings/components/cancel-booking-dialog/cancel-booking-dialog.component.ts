@@ -13,7 +13,9 @@ import { PermissionService } from '../../../../services/permission.service';
 import {
   BOOKING_CANCEL_FULL_REFUND_PERMISSION,
   BOOKING_FAULT_CLASSIFICATION_OPTIONS,
+  BOOKING_STATUS_OPTIONS,
   BookingFaultClassification,
+  CANCEL_REASON_MAX_LENGTH,
   FULL_REFUND_REASON_MIN_LENGTH,
 } from '../../interfaces/booking.model';
 
@@ -21,6 +23,34 @@ export interface CancelBookingDialogData {
   bookingId: string;
   bookingNumber: string;
 }
+
+const DLG = 'd3.bookings.cancelBookingDialog.';
+const ERR = DLG + 'errors.';
+const FR = DLG + 'fullRefund.';
+
+/**
+ * errorCodes POST bookings/{id}/cancel returns (BUG-4094).
+ * `form`: something the admin entered (or the full-refund switch) is the problem, so the
+ * dialog stays open to fix it. `booking`: the booking itself can no longer be cancelled from
+ * here, so the reason is shown and the dialog closes to refresh the list with its real state.
+ * Any other code falls back to the generic error toast.
+ */
+export const CANCEL_BOOKING_ERRORS: Record<string, { key: string; scope: 'form' | 'booking' }> = {
+  CANCELLATION_REASON_REQUIRED:    { key: DLG + 'reasonRequiredError', scope: 'form' },
+  CANCELLATION_REASON_TOO_LONG:    { key: ERR + 'reasonTooLong',       scope: 'form' },
+  FAULT_CLASSIFICATION_REQUIRED:   { key: FR + 'faultRequired',        scope: 'form' },
+  FULL_REFUND_NOTE_TOO_SHORT:      { key: FR + 'reasonTooShort',       scope: 'form' },
+  // Only the full refund is refused — a normal cancel is still allowed.
+  FULL_REFUND_PERMISSION_REQUIRED: { key: FR + 'forbidden',            scope: 'form' },
+  BOOKING_NOT_FOUND:               { key: ERR + 'notFound',            scope: 'booking' },
+  NOT_FOUND:                       { key: ERR + 'notFound',            scope: 'booking' },
+  // A booking the host created: it can't be managed from the admin panel.
+  FORBIDDEN:                       { key: ERR + 'hostBooking',         scope: 'booking' },
+  BOOKING_ALREADY_CHECKED_IN:      { key: ERR + 'alreadyCheckedIn',    scope: 'booking' },
+  BOOKING_NOT_CANCELLABLE:         { key: ERR + 'notCancellable',      scope: 'booking' },
+};
+
+const has = (obj: object, key: string) => Object.prototype.hasOwnProperty.call(obj, key);
 
 @Component({
   selector: 'app-cancel-booking-dialog',
@@ -39,6 +69,7 @@ export class CancelBookingDialogComponent {
 
   readonly faultOptions = BOOKING_FAULT_CLASSIFICATION_OPTIONS;
   readonly minReasonLength = FULL_REFUND_REASON_MIN_LENGTH;
+  readonly maxReasonLength = CANCEL_REASON_MAX_LENGTH;
   /** BUG-1302: the override is a separate permission from a normal cancel. */
   readonly canFullRefund = this.perms.has(BOOKING_CANCEL_FULL_REFUND_PERMISSION);
 
@@ -70,8 +101,12 @@ export class CancelBookingDialogComponent {
     return this.fullRefund && this.reasonLength < this.minReasonLength;
   }
 
+  get reasonTooLong(): boolean {
+    return this.reasonLength > this.maxReasonLength;
+  }
+
   get canSubmit(): boolean {
-    if (this.submitting || !this.reasonLength) return false;
+    if (this.submitting || !this.reasonLength || this.reasonTooLong) return false;
     if (!this.fullRefund) return true;
     return !!this.faultClassification && !this.reasonTooShort;
   }
@@ -84,15 +119,19 @@ export class CancelBookingDialogComponent {
   confirm(): void {
     if (this.submitting) return;
     if (!this.reasonLength) {
-      this.toastr.error(this.translate.instant('d3.bookings.cancelBookingDialog.reasonRequiredError'));
+      this.toastr.error(this.translate.instant(DLG + 'reasonRequiredError'));
+      return;
+    }
+    if (this.reasonTooLong) {
+      this.toastr.error(this.translate.instant(ERR + 'reasonTooLong', { max: this.maxReasonLength }));
       return;
     }
     if (this.fullRefund && !this.faultClassification) {
-      this.toastr.error(this.translate.instant('d3.bookings.cancelBookingDialog.fullRefund.faultRequired'));
+      this.toastr.error(this.translate.instant(FR + 'faultRequired'));
       return;
     }
     if (this.reasonTooShort) {
-      this.toastr.error(this.translate.instant('d3.bookings.cancelBookingDialog.fullRefund.reasonTooShort', { min: this.minReasonLength }));
+      this.toastr.error(this.translate.instant(FR + 'reasonTooShort', { min: this.minReasonLength }));
       return;
     }
 
@@ -108,21 +147,49 @@ export class CancelBookingDialogComponent {
           this.toastr.success(this.translate.instant('d3.toast.successOp'));
           this.dialogRef.close(true);
         },
-        error: (err: HttpErrorResponse) => {
-          this.submitting = false;
-          this.toastr.error(this.translate.instant(this.errorKey(err), { min: this.minReasonLength }));
-        },
+        error: (err: HttpErrorResponse) => this.onError(err),
       });
   }
 
-  private errorKey(err: HttpErrorResponse): string {
+  private onError(err: HttpErrorResponse): void {
+    this.submitting = false;
+    const code = err?.error?.errorCode;
+    const known = typeof code === 'string' && has(CANCEL_BOOKING_ERRORS, code) ? CANCEL_BOOKING_ERRORS[code] : null;
+
+    if (!known) {
+      this.toastr.error(this.translate.instant(this.legacyErrorKey(err), { min: this.minReasonLength }));
+      return;
+    }
+
+    if (code === 'BOOKING_NOT_CANCELLABLE') {
+      this.toastr.error(this.notCancellableMessage(err?.error?.data?.holdStatus));
+    } else {
+      this.toastr.error(this.translate.instant(known.key, { min: this.minReasonLength, max: this.maxReasonLength }));
+    }
+    // The booking can't be cancelled from here any more: refresh the list so its real state shows.
+    if (known.scope === 'booking') this.dialogRef.close(true);
+  }
+
+  /** Names the booking's status when the server sends one the panel knows, e.g. «منتهي». */
+  private notCancellableMessage(holdStatus: unknown): string {
+    const option = typeof holdStatus === 'string'
+      ? BOOKING_STATUS_OPTIONS.find(o => o.value !== 'all' && o.value !== 'Unknown' && o.value === holdStatus)
+      : undefined;
+    return option
+      ? this.translate.instant(ERR + 'notCancellableStatus', { status: this.translate.instant(option.labelKey) })
+      : this.translate.instant(ERR + 'notCancellable');
+  }
+
+  /**
+   * An API without the BUG-4094 codes: a missing full-refund permission answered an empty 403,
+   * and the two full-refund checks came back without their code. Kept until that API is gone.
+   */
+  private legacyErrorKey(err: HttpErrorResponse): string {
     if (!this.fullRefund) return 'd3.toast.errorOp';
-    // Without Bookings.CancelFullRefund the override answers 403 even for an admin who can cancel normally.
-    if (err?.status === 403) return 'd3.bookings.cancelBookingDialog.fullRefund.forbidden';
-    // The backend's two validation errors match the checks done above; the messages identify them.
+    if (err?.status === 403) return FR + 'forbidden';
     const message = String(err?.error?.message ?? '').toLowerCase();
-    if (message.includes('fault classification')) return 'd3.bookings.cancelBookingDialog.fullRefund.faultRequired';
-    if (message.includes('at least 10 characters')) return 'd3.bookings.cancelBookingDialog.fullRefund.reasonTooShort';
+    if (message.includes('fault classification')) return FR + 'faultRequired';
+    if (message.includes('at least 10 characters')) return FR + 'reasonTooShort';
     return 'd3.toast.errorOp';
   }
 }

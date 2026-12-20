@@ -163,6 +163,13 @@ export const REVIEW_PERMISSION = {
 export const BOOKING_CANCEL_PERMISSION = 'bookings.cancel';
 
 /**
+ * Managing a complaint against an employee — status, investigator and notes
+ * (api/complaints/{id}/status|assign|notes). Ticket permissions (ClientTickets.*,
+ * MerchantTickets.*) don't allow it (BUG-4119).
+ */
+export const COMPLAINTS_MANAGE_PERMISSION = 'complaints.manage';
+
+/**
  * Adding a role sends it with its permissions in one POST /api/roles (permissionIds), which
  * needs Roles.Create alone; Roles.Create also reads the permission catalog (BUG-4286).
  * Roles.Update stays for editing an existing role's permissions.

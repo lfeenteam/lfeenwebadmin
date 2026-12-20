@@ -30,7 +30,7 @@ const T = 'd3.complaints.employeeDetail';
 /**
  * "Complaints against employees" tab: complaints a client (support chat) or a host (support
  * ticket) filed on the Lfeen employee who served them — GET /api/complaints. Each row opens
- * the read-only detail page (complaints/employee/:id).
+ * the detail page (complaints/employee/:id), managed there with Complaints.Manage (BUG-4119).
  */
 @Component({
   selector: 'app-employee-complaints',

@@ -88,7 +88,9 @@ describe('Complaint chat: replying to a ticket closed elsewhere (BUG-4473)', () 
         {
           provide: LoginService, useValue: {
             getUser: () => ({ userId: 'u1', fullName: 'موظف الدعم' }),
-            permissions: signal<string[]>([]), sidebar: signal<unknown[]>([]),
+            // BUG-4117: reply / close / claim each need their own ClientTickets permission.
+            permissions: signal<string[]>(['ClientTickets.View', 'ClientTickets.Reply', 'ClientTickets.Update', 'ClientTickets.Claim']),
+            sidebar: signal<unknown[]>([]),
           },
         },
       ],

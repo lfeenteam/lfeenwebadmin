@@ -75,6 +75,9 @@
   &.is-text-currency { width: 20px; height: auto; }
 }
 
+// BUG-4535: the riyal SVGs paint dark inside <img>.
+:host-context(.dark-theme) .riyal-icon-sm { filter: brightness(0) invert(1); }
+
 .field-label {
   display: block;
   margin-bottom: 6px;

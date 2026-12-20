@@ -1,5 +1,6 @@
 export type AdminNotificationType =
   | 'ComplaintCreated'
+  | 'ComplaintAssignedToYou'
   | 'PropertyReviewRequested'
   | 'UnitReviewRequested'
   | 'MerchantRegistrationRequested'

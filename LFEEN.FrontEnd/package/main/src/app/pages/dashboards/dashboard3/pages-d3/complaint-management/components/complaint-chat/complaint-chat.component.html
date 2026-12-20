@@ -46,7 +46,7 @@
     </div>
 
     @if (!readOnly) {
-      @if (canManage() && loadState !== 'forbidden') {
+      @if (canClose() && loadState !== 'forbidden') {
         <button class="resolve-chat-btn" type="button" (click)="onResolve()">
           <i-tabler name="circle-check" class="icon-18"></i-tabler>
           {{ 'd3.complaints.chat.resolveBtn' | translate }}
@@ -150,8 +150,14 @@
     <div #messagesEnd></div>
   </div>
 
-  <!-- Input (BUG-2739: hidden from view-only admins too; BUG-3904: and on a finished session) -->
-  @if (!readOnly && canManage() && loadState !== 'forbidden') {
+  <!-- Input (BUG-2739: hidden from view-only admins too; BUG-3904: and on a finished session;
+       BUG-4117: needs ClientTickets.Reply, and on a ticket no agent holds yet also Claim) -->
+  @if (!readOnly && canReply() && loadState !== 'forbidden' && replyNeedsAssignee) {
+    <div class="reply-locked-bar" role="status">
+      <i-tabler name="info-circle" class="icon-16" aria-hidden="true"></i-tabler>
+      <span>{{ 'd3.complaints.chat.replyNeedsAssignee' | translate }}</span>
+    </div>
+  } @else if (!readOnly && canReply() && loadState !== 'forbidden') {
   <div class="chat-composer">
     <div class="chat-footer">
       <!-- BUG-4326: icon-only button needs an accessible name -->

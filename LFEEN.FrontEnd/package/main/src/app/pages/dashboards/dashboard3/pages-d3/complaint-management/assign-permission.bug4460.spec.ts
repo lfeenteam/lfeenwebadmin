@@ -42,12 +42,14 @@ describe('Ticket assign permission (BUG-4460)', () => {
       expect(canAssignTicket(null, 'customer')).toBeFalse();
     });
 
-    it('host ticket: a merchant tickets write permission, not another module\'s', () => {
+    it('host ticket: MerchantTickets.Assign only, not another action or module (BUG-4117)', () => {
       expect(host(['MerchantTickets.View'])).toBeFalse();
       expect(host(['MerchantTickets.View', 'ClientTickets.Assign', 'Complaints.Manage'])).toBeFalse();
-      // Unchanged for merchant tickets roles (older module names included).
+      // PATCH tickets/{id}/assignment refuses Reply / Update with 403.
+      expect(host(['MerchantTickets.Reply'])).toBeFalse();
+      expect(host(['MerchantTickets.Update'])).toBeFalse();
       expect(host(['MerchantTickets.View', 'MerchantTickets.Assign'])).toBeTrue();
-      expect(host(['MerchantTickets.Reply'])).toBeTrue();
+      // Older names of the module still count.
       expect(host(['HostTickets.Assign'])).toBeTrue();
       expect(host(['Tickets.Assign'])).toBeTrue();
     });

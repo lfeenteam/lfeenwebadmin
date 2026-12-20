@@ -149,7 +149,14 @@ describe('Resolved tab: opening a ticket the admin cannot read (BUG-4459)', () =
           { provide: ClientSupportHubService, useValue: hub },
           { provide: ToastrService, useValue: toastr },
           { provide: PermissionService, useValue: { canWrite: () => true } },
-          { provide: LoginService, useValue: { permissions: signal([]), sidebar: signal([]), getUser: () => null } },
+          {
+            provide: LoginService,
+            useValue: {
+              // BUG-4117: the composer / close follow ClientTickets.Reply / Update (+ Claim on an unassigned ticket).
+              permissions: signal(['ClientTickets.View', 'ClientTickets.Reply', 'ClientTickets.Update', 'ClientTickets.Claim']),
+              sidebar: signal([]), getUser: () => null,
+            },
+          },
         ],
       });
       const fixture = TestBed.createComponent(ComplaintChatComponent);

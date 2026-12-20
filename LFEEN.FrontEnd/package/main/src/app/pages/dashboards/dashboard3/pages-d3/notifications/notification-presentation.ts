@@ -15,6 +15,8 @@ interface TypePresentation {
 // fall back to DEFAULT_PRESENTATION and only show under the "all" tab.
 const TYPE_PRESENTATION: Record<string, TypePresentation> = {
   ComplaintCreated:              { category: 'complaints', icon: 'message-report',   severity: 'error' },
+  // The admin was made investigator of a complaint against an employee (referenceType Complaint) — BUG-4119.
+  ComplaintAssignedToYou:        { category: 'complaints', icon: 'user-search',      severity: 'warning' },
   BookingIssueReported:          { category: 'complaints', icon: 'calendar-event',   severity: 'error' },
   PropertyReviewRequested:       { category: 'reviews',    icon: 'building',         severity: 'warning' },
   UnitReviewRequested:           { category: 'reviews',    icon: 'home',             severity: 'warning' },
@@ -79,7 +81,7 @@ export interface NotificationDestination {
 // Reference types without a matching admin screen (e.g. Payment) stay on the
 // notifications page.
 const REFERENCE_ROUTES: Record<string, (id: string) => NotificationDestination> = {
-  // ComplaintCreated: referenceId is a complaint against an employee (GET /api/complaints/{id}),
+  // ComplaintCreated / ComplaintAssignedToYou: referenceId is a complaint against an employee (GET /api/complaints/{id}),
   // not a ticket — it has its own page; complaints/:id only loads tickets (BUG-2813).
   Complaint:         id => ({ commands: ['complaints', 'employee', id] }),
   // SupportTicketCreated: referenceId is the merchant ticket's externalId, which the

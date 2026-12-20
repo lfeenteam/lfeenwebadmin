@@ -71,7 +71,9 @@ describe('Complaint chat: a failed reply keeps what the agent typed meanwhile (B
         {
           provide: LoginService, useValue: {
             getUser: () => ({ userId: 'u1', fullName: 'موظف الدعم' }),
-            permissions: signal<string[]>([]), sidebar: signal<unknown[]>([]),
+            // BUG-4117: reply / close / claim each need their own ClientTickets permission.
+            permissions: signal<string[]>(['ClientTickets.View', 'ClientTickets.Reply', 'ClientTickets.Update', 'ClientTickets.Claim']),
+            sidebar: signal<unknown[]>([]),
           },
         },
       ],

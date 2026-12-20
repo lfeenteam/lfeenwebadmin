@@ -32,6 +32,7 @@ import {
 import { CoreService } from 'src/app/services/core.service';
 import { environment } from 'src/environments/environment';
 import { DebouncedSearch } from '../utils/debounced-search.util';
+import { sortByOccupancy } from '../utils/occupancy-sort.util';
 
 export type UnitReviewDecision = 'approved' | 'rejected';
 export type UnitSortOrder = 'newest' | 'oldest' | 'highestOccupancy';
@@ -87,12 +88,15 @@ export class UnitsService {
     }),
     loader: ({ request }) => {
       const newestFirst = request.sort !== 'oldest';
+      // BUG-3913: "highest occupancy" is ordered by the server across every page. Newest /
+      // oldest send exactly the request they always did (no sortBy).
+      const byOccupancy = request.sort === 'highestOccupancy';
 
       // 'draft' has no distinct backend status yet (status=0 still returns Pending-status
       // units), so per the same decision made for properties, we trust the request itself
       // and label whatever comes back as Draft rather than cross-checking reviewStatus.
       if (request.tab === 'draft') {
-        return this.fetchUnitsPage({ ...request, status: 0, newestFirst });
+        return this.fetchUnitsPage({ ...request, status: 0, newestFirst, byOccupancy });
       }
 
       // The 'pendingChanges' tab covers two distinct statuses (HasPendingChanges and
@@ -101,22 +105,27 @@ export class UnitsService {
       // and merges client-side — it's a much smaller dataset than the other tabs in practice.
       if (request.tab === 'pendingChanges') {
         return forkJoin([
-          this.getAllUnitPages({ ...request, status: 5, newestFirst }),
-          this.getAllUnitPages({ ...request, status: 6, newestFirst }),
+          this.getAllUnitPages({ ...request, status: 5, newestFirst, byOccupancy }),
+          this.getAllUnitPages({ ...request, status: 6, newestFirst, byOccupancy }),
         ]).pipe(
-          map(([hasPendingChanges, pendingAfterRejection]) => ({
-            ...hasPendingChanges,
-            data: [...hasPendingChanges.data, ...pendingAfterRejection.data].filter(u =>
+          map(([hasPendingChanges, pendingAfterRejection]) => {
+            const merged = [...hasPendingChanges.data, ...pendingAfterRejection.data].filter(u =>
               this.isReviewStatus(u, 5) || this.isReviewStatus(u, 6)
-            ),
-            totalCount: hasPendingChanges.totalCount + pendingAfterRejection.totalCount,
-          }))
+            );
+            return {
+              ...hasPendingChanges,
+              // Each list is already in occupancy order; the merged (complete) list is re-ordered
+              // as one. A stable sort keeps the server's order between equal values.
+              data: byOccupancy ? sortByOccupancy(merged) : merged,
+              totalCount: hasPendingChanges.totalCount + pendingAfterRejection.totalCount,
+            };
+          })
         );
       }
 
       // Banned has no numeric code on our side; the backend accepts the status name directly.
       if (request.tab === 'banned') {
-        return this.fetchUnitsPage({ ...request, status: 'Banned', newestFirst });
+        return this.fetchUnitsPage({ ...request, status: 'Banned', newestFirst, byOccupancy });
       }
 
       const status = this.tabToStatus(request.tab)!;
@@ -124,6 +133,7 @@ export class UnitsService {
         ...request,
         status,
         newestFirst,
+        byOccupancy,
       }).pipe(
         // Defensive: only keep units whose actual reviewStatus matches this tab, in case
         // the backend's numeric `status` filter drifts out of sync with our enum again.
@@ -140,13 +150,10 @@ export class UnitsService {
     loader: () => this.http.get<PaginatedUnitResponse>(`${this.apiUrl}?pageNumber=1&pageSize=1&newestFirst=true`)
   });
 
-  readonly rawUnits = computed(() => {
-    const data = this._unitsResource.value()?.data ?? [];
-    if (this.sortOrder() === 'highestOccupancy') {
-      return [...data].sort((a, b) => (b.maxGuests ?? 0) - (a.maxGuests ?? 0));
-    }
-    return data;
-  });
+  // BUG-3913: no client-side re-sort — the order is the server's (it used to re-sort only the
+  // page on screen, by capacity). Grouping by building below keeps first-appearance order, so
+  // under "highest occupancy" buildings follow their best unit and units stay highest-first.
+  readonly rawUnits = computed(() => this._unitsResource.value()?.data ?? []);
   readonly totalCount = computed(() => this._unitsResource.value()?.totalCount ?? 0);
   readonly isLoading  = this._unitsResource.isLoading;
   /** The list request failed — pages show an error + retry instead of "no units". */
@@ -306,6 +313,7 @@ export class UnitsService {
     propertyId?: string;
     status?: number | string;
     newestFirst?: boolean;
+    byOccupancy?: boolean;
     page: number;
   }): Observable<PaginatedUnitResponse> {
     const params = new URLSearchParams({
@@ -313,6 +321,7 @@ export class UnitsService {
       pageSize:    '20',
       newestFirst: filters.newestFirst === false ? 'false' : 'true',
     });
+    if (filters.byOccupancy)         params.set('sortBy',     'occupancy');
     if (filters.search)              params.set('search',     filters.search);
     if (filters.accountId)           params.set('accountId',  filters.accountId);
     if (filters.propertyId)          params.set('propertyId', filters.propertyId);
@@ -344,6 +353,7 @@ export class UnitsService {
     propertyId?: string;
     status?: number | string;
     newestFirst?: boolean;
+    byOccupancy?: boolean;
   }): Observable<PaginatedUnitResponse> {
     const fetchPage = (page: number): Observable<PaginatedUnitResponse> => {
       const params = new URLSearchParams({
@@ -351,6 +361,7 @@ export class UnitsService {
         pageSize:    '20',
         newestFirst: filters.newestFirst === false ? 'false' : 'true',
       });
+      if (filters.byOccupancy)         params.set('sortBy',     'occupancy');
       if (filters.search)              params.set('search',     filters.search);
       if (filters.accountId)           params.set('accountId',  filters.accountId);
       if (filters.propertyId)          params.set('propertyId', filters.propertyId);

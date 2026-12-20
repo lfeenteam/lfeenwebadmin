@@ -1,5 +1,5 @@
 import { AR_LOCALE } from 'src/app/utils/locale-format.util';
-import { canWriteModule, hasPermission } from 'src/app/guards/page-access';
+import { hasPermission } from 'src/app/guards/page-access';
 
 export type ComplaintStatus ='new' | 'bot' | 'in_progress' | 'closed' | 'pending' | 'replied' | 'resolved';
 
@@ -540,17 +540,43 @@ export { COMPLAINT_PERMISSION_PREFIXES } from 'src/app/guards/page-access';
 /** The merchant tickets permission module (hosttickets/tickets are older names of it). */
 const HOST_TICKET_PERMISSION_PREFIXES = ['merchanttickets', 'hosttickets', 'tickets'];
 
+/** What an admin may do on a ticket — one API permission per action (BUG-4117). */
+export interface TicketActions {
+  /** POST tickets/{id}/replies · client-tickets/{id}/messages — `<module>.Reply`. */
+  reply: boolean;
+  /** PATCH …/status (close & resolve) and …/priority — `<module>.Update`. */
+  update: boolean;
+  /** PATCH tickets/{id}/assignment · client-tickets/{id}/assign, and the employee list — `<module>.Assign`. */
+  assign: boolean;
+  /** POST client-tickets/{id}/claim — ClientTickets.Claim. Host tickets have no claim. */
+  claim: boolean;
+}
+
+/**
+ * BUG-4117: each ticket button follows the exact permission its API checks, in the ticket's
+ * own module — MerchantTickets.* for a host ticket (hosttickets/tickets are older names of it),
+ * ClientTickets.* for a client ticket. Any other write permission (another action, the other
+ * ticket module, Complaints.Manage) no longer shows a button the API would refuse with 403.
+ */
+export function ticketActions(permissions: string[] | null | undefined, type: Complaint['type']): TicketActions {
+  const modules = type === 'customer' ? ['clienttickets'] : HOST_TICKET_PERMISSION_PREFIXES;
+  const holds = (action: string) => modules.some(m => hasPermission(permissions, `${m}.${action}`));
+  return {
+    reply: holds('reply'),
+    update: holds('update'),
+    assign: holds('assign'),
+    claim: type === 'customer' && holds('claim'),
+  };
+}
+
 /**
  * BUG-4460: who may (re)assign a ticket. A client ticket needs ClientTickets.Assign itself —
  * PATCH client-tickets/{id}/assign and the employee list (departments/employees) both refuse
  * Reply/Update/Claim, so any other write permission led to a "no permission" dead end.
- * A host ticket keeps needing a write permission of its own module (no longer of any
- * complaints module, so ClientTickets.* / Complaints.* no longer unlock it).
+ * BUG-4117: a host ticket likewise needs MerchantTickets.Assign (PATCH tickets/{id}/assignment).
  */
 export function canAssignTicket(permissions: string[] | null | undefined, type: Complaint['type']): boolean {
-  return type === 'customer'
-    ? hasPermission(permissions, 'ClientTickets.Assign')
-    : canWriteModule(permissions, HOST_TICKET_PERMISSION_PREFIXES);
+  return ticketActions(permissions, type).assign;
 }
 
 /** Tab strip order on the complaints page. */
@@ -859,11 +885,36 @@ export interface EmployeeComplaintDetail {
   assignedInvestigatorUserId?: string | null;
   assignedInvestigatorName?: string | null;
   resolutionSummary?: string | null;
-  /** Shape not confirmed yet (only seen empty) — not shown. */
-  notes?: unknown[];
+  /** Internal notes — never shown to the complainant (BUG-4119). */
+  notes?: EmployeeComplaintNote[] | null;
   /** Offset-aware ISO-8601. */
   createdAt: string;
 }
+
+/** An internal note on a complaint against an employee — GET /api/complaints/{id} notes[]. */
+export interface EmployeeComplaintNote {
+  id?: string | null;
+  authorUserId?: string | null;
+  authorName?: string | null;
+  note: string;
+  /** Offset-aware ISO-8601. */
+  createdAt?: string | null;
+}
+
+/**
+ * PATCH /api/complaints/{id}/status (Complaints.Manage). Leaving out resolutionSummary keeps
+ * the stored one; it is required for Resolved and Dismissed (BUG-4119).
+ */
+export interface UpdateEmployeeComplaintStatusRequest {
+  status: EmployeeComplaintStatus;
+  resolutionSummary?: string;
+}
+
+/** API limit of a note and of the resolution summary (4001 characters → 400). */
+export const EMPLOYEE_COMPLAINT_TEXT_MAX = 4000;
+
+/** Statuses that close a complaint and need a resolution summary. */
+export const EMPLOYEE_COMPLAINT_CLOSED_STATUSES: readonly EmployeeComplaintStatus[] = ['Resolved', 'Dismissed'];
 
 /** A row of GET /api/complaints — same fields as the detail (the list may omit some). */
 export type EmployeeComplaintListItem = EmployeeComplaintDetail;
@@ -906,5 +957,13 @@ export function normalizeComplaintReason(value: string | number | null | undefin
 
 /** The API's ComplaintStatus — anything else is rejected by GET /api/complaints?status= (400). */
 export const EMPLOYEE_COMPLAINT_STATUSES = ['New', 'UnderReview', 'Resolved', 'Dismissed'] as const;
+
+export type EmployeeComplaintStatus = typeof EMPLOYEE_COMPLAINT_STATUSES[number];
+
+/** The status as the API's enum name, whatever its casing — null for anything unknown. */
+export function normalizeEmployeeComplaintStatus(value: string | null | undefined): EmployeeComplaintStatus | null {
+  const lower = String(value ?? '').trim().toLowerCase();
+  return EMPLOYEE_COMPLAINT_STATUSES.find(s => s.toLowerCase() === lower) ?? null;
+}
 
 export const EMPLOYEE_COMPLAINANT_TYPES = ['Client', 'MerchantHost'] as const;

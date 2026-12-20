@@ -106,6 +106,9 @@ $graphite: linear-gradient(135deg, #5a5853 0%, #34332f 45%, #1a1a19 100%);
   &.is-text-currency { width: auto; height: 0.75em; }
 }
 
+// BUG-4535: the table's riyal (no .is-light) painted dark on the dark board.
+:host-context(.dark-theme) .ez-riyal:not(.is-light) { filter: brightness(0) invert(1); }
+
 // ── Summary ──
 .ez-summary {
   display: grid;

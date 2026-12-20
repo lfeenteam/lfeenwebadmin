@@ -65,6 +65,12 @@
   &.is-text-currency { width: 20px; height: auto; }
 }
 
+// BUG-4535: both riyal SVGs paint dark inside <img> (currentColor falls back to black, SAR is #0F172B).
+:host-context(.dark-theme) {
+  .riyal-icon,
+  .riyal-icon-sm { filter: brightness(0) invert(1); }
+}
+
 // ── Pending requests (BUG-4132) ─────────────────────────────
 .pending-card {
   margin-bottom: 20px;
@@ -536,6 +542,40 @@
     line-height: 1.35;
     white-space: normal;
     overflow-wrap: anywhere; // last resort for a single word wider than the column
+
+    i-tabler { flex-shrink: 0; }
+  }
+
+  .entry-category { overflow-wrap: anywhere; }
+}
+
+// BUG-4538: from 1440px the base widths apply again, and at 1440–1600 the 13%
+// type column (minus 24px padding) is still narrower than the nowrap
+// "Subscription Payment" (~152px) / "Admin Adjustment" (~135px) pills, so they
+// overlapped the category. Give the type column room taken from the ellipsised
+// description until the base 13% is wide enough (~1800px). Padding and the
+// other columns keep their desktop values.
+@media (min-width: 1440px) and (max-width: 1799px) {
+  .wallet-table {
+    col.col-type { width: 19%; }
+    col.col-description { width: 14%; }
+  }
+}
+
+// BUG-4538: safety net for every table width (sidebar state, zoom, longer
+// labels): the pill never paints outside its own cell. It stays on one line
+// whenever it fits and only wraps when the column is too narrow.
+@media (min-width: 577px) {
+  .wallet-table tbody {
+    // The global `.table-responsive td { white-space: nowrap }` keeps these on one line.
+    td:nth-child(2),
+    td:nth-child(3) { white-space: normal; }
+  }
+
+  .entry-type {
+    max-width: 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
 
     i-tabler { flex-shrink: 0; }
   }

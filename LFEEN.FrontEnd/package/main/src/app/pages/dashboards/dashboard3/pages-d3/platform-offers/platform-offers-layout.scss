@@ -348,10 +348,15 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
 
 :host-context(.dark-theme) .po-tab.active .po-tab__count { background: rgba(17, 17, 16, 0.12); }
 
+// Same as .po-tabs: never wider than the bar; at 320px the chips scroll inside
+// their own frame instead of pushing the whole page sideways.
 .po-chips {
   display: inline-flex;
+  max-width: 100%;
   gap: 4px;
   padding: 4px;
+  overflow-x: auto;
+  scrollbar-width: none;
   border: 1px solid var(--d3-ink-200);
   border-radius: 14px;
   background: var(--d3-ink-0);

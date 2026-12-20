@@ -488,7 +488,7 @@ table {
     min-height: 280px;
 
     .empty-state-img { width: 120px; height: 120px; margin-bottom: 16px; }
-    h5 { font-size: 15px; }
+    h2 { font-size: 15px; }
     p  { font-size: 12px; margin-bottom: 16px; }
     .add-first-btn { padding: 10px 20px; font-size: 13px; }
   }
@@ -535,7 +535,7 @@ table {
     min-height: 240px;
 
     .empty-state-img { width: 100px; height: 100px; margin-bottom: 12px; }
-    h5 { font-size: 14px; margin-bottom: 6px; }
+    h2 { font-size: 14px; margin-bottom: 6px; }
     p  { font-size: 12px; margin-bottom: 14px; }
     .add-first-btn { padding: 9px 18px; font-size: 12px; }
   }
@@ -573,7 +573,9 @@ table {
     margin-bottom: 24px;
   }
 
-  h5 {
+  // BUG-4539: h2 (was h5) — valid both under the department-employees h2 and on
+  // the employees tab, where no other h2 precedes it.
+  h2 {
     color: var(--d3-ink-900);
     font-size: 18px;
     font-weight: 700;

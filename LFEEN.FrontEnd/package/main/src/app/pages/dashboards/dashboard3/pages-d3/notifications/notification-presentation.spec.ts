@@ -4,7 +4,7 @@ import { categoryOf, iconOf, isKnownType, relativeTime, routeFor, severityOf, ty
 
 describe('typesOf — the server filter a category tab requests (BUG-2732)', () => {
   it('sends every type grouped under the tab', () => {
-    expect(typesOf('complaints').sort()).toEqual(['BookingIssueReported', 'ComplaintCreated']);
+    expect(typesOf('complaints').sort()).toEqual(['BookingIssueReported', 'ComplaintAssignedToYou', 'ComplaintCreated']);
     expect(typesOf('inquiries').sort()).toEqual([
       'ClientInquiryCreated', 'ContactUsRequestCreated', 'SupportTicketCreated', 'SupportTicketReplied',
     ]);

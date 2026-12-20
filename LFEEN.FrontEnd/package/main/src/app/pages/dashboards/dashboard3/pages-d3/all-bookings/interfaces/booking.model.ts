@@ -339,5 +339,8 @@ export const BOOKING_FAULT_CLASSIFICATION_OPTIONS: { value: BookingFaultClassifi
 /** The backend refuses a full-refund override with a shorter cancellation note. */
 export const FULL_REFUND_REASON_MIN_LENGTH = 10;
 
+/** The backend refuses a longer cancellation reason (CANCELLATION_REASON_TOO_LONG, BUG-4094). */
+export const CANCEL_REASON_MAX_LENGTH = 500;
+
 /** Separate from the permission that gates a normal cancel. */
 export const BOOKING_CANCEL_FULL_REFUND_PERMISSION = 'Bookings.CancelFullRefund';

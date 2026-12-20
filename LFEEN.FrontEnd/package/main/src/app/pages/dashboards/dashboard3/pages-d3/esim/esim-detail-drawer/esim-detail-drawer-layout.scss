@@ -394,7 +394,8 @@ $graphite: linear-gradient(135deg, #64625c 0%, #3a3935 40%, #1c1c1b 100%);
   &.is-text-currency { width: auto; height: 0.75em; }
 }
 
-:host-context(.dark-theme) .ezd-riyal:not(.is-text-currency) { filter: brightness(0) invert(1); }
+// BUG-4535: SAR (#0F172B) needs it as much as the riyal sign.
+:host-context(.dark-theme) .ezd-riyal { filter: brightness(0) invert(1); }
 
 .ezd-paybar {
   display: flex;

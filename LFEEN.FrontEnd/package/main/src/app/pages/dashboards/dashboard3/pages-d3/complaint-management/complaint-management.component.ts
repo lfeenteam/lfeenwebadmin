@@ -13,8 +13,7 @@ import { ClientRatingsComponent } from './components/client-ratings/client-ratin
 import { EmployeeComplaintsComponent } from './components/employee-complaints/employee-complaints.component';
 import { TabsFilterComponent, BuildFilterOption } from '../all-builds/tabs-filter/tabs-filter.component';
 import { ComplaintService } from './services/complaint.service';
-import { PermissionService } from '../../services/permission.service';
-import { AssignableEmployee, COMPLAINT_PERMISSION_PREFIXES, CLIENT_TICKETS_PAGE_SIZE, CLIENT_TICKET_DEPARTMENT_OPTIONS, CLIENT_TICKET_PRIORITY_OPTIONS, CLIENT_TICKET_STATUS_OPTIONS, Complaint, ComplaintTab, HOST_TICKETS_PAGE_SIZE, HOST_TICKET_DEPARTMENT_OPTIONS, HOST_TICKET_PRIORITY_OPTIONS, HOST_TICKET_SOURCE_OPTIONS, HOST_TICKET_STATUS_OPTIONS, hostTicketsIsOpen, RESOLVED_TICKETS_PAGE_SIZE, RESOLVED_TYPE_OPTIONS, TicketPropertyFilterItem, TicketSource, clientTicketStatusesFor, initialComplaintTab, visibleComplaintTabs } from './interfaces/complaint.model';
+import { AssignableEmployee, CLIENT_TICKETS_PAGE_SIZE, CLIENT_TICKET_DEPARTMENT_OPTIONS, CLIENT_TICKET_PRIORITY_OPTIONS, CLIENT_TICKET_STATUS_OPTIONS, Complaint, ComplaintTab, HOST_TICKETS_PAGE_SIZE, HOST_TICKET_DEPARTMENT_OPTIONS, HOST_TICKET_PRIORITY_OPTIONS, HOST_TICKET_SOURCE_OPTIONS, HOST_TICKET_STATUS_OPTIONS, hostTicketsIsOpen, RESOLVED_TICKETS_PAGE_SIZE, RESOLVED_TYPE_OPTIONS, TicketPropertyFilterItem, TicketSource, clientTicketStatusesFor, initialComplaintTab, ticketActions, visibleComplaintTabs } from './interfaces/complaint.model';
 import { ClientSupportHubService } from '../../services/client-support-hub.service';
 import { LoginService } from '../../services/login/login.service';
 import { DashboardEmptyComponent } from 'src/app/components/dashboard3/dashboard-empty/dashboard-empty.component';
@@ -46,10 +45,16 @@ export class ComplaintManagementComponent implements OnDestroy {
   private route = inject(ActivatedRoute);
   private hub = inject(ClientSupportHubService);
   private toastr = inject(ToastrService);
-  private perms = inject(PermissionService);
-  /** BUG-2739: the "a reply assigns it to you" hint only matters to admins who can reply. */
-  readonly canManage = computed(() => this.perms.canWrite(COMPLAINT_PERMISSION_PREFIXES));
   private login = inject(LoginService);
+  /** BUG-2739 / BUG-4117: the "a reply assigns it to you" hint shows on the open tickets tabs only
+   * to admins whose reply really does that — they can reply, and assign (host ticket) or claim
+   * (client ticket) in that ticket's own module. */
+  readonly showAssignHint = computed(() => {
+    const tab = this.activeTab();
+    if (tab !== 'hosts' && tab !== 'customers') return false;
+    const can = ticketActions(this.login.permissions(), tab === 'hosts' ? 'host' : 'customer');
+    return can.reply && (tab === 'hosts' ? can.assign : can.claim);
+  });
   /** BUG-4124: only the tabs whose API this admin's role may read. */
   readonly visibleTabs = computed(() => visibleComplaintTabs(this.login.permissions()));
   private hubSubs = new Subscription();
@@ -298,6 +303,7 @@ export class ComplaintManagementComponent implements OnDestroy {
     this.watchListLoads();
     this.loadTabData(this.activeTab());
     this.loadHostBadgeCount();
+    this.loadCustomerBadgeCount();
     this.watchLiveUpdates();
     this.watchHostPropertySearch();
     this.loadHostFilterSources();
@@ -716,6 +722,17 @@ export class ComplaintManagementComponent implements OnDestroy {
     this.service.getTickets({ isOpen: true, page: 1, pageSize: 1 }).subscribe({
       // Never overwrite a count the hosts list already set (it may carry filters).
       next: res => { if (this.hostTotalCount() === null) this.hostTotalCount.set(res.totalCount); },
+      error: () => { /* badge stays blank */ },
+    });
+  }
+
+  /** BUG-3902: same for the customers badge when the page opens on another tab
+   * (?tab=hosts / ?tab=resolved) — the open-ticket count, like the customers list sends. */
+  private loadCustomerBadgeCount(): void {
+    if (this.activeTab() === 'customers' || !this.visibleTabs().includes('customers')) return;
+    this.service.getClientTickets({ isOpen: true, page: 1, pageSize: 1 }).subscribe({
+      // Never overwrite a count the customers list already set (it may carry filters).
+      next: res => { if (this.customerTotalCount() === null) this.customerTotalCount.set(res.totalCount); },
       error: () => { /* badge stays blank */ },
     });
   }

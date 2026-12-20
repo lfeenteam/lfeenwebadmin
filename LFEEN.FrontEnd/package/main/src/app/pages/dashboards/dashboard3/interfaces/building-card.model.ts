@@ -30,7 +30,10 @@ export interface BuildingCardItem {
   typeIconKey?: string | null;
   typeIconUrl?: string | null;
   units: number;
-  /** Percentage 0..100 of the building's units that are occupied (see occupancyPercent). */
+  /**
+   * Occupancy 0..100: the API's 30-day `occupancyPercent` (BUG-3913) — the value the
+   * "highest occupancy" sort uses — or, on an API without it, the share of occupied units (BUG-4488).
+   */
   occupancy: number;
   bookings: number;
   lastUpdate: string;
@@ -69,6 +72,11 @@ export interface PropertyApiItem {
   district: string | null;
   /** Number of occupied units (a count, not a percentage). */
   occupancyCount: number;
+  /**
+   * BUG-3913: booked ÷ sellable nights of all the building's units over the last 30 days
+   * (Confirmed/Completed), 0..100 — what `sortBy=occupancy` orders by; absent on older APIs.
+   */
+  occupancyPercent?: number | null;
   activeBookingsCount: number;
   isActive: boolean;
   banReason?: string | null;

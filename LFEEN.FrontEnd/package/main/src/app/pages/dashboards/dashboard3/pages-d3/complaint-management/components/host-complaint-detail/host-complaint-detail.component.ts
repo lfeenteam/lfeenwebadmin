@@ -12,12 +12,11 @@ import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { ToastrService } from 'ngx-toastr';
 import { ComplaintService } from '../../services/complaint.service';
 import {
-  AR_DATE_LOCALE, COMPLAINT_PERMISSION_PREFIXES, ComplaintStatus, TICKET_ATTACHMENT_ACCEPT, TICKET_ATTACHMENT_MAX_BYTES,
+  AR_DATE_LOCALE, ComplaintStatus, TICKET_ATTACHMENT_ACCEPT, TICKET_ATTACHMENT_MAX_BYTES,
   TICKET_ATTACHMENT_NAME_MAX_LENGTH, TICKET_ATTACHMENT_URL_FRESH_MS, TicketAttachment, TicketDetail, TicketMessage,
-  findTicketAttachment, isClosedTicketStatus, ticketAccount, ticketAttachmentRejection,
+  findTicketAttachment, isClosedTicketStatus, ticketAccount, ticketActions, ticketAttachmentRejection,
   ticketClosure, ticketLastUpdate,
 } from '../../interfaces/complaint.model';
-import { PermissionService } from '../../../../services/permission.service';
 import { PageTitleOverrideService } from '../../../../services/page-title-override.service';
 import { LoginService } from '../../../../services/login/login.service';
 import { DashboardEmptyComponent } from '../../../../../../../components/dashboard3/dashboard-empty/dashboard-empty.component';
@@ -48,10 +47,14 @@ export class HostComplaintDetailComponent implements OnInit, OnDestroy {
   private loginService = inject(LoginService);
   private toastr = inject(ToastrService);
   private destroyRef = inject(DestroyRef);
-  private perms = inject(PermissionService);
-  /** BUG-2739: view-only admins can read the ticket but not reply to or close it. Kept
-   * apart from readOnly so an open ticket isn't shown with the "closed" banner. */
-  readonly canManage = computed(() => this.perms.canWrite(COMPLAINT_PERMISSION_PREFIXES));
+  /** BUG-2739 / BUG-4117: what this admin may do on a host ticket, one MerchantTickets
+   * permission per action — kept apart from readOnly so an open ticket isn't shown with
+   * the "closed" banner to a view-only admin. */
+  private readonly actions = computed(() => ticketActions(this.loginService.permissions(), 'host'));
+  /** «الرد الرسمي» and its send / attach — MerchantTickets.Reply. */
+  readonly canReply = computed(() => this.actions().reply);
+  /** «إغلاق وحل الشكوى» here and in the page header — MerchantTickets.Update. */
+  readonly canClose = computed(() => this.actions().update);
   /** BUG-4108: the account name links to its page only for admins who can open account-management. */
   private readonly canOpenAccounts = computed(() =>
     canAccessPage(PAGE_ACCESS.accounts, this.loginService.permissions(), this.loginService.sidebar()));
@@ -108,9 +111,9 @@ export class HostComplaintDetailComponent implements OnInit, OnDestroy {
 
     // Tell the page header (outside this component) to hide "Close & resolve" unless a ticket
     // is actually on screen (not while loading, not found or failed — BUG-2813), on a finished
-    // ticket, or for an admin who can't write tickets (BUG-2739).
+    // ticket, or for an admin who can't close tickets (BUG-2739, BUG-4117: MerchantTickets.Update).
     effect(() => this.service.detailReadOnly.set(
-      this.loadState() !== 'ready' || this.isClosed() || !this.canManage()));
+      this.loadState() !== 'ready' || this.isClosed() || !this.canClose()));
   }
 
   ngOnInit(): void {
@@ -181,8 +184,9 @@ export class HostComplaintDetailComponent implements OnInit, OnDestroy {
     this.loadState.set('loading');
   }
 
-  private get canWrite(): boolean {
-    return this.loadState() === 'ready' && !!this.ticket() && !!this.ticketId && !this.readOnly() && this.canManage();
+  /** A ticket is on screen and still open — whether this admin may act on it is checked apart. */
+  private get isWritable(): boolean {
+    return this.loadState() === 'ready' && !!this.ticket() && !!this.ticketId && !this.readOnly();
   }
 
   ngOnDestroy(): void {
@@ -464,7 +468,7 @@ export class HostComplaintDetailComponent implements OnInit, OnDestroy {
   sendReply(): void {
     const body = this.replyText.trim();
     const attachment = this.selectedFile();
-    if ((!body && !attachment) || this.sendingReply() || !this.canWrite) return;
+    if ((!body && !attachment) || this.sendingReply() || !this.isWritable || !this.canReply()) return;
 
     // Pin the target once: the whole assign → reply → refresh chain goes to the
     // ticket that was on screen when the admin pressed send.
@@ -531,10 +535,12 @@ export class HostComplaintDetailComponent implements OnInit, OnDestroy {
   }
 
   /** Assigns the ticket to the current user only when they actually reply — merely
-   * viewing the ticket must not claim it and lock out reassignment. */
+   * viewing the ticket must not claim it and lock out reassignment. BUG-4117: skipped without
+   * MerchantTickets.Assign — the API would refuse it, and the reply doesn't need it (the API
+   * takes a reply on any open ticket, assigned or not). */
   private assignToCurrentUserIfUnassigned(id: string): Promise<void> {
     const t = this.ticket();
-    if (!t || t.assignedAdminUserId) return Promise.resolve();
+    if (!t || t.assignedAdminUserId || !this.actions().assign) return Promise.resolve();
     const user = this.loginService.getUser();
     if (!user?.userId) return Promise.resolve();
 
@@ -556,7 +562,7 @@ export class HostComplaintDetailComponent implements OnInit, OnDestroy {
   openCloseDialog(): void {
     // The header "resolve" button doesn't know the page state — never offer to
     // close a ticket that failed to load, doesn't exist, or is still loading.
-    if (!this.canWrite) return;
+    if (!this.isWritable || !this.canClose()) return;
     this.closeError.set(null);
     this.showCloseDialog.set(true);
   }
@@ -575,11 +581,13 @@ export class HostComplaintDetailComponent implements OnInit, OnDestroy {
   }
 
   confirmClose(): void {
-    if (this.closingTicket() || !this.canWrite) return;
+    if (this.closingTicket() || !this.isWritable || !this.canClose()) return;
     const id = this.ticketId;
     this.closingTicket.set(true);
     this.closeError.set(null);
-    this.service.updateTicketStatus(id, '5', this.closeNote.trim() || undefined).subscribe({
+    // BUG-4117: the status goes by name — the API now hands it to the core as-is, and the core
+    // reads names ('Closed' is 5 in mapTicketStatus, the same outcome as before).
+    this.service.updateTicketStatus(id, 'Closed', this.closeNote.trim() || undefined).subscribe({
       next: () => {
         if (id !== this.ticketId) return;
         this.closingTicket.set(false);

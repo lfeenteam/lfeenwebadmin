@@ -1,5 +1,5 @@
 import {
-  ADD_ROLE_PERMISSIONS, BOOKING_CANCEL_PERMISSION, REVIEW_PERMISSION,
+  ADD_ROLE_PERMISSIONS, BOOKING_CANCEL_PERMISSION, COMPLAINTS_MANAGE_PERMISSION, REVIEW_PERMISSION,
   canToggleActive, canWriteModule, hasAllPermissions, hasPermission, moduleActions,
 } from './page-access';
 
@@ -29,6 +29,13 @@ describe('exact action permissions (BUG-4116)', () => {
     expect(hasPermission(updateOnly, BOOKING_CANCEL_PERMISSION)).toBeFalse();
     // CancelFullRefund is its own permission, not Cancel
     expect(hasPermission(['Bookings.CancelFullRefund'], BOOKING_CANCEL_PERMISSION)).toBeFalse();
+  });
+
+  it('managing a complaint against an employee needs Complaints.Manage (BUG-4119)', () => {
+    expect(hasPermission(['Complaints.View', 'Complaints.Manage'], COMPLAINTS_MANAGE_PERMISSION)).toBeTrue();
+    expect(hasPermission(['Complaints.View'], COMPLAINTS_MANAGE_PERMISSION)).toBeFalse();
+    // Ticket write permissions open the complaints page but not these actions
+    expect(hasPermission(['ClientTickets.Reply', 'MerchantTickets.Assign'], COMPLAINTS_MANAGE_PERMISSION)).toBeFalse();
   });
 
   it('adding a role needs Roles.Create alone (BUG-4286: role + permissions in one request)', () => {

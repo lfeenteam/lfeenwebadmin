@@ -37,15 +37,38 @@ export function isChunkLoadError(error: unknown): boolean {
 /**
  * First failure for a page → reload straight to that page (a new deploy usually fixes it).
  * The same page failing again soon after that reload → stop and show the error with a retry.
+ * Offline → never reload: the browser would replace the whole app with its own
+ * "no internet" page (BUG-4519); show the error instead.
  */
 export function chunkRecoveryAction(
   url: string,
   lastRetry: ChunkRetry | null,
-  now: number
+  now: number,
+  online = true
 ): 'reload' | 'show-error' {
+  if (!online) return 'show-error';
   const retriedRecently =
     !!lastRetry && lastRetry.url === url && now - lastRetry.at >= 0 && now - lastRetry.at < CHUNK_RETRY_WINDOW_MS;
   return retriedRecently ? 'show-error' : 'reload';
+}
+
+/**
+ * ErrorHandler (dynamic imports outside navigation, e.g. a dialog): reload at most once per
+ * retry window, and never offline (BUG-4519). The stored time survives the reload, so a chunk
+ * that keeps failing no longer reloads the page on every click.
+ */
+export function canReloadForChunkError(lastReloadAt: number | null, now: number, online: boolean): boolean {
+  if (!online) return false;
+  if (lastReloadAt === null) return true;
+  const elapsed = now - lastReloadAt;
+  return elapsed < 0 || elapsed >= CHUNK_RETRY_WINDOW_MS;
+}
+
+/** The stored reload time; an older build stored '1', which reads as long ago. */
+export function parseReloadAt(raw: string | null): number | null {
+  if (!raw) return null;
+  const value = Number(raw);
+  return Number.isFinite(value) ? value : null;
 }
 
 export function parseChunkRetry(raw: string | null): ChunkRetry | null {

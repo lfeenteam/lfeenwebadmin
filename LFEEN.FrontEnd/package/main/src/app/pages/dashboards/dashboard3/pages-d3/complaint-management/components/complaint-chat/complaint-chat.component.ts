@@ -7,8 +7,7 @@ import { TablerIconsModule } from 'angular-tabler-icons';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { Subscription, finalize } from 'rxjs';
 import { ToastrService } from 'ngx-toastr';
-import { CLIENT_TICKET_STATUS, COMPLAINT_PERMISSION_PREFIXES, ChatMessage, ClientChatMessage, Complaint, isClosedTicketStatus } from '../../interfaces/complaint.model';
-import { PermissionService } from '../../../../services/permission.service';
+import { CLIENT_TICKET_STATUS, ChatMessage, ClientChatMessage, Complaint, isClosedTicketStatus, ticketActions } from '../../interfaces/complaint.model';
 import { ComplaintService } from '../../services/complaint.service';
 import { ClientSupportHubService, NewMessageEvent } from '../../../../services/client-support-hub.service';
 import { LoginService } from '../../../../services/login/login.service';
@@ -52,9 +51,21 @@ export class ComplaintChatComponent implements OnChanges, OnDestroy, AfterViewCh
   private toastr = inject(ToastrService);
   private hub = inject(ClientSupportHubService);
   private loginService = inject(LoginService);
-  private perms = inject(PermissionService);
-  /** BUG-2739: view-only admins can read the chat but not reply to or close it. */
-  readonly canManage = computed(() => this.perms.canWrite(COMPLAINT_PERMISSION_PREFIXES));
+  /** BUG-2739 / BUG-4117: what this admin may do on a client ticket, one ClientTickets
+   * permission per action — Complaints.* or MerchantTickets.* no longer open anything here. */
+  private readonly actions = computed(() => ticketActions(this.loginService.permissions(), 'customer'));
+  /** The reply box — ClientTickets.Reply. */
+  readonly canReply = computed(() => this.actions().reply);
+  /** «إغلاق وحل الشكوى» — ClientTickets.Update. */
+  readonly canClose = computed(() => this.actions().update);
+  /**
+   * BUG-4117: the API takes an agent's reply only once the ticket is with an agent (400
+   * TICKET_NOT_ASSIGNED while it is still with the bot). Replying claims an unassigned ticket
+   * first, which needs ClientTickets.Claim — without it the reply box gives way to a notice.
+   */
+  get replyNeedsAssignee(): boolean {
+    return !!this.complaint && !this.complaint.assignedAdminName && !this.actions().claim;
+  }
   /** BUG-4107: the client's profile link shows only for admins who can open the clients page. */
   private readonly canOpenClients = computed(() =>
     canAccessPage(PAGE_ACCESS.clients, this.loginService.permissions(), this.loginService.sidebar()));
@@ -254,11 +265,13 @@ export class ComplaintChatComponent implements OnChanges, OnDestroy, AfterViewCh
   }
 
   /** Claims the ticket for the current agent only when they actually reply — merely
-   * opening the chat (e.g. by mistake) must not claim it and lock out other agents. */
+   * opening the chat (e.g. by mistake) must not claim it and lock out other agents.
+   * BUG-4117: skipped without ClientTickets.Claim — the API would refuse it, and closing
+   * doesn't need it (the API closes a ticket whoever holds it). */
   private claimTicketIfUnassigned(): Promise<void> {
     // assignedAdminUserId is never populated for client tickets (the backend only
     // returns the assignee's name) — guard on the name instead.
-    if (!this.complaint || this.complaint.assignedAdminName) return Promise.resolve();
+    if (!this.complaint || this.complaint.assignedAdminName || !this.actions().claim) return Promise.resolve();
     const user = this.loginService.getUser();
     if (!user?.userId) return Promise.resolve();
 
@@ -428,7 +441,7 @@ export class ComplaintChatComponent implements OnChanges, OnDestroy, AfterViewCh
   }
 
   onResolve(): void {
-    if (!this.canManage() || this.readOnly) return;
+    if (!this.canClose() || this.readOnly) return;
     this.closeError.set(null);
     this.showCloseDialog.set(true);
   }
@@ -447,7 +460,7 @@ export class ComplaintChatComponent implements OnChanges, OnDestroy, AfterViewCh
   }
 
   confirmClose(): void {
-    if (this.closingTicket() || !this.complaint || !this.canManage() || this.readOnly) return;
+    if (this.closingTicket() || !this.complaint || !this.canClose() || this.readOnly) return;
     this.closingTicket.set(true);
     this.closeError.set(null);
     const note = this.closeNote.trim() || undefined;
@@ -474,7 +487,7 @@ export class ComplaintChatComponent implements OnChanges, OnDestroy, AfterViewCh
 
   send(): void {
     const text = this.messageText.trim();
-    if (!text || this.sending() || !this.canManage() || this.readOnly) return;
+    if (!text || this.sending() || !this.canReply() || this.replyNeedsAssignee || this.readOnly) return;
     // BUG-3905: stop an over-long reply here (button and Enter both land in send())
     // and keep the text so the agent can shorten it.
     if (text.length > this.maxMessageLength) {

@@ -110,14 +110,17 @@
   background: var(--d3-pink-700);
 }
 
-.host-profile h2 {
+// BUG-4539: the ticket page's party names are h3 (under the "Parties" h2) and are styled by
+// class; the bare h2 selector stays for the employee-complaint page, which shares this file.
+.host-profile h2,
+.host-profile .host-name-row {
   margin: 0;
   font-size: 15px;
   font-weight: 700;
   color: var(--d3-ink-900);
 }
 
-.host-profile h2.host-name-row {
+.host-profile .host-name-row {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
@@ -244,7 +247,10 @@
   line-height: 1.8;
 }
 
+// BUG-4539: .message-title is the ticket page's problem heading (h2); h3 stays for the
+// employee-complaint page, which shares this file.
 .message-card h3,
+.message-card .message-title,
 .attachment-section h3,
 .reply-section h3 {
   margin: 0 0 12px;
@@ -1001,7 +1007,8 @@ $hd-ease: cubic-bezier(0.22, 1, 0.36, 1);
     background: var(--d3-ink-0);
     color: var(--d3-ink-700);
 
-    h3 {
+    h3,
+    .message-title {
       margin-bottom: 8px;
       font-size: 18px;
       font-weight: 900;
@@ -1215,7 +1222,8 @@ $hd-ease: cubic-bezier(0.22, 1, 0.36, 1);
       border-top: 1px solid var(--d3-ink-100);
     }
 
-    h2 {
+    h2,
+    .host-name-row {
       font-size: 14px;
       font-weight: 800;
     }

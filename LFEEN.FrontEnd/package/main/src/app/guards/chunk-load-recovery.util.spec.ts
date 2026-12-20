@@ -1,8 +1,10 @@
 import {
   CHUNK_RETRY_WINDOW_MS,
+  canReloadForChunkError,
   chunkRecoveryAction,
   isChunkLoadError,
   parseChunkRetry,
+  parseReloadAt,
 } from './chunk-load-recovery.util';
 
 describe('chunk-load-recovery.util (BUG-4035)', () => {
@@ -35,6 +37,24 @@ describe('chunk-load-recovery.util (BUG-4035)', () => {
     const last = { url: '/ar/d3/bookings', at: 1000 };
     expect(chunkRecoveryAction('/ar/d3/users', last, 2000)).toBe('reload');
     expect(chunkRecoveryAction('/ar/d3/bookings', last, 1000 + CHUNK_RETRY_WINDOW_MS)).toBe('reload');
+  });
+
+  it('never reloads offline, even on the first failure (BUG-4519)', () => {
+    expect(chunkRecoveryAction('/ar/d3/settlements', null, 1000, false)).toBe('show-error');
+    const other = { url: '/ar/d3/users', at: 1000 };
+    expect(chunkRecoveryAction('/ar/d3/settlements', other, 2000, false)).toBe('show-error');
+    expect(chunkRecoveryAction('/ar/d3/settlements', null, 1000, true)).toBe('reload');
+  });
+
+  it('ErrorHandler reloads once per window and never offline (BUG-4519)', () => {
+    expect(canReloadForChunkError(null, 1000, true)).toBeTrue();
+    expect(canReloadForChunkError(null, 1000, false)).toBeFalse();
+    expect(canReloadForChunkError(1000, 1000 + 5000, true)).toBeFalse();
+    expect(canReloadForChunkError(1000, 1000 + CHUNK_RETRY_WINDOW_MS, true)).toBeTrue();
+    // The '1' an older build stored reads as long ago.
+    expect(canReloadForChunkError(parseReloadAt('1'), Date.now(), true)).toBeTrue();
+    expect(parseReloadAt(null)).toBeNull();
+    expect(parseReloadAt('x')).toBeNull();
   });
 
   it('reads only a valid stored retry', () => {

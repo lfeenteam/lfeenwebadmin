@@ -3,3 +3,6 @@
   display: block;
   min-width: 0;
 }
+
+// BUG-4535: the riyal SVGs paint dark inside <img>; Tailwind has no dark variant here.
+:host-context(.dark-theme) .d3-ct-riyal { filter: brightness(0) invert(1); }

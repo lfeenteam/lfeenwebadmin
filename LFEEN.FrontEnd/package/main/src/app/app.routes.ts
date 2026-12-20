@@ -1086,7 +1086,8 @@ export const routes: Routes = [
               },
               {
                 // A complaint against an employee (api/complaints) — not a ticket, so it
-                // has its own read-only page and no "Close & resolve" button (BUG-2813).
+                // has its own page (BUG-2813). Read-only with Complaints.View; status,
+                // investigator and notes need Complaints.Manage, checked on the page (BUG-4119).
                 path: 'complaints/employee/:id',
                 canActivate: [authGuard, pageAccessGuard('complaints')],
                 loadComponent: () =>

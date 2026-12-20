@@ -10,7 +10,7 @@
       (tabChange)="setTab($event)">
     </app-complaint-tabs-bar>
 
-    @if ((activeTab() === 'customers' || activeTab() === 'hosts') && canManage()) {
+    @if (showAssignHint()) {
       <div class="assign-warning">
         <i-tabler name="info-circle" class="icon-16"></i-tabler>
         <span>{{ 'd3.complaints.table.assignHint' | translate }}</span>

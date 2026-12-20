@@ -1,7 +1,7 @@
 import { Injectable, inject, signal } from '@angular/core';
 import { HttpClient, HttpErrorResponse, HttpParams } from '@angular/common/http';
 import { EMPTY, Observable, delay, expand, map, of, reduce } from 'rxjs';
-import { isClosedTicketStatus, AssignableEmployee, AssignableEmployeePage, AssignClientTicketRequest, AssignTicketRequest, ChatMessage, ClientChatMessageOption, ClientChatMessageOptions, ClientChat,ClientChatMessage, ClientTicket, ClientTicketDetail, ClientTicketListResponse, ClientTicketMessage, ClientTicketMessagesPage, ClientTicketMessageAttachment, ClientTicketQueryParams, ClientTicketQueueQueryParams, Complaint, ComplaintStatus, AR_DATE_LOCALE, EmployeeComplaintDetail, EmployeeComplaintListItem, EmployeeComplaintListResponse, EmployeeComplaintQueryParams, Ticket, TicketActionResult, TicketDetail, TicketListResponse, ResolvedOutcome, TicketPropertyFilterItem, TicketQueryParams, TicketsOverviewItem, TicketsOverviewQueryParams, TicketsOverviewResponse, UpdateClientTicketStatusRequest, UpdateStatusRequest, ticketAccount, ticketClient, ticketCloserOf } from '../interfaces/complaint.model';
+import { isClosedTicketStatus, AssignableEmployee, AssignableEmployeePage, AssignClientTicketRequest, AssignTicketRequest, ChatMessage, ClientChatMessageOption, ClientChatMessageOptions, ClientChat,ClientChatMessage, ClientTicket, ClientTicketDetail, ClientTicketListResponse, ClientTicketMessage, ClientTicketMessagesPage, ClientTicketMessageAttachment, ClientTicketQueryParams, ClientTicketQueueQueryParams, Complaint, ComplaintStatus, AR_DATE_LOCALE, EmployeeComplaintDetail, EmployeeComplaintListItem, EmployeeComplaintListResponse, EmployeeComplaintQueryParams, UpdateEmployeeComplaintStatusRequest, Ticket, TicketActionResult, TicketDetail, TicketListResponse, ResolvedOutcome, TicketPropertyFilterItem, TicketQueryParams, TicketsOverviewItem, TicketsOverviewQueryParams, TicketsOverviewResponse, UpdateClientTicketStatusRequest, UpdateStatusRequest, ticketAccount, ticketClient, ticketCloserOf } from '../interfaces/complaint.model';
 import { ClientRatingByAgentItem, ClientRatingByAgentQueryParams, ClientRatingListResponse, ClientRatingQueryParams } from '../interfaces/ratings.model';
 import { PaginatedEmployeeResponse } from '../../../interfaces/department.model';
 import { PaginatedPropertyResponse } from '../../../interfaces/building-card.model';
@@ -85,6 +85,23 @@ export class ComplaintService {
   /** A complaint against an employee (ComplaintCreated notifications) — not a ticket. */
   getEmployeeComplaintById(id: string): Observable<EmployeeComplaintDetail> {
     return this.http.get<EmployeeComplaintDetail>(`${environment.apiBaseUrl}/api/complaints/${id}`);
+  }
+
+  // Managing a complaint against an employee (Complaints.Manage, BUG-4119). Each call answers
+  // { success, message } without the complaint, so the page re-reads it afterwards.
+
+  /** Leaving out resolutionSummary keeps the stored one (needed for Resolved / Dismissed). */
+  updateEmployeeComplaintStatus(id: string, body: UpdateEmployeeComplaintStatusRequest): Observable<void> {
+    return this.http.patch<void>(`${environment.apiBaseUrl}/api/complaints/${id}/status`, body);
+  }
+
+  /** null removes the investigator. The accused employee can't be the investigator (400). */
+  assignEmployeeComplaint(id: string, investigatorUserId: string | null): Observable<void> {
+    return this.http.patch<void>(`${environment.apiBaseUrl}/api/complaints/${id}/assign`, { investigatorUserId });
+  }
+
+  addEmployeeComplaintNote(id: string, note: string): Observable<void> {
+    return this.http.post<void>(`${environment.apiBaseUrl}/api/complaints/${id}/notes`, { note });
   }
 
   /** Complaints filed by clients/hosts against employees (GET /api/complaints). The list's

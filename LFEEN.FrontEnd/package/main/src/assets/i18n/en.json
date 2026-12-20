@@ -6464,7 +6464,8 @@
         "sendBtn": "Send reply",
         "sending": "Sending reply…",
         "resolveBtn": "Close & Resolve",
-        "tooLong": "The message must not exceed 4,000 characters"
+        "tooLong": "The message must not exceed 4,000 characters",
+        "replyNeedsAssignee": "You can't reply to this ticket until it is assigned to an agent, because you don't have permission to claim tickets."
       },
       "closeDialog": {
         "title": "Close and resolve complaint",
@@ -6575,6 +6576,46 @@
           "Dissatisfaction": "Dissatisfied with the service",
           "Other": "Other",
           "Unknown": "Unspecified reason"
+        },
+        "manage": {
+          "startReview": "Start review",
+          "resolve": "Resolve",
+          "dismiss": "Dismiss",
+          "reopen": "Reopen",
+          "resolveTitle": "Resolve the complaint",
+          "dismissTitle": "Dismiss the complaint",
+          "summaryDesc": "Write a summary of how the complaint ended. It is kept internally and not sent to the complainant.",
+          "summaryPlaceholder": "e.g. Reviewed the conversation, spoke with the employee and took the appropriate action.",
+          "summaryRequired": "Please write the resolution summary.",
+          "tooLong": "The text is longer than the allowed limit ({{max}} characters).",
+          "statusChanged": "The complaint is now \"{{status}}\".",
+          "statusError": "Couldn't change the complaint's status. Please try again.",
+          "assignInvestigator": "Assign investigator",
+          "changeInvestigator": "Change investigator",
+          "assignTitle": "Assign an investigator",
+          "assignDesc": "Choose the employee who will investigate this complaint. They will be notified.",
+          "searchPlaceholder": "Search by name or email",
+          "loadingEmployees": "Loading employees…",
+          "employeesError": "Couldn't load the employees.",
+          "noEmployees": "No employees match the search.",
+          "loadMore": "Show more",
+          "assignConfirm": "Assign",
+          "unassign": "Remove investigator",
+          "assigned": "{{name}} is now investigating the complaint.",
+          "unassigned": "The investigator was removed.",
+          "assignError": "Couldn't assign the investigator. Please try again.",
+          "block": {
+            "accused": "Employee complained about",
+            "current": "Current investigator",
+            "inactive": "Inactive"
+          },
+          "notesTitle": "Internal notes",
+          "notesHint": "Not shown to the complainant",
+          "noNotes": "No notes yet.",
+          "notePlaceholder": "Add an internal note about the investigation…",
+          "addNote": "Add note",
+          "noteAdded": "The note was added.",
+          "noteError": "Couldn't add the note. Please try again."
         }
       },
       "employeeList": {
@@ -6882,6 +6923,15 @@
         "reasonRequiredError": "Please enter the reason for cancellation.",
         "dismissBtn": "Back",
         "confirmBtn": "Confirm Cancellation",
+        "reasonCounter": "{{count}} / {{max}} characters",
+        "errors": {
+          "reasonTooLong": "The cancellation reason can't be longer than {{max}} characters.",
+          "notFound": "The booking couldn't be found. The list was refreshed, please try again.",
+          "hostBooking": "This booking was created by the host and can't be managed from the admin panel.",
+          "alreadyCheckedIn": "The booking can't be cancelled more than 30 minutes after the guest checked in.",
+          "notCancellable": "The booking's current status doesn't allow cancelling it.",
+          "notCancellableStatus": "The booking can't be cancelled because its status is \"{{status}}\"."
+        },
         "fullRefund": {
           "toggle": "Cancel with full refund",
           "hint": "Refunds 100% to the guest, overriding the cancellation policy.",
@@ -6894,7 +6944,7 @@
             "goodwill": "Goodwill"
           },
           "documentationOnly": "The classification is recorded for documentation only.",
-          "reasonCounter": "{{count}} / at least {{min}} characters",
+          "reasonCounter": "{{count}} / {{max}} characters (at least {{min}})",
           "faultRequired": "Please choose an override reason.",
           "reasonTooShort": "The cancellation reason must be at least {{min}} characters for a full refund.",
           "forbidden": "You don't have permission to cancel with a full refund."
@@ -9708,6 +9758,7 @@
       },
       "types": {
         "ComplaintCreated": "New complaint",
+        "ComplaintAssignedToYou": "Assigned to investigate a complaint",
         "PropertyReviewRequested": "Property review",
         "UnitReviewRequested": "Unit review",
         "MerchantRegistrationRequested": "Merchant registration",

@@ -3,7 +3,8 @@
   <!-- Header -->
   <header class="ab-head ab-rise" style="--d: 0">
     <div>
-      <h2>{{ 'd3.allUnits.title' | translate }}</h2>
+      <!-- BUG-4539: the page h1 (page header) already carries this title; a second heading duplicated it. -->
+      <p class="ab-head__title">{{ 'd3.allUnits.title' | translate }}</p>
       <p>{{ 'd3.allUnits.layout.subtitle' | translate }}</p>
     </div>
     <div class="ab-tools">

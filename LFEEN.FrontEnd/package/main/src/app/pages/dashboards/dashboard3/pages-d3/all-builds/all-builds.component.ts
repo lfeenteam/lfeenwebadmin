@@ -9,7 +9,7 @@ import { CardsBuildsComponent } from './cards-builds/cards-builds.component';
 import { DashboardLoadingComponent } from 'src/app/components/dashboard3/dashboard-loading/dashboard-loading.component';
 import { DashboardEmptyComponent } from 'src/app/components/dashboard3/dashboard-empty/dashboard-empty.component';
 import { MetricCard, TabOption, ViewMode, BuildFilterOption } from '../../interfaces/dashboard-sub-header.model';
-import { BuildingReviewService } from '../../services/building-review.service';
+import { BuildingReviewService, BuildingSortOrder } from '../../services/building-review.service';
 import { ShellScrollRestorationService } from '../../services/shell-scroll-restoration.service';
 import { MaterialModule } from 'src/app/material.module';
 import { forkJoin, skip } from 'rxjs';
@@ -22,6 +22,11 @@ import { RovingFocusDirective } from '../../directives/roving-focus.directive';
 
 /** The service's starting tab — left out of the URL. */
 const DEFAULT_BUILDING_TAB: BuildingTab = 'published';
+
+/** The sort dropdown's value as the service's order; anything unknown is "newest" (as before). */
+function toBuildingSort(value: string | undefined): BuildingSortOrder {
+  return value === 'oldest' || value === 'occupancy' ? value : 'newest';
+}
 
 @Component({
   selector: 'app-all-builds',
@@ -61,7 +66,8 @@ export class AllBuildsComponent implements OnInit, AfterViewInit, OnDestroy {
     status: 'all',
     city: this.buildingService.city() || 'all',
     type: this.buildingService.propertyTypeId() || 'all',
-    sort: this.buildingService.newestFirst() ? 'newest' : 'oldest'
+    // BUG-3913: "highest occupancy" is kept too (it used to come back as "newest").
+    sort: this.buildingService.sortOrder()
   };
   activeFilters: Record<string, string> | undefined = { ...this.selectedFilters };
   /** Table first; photo cards one click away. */
@@ -389,14 +395,9 @@ export class AllBuildsComponent implements OnInit, AfterViewInit, OnDestroy {
     return getVisiblePages(this.currentPage, this.totalPages);
   }
 
+  /** BUG-3913: in the server's order — every sort, "highest occupancy" included, is done by the API. */
   get filteredBuildings(): BuildingCardItem[] {
-    let buildings = this.allBuildings;
-
-    if (this.selectedFilters['sort'] === 'occupancy') {
-      buildings = [...buildings].sort((a, b) => b.occupancy - a.occupancy);
-    }
-
-    return buildings;
+    return this.allBuildings;
   }
 
   onTabChange(tab: string): void {
@@ -427,7 +428,7 @@ export class AllBuildsComponent implements OnInit, AfterViewInit, OnDestroy {
     this.activeFilters = reset;
     this.selectedFilters = reset;
     // Not via onFiltersChange: a stale status value there could switch the tab.
-    this.buildingService.setFilters({ city: '', propertyTypeId: '', newestFirst: reset['sort'] !== 'oldest' });
+    this.buildingService.setFilters({ city: '', propertyTypeId: '', sort: toBuildingSort(reset['sort']) });
   }
 
   onFiltersChange(filters: Record<string, string>): void {
@@ -441,7 +442,7 @@ export class AllBuildsComponent implements OnInit, AfterViewInit, OnDestroy {
     this.buildingService.setFilters({
       city: filters['city'] === 'all' ? '' : filters['city'],
       propertyTypeId: filters['type'] === 'all' ? '' : filters['type'],
-      newestFirst: filters['sort'] !== 'oldest'
+      sort: toBuildingSort(filters['sort'])
     });
   }
 
