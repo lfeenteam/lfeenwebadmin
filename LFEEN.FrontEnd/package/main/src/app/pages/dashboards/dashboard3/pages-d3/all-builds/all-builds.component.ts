@@ -12,7 +12,9 @@ import { MetricCard, TabOption, ViewMode, BuildFilterOption } from '../../interf
 import { BuildingReviewService, BuildingSortOrder } from '../../services/building-review.service';
 import { ShellScrollRestorationService } from '../../services/shell-scroll-restoration.service';
 import { MaterialModule } from 'src/app/material.module';
-import { forkJoin, skip } from 'rxjs';
+import { Subscription, catchError, forkJoin, of, skip } from 'rxjs';
+import { CoreService } from 'src/app/services/core.service';
+import { languageSwitches } from '../../utils/language-switch.util';
 import { formatNumber, getVisiblePages } from 'src/app/utils/pagination.util';
 import { AppPluralPipe } from 'src/app/pipes/app-plural.pipe';
 import { CountUpDirective } from '../../directives/count-up.directive';
@@ -55,6 +57,9 @@ export class AllBuildsComponent implements OnInit, AfterViewInit, OnDestroy {
   private route           = inject(ActivatedRoute);
   private router          = inject(Router);
   private destroyRef      = inject(DestroyRef);
+  private core            = inject(CoreService);
+  /** The cities/types request in flight — dropped when a newer one starts (language switch). */
+  private filterOptionsSub?: Subscription;
 
   activeTab: string          = this.buildingService.activeTab();
   // The service keeps search / city / type / sort across navigation (like the tab and page),
@@ -212,6 +217,12 @@ export class AllBuildsComponent implements OnInit, AfterViewInit, OnDestroy {
     if (!changed) this.buildingService.reload();
     this.loadFilterOptions();
 
+    // City and type names come back per Accept-Language — fetch them again on a language
+    // switch (BUG-4515, same as BUG-4155).
+    languageSwitches(this.translate, this.core.getLanguage())
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => this.loadFilterOptions());
+
     // Later query changes on this same page (the side menu, an in-app link).
     this.route.queryParamMap
       .pipe(skip(1), takeUntilDestroyed(this.destroyRef))
@@ -330,6 +341,7 @@ export class AllBuildsComponent implements OnInit, AfterViewInit, OnDestroy {
 
   ngOnDestroy(): void {
     this.resizeObs?.disconnect();
+    this.filterOptionsSub?.unsubscribe();
   }
 
   private placeThumbs(): void {
@@ -355,23 +367,34 @@ export class AllBuildsComponent implements OnInit, AfterViewInit, OnDestroy {
     this.buildingService.reload();
   }
 
+  /**
+   * Cities and types for the filter menus. Each request stands alone: one failing no longer
+   * empties the other menu, and a failed refetch keeps the menu it already has (BUG-4515).
+   */
   private loadFilterOptions(): void {
-    forkJoin({
-      cities: this.buildingService.getCities(),
-      types:  this.buildingService.getPropertyTypes()
+    this.filterOptionsSub?.unsubscribe();
+    this.filterOptionsSub = forkJoin({
+      cities: this.buildingService.getCities().pipe(catchError(() => of(null))),
+      types:  this.buildingService.getPropertyTypes().pipe(catchError(() => of(null)))
     }).subscribe({
       next: ({ cities, types }) => {
         this.filterOptions = this.filterOptions.map(filter => {
-          if (filter.id === 'city') {
+          if (filter.id === 'city' && cities) {
+            // A city is filtered by its name, which is per language: a city picked before a
+            // language switch (or kept by the service) stays listed, so the menu still shows
+            // what the list is filtered by instead of a false "All cities".
+            const picked = this.selectedFilters['city'];
+            const keepPicked = !!picked && picked !== 'all' && !cities.includes(picked);
             return {
               ...filter,
               items: [
                 { value: 'all', labelKey: 'd3.allBuilds.filters.options.all' },
+                ...(keepPicked ? [{ value: picked, labelKey: picked }] : []),
                 ...cities.map(city => ({ value: city, labelKey: city }))
               ]
             };
           }
-          if (filter.id === 'type') {
+          if (filter.id === 'type' && types) {
             return {
               ...filter,
               items: [

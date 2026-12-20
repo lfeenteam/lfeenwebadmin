@@ -1,7 +1,7 @@
 import { Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import * as signalR from '@microsoft/signalr';
-import { Subscription, firstValueFrom } from 'rxjs';
+import { Observable, Subscription, firstValueFrom, forkJoin, map } from 'rxjs';
 import { environment } from 'src/environments/environment';
 import { ToastrService } from 'ngx-toastr';
 import { CoreService } from 'src/app/services/core.service';
@@ -10,10 +10,18 @@ import { ENDLESS_HUB_RETRY, hubRetryDelay } from './hub-retry.util';
 import { AdminNotificationsService } from './admin-notifications.service';
 import {
   AdminNotification,
+  AdminNotificationList,
   AdminNotificationRealtimeEvent,
 } from '../interfaces/admin-notification.model';
 
-const PAGE_SIZE = 20;
+export const NOTIFICATIONS_PAGE_SIZE = 20;
+const PAGE_SIZE = NOTIFICATIONS_PAGE_SIZE;
+/** BUG-4517: the most "show older" pages a reopened list brings back at once (?pages=). */
+export const MAX_RESTORED_NOTIFICATION_PAGES = 10;
+
+function clampPages(pages: number): number {
+  return Number.isInteger(pages) && pages > 1 ? Math.min(pages, MAX_RESTORED_NOTIFICATION_PAGES) : 1;
+}
 // Coming back to a tab hidden longer than this refreshes page 1 + unread count,
 // since the browser may have throttled or dropped the hub connection meanwhile.
 const STALE_AFTER_HIDDEN_MS = 2 * 60 * 1000;
@@ -121,6 +129,12 @@ export class AdminNotificationsStore {
   private countFailed = false;
   private restartTimer: ReturnType<typeof setTimeout> | null = null;
   private restartAttempt = 0;
+  // BUG-4517: pages the "all" feed's next first-page load brings, asked for before the inbox's
+  // first load (a reload on ?pages=N while the hub is still starting). Used once.
+  private pendingFirstPages = 1;
+  // Same for the category feed: a tab restored before the first load keeps its pages when the
+  // shell's first refresh() re-reads it.
+  private pendingCategoryPages = 1;
 
   constructor() {
     this.loginService.loggingOut$.subscribe(() => this.disconnect());
@@ -188,14 +202,27 @@ export class AdminNotificationsStore {
     this.reset();
   }
 
-  refresh(): void {
-    this.refreshFirstPage();
-    if (this.categoryTypes) this.refreshCategory();
+  /** `firstPages` (BUG-4517): how many pages the "all" feed comes back with — the notifications
+   * page passes its ?pages= so Back / reload keep the older ones it had loaded. */
+  refresh(firstPages = 1, categoryPages = 1): void {
+    this.refreshFirstPage(firstPages);
+    if (this.categoryTypes) this.refreshCategory(categoryPages);
     this.refreshUnreadCount();
   }
 
-  /** Switches the category feed to these types (page 1), or stops it with null. */
-  setCategoryTypes(types: string[] | null): void {
+  /**
+   * BUG-4517: the "all" feed should show this many pages. Before the inbox's first load the
+   * request is kept for it (or the in-flight one is redone with them); after, page 1..N is re-read.
+   */
+  restoreFirstPages(pages: number): void {
+    const n = clampPages(pages);
+    if (n === 1) return;
+    if (this.initialized() || this.listSub) this.refreshFirstPage(n);
+    else this.pendingFirstPages = n;
+  }
+
+  /** Switches the category feed to these types (pages 1..`pages`, BUG-4517), or stops it with null. */
+  setCategoryTypes(types: string[] | null, pages = 1): void {
     this.categoryTypes = types?.length ? types : null;
     this.categorySub?.unsubscribe();
     this.categoryMoreSub?.unsubscribe();
@@ -208,12 +235,21 @@ export class AdminNotificationsStore {
     this.categoryLoadingMore.set(false);
     this.categoryListError.set(false);
     this.categoryLoadMoreError.set(false);
-    if (this.categoryTypes) this.refreshCategory();
+    this.pendingCategoryPages = 1;
+    if (this.categoryTypes) {
+      this.refreshCategory(pages);
+      if (!this.initialized()) this.pendingCategoryPages = clampPages(pages);
+    }
   }
 
-  loadMoreCategory(): void {
+  /** Resolves true once a page came back (BUG-4517: the page then counts it in ?pages=). */
+  loadMoreCategory(): Promise<boolean> {
     const types = this.categoryTypes;
-    if (!types || this.categoryLoadingMore() || this.categoryLoading() || !this.categoryHasMore()) return;
+    if (!types || this.categoryLoadingMore() || this.categoryLoading() || !this.categoryHasMore()) {
+      return Promise.resolve(false);
+    }
+    let settle!: (ok: boolean) => void;
+    const done = new Promise<boolean>(resolve => (settle = resolve));
     this.categoryLoadingMore.set(true);
     this.categoryLoadMoreError.set(false);
     const shown = this.categoryItems().length;
@@ -230,12 +266,17 @@ export class AdminNotificationsStore {
           this.categoryStalled = this.categoryItems().length === before ? { page, shown } : null;
           this.categoryTotalCount.set(res.totalCount);
           this.categoryLoadingMore.set(false);
+          settle(true);
         },
         error: () => {
           this.categoryLoadingMore.set(false);
           this.categoryLoadMoreError.set(true);
+          settle(false);
         },
       });
+    // Cancelled by a tab switch / refresh: nothing was added.
+    this.categoryMoreSub.add(() => settle(false));
+    return done;
   }
 
   refreshUnreadCount(): void {
@@ -250,8 +291,11 @@ export class AdminNotificationsStore {
     });
   }
 
-  loadMore(): void {
-    if (this.loadingMore() || this.loading() || !this.hasMore()) return;
+  /** Resolves true once a page came back (BUG-4517: the page then counts it in ?pages=). */
+  loadMore(): Promise<boolean> {
+    if (this.loadingMore() || this.loading() || !this.hasMore()) return Promise.resolve(false);
+    let settle!: (ok: boolean) => void;
+    const done = new Promise<boolean>(resolve => (settle = resolve));
     this.loadingMore.set(true);
     this.loadMoreError.set(false);
     const shown = this.items().length;
@@ -268,12 +312,16 @@ export class AdminNotificationsStore {
         this.stalled = this.items().length === before ? { page, shown } : null;
         this.totalCount.set(res.totalCount);
         this.loadingMore.set(false);
+        settle(true);
       },
       error: () => {
         this.loadingMore.set(false);
         this.loadMoreError.set(true);
+        settle(false);
       },
     });
+    this.loadMoreSub.add(() => settle(false));
+    return done;
   }
 
   /** Optimistic; on failure the item reverts and the count is re-read from the server. */
@@ -355,15 +403,42 @@ export class AdminNotificationsStore {
     }
   }
 
-  private refreshFirstPage(): void {
+  /**
+   * Pages 1..`pages` of a feed as one list (BUG-4517). One page asks exactly as before; more
+   * ask each page of the usual size together (no pageSize the API might cap), newest first.
+   */
+  private fetchFirstPages(pages: number, types?: string[]): Observable<AdminNotificationList> {
+    const query = (page: number) => (types ? { page, pageSize: PAGE_SIZE, types } : { page, pageSize: PAGE_SIZE });
+    if (pages <= 1) return this.api.getNotifications(query(1));
+    const requests = Array.from({ length: pages }, (_, i) => this.api.getNotifications(query(i + 1)));
+    return forkJoin(requests).pipe(
+      map(results => {
+        const seen = new Set<string>();
+        const items: AdminNotification[] = [];
+        for (const res of results) {
+          for (const n of res.items) {
+            if (seen.has(n.id)) continue;
+            seen.add(n.id);
+            items.push(n);
+          }
+        }
+        // The last answer is the freshest total; "show older" goes on from the list length.
+        return { ...results[results.length - 1], items, page: 1 };
+      }),
+    );
+  }
+
+  private refreshFirstPage(pages = 1): void {
     this.listSub?.unsubscribe();
     this.loadMoreSub?.unsubscribe();
     this.loadingMore.set(false);
     this.liveDuringRefresh = [];
     this.loading.set(true);
     this.listError.set(false);
+    const n = Math.max(clampPages(pages), this.pendingFirstPages);
+    this.pendingFirstPages = 1;
 
-    this.listSub = this.api.getNotifications({ page: 1, pageSize: PAGE_SIZE }).subscribe({
+    this.listSub = this.fetchFirstPages(n).subscribe({
       next: res => {
         const ids = new Set(res.items.map(n => n.id));
         const missed = this.liveDuringRefresh.filter(n => !ids.has(n.id));
@@ -383,7 +458,7 @@ export class AdminNotificationsStore {
     });
   }
 
-  private refreshCategory(): void {
+  private refreshCategory(pages = 1): void {
     const types = this.categoryTypes;
     if (!types) return;
     this.categorySub?.unsubscribe();
@@ -398,7 +473,9 @@ export class AdminNotificationsStore {
       this.liveDuringCategoryRefresh = [];
       this.categoryLoading.set(false);
     };
-    this.categorySub = this.api.getNotifications({ page: 1, pageSize: PAGE_SIZE, types }).subscribe({
+    const n = Math.max(clampPages(pages), this.pendingCategoryPages);
+    this.pendingCategoryPages = 1;
+    this.categorySub = this.fetchFirstPages(n, types).subscribe({
       next: res => {
         const ids = new Set(res.items.map(n => n.id));
         const missed = this.liveDuringCategoryRefresh.filter(n => !ids.has(n.id));
@@ -498,7 +575,8 @@ export class AdminNotificationsStore {
     this.countSub?.unsubscribe();
     this.listSub = this.loadMoreSub = this.countSub = null;
     this.liveDuringRefresh = [];
-    this.setCategoryTypes(null);
+    this.pendingFirstPages = 1;
+    this.setCategoryTypes(null); // also clears pendingCategoryPages
     this.countFailed = false;
     this.browserAlertsEnabled.set(true);
     this.items.set([]);

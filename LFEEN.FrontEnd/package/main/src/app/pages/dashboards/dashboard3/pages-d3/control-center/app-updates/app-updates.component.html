@@ -213,7 +213,7 @@
           <h4 class="mp-title">
             {{ (policy === 'Forced' ? 'd3.controlCenter.updates.previewForced' : 'd3.controlCenter.updates.previewOptional') | translate }}
           </h4>
-          <p class="mp-message">{{ previewMessage || ('d3.controlCenter.updates.previewFallback' | translate) }}</p>
+          <p class="mp-message">{{ previewMessage || (previewFallbackKey | translate) }}</p>
           <button type="button" class="mp-retry is-clickable" (click)="openStore()">
             <i-tabler name="download" class="icon-14"></i-tabler>
             {{ 'd3.controlCenter.updates.updateNow' | translate }}

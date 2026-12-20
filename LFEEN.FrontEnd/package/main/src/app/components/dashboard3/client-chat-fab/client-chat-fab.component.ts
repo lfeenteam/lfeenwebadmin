@@ -3,6 +3,7 @@ import { CommonModule } from '@angular/common';
 import { Router } from '@angular/router';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { TablerIconsModule } from 'angular-tabler-icons';
+import { ToastrService } from 'ngx-toastr';
 import { Subscription, catchError, of } from 'rxjs';
 import { ComplaintService } from 'src/app/pages/dashboards/dashboard3/pages-d3/complaint-management/services/complaint.service';
 import { ClientSupportHubService } from 'src/app/pages/dashboards/dashboard3/services/client-support-hub.service';
@@ -30,6 +31,7 @@ export class ClientChatFabComponent implements OnInit, OnDestroy {
   private translate = inject(TranslateService);
   private router = inject(Router);
   private perms = inject(PermissionService);
+  private toastr = inject(ToastrService);
   private hubSubs = new Subscription();
 
   panelOpen = signal(false);
@@ -196,7 +198,13 @@ export class ClientChatFabComponent implements OnInit, OnDestroy {
           },
         });
       },
-      error: () => this.openingTicketId.set(null),
+      // BUG-4516: say so instead of a click that silently does nothing; a 404 means the
+      // ticket was closed/removed after the list loaded, so refresh the list too.
+      error: err => {
+        this.openingTicketId.set(null);
+        this.toastr.error(this.translate.instant('d3.chatFab.openError'));
+        if (err?.status === 404) this.loadActiveChats();
+      },
     });
   }
 

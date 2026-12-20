@@ -2,12 +2,15 @@
 
   <!-- Tabs -->
   <div class="tabs-row">
-    <div class="tabs">
+    <!-- BUG-4526: announce the selected category (role=tab + aria-selected), like the other dashboard tab bars. -->
+    <div class="tabs" role="tablist" appRovingFocus [attr.aria-label]="'d3.notifications.tabsLabel' | translate">
       @for (category of categories; track category) {
         <button
           class="tab-btn"
           type="button"
+          role="tab"
           [class.active]="activeCategory() === category"
+          [attr.aria-selected]="activeCategory() === category"
           (click)="setCategory(category)">
           {{ 'd3.notifications.tabs.' + category | translate }}
         </button>

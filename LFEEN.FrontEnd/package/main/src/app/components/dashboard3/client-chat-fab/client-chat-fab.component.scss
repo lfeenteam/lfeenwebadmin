@@ -242,6 +242,23 @@
   color: var(--d3-zinc-400);
 }
 
+.chat-fab-panel-viewall {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-top: 4px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--d3-zinc-900);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.chat-fab-panel-heading:hover .chat-fab-panel-viewall,
+.chat-fab-panel-heading:focus-visible .chat-fab-panel-viewall {
+  text-decoration-thickness: 2px;
+}
+
 .chat-fab-panel-body {
   flex: 1;
   overflow-y: auto;

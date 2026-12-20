@@ -71,6 +71,9 @@
           <app-dashboard-empty icon="users" titleKey="d3.subscriptions.empty.title" descKey="d3.subscriptions.empty.desc"></app-dashboard-empty>
         }
       } @else {
+        <!-- BUG-4525: the rows are listbox options (one button each), so they can't hold table cells; every value
+             inside reads its own column name (tw-sr-only, kept off the row's direct children so the grid
+             columns don't shift), and this visual header stays hidden to avoid hearing it twice -->
         <div class="sm-lt is-head" aria-hidden="true">
           <span>{{ 'd3.subscriptions.table.facility' | translate }}</span>
           <span>{{ 'd3.subscriptions.table.activeServices' | translate }}</span>
@@ -83,6 +86,7 @@
               <span class="sm-fac__id">
                 <span class="sm-fac__av">{{ initials(account.facilityName) }}</span>
                 <span class="sm-fac__text">
+                  <span class="tw-sr-only">{{ 'd3.subscriptions.table.facility' | translate }}: </span>
                   <!-- dir=auto: a Latin name in /ar is cut at its end, not its start; title only while cut (BUG-3123) -->
                   <b dir="auto" d3TruncateTitle>{{ account.facilityName }}</b>
                   <!-- The category tells merchants with the same name apart (BUG-3925) -->
@@ -97,6 +101,7 @@
                 </span>
               </span>
               <span class="sm-fac__svcs">
+                <span class="tw-sr-only">{{ 'd3.subscriptions.table.activeServices' | translate }}: </span>
                 @if (account.activeServices.length) {
                   <!-- Active lines only, as icons; lapsed ones are listed in the statement (BUG-2416) -->
                   <span class="sm-stack" aria-hidden="true">
@@ -108,6 +113,7 @@
                 <em>{{ fmt(account.activeCount) }}</em>
               </span>
               <span class="sm-fac__fee">
+                <span class="tw-sr-only">{{ 'd3.subscriptions.table.fees' | translate }}: </span>
                 @if (singleActiveService(account); as only) {
                   <ng-container *ngTemplateOutlet="linePrice; context: { $implicit: only }"></ng-container>
                 } @else {
@@ -123,7 +129,7 @@
                   }
                 }
               </span>
-              <span class="sm-dot" [class.is-on]="account.status === 'active'">{{ account.statusLabel || (('d3.subscriptions.status.' + account.status) | translate) }}</span>
+              <span class="sm-dot" [class.is-on]="account.status === 'active'"><span class="tw-sr-only">{{ 'd3.subscriptions.table.status' | translate }}: </span>{{ account.statusLabel || (('d3.subscriptions.status.' + account.status) | translate) }}</span>
             </button>
           }
         </div>

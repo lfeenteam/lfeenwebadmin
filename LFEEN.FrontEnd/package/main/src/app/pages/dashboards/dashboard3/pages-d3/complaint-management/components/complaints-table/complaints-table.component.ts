@@ -14,6 +14,7 @@ import { ASSIGN_DELAY_THRESHOLD_HOURS, AssignableEmployee, CLIENT_TICKET_DEPARTM
 import { LoginService } from '../../../../services/login/login.service';
 import { ComplaintService } from '../../services/complaint.service';
 import { appLocale } from 'src/app/utils/locale-format.util';
+import { formatRelativeTime, parseApiUtc } from 'src/app/utils/date-format.util';
 import { getVisiblePages } from 'src/app/utils/pagination.util';
 import { ADMIN_SEARCH_MAX_LENGTH, clampSearch, normalizeSearchText } from '../../../../utils/search-text.util';
 import { nameInitials } from 'src/app/pages/dashboards/dashboard3/utils/user-initials.util';
@@ -280,18 +281,15 @@ export class ComplaintsTableComponent implements OnChanges {
     const cached = this.activityCache.get(complaint);
     if (cached?.key === key) return cached.value;
 
-    // The API's UTC timestamps sometimes come without a zone suffix.
-    const time = Date.parse(/[zZ]|[+-]dd:?dd$/.test(iso) ? iso : `${iso}Z`);
-    if (Number.isNaN(time)) return null;
+    // The API's UTC timestamps sometimes come without a zone suffix; an offset (+03:00) is kept as-is.
+    const parsed = parseApiUtc(iso);
+    if (!parsed) return null;
 
-    const minutes = Math.max(0, (Date.now() - time) / 60000);
-    const days = minutes / 1440;
-    const rtf = new Intl.RelativeTimeFormat(lang === 'ar' ? 'ar-u-nu-latn' : 'en', { numeric: 'auto' });
-    const ago = minutes < 60
-      ? rtf.format(-Math.max(1, Math.round(minutes)), 'minute')
-      : minutes < 1440
-        ? rtf.format(-Math.round(minutes / 60), 'hour')
-        : rtf.format(-Math.round(days), 'day');
+    const now = Date.now();
+    // A time slightly ahead of the local clock reads as "1 minute ago", never "in 1 minute".
+    const time = Math.min(parsed.getTime(), now);
+    const days = (now - time) / 86_400_000;
+    const ago = formatRelativeTime(time, lang === 'ar' ? 'ar-u-nu-latn' : 'en', { now, minUnit: 'minute' });
 
     const value = {
       ago,

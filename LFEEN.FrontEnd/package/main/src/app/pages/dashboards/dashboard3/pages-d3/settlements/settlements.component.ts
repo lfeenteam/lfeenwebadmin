@@ -27,7 +27,7 @@ import { RecalculationDialogComponent, RecalculationDialogData, RecalculationDia
 import {
   ACTIONABLE_STATUSES, CURRENT_TAB_STATUSES, HOLDABLE_STATUSES, OPTIONAL_LIST_STATUSES, PREVIOUS_TAB_STATUSES, RECALCULABLE_STATUSES,
   RELEASABLE_STATUS, RecalculationPreviewItem, RecalculationState,
-  Settlement, SettlementChargeback, SettlementDetail, SettlementPlatformFundedDiscount, SettlementSummary, recalculationStateOf,
+  Settlement, SettlementChargeback, SettlementDetail, SettlementPlatformFundedDiscount, SettlementSummary, isLatePayout, recalculationStateOf,
 } from './interfaces/settlement.model';
 import { resolveSettlementError } from './interfaces/settlement-error.util';
 import { isForbiddenError } from '../../utils/transport-error.util';
@@ -76,8 +76,11 @@ interface SettlementRow {
 }
 
 const PAGE_SIZE = 8;
-/** A pending request older than this many days is flagged as late. */
-const LATE_AFTER_DAYS = 3;
+/**
+ * The "oldest pending request" card warns past this many days. It is not the "Late" filter
+ * (isLatePayout, TAS-3648): the card's age comes from outstandingSinceUtc over more statuses.
+ */
+const OLDEST_FOLLOW_UP_DAYS = 3;
 const EMPTY = '-';
 
 // Backend status → the existing status pill styles + translation keys.
@@ -274,8 +277,9 @@ export class SettlementsComponent implements OnInit {
     return date ? Math.max(0, riyadhCalendarDaysBetween(date)) : 0;
   }
 
+  /** Same rule as the dashboard's "Delayed payouts" insight, so both list the same payouts (TAS-3648). */
   isLate(row: SettlementRow): boolean {
-    return this.ageDays(row.requestDate) > LATE_AFTER_DAYS;
+    return isLatePayout(row.status, row.requestDate);
   }
 
   /** "Today" / "1 day ago" / "5 days ago" for a pending request. */
@@ -292,7 +296,7 @@ export class SettlementsComponent implements OnInit {
 
   get oldestIsLate(): boolean {
     const h = this.summary?.oldestOutstandingPayoutAgeHours;
-    return h != null && h / 24 > LATE_AFTER_DAYS;
+    return h != null && h / 24 > OLDEST_FOLLOW_UP_DAYS;
   }
 
   /** Oldest age rounded like hoursLabel, so the day check matches what is shown (23.96 → 24 → "1 day"). */
@@ -328,8 +332,22 @@ export class SettlementsComponent implements OnInit {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(params => {
         this.applyTab(this.tabFrom(params));
+        this.quickFilterFromUrl(params);
         this.openFromUrl(params);
       });
+  }
+
+  /**
+   * ?filter=late (the dashboard's "Delayed payouts" insight, TAS-3648) opens the current tab on
+   * the "Late" chip. The param is dropped once read, so the chips stay the admin's own after that.
+   */
+  private quickFilterFromUrl(params: ParamMap): void {
+    if (params.get('filter') !== 'late') return;
+    this.router.navigate([], { relativeTo: this.route, queryParams: { filter: null }, queryParamsHandling: 'merge', replaceUrl: true });
+    if (this.activeTab !== 'current') return;
+    this.quickFilter = 'late';
+    this.currentPage = 1;
+    this.applyFilters();
   }
 
   /**

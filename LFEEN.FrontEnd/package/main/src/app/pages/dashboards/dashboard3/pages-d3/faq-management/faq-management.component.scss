@@ -780,6 +780,12 @@
   min-width: 0;
 }
 
+// BUG-4525: the row's first cell (role=cell) only wraps the title button; it takes no box,
+// so the button stays the grid item exactly as before.
+.col-title-cell {
+  display: contents;
+}
+
 // The title cell toggles the answer preview.
 .title-toggle {
   all: unset;

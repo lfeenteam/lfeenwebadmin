@@ -98,6 +98,15 @@ const ROUTE_ACCESS: Record<string, { access: PageAccessKey; flag?: PageFlagKey }
   subscriptions: { access: 'subscriptions' },
 };
 
+/**
+ * Insights whose page has a matching filter: "View details" opens it already applied, so the
+ * admin sees the same rows the card counted. Keyed by the insight key, upper-cased.
+ * TAS-3648: DELAYED_PAYOUTS ↔ the settlements "Late" chip (same rule, see isLatePayout).
+ */
+const INSIGHT_QUERY: Record<string, { segment: string; query: string }> = {
+  DELAYED_PAYOUTS: { segment: 'settlements', query: 'filter=late' },
+};
+
 type InsightsPart = 'decisions' | 'revenue' | 'cities';
 
 interface PanelHead {
@@ -334,11 +343,18 @@ export class InsightsComponent {
   }
 
   // actionPath is an internal admin route, never an external URL.
-  open(actionPath: string | null) {
+  open(actionPath: string | null, key?: string) {
     if (!this.canOpen(actionPath)) return;
     const target = this.resolveActionPath(actionPath);
     if (!target) return;
-    this.router.navigateByUrl(target);
+    this.router.navigateByUrl(this.withInsightQuery(target, actionPath, key));
+  }
+
+  /** Adds the page filter that matches the insight (INSIGHT_QUERY); any other target is left as is. */
+  private withInsightQuery(target: string, actionPath: string | null, key?: string): string {
+    const extra = key ? INSIGHT_QUERY[key.toUpperCase()] : undefined;
+    if (!extra || this.targetSegment(actionPath?.split(/[?#]/)[0] ?? null) !== extra.segment) return target;
+    return target + (target.includes('?') ? '&' : '?') + extra.query;
   }
 
   /**

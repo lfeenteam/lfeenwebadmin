@@ -59,6 +59,14 @@ function stateKey(r: ReleaseConfig): string {
 }
 
 /**
+ * The stored messages, kept even while maintenance is off (BUG-4528). Empty, null and
+ * whitespace-only all mean "the app's default text", so they count as the same.
+ */
+function messageKey(r: ReleaseConfig): string {
+  return JSON.stringify([(r.maintenanceMessageAr ?? '').trim(), (r.maintenanceMessageEn ?? '').trim()]);
+}
+
+/**
  * A schedule needs at least one end of the window: an empty start means "from now",
  * an empty end means "until switched off". The end must follow the start and be ahead.
  * Values are Riyadh wall-clock "yyyy-MM-ddTHH:mm", so plain string comparison works.
@@ -224,11 +232,7 @@ export class MaintenanceComponent implements OnInit {
    * message can be edited without first inventing a new future end time.
    */
   private applyFromReleases(target: MaintenanceTarget): void {
-    const rows = this.rowsFor(target);
-    const source = rows.find(r => maintenanceState(r) === 'active')
-      ?? rows.find(r => maintenanceState(r) === 'scheduled')
-      ?? rows.find(r => r.platform === 'Ios')
-      ?? rows[0];
+    const source = this.sourceFor(target);
     const live = !!source && (maintenanceState(source) === 'active' || maintenanceState(source) === 'scheduled');
     const startsAt = live && source.maintenanceStartsAtUtc ? utcToRiyadhLocal(source.maintenanceStartsAtUtc) : null;
     const endsAt = live && source.maintenanceEndsAtUtc ? utcToRiyadhLocal(source.maintenanceEndsAtUtc) : null;
@@ -245,17 +249,41 @@ export class MaintenanceComponent implements OnInit {
     this.serverError = null;
   }
 
-  /** iOS and Android would behave differently (state or window) — "All" can show only one. */
-  get platformsDiffer(): boolean {
+  /** The row whose values fill the form: the one locking users out now, then a scheduled one, else iOS. */
+  private sourceFor(target: MaintenanceTarget): ReleaseConfig | undefined {
+    const rows = this.rowsFor(target);
+    return rows.find(r => maintenanceState(r) === 'active')
+      ?? rows.find(r => maintenanceState(r) === 'scheduled')
+      ?? rows.find(r => r.platform === 'Ios')
+      ?? rows[0];
+  }
+
+  /** iOS and Android would behave differently (state or window). */
+  private get statesDiffer(): boolean {
     return this.releases.length >= 2 && new Set(this.releases.map(stateKey)).size > 1;
+  }
+
+  /** iOS and Android keep different messages — "All" shows only one of them (BUG-4528). */
+  private get messagesDiffer(): boolean {
+    return this.releases.length >= 2 && new Set(this.releases.map(messageKey)).size > 1;
+  }
+
+  /** The platforms disagree on state, window or message — "All" can show only one. */
+  get platformsDiffer(): boolean {
+    return this.statesDiffer || this.messagesDiffer;
   }
 
   /** "Settings differ — Android: …, iOS: …" — shown under "All" when the platforms disagree. */
   get mixedNote(): string | null {
     if (this.form.controls.target.value !== 'All' || !this.platformsDiffer) return null;
-    const details = this.releases
-      .map(r => `${this.platformLabel(r)}: ${this.describeState(r)}`)
-      .join(this.currentLang === 'en' ? '; ' : '، ');
+    const parts = this.statesDiffer
+      ? this.releases.map(r => `${this.platformLabel(r)}: ${this.describeState(r)}`)
+      : [];
+    const shown = this.sourceFor('All');
+    if (this.messagesDiffer && shown) {
+      parts.push(this.translate.instant('d3.controlCenter.maintenance.messagesDiffer', { platform: this.platformLabel(shown) }));
+    }
+    const details = parts.join(this.currentLang === 'en' ? '; ' : '، ');
     return this.translate.instant('d3.controlCenter.maintenance.mixedNote', { details });
   }
 

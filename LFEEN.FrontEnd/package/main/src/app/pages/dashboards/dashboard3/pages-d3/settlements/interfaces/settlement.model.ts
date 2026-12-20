@@ -361,6 +361,21 @@ export const CURRENT_TAB_STATUSES: readonly string[] = ['Pending', 'Processing',
 export const OPTIONAL_LIST_STATUSES: readonly string[] = ['OnHold'];
 export const PREVIOUS_TAB_STATUSES: readonly string[] = ['Completed', 'PartiallyCompleted', 'Failed'];
 
+/**
+ * TAS-3648: "Late" means exactly what the dashboard's DELAYED_PAYOUTS insight counts
+ * (GetAdminDashboardInsightsQueryHandler): Pending or Processing, created more than 48 hours ago
+ * (createdAtUtc < now − 48h, so exactly 48h is not late yet). OnHold / Failed have their own
+ * insight (FAILED_OR_HELD_PAYOUTS). Keep in step with the backend if its threshold changes.
+ */
+export const LATE_PAYOUT_STATUSES: readonly string[] = ['Pending', 'Processing'];
+export const LATE_PAYOUT_AFTER_HOURS = 48;
+
+/** True when the payout counts in the DELAYED_PAYOUTS insight. `createdAt` is the payout's createdAtUtc. */
+export function isLatePayout(status: string, createdAt: Date | null, now: Date = new Date()): boolean {
+  if (!createdAt || !LATE_PAYOUT_STATUSES.includes(status)) return false;
+  return now.getTime() - createdAt.getTime() > LATE_PAYOUT_AFTER_HOURS * 3_600_000;
+}
+
 // Receipt upload rules — the server doesn't enforce them, so the UI must.
 export const RECEIPT_MAX_BYTES = 5 * 1024 * 1024;
 export const RECEIPT_ALLOWED_TYPES: readonly string[] = ['image/jpeg', 'image/png', 'application/pdf'];

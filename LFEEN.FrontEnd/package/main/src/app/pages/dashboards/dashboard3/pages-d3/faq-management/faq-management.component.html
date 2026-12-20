@@ -122,15 +122,17 @@
       }
     </div>
 
-    <div class="faq-table" [class.no-order]="!showOrderColumn()">
-      <div class="table-head">
-        <div class="col-title">{{ 'd3.faq.table.articleTitle' | translate }}</div>
-        <div class="col-dept">{{ 'd3.faq.table.department' | translate }}</div>
+    <!-- BUG-4525: a div grid, so it carries table roles (column name read with each cell) while rows are shown -->
+    @let asTable = !loading() && !loadError() && filteredArticles().length > 0;
+    <div class="faq-table" [class.no-order]="!showOrderColumn()" [attr.role]="asTable ? 'table' : null">
+      <div class="table-head" role="row" [attr.aria-hidden]="asTable ? null : 'true'">
+        <div class="col-title" role="columnheader">{{ 'd3.faq.table.articleTitle' | translate }}</div>
+        <div class="col-dept" role="columnheader">{{ 'd3.faq.table.department' | translate }}</div>
         @if (showOrderColumn()) {
-          <div class="col-order">{{ 'd3.faq.table.order' | translate }}</div>
+          <div class="col-order" role="columnheader">{{ 'd3.faq.table.order' | translate }}</div>
         }
-        <div class="col-status">{{ 'd3.faq.table.status' | translate }}</div>
-        <div class="col-actions">{{ 'd3.faq.table.actions' | translate }}</div>
+        <div class="col-status" role="columnheader">{{ 'd3.faq.table.status' | translate }}</div>
+        <div class="col-actions" role="columnheader">{{ 'd3.faq.table.actions' | translate }}</div>
       </div>
 
       @if (loading()) {
@@ -145,8 +147,10 @@
       @for (article of filteredArticles(); track article.externalId; let i = $index) {
         <div class="row-wrap" [class.is-open]="isExpanded(article.externalId)"
           [class.is-inactive]="article.status === 'inactive'" [style.--i]="i">
-        <div class="table-row">
+        <div class="table-row" role="row">
 
+          <!-- the cell is display:contents, so the button stays the grid item and keeps its own role -->
+          <div class="col-title-cell" role="cell">
           <button type="button" class="col-title title-toggle" (click)="toggleExpand(article.externalId)"
             [attr.aria-expanded]="isExpanded(article.externalId)"
             [attr.title]="(isExpanded(article.externalId) ? 'd3.faq.table.hideAnswer' : 'd3.faq.table.showAnswer') | translate">
@@ -165,8 +169,9 @@
               }
             </span>
           </button>
+          </div>
 
-          <div class="col-dept">
+          <div class="col-dept" role="cell">
             @if (article.department) {
               <span class="dept-badge" [class]="'dept-badge dept-' + article.department">{{ departmentLabel(article.department) || article.department }}</span>
             } @else {
@@ -175,18 +180,18 @@
           </div>
 
           @if (showOrderColumn()) {
-            <div class="col-order">
+            <div class="col-order" role="cell">
               <span class="order-badge" [class.order-badge-inactive]="article.status === 'inactive'">{{ article.order }}</span>
             </div>
           }
 
-          <div class="col-status">
+          <div class="col-status" role="cell">
             <span class="status-pill" [class.status-active]="article.status === 'active'" [class.status-inactive]="article.status === 'inactive'">
               {{ (article.status === 'active' ? 'd3.faq.status.active' : 'd3.faq.status.inactive') | translate }}
             </span>
           </div>
 
-          <div class="col-actions">
+          <div class="col-actions" role="cell">
             <!-- BUG-2739 / BUG-4090: the menu holds only write actions, each with its own permission;
                  an admin with none of them for this row gets no ⋮ button -->
             @if (hasRowActions(article)) {
@@ -228,8 +233,9 @@
         </div>
 
         <!-- Answer preview (opens from the title) -->
-        <div class="row-answer" [attr.aria-hidden]="!isExpanded(article.externalId)">
-          <div class="row-answer-inner">
+        <!-- the answer is its own row, one cell across the columns -->
+        <div class="row-answer" role="row" [attr.aria-hidden]="!isExpanded(article.externalId)">
+          <div class="row-answer-inner" role="cell" [attr.aria-colspan]="showOrderColumn() ? 5 : 4">
             <div class="answer-box">
               <i-tabler name="message-2" class="icon-16 answer-icon"></i-tabler>
               @if (answer(article)) {

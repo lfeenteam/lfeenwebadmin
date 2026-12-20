@@ -108,3 +108,33 @@ describe('InsightsComponent — "View details" follows page access (BUG-4177)', 
     expect(nav).toHaveBeenCalledWith('/ar/d3/agreements');
   });
 });
+
+describe('InsightsComponent — "Delayed payouts" opens the Late filter (TAS-3648)', () => {
+  it('DELAYED_PAYOUTS opens settlements on ?filter=late', () => {
+    const fixture = setup(['Settlements.View']);
+    const nav = spyOn(TestBed.inject(Router), 'navigateByUrl').and.resolveTo(true);
+    fixture.componentInstance.open('/payouts', 'DELAYED_PAYOUTS');
+    expect(nav).toHaveBeenCalledWith('/ar/d3/settlements?filter=late');
+  });
+
+  it('keeps a query the backend already sent', () => {
+    const fixture = setup(['Settlements.View']);
+    const nav = spyOn(TestBed.inject(Router), 'navigateByUrl').and.resolveTo(true);
+    fixture.componentInstance.open('/settlements?tab=current', 'DELAYED_PAYOUTS');
+    expect(nav).toHaveBeenCalledWith('/ar/d3/settlements?tab=current&filter=late');
+  });
+
+  it('other payout insights open settlements unfiltered, as before', () => {
+    const fixture = setup(['Settlements.View']);
+    const nav = spyOn(TestBed.inject(Router), 'navigateByUrl').and.resolveTo(true);
+    fixture.componentInstance.open('/payouts', 'FAILED_OR_HELD_PAYOUTS');
+    expect(nav).toHaveBeenCalledWith('/ar/d3/settlements');
+  });
+
+  it('still never navigates without settlements access', () => {
+    const fixture = setup(['Dashboard.View']);
+    const nav = spyOn(TestBed.inject(Router), 'navigateByUrl').and.resolveTo(true);
+    fixture.componentInstance.open('/payouts', 'DELAYED_PAYOUTS');
+    expect(nav).not.toHaveBeenCalled();
+  });
+});

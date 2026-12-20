@@ -72,7 +72,7 @@
 
         <!-- Action Column -->
         <ng-container matColumnDef="action">
-          <th mat-header-cell *matHeaderCellDef></th>
+          <th mat-header-cell *matHeaderCellDef><span class="tw-sr-only">{{ 'common.actions' | translate }}</span></th>
           <td mat-cell *matCellDef="let element">
             <!-- BUG-4116: each item needs its own permission; no ⋮ on a row with no item. -->
             @if (hasRowActions(element)) {

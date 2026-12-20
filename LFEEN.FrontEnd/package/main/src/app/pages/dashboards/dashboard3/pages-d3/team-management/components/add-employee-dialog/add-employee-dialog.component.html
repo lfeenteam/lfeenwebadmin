@@ -62,7 +62,9 @@
         <mat-label class="f-w-600 m-b-8 d-block text-end">{{ 'd3.teamManagement.addEmployeeDialog.email' | translate }}</mat-label>
         <mat-form-field appearance="outline" class="w-100 custom-form-field"
           [class.field-invalid]="employeeForm.get('email')?.invalid && employeeForm.get('email')?.touched">
-          <input matInput formControlName="email" [placeholder]="'d3.teamManagement.addEmployeeDialog.emailPlaceholder' | translate">
+          <input matInput type="email" dir="ltr" inputmode="email"
+                 autocomplete="off" autocapitalize="off" spellcheck="false"
+                 formControlName="email" [placeholder]="'d3.teamManagement.addEmployeeDialog.emailPlaceholder' | translate">
         </mat-form-field>
         @if (employeeForm.get('email')?.invalid && employeeForm.get('email')?.touched) {
           <p class="field-error-msg">

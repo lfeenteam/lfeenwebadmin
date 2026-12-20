@@ -2,6 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { hasPermission } from 'src/app/guards/page-access';
 import { riyadhDate } from 'src/app/components/dashboard3/sanctions/sanction-ui.util';
 import { formatAppAmount } from 'src/app/utils/locale-format.util';
+import { formatRelativeTime } from 'src/app/utils/date-format.util';
 import { normalizeSearchText } from '../../utils/search-text.util';
 
 /**
@@ -650,14 +651,12 @@ export function lpRelative(value: string | null | undefined, lang: string, now =
   if (!value) return '';
   const t = Date.parse(/(Z|[+-]\d{2}:?\d{2})$/i.test(value) ? value : `${value}Z`);
   if (Number.isNaN(t)) return '';
-  const diff = Math.round((t - now) / 1000);
-  const abs = Math.abs(diff);
-  const rtf = new Intl.RelativeTimeFormat(lang === 'en' ? 'en' : 'ar', { numeric: 'auto' });
-  if (abs < 60) return rtf.format(diff, 'second');
-  if (abs < 3600) return rtf.format(Math.round(diff / 60), 'minute');
-  if (abs < 86400) return rtf.format(Math.round(diff / 3600), 'hour');
-  if (abs < 86400 * 30) return rtf.format(Math.round(diff / 86400), 'day');
-  return rtf.format(Math.round(diff / (86400 * 30)), 'month');
+  const locale = lang === 'en' ? 'en' : 'ar';
+  const diffDays = (t - now) / 86_400_000;
+  if (Math.abs(diffDays) < 30) return formatRelativeTime(t, locale, { now });
+  // Whole months only (45 days is "1 month", not "2 months").
+  const months = Math.sign(diffDays) * Math.max(1, Math.trunc(Math.abs(diffDays) / 30));
+  return new Intl.RelativeTimeFormat(locale, { numeric: 'auto' }).format(months, 'month');
 }
 
 /** The newest use of any of the system's keys. */

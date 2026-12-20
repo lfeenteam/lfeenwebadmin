@@ -213,3 +213,88 @@ describe('AdminNotificationsStore: show older after delete (BUG-3707)', () => {
     });
   });
 });
+
+/** BUG-4517: a reopened notifications page (?pages=N) brings its loaded pages back. */
+describe('AdminNotificationsStore: restoring loaded pages (BUG-4517)', () => {
+  let store: AdminNotificationsStore;
+  let api: FakeNotificationsApi;
+
+  beforeEach(() => {
+    api = new FakeNotificationsApi();
+    api.rows = Array.from({ length: 90 }, (_, i) => notification(i + 1, i % 2 === 0 ? COMPLAINT : ALERT));
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: AdminNotificationsService, useValue: api },
+        { provide: LoginService, useValue: { loggingOut$: new Subject<void>(), getToken: () => '' } },
+        { provide: CoreService, useValue: { getLanguage: () => 'ar', getOptionsSignal: () => signal({ language: 'ar' }) } },
+        { provide: ToastrService, useValue: { info: jasmine.createSpy('info') } },
+      ],
+    });
+    store = TestBed.inject(AdminNotificationsStore);
+  });
+
+  const complaints = () => api.rows.filter(n => n.type === COMPLAINT);
+
+  it('refresh() with no pages asks page 1 exactly as before', () => {
+    store.refresh();
+    expect(api.requests).toEqual([{ page: 1, pageSize: 20 }]);
+    expect(store.items().length).toBe(20);
+  });
+
+  it('refresh(3) shows pages 1–3 in order, asking 20 per page, and "show older" goes on with page 4', () => {
+    store.refresh(3);
+    expect(api.requests.map(r => [r.page, r.pageSize])).toEqual([[1, 20], [2, 20], [3, 20]]);
+    expect(ids(store.items())).toEqual(ids(api.rows.slice(0, 60)));
+    expect(store.hasMore()).toBeTrue();
+
+    store.loadMore();
+    expect(api.requests[api.requests.length - 1].page).toBe(4);
+    expect(ids(store.items())).toEqual(ids(api.rows.slice(0, 80)));
+  });
+
+  it('setCategoryTypes(types, 2) restores the tab with its 2 pages, every request filtered', () => {
+    store.refresh();
+    store.setCategoryTypes([COMPLAINT], 2);
+    expect(ids(store.categoryItems())).toEqual(ids(complaints().slice(0, 40)));
+    expect(api.requests.filter(r => r.types).map(r => r.page)).toEqual([1, 2]);
+    expect(store.categoryHasMore()).toBeTrue();
+  });
+
+  it('more pages than exist just shows everything once', () => {
+    store.refresh();
+    store.setCategoryTypes([COMPLAINT], 5);
+    expect(ids(store.categoryItems())).toEqual(ids(complaints()));
+    expect(store.categoryHasMore()).toBeFalse();
+  });
+
+  it('pages are capped at 10 and bad values mean 1', () => {
+    store.refresh(50);
+    expect(api.requests.length).toBe(10);
+    api.requests = [];
+    store.refresh(-2);
+    expect(api.requests).toEqual([{ page: 1, pageSize: 20 }]);
+  });
+
+  it('reload before the first load: restoreFirstPages(2) is used by the shell\'s first refresh()', () => {
+    store.restoreFirstPages(2);
+    expect(api.requests.length).toBe(0); // nothing until the inbox loads
+    store.refresh();
+    expect(store.items().length).toBe(40);
+    // Used once: later refreshes are page 1 again, like before.
+    store.refresh();
+    expect(store.items().length).toBe(20);
+  });
+
+  it('a tab restored before the first load keeps its pages through the shell\'s first refresh()', () => {
+    store.setCategoryTypes([COMPLAINT], 2);
+    store.refresh(); // the shell's connect() → refresh()
+    expect(store.categoryItems().length).toBe(40);
+  });
+
+  it('loadMore resolves true when a page came back, false when there is nothing to load', async () => {
+    store.refresh();
+    expect(await store.loadMore()).toBeTrue();
+    store.setCategoryTypes([COMPLAINT], 3);
+    expect(await store.loadMoreCategory()).toBeFalse(); // all 45 already shown
+  });
+});

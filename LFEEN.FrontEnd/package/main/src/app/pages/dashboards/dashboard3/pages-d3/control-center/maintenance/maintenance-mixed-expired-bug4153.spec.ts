@@ -171,7 +171,8 @@ describe('MaintenanceComponent – mixed platforms and ended windows (BUG-4153)'
     });
 
     it('an ended window next to an off platform is not a difference', () => {
-      setup([androidEnded(), row('Ios')]);
+      // Same stored message on both, so only the state is compared (BUG-4528 covers messages).
+      setup([androidEnded(), row('Ios', { maintenanceMessageAr: 'رسالة أندرويد' })]);
       expect(component.platformsDiffer).toBeFalse();
       expect(component.mixedNote).toBeNull();
     });

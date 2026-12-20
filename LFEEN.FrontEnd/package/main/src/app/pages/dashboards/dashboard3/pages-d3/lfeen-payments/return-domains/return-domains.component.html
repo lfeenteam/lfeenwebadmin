@@ -43,7 +43,7 @@
                 <th>{{ 'd3.lfeenPayments.domains.col.system' | translate }}</th>
                 <th>{{ 'd3.lfeenPayments.domains.col.owner' | translate }}</th>
                 <th>{{ 'd3.lfeenPayments.domains.col.created' | translate }}</th>
-                @if (canApprove && status === 'pending_review') { <th></th> }
+                @if (canApprove && status === 'pending_review') { <th><span class="tw-sr-only">{{ 'common.actions' | translate }}</span></th> }
               </tr>
             </thead>
             <tbody>

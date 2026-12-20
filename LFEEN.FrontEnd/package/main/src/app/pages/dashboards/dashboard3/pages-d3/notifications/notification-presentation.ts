@@ -51,6 +51,11 @@ export const NOTIFICATION_CATEGORIES: NotificationCategory[] = [
   'all', 'complaints', 'reviews', 'inquiries', 'finance', 'system',
 ];
 
+/** BUG-4517: the tab in ?tab=; missing or unknown values open «الكل». */
+export function categoryFromQuery(value: string | null): NotificationCategory {
+  return NOTIFICATION_CATEGORIES.find(c => c === value) ?? 'all';
+}
+
 export function categoryOf(type: string): NotificationCategory | null {
   return TYPE_PRESENTATION[type]?.category ?? null;
 }

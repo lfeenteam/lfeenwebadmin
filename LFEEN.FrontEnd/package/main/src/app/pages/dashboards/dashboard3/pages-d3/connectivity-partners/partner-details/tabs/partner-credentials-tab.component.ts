@@ -45,7 +45,7 @@ import { captureDialogTrigger, refocusTriggerOr } from '../../../../../../../uti
                   <th>{{ 'd3.connect.credentials.createdAt' | translate }}</th>
                   <th>{{ 'd3.connect.credentials.lastUsed' | translate }}</th>
                   <th>{{ 'd3.connect.credentials.state' | translate }}</th>
-                  <th></th>
+                  <th><span class="tw-sr-only">{{ 'common.actions' | translate }}</span></th>
                 </tr>
               </thead>
               <tbody>

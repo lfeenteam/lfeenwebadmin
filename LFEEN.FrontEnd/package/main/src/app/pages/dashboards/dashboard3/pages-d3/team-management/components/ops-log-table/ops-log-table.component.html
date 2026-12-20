@@ -85,7 +85,7 @@
 
     <!-- Expand Column -->
     <ng-container matColumnDef="expand">
-      <th mat-header-cell *matHeaderCellDef></th>
+      <th mat-header-cell *matHeaderCellDef><span class="tw-sr-only">{{ 'common.details' | translate }}</span></th>
       <td mat-cell *matCellDef="let row">
         <button mat-icon-button class="expand-row-btn"
                 [attr.aria-label]="'d3.teamManagement.opsLog.details.title' | translate"

@@ -118,12 +118,14 @@
       </div>
     </section>
 
-    <section class="fs-card fs-table" [class.is-refreshing]="loading">
-      <div class="fs-thead" aria-hidden="true">
-        <span>{{ 'd3.featureSwitches.col.feature' | translate }}</span>
-        <span>{{ 'd3.featureSwitches.col.status' | translate }}</span>
-        <span class="fs-c-last">{{ 'd3.featureSwitches.col.lastChange' | translate }}</span>
-        <span>{{ canManage() ? ('d3.featureSwitches.col.switch' | translate) : '' }}</span>
+    <!-- BUG-4525: a div grid, so it carries table roles (column name read with each cell) while rows are shown.
+         Without manage rights the last column holds only the decorative chevron, so it is hidden in head and rows alike. -->
+    <section class="fs-card fs-table" [class.is-refreshing]="loading" [attr.role]="shownCount ? 'table' : null">
+      <div class="fs-thead" role="row" [attr.aria-hidden]="shownCount ? null : 'true'">
+        <span role="columnheader">{{ 'd3.featureSwitches.col.feature' | translate }}</span>
+        <span role="columnheader">{{ 'd3.featureSwitches.col.status' | translate }}</span>
+        <span class="fs-c-last" role="columnheader">{{ 'd3.featureSwitches.col.lastChange' | translate }}</span>
+        <span [attr.role]="canManage() ? 'columnheader' : null" [attr.aria-hidden]="canManage() ? null : 'true'">{{ canManage() ? ('d3.featureSwitches.col.switch' | translate) : '' }}</span>
       </div>
 
       @if (!shownCount) {
@@ -136,14 +138,15 @@
       }
 
       @for (g of groups; track g.id) {
-        <div class="fs-group">
-          <span>{{ 'd3.featureSwitches.groups.' + g.id | translate }}</span><small>{{ fmt(g.items.length) }}</small>
+        <!-- one cell across the columns; the count is read inside it, the visible one is left to the eye -->
+        <div class="fs-group" role="row">
+          <span role="cell" [attr.aria-colspan]="canManage() ? 4 : 3">{{ 'd3.featureSwitches.groups.' + g.id | translate }}<span class="tw-sr-only"> ({{ fmt(g.items.length) }})</span></span><small aria-hidden="true">{{ fmt(g.items.length) }}</small>
         </div>
         @for (f of g.items; track f.key) {
           <!-- BUG-3503: the row is clickable with the mouse only; the feature name is the button that
                opens the details, so the switch beside it is read with its own state -->
-          <div class="fs-row" [class.is-open]="openKey === f.key" (click)="openDrawer(f)">
-            <div class="fs-c-feature">
+          <div class="fs-row" role="row" [class.is-open]="openKey === f.key" (click)="openDrawer(f)">
+            <div class="fs-c-feature" role="cell">
               <span class="fs-ic"><i-tabler [name]="icon(f.key)" class="icon-18"></i-tabler></span>
               <div class="fs-c-feature__body">
                 <div class="fs-c-feature__title">
@@ -155,7 +158,7 @@
               </div>
             </div>
 
-            <div class="fs-c-status">
+            <div class="fs-c-status" role="cell">
               @if (applyingLeft(f); as left) {
                 <span class="fs-pill is-applying" role="status">
                   <svg class="fs-ring" viewBox="0 0 16 16" aria-hidden="true">
@@ -169,7 +172,7 @@
               }
             </div>
 
-            <div class="fs-c-last">
+            <div class="fs-c-last" role="cell">
               @if (changedDate(f); as d) {
                 <span class="fs-last-cell">{{ d }}@if (f.changedByAdminName) { <small>{{ f.changedByAdminName }}</small> }</span>
               } @else {
@@ -177,7 +180,7 @@
               }
             </div>
 
-            <div class="fs-c-ctrl">
+            <div class="fs-c-ctrl" [attr.role]="canManage() ? 'cell' : null" [attr.aria-hidden]="canManage() ? null : 'true'">
               @if (canManage()) {
                 <span class="fs-sw-wrap" [matTooltip]="!f.isEnabled && !f.serverReady ? ('d3.featureSwitches.unlockNotReady' | translate) : ''">
                   <button type="button" class="fs-sw" role="switch" [attr.aria-checked]="isChecked(f)" [attr.data-status]="status(f)"

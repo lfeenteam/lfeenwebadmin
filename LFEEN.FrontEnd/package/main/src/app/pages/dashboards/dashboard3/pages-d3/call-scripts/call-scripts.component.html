@@ -95,7 +95,9 @@
 
     <!-- Grouped table -->
     <section class="cx-card">
-      <div class="cx-thead">
+      <!-- BUG-4525: group buttons sit between the rows, so this is not a real table; each cell reads its
+           column name itself (tw-sr-only), and this visual header is left out to avoid hearing it twice -->
+      <div class="cx-thead" aria-hidden="true">
         <span>{{ 'd3.callScripts.layout.colVersion' | translate }}</span>
         <span>{{ 'd3.callScripts.table.audio' | translate }}</span>
         <span>{{ 'd3.callScripts.table.options' | translate }}</span>
@@ -133,6 +135,7 @@
                   <small>{{ (s.isActive ? 'd3.callScripts.layout.playingNow' : 'd3.callScripts.layout.previousVersion') | translate }}</small>
                 </div>
                 <div class="cx-aud">
+                  <span class="tw-sr-only">{{ 'd3.callScripts.table.audio' | translate }}: </span>
                   <button type="button" class="cx-pb" [class.is-on]="isPlaying('row' + s.id)"
                     (click)="$event.stopPropagation(); togglePlay('row' + s.id, s.audioFileUrl)"
                     [attr.aria-label]="(isPlaying('row' + s.id) ? 'd3.callScripts.layout.pause' : 'd3.callScripts.layout.play') | translate">
@@ -151,11 +154,12 @@
                   </span>
                 </div>
                 <div class="cx-keys">
+                  <span class="tw-sr-only">{{ 'd3.callScripts.table.options' | translate }}: </span>
                   @for (o of s.options.slice(0, 4); track $index) { <span class="cx-kc">{{ o.digit }}</span> }
                   @if (s.options.length > 4) { <span class="cx-more">+{{ s.options.length - 4 }}</span> }
                 </div>
-                <div class="cx-date">{{ formatDate(s.updatedAt) }}<small>{{ relative(s.updatedAt) }}</small></div>
-                <div><span class="cx-pill" [class.is-on]="s.isActive">{{ (s.isActive ? 'd3.callScripts.status.active' : 'd3.callScripts.status.inactive') | translate }}</span></div>
+                <div class="cx-date"><span class="tw-sr-only">{{ 'd3.callScripts.table.updated' | translate }}: </span>{{ formatDate(s.updatedAt) }}<small>{{ relative(s.updatedAt) }}</small></div>
+                <div><span class="tw-sr-only">{{ 'd3.callScripts.table.status' | translate }}: </span><span class="cx-pill" [class.is-on]="s.isActive">{{ (s.isActive ? 'd3.callScripts.status.active' : 'd3.callScripts.status.inactive') | translate }}</span></div>
                 <div class="cx-go"><i-tabler [name]="dirSignal() === 'rtl' ? 'chevron-left' : 'chevron-right'" class="icon-16"></i-tabler></div>
               </div>
             }

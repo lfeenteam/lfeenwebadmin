@@ -1,4 +1,6 @@
+<!-- BUG-4525: in the list view the card is a row of the units table (cards-units), its columns are cells -->
 <article class="unit-card" [dir]="currentDir"
+  [attr.role]="viewMode === 'list' ? 'row' : null"
   [class.unit-card--list]="viewMode === 'list'"
   [class.stopped]="unit.status === 'stopped'">
 
@@ -38,24 +40,24 @@
 
   @if (viewMode === 'list') {
     <!-- col 1: unit number -->
-    <div class="list-num-col">
+    <div class="list-num-col" role="cell">
       <span class="unit-num-badge">{{ unit.unitNumber }}</span>
     </div>
 
     <!-- col 2: title + floor/capacity -->
-    <div class="list-info-col">
+    <div class="list-info-col" role="cell">
       <span class="list-title">{{ unit.title }}</span>
       <span class="list-sub">{{ unit.floor }} · {{ unit.capacity }}</span>
     </div>
 
     <!-- col 3: type -->
-    <div class="list-type-col">{{ unit.type }}</div>
+    <div class="list-type-col" role="cell">{{ unit.type }}</div>
 
     <!-- col 4: description -->
-    <div class="list-desc-col">{{ unit.description }}</div>
+    <div class="list-desc-col" role="cell">{{ unit.description }}</div>
 
     <!-- col 5: status -->
-    <div class="list-status-col">
+    <div class="list-status-col" role="cell">
       <span class="status-badge" [ngClass]="'status-badge--' + badgeConfig.mod">
         <span class="status-dot"></span>
         {{ badgeConfig.labelKey | translate }}
@@ -63,7 +65,7 @@
     </div>
 
     <!-- col 6: actions -->
-    <div class="list-actions-col">
+    <div class="list-actions-col" role="cell">
       @if (unit.canBan) {
         <app-ban-listing-button
           kind="unit"

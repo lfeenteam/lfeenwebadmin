@@ -343,6 +343,16 @@ export class AppUpdatesComponent implements OnInit {
     return this.currentLang === 'en' ? this.form.controls.messageEn.value.trim() || ar : ar;
   }
 
+  /**
+   * Default text when no message is typed — follows the policy like the title and "Later":
+   * an optional update must not read as "required… to continue".
+   */
+  get previewFallbackKey(): string {
+    return this.policy === 'Forced'
+      ? 'd3.controlCenter.updates.previewFallbackForced'
+      : 'd3.controlCenter.updates.previewFallbackOptional';
+  }
+
   get minVersionLabel(): string {
     const value = this.form.controls.minSupportedVersion.value.trim();
     return VERSION_PATTERN.test(value) ? value : '';

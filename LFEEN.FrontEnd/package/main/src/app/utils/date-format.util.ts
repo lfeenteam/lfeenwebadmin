@@ -50,6 +50,40 @@ export function riyadhCalendarDaysBetween(from: Date, to: Date = new Date()): nu
 }
 
 /**
+ * "59 minutes ago" / "yesterday" / "in 5 minutes" for an instant, read the way notifications do (BUG-4531):
+ * - on another Riyadh calendar day it counts whole calendar days, so yesterday 11 pm reads «أمس» this
+ *   morning and 38 hours back reads «أمس» or «قبل يومين» by the calendar — never "24 hours ago";
+ * - within the same day the gap is truncated, so 59.7 minutes reads 59 minutes, never "60 minutes".
+ * Two days or more use numeric 'always' so -2 days reads «قبل يومين», not «أول أمس».
+ * `minUnit: 'minute'` shows anything under a minute as 1 minute instead of seconds.
+ * Callers keep their own cap for long gaps (months, a full date).
+ */
+export function formatRelativeTime(
+  time: number,
+  locale: string,
+  opts: { now?: number; minUnit?: 'second' | 'minute' } = {},
+): string {
+  const now = opts.now ?? Date.now();
+  const auto = new Intl.RelativeTimeFormat(locale, { numeric: 'auto' });
+
+  const days = riyadhCalendarDaysBetween(new Date(now), new Date(time)); // > 0 = future
+  if (days !== 0) {
+    return Math.abs(days) === 1
+      ? auto.format(days, 'day')
+      : new Intl.RelativeTimeFormat(locale, { numeric: 'always' }).format(days, 'day');
+  }
+
+  const sign = time > now ? 1 : -1;
+  const abs = Math.abs(time - now) / 1000;
+  if (abs >= 3600) return auto.format(sign * Math.trunc(abs / 3600), 'hour');
+  if (abs >= 60 || opts.minUnit === 'minute') {
+    return auto.format(sign * Math.max(1, Math.trunc(abs / 60)), 'minute');
+  }
+  const seconds = Math.trunc(abs);
+  return seconds === 0 ? auto.format(0, 'second') : auto.format(sign * seconds, 'second');
+}
+
+/**
  * Formats a UTC API timestamp in the viewer's local time zone (unlike formatLocalizedDateTime,
  * which always uses Riyadh time). Returns null if invalid.
  */

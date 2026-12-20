@@ -75,7 +75,10 @@
     } @else if (!items().length) {
       <div class="cu-state"><span class="cu-state__ic"><i-tabler name="mail-off" class="icon-24"></i-tabler></span><h3>{{ 'd3.contactUs.empty.title' | translate }}</h3><p>{{ 'd3.contactUs.empty.text' | translate }}</p></div>
     } @else {
-      <div class="cu-head">
+      <!-- BUG-4525: each row is one button, so it can't hold table cells; every value inside reads its own
+           column name (tw-sr-only, kept off the row's direct children so the grid areas don't shift),
+           and this visual header is left out to avoid hearing it twice -->
+      <div class="cu-head" aria-hidden="true">
         <span>{{ 'd3.contactUs.table.sender' | translate }}</span>
         <span>{{ 'd3.contactUs.table.subject' | translate }}</span>
         <span>{{ 'd3.contactUs.table.date' | translate }}</span>
@@ -90,16 +93,17 @@
             (click)="open(item, $event)">
             <span class="cu-who">
               <span class="cu-av">{{ item.name.charAt(0) }}@if (item.status === 'New') { <i class="cu-dot"></i> }</span>
-              <span class="cu-who__text"><b dir="auto" [title]="item.name">{{ item.name }}</b><small dir="ltr" [title]="item.email || item.phone">{{ item.email || item.phone }}</small></span>
+              <span class="cu-who__text"><span class="tw-sr-only">{{ 'd3.contactUs.table.sender' | translate }}: </span><b dir="auto" [title]="item.name">{{ item.name }}</b><small dir="ltr" [title]="item.email || item.phone">{{ item.email || item.phone }}</small></span>
             </span>
             <span class="cu-subj">
+              <span class="tw-sr-only">{{ 'd3.contactUs.table.subject' | translate }}: </span>
               <span class="cu-subj__text" dir="auto">{{ item.subject }}</span>
               @if (item.attachmentsCount) {
-                <span class="cu-clip"><i-tabler name="paperclip" class="icon-12"></i-tabler>{{ fmt(item.attachmentsCount) }}</span>
+                <span class="cu-clip"><span class="tw-sr-only">{{ 'd3.contactUs.table.attachments' | translate }}: </span><i-tabler name="paperclip" class="icon-12"></i-tabler>{{ fmt(item.attachmentsCount) }}</span>
               }
             </span>
-            <span class="cu-date"><b>{{ fmtDate(item.createdAt) }}</b><small>{{ fmtTime(item.createdAt) }}</small></span>
-            <span><span class="cu-pill" [ngClass]="'is-' + item.status.toLowerCase()">{{ statusKey(item.status) | translate }}</span></span>
+            <span class="cu-date"><span class="tw-sr-only">{{ 'd3.contactUs.table.date' | translate }}: </span><b>{{ fmtDate(item.createdAt) }}</b><small>{{ fmtTime(item.createdAt) }}</small></span>
+            <span><span class="tw-sr-only">{{ 'd3.contactUs.table.status' | translate }}: </span><span class="cu-pill" [ngClass]="'is-' + item.status.toLowerCase()">{{ statusKey(item.status) | translate }}</span></span>
             <span class="cu-go"><i-tabler [name]="dir() === 'rtl' ? 'chevron-left' : 'chevron-right'" class="icon-16"></i-tabler></span>
           </button>
         }
