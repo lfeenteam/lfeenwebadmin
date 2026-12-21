@@ -422,6 +422,9 @@ $graphite: linear-gradient(135deg, #5a5853 0%, #34332f 45%, #1a1a19 100%);
     font-family: inherit;
     font-size: 13px;
     font-weight: 600;
+
+    // BUG-4604: no rule here left the browser default (#757575, 3.89:1 on the dark field).
+    &::placeholder { color: var(--d3-ink-500); }
   }
 }
 

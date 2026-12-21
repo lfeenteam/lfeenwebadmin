@@ -109,3 +109,16 @@ describe('result display helpers', () => {
     expect(displayMeta(null, 'ar')).toBeNull();
   });
 });
+
+describe('searchDestination: Lfeen Ride (TAS-3677)', () => {
+  it('opens a trip on the Ride trips page and a captain on their review page', () => {
+    expect(searchDestination('rideTrips', item({ tripId: 'abc-1' })))
+      .toEqual({ commands: ['ride', 'trips'], queryParams: { tripId: 'abc-1' } });
+    expect(searchDestination('rideDrivers', item({ driverId: 'd-7' }))).toEqual({ commands: ['ride', 'captains', 'd-7'] });
+  });
+
+  it('leaves out a Ride result whose id did not come back', () => {
+    expect(searchDestination('rideTrips', item({}))).toBeNull();
+    expect(searchDestination('rideDrivers', item({ driverId: '' }))).toBeNull();
+  });
+});

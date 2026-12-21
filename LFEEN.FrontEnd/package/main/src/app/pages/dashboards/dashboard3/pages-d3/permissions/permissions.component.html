@@ -90,6 +90,12 @@
                         @if (role.isManagerRole) {
                           <i-tabler name="crown" class="icon-14 perm-crown-icon m-t-2" [matTooltip]="'d3.permissions.table.managerRoleTooltip' | translate"></i-tabler>
                         }
+                        <!-- TAS-3649: the role may combine Lfeen Host and Ride permissions -->
+                        @if (role.raw.allowsBothDomains === true) {
+                          <span class="domain-both-badge" [matTooltip]="'d3.permissionDomain.bothTooltip' | translate">
+                            {{ 'd3.permissionDomain.bothBadge' | translate }}
+                          </span>
+                        }
                       </div>
                     </div>
                   </td>

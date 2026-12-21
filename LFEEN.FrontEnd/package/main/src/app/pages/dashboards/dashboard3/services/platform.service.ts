@@ -61,6 +61,35 @@ export function platformsEnabled(): boolean {
   return !!PAGE_FLAGS['ride'];
 }
 
+/**
+ * TAS-3541: while api/auth/platforms doesn't list Lfeen Ride for the admin yet, the switcher
+ * still offers it (only where the `ride` page flag is on, i.e. not in production) so Ride's
+ * local pages can be opened and tested.
+ * TAS-3677: only against a server from before the platforms (see serverSendsPlatforms). Once
+ * the server tags its sidebar with platforms, it decides from the admin's permissions and
+ * nothing is added here, so an admin without Ride permissions doesn't get Ride.
+ */
+export const RIDE_PLATFORM_LOCAL = true;
+
+/**
+ * Whether the sidebar payload comes from a server that knows the platforms: it tags its
+ * entries with `platform` (TAS-3677). An older server sends no such field anywhere.
+ */
+export function serverSendsPlatforms(sidebar: readonly unknown[] | null | undefined): boolean {
+  const tagged = (items: readonly unknown[] | null | undefined): boolean =>
+    Array.isArray(items) &&
+    items.some((raw) => {
+      const item = raw as { platform?: unknown; group?: { platform?: unknown } | null; children?: unknown[] } | null;
+      return !!item && (typeof item.platform === 'string' || typeof item.group?.platform === 'string' || tagged(item.children));
+    });
+  return tagged(sidebar);
+}
+
+/** Lfeen Ride is offered locally: an older server's answer left it out (TAS-3541). */
+export function rideAddedLocally(serverKeys: readonly PlatformKey[], sidebar?: readonly unknown[] | null): boolean {
+  return platformsEnabled() && RIDE_PLATFORM_LOCAL && !serverKeys.includes('ride') && !serverSendsPlatforms(sidebar);
+}
+
 export function platformOfUrl(url: string): PlatformKey {
   return /\/d3\/ride(\/|$|\?)/.test(url) ? 'ride' : 'lfeen';
 }
@@ -110,9 +139,12 @@ export function storedLastPlatform(): PlatformKey | null {
   return isPlatformKey(value) ? value : null;
 }
 
-/** On unless the admin unticked it on the platform picker. */
+/**
+ * Off until the admin ticks it on the platform picker. Ticked: every sign-in opens the last
+ * platform without asking (a sign-out too). Unticked: every sign-in shows the picker.
+ */
 export function storedAutoOpen(): boolean {
-  return readStorage(AUTO_OPEN_KEY) !== 'false';
+  return readStorage(AUTO_OPEN_KEY) === 'true';
 }
 
 /**
@@ -131,11 +163,22 @@ export function platformLanding(): PlatformKey | 'picker' | null {
   return 'picker';
 }
 
+/**
+ * The open platform for code that only filters by it (search, notifications), with no
+ * dependencies so it can be injected anywhere. Filled by PlatformService. null while the
+ * platforms are off (ride page flag): nothing is filtered and every request stays as before.
+ */
+@Injectable({ providedIn: 'root' })
+export class ActivePlatform {
+  readonly key = signal<PlatformKey | null>(null);
+}
+
 @Injectable({ providedIn: 'root' })
 export class PlatformService {
   private router = inject(Router);
   private http = inject(HttpClient);
   private loginService = inject(LoginService);
+  private active = inject(ActivePlatform);
 
   readonly enabled = platformsEnabled();
 
@@ -145,7 +188,8 @@ export class PlatformService {
   /** Platforms this admin can open, in the server's order. Lfeen alone until read. */
   readonly available = computed<PlatformKey[]>(() => {
     if (!this.enabled) return ['lfeen'];
-    return this.info()?.platforms.map((p) => p.key) ?? ['lfeen'];
+    const keys = this.info()?.platforms.map((p) => p.key) ?? ['lfeen'];
+    return rideAddedLocally(keys, this.loginService.sidebar()) ? [...keys, 'ride'] : keys;
   });
 
   readonly current = signal<PlatformKey>(platformOfUrl(this.router.url));
@@ -153,6 +197,8 @@ export class PlatformService {
   readonly autoOpen = signal<boolean>(storedAutoOpen());
 
   constructor() {
+    if (this.enabled) this.active.key.set(this.current());
+
     this.router.events
       .pipe(filter((event): event is NavigationEnd => event instanceof NavigationEnd))
       .subscribe((event) => {
@@ -160,6 +206,7 @@ export class PlatformService {
         if (url.includes('/d3/platforms')) return;
         const platform = platformOfUrl(url);
         this.current.set(platform);
+        if (this.enabled) this.active.key.set(platform);
         if (this.enabled && url.includes('/d3/') && !SIGNED_OUT_PAGES.test(url)) {
           this.remember(platform);
         }

@@ -1,0 +1,25 @@
+<div class="rz-map" [class.is-picker]="mode() === 'picker'">
+  <div #canvas class="rz-map-canvas" role="region" [attr.aria-label]="ariaLabel()"></div>
+
+  @if (state() === 'loading') {
+    <div class="rz-map-cover" role="status">
+      <i-tabler name="loader-2" class="icon-24 rz-map-spin" aria-hidden="true"></i-tabler>
+      {{ 'd3.ride.zones.map.loading' | translate }}
+    </div>
+  } @else if (state() === 'failed') {
+    <div class="rz-map-cover is-failed" role="status">
+      <i-tabler name="alert-triangle" class="icon-24" aria-hidden="true"></i-tabler>
+      <span>{{ 'd3.ride.zones.map.failed' | translate }}</span>
+      <button type="button" class="rz-map-retry" (click)="retry()">{{ 'd3.ride.zones.retry' | translate }}</button>
+    </div>
+  } @else {
+    <!-- Same controls as the building location map -->
+    <div class="rz-map-zoom">
+      <button type="button" (click)="zoomIn()" [attr.aria-label]="'d3.ride.zones.map.zoomIn' | translate"><i-tabler name="plus" class="icon-16"></i-tabler></button>
+      <button type="button" (click)="zoomOut()" [attr.aria-label]="'d3.ride.zones.map.zoomOut' | translate"><i-tabler name="minus" class="icon-16"></i-tabler></button>
+      <button type="button" (click)="fitAll()" [attr.aria-label]="'d3.ride.zones.map.fitAll' | translate"><i-tabler name="current-location" class="icon-16"></i-tabler></button>
+    </div>
+  }
+
+  <ng-content></ng-content>
+</div>

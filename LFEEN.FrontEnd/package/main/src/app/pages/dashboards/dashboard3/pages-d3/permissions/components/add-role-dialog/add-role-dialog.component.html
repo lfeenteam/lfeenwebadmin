@@ -88,6 +88,31 @@
           (click)="toggleManager()"></button>
       </label>
 
+      <!-- TAS-3649: Host/Ride exemption — only for admins who may grant it, or a role that has it -->
+      @if (showCrossDomain) {
+        <div>
+          <label class="rd-manager" [class.is-on]="allowsBoth">
+            <span class="tw-flex tw-items-center tw-gap-3">
+              <span class="tw-tone-navy rd-icon tw-h-9 tw-w-9 tw-rounded-icon-sm">
+                <i-tabler name="arrows-exchange" class="icon-18"></i-tabler>
+              </span>
+              <span>
+                <span class="tw-block tw-text-[13px] tw-font-bold">{{ 'd3.addRoleDialog.crossDomainLabel' | translate }}</span>
+                <span class="tw-block tw-text-xs tw-text-muted">{{ 'd3.addRoleDialog.crossDomainHint' | translate }}</span>
+              </span>
+            </span>
+            <button type="button" class="rd-switch" role="switch"
+              [attr.aria-checked]="allowsBoth"
+              [attr.aria-label]="'d3.addRoleDialog.crossDomainLabel' | translate"
+              [disabled]="crossDomainLocked"
+              (click)="toggleCrossDomain()"></button>
+          </label>
+          @if (crossDomainError) {
+            <p class="rd-error" role="alert">{{ crossDomainError }}</p>
+          }
+        </div>
+      }
+
     </form>
   </mat-dialog-content>
 

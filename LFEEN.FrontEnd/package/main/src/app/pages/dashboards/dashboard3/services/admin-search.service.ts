@@ -4,6 +4,7 @@ import { Observable, map } from 'rxjs';
 import { environment } from 'src/environments/environment';
 import { ADMIN_SEARCH_RECENT_KEY, AdminSearchResult, AdminSearchType } from '../interfaces/admin-search.model';
 import { LoginService } from './login/login.service';
+import { ActivePlatform } from './platform.service';
 
 /** Results per type in the panel; "view all" asks for up to EXPANDED_TAKE of one type. */
 export const SEARCH_TAKE = 5;
@@ -15,6 +16,7 @@ const MAX_RECENT = 5;
 @Injectable({ providedIn: 'root' })
 export class AdminSearchService {
   private http = inject(HttpClient);
+  private platform = inject(ActivePlatform);
   private readonly url = `${environment.apiBaseUrl}/api/admin/search`;
 
   constructor() {
@@ -42,6 +44,9 @@ export class AdminSearchService {
   search(q: string, take = SEARCH_TAKE, types?: AdminSearchType[]): Observable<AdminSearchResult> {
     let params = new HttpParams().set('q', q).set('take', String(take));
     if (types?.length) params = params.set('types', types.join(','));
+    // TAS-3677: inside Lfeen Ride the search covers Ride's trips and captains (+ employees).
+    // Lfeen sends nothing, so its request stays exactly as before.
+    if (this.platform.key() === 'ride') params = params.set('platform', 'ride');
     return this.http.get<unknown>(this.url, { params }).pipe(map(unwrap));
   }
 

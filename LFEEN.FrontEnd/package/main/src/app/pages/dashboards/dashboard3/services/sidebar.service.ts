@@ -8,7 +8,7 @@ import { CoreService } from '../../../../services/core.service';
 import { PAGE_FLAGS } from '../../../../config/page-flags';
 import { SETTINGS_PERMISSIONS, hasSettingsPermission } from '../interfaces/platform-settings.model';
 import { PAGE_ACCESS, canAccessPage, canOpenWalletApprovals } from '../../../../guards/page-access';
-import { PlatformScope, platformLanding, platformsEnabled } from './platform.service';
+import { PlatformScope, RIDE_PLATFORM_LOCAL, platformLanding, platformsEnabled, serverSendsPlatforms } from './platform.service';
 
 export interface NavItem {
   id?: string;
@@ -39,6 +39,36 @@ const RIDE_ROUTES: Record<string, { link: string; icon: string }> = {
   'ride-support':      { link: '/d3/ride/support', icon: 'message' },
   'ride-safety':       { link: '/d3/ride/sos', icon: 'shield-exclamation' },
 };
+
+/**
+ * TAS-3541: Ride pages that work without the server (local data), shown while the sidebar
+ * payload has no Ride entries and RIDE_PLATFORM_LOCAL is on. TAS-3518 adds the captains page
+ * (it calls the live relay; the API still answers 403 without RideDrivers.View).
+ */
+const LOCAL_RIDE_ITEMS: NavItem[] = [
+  { key: 'ride-drivers', translationKey: 'd3.ride.nav.pages.captains', icon: RIDE_ROUTES['ride-drivers'].icon, link: RIDE_ROUTES['ride-drivers'].link, group: null, platform: 'ride' },
+  { key: 'ride-zones', translationKey: 'd3.ride.nav.pages.zones', icon: RIDE_ROUTES['ride-zones'].icon, link: RIDE_ROUTES['ride-zones'].link, group: null, platform: 'ride' },
+];
+
+/**
+ * TAS-3518: the payload sends captains as one entry (ride-drivers, one permission
+ * RideDrivers.View) but the design has two pages: approval requests and captains. Both open
+ * the same screen on its own path; the titles come from our translations so the two differ.
+ */
+export function splitRideDrivers(item: NavItem): NavItem[] {
+  return [
+    {
+      ...item,
+      id: item.id ? `${item.id}:approvals` : undefined,
+      key: 'ride-drivers-approvals',
+      title: '',
+      translationKey: 'd3.ride.nav.pages.approvals',
+      icon: 'inbox',
+      link: '/d3/ride/approvals',
+    },
+    { ...item, title: '', translationKey: 'd3.ride.nav.pages.captains' },
+  ];
+}
 
 /** The section the sidebar pins to its footer, next to the account card (per the design). */
 export const FOOTER_GROUP_KEY = 'system';
@@ -168,7 +198,13 @@ export class SidebarService {
     // TAS-3677: Lfeen Ride's entries only while the platforms are on (ride page flag).
     if (!platformsEnabled()) {
       items = items.filter(i => i.platform !== 'ride');
+    } else if (RIDE_PLATFORM_LOCAL && !serverSendsPlatforms(dynamicSidebar) && !items.some(i => i.platform === 'ride')) {
+      // TAS-3541: an older server's payload has no Ride entries; offer Ride's pages that work
+      // on local data, so the platform switcher leads somewhere. A server that tags its
+      // entries with platforms (TAS-3677) decides from permissions: nothing is added then.
+      items.push(...LOCAL_RIDE_ITEMS.map(i => ({ ...i })));
     }
+    items = items.flatMap(i => (i.key === 'ride-drivers' ? splitRideDrivers(i) : [i]));
 
     // TAS-2711: the payload sorts entries into sections. Without any `group` the list
     // keeps its old flat shape (dividers, Control Center moved to the end).

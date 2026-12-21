@@ -83,6 +83,21 @@
 
         <div class="perms-divider"></div>
 
+        <!-- TAS-3649: the role may combine Lfeen Host and Ride permissions -->
+        @if (allowsBothDomains && !loadError) {
+          <p class="domain-note domain-note--info" role="status">
+            <i-tabler name="arrows-exchange" class="icon-16"></i-tabler>
+            <span>{{ 'd3.permissionDomain.exemptNote' | translate }}</span>
+          </p>
+        }
+        <!-- TAS-3649: the save was refused for Host and Ride together -->
+        @if (domainError) {
+          <p class="domain-note domain-note--error" role="alert">
+            <i-tabler name="alert-circle" class="icon-16"></i-tabler>
+            <span>{{ domainError }}</span>
+          </p>
+        }
+
         @if (loadError) {
           <div class="perms-empty text-center p-40">
             <i-tabler name="alert-triangle" class="icon-40 m-b-12"></i-tabler>
@@ -102,6 +117,7 @@
             [groups]="groupedPermissions"
             [lang]="currentLang"
             [isLocked]="isLocked"
+            [domainBlockedBy]="domainBlockedBy"
             [readonly]="!canManage()"
             (permissionToggle)="togglePermission($event.perm, $event.checked)"
             (groupAction)="applyGroupAction($event)">

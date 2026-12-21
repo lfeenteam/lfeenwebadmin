@@ -1,0 +1,142 @@
+// Same look as the building location map (pages-d3/build-review/review-location):
+// Google's own map, rounded 16px, white bordered controls, warm ink palette.
+
+$ink: var(--d3-ink-900);
+$sub: var(--d3-ink-600);
+$line: var(--d3-ink-200);
+$canvas: var(--d3-ink-50);
+$soft: var(--d3-ink-100);
+$float-shadow: 0 8px 20px -12px rgba(17, 17, 16, 0.35);
+
+:host {
+  display: block;
+}
+
+// The page map fills the card it sits in (as tall as the zones list, per design A-016).
+.rz-map {
+  position: relative;
+  height: 100%;
+  min-height: 420px;
+  overflow: hidden;
+  border-radius: 16px;
+  background: $soft;
+
+  // The dialog's picker has its own height.
+  &.is-picker { height: 100%; min-height: 360px; }
+
+  @media (max-width: 767px) {
+    min-height: 300px;
+    &.is-picker { min-height: 240px; }
+  }
+}
+
+:host-context(.rz-map-slot) { height: 100%; }
+
+// Zone names live in the map's DOM, outside this component's view.
+:host ::ng-deep .rz-map-label {
+  padding: 1px 8px;
+  border: 1px solid var(--d3-ink-200);
+  border-radius: 8px;
+  background: var(--d3-ink-0);
+  box-shadow: $float-shadow;
+  color: var(--d3-ink-900) !important;
+  font-family: 'Cairo', sans-serif !important;
+  font-size: 12px !important;
+  font-weight: 800 !important;
+  white-space: nowrap;
+  transform: translateY(-4px);
+
+  &.is-on { border-color: #141414; background: #141414; color: #fff !important; }
+}
+
+.rz-map-canvas {
+  position: absolute;
+  inset: 0;
+}
+
+.rz-map-cover {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 16px;
+  background: $canvas;
+  color: $sub;
+  font-size: 13px;
+  font-weight: 700;
+  text-align: center;
+
+  &.is-failed { color: #b45309; }
+}
+
+.rz-map-spin { animation: rz-map-spin 1s linear infinite; }
+
+.rz-map-retry {
+  height: 34px;
+  padding: 0 14px;
+  border: 1px solid $line;
+  border-radius: 10px;
+  background: var(--d3-ink-0);
+  color: $ink;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: background-color 0.2s ease;
+
+  &:hover { background: $canvas; }
+  &:focus-visible { outline: none; box-shadow: var(--d3-focus-ring); }
+}
+
+.rz-map-zoom {
+  position: absolute;
+  inset-block-start: 12px;
+  inset-inline-end: 12px;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid $line;
+  border-radius: 11px;
+  background: var(--d3-ink-0);
+  box-shadow: $float-shadow;
+
+  button {
+    display: grid;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    border: 0;
+    background: var(--d3-ink-0);
+    color: $ink;
+    cursor: pointer;
+    transition: background-color 0.2s ease;
+
+    + button { border-top: 1px solid $line; }
+    &:hover { background: $canvas; }
+    &:focus-visible { outline: none; box-shadow: inset var(--d3-focus-ring); }
+  }
+}
+
+i-tabler {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1 !important;
+
+  &.icon-16 { width: 16px; height: 16px; }
+  &.icon-24 { width: 24px; height: 24px; }
+
+  ::ng-deep svg { width: 100%; height: 100%; stroke-width: 1.75; }
+}
+
+@keyframes rz-map-spin { to { transform: rotate(360deg); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .rz-map-spin { animation: none; }
+}

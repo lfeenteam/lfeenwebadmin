@@ -62,7 +62,9 @@
   font-size: var(--d3-fs-sm);
   font-weight: 500;
 
-  &::placeholder { color: var(--d3-text-muted); font-weight: 400; }
+  // BUG-4604: ink-500, the admin placeholder tone. text-muted was 2.51:1 light / 3.21:1 dark;
+  // ink-500 is 4.68:1 on the light field and 5.28:1 on the dark one.
+  &::placeholder { color: var(--d3-ink-500); font-weight: 400; }
   &::-webkit-search-cancel-button { display: none; }
 }
 

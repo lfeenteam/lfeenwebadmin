@@ -93,13 +93,22 @@
 ::ng-deep .ps-menu.mat-mdc-menu-panel {
   min-width: 280px;
   border-radius: 14px;
+  // Nothing in this menu should scroll sideways (a long subtitle ellipsizes instead).
+  overflow-x: hidden;
 
   .ps-option.mat-mdc-menu-item {
     min-height: 56px;
     border-radius: 10px;
     margin-inline: 6px;
+    // mat-menu-item is 100% wide; minus the side margins, or it overflows the panel by 12px.
+    width: calc(100% - 12px);
+    box-sizing: border-box;
 
     &[aria-current='true'] { background: var(--d3-surface-hover); }
+
+    // styles.scss gives every menu icon an 8px end margin, which pushed the icon off the
+    // tile's centre; the row spaces its parts with `gap` instead.
+    i-tabler { margin-inline: 0; }
   }
 
   .ps-option-row {

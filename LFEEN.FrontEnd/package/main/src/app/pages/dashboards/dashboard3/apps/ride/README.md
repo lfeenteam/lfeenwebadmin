@@ -24,3 +24,4 @@ Notes:
 - Everything is behind the `ride` flag in `config/page-flags.ts`. With it off, the admin panel is unchanged.
 - Not done yet: permissions (every admin sees both platforms for now), the sidebar coming from `/api/auth/sidebar`, and real data. The dashboard uses `ride-dashboard.sample.ts`.
 - The driver app's version and maintenance settings stay in the Lfeen admin's Control Center (`pages-d3/control-center`) with the other apps.
+- Zones & vehicle categories (`pages/zones`, TAS-3541, sidebar key `ride-zones`): one page with two tabs (`?tab=categories`), zones drawn on Google Maps (`GoogleMapsLoaderService`). It reads `RideZonesApi`; `RIDE_ZONES_LOCAL_DATA` in `services/ride-zones.service.ts` picks local sample data (no backend needed, and every admin can manage) or the admin API relay (`api/admin/ride/zones`, `api/admin/ride/vehicle-categories`, permissions `RideZones.View` / `RideZones.Manage`). It is off: the page calls the relay.

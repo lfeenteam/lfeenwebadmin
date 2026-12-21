@@ -1,5 +1,5 @@
 import { PAGE_FLAGS } from '../../../../config/page-flags';
-import { platformLanding, platformOfUrl, storedPlatforms } from './platform.service';
+import { platformLanding, platformOfUrl, rideAddedLocally, serverSendsPlatforms, storedPlatforms } from './platform.service';
 
 describe('platform landing (Lfeen / Lfeen Ride, TAS-3677)', () => {
   const originalFlag = PAGE_FLAGS['ride'];
@@ -53,7 +53,14 @@ describe('platform landing (Lfeen / Lfeen Ride, TAS-3677)', () => {
   it('opens the last platform used while auto-open is on', () => {
     store(both);
     localStorage.setItem('d3_last_platform', 'ride');
+    localStorage.setItem('d3_platform_auto_open', 'true');
     expect(platformLanding()).toBe('ride');
+  });
+
+  it('auto-open is off until the admin ticks it: the picker shows, even with a last platform', () => {
+    store(both);
+    localStorage.setItem('d3_last_platform', 'ride');
+    expect(platformLanding()).toBe('picker');
   });
 
   it('opens the picker when auto-open is off', () => {
@@ -75,6 +82,34 @@ describe('platform landing (Lfeen / Lfeen Ride, TAS-3677)', () => {
       platforms: [{ key: 'ride' } as never],
       defaultPlatform: 'ride',
       showPicker: false,
+    });
+  });
+
+  describe('Ride offered locally only against an older server (TAS-3541 → TAS-3677)', () => {
+    const oldSidebar = [{ key: 'bookings', order: 1, children: [] }];
+    const newSidebar = [{ key: 'bookings', order: 1, platform: 'lfeen' }];
+
+    it('recognises a server that tags its sidebar with platforms', () => {
+      expect(serverSendsPlatforms(oldSidebar)).toBeFalse();
+      expect(serverSendsPlatforms([])).toBeFalse();
+      expect(serverSendsPlatforms(null)).toBeFalse();
+      expect(serverSendsPlatforms(newSidebar)).toBeTrue();
+      expect(serverSendsPlatforms([{ key: 'x', group: { key: 'g', platform: 'ride' } }])).toBeTrue();
+      expect(serverSendsPlatforms([{ key: 'x', children: [{ key: 'y', platform: 'shared' }] }])).toBeTrue();
+    });
+
+    it('older server without Ride: still offers Ride on the test site (as before)', () => {
+      expect(rideAddedLocally(['lfeen'], oldSidebar)).toBeTrue();
+    });
+
+    it('new server without Ride for this admin: Ride is not added (permissions decide)', () => {
+      expect(rideAddedLocally(['lfeen'], newSidebar)).toBeFalse();
+    });
+
+    it('never adds Ride twice, nor with the ride flag off', () => {
+      expect(rideAddedLocally(['lfeen', 'ride'], oldSidebar)).toBeFalse();
+      PAGE_FLAGS['ride'] = false;
+      expect(rideAddedLocally(['lfeen'], oldSidebar)).toBeFalse();
     });
   });
 

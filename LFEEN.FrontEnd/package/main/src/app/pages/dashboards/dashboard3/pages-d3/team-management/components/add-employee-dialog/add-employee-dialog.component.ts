@@ -166,6 +166,11 @@ export class AddEmployeeDialogComponent implements OnInit, AfterViewInit, OnDest
     'invalid password.': 'كلمة المرور غير صحيحة.',
     'role not found.': 'الدور الوظيفي غير موجود.',
     'validation failed.': 'فشل التحقق من البيانات.',
+    // TAS-3649: only used if the server answers in English despite Accept-Language: ar.
+    'a role or employee cannot hold both lfeen host and ride/driver permissions at the same time.':
+      'لا يمكن أن يجمع الدور أو الموظف بين صلاحيات لفين هوست وصلاحيات رايد في آنٍ واحد.',
+    "you don't have permission to assign an employee a role that combines lfeen host and ride permissions.":
+      'لا تملك صلاحية إسناد دور يجمع بين صلاحيات لفين هوست ورايد إلى موظف.',
   };
 
   translateError(message: string): string {

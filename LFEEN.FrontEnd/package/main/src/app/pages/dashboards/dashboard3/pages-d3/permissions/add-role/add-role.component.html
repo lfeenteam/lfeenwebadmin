@@ -92,6 +92,31 @@
             (click)="toggleManager()"></button>
         </label>
 
+        <!-- TAS-3649: Host/Ride exemption — only for admins holding Roles.GrantCrossDomain -->
+        @if (canGrantCrossDomain) {
+          <label class="ar-manager tw-mt-4" [class.is-on]="allowsBothDomains">
+            <span class="tw-flex tw-items-center tw-gap-3">
+              <span class="tw-tone-navy ar-icon tw-h-9 tw-w-9 tw-rounded-icon-sm">
+                <i-tabler name="arrows-exchange" class="icon-18"></i-tabler>
+              </span>
+              <span>
+                <span class="tw-block tw-text-[13px] tw-font-bold">{{ 'd3.addRoleDialog.crossDomainLabel' | translate }}</span>
+                <span class="tw-block tw-text-xs tw-text-muted">{{ 'd3.addRoleDialog.crossDomainHint' | translate }}</span>
+              </span>
+            </span>
+            <button type="button" class="ar-switch" role="switch"
+              [attr.aria-checked]="allowsBothDomains"
+              [attr.aria-label]="'d3.addRoleDialog.crossDomainLabel' | translate"
+              (click)="toggleCrossDomain()"></button>
+          </label>
+        }
+        @if (crossDomainError) {
+          <p class="tw-mb-0 tw-mt-2 tw-flex tw-items-center tw-gap-2 tw-text-[13px] tw-font-semibold tw-text-red-600" role="alert">
+            <i-tabler name="alert-circle" class="icon-16"></i-tabler>
+            {{ crossDomainError }}
+          </p>
+        }
+
         <!-- Description (+ the other language on demand) -->
         <div class="tw-mt-4">
           <div class="tw-mb-2 tw-flex tw-items-center tw-justify-between tw-gap-2">
@@ -138,6 +163,17 @@
           </p>
         }
 
+        <!-- TAS-3649: the server refused Lfeen Host and Ride permissions picked together -->
+        @if (domainPermsError) {
+          <p class="tw-mx-6 tw-mb-3 tw-mt-0 tw-flex tw-items-start tw-gap-2 tw-rounded-[10px] tw-bg-red-50 tw-px-3 tw-py-2 tw-text-[13px] tw-font-semibold tw-text-red-600" role="alert">
+            <i-tabler name="alert-circle" class="icon-16 tw-mt-0.5 tw-shrink-0"></i-tabler>
+            <span>
+              {{ domainPermsError }}
+              <span class="tw-block tw-font-normal">{{ 'd3.addRolePage.domainConflictHint' | translate }}</span>
+            </span>
+          </p>
+        }
+
         <div class="tw-border-0 tw-border-t tw-border-solid tw-border-line">
           @if (isLoadingPerms) {
             <div class="tw-flex tw-justify-center tw-p-10">
@@ -166,6 +202,7 @@
               [groups]="groupedPermissions"
               [lang]="currentLang"
               [isLocked]="isLocked"
+              [domainBlockedBy]="domainBlockedBy"
               (permissionToggle)="togglePermission($event.perm, $event.checked)"
               (groupAction)="applyGroupAction($event)">
             </app-permission-tree>

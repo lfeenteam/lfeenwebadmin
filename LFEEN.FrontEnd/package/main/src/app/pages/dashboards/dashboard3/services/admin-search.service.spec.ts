@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
-import { provideHttpClientTesting } from '@angular/common/http/testing';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { ActivePlatform } from './platform.service';
 import { Subject } from 'rxjs';
 import { AdminSearchService } from './admin-search.service';
 import { LoginService } from './login/login.service';
@@ -43,6 +44,30 @@ describe('AdminSearchService (recent searches, BUG-3735)', () => {
     expect(service.recent()).toEqual([]);
     expect(service.lastQuery()).toBe('');
     expect(sessionStorage.getItem(ADMIN_SEARCH_RECENT_KEY)).toBeNull();
+  });
+
+  describe('platform (TAS-3677)', () => {
+    const request = (key: 'lfeen' | 'ride' | null) => {
+      const service = create();
+      TestBed.inject(ActivePlatform).key.set(key);
+      service.search('رحلة').subscribe();
+      const http = TestBed.inject(HttpTestingController);
+      const req = http.expectOne(r => r.url.endsWith('/api/admin/search'));
+      req.flush({ data: {} });
+      return req.request.params;
+    };
+
+    it('platforms off: the request is exactly as before', () => {
+      expect(request(null).has('platform')).toBeFalse();
+    });
+
+    it('inside Lfeen: still no platform param', () => {
+      expect(request('lfeen').has('platform')).toBeFalse();
+    });
+
+    it('inside Lfeen Ride: asks for platform=ride', () => {
+      expect(request('ride').get('platform')).toBe('ride');
+    });
   });
 
   it('keeps the recent searches while the admin stays signed in', () => {

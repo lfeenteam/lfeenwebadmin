@@ -1,0 +1,508 @@
+<section class="rz" [attr.aria-busy]="status() === 'loading'">
+  @if (status() === 'unavailable' || status() === 'forbidden' || status() === 'error') {
+    <div class="rz-card rz-blocker rz-rise" role="alert">
+      <span class="rz-blocker-icon" [attr.data-tone]="status()" aria-hidden="true">
+        <i-tabler [name]="status() === 'unavailable' ? 'wifi-off' : status() === 'forbidden' ? 'lock' : 'alert-triangle'" class="icon-24"></i-tabler>
+      </span>
+      <h2>{{ 'd3.ride.zones.blocker.' + status() + '.title' | translate }}</h2>
+      <p>{{ 'd3.ride.zones.blocker.' + status() + '.text' | translate }}</p>
+      @if (status() !== 'forbidden') {
+        <button type="button" class="rz-btn rz-btn-ghost" (click)="load()">{{ 'd3.ride.zones.retry' | translate }}</button>
+      }
+    </div>
+  } @else {
+    <!-- ── Head (designs A-016 / A-017): title + counts, the two screens, the main action ── -->
+    <header class="rz-head rz-rise">
+      <div class="rz-head-text">
+        <div class="rz-title-row">
+          <h2 class="rz-title">{{ 'd3.ride.zones.titles.' + tab() | translate }}</h2>
+          @if (!canManage()) {
+            <span class="rz-pill is-mute">{{ 'd3.ride.zones.viewOnly' | translate }}</span>
+          }
+          @if (localData) {
+            <span class="rz-pill is-warn" [attr.title]="'d3.ride.zones.localDataHint' | translate">{{ 'd3.ride.zones.localData' | translate }}</span>
+          }
+        </div>
+        @if (status() === 'ready') {
+          <div class="rz-pills">
+            @for (p of pills(); track $index) {
+              <span class="rz-pill" [class.is-ok]="p.ok">{{ p.text }}</span>
+            }
+          </div>
+        } @else {
+          <span class="rz-skel" style="width: 220px; height: 22px; border-radius: 999px"></span>
+        }
+      </div>
+      <div class="rz-head-actions">
+        <div class="rz-segmented" role="tablist" [attr.aria-label]="'d3.ride.nav.pages.zones' | translate" (keydown)="onTabKey($event)">
+          <button type="button" role="tab" id="rz-tab-zones" aria-controls="rz-panel-zones"
+                  [attr.aria-selected]="tab() === 'zones'" [attr.tabindex]="tab() === 'zones' ? 0 : -1" (click)="setTab('zones')">
+            {{ 'd3.ride.zones.tabs.zones' | translate }}
+          </button>
+          <button type="button" role="tab" id="rz-tab-categories" aria-controls="rz-panel-categories"
+                  [attr.aria-selected]="tab() === 'categories'" [attr.tabindex]="tab() === 'categories' ? 0 : -1" (click)="setTab('categories')">
+            {{ 'd3.ride.zones.tabs.categories' | translate }}
+          </button>
+        </div>
+        @if (canManage() && status() === 'ready') {
+          <button type="button" class="rz-btn" (click)="openAdd()">
+            <i-tabler name="plus" class="icon-16 rz-plus" aria-hidden="true"></i-tabler>
+            {{ (tab() === 'zones' ? 'd3.ride.zones.actions.newZone' : 'd3.ride.zones.actions.newCategory') | translate }}
+          </button>
+        }
+      </div>
+    </header>
+
+    <!-- ═════ Zones (A-016): the list on the right, the map on the left, same height ═════ -->
+    @if (tab() === 'zones') {
+      <div id="rz-panel-zones" role="tabpanel" aria-labelledby="rz-tab-zones" class="rz-zones">
+        <section class="rz-card rz-list rz-rise" style="animation-delay: 120ms" aria-labelledby="rz-list-title">
+          <div class="rz-card-head">
+            <h3 id="rz-list-title" class="rz-card-title">{{ 'd3.ride.zones.list.title' | translate }}</h3>
+            <span class="rz-count">{{ status() === 'loading' ? '…' : zones().length }}</span>
+          </div>
+          <div class="rz-search">
+            <label for="rz-search" class="rz-sr">{{ 'd3.ride.zones.list.search' | translate }}</label>
+            <i-tabler name="search" class="icon-16" aria-hidden="true"></i-tabler>
+            <input id="rz-search" type="search" class="rz-input" [value]="query()" (input)="query.set($any($event.target).value)"
+                   [placeholder]="'d3.ride.zones.list.search' | translate">
+          </div>
+          <div class="rz-list-cols" aria-hidden="true">
+            <span>{{ 'd3.ride.zones.list.zone' | translate }}</span><span>{{ 'd3.ride.zones.list.status' | translate }}</span>
+          </div>
+
+          @if (status() === 'loading') {
+            @for (s of [1, 2, 3, 4]; track s) {
+              <div class="rz-item is-skeleton" aria-hidden="true">
+                <span class="rz-skel" style="width: 34px; height: 34px; border-radius: 10px; flex: none"></span>
+                <span class="rz-skel" style="flex: 1; height: 14px"></span>
+                <span class="rz-skel" style="width: 40px; height: 24px; border-radius: 999px; flex: none"></span>
+              </div>
+            }
+          } @else if (!zones().length) {
+            <div class="rz-empty">
+              <span class="rz-ic is-lg" aria-hidden="true"><i-tabler name="map-pin" class="icon-20"></i-tabler></span>
+              <strong>{{ 'd3.ride.zones.empty.zonesTitle' | translate }}</strong>
+              <p>{{ 'd3.ride.zones.empty.zonesText' | translate }}</p>
+              @if (canManage()) {
+                <button type="button" class="rz-btn rz-btn-sm" (click)="openAdd()">{{ 'd3.ride.zones.empty.firstZone' | translate }}</button>
+              }
+            </div>
+          } @else if (!visibleZones().length) {
+            <div class="rz-empty">
+              <strong>{{ 'd3.ride.zones.list.noMatch' | translate }}</strong>
+              <button type="button" class="rz-btn rz-btn-sm rz-btn-ghost" (click)="query.set('')">{{ 'd3.ride.zones.list.clear' | translate }}</button>
+            </div>
+          } @else {
+            <ul class="rz-items" role="list">
+              @for (z of visibleZones(); track z.code; let i = $index) {
+                <li class="rz-item rz-rise" [class.is-selected]="selectedCode() === z.code" [class.is-flash]="flashId() === z.code"
+                    [style.animation-delay.ms]="160 + i * 50" (mouseenter)="hoverCode.set(z.code)" (mouseleave)="hoverCode.set(null)">
+                  <button type="button" class="rz-item-main" [attr.aria-pressed]="selectedCode() === z.code" (click)="selectZone(z.code)"
+                          [attr.aria-label]="'d3.ride.zones.list.pickOnMap' | translate: { name: zoneName(z) }">
+                    <span class="rz-item-icon" [class.is-on]="z.isActive" aria-hidden="true"><i-tabler name="map-pin" class="icon-16"></i-tabler></span>
+                    <span class="rz-item-text">
+                      <strong>{{ zoneName(z) }}</strong>
+                      <span class="rz-item-meta"><span class="rz-mono">{{ z.code }}</span><span aria-hidden="true">·</span>{{ 'd3.ride.zones.list.radius' | translate: { km: radiusKm(z.radiusMeters) } }}</span>
+                    </span>
+                  </button>
+                  @if (canManage()) {
+                    <button type="button" class="rz-icon-btn is-quiet" (click)="openEdit('zone', z)"
+                            [attr.aria-label]="'d3.ride.zones.list.editOf' | translate: { name: zoneName(z) }">
+                      <i-tabler name="pencil" class="icon-16" aria-hidden="true"></i-tabler>
+                    </button>
+                    <button type="button" role="switch" class="rz-switch" [class.is-on]="z.isActive" [attr.aria-checked]="z.isActive"
+                            [disabled]="isPending(z.code)" [attr.aria-label]="'d3.ride.zones.list.statusOf' | translate: { name: zoneName(z) }"
+                            (click)="toggle('zone', z)"><span class="rz-knob"></span></button>
+                  } @else {
+                    <span class="rz-pill" [class.is-ok]="z.isActive" [class.is-mute]="!z.isActive">{{ (z.isActive ? 'd3.ride.zones.status.active' : 'd3.ride.zones.status.stopped') | translate }}</span>
+                  }
+                </li>
+              }
+            </ul>
+          }
+          <p class="rz-note">
+            <i-tabler name="info-circle" class="icon-16" aria-hidden="true"></i-tabler>
+            <span>{{ 'd3.ride.zones.list.note' | translate }}</span>
+          </p>
+        </section>
+
+        <section class="rz-card rz-map-card rz-rise" style="animation-delay: 180ms" [attr.aria-label]="'d3.ride.zones.map.title' | translate">
+          @if (zones().length) {
+            <div class="rz-map-chips">
+              @for (z of zones(); track z.code) {
+                <button type="button" class="rz-map-chip" [attr.aria-pressed]="selectedCode() === z.code" (click)="selectZone(z.code)">
+                  <span class="rz-dot" [class.is-on]="z.isActive" aria-hidden="true"></span>
+                  {{ zoneName(z) }} — {{ (z.isActive ? 'd3.ride.zones.status.active' : 'd3.ride.zones.status.stopped') | translate }}
+                </button>
+              }
+            </div>
+          }
+          <div class="rz-map-slot">
+            <app-ride-zones-map mode="overview" [zones]="zones()" [selectedCode]="selectedCode()" [hoverCode]="hoverCode()"
+                                [ariaLabel]="'d3.ride.zones.map.aria' | translate: { n: zones().length }" (zoneSelect)="selectZone($event)">
+            </app-ride-zones-map>
+          </div>
+        </section>
+      </div>
+    }
+
+    <!-- ═════ Categories (A-017): the rider's order is the list; a live phone beside it ═════ -->
+    @if (tab() === 'categories') {
+      <div id="rz-panel-categories" role="tabpanel" aria-labelledby="rz-tab-categories" class="rz-cats">
+        <section class="rz-card rz-cat-card rz-rise" style="animation-delay: 120ms" aria-labelledby="rz-cats-title">
+          <div class="rz-cat-head">
+            <span class="rz-ic" aria-hidden="true"><i-tabler name="list-numbers" class="icon-18"></i-tabler></span>
+            <span class="rz-card-titles">
+              <h3 id="rz-cats-title" class="rz-card-title">{{ 'd3.ride.zones.categories.listTitle' | translate }}</h3>
+              <span class="rz-card-sub">{{ (canManage() ? 'd3.ride.zones.categories.listHint' : 'd3.ride.zones.categories.listHintView') | translate }}</span>
+            </span>
+          </div>
+
+          @if (status() === 'loading') {
+            <div class="rz-cat-list" aria-hidden="true">
+              @for (s of [1, 2, 3, 4]; track s) {
+                <div class="rz-cat-row is-skeleton">
+                  <span class="rz-skel" style="width: 30px; height: 30px; border-radius: 50%; flex: none"></span>
+                  <span class="rz-skel" style="width: 56px; height: 56px; border-radius: 16px; flex: none"></span>
+                  <span class="rz-skel" style="flex: 1; height: 14px"></span>
+                  <span class="rz-skel" style="width: 120px; height: 14px; flex: none"></span>
+                </div>
+              }
+            </div>
+          } @else if (!categories().length) {
+            <div class="rz-empty">
+              <span class="rz-ic is-lg" aria-hidden="true"><i-tabler name="car" class="icon-20"></i-tabler></span>
+              <strong>{{ 'd3.ride.zones.empty.categoriesTitle' | translate }}</strong>
+              <p>{{ 'd3.ride.zones.empty.categoriesText' | translate }}</p>
+              @if (canManage()) {
+                <button type="button" class="rz-btn rz-btn-sm" (click)="openAdd()">{{ 'd3.ride.zones.empty.firstCategory' | translate }}</button>
+              }
+            </div>
+          } @else {
+            <ol class="rz-cat-list">
+              @for (c of categories(); track c.key; let i = $index, first = $first, last = $last) {
+                <li class="rz-cat-row rz-rise" [class.is-off]="!c.isActive" [class.is-flash]="flashId() === c.key" [style.animation-delay.ms]="160 + i * 60">
+                  <span class="rz-cat-order">
+                    @if (canManage()) {
+                      <button type="button" class="rz-move" [disabled]="first || isPending(c.key)" (click)="move(c, -1)"
+                              [attr.aria-label]="'d3.ride.zones.categories.moveUp' | translate: { name: zoneName(c) }">
+                        <i-tabler name="chevron-up" class="icon-14" aria-hidden="true"></i-tabler>
+                      </button>
+                    }
+                    <b [attr.aria-label]="'d3.ride.zones.categories.position' | translate: { n: i + 1 }">{{ i + 1 }}</b>
+                    @if (canManage()) {
+                      <button type="button" class="rz-move" [disabled]="last || isPending(c.key)" (click)="move(c, 1)"
+                              [attr.aria-label]="'d3.ride.zones.categories.moveDown' | translate: { name: zoneName(c) }">
+                        <i-tabler name="chevron-down" class="icon-14" aria-hidden="true"></i-tabler>
+                      </button>
+                    }
+                  </span>
+                  <span class="rz-car-tile" [class.is-on]="c.isActive" aria-hidden="true">
+                    <i-tabler name="car" class="icon-28"></i-tabler>
+                  </span>
+                  <span class="rz-cat-info">
+                    <span class="rz-cat-names">
+                      <strong>{{ zoneName(c) }}</strong>
+                      <span class="rz-other-name">{{ zoneOtherName(c) }}</span>
+                      @if (!c.isActive) { <span class="rz-pill is-mute">{{ 'd3.ride.zones.categories.hidden' | translate }}</span> }
+                    </span>
+                    <span class="rz-cat-meta">
+                      <span class="rz-code">{{ c.key }}</span>
+                      <span>{{ 'd3.ride.zones.updatedAt' | translate: { when: when(c.updatedAtUtc) } }}</span>
+                    </span>
+                  </span>
+                  <span class="rz-seats" [attr.aria-label]="'d3.ride.zones.categories.seats' | translate: { n: c.seats }">
+                    @for (p of seatIcons(c.seats); track p) {
+                      <i-tabler name="user" class="icon-14" aria-hidden="true"></i-tabler>
+                    }
+                    <b aria-hidden="true">{{ c.seats }}</b>
+                  </span>
+                  @if (canManage()) {
+                    <span class="rz-status">
+                      <button type="button" role="switch" class="rz-switch" [class.is-on]="c.isActive" [attr.aria-checked]="c.isActive"
+                              [disabled]="isPending(c.key)" [attr.aria-label]="'d3.ride.zones.categories.statusOf' | translate: { name: zoneName(c) }"
+                              (click)="toggle('category', c)"><span class="rz-knob"></span></button>
+                      <span class="rz-status-text" [class.is-on]="c.isActive">{{ (c.isActive ? 'd3.ride.zones.status.active' : 'd3.ride.zones.status.stopped') | translate }}</span>
+                    </span>
+                    <button type="button" class="rz-row-btn" (click)="openEdit('category', c)" [attr.aria-label]="'d3.ride.zones.categories.editOf' | translate: { name: zoneName(c) }">
+                      <i-tabler name="pencil" class="icon-16" aria-hidden="true"></i-tabler>{{ 'd3.ride.zones.actions.edit' | translate }}
+                    </button>
+                  } @else {
+                    <span class="rz-pill" [class.is-ok]="c.isActive" [class.is-mute]="!c.isActive">{{ (c.isActive ? 'd3.ride.zones.status.active' : 'd3.ride.zones.status.stopped') | translate }}</span>
+                  }
+                </li>
+              }
+            </ol>
+            @if (!activeCategories().length) {
+              <p class="rz-warning" role="note">
+                <i-tabler name="alert-triangle" class="icon-16" aria-hidden="true"></i-tabler>
+                {{ 'd3.ride.zones.categories.noneActive' | translate }}
+              </p>
+            }
+          }
+        </section>
+
+        <!-- What the rider sees now (realistic phone, updates live) -->
+        <section class="rz-card rz-rider-card rz-rise" style="animation-delay: 200ms" aria-labelledby="rz-rider-title">
+          <div class="rz-rider-head">
+            <span class="rz-live-dot" aria-hidden="true"></span>
+            <h3 id="rz-rider-title" class="rz-card-title">{{ 'd3.ride.zones.preview.title' | translate }}</h3>
+          </div>
+          <p class="rz-card-sub">{{ 'd3.ride.zones.preview.hint' | translate }}</p>
+          <div class="rz-phone" role="img" [attr.aria-label]="riderAria()">
+            <span class="rz-phone-btn is-a" aria-hidden="true"></span>
+            <span class="rz-phone-btn is-b" aria-hidden="true"></span>
+            <span class="rz-phone-btn is-c" aria-hidden="true"></span>
+            <div class="rz-phone-frame">
+              <div class="rz-phone-bezel">
+                <div class="rz-phone-screen">
+                  <span class="rz-phone-island" aria-hidden="true"></span>
+                  <svg class="rz-phone-map" viewBox="0 0 220 150" aria-hidden="true">
+                    <rect width="220" height="150" fill="#F2EFE9"></rect>
+                    <path d="M0 100 C60 90 90 46 220 56" stroke="#fff" stroke-width="10" fill="none"></path>
+                    <path d="M40 0 C50 56 120 100 150 150" stroke="#FDE293" stroke-width="7" fill="none"></path>
+                    <path class="rz-route" d="M60 122 C90 100 120 82 160 50" stroke="#141414" stroke-width="3" fill="none" stroke-dasharray="6 5"></path>
+                    <circle cx="60" cy="122" r="6" fill="#fff" stroke="#141414" stroke-width="3"></circle>
+                    <circle cx="160" cy="50" r="6" fill="#141414" stroke="#fff" stroke-width="2"></circle>
+                  </svg>
+                  <div class="rz-phone-sheet">
+                    <span class="rz-phone-grip" aria-hidden="true"></span>
+                    <strong class="rz-phone-title">{{ 'd3.ride.zones.preview.chooseRide' | translate }}</strong>
+                    @for (r of activeCategories(); track r.key; let firstOpt = $first) {
+                      <div class="rz-phone-opt" [class.is-first]="firstOpt">
+                        <span class="rz-phone-car"><i-tabler name="car" class="icon-18"></i-tabler></span>
+                        <span class="rz-phone-opt-text">
+                          <strong>{{ zoneName(r) }}</strong>
+                          <span>{{ 'd3.ride.zones.categories.seats' | translate: { n: r.seats } }}</span>
+                        </span>
+                      </div>
+                    } @empty {
+                      <span class="rz-phone-empty">{{ 'd3.ride.zones.preview.none' | translate }}</span>
+                    }
+                    <span class="rz-phone-cta">{{ 'd3.ride.zones.preview.confirm' | translate }}</span>
+                  </div>
+                  <span class="rz-phone-glare" aria-hidden="true"></span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+    }
+  }
+</section>
+
+<!-- ═════ Add / edit: a centred dialog (zone: the form beside the map; category: the form beside the rider's preview) ═════ -->
+@if (drawer(); as d) {
+  <div class="rz-backdrop" (click)="closeDrawer()" aria-hidden="true"></div>
+  <div class="rz-dialog-wrap">
+    <div class="rz-dialog" [class.is-wide]="d.kind === 'zone'" [class.is-cat]="d.kind === 'category'" role="dialog" aria-modal="true" aria-labelledby="rz-dialog-title"
+         cdkTrapFocus [cdkTrapFocusAutoCapture]="true" (keydown.escape)="closeDrawer()">
+      <div class="rz-dialog-head">
+        <span class="rz-ic" aria-hidden="true"><i-tabler [name]="d.kind === 'zone' ? 'map-pin' : 'car'" class="icon-18"></i-tabler></span>
+        <span class="rz-dialog-titles">
+          <h2 id="rz-dialog-title">
+            @if (d.mode === 'add') {
+              {{ (d.kind === 'zone' ? 'd3.ride.zones.form.newZone' : 'd3.ride.zones.form.newCategory') | translate }}
+            } @else {
+              {{ (d.kind === 'zone' ? 'd3.ride.zones.form.editZone' : 'd3.ride.zones.form.editCategory') | translate: { name: zoneName($any(d.original)) } }}
+            }
+          </h2>
+          <span>{{ (d.kind === 'zone' ? 'd3.ride.zones.form.zoneHint' : 'd3.ride.zones.form.categoryHint') | translate }}</span>
+        </span>
+        <button type="button" class="rz-icon-btn" (click)="closeDrawer()" [disabled]="saving()" [attr.aria-label]="'d3.ride.zones.close' | translate">
+          <i-tabler name="x" class="icon-18" aria-hidden="true"></i-tabler>
+        </button>
+      </div>
+
+      <div class="rz-dialog-body">
+        <form class="rz-form" novalidate (submit)="$event.preventDefault(); save()" id="rz-form">
+          @if (generalError(); as g) {
+            <p class="rz-alert" role="alert"><i-tabler name="alert-triangle" class="icon-16" aria-hidden="true"></i-tabler>{{ g | translate }}</p>
+          }
+
+          @if (d.mode === 'add') {
+            @if (d.kind === 'zone') {
+              <div class="rz-field" [formGroup]="zoneForm">
+                <label for="rz-code">{{ 'd3.ride.zones.form.zoneCode' | translate }} <span class="rz-req" aria-hidden="true">*</span></label>
+                <input id="rz-code" class="rz-input rz-ltr" formControlName="code" autocomplete="off" spellcheck="false" placeholder="riyadh"
+                       [class.is-bad]="fieldErrors().code" [attr.aria-invalid]="!!fieldErrors().code" aria-describedby="rz-code-msg" (input)="clearError('code')">
+                @if (fieldErrors().code; as m) { <p id="rz-code-msg" class="rz-err">{{ m | translate }}</p> }
+                @else { <p id="rz-code-msg" class="rz-hint">{{ 'd3.ride.zones.form.codeHint' | translate }}</p> }
+              </div>
+            } @else {
+              <div class="rz-field" [formGroup]="categoryForm">
+                <label for="rz-key">{{ 'd3.ride.zones.form.categoryKey' | translate }} <span class="rz-req" aria-hidden="true">*</span></label>
+                <input id="rz-key" class="rz-input rz-ltr" formControlName="key" autocomplete="off" spellcheck="false" placeholder="economy"
+                       [class.is-bad]="fieldErrors().code" [attr.aria-invalid]="!!fieldErrors().code" aria-describedby="rz-key-msg" (input)="clearError('code')">
+                @if (fieldErrors().code; as m) { <p id="rz-key-msg" class="rz-err">{{ m | translate }}</p> }
+                @else { <p id="rz-key-msg" class="rz-hint">{{ 'd3.ride.zones.form.codeHint' | translate }}</p> }
+              </div>
+            }
+          } @else {
+            <div class="rz-field">
+              <span class="rz-label">{{ (d.kind === 'zone' ? 'd3.ride.zones.form.zoneCode' : 'd3.ride.zones.form.categoryKey') | translate }}</span>
+              <div class="rz-fixed">
+                <span class="rz-mono">{{ d.kind === 'zone' ? zoneForm.controls.code.value : categoryForm.controls.key.value }}</span>
+                <span class="rz-fixed-note"><i-tabler name="lock" class="icon-14" aria-hidden="true"></i-tabler>{{ 'd3.ride.zones.form.fixed' | translate }}</span>
+              </div>
+            </div>
+          }
+
+          <div class="rz-grid-2" [formGroup]="d.kind === 'zone' ? zoneForm : categoryForm">
+            <div class="rz-field">
+              <label for="rz-name-ar">{{ 'd3.ride.zones.form.nameAr' | translate }} <span class="rz-req" aria-hidden="true">*</span></label>
+              <input id="rz-name-ar" class="rz-input" formControlName="nameAr" [attr.maxlength]="rules.nameMax" dir="rtl"
+                     [class.is-bad]="fieldErrors().name" [attr.aria-invalid]="!!fieldErrors().name" aria-describedby="rz-name-msg" (input)="clearError('name')">
+            </div>
+            <div class="rz-field">
+              <label for="rz-name-en">{{ 'd3.ride.zones.form.nameEn' | translate }} <span class="rz-req" aria-hidden="true">*</span></label>
+              <input id="rz-name-en" class="rz-input rz-ltr" formControlName="nameEn" [attr.maxlength]="rules.nameMax" dir="ltr"
+                     [class.is-bad]="fieldErrors().name" [attr.aria-invalid]="!!fieldErrors().name" aria-describedby="rz-name-msg" (input)="clearError('name')">
+            </div>
+          </div>
+          @if (fieldErrors().name; as m) { <p id="rz-name-msg" class="rz-err">{{ m | translate }}</p> }
+
+          @if (d.kind === 'zone') {
+            <div class="rz-grid-2" [formGroup]="zoneForm">
+              <div class="rz-field">
+                <label for="rz-lat">{{ 'd3.ride.zones.form.lat' | translate }} <span class="rz-req" aria-hidden="true">*</span></label>
+                <input id="rz-lat" class="rz-input rz-ltr" formControlName="lat" inputmode="decimal" placeholder="24.7136"
+                       [class.is-bad]="fieldErrors().point" [attr.aria-invalid]="!!fieldErrors().point" aria-describedby="rz-point-msg" (input)="clearError('point')">
+              </div>
+              <div class="rz-field">
+                <label for="rz-lng">{{ 'd3.ride.zones.form.lng' | translate }} <span class="rz-req" aria-hidden="true">*</span></label>
+                <input id="rz-lng" class="rz-input rz-ltr" formControlName="lng" inputmode="decimal" placeholder="46.6753"
+                       [class.is-bad]="fieldErrors().point" [attr.aria-invalid]="!!fieldErrors().point" aria-describedby="rz-point-msg" (input)="clearError('point')">
+              </div>
+            </div>
+            @if (fieldErrors().point; as m) { <p id="rz-point-msg" class="rz-err">{{ m | translate }}</p> }
+            @else { <p id="rz-point-msg" class="rz-hint">{{ 'd3.ride.zones.form.pointHint' | translate }}</p> }
+
+            <div class="rz-field" [formGroup]="zoneForm">
+              <div class="rz-label-row">
+                <label for="rz-radius">{{ 'd3.ride.zones.form.radius' | translate }} <span class="rz-req" aria-hidden="true">*</span></label>
+                <span class="rz-hint">{{ 'd3.ride.zones.form.radiusRange' | translate }}</span>
+              </div>
+              <div class="rz-radius-row">
+                <input type="range" class="rz-range" min="0.5" max="200" step="0.5" [value]="rangeValue()" (input)="onRange($event)"
+                       [attr.aria-label]="'d3.ride.zones.form.radiusSlider' | translate">
+                <span class="rz-unit-input">
+                  <input id="rz-radius" class="rz-input rz-ltr" formControlName="radiusKm" inputmode="decimal"
+                         [class.is-bad]="fieldErrors().radius" [attr.aria-invalid]="!!fieldErrors().radius" aria-describedby="rz-radius-msg" (input)="clearError('radius')">
+                  <span aria-hidden="true">{{ 'd3.ride.zones.km' | translate }}</span>
+                </span>
+              </div>
+              @if (fieldErrors().radius; as m) { <p id="rz-radius-msg" class="rz-err">{{ m | translate }}</p> }
+              @else {
+                <p id="rz-radius-msg" class="rz-hint">
+                  {{ 'd3.ride.zones.form.area' | translate }}: <span class="rz-mono">{{ draftAreaKm2() ? draftAreaKm2() + ' ' + ('d3.ride.zones.km2' | translate) : '—' }}</span>
+                </p>
+              }
+            </div>
+          } @else {
+            <div class="rz-grid-2" [formGroup]="categoryForm">
+              <div class="rz-field">
+                <label for="rz-seats">{{ 'd3.ride.zones.form.seats' | translate }} <span class="rz-req" aria-hidden="true">*</span></label>
+                <div class="rz-stepper" [class.is-bad]="fieldErrors().seats">
+                  <button type="button" (click)="stepSeats(1)" [attr.aria-label]="'d3.ride.zones.form.seatsMore' | translate">+</button>
+                  <input id="rz-seats" formControlName="seats" inputmode="numeric" dir="ltr"
+                         [attr.aria-invalid]="!!fieldErrors().seats" aria-describedby="rz-seats-msg" (input)="clearError('seats')">
+                  <button type="button" (click)="stepSeats(-1)" [attr.aria-label]="'d3.ride.zones.form.seatsLess' | translate">−</button>
+                </div>
+                @if (fieldErrors().seats; as m) { <p id="rz-seats-msg" class="rz-err">{{ m | translate }}</p> }
+                @else { <p id="rz-seats-msg" class="rz-hint">{{ 'd3.ride.zones.form.seatsHint' | translate }}</p> }
+              </div>
+              <div class="rz-field">
+                <label for="rz-order">{{ 'd3.ride.zones.form.order' | translate }} <span class="rz-req" aria-hidden="true">*</span></label>
+                <input id="rz-order" class="rz-input rz-ltr" formControlName="sortOrder" inputmode="numeric"
+                       [class.is-bad]="fieldErrors().sortOrder" [attr.aria-invalid]="!!fieldErrors().sortOrder" aria-describedby="rz-order-msg" (input)="clearError('sortOrder')">
+                @if (fieldErrors().sortOrder; as m) { <p id="rz-order-msg" class="rz-err">{{ m | translate }}</p> }
+                @else { <p id="rz-order-msg" class="rz-hint">{{ 'd3.ride.zones.form.orderHint' | translate }}</p> }
+              </div>
+            </div>
+          }
+
+          <div class="rz-status-row">
+            <span class="rz-status-copy">
+              <strong id="rz-active-label">{{ (d.kind === 'zone' ? 'd3.ride.zones.form.zoneActive' : 'd3.ride.zones.form.categoryActive') | translate }}</strong>
+              <span class="rz-hint">{{ (d.kind === 'zone' ? 'd3.ride.zones.form.zoneActiveHint' : 'd3.ride.zones.form.categoryActiveHint') | translate }}</span>
+            </span>
+            <button type="button" role="switch" class="rz-switch"
+                    [class.is-on]="(d.kind === 'zone' ? zoneForm.controls.isActive.value : categoryForm.controls.isActive.value)"
+                    [attr.aria-checked]="(d.kind === 'zone' ? zoneForm.controls.isActive.value : categoryForm.controls.isActive.value)"
+                    aria-labelledby="rz-active-label" (click)="toggleFormActive()"><span class="rz-knob"></span></button>
+          </div>
+        </form>
+
+        @if (d.kind === 'zone') {
+          <div class="rz-dialog-map">
+            <app-ride-zones-map mode="picker" [zones]="zones()" [editingCode]="d.mode === 'edit' ? zoneForm.controls.code.value : null"
+                                [circle]="draftCircle()" [ariaLabel]="'d3.ride.zones.map.pickerAria' | translate" (circleChange)="onCircleChange($event)" (placeNamed)="onPlaceNamed($event)">
+              <div class="rz-map-hint">
+                <i-tabler name="current-location" class="icon-14" aria-hidden="true"></i-tabler>
+                @if (draftCircle(); as c) {
+                  <span class="rz-mono">{{ c.lat.toFixed(4) }}، {{ c.lng.toFixed(4) }}</span>
+                } @else {
+                  <span>{{ 'd3.ride.zones.map.pickerHint' | translate }}</span>
+                }
+              </div>
+            </app-ride-zones-map>
+          </div>
+        } @else {
+          <!-- The option as the rider will see it in "Choose your ride" (updates as the admin types) -->
+          <div class="rz-dialog-preview">
+            <span class="rz-preview-title">
+              <i-tabler name="device-mobile" class="icon-16" aria-hidden="true"></i-tabler>{{ 'd3.ride.zones.form.previewTitle' | translate }}
+            </span>
+            <div class="rz-preview-screen">
+              <span class="rz-preview-label">{{ 'd3.ride.zones.preview.chooseRide' | translate }}</span>
+              <div class="rz-preview-opt" aria-live="polite">
+                <span class="rz-phone-car is-lg">
+                  <i-tabler name="car" class="icon-22" aria-hidden="true"></i-tabler>
+                </span>
+                <span class="rz-phone-opt-text">
+                  <strong>{{ categoryPreview().name || ('d3.ride.zones.form.previewName' | translate) }}</strong>
+                  <span>{{ 'd3.ride.zones.categories.seats' | translate: { n: categoryPreview().seats } }}</span>
+                </span>
+              </div>
+            </div>
+            @if (categoryPreview().hidden) {
+              <p class="rz-hint is-warn">{{ 'd3.ride.zones.form.previewHidden' | translate }}</p>
+            }
+            <p class="rz-hint">{{ 'd3.ride.zones.form.previewOrder' | translate }}</p>
+          </div>
+        }
+      </div>
+
+      <div class="rz-dialog-foot">
+        <button type="submit" form="rz-form" class="rz-btn" [disabled]="!canSave()">
+          @if (saving()) { <span class="rz-spinner" aria-hidden="true"></span> }
+          {{ (saving() ? 'd3.ride.zones.form.saving' : d.mode === 'add' ? 'd3.ride.zones.form.add' : 'd3.ride.zones.form.save') | translate }}
+        </button>
+        <button type="button" class="rz-btn rz-btn-ghost" (click)="closeDrawer()" [disabled]="saving()">{{ 'd3.ride.zones.cancel' | translate }}</button>
+        @if (d.mode === 'edit') {
+          <span class="rz-foot-note">
+            {{ (canSave() ? 'd3.ride.zones.form.onlyChanged' : 'd3.ride.zones.updatedAt') | translate: { when: when($any(d.original).updatedAtUtc) } }}
+          </span>
+        }
+      </div>
+    </div>
+  </div>
+}
+
+<!-- ═════ Stop confirmation ═════ -->
+@if (confirm(); as c) {
+  <div class="rz-backdrop is-top" aria-hidden="true" (click)="cancelStop()"></div>
+  <div class="rz-confirm" role="alertdialog" aria-modal="true" aria-labelledby="rz-confirm-title" aria-describedby="rz-confirm-body"
+       cdkTrapFocus [cdkTrapFocusAutoCapture]="true" (keydown.escape)="cancelStop()">
+    <span class="rz-confirm-icon" aria-hidden="true"><i-tabler name="alert-triangle" class="icon-20"></i-tabler></span>
+    <h2 id="rz-confirm-title">{{ 'd3.ride.zones.confirm.' + c.kind + 'Title' | translate: { name: c.name } }}</h2>
+    <p id="rz-confirm-body">{{ 'd3.ride.zones.confirm.' + c.kind + 'Body' | translate }}</p>
+    <div class="rz-confirm-actions">
+      <button type="button" class="rz-btn rz-btn-danger" (click)="confirmStop()">{{ 'd3.ride.zones.confirm.' + c.kind + 'Cta' | translate }}</button>
+      <button type="button" class="rz-btn rz-btn-ghost" (click)="cancelStop()">{{ 'd3.ride.zones.confirm.back' | translate }}</button>
+    </div>
+  </div>
+}

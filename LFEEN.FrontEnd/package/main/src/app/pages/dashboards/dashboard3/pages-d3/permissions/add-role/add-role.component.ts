@@ -27,6 +27,11 @@ import {
 } from '../components/permission-tree/permission-tree.component';
 import { AppPluralPipe } from 'src/app/pipes/app-plural.pipe';
 import { FieldErrorDirective } from '../../../directives/field-error.directive';
+import { LoginService } from '../../../services/login/login.service';
+import { hasPermission } from 'src/app/guards/page-access';
+import {
+  GRANT_CROSS_DOMAIN_PERMISSION, ROLE_PERMISSIONS_FIELDS, apiFieldMessage, domainBlockingSide, selectedSide
+} from '../../../utils/permission-domain.util';
 
 type PermissionRow = SelectablePermission;
 type PermissionGroupSection = PermissionTreeGroup<PermissionRow>;
@@ -66,6 +71,15 @@ export class AddRoleComponent implements OnInit, OnDestroy, HasUnsavedChanges {
   isSubmitting = false;
   /** Set once save is attempted with no permission selected; the hint hides again as soon as one is picked. */
   noPermsError = false;
+
+  private readonly login = inject(LoginService);
+  /** TAS-3649: Roles.GrantCrossDomain — the only admins who see the Host/Ride exemption switch here. */
+  readonly canGrantCrossDomain = hasPermission(this.login.permissions(), GRANT_CROSS_DOMAIN_PERMISSION);
+  /** TAS-3649: the server refused the picked permissions (Host and Ride together); shown above the list. */
+  domainPermsError: string | null = null;
+  /** TAS-3649: the server refused the exemption switch; shown under it. */
+  crossDomainError: string | null = null;
+  allowsBothDomains = false;
 
   departments: Department[] = [];
 
@@ -145,6 +159,9 @@ export class AddRoleComponent implements OnInit, OnDestroy, HasUnsavedChanges {
     this.permissions = [];
     this.groupedPermissions = [];
     this.noPermsError = false;
+    this.domainPermsError = null;
+    this.crossDomainError = null;
+    this.allowsBothDomains = false;
     this.showNameSecondary = false;
     this.showDescSecondary = false;
     this.roleForm.reset({
@@ -254,6 +271,16 @@ export class AddRoleComponent implements OnInit, OnDestroy, HasUnsavedChanges {
     control?.markAsDirty();
   }
 
+  /** TAS-3649: only admins holding Roles.GrantCrossDomain see (and so can use) this switch. */
+  toggleCrossDomain(): void {
+    if (!this.canGrantCrossDomain) return;
+    this.allowsBothDomains = !this.allowsBothDomains;
+    this.roleForm.markAsDirty();
+    this.crossDomainError = null;
+    // The exemption may be exactly what the refused permissions needed.
+    if (this.allowsBothDomains) this.domainPermsError = null;
+  }
+
   get selectedPercent(): number {
     return this.permissions.length ? (this.selectedCount / this.permissions.length) * 100 : 0;
   }
@@ -294,7 +321,40 @@ export class AddRoleComponent implements OnInit, OnDestroy, HasUnsavedChanges {
 
   toggleSelectAll(): void {
     const selectAll = !this.allPermissionsSelected;
-    this.permissions.forEach(p => p.selected = selectAll);
+    this.domainPermsError = null;
+    if (!selectAll) {
+      this.permissions.forEach(p => p.selected = false);
+      return;
+    }
+    // TAS-3649: "select all" never mixes Host and Ride unless the role is exempt.
+    this.warnSkipped(this.selectAllowed(this.permissions));
+  }
+
+  // ── Host / Ride (TAS-3649) ──
+
+  /** Arrow function so the tree component can call it with this page as `this`. */
+  readonly domainBlockedBy = (perm: PermissionRow): 'Host' | 'Ride' | null =>
+    domainBlockingSide(perm, this.permissions.filter(p => p.selected), this.allowsBothDomains);
+
+  /** Ticks each permission (and what it implies) unless it would mix Host and Ride; returns the skipped ones. */
+  private selectAllowed(perms: PermissionRow[]): PermissionRow[] {
+    const skipped: PermissionRow[] = [];
+    for (const p of perms) {
+      if (p.selected) continue;
+      if (this.domainBlockedBy(p)) { skipped.push(p); continue; }
+      this.togglePermission(p, true);
+    }
+    return skipped;
+  }
+
+  private warnSkipped(skipped: PermissionRow[]): void {
+    if (!skipped.length) return;
+    const blockedBy = this.domainBlockedBy(skipped[0]);
+    if (!blockedBy) return;
+    this.toastr.warning(this.translate.instant('d3.permissionDomain.skipped', {
+      current: this.translate.instant(`d3.permissionDomain.${blockedBy.toLowerCase()}`),
+      other: this.translate.instant(`d3.permissionDomain.${blockedBy === 'Host' ? 'ride' : 'host'}`)
+    }));
   }
 
   /** Top-level groups, each holding its sub-groups. */
@@ -312,9 +372,11 @@ export class AddRoleComponent implements OnInit, OnDestroy, HasUnsavedChanges {
    * all = pick everything, none = clear, base = keep only the base (view) permissions.
    */
   applyGroupAction({ group, action }: PermissionGroupAction): void {
+    this.domainPermsError = null;
     const perms = group.allPerms;
     const keep = action === 'all' ? perms : action === 'base' ? perms.filter(p => p.isBase === true) : [];
-    keep.forEach(p => { if (!p.selected) this.togglePermission(p, true); });
+    // TAS-3649: never mixes Host and Ride; what can't be added stays off and is named once.
+    this.warnSkipped(this.selectAllowed(keep));
 
     // Clear the rest, dependents before what they depend on; anything still needed by a
     // permission outside the group stays on and is named in one combined warning.
@@ -360,7 +422,13 @@ export class AddRoleComponent implements OnInit, OnDestroy, HasUnsavedChanges {
   }
 
   togglePermission(perm: PermissionRow, checked: boolean): void {
+    // TAS-3649: the refusal was about the old pick; it goes away once the admin changes it.
+    this.domainPermsError = null;
     if (checked) {
+      if (this.domainBlockedBy(perm)) {
+        this.warnSkipped([perm]);
+        return;
+      }
       perm.selected = true;
       this.impliedIdsOf(perm.id).forEach(id => {
         const implied = this.permissions.find(p => p.id === id);
@@ -406,6 +474,13 @@ export class AddRoleComponent implements OnInit, OnDestroy, HasUnsavedChanges {
       return;
     }
 
+    // TAS-3649: Host and Ride picked together (the exemption was switched off afterwards) — the API
+    // would refuse it; say so here.
+    if (!this.allowsBothDomains && selectedSide(this.permissions.filter(p => p.selected)) === 'mixed') {
+      this.domainPermsError = this.translate.instant('d3.permissionDomain.mixedRefused');
+      return;
+    }
+
     this.isSubmitting = true;
     const v = this.roleForm.value;
     // Pin the department shown when save was pressed; the URL may change while the request runs.
@@ -422,9 +497,13 @@ export class AddRoleComponent implements OnInit, OnDestroy, HasUnsavedChanges {
       // BUG-4286: the role and its permissions are created in one request, under Roles.Create alone.
       // The old second call (POST roles/{id}/permissions/bulk) needed Roles.Update and could leave
       // an empty role behind when it failed. Either the whole role is saved, or nothing is.
-      permissionIds: this.permissions.filter(p => p.selected).map(p => p.id)
+      permissionIds: this.permissions.filter(p => p.selected).map(p => p.id),
+      // TAS-3649: sent only when switched on; otherwise the request is exactly as before.
+      ...(this.allowsBothDomains ? { allowsBothDomains: true } : {})
     };
 
+    this.domainPermsError = null;
+    this.crossDomainError = null;
     this.departmentService.createRole(payload).subscribe({
       next: () => {
         this.isSubmitting = false;
@@ -442,6 +521,9 @@ export class AddRoleComponent implements OnInit, OnDestroy, HasUnsavedChanges {
         }
         const field = applyRoleNameServerError(err, this.roleForm);
         if (field && field !== this.primaryNameField) this.showNameSecondary = true;
+        // TAS-3649: Host and Ride permissions picked together, or the exemption refused.
+        this.domainPermsError = apiFieldMessage(err, ...ROLE_PERMISSIONS_FIELDS);
+        this.crossDomainError = apiFieldMessage(err, 'allowsBothDomains');
         this.toastr.error(actionErrorMessage(err, this.translate, 'd3.toast.saveError'));
       }
     });

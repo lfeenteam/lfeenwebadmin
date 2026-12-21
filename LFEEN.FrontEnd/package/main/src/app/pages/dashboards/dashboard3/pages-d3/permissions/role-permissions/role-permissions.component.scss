@@ -167,6 +167,24 @@
       background: var(--d3-ink-200);
     }
 
+    // TAS-3649: exempt-role note and Host/Ride refusal, above the permission list.
+    .domain-note {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      margin: 12px 24px 0;
+      padding: 8px 12px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 600;
+      line-height: 1.6;
+
+      i-tabler { margin-top: 3px; flex-shrink: 0; }
+
+      &--info { background: #eff6ff; color: #1d4ed8; }
+      &--error { background: #fef2f2; color: #dc2626; }
+    }
+
     .perms-empty {
       color: var(--d3-ink-500);
 

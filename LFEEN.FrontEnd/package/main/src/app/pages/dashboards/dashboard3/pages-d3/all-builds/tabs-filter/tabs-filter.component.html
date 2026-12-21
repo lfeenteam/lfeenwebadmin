@@ -45,6 +45,7 @@
           class="search-input"
           [maxLength]="searchMaxLength"
           [placeholder]="searchPlaceholder | translate"
+          [attr.aria-label]="searchPlaceholder | translate"
           [ngModel]="searchQuery"
           (ngModelChange)="onSearchInput($event)" />
       </div>

@@ -10,6 +10,7 @@ import { CoreService } from 'src/app/services/core.service';
 import { PAGE_ACCESS, canAccessPage } from 'src/app/guards/page-access';
 import { LoginService } from 'src/app/pages/dashboards/dashboard3/services/login/login.service';
 import { NavItem, SidebarService } from 'src/app/pages/dashboards/dashboard3/services/sidebar.service';
+import { ActivePlatform, PlatformKey } from 'src/app/pages/dashboards/dashboard3/services/platform.service';
 import { AdminSearchService, EXPANDED_TAKE } from 'src/app/pages/dashboards/dashboard3/services/admin-search.service';
 import {
   ADMIN_SEARCH_TYPES,
@@ -17,6 +18,7 @@ import {
   AdminSearchItem,
   AdminSearchResult,
   AdminSearchType,
+  RIDE_SEARCH_TYPES,
 } from 'src/app/pages/dashboards/dashboard3/interfaces/admin-search.model';
 import {
   SEARCH_TYPE_ACCESS,
@@ -50,6 +52,8 @@ interface SearchState {
   status: SearchStatus;
   q: string;
   data: AdminSearchResult;
+  /** TAS-3677: the platform the results belong to (Lfeen Ride searches its own trips and captains). */
+  platform?: PlatformKey | null;
 }
 
 export interface ResultRow {
@@ -132,6 +136,7 @@ export class GlobalSearchPanelComponent implements AfterViewInit {
   private readonly login = inject(LoginService);
   private readonly sidebar = inject(SidebarService);
   private readonly service = inject(AdminSearchService);
+  private readonly platform = inject(ActivePlatform);
   private readonly destroyRef = inject(DestroyRef);
 
   private readonly input = viewChild<ElementRef<HTMLInputElement>>('searchInput');
@@ -143,7 +148,7 @@ export class GlobalSearchPanelComponent implements AfterViewInit {
 
   /** Shared with the header field, which is the input in dropdown mode. */
   readonly query = this.service.lastQuery;
-  readonly state = signal<SearchState>({ status: 'idle', q: '', data: {} });
+  readonly state = signal<SearchState>({ status: 'idle', q: '', data: {}, platform: this.platform.key() });
   /** The type filter; "all" shows a few of every type. */
   readonly scope = signal<SearchScope>('all');
   /** Longer lists fetched for one type (its filter, or "load more"), for the current query. */
@@ -159,20 +164,26 @@ export class GlobalSearchPanelComponent implements AfterViewInit {
   constructor() {
     combineLatest([
       toObservable(this.trimmed).pipe(debounceTime(SEARCH_DEBOUNCE_MS), distinctUntilChanged()),
+      // TAS-3677: switching platform searches again (Ride and Lfeen return different types).
+      toObservable(this.platform.key).pipe(distinctUntilChanged()),
       this.retry$.pipe(startWith(undefined)),
     ]).pipe(
-      switchMap(([q]): Observable<SearchState> => {
-        if (q.length < MIN_QUERY_LENGTH) return of({ status: 'idle', q, data: {} });
+      switchMap(([q, platform]): Observable<SearchState> => {
+        if (q.length < MIN_QUERY_LENGTH) return of<SearchState>({ status: 'idle', q, data: {}, platform });
         return this.service.search(q).pipe(
-          map((data): SearchState => ({ status: 'ready', q, data })),
-          catchError(() => of<SearchState>({ status: 'error', q, data: {} })),
-          // The previous results stay on screen while the new ones load, so the list doesn't flash.
-          startWith<SearchState>({ status: 'loading', q, data: this.state().data }),
+          map((data): SearchState => ({ status: 'ready', q, data, platform })),
+          catchError(() => of<SearchState>({ status: 'error', q, data: {}, platform })),
+          // The previous results stay on screen while the new ones load, so the list doesn't
+          // flash — but never another platform's results.
+          startWith<SearchState>({
+            status: 'loading', q, platform,
+            data: this.state().platform === platform ? this.state().data : {},
+          }),
         );
       }),
       takeUntilDestroyed(this.destroyRef),
     ).subscribe(next => {
-      if (next.q !== this.state().q) {
+      if (next.q !== this.state().q || next.platform !== this.state().platform) {
         this.loaded.set({});
         this.scope.set('all');
         this.activeIndex.set(0);
@@ -230,7 +241,11 @@ export class GlobalSearchPanelComponent implements AfterViewInit {
         if (item.children?.length) visit(item.children, title || parent);
       }
     };
-    visit(this.sidebar.sidebarItems(), null);
+    // TAS-3677: only the open platform's pages plus the shared ones, as its sidebar shows them.
+    const platform = this.platform.key();
+    const onPlatform = (item: NavItem) =>
+      !platform || item.platform === 'shared' || (item.platform ?? 'lfeen') === platform;
+    visit(this.sidebar.sidebarItems().filter(onPlatform), null);
     return pages;
   });
 
@@ -392,6 +407,12 @@ export class GlobalSearchPanelComponent implements AfterViewInit {
   });
 
   readonly showError = computed(() => this.settled() && this.state().status === 'error');
+
+  /** TAS-3677: the Ride service didn't answer (`failed`), unlike a type withheld for lack of permission (null). */
+  readonly rideUnavailable = computed(() => {
+    const { status, data } = this.state();
+    return this.settled() && status === 'ready' && RIDE_SEARCH_TYPES.some(type => !!data[type]?.failed);
+  });
 
   /** Nothing matched, neither a page nor anything on the server. */
   readonly noResults = computed(() =>

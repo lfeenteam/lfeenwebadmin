@@ -1436,6 +1436,456 @@
             "offer": "Rider offer"
           }
         }
+      },
+      "zones": {
+        "retry": "Try again",
+        "close": "Close",
+        "cancel": "Cancel",
+        "viewOnly": "View only",
+        "localData": "Sample data",
+        "localDataHint": "This page runs on local data without Lfeen Ride, and changes are lost when the page reloads.",
+        "km": "km",
+        "km2": "km²",
+        "updatedAt": "Last changed: {{when}}",
+        "blocker": {
+          "unavailable": {
+            "title": "Lfeen Ride is unavailable right now.",
+            "text": "Zones and categories will show here once the service is back."
+          },
+          "forbidden": {
+            "title": "You don't have permission to view zones and categories.",
+            "text": "Ask a system admin to give you access to Lfeen Ride zones."
+          },
+          "error": {
+            "title": "Something went wrong. Try again.",
+            "text": "Zones and categories couldn't load. Check the connection and try again."
+          }
+        },
+        "tabs": {
+          "zones": "Service zones",
+          "categories": "Vehicle categories"
+        },
+        "titles": {
+          "zones": "Service zones",
+          "categories": "Vehicle categories"
+        },
+        "pills": {
+          "zones": "{{n}} zones",
+          "categories": "{{n}} categories",
+          "active": "{{n}} active",
+          "coverage": "About {{n}} km² covered",
+          "everywhere": "Same categories in every zone"
+        },
+        "actions": {
+          "newZone": "New zone",
+          "newCategory": "New category",
+          "edit": "Edit"
+        },
+        "status": {
+          "active": "Active",
+          "stopped": "Stopped"
+        },
+        "list": {
+          "title": "Zones",
+          "search": "Search by name or code",
+          "zone": "Zone",
+          "status": "Status",
+          "radius": "{{km}} km radius",
+          "pickOnMap": "Show {{name}} on the map",
+          "noMatch": "No zones match.",
+          "clear": "Clear search",
+          "statusOf": "{{name}} zone status",
+          "editOf": "Edit {{name}} zone",
+          "note": "Changes apply to new trip requests as soon as they're saved. A trip whose pickup is outside every active zone is refused."
+        },
+        "empty": {
+          "zonesTitle": "No zones yet.",
+          "zonesText": "No trip is accepted until there is at least one active zone.",
+          "firstZone": "Add the first zone",
+          "categoriesTitle": "No categories yet.",
+          "categoriesText": "Add the vehicle categories riders choose from.",
+          "firstCategory": "Add the first category"
+        },
+        "map": {
+          "title": "Zones map",
+          "aria": "Service zones map ({{n}})",
+          "loading": "Loading the map…",
+          "zoomIn": "Zoom in",
+          "zoomOut": "Zoom out",
+          "fitAll": "Show every zone",
+          "failed": "The map couldn't load. You can still manage zones from the list.",
+          "pickerAria": "Map to set the zone's centre and radius",
+          "pickerHint": "Click the map to set the centre, then drag the circle or its edge to set the radius."
+        },
+        "categories": {
+          "listTitle": "Order riders see",
+          "listHint": "Riders see the active categories in \"Choose your ride\" in this order, in every zone. Use the arrows to reorder.",
+          "listHintView": "Riders see the active categories in \"Choose your ride\" in this order, in every zone.",
+          "hidden": "Hidden from riders",
+          "position": "Position {{n}}",
+          "moveUp": "Move {{name}} up",
+          "moveDown": "Move {{name}} down",
+          "seats": "{{n}} seats",
+          "noneActive": "No category is active. Once the first one is active, captain approval requires picking a vehicle category.",
+          "statusOf": "{{name}} category status",
+          "editOf": "Edit {{name}} category"
+        },
+        "preview": {
+          "title": "What riders see now",
+          "hint": "Updates with every start, stop or reorder.",
+          "aria": "Rider app preview, \"Choose your ride\": {{list}}",
+          "chooseRide": "Choose your ride",
+          "confirm": "Confirm request",
+          "none": "No active categories."
+        },
+        "form": {
+          "previewTitle": "What riders will see",
+          "previewName": "Category name",
+          "previewHidden": "This category is stopped, so riders won't see it until it's started.",
+          "previewOrder": "The order sets its place in the list. Lower shows first.",
+          "newZone": "New service zone",
+          "newCategory": "New vehicle category",
+          "editZone": "Edit zone \"{{name}}\"",
+          "editCategory": "Edit category \"{{name}}\"",
+          "zoneHint": "A circle on the map: a centre and a radius.",
+          "categoryHint": "A category is the same in every zone.",
+          "zoneCode": "Zone code",
+          "categoryKey": "Category key",
+          "codeHint": "Lowercase English letters, digits and underscores. It can't change after it's added.",
+          "fixed": "Fixed, can't change",
+          "nameAr": "Arabic name",
+          "nameEn": "English name",
+          "lat": "Latitude",
+          "lng": "Longitude",
+          "pointHint": "Latitude from -90 to 90 and longitude from -180 to 180. You can also click the map.",
+          "radius": "Radius",
+          "radiusRange": "0.5 to 200 km",
+          "radiusSlider": "Radius in kilometres",
+          "area": "Approximate area",
+          "seats": "Seats",
+          "seatsMore": "More seats",
+          "seatsLess": "Fewer seats",
+          "seatsHint": "1 to 14.",
+          "order": "Order",
+          "orderHint": "0 to 1000. Lower shows first.",
+          "zoneActive": "Zone is active",
+          "categoryActive": "Category is active",
+          "zoneActiveHint": "Trips that start inside it are accepted.",
+          "categoryActiveHint": "Riders see it, and captain approval can pick it.",
+          "saving": "Saving…",
+          "add": "Add",
+          "save": "Save changes",
+          "onlyChanged": "Only the changed fields are sent"
+        },
+        "confirm": {
+          "zoneTitle": "Stop the \"{{name}}\" zone?",
+          "zoneBody": "Trip requests whose pickup is inside this zone won't be accepted unless they're inside another active zone. You can start it again at any time.",
+          "zoneCta": "Stop zone",
+          "categoryTitle": "Stop the \"{{name}}\" category?",
+          "categoryBody": "Captains whose vehicles are in this category won't get trips from it until approval picks another active category for them.",
+          "categoryCta": "Stop category",
+          "back": "Go back"
+        },
+        "toast": {
+          "moved": "Category \"{{name}}\" moved.",
+          "added": {
+            "zone": "Zone \"{{name}}\" added.",
+            "category": "Category \"{{name}}\" added."
+          },
+          "saved": {
+            "zone": "Zone \"{{name}}\" saved.",
+            "category": "Category \"{{name}}\" saved."
+          },
+          "started": {
+            "zone": "Zone \"{{name}}\" started.",
+            "category": "Category \"{{name}}\" started."
+          },
+          "stopped": {
+            "zone": "Zone \"{{name}}\" stopped.",
+            "category": "Category \"{{name}}\" stopped."
+          }
+        },
+        "errors": {
+          "unavailable": "Lfeen Ride is unavailable right now.",
+          "zoneCodeInvalid": "A zone code starts with a lowercase English letter and has 2 to 30 letters, digits or underscores.",
+          "zoneCodeTaken": "A zone with this code already exists.",
+          "zoneNameRequired": "The zone's Arabic and English names are required, up to 100 characters, without < or >.",
+          "pointInvalid": "The location isn't valid.",
+          "radiusInvalid": "A zone's radius must be between 500 and 200,000 metres.",
+          "zoneNotFound": "This zone no longer exists. Refresh the page.",
+          "categoryKeyInvalid": "A category key starts with a lowercase English letter and has 2 to 30 letters, digits or underscores.",
+          "categoryKeyTaken": "A category with this key already exists.",
+          "categoryNameRequired": "The category's Arabic and English names are required, up to 100 characters, without < or >.",
+          "seatsInvalid": "Seats must be between 1 and 14.",
+          "sortOrderInvalid": "Order must be between 0 and 1000.",
+          "categoryNotFound": "This category no longer exists. Refresh the page.",
+          "forbidden": "You don't have permission to do this.",
+          "general": "Something went wrong. Try again."
+        }
+      },
+      "drivers": {
+        "localData": "Sample data",
+        "retry": "Try again",
+        "close": "Close",
+        "cancel": "Cancel",
+        "blocker": {
+          "unavailable": { "title": "Lfeen Ride is unavailable right now", "text": "The captains service can't be reached. Try again in a moment." },
+          "forbidden": { "title": "You can't view captains", "text": "This needs the RideDrivers.View permission. Ask your system administrator if you need it." },
+          "error": { "title": "Couldn't load the data", "text": "Something went wrong while loading. Check your connection and try again." },
+          "notFound": { "title": "Captain not found", "text": "The request may have been removed, or the link is wrong." }
+        },
+        "views": {
+          "label": "Page view",
+          "approvals": { "tab": "Approval requests", "title": "Captain approval requests", "subtitle": "Review sign-up and renewal requests, then approve the captain or send the request back for correction." },
+          "captains": { "tab": "Captains", "title": "Captains", "subtitle": "Approved, suspended and deleted captains, with each captain's profile and decision log." }
+        },
+        "filters": {
+          "pending_review": "Waiting for review",
+          "rejected": "Needs correction",
+          "renewal_pending": "Renewals waiting",
+          "onboarding": "Signing up",
+          "approved": "Approved",
+          "suspended": "Suspended",
+          "closed": "Deleted accounts",
+          "all": "All"
+        },
+        "status": {
+          "onboarding": "Signing up",
+          "pending_review": "Waiting for review",
+          "approved": "Approved",
+          "rejected": "Needs correction",
+          "suspended": "Suspended",
+          "closed": "Account deleted"
+        },
+        "list": {
+          "filterLabel": "Captain status",
+          "search": "Search by captain name or plate",
+          "range": "Showing {{start}}–{{end}} of {{total}}",
+          "rangeNoTotal": "Showing {{start}}–{{end}}",
+          "renewal": "Renewal waiting",
+          "openOf": "Open {{name}}",
+          "review": "Review",
+          "open": "Profile",
+          "noMatch": "No captains match your search.",
+          "empty": "No captains in this status.",
+          "clear": "Clear search",
+          "pages": "Pages",
+          "prev": "Previous",
+          "next": "Next",
+          "pageOf": "Page {{page}} of {{pages}}",
+          "page": "Page {{page}}",
+          "cols": {
+            "captain": "Captain",
+            "vehicle": "Vehicle",
+            "plate": "Plate",
+            "status": "Status",
+            "time": "Last update",
+            "actions": "Action"
+          }
+        },
+        "time": {
+          "minutes": "{{n}} min ago",
+          "hours": "{{n}} h ago",
+          "days": "{{n}} d ago"
+        },
+        "review": {
+          "pageTitle": "Captain review",
+          "backToList": "Back to the list",
+          "viewOnly": "View only",
+          "queue": "Move between requests",
+          "prev": "Previous request",
+          "next": "Next request",
+          "position": "Request {{n}} of {{total}}",
+          "nextRequest": "Next request",
+          "closedNote": "The captain deleted their account. Their profile and decision log are read-only.",
+          "expiredBlocks": "Can't approve yet: documents expired while waiting ({{docs}}). Reject the document so the captain renews it.",
+          "ready": "Ready for a decision",
+          "notReady": "Not ready to approve",
+          "readyDetail": "{{done}} of {{total}} steps done · expired documents: {{expired}} · renewals waiting: {{renewals}}",
+          "identity": "Nafath result",
+          "verified": "Verified",
+          "notVerified": "Not verified",
+          "name": "Name",
+          "source": "Verified by",
+          "nafath": "Nafath",
+          "idImage": "ID image",
+          "idImageNone": "Not uploaded; Nafath verifies the ID",
+          "vehicle": "Vehicle details",
+          "plate": "Plate",
+          "makeModel": "Make and model",
+          "year": "Year",
+          "color": "Color",
+          "noVehicle": "The captain hasn't added the vehicle yet.",
+          "documents": "Documents and photos",
+          "documentsHint": "Press View to open a document next to the details",
+          "viewOf": "View {{doc}}",
+          "view": "View",
+          "viewing": "Viewing",
+          "rejectDocOf": "Reject {{doc}}",
+          "rejectDoc": "Reject",
+          "renewalPending": "Renewal waiting for review",
+          "renewalExpires": "The new copy expires on {{date}}",
+          "renewalFile": "Renewal file",
+          "accept": "Accept",
+          "reject": "Reject",
+          "renewalRejected": "Renewal rejected",
+          "noDocuments": "No documents uploaded yet.",
+          "steps": "Sign-up steps",
+          "decisions": "Decision log",
+          "decisionsHint": "Last 50 decisions, newest first. Captains never see this log.",
+          "noDecisions": "No decisions yet.",
+          "wholeDecision": "The captain is approved or rejected as a whole",
+          "suspendHint": "The captain is approved and receives requests.",
+          "reinstateHint": "The captain is suspended and receives no new requests.",
+          "skip": "Skip to the next request",
+          "rejectRequest": "Reject request",
+          "approve": "Approve captain",
+          "suspend": "Suspend account",
+          "reinstate": "Reinstate captain",
+          "hasExpired": "Expired documents: {{n}}",
+          "noExpired": "No expired documents",
+          "positionShort": "{{n}} of {{total}}",
+          "stagesLabel": "Review stages",
+          "stepsSummary": "Sign-up steps: {{done}} of {{total}} done",
+          "stepsProblems": "Problems: {{n}}",
+          "allSteps": "All steps",
+          "hideSteps": "Hide steps",
+          "verifiedNafath": "Verified by Nafath",
+          "categoryMissing": "The vehicle category isn't set",
+          "categoryNow": "Set it now"
+        },
+        "stages": {
+          "identityTitle": "Identity",
+          "vehicleTitle": "Vehicle details",
+          "documentsTitle": "Documents",
+          "decisionTitle": "Decision",
+          "verified": "Verified by Nafath",
+          "notVerified": "Not verified",
+          "complete": "Complete",
+          "missing": "Missing",
+          "docs": "{{done}} of {{total}} done",
+          "waiting": "Waiting for your decision",
+          "noCategory": "No category set"
+        },
+        "groups": {
+          "captain": "Captain documents",
+          "vehicleDocs": "Vehicle documents",
+          "photos": "Vehicle photos",
+          "other": "Other documents"
+        },
+        "docs": {
+          "driving_license": "Driving licence",
+          "personal_photo": "Personal photo",
+          "vehicle_insurance": "Insurance policy",
+          "vehicle_registration": "Vehicle registration",
+          "vehicle_inspection": "Periodic inspection certificate",
+          "vehicle_front": "Vehicle photo (front)",
+          "vehicle_side": "Vehicle photo (side)",
+          "vehicle_back": "Vehicle photo (back)",
+          "vehicle_interior": "Vehicle photo (interior)"
+        },
+        "docState": {
+          "rejected": "Rejected",
+          "expired": "Expired",
+          "expiresIn": "Expires in {{n}} days",
+          "validUntil": "Valid until {{date}}",
+          "uploaded": "Uploaded"
+        },
+        "steps": {
+          "identity": "Identity (Nafath)",
+          "vehicle": "Vehicle details"
+        },
+        "problems": {
+          "missing": "Missing",
+          "expired": "Expired",
+          "rejected": "Rejected",
+          "not_verified": "Account not verified"
+        },
+        "decisions": {
+          "approve": "Approved",
+          "reject": "Request rejected",
+          "suspend": "Account suspended",
+          "reinstate": "Reinstated",
+          "reject_document": "Document rejected",
+          "renewal_approved": "Renewal accepted",
+          "renewal_rejected": "Renewal rejected",
+          "set_vehicle_category": "Vehicle category set"
+        },
+        "category": {
+          "label": "Category",
+          "none": "Not set",
+          "noneActive": "No active categories",
+          "set": "Set",
+          "change": "Change",
+          "afterVehicle": "The category is set once the captain adds their vehicle.",
+          "pickTitle": "Choose the vehicle category",
+          "pickHintMissing": "The captain gets no trips until it is set. Only active categories are shown.",
+          "pickHint": "Only active categories are shown.",
+          "placeholder": "Choose a category",
+          "seats": "{{n}} seats",
+          "logged": "Recorded in the review log; you can change it later.",
+          "save": "Save category",
+          "loadFailed": "Couldn't load the vehicle categories.",
+          "noneActiveNote": "No category is active on the platform, so the captain can be approved without one.",
+          "manage": "Manage categories"
+        },
+        "viewer": {
+          "label": "Document viewer",
+          "renewal": "Renewed copy",
+          "openTab": "Open in a new tab",
+          "close": "Close viewer",
+          "loading": "Loading the document",
+          "noPreview": "No preview for this file type. Open it in a new tab.",
+          "failed": "Couldn't open the document.",
+          "prev": "Previous document",
+          "next": "Next document",
+          "position": "{{n}} of {{total}}",
+          "rejectDoc": "Reject document",
+          "pick": "Pick a document to view it here."
+        },
+        "reason": {
+          "draftKept": "The reason is kept if you close this window",
+          "rejectDocumentEffect": "The request goes back to the captain to fix this document only, and its status becomes «Needs correction».",
+          "reject": { "title": "Reject the captain's request", "label": "Reason", "note": "The captain sees this reason in the app and can fix their details and resend.", "cta": "Reject request" },
+          "rejectDocument": { "title": "Reject a document", "label": "Reason", "note": "The captain sees this reason with the document to fix.", "cta": "Reject document" },
+          "rejectRenewal": { "title": "Reject the renewal", "label": "Reason", "note": "The captain sees this reason so they can upload another copy.", "cta": "Reject renewal" },
+          "suspend": { "title": "Suspend the account", "label": "Reason", "note": "Internal reason: not sent to the captain, only shown in the decision log.", "cta": "Suspend account" }
+        },
+        "confirm": {
+          "approve": { "title": "Approve {{name}}?", "body": "The captain is told in the app and can start receiving requests.", "cta": "Approve captain" },
+          "reinstate": { "title": "Reinstate {{name}}?", "body": "The captain goes back to receiving requests.", "cta": "Reinstate captain" },
+          "approveRenewal": { "title": "Accept the {{doc}} renewal?", "body": "The new copy replaces the current one, with its new expiry date.", "cta": "Accept renewal" }
+        },
+        "done": {
+          "approve": "{{name}} is approved and will be told in the app.",
+          "reject": "The request went back to {{name}} for correction.",
+          "rejectDocument": "«{{doc}}» was rejected.",
+          "rejectRenewal": "The «{{doc}}» renewal was rejected.",
+          "approveRenewal": "The «{{doc}}» renewal was accepted.",
+          "suspend": "{{name}}'s account is suspended.",
+          "reinstate": "{{name}} is receiving requests again.",
+          "setCategory": "{{name}}'s vehicle is now in the «{{category}}» category."
+        },
+        "size": {
+          "kb": "{{n}} KB",
+          "mb": "{{n}} MB"
+        },
+        "errors": {
+          "unavailable": "Lfeen Ride is unavailable right now.",
+          "reasonRequired": "A reason is required.",
+          "reasonTooLong": "The reason is longer than 500 characters.",
+          "invalidTransition": "This action isn't possible in the captain's current status.",
+          "registrationIncomplete": "Can't approve: a document expired while waiting.",
+          "identityByNafath": "Nafath verifies the identity; it can't be rejected as a document.",
+          "categoryRequired": "Set the vehicle category before approving the captain.",
+          "categoryNotAvailable": "This category is no longer available; choose an active one.",
+          "vehicleNotFound": "The captain hasn't added a vehicle yet.",
+          "categoryPick": "Choose a category for the vehicle first.",
+          "forbidden": "You don't have permission to do this.",
+          "notFound": "Captain not found.",
+          "network": "Couldn't connect. Check your network and try again.",
+          "general": "Something went wrong. Try again."
+        }
       }
     },
     "platforms": {
@@ -1568,8 +2018,12 @@
         "platformOffers": "Platform offers",
         "employees": "Employees",
         "settlements": "Settlements",
-        "discountCodes": "Discount codes & subscription requests"
+        "discountCodes": "Discount codes & subscription requests",
+        "rideTrips": "Trips",
+        "rideDrivers": "Captains"
       },
+      "rideUnavailable": "Lfeen Ride couldn't be searched",
+      "rideUnavailableDesc": "Lfeen Ride's service isn't responding right now. Please try again shortly.",
       "scopeAll": "All",
       "scopesLabel": "Filter results",
       "best": "Best match",
@@ -5043,12 +5497,33 @@
       "saveBtn": "Save Job Role",
       "cancelBtn": "Cancel",
       "dependencyBlocked": "This permission can't be disabled because it's required by: {{names}}",
+      "domainConflictHint": "Pick only Lfeen Host permissions or only Ride permissions for this role, then save again.",
       "validation": {
         "nameRequired": "Role name is required",
         "permissionsRequired": "Select at least one permission for this role"
       }
     },
+    "permissionDomain": {
+      "host": "Host",
+      "ride": "Ride",
+      "general": "General",
+      "fieldLabel": "Permission type",
+      "fieldHint": "The type sets which platform the permission belongs to. Lfeen Host and Ride permissions can't be combined in one role; \"General\" is for permissions that belong to no specific platform.",
+      "fieldLocked": "The permission type can't be changed after it is created.",
+      "blockedHint": "This role has {{current}} permissions, so {{other}} permissions can't be added to it. Turn on \"Combine Lfeen Host and Ride permissions\" in the role details if it needs both platforms.",
+      "skipped": "{{other}} permissions were not selected because they can't be combined with {{current}} permissions in the same role.",
+      "mixedRefused": "Lfeen Host and Ride permissions can't be combined in the same role. Remove one platform's permissions, then save again.",
+      "exemptNote": "This role is allowed to combine Lfeen Host and Ride permissions.",
+      "bothBadge": "Host + Ride",
+      "bothTooltip": "A role allowed to combine Lfeen Host and Ride permissions",
+      "dependencyConflict": "A Lfeen Host permission can't be linked to a Ride permission, as that would combine both platforms."
+    },
     "addRoleDialog": {
+      "crossDomainLabel": "Combine Lfeen Host and Ride permissions",
+      "crossDomainHint": "An exemption that lets this role hold permissions of both platforms",
+      "crossDomainOffTitle": "Remove the cross-platform exemption",
+      "crossDomainOffMessage": "This can be refused if the role holds permissions of both platforms, or if some employees rely on it to combine them through their other roles. Continue?",
+      "crossDomainOffConfirm": "Remove exemption and save",
       "titleEdit": "Edit Job Role",
       "titleAdd": "Add New Role",
       "subtitle": "These permissions will be assigned to the {{dept}} department",

@@ -163,6 +163,14 @@
                           {{ 'd3.rolesPage.managerBadge' | translate }}
                         </span>
                       }
+                      <!-- TAS-3649: the role may combine Lfeen Host and Ride permissions -->
+                      @if (role.raw.allowsBothDomains === true) {
+                        <span class="tw-mt-1 tw-inline-flex tw-items-center tw-gap-1 tw-whitespace-nowrap tw-rounded-full tw-bg-blue-50 tw-px-2 tw-py-px tw-text-[11px] tw-font-bold tw-text-blue-700"
+                          [matTooltip]="'d3.permissionDomain.bothTooltip' | translate">
+                          <i-tabler name="arrows-exchange" class="icon-14"></i-tabler>
+                          {{ 'd3.permissionDomain.bothBadge' | translate }}
+                        </span>
+                      }
                       <!-- Phones only: the department sits under the name so the actions column stays on screen (BUG-3684). -->
                       <div class="rp-dept-inline">
                         @if (role.departmentName) {

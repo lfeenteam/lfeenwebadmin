@@ -8,10 +8,13 @@ import { CoreService } from 'src/app/services/core.service';
 import { LoginService } from './login/login.service';
 import { ENDLESS_HUB_RETRY, hubRetryDelay } from './hub-retry.util';
 import { AdminNotificationsService } from './admin-notifications.service';
+import { ActivePlatform, PlatformKey } from './platform.service';
 import {
   AdminNotification,
   AdminNotificationList,
+  AdminNotificationQuery,
   AdminNotificationRealtimeEvent,
+  notificationPlatform,
 } from '../interfaces/admin-notification.model';
 
 export const NOTIFICATIONS_PAGE_SIZE = 20;
@@ -58,6 +61,7 @@ function fromRealtime(event: AdminNotificationRealtimeEvent, lang: string): Admi
     createdAt: event.createdAt,
     referenceId: event.referenceId,
     referenceType: event.referenceType,
+    ...(event.platform ? { platform: event.platform } : {}),
   };
 }
 
@@ -75,6 +79,9 @@ export class AdminNotificationsStore {
   private loginService = inject(LoginService);
   private settings = inject(CoreService);
   private toastr = inject(ToastrService);
+  /** TAS-3677: the open platform (null while the platforms are off: every notification, as before). */
+  private activePlatform = inject(ActivePlatform);
+  private platform: PlatformKey | null = this.activePlatform.key();
 
   /**
    * Local mirror of the admin's browser.realtime switch. The server already decides
@@ -145,6 +152,16 @@ export class AdminNotificationsStore {
       untracked(() => {
         if (lang === this.lang) return;
         this.lang = lang;
+        if (this.connection) this.refresh();
+      });
+    });
+
+    // TAS-3677: each platform has its own inbox and bell count; switching re-reads them.
+    effect(() => {
+      const platform = this.activePlatform.key();
+      untracked(() => {
+        if (platform === this.platform) return;
+        this.platform = platform;
         if (this.connection) this.refresh();
       });
     });
@@ -255,7 +272,7 @@ export class AdminNotificationsStore {
     const shown = this.categoryItems().length;
     const page = nextPageFor(shown, this.categoryStalled);
     this.categoryMoreSub = this.api
-      .getNotifications({ page, pageSize: PAGE_SIZE, types })
+      .getNotifications(this.withPlatform({ page, pageSize: PAGE_SIZE, types }))
       .subscribe({
         next: res => {
           const before = this.categoryItems().length;
@@ -282,7 +299,8 @@ export class AdminNotificationsStore {
   refreshUnreadCount(): void {
     this.countSub?.unsubscribe();
     // On failure the last known badge stays; the next reconnect/focus retries.
-    this.countSub = this.api.getUnreadCount().subscribe({
+    const count$ = this.platform ? this.api.getUnreadCount(this.platform) : this.api.getUnreadCount();
+    this.countSub = count$.subscribe({
       next: res => {
         this.unreadCount.set(res.unreadCount);
         this.countFailed = false;
@@ -300,7 +318,7 @@ export class AdminNotificationsStore {
     this.loadMoreError.set(false);
     const shown = this.items().length;
     const page = nextPageFor(shown, this.stalled);
-    this.loadMoreSub = this.api.getNotifications({ page, pageSize: PAGE_SIZE }).subscribe({
+    this.loadMoreSub = this.api.getNotifications(this.withPlatform({ page, pageSize: PAGE_SIZE })).subscribe({
       next: res => {
         // The page is picked by offset (see nextPageFor), so its start can repeat items
         // already shown — dedupe by id.
@@ -380,6 +398,16 @@ export class AdminNotificationsStore {
 
   private receive(event: AdminNotificationRealtimeEvent): void {
     const item = fromRealtime(event, this.lang);
+
+    // TAS-3677: another platform's notification stays out of this platform's inbox, and the
+    // event's unreadCount covers every platform, so this platform's count is re-read instead.
+    // The pop-up still shows (e.g. an SOS reported while the admin is in Lfeen).
+    if (this.platform && notificationPlatform(event) !== this.platform) {
+      this.refreshUnreadCount();
+      if (event.showBrowserAlert && this.browserAlertsEnabled()) this.toastr.info(item.body, item.title);
+      return;
+    }
+
     // Same event can reach us via REST and SignalR, or across tabs — id is the only safe key.
     // A new item also pushes everything down on the server, so the total grows with it.
     if (!this.items().some(n => n.id === item.id)) {
@@ -408,7 +436,8 @@ export class AdminNotificationsStore {
    * ask each page of the usual size together (no pageSize the API might cap), newest first.
    */
   private fetchFirstPages(pages: number, types?: string[]): Observable<AdminNotificationList> {
-    const query = (page: number) => (types ? { page, pageSize: PAGE_SIZE, types } : { page, pageSize: PAGE_SIZE });
+    const query = (page: number) =>
+      this.withPlatform(types ? { page, pageSize: PAGE_SIZE, types } : { page, pageSize: PAGE_SIZE });
     if (pages <= 1) return this.api.getNotifications(query(1));
     const requests = Array.from({ length: pages }, (_, i) => this.api.getNotifications(query(i + 1)));
     return forkJoin(requests).pipe(
@@ -561,6 +590,11 @@ export class AdminNotificationsStore {
       clearTimeout(this.restartTimer);
       this.restartTimer = null;
     }
+  }
+
+  /** TAS-3677: adds the open platform to a query; with the platforms off the query is unchanged. */
+  private withPlatform<T extends AdminNotificationQuery>(query: T): T {
+    return this.platform ? { ...query, platform: this.platform } : query;
   }
 
   private patchItem(id: string, patch: Partial<AdminNotification>): void {

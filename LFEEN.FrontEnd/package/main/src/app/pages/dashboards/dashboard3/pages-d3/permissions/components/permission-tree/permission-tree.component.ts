@@ -8,6 +8,7 @@ import { RolePermission } from '../../../../interfaces/department.model';
 import { resolveBilingualText } from '../../../../utils/bilingual.util';
 import { PermissionTreeGroup } from '../../../../utils/permission-tree.util';
 import { RovingFocusDirective } from '../../../../directives/roving-focus.directive';
+import { PermissionDomain, permissionDomain } from '../../../../utils/permission-domain.util';
 
 export interface SelectablePermission extends RolePermission {
   selected: boolean;
@@ -54,6 +55,11 @@ export class PermissionTreeComponent implements OnChanges {
   @Input() isLocked: (perm: SelectablePermission) => boolean = () => false;
   /** View-only: checkboxes disabled and group quick links hidden (BUG-2739). */
   @Input() readonly = false;
+  /**
+   * TAS-3649: the picked side (Host / Ride) that keeps this permission from being added to the role,
+   * or null. The host page owns the rule; by default nothing is blocked.
+   */
+  @Input() domainBlockedBy: (perm: SelectablePermission) => 'Host' | 'Ride' | null = () => null;
 
   @Output() permissionToggle = new EventEmitter<{ perm: SelectablePermission; checked: boolean }>();
   @Output() groupAction = new EventEmitter<PermissionGroupAction>();
@@ -165,6 +171,16 @@ export class PermissionTreeComponent implements OnChanges {
   onGroupCheck(group: TreeGroup): void {
     if (this.readonly) return;
     this.groupAction.emit({ group, action: this.stateOf(group) === 'all' ? 'none' : 'all' });
+  }
+
+  /** TAS-3743: the type badge; null (no badge) when the API sent no type. */
+  domainOf(perm: RolePermission): PermissionDomain | null {
+    return permissionDomain(perm);
+  }
+
+  /** Translation key for a type ("Host" → d3.permissionDomain.host). */
+  domainKey(domain: PermissionDomain): string {
+    return `d3.permissionDomain.${domain.toLowerCase()}`;
   }
 
   permName(perm: RolePermission): string {

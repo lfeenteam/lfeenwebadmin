@@ -344,6 +344,8 @@ export class RolesComponent implements OnInit, OnDestroy {
             return;
           }
           this.toastr.error(extractApiErrorMessage(err, this.translate.instant('d3.toast.deleteError')));
+          // TAS-3649: a concurrent change (409): nothing was deleted — reload so the list is current.
+          if (err?.status === 409) this.loadData();
         }
       });
     });
