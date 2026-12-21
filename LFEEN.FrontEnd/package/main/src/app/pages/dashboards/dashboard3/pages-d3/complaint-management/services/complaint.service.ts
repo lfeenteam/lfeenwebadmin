@@ -460,6 +460,9 @@ export class ComplaintService {
       type: 'customer',
       resolved: isClosedTicketStatus(detail.status, detail.closedAtUtc),
       messages: detail.messages.map(m => this.mapClientTicketMessage(m)),
+      // BUG-4578: the resolved tab opens a ticket from this detail — without it the chat
+      // never asks for the older messages before the latest page.
+      hasMoreMessages: detail.hasMoreMessages ?? false,
       subject: detail.subject,
       assignedAdminName: detail.assignedAgentName,
     };

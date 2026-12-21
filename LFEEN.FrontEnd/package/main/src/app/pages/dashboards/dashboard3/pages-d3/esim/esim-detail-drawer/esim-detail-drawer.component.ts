@@ -9,7 +9,7 @@ import { formatLocalizedNumber } from 'src/app/utils/pagination.util';
 import { parseApiUtc } from 'src/app/utils/date-format.util';
 import {
   EsimAdminActionKey, EsimDetail, EsimStateAction, EsimTimelineKey, esimAdminActionKey, esimDurationKey, esimIsClosed, esimIsUnlimited,
-  esimStatusKey,
+  esimStatusKey, esimSupportsStateActions,
 } from '../interfaces/esim.model';
 import { appLocale } from 'src/app/utils/locale-format.util';
 import { CopyService } from '../../../services/copy.service';
@@ -68,9 +68,17 @@ export class EsimDetailDrawerComponent implements OnChanges, OnDestroy {
   @Output() closed = new EventEmitter<void>();
 
   /** Same rules as the row menu. */
-  get canSuspend(): boolean { return this.sim?.statusBucket === 'Active'; }
-  get canUnsuspend(): boolean { return this.sim?.statusBucket === 'Suspended'; }
-  get canRevoke(): boolean { return !!this.sim && !esimIsClosed(this.sim.statusBucket); }
+  get canSuspend(): boolean { return this.supportsState && this.sim?.statusBucket === 'Active'; }
+  get canUnsuspend(): boolean { return this.supportsState && this.sim?.statusBucket === 'Suspended'; }
+  get canRevoke(): boolean { return this.supportsState && !!this.sim && !esimIsClosed(this.sim.statusBucket); }
+  /**
+   * BUG-4532: an open SIM whose provider can't change state (eSIMerge) — the footer says why the
+   * suspend / revoke buttons aren't there instead of letting the admin hit a 422.
+   */
+  get stateActionsUnavailable(): boolean {
+    return !!this.sim && !this.supportsState && !esimIsClosed(this.sim.statusBucket);
+  }
+  private get supportsState(): boolean { return esimSupportsStateActions(this.sim); }
 
   /** True for a moment after the transaction number is copied (the icon turns into a check). */
   copied = false;

@@ -264,6 +264,20 @@ $d3-dark:    var(--d3-ink-900);
     &:focus-within { border-color: var(--d3-gray-400); }
   }
 
+  // BUG-4521: reason over the API limit.
+  .textarea-wrapper.is-invalid { border-color: var(--d3-red-300); }
+
+  .reason-counter {
+    margin: 6px 2px 0;
+    font-size: 11.5px;
+    font-weight: 600;
+    color: $d3-muted;
+    text-align: end;
+    font-variant-numeric: tabular-nums;
+
+    &.is-over { color: var(--d3-red-700); }
+  }
+
   .reason-textarea {
     width: 100%;
     border: none;

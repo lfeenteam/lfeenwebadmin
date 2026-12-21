@@ -9,6 +9,7 @@ import { TranslateModule } from '@ngx-translate/core';
 import { ToastrService } from 'ngx-toastr';
 import { NEVER, of, throwError } from 'rxjs';
 import { BookingService } from '../../services/booking.service';
+import { CHANGE_UNIT_REASON_MAX_LENGTH } from '../../interfaces/booking.model';
 import { ChangeUnitDialogComponent, ChangeUnitDialogData, CHANGE_UNIT_ERRORS, CHANGE_UNIT_PAGE_SIZE } from './change-unit-dialog.component';
 
 describe('ChangeUnitDialogComponent — change-unit error codes (BUG-3894)', () => {
@@ -136,6 +137,72 @@ describe('ChangeUnitDialogComponent — change-unit error codes (BUG-3894)', () 
     expect(amount(-34.5)).toBe('34.50');
     expect(amount(1000)).toBe('1,000.00');
     expect(component.fmtMoney(null)).toBe('—');
+  });
+
+  describe('BUG-4521: reason length', () => {
+    it('limit matches the API (500)', () => {
+      expect(component.maxReasonLength).toBe(CHANGE_UNIT_REASON_MAX_LENGTH);
+      expect(CHANGE_UNIT_REASON_MAX_LENGTH).toBe(500);
+    });
+
+    it('a reason over the limit is never sent and the error shows under the reason', () => {
+      component.reason = 'x'.repeat(CHANGE_UNIT_REASON_MAX_LENGTH + 1);
+      expect(component.reasonTooLong).toBeTrue();
+      component.confirm();
+      expect(service.changeBookingUnit).not.toHaveBeenCalled();
+      expect(component.reasonErrorKey).toBe(ERR + 'reasonTooLong');
+      expect(component.errorKey).toBeNull();
+      expect(component.submitting).toBeFalse();
+      expect(toastr.error).not.toHaveBeenCalled();
+    });
+
+    it('exactly the limit is sent (trimmed)', () => {
+      const reason = 'x'.repeat(CHANGE_UNIT_REASON_MAX_LENGTH);
+      component.reason = `  ${reason}  `;
+      expect(component.reasonTooLong).toBeFalse();
+      service.changeBookingUnit.and.returnValue(of({ priceDifference: 0 } as any));
+      component.confirm();
+      expect(service.changeBookingUnit).toHaveBeenCalledOnceWith(data.bookingId, 45, reason);
+    });
+
+    it('surrounding spaces are not counted, like the API', () => {
+      component.reason = ' '.repeat(50) + 'x'.repeat(CHANGE_UNIT_REASON_MAX_LENGTH) + ' '.repeat(50);
+      expect(component.reasonLength).toBe(CHANGE_UNIT_REASON_MAX_LENGTH);
+      expect(component.reasonTooLong).toBeFalse();
+    });
+
+    it('the reason stays optional', () => {
+      component.reason = '';
+      service.changeBookingUnit.and.returnValue(of({ priceDifference: 0 } as any));
+      component.confirm();
+      expect(service.changeBookingUnit).toHaveBeenCalledOnceWith(data.bookingId, 45, '');
+      expect(component.reasonErrorKey).toBeNull();
+    });
+
+    it('CHANGE_UNIT_REASON_TOO_LONG from the API: inline under the reason, no generic toast, dialog stays open', () => {
+      failWith(400, 'CHANGE_UNIT_REASON_TOO_LONG');
+      component.confirm();
+      expect(component.reasonErrorKey).toBe(ERR + 'reasonTooLong');
+      expect(component.errorKey).withContext('not shown under the unit picker').toBeNull();
+      expect(toastr.error).not.toHaveBeenCalled();
+      expect(dialogRef.close).not.toHaveBeenCalled();
+      expect(component.submitting).toBeFalse();
+    });
+
+    it('editing the reason clears its error; the picked unit is kept', () => {
+      failWith(400, 'CHANGE_UNIT_REASON_TOO_LONG');
+      component.confirm();
+      component.onReasonChange();
+      expect(component.reasonErrorKey).toBeNull();
+      expect(component.selectedUnitId).toBe(45);
+    });
+
+    it('a unit error still shows under the picker, not under the reason', () => {
+      failWith(409, 'CONFLICT');
+      component.confirm();
+      expect(component.errorKey).toBe(ERR + 'conflict');
+      expect(component.reasonErrorKey).toBeNull();
+    });
   });
 });
 
@@ -352,5 +419,24 @@ describe('ChangeUnitDialogComponent — the unit picker opens on an empty list (
     open();
     expect(select().panelOpen).toBeTrue();
     expect(document.querySelector('.change-unit-panel .unit-picker-clear')).not.toBeNull();
+  }));
+
+  it('BUG-4521: the reason field has maxlength, a counter, and a too-long reason disables confirm', fakeAsync(() => {
+    service.searchPublishedUnits.and.returnValue(of({ items: [{ id: 45, name: 'غرفة 45', propertyId: 7 }], totalCount: 1, page: 1, hasMore: false }));
+    render();
+    const textarea = fixture.nativeElement.querySelector('textarea.reason-textarea') as HTMLTextAreaElement;
+    expect(textarea.maxLength).toBe(CHANGE_UNIT_REASON_MAX_LENGTH);
+    expect(fixture.nativeElement.querySelector('.reason-counter')).not.toBeNull();
+    const confirmBtn = fixture.nativeElement.querySelector('.confirm-btn') as HTMLButtonElement;
+    fixture.componentInstance.selectedUnitId = 45;
+    fixture.componentInstance.reason = 'x'.repeat(CHANGE_UNIT_REASON_MAX_LENGTH);
+    fixture.detectChanges();
+    expect(confirmBtn.disabled).toBeFalse();
+    // Pasted programmatically past maxlength: still blocked.
+    fixture.componentInstance.reason = 'x'.repeat(CHANGE_UNIT_REASON_MAX_LENGTH + 1);
+    fixture.detectChanges();
+    flush();
+    expect(confirmBtn.disabled).toBeTrue();
+    expect(fixture.nativeElement.querySelector('.textarea-wrapper.is-invalid')).not.toBeNull();
   }));
 });

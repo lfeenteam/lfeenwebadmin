@@ -278,6 +278,15 @@ describe('ComplaintService ticket client (BUG-4107)', () => {
     const noSession = service.mapClientChatToComplaint({ ...chat(), sessions: [] }, row);
     expect(noSession.clientUserId).toBe('u-1');
   });
+
+  // BUG-4578: the resolved tab opens a ticket from its detail; without the flag the chat never
+  // loaded the messages older than the latest 30.
+  it('carries hasMoreMessages from the ticket detail (false when the API leaves it out)', () => {
+    const row = service.mapClientTicketToComplaint(listItem());
+    expect(service.mapClientTicketDetailToComplaint(detail({ hasMoreMessages: true }), row).hasMoreMessages).toBeTrue();
+    expect(service.mapClientTicketDetailToComplaint(detail({ hasMoreMessages: false }), row).hasMoreMessages).toBeFalse();
+    expect(service.mapClientTicketDetailToComplaint(detail(), row).hasMoreMessages).toBeFalse();
+  });
 });
 
 // BUG-3918: the hosts-tab building filter only loaded the newest 50 buildings, and its search

@@ -8,6 +8,7 @@ import { CoreService } from '../../../../services/core.service';
 import { PAGE_FLAGS } from '../../../../config/page-flags';
 import { SETTINGS_PERMISSIONS, hasSettingsPermission } from '../interfaces/platform-settings.model';
 import { PAGE_ACCESS, canAccessPage, canOpenWalletApprovals } from '../../../../guards/page-access';
+import { PlatformScope, platformLanding, platformsEnabled } from './platform.service';
 
 export interface NavItem {
   id?: string;
@@ -20,7 +21,24 @@ export interface NavItem {
   children?: NavItem[];
   /** The payload's section (TAS-2711); top-level entries only. */
   group?: SidebarGroup | null;
+  /** TAS-3677: the platform that shows it (the payload's `platform`; Lfeen when absent). */
+  platform?: PlatformScope;
 }
+
+/**
+ * TAS-3677: Lfeen Ride's payload entries and their pages under /d3/ride. An entry missing
+ * here has no page yet and stays hidden, like any unknown key.
+ */
+const RIDE_ROUTES: Record<string, { link: string; icon: string }> = {
+  'ride-dashboard':    { link: '/d3/ride/dashboard', icon: 'chart-bar' },
+  'ride-trips':        { link: '/d3/ride/trips', icon: 'list' },
+  'ride-live-drivers': { link: '/d3/ride/operations-map', icon: 'map-pin' },
+  'ride-drivers':      { link: '/d3/ride/captains', icon: 'user' },
+  'ride-zones':        { link: '/d3/ride/zones', icon: 'world' },
+  'ride-pricing':      { link: '/d3/ride/pricing', icon: 'percentage' },
+  'ride-support':      { link: '/d3/ride/support', icon: 'message' },
+  'ride-safety':       { link: '/d3/ride/sos', icon: 'shield-exclamation' },
+};
 
 /** The section the sidebar pins to its footer, next to the account card (per the design). */
 export const FOOTER_GROUP_KEY = 'system';
@@ -72,13 +90,29 @@ export class SidebarService {
    * is right straight after login, before the rebuild effect has run.
    */
   landingUrl(lang: string): string {
+    // TAS-3677 (ride page flag): the platform picker, or straight into a platform.
+    const landing = platformLanding();
+    if (landing === 'picker') return `/${lang === 'en' ? 'en' : 'ar'}/d3/platforms`;
+    if (landing === 'ride') return this.rideLandingUrl(lang);
+    return this.adminLandingUrl(lang);
+  }
+
+  /** The Lfeen admin's landing page (the switcher's Lfeen entry); Ride pages never count. */
+  adminLandingUrl(lang: string): string {
     const prefix = `/${lang === 'en' ? 'en' : 'ar'}`;
     const sidebar = this.loginService.sidebar();
     if (PAGE_FLAGS['dashboard'] && canAccessPage(PAGE_ACCESS.dashboard, this.loginService.permissions(), sidebar)) {
       return `${prefix}/d3/ceo`;
     }
-    const first = this.firstLink(this.computeNavItems(sidebar));
+    const first = this.firstLink(this.computeNavItems(sidebar).filter(i => i.platform !== 'ride'));
     return prefix + (first ?? '/d3/no-access');
+  }
+
+  /** Lfeen Ride's landing page: its first page in the admin's menu (normally its dashboard). */
+  rideLandingUrl(lang: string): string {
+    const prefix = `/${lang === 'en' ? 'en' : 'ar'}`;
+    const first = this.findLink(this.computeNavItems(this.loginService.sidebar()).filter(i => i.platform === 'ride'), false);
+    return prefix + (first ?? '/d3/ride');
   }
 
   /**
@@ -131,6 +165,11 @@ export class SidebarService {
       items = this.mapSidebarToNavItems(dynamicSidebar);
     }
 
+    // TAS-3677: Lfeen Ride's entries only while the platforms are on (ride page flag).
+    if (!platformsEnabled()) {
+      items = items.filter(i => i.platform !== 'ride');
+    }
+
     // TAS-2711: the payload sorts entries into sections. Without any `group` the list
     // keeps its old flat shape (dividers, Control Center moved to the end).
     const grouped = items.some(i => !!i.group);
@@ -149,7 +188,8 @@ export class SidebarService {
         key: 'additional-conditions',
         translationKey: 'd3.sidebar.additionalConditions',
         icon: 'list-check',
-        link: '/d3/additional-conditions'
+        link: '/d3/additional-conditions',
+        platform: 'lfeen'
       }, ['/d3/units', '/d3/buildings', '/d3/account-management'], 'properties', grouped);
     }
 
@@ -165,7 +205,8 @@ export class SidebarService {
         key: 'wallet-approvals',
         translationKey: 'd3.sidebar.walletApprovals',
         icon: 'shield-check',
-        link: '/d3/wallet-approvals'
+        link: '/d3/wallet-approvals',
+        platform: 'lfeen'
       }, ['/d3/settlements'], 'finance', grouped);
     }
 
@@ -181,7 +222,8 @@ export class SidebarService {
         key: 'complaints',
         translationKey: 'd3.sidebar.complaints',
         icon: 'message-exclamation',
-        link: '/d3/complaints'
+        link: '/d3/complaints',
+        platform: 'lfeen'
       }, ['/d3/contact-us', '/d3/client-faq', '/d3/bookings'], 'support', grouped);
     }
 
@@ -189,7 +231,8 @@ export class SidebarService {
     const canViewSettings = hasSettingsPermission(this.loginService, SETTINGS_PERMISSIONS.view);
     items = items.filter(i => i.link !== '/d3/settings' || canViewSettings);
     const addSettings = PAGE_FLAGS['settings'] && canViewSettings && !items.find(i => i.link === '/d3/settings');
-    const settingsItem: NavItem = { key: 'settings', translationKey: 'd3.sidebar.settings', icon: 'settings', link: '/d3/settings' };
+    // Settings.* is a team-and-oversight permission: shown on every platform (TAS-3677).
+    const settingsItem: NavItem = { key: 'settings', translationKey: 'd3.sidebar.settings', icon: 'settings', link: '/d3/settings', platform: 'shared' };
 
     if (grouped) {
       // Settings sits in the footer section with Control Center, as in the design. The
@@ -228,7 +271,7 @@ export class SidebarService {
     return of(this.sidebarItems());
   }
 
-  private mapSidebarToNavItems(items: SidebarItem[]): NavItem[] {
+  private mapSidebarToNavItems(items: SidebarItem[], parentPlatform?: PlatformScope): NavItem[] {
     const iconMap: { [key: string]: string } = {
       'dashboard':        'layout-dashboard',
       'departments':      'building-skyscraper',
@@ -394,6 +437,21 @@ export class SidebarService {
       .filter(item => !hiddenKeys.has(item.key))
       .sort((a, b) => a.order - b.order)
       .map((item): NavItem | null => {
+        // TAS-3677: the payload's platform; children take their parent's; Lfeen when absent.
+        const platform: PlatformScope = item.platform ?? parentPlatform ?? 'lfeen';
+
+        if (RIDE_ROUTES[item.key]) {
+          return {
+            id: item.id,
+            key: item.key,
+            title: item.title || '',
+            icon: RIDE_ROUTES[item.key].icon,
+            link: RIDE_ROUTES[item.key].link,
+            group: item.group ?? null,
+            platform: 'ride'
+          };
+        }
+
         if (item.key === 'subscriptions') {
           return {
             id: item.id,
@@ -403,7 +461,8 @@ export class SidebarService {
             icon: iconMap[item.key],
             link: null,
             children: subscriptionChildren(),
-            group: item.group ?? null
+            group: item.group ?? null,
+            platform
           };
         }
 
@@ -416,7 +475,8 @@ export class SidebarService {
             icon: iconMap[item.key],
             link: null,
             children: lfeenPaymentsChildren(),
-            group: item.group ?? null
+            group: item.group ?? null,
+            platform
           };
         }
 
@@ -432,7 +492,7 @@ export class SidebarService {
           link = `/d3/team-management/${item.entityId ?? item.id}`;
         }
 
-        const children = item.children?.length ? this.mapSidebarToNavItems(item.children) : undefined;
+        const children = item.children?.length ? this.mapSidebarToNavItems(item.children, platform) : undefined;
 
         // A key with no known page (and no children to open) would be a dead link — hide it
         // until it's added to exactRouteMap above.
@@ -446,7 +506,8 @@ export class SidebarService {
           icon: iconMap[item.key] || 'point',
           link,
           children,
-          group: item.group ?? null
+          group: item.group ?? null,
+          platform
         };
       })
       .filter((item): item is NavItem => item !== null);

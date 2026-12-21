@@ -11,6 +11,18 @@ export function esimIsClosed(bucket: EsimStatusBucket | null | undefined): boole
 }
 export type EsimStateAction = 'suspend' | 'unsuspend' | 'revoke';
 
+/** The SIM's provider (core EsimProvider), e.g. 'Esimerge' / 'EsimAccess'. */
+export type EsimProvider = 'Esimerge' | 'EsimAccess' | (string & {});
+
+/**
+ * BUG-4532: false = the SIM's provider can't suspend / unsuspend / revoke (eSIMerge) — the API answers
+ * 422 ESIM_ACTION_NOT_SUPPORTED, so the actions are hidden. Missing (an API that doesn't send the flag
+ * yet) keeps the actions, as before.
+ */
+export function esimSupportsStateActions(sim: { supportsStateActions?: boolean | null } | null | undefined): boolean {
+  return sim?.supportsStateActions !== false;
+}
+
 /** GET /api/esim/summary — the 4 KPI cards. */
 export interface EsimSummary {
   totalEsims: number;
@@ -66,6 +78,9 @@ export interface EsimListItem {
   neverActivated?: boolean;
   /** Flagged for support follow-up, e.g. the provider cancelled it while the order is still paid. */
   needsSupportAttention: boolean;
+  provider?: EsimProvider | null;
+  /** See esimSupportsStateActions. */
+  supportsStateActions?: boolean | null;
   createdAtUtc: string;
   expiresAtUtc: string | null;
 }
@@ -135,6 +150,9 @@ export interface EsimDetail {
   rawStatus: string;
   neverActivated?: boolean;
   needsSupportAttention: boolean;
+  provider?: EsimProvider | null;
+  /** See esimSupportsStateActions. */
+  supportsStateActions?: boolean | null;
   // ── The ORDER behind this SIM (zero / false for an orphan SIM with no order) ──
   /** The order's total — use this rather than priceSar. */
   totalSar: number;

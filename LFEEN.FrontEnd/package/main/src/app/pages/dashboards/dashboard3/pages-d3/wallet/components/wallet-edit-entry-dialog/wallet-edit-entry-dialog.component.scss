@@ -1,3 +1,22 @@
+.reason-meta {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+
+  &__msg {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+  }
+
+  &__count {
+    flex-shrink: 0;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
 .existing-file {
   display: flex;
   align-items: center;

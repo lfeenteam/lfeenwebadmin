@@ -12,6 +12,7 @@ import { serviceFaqRedirectGuard } from './guards/service-faq-redirect.guard';
 import { pageAccessGuard, pageActionGuard, permissionGuard } from './guards/page-access.guard';
 import { ADD_ROLE_PERMISSIONS, canOpenDemoSignupLinks, canOpenWalletApprovals, hasPermission } from './guards/page-access';
 import { unsavedChangesGuard } from './guards/unsaved-changes.guard';
+import { ridePlatformGuard } from './pages/dashboards/dashboard3/services/platform.service';
 import {
   agreementsViewGuard,
   unsavedAgreementGuard,
@@ -38,6 +39,16 @@ export const routes: Routes = [
         path: '',
         component: BlankComponent,
         children: [
+          {
+            // Platform picker (Lfeen / Lfeen Ride): a full page, outside the d3 sidebar layout,
+            // so it is matched before the 'd3' route below.
+            path: 'd3/platforms',
+            canActivate: [authGuard, pageFlagGuard('ride')],
+            loadComponent: () =>
+              import(
+                './pages/dashboards/dashboard3/pages-d3/platform-picker/platform-picker.component'
+              ).then((m) => m.PlatformPickerComponent),
+          },
           {
             path: 'd3',
             loadComponent: () =>
@@ -1420,13 +1431,13 @@ export const routes: Routes = [
                 },
               },
               {
-                // The driver app: its pages are registered in apps/drivers/drivers.routes.ts.
-                path: 'drivers',
-                canActivate: [authGuard, pageFlagGuard('drivers')],
+                // Lfeen Ride: its pages are registered in apps/ride/ride.routes.ts.
+                path: 'ride',
+                canActivate: [authGuard, pageFlagGuard('ride'), ridePlatformGuard],
                 loadChildren: () =>
                   import(
-                    './pages/dashboards/dashboard3/apps/drivers/drivers.routes'
-                  ).then((m) => m.DRIVERS_ROUTES),
+                    './pages/dashboards/dashboard3/apps/ride/ride.routes'
+                  ).then((m) => m.RIDE_ROUTES),
               },
               {
                 // Where permission guards send an admin who may not open a page (BUG-2496).

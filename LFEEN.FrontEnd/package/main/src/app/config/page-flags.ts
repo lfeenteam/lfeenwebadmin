@@ -1,3 +1,5 @@
+import { environment } from '../../environments/environment';
+
 // Single source of truth for pages that aren't wired to the backend yet.
 // Flip a key to true once its page is ready — that alone re-enables the
 // route (page-flag.guard.ts) and the sidebar link (sidebar.service.ts).
@@ -28,7 +30,9 @@ export const PAGE_FLAGS: Record<string, boolean> = {
   'merchant-sanctions': true,       // TAS-2552: "Merchant actions" log, wired to /api/sanctions
   clients: true,                    // TAS-2552 phase 2: clients list, details and client actions, wired to /api/clients
   'lfeen-payments': true,           // TAS-3055: wired to /api/admin/lfeen-payments (contract v1: merchants, systems, return domains, reconciliation)
-  drivers: false,                   // driver app (apps/drivers, /d3/drivers): starter page only, no backend endpoints yet
+  // TAS-3677: Lfeen Ride (apps/ride, /d3/ride) + the platform switcher and picker. On for the
+  // test site only (UI with sample data, no backend endpoints or permissions yet); off in production.
+  ride: !environment.production,
 };
 
 export type PageFlagKey = keyof typeof PAGE_FLAGS;

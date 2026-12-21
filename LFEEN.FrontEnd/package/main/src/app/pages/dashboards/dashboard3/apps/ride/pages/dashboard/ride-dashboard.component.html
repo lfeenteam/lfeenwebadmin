@@ -1,0 +1,164 @@
+<section class="ride-dash" [attr.aria-busy]="state().status === 'loading'">
+  @if (state().status === 'forbidden') {
+    <div class="ride-panel ride-empty" role="alert">
+      <i-tabler name="lock" class="icon-18" aria-hidden="true"></i-tabler>
+      <p>{{ 'd3.ride.dashboard.forbidden' | translate }}</p>
+    </div>
+  } @else if (state().status === 'error' && !state().data) {
+    <div class="ride-panel ride-empty" role="alert">
+      <i-tabler name="alert-triangle" class="icon-18" aria-hidden="true"></i-tabler>
+      <p>{{ 'd3.ride.dashboard.loadError' | translate }}</p>
+      <button type="button" class="ride-btn-outline" (click)="retry()">{{ 'd3.ride.dashboard.retry' | translate }}</button>
+    </div>
+  } @else {
+    <!-- The period's numbers -->
+    <div class="ride-panel">
+      <div class="ride-panel-head">
+        <div>
+          <h2 class="ride-h2">{{ 'd3.ride.dashboard.title' | translate }}</h2>
+          <p class="ride-sub">{{ 'd3.ride.dashboard.subtitle.' + period() | translate }}</p>
+        </div>
+        <div class="ride-segmented" role="group" [attr.aria-label]="'d3.ride.dashboard.period.label' | translate">
+          @for (p of periods; track p) {
+            <button type="button" [class.is-active]="period() === p" [attr.aria-pressed]="period() === p" (click)="period.set(p)">
+              {{ 'd3.ride.dashboard.period.' + p | translate }}
+            </button>
+          }
+        </div>
+      </div>
+
+      <div class="ride-kpis" [class.is-refreshing]="state().status === 'loading' && !!state().data">
+        @for (card of kpis(); track card.key) {
+          <div class="ride-kpi">
+            <div class="ride-kpi-top">
+              <span class="ride-kpi-label">{{ 'd3.ride.dashboard.kpis.' + card.labelKey | translate }}</span>
+              <span class="ride-kpi-icon" aria-hidden="true"><i-tabler [name]="card.icon" class="icon-18"></i-tabler></span>
+            </div>
+            @if (state().status === 'loading' && !state().data) {
+              <span class="ride-skeleton ride-skeleton-value" aria-hidden="true"></span>
+              <span class="ride-skeleton ride-skeleton-line" aria-hidden="true"></span>
+            } @else if (card.unsupported) {
+              <span class="ride-kpi-na">{{ 'd3.ride.dashboard.kpis.notAvailable' | translate }}</span>
+              <span class="ride-kpi-foot">{{ 'd3.ride.dashboard.kpis.notAvailableHint' | translate }}</span>
+            } @else {
+              <span class="ride-kpi-value" dir="ltr">
+                {{ card.value }}@if (card.key === 'lfeen_commission') {<small> {{ 'd3.ride.currency' | translate }}</small>}
+              </span>
+              <span class="ride-kpi-foot">
+                @if (card.delta) {
+                  <span class="ride-chip" [attr.data-tone]="card.deltaTone">
+                    <span dir="ltr">{{ card.delta }}</span>
+                    @if (card.pointsUnit) { {{ 'd3.ride.dashboard.kpis.points' | translate }} }
+                  </span>
+                }
+                {{ 'd3.ride.dashboard.kpis.' + card.compareKey | translate }}
+              </span>
+            }
+          </div>
+        }
+      </div>
+    </div>
+
+    <!-- Needs a decision -->
+    <div class="ride-panel">
+      <div class="ride-panel-head">
+        <div>
+          <h2 class="ride-h2">{{ 'd3.ride.dashboard.decisions.title' | translate }}</h2>
+          <p class="ride-sub">{{ 'd3.ride.dashboard.decisions.subtitle' | translate: { count: attention().length } }}</p>
+        </div>
+        @if (attention().length) {
+          <div class="ride-chips">
+            @if (criticalCount()) {
+              <span class="ride-chip" data-tone="danger">{{ 'd3.ride.dashboard.decisions.critical' | translate }} {{ criticalCount() }}</span>
+            }
+            @if (warningCount()) {
+              <span class="ride-chip" data-tone="warning">{{ 'd3.ride.dashboard.decisions.warning' | translate }} {{ warningCount() }}</span>
+            }
+          </div>
+        }
+      </div>
+
+      @if (state().status === 'loading' && !state().data) {
+        <div class="ride-decisions" aria-hidden="true">
+          <div class="ride-decision ride-skeleton-card"></div>
+          <div class="ride-decision ride-skeleton-card"></div>
+        </div>
+      } @else if (attention().length) {
+        <div class="ride-decisions">
+          @for (item of attention(); track item.key) {
+            <article class="ride-decision" [attr.data-severity]="item.severity === 'critical' ? 'critical' : 'warning'">
+              <div class="ride-decision-top">
+                <span class="ride-decision-icon" aria-hidden="true"><i-tabler [name]="item.view.icon" class="icon-18"></i-tabler></span>
+                <span class="ride-chip" [attr.data-tone]="item.severity === 'critical' ? 'danger' : 'warning'">
+                  {{ 'd3.ride.dashboard.decisions.' + (item.severity === 'critical' ? 'critical' : 'warning') | translate }}
+                </span>
+              </div>
+              <h3 class="ride-decision-title">{{ 'd3.ride.dashboard.decisions.' + item.view.textKey + '.title' | translate }}</h3>
+              <p class="ride-decision-body">
+                {{ 'd3.ride.dashboard.decisions.' + item.view.textKey + '.body' | translate: { count: item.count } }}
+                @if (item.since) {
+                  {{ 'd3.ride.dashboard.decisions.oldest' | translate: { since: item.since } }}
+                }
+              </p>
+              <a class="ride-btn-outline" [routerLink]="['..', item.view.slug]" [queryParams]="attentionParams(item)">
+                {{ 'd3.ride.dashboard.decisions.' + item.view.textKey + '.action' | translate }}
+              </a>
+            </article>
+          }
+        </div>
+      } @else {
+        <p class="ride-none">
+          <i-tabler name="check" class="icon-18" aria-hidden="true"></i-tabler>
+          {{ 'd3.ride.dashboard.decisions.none' | translate }}
+        </p>
+      }
+    </div>
+
+    <!-- Latest trips -->
+    <div class="ride-panel">
+      <div class="ride-panel-head">
+        <div>
+          <h2 class="ride-h2">{{ 'd3.ride.dashboard.trips.title' | translate }}</h2>
+          <p class="ride-sub">{{ 'd3.ride.dashboard.trips.subtitle' | translate }}</p>
+        </div>
+        <a class="ride-btn-outline" [routerLink]="['..', 'trips']">{{ 'd3.ride.dashboard.trips.viewAll' | translate }}</a>
+      </div>
+
+      @if (state().status === 'loading' && !state().data) {
+        <div class="ride-skeleton ride-skeleton-table" aria-hidden="true"></div>
+      } @else if (trips().length) {
+        <div class="ride-table-wrap">
+          <table class="ride-table">
+            <thead>
+              <tr>
+                <th scope="col">{{ 'd3.ride.dashboard.trips.cols.id' | translate }}</th>
+                <th scope="col">{{ 'd3.ride.dashboard.trips.cols.rider' | translate }}</th>
+                <th scope="col">{{ 'd3.ride.dashboard.trips.cols.captain' | translate }}</th>
+                <th scope="col">{{ 'd3.ride.dashboard.trips.cols.pricing' | translate }}</th>
+                <th scope="col">{{ 'd3.ride.dashboard.trips.cols.fare' | translate }}</th>
+                <th scope="col">{{ 'd3.ride.dashboard.trips.cols.status' | translate }}</th>
+                <th scope="col">{{ 'd3.ride.dashboard.trips.cols.time' | translate }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (t of trips(); track t.tripId) {
+                <tr>
+                  <td class="ride-trip-id" dir="ltr" [attr.title]="t.tripId">{{ tripRef(t) }}</td>
+                  <td>{{ t.rider.name || '—' }}</td>
+                  <td>{{ t.driver?.name || '—' }}</td>
+                  <!-- Negotiated fares aren't built yet: every trip is a fixed price for now. -->
+                  <td><span class="ride-tag">{{ 'd3.ride.dashboard.trips.pricing.fixed' | translate }}</span></td>
+                  <td class="ride-num">{{ t.fare.toFixed(2) }} {{ 'd3.ride.currency' | translate }}</td>
+                  <td><span class="ride-chip" [attr.data-tone]="tripTone(t.statusKey)">{{ t.statusText }}</span></td>
+                  <td class="ride-num" dir="ltr">{{ t.createdAtUtc | date: 'HH:mm' }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      } @else {
+        <p class="ride-none">{{ 'd3.ride.dashboard.trips.none' | translate }}</p>
+      }
+    </div>
+  }
+</section>

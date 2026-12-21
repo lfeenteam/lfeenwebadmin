@@ -232,8 +232,6 @@ export class ComplaintChatComponent implements OnChanges, OnDestroy, AfterViewCh
         this.clientOnline.set(false);
         this.clearClientTyping();
         this.loadingOlderMessages.set(false);
-        this.hasMoreMessages.set(this.complaint?.hasMoreMessages ?? false);
-        this.pendingScrollAdjustment = null;
 
         const previousChatId: string | undefined = complaintChange.previousValue?.chatExternalId;
         const currentChatId: string | undefined = complaintChange.currentValue?.chatExternalId;
@@ -247,6 +245,13 @@ export class ComplaintChatComponent implements OnChanges, OnDestroy, AfterViewCh
           });
         });
       }
+
+      // BUG-4578: every complaint the parent hands in replaces the thread on screen with its own
+      // messages, so "are there older ones" must follow it too — not only when the id changes.
+      // Opening a row shows the list row first (no hasMoreMessages) and then its detail under
+      // the same id; reading it only on the id change left it false and never loaded older pages.
+      this.hasMoreMessages.set(this.complaint?.hasMoreMessages ?? false);
+      this.pendingScrollAdjustment = null;
     }
   }
 
@@ -361,6 +366,9 @@ export class ComplaintChatComponent implements OnChanges, OnDestroy, AfterViewCh
       .subscribe({
         next: page => {
           if (!this.complaint || this.complaint.id !== ticketId) return;
+          // BUG-4578: the parent replaced the thread (same ticket, a fresh read) while this page
+          // was on its way — it no longer sits right before the thread on screen, so drop it.
+          if (this.complaint.messages[0]?.id !== oldest.id) return;
           // Captured right before the DOM-affecting mutation (not when the request was
           // fired) so the very next ngAfterViewChecked sees a change to correct for.
           const container = this.messagesContainer?.nativeElement;

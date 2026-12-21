@@ -128,7 +128,9 @@
     padding: 8px 16px;
     border-radius: 999px;
     background: var(--d3-green-700);
-    color: #fff;
+    // BUG-4566: --d3-ink-0 is #fff in light (on #15803D, ~5:1) and #171717 in dark
+    // (on #5DDC7F, ~10:1) — a fixed #fff was 1.75:1 on the dark theme's light green.
+    color: var(--d3-ink-0);
     font-size: 14px;
     font-weight: 600;
     text-decoration: none;
@@ -138,7 +140,7 @@
     &:focus,
     &:focus-visible {
       transform: none;
-      outline: 2px solid #fff;
+      outline: 2px solid var(--d3-ink-0);
       outline-offset: -4px;
     }
   }

@@ -144,18 +144,31 @@
 
       <!-- Reason -->
       <label class="field-label m-t-20">{{ 'd3.bookings.changeUnitDialog.reasonLabel' | translate }}</label>
-      <div class="textarea-wrapper">
+      <div class="textarea-wrapper" [class.is-invalid]="reasonTooLong || reasonErrorKey">
+        <!-- BUG-4521: the API refuses a longer reason (CHANGE_UNIT_REASON_TOO_LONG). -->
         <textarea
           class="reason-textarea"
           rows="3"
+          [maxlength]="maxReasonLength"
           [(ngModel)]="reason"
+          (ngModelChange)="onReasonChange()"
+          [attr.aria-invalid]="reasonTooLong || !!reasonErrorKey"
           [placeholder]="'d3.bookings.changeUnitDialog.reasonPlaceholder' | translate"></textarea>
       </div>
+      @if (reasonErrorKey) {
+        <p class="field-error reason-error" role="alert">
+          <i-tabler name="alert-circle" class="field-error-icon"></i-tabler>
+          {{ reasonErrorKey | translate: { max: maxReasonLength } }}
+        </p>
+      }
+      <p class="reason-counter" [class.is-over]="reasonTooLong">
+        {{ 'd3.bookings.changeUnitDialog.reasonCounter' | translate: { count: reasonLength, max: maxReasonLength } }}
+      </p>
 
     </div>
 
     <div class="dialog-actions">
-      <button type="button" class="confirm-btn" [disabled]="selectedUnitId == null || submitting || missingProperty" (click)="confirm()">
+      <button type="button" class="confirm-btn" [disabled]="selectedUnitId == null || submitting || missingProperty || reasonTooLong" (click)="confirm()">
         {{ 'd3.bookings.changeUnitDialog.confirmBtn' | translate }}
       </button>
       <button type="button" class="cancel-btn" (click)="close()">

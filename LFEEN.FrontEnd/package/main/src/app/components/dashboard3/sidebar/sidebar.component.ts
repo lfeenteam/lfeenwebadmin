@@ -16,6 +16,8 @@ import { PAGE_FLAGS } from 'src/app/config/page-flags';
 import {
   SETTINGS_PERMISSIONS, hasSettingsPermission,
 } from '../../../pages/dashboards/dashboard3/interfaces/platform-settings.model';
+import { PlatformService } from '../../../pages/dashboards/dashboard3/services/platform.service';
+import { PlatformSwitcherComponent } from '../platform-switcher/platform-switcher.component';
 
 /** A titled sidebar section (TAS-2711); `icon` is its first page's, used in the icon-only rail. */
 export interface NavSection {
@@ -31,7 +33,7 @@ const DANGER_COUNT_KEYS = new Set(['complaints']);
 @Component({
   selector: 'app-dashboard3-sidebar',
   standalone: true,
-  imports: [MaterialModule, RouterModule, TablerIconsModule, CommonModule, TranslateModule, A11yModule],
+  imports: [MaterialModule, RouterModule, TablerIconsModule, CommonModule, TranslateModule, A11yModule, PlatformSwitcherComponent],
   templateUrl: './sidebar.component.html',
   styleUrl: './sidebar.component.scss'
 })
@@ -57,6 +59,8 @@ export class SidebarComponent {
   }
 
   private rowLinks = inject(RowLinkService);
+  /** Lfeen / Lfeen Ride (behind the `ride` page flag): each platform has its own menu. */
+  readonly platform = inject(PlatformService);
 
   expandedItems: { [key: string]: boolean } = {};
   /** Tracks router.url so the active-link lookup is computed once per navigation. */
@@ -70,8 +74,11 @@ export class SidebarComponent {
   // it is only hidden from admins who can't open it.
   filteredNavItems = computed(() => {
     const canSettings = this.canViewSettings();
+    // TAS-3677: the open platform's entries plus the shared (team and oversight) ones.
+    const platform = this.platform.enabled ? this.platform.current() : null;
     const visible = this.sidebarService.sidebarItems().filter(item =>
-      canSettings || (item.translationKey !== 'd3.sidebar.settings' && item.key !== 'settings')
+      (canSettings || (item.translationKey !== 'd3.sidebar.settings' && item.key !== 'settings'))
+      && (!platform || item.platform === 'shared' || (item.platform ?? 'lfeen') === platform)
     );
     return this.trimDividers(visible);
   });
@@ -300,10 +307,15 @@ export class SidebarComponent {
     return this.collapsed && !this.mobileMode;
   }
 
-  /** The sidebar sits on the inline-start side, so its collapse glyph follows the language. */
+  /**
+   * The sidebar sits on the inline-start side, so its collapse glyph follows the language.
+   * Whole literals on purpose (BUG-4579): scripts/tabler-icons.mjs registers only the icon
+   * names it finds as complete strings, so a name built from pieces renders an empty box.
+   */
   get collapseIcon(): string {
-    const side = this.settings.getOptionsSignal()().dir === 'rtl' ? 'right' : 'left';
-    return `layout-sidebar-${side}-${this.collapsed ? 'expand' : 'collapse'}`;
+    const rtl = this.settings.getOptionsSignal()().dir === 'rtl';
+    if (rtl) return this.collapsed ? 'layout-sidebar-right-expand' : 'layout-sidebar-right-collapse';
+    return this.collapsed ? 'layout-sidebar-left-expand' : 'layout-sidebar-left-collapse';
   }
 
   /** Label for the icon-only (collapsed) sidebar; empty disables the tooltip otherwise. */
@@ -339,6 +351,21 @@ export class SidebarComponent {
 
   isGroupActive(group: NavSection): boolean {
     return group.items.some(item => this.isActive(item) || this.isChildActive(item));
+  }
+
+  /**
+   * Accessible name of a page link in the icon-only rail (BUG-4579): its title is hidden
+   * there, and the tooltip only describes. Carries the pending count too, since the label
+   * replaces the link's own (screen-reader) count text. Null when expanded: the visible
+   * title names the link.
+   */
+  itemAriaLabel(item: NavItem): string | null {
+    if (!this.isIconOnly) return null;
+    const title = this.getItemTitle(item);
+    const count = this.itemCount(item);
+    return count > 0
+      ? `${title}${this.currentLang === 'en' ? ', ' : '، '}${this.translate.instant('d3.sidebar.pendingCount', { count })}`
+      : title;
   }
 
   groupAriaLabel(group: NavSection): string {

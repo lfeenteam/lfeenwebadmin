@@ -30,7 +30,11 @@ export interface WalletEditEntryDialogData {
 /** The entry as returned by the server after the edit; `undefined` = nothing was saved. */
 export type WalletEditEntryDialogResult = WalletLedgerEntry | undefined;
 
-const REASON_MAX = 2000;
+// The core writes the reason into the audit log (AuditLogs.Description, 1000 chars), and the
+// API rejects anything longer with 400 VALIDATION_ERROR (BUG-4523). The adjust dialog stays at
+// 2000: its reason only goes to the entry's description column, which has no limit.
+export const WALLET_EDIT_REASON_MAX = 1000;
+const REASON_MAX = WALLET_EDIT_REASON_MAX;
 
 @Component({
   selector: 'app-wallet-edit-entry-dialog',
@@ -136,11 +140,24 @@ export class WalletEditEntryDialogComponent {
     return Object.keys(this.changes).length > 0;
   }
 
+  private get reasonChanged(): boolean {
+    return this.reason.trim() !== (this.data.entry.description ?? '').trim();
+  }
+
+  /**
+   * Only an edited reason is checked, because the reason is sent only when it changes.
+   * An older entry whose description is longer than the limit (written through the
+   * adjust dialog, which allows 2000) can still have its category or files edited.
+   */
+  get reasonTooLong(): boolean {
+    return this.reasonChanged && this.reason.trim().length > REASON_MAX;
+  }
+
   get canSave(): boolean {
     const reason = this.reason.trim();
     return !this.submitting
       && this.hasChanges
-      && reason.length <= REASON_MAX
+      && !this.reasonTooLong
       && (!this.reasonRequired || !!reason);
   }
 

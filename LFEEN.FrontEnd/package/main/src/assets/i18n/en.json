@@ -1318,12 +1318,164 @@
       "forbiddenDesc": "You don't have permission to view this data. Contact your system administrator if you need it.",
       "retry": "Retry"
     },
-    "drivers": {
-      "appName": "Driver app",
-      "overview": {
-        "title": "Overview",
-        "heading": "Driver app",
-        "subtitle": "Trips, drivers, vehicles and earnings will appear here once this section is enabled."
+    "ride": {
+      "appName": "Lfeen Ride",
+      "currency": "SAR",
+      "nav": {
+        "groups": {
+          "operations": "Operations",
+          "captains": "Captains",
+          "pricing": "Pricing",
+          "finance": "Finance",
+          "support": "Support & safety",
+          "team": "Team & oversight",
+          "system": "System"
+        },
+        "pages": {
+          "dashboard": "Dashboard",
+          "operations-map": "Operations map",
+          "trips": "Trips",
+          "dispatch": "Dispatch monitor",
+          "approvals": "Approval requests",
+          "captains": "Captains",
+          "vehicles": "Vehicles",
+          "document-expiry": "Document expiry",
+          "zones": "Zones & categories",
+          "pricing": "Pricing & commission",
+          "fixed-price": "Fixed price & offers",
+          "finance": "Finance overview",
+          "payments": "Payments & refunds",
+          "commissions": "Captain commissions",
+          "settlements": "Settlements & transfers",
+          "reconciliation": "Reconciliation & invoices",
+          "financial-reports": "Financial reports",
+          "support": "Lfeen Ride support",
+          "disputes": "Disputes",
+          "lost-items": "Lost items & complaints",
+          "sos": "SOS center",
+          "team": "Lfeen Ride team",
+          "permissions": "Permissions",
+          "audit-log": "Audit log",
+          "operations-reports": "Operations reports",
+          "system-health": "System health",
+          "settings": "Settings"
+        }
+      },
+      "comingSoon": {
+        "heading": "This page is being built",
+        "subtitle": "It will be available once it is connected to the Lfeen Ride service."
+      },
+      "dashboard": {
+        "title": "Lfeen Ride performance",
+        "subtitle": {
+          "today": "Today's trips and captains compared with the same hours yesterday",
+          "week": "Trips and captains over the last 7 days compared with the 7 before",
+          "month": "Trips and captains over the last 30 days compared with the 30 before"
+        },
+        "forbidden": "You don't have permission to view the Lfeen Ride dashboard.",
+        "loadError": "The dashboard couldn't load. Check your connection and try again.",
+        "retry": "Try again",
+        "elapsed": {
+          "minutes": "{{n}} min",
+          "hours": "{{n}} h",
+          "days": "{{n}} d"
+        },
+        "period": {
+          "label": "Period",
+          "today": "Today",
+          "week": "This week",
+          "month": "Last 30 days"
+        },
+        "kpis": {
+          "commission": "Lfeen commission",
+          "completedTrips": "Completed trips",
+          "onlineCaptains": "Captains online now",
+          "cancelRate": "Trip cancellation rate",
+          "vsYesterday": "vs yesterday",
+          "vsPrevWeek": "vs the previous week",
+          "vsPrevMonth": "vs the previous 30 days",
+          "liveNow": "available or on a trip now",
+          "points": "pts",
+          "notAvailable": "Not available yet",
+          "notAvailableHint": "Available once the finance decisions are approved"
+        },
+        "decisions": {
+          "title": "Needs a decision",
+          "subtitle": "{{count}} open items, by priority",
+          "critical": "Critical",
+          "warning": "Warning",
+          "none": "Nothing needs a decision right now.",
+          "oldest": "Oldest: {{since}} ago.",
+          "sos": {
+            "title": "Active SOS alerts",
+            "body": "Alerts still open: {{count}}.",
+            "action": "Open SOS center"
+          },
+          "approvals": {
+            "title": "Captain approvals piling up",
+            "body": "Requests waiting over 24 hours: {{count}}.",
+            "action": "Review requests"
+          }
+        },
+        "trips": {
+          "title": "Latest trips",
+          "subtitle": "Last 8 trips",
+          "viewAll": "View all trips",
+          "none": "No trips yet.",
+          "cols": {
+            "id": "Trip",
+            "rider": "Rider",
+            "captain": "Captain",
+            "pricing": "Pricing",
+            "fare": "Fare",
+            "status": "Status",
+            "time": "Time"
+          },
+          "pricing": {
+            "fixed": "Fixed price",
+            "offer": "Rider offer"
+          }
+        }
+      }
+    },
+    "platforms": {
+      "switchLabel": "Switch platform",
+      "showPicker": "Show the platform picker",
+      "lfeen": {
+        "name": "Lfeen",
+        "subtitle": "Stays · Buildings and hosts",
+        "category": "Stays"
+      },
+      "ride": {
+        "name": "Lfeen Ride",
+        "subtitle": "Transport · Captains and riders",
+        "category": "Transport"
+      },
+      "picker": {
+        "pageTitle": "Choose a platform",
+        "badge": "Lfeen admin panel",
+        "greeting": {
+          "morning": "Good morning, {{name}}",
+          "evening": "Good evening, {{name}}"
+        },
+        "greetingNoName": {
+          "morning": "Good morning",
+          "evening": "Good evening"
+        },
+        "subtitle": "Which platform are you working on today? You can switch any time from the top of the sidebar.",
+        "lastUsed": "Last used",
+        "enter": "Open {{name}}",
+        "autoOpen": "Open the platform I used last automatically next time",
+        "logout": "Sign out",
+        "statsPending": "Numbers appear once the platform is connected"
+      },
+      "stats": {
+        "approvals": "Approval requests",
+        "sos": "SOS alert",
+        "tickets": "Support tickets",
+        "buildingsReview": "Buildings to review",
+        "openComplaints": "Open complaints",
+        "lateSettlements": "Late settlements"
       }
     },
     "noAccess": {
@@ -6468,6 +6620,7 @@
         "attachmentLabel": "Attachment",
         "online": "Online now",
         "viewClientProfile": "View client profile",
+        "closeChat": "Close chat",
         "typing": "Typing...",
         "noMessages": "No messages yet",
         "reconnecting": "Offline — reconnecting…",
@@ -6896,9 +7049,11 @@
         "missingProperty": "The booking's property couldn't be determined, so the unit can't be changed.",
         "reasonLabel": "Reason for change (optional)",
         "reasonPlaceholder": "Write the reason for changing the unit here...",
+        "reasonCounter": "{{count}} / {{max}} characters",
         "cancelBtn": "Back",
         "confirmBtn": "Confirm Change",
         "errors": {
+          "reasonTooLong": "The reason for change can't be longer than {{max}} characters. Shorten it and confirm again.",
           "sameUnit": "The selected unit is the same as the current unit",
           "unitNotAvailable": "This unit isn't available for the booking dates: it's blocked (maintenance or cleaning) or not ready. Pick another unit.",
           "conflict": "This unit isn't available for the booking dates because another booking is on it. Pick another unit.",
@@ -7692,7 +7847,8 @@
         "revokeConfirmMessage": "This can't be undone, and the provider won't refund the SIM.",
         "suspendSuccess": "SIM suspended",
         "unsuspendSuccess": "SIM resumed",
-        "revokeSuccess": "SIM revoked"
+        "revokeSuccess": "SIM revoked",
+        "unavailableForProvider": "This SIM's provider doesn't allow suspending, resuming or revoking it."
       },
       "stateReason": {
         "reasonLabel": "Reason",
@@ -7778,7 +7934,7 @@
         "refundTooLarge": "The amount is more than what's left to refund on this order",
         "refundInProgress": "A refund for this order is already in progress — try again shortly",
         "stateChangeRejected": "This SIM's status has changed, so the action is no longer available. The data has been refreshed.",
-        "actionNotSupported": "This action isn't supported for this SIM right now. The data has been refreshed.",
+        "actionNotSupported": "This SIM's provider doesn't support this action. The data has been refreshed.",
         "orderNotFound": "Order not found",
         "retry": "Try again"
       },
@@ -8311,6 +8467,7 @@
         "subtitle": "The amount can't be changed — use a correction for that",
         "amountReadOnly": "Amount (read-only)",
         "restore": "Undo",
+        "reasonTooLong": "The reason must not exceed {{max}} characters.",
         "success": "The entry was updated"
       },
       "types": {

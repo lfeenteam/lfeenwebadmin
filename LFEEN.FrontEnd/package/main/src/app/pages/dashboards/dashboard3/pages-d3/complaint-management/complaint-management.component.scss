@@ -352,6 +352,14 @@
 // On short screens open the chat full screen like a phone held upright. Capped at 1023px wide so
 // short laptop/desktop windows keep the side-by-side layout.
 @media (min-width: 481px) and (max-width: 1023px) and (max-height: 500px) {
+  // BUG-4548 (retest): .board's entrance animation keeps a transform applied (fill-mode: both),
+  // which makes .board the containing block for the fixed chat — so "inset: 0" only covered the
+  // board and the 68px app header stayed above it. Drop the (already finished) animation while
+  // the chat is open on short screens so the chat really covers the whole viewport.
+  .board:has(.content-area.chat-open) {
+    animation: none;
+  }
+
   .content-area.chat-open {
     flex-direction: row;
 

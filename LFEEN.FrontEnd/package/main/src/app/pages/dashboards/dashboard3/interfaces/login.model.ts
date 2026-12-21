@@ -20,6 +20,8 @@ export interface SidebarGroup {
   key: string;
   title: string;
   order: number;
+  /** TAS-3677: the section's platform. */
+  platform?: 'lfeen' | 'ride';
 }
 
 export interface SidebarItem {
@@ -34,6 +36,8 @@ export interface SidebarItem {
   children: SidebarItem[];
   /** Top-level entries only; null = above every section, with no heading (the dashboard). Children take their parent's. */
   group?: SidebarGroup | null;
+  /** TAS-3677: which platform shows the entry; `shared` = every platform (team and oversight pages). */
+  platform?: 'lfeen' | 'ride' | 'shared';
 }
 
 export interface LoginResponse {

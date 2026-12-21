@@ -1,0 +1,57 @@
+@if (canSwitch()) {
+  <button type="button" class="ps-card" [class.is-icon-only]="iconOnly"
+          [matMenuTriggerFor]="platformMenu"
+          [matTooltip]="iconOnly ? (current().nameKey | translate) : ''" matTooltipPosition="after"
+          [attr.aria-label]="('d3.platforms.switchLabel' | translate) + ': ' + (current().nameKey | translate)">
+    <span class="ps-tile" [attr.data-platform]="current().key" aria-hidden="true">
+      <i-tabler [name]="current().icon"></i-tabler>
+    </span>
+    @if (!iconOnly) {
+      <span class="ps-text">
+        <span class="ps-name">{{ current().nameKey | translate }}</span>
+        <span class="ps-sub">{{ current().subtitleKey | translate }}</span>
+      </span>
+      <i-tabler name="selector" class="ps-chevron" aria-hidden="true"></i-tabler>
+    }
+  </button>
+
+  <mat-menu #platformMenu="matMenu" class="ps-menu">
+    @for (option of options(); track option.key) {
+      <button mat-menu-item type="button" class="ps-option" (click)="open(option.key)"
+              [attr.aria-current]="option.key === current().key ? 'true' : null">
+        <span class="ps-option-row">
+          <span class="ps-tile" [attr.data-platform]="option.key" aria-hidden="true">
+            <i-tabler [name]="option.icon"></i-tabler>
+          </span>
+          <span class="ps-text">
+            <span class="ps-name">{{ option.nameKey | translate }}</span>
+            <span class="ps-sub">{{ option.subtitleKey | translate }}</span>
+          </span>
+          @if (option.key === current().key) {
+            <i-tabler name="check" class="ps-check" aria-hidden="true"></i-tabler>
+          }
+        </span>
+      </button>
+    }
+    <mat-divider></mat-divider>
+    <button mat-menu-item type="button" class="ps-option" (click)="openPicker()">
+      <span class="ps-option-row">
+        <i-tabler name="layout-grid" class="ps-picker-icon" aria-hidden="true"></i-tabler>
+        <span class="ps-picker-label">{{ 'd3.platforms.showPicker' | translate }}</span>
+      </span>
+    </button>
+  </mat-menu>
+} @else {
+  <div class="ps-card is-static" [class.is-icon-only]="iconOnly"
+       [matTooltip]="iconOnly ? (current().nameKey | translate) : ''" matTooltipPosition="after">
+    <span class="ps-tile" [attr.data-platform]="current().key" aria-hidden="true">
+      <i-tabler [name]="current().icon"></i-tabler>
+    </span>
+    @if (!iconOnly) {
+      <span class="ps-text">
+        <span class="ps-name">{{ current().nameKey | translate }}</span>
+        <span class="ps-sub">{{ current().subtitleKey | translate }}</span>
+      </span>
+    }
+  </div>
+}
