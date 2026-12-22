@@ -45,7 +45,7 @@
 
     &--active {
       background: var(--d3-green-50);
-      .status-text { color: var(--d3-green-600); }
+      .status-text { color: var(--d3-green-700); } // green-600 on green-50 is 3.15:1 (BUG-4601)
     }
 
     &--pending {
@@ -410,7 +410,7 @@
   &--active {
     background: var(--d3-green-50);
     border: 1px solid var(--d3-green-200);
-    color: var(--d3-green-600);
+    color: var(--d3-green-700); // green-600 on green-50 is 3.15:1 (BUG-4601)
     .status-dot { background: var(--d3-green-600); }
   }
 

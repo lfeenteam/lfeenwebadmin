@@ -7,14 +7,17 @@
 /** A captain's registration status (statusKey). `closed` = the captain deleted their account. */
 export type RideDriverStatus = 'onboarding' | 'pending_review' | 'approved' | 'rejected' | 'suspended' | 'closed';
 
-/** The list's `status` filter: a status, captains with a renewal waiting (any status), or all. */
-export type RideDriverFilter = RideDriverStatus | 'renewal_pending' | 'all';
+/**
+ * The list's `status` filter: a status, captains with a renewal waiting (any status), captains
+ * with a car change waiting (TAS-3560, approved captains), or all.
+ */
+export type RideDriverFilter = RideDriverStatus | 'renewal_pending' | 'vehicle_change_pending' | 'all';
 
 /** The two views of the one sidebar entry (ride-drivers). */
 export type RideDriversView = 'approvals' | 'captains';
 
 export const RIDE_DRIVERS_VIEWS: Record<RideDriversView, readonly RideDriverFilter[]> = {
-  approvals: ['pending_review', 'rejected', 'renewal_pending', 'onboarding'],
+  approvals: ['pending_review', 'rejected', 'renewal_pending', 'vehicle_change_pending', 'onboarding'],
   captains: ['approved', 'suspended', 'closed', 'all'],
 };
 
@@ -42,6 +45,11 @@ export interface RideDriverRenewal {
   status: 'pending' | 'rejected';
   expiresOn: string | null;
   rejectionReason: string | null;
+  /** The renewed copy's own details, for the side-by-side comparison. */
+  number: string | null;
+  contentType: string | null;
+  sizeBytes: number | null;
+  uploadedAtUtc: string | null;
 }
 
 export interface RideDriverDocument {
@@ -78,6 +86,46 @@ export interface RideDriverVehicle {
  */
 export const RIDE_CATEGORY_CARDS_MAX = 4;
 
+/**
+ * TAS-3560 (C-056): an approved captain's request to edit their car or replace it with another.
+ * The detail's `vehicleChange` has the same shape as the driver app's `change`. `edit` starts
+ * from the current car's data (all five fields filled); `replace` is a different car with every
+ * file. The current car and its documents stay as they are until the decision.
+ */
+export type RideVehicleChangeKind = 'edit' | 'replace' | string;
+export type RideVehicleChangeStatus = 'draft' | 'pending_review' | 'approved' | 'rejected' | 'cancelled' | string;
+
+/** A car's own photos and documents: the only types a car change can carry. */
+export const RIDE_VEHICLE_FILE_TYPES: readonly string[] = [
+  'vehicle_insurance', 'vehicle_registration', 'vehicle_inspection',
+  'vehicle_front', 'vehicle_side', 'vehicle_back', 'vehicle_interior',
+];
+
+export interface RideVehicleChangeFile {
+  type: string;
+  contentType: string | null;
+  sizeBytes: number | null;
+  /** Documents only (yyyy-MM-dd); null for photos. */
+  expiresOn: string | null;
+  uploadedAtUtc: string | null;
+}
+
+export interface RideVehicleChange {
+  id: string | null;
+  kind: RideVehicleChangeKind;
+  status: RideVehicleChangeStatus;
+  plateNumber: string | null;
+  make: string | null;
+  model: string | null;
+  color: string | null;
+  year: number | null;
+  files: RideVehicleChangeFile[];
+  rejectionReason: string | null;
+  createdAtUtc: string | null;
+  submittedAtUtc: string | null;
+  decidedAtUtc: string | null;
+}
+
 export interface RideDriverDecision {
   action: string;
   documentType: string | null;
@@ -92,21 +140,39 @@ export interface RideDriverDecision {
 
 export interface RideDriverDetail {
   driverId: string;
+  /** Arabic name first (nameAr), else any name. */
   name: string;
+  /** The English name when the relay sends one (shown on the English page). */
+  nameEn: string | null;
   /** Identity confirmed through Nafath (Core). null = not given. */
   isVerified: boolean | null;
   statusKey: string;
   nextStep: string | null;
+  /** registration.status.canTakeTrips: allowed to take trips (not "online now"). null = not given. */
+  canTakeTrips: boolean | null;
+  /** registration.status.statusChangedAtUtc. */
+  statusChangedAtUtc: string | null;
   steps: RideDriverStep[];
   documents: RideDriverDocument[];
   vehicle: RideDriverVehicle | null;
+  /** How many cars the captain has (cars[]); null when the relay does not send the list. */
+  carsCount: number | null;
+  /** A car change waits for review (vehicleChange in pending_review). */
+  vehicleChangePending: boolean;
+  /** TAS-3560: the car change as the relay sends it (any status); null when there is none. */
+  vehicleChange: RideVehicleChange | null;
   /** Newest first, up to 50. Admin only. */
   decisions: RideDriverDecision[];
 }
 
 export interface RideDriverListItem {
   driverId: string;
+  /** Any name we have (Arabic first); the page shows nameAr / nameEn by its language. */
   name: string;
+  nameAr: string | null;
+  nameEn: string | null;
+  /** Identity confirmed through Nafath (relay: identityVerified). null = not given. */
+  identityVerified: boolean | null;
   statusKey: string;
   plateNumber: string | null;
   vehicleLabel: string | null;
@@ -121,6 +187,8 @@ export interface RideDriverPage {
   totalCount: number | null;
   pageNumber: number;
   pageSize: number;
+  /** Every status's count, when the relay sends them with the list (asked of the backend); else null. */
+  counts: Partial<Record<string, number>> | null;
 }
 
 export interface RideDriversQuery {

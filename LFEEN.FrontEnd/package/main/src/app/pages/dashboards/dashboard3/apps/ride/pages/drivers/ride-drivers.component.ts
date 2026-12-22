@@ -3,10 +3,10 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, ParamMap, Params, Router } from '@angular/router';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { TablerIconsModule } from 'angular-tabler-icons';
-import { Subject, forkJoin, of } from 'rxjs';
+import { Subject, Subscription, of } from 'rxjs';
 import { catchError, distinctUntilChanged, map, switchMap } from 'rxjs/operators';
 import {
-  RIDE_DRIVERS_PAGE_SIZE, RIDE_DRIVERS_VIEWS, RideDriverFilter, RideDriverListItem, RideDriversView,
+  RIDE_DRIVERS_PAGE_SIZE, RIDE_DRIVERS_VIEWS, RideDriverFilter, RideDriverListItem, RideDriverPage, RideDriversView,
 } from '../../interfaces/ride-drivers.model';
 import { RIDE_DRIVERS_LOCAL_DATA, RideDriversApi, RideDriversQueue } from '../../services/ride-drivers.service';
 import { parseRideDriversError } from '../../utils/ride-drivers-errors';
@@ -17,27 +17,21 @@ interface ListState {
   view: RideDriversView;
   filter: RideDriverFilter;
   q: string;
+  /** Kept for old links (?page=); the list always starts at page 1 and grows with "Show more". */
   page: number;
 }
 
 const SEARCH_DEBOUNCE_MS = 350;
 
-const FILTER_ICONS: Record<RideDriverFilter, string> = {
-  pending_review: 'hourglass',
-  rejected: 'arrow-back-up',
-  renewal_pending: 'refresh',
-  onboarding: 'pencil',
-  approved: 'circle-check',
-  suspended: 'lock',
-  closed: 'user-off',
-  all: 'users',
-};
+/** Tabs whose captains can be in different statuses: those rows show their status. */
+const MIXED_STATUS: ReadonlySet<RideDriverFilter> = new Set(['all', 'renewal_pending']);
 
 /**
- * TAS-3518: Lfeen Ride captains (designs A-004 / A-009). One sidebar entry (ride-drivers) with
- * two views kept in the URL: approval requests (default) and captains. The status cards are the
- * filters; search is by name or plate; paging is the server's. RideDrivers.View opens the page
- * (the relay answers 403 otherwise). A row opens the review page (captains/:driverId).
+ * TAS-3518: Lfeen Ride captains (designs A-004 / A-009; chosen layout "row cards"). One sidebar
+ * entry (ride-drivers) shown as two items: approval requests and captains (route data). Compact
+ * status tabs next to the search; each captain is a card (initial, name, plate · time, action);
+ * "Show more" adds the next page. RideDrivers.View opens the page (the relay answers 403
+ * otherwise). A card opens the review page ({view}/:driverId).
  */
 @Component({
   selector: 'app-ride-drivers',
@@ -56,47 +50,36 @@ export class RideDriversComponent implements OnInit {
   private host: ElementRef<HTMLElement> = inject(ElementRef);
 
   readonly localData = RIDE_DRIVERS_LOCAL_DATA;
-  readonly icons = FILTER_ICONS;
   /** Which sidebar item opened the page (route data): approval requests or captains. */
   readonly view: RideDriversView = this.route.snapshot?.data?.['driversView'] === 'captains' ? 'captains' : 'approvals';
 
   readonly status = signal<PageStatus>('loading');
   readonly listLoading = signal(true);
+  readonly moreLoading = signal(false);
   readonly listError = signal<string | null>(null);
   readonly rows = signal<RideDriverListItem[]>([]);
   readonly total = signal<number | null>(null);
-  readonly counts = signal<Partial<Record<RideDriverFilter, number | null>>>({});
-  readonly countsLoading = signal(true);
+  /** Each tab's count, as the relay sends it with the list (`counts`); empty until it does. */
+  readonly counts = this.queue.counts;
   readonly state = signal<ListState>({ view: this.view, filter: RIDE_DRIVERS_VIEWS[this.view][0], q: '', page: 1 });
   /** What the search box shows while typing (the URL catches up after the debounce). */
   readonly searchText = signal('');
 
   readonly filters = computed(() => RIDE_DRIVERS_VIEWS[this.state().view]);
   readonly pageSize = RIDE_DRIVERS_PAGE_SIZE;
-  readonly pageCount = computed(() => {
+  readonly showStatus = computed(() => MIXED_STATUS.has(this.state().filter));
+  /** More to load: fewer rows than the total, or (no total) the last page came back full. */
+  readonly hasMore = computed(() => {
     const t = this.total();
-    return t === null ? null : Math.max(1, Math.ceil(t / this.pageSize));
-  });
-  readonly canNext = computed(() => {
-    const pages = this.pageCount();
-    return pages === null ? this.rows().length === this.pageSize : this.state().page < pages;
-  });
-  readonly rangeText = computed(() => {
-    const n = this.rows().length;
-    if (!n) return '';
-    const start = (this.state().page - 1) * this.pageSize + 1;
-    const end = start + n - 1;
-    const t = this.total();
-    return t === null
-      ? this.translate.instant('d3.ride.drivers.list.rangeNoTotal', { start, end })
-      : this.translate.instant('d3.ride.drivers.list.range', { start, end, total: t });
+    return t === null ? this.lastPageFull() : this.rows().length < t;
   });
 
+  private readonly lastPageFull = signal(false);
+  private loadedPage = 1;
+  private moreSub: Subscription | null = null;
   private readonly listQuery$ = new Subject<ListState>();
-  private readonly countsQuery$ = new Subject<RideDriversView>();
   private searchTimer: ReturnType<typeof setTimeout> | undefined;
   private serviceReady = false;
-  private lastView: RideDriversView | null = null;
 
   constructor() {
     this.destroyRef.onDestroy(() => clearTimeout(this.searchTimer));
@@ -106,9 +89,11 @@ export class RideDriversComponent implements OnInit {
     this.listQuery$
       .pipe(
         switchMap((s) => {
+          this.moreSub?.unsubscribe();
+          this.moreLoading.set(false);
           this.listLoading.set(true);
           this.listError.set(null);
-          return this.api.list({ status: s.filter, search: s.q, pageNumber: s.page, pageSize: this.pageSize }).pipe(
+          return this.api.list({ status: s.filter, search: s.q, pageNumber: 1, pageSize: this.pageSize }).pipe(
             map((page) => ({ s, page, error: null as unknown })),
             catchError((error) => of({ s, page: null, error }))
           );
@@ -118,58 +103,40 @@ export class RideDriversComponent implements OnInit {
       .subscribe(({ s, page, error }) => {
         this.listLoading.set(false);
         if (!page) {
-          const e = parseRideDriversError(error);
-          if (e.target === 'unavailable' || e.target === 'forbidden') {
-            this.status.set(e.target);
-            return;
-          }
-          this.listError.set(e.serverMessage ?? this.translate.instant(e.messageKey));
-          this.rows.set([]);
+          this.showError(error, true);
           return;
         }
+        this.loadedPage = 1;
         this.rows.set(page.items);
-        this.total.set(page.totalCount);
-        // The count of the open filter is known from this answer.
-        if (page.totalCount !== null) this.counts.update((c) => ({ ...c, [s.filter]: page.totalCount }));
-        this.queue.set(page.items.map((r) => r.driverId), s.filter, this.urlParams(s));
-      });
-
-    this.countsQuery$
-      .pipe(
-        switchMap((view) => {
-          this.countsLoading.set(true);
-          const calls = RIDE_DRIVERS_VIEWS[view].map((f) =>
-            this.api.list({ status: f, search: '', pageNumber: 1, pageSize: 1 }).pipe(
-              map((p) => [f, p.totalCount] as const),
-              catchError(() => of([f, null] as const))
-            )
-          );
-          return forkJoin(calls);
-        }),
-        takeUntilDestroyed(this.destroyRef)
-      )
-      .subscribe((pairs) => {
-        this.countsLoading.set(false);
-        this.counts.set(Object.fromEntries(pairs));
+        this.applyPage(s, page);
       });
 
     this.route.queryParamMap
       .pipe(
         map((p) => readState(p, this.view)),
-        distinctUntilChanged((a, b) => a.view === b.view && a.filter === b.filter && a.q === b.q && a.page === b.page),
+        distinctUntilChanged((a, b) => a.view === b.view && a.filter === b.filter && a.q === b.q),
         takeUntilDestroyed(this.destroyRef)
       )
       .subscribe((s) => {
-        this.state.set(s);
+        this.state.set({ ...s, page: 1 });
         this.searchText.set(s.q);
-        if (this.serviceReady) this.fetch(s);
+        if (this.serviceReady) this.listQuery$.next(this.state());
       });
 
     this.checkService();
   }
 
-  /** Checks the relay once, then loads the list and the counts. */
-  checkService(): void {
+  /**
+   * Checks the relay once per session, then loads the list. A relay switched off later answers
+   * the list with RIDE_ADMIN_NOT_CONFIGURED, which shows the same "unavailable" state.
+   */
+  checkService(force = false): void {
+    if (this.queue.serviceOk && !force) {
+      this.serviceReady = true;
+      this.status.set('ready');
+      this.listQuery$.next(this.state());
+      return;
+    }
     this.status.set('loading');
     this.api
       .status()
@@ -180,10 +147,10 @@ export class RideDriversComponent implements OnInit {
             this.status.set('unavailable');
             return;
           }
+          this.queue.serviceOk = true;
           this.serviceReady = true;
           this.status.set('ready');
-          this.lastView = null;
-          this.fetch(this.state());
+          this.listQuery$.next(this.state());
         },
         error: (err) => {
           const e = parseRideDriversError(err);
@@ -196,12 +163,36 @@ export class RideDriversComponent implements OnInit {
     this.listQuery$.next(this.state());
   }
 
-  setFilter(filter: RideDriverFilter): void {
-    if (filter === this.state().filter) return;
-    this.navigate({ ...this.state(), filter, page: 1 });
+  /** "Show more": the next page, added under the cards already shown. */
+  loadMore(): void {
+    if (this.moreLoading() || this.listLoading() || !this.hasMore()) return;
+    const s = this.state();
+    const next = this.loadedPage + 1;
+    this.moreLoading.set(true);
+    this.moreSub = this.api
+      .list({ status: s.filter, search: s.q, pageNumber: next, pageSize: this.pageSize })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (page) => {
+          this.moreLoading.set(false);
+          this.loadedPage = next;
+          const seen = new Set(this.rows().map((r) => r.driverId));
+          this.rows.update((list) => [...list, ...page.items.filter((r) => !seen.has(r.driverId))]);
+          this.applyPage(s, page);
+        },
+        error: (err) => {
+          this.moreLoading.set(false);
+          this.showError(err, false);
+        },
+      });
   }
 
-  /** Arrow keys move between the status cards (WAI-ARIA tabs pattern). */
+  setFilter(filter: RideDriverFilter): void {
+    if (filter === this.state().filter) return;
+    this.navigate({ ...this.state(), filter });
+  }
+
+  /** Arrow keys move between the tabs (WAI-ARIA tabs pattern). */
   onFilterKey(event: KeyboardEvent): void {
     const keys = ['ArrowLeft', 'ArrowRight', 'Home', 'End'];
     if (!keys.includes(event.key)) return;
@@ -223,28 +214,29 @@ export class RideDriversComponent implements OnInit {
     clearTimeout(this.searchTimer);
     this.searchTimer = setTimeout(() => {
       const q = value.trim();
-      if (q !== this.state().q) this.navigate({ ...this.state(), q, page: 1 });
+      if (q !== this.state().q) this.navigate({ ...this.state(), q });
     }, SEARCH_DEBOUNCE_MS);
   }
 
   clearSearch(): void {
     clearTimeout(this.searchTimer);
     this.searchText.set('');
-    if (this.state().q) this.navigate({ ...this.state(), q: '', page: 1 });
-  }
-
-  goPage(page: number): void {
-    if (page < 1 || page === this.state().page) return;
-    this.navigate({ ...this.state(), page });
+    if (this.state().q) this.navigate({ ...this.state(), q: '' });
   }
 
   open(row: RideDriverListItem): void {
     this.router.navigate([row.driverId], { relativeTo: this.route });
   }
 
-  count(filter: RideDriverFilter): string {
+  /** The name in the page's language (nameAr / nameEn), falling back to any name. */
+  displayName(r: RideDriverListItem): string {
+    return (this.translate.currentLang === 'en' ? r.nameEn ?? r.nameAr : r.nameAr ?? r.nameEn) ?? r.name;
+  }
+
+  /** A tab's count, or null while it isn't known yet (the tab then shows no number). */
+  count(filter: RideDriverFilter): string | null {
     const n = this.counts()[filter];
-    return n === null || n === undefined ? '—' : n.toLocaleString('en-US');
+    return n === null || n === undefined ? null : n.toLocaleString('en-US');
   }
 
   statusTone(statusKey: string): string {
@@ -264,9 +256,9 @@ export class RideDriversComponent implements OnInit {
 
   /** Relative time ("3 hours ago"), with the full date in the title. */
   ago(utc: string | null): string {
-    if (!utc) return '—';
+    if (!utc) return '';
     const t = new Date(utc).getTime();
-    if (Number.isNaN(t)) return '—';
+    if (Number.isNaN(t)) return '';
     const minutes = Math.max(0, Math.round((Date.now() - t) / 60000));
     if (minutes < 60) return this.translate.instant('d3.ride.drivers.time.minutes', { n: Math.max(1, minutes) });
     const hours = Math.round(minutes / 60);
@@ -282,12 +274,26 @@ export class RideDriversComponent implements OnInit {
     return new Intl.DateTimeFormat(lang, { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }).format(d);
   }
 
-  private fetch(s: ListState): void {
-    this.listQuery$.next(s);
-    if (s.view !== this.lastView) {
-      this.lastView = s.view;
-      this.countsQuery$.next(s.view);
+  /** Total, tab counts and the review queue from a list answer. */
+  private applyPage(s: ListState, page: RideDriverPage): void {
+    this.total.set(page.totalCount);
+    this.lastPageFull.set(page.items.length === this.pageSize);
+    // Tab numbers come from the relay only (every status's count, sent with the list — asked of
+    // the backend). Until it sends them the tabs show no numbers, all alike: no counting from
+    // the frontend (extra requests, numbers taken at different moments).
+    if (page.counts) this.counts.set({ ...page.counts });
+    this.queue.set(this.rows().map((r) => r.driverId), s.filter, this.urlParams(s));
+  }
+
+  private showError(error: unknown, clear: boolean): void {
+    const e = parseRideDriversError(error);
+    if (e.target === 'unavailable' || e.target === 'forbidden') {
+      if (e.target === 'unavailable') this.queue.serviceOk = false;
+      this.status.set(e.target);
+      return;
     }
+    this.listError.set(e.serverMessage ?? this.translate.instant(e.messageKey));
+    if (clear) this.rows.set([]);
   }
 
   private navigate(s: ListState): void {
@@ -299,7 +305,7 @@ export class RideDriversComponent implements OnInit {
     return {
       status: s.filter === first ? null : s.filter,
       q: s.q || null,
-      page: s.page > 1 ? s.page : null,
+      page: null,
     };
   }
 }

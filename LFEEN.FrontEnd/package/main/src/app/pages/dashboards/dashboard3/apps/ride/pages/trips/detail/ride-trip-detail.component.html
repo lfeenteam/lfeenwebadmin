@@ -1,0 +1,315 @@
+<section class="rtd" [attr.aria-busy]="status() === 'loading'">
+  <div class="rtd-inner">
+    @if (status() === 'loading') {
+      <div class="rtd-skeleton" aria-hidden="true">
+        <span class="rd-skel" style="width: 220px; height: 26px"></span>
+        <span class="rd-skel" style="width: 340px"></span>
+        <div class="rtd-grid">
+          <div class="rtd-main"><span class="rd-skel rtd-skel-card" style="height: 340px"></span><span class="rd-skel rtd-skel-card" style="height: 260px"></span></div>
+          <div class="rtd-side"><span class="rd-skel rtd-skel-card" style="height: 180px"></span><span class="rd-skel rtd-skel-card" style="height: 220px"></span></div>
+        </div>
+      </div>
+    } @else if (status() !== 'ready') {
+      <div class="rd-card rd-blocker" role="alert">
+        <span class="rd-blocker-icon" [attr.data-tone]="status()" aria-hidden="true">
+          <i-tabler [name]="status() === 'notFound' ? 'map-pin-off' : status() === 'forbidden' ? 'lock' : status() === 'unavailable' ? 'plug-connected-x' : 'alert-triangle'" class="icon-24"></i-tabler>
+        </span>
+        <h2>{{ 'd3.ride.trips.detail.blocker.' + status() + '.title' | translate }}</h2>
+        <p>{{ 'd3.ride.trips.detail.blocker.' + status() + '.text' | translate }}</p>
+        @if (status() === 'notFound' || status() === 'forbidden') {
+          <button type="button" class="rd-btn" (click)="back()">{{ 'd3.ride.trips.detail.back' | translate }}</button>
+        } @else {
+          <button type="button" class="rd-btn" (click)="load()">
+            <i-tabler name="refresh" class="icon-16" aria-hidden="true"></i-tabler>{{ 'd3.ride.trips.retry' | translate }}
+          </button>
+        }
+      </div>
+    } @else {
+    @if (detail(); as d) {
+      <!-- ═════ Header (stays on top while scrolling, so the action is always at hand) ═════ -->
+      <header class="rtd-head">
+        <div class="rtd-titles">
+          <div class="rtd-title-row">
+            <h2 class="rtd-title">{{ 'd3.ride.trips.detail.title' | translate }} <span class="rtd-id">#{{ shortId() }}</span></h2>
+            <span class="rt-badge is-lg" [class]="statusTone(d.trip.statusKey)">{{ statusLabel(d.trip.statusKey, d.trip.statusText) }}</span>
+            @if (refreshing()) { <span class="rd-spinner is-dark" aria-hidden="true"></span> }
+            @if (localData) { <span class="rd-pill is-warn">{{ 'd3.ride.trips.localData' | translate }}</span> }
+          </div>
+          <p class="rtd-meta">
+            {{ 'd3.ride.trips.detail.requested' | translate: { day: time(d.trip.createdAtUtc).day, time: time(d.trip.createdAtUtc).time } }}
+            @if (d.trip.categoryKey || d.trip.categoryName) { · {{ categoryName() }} }
+            @if (d.trip.paymentMethod) { · {{ text('payment', d.trip.paymentMethod) }} }
+            @if (d.trip.statusChangedAtUtc) { · {{ 'd3.ride.trips.detail.changed' | translate: { time: time(d.trip.statusChangedAtUtc).time } }} }
+          </p>
+        </div>
+        <div class="rtd-actions">
+          <button type="button" class="rd-btn rd-btn-ghost rtd-copy" [class.is-copied]="copied()" (click)="copyId()">
+            <i-tabler [name]="copied() ? 'check' : 'copy'" class="icon-16" aria-hidden="true"></i-tabler>
+            <span aria-live="polite">{{ (copied() ? 'd3.ride.trips.detail.copied' : 'd3.ride.trips.detail.copy') | translate }}</span>
+          </button>
+          @if (canEnd()) {
+            <button type="button" class="rd-btn" (click)="openEnd()">
+              <i-tabler name="alert-triangle" class="icon-16" aria-hidden="true"></i-tabler>{{ 'd3.ride.trips.end.cta' | translate }}
+            </button>
+          } @else if (viewOnly()) {
+            <span class="rtd-viewonly" [attr.title]="'d3.ride.trips.end.needsPermission' | translate">
+              <i-tabler name="lock" class="icon-16" aria-hidden="true"></i-tabler>{{ 'd3.ride.trips.viewOnly' | translate }}
+            </span>
+          }
+        </div>
+      </header>
+
+      @if (d.trip.statusKey === 'emergency_ended') {
+        <div class="rtd-ended" tabindex="-1" role="status">
+          <i-tabler name="alert-triangle" class="icon-20" aria-hidden="true"></i-tabler>
+          <div>
+            <strong>{{ 'd3.ride.trips.detail.endedBanner' | translate: { actor: text('actor', d.endedBy || 'admin'), time: time(d.trip.statusChangedAtUtc).time } }}</strong>
+            @if (d.endReason) { <span>{{ 'd3.ride.trips.detail.reason' | translate }}: {{ d.endReason }}</span> }
+            <span class="rd-muted">{{ 'd3.ride.trips.detail.endedEffect' | translate }}</span>
+          </div>
+        </div>
+      } @else if (!isLive() && d.endReason) {
+        <div class="rtd-note" role="status">
+          <i-tabler name="info-circle" class="icon-18" aria-hidden="true"></i-tabler>
+          <span>{{ 'd3.ride.trips.detail.endedBy' | translate: { actor: text('actor', d.endedBy) } }} · {{ d.endReason }}</span>
+        </div>
+      }
+
+      <div class="rtd-grid">
+        <div class="rtd-main">
+          <!-- Location + addresses -->
+          <section class="rd-card rtd-card rtd-map-card" [attr.aria-label]="'d3.ride.trips.detail.map.title' | translate">
+            @if (d.trip.pickup || d.trip.dropoff || d.trip.driverLocation) {
+              <div class="rtd-map-wrap">
+                <app-ride-trip-map [pickup]="d.trip.pickup" [dropoff]="d.trip.dropoff" [driver]="d.trip.driverLocation" [driverName]="d.driver?.name ?? null"></app-ride-trip-map>
+                <div class="rtd-map-chips">
+                  @if (d.trip.driverLocation; as loc) {
+                    <span class="rtd-chip">{{ (isLive() ? 'd3.ride.trips.detail.map.lastLive' : 'd3.ride.trips.detail.map.lastKnown') | translate }} · {{ ago(loc.atUtc) }}</span>
+                  } @else if (isLive() && d.driver) {
+                    <span class="rtd-chip is-muted">{{ 'd3.ride.trips.detail.map.noDriverYet' | translate }}</span>
+                  }
+                  @if (isLive() && d.trip.etaSeconds !== null) {
+                    <span class="rtd-chip is-dark">{{ 'd3.ride.trips.detail.map.eta' | translate: { eta: duration(d.trip.etaSeconds) } }}</span>
+                  }
+                </div>
+                <div class="rtd-map-legend" aria-hidden="true">
+                  <span><span class="rtd-pin is-pickup"><i-tabler name="user" class="icon-14"></i-tabler></span>{{ 'd3.ride.trips.detail.map.pickup' | translate }}</span>
+                  <span><span class="rtd-pin is-dropoff"><i-tabler name="map-pin" class="icon-14"></i-tabler></span>{{ 'd3.ride.trips.detail.map.dropoff' | translate }}</span>
+                  @if (d.trip.driverLocation) { <span><span class="rtd-pin is-driver"><i-tabler name="car" class="icon-14"></i-tabler></span>{{ 'd3.ride.trips.detail.map.driver' | translate }}</span> }
+                </div>
+              </div>
+            } @else {
+              <div class="rtd-map-empty">
+                <i-tabler name="map-pin-off" class="icon-24" aria-hidden="true"></i-tabler>
+                <span>{{ 'd3.ride.trips.detail.map.none' | translate }}</span>
+              </div>
+            }
+            <div class="rtd-addresses">
+              <div class="rtd-address">
+                <span class="rtd-pin is-pickup is-lg" aria-hidden="true"><i-tabler name="user" class="icon-16"></i-tabler></span>
+                <span><span class="rd-muted">{{ 'd3.ride.trips.from' | translate }}</span><strong>{{ d.trip.pickupAddress || '—' }}</strong></span>
+              </div>
+              <div class="rtd-address">
+                <span class="rtd-pin is-dropoff is-lg" aria-hidden="true"><i-tabler name="map-pin" class="icon-16"></i-tabler></span>
+                <span><span class="rd-muted">{{ 'd3.ride.trips.to' | translate }}</span><strong>{{ d.trip.dropoffAddress || '—' }}</strong></span>
+              </div>
+            </div>
+          </section>
+
+          <!-- History -->
+          <section class="rd-card rtd-card" aria-labelledby="rtd-history">
+            <div class="rtd-card-head">
+              <h3 id="rtd-history" class="rd-card-title">{{ 'd3.ride.trips.detail.history' | translate }}</h3>
+              <span class="rd-muted">{{ 'd3.ride.trips.detail.historyHint' | translate }}</span>
+            </div>
+            @if (timeline().length) {
+              <ol class="rtd-timeline">
+                @for (e of timeline(); track $index) {
+                  <li class="rtd-step" [class.is-last]="e.last" [attr.data-tone]="e.tone">
+                    <span class="rtd-step-dot" aria-hidden="true"></span>
+                    <div class="rtd-step-body">
+                      <div class="rtd-step-text">
+                        <strong>{{ e.title }}</strong>
+                        @if (e.reason) { <span class="rtd-step-reason">{{ 'd3.ride.trips.detail.reason' | translate }}: {{ e.reason }}</span> }
+                      </div>
+                      <div class="rtd-step-meta">
+                        @if (e.actor) { <span class="rtd-actor">{{ text('actor', e.actor) }}</span> }
+                        <span class="rd-muted" [attr.title]="time(e.occurredAtUtc).full">{{ time(e.occurredAtUtc).time }}</span>
+                      </div>
+                    </div>
+                  </li>
+                }
+              </ol>
+            } @else {
+              <p class="rd-muted rtd-empty-line">{{ 'd3.ride.trips.detail.noHistory' | translate }}</p>
+            }
+          </section>
+
+          <!-- Offers -->
+          <section class="rd-card rtd-card rtd-flush" aria-labelledby="rtd-offers">
+            <div class="rtd-card-head rtd-pad">
+              <h3 id="rtd-offers" class="rd-card-title">{{ 'd3.ride.trips.detail.offers' | translate }}</h3>
+              @if (d.offers.length) {
+                <span class="rd-muted">{{ 'd3.ride.trips.detail.offersSummary' | translate: { n: d.offers.length, waves: offerWaves() } }}</span>
+              }
+            </div>
+            @if (d.offers.length) {
+              <div class="rtd-scroll">
+                <table class="rtd-table">
+                  <caption class="rd-sr">{{ 'd3.ride.trips.detail.offers' | translate }}</caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">{{ 'd3.ride.trips.detail.offerCols.wave' | translate }}</th>
+                      <th scope="col">{{ 'd3.ride.trips.detail.offerCols.driver' | translate }}</th>
+                      <th scope="col">{{ 'd3.ride.trips.detail.offerCols.distance' | translate }}</th>
+                      <th scope="col">{{ 'd3.ride.trips.detail.offerCols.sent' | translate }}</th>
+                      <th scope="col">{{ 'd3.ride.trips.detail.offerCols.result' | translate }}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @for (o of d.offers; track o.offerId) {
+                      <tr>
+                        <td><span class="rtd-wave">{{ o.waveNumber ?? '—' }}</span></td>
+                        <td class="rtd-strong">{{ o.driver?.name || '—' }}</td>
+                        <td>{{ distance(o.toPickupMeters) || '—' }}@if (o.toPickupSeconds !== null) { <span class="rd-muted"> · {{ duration(o.toPickupSeconds) }}</span> }</td>
+                        <td class="rd-muted">{{ time(o.sentAtUtc).time }}@if (o.closedAtUtc) { {{ arrow() }} {{ time(o.closedAtUtc).time }} }</td>
+                        <td><span class="rtd-offer" [class]="offerTone(o)">{{ text('offer', o.status) }}</span></td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+            } @else {
+              <p class="rd-muted rtd-empty-line rtd-pad">{{ 'd3.ride.trips.detail.noOffers' | translate }}</p>
+            }
+          </section>
+        </div>
+
+        <aside class="rtd-side">
+          <section class="rd-card rtd-card" aria-labelledby="rtd-fare">
+            <h3 id="rtd-fare" class="rd-card-title">{{ 'd3.ride.trips.detail.fare' | translate }}</h3>
+            <div class="rtd-fare">
+              <strong>{{ fare(d.money?.fareHalalas ?? d.trip.fareHalalas) }}<app-ride-riyal></app-ride-riyal></strong>
+              @if (d.money) {
+                <span class="rtd-charged" [class.is-paid]="d.money.charged">{{ (d.money.charged ? 'd3.ride.trips.detail.money.charged' : 'd3.ride.trips.detail.money.notCharged') | translate }}</span>
+              }
+            </div>
+            <dl class="rtd-kv">
+              <div><dt>{{ 'd3.ride.trips.detail.category' | translate }}</dt><dd>{{ categoryName() }}</dd></div>
+              <div><dt>{{ 'd3.ride.trips.detail.payment' | translate }}</dt><dd>{{ text('payment', d.trip.paymentMethod) }}</dd></div>
+            </dl>
+            @if (d.money; as m) {
+              <dl class="rtd-kv rtd-money">
+                @if (m.fareExcludingVatHalalas !== null) { <div><dt>{{ 'd3.ride.trips.detail.money.beforeVat' | translate }}</dt><dd>{{ fare(m.fareExcludingVatHalalas) }}</dd></div> }
+                @if (m.vatHalalas !== null) { <div><dt>{{ 'd3.ride.trips.detail.money.vat' | translate }}</dt><dd>{{ fare(m.vatHalalas) }}</dd></div> }
+                @if (m.commissionHalalas !== null) { <div><dt>{{ 'd3.ride.trips.detail.money.commission' | translate }}</dt><dd>{{ fare(m.commissionHalalas) }}</dd></div> }
+                @if (m.driverNetHalalas !== null) { <div class="is-strong"><dt>{{ 'd3.ride.trips.detail.money.driverNet' | translate }}</dt><dd>{{ fare(m.driverNetHalalas) }}</dd></div> }
+              </dl>
+            }
+          </section>
+
+          <section class="rd-card rtd-card" aria-labelledby="rtd-parties">
+            <h3 id="rtd-parties" class="rd-card-title">{{ 'd3.ride.trips.detail.parties' | translate }}</h3>
+            <div class="rtd-person">
+              <span class="rtd-avatar" aria-hidden="true">{{ initial(d.rider?.name) }}</span>
+              <span class="rtd-person-text"><span class="rd-muted">{{ 'd3.ride.trips.cols.rider' | translate }}</span><strong>{{ d.rider?.name || '—' }}</strong></span>
+            </div>
+            <div class="rtd-divider"></div>
+            <div class="rtd-person">
+              <span class="rtd-avatar is-dark" aria-hidden="true">{{ d.driver ? initial(d.driver.name) : '—' }}</span>
+              <span class="rtd-person-text">
+                <span class="rd-muted">{{ 'd3.ride.trips.detail.driver' | translate }}</span>
+                <strong>{{ d.driver?.name || ('d3.ride.trips.noDriver' | translate) }}</strong>
+              </span>
+            </div>
+            @if (vehicleText() || plate()) {
+              <div class="rtd-vehicle">
+                <span><span class="rd-muted">{{ 'd3.ride.trips.detail.vehicle' | translate }}</span><strong>{{ vehicleText() || '—' }}</strong></span>
+                @if (plate()) { <span class="rd-plate"><span>{{ plate() }}</span><b>KSA</b></span> }
+              </div>
+            }
+          </section>
+
+          <section class="rd-card rtd-card" aria-labelledby="rtd-rating">
+            <h3 id="rtd-rating" class="rd-card-title">{{ 'd3.ride.trips.detail.rating' | translate }}</h3>
+            @if (d.rating && !d.rating.skippedAtUtc ? d.rating : null; as rating) {
+              <div class="rtd-stars" role="img" [attr.aria-label]="'d3.ride.trips.detail.starsAria' | translate: { n: rating.stars }">
+                @for (s of stars; track s) {
+                  <i-tabler [name]="s <= rating.stars ? 'star-filled' : 'star'" class="icon-20" [class.is-off]="s > rating.stars" aria-hidden="true"></i-tabler>
+                }
+                <strong>{{ rating.stars }}.0</strong>
+                @if (rating.ratedAtUtc) { <span class="rd-muted">· {{ time(rating.ratedAtUtc).time }}</span> }
+              </div>
+              @if (rating.tags.length) {
+                <div class="rtd-tags">@for (t of rating.tags; track t) { <span class="rtd-tag">{{ text('tag', t) }}</span> }</div>
+              }
+              @if (rating.comment) {
+                <blockquote class="rtd-quote">{{ rating.comment }}</blockquote>
+                <span class="rd-muted">{{ 'd3.ride.trips.detail.commentPrivate' | translate }}</span>
+              }
+            } @else {
+              <p class="rd-muted rtd-empty-line">
+                {{ (d.rating?.skippedAtUtc ? 'd3.ride.trips.detail.ratingSkipped' : isLive() ? 'd3.ride.trips.detail.ratingLater' : 'd3.ride.trips.detail.ratingNone') | translate }}
+              </p>
+            }
+          </section>
+        </aside>
+      </div>
+    }
+    }
+  </div>
+</section>
+
+<!-- ═════ Emergency end: confirm with a reason ═════ -->
+@if (endOpen() && detail(); as d) {
+  <div class="rd-scrim" aria-hidden="true" (click)="closeEnd()"></div>
+  <div class="rd-dialog rtd-dialog" role="alertdialog" aria-modal="true" aria-labelledby="rtd-end-title" aria-describedby="rtd-end-body"
+       cdkTrapFocus [cdkTrapFocusAutoCapture]="true">
+    <div class="rd-dialog-head">
+      <span class="rtd-dialog-icon" aria-hidden="true"><i-tabler name="alert-triangle" class="icon-20"></i-tabler></span>
+      <span class="rd-dialog-titles">
+        <h2 id="rtd-end-title">{{ 'd3.ride.trips.end.title' | translate }}</h2>
+        <span id="rtd-end-body" class="rd-dialog-sub">{{ 'd3.ride.trips.end.body' | translate }}</span>
+      </span>
+      <button type="button" class="rd-icon-btn" (click)="closeEnd()" [disabled]="busy()" [attr.aria-label]="'d3.ride.trips.close' | translate">
+        <i-tabler name="x" class="icon-16" aria-hidden="true"></i-tabler>
+      </button>
+    </div>
+
+    <dl class="rtd-summary">
+      <div><dt>{{ 'd3.ride.trips.cols.trip' | translate }}</dt><dd class="rtd-ltr">#{{ shortId() }}</dd></div>
+      <div><dt>{{ 'd3.ride.trips.end.parties' | translate }}</dt><dd>{{ d.rider?.name || '—' }} · {{ d.driver?.name || '—' }}</dd></div>
+      <div><dt>{{ 'd3.ride.trips.end.now' | translate }}</dt><dd>{{ statusLabel(d.trip.statusKey, d.trip.statusText) }}</dd></div>
+    </dl>
+
+    @if (dialogError(); as e) {
+      <p class="rd-alert" role="alert"><i-tabler name="alert-triangle" class="icon-16" aria-hidden="true"></i-tabler>{{ e }}</p>
+    }
+
+    <form class="rd-field" novalidate (submit)="$event.preventDefault(); submitEnd()">
+      <label for="rtd-reason">{{ 'd3.ride.trips.end.reasonLabel' | translate }} <span class="rtd-req" aria-hidden="true">*</span></label>
+      <div class="rtd-quick" role="group" [attr.aria-label]="'d3.ride.trips.end.quickLabel' | translate">
+        @for (q of quickReasons; track q) {
+          <button type="button" class="rtd-quick-btn" [class.is-on]="reasonText() === ('d3.ride.trips.end.quick.' + q | translate)" (click)="pickReason(q)" [disabled]="busy()">
+            {{ 'd3.ride.trips.end.quick.' + q | translate }}
+          </button>
+        }
+      </div>
+      <textarea id="rtd-reason" class="rd-textarea" [class.is-bad]="!!reasonError()" [value]="reasonText()" (input)="onReasonInput($any($event.target).value)"
+                [attr.aria-invalid]="!!reasonError()" aria-describedby="rtd-reason-foot" [attr.maxlength]="reasonMax + 50" [disabled]="busy()"
+                [placeholder]="'d3.ride.trips.end.reasonPlaceholder' | translate"></textarea>
+      <div id="rtd-reason-foot" class="rd-field-foot">
+        @if (reasonError(); as m) { <span class="rd-err" role="alert">{{ m }}</span> }
+        @else { <span>{{ 'd3.ride.trips.end.reasonNote' | translate }}</span> }
+        <span [class.is-over]="reasonText().trim().length > reasonMax">{{ reasonText().trim().length }} / {{ reasonMax }}</span>
+      </div>
+      <div class="rd-dialog-actions">
+        <button type="button" class="rd-btn rd-btn-ghost" (click)="closeEnd()" [disabled]="busy()">{{ 'd3.ride.trips.end.cancel' | translate }}</button>
+        <button type="submit" class="rd-btn" [disabled]="busy() || !reasonText().trim()">
+          @if (busy()) { <span class="rd-spinner" aria-hidden="true"></span> }
+          {{ 'd3.ride.trips.end.confirm' | translate }}
+        </button>
+      </div>
+    </form>
+  </div>
+}

@@ -94,6 +94,33 @@ describe('Ride drivers data (TAS-3518)', () => {
       expect(http.expectOne(`${base}/d1/approve`).request.body).toEqual({ categoryKey: 'comfort' });
     });
 
+    it('TAS-3560: lists car requests, opens their files and posts their decisions', () => {
+      service.list({ status: 'vehicle_change_pending', search: '', pageNumber: 1, pageSize: 20 }).subscribe();
+      const list = http.expectOne((r) => r.url === base);
+      expect(list.request.params.get('status')).toBe('vehicle_change_pending');
+      list.flush({ items: [], totalCount: 0 });
+
+      service.vehicleChangeFile('a/b', 'vehicle_front').subscribe();
+      const file = http.expectOne(`${base}/a%2Fb/vehicle-change/files/vehicle_front`);
+      expect(file.request.method).toBe('GET');
+      expect(file.request.responseType).toBe('blob');
+      file.flush(new Blob(['x']));
+
+      const cases: Array<[Observable<unknown>, string, unknown]> = [
+        [service.approveVehicleChange('d1'), `${base}/d1/vehicle-change/approve`, {}],
+        [service.approveVehicleChange('d1', null), `${base}/d1/vehicle-change/approve`, {}],
+        [service.approveVehicleChange('d1', 'economy'), `${base}/d1/vehicle-change/approve`, { categoryKey: 'economy' }],
+        [service.rejectVehicleChange('d1', 'صورة غير واضحة'), `${base}/d1/vehicle-change/reject`, { reason: 'صورة غير واضحة' }],
+      ];
+      for (const [call, url, body] of cases) {
+        call.subscribe();
+        const req = http.expectOne(url);
+        expect(req.request.method).withContext(url).toBe('POST');
+        expect(req.request.body).withContext(url).toEqual(body);
+        req.flush({});
+      }
+    });
+
     it('sends a decision once and does not retry it on failure', () => {
       let failed = false;
       service.approve('d1').subscribe({ error: () => (failed = true) });
@@ -153,6 +180,89 @@ describe('Ride drivers data (TAS-3518)', () => {
       expect(toServiceStatus({})).toEqual({ enabled: true });
       expect(toServiceStatus({ enabled: false })).toEqual({ enabled: false });
       expect(toServiceStatus({ success: true, data: { isEnabled: false } })).toEqual({ enabled: false });
+    });
+
+    it('reads the relay\'s real list row (test site, 22/12/2026)', () => {
+      const page = toDriverPage({
+        items: [{
+          driverId: '53c69864-c7ba-45e3-a514-5310bb33fd', userId: '58a2d79a-fca6-4f71-94c1-08df114f2ad6',
+          nameAr: 'حسن مغفوري', nameEn: 'Hassan Maghfuri', identityVerified: true, statusKey: 'approved',
+          statusChangedAtUtc: '2026-12-20T05:33:43.0744', plateNumber: 'HHH 55555',
+        }],
+        pageNumber: 1, pageSize: 20, totalCount: 1, totalPages: 1,
+      }, 1, 20);
+      expect(page.totalCount).toBe(1);
+      expect(page.items[0]).toEqual(jasmine.objectContaining({
+        driverId: '53c69864-c7ba-45e3-a514-5310bb33fd', name: 'حسن مغفوري', nameAr: 'حسن مغفوري', nameEn: 'Hassan Maghfuri',
+        identityVerified: true, statusKey: 'approved', atUtc: '2026-12-20T05:33:43.0744', plateNumber: 'HHH 55555', vehicleLabel: null,
+      }));
+    });
+
+    it('reads the relay\'s real detail (test site, 22/12/2026)', () => {
+      const d = toDriverDetail({
+        driverId: '53c69864-c7ba-45e3-a514-5310bb33fd1f', userId: '58a2d79a-fca6-4f71-94c1-08df114f2ad6',
+        nameAr: 'حسن مغفوري', nameEn: 'Hassan Maghfuri', identityVerified: true, accountStatus: 'Active', suspensionReason: null,
+        registration: {
+          status: { hasProfile: true, driverId: '53c69864-c7ba-45e3-a514-5310bb33fd1f', statusKey: 'approved', nextStep: 'go_online', canTakeTrips: true,
+            rejectionReason: null, statusChangedAtUtc: '2026-12-20T05:33:43.0744225Z', message: 'تم اعتماد حسابك.' },
+          steps: [{ key: 'identity', done: true, problem: null }, { key: 'vehicle_inspection', done: true, problem: null }],
+          documents: [
+            { type: 'driving_license', number: '11111111111111111111', expiresOn: '2038-12-16', isExpired: false, contentType: 'image/jpeg', sizeBytes: 27885,
+              uploadedAtUtc: '2026-12-16T16:59:58.9125628Z', isRejected: false, rejectionReason: null, rejectedAtUtc: null, expiresInDays: 4377, expiresSoon: false,
+              renewal: { status: 'pending', number: '11111111111111111111', expiresOn: '2038-12-29', contentType: 'image/jpeg', sizeBytes: 29065,
+                uploadedAtUtc: '2026-12-21T07:09:38.6625347Z', rejectionReason: null, rejectedAtUtc: null } },
+            { type: 'vehicle_inspection', number: null, expiresOn: '2041-12-16', isExpired: false, contentType: 'image/jpeg', sizeBytes: 29113,
+              uploadedAtUtc: '2026-12-16T18:07:27.3185351Z', isRejected: false, rejectionReason: null, rejectedAtUtc: null, expiresInDays: 5473, expiresSoon: false, renewal: null },
+          ],
+          vehicle: { plateNumber: 'HHH 55555', make: 'gggg', model: 'rrrr', color: 'ggggg', year: 2022, categoryKey: 'economy', categoryNameAr: 'اقتصادي', categoryNameEn: 'Economy' },
+        },
+        decisions: [
+          { action: 'set_vehicle_category', documentType: null, reason: null, reviewedBy: 'sql-script (TAS-3652)', statusBefore: 'approved', statusAfter: 'approved',
+            decidedAtUtc: '2026-12-20T10:51:40.8772685Z', categoryKey: 'economy' },
+          { action: 'approve', documentType: null, reason: 'Approved by SQL script', reviewedBy: 'sql-script', statusBefore: 'pending_review', statusAfter: 'approved',
+            decidedAtUtc: '2026-12-20T05:33:43.0744225Z', categoryKey: null },
+        ],
+        vehicleChange: null,
+        cars: [{ id: 'a6a22fb5-fdb7-4bc1-a86b-2cd0b5f4f896', isActive: true }],
+      }, 'fallback');
+      expect(d.driverId).toBe('53c69864-c7ba-45e3-a514-5310bb33fd1f');
+      expect(d.name).toBe('حسن مغفوري');
+      expect(d.nameEn).toBe('Hassan Maghfuri');
+      expect(d.isVerified).toBeTrue();
+      expect(d.statusKey).toBe('approved');
+      expect(d.steps.length).toBe(2);
+      expect(d.documents[0]).toEqual(jasmine.objectContaining({ type: 'driving_license', expiresOn: '2038-12-16', expiresInDays: 4377 }));
+      expect(d.documents[0].renewal).toEqual(jasmine.objectContaining({ status: 'pending', expiresOn: '2038-12-29' }));
+      expect(d.documents[1].renewal).toBeNull();
+      expect(d.vehicle).toEqual(jasmine.objectContaining({ plateNumber: 'HHH 55555', year: 2022, categoryKey: 'economy' }));
+      expect(d.decisions.map((x) => x.action)).toEqual(['set_vehicle_category', 'approve']);
+    });
+
+    it('TAS-3560: reads vehicleChange (the app\'s change shape); only pending_review waits for the reviewer', () => {
+      const d = toDriverDetail({
+        driverId: 'd1',
+        registration: { status: { statusKey: 'approved' }, vehicle: { plateNumber: '1234 أ ب ح', make: 'Toyota', model: 'Camry', color: 'أبيض', year: 2022 } },
+        vehicleChange: {
+          id: 'c1', kind: 'replace', status: 'pending_review', plateNumber: '5678 ر س ط', make: 'Hyundai', model: 'Elantra', color: 'أسود', year: '2024',
+          files: [{ type: 'vehicle_front', contentType: 'image/jpeg', sizeBytes: 120000, expiresOn: null, uploadedAtUtc: '2026-12-21T09:40:00Z' }, { nothing: true }],
+          missing: [], canEdit: false, canSubmit: false, canCancel: true, rejectionReason: null,
+          createdAtUtc: '2026-12-21T09:20:00Z', submittedAtUtc: '2026-12-21T09:42:00Z', decidedAtUtc: null,
+        },
+      }, 'x');
+      expect(d.vehicleChangePending).toBeTrue();
+      expect(d.vehicleChange).toEqual(jasmine.objectContaining({ kind: 'replace', plateNumber: '5678 ر س ط', year: 2024, submittedAtUtc: '2026-12-21T09:42:00Z' }));
+      expect(d.vehicleChange!.files).toEqual([{ type: 'vehicle_front', contentType: 'image/jpeg', sizeBytes: 120000, expiresOn: null, uploadedAtUtc: '2026-12-21T09:40:00Z' }]);
+
+      // A draft or a decided request is shown nowhere as waiting; none at all stays null.
+      expect(toDriverDetail({ vehicleChange: { kind: 'edit', status: 'draft' } }, 'x').vehicleChangePending).toBeFalse();
+      expect(toDriverDetail({ vehicleChange: { kind: 'edit', status: 'rejected' } }, 'x').vehicleChangePending).toBeFalse();
+      expect(toDriverDetail({ vehicleChange: null }, 'x')).toEqual(jasmine.objectContaining({ vehicleChange: null, vehicleChangePending: false }));
+    });
+
+    it('reads per-status counts sent with the list (object or array), else null', () => {
+      expect(toDriverPage({ items: [], counts: { pending_review: 3, rejected: '7' } }, 1, 20).counts).toEqual({ pending_review: 3, rejected: 7 });
+      expect(toDriverPage({ items: [], statusCounts: [{ status: 'onboarding', count: 14 }, { status: 'x' }] }, 1, 20).counts).toEqual({ onboarding: 14 });
+      expect(toDriverPage({ items: [], totalCount: 2 }, 1, 20).counts).toBeNull();
     });
   });
 
@@ -279,6 +389,65 @@ describe('Ride drivers data (TAS-3518)', () => {
         ['economy', 'comfort', 'family_xl'].forEach((k) => service.stopCategory(k));
         expect(run(service.approve('d-1002')).error).toBeUndefined();
         expect(detail('d-1002').statusKey).toBe('approved');
+      }));
+    });
+
+    describe('car change (TAS-3560)', () => {
+      const detail = (id: string) => run(service.get(id)).value as RideDriverDetail;
+
+      it('lists the captains with a waiting car change, whatever the request', fakeAsync(() => {
+        const page = run(service.list({ status: 'vehicle_change_pending', search: '', pageNumber: 1, pageSize: 20 })).value as RideDriverPage;
+        expect(page.items.map((i) => i.driverId).sort()).toEqual(['d-1010', 'd-1011']);
+        expect(page.items.every((i) => i.statusKey === 'approved')).toBeTrue();
+      }));
+
+      it('a replacement needs a category while one is active, then becomes the car with its files', fakeAsync(() => {
+        const refused = run(service.approveVehicleChange('d-1010')).error!;
+        expect(refused.status).toBe(409);
+        expect(refused.error.errorCode).toBe('DRIVER_VEHICLE_CATEGORY_REQUIRED');
+        expect(detail('d-1010').vehicleChangePending).toBeTrue();
+        expect(run(service.approveVehicleChange('d-1010', 'luxury')).error!.error.errorCode).toBe('CATEGORY_NOT_AVAILABLE');
+
+        expect(run(service.approveVehicleChange('d-1010', 'comfort')).error).toBeUndefined();
+        const d = detail('d-1010');
+        expect(d.vehicle).toEqual(jasmine.objectContaining({ plateNumber: 'ر س ط 5678', make: 'هيونداي', year: 2024, categoryKey: 'comfort' }));
+        expect(d.vehicleChangePending).toBeFalse();
+        expect(d.statusKey).toBe('approved');
+        expect(d.documents.find((x) => x.type === 'vehicle_insurance')).toEqual(jasmine.objectContaining({ isExpired: false, expiresOn: '2028-06-30' }));
+        expect(d.decisions.map((x) => x.action)).toEqual(['vehicle_change_approved', 'set_vehicle_category']);
+        // Decided: a second decision is refused.
+        expect(run(service.rejectVehicleChange('d-1010', 'x')).error!.error.errorCode).toBe('DRIVER_VEHICLE_CHANGE_NOT_PENDING');
+      }));
+
+      it('an edit keeps its category unless one is sent', fakeAsync(() => {
+        expect(run(service.approveVehicleChange('d-1011')).error).toBeUndefined();
+        const d = detail('d-1011');
+        expect(d.vehicle).toEqual(jasmine.objectContaining({ color: 'رمادي', categoryKey: 'economy' }));
+        expect(d.decisions.map((x) => x.action)).toEqual(['vehicle_change_approved']);
+      }));
+
+      it('refuses a plate another captain has, and a rejection without a reason', fakeAsync(() => {
+        run(service.approveVehicleChange('d-1011')); // leaves ن ه و 7310 on d-1011
+        const replace = (service as any).drivers.find((x: RideDriverDetail) => x.driverId === 'd-1010');
+        replace.vehicleChange = { ...replace.vehicleChange, plateNumber: 'ن ه و 7310' };
+        expect(run(service.approveVehicleChange('d-1010', 'economy')).error!.error.errorCode).toBe('DRIVER_VEHICLE_PLATE_TAKEN');
+        expect(run(service.rejectVehicleChange('d-1010', '  ')).error!.error.errorCode).toBe('DRIVER_PROFILE_REASON_REQUIRED');
+        expect(run(service.rejectVehicleChange('d-1010', 'x'.repeat(501))).error!.error.errorCode).toBe('DRIVER_PROFILE_REASON_TOO_LONG');
+      }));
+
+      it('a rejection keeps the car, records the reason and drops the request\'s files', fakeAsync(() => {
+        run(service.rejectVehicleChange('d-1010', 'صورة التأمين غير واضحة'));
+        const d = detail('d-1010');
+        expect(d.vehicle?.plateNumber).toBe('أ ب ح 1234');
+        expect(d.vehicleChangePending).toBeFalse();
+        expect(d.vehicleChange).toEqual(jasmine.objectContaining({ status: 'rejected', rejectionReason: 'صورة التأمين غير واضحة', files: [] }));
+        expect(d.decisions[0]).toEqual(jasmine.objectContaining({ action: 'vehicle_change_rejected', reason: 'صورة التأمين غير واضحة' }));
+        expect(run(service.vehicleChangeFile('d-1010', 'vehicle_front')).error!.status).toBe(404);
+      }));
+
+      it('answers 409 NOT_PENDING once the captain cancelled', fakeAsync(() => {
+        service.cancelVehicleChange('d-1011');
+        expect(run(service.approveVehicleChange('d-1011')).error!.error.errorCode).toBe('DRIVER_VEHICLE_CHANGE_NOT_PENDING');
       }));
     });
 

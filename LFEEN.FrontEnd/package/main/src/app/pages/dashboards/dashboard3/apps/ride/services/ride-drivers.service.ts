@@ -5,8 +5,8 @@ import { Observable, defer, of, throwError, timer } from 'rxjs';
 import { map, mergeMap } from 'rxjs/operators';
 import { environment } from '../../../../../../../environments/environment';
 import {
-  RIDE_REASON_MAX, RideDriverDetail, RideDriverDocument, RideDriverFilter, RideDriverPage,
-  RideDriverVehicle, RideDriversQuery, RideDriversServiceStatus,
+  RIDE_REASON_MAX, RIDE_VEHICLE_FILE_TYPES, RideDriverDetail, RideDriverDocument, RideDriverFilter, RideDriverPage,
+  RideDriverRenewal, RideDriverVehicle, RideDriversQuery, RideDriversServiceStatus, RideVehicleChange,
 } from '../interfaces/ride-drivers.model';
 import { RideVehicleCategory } from '../interfaces/ride-zones.model';
 import { toDriverDetail, toDriverPage, toServiceStatus, toVehicleCategories, vehicleLabel } from '../utils/ride-drivers-normalize';
@@ -37,6 +37,15 @@ export abstract class RideDriversApi {
   abstract rejectRenewal(driverId: string, type: string, reason: string): Observable<unknown>;
   abstract suspend(driverId: string, reason: string): Observable<unknown>;
   abstract reinstate(driverId: string): Observable<unknown>;
+  /** TAS-3560: a file of the waiting car change (served no-store). */
+  abstract vehicleChangeFile(driverId: string, type: string): Observable<Blob>;
+  /**
+   * TAS-3560: the car change becomes the car. A replacement needs a category while one is active
+   * (409 DRIVER_VEHICLE_CATEGORY_REQUIRED); an edit keeps its category unless one is sent.
+   */
+  abstract approveVehicleChange(driverId: string, categoryKey?: string | null): Observable<unknown>;
+  /** TAS-3560: the car stays as it is and the request's files are deleted; the reason is required (≤ 500). */
+  abstract rejectVehicleChange(driverId: string, reason: string): Observable<unknown>;
 }
 
 /** The admin API relay (the task's table). Decisions are sent once; ids and types are URL-encoded. */
@@ -114,6 +123,18 @@ export class RideDriversHttpService extends RideDriversApi {
   reinstate(driverId: string): Observable<unknown> {
     return this.http.post(`${this.driver(driverId)}/reinstate`, {});
   }
+
+  vehicleChangeFile(driverId: string, type: string): Observable<Blob> {
+    return this.http.get(`${this.driver(driverId)}/vehicle-change/files/${encodeURIComponent(type)}`, { responseType: 'blob' });
+  }
+
+  approveVehicleChange(driverId: string, categoryKey?: string | null): Observable<unknown> {
+    return this.http.post(`${this.driver(driverId)}/vehicle-change/approve`, categoryKey ? { categoryKey } : {});
+  }
+
+  rejectVehicleChange(driverId: string, reason: string): Observable<unknown> {
+    return this.http.post(`${this.driver(driverId)}/vehicle-change/reject`, { reason });
+  }
 }
 
 /**
@@ -126,6 +147,10 @@ export class RideDriversQueue {
   readonly filter = signal<RideDriverFilter | null>(null);
   /** The list's query params, to go back to the same tab, search and page. */
   readonly listParams = signal<Params>({});
+  /** Each status tab's count, learnt from list answers; kept for the session. */
+  readonly counts = signal<Partial<Record<string, number>>>({});
+  /** The relay answered status { enabled: true } once this session: no need to ask again. */
+  serviceOk = false;
 
   set(ids: string[], filter: RideDriverFilter, params: Params): void {
     this.ids.set([...ids]);
@@ -186,6 +211,7 @@ const LOCAL_CATEGORIES: RideVehicleCategory[] = [
 const LOCAL_CATEGORY_OF: Record<string, string | null> = {
   'd-1001': 'economy', 'd-1002': null, 'd-1003': 'economy', 'd-1004': 'comfort',
   'd-1005': 'family_xl', 'd-1006': 'economy', 'd-1007': 'comfort', 'd-1008': 'economy',
+  'd-1010': 'economy', 'd-1011': 'economy',
 };
 
 function categoryFields(key: string | null): Pick<RideDriverVehicle, 'categoryKey' | 'categoryNameAr' | 'categoryNameEn'> {
@@ -203,21 +229,56 @@ function sample(id: string, name: string, statusKey: string, plate: string, make
   return {
     driverId: id,
     name,
+    nameEn: null,
     isVerified: true,
     statusKey,
     nextStep: null,
+    canTakeTrips: statusKey === 'approved',
+    statusChangedAtUtc: atUtc,
     atUtc,
     steps: ['identity', 'driving_license', 'personal_photo', 'vehicle', ...ALL_TYPES.slice(2)].map((key) => ({ key, done: true, problem: null })),
     documents: ALL_TYPES.map((t) => docOf(t, docs[t] ?? {})),
     vehicle: { plateNumber: plate, make, model, color: 'أبيض', year, ...categoryFields(LOCAL_CATEGORY_OF[id] ?? null) },
+    carsCount: 1,
+    vehicleChangePending: false,
+    vehicleChange: null,
     decisions: [],
   };
+}
+
+/** TAS-3560: a submitted car change for the sample data (files listed by type, documents with an expiry). */
+function pendingChange(kind: 'edit' | 'replace', car: Pick<RideVehicleChange, 'plateNumber' | 'make' | 'model' | 'color' | 'year'>,
+  types: string[]): RideVehicleChange {
+  return {
+    id: `vc-${kind}`,
+    kind,
+    status: 'pending_review',
+    ...car,
+    files: types.map((type) => {
+      const isDoc = ['vehicle_insurance', 'vehicle_registration', 'vehicle_inspection'].includes(type);
+      return { type, contentType: isDoc ? 'application/pdf' : 'image/jpeg', sizeBytes: 310_000, expiresOn: isDoc ? '2028-06-30' : null, uploadedAtUtc: '2026-12-21T09:40:00Z' };
+    }),
+    rejectionReason: null,
+    createdAtUtc: '2026-12-21T09:20:00Z',
+    submittedAtUtc: '2026-12-21T09:42:00Z',
+    decidedAtUtc: null,
+  };
+}
+
+/** A captain with a waiting car change (approved: the request does not change the status). */
+function withChange(d: LocalDriver, change: RideVehicleChange): LocalDriver {
+  return { ...d, vehicleChange: change, vehicleChangePending: true, atUtc: change.submittedAtUtc ?? d.atUtc };
+}
+
+/** A waiting renewal for the sample data (same number, a later expiry). */
+function pendingRenewal(expiresOn: string): RideDriverRenewal {
+  return { status: 'pending', expiresOn, rejectionReason: null, number: null, contentType: 'application/pdf', sizeBytes: 252_000, uploadedAtUtc: '2026-12-21T07:09:00Z' };
 }
 
 function seed(): LocalDriver[] {
   return [
     sample('d-1001', 'محمد عبدالله القحطاني', 'pending_review', 'أ ب ج 1234', 'تويوتا', 'كامري', 2022, '2026-12-20T08:00:00Z', {
-      vehicle_insurance: { expiresOn: '2027-01-02', expiresInDays: 12, expiresSoon: true, renewal: { status: 'pending', expiresOn: '2028-01-02', rejectionReason: null } },
+      vehicle_insurance: { expiresOn: '2027-01-02', expiresInDays: 12, expiresSoon: true, renewal: pendingRenewal('2028-01-02') },
     }),
     sample('d-1002', 'سارة الدوسري', 'pending_review', 'ر س ل 7781', 'هيونداي', 'أكسنت', 2023, '2026-12-20T12:00:00Z'),
     sample('d-1003', 'فهد العنزي', 'pending_review', 'د ه و 4410', 'كيا', 'سبورتاج', 2021, '2026-12-20T15:00:00Z', {
@@ -227,13 +288,22 @@ function seed(): LocalDriver[] {
       vehicle_side: { isRejected: true, rejectionReason: 'الصورة غير واضحة، يُرجى إعادة التصوير.', rejectedAtUtc: '2026-12-19T10:00:00Z' },
     }),
     sample('d-1005', 'ماجد الحربي', 'approved', 'ح ط ي 6602', 'هيونداي', 'إلنترا', 2022, '2026-12-21T06:00:00Z', {
-      driving_license: { renewal: { status: 'pending', expiresOn: '2031-05-30', rejectionReason: null } },
+      driving_license: { renewal: { ...pendingRenewal('2031-05-30'), number: '1012345678', contentType: 'image/jpeg' } },
     }),
     sample('d-1006', 'خالد العتيبي', 'approved', 'ك ل م 8814', 'نيسان', 'صني', 2020, '2026-03-14T10:05:00Z'),
     sample('d-1007', 'عمر الدوسري', 'suspended', 'س ش ص 3021', 'هوندا', 'سيفيك', 2021, '2026-12-18T09:00:00Z'),
     sample('d-1008', 'وليد السبيعي', 'closed', 'ع غ ف 1102', 'كيا', 'K5', 2022, '2026-12-05T09:00:00Z'),
-    { ...sample('d-1009', 'ليلى المطيري', 'onboarding', '', '', '', 0, '2026-12-20T09:00:00Z'), vehicle: null, documents: [docOf('driving_license')],
+    { ...sample('d-1009', 'ليلى المطيري', 'onboarding', '', '', '', 0, '2026-12-20T09:00:00Z'), vehicle: null, carsCount: 0, documents: [docOf('driving_license')],
       steps: [{ key: 'identity', done: true, problem: null }, { key: 'driving_license', done: true, problem: null }, { key: 'personal_photo', done: false, problem: 'missing' }, { key: 'vehicle', done: false, problem: 'missing' }] },
+    // TAS-3560: one replacement (every file) and one edit (the colour and two photos).
+    withChange(
+      sample('d-1010', 'عبدالله الحربي', 'approved', 'أ ب ح 1234', 'تويوتا', 'كامري', 2022, '2026-09-12T10:00:00Z', {
+        vehicle_insurance: { isExpired: true, expiresOn: '2026-12-01', expiresInDays: -21 },
+      }),
+      pendingChange('replace', { plateNumber: 'ر س ط 5678', make: 'هيونداي', model: 'إلنترا', color: 'أسود', year: 2024 }, [...RIDE_VEHICLE_FILE_TYPES])),
+    withChange(
+      sample('d-1011', 'سعد الشمري', 'approved', 'ن ه و 7310', 'كيا', 'سيراتو', 2021, '2026-10-02T10:00:00Z'),
+      pendingChange('edit', { plateNumber: 'ن ه و 7310', make: 'كيا', model: 'سيراتو', color: 'رمادي', year: 2021 }, ['vehicle_front', 'vehicle_side'])),
   ];
 }
 
@@ -292,6 +362,7 @@ export class RideDriversLocalService extends RideDriversApi {
         .filter((d) =>
           q.status === 'all' ? true
           : q.status === 'renewal_pending' ? d.documents.some((x) => x.renewal?.status === 'pending')
+          : q.status === 'vehicle_change_pending' ? d.vehicleChangePending
           : d.statusKey === q.status)
         .filter((d) => !term || d.name.toLowerCase().includes(term) || (d.vehicle?.plateNumber ?? '').toLowerCase().includes(term))
         .sort((a, b) => a.atUtc.localeCompare(b.atUtc));
@@ -300,6 +371,9 @@ export class RideDriversLocalService extends RideDriversApi {
         items: matches.slice(start, start + q.pageSize).map((d) => ({
           driverId: d.driverId,
           name: d.name,
+          nameAr: d.name,
+          nameEn: d.nameEn,
+          identityVerified: d.isVerified,
           statusKey: d.statusKey,
           plateNumber: d.vehicle?.plateNumber || null,
           vehicleLabel: vehicleLabel(d.vehicle),
@@ -309,6 +383,8 @@ export class RideDriversLocalService extends RideDriversApi {
         totalCount: matches.length,
         pageNumber: q.pageNumber,
         pageSize: q.pageSize,
+        // Like the relay today: no per-status counts in the answer.
+        counts: null,
       };
     });
   }
@@ -446,6 +522,74 @@ export class RideDriversLocalService extends RideDriversApi {
     });
   }
 
+  vehicleChangeFile(driverId: string, type: string): Observable<Blob> {
+    return this.reply(() => {
+      const file = this.waitingChange(this.find(driverId), 404).files.find((f) => f.type === type);
+      if (!file) throw fail(404, 'DRIVER_DOCUMENT_NOT_FOUND', 'الملف غير موجود في الطلب.');
+      return this.file({ ...docOf(type), contentType: file.contentType });
+    });
+  }
+
+  approveVehicleChange(driverId: string, categoryKey?: string | null): Observable<unknown> {
+    return this.reply(() => {
+      const d = this.find(driverId);
+      const change = this.waitingChange(d, 409);
+      // Everything is checked before anything changes.
+      const category = categoryKey ? this.activeCategory(categoryKey) : null;
+      if (change.kind === 'replace' && !category && this.categories.some((c) => c.isActive)) {
+        throw fail(409, 'DRIVER_VEHICLE_CATEGORY_REQUIRED', 'اختر فئة للسيارة الجديدة قبل الاعتماد.');
+      }
+      const plate = (change.plateNumber ?? '').trim();
+      if (plate && this.drivers.some((x) => x.driverId !== d.driverId && (x.vehicle?.plateNumber ?? '').trim() === plate)) {
+        throw fail(409, 'DRIVER_VEHICLE_PLATE_TAKEN', 'رقم اللوحة مسجّل لكابتن آخر.');
+      }
+      const keep = change.kind === 'replace' ? categoryFields(null) : categoryFields(d.vehicle?.categoryKey ?? null);
+      d.vehicle = {
+        plateNumber: change.plateNumber, make: change.make, model: change.model, color: change.color, year: change.year,
+        ...(category ? categoryFields(category.key) : keep),
+      };
+      for (const f of change.files) {
+        const doc = d.documents.find((x) => x.type === f.type);
+        const fresh = docOf(f.type, { contentType: f.contentType, sizeBytes: f.sizeBytes, expiresOn: f.expiresOn, uploadedAtUtc: f.uploadedAtUtc });
+        if (doc) Object.assign(doc, { ...fresh, renewal: null });
+        else d.documents.push(fresh);
+      }
+      d.vehicleChange = { ...change, status: 'approved', decidedAtUtc: new Date().toISOString() };
+      d.vehicleChangePending = false;
+      if (category) this.decide(d, 'set_vehicle_category', d.statusKey, null, null, category.key);
+      this.decide(d, 'vehicle_change_approved', d.statusKey);
+      return null;
+    });
+  }
+
+  rejectVehicleChange(driverId: string, reason: string): Observable<unknown> {
+    return this.reply(() => {
+      checkReason(reason);
+      const d = this.find(driverId);
+      const change = this.waitingChange(d, 409);
+      d.vehicleChange = { ...change, status: 'rejected', rejectionReason: reason.trim(), files: [], decidedAtUtc: new Date().toISOString() };
+      d.vehicleChangePending = false;
+      this.decide(d, 'vehicle_change_rejected', d.statusKey, reason.trim());
+      return null;
+    });
+  }
+
+  /** For the tests: the captain cancels their waiting car change from the app. */
+  cancelVehicleChange(driverId: string): void {
+    const d = this.find(driverId);
+    d.vehicleChange = null;
+    d.vehicleChangePending = false;
+  }
+
+  private waitingChange(d: LocalDriver, status: 404 | 409): RideVehicleChange {
+    if (!d.vehicleChangePending || !d.vehicleChange) {
+      throw status === 409
+        ? fail(409, 'DRIVER_VEHICLE_CHANGE_NOT_PENDING', 'لا يوجد طلب سيارة بانتظار المراجعة.')
+        : fail(404, 'DRIVER_DOCUMENT_NOT_FOUND', 'لا يوجد طلب سيارة.');
+    }
+    return d.vehicleChange;
+  }
+
   private find(id: string): LocalDriver {
     const d = this.drivers.find((x) => x.driverId === id);
     if (!d) throw fail(404, 'DRIVER_PROFILE_NOT_FOUND', 'الكابتن غير موجود.');
@@ -464,7 +608,9 @@ export class RideDriversLocalService extends RideDriversApi {
       { action, documentType, categoryKey, reason, reviewedBy: 'Super Admin', statusBefore: d.statusKey, statusAfter, decidedAtUtc: new Date().toISOString() },
       ...d.decisions,
     ].slice(0, 50);
+    if (d.statusKey !== statusAfter) d.statusChangedAtUtc = new Date().toISOString();
     d.statusKey = statusAfter;
+    d.canTakeTrips = statusAfter === 'approved';
     d.atUtc = new Date().toISOString();
   }
 

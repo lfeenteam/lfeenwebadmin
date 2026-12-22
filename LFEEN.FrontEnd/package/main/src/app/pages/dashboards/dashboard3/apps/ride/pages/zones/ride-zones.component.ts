@@ -1,4 +1,4 @@
-import { Component, DestroyRef, ElementRef, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, ElementRef, HostListener, OnInit, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -65,6 +65,14 @@ export class RideZonesComponent implements OnInit {
   private destroyRef = inject(DestroyRef);
   private host: ElementRef<HTMLElement> = inject(ElementRef);
   private fb = inject(FormBuilder);
+
+  /**
+   * The page language as a signal, so the texts built in code (the counts under the title, the
+   * rider preview) follow a language switch from the header without a reload.
+   */
+  private readonly lang = toSignal(this.translate.onLangChange.pipe(map((e) => e.lang)), {
+    initialValue: this.translate.currentLang,
+  });
 
   readonly rules = RIDE_ZONE_RULES;
   readonly localData = RIDE_ZONES_LOCAL_DATA;
@@ -143,18 +151,20 @@ export class RideZonesComponent implements OnInit {
   /** The counts under the title (where the design has its version line); they count up once after loading. */
   readonly pills = computed(() => {
     const p = this.countUp();
-    const n = (value: number) => Math.round(value * p).toLocaleString('en-US');
+    this.lang();
+    const n =(value: number) => Math.round(value * p).toLocaleString('en-US');
     const t = (key: string, value?: number) => this.translate.instant(`d3.ride.zones.pills.${key}`, { n: value === undefined ? '' : n(value) });
+    const c = (key: string, value: number) => this.count(`pills.${key}`, Math.round(value * p));
     if (this.tab() === 'zones') {
       return [
-        { text: t('zones', this.zones().length), ok: false },
-        { text: t('active', this.activeZones().length), ok: true },
+        { text: c('zones', this.zones().length), ok: false },
+        { text: c('active', this.activeZones().length), ok: true },
         { text: t('coverage', this.coverageKm2()), ok: false },
       ];
     }
     return [
-      { text: t('categories', this.categories().length), ok: false },
-      { text: t('active', this.activeCategories().length), ok: true },
+      { text: c('categories', this.categories().length), ok: false },
+      { text: c('active', this.activeCategories().length), ok: true },
       { text: t('everywhere'), ok: false },
     ];
   });
@@ -174,7 +184,7 @@ export class RideZonesComponent implements OnInit {
   readonly categoryPreview = computed(() => {
     const v = this.categoryValue();
     const seats = parseInt(String(v.seats ?? ''), 10);
-    const name = String((this.translate.currentLang === 'en' ? v.nameEn : v.nameAr) ?? '').trim();
+    const name = String((this.lang() === 'en' ? v.nameEn : v.nameAr) ?? '').trim();
     return {
       name,
       seats: Number.isFinite(seats) ? seats : 0,
@@ -183,9 +193,10 @@ export class RideZonesComponent implements OnInit {
   });
 
   /** The phone preview, read out for screen readers. */
-  readonly riderAria = computed(() =>
-    this.translate.instant('d3.ride.zones.preview.aria', { list: this.activeCategories().map((c) => this.zoneName(c)).join('، ') })
-  );
+  readonly riderAria = computed(() => {
+    this.lang();
+    return this.translate.instant('d3.ride.zones.preview.aria', { list: this.activeCategories().map((c) => this.zoneName(c)).join('، ') });
+  });
 
   readonly draftAreaKm2 = computed(() => {
     const km = parseFloat(String(this.zoneValue().radiusKm ?? ''));
@@ -296,6 +307,20 @@ export class RideZonesComponent implements OnInit {
     if (Number.isNaN(d.getTime())) return '';
     const lang = this.translate.currentLang === 'en' ? 'en-GB' : 'ar-u-ca-gregory-nu-latn';
     return new Intl.DateTimeFormat(lang, { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }).format(d);
+  }
+
+  /**
+   * A counted phrase in the right plural form for the language ("1 category" / "2 categories";
+   * «فئة واحدة» / «فئتان» / «3 فئات» / «11 فئة»). The key under d3.ride.zones holds one string per
+   * Intl plural category (zero, one, two, few, many, other); a missing one falls back to "other".
+   */
+  count(key: string, n: number): string {
+    const lang = this.translate.currentLang === 'en' ? 'en' : 'ar';
+    const form = new Intl.PluralRules(lang).select(n);
+    const base = `d3.ride.zones.${key}`;
+    const params = { n: n.toLocaleString('en-US') };
+    const text = this.translate.instant(`${base}.${form}`, params);
+    return text === `${base}.${form}` ? this.translate.instant(`${base}.other`, params) : text;
   }
 
   zoneName(z: { nameAr: string; nameEn: string }): string {
@@ -570,6 +595,7 @@ export class RideZonesComponent implements OnInit {
         }
         if (e.target === 'general') {
           this.generalError.set(e.messageKey);
+          this.focusFirstError();
           return;
         }
         this.fieldErrors.set({ [e.target]: e.messageKey });
@@ -701,8 +727,27 @@ export class RideZonesComponent implements OnInit {
     this.generalError.set(null);
   }
 
+  /**
+   * After the errors render, moves focus to the first bad field, else the general error, else the dialog itself.
+   * Saving disables the focused button, so without this focus would fall to <body>, outside the dialog.
+   */
   private focusFirstError(): void {
-    queueMicrotask(() => this.host.nativeElement.querySelector<HTMLElement>('.rz-drawer [aria-invalid="true"]')?.focus());
+    setTimeout(() => {
+      const dialog = this.host.nativeElement.querySelector<HTMLElement>('.rz-dialog');
+      if (!dialog) return;
+      const target =
+        dialog.querySelector<HTMLElement>('[aria-invalid="true"]:not([disabled])') ??
+        dialog.querySelector<HTMLElement>('.rz-alert') ??
+        dialog;
+      target.focus();
+    });
+  }
+
+  /** Esc closes the top layer (the stop question, then the dialog), wherever focus is. */
+  @HostListener('document:keydown.escape')
+  onEscape(): void {
+    if (this.confirm()) this.cancelStop();
+    else if (this.drawer()) this.closeDrawer();
   }
 
   private restoreFocus(): void {

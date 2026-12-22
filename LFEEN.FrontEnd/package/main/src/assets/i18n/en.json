@@ -1470,9 +1470,17 @@
           "categories": "Vehicle categories"
         },
         "pills": {
-          "zones": "{{n}} zones",
-          "categories": "{{n}} categories",
-          "active": "{{n}} active",
+          "zones": {
+            "one": "{{n}} zone",
+            "other": "{{n}} zones"
+          },
+          "categories": {
+            "one": "{{n}} category",
+            "other": "{{n}} categories"
+          },
+          "active": {
+            "other": "{{n}} active"
+          },
           "coverage": "About {{n}} km² covered",
           "everywhere": "Same categories in every zone"
         },
@@ -1525,7 +1533,10 @@
           "position": "Position {{n}}",
           "moveUp": "Move {{name}} up",
           "moveDown": "Move {{name}} down",
-          "seats": "{{n}} seats",
+          "seats": {
+            "one": "{{n}} seat",
+            "other": "{{n}} seats"
+          },
           "noneActive": "No category is active. Once the first one is active, captain approval requires picking a vehicle category.",
           "statusOf": "{{name}} category status",
           "editOf": "Edit {{name}} category"
@@ -1636,13 +1647,25 @@
         },
         "views": {
           "label": "Page view",
-          "approvals": { "tab": "Approval requests", "title": "Captain approval requests", "subtitle": "Review sign-up and renewal requests, then approve the captain or send the request back for correction." },
+          "approvals": { "tab": "Approval requests", "title": "Approval requests", "subtitle": "Captain sign-ups, document renewals, and car edits and replacements. Review them in order, oldest first." },
           "captains": { "tab": "Captains", "title": "Captains", "subtitle": "Approved, suspended and deleted captains, with each captain's profile and decision log." }
+        },
+        "tabs": {
+          "pending_review": "Waiting for review",
+          "rejected": "Needs correction",
+          "renewal_pending": "Renewals",
+          "vehicle_change_pending": "Car requests",
+          "onboarding": "Signing up",
+          "approved": "Approved",
+          "suspended": "Suspended",
+          "closed": "Deleted",
+          "all": "All"
         },
         "filters": {
           "pending_review": "Waiting for review",
           "rejected": "Needs correction",
           "renewal_pending": "Renewals waiting",
+          "vehicle_change_pending": "Car edit and replacement requests",
           "onboarding": "Signing up",
           "approved": "Approved",
           "suspended": "Suspended",
@@ -1660,6 +1683,8 @@
         "list": {
           "filterLabel": "Captain status",
           "search": "Search by captain name or plate",
+          "searchShort": "Name or plate",
+          "more": "Show more",
           "range": "Showing {{start}}–{{end}} of {{total}}",
           "rangeNoTotal": "Showing {{start}}–{{end}}",
           "renewal": "Renewal waiting",
@@ -1668,6 +1693,7 @@
           "open": "Profile",
           "noMatch": "No captains match your search.",
           "empty": "No captains in this status.",
+          "emptyVehicleChange": "No car edit or replacement requests are waiting for review.",
           "clear": "Clear search",
           "pages": "Pages",
           "prev": "Previous",
@@ -1679,7 +1705,7 @@
             "vehicle": "Vehicle",
             "plate": "Plate",
             "status": "Status",
-            "time": "Last update",
+            "time": "Status changed",
             "actions": "Action"
           }
         },
@@ -1752,7 +1778,27 @@
           "hideSteps": "Hide steps",
           "verifiedNafath": "Verified by Nafath",
           "categoryMissing": "The vehicle category isn't set",
-          "categoryNow": "Set it now"
+          "categoryNow": "Set it now",
+          "canTakeTrips": "Can take trips",
+          "approvedOn": "Approved on {{date}}",
+          "changedOn": "Status changed on {{date}}",
+          "oneCar": "1 car registered",
+          "cars": "{{n}} cars registered",
+          "changePending": "A car change is waiting for review",
+          "noChange": "No change requested",
+          "docsProblems": "Documents needing attention: {{n}}",
+          "docsAllValid": "All {{n}} documents are valid; the first expires on {{date}}",
+          "expiresOn": "Expires {{date}}",
+          "renewalUploaded": "Renewal uploaded",
+          "nameAr": "Arabic name",
+          "nameEn": "English name",
+          "docsMissing": "Missing documents: {{docs}}",
+          "decisionsCount": "{{n}} decisions",
+          "decisionsPrivate": "Not shown to the captain",
+          "decisionsAll": "Show all decisions ({{n}})",
+          "decisionsLess": "Show the latest only",
+          "decisionsCapped": "Only the last {{n}} decisions are shown.",
+          "statusChange": "{{from}} → {{to}}"
         },
         "stages": {
           "identityTitle": "Identity",
@@ -1809,7 +1855,9 @@
           "reject_document": "Document rejected",
           "renewal_approved": "Renewal accepted",
           "renewal_rejected": "Renewal rejected",
-          "set_vehicle_category": "Vehicle category set"
+          "set_vehicle_category": "Vehicle category set",
+          "vehicle_change_approved": "Car request approved",
+          "vehicle_change_rejected": "Car request rejected"
         },
         "category": {
           "label": "Category",
@@ -1841,7 +1889,33 @@
           "next": "Next document",
           "position": "{{n}} of {{total}}",
           "rejectDoc": "Reject document",
-          "pick": "Pick a document to view it here."
+          "pick": "Pick a document to view it here.",
+          "copies": "Copies",
+          "current": "Current"
+        },
+        "todo": {
+          "label": "Decision needed",
+          "eyebrow": "Needs your decision",
+          "renewal": "{{doc}} renewal",
+          "expiryChange": "The expiry moves from {{from}} to {{to}}.",
+          "sameNumber": "The number is unchanged.",
+          "uploaded": "Uploaded on {{date}}.",
+          "compare": "Compare the copies",
+          "accept": "Accept renewal"
+        },
+        "compare": {
+          "title": "Compare the {{doc}} renewal",
+          "current": "Current copy",
+          "renewal": "New copy",
+          "waiting": "Waiting for review",
+          "approved": "Approved",
+          "number": "Number",
+          "unchanged": "(unchanged)",
+          "expiry": "Expiry date",
+          "file": "File size",
+          "uploaded": "Uploaded on",
+          "note": "Accepting replaces the current copy with the new one and its new expiry date. Rejecting keeps the current copy and shows the reason to the captain.",
+          "reject": "Reject renewal"
         },
         "reason": {
           "draftKept": "The reason is kept if you close this window",
@@ -1849,12 +1923,17 @@
           "reject": { "title": "Reject the captain's request", "label": "Reason", "note": "The captain sees this reason in the app and can fix their details and resend.", "cta": "Reject request" },
           "rejectDocument": { "title": "Reject a document", "label": "Reason", "note": "The captain sees this reason with the document to fix.", "cta": "Reject document" },
           "rejectRenewal": { "title": "Reject the renewal", "label": "Reason", "note": "The captain sees this reason so they can upload another copy.", "cta": "Reject renewal" },
-          "suspend": { "title": "Suspend the account", "label": "Reason", "note": "Internal reason: not sent to the captain, only shown in the decision log.", "cta": "Suspend account" }
+          "suspend": { "title": "Suspend the account", "label": "Reason", "note": "Internal reason: not sent to the captain, only shown in the decision log.", "cta": "Suspend account" },
+          "rejectVehicleChange": { "title": "Reject the car request", "label": "Reason", "note": "The current car stays as it is and the request's files are deleted; the captain can work again and sees this reason in the app.", "cta": "Reject request" }
         },
         "confirm": {
           "approve": { "title": "Approve {{name}}?", "body": "The captain is told in the app and can start receiving requests.", "cta": "Approve captain" },
           "reinstate": { "title": "Reinstate {{name}}?", "body": "The captain goes back to receiving requests.", "cta": "Reinstate captain" },
-          "approveRenewal": { "title": "Accept the {{doc}} renewal?", "body": "The new copy replaces the current one, with its new expiry date.", "cta": "Accept renewal" }
+          "approveRenewal": { "title": "Accept the {{doc}} renewal?", "body": "The new copy replaces the current one, with its new expiry date.", "cta": "Accept renewal" },
+          "approveVehicleChange": {
+            "replace": { "title": "Approve {{name}}'s car replacement?", "body": "The new car replaces the current one, its photos and documents become the approved ones, and the captain can go online again.", "cta": "Approve replacement" },
+            "edit": { "title": "Approve {{name}}'s car edit?", "body": "The car's details are updated and the attached files replace their current copies; the captain can go online again.", "cta": "Approve edit" }
+          }
         },
         "done": {
           "approve": "{{name}} is approved and will be told in the app.",
@@ -1864,7 +1943,46 @@
           "approveRenewal": "The «{{doc}}» renewal was accepted.",
           "suspend": "{{name}}'s account is suspended.",
           "reinstate": "{{name}} is receiving requests again.",
-          "setCategory": "{{name}}'s vehicle is now in the «{{category}}» category."
+          "setCategory": "{{name}}'s vehicle is now in the «{{category}}» category.",
+          "approveVehicleChange": "{{name}}'s car request is approved; they are told in the app and can go online again.",
+          "rejectVehicleChange": "{{name}}'s car request was rejected; the current car stays approved."
+        },
+        "vehicleChange": {
+          "pill": { "edit": "Car edit request", "replace": "Car replacement request" },
+          "title": { "edit": "Car details edit request", "replace": "Car replacement request" },
+          "subtitle": { "edit": "Corrections to the same car", "replace": "Another car replaces the current one" },
+          "submitted": "Sent {{date}}",
+          "summary": "Request summary",
+          "statFields": "fields changed",
+          "statFiles": "files attached",
+          "offline": "The captain can't go online while the request waits for review; the current car and its documents stay approved until the decision.",
+          "tableCaption": "The current car compared with the request",
+          "colField": "Field",
+          "colCurrent": "Current",
+          "colNew": { "edit": "After the edit", "replace": "Requested car" },
+          "fields": { "plateNumber": "Plate number", "make": "Make", "model": "Model", "color": "Colour", "year": "Year" },
+          "changed": "Changed",
+          "categoryKept": "The current category stays unless changed on approval",
+          "categoryOnApprove": "Chosen on approval",
+          "categoryOptional": "Can be chosen on approval",
+          "filesTitle": "Photos and documents",
+          "newCopy": "New",
+          "view": "View",
+          "viewCurrent": "View {{doc}}: current copy",
+          "viewNew": "View {{doc}}: new copy",
+          "notUploaded": "Not uploaded",
+          "unchanged": "Unchanged",
+          "decideNote": "The captain gets a notification with the decision, and it is recorded in the decision log.",
+          "reject": "Reject request",
+          "approve": "Approve request",
+          "categoryTitle": { "edit": "Car category", "replace": "New car's category" },
+          "required": "Required",
+          "optional": "Optional",
+          "keepCategory": "Keep the current one",
+          "categoryHint": {
+            "edit": "A category is only sent if you choose one other than the current one.",
+            "replace": "Only active categories are shown; setting the category and the approval are both recorded in the decision log."
+          }
         },
         "size": {
           "kb": "{{n}} KB",
@@ -1881,8 +1999,607 @@
           "categoryNotAvailable": "This category is no longer available; choose an active one.",
           "vehicleNotFound": "The captain hasn't added a vehicle yet.",
           "categoryPick": "Choose a category for the vehicle first.",
+          "vehicleChangeNotPending": "This request is no longer waiting for review: the captain cancelled it or it was decided. The page was refreshed.",
+          "plateTaken": "This plate number is registered to another captain, so the request can't be approved. Reject it with the reason.",
           "forbidden": "You don't have permission to do this.",
           "notFound": "Captain not found.",
+          "network": "Couldn't connect. Check your network and try again.",
+          "general": "Something went wrong. Try again."
+        }
+      },
+      "safety": {
+        "title": "SOS reports",
+        "subtitle": "Emergency-button reports from riders and captains during trips. Acknowledge a report as soon as you open it to stop the repeated alerts.",
+        "localData": "Sample data",
+        "refresh": "Refresh",
+        "retry": "Try again",
+        "close": "Close",
+        "autoRefresh": "The list refreshes every 20 seconds and when a new report arrives",
+        "sound": {
+          "on": "Alert sound on",
+          "off": "Alert sound off",
+          "hint": "Plays an alert sound in this browser when a new report arrives."
+        },
+        "strip": {
+          "one": "1 report is waiting to be acknowledged",
+          "many": "{{count}} reports are waiting to be acknowledged",
+          "text": "The oldest has waited {{wait}}. The operations team is alerted every 2 minutes until someone acknowledges it.",
+          "open": "Open report"
+        },
+        "kpi": {
+          "label": "Reports summary",
+          "open": "Open",
+          "openHint": "Not acknowledged yet",
+          "acknowledged": "Acknowledged",
+          "acknowledgedHint": "Being handled by the team",
+          "oldest": "Oldest open report",
+          "oldestHint": "Since {{time}}",
+          "oldestNone": "No open reports"
+        },
+        "filters": {
+          "label": "Report status",
+          "active": "Active",
+          "open": "Open",
+          "acknowledged": "Acknowledged",
+          "resolved": "Closed",
+          "all": "All"
+        },
+        "cols": {
+          "incident": "Report",
+          "reporter": "Reporter",
+          "trip": "Trip",
+          "reportedAt": "Reported",
+          "presses": "Presses",
+          "location": "Location source",
+          "status": "Status",
+          "follow": "Waiting / follow-up",
+          "actions": "Actions"
+        },
+        "listLabel": "SOS reports list",
+        "atReport": "{{status}} when reported",
+        "lastPress": "Last press {{time}}",
+        "pressesAria": "Button pressed {{n}} times",
+        "noLocation": "No location",
+        "meters": "{{n}} m",
+        "alerts": "Alerts: {{n}}",
+        "alertFailed": "Sending failed",
+        "waitOf": "of {{n}} min",
+        "waitOver": "Over {{n}} min",
+        "waitLong": "{{h}}h {{m}}m",
+        "ackedBy": "Acknowledged {{time}} · after {{wait}}",
+        "resolvedBy": "{{name}} · {{time}}",
+        "ackCta": "Acknowledge",
+        "acked": "Report {{id}} acknowledged.",
+        "openIncident": "Open report {{id}}",
+        "order": "Order: open first with the longest waiting on top, then the rest newest first.",
+        "empty": {
+          "active": {
+            "title": "No reports waiting",
+            "text": "New SOS reports show here as soon as they arrive, with a notification and an alert sound."
+          },
+          "other": {
+            "title": "No reports",
+            "text": "There are no reports with this status."
+          }
+        },
+        "pager": {
+          "label": "Pages",
+          "prev": "Previous page",
+          "next": "Next page",
+          "of": "Page {{page}} of {{pages}}"
+        },
+        "role": {
+          "rider": "Rider",
+          "driver": "Captain"
+        },
+        "status": {
+          "open": "Open",
+          "acknowledged": "Acknowledged",
+          "resolved": "Closed"
+        },
+        "source": {
+          "reporter": "Reporter's phone",
+          "driver_last_point": "Captain's last location"
+        },
+        "outcome": {
+          "false_alarm": "False alarm",
+          "handled_by_support": "Handled by support",
+          "emergency_services_called": "Emergency services called",
+          "trip_ended": "Trip ended",
+          "other": "Other"
+        },
+        "outcomeHint": {
+          "false_alarm": "There was no emergency",
+          "handled_by_support": "The team reached them and it ended",
+          "emergency_services_called": "Emergency services were informed",
+          "trip_ended": "The trip was ended for safety",
+          "other": "Describe it in the note"
+        },
+        "driverReason": {
+          "accident": "Traffic accident",
+          "rider_threat": "Threat from the rider",
+          "medical_emergency": "Medical emergency",
+          "vehicle_breakdown": "Vehicle breakdown",
+          "other": "Other reason"
+        },
+        "alertError": {
+          "WEBHOOK_NOT_SET": "The operations chat link isn't set, so the alert didn't reach the chat. The report is saved and shows here.",
+          "default": "The last alert couldn't be sent to the operations chat. It is retried automatically."
+        },
+        "blocker": {
+          "forbidden": {
+            "title": "You can't view SOS reports",
+            "text": "You need the RideSafety.View permission. Contact your system administrator."
+          },
+          "unavailable": {
+            "title": "Lfeen Ride is unavailable",
+            "text": "We couldn't reach Lfeen Ride. Try again shortly."
+          },
+          "error": {
+            "title": "Reports couldn't load",
+            "text": "Something went wrong. Try again."
+          },
+          "notFound": {
+            "title": "Report not found",
+            "text": "The link may be wrong."
+          }
+        },
+        "errors": {
+          "network": "Couldn't reach the server. Check the connection and try again.",
+          "general": "Something went wrong. Try again.",
+          "forbidden": "You don't have permission to manage SOS reports.",
+          "notFound": "Report not found.",
+          "unavailable": "Lfeen Ride is unavailable right now.",
+          "filterInvalid": "Invalid status filter.",
+          "outcomeRequired": "Choose the outcome.",
+          "outcomeInvalid": "That outcome isn't accepted. Choose another.",
+          "noteRequired": "Write a closing note.",
+          "noteTooLong": "The closing note is over 1000 characters.",
+          "alreadyResolved": "This report was already closed. Showing it as it is now."
+        },
+        "detail": {
+          "pageTitle": "Report details",
+          "back": "Back to reports",
+          "title": "Report",
+          "reportedAt": "Sent {{day}} {{time}}",
+          "tripRef": "Trip #{{id}}",
+          "presses": "Button pressed {{n}} times",
+          "waiting": "Waiting for acknowledgement",
+          "ackedBy": "Acknowledged by {{name}}",
+          "resolvedAs": "Closed · {{outcome}}",
+          "viewOnly": "Acknowledging and closing need the SOS management permission",
+          "resolveCta": "Close report",
+          "map": {
+            "title": "Trip map and report location",
+            "sos": "Report location",
+            "accuracy": "{{n}} m accuracy",
+            "none": "No location was sent with the report.",
+            "open": "Open in Google Maps"
+          },
+          "history": "Report history",
+          "historyHint": "Oldest to newest",
+          "noHistory": "No events yet.",
+          "event": {
+            "reported": "The {{actor}} sent the report",
+            "pressed_again": "The {{actor}} pressed SOS again",
+            "alert_sent": "Alert sent to the operations team",
+            "escalated": "Alert escalated: not acknowledged yet",
+            "alert_failed": "The alert couldn't be sent",
+            "acknowledged": "Report acknowledged",
+            "resolved": "Report closed",
+            "information_added": "The {{actor}} added information",
+            "trip_ended_by_driver": "The captain ended the trip for an emergency",
+            "unknown": "{{kind}}"
+          },
+          "eventReason": "Reason: {{reason}}",
+          "eventOutcome": "Outcome: {{outcome}}",
+          "actor": {
+            "rider": "rider",
+            "driver": "captain",
+            "system": "System",
+            "admin": "Lfeen team"
+          },
+          "facts": "Report",
+          "reporter": "Reporter",
+          "lastPress": "Last press",
+          "alertsSent": "Alerts sent",
+          "nextAlert": "Next alert",
+          "nextIn": "In {{n}} s",
+          "nextDue": "Now",
+          "nextStopped": "Stopped",
+          "ackTook": "Time to acknowledge",
+          "resolvedByLabel": "Closed by",
+          "resolutionNote": "Closing note",
+          "trip": "Trip",
+          "rider": "Rider",
+          "driver": "Captain",
+          "reporterTag": "Reporter",
+          "openTrip": "Open trip page",
+          "noTrip": "Trip details are unavailable.",
+          "privacy": "The other person on the trip doesn't know about the report. Reach the reporter first, and in immediate danger call emergency services on 911.",
+          "resolve": {
+            "title": "Close report {{id}}",
+            "autoAck": "It will be acknowledged automatically first.",
+            "body": "A closed report can't be reopened.",
+            "outcome": "Outcome",
+            "note": "Closing note",
+            "notePlaceholder": "What happened, who you contacted, and what was done",
+            "confirm": "Close report",
+            "cancel": "Cancel",
+            "done": "Report {{id}} closed."
+          }
+        }
+      },
+      "trips": {
+        "title": "Trips",
+        "subtitle": "Every trip on the platform, newest first. Times are Riyadh time.",
+        "localData": "Sample data",
+        "refresh": "Refresh",
+        "retry": "Try again",
+        "close": "Close",
+        "viewOnly": "View only",
+        "updated": {
+          "justNow": "Updated just now",
+          "minutes": "Updated {{n}} min ago"
+        },
+        "blocker": {
+          "unavailable": { "title": "Lfeen Ride is unavailable right now", "text": "Trips can't be shown at the moment. Try again shortly." },
+          "forbidden": { "title": "You don't have access to trips", "text": "This page needs the permission to view Lfeen Ride trips. Ask your system admin to grant it." },
+          "error": { "title": "Couldn't load trips", "text": "Check your connection and try again." }
+        },
+        "live": {
+          "title": "Trips running now",
+          "hint": "Across the platform; filters don't change it",
+          "showAll": "Show running only"
+        },
+        "listLabel": "Trips list",
+        "groupLabel": "Trip status",
+        "groups": {
+          "all": "All",
+          "live": "Running",
+          "ended": "Ended",
+          "allHint": "Every trip",
+          "liveHint": "From “Requested” to “In progress”",
+          "endedHint": "Completed, cancelled, no captain, expired, no-show, emergency ended"
+        },
+        "search": "Search trips",
+        "searchPlaceholder": "Trip number, rider or captain name, or plate",
+        "clearSearch": "Clear search",
+        "range": {
+          "label": "Period",
+          "today": "Today",
+          "7d": "7 days",
+          "30d": "30 days",
+          "all": "All time",
+          "custom": "Custom",
+          "allTime": "All time",
+          "from": "From",
+          "to": "To",
+          "riyadh": "by request time, Riyadh time",
+          "invalid": "Pick two valid dates.",
+          "order": "The start date is after the end date.",
+          "tooLong": "The period is longer than 366 days."
+        },
+        "statusLabel": "Filter by one status",
+        "statusAll": "All statuses",
+        "clearFilters": "Clear filters",
+        "cols": {
+          "trip": "Trip",
+          "time": "Requested",
+          "rider": "Rider",
+          "driver": "Captain & vehicle",
+          "route": "Route",
+          "fare": "Fare",
+          "status": "Status",
+          "open": "Open"
+        },
+        "openTrip": "Open trip {{id}}",
+        "noDriver": "No captain",
+        "from": "From",
+        "to": "To",
+        "empty": {
+          "filtered": "No matching trips",
+          "filteredHint": "Try another period, status or search.",
+          "none": "No trips yet",
+          "noneHint": "Trips show here as soon as they're requested."
+        },
+        "pager": {
+          "label": "Trips pages",
+          "summary": "{{total}} trips · page {{page}} of {{pages}}",
+          "prev": "Previous page",
+          "next": "Next page",
+          "size": "Rows"
+        },
+        "status": {
+          "requested": "Requested",
+          "searching": "Finding a captain",
+          "assigned": "Assigned",
+          "arriving": "Captain on the way",
+          "arrived": "Captain arrived",
+          "in_progress": "In progress",
+          "completed": "Completed",
+          "no_captain": "No captain found",
+          "expired": "Expired",
+          "cancelled": "Cancelled",
+          "no_show": "Rider no-show",
+          "emergency_ended": "Emergency ended"
+        },
+        "time": { "today": "Today", "yesterday": "Yesterday" },
+        "payment": { "cash": "Cash", "card": "Card", "wallet": "Wallet", "apple_pay": "Apple Pay", "transfer": "Bank transfer" },
+        "actor": { "rider": "Rider", "driver": "Captain", "system": "System", "admin": "Admin" },
+        "offer": { "pending": "Waiting", "accepted": "Accepted", "declined": "Declined", "expired": "Timed out", "withdrawn": "Withdrawn" },
+        "tag": { "safe_driving": "Safe driving", "clean_car": "Clean car", "friendly": "Friendly", "on_time": "On time", "smooth_ride": "Smooth ride" },
+        "duration": { "seconds": "{{n}} sec", "minutes": "{{n}} min" },
+        "distance": { "meters": "{{n}} m", "km": "{{n}} km" },
+        "errors": {
+          "unavailable": "Lfeen Ride is unavailable right now.",
+          "filterInvalid": "Invalid filter: check the status, the dates and the search length.",
+          "reasonRequired": "A reason is required.",
+          "reasonTooLong": "The reason is longer than 500 characters.",
+          "notFound": "Trip not found.",
+          "invalidTransition": "The trip's status changed and it can no longer be emergency-ended. The details were refreshed.",
+          "forbidden": "You don't have permission to do this.",
+          "network": "Couldn't connect. Check your network and try again.",
+          "general": "Something went wrong. Try again."
+        },
+        "end": {
+          "cta": "Emergency end",
+          "needsPermission": "Ending a trip needs the RideTrips.Manage permission",
+          "title": "End the trip now?",
+          "body": "This can't be undone. The trip closes at once, the rider and the captain are notified, and the captain becomes available unless something stops them.",
+          "parties": "Rider · Captain",
+          "now": "Status now",
+          "reasonLabel": "Reason",
+          "quickLabel": "Quick reasons",
+          "quick": {
+            "riderReport": "Report from the rider",
+            "driverReport": "Report from the captain",
+            "accident": "Traffic accident",
+            "authorities": "Request from the authorities"
+          },
+          "reasonPlaceholder": "Briefly describe what happened.",
+          "reasonNote": "The reason is saved in the trip history and the audit log under your name.",
+          "cancel": "Go back",
+          "confirm": "End trip",
+          "done": "Trip {{id}} ended. The rider and the captain were notified."
+        },
+        "detail": {
+          "pageTitle": "Trip details",
+          "back": "Back to trips",
+          "title": "Trip",
+          "requested": "Requested {{day}} {{time}}",
+          "changed": "status changed {{time}}",
+          "copy": "Copy trip number",
+          "copied": "Copied",
+          "endedBanner": "Emergency ended by {{actor}} at {{time}}",
+          "endedBy": "Ended by {{actor}}",
+          "reason": "Reason",
+          "endedEffect": "The rider and the captain were notified; the captain is available again unless something stops them.",
+          "map": {
+            "title": "Location",
+            "aria": "The captain's last location on the map",
+            "open": "Open in Google Maps",
+            "lastLive": "Captain's last location",
+            "lastKnown": "Last recorded location",
+            "eta": "Arrives in {{eta}}",
+            "none": "This trip has no coordinates.",
+            "noDriverYet": "The captain hasn't sent a location yet",
+            "pickup": "Pickup",
+            "dropoff": "Drop-off",
+            "driver": "Captain",
+            "loading": "Loading the map…",
+            "failed": "Couldn't load the map."
+          },
+          "money": {
+            "beforeVat": "Fare before VAT",
+            "vat": "VAT",
+            "commission": "Lfeen commission",
+            "driverNet": "Captain's net",
+            "charged": "Charged",
+            "notCharged": "Not charged yet"
+          },
+          "ago": { "seconds": "{{n}} sec ago", "minutes": "{{n}} min ago" },
+          "history": "Trip history",
+          "historyHint": "Oldest first",
+          "noHistory": "No events recorded.",
+          "offers": "Offers sent to captains",
+          "offersSummary": "{{n}} offers in {{waves}} waves",
+          "offerCols": { "wave": "Wave", "driver": "Captain", "distance": "Distance to rider", "sent": "Sent → closed", "result": "Result" },
+          "noOffers": "No offer was sent to a captain.",
+          "fare": "Fare",
+          "category": "Category",
+          "payment": "Payment",
+          "parties": "People",
+          "driver": "Captain",
+          "vehicle": "Vehicle",
+          "rating": "Rider's rating",
+          "starsAria": "{{n}} out of 5",
+          "commentPrivate": "Only admins see the comment.",
+          "ratingSkipped": "The rider skipped the rating.",
+          "ratingLater": "The rating shows after the trip ends.",
+          "ratingNone": "The rider didn't rate this trip.",
+          "blocker": {
+            "notFound": { "title": "We couldn't find this trip", "text": "The link may be wrong. Look the trip up in the list." },
+            "forbidden": { "title": "You don't have access to this trip", "text": "This page needs the permission to view Lfeen Ride trips." },
+            "unavailable": { "title": "Lfeen Ride is unavailable right now", "text": "The trip can't be shown at the moment. Try again shortly." },
+            "error": { "title": "Couldn't load the trip", "text": "Check your connection and try again." }
+          }
+        }
+      },
+      "pricing": {
+        "title": "Trip prices",
+        "subtitle": "Each category's pricing in the zone, and what a rider pays on an example trip.",
+        "localData": "Sample data",
+        "retry": "Try again",
+        "close": "Close",
+        "zone": "Zone",
+        "cards": {
+          "running": "Running",
+          "unpriced": "Not priced",
+          "example": "Price of a {{km}} km · {{min}} min trip",
+          "none": "This category can't be requested in this zone until it has prices.",
+          "unpricedTitle": "This category has no prices yet",
+          "addPrices": "Add prices",
+          "changesOn": "New prices start {{date}}"
+        },
+        "short": {
+          "base": "Base fare",
+          "perKm": "Per km",
+          "perMinute": "Per minute",
+          "minimum": "Minimum"
+        },
+        "summary": {
+          "label": "Prices summary",
+          "priced": "Priced categories",
+          "of": "of {{n}}",
+          "scheduled": "Scheduled changes",
+          "nearest": "nearest {{date}}",
+          "lastEdit": "Last change"
+        },
+        "list": {
+          "label": "{{zone}} categories",
+          "trip": "Example trip",
+          "km": "{{n}} km",
+          "min": "{{n}} min",
+          "kmLess": "Less distance",
+          "kmMore": "More distance",
+          "minLess": "Less time",
+          "minMore": "More time",
+          "pricing": "Pricing",
+          "example": "Example trip price",
+          "open": "{{name}} price details",
+          "seats": "{{n}} seats"
+        },
+        "filter": {
+          "label": "Show categories",
+          "all": "All",
+          "priced": "Priced",
+          "unpriced": "Not priced",
+          "none": "No categories here."
+        },
+        "row": {
+          "fare": "base",
+          "perKm": "/ km",
+          "perMin": "/ min",
+          "minimum": "Minimum {{v}}",
+          "unpriced": "Can't be requested here until priced",
+          "changes": "Changes {{date}}"
+        },
+        "panel": {
+          "sub": "{{zone}} · running since {{date}}",
+          "pays": "A rider pays for a {{km}} km · {{min}} min trip",
+          "distance": "Distance · {{km}} km × {{rate}}",
+          "duration": "Time · {{min}} min × {{rate}}",
+          "total": "Total",
+          "totalMin": "Total (minimum applied)",
+          "nextTitle": "New prices start {{date}}",
+          "nextTotal": "The example trip becomes {{price}}",
+          "change": "{{field}} from {{from}} to {{to}}"
+        },
+        "new": "New price version",
+        "viewOnly": "View only",
+        "needsPermission": "Adding a price version needs the RidePricing.Manage permission",
+        "blocker": {
+          "unavailable": { "title": "Lfeen Ride is unavailable right now", "text": "Prices can't be shown at the moment. Try again shortly." },
+          "forbidden": { "title": "You don't have access to prices", "text": "This page needs the permission to view Lfeen Ride prices. Ask your system admin to grant it." },
+          "error": { "title": "Couldn't load prices", "text": "Check your connection and try again." }
+        },
+        "empty": {
+          "noZones": "No zones yet",
+          "noZonesHint": "Add a service zone in “Zones & categories” first.",
+          "noVersions": "No price versions for this category in this zone."
+        },
+        "current": {
+          "title": "Prices running now · {{zone}}",
+          "hint": "Amounts in SAR. Pick a category to see its versions.",
+          "none": "No running version; this category can't be requested here.",
+          "nextOn": "New version starts {{date}}",
+          "add": "Add a version"
+        },
+        "cols": {
+          "category": "Category",
+          "example": "Example: 10 km · 20 min",
+          "since": "Running since",
+          "next": "Next",
+          "version": "Version",
+          "state": "State",
+          "period": "Period",
+          "by": "Created by"
+        },
+        "fields": {
+          "base": "Base fare",
+          "perKm": "Per km",
+          "perMinute": "Per minute",
+          "minimum": "Minimum fare"
+        },
+        "history": {
+          "title": "Versions · {{zone}} · {{category}}",
+          "hint": "Newest first. Arrows compare each version with the one before.",
+          "version": "Version {{n}}",
+          "titleShort": "{{category}} price history · {{zone}}",
+          "edit": "Change prices",
+          "changes": "Change history",
+          "first": "First prices for this category"
+        },
+        "state": { "current": "Running", "scheduled": "Scheduled", "past": "Past" },
+        "period": {
+          "starts": "Starts {{date}}",
+          "since": "Since {{date}}",
+          "between": "{{from}} – {{to}}"
+        },
+        "notes": {
+          "formulaTitle": "How the rider's price is worked out",
+          "formula": "The higher of the minimum fare and (base fare + per km × distance + per minute × duration).",
+          "quotesTitle": "Quotes already given don't change",
+          "quotes": "A rider quoted before the new version starts keeps that price.",
+          "short": "Price = the higher of the minimum and (base fare + kilometres + minutes). Riders quoted before a change keep their price."
+        },
+        "form": {
+          "title": "New price version",
+          "subtitle": "The amounts start from the running prices; change only what you need.",
+          "amounts": "Amounts",
+          "currentIs": "Now: {{v}}",
+          "was": "Was {{v}}",
+          "riyadhTime": "Riyadh time",
+          "when": "Starts",
+          "now": "On save",
+          "nowHint": "Applies to new requests at once",
+          "later": "Later",
+          "laterHint": "Scheduled and shown in the history",
+          "at": "Date and time (Riyadh time)",
+          "time": "Time",
+          "note": "A version can't be edited or deleted after it's saved.",
+          "save": "Save version",
+          "cancel": "Cancel"
+        },
+        "preview": {
+          "title": "Price preview on an example trip",
+          "example": "Price of a {{km}} km, {{min}} min trip",
+          "minApplied": "The minimum fare applies to this trip.",
+          "km": "Distance in km",
+          "minutes": "Duration in minutes",
+          "kmUnit": "km",
+          "minUnit": "min",
+          "current": "At the current price",
+          "new": "With the new version",
+          "same": "No change",
+          "kmLine": "Distance: {{n}} km × {{rate}}",
+          "minLine": "Duration: {{n}} min × {{rate}}",
+          "total": "Rider's price",
+          "totalMin": "Rider's price (minimum {{min}} applied)"
+        },
+        "toast": {
+          "saved": "Saved the {{category}} price version in {{zone}}; it's running now.",
+          "scheduled": "Scheduled the {{category}} price version in {{zone}}."
+        },
+        "errors": {
+          "unavailable": "Lfeen Ride is unavailable right now.",
+          "valueInvalid": "Enter valid amounts (up to two decimals); the minimum fare must be above zero.",
+          "effectiveFromInvalid": "Pick a time that hasn't passed.",
+          "zoneNotFound": "This zone doesn't exist.",
+          "categoryNotFound": "This category doesn't exist.",
+          "versionConflict": "Another version was saved at the same moment. Try again.",
+          "forbidden": "You don't have permission to add a price version.",
           "network": "Couldn't connect. Check your network and try again.",
           "general": "Something went wrong. Try again."
         }

@@ -195,7 +195,7 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
   justify-content: center;
   flex-shrink: 0;
 
-  &.succeeded { color: var(--d3-green-600); background: var(--d3-green-50); border-color: var(--d3-green-100); }
+  &.succeeded { color: var(--d3-green-700); background: var(--d3-green-50); border-color: var(--d3-green-100); } // green-600 on green-50 is 3.15:1 (BUG-4601)
   &.failed    { color: var(--d3-red-500); background: var(--d3-red-50); border-color: var(--d3-red-100); }
   &.denied    { color: var(--d3-amber-600); background: var(--d3-amber-50); border-color: var(--d3-amber-100); }
   &.user-error { color: var(--d3-orange-600); background: var(--d3-orange-50); border-color: var(--d3-orange-100); }
@@ -274,7 +274,7 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
 
   &.succeeded {
     background: var(--d3-green-50);
-    color: var(--d3-green-600);
+    color: var(--d3-green-700); // green-600 on green-50 is 3.15:1 (BUG-4601)
     border: 1px solid var(--d3-green-100);
     .dot { background: var(--d3-green-500); animation: adPulse 2s ease-out infinite; }
   }

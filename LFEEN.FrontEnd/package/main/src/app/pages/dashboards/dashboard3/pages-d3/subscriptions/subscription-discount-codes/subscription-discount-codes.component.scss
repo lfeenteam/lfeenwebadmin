@@ -224,7 +224,7 @@
 
   .dot { width: 5px; height: 5px; border-radius: 50%; background: currentColor; }
 
-  &.state-active { background: var(--d3-green-50); color: var(--d3-green-600); border-color: var(--d3-green-200); }
+  &.state-active { background: var(--d3-green-50); color: var(--d3-green-700); border-color: var(--d3-green-200); } // green-600 on green-50 is 3.15:1 (BUG-4601)
   &.state-scheduled { background: var(--d3-blue-50); color: var(--d3-blue-600); border-color: var(--d3-blue-200); }
   &.state-exhausted { background: var(--d3-orange-50); color: var(--d3-orange-600); border-color: var(--d3-orange-200); }
   &.state-expired { background: var(--d3-rose-50); color: var(--d3-rose-600); border-color: var(--d3-rose-200); }

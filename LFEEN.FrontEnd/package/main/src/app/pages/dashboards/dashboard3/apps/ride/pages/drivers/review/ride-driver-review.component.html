@@ -33,15 +33,19 @@
       <span class="rdr-avatar" aria-hidden="true">{{ initials() }}</span>
       <div class="rdr-hero-text">
         <div class="rdr-title-row">
-          <h2 class="rdr-title">{{ d.name }}</h2>
+          <h2 class="rdr-title">{{ displayName() }}</h2>
           <span class="rd-pill" [class]="statusTone(d.statusKey)">{{ statusLabel(d.statusKey) }}</span>
           @if (!canReview()) { <span class="rd-pill is-plain">{{ 'd3.ride.drivers.review.viewOnly' | translate }}</span> }
+          @if (vehicleChange()) { <span class="rd-pill is-warn">{{ 'd3.ride.drivers.vehicleChange.pill.' + vcKind() | translate }}</span> }
         </div>
-        <p class="rdr-meta">
-          @if (vehicleText()) {
-            <span class="rdr-meta-item"><i-tabler name="car" class="icon-14" aria-hidden="true"></i-tabler>{{ vehicleText() }}@if (d.vehicle?.color) { · {{ d.vehicle!.color }} }</span>
+        <!-- Who and in what state only: the car's details live in the vehicle card. -->
+        <p class="rdr-meta rdr-hero-facts">
+          @if (d.canTakeTrips === true) { <span>{{ 'd3.ride.drivers.review.canTakeTrips' | translate }}</span> }
+          @if (d.isVerified === true) { <span>{{ 'd3.ride.drivers.review.verifiedNafath' | translate }}</span> }
+          @else if (d.isVerified === false) { <span class="rdr-bad">{{ 'd3.ride.drivers.review.notVerified' | translate }}</span> }
+          @if (d.statusChangedAtUtc) {
+            <span>{{ (d.statusKey === 'approved' ? 'd3.ride.drivers.review.approvedOn' : 'd3.ride.drivers.review.changedOn') | translate: { date: date(d.statusChangedAtUtc) } }}</span>
           }
-          @if (d.vehicle?.plateNumber) { <span class="rd-plate"><span>{{ d.vehicle!.plateNumber }}</span><b>KSA</b></span> }
         </p>
       </div>
 
@@ -70,7 +74,8 @@
         </div>
       }
 
-      @if (neighbors().total) {
+      <!-- Previous / next in the list this captain was opened from: only when there is somewhere to go -->
+      @if (neighbors().total > 1) {
         <nav class="rdr-queue" [attr.aria-label]="'d3.ride.drivers.review.queue' | translate">
           <button type="button" class="rd-icon-btn" [disabled]="!neighbors().prev" (click)="goTo(neighbors().prev)"
                   [attr.aria-label]="'d3.ride.drivers.review.prev' | translate">
@@ -133,6 +138,15 @@
     @if (d.statusKey === 'closed') {
       <p class="rd-alert is-info"><i-tabler name="info-circle" class="icon-16" aria-hidden="true"></i-tabler>{{ 'd3.ride.drivers.review.closedNote' | translate }}</p>
     }
+    @if (notice(); as n) {
+      <p class="rd-alert is-info rdr-notice" role="status">
+        <i-tabler name="info-circle" class="icon-16" aria-hidden="true"></i-tabler>
+        <span>{{ n }}</span>
+        <button type="button" class="rdr-success-close" (click)="notice.set(null)" [attr.aria-label]="'d3.ride.drivers.close' | translate">
+          <i-tabler name="x" class="icon-14" aria-hidden="true"></i-tabler>
+        </button>
+      </p>
+    }
     @if (d.statusKey === 'pending_review' && expiredDocs().length) {
       <p class="rd-alert is-warn" role="note">
         <i-tabler name="alert-triangle" class="icon-16" aria-hidden="true"></i-tabler>
@@ -140,7 +154,33 @@
       </p>
     }
 
-    <!-- ── Review stages ── -->
+    <!-- ── What needs a decision now: waiting renewals (the page's only amber) ── -->
+    @for (r of pendingRenewals(); track r.type) {
+      <section class="rdr-todo" [attr.aria-label]="'d3.ride.drivers.todo.label' | translate">
+        <span class="rdr-tile is-warn" aria-hidden="true"><i-tabler name="refresh" class="icon-20"></i-tabler></span>
+        <div class="rdr-todo-text">
+          <span class="rdr-todo-eyebrow">{{ 'd3.ride.drivers.todo.eyebrow' | translate }}</span>
+          <h3>{{ 'd3.ride.drivers.todo.renewal' | translate: { doc: docLabel(r.type) } }}</h3>
+          <span>
+            @if (r.expiresOn && r.renewal?.expiresOn) {
+              {{ 'd3.ride.drivers.todo.expiryChange' | translate: { from: date(r.expiresOn), to: date(r.renewal!.expiresOn) } }}
+            }
+            @if (r.number && r.renewal?.number && r.number === r.renewal?.number) { {{ 'd3.ride.drivers.todo.sameNumber' | translate }} }
+            @if (r.renewal?.uploadedAtUtc) { {{ 'd3.ride.drivers.todo.uploaded' | translate: { date: date(r.renewal!.uploadedAtUtc!) } }} }
+          </span>
+        </div>
+        <div class="rdr-todo-actions">
+          <button type="button" class="rd-btn rd-btn-ghost" (click)="openCompare(r.type)">{{ 'd3.ride.drivers.todo.compare' | translate }}</button>
+          @if (canDecideRenewal(r)) {
+            <button type="button" class="rd-btn rd-btn-danger-ghost" (click)="openReason('rejectRenewal', r.type)">{{ 'd3.ride.drivers.review.reject' | translate }}</button>
+            <button type="button" class="rd-btn" (click)="openConfirm('approveRenewal', r.type)">{{ 'd3.ride.drivers.todo.accept' | translate }}</button>
+          }
+        </div>
+      </section>
+    }
+
+    <!-- ── Review stages (only while the request is being reviewed) ── -->
+    @if (showStages()) {
     <section class="rd-card rdr-stages" [attr.aria-label]="'d3.ride.drivers.review.stagesLabel' | translate">
       <ol class="rdr-stage-list">
         @for (st of stages(); track st.key; let last = $last) {
@@ -186,28 +226,145 @@
         </ul>
       }
     </section>
+    }
 
     <div class="rdr-layout">
       <div class="rdr-main">
-        <!-- Identity + vehicle -->
-        <section class="rd-card rdr-facts" [class.is-attention]="categoryAttention()">
-          <div class="rdr-fact">
-            <div class="rdr-card-head">
-              <h3 class="rd-card-title">{{ 'd3.ride.drivers.review.identity' | translate }}</h3>
-              @if (d.isVerified === true) { <span class="rd-pill is-ok">{{ 'd3.ride.drivers.review.verifiedNafath' | translate }}</span> }
-              @else if (d.isVerified === false) { <span class="rd-pill is-bad">{{ 'd3.ride.drivers.review.notVerified' | translate }}</span> }
+        <!-- TAS-3560: the waiting car change, compared with the current car, decided here -->
+        @if (vehicleChange(); as vc) {
+          <section id="rdr-vc" class="rd-card rdr-vc" aria-labelledby="rdr-vc-title">
+            <div class="rdr-vc-head">
+              <span class="rdr-tile is-warn" aria-hidden="true"><i-tabler [name]="vcKind() === 'edit' ? 'pencil' : 'replace'" class="icon-20"></i-tabler></span>
+              <span class="rdr-vc-titles">
+                <h3 id="rdr-vc-title" class="rd-card-title">{{ 'd3.ride.drivers.vehicleChange.title.' + vcKind() | translate }}</h3>
+                <span class="rd-muted">
+                  {{ 'd3.ride.drivers.vehicleChange.subtitle.' + vcKind() | translate }}
+                  @if (vc.submittedAtUtc) { · {{ 'd3.ride.drivers.vehicleChange.submitted' | translate: { date: date(vc.submittedAtUtc, true) } }} }
+                </span>
+              </span>
+              <ul class="rdr-vc-stats" [attr.aria-label]="'d3.ride.drivers.vehicleChange.summary' | translate">
+                <li><b>{{ vcChangedCount() }}</b>{{ 'd3.ride.drivers.vehicleChange.statFields' | translate }}</li>
+                <li><b>{{ vc.files.length }}</b>{{ 'd3.ride.drivers.vehicleChange.statFiles' | translate }}</li>
+              </ul>
             </div>
-            <dl class="rdr-rows">
-              <div><dt>{{ 'd3.ride.drivers.review.name' | translate }}</dt><dd>{{ d.name }}</dd></div>
-              <div><dt>{{ 'd3.ride.drivers.review.idImage' | translate }}</dt><dd class="rd-muted">{{ 'd3.ride.drivers.review.idImageNone' | translate }}</dd></div>
-            </dl>
-          </div>
-          <div class="rdr-fact" id="rdr-vehicle">
-            <div class="rdr-card-head"><h3 class="rd-card-title">{{ 'd3.ride.drivers.review.vehicle' | translate }}</h3></div>
+
+            <p class="rd-alert is-warn" role="note">
+              <i-tabler name="plug-connected-x" class="icon-16" aria-hidden="true"></i-tabler>{{ 'd3.ride.drivers.vehicleChange.offline' | translate }}
+            </p>
+
+            <div class="rdr-vc-table-wrap">
+              <table class="rdr-vc-table">
+                <caption class="rd-sr">{{ 'd3.ride.drivers.vehicleChange.tableCaption' | translate }}</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">{{ 'd3.ride.drivers.vehicleChange.colField' | translate }}</th>
+                    <th scope="col">{{ 'd3.ride.drivers.vehicleChange.colCurrent' | translate }}</th>
+                    <th scope="col">{{ 'd3.ride.drivers.vehicleChange.colNew.' + vcKind() | translate }}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (r of vcRows(); track r.key) {
+                    <tr [class.is-changed]="r.changed">
+                      <th scope="row">{{ 'd3.ride.drivers.vehicleChange.fields.' + r.key | translate }}</th>
+                      <td class="rdr-vc-cur">
+                        @if (r.key === 'plateNumber' && r.cur) { <span class="rd-plate"><span>{{ r.cur }}</span><b>KSA</b></span> }
+                        @else { {{ r.cur || '—' }} }
+                      </td>
+                      <td class="rdr-vc-new">
+                        <span class="rdr-vc-val">
+                          @if (r.key === 'plateNumber' && r.next) { <span class="rd-plate"><span>{{ r.next }}</span><b>KSA</b></span> }
+                          @else { {{ r.next || '—' }} }
+                          @if (r.changed) { <span class="rdr-vc-changed">{{ 'd3.ride.drivers.vehicleChange.changed' | translate }}</span> }
+                        </span>
+                      </td>
+                    </tr>
+                  }
+                  <tr>
+                    <th scope="row">{{ 'd3.ride.drivers.category.label' | translate }}</th>
+                    <td class="rdr-vc-cur">{{ categoryKey() ? categoryName(categoryKey()) : '—' }}</td>
+                    <td class="rdr-vc-new">
+                      <span class="rdr-vc-cat-note" [class.is-warn]="vcCategoryRequired()">
+                        {{ (vcKind() === 'edit' ? 'd3.ride.drivers.vehicleChange.categoryKept' : vcCategoryRequired() ? 'd3.ride.drivers.vehicleChange.categoryOnApprove' : 'd3.ride.drivers.vehicleChange.categoryOptional') | translate }}
+                      </span>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+
+            <div class="rdr-group">
+              <h4 class="rdr-group-title">{{ 'd3.ride.drivers.vehicleChange.filesTitle' | translate }}</h4>
+              <ul class="rdr-vc-files">
+                @for (f of vcFiles(); track f.type) {
+                  <li class="rdr-vc-file" [class.is-new]="!!f.next">
+                    <strong class="rdr-vc-file-name">{{ docLabel(f.type) }}</strong>
+                    <span class="rdr-vc-side">
+                      <small>{{ 'd3.ride.drivers.vehicleChange.colCurrent' | translate }}</small>
+                      @if (f.current; as cur) {
+                        <button type="button" class="rdr-vc-open" (click)="openDocument(cur)" [attr.aria-pressed]="isOpen(cur)"
+                                [attr.aria-label]="'d3.ride.drivers.vehicleChange.viewCurrent' | translate: { doc: docLabel(f.type) }">
+                          @if (cur.isExpired) { <span class="rd-pill is-bad">{{ 'd3.ride.drivers.docState.expired' | translate }}</span> }
+                          @else if (cur.expiresOn) { {{ 'd3.ride.drivers.review.expiresOn' | translate: { date: date(cur.expiresOn) } }} }
+                          @else { {{ 'd3.ride.drivers.vehicleChange.view' | translate }} }
+                        </button>
+                      } @else {
+                        <span class="rd-muted">{{ 'd3.ride.drivers.vehicleChange.notUploaded' | translate }}</span>
+                      }
+                    </span>
+                    <span class="rdr-vc-side">
+                      <small>{{ 'd3.ride.drivers.vehicleChange.newCopy' | translate }}</small>
+                      @if (f.next; as nx) {
+                        <button type="button" class="rdr-vc-open is-new" (click)="openChangeFile(f.type)" [attr.aria-pressed]="isOpen(nx, 'change')"
+                                [attr.aria-label]="'d3.ride.drivers.vehicleChange.viewNew' | translate: { doc: docLabel(f.type) }">
+                          {{ nx.expiresOn ? ('d3.ride.drivers.review.expiresOn' | translate: { date: date(nx.expiresOn) }) : ('d3.ride.drivers.vehicleChange.view' | translate) }}
+                        </button>
+                      } @else {
+                        <span class="rd-muted">{{ 'd3.ride.drivers.vehicleChange.unchanged' | translate }}</span>
+                      }
+                    </span>
+                  </li>
+                }
+              </ul>
+            </div>
+
+            @if (canDecideVehicleChange()) {
+              <div class="rdr-vc-actions">
+                <span class="rd-muted">{{ 'd3.ride.drivers.vehicleChange.decideNote' | translate }}</span>
+                <span class="rdr-vc-buttons">
+                  <button type="button" class="rd-btn rd-btn-danger-ghost" (click)="openReason('rejectVehicleChange')">
+                    <i-tabler name="x" class="icon-16" aria-hidden="true"></i-tabler>{{ 'd3.ride.drivers.vehicleChange.reject' | translate }}
+                  </button>
+                  <button type="button" class="rd-btn rdr-primary" (click)="openVehicleChangeApprove()">
+                    <i-tabler name="check" class="icon-16" aria-hidden="true"></i-tabler>{{ 'd3.ride.drivers.vehicleChange.approve' | translate }}
+                  </button>
+                </span>
+              </div>
+            }
+          </section>
+        }
+
+        <!-- Vehicle: every detail of the car lives here (not in the header) -->
+        <section class="rd-card rdr-vehicle" [class.is-attention]="categoryAttention()">
+          <div id="rdr-vehicle">
+            <div class="rdr-card-head">
+              <h3 class="rd-card-title">{{ 'd3.ride.drivers.review.vehicle' | translate }}</h3>
+              @if (d.carsCount !== null && d.carsCount > 0) {
+                <span class="rd-muted">
+                  {{ (d.carsCount === 1 ? 'd3.ride.drivers.review.oneCar' : 'd3.ride.drivers.review.cars') | translate: { n: d.carsCount } }}
+                  · {{ (d.vehicleChangePending ? 'd3.ride.drivers.review.changePending' : 'd3.ride.drivers.review.noChange') | translate }}
+                </span>
+              }
+            </div>
             @if (d.vehicle; as v) {
+              <div class="rdr-car">
+                <span class="rdr-car-icon" aria-hidden="true"><i-tabler name="car" class="icon-24"></i-tabler></span>
+                <span class="rdr-car-text">
+                  <strong>{{ [v.make, v.model].join(' ').trim() || '—' }}@if (v.year) { · {{ v.year }} }</strong>
+                  @if (v.color) { <span class="rd-muted">{{ 'd3.ride.drivers.review.color' | translate }}: {{ v.color }}</span> }
+                </span>
+                @if (v.plateNumber) { <span class="rd-plate rdr-car-plate"><span>{{ v.plateNumber }}</span><b>KSA</b></span> }
+              </div>
               <dl class="rdr-rows">
-                <div><dt>{{ 'd3.ride.drivers.review.makeModel' | translate }}</dt><dd>{{ [v.make, v.model].join(' ').trim() || '—' }}@if (v.year) { · {{ v.year }} }</dd></div>
-                <div><dt>{{ 'd3.ride.drivers.review.color' | translate }}</dt><dd>{{ v.color || '—' }}</dd></div>
                 <!-- TAS-3536: the car's category -->
                 <div class="rdr-cat-row">
                   <dt>{{ 'd3.ride.drivers.category.label' | translate }}</dt>
@@ -231,8 +388,13 @@
                 </div>
               </dl>
             } @else {
-              <p class="rd-muted">{{ 'd3.ride.drivers.review.noVehicle' | translate }}</p>
-              <p class="rd-muted rdr-cat-after">{{ 'd3.ride.drivers.category.afterVehicle' | translate }}</p>
+              <div class="rdr-empty">
+                <span class="rdr-tile" aria-hidden="true"><i-tabler name="car" class="icon-20"></i-tabler></span>
+                <span class="rdr-empty-text">
+                  <strong>{{ 'd3.ride.drivers.review.noVehicle' | translate }}</strong>
+                  <span class="rd-muted rdr-cat-after">{{ 'd3.ride.drivers.category.afterVehicle' | translate }}</span>
+                </span>
+              </div>
             }
           </div>
 
@@ -307,16 +469,23 @@
         <section class="rd-card rdr-docs" aria-labelledby="rdr-docs-title">
           <div class="rdr-card-head">
             <h3 id="rdr-docs-title" class="rd-card-title">{{ 'd3.ride.drivers.review.documents' | translate }} <span class="rdr-count">{{ d.documents.length }}</span></h3>
-            <span class="rd-muted">{{ 'd3.ride.drivers.review.documentsHint' | translate }}</span>
+            <!-- One line instead of a "valid" pill on every document -->
+            @if (missingDocs().length) {
+              <span class="rdr-docs-sum is-warn"><i-tabler name="alert-triangle" class="icon-14" aria-hidden="true"></i-tabler>{{ 'd3.ride.drivers.review.docsMissing' | translate: { docs: missingDocsText() } }}</span>
+            } @else if (docsSummary().problems) {
+              <span class="rdr-docs-sum is-warn"><i-tabler name="alert-triangle" class="icon-14" aria-hidden="true"></i-tabler>{{ 'd3.ride.drivers.review.docsProblems' | translate: { n: docsSummary().problems } }}</span>
+            } @else if (docsSummary().total && docsSummary().nearest) {
+              <span class="rdr-docs-sum"><i-tabler name="check" class="icon-14" aria-hidden="true"></i-tabler>{{ 'd3.ride.drivers.review.docsAllValid' | translate: { n: docsSummary().total, date: date(docsSummary().nearest) } }}</span>
+            }
           </div>
           @for (g of groups(); track g.key) {
             <div class="rdr-group">
               <h4 class="rdr-group-title">{{ 'd3.ride.drivers.groups.' + g.key | translate }}</h4>
               <ul class="rdr-doc-list" [class.is-photos]="g.key === 'photos'">
                 @for (doc of g.docs; track doc.type) {
-                  @let st = docState(doc);
+                  @let warn = docWarn(doc);
                   @let kind = thumbKind(doc.type);
-                  <li class="rdr-doc" [class.is-photo]="g.key === 'photos'" [class.is-open]="isOpen(doc)" [class.has-renewal]="doc.renewal?.status === 'pending'">
+                  <li class="rdr-doc" [class.is-photo]="g.key === 'photos'" [class.is-open]="isOpen(doc)">
                     <div class="rdr-doc-row">
                       <button type="button" class="rdr-doc-main" (click)="openDocument(doc)" [attr.aria-pressed]="isOpen(doc)"
                               [attr.aria-label]="'d3.ride.drivers.review.viewOf' | translate: { doc: docLabel(doc.type) }">
@@ -335,7 +504,12 @@
                             <span class="rd-muted">@if (doc.number) { {{ doc.number }} · }{{ fileKind(doc) }}@if (doc.sizeBytes) { · {{ size(doc.sizeBytes) }} }</span>
                           }
                         </span>
-                        <span class="rd-pill" [class]="st.tone">{{ 'd3.ride.drivers.docState.' + st.key | translate: st.params }}</span>
+                        @if (doc.renewal?.status === 'pending') { <span class="rdr-doc-note">{{ 'd3.ride.drivers.review.renewalUploaded' | translate }}</span> }
+                        @if (warn) {
+                          <span class="rd-pill" [class]="warn.tone">{{ 'd3.ride.drivers.docState.' + warn.key | translate: warn.params }}</span>
+                        } @else if (doc.expiresOn && g.key !== 'photos') {
+                          <span class="rdr-doc-when">{{ 'd3.ride.drivers.review.expiresOn' | translate: { date: date(doc.expiresOn) } }}</span>
+                        }
                       </button>
                       @if (canRejectDocument(doc)) {
                         <button type="button" class="rdr-doc-reject" (click)="openReason('rejectDocument', doc.type)"
@@ -347,85 +521,118 @@
                     @if (doc.isRejected && doc.rejectionReason) {
                       <p class="rdr-doc-reason">{{ doc.rejectionReason }}</p>
                     }
-                    @if (doc.renewal; as r) {
-                      @if (r.status === 'pending') {
-                        <div class="rdr-renewal">
-                          <span class="rdr-renewal-icon" aria-hidden="true"><i-tabler name="refresh" class="icon-14"></i-tabler></span>
-                          <span class="rdr-renewal-text">
-                            <strong>{{ 'd3.ride.drivers.review.renewalPending' | translate }}</strong>
-                            @if (r.expiresOn) { · {{ 'd3.ride.drivers.review.renewalExpires' | translate: { date: date(r.expiresOn) } }} }
-                          </span>
-                          <button type="button" class="rd-btn rd-btn-sm rd-btn-ghost" [class.is-active]="isOpen(doc, 'renewal')" (click)="openDocument(doc, 'renewal')">
-                            {{ 'd3.ride.drivers.review.renewalFile' | translate }}
-                          </button>
-                          @if (canDecideRenewal(doc)) {
-                            <button type="button" class="rd-btn rd-btn-sm" (click)="openConfirm('approveRenewal', doc.type)">{{ 'd3.ride.drivers.review.accept' | translate }}</button>
-                            <button type="button" class="rd-btn rd-btn-sm rd-btn-danger-ghost" (click)="openReason('rejectRenewal', doc.type)">{{ 'd3.ride.drivers.review.reject' | translate }}</button>
-                          }
-                        </div>
-                      } @else {
-                        <p class="rdr-doc-reason is-mute">
-                          {{ 'd3.ride.drivers.review.renewalRejected' | translate }}
-                          @if (r.rejectionReason) { <span>— {{ r.rejectionReason }}</span> }
-                        </p>
-                      }
+                    <!-- A waiting renewal is decided from the bar at the top; a rejected one keeps its note. -->
+                    @if (doc.renewal?.status === 'rejected') {
+                      <p class="rdr-doc-reason is-mute">
+                        {{ 'd3.ride.drivers.review.renewalRejected' | translate }}
+                        @if (doc.renewal!.rejectionReason) { <span>— {{ doc.renewal!.rejectionReason }}</span> }
+                      </p>
                     }
                   </li>
                 }
               </ul>
             </div>
           } @empty {
-            <p class="rd-muted">{{ 'd3.ride.drivers.review.noDocuments' | translate }}</p>
+            <div class="rdr-empty">
+              <span class="rdr-tile" aria-hidden="true"><i-tabler name="file-off" class="icon-20"></i-tabler></span>
+              <span class="rdr-empty-text"><strong>{{ 'd3.ride.drivers.review.noDocuments' | translate }}</strong></span>
+            </div>
           }
         </section>
 
-        <!-- Decision log -->
-        <section class="rd-card" aria-labelledby="rdr-log-title">
+        <!-- Identity (Nafath): settled once verified, so it comes last -->
+        <section class="rd-card rdr-identity" aria-labelledby="rdr-id-title">
           <div class="rdr-card-head">
-            <h3 id="rdr-log-title" class="rd-card-title">{{ 'd3.ride.drivers.review.decisions' | translate }}</h3>
-            <span class="rd-muted">{{ 'd3.ride.drivers.review.decisionsHint' | translate }}</span>
+            <h3 id="rdr-id-title" class="rd-card-title">{{ 'd3.ride.drivers.review.identity' | translate }}</h3>
+            @if (d.isVerified === true) { <span class="rd-pill is-ok">{{ 'd3.ride.drivers.review.verifiedNafath' | translate }}</span> }
+            @else if (d.isVerified === false) { <span class="rd-pill is-bad">{{ 'd3.ride.drivers.review.notVerified' | translate }}</span> }
           </div>
-          <ol class="rdr-log">
-            @for (x of d.decisions; track $index; let last = $last) {
-              <li>
-                <span class="rdr-log-rail" aria-hidden="true">
-                  <span class="rdr-log-avatar">{{ decisionInitials(x.reviewedBy) }}</span>
-                  @if (!last) { <span class="rdr-log-line"></span> }
-                </span>
-                <span class="rdr-log-body">
-                  <span class="rdr-log-top">
-                    <strong><span class="rdr-log-dot" [class.is-bad]="x.action.includes('reject') || x.action === 'suspend'"></span>{{ decisionLabel(x.action) }}@if (x.documentType) { · {{ docLabel(x.documentType) }} }@if (x.categoryKey) { · {{ categoryName(x.categoryKey) }} }</strong>
-                    <small>{{ x.reviewedBy || '—' }} · {{ date(x.decidedAtUtc, true) }}</small>
-                  </span>
-                  @if (x.reason) { <span class="rdr-log-reason">{{ x.reason }}</span> }
-                  @if (x.statusBefore && x.statusAfter && x.statusBefore !== x.statusAfter) {
-                    <small class="rdr-log-change">{{ statusLabel(x.statusBefore) }} ← {{ statusLabel(x.statusAfter) }}</small>
-                  }
-                </span>
-              </li>
-            } @empty {
-              <li class="rd-muted">{{ 'd3.ride.drivers.review.noDecisions' | translate }}</li>
-            }
-          </ol>
+          <!-- One fact per row, like the other cards -->
+          <dl class="rdr-rows">
+            <div><dt>{{ 'd3.ride.drivers.review.nameAr' | translate }}</dt><dd>{{ d.name }}</dd></div>
+            @if (d.nameEn) { <div><dt>{{ 'd3.ride.drivers.review.nameEn' | translate }}</dt><dd><bdi dir="ltr">{{ d.nameEn }}</bdi></dd></div> }
+            <div><dt>{{ 'd3.ride.drivers.review.idImage' | translate }}</dt><dd class="rdr-id-none">{{ 'd3.ride.drivers.review.idImageNone' | translate }}</dd></div>
+          </dl>
         </section>
       </div>
 
-      <!-- ── Side viewer: the document next to the data ── -->
+      <!-- ── Side: the document next to the data, then the decision log ── -->
       <aside class="rdr-side">
+        <!-- Decision log (shown under the viewer: order in CSS, so the viewer stays first) -->
+        <section class="rd-card rdr-log-card" aria-labelledby="rdr-log-title">
+          <div class="rdr-card-head">
+            <h3 id="rdr-log-title" class="rd-card-title">{{ 'd3.ride.drivers.review.decisions' | translate }}</h3>
+            <span class="rd-muted">
+              @if (d.decisions.length) { {{ 'd3.ride.drivers.review.decisionsCount' | translate: { n: d.decisions.length } }} · }
+              {{ 'd3.ride.drivers.review.decisionsPrivate' | translate }}
+            </span>
+          </div>
+          <!-- The newest few, grouped by day; the rest behind "Show all" -->
+          @for (g of logGroups(); track g.day) {
+            <div class="rdr-log-day">
+              <h4 class="rdr-log-day-title">{{ g.day }}</h4>
+              <ol class="rdr-log">
+                @for (x of g.items; track $index) {
+                  @let tone = x.action.includes('reject') || x.action === 'suspend' ? 'is-bad' : x.action === 'approve' || x.action === 'reinstate' || x.action === 'renewal_approved' || x.action === 'vehicle_change_approved' ? 'is-ok' : '';
+                  <li>
+                    <span class="rdr-log-dot" [class]="tone" aria-hidden="true"></span>
+                    <span class="rdr-log-body">
+                      <span class="rdr-log-top">
+                        <strong>{{ decisionLabel(x.action) }}@if (x.documentType) { · {{ docLabel(x.documentType) }} }@if (x.categoryKey) { · {{ categoryName(x.categoryKey) }} }</strong>
+                        <small>{{ timeLabel(x.decidedAtUtc) }}</small>
+                      </span>
+                      @if (x.reason) { <span class="rdr-log-reason">{{ x.reason }}</span> }
+                      <small class="rdr-log-meta">
+                        {{ x.reviewedBy || '—' }}
+                        @if (x.statusBefore && x.statusAfter && x.statusBefore !== x.statusAfter) {
+                          · {{ 'd3.ride.drivers.review.statusChange' | translate: { from: statusLabel(x.statusBefore), to: statusLabel(x.statusAfter) } }}
+                        }
+                      </small>
+                    </span>
+                  </li>
+                }
+              </ol>
+            </div>
+          } @empty {
+            <div class="rdr-empty">
+              <span class="rdr-tile" aria-hidden="true"><i-tabler name="history" class="icon-20"></i-tabler></span>
+              <span class="rdr-empty-text"><strong>{{ 'd3.ride.drivers.review.noDecisions' | translate }}</strong></span>
+            </div>
+          }
+          @if (d.decisions.length > logPreview) {
+            <button type="button" class="rdr-toggle rdr-log-more" (click)="logOpen.set(!logOpen())" [attr.aria-expanded]="logOpen()">
+              {{ (logOpen() ? 'd3.ride.drivers.review.decisionsLess' : 'd3.ride.drivers.review.decisionsAll') | translate: { n: d.decisions.length } }}
+              <i-tabler [name]="logOpen() ? 'chevron-up' : 'chevron-down'" class="icon-14" aria-hidden="true"></i-tabler>
+            </button>
+          }
+          @if (logOpen() && d.decisions.length >= logMax) {
+            <p class="rd-muted rdr-log-capped">{{ 'd3.ride.drivers.review.decisionsCapped' | translate: { n: logMax } }}</p>
+          }
+        </section>
+
         <section class="rd-card rdr-viewer" [attr.aria-label]="'d3.ride.drivers.viewer.label' | translate">
           @if (viewer(); as v) {
             @let vd = viewerDoc();
             <div class="rdr-viewer-head">
               <span class="rdr-viewer-titles">
-                <strong>{{ docLabel(v.type) }}@if (v.source === 'renewal') { · {{ 'd3.ride.drivers.viewer.renewal' | translate }} }</strong>
-                @if (vd) {
-                  @let vst = docState(vd);
+                <strong>{{ docLabel(v.type) }}@if (v.source === 'renewal') { · {{ 'd3.ride.drivers.viewer.renewal' | translate }} }@if (v.source === 'change') { · {{ 'd3.ride.drivers.vehicleChange.newCopy' | translate }} }</strong>
+                @if (v.source === 'change') {
+                  @if (changeFileOf(v.type); as cf) {
+                    <span class="rdr-viewer-meta">
+                      {{ fileKind(cf) }}@if (cf.sizeBytes) { · {{ size(cf.sizeBytes) }} }
+                      @if (cf.expiresOn) { · {{ 'd3.ride.drivers.review.expiresOn' | translate: { date: date(cf.expiresOn) } }} }
+                    </span>
+                  }
+                } @else if (vd) {
+                  @let vwarn = docWarn(vd);
                   <span class="rdr-viewer-meta">
-                    {{ fileKind(vd) }}@if (vd.sizeBytes) { · {{ size(vd.sizeBytes) }} }
-                    @if (v.source === 'renewal' && vd.renewal?.expiresOn) {
-                      <span class="rd-pill is-ok">{{ 'd3.ride.drivers.docState.validUntil' | translate: { date: date(vd.renewal!.expiresOn) } }}</span>
+                    @if (v.source === 'renewal') {
+                      {{ fileKind(vd) }}@if (vd.renewal?.sizeBytes) { · {{ size(vd.renewal!.sizeBytes) }} }
+                      @if (vd.renewal?.expiresOn) { · {{ 'd3.ride.drivers.review.expiresOn' | translate: { date: date(vd.renewal!.expiresOn) } }} }
                     } @else {
-                      <span class="rd-pill" [class]="vst.tone">{{ 'd3.ride.drivers.docState.' + vst.key | translate: vst.params }}</span>
+                      {{ fileKind(vd) }}@if (vd.sizeBytes) { · {{ size(vd.sizeBytes) }} }
+                      @if (vwarn) { <span class="rd-pill" [class]="vwarn.tone">{{ 'd3.ride.drivers.docState.' + vwarn.key | translate: vwarn.params }}</span> }
+                      @else if (vd.expiresOn) { · {{ 'd3.ride.drivers.review.expiresOn' | translate: { date: date(vd.expiresOn) } }} }
                     }
                   </span>
                 }
@@ -435,6 +642,24 @@
                 <i-tabler name="external-link" class="icon-16" aria-hidden="true"></i-tabler>
               </button>
             </div>
+            <!-- A document with a waiting renewal: switch between the two copies here -->
+            @if (vd?.renewal?.status === 'pending') {
+              <div class="rdr-tabs" role="group" [attr.aria-label]="'d3.ride.drivers.viewer.copies' | translate">
+                <button type="button" [class.is-on]="v.source === 'document'" [attr.aria-pressed]="v.source === 'document'"
+                        (click)="openDocument(vd!, 'document')">{{ 'd3.ride.drivers.viewer.current' | translate }}</button>
+                <button type="button" [class.is-on]="v.source === 'renewal'" [attr.aria-pressed]="v.source === 'renewal'"
+                        (click)="openDocument(vd!, 'renewal')">{{ 'd3.ride.drivers.viewer.renewal' | translate }}</button>
+              </div>
+            }
+            <!-- TAS-3560: a type the waiting car change sends: switch between the approved copy and the request's -->
+            @if (vd && changeFileOf(v.type)) {
+              <div class="rdr-tabs" role="group" [attr.aria-label]="'d3.ride.drivers.viewer.copies' | translate">
+                <button type="button" [class.is-on]="v.source === 'document'" [attr.aria-pressed]="v.source === 'document'"
+                        (click)="openDocument(vd!, 'document')">{{ 'd3.ride.drivers.viewer.current' | translate }}</button>
+                <button type="button" [class.is-on]="v.source === 'change'" [attr.aria-pressed]="v.source === 'change'"
+                        (click)="openChangeFile(v.type)">{{ 'd3.ride.drivers.vehicleChange.newCopy' | translate }}</button>
+              </div>
+            }
             <div class="rdr-viewer-body">
               @if (v.loading) {
                 <span class="rd-spinner is-dark" role="status" [attr.aria-label]="'d3.ride.drivers.viewer.loading' | translate"></span>
@@ -448,26 +673,20 @@
                 <p class="rd-muted">{{ 'd3.ride.drivers.viewer.noPreview' | translate }}</p>
               }
             </div>
-            <div class="rdr-strip" role="group" [attr.aria-label]="'d3.ride.drivers.review.documents' | translate">
-              @for (sd of docOrder(); track sd.type; let i = $index) {
-                <button type="button" class="rdr-strip-item" [attr.data-kind]="thumbKind(sd.type)"
-                        [class.is-open]="isOpen(sd)" [class.is-bad]="sd.isRejected || sd.isExpired" [class.is-warn]="sd.renewal?.status === 'pending'"
-                        [attr.aria-pressed]="isOpen(sd)" [attr.aria-label]="docLabel(sd.type)" [attr.title]="docLabel(sd.type)" (click)="openDocument(sd)">
-                  <span aria-hidden="true">{{ i + 1 }}</span>
-                </button>
-              }
-            </div>
+            <!-- The document list itself drives the viewer (no separate filmstrip) -->
             <div class="rdr-viewer-foot">
+              <!-- The ← → shortcut is told in each button's tooltip, not as key caps that look like buttons -->
               <button type="button" class="rd-icon-btn" (click)="openRelative(-1)" [disabled]="viewerIndex() <= 0"
-                      [attr.aria-label]="'d3.ride.drivers.viewer.prev' | translate">
+                      [attr.aria-label]="'d3.ride.drivers.viewer.prev' | translate"
+                      [attr.title]="('d3.ride.drivers.viewer.prev' | translate) + ' (' + navKey(false) + ')'">
                 <i-tabler name="chevron-right" class="icon-16 rd-flip" aria-hidden="true"></i-tabler>
               </button>
               <span class="rd-muted">{{ 'd3.ride.drivers.viewer.position' | translate: { n: viewerIndex() + 1, total: docOrder().length } }}</span>
               <button type="button" class="rd-icon-btn" (click)="openRelative(1)" [disabled]="viewerIndex() >= docOrder().length - 1"
-                      [attr.aria-label]="'d3.ride.drivers.viewer.next' | translate">
+                      [attr.aria-label]="'d3.ride.drivers.viewer.next' | translate"
+                      [attr.title]="('d3.ride.drivers.viewer.next' | translate) + ' (' + navKey(true) + ')'">
                 <i-tabler name="chevron-left" class="icon-16 rd-flip" aria-hidden="true"></i-tabler>
               </button>
-              <span class="rdr-keys" aria-hidden="true"><kbd>←</kbd><kbd>→</kbd></span>
               <span class="rdr-spacer"></span>
               @if (vd && v.source === 'document' && canRejectDocument(vd)) {
                 <button type="button" class="rd-btn rd-btn-sm rd-btn-danger-ghost" (click)="openReason('rejectDocument', vd.type)">
@@ -477,7 +696,7 @@
             </div>
           } @else {
             <div class="rdr-viewer-empty">
-              <i-tabler name="file-text" class="icon-24" aria-hidden="true"></i-tabler>
+              <span class="rdr-tile is-lg" aria-hidden="true"><i-tabler name="file-text" class="icon-24"></i-tabler></span>
               <span>{{ (docOrder().length ? 'd3.ride.drivers.viewer.pick' : 'd3.ride.drivers.review.noDocuments') | translate }}</span>
             </div>
           }
@@ -536,8 +755,69 @@
   <div class="rd-scrim" aria-hidden="true" (click)="closeConfirm()"></div>
   <div class="rd-dialog" role="alertdialog" aria-modal="true" aria-labelledby="rdr-confirm-title" aria-describedby="rdr-confirm-body"
        cdkTrapFocus [cdkTrapFocusAutoCapture]="true" (keydown.escape)="closeConfirm()">
-    <h2 id="rdr-confirm-title">{{ 'd3.ride.drivers.confirm.' + cd.action + '.title' | translate: { name: detail()?.name, doc: cd.type ? docLabel(cd.type) : '' } }}</h2>
-    <p id="rdr-confirm-body" class="rd-dialog-sub">{{ 'd3.ride.drivers.confirm.' + cd.action + '.body' | translate }}</p>
+    <h2 id="rdr-confirm-title">{{ confirmCopy(cd.action) + '.title' | translate: { name: detail()?.name, doc: cd.type ? docLabel(cd.type) : '' } }}</h2>
+    <p id="rdr-confirm-body" class="rd-dialog-sub">{{ confirmCopy(cd.action) + '.body' | translate }}</p>
+    <!-- TAS-3560: the car change: from → to, then its category (required for a replacement while one is active) -->
+    @if (cd.action === 'approveVehicleChange' && vehicleChange(); as vc) {
+      <div class="rdr-vc-sum">
+        <span class="rdr-vc-sum-side">
+          <small>{{ 'd3.ride.drivers.vehicleChange.colCurrent' | translate }}</small>
+          <strong>{{ vehicleText() || '—' }}@if (detail()?.vehicle?.color) { · {{ detail()!.vehicle!.color }} }</strong>
+          @if (detail()?.vehicle?.plateNumber) { <span class="rd-plate"><span>{{ detail()!.vehicle!.plateNumber }}</span><b>KSA</b></span> }
+        </span>
+        <i-tabler name="arrow-left" class="icon-16 rd-flip rdr-vc-sum-arrow" aria-hidden="true"></i-tabler>
+        <span class="rdr-vc-sum-side is-new">
+          <small>{{ 'd3.ride.drivers.vehicleChange.colNew.' + vcKind() | translate }}</small>
+          <strong>{{ vcText() || '—' }}@if (vc.color) { · {{ vc.color }} }</strong>
+          @if (vc.plateNumber) { <span class="rd-plate"><span>{{ vc.plateNumber }}</span><b>KSA</b></span> }
+        </span>
+      </div>
+
+      @if (activeCategories().length) {
+        <fieldset class="rdr-vc-cats" aria-describedby="rdr-vc-cat-hint">
+          <legend class="rdr-vc-cat-legend">
+            {{ 'd3.ride.drivers.vehicleChange.categoryTitle.' + vcKind() | translate }}
+            <span class="rd-pill" [class.is-bad]="vcCategoryRequired()" [class.is-plain]="!vcCategoryRequired()">
+              {{ (vcCategoryRequired() ? 'd3.ride.drivers.vehicleChange.required' : 'd3.ride.drivers.vehicleChange.optional') | translate }}
+            </span>
+          </legend>
+          <div class="rdr-cat-cards">
+            @if (vcKind() === 'edit') {
+              <label class="rdr-cat-card" [class.is-on]="vcCategory() === ''">
+                <input type="radio" class="rd-sr" name="rdr-vc-category" value="" [checked]="vcCategory() === ''" [disabled]="busy()" (change)="pickVcCategory('')">
+                <span class="rdr-cat-icon" aria-hidden="true"><i-tabler name="lock" class="icon-20"></i-tabler></span>
+                <span class="rdr-cat-text">
+                  <strong>{{ 'd3.ride.drivers.vehicleChange.keepCategory' | translate }}</strong>
+                  <small>{{ categoryKey() ? categoryName(categoryKey()) : ('d3.ride.drivers.category.none' | translate) }}</small>
+                </span>
+                <span class="rdr-cat-check" aria-hidden="true"><i-tabler name="check" class="icon-14"></i-tabler></span>
+              </label>
+            }
+            @for (c of vcCategoryOptions(); track c.key) {
+              <label class="rdr-cat-card" [class.is-on]="vcCategory() === c.key">
+                <input type="radio" class="rd-sr" name="rdr-vc-category" [value]="c.key" [checked]="vcCategory() === c.key" [disabled]="busy()" (change)="pickVcCategory(c.key)">
+                <span class="rdr-cat-icon" aria-hidden="true"><i-tabler [name]="c.seats > 4 ? 'bus' : 'car'" class="icon-20"></i-tabler></span>
+                <span class="rdr-cat-text">
+                  <strong>{{ categoryName(c.key) }}</strong>
+                  @if (categorySeats(c.key); as seats) { <small>{{ seats }}</small> }
+                </span>
+                <span class="rdr-cat-check" aria-hidden="true"><i-tabler name="check" class="icon-14"></i-tabler></span>
+              </label>
+            }
+          </div>
+          <p id="rdr-vc-cat-hint" class="rd-muted rdr-vc-cat-hint">{{ 'd3.ride.drivers.vehicleChange.categoryHint.' + vcKind() | translate }}</p>
+        </fieldset>
+      } @else if (categoriesFailed()) {
+        <p class="rd-alert is-warn" role="alert">
+          <i-tabler name="alert-triangle" class="icon-16" aria-hidden="true"></i-tabler>
+          <span>{{ 'd3.ride.drivers.category.loadFailed' | translate }}
+            <button type="button" class="rdr-ready-link" (click)="loadCategories()">{{ 'd3.ride.drivers.retry' | translate }}</button></span>
+        </p>
+      }
+      @if (vcCategoryError(); as m) {
+        <p class="rd-alert" role="alert"><i-tabler name="alert-triangle" class="icon-16" aria-hidden="true"></i-tabler>{{ m }}</p>
+      }
+    }
     @if (cd.action === 'approve' && detail()?.vehicle; as v) {
       <dl class="rdr-confirm-sum">
         <div><dt>{{ 'd3.ride.drivers.list.cols.vehicle' | translate }}</dt><dd>{{ vehicleText() || '—' }}</dd></div>
@@ -554,8 +834,79 @@
       <button type="button" class="rd-btn rd-btn-ghost" (click)="closeConfirm()" [disabled]="busy()">{{ 'd3.ride.drivers.cancel' | translate }}</button>
       <button type="button" class="rd-btn" (click)="submitConfirm()" [disabled]="busy()">
         @if (busy()) { <span class="rd-spinner" aria-hidden="true"></span> }
-        {{ 'd3.ride.drivers.confirm.' + cd.action + '.cta' | translate }}
+        {{ confirmCopy(cd.action) + '.cta' | translate }}
       </button>
+    </div>
+  </div>
+}
+
+<!-- ═════ Renewal comparison: the current copy next to the renewed one ═════ -->
+@if (compare(); as c) {
+  @let cdoc = compareDoc();
+  <div class="rd-scrim" aria-hidden="true" (click)="closeCompare()"></div>
+  <div class="rd-dialog rdr-compare" role="dialog" aria-modal="true" aria-labelledby="rdr-compare-title"
+       cdkTrapFocus [cdkTrapFocusAutoCapture]="true" (keydown.escape)="closeCompare()">
+    <div class="rd-dialog-head">
+      <span class="rd-dialog-titles">
+        <h2 id="rdr-compare-title">{{ 'd3.ride.drivers.compare.title' | translate: { doc: docLabel(c.type) } }}</h2>
+        <span class="rd-dialog-sub">{{ displayName() }}@if (cdoc?.renewal?.uploadedAtUtc) { · {{ 'd3.ride.drivers.todo.uploaded' | translate: { date: date(cdoc!.renewal!.uploadedAtUtc!) } }} }</span>
+      </span>
+      <button type="button" class="rd-icon-btn" (click)="closeCompare()" [attr.aria-label]="'d3.ride.drivers.close' | translate">
+        <i-tabler name="x" class="icon-16" aria-hidden="true"></i-tabler>
+      </button>
+    </div>
+
+    <div class="rdr-compare-panes">
+      @for (side of ['current', 'renewal']; track side) {
+        @let s = side === 'current' ? c.current : c.renewal;
+        @let isNew = side === 'renewal';
+        <section class="rdr-compare-pane" [class.is-new]="isNew" [attr.aria-label]="'d3.ride.drivers.compare.' + side | translate">
+          <h3>
+            {{ 'd3.ride.drivers.compare.' + side | translate }}
+            <span class="rd-pill" [class.is-ok]="isNew">{{ (isNew ? 'd3.ride.drivers.compare.waiting' : 'd3.ride.drivers.compare.approved') | translate }}</span>
+          </h3>
+          <div class="rdr-compare-file">
+            @if (s.loading) {
+              <span class="rd-spinner is-dark" role="status" [attr.aria-label]="'d3.ride.drivers.viewer.loading' | translate"></span>
+            } @else if (s.error) {
+              <p class="rd-alert"><i-tabler name="alert-triangle" class="icon-16" aria-hidden="true"></i-tabler>{{ s.error }}</p>
+            } @else if (s.kind === 'image') {
+              <img [src]="s.imageUrl" [alt]="docLabel(c.type)">
+            } @else if (s.kind === 'pdf') {
+              <iframe [src]="s.frameUrl" [title]="docLabel(c.type)"></iframe>
+            } @else {
+              <p class="rd-muted">{{ 'd3.ride.drivers.viewer.noPreview' | translate }}</p>
+            }
+          </div>
+          @if (cdoc) {
+            @let num = isNew ? cdoc.renewal?.number : cdoc.number;
+            @let exp = isNew ? cdoc.renewal?.expiresOn : cdoc.expiresOn;
+            @let up = isNew ? cdoc.renewal?.uploadedAtUtc : cdoc.uploadedAtUtc;
+            @let bytes = isNew ? cdoc.renewal?.sizeBytes : cdoc.sizeBytes;
+            <dl class="rdr-rows">
+              @if (num) {
+                <div><dt>{{ 'd3.ride.drivers.compare.number' | translate }}</dt>
+                  <dd><span dir="ltr">{{ num }}</span>@if (isNew && num === cdoc.number) { <small class="rd-muted">{{ 'd3.ride.drivers.compare.unchanged' | translate }}</small> }</dd></div>
+              }
+              <div><dt>{{ 'd3.ride.drivers.compare.expiry' | translate }}</dt>
+                <dd><span [class.rdr-diff]="isNew && exp !== cdoc.expiresOn">{{ date(exp ?? null) }}</span></dd></div>
+              @if (bytes) { <div><dt>{{ 'd3.ride.drivers.compare.file' | translate }}</dt><dd>{{ size(bytes) }}</dd></div> }
+              @if (up) { <div><dt>{{ 'd3.ride.drivers.compare.uploaded' | translate }}</dt><dd>{{ date(up) }}</dd></div> }
+            </dl>
+          }
+        </section>
+      }
+    </div>
+
+    <div class="rdr-compare-foot">
+      <p class="rd-muted">{{ 'd3.ride.drivers.compare.note' | translate }}</p>
+      <div class="rd-dialog-actions">
+        <button type="button" class="rd-btn rd-btn-ghost" (click)="closeCompare()">{{ 'd3.ride.drivers.cancel' | translate }}</button>
+        @if (cdoc && canDecideRenewal(cdoc)) {
+          <button type="button" class="rd-btn rd-btn-danger-ghost" (click)="decideFromCompare(false)">{{ 'd3.ride.drivers.compare.reject' | translate }}</button>
+          <button type="button" class="rd-btn" (click)="decideFromCompare(true)">{{ 'd3.ride.drivers.todo.accept' | translate }}</button>
+        }
+      </div>
     </div>
   </div>
 }

@@ -528,11 +528,11 @@ i-tabler {
 
   &.is-on {
     background: $solid;
-    .rz-knob { transform: translateX(-16px); }
+    // Logical side only: follows the switch's own direction, never a [dir] further up the page,
+    // so the knob can't slide out of the track in Arabic (40 − 18 − 3 = 19).
+    .rz-knob { inset-inline-start: 19px; }
   }
 }
-
-:host-context([dir='ltr']) .rz-switch.is-on .rz-knob { transform: translateX(16px); }
 
 .rz-knob {
   position: absolute;
@@ -543,7 +543,7 @@ i-tabler {
   border-radius: 50%;
   background: #fff;
   box-shadow: 0 1px 3px rgba(17, 17, 16, 0.3);
-  transition: transform 350ms $spring;
+  transition: inset-inline-start 350ms $spring;
 }
 
 // ── Categories (design A-017): the rider's order is the list; a live phone beside it ──
@@ -914,6 +914,8 @@ i-tabler {
 }
 
 .rz-dialog {
+  // Takes focus only as a last resort after a failed save; no ring around the whole dialog.
+  &:focus { outline: none; }
   display: flex;
   flex-direction: column;
   width: min(560px, 100%);

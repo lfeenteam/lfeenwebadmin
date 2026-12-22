@@ -1,0 +1,298 @@
+<section class="rt" [attr.aria-busy]="status() === 'loading' || listLoading()">
+  @if (status() === 'unavailable' || status() === 'forbidden' || status() === 'error') {
+    <div class="rd-card rd-blocker" role="alert">
+      <span class="rd-blocker-icon" [attr.data-tone]="status()" aria-hidden="true">
+        <i-tabler [name]="status() === 'unavailable' ? 'plug-connected-x' : status() === 'forbidden' ? 'lock' : 'alert-triangle'" class="icon-24"></i-tabler>
+      </span>
+      <h2>{{ 'd3.ride.trips.blocker.' + status() + '.title' | translate }}</h2>
+      <p>{{ 'd3.ride.trips.blocker.' + status() + '.text' | translate }}</p>
+      @if (status() === 'forbidden') {
+        <span class="rt-perm">RideTrips.View</span>
+      } @else {
+        <button type="button" class="rd-btn" (click)="retry()">
+          <i-tabler name="refresh" class="icon-16" aria-hidden="true"></i-tabler>{{ 'd3.ride.trips.retry' | translate }}
+        </button>
+      }
+    </div>
+  } @else {
+    <div class="rt-inner">
+      <header class="rt-head">
+        <div class="rt-titles">
+          <div class="rt-title-row">
+            <h2 class="rt-title">{{ 'd3.ride.trips.title' | translate }}</h2>
+            @if (localData) { <span class="rd-pill is-warn">{{ 'd3.ride.trips.localData' | translate }}</span> }
+          </div>
+          <p class="rt-subtitle">{{ 'd3.ride.trips.subtitle' | translate }}</p>
+        </div>
+        <div class="rt-head-actions">
+          @if (updatedText()) { <span class="rd-muted" aria-live="polite">{{ updatedText() }}</span> }
+          <button type="button" class="rd-btn rd-btn-ghost" (click)="refresh()" [disabled]="listLoading()">
+            <i-tabler name="refresh" class="icon-16" [class.rt-spin]="listLoading()" aria-hidden="true"></i-tabler>
+            {{ 'd3.ride.trips.refresh' | translate }}
+          </button>
+        </div>
+      </header>
+
+      <!-- ═════ Trips running now (whole platform; filters don't change it) ═════ -->
+      <section class="rd-card rt-live" [attr.aria-label]="'d3.ride.trips.live.title' | translate">
+        <div class="rt-live-head">
+          <div class="rt-live-total">
+            <span class="rt-live-label"><span class="rt-pulse" aria-hidden="true"></span>{{ 'd3.ride.trips.live.title' | translate }}</span>
+            @if (live(); as l) {
+              <strong class="rt-live-number">{{ count(l.total) }}</strong>
+            } @else {
+              <span class="rd-skel" style="width: 48px; height: 30px"></span>
+            }
+            <span class="rd-muted">{{ 'd3.ride.trips.live.hint' | translate }}</span>
+          </div>
+          <button type="button" class="rd-btn rd-btn-sm rd-btn-ghost" (click)="setGroup('live')" [disabled]="state().status === 'live'">
+            {{ 'd3.ride.trips.live.showAll' | translate }}
+          </button>
+        </div>
+        <div class="rt-tiles">
+          @for (t of liveTiles(); track t.status) {
+            <button type="button" class="rt-tile" [class.is-on]="t.on" [attr.data-tone]="t.tone" [attr.aria-pressed]="t.on" (click)="pickLive(t.status)">
+              <span class="rt-tile-head">
+                <span class="rt-tile-icon" aria-hidden="true"><i-tabler [name]="t.icon" class="icon-16"></i-tabler></span>
+                <span class="rt-tile-label">{{ statusLabel(t.status) }}</span>
+              </span>
+              <span class="rt-tile-row">
+                <strong>{{ count(t.count) }}</strong>
+                <span class="rd-muted">{{ t.pct }}%</span>
+              </span>
+              <span class="rt-meter" aria-hidden="true"><span [style.width.%]="t.pct"></span></span>
+            </button>
+          } @empty {
+            @for (s of [1, 2, 3, 4, 5, 6]; track s) { <span class="rt-tile is-skeleton" aria-hidden="true"><span class="rd-skel" style="width: 70%"></span><span class="rd-skel" style="width: 40%; height: 22px"></span></span> }
+          }
+        </div>
+      </section>
+
+      <!-- ═════ The list ═════ -->
+      <section class="rd-card rt-table-card" [attr.aria-label]="'d3.ride.trips.listLabel' | translate">
+        <div class="rt-tabs-row">
+          <div class="rt-tabs" role="tablist" [attr.aria-label]="'d3.ride.trips.groupLabel' | translate" (keydown)="onTabKey($event)">
+            @for (g of groups; track g) {
+              <button type="button" role="tab" class="rt-tab" [attr.data-group]="g" [attr.aria-selected]="group() === g"
+                      [attr.tabindex]="group() === g ? 0 : -1" aria-controls="rt-panel" [attr.title]="'d3.ride.trips.groups.' + g + 'Hint' | translate"
+                      (click)="setGroup(g)">
+                {{ 'd3.ride.trips.groups.' + g | translate }}
+                @if (g === 'live' && live()) { <span class="rt-tab-count">{{ count(live()!.total) }}</span> }
+              </button>
+            }
+          </div>
+        </div>
+
+        <div class="rt-filters">
+          <div class="rt-search">
+            <label for="rt-search" class="rd-sr">{{ 'd3.ride.trips.search' | translate }}</label>
+            <i-tabler name="search" class="icon-16" aria-hidden="true"></i-tabler>
+            <input id="rt-search" type="search" class="rt-input" [value]="searchText()" (input)="onSearch($any($event.target).value)"
+                   [attr.maxlength]="rules.searchMax" [placeholder]="'d3.ride.trips.searchPlaceholder' | translate" autocomplete="off">
+            @if (searchText()) {
+              <button type="button" class="rt-search-clear" (click)="clearSearch()" [attr.aria-label]="'d3.ride.trips.clearSearch' | translate">
+                <i-tabler name="x" class="icon-14" aria-hidden="true"></i-tabler>
+              </button>
+            }
+          </div>
+
+          <div class="rt-seg" role="group" [attr.aria-label]="'d3.ride.trips.range.label' | translate">
+            @for (r of ranges; track r) {
+              <button type="button" class="rt-seg-btn" [class.is-on]="state().range === r" [attr.aria-pressed]="state().range === r" (click)="setRange(r)">
+                {{ 'd3.ride.trips.range.' + r | translate }}
+              </button>
+            }
+          </div>
+
+          <button type="button" class="rt-pill" [class.is-set]="!!singleStatus()" [matMenuTriggerFor]="statusMenu"
+                  [attr.aria-label]="('d3.ride.trips.statusLabel' | translate) + ': ' + (singleStatus() ? statusLabel(singleStatus()) : ('d3.ride.trips.statusAll' | translate))">
+            <i-tabler name="filter" class="icon-16" aria-hidden="true"></i-tabler>
+            <span>{{ singleStatus() ? statusLabel(singleStatus()) : ('d3.ride.trips.statusAll' | translate) }}</span>
+            <i-tabler name="chevron-down" class="icon-14 rt-pill-caret" aria-hidden="true"></i-tabler>
+          </button>
+          <mat-menu #statusMenu="matMenu" class="rt-menu-panel" xPosition="before">
+            <button mat-menu-item class="rt-menu-item" (click)="setStatus('')">
+              <span class="rt-menu-text">{{ 'd3.ride.trips.statusAll' | translate }}</span>
+              @if (!singleStatus()) { <i-tabler name="check" class="icon-16" aria-hidden="true"></i-tabler> }
+            </button>
+            <div class="rt-menu-head">{{ 'd3.ride.trips.groups.live' | translate }}</div>
+            @for (s of liveStatuses; track s) {
+              <button mat-menu-item class="rt-menu-item" (click)="setStatus(s)">
+                <span class="rt-menu-text"><span class="rt-badge-dot" [class]="statusTone(s)" aria-hidden="true"></span>{{ statusLabel(s) }}</span>
+                @if (singleStatus() === s) { <i-tabler name="check" class="icon-16" aria-hidden="true"></i-tabler> }
+              </button>
+            }
+            <div class="rt-menu-head">{{ 'd3.ride.trips.groups.ended' | translate }}</div>
+            @for (s of endedStatuses; track s) {
+              <button mat-menu-item class="rt-menu-item" (click)="setStatus(s)">
+                <span class="rt-menu-text"><span class="rt-badge-dot" [class]="statusTone(s)" aria-hidden="true"></span>{{ statusLabel(s) }}</span>
+                @if (singleStatus() === s) { <i-tabler name="check" class="icon-16" aria-hidden="true"></i-tabler> }
+              </button>
+            }
+          </mat-menu>
+
+          @if (hasFilters()) {
+            <button type="button" class="rd-btn rd-btn-sm rd-btn-link" (click)="clearFilters()">{{ 'd3.ride.trips.clearFilters' | translate }}</button>
+          }
+        </div>
+
+        @if (state().range === 'custom') {
+          <div class="rt-custom">
+            <button type="button" class="rt-pill rt-date-pill" [class.is-set]="!!fromText()" [matMenuTriggerFor]="fromMenu" #fromTrigger="matMenuTrigger">
+              <i-tabler name="calendar" class="icon-16" aria-hidden="true"></i-tabler>
+              <span class="rt-pill-caption">{{ 'd3.ride.trips.range.from' | translate }}</span>
+              <span class="rt-pill-value">{{ fromText() ? dayLabel(fromText()) : '—' }}</span>
+            </button>
+            <mat-menu #fromMenu="matMenu" class="single-date-calendar-menu cardWithShadow" yPosition="below">
+              <ng-template matMenuContent>
+                <app-single-date-calendar (click)="$event.stopPropagation()" [value]="fromText() || null" [maxDate]="toText() || today()"
+                                          (dateSelected)="onCustomDate('from', $event); fromTrigger.closeMenu()"></app-single-date-calendar>
+              </ng-template>
+            </mat-menu>
+            <span class="rt-arrow" aria-hidden="true">{{ isEnglish() ? '→' : '←' }}</span>
+            <button type="button" class="rt-pill rt-date-pill" [class.is-set]="!!toText()" [matMenuTriggerFor]="toMenu" #toTrigger="matMenuTrigger">
+              <i-tabler name="calendar" class="icon-16" aria-hidden="true"></i-tabler>
+              <span class="rt-pill-caption">{{ 'd3.ride.trips.range.to' | translate }}</span>
+              <span class="rt-pill-value">{{ toText() ? dayLabel(toText()) : '—' }}</span>
+            </button>
+            <mat-menu #toMenu="matMenu" class="single-date-calendar-menu cardWithShadow" yPosition="below">
+              <ng-template matMenuContent>
+                <app-single-date-calendar (click)="$event.stopPropagation()" [value]="toText() || null" [minDate]="fromText() || null" [maxDate]="today()"
+                                          (dateSelected)="onCustomDate('to', $event); toTrigger.closeMenu()"></app-single-date-calendar>
+              </ng-template>
+            </mat-menu>
+            <span class="rd-muted">{{ 'd3.ride.trips.range.riyadh' | translate }}</span>
+          </div>
+        } @else {
+          <p class="rt-range-note rd-muted">
+            <i-tabler name="calendar" class="icon-14" aria-hidden="true"></i-tabler>{{ rangeText() }} · {{ 'd3.ride.trips.range.riyadh' | translate }}
+          </p>
+        }
+
+        @if (filterError(); as fe) {
+          <p class="rd-alert is-warn rt-alert" role="alert"><i-tabler name="alert-triangle" class="icon-16" aria-hidden="true"></i-tabler>{{ fe }}</p>
+        }
+        @if (listError(); as le) {
+          <p class="rd-alert rt-alert" role="alert">
+            <i-tabler name="alert-triangle" class="icon-16" aria-hidden="true"></i-tabler><span>{{ le }}</span>
+            <button type="button" class="rd-btn rd-btn-sm rd-btn-ghost rt-alert-btn" (click)="refresh()">{{ 'd3.ride.trips.retry' | translate }}</button>
+          </p>
+        }
+
+        <div id="rt-panel" role="tabpanel" class="rt-scroll">
+          <table class="rt-table" [class.is-refreshing]="listLoading() && rows().length > 0">
+            <caption class="rd-sr">{{ 'd3.ride.trips.listLabel' | translate }}</caption>
+            <thead>
+              <tr>
+                <th scope="col">{{ 'd3.ride.trips.cols.trip' | translate }}</th>
+                <th scope="col">{{ 'd3.ride.trips.cols.time' | translate }}</th>
+                <th scope="col">{{ 'd3.ride.trips.cols.rider' | translate }}</th>
+                <th scope="col">{{ 'd3.ride.trips.cols.driver' | translate }}</th>
+                <th scope="col">{{ 'd3.ride.trips.cols.route' | translate }}</th>
+                <th scope="col" class="is-num">{{ 'd3.ride.trips.cols.fare' | translate }}</th>
+                <th scope="col">{{ 'd3.ride.trips.cols.status' | translate }}</th>
+                <th scope="col"><span class="rd-sr">{{ 'd3.ride.trips.cols.open' | translate }}</span></th>
+              </tr>
+            </thead>
+            <tbody>
+              @if (listLoading() && !rows().length) {
+                @for (s of [1, 2, 3, 4, 5, 6]; track s) {
+                  <tr class="is-skeleton" aria-hidden="true">
+                    <td><span class="rd-skel" style="width: 72px"></span></td>
+                    <td><span class="rd-skel" style="width: 56px"></span></td>
+                    <td><span class="rd-skel" style="width: 96px"></span></td>
+                    <td><span class="rd-skel" style="width: 110px"></span></td>
+                    <td><span class="rd-skel" style="width: 140px"></span></td>
+                    <td><span class="rd-skel" style="width: 48px"></span></td>
+                    <td><span class="rd-skel" style="width: 84px; height: 24px; border-radius: 999px"></span></td>
+                    <td></td>
+                  </tr>
+                }
+              } @else {
+                @for (r of rows(); track r.tripId) {
+                  <tr class="rt-row" [attr.data-tone]="statusTone(r.statusKey)" (click)="open(r)">
+                    <td>
+                      <button type="button" class="rt-id" (click)="$event.stopPropagation(); open(r)"
+                              [attr.aria-label]="'d3.ride.trips.openTrip' | translate: { id: shortId(r.tripId) }">#{{ shortId(r.tripId) }}</button>
+                      <span class="rt-sub">{{ categoryName(r.categoryKey) }}</span>
+                    </td>
+                    <td [attr.title]="time(r.createdAtUtc).full">
+                      <span class="rt-strong">{{ time(r.createdAtUtc).time }}</span>
+                      <span class="rt-sub">{{ time(r.createdAtUtc).day }}</span>
+                    </td>
+                    <td><span class="rt-strong">{{ r.rider?.name || '—' }}</span></td>
+                    <td>
+                      @if (r.driver) {
+                        <span class="rt-strong">{{ r.driver.name }}</span>
+                        @if (r.plateNumber) { <span class="rt-sub rt-plate">{{ r.plateNumber }}</span> }
+                      } @else {
+                        <span class="rt-sub">{{ 'd3.ride.trips.noDriver' | translate }}</span>
+                      }
+                    </td>
+                    <td>
+                      <span class="rt-route">
+                        <span class="rt-route-line"><span class="rt-dot is-from" aria-hidden="true"></span><span class="rd-sr">{{ 'd3.ride.trips.from' | translate }}</span>{{ r.pickupAddress || '—' }}</span>
+                        <span class="rt-route-line"><span class="rt-dot is-to" aria-hidden="true"></span><span class="rd-sr">{{ 'd3.ride.trips.to' | translate }}</span>{{ r.dropoffAddress || '—' }}</span>
+                      </span>
+                    </td>
+                    <td class="is-num">
+                      <span class="rt-strong">{{ fare(r.fareHalalas) }}<app-ride-riyal></app-ride-riyal></span>
+                      <span class="rt-sub">{{ text('payment', r.paymentMethod) }}</span>
+                    </td>
+                    <td><span class="rt-badge" [class]="statusTone(r.statusKey)">{{ statusLabel(r.statusKey, r.statusText) }}</span></td>
+                    <td class="rt-go-cell"><span class="rt-go" aria-hidden="true"><i-tabler [name]="forwardIcon()" class="icon-16"></i-tabler></span></td>
+                  </tr>
+                }
+              }
+            </tbody>
+          </table>
+        </div>
+
+        @if (!listLoading() && !rows().length && !listError() && !filterError()) {
+          <div class="rt-empty">
+            <span class="rt-empty-icon" aria-hidden="true"><i-tabler name="route" class="icon-24"></i-tabler></span>
+            <strong>{{ (hasFilters() ? 'd3.ride.trips.empty.filtered' : 'd3.ride.trips.empty.none') | translate }}</strong>
+            <span class="rd-muted">{{ (hasFilters() ? 'd3.ride.trips.empty.filteredHint' : 'd3.ride.trips.empty.noneHint') | translate }}</span>
+            @if (hasFilters()) {
+              <button type="button" class="rd-btn rd-btn-sm rd-btn-ghost" (click)="clearFilters()">{{ 'd3.ride.trips.clearFilters' | translate }}</button>
+            }
+          </div>
+        }
+
+        @if (total() > 0) {
+          <nav class="rt-pager" [attr.aria-label]="'d3.ride.trips.pager.label' | translate">
+            <span class="rd-muted">{{ 'd3.ride.trips.pager.summary' | translate: { total: count(total()), page: state().page, pages: totalPages() } }}</span>
+            <div class="rt-pages">
+              <button type="button" class="rd-icon-btn" (click)="goToPage(state().page - 1)" [disabled]="state().page <= 1" [attr.aria-label]="'d3.ride.trips.pager.prev' | translate">
+                <i-tabler [name]="backIcon()" class="icon-16" aria-hidden="true"></i-tabler>
+              </button>
+              @for (p of pageList(); track $index) {
+                @if (p === 0) { <span class="rt-gap" aria-hidden="true">…</span> }
+                @else {
+                  <button type="button" class="rt-page" [class.is-on]="p === state().page" [attr.aria-current]="p === state().page ? 'page' : null" (click)="goToPage(p)">{{ p }}</button>
+                }
+              }
+              <button type="button" class="rd-icon-btn" (click)="goToPage(state().page + 1)" [disabled]="state().page >= totalPages()" [attr.aria-label]="'d3.ride.trips.pager.next' | translate">
+                <i-tabler [name]="forwardIcon()" class="icon-16" aria-hidden="true"></i-tabler>
+              </button>
+            </div>
+            <span class="rt-size">
+              <span>{{ 'd3.ride.trips.pager.size' | translate }}</span>
+              <button type="button" class="rt-pill rt-pill-sm" [matMenuTriggerFor]="sizeMenu" [attr.aria-label]="('d3.ride.trips.pager.size' | translate) + ': ' + state().size">
+                <span>{{ state().size }}</span><i-tabler name="chevron-down" class="icon-14 rt-pill-caret" aria-hidden="true"></i-tabler>
+              </button>
+              <mat-menu #sizeMenu="matMenu" class="rt-menu-panel" yPosition="above">
+                @for (n of rules.pageSizes; track n) {
+                  <button mat-menu-item class="rt-menu-item" (click)="setPageSize('' + n)">
+                    <span class="rt-menu-text">{{ n }}</span>
+                    @if (state().size === n) { <i-tabler name="check" class="icon-16" aria-hidden="true"></i-tabler> }
+                  </button>
+                }
+              </mat-menu>
+            </span>
+          </nav>
+        }
+      </section>
+    </div>
+  }
+</section>

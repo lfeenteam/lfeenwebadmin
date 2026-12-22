@@ -1,0 +1,135 @@
+@use '../drivers/drivers-ui' as *;
+
+// TAS-3596: the trip status badge, shared by the list and the trip page. Same look and palette as
+// the bookings page's status badges (soft tint, matching text, a dot), so statuses read the same
+// across the admin. Palette tokens, so dark mode follows.
+
+.rt-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 26px;
+  padding: 3px 12px;
+  box-sizing: border-box;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+
+  &::before { content: ''; flex: none; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+
+  &.is-waiting { color: var(--d3-yellow-700); background: var(--d3-yellow-50); }
+  &.is-assigned { color: var(--d3-purple-700); background: var(--d3-purple-50); }
+  &.is-arriving { color: var(--d3-amber-700); background: var(--d3-amber-50); }
+  &.is-running { color: var(--d3-blue-700); background: var(--d3-blue-50); }
+  &.is-done { color: var(--d3-green-700); background: var(--d3-green-50); } // green-600 on green-50 is 3.15:1 (BUG-4601)
+  &.is-bad { color: var(--d3-red-700); background: var(--d3-red-50); }
+  // Emergency end: red like a cancellation, with a diamond so it isn't read as one.
+  &.is-emergency { color: var(--d3-red-700); background: var(--d3-red-50); border-color: var(--d3-red-200); &::before { border-radius: 1px; transform: rotate(45deg); } }
+  &.is-ended { color: var(--d3-ink-600); background: var(--d3-stone-100); }
+
+  &.is-lg { min-height: 30px; padding: 4px 14px; font-size: 12.5px; }
+}
+
+// The status colour as two variables (--tone, --tone-soft) for anything marked data-tone: the live
+// tiles' icons and bars, the table rows' edge. Same palette as the badges.
+[data-tone] { --tone: var(--d3-ink-500); --tone-soft: var(--d3-stone-100); }
+[data-tone='is-waiting'] { --tone: var(--d3-yellow-700); --tone-soft: var(--d3-yellow-50); }
+[data-tone='is-assigned'] { --tone: var(--d3-purple-700); --tone-soft: var(--d3-purple-50); }
+[data-tone='is-arriving'] { --tone: var(--d3-amber-700); --tone-soft: var(--d3-amber-50); }
+[data-tone='is-running'] { --tone: var(--d3-blue-700); --tone-soft: var(--d3-blue-50); }
+[data-tone='is-done'] { --tone: var(--d3-green-600); --tone-soft: var(--d3-green-50); }
+[data-tone='is-bad'], [data-tone='is-emergency'] { --tone: var(--d3-red-700); --tone-soft: var(--d3-red-50); }
+[data-tone='is-ended'] { --tone: var(--d3-ink-400); --tone-soft: var(--d3-stone-100); }
+
+// A small square of the badge's look, for the status menu.
+.rt-badge-dot {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  box-sizing: border-box;
+  border-radius: 50%;
+
+  &.is-waiting { background: var(--d3-yellow-700); }
+  &.is-assigned { background: var(--d3-purple-700); }
+  &.is-arriving { background: var(--d3-amber-700); }
+  &.is-running { background: var(--d3-blue-700); }
+  &.is-done { background: var(--d3-green-600); }
+  &.is-bad { background: var(--d3-red-700); }
+  &.is-emergency { border-radius: 2px; background: var(--d3-red-700); transform: rotate(45deg) scale(0.8); }
+  &.is-ended { background: var(--d3-ink-400); }
+}
+
+// ── Pills that open a menu (instead of the browser's own select / date input) ─
+.rt-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 42px;
+  padding: 0 12px;
+  border: 1px solid $line-strong;
+  border-radius: 10px;
+  background: $paper;
+  color: $ink;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: border-color 140ms ease, background-color 140ms ease;
+
+  &:hover:not(:disabled) { background: $canvas; }
+  &:focus-visible { outline: none; border-color: $ink; box-shadow: var(--d3-focus-ring); }
+  &[aria-expanded='true'] { border-color: $ink; }
+  &.is-set { border-color: $ink; }
+  &:disabled { opacity: 0.5; cursor: not-allowed; }
+  &[aria-invalid='true'] { border-color: $danger; background: $danger-soft; }
+}
+
+.rt-pill-sm { height: 36px; padding: 0 10px; }
+.rt-pill-caret { color: $faint; }
+.rt-pill-caption { color: $faint; font-weight: 600; }
+.rt-pill-value { font-variant-numeric: tabular-nums; }
+
+// Menu items live in the overlay, outside :host: the font is set again here.
+.rt-menu-item.mat-mdc-menu-item {
+  min-height: 38px;
+  padding: 0 10px;
+  border-radius: 9px;
+  font-family: 'Cairo', sans-serif;
+  font-size: 13px;
+  font-weight: 700;
+  color: $ink;
+
+  ::ng-deep .mat-mdc-menu-item-text { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; }
+  i-tabler { display: inline-flex; width: 16px; height: 16px; ::ng-deep svg { width: 100%; height: 100%; } }
+}
+
+.rt-menu-text { display: inline-flex; align-items: center; gap: 10px; }
+
+.rt-menu-head {
+  padding: 10px 10px 4px;
+  color: $faint;
+  font-family: 'Cairo', sans-serif;
+  font-size: 11px;
+  font-weight: 800;
+}
+
+::ng-deep .mat-mdc-menu-panel.rt-menu-panel {
+  min-width: 220px;
+  max-width: 320px;
+  border: 1px solid var(--d3-ink-200);
+  border-radius: 14px;
+  background: var(--d3-ink-0);
+  box-shadow: 0 12px 32px rgba(17, 17, 16, 0.14);
+}
+
+::ng-deep .mat-mdc-menu-panel.rt-menu-panel .mat-mdc-menu-content { padding: 6px; }
+::ng-deep .mat-mdc-menu-panel.rt-menu-panel.is-scroll { max-height: 320px; }
+::ng-deep .mat-mdc-menu-panel.single-date-calendar-menu { max-width: none; border-radius: 16px; }
+::ng-deep .mat-mdc-menu-panel.single-date-calendar-menu .mat-mdc-menu-content { padding: 0; }
+
+@media (prefers-reduced-motion: reduce) {
+  .rt-pulse, .rt-spin { animation: none !important; }
+}

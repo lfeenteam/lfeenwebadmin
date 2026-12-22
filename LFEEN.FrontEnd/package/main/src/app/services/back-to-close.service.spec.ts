@@ -143,6 +143,30 @@ describe('BackToCloseService', () => {
     expect(close).not.toHaveBeenCalled();
   });
 
+  // Admin BUG-4567: the eSIM drawer kept open under a dialog added its step again from its close, and the
+  // loop over the steps closed that new one too, again and again: the tab hung.
+  it('a sheet that adds its step again as Back closes it is closed once, and stays with its new step', async () => {
+    let closes = 0;
+    let again = 0;
+    const keepOpen = () => {
+      closes++;
+      again = service.opened(() => undefined);
+    };
+    service.opened(keepOpen);
+
+    history.back();
+    await until(() => closes > 0, 'the sheet to be told');
+    await pause(50);
+
+    expect(closes).toBe(1);
+    expect(again).toBeGreaterThan(0);
+    expect(stepNow()).toBe(again);
+
+    // Its new step off again, so the next test starts on no step.
+    service.closed(again);
+    await until(() => stepNow() === undefined, 'the new step to come off');
+  });
+
   it('goes on at once when the sheet has no step of its own', () => {
     const then = jasmine.createSpy('then');
     service.closed(0, then);

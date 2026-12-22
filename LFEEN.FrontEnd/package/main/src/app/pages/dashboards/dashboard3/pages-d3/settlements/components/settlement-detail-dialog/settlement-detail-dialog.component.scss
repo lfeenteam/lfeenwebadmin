@@ -176,7 +176,7 @@
   color: var(--d3-slate-600);
   border: 1px solid var(--d3-slate-200);
 
-  &.status-approved { background: var(--d3-green-50); color: var(--d3-green-600); border-color: var(--d3-green-100); }
+  &.status-approved { background: var(--d3-green-50); color: var(--d3-green-700); border-color: var(--d3-green-100); } // green-600 on green-50 is 3.15:1 (BUG-4601)
   &.status-pending  { background: var(--d3-amber-50); color: var(--d3-amber-700); border-color: var(--d3-amber-100); }
   &.status-rejected { background: var(--d3-red-50); color: var(--d3-danger-text); border-color: var(--d3-red-100); }
 }
@@ -219,7 +219,7 @@
   padding: 3px 10px;
   border-radius: 20px;
   background: var(--d3-green-50);
-  color: var(--d3-green-600);
+  color: var(--d3-green-700); // green-600 on green-50 is 3.15:1 (BUG-4601)
   border: 1px solid var(--d3-green-100);
   font-size: 11px;
   font-weight: 700;

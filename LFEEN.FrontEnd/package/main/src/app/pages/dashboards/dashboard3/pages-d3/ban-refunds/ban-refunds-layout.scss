@@ -431,7 +431,9 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 
-  &.is-zero { color: var(--d3-ink-400); font-weight: 700; }
+  // Zero stays quieter than real amounts (lighter weight) but keeps AA contrast
+  // (ink-600 ≈ 5.4:1 light, 7.6:1 dark — also on the hover/focused row tints).
+  &.is-zero { color: var(--d3-ink-600); font-weight: 700; }
 }
 
 .b2-st { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }

@@ -1,4 +1,4 @@
-<section class="rdl" [attr.aria-busy]="status() === 'loading'">
+<section class="rdl" [attr.aria-busy]="status() === 'loading' || listLoading()">
   @if (status() === 'unavailable' || status() === 'forbidden' || status() === 'error') {
     <div class="rd-card rd-blocker" role="alert">
       <span class="rd-blocker-icon" [attr.data-tone]="status()" aria-hidden="true">
@@ -7,137 +7,95 @@
       <h2>{{ 'd3.ride.drivers.blocker.' + status() + '.title' | translate }}</h2>
       <p>{{ 'd3.ride.drivers.blocker.' + status() + '.text' | translate }}</p>
       @if (status() !== 'forbidden') {
-        <button type="button" class="rd-btn rd-btn-ghost" (click)="checkService()">{{ 'd3.ride.drivers.retry' | translate }}</button>
+        <button type="button" class="rd-btn rd-btn-ghost" (click)="checkService(true)">{{ 'd3.ride.drivers.retry' | translate }}</button>
       }
     </div>
   } @else {
-    <header class="rdl-head">
-      <div class="rdl-head-text">
+    <div class="rdl-inner">
+      <header class="rdl-head">
         <div class="rdl-title-row">
           <h2 class="rdl-title">{{ 'd3.ride.drivers.views.' + state().view + '.title' | translate }}</h2>
-          @if (localData) {
-            <span class="rd-pill is-warn">{{ 'd3.ride.drivers.localData' | translate }}</span>
-          }
+          @if (localData) { <span class="rd-pill is-warn">{{ 'd3.ride.drivers.localData' | translate }}</span> }
         </div>
         <p class="rdl-subtitle">{{ 'd3.ride.drivers.views.' + state().view + '.subtitle' | translate }}</p>
-      </div>
-    </header>
+      </header>
 
-    <!-- Status cards = the filter (one control instead of cards + tabs). -->
-    <div class="rdl-cards" role="tablist" [attr.aria-label]="'d3.ride.drivers.list.filterLabel' | translate" (keydown)="onFilterKey($event)">
-      @for (f of filters(); track f) {
-        <button type="button" role="tab" class="rdl-card" [attr.data-filter]="f"
-                [attr.aria-selected]="state().filter === f" [attr.tabindex]="state().filter === f ? 0 : -1"
-                aria-controls="rdl-panel" (click)="setFilter(f)">
-          <span class="rdl-card-top">
-            <span class="rdl-card-icon" aria-hidden="true"><i-tabler [name]="icons[f]" class="icon-16"></i-tabler></span>
-            <span class="rdl-card-label">{{ 'd3.ride.drivers.filters.' + f | translate }}</span>
-          </span>
-          @if (countsLoading() && counts()[f] === undefined) {
-            <span class="rd-skel rdl-card-skel" aria-hidden="true"></span>
-          } @else {
-            <strong class="rdl-card-count">{{ count(f) }}</strong>
+      <div class="rdl-bar">
+        <div class="rdl-tabs" role="tablist" [attr.aria-label]="'d3.ride.drivers.list.filterLabel' | translate" (keydown)="onFilterKey($event)">
+          @for (f of filters(); track f) {
+            <button type="button" role="tab" class="rdl-tab" [id]="'rdl-tab-' + f" [attr.data-filter]="f"
+                    [attr.aria-selected]="state().filter === f" [attr.tabindex]="state().filter === f ? 0 : -1"
+                    aria-controls="rdl-panel" (click)="setFilter(f)">
+              {{ 'd3.ride.drivers.tabs.' + f | translate }}@if (count(f); as n) { <span class="rdl-tab-count">· {{ n }}</span> }
+            </button>
           }
-        </button>
-      }
-    </div>
-
-    <section id="rdl-panel" class="rd-card rdl-panel" role="tabpanel" [attr.aria-label]="'d3.ride.drivers.filters.' + state().filter | translate">
-      <div class="rdl-toolbar">
+        </div>
         <div class="rdl-search">
           <label for="rdl-search" class="rd-sr">{{ 'd3.ride.drivers.list.search' | translate }}</label>
           <i-tabler name="search" class="icon-16" aria-hidden="true"></i-tabler>
           <input id="rdl-search" type="search" class="rdl-input" [value]="searchText()" (input)="onSearch($any($event.target).value)"
-                 [placeholder]="'d3.ride.drivers.list.search' | translate" autocomplete="off">
+                 [placeholder]="'d3.ride.drivers.list.searchShort' | translate" autocomplete="off">
         </div>
-        @if (rangeText()) { <span class="rd-muted">{{ rangeText() }}</span> }
       </div>
 
-      @if (listError(); as err) {
-        <p class="rd-alert" role="alert">
-          <i-tabler name="alert-triangle" class="icon-16" aria-hidden="true"></i-tabler>
-          <span>{{ err }}</span>
-          <button type="button" class="rd-btn rd-btn-sm rd-btn-ghost rdl-alert-btn" (click)="retryList()">{{ 'd3.ride.drivers.retry' | translate }}</button>
-        </p>
-      }
+      <div id="rdl-panel" role="tabpanel" [attr.aria-labelledby]="'rdl-tab-' + state().filter" class="rdl-panel">
+        @if (listError(); as err) {
+          <p class="rd-alert" role="alert">
+            <i-tabler name="alert-triangle" class="icon-16" aria-hidden="true"></i-tabler>
+            <span>{{ err }}</span>
+            <button type="button" class="rd-btn rd-btn-sm rd-btn-ghost rdl-alert-btn" (click)="retryList()">{{ 'd3.ride.drivers.retry' | translate }}</button>
+          </p>
+        }
 
-      <div class="rdl-table-wrap" [class.is-refreshing]="listLoading() && rows().length">
-        <table class="rdl-table">
-          <caption class="rd-sr">{{ 'd3.ride.drivers.filters.' + state().filter | translate }}</caption>
-          <thead>
-            <tr>
-              <th scope="col">{{ 'd3.ride.drivers.list.cols.captain' | translate }}</th>
-              <th scope="col">{{ 'd3.ride.drivers.list.cols.vehicle' | translate }}</th>
-              <th scope="col">{{ 'd3.ride.drivers.list.cols.plate' | translate }}</th>
-              <th scope="col">{{ 'd3.ride.drivers.list.cols.status' | translate }}</th>
-              <th scope="col">{{ 'd3.ride.drivers.list.cols.time' | translate }}</th>
-              <th scope="col"><span class="rd-sr">{{ 'd3.ride.drivers.list.cols.actions' | translate }}</span></th>
-            </tr>
-          </thead>
-          <tbody>
-            @if (listLoading() && !rows().length) {
-              @for (s of [1, 2, 3, 4, 5]; track s) {
-                <tr aria-hidden="true">
-                  <td><span class="rd-skel" style="width: 70%"></span></td>
-                  <td><span class="rd-skel" style="width: 60%"></span></td>
-                  <td><span class="rd-skel" style="width: 70px; height: 22px"></span></td>
-                  <td><span class="rd-skel" style="width: 80px; height: 20px"></span></td>
-                  <td><span class="rd-skel" style="width: 50%"></span></td>
-                  <td></td>
-                </tr>
-              }
-            } @else {
-              @for (r of rows(); track r.driverId; let i = $index) {
-                <tr class="rdl-row" [style.animation-delay.ms]="i * 25">
-                  <th scope="row"><span class="rdl-name">{{ r.name }}</span></th>
-                  <td class="rdl-vehicle">{{ r.vehicleLabel || '—' }}</td>
-                  <td>
-                    @if (r.plateNumber) { <span class="rd-plate"><span>{{ r.plateNumber }}</span><b>KSA</b></span> }
-                    @else { <span class="rd-muted">—</span> }
-                  </td>
-                  <td>
-                    <span class="rdl-chips">
-                      <span class="rd-pill" [class]="statusTone(r.statusKey)">{{ statusLabel(r.statusKey) }}</span>
-                      @if (r.renewalPending) { <span class="rd-pill is-warn">{{ 'd3.ride.drivers.list.renewal' | translate }}</span> }
-                    </span>
-                  </td>
-                  <td class="rd-muted" [attr.title]="fullDate(r.atUtc)">{{ ago(r.atUtc) }}</td>
-                  <td class="rdl-end">
-                    <button type="button" class="rd-btn rd-btn-sm" [class.rd-btn-ghost]="i > 0" (click)="open(r)"
-                            [attr.aria-label]="'d3.ride.drivers.list.openOf' | translate: { name: r.name }">
-                      {{ (state().view === 'approvals' && r.statusKey === 'pending_review' ? 'd3.ride.drivers.list.review' : 'd3.ride.drivers.list.open') | translate }}
-                    </button>
-                  </td>
-                </tr>
-              }
+        @if (listLoading() && !rows().length) {
+          <ul class="rdl-list" aria-hidden="true">
+            @for (s of [1, 2, 3, 4, 5]; track s) {
+              <li class="rdl-item is-skeleton">
+                <span class="rd-skel rdl-avatar-skel"></span>
+                <span class="rdl-item-text"><span class="rd-skel" style="width: 160px"></span><span class="rd-skel" style="width: 120px; height: 9px"></span></span>
+                <span class="rd-skel" style="width: 80px; height: 38px; border-radius: 10px"></span>
+              </li>
             }
-          </tbody>
-        </table>
-      </div>
-
-      @if (!listLoading() && !listError() && !rows().length) {
-        <div class="rdl-empty">
-          <span class="rdl-empty-icon" aria-hidden="true"><i-tabler [name]="icons[state().filter]" class="icon-20"></i-tabler></span>
-          <strong>{{ (state().q ? 'd3.ride.drivers.list.noMatch' : 'd3.ride.drivers.list.empty') | translate }}</strong>
-          @if (state().q) {
-            <button type="button" class="rd-btn rd-btn-sm rd-btn-ghost" (click)="clearSearch()">{{ 'd3.ride.drivers.list.clear' | translate }}</button>
+          </ul>
+        } @else if (rows().length) {
+          <ul class="rdl-list" [class.is-refreshing]="listLoading()">
+            @for (r of rows(); track r.driverId; let i = $index) {
+              <li class="rdl-item">
+                <span class="rdl-avatar" aria-hidden="true">{{ displayName(r).charAt(0) }}</span>
+                <span class="rdl-item-text">
+                  <span class="rdl-name">
+                    {{ displayName(r) }}
+                    @if (r.identityVerified === false) { <span class="rd-pill is-warn">{{ 'd3.ride.drivers.review.notVerified' | translate }}</span> }
+                    @if (showStatus()) { <span class="rd-pill" [class]="statusTone(r.statusKey)">{{ statusLabel(r.statusKey) }}</span> }
+                  </span>
+                  <span class="rdl-meta" [attr.title]="fullDate(r.atUtc)">
+                    @if (r.plateNumber) { <span class="rdl-plate">{{ r.plateNumber }}</span> }
+                    @if (r.plateNumber && ago(r.atUtc)) { <span aria-hidden="true">·</span> }
+                    {{ ago(r.atUtc) }}
+                  </span>
+                </span>
+                <button type="button" class="rd-btn rdl-open" [class.rd-btn-ghost]="i > 0" (click)="open(r)"
+                        [attr.aria-label]="'d3.ride.drivers.list.openOf' | translate: { name: displayName(r) }">
+                  {{ (state().view === 'approvals' ? 'd3.ride.drivers.list.review' : 'd3.ride.drivers.list.open') | translate }}
+                </button>
+              </li>
+            }
+          </ul>
+          @if (hasMore()) {
+            <button type="button" class="rdl-more" (click)="loadMore()" [disabled]="moreLoading()">
+              @if (moreLoading()) { <span class="rd-spinner is-dark" aria-hidden="true"></span> }
+              {{ 'd3.ride.drivers.list.more' | translate }}
+            </button>
           }
-        </div>
-      }
-
-      @if (rows().length && (state().page > 1 || canNext())) {
-        <nav class="rdl-pager" [attr.aria-label]="'d3.ride.drivers.list.pages' | translate">
-          <button type="button" class="rd-btn rd-btn-sm rd-btn-ghost" [disabled]="state().page <= 1 || listLoading()" (click)="goPage(state().page - 1)">
-            {{ 'd3.ride.drivers.list.prev' | translate }}
-          </button>
-          <span class="rd-muted" aria-current="page">
-            {{ (pageCount() ? 'd3.ride.drivers.list.pageOf' : 'd3.ride.drivers.list.page') | translate: { page: state().page, pages: pageCount() } }}
-          </span>
-          <button type="button" class="rd-btn rd-btn-sm rd-btn-ghost" [disabled]="!canNext() || listLoading()" (click)="goPage(state().page + 1)">
-            {{ 'd3.ride.drivers.list.next' | translate }}
-          </button>
-        </nav>
-      }
-    </section>
+        } @else if (!listError()) {
+          <div class="rdl-empty">
+            <strong>{{ (state().q ? 'd3.ride.drivers.list.noMatch' : state().filter === 'vehicle_change_pending' ? 'd3.ride.drivers.list.emptyVehicleChange' : 'd3.ride.drivers.list.empty') | translate }}</strong>
+            @if (state().q) {
+              <button type="button" class="rd-btn rd-btn-sm rd-btn-ghost" (click)="clearSearch()">{{ 'd3.ride.drivers.list.clear' | translate }}</button>
+            }
+          </div>
+        }
+      </div>
+    </div>
   }
 </section>

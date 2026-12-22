@@ -28,7 +28,8 @@ export interface NavSection {
 }
 
 /** The only count shown in the danger colour; every other count is neutral. */
-const DANGER_COUNT_KEYS = new Set(['complaints']);
+// TAS-3659: open SOS reports (ride-safety) badge in red, like complaints, once the server counts them.
+const DANGER_COUNT_KEYS = new Set(['complaints', 'ride-safety']);
 
 @Component({
   selector: 'app-dashboard3-sidebar',

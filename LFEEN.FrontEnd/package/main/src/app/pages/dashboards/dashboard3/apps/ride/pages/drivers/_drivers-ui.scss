@@ -16,9 +16,11 @@ $ok-line: var(--d3-green-200);
 $danger: var(--d3-danger-text);
 $danger-soft: var(--d3-red-50);
 $danger-line: var(--d3-red-200);
-$warn: #b45309;
+// Palette tokens (not fixed hex): the dark theme lightens them so they stay readable on dark surfaces.
+$warn: var(--d3-amber-700);
+$warn-text: var(--d3-amber-800);
 $warn-soft: var(--d3-amber-50);
-$warn-line: #fde7b8;
+$warn-line: var(--d3-amber-200);
 $ease: cubic-bezier(0.2, 0, 0, 1);
 
 :host {
@@ -249,7 +251,7 @@ i-tabler {
 
   i-tabler { margin-top: 3px; }
 
-  &.is-warn { border-color: $warn-line; background: $warn-soft; color: #92400e; }
+  &.is-warn { border-color: $warn-line; background: $warn-soft; color: $warn-text; }
   &.is-info { border-color: $line; background: $canvas; color: $sub; font-weight: 600; }
 }
 

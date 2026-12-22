@@ -278,7 +278,7 @@
   gap: 6px;
   padding: 4px 12px;
 background: var(--d3-green-50);
-  color: var(--d3-green-600);
+  color: var(--d3-green-700); // green-600 on green-50 is 3.15:1 (BUG-4601)
   border-radius: 8px;
   font-size: 12px;
   font-weight: 700;

@@ -5,6 +5,7 @@ import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
 import { TranslateModule } from '@ngx-translate/core';
 import { TablerIconsModule } from 'angular-tabler-icons';
 import { BehaviorSubject, of, throwError } from 'rxjs';
+import { map } from 'rxjs/operators';
 import { LoginService } from '../../../../../services/login/login.service';
 import { RideDriversApi, RideDriversLocalService, RideDriversQueue } from '../../../services/ride-drivers.service';
 import { RideDriverReviewComponent } from './ride-driver-review.component';
@@ -62,7 +63,9 @@ describe('RideDriverReviewComponent (TAS-3518)', () => {
     expect(el().querySelectorAll('.rdr-group').length).toBe(3);
     expect(el().querySelectorAll('.rdr-doc').length).toBe(9);
     expect(el().querySelectorAll('.rdr-group')[2].querySelectorAll('.rdr-doc').length).toBe(4);
-    expect(el().querySelector('.rdr-renewal')).not.toBeNull();
+    // The waiting renewal is a decision bar at the top, not a block inside the document list.
+    expect(el().querySelector('.rdr-todo')).not.toBeNull();
+    expect(el().querySelector('.rdr-doc-note')).not.toBeNull();
     expect(component.readiness().ready).toBeTrue();
     // The decision buttons live in the sticky header; there is no floating footer any more.
     expect(el().querySelector('.rdr-hero .rdr-actions')).not.toBeNull();
@@ -198,7 +201,9 @@ describe('RideDriverReviewComponent (TAS-3518)', () => {
     fixture.detectChanges();
     expect(component.viewer()?.kind).toBe('pdf');
     expect(el().querySelector('.rdr-viewer iframe')).not.toBeNull();
-    expect(el().querySelectorAll('.rdr-strip-item').length).toBe(9);
+    // The document list drives the viewer; there is no separate filmstrip.
+    expect(el().querySelector('.rdr-strip-item')).toBeNull();
+    expect(el().querySelector('.rdr-doc.is-open')!.textContent).toContain('driving_license');
     flush();
   }));
 
@@ -212,7 +217,7 @@ describe('RideDriverReviewComponent (TAS-3518)', () => {
     expect(revoke).toHaveBeenCalledWith('blob:test'); // the previous file is let go
     tick(WAIT);
     fixture.detectChanges();
-    (el().querySelectorAll('.rdr-strip-item')[5] as HTMLElement).click();
+    (el().querySelectorAll('.rdr-doc-main')[5] as HTMLElement).click();
     expect(component.viewer()?.type).toBe('vehicle_front');
     tick(WAIT);
     // RTL: ← is the next document, → the previous one.
@@ -253,7 +258,7 @@ describe('RideDriverReviewComponent (TAS-3518)', () => {
       fixture.detectChanges();
       expect(component.confirmDialog()).toBeNull();
       expect(component.categoryAttention()).toBeTrue();
-      expect(el().querySelector('.rdr-facts.is-attention')).not.toBeNull();
+      expect(el().querySelector('.rdr-vehicle.is-attention')).not.toBeNull();
       expect(approve).not.toHaveBeenCalled();
       flush();
     }));
@@ -358,10 +363,263 @@ describe('RideDriverReviewComponent (TAS-3518)', () => {
     }));
   });
 
+  describe('captain page layout (one place per fact)', () => {
+    it('keeps the header to who and what state, and drops the stages once decided', fakeAsync(() => {
+      setup('d-1006'); // approved, no renewal
+      const facts = el().querySelector('.rdr-hero-facts')!.textContent!;
+      expect(facts).toContain('d3.ride.drivers.review.canTakeTrips');
+      expect(facts).toContain('d3.ride.drivers.review.approvedOn');
+      expect(el().querySelector('.rdr-hero .rd-plate')).toBeNull(); // the plate lives in the vehicle card
+      expect(el().querySelector('.rdr-vehicle .rd-plate')).not.toBeNull();
+      expect(el().querySelector('.rdr-stages')).toBeNull();
+      expect(el().querySelector('.rdr-todo')).toBeNull();
+      // All valid: one summary line, no pill on any document.
+      expect(el().querySelector('.rdr-docs-sum:not(.is-warn)')).not.toBeNull();
+      expect(el().querySelectorAll('.rdr-doc .rd-pill').length).toBe(0);
+      flush();
+    }));
+
+    it('shows the stages while the request is under review', fakeAsync(() => {
+      setup('d-1002');
+      expect(el().querySelector('.rdr-stages')).not.toBeNull();
+      flush();
+    }));
+
+    it('puts a pill only on documents that need attention, and sums up the rest', fakeAsync(() => {
+      setup('d-1001'); // the insurance expires soon; the rest are valid
+      const pills = Array.from(el().querySelectorAll('.rdr-doc .rd-pill'));
+      expect(pills.length).toBe(1);
+      expect(el().querySelector('.rdr-docs-sum.is-warn')).not.toBeNull();
+      // The valid ones show their expiry as plain text instead.
+      expect(el().querySelectorAll('.rdr-doc-when').length).toBe(3);
+      flush();
+    }));
+
+    it('compares the two copies of a waiting renewal and decides from there', fakeAsync(() => {
+      spyOn(URL, 'createObjectURL').and.returnValue('blob:test');
+      spyOn(URL, 'revokeObjectURL');
+      setup('d-1005'); // approved, driving licence renewal waiting
+      (el().querySelector('.rdr-todo .rd-btn-ghost') as HTMLElement).click();
+      fixture.detectChanges();
+      expect(document.querySelectorAll('.rdr-compare .rdr-compare-pane').length).toBe(2);
+      tick(WAIT);
+      fixture.detectChanges();
+      expect(component.compare()!.current.loading).toBeFalse();
+      expect(component.compare()!.renewal.loading).toBeFalse();
+      expect(document.querySelector('.rdr-compare .rdr-diff')!.textContent).toContain('2031');
+      component.decideFromCompare(true);
+      fixture.detectChanges();
+      expect(component.compare()).toBeNull();
+      expect(component.confirmDialog()).toEqual({ action: 'approveRenewal', type: 'driving_license' });
+      flush();
+    }));
+
+    it('names required documents that were never uploaded instead of saying all is valid', fakeAsync(() => {
+      setup('d-1006', {
+        before: (a) => spyOn(a, 'get').and.callFake((id: string) =>
+          RideDriversLocalService.prototype.get.call(a, id).pipe(map((d) => ({
+            ...d,
+            documents: d.documents.filter((x) => x.type !== 'vehicle_insurance'),
+            steps: d.steps.map((s) => (s.key === 'vehicle_insurance' ? { ...s, done: false, problem: 'missing' as const } : s)),
+          })))),
+      });
+      expect(component.missingDocs()).toEqual(['vehicle_insurance']);
+      expect(el().querySelector('.rdr-docs-sum.is-warn')!.textContent).toContain('d3.ride.drivers.review.docsMissing');
+      flush();
+    }));
+
+    it('shows the newest decisions by day and the rest on request', fakeAsync(() => {
+      setup('d-1006');
+      for (const r of ['أ', 'ب', 'ج']) {
+        component.openReason('suspend');
+        component.onReasonInput(`سبب ${r}`);
+        component.submitReason();
+        settle();
+        component.openConfirm('reinstate');
+        component.submitConfirm();
+        settle();
+      }
+      expect(component.detail()!.decisions.length).toBe(6);
+      const rows = () => el().querySelectorAll('.rdr-log li').length;
+      expect(rows()).toBe(4);
+      expect(el().querySelector('.rdr-log-day-title')).not.toBeNull();
+      (el().querySelector('.rdr-log-more') as HTMLElement).click();
+      fixture.detectChanges();
+      expect(rows()).toBe(6);
+      flush();
+    }));
+
+    it('switches the viewer between the current and the renewed copy', fakeAsync(() => {
+      spyOn(URL, 'createObjectURL').and.returnValue('blob:test');
+      setup('d-1005');
+      tick(WAIT);
+      fixture.detectChanges();
+      const tabs = el().querySelectorAll<HTMLElement>('.rdr-tabs button');
+      expect(tabs.length).toBe(2);
+      tabs[1].click();
+      expect(component.viewer()?.source).toBe('renewal');
+      flush();
+    }));
+  });
+
   it('shows "not found" for an unknown captain', fakeAsync(() => {
     setup('nope');
     expect(component.status()).toBe('notFound');
     expect(el().querySelector('.rd-blocker')).not.toBeNull();
     flush();
   }));
+
+  describe('car change (TAS-3560)', () => {
+    /** Opened from the "car requests" tab (the list fills the queue with its filter). */
+    function openFromCarRequests(driverId: string, ids: string[]) {
+      setup(driverId);
+      TestBed.inject(RideDriversQueue).set(ids, 'vehicle_change_pending', { status: 'vehicle_change_pending' });
+      fixture.detectChanges();
+    }
+
+    it('compares a replacement with the current car, field by field, with every car file', fakeAsync(() => {
+      setup('d-1010');
+      expect(el().querySelector('#rdr-vc')).not.toBeNull();
+      expect(component.vcKind()).toBe('replace');
+      expect(component.vcRows().map((r) => [r.key, r.changed])).toEqual([
+        ['plateNumber', true], ['make', true], ['model', true], ['color', true], ['year', true],
+      ]);
+      expect(el().querySelectorAll('.rdr-vc-table tbody tr').length).toBe(6); // 5 fields + the category
+      expect(el().querySelectorAll('.rdr-vc-file').length).toBe(7);
+      expect(el().querySelectorAll('.rdr-vc-file.is-new').length).toBe(7);
+      // The registration is approved: none of its own decisions show, the car request's do.
+      expect(el().querySelector('.rdr-hero .rdr-actions .rdr-primary')).toBeNull();
+      expect(el().querySelector('.rdr-vc-actions')).not.toBeNull();
+      flush();
+    }));
+
+    it('marks only what an edit changed and the files it did not send', fakeAsync(() => {
+      setup('d-1011');
+      expect(component.vcKind()).toBe('edit');
+      expect(component.vcRows().filter((r) => r.changed).map((r) => r.key)).toEqual(['color']);
+      expect(el().querySelectorAll('.rdr-vc-table tr.is-changed').length).toBe(1);
+      expect(el().querySelectorAll('.rdr-vc-file.is-new').length).toBe(2);
+      flush();
+    }));
+
+    it('opens the request\'s copy in the viewer and switches back to the approved one', fakeAsync(() => {
+      spyOn(URL, 'createObjectURL').and.returnValue('blob:test');
+      setup('d-1010');
+      const spy = spyOn(api, 'vehicleChangeFile').and.callThrough();
+      component.openChangeFile('vehicle_insurance');
+      tick(WAIT);
+      fixture.detectChanges();
+      expect(spy).toHaveBeenCalledWith('d-1010', 'vehicle_insurance');
+      expect(component.viewer()).toEqual(jasmine.objectContaining({ type: 'vehicle_insurance', source: 'change', loading: false }));
+      const tabs = el().querySelectorAll<HTMLElement>('.rdr-tabs button');
+      expect(tabs.length).toBe(2);
+      tabs[0].click();
+      expect(component.viewer()?.source).toBe('document');
+      flush();
+    }));
+
+    it('a replacement asks for a category in the dialog, then approves and leaves the car requests', fakeAsync(() => {
+      openFromCarRequests('d-1010', ['d-1010', 'd-1011']);
+      const spy = spyOn(api, 'approveVehicleChange').and.callThrough();
+      (el().querySelector('.rdr-vc-actions .rdr-primary') as HTMLElement).click();
+      fixture.detectChanges();
+      expect(component.confirmDialog()?.action).toBe('approveVehicleChange');
+      expect(doc().querySelectorAll('.rdr-vc-cats .rdr-cat-card').length).toBe(3); // the active categories
+      component.submitConfirm();
+      expect(spy).not.toHaveBeenCalled();
+      expect(component.vcCategoryError()).toBe('d3.ride.drivers.errors.categoryPick');
+
+      component.pickVcCategory('comfort');
+      component.submitConfirm();
+      settle();
+      expect(spy).toHaveBeenCalledWith('d-1010', 'comfort');
+      expect(component.confirmDialog()).toBeNull();
+      expect(component.vehicleChange()).toBeNull();
+      expect(el().querySelector('#rdr-vc')).toBeNull();
+      expect(component.detail()?.vehicle?.categoryKey).toBe('comfort');
+      expect(component.success()).toEqual(jasmine.objectContaining({ key: 'd3.ride.drivers.done.approveVehicleChange', next: 'd-1011' }));
+      expect(TestBed.inject(RideDriversQueue).neighbors('d-1010').position).toBe(0);
+      flush();
+    }));
+
+    it('an edit keeps its category: nothing is sent unless another one is picked', fakeAsync(() => {
+      setup('d-1011');
+      const spy = spyOn(api, 'approveVehicleChange').and.callThrough();
+      component.openVehicleChangeApprove();
+      fixture.detectChanges();
+      expect(component.vcCategory()).toBe('');
+      expect(doc().querySelector('.rdr-vc-cats .rdr-cat-card.is-on')).not.toBeNull(); // "keep" is chosen
+      component.submitConfirm();
+      settle();
+      expect(spy).toHaveBeenCalledWith('d-1011', null);
+      expect(component.detail()?.vehicle).toEqual(jasmine.objectContaining({ color: 'رمادي', categoryKey: 'economy' }));
+      flush();
+    }));
+
+    it('keeps a category refusal in the dialog (not in the vehicle card)', fakeAsync(() => {
+      setup('d-1010');
+      spyOn(api, 'approveVehicleChange').and.returnValue(throwError(() => new HttpErrorResponse({
+        status: 400, error: { errorCode: 'CATEGORY_NOT_AVAILABLE', message: 'هذه الفئة غير متاحة؛ اختر فئة مفعّلة.' },
+      })));
+      component.openVehicleChangeApprove();
+      component.pickVcCategory('comfort');
+      component.submitConfirm();
+      settle();
+      expect(component.confirmDialog()?.action).toBe('approveVehicleChange');
+      expect(component.vcCategoryError()).toBe('هذه الفئة غير متاحة؛ اختر فئة مفعّلة.');
+      expect(component.vcCategory()).toBeNull();
+      expect(component.categoryAttention()).toBeFalse();
+      flush();
+    }));
+
+    it('shows a taken plate as is in the dialog', fakeAsync(() => {
+      setup('d-1010');
+      spyOn(api, 'approveVehicleChange').and.returnValue(throwError(() => new HttpErrorResponse({
+        status: 409, error: { errorCode: 'DRIVER_VEHICLE_PLATE_TAKEN', message: 'رقم اللوحة مسجّل لكابتن آخر.' },
+      })));
+      component.openVehicleChangeApprove();
+      component.pickVcCategory('economy');
+      component.submitConfirm();
+      settle();
+      expect(component.dialogError()).toBe('رقم اللوحة مسجّل لكابتن آخر.');
+      expect(component.confirmDialog()).not.toBeNull();
+      flush();
+    }));
+
+    it('rejects with a required reason; the car stays', fakeAsync(() => {
+      setup('d-1010');
+      const spy = spyOn(api, 'rejectVehicleChange').and.callThrough();
+      component.openReason('rejectVehicleChange');
+      component.submitReason();
+      expect(component.reasonError()).toBe('d3.ride.drivers.errors.reasonRequired');
+      component.onReasonInput('صورة التأمين غير واضحة');
+      component.submitReason();
+      settle();
+      expect(spy).toHaveBeenCalledWith('d-1010', 'صورة التأمين غير واضحة');
+      expect(component.vehicleChange()).toBeNull();
+      expect(component.detail()?.vehicle?.plateNumber).toBe('أ ب ح 1234');
+      expect(component.detail()?.decisions[0].action).toBe('vehicle_change_rejected');
+      flush();
+    }));
+
+    it('closes the dialog and says so when the captain cancelled meanwhile', fakeAsync(() => {
+      setup('d-1011');
+      component.openVehicleChangeApprove();
+      api.cancelVehicleChange('d-1011');
+      component.submitConfirm();
+      settle();
+      expect(component.confirmDialog()).toBeNull();
+      expect(component.notice()).toBe('لا يوجد طلب سيارة بانتظار المراجعة.');
+      expect(el().querySelector('.rdr-notice')).not.toBeNull();
+      expect(el().querySelector('#rdr-vc')).toBeNull();
+      flush();
+    }));
+
+    it('shows the request but no decision without RideDrivers.Review', fakeAsync(() => {
+      setup('d-1010', { review: false });
+      expect(el().querySelector('#rdr-vc')).not.toBeNull();
+      expect(el().querySelector('.rdr-vc-actions')).toBeNull();
+      flush();
+    }));
+  });
 });

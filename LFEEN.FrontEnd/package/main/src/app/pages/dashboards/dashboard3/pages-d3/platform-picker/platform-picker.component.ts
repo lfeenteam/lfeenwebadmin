@@ -4,6 +4,7 @@ import { Title } from '@angular/platform-browser';
 import { NavigationEnd, Router } from '@angular/router';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { TablerIconsModule } from 'angular-tabler-icons';
+import { Subscription } from 'rxjs';
 import { filter } from 'rxjs/operators';
 import { CoreService } from 'src/app/services/core.service';
 import { TranslateLanguageService } from 'src/app/services/translate-language.service';
@@ -60,6 +61,14 @@ export class PlatformPickerComponent {
   readonly summaryState = signal<'loading' | 'ready' | 'failed'>('loading');
   private summaryItems = signal<Partial<Record<PlatformKey, PlatformSummaryItem[]>>>({});
 
+  /**
+   * The labels come translated by the server (Accept-Language), so the counts are read again
+   * whenever the language changes on this page (BUG-4588). `summaryLang` is the language the
+   * last request went out in; a newer request cancels an older one still in flight.
+   */
+  private summaryLang: string | null = null;
+  private summarySub?: Subscription;
+
   readonly cards = computed(() =>
     this.platform.available().map((key) => ({
       ...PLATFORMS[key],
@@ -80,22 +89,17 @@ export class PlatformPickerComponent {
 
     this.router.events
       .pipe(filter((e): e is NavigationEnd => e instanceof NavigationEnd), takeUntilDestroyed(destroyRef))
-      .subscribe((e) => this.lang.set(this.langOf(e.urlAfterRedirects)));
+      .subscribe((e) => {
+        this.lang.set(this.langOf(e.urlAfterRedirects));
+        // The language guard has already applied the new language before NavigationEnd,
+        // so a new request goes out with the new Accept-Language.
+        if (this.settings.getLanguage() !== this.summaryLang) this.loadSummary();
+      });
 
     // Platforms first (a direct visit may come before they were read), then their counts.
     this.platform.load().pipe(takeUntilDestroyed(destroyRef)).subscribe();
-    this.platform
-      .summary()
-      .pipe(takeUntilDestroyed(destroyRef))
-      .subscribe({
-        next: (summary) => {
-          const byKey: Partial<Record<PlatformKey, PlatformSummaryItem[]>> = {};
-          for (const p of summary?.platforms ?? []) byKey[p.key] = p.items ?? [];
-          this.summaryItems.set(byKey);
-          this.summaryState.set('ready');
-        },
-        error: () => this.summaryState.set('failed'),
-      });
+    this.loadSummary();
+    destroyRef.onDestroy(() => this.summarySub?.unsubscribe());
 
     const motionQuery = typeof window !== 'undefined' ? window.matchMedia?.('(prefers-reduced-motion: reduce)') : undefined;
     if (motionQuery) {
@@ -104,6 +108,25 @@ export class PlatformPickerComponent {
       motionQuery.addEventListener('change', onChange);
       destroyRef.onDestroy(() => motionQuery.removeEventListener('change', onChange));
     }
+  }
+
+  private loadSummary(): void {
+    this.summarySub?.unsubscribe();
+    this.summaryLang = this.settings.getLanguage();
+    this.summaryState.set('loading');
+    this.summarySub = this.platform.summary().subscribe({
+      next: (summary) => {
+        const byKey: Partial<Record<PlatformKey, PlatformSummaryItem[]>> = {};
+        for (const p of summary?.platforms ?? []) byKey[p.key] = p.items ?? [];
+        this.summaryItems.set(byKey);
+        this.summaryState.set('ready');
+      },
+      error: () => {
+        // No labels from the previous language left behind.
+        this.summaryItems.set({});
+        this.summaryState.set('failed');
+      },
+    });
   }
 
   private langOf(url: string): 'ar' | 'en' {

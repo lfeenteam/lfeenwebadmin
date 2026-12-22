@@ -45,6 +45,12 @@ const TYPE_PRESENTATION: Record<string, TypePresentation> = {
   DemoSignupCompleted:           { category: 'reviews',    icon: 'user-plus',        severity: 'info' },
 };
 
+// Types with their own look that belong to no tab, so no tab's server filter changes (they show
+// under "all"). A rider or captain pressed SOS on a Lfeen Ride trip — TAS-3659.
+const UNTABBED_PRESENTATION: Record<string, Omit<TypePresentation, 'category'>> = {
+  RideSosReported: { icon: 'shield-exclamation', severity: 'error' },
+};
+
 const DEFAULT_PRESENTATION = { icon: 'bell', severity: 'neutral' as NotificationSeverity };
 
 export const NOTIFICATION_CATEGORIES: NotificationCategory[] = [
@@ -66,11 +72,11 @@ export function typesOf(category: Exclude<NotificationCategory, 'all'>): string[
 }
 
 export function iconOf(type: string): string {
-  return TYPE_PRESENTATION[type]?.icon ?? DEFAULT_PRESENTATION.icon;
+  return TYPE_PRESENTATION[type]?.icon ?? UNTABBED_PRESENTATION[type]?.icon ?? DEFAULT_PRESENTATION.icon;
 }
 
 export function severityOf(type: string): NotificationSeverity {
-  return TYPE_PRESENTATION[type]?.severity ?? DEFAULT_PRESENTATION.severity;
+  return TYPE_PRESENTATION[type]?.severity ?? UNTABBED_PRESENTATION[type]?.severity ?? DEFAULT_PRESENTATION.severity;
 }
 
 export function isKnownType(type: string): boolean {
@@ -121,6 +127,8 @@ const REFERENCE_ROUTES: Record<string, (id: string) => NotificationDestination> 
   DemoActivationRequest: id => ({ commands: ['demo-accounts', 'activation-requests', id] }),
   // referenceId = the demo account's id (DemoSignupOpened) — its page has new PIN / extend / stop.
   DemoInvitation:        id => ({ commands: ['demo-accounts', id] }),
+  // RideSosReported: referenceId = the SOS report's id — its page in Lfeen Ride (TAS-3659).
+  RideSafetyIncident:    id => ({ commands: ['ride', 'sos', id] }),
 };
 
 /** Reference types whose GUID must be looked up to reach the item itself. */

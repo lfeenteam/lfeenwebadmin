@@ -243,7 +243,7 @@ $line:   var(--d3-slate-200);
   .br-dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
 
   &.st-pending { color: var(--d3-amber-600); background: var(--d3-amber-50); border: 1px solid var(--d3-amber-100); }
-  &.st-success { color: var(--d3-green-600); background: var(--d3-green-50); border: 1px solid var(--d3-green-100); }
+  &.st-success { color: var(--d3-green-700); background: var(--d3-green-50); border: 1px solid var(--d3-green-100); } // green-600 on green-50 is 3.15:1 (BUG-4601)
   &.st-danger  { color: var(--d3-danger-text); background: var(--d3-red-50); border: 1px solid var(--d3-red-100); }
   &.st-neutral { color: var(--d3-slate-600); background: var(--d3-slate-100); border: 1px solid var(--d3-slate-200); }
 }

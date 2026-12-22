@@ -1,0 +1,356 @@
+@use '../drivers/drivers-ui' as *;
+
+// TAS-3659 SOS reports: a strip for reports waiting, three counts, status tabs and a table. Ink
+// palette (dark mode follows); red marks what waits for the team, amber what it took. Motion is
+// short; reduced motion stops it.
+
+.rs {
+  padding: 24px 20px 40px;
+  color: $ink;
+}
+
+.rs-inner {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  max-width: 1240px;
+  margin: 0 auto;
+}
+
+.rs-ltr { direction: ltr; unicode-bidi: isolate; font-variant-numeric: tabular-nums; }
+
+// ── Head ─────────────────────────────────────────────────────────────────────
+.rs-head { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px 16px; }
+.rs-titles { display: flex; flex: 1; flex-direction: column; gap: 4px; min-width: 240px; }
+.rs-title-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.rs-title { margin: 0; font-size: 22px; font-weight: 900; }
+.rs-sub { margin: 0; max-width: 680px; color: $sub; font-size: 13px; line-height: 1.7; }
+.rs-head-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.rs-sound.is-off { color: $faint; }
+
+// ── Strip ────────────────────────────────────────────────────────────────────
+.rs-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+  border: 1px solid $danger-line;
+  border-radius: 16px;
+  background: $danger-soft;
+  animation: rd-rise 220ms $ease both;
+
+  .rd-btn { margin-inline-start: auto; }
+}
+
+.rs-strip-icon {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background: $danger;
+  color: #fff;
+
+  &::after {
+    content: '';
+    position: absolute;
+    inset: -5px;
+    border: 2px solid $danger;
+    border-radius: 50%;
+    opacity: 0.5;
+    animation: rs-ring 1.8s ease-out infinite;
+  }
+}
+
+.rs-strip-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 200px;
+
+  strong { font-size: 14px; font-weight: 900; }
+  span { color: $sub; font-size: 12.5px; }
+}
+
+// ── Counts ───────────────────────────────────────────────────────────────────
+.rs-kpis { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+
+.rs-kpi {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 14px 16px;
+  border: 1px solid $line;
+  border-radius: 16px;
+  background: $paper;
+
+  &.is-danger {
+    border-color: $danger-line;
+    background: $danger-soft;
+    .rs-kpi-value { color: $danger; }
+    .rs-kpi-icon { background: $paper; color: $danger; }
+  }
+
+  &.is-warn .rs-kpi-icon { background: $warn-soft; color: $warn; }
+}
+
+.rs-kpi-top { display: flex; align-items: center; justify-content: space-between; color: $sub; font-size: 12.5px; font-weight: 800; }
+.rs-kpi-icon { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 9px; background: $soft; color: $ink; }
+.rs-kpi-value { font-size: 28px; font-weight: 900; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.rs-kpi-hint { color: $faint; font-size: 11.5px; }
+
+// ── Table card ───────────────────────────────────────────────────────────────
+.rs-card { padding: 0; overflow: hidden; }
+
+.rs-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+  padding: 12px 14px;
+  border-bottom: 1px solid $line;
+}
+
+.rs-tabs { display: flex; flex-wrap: wrap; gap: 4px; }
+
+.rs-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 34px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: $sub;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: background-color 160ms $ease, color 160ms $ease;
+
+  &:hover { background: $canvas; color: $ink; }
+  &:focus-visible { outline: none; box-shadow: var(--d3-focus-ring); }
+  &[aria-selected='true'] { background: #141414; color: #fff; }
+}
+
+.rs-count {
+  display: inline-grid;
+  place-items: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: $soft;
+  color: $ink;
+  font-size: 11px;
+  font-weight: 900;
+
+  &.is-red { background: $danger; color: #fff; }
+}
+
+.rs-tab[aria-selected='true'] .rs-count:not(.is-red) { background: rgba(255, 255, 255, 0.2); color: #fff; }
+
+.rs-auto { display: inline-flex; align-items: center; gap: 6px; margin-inline-start: auto; color: $faint; font-size: 12px; }
+
+.rs-scroll { overflow-x: auto; }
+
+.rs-table {
+  width: 100%;
+  min-width: 1000px;
+  border-collapse: collapse;
+
+  th {
+    padding: 10px 14px;
+    border-bottom: 1px solid $line;
+    background: $canvas;
+    color: $sub;
+    font-size: 11.5px;
+    font-weight: 800;
+    text-align: start;
+    white-space: nowrap;
+  }
+
+  td {
+    padding: 12px 14px;
+    border-bottom: 1px solid $line;
+    font-size: 13px;
+    vertical-align: middle;
+  }
+
+  tbody tr {
+    cursor: pointer;
+    transition: background-color 140ms ease;
+
+    &:hover td { background: $canvas; }
+    &:focus-visible { outline: none; box-shadow: inset 0 0 0 2px $ink; }
+    &:last-child td { border-bottom: 0; }
+
+    // The side stripe marks what waits (red) and what the team took (amber).
+    td:first-child { box-shadow: inset -4px 0 0 transparent; }
+    &.is-open td { background: color-mix(in srgb, var(--d3-red-50) 55%, var(--d3-ink-0)); }
+    &.is-open:hover td { background: $danger-soft; }
+    &.is-open td:first-child { box-shadow: inset -4px 0 0 $danger; }
+    &.is-acknowledged td:first-child { box-shadow: inset -4px 0 0 $warn; }
+    &.is-resolved td { color: $sub; }
+  }
+}
+
+:host-context([dir='ltr']) .rs-table tbody tr {
+  &.is-open td:first-child { box-shadow: inset 4px 0 0 $danger; }
+  &.is-acknowledged td:first-child { box-shadow: inset 4px 0 0 $warn; }
+}
+
+.rs-ref { font-weight: 900; direction: ltr; unicode-bidi: isolate; letter-spacing: 0.2px; }
+
+.rs-who { display: flex; align-items: center; gap: 10px; }
+
+.rs-avatar {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: var(--d3-blue-50);
+  color: var(--d3-blue-700);
+  font-size: 12px;
+  font-weight: 900;
+
+  &.is-driver { background: #141414; color: #fff; }
+}
+
+.rs-who-text, .rs-stack {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.4;
+
+  strong { font-weight: 800; }
+  span { color: $faint; font-size: 11.5px; }
+}
+
+.rs-presses {
+  display: inline-grid;
+  place-items: center;
+  min-width: 34px;
+  height: 26px;
+  padding: 0 8px;
+  border: 1px solid $line;
+  border-radius: 8px;
+  background: $canvas;
+  color: $sub;
+  font-size: 12.5px;
+  font-weight: 900;
+  direction: ltr;
+
+  &.is-hot { border-color: $danger; background: $danger; color: #fff; }
+}
+
+.rs-loc {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: $sub;
+  font-size: 12.5px;
+  font-weight: 700;
+  white-space: nowrap;
+
+  i-tabler { color: $faint; }
+  &.is-weak i-tabler { color: $warn; }
+}
+
+.rs-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 26px;
+  padding: 3px 12px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 800;
+  white-space: nowrap;
+
+  &::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+
+  &.is-open { border-color: $danger-line; background: $danger-soft; color: $danger; }
+  &.is-acknowledged { border-color: $warn-line; background: $warn-soft; color: $warn-text; }
+  &.is-resolved { border-color: $line; background: $soft; color: $sub; }
+}
+
+.rs-window { display: flex; flex-direction: column; gap: 5px; min-width: 140px; }
+.rs-window-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+
+  strong { color: $danger; font-weight: 900; }
+  span { color: $faint; font-size: 11px; font-weight: 700; }
+  span.is-over { color: $danger; }
+}
+
+.rs-bar {
+  display: block;
+  height: 5px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: $line;
+
+  i { display: block; height: 100%; border-radius: inherit; background: $warn; transition: width 900ms linear; }
+  i.is-over { background: $danger; }
+}
+
+.rs-mini { display: inline-flex; align-items: center; gap: 4px; color: $faint; font-size: 11.5px; }
+.rs-err { color: $danger; font-weight: 800; }
+
+.rs-row-actions { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
+.rs-go { color: $faint; }
+tr:hover .rs-go { color: $ink; }
+
+.rs-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 44px 16px;
+  text-align: center;
+
+  strong { font-size: 15px; font-weight: 900; }
+  span { max-width: 420px; color: $sub; font-size: 13px; }
+}
+
+.rs-empty-icon { display: grid; place-items: center; width: 52px; height: 52px; border-radius: 16px; background: $ok-soft; color: $ok; }
+
+.rs-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding: 10px 14px;
+  border-top: 1px solid $line;
+  color: $faint;
+  font-size: 12px;
+}
+
+.rs-pager { display: inline-flex; align-items: center; gap: 8px; color: $sub; font-weight: 700; }
+
+// ── Loading ──────────────────────────────────────────────────────────────────
+.rs-skeleton { display: flex; flex-direction: column; gap: 16px; }
+.rs-skel-card { height: 108px; border-radius: 16px; }
+.rs-skel-table { height: 320px; border-radius: 18px; }
+
+@keyframes rs-ring { 0% { transform: scale(0.85); opacity: 0.6; } 100% { transform: scale(1.35); opacity: 0; } }
+
+@media (max-width: 900px) {
+  .rs-kpis { grid-template-columns: minmax(0, 1fr); }
+  .rs-auto { margin-inline-start: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rs-strip, .rs-strip-icon::after, .rs-bar i { animation: none !important; transition: none !important; }
+}

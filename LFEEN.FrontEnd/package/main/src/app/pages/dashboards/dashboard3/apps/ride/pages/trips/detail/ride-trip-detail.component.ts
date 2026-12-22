@@ -1,0 +1,332 @@
+import { Component, DestroyRef, ElementRef, HostListener, OnInit, computed, inject, signal } from '@angular/core';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import { A11yModule } from '@angular/cdk/a11y';
+import { ActivatedRoute, Router } from '@angular/router';
+import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { TablerIconsModule } from 'angular-tabler-icons';
+import { ToastrService } from 'ngx-toastr';
+import { Subscription } from 'rxjs';
+import { distinctUntilChanged, map } from 'rxjs/operators';
+import { hasPermission } from 'src/app/guards/page-access';
+import { LoginService } from '../../../../../services/login/login.service';
+import { RIDE_TRIP_LIVE_STATUSES, RIDE_TRIPS_RULES, RideTripDetail, RideTripEvent, RideTripOffer } from '../../../interfaces/ride-trips.model';
+import { RIDE_TRIPS_LOCAL_DATA, RideTripsApi, RideTripsListMemory, rideCategoryName } from '../../../services/ride-trips.service';
+import { parseRideTripsError } from '../../../utils/ride-trips-errors';
+import { riyadhToday } from '../../../utils/ride-trips-normalize';
+import {
+  rideTripDistance, rideTripDuration, rideTripStatusLabel, rideTripStatusTone, rideTripText, rideTripTime,
+} from '../ride-trips-format';
+import { RideTripMapComponent } from './ride-trip-map.component';
+import { RideRiyalComponent } from '../../../components/ride-riyal.component';
+
+type PageStatus = 'loading' | 'ready' | 'notFound' | 'forbidden' | 'unavailable' | 'error';
+
+/** A running trip refreshes on its own (location, ETA, status). */
+const LIVE_REFRESH_MS = 20_000;
+const QUICK_REASONS = ['riderReport', 'driverReport', 'accident', 'authorities'] as const;
+/** How long the copy button says "Copied". */
+const COPIED_MS = 2000;
+
+/**
+ * TAS-3596: one Lfeen Ride trip (trips/:tripId): rider, captain and car, the captain's last
+ * location, the fare, the status history, the offers sent to captains and the rider's rating.
+ * "Emergency end" shows when the relay says the trip allows it (canEndForEmergency) and the admin
+ * holds RideTrips.Manage; it asks to confirm with a reason ("cannot be undone"). The relay is the
+ * judge: a trip that moved on meanwhile answers TRIP_INVALID_TRANSITION, and the page reloads.
+ */
+@Component({
+  selector: 'app-ride-trip-detail',
+  standalone: true,
+  imports: [A11yModule, TranslateModule, TablerIconsModule, RideTripMapComponent, RideRiyalComponent],
+  templateUrl: './ride-trip-detail.component.html',
+  styleUrl: './ride-trip-detail.component.scss',
+})
+export class RideTripDetailComponent implements OnInit {
+  private api = inject(RideTripsApi);
+  private memory = inject(RideTripsListMemory);
+  private login = inject(LoginService);
+  private route = inject(ActivatedRoute);
+  private router = inject(Router);
+  private translate = inject(TranslateService);
+  private toastr = inject(ToastrService);
+  private destroyRef = inject(DestroyRef);
+  private host: ElementRef<HTMLElement> = inject(ElementRef);
+
+  readonly localData = RIDE_TRIPS_LOCAL_DATA;
+  readonly reasonMax = RIDE_TRIPS_RULES.reasonMax;
+  readonly quickReasons = QUICK_REASONS;
+
+  readonly tripId = signal('');
+  readonly status = signal<PageStatus>('loading');
+  readonly detail = signal<RideTripDetail | null>(null);
+  readonly refreshing = signal(false);
+  /** The copy button shows "Copied" for a moment after a click. */
+  readonly copied = signal(false);
+  private copiedTimer: ReturnType<typeof setTimeout> | undefined;
+
+  readonly endOpen = signal(false);
+  readonly reasonText = signal('');
+  readonly reasonError = signal<string | null>(null);
+  readonly dialogError = signal<string | null>(null);
+  readonly busy = signal(false);
+
+  readonly canManage = computed(() => this.localData || hasPermission(this.login.permissions(), 'RideTrips.Manage'));
+  readonly canEnd = computed(() => !!this.detail()?.canEndForEmergency && this.canManage());
+  /** The trip allows an emergency end but this admin may only view. */
+  readonly viewOnly = computed(() => !!this.detail()?.canEndForEmergency && !this.canManage());
+  readonly isLive = computed(() => RIDE_TRIP_LIVE_STATUSES.includes(this.detail()?.trip.statusKey ?? ''));
+  readonly shortId = computed(() => this.tripId().replace(/-/g, '').slice(0, 8).toUpperCase());
+  readonly today = signal(riyadhToday());
+
+  /** The page language as a signal, so texts worked out in computed() follow a language change. */
+  private readonly lang = toSignal(this.translate.onLangChange.pipe(map((e) => e.lang)), { initialValue: this.translate.currentLang });
+
+  /** Status history, oldest first, each with its words ready (redone when the language changes). */
+  readonly timeline = computed(() => {
+    this.lang();
+    const events = this.detail()?.events ?? [];
+    // Each step's dot takes the colour of the status it reached (same palette as the badges).
+    return events.map((e, i) => ({ ...e, title: this.eventTitle(e), last: i === events.length - 1, tone: rideTripStatusTone(e.to) }));
+  });
+
+  readonly offerWaves = computed(() => new Set((this.detail()?.offers ?? []).map((o) => o.waveNumber ?? 1)).size);
+
+  readonly vehicleText = computed(() => {
+    const v = this.detail()?.trip.vehicle;
+    if (!v) return '';
+    return [[v.make, v.model].filter(Boolean).join(' '), v.color, v.year ? String(v.year) : null].filter(Boolean).join(' · ');
+  });
+
+  readonly plate = computed(() => this.detail()?.trip.vehicle?.plateNumber ?? null);
+  readonly stars = [1, 2, 3, 4, 5];
+
+  private liveTimer: ReturnType<typeof setInterval> | undefined;
+  private loadSub: Subscription | null = null;
+  private returnFocus: HTMLElement | null = null;
+
+  constructor() {
+    this.destroyRef.onDestroy(() => {
+      clearInterval(this.liveTimer);
+      clearTimeout(this.copiedTimer);
+    });
+  }
+
+  ngOnInit(): void {
+    this.route.paramMap
+      .pipe(map((p) => p.get('tripId') ?? ''), distinctUntilChanged(), takeUntilDestroyed(this.destroyRef))
+      .subscribe((id) => {
+        this.tripId.set(id);
+        this.detail.set(null);
+        this.load();
+      });
+    this.liveTimer = setInterval(() => this.autoRefresh(), LIVE_REFRESH_MS);
+    if (this.memory.categories() === null) {
+      this.api.categories().pipe(takeUntilDestroyed(this.destroyRef)).subscribe((list) => this.memory.categories.set(list));
+    }
+    // Names and texts come in the request's language: ask again, quietly, when the language changes.
+    this.translate.onLangChange.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => {
+      if (this.status() === 'ready') this.load(true);
+    });
+  }
+
+  load(silent = false): void {
+    if (!silent) this.status.set('loading');
+    else this.refreshing.set(true);
+    this.loadSub?.unsubscribe();
+    this.loadSub = this.api
+      .get(this.tripId())
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (d) => {
+          this.refreshing.set(false);
+          this.detail.set(d);
+          this.status.set('ready');
+          this.today.set(riyadhToday());
+        },
+        error: (err) => {
+          this.refreshing.set(false);
+          // A silent refresh that fails keeps the trip on screen.
+          if (silent && this.status() === 'ready') return;
+          const e = parseRideTripsError(err);
+          this.status.set(
+            e.target === 'notFound' ? 'notFound'
+            : e.target === 'forbidden' ? 'forbidden'
+            : e.target === 'unavailable' ? 'unavailable'
+            : 'error'
+          );
+        },
+      });
+  }
+
+  back(): void {
+    this.router.navigate(['..'], { relativeTo: this.route, queryParams: this.memory.params() });
+  }
+
+  /** Copies the full trip id; the button itself says "Copied" for a moment (no toast). */
+  copyId(): void {
+    const id = this.tripId();
+    if (!navigator.clipboard?.writeText) return;
+    navigator.clipboard.writeText(id).then(() => {
+      clearTimeout(this.copiedTimer);
+      this.copied.set(true);
+      this.copiedTimer = setTimeout(() => this.copied.set(false), COPIED_MS);
+    }, () => {});
+  }
+
+  // ── Emergency end ───────────────────────────────────────────────────────────
+
+  openEnd(): void {
+    if (!this.canEnd()) return;
+    this.returnFocus = document.activeElement as HTMLElement | null;
+    this.reasonError.set(null);
+    this.dialogError.set(null);
+    this.endOpen.set(true);
+  }
+
+  closeEnd(): void {
+    if (this.busy()) return;
+    this.endOpen.set(false);
+    const el = this.returnFocus;
+    this.returnFocus = null;
+    if (el?.isConnected) queueMicrotask(() => el.focus());
+  }
+
+  pickReason(key: (typeof QUICK_REASONS)[number]): void {
+    this.reasonText.set(this.translate.instant(`d3.ride.trips.end.quick.${key}`));
+    this.reasonError.set(null);
+  }
+
+  onReasonInput(value: string): void {
+    this.reasonText.set(value);
+    if (this.reasonError()) this.reasonError.set(null);
+  }
+
+  submitEnd(): void {
+    if (this.busy()) return;
+    const reason = this.reasonText().trim();
+    if (!reason) {
+      this.reasonError.set(this.translate.instant('d3.ride.trips.errors.reasonRequired'));
+      this.focusReason();
+      return;
+    }
+    if (reason.length > this.reasonMax) {
+      this.reasonError.set(this.translate.instant('d3.ride.trips.errors.reasonTooLong'));
+      this.focusReason();
+      return;
+    }
+    this.busy.set(true);
+    this.dialogError.set(null);
+    this.api
+      .emergencyEnd(this.tripId(), reason)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (d) => {
+          this.busy.set(false);
+          this.detail.set(d);
+          this.reasonText.set('');
+          this.endOpen.set(false);
+          this.toastr.success(this.translate.instant('d3.ride.trips.end.done', { id: this.shortId() }));
+          queueMicrotask(() => this.host.nativeElement.querySelector<HTMLElement>('.rtd-ended')?.focus());
+        },
+        error: (err) => {
+          this.busy.set(false);
+          const e = parseRideTripsError(err);
+          if (e.target === 'reason') {
+            this.reasonError.set(this.translate.instant(e.messageKey));
+            this.focusReason();
+          } else if (e.target === 'transition') {
+            // The trip moved on (it ended, or the captain left): show it as it is now.
+            this.endOpen.set(false);
+            this.toastr.warning(this.translate.instant(e.messageKey));
+            this.load(true);
+          } else if (e.target === 'notFound' || e.target === 'unavailable') {
+            this.endOpen.set(false);
+            this.status.set(e.target);
+          } else {
+            this.dialogError.set(this.translate.instant(e.messageKey));
+          }
+        },
+      });
+  }
+
+  @HostListener('document:keydown.escape')
+  onEscape(): void {
+    if (this.endOpen()) this.closeEnd();
+  }
+
+  // ── View helpers ────────────────────────────────────────────────────────────
+
+  statusLabel(key: string, text?: string | null): string {
+    return rideTripStatusLabel(this.translate, key, text);
+  }
+
+  statusTone(key: string): string {
+    return rideTripStatusTone(key);
+  }
+
+  time(utc: string | null): { time: string; day: string; full: string } {
+    return rideTripTime(this.translate, utc, this.today());
+  }
+
+  text(group: 'payment' | 'actor' | 'offer' | 'tag', key: string | null): string {
+    return rideTripText(this.translate, group, key);
+  }
+
+  /** The trip's category: the name the trip itself sends, else the categories list, else the key. */
+  categoryName(): string {
+    const t = this.detail()?.trip;
+    if (!t) return '—';
+    return t.categoryName || rideCategoryName(this.memory.categories(), t.categoryKey, this.translate.currentLang);
+  }
+
+  duration(seconds: number | null): string {
+    return rideTripDuration(this.translate, seconds);
+  }
+
+  distance(meters: number | null): string {
+    return rideTripDistance(this.translate, meters);
+  }
+
+  fare(h: number | null): string {
+    return h === null ? '—' : (h / 100).toFixed(2);
+  }
+
+  offerTone(o: RideTripOffer): string {
+    return `is-${o.status}`;
+  }
+
+  /** "How long ago" for the last location; null when unknown. */
+  ago(utc: string | null): string {
+    const t = Date.parse(utc ?? '');
+    if (Number.isNaN(t)) return '';
+    const seconds = Math.max(0, Math.round((Date.now() - t) / 1000));
+    if (seconds < 60) return this.translate.instant('d3.ride.trips.detail.ago.seconds', { n: seconds });
+    const minutes = Math.round(seconds / 60);
+    if (minutes < 60) return this.translate.instant('d3.ride.trips.detail.ago.minutes', { n: minutes });
+    return this.time(utc).full;
+  }
+
+  initial(name: string | null | undefined): string {
+    return (name ?? '').trim().charAt(0) || '؟';
+  }
+
+  /** "From → to" arrow pointing the way the text reads (← in Arabic, → in English). */
+  arrow(): string {
+    return this.translate.currentLang === 'en' ? '→' : '←';
+  }
+
+  private eventTitle(e: RideTripEvent): string {
+    const to = this.statusLabel(e.to);
+    return e.from ? `${this.statusLabel(e.from)} ${this.arrow()} ${to}` : to;
+  }
+
+  private autoRefresh(): void {
+    if (this.status() !== 'ready' || !this.isLive() || this.endOpen() || this.refreshing()) return;
+    if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+    this.load(true);
+  }
+
+  private focusReason(): void {
+    queueMicrotask(() => this.host.nativeElement.querySelector<HTMLElement>('#rtd-reason')?.focus());
+  }
+}

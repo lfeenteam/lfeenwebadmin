@@ -96,7 +96,7 @@
     border-radius: 14px;
     border: 1px solid var(--d3-green-200);
     background: var(--d3-green-50);
-    color: var(--d3-green-600);
+    color: var(--d3-green-700); // green-600 on green-50 is 3.15:1 (BUG-4601)
     font-family: 'Cairo', sans-serif;
     font-size: 14px;
     font-weight: 800;

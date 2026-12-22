@@ -9,6 +9,7 @@ import { LoginService } from './login/login.service';
 import { ENDLESS_HUB_RETRY, hubRetryDelay } from './hub-retry.util';
 import { AdminNotificationsService } from './admin-notifications.service';
 import { ActivePlatform, PlatformKey } from './platform.service';
+import { RIDE_SOS_NOTIFICATION_TYPE, RideSosAlertService } from '../apps/ride/services/ride-sos-alert.service';
 import {
   AdminNotification,
   AdminNotificationList,
@@ -82,6 +83,8 @@ export class AdminNotificationsStore {
   /** TAS-3677: the open platform (null while the platforms are off: every notification, as before). */
   private activePlatform = inject(ActivePlatform);
   private platform: PlatformKey | null = this.activePlatform.key();
+  /** TAS-3659: a new Lfeen Ride SOS report rings an alarm and opens its page from the pop-up. */
+  private sosAlert = inject(RideSosAlertService);
 
   /**
    * Local mirror of the admin's browser.realtime switch. The server already decides
@@ -399,12 +402,15 @@ export class AdminNotificationsStore {
   private receive(event: AdminNotificationRealtimeEvent): void {
     const item = fromRealtime(event, this.lang);
 
+    // TAS-3659: an SOS rings whatever platform is open (the sound has its own switch on the SOS page).
+    if (event.type === RIDE_SOS_NOTIFICATION_TYPE) this.sosAlert.reported();
+
     // TAS-3677: another platform's notification stays out of this platform's inbox, and the
     // event's unreadCount covers every platform, so this platform's count is re-read instead.
     // The pop-up still shows (e.g. an SOS reported while the admin is in Lfeen).
     if (this.platform && notificationPlatform(event) !== this.platform) {
       this.refreshUnreadCount();
-      if (event.showBrowserAlert && this.browserAlertsEnabled()) this.toastr.info(item.body, item.title);
+      this.popUp(event, item);
       return;
     }
 
@@ -426,9 +432,21 @@ export class AdminNotificationsStore {
 
     // Inbox + badge always update; only the pop-up honours the flag. Missing flag
     // (older backend) keeps the alert off, matching the behaviour before it existed.
-    if (event.showBrowserAlert && this.browserAlertsEnabled()) {
+    this.popUp(event, item);
+  }
+
+  /**
+   * The pop-up, when the event and this tab allow it. An SOS stays longer, has a close button and
+   * opens the report when clicked (TAS-3659); every other type shows exactly as before.
+   */
+  private popUp(event: AdminNotificationRealtimeEvent, item: AdminNotification): void {
+    if (!event.showBrowserAlert || !this.browserAlertsEnabled()) return;
+    if (event.type !== RIDE_SOS_NOTIFICATION_TYPE) {
       this.toastr.info(item.body, item.title);
+      return;
     }
+    const toast = this.toastr.info(item.body, item.title, { timeOut: 20_000, extendedTimeOut: 10_000, closeButton: true });
+    toast?.onTap?.subscribe(() => this.sosAlert.open(event.referenceId, this.lang));
   }
 
   /**

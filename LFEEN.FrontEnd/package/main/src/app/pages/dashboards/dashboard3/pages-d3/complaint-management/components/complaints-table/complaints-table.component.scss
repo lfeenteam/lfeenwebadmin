@@ -621,7 +621,7 @@
   }
 
   &.status-replied {
-    color: var(--d3-green-600);
+    color: var(--d3-green-700); // green-600 on green-50 is 3.15:1 (BUG-4601)
     background: var(--d3-green-50);
     border-color: var(--d3-green-200);
 
@@ -797,7 +797,7 @@
   border-radius: 999px;
   font-size: 12px;
   font-weight: 700;
-  color: var(--d3-green-600);
+  color: var(--d3-green-700); // green-600 on green-50 is 3.15:1 (BUG-4601)
   background: var(--d3-green-50);
   border: 1px solid var(--d3-green-200);
   white-space: nowrap;

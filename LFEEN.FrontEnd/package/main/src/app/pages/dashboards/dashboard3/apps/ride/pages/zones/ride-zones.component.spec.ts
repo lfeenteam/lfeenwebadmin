@@ -1,10 +1,12 @@
 import { WritableSignal, signal } from '@angular/core';
 import { ComponentFixture, TestBed, fakeAsync, flush, tick } from '@angular/core/testing';
 import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
-import { TranslateModule } from '@ngx-translate/core';
+import { HttpErrorResponse } from '@angular/common/http';
+import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { TablerIconsModule } from 'angular-tabler-icons';
 import { ToastrService } from 'ngx-toastr';
-import { BehaviorSubject, of } from 'rxjs';
+import { BehaviorSubject, of, throwError, timer } from 'rxjs';
+import { switchMap } from 'rxjs/operators';
 import { GoogleMapsLoaderService } from 'src/app/services/google-maps-loader.service';
 import { LoginService } from '../../../../services/login/login.service';
 import { RideZonesApi, RideZonesLocalService } from '../../services/ride-zones.service';
@@ -74,6 +76,96 @@ describe('RideZonesComponent (TAS-3541)', () => {
     expect(el().querySelectorAll('.rz-map-chip').length).toBe(5);
     // The edit icon is always there, not only on hover.
     expect(el().querySelectorAll('.rz-item .rz-icon-btn.is-quiet').length).toBe(5);
+    flush();
+  }));
+
+  it('the counts under the title follow a language switch without a reload', fakeAsync(() => {
+    setup();
+    const translate = TestBed.inject(TranslateService);
+    const pills = (lang: 'ar' | 'en') => ({
+      d3: { ride: { zones: { pills: {
+        zones: { other: lang === 'en' ? '{{n}} zones' : '{{n}} مناطق' },
+        active: { other: lang === 'en' ? '{{n}} active' : '{{n}} مفعّلة' },
+        coverage: lang === 'en' ? 'About {{n}} km² covered' : 'تغطية نحو {{n}} كم²',
+      } } } },
+    });
+    translate.setTranslation('en', pills('en'));
+    translate.setTranslation('ar', pills('ar'));
+    const texts = () => Array.from(el().querySelectorAll('.rz-pills .rz-pill')).map((p) => p.textContent?.trim());
+    // The count-up runs on requestAnimationFrame, which fakeAsync's clock doesn't drive: show final counts.
+    component.countUp.set(1);
+
+    // BUG-4624: the page opens in Arabic, then the header switches it to English (no reload).
+    translate.use('ar');
+    fixture.detectChanges();
+    expect(texts()[0]).toBe('5 مناطق');
+    expect(texts()[1]).toContain('مفعّلة');
+    expect(texts()[2]).toContain('تغطية');
+
+    translate.use('en');
+    fixture.detectChanges();
+    expect(texts()[0]).toBe('5 zones');
+    expect(texts()[1]).toContain('active');
+    expect(texts()[2]).toContain('covered');
+    expect(texts().join(' ')).not.toMatch(/[؀-ۿ]/);
+
+    translate.use('ar'); // and back again
+    fixture.detectChanges();
+    expect(texts()[0]).toBe('5 مناطق');
+    expect(texts()[2]).toContain('تغطية');
+    flush();
+  }));
+
+  it('the vehicle categories counts follow a language switch too (BUG-4624)', fakeAsync(() => {
+    setup({ tab: 'categories' });
+    const translate = TestBed.inject(TranslateService);
+    const pills = (lang: 'ar' | 'en') => ({
+      d3: { ride: { zones: { pills: {
+        categories: { other: lang === 'en' ? '{{n}} categories' : '{{n}} فئات' },
+        active: { other: lang === 'en' ? '{{n}} active' : '{{n}} مفعّلة' },
+        everywhere: lang === 'en' ? 'Same categories in every zone' : 'الفئات نفسها في جميع المناطق',
+      } } } },
+    });
+    translate.setTranslation('en', pills('en'));
+    translate.setTranslation('ar', pills('ar'));
+    const texts = () => Array.from(el().querySelectorAll('.rz-pills .rz-pill')).map((p) => p.textContent?.trim() ?? '');
+    component.countUp.set(1);
+
+    translate.use('ar');
+    fixture.detectChanges();
+    expect(texts()[2]).toBe('الفئات نفسها في جميع المناطق');
+
+    translate.use('en');
+    fixture.detectChanges();
+    expect(texts()[0]).toContain('categories');
+    expect(texts()[1]).toContain('active');
+    expect(texts()[2]).toBe('Same categories in every zone');
+    flush();
+  }));
+
+  it('the status switch knob stays inside its track in Arabic and English', fakeAsync(() => {
+    setup();
+    // A stale dir="ltr" higher up must not move the knob of an Arabic page.
+    document.body.setAttribute('dir', 'ltr');
+    try {
+      for (const dir of ['rtl', 'ltr'] as const) {
+        el().setAttribute('dir', dir);
+        fixture.detectChanges();
+        const sw = el().querySelector('.rz-switch.is-on') as HTMLElement;
+        const knob = sw.querySelector('.rz-knob') as HTMLElement;
+        knob.style.transition = 'none';
+        const s = sw.getBoundingClientRect();
+        const k = knob.getBoundingClientRect();
+        expect(k.left).toBeGreaterThanOrEqual(s.left);
+        expect(k.right).toBeLessThanOrEqual(s.right);
+        const knobCentre = k.left + k.width / 2;
+        const trackCentre = s.left + s.width / 2;
+        // "On" = the knob at the end side: left in Arabic, right in English.
+        expect(dir === 'rtl' ? knobCentre < trackCentre : knobCentre > trackCentre).toBeTrue();
+      }
+    } finally {
+      document.body.removeAttribute('dir');
+    }
     flush();
   }));
 
@@ -220,6 +312,46 @@ describe('RideZonesComponent (TAS-3541)', () => {
     fixture.detectChanges();
     expect(component.fieldErrors().code).toBe('d3.ride.zones.errors.zoneCodeTaken');
     expect(component.drawer()).not.toBeNull();
+    flush();
+  }));
+
+  it('keeps focus inside the dialog after a failed save, and Esc still closes it (Noor AI review)', fakeAsync(() => {
+    setup();
+    const zone = component.zones()[0];
+    component.openEdit('zone', zone);
+    fixture.detectChanges();
+    spyOn(api, 'updateZone').and.returnValue(
+      timer(10).pipe(switchMap(() => throwError(() => new HttpErrorResponse({ status: 500 }))))
+    );
+    component.zoneForm.patchValue({ radiusKm: '15' });
+    component.save();
+    fixture.detectChanges();
+    (document.activeElement as HTMLElement | null)?.blur(); // the disabled save button drops focus to <body>
+    tick(10);
+    fixture.detectChanges();
+    tick(1);
+    const dialog = el().querySelector('.rz-dialog') as HTMLElement;
+    expect(dialog.contains(document.activeElement)).toBeTrue();
+
+    document.body.focus();
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    fixture.detectChanges();
+    expect(component.drawer()).toBeNull();
+    flush();
+  }));
+
+  it('counts in the right plural form for each language', fakeAsync(() => {
+    setup();
+    const t = TestBed.inject(TranslateService);
+    t.setTranslation('ar', { d3: { ride: { zones: { pills: { categories: {
+      zero: 'لا توجد فئات', one: 'فئة واحدة', two: 'فئتان', few: '{{n}} فئات', many: '{{n}} فئة', other: '{{n}} فئة',
+    } } } } } });
+    t.setTranslation('en', { d3: { ride: { zones: { pills: { categories: { one: '{{n}} category', other: '{{n}} categories' } } } } } });
+    t.use('ar');
+    expect([1, 2, 3, 11, 100].map((n) => component.count('pills.categories', n)))
+      .toEqual(['فئة واحدة', 'فئتان', '3 فئات', '11 فئة', '100 فئة']);
+    t.use('en');
+    expect([1, 2].map((n) => component.count('pills.categories', n))).toEqual(['1 category', '2 categories']);
     flush();
   }));
 

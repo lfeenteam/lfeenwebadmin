@@ -213,12 +213,14 @@ export class BackToCloseService implements OnDestroy {
     // The customer's Back. On the page the router shows, the router has nothing to do (it would skip
     // the same address); elsewhere it is a real move between addresses, and it goes on as usual.
     if (this.onRoutersPage()) event.stopImmediatePropagation();
-    // Every sheet opened after the step Back landed on closes, the last opened first.
-    this.zone.run(() => {
-      while (this.steps.length && this.steps[this.steps.length - 1].id > landed) {
-        this.steps.pop()!.close();
-      }
-    });
+    // Every sheet opened after the step Back landed on closes, the last opened first. Taken off the list
+    // before any close runs (admin BUG-4567): a close that adds a step again (a sheet kept open) put it
+    // back into this same list, the loop took it off and closed it again, and the tab hung for good.
+    const closing: OpenStep[] = [];
+    while (this.steps.length && this.steps[this.steps.length - 1].id > landed) {
+      closing.push(this.steps.pop()!);
+    }
+    this.zone.run(() => closing.forEach((step) => step.close()));
   };
 
   private goBack(from: number, then?: () => void, carry: OwnBack['carry'] = null): void {

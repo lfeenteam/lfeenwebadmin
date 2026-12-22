@@ -1,6 +1,7 @@
 import {
   RideDriverDecision, RideDriverDetail, RideDriverDocument, RideDriverListItem, RideDriverPage,
   RideDriverRenewal, RideDriverStep, RideDriverVehicle, RideDriversServiceStatus, RideStepProblem,
+  RideVehicleChange, RideVehicleChangeFile,
 } from '../interfaces/ride-drivers.model';
 import { RideVehicleCategory } from '../interfaces/ride-zones.model';
 
@@ -61,7 +62,27 @@ export function toDriverPage(raw: unknown, pageNumber: number, pageSize: number)
     totalCount: total ?? (Array.isArray(payload) ? items.length : null),
     pageNumber: num(o?.['pageNumber'], o?.['page']) ?? pageNumber,
     pageSize: num(o?.['pageSize']) ?? pageSize,
+    counts: toCounts(o?.['counts'] ?? o?.['statusCounts']),
   };
+}
+
+/** { pending_review: 3, … } or [{ status, count }, …] → a status → count map; null if absent. */
+function toCounts(raw: unknown): Partial<Record<string, number>> | null {
+  const out: Partial<Record<string, number>> = {};
+  if (Array.isArray(raw)) {
+    for (const row of raw) {
+      const o = obj(row);
+      const key = str(o?.['status'], o?.['statusKey'], o?.['key']);
+      const n = num(o?.['count'], o?.['total']);
+      if (key && n !== null) out[key] = n;
+    }
+  } else {
+    for (const [key, value] of Object.entries(obj(raw) ?? {})) {
+      const n = num(value);
+      if (n !== null) out[key] = n;
+    }
+  }
+  return Object.keys(out).length ? out : null;
 }
 
 export function toDriverListItem(raw: unknown): RideDriverListItem | null {
@@ -74,9 +95,15 @@ export function toDriverListItem(raw: unknown): RideDriverListItem | null {
   const id = str(o['driverId'], o['id'], o['driverProfileId'], status?.['driverId']);
   if (!id) return null;
   const docs: unknown[] = Array.isArray(o['documents']) ? o['documents'] : Array.isArray(reg?.['documents']) ? reg!['documents'] : [];
+  // The relay sends nameAr / nameEn (TAS-3518, seen on the test site).
+  const nameAr = str(o['nameAr'], core?.['nameAr']);
+  const nameEn = str(o['nameEn'], core?.['nameEn']);
   return {
     driverId: id,
-    name: str(o['fullName'], o['name'], o['displayName'], o['driverName'], core?.['fullName'], core?.['name'], core?.['displayName']) ?? '—',
+    name: str(nameAr, o['fullName'], o['name'], o['displayName'], o['driverName'], core?.['fullName'], core?.['name'], core?.['displayName'], nameEn) ?? '—',
+    nameAr,
+    nameEn,
+    identityVerified: bool(o['identityVerified'], o['isVerified'], core?.['identityVerified'], core?.['isVerified']),
     statusKey: str(o['statusKey'], status?.['statusKey'], typeof o['status'] === 'string' ? o['status'] : null) ?? 'unknown',
     plateNumber: str(o['plateNumber'], vehicle?.['plateNumber']),
     vehicleLabel: vehicleLabel({
@@ -84,7 +111,7 @@ export function toDriverListItem(raw: unknown): RideDriverListItem | null {
       model: str(o['model'], o['vehicleModel'], vehicle?.['model']),
       year: num(o['year'], o['vehicleYear'], vehicle?.['year']),
     }),
-    atUtc: str(o['submittedAtUtc'], o['submittedAt'], o['updatedAtUtc'], o['lastUpdatedAtUtc'], o['createdAtUtc']),
+    atUtc: str(o['statusChangedAtUtc'], o['submittedAtUtc'], o['submittedAt'], o['updatedAtUtc'], o['lastUpdatedAtUtc'], o['createdAtUtc']),
     renewalPending:
       bool(o['hasPendingRenewal'], o['renewalPending'], o['hasRenewalPending']) ??
       docs.some((d) => obj(obj(d)?.['renewal'])?.['status'] === 'pending'),
@@ -105,15 +132,20 @@ export function toDriverDetail(raw: unknown, fallbackId: string): RideDriverDeta
   const verification = str(core['verificationStatus'], core['identityStatus']);
   return {
     driverId: str(o['driverId'], status?.['driverId'], o['id']) ?? fallbackId,
-    name: str(core['fullName'], core['name'], core['displayName'], o['fullName'], o['name']) ?? '—',
+    name: str(core['nameAr'], o['nameAr'], core['fullName'], core['name'], core['displayName'], o['fullName'], o['name'], core['nameEn'], o['nameEn']) ?? '—',
+    nameEn: str(core['nameEn'], o['nameEn']),
     isVerified:
-      bool(core['isVerified'], core['verified'], core['identityVerified'], core['nafathVerified'], core['isNafathVerified']) ??
+      bool(core['isVerified'], core['verified'], core['identityVerified'], core['nafathVerified'], core['isNafathVerified'], o['identityVerified']) ??
       (verification ? /^verified$/i.test(verification) : null),
     statusKey: str(status?.['statusKey'], o['statusKey'], typeof o['status'] === 'string' ? o['status'] : null) ?? 'unknown',
     nextStep: str(status?.['nextStep']),
+    canTakeTrips: bool(status?.['canTakeTrips']),
+    statusChangedAtUtc: str(status?.['statusChangedAtUtc']),
     steps: arr(reg['steps']).map(toStep).filter((s): s is RideDriverStep => !!s),
     documents: arr(reg['documents']).map(toDocument).filter((d): d is RideDriverDocument => !!d),
     vehicle: toVehicle(reg['vehicle'] ?? o['vehicle']),
+    carsCount: Array.isArray(o['cars']) ? o['cars'].length : null,
+    ...vehicleChangeFields(toVehicleChange(o['vehicleChange'] ?? reg['vehicleChange'])),
     decisions: arr(o['decisions'] ?? reg['decisions']).map(toDecision).filter((d): d is RideDriverDecision => !!d),
   };
 }
@@ -133,7 +165,15 @@ function toRenewal(raw: unknown): RideDriverRenewal | null {
   const o = obj(raw);
   const status = str(o?.['status']);
   if (!o || (status !== 'pending' && status !== 'rejected')) return null;
-  return { status, expiresOn: str(o['expiresOn']), rejectionReason: str(o['rejectionReason']) };
+  return {
+    status,
+    expiresOn: str(o['expiresOn']),
+    rejectionReason: str(o['rejectionReason']),
+    number: str(o['number']),
+    contentType: str(o['contentType']),
+    sizeBytes: num(o['sizeBytes']),
+    uploadedAtUtc: str(o['uploadedAtUtc']),
+  };
 }
 
 function toDocument(raw: unknown): RideDriverDocument | null {
@@ -171,6 +211,48 @@ function toVehicle(raw: unknown): RideDriverVehicle | null {
     categoryNameAr: str(o['categoryNameAr'], category?.['nameAr']),
     categoryNameEn: str(o['categoryNameEn'], category?.['nameEn']),
   };
+}
+
+/**
+ * TAS-3560: the detail's `vehicleChange` (the driver app's `change` shape). A missing status
+ * counts as pending_review: the admin detail carries the request the reviewer must decide.
+ */
+export function toVehicleChange(raw: unknown): RideVehicleChange | null {
+  const o = obj(raw);
+  if (!o) return null;
+  return {
+    id: str(o['id']),
+    kind: str(o['kind']) ?? 'edit',
+    status: str(o['status']) ?? 'pending_review',
+    plateNumber: str(o['plateNumber']),
+    make: str(o['make']),
+    model: str(o['model']),
+    color: str(o['color']),
+    year: num(o['year']),
+    files: arr(o['files'])
+      .map((f): RideVehicleChangeFile | null => {
+        const x = obj(f);
+        const type = str(x?.['type']);
+        if (!x || !type) return null;
+        return {
+          type,
+          contentType: str(x['contentType']),
+          sizeBytes: num(x['sizeBytes']),
+          expiresOn: str(x['expiresOn']),
+          uploadedAtUtc: str(x['uploadedAtUtc']),
+        };
+      })
+      .filter((f): f is RideVehicleChangeFile => !!f),
+    rejectionReason: str(o['rejectionReason']),
+    createdAtUtc: str(o['createdAtUtc']),
+    submittedAtUtc: str(o['submittedAtUtc']),
+    decidedAtUtc: str(o['decidedAtUtc']),
+  };
+}
+
+/** The detail's two car-change fields: the request itself and whether it waits for a decision. */
+export function vehicleChangeFields(change: RideVehicleChange | null): Pick<RideDriverDetail, 'vehicleChange' | 'vehicleChangePending'> {
+  return { vehicleChange: change, vehicleChangePending: change?.status === 'pending_review' };
 }
 
 /**

@@ -6,9 +6,12 @@ import {
 import {
   RIDE_DRIVERS_LOCAL_DATA, RideDriversApi, RideDriversHttpService, RideDriversLocalService,
 } from './services/ride-drivers.service';
+import { RIDE_TRIPS_LOCAL_DATA, RideTripsApi, RideTripsHttpService, RideTripsLocalService } from './services/ride-trips.service';
+import { RIDE_PRICING_LOCAL_DATA, RidePricingApi, RidePricingHttpService, RidePricingLocalService } from './services/ride-pricing.service';
+import { RIDE_SAFETY_LOCAL_DATA, RideSafetyApi, RideSafetyHttpService, RideSafetyLocalService } from './services/ride-safety.service';
 
 /** Pages that have their own component; every other slug opens "coming soon". */
-const BUILT_PAGES = new Set(['dashboard', 'zones', 'captains', 'approvals']);
+const BUILT_PAGES = new Set(['dashboard', 'zones', 'captains', 'approvals', 'trips', 'pricing', 'sos']);
 
 /**
  * Lfeen Ride's pages, mounted under /:lang/d3/ride by app.routes.ts (one loadChildren
@@ -73,6 +76,54 @@ export const RIDE_ROUTES: Routes = [
       ],
     })),
   },
+  {
+    // TAS-3596: trips (sidebar key ride-trips): the list and one trip's page share one RideTripsApi.
+    path: 'trips',
+    providers: [{ provide: RideTripsApi, useClass: RIDE_TRIPS_LOCAL_DATA ? RideTripsLocalService : RideTripsHttpService }],
+    children: [
+      {
+        path: '',
+        loadComponent: () => import('./pages/trips/ride-trips.component').then((m) => m.RideTripsComponent),
+        data: pageHeader('d3.ride.nav.pages.trips', true),
+      },
+      {
+        path: ':tripId',
+        loadComponent: () => import('./pages/trips/detail/ride-trip-detail.component').then((m) => m.RideTripDetailComponent),
+        data: { ...pageHeader('d3.ride.trips.detail.pageTitle'), showBack: true },
+      },
+    ],
+  },
+  {
+    // TAS-3596: trip prices (sidebar key ride-pricing): versions per zone and category.
+    path: 'pricing',
+    loadComponent: () => import('./pages/pricing/ride-pricing.component').then((m) => m.RidePricingComponent),
+    providers: [{ provide: RidePricingApi, useClass: RIDE_PRICING_LOCAL_DATA ? RidePricingLocalService : RidePricingHttpService }],
+    data: pageHeader('d3.ride.nav.pages.pricing'),
+  },
+  {
+    // TAS-3659: SOS reports (sidebar key ride-safety). The list and one report's page share one
+    // RideSafetyApi; the report's page also ends a trip for emergency through RideTripsApi.
+    path: 'sos',
+    providers: [
+      { provide: RideSafetyApi, useClass: RIDE_SAFETY_LOCAL_DATA ? RideSafetyLocalService : RideSafetyHttpService },
+      { provide: RideTripsApi, useClass: RIDE_TRIPS_LOCAL_DATA ? RideTripsLocalService : RideTripsHttpService },
+    ],
+    children: [
+      {
+        path: '',
+        loadComponent: () => import('./pages/safety/ride-safety.component').then((m) => m.RideSafetyComponent),
+        data: pageHeader('d3.ride.nav.pages.sos', true),
+      },
+      {
+        path: ':incidentId',
+        loadComponent: () => import('./pages/safety/detail/ride-safety-detail.component').then((m) => m.RideSafetyDetailComponent),
+        data: { ...pageHeader('d3.ride.safety.detail.pageTitle'), showBack: true },
+      },
+    ],
+  },
+  // The guide's address for a report (…/ride/safety/{id}) opens the same page.
+  { path: 'safety', pathMatch: 'full', redirectTo: 'sos' },
+  { path: 'safety/:incidentId', redirectTo: 'sos/:incidentId' },
   // Every other sidebar page opens a "coming soon" page until it is built.
   ...RIDE_PAGE_SLUGS.filter((slug) => !BUILT_PAGES.has(slug)).map((slug) => ({
     path: slug,

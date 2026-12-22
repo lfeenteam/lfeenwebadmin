@@ -10,7 +10,8 @@ import { map } from 'rxjs/operators';
 import { hasPermission } from 'src/app/guards/page-access';
 import { LoginService } from '../../../../../services/login/login.service';
 import {
-  RIDE_CATEGORY_CARDS_MAX, RIDE_DOCUMENT_GROUPS, RIDE_REASON_MAX, RideDriverDetail, RideDriverDocument,
+  RIDE_CATEGORY_CARDS_MAX, RIDE_DOCUMENT_GROUPS, RIDE_REASON_MAX, RIDE_VEHICLE_FILE_TYPES, RideDriverDetail, RideDriverDocument,
+  RideVehicleChangeFile,
 } from '../../../interfaces/ride-drivers.model';
 import { RideVehicleCategory } from '../../../interfaces/ride-zones.model';
 import { RIDE_DRIVERS_LOCAL_DATA, RideDriversApi, RideDriversQueue } from '../../../services/ride-drivers.service';
@@ -18,15 +19,25 @@ import { parseRideDriversError, readBlobError } from '../../../utils/ride-driver
 import { vehicleLabel } from '../../../utils/ride-drivers-normalize';
 
 type PageStatus = 'loading' | 'ready' | 'unavailable' | 'forbidden' | 'notFound' | 'error';
-export type ReasonAction = 'reject' | 'rejectDocument' | 'rejectRenewal' | 'suspend';
-export type ConfirmAction = 'approve' | 'reinstate' | 'approveRenewal';
+export type ReasonAction = 'reject' | 'rejectDocument' | 'rejectRenewal' | 'suspend' | 'rejectVehicleChange';
+export type ConfirmAction = 'approve' | 'reinstate' | 'approveRenewal' | 'approveVehicleChange';
 
 interface ReasonDialog { action: ReasonAction; type: string | null }
 interface ConfirmDialog { action: ConfirmAction; type: string | null }
 
+/** What the viewer shows: the approved file, its waiting renewal, or the waiting car change's copy (TAS-3560). */
+type ViewerSource = 'document' | 'renewal' | 'change';
+/** The least a file needs to open in the viewer. */
+type ViewerFile = Pick<RideDriverDocument, 'type' | 'contentType'>;
+
+/** One row of the car-change comparison (TAS-3560). */
+interface VehicleChangeRow { key: 'plateNumber' | 'make' | 'model' | 'color' | 'year'; cur: string; next: string; changed: boolean }
+/** One file type of the car change: the approved copy and the request's copy. */
+interface VehicleChangeFileRow { type: string; current: RideDriverDocument | null; next: RideVehicleChangeFile | null }
+
 interface Viewer {
   type: string;
-  source: 'document' | 'renewal';
+  source: ViewerSource;
   loading: boolean;
   error: string | null;
   kind: 'pdf' | 'image' | 'other';
@@ -34,11 +45,31 @@ interface Viewer {
   imageUrl: SafeUrl | null;
 }
 
+/** One side of the renewal comparison: the current copy or the renewed one. */
+interface CompareSide {
+  loading: boolean;
+  error: string | null;
+  kind: 'pdf' | 'image' | 'other';
+  frameUrl: SafeResourceUrl | null;
+  imageUrl: SafeUrl | null;
+}
+
+interface Compare {
+  type: string;
+  current: CompareSide;
+  renewal: CompareSide;
+}
+
 interface Success {
   key: string;
   params: Record<string, string>;
   next: string | null;
 }
+
+/** How many decisions the log shows before "Show all". */
+const LOG_PREVIEW = 4;
+/** The relay returns at most this many decisions (newest first). */
+export const LOG_MAX = 50;
 
 interface DocState { tone: 'is-ok' | 'is-warn' | 'is-bad' | ''; key: string; params: Record<string, string | number> }
 
@@ -78,6 +109,8 @@ export class RideDriverReviewComponent implements OnInit {
   readonly status = signal<PageStatus>('loading');
   readonly detail = signal<RideDriverDetail | null>(null);
   readonly viewer = signal<Viewer | null>(null);
+  /** The renewal comparison dialog (current copy next to the renewed one). */
+  readonly compare = signal<Compare | null>(null);
   readonly reasonDialog = signal<ReasonDialog | null>(null);
   readonly confirmDialog = signal<ConfirmDialog | null>(null);
   readonly reasonText = signal('');
@@ -85,6 +118,8 @@ export class RideDriverReviewComponent implements OnInit {
   readonly dialogError = signal<string | null>(null);
   readonly busy = signal(false);
   readonly success = signal<Success | null>(null);
+  /** A page note after a refused decision that changed the page (e.g. the car change was cancelled). */
+  readonly notice = signal<string | null>(null);
 
   readonly canReview = computed(() => this.localData || hasPermission(this.login.permissions(), 'RideDrivers.Review'));
   readonly statusKey = computed(() => this.detail()?.statusKey ?? '');
@@ -97,6 +132,26 @@ export class RideDriverReviewComponent implements OnInit {
   readonly vehicleText = computed(() => vehicleLabel(this.detail()?.vehicle ?? null));
   readonly expiredDocs = computed(() => (this.detail()?.documents ?? []).filter((d) => d.isExpired));
   readonly pendingRenewals = computed(() => (this.detail()?.documents ?? []).filter((d) => d.renewal?.status === 'pending'));
+
+  /**
+   * The registration stages only matter while the request is being reviewed; once decided, the
+   * header line says it all.
+   */
+  readonly showStages = computed(() => ['onboarding', 'pending_review', 'rejected'].includes(this.statusKey()));
+
+  /** One line over the documents instead of a "valid" pill on each: problems, or the nearest expiry. */
+  readonly docsSummary = computed(() => {
+    const docs = this.detail()?.documents ?? [];
+    const problems = docs.filter((d) => d.isRejected || d.isExpired || d.expiresSoon).length;
+    const nearest = docs.filter((d) => d.expiresOn && !d.isExpired).map((d) => d.expiresOn!).sort()[0] ?? null;
+    return { total: docs.length, problems, nearest };
+  });
+
+  /** The compared document (its current details). */
+  readonly compareDoc = computed(() => {
+    const c = this.compare();
+    return c ? (this.detail()?.documents ?? []).find((d) => d.type === c.type) ?? null : null;
+  });
 
   // ── Vehicle category (TAS-3536) ──────────────────────────────────────────────
   /** All categories (inactive ones too, for names in the log); null until loaded or when the list failed. */
@@ -121,6 +176,63 @@ export class RideDriverReviewComponent implements OnInit {
   readonly categoryBusy = signal(false);
   /** The approve button was pressed without a category: the vehicle card is highlighted. */
   readonly categoryAttention = signal(false);
+
+  // ── Car change (TAS-3560, C-056) ─────────────────────────────────────────────
+  /** The car change waiting for a decision; drafts and decided ones are not the reviewer's. */
+  readonly vehicleChange = computed(() => {
+    const d = this.detail();
+    return d?.vehicleChangePending ? d.vehicleChange : null;
+  });
+  /** `edit` corrects the same car; anything else brings another car (copy, category rule). */
+  readonly vcKind = computed<'edit' | 'replace'>(() => (this.vehicleChange()?.kind === 'edit' ? 'edit' : 'replace'));
+  readonly canDecideVehicleChange = computed(() => this.canReview() && !!this.vehicleChange() && this.statusKey() !== 'closed');
+
+  /** The five car fields, current next to requested; an edit starts from the current data. */
+  readonly vcRows = computed<VehicleChangeRow[]>(() => {
+    const c = this.vehicleChange();
+    if (!c) return [];
+    const v = this.detail()?.vehicle ?? null;
+    const row = (key: VehicleChangeRow['key'], cur: string | number | null | undefined, next: string | number | null | undefined): VehicleChangeRow => {
+      const a = cur === null || cur === undefined ? '' : String(cur).trim();
+      const b = next === null || next === undefined ? '' : String(next).trim();
+      return { key, cur: a, next: b, changed: a !== b };
+    };
+    return [
+      row('plateNumber', v?.plateNumber, c.plateNumber),
+      row('make', v?.make, c.make),
+      row('model', v?.model, c.model),
+      row('color', v?.color, c.color),
+      row('year', v?.year, c.year),
+    ];
+  });
+  readonly vcChangedCount = computed(() => this.vcRows().filter((r) => r.changed).length);
+
+  /** Every car photo and document: the approved copy and, when sent, the request's copy. */
+  readonly vcFiles = computed<VehicleChangeFileRow[]>(() => {
+    const c = this.vehicleChange();
+    if (!c) return [];
+    const docs = this.detail()?.documents ?? [];
+    const types = [...RIDE_VEHICLE_FILE_TYPES, ...c.files.map((f) => f.type).filter((t) => !RIDE_VEHICLE_FILE_TYPES.includes(t))];
+    return types.map((type) => ({
+      type,
+      current: docs.find((d) => d.type === type) ?? null,
+      next: c.files.find((f) => f.type === type) ?? null,
+    }));
+  });
+
+  /** The requested car in one line ("هيونداي إلنترا 2024"). */
+  readonly vcText = computed(() => vehicleLabel(this.vehicleChange()));
+
+  /** The approval dialog's category: a key, '' = keep the current one (edit), null = none chosen yet. */
+  readonly vcCategory = signal<string | null>(null);
+  readonly vcCategoryError = signal<string | null>(null);
+  /** A replacement needs a category while Ride has an active one; an edit never does. */
+  readonly vcCategoryRequired = computed(() => this.vcKind() === 'replace' && this.categoryRequired());
+  /** The categories offered: all active ones (an edit's current one is the "keep" choice instead). */
+  readonly vcCategoryOptions = computed(() => {
+    const current = this.vcKind() === 'edit' ? this.categoryKey() : null;
+    return this.activeCategories().filter((c) => c.key !== current);
+  });
 
   readonly readiness = computed(() => {
     const steps = this.detail()?.steps ?? [];
@@ -161,7 +273,43 @@ export class RideDriverReviewComponent implements OnInit {
 
   readonly stepsOpen = signal(false);
   readonly stepProblems = computed(() => (this.detail()?.steps ?? []).filter((s) => s.problem));
-  readonly initials = computed(() => initialsOf(this.detail()?.name ?? ''));
+
+  /**
+   * Required documents that were never uploaded: they are not in documents[], only in steps
+   * (problem "missing"). Without this an approved captain missing insurance looks "all valid".
+   */
+  readonly missingDocs = computed(() => {
+    const d = this.detail();
+    const uploaded = new Set((d?.documents ?? []).map((x) => x.type));
+    return (d?.steps ?? [])
+      .filter((s) => s.problem === 'missing' && s.key !== 'identity' && s.key !== 'vehicle' && !uploaded.has(s.key))
+      .map((s) => s.key);
+  });
+
+  // ── Decision log: the newest few, grouped by day, the rest on request ─────────
+  readonly logOpen = signal(false);
+  readonly logPreview = LOG_PREVIEW;
+  readonly logMax = LOG_MAX;
+  /** The missing documents' names, for the summary line. */
+  readonly missingDocsText = computed(() => this.missingDocs().map((t) => this.docLabel(t)).join('، '));
+  readonly logGroups = computed(() => {
+    const all = this.detail()?.decisions ?? [];
+    const shown = this.logOpen() ? all : all.slice(0, LOG_PREVIEW);
+    const groups: { day: string; items: typeof all }[] = [];
+    for (const x of shown) {
+      const day = this.dayLabel(x.decidedAtUtc);
+      const last = groups[groups.length - 1];
+      if (last && last.day === day) last.items.push(x);
+      else groups.push({ day, items: [x] });
+    }
+    return groups;
+  });
+  /** The captain's name in the page's language (nameEn on the English page when sent). */
+  readonly displayName = computed(() => {
+    const d = this.detail();
+    return (this.translate.currentLang === 'en' ? d?.nameEn : null) ?? d?.name ?? '';
+  });
+  readonly initials = computed(() => initialsOf(this.displayName()));
 
   /** The four review stages at the top: identity, vehicle, documents, decision. */
   readonly stages = computed(() => {
@@ -187,6 +335,8 @@ export class RideDriverReviewComponent implements OnInit {
     ];
   });
 
+  private compareSubs: Subscription[] = [];
+  private compareUrls: string[] = [];
   private loadSub: Subscription | null = null;
   private viewerSub: Subscription | null = null;
   private objectUrl: string | null = null;
@@ -194,7 +344,10 @@ export class RideDriverReviewComponent implements OnInit {
   private returnFocus: HTMLElement | null = null;
 
   constructor() {
-    this.destroyRef.onDestroy(() => this.revoke());
+    this.destroyRef.onDestroy(() => {
+      this.revoke();
+      this.closeCompare();
+    });
   }
 
   ngOnInit(): void {
@@ -205,11 +358,14 @@ export class RideDriverReviewComponent implements OnInit {
         // The same component serves the previous / next captain: start clean.
         this.driverId.set(id);
         this.closeViewer();
+        this.closeCompare();
         this.reasonDialog.set(null);
         this.confirmDialog.set(null);
         this.success.set(null);
+        this.notice.set(null);
         this.detail.set(null);
         this.resetCategory();
+        this.logOpen.set(false);
         this.load();
       });
   }
@@ -266,18 +422,19 @@ export class RideDriverReviewComponent implements OnInit {
     return this.canReview() && doc.renewal?.status === 'pending' && this.statusKey() !== 'closed';
   }
 
-  isOpen(doc: RideDriverDocument, source: 'document' | 'renewal' = 'document'): boolean {
+  isOpen(doc: ViewerFile, source: ViewerSource = 'document'): boolean {
     const v = this.viewer();
     return !!v && v.type === doc.type && v.source === source;
   }
 
-  openDocument(doc: RideDriverDocument, source: 'document' | 'renewal' = 'document'): void {
+  openDocument(doc: ViewerFile, source: ViewerSource = 'document'): void {
     if (this.isOpen(doc, source)) return;
     this.viewerSub?.unsubscribe();
     this.revoke();
     this.viewer.set({ type: doc.type, source, loading: true, error: null, kind: 'other', frameUrl: null, imageUrl: null });
-    const request: Observable<Blob> = source === 'renewal'
-      ? this.api.renewalFile(this.driverId(), doc.type)
+    const request: Observable<Blob> =
+      source === 'renewal' ? this.api.renewalFile(this.driverId(), doc.type)
+      : source === 'change' ? this.api.vehicleChangeFile(this.driverId(), doc.type)
       : this.api.documentFile(this.driverId(), doc.type);
     this.viewerSub = request.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (blob) => {
@@ -312,7 +469,7 @@ export class RideDriverReviewComponent implements OnInit {
   @HostListener('document:keydown', ['$event'])
   onKey(event: KeyboardEvent): void {
     if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
-    if (this.reasonDialog() || this.confirmDialog() || !this.viewer() || event.altKey || event.ctrlKey || event.metaKey) return;
+    if (this.reasonDialog() || this.confirmDialog() || this.compare() || !this.viewer() || event.altKey || event.ctrlKey || event.metaKey) return;
     // The target can be the document itself (no closest()) when nothing has focus.
     const target = event.target instanceof Element ? event.target : null;
     if (target?.closest('input, textarea, select, [contenteditable="true"], [role="tablist"]')) return;
@@ -322,6 +479,12 @@ export class RideDriverReviewComponent implements OnInit {
     this.openRelative(forward ? 1 : -1);
   }
 
+  /** The arrow key for the previous / next document, in the page's direction (RTL: ← is next). */
+  navKey(forward: boolean): string {
+    const rtl = (this.host.nativeElement.closest('[dir]')?.getAttribute('dir') ?? document.dir) !== 'ltr';
+    return forward === rtl ? '←' : '→';
+  }
+
   /** The small picture of a document's kind in the list and the filmstrip. */
   thumbKind(type: string): 'card' | 'person' | 'photo' | 'page' {
     if (type === 'driving_license' || type === 'vehicle_registration') return 'card';
@@ -329,14 +492,76 @@ export class RideDriverReviewComponent implements OnInit {
     return type.startsWith('vehicle_') && !['vehicle_insurance', 'vehicle_inspection'].includes(type) ? 'photo' : 'page';
   }
 
-  decisionInitials(name: string | null): string {
-    return initialsOf(name ?? '') || '—';
-  }
-
   closeViewer(): void {
     this.viewerSub?.unsubscribe();
     this.revoke();
     this.viewer.set(null);
+  }
+
+  // ── Renewal comparison ───────────────────────────────────────────────────────
+
+  /** Opens both copies side by side: the current file and the renewed one. */
+  openCompare(type: string): void {
+    this.closeCompare();
+    this.returnFocus = document.activeElement as HTMLElement | null;
+    const blank: CompareSide = { loading: true, error: null, kind: 'other', frameUrl: null, imageUrl: null };
+    this.compare.set({ type, current: { ...blank }, renewal: { ...blank } });
+    const id = this.driverId();
+    const doc = (this.detail()?.documents ?? []).find((d) => d.type === type);
+    this.loadCompareSide('current', this.api.documentFile(id, type), doc?.contentType ?? null);
+    this.loadCompareSide('renewal', this.api.renewalFile(id, type), doc?.renewal?.contentType ?? doc?.contentType ?? null);
+  }
+
+  closeCompare(): void {
+    this.compareSubs.forEach((s) => s.unsubscribe());
+    this.compareSubs = [];
+    this.compareUrls.forEach((u) => URL.revokeObjectURL(u));
+    this.compareUrls = [];
+    if (this.compare()) {
+      this.compare.set(null);
+      this.restoreFocus();
+    }
+  }
+
+  /** Accept / reject from the comparison: the usual confirmation or reason dialog takes over. */
+  decideFromCompare(accept: boolean): void {
+    const c = this.compare();
+    if (!c) return;
+    this.closeCompare();
+    if (accept) this.openConfirm('approveRenewal', c.type);
+    else this.openReason('rejectRenewal', c.type);
+  }
+
+  private loadCompareSide(side: 'current' | 'renewal', request: Observable<Blob>, contentType: string | null): void {
+    const sub = request.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: (blob) => {
+        const type = (blob.type || contentType || '').toLowerCase();
+        const kind: CompareSide['kind'] = type.includes('pdf') ? 'pdf' : type.startsWith('image/') ? 'image' : 'other';
+        const url = URL.createObjectURL(blob.type ? blob : new Blob([blob], { type: contentType || 'application/octet-stream' }));
+        this.compareUrls.push(url);
+        this.compare.update((c) => c && {
+          ...c,
+          [side]: {
+            loading: false,
+            error: null,
+            kind,
+            frameUrl: kind === 'pdf' ? this.sanitizer.bypassSecurityTrustResourceUrl(`${url}#view=FitH`) : null,
+            imageUrl: kind === 'image' ? this.sanitizer.bypassSecurityTrustUrl(url) : null,
+          },
+        });
+      },
+      error: async (err) => {
+        const e = parseRideDriversError(await readBlobError(err));
+        const error = e.serverMessage ?? this.translate.instant('d3.ride.drivers.viewer.failed');
+        this.compare.update((c) => c && { ...c, [side]: { ...c[side], loading: false, error } });
+      },
+    });
+    this.compareSubs.push(sub);
+  }
+
+  /** A pill only when a document needs attention (rejected, expired, expiring soon); else nothing. */
+  docWarn(doc: RideDriverDocument): DocState | null {
+    return doc.isRejected || doc.isExpired || doc.expiresSoon ? this.docState(doc) : null;
   }
 
   /** The same in-memory copy in a new tab (zoom / print). */
@@ -347,6 +572,38 @@ export class RideDriverReviewComponent implements OnInit {
   viewerDoc(): RideDriverDocument | null {
     const v = this.viewer();
     return v ? (this.detail()?.documents ?? []).find((d) => d.type === v.type) ?? null : null;
+  }
+
+  // ── Car change files (TAS-3560) ──────────────────────────────────────────────
+
+  /** The waiting car change's copy of a file type, if it sent one. */
+  changeFileOf(type: string): RideVehicleChangeFile | null {
+    return this.vehicleChange()?.files.find((f) => f.type === type) ?? null;
+  }
+
+  /** Opens the request's copy in the side viewer (GET …/vehicle-change/files/{type}). */
+  openChangeFile(type: string): void {
+    const file = this.changeFileOf(type);
+    if (file) this.openDocument(file, 'change');
+  }
+
+  /** Opens the approval dialog; an edit starts on "keep the current category", a replacement on none. */
+  openVehicleChangeApprove(): void {
+    this.vcCategory.set(this.vcKind() === 'edit' ? '' : null);
+    this.vcCategoryError.set(null);
+    this.openConfirm('approveVehicleChange');
+  }
+
+  pickVcCategory(key: string): void {
+    this.vcCategory.set(key);
+    if (this.vcCategoryError()) this.vcCategoryError.set(null);
+  }
+
+  /** The confirmation's copy: the car change has its own per kind (edit / replace). */
+  confirmCopy(action: ConfirmAction): string {
+    return action === 'approveVehicleChange'
+      ? `d3.ride.drivers.confirm.approveVehicleChange.${this.vcKind()}`
+      : `d3.ride.drivers.confirm.${action}`;
   }
 
   docState(doc: RideDriverDocument): DocState {
@@ -532,9 +789,12 @@ export class RideDriverReviewComponent implements OnInit {
       d.action === 'reject' ? this.api.reject(id, reason)
       : d.action === 'suspend' ? this.api.suspend(id, reason)
       : d.action === 'rejectDocument' ? this.api.rejectDocument(id, d.type!, reason)
+      : d.action === 'rejectVehicleChange' ? this.api.rejectVehicleChange(id, reason)
       : this.api.rejectRenewal(id, d.type!, reason);
     // A rejection of a waiting request takes the captain out of the queue.
-    const leavesQueue = (d.action === 'reject' || d.action === 'rejectDocument') && this.statusKey() === 'pending_review';
+    const leavesQueue = d.action === 'rejectVehicleChange'
+      ? this.fromVehicleChangeQueue()
+      : (d.action === 'reject' || d.action === 'rejectDocument') && this.statusKey() === 'pending_review';
     this.run(request, d.action, d.type, leavesQueue, () => {
       this.drafts.delete(draftKey(d.action, d.type));
       this.reasonDialog.set(null);
@@ -557,11 +817,37 @@ export class RideDriverReviewComponent implements OnInit {
     const c = this.confirmDialog();
     if (!c || this.busy()) return;
     const id = this.driverId();
+    if (c.action === 'approveVehicleChange') {
+      this.submitVehicleChangeApprove(id);
+      return;
+    }
     const request =
       c.action === 'approve' ? this.api.approve(id)
       : c.action === 'reinstate' ? this.api.reinstate(id)
       : this.api.approveRenewal(id, c.type!);
     this.run(request, c.action, c.type, c.action === 'approve', () => this.confirmDialog.set(null));
+  }
+
+  /**
+   * TAS-3560: a replacement sends its chosen category (required while one is active); an edit
+   * sends one only when the reviewer picked a different category ('' = keep).
+   */
+  private submitVehicleChangeApprove(id: string): void {
+    const picked = this.vcCategory();
+    if (this.vcKind() === 'replace' && !picked && this.vcCategoryRequired()) {
+      this.vcCategoryError.set(this.translate.instant('d3.ride.drivers.errors.categoryPick'));
+      queueMicrotask(() => this.host.nativeElement.ownerDocument
+        .querySelector<HTMLElement>('.rdr-vc-cats input:checked, .rdr-vc-cats input, .rdr-vc-cats select')?.focus());
+      return;
+    }
+    const categoryKey = picked && picked !== (this.vcKind() === 'edit' ? this.categoryKey() : null) ? picked : null;
+    this.run(this.api.approveVehicleChange(id, categoryKey), 'approveVehicleChange', null, this.fromVehicleChangeQueue(),
+      () => this.confirmDialog.set(null));
+  }
+
+  /** The review was opened from the "car requests" tab: a decided request leaves that list. */
+  private fromVehicleChangeQueue(): boolean {
+    return this.queue.filter() === 'vehicle_change_pending';
   }
 
   private run(request: Observable<unknown>, action: ReasonAction | ConfirmAction, type: string | null, leavesQueue: boolean, onDone: () => void): void {
@@ -579,6 +865,12 @@ export class RideDriverReviewComponent implements OnInit {
         if (type && v?.type === type && v.source === 'renewal') {
           const doc = this.docOrder().find((d) => d.type === type);
           if (doc) this.openDocument(doc);
+        }
+        // TAS-3560: a decided car change has no files any more: show the car's own copy.
+        if (v?.source === 'change') {
+          const doc = this.docOrder().find((d) => d.type === v.type);
+          if (doc) this.openDocument(doc);
+          else this.closeViewer();
         }
         this.success.set({
           key: `d3.ride.drivers.done.${action}`,
@@ -598,6 +890,21 @@ export class RideDriverReviewComponent implements OnInit {
           return;
         }
         const text = e.serverMessage ?? this.translate.instant(e.messageKey);
+        if (e.errorCode === 'DRIVER_VEHICLE_CHANGE_NOT_PENDING') {
+          // TAS-3560: cancelled by the captain or decided meanwhile: close, say so, show the current state.
+          this.reasonDialog.set(null);
+          this.confirmDialog.set(null);
+          this.notice.set(text);
+          this.load(true);
+          return;
+        }
+        if (action === 'approveVehicleChange' && e.target === 'category') {
+          // TAS-3560: the category is chosen in this dialog, not in the vehicle card.
+          this.vcCategoryError.set(text);
+          if (e.errorCode === 'CATEGORY_NOT_AVAILABLE') this.vcCategory.set(this.vcKind() === 'edit' ? '' : null);
+          this.loadCategories();
+          return;
+        }
         if (e.errorCode === 'DRIVER_VEHICLE_CATEGORY_REQUIRED') {
           // Ride wants a category (e.g. one was switched on meanwhile): choose it in the vehicle card.
           this.confirmDialog.set(null);
@@ -657,6 +964,24 @@ export class RideDriverReviewComponent implements OnInit {
   }
 
   /** A date-only value (expiresOn) or a timestamp, in the page's language. */
+  /** A timestamp's day in the page's language ("20 ديسمبر 2026"), in the viewer's time zone. */
+  dayLabel(value: string | null): string {
+    if (!value) return '—';
+    const d = new Date(value);
+    if (Number.isNaN(d.getTime())) return value;
+    const lang = this.translate.currentLang === 'en' ? 'en-GB' : 'ar-u-ca-gregory-nu-latn';
+    return new Intl.DateTimeFormat(lang, { day: 'numeric', month: 'long', year: 'numeric' }).format(d);
+  }
+
+  /** A timestamp's time only ("7:17 ص"), for rows under a day heading. */
+  timeLabel(value: string | null): string {
+    if (!value) return '';
+    const d = new Date(value);
+    if (Number.isNaN(d.getTime())) return '';
+    const lang = this.translate.currentLang === 'en' ? 'en-GB' : 'ar-u-ca-gregory-nu-latn';
+    return new Intl.DateTimeFormat(lang, { hour: 'numeric', minute: '2-digit' }).format(d);
+  }
+
   date(value: string | null, withTime = false): string {
     if (!value) return '—';
     const d = new Date(value.length === 10 ? `${value}T00:00:00Z` : value);
@@ -675,7 +1000,7 @@ export class RideDriverReviewComponent implements OnInit {
       : this.translate.instant('d3.ride.drivers.size.kb', { n: Math.max(1, Math.round(bytes / 1024)) });
   }
 
-  fileKind(doc: RideDriverDocument): string {
+  fileKind(doc: Pick<RideDriverDocument, 'contentType'>): string {
     const t = (doc.contentType ?? '').toLowerCase();
     return t.includes('pdf') ? 'PDF' : t.includes('png') ? 'PNG' : t.includes('jp') ? 'JPG' : t.startsWith('image/') ? 'IMG' : '';
   }

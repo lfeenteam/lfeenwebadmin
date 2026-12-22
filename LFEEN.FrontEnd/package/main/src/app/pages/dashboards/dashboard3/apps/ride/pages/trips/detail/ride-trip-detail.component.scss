@@ -1,0 +1,515 @@
+@use '../../drivers/drivers-ui' as *;
+@use '../trips-ui' as *;
+
+// TAS-3596 trip page: a header that stays on top (the emergency action is always at hand), then
+// the map and history on one side, fare / people / rating on the other. Black / white / grey.
+
+.rtd {
+  padding: 20px 20px 40px;
+  color: $ink;
+}
+
+.rtd-inner {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  max-width: 1240px;
+  margin: 0 auto;
+}
+
+.rtd-back {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: 6px;
+  height: 32px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: $ink;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+
+  &:hover { background: $soft; }
+  &:focus-visible { outline: none; box-shadow: var(--d3-focus-ring); }
+}
+
+.rtd-skeleton { display: flex; flex-direction: column; gap: 12px; }
+.rtd-skel-card { width: 100%; border-radius: 18px; }
+
+// ── Header ───────────────────────────────────────────────────────────────────
+.rtd-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.rtd-titles { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.rtd-title-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.rtd-title { margin: 0; font-size: 22px; font-weight: 900; }
+.rtd-id { direction: ltr; unicode-bidi: isolate; }
+.rtd-meta { margin: 0; color: $sub; font-size: 13px; }
+.rtd-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+
+// The copy button turns green with a check for a moment ("Copied"), instead of a toast.
+.rtd-copy { min-width: 150px; }
+.rtd-copy.is-copied { border-color: var(--d3-green-200); background: var(--d3-green-50); color: var(--d3-green-600); }
+
+.rtd-viewonly {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 42px;
+  padding: 0 14px;
+  border-radius: 12px;
+  background: var(--d3-ink-200);
+  color: $sub;
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.rtd-ended {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px 16px;
+  border: 1.5px solid $ink;
+  border-radius: 14px;
+  background: $paper;
+  animation: rd-rise 220ms $ease both;
+
+  > div { display: flex; flex-direction: column; gap: 4px; font-size: 13px; line-height: 1.6; }
+  strong { font-size: 14px; font-weight: 900; }
+  &:focus { outline: none; }
+  &:focus-visible { box-shadow: var(--d3-focus-ring); }
+}
+
+.rtd-note {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 16px;
+  border: 1px solid $line;
+  border-radius: 14px;
+  background: $paper;
+  font-size: 13px;
+}
+
+// ── Layout ───────────────────────────────────────────────────────────────────
+.rtd-grid { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 16px; }
+.rtd-main { display: flex; flex: 999 1 520px; flex-direction: column; gap: 16px; min-width: 0; }
+.rtd-side { display: flex; flex: 1 1 300px; flex-direction: column; gap: 16px; min-width: 0; }
+
+.rtd-card { display: flex; flex-direction: column; gap: 12px; }
+.rtd-flush { padding: 0; overflow: hidden; gap: 0; }
+.rtd-pad { padding: 16px 18px; }
+.rtd-card-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px; }
+.rtd-empty-line { margin: 0; }
+.rtd-strong { font-weight: 700; }
+
+// ── Map ──────────────────────────────────────────────────────────────────────
+.rtd-map-card { padding: 0; overflow: hidden; gap: 0; }
+.rtd-map-wrap { position: relative; }
+
+.rtd-map-chips {
+  position: absolute;
+  top: 12px;
+  inset-inline-start: 12px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  pointer-events: none;
+}
+
+.rtd-chip {
+  display: inline-flex;
+  align-items: center;
+  height: 30px;
+  padding: 0 12px;
+  border: 1px solid $line;
+  border-radius: 999px;
+  background: $paper;
+  font-size: 12px;
+  font-weight: 800;
+
+  &.is-dark { border-color: #141414; background: #141414; color: #fff; }
+}
+
+.rtd-map-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 160px;
+  background: $canvas;
+  color: $sub;
+  font-size: 13px;
+}
+
+.rtd-addresses { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); border-top: 1px solid $line; }
+
+.rtd-address {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 18px;
+
+  & + & { border-inline-start: 1px solid $line; }
+  > span:last-child { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  strong { font-size: 13px; font-weight: 800; }
+  .rt-dot { margin-top: 6px; }
+
+  @media (max-width: 640px) { & + & { border-inline-start: 0; border-top: 1px solid $line; } }
+}
+
+@media (max-width: 640px) { .rtd-addresses { grid-template-columns: 1fr; } }
+
+.rt-dot {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  box-sizing: border-box;
+
+  &.is-from { border: 2.5px solid $ink; border-radius: 50%; }
+  &.is-to { background: $ink; }
+}
+
+// ── History ──────────────────────────────────────────────────────────────────
+.rtd-timeline { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
+
+.rtd-step {
+  position: relative;
+  display: flex;
+  gap: 14px;
+  padding-bottom: 16px;
+
+  // The line down to the next step.
+  &::before {
+    content: '';
+    position: absolute;
+    top: 18px;
+    bottom: 0;
+    inset-inline-start: 5px;
+    width: 2px;
+    background: $line;
+  }
+
+  &.is-last { padding-bottom: 0; &::before { display: none; } }
+}
+
+// Each step's dot takes its status colour (same palette as the badges); the latest step is filled.
+.rtd-step { --tone: #{$ink}; --tone-soft: var(--d3-ink-200); }
+.rtd-step[data-tone='is-waiting'] { --tone: var(--d3-yellow-700); --tone-soft: var(--d3-yellow-50); }
+.rtd-step[data-tone='is-assigned'] { --tone: var(--d3-purple-700); --tone-soft: var(--d3-purple-50); }
+.rtd-step[data-tone='is-arriving'] { --tone: var(--d3-amber-700); --tone-soft: var(--d3-amber-50); }
+.rtd-step[data-tone='is-running'] { --tone: var(--d3-blue-700); --tone-soft: var(--d3-blue-50); }
+.rtd-step[data-tone='is-done'] { --tone: var(--d3-green-600); --tone-soft: var(--d3-green-50); }
+.rtd-step[data-tone='is-bad'], .rtd-step[data-tone='is-emergency'] { --tone: var(--d3-red-700); --tone-soft: var(--d3-red-50); }
+.rtd-step[data-tone='is-ended'] { --tone: var(--d3-ink-500); --tone-soft: var(--d3-stone-100); }
+
+.rtd-step-dot {
+  position: relative;
+  flex: none;
+  width: 12px;
+  height: 12px;
+  margin-top: 4px;
+  box-sizing: border-box;
+  border: 2px solid var(--tone);
+  border-radius: 50%;
+  background: $paper;
+
+  .is-last > & { background: var(--tone); box-shadow: 0 0 0 4px var(--tone-soft); }
+}
+
+.rtd-step-text strong { color: $ink; }
+.rtd-step.is-last .rtd-step-text strong { color: var(--tone); }
+
+.rtd-step-body { display: flex; flex: 1; flex-wrap: wrap; justify-content: space-between; gap: 6px 12px; min-width: 0; }
+.rtd-step-text { display: flex; flex-direction: column; gap: 3px; font-size: 13.5px; strong { font-weight: 800; } }
+.rtd-step-reason { color: $sub; font-size: 12.5px; }
+.rtd-step-meta { display: flex; align-items: center; gap: 10px; }
+
+.rtd-actor {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 6px;
+  background: $soft;
+  color: $sub;
+  font-size: 11.5px;
+  font-weight: 800;
+}
+
+// ── Offers ───────────────────────────────────────────────────────────────────
+.rtd-scroll { overflow-x: auto; }
+
+.rtd-table {
+  width: 100%;
+  min-width: 600px;
+  border-collapse: collapse;
+
+  th {
+    height: 40px;
+    padding: 0 16px;
+    background: $canvas;
+    border-block: 1px solid $line;
+    color: $sub;
+    font-size: 12px;
+    font-weight: 800;
+    text-align: start;
+    white-space: nowrap;
+  }
+
+  td {
+    padding: 11px 16px;
+    border-bottom: 1px solid $line;
+    font-size: 13px;
+    white-space: nowrap;
+  }
+
+  tr:last-child td { border-bottom: 0; }
+}
+
+.rtd-wave {
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  background: $soft;
+  font-size: 12px;
+  font-weight: 900;
+}
+
+.rtd-offer {
+  display: inline-flex;
+  align-items: center;
+  height: 24px;
+  padding: 0 10px;
+  box-sizing: border-box;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 800;
+
+  // Same palette as the status badges.
+  &.is-accepted { color: var(--d3-green-700); background: var(--d3-green-50); } // green-600 on green-50 is 3.15:1 (BUG-4601)
+  &.is-declined { color: var(--d3-red-700); background: var(--d3-red-50); }
+  &.is-expired { color: var(--d3-ink-600); background: var(--d3-stone-100); }
+  &.is-withdrawn { color: var(--d3-ink-600); background: var(--d3-stone-100); border: 1px dashed var(--d3-ink-400); }
+  &.is-pending { color: var(--d3-yellow-700); background: var(--d3-yellow-50); }
+}
+
+// ── Map legend + money ───────────────────────────────────────────────────────
+.rtd-chip.is-muted { color: $sub; }
+
+.rtd-map-legend {
+  position: absolute;
+  bottom: 12px;
+  inset-inline-start: 12px;
+  display: flex;
+  gap: 12px;
+  padding: 7px 12px;
+  border: 1px solid $line;
+  border-radius: 10px;
+  background: $paper;
+  font-size: 12px;
+  color: $sub;
+  pointer-events: none;
+
+  > span { display: inline-flex; align-items: center; gap: 6px; }
+}
+
+// Round icon badges matching the map's pins: pickup green (person), drop-off red (flag), captain black (car).
+.rtd-pin {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  color: #fff;
+
+  &.is-pickup { background: var(--d3-green-600); }
+  &.is-dropoff { background: var(--d3-red-600); }
+  &.is-driver { background: #141414; }
+  &.is-lg { width: 34px; height: 34px; }
+}
+
+.rtd-map-legend { align-items: center; padding: 6px 12px; font-weight: 700; color: $ink; }
+
+.rtd-charged {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 999px;
+  background: var(--d3-yellow-50);
+  color: var(--d3-yellow-700);
+  font-size: 11.5px;
+  font-weight: 800;
+
+  &.is-paid { background: var(--d3-green-50); color: var(--d3-green-700); } // green-600 on green-50 is 3.15:1 (BUG-4601)
+}
+
+.rtd-money {
+  margin-top: 4px;
+  padding-top: 4px;
+  border-top: 1px dashed $line-strong;
+
+  > div:first-child { border-top: 0; }
+  .is-strong dd, .is-strong dt { color: $ink; font-weight: 900; }
+}
+
+// ── Side cards ───────────────────────────────────────────────────────────────
+.rtd-fare {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+
+  strong { font-size: 30px; font-weight: 900; line-height: 1.1; font-variant-numeric: tabular-nums; }
+  span { color: $sub; font-size: 14px; }
+}
+
+.rtd-kv {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+
+  > div { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; border-top: 1px solid $line; font-size: 13px; }
+  dt { color: $sub; }
+  dd { margin: 0; font-weight: 800; }
+}
+
+.rtd-person { display: flex; align-items: center; gap: 12px; }
+.rtd-person-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; strong { font-size: 14px; font-weight: 800; } }
+
+.rtd-avatar {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  flex: none;
+  border-radius: 50%;
+  background: $soft;
+  color: $ink;
+  font-weight: 900;
+
+  &.is-dark { background: #141414; color: #fff; }
+}
+
+.rtd-divider { height: 1px; background: $line; }
+
+.rtd-vehicle {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid $line;
+  border-radius: 12px;
+  background: $canvas;
+
+  > span:first-child { display: flex; flex-direction: column; gap: 2px; strong { font-size: 13px; font-weight: 800; } }
+}
+
+.rtd-stars {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  color: $ink;
+
+  .is-off { color: var(--d3-ink-400); }
+  strong { margin-inline-start: 8px; font-weight: 900; }
+  .rd-muted { margin-inline-start: 4px; }
+}
+
+.rtd-tags { display: flex; flex-wrap: wrap; gap: 6px; }
+
+.rtd-tag {
+  display: inline-flex;
+  align-items: center;
+  height: 26px;
+  padding: 0 10px;
+  border: 1px solid $line-strong;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.rtd-quote {
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: $canvas;
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+// ── Dialog ───────────────────────────────────────────────────────────────────
+.rtd-dialog {
+  width: min(520px, calc(100vw - 32px));
+
+  // The reason box keeps its size (no resize handle).
+  .rd-textarea { resize: none; }
+}
+
+// The required mark in red.
+.rtd-req { color: $danger; font-weight: 900; }
+
+.rtd-dialog-icon {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  flex: none;
+  border-radius: 12px;
+  background: #141414;
+  color: #fff;
+}
+
+.rtd-summary {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: 0;
+  overflow: hidden;
+  border: 1px solid $line;
+  border-radius: 12px;
+
+  > div { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; min-width: 0; }
+  > div + div { border-inline-start: 1px solid $line; }
+  dt { color: $faint; font-size: 11.5px; }
+  dd { margin: 0; overflow: hidden; font-size: 12.5px; font-weight: 800; text-overflow: ellipsis; white-space: nowrap; }
+
+  @media (max-width: 480px) { grid-template-columns: 1fr; > div + div { border-inline-start: 0; border-top: 1px solid $line; } }
+}
+
+.rtd-ltr { direction: ltr; text-align: start; unicode-bidi: isolate; }
+.rtd-quick { display: flex; flex-wrap: wrap; gap: 6px; }
+
+.rtd-quick-btn {
+  height: 30px;
+  padding: 0 12px;
+  border: 1px solid $line-strong;
+  border-radius: 999px;
+  background: $paper;
+  color: $ink;
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+
+  // Hover tints only the chips not picked; the picked one stays dark so its white text reads.
+  &:hover:not(:disabled):not(.is-on) { background: $canvas; }
+  &:focus-visible { outline: none; box-shadow: var(--d3-focus-ring); }
+  &.is-on { border-color: #141414; background: #141414; color: #fff; }
+  &.is-on:hover:not(:disabled) { border-color: #000; background: #000; }
+}

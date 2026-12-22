@@ -129,7 +129,7 @@
   border: 1px solid transparent;
 
   &.status-pending { background: var(--d3-amber-50); color: var(--d3-amber-700); border-color: var(--d3-amber-200); }
-  &.status-succeeded { background: var(--d3-green-50); color: var(--d3-green-600); border-color: var(--d3-green-200); }
+  &.status-succeeded { background: var(--d3-green-50); color: var(--d3-green-700); border-color: var(--d3-green-200); } // green-600 on green-50 is 3.15:1 (BUG-4601)
   &.status-cancelled { background: var(--d3-orange-50); color: var(--d3-orange-700); border-color: var(--d3-orange-200); }
   &.status-failed { background: var(--d3-rose-50); color: var(--d3-rose-600); border-color: var(--d3-rose-200); }
   &.status-other { background: var(--d3-stone-100); color: var(--d3-ink-600); border-color: var(--d3-ink-200); }

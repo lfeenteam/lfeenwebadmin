@@ -1,0 +1,432 @@
+@use '../../drivers/drivers-ui' as *;
+@use '../../trips/trips-ui' as *;
+
+// TAS-3659 one SOS report: a header with the waiting clock and the actions, the map and history on
+// the main column, the report and the trip on the side. Ink palette (dark mode follows).
+
+.rsd {
+  padding: 24px 20px 40px;
+  color: $ink;
+}
+
+.rsd-inner {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  max-width: 1240px;
+  margin: 0 auto;
+}
+
+.rsd-ltr { direction: ltr; unicode-bidi: isolate; font-variant-numeric: tabular-nums; }
+
+.rsd-back {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: 6px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: $sub;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+
+  &:hover { color: $ink; }
+  &:focus-visible { outline: none; box-shadow: var(--d3-focus-ring); border-radius: 6px; }
+}
+
+// ── Header ───────────────────────────────────────────────────────────────────
+.rsd-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px;
+  padding: 16px 18px;
+  border: 1px solid $line;
+  border-radius: 18px;
+  background: $paper;
+}
+
+.rsd-titles { display: flex; flex: 1 1 320px; flex-direction: column; gap: 6px; min-width: 0; }
+.rsd-title-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.rsd-title { margin: 0; font-size: 20px; font-weight: 900; }
+.rsd-meta { margin: 0; color: $sub; font-size: 12.5px; line-height: 1.7; }
+
+.rsd-timer {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 14px;
+  border: 1px solid $danger-line;
+  border-radius: 14px;
+  background: $danger-soft;
+  color: $danger;
+
+  > span { display: flex; flex-direction: column; }
+  small { font-size: 11px; font-weight: 800; }
+  strong { font-size: 22px; font-weight: 900; line-height: 1.1; }
+
+  &.is-over { border-color: $danger; box-shadow: 0 0 0 1px $danger; }
+  &.is-ack { border-color: $warn-line; background: $warn-soft; color: $warn-text; strong { font-size: 16px; } }
+  &.is-done { border-color: $line; background: $soft; color: $sub; strong { font-size: 16px; } }
+}
+
+.rsd-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+
+.rsd-viewonly {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border: 1px dashed $line-strong;
+  border-radius: 10px;
+  color: $sub;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.rs-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 26px;
+  padding: 3px 12px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 800;
+  white-space: nowrap;
+
+  &::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+
+  &.is-open { border-color: $danger-line; background: $danger-soft; color: $danger; }
+  &.is-acknowledged { border-color: $warn-line; background: $warn-soft; color: $warn-text; }
+  &.is-resolved { border-color: $line; background: $soft; color: $sub; }
+}
+
+// ── Layout ───────────────────────────────────────────────────────────────────
+.rsd-grid { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 16px; }
+.rsd-main { display: flex; flex: 999 1 520px; flex-direction: column; gap: 16px; min-width: 0; }
+.rsd-side { display: flex; flex: 1 1 300px; flex-direction: column; gap: 16px; min-width: 0; }
+
+.rsd-card { display: flex; flex-direction: column; gap: 12px; }
+.rsd-flush { padding: 0; overflow: hidden; gap: 0; }
+.rsd-card-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+
+// ── Map ──────────────────────────────────────────────────────────────────────
+.rsd-map { position: relative; }
+
+.rsd-chip {
+  position: absolute;
+  top: 12px;
+  inset-inline-start: 12px;
+  display: inline-flex;
+  align-items: center;
+  height: 30px;
+  padding: 0 12px;
+  border: 1px solid $line;
+  border-radius: 999px;
+  background: $paper;
+  color: $ink;
+  font-size: 12px;
+  font-weight: 800;
+  box-shadow: 0 2px 8px rgba(17, 17, 16, 0.08);
+}
+
+.rsd-sos-loc {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 18px;
+  border-top: 1px solid $line;
+  background: $danger-soft;
+
+  .rd-btn { margin-inline-start: auto; }
+}
+
+.rsd-sos-pin {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: $danger;
+  color: #fff;
+}
+
+.rsd-sos-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 180px;
+
+  strong { font-size: 13px; font-weight: 900; }
+  span { color: $sub; font-size: 12px; }
+}
+
+.rsd-addresses { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); border-top: 1px solid $line; }
+
+.rsd-address {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 18px;
+
+  & + & { border-inline-start: 1px solid $line; }
+  > span:last-child { display: flex; flex-direction: column; min-width: 0; }
+  strong { font-size: 13px; font-weight: 800; overflow-wrap: anywhere; }
+}
+
+.rsd-pin {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  color: #fff;
+
+  &.is-pickup { background: var(--d3-green-600); }
+  &.is-dropoff { background: #141414; }
+}
+
+// ── History ──────────────────────────────────────────────────────────────────
+.rsd-timeline { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
+
+.rsd-step {
+  position: relative;
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr) auto;
+  gap: 10px;
+  padding-bottom: 14px;
+
+  &::before { content: ''; position: absolute; top: 28px; bottom: 0; inset-inline-start: 13px; width: 2px; background: $line; }
+  &:last-child { padding-bottom: 0; &::before { display: none; } }
+}
+
+.rsd-step-dot {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 1px solid $line;
+  border-radius: 50%;
+  background: $soft;
+  color: $sub;
+
+  &[data-tone='red'] { border-color: $danger-line; background: $danger-soft; color: $danger; }
+  &[data-tone='amber'] { border-color: $warn-line; background: $warn-soft; color: $warn; }
+  &[data-tone='green'] { border-color: $ok-line; background: $ok-soft; color: $ok; }
+  &[data-tone='blue'] { border-color: transparent; background: var(--d3-blue-50); color: var(--d3-blue-700); }
+}
+
+.rsd-step-body {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+
+  strong { font-size: 13px; font-weight: 800; line-height: 1.5; }
+}
+
+.rsd-step-detail { color: $sub; font-size: 12px; }
+.rsd-step-time { font-size: 12px; white-space: nowrap; }
+
+.rsd-actor {
+  padding: 0 6px;
+  border: 1px solid $line;
+  border-radius: 6px;
+  background: $canvas;
+  color: $sub;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.rsd-quote {
+  margin: 4px 0 2px;
+  padding: 8px 10px;
+  border-inline-start: 3px solid var(--d3-blue-600);
+  border-radius: 8px;
+  background: var(--d3-blue-50);
+  color: $ink;
+  font-size: 12.5px;
+  line-height: 1.7;
+}
+
+// ── Side cards ───────────────────────────────────────────────────────────────
+.rsd-kv {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+
+  > div {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 9px 0;
+    border-bottom: 1px solid $line;
+
+    &:last-child { border-bottom: 0; }
+  }
+
+  dt { color: $sub; font-size: 12.5px; }
+  dd { margin: 0; font-size: 13px; font-weight: 800; text-align: end; display: inline-flex; align-items: center; gap: 4px; }
+}
+
+.rsd-note {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 12px;
+  border: 1px solid $line;
+  border-radius: 12px;
+  background: $canvas;
+
+  p { margin: 0; font-size: 13px; line-height: 1.7; white-space: pre-line; }
+}
+
+.rsd-person {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid $line;
+  border-radius: 14px;
+}
+
+.rsd-person-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.45;
+
+  strong { font-weight: 800; }
+}
+
+.rsd-avatar {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background: $soft;
+  color: $ink;
+  font-size: 12px;
+  font-weight: 900;
+
+  &.is-dark { background: #141414; color: #fff; }
+}
+
+.rsd-tag {
+  padding: 1px 8px;
+  border: 1px solid $danger-line;
+  border-radius: 999px;
+  background: $danger-soft;
+  color: $danger;
+  font-size: 11px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.rsd-trip-link { align-self: flex-start; }
+.rsd-privacy { line-height: 1.7; }
+
+// ── Dialogs ──────────────────────────────────────────────────────────────────
+.rsd-dialog { width: min(540px, calc(100vw - 32px)); }
+
+.rsd-dialog-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: $soft;
+  color: $ink;
+
+  &.is-danger { background: $danger-soft; color: $danger; }
+}
+
+.rsd-form { display: flex; flex-direction: column; gap: 14px; }
+.rsd-req { color: $danger; }
+
+.rsd-outcomes {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+
+  legend { margin-bottom: 6px; padding: 0; font-size: 12.5px; font-weight: 800; }
+}
+
+.rsd-outcome-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+
+.rsd-outcome {
+  position: relative;
+  display: flex;
+  cursor: pointer;
+
+  input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
+
+  > span {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 1px;
+    padding: 8px 12px;
+    border: 1px solid $line-strong;
+    border-radius: 12px;
+    background: $paper;
+    transition: border-color 140ms ease, background-color 140ms ease;
+  }
+
+  strong { font-size: 13px; font-weight: 800; }
+  small { color: $faint; font-size: 11px; }
+
+  &:hover > span { background: $canvas; }
+  &.is-on > span { border-color: $ink; background: $canvas; box-shadow: 0 0 0 1px $ink; }
+  input:focus-visible + span { box-shadow: var(--d3-focus-ring); }
+}
+
+.rsd-outcomes[aria-invalid='true'] .rsd-outcome > span { border-color: $danger-line; }
+
+.rsd-summary { padding: 4px 12px; border: 1px solid $line; border-radius: 12px; background: $canvas; }
+
+.rsd-quick { display: flex; flex-wrap: wrap; gap: 6px; }
+
+.rsd-quick-btn {
+  height: 30px;
+  padding: 0 12px;
+  border: 1px solid $line-strong;
+  border-radius: 999px;
+  background: $paper;
+  color: $ink;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+
+  &:hover:not(:disabled) { background: $canvas; }
+  &.is-on { border-color: $ink; background: #141414; color: #fff; }
+  &:focus-visible { outline: none; box-shadow: var(--d3-focus-ring); }
+}
+
+// ── Loading ──────────────────────────────────────────────────────────────────
+.rsd-skeleton { display: flex; flex-direction: column; gap: 16px; }
+.rsd-skel-head { height: 92px; border-radius: 18px; }
+.rsd-skel-card { border-radius: 18px; }
+
+@media (max-width: 600px) {
+  .rsd-addresses { grid-template-columns: minmax(0, 1fr); }
+  .rsd-address + .rsd-address { border-inline-start: 0; border-top: 1px solid $line; }
+  .rsd-outcome-grid { grid-template-columns: minmax(0, 1fr); }
+  .rsd-actions { width: 100%; }
+}

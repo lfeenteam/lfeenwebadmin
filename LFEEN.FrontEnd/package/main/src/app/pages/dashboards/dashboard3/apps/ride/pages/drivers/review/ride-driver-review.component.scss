@@ -168,8 +168,8 @@
   background: $warn-soft;
   color: $warn;
 
-  .is-done & { border-color: #141414; background: #141414; color: #fff; }
-  .is-current & { border: 2px solid #141414; background: $paper; color: #141414; }
+  .is-done & { border-color: $ink; background: $ink; color: $paper; }
+  .is-current & { border: 2px solid $ink; background: $paper; color: $ink; }
 }
 
 .rdr-stage-text {
@@ -189,7 +189,7 @@
   border-radius: 2px;
   background: $line;
 
-  &.is-done { background: #141414; }
+  &.is-done { background: $ink; }
 }
 
 .rdr-stage-foot {
@@ -244,7 +244,7 @@
   background: $paper;
   color: $faint;
 
-  .is-done & { border-color: #141414; background: #141414; color: #fff; }
+  .is-done & { border-color: $ink; background: $ink; color: $paper; }
   .is-bad & { border-color: $danger-line; background: $danger-soft; color: $danger; }
 }
 
@@ -271,19 +271,6 @@
   margin-bottom: 10px;
 }
 
-.rdr-facts {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-  padding: 0;
-  overflow: hidden;
-}
-
-.rdr-fact {
-  padding: 16px 18px;
-
-  & + & { border-inline-start: 1px solid $line; }
-}
-
 .rdr-rows {
   margin: 0;
 
@@ -304,11 +291,28 @@
 
 // ── Vehicle category (TAS-3536) ──────────────────────────────────────────────
 // One row in the vehicle card; the choice opens as a full-width panel under both facts.
-.rdr-facts {
+.rdr-vehicle {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
   transition: border-color 200ms $ease, box-shadow 200ms $ease;
 
+  .rdr-card-head { margin-bottom: 6px; }
   &.is-attention { border-color: $warn-line; box-shadow: 0 0 0 4px $warn-soft; }
 }
+
+// The car itself: icon, model and colour, plate.
+.rdr-car {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 14px;
+  margin-bottom: 4px;
+}
+
+.rdr-car-icon { display: grid; place-items: center; width: 48px; height: 48px; flex: none; border-radius: 14px; background: $soft; color: $ink; }
+.rdr-car-text { display: flex; flex: 1 1 200px; flex-direction: column; min-width: 0; strong { font-size: 15px; font-weight: 900; } }
+.rdr-car-plate { font-size: 13px; }
 
 #rdr-vehicle { scroll-margin: 96px; }
 
@@ -332,7 +336,7 @@
 .rdr-cat-after { margin: 6px 0 0; }
 
 .rdr-cat-picker,
-.rdr-cat-note { grid-column: 1 / -1; margin: 0 18px 18px; }
+.rdr-cat-note { margin: 0; }
 
 .rdr-cat-picker {
   display: flex;
@@ -378,8 +382,8 @@
 
   &:hover { border-color: $line-strong; }
   &:has(input:focus-visible) { box-shadow: var(--d3-focus-ring); }
-  &.is-on { border-color: #141414; box-shadow: 0 0 0 1px #141414; }
-  &.is-on:has(input:focus-visible) { box-shadow: 0 0 0 1px #141414, var(--d3-focus-ring); }
+  &.is-on { border-color: $ink; box-shadow: 0 0 0 1px $ink; }
+  &.is-on:has(input:focus-visible) { box-shadow: 0 0 0 1px $ink, var(--d3-focus-ring); }
   &:has(input:disabled) { cursor: progress; opacity: 0.7; }
 }
 
@@ -392,7 +396,7 @@
   background: $soft;
   color: $ink;
 
-  .is-on & { background: #141414; color: #fff; }
+  .is-on & { background: $ink; color: $paper; }
 }
 
 .rdr-cat-text {
@@ -418,7 +422,7 @@
   background: $paper;
   color: transparent;
 
-  .is-on & { border-color: #141414; background: #141414; color: #fff; }
+  .is-on & { border-color: $ink; background: $ink; color: $paper; }
 }
 
 .rdr-cat-select {
@@ -439,7 +443,7 @@
 .rdr-cat-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
 .rdr-cat-actions { display: flex; gap: 8px; margin-inline-start: auto; }
 
-.rdr-ready-text .rdr-ready-warn { color: #92400e; font-weight: 700; }
+.rdr-ready-text .rdr-ready-warn { color: $warn-text; font-weight: 700; }
 
 .rdr-ready-link {
   padding: 0 2px;
@@ -501,8 +505,7 @@
   transition: border-color 150ms $ease, background-color 150ms $ease;
 
   &:hover { border-color: $line-strong; }
-  &.has-renewal { border-color: $warn-line; }
-  &.is-open { border-color: #141414; background: $canvas; box-shadow: inset 0 0 0 0.5px #141414; }
+  &.is-open { border-color: $ink; background: $canvas; box-shadow: inset 0 0 0 0.5px $ink; }
 }
 
 .rdr-doc-row { display: flex; align-items: center; gap: 8px; padding: 8px 10px; }
@@ -566,8 +569,9 @@
   background: $soft;
   color: $sub;
 
-  &[data-kind='person'] { overflow: hidden; align-items: end; background: linear-gradient(#e6e9ee, #d3d7de); svg { width: 30px; height: 34px; fill: #9aa0aa; } }
-  &[data-kind='photo'] { background: linear-gradient(#e9edf3 0 58%, #d6d8dd 58% 100%); color: #3a3a42; }
+  // Theme tokens, not fixed light greys: these follow the dark mode too.
+  &[data-kind='person'] { overflow: hidden; align-items: end; background: linear-gradient($soft, $line); svg { width: 30px; height: 34px; fill: $faint; } }
+  &[data-kind='photo'] { background: linear-gradient($soft 0 58%, $line 58% 100%); color: $sub; }
 }
 
 .rdr-mini-card {
@@ -616,8 +620,9 @@
   top: 6px;
   inset-inline-end: 6px;
   padding: 1px 6px;
+  border: 1px solid $line;
   border-radius: 6px;
-  background: rgba(255, 255, 255, 0.92);
+  background: $paper; // the page surface + its text colour: readable in both themes
   color: $ink;
   font-size: 10px;
   font-weight: 800;
@@ -635,54 +640,28 @@
   &.is-mute { background: $soft; color: $sub; }
 }
 
-.rdr-renewal {
+
+// ── Decision log: day headings, a dot timeline, the newest few first ────────
+.rdr-log-card { display: flex; flex-direction: column; gap: 4px; }
+.rdr-log-day { display: flex; flex-direction: column; gap: 6px; & + & { margin-top: 6px; } }
+.rdr-log-day-title { margin: 0; color: $sub; font-size: 12px; font-weight: 800; }
+
+.rdr-log {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 10px;
-  padding: 10px 12px;
-  border-top: 1px dashed #ebc98c;
-  background: #fff8ec;
-  color: #7a4800;
-  font-size: 12px;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
 
-  .is-active { border-color: #141414; }
+  li { position: relative; display: flex; gap: 12px; }
+  // The line joining one dot to the next.
+  li:not(:last-child)::before { content: ''; position: absolute; top: 16px; bottom: 2px; inset-inline-start: 4px; width: 2px; border-radius: 2px; background: $line; }
 }
 
-.rdr-renewal-icon {
-  display: grid;
-  place-items: center;
-  width: 24px;
-  height: 24px;
-  flex: none;
-  border-radius: 50%;
-  background: #fff;
-  color: $warn;
-  animation: rd-pulse 900ms ease-out 2;
-}
-
-.rdr-renewal-text { flex: 1 1 200px; strong { font-weight: 900; } }
-
-// ── Decision log ─────────────────────────────────────────────────────────────
-.rdr-log { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; li { display: flex; gap: 12px; } }
-
-.rdr-log-rail { display: flex; flex-direction: column; align-items: center; }
-
-.rdr-log-avatar {
-  display: grid;
-  place-items: center;
-  width: 30px;
-  height: 30px;
-  flex: none;
-  border-radius: 50%;
-  background: $soft;
-  font-size: 11px;
-  font-weight: 800;
-}
-
-.rdr-log-line { flex: 1; width: 2px; min-height: 12px; background: $line; }
-
-.rdr-log-body { display: flex; flex: 1; flex-direction: column; gap: 3px; min-width: 0; padding-bottom: 14px; }
+.rdr-log-body { display: flex; flex: 1; flex-direction: column; gap: 2px; min-width: 0; padding-bottom: 12px; }
+.rdr-log-meta { color: $sub; font-size: 11.5px; }
+.rdr-log-more { align-self: flex-start; margin-top: 4px; }
+.rdr-log-capped { margin: 4px 0 0; }
 
 .rdr-log-top {
   display: flex;
@@ -695,17 +674,58 @@
   small { color: $faint; font-size: 11.5px; }
 }
 
-.rdr-log-dot { width: 7px; height: 7px; border-radius: 50%; background: $ok; &.is-bad { background: $danger; } }
+.rdr-log-dot {
+  width: 10px;
+  height: 10px;
+  flex: none;
+  margin-top: 5px;
+  box-sizing: border-box;
+  border: 2px solid $paper;
+  border-radius: 50%;
+  background: $faint;
+  box-shadow: 0 0 0 1px $line-strong;
+
+  &.is-ok { background: $ok; box-shadow: 0 0 0 1px $ok-line; }
+  &.is-bad { background: $danger; box-shadow: 0 0 0 1px $danger-line; }
+}
+
 .rdr-log-reason { color: var(--d3-ink-700, $ink); font-size: 12.5px; }
-.rdr-log-change { align-self: flex-start; padding: 1px 8px; border-radius: 6px; background: $soft; color: $sub; font-size: 11px; }
 
-// ── Side viewer ──────────────────────────────────────────────────────────────
+// ── Side: viewer, then the decision log ──────────────────────────────────────
 .rdr-side {
-  position: sticky;
-  top: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
   min-width: 0;
+}
 
-  @media (max-width: 1199px) { position: static; }
+// Written before the viewer in the template; shown under it.
+.rdr-side .rdr-log-card { order: 2; }
+
+// Current copy / renewed copy, for a document with a waiting renewal.
+.rdr-tabs {
+  display: flex;
+  gap: 4px;
+  margin: 12px 12px 0;
+  padding: 4px;
+  border-radius: 12px;
+  background: $soft;
+
+  button {
+    flex: 1;
+    height: 36px;
+    border: 0;
+    border-radius: 9px;
+    background: transparent;
+    color: $sub;
+    font: inherit;
+    font-size: 12.5px;
+    font-weight: 700;
+    cursor: pointer;
+
+    &.is-on { background: $paper; color: $ink; font-weight: 900; box-shadow: 0 1px 2px rgba(17, 17, 16, 0.1); }
+    &:focus-visible { outline: none; box-shadow: var(--d3-focus-ring); }
+  }
 }
 
 .rdr-viewer {
@@ -745,58 +765,7 @@
   .rd-alert { margin: 12px; }
 }
 
-.rdr-strip {
-  display: flex;
-  gap: 6px;
-  padding: 10px 12px 4px;
-  overflow-x: auto;
-}
-
-.rdr-strip-item {
-  display: grid;
-  place-items: center;
-  width: 38px;
-  height: 30px;
-  flex: none;
-  padding: 0;
-  border: 1px solid $line-strong;
-  border-radius: 7px;
-  background: $paper;
-  color: $sub;
-  font: inherit;
-  font-size: 10.5px;
-  font-weight: 800;
-  cursor: pointer;
-  transition: border-color 150ms $ease, transform 150ms $ease;
-
-  &[data-kind='card'] { background: linear-gradient(#2a2a30 0 30%, #fff 30%); }
-  &[data-kind='person'] { background: linear-gradient(#e6e9ee, #d3d7de); }
-  &[data-kind='photo'] { background: linear-gradient(#e9edf3 0 58%, #d6d8dd 58%); }
-  &.is-warn { border-color: $warn; }
-  &.is-bad { border-color: $danger; }
-  &.is-open { border: 2px solid #141414; color: $ink; transform: translateY(-1px); }
-  &:hover { border-color: $ink; }
-  &:focus-visible { outline: none; box-shadow: var(--d3-focus-ring); }
-}
-
 .rdr-viewer-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 14px 14px; }
-
-.rdr-keys {
-  display: inline-flex;
-  gap: 3px;
-
-  kbd {
-    padding: 0 5px;
-    border: 1px solid $line-strong;
-    border-radius: 4px;
-    background: $canvas;
-    color: $faint;
-    font: inherit;
-    font-size: 11px;
-  }
-
-  @media (hover: none) { display: none; }
-}
 
 .rdr-viewer-empty {
   display: flex;
@@ -809,4 +778,359 @@
   font-size: 13px;
 }
 
-@keyframes rd-pulse { 0% { box-shadow: 0 0 0 0 rgba(180, 83, 9, 0.45); } 100% { box-shadow: 0 0 0 8px rgba(180, 83, 9, 0); } }
+// ── Captain page redesign: header facts, the decision bar, quiet documents ──
+.rdr-hero-facts {
+  gap: 4px 0;
+
+  > span + span::before { content: '|'; margin: 0 10px; color: $line-strong; }
+}
+
+// A waiting renewal: the page's only amber, with its decision buttons.
+.rdr-todo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 24px;
+  padding: 14px 18px;
+  border: 1px solid $warn-line;
+  border-radius: 18px;
+  background: $warn-soft;
+  animation: rd-rise 200ms $ease both;
+}
+
+.rdr-todo-text {
+  display: flex;
+  flex: 1 1 320px;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  color: $warn-text;
+  font-size: 12.5px;
+
+  h3 { margin: 0; color: $ink; font-size: 16px; font-weight: 900; }
+}
+
+// Icon in a softly tinted square: depth without leaving the line-icon set. Theme tokens only,
+// so it follows the dark mode; the tint says the state (neutral / warn / ok / bad).
+.rdr-tile {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  flex: none;
+  border: 1px solid $line;
+  border-radius: 12px;
+  background: $soft;
+  color: $sub;
+
+  &.is-lg { width: 52px; height: 52px; border-radius: 14px; }
+  &.is-warn { border-color: $warn-line; background: $paper; color: $warn; }
+  &.is-ok { border-color: $ok-line; background: $ok-soft; color: $ok; }
+  &.is-bad { border-color: $danger-line; background: $danger-soft; color: $danger; }
+}
+
+// Empty states: a neutral tile and one or two lines of text.
+.rdr-empty {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 0;
+}
+
+.rdr-empty-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+
+  strong { font-size: 13px; font-weight: 800; }
+  .rdr-cat-after { margin: 0; }
+}
+
+.rdr-todo-eyebrow { color: $warn; font-size: 12px; font-weight: 800; }
+.rdr-todo-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+
+.rdr-docs-sum {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: $sub;
+  font-size: 12.5px;
+
+  i-tabler { color: $ok; }
+  &.is-warn { color: $warn-text; font-weight: 700; i-tabler { color: $warn; } }
+}
+
+.rdr-doc-when { color: $sub; font-size: 12px; white-space: nowrap; }
+.rdr-doc-note { padding: 1px 8px; border-radius: 6px; background: $soft; color: var(--d3-ink-700, $ink); font-size: 11.5px; font-weight: 800; white-space: nowrap; }
+
+// "Not uploaded; verified through Nafath": a note, not a fact to read twice.
+.rdr-rows dd.rdr-id-none { color: $sub; font-weight: 600; }
+
+// Renewal comparison dialog: wider than the others, two panes side by side.
+.rd-dialog.rdr-compare { width: min(980px, calc(100vw - 32px)); background: $canvas; }
+
+.rdr-compare-panes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+
+  @media (max-width: 720px) { grid-template-columns: minmax(0, 1fr); }
+}
+
+.rdr-compare-pane {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid $line;
+  border-radius: 16px;
+  background: $paper;
+
+  &.is-new { border-color: $ok-line; box-shadow: 0 0 0 3px $ok-soft; }
+  h3 { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0; font-size: 14px; font-weight: 900; }
+}
+
+.rdr-compare-file {
+  display: grid;
+  place-items: center;
+  height: 260px;
+  overflow: hidden;
+  border-radius: 12px;
+  background: $soft;
+
+  img { max-width: 100%; max-height: 100%; object-fit: contain; }
+  iframe { width: 100%; height: 100%; border: 0; background: #fff; }
+  .rd-alert { margin: 12px; }
+}
+
+.rdr-diff { padding: 1px 8px; border-radius: 6px; background: $ok-soft; color: $ok; }
+
+.rdr-compare-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+
+  p { flex: 1 1 280px; margin: 0; }
+}
+
+// ── Car change (TAS-3560, C-056) ─────────────────────────────────────────────
+// The waiting request, first in the main column: the five fields next to the current car, every
+// car file (approved copy ↔ request copy, opening in the side viewer), then the decision.
+.rdr-notice {
+  align-items: center;
+
+  > span { flex: 1; }
+}
+
+.rdr-vc {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  border-color: $warn-line;
+}
+
+.rdr-vc-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.rdr-vc-titles {
+  display: flex;
+  flex: 1 1 240px;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.rdr-vc-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 6px;
+    padding: 6px 12px;
+    border: 1px solid $line;
+    border-radius: 10px;
+    background: $canvas;
+    color: $sub;
+    font-size: 12px;
+    font-weight: 700;
+  }
+
+  b { color: $ink; font-size: 15px; font-weight: 900; }
+}
+
+.rdr-vc-table-wrap {
+  overflow-x: auto;
+  border: 1px solid $line;
+  border-radius: 14px;
+}
+
+.rdr-vc-table {
+  width: 100%;
+  min-width: 480px;
+  border-collapse: collapse;
+  font-size: 13px;
+
+  th, td { padding: 11px 14px; text-align: start; vertical-align: middle; }
+
+  thead th { background: $canvas; color: $sub; font-size: 12px; font-weight: 800; }
+  thead th:last-child { color: $ink; font-weight: 900; }
+  tbody tr { border-top: 1px solid $line; }
+  tbody th { width: 22%; color: $sub; font-weight: 700; }
+
+  .rdr-vc-cur { color: $sub; font-weight: 600; }
+  .rdr-vc-new { font-weight: 700; }
+
+  tr.is-changed {
+    .rdr-vc-cur { color: $faint; }
+    .rdr-vc-new { background: $warn-soft; color: $ink; font-weight: 900; }
+  }
+}
+
+.rdr-vc-val { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+
+.rdr-vc-changed {
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: $warn-line;
+  color: $warn-text;
+  font-size: 10.5px;
+  font-weight: 900;
+}
+
+.rdr-vc-cat-note {
+  color: $sub;
+  font-weight: 700;
+
+  &.is-warn { color: $warn-text; }
+}
+
+.rdr-vc-files {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rdr-vc-file {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 6px 10px;
+  padding: 10px 12px;
+  border: 1px solid $line;
+  border-radius: 12px;
+  background: $paper;
+
+  &.is-new { border-color: $ok-line; }
+}
+
+.rdr-vc-file-name { grid-column: 1 / -1; font-size: 13px; font-weight: 900; }
+
+.rdr-vc-side {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-width: 0;
+
+  small { color: $faint; font-size: 11px; font-weight: 700; }
+}
+
+.rdr-vc-open {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 0 10px;
+  border: 1px solid $line;
+  border-radius: 9px;
+  background: $paper;
+  color: $ink;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: background-color 160ms $ease, border-color 160ms $ease;
+
+  &:hover { background: $canvas; border-color: $line-strong; }
+  &:focus-visible { outline: none; box-shadow: var(--d3-focus-ring); }
+  &[aria-pressed='true'] { border-color: $ink; box-shadow: 0 0 0 1px $ink; }
+  &.is-new { border-color: $ok-line; background: $ok-soft; }
+  &.is-new[aria-pressed='true'] { border-color: $ink; }
+}
+
+.rdr-vc-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-top: 12px;
+  border-top: 1px solid $line;
+}
+
+.rdr-vc-buttons { display: flex; flex-wrap: wrap; gap: 8px; margin-inline-start: auto; }
+
+// The approval dialog: from → to, then the category.
+.rdr-vc-sum {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid $line;
+  border-radius: 12px;
+  background: $canvas;
+}
+
+.rdr-vc-sum-side {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  min-width: 0;
+
+  small { color: $sub; font-size: 11px; font-weight: 800; }
+  strong { font-size: 13px; font-weight: 900; overflow-wrap: anywhere; }
+  &.is-new small { color: $ok; }
+}
+
+.rdr-vc-sum-arrow { color: $sub; }
+
+.rdr-vc-cats {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.rdr-vc-cat-legend {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+  padding: 0;
+  font-size: 14px;
+  font-weight: 900;
+}
+
+.rdr-vc-cat-hint { margin: 0; }
+

@@ -1,5 +1,7 @@
 import { AfterViewInit, Component, ElementRef, NgZone, OnDestroy, ViewChild, effect, inject, input, output, signal } from '@angular/core';
-import { TranslateModule } from '@ngx-translate/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { map, startWith } from 'rxjs/operators';
 import { TablerIconsModule } from 'angular-tabler-icons';
 import { GoogleMapsLoaderService } from 'src/app/services/google-maps-loader.service';
 import { RIDE_ZONE_RULES, RideZone } from '../../../interfaces/ride-zones.model';
@@ -31,6 +33,8 @@ const COLORS = { active: '#111110', stopped: '#A8A29E', picked: '#111110' };
 const DEFAULT_CENTER = { lat: 23.9, lng: 45.1 };
 const DEFAULT_ZOOM = 5;
 const DEFAULT_RADIUS_METERS = 10_000;
+/** Closest zoom when opening a zone to edit, so a small zone (0.5 km) still shows a ring to drag. */
+const EDIT_FIT_MAX_ZOOM = 14;
 
 /** Distance in km between two points (equirectangular; plenty for zones up to 200 km). */
 export function distanceKm(aLat: number, aLng: number, bLat: number, bLng: number): number {
@@ -102,6 +106,12 @@ interface Shape { circle: any; marker: any; pulse: any | null }
 export class RideZonesMapComponent implements AfterViewInit, OnDestroy {
   private loader = inject(GoogleMapsLoaderService);
   private zone = inject(NgZone);
+  private translate = inject(TranslateService);
+  /** The page language, so the zone names on the map follow it (and redraw when it changes). */
+  private readonly lang = toSignal(
+    this.translate.onLangChange.pipe(map((e) => e.lang), startWith(this.translate.currentLang)),
+    { initialValue: this.translate.currentLang }
+  );
 
   readonly mode = input<'overview' | 'picker'>('overview');
   readonly zones = input<RideZone[]>([]);
@@ -129,6 +139,16 @@ export class RideZonesMapComponent implements AfterViewInit, OnDestroy {
   private pin: any = null;
   private syncing = false;
   private fitted = false;
+  /**
+   * Edit dialog (BUG-4623): the map opens on the edited zone's circle. Kept apart from `fitted`,
+   * which an earlier fit on the other zones may already have set.
+   */
+  private draftFitted = false;
+  /** The admin has touched the map (drag, zoom, click, keys): no more automatic re-fits. */
+  private touched = false;
+  /** Re-fits the edited circle while the dialog is still settling (size changes, first render). */
+  private resizeObserver: ResizeObserver | null = null;
+  private lastSize = '';
   private picked: string | null = null;
   /** Ignores a slow name lookup once the admin has clicked somewhere else. */
   private nameTicket = 0;
@@ -144,6 +164,7 @@ export class RideZonesMapComponent implements AfterViewInit, OnDestroy {
       const hover = this.hoverCode();
       const editing = this.editingCode();
       const circle = this.circle();
+      this.lang();
       if (this.state() !== 'ready') return;
       if (this.mode() === 'overview') this.drawOverview(zones, selected, hover);
       else this.drawPicker(zones, editing, circle);
@@ -160,6 +181,7 @@ export class RideZonesMapComponent implements AfterViewInit, OnDestroy {
   ngOnDestroy(): void {
     cancelAnimationFrame(this.raf);
     this.listeners.forEach((l) => l?.remove?.());
+    this.resizeObserver?.disconnect();
     this.shapes.forEach((s) => this.remove(s));
     this.draft?.setMap(null);
     this.pin?.setMap(null);
@@ -171,10 +193,12 @@ export class RideZonesMapComponent implements AfterViewInit, OnDestroy {
   }
 
   zoomIn(): void {
+    this.touched = true;
     this.map?.setZoom((this.map.getZoom() ?? DEFAULT_ZOOM) + 1);
   }
 
   zoomOut(): void {
+    this.touched = true;
     this.map?.setZoom((this.map.getZoom() ?? DEFAULT_ZOOM) - 1);
   }
 
@@ -211,6 +235,7 @@ export class RideZonesMapComponent implements AfterViewInit, OnDestroy {
           this.namePlace(e.latLng.lat(), e.latLng.lng());
         })
       );
+      this.watchSettling();
     } else if (!this.reduceMotion) {
       this.zone.runOutsideAngular(() => this.animatePulses());
     }
@@ -218,6 +243,11 @@ export class RideZonesMapComponent implements AfterViewInit, OnDestroy {
   }
 
   // ── Overview ────────────────────────────────────────────────────────────────
+
+  /** The zone's name in the page language (the other one if that is empty). */
+  private nameOf(z: RideZone): string {
+    return (this.lang() === 'en' ? z.nameEn || z.nameAr : z.nameAr || z.nameEn) ?? '';
+  }
 
   private drawOverview(zones: RideZone[], selected: string | null, hover: string | null): void {
     const g = this.google.maps;
@@ -232,7 +262,7 @@ export class RideZonesMapComponent implements AfterViewInit, OnDestroy {
       let shape = this.shapes.get(z.code);
       if (!shape) {
         const circle = new g.Circle({ map: this.map, clickable: true });
-        const marker = new g.Marker({ map: this.map, clickable: true, optimized: false, title: z.nameAr });
+        const marker = new g.Marker({ map: this.map, clickable: true, optimized: false });
         const pick = () => this.zone.run(() => this.zoneSelect.emit(z.code));
         circle.addListener('click', pick);
         marker.addListener('click', pick);
@@ -255,11 +285,13 @@ export class RideZonesMapComponent implements AfterViewInit, OnDestroy {
       const nested = this.insideAnother(z, zones);
       const holdsFocus = !!focus && focus !== z && this.insideAnother(focus, zones) && this.contains(z, focus);
       const showLabel = nested ? on : !holdsFocus;
+      const name = this.nameOf(z);
       shape.marker.setOptions({
         position: center,
+        title: name,
         zIndex: on ? 30 : 20,
         icon: z.code === selected ? pinIcon(this.google) : dotIcon(this.google, z.isActive ? COLORS.active : COLORS.stopped),
-        label: showLabel ? { text: z.nameAr, className: on ? 'rz-map-label is-on' : 'rz-map-label' } : null,
+        label: showLabel ? { text: name, className: on ? 'rz-map-label is-on' : 'rz-map-label' } : null,
       });
 
       const wantsPulse = z.isActive && !on && !this.reduceMotion;
@@ -387,7 +419,11 @@ export class RideZonesMapComponent implements AfterViewInit, OnDestroy {
     this.pin.setPosition(this.draft.getCenter());
     this.syncing = false;
 
-    if (!this.fitted) {
+    if (editing && !this.draftFitted) {
+      // Edit: open on the zone's own circle, whatever was fitted before (BUG-4623).
+      this.draftFitted = this.fitted = true;
+      this.fitDraft();
+    } else if (!this.fitted) {
       this.fitted = true;
       this.fitTo([this.draft]);
     } else if (!this.map.getBounds()?.contains(this.draft.getCenter())) {
@@ -424,6 +460,39 @@ export class RideZonesMapComponent implements AfterViewInit, OnDestroy {
   }
 
   // ── Helpers ─────────────────────────────────────────────────────────────────
+
+  /** Fits the edited zone's circle so it shows whole and its edge can be dragged. */
+  private fitDraft(): void {
+    if (this.draft && this.map) this.fitTo([this.draft], EDIT_FIT_MAX_ZOOM);
+  }
+
+  /**
+   * The dialog is still opening when the map is built, so its first fit can land before the map
+   * has its final size. Until the admin touches the map, fit the edited circle again once the
+   * map first settles and whenever its size changes (dialog animation, rotation, resize).
+   */
+  private watchSettling(): void {
+    const el = this.canvas.nativeElement;
+    const touch = () => (this.touched = true);
+    for (const type of ['pointerdown', 'wheel', 'keydown'] as const) {
+      el.addEventListener(type, touch, { capture: true, passive: true });
+      this.listeners.push({ remove: () => el.removeEventListener(type, touch, { capture: true }) });
+    }
+    const refit = () => {
+      if (this.draftFitted && !this.touched) this.fitDraft();
+    };
+    this.google.maps.event.addListenerOnce(this.map, 'idle', refit);
+    if (typeof ResizeObserver === 'undefined' || this.resizeObserver) return;
+    // The size the map was built with; only a real change (or 0×0 → a size) re-fits.
+    this.lastSize = `${el.clientWidth}x${el.clientHeight}`;
+    this.resizeObserver = new ResizeObserver(() => {
+      const size = `${el.clientWidth}x${el.clientHeight}`;
+      if (size === this.lastSize || !el.clientWidth || !el.clientHeight) return;
+      this.lastSize = size;
+      refit();
+    });
+    this.resizeObserver.observe(el);
+  }
 
   private fitTo(circles: any[], maxZoom = 12): void {
     const bounds = new this.google.maps.LatLngBounds();

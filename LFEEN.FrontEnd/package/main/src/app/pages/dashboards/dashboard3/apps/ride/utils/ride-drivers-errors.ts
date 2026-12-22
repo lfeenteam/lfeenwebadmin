@@ -29,6 +29,9 @@ const BY_CODE: Record<string, { target: RideDriversErrorTarget; key: string }> =
   DRIVER_VEHICLE_CATEGORY_REQUIRED: { target: 'category', key: 'categoryRequired' },
   CATEGORY_NOT_AVAILABLE: { target: 'category', key: 'categoryNotAvailable' },
   DRIVER_VEHICLE_NOT_FOUND: { target: 'category', key: 'vehicleNotFound' },
+  // TAS-3560: deciding a car change. NOT_PENDING = the captain cancelled it or it was decided meanwhile.
+  DRIVER_VEHICLE_CHANGE_NOT_PENDING: { target: 'general', key: 'vehicleChangeNotPending' },
+  DRIVER_VEHICLE_PLATE_TAKEN: { target: 'general', key: 'plateTaken' },
 };
 
 /**
