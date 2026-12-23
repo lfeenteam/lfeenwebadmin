@@ -231,6 +231,13 @@
   white-space: nowrap;
 }
 
+// TAS-3545: a Lfeen Ride captain's ticket (paired with .worker-badge for the shape).
+.worker-badge.driver-badge {
+  border-color: var(--d3-cyan-200);
+  background: var(--d3-cyan-50);
+  color: var(--d3-cyan-700);
+}
+
 .host-profile p {
   margin: 2px 0 ;
   color: var(--d3-ink-600);

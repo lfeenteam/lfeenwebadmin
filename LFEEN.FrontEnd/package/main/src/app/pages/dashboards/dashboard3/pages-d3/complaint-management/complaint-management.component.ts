@@ -13,7 +13,7 @@ import { ClientRatingsComponent } from './components/client-ratings/client-ratin
 import { EmployeeComplaintsComponent } from './components/employee-complaints/employee-complaints.component';
 import { TabsFilterComponent, BuildFilterOption } from '../all-builds/tabs-filter/tabs-filter.component';
 import { ComplaintService } from './services/complaint.service';
-import { AssignableEmployee, CLIENT_TICKETS_PAGE_SIZE, CLIENT_TICKET_DEPARTMENT_OPTIONS, CLIENT_TICKET_PRIORITY_OPTIONS, CLIENT_TICKET_STATUS_OPTIONS, Complaint, ComplaintTab, HOST_TICKETS_PAGE_SIZE, HOST_TICKET_DEPARTMENT_OPTIONS, HOST_TICKET_PRIORITY_OPTIONS, HOST_TICKET_SOURCE_OPTIONS, HOST_TICKET_STATUS_OPTIONS, hostTicketsIsOpen, RESOLVED_TICKETS_PAGE_SIZE, RESOLVED_TYPE_OPTIONS, TicketPropertyFilterItem, TicketSource, clientTicketStatusesFor, initialComplaintTab, ticketActions, visibleComplaintTabs } from './interfaces/complaint.model';
+import { AssignableEmployee, CLIENT_TICKETS_PAGE_SIZE, CLIENT_TICKET_DEPARTMENT_OPTIONS, CLIENT_TICKET_PRIORITY_OPTIONS, CLIENT_TICKET_STATUS_OPTIONS, Complaint, ComplaintTab, HOST_TICKETS_PAGE_SIZE, HOST_TICKET_DEPARTMENT_OPTIONS, HOST_TICKET_PRIORITY_OPTIONS, HOST_TICKET_SOURCE_OPTIONS, HOST_TICKET_STATUS_OPTIONS, hostTicketsIsOpen, RESOLVED_TICKETS_PAGE_SIZE, RESOLVED_TYPE_OPTIONS, TicketPropertyFilterItem, TicketSource, clientTicketStatusesFor, initialComplaintTab, toTicketSource, ticketActions, visibleComplaintTabs } from './interfaces/complaint.model';
 import { ClientSupportHubService } from '../../services/client-support-hub.service';
 import { LoginService } from '../../services/login/login.service';
 import { DashboardEmptyComponent } from 'src/app/components/dashboard3/dashboard-empty/dashboard-empty.component';
@@ -754,7 +754,8 @@ export class ComplaintManagementComponent implements OnDestroy {
     this.hostDepartment.set(norm(filters['department']));
     this.hostPriority.set(norm(filters['priority']));
     const source = filters['source'];
-    this.hostSource.set(source === 'HostApp' || source === 'ServiceApp' ? source : null);
+    // TAS-3545: any listed source (host, worker, captain); anything else means "all".
+    this.hostSource.set(toTicketSource(source));
     const propertyId = filters['property'] && filters['property'] !== 'all' ? Number(filters['property']) : null;
     this.hostPropertyId.set(propertyId);
     if (propertyId === null) {

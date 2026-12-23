@@ -217,12 +217,18 @@ function sampleTrip(i: number, now: number): LocalTrip {
       vatHalalas: fareHalalas - Math.round(fareHalalas / 1.15),
       commissionHalalas: Math.round(Math.round(fareHalalas / 1.15) * 0.15),
       driverNetHalalas: Math.round(fareHalalas / 1.15) - Math.round(Math.round(fareHalalas / 1.15) * 0.15),
+      commissionRuleId: 'platform:::2',
+      commissionRuleScopeKey: 'platform',
+      commissionRuleVersion: 2,
       charged: status === 'completed',
     },
     rating: status === 'completed'
       ? (i % 4 === 2
-        ? { stars: 0, tags: [], comment: null, ratedAtUtc: null, skippedAtUtc: changed }
-        : { stars: 4 + (i % 2), tags: ['safe_driving', 'clean_car'], comment: i % 2 ? 'الكابتن ملتزم بالوقت ومحترم.' : null, ratedAtUtc: iso(Date.parse(changed ?? '') + 120_000), skippedAtUtc: null })
+        ? { stars: 0, tags: [], comment: null, ratedAtUtc: null, skippedAtUtc: changed, exclusionKey: null, excludedAtUtc: null }
+        : {
+          stars: 4 + (i % 2), tags: ['safe_driving', 'clean_car'], comment: i % 2 ? 'الكابتن ملتزم بالوقت ومحترم.' : null,
+          ratedAtUtc: iso(Date.parse(changed ?? '') + 120_000), skippedAtUtc: null, exclusionKey: null, excludedAtUtc: null,
+        })
       : null,
   };
   return { ...item, detail };

@@ -14,7 +14,162 @@
   gap: 16px;
   max-width: 1000px;
   margin: 0 auto;
+
+  // TAS-3849: the captains view is a table with a summary, so it takes the full width.
+  &.is-wide { max-width: 1320px; }
 }
+
+// ── Captains view: live summary (TAS-3849) ───────────────────────────────────
+$blue: var(--d3-blue-700);
+$blue-soft: var(--d3-blue-50);
+
+.rdl-kpis {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 12px;
+}
+
+.rdl-kpi {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  grid-template-areas: 'label icon' 'value value' 'note note';
+  row-gap: 8px;
+  padding: 16px 18px;
+  border: 1px solid $line;
+  border-radius: 14px;
+  background: $paper;
+  animation: rd-fade 200ms ease-out both;
+}
+
+.rdl-kpi-label { grid-area: label; align-self: center; color: $sub; font-size: 13px; font-weight: 700; }
+.rdl-kpi-value { grid-area: value; font-size: 28px; font-weight: 900; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.rdl-kpi-note { grid-area: note; color: $sub; font-size: 12px; }
+
+.rdl-kpi-icon {
+  grid-area: icon;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: $soft;
+  color: $ink;
+
+  &.is-ok { background: $ok-soft; color: $ok; }
+  &.is-blue { background: $blue-soft; color: $blue; }
+  &.is-warn { background: $warn-soft; color: $warn; }
+}
+
+// ── Captains view: the table ─────────────────────────────────────────────────
+.rdl-table-wrap {
+  overflow-x: auto;
+  border: 1px solid $line;
+  border-radius: 14px;
+  background: $paper;
+  transition: opacity 160ms ease;
+
+  &.is-refreshing { opacity: 0.55; pointer-events: none; }
+}
+
+.rdl-table {
+  width: 100%;
+  min-width: 860px;
+  border-collapse: collapse;
+  font-size: 13px;
+
+  thead th {
+    padding: 11px 14px;
+    background: $canvas;
+    color: $sub;
+    font-size: 12px;
+    font-weight: 800;
+    text-align: start;
+    white-space: nowrap;
+    border-bottom: 1px solid $line;
+  }
+
+  td { padding: 11px 14px; vertical-align: middle; }
+  tbody tr { animation: rd-fade 200ms ease-out both; transition: background-color 160ms ease; }
+  tbody tr + tr { border-top: 1px solid $soft; }
+  tbody tr:hover { background: $canvas; }
+}
+
+.rdl-who { display: flex; align-items: center; gap: 10px; min-width: 200px; }
+.rdl-who .rdl-avatar { position: relative; width: 38px; height: 38px; font-size: 14px; }
+
+.rdl-dot {
+  position: absolute;
+  bottom: 0;
+  inset-inline-end: 0;
+  width: 10px;
+  height: 10px;
+  border: 2px solid $paper;
+  border-radius: 50%;
+  background: $faint;
+
+  &[data-live='online'] { background: $ok; }
+  &[data-live='busy'],
+  &[data-live='trip'] { background: $blue; }
+}
+
+.rdl-verified { color: $blue; }
+
+.rdl-plate-tag {
+  display: inline-block;
+  padding: 2px 8px;
+  border: 1px solid $line-strong;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.3px;
+  white-space: nowrap;
+  direction: rtl;
+  unicode-bidi: isolate;
+}
+
+.rdl-docs {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: $ok;
+
+  &.is-warn { color: $warn-text; }
+  &.is-bad { color: $danger; }
+}
+
+.rdl-docs-bar {
+  display: block;
+  width: 96px;
+  height: 6px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: $soft;
+
+  > span { display: block; height: 100%; border-radius: inherit; background: currentColor; }
+}
+
+.rdl-docs-pct { min-width: 36px; font-size: 12px; font-weight: 800; font-variant-numeric: tabular-nums; }
+
+.rdl-live {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: $soft;
+  color: $sub;
+  font-size: 12px;
+  font-weight: 800;
+  white-space: nowrap;
+
+  &::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+  &[data-live='online'] { background: $ok-soft; color: $ok; }
+  &[data-live='busy'],
+  &[data-live='trip'] { background: $blue-soft; color: $blue; }
+}
+
+.rdl-when { color: $sub; white-space: nowrap; }
+.rdl-act { text-align: end; }
 
 .rdl-head { display: flex; flex-direction: column; gap: 4px; }
 .rdl-title-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }

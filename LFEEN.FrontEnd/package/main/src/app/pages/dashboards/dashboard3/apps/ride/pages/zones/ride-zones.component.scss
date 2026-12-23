@@ -15,8 +15,6 @@ $paper: var(--d3-ink-0);
 $ok: var(--d3-ink-900);
 $ok-soft: var(--d3-ink-100);
 $ok-line: var(--d3-ink-300);
-// Solid black, like the site's primary buttons and the active nav item.
-$solid: #141414;
 $ease: cubic-bezier(0.22, 1, 0.36, 1);
 $spring: cubic-bezier(0.34, 1.56, 0.64, 1);
 $float-shadow: 0 8px 20px -12px rgba(17, 17, 16, 0.35);
@@ -527,10 +525,12 @@ i-tabler {
   &:disabled { opacity: 0.55; cursor: progress; }
 
   &.is-on {
-    background: $solid;
+    // Ink on paper in both themes (BUG-4656): near-black track with a white knob in light mode,
+    // light track with a dark knob in dark mode, never the card's own colour.
+    background: $ink;
     // Logical side only: follows the switch's own direction, never a [dir] further up the page,
     // so the knob can't slide out of the track in Arabic (40 − 18 − 3 = 19).
-    .rz-knob { inset-inline-start: 19px; }
+    .rz-knob { inset-inline-start: 19px; background: $paper; }
   }
 }
 
@@ -1153,7 +1153,59 @@ i-tabler {
 
 .rz-radius-row { display: flex; align-items: center; gap: 12px; }
 
-.rz-range { flex: 1; height: 28px; margin: 0; accent-color: #141414; }
+// Our own two-tone track (BUG-4656) instead of the browser's accent-color: the part up to the
+// value is ink, the rest a quiet line, in both themes. --rz-p (0–1) comes from the template; the
+// fill stops at the thumb's centre (9px = half the thumb). Firefox paints its own progress part.
+.rz-range {
+  --rz-p: 0;
+  --rz-fill: calc(9px + (100% - 18px) * var(--rz-p));
+  flex: 1;
+  min-width: 0;
+  height: 28px;
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  cursor: pointer;
+  -webkit-appearance: none;
+  appearance: none;
+
+  &::-webkit-slider-runnable-track {
+    height: 6px;
+    border-radius: 999px;
+    background: linear-gradient(to right, $ink 0 var(--rz-fill), $line-strong var(--rz-fill) 100%);
+  }
+  // Arabic: the slider runs right to left, so does its fill.
+  &:dir(rtl)::-webkit-slider-runnable-track {
+    background: linear-gradient(to left, $ink 0 var(--rz-fill), $line-strong var(--rz-fill) 100%);
+  }
+  &::-webkit-slider-thumb {
+    width: 18px;
+    height: 18px;
+    margin-top: -6px;
+    border: 3px solid $paper;
+    border-radius: 50%;
+    background: $ink;
+    box-shadow: 0 0 0 1px $ink;
+    -webkit-appearance: none;
+    appearance: none;
+  }
+
+  &::-moz-range-track { height: 6px; border-radius: 999px; background: $line-strong; }
+  &::-moz-range-progress { height: 6px; border-radius: 999px; background: $ink; }
+  &::-moz-range-thumb {
+    box-sizing: border-box;
+    width: 18px;
+    height: 18px;
+    border: 3px solid $paper;
+    border-radius: 50%;
+    background: $ink;
+    box-shadow: 0 0 0 1px $ink;
+  }
+
+  &:focus-visible { outline: none; }
+  &:focus-visible::-webkit-slider-thumb { box-shadow: var(--d3-focus-ring); }
+  &:focus-visible::-moz-range-thumb { box-shadow: var(--d3-focus-ring); }
+}
 
 .rz-unit-input {
   position: relative;

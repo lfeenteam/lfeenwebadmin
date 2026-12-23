@@ -27,7 +27,8 @@ import { RecalculationDialogComponent, RecalculationDialogData, RecalculationDia
 import {
   ACTIONABLE_STATUSES, CURRENT_TAB_STATUSES, HOLDABLE_STATUSES, OPTIONAL_LIST_STATUSES, PREVIOUS_TAB_STATUSES, RECALCULABLE_STATUSES,
   RELEASABLE_STATUS, RecalculationPreviewItem, RecalculationState,
-  Settlement, SettlementChargeback, SettlementDetail, SettlementPlatformFundedDiscount, SettlementSummary, isLatePayout, recalculationStateOf,
+  Settlement, SettlementChargeback, SettlementDetail, SettlementPlatformFundedDiscount, SettlementSummary, isLatePayout,
+  pickOldestOutstanding, recalculationStateOf,
 } from './interfaces/settlement.model';
 import { resolveSettlementError } from './interfaces/settlement-error.util';
 import { isForbiddenError } from '../../utils/transport-error.util';
@@ -61,6 +62,12 @@ interface SettlementRow {
   partyName: string;
   amount: number | null;
   requestDate: Date | null;
+  /**
+   * BUG-4158: when the payout started waiting (outstandingSinceUtc, else createdAtUtc). Drives the
+   * row's age and the date sorts so they agree with the "oldest pending request" card. The "Late"
+   * chip keeps requestDate to match the dashboard's Delayed payouts insight (TAS-3648).
+   */
+  outstandingSince: Date | null;
   status: string;
   statusKey: string | null;
   statusClass: StatusClass;
@@ -284,7 +291,7 @@ export class SettlementsComponent implements OnInit {
 
   /** "Today" / "1 day ago" / "5 days ago" for a pending request. */
   ageLabel(row: SettlementRow): string {
-    const days = this.ageDays(row.requestDate);
+    const days = this.ageDays(row.outstandingSince);
     if (days < 1) return this.translate.instant('d3.settlements.dateLabels.today');
     return translatePlural(this.translate, 'd3.settlements.layout.daysAgo', days);
   }
@@ -561,19 +568,17 @@ export class SettlementsComponent implements OnInit {
   /** The "oldest pending request" card can open its request (current tab only, once there is one). */
   get canOpenOldest(): boolean {
     return this.activeTab === 'current' && !this.loading && this.summary?.oldestOutstandingPayoutAgeHours != null
-      && this.allSettlements.some(r => r.requestDate);
+      && this.allSettlements.some(r => r.outstandingSince);
   }
 
   /**
-   * BUG-3222: the summary carries the oldest request's age only, not its id, so the oldest row is
-   * picked from the loaded list (every page of the tab is loaded) and its details are opened.
+   * BUG-3222 / BUG-4158: opens the payout the card's age belongs to — summary.oldestOutstandingPayoutId
+   * when it's in the loaded list (every page of the tab is loaded), else the row waiting longest.
    */
   openOldest(trigger?: HTMLElement): void {
     if (!this.canOpenOldest || this.viewingId) return;
-    const oldest = this.allSettlements
-      .filter(r => r.requestDate)
-      .reduce((a, b) => (b.requestDate!.getTime() < a.requestDate!.getTime() ? b : a));
-    this.onView(oldest, trigger);
+    const oldest = pickOldestOutstanding(this.allSettlements, this.summary?.oldestOutstandingPayoutId);
+    if (oldest) this.onView(oldest, trigger);
   }
 
   /** TAS-2552: only payouts held by a platform action on their merchant. */
@@ -926,6 +931,7 @@ export class SettlementsComponent implements OnInit {
       partyName: name || EMPTY,
       amount: typeof s.netAmount === 'number' ? s.netAmount : null,
       requestDate: parseApiUtc(s.createdAtUtc),
+      outstandingSince: parseApiUtc(s.outstandingSinceUtc ?? null) ?? parseApiUtc(s.createdAtUtc),
       status: s.status,
       statusKey: meta ? `d3.settlements.status.${meta.key}` : null,
       statusClass: meta?.cls ?? '',
@@ -958,7 +964,8 @@ export class SettlementsComponent implements OnInit {
       pending: this.allSettlements.filter(r => this.matchesQuickFilter(r, 'pending')).length,
     };
     if (quick !== 'all') list = list.filter(r => this.matchesQuickFilter(r, quick));
-    const time = (r: SettlementRow) => r.requestDate?.getTime() ?? 0;
+    // BUG-4158: same date as the row's age and the oldest card (createdAtUtc when not outstanding).
+    const time = (r: SettlementRow) => r.outstandingSince?.getTime() ?? 0;
     // Rows without an amount go last whichever way the amount is sorted.
     const amount = (r: SettlementRow, desc: boolean) => r.amount ?? (desc ? -Infinity : Infinity);
     list.sort((a, b) => {

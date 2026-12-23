@@ -7,11 +7,22 @@ import {
   RIDE_DRIVERS_LOCAL_DATA, RideDriversApi, RideDriversHttpService, RideDriversLocalService,
 } from './services/ride-drivers.service';
 import { RIDE_TRIPS_LOCAL_DATA, RideTripsApi, RideTripsHttpService, RideTripsLocalService } from './services/ride-trips.service';
+import { RideTripChatApi, RideTripChatHttpService } from './services/ride-trip-chat.service';
 import { RIDE_PRICING_LOCAL_DATA, RidePricingApi, RidePricingHttpService, RidePricingLocalService } from './services/ride-pricing.service';
+import {
+  RIDE_COMMISSION_LOCAL_DATA, RideCommissionApi, RideCommissionHttpService, RideCommissionLocalService,
+} from './services/ride-commission.service';
 import { RIDE_SAFETY_LOCAL_DATA, RideSafetyApi, RideSafetyHttpService, RideSafetyLocalService } from './services/ride-safety.service';
+import { RIDE_SUPPORT_LOCAL_DATA, RideSupportApi, RideSupportHttpService, RideSupportLocalService } from './services/ride-support.service';
+import {
+  RIDE_RATING_DISPUTES_LOCAL_DATA, RideRatingDisputesApi, RideRatingDisputesHttpService, RideRatingDisputesLocalService,
+} from './services/ride-rating-disputes.service';
+import {
+  RIDE_LIVE_LOCAL_DATA, RideLiveDriversApi, RideLiveDriversHttpService, RideLiveDriversLocalService,
+} from './services/ride-live-drivers.service';
 
 /** Pages that have their own component; every other slug opens "coming soon". */
-const BUILT_PAGES = new Set(['dashboard', 'zones', 'captains', 'approvals', 'trips', 'pricing', 'sos']);
+const BUILT_PAGES = new Set(['dashboard', 'zones', 'captains', 'approvals', 'trips', 'pricing', 'sos', 'operations-map', 'support', 'lost-items', 'tickets']);
 
 /**
  * Lfeen Ride's pages, mounted under /:lang/d3/ride by app.routes.ts (one loadChildren
@@ -57,7 +68,11 @@ export const RIDE_ROUTES: Routes = [
     // shares one RideDriversApi between them (local data stays in step); any other path falls
     // through to the routes below.
     path: '',
-    providers: [{ provide: RideDriversApi, useClass: RIDE_DRIVERS_LOCAL_DATA ? RideDriversLocalService : RideDriversHttpService }],
+    providers: [
+      { provide: RideDriversApi, useClass: RIDE_DRIVERS_LOCAL_DATA ? RideDriversLocalService : RideDriversHttpService },
+      // TAS-3849: the captains view shows who is online now (drivers/live, the live map's API).
+      { provide: RideLiveDriversApi, useClass: RIDE_LIVE_LOCAL_DATA ? RideLiveDriversLocalService : RideLiveDriversHttpService },
+    ],
     children: (['approvals', 'captains'] as const).map((view) => ({
       path: view,
       children: [
@@ -71,15 +86,21 @@ export const RIDE_ROUTES: Routes = [
           path: ':driverId',
           loadComponent: () =>
             import('./pages/drivers/review/ride-driver-review.component').then((m) => m.RideDriverReviewComponent),
-          data: { ...pageHeader('d3.ride.drivers.review.pageTitle'), showBack: true },
+          // driversView: the captain page (captains) has no previous / next; a request (approvals) keeps them.
+          data: { ...pageHeader('d3.ride.drivers.review.pageTitle'), showBack: true, driversView: view },
         },
       ],
     })),
   },
   {
     // TAS-3596: trips (sidebar key ride-trips): the list and one trip's page share one RideTripsApi.
+    // TAS-3664: the trip chat and the reports on its messages share one RideTripChatApi.
     path: 'trips',
-    providers: [{ provide: RideTripsApi, useClass: RIDE_TRIPS_LOCAL_DATA ? RideTripsLocalService : RideTripsHttpService }],
+    providers: [
+      { provide: RideTripsApi, useClass: RIDE_TRIPS_LOCAL_DATA ? RideTripsLocalService : RideTripsHttpService },
+      // The admin API relay only (TAS-3662).
+      { provide: RideTripChatApi, useClass: RideTripChatHttpService },
+    ],
     children: [
       {
         path: '',
@@ -87,11 +108,25 @@ export const RIDE_ROUTES: Routes = [
         data: pageHeader('d3.ride.nav.pages.trips', true),
       },
       {
+        // TAS-3664: the "Reports" tab (before :tripId, so "reports" isn't read as a trip id).
+        path: 'reports',
+        loadComponent: () => import('./pages/trips/reports/ride-trip-chat-reports.component').then((m) => m.RideTripChatReportsComponent),
+        data: pageHeader('d3.ride.nav.pages.trips'),
+      },
+      {
         path: ':tripId',
         loadComponent: () => import('./pages/trips/detail/ride-trip-detail.component').then((m) => m.RideTripDetailComponent),
         data: { ...pageHeader('d3.ride.trips.detail.pageTitle'), showBack: true },
       },
     ],
+  },
+  {
+    // TAS-3687: Lfeen's commission (sidebar «العمولة», added after ride-pricing by sidebar.service
+    // withRideCommission). Its own path under pricing, so the pricing route stays as it was.
+    path: 'pricing/commission',
+    loadComponent: () => import('./pages/commission/ride-commission.component').then((m) => m.RideCommissionComponent),
+    providers: [{ provide: RideCommissionApi, useClass: RIDE_COMMISSION_LOCAL_DATA ? RideCommissionLocalService : RideCommissionHttpService }],
+    data: pageHeader('d3.ride.nav.pages.commission'),
   },
   {
     // TAS-3596: trip prices (sidebar key ride-pricing): versions per zone and category.
@@ -121,6 +156,70 @@ export const RIDE_ROUTES: Routes = [
       },
     ],
   },
+  {
+    // TAS-3542: live operations map (sidebar key ride-live-drivers): working captains on the map.
+    // Read only; a busy captain's trip comes from RideTripsApi.
+    path: 'operations-map',
+    loadComponent: () => import('./pages/live-map/ride-live-map.component').then((m) => m.RideLiveMapComponent),
+    providers: [
+      { provide: RideLiveDriversApi, useClass: RIDE_LIVE_LOCAL_DATA ? RideLiveDriversLocalService : RideLiveDriversHttpService },
+      { provide: RideTripsApi, useClass: RIDE_TRIPS_LOCAL_DATA ? RideTripsLocalService : RideTripsHttpService },
+    ],
+    data: pageHeader('d3.ride.nav.pages.operations-map', true),
+  },
+  {
+    // TAS-3673: lost items & complaints after a trip (sidebar key ride-support). The list and one
+    // case's page share one RideSupportApi; the case's page opens the trip's chat (RideTripChatApi).
+    path: 'support',
+    providers: [
+      { provide: RideSupportApi, useClass: RIDE_SUPPORT_LOCAL_DATA ? RideSupportLocalService : RideSupportHttpService },
+      { provide: RideTripChatApi, useClass: RideTripChatHttpService },
+      // TAS-3679: the "Rating disputes" tab (?tab=disputes) and one dispute's page.
+      { provide: RideRatingDisputesApi, useClass: RIDE_RATING_DISPUTES_LOCAL_DATA ? RideRatingDisputesLocalService : RideRatingDisputesHttpService },
+    ],
+    children: [
+      {
+        path: '',
+        loadComponent: () => import('./pages/support/ride-support.component').then((m) => m.RideSupportComponent),
+        data: pageHeader('d3.ride.nav.pages.support'),
+      },
+      {
+        // Before :caseId, which would take "disputes" as a case id.
+        path: 'disputes/:disputeId',
+        loadComponent: () =>
+          import('./pages/support/disputes/detail/ride-rating-dispute-detail.component').then((m) => m.RideRatingDisputeDetailComponent),
+        data: { ...pageHeader('d3.ride.support.disputes.detail.pageTitle'), showBack: true },
+      },
+      {
+        path: ':caseId',
+        loadComponent: () => import('./pages/support/detail/ride-support-detail.component').then((m) => m.RideSupportDetailComponent),
+        data: { ...pageHeader('d3.ride.support.detail.pageTitle'), showBack: true },
+      },
+    ],
+  },
+  {
+    // TAS-3545: «دعم لفين رايد» — the captains' support tickets (GET api/tickets?source=DriverApp,
+    // sidebar entry added before ride-support by sidebar.service withRideTickets). One ticket opens
+    // the complaints screen's own ticket page under this route (it reads :id and goes back with
+    // '../'), so reply / close / priority / assignment are the very same as for any ticket.
+    path: 'tickets',
+    children: [
+      {
+        path: '',
+        loadComponent: () => import('./pages/tickets/ride-tickets.component').then((m) => m.RideTicketsComponent),
+        data: pageHeader('d3.ride.nav.pages.tickets'),
+      },
+      {
+        path: ':id',
+        loadComponent: () =>
+          import('../../pages-d3/complaint-management/components/host-complaint-detail/host-complaint-detail.component')
+            .then((m) => m.HostComplaintDetailComponent),
+        data: { ...pageHeader('d3.ride.tickets.detailTitle'), showBack: true },
+      },
+    ],
+  },
+  // The design's "Lost items & complaints" page is the same page.
+  { path: 'lost-items', pathMatch: 'full', redirectTo: 'support' },
   // The guide's address for a report (…/ride/safety/{id}) opens the same page.
   { path: 'safety', pathMatch: 'full', redirectTo: 'sos' },
   { path: 'safety/:incidentId', redirectTo: 'sos/:incidentId' },

@@ -40,6 +40,9 @@
             } @else if (card.unsupported) {
               <span class="ride-kpi-na">{{ 'd3.ride.dashboard.kpis.notAvailable' | translate }}</span>
               <span class="ride-kpi-foot">{{ 'd3.ride.dashboard.kpis.notAvailableHint' | translate }}</span>
+            } @else if (card.empty) {
+              <span class="ride-kpi-value ride-kpi-empty" dir="ltr">—</span>
+              <span class="ride-kpi-foot">{{ 'd3.ride.dashboard.kpis.noTripsInPeriod' | translate }}</span>
             } @else {
               <span class="ride-kpi-value" dir="ltr">
                 {{ card.value }}@if (card.key === 'lfeen_commission') {<small> {{ 'd3.ride.currency' | translate }}</small>}

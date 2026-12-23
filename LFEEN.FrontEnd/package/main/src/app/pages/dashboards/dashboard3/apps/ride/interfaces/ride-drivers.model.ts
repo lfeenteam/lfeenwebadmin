@@ -87,12 +87,50 @@ export interface RideDriverVehicle {
 export const RIDE_CATEGORY_CARDS_MAX = 4;
 
 /**
+ * TAS-3565 (C-020): a captain has up to this many cars; one of them is the active car they drive
+ * (its category is the one dispatch reads).
+ */
+export const RIDE_MAX_CARS = 3;
+
+/** Why a car can't become the active one: an expired document, no category, or a request on it. */
+export type RideCarIneligibility = 'documents_expired' | 'category_missing' | 'change_pending' | string;
+
+/** The car's insurance as Ride sums it up (the same states as C-056). */
+export type RideCarInsuranceStatus = 'valid' | 'expires_soon' | 'expired' | 'missing' | string;
+
+export interface RideCarInsurance {
+  status: RideCarInsuranceStatus;
+  expiresOn: string | null;
+  expiresInDays: number | null;
+}
+
+/** TAS-3565: one of the captain's cars (the detail's `cars`, oldest first). */
+export interface RideDriverCar {
+  id: string;
+  vehicle: RideDriverVehicle;
+  /** The car the captain drives now. */
+  isActive: boolean;
+  /** Could become the active car (other cars only). */
+  canChoose: boolean;
+  cannotChooseReason: RideCarIneligibility | null;
+  canRemove: boolean;
+  seats: number | null;
+  insurance: RideCarInsurance | null;
+  photoCount: number | null;
+  /** The car's photos and documents, opened through …/vehicles/{id}/documents/{type}/file. */
+  documents: RideDriverDocument[];
+}
+
+/**
  * TAS-3560 (C-056): an approved captain's request to edit their car or replace it with another.
  * The detail's `vehicleChange` has the same shape as the driver app's `change`. `edit` starts
  * from the current car's data (all five fields filled); `replace` is a different car with every
  * file. The current car and its documents stay as they are until the decision.
+ *
+ * TAS-3565 (C-020): `add` brings a new car next to the others (vehicleId = null); an edit or a
+ * replacement names the car it is on (vehicleId; absent = the active car, as before).
  */
-export type RideVehicleChangeKind = 'edit' | 'replace' | string;
+export type RideVehicleChangeKind = 'edit' | 'replace' | 'add' | string;
 export type RideVehicleChangeStatus = 'draft' | 'pending_review' | 'approved' | 'rejected' | 'cancelled' | string;
 
 /** A car's own photos and documents: the only types a car change can carry. */
@@ -113,6 +151,8 @@ export interface RideVehicleChangeFile {
 export interface RideVehicleChange {
   id: string | null;
   kind: RideVehicleChangeKind;
+  /** TAS-3565: the car the request is on; null for an add, or when the relay does not say (= the active car). */
+  vehicleId: string | null;
   status: RideVehicleChangeStatus;
   plateNumber: string | null;
   make: string | null;
@@ -157,6 +197,8 @@ export interface RideDriverDetail {
   vehicle: RideDriverVehicle | null;
   /** How many cars the captain has (cars[]); null when the relay does not send the list. */
   carsCount: number | null;
+  /** TAS-3565: every car of the captain, oldest first; empty when the relay does not send the list. */
+  cars: RideDriverCar[];
   /** A car change waits for review (vehicleChange in pending_review). */
   vehicleChangePending: boolean;
   /** TAS-3560: the car change as the relay sends it (any status); null when there is none. */
@@ -179,6 +221,10 @@ export interface RideDriverListItem {
   /** When the row was submitted / last changed, if the list gives it. */
   atUtc: string | null;
   renewalPending: boolean;
+  /** The captain's city as a zone code (relay: cityZoneCode, e.g. riyadh); null = not given. */
+  cityZoneCode: string | null;
+  /** How complete the documents are, 0–100 (relay: documentsCompletionPercent); null = not given. */
+  documentsPercent: number | null;
 }
 
 export interface RideDriverPage {

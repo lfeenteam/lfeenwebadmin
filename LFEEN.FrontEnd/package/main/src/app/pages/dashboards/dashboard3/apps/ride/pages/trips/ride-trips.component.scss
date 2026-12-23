@@ -128,29 +128,32 @@
 // ── List card ────────────────────────────────────────────────────────────────
 .rt-table-card { display: flex; flex-direction: column; gap: 0; padding: 0; overflow: hidden; }
 
-.rt-tabs-row { padding: 12px 16px 0; border-bottom: 1px solid $line; }
-.rt-tabs { display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; }
+.rt-tabs-row { padding: 12px 16px; border-bottom: 1px solid $line; }
+.rt-tabs { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
 
+// TAS-3664: bordered tabs; the open one in ink (same on the "Reports" tab's page).
 .rt-tab {
   display: inline-flex;
+  flex: none;
   align-items: center;
   gap: 8px;
-  height: 42px;
-  margin-bottom: -1px;
-  padding: 0 14px;
-  border: 0;
-  border-bottom: 2px solid transparent;
-  background: transparent;
+  height: 38px;
+  padding: 0 16px;
+  box-sizing: border-box;
+  border: 1px solid $line-strong;
+  border-radius: 999px;
+  background: $paper;
   color: $sub;
   font: inherit;
-  font-size: 14px;
+  font-size: 13.5px;
   font-weight: 700;
   white-space: nowrap;
   cursor: pointer;
+  transition: background-color 160ms $ease, border-color 160ms $ease, color 160ms $ease;
 
-  &:hover { color: $ink; }
-  &:focus-visible { outline: none; box-shadow: var(--d3-focus-ring); border-radius: 8px 8px 0 0; }
-  &[aria-selected='true'] { color: $ink; font-weight: 900; border-bottom-color: $ink; }
+  &:hover { border-color: $ink; color: $ink; }
+  &:focus-visible { outline: none; box-shadow: var(--d3-focus-ring); }
+  &[aria-selected='true'] { border-color: #141414; background: #141414; color: #fff; font-weight: 800; }
 }
 
 .rt-tab-count {
@@ -167,8 +170,11 @@
   text-align: center;
   font-variant-numeric: tabular-nums;
 
-  [aria-selected='true'] > & { background: #141414; color: #fff; }
+  [aria-selected='true'] > & { background: rgba(255, 255, 255, 0.2); color: #fff; }
 }
+
+// TAS-3664: open reports on trip-chat messages wait for the team: red, like SOS.
+.rt-tab-count.is-red { background: $danger; color: #fff; }
 
 .rt-filters {
   display: flex;

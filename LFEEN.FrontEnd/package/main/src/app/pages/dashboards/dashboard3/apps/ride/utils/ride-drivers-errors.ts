@@ -32,6 +32,9 @@ const BY_CODE: Record<string, { target: RideDriversErrorTarget; key: string }> =
   // TAS-3560: deciding a car change. NOT_PENDING = the captain cancelled it or it was decided meanwhile.
   DRIVER_VEHICLE_CHANGE_NOT_PENDING: { target: 'general', key: 'vehicleChangeNotPending' },
   DRIVER_VEHICLE_PLATE_TAKEN: { target: 'general', key: 'plateTaken' },
+  // TAS-3565 (C-020): approving an add when the captain reached 3 cars; a file type that is not a car's.
+  DRIVER_VEHICLE_LIMIT_REACHED: { target: 'general', key: 'vehicleLimit' },
+  DRIVER_DOCUMENT_TYPE_INVALID: { target: 'general', key: 'documentTypeInvalid' },
 };
 
 /**

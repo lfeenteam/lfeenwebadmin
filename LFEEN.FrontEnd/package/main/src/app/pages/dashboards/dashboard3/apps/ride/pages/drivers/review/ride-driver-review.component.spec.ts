@@ -23,7 +23,7 @@ describe('RideDriverReviewComponent (TAS-3518)', () => {
   const el = (): HTMLElement => fixture.nativeElement;
   const doc = () => document;
 
-  function setup(driverId: string, opts: { review?: boolean; queue?: string[]; before?: (api: RideDriversLocalService) => void } = {}) {
+  function setup(driverId: string, opts: { review?: boolean; queue?: string[]; view?: 'approvals' | 'captains'; before?: (api: RideDriversLocalService) => void } = {}) {
     params = new BehaviorSubject(convertToParamMap({ driverId }));
     api = new RideDriversLocalService();
     opts.before?.(api);
@@ -34,7 +34,7 @@ describe('RideDriverReviewComponent (TAS-3518)', () => {
       imports: [RideDriverReviewComponent, TranslateModule.forRoot(), TablerIconsModule.pick({})],
       providers: [
         { provide: RideDriversApi, useValue: api },
-        { provide: ActivatedRoute, useValue: { paramMap: params } },
+        { provide: ActivatedRoute, useValue: { paramMap: params, snapshot: { data: opts.view ? { driversView: opts.view } : {} } } },
         { provide: Router, useValue: { navigate } },
         { provide: LoginService, useValue: { permissions } },
       ],
@@ -192,10 +192,13 @@ describe('RideDriverReviewComponent (TAS-3518)', () => {
     flush();
   }));
 
-  it('opens the first document by itself in the side viewer', fakeAsync(() => {
+  it('opens the first document by itself in the viewer beside the data, above the decision log', fakeAsync(() => {
     spyOn(URL, 'createObjectURL').and.returnValue('blob:test');
     setup('d-1001');
     expect(component.viewer()?.type).toBe('driving_license');
+    // The left column: the viewer first, the decision log under it.
+    const side = Array.from(el().querySelectorAll('.rdr-side > section')).map((s) => s.classList.contains('rdr-viewer') ? 'viewer' : 'log');
+    expect(side).toEqual(['viewer', 'log']);
     expect(el().querySelector('.rdr-viewer .rd-spinner')).not.toBeNull();
     tick(WAIT);
     fixture.detectChanges();
@@ -211,6 +214,7 @@ describe('RideDriverReviewComponent (TAS-3518)', () => {
     spyOn(URL, 'createObjectURL').and.returnValue('blob:test');
     const revoke = spyOn(URL, 'revokeObjectURL');
     setup('d-1001');
+    component.openDocument(component.docOrder()[0]);
     tick(WAIT);
     component.openRelative(1);
     expect(component.viewer()?.type).toBe('personal_photo');
@@ -369,8 +373,11 @@ describe('RideDriverReviewComponent (TAS-3518)', () => {
       const facts = el().querySelector('.rdr-hero-facts')!.textContent!;
       expect(facts).toContain('d3.ride.drivers.review.canTakeTrips');
       expect(facts).toContain('d3.ride.drivers.review.approvedOn');
-      expect(el().querySelector('.rdr-hero .rd-plate')).toBeNull(); // the plate lives in the vehicle card
-      expect(el().querySelector('.rdr-vehicle .rd-plate')).not.toBeNull();
+      expect(el().querySelector('.rdr-hero .rd-plate')).toBeNull(); // the plate lives in the vehicle cards
+      expect(el().querySelector('.rdr-car-row .rd-plate')).not.toBeNull();
+      // The facts row replaces the identity card.
+      expect(el().querySelector('.rdr-facts')!.textContent).toContain('d3.ride.drivers.review.verifiedNafath');
+      expect(el().querySelector('.rdr-identity')).toBeNull();
       expect(el().querySelector('.rdr-stages')).toBeNull();
       expect(el().querySelector('.rdr-todo')).toBeNull();
       // All valid: one summary line, no pill on any document.
@@ -452,6 +459,7 @@ describe('RideDriverReviewComponent (TAS-3518)', () => {
     it('switches the viewer between the current and the renewed copy', fakeAsync(() => {
       spyOn(URL, 'createObjectURL').and.returnValue('blob:test');
       setup('d-1005');
+      component.openDocument(component.licenseDoc()!);
       tick(WAIT);
       fixture.detectChanges();
       const tabs = el().querySelectorAll<HTMLElement>('.rdr-tabs button');
@@ -619,6 +627,281 @@ describe('RideDriverReviewComponent (TAS-3518)', () => {
       setup('d-1010', { review: false });
       expect(el().querySelector('#rdr-vc')).not.toBeNull();
       expect(el().querySelector('.rdr-vc-actions')).toBeNull();
+      flush();
+    }));
+  });
+
+  it('keeps previous / next for requests (approvals) but not on a captain\'s page (captains)', fakeAsync(() => {
+    setup('d-1001', { queue: ['d-1001', 'd-1002'], view: 'approvals' });
+    expect(el().querySelector('.rdr-queue')).not.toBeNull();
+    flush();
+    TestBed.resetTestingModule();
+    setup('d-1006', { queue: ['d-1005', 'd-1006', 'd-1007'], view: 'captains' });
+    expect(el().querySelector('.rdr-queue')).toBeNull();
+    flush();
+  }));
+
+  // ── TAS-3565 (C-020): every car of the captain ──────────────────────────────
+  describe('the captain\'s cars (TAS-3565)', () => {
+    const nissan = { plateNumber: 'ن ي س 2468', make: 'نيسان', model: 'ألتيما', color: 'أزرق', year: 2024 };
+    const cards = () => Array.from(el().querySelectorAll<HTMLElement>('.rdr-car-row'));
+
+    it('keeps a one-car captain exactly as before: no cars section', fakeAsync(() => {
+      setup('d-1001');
+      expect(component.cars().length).toBe(1);
+      expect(el().querySelector('#rdr-cars')).toBeNull();
+      expect(el().querySelector('.rdr-vehicle .rd-card-title')?.textContent).toContain('d3.ride.drivers.review.vehicle');
+      flush();
+    }));
+
+    it('shows one card per car: the active one marked, the others with why they can\'t be chosen', fakeAsync(() => {
+      setup('d-1006');
+      expect(el().querySelector('#rdr-cars')).not.toBeNull();
+      // One place per car: no separate "active vehicle" card any more.
+      expect(el().querySelector('.rdr-vehicle')).toBeNull();
+      expect(cards().length).toBe(3);
+      expect(cards()[0].classList).toContain('is-active');
+      expect(cards()[0].querySelector('.rdr-car-active')).not.toBeNull();
+      expect(cards()[1].textContent).toContain('d3.ride.drivers.cars.state.documents_expired');
+      expect(cards()[1].textContent).toContain('d3.ride.drivers.cars.ins.expired');
+      expect(cards()[2].textContent).toContain('d3.ride.drivers.cars.state.category_missing');
+      // One row per car; the files stay closed, with how many need attention on the button.
+      expect(cards()[0].querySelectorAll('.rdr-car-file').length).toBe(0);
+      expect(cards()[1].querySelectorAll('.rdr-car-file').length).toBe(0);
+      expect(cards()[0].querySelector('.rdr-car-issues')).toBeNull();
+      expect(cards()[1].querySelector('.rdr-car-issues')?.textContent?.trim()).toBe('1');
+      const more = cards()[1].querySelector<HTMLElement>('.rdr-car-more')!;
+      expect(more.getAttribute('aria-expanded')).toBe('false');
+      more.click();
+      fixture.detectChanges();
+      expect(more.getAttribute('aria-expanded')).toBe('true');
+      expect(cards()[1].querySelectorAll('.rdr-car-file').length).toBe(3);
+      expect(cards()[1].querySelectorAll('.rdr-car-photo').length).toBe(4);
+      more.click();
+      fixture.detectChanges();
+      expect(cards()[1].querySelectorAll('.rdr-car-photo').length).toBe(0);
+      flush();
+    }));
+
+    it('opens another car\'s file through its own route, and the arrows stay inside that car', fakeAsync(() => {
+      spyOn(URL, 'createObjectURL').and.returnValue('blob:test');
+      setup('d-1006');
+      const carSpy = spyOn(api, 'vehicleDocumentFile').and.callThrough();
+      const docSpy = spyOn(api, 'documentFile').and.callThrough();
+      cards()[1].querySelector<HTMLElement>('.rdr-car-more')!.click();
+      fixture.detectChanges();
+      cards()[1].querySelector<HTMLElement>('.rdr-car-file')!.click();
+      tick(WAIT);
+      fixture.detectChanges();
+      expect(carSpy).toHaveBeenCalledWith('d-1006', 'd-1006-car-2', 'vehicle_insurance');
+      expect(docSpy).not.toHaveBeenCalled();
+      expect(component.viewer()).toEqual(jasmine.objectContaining({ source: 'car', vehicleId: 'd-1006-car-2', loading: false }));
+      expect(component.viewerList().length).toBe(7);
+      expect(el().querySelector('.rdr-viewer-meta')?.textContent).toContain('هيونداي سوناتا 2021');
+      component.openRelative(1);
+      tick(WAIT);
+      expect(carSpy).toHaveBeenCalledWith('d-1006', 'd-1006-car-2', 'vehicle_registration');
+      // The active car's files are the page's documents (the old route).
+      cards()[0].querySelector<HTMLElement>('.rdr-car-more')!.click();
+      fixture.detectChanges();
+      cards()[0].querySelector<HTMLElement>('.rdr-car-file')!.click();
+      tick(WAIT);
+      expect(docSpy).toHaveBeenCalledWith('d-1006', 'vehicle_insurance');
+      flush();
+    }));
+
+    it('sets each car\'s category from its own card, the active one too', fakeAsync(() => {
+      setup('d-1006');
+      const spy = spyOn(api, 'setCarCategory').and.callThrough();
+      const oldSpy = spyOn(api, 'setVehicleCategory').and.callThrough();
+      const car3 = component.cars()[2];
+      component.openCarPicker(car3);
+      fixture.detectChanges();
+      expect(cards()[2].querySelector('.rdr-car-picker .rdr-dd-btn')).not.toBeNull();
+      component.saveCarCategory(car3);
+      expect(spy).not.toHaveBeenCalled();
+      expect(component.carCategoryError()).toBe('d3.ride.drivers.errors.categoryPick');
+
+      component.pickCarCategory('family_xl');
+      component.saveCarCategory(car3);
+      settle();
+      expect(spy).toHaveBeenCalledWith('d-1006', 'd-1006-car-3', 'family_xl');
+      expect(oldSpy).not.toHaveBeenCalled();
+      expect(component.carPicker()).toBeNull();
+      expect(component.cars()[2].vehicle.categoryKey).toBe('family_xl');
+      expect(component.success()?.key).toBe('d3.ride.drivers.done.setCarCategory');
+
+      // The active car: its own picker too (there is no separate vehicle card with several cars).
+      component.openCarPicker(component.cars()[0]);
+      fixture.detectChanges();
+      expect(component.carPicker()).toBe('d-1006-car-1');
+      expect(cards()[0].querySelector('.rdr-car-picker .rdr-dd-btn')).not.toBeNull();
+      component.pickCarCategory('comfort');
+      component.saveCarCategory(component.cars()[0]);
+      settle();
+      expect(spy).toHaveBeenCalledWith('d-1006', 'd-1006-car-1', 'comfort');
+      expect(component.detail()?.vehicle?.categoryKey).toBe('comfort');
+      flush();
+    }));
+
+    it('lists what needs attention, each with the button that deals with it', fakeAsync(() => {
+      setup('d-1006');
+      const lines = () => Array.from(el().querySelectorAll<HTMLElement>('#rdr-attn .rdr-issue'));
+      // The Sonata's expired insurance and the K5 without a category.
+      expect(component.issues().map((i) => i.key)).toEqual(['car:d-1006-car-2:vehicle_insurance', 'cat:d-1006-car-3']);
+      expect(lines().length).toBe(2);
+      const carSpy = spyOn(api, 'vehicleDocumentFile').and.callThrough();
+      lines()[0].querySelector<HTMLElement>('button')!.click();
+      expect(carSpy).toHaveBeenCalledWith('d-1006', 'd-1006-car-2', 'vehicle_insurance');
+      component.closeViewer();
+      lines()[1].querySelector<HTMLElement>('button')!.click();
+      fixture.detectChanges();
+      expect(component.carPicker()).toBe('d-1006-car-3');
+      flush();
+    }));
+
+    it('has no attention section when nothing needs it, and the log is a column beside the content', fakeAsync(() => {
+      // d-1002: under review, nothing expired; its missing category is chosen in the vehicle card.
+      setup('d-1002');
+      expect(el().querySelector('#rdr-attn')).toBeNull();
+      // The log sits beside the content (its own column), the documents in their own card: no tabs.
+      expect(el().querySelector('.rdr-layout .rdr-main .rdr-docs')).not.toBeNull();
+      expect(el().querySelector('.rdr-layout .rdr-side .rdr-log-card')).not.toBeNull();
+      expect(el().querySelector('.rdr-records-tabs')).toBeNull();
+      flush();
+    }));
+
+    it('shows a refused category in the car\'s own picker', fakeAsync(() => {
+      setup('d-1006');
+      const car3 = component.cars()[2];
+      component.openCarPicker(car3);
+      api.stopCategory('comfort');
+      component.pickCarCategory('comfort');
+      component.saveCarCategory(car3);
+      settle();
+      expect(component.carCategoryError()).toBeTruthy();
+      expect(component.carPicker()).toBe('d-1006-car-3');
+      expect(component.carPicked()).toBeNull();
+      flush();
+    }));
+
+    it('chooses a car\'s category from its drop-down, with the mouse or the keyboard', fakeAsync(() => {
+      setup('d-1006');
+      component.openCarPicker(component.cars()[2]);
+      fixture.detectChanges();
+      tick();
+      const btn = () => cards()[2].querySelector<HTMLElement>('.rdr-dd-btn')!;
+      const options = () => Array.from(cards()[2].querySelectorAll<HTMLElement>('.rdr-dd-opt'));
+      expect(document.activeElement).toBe(btn());
+      expect(options().length).toBe(0);
+      // ↓ opens it on the first category, ↓ again moves, Enter chooses and closes.
+      btn().dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+      fixture.detectChanges();
+      expect(options().length).toBe(3);
+      expect(btn().getAttribute('aria-expanded')).toBe('true');
+      btn().dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+      btn().dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+      fixture.detectChanges();
+      expect(component.carPicked()).toBe('comfort');
+      expect(options().length).toBe(0);
+      // A click opens it; Escape closes it without choosing.
+      btn().click();
+      fixture.detectChanges();
+      btn().dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      fixture.detectChanges();
+      expect(options().length).toBe(0);
+      // A click on an option chooses it; a click outside closes the list.
+      btn().click();
+      fixture.detectChanges();
+      options()[2].click();
+      fixture.detectChanges();
+      expect(component.carPicked()).toBe('family_xl');
+      btn().click();
+      fixture.detectChanges();
+      document.body.click();
+      fixture.detectChanges();
+      expect(options().length).toBe(0);
+      flush();
+    }));
+
+    it('hides "Change" on the cars without RideDrivers.Review', fakeAsync(() => {
+      setup('d-1006', { review: false });
+      expect(cards().length).toBe(3);
+      expect(el().querySelector('.rdr-car-row .rdr-car-link')).toBeNull();
+      flush();
+    }));
+
+    it('a request on another car names that car, compares with it, and keeps the captain online', fakeAsync(() => {
+      setup('d-1006', {
+        before: (a) => a.startVehicleChange('d-1006', 'edit', 'd-1006-car-2',
+          { plateNumber: 'ر س ص 9012', make: 'هيونداي', model: 'سوناتا', color: 'رمادي', year: 2021 }, ['vehicle_insurance']),
+      });
+      expect(component.vcCar()?.id).toBe('d-1006-car-2');
+      expect(component.vcKeepsOnline()).toBeTrue();
+      expect(el().querySelector('.rdr-vc-target')?.textContent).toContain('هيونداي سوناتا 2021');
+      expect(el().querySelector('#rdr-vc .rd-alert.is-info')).not.toBeNull();
+      // Compared with the Sonata, not the active Nissan: only the colour changed.
+      expect(component.vcRows().filter((r) => r.changed).map((r) => r.key)).toEqual(['color']);
+      expect(cards()[1].classList).toContain('is-target');
+      expect(cards()[1].querySelector('.rdr-car-flag')).not.toBeNull();
+      // The request's car opens its files by itself; the others stay compact.
+      expect(cards()[1].querySelectorAll('.rdr-car-photo').length).toBe(4);
+      expect(cards()[2].querySelectorAll('.rdr-car-photo').length).toBe(0);
+
+      // The current copy opens from that car.
+      const spy = spyOn(api, 'vehicleDocumentFile').and.callThrough();
+      component.openVcCurrent(component.vcFiles()[0].current!);
+      tick(WAIT);
+      expect(spy).toHaveBeenCalledWith('d-1006', 'd-1006-car-2', 'vehicle_insurance');
+
+      component.openVehicleChangeApprove();
+      fixture.detectChanges();
+      expect(component.confirmCopy('approveVehicleChange')).toBe('d3.ride.drivers.confirm.approveVehicleChange.editOther');
+      component.submitConfirm();
+      settle();
+      expect(component.success()?.key).toBe('d3.ride.drivers.done.approveVehicleChangeOther');
+      expect(component.cars()[1].canChoose).toBeTrue();
+      flush();
+    }));
+
+    it('an add shows the new car alone (no "current" column) and needs a category', fakeAsync(() => {
+      setup('d-1005', { before: (a) => a.startVehicleChange('d-1005', 'add', null, nissan, ['vehicle_insurance', 'vehicle_front']) });
+      expect(component.vcKind()).toBe('add');
+      expect(component.vcCar()).toBeNull();
+      expect(component.vcKeepsOnline()).toBeTrue();
+      expect(el().querySelector('.rdr-hero .rd-pill.is-warn')?.textContent).toContain('d3.ride.drivers.vehicleChange.pill.add');
+      expect(el().querySelectorAll('.rdr-vc-table thead th').length).toBe(2);
+      expect(el().querySelector('.rdr-vc-table .rdr-vc-cur')).toBeNull();
+      expect(el().querySelector('.rdr-vc-changed')).toBeNull();
+      expect(el().querySelectorAll('.rdr-vc-file .rdr-vc-side').length).toBe(7); // the new copy only
+
+      const spy = spyOn(api, 'approveVehicleChange').and.callThrough();
+      component.openVehicleChangeApprove();
+      fixture.detectChanges();
+      expect(doc().querySelector('.rdr-vc-sum-arrow')).toBeNull();
+      component.submitConfirm();
+      expect(spy).not.toHaveBeenCalled();
+      expect(component.vcCategoryError()).toBe('d3.ride.drivers.errors.categoryPick');
+      component.pickVcCategory('comfort');
+      component.submitConfirm();
+      settle();
+      expect(spy).toHaveBeenCalledWith('d-1005', 'comfort');
+      expect(component.success()?.key).toBe('d3.ride.drivers.done.approveVehicleChangeAdd');
+      // Two cars now: the cars section appears, the new one not active.
+      expect(component.cars().length).toBe(2);
+      expect(cards()[1].classList).not.toContain('is-active');
+      flush();
+    }));
+
+    it('shows the 3-car limit refusal in the dialog', fakeAsync(() => {
+      setup('d-1006', { before: (a) => a.startVehicleChange('d-1006', 'add', null, nissan, []) });
+      component.openVehicleChangeApprove();
+      component.pickVcCategory('economy');
+      component.submitConfirm();
+      settle();
+      expect(component.dialogError()).toBeTruthy();
+      expect(component.confirmDialog()).not.toBeNull();
+      expect(component.cars().length).toBe(3);
       flush();
     }));
   });

@@ -4,12 +4,27 @@ import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
 import { TranslateModule } from '@ngx-translate/core';
 import { TablerIconsModule } from 'angular-tabler-icons';
 import { BehaviorSubject, of, throwError } from 'rxjs';
-import { map } from 'rxjs/operators';
+import { delay, map } from 'rxjs/operators';
+import { RideLiveDriver, RideLivePage } from '../../interfaces/ride-live-drivers.model';
+import { RideLiveDriversApi } from '../../services/ride-live-drivers.service';
 import { RideDriversApi, RideDriversLocalService, RideDriversQueue } from '../../services/ride-drivers.service';
 import { RideDriversComponent, readState } from './ride-drivers.component';
 
 /** The local source answers after 300 ms. */
 const WAIT = 350;
+
+/** TAS-3849: drivers/live: d-1005 available, d-1006 on a trip, d-1011 busy without a trip; all in Riyadh. */
+function livePage(): RideLivePage {
+  const driver = (driverId: string, availability: 'online' | 'busy', currentTripId: string | null = null) =>
+    ({ driverId, availability, currentTripId, isStale: false, zoneCode: 'riyadh' }) as RideLiveDriver;
+  return {
+    summary: { total: 3, online: 1, busy: 2, stale: 0, noLocation: 0, outsideZones: 0,
+      zones: [{ code: 'riyadh', nameAr: 'الرياض', nameEn: 'Riyadh', online: 1, busy: 2 }] },
+    items: [driver('d-1005', 'online'), driver('d-1006', 'busy', 't-88231'), driver('d-1011', 'busy')],
+    pageNumber: 1, pageSize: 200, totalCount: 3, totalPages: 1, isCapped: false, locationsAvailable: true,
+    staleAfterSeconds: 30, generatedAtUtc: '2026-12-23T08:00:00Z',
+  };
+}
 
 describe('RideDriversComponent (TAS-3518)', () => {
   let fixture: ComponentFixture<RideDriversComponent>;
@@ -17,9 +32,15 @@ describe('RideDriversComponent (TAS-3518)', () => {
   let api: RideDriversLocalService;
   let query: BehaviorSubject<ReturnType<typeof convertToParamMap>>;
   let navigate: jasmine.Spy;
+  let liveApi: { status: jasmine.Spy; live: jasmine.Spy };
+
+  beforeEach(() => {
+    liveApi = { status: jasmine.createSpy('status'), live: jasmine.createSpy('live').and.callFake(() => of(livePage()).pipe(delay(300))) };
+  });
 
   const el = (): HTMLElement => fixture.nativeElement;
-  const rows = () => Array.from(el().querySelectorAll('.rdl-list .rdl-item:not(.is-skeleton)'));
+  // Approval cards, or the captains table's rows (TAS-3849).
+  const rows = () => Array.from(el().querySelectorAll('.rdl-list .rdl-item:not(.is-skeleton), .rdl-table .rdl-row'));
 
   function setup(
     params: Record<string, string> = {},
@@ -43,6 +64,7 @@ describe('RideDriversComponent (TAS-3518)', () => {
       imports: [RideDriversComponent, TranslateModule.forRoot(), TablerIconsModule.pick({})],
       providers: [
         { provide: RideDriversApi, useValue: api },
+        { provide: RideLiveDriversApi, useValue: liveApi },
         { provide: ActivatedRoute, useValue: { queryParamMap: query, snapshot: { data: { driversView: view } } } },
         { provide: Router, useValue: { navigate } },
       ],
@@ -101,6 +123,7 @@ describe('RideDriversComponent (TAS-3518)', () => {
     const item = (i: number) => ({
       driverId: `d${i}`, name: `كابتن ${i}`, nameAr: `كابتن ${i}`, nameEn: null, identityVerified: i !== 3,
       statusKey: 'pending_review', plateNumber: `ا ب ${i}`, vehicleLabel: null, atUtc: null, renewalPending: false,
+      cityZoneCode: null, documentsPercent: null,
     });
     const page = (n: number, from: number, count: number) => of({
       items: Array.from({ length: count }, (_, k) => item(from + k)), totalCount: 25, pageNumber: n, pageSize: 20, counts: null,
@@ -128,6 +151,7 @@ describe('RideDriversComponent (TAS-3518)', () => {
     expect(component.showStatus()).toBeTrue();
     expect(rows()[0].querySelector('.rd-pill')).not.toBeNull();
     flush();
+    discardPeriodicTasks(); // the captains view refreshes drivers/live every 15 s
   }));
 
   it('asks the relay for its status once per session', fakeAsync(() => {
@@ -143,6 +167,52 @@ describe('RideDriversComponent (TAS-3518)', () => {
     expect(component.state()).toEqual(jasmine.objectContaining({ view: 'captains', filter: 'approved' }));
     expect(el().querySelectorAll('.rdl-tabs [role="tab"]').length).toBe(4);
     expect(rows().length).toBe(4); // d-1005, d-1006 and the two with a car change (TAS-3560)
+    flush();
+    discardPeriodicTasks();
+  }));
+
+  it('TAS-3849: captains view is a table with the live summary, city, documents and connection', fakeAsync(() => {
+    const live = liveApi.live;
+    setup({}, undefined, 'captains');
+    tick(WAIT);
+    fixture.detectChanges();
+    expect(el().querySelector('.rdl-table')).not.toBeNull();
+    expect(el().querySelectorAll('.rdl-kpi').length).toBe(4);
+    expect(el().querySelector('.rdl-kpi-value')?.textContent?.trim()).toBe('3'); // 1 available + 2 busy
+    const row = (id: string) => rows()[component.rows().findIndex((r) => r.driverId === id)];
+    expect(row('d-1005').querySelector('.rdl-live')?.getAttribute('data-live')).toBe('online');
+    expect(row('d-1006').querySelector('.rdl-live')?.getAttribute('data-live')).toBe('trip'); // busy with a trip id
+    expect(row('d-1011').querySelector('.rdl-live')?.getAttribute('data-live')).toBe('busy'); // busy, no trip
+    expect(component.onTrip()).toBe(1);
+    expect(row('d-1010').querySelector('.rdl-live')?.getAttribute('data-live')).toBe('offline');
+    expect(row('d-1005').textContent).toContain('الرياض'); // cityZoneCode → the zone's name
+    expect(row('d-1005').querySelector('.rdl-docs-pct')).not.toBeNull();
+    // Refreshed every 15 s.
+    expect(live).toHaveBeenCalledTimes(1);
+    tick(15_000);
+    expect(live).toHaveBeenCalledTimes(2);
+    flush();
+    discardPeriodicTasks();
+  }));
+
+  it('TAS-3849: hides the live parts when drivers/live fails, and approvals never ask for it', fakeAsync(() => {
+    liveApi.live.and.returnValue(throwError(() => new HttpErrorResponse({ status: 403 })));
+    setup({}, undefined, 'captains');
+    tick(WAIT);
+    fixture.detectChanges();
+    expect(component.live()).toBeNull();
+    expect(el().querySelector('.rdl-kpis')).toBeNull();
+    expect(rows()[0].querySelector('.rdl-live')).toBeNull();
+    expect(rows().length).toBe(4);
+    flush();
+    discardPeriodicTasks();
+  }));
+
+  it('TAS-3849: the approvals view keeps its cards and asks nothing of drivers/live', fakeAsync(() => {
+    const live = liveApi.live;
+    setup();
+    expect(el().querySelector('.rdl-table')).toBeNull();
+    expect(live).not.toHaveBeenCalled();
     flush();
   }));
 
@@ -173,6 +243,7 @@ describe('RideDriversComponent (TAS-3518)', () => {
     expect(component.state().q).toBe('7781');
     expect(rows().length).toBe(1);
     flush();
+    discardPeriodicTasks();
   }));
 
   it('shows the empty search state and clears it', fakeAsync(() => {

@@ -169,6 +169,41 @@ describe('RideZonesComponent (TAS-3541)', () => {
     flush();
   }));
 
+  it('an "on" switch and the radius fill follow the theme, never the card colour (BUG-4656)', fakeAsync(() => {
+    setup();
+    // The two palettes the switch and slider read (values from assets/scss/d3/_palette.scss).
+    const themes = {
+      light: { paper: '#FFFFFF', ink: '#111110', line: '#D6D6D0', track: 'rgb(17, 17, 16)', knob: 'rgb(255, 255, 255)' },
+      dark: { paper: '#171717', ink: '#F0F0EF', line: '#3A3A35', track: 'rgb(240, 240, 239)', knob: 'rgb(23, 23, 23)' },
+    };
+    for (const [name, t] of Object.entries(themes)) {
+      el().style.setProperty('--d3-ink-0', t.paper);
+      el().style.setProperty('--d3-ink-900', t.ink);
+      el().style.setProperty('--d3-ink-300', t.line);
+      fixture.detectChanges();
+      const sw = el().querySelector('.rz-switch.is-on') as HTMLElement;
+      const knob = sw.querySelector('.rz-knob') as HTMLElement;
+      sw.style.transition = 'none';
+      expect(getComputedStyle(sw).backgroundColor).withContext(`${name} track`).toBe(t.track);
+      expect(getComputedStyle(knob).backgroundColor).withContext(`${name} knob`).toBe(t.knob);
+      // A stopped switch keeps its quiet track and white knob.
+      const off = el().querySelector('.rz-switch:not(.is-on)') as HTMLElement | null;
+      if (off) expect(getComputedStyle(off.querySelector('.rz-knob') as HTMLElement).backgroundColor).toBe('rgb(255, 255, 255)');
+    }
+
+    // Edit Jeddah-like radius 30: the slider is ours (no browser accent) and knows how far to fill.
+    component.openEdit('zone', component.zones()[0]);
+    component.zoneForm.controls.radiusKm.setValue('30');
+    fixture.detectChanges();
+    const range = el().querySelector('.rz-range') as HTMLInputElement;
+    expect(getComputedStyle(range).appearance).toBe('none');
+    expect(parseFloat(range.style.getPropertyValue('--rz-p'))).toBeCloseTo((30 - 0.5) / 199.5, 4);
+    component.zoneForm.controls.radiusKm.setValue('200');
+    fixture.detectChanges();
+    expect(parseFloat(range.style.getPropertyValue('--rz-p'))).toBe(1);
+    flush();
+  }));
+
   it('picks a zone from the list or a chip, and lets it go on a second click (nothing opens)', fakeAsync(() => {
     setup();
     click('.rz-item .rz-item-main'); // dammam

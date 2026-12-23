@@ -316,7 +316,9 @@
               </div>
             </div>
           } @else if (ticket()) {
-            <!-- BUG-4108: the account (business) the ticket was opened from -->
+            <!-- BUG-4108: the account (business) the ticket was opened from.
+                 TAS-3545: a captain has no account, so the card is left out (no "unknown account"). -->
+            @if (!isFromDriver) {
             <div class="host-profile-item">
               <div class="host-avatar">
                 <i-tabler name="building-store" class="icon-18"></i-tabler>
@@ -337,13 +339,16 @@
                 <p>{{ 'd3.complaints.hostDetail.accountRole' | translate }}</p>
               </div>
             </div>
-            <!-- The user who opened it (host or worker) -->
+            }
+            <!-- The user who opened it (host, worker or Lfeen Ride captain) -->
             <div class="host-profile-item">
               <div class="host-avatar host-avatar-alt">{{ getInitials(openerName) }}</div>
               <div class="party-text">
                 <h3 class="host-name-row">
                   <span dir="auto">{{ openerName }}</span>
-                  @if (isFromWorker) {
+                  @if (isFromDriver) {
+                    <span class="worker-badge driver-badge">{{ driverLabel }}</span>
+                  } @else if (isFromWorker) {
                     <span class="worker-badge">{{ workerLabel }}</span>
                   }
                 </h3>

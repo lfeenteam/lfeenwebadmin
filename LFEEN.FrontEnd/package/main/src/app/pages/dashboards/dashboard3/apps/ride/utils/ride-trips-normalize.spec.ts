@@ -66,7 +66,15 @@ describe('Ride trips normalize (TAS-3596)', () => {
     expect(real.trip.pickup).toEqual({ latitude: 24.7216, longitude: 46.6833, address: 'تجربة — حي 2' });
     expect(real.trip.dropoff?.address).toBe('تجربة — وجهة 2');
     expect(real.trip.pickupAddress).toBe('تجربة — حي 2');
-    expect(real.money).toEqual({ fareHalalas: 2294, fareExcludingVatHalalas: 1994, vatHalalas: 300, commissionHalalas: 299, driverNetHalalas: 1695, charged: false });
+    expect(real.money).toEqual({
+      fareHalalas: 2294, fareExcludingVatHalalas: 1994, vatHalalas: 300, commissionHalalas: 299, driverNetHalalas: 1695,
+      commissionRuleId: null, commissionRuleScopeKey: null, commissionRuleVersion: null, charged: false,
+    });
+    // TAS-3687: the commission rule fixed on the trip.
+    const ruled = toTripDetail({
+      money: { fareHalalas: 4000, commissionRuleId: 'r-1', commissionRuleScopeKey: 'zone_category', commissionRuleVersion: 1, charged: true },
+    }, 't');
+    expect(ruled.money).toEqual(jasmine.objectContaining({ commissionRuleId: 'r-1', commissionRuleScopeKey: 'zone_category', commissionRuleVersion: 1, charged: true }));
     // Only `true` allows the emergency end.
     expect(toTripDetail({ canEndForEmergency: 'yes' }, 'x').canEndForEmergency).toBeFalse();
   });

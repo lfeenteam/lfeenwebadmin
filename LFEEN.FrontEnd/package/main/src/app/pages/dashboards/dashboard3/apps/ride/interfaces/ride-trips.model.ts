@@ -115,6 +115,12 @@ export interface RideTripRating {
   comment: string | null;
   ratedAtUtc: string | null;
   skippedAtUtc: string | null;
+  /**
+   * TAS-3679: set when the rating doesn't count in the captain's average, with the reason
+   * (harsh_rater | support_case | dispute); null when it counts.
+   */
+  exclusionKey: string | null;
+  excludedAtUtc: string | null;
 }
 
 export interface RideTripVehicle {
@@ -147,7 +153,12 @@ export interface RideTripMoney {
   vatHalalas: number | null;
   commissionHalalas: number | null;
   driverNetHalalas: number | null;
-  /** Whether the fare was charged yet. */
+  /** TAS-3687: the commission rule fixed on the trip when it was requested (null = none matched). */
+  commissionRuleId: string | null;
+  /** platform | zone | category | zone_category. */
+  commissionRuleScopeKey: string | null;
+  commissionRuleVersion: number | null;
+  /** Whether the fare was charged yet (false = the trip didn't complete, so no commission yet). */
   charged: boolean;
 }
 

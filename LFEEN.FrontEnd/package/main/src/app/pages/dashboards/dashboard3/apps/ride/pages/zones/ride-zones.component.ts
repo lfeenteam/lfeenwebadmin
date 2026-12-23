@@ -208,6 +208,9 @@ export class RideZonesComponent implements OnInit {
     return Number.isFinite(km) ? Math.min(200, Math.max(0.5, km)) : 10;
   });
 
+  /** How far along the radius slider the value sits (0–1): paints the filled part of its track. */
+  readonly rangeFill = computed(() => (this.rangeValue() - 0.5) / (200 - 0.5));
+
   /** Edit: what would be sent; empty = nothing changed (save stays off). */
   readonly changes = computed<Record<string, unknown>>(() => {
     const d = this.drawer();

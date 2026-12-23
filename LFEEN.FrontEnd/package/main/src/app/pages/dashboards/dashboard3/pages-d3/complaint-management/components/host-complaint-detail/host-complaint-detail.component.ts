@@ -386,14 +386,28 @@ export class HostComplaintDetailComponent implements OnInit, OnDestroy {
     return this.ticket()?.sourceName || this.translate.instant('d3.complaints.hostFilters.source.worker');
   }
 
-  /** Role shown under a non-admin sender: the worker label on worker tickets instead of "Merchant". */
+  /** TAS-3545: opened by a Lfeen Ride captain. Only isFromDriver decides this — captain
+   * messages come back as senderType "Merchant", and the ticket has no account or building. */
+  get isFromDriver(): boolean {
+    return this.ticket()?.isFromDriver === true;
+  }
+
+  /** The server's ready label ("كابتن" / "Driver"), with a local fallback. */
+  get driverLabel(): string {
+    return this.ticket()?.sourceName || this.translate.instant('d3.complaints.hostFilters.source.driver');
+  }
+
+  /** Role shown under a non-admin sender: the worker / captain label instead of "Merchant". */
   senderRoleLabel(m: TicketMessage): string {
+    if (this.isFromDriver) return this.driverLabel;
     return this.isFromWorker ? this.workerLabel : m.senderTypeName;
   }
 
   get hostSubtitle(): string {
     const t = this.ticket();
     if (!t) return '';
+    // TAS-3545: a captain has no building — "Lfeen Ride captain" stands alone.
+    if (this.isFromDriver) return this.translate.instant('d3.complaints.hostDetail.rideCaptain');
     const role = this.isFromWorker ? this.workerLabel : this.translate.instant('d3.complaints.table.host');
     return t.propertyName ? `${role} · ${t.propertyName}` : role;
   }

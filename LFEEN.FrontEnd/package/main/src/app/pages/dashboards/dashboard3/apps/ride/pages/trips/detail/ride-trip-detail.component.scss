@@ -368,6 +368,23 @@
   .is-strong dd, .is-strong dt { color: $ink; font-weight: 900; }
 }
 
+// TAS-3687: the commission rule fixed on the trip opens the commission page.
+.rtd-rule-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: $ink;
+  font: inherit;
+  font-weight: 800;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+
+  &:focus-visible { outline: none; border-radius: 4px; box-shadow: var(--d3-focus-ring); }
+}
+
+.rtd-money-note { margin: 6px 0 0; font-size: 12px; line-height: 1.7; }
+
 // ── Side cards ───────────────────────────────────────────────────────────────
 .rtd-fare {
   display: flex;
@@ -430,6 +447,23 @@
   .is-off { color: var(--d3-ink-400); }
   strong { margin-inline-start: 8px; font-weight: 900; }
   .rd-muted { margin-inline-start: 4px; }
+}
+
+// TAS-3679: the rating is kept but doesn't count in the captain's average.
+.rtd-excluded {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid $danger-line;
+  border-radius: 10px;
+  background: $danger-soft;
+  font-size: 12.5px;
+  line-height: 1.7;
+
+  > i-tabler { margin-top: 3px; color: $danger; }
+  > span { display: flex; flex-direction: column; }
+  strong { font-weight: 900; }
 }
 
 .rtd-tags { display: flex; flex-wrap: wrap; gap: 6px; }

@@ -13,6 +13,7 @@ import {
   RideTripsQuery,
 } from '../../interfaces/ride-trips.model';
 import { RIDE_TRIPS_LOCAL_DATA, RideTripsApi, RideTripsListMemory, rideCategoryName } from '../../services/ride-trips.service';
+import { RideTripChatApi } from '../../services/ride-trip-chat.service';
 import { parseRideTripsError } from '../../utils/ride-trips-errors';
 import { daysInRange, isDay, riyadhToday, shiftDay } from '../../utils/ride-trips-normalize';
 import { rideTripTime, rideTripStatusLabel, rideTripStatusTone, rideTripText } from './ride-trips-format';
@@ -65,6 +66,8 @@ const LIVE_TILES: { status: string; field: keyof RideTripsLive; icon: string }[]
 })
 export class RideTripsComponent implements OnInit {
   private api = inject(RideTripsApi);
+  /** TAS-3664: for the "Reports" tab's count only (best effort; absent in older setups). */
+  private chatApi = inject(RideTripChatApi, { optional: true });
   private memory = inject(RideTripsListMemory);
   private route = inject(ActivatedRoute);
   private router = inject(Router);
@@ -96,6 +99,8 @@ export class RideTripsComponent implements OnInit {
   readonly fromText = signal('');
   readonly toText = signal('');
   readonly lastUpdated = signal<number | null>(null);
+  /** TAS-3664: open reports on trip-chat messages (the "Reports" tab's badge); null = unknown. */
+  readonly reportsOpen = signal<number | null>(null);
   readonly now = signal(Date.now());
   readonly today = signal(riyadhToday());
 
@@ -245,6 +250,12 @@ export class RideTripsComponent implements OnInit {
       this.api.categories().pipe(takeUntilDestroyed(this.destroyRef)).subscribe((list) => this.memory.categories.set(list));
     }
 
+    // TAS-3664: the "Reports" tab's count (one row asked; a failure just hides the count).
+    this.chatApi
+      ?.reports({ status: 'open', page: 1, pageSize: 1 })
+      .pipe(catchError(() => of(null)), takeUntilDestroyed(this.destroyRef))
+      .subscribe((page) => this.reportsOpen.set(page ? page.counts.open : null));
+
     // The relay answers names and texts in the request's language: ask again, quietly, when the
     // language changes (the rows stay on screen meanwhile), so no reload is needed.
     this.translate.onLangChange.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => {
@@ -344,6 +355,11 @@ export class RideTripsComponent implements OnInit {
 
   open(row: RideTripListItem): void {
     this.router.navigate([row.tripId], { relativeTo: this.route });
+  }
+
+  /** TAS-3664: the "Reports" tab (trips/reports). */
+  openReports(): void {
+    this.router.navigate(['reports'], { relativeTo: this.route });
   }
 
   /** Arrow keys move between the tabs (WAI-ARIA tabs pattern). */

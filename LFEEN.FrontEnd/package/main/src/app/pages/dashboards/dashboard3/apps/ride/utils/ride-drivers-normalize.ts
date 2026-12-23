@@ -1,5 +1,5 @@
 import {
-  RideDriverDecision, RideDriverDetail, RideDriverDocument, RideDriverListItem, RideDriverPage,
+  RideCarInsurance, RideDriverCar, RideDriverDecision, RideDriverDetail, RideDriverDocument, RideDriverListItem, RideDriverPage,
   RideDriverRenewal, RideDriverStep, RideDriverVehicle, RideDriversServiceStatus, RideStepProblem,
   RideVehicleChange, RideVehicleChangeFile,
 } from '../interfaces/ride-drivers.model';
@@ -115,8 +115,12 @@ export function toDriverListItem(raw: unknown): RideDriverListItem | null {
     renewalPending:
       bool(o['hasPendingRenewal'], o['renewalPending'], o['hasRenewalPending']) ??
       docs.some((d) => obj(obj(d)?.['renewal'])?.['status'] === 'pending'),
+    cityZoneCode: str(o['cityZoneCode'], o['zoneCode']),
+    documentsPercent: percent(num(o['documentsCompletionPercent'])),
   };
 }
+
+const percent = (n: number | null): number | null => (n === null ? null : Math.min(100, Math.max(0, Math.round(n))));
 
 export function vehicleLabel(v: { make: string | null; model: string | null; year: number | null } | null): string | null {
   if (!v) return null;
@@ -145,6 +149,7 @@ export function toDriverDetail(raw: unknown, fallbackId: string): RideDriverDeta
     documents: arr(reg['documents']).map(toDocument).filter((d): d is RideDriverDocument => !!d),
     vehicle: toVehicle(reg['vehicle'] ?? o['vehicle']),
     carsCount: Array.isArray(o['cars']) ? o['cars'].length : null,
+    cars: arr(o['cars']).map(toCar).filter((c): c is RideDriverCar => !!c),
     ...vehicleChangeFields(toVehicleChange(o['vehicleChange'] ?? reg['vehicleChange'])),
     decisions: arr(o['decisions'] ?? reg['decisions']).map(toDecision).filter((d): d is RideDriverDecision => !!d),
   };
@@ -214,6 +219,36 @@ function toVehicle(raw: unknown): RideDriverVehicle | null {
 }
 
 /**
+ * TAS-3565 (C-020): one row of the detail's `cars`. A row without an id is dropped (nothing can be
+ * opened or changed on it); the car fields may come nested (`vehicle`) or flat.
+ */
+export function toCar(raw: unknown): RideDriverCar | null {
+  const o = obj(raw);
+  const id = str(o?.['id'], o?.['vehicleId']);
+  if (!o || !id) return null;
+  const vehicle = toVehicle(o['vehicle']) ?? toVehicle(o)!;
+  return {
+    id,
+    vehicle,
+    isActive: o['isActive'] === true,
+    canChoose: o['canChoose'] === true,
+    cannotChooseReason: str(o['cannotChooseReason']),
+    canRemove: o['canRemove'] === true,
+    seats: num(o['seats']),
+    insurance: toInsurance(o['insurance']),
+    photoCount: num(o['photoCount']),
+    documents: arr(o['documents']).map(toDocument).filter((d): d is RideDriverDocument => !!d),
+  };
+}
+
+function toInsurance(raw: unknown): RideCarInsurance | null {
+  const o = obj(raw);
+  const status = str(o?.['status']);
+  if (!o || !status) return null;
+  return { status, expiresOn: str(o['expiresOn']), expiresInDays: num(o['expiresInDays']) };
+}
+
+/**
  * TAS-3560: the detail's `vehicleChange` (the driver app's `change` shape). A missing status
  * counts as pending_review: the admin detail carries the request the reviewer must decide.
  */
@@ -223,6 +258,7 @@ export function toVehicleChange(raw: unknown): RideVehicleChange | null {
   return {
     id: str(o['id']),
     kind: str(o['kind']) ?? 'edit',
+    vehicleId: str(o['vehicleId']),
     status: str(o['status']) ?? 'pending_review',
     plateNumber: str(o['plateNumber']),
     make: str(o['make']),

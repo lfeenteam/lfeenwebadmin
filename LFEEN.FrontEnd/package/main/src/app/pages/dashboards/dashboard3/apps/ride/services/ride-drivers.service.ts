@@ -5,8 +5,8 @@ import { Observable, defer, of, throwError, timer } from 'rxjs';
 import { map, mergeMap } from 'rxjs/operators';
 import { environment } from '../../../../../../../environments/environment';
 import {
-  RIDE_REASON_MAX, RIDE_VEHICLE_FILE_TYPES, RideDriverDetail, RideDriverDocument, RideDriverFilter, RideDriverPage,
-  RideDriverRenewal, RideDriverVehicle, RideDriversQuery, RideDriversServiceStatus, RideVehicleChange,
+  RIDE_MAX_CARS, RIDE_REASON_MAX, RIDE_VEHICLE_FILE_TYPES, RideCarInsurance, RideDriverCar, RideDriverDetail, RideDriverDocument,
+  RideDriverFilter, RideDriverPage, RideDriverRenewal, RideDriverVehicle, RideDriversQuery, RideDriversServiceStatus, RideVehicleChange,
 } from '../interfaces/ride-drivers.model';
 import { RideVehicleCategory } from '../interfaces/ride-zones.model';
 import { toDriverDetail, toDriverPage, toServiceStatus, toVehicleCategories, vehicleLabel } from '../utils/ride-drivers-normalize';
@@ -46,6 +46,10 @@ export abstract class RideDriversApi {
   abstract approveVehicleChange(driverId: string, categoryKey?: string | null): Observable<unknown>;
   /** TAS-3560: the car stays as it is and the request's files are deleted; the reason is required (≤ 500). */
   abstract rejectVehicleChange(driverId: string, reason: string): Observable<unknown>;
+  /** TAS-3565 (C-020): a photo or document of any of the captain's cars (served no-store). */
+  abstract vehicleDocumentFile(driverId: string, vehicleId: string, type: string): Observable<Blob>;
+  /** TAS-3565 (C-020): one car's category; recorded as set_vehicle_category with the car's id. */
+  abstract setCarCategory(driverId: string, vehicleId: string, categoryKey: string): Observable<unknown>;
 }
 
 /** The admin API relay (the task's table). Decisions are sent once; ids and types are URL-encoded. */
@@ -135,6 +139,18 @@ export class RideDriversHttpService extends RideDriversApi {
   rejectVehicleChange(driverId: string, reason: string): Observable<unknown> {
     return this.http.post(`${this.driver(driverId)}/vehicle-change/reject`, { reason });
   }
+
+  private car(driverId: string, vehicleId: string): string {
+    return `${this.driver(driverId)}/vehicles/${encodeURIComponent(vehicleId)}`;
+  }
+
+  vehicleDocumentFile(driverId: string, vehicleId: string, type: string): Observable<Blob> {
+    return this.http.get(`${this.car(driverId, vehicleId)}/documents/${encodeURIComponent(type)}/file`, { responseType: 'blob' });
+  }
+
+  setCarCategory(driverId: string, vehicleId: string, categoryKey: string): Observable<unknown> {
+    return this.http.put(`${this.car(driverId, vehicleId)}/category`, { categoryKey });
+  }
 }
 
 /**
@@ -175,8 +191,18 @@ export class RideDriversQueue {
 
 const LOCAL_DELAY_MS = 300;
 
+/** TAS-3565: a car of the captain other than the active one (the active car is `vehicle` + its documents). */
+interface LocalCar {
+  id: string;
+  vehicle: RideDriverVehicle;
+  documents: RideDriverDocument[];
+}
+
 interface LocalDriver extends RideDriverDetail {
   atUtc: string;
+  /** TAS-3565: the active car's id, and the other cars (oldest first). */
+  activeCarId: string;
+  otherCars: LocalCar[];
 }
 
 function docOf(type: string, extra: Partial<RideDriverDocument> = {}): RideDriverDocument {
@@ -240,18 +266,37 @@ function sample(id: string, name: string, statusKey: string, plate: string, make
     documents: ALL_TYPES.map((t) => docOf(t, docs[t] ?? {})),
     vehicle: { plateNumber: plate, make, model, color: 'أبيض', year, ...categoryFields(LOCAL_CATEGORY_OF[id] ?? null) },
     carsCount: 1,
+    cars: [],
+    activeCarId: `${id}-car-1`,
+    otherCars: [],
     vehicleChangePending: false,
     vehicleChange: null,
     decisions: [],
   };
 }
 
+/** TAS-3565: another car of a sample captain, with all seven car files (`docs` overrides some). */
+function localCar(id: string, vehicle: RideDriverVehicle, docs: Partial<Record<string, Partial<RideDriverDocument>>> = {}): LocalCar {
+  return { id, vehicle, documents: RIDE_VEHICLE_FILE_TYPES.map((t) => docOf(t, docs[t] ?? {})) };
+}
+
+const isCarDoc = (type: string): boolean => ['vehicle_insurance', 'vehicle_registration', 'vehicle_inspection'].includes(type);
+
+/** The C-056 insurance summary of a car's documents. */
+function insuranceOf(docs: RideDriverDocument[]): RideCarInsurance {
+  const doc = docs.find((d) => d.type === 'vehicle_insurance');
+  if (!doc) return { status: 'missing', expiresOn: null, expiresInDays: null };
+  const status = doc.isExpired ? 'expired' : doc.expiresSoon ? 'expires_soon' : 'valid';
+  return { status, expiresOn: doc.expiresOn, expiresInDays: doc.expiresInDays };
+}
+
 /** TAS-3560: a submitted car change for the sample data (files listed by type, documents with an expiry). */
-function pendingChange(kind: 'edit' | 'replace', car: Pick<RideVehicleChange, 'plateNumber' | 'make' | 'model' | 'color' | 'year'>,
+function pendingChange(kind: 'edit' | 'replace' | 'add', car: Pick<RideVehicleChange, 'plateNumber' | 'make' | 'model' | 'color' | 'year'>,
   types: string[]): RideVehicleChange {
   return {
     id: `vc-${kind}`,
     kind,
+    vehicleId: null,
     status: 'pending_review',
     ...car,
     files: types.map((type) => {
@@ -290,7 +335,15 @@ function seed(): LocalDriver[] {
     sample('d-1005', 'ماجد الحربي', 'approved', 'ح ط ي 6602', 'هيونداي', 'إلنترا', 2022, '2026-12-21T06:00:00Z', {
       driving_license: { renewal: { ...pendingRenewal('2031-05-30'), number: '1012345678', contentType: 'image/jpeg' } },
     }),
-    sample('d-1006', 'خالد العتيبي', 'approved', 'ك ل م 8814', 'نيسان', 'صني', 2020, '2026-03-14T10:05:00Z'),
+    // TAS-3565: three cars: the active one, one with an expired insurance, one without a category.
+    {
+      ...sample('d-1006', 'خالد العتيبي', 'approved', 'ك ل م 8814', 'نيسان', 'صني', 2020, '2026-03-14T10:05:00Z'),
+      otherCars: [
+        localCar('d-1006-car-2', { plateNumber: 'ر س ص 9012', make: 'هيونداي', model: 'سوناتا', color: 'أسود', year: 2021, ...categoryFields('comfort') },
+          { vehicle_insurance: { isExpired: true, expiresOn: '2026-12-01', expiresInDays: -21 } }),
+        localCar('d-1006-car-3', { plateNumber: 'ط ي ك 3456', make: 'كيا', model: 'K5', color: 'رمادي', year: 2023, ...categoryFields(null) }),
+      ],
+    },
     sample('d-1007', 'عمر الدوسري', 'suspended', 'س ش ص 3021', 'هوندا', 'سيفيك', 2021, '2026-12-18T09:00:00Z'),
     sample('d-1008', 'وليد السبيعي', 'closed', 'ع غ ف 1102', 'كيا', 'K5', 2022, '2026-12-05T09:00:00Z'),
     { ...sample('d-1009', 'ليلى المطيري', 'onboarding', '', '', '', 0, '2026-12-20T09:00:00Z'), vehicle: null, carsCount: 0, documents: [docOf('driving_license')],
@@ -332,6 +385,13 @@ function samplePdf(title: string): string {
   out += offsets.map((o) => `${String(o).padStart(10, '0')} 00000 n \n`).join('');
   out += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
   return out;
+}
+
+/** Like the relay's documentsCompletionPercent: documents present and neither expired nor rejected. */
+function localDocsPercent(d: LocalDriver): number {
+  const all = 9; // licence, personal photo, 3 car documents, 4 car photos
+  const ok = d.documents.filter((x) => !x.isExpired && !x.isRejected).length;
+  return Math.round((Math.min(ok, all) / all) * 100);
 }
 
 const fail = (status: number, errorCode: string, message: string) =>
@@ -379,6 +439,8 @@ export class RideDriversLocalService extends RideDriversApi {
           vehicleLabel: vehicleLabel(d.vehicle),
           atUtc: d.atUtc,
           renewalPending: d.documents.some((x) => x.renewal?.status === 'pending'),
+          cityZoneCode: d.vehicle ? 'riyadh' : null,
+          documentsPercent: localDocsPercent(d),
         })),
         totalCount: matches.length,
         pageNumber: q.pageNumber,
@@ -388,6 +450,7 @@ export class RideDriversLocalService extends RideDriversApi {
       };
     });
   }
+
 
   get(driverId: string): Observable<RideDriverDetail> {
     return this.reply(() => this.copy(this.find(driverId)));
@@ -536,12 +599,44 @@ export class RideDriversLocalService extends RideDriversApi {
       const change = this.waitingChange(d, 409);
       // Everything is checked before anything changes.
       const category = categoryKey ? this.activeCategory(categoryKey) : null;
-      if (change.kind === 'replace' && !category && this.categories.some((c) => c.isActive)) {
+      // TAS-3565: a new car, or an edit / replacement of a car that is not the active one.
+      const isAdd = change.kind === 'add';
+      const other = !isAdd && change.vehicleId && change.vehicleId !== d.activeCarId ? this.findCar(d, change.vehicleId) : null;
+      if (change.kind !== 'edit' && !category && this.categories.some((c) => c.isActive)) {
         throw fail(409, 'DRIVER_VEHICLE_CATEGORY_REQUIRED', 'اختر فئة للسيارة الجديدة قبل الاعتماد.');
       }
+      if (isAdd && (d.vehicle ? 1 : 0) + d.otherCars.length >= RIDE_MAX_CARS) {
+        throw fail(409, 'DRIVER_VEHICLE_LIMIT_REACHED', 'لدى الكابتن 3 مركبات، وهو الحد الأقصى.');
+      }
       const plate = (change.plateNumber ?? '').trim();
-      if (plate && this.drivers.some((x) => x.driverId !== d.driverId && (x.vehicle?.plateNumber ?? '').trim() === plate)) {
+      const platesOf = (x: LocalDriver): string[] => [x.vehicle?.plateNumber ?? '', ...x.otherCars.map((c) => c.vehicle.plateNumber ?? '')].map((p) => p.trim());
+      if (plate && this.drivers.some((x) => x.driverId !== d.driverId && platesOf(x).includes(plate))) {
         throw fail(409, 'DRIVER_VEHICLE_PLATE_TAKEN', 'رقم اللوحة مسجّل لكابتن آخر.');
+      }
+      if (plate && (isAdd || other)) {
+        const own = [d.vehicle?.plateNumber ?? '', ...d.otherCars.filter((c) => c !== other).map((c) => c.vehicle.plateNumber ?? '')];
+        if (own.map((p) => p.trim()).includes(plate)) throw fail(409, 'DRIVER_VEHICLE_PLATE_TAKEN', 'رقم اللوحة مسجّل على مركبة أخرى.');
+      }
+      const fresh = (f: RideVehicleChange['files'][number]): RideDriverDocument =>
+        docOf(f.type, { contentType: f.contentType, sizeBytes: f.sizeBytes, expiresOn: f.expiresOn, uploadedAtUtc: f.uploadedAtUtc });
+      const fields = { plateNumber: change.plateNumber, make: change.make, model: change.model, color: change.color, year: change.year };
+      if (isAdd || other) {
+        if (isAdd) {
+          d.otherCars.push({ id: `${d.driverId}-car-${d.otherCars.length + 2}`, vehicle: { ...fields, ...categoryFields(category?.key ?? null) }, documents: change.files.map(fresh) });
+        } else {
+          const keepOther = change.kind === 'replace' ? categoryFields(null) : categoryFields(other!.vehicle.categoryKey);
+          other!.vehicle = { ...fields, ...(category ? categoryFields(category.key) : keepOther) };
+          for (const f of change.files) {
+            const i = other!.documents.findIndex((x) => x.type === f.type);
+            if (i >= 0) other!.documents[i] = fresh(f);
+            else other!.documents.push(fresh(f));
+          }
+        }
+        d.vehicleChange = { ...change, status: 'approved', decidedAtUtc: new Date().toISOString() };
+        d.vehicleChangePending = false;
+        if (category) this.decide(d, 'set_vehicle_category', d.statusKey, null, null, category.key);
+        this.decide(d, 'vehicle_change_approved', d.statusKey);
+        return null;
       }
       const keep = change.kind === 'replace' ? categoryFields(null) : categoryFields(d.vehicle?.categoryKey ?? null);
       d.vehicle = {
@@ -579,6 +674,78 @@ export class RideDriversLocalService extends RideDriversApi {
     const d = this.find(driverId);
     d.vehicleChange = null;
     d.vehicleChangePending = false;
+  }
+
+  /**
+   * For the tests (TAS-3565): the captain sends a car request from the app: an `add` (a new car),
+   * or an edit / replacement of a given car (vehicleId; null = the active car).
+   */
+  startVehicleChange(driverId: string, kind: 'edit' | 'replace' | 'add', vehicleId: string | null,
+    car: Pick<RideVehicleChange, 'plateNumber' | 'make' | 'model' | 'color' | 'year'>, types: string[]): void {
+    const d = this.find(driverId);
+    d.vehicleChange = { ...pendingChange(kind, car, types), vehicleId: kind === 'add' ? null : vehicleId };
+    d.vehicleChangePending = true;
+  }
+
+  vehicleDocumentFile(driverId: string, vehicleId: string, type: string): Observable<Blob> {
+    return this.reply(() => {
+      const d = this.find(driverId);
+      if (!RIDE_VEHICLE_FILE_TYPES.includes(type)) throw fail(400, 'DRIVER_DOCUMENT_TYPE_INVALID', 'هذا النوع ليس صورة أو وثيقة مركبة.');
+      const docs = vehicleId === d.activeCarId ? d.documents : this.findCar(d, vehicleId).documents;
+      const doc = docs.find((x) => x.type === type);
+      if (!doc) throw fail(404, 'DRIVER_DOCUMENT_NOT_FOUND', 'المستند غير موجود.');
+      return this.file(doc);
+    });
+  }
+
+  setCarCategory(driverId: string, vehicleId: string, categoryKey: string): Observable<unknown> {
+    return this.reply(() => {
+      const d = this.find(driverId);
+      // Checked in this order, like Ride: the car first, then the category.
+      const car = vehicleId === d.activeCarId && d.vehicle ? null : this.findCar(d, vehicleId);
+      const category = this.activeCategory(categoryKey);
+      if (!car) {
+        this.applyCategory(d, category);
+        return null;
+      }
+      if (car.vehicle.categoryKey === category.key) return null;
+      car.vehicle = { ...car.vehicle, ...categoryFields(category.key) };
+      this.decide(d, 'set_vehicle_category', d.statusKey, null, null, category.key);
+      return null;
+    });
+  }
+
+  private findCar(d: LocalDriver, vehicleId: string): LocalCar {
+    const car = d.otherCars.find((c) => c.id === vehicleId);
+    if (!car) throw fail(404, 'DRIVER_VEHICLE_NOT_FOUND', 'المركبة ليست من مركبات هذا الكابتن.');
+    return car;
+  }
+
+  /** TAS-3565: the detail's `cars`: the active car (vehicle + its documents) first, then the others. */
+  private carsOf(d: LocalDriver): RideDriverCar[] {
+    const change = d.vehicleChangePending ? d.vehicleChange : null;
+    const seatsOf = (key: string | null) => this.categories.find((c) => c.key === key)?.seats ?? 4;
+    const out: RideDriverCar[] = [];
+    if (d.vehicle) {
+      const docs = d.documents.filter((x) => RIDE_VEHICLE_FILE_TYPES.includes(x.type));
+      out.push({
+        id: d.activeCarId, vehicle: { ...d.vehicle }, isActive: true, canChoose: false, cannotChooseReason: null, canRemove: false,
+        seats: seatsOf(d.vehicle.categoryKey), insurance: insuranceOf(docs), photoCount: docs.filter((x) => !isCarDoc(x.type)).length, documents: docs,
+      });
+    }
+    for (const c of d.otherCars) {
+      const onIt = !!change && change.kind !== 'add' && change.vehicleId === c.id;
+      const reason = onIt ? 'change_pending'
+        : c.documents.some((x) => x.isExpired) ? 'documents_expired'
+        : !c.vehicle.categoryKey ? 'category_missing'
+        : null;
+      out.push({
+        id: c.id, vehicle: { ...c.vehicle }, isActive: false, canChoose: !reason, cannotChooseReason: reason, canRemove: !onIt,
+        seats: seatsOf(c.vehicle.categoryKey), insurance: insuranceOf(c.documents),
+        photoCount: c.documents.filter((x) => !isCarDoc(x.type)).length, documents: c.documents,
+      });
+    }
+    return out;
   }
 
   private waitingChange(d: LocalDriver, status: 404 | 409): RideVehicleChange {
@@ -622,8 +789,9 @@ export class RideDriversLocalService extends RideDriversApi {
   }
 
   private copy(d: LocalDriver): RideDriverDetail {
-    const { atUtc: _at, ...rest } = structuredClone(d);
-    return rest;
+    const { atUtc: _at, activeCarId: _active, otherCars: _others, ...rest } = structuredClone(d);
+    const cars = structuredClone(this.carsOf(d));
+    return { ...rest, cars, carsCount: cars.length };
   }
 
   /** Runs `work` after the delay; a thrown HttpErrorResponse becomes the observable's error. */

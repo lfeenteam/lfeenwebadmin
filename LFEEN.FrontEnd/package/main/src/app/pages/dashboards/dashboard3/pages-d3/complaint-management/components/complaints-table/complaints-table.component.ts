@@ -385,6 +385,10 @@ export class ComplaintsTableComponent implements OnChanges {
   }
 
   displayPropertyName(complaint: Complaint): string {
+    // TAS-3545: a captain has no building — say who opened it instead of "-".
+    if (complaint.isFromDriver && !complaint.propertyName) {
+      return this.translate.instant('d3.complaints.hostDetail.rideCaptain');
+    }
     return complaint.propertyName ?? '-';
   }
 

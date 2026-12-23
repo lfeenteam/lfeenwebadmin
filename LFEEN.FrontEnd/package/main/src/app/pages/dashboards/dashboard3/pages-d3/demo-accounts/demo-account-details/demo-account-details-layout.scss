@@ -78,7 +78,8 @@ $graphite: linear-gradient(135deg, #5a5853 0%, #34332f 45%, #1a1a19 100%);
     small { font-size: 12px; font-weight: 500; color: var(--d3-ink-500); }
   }
 
-  &.is-soon .dd-time__text strong { color: var(--d3-amber-600); }
+  // Text needs amber-700: amber-600 is 2.97:1 on ink-50 in light mode (BUG-4654).
+  &.is-soon .dd-time__text strong { color: var(--d3-amber-700); }
   &.is-over { padding: 12px 16px; }
   &.is-over .dd-time__text strong { color: var(--d3-ink-500); }
 }

@@ -1,0 +1,72 @@
+@use '../drivers/drivers-ui' as *;
+
+// TAS-3545 «دعم لفين رايد». The SOS list's styles come first (styleUrls); this file only adds the
+// search box, the subject cell and the priority pill.
+
+.rtk-head { flex-wrap: wrap; gap: 10px 16px; }
+
+.rtk-search {
+  display: flex;
+  flex: 0 1 300px;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  height: 38px;
+  margin-inline-start: auto;
+  padding: 0 12px;
+  border: 1px solid $line;
+  border-radius: 10px;
+  background: $paper;
+  color: $faint;
+
+  &:focus-within { border-color: $ink; box-shadow: var(--d3-focus-ring); }
+
+  input {
+    flex: 1;
+    min-width: 0;
+    border: 0;
+    outline: none;
+    background: transparent;
+    color: $ink;
+    font: inherit;
+    font-size: 13px;
+    &::placeholder { color: $faint; }
+    &::-webkit-search-cancel-button { display: none; }
+  }
+
+  .rd-icon-btn { width: 26px; height: 26px; }
+}
+
+.rtk-subject {
+  display: block;
+  max-width: 280px;
+  overflow: hidden;
+  font-weight: 800;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rtk-priority {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 9px;
+  border: 1px solid $line;
+  border-radius: 999px;
+  background: $soft;
+  color: $sub;
+  font-size: 11.5px;
+  font-weight: 800;
+  white-space: nowrap;
+
+  &.is-high { border-color: $warn-line; background: $warn-soft; color: $warn-text; }
+  &.is-urgent { border-color: $danger-line; background: $danger-soft; color: $danger; }
+}
+
+// Row stripes (is-open / is-acknowledged / is-resolved) come from the SOS list's .rs-table.
+
+.rtk-note { margin: 0; }
+
+@media (max-width: 640px) {
+  .rtk-search { flex-basis: 100%; margin-inline-start: 0; }
+}

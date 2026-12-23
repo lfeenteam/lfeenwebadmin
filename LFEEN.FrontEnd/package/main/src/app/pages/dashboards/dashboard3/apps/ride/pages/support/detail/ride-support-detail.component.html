@@ -1,0 +1,262 @@
+<section class="rsd" [attr.aria-busy]="status() === 'loading'">
+  <!-- No in-page "Back": the page header's back arrow (route data showBack) already does it. -->
+  <div class="rsd-inner">
+    @if (status() === 'loading') {
+      <div class="rsd-skeleton" aria-hidden="true">
+        <span class="rd-skel rsd-skel-head"></span>
+        <div class="rsd-grid">
+          <div class="rsd-main"><span class="rd-skel rsd-skel-card" style="height: 220px"></span><span class="rd-skel rsd-skel-card" style="height: 320px"></span></div>
+          <div class="rsd-side"><span class="rd-skel rsd-skel-card" style="height: 220px"></span><span class="rd-skel rsd-skel-card" style="height: 240px"></span></div>
+        </div>
+      </div>
+    } @else if (status() !== 'ready') {
+      <div class="rd-card rd-blocker" role="alert">
+        <span class="rd-blocker-icon" [attr.data-tone]="status()" aria-hidden="true">
+          <i-tabler [name]="status() === 'notFound' ? 'inbox' : status() === 'forbidden' ? 'lock' : status() === 'unavailable' ? 'plug-connected-x' : 'alert-triangle'" class="icon-24"></i-tabler>
+        </span>
+        <h2>{{ 'd3.ride.support.blocker.' + status() + '.title' | translate }}</h2>
+        <p>{{ 'd3.ride.support.blocker.' + status() + '.text' | translate }}</p>
+        @if (status() === 'notFound' || status() === 'forbidden') {
+          <button type="button" class="rd-btn" (click)="back()">{{ 'd3.ride.support.detail.back' | translate }}</button>
+        } @else {
+          <button type="button" class="rd-btn" (click)="load()">
+            <i-tabler name="refresh" class="icon-16" aria-hidden="true"></i-tabler>{{ 'd3.ride.support.retry' | translate }}
+          </button>
+        }
+      </div>
+    } @else {
+    @if (detail(); as d) {
+      @let c = d.supportCase;
+      <!-- ═════ Header: the case and the actions ═════ -->
+      <header class="rsd-head">
+        <div class="rsd-titles">
+          <div class="rsd-title-row">
+            <h2 class="rsd-title">{{ 'd3.ride.support.detail.title' | translate }} <span class="rsd-ltr">{{ ref() }}</span></h2>
+            <span class="rspd-kind" [class]="'is-' + c.kind">{{ text('kind', c.kind) }}</span>
+            <span class="rs-status rspd-status" [class]="'is-' + c.statusKey">{{ c.statusText || text('status', c.statusKey) }}</span>
+            @if (refreshing()) { <span class="rd-spinner is-dark" aria-hidden="true"></span> }
+            @if (localData) { <span class="rd-pill is-warn">{{ 'd3.ride.support.localData' | translate }}</span> }
+          </div>
+          <p class="rsd-meta">
+            {{ 'd3.ride.support.detail.openedAt' | translate: { when: when(c.openedAtUtc), age: age(c.openedAtUtc) } }}
+            @if (tripId()) { · {{ 'd3.ride.support.detail.tripRef' | translate: { id: tripRef() } }} }
+          </p>
+        </div>
+
+        <div class="rsd-actions">
+          @if (tripId()) {
+            <button type="button" class="rd-btn rd-btn-ghost rspd-chat-btn" [attr.aria-expanded]="chatOpen()" (click)="openChat()">
+              <i-tabler name="message-circle" class="icon-16" aria-hidden="true"></i-tabler>{{ 'd3.ride.support.detail.chat' | translate }}
+            </button>
+          }
+          @if (showTake()) {
+            <button type="button" class="rd-btn rd-btn-ghost" (click)="take()" [disabled]="taking()">
+              @if (taking()) { <span class="rd-spinner is-dark" aria-hidden="true"></span> } @else { <i-tabler name="user-check" class="icon-16" aria-hidden="true"></i-tabler> }
+              {{ 'd3.ride.support.detail.takeCta' | translate }}
+            </button>
+          }
+          @if (showResolve()) {
+            <button type="button" class="rd-btn" (click)="openResolve()">
+              <i-tabler name="circle-check" class="icon-16" aria-hidden="true"></i-tabler>{{ 'd3.ride.support.detail.resolveCta' | translate }}
+            </button>
+          }
+          @if (viewOnly()) {
+            <span class="rsd-viewonly"><i-tabler name="lock" class="icon-16" aria-hidden="true"></i-tabler>{{ 'd3.ride.support.detail.viewOnly' | translate }}</span>
+          }
+        </div>
+      </header>
+
+      <div class="rsd-grid">
+        <div class="rsd-main">
+          <!-- What was reported -->
+          <section class="rd-card rsd-card" aria-labelledby="rspd-report">
+            <div class="rsd-card-head">
+              <h3 id="rspd-report" class="rd-card-title">{{ 'd3.ride.support.detail.report' | translate }}</h3>
+              @if (category(); as cat) { <span class="rd-pill is-info is-plain">{{ cat }}</span> }
+            </div>
+            <blockquote class="rsd-quote rspd-desc">{{ c.description || '—' }}</blockquote>
+            @if (c.kind === 'complaint') {
+              <p class="rd-alert is-info"><i-tabler name="eye-off" class="icon-16" aria-hidden="true"></i-tabler>{{ 'd3.ride.support.detail.complaintPrivate' | translate }}</p>
+            }
+            @if (c.categoryKey === 'fare_issue') {
+              <p class="rd-alert is-warn"><i-tabler name="alert-triangle" class="icon-16" aria-hidden="true"></i-tabler>{{ 'd3.ride.support.detail.fareNoRefund' | translate }}</p>
+            }
+            @if (c.chatOpen && c.statusKey !== 'resolved') {
+              <p class="rd-alert is-info">
+                <i-tabler name="message-circle" class="icon-16" aria-hidden="true"></i-tabler>
+                {{ c.chatOpenUntilUtc
+                  ? ('d3.ride.support.detail.chatOpenUntil' | translate: { when: when(c.chatOpenUntilUtc) })
+                  : ('d3.ride.support.detail.chatOpen' | translate) }}
+              </p>
+            }
+          </section>
+
+          <!-- The captain's answer (a rider's lost item only) -->
+          @if (hasAnswer()) {
+            <section class="rd-card rsd-card" aria-labelledby="rspd-answer">
+              <div class="rsd-card-head">
+                <h3 id="rspd-answer" class="rd-card-title">{{ 'd3.ride.support.detail.answer' | translate }}</h3>
+                <span class="rspd-answer" [class]="'is-' + (c.answerKey || 'none')">{{ c.answerKey ? text('answer', c.answerKey) : ('d3.ride.support.answer.none' | translate) }}</span>
+              </div>
+              <p class="rd-muted rspd-small">
+                @if (c.answeredAtUtc) { {{ 'd3.ride.support.detail.answeredAt' | translate: { when: when(c.answeredAtUtc) } }} }
+                @else { {{ 'd3.ride.support.detail.answerHint' | translate }} }
+              </p>
+            </section>
+          }
+
+          <!-- Map and addresses -->
+          @if (d.trip; as t) {
+            <section class="rd-card rsd-card rsd-flush" [attr.aria-label]="'d3.ride.support.detail.route' | translate">
+              @if (t.trip.pickup || t.trip.dropoff) {
+                <div class="rsd-map">
+                  <app-ride-trip-map [pickup]="t.trip.pickup" [dropoff]="t.trip.dropoff" [driver]="null"></app-ride-trip-map>
+                </div>
+              }
+              <div class="rsd-addresses">
+                <div class="rsd-address">
+                  <span class="rsd-pin is-pickup" aria-hidden="true"><i-tabler name="user" class="icon-16"></i-tabler></span>
+                  <span><span class="rd-muted">{{ 'd3.ride.trips.from' | translate }}</span><strong>{{ t.trip.pickupAddress || '—' }}</strong></span>
+                </div>
+                <div class="rsd-address">
+                  <span class="rsd-pin is-dropoff" aria-hidden="true"><i-tabler name="flag" class="icon-16"></i-tabler></span>
+                  <span><span class="rd-muted">{{ 'd3.ride.trips.to' | translate }}</span><strong>{{ t.trip.dropoffAddress || '—' }}</strong></span>
+                </div>
+              </div>
+            </section>
+          }
+        </div>
+
+        <aside class="rsd-side">
+          <!-- Handling: who took it and how it was closed -->
+          <section class="rd-card rsd-card" aria-labelledby="rspd-handling">
+            <h3 id="rspd-handling" class="rd-card-title">{{ 'd3.ride.support.detail.handling' | translate }}</h3>
+            <dl class="rsd-kv">
+              <div><dt>{{ 'd3.ride.support.detail.reporter' | translate }}</dt><dd>{{ c.reporterName || '—' }} · {{ text('role', c.reporterRole) }}</dd></div>
+              <div><dt>{{ 'd3.ride.support.detail.openedLabel' | translate }}</dt><dd>{{ when(c.openedAtUtc) }}</dd></div>
+              <div>
+                <dt>{{ 'd3.ride.support.detail.takenBy' | translate }}</dt>
+                <dd>{{ c.takenBy || ('d3.ride.support.notTaken' | translate) }}@if (c.takenAtUtc) { · {{ when(c.takenAtUtc) }} }</dd>
+              </div>
+              @if (c.statusKey === 'resolved') {
+                <div><dt>{{ 'd3.ride.support.detail.outcome' | translate }}</dt><dd>{{ outcomeLabel(c.outcomeKey, c.outcomeText) }}</dd></div>
+                <div>
+                  <dt>{{ 'd3.ride.support.detail.resolvedBy' | translate }}</dt>
+                  <dd>{{ c.resolvedBy || ('d3.ride.support.closedByOwner' | translate) }}@if (c.resolvedAtUtc) { · {{ when(c.resolvedAtUtc) }} }</dd>
+                </div>
+              }
+            </dl>
+            @if (d.resolutionNote) {
+              <div class="rsd-note">
+                <span class="rd-muted">{{ 'd3.ride.support.detail.resolutionNote' | translate }}</span>
+                <p>{{ d.resolutionNote }}</p>
+              </div>
+            }
+          </section>
+
+          <!-- The trip -->
+          <section class="rd-card rsd-card" aria-labelledby="rspd-trip">
+            <div class="rsd-card-head">
+              <h3 id="rspd-trip" class="rd-card-title">{{ 'd3.ride.support.detail.trip' | translate }}</h3>
+              @if (d.trip; as t) { <span class="rt-badge" [class]="tripTone(t.trip.statusKey)">{{ tripStatus(t.trip.statusKey, t.trip.statusText) }}</span> }
+            </div>
+            @if (d.trip; as t) {
+              <div class="rsd-person">
+                <span class="rsd-avatar" aria-hidden="true">{{ initials(t.rider?.name) }}</span>
+                <span class="rsd-person-text"><span class="rd-muted">{{ 'd3.ride.support.detail.rider' | translate }}</span><strong>{{ t.rider?.name || '—' }}</strong></span>
+                @if (c.reporterRole === 'rider') { <span class="rsd-tag">{{ 'd3.ride.support.detail.reporterTag' | translate }}</span> }
+              </div>
+              <div class="rsd-person">
+                <span class="rsd-avatar is-dark" aria-hidden="true">{{ initials(t.driver?.name || c.captainName) }}</span>
+                <span class="rsd-person-text">
+                  <span class="rd-muted">{{ 'd3.ride.support.detail.captain' | translate }}</span>
+                  <strong>{{ t.driver?.name || c.captainName || ('d3.ride.trips.noDriver' | translate) }}</strong>
+                  @if (vehicleText()) { <span class="rd-muted">{{ vehicleText() }}</span> }
+                </span>
+                @if (c.reporterRole === 'driver') { <span class="rsd-tag">{{ 'd3.ride.support.detail.reporterTag' | translate }}</span> }
+                @else if (t.trip.vehicle?.plateNumber) { <span class="rd-plate"><span>{{ t.trip.vehicle?.plateNumber }}</span><b>KSA</b></span> }
+              </div>
+              <dl class="rsd-kv">
+                <div><dt>{{ 'd3.ride.trips.detail.payment' | translate }}</dt><dd>{{ tripText('payment', t.trip.paymentMethod) }}</dd></div>
+                <div><dt>{{ 'd3.ride.trips.detail.fare' | translate }}</dt><dd>{{ fare(t.money?.fareHalalas ?? t.trip.fareHalalas) }}<app-ride-riyal></app-ride-riyal></dd></div>
+              </dl>
+              <button type="button" class="rd-btn rd-btn-ghost rd-btn-sm rsd-trip-link" (click)="openTrip()">
+                <i-tabler name="external-link" class="icon-16" aria-hidden="true"></i-tabler>{{ 'd3.ride.support.detail.openTrip' | translate }}
+              </button>
+            } @else {
+              <dl class="rsd-kv">
+                <div><dt>{{ 'd3.ride.support.detail.captain' | translate }}</dt><dd>{{ c.captainName || '—' }}</dd></div>
+              </dl>
+              <p class="rd-muted">{{ 'd3.ride.support.detail.noTrip' | translate }}</p>
+            }
+          </section>
+
+          <p class="rd-alert is-info"><i-tabler name="info-circle" class="icon-16" aria-hidden="true"></i-tabler>{{ 'd3.ride.support.detail.internal' | translate }}</p>
+        </aside>
+      </div>
+    }
+    }
+  </div>
+</section>
+
+<!-- ═════ The trip's chat (the trips page's panel, read only) ═════ -->
+@if (chatOpen() && tripId()) {
+  <app-ride-trip-chat [tripId]="tripId()" [shortId]="tripRef()" [riderName]="trip()?.rider?.name ?? null" [captains]="captains()"
+                      [currentDriverId]="trip()?.driver?.driverId ?? null" (closed)="closeChat()"></app-ride-trip-chat>
+}
+
+<!-- ═════ Close: outcome + required note ═════ -->
+@if (resolveOpen() && detail(); as d) {
+  <div class="rd-scrim" aria-hidden="true" (click)="closeResolve()"></div>
+  <div class="rd-dialog rsd-dialog" role="dialog" aria-modal="true" aria-labelledby="rspd-resolve-title" aria-describedby="rspd-resolve-body"
+       cdkTrapFocus [cdkTrapFocusAutoCapture]="true">
+    <div class="rd-dialog-head">
+      <span class="rsd-dialog-icon" aria-hidden="true"><i-tabler name="circle-check" class="icon-20"></i-tabler></span>
+      <span class="rd-dialog-titles">
+        <h2 id="rspd-resolve-title">{{ 'd3.ride.support.detail.resolve.title' | translate: { id: ref() } }}</h2>
+        <span id="rspd-resolve-body" class="rd-dialog-sub">{{ 'd3.ride.support.detail.resolve.body' | translate }}</span>
+      </span>
+      <button type="button" class="rd-icon-btn" (click)="closeResolve()" [disabled]="resolving()" [attr.aria-label]="'d3.ride.support.close' | translate">
+        <i-tabler name="x" class="icon-16" aria-hidden="true"></i-tabler>
+      </button>
+    </div>
+
+    @if (resolveError(); as e) {
+      <p class="rd-alert" role="alert"><i-tabler name="alert-triangle" class="icon-16" aria-hidden="true"></i-tabler>{{ e }}</p>
+    }
+
+    <form class="rsd-form" novalidate (submit)="$event.preventDefault(); submitResolve()">
+      <fieldset class="rsd-outcomes" [attr.aria-invalid]="!!outcomeError()" aria-describedby="rspd-outcome-err">
+        <legend>{{ 'd3.ride.support.detail.resolve.outcome' | translate }} <span class="rsd-req" aria-hidden="true">*</span></legend>
+        <div class="rsd-outcome-grid">
+          @for (o of d.outcomes; track o) {
+            <label class="rsd-outcome" [class.is-on]="outcome() === o">
+              <input type="radio" name="rspd-outcome" [value]="o" [checked]="outcome() === o" (change)="pickOutcome(o)" [disabled]="resolving()">
+              <span><strong>{{ text('outcome', o) }}</strong>@if (outcomeHint(o); as h) { <small>{{ h }}</small> }</span>
+            </label>
+          }
+        </div>
+        @if (outcomeError(); as m) { <span id="rspd-outcome-err" class="rd-err" role="alert">{{ m }}</span> }
+      </fieldset>
+
+      <div class="rd-field">
+        <label for="rspd-note">{{ 'd3.ride.support.detail.resolve.note' | translate }} <span class="rsd-req" aria-hidden="true">*</span></label>
+        <textarea id="rspd-note" class="rd-textarea" [class.is-bad]="!!noteError()" [value]="note()" (input)="onNoteInput($any($event.target).value)"
+                  [attr.aria-invalid]="!!noteError()" aria-describedby="rspd-note-foot" [attr.maxlength]="noteMax + 50" [disabled]="resolving()"
+                  [placeholder]="'d3.ride.support.detail.resolve.notePlaceholder' | translate"></textarea>
+        <div id="rspd-note-foot" class="rd-field-foot">
+          @if (noteError(); as m) { <span class="rd-err" role="alert">{{ m }}</span> } @else { <span>{{ 'd3.ride.support.detail.resolve.noteHint' | translate }}</span> }
+          <span [class.is-over]="note().trim().length > noteMax">{{ note().trim().length }} / {{ noteMax }}</span>
+        </div>
+      </div>
+
+      <div class="rd-dialog-actions">
+        <button type="button" class="rd-btn rd-btn-ghost" (click)="closeResolve()" [disabled]="resolving()">{{ 'd3.ride.support.detail.resolve.cancel' | translate }}</button>
+        <button type="submit" class="rd-btn" [disabled]="resolving()">
+          @if (resolving()) { <span class="rd-spinner" aria-hidden="true"></span> }
+          {{ 'd3.ride.support.detail.resolve.confirm' | translate }}
+        </button>
+      </div>
+    </form>
+  </div>
+}

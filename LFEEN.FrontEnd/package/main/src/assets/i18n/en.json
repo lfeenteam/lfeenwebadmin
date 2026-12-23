@@ -1320,6 +1320,16 @@
     },
     "ride": {
       "appName": "Lfeen Ride",
+      "ratingExclusion": {
+        "harsh_rater": "Harsh rater",
+        "support_case": "Complaint closed with action",
+        "dispute": "Accepted dispute",
+        "hint": {
+          "harsh_rater": "This rider's recent ratings average 2 stars or less, so their low ratings don't count.",
+          "support_case": "Support closed the captain's complaint about this rider with action taken.",
+          "dispute": "Support accepted the captain's dispute of this rating."
+        }
+      },
       "currency": "SAR",
       "nav": {
         "groups": {
@@ -1342,6 +1352,7 @@
           "document-expiry": "Document expiry",
           "zones": "Zones & categories",
           "pricing": "Pricing & commission",
+          "commission": "Commission",
           "fixed-price": "Fixed price & offers",
           "finance": "Finance overview",
           "payments": "Payments & refunds",
@@ -1349,9 +1360,10 @@
           "settlements": "Settlements & transfers",
           "reconciliation": "Reconciliation & invoices",
           "financial-reports": "Financial reports",
-          "support": "Lfeen Ride support",
+          "support": "Lost items & complaints",
           "disputes": "Disputes",
           "lost-items": "Lost items & complaints",
+          "tickets": "Lfeen Ride support",
           "sos": "SOS center",
           "team": "Lfeen Ride team",
           "permissions": "Permissions",
@@ -1397,7 +1409,8 @@
           "liveNow": "available or on a trip now",
           "points": "pts",
           "notAvailable": "Not available yet",
-          "notAvailableHint": "Available once the finance decisions are approved"
+          "notAvailableHint": "Available once the finance decisions are approved",
+          "noTripsInPeriod": "No trips in this period"
         },
         "decisions": {
           "title": "Needs a decision",
@@ -1649,6 +1662,29 @@
           "label": "Page view",
           "approvals": { "tab": "Approval requests", "title": "Approval requests", "subtitle": "Captain sign-ups, document renewals, and car edits and replacements. Review them in order, oldest first." },
           "captains": { "tab": "Captains", "title": "Captains", "subtitle": "Approved, suspended and deleted captains, with each captain's profile and decision log." }
+        },
+        "live": { "online": "Available", "trip": "On a trip", "busy": "Busy", "offline": "Offline" },
+        "board": {
+          "working": "Online now",
+          "workingNote": "{{online}} available · {{busy}} busy",
+          "online": "Available",
+          "onlineNote": "Waiting for a trip now",
+          "busy": "Busy",
+          "busyNote": "{{n}} of them on a trip",
+          "stale": "Location not received",
+          "staleNote": "No location for over 30 seconds, so no trips are offered",
+          "noLocations": "Captain locations are unavailable right now; showing data without locations.",
+          "verified": "Identity verified through Nafath",
+          "cols": {
+            "captain": "Captain",
+            "city": "City",
+            "plate": "Plate",
+            "documents": "Documents complete",
+            "status": "Account status",
+            "live": "Connection now",
+            "changed": "Last status change",
+            "actions": "Actions"
+          }
         },
         "tabs": {
           "pending_review": "Waiting for review",
@@ -1932,7 +1968,10 @@
           "approveRenewal": { "title": "Accept the {{doc}} renewal?", "body": "The new copy replaces the current one, with its new expiry date.", "cta": "Accept renewal" },
           "approveVehicleChange": {
             "replace": { "title": "Approve {{name}}'s car replacement?", "body": "The new car replaces the current one, its photos and documents become the approved ones, and the captain can go online again.", "cta": "Approve replacement" },
-            "edit": { "title": "Approve {{name}}'s car edit?", "body": "The car's details are updated and the attached files replace their current copies; the captain can go online again.", "cta": "Approve edit" }
+            "edit": { "title": "Approve {{name}}'s car edit?", "body": "The car's details are updated and the attached files replace their current copies; the captain can go online again.", "cta": "Approve edit" },
+            "add": { "title": "Approve {{name}}'s new vehicle?", "body": "The vehicle joins the captain's vehicles, not active, in the chosen category; the captain can choose it in the app at any time.", "cta": "Approve vehicle" },
+            "editOther": { "title": "Approve {{name}}'s vehicle edit?", "body": "This vehicle's details are updated and the attached files replace their current copies. It isn't the active vehicle, so the captain's work isn't affected.", "cta": "Approve edit" },
+            "replaceOther": { "title": "Approve {{name}}'s vehicle replacement?", "body": "The new vehicle replaces this inactive one, and its photos and documents become the approved ones. The captain's work isn't affected.", "cta": "Approve replacement" }
           }
         },
         "done": {
@@ -1945,12 +1984,80 @@
           "reinstate": "{{name}} is receiving requests again.",
           "setCategory": "{{name}}'s vehicle is now in the «{{category}}» category.",
           "approveVehicleChange": "{{name}}'s car request is approved; they are told in the app and can go online again.",
-          "rejectVehicleChange": "{{name}}'s car request was rejected; the current car stays approved."
+          "rejectVehicleChange": "{{name}}'s car request was rejected; the current car stays approved.",
+          "approveVehicleChangeAdd": "{{name}}'s new vehicle is approved and added to their vehicles, not active.",
+          "approveVehicleChangeOther": "{{name}}'s vehicle request is approved; they are told in the app.",
+          "rejectVehicleChangeAdd": "{{name}}'s new vehicle request was rejected; their vehicles are unchanged.",
+          "setCarCategory": "{{car}} is now in the «{{category}}» category."
+        },
+        "attention": {
+          "title": "Needs your attention",
+          "captain": "the captain",
+          "expired": "{{doc}} expired · {{owner}}",
+          "expiredOn": "Expired on {{date}}",
+          "expiredCar": "Expired on {{date}} · the captain can't choose this vehicle until it is renewed",
+          "noCategory": "{{car}} has no category",
+          "noCategorySub": "Set its category so the captain can drive it",
+          "view": "View document",
+          "setCategory": "Set category"
+        },
+        "facts": {
+          "identity": "Identity",
+          "unknown": "Unknown",
+          "until": "Until {{date}}",
+          "expired": "Expired on {{date}}",
+          "cars": "Vehicles",
+          "carsMany": "{{n}} · active: {{car}}",
+          "view": "View"
+        },
+        "records": {
+          "label": "Documents and decision log",
+          "docs": "Documents",
+          "log": "Decision log"
+        },
+        "cars": {
+          "title": "Captain's vehicles",
+          "subtitle": "{{n}} of {{max}}. The active vehicle is the one the captain drives now; dispatch reads its category.",
+          "activeTitle": "Active vehicle",
+          "showAll": "All vehicles",
+          "showCar": "Show vehicle",
+          "requestOn": "The request is on:",
+          "inactive": "Not active",
+          "state": {
+            "active": "Active",
+            "eligible": "Eligible",
+            "documents_expired": "Expired document",
+            "category_missing": "Waiting for a category",
+            "change_pending": "Under review",
+            "notEligible": "Not eligible"
+          },
+          "hasRequest": {
+            "edit": "Has an edit request waiting for you",
+            "replace": "Has a replacement request waiting for you"
+          },
+          "insurance": "Insurance",
+          "ins": {
+            "valid": "Valid",
+            "validUntil": "Valid until {{date}}",
+            "expiresIn": "Expires in {{n}} days",
+            "expired": "Expired on {{date}}",
+            "missing": "Not uploaded",
+            "unknown": "{{status}}"
+          },
+          "setCategoryOf": "Category of {{car}}",
+          "pickFor": "Choose a category for {{car}}",
+          "viewFile": "View {{doc}} of {{car}}",
+          "files": "Photos and documents ({{n}})",
+          "photo": { "vehicle_front": "Front", "vehicle_side": "Side", "vehicle_back": "Back", "vehicle_interior": "Interior" }
         },
         "vehicleChange": {
-          "pill": { "edit": "Car edit request", "replace": "Car replacement request" },
-          "title": { "edit": "Car details edit request", "replace": "Car replacement request" },
-          "subtitle": { "edit": "Corrections to the same car", "replace": "Another car replaces the current one" },
+          "pill": { "edit": "Car edit request", "replace": "Car replacement request", "add": "New vehicle request" },
+          "title": { "edit": "Car details edit request", "replace": "Car replacement request", "add": "New vehicle request" },
+          "subtitle": { "edit": "Corrections to the same car", "replace": "Another car replaces the current one", "add": "A new vehicle joins the captain's vehicles without replacing any" },
+          "online": {
+            "add": "The captain stays online during the review. On approval the vehicle is added, not active, and the captain can choose it in the app.",
+            "other": "The request is on a vehicle that isn't active, so the captain stays online during the review."
+          },
           "submitted": "Sent {{date}}",
           "summary": "Request summary",
           "statFields": "fields changed",
@@ -1959,7 +2066,7 @@
           "tableCaption": "The current car compared with the request",
           "colField": "Field",
           "colCurrent": "Current",
-          "colNew": { "edit": "After the edit", "replace": "Requested car" },
+          "colNew": { "edit": "After the edit", "replace": "Requested car", "add": "New vehicle" },
           "fields": { "plateNumber": "Plate number", "make": "Make", "model": "Model", "color": "Colour", "year": "Year" },
           "changed": "Changed",
           "categoryKept": "The current category stays unless changed on approval",
@@ -1975,13 +2082,14 @@
           "decideNote": "The captain gets a notification with the decision, and it is recorded in the decision log.",
           "reject": "Reject request",
           "approve": "Approve request",
-          "categoryTitle": { "edit": "Car category", "replace": "New car's category" },
+          "categoryTitle": { "edit": "Car category", "replace": "New car's category", "add": "New vehicle's category" },
           "required": "Required",
           "optional": "Optional",
           "keepCategory": "Keep the current one",
           "categoryHint": {
             "edit": "A category is only sent if you choose one other than the current one.",
-            "replace": "Only active categories are shown; setting the category and the approval are both recorded in the decision log."
+            "replace": "Only active categories are shown; setting the category and the approval are both recorded in the decision log.",
+            "add": "Dispatch uses this category when the captain makes this vehicle the active one. Only active categories are shown."
           }
         },
         "size": {
@@ -2001,10 +2109,539 @@
           "categoryPick": "Choose a category for the vehicle first.",
           "vehicleChangeNotPending": "This request is no longer waiting for review: the captain cancelled it or it was decided. The page was refreshed.",
           "plateTaken": "This plate number is registered to another captain, so the request can't be approved. Reject it with the reason.",
+          "vehicleLimit": "The captain already has 3 vehicles, the maximum, so the new one can't be approved. Reject the request with the reason.",
+          "documentTypeInvalid": "This file isn't a vehicle photo or document.",
+          "carNotFound": "This vehicle is no longer one of the captain's; they may have deleted it in the app. The page was refreshed.",
           "forbidden": "You don't have permission to do this.",
           "notFound": "Captain not found.",
           "network": "Couldn't connect. Check your network and try again.",
           "general": "Something went wrong. Try again."
+        }
+      },
+      "liveMap": {
+        "title": "Live operations map",
+        "subtitle": "Captains working now and where they are.",
+        "localData": "Sample data",
+        "updated": "Updated {{ago}}",
+        "updatedFailed": "Couldn't refresh · last update {{ago}}",
+        "refresh": "Refresh",
+        "retry": "Try again",
+        "unnamed": "Unnamed captain",
+        "hint": "Click a captain on the map to see the details. The captain app sends its location every 5 seconds; after {{n}} seconds without one, the captain gets no trip offers.",
+        "noLocations": "Captain locations are unavailable right now; the data is shown without locations.",
+        "capped": "The numbers are approximate because of the large number of captains.",
+        "ago": {
+          "seconds": "{{n}} s ago",
+          "minutes": "{{n}} min ago"
+        },
+        "zone": {
+          "label": "City:",
+          "all": "All zones",
+          "none": "Outside zones"
+        },
+        "cards": {
+          "label": "Captains by status",
+          "all": "Captains online",
+          "allHint": "Available + on a trip",
+          "online": "Available",
+          "onlineHint": "Waiting for a trip",
+          "busy": "On a trip",
+          "busyHint": "{{pct}}% of online",
+          "stale": "Signal lost",
+          "staleHint": "Over {{n}} s"
+        },
+        "legend": {
+          "label": "Filter the map by status",
+          "online": "Available",
+          "busy": "On a trip",
+          "stale": "Signal lost"
+        },
+        "status": {
+          "online": "Available",
+          "busy": "On a trip"
+        },
+        "map": {
+          "label": "Map",
+          "aria": "Map of captain locations",
+          "loading": "Loading the map…",
+          "failed": "Couldn't load the map.",
+          "partial": "The map shows the {{shown}} most recently heard of {{total}} captains; the table below lists them all.",
+          "withoutLocation": "{{n}} without a known location aren't on the map.",
+          "group": "{{n}} captains close together, click to zoom in"
+        },
+        "empty": {
+          "none": "No captains are working right now.",
+          "filtered": "No captains match this filter right now.",
+          "noPins": {
+            "title": "{{n}} captains match, none with a location",
+            "text": "Their apps haven't sent a location yet, so they can't be drawn on the map. They're listed in the side panel."
+          }
+        },
+        "panel": {
+          "trip": "Trip #{{ref}}",
+          "close": "Close details",
+          "captain": "Captain",
+          "rider": "Rider",
+          "tripStatus": "Trip status",
+          "fare": "Fare",
+          "car": "Car",
+          "plate": "Plate",
+          "category": "Category",
+          "zone": "Zone",
+          "speed": "Speed",
+          "kmh": "{{n}} km/h",
+          "lastLocation": "Last location",
+          "neverHeard": "No location yet",
+          "noLocation": "No known location",
+          "noCategory": "Not set",
+          "staleText": "No location for over {{n}} seconds, so no trip offers until a new one arrives.",
+          "noLocationText": "Their app hasn't sent any location, so they aren't on the map and get no trip offers. Check the app is open and location permission is on.",
+          "openTrip": "Open trip",
+          "openTripRef": "Open trip #{{ref}}",
+          "openCaptain": "Captain profile"
+        },
+        "list": {
+          "label": "Captains list",
+          "title": "Captains ({{n}})",
+          "sub": "For the current filter, most recently heard first. Click a captain to show them on the map.",
+          "search": "Search by captain name or plate",
+          "noLocation": "No location",
+          "empty": "No captains match this filter right now.",
+          "noMatch": "No captain with this name or plate.",
+          "range": "Showing {{from}}–{{to}} of {{total}}",
+          "pager": "List pages",
+          "prev": "Previous page",
+          "next": "Next page",
+          "cols": {
+            "captain": "Captain",
+            "status": "Status",
+            "heard": "Last location",
+            "zone": "Zone",
+            "car": "Car and category",
+            "trip": "Trip"
+          }
+        },
+        "zones": {
+          "title": "Zones",
+          "sub": "Click a zone to show only its captains.",
+          "all": "Show all zones ({{n}})",
+          "less": "Show less",
+          "empty": "No active zones."
+        },
+        "blocker": {
+          "unavailable": { "title": "LFEEN Ride is unavailable right now", "text": "Captains can't be shown right now. Try again shortly." },
+          "forbidden": { "title": "No permission", "text": "You need the permission to view LFEEN Ride captains to open this page." },
+          "error": { "title": "Couldn't load the map", "text": "Something went wrong while loading the captains. Try again." }
+        },
+        "errors": {
+          "unavailable": "LFEEN Ride is unavailable right now.",
+          "forbidden": "You don't have permission to view captains.",
+          "filter": "Invalid filter value; showing every captain.",
+          "network": "Couldn't connect. Check the network and try again.",
+          "general": "Something went wrong, please try again."
+        }
+      },
+      "tickets": {
+        "title": "Lfeen Ride support",
+        "subtitle": "Support tickets Lfeen Ride captains open from the driver app. Open a ticket to reply, change its status or priority, or assign it.",
+        "detailTitle": "Captain support ticket",
+        "refresh": "Refresh",
+        "retry": "Try again",
+        "views": {
+          "label": "Ticket status",
+          "open": "Open",
+          "resolved": "Resolved",
+          "all": "All"
+        },
+        "searchPlaceholder": "Search by ticket number, subject or captain",
+        "clearSearch": "Clear search",
+        "listLabel": "Captain support tickets",
+        "cols": {
+          "ticket": "Ticket",
+          "captain": "Captain",
+          "subject": "Subject",
+          "department": "Issue type",
+          "priority": "Priority",
+          "status": "Status",
+          "assignee": "Assignee",
+          "updatedAt": "Last update",
+          "open": "Open ticket"
+        },
+        "openTicket": "Open ticket {{id}}",
+        "notAssigned": "Unassigned",
+        "order": "Most recent activity first.",
+        "empty": {
+          "open": { "title": "No open tickets", "text": "New captain tickets show here as soon as they are opened from the driver app." },
+          "resolved": { "title": "No resolved tickets", "text": "Tickets show here once they are resolved or closed." },
+          "all": { "title": "No tickets yet", "text": "No captain has opened a support ticket yet." },
+          "search": { "title": "No results", "text": "Try another ticket number or word." }
+        },
+        "pager": {
+          "label": "Ticket pages",
+          "prev": "Previous page",
+          "next": "Next page",
+          "of": "Page {{page}} of {{pages}}"
+        },
+        "blocker": {
+          "forbidden": { "title": "You can't view tickets", "text": "Viewing captain tickets needs the support tickets view permission. Ask your system admin for it." },
+          "unavailable": { "title": "Can't reach the server", "text": "Check your internet connection, then try again." },
+          "error": { "title": "Couldn't load tickets", "text": "Something went wrong reading the tickets. Try again in a moment." }
+        },
+        "note": "This page shows Lfeen Ride captains' tickets only. Host and worker tickets stay on the complaints page in Lfeen."
+      },
+      "support": {
+        "title": "Lost items & complaints",
+        "subtitle": "Reports from riders and captains after a trip: lost items and complaints. Take a case to follow it up, then close it with an outcome and an internal note.",
+        "sections": {
+          "label": "Page sections",
+          "cases": "Cases",
+          "disputes": "Rating disputes",
+          "disputesOpen": "{{count}} open disputes"
+        },
+        "disputes": {
+          "subtitle": "Captains' disputes of a trip's rating. Review the real rating the captain never sees, then accept the dispute to leave the rating out of their average, or refuse it to keep it.",
+          "listLabel": "Rating disputes",
+          "openDispute": "Open dispute {{id}}",
+          "tripShort": "Trip",
+          "captainRole": "Captain",
+          "notRated": "Not rated",
+          "excludedShort": "Doesn't count · {{reason}}",
+          "notDecided": "Not decided yet",
+          "order": "Open first, oldest on top, then decided ones newest first.",
+          "note": "Only support sees the rating here: the captain never sees the stars or who rated them, and the rider never learns of the dispute.",
+          "pager": "Dispute pages",
+          "strip": {
+            "one": "1 dispute waiting for review",
+            "many": "{{count}} disputes waiting for review",
+            "text": "The oldest has waited {{age}}.",
+            "open": "Start with the oldest"
+          },
+          "filters": {
+            "label": "Dispute status",
+            "open": "Open",
+            "accepted": "Accepted",
+            "refused": "Refused",
+            "decided": "Decided",
+            "all": "All"
+          },
+          "status": {
+            "open": "In review",
+            "accepted": "Accepted",
+            "refused": "Refused"
+          },
+          "reason": {
+            "rider_behavior": "Rider's behavior",
+            "outside_my_control": "Outside the captain's control",
+            "app_issue": "App issue",
+            "other": "Other reason"
+          },
+          "cols": {
+            "dispute": "Dispute",
+            "captain": "Captain",
+            "reason": "Reason",
+            "rating": "Rider's rating",
+            "status": "Status",
+            "decision": "Decision",
+            "openedAt": "Opened",
+            "open": "Open"
+          },
+          "captainMessage": {
+            "accepted": "Your dispute was accepted; this trip's rating won't count.",
+            "refused": "Support reviewed your dispute; your rating hasn't changed."
+          },
+          "empty": {
+            "open": {
+              "title": "No disputes waiting",
+              "text": "Captains' rating disputes show here as soon as they send them from the captain app."
+            },
+            "other": {
+              "title": "No disputes with this status",
+              "text": "Choose another status to see other disputes."
+            }
+          },
+          "blocker": {
+            "forbidden": {
+              "title": "You can't view rating disputes",
+              "text": "You need the RideSupport.View permission. Contact your administrator."
+            },
+            "unavailable": {
+              "title": "Lfeen Ride is unavailable",
+              "text": "Couldn't reach the Lfeen Ride service. Try again shortly."
+            },
+            "error": {
+              "title": "Couldn't load the rating disputes",
+              "text": "Something went wrong. Try again."
+            },
+            "notFound": {
+              "title": "Dispute not found",
+              "text": "The link may be wrong."
+            }
+          },
+          "errors": {
+            "unavailable": "Lfeen Ride is unavailable right now.",
+            "forbidden": "You don't have permission for this action.",
+            "decisionRequired": "Choose to accept or refuse the dispute.",
+            "noteRequired": "Write a decision note.",
+            "noteTooLong": "The note is longer than 1000 characters.",
+            "nothingToExclude": "This trip has no rating to leave out. Refuse the dispute.",
+            "decided": "This dispute was already decided.",
+            "filter": "The filter value is invalid.",
+            "notFound": "Dispute not found.",
+            "network": "Couldn't connect. Check your network and try again.",
+            "general": "Something went wrong. Try again."
+          },
+          "detail": {
+            "pageTitle": "Rating dispute",
+            "back": "Back to disputes",
+            "title": "Rating dispute",
+            "openedAt": "Opened by captain {{name}} {{when}}, {{age}} ago",
+            "steps": {
+              "label": "Dispute progress",
+              "opened": "Captain sent the dispute",
+              "review": "Support review",
+              "waiting": "Waiting for a decision",
+              "reviewed": "Done",
+              "open": "Decision",
+              "accepted": "Dispute accepted",
+              "refused": "Dispute refused"
+            },
+            "rating": "Rider's real rating",
+            "ratingPrivate": "Hidden from the captain",
+            "ratedBy": "{{name}} rated the trip {{when}}",
+            "riderComment": "Rider's comment",
+            "excluded": "Doesn't count in the captain's average · {{reason}}",
+            "excludedAt": "Excluded {{when}}",
+            "alreadyExcluded": "This rating already doesn't count, so accepting won't change the captain's average.",
+            "notRated": "The rider didn't rate this trip",
+            "notRatedHint": "There is no rating to leave out, so accepting isn't possible. Refuse the dispute.",
+            "notRatedDone": "This trip had no rating when the dispute was decided.",
+            "dispute": "Captain's dispute",
+            "captainNote": "Captain's note",
+            "noNote": "The captain didn't write a note.",
+            "decide": {
+              "title": "Decision",
+              "accept": "Accept the dispute",
+              "acceptHint": "The rating stays stored but no longer counts in the captain's average or feedback count.",
+              "acceptOff": "Not available: there is no rating to leave out.",
+              "refuse": "Refuse the dispute",
+              "refuseHint": "The rating stays as it is and keeps counting.",
+              "note": "Decision note",
+              "notePlaceholder": "What did you find in the rating and the trip, and why did you decide this?",
+              "noteHint": "Required. Internal; never sent to the captain.",
+              "confirm": "Confirm decision",
+              "confirmAccept": "Confirm accepting the dispute",
+              "confirmRefuse": "Confirm refusing the dispute"
+            },
+            "captainSees": "What the captain will see in the app",
+            "captainSaw": "What the captain saw in the app",
+            "viewOnlyText": "You can only view this dispute. Accepting and refusing need the RideSupport.Manage permission.",
+            "decidedBy": "Decided by",
+            "decidedAt": "Decided at",
+            "decisionNote": "Decision note (internal)",
+            "internal": "The rider never learns of the dispute and still sees their rating. The decision note never reaches the captain.",
+            "done": {
+              "accept": "Dispute {{id}} accepted; this rating won't count.",
+              "refuse": "Dispute {{id}} refused."
+            }
+          }
+        },
+        "localData": "Sample data",
+        "refresh": "Refresh",
+        "retry": "Try again",
+        "close": "Close",
+        "listLabel": "Lost items and complaints",
+        "openCase": "Open case {{id}}",
+        "openTrip": "Open trip #{{id}}",
+        "captainShort": "Captain: {{name}}",
+        "notTaken": "Not taken yet",
+        "closedByOwner": "Closed by the reporter",
+        "order": "New cases first, the oldest on top.",
+        "note": "This page is for after-trip cases only. Emergencies during a trip are in the SOS center.",
+        "strip": {
+          "one": "1 new case nobody has taken",
+          "many": "{{count}} new cases nobody has taken",
+          "text": "The oldest has been open for {{age}}.",
+          "open": "Open case"
+        },
+        "kpi": {
+          "label": "Case summary",
+          "open": "New",
+          "openHint": "Nobody has taken them yet",
+          "inReview": "In review",
+          "inReviewHint": "Taken by a team member",
+          "lostItems": "Open lost items",
+          "lostItemsHint": "Lost-item cases not closed",
+          "complaints": "Open complaints",
+          "complaintsHint": "Complaints not closed"
+        },
+        "filters": {
+          "label": "Case status",
+          "active": "Active",
+          "open": "New",
+          "in_review": "In review",
+          "resolved": "Closed",
+          "all": "All"
+        },
+        "kinds": {
+          "label": "Case type",
+          "all": "All types",
+          "lost_item": "Lost items",
+          "complaint": "Complaints"
+        },
+        "cols": {
+          "case": "Case",
+          "kind": "Type",
+          "reporter": "Reported by",
+          "description": "Description",
+          "trip": "Trip",
+          "answer": "Captain's answer",
+          "status": "Status",
+          "handler": "Handled by",
+          "openedAt": "Opened",
+          "open": "Open"
+        },
+        "kind": {
+          "lost_item": "Lost item",
+          "complaint": "Complaint"
+        },
+        "role": {
+          "rider": "Rider",
+          "driver": "Captain"
+        },
+        "status": {
+          "open": "New",
+          "in_review": "In review",
+          "resolved": "Closed"
+        },
+        "answer": {
+          "found": "Found it",
+          "not_found": "Didn't find it",
+          "none": "No answer yet"
+        },
+        "outcome": {
+          "returned": "Returned",
+          "not_found": "Not found",
+          "not_needed": "No longer needed",
+          "action_taken": "Action taken",
+          "no_action": "No action",
+          "withdrawn": "Withdrawn",
+          "other": "Other"
+        },
+        "outcomeHint": {
+          "returned": "The item reached its owner",
+          "not_found": "Neither the captain nor the team found it",
+          "not_needed": "The owner no longer needs it",
+          "action_taken": "Action was taken against the other party",
+          "no_action": "Reviewed; no action needed",
+          "withdrawn": "The reporter withdrew it",
+          "other": "Explain what happened in the note"
+        },
+        "category": {
+          "driver_behavior": "Captain's behavior",
+          "unsafe_driving": "Unsafe driving",
+          "vehicle_condition": "Vehicle condition",
+          "wrong_route": "Wrong route",
+          "fare_issue": "Fare",
+          "rider_behavior": "Rider's behavior",
+          "vehicle_damage": "Vehicle damage",
+          "other": "Other"
+        },
+        "age": {
+          "minutes": "{{n}} min",
+          "hours": "{{n}} h",
+          "days": "{{n}} d"
+        },
+        "empty": {
+          "active": {
+            "title": "No cases waiting",
+            "text": "Lost items and complaints show here as soon as a rider or captain opens them in the app."
+          },
+          "other": {
+            "title": "No cases match these filters",
+            "text": "Change the status or the type to see other cases."
+          }
+        },
+        "pager": {
+          "label": "Case pages",
+          "prev": "Previous page",
+          "next": "Next page",
+          "of": "Page {{page}} of {{pages}}"
+        },
+        "blocker": {
+          "forbidden": {
+            "title": "You can't view lost items and complaints",
+            "text": "You need the RideSupport.View permission. Contact your administrator."
+          },
+          "unavailable": {
+            "title": "Lfeen Ride is unavailable",
+            "text": "Couldn't reach the Lfeen Ride service. Try again shortly."
+          },
+          "error": {
+            "title": "Couldn't load the cases",
+            "text": "Something went wrong. Try again."
+          },
+          "notFound": {
+            "title": "Case not found",
+            "text": "The link may be wrong."
+          }
+        },
+        "errors": {
+          "unavailable": "Lfeen Ride is unavailable right now.",
+          "forbidden": "You don't have permission for this action.",
+          "outcomeInvalid": "This outcome doesn't fit the case type.",
+          "outcomeRequired": "Choose an outcome.",
+          "noteRequired": "Write a closing note.",
+          "noteTooLong": "The note is longer than 1000 characters.",
+          "closed": "This case was already closed.",
+          "notFound": "Case not found.",
+          "network": "Couldn't connect. Check your network and try again.",
+          "general": "Something went wrong. Try again."
+        },
+        "detail": {
+          "pageTitle": "Case details",
+          "back": "Back to cases",
+          "title": "Case",
+          "openedAt": "Opened {{when}} ({{age}} ago)",
+          "tripRef": "on trip #{{id}}",
+          "chat": "Chat",
+          "takeCta": "Take",
+          "resolveCta": "Close case",
+          "viewOnly": "View only",
+          "taken": "Case {{id}} taken",
+          "report": "Report",
+          "complaintPrivate": "The other party can't see this complaint and doesn't know about it.",
+          "fareNoRefund": "Fare complaints are recorded only. No refunds until the finance decisions are made.",
+          "chatOpen": "The rider–captain chat is open while the case is open.",
+          "chatOpenUntil": "The rider–captain chat is open until {{when}}, or until the case is closed.",
+          "answer": "Captain's answer",
+          "answeredAt": "The captain answered {{when}} and can change it while the case is open.",
+          "answerHint": "The captain answers in the app with \"Found it\" or \"Didn't find it\".",
+          "route": "Trip route",
+          "handling": "Follow-up",
+          "reporter": "Reported by",
+          "openedLabel": "Opened",
+          "takenBy": "Taken by",
+          "outcome": "Outcome",
+          "resolvedBy": "Closed by",
+          "resolutionNote": "Internal note",
+          "trip": "Trip",
+          "rider": "Rider",
+          "captain": "Captain",
+          "reporterTag": "Reporter",
+          "openTrip": "Open trip page",
+          "noTrip": "The trip details didn't arrive.",
+          "internal": "The closing note is internal and never reaches the rider or captain app.",
+          "resolve": {
+            "title": "Close case {{id}}",
+            "body": "Choose the outcome and describe what happened. Closing ends the chat at once; the app gets the outcome, never the note.",
+            "outcome": "Outcome",
+            "note": "Internal note",
+            "notePlaceholder": "What happened, who you contacted, and what was agreed?",
+            "noteHint": "Required. Never sent to the app.",
+            "cancel": "Cancel",
+            "confirm": "Close case",
+            "done": "Case {{id}} closed"
+          }
         }
       },
       "safety": {
@@ -2231,6 +2868,154 @@
         }
       },
       "trips": {
+        "chat": {
+          "tab": "Reports",
+          "button": "Chat",
+          "title": "Trip chat",
+          "close": "Close",
+          "rider": "Rider",
+          "captain": "Captain",
+          "captainN": "Captain {{n}}",
+          "captainsLabel": "Captains’ chats",
+          "currentCaptain": "Current",
+          "previousCaptain": "Earlier",
+          "today": "Today",
+          "openReports": "Open reports: {{n}}",
+          "hasSos": "Has an SOS",
+          "readOnlyChip": "Read only",
+          "readOnly": "Admins can’t send in a trip chat. Messages and photos are deleted after 90 days.",
+          "reportedHere": "Reported messages in this chat: {{n}}",
+          "jump": "Go to it",
+          "reported": "Reported",
+          "reportedMany": "Reported ({{n}})",
+          "quickReply": "Quick reply",
+          "photo": "Photo",
+          "photoOpen": "Enlarge photo",
+          "photoFailed": "Couldn’t load the photo",
+          "read": "Read",
+          "noConversations": "No chat started on this trip.",
+          "noMessages": "No messages in this chat.",
+          "roles": {
+            "rider": "Rider",
+            "driver": "Captain"
+          },
+          "reasons": {
+            "abusive": "Abusive language",
+            "harassment": "Harassment",
+            "spam": "Spam or ads",
+            "other": "Other"
+          },
+          "state": {
+            "private": {
+              "title": "This chat is private",
+              "text": "Admins see a rider–captain chat only on a trip with a message report or an SOS. This trip has neither."
+            },
+            "forbidden": {
+              "title": "You don’t have access to the chat",
+              "text": "The chat needs the permission to view Lfeen Ride trips."
+            },
+            "unavailable": {
+              "title": "Lfeen Ride is unavailable right now",
+              "text": "The chat can’t be shown at the moment. Try again shortly."
+            },
+            "notFound": {
+              "title": "Trip not found",
+              "text": "This trip or its chat wasn’t found."
+            },
+            "error": {
+              "title": "Couldn’t load the chat",
+              "text": "Something went wrong while loading the chat. Try again."
+            }
+          },
+          "errors": {
+            "private": "This chat is private: the trip has no report and no SOS.",
+            "filterInvalid": "The reports filter isn’t valid.",
+            "noteTooLong": "The note is longer than 500 characters.",
+            "reportNotFound": "This report no longer exists.",
+            "notFound": "Not found.",
+            "unavailable": "Lfeen Ride is unavailable right now.",
+            "forbidden": "You don’t have permission for this.",
+            "network": "Couldn’t reach the server. Check the connection and try again.",
+            "general": "Something went wrong. Try again."
+          }
+        },
+        "reports": {
+          "subtitle": "Reports riders and captains made on trip-chat messages.",
+          "kpi": {
+            "label": "Report counts",
+            "open": "Open reports",
+            "oldest": "Oldest open report",
+            "reviewed": "Reviewed"
+          },
+          "filters": {
+            "label": "Status",
+            "open": "Open",
+            "reviewed": "Reviewed",
+            "all": "All"
+          },
+          "order": {
+            "open": "Oldest first",
+            "reviewed": "Latest reviewed first",
+            "all": "Open first"
+          },
+          "status": {
+            "open": "Awaiting review",
+            "reviewed": "Reviewed"
+          },
+          "listLabel": "Trip-chat message reports",
+          "cols": {
+            "trip": "Trip",
+            "reporter": "Reporter",
+            "message": "Message",
+            "reason": "Reason",
+            "status": "Status",
+            "reviewer": "Reviewer",
+            "time": "Time"
+          },
+          "from": "Sent by: {{role}}",
+          "openReport": "Open the report on trip {{id}}",
+          "pageOf": "Page {{page}} of {{pages}}",
+          "empty": {
+            "open": {
+              "title": "No reports awaiting review",
+              "text": "New reports show here as soon as they arrive."
+            },
+            "other": {
+              "title": "No reports",
+              "text": "No reports with this status."
+            }
+          },
+          "info": "This tab shows reports on trip-chat messages only. General rider and captain complaints have the support page.",
+          "blocker": {
+            "forbidden": {
+              "title": "You don’t have access to reports",
+              "text": "This page needs the permission to view Lfeen Ride trips. Ask your system admin to grant it."
+            },
+            "unavailable": {
+              "title": "Lfeen Ride is unavailable right now",
+              "text": "Reports can’t be shown at the moment. Try again shortly."
+            },
+            "error": {
+              "title": "Couldn’t load reports",
+              "text": "Something went wrong while loading reports. Try again."
+            }
+          },
+          "panel": {
+            "title": "Report on a message",
+            "message": "The reported message",
+            "photoInChat": "A photo, shown in the chat",
+            "openChat": "Open the full chat",
+            "reporterNote": "Reporter’s note",
+            "reviewedBy": "Reviewed by {{name}} · {{time}}",
+            "noteLabel": "Internal note",
+            "optional": "(optional)",
+            "notePlaceholder": "E.g. Contacted the captain and warned them.",
+            "noteHint": "Not sent to the rider or captain. Your name and the review time are saved with it.",
+            "confirm": "Confirm review",
+            "viewOnly": "Reviewing needs the permission to manage Lfeen Ride trips.",
+            "done": "The report on trip {{id}} was reviewed."
+          }
+        },
         "title": "Trips",
         "subtitle": "Every trip on the platform, newest first. Times are Riyadh time.",
         "localData": "Sample data",
@@ -2396,7 +3181,10 @@
             "commission": "Lfeen commission",
             "driverNet": "Captain's net",
             "charged": "Charged",
-            "notCharged": "Not charged yet"
+            "notCharged": "Not charged yet",
+            "rule": "Commission rule",
+            "notChargedHint": "The trip didn't complete, so no commission is charged yet. The rule fixed on it applies once it completes.",
+            "beforeCommission": "This trip was requested before commissions were worked out, so it has no commission breakdown."
           },
           "ago": { "seconds": "{{n}} sec ago", "minutes": "{{n}} min ago" },
           "history": "Trip history",
@@ -2418,6 +3206,8 @@
           "ratingSkipped": "The rider skipped the rating.",
           "ratingLater": "The rating shows after the trip ends.",
           "ratingNone": "The rider didn't rate this trip.",
+          "excluded": "Doesn't count in the captain's average · {{reason}}",
+          "excludedAt": "Excluded {{when}}",
           "blocker": {
             "notFound": { "title": "We couldn't find this trip", "text": "The link may be wrong. Look the trip up in the list." },
             "forbidden": { "title": "You don't have access to this trip", "text": "This page needs the permission to view Lfeen Ride trips." },
@@ -2602,6 +3392,193 @@
           "forbidden": "You don't have permission to add a price version.",
           "network": "Couldn't connect. Check your network and try again.",
           "general": "Something went wrong. Try again."
+        }
+      },
+      "commission": {
+        "title": "Lfeen commission",
+        "subtitle": "Lfeen's share of every completed trip, taken from the fare before VAT. When several rules match a trip, the narrowest one applies.",
+        "localData": "Sample data",
+        "retry": "Try again",
+        "close": "Close",
+        "new": "New rule",
+        "needsPermission": "Adding rules needs the manage-pricing permission.",
+        "viewOnly": "View only",
+        "blocker": {
+          "unavailable": { "title": "Lfeen Ride is unavailable right now", "text": "The commission rules can't be shown now. Try again shortly." },
+          "forbidden": { "title": "You can't view the commission", "text": "This page needs permission to view Lfeen Ride pricing." },
+          "error": { "title": "Couldn't load the commission rules", "text": "Check your connection and try again." }
+        },
+        "noDefault": {
+          "title": "There's no platform default.",
+          "text": "Trips that no zone or category rule matches are charged no commission.",
+          "add": "Add the platform default"
+        },
+        "summary": {
+          "label": "Commission summary",
+          "default": "Platform default",
+          "since": "Since {{date}}",
+          "none": "None",
+          "emptyCells": "Cells with no commission: {{n}} of {{total}}",
+          "narrower": "Narrower rules running",
+          "covers": "Govern {{n}} of {{total}} cells",
+          "scheduled": "Scheduled changes",
+          "nearest": "Next on {{date}}",
+          "range": "Commission range now",
+          "rangeHint": "Across all zones and categories"
+        },
+        "tabs": { "coverage": "Coverage", "rules": "Rules" },
+        "matrix": {
+          "show": "Show",
+          "percent": "Percent",
+          "trip": "Commission on a trip of {{fare}}",
+          "search": "Search zones",
+          "exceptionsOnly": "Exceptions only",
+          "count": "{{z}} of {{zt}} zones · {{c}} of {{ct}} categories",
+          "noOptions": "No zones or categories yet",
+          "noOptionsHint": "Add zones and categories on the zones & categories page first.",
+          "caption": "The commission each category pays in each zone, and where it comes from",
+          "otherCategories": "{{n}} other categories",
+          "otherZones": "{{n}} other zones",
+          "otherZonesHint": "follow the platform default and the category rules as they are",
+          "hiddenHits": "{{n}} of them change with the new rule",
+          "showAll": "Show all",
+          "scheduled": "Scheduled change",
+          "noZone": "No zone matches that name.",
+          "net": "Captain's net {{v}}",
+          "none": "No rule",
+          "own": "● Own rule",
+          "default": "Default",
+          "fromAll": "↑ {{from}} · for all"
+        },
+        "legend": {
+          "own": "Rule of its own",
+          "inherited": "From a broader rule",
+          "scheduled": "Scheduled change",
+          "none": "No rule (no commission)"
+        },
+        "inspector": {
+          "title": "Selected cell",
+          "restHint": "{{names}}: one commission for all of them, since no rule names any of them.",
+          "own": "A rule of its own",
+          "from": "From {{from}}",
+          "none": "No rule matches, so no commission is charged.",
+          "order": "Order of precedence",
+          "noRule": "None",
+          "tripBeforeVat": "Trip of {{fare}}",
+          "beforeVat": "before VAT",
+          "next": "From {{date}}, the {{scope}} rule (v{{v}}) applies at {{percent}}.",
+          "newVersion": "New version for this cell",
+          "addOwn": "Rule just for this cell"
+        },
+        "ladder": { "zone": "Zone {{name}}", "category": "Category {{name}}" },
+        "scope": {
+          "allTrips": "All trips",
+          "platform": "Platform default",
+          "zone": "Zone",
+          "category": "Category",
+          "zone_category": "Zone & category"
+        },
+        "groups": {
+          "platform": { "title": "Platform default", "hint": "Applies to any trip no narrower rule governs." },
+          "zone": { "title": "Zones", "hint": "Applies to every category in the zone." },
+          "category": { "title": "Categories", "hint": "Applies to the category in every zone." },
+          "zone_category": { "title": "Zone & category", "hint": "The narrowest: one category in one zone." }
+        },
+        "rules": {
+          "filter": "Scope",
+          "all": "All",
+          "versions": "Versions: {{n}}",
+          "notStarted": "Not started",
+          "nextOn": "v{{v}} starts {{date}}",
+          "reach": "Governs {{n}} cells",
+          "noReach": "Governs no cell now",
+          "history": "History",
+          "newVersion": "New version",
+          "first": "First version",
+          "noChange": "Same numbers",
+          "emptyGroup": "No rules in this scope."
+        },
+        "state": { "current": "Running", "scheduled": "Scheduled", "past": "Past" },
+        "fields": {
+          "zone": "Zone",
+          "category": "Category",
+          "allZones": "All zones",
+          "allCategories": "All categories",
+          "percent": "Percent",
+          "fixed": "Fixed amount added",
+          "minimum": "Minimum",
+          "maximum": "Maximum",
+          "noCap": "No cap",
+          "percentShort": "Percent",
+          "fixedShort": "Fixed",
+          "minimumShort": "Min",
+          "maximumShort": "Max"
+        },
+        "terms": { "min": "min {{v}}", "max": "max {{v}}" },
+        "form": {
+          "title": "New rule",
+          "titleVersion": "New version of the rule",
+          "subtitle": "Saved as a new version of its scope; earlier versions are never edited.",
+          "appliesTo": "Applies to: {{scope}}",
+          "willBe": "Saves as v{{v}}",
+          "runningNow": "running now: v{{v}} at {{percent}}",
+          "firstInScope": "first rule in this scope",
+          "formula": "Commission = percent × fare before VAT + fixed amount, then the minimum, then the maximum, and never more than the fare before VAT.",
+          "when": "Starts",
+          "now": "Now",
+          "later": "Later",
+          "at": "Start date",
+          "time": "Time",
+          "riyadhTime": "Riyadh time.",
+          "save": "Save version",
+          "cancel": "Cancel",
+          "note": "A version can't be edited or deleted once saved."
+        },
+        "impact": {
+          "incomplete": "Complete the numbers to see the rule's effect.",
+          "titleNow": "Effect once saved:",
+          "titleLater": "Effect when the version starts:",
+          "text": "Governs {{reach}} cells; the commission changes in {{changed}} of them.",
+          "shielded": "{{n}} cells stay on a narrower rule and don't change."
+        },
+        "preview": {
+          "title": "Example trip · {{scope}}",
+          "fare": "Example fare, VAT included",
+          "now": "Now",
+          "after": "After this version",
+          "beforeVat": "Fare before VAT",
+          "vat": "VAT",
+          "commission": "Lfeen commission",
+          "net": "Captain's net",
+          "noRuleNow": "No rule matches this trip now.",
+          "fixNumbers": "Fix the numbers to see the preview.",
+          "same": "This trip's commission doesn't change.",
+          "up": "The commission rises",
+          "upTail": " and the captain's net falls by the same.",
+          "down": "The commission falls",
+          "downTail": " and the captain's net rises by the same."
+        },
+        "toast": {
+          "saved": "Commission rule saved ({{scope}}); it's running now.",
+          "scheduled": "Commission rule scheduled ({{scope}})."
+        },
+        "errors": {
+          "unavailable": "Lfeen Ride is unavailable right now.",
+          "valueInvalid": "A percent or amount is out of range.",
+          "maxBelowMin": "The maximum can't be below the minimum.",
+          "effectiveFromInvalid": "Pick a time that hasn't passed.",
+          "zoneNotFound": "This zone doesn't exist.",
+          "categoryNotFound": "This category doesn't exist.",
+          "versionConflict": "Another admin saved a version of this scope at the same moment. The list is refreshed; try again.",
+          "forbidden": "You don't have permission to add commission rules.",
+          "network": "Couldn't connect. Check your network and try again.",
+          "general": "Something went wrong. Try again.",
+          "percentRequired": "The percent is required.",
+          "percentInvalid": "A percent from 0 to 100, with at most two decimals.",
+          "amountInvalid": "An amount from 0 to 10,000, with at most two decimals."
+        },
+        "notes": {
+          "fixedOnTrip": "The commission is fixed on a trip when it's requested, so changing a rule doesn't change trips requested before. It's charged on completed trips only."
         }
       }
     },
@@ -7764,7 +8741,8 @@
         "source": {
           "all": "All sources",
           "host": "Host",
-          "worker": "Worker"
+          "worker": "Worker",
+          "driver": "Captain"
         }
       },
       "clientStatus": {
@@ -7861,6 +8839,7 @@
         "partiesTitle": "Parties",
         "accountRole": "Account (business)",
         "accountUnknown": "Not specified",
+        "rideCaptain": "Lfeen Ride captain",
         "problemBody": "Hello LFEEN team, I have an issue updating November prices. I changed the price in the host app, but the update does not appear in search results. Please help urgently as this affects upcoming bookings.",
         "problemAttachmentNote": "I attached a screenshot showing the issue from my dashboard.",
         "attachmentsTitle": "Attached files ({{count}})",
@@ -9907,6 +10886,7 @@
       "saved": "Period saved",
       "errors": {
         "duration": "The duration must be a whole number above zero",
+        "durationMax": "The duration cannot be longer than {{max}} days",
         "price": "The price must be greater than zero",
         "discountValue": "The discount must be greater than zero",
         "discountPercentMax": "The discount percentage must be below 100%",

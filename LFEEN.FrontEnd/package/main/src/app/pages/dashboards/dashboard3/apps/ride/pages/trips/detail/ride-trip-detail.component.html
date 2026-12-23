@@ -43,6 +43,9 @@
           </p>
         </div>
         <div class="rtd-actions">
+          <button type="button" class="rd-btn rd-btn-ghost rtd-chat-btn" [attr.aria-expanded]="chatOpen()" (click)="openChat()">
+            <i-tabler name="message-circle" class="icon-16" aria-hidden="true"></i-tabler>{{ 'd3.ride.trips.chat.button' | translate }}
+          </button>
           <button type="button" class="rd-btn rd-btn-ghost rtd-copy" [class.is-copied]="copied()" (click)="copyId()">
             <i-tabler [name]="copied() ? 'check' : 'copy'" class="icon-16" aria-hidden="true"></i-tabler>
             <span aria-live="polite">{{ (copied() ? 'd3.ride.trips.detail.copied' : 'd3.ride.trips.detail.copy') | translate }}</span>
@@ -204,7 +207,24 @@
                 @if (m.vatHalalas !== null) { <div><dt>{{ 'd3.ride.trips.detail.money.vat' | translate }}</dt><dd>{{ fare(m.vatHalalas) }}</dd></div> }
                 @if (m.commissionHalalas !== null) { <div><dt>{{ 'd3.ride.trips.detail.money.commission' | translate }}</dt><dd>{{ fare(m.commissionHalalas) }}</dd></div> }
                 @if (m.driverNetHalalas !== null) { <div class="is-strong"><dt>{{ 'd3.ride.trips.detail.money.driverNet' | translate }}</dt><dd>{{ fare(m.driverNetHalalas) }}</dd></div> }
+                @if (m.commissionRuleScopeKey) {
+                  <div>
+                    <dt>{{ 'd3.ride.trips.detail.money.rule' | translate }}</dt>
+                    <dd>
+                      @if (canViewCommission() && m.commissionRuleId) {
+                        <button type="button" class="rtd-rule-link" (click)="openCommissionRule(m.commissionRuleId)">{{ commissionRuleText(m.commissionRuleScopeKey, m.commissionRuleVersion) }}</button>
+                      } @else {
+                        {{ commissionRuleText(m.commissionRuleScopeKey, m.commissionRuleVersion) }}
+                      }
+                    </dd>
+                  </div>
+                }
               </dl>
+              @if (!m.charged) {
+                <p class="rd-muted rtd-money-note">{{ 'd3.ride.trips.detail.money.notChargedHint' | translate }}</p>
+              }
+            } @else {
+              <p class="rd-muted rtd-money-note">{{ 'd3.ride.trips.detail.money.beforeCommission' | translate }}</p>
             }
           </section>
 
@@ -240,6 +260,19 @@
                 <strong>{{ rating.stars }}.0</strong>
                 @if (rating.ratedAtUtc) { <span class="rd-muted">· {{ time(rating.ratedAtUtc).time }}</span> }
               </div>
+              <!-- TAS-3679: the rating is kept but doesn't count in the captain's average -->
+              @if (rating.exclusionKey) {
+                <div class="rtd-excluded">
+                  <i-tabler name="ban" class="icon-16" aria-hidden="true"></i-tabler>
+                  <span>
+                    <strong>{{ 'd3.ride.trips.detail.excluded' | translate: { reason: exclusion(rating.exclusionKey) } }}</strong>
+                    @if (exclusionHint(rating.exclusionKey); as hint) { <span>{{ hint }}</span> }
+                    @if (rating.excludedAtUtc) {
+                      <span class="rd-muted">{{ 'd3.ride.trips.detail.excludedAt' | translate: { when: excludedWhen(rating.excludedAtUtc) } }}</span>
+                    }
+                  </span>
+                </div>
+              }
               @if (rating.tags.length) {
                 <div class="rtd-tags">@for (t of rating.tags; track t) { <span class="rtd-tag">{{ text('tag', t) }}</span> }</div>
               }
@@ -259,6 +292,12 @@
     }
   </div>
 </section>
+
+<!-- ═════ The trip's chat (TAS-3664) ═════ -->
+@if (chatOpen() && detail(); as d) {
+  <app-ride-trip-chat [tripId]="tripId()" [shortId]="shortId()" [riderName]="d.rider?.name ?? null" [captains]="captains()"
+                      [currentDriverId]="d.driver?.driverId ?? null" (closed)="closeChat()"></app-ride-trip-chat>
+}
 
 <!-- ═════ Emergency end: confirm with a reason ═════ -->
 @if (endOpen() && detail(); as d) {

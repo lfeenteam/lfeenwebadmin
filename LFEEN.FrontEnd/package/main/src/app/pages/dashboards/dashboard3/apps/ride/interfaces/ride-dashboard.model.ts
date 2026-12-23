@@ -7,6 +7,7 @@ export interface RideKpi {
   key: RideKpiKey | string;
   /** `unsupported` = not available yet (show "not available yet", never 0). */
   availability: 'ok' | 'unsupported' | string;
+  /** With availability `ok`, null = nothing to measure in the period (e.g. cancellation rate with no trips): show "—". */
   value: number | null;
   /** null = no comparison (e.g. online captains, or an empty previous period). */
   change: number | null;

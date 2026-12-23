@@ -141,6 +141,9 @@ function toMoney(raw: unknown): RideTripMoney | null {
     vatHalalas: h('vatHalalas'),
     commissionHalalas: h('commissionHalalas'),
     driverNetHalalas: h('driverNetHalalas'),
+    commissionRuleId: typeof m['commissionRuleId'] === 'string' && m['commissionRuleId'] ? m['commissionRuleId'] : null,
+    commissionRuleScopeKey: typeof m['commissionRuleScopeKey'] === 'string' && m['commissionRuleScopeKey'] ? m['commissionRuleScopeKey'] : null,
+    commissionRuleVersion: h('commissionRuleVersion'),
     charged: m['charged'] === true,
   };
 }
@@ -204,6 +207,8 @@ function toRating(raw: unknown): RideTripRating | null {
     comment: str(r['comment']),
     ratedAtUtc: str(r['ratedAtUtc']),
     skippedAtUtc: str(r['skippedAtUtc']),
+    exclusionKey: str(r['exclusionKey'])?.toLowerCase() ?? null,
+    excludedAtUtc: str(r['excludedAtUtc']),
   };
 }
 

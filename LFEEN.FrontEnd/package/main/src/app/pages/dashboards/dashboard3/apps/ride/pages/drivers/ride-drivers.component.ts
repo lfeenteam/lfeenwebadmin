@@ -3,11 +3,13 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, ParamMap, Params, Router } from '@angular/router';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { TablerIconsModule } from 'angular-tabler-icons';
-import { Subject, Subscription, of } from 'rxjs';
-import { catchError, distinctUntilChanged, map, switchMap } from 'rxjs/operators';
+import { Subject, Subscription, of, timer } from 'rxjs';
+import { catchError, distinctUntilChanged, filter as rxFilter, map, switchMap } from 'rxjs/operators';
 import {
   RIDE_DRIVERS_PAGE_SIZE, RIDE_DRIVERS_VIEWS, RideDriverFilter, RideDriverListItem, RideDriverPage, RideDriversView,
 } from '../../interfaces/ride-drivers.model';
+import { RIDE_LIVE_RULES, RideLivePage } from '../../interfaces/ride-live-drivers.model';
+import { RideLiveDriversApi } from '../../services/ride-live-drivers.service';
 import { RIDE_DRIVERS_LOCAL_DATA, RideDriversApi, RideDriversQueue } from '../../services/ride-drivers.service';
 import { parseRideDriversError } from '../../utils/ride-drivers-errors';
 
@@ -22,6 +24,9 @@ interface ListState {
 }
 
 const SEARCH_DEBOUNCE_MS = 350;
+
+/** A row's connection right now: from drivers/live; approved captains missing from it are offline. */
+export type RideRowLive = 'online' | 'trip' | 'busy' | 'offline';
 
 /** Tabs whose captains can be in different statuses: those rows show their status. */
 const MIXED_STATUS: ReadonlySet<RideDriverFilter> = new Set(['all', 'renewal_pending']);
@@ -45,7 +50,7 @@ export class RideDriversComponent implements OnInit {
   private queue = inject(RideDriversQueue);
   private route = inject(ActivatedRoute);
   private router = inject(Router);
-  private translate = inject(TranslateService);
+  readonly translate = inject(TranslateService);
   private destroyRef = inject(DestroyRef);
   private host: ElementRef<HTMLElement> = inject(ElementRef);
 
@@ -73,6 +78,23 @@ export class RideDriversComponent implements OnInit {
     const t = this.total();
     return t === null ? this.lastPageFull() : this.rows().length < t;
   });
+
+  /**
+   * TAS-3849 (captains view only): the working captains from drivers/live, refreshed every 15 s
+   * while the tab is visible. null until it answers, or when it can't (no permission, Ride off):
+   * the page then shows no live parts at all rather than wrong ones.
+   */
+  readonly isCaptains = this.view === 'captains';
+  /** The live map's API (TAS-3542), provided on the captains routes; absent = no live parts. */
+  private liveApi = inject(RideLiveDriversApi, { optional: true });
+  readonly live = signal<RideLivePage | null>(null);
+  private readonly liveById = computed(() => new Map((this.live()?.items ?? []).map((i) => [i.driverId, i])));
+  /** Zone code → name, from the live summary (it lists every active zone). */
+  private readonly zoneNames = computed(() => {
+    const ar = this.translate.currentLang !== 'en';
+    return new Map((this.live()?.summary.zones ?? []).map((z) => [z.code, (ar ? z.nameAr ?? z.nameEn : z.nameEn ?? z.nameAr) ?? z.code]));
+  });
+  private liveStarted = false;
 
   private readonly lastPageFull = signal(false);
   private loadedPage = 1;
@@ -135,6 +157,7 @@ export class RideDriversComponent implements OnInit {
       this.serviceReady = true;
       this.status.set('ready');
       this.listQuery$.next(this.state());
+      this.startLive();
       return;
     }
     this.status.set('loading');
@@ -151,12 +174,54 @@ export class RideDriversComponent implements OnInit {
           this.serviceReady = true;
           this.status.set('ready');
           this.listQuery$.next(this.state());
+          this.startLive();
         },
         error: (err) => {
           const e = parseRideDriversError(err);
           this.status.set(e.target === 'unavailable' ? 'unavailable' : e.target === 'forbidden' ? 'forbidden' : 'error');
         },
       });
+  }
+
+  /**
+   * Captains view: drivers/live now and every 15 s (skipped while the browser tab is hidden). A
+   * failed refresh keeps the last answer; a first failure leaves the live parts hidden.
+   */
+  private startLive(): void {
+    const api = this.liveApi;
+    if (!this.isCaptains || !api || this.liveStarted) return;
+    this.liveStarted = true;
+    const query = { status: 'all' as const, zone: null, search: '', pageNumber: 1, pageSize: RIDE_LIVE_RULES.pageSize };
+    timer(0, RIDE_LIVE_RULES.refreshMs)
+      .pipe(
+        rxFilter(() => typeof document === 'undefined' || !document.hidden),
+        switchMap(() => api.live(query).pipe(catchError(() => of(null)))),
+        takeUntilDestroyed(this.destroyRef)
+      )
+      .subscribe((snap) => {
+        if (snap) this.live.set(snap);
+      });
+  }
+
+  /** The row's connection now, or null when it doesn't apply (not approved, or no live data). */
+  liveOf(r: RideDriverListItem): RideRowLive | null {
+    if (!this.live() || r.statusKey !== 'approved') return null;
+    const d = this.liveById().get(r.driverId);
+    if (!d) return 'offline';
+    // "On a trip" only with a trip id; busy without one is just busy.
+    return d.availability === 'busy' ? (d.currentTripId ? 'trip' : 'busy') : 'online';
+  }
+
+  /** Busy captains that have a trip in progress (currentTripId), among those the page got. */
+  readonly onTrip = computed(() => (this.live()?.items ?? []).filter((i) => i.availability === 'busy' && !!i.currentTripId).length);
+
+  zoneName(code: string | null): string | null {
+    return code ? this.zoneNames().get(code) ?? code : null;
+  }
+
+  /** Documents completion colour: complete, partly done, or far from done. */
+  docsTone(pct: number): string {
+    return pct >= 100 ? 'is-ok' : pct >= 50 ? 'is-warn' : 'is-bad';
   }
 
   retryList(): void {

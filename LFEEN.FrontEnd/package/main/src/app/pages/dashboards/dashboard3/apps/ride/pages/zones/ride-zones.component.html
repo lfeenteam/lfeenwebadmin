@@ -386,7 +386,7 @@
                 <span class="rz-hint">{{ 'd3.ride.zones.form.radiusRange' | translate }}</span>
               </div>
               <div class="rz-radius-row">
-                <input type="range" class="rz-range" min="0.5" max="200" step="0.5" [value]="rangeValue()" (input)="onRange($event)"
+                <input type="range" class="rz-range" min="0.5" max="200" step="0.5" [value]="rangeValue()" [style.--rz-p]="rangeFill()" (input)="onRange($event)"
                        [attr.aria-label]="'d3.ride.zones.form.radiusSlider' | translate">
                 <span class="rz-unit-input">
                   <input id="rz-radius" class="rz-input rz-ltr" formControlName="radiusKm" inputmode="decimal"

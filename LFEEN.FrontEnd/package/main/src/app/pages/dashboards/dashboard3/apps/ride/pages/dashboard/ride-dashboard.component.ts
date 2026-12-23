@@ -121,9 +121,12 @@ export class RideDashboardComponent {
   }
 
   private kpiView(key: string, kpi: RideKpi | null, period: RideDashboardPeriod) {
-    const unsupported = !kpi || kpi.availability !== 'ok' || kpi.value === null;
+    // `unsupported` = the server can't compute this KPI yet (e.g. the commission).
+    // `empty` = supported, but nothing to measure in the period (e.g. a cancellation rate with no trips): "—", not "not available yet".
+    const unsupported = !kpi || kpi.availability !== 'ok';
+    const empty = !unsupported && (kpi!.value === null || kpi!.value === undefined);
     let value = '';
-    if (!unsupported) {
+    if (!unsupported && !empty) {
       const n = kpi!.value as number;
       value =
         key === 'cancellation_rate'
@@ -133,7 +136,7 @@ export class RideDashboardComponent {
 
     let delta: string | null = null;
     let deltaTone: Tone = 'neutral';
-    if (!unsupported && kpi!.change !== null) {
+    if (!unsupported && !empty && kpi!.change !== null && kpi!.change !== undefined) {
       const c = kpi!.change;
       const sign = c > 0 ? '+' : c < 0 ? '-' : '';
       const abs = Math.abs(c).toLocaleString('en-US', { maximumFractionDigits: 1 });
@@ -144,8 +147,8 @@ export class RideDashboardComponent {
     }
 
     const compareKey = key === 'online_captains' ? 'liveNow' : COMPARE_KEY[period];
-    const pointsUnit = !unsupported && kpi!.changeUnit === 'points';
-    return { unsupported, value, delta, deltaTone, compareKey, pointsUnit };
+    const pointsUnit = !unsupported && !empty && kpi!.changeUnit === 'points';
+    return { unsupported, empty, value, delta, deltaTone, compareKey, pointsUnit };
   }
 
   /** "3 minutes", "2 hours", "1 day" since a UTC time; null when unknown. */

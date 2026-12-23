@@ -183,6 +183,11 @@ i-tabler {
   color: var(--d3-text-3);
 }
 
+// Supported KPI with nothing to measure in the period (e.g. cancellation rate with no trips).
+.ride-kpi-empty {
+  color: var(--d3-text-3);
+}
+
 // "Not available yet" (e.g. Lfeen commission until the money decisions): never shown as 0.
 .ride-kpi-na {
   font-size: 18px;

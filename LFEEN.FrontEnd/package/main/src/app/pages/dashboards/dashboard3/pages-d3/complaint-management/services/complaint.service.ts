@@ -255,6 +255,8 @@ export class ComplaintService {
       lastAgentReplyAtUtc: t.lastAgentReplyAtUtc ?? null,
       // Worker tickets stay type 'host' — reply/status/assign work exactly the same.
       isFromWorker: t.isFromWorker === true,
+      // TAS-3545: captain tickets stay type 'host' too — reply/status/assign are the same.
+      isFromDriver: t.isFromDriver === true,
       sourceName: t.sourceName ?? null,
     };
   }

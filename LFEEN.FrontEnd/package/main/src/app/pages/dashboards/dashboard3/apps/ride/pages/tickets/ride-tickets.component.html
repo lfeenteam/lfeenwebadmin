@@ -1,0 +1,137 @@
+<section class="rs" [attr.aria-busy]="status() === 'loading'">
+  <div class="rs-inner">
+    <header class="rs-head">
+      <div class="rs-titles">
+        <div class="rs-title-row">
+          <h2 class="rs-title">{{ 'd3.ride.tickets.title' | translate }}</h2>
+          @if (refreshing() || (status() === 'loading' && data())) { <span class="rd-spinner is-dark" aria-hidden="true"></span> }
+        </div>
+        <p class="rs-sub">{{ 'd3.ride.tickets.subtitle' | translate }}</p>
+      </div>
+      <div class="rs-head-actions">
+        <button type="button" class="rd-btn rd-btn-ghost rd-btn-sm" (click)="load(true)" [disabled]="status() === 'loading' || refreshing()">
+          <i-tabler name="refresh" class="icon-16" aria-hidden="true"></i-tabler>{{ 'd3.ride.tickets.refresh' | translate }}
+        </button>
+      </div>
+    </header>
+
+    @if (status() === 'loading' && !data()) {
+      <div class="rs-skeleton" aria-hidden="true">
+        <span class="rd-skel rs-skel-table"></span>
+      </div>
+    } @else if (status() !== 'ready' && status() !== 'loading') {
+      <div class="rd-card rd-blocker" role="alert">
+        <span class="rd-blocker-icon" [attr.data-tone]="status()" aria-hidden="true">
+          <i-tabler [name]="status() === 'forbidden' ? 'lock' : status() === 'unavailable' ? 'plug-connected-x' : 'alert-triangle'" class="icon-24"></i-tabler>
+        </span>
+        <h2>{{ 'd3.ride.tickets.blocker.' + status() + '.title' | translate }}</h2>
+        <p>{{ 'd3.ride.tickets.blocker.' + status() + '.text' | translate }}</p>
+        @if (status() !== 'forbidden') {
+          <button type="button" class="rd-btn" (click)="load()">
+            <i-tabler name="refresh" class="icon-16" aria-hidden="true"></i-tabler>{{ 'd3.ride.tickets.retry' | translate }}
+          </button>
+        }
+      </div>
+    } @else {
+      <section class="rd-card rs-card">
+        <div class="rs-card-head rtk-head">
+          <div class="rs-tabs" role="tablist" [attr.aria-label]="'d3.ride.tickets.views.label' | translate">
+            @for (v of views; track v) {
+              <button type="button" class="rs-tab" role="tab" [attr.aria-selected]="view() === v" (click)="setView(v)">
+                {{ 'd3.ride.tickets.views.' + v | translate }}
+                @if (view() === v && total() > 0) { <span class="rs-count">{{ total() }}</span> }
+              </button>
+            }
+          </div>
+          <form class="rtk-search" role="search" (submit)="$event.preventDefault(); submitSearch()">
+            <i-tabler name="search" class="icon-16" aria-hidden="true"></i-tabler>
+            <input id="ride-tickets-search" type="search" name="q" [(ngModel)]="searchText" autocomplete="off"
+                   [placeholder]="'d3.ride.tickets.searchPlaceholder' | translate"
+                   [attr.aria-label]="'d3.ride.tickets.searchPlaceholder' | translate" />
+            @if (search()) {
+              <button type="button" class="rd-icon-btn" (click)="clearSearch()" [attr.aria-label]="'d3.ride.tickets.clearSearch' | translate">
+                <i-tabler name="x" class="icon-16" aria-hidden="true"></i-tabler>
+              </button>
+            }
+          </form>
+        </div>
+
+        @if (items().length) {
+          <div class="rs-scroll">
+            <table class="rs-table rtk-table">
+              <caption class="rd-sr">{{ 'd3.ride.tickets.listLabel' | translate }}</caption>
+              <thead>
+                <tr>
+                  <th scope="col">{{ 'd3.ride.tickets.cols.ticket' | translate }}</th>
+                  <th scope="col">{{ 'd3.ride.tickets.cols.captain' | translate }}</th>
+                  <th scope="col">{{ 'd3.ride.tickets.cols.subject' | translate }}</th>
+                  <th scope="col">{{ 'd3.ride.tickets.cols.department' | translate }}</th>
+                  <th scope="col">{{ 'd3.ride.tickets.cols.priority' | translate }}</th>
+                  <th scope="col">{{ 'd3.ride.tickets.cols.status' | translate }}</th>
+                  <th scope="col">{{ 'd3.ride.tickets.cols.assignee' | translate }}</th>
+                  <th scope="col">{{ 'd3.ride.tickets.cols.updatedAt' | translate }}</th>
+                  <th scope="col"><span class="rd-sr">{{ 'd3.ride.tickets.cols.open' | translate }}</span></th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (t of items(); track t.externalId) {
+                  <tr [class]="tone(t)" tabindex="0"
+                      [attr.aria-label]="'d3.ride.tickets.openTicket' | translate: { id: t.ticketNumber }"
+                      (click)="open(t)" (keydown)="onRowKey($event, t)">
+                    <td><span class="rs-ref">{{ t.ticketNumber }}</span></td>
+                    <td>
+                      <div class="rs-who">
+                        <span class="rs-avatar is-driver" aria-hidden="true">{{ initials(t.createdByName) }}</span>
+                        <span class="rs-who-text">
+                          <strong dir="auto">{{ t.createdByName || '—' }}</strong>
+                          <span>{{ t.sourceName || ('d3.complaints.hostFilters.source.driver' | translate) }}</span>
+                        </span>
+                      </div>
+                    </td>
+                    <td><strong class="rtk-subject" dir="auto" [attr.title]="t.subject">{{ t.subject || '—' }}</strong></td>
+                    <td>{{ t.departmentName || '—' }}</td>
+                    <td><span [class]="'rtk-priority is-' + (t.priority || '').toString().toLowerCase()">{{ t.priorityName || '—' }}</span></td>
+                    <td><span [class]="'rs-status ' + tone(t)">{{ statusLabel(t) }}</span></td>
+                    <td>
+                      @if (t.assignedAdminName) { <span dir="auto">{{ t.assignedAdminName }}</span> }
+                      @else { <span class="rd-muted">{{ 'd3.ride.tickets.notAssigned' | translate }}</span> }
+                    </td>
+                    <td>
+                      <span class="rs-stack"><strong [attr.title]="time(t).full">{{ time(t).time }}</strong>
+                        @if (time(t).day) { <span>{{ time(t).day }}</span> }
+                      </span>
+                    </td>
+                    <td><div class="rs-row-actions"><i-tabler name="chevron-left" class="icon-18 rs-go rd-flip" aria-hidden="true"></i-tabler></div></td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        } @else {
+          <div class="rs-empty">
+            <span class="rs-empty-icon" aria-hidden="true"><i-tabler name="message-2" class="icon-24"></i-tabler></span>
+            <strong>{{ (search() ? 'd3.ride.tickets.empty.search.title' : 'd3.ride.tickets.empty.' + view() + '.title') | translate }}</strong>
+            <span>{{ (search() ? 'd3.ride.tickets.empty.search.text' : 'd3.ride.tickets.empty.' + view() + '.text') | translate }}</span>
+          </div>
+        }
+
+        <div class="rs-foot">
+          <span>{{ 'd3.ride.tickets.order' | translate }}</span>
+          @if (totalPages() > 1) {
+            <nav class="rs-pager" [attr.aria-label]="'d3.ride.tickets.pager.label' | translate">
+              <button type="button" class="rd-icon-btn" (click)="goPage(pageNumber() - 1)" [disabled]="pageNumber() <= 1" [attr.aria-label]="'d3.ride.tickets.pager.prev' | translate">
+                <i-tabler name="chevron-right" class="icon-16 rd-flip" aria-hidden="true"></i-tabler>
+              </button>
+              <span>{{ 'd3.ride.tickets.pager.of' | translate: { page: pageNumber(), pages: totalPages() } }}</span>
+              <button type="button" class="rd-icon-btn" (click)="goPage(pageNumber() + 1)" [disabled]="pageNumber() >= totalPages()" [attr.aria-label]="'d3.ride.tickets.pager.next' | translate">
+                <i-tabler name="chevron-left" class="icon-16 rd-flip" aria-hidden="true"></i-tabler>
+              </button>
+            </nav>
+          }
+        </div>
+      </section>
+
+      <p class="rd-alert is-info rtk-note"><i-tabler name="info-circle" class="icon-16" aria-hidden="true"></i-tabler>{{ 'd3.ride.tickets.note' | translate }}</p>
+    }
+  </div>
+</section>

@@ -222,13 +222,18 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
   table-layout: fixed;
   font-size: 13px;
 
+  // Actions holds "Resolve" (67px) + 6px + the eye (34px) + 24px padding = 131px. At 10% it was
+  // 107px on 1440 and the eye was cut 12px at the card edge (BUG-4652); 13% is ≥133px from the
+  // smallest table this layout keeps (1024px). The 3% comes from status: its pill is ≤70px and the
+  // settlement line under it already wraps (.cb-state). Payment and booking numbers are nowrap, so
+  // their columns keep their width.
   .c-merchant { width: 20%; }
   .c-payment  { width: 19%; }
   .c-amount   { width: 11%; }
   .c-ref      { width: 13%; }
-  .c-status   { width: 15%; }
+  .c-status   { width: 12%; }
   .c-date     { width: 12%; }
-  .c-actions  { width: 10%; }
+  .c-actions  { width: 13%; }
 
   th {
     padding: 13px 16px;
@@ -238,10 +243,12 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
     font-size: 12px;
     font-weight: 800;
     text-align: start;
-    white-space: nowrap;
-    // Never spill into the next header ("مبلغ الاعتراضمرجع البوابة", BUG-3963); full text in the title.
+    // A long header wraps instead of being cut ("Chargeback a…" on 1440, BUG-4652). It still never
+    // spills into the next header ("مبلغ الاعتراضمرجع البوابة", BUG-3963): it breaks inside its own cell.
+    white-space: normal;
+    overflow-wrap: break-word;
+    line-height: 1.35;
     overflow: hidden;
-    text-overflow: ellipsis;
   }
 
   td { padding: 14px 16px; border-bottom: 1px solid var(--d3-ink-150); vertical-align: middle; overflow: hidden; }

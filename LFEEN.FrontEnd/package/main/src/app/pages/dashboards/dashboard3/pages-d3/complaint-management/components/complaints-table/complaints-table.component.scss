@@ -573,6 +573,19 @@
   white-space: nowrap;
 }
 
+// TAS-3545: ticket opened by a Lfeen Ride captain — cyan, distinct from the worker badge.
+.driver-badge {
+  @extend .worker-badge;
+  border-color: var(--d3-cyan-200);
+  background: var(--d3-cyan-50);
+  color: var(--d3-cyan-700);
+}
+
+// A captain has no building: the column reads "Lfeen Ride captain", muted, never a link.
+.col-property.is-driver {
+  color: var(--d3-cyan-700);
+}
+
 .status-badge {
   display: inline-flex;
   align-items: center;

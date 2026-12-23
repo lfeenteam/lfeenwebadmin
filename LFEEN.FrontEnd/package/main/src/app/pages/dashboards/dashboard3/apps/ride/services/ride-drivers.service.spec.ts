@@ -462,4 +462,152 @@ describe('Ride drivers data (TAS-3518)', () => {
       expect(run(service.approveRenewal('d-1005', 'driving_license')).error!.status).toBe(409);
     }));
   });
+
+  // ── TAS-3565 (C-020): every car of the captain, and each car's category ──────
+  describe('the captain\'s cars (TAS-3565)', () => {
+    describe('HTTP relay', () => {
+      let service: RideDriversHttpService;
+      let http: HttpTestingController;
+      const base = `${environment.apiBaseUrl}/api/admin/ride/drivers`;
+
+      beforeEach(() => {
+        TestBed.configureTestingModule({ providers: [RideDriversHttpService, provideHttpClient(), provideHttpClientTesting()] });
+        service = TestBed.inject(RideDriversHttpService);
+        http = TestBed.inject(HttpTestingController);
+      });
+
+      afterEach(() => http.verify());
+
+      it('opens any car\'s file by car id and type, as a blob', () => {
+        service.vehicleDocumentFile('d/1', 'car 2', 'vehicle_insurance').subscribe();
+        const req = http.expectOne(`${base}/d%2F1/vehicles/car%202/documents/vehicle_insurance/file`);
+        expect(req.request.method).toBe('GET');
+        expect(req.request.responseType).toBe('blob');
+        req.flush(new Blob(['x']));
+      });
+
+      it('sets one car\'s category with PUT …/vehicles/{id}/category, and keeps the old route for the active car', () => {
+        service.setCarCategory('d1', 'c2', 'comfort').subscribe();
+        const car = http.expectOne(`${base}/d1/vehicles/c2/category`);
+        expect(car.request.method).toBe('PUT');
+        expect(car.request.body).toEqual({ categoryKey: 'comfort' });
+        car.flush({});
+        service.setVehicleCategory('d1', 'economy').subscribe();
+        http.expectOne(`${base}/d1/vehicle/category`).flush({});
+      });
+    });
+
+    describe('reading the answers', () => {
+      it('reads cars (nested or flat), their insurance and documents, and drops rows without an id', () => {
+        const d = toDriverDetail({
+          driverId: 'd1',
+          registration: { status: { statusKey: 'approved' } },
+          cars: [
+            { id: 'c1', isActive: true, canChoose: false, vehicle: { plateNumber: '1234 أ ب ح', make: 'Toyota', model: 'Camry', year: 2022, categoryKey: 'economy', categoryNameAr: 'اقتصادي' },
+              insurance: { status: 'valid', expiresOn: '2028-01-01', expiresInDays: 400 }, seats: 4, photoCount: 4,
+              documents: [{ type: 'vehicle_front', contentType: 'image/jpeg' }] },
+            { id: 'c2', isActive: false, canChoose: false, cannotChooseReason: 'documents_expired', canRemove: true, plateNumber: '5678', make: 'Hyundai', model: 'Sonata', year: 2021,
+              insurance: { status: 'expired', expiresOn: '2026-12-01', expiresInDays: -15 } },
+            { isActive: false, plateNumber: 'no id' },
+          ],
+          vehicleChange: { kind: 'add', vehicleId: null, status: 'pending_review', plateNumber: '3456' },
+        }, 'd1');
+        expect(d.carsCount).toBe(3);
+        expect(d.cars.map((c) => c.id)).toEqual(['c1', 'c2']);
+        expect(d.cars[0]).toEqual(jasmine.objectContaining({ isActive: true, seats: 4, photoCount: 4 }));
+        expect(d.cars[0].vehicle.categoryNameAr).toBe('اقتصادي');
+        expect(d.cars[0].documents[0].type).toBe('vehicle_front');
+        expect(d.cars[1].vehicle.make).toBe('Hyundai');
+        expect(d.cars[1].cannotChooseReason).toBe('documents_expired');
+        expect(d.cars[1].insurance).toEqual({ status: 'expired', expiresOn: '2026-12-01', expiresInDays: -15 });
+        expect(d.vehicleChange?.kind).toBe('add');
+        expect(d.vehicleChange?.vehicleId).toBeNull();
+      });
+
+      it('keeps the old shape when the relay sends no cars', () => {
+        const d = toDriverDetail({ driverId: 'd1', registration: { vehicle: { plateNumber: '1' } }, vehicleChange: { kind: 'edit' } }, 'd1');
+        expect(d.cars).toEqual([]);
+        expect(d.carsCount).toBeNull();
+        expect(d.vehicleChange?.vehicleId).toBeNull();
+      });
+    });
+
+    describe('local data', () => {
+      let service: RideDriversLocalService;
+      beforeEach(() => (service = new RideDriversLocalService()));
+
+      function run<T>(source: Observable<T>): { value?: T; error?: HttpErrorResponse } {
+        const out: { value?: T; error?: HttpErrorResponse } = {};
+        source.subscribe({ next: (v) => (out.value = v), error: (e) => (out.error = e) });
+        tick(400);
+        return out;
+      }
+      const detail = (id: string) => run(service.get(id)).value as RideDriverDetail;
+      const car = { plateNumber: 'ن ي س 2468', make: 'نيسان', model: 'ألتيما', color: 'أزرق', year: 2024 };
+
+      it('lists the active car first, then the others with why they can\'t be chosen', fakeAsync(() => {
+        const d = detail('d-1006');
+        expect(d.carsCount).toBe(3);
+        expect(d.cars.map((c) => [c.id, c.isActive, c.cannotChooseReason])).toEqual([
+          ['d-1006-car-1', true, null],
+          ['d-1006-car-2', false, 'documents_expired'],
+          ['d-1006-car-3', false, 'category_missing'],
+        ]);
+        expect(d.cars[1].insurance?.status).toBe('expired');
+        // A captain with one car keeps one car, the active one.
+        expect(detail('d-1001').cars.map((c) => c.isActive)).toEqual([true]);
+      }));
+
+      it('opens another car\'s file; refuses an unknown car or a non-car type', fakeAsync(() => {
+        expect(run(service.vehicleDocumentFile('d-1006', 'd-1006-car-2', 'vehicle_insurance')).value).toEqual(jasmine.any(Blob));
+        expect(run(service.vehicleDocumentFile('d-1006', 'd-1001-car-1', 'vehicle_insurance')).error!.error.errorCode).toBe('DRIVER_VEHICLE_NOT_FOUND');
+        expect(run(service.vehicleDocumentFile('d-1006', 'd-1006-car-2', 'driving_license')).error!.error.errorCode).toBe('DRIVER_DOCUMENT_TYPE_INVALID');
+      }));
+
+      it('sets another car\'s category and logs it; the active car stays as it was', fakeAsync(() => {
+        expect(run(service.setCarCategory('d-1006', 'd-1006-car-3', 'luxury')).error!.error.errorCode).toBe('CATEGORY_NOT_AVAILABLE');
+        expect(run(service.setCarCategory('d-1006', 'd-1006-car-3', 'family_xl')).error).toBeUndefined();
+        const d = detail('d-1006');
+        expect(d.cars[2].vehicle.categoryKey).toBe('family_xl');
+        expect(d.cars[2].canChoose).toBeTrue();
+        expect(d.vehicle?.categoryKey).toBe('economy');
+        expect(d.decisions[0]).toEqual(jasmine.objectContaining({ action: 'set_vehicle_category', categoryKey: 'family_xl' }));
+        expect(run(service.setCarCategory('d-1006', 'nope', 'economy')).error!.error.errorCode).toBe('DRIVER_VEHICLE_NOT_FOUND');
+      }));
+
+      it('an add needs a category, then joins the cars not active; the captain\'s status does not change', fakeAsync(() => {
+        service.startVehicleChange('d-1005', 'add', null, car, ['vehicle_insurance', 'vehicle_front']);
+        expect(detail('d-1005').vehicleChange?.kind).toBe('add');
+        expect(run(service.approveVehicleChange('d-1005')).error!.error.errorCode).toBe('DRIVER_VEHICLE_CATEGORY_REQUIRED');
+        expect(run(service.approveVehicleChange('d-1005', 'comfort')).error).toBeUndefined();
+        const d = detail('d-1005');
+        expect(d.cars.length).toBe(2);
+        expect(d.cars[1]).toEqual(jasmine.objectContaining({ isActive: false, canChoose: true }));
+        expect(d.cars[1].vehicle).toEqual(jasmine.objectContaining({ plateNumber: car.plateNumber, categoryKey: 'comfort' }));
+        expect(d.vehicle?.plateNumber).toBe('ح ط ي 6602'); // the active car is untouched
+        expect(d.statusKey).toBe('approved');
+      }));
+
+      it('refuses an add past 3 cars', fakeAsync(() => {
+        service.startVehicleChange('d-1006', 'add', null, car, []);
+        expect(run(service.approveVehicleChange('d-1006', 'economy')).error!.error.errorCode).toBe('DRIVER_VEHICLE_LIMIT_REACHED');
+        expect(detail('d-1006').cars.length).toBe(3);
+      }));
+
+      it('an edit of another car changes that car only, and shows it under review meanwhile', fakeAsync(() => {
+        service.startVehicleChange('d-1006', 'edit', 'd-1006-car-2',
+          { plateNumber: 'ر س ص 9012', make: 'هيونداي', model: 'سوناتا', color: 'أسود', year: 2021 }, ['vehicle_insurance']);
+        const before = detail('d-1006');
+        expect(before.vehicleChange?.vehicleId).toBe('d-1006-car-2');
+        expect(before.cars[1].cannotChooseReason).toBe('change_pending');
+        expect(before.cars[1].canRemove).toBeFalse();
+        expect(run(service.approveVehicleChange('d-1006')).error).toBeUndefined();
+        const after = detail('d-1006');
+        expect(after.cars[1].documents.find((x) => x.type === 'vehicle_insurance')?.isExpired).toBeFalse();
+        expect(after.cars[1].canChoose).toBeTrue();
+        expect(after.cars[1].vehicle.categoryKey).toBe('comfort'); // an edit keeps its category
+        expect(after.vehicle?.plateNumber).toBe('ك ل م 8814');
+      }));
+    });
+  });
 });

@@ -153,7 +153,10 @@
             <div class="client-info">
               <span class="client-name-row">
                 <span class="client-name" dir="auto" [title]="displayClientName(c)">{{ displayClientName(c) }}</span>
-                @if (c.isFromWorker) {
+                @if (c.isFromDriver) {
+                  <!-- TAS-3545: a Lfeen Ride captain's ticket -->
+                  <span class="driver-badge">{{ c.sourceName || ('d3.complaints.hostFilters.source.driver' | translate) }}</span>
+                } @else if (c.isFromWorker) {
                   <span class="worker-badge">{{ c.sourceName || ('d3.complaints.hostFilters.source.worker' | translate) }}</span>
                 }
               </span>
@@ -164,7 +167,7 @@
 
           <div class="col-subject" role="cell">{{ displaySubject(c) }}</div>
 
-          <div class="col-property" role="cell" dir="auto" [title]="displayPropertyName(c)">{{ displayPropertyName(c) }}</div>
+          <div class="col-property" role="cell" dir="auto" [class.is-driver]="c.isFromDriver" [title]="displayPropertyName(c)">{{ displayPropertyName(c) }}</div>
 
           <div class="col-department" role="cell" dir="auto" [title]="displayDepartmentName(c)">{{ displayDepartmentName(c) }}</div>
 

@@ -1134,3 +1134,576 @@
 
 .rdr-vc-cat-hint { margin: 0; }
 
+
+// ── All the captain's cars (TAS-3565, C-020) ─────────────────────────────────
+// One row per car (at most 3): the car, its state, category, insurance and a files button on
+// one line; the files open under the row as chips. The active car has a dark edge, the car a
+// request is on an amber ring. On a narrow screen the line wraps.
+.rdr-cars { display: flex; flex-direction: column; gap: 6px; scroll-margin: 96px; }
+
+.rdr-car-list { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
+
+.rdr-car-row {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid $line;
+  border-radius: 14px;
+  background: $paper;
+  scroll-margin: 96px;
+  transition: border-color 200ms $ease, box-shadow 200ms $ease;
+
+  &.is-active { border-color: $ink; box-shadow: inset 0 0 0 1px $ink; }
+  &.is-target { border-color: $warn-line; box-shadow: 0 0 0 4px $warn-soft; }
+  &:focus-visible { outline: none; box-shadow: var(--d3-focus-ring); }
+}
+
+.rdr-car-line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+
+.rdr-car-row .rdr-car-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+
+  &.is-active { background: $ink; color: $paper; }
+}
+
+.rdr-car-name {
+  display: flex;
+  flex: 1 1 150px;
+  flex-direction: column;
+  min-width: 0;
+
+  strong { font-size: 13.5px; font-weight: 900; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .rd-muted { font-size: 11.5px; }
+}
+
+.rdr-car-row .rd-plate { flex: none; font-size: 11px; }
+.rdr-car-state { display: inline-flex; flex: none; }
+.rd-pill.rdr-car-active { border-color: $ink; background: $ink; color: $paper; &::before { display: none; } }
+
+// A labelled value: "الفئة" over "اقتصادي · تغيير".
+.rdr-car-cell {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 96px;
+
+  small { color: $sub; font-size: 11px; font-weight: 700; }
+}
+
+.rdr-car-val {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  font-size: 12.5px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.rdr-car-ins { &.is-ok { color: $ok; } &.is-warn { color: $warn-text; } &.is-bad { color: $danger; } }
+
+.rdr-car-link {
+  min-height: 28px;
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  color: $sub;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 800;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+
+  &:hover { color: $ink; }
+  &:focus-visible { outline: none; border-radius: 4px; box-shadow: var(--d3-focus-ring); }
+}
+
+.rdr-car-more {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  margin-inline-start: auto;
+  padding: 0 10px;
+  border: 1px solid $line;
+  border-radius: 10px;
+  background: $paper;
+  color: $ink;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+
+  &:hover { background: $canvas; border-color: $line-strong; }
+  &:focus-visible { outline: none; box-shadow: var(--d3-focus-ring); }
+  &[aria-expanded='true'] { border-color: $ink; background: $canvas; }
+}
+
+// How many files need attention (expired / expiring / rejected).
+.rdr-car-issues {
+  display: grid;
+  place-items: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: $danger;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 900;
+}
+
+.rdr-car-flag {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 4px 10px;
+  border: 0;
+  border-radius: 10px;
+  background: $warn-soft;
+  color: $warn-text;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 800;
+  text-align: start;
+  cursor: pointer;
+
+  &:hover { background: var(--d3-amber-100, $warn-soft); }
+  &:focus-visible { outline: none; box-shadow: var(--d3-focus-ring); }
+}
+
+.rdr-car-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: $canvas;
+
+  label { font-size: 12.5px; font-weight: 800; }
+  .rd-alert { margin: 0; }
+  .rdr-cat-select { flex: 1 1 180px; width: auto; height: 40px; }
+  .rd-btn { height: 40px; }
+}
+
+.rdr-car-picker-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+
+// The car's files as chips under the row.
+.rdr-car-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+
+.rdr-car-file,
+.rdr-car-photo {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 0 10px;
+  border: 1px solid $line;
+  border-radius: 999px;
+  background: $paper;
+  color: $ink;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 150ms $ease, border-color 150ms $ease;
+
+  &:hover { background: $canvas; border-color: $line-strong; }
+  &:focus-visible { outline: none; box-shadow: var(--d3-focus-ring); }
+  &.is-open { border-color: $ink; background: $canvas; box-shadow: inset 0 0 0 0.5px $ink; }
+}
+
+.rdr-car-file.is-bad { border-color: $danger-line; background: $danger-soft; }
+.rdr-car-file.is-warn { border-color: $warn-line; background: $warn-soft; }
+
+.rdr-car-file-state {
+  color: $sub;
+  font-size: 11px;
+  font-weight: 800;
+
+  &.is-bad { color: $danger; }
+  &.is-warn { color: $warn-text; }
+}
+
+// The car a request is on, inside the request card.
+.rdr-vc-target {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+  padding: 10px 12px;
+  border: 1px dashed $warn-line;
+  border-radius: 12px;
+  background: $warn-soft;
+
+  strong { font-size: 13px; }
+}
+.rdr-vc-target-go { margin-inline-start: auto; }
+
+@media (prefers-reduced-motion: reduce) {
+  .rdr-car-row, .rdr-car-file, .rdr-car-photo { transition: none; }
+}
+
+// ═══ Page layout (TAS-3565 redesign): one column, no second side bar ═══════════
+// Header with a facts row → "needs attention" → vehicles → documents / log tabs.
+// The viewer is a side panel that opens over the page while a file is open.
+.rdr { max-width: 1180px; margin-inline: auto; }
+
+// Header: the facts row under the name, the actions and the queue.
+.rdr-hero { padding: 18px 22px; border-radius: 20px; }
+.rdr-facts {
+  display: flex;
+  flex-basis: 100%;
+  flex-wrap: wrap;
+  gap: 12px 0;
+  margin: 4px 0 0;
+  padding-top: 14px;
+  border-top: 1px solid $line;
+
+  > div {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+    padding: 0 18px;
+    border-inline-start: 1px solid $line;
+
+    &:first-child { padding-inline-start: 0; border-inline-start: 0; }
+  }
+
+  dt { display: inline-flex; align-items: center; gap: 8px; color: $sub; font-size: 11.5px; font-weight: 700; }
+  dd { margin: 0; padding-inline-start: 36px; font-size: 13px; font-weight: 800; }
+  dd.rdr-ok { color: $ok; }
+  dd.rdr-bad { color: $danger; }
+}
+.rdr-fact-icon { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 8px; background: $soft; color: var(--d3-ink-700, $ink); }
+
+// "Needs attention": the request and renewals as blocks, then one line per problem.
+.rdr-attn {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 18px 22px;
+  border-radius: 20px;
+
+  .rdr-card-head { align-items: center; margin-bottom: 0; }
+  .rdr-vc { padding: 16px 18px; border-radius: 16px; background: #fffbf3; box-shadow: none; }
+  .rdr-todo { animation: none; }
+}
+
+.rdr-issue {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 12px;
+  padding: 12px 0 2px;
+  border-top: 1px solid $line;
+
+  .rd-btn { margin-inline-start: auto; }
+}
+.rdr-issue-icon { display: grid; place-items: center; width: 34px; height: 34px; flex: none; border-radius: 10px; background: $warn-soft; color: $warn-text; .is-bad & { background: $danger-soft; color: $danger; } }
+.rdr-issue-text { display: flex; flex: 1 1 240px; flex-direction: column; min-width: 0; strong { font-size: 13.5px; font-weight: 800; } }
+
+// Vehicles: cards with a drawn car on top (the photos are private files, opened on request).
+.rdr-cars { padding: 18px 22px; border-radius: 20px; }
+.rdr-car-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; }
+.rdr-car-row { gap: 0; padding: 0; overflow: hidden; border-radius: 18px; }
+.rdr-car-pic {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 16 / 7;
+  background: $soft;
+
+  svg { width: 60%; height: auto; }
+  .rdr-car-body { fill: $paper; stroke: $line-strong; stroke-width: 2; }
+  .rdr-car-glass { fill: var(--d3-ink-200, #dcdcd6); }
+  .rdr-car-tyre { fill: var(--d3-ink-800, #2a2a2a); }
+  .rdr-car-rim { fill: var(--d3-ink-400, #a8a8a2); }
+}
+.rdr-car-row.is-active .rdr-car-pic { background: var(--d3-ink-100, $soft); }
+
+// The card body: name and plate, the state, then category / insurance / files as rows.
+.rdr-car-line {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px 10px;
+  padding: 12px 14px 14px;
+
+  .rdr-car-state, .rdr-car-cell, .rdr-car-more, > .rd-muted { grid-column: 1 / -1; }
+  .rdr-car-state { justify-self: start; }
+  .rdr-car-cell {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    min-width: 0;
+    padding-top: 8px;
+    border-top: 1px solid $line;
+  }
+  .rdr-car-more { justify-content: center; margin: 4px 0 0; }
+}
+.rdr-car-row > .rdr-car-flag { margin: 0 14px 12px; }
+.rdr-car-row > .rdr-car-picker { margin: 0 14px 14px; }
+.rdr-car-row > .rdr-car-chips { padding: 0 14px 14px; }
+
+// One-car page: the vehicle card keeps its own look, inside the page's width.
+.rdr-vehicle { border-radius: 20px; }
+
+// Documents and the decision log: two tabs of one card.
+.rdr-records { padding: 0 22px 20px; border-radius: 20px; }
+.rdr-records-tabs {
+  display: flex;
+  gap: 24px;
+  margin-bottom: 16px;
+  border-bottom: 1px solid $line;
+
+  button {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 50px;
+    padding: 0 2px;
+    border: 0;
+    border-bottom: 2.5px solid transparent;
+    background: none;
+    color: $sub;
+    font: inherit;
+    font-size: 14px;
+    font-weight: 800;
+    cursor: pointer;
+
+    b { padding: 0 7px; border-radius: 999px; background: $soft; color: var(--d3-ink-700, $ink); font-size: 11px; line-height: 1.8; }
+    &.is-on { border-bottom-color: $ink; color: $ink; }
+    &:focus-visible { outline: none; box-shadow: var(--d3-focus-ring); border-radius: 6px; }
+  }
+}
+.rdr-records .rdr-docs, .rdr-records .rdr-log-card { padding: 0; border: 0; background: none; box-shadow: none; }
+// The photos as small tiles, not half the page.
+.rdr-records .rdr-doc-list.is-photos { grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); }
+.rdr-records .rdr-doc.is-photo .rdr-thumb { height: 64px; }
+
+
+@media (max-width: 700px) {
+  .rdr-facts > div { flex-basis: 50%; padding: 0; border: 0; }
+  .rdr-facts dd { padding-inline-start: 0; }
+}
+
+// Car cards: each keeps its own height (opening one card's files doesn't stretch the others),
+// the full name wraps instead of being cut, and the files open as small cards in two columns.
+.rdr-car-list { align-items: start; }
+.rdr-car-name strong { white-space: normal; overflow: visible; text-overflow: clip; line-height: 1.35; }
+
+.rdr-car-row > .rdr-car-chips {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+
+  > li { min-width: 0; }
+}
+
+.rdr-car-chips .rdr-car-file,
+.rdr-car-chips .rdr-car-photo {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 2px 8px;
+  width: 100%;
+  min-height: 56px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  white-space: normal;
+  text-align: start;
+  line-height: 1.35;
+
+  i-tabler { grid-row: span 2; width: 28px; height: 28px; padding: 6px; border-radius: 8px; background: $soft; box-sizing: border-box; }
+  > span { font-size: 12.5px; font-weight: 800; overflow-wrap: anywhere; }
+  .rdr-car-file-state { grid-column: 2; font-size: 11px; white-space: nowrap; }
+}
+
+.rdr-car-chips .rdr-car-file.is-bad i-tabler { background: $danger-soft; color: $danger; }
+.rdr-car-chips .rdr-car-file.is-warn i-tabler { background: $warn-soft; color: $warn-text; }
+.rdr-car-chips .rdr-car-photo { min-height: 48px; i-tabler { grid-row: auto; } }
+
+// Fix: a document card takes the full width (icon · name · date on one line, the date never cut);
+// the photos stay two small cards per row. Icons keep their real size.
+.rdr-car-chips > li:has(> .rdr-car-file) { grid-column: 1 / -1; }
+
+.rdr-car-chips .rdr-car-file {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 10px;
+  min-height: 46px;
+
+  .rdr-car-file-state { grid-column: auto; font-size: 11.5px; }
+}
+
+.rdr-car-chips .rdr-car-file,
+.rdr-car-chips .rdr-car-photo {
+  i-tabler { grid-row: auto; width: 18px; height: 18px; padding: 0; background: none; border-radius: 0; }
+}
+
+.rdr-car-chips .rdr-car-photo { grid-template-columns: auto minmax(0, 1fr); min-height: 42px; }
+
+// A car's category: cards (icon · name · seats · check), one per row in the narrow car card.
+.rdr-car-cats {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+
+  legend { margin-bottom: 8px; padding: 0; font-size: 12.5px; font-weight: 800; }
+  .rdr-cat-card { min-height: 48px; padding: 8px 12px; }
+  .rdr-cat-icon { width: 32px; height: 32px; }
+}
+.rdr-car-picker .rdr-car-picker-row { justify-content: flex-end; }
+
+// The decision log back beside the content: content on the right, the log in a 340px column on
+// the left that stays in view; under the content below 1200px.
+.rdr { max-width: 1400px; }
+.rdr-layout { grid-template-columns: minmax(0, 1fr) 340px; gap: 16px; }
+.rdr-side { align-self: start; }
+.rdr-side .rdr-log-card { order: 0; padding: 18px 20px; border-radius: 20px; }
+.rdr-docs { padding: 18px 22px; border-radius: 20px; }
+@media (max-width: 1199px) {
+  .rdr-layout { grid-template-columns: minmax(0, 1fr); }
+}
+
+// Smaller car cards: a short picture strip, tighter body; three fit in a row.
+.rdr-car-list { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
+.rdr-car-row { border-radius: 16px; }
+.rdr-car-pic {
+  aspect-ratio: auto;
+  height: 84px;
+
+  svg { width: auto; height: 62px; }
+}
+.rdr-car-line {
+  gap: 6px 8px;
+  padding: 10px 12px 12px;
+
+  .rdr-car-cell { padding-top: 6px; }
+  .rdr-car-more { min-height: 34px; }
+}
+.rdr-car-row .rdr-car-icon { width: 30px; height: 30px; }
+.rdr-car-name strong { font-size: 13px; }
+
+// Documents as cards side by side (not one wide row each); the photos as small tiles.
+.rdr-docs .rdr-doc-list:not(.is-photos) {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 10px;
+}
+.rdr-docs .rdr-doc:not(.is-photo) {
+  .rdr-doc-row { height: 100%; align-items: stretch; }
+  .rdr-doc-main { flex-wrap: wrap; align-content: center; gap: 6px 12px; }
+  .rdr-doc-text { flex: 1 1 120px; }
+  .rdr-doc-when, .rdr-doc-main > .rd-pill { flex-basis: 100%; padding-inline-start: 70px; }
+  .rdr-doc-main > .rd-pill { flex-basis: auto; margin-inline-start: 70px; padding-inline-start: 10px; }
+}
+.rdr-docs .rdr-doc-list.is-photos { grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 10px; }
+.rdr-docs .rdr-doc.is-photo .rdr-thumb { height: 64px; }
+
+// Car cards at one level: equal heights, the "photos and documents" button at the bottom of each.
+.rdr-car-list { align-items: stretch; }
+.rdr-car-row { display: flex; flex-direction: column; }
+.rdr-car-line {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+
+  .rdr-car-state { align-self: flex-start; }
+  .rdr-car-more { margin-top: auto; }
+}
+.rdr-car-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  min-height: 44px;
+
+  .rdr-car-name { flex: 1; min-width: 0; }
+  .rd-plate { flex: none; margin-top: 2px; }
+}
+
+// The category drop-down: a button like the panel's fields, and a list of the categories.
+.rdr-dd-label { font-size: 12.5px; font-weight: 800; }
+.rdr-dd { position: relative; }
+.rdr-dd-btn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid $line-strong;
+  border-radius: 12px;
+  background: $paper;
+  color: $ink;
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 700;
+  text-align: start;
+  cursor: pointer;
+  transition: border-color 150ms $ease, box-shadow 150ms $ease;
+
+  &:hover:not(:disabled) { border-color: $ink; }
+  &:focus-visible, &.is-open { outline: none; border-color: $ink; box-shadow: var(--d3-focus-ring); }
+  &[aria-invalid='true'] { border-color: $danger; }
+  &:disabled { opacity: 0.5; cursor: not-allowed; }
+}
+.rdr-dd-value { display: inline-flex; align-items: center; gap: 8px; small { color: $sub; font-weight: 600; } }
+.rdr-dd-placeholder { color: $sub; font-weight: 600; }
+.rdr-dd-list {
+  position: absolute;
+  inset-inline: 0;
+  top: calc(100% + 6px);
+  z-index: 20;
+  max-height: 260px;
+  margin: 0;
+  padding: 6px;
+  overflow: auto;
+  list-style: none;
+  border: 1px solid $line;
+  border-radius: 14px;
+  background: $paper;
+  box-shadow: 0 16px 36px -16px rgba(17, 17, 16, 0.35);
+  animation: rd-fade 120ms ease-out;
+}
+.rdr-dd-opt {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 6px 10px;
+  border-radius: 10px;
+  cursor: pointer;
+
+  &.is-active { background: $soft; }
+  &.is-on { font-weight: 800; }
+}
+.rdr-dd-icon { display: grid; place-items: center; width: 30px; height: 30px; flex: none; border-radius: 8px; background: $soft; color: var(--d3-ink-700, $ink); .is-active & { background: $paper; } }
+.rdr-dd-text { display: flex; flex: 1; flex-direction: column; min-width: 0; strong { font-size: 13px; } small { color: $sub; font-size: 11.5px; } }
+.rdr-dd-check { color: $ink; }
+.rdr-car-picker { overflow: visible; }
+
+@media (prefers-reduced-motion: reduce) {
+  .rdr-dd-list { animation: none; }
+}
+
+// The drop-down list opens outside the car card: the card no longer clips its content; the picture
+// strip keeps the card's round top corners by itself, and the list sits above the cards around it.
+.rdr-car-row { overflow: visible; }
+.rdr-car-pic { border-radius: 15px 15px 0 0; }
+.rdr-car-row:has(.rdr-dd-list) { position: relative; z-index: 5; }
+.rdr-dd-list { z-index: 50; }

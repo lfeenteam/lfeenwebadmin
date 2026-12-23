@@ -1,0 +1,277 @@
+@use '../../../drivers/drivers-ui' as *;
+@use '../rating-disputes-ui';
+
+// TAS-3679 one rating dispute. The SOS report page's styles come first (styleUrls); this file adds
+// the progress steps, the rider's rating (the big score, stars, tags, comment, "does not count"), the
+// two decision choices and the preview of what the captain sees.
+
+// ── Progress ─────────────────────────────────────────────────────────────────
+.rrdd-steps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin: 0;
+  padding: 14px 18px;
+  list-style: none;
+}
+
+.rrdd-step {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  min-width: 0;
+
+  // The line to the next step.
+  &:not(:last-child)::after {
+    content: '';
+    position: absolute;
+    top: 13px;
+    inset-inline-start: 36px;
+    inset-inline-end: 4px;
+    height: 2px;
+    border-radius: 2px;
+    background: $line;
+  }
+
+  &.is-done:not(:last-child)::after { background: $ink; }
+}
+
+.rrdd-dot {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 1px solid $line;
+  border-radius: 50%;
+  background: $soft;
+  color: $faint;
+
+  .is-done > & { border-color: #141414; background: #141414; color: #fff; }
+  .is-now > & { border-color: $warn-line; background: $warn-soft; color: $warn; }
+  .is-accepted > & { border-color: $ok; background: $ok; color: #fff; }
+}
+
+.rrdd-step-text {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding-inline-end: 8px;
+  background: $paper;
+  line-height: 1.45;
+
+  strong { font-size: 13px; font-weight: 800; }
+  span { color: $faint; font-size: 12px; }
+}
+
+// ── The rider's rating ───────────────────────────────────────────────────────
+.rrdd-private {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: $soft;
+  color: $sub;
+  font-size: 11.5px;
+  font-weight: 800;
+}
+
+.rrdd-score { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 18px; }
+
+.rrdd-score-num {
+  font-size: 44px;
+  font-weight: 900;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+
+  small { margin-inline-start: 2px; color: $faint; font-size: 16px; font-weight: 700; }
+  &.is-low { color: $danger; }
+  &.is-mid { color: $warn-text; }
+}
+
+.rrdd-score-side { display: flex; flex-direction: column; gap: 4px; }
+
+.rrdd-stars {
+  display: inline-flex;
+  gap: 2px;
+  color: var(--d3-amber-500, #f59f0b);
+  direction: ltr;
+
+  .is-off { color: var(--d3-ink-300); }
+}
+
+.rrdd-tags { display: flex; flex-wrap: wrap; gap: 6px; }
+
+.rrdd-tag {
+  padding: 2px 10px;
+  border: 1px solid $line;
+  border-radius: 8px;
+  background: $soft;
+  color: $sub;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.rrdd-quote {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: $canvas;
+  font-size: 14px;
+  line-height: 1.8;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+
+  .rd-muted { font-size: 11.5px; }
+}
+
+.rrdd-banner {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1px solid $danger-line;
+  border-radius: 12px;
+  background: $danger-soft;
+  font-size: 13px;
+  line-height: 1.7;
+
+  > i-tabler { margin-top: 2px; color: $danger; }
+  strong { display: block; font-weight: 900; }
+  .rd-muted { display: block; }
+}
+
+.rrdd-none {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 22px 12px;
+  border: 1px dashed $line-strong;
+  border-radius: 14px;
+  text-align: center;
+
+  strong { font-size: 15px; font-weight: 900; }
+}
+
+.rrdd-none-icon {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin-bottom: 2px;
+  border-radius: 50%;
+  background: $soft;
+  color: $sub;
+}
+
+.rrdd-small { margin: 0; font-size: 12.5px; }
+
+// ── The decision ─────────────────────────────────────────────────────────────
+.rrdd-decide {
+  border-color: $line-strong;
+
+  // A fixed-size note box (the shared field can be resized by dragging).
+  .rd-textarea { resize: none; }
+}
+
+.rrdd-option {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid $line-strong;
+  border-radius: 14px;
+  cursor: pointer;
+  transition: border-color 160ms $ease, background-color 160ms $ease;
+
+  input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
+  &:hover:not(.is-disabled) { border-color: $sub; }
+  &:has(input:focus-visible) { box-shadow: var(--d3-focus-ring); }
+
+  &.is-accept.is-on { border-color: $ok; background: $ok-soft; }
+  &.is-refuse.is-on { border-color: $ink; background: $canvas; }
+
+  &.is-disabled {
+    background: $canvas;
+    cursor: not-allowed;
+    opacity: 0.6;
+
+    input { cursor: not-allowed; }
+  }
+}
+
+.rrdd-radio {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  margin-top: 3px;
+  border: 2px solid $line-strong;
+  border-radius: 50%;
+
+  &::after { content: ''; width: 8px; height: 8px; border-radius: 50%; background: transparent; }
+  .is-accept.is-on & { border-color: $ok; &::after { background: $ok; } }
+  .is-refuse.is-on & { border-color: $ink; &::after { background: $ink; } }
+}
+
+.rrdd-option-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+
+  strong { font-size: 13.5px; font-weight: 900; }
+  small { color: $sub; font-size: 12px; line-height: 1.6; }
+}
+
+.rrdd-choice[aria-invalid='true'] .rrdd-option:not(.is-disabled) { border-color: $danger-line; }
+
+.rrdd-lock { display: inline-flex; align-items: center; gap: 4px; }
+
+.rrdd-submit { width: 100%; }
+
+.rrdd-preview {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1px solid $line;
+  border-radius: 14px;
+  background: $canvas;
+  color: $sub;
+  font-size: 13px;
+  line-height: 1.7;
+
+  strong { display: block; color: $ink; font-size: 12.5px; font-weight: 800; }
+}
+
+.rrdd-preview-app {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  background: #141414;
+  color: #fff;
+}
+
+@media (max-width: 700px) {
+  .rrdd-steps { grid-template-columns: minmax(0, 1fr); }
+  .rrdd-step::after { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rrdd-option { transition: none; }
+}

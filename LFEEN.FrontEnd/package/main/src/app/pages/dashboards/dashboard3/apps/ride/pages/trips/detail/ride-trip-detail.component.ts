@@ -18,6 +18,9 @@ import {
 } from '../ride-trips-format';
 import { RideTripMapComponent } from './ride-trip-map.component';
 import { RideRiyalComponent } from '../../../components/ride-riyal.component';
+import { RideTripChatComponent } from '../chat/ride-trip-chat.component';
+import { RideTripChatReportsMemory } from '../../../services/ride-trip-chat.service';
+import { rideRatingExclusionHint, rideRatingExclusionText } from '../../support/disputes/ride-rating-disputes-format';
 
 type PageStatus = 'loading' | 'ready' | 'notFound' | 'forbidden' | 'unavailable' | 'error';
 
@@ -37,13 +40,14 @@ const COPIED_MS = 2000;
 @Component({
   selector: 'app-ride-trip-detail',
   standalone: true,
-  imports: [A11yModule, TranslateModule, TablerIconsModule, RideTripMapComponent, RideRiyalComponent],
+  imports: [A11yModule, TranslateModule, TablerIconsModule, RideTripMapComponent, RideRiyalComponent, RideTripChatComponent],
   templateUrl: './ride-trip-detail.component.html',
   styleUrl: './ride-trip-detail.component.scss',
 })
 export class RideTripDetailComponent implements OnInit {
   private api = inject(RideTripsApi);
   private memory = inject(RideTripsListMemory);
+  private reportsMemory = inject(RideTripChatReportsMemory);
   private login = inject(LoginService);
   private route = inject(ActivatedRoute);
   private router = inject(Router);
@@ -72,6 +76,8 @@ export class RideTripDetailComponent implements OnInit {
 
   readonly canManage = computed(() => this.localData || hasPermission(this.login.permissions(), 'RideTrips.Manage'));
   readonly canEnd = computed(() => !!this.detail()?.canEndForEmergency && this.canManage());
+  /** TAS-3687: the money card's rule links to the commission page for admins who can open it. */
+  readonly canViewCommission = computed(() => this.localData || hasPermission(this.login.permissions(), 'RidePricing.View'));
   /** The trip allows an emergency end but this admin may only view. */
   readonly viewOnly = computed(() => !!this.detail()?.canEndForEmergency && !this.canManage());
   readonly isLive = computed(() => RIDE_TRIP_LIVE_STATUSES.includes(this.detail()?.trip.statusKey ?? ''));
@@ -98,6 +104,17 @@ export class RideTripDetailComponent implements OnInit {
   });
 
   readonly plate = computed(() => this.detail()?.trip.vehicle?.plateNumber ?? null);
+
+  /** TAS-3664: the trip's chat (side panel). Opens by itself with ?chat=1 (from a report). */
+  readonly chatOpen = signal(false);
+  /** driverId → name for the chat's tabs: the trip's captain and the captains it was offered to. */
+  readonly captains = computed<Record<string, string>>(() => {
+    const d = this.detail();
+    const out: Record<string, string> = {};
+    for (const o of d?.offers ?? []) if (o.driver?.driverId && o.driver.name) out[o.driver.driverId] = o.driver.name;
+    if (d?.driver?.driverId && d.driver.name) out[d.driver.driverId] = d.driver.name;
+    return out;
+  });
   readonly stars = [1, 2, 3, 4, 5];
 
   private liveTimer: ReturnType<typeof setInterval> | undefined;
@@ -117,8 +134,11 @@ export class RideTripDetailComponent implements OnInit {
       .subscribe((id) => {
         this.tripId.set(id);
         this.detail.set(null);
+        this.chatOpen.set(false);
         this.load();
       });
+    // TAS-3664: "Open the chat" on a report lands here with ?chat=1.
+    if (this.route.snapshot?.queryParamMap?.get('chat') === '1') this.chatOpen.set(true);
     this.liveTimer = setInterval(() => this.autoRefresh(), LIVE_REFRESH_MS);
     if (this.memory.categories() === null) {
       this.api.categories().pipe(takeUntilDestroyed(this.destroyRef)).subscribe((list) => this.memory.categories.set(list));
@@ -159,7 +179,41 @@ export class RideTripDetailComponent implements OnInit {
   }
 
   back(): void {
+    // TAS-3664: a trip opened from a report goes back to the reports tab, as it was.
+    if (this.route.snapshot?.queryParamMap?.get('from') === 'reports') {
+      this.router.navigate(['..', 'reports'], { relativeTo: this.route, queryParams: this.reportsMemory.params() });
+      return;
+    }
     this.router.navigate(['..'], { relativeTo: this.route, queryParams: this.memory.params() });
+  }
+
+  // ── Commission (TAS-3687) ───────────────────────────────────────────────────
+
+  /** "Zone + category · v1" for the rule fixed on the trip; '' when none. */
+  commissionRuleText(scopeKey: string | null, version: number | null): string {
+    if (!scopeKey) return '';
+    const scope = this.translate.instant(`d3.ride.commission.scope.${scopeKey}`);
+    return version ? `${scope} · v${version}` : scope;
+  }
+
+  /** The commission page, on the rules tab with this rule's versions open. */
+  openCommissionRule(ruleId: string | null): void {
+    this.router.navigate(['..', '..', 'pricing', 'commission'], { relativeTo: this.route, queryParams: { tab: 'rules', rule: ruleId } });
+  }
+
+  // ── Chat (TAS-3664) ─────────────────────────────────────────────────────────
+
+  openChat(): void {
+    this.chatOpen.set(true);
+  }
+
+  closeChat(): void {
+    this.chatOpen.set(false);
+    // Drop ?chat=1 so a reload doesn't reopen it (?from stays for "Back").
+    if (this.route.snapshot?.queryParamMap?.get('chat')) {
+      this.router.navigate([], { relativeTo: this.route, queryParams: { chat: null }, queryParamsHandling: 'merge', replaceUrl: true });
+    }
+    queueMicrotask(() => this.host.nativeElement.querySelector<HTMLElement>('.rtd-chat-btn')?.focus());
   }
 
   /** Copies the full trip id; the button itself says "Copied" for a moment (no toast). */
@@ -270,6 +324,21 @@ export class RideTripDetailComponent implements OnInit {
 
   text(group: 'payment' | 'actor' | 'offer' | 'tag', key: string | null): string {
     return rideTripText(this.translate, group, key);
+  }
+
+  /** TAS-3679: why the rating doesn't count (harsh_rater | support_case | dispute), short and in a sentence. */
+  exclusion(key: string | null): string {
+    return rideRatingExclusionText(this.translate, key);
+  }
+
+  exclusionHint(key: string | null): string {
+    return rideRatingExclusionHint(this.translate, key);
+  }
+
+  /** "Yesterday 10:12" / "10:12": when the rating stopped counting. */
+  excludedWhen(utc: string | null): string {
+    const t = this.time(utc);
+    return [t.day, t.time].filter(Boolean).join(' ');
   }
 
   /** The trip's category: the name the trip itself sends, else the categories list, else the key. */

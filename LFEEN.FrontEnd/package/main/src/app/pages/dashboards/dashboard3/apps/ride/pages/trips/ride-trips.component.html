@@ -80,6 +80,11 @@
                 @if (g === 'live' && live()) { <span class="rt-tab-count">{{ count(live()!.total) }}</span> }
               </button>
             }
+            <!-- TAS-3664: reports on trip-chat messages (their own page, trips/reports) -->
+            <button type="button" role="tab" class="rt-tab" data-group="reports" aria-selected="false" tabindex="-1" (click)="openReports()">
+              {{ 'd3.ride.trips.chat.tab' | translate }}
+              @if (reportsOpen()) { <span class="rt-tab-count is-red">{{ count(reportsOpen()!) }}</span> }
+            </button>
           </div>
         </div>
 

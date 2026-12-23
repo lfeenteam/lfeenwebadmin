@@ -36,6 +36,8 @@ const RIDE_ROUTES: Record<string, { link: string; icon: string }> = {
   'ride-drivers':      { link: '/d3/ride/captains', icon: 'user' },
   'ride-zones':        { link: '/d3/ride/zones', icon: 'world' },
   'ride-pricing':      { link: '/d3/ride/pricing', icon: 'percentage' },
+  // TAS-3687: added by withRideCommission until the payload sends it; mapped here once it does.
+  'ride-commission':   { link: '/d3/ride/pricing/commission', icon: 'receipt-tax' },
   'ride-support':      { link: '/d3/ride/support', icon: 'message' },
   'ride-safety':       { link: '/d3/ride/sos', icon: 'shield-exclamation' },
 };
@@ -67,6 +69,56 @@ export function splitRideDrivers(item: NavItem): NavItem[] {
       link: '/d3/ride/approvals',
     },
     { ...item, title: '', translationKey: 'd3.ride.nav.pages.captains' },
+  ];
+}
+
+/**
+ * TAS-3545: a captain's support tickets come on GET api/tickets (source=DriverApp), which needs
+ * MerchantTickets.View (hosttickets/tickets are older names of it) — not a Ride permission.
+ */
+export function canReadMerchantTickets(permissions: string[] | null | undefined): boolean {
+  const perms = (permissions ?? []).map(p => (p ?? '').toLowerCase());
+  return ['merchanttickets', 'hosttickets', 'tickets'].some(m => perms.some(p => p.startsWith(m + '.view')));
+}
+
+/**
+ * TAS-3545: the design's «دعم لفين رايد» page (/d3/ride/tickets) has no payload entry of its own;
+ * it joins the support entry's section, before it, for admins who can read the tickets.
+ */
+export function withRideTickets(item: NavItem, canReadTickets: boolean): NavItem[] {
+  if (!canReadTickets) return [item];
+  return [
+    {
+      ...item,
+      id: item.id ? `${item.id}:tickets` : undefined,
+      key: 'ride-tickets',
+      title: '',
+      translationKey: 'd3.ride.nav.pages.tickets',
+      icon: 'message-2',
+      link: '/d3/ride/tickets',
+    },
+    item,
+  ];
+}
+
+/**
+ * TAS-3687: the commission page (/d3/ride/pricing/commission) needs RidePricing.View, the pricing
+ * entry's own permission, so it joins the pricing entry's section, right after it. Once the payload
+ * sends its own entry (ride-commission), nothing is added here.
+ */
+export function withRideCommission(item: NavItem, payloadHasIt: boolean): NavItem[] {
+  if (payloadHasIt) return [item];
+  return [
+    item,
+    {
+      ...item,
+      id: item.id ? `${item.id}:commission` : undefined,
+      key: 'ride-commission',
+      title: '',
+      translationKey: 'd3.ride.nav.pages.commission',
+      icon: RIDE_ROUTES['ride-commission'].icon,
+      link: RIDE_ROUTES['ride-commission'].link,
+    },
   ];
 }
 
@@ -205,6 +257,12 @@ export class SidebarService {
       items.push(...LOCAL_RIDE_ITEMS.map(i => ({ ...i })));
     }
     items = items.flatMap(i => (i.key === 'ride-drivers' ? splitRideDrivers(i) : [i]));
+    // TAS-3545: «دعم لفين رايد» (the captains' support tickets) sits before the support entry.
+    const canReadTickets = canReadMerchantTickets(this.loginService.permissions());
+    items = items.flatMap(i => (i.key === 'ride-support' ? withRideTickets(i, canReadTickets) : [i]));
+    // TAS-3687: «العمولة» sits after the pricing entry (same permission).
+    const payloadHasCommission = items.some(i => i.key === 'ride-commission');
+    items = items.flatMap(i => (i.key === 'ride-pricing' ? withRideCommission(i, payloadHasCommission) : [i]));
 
     // TAS-2711: the payload sorts entries into sections. Without any `group` the list
     // keeps its old flat shape (dividers, Control Center moved to the end).

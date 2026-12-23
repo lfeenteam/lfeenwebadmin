@@ -1,0 +1,69 @@
+@use '../../drivers/drivers-ui' as *;
+
+// TAS-3679 rating disputes: the pills shared by the tab and one dispute's page. The rider's stars
+// as a toned chip (red 1–2, amber 3, green 4–5, dashed when not rated), "does not count" with its
+// reason, the dispute's status and the captain's reason.
+
+.rrd-score {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: 4px;
+  height: 26px;
+  padding: 0 9px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+
+  &.is-low { border-color: $danger-line; background: $danger-soft; color: $danger; }
+  &.is-mid { border-color: $warn-line; background: $warn-soft; color: $warn-text; }
+  &.is-high { border-color: $ok-line; background: $ok-soft; color: $ok; }
+  &.is-none { border: 1px dashed $line-strong; color: $faint; font-size: 12px; font-weight: 700; }
+}
+
+.rrd-excl {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: $sub;
+  font-size: 11.5px;
+  font-weight: 800;
+  white-space: nowrap;
+
+  i-tabler { color: $danger; }
+}
+
+.rrd-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 26px;
+  padding: 2px 10px;
+  border: 1px solid $line;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 800;
+  white-space: nowrap;
+
+  &::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+  &.is-open { border-color: $warn-line; background: $warn-soft; color: $warn-text; }
+  &.is-accepted { border-color: $ok-line; background: $ok-soft; color: $ok; }
+  &.is-refused { border-color: $line; background: $soft; color: $sub; }
+}
+
+.rrd-reason {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  min-height: 22px;
+  padding: 0 8px;
+  border-radius: 6px;
+  background: $soft;
+  color: $sub;
+  font-size: 11.5px;
+  font-weight: 800;
+  white-space: nowrap;
+}
