@@ -1,0 +1,135 @@
+<section class="rs" [attr.aria-busy]="status() === 'loading'">
+  <div class="rs-inner">
+    @if (status() === 'loading' && !data()) {
+      <div class="rs-skeleton" aria-hidden="true">
+        <span class="rd-skel rs-skel-card"></span>
+        <span class="rd-skel rs-skel-table"></span>
+      </div>
+    } @else if (status() !== 'ready' && status() !== 'loading') {
+      <div class="rd-card rd-blocker" role="alert">
+        <span class="rd-blocker-icon" [attr.data-tone]="status()" aria-hidden="true">
+          <i-tabler [name]="status() === 'forbidden' ? 'lock' : status() === 'unavailable' ? 'plug-connected-x' : 'alert-triangle'" class="icon-24"></i-tabler>
+        </span>
+        <h2>{{ 'd3.ride.driverTerms.blocker.' + status() + '.title' | translate }}</h2>
+        <p>{{ 'd3.ride.driverTerms.blocker.' + status() + '.text' | translate }}</p>
+        @if (status() === 'notFound') {
+          <button type="button" class="rd-btn" (click)="toList()">{{ 'd3.ride.driverTerms.backToList' | translate }}</button>
+        } @else if (status() !== 'forbidden') {
+          <button type="button" class="rd-btn" (click)="load()"><i-tabler name="refresh" class="icon-16" aria-hidden="true"></i-tabler>{{ 'd3.ride.driverTerms.retry' | translate }}</button>
+        }
+      </div>
+    } @else if (detail()) {
+      @if (detail(); as d) {
+      <header class="rs-head">
+        <div class="rs-titles">
+          <div class="rs-title-row">
+            <h2 class="rs-title">{{ 'd3.ride.driverTerms.acc.title' | translate: { v: d.version } }}</h2>
+            <span class="rd-pill rdt-state" [class.is-ok]="state() === 'current'" [class.is-warn]="state() === 'draft'">{{ 'd3.ride.driverTerms.state.' + state() | translate }}</span>
+            @if (status() === 'loading') { <span class="rd-spinner is-dark" aria-hidden="true"></span> }
+          </div>
+          <p class="rs-sub">
+            {{ d.titleAr }}
+            @if (d.publishedAtUtc) { · {{ 'd3.ride.driverTerms.acc.publishedOn' | translate: { date: date(d.publishedAtUtc) } }} }
+          </p>
+        </div>
+        <div class="rs-head-actions">
+          <button type="button" class="rd-btn rd-btn-ghost" (click)="toVersion()"><i-tabler name="eye" class="icon-16" aria-hidden="true"></i-tabler>{{ 'd3.ride.driverTerms.acc.viewText' | translate }}</button>
+        </div>
+      </header>
+
+      @if (state() === 'previous') {
+        <p class="rd-alert is-info rdt-previous-note"><i-tabler name="info-circle" class="icon-16" aria-hidden="true"></i-tabler>{{ 'd3.ride.driverTerms.acc.previousNote' | translate: { v: currentVersion() } }}</p>
+      } @else if (state() === 'draft') {
+        <p class="rd-alert is-info"><i-tabler name="info-circle" class="icon-16" aria-hidden="true"></i-tabler>{{ 'd3.ride.driverTerms.acc.draftNote' | translate }}</p>
+      }
+
+      @if (data(); as p) {
+        @if (d.isPublished) {
+          <div class="rd-card rdt-sum">
+            <span class="rdt-ring is-big" [style.--p]="acceptedPercent()" [attr.aria-label]="'d3.ride.driverTerms.acc.percentLabel' | translate: { p: acceptedPercent() }"><b>{{ acceptedPercent() }}%</b></span>
+            <div class="rdt-figs">
+              <div class="rdt-fig is-warn rdt-fig-pending">
+                <span>{{ 'd3.ride.driverTerms.acc.pending' | translate }}</span>
+                <b>{{ p.notAcceptedCount }}</b>
+                <small>{{ (state() === 'current' ? 'd3.ride.driverTerms.acc.pendingHint' : 'd3.ride.driverTerms.acc.pendingHintOld') | translate: { n: p.approvedDriversCount } }}</small>
+              </div>
+              <div class="rdt-fig is-ok">
+                <span>{{ 'd3.ride.driverTerms.acc.accepted' | translate }}</span>
+                <b>{{ p.totalCount }}</b>
+                <small>{{ 'd3.ride.driverTerms.acc.acceptedHint' | translate }}</small>
+              </div>
+              <div class="rdt-fig">
+                <span>{{ 'd3.ride.driverTerms.acc.approved' | translate }}</span>
+                <b>{{ p.approvedDriversCount }}</b>
+                <small>{{ 'd3.ride.driverTerms.acc.approvedHint' | translate }}</small>
+              </div>
+            </div>
+          </div>
+        }
+
+        <section class="rd-card rs-card">
+          <div class="rs-card-head">
+            <strong>{{ 'd3.ride.driverTerms.acc.who' | translate }}</strong>
+            <span class="rs-count">{{ p.totalCount }}</span>
+          </div>
+          @if (items().length) {
+            <div class="rs-scroll">
+              <table class="rs-table rdt-table">
+                <caption class="rd-sr">{{ 'd3.ride.driverTerms.acc.who' | translate }}</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">{{ 'd3.ride.driverTerms.acc.cols.captain' | translate }}</th>
+                    <th scope="col">{{ 'd3.ride.driverTerms.acc.cols.at' | translate }}</th>
+                    <th scope="col">{{ 'd3.ride.driverTerms.acc.cols.platform' | translate }}</th>
+                    <th scope="col">{{ 'd3.ride.driverTerms.acc.cols.appVersion' | translate }}</th>
+                    <th scope="col">{{ 'd3.ride.driverTerms.acc.cols.ip' | translate }}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (a of items(); track a.driverId) {
+                    <tr tabindex="0" class="rdt-acc-row" (click)="openCaptain(a)" (keydown)="onRowKey($event, a)">
+                      <td>
+                        <span class="rs-who">
+                          <span class="rs-avatar is-driver" aria-hidden="true">{{ initials(a.driverName) }}</span>
+                          <span class="rs-who-text">
+                            <strong>{{ a.driverName || ('d3.ride.driverTerms.acc.noName' | translate) }}</strong>
+                            <span class="rdt-ltr">#{{ ref(a.driverId) }}</span>
+                          </span>
+                        </span>
+                      </td>
+                      <td><span class="rs-stack"><strong>{{ date(a.acceptedAtUtc) }}</strong><span>{{ time(a.acceptedAtUtc) }}</span></span></td>
+                      <td><span class="rdt-plat"><i-tabler name="device-mobile" class="icon-14" aria-hidden="true"></i-tabler>{{ platform(a.platform) }}</span></td>
+                      <td><span class="rdt-ltr">{{ a.appVersion || '—' }}</span></td>
+                      <td><span class="rdt-ltr">{{ a.ipAddress || '—' }}</span></td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          } @else {
+            <div class="rs-empty">
+              <span class="rs-empty-icon" aria-hidden="true"><i-tabler name="users" class="icon-24"></i-tabler></span>
+              <strong>{{ (d.isPublished ? 'd3.ride.driverTerms.acc.empty.title' : 'd3.ride.driverTerms.acc.empty.draftTitle') | translate }}</strong>
+              <span>{{ (d.isPublished ? 'd3.ride.driverTerms.acc.empty.text' : 'd3.ride.driverTerms.acc.empty.draftText') | translate }}</span>
+            </div>
+          }
+          <div class="rs-foot">
+            <span>{{ 'd3.ride.driverTerms.acc.order' | translate }}</span>
+            @if (p.totalPages > 1) {
+              <nav class="rs-pager" [attr.aria-label]="'d3.ride.driverTerms.acc.pager' | translate">
+                <button type="button" class="rd-icon-btn" (click)="goPage(page() - 1)" [disabled]="page() <= 1" [attr.aria-label]="'d3.ride.support.pager.prev' | translate">
+                  <i-tabler name="chevron-right" class="icon-16 rd-flip" aria-hidden="true"></i-tabler>
+                </button>
+                <span>{{ 'd3.ride.support.pager.of' | translate: { page: page(), pages: p.totalPages } }}</span>
+                <button type="button" class="rd-icon-btn" (click)="goPage(page() + 1)" [disabled]="page() >= p.totalPages" [attr.aria-label]="'d3.ride.support.pager.next' | translate">
+                  <i-tabler name="chevron-left" class="icon-16 rd-flip" aria-hidden="true"></i-tabler>
+                </button>
+              </nav>
+            }
+          </div>
+        </section>
+      }
+      }
+    }
+  </div>
+</section>

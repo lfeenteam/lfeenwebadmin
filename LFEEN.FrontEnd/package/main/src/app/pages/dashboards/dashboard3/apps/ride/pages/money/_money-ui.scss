@@ -123,8 +123,11 @@
 }
 
 .rm-hint { color: $faint; font-size: 11.5px; line-height: 1.6; }
-.rm-grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-.rm-grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+// minmax(0, 1fr): a column may shrink below its input's natural width, so a row never makes the
+// dialog scroll sideways (a bare 1fr never goes under its content's min-content).
+.rm-grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.rm-grid3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.rm-grid2 > *, .rm-grid3 > * { min-width: 0; }
 
 .rm-choices { display: grid; gap: 8px; }
 
@@ -218,5 +221,5 @@
 .rm-lock { display: inline-flex; align-items: center; gap: 6px; color: $faint; font-size: 12px; font-weight: 600; }
 
 @media (max-width: 640px) {
-  .rm-grid2, .rm-grid3 { grid-template-columns: 1fr; }
+  .rm-grid2, .rm-grid3 { grid-template-columns: minmax(0, 1fr); }
 }

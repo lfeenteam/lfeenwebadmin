@@ -1,0 +1,172 @@
+<section class="rs" [attr.aria-busy]="status() === 'loading'">
+  <div class="rs-inner">
+    <header class="rs-head">
+      <div class="rs-titles">
+        <div class="rs-title-row">
+          <h2 class="rs-title">{{ 'd3.ride.driverTerms.title' | translate }}</h2>
+          @if (status() === 'loading' && versions().length) { <span class="rd-spinner is-dark" aria-hidden="true"></span> }
+        </div>
+        <p class="rs-sub">{{ 'd3.ride.driverTerms.subtitle' | translate }}</p>
+      </div>
+      @if (status() === 'ready' && canWrite() && versions().length) {
+        <div class="rs-head-actions">
+          <button type="button" class="rd-btn rdt-new" (click)="newDraft()">
+            @if (draft(); as d) {
+              <i-tabler name="pencil" class="icon-16" aria-hidden="true"></i-tabler>{{ 'd3.ride.driverTerms.continueDraft' | translate: { v: d.version } }}
+            } @else {
+              <i-tabler name="plus" class="icon-16" aria-hidden="true"></i-tabler>{{ 'd3.ride.driverTerms.newDraft' | translate }}
+            }
+          </button>
+        </div>
+      }
+    </header>
+
+    @if (status() === 'loading' && !versions().length) {
+      <div class="rs-skeleton" aria-hidden="true">
+        <span class="rd-skel rs-skel-card"></span>
+        <span class="rd-skel rs-skel-table"></span>
+      </div>
+    } @else if (status() !== 'ready' && status() !== 'loading') {
+      <div class="rd-card rd-blocker" role="alert">
+        <span class="rd-blocker-icon" [attr.data-tone]="status()" aria-hidden="true">
+          <i-tabler [name]="status() === 'forbidden' ? 'lock' : status() === 'unavailable' ? 'plug-connected-x' : 'alert-triangle'" class="icon-24"></i-tabler>
+        </span>
+        <h2>{{ 'd3.ride.driverTerms.blocker.' + status() + '.title' | translate }}</h2>
+        <p>{{ 'd3.ride.driverTerms.blocker.' + status() + '.text' | translate }}</p>
+        @if (status() !== 'forbidden') {
+          <button type="button" class="rd-btn" (click)="load()"><i-tabler name="refresh" class="icon-16" aria-hidden="true"></i-tabler>{{ 'd3.ride.driverTerms.retry' | translate }}</button>
+        }
+      </div>
+    } @else if (!versions().length) {
+      <div class="rd-card rd-blocker rdt-empty">
+        <span class="rd-blocker-icon" aria-hidden="true"><i-tabler name="file-certificate" class="icon-24"></i-tabler></span>
+        <h2>{{ 'd3.ride.driverTerms.empty.title' | translate }}</h2>
+        <p>{{ 'd3.ride.driverTerms.empty.text' | translate }}</p>
+        @if (canWrite()) {
+          <button type="button" class="rd-btn rdt-new" (click)="newDraft()"><i-tabler name="plus" class="icon-16" aria-hidden="true"></i-tabler>{{ 'd3.ride.driverTerms.empty.write' | translate }}</button>
+        }
+      </div>
+    } @else {
+      <div class="rs-kpis">
+        <div class="rs-kpi">
+          <div class="rs-kpi-top">{{ 'd3.ride.driverTerms.kpi.current' | translate }}<span class="rs-kpi-icon" aria-hidden="true"><i-tabler name="shield-check" class="icon-16"></i-tabler></span></div>
+          @if (current(); as c) {
+            <strong class="rs-kpi-value rdt-kpi-current">{{ 'd3.ride.driverTerms.versionN' | translate: { v: c.version } }}</strong>
+            <span class="rs-kpi-hint">{{ 'd3.ride.driverTerms.kpi.since' | translate: { date: date(c.publishedAtUtc) } }}</span>
+          } @else {
+            <strong class="rs-kpi-value rdt-kpi-current">—</strong>
+            <span class="rs-kpi-hint">{{ 'd3.ride.driverTerms.kpi.noneHint' | translate }}</span>
+          }
+        </div>
+        <div class="rs-kpi">
+          <div class="rs-kpi-top">{{ 'd3.ride.driverTerms.kpi.accepted' | translate }}<span class="rs-kpi-icon" aria-hidden="true"><i-tabler name="user-check" class="icon-16"></i-tabler></span></div>
+          @if (current() && currentStats(); as s) {
+            <strong class="rs-kpi-value rdt-kpi-value">{{ current()!.acceptedCount }}<small>{{ 'd3.ride.driverTerms.kpi.ofApproved' | translate: { n: s.approvedDriversCount } }}</small></strong>
+            <span class="rdt-meter" aria-hidden="true"><i [style.width.%]="percent(current()!.acceptedCount, s.approvedDriversCount)"></i></span>
+          } @else {
+            <strong class="rs-kpi-value">{{ current()?.acceptedCount ?? '—' }}</strong>
+            <span class="rs-kpi-hint">{{ (current() ? 'd3.ride.driverTerms.kpi.acceptedHint' : 'd3.ride.driverTerms.kpi.noneHint') | translate }}</span>
+          }
+        </div>
+        <div class="rs-kpi rdt-kpi-pending" [class.is-warn]="(currentStats()?.notAcceptedCount ?? 0) > 0">
+          <div class="rs-kpi-top">{{ 'd3.ride.driverTerms.kpi.pending' | translate }}<span class="rs-kpi-icon" aria-hidden="true"><i-tabler name="user-x" class="icon-16"></i-tabler></span></div>
+          <strong class="rs-kpi-value">{{ current() && currentStats() ? currentStats()!.notAcceptedCount : '—' }}</strong>
+          <span class="rs-kpi-hint">{{ 'd3.ride.driverTerms.kpi.pendingHint' | translate }}</span>
+        </div>
+      </div>
+
+      @if (draft(); as d) {
+        <p class="rd-alert is-warn rdt-draft-note">
+          <i-tabler name="pencil" class="icon-16" aria-hidden="true"></i-tabler>{{ 'd3.ride.driverTerms.draftNote' | translate: { v: d.version } }}
+        </p>
+      }
+
+      <section class="rd-card rs-card">
+        <div class="rs-card-head">
+          <strong>{{ 'd3.ride.driverTerms.allVersions' | translate }}</strong>
+          <span class="rs-count">{{ versions().length }}</span>
+        </div>
+        <div class="rs-scroll">
+          <table class="rs-table rdt-table">
+            <caption class="rd-sr">{{ 'd3.ride.driverTerms.title' | translate }}</caption>
+            <thead>
+              <tr>
+                <th scope="col">{{ 'd3.ride.driverTerms.cols.version' | translate }}</th>
+                <th scope="col">{{ 'd3.ride.driverTerms.cols.title' | translate }}</th>
+                <th scope="col">{{ 'd3.ride.driverTerms.cols.state' | translate }}</th>
+                <th scope="col">{{ 'd3.ride.driverTerms.cols.published' | translate }}</th>
+                <th scope="col">{{ 'd3.ride.driverTerms.cols.accepted' | translate }}</th>
+                <th scope="col"><span class="rd-sr">{{ 'd3.ride.driverTerms.cols.actions' | translate }}</span></th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (v of versions(); track v.version) {
+                <tr tabindex="0" class="rdt-row" [attr.data-version]="v.version" (click)="open(v)" (keydown)="onRowKey($event, v)">
+                  <td><span class="rdt-v" [class.is-current]="state(v) === 'current'">{{ v.version }}</span></td>
+                  <td>
+                    <span class="rdt-title">
+                      <strong>{{ v.titleAr || '—' }}</strong>
+                      @if (v.titleEn) { <span>{{ v.titleEn }}</span> }
+                    </span>
+                  </td>
+                  <td>
+                    <span class="rd-pill rdt-state" [class.is-ok]="state(v) === 'current'" [class.is-warn]="state(v) === 'draft'">
+                      {{ 'd3.ride.driverTerms.state.' + state(v) | translate }}
+                    </span>
+                  </td>
+                  <td>
+                    @if (v.publishedAtUtc) {
+                      <span class="rs-stack"><strong>{{ date(v.publishedAtUtc) }}</strong><span>{{ time(v.publishedAtUtc) }}</span></span>
+                    } @else {
+                      <span class="rd-muted">{{ 'd3.ride.driverTerms.notPublished' | translate }}</span>
+                    }
+                  </td>
+                  <td>
+                    @if (v.isPublished) {
+                      <span class="rdt-acc">
+                        <b>{{ v.acceptedCount }}</b>
+                        @if (currentStats(); as s) {
+                          <span class="rdt-meter" aria-hidden="true"><i [style.width.%]="percent(v.acceptedCount, s.approvedDriversCount)"></i></span>
+                        }
+                      </span>
+                    } @else {
+                      <span class="rd-muted">—</span>
+                    }
+                  </td>
+                  <td>
+                    <div class="rs-row-actions">
+                      @if (v.isPublished) {
+                        <button type="button" class="rd-btn rd-btn-ghost rd-btn-sm rdt-acc-btn" (click)="openAcceptances(v, $event)">
+                          <i-tabler name="users" class="icon-16" aria-hidden="true"></i-tabler>{{ 'd3.ride.driverTerms.acceptances' | translate }}
+                        </button>
+                      } @else if (canWrite()) {
+                        <button type="button" class="rd-btn rd-btn-ghost rd-btn-sm rdt-edit-btn" (click)="edit(v, $event)">
+                          <i-tabler name="pencil" class="icon-16" aria-hidden="true"></i-tabler>{{ 'd3.ride.driverTerms.edit' | translate }}
+                        </button>
+                        <button type="button" class="rd-btn rd-btn-sm rdt-publish-btn" (click)="askPublish(v, $event)">
+                          <i-tabler name="send" class="icon-16" aria-hidden="true"></i-tabler>{{ 'd3.ride.driverTerms.publishBtn' | translate }}
+                        </button>
+                      }
+                      <i-tabler name="chevron-left" class="icon-16 rs-go rd-flip" aria-hidden="true"></i-tabler>
+                    </div>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+        <div class="rs-foot"><span>{{ 'd3.ride.driverTerms.footNote' | translate }}</span></div>
+      </section>
+    }
+  </div>
+</section>
+
+@if (publishing(); as p) {
+  <app-ride-driver-terms-publish-dialog
+    [version]="p.version"
+    [replaces]="currentVersion() || null"
+    [busy]="publishBusy()"
+    [error]="publishError()"
+    (confirmed)="confirmPublish()"
+    (cancelled)="closePublish()"></app-ride-driver-terms-publish-dialog>
+}

@@ -48,6 +48,8 @@ const RIDE_ROUTES: Record<string, { link: string; icon: string; translationKey?:
   // TAS-3709 / TAS-3685: added by withRideMoney / withRideTripFees until the payload sends them.
   'ride-money':        { link: '/d3/ride/money', icon: 'building-bank' },
   'ride-trip-fees':    { link: '/d3/ride/pricing/trip-fees', icon: 'hourglass' },
+  // TAS-3736: added by withRideDriverTerms until the payload sends it.
+  'ride-driver-terms': { link: '/d3/ride/captain-terms', icon: 'file-certificate' },
 };
 
 /**
@@ -219,6 +221,30 @@ export function withRideTripFees(items: NavItem[]): NavItem[] {
   return [...items.slice(0, anchorIndex + 1), added, ...items.slice(anchorIndex + 1)];
 }
 
+/**
+ * TAS-3736: «شروط خدمة الكابتن» (/d3/ride/captain-terms) needs RideDrivers.View, the captains entry's
+ * own permission, so it joins that section right after the captains (ride-drivers, which
+ * splitRideDrivers keeps last). Nothing is added without a captains entry, or once the payload
+ * sends its own (ride-driver-terms).
+ */
+export function withRideDriverTerms(items: NavItem[]): NavItem[] {
+  if (items.some(i => i.key === 'ride-driver-terms')) return items;
+  const anchorIndex = items.map(i => i.key === 'ride-drivers').lastIndexOf(true);
+  if (anchorIndex < 0) return items;
+  const anchor = items[anchorIndex];
+  const added: NavItem = {
+    ...anchor,
+    id: anchor.id ? `${anchor.id}:terms` : undefined,
+    key: 'ride-driver-terms',
+    title: '',
+    translationKey: 'd3.ride.nav.pages.captain-terms',
+    icon: RIDE_ROUTES['ride-driver-terms'].icon,
+    link: RIDE_ROUTES['ride-driver-terms'].link,
+    children: undefined,
+  };
+  return [...items.slice(0, anchorIndex + 1), added, ...items.slice(anchorIndex + 1)];
+}
+
 /** The section the sidebar pins to its footer, next to the account card (per the design). */
 export const FOOTER_GROUP_KEY = 'system';
 
@@ -354,6 +380,8 @@ export class SidebarService {
       items.push(...LOCAL_RIDE_ITEMS.map(i => ({ ...i })));
     }
     items = items.flatMap(i => (i.key === 'ride-drivers' ? splitRideDrivers(i) : [i]));
+    // TAS-3736: «شروط خدمة الكابتن» right after the captains (same permission).
+    items = withRideDriverTerms(items);
     // TAS-3545: «دعم لفين رايد» (the captains' support tickets) sits before the support entry.
     const canReadTickets = canReadMerchantTickets(this.loginService.permissions());
     items = items.flatMap(i => (i.key === 'ride-support' ? withRideTickets(i, canReadTickets) : [i]));

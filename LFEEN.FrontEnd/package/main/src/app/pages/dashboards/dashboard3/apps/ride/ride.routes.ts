@@ -23,6 +23,7 @@ import {
 import { RIDE_FINANCE_LOCAL_DATA, RideFinanceApi, RideFinanceHttpService, RideFinanceLocalService } from './services/ride-finance.service';
 import { RideMoneyApi, RideMoneyHttpService } from './services/ride-money.service';
 import { RideTripMismatchApi, RideTripMismatchHttpService } from './services/ride-trip-mismatch.service';
+import { RideDriverTermsApi, RideDriverTermsHttpService } from './services/ride-driver-terms.service';
 
 /** Pages that have their own component; every other slug opens "coming soon". */
 const BUILT_PAGES = new Set([
@@ -101,6 +102,41 @@ export const RIDE_ROUTES: Routes = [
         },
       ],
     })),
+  },
+  {
+    // TAS-3736: the captain terms of service (sidebar entry added after the captains by
+    // sidebar.service withRideDriverTerms). The versions, one version (view / write / publish), a
+    // new draft (?from=<version> starts it from that text) and who accepted a version share one
+    // RideDriverTermsApi; the admin API relay only (api/admin/ride/driver-terms). Its own path, not
+    // under captains/, where the next segment is read as a captain id.
+    path: 'captain-terms',
+    providers: [{ provide: RideDriverTermsApi, useClass: RideDriverTermsHttpService }],
+    children: [
+      {
+        path: '',
+        loadComponent: () => import('./pages/driver-terms/ride-driver-terms.component').then((m) => m.RideDriverTermsComponent),
+        data: pageHeader('d3.ride.nav.pages.captain-terms'),
+      },
+      {
+        // Before :version, so "new" isn't read as a version number.
+        path: 'new',
+        loadComponent: () =>
+          import('./pages/driver-terms/editor/ride-driver-terms-editor.component').then((m) => m.RideDriverTermsEditorComponent),
+        data: { ...pageHeader('d3.ride.driverTerms.editor.newTitle'), showBack: true },
+      },
+      {
+        path: ':version',
+        loadComponent: () =>
+          import('./pages/driver-terms/editor/ride-driver-terms-editor.component').then((m) => m.RideDriverTermsEditorComponent),
+        data: { ...pageHeader('d3.ride.nav.pages.captain-terms'), showBack: true },
+      },
+      {
+        path: ':version/acceptances',
+        loadComponent: () =>
+          import('./pages/driver-terms/acceptances/ride-driver-terms-acceptances.component').then((m) => m.RideDriverTermsAcceptancesComponent),
+        data: { ...pageHeader('d3.ride.driverTerms.acceptances'), showBack: true },
+      },
+    ],
   },
   {
     // TAS-3596: trips (sidebar key ride-trips): the list and one trip's page share one RideTripsApi.

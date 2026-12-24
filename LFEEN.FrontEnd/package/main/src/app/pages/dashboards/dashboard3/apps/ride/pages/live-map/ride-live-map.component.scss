@@ -182,10 +182,17 @@ $busy-soft: var(--d3-blue-50);
   font-size: 12px;
 }
 
+// Centered with inset + auto margins, not translate(-50%, -50%): the shared
+// rd-rise keyframe ends on `transform: none` and its `both` fill keeps it,
+// which would cancel a translate and push the card off-center (BUG-4992).
 .rl-empty {
   position: absolute;
-  top: 50%;
-  left: 50%;
+  inset: 0;
+  box-sizing: border-box;
+  width: fit-content;
+  max-width: calc(100% - 48px);
+  height: fit-content;
+  margin: auto;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -196,7 +203,6 @@ $busy-soft: var(--d3-blue-50);
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
   font-size: 14px;
   text-align: center;
-  transform: translate(-50%, -50%);
   animation: rd-rise 220ms $ease both;
 }
 
@@ -204,7 +210,6 @@ $busy-soft: var(--d3-blue-50);
 
 .rl-empty.is-wide {
   width: min(380px, calc(100% - 48px));
-  box-sizing: border-box;
 
   > span:last-child { color: $sub; font-size: 12.5px; line-height: 1.7; }
 }

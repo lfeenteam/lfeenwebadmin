@@ -407,6 +407,28 @@ export class HostComplaintDetailComponent implements OnInit, OnDestroy {
     return this.isFromWorker ? this.workerLabel : m.senderTypeName;
   }
 
+  /** BUG-4985: the reply box texts name the real recipient and channel — a captain is
+   * notified by a Lfeen Ride push only (no email), a worker through the services app.
+   * Host tickets keep the original keys unchanged. */
+  private recipientKey(key: 'replyPlaceholder' | 'notice' | 'supportReplySentNotice'): string {
+    const base = 'd3.complaints.hostDetail.';
+    if (this.isFromDriver) return `${base}${key}Driver`;
+    if (this.isFromWorker) return `${base}${key}Worker`;
+    return `${base}${key}`;
+  }
+
+  get replyPlaceholderKey(): string {
+    return this.recipientKey('replyPlaceholder');
+  }
+
+  get replyNoticeKey(): string {
+    return this.recipientKey('notice');
+  }
+
+  get supportReplySentNoticeKey(): string {
+    return this.recipientKey('supportReplySentNotice');
+  }
+
   get hostSubtitle(): string {
     const t = this.ticket();
     if (!t) return '';

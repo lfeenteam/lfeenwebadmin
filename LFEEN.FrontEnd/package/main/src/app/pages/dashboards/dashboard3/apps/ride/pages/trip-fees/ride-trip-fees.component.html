@@ -106,24 +106,51 @@
 
     <div class="rm-grid2">
       <div class="rd-field">
-        <label for="rtf-zone">{{ 'd3.ride.tripFees.zone' | translate }}</label>
+        <label for="rtf-zone" id="rtf-zone-label">{{ 'd3.ride.tripFees.zone' | translate }}</label>
         @if (zones().length) {
-          <div class="rm-input" [class.is-bad]="errors().zone"><select id="rtf-zone" class="rtf-select" [value]="zone()" (change)="zone.set($any($event.target).value)">
-            <option value="">{{ 'd3.ride.tripFees.allZones' | translate }}</option>
-            @for (o of zones(); track o.code) { <option [value]="o.code" [selected]="o.code === zone()">{{ optionName(o) }}</option> }
-          </select></div>
+          <!-- A menu like the commission form's, not the browser's own select (its list can't be styled). -->
+          <button type="button" id="rtf-zone" class="rt-pill rtf-pill-full" [matMenuTriggerFor]="zoneMenu" [disabled]="saving()"
+                  [attr.aria-invalid]="errors().zone ? 'true' : null" aria-labelledby="rtf-zone-label rtf-zone-value">
+            <span id="rtf-zone-value" class="rtf-pill-text">{{ zoneName(zone() || null) }}</span>
+            <i-tabler name="chevron-down" class="icon-14 rt-pill-caret" aria-hidden="true"></i-tabler>
+          </button>
+          <mat-menu #zoneMenu="matMenu" class="rt-menu-panel is-scroll">
+            <button mat-menu-item class="rt-menu-item" (click)="zone.set('')">
+              <span class="rt-menu-text">{{ 'd3.ride.tripFees.allZones' | translate }}</span>
+              @if (!zone()) { <i-tabler name="check" class="icon-16" aria-hidden="true"></i-tabler> }
+            </button>
+            @for (o of zones(); track o.code) {
+              <button mat-menu-item class="rt-menu-item" (click)="zone.set(o.code)">
+                <span class="rt-menu-text">{{ optionName(o) }}</span>
+                @if (o.code === zone()) { <i-tabler name="check" class="icon-16" aria-hidden="true"></i-tabler> }
+              </button>
+            }
+          </mat-menu>
         } @else {
           <div class="rm-input" [class.is-bad]="errors().zone"><input id="rtf-zone" class="is-ltr" autocomplete="off" [placeholder]="'d3.ride.tripFees.allZones' | translate" [value]="zone()" (input)="zone.set($any($event.target).value.trim())"></div>
         }
         @if (errors().zone) { <span class="rd-err">{{ errors().zone }}</span> }
       </div>
       <div class="rd-field">
-        <label for="rtf-cat">{{ 'd3.ride.tripFees.category' | translate }}</label>
+        <label for="rtf-cat" id="rtf-cat-label">{{ 'd3.ride.tripFees.category' | translate }}</label>
         @if (categories().length) {
-          <div class="rm-input" [class.is-bad]="errors().category"><select id="rtf-cat" class="rtf-select" [value]="category()" (change)="category.set($any($event.target).value)">
-            <option value="">{{ 'd3.ride.tripFees.allCategories' | translate }}</option>
-            @for (o of categories(); track o.code) { <option [value]="o.code" [selected]="o.code === category()">{{ optionName(o) }}</option> }
-          </select></div>
+          <button type="button" id="rtf-cat" class="rt-pill rtf-pill-full" [matMenuTriggerFor]="catMenu" [disabled]="saving()"
+                  [attr.aria-invalid]="errors().category ? 'true' : null" aria-labelledby="rtf-cat-label rtf-cat-value">
+            <span id="rtf-cat-value" class="rtf-pill-text">{{ categoryName(category() || null) }}</span>
+            <i-tabler name="chevron-down" class="icon-14 rt-pill-caret" aria-hidden="true"></i-tabler>
+          </button>
+          <mat-menu #catMenu="matMenu" class="rt-menu-panel is-scroll">
+            <button mat-menu-item class="rt-menu-item" (click)="category.set('')">
+              <span class="rt-menu-text">{{ 'd3.ride.tripFees.allCategories' | translate }}</span>
+              @if (!category()) { <i-tabler name="check" class="icon-16" aria-hidden="true"></i-tabler> }
+            </button>
+            @for (o of categories(); track o.code) {
+              <button mat-menu-item class="rt-menu-item" (click)="category.set(o.code)">
+                <span class="rt-menu-text">{{ optionName(o) }}</span>
+                @if (o.code === category()) { <i-tabler name="check" class="icon-16" aria-hidden="true"></i-tabler> }
+              </button>
+            }
+          </mat-menu>
         } @else {
           <div class="rm-input" [class.is-bad]="errors().category"><input id="rtf-cat" class="is-ltr" autocomplete="off" [placeholder]="'d3.ride.tripFees.allCategories' | translate" [value]="category()" (input)="category.set($any($event.target).value.trim())"></div>
         }

@@ -100,7 +100,7 @@ export class RideTripFeesComponent implements OnInit {
     this.errors.set({});
     this.formError.set(null);
     this.open.set(true);
-    queueMicrotask(() => this.host.nativeElement.querySelector<HTMLElement>('.rd-dialog select, .rd-dialog input')?.focus());
+    queueMicrotask(() => this.host.nativeElement.querySelector<HTMLElement>('.rd-dialog .rt-pill, .rd-dialog input')?.focus());
   }
 
   close(): void {

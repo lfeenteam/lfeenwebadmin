@@ -1,4 +1,6 @@
 @use '../drivers/drivers-ui' as *;
+// The menu pills (zone / category) and their overlay panel, as in the commission form.
+@use '../trips/trips-ui' as *;
 
 // TAS-3685 (A-022) cancellation & waiting fees: the versions table and the new-version dialog.
 
@@ -12,18 +14,9 @@
 
 .rtf-sec { margin: 4px 0 -4px; color: $sub; font-size: 12px; font-weight: 900; }
 
-.rtf-select {
-  flex: 1;
-  min-width: 0;
-  height: 42px;
-  padding: 0 10px;
-  border: 0;
-  background: transparent;
-  color: $ink;
-  font: inherit;
-  font-size: 13.5px;
-  outline: none;
-}
+// Zone / category: a full-width pill that opens a menu (same height and radius as the inputs).
+.rtf-pill-full { width: 100%; justify-content: flex-start; border-radius: 12px; }
+.rtf-pill-text { flex: 1; overflow: hidden; text-align: start; text-overflow: ellipsis; }
 
 .rtf-start { align-self: flex-start; }
 

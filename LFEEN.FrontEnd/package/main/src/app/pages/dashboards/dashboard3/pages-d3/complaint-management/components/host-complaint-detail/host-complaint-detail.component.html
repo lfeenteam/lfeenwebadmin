@@ -155,7 +155,7 @@
             } @else if (isAdmin) {
               <div class="support-reply-footer">
                 <i-tabler name="circle-check" class="icon-14"></i-tabler>
-                {{ 'd3.complaints.hostDetail.supportReplySentNotice' | translate }}
+                {{ supportReplySentNoticeKey | translate }}
               </div>
             }
           </section>
@@ -173,7 +173,7 @@
           </h3>
           <textarea
             [(ngModel)]="replyText"
-            [placeholder]="'d3.complaints.hostDetail.replyPlaceholder' | translate"></textarea>
+            [placeholder]="replyPlaceholderKey | translate"></textarea>
 
           @if (selectedFile(); as file) {
             <div class="attachment-card selected-attachment">
@@ -233,7 +233,7 @@
       } @else if (canReply()) {
         <div class="notice-bar">
           <i-tabler name="info-circle" class="icon-14"></i-tabler>
-          {{ 'd3.complaints.hostDetail.notice' | translate }}
+          {{ replyNoticeKey | translate }}
         </div>
       }
 

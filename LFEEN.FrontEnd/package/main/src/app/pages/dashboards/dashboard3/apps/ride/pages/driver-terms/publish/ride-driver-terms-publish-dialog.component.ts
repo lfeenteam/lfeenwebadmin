@@ -1,0 +1,78 @@
+import { Component, ElementRef, OnInit, inject, input, output, signal } from '@angular/core';
+import { TranslateModule } from '@ngx-translate/core';
+import { TablerIconsModule } from 'angular-tabler-icons';
+
+/**
+ * TAS-3736: the confirmation before publishing a version. Publishing makes every captain accept
+ * it before going online again, and the relay sends confirm: true on its own, so this dialog is
+ * the real confirmation: "Publish" stays off until the admin ticks that they understand.
+ * The parent calls the API and passes `busy` / `error` back.
+ */
+@Component({
+  selector: 'app-ride-driver-terms-publish-dialog',
+  standalone: true,
+  imports: [TranslateModule, TablerIconsModule],
+  template: `
+    <div class="rd-scrim" (click)="close()"></div>
+    <div class="rd-dialog rdt-publish" role="dialog" aria-modal="true" aria-labelledby="rdt-publish-title" (keydown.escape)="close()">
+      <div class="rd-dialog-head">
+        <span class="rdt-publish-icon" aria-hidden="true"><i-tabler name="alert-triangle" class="icon-20"></i-tabler></span>
+        <div class="rd-dialog-titles">
+          <h2 id="rdt-publish-title">{{ 'd3.ride.driverTerms.publish.title' | translate: { v: version() } }}</h2>
+          <span class="rd-dialog-sub">{{ 'd3.ride.driverTerms.publish.text' | translate }}</span>
+        </div>
+      </div>
+
+      <ul class="rdt-impact">
+        <li><i-tabler name="users" class="icon-16" aria-hidden="true"></i-tabler>{{ 'd3.ride.driverTerms.publish.everyCaptain' | translate }}</li>
+        <li><i-tabler name="file-certificate" class="icon-16" aria-hidden="true"></i-tabler>
+          @if (replaces()) { {{ 'd3.ride.driverTerms.publish.replaces' | translate: { v: replaces() } }} }
+          @else { {{ 'd3.ride.driverTerms.publish.first' | translate }} }
+        </li>
+        <li><i-tabler name="lock" class="icon-16" aria-hidden="true"></i-tabler>{{ 'd3.ride.driverTerms.publish.locked' | translate }}</li>
+      </ul>
+
+      <label class="rdt-ack" [class.is-on]="ack()">
+        <input type="checkbox" [checked]="ack()" [disabled]="busy()" (change)="ack.set($any($event.target).checked)">
+        <span>{{ 'd3.ride.driverTerms.publish.ack' | translate }}</span>
+      </label>
+
+      @if (error()) { <p class="rd-alert" role="alert"><i-tabler name="alert-triangle" class="icon-16" aria-hidden="true"></i-tabler>{{ error() }}</p> }
+
+      <div class="rd-dialog-actions">
+        <button type="button" class="rd-btn rd-btn-ghost" (click)="close()" [disabled]="busy()">{{ 'd3.ride.driverTerms.cancel' | translate }}</button>
+        <button type="button" class="rd-btn rdt-publish-go" (click)="go()" [disabled]="!ack() || busy()">
+          @if (busy()) { <span class="rd-spinner" aria-hidden="true"></span> } @else { <i-tabler name="send" class="icon-16" aria-hidden="true"></i-tabler> }
+          {{ 'd3.ride.driverTerms.publish.confirm' | translate }}
+        </button>
+      </div>
+    </div>
+  `,
+  styleUrls: ['../ride-driver-terms.component.scss'],
+})
+export class RideDriverTermsPublishDialogComponent implements OnInit {
+  private host: ElementRef<HTMLElement> = inject(ElementRef);
+
+  readonly version = input.required<number>();
+  /** The version in force now, which this one replaces; null when none is published yet. */
+  readonly replaces = input<number | null>(null);
+  readonly busy = input(false);
+  readonly error = input<string | null>(null);
+
+  readonly confirmed = output<void>();
+  readonly cancelled = output<void>();
+
+  readonly ack = signal(false);
+
+  ngOnInit(): void {
+    queueMicrotask(() => this.host.nativeElement.querySelector<HTMLElement>('.rdt-ack input')?.focus());
+  }
+
+  go(): void {
+    if (this.ack() && !this.busy()) this.confirmed.emit();
+  }
+
+  close(): void {
+    if (!this.busy()) this.cancelled.emit();
+  }
+}
