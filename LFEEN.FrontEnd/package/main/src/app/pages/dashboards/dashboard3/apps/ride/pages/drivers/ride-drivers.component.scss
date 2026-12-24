@@ -1,0 +1,336 @@
+@use './drivers-ui' as *;
+
+// TAS-3518 captains list, "row cards" layout: compact tabs next to the search, one card per
+// captain, "Show more" under the list. Motion fades only (nothing moves, so no scrollbar flashes).
+
+.rdl {
+  padding: 24px 20px;
+  color: $ink;
+}
+
+.rdl-inner {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  max-width: 1000px;
+  margin: 0 auto;
+
+  // TAS-3849: the captains view is a table with a summary, so it takes the full width.
+  &.is-wide { max-width: 1320px; }
+}
+
+// ── Captains view: live summary (TAS-3849) ───────────────────────────────────
+$blue: var(--d3-blue-700);
+$blue-soft: var(--d3-blue-50);
+
+.rdl-kpis {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 12px;
+}
+
+.rdl-kpi {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  grid-template-areas: 'label icon' 'value value' 'note note';
+  row-gap: 8px;
+  padding: 16px 18px;
+  border: 1px solid $line;
+  border-radius: 14px;
+  background: $paper;
+  animation: rd-fade 200ms ease-out both;
+}
+
+.rdl-kpi-label { grid-area: label; align-self: center; color: $sub; font-size: 13px; font-weight: 700; }
+.rdl-kpi-value { grid-area: value; font-size: 28px; font-weight: 900; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.rdl-kpi-note { grid-area: note; color: $sub; font-size: 12px; }
+
+.rdl-kpi-icon {
+  grid-area: icon;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: $soft;
+  color: $ink;
+
+  &.is-ok { background: $ok-soft; color: $ok; }
+  &.is-blue { background: $blue-soft; color: $blue; }
+  &.is-warn { background: $warn-soft; color: $warn; }
+}
+
+// ── Captains view: the table ─────────────────────────────────────────────────
+.rdl-table-wrap {
+  overflow-x: auto;
+  border: 1px solid $line;
+  border-radius: 14px;
+  background: $paper;
+  transition: opacity 160ms ease;
+
+  &.is-refreshing { opacity: 0.55; pointer-events: none; }
+}
+
+.rdl-table {
+  width: 100%;
+  min-width: 860px;
+  border-collapse: collapse;
+  font-size: 13px;
+
+  thead th {
+    padding: 11px 14px;
+    background: $canvas;
+    color: $sub;
+    font-size: 12px;
+    font-weight: 800;
+    text-align: start;
+    white-space: nowrap;
+    border-bottom: 1px solid $line;
+  }
+
+  td { padding: 11px 14px; vertical-align: middle; }
+  tbody tr { animation: rd-fade 200ms ease-out both; transition: background-color 160ms ease; }
+  tbody tr + tr { border-top: 1px solid $soft; }
+  tbody tr:hover { background: $canvas; }
+}
+
+.rdl-who { display: flex; align-items: center; gap: 10px; min-width: 200px; }
+.rdl-who .rdl-avatar { position: relative; width: 38px; height: 38px; font-size: 14px; }
+
+.rdl-dot {
+  position: absolute;
+  bottom: 0;
+  inset-inline-end: 0;
+  width: 10px;
+  height: 10px;
+  border: 2px solid $paper;
+  border-radius: 50%;
+  background: $faint;
+
+  &[data-live='online'] { background: $ok; }
+  &[data-live='busy'],
+  &[data-live='trip'] { background: $blue; }
+}
+
+.rdl-verified { color: $blue; }
+
+.rdl-plate-tag {
+  display: inline-block;
+  padding: 2px 8px;
+  border: 1px solid $line-strong;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.3px;
+  white-space: nowrap;
+  direction: rtl;
+  unicode-bidi: isolate;
+}
+
+.rdl-docs {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: $ok;
+
+  &.is-warn { color: $warn-text; }
+  &.is-bad { color: $danger; }
+}
+
+.rdl-docs-bar {
+  display: block;
+  width: 96px;
+  height: 6px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: $soft;
+
+  > span { display: block; height: 100%; border-radius: inherit; background: currentColor; }
+}
+
+.rdl-docs-pct { min-width: 36px; font-size: 12px; font-weight: 800; font-variant-numeric: tabular-nums; }
+
+.rdl-live {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: $soft;
+  color: $sub;
+  font-size: 12px;
+  font-weight: 800;
+  white-space: nowrap;
+
+  &::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+  &[data-live='online'] { background: $ok-soft; color: $ok; }
+  &[data-live='busy'],
+  &[data-live='trip'] { background: $blue-soft; color: $blue; }
+}
+
+.rdl-when { color: $sub; white-space: nowrap; }
+.rdl-act { text-align: end; }
+
+.rdl-head { display: flex; flex-direction: column; gap: 4px; }
+.rdl-title-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.rdl-title { margin: 0; font-size: 22px; font-weight: 900; }
+.rdl-subtitle { margin: 0; color: $sub; font-size: 13px; }
+
+// ── Tabs + search ────────────────────────────────────────────────────────────
+.rdl-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.rdl-tabs {
+  display: inline-flex;
+  max-width: 100%;
+  gap: 2px;
+  padding: 4px;
+  overflow-x: auto;
+  border: 1px solid $line;
+  border-radius: 12px;
+  background: $paper;
+  scrollbar-width: none;
+
+  &::-webkit-scrollbar { display: none; }
+}
+
+.rdl-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 36px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: $sub;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 800;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 160ms $ease, color 160ms $ease;
+
+  &:hover { background: $canvas; color: $ink; }
+  &:focus-visible { outline: none; box-shadow: var(--d3-focus-ring); }
+  &[aria-selected='true'] { background: #141414; color: #fff; }
+}
+
+.rdl-tab-count { font-variant-numeric: tabular-nums; animation: rd-fade 200ms ease-out both; }
+
+.rdl-search {
+  position: relative;
+  flex: 0 1 280px;
+  min-width: 200px;
+
+  i-tabler { position: absolute; top: 13px; inset-inline-start: 12px; color: $faint; }
+}
+
+.rdl-input {
+  width: 100%;
+  height: 42px;
+  padding: 0 12px;
+  padding-inline-start: 36px;
+  box-sizing: border-box;
+  border: 1px solid $line;
+  border-radius: 10px;
+  background: $paper;
+  color: $ink;
+  font: inherit;
+  font-size: 13px;
+  transition: border-color 160ms ease, box-shadow 160ms ease;
+
+  &:focus { outline: none; border-color: $ink; box-shadow: var(--d3-focus-ring); }
+}
+
+// ── Cards ────────────────────────────────────────────────────────────────────
+.rdl-panel { display: flex; flex-direction: column; gap: 12px; }
+.rdl-alert-btn { margin-inline-start: auto; }
+
+.rdl-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  transition: opacity 160ms ease;
+
+  // A refresh keeps the old cards, dimmed, instead of jumping to skeletons.
+  &.is-refreshing { opacity: 0.55; pointer-events: none; }
+}
+
+.rdl-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px;
+  padding: 14px 18px;
+  border: 1px solid $line;
+  border-radius: 14px;
+  background: $paper;
+  animation: rd-fade 200ms ease-out both;
+  transition: border-color 160ms ease;
+
+  &:hover { border-color: $line-strong; }
+  &.is-skeleton { animation: none; }
+}
+
+.rdl-avatar,
+.rdl-avatar-skel {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  flex: none;
+  border-radius: 50%;
+}
+
+.rdl-avatar { background: $soft; color: $ink; font-size: 15px; font-weight: 800; }
+
+.rdl-item-text { display: flex; flex: 1 1 200px; flex-direction: column; gap: 3px; min-width: 0; }
+.rdl-name { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 14.5px; font-weight: 800; }
+.rdl-meta { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; color: $sub; font-size: 12px; }
+.rdl-plate { direction: rtl; unicode-bidi: isolate; }
+.rdl-open { height: 38px; padding: 0 18px; border-radius: 10px; }
+
+.rdl-more {
+  display: inline-flex;
+  align-items: center;
+  align-self: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: $ink;
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 800;
+  cursor: pointer;
+
+  &:hover:not(:disabled) { background: $soft; }
+  &:focus-visible { outline: none; box-shadow: var(--d3-focus-ring); }
+  &:disabled { cursor: progress; opacity: 0.7; }
+}
+
+.rdl-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 36px 12px;
+  border: 1px dashed $line-strong;
+  border-radius: 14px;
+  background: $paper;
+  text-align: center;
+  animation: rd-fade 200ms ease-out both;
+
+  strong { font-size: 14px; font-weight: 900; }
+}

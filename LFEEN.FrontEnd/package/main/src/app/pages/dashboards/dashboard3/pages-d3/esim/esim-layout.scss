@@ -390,7 +390,8 @@ $graphite: linear-gradient(135deg, #5a5853 0%, #34332f 45%, #1a1a19 100%);
     padding: 0 6px;
     border-radius: 999px;
     background: var(--d3-amber-500);
-    color: #fff;
+    // Fixed dark ink: amber-500 stays light in both themes (white was 2.15:1 / 2.56:1).
+    color: #111110;
     font-size: 11px;
     animation: ez-pulse-amber 2s ease-out infinite;
   }
@@ -422,6 +423,9 @@ $graphite: linear-gradient(135deg, #5a5853 0%, #34332f 45%, #1a1a19 100%);
     font-family: inherit;
     font-size: 13px;
     font-weight: 600;
+
+    // BUG-4604: no rule here left the browser default (#757575, 3.89:1 on the dark field).
+    &::placeholder { color: var(--d3-ink-500); }
   }
 }
 

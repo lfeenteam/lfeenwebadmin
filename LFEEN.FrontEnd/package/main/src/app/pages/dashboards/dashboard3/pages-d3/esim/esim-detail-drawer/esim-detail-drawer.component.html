@@ -189,6 +189,12 @@
             <i-tabler name="ban" class="icon-16"></i-tabler>{{ 'd3.esim.actions.revoke' | translate }}
           </button>
         }
+        @if (stateActionsUnavailable) {
+          <p class="ezd-foot-note" data-testid="esim-state-unavailable">
+            <i-tabler name="info-circle" class="icon-16" aria-hidden="true"></i-tabler>
+            <span>{{ 'd3.esim.actions.unavailableForProvider' | translate }}</span>
+          </p>
+        }
       </footer>
     }
   </aside>

@@ -34,7 +34,7 @@
           [appFieldError]="durationError" fieldErrorId="po-days-err" />
         <span class="field-suffix">{{ 'd3.periodOption.days' | translate }}</span>
       </div>
-      @if (durationError) { <span class="field-error" id="po-days-err" role="alert">{{ 'd3.periodOption.errors.duration' | translate }}</span> }
+      @if (durationError) { <span class="field-error" id="po-days-err" role="alert">{{ durationError | translate: { max: fmt(durationMax) } }}</span> }
     </div>
 
     <div class="form-grid">

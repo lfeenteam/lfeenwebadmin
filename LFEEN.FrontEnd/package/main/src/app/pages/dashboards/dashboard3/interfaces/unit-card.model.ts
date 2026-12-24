@@ -555,6 +555,11 @@ export interface UnitPricingResponse {
   currencyCode: string;
   enableDayPartitioning: boolean;
   dayPartitions: UnitPricingDayPartition[];
+  /**
+   * BUG-4196: true when both quarter and half day are active and the quarter-day discount is
+   * below the half-day one (fewer hours cost more than half a day). Missing on an older API → no warning.
+   */
+  dayPartitionOrderWarning?: boolean | null;
   enableLongStayDiscount: boolean;
   longStayRules: UnitPricingLongStayRule[];
   enableChannelPricing: boolean;

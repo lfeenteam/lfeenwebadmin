@@ -1,0 +1,185 @@
+import { Component, DestroyRef, OnInit, computed, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { CommonModule } from '@angular/common';
+import { HttpErrorResponse } from '@angular/common/http';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { MatDialog } from '@angular/material/dialog';
+import { TablerIconsModule } from 'angular-tabler-icons';
+import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { ToastrService } from 'ngx-toastr';
+import { Observable } from 'rxjs';
+import { DashboardEmptyComponent } from 'src/app/components/dashboard3/dashboard-empty/dashboard-empty.component';
+import { DashboardLoadingComponent } from 'src/app/components/dashboard3/dashboard-loading/dashboard-loading.component';
+import { hasPermission } from 'src/app/guards/page-access';
+import { DataImportProfilesService } from '../../../services/data-import-profiles.service';
+import { LoginService } from '../../../services/login/login.service';
+import { classifyLoadError, LoadFailure } from '../../../utils/api-error.util';
+import { transportErrorMessage } from '../../../utils/transport-error.util';
+import {
+  DATA_IMPORT_PROFILE_PERMISSIONS, ImportProfileDetail, PROFILE_NAME_MAX, errorCodeOf,
+} from '../data-integration.model';
+import { dataIntegrationErrorMessage } from '../data-integration-errors';
+import { diDate, diNumber } from '../data-integration-format';
+import {
+  DataIntegrationNoteDialogComponent, DataIntegrationNoteDialogData, NOTE_DIALOG_A11Y,
+} from '../data-integration-note-dialog/data-integration-note-dialog.component';
+
+type Busy = 'promote' | 'rename' | 'toggle' | null;
+
+/**
+ * One saved column mapping (TAS-3900): each file header and the Lfeen field it maps to. An account's mapping can be
+ * made general (it then reads every host's file with the same columns, unless the host's own mapping fits; a
+ * general one for the same columns is replaced). A general mapping is renamed or switched off — never deleted.
+ */
+@Component({
+  selector: 'app-import-profile-detail',
+  standalone: true,
+  imports: [CommonModule, RouterLink, TablerIconsModule, TranslateModule, DashboardEmptyComponent, DashboardLoadingComponent],
+  templateUrl: './import-profile-detail.component.html',
+  styleUrls: ['../data-integration.scss'],
+})
+export class ImportProfileDetailComponent implements OnInit {
+  private destroyRef = inject(DestroyRef);
+  private service = inject(DataImportProfilesService);
+  private translate = inject(TranslateService);
+  private toastr = inject(ToastrService);
+  private dialog = inject(MatDialog);
+  private route = inject(ActivatedRoute);
+  private router = inject(Router);
+  private login = inject(LoginService);
+
+  readonly canManage = computed(() => hasPermission(this.login.permissions(), DATA_IMPORT_PROFILE_PERMISSIONS.manage));
+
+  id = '';
+  detail: ImportProfileDetail | null = null;
+  loading = false;
+  loadError: LoadFailure | null = null;
+  errorDetail: string | null = null;
+  busy: Busy = null;
+  lang = this.translate.currentLang || 'ar';
+
+  constructor() {
+    this.translate.onLangChange.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(e => (this.lang = e.lang));
+  }
+
+  ngOnInit(): void {
+    this.route.paramMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(p => {
+      this.id = p.get('id') ?? '';
+      this.detail = null;
+      this.load();
+    });
+  }
+
+  load(): void {
+    this.loading = true;
+    this.loadError = null;
+    this.errorDetail = null;
+    this.service.get(this.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: d => {
+        this.detail = d;
+        this.loading = false;
+      },
+      error: (err: HttpErrorResponse) => {
+        this.loading = false;
+        if (this.detail) {
+          this.toastr.error(dataIntegrationErrorMessage(err, this.translate, 'd3.dataIntegration.errors.loadFailed'));
+          return;
+        }
+        this.loadError = errorCodeOf(err) === 'DATA_IMPORT_PROFILE_NOT_FOUND' ? 'notFound' : classifyLoadError(err);
+        if (this.loadError === 'error') this.errorDetail = transportErrorMessage(err, this.translate);
+      },
+    });
+  }
+
+  promote(): void {
+    const p = this.detail?.profile;
+    if (!p || p.scope !== 'account') return;
+    this.askName({
+      title: 'd3.dataIntegration.profiles.promoteTitle',
+      message: this.translate.instant('d3.dataIntegration.profiles.promoteMessage', { count: diNumber(p.accountsWithSameColumns, this.lang) }),
+      label: 'd3.dataIntegration.profiles.nameLabel',
+      confirmLabel: 'd3.dataIntegration.profiles.promote',
+      tone: 'info',
+      icon: 'world',
+      required: true,
+      singleLine: true,
+      value: p.name,
+      maxLength: PROFILE_NAME_MAX,
+    }).subscribe(name => {
+      if (!name) return;
+      this.run('promote', this.service.promote(p.id, name), 'd3.dataIntegration.toast.promoted', d => {
+        // Promote creates (or replaces) the general row: open it.
+        if (d.profile.id && d.profile.id !== this.id) this.router.navigate(['/', this.lang, 'd3', 'data-import-profiles', d.profile.id]);
+      });
+    });
+  }
+
+  rename(): void {
+    const p = this.detail?.profile;
+    if (!p || p.scope !== 'platform') return;
+    this.askName({
+      title: 'd3.dataIntegration.profiles.renameTitle',
+      message: 'd3.dataIntegration.profiles.renameMessage',
+      label: 'd3.dataIntegration.profiles.nameLabel',
+      confirmLabel: 'common.save',
+      tone: 'info',
+      icon: 'pencil',
+      required: true,
+      singleLine: true,
+      value: p.name,
+      maxLength: PROFILE_NAME_MAX,
+    }).subscribe(name => {
+      if (!name || name === p.name) return;
+      this.run('rename', this.service.update(p.id, { name }), 'd3.dataIntegration.toast.renamed');
+    });
+  }
+
+  toggleActive(): void {
+    const p = this.detail?.profile;
+    if (!p || p.scope !== 'platform') return;
+    this.run('toggle', this.service.update(p.id, { isActive: !p.isActive }),
+      p.isActive ? 'd3.dataIntegration.toast.switchedOff' : 'd3.dataIntegration.toast.switchedOn');
+  }
+
+  private run(kind: Exclude<Busy, null>, call: Observable<ImportProfileDetail>, successKey: string,
+              after?: (d: ImportProfileDetail) => void): void {
+    if (this.busy || !this.canManage()) return;
+    this.busy = kind;
+    call.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: d => {
+        this.busy = null;
+        if (d.profile.id === this.id) this.detail = d;
+        this.toastr.success(this.translate.instant(successKey));
+        after?.(d);
+      },
+      error: (err: HttpErrorResponse) => {
+        this.busy = null;
+        this.toastr.error(dataIntegrationErrorMessage(err, this.translate, 'd3.dataIntegration.errors.actionFailed'));
+        if (err?.status === 409 || err?.status === 404) this.load();
+      },
+    });
+  }
+
+  private askName(data: DataIntegrationNoteDialogData): Observable<string | undefined> {
+    return this.dialog
+      .open<DataIntegrationNoteDialogComponent, DataIntegrationNoteDialogData, string | undefined>(
+        DataIntegrationNoteDialogComponent, { ...NOTE_DIALOG_A11Y, width: '480px', data })
+      .afterClosed();
+  }
+
+  kindLabel(kind: string): string {
+    return kind ? this.translate.instant(`d3.dataIntegration.kinds.${kind}`) : '—';
+  }
+
+  date(iso: string | null): string {
+    return diDate(iso, this.lang);
+  }
+
+  fmt(n: number): string {
+    return diNumber(n, this.lang);
+  }
+
+  get dir(): 'rtl' | 'ltr' {
+    return this.lang === 'en' ? 'ltr' : 'rtl';
+  }
+}

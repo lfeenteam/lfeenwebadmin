@@ -1,0 +1,235 @@
+@if (status() === 'loading' && !data()) {
+  <div class="rs-skeleton" aria-hidden="true"><span class="rd-skel rs-skel-table"></span></div>
+} @else if (status() !== 'ready' && status() !== 'loading') {
+  <div class="rd-card rd-blocker" role="alert">
+    <span class="rd-blocker-icon" [attr.data-tone]="status()" aria-hidden="true">
+      <i-tabler [name]="status() === 'forbidden' ? 'lock' : status() === 'unavailable' ? 'plug-connected-x' : 'alert-triangle'" class="icon-24"></i-tabler>
+    </span>
+    <h2>{{ 'd3.ride.money.blocker.' + status() + '.title' | translate }}</h2>
+    <p>{{ 'd3.ride.money.blocker.' + status() + '.text' | translate }}</p>
+    @if (status() !== 'forbidden') {
+      <button type="button" class="rd-btn" (click)="load()"><i-tabler name="refresh" class="icon-16" aria-hidden="true"></i-tabler>{{ 'd3.ride.money.retry' | translate }}</button>
+    }
+  </div>
+} @else {
+  <div class="rmd-bar">
+    <div class="rm-segs" role="group" [attr.aria-label]="'d3.ride.money.debts.filters.label' | translate">
+      @for (f of filters; track f) {
+        <button type="button" [attr.aria-pressed]="filter() === f" (click)="setFilter(f)">{{ filterLabel(f) }} <b>{{ count(f) }}</b></button>
+      }
+    </div>
+    @if (status() === 'loading') { <span class="rd-spinner is-dark" aria-hidden="true"></span> }
+  </div>
+
+  <div class="rmd">
+    <section class="rd-card rs-card rmd-list-card">
+      <div class="rmd-list-head">
+        <h3 class="rd-card-title">{{ filterLabel(filter()) }} <span class="rs-count">{{ data()?.totalCount ?? 0 }}</span></h3>
+        @if (status() === 'loading') { <span class="rd-spinner is-dark" aria-hidden="true"></span> }
+      </div>
+      @if (items().length) {
+        <!-- TAS-3709: two-line rows instead of table columns, so nothing scrolls sideways beside the details. -->
+        <ul class="rmd-list" [attr.aria-label]="'d3.ride.money.debts.listLabel' | translate">
+          @for (d of items(); track d.debtId) {
+            <li>
+              <button type="button" class="rmd-row" [class.is-sel]="d.debtId === selectedId()" [attr.aria-pressed]="d.debtId === selectedId()" (click)="choose(d)">
+                <span class="rmd-icon" aria-hidden="true"><i-tabler [name]="reasonIcon(d.reasonKey)" class="icon-18"></i-tabler></span>
+                <span class="rmd-mid">
+                  <span class="rmd-title"><strong>{{ reasonText(d) }}</strong><span class="rmd-when">{{ when(d.createdAtUtc) }}</span></span>
+                  <span class="rmd-route-line">{{ d.pickupAddress || '—' }}<i aria-hidden="true">←</i>{{ d.dropoffAddress || '—' }}</span>
+                </span>
+                <span class="rmd-end">
+                  <span class="rm-money rmd-remaining"><span class="rm-amount">{{ sar(d.remainingHalalas) }}</span><app-ride-riyal></app-ride-riyal></span>
+                  <span [class]="'rd-pill ' + tone(d.statusKey)">{{ statusText(d) }}</span>
+                </span>
+                @if (d.paidHalalas > 0 && d.amountHalalas > 0) {
+                  <span class="rmd-row-bar" aria-hidden="true"><span [style.width.%]="paidPercent(d)"></span></span>
+                }
+              </button>
+            </li>
+          }
+        </ul>
+      } @else {
+        <div class="rs-empty">
+          <span class="rs-empty-icon" aria-hidden="true"><i-tabler name="receipt" class="icon-24"></i-tabler></span>
+          <strong>{{ 'd3.ride.money.debts.empty.title' | translate }}</strong>
+          <span>{{ 'd3.ride.money.debts.empty.text' | translate }}</span>
+        </div>
+      }
+      <div class="rs-foot">
+        <span>{{ (filter() === 'disputed' ? 'd3.ride.money.debts.orderOldest' : 'd3.ride.money.debts.orderNewest') | translate }}</span>
+        @if (pages() > 1) {
+          <nav class="rs-pager" [attr.aria-label]="'d3.ride.money.pager' | translate">
+            <button type="button" class="rd-icon-btn" (click)="goPage(pageNo() - 1)" [disabled]="pageNo() <= 1" [attr.aria-label]="'d3.ride.money.prev' | translate">
+              <i-tabler name="chevron-right" class="icon-16 rd-flip" aria-hidden="true"></i-tabler>
+            </button>
+            <span>{{ 'd3.ride.money.pageOf' | translate: { page: pageNo(), pages: pages() } }}</span>
+            <button type="button" class="rd-icon-btn" (click)="goPage(pageNo() + 1)" [disabled]="pageNo() >= pages()" [attr.aria-label]="'d3.ride.money.next' | translate">
+              <i-tabler name="chevron-left" class="icon-16 rd-flip" aria-hidden="true"></i-tabler>
+            </button>
+          </nav>
+        }
+      </div>
+    </section>
+
+    @if (selected(); as d) {
+      <aside class="rd-card rmd-detail" [attr.aria-busy]="detailLoading()">
+        <div class="rmd-head">
+          <div>
+            <h3>{{ reasonText(d) }}</h3>
+            @if (d.tripId) {
+              <button type="button" class="rm-trip-link rmd-trip" (click)="openTrip(d.tripId)"
+                      [attr.aria-label]="'d3.ride.money.openTripRef' | translate: { ref: ref(d.tripId) }"
+                      [attr.title]="'d3.ride.money.openTrip' | translate">
+                {{ 'd3.ride.money.debts.trip' | translate }} <span class="rm-mono">#{{ ref(d.tripId) }}</span>
+                <i-tabler name="external-link" class="icon-14" aria-hidden="true"></i-tabler>
+              </button>
+            }
+          </div>
+          <span [class]="'rd-pill ' + tone(d.statusKey)">{{ statusText(d) }}</span>
+        </div>
+
+        <div class="rmd-figs">
+          <div><span>{{ 'd3.ride.money.debts.amount' | translate }}</span><strong class="rm-amount">{{ sar(d.amountHalalas) }}</strong></div>
+          <div><span>{{ 'd3.ride.money.debts.paidLabel' | translate }}</span><strong class="rm-amount is-pos">{{ sar(d.paidHalalas) }}</strong></div>
+          <div><span>{{ 'd3.ride.money.debts.remaining' | translate }}</span><strong class="rm-amount">{{ sar(d.remainingHalalas) }}</strong></div>
+        </div>
+        <div class="rmd-split" aria-hidden="true"><span [style.width.%]="paidPercent(d)"></span></div>
+
+        <div class="rmd-sec">
+          <div class="rmd-route">
+            <span class="rmd-dot"></span><span>{{ d.pickupAddress || '—' }}</span>
+            <span class="rmd-line"></span><span></span>
+            <span class="rmd-dot is-end"></span><span>{{ d.dropoffAddress || '—' }}</span>
+          </div>
+          <dl class="rmd-kv">
+            @if (d.tripFareHalalas !== null && d.tripFareHalalas > 0) {
+              <dt>{{ 'd3.ride.money.debts.fare' | translate }}</dt><dd class="rm-amount">{{ sar(d.tripFareHalalas) }}</dd>
+              <dt>{{ 'd3.ride.money.debts.cash' | translate }}</dt><dd class="rm-amount">{{ sar(d.cashCollectedHalalas) }}</dd>
+            }
+            <dt>{{ 'd3.ride.money.debts.tripEnded' | translate }}</dt><dd>{{ when(d.tripEndedAtUtc) }}</dd>
+            <dt>{{ 'd3.ride.money.debts.created' | translate }}</dt><dd>{{ when(d.createdAtUtc) }}</dd>
+            @if (d.settledAtUtc) { <dt>{{ 'd3.ride.money.debts.settled' | translate }}</dt><dd>{{ when(d.settledAtUtc) }}</dd> }
+          </dl>
+        </div>
+
+        @if (d.disputeReasonKey || d.disputeNote) {
+          <div class="rmd-sec">
+            <div class="rmd-callout is-dispute">
+              <i-tabler name="flag" class="icon-16" aria-hidden="true"></i-tabler>
+              <div>
+                <strong>{{ 'd3.ride.money.debts.dispute' | translate }}: {{ disputeReason(d.disputeReasonKey) }}</strong>
+                @if (d.disputeNote) { <p>{{ d.disputeNote }}</p> }
+              </div>
+            </div>
+            @if (d.decision; as dec) {
+              <div class="rmd-callout">
+                <i-tabler name="gavel" class="icon-16" aria-hidden="true"></i-tabler>
+                <div>
+                  <strong>{{ decisionText(dec.decision) }}</strong>@if (dec.decidedBy) { <span class="rd-muted"> · {{ dec.decidedBy }}</span> }
+                  @if (dec.note) { <p>{{ dec.note }}</p> }
+                </div>
+              </div>
+            }
+          </div>
+        }
+
+        @if (d.payments.length) {
+          <div class="rmd-sec">
+            <span class="rm-sub">{{ 'd3.ride.money.debts.payments' | translate }}</span>
+            <ul class="rmd-tl">
+              @for (p of d.payments; track $index) {
+                <li>
+                  <span class="rmd-tl-dot"></span>
+                  <div><strong>{{ paymentBy(p.method, p.recordedBy) }}</strong><span class="rm-sub">{{ when(p.atUtc) }} @if (p.reference) { · <span class="rm-mono">{{ p.reference }}</span> }</span></div>
+                  <span class="rm-amount">{{ sar(p.amountHalalas) }}</span>
+                </li>
+              }
+            </ul>
+          </div>
+        }
+
+        @if (canDecide() || canPay()) {
+          <div class="rmd-actions">
+            @if (canDecide()) {
+              <button type="button" class="rd-btn rd-btn-sm" (click)="openForm('decide')"><i-tabler name="gavel" class="icon-16" aria-hidden="true"></i-tabler>{{ 'd3.ride.money.debts.decide' | translate }}</button>
+            }
+            @if (canPay()) {
+              <button type="button" class="rd-btn rd-btn-sm" [class.rd-btn-ghost]="canDecide()" (click)="openForm('pay')"><i-tabler name="plus" class="icon-16" aria-hidden="true"></i-tabler>{{ 'd3.ride.money.debts.recordPayment' | translate }}</button>
+            }
+          </div>
+        }
+      </aside>
+    }
+  </div>
+}
+
+@if (form() && selected(); as d) {
+  <div class="rd-scrim" (click)="closeForm()"></div>
+  <div class="rd-dialog rm-dialog" role="dialog" aria-modal="true" aria-labelledby="rmd-dialog-title" (keydown.escape)="closeForm()">
+    <div class="rd-dialog-head">
+      <div class="rd-dialog-titles">
+        <h2 id="rmd-dialog-title">{{ (form() === 'pay' ? 'd3.ride.money.debts.payTitle' : 'd3.ride.money.debts.decideTitle') | translate }}</h2>
+        <span class="rd-dialog-sub">{{ reasonText(d) }} · {{ 'd3.ride.money.debts.remainingIs' | translate: { amount: sar(d.remainingHalalas) } }}</span>
+      </div>
+      <button type="button" class="rd-icon-btn" (click)="closeForm()" [attr.aria-label]="'d3.ride.money.close' | translate"><i-tabler name="x" class="icon-16" aria-hidden="true"></i-tabler></button>
+    </div>
+
+    @if (form() === 'pay') {
+      <div class="rd-field">
+        <label for="rmd-amount">{{ 'd3.ride.money.amount' | translate }}</label>
+        <div class="rm-input" [class.is-bad]="amountError()">
+          <input id="rmd-amount" class="is-ltr" inputmode="decimal" autocomplete="off" [value]="amount()" (input)="amount.set($any($event.target).value); amountError.set(null)">
+          <span class="rm-unit"><app-ride-riyal></app-ride-riyal></span>
+        </div>
+        @if (amountError()) { <span class="rd-err">{{ amountError() }}</span> }
+        @else { <span class="rm-hint">{{ 'd3.ride.money.debts.payHint' | translate: { max: sar(d.remainingHalalas) } }}</span> }
+      </div>
+      <div class="rd-field">
+        <label for="rmd-ref">{{ 'd3.ride.money.reference' | translate }} <span class="rd-muted">{{ 'd3.ride.money.optional' | translate }}</span></label>
+        <div class="rm-input"><input id="rmd-ref" class="is-ltr" autocomplete="off" [attr.maxlength]="100" [value]="reference()" (input)="reference.set($any($event.target).value)"></div>
+        <span class="rm-hint">{{ 'd3.ride.money.debts.referenceHint' | translate }}</span>
+      </div>
+    } @else {
+      @if (d.disputeNote) { <p class="rd-alert is-info"><i-tabler name="flag" class="icon-16" aria-hidden="true"></i-tabler>{{ d.disputeNote }}</p> }
+      <div class="rm-choices" role="radiogroup" [attr.aria-label]="'d3.ride.money.debts.decideTitle' | translate">
+        @for (k of ['uphold', 'reduce', 'waive']; track k) {
+          <label class="rm-choice">
+            <input type="radio" name="rmd-decision" [value]="k" [checked]="decision() === k" (change)="pickDecision($any(k))">
+            <strong>{{ 'd3.ride.money.debts.decision.' + k + '.title' | translate }}</strong>
+            <small>{{ 'd3.ride.money.debts.decision.' + k + '.text' | translate }}</small>
+          </label>
+        }
+      </div>
+      @if (decision() === 'reduce') {
+        <div class="rd-field">
+          <label for="rmd-amount">{{ 'd3.ride.money.debts.rightAmount' | translate }}</label>
+          <div class="rm-input" [class.is-bad]="amountError()">
+            <input id="rmd-amount" class="is-ltr" inputmode="decimal" autocomplete="off" [value]="amount()" (input)="amount.set($any($event.target).value); amountError.set(null)">
+            <span class="rm-unit"><app-ride-riyal></app-ride-riyal></span>
+          </div>
+          @if (amountError()) { <span class="rd-err">{{ amountError() }}</span> }
+          @else { <span class="rm-hint">{{ 'd3.ride.money.debts.reduceHint' | translate: { min: sar(paidPart()), max: sar(d.amountHalalas) } }}</span> }
+        </div>
+      }
+      <div class="rd-field">
+        <label for="rmd-note">{{ 'd3.ride.money.debts.internalNote' | translate }}</label>
+        <textarea id="rmd-note" class="rd-textarea" [class.is-bad]="noteError()" [attr.maxlength]="noteMax" [value]="note()" (input)="note.set($any($event.target).value); noteError.set(null)"></textarea>
+        <div class="rd-field-foot">
+          @if (noteError()) { <span class="rd-err">{{ noteError() }}</span> } @else { <span>{{ 'd3.ride.money.debts.noteHint' | translate }}</span> }
+          <span>{{ note().length }}/{{ noteMax }}</span>
+        </div>
+      </div>
+    }
+
+    @if (formError()) { <p class="rd-alert"><i-tabler name="alert-triangle" class="icon-16" aria-hidden="true"></i-tabler>{{ formError() }}</p> }
+
+    <div class="rd-dialog-actions">
+      <button type="button" class="rd-btn rd-btn-ghost" (click)="closeForm()" [disabled]="saving()">{{ 'd3.ride.money.cancel' | translate }}</button>
+      <button type="button" class="rd-btn" (click)="form() === 'pay' ? submitPayment() : submitDecision()" [disabled]="saving()">
+        @if (saving()) { <span class="rd-spinner" aria-hidden="true"></span> }
+        {{ (form() === 'pay' ? 'd3.ride.money.debts.recordPayment' : 'd3.ride.money.debts.saveDecision') | translate }}
+      </button>
+    </div>
+  </div>
+}

@@ -29,7 +29,7 @@ import {
   demoKindOf,
   toLocalPhone
 } from '../../interfaces/demo-account.model';
-import { demoEndedLabelKey, demoErrorMessage, formatRiyadhDate, readDemoError } from './demo-accounts.util';
+import { demoCreator, demoEndedLabelKey, demoErrorMessage, formatRiyadhDate, readDemoError } from './demo-accounts.util';
 import { DEMO_DEFAULT_PAGE_SIZE, DEMO_PAGE_SIZES, demoListState } from './demo-list-state';
 import { rememberListQuery } from '../../utils/list-query-memory';
 import { DemoTabsComponent } from './components/demo-tabs/demo-tabs.component';
@@ -293,10 +293,9 @@ export class DemoAccountsComponent implements OnInit {
     return (item.daysLeft ?? 0) <= 3;
   }
 
-  /** The server sends "Admin · source" (e.g. «Super Admin · demo link») — the source goes in its own chip. */
-  creatorParts(value: string | null): { name: string; source: string | null } {
-    const [name, ...rest] = (value ?? '').split(' · ');
-    return { name: name.trim(), source: rest.join(' · ').trim() || null };
+  /** The admin's name, and a translated "Demo link" chip when the account came from a link (BUG-4396). */
+  creatorParts(item: DemoAccount): { name: string; fromLink: boolean } {
+    return demoCreator(item);
   }
 
   fmt(value: number): string {

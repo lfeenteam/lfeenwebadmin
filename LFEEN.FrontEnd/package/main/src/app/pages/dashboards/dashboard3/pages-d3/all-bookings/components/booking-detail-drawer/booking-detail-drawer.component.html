@@ -3,8 +3,8 @@
   <aside class="booking-detail-drawer bd d3-print-drawer" role="dialog" aria-modal="true" aria-labelledby="booking-detail-title"
     cdkTrapFocus [cdkTrapFocusAutoCapture]="true">
 
-    <!-- Header: number, status, close -->
-    <header class="bd-head">
+    <!-- Header: number, status, close (always in view; guest + stay sit in .bd-scroll below, BUG-4547) -->
+    <header class="bd-head" [class.bd-head--split]="bookingDetail && !loading && !loadError">
       <div class="tw-flex tw-items-start tw-justify-between tw-gap-3">
         <div class="tw-min-w-0">
           <h2 id="booking-detail-title" class="tw-m-0 tw-text-xs tw-font-semibold tw-text-muted">{{ 'd3.bookings.detail.title' | translate }}</h2>
@@ -24,10 +24,26 @@
           <i-tabler name="x" class="icon-16"></i-tabler>
         </button>
       </div>
+    </header>
 
-      @if (bookingDetail && !loading && !loadError) {
+    @if (loading) {
+      <div class="detail-placeholder">
+        <i-tabler name="loader-2" class="icon-24 spin"></i-tabler>
+        <span>{{ 'd3.bookings.detail.loading' | translate }}</span>
+      </div>
+    } @else if (loadError || !bookingDetail) {
+      <div class="detail-placeholder">
+        <i-tabler name="alert-circle" class="icon-24"></i-tabler>
+        <span>{{ 'd3.bookings.detail.loadError' | translate }}</span>
+      </div>
+    } @else {
+
+    <!-- Wide/tall screens: a plain column (only .detail-body scrolls, as before).
+         Phones and short screens: this whole part scrolls, the tabs stay stuck on top (BUG-4547). -->
+    <div class="bd-scroll" #bdScroll>
+      <div class="bd-summary" #bdSummary>
         <!-- Guest -->
-        <div class="tw-mt-4 tw-flex tw-items-center tw-gap-3">
+        <div class="tw-flex tw-items-center tw-gap-3">
           <div class="client-avatar" [attr.data-color]="bookingDetail.guest.colorIndex">{{ bookingDetail.guest.initials }}</div>
           <div class="tw-min-w-0">
             <div class="tw-truncate tw-text-[15px] tw-font-black">{{ bookingDetail.guest.name }}</div>
@@ -91,20 +107,7 @@
             </div>
           </div>
         }
-      }
-    </header>
-
-    @if (loading) {
-      <div class="detail-placeholder">
-        <i-tabler name="loader-2" class="icon-24 spin"></i-tabler>
-        <span>{{ 'd3.bookings.detail.loading' | translate }}</span>
       </div>
-    } @else if (loadError || !bookingDetail) {
-      <div class="detail-placeholder">
-        <i-tabler name="alert-circle" class="icon-24"></i-tabler>
-        <span>{{ 'd3.bookings.detail.loadError' | translate }}</span>
-      </div>
-    } @else {
 
     <!-- Tabs -->
     <nav class="bd-tabs-wrap d3-no-print">
@@ -181,6 +184,38 @@
           </div>
         </section>
 
+        <!-- What the guest picked at checkout, same as the host sees (TAS-3641); "—" when nothing was picked -->
+        <section class="bd-section tw-animate-enter" style="animation-delay: 70ms">
+          <h4 class="bd-section-title">{{ 'd3.bookings.detail.guestChoices.title' | translate }}</h4>
+          <div class="bd-list">
+            <div class="bd-row">
+              <span class="bd-row-icon"><i-tabler name="clock" class="icon-16"></i-tabler></span>
+              <span class="bd-row-label">{{ 'd3.bookings.detail.guestChoices.expectedArrival' | translate }}</span>
+              @if (bookingDetail.guestChoices.expectedArrival; as arrival) {
+                <span class="bd-row-value tw-inline-flex tw-flex-wrap tw-items-center tw-justify-end tw-gap-1.5">
+                  @if (arrival.afterMidnight) {
+                    <span class="bd-badge">{{ 'd3.bookings.detail.guestChoices.afterMidnight' | translate }}</span>
+                  }
+                  <bdi class="bd-ltr">{{ arrival.label }}</bdi>
+                </span>
+              } @else {
+                <span class="bd-row-value bd-row-value--muted">—</span>
+              }
+            </div>
+            <div class="bd-row">
+              <span class="bd-row-icon">
+                <i-tabler [name]="bookingDetail.guestChoices.occasion ? occasionIcon(bookingDetail.guestChoices.occasion) : 'sparkles'" class="icon-16"></i-tabler>
+              </span>
+              <span class="bd-row-label">{{ 'd3.bookings.detail.guestChoices.occasion' | translate }}</span>
+              @if (bookingDetail.guestChoices.occasion; as occasion) {
+                <span class="bd-row-value">{{ occasionText(occasion) }}</span>
+              } @else {
+                <span class="bd-row-value bd-row-value--muted">—</span>
+              }
+            </div>
+          </div>
+        </section>
+
         <!-- Unit -->
         <section class="bd-section tw-animate-enter" style="animation-delay: 100ms">
           <h4 class="bd-section-title">{{ 'd3.bookings.detail.unitSection.title' | translate }}</h4>
@@ -216,6 +251,7 @@
       @if (visitedTabs.log) {
         <app-booking-log-tab [bookingId]="bookingId" [hidden]="activeDetailTab !== 'log'"></app-booking-log-tab>
       }
+    </div>
     </div>
 
     }

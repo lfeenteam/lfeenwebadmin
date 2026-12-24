@@ -164,7 +164,9 @@ export class NotificationsComponent implements OnInit {
   }
 
   async markAllAsRead(): Promise<void> {
-    const ok = await this.store.markAllAsRead();
+    // BUG-4518: inside a tab only that tab's notifications are marked; «الكل» marks everything.
+    const category = this.activeCategory();
+    const ok = await this.store.markAllAsRead(category === 'all' ? undefined : typesOf(category));
     if (!ok) this.toastr.error(this.translate.instant('d3.toast.errorOp'));
   }
 

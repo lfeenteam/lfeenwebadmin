@@ -205,7 +205,7 @@
   &[data-status='resolved'] {
     border-color: var(--d3-green-200);
     background: var(--d3-green-50);
-    color: var(--d3-green-600);
+    color: var(--d3-green-700); // green-600 on green-50 is 3.15:1 (BUG-4601)
   }
 
   &[data-status='pending'],
@@ -229,6 +229,13 @@
   font-weight: 700;
   line-height: 1;
   white-space: nowrap;
+}
+
+// TAS-3545: a Lfeen Ride captain's ticket (paired with .worker-badge for the shape).
+.worker-badge.driver-badge {
+  border-color: var(--d3-cyan-200);
+  background: var(--d3-cyan-50);
+  color: var(--d3-cyan-700);
 }
 
 .host-profile p {
@@ -615,7 +622,7 @@
   border-radius: 10px;
   background: var(--d3-green-50);
   border: 1.5px solid var(--d3-green-200);
-  color: var(--d3-green-600);
+  color: var(--d3-green-700); // green-600 on green-50 is 3.15:1 (BUG-4601)
   display: inline-flex;
   align-items: center;
   gap: 8px;

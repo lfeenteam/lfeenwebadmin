@@ -1,0 +1,573 @@
+@use '../drivers/drivers-ui' as *;
+@use '../trips/trips-ui' as *;
+
+// TAS-3596 pricing ("list + side panel", chosen from the mocks): a short summary, then one airy
+// row per category (icon, name, its pricing in one line, the example trip's price, status). A row
+// opens a side panel: the price, a written breakdown, the scheduled change and the history.
+// Works for 3 categories or 30. Black / white / grey; dark mode follows the ink palette.
+
+.rp {
+  padding: 24px 20px 40px;
+  color: $ink;
+}
+
+.rp-inner {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  max-width: 1180px;
+  margin: 0 auto;
+}
+
+// ── Header ───────────────────────────────────────────────────────────────────
+.rp-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.rp-titles { display: flex; flex-direction: column; gap: 4px; }
+.rp-title-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.rp-title { margin: 0; font-size: 24px; font-weight: 900; }
+.rp-subtitle { margin: 0; color: $sub; font-size: 13.5px; }
+.rp-head-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+
+.rp-perm {
+  padding: 3px 10px;
+  border-radius: 8px;
+  background: $soft;
+  color: $sub;
+  font-size: 12px;
+  font-weight: 700;
+  direction: ltr;
+}
+
+.rp-viewonly {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 42px;
+  padding: 0 14px;
+  border-radius: 12px;
+  background: var(--d3-ink-200);
+  color: $sub;
+  font-size: 13px;
+  font-weight: 800;
+}
+
+// ── Summary ──────────────────────────────────────────────────────────────────
+.rp-summary {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  border: 1px solid $line;
+  border-radius: 16px;
+  background: $paper;
+
+  @media (max-width: 720px) { grid-template-columns: 1fr; }
+}
+
+.rp-summary-item {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 16px 22px;
+
+  & + & { border-inline-start: 1px solid $line; }
+  @media (max-width: 720px) { & + & { border-inline-start: 0; border-top: 1px solid $line; } }
+}
+
+.rp-summary-label { color: $sub; font-size: 12.5px; font-weight: 700; }
+.rp-summary-value { font-size: 22px; font-weight: 900; font-variant-numeric: tabular-nums; small { margin-inline-start: 4px; color: $faint; font-size: 13px; font-weight: 700; } }
+.rp-summary-text { padding-top: 4px; font-size: 14.5px; font-weight: 800; }
+
+// ── List ─────────────────────────────────────────────────────────────────────
+.rp-list {
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  overflow: hidden;
+  gap: 0;
+
+  // A zone's versions on their way: the old rows stay, dimmed, instead of jumping to skeletons.
+  .rp-row:not(.rp-row-head) { transition: opacity 160ms ease; }
+  &.is-refreshing .rp-row:not(.rp-row-head) { opacity: 0.45; pointer-events: none; }
+}
+
+.rp-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 22px;
+}
+
+.rp-seg {
+  display: inline-flex;
+  gap: 3px;
+  padding: 3px;
+  border-radius: 11px;
+  background: $soft;
+}
+
+.rp-seg-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  flex: 1;
+  height: 34px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: $sub;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 800;
+  white-space: nowrap;
+  cursor: pointer;
+
+  &:hover:not(:disabled) { color: $ink; }
+  &:focus-visible { outline: none; box-shadow: var(--d3-focus-ring); }
+  &.is-on { background: $paper; color: $ink; font-weight: 900; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08); }
+}
+
+// BUG-4835: $sub, not $faint — $faint (#868682) is 4.46:1 on the dark tab, under AA for 13px.
+.rp-seg-count { color: $sub; font-weight: 700; font-variant-numeric: tabular-nums; }
+
+.rp-trip { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.rp-trip-label { color: $sub; font-size: 12.5px; font-weight: 700; }
+
+.rp-stepper {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 11px;
+  background: $soft;
+
+  > span { min-width: 64px; text-align: center; font-size: 13px; font-weight: 800; font-variant-numeric: tabular-nums; }
+
+  button {
+    display: grid;
+    place-items: center;
+    width: 30px;
+    height: 30px;
+    border: 0;
+    border-radius: 8px;
+    background: $paper;
+    color: $ink;
+    font: inherit;
+    font-size: 16px;
+    font-weight: 800;
+    cursor: pointer;
+
+    &:hover:not(:disabled) { background: var(--d3-ink-200); }
+    &:focus-visible { outline: none; box-shadow: var(--d3-focus-ring); }
+    &:disabled { opacity: 0.4; cursor: not-allowed; }
+  }
+}
+
+.rp-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1.8fr) minmax(0, 0.9fr) minmax(0, 1fr) 32px;
+  align-items: center;
+  gap: 16px;
+  padding: 14px 22px;
+  border-top: 1px solid $line;
+  transition: background-color 120ms ease;
+
+  &.is-clickable { cursor: pointer; }
+  &.is-clickable:hover, &.is-on { background: $canvas; }
+  &.is-skeleton { cursor: default; }
+
+  @media (max-width: 860px) {
+    grid-template-columns: 1fr auto;
+    > :nth-child(2) { grid-column: 1 / -1; order: 3; }
+    > :nth-child(4), > :nth-child(5) { display: none; }
+  }
+}
+
+.rp-row-head {
+  padding-block: 10px;
+  background: var(--d3-ink-50);
+  color: $faint;
+  font-size: 12px;
+  font-weight: 800;
+
+  @media (max-width: 860px) { display: none; }
+}
+
+// The whole row opens the panel: the name's button stretches over it (one tab stop per row).
+.rp-row.is-clickable { position: relative; }
+.rp-open {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+
+  &::after { content: ''; position: absolute; inset: 0; }
+  &:focus-visible { outline: none; }
+  &:focus-visible::after { box-shadow: inset var(--d3-focus-ring); }
+}
+
+// Buttons inside a clickable row stay above the stretched link.
+.rp-row .rd-btn { position: relative; z-index: 1; }
+
+.rp-cat { display: flex; align-items: center; gap: 12px; min-width: 0; }
+
+.rp-cat-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: $soft;
+  color: $ink;
+}
+
+.rp-cat-text { display: flex; flex-direction: column; min-width: 0; }
+.rp-cat-name { font-size: 14.5px; font-weight: 900; }
+.rp-cat-sub { color: $faint; font-size: 12px; }
+
+.rp-formula {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+
+  b { font-weight: 800; }
+  // Angular drops the space between </b> and <i> in the template, so the gap comes from here ("5.00 فتح").
+  i { margin-inline-start: 0.3em; color: $faint; font-style: normal; }
+  em { margin: 0 6px; color: var(--d3-ink-400); font-style: normal; }
+}
+
+.rp-formula-min { color: $faint; font-size: 12px; }
+.rp-formula-none { color: $faint; }
+
+.rp-price { display: inline-flex; align-items: center; font-size: 20px; font-weight: 900; font-variant-numeric: tabular-nums; }
+
+.rp-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 28px;
+  padding: 0 11px;
+  box-sizing: border-box;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 800;
+  white-space: nowrap;
+
+  &::before { content: ''; width: 7px; height: 7px; box-sizing: border-box; border-radius: 50%; }
+  &.is-live { background: $soft; color: $ink; &::before { background: $ink; } }
+  &.is-next { border: 1px dashed var(--d3-ink-500); color: $ink; &::before { border: 1.5px solid $ink; } }
+  &.is-none { border-color: $line-strong; color: $faint; &::before { background: var(--d3-ink-400); } }
+}
+
+.rp-chev { display: flex; justify-content: flex-end; color: var(--d3-ink-400); }
+
+.rp-foot-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0;
+  color: $sub;
+  font-size: 12.5px;
+  line-height: 1.7;
+
+  i-tabler { margin-top: 3px; }
+}
+
+.rp-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 40px 16px;
+  text-align: center;
+
+  strong { font-size: 14.5px; font-weight: 900; }
+  &.is-inline { padding: 28px 12px; border-top: 1px solid $line; }
+}
+
+.rp-empty-icon {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  border-radius: 14px;
+  background: $soft;
+}
+
+// ── Category side panel ──────────────────────────────────────────────────────
+// Below the "new version" form (its scrim is z 300), so editing from the panel opens on top.
+.rp-panel-scrim { z-index: 298; background: rgba(17, 17, 16, 0.28); }
+
+.rp-side {
+  position: fixed;
+  inset-block: 0;
+  inset-inline-end: 0;
+  z-index: 299;
+  display: flex;
+  flex-direction: column;
+  width: min(460px, 100vw);
+  background: $paper;
+  box-shadow: 0 0 48px rgba(17, 17, 16, 0.18);
+  color: $ink;
+  font-family: 'Cairo', sans-serif;
+  animation: rp-in 200ms $ease;
+}
+
+.rp-side-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 22px 24px 18px;
+  border-bottom: 1px solid $line;
+}
+
+.rp-side-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: #141414;
+  color: #fff;
+}
+
+.rp-side-titles { display: flex; flex: 1; flex-direction: column; gap: 2px; min-width: 0; h2 { margin: 0; font-size: 18px; font-weight: 900; } .rd-muted { font-size: 12.5px; } }
+
+.rp-side-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 22px;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 22px 24px;
+
+  > * { flex-shrink: 0; }
+}
+
+.rp-side-price {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+
+  .rd-muted { font-size: 12.5px; font-weight: 700; }
+  strong { display: inline-flex; align-items: center; font-size: 40px; font-weight: 900; line-height: 1.1; font-variant-numeric: tabular-nums; }
+}
+
+.rp-calc {
+  margin: 0;
+  padding: 4px 16px;
+  border: 1px solid $line;
+  border-radius: 14px;
+
+  > div { display: flex; justify-content: space-between; gap: 12px; padding: 9px 0; font-size: 13.5px; font-variant-numeric: tabular-nums; }
+  > div + div { border-top: 1px solid var(--d3-ink-100); }
+  dt { color: $sub; }
+  dd { margin: 0; font-weight: 800; }
+  .is-total { border-top: 1px dashed $line-strong !important; dt, dd { color: $ink; font-weight: 900; } }
+  .is-faint { font-size: 12.5px; dt, dd { color: $faint; font-weight: 600; } }
+}
+
+.rp-side-next {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px 16px;
+  border: 1.5px dashed var(--d3-ink-400);
+  border-radius: 14px;
+
+  i-tabler { margin-top: 2px; }
+  > span { display: flex; flex-direction: column; gap: 2px; font-size: 13px; line-height: 1.6; strong { font-weight: 900; } }
+}
+
+.rp-side-history { display: flex; flex-direction: column; gap: 12px; h3 { margin: 0; font-size: 14px; font-weight: 900; } }
+
+.rp-versions { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
+
+.rp-version {
+  position: relative;
+  display: flex;
+  gap: 12px;
+  padding-bottom: 16px;
+
+  &::before { content: ''; position: absolute; top: 18px; bottom: 0; inset-inline-start: 4px; width: 2px; background: $line; }
+  &:last-child { padding-bottom: 0; &::before { display: none; } }
+}
+
+.rp-version-dot {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  margin-top: 6px;
+  box-sizing: border-box;
+  border: 2px solid var(--d3-ink-400);
+  border-radius: 50%;
+  background: $paper;
+
+  .is-current > & { border-color: $ink; background: $ink; }
+  .is-scheduled > & { border-style: dashed; border-color: $ink; }
+}
+
+.rp-version-body { display: flex; flex-direction: column; gap: 2px; font-size: 13px; line-height: 1.6; }
+.rp-version-head b { font-weight: 800; }
+.rp-version-text { color: $sub; }
+.rp-by { color: $faint; font-size: 12px; }
+
+.rp-side-foot { padding: 16px 24px; border-top: 1px solid $line; }
+.rp-side-edit { width: 100%; height: 44px; }
+
+// ── New version form (side drawer) ───────────────────────────────────────────
+.rp-drawer {
+  position: fixed;
+  inset-block: 0;
+  inset-inline-end: 0;
+  z-index: 301;
+  display: flex;
+  flex-direction: column;
+  width: min(520px, 100vw);
+  background: $paper;
+  box-shadow: 0 0 40px rgba(17, 17, 16, 0.2);
+  color: $ink;
+  font-family: 'Cairo', sans-serif;
+  animation: rp-in 200ms $ease;
+
+  h2 { margin: 0; font-size: 18px; font-weight: 900; }
+}
+
+.rp-drawer-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 20px 22px 16px;
+  border-bottom: 1px solid $line;
+}
+
+.rp-drawer-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 20px;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 20px 22px 0;
+
+  > * { flex-shrink: 0; }
+}
+
+.rp-drawer-foot {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin: auto -22px 0;
+  padding: 14px 22px;
+  border-top: 1px solid $line;
+  background: $paper;
+}
+
+.rp-foot-hint { margin-inline-start: auto; font-size: 12px; }
+
+.rp-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+
+  @media (max-width: 480px) { grid-template-columns: 1fr; }
+}
+
+.rp-fieldset { display: flex; flex-direction: column; gap: 10px; margin: 0; padding: 0; border: 0; }
+.rp-field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.rp-label { padding: 0; font-size: 13px; font-weight: 900; }
+.rp-sublabel { color: $sub; font-size: 12.5px; font-weight: 700; }
+
+.rp-pill-full { width: 100%; justify-content: flex-start; }
+.rp-pill-text { flex: 1; overflow: hidden; text-align: start; text-overflow: ellipsis; }
+.rp-when-row { display: flex; gap: 10px; }
+.rp-time-pill { flex: none; min-width: 120px; }
+
+.rp-money {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 44px;
+  padding: 0 12px;
+  box-sizing: border-box;
+  border: 1px solid $line-strong;
+  border-radius: 10px;
+  background: $paper;
+  transition: border-color 140ms ease;
+
+  input {
+    flex: 1;
+    min-width: 0;
+    border: 0;
+    background: transparent;
+    color: $ink;
+    font: inherit;
+    font-size: 15px;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+    text-align: start;
+
+    &:focus { outline: none; }
+  }
+
+  &:focus-within { border-color: $ink; box-shadow: var(--d3-focus-ring); }
+  &.is-changed { border: 1.5px solid $ink; }
+  &.is-bad { border: 1.5px solid $danger; background: $danger-soft; }
+}
+
+.rp-field-foot { display: flex; justify-content: space-between; gap: 8px; color: $faint; font-size: 11.5px; strong { color: $ink; } }
+
+.rp-preview {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: $canvas;
+  font-size: 12.5px;
+}
+
+.rp-preview-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; font-variant-numeric: tabular-nums; }
+.rp-preview-old { display: inline-flex; align-items: center; color: $faint; font-size: 16px; font-weight: 700; }
+.rp-preview-new { display: inline-flex; align-items: center; font-size: 24px; font-weight: 900; }
+.rp-arrow { color: $faint; }
+
+.rp-diff {
+  display: inline-flex;
+  align-items: center;
+  height: 24px;
+  padding: 0 8px;
+  border-radius: 6px;
+  background: #141414;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+@keyframes rp-in { from { opacity: 0; transform: translateX(-24px); } }
+:host-context([dir='ltr']) .rp-drawer, :host-context([dir='ltr']) .rp-side { animation-name: rp-in-ltr; }
+@keyframes rp-in-ltr { from { opacity: 0; transform: translateX(24px); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .rp-drawer, .rp-side, .rp-row { animation: none !important; transition: none !important; }
+}

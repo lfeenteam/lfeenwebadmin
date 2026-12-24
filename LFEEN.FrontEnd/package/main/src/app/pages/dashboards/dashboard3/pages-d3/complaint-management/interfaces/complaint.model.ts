@@ -45,10 +45,14 @@ export interface Ticket {
   /** True for tickets opened from the service (worker) app. Use this, not senderType —
    * worker messages come back as senderType "Merchant" on purpose. */
   isFromWorker?: boolean;
+  /** TAS-3545: true for tickets opened by a Lfeen Ride captain from the driver app. They have
+   * no account or building (accountId/propertyId are always null); captain messages also come
+   * back as senderType "Merchant". Missing on older backends → false. */
+  isFromDriver?: boolean;
 }
 
-/** GET /api/tickets `source`: the app the ticket was opened from. */
-export type TicketSource = 'HostApp' | 'ServiceApp';
+/** GET /api/tickets `source`: the app the ticket was opened from. DriverApp = a Lfeen Ride captain (TAS-3545). */
+export type TicketSource = 'HostApp' | 'ServiceApp' | 'DriverApp';
 
 export interface TicketListResponse {
   data: Ticket[];
@@ -91,7 +95,13 @@ export function hostTicketsIsOpen(status: string | null | undefined): true | und
 export const HOST_TICKET_SOURCE_OPTIONS: { value: TicketSource; labelKey: string }[] = [
   { value: 'HostApp', labelKey: 'd3.complaints.hostFilters.source.host' },
   { value: 'ServiceApp', labelKey: 'd3.complaints.hostFilters.source.worker' },
+  { value: 'DriverApp', labelKey: 'd3.complaints.hostFilters.source.driver' },
 ];
+
+/** A `source` filter value from the URL / dropdown, or null when it isn't one we send. */
+export function toTicketSource(value: string | null | undefined): TicketSource | null {
+  return HOST_TICKET_SOURCE_OPTIONS.some(o => o.value === value) ? (value as TicketSource) : null;
+}
 
 // GET /api/tickets status codes: 1=New, 2=PendingAdminReply, 3=WaitingMerchant, 4=Resolved, 5=Closed.
 // BUG-3935: every status a row can show, labelled with the row badge keys (mapTicketStatus)
@@ -137,7 +147,27 @@ export interface TicketMessage {
   body: string;
   isInternalNote: boolean;
   createdAt: string;
+  /** First file only — kept by the API for clients that read a single file. */
   attachment?: TicketAttachment | null;
+  /** BUG-4465: every file of the message (a host can attach up to 5). */
+  attachments?: TicketAttachment[] | null;
+}
+
+/** BUG-4465: all files of a message — `attachments[]` when sent, plus `attachment` when it
+ * isn't already in that list (older API builds send `attachment` only). No duplicates. */
+export function messageAttachments(m: Pick<TicketMessage, 'attachment' | 'attachments'> | null | undefined): TicketAttachment[] {
+  if (!m) return [];
+  const list = Array.isArray(m.attachments) ? m.attachments.filter(a => !!a) : [];
+  // `attachment` is the list's first file, so putting it first keeps the order; an
+  // id-less `attachment` next to a list can't be matched, so the list wins then.
+  const first = m.attachment && (list.length === 0 || m.attachment.externalId) ? [m.attachment] : [];
+  const seen = new Set<string>();
+  return [...first, ...list].filter(a => {
+    if (!a.externalId) return true;
+    if (seen.has(a.externalId)) return false;
+    seen.add(a.externalId);
+    return true;
+  });
 }
 
 export interface TicketAttachment {
@@ -201,8 +231,8 @@ export function ticketAttachmentRejection(file: File): TicketAttachmentRejection
 /** Finds an attachment by id anywhere in a ticket (initial message, replies, legacy list). */
 export function findTicketAttachment(ticket: TicketDetail, externalId: string): TicketAttachment | null {
   const all = [
-    ticket.initialMessage?.attachment,
-    ...(ticket.messages ?? []).map(m => m?.attachment),
+    ...messageAttachments(ticket.initialMessage),
+    ...(ticket.messages ?? []).flatMap(m => messageAttachments(m)),
     ...(ticket.attachments ?? []),
   ];
   return all.find(a => !!a && a.externalId === externalId) ?? null;
@@ -263,6 +293,8 @@ export interface TicketDetail {
   source?: TicketSource;
   sourceName?: string | null;
   isFromWorker?: boolean;
+  /** TAS-3545: opened by a Lfeen Ride captain (no account / building). */
+  isFromDriver?: boolean;
   initialMessage: TicketMessage;
   messages: TicketMessage[];
   attachments?: TicketAttachment[];
@@ -806,6 +838,8 @@ export interface Complaint {
   lastAgentReplyAtUtc?: string | null;
   /** Host tickets only — opened from the service (worker) app. Still type 'host'. */
   isFromWorker?: boolean;
+  /** TAS-3545: host tickets only — opened by a Lfeen Ride captain. Still type 'host'. */
+  isFromDriver?: boolean;
   sourceName?: string | null;
 }
 

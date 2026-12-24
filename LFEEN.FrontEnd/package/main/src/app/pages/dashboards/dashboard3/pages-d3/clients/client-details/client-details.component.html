@@ -121,6 +121,10 @@
         <span class="cd-stat-ic"><i-tabler name="circle-x" class="icon-20"></i-tabler></span>
         <div><b>{{ detail.cancelledBookings | number }}</b><small>{{ 'd3.clients.stats.cancelled' | translate }}</small></div>
       </div>
+      <div class="cd-stat is-amber" [class.is-zero]="!detail.noShowBookings">
+        <span class="cd-stat-ic"><i-tabler name="user-x" class="icon-20"></i-tabler></span>
+        <div><b>{{ (detail.noShowBookings ?? 0) | number }}</b><small>{{ 'd3.clients.stats.noShow' | translate }}</small></div>
+      </div>
     </section>
 
     <!-- ===== Platform actions ===== -->

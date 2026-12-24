@@ -11,6 +11,8 @@ export type DemoChannel = 'Email' | 'WhatsApp' | 'Sms';
 export type DemoAccountChannel = DemoChannel | 'None';
 /** Merchant = host app (web + mobile), Client = guest app. Each account opens one app only. */
 export type DemoAccountKind = 'Merchant' | 'Client';
+/** How an account was made: by an admin directly, or by the prospect on a demo link. */
+export type DemoAccountCreatedVia = 'Admin' | 'DemoLink';
 
 export const DEMO_STATUSES: DemoAccountStatus[] = ['Ready', 'Sent', 'SendFailed', 'Expired', 'Disabled'];
 export const DEMO_CHANNELS: DemoChannel[] = ['Email', 'WhatsApp', 'Sms'];
@@ -95,7 +97,12 @@ export interface DemoAccount {
   /** Host account = its demo facility. Guest account = a hidden facility holding its sample bookings (not for display). */
   accountId: string;
   createdAt: string;
+  /** The admin's name only (older data may still end in " · demo link" — read it through demoCreator). */
   createdByAdminName: string | null;
+  /** How the account was made; may be missing until the admin API passes it on (BUG-4396). */
+  createdVia?: DemoAccountCreatedVia | null;
+  /** createdVia in the request language — not shown; the UI uses its own translation. */
+  createdViaLabel?: string | null;
   lastSentAt: string | null;
   /** Email invitation subject (may hold variables); null = the default subject. Empty in list items. */
   invitationSubject: string | null;

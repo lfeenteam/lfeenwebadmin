@@ -17,6 +17,7 @@ import { PageTitleOverrideService } from '../../services/page-title-override.ser
 import { resolveBilingualText } from '../../utils/bilingual.util';
 import { extractApiErrorMessage, isRecordGoneError } from '../../utils/api-error.util';
 import { PermissionService } from '../../services/permission.service';
+import { roleCanDelete, roleCanEdit, roleLockMessageKey, roleLockReason } from '../../utils/role-lock.util';
 import { ADD_ROLE_PERMISSIONS } from 'src/app/guards/page-access';
 import { AppPluralPipe, translatePlural } from 'src/app/pipes/app-plural.pipe';
 import { DashboardEmptyComponent } from 'src/app/components/dashboard3/dashboard-empty/dashboard-empty.component';
@@ -201,8 +202,23 @@ viewPermissions(role: RoleRow): void {
   this.router.navigate([lang, 'd3', 'permissions', this.deptId, 'role', role.id]);
 }
 
+  /** BUG-4472: «تعديل» — needs Roles.Update and a role the server lets you change. */
+  canEditRow(role: RoleRow): boolean {
+    return this.can().update && roleCanEdit(role.raw);
+  }
+
+  /** BUG-4472: «حذف» — needs Roles.Delete and a role the server lets you delete. */
+  canDeleteRow(role: RoleRow): boolean {
+    return this.can().delete && roleCanDelete(role.raw);
+  }
+
+  /** BUG-4472: why the role is read-only (SuperAdmin / your own role), or null. */
+  lockKey(role: RoleRow): string | null {
+    return roleLockMessageKey(roleLockReason(role.raw));
+  }
+
 editRole(role: RoleRow): void {
-  if (!this.can().update) return;
+  if (!this.canEditRow(role)) return;
   const ref = this.dialog.open(AddRoleDialogComponent, {
     width: '560px',
     maxWidth: '600px',
@@ -223,7 +239,7 @@ editRole(role: RoleRow): void {
 
 
   deleteRole(role: RoleRow): void {
-    if (!this.can().delete) return;
+    if (!this.canDeleteRow(role)) return;
     this.departmentService.getEmployeeCountForRole(role.id).subscribe({
       next: (count) => this.confirmDeleteRole(role, count),
       error: () => this.confirmDeleteRole(role, 0)
@@ -279,6 +295,8 @@ editRole(role: RoleRow): void {
             return;
           }
           this.toastr.error(extractApiErrorMessage(err, this.translate.instant('d3.toast.deleteError')));
+          // TAS-3649: a concurrent change (409): nothing was deleted — refresh so the list is current.
+          if (err?.status === 409) this.refreshRoles();
         }
       });
     });

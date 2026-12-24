@@ -64,6 +64,17 @@
           {{ 'd3.globalSearch.retry' | translate }}
         </button>
       </div>
+    } @else if (rideUnavailable() && !groups().length) {
+      <!-- TAS-3677: Lfeen Ride's service didn't answer; nothing else matched either. -->
+      <div class="gs-state" role="alert">
+        <span class="gs-state-icon is-danger" aria-hidden="true"><i-tabler name="cloud-off"></i-tabler></span>
+        <p class="gs-state-title">{{ 'd3.globalSearch.rideUnavailable' | translate }}</p>
+        <p class="gs-state-desc">{{ 'd3.globalSearch.rideUnavailableDesc' | translate }}</p>
+        <button type="button" class="gs-btn" (click)="retry()">
+          <i-tabler name="refresh" aria-hidden="true"></i-tabler>
+          {{ 'd3.globalSearch.retry' | translate }}
+        </button>
+      </div>
     } @else if (noResults()) {
       <div class="gs-state" role="status">
         <span class="gs-state-icon" aria-hidden="true"><i-tabler name="search-off"></i-tabler></span>

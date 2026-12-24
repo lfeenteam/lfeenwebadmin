@@ -1,0 +1,179 @@
+<div class="di" [dir]="dir">
+
+  <nav class="di-crumbs" [attr.aria-label]="'d3.dataIntegration.crumbsAria' | translate">
+    <a [routerLink]="['/', lang, 'd3', 'data-migration-requests']">{{ 'd3.dataIntegration.requests.title' | translate }}</a>
+    <i-tabler [name]="dir === 'rtl' ? 'chevron-left' : 'chevron-right'" class="icon-14"></i-tabler>
+    <span>{{ request?.fileName || ('d3.dataIntegration.detail.title' | translate) }}</span>
+  </nav>
+
+  @if (loading && !request) {
+    <app-dashboard-loading variant="review" [rows]="3"></app-dashboard-loading>
+  } @else if (loadError) {
+    <section class="di-card di-state">
+      <app-dashboard-empty variant="error"
+        [icon]="loadError === 'notFound' ? 'file-off' : loadError === 'forbidden' ? 'lock' : 'cloud-off'"
+        [titleKey]="loadError === 'notFound' ? 'd3.dataIntegration.detail.notFoundTitle' : loadError === 'forbidden' ? 'd3.state.forbidden' : 'd3.state.loadError'"
+        [descKey]="loadError === 'notFound' ? 'd3.dataIntegration.detail.notFoundDesc' : loadError === 'forbidden' ? 'd3.state.forbiddenDesc' : 'd3.state.loadErrorDesc'">
+        @if (errorDetail) { <p>{{ errorDetail }}</p> }
+        @if (loadError === 'error') {
+          <button type="button" class="di-btn" (click)="load()">
+            <i-tabler name="refresh" class="icon-14"></i-tabler>{{ 'd3.state.retry' | translate }}
+          </button>
+        }
+      </app-dashboard-empty>
+    </section>
+  } @else if (request) {
+    @let r = request;
+
+    <header class="di-top">
+      <div>
+        <h2>
+          <span class="di-ltr">{{ r.fileName }}</span>
+          <span class="di-pill is-{{ r.statusKey }}">{{ statusText(r) }}</span>
+        </h2>
+        <p>
+          {{ 'd3.dataIntegration.detail.sentAt' | translate: { when: when(r.createdAtUtc) } }}
+          @if (r.assignedTo) { · {{ 'd3.dataIntegration.detail.assignedTo' | translate: { name: r.assignedTo } }} }
+        </p>
+      </div>
+
+      @if (actions; as a) {
+        <div class="di-actions">
+          @if (a.take) {
+            <button type="button" class="di-btn" [class.is-primary]="r.statusKey === 'requested'"
+                    [attr.aria-busy]="busy === 'take'" [disabled]="!!busy && busy !== 'take'" (click)="take()">
+              <i-tabler name="hand-grab" class="icon-16"></i-tabler>
+              {{ (r.assignedTo ? 'd3.dataIntegration.actions.takeOver' : 'd3.dataIntegration.actions.take') | translate }}
+            </button>
+          }
+          @if (a.prepareImport) {
+            <button type="button" class="di-btn is-primary" [attr.aria-busy]="busy === 'import'"
+                    [disabled]="!!busy && busy !== 'import'" (click)="prepareImport()">
+              <i-tabler name="table-import" class="icon-16"></i-tabler>{{ 'd3.dataIntegration.actions.prepareImport' | translate }}
+            </button>
+          }
+          @if (a.openImport) {
+            <a class="di-btn" [class.is-primary]="importEditable" [routerLink]="['/', lang, 'd3', 'data-migration-requests', r.id, 'import']">
+              <i-tabler name="table" class="icon-16"></i-tabler>
+              {{ (importEditable ? 'd3.dataIntegration.actions.openImport' : 'd3.dataIntegration.actions.viewImport') | translate }}
+            </a>
+          }
+          @if (a.ready) {
+            <button type="button" class="di-btn is-success" [attr.aria-busy]="busy === 'ready'"
+                    [disabled]="!!busy && busy !== 'ready'" (click)="markReady()">
+              <i-tabler name="send" class="icon-16"></i-tabler>{{ 'd3.dataIntegration.actions.ready' | translate }}
+            </button>
+          }
+          @if (a.cancel) {
+            <button type="button" class="di-btn is-danger" [attr.aria-busy]="busy === 'cancel'"
+                    [disabled]="!!busy && busy !== 'cancel'" (click)="close()">
+              <i-tabler name="lock" class="icon-16"></i-tabler>{{ 'd3.dataIntegration.actions.cancel' | translate }}
+            </button>
+          }
+        </div>
+      }
+    </header>
+
+    <!-- What the admin can do next, in words -->
+    @if (r.statusKey === 'requested') {
+      <div class="di-banner"><i-tabler name="info-circle" class="icon-18"></i-tabler>
+        <span>{{ 'd3.dataIntegration.detail.hintRequested' | translate }}</span></div>
+    } @else if (r.statusKey === 'in_progress' && !r.importId) {
+      <div class="di-banner is-warning"><i-tabler name="alert-triangle" class="icon-18"></i-tabler>
+        <span>{{ (r.fileKept ? 'd3.dataIntegration.detail.hintNoImport' : 'd3.dataIntegration.detail.hintFileGone') | translate }}</span></div>
+    } @else if (r.statusKey === 'in_progress') {
+      <div class="di-banner"><i-tabler name="info-circle" class="icon-18"></i-tabler>
+        <span>{{ 'd3.dataIntegration.detail.hintInProgress' | translate }}</span></div>
+    } @else if (r.statusKey === 'ready_for_review') {
+      <div class="di-banner is-muted"><i-tabler name="clock" class="icon-18"></i-tabler>
+        <span>{{ 'd3.dataIntegration.detail.hintReady' | translate }}</span></div>
+    } @else if (r.closeReason) {
+      <div class="di-banner is-danger"><i-tabler name="lock" class="icon-18"></i-tabler>
+        <span>{{ 'd3.dataIntegration.detail.closeReason' | translate: { reason: r.closeReason } }}</span></div>
+    }
+
+    <div class="di-grid">
+      <div class="di">
+        <section class="di-card">
+          <div class="di-card__head"><h3>{{ 'd3.dataIntegration.detail.notes' | translate }}</h3></div>
+          <div class="di-card__body">
+            @if (r.notes) { <p style="margin: 0; white-space: pre-line">{{ r.notes }}</p> }
+            @else { <span class="di-muted">{{ 'd3.dataIntegration.detail.noNotes' | translate }}</span> }
+          </div>
+        </section>
+
+        <section class="di-card">
+          <div class="di-card__head"><h3>{{ 'd3.dataIntegration.detail.file' | translate }}</h3></div>
+          <div class="di-card__body">
+            <div class="di-file">
+              <span class="di-file__ic"><i-tabler name="file-spreadsheet" class="icon-20"></i-tabler></span>
+              <span class="di-file__meta">
+                <span class="di-file__name di-ltr">{{ r.fileName }}</span>
+                <span class="di-file__sub">
+                  {{ extension(r.fileName) }} · {{ size(r) }}
+                  · {{ (r.fileKept ? 'd3.dataIntegration.detail.downloadLogged' : 'd3.dataIntegration.detail.fileDeleted') | translate }}
+                </span>
+              </span>
+              @if (actions?.download) {
+                <button type="button" class="di-btn is-sm" [attr.aria-busy]="busy === 'download'"
+                        [disabled]="!!busy && busy !== 'download'" (click)="download()">
+                  <i-tabler name="download" class="icon-14"></i-tabler>{{ 'd3.dataIntegration.actions.download' | translate }}
+                </button>
+              }
+            </div>
+          </div>
+        </section>
+
+        <section class="di-card">
+          <div class="di-card__head"><h3>{{ 'd3.dataIntegration.detail.info' | translate }}</h3></div>
+          <div class="di-card__body">
+            <dl class="di-kv">
+              <dt>{{ 'd3.dataIntegration.detail.account' | translate }}</dt>
+              <dd><span class="di-mono">{{ r.accountId || '—' }}</span></dd>
+              <dt>{{ 'd3.dataIntegration.detail.system' | translate }}</dt>
+              <dd>{{ r.sourceSystem || ('d3.dataIntegration.requests.genericExcel' | translate) }}</dd>
+              <dt>{{ 'd3.dataIntegration.detail.sent' | translate }}</dt>
+              <dd class="di-num">{{ when(r.createdAtUtc) }}</dd>
+              @if (r.readyAtUtc) {
+                <dt>{{ 'd3.dataIntegration.detail.readyAt' | translate }}</dt>
+                <dd class="di-num">{{ when(r.readyAtUtc) }}</dd>
+              }
+              @if (r.closedAtUtc) {
+                <dt>{{ 'd3.dataIntegration.detail.closedAt' | translate }}</dt>
+                <dd class="di-num">{{ when(r.closedAtUtc) }}</dd>
+              }
+              @if (r.expiresAtUtc) {
+                <dt>{{ 'd3.dataIntegration.detail.expiresAt' | translate }}</dt>
+                <dd class="di-num">{{ when(r.expiresAtUtc) }}</dd>
+              }
+            </dl>
+          </div>
+        </section>
+      </div>
+
+      <section class="di-card">
+        <div class="di-card__head">
+          <h3>{{ 'd3.dataIntegration.detail.steps' | translate }}</h3>
+          <small>{{ 'd3.dataIntegration.detail.stepsHint' | translate }}</small>
+        </div>
+        <div class="di-card__body">
+          @if (r.events.length) {
+            <ol class="di-timeline">
+              @for (e of r.events; track $index) {
+                <li>
+                  <div>
+                    <b>{{ actor(e) }}</b> {{ action(e) }}
+                    @if (detail(e); as d) { <div class="di-detail">«{{ d }}»</div> }
+                    <div class="di-when">{{ when(e.atUtc) }}</div>
+                  </div>
+                </li>
+              }
+            </ol>
+          } @else {
+            <span class="di-muted">{{ 'd3.dataIntegration.detail.noSteps' | translate }}</span>
+          }
+        </div>
+      </section>
+    </div>
+  }
+</div>

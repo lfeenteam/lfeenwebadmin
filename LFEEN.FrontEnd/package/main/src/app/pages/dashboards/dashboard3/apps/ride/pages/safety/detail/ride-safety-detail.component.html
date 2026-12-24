@@ -1,0 +1,350 @@
+<section class="rsd" [attr.aria-busy]="status() === 'loading'">
+  <div class="rsd-inner">
+    <button type="button" class="rsd-back" (click)="back()">
+      <i-tabler name="chevron-right" class="icon-16 rd-flip" aria-hidden="true"></i-tabler>{{ 'd3.ride.safety.detail.back' | translate }}
+    </button>
+
+    @if (status() === 'loading') {
+      <div class="rsd-skeleton" aria-hidden="true">
+        <span class="rd-skel rsd-skel-head"></span>
+        <div class="rsd-grid">
+          <div class="rsd-main"><span class="rd-skel rsd-skel-card" style="height: 380px"></span><span class="rd-skel rsd-skel-card" style="height: 240px"></span></div>
+          <div class="rsd-side"><span class="rd-skel rsd-skel-card" style="height: 220px"></span><span class="rd-skel rsd-skel-card" style="height: 200px"></span></div>
+        </div>
+      </div>
+    } @else if (status() !== 'ready') {
+      <div class="rd-card rd-blocker" role="alert">
+        <span class="rd-blocker-icon" [attr.data-tone]="status()" aria-hidden="true">
+          <i-tabler [name]="status() === 'notFound' ? 'shield-check' : status() === 'forbidden' ? 'lock' : status() === 'unavailable' ? 'plug-connected-x' : 'alert-triangle'" class="icon-24"></i-tabler>
+        </span>
+        <h2>{{ 'd3.ride.safety.blocker.' + status() + '.title' | translate }}</h2>
+        <p>{{ 'd3.ride.safety.blocker.' + status() + '.text' | translate }}</p>
+        @if (status() === 'notFound' || status() === 'forbidden') {
+          <button type="button" class="rd-btn" (click)="back()">{{ 'd3.ride.safety.detail.back' | translate }}</button>
+        } @else {
+          <button type="button" class="rd-btn" (click)="load()">
+            <i-tabler name="refresh" class="icon-16" aria-hidden="true"></i-tabler>{{ 'd3.ride.safety.retry' | translate }}
+          </button>
+        }
+      </div>
+    } @else {
+    @if (detail(); as d) {
+      @let i = d.incident;
+      <!-- ═════ Header: the report, how long it has waited, and the actions ═════ -->
+      <header class="rsd-head">
+        <div class="rsd-titles">
+          <div class="rsd-title-row">
+            <h2 class="rsd-title">{{ 'd3.ride.safety.detail.title' | translate }} <span class="rsd-ltr">{{ ref() }}</span></h2>
+            <span class="rs-status" [class]="'is-' + i.statusKey">{{ text('status', i.statusKey) }}</span>
+            <span class="rd-pill is-plain">{{ text('role', i.reporterRole) }}</span>
+            @if (refreshing()) { <span class="rd-spinner is-dark" aria-hidden="true"></span> }
+            @if (localData) { <span class="rd-pill is-warn">{{ 'd3.ride.safety.localData' | translate }}</span> }
+          </div>
+          <p class="rsd-meta">
+            {{ 'd3.ride.safety.detail.reportedAt' | translate: { day: time(i.reportedAtUtc).day, time: time(i.reportedAtUtc).time } }}
+            · {{ 'd3.ride.safety.detail.tripRef' | translate: { id: tripRef() } }}
+            @if (i.tripStatusAtReport) { ({{ 'd3.ride.safety.atReport' | translate: { status: tripStatus(i.tripStatusAtReport) } }}) }
+            · {{ 'd3.ride.safety.detail.presses' | appPlural: i.pressCount }}
+          </p>
+        </div>
+
+        @switch (i.statusKey) {
+          @case ('open') {
+            <div class="rsd-timer" [class.is-over]="window().over">
+              <i-tabler name="clock" class="icon-20" aria-hidden="true"></i-tabler>
+              <span><small>{{ 'd3.ride.safety.detail.waiting' | translate }}</small><strong class="rsd-ltr">{{ waited() }}</strong></span>
+            </div>
+          }
+          @case ('acknowledged') {
+            <div class="rsd-timer is-ack">
+              <i-tabler name="checks" class="icon-20" aria-hidden="true"></i-tabler>
+              <span><small>{{ 'd3.ride.safety.detail.ackedBy' | translate: { name: i.acknowledgedBy || '—' } }}</small><strong>{{ time(i.acknowledgedAtUtc).time }}</strong></span>
+            </div>
+          }
+          @default {
+            <div class="rsd-timer is-done">
+              <i-tabler name="circle-check" class="icon-20" aria-hidden="true"></i-tabler>
+              <span><small>{{ 'd3.ride.safety.detail.resolvedAs' | translate: { outcome: text('outcome', i.outcome) } }}</small><strong>{{ time(i.resolvedAtUtc).time }}</strong></span>
+            </div>
+          }
+        }
+
+        <div class="rsd-actions">
+          @if (showAck()) {
+            <button type="button" class="rd-btn" (click)="acknowledge()" [disabled]="acking()">
+              @if (acking()) { <span class="rd-spinner" aria-hidden="true"></span> } @else { <i-tabler name="checks" class="icon-16" aria-hidden="true"></i-tabler> }
+              {{ 'd3.ride.safety.ackCta' | translate }}
+            </button>
+          }
+          @if (showResolve()) {
+            <button type="button" class="rd-btn rd-btn-ghost" (click)="openResolve()">
+              <i-tabler name="circle-check" class="icon-16" aria-hidden="true"></i-tabler>{{ 'd3.ride.safety.detail.resolveCta' | translate }}
+            </button>
+          }
+          @if (showEnd()) {
+            <button type="button" class="rd-btn rd-btn-danger-ghost" (click)="openEnd()">
+              <i-tabler name="player-stop" class="icon-16" aria-hidden="true"></i-tabler>{{ 'd3.ride.trips.end.cta' | translate }}
+            </button>
+          }
+          @if (viewOnly()) {
+            <span class="rsd-viewonly"><i-tabler name="lock" class="icon-16" aria-hidden="true"></i-tabler>{{ 'd3.ride.safety.detail.viewOnly' | translate }}</span>
+          }
+        </div>
+      </header>
+
+      <div class="rsd-grid">
+        <div class="rsd-main">
+          <!-- Map: the trip, the captain's last point, and a link to the report's own location -->
+          <section class="rd-card rsd-card rsd-flush" [attr.aria-label]="'d3.ride.safety.detail.map.title' | translate">
+            @if (d.trip; as t) {
+              @if (t.trip.pickup || t.trip.dropoff || t.trip.driverLocation) {
+                <div class="rsd-map">
+                  <app-ride-trip-map [pickup]="t.trip.pickup" [dropoff]="t.trip.dropoff" [driver]="t.trip.driverLocation"></app-ride-trip-map>
+                  @if (t.trip.driverLocation; as loc) {
+                    <span class="rsd-chip">{{ 'd3.ride.trips.detail.map.lastKnown' | translate }} · {{ ago(loc.atUtc) }}</span>
+                  }
+                </div>
+              }
+            }
+            <div class="rsd-sos-loc">
+              <span class="rsd-sos-pin" aria-hidden="true"><i-tabler name="shield-exclamation" class="icon-16"></i-tabler></span>
+              <span class="rsd-sos-text">
+                <strong>{{ 'd3.ride.safety.detail.map.sos' | translate }}</strong>
+                @if (sosMapLink()) {
+                  <span>
+                    {{ text('source', i.locationSource) }}
+                    @if (i.accuracyMeters !== null && i.locationSource === 'reporter') { · {{ 'd3.ride.safety.detail.map.accuracy' | translate: { n: i.accuracyMeters } }} }
+                    @if (i.locationRecordedAtUtc) { · {{ time(i.locationRecordedAtUtc).time }} }
+                  </span>
+                } @else {
+                  <span>{{ 'd3.ride.safety.detail.map.none' | translate }}</span>
+                }
+              </span>
+              @if (sosMapLink(); as link) {
+                <a class="rd-btn rd-btn-ghost rd-btn-sm" [href]="link" target="_blank" rel="noopener noreferrer">
+                  <i-tabler name="external-link" class="icon-16" aria-hidden="true"></i-tabler>{{ 'd3.ride.safety.detail.map.open' | translate }}
+                </a>
+              }
+            </div>
+            @if (d.trip; as t) {
+              <div class="rsd-addresses">
+                <div class="rsd-address">
+                  <span class="rsd-pin is-pickup" aria-hidden="true"><i-tabler name="user" class="icon-16"></i-tabler></span>
+                  <span><span class="rd-muted">{{ 'd3.ride.trips.from' | translate }}</span><strong>{{ t.trip.pickupAddress || '—' }}</strong></span>
+                </div>
+                <div class="rsd-address">
+                  <span class="rsd-pin is-dropoff" aria-hidden="true"><i-tabler name="flag" class="icon-16"></i-tabler></span>
+                  <span><span class="rd-muted">{{ 'd3.ride.trips.to' | translate }}</span><strong>{{ t.trip.dropoffAddress || '—' }}</strong></span>
+                </div>
+              </div>
+            }
+          </section>
+
+          <!-- History -->
+          <section class="rd-card rsd-card" aria-labelledby="rsd-history">
+            <div class="rsd-card-head">
+              <h3 id="rsd-history" class="rd-card-title">{{ 'd3.ride.safety.detail.history' | translate }}</h3>
+              <span class="rd-muted">{{ 'd3.ride.safety.detail.historyHint' | translate }}</span>
+            </div>
+            @if (timeline().length) {
+              <ol class="rsd-timeline">
+                @for (e of timeline(); track $index) {
+                  <li class="rsd-step">
+                    <span class="rsd-step-dot" [attr.data-tone]="e.tone" aria-hidden="true"><i-tabler [name]="e.icon" class="icon-14"></i-tabler></span>
+                    <div class="rsd-step-body">
+                      <strong>{{ e.title }}</strong>
+                      @if (e.quote) { <blockquote class="rsd-quote">{{ e.quote }}</blockquote> }
+                      @if (e.detail) { <span class="rsd-step-detail">{{ e.detail }}</span> }
+                      @if (e.actor) { <span class="rsd-actor">{{ e.actor }}</span> }
+                    </div>
+                    <span class="rd-muted rsd-step-time" [attr.title]="time(e.at).full">{{ time(e.at).time }}</span>
+                  </li>
+                }
+              </ol>
+            } @else {
+              <p class="rd-muted">{{ 'd3.ride.safety.detail.noHistory' | translate }}</p>
+            }
+          </section>
+        </div>
+
+        <aside class="rsd-side">
+          <!-- The report -->
+          <section class="rd-card rsd-card" aria-labelledby="rsd-facts">
+            <h3 id="rsd-facts" class="rd-card-title">{{ 'd3.ride.safety.detail.facts' | translate }}</h3>
+            <dl class="rsd-kv">
+              <div><dt>{{ 'd3.ride.safety.detail.reporter' | translate }}</dt><dd>{{ i.reporterName || '—' }} · {{ text('role', i.reporterRole) }}</dd></div>
+              <div><dt>{{ 'd3.ride.safety.detail.lastPress' | translate }}</dt><dd>{{ time(i.lastPressedAtUtc || i.reportedAtUtc).time }}</dd></div>
+              <div><dt>{{ 'd3.ride.safety.detail.alertsSent' | translate }}</dt><dd>{{ i.alertsSent }}</dd></div>
+              <div><dt>{{ 'd3.ride.safety.detail.nextAlert' | translate }}</dt><dd>{{ nextAlert() }}</dd></div>
+              @if (i.statusKey !== 'open' && i.acknowledgedAtUtc) {
+                <div><dt>{{ 'd3.ride.safety.detail.ackTook' | translate }}</dt><dd class="rsd-ltr">{{ wait(i.reportedAtUtc, i.acknowledgedAtUtc) }}</dd></div>
+              }
+              @if (i.statusKey === 'resolved') {
+                <div><dt>{{ 'd3.ride.safety.detail.resolvedByLabel' | translate }}</dt><dd>{{ i.resolvedBy || '—' }}</dd></div>
+              }
+            </dl>
+            @if (i.lastAlertError) {
+              <p class="rd-alert is-warn"><i-tabler name="alert-triangle" class="icon-16" aria-hidden="true"></i-tabler>{{ alertError(i.lastAlertError) }}</p>
+            }
+            @if (d.resolutionNote) {
+              <div class="rsd-note">
+                <span class="rd-muted">{{ 'd3.ride.safety.detail.resolutionNote' | translate }}</span>
+                <p>{{ d.resolutionNote }}</p>
+              </div>
+            }
+          </section>
+
+          <!-- The trip -->
+          <section class="rd-card rsd-card" aria-labelledby="rsd-trip">
+            <div class="rsd-card-head">
+              <h3 id="rsd-trip" class="rd-card-title">{{ 'd3.ride.safety.detail.trip' | translate }}</h3>
+              @if (d.trip; as t) { <span class="rt-badge" [class]="tripTone(t.trip.statusKey)">{{ tripStatus(t.trip.statusKey, t.trip.statusText) }}</span> }
+            </div>
+            @if (d.trip; as t) {
+              <div class="rsd-person">
+                <span class="rsd-avatar" aria-hidden="true">{{ initials(t.rider?.name) }}</span>
+                <span class="rsd-person-text"><span class="rd-muted">{{ 'd3.ride.safety.detail.rider' | translate }}</span><strong>{{ t.rider?.name || '—' }}</strong></span>
+                @if (i.reporterRole === 'rider') { <span class="rsd-tag">{{ 'd3.ride.safety.detail.reporterTag' | translate }}</span> }
+              </div>
+              <div class="rsd-person">
+                <span class="rsd-avatar is-dark" aria-hidden="true">{{ initials(t.driver?.name) }}</span>
+                <span class="rsd-person-text">
+                  <span class="rd-muted">{{ 'd3.ride.safety.detail.driver' | translate }}</span>
+                  <strong>{{ t.driver?.name || ('d3.ride.trips.noDriver' | translate) }}</strong>
+                  @if (vehicleText()) { <span class="rd-muted">{{ vehicleText() }}</span> }
+                </span>
+                @if (i.reporterRole === 'driver') { <span class="rsd-tag">{{ 'd3.ride.safety.detail.reporterTag' | translate }}</span> }
+                @else if (t.trip.vehicle?.plateNumber) { <span class="rd-plate"><span>{{ t.trip.vehicle?.plateNumber }}</span><b>KSA</b></span> }
+              </div>
+              <dl class="rsd-kv">
+                <div><dt>{{ 'd3.ride.trips.detail.payment' | translate }}</dt><dd>{{ tripText('payment', t.trip.paymentMethod) }}</dd></div>
+                <div><dt>{{ 'd3.ride.trips.detail.fare' | translate }}</dt><dd>{{ fare(t.money?.fareHalalas ?? t.trip.fareHalalas) }}<app-ride-riyal></app-ride-riyal></dd></div>
+              </dl>
+              <button type="button" class="rd-btn rd-btn-ghost rd-btn-sm rsd-trip-link" (click)="openTrip()">
+                <i-tabler name="external-link" class="icon-16" aria-hidden="true"></i-tabler>{{ 'd3.ride.safety.detail.openTrip' | translate }}
+              </button>
+            } @else {
+              <p class="rd-muted">{{ 'd3.ride.safety.detail.noTrip' | translate }}</p>
+            }
+          </section>
+
+          <p class="rd-alert is-info rsd-privacy"><i-tabler name="info-circle" class="icon-16" aria-hidden="true"></i-tabler>{{ 'd3.ride.safety.detail.privacy' | translate }}</p>
+        </aside>
+      </div>
+    }
+    }
+  </div>
+</section>
+
+<!-- ═════ Close: outcome + required note ═════ -->
+@if (resolveOpen() && detail(); as d) {
+  <div class="rd-scrim" aria-hidden="true" (click)="closeResolve()"></div>
+  <div class="rd-dialog rsd-dialog" role="dialog" aria-modal="true" aria-labelledby="rsd-resolve-title" aria-describedby="rsd-resolve-body"
+       cdkTrapFocus [cdkTrapFocusAutoCapture]="true">
+    <div class="rd-dialog-head">
+      <span class="rsd-dialog-icon" aria-hidden="true"><i-tabler name="circle-check" class="icon-20"></i-tabler></span>
+      <span class="rd-dialog-titles">
+        <h2 id="rsd-resolve-title">{{ 'd3.ride.safety.detail.resolve.title' | translate: { id: ref() } }}</h2>
+        <span id="rsd-resolve-body" class="rd-dialog-sub">
+          @if (d.incident.statusKey === 'open') { {{ 'd3.ride.safety.detail.resolve.autoAck' | translate }} }
+          {{ 'd3.ride.safety.detail.resolve.body' | translate }}
+        </span>
+      </span>
+      <button type="button" class="rd-icon-btn" (click)="closeResolve()" [disabled]="resolving()" [attr.aria-label]="'d3.ride.safety.close' | translate">
+        <i-tabler name="x" class="icon-16" aria-hidden="true"></i-tabler>
+      </button>
+    </div>
+
+    @if (resolveError(); as e) {
+      <p class="rd-alert" role="alert"><i-tabler name="alert-triangle" class="icon-16" aria-hidden="true"></i-tabler>{{ e }}</p>
+    }
+
+    <form class="rsd-form" novalidate (submit)="$event.preventDefault(); submitResolve()">
+      <fieldset class="rsd-outcomes" [attr.aria-invalid]="!!outcomeError()" aria-describedby="rsd-outcome-err">
+        <legend>{{ 'd3.ride.safety.detail.resolve.outcome' | translate }} <span class="rsd-req" aria-hidden="true">*</span></legend>
+        <div class="rsd-outcome-grid">
+          @for (o of d.outcomes; track o) {
+            <label class="rsd-outcome" [class.is-on]="outcome() === o">
+              <input type="radio" name="rsd-outcome" [value]="o" [checked]="outcome() === o" (change)="pickOutcome(o)" [disabled]="resolving()">
+              <span><strong>{{ text('outcome', o) }}</strong><small>{{ text('outcomeHint', o) }}</small></span>
+            </label>
+          }
+        </div>
+        @if (outcomeError(); as m) { <span id="rsd-outcome-err" class="rd-err" role="alert">{{ m }}</span> }
+      </fieldset>
+
+      <div class="rd-field">
+        <label for="rsd-note">{{ 'd3.ride.safety.detail.resolve.note' | translate }} <span class="rsd-req" aria-hidden="true">*</span></label>
+        <textarea id="rsd-note" class="rd-textarea" [class.is-bad]="!!noteError()" [value]="note()" (input)="onNoteInput($any($event.target).value)"
+                  [attr.aria-invalid]="!!noteError()" aria-describedby="rsd-note-foot" [attr.maxlength]="noteMax + 50" [disabled]="resolving()"
+                  [placeholder]="'d3.ride.safety.detail.resolve.notePlaceholder' | translate"></textarea>
+        <div id="rsd-note-foot" class="rd-field-foot">
+          @if (noteError(); as m) { <span class="rd-err" role="alert">{{ m }}</span> } @else { <span></span> }
+          <span [class.is-over]="note().trim().length > noteMax">{{ note().trim().length }} / {{ noteMax }}</span>
+        </div>
+      </div>
+
+      <div class="rd-dialog-actions">
+        <button type="button" class="rd-btn rd-btn-ghost" (click)="closeResolve()" [disabled]="resolving()">{{ 'd3.ride.safety.detail.resolve.cancel' | translate }}</button>
+        <button type="submit" class="rd-btn" [disabled]="resolving()">
+          @if (resolving()) { <span class="rd-spinner" aria-hidden="true"></span> }
+          {{ 'd3.ride.safety.detail.resolve.confirm' | translate }}
+        </button>
+      </div>
+    </form>
+  </div>
+}
+
+<!-- ═════ Emergency end (same action and words as the trip page) ═════ -->
+@if (endOpen() && detail()?.trip; as t) {
+  <div class="rd-scrim" aria-hidden="true" (click)="closeEnd()"></div>
+  <div class="rd-dialog rsd-dialog" role="alertdialog" aria-modal="true" aria-labelledby="rsd-end-title" aria-describedby="rsd-end-body"
+       cdkTrapFocus [cdkTrapFocusAutoCapture]="true">
+    <div class="rd-dialog-head">
+      <span class="rsd-dialog-icon is-danger" aria-hidden="true"><i-tabler name="alert-triangle" class="icon-20"></i-tabler></span>
+      <span class="rd-dialog-titles">
+        <h2 id="rsd-end-title">{{ 'd3.ride.trips.end.title' | translate }}</h2>
+        <span id="rsd-end-body" class="rd-dialog-sub">{{ 'd3.ride.trips.end.body' | translate }}</span>
+      </span>
+      <button type="button" class="rd-icon-btn" (click)="closeEnd()" [disabled]="ending()" [attr.aria-label]="'d3.ride.trips.close' | translate">
+        <i-tabler name="x" class="icon-16" aria-hidden="true"></i-tabler>
+      </button>
+    </div>
+
+    <dl class="rsd-kv rsd-summary">
+      <div><dt>{{ 'd3.ride.trips.cols.trip' | translate }}</dt><dd class="rsd-ltr">#{{ tripRef() }}</dd></div>
+      <div><dt>{{ 'd3.ride.trips.end.parties' | translate }}</dt><dd>{{ t.rider?.name || '—' }} · {{ t.driver?.name || '—' }}</dd></div>
+      <div><dt>{{ 'd3.ride.trips.end.now' | translate }}</dt><dd>{{ tripStatus(t.trip.statusKey, t.trip.statusText) }}</dd></div>
+    </dl>
+
+    @if (endError(); as e) {
+      <p class="rd-alert" role="alert"><i-tabler name="alert-triangle" class="icon-16" aria-hidden="true"></i-tabler>{{ e }}</p>
+    }
+
+    <form class="rd-field" novalidate (submit)="$event.preventDefault(); submitEnd()">
+      <label for="rsd-reason">{{ 'd3.ride.trips.end.reasonLabel' | translate }} <span class="rsd-req" aria-hidden="true">*</span></label>
+      <div class="rsd-quick" role="group" [attr.aria-label]="'d3.ride.trips.end.quickLabel' | translate">
+        @for (q of quickReasons; track q) {
+          <button type="button" class="rsd-quick-btn" [class.is-on]="reasonText() === ('d3.ride.trips.end.quick.' + q | translate)" (click)="pickReason(q)" [disabled]="ending()">
+            {{ 'd3.ride.trips.end.quick.' + q | translate }}
+          </button>
+        }
+      </div>
+      <textarea id="rsd-reason" class="rd-textarea" [class.is-bad]="!!reasonError()" [value]="reasonText()" (input)="onReasonInput($any($event.target).value)"
+                [attr.aria-invalid]="!!reasonError()" aria-describedby="rsd-reason-foot" [attr.maxlength]="reasonMax + 50" [disabled]="ending()"
+                [placeholder]="'d3.ride.trips.end.reasonPlaceholder' | translate"></textarea>
+      <div id="rsd-reason-foot" class="rd-field-foot">
+        @if (reasonError(); as m) { <span class="rd-err" role="alert">{{ m }}</span> }
+        @else { <span>{{ 'd3.ride.trips.end.reasonNote' | translate }}</span> }
+        <span [class.is-over]="reasonText().trim().length > reasonMax">{{ reasonText().trim().length }} / {{ reasonMax }}</span>
+      </div>
+      <div class="rd-dialog-actions">
+        <button type="button" class="rd-btn rd-btn-ghost" (click)="closeEnd()" [disabled]="ending()">{{ 'd3.ride.trips.end.cancel' | translate }}</button>
+        <button type="submit" class="rd-btn rd-btn-danger" [disabled]="ending() || !reasonText().trim()">
+          @if (ending()) { <span class="rd-spinner" aria-hidden="true"></span> }
+          {{ 'd3.ride.trips.end.confirm' | translate }}
+        </button>
+      </div>
+    </form>
+  </div>
+}

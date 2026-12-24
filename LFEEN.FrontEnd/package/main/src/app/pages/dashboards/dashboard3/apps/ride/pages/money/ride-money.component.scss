@@ -1,0 +1,10 @@
+@use '../drivers/drivers-ui' as *;
+@use 'money-ui';
+
+.rm-page-tabs {
+  align-self: flex-start;
+  border-bottom: 1px solid $line;
+  width: 100%;
+
+  i-tabler { margin-inline-end: 4px; }
+}

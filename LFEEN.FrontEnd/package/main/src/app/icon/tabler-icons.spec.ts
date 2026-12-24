@@ -45,6 +45,18 @@ describe('TABLER_ICONS (the picked icon set)', () => {
     expect(missing).withContext('sidebar icons not in TABLER_ICONS — run npm run icons').toEqual([]);
   });
 
+  it('has the d3 sidebar collapse/expand icons for both directions (BUG-4579)', () => {
+    const picked = TABLER_ICONS as unknown as Record<string, string>;
+    for (const name of [
+      'layout-sidebar-right-expand',
+      'layout-sidebar-right-collapse',
+      'layout-sidebar-left-expand',
+      'layout-sidebar-left-collapse',
+    ]) {
+      expect(picked[exportName(name)]).withContext(name).toBeTruthy();
+    }
+  });
+
   it('renders an icon as an SVG through the module', () => {
     TestBed.configureTestingModule({
       imports: [HostComponent, TablerIconsModule.pick(TABLER_ICONS)],

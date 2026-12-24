@@ -27,6 +27,10 @@ export const SEARCH_TYPE_ACCESS: Record<AdminSearchType, PageAccessKey | null> =
   employees: 'teamManagement',
   settlements: 'settlements',
   discountCodes: 'subscriptions',
+  // TAS-3677: Ride's pages have no frontend permission rule yet; the server filters by
+  // RideTrips.View / RideDrivers.View.
+  rideTrips: null,
+  rideDrivers: null,
 };
 
 function str(value: unknown): string | null {
@@ -119,6 +123,15 @@ export function searchDestination(type: AdminSearchType, item: AdminSearchItem):
       const id = str(ids.codeId);
       return id ? { commands: ['subscriptions', 'discount-codes'], queryParams: { id } } : null;
     }
+    case 'rideTrips': {
+      // The trips page (still "coming soon") opens the trip from tripId once it is built.
+      const id = str(ids.tripId);
+      return id ? { commands: ['ride', 'trips'], queryParams: { tripId: id } } : null;
+    }
+    case 'rideDrivers': {
+      const id = str(ids.driverId);
+      return id ? { commands: ['ride', 'captains', id] } : null;
+    }
     default:
       return null;
   }
@@ -140,6 +153,8 @@ export const SEARCH_TYPE_ICONS: Record<AdminSearchType | 'pages', string> = {
   employees: 'user-cog',
   settlements: 'receipt-2',
   discountCodes: 'ticket',
+  rideTrips: 'car',
+  rideDrivers: 'id',
 };
 
 /**

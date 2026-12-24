@@ -41,6 +41,12 @@ export interface Settlement {
    * admin releases them from the merchant's page. Doesn't change `status` — never infer it from there.
    */
   accountPayoutsOnHold?: boolean;
+  /**
+   * BUG-4158: when this payout started waiting, the same date the summary's
+   * oldestOutstandingPayoutAgeHours is measured from (a remainder counts from its chain's first
+   * payout, not its own createdAtUtc). Null when the payout isn't outstanding; missing on older APIs.
+   */
+  outstandingSinceUtc?: string | null;
 }
 
 export interface SettlementList {
@@ -55,6 +61,9 @@ export interface SettlementList {
 /** Overview figures for the stats cards — returned with every list page. */
 export interface SettlementSummary {
   oldestOutstandingPayoutAgeHours: number | null;
+  /** BUG-4158: the payout oldestOutstandingPayoutAgeHours belongs to (missing on older APIs). */
+  oldestOutstandingPayoutId?: string | null;
+  oldestOutstandingPayoutReference?: string | null;
   averageNetAmount: number | null;
   totalPendingAmount: number | null;
   currencyCode: string | null;
@@ -374,6 +383,24 @@ export const LATE_PAYOUT_AFTER_HOURS = 48;
 export function isLatePayout(status: string, createdAt: Date | null, now: Date = new Date()): boolean {
   if (!createdAt || !LATE_PAYOUT_STATUSES.includes(status)) return false;
   return now.getTime() - createdAt.getTime() > LATE_PAYOUT_AFTER_HOURS * 3_600_000;
+}
+
+/**
+ * BUG-4158: the row the "oldest pending request" card opens. The summary's own id wins when that
+ * row is loaded; otherwise the row waiting longest (outstandingSince), so the card, the row's age
+ * and the "oldest first" sort all point at the same payout. Null when nothing has a date.
+ */
+export function pickOldestOutstanding<T extends { id: string; outstandingSince: Date | null }>(
+  rows: readonly T[], summaryId?: string | null,
+): T | null {
+  const id = summaryId?.trim().toLowerCase();
+  const byId = id ? rows.find(r => r.id?.toLowerCase() === id) : undefined;
+  if (byId) return byId;
+  let oldest: T | null = null;
+  for (const r of rows) {
+    if (r.outstandingSince && (!oldest || r.outstandingSince.getTime() < oldest.outstandingSince!.getTime())) oldest = r;
+  }
+  return oldest;
 }
 
 // Receipt upload rules — the server doesn't enforce them, so the UI must.

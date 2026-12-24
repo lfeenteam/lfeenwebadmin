@@ -31,6 +31,7 @@ import { BOOKING_CANCEL_PERMISSION } from 'src/app/guards/page-access';
 import { AppPluralPipe } from 'src/app/pipes/app-plural.pipe';
 import { riyadhToday } from '../control-center/interfaces/riyadh-time.util';
 import { RovingFocusDirective } from '../../directives/roving-focus.directive';
+import { BackToCloseService } from 'src/app/services/back-to-close.service';
 
 /** Page-level view; the reported-reviews queue lives at ?tab=reviews, the blocklist at ?tab=blocked-words. */
 type BookingsView = 'bookings' | 'reviews' | 'blocked-words';
@@ -73,6 +74,11 @@ export class AllBookingsComponent implements OnInit {
   private destroyRef = inject(DestroyRef);
   private loginService = inject(LoginService);
   private perms = inject(PermissionService);
+  private backToClose = inject(BackToCloseService);
+  // Left for another page with the drawer open: its step is dropped, never closed on a page that's gone.
+  private readonly forgetDetailBackStep = this.destroyRef.onDestroy(() => {
+    if (this.detailBackStep) this.backToClose.forget(this.detailBackStep);
+  });
   /**
    * BUG-2739 / BUG-4116: each action needs its own permission —
    * change-unit is Bookings.Update, cancel is Bookings.Cancel.
@@ -143,18 +149,43 @@ export class AllBookingsComponent implements OnInit {
   detailDrawerOpen = false;
   selectedBookingId: string | null = null;
 
+  /** The drawer's step in the browser history, which Back takes off to close it (BUG-4567); 0 = none. */
+  private detailBackStep = 0;
+
   openBookingDetail(bookingId: string): void {
     this.selectedBookingId = bookingId;
     this.detailDrawerOpen = true;
+    this.addDetailBackStep();
   }
 
   closeBookingDetail(): void {
     this.detailDrawerOpen = false;
     // Opened from ?booking= (the header search, TAS-2999): drop it, so a reload or a filter
     // change doesn't reopen the drawer.
-    if (this.route.snapshot.queryParamMap.has('booking')) {
-      this.router.navigate([], { relativeTo: this.route, queryParams: { booking: null }, queryParamsHandling: 'merge', replaceUrl: true });
-    }
+    const dropBookingParam = this.route.snapshot.queryParamMap.has('booking')
+      ? () => { this.router.navigate([], { relativeTo: this.route, queryParams: { booking: null }, queryParamsHandling: 'merge', replaceUrl: true }); }
+      : undefined;
+    const step = this.detailBackStep;
+    this.detailBackStep = 0;
+    // Closed by ✕ / Esc / the dimmed page: its step comes off first, so the next Back leaves the page as
+    // before; the ?booking= drop goes after it, or the step's Back would take the new address off.
+    if (step) this.backToClose.closed(step, dropBookingParam);
+    else dropBookingParam?.();
+  }
+
+  /**
+   * BUG-4567: Back (the phone's or the browser's) with the drawer open closes it and stays on the list,
+   * with its filters and page, instead of leaving for the page before (as in HOST and the client).
+   * Another booking opened while it's open (a header search from here) keeps the one step.
+   */
+  private addDetailBackStep(): void {
+    if (this.detailBackStep || !this.backToClose.isOn()) return;
+    this.detailBackStep = this.backToClose.opened(() => {
+      // Back already took the step off.
+      this.detailBackStep = 0;
+      this.closeBookingDetail();
+      this.cdr.markForCheck();
+    });
   }
 
   // ── Change unit dialog ────────────────────────────────────────────────────

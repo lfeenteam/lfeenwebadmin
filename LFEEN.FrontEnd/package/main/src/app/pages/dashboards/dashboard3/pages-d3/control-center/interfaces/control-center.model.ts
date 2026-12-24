@@ -1,15 +1,26 @@
 // Shapes of LFEENAdmin.API /api/app-runtime/*. URLs and queries use lowercase
 // ("client", "host", "ios", "android"); JSON bodies use PascalCase enums.
 
+import { AbstractControl, ValidationErrors } from '@angular/forms';
+
 /** URL form of the apps this screen manages. */
-export type ControlCenterApp = 'client' | 'host' | 'serviceapp';
+export type ControlCenterApp = 'client' | 'host' | 'serviceapp' | 'driver';
 /** URL form of the two platforms this screen manages (Web is never touched here). */
 export type ControlCenterPlatform = 'android' | 'ios';
 
-export type ApiApp = 'Client' | 'Host' | 'ServiceApp';
+export type ApiApp = 'Client' | 'Host' | 'ServiceApp' | 'Driver';
 export type ApiPlatform = 'Android' | 'Ios' | 'Web';
 
-export const API_APP: Record<ControlCenterApp, ApiApp> = { client: 'Client', host: 'Host', serviceapp: 'ServiceApp' };
+/**
+ * Key order = the order of the app pickers and the summary cards.
+ * Driver (TAS-3515) is mobile only and is never a theme target (see ThemeTargetApp).
+ */
+export const API_APP: Record<ControlCenterApp, ApiApp> = {
+  client: 'Client',
+  host: 'Host',
+  serviceapp: 'ServiceApp',
+  driver: 'Driver',
+};
 
 /** App picker shared by the updates and maintenance tabs. */
 export const CONTROL_CENTER_APP_OPTIONS: { value: ControlCenterApp; labelKey: string }[] =
@@ -21,6 +32,12 @@ export type ControlCenterTab = 'maintenance' | 'updates' | 'themes' | 'alerts';
 // ── Summary ───────────────────────────────────────────────────
 
 export type PlatformRunStatus = 'Running' | 'UnderMaintenance' | 'MaintenanceScheduled';
+
+/** One summary card: an app with its Android and iOS rows. */
+export interface SummaryAppGroup {
+  app: ApiApp;
+  platforms: SummaryPlatform[];
+}
 
 export interface SummaryPlatform {
   app: ApiApp;
@@ -166,8 +183,27 @@ export interface SaveMaintenanceRequest {
   endsAt?: string | null;
 }
 
-/** "dotted numeric" as the API puts it: 4.8.0, 2.4, 10.0.1.3 */
-export const VERSION_PATTERN = /^\d+(\.\d+)*$/;
+/** "dotted numeric" as the API puts it: 4.8.0, 2.4, 10.0.1.3 — 1 to 4 parts. */
+export const VERSION_PATTERN = /^\d{1,10}(\.\d{1,10}){0,3}$/;
+
+/** Server limits (AppVersion.TryParse): each part is an int32, the whole text ≤ 32 chars. */
+const VERSION_MAX_LENGTH = 32;
+const VERSION_PART_MAX = 2147483647;
+
+/** Same rule as the server, so a version it would reject never leaves the form (BUG-3954). */
+export function isValidVersion(value: string | null | undefined): boolean {
+  const v = value ?? '';
+  return v.length <= VERSION_MAX_LENGTH
+    && VERSION_PATTERN.test(v)
+    && v.split('.').every(part => Number(part) <= VERSION_PART_MAX);
+}
+
+/** Form validator: empty passes (Validators.required handles it); otherwise `{ pattern }` like Validators.pattern. */
+export function versionValidator(control: AbstractControl): ValidationErrors | null {
+  const value = control.value as string | null;
+  if (value == null || value === '') return null;
+  return isValidVersion(value) ? null : { pattern: true };
+}
 
 /** Negative when a < b. Missing parts count as 0, so 4.8 == 4.8.0. */
 export function compareVersions(a: string, b: string): number {

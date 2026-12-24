@@ -122,7 +122,7 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
 
   &::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
 
-  &.is-ok   { color: var(--d3-green-600); background: var(--d3-green-50); border-color: var(--d3-green-200); }
+  &.is-ok   { color: var(--d3-green-700); background: var(--d3-green-50); border-color: var(--d3-green-200); } // green-600 on green-50 is 3.15:1 (BUG-4601)
   &.is-mute { color: $sub;    background: var(--d3-ink-100); border-color: $line; }
 }
 

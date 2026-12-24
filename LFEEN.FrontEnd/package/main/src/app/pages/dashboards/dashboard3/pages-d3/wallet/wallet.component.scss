@@ -395,7 +395,7 @@
   background-color: var(--d3-slate-100);
   border: 1px solid var(--d3-slate-200);
 
-  &.type-topup { color: var(--d3-green-600); background-color: var(--d3-green-50); border-color: var(--d3-green-100); }
+  &.type-topup { color: var(--d3-green-700); background-color: var(--d3-green-50); border-color: var(--d3-green-100); } // green-600 on green-50 is 3.15:1 (BUG-4601)
   &.type-charge { color: var(--d3-danger-text); background-color: var(--d3-red-50); border-color: var(--d3-red-100); }
   &.type-refund { color: var(--d3-blue-500); background-color: var(--d3-blue-50); border-color: var(--d3-blue-100); }
   &.type-adjustment { color: var(--d3-violet-600); background-color: var(--d3-violet-50); border-color: var(--d3-violet-100); }
@@ -581,6 +581,28 @@
   }
 
   .entry-category { overflow-wrap: anywhere; }
+}
+
+// BUG-4646: the description column is only ~84–106px of text at 768–1799 (it gave
+// room to the type pill above), and the one-line ellipsis cut system descriptions
+// right before the part that tells them apart — «Subscription: SMS Gat…» for both
+// the 500- and the 10-message payments — with the full text only in a mouse-only
+// tooltip. In the table view it now wraps; six lines hold every system
+// description even at 768 (≈5 lines there with a wider fallback font), and only
+// a long free-text admin reason (up to 2000 chars) is still cut, with the full
+// text kept in `title`. The card view (≤576) is untouched.
+@media (min-width: 577px) {
+  // The global `.table-responsive td { white-space: nowrap }` keeps it on one line.
+  .wallet-table tbody td:nth-child(4) { white-space: normal; }
+
+  .entry-description {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 6;
+    line-clamp: 6;
+    white-space: normal;
+    overflow-wrap: anywhere; // a long word / URL breaks inside the column
+  }
 }
 
 // ── Mobile ──────────────────────────────────────────────────

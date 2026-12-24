@@ -1,0 +1,305 @@
+<section class="rsd" [attr.aria-busy]="status() === 'loading'">
+  <div class="rsd-inner">
+    <button type="button" class="rsd-back" (click)="back()">
+      <i-tabler name="chevron-right" class="icon-16 rd-flip" aria-hidden="true"></i-tabler>{{ 'd3.ride.support.disputes.detail.back' | translate }}
+    </button>
+
+    @if (status() === 'loading') {
+      <div class="rsd-skeleton" aria-hidden="true">
+        <span class="rd-skel rsd-skel-head"></span>
+        <div class="rsd-grid">
+          <div class="rsd-main"><span class="rd-skel rsd-skel-card" style="height: 260px"></span><span class="rd-skel rsd-skel-card" style="height: 220px"></span></div>
+          <div class="rsd-side"><span class="rd-skel rsd-skel-card" style="height: 360px"></span><span class="rd-skel rsd-skel-card" style="height: 220px"></span></div>
+        </div>
+      </div>
+    } @else if (status() !== 'ready') {
+      <div class="rd-card rd-blocker" role="alert">
+        <span class="rd-blocker-icon" [attr.data-tone]="status()" aria-hidden="true">
+          <i-tabler [name]="status() === 'notFound' ? 'scale' : status() === 'forbidden' ? 'lock' : status() === 'unavailable' ? 'plug-connected-x' : 'alert-triangle'" class="icon-24"></i-tabler>
+        </span>
+        <h2>{{ 'd3.ride.support.disputes.blocker.' + status() + '.title' | translate }}</h2>
+        <p>{{ 'd3.ride.support.disputes.blocker.' + status() + '.text' | translate }}</p>
+        @if (status() === 'notFound' || status() === 'forbidden') {
+          <button type="button" class="rd-btn" (click)="back()">{{ 'd3.ride.support.disputes.detail.back' | translate }}</button>
+        } @else {
+          <button type="button" class="rd-btn" (click)="load()">
+            <i-tabler name="refresh" class="icon-16" aria-hidden="true"></i-tabler>{{ 'd3.ride.support.retry' | translate }}
+          </button>
+        }
+      </div>
+    } @else {
+    @if (detail(); as d) {
+      @let x = d.dispute;
+      <!-- ═════ Header ═════ -->
+      <header class="rsd-head">
+        <div class="rsd-titles">
+          <div class="rsd-title-row">
+            <h2 class="rsd-title">{{ 'd3.ride.support.disputes.detail.title' | translate }} <span class="rsd-ltr">{{ ref() }}</span></h2>
+            <span class="rrd-status" [class]="'is-' + x.statusKey">{{ x.statusText || text('status', x.statusKey) }}</span>
+            @if (refreshing()) { <span class="rd-spinner is-dark" aria-hidden="true"></span> }
+            @if (localData) { <span class="rd-pill is-warn">{{ 'd3.ride.support.localData' | translate }}</span> }
+          </div>
+          <p class="rsd-meta">
+            {{ 'd3.ride.support.disputes.detail.openedAt' | translate: { name: x.driverName || '—', when: when(x.openedAtUtc), age: age(x.openedAtUtc) } }}
+            @if (tripId()) { · {{ 'd3.ride.support.detail.tripRef' | translate: { id: tripRef() } }} }
+          </p>
+        </div>
+        <div class="rsd-actions">
+          @if (tripId()) {
+            <button type="button" class="rd-btn rd-btn-ghost" (click)="openTrip()">
+              <i-tabler name="external-link" class="icon-16" aria-hidden="true"></i-tabler>{{ 'd3.ride.support.detail.openTrip' | translate }}
+            </button>
+          }
+          @if (viewOnly()) {
+            <span class="rsd-viewonly"><i-tabler name="lock" class="icon-16" aria-hidden="true"></i-tabler>{{ 'd3.ride.support.detail.viewOnly' | translate }}</span>
+          }
+        </div>
+      </header>
+
+      <!-- ═════ Progress ═════ -->
+      <ol class="rd-card rrdd-steps" [attr.aria-label]="'d3.ride.support.disputes.detail.steps.label' | translate">
+        <li class="rrdd-step is-done">
+          <span class="rrdd-dot" aria-hidden="true"><i-tabler name="check" class="icon-14"></i-tabler></span>
+          <span class="rrdd-step-text"><strong>{{ 'd3.ride.support.disputes.detail.steps.opened' | translate }}</strong><span>{{ when(x.openedAtUtc) }}</span></span>
+        </li>
+        <li class="rrdd-step" [class.is-now]="d.canDecide" [class.is-done]="!d.canDecide">
+          <span class="rrdd-dot" aria-hidden="true"><i-tabler [name]="d.canDecide ? 'clock' : 'check'" class="icon-14"></i-tabler></span>
+          <span class="rrdd-step-text">
+            <strong>{{ 'd3.ride.support.disputes.detail.steps.review' | translate }}</strong>
+            <span>{{ (d.canDecide ? 'd3.ride.support.disputes.detail.steps.waiting' : 'd3.ride.support.disputes.detail.steps.reviewed') | translate }}</span>
+          </span>
+        </li>
+        <li class="rrdd-step" [class.is-accepted]="x.statusKey === 'accepted'" [class.is-done]="x.statusKey === 'refused'">
+          <span class="rrdd-dot" aria-hidden="true">
+            <i-tabler [name]="x.statusKey === 'accepted' ? 'check' : x.statusKey === 'refused' ? 'x' : 'scale'" class="icon-14"></i-tabler>
+          </span>
+          <span class="rrdd-step-text">
+            <strong>{{ 'd3.ride.support.disputes.detail.steps.' + x.statusKey | translate }}</strong>
+            <span>@if (x.statusKey === 'open') { {{ 'd3.ride.support.disputes.notDecided' | translate }} } @else { {{ x.decidedBy || '—' }} · {{ when(x.decidedAtUtc) }} }</span>
+          </span>
+        </li>
+      </ol>
+
+      <div class="rsd-grid">
+        <div class="rsd-main">
+          <!-- The rider's real rating -->
+          <section class="rd-card rsd-card" aria-labelledby="rrdd-rating">
+            <div class="rsd-card-head">
+              <h3 id="rrdd-rating" class="rd-card-title">{{ 'd3.ride.support.disputes.detail.rating' | translate }}</h3>
+              <span class="rrdd-private"><i-tabler name="eye-off" class="icon-14" aria-hidden="true"></i-tabler>{{ 'd3.ride.support.disputes.detail.ratingPrivate' | translate }}</span>
+            </div>
+
+            @if (ratingStars(); as n) {
+              <div class="rrdd-score">
+                <span class="rrdd-score-num" [class]="'is-' + tone(n)">{{ n }}<small>/5</small></span>
+                <span class="rrdd-score-side">
+                  <span class="rrdd-stars" role="img" [attr.aria-label]="'d3.ride.trips.detail.starsAria' | translate: { n: n }">
+                    @for (s of stars; track s) {
+                      <i-tabler [name]="s <= n ? 'star-filled' : 'star'" class="icon-20" [class.is-off]="s > n" aria-hidden="true"></i-tabler>
+                    }
+                  </span>
+                  @if (rating()?.ratedAtUtc; as at) {
+                    <span class="rd-muted">{{ 'd3.ride.support.disputes.detail.ratedBy' | translate: { name: trip()?.rider?.name || '—', when: when(at) } }}</span>
+                  }
+                </span>
+              </div>
+              @if (rating(); as r) {
+                @if (r.tags.length) {
+                  <div class="rrdd-tags">@for (t of r.tags; track t) { <span class="rrdd-tag">{{ tag(t) }}</span> }</div>
+                }
+                @if (r.comment) {
+                  <blockquote class="rrdd-quote"><span class="rd-muted">{{ 'd3.ride.support.disputes.detail.riderComment' | translate }}</span>{{ r.comment }}</blockquote>
+                }
+              }
+              @if (exclusionKey()) {
+                <div class="rrdd-banner is-excluded">
+                  <i-tabler name="ban" class="icon-18" aria-hidden="true"></i-tabler>
+                  <span>
+                    <strong>{{ 'd3.ride.support.disputes.detail.excluded' | translate: { reason: exclusionLabel() } }}</strong>
+                    @if (exclusionHint()) { {{ exclusionHint() }} }
+                    @if (rating()?.excludedAtUtc; as at) { <span class="rd-muted">{{ 'd3.ride.support.disputes.detail.excludedAt' | translate: { when: when(at) } }}</span> }
+                  </span>
+                </div>
+              }
+              @if (alreadyExcluded()) {
+                <p class="rd-alert is-warn"><i-tabler name="info-circle" class="icon-16" aria-hidden="true"></i-tabler>{{ 'd3.ride.support.disputes.detail.alreadyExcluded' | translate }}</p>
+              }
+            } @else {
+              <div class="rrdd-none">
+                <span class="rrdd-none-icon" aria-hidden="true"><i-tabler name="star" class="icon-20"></i-tabler></span>
+                <strong>{{ 'd3.ride.support.disputes.detail.notRated' | translate }}</strong>
+                <span class="rd-muted">{{ (d.canDecide ? 'd3.ride.support.disputes.detail.notRatedHint' : 'd3.ride.support.disputes.detail.notRatedDone') | translate }}</span>
+              </div>
+            }
+          </section>
+
+          <!-- The captain's dispute -->
+          <section class="rd-card rsd-card" aria-labelledby="rrdd-dispute">
+            <div class="rsd-card-head">
+              <h3 id="rrdd-dispute" class="rd-card-title">{{ 'd3.ride.support.disputes.detail.dispute' | translate }}</h3>
+              <span class="rrd-reason">{{ reason() }}</span>
+            </div>
+            <div class="rsd-person">
+              <span class="rsd-avatar is-dark" aria-hidden="true">{{ initials(x.driverName) }}</span>
+              <span class="rsd-person-text">
+                <span class="rd-muted">{{ 'd3.ride.support.detail.captain' | translate }}</span>
+                <strong>{{ x.driverName || '—' }}</strong>
+                @if (vehicleText()) { <span class="rd-muted">{{ vehicleText() }}</span> }
+              </span>
+              @if (trip()?.trip?.vehicle?.plateNumber; as plate) { <span class="rd-plate"><span>{{ plate }}</span><b>KSA</b></span> }
+            </div>
+            @if (x.note) {
+              <blockquote class="rrdd-quote"><span class="rd-muted">{{ 'd3.ride.support.disputes.detail.captainNote' | translate }}</span>{{ x.note }}</blockquote>
+            } @else {
+              <p class="rd-muted rrdd-small">{{ 'd3.ride.support.disputes.detail.noNote' | translate }}</p>
+            }
+          </section>
+
+          <!-- Map and addresses -->
+          @if (d.trip; as t) {
+            <section class="rd-card rsd-card rsd-flush" [attr.aria-label]="'d3.ride.support.detail.route' | translate">
+              @if (t.trip.pickup || t.trip.dropoff) {
+                <div class="rsd-map">
+                  <app-ride-trip-map [pickup]="t.trip.pickup" [dropoff]="t.trip.dropoff" [driver]="null"></app-ride-trip-map>
+                </div>
+              }
+              <div class="rsd-addresses">
+                <div class="rsd-address">
+                  <span class="rsd-pin is-pickup" aria-hidden="true"><i-tabler name="user" class="icon-16"></i-tabler></span>
+                  <span><span class="rd-muted">{{ 'd3.ride.trips.from' | translate }}</span><strong>{{ t.trip.pickupAddress || '—' }}</strong></span>
+                </div>
+                <div class="rsd-address">
+                  <span class="rsd-pin is-dropoff" aria-hidden="true"><i-tabler name="flag" class="icon-16"></i-tabler></span>
+                  <span><span class="rd-muted">{{ 'd3.ride.trips.to' | translate }}</span><strong>{{ t.trip.dropoffAddress || '—' }}</strong></span>
+                </div>
+              </div>
+            </section>
+          }
+        </div>
+
+        <aside class="rsd-side">
+          <!-- ═════ The decision ═════ -->
+          @if (showDecide()) {
+            <section class="rd-card rsd-card rrdd-decide" aria-labelledby="rrdd-decide-title">
+              <h3 id="rrdd-decide-title" class="rd-card-title">{{ 'd3.ride.support.disputes.detail.decide.title' | translate }}</h3>
+
+              @if (formError(); as e) {
+                <p class="rd-alert" role="alert"><i-tabler name="alert-triangle" class="icon-16" aria-hidden="true"></i-tabler>{{ e }}</p>
+              }
+
+              <form class="rsd-form" novalidate (submit)="$event.preventDefault(); submit()">
+                <fieldset class="rsd-outcomes rrdd-choice" [attr.aria-invalid]="!!decisionError()" aria-describedby="rrdd-choice-err">
+                  <legend class="rd-sr">{{ 'd3.ride.support.disputes.detail.decide.title' | translate }}</legend>
+                  <label class="rrdd-option is-accept" [class.is-on]="decision() === 'accept'" [class.is-disabled]="!d.canAccept">
+                    <input type="radio" name="rrdd-decision" value="accept" [checked]="decision() === 'accept'" (change)="pick('accept')"
+                           [disabled]="!d.canAccept || deciding()">
+                    <span class="rrdd-radio" aria-hidden="true"></span>
+                    <span class="rrdd-option-text">
+                      <strong>{{ 'd3.ride.support.disputes.detail.decide.accept' | translate }}</strong>
+                      <small>{{ (d.canAccept ? 'd3.ride.support.disputes.detail.decide.acceptHint' : 'd3.ride.support.disputes.detail.decide.acceptOff') | translate }}</small>
+                    </span>
+                  </label>
+                  <label class="rrdd-option is-refuse" [class.is-on]="decision() === 'refuse'">
+                    <input type="radio" name="rrdd-decision" value="refuse" [checked]="decision() === 'refuse'" (change)="pick('refuse')" [disabled]="deciding()">
+                    <span class="rrdd-radio" aria-hidden="true"></span>
+                    <span class="rrdd-option-text">
+                      <strong>{{ 'd3.ride.support.disputes.detail.decide.refuse' | translate }}</strong>
+                      <small>{{ 'd3.ride.support.disputes.detail.decide.refuseHint' | translate }}</small>
+                    </span>
+                  </label>
+                  @if (decisionError(); as m) { <span id="rrdd-choice-err" class="rd-err" role="alert">{{ m }}</span> }
+                </fieldset>
+
+                <div class="rd-field">
+                  <label for="rrdd-note">{{ 'd3.ride.support.disputes.detail.decide.note' | translate }} <span class="rsd-req" aria-hidden="true">*</span></label>
+                  <textarea id="rrdd-note" class="rd-textarea" [class.is-bad]="!!noteError()" [value]="note()" (input)="onNoteInput($any($event.target).value)"
+                            [attr.aria-invalid]="!!noteError()" aria-describedby="rrdd-note-foot" [attr.maxlength]="noteMax + 50" [disabled]="deciding()"
+                            [placeholder]="'d3.ride.support.disputes.detail.decide.notePlaceholder' | translate"></textarea>
+                  <div id="rrdd-note-foot" class="rd-field-foot">
+                    @if (noteError(); as m) { <span class="rd-err" role="alert">{{ m }}</span> }
+                    @else { <span class="rrdd-lock"><i-tabler name="lock" class="icon-14" aria-hidden="true"></i-tabler>{{ 'd3.ride.support.disputes.detail.decide.noteHint' | translate }}</span> }
+                    <span [class.is-over]="note().trim().length > noteMax">{{ note().trim().length }} / {{ noteMax }}</span>
+                  </div>
+                </div>
+
+                <button type="submit" class="rd-btn rrdd-submit" [disabled]="deciding() || !decision()">
+                  @if (deciding()) { <span class="rd-spinner" aria-hidden="true"></span> }
+                  {{ (decision() === 'accept' ? 'd3.ride.support.disputes.detail.decide.confirmAccept'
+                    : decision() === 'refuse' ? 'd3.ride.support.disputes.detail.decide.confirmRefuse'
+                    : 'd3.ride.support.disputes.detail.decide.confirm') | translate }}
+                </button>
+
+                @if (decision(); as dc) {
+                  <div class="rrdd-preview">
+                    <span class="rrdd-preview-app" aria-hidden="true"><i-tabler name="device-mobile" class="icon-16"></i-tabler></span>
+                    <span>
+                      <strong>{{ 'd3.ride.support.disputes.detail.captainSees' | translate }}</strong>
+                      {{ 'd3.ride.support.disputes.captainMessage.' + (dc === 'accept' ? 'accepted' : 'refused') | translate }}
+                    </span>
+                  </div>
+                }
+              </form>
+            </section>
+          } @else if (viewOnly()) {
+            <section class="rd-card rsd-card" aria-labelledby="rrdd-viewonly">
+              <h3 id="rrdd-viewonly" class="rd-card-title">{{ 'd3.ride.support.disputes.detail.decide.title' | translate }}</h3>
+              <p class="rd-alert is-info"><i-tabler name="lock" class="icon-16" aria-hidden="true"></i-tabler>{{ 'd3.ride.support.disputes.detail.viewOnlyText' | translate }}</p>
+            </section>
+          } @else {
+            <section class="rd-card rsd-card" aria-labelledby="rrdd-decided">
+              <div class="rsd-card-head">
+                <h3 id="rrdd-decided" class="rd-card-title">{{ 'd3.ride.support.disputes.detail.decide.title' | translate }}</h3>
+                <span class="rrd-status" [class]="'is-' + x.statusKey">{{ x.statusText || text('status', x.statusKey) }}</span>
+              </div>
+              <dl class="rsd-kv">
+                <div><dt>{{ 'd3.ride.support.disputes.detail.decidedBy' | translate }}</dt><dd>{{ x.decidedBy || '—' }}</dd></div>
+                <div><dt>{{ 'd3.ride.support.disputes.detail.decidedAt' | translate }}</dt><dd>{{ when(x.decidedAtUtc) }}</dd></div>
+              </dl>
+              @if (d.decisionNote) {
+                <div class="rsd-note">
+                  <span class="rd-muted">{{ 'd3.ride.support.disputes.detail.decisionNote' | translate }}</span>
+                  <p>{{ d.decisionNote }}</p>
+                </div>
+              }
+              @if (x.statusKey !== 'open') {
+                <div class="rrdd-preview">
+                  <span class="rrdd-preview-app" aria-hidden="true"><i-tabler name="device-mobile" class="icon-16"></i-tabler></span>
+                  <span>
+                    <strong>{{ 'd3.ride.support.disputes.detail.captainSaw' | translate }}</strong>
+                    {{ 'd3.ride.support.disputes.captainMessage.' + x.statusKey | translate }}
+                  </span>
+                </div>
+              }
+            </section>
+          }
+
+          <!-- The trip -->
+          <section class="rd-card rsd-card" aria-labelledby="rrdd-trip">
+            <div class="rsd-card-head">
+              <h3 id="rrdd-trip" class="rd-card-title">{{ 'd3.ride.support.detail.trip' | translate }}</h3>
+              @if (d.trip; as t) { <span class="rt-badge" [class]="tripTone(t.trip.statusKey)">{{ tripStatus(t.trip.statusKey, t.trip.statusText) }}</span> }
+            </div>
+            @if (d.trip; as t) {
+              <div class="rsd-person">
+                <span class="rsd-avatar" aria-hidden="true">{{ initials(t.rider?.name) }}</span>
+                <span class="rsd-person-text"><span class="rd-muted">{{ 'd3.ride.support.detail.rider' | translate }}</span><strong>{{ t.rider?.name || '—' }}</strong></span>
+              </div>
+              <dl class="rsd-kv">
+                <div><dt>{{ 'd3.ride.trips.detail.payment' | translate }}</dt><dd>{{ tripText('payment', t.trip.paymentMethod) }}</dd></div>
+                <div><dt>{{ 'd3.ride.trips.detail.fare' | translate }}</dt><dd>{{ fare(t.money?.fareHalalas ?? t.trip.fareHalalas) }}<app-ride-riyal></app-ride-riyal></dd></div>
+              </dl>
+              <button type="button" class="rd-btn rd-btn-ghost rd-btn-sm rsd-trip-link" (click)="openTrip()">
+                <i-tabler name="external-link" class="icon-16" aria-hidden="true"></i-tabler>{{ 'd3.ride.support.detail.openTrip' | translate }}
+              </button>
+            } @else {
+              <p class="rd-muted">{{ 'd3.ride.support.detail.noTrip' | translate }}</p>
+            }
+          </section>
+
+          <p class="rd-alert is-info"><i-tabler name="info-circle" class="icon-16" aria-hidden="true"></i-tabler>{{ 'd3.ride.support.disputes.detail.internal' | translate }}</p>
+        </aside>
+      </div>
+    }
+    }
+  </div>
+</section>

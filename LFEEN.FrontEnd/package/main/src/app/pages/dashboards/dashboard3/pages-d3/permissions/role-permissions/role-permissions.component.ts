@@ -1,4 +1,4 @@
-import { Component, HostListener, OnInit, OnDestroy, computed, inject } from '@angular/core';
+import { Component, HostListener, OnInit, OnDestroy, computed, inject, signal } from '@angular/core';
 import { HasUnsavedChanges } from 'src/app/guards/unsaved-changes.guard';
 import { confirmLeaveUnsaved } from 'src/app/utils/confirm-leave-unsaved.util';
 import { CommonModule } from '@angular/common';
@@ -12,8 +12,13 @@ import {
   DepartmentService,
   conflictMessage,
   isConcurrencyConflict,
-  readConcurrencyStamp
+  readConcurrencyStamp,
+  readPermissionsVersion
 } from '../../../services/department.service';
+import {
+  ROLE_PERMISSIONS_FIELDS, apiFieldMessage, domainBlockingSide, readAllowsBothDomains, selectedSide
+} from '../../../utils/permission-domain.util';
+import { roleCanEdit, roleLockMessageKey, roleLockReason } from '../../../utils/role-lock.util';
 import { Department, DepartmentManager, PermissionGroup, RolePermission } from '../../../interfaces/department.model';
 import { fallbackOnForbidden } from '../../../utils/transport-error.util';
 import { PageTitleOverrideService } from '../../../services/page-title-override.service';
@@ -55,7 +60,15 @@ export class RolePermissionsComponent implements OnInit, OnDestroy, HasUnsavedCh
    * This page both views and edits a role: saving its permissions needs Roles.Update
    * (every /roles/{id}/permissions endpoint); without it the page is read-only (BUG-2739, BUG-4116).
    */
-  readonly canManage = computed(() => this.perms.actions('roles').update);
+  readonly canManage = computed(() => this.perms.actions('roles').update && this.roleEditable());
+  /**
+   * BUG-4472: the server refuses changing this role's permissions (SuperAdmin, or a role you hold) —
+   * the page is read-only with a note instead of «إلغاء تحديد الكل» / «حفظ» ending in a toast.
+   * True until the role loads, and when an older API doesn't say.
+   */
+  private readonly roleEditable = signal(true);
+  /** BUG-4472: translation key of the read-only note, or null. */
+  lockMessageKey: string | null = null;
   deptId: string | null = null;
   roleId: string | null = null;
 
@@ -79,7 +92,16 @@ export class RolePermissionsComponent implements OnInit, OnDestroy, HasUnsavedCh
    * page (another tab/admin saved in between) is refused instead of silently overwriting (BUG-3697).
    */
   private concurrencyStamp: string | null = null;
+  /** TAS-3649 guide: the list's numeric `permissionsVersion`, sent back as expectedPermissionsVersion. */
+  private permissionsVersion: number | null = null;
   groupedPermissions: PermissionGroupSection[] = [];
+
+  /** TAS-3649: the role may hold Host and Ride permissions together (nothing is blocked). */
+  allowsBothDomains = false;
+  /** TAS-3649: the saved permissions already mix Host and Ride (SuperAdmin, data from before the rule). */
+  private originalMixed = false;
+  /** TAS-3649: a refused save (Host and Ride together, also through an employee's other roles), shown above the list. */
+  domainError: string | null = null;
 
   constructor(
     private route: ActivatedRoute,
@@ -137,6 +159,12 @@ export class RolePermissionsComponent implements OnInit, OnDestroy, HasUnsavedCh
     this.permissions = [];
     this.originalSelectedIds = new Set<string>();
     this.concurrencyStamp = null;
+    this.permissionsVersion = null;
+    this.allowsBothDomains = false;
+    this.originalMixed = false;
+    this.domainError = null;
+    this.roleEditable.set(true);
+    this.lockMessageKey = null;
     this.groupedPermissions = [];
     this.deptName = '';
     this.managers = [];
@@ -200,14 +228,22 @@ export class RolePermissionsComponent implements OnInit, OnDestroy, HasUnsavedCh
 
         this.originalSelectedIds = new Set(rolePerms.map(p => p.id));
         this.concurrencyStamp = rolePermsState.concurrencyStamp;
+        this.permissionsVersion = rolePermsState.permissionsVersion;
+        this.allowsBothDomains = readAllowsBothDomains(role) === true;
+        // BUG-4472: a protected role opens read-only; edits kept from before a reload are dropped below.
+        const editable = roleCanEdit(role);
+        this.roleEditable.set(editable);
+        this.lockMessageKey = editable ? null : roleLockMessageKey(roleLockReason(role));
+        this.originalMixed = selectedSide(rolePerms) === 'mixed';
+        const keepTouched = wasTouched && editable;
         this.permissions = perms.map(p => ({
           ...p,
-          selected: wasTouched
+          selected: keepTouched
             ? addedByAdmin.has(p.id) || (this.originalSelectedIds.has(p.id) && !removedByAdmin.has(p.id))
             : this.originalSelectedIds.has(p.id)
         }));
         // A permission the admin cleared may now be required by one someone else added — keep it on.
-        if (wasTouched) this.selectImpliedOfSelected();
+        if (keepTouched) this.selectImpliedOfSelected();
         this.buildGroups(groups);
 
         this.hasDepartmentContext = !!dept;
@@ -277,8 +313,43 @@ export class RolePermissionsComponent implements OnInit, OnDestroy, HasUnsavedCh
 
   toggleSelectAll(): void {
     if (!this.canManage()) return;
+    this.domainError = null;
     const selectAll = !this.allPermissionsSelected;
-    this.permissions.forEach(p => p.selected = selectAll);
+    if (!selectAll) {
+      this.permissions.forEach(p => p.selected = false);
+      return;
+    }
+    // TAS-3649: "select all" never mixes Host and Ride on a role that isn't exempt.
+    this.warnSkipped(this.selectAllowed(this.permissions));
+  }
+
+  // ── Host / Ride (TAS-3649) ─────────────────────────────────
+
+  /** Arrow function so the tree component can call it with this page as `this`. */
+  readonly domainBlockedBy = (perm: PermissionRow): 'Host' | 'Ride' | null =>
+    this.canManage()
+      ? domainBlockingSide(perm, this.permissions.filter(p => p.selected), this.allowsBothDomains)
+      : null;
+
+  /** Ticks each permission (and what it implies) unless it would mix Host and Ride; returns the skipped ones. */
+  private selectAllowed(perms: PermissionRow[]): PermissionRow[] {
+    const skipped: PermissionRow[] = [];
+    for (const p of perms) {
+      if (p.selected) continue;
+      if (this.domainBlockedBy(p)) { skipped.push(p); continue; }
+      this.togglePermission(p, true);
+    }
+    return skipped;
+  }
+
+  private warnSkipped(skipped: PermissionRow[]): void {
+    if (!skipped.length) return;
+    const blockedBy = this.domainBlockedBy(skipped[0]);
+    if (!blockedBy) return;
+    this.toastr.warning(this.translate.instant('d3.permissionDomain.skipped', {
+      current: this.translate.instant(`d3.permissionDomain.${blockedBy.toLowerCase()}`),
+      other: this.translate.instant(`d3.permissionDomain.${blockedBy === 'Host' ? 'ride' : 'host'}`)
+    }));
   }
 
   /**
@@ -287,9 +358,12 @@ export class RolePermissionsComponent implements OnInit, OnDestroy, HasUnsavedCh
    */
   applyGroupAction({ group, action }: PermissionGroupAction): void {
     if (!this.canManage()) return;
+    this.domainError = null;
     const perms = group.allPerms;
     const keep = action === 'all' ? perms : action === 'base' ? perms.filter(p => p.isBase === true) : [];
-    keep.forEach(p => { if (!p.selected) this.togglePermission(p, true); });
+    // TAS-3649: never mixes Host and Ride; what can't be added stays off and is named once.
+    const skipped = this.selectAllowed(keep);
+    this.warnSkipped(skipped);
 
     // Clear the rest, dependents before what they depend on; anything still needed by a
     // permission outside the group stays on and is named in one combined warning.
@@ -345,7 +419,13 @@ export class RolePermissionsComponent implements OnInit, OnDestroy, HasUnsavedCh
 
   togglePermission(perm: PermissionRow, checked: boolean): void {
     if (!this.canManage()) return;
+    // TAS-3649: the refusal was about the old pick; it goes away once the admin changes it.
+    this.domainError = null;
     if (checked) {
+      if (this.domainBlockedBy(perm)) {
+        this.warnSkipped([perm]);
+        return;
+      }
       perm.selected = true;
       this.impliedIdsOf(perm.id).forEach(id => {
         const implied = this.permissions.find(p => p.id === id);
@@ -389,6 +469,13 @@ export class RolePermissionsComponent implements OnInit, OnDestroy, HasUnsavedCh
     // Pin the role the admin is looking at now; the URL may change while the dialog is open.
     const roleId = this.roleId;
 
+    // TAS-3649: Host and Ride together on a role that isn't exempt — the API would refuse it.
+    // (A role already saved mixed, e.g. SuperAdmin, isn't held back here; the API decides.)
+    if (!this.allowsBothDomains && !this.originalMixed && selectedSide(this.permissions.filter(p => p.selected)) === 'mixed') {
+      this.domainError = this.translate.instant('d3.permissionDomain.mixedRefused');
+      return;
+    }
+
     // Clearing every permission can be intentional (suspend the role without deleting it),
     // but it strips access from everyone assigned to it — so ask first.
     if (this.selectedCount === 0) {
@@ -423,7 +510,8 @@ export class RolePermissionsComponent implements OnInit, OnDestroy, HasUnsavedCh
     // so a failed save never leaves the role half-updated.
     // The version the page was loaded with: the server refuses the save if the role changed since (BUG-3697).
     this.isSaving = true;
-    this.departmentService.replaceRolePermissions(roleId, [...currentIds], this.concurrencyStamp).subscribe({
+    this.domainError = null;
+    this.departmentService.replaceRolePermissions(roleId, [...currentIds], this.concurrencyStamp, this.permissionsVersion).subscribe({
       next: (res) => {
         this.isSaving = false;
         this.toastr.success(this.translate.instant('d3.permissions.rolePermsEdit.saveSuccess'));
@@ -432,10 +520,13 @@ export class RolePermissionsComponent implements OnInit, OnDestroy, HasUnsavedCh
         this.originalSelectedIds = new Set(currentIds);
         // Older servers answer without a stamp; keep the current one rather than dropping the check.
         this.concurrencyStamp = readConcurrencyStamp(res) ?? this.concurrencyStamp;
+        this.permissionsVersion = readPermissionsVersion(res) ?? this.permissionsVersion;
         this.router.navigate([backRoute]);
       },
       error: (err) => {
         this.isSaving = false;
+        // Both ROLE_PERMISSIONS_CONFLICT and TAS-3649's PERMISSION_DOMAIN_CONCURRENCY_CONFLICT (409):
+        // show the message and reload with the admin's edits kept — never resent automatically.
         if (isConcurrencyConflict(err)) {
           // Someone else saved this role's permissions after the page loaded: nothing was written.
           // The reload below brings their changes in (and a fresh stamp) and re-applies the admin's on top,
@@ -444,6 +535,9 @@ export class RolePermissionsComponent implements OnInit, OnDestroy, HasUnsavedCh
           if (roleId === this.roleId) this.reload$.next();
           return;
         }
+        // TAS-3649: Host and Ride together (on the role, or through an employee's other roles) —
+        // shown above the list, the admin's picks stay as they are.
+        if (roleId === this.roleId) this.domainError = apiFieldMessage(err, ...ROLE_PERMISSIONS_FIELDS);
         // BUG-3836: a 403 without a message reads "no permission", not "error saving".
         this.toastr.error(actionErrorMessage(err, this.translate, 'd3.toast.saveError'));
         // Nothing was written (the save is atomic). Reload the server's assignment but keep the admin's

@@ -43,6 +43,11 @@
   --d3-danger-text: var(--d3-red-700);
   --d3-warning: #D97706;
   --d3-warning-soft: #FFF7E6;
+  // Text on the warning-soft / success-soft fills. amber-600 on #FFF7E6 is 2.99:1 and
+  // #009966 on #E7F8F0 is 3.32:1, under WCAG AA 4.5; amber-700 is 4.71:1 and
+  // emerald-700 4.98:1 (BUG-4602). Icons, dots and borders keep --d3-warning / --d3-success.
+  --d3-warning-text: var(--d3-amber-700);
+  --d3-success-text: var(--d3-emerald-700);
 
   // Focus ring
   --d3-focus-ring: 0 0 0 3px rgba(15, 23, 43, 0.22);
@@ -132,6 +137,9 @@
   --d3-danger-text: var(--d3-red-600);
   --d3-warning: var(--d3-amber-600);
   --d3-warning-soft: var(--d3-amber-50);
+  // Dark already passes with the base tones (amber 6.89:1, emerald 7.48:1); keep them.
+  --d3-warning-text: var(--d3-amber-600);
+  --d3-success-text: var(--d3-success);
 
   --d3-focus-ring: 0 0 0 3px rgba(240, 240, 239, 0.28);
 

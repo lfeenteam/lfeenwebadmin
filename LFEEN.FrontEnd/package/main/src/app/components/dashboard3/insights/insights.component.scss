@@ -25,10 +25,12 @@
 }
 
 // Severity tones (also carried by icon + text label, never color alone).
-.type-urgent { --sev: var(--d3-danger); --sev-soft: var(--d3-danger-soft); }
-.type-warning { --sev: var(--d3-warning); --sev-soft: var(--d3-warning-soft); }
-.type-success { --sev: var(--d3-success); --sev-soft: var(--d3-success-soft); }
-.type-neutral { --sev: var(--d3-text-3); --sev-soft: var(--d3-surface-hover); }
+// --sev colors marks (icon, dot, top edge); --sev-text is the darker tone for text on
+// --sev-soft, so the severity label reaches 4.5:1 (BUG-4602).
+.type-urgent { --sev: var(--d3-danger); --sev-soft: var(--d3-danger-soft); --sev-text: var(--d3-danger-text); }
+.type-warning { --sev: var(--d3-warning); --sev-soft: var(--d3-warning-soft); --sev-text: var(--d3-warning-text); }
+.type-success { --sev: var(--d3-success); --sev-soft: var(--d3-success-soft); --sev-text: var(--d3-success-text); }
+.type-neutral { --sev: var(--d3-text-3); --sev-soft: var(--d3-surface-hover); --sev-text: var(--d3-text-2); }
 
 // ───────────────────────── Decisions ─────────────────────────
 // Full-width card: header (title + filters + pager), then a grid of equal cards.
@@ -197,7 +199,7 @@
   padding: 2px 10px;
   border-radius: var(--d3-radius-pill);
   background: var(--sev-soft);
-  color: var(--sev);
+  color: var(--sev-text, var(--sev));
   font-size: var(--d3-fs-xs);
   font-weight: 800;
 }

@@ -346,6 +346,35 @@
 
 }
 
+// BUG-4548: a phone held sideways (e.g. 667×375, 740×360, 844×390) is wider than 480 but only
+// ~220–250px tall under the header, so the split above left the chat ~118px — less than its own
+// header + composer — and the messages shrank to one line with the header pushed under the list.
+// On short screens open the chat full screen like a phone held upright. Capped at 1023px wide so
+// short laptop/desktop windows keep the side-by-side layout.
+@media (min-width: 481px) and (max-width: 1023px) and (max-height: 500px) {
+  // BUG-4548 (retest): .board's entrance animation keeps a transform applied (fill-mode: both),
+  // which makes .board the containing block for the fixed chat — so "inset: 0" only covered the
+  // board and the 68px app header stayed above it. Drop the (already finished) animation while
+  // the chat is open on short screens so the chat really covers the whole viewport.
+  .board:has(.content-area.chat-open) {
+    animation: none;
+  }
+
+  .content-area.chat-open {
+    flex-direction: row;
+
+    .chat-column {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      flex: none;
+      z-index: 100;
+      border: none;
+      animation: slideUp 0.25s ease;
+    }
+  }
+}
+
 @keyframes slideUp {
   from { transform: translateY(16px); opacity: 0; }
   to   { transform: translateY(0);    opacity: 1; }

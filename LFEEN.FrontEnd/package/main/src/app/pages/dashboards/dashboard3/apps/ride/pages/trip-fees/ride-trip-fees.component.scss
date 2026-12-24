@@ -1,0 +1,30 @@
+@use '../drivers/drivers-ui' as *;
+
+// TAS-3685 (A-022) cancellation & waiting fees: the versions table and the new-version dialog.
+
+.rtf-table tbody tr.rtf-old td { color: $sub; opacity: 0.75; }
+.rtf-table tbody tr.rtf-fresh td { animation: rtf-fresh 2s ease-out; }
+@keyframes rtf-fresh { from { background: $ok-soft; } to { background: transparent; } }
+
+.rm-segs button b { color: $faint; font-size: 11px; font-variant-numeric: tabular-nums; }
+
+.rtf-dialog { width: min(620px, calc(100vw - 32px)); }
+
+.rtf-sec { margin: 4px 0 -4px; color: $sub; font-size: 12px; font-weight: 900; }
+
+.rtf-select {
+  flex: 1;
+  min-width: 0;
+  height: 42px;
+  padding: 0 10px;
+  border: 0;
+  background: transparent;
+  color: $ink;
+  font: inherit;
+  font-size: 13.5px;
+  outline: none;
+}
+
+.rtf-start { align-self: flex-start; }
+
+@media (prefers-reduced-motion: reduce) { .rtf-table tbody tr.rtf-fresh td { animation: none; } }

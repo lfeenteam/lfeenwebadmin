@@ -14,7 +14,7 @@ import { AppPluralPipe } from 'src/app/pipes/app-plural.pipe';
 import { LoginService } from '../../../services/login/login.service';
 import {
   API_PLATFORM, CONTROL_CENTER_APP_OPTIONS, ControlCenterApp,ControlCenterPlatform, ReleaseConfig, SaveReleaseRequest, UpdatePolicy,
-  VERSION_PATTERN, VersionImpact, compareVersions,
+  VersionImpact, compareVersions, isValidVersion, versionValidator,
 } from '../interfaces/control-center.model';
 import { ControlCenterError, parseControlCenterError } from '../interfaces/control-center-error.util';
 import { APP_RUNTIME_PERMISSIONS, hasAppRuntimePermission } from '../interfaces/control-center-permissions';
@@ -36,7 +36,7 @@ function releaseValidator(group: AbstractControl): ValidationErrors | null {
   const min = (minSupportedVersion ?? '').trim();
   const latest = (latestVersion ?? '').trim();
   if (policy === 'Forced' && !min) return { minRequired: true };
-  if (VERSION_PATTERN.test(min) && VERSION_PATTERN.test(latest) && compareVersions(min, latest) > 0) return { versionOrder: true };
+  if (isValidVersion(min) && isValidVersion(latest) && compareVersions(min, latest) > 0) return { versionOrder: true };
   return null;
 }
 
@@ -106,8 +106,8 @@ export class AppUpdatesComponent implements OnInit {
   ];
 
   readonly form = this.fb.nonNullable.group({
-    latestVersion: ['', [Validators.required, Validators.pattern(VERSION_PATTERN)]],
-    minSupportedVersion: ['', Validators.pattern(VERSION_PATTERN)],
+    latestVersion: ['', [Validators.required, versionValidator]],
+    minSupportedVersion: ['', versionValidator],
     policy: this.fb.nonNullable.control<UpdatePolicy>('Optional'),
     storeUrl: ['', Validators.pattern(STORE_URL)],
     messageAr: ['', Validators.maxLength(MESSAGE_MAX)],
@@ -134,7 +134,7 @@ export class AppUpdatesComponent implements OnInit {
         distinctUntilChanged(),
         switchMap(min => {
           const saved = this.current?.minSupportedVersion ?? '';
-          if (!VERSION_PATTERN.test(min) || min === saved) {
+          if (!isValidVersion(min) || min === saved) {
             this.impactLoading = false;
             return of(null);
           }
@@ -355,7 +355,7 @@ export class AppUpdatesComponent implements OnInit {
 
   get minVersionLabel(): string {
     const value = this.form.controls.minSupportedVersion.value.trim();
-    return VERSION_PATTERN.test(value) ? value : '';
+    return isValidVersion(value) ? value : '';
   }
 
   /** Opens the typed store link — the preview's "Update now" mirrors what the app does. */

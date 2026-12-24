@@ -1,0 +1,215 @@
+<section class="rdl" [attr.aria-busy]="status() === 'loading' || listLoading()">
+  @if (status() === 'unavailable' || status() === 'forbidden' || status() === 'error') {
+    <div class="rd-card rd-blocker" role="alert">
+      <span class="rd-blocker-icon" [attr.data-tone]="status()" aria-hidden="true">
+        <i-tabler [name]="status() === 'unavailable' ? 'wifi-off' : status() === 'forbidden' ? 'lock' : 'alert-triangle'" class="icon-24"></i-tabler>
+      </span>
+      <h2>{{ 'd3.ride.drivers.blocker.' + status() + '.title' | translate }}</h2>
+      <p>{{ 'd3.ride.drivers.blocker.' + status() + '.text' | translate }}</p>
+      @if (status() !== 'forbidden') {
+        <button type="button" class="rd-btn rd-btn-ghost" (click)="checkService(true)">{{ 'd3.ride.drivers.retry' | translate }}</button>
+      }
+    </div>
+  } @else {
+    <div class="rdl-inner" [class.is-wide]="isCaptains">
+      <header class="rdl-head">
+        <div class="rdl-title-row">
+          <h2 class="rdl-title">{{ 'd3.ride.drivers.views.' + state().view + '.title' | translate }}</h2>
+          @if (localData) { <span class="rd-pill is-warn">{{ 'd3.ride.drivers.localData' | translate }}</span> }
+        </div>
+        <p class="rdl-subtitle">{{ 'd3.ride.drivers.views.' + state().view + '.subtitle' | translate }}</p>
+      </header>
+
+      @if (isCaptains && live(); as lv) {
+        <!-- TAS-3849: working captains now (drivers/live), refreshed every 15 s. -->
+        <div class="rdl-kpis">
+          <div class="rdl-kpi">
+            <span class="rdl-kpi-label">{{ 'd3.ride.drivers.board.working' | translate }}</span>
+            <span class="rdl-kpi-icon is-ok" aria-hidden="true"><i-tabler name="activity" class="icon-18"></i-tabler></span>
+            <strong class="rdl-kpi-value">{{ lv.summary.total.toLocaleString('en-US') }}</strong>
+            <span class="rdl-kpi-note">{{ 'd3.ride.drivers.board.workingNote' | translate: { online: lv.summary.online, busy: lv.summary.busy } }}</span>
+          </div>
+          <div class="rdl-kpi">
+            <span class="rdl-kpi-label">{{ 'd3.ride.drivers.board.online' | translate }}</span>
+            <span class="rdl-kpi-icon is-ok" aria-hidden="true"><i-tabler name="user-check" class="icon-18"></i-tabler></span>
+            <strong class="rdl-kpi-value">{{ lv.summary.online.toLocaleString('en-US') }}</strong>
+            <span class="rdl-kpi-note">{{ 'd3.ride.drivers.board.onlineNote' | translate }}</span>
+          </div>
+          <div class="rdl-kpi">
+            <span class="rdl-kpi-label">{{ 'd3.ride.drivers.board.busy' | translate }}</span>
+            <span class="rdl-kpi-icon is-blue" aria-hidden="true"><i-tabler name="car" class="icon-18"></i-tabler></span>
+            <strong class="rdl-kpi-value">{{ lv.summary.busy.toLocaleString('en-US') }}</strong>
+            <span class="rdl-kpi-note">{{ 'd3.ride.drivers.board.busyNote' | translate: { n: onTrip() } }}</span>
+          </div>
+          <div class="rdl-kpi">
+            <span class="rdl-kpi-label">{{ 'd3.ride.drivers.board.stale' | translate }}</span>
+            <span class="rdl-kpi-icon is-warn" aria-hidden="true"><i-tabler name="map-pin-off" class="icon-18"></i-tabler></span>
+            <strong class="rdl-kpi-value">{{ lv.summary.stale.toLocaleString('en-US') }}</strong>
+            <span class="rdl-kpi-note">{{ 'd3.ride.drivers.board.staleNote' | translate }}</span>
+          </div>
+        </div>
+
+        @if (!lv.locationsAvailable) {
+          <p class="rd-alert is-warn" role="status">{{ 'd3.ride.drivers.board.noLocations' | translate }}</p>
+        }
+      }
+
+      <div class="rdl-bar">
+        <div class="rdl-tabs" role="tablist" [attr.aria-label]="'d3.ride.drivers.list.filterLabel' | translate" (keydown)="onFilterKey($event)">
+          @for (f of filters(); track f) {
+            <button type="button" role="tab" class="rdl-tab" [id]="'rdl-tab-' + f" [attr.data-filter]="f"
+                    [attr.aria-selected]="state().filter === f" [attr.tabindex]="state().filter === f ? 0 : -1"
+                    aria-controls="rdl-panel" (click)="setFilter(f)">
+              {{ 'd3.ride.drivers.tabs.' + f | translate }}@if (count(f); as n) { <span class="rdl-tab-count">· {{ n }}</span> }
+            </button>
+          }
+        </div>
+        <div class="rdl-search">
+          <label for="rdl-search" class="rd-sr">{{ 'd3.ride.drivers.list.search' | translate }}</label>
+          <i-tabler name="search" class="icon-16" aria-hidden="true"></i-tabler>
+          <input id="rdl-search" type="search" class="rdl-input" [value]="searchText()" (input)="onSearch($any($event.target).value)"
+                 [placeholder]="'d3.ride.drivers.list.searchShort' | translate" autocomplete="off">
+        </div>
+      </div>
+
+      <div id="rdl-panel" role="tabpanel" [attr.aria-labelledby]="'rdl-tab-' + state().filter" class="rdl-panel">
+        @if (listError(); as err) {
+          <p class="rd-alert" role="alert">
+            <i-tabler name="alert-triangle" class="icon-16" aria-hidden="true"></i-tabler>
+            <span>{{ err }}</span>
+            <button type="button" class="rd-btn rd-btn-sm rd-btn-ghost rdl-alert-btn" (click)="retryList()">{{ 'd3.ride.drivers.retry' | translate }}</button>
+          </p>
+        }
+
+        @if (listLoading() && !rows().length) {
+          <ul class="rdl-list" aria-hidden="true">
+            @for (s of [1, 2, 3, 4, 5]; track s) {
+              <li class="rdl-item is-skeleton">
+                <span class="rd-skel rdl-avatar-skel"></span>
+                <span class="rdl-item-text"><span class="rd-skel" style="width: 160px"></span><span class="rd-skel" style="width: 120px; height: 9px"></span></span>
+                <span class="rd-skel" style="width: 80px; height: 38px; border-radius: 10px"></span>
+              </li>
+            }
+          </ul>
+        } @else if (rows().length && isCaptains) {
+          <!-- TAS-3849: the captains view is a table (what the list answer has today). -->
+          <div class="rdl-table-wrap" [class.is-refreshing]="listLoading()">
+            <table class="rdl-table">
+              <thead>
+                <tr>
+                  <th scope="col">{{ 'd3.ride.drivers.board.cols.captain' | translate }}</th>
+                  <th scope="col">{{ 'd3.ride.drivers.board.cols.city' | translate }}</th>
+                  <th scope="col">{{ 'd3.ride.drivers.board.cols.plate' | translate }}</th>
+                  <th scope="col">{{ 'd3.ride.drivers.board.cols.documents' | translate }}</th>
+                  @if (showStatus()) { <th scope="col">{{ 'd3.ride.drivers.board.cols.status' | translate }}</th> }
+                  @if (live()) { <th scope="col">{{ 'd3.ride.drivers.board.cols.live' | translate }}</th> }
+                  <th scope="col">{{ 'd3.ride.drivers.board.cols.changed' | translate }}</th>
+                  <th scope="col"><span class="rd-sr">{{ 'd3.ride.drivers.board.cols.actions' | translate }}</span></th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (r of rows(); track r.driverId) {
+                  <tr class="rdl-row">
+                    <td>
+                      <div class="rdl-who">
+                        <span class="rdl-avatar" aria-hidden="true">
+                          {{ displayName(r).charAt(0) }}
+                          @if (liveOf(r); as lvs) { <span class="rdl-dot" [attr.data-live]="lvs"></span> }
+                        </span>
+                        <span class="rdl-item-text">
+                          <span class="rdl-name">
+                            {{ displayName(r) }}
+                            @if (r.identityVerified) {
+                              <i-tabler name="discount-check" class="icon-16 rdl-verified" role="img"
+                                        [attr.aria-label]="'d3.ride.drivers.board.verified' | translate"
+                                        [attr.title]="'d3.ride.drivers.board.verified' | translate"></i-tabler>
+                            } @else if (r.identityVerified === false) {
+                              <span class="rd-pill is-warn">{{ 'd3.ride.drivers.review.notVerified' | translate }}</span>
+                            }
+                          </span>
+                          @if (translate.currentLang !== 'en' && r.nameEn && r.nameEn !== displayName(r)) {
+                            <span class="rdl-meta" dir="ltr">{{ r.nameEn }}</span>
+                          }
+                        </span>
+                      </div>
+                    </td>
+                    <td>{{ zoneName(r.cityZoneCode) ?? '—' }}</td>
+                    <td>@if (r.plateNumber) { <span class="rdl-plate-tag">{{ r.plateNumber }}</span> } @else { — }</td>
+                    <td>
+                      @if (r.documentsPercent !== null) {
+                        <span class="rdl-docs" [class]="docsTone(r.documentsPercent)">
+                          <span class="rdl-docs-bar" aria-hidden="true"><span [style.width.%]="r.documentsPercent"></span></span>
+                          <span class="rdl-docs-pct">{{ r.documentsPercent }}%</span>
+                        </span>
+                      } @else { — }
+                    </td>
+                    @if (showStatus()) {
+                      <td><span class="rd-pill" [class]="statusTone(r.statusKey)">{{ statusLabel(r.statusKey) }}</span></td>
+                    }
+                    @if (live()) {
+                      <td>
+                        @if (liveOf(r); as lvs) {
+                          <span class="rdl-live" [attr.data-live]="lvs">{{ 'd3.ride.drivers.live.' + lvs | translate }}</span>
+                        } @else { — }
+                      </td>
+                    }
+                    <td class="rdl-when" [attr.title]="fullDate(r.atUtc)">{{ ago(r.atUtc) || '—' }}</td>
+                    <td class="rdl-act">
+                      <button type="button" class="rd-btn rd-btn-sm rd-btn-ghost" (click)="open(r)"
+                              [attr.aria-label]="'d3.ride.drivers.list.openOf' | translate: { name: displayName(r) }">
+                        {{ 'd3.ride.drivers.list.open' | translate }}
+                      </button>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+          @if (hasMore()) {
+            <button type="button" class="rdl-more" (click)="loadMore()" [disabled]="moreLoading()">
+              @if (moreLoading()) { <span class="rd-spinner is-dark" aria-hidden="true"></span> }
+              {{ 'd3.ride.drivers.list.more' | translate }}
+            </button>
+          }
+        } @else if (rows().length) {
+          <ul class="rdl-list" [class.is-refreshing]="listLoading()">
+            @for (r of rows(); track r.driverId; let i = $index) {
+              <li class="rdl-item">
+                <span class="rdl-avatar" aria-hidden="true">{{ displayName(r).charAt(0) }}</span>
+                <span class="rdl-item-text">
+                  <span class="rdl-name">
+                    {{ displayName(r) }}
+                    @if (r.identityVerified === false) { <span class="rd-pill is-warn">{{ 'd3.ride.drivers.review.notVerified' | translate }}</span> }
+                    @if (showStatus()) { <span class="rd-pill" [class]="statusTone(r.statusKey)">{{ statusLabel(r.statusKey) }}</span> }
+                  </span>
+                  <span class="rdl-meta" [attr.title]="fullDate(r.atUtc)">
+                    @if (r.plateNumber) { <span class="rdl-plate">{{ r.plateNumber }}</span> }
+                    @if (r.plateNumber && ago(r.atUtc)) { <span aria-hidden="true">·</span> }
+                    {{ ago(r.atUtc) }}
+                  </span>
+                </span>
+                <button type="button" class="rd-btn rdl-open" [class.rd-btn-ghost]="i > 0" (click)="open(r)"
+                        [attr.aria-label]="'d3.ride.drivers.list.openOf' | translate: { name: displayName(r) }">
+                  {{ (state().view === 'approvals' ? 'd3.ride.drivers.list.review' : 'd3.ride.drivers.list.open') | translate }}
+                </button>
+              </li>
+            }
+          </ul>
+          @if (hasMore()) {
+            <button type="button" class="rdl-more" (click)="loadMore()" [disabled]="moreLoading()">
+              @if (moreLoading()) { <span class="rd-spinner is-dark" aria-hidden="true"></span> }
+              {{ 'd3.ride.drivers.list.more' | translate }}
+            </button>
+          }
+        } @else if (!listError()) {
+          <div class="rdl-empty">
+            <strong>{{ (state().q ? 'd3.ride.drivers.list.noMatch' : state().filter === 'vehicle_change_pending' ? 'd3.ride.drivers.list.emptyVehicleChange' : 'd3.ride.drivers.list.empty') | translate }}</strong>
+            @if (state().q) {
+              <button type="button" class="rd-btn rd-btn-sm rd-btn-ghost" (click)="clearSearch()">{{ 'd3.ride.drivers.list.clear' | translate }}</button>
+            }
+          </div>
+        }
+      </div>
+    </div>
+  }
+</section>

@@ -116,11 +116,12 @@
 </ng-template>
 
 <ng-template #permTpl let-perm let-base="base">
+  @let blockedBy = domainBlockedBy(perm);
   <mat-checkbox class="pt-check"
     [class.is-base]="base"
-    [class.is-locked]="isLocked(perm)"
+    [class.is-locked]="isLocked(perm) || !!blockedBy"
     [checked]="perm.selected"
-    [disabled]="readonly || isLocked(perm)"
+    [disabled]="readonly || isLocked(perm) || !!blockedBy"
     (change)="permissionToggle.emit({ perm: perm, checked: $event.checked })">
     <span class="pt-text">
       <span class="pt-name">
@@ -128,9 +129,18 @@
         @if (base) {
           <span class="pt-tag">{{ 'd3.addRolePage.baseBadge' | translate }}</span>
         }
+        @if (domainOf(perm); as domain) {
+          <span class="pt-domain" [attr.data-domain]="domain">{{ domainKey(domain) | translate }}</span>
+        }
         @if (isLocked(perm)) {
           <i-tabler name="lock" class="icon-14 pt-lock"
             [matTooltip]="'d3.addRolePage.lockedHint' | translate"></i-tabler>
+        } @else if (blockedBy) {
+          <i-tabler name="lock" class="icon-14 pt-lock"
+            [matTooltip]="'d3.permissionDomain.blockedHint' | translate: {
+              current: (domainKey(blockedBy) | translate),
+              other: (domainKey(blockedBy === 'Host' ? 'Ride' : 'Host') | translate)
+            }"></i-tabler>
         }
       </span>
       @if (permDescription(perm)) {

@@ -136,7 +136,7 @@ $graphite: linear-gradient(135deg, #5a5853 0%, #34332f 45%, #1a1a19 100%);
     transition: background 0.3s $ease, color 0.3s $ease;
   }
 
-  &__item.is-done &__num { background: var(--d3-green-50); color: var(--d3-green-600); }
+  &__item.is-done &__num { background: var(--d3-green-50); color: var(--d3-green-700); } // green-600 on green-50 is 3.15:1 (BUG-4601)
   &__item.is-invalid &__num { background: var(--d3-red-50); color: var(--d3-red-600); }
 
   &__text {
@@ -178,7 +178,7 @@ $graphite: linear-gradient(135deg, #5a5853 0%, #34332f 45%, #1a1a19 100%);
     border-radius: 50%;
     transition: background 0.3s $ease, color 0.3s $ease;
 
-    &.done { background: var(--d3-green-50); color: var(--d3-green-600); }
+    &.done { background: var(--d3-green-50); color: var(--d3-green-700); } // green-600 on green-50 is 3.15:1 (BUG-4601)
     &.invalid { background: var(--d3-red-600); color: #fff; }
   }
 }

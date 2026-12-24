@@ -46,12 +46,21 @@
             class="reason-textarea"
             rows="2"
             [attr.maxlength]="reasonMax"
+            [attr.aria-invalid]="reasonTooLong"
             [placeholder]="'d3.wallet.adjust.reasonPlaceholder' | translate"
             [(ngModel)]="reason">
           </textarea>
-          @if (reasonRequired) {
-            <span class="field-hint" [class.field-hint--danger]="!reason.trim()">* {{ 'd3.wallet.adjust.reasonRequiredHint' | translate }}</span>
-          }
+          <div class="reason-meta">
+            <span class="reason-meta__msg">
+              @if (reasonRequired) {
+                <span class="field-hint" [class.field-hint--danger]="!reason.trim()">* {{ 'd3.wallet.adjust.reasonRequiredHint' | translate }}</span>
+              }
+              @if (reasonTooLong) {
+                <span class="field-hint field-hint--danger" role="alert">{{ 'd3.wallet.edit.reasonTooLong' | translate: { max: reasonMax } }}</span>
+              }
+            </span>
+            <span class="field-hint reason-meta__count" [class.field-hint--danger]="reasonTooLong" dir="ltr">{{ reason.length }} / {{ reasonMax }}</span>
+          </div>
         </div>
 
         <div class="form-field span-2">

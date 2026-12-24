@@ -1,0 +1,236 @@
+<section class="rr" [attr.aria-busy]="status() === 'loading'">
+  <div class="rr-inner">
+    <header class="rr-head">
+      <div class="rr-titles">
+        <div class="rr-title-row">
+          <h2 class="rr-title">{{ 'd3.ride.trips.title' | translate }}</h2>
+          @if (refreshing()) { <span class="rd-spinner is-dark" aria-hidden="true"></span> }
+        </div>
+        <p class="rr-sub">{{ 'd3.ride.trips.reports.subtitle' | translate }}</p>
+      </div>
+      <button type="button" class="rd-btn rd-btn-ghost rd-btn-sm" (click)="load(true)" [disabled]="status() === 'loading' || refreshing()">
+        <i-tabler name="refresh" class="icon-16" aria-hidden="true"></i-tabler>{{ 'd3.ride.trips.refresh' | translate }}
+      </button>
+    </header>
+
+    @if (status() === 'loading' && !data()) {
+      <div class="rr-skeleton" aria-hidden="true">
+        <div class="rr-kpis">@for (k of [1, 2, 3]; track k) { <span class="rd-skel rr-skel-card"></span> }</div>
+        <span class="rd-skel rr-skel-table"></span>
+      </div>
+    } @else if (status() !== 'ready' && status() !== 'loading') {
+      <div class="rd-card rd-blocker" role="alert">
+        <span class="rd-blocker-icon" [attr.data-tone]="status()" aria-hidden="true">
+          <i-tabler [name]="status() === 'forbidden' ? 'lock' : status() === 'unavailable' ? 'plug-connected-x' : 'alert-triangle'" class="icon-24"></i-tabler>
+        </span>
+        <h2>{{ 'd3.ride.trips.reports.blocker.' + status() + '.title' | translate }}</h2>
+        <p>{{ 'd3.ride.trips.reports.blocker.' + status() + '.text' | translate }}</p>
+        @if (status() === 'forbidden') {
+          <span class="rr-perm">RideTrips.View</span>
+        } @else {
+          <button type="button" class="rd-btn" (click)="load()">
+            <i-tabler name="refresh" class="icon-16" aria-hidden="true"></i-tabler>{{ 'd3.ride.trips.retry' | translate }}
+          </button>
+        }
+      </div>
+    } @else {
+      <!-- Counts (every report, whatever the filter) -->
+      <section class="rr-kpis" [attr.aria-label]="'d3.ride.trips.reports.kpi.label' | translate">
+        <div class="rr-kpi" [class.is-danger]="counts().open > 0">
+          <div class="rr-kpi-top"><span class="rr-kpi-icon" aria-hidden="true"><i-tabler name="flag" class="icon-16"></i-tabler></span>{{ 'd3.ride.trips.reports.kpi.open' | translate }}</div>
+          <strong class="rr-kpi-value">{{ counts().open }}</strong>
+        </div>
+        <div class="rr-kpi is-warn">
+          <div class="rr-kpi-top"><span class="rr-kpi-icon" aria-hidden="true"><i-tabler name="clock" class="icon-16"></i-tabler></span>{{ 'd3.ride.trips.reports.kpi.oldest' | translate }}</div>
+          <strong class="rr-kpi-value rr-ltr">{{ oldestWait() || '—' }}</strong>
+        </div>
+        <div class="rr-kpi is-ok">
+          <div class="rr-kpi-top"><span class="rr-kpi-icon" aria-hidden="true"><i-tabler name="checks" class="icon-16"></i-tabler></span>{{ 'd3.ride.trips.reports.kpi.reviewed' | translate }}</div>
+          <strong class="rr-kpi-value">{{ counts().reviewed }}</strong>
+        </div>
+      </section>
+
+      <section class="rd-card rr-card">
+        <!-- The trips tabs: this one is "Reports" -->
+        <div class="rr-tabs-row">
+          <div class="rr-tabs" role="tablist" [attr.aria-label]="'d3.ride.trips.groupLabel' | translate">
+            <button type="button" role="tab" class="rr-tab" aria-selected="false" (click)="goTrips('all')">{{ 'd3.ride.trips.groups.all' | translate }}</button>
+            <button type="button" role="tab" class="rr-tab" aria-selected="false" (click)="goTrips('live')">{{ 'd3.ride.trips.groups.live' | translate }}</button>
+            <button type="button" role="tab" class="rr-tab" aria-selected="false" (click)="goTrips('ended')">{{ 'd3.ride.trips.groups.ended' | translate }}</button>
+            <button type="button" role="tab" class="rr-tab" aria-selected="true" aria-controls="rr-panel">
+              {{ 'd3.ride.trips.chat.tab' | translate }}
+              @if (counts().open > 0) { <span class="rr-tab-count is-red">{{ counts().open }}</span> }
+            </button>
+          </div>
+        </div>
+
+        <div class="rr-filters">
+          <div class="rr-seg" role="tablist" [attr.aria-label]="'d3.ride.trips.reports.filters.label' | translate">
+            @for (f of filters; track f) {
+              <button type="button" role="tab" class="rr-seg-btn" [attr.aria-selected]="filter() === f" (click)="setFilter(f)">
+                {{ 'd3.ride.trips.reports.filters.' + f | translate }}
+                <span class="rr-seg-count" [class.is-red]="f === 'open' && counts().open > 0">{{ countOf(f) }}</span>
+              </button>
+            }
+          </div>
+          <span class="rd-muted">{{ 'd3.ride.trips.reports.order.' + filter() | translate }}</span>
+        </div>
+
+        <div id="rr-panel" role="tabpanel">
+          @if (items().length) {
+            <div class="rr-scroll">
+              <table class="rr-table">
+                <caption class="rd-sr">{{ 'd3.ride.trips.reports.listLabel' | translate }}</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">{{ 'd3.ride.trips.reports.cols.trip' | translate }}</th>
+                    <th scope="col">{{ 'd3.ride.trips.reports.cols.reporter' | translate }}</th>
+                    <th scope="col">{{ 'd3.ride.trips.reports.cols.message' | translate }}</th>
+                    <th scope="col">{{ 'd3.ride.trips.reports.cols.reason' | translate }}</th>
+                    <th scope="col">{{ 'd3.ride.trips.reports.cols.status' | translate }}</th>
+                    <th scope="col">{{ 'd3.ride.trips.reports.cols.reviewer' | translate }}</th>
+                    <th scope="col">{{ 'd3.ride.trips.reports.cols.time' | translate }}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (r of items(); track r.reportId) {
+                    <tr [class]="'is-' + r.statusKey" tabindex="0" [attr.aria-label]="'d3.ride.trips.reports.openReport' | translate: { id: ref(r.tripId) }"
+                        (click)="open(r)" (keydown)="onRowKey($event, r)">
+                      <td><span class="rr-ref">#{{ ref(r.tripId) }}</span></td>
+                      <td><span class="rr-role" [class.is-driver]="r.reporterRole === 'driver'">{{ role(r.reporterRole) }}</span></td>
+                      <td class="rr-msg-cell">
+                        <span class="rr-line">
+                          @if (r.messageKind === 'photo') { <i-tabler name="photo" class="icon-14" aria-hidden="true"></i-tabler> }
+                          {{ messageLine(r) }}
+                        </span>
+                        <span class="rr-from">{{ 'd3.ride.trips.reports.from' | translate: { role: role(r.messageSenderRole) } }}</span>
+                      </td>
+                      <td><span class="rr-reason" [attr.data-reason]="r.reasonKey">{{ reason(r) }}</span></td>
+                      <td><span class="rr-status" [class]="'is-' + r.statusKey">{{ 'd3.ride.trips.reports.status.' + r.statusKey | translate }}</span></td>
+                      <td>{{ r.reviewedBy || '—' }}</td>
+                      <td>
+                        <span class="rr-stack"><strong [attr.title]="time(r.reportedAtUtc).full">{{ time(r.reportedAtUtc).time }}</strong>
+                          @if (time(r.reportedAtUtc).day) { <span>{{ time(r.reportedAtUtc).day }}</span> }
+                        </span>
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          } @else {
+            <div class="rr-empty">
+              <span class="rr-empty-icon" aria-hidden="true"><i-tabler name="checks" class="icon-24"></i-tabler></span>
+              <strong>{{ 'd3.ride.trips.reports.empty.' + (filter() === 'open' ? 'open' : 'other') + '.title' | translate }}</strong>
+              <span>{{ 'd3.ride.trips.reports.empty.' + (filter() === 'open' ? 'open' : 'other') + '.text' | translate }}</span>
+            </div>
+          }
+        </div>
+
+        @if ((data()?.totalPages ?? 1) > 1) {
+          <div class="rr-foot">
+            <nav class="rr-pager" [attr.aria-label]="'d3.ride.trips.pager.label' | translate">
+              <button type="button" class="rd-icon-btn" (click)="goPage(pageNumber() - 1)" [disabled]="pageNumber() <= 1" [attr.aria-label]="'d3.ride.trips.pager.prev' | translate">
+                <i-tabler name="chevron-right" class="icon-16 rd-flip" aria-hidden="true"></i-tabler>
+              </button>
+              <span>{{ 'd3.ride.trips.reports.pageOf' | translate: { page: pageNumber(), pages: data()?.totalPages } }}</span>
+              <button type="button" class="rd-icon-btn" (click)="goPage(pageNumber() + 1)" [disabled]="pageNumber() >= (data()?.totalPages ?? 1)" [attr.aria-label]="'d3.ride.trips.pager.next' | translate">
+                <i-tabler name="chevron-left" class="icon-16 rd-flip" aria-hidden="true"></i-tabler>
+              </button>
+            </nav>
+          </div>
+        }
+      </section>
+
+      <p class="rr-info">
+        <i-tabler name="info-circle" class="icon-16" aria-hidden="true"></i-tabler>
+        {{ 'd3.ride.trips.reports.info' | translate }}
+      </p>
+    }
+  </div>
+</section>
+
+<!-- ═════ One report ═════ -->
+@if (selected(); as r) {
+  <div class="rd-scrim" aria-hidden="true" (click)="closePanel()"></div>
+  <aside class="rr-panel" role="dialog" aria-modal="true" aria-labelledby="rr-panel-title" cdkTrapFocus [cdkTrapFocusAutoCapture]="true">
+    <header class="rr-panel-head">
+      <div class="rr-titles">
+        <h2 id="rr-panel-title" class="rr-panel-title">{{ 'd3.ride.trips.reports.panel.title' | translate }}</h2>
+        <span class="rd-muted">{{ 'd3.ride.trips.detail.title' | translate }} <span class="rr-ltr">#{{ ref(r.tripId) }}</span> · {{ time(r.reportedAtUtc).day }} {{ time(r.reportedAtUtc).time }}</span>
+      </div>
+      <button type="button" class="rd-icon-btn" (click)="closePanel()" [disabled]="busy()" [attr.aria-label]="'d3.ride.trips.close' | translate">
+        <i-tabler name="x" class="icon-16" aria-hidden="true"></i-tabler>
+      </button>
+    </header>
+
+    <div class="rr-panel-body">
+      <dl class="rr-kv">
+        <div><dt>{{ 'd3.ride.trips.reports.cols.reason' | translate }}</dt><dd><span class="rr-reason" [attr.data-reason]="r.reasonKey">{{ reason(r) }}</span></dd></div>
+        <div><dt>{{ 'd3.ride.trips.reports.cols.reporter' | translate }}</dt><dd>{{ role(r.reporterRole) }}</dd></div>
+        <div><dt>{{ 'd3.ride.trips.reports.cols.status' | translate }}</dt><dd><span class="rr-status" [class]="'is-' + r.statusKey">{{ 'd3.ride.trips.reports.status.' + r.statusKey | translate }}</span></dd></div>
+      </dl>
+
+      <div class="rr-block">
+        <h3>{{ 'd3.ride.trips.reports.panel.message' | translate }}</h3>
+        <div class="rr-quote">
+          <span class="rd-muted">{{ role(r.messageSenderRole) }} · {{ time(r.messageSentAtUtc).time }}
+            @if (r.messageKind === 'quick_reply') { · {{ 'd3.ride.trips.chat.quickReply' | translate }} }
+          </span>
+          @if (r.messageKind === 'photo') {
+            <span class="rr-quote-photo"><i-tabler name="photo" class="icon-16" aria-hidden="true"></i-tabler>{{ 'd3.ride.trips.reports.panel.photoInChat' | translate }}</span>
+          } @else {
+            <p>{{ messageLine(r) }}</p>
+          }
+        </div>
+        <button type="button" class="rd-btn rd-btn-ghost rd-btn-sm rr-chat-btn" (click)="openChat(r)">
+          <i-tabler name="message-circle" class="icon-16" aria-hidden="true"></i-tabler>{{ 'd3.ride.trips.reports.panel.openChat' | translate }}
+        </button>
+      </div>
+
+      @if (r.note) {
+        <div class="rr-block">
+          <h3>{{ 'd3.ride.trips.reports.panel.reporterNote' | translate: { role: role(r.reporterRole) } }}</h3>
+          <p class="rr-note">{{ r.note }}</p>
+        </div>
+      }
+
+      @if (r.statusKey === 'reviewed') {
+        <div class="rr-reviewed" role="status">
+          <i-tabler name="checks" class="icon-18" aria-hidden="true"></i-tabler>
+          <div>
+            <strong>{{ 'd3.ride.trips.reports.panel.reviewedBy' | translate: { name: r.reviewedBy || '—', time: time(r.reviewedAtUtc).day + ' ' + time(r.reviewedAtUtc).time } }}</strong>
+            @if (r.reviewNote) { <p>{{ r.reviewNote }}</p> }
+          </div>
+        </div>
+      }
+    </div>
+
+    @if (r.statusKey === 'open') {
+      @if (canManage()) {
+        <form class="rr-panel-foot rd-field" novalidate (submit)="$event.preventDefault(); review()">
+          @if (panelError(); as e) {
+            <p class="rd-alert" role="alert"><i-tabler name="alert-triangle" class="icon-16" aria-hidden="true"></i-tabler>{{ e }}</p>
+          }
+          <label for="rr-note">{{ 'd3.ride.trips.reports.panel.noteLabel' | translate }} <span class="rr-optional">{{ 'd3.ride.trips.reports.panel.optional' | translate }}</span></label>
+          <textarea id="rr-note" class="rd-textarea rr-textarea" [class.is-bad]="!!noteError()" [value]="noteText()" (input)="onNoteInput($any($event.target).value)"
+                    [attr.aria-invalid]="!!noteError()" aria-describedby="rr-note-foot" [attr.maxlength]="noteMax + 50" [disabled]="busy()"
+                    [placeholder]="'d3.ride.trips.reports.panel.notePlaceholder' | translate"></textarea>
+          <div id="rr-note-foot" class="rd-field-foot">
+            @if (noteError(); as m) { <span class="rd-err" role="alert">{{ m }}</span> }
+            @else { <span>{{ 'd3.ride.trips.reports.panel.noteHint' | translate }}</span> }
+            <span [class.is-over]="noteText().trim().length > noteMax">{{ noteText().trim().length }} / {{ noteMax }}</span>
+          </div>
+          <button type="submit" class="rd-btn rr-confirm" [disabled]="busy()">
+            @if (busy()) { <span class="rd-spinner" aria-hidden="true"></span> } @else { <i-tabler name="check" class="icon-16" aria-hidden="true"></i-tabler> }
+            {{ 'd3.ride.trips.reports.panel.confirm' | translate }}
+          </button>
+        </form>
+      } @else {
+        <div class="rr-panel-foot rr-viewonly">
+          <i-tabler name="lock" class="icon-16" aria-hidden="true"></i-tabler>{{ 'd3.ride.trips.reports.panel.viewOnly' | translate }}
+        </div>
+      }
+    }
+  </aside>
+}

@@ -1,0 +1,155 @@
+@if (status() === 'loading' && !data()) {
+  <div class="rs-skeleton" aria-hidden="true">
+    <span class="rd-skel rrd-skel-strip"></span>
+    <span class="rd-skel rs-skel-table"></span>
+  </div>
+} @else if (status() !== 'ready' && status() !== 'loading') {
+  <div class="rd-card rd-blocker" role="alert">
+    <span class="rd-blocker-icon" [attr.data-tone]="status()" aria-hidden="true">
+      <i-tabler [name]="status() === 'forbidden' ? 'lock' : status() === 'unavailable' ? 'plug-connected-x' : 'alert-triangle'" class="icon-24"></i-tabler>
+    </span>
+    <h2>{{ 'd3.ride.support.disputes.blocker.' + status() + '.title' | translate }}</h2>
+    <p>{{ 'd3.ride.support.disputes.blocker.' + status() + '.text' | translate }}</p>
+    @if (status() !== 'forbidden') {
+      <button type="button" class="rd-btn" (click)="load()">
+        <i-tabler name="refresh" class="icon-16" aria-hidden="true"></i-tabler>{{ 'd3.ride.support.retry' | translate }}
+      </button>
+    }
+  </div>
+} @else {
+  <div class="rrd">
+    <!-- Disputes waiting for a decision -->
+    @if (counts().open > 0) {
+      <div class="rs-strip rrd-strip" role="status">
+        <span class="rs-strip-icon" aria-hidden="true"><i-tabler name="scale" class="icon-20"></i-tabler></span>
+        <div class="rs-strip-text">
+          <strong>{{ (counts().open === 1 ? 'd3.ride.support.disputes.strip.one' : 'd3.ride.support.disputes.strip.many') | translate: { count: counts().open } }}</strong>
+          @if (oldestAge()) { <span>{{ 'd3.ride.support.disputes.strip.text' | translate: { age: oldestAge() } }}</span> }
+        </div>
+        @if (oldestOpen(); as o) {
+          <button type="button" class="rd-btn rd-btn-sm" (click)="open(o)">
+            {{ 'd3.ride.support.disputes.strip.open' | translate }}<i-tabler name="chevron-left" class="icon-16 rd-flip" aria-hidden="true"></i-tabler>
+          </button>
+        }
+      </div>
+    }
+
+    <section class="rd-card rs-card">
+      <div class="rs-card-head">
+        <div class="rs-tabs" role="tablist" [attr.aria-label]="'d3.ride.support.disputes.filters.label' | translate">
+          @for (f of filters; track f) {
+            <button type="button" class="rs-tab" role="tab" [attr.aria-selected]="filter() === f" (click)="setFilter(f)">
+              {{ text('filters', f) }}
+              @if (f === 'open' && counts().open > 0) { <span class="rs-count is-red">{{ counts().open }}</span> }
+            </button>
+          }
+        </div>
+        <div class="rrd-head-actions">
+          @if (refreshing() || (status() === 'loading' && data())) { <span class="rd-spinner is-dark" aria-hidden="true"></span> }
+          @if (localData) { <span class="rd-pill is-warn">{{ 'd3.ride.support.localData' | translate }}</span> }
+          <button type="button" class="rd-btn rd-btn-ghost rd-btn-sm" (click)="load(true)" [disabled]="status() === 'loading' || refreshing()">
+            <i-tabler name="refresh" class="icon-16" aria-hidden="true"></i-tabler>{{ 'd3.ride.support.refresh' | translate }}
+          </button>
+        </div>
+      </div>
+
+      @if (items().length) {
+        <div class="rs-scroll">
+          <table class="rs-table rrd-table">
+            <caption class="rd-sr">{{ 'd3.ride.support.disputes.listLabel' | translate }}</caption>
+            <thead>
+              <tr>
+                <th scope="col">{{ 'd3.ride.support.disputes.cols.dispute' | translate }}</th>
+                <th scope="col">{{ 'd3.ride.support.disputes.cols.captain' | translate }}</th>
+                <th scope="col">{{ 'd3.ride.support.disputes.cols.reason' | translate }}</th>
+                <th scope="col">{{ 'd3.ride.support.disputes.cols.rating' | translate }}</th>
+                <th scope="col">{{ 'd3.ride.support.disputes.cols.status' | translate }}</th>
+                <th scope="col">{{ 'd3.ride.support.disputes.cols.decision' | translate }}</th>
+                <th scope="col">{{ 'd3.ride.support.disputes.cols.openedAt' | translate }}</th>
+                <th scope="col"><span class="rd-sr">{{ 'd3.ride.support.disputes.cols.open' | translate }}</span></th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (d of items(); track d.disputeId) {
+                <tr [class]="'rrd-row is-' + d.statusKey" tabindex="0" [attr.aria-label]="'d3.ride.support.disputes.openDispute' | translate: { id: ref(d.disputeId) }"
+                    (click)="open(d)" (keydown)="onRowKey($event, d)">
+                  <td>
+                    <span class="rs-stack">
+                      <span class="rs-ref">{{ ref(d.disputeId) }}</span>
+                      <span class="rd-muted">{{ 'd3.ride.support.disputes.tripShort' | translate }} <span class="rs-ltr">#{{ ref(d.tripId) }}</span></span>
+                    </span>
+                  </td>
+                  <td>
+                    <div class="rs-who">
+                      <span class="rs-avatar is-driver" aria-hidden="true">{{ initials(d.driverName) }}</span>
+                      <span class="rs-who-text"><strong>{{ d.driverName || '—' }}</strong><span>{{ 'd3.ride.support.disputes.captainRole' | translate }}</span></span>
+                    </div>
+                  </td>
+                  <td>
+                    <span class="rs-stack rrd-reason-cell">
+                      <span class="rrd-reason">{{ reason(d) }}</span>
+                      @if (d.note) { <strong [attr.title]="d.note">{{ d.note }}</strong> }
+                    </span>
+                  </td>
+                  <td>
+                    <span class="rs-stack">
+                      @if (d.ratingStars) {
+                        <span class="rrd-score" [class]="'is-' + tone(d.ratingStars)" [attr.aria-label]="'d3.ride.trips.detail.starsAria' | translate: { n: d.ratingStars }">
+                          <i-tabler name="star-filled" class="icon-14" aria-hidden="true"></i-tabler>{{ d.ratingStars }}
+                        </span>
+                      } @else {
+                        <span class="rrd-score is-none">{{ 'd3.ride.support.disputes.notRated' | translate }}</span>
+                      }
+                      @if (d.ratingExclusionKey && d.statusKey === 'open') {
+                        <span class="rrd-excl"><i-tabler name="ban" class="icon-14" aria-hidden="true"></i-tabler>{{ 'd3.ride.support.disputes.excludedShort' | translate: { reason: exclusion(d.ratingExclusionKey) } }}</span>
+                      }
+                    </span>
+                  </td>
+                  <td><span class="rrd-status" [class]="'is-' + d.statusKey">{{ d.statusText || text('status', d.statusKey) }}</span></td>
+                  <td>
+                    @if (d.statusKey === 'open') {
+                      <span class="rd-muted">{{ 'd3.ride.support.disputes.notDecided' | translate }}</span>
+                    } @else {
+                      <span class="rs-stack"><strong>{{ d.decidedBy || '—' }}</strong>
+                        @if (d.decidedAtUtc) { <span [attr.title]="time(d.decidedAtUtc).full">{{ time(d.decidedAtUtc).day || time(d.decidedAtUtc).time }}</span> }
+                      </span>
+                    }
+                  </td>
+                  <td>
+                    <span class="rs-stack"><strong [attr.title]="time(d.openedAtUtc).full">{{ age(d.openedAtUtc) || '—' }}</strong>
+                      <span>{{ time(d.openedAtUtc).day || time(d.openedAtUtc).time }}</span>
+                    </span>
+                  </td>
+                  <td><div class="rs-row-actions"><i-tabler name="chevron-left" class="icon-18 rs-go rd-flip" aria-hidden="true"></i-tabler></div></td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      } @else {
+        <div class="rs-empty">
+          <span class="rs-empty-icon" aria-hidden="true"><i-tabler name="scale" class="icon-24"></i-tabler></span>
+          <strong>{{ 'd3.ride.support.disputes.empty.' + (filter() === 'open' || filter() === 'all' ? 'open' : 'other') + '.title' | translate }}</strong>
+          <span>{{ 'd3.ride.support.disputes.empty.' + (filter() === 'open' || filter() === 'all' ? 'open' : 'other') + '.text' | translate }}</span>
+        </div>
+      }
+
+      <div class="rs-foot">
+        <span>{{ 'd3.ride.support.disputes.order' | translate }}</span>
+        @if ((data()?.totalPages ?? 1) > 1) {
+          <nav class="rs-pager" [attr.aria-label]="'d3.ride.support.disputes.pager' | translate">
+            <button type="button" class="rd-icon-btn" (click)="goPage(pageNumber() - 1)" [disabled]="pageNumber() <= 1" [attr.aria-label]="'d3.ride.support.pager.prev' | translate">
+              <i-tabler name="chevron-right" class="icon-16 rd-flip" aria-hidden="true"></i-tabler>
+            </button>
+            <span>{{ 'd3.ride.support.pager.of' | translate: { page: pageNumber(), pages: data()?.totalPages } }}</span>
+            <button type="button" class="rd-icon-btn" (click)="goPage(pageNumber() + 1)" [disabled]="pageNumber() >= (data()?.totalPages ?? 1)" [attr.aria-label]="'d3.ride.support.pager.next' | translate">
+              <i-tabler name="chevron-left" class="icon-16 rd-flip" aria-hidden="true"></i-tabler>
+            </button>
+          </nav>
+        }
+      </div>
+    </section>
+
+    <p class="rd-alert is-info rrd-note"><i-tabler name="eye-off" class="icon-16" aria-hidden="true"></i-tabler>{{ 'd3.ride.support.disputes.note' | translate }}</p>
+  </div>
+}

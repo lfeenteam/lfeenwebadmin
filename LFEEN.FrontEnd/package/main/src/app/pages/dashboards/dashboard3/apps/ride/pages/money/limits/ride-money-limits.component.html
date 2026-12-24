@@ -1,0 +1,153 @@
+@if (status() === 'loading' && !data()) {
+  <div class="rs-skeleton" aria-hidden="true"><span class="rd-skel rs-skel-card"></span><span class="rd-skel rs-skel-table"></span></div>
+} @else if (status() !== 'ready' && status() !== 'loading') {
+  <div class="rd-card rd-blocker" role="alert">
+    <span class="rd-blocker-icon" [attr.data-tone]="status()" aria-hidden="true">
+      <i-tabler [name]="status() === 'forbidden' ? 'lock' : status() === 'unavailable' ? 'plug-connected-x' : 'alert-triangle'" class="icon-24"></i-tabler>
+    </span>
+    <h2>{{ 'd3.ride.money.blocker.' + status() + '.title' | translate }}</h2>
+    <p>{{ 'd3.ride.money.blocker.' + status() + '.text' | translate }}</p>
+    @if (status() !== 'forbidden') {
+      <button type="button" class="rd-btn" (click)="load()"><i-tabler name="refresh" class="icon-16" aria-hidden="true"></i-tabler>{{ 'd3.ride.money.retry' | translate }}</button>
+    }
+  </div>
+} @else {
+@if (data(); as d) {
+  <section class="rd-card rs-card">
+    <div class="rs-card-head">
+      <h3 class="rd-card-title">{{ 'd3.ride.money.limits.platform' | translate }}</h3>
+      <div class="rml-head-actions">
+        <span class="rd-pill" [class.is-ok]="!d.platform.isDefault">{{ (d.platform.isDefault ? 'd3.ride.money.limits.isDefault' : 'd3.ride.money.limits.isSet') | translate }}</span>
+        @if (canManage()) {
+          <button type="button" class="rd-btn rd-btn-ghost rd-btn-sm" (click)="edit('platform')"><i-tabler name="pencil" class="icon-16" aria-hidden="true"></i-tabler>{{ 'd3.ride.money.edit' | translate }}</button>
+        }
+      </div>
+    </div>
+    <div class="rml-grid">
+      <div class="rml-item">
+        <span class="rml-icon is-warn" aria-hidden="true"><i-tabler name="cash-off" class="icon-20"></i-tabler></span>
+        <div><span>{{ 'd3.ride.money.limits.first' | translate }}</span><strong class="rm-money"><span class="rm-amount">{{ sar(d.platform.firstLimitHalalas) }}</span><app-ride-riyal></app-ride-riyal></strong></div>
+      </div>
+      <div class="rml-item">
+        <span class="rml-icon is-bad" aria-hidden="true"><i-tabler name="wifi-off" class="icon-20"></i-tabler></span>
+        <div><span>{{ 'd3.ride.money.limits.second' | translate }}</span><strong class="rm-money"><span class="rm-amount">{{ sar(d.platform.secondLimitHalalas) }}</span><app-ride-riyal></app-ride-riyal></strong></div>
+      </div>
+      <div class="rml-item">
+        <span class="rml-icon" aria-hidden="true"><i-tabler name="clock" class="icon-20"></i-tabler></span>
+        <div><span>{{ 'd3.ride.money.limits.age' | translate }}</span><strong>{{ 'd3.ride.money.limits.days' | translate: { n: d.platform.maxDebtAgeDays } }}</strong></div>
+      </div>
+    </div>
+    <div class="rs-foot"><span><i-tabler name="info-circle" class="icon-14" aria-hidden="true"></i-tabler> {{ 'd3.ride.money.limits.warning' | translate: { percent: d.platform.warningPercent, amount: sar(warnFrom()) } }}</span></div>
+  </section>
+
+  <section class="rd-card rs-card">
+    <div class="rs-card-head">
+      <h3 class="rd-card-title">{{ 'd3.ride.money.limits.zones' | translate }}</h3>
+      @if (canManage()) {
+        <button type="button" class="rd-btn rd-btn-ghost rd-btn-sm" (click)="edit('')"><i-tabler name="plus" class="icon-16" aria-hidden="true"></i-tabler>{{ 'd3.ride.money.limits.addZone' | translate }}</button>
+      }
+    </div>
+    @if (d.zones.length) {
+      <div class="rs-scroll">
+        <table class="rs-table">
+          <caption class="rd-sr">{{ 'd3.ride.money.limits.zones' | translate }}</caption>
+          <thead>
+            <tr>
+              <th scope="col">{{ 'd3.ride.money.limits.zone' | translate }}</th>
+              <th scope="col" class="rm-end">{{ 'd3.ride.money.limits.first' | translate }}</th>
+              <th scope="col" class="rm-end">{{ 'd3.ride.money.limits.second' | translate }}</th>
+              <th scope="col" class="rm-end">{{ 'd3.ride.money.limits.age' | translate }}</th>
+              @if (canManage()) { <th scope="col"><span class="rd-sr">{{ 'd3.ride.money.actions' | translate }}</span></th> }
+            </tr>
+          </thead>
+          <tbody>
+            @for (z of d.zones; track z.zoneCode) {
+              <tr>
+                <td>
+                  @if (zoneName(z.zoneCode) !== z.zoneCode) { <strong>{{ zoneName(z.zoneCode) }}</strong> }
+                  <span class="rd-pill is-plain rm-mono">{{ z.zoneCode }}</span>
+                </td>
+                <td class="rm-end"><span class="rm-amount">{{ sar(z.firstLimitHalalas) }}</span></td>
+                <td class="rm-end"><span class="rm-amount">{{ sar(z.secondLimitHalalas) }}</span></td>
+                <td class="rm-end">{{ 'd3.ride.money.limits.days' | translate: { n: z.maxDebtAgeDays } }}</td>
+                @if (canManage()) {
+                  <td class="rm-end">
+                    <div class="rml-row-actions">
+                      <button type="button" class="rd-btn rd-btn-link rd-btn-sm" (click)="edit(z.zoneCode)"><i-tabler name="pencil" class="icon-16" aria-hidden="true"></i-tabler>{{ 'd3.ride.money.edit' | translate }}</button>
+                      <button type="button" class="rd-btn rd-btn-danger-ghost rd-btn-sm" (click)="reset(z.zoneCode)" [disabled]="resetting() === z.zoneCode">
+                        {{ (confirmReset() === z.zoneCode ? 'd3.ride.money.limits.resetConfirm' : 'd3.ride.money.limits.reset') | translate }}
+                      </button>
+                    </div>
+                  </td>
+                }
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    } @else {
+      <div class="rs-empty">
+        <span class="rs-empty-icon" aria-hidden="true"><i-tabler name="world" class="icon-24"></i-tabler></span>
+        <strong>{{ 'd3.ride.money.limits.emptyTitle' | translate }}</strong>
+        <span>{{ 'd3.ride.money.limits.emptyText' | translate }}</span>
+      </div>
+    }
+  </section>
+}
+}
+
+@if (target() !== null) {
+  <div class="rd-scrim" (click)="close()"></div>
+  <div class="rd-dialog rm-dialog" role="dialog" aria-modal="true" aria-labelledby="rml-title" (keydown.escape)="close()">
+    <div class="rd-dialog-head">
+      <div class="rd-dialog-titles">
+        <h2 id="rml-title">
+          {{ target() === 'platform' ? ('d3.ride.money.limits.platform' | translate) : target() === '' ? ('d3.ride.money.limits.addZone' | translate) : ('d3.ride.money.limits.zoneTitle' | translate: { zone: zoneName(target()) }) }}
+        </h2>
+        <span class="rd-dialog-sub">{{ 'd3.ride.money.limits.formHint' | translate }}</span>
+      </div>
+      <button type="button" class="rd-icon-btn" (click)="close()" [attr.aria-label]="'d3.ride.money.close' | translate"><i-tabler name="x" class="icon-16" aria-hidden="true"></i-tabler></button>
+    </div>
+
+    @if (target() === '') {
+      <div class="rd-field">
+        @if (zones().length) {
+          <label for="rml-zone">{{ 'd3.ride.money.limits.zone' | translate }}</label>
+          <div class="rm-input" [class.is-bad]="errors().zone"><select id="rml-zone" class="rml-select" [value]="zoneCode()" (change)="zoneCode.set($any($event.target).value)">
+            <option value="" [selected]="!zoneCode()">{{ 'd3.ride.money.limits.pickZone' | translate }}</option>
+            @for (z of freeZones(); track z.code) { <option [value]="z.code" [selected]="z.code === zoneCode()">{{ zoneName(z.code) }}</option> }
+          </select></div>
+          @if (!freeZones().length && !errors().zone) { <span class="rm-hint">{{ 'd3.ride.money.limits.allZonesSet' | translate }}</span> }
+        } @else {
+          <label for="rml-zone">{{ 'd3.ride.money.limits.zoneCode' | translate }}</label>
+          <div class="rm-input" [class.is-bad]="errors().zone"><input id="rml-zone" class="is-ltr" autocomplete="off" placeholder="riyadh" [value]="zoneCode()" (input)="zoneCode.set($any($event.target).value)"></div>
+        }
+        @if (errors().zone) { <span class="rd-err">{{ errors().zone }}</span> }
+      </div>
+    }
+    <div class="rd-field">
+      <label for="rml-first">{{ 'd3.ride.money.limits.first' | translate }}</label>
+      <div class="rm-input" [class.is-bad]="errors().first"><input id="rml-first" class="is-ltr" inputmode="decimal" [value]="first()" (input)="first.set($any($event.target).value)"><span class="rm-unit"><app-ride-riyal></app-ride-riyal></span></div>
+      @if (errors().first) { <span class="rd-err">{{ errors().first }}</span> } @else { <span class="rm-hint">{{ 'd3.ride.money.limits.firstHint' | translate }}</span> }
+    </div>
+    <div class="rd-field">
+      <label for="rml-second">{{ 'd3.ride.money.limits.second' | translate }}</label>
+      <div class="rm-input" [class.is-bad]="errors().second"><input id="rml-second" class="is-ltr" inputmode="decimal" [value]="second()" (input)="second.set($any($event.target).value)"><span class="rm-unit"><app-ride-riyal></app-ride-riyal></span></div>
+      @if (errors().second) { <span class="rd-err">{{ errors().second }}</span> } @else { <span class="rm-hint">{{ 'd3.ride.money.limits.secondHint' | translate }}</span> }
+    </div>
+    <div class="rd-field">
+      <label for="rml-days">{{ 'd3.ride.money.limits.age' | translate }}</label>
+      <div class="rm-input" [class.is-bad]="errors().days"><input id="rml-days" class="is-ltr" inputmode="numeric" [value]="days()" (input)="days.set($any($event.target).value)"><span>{{ 'd3.ride.money.limits.dayUnit' | translate }}</span></div>
+      @if (errors().days) { <span class="rd-err">{{ errors().days }}</span> } @else { <span class="rm-hint">{{ 'd3.ride.money.limits.daysHint' | translate }}</span> }
+    </div>
+
+    @if (formError()) { <p class="rd-alert"><i-tabler name="alert-triangle" class="icon-16" aria-hidden="true"></i-tabler>{{ formError() }}</p> }
+
+    <div class="rd-dialog-actions">
+      <button type="button" class="rd-btn rd-btn-ghost" (click)="close()" [disabled]="saving()">{{ 'd3.ride.money.cancel' | translate }}</button>
+      <button type="button" class="rd-btn" (click)="save()" [disabled]="saving()">
+        @if (saving()) { <span class="rd-spinner" aria-hidden="true"></span> }{{ 'd3.ride.money.save' | translate }}
+      </button>
+    </div>
+  </div>
+}

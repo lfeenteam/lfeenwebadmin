@@ -163,6 +163,14 @@
                           {{ 'd3.rolesPage.managerBadge' | translate }}
                         </span>
                       }
+                      <!-- TAS-3649: the role may combine Lfeen Host and Ride permissions -->
+                      @if (role.raw.allowsBothDomains === true) {
+                        <span class="tw-mt-1 tw-inline-flex tw-items-center tw-gap-1 tw-whitespace-nowrap tw-rounded-full tw-bg-blue-50 tw-px-2 tw-py-px tw-text-[11px] tw-font-bold tw-text-blue-700"
+                          [matTooltip]="'d3.permissionDomain.bothTooltip' | translate">
+                          <i-tabler name="arrows-exchange" class="icon-14"></i-tabler>
+                          {{ 'd3.permissionDomain.bothBadge' | translate }}
+                        </span>
+                      }
                       <!-- Phones only: the department sits under the name so the actions column stays on screen (BUG-3684). -->
                       <div class="rp-dept-inline">
                         @if (role.departmentName) {
@@ -208,14 +216,21 @@
                         <i-tabler name="eye" class="icon-16"></i-tabler>
                         <span class="rp-ghost-label">{{ 'd3.rolesPage.viewPermissions' | translate }}</span>
                       </button>
-                      @if (can().update || can().delete) {
+                      <!-- BUG-4472: SuperAdmin / your own role — no edit or delete; a lock says why. -->
+                      @if (lockKey(role) && (can().update || can().delete)) {
+                        <span class="rp-lock tw-grid tw-h-8 tw-w-8 tw-place-items-center tw-text-muted" tabindex="0" role="img"
+                          [matTooltip]="lockKey(role)! | translate" [attr.aria-label]="lockKey(role)! | translate">
+                          <i-tabler name="lock" class="icon-16"></i-tabler>
+                        </span>
+                      }
+                      @if (canEditRow(role) || canDeleteRow(role)) {
                         <button type="button" class="rp-dots" [matMenuTriggerFor]="rowMenu" #rowMenuBtn
                           [attr.aria-label]="'d3.permissions.table.roleActionsAria' | translate: { name: role.name }">
                           <i-tabler name="dots-vertical" class="icon-18"></i-tabler>
                         </button>
                         <!-- Inside the same @if as its trigger so the items can hand #rowMenuBtn to the dialogs (BUG-3417). -->
                         <mat-menu #rowMenu="matMenu" xPosition="before" class="role-row-menu">
-                          @if (can().update) {
+                          @if (canEditRow(role)) {
                             <button mat-menu-item (click)="editRole(role, rowMenuBtn)">
                               <span class="menu-item-row">
                                 <i-tabler name="edit" class="icon-16 menu-icon"></i-tabler>
@@ -223,7 +238,7 @@
                               </span>
                             </button>
                           }
-                          @if (can().delete) {
+                          @if (canDeleteRow(role)) {
                             <button mat-menu-item class="delete-item" (click)="deleteRole(role, rowMenuBtn)">
                               <span class="menu-item-row">
                                 <i-tabler name="trash" class="icon-16 menu-icon delete-icon"></i-tabler>

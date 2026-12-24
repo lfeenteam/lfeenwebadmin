@@ -1,15 +1,23 @@
-import { Component, Inject, ChangeDetectorRef, OnInit } from '@angular/core';
+import { Component, Inject, ChangeDetectorRef, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { MaterialModule } from 'src/app/material.module';
 import { TablerIconsModule } from 'angular-tabler-icons';
 import { FormBuilder, FormGroup, Validators, ReactiveFormsModule } from '@angular/forms';
-import { MatDialogRef, MAT_DIALOG_DATA } from '@angular/material/dialog';
+import { MatDialog, MatDialogRef, MAT_DIALOG_DATA } from '@angular/material/dialog';
 import { ToastrService } from 'ngx-toastr';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
-import { DepartmentService } from '../../../../services/department.service';
+import { DepartmentService, isConcurrencyConflict } from '../../../../services/department.service';
+import { LoginService } from '../../../../services/login/login.service';
 import { DepartmentRole, RolePayload } from '../../../../interfaces/department.model';
 import { actionErrorMessage } from '../../../../utils/api-error.util';
 import { applyRoleNameServerError, RoleNameField } from '../../../../utils/role-error.util';
+import {
+  GRANT_CROSS_DOMAIN_PERMISSION, apiFieldMessage, readAllowsBothDomains
+} from '../../../../utils/permission-domain.util';
+import { hasPermission } from 'src/app/guards/page-access';
+import {
+  DELETE_CONFIRM_A11Y, DeleteConfirmDialogComponent
+} from '../../../team-management/components/delete-confirm-dialog/delete-confirm-dialog.component';
 
 @Component({
   selector: 'app-add-role-dialog',
@@ -23,6 +31,16 @@ export class AddRoleDialogComponent implements OnInit {
   isSubmitting = false;
   showNameSecondary = false;
   showDescSecondary = false;
+
+  private readonly dialog = inject(MatDialog);
+  private readonly login = inject(LoginService);
+
+  /** TAS-3649: Roles.GrantCrossDomain — needed to turn the Host/Ride exemption on (not off). */
+  readonly canGrantCrossDomain = hasPermission(this.login.permissions(), GRANT_CROSS_DOMAIN_PERMISSION);
+  /** The saved `allowsBothDomains` of the edited role; null when unknown (older API) or a new role. */
+  private originalAllowsBoth: boolean | null = null;
+  /** The server's refusal of the exemption change, shown under the switch. */
+  crossDomainError: string | null = null;
 
   private get hasSecondaryName(): boolean {
     const r = this.data.role;
@@ -59,8 +77,10 @@ export class AddRoleDialogComponent implements OnInit {
       ],
       descriptionAr: [r?.descriptionAr || (lang === 'ar' ? r?.description : '') || ''],
       descriptionEn: [r?.descriptionEn || (lang === 'en' ? r?.description : '') || ''],
-      isManagerRole: [r?.isManagerRole ?? false]
+      isManagerRole: [r?.isManagerRole ?? false],
+      allowsBothDomains: [readAllowsBothDomains(r) ?? false]
     });
+    this.originalAllowsBoth = r ? readAllowsBothDomains(r) : null;
 
     this.showNameSecondary = this.hasSecondaryName;
     this.showDescSecondary = this.hasSecondaryDesc;
@@ -78,6 +98,13 @@ export class AddRoleDialogComponent implements OnInit {
             descriptionEn: role.descriptionEn || (lang === 'en' ? role.description : '') || '',
             isManagerRole: role.isManagerRole
           });
+          // TAS-3649: the role's real exemption (the list row may be older or lack the field).
+          const allowsBoth = readAllowsBothDomains(role);
+          if (allowsBoth !== null) {
+            this.originalAllowsBoth = allowsBoth;
+            const control = this.roleForm.get('allowsBothDomains');
+            if (!control?.dirty) control?.setValue(allowsBoth);
+          }
           this.showNameSecondary = !!(role.nameEn && role.nameAr && role.nameEn !== role.nameAr);
           this.showDescSecondary = !!(role.descriptionEn && role.descriptionAr && role.descriptionEn !== role.descriptionAr);
           this.cdr.detectChanges();
@@ -85,6 +112,26 @@ export class AddRoleDialogComponent implements OnInit {
         error: () => {}
       });
     }
+  }
+
+  /**
+   * TAS-3649: after a concurrent-change refusal, re-read the role's saved exemption (the typed name and
+   * description stay as the admin left them) so the next save compares against the server's value.
+   */
+  private reloadRole(): void {
+    const id = this.data.role?.id;
+    if (!id) return;
+    this.departmentService.getRoleById(id).subscribe({
+      next: (role) => {
+        const allowsBoth = readAllowsBothDomains(role);
+        if (allowsBoth === null) return;
+        this.originalAllowsBoth = allowsBoth;
+        const control = this.roleForm.get('allowsBothDomains');
+        if (!control?.dirty) control?.setValue(allowsBoth);
+        this.cdr.detectChanges();
+      },
+      error: () => {}
+    });
   }
 
   /** The current language's name/description are the main fields; the other language opens on demand. */
@@ -109,6 +156,46 @@ export class AddRoleDialogComponent implements OnInit {
 
   get currentLang(): string {
     return this.translate.currentLang || 'ar';
+  }
+
+  // ── Host/Ride exemption (TAS-3649) ──
+
+  get allowsBoth(): boolean {
+    return !!this.roleForm.get('allowsBothDomains')?.value;
+  }
+
+  /**
+   * Shown to admins who may grant it, and on a role that already has it (so anyone who can edit
+   * the role sees it and may switch it off). Hidden otherwise: nothing changes for them.
+   */
+  get showCrossDomain(): boolean {
+    return this.canGrantCrossDomain || this.originalAllowsBoth === true || this.allowsBoth;
+  }
+
+  /** Off and the admin can't grant it: the switch can't be turned on. */
+  get crossDomainLocked(): boolean {
+    return !this.allowsBoth && !this.canGrantCrossDomain;
+  }
+
+  toggleCrossDomain(): void {
+    if (this.crossDomainLocked) return;
+    const control = this.roleForm.get('allowsBothDomains');
+    control?.setValue(!control.value);
+    control?.markAsDirty();
+    this.crossDomainError = null;
+  }
+
+  /**
+   * What to send as `allowsBothDomains`: on an edit, the switch's value whenever the saved value is
+   * known or the admin touched the switch (a rename then never reads as "switch it off"); on a new
+   * role, only when switched on. Otherwise left out, as before.
+   */
+  private allowsBothForPayload(): boolean | undefined {
+    const control = this.roleForm.get('allowsBothDomains');
+    if (this.data.role) {
+      return this.originalAllowsBoth !== null || control?.dirty ? this.allowsBoth : undefined;
+    }
+    return this.allowsBoth ? true : undefined;
   }
 
   nameInvalid(field: RoleNameField): boolean {
@@ -136,8 +223,31 @@ export class AddRoleDialogComponent implements OnInit {
       return;
     }
 
+    // TAS-3649: switching the exemption off can be refused when employees rely on it — say so first.
+    if (this.data.role && this.originalAllowsBoth === true && !this.allowsBoth) {
+      this.dialog.open(DeleteConfirmDialogComponent, {
+        width: '440px',
+        data: {
+          title: 'd3.addRoleDialog.crossDomainOffTitle',
+          message: 'd3.addRoleDialog.crossDomainOffMessage',
+          tone: 'warning',
+          confirmLabel: 'd3.addRoleDialog.crossDomainOffConfirm'
+        },
+        panelClass: 'custom-confirm-dialog',
+        ...DELETE_CONFIRM_A11Y
+      }).afterClosed().subscribe(ok => { if (ok) this.submit(); });
+      return;
+    }
+
+    this.submit();
+  }
+
+  private submit(): void {
+    if (this.isSubmitting) return;
     this.isSubmitting = true;
+    this.crossDomainError = null;
     const v = this.roleForm.value;
+    const allowsBothDomains = this.allowsBothForPayload();
 
     const payload: RolePayload = {
       nameAr: v.nameAr || v.nameEn,
@@ -145,7 +255,8 @@ export class AddRoleDialogComponent implements OnInit {
       descriptionAr: v.descriptionAr || v.descriptionEn,
       descriptionEn: v.descriptionEn || v.descriptionAr,
       isManagerRole: v.isManagerRole,
-      ...(this.data.departmentId ? { departmentId: this.data.departmentId } : {})
+      ...(this.data.departmentId ? { departmentId: this.data.departmentId } : {}),
+      ...(allowsBothDomains !== undefined ? { allowsBothDomains } : {})
     };
 
     const request = this.data.role
@@ -167,10 +278,14 @@ export class AddRoleDialogComponent implements OnInit {
           );
         }
         // بعتت البيانات المحدثة للـ parent component
+        // TAS-3649: the saved exemption: the server's answer, else what was sent, else unchanged.
+        const savedAllowsBoth =
+          readAllowsBothDomains(response) ?? allowsBothDomains ?? this.originalAllowsBoth ?? this.data.role?.allowsBothDomains;
         const updatedData = {
           ...this.data.role,
           ...v,
           isManagerRole: savedIsManager,
+          allowsBothDomains: savedAllowsBoth,
           id: this.data.role?.id || response?.id
         };
         this.dialogRef.close(updatedData);
@@ -180,6 +295,16 @@ export class AddRoleDialogComponent implements OnInit {
         const field = applyRoleNameServerError(err, this.roleForm);
         const primary = this.currentLang === 'ar' ? 'nameAr' : 'nameEn';
         if (field && field !== primary) this.showNameSecondary = true;
+        // TAS-3649: a refused exemption change (no Roles.GrantCrossDomain, or employees rely on it):
+        // the message under the switch, and the switch back to the saved value (API guide 6.2).
+        this.crossDomainError = apiFieldMessage(err, 'allowsBothDomains');
+        if (this.crossDomainError && this.originalAllowsBoth !== null) {
+          const control = this.roleForm.get('allowsBothDomains');
+          control?.setValue(this.originalAllowsBoth);
+          control?.markAsPristine();
+        }
+        // TAS-3649: a concurrent change (409): nothing was saved — re-read the role, the admin saves again.
+        if (isConcurrencyConflict(err)) this.reloadRole();
         this.toastr.error(actionErrorMessage(err, this.translate, 'd3.toast.errorOp')); // BUG-3836
         this.cdr.detectChanges();
       }

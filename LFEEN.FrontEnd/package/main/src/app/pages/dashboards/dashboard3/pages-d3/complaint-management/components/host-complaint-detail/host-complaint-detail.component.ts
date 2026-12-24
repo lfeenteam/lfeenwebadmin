@@ -14,7 +14,7 @@ import { ComplaintService } from '../../services/complaint.service';
 import {
   AR_DATE_LOCALE, ComplaintStatus, TICKET_ATTACHMENT_ACCEPT, TICKET_ATTACHMENT_MAX_BYTES,
   TICKET_ATTACHMENT_NAME_MAX_LENGTH, TICKET_ATTACHMENT_URL_FRESH_MS, TicketAttachment, TicketDetail, TicketMessage,
-  findTicketAttachment, isClosedTicketStatus, ticketAccount, ticketActions, ticketAttachmentRejection,
+  findTicketAttachment, isClosedTicketStatus, messageAttachments, ticketAccount, ticketActions, ticketAttachmentRejection,
   ticketClosure, ticketLastUpdate,
 } from '../../interfaces/complaint.model';
 import { PageTitleOverrideService } from '../../../../services/page-title-override.service';
@@ -350,13 +350,17 @@ export class HostComplaintDetailComponent implements OnInit, OnDestroy {
    * externalId so nothing is shown twice on the page. */
   legacyAttachments(ticket: TicketDetail): TicketAttachment[] {
     const shownIds = new Set<string>();
-    if (ticket.initialMessage?.attachment?.externalId) {
-      shownIds.add(ticket.initialMessage.attachment.externalId);
-    }
-    for (const m of ticket.messages ?? []) {
-      if (m?.attachment?.externalId) shownIds.add(m.attachment.externalId);
+    for (const m of [ticket.initialMessage, ...(ticket.messages ?? [])]) {
+      for (const a of messageAttachments(m)) {
+        if (a.externalId) shownIds.add(a.externalId);
+      }
     }
     return (ticket.attachments ?? []).filter(a => a && !shownIds.has(a.externalId));
+  }
+
+  /** BUG-4465: every file of a message (up to 5 from the host), not only the first. */
+  messageAttachments(m: TicketMessage | null | undefined): TicketAttachment[] {
+    return messageAttachments(m);
   }
 
   /** Full conversation after the initial message — replies from the merchant/guest
@@ -386,14 +390,28 @@ export class HostComplaintDetailComponent implements OnInit, OnDestroy {
     return this.ticket()?.sourceName || this.translate.instant('d3.complaints.hostFilters.source.worker');
   }
 
-  /** Role shown under a non-admin sender: the worker label on worker tickets instead of "Merchant". */
+  /** TAS-3545: opened by a Lfeen Ride captain. Only isFromDriver decides this — captain
+   * messages come back as senderType "Merchant", and the ticket has no account or building. */
+  get isFromDriver(): boolean {
+    return this.ticket()?.isFromDriver === true;
+  }
+
+  /** The server's ready label ("كابتن" / "Driver"), with a local fallback. */
+  get driverLabel(): string {
+    return this.ticket()?.sourceName || this.translate.instant('d3.complaints.hostFilters.source.driver');
+  }
+
+  /** Role shown under a non-admin sender: the worker / captain label instead of "Merchant". */
   senderRoleLabel(m: TicketMessage): string {
+    if (this.isFromDriver) return this.driverLabel;
     return this.isFromWorker ? this.workerLabel : m.senderTypeName;
   }
 
   get hostSubtitle(): string {
     const t = this.ticket();
     if (!t) return '';
+    // TAS-3545: a captain has no building — "Lfeen Ride captain" stands alone.
+    if (this.isFromDriver) return this.translate.instant('d3.complaints.hostDetail.rideCaptain');
     const role = this.isFromWorker ? this.workerLabel : this.translate.instant('d3.complaints.table.host');
     return t.propertyName ? `${role} · ${t.propertyName}` : role;
   }

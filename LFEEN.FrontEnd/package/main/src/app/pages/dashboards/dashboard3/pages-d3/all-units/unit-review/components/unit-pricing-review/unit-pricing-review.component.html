@@ -252,6 +252,12 @@
                   <b><i [class.is-on]="row.enabled"></i>{{ row.value }}%</b>
                 </div>
               }
+              @if (policy.warningKey) {
+                <div class="up-policy__warn" role="alert">
+                  <i-tabler name="alert-triangle" class="icon-16"></i-tabler>
+                  <span>{{ policy.warningKey | translate }}</span>
+                </div>
+              }
             </div>
           }
         }

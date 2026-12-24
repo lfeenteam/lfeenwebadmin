@@ -1,0 +1,127 @@
+<div class="di" [dir]="dir">
+
+  <nav class="di-crumbs" [attr.aria-label]="'d3.dataIntegration.crumbsAria' | translate">
+    <a [routerLink]="['/', lang, 'd3', 'data-import-profiles']">{{ 'd3.dataIntegration.profiles.title' | translate }}</a>
+    <i-tabler [name]="dir === 'rtl' ? 'chevron-left' : 'chevron-right'" class="icon-14"></i-tabler>
+    <span>{{ detail?.profile?.name || ('d3.dataIntegration.profiles.detailTitle' | translate) }}</span>
+  </nav>
+
+  @if (loading && !detail) {
+    <app-dashboard-loading variant="review" [rows]="3"></app-dashboard-loading>
+  } @else if (loadError) {
+    <section class="di-card di-state">
+      <app-dashboard-empty variant="error"
+        [icon]="loadError === 'notFound' ? 'file-off' : loadError === 'forbidden' ? 'lock' : 'cloud-off'"
+        [titleKey]="loadError === 'notFound' ? 'd3.dataIntegration.profiles.notFoundTitle' : loadError === 'forbidden' ? 'd3.state.forbidden' : 'd3.state.loadError'"
+        [descKey]="loadError === 'notFound' ? 'd3.dataIntegration.profiles.notFoundDesc' : loadError === 'forbidden' ? 'd3.state.forbiddenDesc' : 'd3.state.loadErrorDesc'">
+        @if (errorDetail) { <p>{{ errorDetail }}</p> }
+        @if (loadError === 'error') {
+          <button type="button" class="di-btn" (click)="load()">
+            <i-tabler name="refresh" class="icon-14"></i-tabler>{{ 'd3.state.retry' | translate }}
+          </button>
+        }
+      </app-dashboard-empty>
+    </section>
+  } @else if (detail) {
+    @let d = detail;
+    @let p = d.profile;
+
+    <header class="di-top">
+      <div>
+        <h2>
+          {{ p.name }}
+          <span class="di-pill is-{{ p.scope }}">{{ 'd3.dataIntegration.profiles.scopes.' + p.scope | translate }}</span>
+          @if (p.scope === 'platform' && !p.isActive) {
+            <span class="di-pill is-off">{{ 'd3.dataIntegration.profiles.off' | translate }}</span>
+          }
+        </h2>
+        <p>{{ 'd3.dataIntegration.profiles.sameAccounts' | translate: { count: fmt(p.accountsWithSameColumns) } }}</p>
+      </div>
+      @if (canManage()) {
+        <div class="di-actions">
+          @if (p.scope === 'account') {
+            <button type="button" class="di-btn is-primary" [attr.aria-busy]="busy === 'promote'" [disabled]="!!busy && busy !== 'promote'" (click)="promote()">
+              <i-tabler name="world" class="icon-16"></i-tabler>{{ 'd3.dataIntegration.profiles.promote' | translate }}
+            </button>
+          } @else {
+            <button type="button" class="di-btn" [attr.aria-busy]="busy === 'rename'" [disabled]="!!busy && busy !== 'rename'" (click)="rename()">
+              <i-tabler name="pencil" class="icon-16"></i-tabler>{{ 'd3.dataIntegration.profiles.rename' | translate }}
+            </button>
+            <button type="button" class="di-btn" [class.is-danger]="p.isActive" [class.is-success]="!p.isActive"
+                    [attr.aria-busy]="busy === 'toggle'" [disabled]="!!busy && busy !== 'toggle'" (click)="toggleActive()">
+              <i-tabler [name]="p.isActive ? 'player-pause' : 'player-play'" class="icon-16"></i-tabler>
+              {{ (p.isActive ? 'd3.dataIntegration.profiles.switchOff' : 'd3.dataIntegration.profiles.switchOn') | translate }}
+            </button>
+          }
+        </div>
+      }
+    </header>
+
+    @if (p.scope === 'account') {
+      <div class="di-banner"><i-tabler name="info-circle" class="icon-18"></i-tabler>
+        <span>{{ 'd3.dataIntegration.profiles.accountHint' | translate }}</span></div>
+    } @else if (!p.isActive) {
+      <div class="di-banner is-muted"><i-tabler name="player-pause" class="icon-18"></i-tabler>
+        <span>{{ 'd3.dataIntegration.profiles.offHint' | translate }}</span></div>
+    }
+
+    <div class="di-grid">
+      <section class="di-card">
+        <div class="di-card__head">
+          <h3>{{ 'd3.dataIntegration.profiles.mapping' | translate }}</h3>
+          <small>{{ 'd3.dataIntegration.profiles.mappingHint' | translate }}</small>
+        </div>
+        @if (d.mapping.length) {
+          <div class="di-table-wrap">
+            <table class="di-table">
+              <thead>
+                <tr>
+                  <th scope="col">{{ 'd3.dataIntegration.columns.header' | translate }}</th>
+                  <th scope="col">{{ 'd3.dataIntegration.columns.field' | translate }}</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (m of d.mapping; track $index) {
+                  <tr>
+                    <td><b>{{ m.title }}</b></td>
+                    <td>
+                      @if (m.fieldKey === 'note') { {{ 'd3.dataIntegration.columns.keepAsNote' | translate }} }
+                      @else if (m.fieldKey === 'ignore') { <span class="di-muted">{{ 'd3.dataIntegration.columns.ignore' | translate }}</span> }
+                      @else { {{ m.fieldName }} }
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        } @else {
+          <div class="di-card__body di-muted">{{ 'd3.dataIntegration.profiles.noMapping' | translate }}</div>
+        }
+      </section>
+
+      <section class="di-card">
+        <div class="di-card__head"><h3>{{ 'd3.dataIntegration.detail.info' | translate }}</h3></div>
+        <div class="di-card__body">
+          <dl class="di-kv">
+            <dt>{{ 'd3.dataIntegration.import.kind' | translate }}</dt><dd>{{ kindLabel(p.kind) }}</dd>
+            @if (p.accountId) {
+              <dt>{{ 'd3.dataIntegration.detail.account' | translate }}</dt><dd><span class="di-mono">{{ p.accountId }}</span></dd>
+            }
+            <dt>{{ 'd3.dataIntegration.profiles.colColumns' | translate }}</dt>
+            <dd class="di-num">{{ 'd3.dataIntegration.profiles.mappedOf' | translate: { mapped: fmt(p.mappedFields), total: fmt(p.columns) } }}</dd>
+            <dt>{{ 'd3.dataIntegration.profiles.colUsed' | translate }}</dt><dd class="di-num">{{ fmt(p.usedCount) }}</dd>
+            <dt>{{ 'd3.dataIntegration.profiles.lastUsed' | translate }}</dt><dd class="di-num">{{ date(p.lastUsedAtUtc) }}</dd>
+            <dt>{{ 'd3.dataIntegration.profiles.colUpdated' | translate }}</dt><dd class="di-num">{{ date(p.updatedAtUtc) }}</dd>
+            @if (p.promotedBy) {
+              <dt>{{ 'd3.dataIntegration.profiles.promotedBy' | translate }}</dt><dd>{{ p.promotedBy }}</dd>
+            }
+            @if (p.promotedFromId) {
+              <dt>{{ 'd3.dataIntegration.profiles.promotedFrom' | translate }}</dt>
+              <dd><a class="di-mono" [routerLink]="['/', lang, 'd3', 'data-import-profiles', p.promotedFromId]">{{ p.promotedFromId }}</a></dd>
+            }
+          </dl>
+        </div>
+      </section>
+    </div>
+  }
+</div>

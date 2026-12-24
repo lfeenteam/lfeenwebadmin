@@ -1,0 +1,222 @@
+@use '../drivers/drivers-ui' as *;
+
+// TAS-3709 «صندوق لفين رايد المالي»: what the money pages add to the SOS list's look (cards,
+// tables, tabs, pager come from ride-safety.component.scss): inputs with a unit, amounts in two
+// tones, the limits scale and the side panel of a rider debt.
+
+.rm { display: flex; flex-direction: column; gap: 16px; }
+
+.rm-amount {
+  font-variant-numeric: tabular-nums;
+  font-weight: 900;
+  direction: ltr;
+  unicode-bidi: isolate;
+  white-space: nowrap;
+
+  &.is-neg { color: $danger; }
+  &.is-pos { color: $ok; }
+}
+
+.rm-end { text-align: end; }
+// TAS-3710: `.rs-table th { text-align: start }` is stronger than `.rm-end`, so an amount column's
+// header stayed at the start while its values sat at the end. Header and values now line up.
+.rs-table th.rm-end,
+.rs-table td.rm-end { text-align: end; }
+
+// TAS-3710: a trip number that opens the trip: a pill in the site's ink and greys with an "open"
+// icon, so it reads as something to click, not as plain text.
+.rm-trip-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 30px;
+  padding: 0 10px;
+  border: 1px solid $line-strong;
+  border-radius: 999px;
+  background: $canvas;
+  color: $ink;
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 800;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 140ms ease, border-color 140ms ease;
+
+  .rm-mono { font-size: 12px; }
+  i-tabler { color: $sub; }
+  &:hover { border-color: $ink; background: $paper; }
+  &:hover i-tabler { color: $ink; }
+  &:focus-visible { outline: none; box-shadow: var(--d3-focus-ring); }
+}
+
+// TAS-3710: a number with its words ("2 في 30 يومًا"): a fixed gap, since Angular drops the space
+// between two elements.
+.rm-count {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+// TAS-3710: a status pill with the "under review" pill beside it: a gap between them, same line.
+.rm-pills {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+// An amount with the riyal sign to its left (the number is LTR, the line stays RTL).
+.rm-money {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.15em;
+
+  // RTL row: the number comes first (right), the sign after it (left).
+  app-ride-riyal { margin: 0; }
+}
+
+// LTR: the sign moves before the number so it stays on the left.
+:host-context([dir="ltr"]) .rm-money app-ride-riyal { order: -1; }
+.rm-mono { font-family: ui-monospace, Consolas, monospace; font-size: 12px; direction: ltr; unicode-bidi: isolate; }
+.rm-sub { display: block; color: $faint; font-size: 11.5px; font-weight: 600; }
+
+.rm-input {
+  display: flex;
+  align-items: stretch;
+  overflow: hidden;
+  border: 1px solid $line-strong;
+  border-radius: 12px;
+  background: $paper;
+  transition: border-color 160ms ease, box-shadow 160ms ease;
+
+  &:focus-within { border-color: $ink; box-shadow: var(--d3-focus-ring); }
+  &.is-bad { border-color: $danger; background: $danger-soft; }
+
+  input {
+    flex: 1;
+    min-width: 0;
+    height: 42px;
+    padding: 0 12px;
+    border: 0;
+    background: transparent;
+    color: $ink;
+    font: inherit;
+    font-size: 14px;
+    outline: none;
+  }
+
+  input.is-ltr { direction: ltr; text-align: start; font-variant-numeric: tabular-nums; }
+
+  > span.rm-unit app-ride-riyal { margin: 0; font-size: 15px; color: $ink; }
+
+  > span {
+    display: flex;
+    align-items: center;
+    padding: 0 12px;
+    border-inline-start: 1px solid $line;
+    background: $canvas;
+    color: $sub;
+    font-size: 12px;
+    font-weight: 800;
+  }
+}
+
+.rm-hint { color: $faint; font-size: 11.5px; line-height: 1.6; }
+.rm-grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.rm-grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+
+.rm-choices { display: grid; gap: 8px; }
+
+.rm-choice {
+  display: grid;
+  grid-template-columns: 18px 1fr;
+  gap: 2px 10px;
+  padding: 11px 12px;
+  border: 1px solid $line;
+  border-radius: 12px;
+  cursor: pointer;
+
+  input { margin: 3px 0 0; accent-color: #141414; }
+  strong { font-size: 13px; font-weight: 800; }
+  small { grid-column: 2; color: $sub; font-size: 12px; line-height: 1.6; }
+
+  &:has(input:checked) { border-color: $ink; box-shadow: inset 0 0 0 1px $ink; }
+}
+
+.rm-dirs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+
+  button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    height: 42px;
+    border: 1px solid $line;
+    border-radius: 12px;
+    background: $paper;
+    color: $ink;
+    font: inherit;
+    font-size: 12.5px;
+    font-weight: 700;
+    cursor: pointer;
+
+    &[aria-pressed='true'] { border-color: $ink; box-shadow: inset 0 0 0 1px $ink; font-weight: 900; }
+  }
+}
+
+.rm-dialog { width: min(480px, calc(100vw - 32px)); }
+
+// Fixed-height notes in the forms (no resize corner).
+.rm-dialog .rd-textarea { resize: none; }
+
+.rm-segs {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid $line;
+  border-radius: 12px;
+  background: $canvas;
+
+  button {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 32px;
+    padding: 0 12px;
+    border: 0;
+    border-radius: 9px;
+    background: transparent;
+    color: $sub;
+    font: inherit;
+    font-size: 12.5px;
+    font-weight: 700;
+    cursor: pointer;
+
+    &[aria-pressed='true'] { background: $paper; color: $ink; font-weight: 900; box-shadow: 0 1px 2px rgba(17, 17, 16, 0.12); }
+    &:focus-visible { outline: none; box-shadow: var(--d3-focus-ring); }
+  }
+}
+
+.rm-kchip {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+
+  &.is-neg { background: $danger-soft; color: $danger; }
+  &.is-pos { background: $ok-soft; color: $ok; }
+  &.is-neutral { background: $soft; color: $ink; }
+}
+
+.rm-lock { display: inline-flex; align-items: center; gap: 6px; color: $faint; font-size: 12px; font-weight: 600; }
+
+@media (max-width: 640px) {
+  .rm-grid2, .rm-grid3 { grid-template-columns: 1fr; }
+}

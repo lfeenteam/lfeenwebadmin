@@ -255,6 +255,8 @@ export class ComplaintService {
       lastAgentReplyAtUtc: t.lastAgentReplyAtUtc ?? null,
       // Worker tickets stay type 'host' — reply/status/assign work exactly the same.
       isFromWorker: t.isFromWorker === true,
+      // TAS-3545: captain tickets stay type 'host' too — reply/status/assign are the same.
+      isFromDriver: t.isFromDriver === true,
       sourceName: t.sourceName ?? null,
     };
   }
@@ -460,6 +462,9 @@ export class ComplaintService {
       type: 'customer',
       resolved: isClosedTicketStatus(detail.status, detail.closedAtUtc),
       messages: detail.messages.map(m => this.mapClientTicketMessage(m)),
+      // BUG-4578: the resolved tab opens a ticket from this detail — without it the chat
+      // never asks for the older messages before the latest page.
+      hasMoreMessages: detail.hasMoreMessages ?? false,
       subject: detail.subject,
       assignedAdminName: detail.assignedAgentName,
     };

@@ -96,6 +96,15 @@ export interface DepartmentRole {
   departmentNameAr?: string | null;
   departmentNameEn?: string | null;
   isManagerRole: boolean;
+  /** TAS-3649: the role may hold Lfeen Host and Ride permissions together. Missing on older APIs. */
+  allowsBothDomains?: boolean;
+  /**
+   * BUG-4472: the server protects the SuperAdmin role (isSystem) and any role the signed-in user holds.
+   * canEdit covers rename/details and its permissions; missing on older APIs (then nothing is locked).
+   */
+  isSystem?: boolean;
+  canEdit?: boolean;
+  canDelete?: boolean;
   isDeleted?: boolean;
   createdAt: string;
   updatedAt: string | null;
@@ -118,6 +127,8 @@ export interface RolePermission {
   impliedPermissionIds: string[];
   /** The base (usually "view") permission of its family; the others in the family depend on it. Missing on older APIs. */
   isBase?: boolean;
+  /** TAS-3743: "Host" / "Ride" / "General". Missing on older APIs (then nothing is shown or blocked). */
+  domain?: string;
 }
 
 export interface RolePermissionsResponse {
@@ -135,6 +146,11 @@ export interface RolePayload {
   descriptionEn: string;
   departmentId?: string | null;
   isManagerRole: boolean;
+  /**
+   * TAS-3649: the Host/Ride exemption. Left out when unknown, so the server keeps what it has;
+   * turning it on needs Roles.GrantCrossDomain.
+   */
+  allowsBothDomains?: boolean;
   /** POST api/roles only: permissions granted with the role in the same request (BUG-3702). */
   permissionIds?: string[];
 }
@@ -194,6 +210,8 @@ export interface Permission {
   descriptionAr?: string;
   descriptionEn?: string;
   action: string;
+  /** TAS-3743: "Host" / "Ride" / "General". Missing on older APIs. */
+  domain?: string;
   createdAt: string;
   updatedAt: string | null;
 }
@@ -206,6 +224,8 @@ export interface PermissionPayload {
   descriptionAr: string;
   descriptionEn: string;
   action: string;
+  /** TAS-3743: POST only — the type can't be changed afterwards (PUT ignores it). */
+  domain?: string;
 }
 
 export interface PaginatedPermissionsResponse {

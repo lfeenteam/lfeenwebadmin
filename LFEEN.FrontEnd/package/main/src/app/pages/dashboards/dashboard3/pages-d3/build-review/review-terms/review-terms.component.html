@@ -25,23 +25,24 @@
       </div>
     </section>
 
-    <!-- General rules: allowed / not allowed (not switches — the admin doesn't change them here) -->
+    <!-- General rules: applied / not applied (the host picked them; "Smoking forbidden" applied ≠ smoking allowed).
+         Not switches — the admin doesn't change them here. BUG-4808 -->
     @if (generalRules.length > 0) {
       <section class="rs-card tw-animate-rise" style="animation-delay: 140ms">
         <div class="rs-head">
           <span class="rs-ic"><i-tabler name="shield-check" class="icon-18"></i-tabler></span>
           <h3 class="rs-head__title">{{ 'd3.buildReview.terms.generalRulesTitle' | translate }}</h3>
-          <span class="rs-count">{{ 'd3.buildReview.layout.rulesSummary' | translate: { allowed: allowedRulesCount, blocked: generalRules.length - allowedRulesCount } }}</span>
+          <span class="rs-count">{{ 'd3.buildReview.layout.rulesSummary' | translate: { applied: appliedRulesCount, notApplied: generalRules.length - appliedRulesCount } }}</span>
         </div>
         <div class="tw-grid tw-grid-cols-[repeat(auto-fill,minmax(200px,1fr))] tw-gap-2.5">
           @for (rule of generalRules; track rule.id; let i = $index) {
-            <div class="te-rule tw-animate-rise" [class.is-yes]="rule.enabled" [style.animation-delay.ms]="180 + i * 45">
+            <div class="te-rule tw-animate-rise" [class.is-yes]="rule.applied" [style.animation-delay.ms]="180 + i * 45">
               <span class="te-rule__ic"><i-tabler [name]="rule.icon" class="icon-16"></i-tabler></span>
               <b class="tw-min-w-0 tw-flex-1 tw-text-[13px] tw-font-extrabold">{{ rule.title }}</b>
               <span class="te-rule__mark rs-pop" [style.animation-delay.ms]="320 + i * 45"
-                [title]="(rule.enabled ? 'd3.buildReview.layout.allowed' : 'd3.buildReview.layout.notAllowed') | translate"
-                [attr.aria-label]="(rule.enabled ? 'd3.buildReview.layout.allowed' : 'd3.buildReview.layout.notAllowed') | translate">
-                <i-tabler [name]="rule.enabled ? 'check' : 'x'" class="icon-12"></i-tabler>
+                [title]="(rule.applied ? 'd3.buildReview.layout.applied' : 'd3.buildReview.layout.notApplied') | translate"
+                [attr.aria-label]="(rule.applied ? 'd3.buildReview.layout.applied' : 'd3.buildReview.layout.notApplied') | translate">
+                <i-tabler [name]="rule.applied ? 'check' : 'minus'" class="icon-12"></i-tabler>
               </span>
             </div>
           }

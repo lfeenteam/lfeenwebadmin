@@ -8,7 +8,7 @@ import { DashboardEmptyComponent } from 'src/app/components/dashboard3/dashboard
 import { DashboardLoadingComponent } from 'src/app/components/dashboard3/dashboard-loading/dashboard-loading.component';
 import { formatLocalizedNumber } from 'src/app/utils/pagination.util';
 import { AppPluralPipe } from 'src/app/pipes/app-plural.pipe';
-import { API_APP, ControlCenterSummary, ControlCenterTab, SummaryPlatform } from './interfaces/control-center.model';
+import { API_APP, ApiPlatform, ControlCenterSummary, ControlCenterTab, SummaryAppGroup, SummaryPlatform } from './interfaces/control-center.model';
 import { parseControlCenterError } from './interfaces/control-center-error.util';
 import { formatRiyadh } from './interfaces/riyadh-time.util';
 import { ControlCenterService } from './services/control-center.service';
@@ -25,6 +25,7 @@ import { HasUnsavedChanges } from 'src/app/guards/unsaved-changes.guard';
 import { confirmLeaveUnsaved } from 'src/app/utils/confirm-leave-unsaved.util';
 
 const DEFAULT_TAB: ControlCenterTab = 'maintenance';
+const PLATFORM_ORDER: ApiPlatform[] = ['Android', 'Ios'];
 
 /**
  * Control Center page: summary cards + platform status (GET /summary) above the tabs,
@@ -159,7 +160,7 @@ export class ControlCenterComponent implements OnInit, AfterViewInit, HasUnsaved
     });
   }
 
-  /** The managed apps (client, merchant, service) on Android + iOS only. */
+  /** The managed apps (client, merchant, service, driver) on Android + iOS only. */
   get platforms(): SummaryPlatform[] {
     const apps = Object.values(API_APP);
     return (this.summary?.platforms ?? []).filter(
@@ -167,8 +168,32 @@ export class ControlCenterComponent implements OnInit, AfterViewInit, HasUnsaved
     );
   }
 
+  /**
+   * One card per app, in API_APP order, Android row before iOS. An app the summary
+   * didn't return gets no card (rather than an empty one).
+   */
+  get appGroups(): SummaryAppGroup[] {
+    const platforms = this.platforms;
+    return Object.values(API_APP)
+      .map(app => ({
+        app,
+        platforms: platforms
+          .filter(p => p.app === app)
+          .sort((a, b) => PLATFORM_ORDER.indexOf(a.platform) - PLATFORM_ORDER.indexOf(b.platform)),
+      }))
+      .filter(group => group.platforms.length > 0);
+  }
+
   trackPlatform(p: SummaryPlatform): string {
     return `${p.app}-${p.platform}`;
+  }
+
+  /** "Latest 1.4.0 · Min 1.2.0"; null when neither is configured. */
+  versionsLabel(p: SummaryPlatform): string | null {
+    const parts: string[] = [];
+    if (p.latestVersion) parts.push(this.translate.instant('d3.controlCenter.apps.latest', { version: p.latestVersion }));
+    if (p.minSupportedVersion) parts.push(this.translate.instant('d3.controlCenter.apps.min', { version: p.minSupportedVersion }));
+    return parts.length ? parts.join(' · ') : null;
   }
 
   statusKey(p: SummaryPlatform): string {

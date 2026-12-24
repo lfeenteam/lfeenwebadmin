@@ -12,6 +12,7 @@ import { serviceFaqRedirectGuard } from './guards/service-faq-redirect.guard';
 import { pageAccessGuard, pageActionGuard, permissionGuard } from './guards/page-access.guard';
 import { ADD_ROLE_PERMISSIONS, canOpenDemoSignupLinks, canOpenWalletApprovals, hasPermission } from './guards/page-access';
 import { unsavedChangesGuard } from './guards/unsaved-changes.guard';
+import { ridePlatformGuard } from './pages/dashboards/dashboard3/services/platform.service';
 import {
   agreementsViewGuard,
   unsavedAgreementGuard,
@@ -38,6 +39,16 @@ export const routes: Routes = [
         path: '',
         component: BlankComponent,
         children: [
+          {
+            // Platform picker (Lfeen / Lfeen Ride): a full page, outside the d3 sidebar layout,
+            // so it is matched before the 'd3' route below.
+            path: 'd3/platforms',
+            canActivate: [authGuard, pageFlagGuard('ride')],
+            loadComponent: () =>
+              import(
+                './pages/dashboards/dashboard3/pages-d3/platform-picker/platform-picker.component'
+              ).then((m) => m.PlatformPickerComponent),
+          },
           {
             path: 'd3',
             loadComponent: () =>
@@ -625,6 +636,82 @@ export const routes: Routes = [
                   titleKey: 'd3.featureSwitches.title',
                   breadcrumbKey: 'd3.header.platform',
                   showDate: false
+                },
+              },
+              // TAS-3900: data integration. «طلبات نقل البيانات» (DataMigrations.View; .Manage for the steps):
+              // the list, one request, and preparing its import in the host's name (no run, no guests' consent).
+              {
+                path: 'data-migration-requests',
+                canActivate: [authGuard, pageFlagGuard('data-migration-requests'), pageAccessGuard('dataMigrations')],
+                loadComponent: () =>
+                  import(
+                    './pages/dashboards/dashboard3/pages-d3/data-integration/migration-requests/migration-requests.component'
+                  ).then((m) => m.MigrationRequestsComponent),
+                data: {
+                  header: 'page',
+                  titleKey: 'd3.dataIntegration.requests.title',
+                  breadcrumbKey: 'd3.header.platform',
+                  showDate: false
+                },
+              },
+              {
+                path: 'data-migration-requests/:id',
+                canActivate: [authGuard, pageFlagGuard('data-migration-requests'), pageAccessGuard('dataMigrations')],
+                loadComponent: () =>
+                  import(
+                    './pages/dashboards/dashboard3/pages-d3/data-integration/migration-request-detail/migration-request-detail.component'
+                  ).then((m) => m.MigrationRequestDetailComponent),
+                data: {
+                  header: 'page',
+                  titleKey: 'd3.dataIntegration.detail.title',
+                  breadcrumbKey: 'd3.dataIntegration.requests.title',
+                  breadcrumbRoute: 'data-migration-requests',
+                  showBack: true
+                },
+              },
+              {
+                path: 'data-migration-requests/:id/import',
+                canActivate: [authGuard, pageFlagGuard('data-migration-requests'), pageAccessGuard('dataMigrations')],
+                loadComponent: () =>
+                  import(
+                    './pages/dashboards/dashboard3/pages-d3/data-integration/migration-import/migration-import.component'
+                  ).then((m) => m.MigrationImportComponent),
+                data: {
+                  header: 'page',
+                  titleKey: 'd3.dataIntegration.import.title',
+                  breadcrumbKey: 'd3.dataIntegration.requests.title',
+                  breadcrumbRoute: 'data-migration-requests',
+                  showBack: true
+                },
+              },
+              // TAS-3900: «ربط الأعمدة المحفوظ» (DataImportProfiles.View; .Manage to promote / rename / switch off).
+              {
+                path: 'data-import-profiles',
+                canActivate: [authGuard, pageFlagGuard('data-import-profiles'), pageAccessGuard('dataImportProfiles')],
+                loadComponent: () =>
+                  import(
+                    './pages/dashboards/dashboard3/pages-d3/data-integration/import-profiles/import-profiles.component'
+                  ).then((m) => m.ImportProfilesComponent),
+                data: {
+                  header: 'page',
+                  titleKey: 'd3.dataIntegration.profiles.title',
+                  breadcrumbKey: 'd3.header.platform',
+                  showDate: false
+                },
+              },
+              {
+                path: 'data-import-profiles/:id',
+                canActivate: [authGuard, pageFlagGuard('data-import-profiles'), pageAccessGuard('dataImportProfiles')],
+                loadComponent: () =>
+                  import(
+                    './pages/dashboards/dashboard3/pages-d3/data-integration/import-profile-detail/import-profile-detail.component'
+                  ).then((m) => m.ImportProfileDetailComponent),
+                data: {
+                  header: 'page',
+                  titleKey: 'd3.dataIntegration.profiles.detailTitle',
+                  breadcrumbKey: 'd3.dataIntegration.profiles.title',
+                  breadcrumbRoute: 'data-import-profiles',
+                  showBack: true
                 },
               },
               // TAS-3055: Lfeen Payments (contract v1). LfeenPayments.View opens every screen; with the
@@ -1418,6 +1505,15 @@ export const routes: Routes = [
                   showDate: false,
                   showBack: true,
                 },
+              },
+              {
+                // Lfeen Ride: its pages are registered in apps/ride/ride.routes.ts.
+                path: 'ride',
+                canActivate: [authGuard, pageFlagGuard('ride'), ridePlatformGuard],
+                loadChildren: () =>
+                  import(
+                    './pages/dashboards/dashboard3/apps/ride/ride.routes'
+                  ).then((m) => m.RIDE_ROUTES),
               },
               {
                 // Where permission guards send an admin who may not open a page (BUG-2496).

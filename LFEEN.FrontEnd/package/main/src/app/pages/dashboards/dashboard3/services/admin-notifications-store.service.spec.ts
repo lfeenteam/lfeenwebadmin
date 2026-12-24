@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { signal } from '@angular/core';
-import { Subject, of } from 'rxjs';
+import { Subject, of, throwError } from 'rxjs';
 import { ToastrService } from 'ngx-toastr';
 import { CoreService } from 'src/app/services/core.service';
 import { LoginService } from './login/login.service';
@@ -10,7 +10,9 @@ import {
   AdminNotification,
   AdminNotificationQuery,
   AdminNotificationRealtimeEvent,
+  notificationPlatform,
 } from '../interfaces/admin-notification.model';
+import { ActivePlatform } from './platform.service';
 
 const COMPLAINT = 'ComplaintCreated';
 const ALERT = 'SystemAlert';
@@ -57,7 +59,12 @@ class FakeNotificationsApi {
     return of({ success: true, message: '' });
   }
 
-  markAllAsRead() {
+  readAllCalls: (readonly string[] | undefined)[] = [];
+
+  /** Like AdminNotificationService.MarkAllAsReadAsync: `types` (BUG-4518) narrows it, none = all. */
+  markAllAsRead(types?: readonly string[]) {
+    this.readAllCalls.push(types);
+    this.rows = this.rows.map(n => (!types?.length || types.includes(n.type) ? { ...n, isRead: true } : n));
     return of({ success: true, message: '' });
   }
 }
@@ -296,5 +303,138 @@ describe('AdminNotificationsStore: restoring loaded pages (BUG-4517)', () => {
     expect(await store.loadMore()).toBeTrue();
     store.setCategoryTypes([COMPLAINT], 3);
     expect(await store.loadMoreCategory()).toBeFalse(); // all 45 already shown
+  });
+});
+
+/** BUG-4518: «تعليم الكل كمقروء» inside a tab marks only that tab's types. */
+describe('AdminNotificationsStore: mark all read per tab (BUG-4518)', () => {
+  const REVIEW = 'PropertyReviewRequested';
+  const INQUIRY = 'SupportTicketCreated';
+  let store: AdminNotificationsStore;
+  let api: FakeNotificationsApi;
+
+  beforeEach(() => {
+    api = new FakeNotificationsApi();
+    // The QA account: 1 complaint, 29 reviews, 8 inquiries = 38 unread.
+    api.rows = [
+      notification(1, COMPLAINT),
+      ...Array.from({ length: 29 }, (_, i) => notification(100 + i, REVIEW)),
+      ...Array.from({ length: 8 }, (_, i) => notification(200 + i, INQUIRY)),
+    ];
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: AdminNotificationsService, useValue: api },
+        { provide: LoginService, useValue: { loggingOut$: new Subject<void>(), getToken: () => '' } },
+        { provide: CoreService, useValue: { getLanguage: () => 'ar', getOptionsSignal: () => signal({ language: 'ar' }) } },
+        { provide: ToastrService, useValue: { info: jasmine.createSpy('info') } },
+      ],
+    });
+    store = TestBed.inject(AdminNotificationsStore);
+    store.refresh();
+  });
+
+  it('with types: sends them, marks only that tab read, and the bell goes 38 → 9', async () => {
+    store.setCategoryTypes([REVIEW]);
+    expect(store.unreadCount()).toBe(38);
+
+    expect(await store.markAllAsRead([REVIEW])).toBeTrue();
+
+    expect(api.readAllCalls).toEqual([[REVIEW]]);
+    expect(store.unreadCount()).toBe(9);
+    expect(store.categoryItems().every(n => n.isRead)).toBeTrue();
+    // The "All" feed: reviews read, the complaint and inquiries still unread.
+    expect(store.items().filter(n => n.type === REVIEW).every(n => n.isRead)).toBeTrue();
+    expect(store.items().filter(n => n.type !== REVIEW).every(n => !n.isRead)).toBeTrue();
+  });
+
+  it('without types: everything as before (one request with no types, bell 0)', async () => {
+    expect(await store.markAllAsRead()).toBeTrue();
+    expect(api.readAllCalls).toEqual([undefined]);
+    expect(store.unreadCount()).toBe(0);
+    expect(store.items().every(n => n.isRead)).toBeTrue();
+  });
+
+  it('an empty types list counts as "all" (never a filtered request with no types)', async () => {
+    await store.markAllAsRead([]);
+    expect(api.readAllCalls).toEqual([undefined]);
+    expect(store.unreadCount()).toBe(0);
+  });
+
+  it('a failed request changes nothing', async () => {
+    spyOn(api, 'markAllAsRead').and.returnValue(throwError(() => new Error('500')));
+    expect(await store.markAllAsRead([REVIEW])).toBeFalse();
+    expect(store.unreadCount()).toBe(38);
+    expect(store.items().every(n => !n.isRead)).toBeTrue();
+    expect(store.markingAll()).toBeFalse();
+  });
+});
+
+/** TAS-3677: each platform has its own inbox and bell count. */
+describe('AdminNotificationsStore: per platform (TAS-3677)', () => {
+  let store: AdminNotificationsStore;
+  let api: FakeNotificationsApi;
+  let active: ActivePlatform;
+  let toastr: { info: jasmine.Spy };
+  const countCalls: unknown[][] = [];
+
+  const event = (id: string, type: string): AdminNotificationRealtimeEvent => ({
+    id, type, titleAr: id, titleEn: id, bodyAr: '', bodyEn: '', isRead: false,
+    createdAt: new Date().toISOString(), referenceId: null, referenceType: null, unreadCount: 99, showBrowserAlert: true,
+  });
+  const receive = (e: AdminNotificationRealtimeEvent) =>
+    (store as unknown as { receive(e: AdminNotificationRealtimeEvent): void }).receive(e);
+
+  beforeEach(() => {
+    api = new FakeNotificationsApi();
+    countCalls.length = 0;
+    const realCount = api.getUnreadCount.bind(api);
+    spyOn(api, 'getUnreadCount').and.callFake((...args: unknown[]) => {
+      countCalls.push(args);
+      return realCount();
+    });
+    toastr = { info: jasmine.createSpy('info') };
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: AdminNotificationsService, useValue: api },
+        { provide: LoginService, useValue: { loggingOut$: new Subject<void>(), getToken: () => '' } },
+        { provide: CoreService, useValue: { getLanguage: () => 'ar', getOptionsSignal: () => signal({ language: 'ar' }) } },
+        { provide: ToastrService, useValue: toastr },
+      ],
+    });
+    active = TestBed.inject(ActivePlatform);
+  });
+
+  it('platforms off: requests carry no platform (exactly as before)', () => {
+    store = TestBed.inject(AdminNotificationsStore);
+    store.refresh();
+    expect(api.requests.every(r => !('platform' in r))).toBeTrue();
+    expect(countCalls[0]).toEqual([]);
+  });
+
+  it('inside Lfeen Ride: the list and the bell ask for platform=ride', () => {
+    active.key.set('ride');
+    store = TestBed.inject(AdminNotificationsStore);
+    store.refresh();
+    expect(api.requests[0].platform).toBe('ride');
+    expect(countCalls[0]).toEqual(['ride']);
+  });
+
+  it("keeps another platform's live notification out of the inbox, re-reads the count, still pops up", () => {
+    active.key.set('lfeen');
+    store = TestBed.inject(AdminNotificationsStore);
+    receive(event('sos', 'RideSosReported'));
+    expect(store.items().length).toBe(0);
+    expect(store.unreadCount()).not.toBe(99);
+    expect(countCalls.length).toBe(1);
+    expect(toastr.info).toHaveBeenCalled();
+
+    receive(event('c1', COMPLAINT));
+    expect(store.items().map(n => n.id)).toEqual(['c1']);
+  });
+
+  it('uses the server platform field when present', () => {
+    expect(notificationPlatform({ type: 'SupportTicketCreated', platform: 'ride' })).toBe('ride');
+    expect(notificationPlatform({ type: 'RideTripCancelled' })).toBe('ride');
+    expect(notificationPlatform({ type: 'ComplaintCreated' })).toBe('lfeen');
   });
 });

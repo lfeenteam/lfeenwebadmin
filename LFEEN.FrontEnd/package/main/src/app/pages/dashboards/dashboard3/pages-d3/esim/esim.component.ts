@@ -3,7 +3,7 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
-import { MatDialog } from '@angular/material/dialog';
+import { MatDialog, MatDialogRef, MatDialogState } from '@angular/material/dialog';
 import { MaterialModule } from 'src/app/material.module';
 import { TablerIconsModule } from 'angular-tabler-icons';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
@@ -21,7 +21,7 @@ import { LoginService } from '../../services/login/login.service';
 import {
   EMPTY_ESIM_FILTERS, ESIM_NETWORK_OPTIONS, EsimDestinationOption, EsimDetail, EsimFilters, EsimListItem,
   EsimListQuery, EsimScope, EsimStateAction, EsimStatusBucket, EsimSummary,
-  esimDurationKey, esimIsClosed, esimIsUnlimited, esimStatusKey,
+  esimDurationKey, esimIsClosed, esimIsUnlimited, esimStatusKey, esimSupportsStateActions,
 } from './interfaces/esim.model';
 import { isEsimStateStale, resolveEsimError } from './interfaces/esim-error.util';
 import { isForbiddenError } from '../../utils/transport-error.util';
@@ -34,6 +34,7 @@ import {
 } from './esim-state-reason-dialog/esim-state-reason-dialog.component';
 import { appLocale } from 'src/app/utils/locale-format.util';
 import { refocusTriggerOr } from 'src/app/utils/dialog-trigger-focus.util';
+import { BackToCloseService } from 'src/app/services/back-to-close.service';
 import { ADMIN_SEARCH_MAX_LENGTH, clampSearch } from '../../utils/search-text.util';
 import { nameInitials } from 'src/app/pages/dashboards/dashboard3/utils/user-initials.util';
 
@@ -59,6 +60,8 @@ interface EsimRow {
   price: number;
   status: EsimStatusBucket;
   expiresAt: Date | null;
+  /** BUG-4532: false for a provider that can't suspend / unsuspend / revoke (eSIMerge). */
+  supportsStateActions: boolean;
 }
 
 const PAGE_SIZE = 10;
@@ -123,6 +126,16 @@ export class EsimComponent implements OnInit {
   private listRequest?: Subscription;
   private summaryRequest?: Subscription;
   private detailRequest?: Subscription;
+  /** The drawer's step in the browser history, which Back takes off to close it (BUG-4567); 0 = none. */
+  private drawerBackStep = 0;
+  private backToClose = inject(BackToCloseService);
+  // Left for another page with the drawer open: its step is dropped, never closed on a page that's gone.
+  /** The step of a refund / reason dialog opened over the drawer, which Back takes off to close it alone; 0 = none. */
+  private dialogBackStep = 0;
+  private readonly forgetDrawerBackStep = this.destroyRef.onDestroy(() => {
+    if (this.dialogBackStep) this.backToClose.forget(this.dialogBackStep);
+    if (this.drawerBackStep) this.backToClose.forget(this.drawerBackStep);
+  });
 
   readonly tabs: { value: ScopeTab; labelKey: string }[] = [
     { value: 'all', labelKey: 'd3.esim.tabs.all' },
@@ -425,7 +438,10 @@ export class EsimComponent implements OnInit {
   private openDetail(esimId: string): void {
     this.detailRequest?.unsubscribe();
     this.detailRequest = this.service.getDetail(esimId).subscribe({
-      next: detail => { this.selectedSim = detail; },
+      next: detail => {
+        this.selectedSim = detail;
+        this.addDrawerBackStep();
+      },
       error: err => {
         const e = err as { status?: number };
         // A network failure gets the drawer-specific copy; API errors carry their own message.
@@ -440,20 +456,79 @@ export class EsimComponent implements OnInit {
   onDrawerClosed(): void {
     this.detailRequest?.unsubscribe();
     this.selectedSim = null;
+    // Closed by ✕ / Esc / the dimmed page: its step comes off, so the next Back leaves the page as before.
+    const step = this.drawerBackStep;
+    this.drawerBackStep = 0;
+    if (step) this.backToClose.closed(step);
+  }
+
+  /**
+   * BUG-4567: Back (the phone's or the browser's) with the drawer open closes it and stays on the list,
+   * with its tab, filters and page, instead of leaving for the page before (as in HOST and the client).
+   * A refresh of the open drawer (after a state change or a refund) keeps the one step.
+   */
+  private addDrawerBackStep(): void {
+    if (this.drawerBackStep || !this.selectedSim || !this.backToClose.isOn()) return;
+    this.drawerBackStep = this.backToClose.opened(() => {
+      // Back already took the step off.
+      this.drawerBackStep = 0;
+      if (this.dialog.openDialogs.length) {
+        // A dialog still up over the drawer (its own step is taken first, see addDialogBackStep): the drawer
+        // stays, with a new step for the next Back. Safe from inside Back's close: the service no longer
+        // loops over a step added there (it hung the tab, BUG-4567).
+        this.addDrawerBackStep();
+        return;
+      }
+      this.onDrawerClosed();
+      this.cdr.markForCheck();
+    });
+  }
+
+  /**
+   * BUG-4567: a refund / reason dialog opened from the drawer gets a step of its own, above the drawer's:
+   * Back closes the dialog alone, as its «إلغاء» does (nothing while its request is on its way: it stays,
+   * with a new step), and the drawer stays open on the same SIM. MatDialog's own close on Back
+   * (closeOnNavigation) is off for it, or it closed the dialog and the drawer's step went with it.
+   * Opened from a list row (no drawer), nothing changes.
+   */
+  private dialogOverDrawer(): { closeOnNavigation?: boolean } {
+    return this.drawerBackStep && this.backToClose.isOn() ? { closeOnNavigation: false } : {};
+  }
+
+  private addDialogBackStep(ref: MatDialogRef<{ close(): void }>, overDrawer: boolean): void {
+    if (!overDrawer || this.dialogBackStep) return;
+    const add = () => {
+      this.dialogBackStep = this.backToClose.opened(() => {
+        // Back already took the step off.
+        this.dialogBackStep = 0;
+        ref.componentInstance.close();
+        // Its request still on its way: the dialog stays, and so does a step for it.
+        if (ref.getState() === MatDialogState.OPEN) add();
+        this.cdr.markForCheck();
+      });
+    };
+    add();
+    // Closed by its own buttons: its step comes off, so the next Back closes the drawer.
+    ref.afterClosed().pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => {
+      const step = this.dialogBackStep;
+      this.dialogBackStep = 0;
+      if (step) this.backToClose.closed(step);
+    });
   }
 
   // ── State change (suspend / unsuspend / revoke) ───────────────
 
+  // BUG-4532: a provider that can't change state (eSIMerge) gets none of the three — only the refund stays.
   canSuspend(row: EsimRow): boolean {
-    return row.status === 'Active';
+    return row.supportsStateActions && row.status === 'Active';
   }
 
   canUnsuspend(row: EsimRow): boolean {
-    return row.status === 'Suspended';
+    return row.supportsStateActions && row.status === 'Suspended';
   }
 
   canRevoke(row: EsimRow): boolean {
-    return !esimIsClosed(row.status);
+    return row.supportsStateActions && !esimIsClosed(row.status);
   }
 
   onChangeState(row: EsimRow, action: EsimStateAction): void {
@@ -469,15 +544,18 @@ export class EsimComponent implements OnInit {
 
   private openStateReason(row: EsimRow, action: EsimReasonAction): void {
     const esimId = row.id;
-    this.dialog
+    const overDrawer = this.dialogOverDrawer();
+    const ref = this.dialog
       .open<EsimStateReasonDialogComponent, EsimStateReasonDialogData, EsimStateReasonResult | undefined>(EsimStateReasonDialogComponent, {
         width: '480px',
         maxWidth: '95vw',
         // A stray backdrop click mustn't hide an in-flight provider call.
         disableClose: true,
+        ...overDrawer,
         data: { esimId, action, simLabel: row.userName !== '-' ? `${row.userName} · ${row.coverageName}` : row.coverageName },
-      })
-      .afterClosed()
+      });
+    this.addDialogBackStep(ref, 'closeOnNavigation' in overDrawer);
+    ref.afterClosed()
       .pipe(filter((r): r is EsimStateReasonResult => !!r), takeUntilDestroyed(this.destroyRef))
       .subscribe(result => {
         if (result.kind === 'changed') {
@@ -576,6 +654,7 @@ export class EsimComponent implements OnInit {
       return;
     }
     const esimId = sim.esimId;
+    const overDrawer = this.dialogOverDrawer();
     const ref = this.dialog
       .open<EsimRefundDialogComponent, EsimRefundDialogData, EsimRefundResult | undefined>(EsimRefundDialogComponent, {
         width: '560px',
@@ -584,6 +663,7 @@ export class EsimComponent implements OnInit {
         // The dialog owns the request; a stray backdrop click mustn't hide an in-flight refund.
         disableClose: true,
         ...(fromRowId ? { restoreFocus: false } : {}),
+        ...overDrawer,
         data: {
           orderId: sim.orderId,
           packageName: sim.packageName,
@@ -592,6 +672,7 @@ export class EsimComponent implements OnInit {
           remainingSar: sim.refundableRemainingSar,
         },
       });
+    this.addDialogBackStep(ref, 'closeOnNavigation' in overDrawer);
     if (fromRowId) {
       // Every close, Cancel included; a refund's reload checks again once the rows render.
       ref.afterClosed().pipe(takeUntilDestroyed(this.destroyRef)).subscribe(result => {
@@ -649,6 +730,7 @@ export class EsimComponent implements OnInit {
       price: s.priceSar,
       status: s.statusBucket,
       expiresAt: parseApiUtc(s.expiresAtUtc),
+      supportsStateActions: esimSupportsStateActions(s),
     };
   }
 

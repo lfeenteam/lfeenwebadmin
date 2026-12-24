@@ -1,0 +1,501 @@
+<div class="di" [dir]="dir">
+
+  <nav class="di-crumbs" [attr.aria-label]="'d3.dataIntegration.crumbsAria' | translate">
+    <a [routerLink]="['/', lang, 'd3', 'data-migration-requests']">{{ 'd3.dataIntegration.requests.title' | translate }}</a>
+    <i-tabler [name]="dir === 'rtl' ? 'chevron-left' : 'chevron-right'" class="icon-14"></i-tabler>
+    <a [routerLink]="['/', lang, 'd3', 'data-migration-requests', id]">{{ request?.fileName || ('d3.dataIntegration.detail.title' | translate) }}</a>
+    <i-tabler [name]="dir === 'rtl' ? 'chevron-left' : 'chevron-right'" class="icon-14"></i-tabler>
+    <span>{{ 'd3.dataIntegration.import.title' | translate }}</span>
+  </nav>
+
+  @if (loading && !report) {
+    <app-dashboard-loading variant="table" [rows]="6"></app-dashboard-loading>
+  } @else if (loadError) {
+    <section class="di-card di-state">
+      <app-dashboard-empty variant="error"
+        [icon]="loadError === 'forbidden' ? 'lock' : loadError === 'error' ? 'cloud-off' : 'file-off'"
+        [titleKey]="loadError === 'noImport' ? 'd3.dataIntegration.import.noImportTitle' : loadError === 'notFound' ? 'd3.dataIntegration.detail.notFoundTitle' : loadError === 'forbidden' ? 'd3.state.forbidden' : 'd3.state.loadError'"
+        [descKey]="loadError === 'noImport' ? 'd3.dataIntegration.import.noImportDesc' : loadError === 'notFound' ? 'd3.dataIntegration.detail.notFoundDesc' : loadError === 'forbidden' ? 'd3.state.forbiddenDesc' : 'd3.state.loadErrorDesc'">
+        @if (errorDetail) { <p>{{ errorDetail }}</p> }
+        <a class="di-btn" [routerLink]="['/', lang, 'd3', 'data-migration-requests', id]">
+          {{ 'd3.dataIntegration.import.backToRequest' | translate }}
+        </a>
+      </app-dashboard-empty>
+    </section>
+  } @else if (report && request) {
+
+    <header class="di-top">
+      <div>
+        <h2>
+          {{ 'd3.dataIntegration.import.title' | translate }}
+          <span class="di-pill is-{{ request.statusKey }}">{{ statusText(request) }}</span>
+        </h2>
+        <p>
+          <span class="di-ltr">{{ report.fileName }}</span>
+          @if (report.expiresAtUtc) { · {{ 'd3.dataIntegration.import.expires' | translate: { when: when(report.expiresAtUtc) } }} }
+        </p>
+      </div>
+      <div class="di-actions">
+        <button type="button" class="di-btn" [disabled]="saving" (click)="load()">
+          <i-tabler name="refresh" class="icon-16"></i-tabler>{{ 'd3.dataIntegration.refresh' | translate }}
+        </button>
+        <a class="di-btn" [class.is-primary]="canEdit" [routerLink]="['/', lang, 'd3', 'data-migration-requests', id]">
+          {{ 'd3.dataIntegration.import.backToRequest' | translate }}
+        </a>
+      </div>
+    </header>
+
+    @if (canEdit) {
+      <div class="di-banner"><i-tabler name="info-circle" class="icon-18"></i-tabler>
+        <span>{{ 'd3.dataIntegration.import.editableHint' | translate }}</span></div>
+    } @else {
+      <div class="di-banner is-muted"><i-tabler name="eye" class="icon-18"></i-tabler>
+        <span>{{ (canManage() ? 'd3.dataIntegration.import.readOnlyStatus' : 'd3.dataIntegration.import.readOnlyPermission') | translate }}</span></div>
+    }
+
+    @for (n of report.notices; track n.code) {
+      @if (n.code !== 'IMPORT_GUEST_CONSENT_REQUIRED') {
+        <div class="di-banner is-warning"><i-tabler name="alert-triangle" class="icon-18"></i-tabler><span>{{ n.message }}</span></div>
+      } @else {
+        <div class="di-banner is-muted"><i-tabler name="user-check" class="icon-18"></i-tabler>
+          <span>{{ 'd3.dataIntegration.import.consentHost' | translate }}</span></div>
+      }
+    }
+
+    <!-- Sheets -->
+    @if (report.sheets.length > 1) {
+      <div class="di-chips" role="group" [attr.aria-label]="'d3.dataIntegration.import.sheetsAria' | translate">
+        @for (s of report.sheets; track s.sheetId) {
+          <button type="button" class="di-chip" [attr.aria-pressed]="s.sheetId === sheetId" (click)="selectSheet(s.sheetId)">
+            {{ s.name }} <span class="di-muted">· {{ s.kindLabel }}</span>
+          </button>
+        }
+      </div>
+    }
+
+    <div class="di-tabs" role="tablist">
+      @for (t of tabs; track t) {
+        <button type="button" class="di-tab" role="tab" [attr.aria-selected]="tab === t" (click)="setTab(t)">
+          {{ 'd3.dataIntegration.import.tabs.' + t | translate }}
+          @if (t === 'values' && unresolvedCount) { <span class="di-count">{{ fmt(unresolvedCount) }}</span> }
+          @if (t === 'rows' && issueCount(sheet, 'Blocking')) { <span class="di-count">{{ fmt(issueCount(sheet, 'Blocking')) }}</span> }
+        </button>
+      }
+    </div>
+
+    @if (!sheet) {
+      <section class="di-card di-state">
+        <app-dashboard-empty icon="table-off" titleKey="d3.dataIntegration.import.noSheetsTitle" descKey="d3.dataIntegration.import.noSheetsDesc"></app-dashboard-empty>
+      </section>
+    } @else {
+      @switch (tab) {
+
+        <!-- ═══ Report ═══ -->
+        @case ('report') {
+          @if (sheet.mappingProfile; as mp) {
+            <div class="di-banner"><i-tabler name="replace" class="icon-18"></i-tabler>
+              <span>
+                {{ 'd3.dataIntegration.import.profileApplied' | translate: { name: mp.name } }}
+                @if (mp.matchPercent < 100) { {{ 'd3.dataIntegration.import.profileReview' | translate }} }
+              </span>
+            </div>
+          }
+          <div class="di-stats">
+            <div class="di-stat"><small>{{ 'd3.dataIntegration.import.kind' | translate }}</small><b style="font-size: 17px">{{ sheet.kindLabel }}</b></div>
+            <div class="di-stat"><small>{{ 'd3.dataIntegration.import.rows' | translate }}</small><b>{{ fmt(sheet.rowCount) }}</b></div>
+            <div class="di-stat is-ok">
+              <small>{{ 'd3.dataIntegration.import.readyRows' | translate }}</small><b>{{ fmt(sheet.readyRowCount) }}</b>
+            </div>
+            <div class="di-stat">
+              <small>{{ 'd3.dataIntegration.import.importReadiness' | translate }}</small><b>{{ fmt(sheet.importReadinessPercent) }}%</b>
+              <div class="di-bar"><span [style.width.%]="sheet.importReadinessPercent"></span></div>
+            </div>
+            <div class="di-stat">
+              <small>{{ 'd3.dataIntegration.import.publishReadiness' | translate }}</small><b>{{ fmt(sheet.publishReadinessPercent) }}%</b>
+              <div class="di-bar"><span [style.width.%]="sheet.publishReadinessPercent"></span></div>
+            </div>
+            <div class="di-stat" [class.is-danger]="issueCount(sheet, 'Blocking')">
+              <small>{{ 'd3.dataIntegration.import.blocking' | translate }}</small><b>{{ fmt(issueCount(sheet, 'Blocking')) }}</b>
+            </div>
+          </div>
+          <p class="di-muted" style="margin: 0; font-size: 12.5px">{{ 'd3.dataIntegration.import.publishHint' | translate }}</p>
+
+          <section class="di-card">
+            <div class="di-card__head">
+              <h3>{{ 'd3.dataIntegration.import.issues' | translate }}</h3>
+              <small>{{ 'd3.dataIntegration.import.issuesHint' | translate }}</small>
+            </div>
+            @if (sheet.issueGroups.length) {
+              <div class="di-table-wrap">
+                <table class="di-table">
+                  <thead>
+                    <tr>
+                      <th scope="col">{{ 'd3.dataIntegration.import.issue' | translate }}</th>
+                      <th scope="col">{{ 'd3.dataIntegration.import.field' | translate }}</th>
+                      <th scope="col">{{ 'd3.dataIntegration.import.rowCount' | translate }}</th>
+                      <th scope="col"><span class="d3-sr-only">{{ 'common.actions' | translate }}</span></th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @for (g of sheet.issueGroups; track g.code + (g.fieldKey ?? '')) {
+                      <tr>
+                        <td>
+                          <span class="di-pill is-{{ g.severity.toLowerCase() }}">{{ 'd3.dataIntegration.severity.' + g.severity | translate }}</span>
+                          <div style="margin-top: 4px">{{ g.message }}</div>
+                        </td>
+                        <td>{{ g.fieldName || '—' }}</td>
+                        <td class="di-num">{{ fmt(g.rowCount) }}</td>
+                        <td><button type="button" class="di-btn is-sm" (click)="showGroupRows(g)">{{ 'd3.dataIntegration.import.showRows' | translate }}</button></td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+            } @else {
+              <div class="di-card__body di-muted">{{ 'd3.dataIntegration.import.noIssues' | translate }}</div>
+            }
+          </section>
+        }
+
+        <!-- ═══ Columns ═══ -->
+        @case ('columns') {
+          <section class="di-card">
+            <div class="di-card__head"><h3>{{ 'd3.dataIntegration.columns.sheetSetup' | translate }}</h3></div>
+            <div class="di-card__body">
+              <div class="di-actions" style="gap: 16px">
+                <span class="di-actions">
+                  <span id="di-sheet-kind">{{ 'd3.dataIntegration.import.kind' | translate }}</span>
+                  <mat-select class="di-mselect" aria-labelledby="di-sheet-kind" panelClass="team-filter-panel" disableOptionCentering
+                              [disabled]="!canEdit || saving" [value]="sheet.kind" (selectionChange)="setKind($event.value)">
+                    @for (k of kinds; track k) { <mat-option [value]="k">{{ kindLabel(k) }}</mat-option> }
+                  </mat-select>
+                </span>
+                <label class="di-actions">
+                  <span>{{ 'd3.dataIntegration.columns.headerRow' | translate }}</span>
+                  <input class="di-input di-num" type="number" min="1" style="width: 80px" [disabled]="!canEdit || saving"
+                         [(ngModel)]="headerRowDraft" (keydown.enter)="saveHeaderRow()" />
+                  @if (canEdit && headerRowDraft !== sheet.headerRowNumber) {
+                    <button type="button" class="di-btn is-sm" [disabled]="saving" (click)="saveHeaderRow()">{{ 'common.save' | translate }}</button>
+                  }
+                </label>
+                <span class="di-actions">
+                  <span>{{ 'd3.dataIntegration.columns.dateOrder' | translate }}</span>
+                  <button type="button" class="di-chip" [attr.aria-pressed]="sheet.dateOrder !== 'MonthFirst'"
+                          [disabled]="!canEdit || saving" (click)="setDateOrder('DayFirst')">{{ 'd3.dataIntegration.columns.dayFirst' | translate }}</button>
+                  <button type="button" class="di-chip" [attr.aria-pressed]="sheet.dateOrder === 'MonthFirst'"
+                          [disabled]="!canEdit || saving" (click)="setDateOrder('MonthFirst')">{{ 'd3.dataIntegration.columns.monthFirst' | translate }}</button>
+                </span>
+              </div>
+              <p class="di-muted" style="margin: 8px 0 0; font-size: 12.5px">{{ 'd3.dataIntegration.columns.kindHint' | translate }}</p>
+            </div>
+          </section>
+
+          <section class="di-card">
+            <div class="di-card__head">
+              <h3>{{ 'd3.dataIntegration.columns.title' | translate }}</h3>
+              <small>{{ 'd3.dataIntegration.columns.hint' | translate }}</small>
+            </div>
+            <div class="di-table-wrap">
+              <table class="di-table">
+                <thead>
+                  <tr>
+                    <th scope="col">{{ 'd3.dataIntegration.columns.header' | translate }}</th>
+                    <th scope="col">{{ 'd3.dataIntegration.columns.samples' | translate }}</th>
+                    <th scope="col">{{ 'd3.dataIntegration.columns.field' | translate }}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (c of columnRows; track c.column) {
+                    <tr>
+                      <td>
+                        <b>{{ c.header || ('d3.dataIntegration.columns.noHeader' | translate) }}</b>
+                        <div class="di-samples">{{ 'd3.dataIntegration.columns.columnNo' | translate: { n: c.column + 1 } }}</div>
+                      </td>
+                      <td class="di-samples">{{ c.samples.join(' · ') || '—' }}</td>
+                      <td>
+                        <mat-select class="di-mselect is-wide" [class.is-invalid]="!c.decision" panelClass="team-filter-panel" disableOptionCentering
+                                    [disabled]="!canEdit || saving"
+                                    [attr.aria-label]="('d3.dataIntegration.columns.fieldFor' | translate) + ' ' + c.header"
+                                    [value]="c.decision" (selectionChange)="setColumn(c, $event.value)">
+                          <mat-option value="">{{ 'd3.dataIntegration.columns.undecided' | translate }}</mat-option>
+                          @for (f of sheet.availableFields; track f.key) {
+                            <mat-option [value]="f.key">{{ f.name }}{{ fieldTakenNote(f, c) }}</mat-option>
+                          }
+                          <mat-option value="note">{{ 'd3.dataIntegration.columns.keepAsNote' | translate }}</mat-option>
+                          <mat-option value="ignore">{{ 'd3.dataIntegration.columns.ignore' | translate }}</mat-option>
+                        </mat-select>
+                        @if (c.confidence !== null && c.confidence < 90) {
+                          <div class="di-samples" style="color: var(--d3-amber-700)">{{ 'd3.dataIntegration.columns.check' | translate }}</div>
+                        }
+                        @if (c.source === 'SourceProfile') {
+                          <div class="di-samples">{{ 'd3.dataIntegration.columns.fromProfile' | translate }}</div>
+                        }
+                      </td>
+                    </tr>
+                  }
+                  @for (i of sheetIgnored; track i.column) {
+                    <tr>
+                      <td><b>{{ i.header }}</b><div class="di-samples">{{ 'd3.dataIntegration.columns.columnNo' | translate: { n: i.column + 1 } }}</div></td>
+                      <td class="di-muted">{{ 'd3.dataIntegration.columns.ignored' | translate }}</td>
+                      <td><button type="button" class="di-btn is-sm" [disabled]="!canEdit || saving" (click)="undoIgnore(i)">
+                        <i-tabler name="arrow-back-up" class="icon-14"></i-tabler>{{ 'd3.dataIntegration.columns.undoIgnore' | translate }}</button></td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          </section>
+
+          @if (sheet.missing.length) {
+            <section class="di-card">
+              <div class="di-card__head">
+                <h3>{{ 'd3.dataIntegration.columns.missing' | translate }}</h3>
+                <small>{{ 'd3.dataIntegration.columns.missingHint' | translate }}</small>
+              </div>
+              <div class="di-table-wrap">
+                <table class="di-table">
+                  <tbody>
+                    @for (m of sheet.missing; track m.fieldKey) {
+                      <tr>
+                        <td>
+                          <b>{{ m.fieldName }}</b>
+                          @if (m.hint) { <div class="di-samples">{{ m.hint }}</div> }
+                        </td>
+                        <td>
+                          <span class="di-pill" [class.is-blocking]="m.level === 'Required'" [class.is-warning]="m.level === 'RequiredToPublish'">
+                            {{ m.levelLabel || m.level }}
+                          </span>
+                        </td>
+                        <td>
+                          <span class="di-actions">
+                            <input class="di-input" type="text" [disabled]="!canEdit || saving"
+                                   [attr.aria-label]="('d3.dataIntegration.columns.valueForAll' | translate) + ' ' + m.fieldName"
+                                   [placeholder]="'d3.dataIntegration.columns.valueForAll' | translate"
+                                   [(ngModel)]="defaults[m.fieldKey]" (keydown.enter)="saveDefault(m.fieldKey)" />
+                            @if (canEdit && (defaults[m.fieldKey] ?? '') !== (m.valueForAllRows ?? '')) {
+                              <button type="button" class="di-btn is-sm" [disabled]="saving" (click)="saveDefault(m.fieldKey)">{{ 'common.save' | translate }}</button>
+                            }
+                          </span>
+                        </td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          }
+        }
+
+        <!-- ═══ Values ═══ -->
+        @case ('values') {
+          @if (!sheet.valueChoices.length) {
+            <section class="di-card di-state">
+              <app-dashboard-empty icon="circle-check" titleKey="d3.dataIntegration.values.emptyTitle" descKey="d3.dataIntegration.values.emptyDesc"></app-dashboard-empty>
+            </section>
+          }
+          @for (vc of sheet.valueChoices; track vc.fieldKey) {
+            <section class="di-card">
+              <div class="di-card__head"><h3>{{ vc.fieldName }}</h3><small>{{ 'd3.dataIntegration.values.hint' | translate }}</small></div>
+              <div class="di-table-wrap">
+                <table class="di-table">
+                  <thead>
+                    <tr>
+                      <th scope="col">{{ 'd3.dataIntegration.values.fileValue' | translate }}</th>
+                      <th scope="col">{{ 'd3.dataIntegration.import.rowCount' | translate }}</th>
+                      <th scope="col">{{ 'd3.dataIntegration.values.lfeenValue' | translate }}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @for (v of vc.values; track v.fileValue) {
+                      <tr>
+                        <td><b>{{ v.fileValue }}</b></td>
+                        <td class="di-num">{{ fmt(v.rowCount) }}</td>
+                        <td>
+                          <mat-select class="di-mselect is-wide" [class.is-invalid]="v.resolvedTo == null" panelClass="team-filter-panel" disableOptionCentering
+                                      [disabled]="!canEdit || saving"
+                                      [attr.aria-label]="('d3.dataIntegration.values.lfeenValue' | translate) + ' ' + v.fileValue"
+                                      [value]="choiceSelection(v)" (selectionChange)="setValueChoice(vc, v, $event.value)">
+                            <mat-option [value]="unresolved">{{ 'd3.dataIntegration.values.unresolved' | translate }}</mat-option>
+                            <mat-option value="">{{ 'd3.dataIntegration.values.leaveEmpty' | translate }}</mat-option>
+                            @for (o of vc.options; track o.id) { <mat-option [value]="o.id">{{ o.name }}</mat-option> }
+                          </mat-select>
+                          @if (v.automatic) { <span class="di-samples"> · {{ 'd3.dataIntegration.values.automatic' | translate }}</span> }
+                        </td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          }
+        }
+
+        <!-- ═══ Rows ═══ -->
+        @case ('rows') {
+          <div class="di-chips" role="group" [attr.aria-label]="'d3.dataIntegration.rows.filterAria' | translate">
+            @for (f of rowFilters; track f) {
+              <button type="button" class="di-chip" [attr.aria-pressed]="rowsFilter === f" (click)="setRowsFilter(f)">
+                {{ 'd3.dataIntegration.rows.filters.' + f | translate }}
+                @if (rows) { <b>{{ fmt(rows.counts[f]) }}</b> }
+              </button>
+            }
+          </div>
+          @if (rowsCodeLabel) {
+            <div class="di-banner is-warning">
+              <i-tabler name="filter" class="icon-18"></i-tabler>
+              <span style="flex: 1">{{ 'd3.dataIntegration.rows.onlyIssue' | translate: { issue: rowsCodeLabel } }}</span>
+              <button type="button" class="di-btn is-sm" (click)="clearRowsFilter()">{{ 'd3.dataIntegration.rows.clearIssue' | translate }}</button>
+            </div>
+          }
+
+          @if (rowsLoading && !rows) {
+            <app-dashboard-loading variant="table" [rows]="6"></app-dashboard-loading>
+          } @else if (rowsError) {
+            <div class="di-banner is-danger"><i-tabler name="alert-triangle" class="icon-18"></i-tabler>
+              <span style="flex: 1">{{ rowsError }}</span>
+              <button type="button" class="di-btn is-sm" (click)="loadRows()">{{ 'd3.state.retry' | translate }}</button>
+            </div>
+          } @else if (rows) {
+            <section class="di-card" [attr.aria-busy]="rowsLoading || saving">
+              @if (!rows.rows.length) {
+                <div class="di-card__body di-muted">{{ 'd3.dataIntegration.rows.empty' | translate }}</div>
+              } @else {
+                <div class="di-table-wrap">
+                  <table class="di-table">
+                    <thead>
+                      <tr>
+                        <th scope="col">{{ 'd3.dataIntegration.rows.row' | translate }}</th>
+                        @for (f of rows.fields; track f.key) { <th scope="col">{{ f.name }}</th> }
+                        <th scope="col"><span class="d3-sr-only">{{ 'common.actions' | translate }}</span></th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      @for (row of rows.rows; track row.rowNumber) {
+                        <tr [class.di-row-excluded]="row.isExcluded">
+                          <td class="di-num">
+                            {{ fmt(row.rowNumber) }}
+                            @if (row.isExcluded) { <div class="di-samples">{{ 'd3.dataIntegration.rows.excluded' | translate }}</div> }
+                            @for (m of rowIssues(row); track $index) { <span class="di-cell-msg">{{ m }}</span> }
+                          </td>
+                          @for (f of rows.fields; track f.key) {
+                            @let c = cell(row, f);
+                            <td [class.di-cell-err]="cellBlocking(row, f)">
+                              @if (isEditing(row, f)) {
+                                <input class="di-input" type="text" style="min-width: 120px" [(ngModel)]="editValue"
+                                       [attr.aria-label]="f.name + ' — ' + ('d3.dataIntegration.rows.row' | translate) + ' ' + row.rowNumber"
+                                       (keydown.enter)="saveEdit(row, f)" (keydown.escape)="cancelEdit()" (blur)="saveEdit(row, f)" id="di-cell-edit" />
+                              } @else {
+                                <span>{{ c?.displayValue ?? c?.fileValue ?? '—' }}</span>
+                                @if (c?.isEdited) {
+                                  <span class="di-cell-file">{{ 'd3.dataIntegration.rows.inFile' | translate: { value: c?.fileValue || '—' } }}</span>
+                                }
+                                @if (c?.fromValueForAllRows) { <span class="di-cell-file">{{ 'd3.dataIntegration.rows.forAll' | translate }}</span> }
+                                @if (cellIssue(row, f); as msg) { <span class="di-cell-msg">{{ msg }}</span> }
+                                @if (canEdit && !row.isExcluded) {
+                                  <span class="di-actions" style="gap: 4px; margin-top: 4px">
+                                    <button type="button" class="di-btn is-sm is-ghost" [disabled]="saving" (click)="startEdit(row, f)"
+                                            [attr.aria-label]="('common.edit' | translate) + ' ' + f.name">
+                                      <i-tabler name="pencil" class="icon-14"></i-tabler>
+                                    </button>
+                                    @if (c?.isEdited) {
+                                      <button type="button" class="di-btn is-sm is-ghost" [disabled]="saving" (click)="revertCell(row, f)"
+                                              [attr.aria-label]="'d3.dataIntegration.rows.revert' | translate">
+                                        <i-tabler name="arrow-back-up" class="icon-14"></i-tabler>
+                                      </button>
+                                    }
+                                  </span>
+                                }
+                              }
+                            </td>
+                          }
+                          <td>
+                            @if (canEdit) {
+                              <button type="button" class="di-btn is-sm" [disabled]="saving" (click)="toggleExclude(row)">
+                                {{ (row.isExcluded ? 'd3.dataIntegration.rows.include' : 'd3.dataIntegration.rows.exclude') | translate }}
+                              </button>
+                            }
+                          </td>
+                        </tr>
+                      }
+                    </tbody>
+                  </table>
+                </div>
+                @if (rows.totalPages > 1) {
+                  <nav class="di-pager" [attr.aria-label]="'common.pagination.label' | translate">
+                    <span class="di-num">{{ 'd3.dataIntegration.pageOf' | translate: { page: fmt(rows.pageNumber), total: fmt(rows.totalPages), count: fmt(rows.totalCount) } }}</span>
+                    <span class="di-actions">
+                      <button type="button" class="di-btn is-sm" [disabled]="rows.pageNumber <= 1 || rowsLoading" (click)="rowsPage(rows.pageNumber - 1)">{{ 'd3.dataIntegration.prev' | translate }}</button>
+                      <button type="button" class="di-btn is-sm" [disabled]="rows.pageNumber >= rows.totalPages || rowsLoading" (click)="rowsPage(rows.pageNumber + 1)">{{ 'd3.dataIntegration.next' | translate }}</button>
+                    </span>
+                  </nav>
+                }
+              }
+            </section>
+          }
+        }
+
+        <!-- ═══ Preview ═══ -->
+        @case ('preview') {
+          <div class="di-banner is-muted"><i-tabler name="lock" class="icon-18"></i-tabler>
+            <span>{{ 'd3.dataIntegration.preview.noCommit' | translate }}</span></div>
+          @if (previewLoading && !preview) {
+            <app-dashboard-loading variant="table" [rows]="4"></app-dashboard-loading>
+          } @else if (previewError) {
+            <div class="di-banner is-danger"><i-tabler name="alert-triangle" class="icon-18"></i-tabler>
+              <span style="flex: 1">{{ previewError }}</span>
+              <button type="button" class="di-btn is-sm" (click)="loadPreview()">{{ 'd3.state.retry' | translate }}</button>
+            </div>
+          } @else if (preview) {
+            @for (n of preview.notices; track n.code) {
+              <div class="di-banner is-warning"><i-tabler name="alert-triangle" class="icon-18"></i-tabler><span>{{ n.message }}</span></div>
+            }
+            @for (ps of preview.sheets; track ps.sheetId) {
+              <section class="di-card">
+                <div class="di-card__head"><h3>{{ ps.name }} · {{ ps.kindLabel }}</h3>
+                  <button type="button" class="di-btn is-sm" [disabled]="previewLoading" (click)="loadPreview()">
+                    <i-tabler name="refresh" class="icon-14"></i-tabler>{{ 'd3.dataIntegration.refresh' | translate }}</button>
+                </div>
+                <div class="di-card__body">
+                  <div class="di-stats">
+                    <div class="di-stat is-ok"><small>{{ 'd3.dataIntegration.preview.create' | translate }}</small><b>{{ fmt(ps.toCreate) }}</b></div>
+                    <div class="di-stat"><small>{{ 'd3.dataIntegration.preview.link' | translate }}</small><b>{{ fmt(ps.toLink) }}</b></div>
+                    <div class="di-stat" [class.is-danger]="ps.blocked"><small>{{ 'd3.dataIntegration.preview.blocked' | translate }}</small><b>{{ fmt(ps.blocked) }}</b></div>
+                    <div class="di-stat"><small>{{ 'd3.dataIntegration.preview.skipped' | translate }}</small><b>{{ fmt(ps.skipped) }}</b></div>
+                    <div class="di-stat" [class.is-warning]="ps.withWarnings"><small>{{ 'd3.dataIntegration.preview.warnings' | translate }}</small><b>{{ fmt(ps.withWarnings) }}</b></div>
+                  </div>
+                </div>
+                @if (ps.rows.length) {
+                  <div class="di-table-wrap">
+                    <table class="di-table">
+                      <thead>
+                        <tr>
+                          <th scope="col">{{ 'd3.dataIntegration.rows.row' | translate }}</th>
+                          <th scope="col">{{ 'd3.dataIntegration.preview.result' | translate }}</th>
+                          <th scope="col">{{ 'd3.dataIntegration.preview.target' | translate }}</th>
+                          <th scope="col">{{ 'd3.dataIntegration.import.issue' | translate }}</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        @for (pr of ps.rows.slice(0, 100); track pr.rowNumber) {
+                          <tr>
+                            <td class="di-num">{{ fmt(pr.rowNumber) }}</td>
+                            <td><span class="di-pill is-{{ pr.action.toLowerCase() }}">{{ 'd3.dataIntegration.preview.actions.' + pr.action | translate }}</span></td>
+                            <td>{{ pr.targetName || '—' }}</td>
+                            <td class="di-samples">{{ pr.issues.length ? pr.issues[0].message : '—' }}</td>
+                          </tr>
+                        }
+                      </tbody>
+                    </table>
+                  </div>
+                  @if (ps.rows.length > 100) {
+                    <div class="di-pager">{{ 'd3.dataIntegration.preview.firstRows' | translate: { n: fmt(100) } }}</div>
+                  }
+                }
+              </section>
+            }
+          }
+        }
+      }
+    }
+  }
+</div>

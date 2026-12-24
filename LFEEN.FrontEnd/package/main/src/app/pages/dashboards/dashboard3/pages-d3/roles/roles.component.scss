@@ -106,7 +106,8 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
     font-size: 13px;
     color: $ink;
 
-    &::placeholder { color: $faint; }
+    // BUG-4604: $faint (slate-400) was 2.45:1 on slate-50; ink-500 is 4.68:1.
+    &::placeholder { color: var(--d3-ink-500); }
   }
 
   @media (max-width: 575px) { max-width: none; }

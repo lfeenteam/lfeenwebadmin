@@ -34,8 +34,13 @@ import { SidebarCountsInterceptor } from './guards/sidebar-counts.interceptor';
 import { ChunkLoadErrorHandler } from './guards/chunk-load-error.handler';
 import { ChunkLoadRecoveryService } from './guards/chunk-load-recovery.service';
 import { ParamAwareRouteReuseStrategy } from './guards/param-aware-route-reuse.strategy';
+import {
+  canceledNavigationHistoryConfig,
+  provideCanceledNavigationUrlSync,
+} from './guards/canceled-navigation-history';
 import { Directionality } from '@angular/cdk/bidi';
 import { AppDirectionality } from './services/app-directionality';
+import { provideBackToClose } from './services/back-to-close.service';
 
 // icons
 import { TablerIconsModule } from 'angular-tabler-icons';
@@ -70,6 +75,9 @@ const TOASTR_OPTIONS = {
 
 export const appConfig: ApplicationConfig = {
   providers: [
+    // Back closes the open drawer instead of leaving the page (BUG-4567). First, before provideRouter: its
+    // popstate listener must run before the router's, to keep the drawers' own Backs from it (HOST BUG-4059).
+    provideBackToClose(),
     provideAnimationsAsync(), // required animations providers
     provideToastr(TOASTR_OPTIONS), // Toastr providers
     provideZoneChangeDetection({ eventCoalescing: true }),
@@ -93,11 +101,14 @@ export const appConfig: ApplicationConfig = {
         anchorScrolling: 'enabled',
       }),
       withComponentInputBinding(),
+      // Back refused by a guard returns to the same history entry (BUG-4568).
+      canceledNavigationHistoryConfig,
       // A page whose chunk fails to load: reload to that page, then a retry message (BUG-4035).
       withNavigationErrorHandler((error: NavigationError) =>
         inject(ChunkLoadRecoveryService).handleNavigationError(error)
       )
     ),
+    provideCanceledNavigationUrlSync(),
     { provide: LocationStrategy, useClass: HashLocationStrategy },
     { provide: RouteReuseStrategy, useClass: ParamAwareRouteReuseStrategy },
     provideHttpClient(withInterceptorsFromDi()),

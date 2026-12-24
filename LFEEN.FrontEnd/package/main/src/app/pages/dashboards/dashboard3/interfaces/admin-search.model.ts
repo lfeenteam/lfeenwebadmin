@@ -23,7 +23,13 @@ export const ADMIN_SEARCH_TYPES = [
   'employees',
   'settlements',
   'discountCodes',
+  // TAS-3677: sent only with platform=ride (search from inside Lfeen Ride); Lfeen's types come back null then.
+  'rideTrips',
+  'rideDrivers',
 ] as const;
+
+/** TAS-3677: the types that come from the Ride service (a group may come back `failed`). */
+export const RIDE_SEARCH_TYPES: readonly AdminSearchType[] = ['rideTrips', 'rideDrivers'];
 
 export type AdminSearchType = (typeof ADMIN_SEARCH_TYPES)[number];
 
@@ -49,6 +55,10 @@ export interface AdminSearchIds {
   /** complaints, with kind "Host" / "Client". */
   complaintId?: Id | null;
   employeeId?: Id | null;
+  /** rideTrips (TAS-3677). */
+  tripId?: Id | null;
+  /** rideDrivers (TAS-3677). */
+  driverId?: Id | null;
 }
 
 export interface AdminSearchItem {
@@ -65,6 +75,8 @@ export interface AdminSearchItem {
 export interface AdminSearchGroup {
   total: number;
   items: AdminSearchItem[];
+  /** TAS-3677: the Ride service didn't answer (unlike null, which means no permission). */
+  failed?: boolean;
 }
 
 export type AdminSearchResult = Partial<Record<AdminSearchType, AdminSearchGroup | null>>;

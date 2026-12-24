@@ -90,4 +90,90 @@ describe('BookingDetailDrawerComponent — hold info and guest counts (BUG-4181)
     expect(v.guest.adults).toBe(1);
     expect(v.guest.children).toBe(0);
   });
+
+  // TAS-3641: the expected arrival and the occasion the guest picked at checkout.
+  describe('guest choices (expected arrival, stay occasion)', () => {
+    it('older API (fields missing) or null: both empty, the rows show "—"', () => {
+      for (const v of [map({}), map({ expectedArrival: null, stayOccasion: null })]) {
+        expect(v.guestChoices.expectedArrival).toBeNull();
+        expect(v.guestChoices.occasion).toBeNull();
+      }
+    });
+
+    // Real reply, booking 261210044925347.
+    it('expected arrival: the label, not after midnight', () => {
+      const v = map({ expectedArrival: { date: '2027-01-27', time: '15:30', isAfterMidnight: false, label: '15:30' } });
+      expect(v.guestChoices.expectedArrival).toEqual({ label: '15:30', afterMidnight: false });
+    });
+
+    it('expected arrival after midnight: flagged; no label falls back to the time', () => {
+      const v = map({ expectedArrival: { date: '2027-01-28', time: '01:00', isAfterMidnight: true, label: '' } });
+      expect(v.guestChoices.expectedArrival).toEqual({ label: '01:00', afterMidnight: true });
+    });
+
+    it('expected arrival with no text at all: treated as not picked', () => {
+      expect(map({ expectedArrival: { date: '2027-01-27', time: ' ', label: null } }).guestChoices.expectedArrival).toBeNull();
+    });
+
+    // Real reply, booking 261206131001114.
+    it('occasion: the label in the current language, the icon by key', () => {
+      const occasion = map({ stayOccasion: { key: 'Anniversary', label: 'ذكرى زواج', labelAr: 'ذكرى زواج', labelEn: 'Wedding anniversary' } }).guestChoices.occasion!;
+      expect(component.occasionText(occasion)).toBe('Wedding anniversary');
+      expect(component.occasionIcon(occasion)).toBe('heart');
+      TestBed.inject(TranslateService).use('ar');
+      expect(component.occasionText(occasion)).toBe('ذكرى زواج');
+    });
+
+    it('occasion "Other" with only the Arabic text: shown in English too, generic icon', () => {
+      const occasion = map({ stayOccasion: { key: 'Other', labelAr: 'مناسبة خاصة', labelEn: null } }).guestChoices.occasion!;
+      expect(component.occasionText(occasion)).toBe('مناسبة خاصة');
+      expect(component.occasionIcon(occasion)).toBe('sparkles');
+    });
+
+    it('occasion with no labels: the raw key; with nothing at all: empty', () => {
+      const occasion = map({ stayOccasion: { key: 'Birthday' } }).guestChoices.occasion!;
+      expect(component.occasionText(occasion)).toBe('Birthday');
+      expect(component.occasionIcon(occasion)).toBe('gift');
+      expect(map({ stayOccasion: { key: '', label: ' ' } }).guestChoices.occasion).toBeNull();
+    });
+  });
+
+  // BUG-4547: on phones the summary scrolls away under the stuck tabs.
+  describe('switching tabs on a phone (summary scrolls with the content)', () => {
+    const SUMMARY_HEIGHT = 330;
+    let scroller: { scrollTop: number };
+
+    beforeEach(() => {
+      scroller = { scrollTop: 0 };
+      (component as any).bdScroll = { nativeElement: scroller };
+      (component as any).bdSummary = { nativeElement: { offsetHeight: SUMMARY_HEIGHT } };
+    });
+
+    it('scrolled deep into a tab: the next tab opens from its top, tabs still in view', () => {
+      scroller.scrollTop = 900;
+      component.setDetailTab('finance');
+      expect(component.activeDetailTab).toBe('finance');
+      expect(scroller.scrollTop).toBe(SUMMARY_HEIGHT);
+    });
+
+    it('summary still (partly) visible: the scroll is left where it is', () => {
+      scroller.scrollTop = 120;
+      component.setDetailTab('log');
+      expect(scroller.scrollTop).toBe(120);
+    });
+
+    it('tapping the tab that is already open does not move the page', () => {
+      scroller.scrollTop = 900;
+      component.setDetailTab('details');
+      expect(scroller.scrollTop).toBe(900);
+    });
+
+    it('wide screen (the wrapper never scrolls) or not rendered yet: nothing breaks', () => {
+      component.setDetailTab('services');
+      expect(scroller.scrollTop).toBe(0);
+      (component as any).bdScroll = undefined;
+      expect(() => component.setDetailTab('finance')).not.toThrow();
+      expect(component.visitedTabs.finance).toBeTrue();
+    });
+  });
 });

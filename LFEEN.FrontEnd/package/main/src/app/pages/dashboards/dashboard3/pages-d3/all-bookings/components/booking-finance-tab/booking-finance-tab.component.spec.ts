@@ -423,6 +423,30 @@ describe('BookingFinanceTabComponent (BUG-3922: nights waived by an early checko
     expect(earlyRow(el)).toBeNull();
   });
 
+  it('BUG-4648: 261029045842149 after REL-0925 (1600 − 100 + 400 − 700 = 1200, no reason): early-checkout row −700', () => {
+    const el = render({ nights: 2, pricePerNight: 800, baseRentAmount: 1600, discountAmount: 100, additionalFeesAmount: 400,
+      discountReason: null, earlyCheckoutReductionAmount: 700, totalRentAmount: 1200, refundDueAmount: 700 }, 'completed');
+    expect(text(el, '[data-testid=finance-hero-breakdown]'))
+      .toBe('إيجار 1,600.00 − 700.00 أُسقطت بسبب الخروج المبكر − خصم 100.00 + رسوم 400.00');
+    expect(text(el, '[data-testid=finance-early-checkout-row]')).toContain('−700.00');
+    expect(text(el, '[data-testid=finance-reduction-row]')).toContain('−100.00');
+    expect(text(el, '.fn-list')).toContain('الرسوم الإضافية');
+  });
+
+  it('BUG-4648: 260916082821314 after REL-0925 (675 − 150 = 525, no discount): shows the early checkout, not «ليلتان × 300»', () => {
+    const el = render({ nights: 2, pricePerNight: 300, baseRentAmount: 675, discountAmount: 0, additionalFeesAmount: 0,
+      discountReason: null, earlyCheckoutReductionAmount: 150, totalRentAmount: 525 }, 'completed');
+    expect(text(el, '.fn-hero-label')).toBe('المبلغ الإجمالي');
+    expect(text(el, '[data-testid=finance-hero-breakdown]')).toBe('إيجار 675.00 − 150.00 أُسقطت بسبب الخروج المبكر');
+    expect(discountRow(el)).toBeNull();
+  });
+
+  it('BUG-4648: early-checkout amount the total does not include (sum does not close): ignored', () => {
+    const el = render({ ...mixed, discountReason: null, earlyCheckoutReductionAmount: 475 });
+    expect(text(el, '[data-testid=finance-hero-breakdown]')).toBe('إيجار 1,000.00 − خصم 525.00');
+    expect(earlyRow(el)).toBeNull();
+  });
+
   it('cancelled booking with total 0 and an early-checkout reason: still the cancellation note', () => {
     const el = render({ baseRentAmount: 1000, additionalFeesAmount: 0, discountAmount: 1000, totalRentAmount: 0,
       discountReason: 'EarlyCheckout', earlyCheckoutReductionAmount: 1000 }, 'cancelled');

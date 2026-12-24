@@ -385,6 +385,8 @@ export class ComplaintsTableComponent implements OnChanges {
   }
 
   displayPropertyName(complaint: Complaint): string {
+    // A captain's ticket has no building: "-" like any ticket without one. The captain badge
+    // under the opener's name already says who opened it.
     return complaint.propertyName ?? '-';
   }
 

@@ -1,0 +1,405 @@
+<section class="rp" [attr.aria-busy]="status() === 'loading'">
+  @if (status() === 'unavailable' || status() === 'forbidden' || status() === 'error') {
+    <div class="rd-card rd-blocker" role="alert">
+      <span class="rd-blocker-icon" [attr.data-tone]="status()" aria-hidden="true">
+        <i-tabler [name]="status() === 'unavailable' ? 'plug-connected-x' : status() === 'forbidden' ? 'lock' : 'alert-triangle'" class="icon-24"></i-tabler>
+      </span>
+      <h2>{{ 'd3.ride.pricing.blocker.' + status() + '.title' | translate }}</h2>
+      <p>{{ 'd3.ride.pricing.blocker.' + status() + '.text' | translate }}</p>
+      @if (status() === 'forbidden') {
+        <span class="rp-perm">RidePricing.View</span>
+      } @else {
+        <button type="button" class="rd-btn" (click)="load()">
+          <i-tabler name="refresh" class="icon-16" aria-hidden="true"></i-tabler>{{ 'd3.ride.pricing.retry' | translate }}
+        </button>
+      }
+    </div>
+  } @else {
+    <div class="rp-inner">
+      <!-- ═════ Header ═════ -->
+      <header class="rp-head">
+        <div class="rp-titles">
+          <div class="rp-title-row">
+            <h2 class="rp-title">{{ 'd3.ride.pricing.title' | translate }}</h2>
+            @if (localData) { <span class="rd-pill is-warn">{{ 'd3.ride.pricing.localData' | translate }}</span> }
+          </div>
+          <p class="rp-subtitle">{{ 'd3.ride.pricing.subtitle' | translate }}</p>
+        </div>
+        <div class="rp-head-actions">
+          <button type="button" class="rt-pill" [matMenuTriggerFor]="zoneMenu" [disabled]="status() === 'loading' || !zones().length"
+                  [attr.aria-label]="('d3.ride.pricing.zone' | translate) + ': ' + optionName(zones(), zone())">
+            <i-tabler name="map-pin" class="icon-16" aria-hidden="true"></i-tabler>
+            <span>{{ zone() ? optionName(zones(), zone()) : '—' }}</span>
+            <i-tabler name="chevron-down" class="icon-14 rt-pill-caret" aria-hidden="true"></i-tabler>
+          </button>
+          <mat-menu #zoneMenu="matMenu" class="rt-menu-panel is-scroll" xPosition="before">
+            @for (z of zones(); track z.code) {
+              <button mat-menu-item class="rt-menu-item" (click)="setZone(z.code)">
+                <span class="rt-menu-text">{{ optionName(zones(), z.code) }}</span>
+                @if (z.code === zone()) { <i-tabler name="check" class="icon-16" aria-hidden="true"></i-tabler> }
+              </button>
+            }
+          </mat-menu>
+          @if (canManage()) {
+            <button type="button" class="rd-btn" (click)="openNew()" [disabled]="status() === 'loading' || !zone()">
+              <i-tabler name="plus" class="icon-16" aria-hidden="true"></i-tabler>{{ 'd3.ride.pricing.new' | translate }}
+            </button>
+          } @else {
+            <span class="rp-viewonly" [attr.title]="'d3.ride.pricing.needsPermission' | translate">
+              <i-tabler name="lock" class="icon-16" aria-hidden="true"></i-tabler>{{ 'd3.ride.pricing.viewOnly' | translate }}
+            </span>
+          }
+        </div>
+      </header>
+
+      @if (status() === 'loading') {
+        <div class="rp-summary" aria-hidden="true">
+          @for (s of [1, 2, 3]; track s) { <div class="rp-summary-item"><span class="rd-skel" style="width: 50%"></span><span class="rd-skel" style="width: 35%; height: 22px"></span></div> }
+        </div>
+        <div class="rd-card rp-list" aria-hidden="true">
+          @for (s of [1, 2, 3, 4]; track s) { <div class="rp-row is-skeleton"><span class="rd-skel" style="width: 160px; height: 40px; border-radius: 12px"></span><span class="rd-skel" style="width: 70%"></span><span class="rd-skel" style="width: 60px"></span><span class="rd-skel" style="width: 70px; height: 26px; border-radius: 999px"></span><span></span></div> }
+        </div>
+      } @else if (!zones().length) {
+        <div class="rd-card rp-empty">
+          <span class="rp-empty-icon" aria-hidden="true"><i-tabler name="map-pin-off" class="icon-24"></i-tabler></span>
+          <strong>{{ 'd3.ride.pricing.empty.noZones' | translate }}</strong>
+          <span class="rd-muted">{{ 'd3.ride.pricing.empty.noZonesHint' | translate }}</span>
+        </div>
+      } @else {
+        <!-- ═════ Summary ═════ -->
+        <section class="rp-summary" [attr.aria-label]="'d3.ride.pricing.summary.label' | translate">
+          <div class="rp-summary-item">
+            <span class="rp-summary-label">{{ 'd3.ride.pricing.summary.priced' | translate }}</span>
+            <span class="rp-summary-value">{{ summary().priced }} <small>{{ 'd3.ride.pricing.summary.of' | translate: { n: summary().total } }}</small></span>
+          </div>
+          <div class="rp-summary-item">
+            <span class="rp-summary-label">{{ 'd3.ride.pricing.summary.scheduled' | translate }}</span>
+            <span class="rp-summary-value">{{ summary().scheduled }}
+              @if (summary().nearest) { <small>{{ 'd3.ride.pricing.summary.nearest' | translate: { date: summary().nearest } }}</small> }
+            </span>
+          </div>
+          <div class="rp-summary-item">
+            <span class="rp-summary-label">{{ 'd3.ride.pricing.summary.lastEdit' | translate }}</span>
+            <span class="rp-summary-text">
+              @if (summary().lastDate) { {{ summary().lastDate }}@if (summary().lastBy) { · {{ summary().lastBy }} } } @else { — }
+            </span>
+          </div>
+        </section>
+
+        <!-- ═════ The list ═════ -->
+        <section class="rd-card rp-list" [class.is-refreshing]="rulesLoading()" [attr.aria-busy]="rulesLoading()" [attr.aria-label]="'d3.ride.pricing.list.label' | translate: { zone: optionName(zones(), zone()) }">
+          <div class="rp-toolbar">
+            <div class="rp-seg" role="group" [attr.aria-label]="'d3.ride.pricing.filter.label' | translate">
+              @for (f of listFilters; track f) {
+                <button type="button" class="rp-seg-btn" [class.is-on]="show() === f" [attr.aria-pressed]="show() === f" (click)="setShow(f)">
+                  {{ 'd3.ride.pricing.filter.' + f | translate }} <span class="rp-seg-count">{{ filterCounts()[f] }}</span>
+                </button>
+              }
+            </div>
+            <div class="rp-trip">
+              <span class="rp-trip-label">{{ 'd3.ride.pricing.list.trip' | translate }}</span>
+              <div class="rp-stepper">
+                <button type="button" (click)="stepKm(-1)" [disabled]="tripKm() <= 1" [attr.aria-label]="'d3.ride.pricing.list.kmLess' | translate">−</button>
+                <span aria-live="polite">{{ 'd3.ride.pricing.list.km' | translate: { n: tripKm() } }}</span>
+                <button type="button" (click)="stepKm(1)" [attr.aria-label]="'d3.ride.pricing.list.kmMore' | translate">+</button>
+              </div>
+              <div class="rp-stepper">
+                <button type="button" (click)="stepMin(-5)" [disabled]="tripMin() <= 5" [attr.aria-label]="'d3.ride.pricing.list.minLess' | translate">−</button>
+                <span aria-live="polite">{{ 'd3.ride.pricing.list.min' | translate: { n: tripMin() } }}</span>
+                <button type="button" (click)="stepMin(5)" [attr.aria-label]="'d3.ride.pricing.list.minMore' | translate">+</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="rp-row rp-row-head" aria-hidden="true">
+            <span>{{ 'd3.ride.pricing.cols.category' | translate }}</span>
+            <span>{{ 'd3.ride.pricing.list.pricing' | translate }}</span>
+            <span>{{ 'd3.ride.pricing.list.example' | translate }}</span>
+            <span>{{ 'd3.ride.pricing.cols.state' | translate }}</span>
+            <span></span>
+          </div>
+
+          @for (row of visibleRows(); track row.option.code) {
+            <div class="rp-row" [class.is-on]="row.on" [class.is-clickable]="!!row.current">
+              <span class="rp-cat">
+                <span class="rp-cat-icon" aria-hidden="true"><i-tabler name="car" class="icon-20"></i-tabler></span>
+                <span class="rp-cat-text">
+                  @if (row.current) {
+                    <button type="button" class="rp-cat-name rp-open" (click)="openPanel(row.option.code)"
+                            [attr.aria-label]="'d3.ride.pricing.list.open' | translate: { name: optionName(categories(), row.option.code) }">
+                      {{ optionName(categories(), row.option.code) }}
+                    </button>
+                  } @else {
+                    <strong class="rp-cat-name">{{ optionName(categories(), row.option.code) }}</strong>
+                  }
+                  <span class="rp-cat-sub">{{ seatsText(row.option) }}</span>
+                </span>
+              </span>
+
+              @if (row.current; as c) {
+                <span class="rp-formula">
+                  <span><b>{{ riyals(c.baseFareHalalas) }}</b> <i>{{ 'd3.ride.pricing.row.fare' | translate }}</i><em aria-hidden="true">·</em><b>{{ riyals(c.perKmHalalas) }}</b> <i>{{ 'd3.ride.pricing.row.perKm' | translate }}</i><em aria-hidden="true">·</em><b>{{ riyals(c.perMinuteHalalas) }}</b> <i>{{ 'd3.ride.pricing.row.perMin' | translate }}</i></span>
+                  <span class="rp-formula-min">{{ 'd3.ride.pricing.row.minimum' | translate: { v: riyals(c.minimumFareHalalas) } }}</span>
+                </span>
+                <span class="rp-price">{{ riyals(row.example) }}<app-ride-riyal></app-ride-riyal></span>
+              } @else {
+                <span class="rp-formula rp-formula-none">{{ 'd3.ride.pricing.row.unpriced' | translate }}</span>
+                <span>
+                  @if (canManage()) {
+                    <button type="button" class="rd-btn rd-btn-sm" (click)="openNew(row.option.code)">
+                      <i-tabler name="plus" class="icon-14" aria-hidden="true"></i-tabler>{{ 'd3.ride.pricing.cards.addPrices' | translate }}
+                    </button>
+                  } @else { <span class="rd-muted">—</span> }
+                </span>
+              }
+
+              <span>
+                <span class="rp-status" [class]="'is-' + row.kind">
+                  {{ row.kind === 'live' ? ('d3.ride.pricing.cards.running' | translate)
+                     : row.kind === 'next' ? ('d3.ride.pricing.row.changes' | translate: { date: shortDate(row.next!.effectiveFromUtc) })
+                     : ('d3.ride.pricing.cards.unpriced' | translate) }}
+                </span>
+              </span>
+
+              <span class="rp-chev" aria-hidden="true">
+                @if (row.current) { <i-tabler [name]="forwardIcon()" class="icon-18"></i-tabler> }
+              </span>
+            </div>
+          } @empty {
+            <div class="rp-empty is-inline">
+              <strong>{{ 'd3.ride.pricing.filter.none' | translate }}</strong>
+              <button type="button" class="rd-btn rd-btn-sm rd-btn-ghost" (click)="setShow('all')">{{ 'd3.ride.pricing.filter.all' | translate }}</button>
+            </div>
+          }
+        </section>
+
+        <p class="rp-foot-note">
+          <i-tabler name="info-circle" class="icon-16" aria-hidden="true"></i-tabler>
+          <span>{{ 'd3.ride.pricing.notes.short' | translate }}</span>
+        </p>
+      }
+    </div>
+  }
+</section>
+
+<!-- ═════ Category side panel: the price, how it is built, what changes next, the history ═════ -->
+@if (panelRow(); as row) {
+  @if (panelCalc(); as pc) {
+    <div class="rd-scrim rp-panel-scrim" aria-hidden="true" (click)="closePanel()"></div>
+    <aside class="rp-side" role="dialog" aria-modal="true" aria-labelledby="rp-side-title" cdkTrapFocus [cdkTrapFocusAutoCapture]="true">
+      <div class="rp-side-head">
+        <span class="rp-side-icon" aria-hidden="true"><i-tabler name="car" class="icon-20"></i-tabler></span>
+        <span class="rp-side-titles">
+          <h2 id="rp-side-title">{{ optionName(categories(), row.option.code) }}</h2>
+          <span class="rd-muted">{{ 'd3.ride.pricing.panel.sub' | translate: { zone: optionName(zones(), zone()), date: pc.since } }}@if (row.option.seats) { · {{ seatsText(row.option) }} }</span>
+        </span>
+        <button type="button" class="rd-icon-btn" (click)="closePanel()" [attr.aria-label]="'d3.ride.pricing.close' | translate">
+          <i-tabler name="x" class="icon-16" aria-hidden="true"></i-tabler>
+        </button>
+      </div>
+
+      <div class="rp-side-body">
+        <div class="rp-side-price">
+          <span class="rd-muted">{{ 'd3.ride.pricing.panel.pays' | translate: { km: pc.km, min: pc.min } }}</span>
+          <strong>{{ pc.total }}<app-ride-riyal></app-ride-riyal></strong>
+        </div>
+
+        <dl class="rp-calc">
+          <div><dt>{{ 'd3.ride.pricing.short.base' | translate }}</dt><dd>{{ pc.base }}</dd></div>
+          <div><dt>{{ 'd3.ride.pricing.panel.distance' | translate: { km: pc.km, rate: pc.kmRate } }}</dt><dd>{{ pc.kmPart }}</dd></div>
+          <div><dt>{{ 'd3.ride.pricing.panel.duration' | translate: { min: pc.min, rate: pc.minRate } }}</dt><dd>{{ pc.minPart }}</dd></div>
+          <div class="is-total"><dt>{{ (pc.minApplied ? 'd3.ride.pricing.panel.totalMin' : 'd3.ride.pricing.panel.total') | translate }}</dt><dd>{{ pc.total }}</dd></div>
+          <div class="is-faint"><dt>{{ 'd3.ride.pricing.fields.minimum' | translate }}</dt><dd>{{ pc.minimum }}</dd></div>
+        </dl>
+
+        @if (pc.next; as nx) {
+          <div class="rp-side-next">
+            <i-tabler name="clock" class="icon-18" aria-hidden="true"></i-tabler>
+            <span>
+              <strong>{{ 'd3.ride.pricing.panel.nextTitle' | translate: { date: nx.date } }}</strong>
+              @if (nx.changes) { <span>{{ nx.changes }}</span> }
+              <span class="rd-muted">{{ 'd3.ride.pricing.panel.nextTotal' | translate: { price: nx.total } }}</span>
+            </span>
+          </div>
+        }
+
+        <div class="rp-side-history">
+          <h3>{{ 'd3.ride.pricing.history.changes' | translate }}</h3>
+          <ol class="rp-versions">
+            @for (h of history(); track h.rule.id) {
+              <li class="rp-version" [class]="'is-' + h.state">
+                <span class="rp-version-dot" aria-hidden="true"></span>
+                <div class="rp-version-body">
+                  <span class="rp-version-head"><b>{{ stateLabel(h.state) }}</b> <span class="rd-muted">· {{ h.period }}</span></span>
+                  <span class="rp-version-text">{{ h.changes.length ? changeText(h.changes) : ('d3.ride.pricing.history.first' | translate) }}</span>
+                  @if (h.rule.createdBy) { <span class="rp-by">{{ h.rule.createdBy }}</span> }
+                </div>
+              </li>
+            }
+          </ol>
+        </div>
+      </div>
+
+      <div class="rp-side-foot">
+        @if (canManage()) {
+          <button type="button" class="rd-btn rp-side-edit" (click)="editFromPanel(row.option.code)">
+            <i-tabler name="pencil" class="icon-16" aria-hidden="true"></i-tabler>{{ 'd3.ride.pricing.history.edit' | translate }}
+          </button>
+        } @else {
+          <span class="rp-viewonly"><i-tabler name="lock" class="icon-16" aria-hidden="true"></i-tabler>{{ 'd3.ride.pricing.viewOnly' | translate }}</span>
+        }
+      </div>
+    </aside>
+  }
+}
+
+<!-- ═════ New version: side panel ═════ -->
+@if (drawerOpen()) {
+  <div class="rd-scrim" aria-hidden="true" (click)="closeNew()"></div>
+  <aside class="rp-drawer" role="dialog" aria-modal="true" aria-labelledby="rp-new-title" cdkTrapFocus [cdkTrapFocusAutoCapture]="true">
+    <div class="rp-drawer-head">
+      <span class="rd-dialog-titles">
+        <h2 id="rp-new-title">{{ 'd3.ride.pricing.form.title' | translate }}</h2>
+        <span class="rd-dialog-sub">{{ 'd3.ride.pricing.form.subtitle' | translate }}</span>
+      </span>
+      <button type="button" class="rd-icon-btn" (click)="closeNew()" [disabled]="saving()" [attr.aria-label]="'d3.ride.pricing.close' | translate">
+        <i-tabler name="x" class="icon-16" aria-hidden="true"></i-tabler>
+      </button>
+    </div>
+
+    <form class="rp-drawer-body" novalidate (submit)="$event.preventDefault(); save()">
+      @if (formError(); as fe) {
+        @if (fe.target === 'general' || fe.target === 'scope' || fe.target === 'conflict') {
+          <p class="rd-alert" role="alert" tabindex="-1">
+            <i-tabler name="alert-triangle" class="icon-16" aria-hidden="true"></i-tabler><span>{{ fe.key | translate }}</span>
+          </p>
+        }
+      }
+
+      <div class="rp-grid-2">
+        <div class="rp-field">
+          <span class="rp-label" id="rp-form-zone">{{ 'd3.ride.pricing.zone' | translate }}</span>
+          <button type="button" class="rt-pill rp-pill-full" [matMenuTriggerFor]="formZoneMenu" [disabled]="saving()" aria-labelledby="rp-form-zone rp-form-zone-value">
+            <span id="rp-form-zone-value" class="rp-pill-text">{{ optionName(zones(), form().zone) }}</span>
+            <i-tabler name="chevron-down" class="icon-14 rt-pill-caret" aria-hidden="true"></i-tabler>
+          </button>
+          <mat-menu #formZoneMenu="matMenu" class="rt-menu-panel is-scroll">
+            @for (z of zones(); track z.code) {
+              <button mat-menu-item class="rt-menu-item" (click)="setFormScope('zone', z.code)">
+                <span class="rt-menu-text">{{ optionName(zones(), z.code) }}</span>
+                @if (z.code === form().zone) { <i-tabler name="check" class="icon-16" aria-hidden="true"></i-tabler> }
+              </button>
+            }
+          </mat-menu>
+        </div>
+        <div class="rp-field">
+          <span class="rp-label" id="rp-form-cat">{{ 'd3.ride.pricing.cols.category' | translate }}</span>
+          <button type="button" class="rt-pill rp-pill-full" [matMenuTriggerFor]="formCatMenu" [disabled]="saving()" aria-labelledby="rp-form-cat rp-form-cat-value">
+            <span id="rp-form-cat-value" class="rp-pill-text">{{ optionName(categories(), form().category) }}</span>
+            <i-tabler name="chevron-down" class="icon-14 rt-pill-caret" aria-hidden="true"></i-tabler>
+          </button>
+          <mat-menu #formCatMenu="matMenu" class="rt-menu-panel is-scroll">
+            @for (c of categories(); track c.code) {
+              <button mat-menu-item class="rt-menu-item" (click)="setFormScope('category', c.code)">
+                <span class="rt-menu-text">{{ optionName(categories(), c.code) }}</span>
+                @if (c.code === form().category) { <i-tabler name="check" class="icon-16" aria-hidden="true"></i-tabler> }
+              </button>
+            }
+          </mat-menu>
+        </div>
+      </div>
+
+      <fieldset class="rp-fieldset">
+        <legend class="rp-label">{{ 'd3.ride.pricing.form.amounts' | translate }}</legend>
+        <div class="rp-grid-2">
+          @for (f of amounts; track f) {
+            <label class="rp-field">
+              <span class="rp-sublabel">{{ 'd3.ride.pricing.fields.' + f | translate }}</span>
+              <span class="rp-money" [class.is-bad]="(touched() || formError()?.target === 'amounts') && fieldBad()[f]" [class.is-changed]="!!delta(f)">
+                <input type="text" inputmode="decimal" [value]="form()[f]" (input)="setAmount(f, $any($event.target).value)"
+                       [attr.aria-invalid]="(touched() || formError()?.target === 'amounts') && fieldBad()[f]" [disabled]="saving()" autocomplete="off" dir="ltr">
+                <app-ride-riyal></app-ride-riyal>
+              </span>
+              @if (wasAmount(f)) {
+                <span class="rp-field-foot"><span>{{ 'd3.ride.pricing.form.was' | translate: { v: wasAmount(f) } }}</span><strong dir="ltr">{{ delta(f) }}</strong></span>
+              }
+            </label>
+          }
+        </div>
+        @if ((touched() || formError()?.target === 'amounts') && !amountsOk()) {
+          <span class="rd-err" role="alert">{{ 'd3.ride.pricing.errors.valueInvalid' | translate }}</span>
+        }
+      </fieldset>
+
+      <fieldset class="rp-fieldset">
+        <legend class="rp-label">{{ 'd3.ride.pricing.form.when' | translate }}</legend>
+        <div class="rp-seg" role="radiogroup">
+          <button type="button" role="radio" class="rp-seg-btn" [class.is-on]="form().when === 'now'" [attr.aria-checked]="form().when === 'now'" (click)="setWhen('now')" [disabled]="saving()">
+            {{ 'd3.ride.pricing.form.now' | translate }}
+          </button>
+          <button type="button" role="radio" class="rp-seg-btn" [class.is-on]="form().when === 'later'" [attr.aria-checked]="form().when === 'later'" (click)="setWhen('later')" [disabled]="saving()">
+            {{ 'd3.ride.pricing.form.later' | translate }}
+          </button>
+        </div>
+        @if (form().when === 'later') {
+          <div class="rp-when-row">
+            <button type="button" class="rt-pill rp-pill-full" [matMenuTriggerFor]="atDayMenu" #atDayTrigger="matMenuTrigger" [disabled]="saving()"
+                    [attr.aria-label]="'d3.ride.pricing.form.at' | translate"
+                    [attr.aria-invalid]="formError()?.target === 'effectiveFrom' || (touched() && effectiveFromUtc() === '')">
+              <i-tabler name="calendar" class="icon-16" aria-hidden="true"></i-tabler>
+              <span class="rp-pill-text">{{ atDay() ? dayLabel(atDay()) : '—' }}</span>
+            </button>
+            <mat-menu #atDayMenu="matMenu" class="single-date-calendar-menu cardWithShadow" yPosition="above">
+              <ng-template matMenuContent>
+                <app-single-date-calendar (click)="$event.stopPropagation()" [value]="atDay() || null" [minDate]="todayRiyadh()"
+                                          (dateSelected)="setAtDay($event); atDayTrigger.closeMenu()"></app-single-date-calendar>
+              </ng-template>
+            </mat-menu>
+            <button type="button" class="rt-pill rp-time-pill" [matMenuTriggerFor]="atTimeMenu" [disabled]="saving()"
+                    [attr.aria-label]="('d3.ride.pricing.form.time' | translate) + ': ' + atTime()">
+              <i-tabler name="clock" class="icon-16" aria-hidden="true"></i-tabler>
+              <span class="rt-pill-value" dir="ltr">{{ atTime() || '—' }}</span>
+              <i-tabler name="chevron-down" class="icon-14 rt-pill-caret" aria-hidden="true"></i-tabler>
+            </button>
+            <mat-menu #atTimeMenu="matMenu" class="rt-menu-panel is-scroll" yPosition="above">
+              @for (t of times(); track t.value) {
+                <button mat-menu-item class="rt-menu-item" [disabled]="t.past" (click)="setAtTime(t.value)">
+                  <span class="rt-menu-text" dir="ltr">{{ t.value }}</span>
+                  @if (t.value === atTime()) { <i-tabler name="check" class="icon-16" aria-hidden="true"></i-tabler> }
+                </button>
+              }
+            </mat-menu>
+          </div>
+          <span class="rd-muted">{{ 'd3.ride.pricing.form.riyadhTime' | translate }}</span>
+          @if (formError()?.target === 'effectiveFrom' || (touched() && effectiveFromUtc() === '')) {
+            <span class="rd-err" role="alert">{{ 'd3.ride.pricing.errors.effectiveFromInvalid' | translate }}</span>
+          }
+        }
+      </fieldset>
+
+      <!-- One line that answers "what will the rider pay?" -->
+      <section class="rp-preview" aria-live="polite">
+        <span class="rd-muted">{{ 'd3.ride.pricing.preview.example' | translate: { km: preview().km, min: preview().minutes } }}</span>
+        <div class="rp-preview-row">
+          @if (formCurrent()) {
+            <s class="rp-preview-old">{{ preview().oldPrice }}<app-ride-riyal></app-ride-riyal></s>
+            <span class="rp-arrow" aria-hidden="true">{{ arrow() }}</span>
+          }
+          <strong class="rp-preview-new">{{ preview().newPrice }}<app-ride-riyal></app-ride-riyal></strong>
+          @if (preview().diffText) { <span class="rp-diff" dir="ltr">{{ preview().diffText }} · {{ preview().pct }}</span> }
+        </div>
+        @if (preview().minimumApplied) { <span class="rd-muted">{{ 'd3.ride.pricing.preview.minApplied' | translate }}</span> }
+      </section>
+
+      <div class="rp-drawer-foot">
+        <!-- Stays clickable: pressing it shows what is missing instead of a silent disabled button. -->
+        <button type="submit" class="rd-btn" [disabled]="saving()">
+          @if (saving()) { <span class="rd-spinner" aria-hidden="true"></span> }
+          {{ 'd3.ride.pricing.form.save' | translate }}
+        </button>
+        <button type="button" class="rd-btn rd-btn-ghost" (click)="closeNew()" [disabled]="saving()">{{ 'd3.ride.pricing.form.cancel' | translate }}</button>
+        <span class="rd-muted rp-foot-hint">{{ 'd3.ride.pricing.form.note' | translate }}</span>
+      </div>
+    </form>
+  </aside>
+}

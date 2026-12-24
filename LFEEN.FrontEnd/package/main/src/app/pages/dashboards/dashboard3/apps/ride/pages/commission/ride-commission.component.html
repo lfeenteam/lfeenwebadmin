@@ -1,0 +1,546 @@
+<section class="rc" [attr.aria-busy]="status() === 'loading'">
+  @if (status() === 'unavailable' || status() === 'forbidden' || status() === 'error') {
+    <div class="rd-card rd-blocker" role="alert">
+      <span class="rd-blocker-icon" [attr.data-tone]="status()" aria-hidden="true">
+        <i-tabler [name]="status() === 'unavailable' ? 'plug-connected-x' : status() === 'forbidden' ? 'lock' : 'alert-triangle'" class="icon-24"></i-tabler>
+      </span>
+      <h2>{{ 'd3.ride.commission.blocker.' + status() + '.title' | translate }}</h2>
+      <p>{{ 'd3.ride.commission.blocker.' + status() + '.text' | translate }}</p>
+      @if (status() === 'forbidden') {
+        <span class="rc-perm">RidePricing.View</span>
+      } @else {
+        <button type="button" class="rd-btn" (click)="load()">
+          <i-tabler name="refresh" class="icon-16" aria-hidden="true"></i-tabler>{{ 'd3.ride.commission.retry' | translate }}
+        </button>
+      }
+    </div>
+  } @else {
+    <div class="rc-inner">
+      <!-- ═════ Header ═════ -->
+      <header class="rc-head">
+        <div class="rc-titles">
+          <div class="rc-title-row">
+            <h2 class="rc-title">{{ 'd3.ride.commission.title' | translate }}</h2>
+            @if (localData) { <span class="rd-pill is-warn">{{ 'd3.ride.commission.localData' | translate }}</span> }
+          </div>
+          <p class="rc-subtitle">{{ 'd3.ride.commission.subtitle' | translate }}</p>
+        </div>
+        <div class="rc-head-actions">
+          @if (canManage()) {
+            <button type="button" class="rd-btn" (click)="openNew(selected().zone || null, null)" [disabled]="status() === 'loading'">
+              <i-tabler name="plus" class="icon-16" aria-hidden="true"></i-tabler>{{ 'd3.ride.commission.new' | translate }}
+            </button>
+          } @else {
+            <span class="rc-viewonly" [attr.title]="'d3.ride.commission.needsPermission' | translate">
+              <i-tabler name="lock" class="icon-16" aria-hidden="true"></i-tabler>{{ 'd3.ride.commission.viewOnly' | translate }}
+            </span>
+          }
+        </div>
+      </header>
+
+      @if (status() === 'loading') {
+        <div class="rc-summary" aria-hidden="true">
+          @for (s of [1, 2, 3, 4]; track s) { <div class="rc-summary-item"><span class="rd-skel" style="width: 50%"></span><span class="rd-skel" style="width: 35%; height: 22px"></span></div> }
+        </div>
+        <div class="rd-card rc-skeleton" aria-hidden="true">
+          @for (s of [1, 2, 3]; track s) { <span class="rd-skel" style="height: 64px; border-radius: 12px"></span> }
+        </div>
+      } @else {
+        @if (!hasPlatformDefault()) {
+          <div class="rd-alert rc-default-alert" role="alert">
+            <i-tabler name="alert-triangle" class="icon-16" aria-hidden="true"></i-tabler>
+            <span><strong>{{ 'd3.ride.commission.noDefault.title' | translate }}</strong> {{ 'd3.ride.commission.noDefault.text' | translate }}</span>
+            @if (canManage()) {
+              <button type="button" class="rd-btn rd-btn-sm" (click)="openNew(null, null)">{{ 'd3.ride.commission.noDefault.add' | translate }}</button>
+            }
+          </div>
+        }
+
+        <!-- ═════ Summary ═════ -->
+        <section class="rc-summary" [class.is-missing]="!platformDefault()" [attr.aria-label]="'d3.ride.commission.summary.label' | translate">
+          <div class="rc-summary-item">
+            <span class="rc-summary-label">{{ 'd3.ride.commission.summary.default' | translate }}</span>
+            @if (platformDefault(); as d) {
+              <span class="rc-summary-value">{{ percent(d.percent) }} <small class="rc-ver">v{{ d.version }}</small></span>
+              <span class="rc-summary-sub">{{ 'd3.ride.commission.summary.since' | translate: { date: startText(d) } }}@if (termsShort(d)) { · {{ termsShort(d) }} }</span>
+            } @else {
+              <span class="rc-summary-value is-bad">{{ 'd3.ride.commission.summary.none' | translate }}</span>
+              <span class="rc-summary-sub">{{ 'd3.ride.commission.summary.emptyCells' | translate: { n: summary().empty, total: summary().cells } }}</span>
+            }
+          </div>
+          <div class="rc-summary-item">
+            <span class="rc-summary-label">{{ 'd3.ride.commission.summary.narrower' | translate }}</span>
+            <span class="rc-summary-value">{{ summary().narrower }}</span>
+            <span class="rc-summary-sub">{{ 'd3.ride.commission.summary.covers' | translate: { n: summary().covered, total: summary().cells } }}</span>
+          </div>
+          <div class="rc-summary-item">
+            <span class="rc-summary-label">{{ 'd3.ride.commission.summary.scheduled' | translate }}</span>
+            <span class="rc-summary-value">{{ summary().scheduled }}</span>
+            <span class="rc-summary-sub">{{ summary().nearest ? ('d3.ride.commission.summary.nearest' | translate: { date: summary().nearest }) : '—' }}</span>
+          </div>
+          <div class="rc-summary-item">
+            <span class="rc-summary-label">{{ 'd3.ride.commission.summary.range' | translate }}</span>
+            <span class="rc-summary-value" dir="ltr">{{ summary().range ? percent(summary().range!.min) + ' – ' + percent(summary().range!.max) : '—' }}</span>
+            <span class="rc-summary-sub">{{ 'd3.ride.commission.summary.rangeHint' | translate }}</span>
+          </div>
+        </section>
+
+        <!-- ═════ Tabs ═════ -->
+        <div class="rc-tabs-row">
+          <div class="rc-tabs" role="tablist">
+            <button type="button" role="tab" class="rc-tab" id="rc-tab-coverage" [attr.aria-selected]="tab() === 'coverage'" aria-controls="rc-pane-coverage" (click)="setTab('coverage')">
+              {{ 'd3.ride.commission.tabs.coverage' | translate }}
+            </button>
+            <button type="button" role="tab" class="rc-tab" id="rc-tab-rules" [attr.aria-selected]="tab() === 'rules'" aria-controls="rc-pane-rules" (click)="setTab('rules')">
+              {{ 'd3.ride.commission.tabs.rules' | translate }} <span class="rc-tab-count">{{ scopeCount() }}</span>
+            </button>
+          </div>
+          @if (tab() === 'coverage') {
+            <div class="rp-seg rc-seg" role="group" [attr.aria-label]="'d3.ride.commission.matrix.show' | translate">
+              <button type="button" class="rp-seg-btn" [class.is-on]="mode() === 'percent'" [attr.aria-pressed]="mode() === 'percent'" (click)="setMode('percent')">{{ 'd3.ride.commission.matrix.percent' | translate }}</button>
+              <button type="button" class="rp-seg-btn" [class.is-on]="mode() === 'trip'" [attr.aria-pressed]="mode() === 'trip'" (click)="setMode('trip')">{{ 'd3.ride.commission.matrix.trip' | translate: { fare: exampleFare } }}<app-ride-riyal></app-ride-riyal></button>
+            </div>
+          } @else {
+            <div class="rp-seg rc-seg" role="group" [attr.aria-label]="'d3.ride.commission.rules.filter' | translate">
+              <button type="button" class="rp-seg-btn" [class.is-on]="group() === ''" [attr.aria-pressed]="group() === ''" (click)="setGroup('')">{{ 'd3.ride.commission.rules.all' | translate }}</button>
+              @for (s of scopes; track s) {
+                <button type="button" class="rp-seg-btn" [class.is-on]="group() === s" [attr.aria-pressed]="group() === s" (click)="setGroup(s)">{{ 'd3.ride.commission.groups.' + s + '.title' | translate }}</button>
+              }
+            </div>
+          }
+        </div>
+
+        @if (tab() === 'coverage') {
+          <!-- ═════ Coverage: zones × categories ═════ -->
+          <div class="rc-cov" id="rc-pane-coverage" role="tabpanel" aria-labelledby="rc-tab-coverage">
+            <section class="rd-card rc-mx-card" [class.is-refreshing]="refreshing()">
+              <div class="rc-mx-bar">
+                <label class="rc-search">
+                  <i-tabler name="search" class="icon-16" aria-hidden="true"></i-tabler>
+                  <input type="search" [value]="search()" (input)="setSearch($any($event.target).value)" [attr.aria-label]="'d3.ride.commission.matrix.search' | translate" [placeholder]="'d3.ride.commission.matrix.search' | translate">
+                </label>
+                <label class="rc-check">
+                  <input type="checkbox" [checked]="exceptionsOnly()" (change)="setExceptionsOnly($any($event.target).checked)">
+                  <span>{{ 'd3.ride.commission.matrix.exceptionsOnly' | translate }}</span>
+                </label>
+                <span class="rd-muted rc-mx-count">{{ 'd3.ride.commission.matrix.count' | translate: { z: matrix().rows.length, zt: zones().length, c: matrix().shown.length, ct: categories().length } }}</span>
+              </div>
+
+              @if (!zones().length || !categories().length) {
+                <div class="rc-empty">
+                  <strong>{{ 'd3.ride.commission.matrix.noOptions' | translate }}</strong>
+                  <span class="rd-muted">{{ 'd3.ride.commission.matrix.noOptionsHint' | translate }}</span>
+                </div>
+              } @else {
+                <div class="rc-mx-wrap">
+                  <table class="rc-mx" [style.min-width.px]="(matrix().shown.length + (matrix().rest.length ? 2 : 1)) * 116">
+                    <caption class="rd-sr">{{ 'd3.ride.commission.matrix.caption' | translate }}</caption>
+                    <thead>
+                      <tr>
+                        <th class="rc-mx-zone" scope="col"><span class="rd-sr">{{ 'd3.ride.commission.fields.zone' | translate }}</span></th>
+                        @for (c of matrix().shown; track c) { <th scope="col">{{ categoryName(c) }}</th> }
+                        @if (matrix().rest.length) {
+                          <th scope="col">
+                            <button type="button" class="rc-colmore" (click)="setExceptionsOnly(false)" [attr.title]="categoryNames(matrix().rest)">
+                              {{ 'd3.ride.commission.matrix.otherCategories' | translate: { n: matrix().rest.length } }} <span>{{ 'd3.ride.commission.matrix.showAll' | translate }}</span>
+                            </button>
+                          </th>
+                        }
+                      </tr>
+                    </thead>
+                    <tbody>
+                      @for (row of matrix().rows; track row.zone) {
+                        <tr>
+                          <th class="rc-mx-zone" scope="row">{{ zoneName(row.zone) }}</th>
+                          @for (cell of row.cells; track cell.category) {
+                            <td>
+                              <button type="button" class="rc-cell" [class.is-own]="cell.own" [class.is-none]="!cell.rule" [class.is-on]="cell.selected" [class.is-hit]="cell.hit"
+                                      [attr.aria-pressed]="cell.selected" (click)="selectCell(cell.zone, cell.category)"
+                                      [attr.aria-label]="zoneName(cell.zone) + ' · ' + categoryName(cell.category) + ': ' + cell.value + ' · ' + cell.source">
+                                @if (cell.scheduled) { <i class="rc-cell-dot" [attr.title]="'d3.ride.commission.matrix.scheduled' | translate"></i> }
+                                <span class="rc-cell-v"><bdi dir="ltr">{{ cell.value }}</bdi>@if (mode() === 'trip' && cell.rule) {<app-ride-riyal></app-ride-riyal>}</span>
+                                <span class="rc-cell-d">{{ cell.detail || ' ' }}</span>
+                                <span class="rc-cell-s">{{ cell.source }}</span>
+                              </button>
+                            </td>
+                          }
+                          @if (row.rest; as cell) {
+                            <td>
+                              <button type="button" class="rc-cell is-rest" [class.is-none]="!cell.rule" [class.is-on]="cell.selected" [class.is-hit]="cell.hit"
+                                      [attr.aria-pressed]="cell.selected" (click)="selectCell(cell.zone, cell.category)"
+                                      [attr.aria-label]="zoneName(cell.zone) + ' · ' + ('d3.ride.commission.matrix.otherCategories' | translate: { n: matrix().rest.length }) + ': ' + cell.value">
+                                @if (cell.scheduled) { <i class="rc-cell-dot" [attr.title]="'d3.ride.commission.matrix.scheduled' | translate"></i> }
+                                <span class="rc-cell-v"><bdi dir="ltr">{{ cell.value }}</bdi>@if (mode() === 'trip' && cell.rule) {<app-ride-riyal></app-ride-riyal>}</span>
+                                <span class="rc-cell-d">{{ cell.detail || ' ' }}</span>
+                                <span class="rc-cell-s">{{ cell.source }}</span>
+                              </button>
+                            </td>
+                          }
+                        </tr>
+                      } @empty {
+                        <tr><td [attr.colspan]="matrix().shown.length + (matrix().rest.length ? 2 : 1)"><div class="rc-empty is-inline">{{ 'd3.ride.commission.matrix.noZone' | translate }}</div></td></tr>
+                      }
+                      @if (hiddenZones().length) {
+                        <tr>
+                          <td [attr.colspan]="matrix().shown.length + (matrix().rest.length ? 2 : 1)">
+                            <button type="button" class="rc-rowmore" (click)="setExceptionsOnly(false)">
+                              <span>
+                                <strong>{{ 'd3.ride.commission.matrix.otherZones' | translate: { n: hiddenZones().length } }}</strong>
+                                {{ 'd3.ride.commission.matrix.otherZonesHint' | translate }}
+                                @if (matrix().hiddenHits) { · <b class="rc-warn">{{ 'd3.ride.commission.matrix.hiddenHits' | translate: { n: matrix().hiddenHits } }}</b> }
+                              </span>
+                              <span class="rc-link">{{ 'd3.ride.commission.matrix.showAll' | translate }}</span>
+                            </button>
+                          </td>
+                        </tr>
+                      }
+                    </tbody>
+                  </table>
+                </div>
+              }
+
+              <div class="rc-legend">
+                <span><i class="rc-sw is-own"></i>{{ 'd3.ride.commission.legend.own' | translate }}</span>
+                <span><i class="rc-sw"></i>{{ 'd3.ride.commission.legend.inherited' | translate }}</span>
+                <span><i class="rc-sw is-dot"></i>{{ 'd3.ride.commission.legend.scheduled' | translate }}</span>
+                @if (summary().empty) { <span><i class="rc-sw is-none"></i>{{ 'd3.ride.commission.legend.none' | translate }}</span> }
+              </div>
+            </section>
+
+            <!-- The chosen cell, explained -->
+            @if (inspector(); as ins) {
+              <aside class="rd-card rc-insp" aria-live="polite">
+                <div>
+                  <span class="rc-eyebrow">{{ 'd3.ride.commission.inspector.title' | translate }}</span>
+                  @if (ins.rest) {
+                    <h3>{{ zoneName(ins.zone) }} · {{ 'd3.ride.commission.matrix.otherCategories' | translate: { n: ins.rest.length } }}</h3>
+                    <p class="rc-insp-sub">{{ 'd3.ride.commission.inspector.restHint' | translate: { names: categoryNames(ins.rest) } }}</p>
+                  } @else {
+                    <h3>{{ zoneName(ins.zone) }} · {{ categoryName(ins.category) }}</h3>
+                  }
+                </div>
+                <div>
+                  <div class="rc-insp-big" dir="ltr">{{ ins.rule ? percent(ins.rule.percent) : '0%' }}</div>
+                  <p class="rc-insp-sub">
+                    @if (ins.rule; as r) {
+                      {{ ins.own ? ('d3.ride.commission.inspector.own' | translate) : ('d3.ride.commission.inspector.from' | translate: { from: r.scopeKey === 'platform' ? ('d3.ride.commission.scope.platform' | translate) : scopeName(r.zoneCode, r.categoryKey) }) }}
+                      · v{{ r.version }}@if (termsShort(r)) { · {{ termsShort(r) }} }
+                    } @else {
+                      {{ 'd3.ride.commission.inspector.none' | translate }}
+                    }
+                  </p>
+                </div>
+                <div>
+                  <span class="rc-eyebrow">{{ 'd3.ride.commission.inspector.order' | translate }}</span>
+                  <ol class="rc-ladder">
+                    @for (step of ins.ladder; track step.scope) {
+                      <li [class]="'is-' + step.state">
+                        <i class="rc-ladder-mk" aria-hidden="true"></i>
+                        <span>{{ step.label }}</span>
+                        <span class="rc-ladder-v">
+                          @if (step.rule) { <span dir="ltr">{{ percent(step.rule.percent) }}</span> <small>v{{ step.rule.version }}</small> } @else { {{ 'd3.ride.commission.inspector.noRule' | translate }} }
+                        </span>
+                      </li>
+                    }
+                  </ol>
+                </div>
+                <dl class="rc-mini">
+                  <div><dt>{{ 'd3.ride.commission.inspector.tripBeforeVat' | translate: { fare: exampleFare } }}<app-ride-riyal></app-ride-riyal> · {{ 'd3.ride.commission.inspector.beforeVat' | translate }}</dt><dd>{{ riyals(ins.trip.fareExcludingVatHalalas) }}<app-ride-riyal></app-ride-riyal></dd></div>
+                  <div><dt>{{ 'd3.ride.commission.preview.commission' | translate }}</dt><dd>{{ riyals(ins.trip.commissionHalalas) }}<app-ride-riyal></app-ride-riyal></dd></div>
+                  <div class="is-net"><dt>{{ 'd3.ride.commission.preview.net' | translate }}</dt><dd>{{ riyals(ins.trip.driverNetHalalas) }}<app-ride-riyal></app-ride-riyal></dd></div>
+                </dl>
+                @for (s of ins.scheduled; track s.id) {
+                  <p class="rc-insp-next">
+                    <i-tabler name="clock" class="icon-16" aria-hidden="true"></i-tabler>
+                    <span>{{ 'd3.ride.commission.inspector.next' | translate: { date: startText(s), scope: scopeName(s.zoneCode, s.categoryKey), percent: percent(s.percent), v: s.version } }}</span>
+                  </p>
+                }
+                @if (canManage() && !ins.rest) {
+                  <button type="button" class="rd-btn rd-btn-ghost rc-insp-add" (click)="openNew(ins.zone, ins.category)">
+                    <i-tabler name="plus" class="icon-16" aria-hidden="true"></i-tabler>
+                    {{ (ins.own ? 'd3.ride.commission.inspector.newVersion' : 'd3.ride.commission.inspector.addOwn') | translate }}
+                  </button>
+                }
+              </aside>
+            }
+          </div>
+        } @else {
+          <!-- ═════ Rules, grouped by scope ═════ -->
+          <div class="rc-groups" id="rc-pane-rules" role="tabpanel" aria-labelledby="rc-tab-rules" [class.is-refreshing]="refreshing()">
+            @for (g of groups(); track g.scope) {
+              <section class="rc-group" [attr.aria-labelledby]="'rc-g-' + g.scope">
+                <div class="rc-group-head">
+                  <h3 [id]="'rc-g-' + g.scope">{{ 'd3.ride.commission.groups.' + g.scope + '.title' | translate }}</h3>
+                  <span class="rd-muted">{{ 'd3.ride.commission.groups.' + g.scope + '.hint' | translate }}</span>
+                </div>
+                <div class="rd-card rc-list">
+                  @for (e of g.entries; track e.id) {
+                    <div class="rc-entry" [attr.data-scope]="e.id">
+                      <div class="rc-row">
+                        <span class="rc-name">
+                          <strong>{{ scopeName(e.rule.zoneCode, e.rule.categoryKey) }}</strong>
+                          <span class="rd-muted">{{ 'd3.ride.commission.rules.versions' | translate: { n: e.history.length } }}</span>
+                        </span>
+                        <span class="rc-terms">
+                          <b dir="ltr">{{ percent(e.rule.percent) }}</b>
+                          <span>{{ 'd3.ride.commission.fields.fixedShort' | translate }} <b>{{ e.rule.fixedHalalas ? riyals(e.rule.fixedHalalas) : '—' }}</b></span>
+                          <span>{{ 'd3.ride.commission.fields.minimumShort' | translate }} <b>{{ e.rule.minimumHalalas ? riyals(e.rule.minimumHalalas) : '—' }}</b></span>
+                          <span>{{ 'd3.ride.commission.fields.maximumShort' | translate }} <b>{{ e.rule.maximumHalalas !== null ? riyals(e.rule.maximumHalalas) : ('d3.ride.commission.fields.noCap' | translate) }}</b></span>
+                        </span>
+                        <span class="rc-states">
+                          @if (e.current) {
+                            <span class="rd-pill is-ok">{{ 'd3.ride.commission.state.current' | translate }} · v{{ e.current.version }}</span>
+                          } @else {
+                            <span class="rd-pill">{{ 'd3.ride.commission.rules.notStarted' | translate }}</span>
+                          }
+                          @if (e.next) { <span class="rd-pill is-info">{{ 'd3.ride.commission.rules.nextOn' | translate: { v: e.next.version, date: startText(e.next) } }}</span> }
+                        </span>
+                        <span class="rc-meta">
+                          <b>{{ e.current ? ('d3.ride.commission.rules.reach' | translate: { n: e.reach }) : ('d3.ride.commission.rules.noReach' | translate) }}</b>
+                          <span>{{ e.rule.createdBy || '—' }} · {{ startText(e.rule) }}</span>
+                        </span>
+                        <span class="rc-acts">
+                          <button type="button" class="rd-btn rd-btn-sm rd-btn-ghost" [attr.aria-expanded]="e.open" (click)="toggleHistory(e.id)">
+                            {{ 'd3.ride.commission.rules.history' | translate }}
+                            <i-tabler [name]="e.open ? 'chevron-up' : 'chevron-down'" class="icon-14" aria-hidden="true"></i-tabler>
+                          </button>
+                          @if (canManage()) {
+                            <button type="button" class="rd-btn rd-btn-sm" (click)="openNew(e.rule.zoneCode, e.rule.categoryKey)">{{ 'd3.ride.commission.rules.newVersion' | translate }}</button>
+                          }
+                        </span>
+                      </div>
+                      @if (e.open) {
+                        <ol class="rc-history">
+                          @for (h of e.history; track h.rule.id) {
+                            <li [class]="'is-' + h.state">
+                              <span class="rc-ver">v{{ h.rule.version }}</span>
+                              <span class="rc-changes">
+                                @for (c of h.changes; track c.field) {
+                                  <span class="rc-chip"><i>{{ 'd3.ride.commission.fields.' + c.field + 'Short' | translate }}</i> <span dir="ltr">{{ c.from }}</span> {{ arrow() }} <span dir="ltr">{{ c.to }}</span></span>
+                                } @empty {
+                                  <span class="rc-chip">{{ (h.first ? 'd3.ride.commission.rules.first' : 'd3.ride.commission.rules.noChange') | translate }}</span>
+                                }
+                              </span>
+                              <span class="rc-history-meta">
+                                <span class="rd-pill" [class.is-ok]="h.state === 'current'" [class.is-info]="h.state === 'scheduled'">{{ stateLabel(h.state) }}</span>
+                                {{ startText(h.rule) }} · {{ h.rule.createdBy || '—' }}
+                              </span>
+                            </li>
+                          }
+                        </ol>
+                      }
+                    </div>
+                  } @empty {
+                    <div class="rc-empty is-inline">
+                      <span [class.rc-bad]="g.scope === 'platform'">{{ (g.scope === 'platform' ? 'd3.ride.commission.noDefault.text' : 'd3.ride.commission.rules.emptyGroup') | translate }}</span>
+                      @if (canManage() && g.scope === 'platform') {
+                        <button type="button" class="rd-btn rd-btn-sm" (click)="openNew(null, null)">{{ 'd3.ride.commission.noDefault.add' | translate }}</button>
+                      }
+                    </div>
+                  }
+                </div>
+              </section>
+            }
+          </div>
+        }
+
+        <p class="rc-foot-note">
+          <i-tabler name="info-circle" class="icon-16" aria-hidden="true"></i-tabler>
+          <span>{{ 'd3.ride.commission.notes.fixedOnTrip' | translate }}</span>
+        </p>
+      }
+    </div>
+  }
+</section>
+
+<!-- ═════ New version: side drawer ═════ -->
+@if (drawerOpen()) {
+  <div class="rd-scrim rc-scrim" aria-hidden="true" (click)="closeNew()"></div>
+  <aside class="rc-drawer" role="dialog" aria-modal="true" aria-labelledby="rc-new-title" cdkTrapFocus [cdkTrapFocusAutoCapture]="true">
+    <div class="rc-drawer-head">
+      <span class="rd-dialog-titles">
+        <h2 id="rc-new-title">{{ (formCurrent().nextVersion > 1 ? 'd3.ride.commission.form.titleVersion' : 'd3.ride.commission.form.title') | translate }}</h2>
+        <span class="rd-dialog-sub">{{ 'd3.ride.commission.form.subtitle' | translate }}</span>
+      </span>
+      <button type="button" class="rd-icon-btn" (click)="closeNew()" [disabled]="saving()" [attr.aria-label]="'d3.ride.commission.close' | translate">
+        <i-tabler name="x" class="icon-16" aria-hidden="true"></i-tabler>
+      </button>
+    </div>
+
+    <form class="rc-drawer-body" novalidate (submit)="$event.preventDefault(); save()">
+      @if (formError(); as fe) {
+        @if (fe.target === 'general' || fe.target === 'scope' || fe.target === 'conflict' || fe.target === 'amounts') {
+          <p class="rd-alert" role="alert" tabindex="-1">
+            <i-tabler name="alert-triangle" class="icon-16" aria-hidden="true"></i-tabler><span>{{ fe.key | translate }}</span>
+          </p>
+        }
+      }
+
+      <div class="rc-grid-2">
+        <div class="rc-field">
+          <span class="rc-label" id="rc-form-zone">{{ 'd3.ride.commission.fields.zone' | translate }}</span>
+          <button type="button" class="rt-pill rc-pill-full" [matMenuTriggerFor]="formZoneMenu" [disabled]="saving()" aria-labelledby="rc-form-zone rc-form-zone-value">
+            <span id="rc-form-zone-value" class="rc-pill-text">{{ form().zone ? zoneName(form().zone) : ('d3.ride.commission.fields.allZones' | translate) }}</span>
+            <i-tabler name="chevron-down" class="icon-14 rt-pill-caret" aria-hidden="true"></i-tabler>
+          </button>
+          <mat-menu #formZoneMenu="matMenu" class="rt-menu-panel is-scroll">
+            <button mat-menu-item class="rt-menu-item" (click)="setFormScope('zone', '')">
+              <span class="rt-menu-text">{{ 'd3.ride.commission.fields.allZones' | translate }}</span>
+              @if (!form().zone) { <i-tabler name="check" class="icon-16" aria-hidden="true"></i-tabler> }
+            </button>
+            @for (z of zones(); track z.code) {
+              <button mat-menu-item class="rt-menu-item" (click)="setFormScope('zone', z.code)">
+                <span class="rt-menu-text">{{ zoneName(z.code) }}</span>
+                @if (z.code === form().zone) { <i-tabler name="check" class="icon-16" aria-hidden="true"></i-tabler> }
+              </button>
+            }
+          </mat-menu>
+        </div>
+        <div class="rc-field">
+          <span class="rc-label" id="rc-form-cat">{{ 'd3.ride.commission.fields.category' | translate }}</span>
+          <button type="button" class="rt-pill rc-pill-full" [matMenuTriggerFor]="formCatMenu" [disabled]="saving()" aria-labelledby="rc-form-cat rc-form-cat-value">
+            <span id="rc-form-cat-value" class="rc-pill-text">{{ form().category ? categoryName(form().category) : ('d3.ride.commission.fields.allCategories' | translate) }}</span>
+            <i-tabler name="chevron-down" class="icon-14 rt-pill-caret" aria-hidden="true"></i-tabler>
+          </button>
+          <mat-menu #formCatMenu="matMenu" class="rt-menu-panel is-scroll">
+            <button mat-menu-item class="rt-menu-item" (click)="setFormScope('category', '')">
+              <span class="rt-menu-text">{{ 'd3.ride.commission.fields.allCategories' | translate }}</span>
+              @if (!form().category) { <i-tabler name="check" class="icon-16" aria-hidden="true"></i-tabler> }
+            </button>
+            @for (c of categories(); track c.code) {
+              <button mat-menu-item class="rt-menu-item" (click)="setFormScope('category', c.code)">
+                <span class="rt-menu-text">{{ categoryName(c.code) }}</span>
+                @if (c.code === form().category) { <i-tabler name="check" class="icon-16" aria-hidden="true"></i-tabler> }
+              </button>
+            }
+          </mat-menu>
+        </div>
+      </div>
+
+      <div class="rc-scopebox">
+        <strong>{{ 'd3.ride.commission.form.appliesTo' | translate: { scope: scopeName(form().zone || null, form().category || null) } }}</strong>
+        <span>
+          {{ 'd3.ride.commission.scope.' + formScope() | translate }} · {{ 'd3.ride.commission.form.willBe' | translate: { v: formCurrent().nextVersion } }}
+          @if (formCurrent().current; as cur) { · {{ 'd3.ride.commission.form.runningNow' | translate: { v: cur.version, percent: percent(cur.percent) } }} } @else { · {{ 'd3.ride.commission.form.firstInScope' | translate }} }
+        </span>
+      </div>
+
+      <div class="rc-grid-2">
+        <label class="rc-field">
+          <span class="rc-sublabel">{{ 'd3.ride.commission.fields.percent' | translate }}</span>
+          <span class="rp-money" [class.is-bad]="!!showError('percent')">
+            <input type="text" inputmode="decimal" [value]="form().percent" (input)="setField('percent', $any($event.target).value)"
+                   [attr.aria-invalid]="!!showError('percent')" [disabled]="saving()" autocomplete="off" dir="ltr">
+            <span class="rc-unit">%</span>
+          </span>
+          @if (showError('percent'); as k) { <span class="rd-err" role="alert">{{ 'd3.ride.commission.errors.' + k | translate }}</span> }
+        </label>
+        @for (f of amountFields; track f) {
+          <label class="rc-field">
+            <span class="rc-sublabel">{{ 'd3.ride.commission.fields.' + f | translate }}</span>
+            <span class="rp-money" [class.is-bad]="!!showError(f)">
+              <input type="text" inputmode="decimal" [value]="form()[f]" (input)="setField(f, $any($event.target).value)"
+                     [placeholder]="f === 'maximum' ? ('d3.ride.commission.fields.noCap' | translate) : '0.00'"
+                     [attr.aria-invalid]="!!showError(f)" [disabled]="saving()" autocomplete="off" dir="ltr">
+              <app-ride-riyal></app-ride-riyal>
+            </span>
+            @if (showError(f); as k) { <span class="rd-err" role="alert">{{ 'd3.ride.commission.errors.' + k | translate }}</span> }
+          </label>
+        }
+      </div>
+      <span class="rd-muted rc-formula">{{ 'd3.ride.commission.form.formula' | translate }}</span>
+
+      <fieldset class="rc-fieldset">
+        <legend class="rc-label">{{ 'd3.ride.commission.form.when' | translate }}</legend>
+        <div class="rp-seg" role="radiogroup">
+          <button type="button" role="radio" class="rp-seg-btn" [class.is-on]="form().when === 'now'" [attr.aria-checked]="form().when === 'now'" (click)="setWhen('now')" [disabled]="saving()">{{ 'd3.ride.commission.form.now' | translate }}</button>
+          <button type="button" role="radio" class="rp-seg-btn" [class.is-on]="form().when === 'later'" [attr.aria-checked]="form().when === 'later'" (click)="setWhen('later')" [disabled]="saving()">{{ 'd3.ride.commission.form.later' | translate }}</button>
+        </div>
+        @if (form().when === 'later') {
+          <div class="rc-when-row">
+            <button type="button" class="rt-pill rc-pill-full" [matMenuTriggerFor]="atDayMenu" #atDayTrigger="matMenuTrigger" [disabled]="saving()"
+                    [attr.aria-label]="'d3.ride.commission.form.at' | translate"
+                    [attr.aria-invalid]="formError()?.target === 'effectiveFrom' || (touched() && effectiveFromUtc() === '')">
+              <i-tabler name="calendar" class="icon-16" aria-hidden="true"></i-tabler>
+              <span class="rc-pill-text">{{ atDay() ? dayLabel(atDay()) : '—' }}</span>
+            </button>
+            <mat-menu #atDayMenu="matMenu" class="single-date-calendar-menu cardWithShadow" yPosition="above">
+              <ng-template matMenuContent>
+                <app-single-date-calendar (click)="$event.stopPropagation()" [value]="atDay() || null" [minDate]="todayRiyadh()"
+                                          (dateSelected)="setAtDay($event); atDayTrigger.closeMenu()"></app-single-date-calendar>
+              </ng-template>
+            </mat-menu>
+            <button type="button" class="rt-pill rc-time-pill" [matMenuTriggerFor]="atTimeMenu" [disabled]="saving()"
+                    [attr.aria-label]="('d3.ride.commission.form.time' | translate) + ': ' + atTime()">
+              <i-tabler name="clock" class="icon-16" aria-hidden="true"></i-tabler>
+              <span class="rt-pill-value" dir="ltr">{{ atTime() || '—' }}</span>
+              <i-tabler name="chevron-down" class="icon-14 rt-pill-caret" aria-hidden="true"></i-tabler>
+            </button>
+            <mat-menu #atTimeMenu="matMenu" class="rt-menu-panel is-scroll" yPosition="above">
+              @for (t of times(); track t.value) {
+                <button mat-menu-item class="rt-menu-item" [disabled]="t.past" (click)="setAtTime(t.value)">
+                  <span class="rt-menu-text" dir="ltr">{{ t.value }}</span>
+                  @if (t.value === atTime()) { <i-tabler name="check" class="icon-16" aria-hidden="true"></i-tabler> }
+                </button>
+              }
+            </mat-menu>
+          </div>
+          <span class="rd-muted">{{ 'd3.ride.commission.form.riyadhTime' | translate }}</span>
+          @if (formError()?.target === 'effectiveFrom' || (touched() && effectiveFromUtc() === '')) {
+            <span class="rd-err" role="alert">{{ 'd3.ride.commission.errors.effectiveFromInvalid' | translate }}</span>
+          }
+        }
+      </fieldset>
+
+      <!-- What the rule changes across the matrix -->
+      <p class="rc-impact" [class.is-calm]="!impact().changed.size" aria-live="polite">
+        @if (!draft()) {
+          {{ 'd3.ride.commission.impact.incomplete' | translate }}
+        } @else {
+          <strong>{{ (form().when === 'now' ? 'd3.ride.commission.impact.titleNow' : 'd3.ride.commission.impact.titleLater') | translate }}</strong>
+          {{ 'd3.ride.commission.impact.text' | translate: { reach: impact().reach, changed: impact().changed.size } }}
+          @if (impact().shielded) { {{ 'd3.ride.commission.impact.shielded' | translate: { n: impact().shielded } }} }
+        }
+      </p>
+
+      <!-- An example trip: now (the relay's preview) and after this version -->
+      <section class="rc-preview" aria-live="polite">
+        <div class="rc-preview-head">
+          <span>{{ 'd3.ride.commission.preview.title' | translate: { scope: zoneName(preview().zone) + ' · ' + categoryName(preview().category) } }}</span>
+          <span class="rp-money rc-fare">
+            <input type="text" inputmode="decimal" [value]="exampleFareText()" (input)="setExampleFare($any($event.target).value)" [attr.aria-label]="'d3.ride.commission.preview.fare' | translate" dir="ltr">
+            <app-ride-riyal></app-ride-riyal>
+          </span>
+        </div>
+        <table class="rc-preview-table">
+          <thead><tr><th></th><th>{{ 'd3.ride.commission.preview.now' | translate }}</th><th>{{ 'd3.ride.commission.preview.after' | translate }}</th></tr></thead>
+          <tbody>
+            <tr><td>{{ 'd3.ride.commission.preview.beforeVat' | translate }}</td><td>{{ riyals(preview().now.fareExcludingVatHalalas) }}</td><td>{{ riyals(preview().after.fareExcludingVatHalalas) }}</td></tr>
+            <tr><td>{{ 'd3.ride.commission.preview.vat' | translate }}</td><td>{{ riyals(preview().now.vatHalalas) }}</td><td>{{ riyals(preview().after.vatHalalas) }}</td></tr>
+            <tr><td>{{ 'd3.ride.commission.preview.commission' | translate }}</td><td>{{ riyals(preview().now.commissionHalalas) }}</td><td>{{ riyals(preview().after.commissionHalalas) }}</td></tr>
+            <tr class="is-net"><td>{{ 'd3.ride.commission.preview.net' | translate }}</td><td>{{ riyals(preview().now.driverNetHalalas) }}</td><td>{{ riyals(preview().after.driverNetHalalas) }}</td></tr>
+          </tbody>
+        </table>
+        <span class="rc-preview-note">
+          @if (preview().noRule) { {{ 'd3.ride.commission.preview.noRuleNow' | translate }} }
+          @if (!draft()) { {{ 'd3.ride.commission.preview.fixNumbers' | translate }} }
+          @else if (preview().diff === 0) { {{ 'd3.ride.commission.preview.same' | translate }} }
+          @else {
+            {{ (preview().diff > 0 ? 'd3.ride.commission.preview.up' : 'd3.ride.commission.preview.down') | translate }}
+            {{ riyals(preview().diff > 0 ? preview().diff : -preview().diff) }}<app-ride-riyal></app-ride-riyal>{{ (preview().diff > 0 ? 'd3.ride.commission.preview.upTail' : 'd3.ride.commission.preview.downTail') | translate }}
+          }
+        </span>
+      </section>
+
+      <div class="rc-drawer-foot">
+        <!-- Stays clickable: pressing it shows what is missing instead of a silent disabled button. -->
+        <button type="submit" class="rd-btn" [disabled]="saving()">
+          @if (saving()) { <span class="rd-spinner" aria-hidden="true"></span> }
+          {{ 'd3.ride.commission.form.save' | translate }}
+        </button>
+        <button type="button" class="rd-btn rd-btn-ghost" (click)="closeNew()" [disabled]="saving()">{{ 'd3.ride.commission.form.cancel' | translate }}</button>
+        <span class="rd-muted rc-foot-hint">{{ 'd3.ride.commission.form.note' | translate }}</span>
+      </div>
+    </form>
+  </aside>
+}

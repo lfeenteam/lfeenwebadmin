@@ -19,6 +19,11 @@ import { guardDialogDismiss, valueSnapshot } from 'src/app/utils/guard-dialog-di
 const NAME_MAX = 100;
 /** Price and DiscountValue are decimal(18,2): more places would be rounded silently. */
 const MAX_DECIMALS = 2;
+/**
+ * Mirrors the core cap on DurationInDays (Create/Update period option validators). Without it a
+ * typo like 3650000 is saved and activation's AddDays throws after the merchant pays (BUG-3909).
+ */
+export const DURATION_MAX_DAYS = 3650;
 
 export interface PeriodOptionDialogData {
   subscriptionServiceId: number;
@@ -76,6 +81,7 @@ export class PeriodOptionDialogComponent {
 
   readonly presets = PRESETS;
   readonly nameMax = NAME_MAX;
+  readonly durationMax = DURATION_MAX_DAYS;
   readonly atLimit = atLengthLimit;
   readonly isEdit: boolean;
 
@@ -152,9 +158,13 @@ export class PeriodOptionDialogComponent {
   }
 
   // ── Validation (mirrors SUBSCRIPTION_PERIOD_OPTION_*) ──
-  get durationError(): boolean {
+  /** Translation key of the duration's error, or null. */
+  get durationError(): string | null {
     const d = this.durationInDays;
-    return d !== null && !(Number.isInteger(d) && d > 0);
+    if (d === null) return null;
+    if (!(Number.isInteger(d) && d > 0)) return 'd3.periodOption.errors.duration';
+    if (d > DURATION_MAX_DAYS) return 'd3.periodOption.errors.durationMax';
+    return null;
   }
 
   /** Translation key of the price's error, or null. */

@@ -27,12 +27,25 @@ import { LoginService } from './login/login.service';
 import { canViewTeamDepartments } from 'src/app/guards/page-access';
 import { CoreService } from 'src/app/services/core.service';
 import { environment } from 'src/environments/environment';
-
 /** A role's assigned permissions with the stamp the server versions them with (BUG-3697). */
 export interface RolePermissionsState {
   permissions: RolePermission[];
   /** null when the server doesn't return one — saves then go unchecked, as before. */
   concurrencyStamp: string | null;
+  /** TAS-3649 guide: the list's `permissionsVersion` (a number); null when the server sends none. */
+  permissionsVersion: number | null;
+}
+
+/** `permissionsVersion` from a response body (top level, or inside a `data` object), or null. */
+export function readPermissionsVersion(body: unknown): number | null {
+  const b = body as { permissionsVersion?: unknown; data?: unknown } | null | undefined;
+  if (typeof b?.permissionsVersion === 'number' && Number.isFinite(b.permissionsVersion)) return b.permissionsVersion;
+  const data = b?.data;
+  if (data && typeof data === 'object' && !Array.isArray(data)) {
+    const nested = (data as { permissionsVersion?: unknown }).permissionsVersion;
+    if (typeof nested === 'number' && Number.isFinite(nested)) return nested;
+  }
+  return null;
 }
 
 /**
@@ -53,7 +66,9 @@ export function readConcurrencyStamp(body: unknown): string | null {
 
 /**
  * The save was refused because someone else saved the same record since it was loaded
- * (409 CONFLICT). Nothing was written; the caller shows the server's message and reloads.
+ * (409 CONFLICT / ROLE_PERMISSIONS_CONFLICT). Nothing was written; the caller shows the server's
+ * message and reloads. TAS-3649: PERMISSION_DOMAIN_CONCURRENCY_CONFLICT is handled the same way
+ * (the API guide asks for a reload, never an automatic retry).
  */
 export function isConcurrencyConflict(err: unknown): boolean {
   const e = err as { status?: number; error?: { errorCode?: string; code?: string } | null } | null;
@@ -302,6 +317,10 @@ export class DepartmentService {
     return this.http.get<DepartmentRole>(`${this.rolesApiUrl}/${id}`);
   }
 
+  /**
+   * TAS-3649: send the role's current `allowsBothDomains` with every edit — the API reads a missing
+   * value as false, so a plain rename would otherwise try to switch the Host/Ride exemption off.
+   */
   updateRole(id: string, data: RolePayload): Observable<any> {
     return this.http.put(`${this.rolesApiUrl}/${id}`, data);
   }
@@ -321,7 +340,11 @@ export class DepartmentService {
    */
   getRolePermissionsWithVersion(roleId: string): Observable<RolePermissionsState> {
     return this.fetchAllPagesWithEnvelope<RolePermission>(`${this.rolesApiUrl}/${roleId}/permissions`).pipe(
-      map(({ items, first }) => ({ permissions: items, concurrencyStamp: readConcurrencyStamp(first) }))
+      map(({ items, first }) => ({
+        permissions: items,
+        concurrencyStamp: readConcurrencyStamp(first),
+        permissionsVersion: readPermissionsVersion(first)
+      }))
     );
   }
 
@@ -334,11 +357,15 @@ export class DepartmentService {
   replaceRolePermissions(
     roleId: string,
     permissionIds: string[],
-    expectedConcurrencyStamp?: string | null
-  ): Observable<{ success?: boolean; concurrencyStamp?: string | null } | null> {
-    const body: { permissionIds: string[]; expectedConcurrencyStamp?: string } = { permissionIds };
+    expectedConcurrencyStamp?: string | null,
+    expectedPermissionsVersion?: number | null
+  ): Observable<{ success?: boolean; concurrencyStamp?: string | null; permissionsVersion?: number | null } | null> {
+    const body: { permissionIds: string[]; expectedConcurrencyStamp?: string; expectedPermissionsVersion?: number } = { permissionIds };
     if (expectedConcurrencyStamp) body.expectedConcurrencyStamp = expectedConcurrencyStamp;
-    return this.http.put<{ success?: boolean; concurrencyStamp?: string | null } | null>(
+    // TAS-3649 guide (3.5 / 8.2): the API versions a role's permissions as a number; sent only when
+    // the list answered with one, so an older server gets exactly the request it got before.
+    if (typeof expectedPermissionsVersion === 'number') body.expectedPermissionsVersion = expectedPermissionsVersion;
+    return this.http.put<{ success?: boolean; concurrencyStamp?: string | null; permissionsVersion?: number | null } | null>(
       `${this.rolesApiUrl}/${roleId}/permissions`, body
     );
   }

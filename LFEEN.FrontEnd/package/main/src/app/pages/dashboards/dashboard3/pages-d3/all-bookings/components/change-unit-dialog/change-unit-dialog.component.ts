@@ -10,7 +10,7 @@ import { MatSelect } from '@angular/material/select';
 import { ToastrService } from 'ngx-toastr';
 import { Subject, catchError, debounceTime, distinctUntilChanged, map, of, switchMap } from 'rxjs';
 import { BookingService } from '../../services/booking.service';
-import { BookingUnitOption, ChangeBookingUnitResult, PublishedUnitsPage } from '../../interfaces/booking.model';
+import { BookingUnitOption, CHANGE_UNIT_REASON_MAX_LENGTH, ChangeBookingUnitResult, PublishedUnitsPage } from '../../interfaces/booking.model';
 import { formatSarAmount } from 'src/app/utils/locale-format.util';
 import { clampSearch, cleanSearchQuery } from 'src/app/pages/dashboards/dashboard3/utils/search-text.util';
 import { PagedListState, PagedQuery } from 'src/app/pages/dashboards/dashboard3/utils/paged-list-state';
@@ -31,11 +31,12 @@ const ERR = 'd3.bookings.changeUnitDialog.errors.';
 /**
  * errorCodes POST bookings/{id}/change-unit returns (BUG-3894).
  * `unit`: the chosen unit can't take this booking, so the message is shown inline
- * and the admin picks another one. `booking`: the booking itself can't be moved any
- * more, so no other unit would help; a toast is shown and the list is refreshed.
- * Any other code falls back to the generic error toast.
+ * and the admin picks another one. `reason`: the reason is the problem, so the message
+ * is shown under the reason field and the dialog stays open. `booking`: the booking
+ * itself can't be moved any more, so no other unit would help; a toast is shown and
+ * the list is refreshed. Any other code falls back to the generic error toast.
  */
-export const CHANGE_UNIT_ERRORS: Record<string, { key: string; scope: 'unit' | 'booking' }> = {
+export const CHANGE_UNIT_ERRORS: Record<string, { key: string; scope: 'unit' | 'reason' | 'booking' }> = {
   CONFLICT:                           { key: ERR + 'conflict',           scope: 'unit' },
   UNIT_NOT_AVAILABLE:                 { key: ERR + 'unitNotAvailable',   scope: 'unit' },
   BOOKING_ADULT_CAPACITY_EXCEEDED:    { key: ERR + 'adultCapacity',      scope: 'unit' },
@@ -45,6 +46,8 @@ export const CHANGE_UNIT_ERRORS: Record<string, { key: string; scope: 'unit' | '
   LISTING_BANNED:                     { key: 'd3.listingBan.errors.targetUnitBanned', scope: 'unit' },
   FORBIDDEN:                          { key: ERR + 'forbidden',          scope: 'unit' },
   NOT_FOUND:                          { key: ERR + 'notFound',           scope: 'unit' },
+  // BUG-4521: refused before the unit is touched or anyone is notified.
+  CHANGE_UNIT_REASON_TOO_LONG:        { key: ERR + 'reasonTooLong',      scope: 'reason' },
   BOOKING_ALREADY_CHECKED_IN:         { key: ERR + 'alreadyCheckedIn',   scope: 'booking' },
   BOOKING_NOT_CHANGEABLE:             { key: ERR + 'notChangeable',      scope: 'booking' },
 };
@@ -79,6 +82,10 @@ export class ChangeUnitDialogComponent implements OnInit {
   private unitLoad$ = new Subject<PagedQuery>();
   private unitPanelScroll?: { el: HTMLElement; fn: () => void };
   reason = '';
+  /** BUG-4521: the API refuses a longer reason (CHANGE_UNIT_REASON_TOO_LONG). */
+  readonly maxReasonLength = CHANGE_UNIT_REASON_MAX_LENGTH;
+  /** Error shown under the reason field (translated with `max`). */
+  reasonErrorKey: string | null = null;
   submitting = false;
   /** The booking has no property, so no unit can be offered safely. */
   missingProperty = false;
@@ -122,6 +129,19 @@ export class ChangeUnitDialogComponent implements OnInit {
     const picked = this.selectedUnit;
     if (!picked || this.units.some(u => u.id === picked.id)) return this.units;
     return [picked, ...this.units];
+  }
+
+  /** Counted after trimming, like the API. */
+  get reasonLength(): number {
+    return this.reason.trim().length;
+  }
+
+  get reasonTooLong(): boolean {
+    return this.reasonLength > this.maxReasonLength;
+  }
+
+  onReasonChange(): void {
+    this.reasonErrorKey = null;
   }
 
   /** The backend sent the repricing fields (older backends answer without them). */
@@ -237,8 +257,14 @@ export class ChangeUnitDialogComponent implements OnInit {
 
   confirm(): void {
     if (this.selectedUnitId == null || this.submitting || this.missingProperty) return;
+    // Never send a reason the API refuses: the change must not start at all (BUG-4521).
+    if (this.reasonTooLong) {
+      this.reasonErrorKey = ERR + 'reasonTooLong';
+      return;
+    }
     this.submitting = true;
     this.errorKey = null;
+    this.reasonErrorKey = null;
     this.bookingService
       .changeBookingUnit(this.data.bookingId, this.selectedUnitId, this.reason.trim())
       .subscribe({
@@ -266,6 +292,11 @@ export class ChangeUnitDialogComponent implements OnInit {
           if (known.scope === 'unit') {
             // Shown inline next to the picker — the admin needs to choose a different unit.
             this.errorKey = known.key;
+            return;
+          }
+          if (known.scope === 'reason') {
+            // Shown under the reason field — the admin shortens it and confirms again.
+            this.reasonErrorKey = known.key;
             return;
           }
           // The booking can no longer be moved: say why and refresh the list so its real state shows.

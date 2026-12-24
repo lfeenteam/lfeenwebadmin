@@ -554,6 +554,25 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
   }
 
   &.is-off .up-policy__row b { color: var(--d3-ink-500); }
+
+  // BUG-4196: quarter-day discount below half-day — stays at full strength on an "off" card too.
+  &__warn {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    margin-top: 10px;
+    padding: 10px 12px;
+    border: 1px solid var(--d3-amber-200);
+    border-radius: 12px;
+    background: var(--d3-amber-50);
+    color: var(--d3-amber-800, var(--d3-amber-700));
+    font-size: 12px;
+    font-weight: 700;
+    line-height: 1.6;
+    overflow-wrap: anywhere;
+
+    i-tabler { flex: none; margin-top: 2px; }
+  }
 }
 
 :host .up-sub {

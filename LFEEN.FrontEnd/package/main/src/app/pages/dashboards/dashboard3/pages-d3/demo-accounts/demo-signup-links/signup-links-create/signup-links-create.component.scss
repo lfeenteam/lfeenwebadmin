@@ -209,7 +209,7 @@
     border-top: 1px solid var(--d3-slate-100);
     &:first-child { border-top: none; }
 
-    .da-btn.copied { color: var(--d3-green-600); border-color: var(--d3-green-200); background: var(--d3-green-50); }
+    .da-btn.copied { color: var(--d3-green-700); border-color: var(--d3-green-200); background: var(--d3-green-50); } // green-600 on green-50 is 3.15:1 (BUG-4601)
   }
 
   &__n {

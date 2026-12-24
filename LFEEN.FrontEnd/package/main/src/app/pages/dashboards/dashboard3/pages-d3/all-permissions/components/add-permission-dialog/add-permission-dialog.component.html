@@ -38,6 +38,31 @@
         }
       </div>
 
+      <!-- TAS-3743: permission type — chosen on create, shown as text on edit -->
+      <div class="m-b-20">
+        <mat-label class="field-label d-block m-b-8">{{ 'd3.permissionDomain.fieldLabel' | translate }}</mat-label>
+        @if (!data.permission) {
+          <div class="select-wrapper">
+            <mat-select
+              class="bilingual-select"
+              formControlName="domain"
+              disableOptionCentering
+              panelClass="permission-group-select-panel"
+              [aria-label]="'d3.permissionDomain.fieldLabel' | translate">
+              @for (domain of domainOptions; track domain) {
+                <mat-option [value]="domain">{{ domainKey(domain) | translate }}</mat-option>
+              }
+            </mat-select>
+          </div>
+          <p class="dialog-subtitle f-s-12 m-0 m-t-8">{{ 'd3.permissionDomain.fieldHint' | translate }}</p>
+        } @else {
+          <p class="f-s-14 f-w-700 m-0">
+            {{ existingDomain ? (domainKey(existingDomain) | translate) : '—' }}
+          </p>
+          <p class="dialog-subtitle f-s-12 m-0 m-t-4">{{ 'd3.permissionDomain.fieldLocked' | translate }}</p>
+        }
+      </div>
+
       <!-- Code field -->
       <div class="m-b-20">
         <mat-label class="field-label d-block m-b-8">{{ 'd3.addPermissionDialog.codeLabel' | translate }}</mat-label>

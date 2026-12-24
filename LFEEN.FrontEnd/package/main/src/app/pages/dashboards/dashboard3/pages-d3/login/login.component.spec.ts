@@ -5,11 +5,12 @@ import { TranslateModule } from '@ngx-translate/core';
 import { TablerIconsModule } from 'angular-tabler-icons';
 import * as TablerIcons from 'angular-tabler-icons/icons';
 import { ToastrService } from 'ngx-toastr';
-import { NEVER } from 'rxjs';
+import { NEVER, of } from 'rxjs';
 
 import { LoginComponent } from './login.component';
 import { LoginService } from '../../services/login/login.service';
 import { SidebarService } from '../../services/sidebar.service';
+import { PlatformService } from '../../services/platform.service';
 import { CoreService } from '../../../../../services/core.service';
 
 describe('LoginComponent', () => {
@@ -41,6 +42,7 @@ describe('LoginComponent', () => {
         { provide: LoginService, useValue: { loading: signal(false), login } },
         { provide: ToastrService, useValue: jasmine.createSpyObj('ToastrService', ['success']) },
         { provide: SidebarService, useValue: { landingUrl: () => '/' } },
+        { provide: PlatformService, useValue: { load: () => of(null) } },
         { provide: CoreService, useValue: { setOptions: () => undefined } },
       ],
     }).compileComponents();

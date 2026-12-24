@@ -29,7 +29,7 @@ interface FinanceSummaryView {
   nightlyRate: number;
   nights: number;
   baseRent: number;
-  /** Amount the total is below the base rent (0 when it is not). */
+  /** Everything taken off the base rent: the discount plus the early checkout (0 when none). */
   reduction: number;
   /** Part of reduction waived by an early checkout (unused nights); 0 when none. */
   earlyCheckoutReduction: number;
@@ -126,13 +126,22 @@ export class BookingFinanceTabComponent implements OnChanges {
     const baseRent = item.baseRentAmount ?? totalRent;
     const additionalFees = item.additionalFeesAmount ?? 0;
     // An API without discountAmount still lets us close the sum ourselves.
-    const reduction = item.discountAmount ?? Math.max(0, roundMoney(baseRent + additionalFees - totalRent));
-    // Only the API knows a reduction came from an early checkout; without discountReason
-    // (older API, or no early-checkout settlement) the whole reduction keeps its old label.
-    // Capped at the reduction so the rest never goes negative.
-    const earlyCheckoutReduction = item.discountReason === EARLY_CHECKOUT_REASON
-      ? Math.min(reduction, Math.max(0, item.earlyCheckoutReductionAmount ?? reduction))
-      : 0;
+    const discount = item.discountAmount ?? Math.max(0, roundMoney(baseRent + additionalFees - totalRent));
+    const sentEarlyCheckout = Math.max(0, item.earlyCheckoutReductionAmount ?? 0);
+    let reduction = discount;
+    let earlyCheckoutReduction = 0;
+    if (item.discountReason === EARLY_CHECKOUT_REASON) {
+      // Before REL-0925 the early checkout was part of discountAmount, flagged by discountReason.
+      // Capped at the reduction so the rest never goes negative.
+      earlyCheckoutReduction = Math.min(discount, item.earlyCheckoutReductionAmount == null ? discount : sentEarlyCheckout);
+    } else if (sentEarlyCheckout > 0
+      && Math.abs(roundMoney(baseRent - discount + additionalFees - sentEarlyCheckout - totalRent)) < 0.01) {
+      // Since REL-0925 (BUG-4648) discountReason is always null and the early checkout is sent on
+      // its own, next to the real discount: base − discount + fees − early checkout = total.
+      // Shown only when the sum closes that way, so an amount the total does not include is ignored.
+      earlyCheckoutReduction = sentEarlyCheckout;
+      reduction = roundMoney(discount + sentEarlyCheckout);
+    }
     return {
       nightlyRate: item.pricePerNight ?? 0,
       nights: item.nights ?? 0,

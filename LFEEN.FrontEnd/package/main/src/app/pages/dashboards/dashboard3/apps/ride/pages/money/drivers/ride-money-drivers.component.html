@@ -1,0 +1,92 @@
+@if (status() === 'loading' && !data()) {
+  <div class="rs-skeleton" aria-hidden="true"><span class="rd-skel rs-skel-table"></span></div>
+} @else if (status() !== 'ready' && status() !== 'loading') {
+  <div class="rd-card rd-blocker" role="alert">
+    <span class="rd-blocker-icon" [attr.data-tone]="status()" aria-hidden="true">
+      <i-tabler [name]="status() === 'forbidden' ? 'lock' : status() === 'unavailable' ? 'plug-connected-x' : 'alert-triangle'" class="icon-24"></i-tabler>
+    </span>
+    <h2>{{ 'd3.ride.money.blocker.' + status() + '.title' | translate }}</h2>
+    <p>{{ 'd3.ride.money.blocker.' + status() + '.text' | translate }}</p>
+    @if (status() !== 'forbidden') {
+      <button type="button" class="rd-btn" (click)="load()"><i-tabler name="refresh" class="icon-16" aria-hidden="true"></i-tabler>{{ 'd3.ride.money.retry' | translate }}</button>
+    }
+  </div>
+} @else {
+  <section class="rd-card rs-card">
+    <div class="rs-card-head">
+      <div class="rm-segs" role="group" [attr.aria-label]="'d3.ride.money.drivers.filters.label' | translate">
+        @for (f of filters; track f) {
+          <button type="button" [attr.aria-pressed]="filter() === f" (click)="setFilter(f)">{{ filterLabel(f) }}</button>
+        }
+      </div>
+      @if (status() === 'loading') { <span class="rd-spinner is-dark" aria-hidden="true"></span> }
+    </div>
+
+    @if (items().length) {
+      <div class="rs-scroll">
+        <table class="rs-table">
+          <caption class="rd-sr">{{ 'd3.ride.money.drivers.listLabel' | translate }}</caption>
+          <thead>
+            <tr>
+              <th scope="col">{{ 'd3.ride.money.drivers.cols.captain' | translate }}</th>
+              <th scope="col">{{ 'd3.ride.money.drivers.cols.city' | translate }}</th>
+              <th scope="col" class="rm-end">{{ 'd3.ride.money.drivers.cols.balance' | translate }}</th>
+              <th scope="col">{{ 'd3.ride.money.drivers.cols.oldestUnpaid' | translate }}</th>
+              <th scope="col">{{ 'd3.ride.money.drivers.cols.status' | translate }}</th>
+              <th scope="col">{{ 'd3.ride.money.drivers.cols.reports' | translate }}</th>
+              <th scope="col"><span class="rd-sr">{{ 'd3.ride.money.drivers.cols.open' | translate }}</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (d of items(); track d.driverId) {
+              <tr tabindex="0" [attr.aria-label]="'d3.ride.money.drivers.openLedger' | translate: { name: d.name }" (click)="open(d)" (keydown)="onRowKey($event, d)">
+                <td>
+                  <div class="rs-who">
+                    <span class="rs-avatar is-driver" aria-hidden="true">{{ initials(d.name) }}</span>
+                    <span class="rs-who-text"><strong>{{ d.name || '—' }}</strong></span>
+                  </div>
+                </td>
+                <td>{{ city(d.cityCode) }}</td>
+                <td class="rm-end">
+                  <span class="rm-amount" [class.is-neg]="d.balanceHalalas < 0" [class.is-pos]="d.balanceHalalas > 0">{{ sar(d.balanceHalalas) }}</span><app-ride-riyal></app-ride-riyal>
+                  <span class="rm-sub">{{ (d.balanceHalalas < 0 ? 'd3.ride.money.owesLfeen' : d.balanceHalalas > 0 ? 'd3.ride.money.lfeenOwes' : 'd3.ride.money.settled') | translate }}</span>
+                </td>
+                <td>{{ d.owesHalalas > 0 ? day(d.oldestUnpaidAtUtc) : '—' }}</td>
+                <td>
+                  <div class="rm-pills">
+                    <span class="rd-pill" [class]="'rd-pill ' + tone(d.statusKey)">{{ statusLabel(d.statusKey) }}</span>
+                    @if (d.isFlagged) { <span class="rd-pill is-info rm-flag">{{ 'd3.ride.money.flagged' | translate }}</span> }
+                  </div>
+                </td>
+                <td><span class="rm-count"><span class="rm-amount">{{ d.unpaidReportsLast30Days }}</span><span class="rd-muted">{{ 'd3.ride.money.drivers.in30Days' | translate }}</span></span></td>
+                <td><div class="rs-row-actions"><i-tabler name="chevron-left" class="icon-18 rs-go rd-flip" aria-hidden="true"></i-tabler></div></td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    } @else {
+      <div class="rs-empty">
+        <span class="rs-empty-icon" aria-hidden="true"><i-tabler name="users" class="icon-24"></i-tabler></span>
+        <strong>{{ 'd3.ride.money.drivers.empty.title' | translate }}</strong>
+        <span>{{ 'd3.ride.money.drivers.empty.text' | translate }}</span>
+      </div>
+    }
+
+    <div class="rs-foot">
+      <span>{{ 'd3.ride.money.drivers.order' | translate }}</span>
+      @if (pages() > 1) {
+        <nav class="rs-pager" [attr.aria-label]="'d3.ride.money.pager' | translate">
+          <button type="button" class="rd-icon-btn" (click)="goPage(pageNo() - 1)" [disabled]="pageNo() <= 1" [attr.aria-label]="'d3.ride.money.prev' | translate">
+            <i-tabler name="chevron-right" class="icon-16 rd-flip" aria-hidden="true"></i-tabler>
+          </button>
+          <span>{{ 'd3.ride.money.pageOf' | translate: { page: pageNo(), pages: pages() } }}</span>
+          <button type="button" class="rd-icon-btn" (click)="goPage(pageNo() + 1)" [disabled]="pageNo() >= pages()" [attr.aria-label]="'d3.ride.money.next' | translate">
+            <i-tabler name="chevron-left" class="icon-16 rd-flip" aria-hidden="true"></i-tabler>
+          </button>
+        </nav>
+      }
+    </div>
+  </section>
+  <p class="rd-alert is-info"><i-tabler name="info-circle" class="icon-16" aria-hidden="true"></i-tabler>{{ 'd3.ride.money.drivers.flagNote' | translate }}</p>
+}

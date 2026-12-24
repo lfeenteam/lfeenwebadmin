@@ -1,0 +1,59 @@
+@use '../../drivers/drivers-ui' as *;
+@use 'rating-disputes-ui';
+
+// TAS-3679 the rating-disputes tab. The SOS list's styles come first (styleUrls); this file only adds
+// an amber strip (a dispute isn't an emergency), the toolbar, the row stripes and the cells.
+
+.rrd { display: flex; flex-direction: column; gap: 16px; }
+
+.rrd-strip {
+  border-color: $warn-line;
+  background: $warn-soft;
+
+  .rs-strip-icon { background: $warn; }
+  .rs-strip-icon::after { display: none; }
+}
+
+.rrd-skel-strip { height: 64px; border-radius: 16px; }
+
+.rrd-head-actions { display: inline-flex; align-items: center; gap: 8px; margin-inline-start: auto; }
+
+// `.rs-stack span` greys every span in a cell; the pills keep their own colors.
+.rs-stack {
+  > .rrd-reason { color: $sub; font-size: 11.5px; }
+  > .rrd-score.is-low { color: $danger; font-size: 13px; }
+  > .rrd-score.is-mid { color: $warn-text; font-size: 13px; }
+  > .rrd-score.is-high { color: $ok; font-size: 13px; }
+  > .rrd-score.is-none { color: $faint; font-size: 12px; }
+  > .rrd-excl { margin-top: 4px; color: $sub; font-size: 11.5px; }
+  > .rd-muted .rs-ltr { color: inherit; font-size: inherit; }
+}
+
+.rrd-reason-cell {
+  gap: 4px;
+  max-width: 280px;
+
+  strong {
+    display: -webkit-box;
+    overflow: hidden;
+    color: $sub;
+    font-size: 12.5px;
+    font-weight: 600;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
+}
+
+// ── Rows ─────────────────────────────────────────────────────────────────────
+.rrd-table tbody tr.rrd-row {
+  &.is-open td:first-child { box-shadow: inset -4px 0 0 $warn; }
+  &.is-refused td { color: $sub; }
+}
+
+:host-context([dir='ltr']) .rrd-table tbody tr.rrd-row.is-open td:first-child { box-shadow: inset 4px 0 0 $warn; }
+
+.rrd-note { margin: 0; }
+
+@media (max-width: 600px) {
+  .rrd-head-actions { margin-inline-start: 0; }
+}

@@ -1,0 +1,180 @@
+@use '../drivers/drivers-ui' as *;
+
+// TAS-3673 lost items & complaints. The SOS list's styles come first (styleUrls); this file only adds
+// what differs: four counts, an amber strip (a case isn't an emergency), the kind filter, the kind /
+// answer / status pills and the row stripes.
+
+.rsp-kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+
+// ── TAS-3679: the page's two tabs (cases · rating disputes) ──────────────────
+.rsp-sections {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+  border-bottom: 1px solid $line;
+}
+
+.rsp-section {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: -1px;
+  padding: 10px 2px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: none;
+  color: $faint;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: color 160ms $ease, border-color 160ms $ease;
+
+  &:hover { color: $ink; }
+  &:focus-visible { outline: none; border-radius: 6px; box-shadow: var(--d3-focus-ring); }
+  &[aria-selected='true'] { border-bottom-color: $ink; color: $ink; }
+}
+
+.rsp-section-count {
+  display: inline-grid;
+  place-items: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: $danger;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.rsp-strip {
+  border-color: $warn-line;
+  background: $warn-soft;
+
+  .rs-strip-icon { background: $warn; }
+  .rs-strip-icon::after { display: none; }
+}
+
+// ── Kind filter ──────────────────────────────────────────────────────────────
+.rsp-kinds {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  margin-inline-start: auto;
+  padding: 3px;
+  border: 1px solid $line;
+  border-radius: 999px;
+  background: $canvas;
+}
+
+.rsp-kind {
+  height: 28px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: $sub;
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 800;
+  cursor: pointer;
+
+  &:hover { color: $ink; }
+  &:focus-visible { outline: none; box-shadow: var(--d3-focus-ring); }
+  &[aria-pressed='true'] { background: $paper; color: $ink; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08); }
+}
+
+// ── Pills ────────────────────────────────────────────────────────────────────
+.rsp-kind-pill {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 800;
+  white-space: nowrap;
+
+  &.is-lost_item { background: var(--d3-purple-50); color: var(--d3-purple-700); }
+  &.is-complaint { background: $danger-soft; color: $danger; }
+}
+
+.rsp-answer {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  padding: 2px 10px;
+  border: 1px solid $line;
+  border-radius: 999px;
+  color: $sub;
+  font-size: 12px;
+  font-weight: 800;
+  white-space: nowrap;
+
+  &.is-found { border-color: $ok-line; background: $ok-soft; color: $ok; }
+  &.is-not_found { border-color: $danger-line; background: $danger-soft; color: $danger; }
+}
+
+// Status: new = amber (waits for the team), in review = blue, closed = grey.
+.rs-status.rsp-status {
+  &.is-open { border-color: $warn-line; background: $warn-soft; color: $warn-text; }
+  &.is-in_review { border-color: var(--d3-blue-200); background: var(--d3-blue-50); color: var(--d3-blue-700); }
+  &.is-resolved { border-color: $line; background: $soft; color: $sub; }
+}
+
+// ── Rows ─────────────────────────────────────────────────────────────────────
+.rsp-table tbody tr.rsp-row {
+  &.is-open td:first-child { box-shadow: inset -4px 0 0 $warn; }
+  &.is-in_review td:first-child { box-shadow: inset -4px 0 0 var(--d3-blue-700); }
+  &.is-resolved td { color: $sub; }
+}
+
+:host-context([dir='ltr']) .rsp-table tbody tr.rsp-row {
+  &.is-open td:first-child { box-shadow: inset 4px 0 0 $warn; }
+  &.is-in_review td:first-child { box-shadow: inset 4px 0 0 var(--d3-blue-700); }
+}
+
+// The trip number: a link to the trip. Its digits read left to right, but the button sits at the
+// row's start (the right in Arabic) instead of stretching across the cell.
+.rsp-trip-link {
+  align-self: flex-start;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: $ink;
+  font: inherit;
+  font-weight: 900;
+  direction: ltr;
+  unicode-bidi: isolate;
+  text-decoration: underline dotted $line-strong;
+  text-underline-offset: 3px;
+  cursor: pointer;
+
+  &:hover { text-decoration: underline solid $ink; }
+  &:focus-visible { outline: none; border-radius: 4px; box-shadow: var(--d3-focus-ring); }
+}
+
+.rsp-desc {
+  max-width: 300px;
+
+  strong {
+    display: -webkit-box;
+    overflow: hidden;
+    font-weight: 700;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
+}
+
+.rsp-note { margin: 0; }
+
+@media (max-width: 1100px) {
+  .rsp-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 600px) {
+  .rsp-kpis { grid-template-columns: minmax(0, 1fr); }
+  .rsp-kinds { margin-inline-start: 0; }
+}

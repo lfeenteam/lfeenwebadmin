@@ -141,6 +141,8 @@ $graphite: linear-gradient(135deg, #5a5853 0%, #34332f 45%, #1a1a19 100%);
 
   &:focus-within { border-color: var(--d3-ink-900); }
   input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--d3-ink-900); font-family: inherit; font-size: 13px; font-weight: 600; }
+  // BUG-4604: no rule here left the browser default (#757575, 3.89:1 on the dark field).
+  input::placeholder { color: var(--d3-ink-500); }
 }
 
 // One grid for the header row and the facility rows, so the columns line up

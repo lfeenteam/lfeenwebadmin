@@ -25,8 +25,11 @@ import intlTelInput from 'intl-tel-input';
 import type { Iti, SomeOptions, UiTranslations } from 'intl-tel-input';
 import { guardDialogDismiss } from 'src/app/utils/guard-dialog-dismiss.util';
 
-/** Same formats the API accepts: 05XXXXXXXX, 5XXXXXXXX or +9665XXXXXXXX. */
-const SAUDI_MOBILE_REGEX = /^(?:05\d{8}|5\d{8}|\+9665\d{8})$/;
+/**
+ * Same rule as the API (PhoneNumberPattern.IsInternational, BUG-4409): any country, an optional
+ * "+" then 7 to 15 digits. The admin team is in Egypt and Saudi Arabia, so Saudi-only was wrong.
+ */
+const INTERNATIONAL_PHONE_REGEX = /^\+?\d{7,15}$/;
 
 /**
  * Invisible direction/format marks that copying from WhatsApp or Arabic text wraps a number in
@@ -48,11 +51,11 @@ export function normalizeEmployeePhone(value: unknown): string {
     .replace(/[\s\-().]/g, '');
 }
 
-/** The phone is optional (as in the API): empty passes, anything else must be a Saudi mobile number. */
-export function saudiMobileValidator(control: AbstractControl): ValidationErrors | null {
+/** The phone is optional (as in the API): empty passes, anything else must be 7-15 digits (any country). */
+export function internationalPhoneValidator(control: AbstractControl): ValidationErrors | null {
   const value = normalizeEmployeePhone(control.value);
   if (!value) return null;
-  return SAUDI_MOBILE_REGEX.test(value) ? null : { pattern: true };
+  return INTERNATIONAL_PHONE_REGEX.test(value) ? null : { pattern: true };
 }
 
 /** At least one role: Validators.required lets an empty array through. */
@@ -114,6 +117,15 @@ export class AddEmployeeDialogComponent implements OnInit, AfterViewInit, OnDest
   departments: Department[] = [];
   selectedDept: Department | null = null;
 
+  /**
+   * Edit mode: the phone exactly as the server stored it, and the text/country the dialog showed
+   * for it. Older employees have numbers in other formats ("10 13561938", "+2010…"); an untouched
+   * phone is neither re-validated nor rewritten, so changing the role or name still saves (BUG-4409).
+   */
+  private originalPhone = '';
+  private phoneShownByCode = '';
+  private countryShownByCode: string | null = null;
+
   @ViewChild('phoneInputRef') private phoneInputRef!: ElementRef<HTMLInputElement>;
   private iti: Iti | null = null;
   /** Removes the phone sync listener when intl-tel-input is re-created or the dialog closes. */
@@ -166,6 +178,11 @@ export class AddEmployeeDialogComponent implements OnInit, AfterViewInit, OnDest
     'invalid password.': 'كلمة المرور غير صحيحة.',
     'role not found.': 'الدور الوظيفي غير موجود.',
     'validation failed.': 'فشل التحقق من البيانات.',
+    // TAS-3649: only used if the server answers in English despite Accept-Language: ar.
+    'a role or employee cannot hold both lfeen host and ride/driver permissions at the same time.':
+      'لا يمكن أن يجمع الدور أو الموظف بين صلاحيات لفين هوست وصلاحيات رايد في آنٍ واحد.',
+    "you don't have permission to assign an employee a role that combines lfeen host and ride permissions.":
+      'لا تملك صلاحية إسناد دور يجمع بين صلاحيات لفين هوست ورايد إلى موظف.',
   };
 
   translateError(message: string): string {
@@ -184,11 +201,15 @@ export class AddEmployeeDialogComponent implements OnInit, AfterViewInit, OnDest
     public dialogRef: MatDialogRef<AddEmployeeDialogComponent>,
     @Inject(MAT_DIALOG_DATA) public data: { departmentId: string; employee?: Partial<Employee>; fromAllEmployees?: boolean; isSelf?: boolean }
   ) {
+    this.originalPhone = this.phoneShownByCode = this.data.employee?.phoneNumber || '';
     this.employeeForm = this.fb.group({
       fullName: [this.data.employee?.fullName || '', [Validators.required, Validators.minLength(2)]],
       email: [this.data.employee?.email || '', [Validators.required, Validators.email]],
       // Optional: employees without a phone must still be editable (e.g. to change their role).
-      phoneNumber: [this.data.employee?.phoneNumber || '', [saudiMobileValidator]],
+      // Only a number the admin typed is checked; the stored one is kept as is (BUG-4409).
+      phoneNumber: [this.data.employee?.phoneNumber || '', [
+        (control: AbstractControl) => this.isPhoneUnchanged(control.value) ? null : internationalPhoneValidator(control)
+      ]],
       // All the employee's roles, not just the first: the update PUT replaces every role (BUG-4128).
       roleIds: [employeeRoleIds(this.data.employee), atLeastOneRoleValidator],
     });
@@ -281,17 +302,57 @@ export class AddEmployeeDialogComponent implements OnInit, AfterViewInit, OnDest
   /** Same conversion as initPhoneInput: the control holds the national form shown in the input. */
   private applyPhone(number: string): void {
     const control = this.employeeForm.get('phoneNumber');
+    this.originalPhone = number;
     if (!number) {
+      this.phoneShownByCode = '';
+      this.countryShownByCode = this.iti?.getSelectedCountry()?.iso2 ?? null;
       control?.setValue('', { emitEvent: false });
       if (this.phoneInputRef?.nativeElement) this.phoneInputRef.nativeElement.value = '';
       return;
     }
     if (this.iti) {
       this.iti.setNumber(number);
+      this.markPhoneShownByCode(this.phoneInputRef.nativeElement.value);
       control?.setValue(this.phoneInputRef.nativeElement.value, { emitEvent: false });
     } else {
+      this.phoneShownByCode = number;
       control?.setValue(number, { emitEvent: false });
     }
+  }
+
+  /** Remembers what the dialog itself put in the phone field (before setting the control, so the validator sees it). */
+  private markPhoneShownByCode(shown: string): void {
+    this.phoneShownByCode = shown;
+    this.countryShownByCode = this.iti?.getSelectedCountry()?.iso2 ?? null;
+  }
+
+  /** The field still holds the stored number the dialog opened with: the admin didn't change it. */
+  private isPhoneUnchanged(value: unknown): boolean {
+    const shown = normalizeEmployeePhone(this.phoneShownByCode);
+    return !!shown && normalizeEmployeePhone(value) === shown;
+  }
+
+  /**
+   * The phone to send (BUG-4409):
+   * - untouched (same digits, same country): the stored value as is, so old formats aren't rewritten;
+   * - empty: null (removes it, as before);
+   * - typed with "+" or with Saudi Arabia selected: the cleaned number, exactly as before;
+   * - another country selected: the full international number, so the country code isn't lost.
+   */
+  private phoneForSubmit(raw: unknown): string | null {
+    const value = normalizeEmployeePhone(raw);
+    if (!value) return null;
+    const country = this.iti?.getSelectedCountry();
+    const sameCountry = (country?.iso2 ?? null) === this.countryShownByCode;
+    if (this.originalPhone && this.isPhoneUnchanged(value) && sameCountry) return this.originalPhone;
+    if (value.startsWith('+') || !country?.dialCode || country.iso2 === 'sa') return value;
+    try {
+      const full = normalizeEmployeePhone(this.iti?.getNumber());
+      if (/^\+\d{7,15}$/.test(full)) return full;
+    } catch {
+      // intl-tel-input's utils aren't loaded yet: build the number from the dial code below.
+    }
+    return `+${country.dialCode}${value.replace(/^0+/, '')}`;
   }
 
   ngAfterViewInit(): void {
@@ -333,7 +394,11 @@ export class AddEmployeeDialogComponent implements OnInit, AfterViewInit, OnDest
     if (number) {
       this.iti.setNumber(number);
       const national = input.value;
+      // A re-init after a language change restores the admin's own input: it stays an edit.
+      if (restoreNumber === undefined) this.markPhoneShownByCode(national);
       this.employeeForm.get('phoneNumber')?.setValue(national, { emitEvent: false });
+    } else if (restoreNumber === undefined) {
+      this.countryShownByCode = this.iti.getSelectedCountry()?.iso2 ?? null;
     }
   }
 
@@ -360,9 +425,16 @@ export class AddEmployeeDialogComponent implements OnInit, AfterViewInit, OnDest
 
   private reinitPhoneInput(): void {
     const currentValue = this.employeeForm.get('phoneNumber')?.value as string ?? '';
+    // Keep the chosen country: re-creating starts from 'sa', which would turn an Egyptian number Saudi.
+    const country = this.iti?.getSelectedCountry()?.iso2;
     this.iti?.destroy();
     this.iti = null;
     this.initPhoneInput(currentValue || undefined);
+    // initPhoneInput set this.iti again (TypeScript still narrows it to null from the line above).
+    const iti = this.iti as Iti | null;
+    if (country && iti && iti.getSelectedCountry()?.iso2 !== country) {
+      iti.setSelectedCountry(country);
+    }
   }
 
   get selectedDialCode(): string {
@@ -482,7 +554,7 @@ export class AddEmployeeDialogComponent implements OnInit, AfterViewInit, OnDest
       const submissionData = {
         fullName: formData.fullName,
         email: formData.email,
-        phoneNumber: normalizeEmployeePhone(formData.phoneNumber) || null,
+        phoneNumber: this.phoneForSubmit(formData.phoneNumber),
         // Every selected role: the update replaces all of the employee's roles (BUG-4128).
         // Locked (own account): `value` skips a disabled control, so send its current roles unchanged (BUG-4476).
         roleIds: Array.from(new Set<string>(
@@ -561,6 +633,15 @@ export class AddEmployeeDialogComponent implements OnInit, AfterViewInit, OnDest
     } else {
       this.employeeForm.markAllAsTouched();
       this.cdr.detectChanges();
+      // Only the phone is wrong: its own message is shown under it, so no "fill all required"
+      // toast (every required field is filled) — just take the admin to the field (BUG-4409).
+      const invalid = Object.entries(this.employeeForm.controls)
+        .filter(([, control]) => control.enabled && control.invalid)
+        .map(([name]) => name);
+      if (invalid.length === 1 && invalid[0] === 'phoneNumber') {
+        this.phoneInputRef?.nativeElement?.focus();
+        return;
+      }
       this.toastr.warning(
         this.translate.instant('d3.toast.fillAllRequired')
       );

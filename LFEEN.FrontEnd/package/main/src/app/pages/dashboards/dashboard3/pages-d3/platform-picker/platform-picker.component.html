@@ -1,0 +1,156 @@
+<div class="pp-page" [attr.dir]="dir()">
+  <header class="pp-top">
+    <img src="./assets/images/logos/Layer_x0020_1.png" alt="LFEEN" class="pp-logo" />
+    <div class="pp-top-actions">
+      <button type="button" class="pp-lang" (click)="switchLanguage()">
+        <i-tabler name="world" aria-hidden="true"></i-tabler>
+        {{ lang() === 'ar' ? 'English' : 'العربية' }}
+      </button>
+      <button type="button" class="pp-logout" (click)="logout()">
+        {{ 'd3.platforms.picker.logout' | translate }}
+        <i-tabler name="logout" aria-hidden="true"></i-tabler>
+      </button>
+    </div>
+  </header>
+
+  <main class="pp-main">
+    <div class="pp-intro">
+      <span class="pp-badge">{{ 'd3.platforms.picker.badge' | translate }}</span>
+      <h1 class="pp-title">
+        @if (userName()) {
+          {{ 'd3.platforms.picker.greeting.' + greetingKey | translate: { name: userName() } }}
+        } @else {
+          {{ 'd3.platforms.picker.greetingNoName.' + greetingKey | translate }}
+        }
+      </h1>
+      <p class="pp-subtitle">{{ 'd3.platforms.picker.subtitle' | translate }}</p>
+    </div>
+
+    <div class="pp-cards">
+      @for (card of cards(); track card.key) {
+        <article class="pp-card" [class.is-last]="card.isLast" [attr.data-platform]="card.key">
+          <div class="pp-art">
+            @if (missingArt().has(card.key)) {
+              <span class="pp-art-fallback" aria-hidden="true"><i-tabler [name]="card.icon"></i-tabler></span>
+            } @else {
+              <span class="pp-art-float">
+                <span class="pp-art-zoom">
+                  @if (card.key === 'ride' && rideScene() !== 'missing') {
+                    <!-- The Ride picture without its dotted route and pin: those are drawn below and animated. -->
+                    <img src="assets/images/platforms/ride-scene.png" alt="" width="540" height="250"
+                         (load)="rideScene.set('ready')" (error)="rideScene.set('missing')" />
+                  } @else {
+                    <img [src]="card.art" alt="" width="540" height="250" (error)="onArtError(card.key)" />
+                  }
+
+                  <!-- Lfeen Ride trip: the dots appear one after another from the phone to the destination,
+                       the location pin drops in, then the dots run on down to the car. Same box and crop as
+                       the picture (1536×864, centred cover). Only over the clean picture, so nothing doubles. -->
+                  @if (card.key === 'ride' && rideScene() === 'ready') {
+                    <svg class="pp-route" viewBox="0 0 1536 864" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">
+                      <defs>
+                        <mask id="pp-route-reveal-1" maskUnits="userSpaceOnUse" x="0" y="0" width="1536" height="864">
+                          <path class="pp-route-reveal" pathLength="1" [attr.stroke-dashoffset]="reducedMotion() ? 0 : 1"
+                                d="M 560 288 C 640 282, 700 250, 790 262 S 900 305, 980 296 S 1090 276, 1130 284">
+                            @if (!reducedMotion()) {
+                              <animate attributeName="stroke-dashoffset" values="1;1;0;0" keyTimes="0;0.06;0.4;1" dur="7s" repeatCount="indefinite" />
+                            }
+                          </path>
+                        </mask>
+                        <mask id="pp-route-reveal-2" maskUnits="userSpaceOnUse" x="0" y="0" width="1536" height="864">
+                          <path class="pp-route-reveal" pathLength="1" [attr.stroke-dashoffset]="reducedMotion() ? 0 : 1"
+                                d="M 1160 302 C 1172 334, 1170 404, 1060 476">
+                            @if (!reducedMotion()) {
+                              <animate attributeName="stroke-dashoffset" values="1;1;0;0" keyTimes="0;0.56;0.74;1" dur="7s" repeatCount="indefinite" />
+                            }
+                          </path>
+                        </mask>
+                      </defs>
+
+                      <g class="pp-route-scene">
+                        @if (!reducedMotion()) {
+                          <animate attributeName="opacity" values="1;1;0;0" keyTimes="0;0.9;0.97;1" dur="7s" repeatCount="indefinite" />
+                        }
+                        <path class="pp-route-dots" mask="url(#pp-route-reveal-1)"
+                              d="M 560 288 C 640 282, 700 250, 790 262 S 900 305, 980 296 S 1090 276, 1130 284" />
+                        <path class="pp-route-dots" mask="url(#pp-route-reveal-2)"
+                              d="M 1160 302 C 1172 334, 1170 404, 1060 476" />
+
+                        <!-- Location pin, its tip on the destination -->
+                        <g transform="translate(1150 288)">
+                          <ellipse class="pp-pin-pulse" cx="0" cy="4" rx="26" ry="8" [attr.opacity]="reducedMotion() ? 0 : 0">
+                            @if (!reducedMotion()) {
+                              <animate attributeName="rx" values="10;10;46;46" keyTimes="0;0.47;0.6;1" dur="7s" repeatCount="indefinite" />
+                              <animate attributeName="ry" values="3;3;14;14" keyTimes="0;0.47;0.6;1" dur="7s" repeatCount="indefinite" />
+                              <animate attributeName="opacity" values="0;0;0.55;0;0" keyTimes="0;0.47;0.5;0.6;1" dur="7s" repeatCount="indefinite" />
+                            }
+                          </ellipse>
+                          <ellipse class="pp-pin-shadow" cx="0" cy="4" rx="22" ry="7" [attr.opacity]="reducedMotion() ? 0.45 : 0">
+                            @if (!reducedMotion()) {
+                              <animate attributeName="opacity" values="0;0;0.45;0.45" keyTimes="0;0.44;0.47;1" dur="7s" repeatCount="indefinite" />
+                            }
+                          </ellipse>
+                          <g class="pp-pin" [attr.opacity]="reducedMotion() ? 1 : 0">
+                            @if (!reducedMotion()) {
+                              <animate attributeName="opacity" values="0;0;1;1" keyTimes="0;0.4;0.42;1" dur="7s" repeatCount="indefinite" />
+                              <animateTransform attributeName="transform" type="translate" values="0 -46;0 -46;0 5;0 0;0 0"
+                                                keyTimes="0;0.4;0.46;0.5;1" dur="7s" repeatCount="indefinite" />
+                            }
+                            <path class="pp-pin-body" d="M 0 0 C -6 -14, -24 -30, -24 -50 A 24 24 0 1 1 24 -50 C 24 -30, 6 -14, 0 0 Z" />
+                            <circle class="pp-pin-hole" cx="0" cy="-50" r="8.5" />
+                          </g>
+                        </g>
+                      </g>
+                    </svg>
+                  }
+                </span>
+              </span>
+            }
+            @if (card.isLast) {
+              <span class="pp-chip is-dark">{{ 'd3.platforms.picker.lastUsed' | translate }}</span>
+            } @else {
+              <span class="pp-chip">{{ card.categoryKey | translate }}</span>
+            }
+          </div>
+
+          <div class="pp-body">
+            <div class="pp-head">
+              <span class="pp-tile" aria-hidden="true"><i-tabler [name]="card.icon"></i-tabler></span>
+              <div class="pp-head-text">
+                <h2 class="pp-name">{{ card.nameKey | translate }}</h2>
+                <p class="pp-sub">{{ card.subtitleKey | translate }}</p>
+              </div>
+            </div>
+
+            @if (summaryState() === 'loading') {
+              <ul class="pp-stats" aria-hidden="true">
+                <li class="pp-stat is-loading"></li>
+                <li class="pp-stat is-loading"></li>
+                <li class="pp-stat is-loading"></li>
+              </ul>
+            } @else if (card.stats.length) {
+              <ul class="pp-stats">
+                @for (stat of card.stats; track stat.key) {
+                  <li class="pp-stat" [attr.data-tone]="stat.severity === 'critical' ? 'danger' : 'warning'">
+                    <span class="pp-stat-value">{{ stat.count ?? '—' }}</span>
+                    <span class="pp-stat-label">{{ stat.label }}</span>
+                  </li>
+                }
+              </ul>
+            }
+
+            <button type="button" class="pp-enter" (click)="enter(card.key)">
+              {{ 'd3.platforms.picker.enter' | translate: { name: (card.nameKey | translate) } }}
+              <i-tabler class="pp-enter-arrow" [name]="dir() === 'rtl' ? 'arrow-left' : 'arrow-right'" aria-hidden="true"></i-tabler>
+            </button>
+          </div>
+        </article>
+      }
+    </div>
+
+    <label class="pp-auto" for="pp-auto-open">
+      <input id="pp-auto-open" type="checkbox" [checked]="platform.autoOpen()" (change)="onAutoOpenChange($event)" />
+      {{ 'd3.platforms.picker.autoOpen' | translate }}
+    </label>
+  </main>
+</div>

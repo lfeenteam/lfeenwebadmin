@@ -1,0 +1,134 @@
+<div class="rd-scrim" aria-hidden="true" (click)="close()"></div>
+<aside class="rc" role="dialog" aria-modal="true" aria-labelledby="rc-title" cdkTrapFocus [cdkTrapFocusAutoCapture]="true"
+       [attr.aria-busy]="status() === 'loading'">
+  <header class="rc-head">
+    <div class="rc-titles">
+      <span class="rc-kicker">{{ 'd3.ride.trips.chat.title' | translate }}</span>
+      <h2 id="rc-title" class="rc-title">{{ 'd3.ride.trips.detail.title' | translate }} <span class="rc-ltr">#{{ shortId }}</span></h2>
+      @if (riderName) { <span class="rd-muted">{{ 'd3.ride.trips.chat.rider' | translate }}: {{ riderName }}</span> }
+    </div>
+    <button type="button" class="rd-icon-btn" (click)="close()" [attr.aria-label]="'d3.ride.trips.chat.close' | translate">
+      <i-tabler name="x" class="icon-16" aria-hidden="true"></i-tabler>
+    </button>
+  </header>
+
+  @switch (status()) {
+    @case ('loading') {
+      <div class="rc-body rc-skeleton" aria-hidden="true">
+        <span class="rd-skel" style="width: 60%; height: 40px; border-radius: 14px"></span>
+        <span class="rd-skel rc-skel-end" style="width: 45%; height: 40px; border-radius: 14px"></span>
+        <span class="rd-skel" style="width: 55%; height: 40px; border-radius: 14px"></span>
+        <span class="rd-skel rc-skel-end" style="width: 70%; height: 56px; border-radius: 14px"></span>
+      </div>
+    }
+    @case ('ready') {
+      @if (chat(); as c) {
+        <div class="rc-tools">
+          <div class="rc-chips">
+            @if (c.openReports > 0) {
+              <span class="rc-chip is-bad"><i-tabler name="flag" class="icon-14" aria-hidden="true"></i-tabler>{{ 'd3.ride.trips.chat.openReports' | translate: { n: c.openReports } }}</span>
+            }
+            @if (c.hasSafetyIncident) {
+              <span class="rc-chip is-bad"><i-tabler name="shield-exclamation" class="icon-14" aria-hidden="true"></i-tabler>{{ 'd3.ride.trips.chat.hasSos' | translate }}</span>
+            }
+            <span class="rc-chip"><i-tabler name="lock" class="icon-14" aria-hidden="true"></i-tabler>{{ 'd3.ride.trips.chat.readOnlyChip' | translate }}</span>
+          </div>
+
+          @if (tabs().length > 1) {
+            <div class="rc-tabs" role="tablist" [attr.aria-label]="'d3.ride.trips.chat.captainsLabel' | translate">
+              @for (t of tabs(); track t.index) {
+                <button type="button" role="tab" class="rc-tab" [attr.aria-selected]="selected() === t.index" (click)="select(t.index)">
+                  <span class="rc-tab-name">{{ t.name }}</span>
+                  <span class="rc-tab-sub" [class.is-prev]="!t.current">{{ (t.current ? 'd3.ride.trips.chat.currentCaptain' : 'd3.ride.trips.chat.previousCaptain') | translate }}</span>
+                  @if (t.reported) { <span class="rc-tab-dot" [attr.aria-label]="'d3.ride.trips.chat.reported' | translate"></span> }
+                </button>
+              }
+            </div>
+          }
+
+          @if (reportedHere() > 0) {
+            <button type="button" class="rc-jump" (click)="jumpToReported()">
+              <i-tabler name="flag" class="icon-16" aria-hidden="true"></i-tabler>
+              <span>{{ 'd3.ride.trips.chat.reportedHere' | translate: { n: reportedHere() } }}</span>
+              <strong>{{ 'd3.ride.trips.chat.jump' | translate }}</strong>
+            </button>
+          }
+        </div>
+
+        <div class="rc-body" role="log" [attr.aria-label]="'d3.ride.trips.chat.title' | translate">
+          @if (!c.conversations.length) {
+            <p class="rc-empty">{{ 'd3.ride.trips.chat.noConversations' | translate }}</p>
+          } @else if (!conversation()?.messages?.length) {
+            <p class="rc-empty">{{ 'd3.ride.trips.chat.noMessages' | translate }}</p>
+          } @else {
+            <div class="rc-legend" aria-hidden="true">
+              <span><i class="is-rider"></i>{{ 'd3.ride.trips.chat.rider' | translate }}</span>
+              <span><i class="is-driver"></i>{{ 'd3.ride.trips.chat.captain' | translate }}</span>
+            </div>
+            @for (m of conversation()!.messages; track m.messageId; let i = $index) {
+              @if (i === 0 || time(m.sentAtUtc).day !== time(conversation()!.messages[i - 1].sentAtUtc).day) {
+                <div class="rc-day"><span>{{ time(m.sentAtUtc).day || ('d3.ride.trips.chat.today' | translate) }}</span></div>
+              }
+              <div class="rc-msg" [class.is-driver]="m.senderRole === 'driver'" [class.is-reported]="m.reportsCount > 0"
+                   [attr.data-reported]="m.reportsCount > 0" [attr.tabindex]="m.reportsCount > 0 ? -1 : null">
+                @if (m.reportsCount > 0) {
+                  <span class="rc-flag">
+                    <i-tabler name="flag" class="icon-14" aria-hidden="true"></i-tabler>
+                    {{ (m.reportsCount > 1 ? 'd3.ride.trips.chat.reportedMany' : 'd3.ride.trips.chat.reported') | translate: { n: m.reportsCount } }}
+                  </span>
+                }
+                <div class="rc-bubble">
+                  @if (m.kind === 'quick_reply') { <span class="rc-quick">{{ 'd3.ride.trips.chat.quickReply' | translate }}</span> }
+                  @if (m.hasPhoto) {
+                    @if (photos()[m.messageId]; as url) {
+                      <button type="button" class="rc-photo" (click)="zoom(m.messageId)" [attr.aria-label]="'d3.ride.trips.chat.photoOpen' | translate">
+                        <img [src]="url" [alt]="'d3.ride.trips.chat.photo' | translate">
+                      </button>
+                    } @else if (photos()[m.messageId] === '') {
+                      <span class="rc-photo is-empty"><i-tabler name="photo-off" class="icon-20" aria-hidden="true"></i-tabler>{{ 'd3.ride.trips.chat.photoFailed' | translate }}</span>
+                    } @else {
+                      <span class="rc-photo is-empty"><span class="rd-spinner is-dark" aria-hidden="true"></span>{{ 'd3.ride.trips.chat.photo' | translate }}</span>
+                    }
+                  }
+                  @if (words(m)) { <span class="rc-text">{{ words(m) }}</span> }
+                </div>
+                <span class="rc-meta" [attr.title]="time(m.sentAtUtc).full">
+                  {{ roleName(m.senderRole) }} · {{ time(m.sentAtUtc).time }}
+                  @if (m.readAtUtc) { · {{ 'd3.ride.trips.chat.read' | translate }} }
+                </span>
+              </div>
+            }
+          }
+        </div>
+      }
+    }
+    @default {
+      <div class="rc-body rc-state" role="status">
+        <span class="rc-state-icon" [attr.data-tone]="status()" aria-hidden="true">
+          <i-tabler [name]="status() === 'private' || status() === 'forbidden' ? 'lock' : status() === 'unavailable' ? 'plug-connected-x' : 'alert-triangle'" class="icon-24"></i-tabler>
+        </span>
+        <h3>{{ 'd3.ride.trips.chat.state.' + status() + '.title' | translate }}</h3>
+        <p>{{ 'd3.ride.trips.chat.state.' + status() + '.text' | translate }}</p>
+        @if (status() === 'error' || status() === 'unavailable') {
+          <button type="button" class="rd-btn rd-btn-sm" (click)="load()">
+            <i-tabler name="refresh" class="icon-16" aria-hidden="true"></i-tabler>{{ 'd3.ride.trips.retry' | translate }}
+          </button>
+        }
+      </div>
+    }
+  }
+
+  <footer class="rc-foot">
+    <i-tabler name="lock" class="icon-16" aria-hidden="true"></i-tabler>
+    <span>{{ 'd3.ride.trips.chat.readOnly' | translate }}</span>
+  </footer>
+
+  @if (zoomed(); as z) {
+    <div class="rc-zoom" role="dialog" aria-modal="true" [attr.aria-label]="'d3.ride.trips.chat.photo' | translate" (click)="zoomed.set(null)">
+      <img [src]="z" [alt]="'d3.ride.trips.chat.photo' | translate">
+      <button type="button" class="rd-icon-btn rc-zoom-close" (click)="zoomed.set(null)" [attr.aria-label]="'d3.ride.trips.chat.close' | translate">
+        <i-tabler name="x" class="icon-16" aria-hidden="true"></i-tabler>
+      </button>
+    </div>
+  }
+</aside>

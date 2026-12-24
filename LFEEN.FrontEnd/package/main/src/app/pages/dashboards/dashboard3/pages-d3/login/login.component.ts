@@ -9,6 +9,7 @@ import { TranslateModule } from '@ngx-translate/core';
 import { FormBuilder, FormGroup, Validators } from '@angular/forms';
 import { LoginService } from '../../services/login/login.service';
 import { SidebarService } from '../../services/sidebar.service';
+import { PlatformService } from '../../services/platform.service';
 import { ToastrService } from 'ngx-toastr';
 import { ActivatedRoute, Router } from '@angular/router';
 import { safeReturnUrl, withLang } from '../../../../../guards/return-url.util';
@@ -98,6 +99,9 @@ export class LoginComponent {
       ? 'd3.loginPage.form.errors.passwordRequired'
       : null;
   }
+
+  /** TAS-3677: the admin's platforms, read before choosing where sign-in lands. */
+  private platformService = inject(PlatformService);
 
   constructor(
     private fb: FormBuilder,
@@ -271,6 +275,12 @@ export class LoginComponent {
     // otherwise the first page they may open (BUG-2496 — not always the dashboard).
     const lang = this.translate.currentLang || 'en';
     const returnUrl = safeReturnUrl(this.route.snapshot.queryParamMap.get('returnUrl'));
-    this.router.navigateByUrl(returnUrl ? withLang(returnUrl, lang) : this.sidebarService.landingUrl(lang));
+    if (returnUrl) {
+      this.router.navigateByUrl(withLang(returnUrl, lang));
+      return;
+    }
+    // TAS-3677: the admin's platforms decide the landing page (picker or straight in), so they
+    // are read first. load() never errors; with the ride flag off it answers at once.
+    this.platformService.load().subscribe(() => this.router.navigateByUrl(this.sidebarService.landingUrl(lang)));
   }
 }

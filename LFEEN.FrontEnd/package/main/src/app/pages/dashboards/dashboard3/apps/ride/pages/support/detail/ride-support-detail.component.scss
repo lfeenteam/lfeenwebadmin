@@ -1,0 +1,50 @@
+@use '../../drivers/drivers-ui' as *;
+
+// TAS-3673 one lost item or complaint. The SOS report page's styles come first (styleUrls); this
+// file only adds the kind / status / answer pills and the description.
+
+.rspd-kind {
+  display: inline-flex;
+  align-items: center;
+  min-height: 26px;
+  padding: 3px 12px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 800;
+  white-space: nowrap;
+
+  &.is-lost_item { background: var(--d3-purple-50); color: var(--d3-purple-700); }
+  &.is-complaint { background: $danger-soft; color: $danger; }
+}
+
+// Status: new = amber (waits for the team), in review = blue, closed = grey.
+.rs-status.rspd-status {
+  &.is-open { border-color: $warn-line; background: $warn-soft; color: $warn-text; }
+  &.is-in_review { border-color: var(--d3-blue-200); background: var(--d3-blue-50); color: var(--d3-blue-700); }
+  &.is-resolved { border-color: $line; background: $soft; color: $sub; }
+}
+
+.rspd-answer {
+  display: inline-flex;
+  align-items: center;
+  min-height: 26px;
+  padding: 3px 12px;
+  border: 1px solid $line;
+  border-radius: 999px;
+  color: $sub;
+  font-size: 12px;
+  font-weight: 800;
+
+  &.is-found { border-color: $ok-line; background: $ok-soft; color: $ok; }
+  &.is-not_found { border-color: $danger-line; background: $danger-soft; color: $danger; }
+}
+
+.rspd-desc {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.8;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.rspd-small { margin: 0; font-size: 12.5px; }

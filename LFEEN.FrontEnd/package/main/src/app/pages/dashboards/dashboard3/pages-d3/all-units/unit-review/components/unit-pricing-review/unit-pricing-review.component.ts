@@ -56,6 +56,8 @@ interface PricingPolicy {
   /** Shown only when the pricing endpoint returns this policy's toggle as true. */
   visible: boolean;
   rows: PricingPolicyRow[];
+  /** Translation key of a warning shown inside the card; null = none. */
+  warningKey?: string | null;
 }
 
 interface OccupancyPriceRow extends AdminOccupancyPrice {
@@ -439,6 +441,10 @@ export class UnitPricingReviewComponent implements OnInit, OnDestroy {
     dayFractionCard.rows[0].enabled = quarter?.isActive ?? false;
     dayFractionCard.rows[1].value = half?.discountPercent ?? '-';
     dayFractionCard.rows[1].enabled = half?.isActive ?? false;
+    // BUG-4196: the server decides (both active, quarter discount below half); only an explicit true warns.
+    dayFractionCard.warningKey = data.dayPartitionOrderWarning === true
+      ? 'd3.unitReview.pricingView.policies.dayFraction.orderWarning'
+      : null;
 
     // Long stay — two buckets: week+ (< 28 nights) and month+ (>= 28 nights).
     longStayCard.visible = data.enableLongStayDiscount === true;

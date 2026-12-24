@@ -180,6 +180,12 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
 
     &::after { transform: translateX(-16px); }
   }
+
+  // TAS-3649: the Host/Ride exemption switch when the admin can't turn it on.
+  &:disabled {
+    cursor: not-allowed;
+    opacity: 0.5;
+  }
 }
 
 .rd[dir='ltr'] .rd-switch[aria-checked='true']::after {

@@ -22,7 +22,8 @@ const TYPE_PRESENTATION: Record<string, TypePresentation> = {
   UnitReviewRequested:           { category: 'reviews',    icon: 'home',             severity: 'warning' },
   MerchantRegistrationRequested: { category: 'reviews',    icon: 'user-plus',        severity: 'warning' },
   SupportTicketCreated:          { category: 'inquiries',  icon: 'headset',          severity: 'info' },
-  // A merchant replied on their support ticket (referenceType SupportTicket) — BUG-3271.
+  // A merchant (HostApp) or captain (DriverApp) replied on their support ticket (referenceType
+  // SupportTicket) — BUG-3271. The item carries no source, so its label stays neutral (BUG-4767).
   SupportTicketReplied:          { category: 'inquiries',  icon: 'message-reply',    severity: 'info' },
   ClientInquiryCreated:         { category: 'inquiries',  icon: 'message-question', severity: 'info' },
   ContactUsRequestCreated:       { category: 'inquiries',  icon: 'mail',             severity: 'info' },
@@ -43,6 +44,15 @@ const TYPE_PRESENTATION: Record<string, TypePresentation> = {
   // Superseded by DemoSignupOpened (the API no longer sends it) — kept so notifications
   // already stored with this type still render under Reviews (BUG-2876).
   DemoSignupCompleted:           { category: 'reviews',    icon: 'user-plus',        severity: 'info' },
+};
+
+// Types with their own look that belong to no tab, so no tab's server filter changes (they show
+// under "all"). A rider or captain pressed SOS on a Lfeen Ride trip — TAS-3659.
+const UNTABBED_PRESENTATION: Record<string, Omit<TypePresentation, 'category'>> = {
+  RideSosReported: { icon: 'shield-exclamation', severity: 'error' },
+  // A rider reported the car or captain didn't match the app (TAS-3734); the text says when it
+  // suspended the captain.
+  RideTripMismatchReported: { icon: 'car', severity: 'warning' },
 };
 
 const DEFAULT_PRESENTATION = { icon: 'bell', severity: 'neutral' as NotificationSeverity };
@@ -66,11 +76,11 @@ export function typesOf(category: Exclude<NotificationCategory, 'all'>): string[
 }
 
 export function iconOf(type: string): string {
-  return TYPE_PRESENTATION[type]?.icon ?? DEFAULT_PRESENTATION.icon;
+  return TYPE_PRESENTATION[type]?.icon ?? UNTABBED_PRESENTATION[type]?.icon ?? DEFAULT_PRESENTATION.icon;
 }
 
 export function severityOf(type: string): NotificationSeverity {
-  return TYPE_PRESENTATION[type]?.severity ?? DEFAULT_PRESENTATION.severity;
+  return TYPE_PRESENTATION[type]?.severity ?? UNTABBED_PRESENTATION[type]?.severity ?? DEFAULT_PRESENTATION.severity;
 }
 
 export function isKnownType(type: string): boolean {
@@ -121,6 +131,11 @@ const REFERENCE_ROUTES: Record<string, (id: string) => NotificationDestination> 
   DemoActivationRequest: id => ({ commands: ['demo-accounts', 'activation-requests', id] }),
   // referenceId = the demo account's id (DemoSignupOpened) — its page has new PIN / extend / stop.
   DemoInvitation:        id => ({ commands: ['demo-accounts', id] }),
+  // RideSosReported: referenceId = the SOS report's id — its page in Lfeen Ride (TAS-3659).
+  RideSafetyIncident:    id => ({ commands: ['ride', 'sos', id] }),
+  // RideTripMismatchReported: referenceId = the report's id. There is no single-report endpoint, so
+  // it opens the mismatch tab with that report marked (TAS-3734).
+  TripMismatchReport:    id => ({ commands: ['ride', 'support'], queryParams: { tab: 'mismatch', report: id } }),
 };
 
 /** Reference types whose GUID must be looked up to reach the item itself. */

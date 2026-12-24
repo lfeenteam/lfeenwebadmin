@@ -10,6 +10,7 @@ import { DepartmentService } from '../../../../services/department.service';
 import { Permission, PermissionGroup, PermissionPayload } from '../../../../interfaces/department.model';
 import { extractApiErrorMessage } from '../../../../utils/api-error.util';
 import { resolveBilingualText } from '../../../../utils/bilingual.util';
+import { PERMISSION_DOMAINS, PermissionDomain, permissionDomain } from '../../../../utils/permission-domain.util';
 
 const SAFE_NAME_EN_PATTERN = /^[a-zA-Z0-9\s._-]+$/;
 const ACTION_OPTIONS = ['View', 'Create', 'Update', 'Delete', 'Manage', 'Export', 'Assign'];
@@ -26,6 +27,10 @@ export class AddPermissionDialogComponent implements OnInit {
   isSubmitting = false;
   permissionGroups: PermissionGroup[] = [];
   actionOptions = ACTION_OPTIONS;
+  /** TAS-3743: the type choices on create (Host by default, as the API does when none is sent). */
+  readonly domainOptions = PERMISSION_DOMAINS;
+  /** TAS-3743: the edited permission's type — shown as text, it can't be changed after create. */
+  existingDomain: PermissionDomain | null = null;
 
   constructor(
     private fb: FormBuilder,
@@ -44,8 +49,14 @@ export class AddPermissionDialogComponent implements OnInit {
       descriptionAr: [p?.descriptionAr || ''],
       descriptionEn: [p?.descriptionEn || ''],
       action: [p?.action || '', Validators.required],
-      permissionGroupId: [p?.permissionGroupId || '', Validators.required]
+      permissionGroupId: [p?.permissionGroupId || '', Validators.required],
+      domain: ['Host']
     });
+    this.existingDomain = p ? permissionDomain(p) : null;
+  }
+
+  domainKey(domain: PermissionDomain): string {
+    return `d3.permissionDomain.${domain.toLowerCase()}`;
   }
 
   ngOnInit(): void {
@@ -69,6 +80,7 @@ export class AddPermissionDialogComponent implements OnInit {
             action: permission.action || '',
             permissionGroupId: permission.permissionGroupId || ''
           });
+          this.existingDomain = permissionDomain(permission) ?? this.existingDomain;
           this.cdr.detectChanges();
         },
         error: () => {}
@@ -101,7 +113,9 @@ export class AddPermissionDialogComponent implements OnInit {
       nameEn: v.nameEn,
       descriptionAr: v.descriptionAr,
       descriptionEn: v.descriptionEn,
-      action: v.action
+      action: v.action,
+      // TAS-3743: the type is chosen once, on create; the update request stays as before.
+      ...(this.data.permission ? {} : { domain: v.domain || 'Host' })
     };
 
     const request = this.data.permission

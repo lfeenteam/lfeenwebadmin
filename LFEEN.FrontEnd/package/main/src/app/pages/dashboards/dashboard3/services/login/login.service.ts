@@ -14,8 +14,7 @@ import {
   isTwoFactorChallenge,
 } from '../../interfaces/login.model';
 import { TwoFactorMessageResponse } from '../../interfaces/two-factor.model';
-import { ADMIN_SEARCH_RECENT_KEY } from '../../interfaces/admin-search.model';
-import { environment } from 'src/environments/environment';
+import { ADMIN_SEARCH_RECENT_KEY } from '../../interfaces/admin-search.model';import { environment } from 'src/environments/environment';
 
 @Injectable({
   providedIn: 'root'

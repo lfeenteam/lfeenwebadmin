@@ -90,6 +90,12 @@
                         @if (role.isManagerRole) {
                           <i-tabler name="crown" class="icon-14 perm-crown-icon m-t-2" [matTooltip]="'d3.permissions.table.managerRoleTooltip' | translate"></i-tabler>
                         }
+                        <!-- TAS-3649: the role may combine Lfeen Host and Ride permissions -->
+                        @if (role.raw.allowsBothDomains === true) {
+                          <span class="domain-both-badge" [matTooltip]="'d3.permissionDomain.bothTooltip' | translate">
+                            {{ 'd3.permissionDomain.bothBadge' | translate }}
+                          </span>
+                        }
                       </div>
                     </div>
                   </td>
@@ -104,20 +110,27 @@
                         <button mat-icon-button class="action-dots-btn" (click)="viewPermissions(role)" [matTooltip]="'d3.permissions.table.viewTooltip' | translate" [attr.aria-label]="'d3.permissions.table.viewRoleAria' | translate: { name: role.name }">
                           <i-tabler name="eye" class="icon-18"></i-tabler>
                         </button>
-                        @if (can().update || can().delete) {
+                        <!-- BUG-4472: your own role (or SuperAdmin) — no edit or delete; a lock says why. -->
+                        @if (lockKey(role) && (can().update || can().delete)) {
+                          <span class="action-dots-btn d-inline-flex align-items-center justify-content-center" tabindex="0" role="img"
+                            [matTooltip]="lockKey(role)! | translate" [attr.aria-label]="lockKey(role)! | translate">
+                            <i-tabler name="lock" class="icon-18"></i-tabler>
+                          </span>
+                        }
+                        @if (canEditRow(role) || canDeleteRow(role)) {
                           <button mat-icon-button [matMenuTriggerFor]="rowMenu" class="action-dots-btn" [attr.aria-label]="'d3.permissions.table.roleActionsAria' | translate: { name: role.name }">
                             <i-tabler name="dots-vertical" class="icon-20"></i-tabler>
                           </button>
                         }
                       </div>
                       <mat-menu #rowMenu="matMenu" xPosition="before" class="role-row-menu">
-                        @if (can().update) {
+                        @if (canEditRow(role)) {
                           <button mat-menu-item (click)="editRole(role)">
                             <i-tabler name="edit" class="icon-16 menu-icon"></i-tabler>
                             <span>{{ 'd3.permissions.table.editBtn' | translate }}</span>
                           </button>
                         }
-                        @if (can().delete) {
+                        @if (canDeleteRow(role)) {
                           <button mat-menu-item class="delete-item" (click)="deleteRole(role)">
                             <i-tabler name="trash" class="icon-16 menu-icon delete-icon"></i-tabler>
                             <span>{{ 'd3.permissions.table.deleteBtn' | translate }}</span>

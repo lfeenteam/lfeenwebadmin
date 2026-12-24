@@ -13,6 +13,7 @@ import { Permission, PermissionDependency } from '../../../interfaces/department
 import { DELETE_CONFIRM_A11Y, DeleteConfirmDialogComponent } from '../../team-management/components/delete-confirm-dialog/delete-confirm-dialog.component';
 import { extractApiErrorMessage } from '../../../utils/api-error.util';
 import { resolveBilingualText } from '../../../utils/bilingual.util';
+import { permissionSide } from '../../../utils/permission-domain.util';
 
 interface DependencyTreeNode {
   id: string;
@@ -212,8 +213,23 @@ export class PermissionDependenciesComponent implements OnInit {
     }
   }
 
+  /**
+   * TAS-3649: linking a Host permission to a Ride one (or the reverse) is always refused by the API —
+   * say so before sending. Chains through other permissions are only known to the server.
+   */
+  private get directDomainConflict(): boolean {
+    const required = this.allPermissions.find(p => p.id === this.selectedRequiredId);
+    const a = permissionSide(this.sourcePermission);
+    const b = permissionSide(required);
+    return !!a && !!b && a !== b;
+  }
+
   addDependency(): void {
     if (!this.permissionId || !this.selectedRequiredId) return;
+    if (this.directDomainConflict) {
+      this.toastr.warning(this.translate.instant('d3.permissionDomain.dependencyConflict'));
+      return;
+    }
     this.isAdding = true;
     this.departmentService.addPermissionDependency(this.permissionId, this.selectedRequiredId).subscribe({
       next: () => {
@@ -225,6 +241,8 @@ export class PermissionDependenciesComponent implements OnInit {
       error: (err) => {
         this.isAdding = false;
         this.toastr.error(extractApiErrorMessage(err, this.translate.instant('d3.toast.errorOp')));
+        // TAS-3649: a concurrent change (409): nothing was linked — reload the current links.
+        if (err?.status === 409) this.loadData();
       }
     });
   }

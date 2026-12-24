@@ -72,7 +72,8 @@
 // ── Health cards ─────────────────────────────────────────────
 .ah-health-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  // 4 apps → 2 × 2 (a 3-column grid left the 4th card alone on its row).
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
 }
 

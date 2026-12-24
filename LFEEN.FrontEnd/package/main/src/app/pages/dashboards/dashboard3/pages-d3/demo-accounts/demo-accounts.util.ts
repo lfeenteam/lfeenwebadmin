@@ -229,6 +229,27 @@ export function demoEndedLabelKey(item: Pick<DemoAccount, 'status' | 'expiresAt'
     : 'd3.demoAccounts.table.endedOn';
 }
 
+// ── Who made the account (BUG-4396) ─────────────────────────────────────
+
+/** Suffixes older data glued to the admin name — " · demo link" / " · sign-up link". */
+const LINK_SOURCE_SUFFIX = /\s+·\s+(demo link|sign-?up link)\s*$/i;
+
+/**
+ * The creator's name and whether the account came from a demo link.
+ * The server's createdVia wins when sent; otherwise the known English suffix is read off the
+ * name (and removed) so it is never shown raw. Any other text in the name is kept as is.
+ */
+export function demoCreator(
+  item: Pick<DemoAccount, 'createdByAdminName' | 'createdVia'> | null | undefined
+): { name: string; fromLink: boolean } {
+  const raw = (item?.createdByAdminName ?? '').trim();
+  const match = raw.match(LINK_SOURCE_SUFFIX);
+  const name = match ? raw.slice(0, match.index).trim() : raw;
+  const via = (item?.createdVia ?? '').toString().toLowerCase();
+  const fromLink = via ? via === 'demolink' : !!match;
+  return { name, fromLink };
+}
+
 /** 523 KB / 2.4 MB — always LTR digits. */
 export function formatFileSize(bytes: number): string {
   if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;

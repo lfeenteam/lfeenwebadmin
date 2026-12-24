@@ -1,0 +1,95 @@
+<div class="di" [dir]="dir">
+
+  <header class="di-top">
+    <div>
+      <h2>{{ 'd3.dataIntegration.requests.title' | translate }}</h2>
+      <p>{{ 'd3.dataIntegration.requests.intro' | translate }}</p>
+    </div>
+    <button type="button" class="di-btn" [disabled]="loading" [attr.aria-busy]="loading" (click)="load()">
+      <i-tabler name="refresh" class="icon-16"></i-tabler>{{ 'd3.dataIntegration.refresh' | translate }}
+    </button>
+  </header>
+
+  <div class="di-chips" role="group" [attr.aria-label]="'d3.dataIntegration.requests.filterAria' | translate">
+    @for (f of filters; track f) {
+      <button type="button" class="di-chip" [attr.aria-pressed]="filter === f" (click)="setFilter(f)">
+        {{ 'd3.dataIntegration.filters.' + f | translate }}
+      </button>
+    }
+  </div>
+
+  @if (loading && !page) {
+    <app-dashboard-loading variant="table" [rows]="6"></app-dashboard-loading>
+  } @else if (loadError) {
+    <section class="di-card di-state">
+      <app-dashboard-empty variant="error" [icon]="loadError === 'forbidden' ? 'lock' : 'cloud-off'"
+        [titleKey]="loadError === 'forbidden' ? 'd3.state.forbidden' : 'd3.state.loadError'"
+        [descKey]="loadError === 'forbidden' ? 'd3.state.forbiddenDesc' : 'd3.state.loadErrorDesc'">
+        @if (errorDetail) { <p>{{ errorDetail }}</p> }
+        @if (loadError === 'generic') {
+          <button type="button" class="di-btn" (click)="load()">
+            <i-tabler name="refresh" class="icon-14"></i-tabler>{{ 'd3.state.retry' | translate }}
+          </button>
+        }
+      </app-dashboard-empty>
+    </section>
+  } @else if (page) {
+    <section class="di-card" [attr.aria-busy]="loading">
+      @if (!page.items.length) {
+        <div class="di-state">
+          <app-dashboard-empty icon="inbox"
+            [titleKey]="'d3.dataIntegration.requests.emptyTitle'"
+            [descKey]="filter === 'open' ? 'd3.dataIntegration.requests.emptyOpen' : 'd3.dataIntegration.requests.emptyFilter'">
+          </app-dashboard-empty>
+        </div>
+      } @else {
+        <div class="di-table-wrap">
+          <table class="di-table">
+            <thead>
+              <tr>
+                <th scope="col">{{ 'd3.dataIntegration.requests.colSent' | translate }}</th>
+                <th scope="col">{{ 'd3.dataIntegration.requests.colAccount' | translate }}</th>
+                <th scope="col">{{ 'd3.dataIntegration.requests.colFile' | translate }}</th>
+                <th scope="col">{{ 'd3.dataIntegration.requests.colSystem' | translate }}</th>
+                <th scope="col">{{ 'd3.dataIntegration.requests.colAssigned' | translate }}</th>
+                <th scope="col">{{ 'd3.dataIntegration.requests.colStatus' | translate }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (r of page.items; track r.id) {
+                <tr class="is-link" tabindex="0" (click)="open(r)" (keydown.enter)="open(r)"
+                    [attr.aria-label]="('d3.dataIntegration.requests.openAria' | translate) + ' ' + r.fileName">
+                  <td class="di-num">{{ when(r.createdAtUtc) }}</td>
+                  <td><span class="di-mono">{{ r.accountId || '—' }}</span></td>
+                  <td>
+                    <b class="di-ltr">{{ r.fileName }}</b>
+                    <div class="di-samples">{{ size(r) }}</div>
+                  </td>
+                  <td>{{ r.sourceSystem || ('d3.dataIntegration.requests.genericExcel' | translate) }}</td>
+                  <td>
+                    @if (r.assignedTo) { {{ r.assignedTo }} }
+                    @else { <span class="di-muted">{{ 'd3.dataIntegration.requests.notTaken' | translate }}</span> }
+                  </td>
+                  <td><span class="di-pill is-{{ r.statusKey }}">{{ statusText(r) }}</span></td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+        @if (page.totalPages > 1) {
+          <nav class="di-pager" [attr.aria-label]="'common.pagination.label' | translate">
+            <span class="di-num">{{ 'd3.dataIntegration.pageOf' | translate: { page: fmt(page.pageNumber), total: fmt(page.totalPages), count: fmt(page.totalCount) } }}</span>
+            <span class="di-actions">
+              <button type="button" class="di-btn is-sm" [disabled]="page.pageNumber <= 1 || loading" (click)="goToPage(page.pageNumber - 1)">
+                {{ 'd3.dataIntegration.prev' | translate }}
+              </button>
+              <button type="button" class="di-btn is-sm" [disabled]="page.pageNumber >= page.totalPages || loading" (click)="goToPage(page.pageNumber + 1)">
+                {{ 'd3.dataIntegration.next' | translate }}
+              </button>
+            </span>
+          </nav>
+        }
+      }
+    </section>
+  }
+</div>

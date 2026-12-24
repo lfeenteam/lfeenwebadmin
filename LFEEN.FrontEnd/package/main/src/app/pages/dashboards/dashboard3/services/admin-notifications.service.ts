@@ -27,19 +27,29 @@ export class AdminNotificationsService {
     if (query.isRead != null) params = params.set('isRead', query.isRead);
     if (query.type) params = params.set('type', query.type);
     for (const type of query.types ?? []) params = params.append('types', type);
+    if (query.platform) params = params.set('platform', query.platform);
     return this.http.get<AdminNotificationList>(this.apiUrl, { params });
   }
 
-  getUnreadCount(): Observable<UnreadCountResponse> {
-    return this.http.get<UnreadCountResponse>(`${this.apiUrl}/unread-count`);
+  /** `platform` (TAS-3677): the bell's count for one platform; absent = every platform (as before). */
+  getUnreadCount(platform?: 'lfeen' | 'ride' | null): Observable<UnreadCountResponse> {
+    if (!platform) return this.http.get<UnreadCountResponse>(`${this.apiUrl}/unread-count`);
+    return this.http.get<UnreadCountResponse>(`${this.apiUrl}/unread-count`, { params: new HttpParams().set('platform', platform) });
   }
 
   markAsRead(notificationId: string): Observable<NotificationActionResponse> {
     return this.http.patch<NotificationActionResponse>(`${this.apiUrl}/${notificationId}/read`, {});
   }
 
-  markAllAsRead(): Observable<NotificationActionResponse> {
-    return this.http.patch<NotificationActionResponse>(`${this.apiUrl}/read-all`, {});
+  /**
+   * BUG-4518: `types` marks only those types read (a category tab), sent like GET's (?types=a&types=b).
+   * Absent or empty = every notification, exactly as before.
+   */
+  markAllAsRead(types?: readonly string[]): Observable<NotificationActionResponse> {
+    if (!types?.length) return this.http.patch<NotificationActionResponse>(`${this.apiUrl}/read-all`, {});
+    let params = new HttpParams();
+    for (const type of types) params = params.append('types', type);
+    return this.http.patch<NotificationActionResponse>(`${this.apiUrl}/read-all`, {}, { params });
   }
 
   delete(notificationId: string): Observable<NotificationActionResponse> {

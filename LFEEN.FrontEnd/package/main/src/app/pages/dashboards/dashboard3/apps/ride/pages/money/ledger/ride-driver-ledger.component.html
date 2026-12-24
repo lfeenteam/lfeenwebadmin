@@ -1,0 +1,222 @@
+<section class="rs rm" [attr.aria-busy]="status() === 'loading'">
+  <header class="rs-head rdl-head">
+    <div class="rdl-who">
+      <span class="rs-avatar is-driver rdl-avatar" aria-hidden="true">{{ initials() }}</span>
+      <div class="rs-titles">
+        <div class="rs-title-row">
+          <h2 class="rs-title">{{ driverName() ? ('d3.ride.money.ledger.titleOf' | translate: { name: driverName() }) : ('d3.ride.money.ledger.title' | translate) }}</h2>
+          @if (debt(); as d) {
+            <span [class]="'rd-pill ' + tone(d.statusKey)">{{ statusLabel(d.statusKey) }}</span>
+            @if (d.isFlagged) { <span class="rd-pill is-info">{{ 'd3.ride.money.flagged' | translate }}</span> }
+          }
+        </div>
+        <p class="rs-sub">{{ debt()?.statusText || ('d3.ride.money.ledger.subtitle' | translate) }}</p>
+      </div>
+    </div>
+    @if (status() === 'ready' && canManage()) {
+      <div class="rs-head-actions">
+        <button type="button" class="rd-btn rd-btn-ghost" (click)="openForm('adjustment')"><i-tabler name="arrows-exchange" class="icon-16" aria-hidden="true"></i-tabler>{{ 'd3.ride.money.ledger.adjustment' | translate }}</button>
+        <button type="button" class="rd-btn" (click)="openForm('payment')"><i-tabler name="plus" class="icon-16" aria-hidden="true"></i-tabler>{{ 'd3.ride.money.ledger.payment' | translate }}</button>
+      </div>
+    }
+  </header>
+
+  @if (status() === 'loading' && !data()) {
+    <div class="rs-skeleton" aria-hidden="true"><span class="rd-skel rs-skel-card"></span><span class="rd-skel rs-skel-table"></span></div>
+  } @else if (status() !== 'ready' && status() !== 'loading') {
+    <div class="rd-card rd-blocker" role="alert">
+      <span class="rd-blocker-icon" [attr.data-tone]="status()" aria-hidden="true">
+        <i-tabler [name]="status() === 'forbidden' ? 'lock' : status() === 'unavailable' ? 'plug-connected-x' : status() === 'notRegistered' ? 'user-question' : 'alert-triangle'" class="icon-24"></i-tabler>
+      </span>
+      <h2>{{ 'd3.ride.money.blocker.' + status() + '.title' | translate }}</h2>
+      <p>{{ 'd3.ride.money.blocker.' + status() + '.text' | translate }}</p>
+      <div class="rs-head-actions">
+        <button type="button" class="rd-btn rd-btn-ghost" (click)="back()">{{ 'd3.ride.money.ledger.back' | translate }}</button>
+        @if (status() === 'error' || status() === 'unavailable') {
+          <button type="button" class="rd-btn" (click)="load()"><i-tabler name="refresh" class="icon-16" aria-hidden="true"></i-tabler>{{ 'd3.ride.money.retry' | translate }}</button>
+        }
+      </div>
+    </div>
+  } @else {
+  @if (debt(); as d) {
+    <section class="rs-kpis rdl-kpis" [attr.aria-label]="'d3.ride.money.ledger.summary' | translate">
+      <div class="rs-kpi rdl-hero">
+        <div class="rs-kpi-top">{{ 'd3.ride.money.ledger.owes' | translate }}<span class="rs-kpi-icon" aria-hidden="true"><i-tabler name="wallet" class="icon-16"></i-tabler></span></div>
+        <strong class="rs-kpi-value  rm-money"><span class="rm-amount">{{ sar(d.owesHalalas) }}</span><app-ride-riyal class="is-inverse"></app-ride-riyal></strong>
+        <span class="rs-kpi-hint">{{ 'd3.ride.money.ledger.balance' | translate }} <span class="rm-amount">{{ signed(d.balanceHalalas) }}</span></span>
+      </div>
+      <div class="rs-kpi">
+        <div class="rs-kpi-top">{{ 'd3.ride.money.limits.first' | translate }}<span class="rs-kpi-icon" aria-hidden="true"><i-tabler name="cash-off" class="icon-16"></i-tabler></span></div>
+        <strong class="rs-kpi-value  rm-money"><span class="rm-amount">{{ sar(d.firstLimitHalalas) }}</span><app-ride-riyal></app-ride-riyal></strong>
+        <span class="rs-kpi-hint">{{ 'd3.ride.money.ledger.warnFrom' | translate: { amount: sar(d.warningFromHalalas) } }}</span>
+      </div>
+      <div class="rs-kpi">
+        <div class="rs-kpi-top">{{ 'd3.ride.money.limits.second' | translate }}<span class="rs-kpi-icon" aria-hidden="true"><i-tabler name="wifi-off" class="icon-16"></i-tabler></span></div>
+        <strong class="rs-kpi-value  rm-money"><span class="rm-amount">{{ sar(d.secondLimitHalalas) }}</span><app-ride-riyal></app-ride-riyal></strong>
+        <span class="rs-kpi-hint">{{ 'd3.ride.money.ledger.orAge' | translate: { n: d.maxDebtAgeDays } }}</span>
+      </div>
+      <div class="rs-kpi" [class.is-danger]="!d.mayBeOnline">
+        <div class="rs-kpi-top">{{ 'd3.ride.money.ledger.oldest' | translate }}<span class="rs-kpi-icon" aria-hidden="true"><i-tabler name="clock" class="icon-16"></i-tabler></span></div>
+        <strong class="rs-kpi-value rdl-date">{{ day(d.oldestUnpaidAtUtc) }}</strong>
+        <span class="rs-kpi-hint">
+          @if (d.onlineBlockedFromUtc) { {{ 'd3.ride.money.ledger.blockedFrom' | translate: { date: day(d.onlineBlockedFromUtc) } }} } @else { {{ 'd3.ride.money.ledger.noOldest' | translate }} }
+        </span>
+      </div>
+    </section>
+
+    <section class="rd-card rdl-scale">
+      @if (scale(); as s) {
+        <div class="rdl-track-wrap">
+          <span class="rdl-pin" [style.inset-inline-start.%]="s.owes"><b class="rm-amount">{{ sar(d.owesHalalas) }}</b><i></i></span>
+          <div class="rdl-track" role="img" [attr.aria-label]="'d3.ride.money.ledger.scaleAria' | translate: { owes: sar(d.owesHalalas), first: sar(d.firstLimitHalalas), second: sar(d.secondLimitHalalas) }">
+            <span class="is-ok" [style.width.%]="s.warn"></span>
+            <span class="is-warn" [style.width.%]="s.first - s.warn"></span>
+            <span class="is-bad" [style.width.%]="100 - s.first"></span>
+          </div>
+          <div class="rdl-ticks">
+            <span [style.inset-inline-start.%]="s.warn">{{ 'd3.ride.money.ledger.tickWarn' | translate }}</span>
+            <span [style.inset-inline-start.%]="s.first">{{ 'd3.ride.money.ledger.tickCash' | translate }}</span>
+            <span class="is-end">{{ 'd3.ride.money.ledger.tickOnline' | translate }}</span>
+          </div>
+        </div>
+      }
+      <div class="rdl-caps">
+        <span class="rdl-cap" [class.is-no]="!d.cashTripsAllowed"><i-tabler [name]="d.cashTripsAllowed ? 'check' : 'ban'" class="icon-14" aria-hidden="true"></i-tabler>{{ (d.cashTripsAllowed ? 'd3.ride.money.ledger.cashOn' : 'd3.ride.money.ledger.cashOff') | translate }}</span>
+        <span class="rdl-cap" [class.is-no]="!d.mayBeOnline"><i-tabler [name]="d.mayBeOnline ? 'check' : 'ban'" class="icon-14" aria-hidden="true"></i-tabler>{{ (d.mayBeOnline ? 'd3.ride.money.ledger.onlineOn' : 'd3.ride.money.ledger.onlineOff') | translate }}</span>
+        <span class="rdl-cap"><i-tabler name="flag" class="icon-14" aria-hidden="true"></i-tabler>{{ 'd3.ride.money.ledger.reports' | translate: { n: d.unpaidReportsLast30Days } }}</span>
+      </div>
+    </section>
+
+    <section class="rd-card rs-card">
+      <div class="rs-card-head">
+        <h3 class="rd-card-title">{{ 'd3.ride.money.ledger.entries' | translate }} <span class="rs-count">{{ data()!.entries.totalCount }}</span></h3>
+        <span class="rm-lock"><i-tabler name="lock" class="icon-14" aria-hidden="true"></i-tabler>{{ 'd3.ride.money.ledger.final' | translate }}</span>
+        @if (status() === 'loading') { <span class="rd-spinner is-dark" aria-hidden="true"></span> }
+      </div>
+      @if (entries().length) {
+        <div class="rs-scroll">
+          <table class="rs-table rdl-table">
+            <caption class="rd-sr">{{ 'd3.ride.money.ledger.entries' | translate }}</caption>
+            <thead>
+              <tr>
+                <th scope="col">{{ 'd3.ride.money.ledger.cols.date' | translate }}</th>
+                <th scope="col">{{ 'd3.ride.money.ledger.cols.entry' | translate }}</th>
+                <th scope="col">{{ 'd3.ride.money.ledger.cols.reference' | translate }}</th>
+                <th scope="col">{{ 'd3.ride.money.ledger.cols.trip' | translate }}</th>
+                <th scope="col" class="rm-end">{{ 'd3.ride.money.ledger.cols.debit' | translate }}</th>
+                <th scope="col" class="rm-end">{{ 'd3.ride.money.ledger.cols.credit' | translate }}</th>
+                <th scope="col">{{ 'd3.ride.money.ledger.cols.by' | translate }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (e of entries(); track e.entryId) {
+                <tr [class.rdl-fresh]="e.entryId === freshId()">
+                  <td><span class="rs-stack"><strong [attr.title]="time(e.occurredAtUtc).full">{{ time(e.occurredAtUtc).day || '—' }}</strong><span>{{ time(e.occurredAtUtc).time }}</span></span></td>
+                  <td>
+                    <div class="rs-who">
+                      <span [class]="'rm-kchip ' + look(e).tone" aria-hidden="true"><i-tabler [name]="look(e).icon" class="icon-16"></i-tabler></span>
+                      <span class="rs-who-text"><strong>{{ kindText(e) }}</strong>@if (e.note) { <span>{{ e.note }}</span> }</span>
+                    </div>
+                  </td>
+                  <td>@if (e.reference) { <span class="rm-mono">{{ e.reference }}</span> } @else { <span class="rd-muted">—</span> }</td>
+                  <td>
+                    @if (e.tripId) {
+                      <button type="button" class="rm-trip-link" (click)="openTrip(e.tripId)"
+                              [attr.aria-label]="'d3.ride.money.openTripRef' | translate: { ref: ref(e.tripId) }"
+                              [attr.title]="'d3.ride.money.openTrip' | translate">
+                        <span class="rm-mono">#{{ ref(e.tripId) }}</span>
+                        <i-tabler name="external-link" class="icon-14" aria-hidden="true"></i-tabler>
+                      </button>
+                    } @else { <span class="rd-muted">—</span> }
+                  </td>
+                  <td class="rm-end">@if (e.amountHalalas < 0) { <span class="rm-amount is-neg">{{ sar(e.amountHalalas) }}</span> }</td>
+                  <td class="rm-end">@if (e.amountHalalas > 0) { <span class="rm-amount is-pos">{{ sar(e.amountHalalas) }}</span> }</td>
+                  <td>
+                    @if (e.recordedBy === 'lfeen-payments') { <span class="rd-pill is-info is-plain">{{ by(e) }}</span> }
+                    @else { <span [class.rd-muted]="!e.recordedBy">{{ by(e) }}</span> }
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      } @else {
+        <div class="rs-empty">
+          <span class="rs-empty-icon" aria-hidden="true"><i-tabler name="notebook" class="icon-24"></i-tabler></span>
+          <strong>{{ 'd3.ride.money.ledger.emptyTitle' | translate }}</strong>
+        </div>
+      }
+      <div class="rs-foot">
+        <span>{{ 'd3.ride.money.ledger.signNote' | translate }}</span>
+        @if (pages() > 1) {
+          <nav class="rs-pager" [attr.aria-label]="'d3.ride.money.pager' | translate">
+            <button type="button" class="rd-icon-btn" (click)="goPage(pageNo() - 1)" [disabled]="pageNo() <= 1" [attr.aria-label]="'d3.ride.money.prev' | translate">
+              <i-tabler name="chevron-right" class="icon-16 rd-flip" aria-hidden="true"></i-tabler>
+            </button>
+            <span>{{ 'd3.ride.money.pageOf' | translate: { page: pageNo(), pages: pages() } }}</span>
+            <button type="button" class="rd-icon-btn" (click)="goPage(pageNo() + 1)" [disabled]="pageNo() >= pages()" [attr.aria-label]="'d3.ride.money.next' | translate">
+              <i-tabler name="chevron-left" class="icon-16 rd-flip" aria-hidden="true"></i-tabler>
+            </button>
+          </nav>
+        }
+      </div>
+    </section>
+  }
+  }
+</section>
+
+@if (form(); as f) {
+  <div class="rd-scrim" (click)="closeForm()"></div>
+  <div class="rd-dialog rm-dialog" role="dialog" aria-modal="true" aria-labelledby="rdl-title" (keydown.escape)="closeForm()">
+    <div class="rd-dialog-head">
+      <div class="rd-dialog-titles">
+        <h2 id="rdl-title">{{ (f === 'payment' ? 'd3.ride.money.ledger.paymentTitle' : 'd3.ride.money.ledger.adjustmentTitle') | translate }}</h2>
+        <span class="rd-dialog-sub">{{ (f === 'payment' ? 'd3.ride.money.ledger.paymentSub' : 'd3.ride.money.ledger.adjustmentSub') | translate }}</span>
+      </div>
+      <button type="button" class="rd-icon-btn" (click)="closeForm()" [attr.aria-label]="'d3.ride.money.close' | translate"><i-tabler name="x" class="icon-16" aria-hidden="true"></i-tabler></button>
+    </div>
+
+    @if (f === 'adjustment') {
+      <div class="rd-field">
+        <label>{{ 'd3.ride.money.ledger.direction' | translate }}</label>
+        <div class="rm-dirs" role="group">
+          <button type="button" [attr.aria-pressed]="direction() === -1" (click)="direction.set(-1)"><i-tabler name="minus" class="icon-14" aria-hidden="true"></i-tabler>{{ 'd3.ride.money.ledger.onCaptain' | translate }}</button>
+          <button type="button" [attr.aria-pressed]="direction() === 1" (click)="direction.set(1)"><i-tabler name="plus" class="icon-14" aria-hidden="true"></i-tabler>{{ 'd3.ride.money.ledger.forCaptain' | translate }}</button>
+        </div>
+      </div>
+    }
+    <div class="rd-field">
+      <label for="rdl-amount">{{ 'd3.ride.money.amount' | translate }}</label>
+      <div class="rm-input" [class.is-bad]="amountError()">
+        <input id="rdl-amount" class="is-ltr" inputmode="decimal" autocomplete="off" [value]="amount()" (input)="amount.set($any($event.target).value); amountError.set(null)">
+        <span class="rm-unit"><app-ride-riyal></app-ride-riyal></span>
+      </div>
+      @if (amountError()) { <span class="rd-err">{{ amountError() }}</span> }
+    </div>
+    @if (f === 'payment') {
+      <div class="rd-field">
+        <label for="rdl-ref">{{ 'd3.ride.money.reference' | translate }} <span class="rd-muted">{{ 'd3.ride.money.optional' | translate }}</span></label>
+        <div class="rm-input"><input id="rdl-ref" class="is-ltr" autocomplete="off" [attr.maxlength]="100" [value]="reference()" (input)="reference.set($any($event.target).value)"></div>
+        <span class="rm-hint">{{ 'd3.ride.money.ledger.referenceHint' | translate }}</span>
+      </div>
+    }
+    <div class="rd-field">
+      <label for="rdl-note">{{ (f === 'payment' ? 'd3.ride.money.ledger.noteOptional' : 'd3.ride.money.ledger.reason') | translate }}</label>
+      <textarea id="rdl-note" class="rd-textarea" [class.is-bad]="noteError()" [attr.maxlength]="noteMax" [value]="note()" (input)="note.set($any($event.target).value); noteError.set(null)"></textarea>
+      <div class="rd-field-foot">
+        @if (noteError()) { <span class="rd-err">{{ noteError() }}</span> } @else { <span>{{ (f === 'payment' ? 'd3.ride.money.ledger.noteHint' : 'd3.ride.money.ledger.reasonHint') | translate }}</span> }
+        <span>{{ note().length }}/{{ noteMax }}</span>
+      </div>
+    </div>
+
+    @if (formError()) { <p class="rd-alert"><i-tabler name="alert-triangle" class="icon-16" aria-hidden="true"></i-tabler>{{ formError() }}</p> }
+
+    <div class="rd-dialog-actions">
+      <button type="button" class="rd-btn rd-btn-ghost" (click)="closeForm()" [disabled]="saving()">{{ 'd3.ride.money.cancel' | translate }}</button>
+      <button type="button" class="rd-btn" (click)="submit()" [disabled]="saving()">
+        @if (saving()) { <span class="rd-spinner" aria-hidden="true"></span> }
+        {{ (f === 'payment' ? 'd3.ride.money.ledger.paymentSave' : 'd3.ride.money.ledger.adjustmentSave') | translate }}
+      </button>
+    </div>
+  </div>
+}

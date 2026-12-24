@@ -45,7 +45,7 @@
   }
 
   &.status-confirmed {
-    color: var(--d3-green-600);
+    color: var(--d3-green-700); // green-600 on green-50 is 3.15:1 (BUG-4601)
     background: var(--d3-green-50);
     border-color: var(--d3-green-200);
     &::before { background: var(--d3-green-500); }
@@ -542,6 +542,28 @@ $bd-ease: cubic-bezier(0.22, 1, 0.36, 1);
   flex-shrink: 0;
   padding: 20px 24px;
   border-bottom: 1px solid $bd-line;
+
+  // Loaded: the guest + stay part continues in .bd-summary right under it, so the
+  // bottom padding and line move there (same look as one block).
+  &--split {
+    padding-bottom: 0;
+    border-bottom: 0;
+  }
+}
+
+// Holds the summary, the tabs and the body. By default a plain column: only
+// .detail-body scrolls, as before. Phones / short screens: see BUG-4547 below.
+.bd-scroll {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.bd-summary {
+  flex-shrink: 0;
+  padding: 16px 24px 20px;
+  border-bottom: 1px solid $bd-line;
 }
 
 .bd-number {
@@ -795,6 +817,17 @@ $bd-ease: cubic-bezier(0.22, 1, 0.36, 1);
   &--muted { color: $bd-muted; font-weight: 500; }
 }
 
+// "After midnight" next to the expected arrival (TAS-3641).
+.bd-badge {
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--d3-purple-50);
+  color: var(--d3-purple-600);
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
 .bd-chips {
   display: flex;
   flex-wrap: wrap;
@@ -814,9 +847,57 @@ $bd-ease: cubic-bezier(0.22, 1, 0.36, 1);
 
 @media (max-width: 550px) {
   .bd-head { padding: 16px; }
+  .bd-head--split { padding-bottom: 0; }
+  .bd-summary { padding: 16px; }
   .bd-tabs-wrap { padding: 10px 16px; }
   .bd .detail-body { padding: 14px 16px 24px; }
   .bd-tab { font-size: 12px; gap: 4px; }
+}
+
+// BUG-4547: on a phone (portrait or landscape) or a short window, the guest + stay
+// card took ~67% of the height and the tab content was left with 44–214px. Here the
+// summary scrolls away with the content and only the number/close row and the tabs
+// stay in view. Wider and taller screens keep the layout above unchanged.
+@media (max-width: 550px), (max-height: 760px) {
+  .bd-head--split {
+    padding-bottom: 12px;
+    border-bottom: 1px solid $bd-line;
+  }
+
+  .bd-scroll {
+    display: block;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    scrollbar-color: var(--d3-ink-400) var(--d3-ink-50);
+
+    &::-webkit-scrollbar { width: 8px; }
+    &::-webkit-scrollbar-thumb { background: var(--d3-ink-400); border-radius: 999px; }
+  }
+
+  .bd-tabs-wrap {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    background: var(--d3-ink-0);
+  }
+
+  .bd .detail-body {
+    flex: none;
+    overflow: visible;
+  }
+}
+
+// Printing: nothing inside the drawer scrolls, so nothing is cut off (BUG-4073).
+@media print {
+  .bd-scroll { display: block; }
+
+  .bd-scroll,
+  .bd .detail-body {
+    flex: none;
+    height: auto;
+    overflow: visible;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

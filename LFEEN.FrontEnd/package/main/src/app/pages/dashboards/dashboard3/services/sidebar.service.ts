@@ -7,7 +7,8 @@ import { SidebarGroup, SidebarItem } from '../interfaces/login.model';
 import { CoreService } from '../../../../services/core.service';
 import { PAGE_FLAGS } from '../../../../config/page-flags';
 import { SETTINGS_PERMISSIONS, hasSettingsPermission } from '../interfaces/platform-settings.model';
-import { PAGE_ACCESS, canAccessPage, canOpenWalletApprovals } from '../../../../guards/page-access';
+import { PAGE_ACCESS, canAccessPage, canOpenWalletApprovals, hasPermission } from '../../../../guards/page-access';
+import { PlatformScope, RIDE_PLATFORM_LOCAL, platformLanding, platformsEnabled, serverSendsPlatforms } from './platform.service';
 
 export interface NavItem {
   id?: string;
@@ -20,6 +21,202 @@ export interface NavItem {
   children?: NavItem[];
   /** The payload's section (TAS-2711); top-level entries only. */
   group?: SidebarGroup | null;
+  /** TAS-3677: the platform that shows it (the payload's `platform`; Lfeen when absent). */
+  platform?: PlatformScope;
+}
+
+/**
+ * TAS-3677: Lfeen Ride's payload entries and their pages under /d3/ride. An entry missing
+ * here has no page yet and stays hidden, like any unknown key.
+ */
+const RIDE_ROUTES: Record<string, { link: string; icon: string; translationKey?: string }> = {
+  'ride-dashboard':    { link: '/d3/ride/dashboard', icon: 'chart-bar' },
+  'ride-trips':        { link: '/d3/ride/trips', icon: 'list' },
+  'ride-live-drivers': { link: '/d3/ride/operations-map', icon: 'map-pin' },
+  'ride-drivers':      { link: '/d3/ride/captains', icon: 'user' },
+  'ride-zones':        { link: '/d3/ride/zones', icon: 'world' },
+  'ride-pricing':      { link: '/d3/ride/pricing', icon: 'percentage' },
+  // TAS-3687: added by withRideCommission until the payload sends it; mapped here once it does.
+  'ride-commission':   { link: '/d3/ride/pricing/commission', icon: 'receipt-tax' },
+  'ride-support':      { link: '/d3/ride/support', icon: 'message' },
+  'ride-safety':       { link: '/d3/ride/sos', icon: 'shield-exclamation' },
+  // TAS-3724: added by withRideFinance until the payload sends them; mapped here once it does.
+  // The payload titles this entry «صندوق لفين رايد المالي», but its page here is the finance overview
+  // (A-024); the money box has its own entry (ride-money). So the overview's own name is shown.
+  'ride-finance':      { link: '/d3/ride/finance', icon: 'chart-bar', translationKey: 'd3.ride.nav.pages.finance' },
+  'ride-financial-reports': { link: '/d3/ride/financial-reports', icon: 'download' },
+  // TAS-3709 / TAS-3685: added by withRideMoney / withRideTripFees until the payload sends them.
+  'ride-money':        { link: '/d3/ride/money', icon: 'building-bank' },
+  'ride-trip-fees':    { link: '/d3/ride/pricing/trip-fees', icon: 'hourglass' },
+};
+
+/**
+ * TAS-3541: Ride pages that work without the server (local data), shown while the sidebar
+ * payload has no Ride entries and RIDE_PLATFORM_LOCAL is on. TAS-3518 adds the captains page
+ * (it calls the live relay; the API still answers 403 without RideDrivers.View).
+ */
+const LOCAL_RIDE_ITEMS: NavItem[] = [
+  { key: 'ride-drivers', translationKey: 'd3.ride.nav.pages.captains', icon: RIDE_ROUTES['ride-drivers'].icon, link: RIDE_ROUTES['ride-drivers'].link, group: null, platform: 'ride' },
+  { key: 'ride-zones', translationKey: 'd3.ride.nav.pages.zones', icon: RIDE_ROUTES['ride-zones'].icon, link: RIDE_ROUTES['ride-zones'].link, group: null, platform: 'ride' },
+];
+
+/**
+ * TAS-3518: the payload sends captains as one entry (ride-drivers, one permission
+ * RideDrivers.View) but the design has two pages: approval requests and captains. Both open
+ * the same screen on its own path; the titles come from our translations so the two differ.
+ */
+export function splitRideDrivers(item: NavItem): NavItem[] {
+  return [
+    {
+      ...item,
+      id: item.id ? `${item.id}:approvals` : undefined,
+      key: 'ride-drivers-approvals',
+      title: '',
+      translationKey: 'd3.ride.nav.pages.approvals',
+      icon: 'inbox',
+      link: '/d3/ride/approvals',
+    },
+    { ...item, title: '', translationKey: 'd3.ride.nav.pages.captains' },
+  ];
+}
+
+/**
+ * TAS-3545: a captain's support tickets come on GET api/tickets (source=DriverApp), which needs
+ * MerchantTickets.View (hosttickets/tickets are older names of it) — not a Ride permission.
+ */
+export function canReadMerchantTickets(permissions: string[] | null | undefined): boolean {
+  const perms = (permissions ?? []).map(p => (p ?? '').toLowerCase());
+  return ['merchanttickets', 'hosttickets', 'tickets'].some(m => perms.some(p => p.startsWith(m + '.view')));
+}
+
+/**
+ * TAS-3545: the design's «دعم لفين رايد» page (/d3/ride/tickets) has no payload entry of its own;
+ * it joins the support entry's section, before it, for admins who can read the tickets.
+ */
+export function withRideTickets(item: NavItem, canReadTickets: boolean): NavItem[] {
+  if (!canReadTickets) return [item];
+  return [
+    {
+      ...item,
+      id: item.id ? `${item.id}:tickets` : undefined,
+      key: 'ride-tickets',
+      title: '',
+      translationKey: 'd3.ride.nav.pages.tickets',
+      icon: 'message-2',
+      link: '/d3/ride/tickets',
+    },
+    item,
+  ];
+}
+
+/**
+ * TAS-3687: the commission page (/d3/ride/pricing/commission) needs RidePricing.View, the pricing
+ * entry's own permission, so it joins the pricing entry's section, right after it. Once the payload
+ * sends its own entry (ride-commission), nothing is added here.
+ */
+export function withRideCommission(item: NavItem, payloadHasIt: boolean): NavItem[] {
+  if (payloadHasIt) return [item];
+  return [
+    item,
+    {
+      ...item,
+      id: item.id ? `${item.id}:commission` : undefined,
+      key: 'ride-commission',
+      title: '',
+      translationKey: 'd3.ride.nav.pages.commission',
+      icon: RIDE_ROUTES['ride-commission'].icon,
+      link: RIDE_ROUTES['ride-commission'].link,
+    },
+  ];
+}
+
+/**
+ * TAS-3724: the finance overview and its reports (/d3/ride/finance, /d3/ride/financial-reports) need
+ * RideFinance.View, which has no payload entry yet. For an admin who holds it (and sees Ride), they
+ * join a «المالية» section right after the pricing entries (commission included), as in the design.
+ * An entry the payload already sends is kept as it is; only the missing one is added beside it.
+ */
+export function withRideFinance(items: NavItem[], canView: boolean, lang: string): NavItem[] {
+  const keys = ['ride-finance', 'ride-financial-reports'] as const;
+  const missing = keys.filter(k => !items.some(i => i.key === k));
+  if (!canView || !missing.length || !items.some(i => i.platform === 'ride')) return items;
+
+  // Beside a finance entry the payload sent; else after commission / pricing; else after the last Ride entry.
+  const lastIndex = (pred: (i: NavItem) => boolean) => items.map(pred).lastIndexOf(true);
+  const anchorIndex = [
+    lastIndex(i => i.key === 'ride-finance' || i.key === 'ride-financial-reports'),
+    lastIndex(i => i.key === 'ride-commission'),
+    lastIndex(i => i.key === 'ride-pricing'),
+    lastIndex(i => i.platform === 'ride'),
+  ].find(i => i >= 0)!;
+  const anchor = items[anchorIndex];
+  const payloadHasOne = missing.length < keys.length;
+  const group: SidebarGroup | null = payloadHasOne || !anchor.group
+    ? anchor.group ?? null
+    : { key: 'ride-finance', title: lang === 'en' ? 'Finance' : 'المالية', order: anchor.group.order + 0.5, platform: 'ride' };
+
+  const added: NavItem[] = missing.map(key => ({
+    id: `fallback:${key}`,
+    key,
+    title: '',
+    translationKey: key === 'ride-finance' ? 'd3.ride.nav.pages.finance' : 'd3.ride.nav.pages.financial-reports',
+    icon: RIDE_ROUTES[key].icon,
+    link: RIDE_ROUTES[key].link,
+    group,
+    platform: 'ride' as const,
+  }));
+  return [...items.slice(0, anchorIndex + 1), ...added, ...items.slice(anchorIndex + 1)];
+}
+
+/**
+ * TAS-3709: «صندوق لفين رايد المالي» (/d3/ride/money) for RideFinance.View holders, right after the
+ * finance entries (withRideFinance runs first, so they are there) in their section. An entry the
+ * payload already sends under this key is kept as it is.
+ */
+export function withRideMoney(items: NavItem[], canView: boolean): NavItem[] {
+  if (!canView || items.some(i => i.key === 'ride-money') || !items.some(i => i.platform === 'ride')) return items;
+  const lastIndex = (pred: (i: NavItem) => boolean) => items.map(pred).lastIndexOf(true);
+  const anchorIndex = [
+    lastIndex(i => i.key === 'ride-finance' || i.key === 'ride-financial-reports'),
+    lastIndex(i => i.key === 'ride-commission' || i.key === 'ride-pricing'),
+    lastIndex(i => i.platform === 'ride'),
+  ].find(i => i >= 0)!;
+  const anchor = items[anchorIndex];
+  const added: NavItem = {
+    id: 'fallback:ride-money',
+    key: 'ride-money',
+    title: '',
+    translationKey: 'd3.ride.nav.pages.money',
+    icon: RIDE_ROUTES['ride-money'].icon,
+    link: RIDE_ROUTES['ride-money'].link,
+    group: anchor.group ?? null,
+    platform: 'ride',
+  };
+  return [...items.slice(0, anchorIndex + 1), added, ...items.slice(anchorIndex + 1)];
+}
+
+/**
+ * TAS-3685: «رسوم الإلغاء والانتظار» (/d3/ride/pricing/trip-fees) needs RidePricing.View, the pricing
+ * entry's own permission, so it joins that section after commission (or pricing). Nothing is added
+ * once the payload sends its own entry (ride-trip-fees).
+ */
+export function withRideTripFees(items: NavItem[]): NavItem[] {
+  if (items.some(i => i.key === 'ride-trip-fees')) return items;
+  const lastIndex = (pred: (i: NavItem) => boolean) => items.map(pred).lastIndexOf(true);
+  const anchorIndex = [lastIndex(i => i.key === 'ride-commission'), lastIndex(i => i.key === 'ride-pricing')].find(i => i >= 0);
+  if (anchorIndex === undefined) return items;
+  const anchor = items[anchorIndex];
+  const added: NavItem = {
+    ...anchor,
+    id: anchor.id ? `${anchor.id}:trip-fees` : undefined,
+    key: 'ride-trip-fees',
+    title: '',
+    translationKey: 'd3.ride.nav.pages.trip-fees',
+    icon: RIDE_ROUTES['ride-trip-fees'].icon,
+    link: RIDE_ROUTES['ride-trip-fees'].link,
+    children: undefined,
+  };
+  return [...items.slice(0, anchorIndex + 1), added, ...items.slice(anchorIndex + 1)];
 }
 
 /** The section the sidebar pins to its footer, next to the account card (per the design). */
@@ -72,13 +269,29 @@ export class SidebarService {
    * is right straight after login, before the rebuild effect has run.
    */
   landingUrl(lang: string): string {
+    // TAS-3677 (ride page flag): the platform picker, or straight into a platform.
+    const landing = platformLanding();
+    if (landing === 'picker') return `/${lang === 'en' ? 'en' : 'ar'}/d3/platforms`;
+    if (landing === 'ride') return this.rideLandingUrl(lang);
+    return this.adminLandingUrl(lang);
+  }
+
+  /** The Lfeen admin's landing page (the switcher's Lfeen entry); Ride pages never count. */
+  adminLandingUrl(lang: string): string {
     const prefix = `/${lang === 'en' ? 'en' : 'ar'}`;
     const sidebar = this.loginService.sidebar();
     if (PAGE_FLAGS['dashboard'] && canAccessPage(PAGE_ACCESS.dashboard, this.loginService.permissions(), sidebar)) {
       return `${prefix}/d3/ceo`;
     }
-    const first = this.firstLink(this.computeNavItems(sidebar));
+    const first = this.firstLink(this.computeNavItems(sidebar).filter(i => i.platform !== 'ride'));
     return prefix + (first ?? '/d3/no-access');
+  }
+
+  /** Lfeen Ride's landing page: its first page in the admin's menu (normally its dashboard). */
+  rideLandingUrl(lang: string): string {
+    const prefix = `/${lang === 'en' ? 'en' : 'ar'}`;
+    const first = this.findLink(this.computeNavItems(this.loginService.sidebar()).filter(i => i.platform === 'ride'), false);
+    return prefix + (first ?? '/d3/ride');
   }
 
   /**
@@ -131,6 +344,29 @@ export class SidebarService {
       items = this.mapSidebarToNavItems(dynamicSidebar);
     }
 
+    // TAS-3677: Lfeen Ride's entries only while the platforms are on (ride page flag).
+    if (!platformsEnabled()) {
+      items = items.filter(i => i.platform !== 'ride');
+    } else if (RIDE_PLATFORM_LOCAL && !serverSendsPlatforms(dynamicSidebar) && !items.some(i => i.platform === 'ride')) {
+      // TAS-3541: an older server's payload has no Ride entries; offer Ride's pages that work
+      // on local data, so the platform switcher leads somewhere. A server that tags its
+      // entries with platforms (TAS-3677) decides from permissions: nothing is added then.
+      items.push(...LOCAL_RIDE_ITEMS.map(i => ({ ...i })));
+    }
+    items = items.flatMap(i => (i.key === 'ride-drivers' ? splitRideDrivers(i) : [i]));
+    // TAS-3545: «دعم لفين رايد» (the captains' support tickets) sits before the support entry.
+    const canReadTickets = canReadMerchantTickets(this.loginService.permissions());
+    items = items.flatMap(i => (i.key === 'ride-support' ? withRideTickets(i, canReadTickets) : [i]));
+    // TAS-3687: «العمولة» sits after the pricing entry (same permission).
+    const payloadHasCommission = items.some(i => i.key === 'ride-commission');
+    items = items.flatMap(i => (i.key === 'ride-pricing' ? withRideCommission(i, payloadHasCommission) : [i]));
+    // TAS-3724: «لوحة المالية» and «التقارير المالية» for RideFinance.View holders.
+    items = withRideFinance(items, hasPermission(this.loginService.permissions(), 'RideFinance.View'), this.coreService.getLanguage() ?? 'ar');
+    // TAS-3685: «رسوم الإلغاء والانتظار» after commission (same permission as pricing).
+    items = withRideTripFees(items);
+    // TAS-3709: «صندوق لفين رايد المالي» after the finance entries, for RideFinance.View holders.
+    items = withRideMoney(items, hasPermission(this.loginService.permissions(), 'RideFinance.View'));
+
     // TAS-2711: the payload sorts entries into sections. Without any `group` the list
     // keeps its old flat shape (dividers, Control Center moved to the end).
     const grouped = items.some(i => !!i.group);
@@ -149,7 +385,8 @@ export class SidebarService {
         key: 'additional-conditions',
         translationKey: 'd3.sidebar.additionalConditions',
         icon: 'list-check',
-        link: '/d3/additional-conditions'
+        link: '/d3/additional-conditions',
+        platform: 'lfeen'
       }, ['/d3/units', '/d3/buildings', '/d3/account-management'], 'properties', grouped);
     }
 
@@ -165,7 +402,8 @@ export class SidebarService {
         key: 'wallet-approvals',
         translationKey: 'd3.sidebar.walletApprovals',
         icon: 'shield-check',
-        link: '/d3/wallet-approvals'
+        link: '/d3/wallet-approvals',
+        platform: 'lfeen'
       }, ['/d3/settlements'], 'finance', grouped);
     }
 
@@ -181,15 +419,46 @@ export class SidebarService {
         key: 'complaints',
         translationKey: 'd3.sidebar.complaints',
         icon: 'message-exclamation',
-        link: '/d3/complaints'
+        link: '/d3/complaints',
+        platform: 'lfeen'
       }, ['/d3/contact-us', '/d3/client-faq', '/d3/bookings'], 'support', grouped);
+    }
+
+    // TAS-3900: data integration — until the payload sends these entries, holders of the permission get them after
+    // the accounts entry. Same rule as the route guards; off wherever the page flag is off (production for now).
+    if (
+      PAGE_FLAGS['data-migration-requests']
+      && canAccessPage(PAGE_ACCESS.dataMigrations, this.loginService.permissions(), dynamicSidebar)
+      && !items.find(i => i.link === '/d3/data-migration-requests')
+    ) {
+      this.insertFallback(items, {
+        key: 'data-migration-requests',
+        translationKey: 'd3.sidebar.dataMigrationRequests',
+        icon: 'file-import',
+        link: '/d3/data-migration-requests',
+        platform: 'lfeen'
+      }, ['/d3/account-management'], 'accounts', grouped);
+    }
+    if (
+      PAGE_FLAGS['data-import-profiles']
+      && canAccessPage(PAGE_ACCESS.dataImportProfiles, this.loginService.permissions(), dynamicSidebar)
+      && !items.find(i => i.link === '/d3/data-import-profiles')
+    ) {
+      this.insertFallback(items, {
+        key: 'data-import-profiles',
+        translationKey: 'd3.sidebar.dataImportProfiles',
+        icon: 'columns-3',
+        link: '/d3/data-import-profiles',
+        platform: 'lfeen'
+      }, ['/d3/data-migration-requests', '/d3/account-management'], 'accounts', grouped);
     }
 
     // Settings isn't in the payload; it's a frontend-only page, shown only with Settings.View.
     const canViewSettings = hasSettingsPermission(this.loginService, SETTINGS_PERMISSIONS.view);
     items = items.filter(i => i.link !== '/d3/settings' || canViewSettings);
     const addSettings = PAGE_FLAGS['settings'] && canViewSettings && !items.find(i => i.link === '/d3/settings');
-    const settingsItem: NavItem = { key: 'settings', translationKey: 'd3.sidebar.settings', icon: 'settings', link: '/d3/settings' };
+    // Settings.* is a team-and-oversight permission: shown on every platform (TAS-3677).
+    const settingsItem: NavItem = { key: 'settings', translationKey: 'd3.sidebar.settings', icon: 'settings', link: '/d3/settings', platform: 'shared' };
 
     if (grouped) {
       // Settings sits in the footer section with Control Center, as in the design. The
@@ -228,7 +497,7 @@ export class SidebarService {
     return of(this.sidebarItems());
   }
 
-  private mapSidebarToNavItems(items: SidebarItem[]): NavItem[] {
+  private mapSidebarToNavItems(items: SidebarItem[], parentPlatform?: PlatformScope): NavItem[] {
     const iconMap: { [key: string]: string } = {
       'dashboard':        'layout-dashboard',
       'departments':      'building-skyscraper',
@@ -268,7 +537,9 @@ export class SidebarService {
       'search-demand':    'map-search',
       'monitoring':       'activity-heartbeat',
       'feature-switches': 'toggle-right',
-      'lfeen-payments':   'building-bank'
+      'lfeen-payments':   'building-bank',
+      'data-migration-requests': 'file-import',
+      'data-import-profiles': 'columns-3'
     };
 
     const exactRouteMap: { [key: string]: string } = {
@@ -316,7 +587,10 @@ export class SidebarService {
       'monitoring':      '/d3/monitoring',
       // TAS-2929: sent only to admins holding FeatureSwitches.View
       // (the payload's own route is /admin/feature-switches).
-      'feature-switches': '/d3/feature-switches'
+      'feature-switches': '/d3/feature-switches',
+      // TAS-3900: sent to admins holding DataMigrations.View / DataImportProfiles.View.
+      'data-migration-requests': '/d3/data-migration-requests',
+      'data-import-profiles': '/d3/data-import-profiles'
     };
 
     // Labels come from the payload's title; these keys are only the fallback for an
@@ -349,7 +623,9 @@ export class SidebarService {
       'search-demand':   'd3.sidebar.searchDemand',
       'monitoring':      'd3.sidebar.monitoring',
       'feature-switches': 'd3.sidebar.featureSwitches',
-      'lfeen-payments':   'd3.sidebar.lfeenPayments'
+      'lfeen-payments':   'd3.sidebar.lfeenPayments',
+      'data-migration-requests': 'd3.sidebar.dataMigrationRequests',
+      'data-import-profiles': 'd3.sidebar.dataImportProfiles'
     };
 
     // The payload's titles for these arrive mis-cased ("Esim", "Client Faq"), so the
@@ -394,6 +670,24 @@ export class SidebarService {
       .filter(item => !hiddenKeys.has(item.key))
       .sort((a, b) => a.order - b.order)
       .map((item): NavItem | null => {
+        // TAS-3677: the payload's platform; children take their parent's; Lfeen when absent.
+        const platform: PlatformScope = item.platform ?? parentPlatform ?? 'lfeen';
+
+        if (RIDE_ROUTES[item.key]) {
+          const fixedName = RIDE_ROUTES[item.key].translationKey;
+          return {
+            id: item.id,
+            key: item.key,
+            // A page whose name the admin owns shows that name, not the payload's title.
+            title: fixedName ? '' : item.title || '',
+            ...(fixedName ? { translationKey: fixedName } : {}),
+            icon: RIDE_ROUTES[item.key].icon,
+            link: RIDE_ROUTES[item.key].link,
+            group: item.group ?? null,
+            platform: 'ride'
+          };
+        }
+
         if (item.key === 'subscriptions') {
           return {
             id: item.id,
@@ -403,7 +697,8 @@ export class SidebarService {
             icon: iconMap[item.key],
             link: null,
             children: subscriptionChildren(),
-            group: item.group ?? null
+            group: item.group ?? null,
+            platform
           };
         }
 
@@ -416,7 +711,8 @@ export class SidebarService {
             icon: iconMap[item.key],
             link: null,
             children: lfeenPaymentsChildren(),
-            group: item.group ?? null
+            group: item.group ?? null,
+            platform
           };
         }
 
@@ -432,7 +728,7 @@ export class SidebarService {
           link = `/d3/team-management/${item.entityId ?? item.id}`;
         }
 
-        const children = item.children?.length ? this.mapSidebarToNavItems(item.children) : undefined;
+        const children = item.children?.length ? this.mapSidebarToNavItems(item.children, platform) : undefined;
 
         // A key with no known page (and no children to open) would be a dead link — hide it
         // until it's added to exactRouteMap above.
@@ -446,7 +742,8 @@ export class SidebarService {
           icon: iconMap[item.key] || 'point',
           link,
           children,
-          group: item.group ?? null
+          group: item.group ?? null,
+          platform
         };
       })
       .filter((item): item is NavItem => item !== null);
