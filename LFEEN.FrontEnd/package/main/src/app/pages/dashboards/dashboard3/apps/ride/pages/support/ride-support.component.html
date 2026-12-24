@@ -9,7 +9,7 @@
             @if (localData) { <span class="rd-pill is-warn">{{ 'd3.ride.support.localData' | translate }}</span> }
           }
         </div>
-        <p class="rs-sub">{{ (section() === 'disputes' ? 'd3.ride.support.disputes.subtitle' : 'd3.ride.support.subtitle') | translate }}</p>
+        <p class="rs-sub">{{ (section() === 'disputes' ? 'd3.ride.support.disputes.subtitle' : section() === 'mismatch' ? 'd3.ride.support.mismatch.subtitle' : 'd3.ride.support.subtitle') | translate }}</p>
       </div>
       @if (section() === 'cases') {
         <div class="rs-head-actions">
@@ -30,10 +30,16 @@
         <i-tabler name="scale" class="icon-16" aria-hidden="true"></i-tabler>{{ 'd3.ride.support.sections.disputes' | translate }}
         @if (disputesOpen(); as n) { <span class="rsp-section-count" [attr.aria-label]="'d3.ride.support.sections.disputesOpen' | translate: { count: n }">{{ n }}</span> }
       </button>
+      <!-- TAS-3734: riders' "car or captain does not match" reports (read-only) -->
+      <button type="button" class="rsp-section" role="tab" [attr.aria-selected]="section() === 'mismatch'" (click)="setSection('mismatch')">
+        <i-tabler name="car" class="icon-16" aria-hidden="true"></i-tabler>{{ 'd3.ride.support.sections.mismatch' | translate }}
+      </button>
     </nav>
 
     @if (section() === 'disputes') {
       <app-ride-rating-disputes (openCount)="disputesOpen.set($event)"></app-ride-rating-disputes>
+    } @else if (section() === 'mismatch') {
+      <app-ride-trip-mismatch></app-ride-trip-mismatch>
     } @else if (status() === 'loading' && !data()) {
       <div class="rs-skeleton" aria-hidden="true">
         <div class="rs-kpis rsp-kpis">

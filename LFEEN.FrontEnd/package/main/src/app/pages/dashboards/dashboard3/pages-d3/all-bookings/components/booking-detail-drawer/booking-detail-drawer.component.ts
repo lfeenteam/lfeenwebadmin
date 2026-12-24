@@ -5,7 +5,7 @@ import { A11yModule } from '@angular/cdk/a11y';
 import { TablerIconsModule } from 'angular-tabler-icons';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { Subject, catchError, of, switchMap, tap } from 'rxjs';
-import { BookingDetailApiItem, BookingStatus } from '../../interfaces/booking.model';
+import { BookingDetailApiItem, BookingStatus, BookingStayOccasion } from '../../interfaces/booking.model';
 import { BookingService } from '../../services/booking.service';
 import { BookingFinanceTabComponent } from '../booking-finance-tab/booking-finance-tab.component';
 import { BookingServicesTabComponent } from '../booking-services-tab/booking-services-tab.component';
@@ -57,8 +57,22 @@ interface BookingDetailView {
     actualCheckIn: { date: string; time: string } | null;
     actualCheckOut: { date: string; time: string } | null;
   };
+  /** What the guest picked at checkout (TAS-3641); each null is shown as "—". */
+  guestChoices: {
+    expectedArrival: { label: string; afterMidnight: boolean } | null;
+    /** Kept with both labels so a language switch with the drawer open shows the right one. */
+    occasion: BookingStayOccasion | null;
+  };
   dateRangeLabel: string;
 }
+
+/** Icon per occasion key; anything else (Other, a new key) gets the generic one. */
+const OCCASION_ICONS: Record<string, string> = {
+  Birthday: 'gift',
+  Anniversary: 'heart',
+  Honeymoon: 'moon',
+  Graduation: 'confetti',
+};
 
 @Component({
   selector: 'app-booking-detail-drawer',
@@ -260,6 +274,10 @@ export class BookingDetailDrawerComponent implements OnChanges, OnDestroy {
         actualCheckIn,
         actualCheckOut,
       },
+      guestChoices: {
+        expectedArrival: this.mapExpectedArrival(item.expectedArrival),
+        occasion: this.mapOccasion(item.stayOccasion),
+      },
       dateRangeLabel: checkIn && checkOut ? `${checkIn.date} — ${checkOut.date}` : '-',
     };
   }
@@ -274,6 +292,41 @@ export class BookingDetailDrawerComponent implements OnChanges, OnDestroy {
     const expiresAt = this.formatDateParts(item.holdExpiresAtUtc ?? null);
     if (!keptByPayment && !expiresAt) return null;
     return { keptByPayment, reason: item.holdKeptReason?.trim() || null, expiresAt };
+  }
+
+  /** The guest's expected arrival, as the host shows it: the label (or the bare time); nothing to show → null. */
+  private mapExpectedArrival(value: unknown): BookingDetailView['guestChoices']['expectedArrival'] {
+    if (!value || typeof value !== 'object') return null;
+    const raw = value as Record<string, unknown>;
+    const text = (field: unknown) => (typeof field === 'string' ? field.trim() : '');
+    const label = text(raw['label']) || text(raw['time']);
+    if (!label) return null;
+    return { label, afterMidnight: raw['isAfterMidnight'] === true };
+  }
+
+  /** The guest's occasion; null when it has no text at all to show. */
+  private mapOccasion(value: unknown): BookingStayOccasion | null {
+    if (!value || typeof value !== 'object') return null;
+    const raw = value as Record<string, unknown>;
+    const text = (field: unknown) => (typeof field === 'string' ? field.trim() : '');
+    const occasion: BookingStayOccasion = {
+      key: text(raw['key']),
+      label: text(raw['label']) || null,
+      labelAr: text(raw['labelAr']) || null,
+      labelEn: text(raw['labelEn']) || null,
+    };
+    return occasion.label || occasion.labelAr || occasion.labelEn || occasion.key ? occasion : null;
+  }
+
+  /** The occasion in the current language, then the other one, then the server label, then the raw key. */
+  occasionText(occasion: BookingStayOccasion): string {
+    const isEnglish = (this.translate.currentLang || this.translate.defaultLang) === 'en';
+    const preferred = isEnglish ? [occasion.labelEn, occasion.labelAr] : [occasion.labelAr, occasion.labelEn];
+    return [...preferred, occasion.label, occasion.key].find(t => !!t?.trim())?.trim() ?? '';
+  }
+
+  occasionIcon(occasion: BookingStayOccasion): string {
+    return OCCASION_ICONS[occasion.key] ?? 'sparkles';
   }
 
   /** Number in the app's digits for the guest-count rows. */

@@ -15,7 +15,7 @@ import { RIDE_TRIPS_LOCAL_DATA, RideTripsApi, RideTripsListMemory, rideCategoryN
 import { parseRideTripsError } from '../../../utils/ride-trips-errors';
 import { riyadhToday } from '../../../utils/ride-trips-normalize';
 import {
-  rideTripDistance, rideTripDuration, rideTripStatusLabel, rideTripStatusTone, rideTripText, rideTripTime,
+  rideTripDistance, rideTripDuration, rideTripReason, rideTripStatusLabel, rideTripStatusTone, rideTripText, rideTripTime,
 } from '../ride-trips-format';
 import { RideTripMapComponent } from './ride-trip-map.component';
 import { RideRiyalComponent } from '../../../components/ride-riyal.component';
@@ -111,7 +111,9 @@ export class RideTripDetailComponent implements OnInit {
     this.lang();
     const events = this.detail()?.events ?? [];
     // Each step's dot takes the colour of the status it reached (same palette as the badges).
-    return events.map((e, i) => ({ ...e, title: this.eventTitle(e), last: i === events.length - 1, tone: rideTripStatusTone(e.to) }));
+    return events.map((e, i) => ({
+      ...e, title: this.eventTitle(e), reason: this.reason(e.reason), last: i === events.length - 1, tone: rideTripStatusTone(e.to),
+    }));
   });
 
   readonly offerWaves = computed(() => new Set((this.detail()?.offers ?? []).map((o) => o.waveNumber ?? 1)).size);
@@ -345,6 +347,11 @@ export class RideTripDetailComponent implements OnInit {
     return rideTripText(this.translate, group, key);
   }
 
+  /** BUG-4663: a reason key in words ("changed_mind" → "Changed their mind"); free text as written. */
+  reason(value: string | null | undefined): string {
+    return rideTripReason(this.translate, value);
+  }
+
   /** TAS-3679: why the rating doesn't count (harsh_rater | support_case | dispute), short and in a sentence. */
   exclusion(key: string | null): string {
     return rideRatingExclusionText(this.translate, key);
@@ -405,7 +412,8 @@ export class RideTripDetailComponent implements OnInit {
 
   private eventTitle(e: RideTripEvent): string {
     const to = this.statusLabel(e.to);
-    return e.from ? `${this.statusLabel(e.from)} ${this.arrow()} ${to}` : to;
+    // BUG-4663: a change within the same status (e.g. the destination changed mid-ride) isn't "X → X".
+    return e.from && e.from !== e.to ?`${this.statusLabel(e.from)} ${this.arrow()} ${to}` : to;
   }
 
   private autoRefresh(): void {

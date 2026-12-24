@@ -184,6 +184,38 @@
           </div>
         </section>
 
+        <!-- What the guest picked at checkout, same as the host sees (TAS-3641); "—" when nothing was picked -->
+        <section class="bd-section tw-animate-enter" style="animation-delay: 70ms">
+          <h4 class="bd-section-title">{{ 'd3.bookings.detail.guestChoices.title' | translate }}</h4>
+          <div class="bd-list">
+            <div class="bd-row">
+              <span class="bd-row-icon"><i-tabler name="clock" class="icon-16"></i-tabler></span>
+              <span class="bd-row-label">{{ 'd3.bookings.detail.guestChoices.expectedArrival' | translate }}</span>
+              @if (bookingDetail.guestChoices.expectedArrival; as arrival) {
+                <span class="bd-row-value tw-inline-flex tw-flex-wrap tw-items-center tw-justify-end tw-gap-1.5">
+                  @if (arrival.afterMidnight) {
+                    <span class="bd-badge">{{ 'd3.bookings.detail.guestChoices.afterMidnight' | translate }}</span>
+                  }
+                  <bdi class="bd-ltr">{{ arrival.label }}</bdi>
+                </span>
+              } @else {
+                <span class="bd-row-value bd-row-value--muted">—</span>
+              }
+            </div>
+            <div class="bd-row">
+              <span class="bd-row-icon">
+                <i-tabler [name]="bookingDetail.guestChoices.occasion ? occasionIcon(bookingDetail.guestChoices.occasion) : 'sparkles'" class="icon-16"></i-tabler>
+              </span>
+              <span class="bd-row-label">{{ 'd3.bookings.detail.guestChoices.occasion' | translate }}</span>
+              @if (bookingDetail.guestChoices.occasion; as occasion) {
+                <span class="bd-row-value">{{ occasionText(occasion) }}</span>
+              } @else {
+                <span class="bd-row-value bd-row-value--muted">—</span>
+              }
+            </div>
+          </div>
+        </section>
+
         <!-- Unit -->
         <section class="bd-section tw-animate-enter" style="animation-delay: 100ms">
           <h4 class="bd-section-title">{{ 'd3.bookings.detail.unitSection.title' | translate }}</h4>

@@ -14,6 +14,7 @@ import {
   RideDriverDocument, RideDriverVehicle, RideVehicleChangeFile,
 } from '../../../interfaces/ride-drivers.model';
 import { RideVehicleCategory } from '../../../interfaces/ride-zones.model';
+import { RIDE_MISMATCH_RULES, RIDE_MISMATCH_SYSTEM_REVIEWER } from '../../../interfaces/ride-trip-mismatch.model';
 import { RIDE_DRIVERS_LOCAL_DATA, RideDriversApi, RideDriversQueue } from '../../../services/ride-drivers.service';
 import { parseRideDriversError, readBlobError } from '../../../utils/ride-drivers-errors';
 import { vehicleLabel } from '../../../utils/ride-drivers-normalize';
@@ -21,6 +22,11 @@ import { vehicleLabel } from '../../../utils/ride-drivers-normalize';
 type PageStatus = 'loading' | 'ready' | 'unavailable' | 'forbidden' | 'notFound' | 'error';
 export type ReasonAction = 'reject' | 'rejectDocument' | 'rejectRenewal' | 'suspend' | 'rejectVehicleChange';
 export type ConfirmAction = 'approve' | 'reinstate' | 'approveRenewal' | 'approveVehicleChange';
+
+/** TAS-3734: the automatic suspension's reviewer (reviewedBy = "system:mismatch-reports"). */
+export function isMismatchSystem(by: string | null | undefined): boolean {
+  return (by ?? '').trim().toLowerCase() === RIDE_MISMATCH_SYSTEM_REVIEWER;
+}
 
 interface ReasonDialog { action: ReasonAction; type: string | null }
 interface ConfirmDialog { action: ConfirmAction; type: string | null }
@@ -138,6 +144,27 @@ export class RideDriverReviewComponent implements OnInit {
   readonly canSuspend = computed(() => this.canReview() && this.statusKey() === 'approved');
   readonly canReinstate = computed(() => this.canReview() && this.statusKey() === 'suspended');
   readonly hasDecisions = computed(() => this.canApprove() || this.canSuspend() || this.canReinstate());
+
+  // ── TAS-3734: riders' "car or captain does not match" reports ─────────────────
+  readonly mismatchRules = RIDE_MISMATCH_RULES;
+  /** The last 30 days' summary; null when the relay doesn't send it. */
+  readonly mismatch = computed(() => this.detail()?.mismatchReports ?? null);
+  /**
+   * The suspension in force came from the reports: the captain is suspended and the newest
+   * "suspend" decision was made by the system (decisions are newest first). Reinstating stays the
+   * existing action (RideDrivers.Review).
+   */
+  readonly autoSuspension = computed(() => {
+    const d = this.detail();
+    if (!d || d.statusKey !== 'suspended') return null;
+    const last = d.decisions.find((x) => x.action === 'suspend');
+    return last && isMismatchSystem(last.reviewedBy) ? last : null;
+  });
+  /** The summary shows when there is something to say: reports in the window, or the auto suspension. */
+  readonly showMismatch = computed(() => {
+    const m = this.mismatch();
+    return !!m && (m.reportsLast30Days > 0 || !!this.autoSuspension());
+  });
 
   readonly vehicleText = computed(() => vehicleLabel(this.detail()?.vehicle ?? null));
   readonly expiredDocs = computed(() => (this.detail()?.documents ?? []).filter((d) => d.isExpired));
@@ -479,6 +506,23 @@ export class RideDriverReviewComponent implements OnInit {
 
   goTo(driverId: string | null): void {
     if (driverId) this.router.navigate(['..', driverId], { relativeTo: this.route });
+  }
+
+  /** TAS-3734: the support page's mismatch tab, narrowed to this captain. */
+  openMismatchReports(): void {
+    const driverId = this.detail()?.driverId;
+    if (!driverId) return;
+    this.router.navigate(['../../support'], { relativeTo: this.route, queryParams: { tab: 'mismatch', driverId } });
+  }
+
+  /** Who made a decision: an admin's name, or the system's words for the automatic suspension. */
+  reviewerLabel(by: string | null): string {
+    if (isMismatchSystem(by)) return this.translate.instant('d3.ride.drivers.review.mismatch.systemReviewer');
+    return by || '—';
+  }
+
+  isSystemDecision(by: string | null): boolean {
+    return isMismatchSystem(by);
   }
 
   // ── Documents ────────────────────────────────────────────────────────────────

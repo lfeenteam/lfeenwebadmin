@@ -183,6 +183,8 @@
 
       &--info { background: #eff6ff; color: #1d4ed8; }
       &--error { background: #fef2f2; color: #dc2626; }
+      // BUG-4472: read-only role note.
+      &--locked { background: #fffbeb; color: #b45309; }
     }
 
     .perms-empty {

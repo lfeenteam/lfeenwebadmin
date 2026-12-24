@@ -1707,3 +1707,64 @@
 .rdr-car-pic { border-radius: 15px 15px 0 0; }
 .rdr-car-row:has(.rdr-dd-list) { position: relative; z-index: 5; }
 .rdr-dd-list { z-index: 50; }
+
+// ── TAS-3734: riders' "car or captain does not match" reports ────────────────
+// The automatic suspension: amber (a review is needed, not an emergency), with the way to the reports.
+.rdr-auto-suspend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px 16px;
+  border: 1px solid $warn-line;
+  border-radius: 14px;
+  background: $warn-soft;
+
+  .rd-btn { margin-inline-start: auto; align-self: center; }
+}
+
+.rdr-auto-suspend-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: $warn;
+  color: #fff;
+}
+
+.rdr-auto-suspend-text {
+  display: flex;
+  flex: 1 1 320px;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  color: $warn-text;
+  font-size: 13px;
+  line-height: 1.7;
+
+  strong { color: $ink; font-size: 14px; }
+  small { color: $sub; font-size: 12px; }
+}
+
+.rdr-mismatch { display: flex; flex-direction: column; gap: 10px; }
+.rdr-mismatch .rdr-card-head { margin-bottom: 0; }
+
+.rdr-mismatch-stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin: 0;
+
+  > div { padding: 12px 14px; border-radius: 12px; background: $soft; }
+  dt { color: $sub; font-size: 12.5px; font-weight: 700; }
+  dd { margin: 0; color: $ink; font-size: 24px; font-weight: 900; font-variant-numeric: tabular-nums; }
+  dd small { color: $sub; font-size: 12px; font-weight: 700; }
+  > div.is-bad { background: $danger-soft; }
+  > div.is-bad dd { color: $danger; }
+}
+
+.rdr-mismatch-rule { margin: 0; font-size: 12px; }
+.rdr-mismatch-link { align-self: flex-start; }
+.rdr-log-auto { margin-inline-start: 4px; vertical-align: middle; }

@@ -41,8 +41,15 @@ export class AdminNotificationsService {
     return this.http.patch<NotificationActionResponse>(`${this.apiUrl}/${notificationId}/read`, {});
   }
 
-  markAllAsRead(): Observable<NotificationActionResponse> {
-    return this.http.patch<NotificationActionResponse>(`${this.apiUrl}/read-all`, {});
+  /**
+   * BUG-4518: `types` marks only those types read (a category tab), sent like GET's (?types=a&types=b).
+   * Absent or empty = every notification, exactly as before.
+   */
+  markAllAsRead(types?: readonly string[]): Observable<NotificationActionResponse> {
+    if (!types?.length) return this.http.patch<NotificationActionResponse>(`${this.apiUrl}/read-all`, {});
+    let params = new HttpParams();
+    for (const type of types) params = params.append('types', type);
+    return this.http.patch<NotificationActionResponse>(`${this.apiUrl}/read-all`, {}, { params });
   }
 
   delete(notificationId: string): Observable<NotificationActionResponse> {

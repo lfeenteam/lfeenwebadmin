@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { signal } from '@angular/core';
-import { Subject, of } from 'rxjs';
+import { Subject, of, throwError } from 'rxjs';
 import { ToastrService } from 'ngx-toastr';
 import { CoreService } from 'src/app/services/core.service';
 import { LoginService } from './login/login.service';
@@ -59,7 +59,12 @@ class FakeNotificationsApi {
     return of({ success: true, message: '' });
   }
 
-  markAllAsRead() {
+  readAllCalls: (readonly string[] | undefined)[] = [];
+
+  /** Like AdminNotificationService.MarkAllAsReadAsync: `types` (BUG-4518) narrows it, none = all. */
+  markAllAsRead(types?: readonly string[]) {
+    this.readAllCalls.push(types);
+    this.rows = this.rows.map(n => (!types?.length || types.includes(n.type) ? { ...n, isRead: true } : n));
     return of({ success: true, message: '' });
   }
 }
@@ -298,6 +303,69 @@ describe('AdminNotificationsStore: restoring loaded pages (BUG-4517)', () => {
     expect(await store.loadMore()).toBeTrue();
     store.setCategoryTypes([COMPLAINT], 3);
     expect(await store.loadMoreCategory()).toBeFalse(); // all 45 already shown
+  });
+});
+
+/** BUG-4518: «تعليم الكل كمقروء» inside a tab marks only that tab's types. */
+describe('AdminNotificationsStore: mark all read per tab (BUG-4518)', () => {
+  const REVIEW = 'PropertyReviewRequested';
+  const INQUIRY = 'SupportTicketCreated';
+  let store: AdminNotificationsStore;
+  let api: FakeNotificationsApi;
+
+  beforeEach(() => {
+    api = new FakeNotificationsApi();
+    // The QA account: 1 complaint, 29 reviews, 8 inquiries = 38 unread.
+    api.rows = [
+      notification(1, COMPLAINT),
+      ...Array.from({ length: 29 }, (_, i) => notification(100 + i, REVIEW)),
+      ...Array.from({ length: 8 }, (_, i) => notification(200 + i, INQUIRY)),
+    ];
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: AdminNotificationsService, useValue: api },
+        { provide: LoginService, useValue: { loggingOut$: new Subject<void>(), getToken: () => '' } },
+        { provide: CoreService, useValue: { getLanguage: () => 'ar', getOptionsSignal: () => signal({ language: 'ar' }) } },
+        { provide: ToastrService, useValue: { info: jasmine.createSpy('info') } },
+      ],
+    });
+    store = TestBed.inject(AdminNotificationsStore);
+    store.refresh();
+  });
+
+  it('with types: sends them, marks only that tab read, and the bell goes 38 → 9', async () => {
+    store.setCategoryTypes([REVIEW]);
+    expect(store.unreadCount()).toBe(38);
+
+    expect(await store.markAllAsRead([REVIEW])).toBeTrue();
+
+    expect(api.readAllCalls).toEqual([[REVIEW]]);
+    expect(store.unreadCount()).toBe(9);
+    expect(store.categoryItems().every(n => n.isRead)).toBeTrue();
+    // The "All" feed: reviews read, the complaint and inquiries still unread.
+    expect(store.items().filter(n => n.type === REVIEW).every(n => n.isRead)).toBeTrue();
+    expect(store.items().filter(n => n.type !== REVIEW).every(n => !n.isRead)).toBeTrue();
+  });
+
+  it('without types: everything as before (one request with no types, bell 0)', async () => {
+    expect(await store.markAllAsRead()).toBeTrue();
+    expect(api.readAllCalls).toEqual([undefined]);
+    expect(store.unreadCount()).toBe(0);
+    expect(store.items().every(n => n.isRead)).toBeTrue();
+  });
+
+  it('an empty types list counts as "all" (never a filtered request with no types)', async () => {
+    await store.markAllAsRead([]);
+    expect(api.readAllCalls).toEqual([undefined]);
+    expect(store.unreadCount()).toBe(0);
+  });
+
+  it('a failed request changes nothing', async () => {
+    spyOn(api, 'markAllAsRead').and.returnValue(throwError(() => new Error('500')));
+    expect(await store.markAllAsRead([REVIEW])).toBeFalse();
+    expect(store.unreadCount()).toBe(38);
+    expect(store.items().every(n => !n.isRead)).toBeTrue();
+    expect(store.markingAll()).toBeFalse();
   });
 });
 

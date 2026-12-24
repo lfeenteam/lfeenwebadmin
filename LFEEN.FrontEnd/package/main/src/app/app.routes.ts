@@ -638,6 +638,82 @@ export const routes: Routes = [
                   showDate: false
                 },
               },
+              // TAS-3900: data integration. «طلبات نقل البيانات» (DataMigrations.View; .Manage for the steps):
+              // the list, one request, and preparing its import in the host's name (no run, no guests' consent).
+              {
+                path: 'data-migration-requests',
+                canActivate: [authGuard, pageFlagGuard('data-migration-requests'), pageAccessGuard('dataMigrations')],
+                loadComponent: () =>
+                  import(
+                    './pages/dashboards/dashboard3/pages-d3/data-integration/migration-requests/migration-requests.component'
+                  ).then((m) => m.MigrationRequestsComponent),
+                data: {
+                  header: 'page',
+                  titleKey: 'd3.dataIntegration.requests.title',
+                  breadcrumbKey: 'd3.header.platform',
+                  showDate: false
+                },
+              },
+              {
+                path: 'data-migration-requests/:id',
+                canActivate: [authGuard, pageFlagGuard('data-migration-requests'), pageAccessGuard('dataMigrations')],
+                loadComponent: () =>
+                  import(
+                    './pages/dashboards/dashboard3/pages-d3/data-integration/migration-request-detail/migration-request-detail.component'
+                  ).then((m) => m.MigrationRequestDetailComponent),
+                data: {
+                  header: 'page',
+                  titleKey: 'd3.dataIntegration.detail.title',
+                  breadcrumbKey: 'd3.dataIntegration.requests.title',
+                  breadcrumbRoute: 'data-migration-requests',
+                  showBack: true
+                },
+              },
+              {
+                path: 'data-migration-requests/:id/import',
+                canActivate: [authGuard, pageFlagGuard('data-migration-requests'), pageAccessGuard('dataMigrations')],
+                loadComponent: () =>
+                  import(
+                    './pages/dashboards/dashboard3/pages-d3/data-integration/migration-import/migration-import.component'
+                  ).then((m) => m.MigrationImportComponent),
+                data: {
+                  header: 'page',
+                  titleKey: 'd3.dataIntegration.import.title',
+                  breadcrumbKey: 'd3.dataIntegration.requests.title',
+                  breadcrumbRoute: 'data-migration-requests',
+                  showBack: true
+                },
+              },
+              // TAS-3900: «ربط الأعمدة المحفوظ» (DataImportProfiles.View; .Manage to promote / rename / switch off).
+              {
+                path: 'data-import-profiles',
+                canActivate: [authGuard, pageFlagGuard('data-import-profiles'), pageAccessGuard('dataImportProfiles')],
+                loadComponent: () =>
+                  import(
+                    './pages/dashboards/dashboard3/pages-d3/data-integration/import-profiles/import-profiles.component'
+                  ).then((m) => m.ImportProfilesComponent),
+                data: {
+                  header: 'page',
+                  titleKey: 'd3.dataIntegration.profiles.title',
+                  breadcrumbKey: 'd3.header.platform',
+                  showDate: false
+                },
+              },
+              {
+                path: 'data-import-profiles/:id',
+                canActivate: [authGuard, pageFlagGuard('data-import-profiles'), pageAccessGuard('dataImportProfiles')],
+                loadComponent: () =>
+                  import(
+                    './pages/dashboards/dashboard3/pages-d3/data-integration/import-profile-detail/import-profile-detail.component'
+                  ).then((m) => m.ImportProfileDetailComponent),
+                data: {
+                  header: 'page',
+                  titleKey: 'd3.dataIntegration.profiles.detailTitle',
+                  breadcrumbKey: 'd3.dataIntegration.profiles.title',
+                  breadcrumbRoute: 'data-import-profiles',
+                  showBack: true
+                },
+              },
               // TAS-3055: Lfeen Payments (contract v1). LfeenPayments.View opens every screen; with the
               // backend's LfeenPayments:Enabled off the API answers 404 and the screens say so.
               {

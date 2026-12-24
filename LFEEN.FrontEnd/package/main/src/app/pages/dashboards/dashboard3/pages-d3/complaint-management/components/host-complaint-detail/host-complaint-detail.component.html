@@ -62,8 +62,8 @@
         } @else if (ticket()) {
           <h2 class="message-title">{{ 'd3.complaints.hostDetail.problemTitle' | translate }}: <bdi [attr.dir]="ticket()!.subject | textDir">{{ (ticket()!.subject || '').trim() ||('d3.complaints.subjects.none' | translate) }}</bdi></h2>
           <p [attr.dir]="ticket()!.initialMessage.body | textDir">{{ ticket()!.initialMessage.body }}</p>
-          @if (ticket()!.initialMessage.attachment) {
-            <ng-container [ngTemplateOutlet]="attachmentCard" [ngTemplateOutletContext]="{ att: ticket()!.initialMessage.attachment }"></ng-container>
+          @for (att of messageAttachments(ticket()!.initialMessage); track trackById($index, att)) {
+            <ng-container [ngTemplateOutlet]="attachmentCard" [ngTemplateOutletContext]="{ att }"></ng-container>
           }
         }
       </section>
@@ -143,8 +143,8 @@
 
             <p [attr.dir]="msg.body | textDir">{{ msg.body }}</p>
 
-            @if (msg.attachment) {
-              <ng-container [ngTemplateOutlet]="attachmentCard" [ngTemplateOutletContext]="{ att: msg.attachment }"></ng-container>
+            @for (att of messageAttachments(msg); track trackById($index, att)) {
+              <ng-container [ngTemplateOutlet]="attachmentCard" [ngTemplateOutletContext]="{ att }"></ng-container>
             }
 
             @if (isNote) {

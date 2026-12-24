@@ -50,6 +50,9 @@ const TYPE_PRESENTATION: Record<string, TypePresentation> = {
 // under "all"). A rider or captain pressed SOS on a Lfeen Ride trip — TAS-3659.
 const UNTABBED_PRESENTATION: Record<string, Omit<TypePresentation, 'category'>> = {
   RideSosReported: { icon: 'shield-exclamation', severity: 'error' },
+  // A rider reported the car or captain didn't match the app (TAS-3734); the text says when it
+  // suspended the captain.
+  RideTripMismatchReported: { icon: 'car', severity: 'warning' },
 };
 
 const DEFAULT_PRESENTATION = { icon: 'bell', severity: 'neutral' as NotificationSeverity };
@@ -130,6 +133,9 @@ const REFERENCE_ROUTES: Record<string, (id: string) => NotificationDestination> 
   DemoInvitation:        id => ({ commands: ['demo-accounts', id] }),
   // RideSosReported: referenceId = the SOS report's id — its page in Lfeen Ride (TAS-3659).
   RideSafetyIncident:    id => ({ commands: ['ride', 'sos', id] }),
+  // RideTripMismatchReported: referenceId = the report's id. There is no single-report endpoint, so
+  // it opens the mismatch tab with that report marked (TAS-3734).
+  TripMismatchReport:    id => ({ commands: ['ride', 'support'], queryParams: { tab: 'mismatch', report: id } }),
 };
 
 /** Reference types whose GUID must be looked up to reach the item itself. */

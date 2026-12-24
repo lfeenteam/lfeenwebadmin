@@ -361,16 +361,34 @@ export class AdminNotificationsStore {
     });
   }
 
-  async markAllAsRead(): Promise<boolean> {
+  /**
+   * `types` (BUG-4518): a category tab marks only its own types read; the other categories stay
+   * unread and the bell is re-read from the server. No types = every notification, as before.
+   */
+  async markAllAsRead(types?: readonly string[]): Promise<boolean> {
     if (this.markingAll()) return false;
     this.markingAll.set(true);
+    const only = types?.length ? new Set(types) : null;
     try {
-      await firstValueFrom(this.api.markAllAsRead());
+      await firstValueFrom(only ? this.api.markAllAsRead([...only]) : this.api.markAllAsRead());
       const readAt = new Date().toISOString();
-      const markRead = (list: AdminNotification[]) => list.map(n => (n.isRead ? n : { ...n, isRead: true, readAt }));
+      const flipped = new Set<string>();
+      const markRead = (list: AdminNotification[]) =>
+        list.map(n => {
+          if (n.isRead || (only && !only.has(n.type))) return n;
+          flipped.add(n.id);
+          return { ...n, isRead: true, readAt };
+        });
       this.items.update(markRead);
       this.categoryItems.update(markRead);
-      this.unreadCount.set(0);
+      if (only) {
+        // Only part of the inbox was read: drop what we saw flip right away, then take the server's
+        // count (the tab may hold unread items on pages not loaded yet, and it is per platform).
+        this.unreadCount.update(c => Math.max(0, c - flipped.size));
+        this.refreshUnreadCount();
+      } else {
+        this.unreadCount.set(0);
+      }
       return true;
     } catch {
       return false;

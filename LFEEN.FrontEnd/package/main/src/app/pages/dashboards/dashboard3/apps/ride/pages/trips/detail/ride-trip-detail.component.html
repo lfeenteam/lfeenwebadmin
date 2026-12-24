@@ -67,14 +67,14 @@
           <i-tabler name="alert-triangle" class="icon-20" aria-hidden="true"></i-tabler>
           <div>
             <strong>{{ 'd3.ride.trips.detail.endedBanner' | translate: { actor: text('actor', d.endedBy || 'admin'), time: time(d.trip.statusChangedAtUtc).time } }}</strong>
-            @if (d.endReason) { <span>{{ 'd3.ride.trips.detail.reason' | translate }}: {{ d.endReason }}</span> }
+            @if (d.endReason) { <span>{{ 'd3.ride.trips.detail.reason' | translate }}: {{ reason(d.endReason) }}</span> }
             <span class="rd-muted">{{ 'd3.ride.trips.detail.endedEffect' | translate }}</span>
           </div>
         </div>
       } @else if (!isLive() && d.endReason) {
         <div class="rtd-note" role="status">
           <i-tabler name="info-circle" class="icon-18" aria-hidden="true"></i-tabler>
-          <span>{{ 'd3.ride.trips.detail.endedBy' | translate: { actor: text('actor', d.endedBy) } }} · {{ d.endReason }}</span>
+          <span>{{ 'd3.ride.trips.detail.endedBy' | translate: { actor: text('actor', d.endedBy) } }} · {{ reason(d.endReason) }}</span>
         </div>
       }
 

@@ -178,6 +178,47 @@
         </button>
       </p>
     }
+    <!-- ── TAS-3734: riders' "car or captain does not match" reports (the captain never sees them) ── -->
+    @if (autoSuspension(); as a) {
+      <div class="rdr-auto-suspend" role="note">
+        <span class="rdr-auto-suspend-icon" aria-hidden="true"><i-tabler name="alert-triangle" class="icon-18"></i-tabler></span>
+        <span class="rdr-auto-suspend-text">
+          <strong>{{ 'd3.ride.drivers.review.mismatch.autoTitle' | translate }}</strong>
+          <span>{{ 'd3.ride.drivers.review.mismatch.autoText' | translate: { riders: mismatchRules.suspendRiders, days: mismatchRules.windowDays } }}</span>
+          @if (a.decidedAtUtc) { <small>{{ 'd3.ride.drivers.review.mismatch.autoOn' | translate: { date: timeLabel(a.decidedAtUtc) } }}</small> }
+          <small>{{ (canReinstate() ? 'd3.ride.drivers.review.mismatch.reinstateHint' : 'd3.ride.drivers.review.mismatch.reinstateNoPermission') | translate }}</small>
+        </span>
+        <button type="button" class="rd-btn rd-btn-sm rd-btn-ghost" (click)="openMismatchReports()">
+          {{ 'd3.ride.drivers.review.mismatch.viewReports' | translate }}<i-tabler name="chevron-left" class="icon-14 rd-flip" aria-hidden="true"></i-tabler>
+        </button>
+      </div>
+    }
+    @if (showMismatch()) {
+      @let m = mismatch()!;
+      <section class="rd-card rdr-mismatch" aria-labelledby="rdr-mismatch-title">
+        <div class="rdr-card-head">
+          <h3 id="rdr-mismatch-title" class="rd-card-title">{{ 'd3.ride.drivers.review.mismatch.title' | translate }}</h3>
+          <span class="rd-muted">{{ 'd3.ride.drivers.review.mismatch.window' | translate: { days: mismatchRules.windowDays } }} · {{ 'd3.ride.drivers.review.decisionsPrivate' | translate }}</span>
+        </div>
+        <dl class="rdr-mismatch-stats">
+          <div>
+            <dt>{{ 'd3.ride.drivers.review.mismatch.reports' | translate }}</dt>
+            <dd>{{ m.reportsLast30Days }}</dd>
+          </div>
+          <div [class.is-bad]="m.distinctRidersLast30Days >= mismatchRules.suspendRiders">
+            <dt>{{ 'd3.ride.drivers.review.mismatch.riders' | translate }}</dt>
+            <dd>{{ m.distinctRidersLast30Days }} <small>{{ 'd3.ride.drivers.review.mismatch.ofLimit' | translate: { n: mismatchRules.suspendRiders } }}</small></dd>
+          </div>
+        </dl>
+        <p class="rd-muted rdr-mismatch-rule">{{ 'd3.ride.drivers.review.mismatch.rule' | translate: { riders: mismatchRules.suspendRiders, days: mismatchRules.windowDays } }}</p>
+        @if (m.reportsLast30Days > 0) {
+          <button type="button" class="rdr-ready-link rdr-mismatch-link" (click)="openMismatchReports()">
+            {{ 'd3.ride.drivers.review.mismatch.viewCaptainReports' | translate: { n: m.reportsLast30Days } }}
+          </button>
+        }
+      </section>
+    }
+
     @if (d.statusKey === 'pending_review' && expiredDocs().length) {
       <p class="rd-alert is-warn" role="note">
         <i-tabler name="alert-triangle" class="icon-16" aria-hidden="true"></i-tabler>
@@ -913,7 +954,8 @@
                       </span>
                       @if (x.reason) { <span class="rdr-log-reason">{{ x.reason }}</span> }
                       <small class="rdr-log-meta">
-                        {{ x.reviewedBy || '—' }}
+                        {{ reviewerLabel(x.reviewedBy) }}
+                        @if (isSystemDecision(x.reviewedBy)) { <span class="rd-pill is-warn rdr-log-auto">{{ 'd3.ride.drivers.review.mismatch.autoPill' | translate }}</span> }
                         @if (x.statusBefore && x.statusAfter && x.statusBefore !== x.statusAfter) {
                           · {{ 'd3.ride.drivers.review.statusChange' | translate: { from: statusLabel(x.statusBefore), to: statusLabel(x.statusAfter) } }}
                         }

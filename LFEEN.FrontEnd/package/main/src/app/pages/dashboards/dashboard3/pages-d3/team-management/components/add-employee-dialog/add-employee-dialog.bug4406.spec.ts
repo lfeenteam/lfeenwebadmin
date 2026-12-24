@@ -10,7 +10,7 @@ import { DepartmentService } from '../../../../services/department.service';
 import {
   AddEmployeeDialogComponent,
   normalizeEmployeePhone,
-  saudiMobileValidator
+  internationalPhoneValidator
 } from './add-employee-dialog.component';
 
 /**
@@ -20,8 +20,8 @@ import {
 describe('AddEmployeeDialog phone paste (BUG-4406)', () => {
   const FSI = '⁨', PDI = '⁩', LRE = '‪', PDF = '‬', RLM = '‏';
 
-  describe('normalizeEmployeePhone / saudiMobileValidator', () => {
-    const valid = (v: string) => saudiMobileValidator(new FormControl(v)) === null;
+  describe('normalizeEmployeePhone / internationalPhoneValidator', () => {
+    const valid = (v: string) => internationalPhoneValidator(new FormControl(v)) === null;
 
     it('drops WhatsApp / bidi direction marks', () => {
       expect(normalizeEmployeePhone(`${FSI}+966 50 123 4567${PDI}`)).toBe('+966501234567');
@@ -49,8 +49,11 @@ describe('AddEmployeeDialog phone paste (BUG-4406)', () => {
       expect(valid('050-123-4567')).toBeTrue();
       expect(valid('(050) 123 4567')).toBeTrue();
       expect(valid('٠٥٠١٢٣٤٥٦٧')).toBeTrue();
-      expect(valid('0401234567')).toBeFalse();
-      expect(valid('05012345')).toBeFalse();
+      // BUG-4409: any country, 7-15 digits (same rule as the API).
+      expect(valid('+201013561938')).toBeTrue();
+      expect(valid('0877667')).toBeTrue();
+      expect(valid('123456')).toBeFalse();
+      expect(valid('+1234567890123456')).toBeFalse();
       expect(valid('abc')).toBeFalse();
       expect(valid('tel:abc')).toBeFalse();
     });
@@ -140,7 +143,7 @@ describe('AddEmployeeDialog phone paste (BUG-4406)', () => {
 
     it('an invalid number is still rejected', () => {
       create();
-      type('0401234567');
+      type('12345');
       expect(phone().invalid).toBeTrue();
       expect(errorShown()).toBeTrue();
     });

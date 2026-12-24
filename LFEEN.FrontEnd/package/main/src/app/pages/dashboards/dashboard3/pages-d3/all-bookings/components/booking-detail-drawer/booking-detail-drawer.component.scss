@@ -817,6 +817,17 @@ $bd-ease: cubic-bezier(0.22, 1, 0.36, 1);
   &--muted { color: $bd-muted; font-weight: 500; }
 }
 
+// "After midnight" next to the expected arrival (TAS-3641).
+.bd-badge {
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--d3-purple-50);
+  color: var(--d3-purple-600);
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
 .bd-chips {
   display: flex;
   flex-wrap: wrap;

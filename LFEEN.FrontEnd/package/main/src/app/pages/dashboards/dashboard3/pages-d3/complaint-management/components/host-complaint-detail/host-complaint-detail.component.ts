@@ -14,7 +14,7 @@ import { ComplaintService } from '../../services/complaint.service';
 import {
   AR_DATE_LOCALE, ComplaintStatus, TICKET_ATTACHMENT_ACCEPT, TICKET_ATTACHMENT_MAX_BYTES,
   TICKET_ATTACHMENT_NAME_MAX_LENGTH, TICKET_ATTACHMENT_URL_FRESH_MS, TicketAttachment, TicketDetail, TicketMessage,
-  findTicketAttachment, isClosedTicketStatus, ticketAccount, ticketActions, ticketAttachmentRejection,
+  findTicketAttachment, isClosedTicketStatus, messageAttachments, ticketAccount, ticketActions, ticketAttachmentRejection,
   ticketClosure, ticketLastUpdate,
 } from '../../interfaces/complaint.model';
 import { PageTitleOverrideService } from '../../../../services/page-title-override.service';
@@ -350,13 +350,17 @@ export class HostComplaintDetailComponent implements OnInit, OnDestroy {
    * externalId so nothing is shown twice on the page. */
   legacyAttachments(ticket: TicketDetail): TicketAttachment[] {
     const shownIds = new Set<string>();
-    if (ticket.initialMessage?.attachment?.externalId) {
-      shownIds.add(ticket.initialMessage.attachment.externalId);
-    }
-    for (const m of ticket.messages ?? []) {
-      if (m?.attachment?.externalId) shownIds.add(m.attachment.externalId);
+    for (const m of [ticket.initialMessage, ...(ticket.messages ?? [])]) {
+      for (const a of messageAttachments(m)) {
+        if (a.externalId) shownIds.add(a.externalId);
+      }
     }
     return (ticket.attachments ?? []).filter(a => a && !shownIds.has(a.externalId));
+  }
+
+  /** BUG-4465: every file of a message (up to 5 from the host), not only the first. */
+  messageAttachments(m: TicketMessage | null | undefined): TicketAttachment[] {
+    return messageAttachments(m);
   }
 
   /** Full conversation after the initial message — replies from the merchant/guest

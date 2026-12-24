@@ -1,6 +1,6 @@
 import {
   TICKET_ATTACHMENT_ACCEPT, TICKET_ATTACHMENT_MAX_BYTES, TicketDetail,
-  findTicketAttachment, isAllowedTicketAttachment, ticketAttachmentRejection,
+  findTicketAttachment, isAllowedTicketAttachment, ticketAttachmentRejection, messageAttachments,
   normalizeComplaintReason, isClosedTicketStatus,
   CLIENT_TICKET_STATUS_OPTIONS, clientTicketStatusesFor, HOST_TICKET_STATUS_OPTIONS, hostTicketsIsOpen,
   visibleComplaintTabs, initialComplaintTab, ComplaintTab,
@@ -227,5 +227,40 @@ describe('ticket reply attachments (BUG-2409)', () => {
     expect(findTicketAttachment(ticket, 'a2')?.fileUrl).toBe('https://r2/a2');
     expect(findTicketAttachment(ticket, 'a3')?.fileUrl).toBe('https://r2/a3');
     expect(findTicketAttachment(ticket, 'missing')).toBeNull();
+  });
+
+  // BUG-4465: a host message can carry up to 5 files in attachments[]; `attachment` is the first.
+  describe('messageAttachments (BUG-4465)', () => {
+    const att = (externalId: string) => ({ externalId, fileName: `${externalId}.png`, fileUrl: `https://r2/${externalId}`, contentType: 'image/png', sizeBytes: 44, createdAt: '' });
+
+    it('returns every file of attachments[], in order, without repeating `attachment`', () => {
+      const ids = messageAttachments({ attachment: att('f1'), attachments: [att('f1'), att('f2'), att('f3')] }).map(a => a.externalId);
+      expect(ids).toEqual(['f1', 'f2', 'f3']);
+    });
+
+    it('unchanged: older responses with `attachment` only still show that file', () => {
+      expect(messageAttachments({ attachment: att('f1') }).map(a => a.externalId)).toEqual(['f1']);
+      expect(messageAttachments({ attachment: att('f1'), attachments: [] }).map(a => a.externalId)).toEqual(['f1']);
+      expect(messageAttachments({ attachment: att('f1'), attachments: null }).map(a => a.externalId)).toEqual(['f1']);
+    });
+
+    it('list without `attachment` → the list', () => {
+      expect(messageAttachments({ attachment: null, attachments: [att('f1'), att('f2')] }).map(a => a.externalId)).toEqual(['f1', 'f2']);
+    });
+
+    it('no files / no message → empty', () => {
+      expect(messageAttachments({ attachment: null })).toEqual([]);
+      expect(messageAttachments(null)).toEqual([]);
+      expect(messageAttachments(undefined)).toEqual([]);
+    });
+
+    it('findTicketAttachment finds a file that is only in a message\'s attachments[] (fresh link after 12 min)', () => {
+      const ticket = {
+        initialMessage: { attachment: att('i1'), attachments: [att('i1'), att('i2'), att('i3')] },
+        messages: [{ attachment: att('r1'), attachments: [att('r1'), att('r2')] }],
+      } as unknown as TicketDetail;
+      expect(findTicketAttachment(ticket, 'i3')?.fileUrl).toBe('https://r2/i3');
+      expect(findTicketAttachment(ticket, 'r2')?.fileUrl).toBe('https://r2/r2');
+    });
   });
 });

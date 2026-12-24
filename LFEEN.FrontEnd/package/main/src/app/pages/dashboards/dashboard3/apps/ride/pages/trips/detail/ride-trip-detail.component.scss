@@ -209,7 +209,8 @@
 .rtd-step[data-tone='is-assigned'] { --tone: var(--d3-purple-700); --tone-soft: var(--d3-purple-50); }
 .rtd-step[data-tone='is-arriving'] { --tone: var(--d3-amber-700); --tone-soft: var(--d3-amber-50); }
 .rtd-step[data-tone='is-running'] { --tone: var(--d3-blue-700); --tone-soft: var(--d3-blue-50); }
-.rtd-step[data-tone='is-done'] { --tone: var(--d3-green-600); --tone-soft: var(--d3-green-50); }
+// green-700 like the other tones: green-600 (#16A34A) is 3.30:1 on white as the last step's text (BUG-4839).
+.rtd-step[data-tone='is-done'] { --tone: var(--d3-green-700); --tone-soft: var(--d3-green-50); }
 .rtd-step[data-tone='is-bad'], .rtd-step[data-tone='is-emergency'] { --tone: var(--d3-red-700); --tone-soft: var(--d3-red-50); }
 .rtd-step[data-tone='is-ended'] { --tone: var(--d3-ink-500); --tone-soft: var(--d3-stone-100); }
 

@@ -145,6 +145,31 @@ export interface BookingDetailApiItem {
   holdKeptReason?: string | null;
   adultCount?: number | null;
   childrenCount?: number | null;
+  // ── Added with TAS-3641 (REL-0917); missing on an older API ──
+  /** The arrival time the guest picked at checkout; null when none was picked. */
+  expectedArrival?: BookingExpectedArrival | null;
+  /** The occasion the guest picked at checkout; null when none was picked. */
+  stayOccasion?: BookingStayOccasion | null;
+}
+
+/** Same shape the host gets for the booking (core: Booking.ExpectedArrivalAt). */
+export interface BookingExpectedArrival {
+  /** yyyy-MM-dd */
+  date?: string | null;
+  /** HH:mm */
+  time?: string | null;
+  /** Arrives after 12 at night, on the day after check-in. */
+  isAfterMidnight?: boolean | null;
+  label?: string | null;
+}
+
+/** Same shape the host gets for the booking (core: BookingStayOccasion). */
+export interface BookingStayOccasion {
+  key: 'Birthday' | 'Anniversary' | 'Honeymoon' | 'Graduation' | 'Other' | string;
+  /** In the request language. */
+  label?: string | null;
+  labelAr?: string | null;
+  labelEn?: string | null;
 }
 
 export interface BookingFinancialSummary {
@@ -158,22 +183,23 @@ export interface BookingFinancialSummary {
   /** Fees added to the booking after it was made (e.g. early check-in). */
   additionalFeesAmount?: number;
   /**
-   * How far the total falls below the base rent (coupon, offer, nights waived by an early
-   * checkout, or a cancellation / no-show that waived the nights). Never set together with
-   * additionalFeesAmount.
+   * Live booking since REL-0925 (BUG-4648): the real discount (coupon / offer), sent next to
+   * additionalFeesAmount. Closed booking, or an older API: how far the total falls below the base
+   * rent (a cancellation / no-show that waived the nights; before REL-0925 also an early checkout).
    */
   discountAmount?: number;
   /**
-   * Why part of discountAmount was taken off, when the API knows it. Only "EarlyCheckout" today
-   * (the booking has an early-checkout settlement); null otherwise. Missing on an older API.
+   * Before REL-0925: "EarlyCheckout" when part of discountAmount was waived by an early-checkout
+   * settlement. Since REL-0925 (BUG-4648) always null, as the early checkout is sent on its own.
    */
   discountReason?: string | null;
   /**
-   * The part of discountAmount waived by the early-checkout settlement (unused nights). Set
-   * together with discountReason "EarlyCheckout"; the rest of discountAmount is a real discount.
+   * Nights waived by the early-checkout settlement (unused nights). Before REL-0925 it was part of
+   * discountAmount (with discountReason "EarlyCheckout"); since REL-0925 it is separate:
+   * total = base − discount + fees − earlyCheckoutReductionAmount.
    */
   earlyCheckoutReductionAmount?: number | null;
-  /** Total amount due: baseRentAmount − discountAmount + additionalFeesAmount. */
+  /** Total amount due: baseRentAmount − discountAmount + additionalFeesAmount (− early checkout since REL-0925). */
   totalRentAmount: number;
   paidRentAmount: number;
   /** Still owed by the guest. Never negative on an up-to-date API (an older one can send < 0). */

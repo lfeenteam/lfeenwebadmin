@@ -98,6 +98,13 @@ export interface DepartmentRole {
   isManagerRole: boolean;
   /** TAS-3649: the role may hold Lfeen Host and Ride permissions together. Missing on older APIs. */
   allowsBothDomains?: boolean;
+  /**
+   * BUG-4472: the server protects the SuperAdmin role (isSystem) and any role the signed-in user holds.
+   * canEdit covers rename/details and its permissions; missing on older APIs (then nothing is locked).
+   */
+  isSystem?: boolean;
+  canEdit?: boolean;
+  canDelete?: boolean;
   isDeleted?: boolean;
   createdAt: string;
   updatedAt: string | null;

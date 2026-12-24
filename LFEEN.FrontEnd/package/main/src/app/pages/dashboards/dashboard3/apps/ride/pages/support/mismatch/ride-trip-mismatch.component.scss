@@ -1,0 +1,158 @@
+@use '../../drivers/drivers-ui' as *;
+// The date pills (rt-pill) of the trips and finance filters.
+@use '../../trips/trips-ui' as *;
+
+// TAS-3734 the car or captain mismatch tab. The SOS list's styles come first (styleUrls); this file
+// only adds the filters, the plate, the item pills and the row that suspended the captain.
+
+.rtm { display: flex; flex-direction: column; gap: 16px; }
+.rtm-note { margin: 0; }
+.rtm-skel-filters { height: 72px; border-radius: 16px; }
+
+.rtm-filters { flex-wrap: wrap; align-items: center; gap: 10px 12px; }
+
+// A date pill, with its own "×" once a day is chosen.
+.rtm-day { display: inline-flex; align-items: center; gap: 4px; }
+
+.rtm-day-x {
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: $faint;
+  cursor: pointer;
+
+  &:hover { background: $soft; color: $ink; }
+  &:focus-visible { outline: none; box-shadow: var(--d3-focus-ring); }
+}
+
+.rtm-arrow { color: $faint; font-weight: 700; }
+
+.rtm-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 36px;
+  padding: 0 12px;
+  border: 1px solid $line-strong;
+  border-radius: 10px;
+  color: $ink;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+
+  input { width: 16px; height: 16px; margin: 0; accent-color: $danger; }
+}
+
+.rtm-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding-inline: 12px 4px;
+  border-radius: 999px;
+  background: $ink;
+  color: $paper;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.rtm-chip-x {
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.16);
+  color: inherit;
+  cursor: pointer;
+
+  &:focus-visible { outline: none; box-shadow: var(--d3-focus-ring); }
+}
+
+.rtm-head-actions { display: inline-flex; align-items: center; gap: 8px; margin-inline-start: auto; }
+
+.rtm-filter-error { margin: 16px; }
+
+.rtm-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: $ink;
+  font: inherit;
+  font-weight: 800;
+  text-align: start;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+
+  &:focus-visible { outline: none; border-radius: 4px; box-shadow: var(--d3-focus-ring); }
+}
+
+.rtm-plate {
+  align-self: flex-start;
+  margin-top: 2px;
+  padding: 0 8px;
+  border: 1px solid $line-strong;
+  border-radius: 6px;
+  color: $sub;
+  font-size: 12px;
+  font-weight: 700;
+  unicode-bidi: isolate;
+}
+
+.rtm-suspended {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 6px;
+  color: $danger;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.rtm-items { display: flex; flex-wrap: wrap; gap: 4px; }
+
+.rtm-item {
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: $soft;
+  color: $ink;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.rtm-note-cell {
+  max-width: 260px;
+  color: $sub;
+  font-size: 12.5px;
+  line-height: 1.6;
+
+  > span:not(.rd-muted) {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
+}
+
+// ── Rows ─────────────────────────────────────────────────────────────────────
+// The list has no detail page, so rows aren't clickable; the captain and trip are.
+.rtm-table tbody tr.rtm-row {
+  cursor: default;
+
+  &.is-suspended td { background: $danger-soft; }
+  &.is-suspended td:first-child { box-shadow: inset -4px 0 0 $danger; }
+  &.is-focus td { background: $warn-soft; }
+}
+
+:host-context([dir='ltr']) .rtm-table tbody tr.rtm-row.is-suspended td:first-child { box-shadow: inset 4px 0 0 $danger; }
+
+@media (max-width: 600px) {
+  .rtm-head-actions { margin-inline-start: 0; }
+}

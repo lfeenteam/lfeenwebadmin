@@ -33,6 +33,11 @@ export const PAGE_FLAGS: Record<string, boolean> = {
   // TAS-3677: Lfeen Ride (apps/ride, /d3/ride) + the platform switcher and picker. On for the
   // test site only (UI with sample data, no backend endpoints or permissions yet); off in production.
   ride: !environment.production,
+  // TAS-3900: data integration — «طلبات نقل البيانات» and «ربط الأعمدة المحفوظ», on lfeenAdminAPI's relay of
+  // api/admin/data-migration-requests (TAS-3894) and api/admin/data-import-profiles (TAS-3891). Test site only
+  // until the relay and its permissions are on production. The keys match the sidebar payload's keys.
+  'data-migration-requests': !environment.production,
+  'data-import-profiles': !environment.production,
 };
 
 export type PageFlagKey = keyof typeof PAGE_FLAGS;

@@ -424,6 +424,35 @@ export class SidebarService {
       }, ['/d3/contact-us', '/d3/client-faq', '/d3/bookings'], 'support', grouped);
     }
 
+    // TAS-3900: data integration — until the payload sends these entries, holders of the permission get them after
+    // the accounts entry. Same rule as the route guards; off wherever the page flag is off (production for now).
+    if (
+      PAGE_FLAGS['data-migration-requests']
+      && canAccessPage(PAGE_ACCESS.dataMigrations, this.loginService.permissions(), dynamicSidebar)
+      && !items.find(i => i.link === '/d3/data-migration-requests')
+    ) {
+      this.insertFallback(items, {
+        key: 'data-migration-requests',
+        translationKey: 'd3.sidebar.dataMigrationRequests',
+        icon: 'file-import',
+        link: '/d3/data-migration-requests',
+        platform: 'lfeen'
+      }, ['/d3/account-management'], 'accounts', grouped);
+    }
+    if (
+      PAGE_FLAGS['data-import-profiles']
+      && canAccessPage(PAGE_ACCESS.dataImportProfiles, this.loginService.permissions(), dynamicSidebar)
+      && !items.find(i => i.link === '/d3/data-import-profiles')
+    ) {
+      this.insertFallback(items, {
+        key: 'data-import-profiles',
+        translationKey: 'd3.sidebar.dataImportProfiles',
+        icon: 'columns-3',
+        link: '/d3/data-import-profiles',
+        platform: 'lfeen'
+      }, ['/d3/data-migration-requests', '/d3/account-management'], 'accounts', grouped);
+    }
+
     // Settings isn't in the payload; it's a frontend-only page, shown only with Settings.View.
     const canViewSettings = hasSettingsPermission(this.loginService, SETTINGS_PERMISSIONS.view);
     items = items.filter(i => i.link !== '/d3/settings' || canViewSettings);
@@ -508,7 +537,9 @@ export class SidebarService {
       'search-demand':    'map-search',
       'monitoring':       'activity-heartbeat',
       'feature-switches': 'toggle-right',
-      'lfeen-payments':   'building-bank'
+      'lfeen-payments':   'building-bank',
+      'data-migration-requests': 'file-import',
+      'data-import-profiles': 'columns-3'
     };
 
     const exactRouteMap: { [key: string]: string } = {
@@ -556,7 +587,10 @@ export class SidebarService {
       'monitoring':      '/d3/monitoring',
       // TAS-2929: sent only to admins holding FeatureSwitches.View
       // (the payload's own route is /admin/feature-switches).
-      'feature-switches': '/d3/feature-switches'
+      'feature-switches': '/d3/feature-switches',
+      // TAS-3900: sent to admins holding DataMigrations.View / DataImportProfiles.View.
+      'data-migration-requests': '/d3/data-migration-requests',
+      'data-import-profiles': '/d3/data-import-profiles'
     };
 
     // Labels come from the payload's title; these keys are only the fallback for an
@@ -589,7 +623,9 @@ export class SidebarService {
       'search-demand':   'd3.sidebar.searchDemand',
       'monitoring':      'd3.sidebar.monitoring',
       'feature-switches': 'd3.sidebar.featureSwitches',
-      'lfeen-payments':   'd3.sidebar.lfeenPayments'
+      'lfeen-payments':   'd3.sidebar.lfeenPayments',
+      'data-migration-requests': 'd3.sidebar.dataMigrationRequests',
+      'data-import-profiles': 'd3.sidebar.dataImportProfiles'
     };
 
     // The payload's titles for these arrive mis-cased ("Esim", "Client Faq"), so the

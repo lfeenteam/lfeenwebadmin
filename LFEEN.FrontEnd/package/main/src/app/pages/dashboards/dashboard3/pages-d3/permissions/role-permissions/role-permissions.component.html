@@ -83,6 +83,13 @@
 
         <div class="perms-divider"></div>
 
+        <!-- BUG-4472: SuperAdmin / a role you hold — read-only, says why -->
+        @if (lockMessageKey && !loadError) {
+          <p class="domain-note domain-note--locked" role="status">
+            <i-tabler name="lock" class="icon-16"></i-tabler>
+            <span>{{ lockMessageKey | translate }}</span>
+          </p>
+        }
         <!-- TAS-3649: the role may combine Lfeen Host and Ride permissions -->
         @if (allowsBothDomains && !loadError) {
           <p class="domain-note domain-note--info" role="status">

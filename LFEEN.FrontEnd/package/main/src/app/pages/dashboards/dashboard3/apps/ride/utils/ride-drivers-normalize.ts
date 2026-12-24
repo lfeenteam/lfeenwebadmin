@@ -4,6 +4,7 @@ import {
   RideVehicleChange, RideVehicleChangeFile,
 } from '../interfaces/ride-drivers.model';
 import { RideVehicleCategory } from '../interfaces/ride-zones.model';
+import { toDriverMismatchSummary } from './ride-trip-mismatch-normalize';
 
 /**
  * TAS-3518: reads the relay's answers into the page's shapes. The guide gives the detail shape
@@ -152,6 +153,8 @@ export function toDriverDetail(raw: unknown, fallbackId: string): RideDriverDeta
     cars: arr(o['cars']).map(toCar).filter((c): c is RideDriverCar => !!c),
     ...vehicleChangeFields(toVehicleChange(o['vehicleChange'] ?? reg['vehicleChange'])),
     decisions: arr(o['decisions'] ?? reg['decisions']).map(toDecision).filter((d): d is RideDriverDecision => !!d),
+    // TAS-3734: additive; an older relay without it shows no summary.
+    mismatchReports: toDriverMismatchSummary(o['mismatchReports']),
   };
 }
 

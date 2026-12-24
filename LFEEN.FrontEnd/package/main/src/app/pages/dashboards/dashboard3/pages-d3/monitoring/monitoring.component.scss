@@ -865,6 +865,33 @@ td.c-api .mon-area { margin-top: 4px; color: var(--d3-ink-500); font-size: 11px;
   &__gap { padding: 0 4px; color: var(--d3-ink-500); }
 }
 
+// ── Mid-width card (1440 / 1366 / 1280 with the sidebar) — BUG-4996 ──
+// Between the card layout (≤ 860) and a wide screen the tables used to be wider than the card
+// (routes 1204 / slow 1128 vs 1070 at 1440), hiding the last columns. A `max-width` on a <td>
+// does not cap an auto-layout column, so the caps go on the inner blocks (route, traceId chip),
+// and the cells get tighter. The full route stays in its title, copy still copies the whole traceId.
+@container mon-tables (min-width: 861px) and (max-width: 1240px) {
+  .mon-table {
+    &.is-routes,
+    &.is-slow { min-width: 0; }
+
+    th { padding-inline: 10px; }
+    td { padding-inline: 10px; }
+
+    .c-api { min-width: 220px; }
+    .c-api .mon-api { max-width: 280px; }
+    .c-dist { width: 150px; min-width: 130px; }
+    .c-sqlx { min-width: 140px; }
+    .c-trace .mon-trace { max-width: 180px; }
+  }
+
+  .mon-sqlx__bar { width: 96px; }
+}
+
+@container mon-tables (min-width: 861px) and (max-width: 1000px) {
+  .mon-table .c-api .mon-api { max-width: 230px; }
+}
+
 // ── Narrow card (tablet / phone / 1024 with the sidebar): rows become cards ──
 @container mon-tables (max-width: 860px) {
   .mon-scroll { overflow: visible; }

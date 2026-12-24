@@ -1833,6 +1833,23 @@
           "docsMissing": "Missing documents: {{docs}}",
           "decisionsCount": "{{n}} decisions",
           "decisionsPrivate": "Not shown to the captain",
+          "mismatch": {
+            "title": "Mismatch reports",
+            "window": "Last {{days}} days",
+            "reports": "Reports",
+            "riders": "Different riders",
+            "ofLimit": "of {{n}}",
+            "rule": "A captain is suspended automatically when {{riders}} different riders report them within {{days}} days.",
+            "viewCaptainReports": "View this captain's reports ({{n}})",
+            "viewReports": "View reports",
+            "autoTitle": "The system suspended this captain automatically after riders' reports",
+            "autoText": "{{riders}} different riders reported within {{days}} days that the car or captain didn't match the app. Review the reports before reinstating.",
+            "autoOn": "Suspended on {{date}}",
+            "reinstateHint": "After reviewing, you can reinstate them with \"Reinstate captain\"; the decision is recorded under your name.",
+            "reinstateNoPermission": "Reinstating a captain needs the captain review permission.",
+            "systemReviewer": "System (mismatch reports)",
+            "autoPill": "Automatic"
+          },
           "decisionsAll": "Show all decisions ({{n}})",
           "decisionsLess": "Show the latest only",
           "decisionsCapped": "Only the last {{n}} decisions are shown.",
@@ -2298,7 +2315,70 @@
           "label": "Page sections",
           "cases": "Cases",
           "disputes": "Rating disputes",
-          "disputesOpen": "{{count}} open disputes"
+          "disputesOpen": "{{count}} open disputes",
+          "mismatch": "Mismatch"
+        },
+        "mismatch": {
+          "subtitle": "Riders' reports that the car or captain who came doesn't match the app. The trip goes back to finding another captain at no charge, and three different riders reporting the same captain within 30 days suspend them automatically.",
+          "note": "Read-only. The rider shows by first name only, and the captain never sees these reports or their reasons. To reinstate a suspended captain, open their page.",
+          "listLabel": "Mismatch reports",
+          "unnamedCaptain": "Unnamed captain",
+          "suspendedDriver": "This report suspended the captain automatically",
+          "noNote": "No note",
+          "order": "Newest first",
+          "total": "{{count}} reports",
+          "pager": "Mismatch report pages",
+          "filters": {
+            "label": "Filter reports",
+            "from": "From",
+            "to": "To",
+            "anyDay": "Any day",
+            "clearFrom": "Remove the start date",
+            "clearTo": "Remove the end date",
+            "captain": "Captain: {{name}}",
+            "oneCaptain": "One captain",
+            "clearCaptain": "Remove the captain filter",
+            "suspendedOnly": "Only reports that suspended the captain",
+            "clear": "Clear filters"
+          },
+          "cols": {
+            "reportedAt": "Reported",
+            "trip": "Trip",
+            "captain": "Captain & plate",
+            "rider": "Rider",
+            "items": "Didn't match",
+            "note": "Rider's note",
+            "tripStatus": "Trip status when reported"
+          },
+          "items": {
+            "plate": "Plate",
+            "vehicle": "Car",
+            "captain": "Captain",
+            "other": "Other"
+          },
+          "tripStatus": {
+            "assigned": "Captain accepted",
+            "arriving": "On the way to the rider",
+            "arrived": "Captain arrived"
+          },
+          "empty": {
+            "none": { "title": "No reports", "text": "No rider has reported a car or captain that didn't match yet." },
+            "filtered": { "title": "No reports for these filters", "text": "Change the period or clear the filters to see other reports." }
+          },
+          "errors": {
+            "filter": "A filter value isn't valid. Check the period or the captain.",
+            "order": "The start date is after the end date.",
+            "range": "The period is longer than {{max}} days. Choose a shorter one.",
+            "unavailable": "Lfeen Ride isn't available right now.",
+            "forbidden": "You don't have permission to view mismatch reports.",
+            "network": "Couldn't connect. Check the network and try again.",
+            "general": "Couldn't load the reports. Try again."
+          },
+          "blocker": {
+            "forbidden": { "title": "No permission to view", "text": "You need the Ride support – view permission to see mismatch reports." },
+            "unavailable": { "title": "Lfeen Ride is unavailable", "text": "Lfeen Ride can't be reached right now. Try again shortly." },
+            "error": { "title": "Couldn't load the reports", "text": "Something went wrong while loading mismatch reports. Try again." }
+          }
         },
         "disputes": {
           "subtitle": "Captains' disputes of a trip's rating. Review the real rating the captain never sees, then accept the dispute to leave the rating out of their average, or refuse it to keep it.",
@@ -3122,6 +3202,13 @@
         "actor": { "rider": "Rider", "driver": "Captain", "system": "System", "admin": "Admin" },
         "offer": { "pending": "Waiting", "accepted": "Accepted", "declined": "Declined", "expired": "Timed out", "withdrawn": "Withdrawn" },
         "tag": { "safe_driving": "Safe driving", "clean_car": "Clean car", "friendly": "Friendly", "on_time": "On time", "smooth_ride": "Smooth ride" },
+        "reasons": {
+          "changed_mind": "Changed their mind",
+          "waited_too_long": "Waited too long",
+          "destination_changed": "Destination changed",
+          "vehicle_problem": "Vehicle problem",
+          "rider_reported_mismatch": "Rider reported the captain or car doesn't match"
+        },
         "duration": { "seconds": "{{n}} sec", "minutes": "{{n}} min" },
         "distance": { "meters": "{{n}} m", "km": "{{n}} km" },
         "errors": {
@@ -4406,6 +4493,8 @@
       "searchDemand": "Search Demand",
       "monitoring": "Performance Monitoring",
       "featureSwitches": "Features",
+      "dataMigrationRequests": "Data transfer requests",
+      "dataImportProfiles": "Saved column mappings",
       "lfeenPayments": "Lfeen Payments",
       "brand": "LFEEN",
       "dashboard": "Dashboard",
@@ -5206,6 +5295,314 @@
         "label": "Pages",
         "prev": "Previous page",
         "next": "Next page"
+      }
+    },
+    "dataIntegration": {
+      "refresh": "Refresh",
+      "crumbsAria": "Breadcrumb",
+      "pageOf": "Page {{page}} of {{total}} · {{count}} results",
+      "prev": "Previous",
+      "next": "Next",
+      "filters": {
+        "open": "Open",
+        "all": "All",
+        "requested": "New",
+        "in_progress": "In progress",
+        "ready_for_review": "Ready for host",
+        "committed": "Run by host",
+        "cancelled": "Closed",
+        "expired": "Expired"
+      },
+      "status": {
+        "requested": "New",
+        "in_progress": "In progress",
+        "ready_for_review": "Ready for host",
+        "committed": "Run by host",
+        "cancelled": "Closed",
+        "expired": "Expired",
+        "unknown": "Unknown"
+      },
+      "requests": {
+        "title": "Data transfer requests",
+        "intro": "Files hosts sent from their old systems for the team to prepare the import in their name. The host then reviews and runs it.",
+        "filterAria": "Filter requests by status",
+        "emptyTitle": "No requests",
+        "emptyOpen": "No open requests right now. New requests appear here as soon as they are sent.",
+        "emptyFilter": "No requests with this status.",
+        "colSent": "Sent",
+        "colAccount": "Account",
+        "colFile": "File",
+        "colSystem": "Old system",
+        "colAssigned": "Taken by",
+        "colStatus": "Status",
+        "openAria": "Open request",
+        "genericExcel": "Generic Excel",
+        "notTaken": "Not taken yet"
+      },
+      "detail": {
+        "title": "Data transfer request",
+        "notFoundTitle": "Request not found",
+        "notFoundDesc": "The request may have been removed or the link is wrong. Go back to the requests.",
+        "sentAt": "Sent {{when}}",
+        "assignedTo": "Taken by {{name}}",
+        "hintRequested": "Take the request so it is under your name, then prepare the import from the file.",
+        "hintNoImport": "This request has no prepared import. Prepare it from the file; if the host cancelled an earlier import or it expired, prepare a new one.",
+        "hintFileGone": "The request's file is no longer kept, so no import can be prepared from it. Close the request and tell the host why.",
+        "hintInProgress": "Prepare the import, then press «Ready» to notify the host to review it and run it with their PIN.",
+        "hintReady": "The import was sent to the host and is waiting for them to review and run it.",
+        "closeReason": "Closed because: {{reason}}",
+        "notes": "Host's notes",
+        "noNotes": "The host left no notes.",
+        "file": "File",
+        "downloadLogged": "Downloads are written on the request",
+        "fileDeleted": "The file was deleted from the server",
+        "info": "Details",
+        "account": "Account ID",
+        "system": "Old system",
+        "sent": "Sent",
+        "readyAt": "Ready",
+        "closedAt": "Closed",
+        "expiresAt": "Request expires",
+        "steps": "Steps",
+        "stepsHint": "Who did what and when",
+        "noSteps": "No steps recorded."
+      },
+      "actions": {
+        "take": "Take request",
+        "takeOver": "Take it over",
+        "prepareImport": "Prepare import from file",
+        "openImport": "Open import preparation",
+        "viewImport": "View import",
+        "ready": "Ready",
+        "cancel": "Close request",
+        "download": "Download"
+      },
+      "ready": {
+        "title": "Import ready for the host",
+        "message": "The host is notified that the import is ready to review and run with their PIN. Tell them what you did and what is left.",
+        "label": "Note to the host",
+        "confirm": "Ready, send to host"
+      },
+      "cancel": {
+        "title": "Close request",
+        "message": "The request is closed, its file deleted and any unrun import cancelled. The host reads the reason as you write it. This can't be undone.",
+        "label": "Reason",
+        "confirm": "Close request"
+      },
+      "dialog": {
+        "optional": "optional"
+      },
+      "toast": {
+        "taken": "Request taken.",
+        "importPrepared": "Import prepared from the file.",
+        "ready": "Import sent to the host.",
+        "cancelled": "Request closed; the host got the reason.",
+        "saved": "Change saved.",
+        "promoted": "The mapping is now general.",
+        "renamed": "Name saved.",
+        "switchedOff": "General mapping switched off; it won't be suggested to accounts.",
+        "switchedOn": "General mapping switched on."
+      },
+      "events": {
+        "actorHost": "Host",
+        "actorSystem": "System",
+        "actorTeam": "Team",
+        "requested": "sent the request and the file",
+        "taken": "took the request",
+        "file_downloaded": "downloaded the file",
+        "import_prepared": "prepared the import from the file",
+        "sheet_changed": "changed a sheet's setup or column mapping",
+        "value_choice_set": "mapped a value to an Lfeen option",
+        "row_edited": "edited a cell",
+        "row_excluded": "excluded or restored a row",
+        "ready": "marked the import ready for the host",
+        "cancelled_by_team": "closed the request",
+        "cancelled_by_host": "withdrew the request",
+        "committed": "ran the import",
+        "import_ended": "the prepared import ended without being run; the request needs a new import",
+        "expired": "the request expired"
+      },
+      "errors": {
+        "loadFailed": "Couldn't refresh the data. Try again.",
+        "actionFailed": "Couldn't complete the step. Try again.",
+        "IMPORT_MIGRATION_NOT_FOUND": "Request not found.",
+        "IMPORT_MIGRATION_NOT_OPEN": "The request is no longer open for this step. The page now shows its current state.",
+        "IMPORT_MIGRATION_FILE_GONE": "The request's file is no longer kept, so no import can be prepared from it.",
+        "IMPORT_MIGRATION_IMPORT_MISSING": "This request has no prepared import. Prepare it from the file first.",
+        "IMPORT_MIGRATION_UNAVAILABLE": "File storage isn't available right now. Try again shortly.",
+        "IMPORT_FEATURE_OFF": "Data integration is switched off. Switch it on from the Features page.",
+        "STALE_STATE": "The import changed elsewhere. The page was refreshed; redo your step.",
+        "DATA_IMPORT_PROFILE_NOT_FOUND": "Mapping not found.",
+        "DATA_IMPORT_PROFILE_NOT_PLATFORM": "This step is for general mappings only.",
+        "DATA_IMPORT_PROFILE_ALREADY_PLATFORM": "This mapping is already general."
+      },
+      "import": {
+        "title": "Import preparation",
+        "noImportTitle": "No prepared import",
+        "noImportDesc": "Go back to the request and press «Prepare import from file».",
+        "backToRequest": "Back to request",
+        "expires": "The import is deleted automatically on {{when}}",
+        "editableHint": "You're preparing the import in the host's name; every change is written under your name. There's no run and no guests' consent here — those are the host's.",
+        "readOnlyStatus": "The import is read only: it can be changed only while the request is in progress.",
+        "readOnlyPermission": "The import is read only: you don't have permission to manage data transfer requests.",
+        "consentHost": "The file has customers; the host gives the guests' consent when running it.",
+        "sheetsAria": "File sheets",
+        "tabs": {
+          "report": "Report",
+          "columns": "Columns",
+          "values": "Values",
+          "rows": "Rows",
+          "preview": "Preview"
+        },
+        "noSheetsTitle": "No sheets",
+        "noSheetsDesc": "The server found no sheets to import in this file.",
+        "profileApplied": "The saved mapping «{{name}}» was applied.",
+        "profileReview": "Review the new columns.",
+        "kind": "Data type",
+        "rows": "Rows",
+        "readyRows": "Ready rows",
+        "importReadiness": "Ready to import",
+        "publishReadiness": "Ready to publish",
+        "blocking": "Blocked rows",
+        "publishHint": "Missing publishing data doesn't stop the import; the host completes it later from the building or unit.",
+        "issues": "Problems",
+        "issuesHint": "Grouped — one fix can solve many rows",
+        "issue": "Problem",
+        "field": "Field",
+        "rowCount": "Rows",
+        "showRows": "Show rows",
+        "noIssues": "No problems in this sheet."
+      },
+      "kinds": {
+        "Properties": "Buildings",
+        "Units": "Units",
+        "Customers": "Customers",
+        "Bookings": "Bookings",
+        "Staff": "Staff",
+        "Unknown": "Not imported"
+      },
+      "severity": {
+        "Blocking": "Blocking",
+        "Warning": "Warning",
+        "Info": "Info"
+      },
+      "columns": {
+        "sheetSetup": "Sheet setup",
+        "headerRow": "Header row",
+        "dateOrder": "Read dates as",
+        "dayFirst": "Day/Month/Year",
+        "monthFirst": "Month/Day/Year",
+        "kindHint": "Changing the data type or the header row suggests the column mapping again.",
+        "title": "Column mapping",
+        "hint": "Each column in the file and its Lfeen field",
+        "header": "Header in the file",
+        "samples": "Sample values",
+        "field": "Lfeen field",
+        "noHeader": "No header",
+        "columnNo": "Column {{n}}",
+        "fieldFor": "Field for column",
+        "undecided": "— Not decided —",
+        "keepAsNote": "Keep as a note",
+        "ignore": "Ignore column",
+        "check": "Check this mapping",
+        "fromProfile": "From a saved mapping",
+        "ignored": "Ignored",
+        "undoIgnore": "Undo",
+        "takenBy": "mapped to column {{column}}",
+        "missing": "Missing fields",
+        "missingHint": "Not mapped to any column. Map them to a column above, or set one value for every row.",
+        "valueForAll": "Value for every row"
+      },
+      "values": {
+        "emptyTitle": "No values to map",
+        "emptyDesc": "Every value in this sheet is understood.",
+        "hint": "The choice applies to every sheet of the import",
+        "fileValue": "Value in the file",
+        "lfeenValue": "Lfeen value",
+        "unresolved": "— Not resolved —",
+        "leaveEmpty": "Leave empty",
+        "automatic": "Automatic"
+      },
+      "rows": {
+        "filterAria": "Filter rows",
+        "filters": {
+          "all": "All",
+          "ready": "Ready",
+          "blocking": "Blocked",
+          "warnings": "Warnings",
+          "excluded": "Excluded",
+          "hidden": "Hidden"
+        },
+        "onlyIssue": "Showing rows with: {{issue}}",
+        "clearIssue": "Show all",
+        "empty": "No rows in this view.",
+        "row": "Row",
+        "excluded": "Excluded",
+        "inFile": "In the file: {{value}}",
+        "forAll": "Same for all rows",
+        "revert": "Back to the file's value",
+        "include": "Restore row",
+        "exclude": "Exclude"
+      },
+      "preview": {
+        "noCommit": "Preview only. The host runs the import from their portal with their PIN after you mark it ready.",
+        "create": "To create",
+        "link": "To link to existing",
+        "blocked": "Blocked",
+        "skipped": "Excluded",
+        "warnings": "With warnings",
+        "result": "Result",
+        "target": "Existing record",
+        "actions": {
+          "Create": "Create",
+          "Link": "Link",
+          "Blocked": "Blocked",
+          "Skipped": "Excluded"
+        },
+        "firstRows": "Only the first {{n}} rows are shown."
+      },
+      "profiles": {
+        "title": "Saved column mappings",
+        "detailTitle": "Column mapping",
+        "intro": "Column mappings hosts saved for their old systems' files. Make a recurring mapping general so it's suggested to every account uploading a file with the same headers.",
+        "scopeAria": "Filter by type",
+        "scopes": {
+          "all": "All",
+          "account": "Account",
+          "platform": "General"
+        },
+        "allKinds": "All types",
+        "emptyTitle": "No saved mappings",
+        "emptyDesc": "A mapping is saved when a host starts an import.",
+        "colName": "Mapping",
+        "colScope": "Type",
+        "colColumns": "Mapped columns",
+        "colSameAccounts": "Accounts with the same headers",
+        "colUsed": "Times used",
+        "colUpdated": "Updated",
+        "openAria": "Open mapping",
+        "off": "Off",
+        "mappedOf": "{{mapped}} of {{total}}",
+        "notFoundTitle": "Mapping not found",
+        "notFoundDesc": "The mapping may have been replaced or the link is wrong. Go back to the list.",
+        "sameAccounts": "{{count}} accounts have the same headers",
+        "promote": "Make general",
+        "promoteTitle": "Make the mapping general",
+        "promoteMessage": "This mapping is suggested to every account uploading a file with the same headers ({{count}} accounts now), unless the account has its own. A general mapping for these headers is replaced.",
+        "nameLabel": "General mapping name",
+        "rename": "Rename",
+        "renameTitle": "Rename the general mapping",
+        "renameMessage": "Hosts see this name when the mapping is applied to their files.",
+        "switchOff": "Switch off",
+        "switchOn": "Switch on",
+        "accountHint": "This is the host's own mapping and isn't changed here. You can make it general.",
+        "offHint": "This general mapping is off: it isn't suggested to any account until you switch it on.",
+        "mapping": "Columns and fields",
+        "mappingHint": "Headers and fields only — no data from hosts' files",
+        "noMapping": "This mapping has no columns.",
+        "lastUsed": "Last used",
+        "promotedBy": "Made general by",
+        "promotedFrom": "Made general from"
       }
     },
     "featureSwitches": {
@@ -7160,7 +7557,7 @@
           "emailRequired": "Email is required",
           "emailInvalid": "Invalid email format",
           "phoneRequired": "Phone number is required",
-          "phonePattern": "Enter a Saudi mobile number as 05XXXXXXXX or +9665XXXXXXXX",
+          "phonePattern": "Enter a valid mobile number of 7 to 15 digits",
           "roleRequired": "Job role is required"
         }
       },
@@ -7794,6 +8191,10 @@
       "statNoDepartment": "Roles without a department",
       "managerBadge": "Manager role",
       "noDescription": "No description",
+      "lock": {
+        "system": "System role — it can't be edited or deleted, and its permissions can't be changed.",
+        "own": "You can't edit or delete your own roles, or change their permissions."
+      },
       "viewPermissions": "Permissions",
       "noResults": "No roles match the search or the selected department",
       "table": {
@@ -8787,7 +9188,8 @@
           "dayFraction": {
             "title": "Day Fraction",
             "quarterDay": "Quarter-day discount",
-            "halfDay": "Half-day discount"
+            "halfDay": "Half-day discount",
+            "orderWarning": "The quarter-day discount is lower than the half-day discount: fewer hours cost more than half a day"
           },
           "longStay": {
             "title": "Long-stay Discount",
@@ -9849,6 +10251,12 @@
           "companions": "Companions",
           "adults": "Adults",
           "children": "Children"
+        },
+        "guestChoices": {
+          "title": "Guest's Booking Choices",
+          "expectedArrival": "Expected arrival",
+          "afterMidnight": "After midnight",
+          "occasion": "Stay occasion"
         },
         "hold": {
           "expiresTitle": "The hold expires on",

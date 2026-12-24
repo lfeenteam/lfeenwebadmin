@@ -147,7 +147,27 @@ export interface TicketMessage {
   body: string;
   isInternalNote: boolean;
   createdAt: string;
+  /** First file only — kept by the API for clients that read a single file. */
   attachment?: TicketAttachment | null;
+  /** BUG-4465: every file of the message (a host can attach up to 5). */
+  attachments?: TicketAttachment[] | null;
+}
+
+/** BUG-4465: all files of a message — `attachments[]` when sent, plus `attachment` when it
+ * isn't already in that list (older API builds send `attachment` only). No duplicates. */
+export function messageAttachments(m: Pick<TicketMessage, 'attachment' | 'attachments'> | null | undefined): TicketAttachment[] {
+  if (!m) return [];
+  const list = Array.isArray(m.attachments) ? m.attachments.filter(a => !!a) : [];
+  // `attachment` is the list's first file, so putting it first keeps the order; an
+  // id-less `attachment` next to a list can't be matched, so the list wins then.
+  const first = m.attachment && (list.length === 0 || m.attachment.externalId) ? [m.attachment] : [];
+  const seen = new Set<string>();
+  return [...first, ...list].filter(a => {
+    if (!a.externalId) return true;
+    if (seen.has(a.externalId)) return false;
+    seen.add(a.externalId);
+    return true;
+  });
 }
 
 export interface TicketAttachment {
@@ -211,8 +231,8 @@ export function ticketAttachmentRejection(file: File): TicketAttachmentRejection
 /** Finds an attachment by id anywhere in a ticket (initial message, replies, legacy list). */
 export function findTicketAttachment(ticket: TicketDetail, externalId: string): TicketAttachment | null {
   const all = [
-    ticket.initialMessage?.attachment,
-    ...(ticket.messages ?? []).map(m => m?.attachment),
+    ...messageAttachments(ticket.initialMessage),
+    ...(ticket.messages ?? []).flatMap(m => messageAttachments(m)),
     ...(ticket.attachments ?? []),
   ];
   return all.find(a => !!a && a.externalId === externalId) ?? null;

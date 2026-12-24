@@ -83,6 +83,10 @@ export const PAGE_ACCESS = {
   clientFaq:        { sidebarKeys: ['client-faq'], permissionPrefixes: ['clientfaq', 'faq', 'faqs'] },
   callScripts:      { sidebarKeys: ['call-scripts'], permissionPrefixes: ['callscripts'] },
   subscriptions:    { sidebarKeys: ['subscriptions'], permissionPrefixes: ['subscriptions'] },
+  // TAS-3900: DataMigrations.View opens the requests, .Manage shows take / prepare / ready / close.
+  dataMigrations:   { sidebarKeys: ['data-migration-requests'], permissionPrefixes: ['datamigrations'] },
+  // TAS-3900: DataImportProfiles.View opens the saved mappings, .Manage shows promote / rename / switch off.
+  dataImportProfiles: { sidebarKeys: ['data-import-profiles'], permissionPrefixes: ['dataimportprofiles'] },
 } satisfies Record<string, PageAccessRule>;
 
 export type PageAccessKey = keyof typeof PAGE_ACCESS;

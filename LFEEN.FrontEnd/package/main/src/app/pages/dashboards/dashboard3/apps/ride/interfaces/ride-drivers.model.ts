@@ -4,6 +4,8 @@
  * (utils/ride-drivers-normalize.ts) into RideDriverListItem.
  */
 
+import { RideDriverMismatchSummary } from './ride-trip-mismatch.model';
+
 /** A captain's registration status (statusKey). `closed` = the captain deleted their account. */
 export type RideDriverStatus = 'onboarding' | 'pending_review' | 'approved' | 'rejected' | 'suspended' | 'closed';
 
@@ -205,6 +207,11 @@ export interface RideDriverDetail {
   vehicleChange: RideVehicleChange | null;
   /** Newest first, up to 50. Admin only. */
   decisions: RideDriverDecision[];
+  /**
+   * TAS-3734: riders' "car or captain does not match" reports in the last 30 days. Missing (older
+   * relay) or null: the page shows no summary.
+   */
+  mismatchReports?: RideDriverMismatchSummary | null;
 }
 
 export interface RideDriverListItem {

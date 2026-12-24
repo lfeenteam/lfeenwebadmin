@@ -1,4 +1,4 @@
-import { Component, HostListener, OnInit, OnDestroy, computed, inject } from '@angular/core';
+import { Component, HostListener, OnInit, OnDestroy, computed, inject, signal } from '@angular/core';
 import { HasUnsavedChanges } from 'src/app/guards/unsaved-changes.guard';
 import { confirmLeaveUnsaved } from 'src/app/utils/confirm-leave-unsaved.util';
 import { CommonModule } from '@angular/common';
@@ -18,6 +18,7 @@ import {
 import {
   ROLE_PERMISSIONS_FIELDS, apiFieldMessage, domainBlockingSide, readAllowsBothDomains, selectedSide
 } from '../../../utils/permission-domain.util';
+import { roleCanEdit, roleLockMessageKey, roleLockReason } from '../../../utils/role-lock.util';
 import { Department, DepartmentManager, PermissionGroup, RolePermission } from '../../../interfaces/department.model';
 import { fallbackOnForbidden } from '../../../utils/transport-error.util';
 import { PageTitleOverrideService } from '../../../services/page-title-override.service';
@@ -59,7 +60,15 @@ export class RolePermissionsComponent implements OnInit, OnDestroy, HasUnsavedCh
    * This page both views and edits a role: saving its permissions needs Roles.Update
    * (every /roles/{id}/permissions endpoint); without it the page is read-only (BUG-2739, BUG-4116).
    */
-  readonly canManage = computed(() => this.perms.actions('roles').update);
+  readonly canManage = computed(() => this.perms.actions('roles').update && this.roleEditable());
+  /**
+   * BUG-4472: the server refuses changing this role's permissions (SuperAdmin, or a role you hold) —
+   * the page is read-only with a note instead of «إلغاء تحديد الكل» / «حفظ» ending in a toast.
+   * True until the role loads, and when an older API doesn't say.
+   */
+  private readonly roleEditable = signal(true);
+  /** BUG-4472: translation key of the read-only note, or null. */
+  lockMessageKey: string | null = null;
   deptId: string | null = null;
   roleId: string | null = null;
 
@@ -154,6 +163,8 @@ export class RolePermissionsComponent implements OnInit, OnDestroy, HasUnsavedCh
     this.allowsBothDomains = false;
     this.originalMixed = false;
     this.domainError = null;
+    this.roleEditable.set(true);
+    this.lockMessageKey = null;
     this.groupedPermissions = [];
     this.deptName = '';
     this.managers = [];
@@ -219,15 +230,20 @@ export class RolePermissionsComponent implements OnInit, OnDestroy, HasUnsavedCh
         this.concurrencyStamp = rolePermsState.concurrencyStamp;
         this.permissionsVersion = rolePermsState.permissionsVersion;
         this.allowsBothDomains = readAllowsBothDomains(role) === true;
+        // BUG-4472: a protected role opens read-only; edits kept from before a reload are dropped below.
+        const editable = roleCanEdit(role);
+        this.roleEditable.set(editable);
+        this.lockMessageKey = editable ? null : roleLockMessageKey(roleLockReason(role));
         this.originalMixed = selectedSide(rolePerms) === 'mixed';
+        const keepTouched = wasTouched && editable;
         this.permissions = perms.map(p => ({
           ...p,
-          selected: wasTouched
+          selected: keepTouched
             ? addedByAdmin.has(p.id) || (this.originalSelectedIds.has(p.id) && !removedByAdmin.has(p.id))
             : this.originalSelectedIds.has(p.id)
         }));
         // A permission the admin cleared may now be required by one someone else added — keep it on.
-        if (wasTouched) this.selectImpliedOfSelected();
+        if (keepTouched) this.selectImpliedOfSelected();
         this.buildGroups(groups);
 
         this.hasDepartmentContext = !!dept;

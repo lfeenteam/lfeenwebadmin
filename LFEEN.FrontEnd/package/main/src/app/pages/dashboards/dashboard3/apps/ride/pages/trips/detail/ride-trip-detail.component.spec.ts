@@ -2,7 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { WritableSignal, signal } from '@angular/core';
 import { ComponentFixture, TestBed, discardPeriodicTasks, fakeAsync, tick } from '@angular/core/testing';
 import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
-import { TranslateModule } from '@ngx-translate/core';
+import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { TablerIconsModule } from 'angular-tabler-icons';
 import { ToastrService } from 'ngx-toastr';
 import { BehaviorSubject, of, throwError } from 'rxjs';
@@ -199,6 +199,73 @@ describe('RideTripDetailComponent (TAS-3596)', () => {
       expect(component.detail()!.trip.statusKey).toBe('emergency_ended');
       expect(charge()).toBe('d3.ride.trips.detail.money.notChargedEnded');
       expect(breakdown()).toBeNull();
+      discardPeriodicTasks();
+    }));
+  });
+
+  describe('end and history reasons in words (BUG-4663)', () => {
+    const text = () => el().textContent ?? '';
+
+    function withReasons(lang: 'ar' | 'en', endReason: string | null, reasons: (string | null)[]) {
+      const translate = TestBed.inject(TranslateService);
+      translate.setTranslation('ar', { d3: { ride: { trips: { reasons: { changed_mind: 'غيّر رأيه', destination_changed: 'تغيّرت الوجهة' } } } } }, true);
+      translate.setTranslation('en', { d3: { ride: { trips: { reasons: { changed_mind: 'Changed their mind', destination_changed: 'Destination changed' } } } } }, true);
+      translate.use(lang);
+      const d = component.detail()!;
+      const base = d.events[d.events.length - 1];
+      component.detail.set({
+        ...d, endReason, endedBy: 'rider',
+        events: reasons.map((reason) => ({ ...base, reason })),
+      });
+      fixture.detectChanges();
+    }
+
+    it('a cancelled trip: the key under the title and in the history is translated, never shown raw', fakeAsync(() => {
+      setup('cancelled');
+      withReasons('ar', 'changed_mind', ['changed_mind']);
+      expect(el().querySelector('.rtd-note')?.textContent).toContain('غيّر رأيه');
+      expect(el().querySelector('.rtd-step-reason')?.textContent).toContain('غيّر رأيه');
+      expect(text()).not.toContain('changed_mind');
+      discardPeriodicTasks();
+    }));
+
+    it('English: the same keys read in English', fakeAsync(() => {
+      setup('cancelled');
+      withReasons('en', 'changed_mind', ['destination_changed']);
+      expect(el().querySelector('.rtd-note')?.textContent).toContain('Changed their mind');
+      expect(el().querySelector('.rtd-step-reason')?.textContent).toContain('Destination changed');
+      discardPeriodicTasks();
+    }));
+
+    it('free text (an emergency end reason) and an unknown key show exactly as sent', fakeAsync(() => {
+      setup('cancelled');
+      withReasons('ar', 'بلاغ من الراكب', ['brand_new_reason', 'Rider was rude_twice']);
+      expect(el().querySelector('.rtd-note')?.textContent).toContain('بلاغ من الراكب');
+      const steps = Array.from(el().querySelectorAll('.rtd-step-reason')).map((s) => s.textContent ?? '');
+      expect(steps[0]).toContain('brand_new_reason');
+      expect(steps[1]).toContain('Rider was rude_twice');
+      discardPeriodicTasks();
+    }));
+
+    it('a step without a reason shows no "Reason" line', fakeAsync(() => {
+      setup('cancelled');
+      withReasons('ar', null, [null]);
+      expect(el().querySelector('.rtd-step-reason')).toBeNull();
+      expect(el().querySelector('.rtd-note')).toBeNull();
+      discardPeriodicTasks();
+    }));
+
+    it('a change within the same status is titled once, not "X → X"', fakeAsync(() => {
+      setup('in_progress');
+      const d = component.detail()!;
+      const base = d.events[d.events.length - 1];
+      component.detail.set({ ...d, events: [{ ...base, from: 'in_progress', to: 'in_progress', reason: 'destination_changed' }] });
+      fixture.detectChanges();
+      const title = component.timeline()[0].title;
+      expect(title).not.toContain('←');
+      expect(title).not.toContain('→');
+      expect(title).toContain('in_progress');
+      expect(component.timeline()[0].reason).toBe('destination_changed'); // no translation loaded here → as sent
       discardPeriodicTasks();
     }));
   });

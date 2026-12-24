@@ -1,0 +1,182 @@
+@if (status() === 'loading' && !data() && !filterError()) {
+  <div class="rs-skeleton" aria-hidden="true">
+    <span class="rd-skel rtm-skel-filters"></span>
+    <span class="rd-skel rs-skel-table"></span>
+  </div>
+} @else if (status() !== 'ready' && status() !== 'loading') {
+  <div class="rd-card rd-blocker" role="alert">
+    <span class="rd-blocker-icon" [attr.data-tone]="status()" aria-hidden="true">
+      <i-tabler [name]="status() === 'forbidden' ? 'lock' : status() === 'unavailable' ? 'plug-connected-x' : 'alert-triangle'" class="icon-24"></i-tabler>
+    </span>
+    <h2>{{ 'd3.ride.support.mismatch.blocker.' + status() + '.title' | translate }}</h2>
+    <p>{{ 'd3.ride.support.mismatch.blocker.' + status() + '.text' | translate }}</p>
+    @if (status() !== 'forbidden') {
+      <button type="button" class="rd-btn" (click)="load()">
+        <i-tabler name="refresh" class="icon-16" aria-hidden="true"></i-tabler>{{ 'd3.ride.support.retry' | translate }}
+      </button>
+    }
+  </div>
+} @else {
+  <div class="rtm">
+    <p class="rd-alert is-info rtm-note">
+      <i-tabler name="eye-off" class="icon-16" aria-hidden="true"></i-tabler>{{ 'd3.ride.support.mismatch.note' | translate }}
+    </p>
+
+    <section class="rd-card rs-card">
+      <div class="rs-card-head rtm-filters" role="group" [attr.aria-label]="'d3.ride.support.mismatch.filters.label' | translate">
+        <!-- The same calendar as the other Ride pages (trips, finance), in a menu under a pill. -->
+        <span class="rtm-day">
+          <button type="button" class="rt-pill rt-pill-sm" [class.is-set]="!!state().from" [attr.aria-invalid]="filterError() ? 'true' : null"
+                  [matMenuTriggerFor]="fromMenu" #fromTrigger="matMenuTrigger">
+            <i-tabler name="calendar" class="icon-16" aria-hidden="true"></i-tabler>
+            <span class="rt-pill-caption">{{ 'd3.ride.support.mismatch.filters.from' | translate }}</span>
+            <span class="rt-pill-value">{{ state().from ? dayLabel(state().from!) : ('d3.ride.support.mismatch.filters.anyDay' | translate) }}</span>
+          </button>
+          @if (state().from) {
+            <button type="button" class="rtm-day-x" (click)="setFrom('')" [attr.aria-label]="'d3.ride.support.mismatch.filters.clearFrom' | translate">
+              <i-tabler name="x" class="icon-14" aria-hidden="true"></i-tabler>
+            </button>
+          }
+        </span>
+        <mat-menu #fromMenu="matMenu" class="single-date-calendar-menu cardWithShadow" yPosition="below">
+          <ng-template matMenuContent>
+            <app-single-date-calendar (click)="$event.stopPropagation()" [value]="state().from" [maxDate]="state().to || today()"
+                                      (dateSelected)="setFrom($event); fromTrigger.closeMenu()"></app-single-date-calendar>
+          </ng-template>
+        </mat-menu>
+        <span class="rtm-arrow" aria-hidden="true">{{ isEnglish() ? '→' : '←' }}</span>
+        <span class="rtm-day">
+          <button type="button" class="rt-pill rt-pill-sm" [class.is-set]="!!state().to" [attr.aria-invalid]="filterError() ? 'true' : null"
+                  [matMenuTriggerFor]="toMenu" #toTrigger="matMenuTrigger">
+            <i-tabler name="calendar" class="icon-16" aria-hidden="true"></i-tabler>
+            <span class="rt-pill-caption">{{ 'd3.ride.support.mismatch.filters.to' | translate }}</span>
+            <span class="rt-pill-value">{{ state().to ? dayLabel(state().to!) : ('d3.ride.support.mismatch.filters.anyDay' | translate) }}</span>
+          </button>
+          @if (state().to) {
+            <button type="button" class="rtm-day-x" (click)="setTo('')" [attr.aria-label]="'d3.ride.support.mismatch.filters.clearTo' | translate">
+              <i-tabler name="x" class="icon-14" aria-hidden="true"></i-tabler>
+            </button>
+          }
+        </span>
+        <mat-menu #toMenu="matMenu" class="single-date-calendar-menu cardWithShadow" yPosition="below">
+          <ng-template matMenuContent>
+            <app-single-date-calendar (click)="$event.stopPropagation()" [value]="state().to" [minDate]="state().from" [maxDate]="today()"
+                                      (dateSelected)="setTo($event); toTrigger.closeMenu()"></app-single-date-calendar>
+          </ng-template>
+        </mat-menu>
+        @if (state().driverId) {
+          <span class="rtm-chip">
+            <i-tabler name="user" class="icon-14" aria-hidden="true"></i-tabler>
+            {{ captainName() ? ('d3.ride.support.mismatch.filters.captain' | translate: { name: captainName() }) : ('d3.ride.support.mismatch.filters.oneCaptain' | translate) }}
+            <button type="button" class="rtm-chip-x" (click)="clearCaptain()" [attr.aria-label]="'d3.ride.support.mismatch.filters.clearCaptain' | translate">
+              <i-tabler name="x" class="icon-14" aria-hidden="true"></i-tabler>
+            </button>
+          </span>
+        }
+        <label class="rtm-check">
+          <input type="checkbox" [checked]="state().suspendedOnly" (change)="setSuspendedOnly($any($event.target).checked)">
+          <span>{{ 'd3.ride.support.mismatch.filters.suspendedOnly' | translate }}</span>
+        </label>
+        <div class="rtm-head-actions">
+          @if (hasFilters()) {
+            <button type="button" class="rd-btn rd-btn-ghost rd-btn-sm" (click)="clearFilters()">{{ 'd3.ride.support.mismatch.filters.clear' | translate }}</button>
+          }
+          @if (refreshing() || (status() === 'loading' && data())) { <span class="rd-spinner is-dark" aria-hidden="true"></span> }
+          <button type="button" class="rd-btn rd-btn-ghost rd-btn-sm" (click)="load(true)" [disabled]="status() === 'loading' || refreshing() || !!filterError()">
+            <i-tabler name="refresh" class="icon-16" aria-hidden="true"></i-tabler>{{ 'd3.ride.support.refresh' | translate }}
+          </button>
+        </div>
+      </div>
+
+      @if (filterError(); as fe) {
+        <p class="rd-alert is-warn rtm-filter-error" role="alert">
+          <i-tabler name="alert-triangle" class="icon-16" aria-hidden="true"></i-tabler>{{ errorText(fe) }}
+        </p>
+      } @else if (items().length) {
+        <div class="rs-scroll">
+          <table class="rs-table rtm-table">
+            <caption class="rd-sr">{{ 'd3.ride.support.mismatch.listLabel' | translate }}</caption>
+            <thead>
+              <tr>
+                <th scope="col">{{ 'd3.ride.support.mismatch.cols.reportedAt' | translate }}</th>
+                <th scope="col">{{ 'd3.ride.support.mismatch.cols.trip' | translate }}</th>
+                <th scope="col">{{ 'd3.ride.support.mismatch.cols.captain' | translate }}</th>
+                <th scope="col">{{ 'd3.ride.support.mismatch.cols.rider' | translate }}</th>
+                <th scope="col">{{ 'd3.ride.support.mismatch.cols.items' | translate }}</th>
+                <th scope="col">{{ 'd3.ride.support.mismatch.cols.note' | translate }}</th>
+                <th scope="col">{{ 'd3.ride.support.mismatch.cols.tripStatus' | translate }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (r of items(); track r.reportId) {
+                <tr class="rtm-row" [class.is-suspended]="r.suspendedDriver" [class.is-focus]="isFocused(r)" [attr.aria-current]="isFocused(r) ? 'true' : null">
+                  <td>
+                    <span class="rs-stack">
+                      <strong [attr.title]="time(r.reportedAtUtc).full">{{ time(r.reportedAtUtc).time }}</strong>
+                      @if (time(r.reportedAtUtc).day) { <span>{{ time(r.reportedAtUtc).day }}</span> }
+                    </span>
+                  </td>
+                  <td>
+                    @if (r.tripId) {
+                      <button type="button" class="rtm-link rs-ltr" (click)="openTrip(r, $event)"
+                              [attr.aria-label]="'d3.ride.support.openTrip' | translate: { id: ref(r.tripId) }">#{{ ref(r.tripId) }}</button>
+                    } @else { <span class="rd-muted">—</span> }
+                  </td>
+                  <td>
+                    <div class="rs-who">
+                      <span class="rs-avatar is-driver" aria-hidden="true">{{ initials(r.driverName) }}</span>
+                      <span class="rs-who-text">
+                        @if (r.driverId) {
+                          <button type="button" class="rtm-link" (click)="openCaptain(r, $event)">{{ r.driverName || ('d3.ride.support.mismatch.unnamedCaptain' | translate) }}</button>
+                        } @else { <strong>{{ r.driverName || '—' }}</strong> }
+                        @if (r.plateNumber) { <span class="rtm-plate">{{ r.plateNumber }}</span> }
+                      </span>
+                    </div>
+                    @if (r.suspendedDriver) {
+                      <span class="rtm-suspended"><i-tabler name="lock" class="icon-14" aria-hidden="true"></i-tabler>{{ 'd3.ride.support.mismatch.suspendedDriver' | translate }}</span>
+                    }
+                  </td>
+                  <td>{{ r.riderFirstName || '—' }}</td>
+                  <td>
+                    <span class="rtm-items">
+                      @for (it of r.items; track it) { <span class="rtm-item">{{ 'd3.ride.support.mismatch.items.' + it | translate }}</span> }
+                      @if (!r.items.length) { <span class="rd-muted">—</span> }
+                    </span>
+                  </td>
+                  <td class="rtm-note-cell">
+                    @if (r.note) { <span [attr.title]="r.note">{{ r.note }}</span> } @else { <span class="rd-muted">{{ 'd3.ride.support.mismatch.noNote' | translate }}</span> }
+                  </td>
+                  <td>{{ tripStatus(r.tripStatusAtReport) }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      } @else {
+        <div class="rs-empty">
+          <span class="rs-empty-icon" aria-hidden="true"><i-tabler name="car" class="icon-24"></i-tabler></span>
+          <strong>{{ 'd3.ride.support.mismatch.empty.' + (hasFilters() ? 'filtered' : 'none') + '.title' | translate }}</strong>
+          <span>{{ 'd3.ride.support.mismatch.empty.' + (hasFilters() ? 'filtered' : 'none') + '.text' | translate }}</span>
+        </div>
+      }
+
+      <div class="rs-foot">
+        <span>
+          {{ 'd3.ride.support.mismatch.order' | translate }}
+          @if (data(); as d) { · {{ 'd3.ride.support.mismatch.total' | translate: { count: d.totalCount } }} }
+        </span>
+        @if ((data()?.totalPages ?? 1) > 1) {
+          <nav class="rs-pager" [attr.aria-label]="'d3.ride.support.mismatch.pager' | translate">
+            <button type="button" class="rd-icon-btn" (click)="goPage(state().page - 1)" [disabled]="state().page <= 1" [attr.aria-label]="'d3.ride.support.pager.prev' | translate">
+              <i-tabler name="chevron-right" class="icon-16 rd-flip" aria-hidden="true"></i-tabler>
+            </button>
+            <span>{{ 'd3.ride.support.pager.of' | translate: { page: state().page, pages: data()?.totalPages } }}</span>
+            <button type="button" class="rd-icon-btn" (click)="goPage(state().page + 1)" [disabled]="state().page >= (data()?.totalPages ?? 1)" [attr.aria-label]="'d3.ride.support.pager.next' | translate">
+              <i-tabler name="chevron-left" class="icon-16 rd-flip" aria-hidden="true"></i-tabler>
+            </button>
+          </nav>
+        }
+      </div>
+    </section>
+  </div>
+}

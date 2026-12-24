@@ -17,15 +17,19 @@ import { riyadhToday } from '../../utils/ride-trips-normalize';
 import { rideTripTime } from '../trips/ride-trips-format';
 import { rideSafetyInitials } from '../safety/ride-safety-format';
 import { RideRatingDisputesComponent } from './disputes/ride-rating-disputes.component';
+import { RideTripMismatchComponent } from './mismatch/ride-trip-mismatch.component';
 import { RideSupportTextGroup, rideSupportAge, rideSupportHasAnswer, rideSupportText } from './ride-support-format';
 
 type PageStatus = 'loading' | 'ready' | 'forbidden' | 'unavailable' | 'error';
 
-/** TAS-3679: the page's two tabs (?tab=): the cases (default) and the captains' rating disputes. */
-export type RideSupportSection = 'cases' | 'disputes';
+/**
+ * TAS-3679: the page's tabs (?tab=): the cases (default) and the captains' rating disputes.
+ * TAS-3734: a third, read-only tab: riders' "car or captain does not match" reports.
+ */
+export type RideSupportSection = 'cases' | 'disputes' | 'mismatch';
 
 export function readSupportSection(p: Params): RideSupportSection {
-  return p['tab'] === 'disputes' ? 'disputes' : 'cases';
+  return p['tab'] === 'disputes' || p['tab'] === 'mismatch' ? p['tab'] : 'cases';
 }
 
 /** The list re-reads itself this often while visible (there is no live event for new cases yet). */
@@ -52,7 +56,7 @@ export function readSupportState(p: Params): { status: RideSupportFilter; kind: 
 @Component({
   selector: 'app-ride-support',
   standalone: true,
-  imports: [TranslateModule, TablerIconsModule, RideRatingDisputesComponent],
+  imports: [TranslateModule, TablerIconsModule, RideRatingDisputesComponent, RideTripMismatchComponent],
   templateUrl: './ride-support.component.html',
   // The SOS list's look (cards, tabs, table) is reused as it is; this page only adds its own bits.
   styleUrls: ['../safety/ride-safety.component.scss', './ride-support.component.scss'],
@@ -110,8 +114,8 @@ export class RideSupportComponent implements OnInit {
       const section = readSupportSection(p);
       const sectionChanged = section !== this.section();
       this.section.set(section);
-      // The disputes tab loads and counts itself (RideRatingDisputesComponent).
-      if (section === 'disputes') {
+      // The disputes and mismatch tabs load themselves (RideRatingDisputesComponent, RideTripMismatchComponent).
+      if (section !== 'cases') {
         this.loadSub?.unsubscribe();
         return;
       }

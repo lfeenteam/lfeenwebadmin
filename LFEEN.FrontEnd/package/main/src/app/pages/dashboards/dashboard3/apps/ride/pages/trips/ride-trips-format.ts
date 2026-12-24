@@ -44,6 +44,23 @@ export function rideTripText(translate: TranslateService, group: 'payment' | 'ac
   return t !== id ? t : key.replace(/_/g, ' ');
 }
 
+/** A reason key from the API ("changed_mind"); free text (an emergency end's reason) never matches. */
+const REASON_KEY = /^[a-z][a-z0-9]*(?:_[a-z0-9]+)*$/;
+
+/**
+ * BUG-4663: why a trip ended or changed status, in words. The API sends a key for the app's fixed
+ * reasons (changed_mind, waited_too_long, destination_changed…) and the admin's own words for an
+ * emergency end. A key we translate becomes words; anything else — free text, or a key we have no
+ * translation for yet — shows exactly as sent (no underscore rewriting, so free text stays intact).
+ */
+export function rideTripReason(translate: TranslateService, reason: string | null | undefined): string {
+  const value = (reason ?? '').trim();
+  if (!value || !REASON_KEY.test(value)) return reason ?? '';
+  const id = `d3.ride.trips.reasons.${value}`;
+  const t = translate.instant(id);
+  return typeof t === 'string' && t !== id ? t : reason!;
+}
+
 function locale(translate: TranslateService): string {
   return translate.currentLang === 'en' ? 'en-GB' : 'ar-u-ca-gregory-nu-latn';
 }

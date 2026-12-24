@@ -22,6 +22,7 @@ import {
 } from './services/ride-live-drivers.service';
 import { RIDE_FINANCE_LOCAL_DATA, RideFinanceApi, RideFinanceHttpService, RideFinanceLocalService } from './services/ride-finance.service';
 import { RideMoneyApi, RideMoneyHttpService } from './services/ride-money.service';
+import { RideTripMismatchApi, RideTripMismatchHttpService } from './services/ride-trip-mismatch.service';
 
 /** Pages that have their own component; every other slug opens "coming soon". */
 const BUILT_PAGES = new Set([
@@ -193,6 +194,8 @@ export const RIDE_ROUTES: Routes = [
       { provide: RideTripChatApi, useClass: RideTripChatHttpService },
       // TAS-3679: the "Rating disputes" tab (?tab=disputes) and one dispute's page.
       { provide: RideRatingDisputesApi, useClass: RIDE_RATING_DISPUTES_LOCAL_DATA ? RideRatingDisputesLocalService : RideRatingDisputesHttpService },
+      // TAS-3734: the "Car or captain mismatch" tab (?tab=mismatch), read-only; the relay only.
+      { provide: RideTripMismatchApi, useClass: RideTripMismatchHttpService },
     ],
     children: [
       {
