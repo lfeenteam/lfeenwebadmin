@@ -147,9 +147,10 @@ describe('data integration access (TAS-3900)', () => {
     expect(canAccessPage(PAGE_ACCESS.dataImportProfiles, ['Accounts.View'], [])).toBeFalse();
   });
 
-  it('the pages are off in production', () => {
-    expect(PAGE_FLAGS['data-migration-requests']).toBe(!environment.production);
-    expect(PAGE_FLAGS['data-import-profiles']).toBe(!environment.production);
+  it('the pages are on in every build (only Ride is test-only); permissions alone decide who sees them', () => {
+    expect(PAGE_FLAGS['data-migration-requests']).toBeTrue();
+    expect(PAGE_FLAGS['data-import-profiles']).toBeTrue();
+    expect(PAGE_FLAGS['ride']).toBe(!environment.production);
   });
 });
 
