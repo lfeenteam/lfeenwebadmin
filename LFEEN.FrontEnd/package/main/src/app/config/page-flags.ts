@@ -34,10 +34,12 @@ export const PAGE_FLAGS: Record<string, boolean> = {
   // test site only (UI with sample data, no backend endpoints or permissions yet); off in production.
   ride: !environment.production,
   // TAS-3900: data integration — «طلبات نقل البيانات» and «ربط الأعمدة المحفوظ», on lfeenAdminAPI's relay of
-  // api/admin/data-migration-requests (TAS-3894) and api/admin/data-import-profiles (TAS-3891). Test site only
-  // until the relay and its permissions are on production. The keys match the sidebar payload's keys.
-  'data-migration-requests': !environment.production,
-  'data-import-profiles': !environment.production,
+  // api/admin/data-migration-requests (TAS-3894) and api/admin/data-import-profiles (TAS-3891). On everywhere,
+  // like the rest of the main admin (only Ride is test-only): the pages and menu entries still need
+  // DataMigrations.* / DataImportProfiles.*, so they appear once the server sends them to an admin who holds them.
+  // The keys match the sidebar payload's keys.
+  'data-migration-requests': true,
+  'data-import-profiles': true,
 };
 
 export type PageFlagKey = keyof typeof PAGE_FLAGS;
