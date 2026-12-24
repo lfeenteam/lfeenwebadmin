@@ -415,7 +415,10 @@ export class RideZonesMapComponent implements AfterViewInit, OnDestroy {
     if (!c || Math.abs(c.lat() - circle.lat) > 1e-7 || Math.abs(c.lng() - circle.lng) > 1e-7) {
       this.draft.setCenter({ lat: circle.lat, lng: circle.lng });
     }
-    if (Math.abs(this.draft.getRadius() - circle.radiusMeters) > 0.5) this.draft.setRadius(circle.radiusMeters);
+    // A new Circle has no radius yet (getRadius() is undefined): NaN > 0.5 is false, so check it
+    // explicitly, or the circle is never drawn and has no bounds to fit (BUG-4623).
+    const r = this.draft.getRadius();
+    if (!Number.isFinite(r) || Math.abs(r - circle.radiusMeters) > 0.5) this.draft.setRadius(circle.radiusMeters);
     this.pin.setPosition(this.draft.getCenter());
     this.syncing = false;
 
@@ -495,8 +498,11 @@ export class RideZonesMapComponent implements AfterViewInit, OnDestroy {
   }
 
   private fitTo(circles: any[], maxZoom = 12): void {
+    // A circle without a centre or radius has no bounds (null), and union(null) throws.
+    const parts = circles.map((c) => c.getBounds()).filter(Boolean);
+    if (!parts.length) return;
     const bounds = new this.google.maps.LatLngBounds();
-    circles.forEach((c) => bounds.union(c.getBounds()));
+    parts.forEach((b) => bounds.union(b));
     this.map.fitBounds(bounds, 48);
     this.google.maps.event.addListenerOnce(this.map, 'idle', () => {
       if (this.map.getZoom() > maxZoom) this.map.setZoom(maxZoom);

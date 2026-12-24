@@ -25,7 +25,8 @@ interface Rule {
   id: number;
   title: string;
   icon: string;
-  enabled: boolean;
+  /** The host picked this rule, so it applies to the building (not "allowed"). BUG-4808 */
+  applied: boolean;
 }
 
 @Component({
@@ -73,8 +74,8 @@ export class ReviewTermsComponent implements OnInit {
     return this.translate.currentLang === 'en' ? 'ltr' : 'rtl';
   }
 
-  get allowedRulesCount(): number {
-    return this.generalRules.filter(r => r.enabled).length;
+  get appliedRulesCount(): number {
+    return this.generalRules.filter(r => r.applied).length;
   }
 
   get checkInTime(): string {
@@ -190,7 +191,7 @@ export class ReviewTermsComponent implements OnInit {
       id: condition.id,
       title: condition.name,
       icon: this.getConditionIcon(condition.conditionKey),
-      enabled: condition.isSelected
+      applied: condition.isSelected
     };
   }
 

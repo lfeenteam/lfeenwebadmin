@@ -44,7 +44,7 @@
             {{ 'd3.ride.safety.detail.reportedAt' | translate: { day: time(i.reportedAtUtc).day, time: time(i.reportedAtUtc).time } }}
             · {{ 'd3.ride.safety.detail.tripRef' | translate: { id: tripRef() } }}
             @if (i.tripStatusAtReport) { ({{ 'd3.ride.safety.atReport' | translate: { status: tripStatus(i.tripStatusAtReport) } }}) }
-            · {{ 'd3.ride.safety.detail.presses' | translate: { n: i.pressCount } }}
+            · {{ 'd3.ride.safety.detail.presses' | appPlural: i.pressCount }}
           </p>
         </div>
 

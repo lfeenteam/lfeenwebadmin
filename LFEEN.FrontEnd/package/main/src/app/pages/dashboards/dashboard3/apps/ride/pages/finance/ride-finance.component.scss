@@ -1,0 +1,271 @@
+@use '../drivers/drivers-ui' as *;
+@use '../trips/trips-ui' as *;
+
+// TAS-3724 finance overview (A-024): black / white / grey only (ink tokens, so dark mode follows).
+// Shades tell the parts apart and every part is also named in text, so nothing rests on colour alone:
+// cash ink-900, transfer ink-500, card ink-300; paid ink-900, pending ink-500, not completed ink-300.
+
+$c-cash: var(--d3-ink-900);
+$c-transfer: var(--d3-ink-500);
+$c-card: var(--d3-ink-300);
+$c-net: var(--d3-ink-200);
+$c-commission: var(--d3-ink-900);
+$c-vat: var(--d3-ink-400);
+
+.rf { padding: 24px 20px 40px; color: $ink; }
+
+.rf-inner { display: flex; flex-direction: column; gap: 16px; max-width: 1240px; margin: 0 auto; }
+
+// ── Header ───────────────────────────────────────────────────────────────────
+.rf-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px; }
+.rf-titles { display: flex; flex-direction: column; gap: 4px; }
+.rf-title-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.rf-title { margin: 0; font-size: 22px; font-weight: 900; }
+.rf-subtitle { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0; color: $sub; font-size: 12.5px; }
+.rf-head-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.rf-perm { padding: 3px 10px; border-radius: 8px; background: $soft; color: $sub; font-size: 12px; font-weight: 700; direction: ltr; }
+
+.rf-seg {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid $line;
+  border-radius: 12px;
+  background: $paper;
+
+  button {
+    height: 32px;
+    padding: 0 12px;
+    border: 0;
+    border-radius: 9px;
+    background: transparent;
+    color: $sub;
+    font: inherit;
+    font-size: 12.5px;
+    font-weight: 700;
+    cursor: pointer;
+
+    &:hover { color: $ink; }
+    &:focus-visible { outline: none; box-shadow: var(--d3-focus-ring); }
+    &[aria-pressed='true'] { background: $ink; color: $paper; }
+  }
+}
+
+.rf-custom { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.rf-arrow { color: $faint; }
+
+// ── Body ─────────────────────────────────────────────────────────────────────
+.rf-body { display: flex; flex-direction: column; gap: 16px; transition: opacity 160ms ease; }
+.rf-body.is-reloading { opacity: 0.55; pointer-events: none; }
+.rf-skeleton { display: flex; flex-direction: column; gap: 14px; }
+
+.rf-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.rf-grid-2.is-wide { grid-template-columns: 1.45fr 1fr; }
+
+.rf-card { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.rf-card-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.rf-card-icon { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 10px; background: $canvas; color: $ink; flex: none; }
+.rf-hint { margin-inline-start: auto; color: $faint; font-size: 11.5px; }
+.rf-card-action { margin-inline-start: auto; }
+
+.rf-note { display: flex; align-items: flex-start; gap: 6px; margin: 0; color: $faint; font-size: 11.5px; line-height: 1.7; i-tabler { margin-top: 3px; } }
+.rf-foot { padding-top: 2px; }
+.rf-empty { margin: 0; color: $sub; font-size: 12.5px; }
+.rf-empty-cell { color: $sub; text-align: center; }
+
+.rf-swatch { display: inline-block; flex: none; width: 10px; height: 10px; border-radius: 3px; }
+[data-method='cash'] { --part: #{$c-cash}; }
+[data-method='transfer'] { --part: #{$c-transfer}; }
+[data-method='card'] { --part: #{$c-card}; }
+[data-part='driverNet'] { --part: #{$c-net}; }
+[data-part='commission'] { --part: #{$c-commission}; }
+[data-part='vat'] { --part: #{$c-vat}; }
+[data-status='paid'] { --part: #{$c-cash}; }
+[data-status='pending'] { --part: #{$c-transfer}; }
+[data-status='failed'] { --part: #{$c-card}; }
+.rf-swatch { background: var(--part, #{$faint}); }
+
+// ── Headline ─────────────────────────────────────────────────────────────────
+.rf-hero {
+  display: grid;
+  grid-template-columns: minmax(240px, 0.8fr) 1.6fr;
+  gap: 28px;
+  padding: 24px;
+  border: 1px solid $line;
+  border-radius: 18px;
+  background: $paper;
+}
+
+.rf-hero-main { display: flex; flex-direction: column; gap: 8px; padding-inline-end: 24px; border-inline-end: 1px solid $line; }
+.rf-hero-label { display: inline-flex; align-items: center; gap: 6px; color: $sub; font-size: 12.5px; font-weight: 700; }
+.rf-hero-value { display: flex; align-items: baseline; font-size: 42px; font-weight: 900; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.rf-hero-value app-ride-riyal { font-size: 22px; }
+.rf-hero-caption { margin: 0; color: $sub; font-size: 12.5px; }
+.rf-rate { align-self: flex-start; padding: 3px 12px; border-radius: 999px; background: $canvas; color: $sub; font-size: 12px; b { color: $ink; font-variant-numeric: tabular-nums; } }
+
+.rf-comp { display: flex; flex-direction: column; justify-content: center; gap: 12px; min-width: 0; }
+.rf-comp-title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; color: $sub; font-size: 12.5px; b { color: $ink; font-size: 17px; font-variant-numeric: tabular-nums; } }
+.rf-comp-bar {
+  display: flex;
+  gap: 2px;
+  height: 40px;
+
+  span { flex-basis: 0; min-width: 6px; border-radius: 4px; background: var(--part); }
+}
+
+.rf-comp-keys {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+
+  > div { display: flex; flex-direction: column; gap: 2px; padding-top: 10px; border-top: 1px solid $line; }
+}
+
+.rf-key { display: inline-flex; align-items: center; gap: 6px; color: $sub; font-size: 12px; }
+.rf-key-value { font-size: 16px; font-variant-numeric: tabular-nums; }
+.rf-key-share { color: $faint; font-size: 11.5px; }
+
+// ── Needs attention ─────────────────────────────────────────────────────────
+.rf-attn { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+.rf-attn-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid $line;
+  border-radius: 14px;
+  background: $paper;
+  color: $ink;
+  text-decoration: none;
+  transition: border-color 140ms ease;
+
+  &:hover { border-color: $line-strong; }
+  &:focus-visible { outline: none; box-shadow: var(--d3-focus-ring); }
+}
+.rf-attn-icon { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 10px; background: $canvas; color: $ink; flex: none; }
+.rf-attn-text { display: flex; flex-direction: column; min-width: 0; line-height: 1.45; b { font-size: 13px; } span { color: $faint; font-size: 11.5px; font-variant-numeric: tabular-nums; } }
+.rf-attn-go { margin-inline-start: auto; color: $faint; }
+
+// ── Payment methods ─────────────────────────────────────────────────────────
+.rf-methods { display: grid; grid-template-columns: 156px 1fr; gap: 18px; align-items: center; }
+.rf-donut, .rf-ring { position: relative; flex: none; }
+.rf-donut { width: 156px; height: 156px; }
+.rf-ring { width: 124px; height: 124px; }
+.rf-donut svg, .rf-ring svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+.rf-track { fill: none; stroke: $soft; stroke-width: 16; &.is-thin { stroke-width: 12; } }
+.rf-arc { fill: none; stroke: var(--part); stroke-width: 16; &.is-thin { stroke-width: 12; } }
+.rf-donut-center {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  pointer-events: none;
+
+  b { font-size: 20px; font-weight: 900; font-variant-numeric: tabular-nums; }
+  span { color: $faint; font-size: 11px; }
+}
+
+.rf-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12.5px;
+
+  th { padding: 0 8px 8px; color: $faint; font-size: 11px; font-weight: 600; text-align: start; white-space: nowrap; }
+  td { padding: 10px 8px; border-top: 1px solid $line; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  tfoot td { border-top: 1.5px solid $line-strong; font-weight: 900; }
+}
+.rf-method { display: inline-flex; align-items: center; gap: 7px; font-weight: 800; }
+.rf-share { color: $faint; font-size: 11px; font-weight: 600; }
+.rf-holder { display: block; margin-top: 2px; color: $faint; font-size: 11px; }
+
+// ── Payment links ───────────────────────────────────────────────────────────
+.rf-links { display: flex; flex-wrap: wrap; align-items: center; gap: 18px; }
+.rf-link-list {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 170px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+}
+.rf-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 800;
+
+  &[data-status='paid'] { background: $ink; color: $paper; }
+  &[data-status='pending'] { background: $soft; color: $sub; }
+  &[data-status='failed'] { box-shadow: inset 0 0 0 1px $line-strong; color: $ink; }
+}
+.rf-link-amount { display: flex; flex-direction: column; align-items: flex-end; line-height: 1.35; b { font-variant-numeric: tabular-nums; } span { color: $faint; font-size: 11px; } }
+
+// ── As of now ───────────────────────────────────────────────────────────────
+.rf-now {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: $sub;
+  font-size: 12.5px;
+
+  &::after { content: ''; flex: 1; height: 1px; background: $line-strong; }
+}
+.rf-now-tag { display: inline-flex; align-items: center; gap: 5px; padding: 2px 10px; border-radius: 999px; background: $soft; color: $ink; font-size: 11.5px; font-weight: 800; }
+
+// Ledger: what captains owe Lfeen (start side) against what Lfeen owes captains (end side), one scale.
+.rf-net { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 12px 14px; border-radius: 12px; background: $canvas; }
+.rf-net-label { color: $sub; font-size: 12px; }
+.rf-net-value { display: inline-flex; align-items: baseline; font-size: 21px; font-weight: 900; font-variant-numeric: tabular-nums; }
+.rf-net-tag { padding: 2px 10px; border-radius: 999px; background: $paper; color: $ink; font-size: 11.5px; font-weight: 800; }
+
+.rf-div { display: grid; grid-template-columns: 1fr 1fr; }
+.rf-div-side { display: flex; flex-direction: column; gap: 6px; padding: 4px 0; min-width: 0; }
+.rf-div-side.is-by { border-inline-end: 1.5px solid $faint; }
+.rf-div-head { padding: 0 10px; color: $sub; font-size: 12px; }
+.rf-div-track { display: flex; height: 26px; }
+.rf-div-side.is-by .rf-div-track { justify-content: flex-end; }
+.rf-div-bar { height: 100%; min-width: 2px; }
+.rf-div-side.is-by .rf-div-bar { border-start-start-radius: 4px; border-end-start-radius: 4px; background: $c-cash; }
+.rf-div-side.is-to .rf-div-bar { border-start-end-radius: 4px; border-end-end-radius: 4px; background: $c-card; }
+.rf-div-value { display: flex; flex-direction: column; padding: 0 10px; line-height: 1.4; b { font-size: 15px; font-variant-numeric: tabular-nums; } span { color: $faint; font-size: 11px; } }
+.rf-div-side.is-by .rf-div-head, .rf-div-side.is-by .rf-div-value { text-align: end; align-items: flex-end; }
+
+// Riders' debts by reason.
+.rf-debt-total { display: flex; flex-wrap: wrap; align-items: baseline; gap: 10px; b { display: inline-flex; align-items: baseline; font-size: 21px; font-weight: 900; font-variant-numeric: tabular-nums; } }
+.rf-bars { display: flex; flex-direction: column; gap: 12px; }
+.rf-bar-row { display: flex; flex-direction: column; gap: 5px; }
+.rf-bar-head { display: flex; align-items: baseline; gap: 8px; font-size: 12.5px; b { margin-inline-start: auto; font-variant-numeric: tabular-nums; } }
+.rf-bar-count { color: $faint; font-size: 11px; }
+.rf-bar-track { height: 8px; overflow: hidden; border-radius: 4px; background: $soft; }
+.rf-bar-fill { display: block; height: 100%; border-start-end-radius: 4px; border-end-end-radius: 4px; background: $ink; }
+.rf-bar-hint { color: $faint; font-size: 11px; line-height: 1.4; }
+
+// ── Responsive ──────────────────────────────────────────────────────────────
+@media (max-width: 1100px) {
+  .rf-hero { grid-template-columns: 1fr; }
+  .rf-hero-main { padding-inline-end: 0; border-inline-end: 0; }
+  .rf-grid-2, .rf-grid-2.is-wide { grid-template-columns: 1fr; }
+}
+
+@media (max-width: 640px) {
+  .rf { padding: 16px 12px 32px; }
+  .rf-attn, .rf-comp-keys { grid-template-columns: 1fr; }
+  .rf-methods { grid-template-columns: 1fr; justify-items: center; }
+  .rf-table { font-size: 12px; }
+  .rf-hero-value { font-size: 34px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rf-body, .rf-attn-item { transition: none; }
+}

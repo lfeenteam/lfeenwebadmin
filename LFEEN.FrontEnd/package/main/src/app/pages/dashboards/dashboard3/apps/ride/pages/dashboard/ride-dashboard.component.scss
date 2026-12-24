@@ -231,7 +231,9 @@ i-tabler {
     background: currentColor;
   }
 
-  &[data-tone='success'] { background: var(--d3-success-soft); color: var(--d3-success); }
+  // BUG-4837: text on success-soft takes the text token (#047857 in light, 4.98:1); #009966 there is 3.32:1.
+  // Dark keeps the base green (the token points back to --d3-success there).
+  &[data-tone='success'] { background: var(--d3-success-soft); color: var(--d3-success-text); }
   &[data-tone='danger'] { background: var(--d3-danger-soft); color: var(--d3-danger-text); }
   &[data-tone='warning'] { background: var(--d3-warning-soft); color: var(--d3-text); }
   &[data-tone='info'] { background: var(--d3-accent-soft); color: var(--d3-text); }

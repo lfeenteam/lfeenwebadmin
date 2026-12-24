@@ -1,0 +1,200 @@
+<section class="rs rm" [attr.aria-busy]="status() === 'loading'">
+  <header class="rs-head">
+    <div class="rs-titles">
+      <div class="rs-title-row"><h2 class="rs-title">{{ 'd3.ride.tripFees.title' | translate }}</h2></div>
+      <p class="rs-sub">{{ 'd3.ride.tripFees.subtitle' | translate }}</p>
+    </div>
+    @if (status() === 'ready' && canManage()) {
+      <div class="rs-head-actions">
+        <button type="button" class="rd-btn" (click)="openForm()"><i-tabler name="plus" class="icon-16" aria-hidden="true"></i-tabler>{{ 'd3.ride.tripFees.newVersion' | translate }}</button>
+      </div>
+    }
+  </header>
+
+  @if (status() === 'loading' && !rules().length) {
+    <div class="rs-skeleton" aria-hidden="true"><span class="rd-skel rs-skel-table"></span></div>
+  } @else if (status() !== 'ready' && status() !== 'loading') {
+    <div class="rd-card rd-blocker" role="alert">
+      <span class="rd-blocker-icon" [attr.data-tone]="status()" aria-hidden="true">
+        <i-tabler [name]="status() === 'forbidden' ? 'lock' : status() === 'unavailable' ? 'plug-connected-x' : 'alert-triangle'" class="icon-24"></i-tabler>
+      </span>
+      <h2>{{ 'd3.ride.tripFees.blocker.' + status() + '.title' | translate }}</h2>
+      <p>{{ 'd3.ride.tripFees.blocker.' + status() + '.text' | translate }}</p>
+      @if (status() !== 'forbidden') {
+        <button type="button" class="rd-btn" (click)="load()"><i-tabler name="refresh" class="icon-16" aria-hidden="true"></i-tabler>{{ 'd3.ride.money.retry' | translate }}</button>
+      }
+    </div>
+  } @else {
+    <p class="rd-alert is-info"><i-tabler name="info-circle" class="icon-16" aria-hidden="true"></i-tabler>{{ 'd3.ride.tripFees.pilotNote' | translate }}</p>
+
+    <section class="rd-card rs-card">
+      <div class="rs-card-head">
+        <div class="rm-segs" role="group" [attr.aria-label]="'d3.ride.tripFees.title' | translate">
+          <button type="button" [attr.aria-pressed]="!showAll()" (click)="showAll.set(false)">{{ 'd3.ride.tripFees.current' | translate }} <b>{{ currentCount() }}</b></button>
+          <button type="button" [attr.aria-pressed]="showAll()" (click)="showAll.set(true)">{{ 'd3.ride.tripFees.allVersions' | translate }} <b>{{ rules().length }}</b></button>
+        </div>
+        @if (status() === 'loading') { <span class="rd-spinner is-dark" aria-hidden="true"></span> }
+      </div>
+
+      @if (shown().length) {
+        <div class="rs-scroll">
+          <table class="rs-table rtf-table">
+            <caption class="rd-sr">{{ 'd3.ride.tripFees.title' | translate }}</caption>
+            <thead>
+              <tr>
+                <th scope="col">{{ 'd3.ride.tripFees.cols.scope' | translate }}</th>
+                <th scope="col" class="rm-end">{{ 'd3.ride.tripFees.cols.cancelFee' | translate }}</th>
+                <th scope="col" class="rm-end">{{ 'd3.ride.tripFees.cols.wait' | translate }}</th>
+                <th scope="col" class="rm-end">{{ 'd3.ride.tripFees.cols.share' | translate }}</th>
+                <th scope="col">{{ 'd3.ride.tripFees.cols.from' | translate }}</th>
+                <th scope="col">{{ 'd3.ride.tripFees.cols.by' | translate }}</th>
+                @if (canManage()) { <th scope="col"><span class="rd-sr">{{ 'd3.ride.money.actions' | translate }}</span></th> }
+              </tr>
+            </thead>
+            <tbody>
+              @for (r of shown(); track r.ruleId) {
+                <tr [class.rtf-old]="!r.isCurrent" [class.rtf-fresh]="r.ruleId === freshId()">
+                  <td>
+                    @if (!r.zoneCode && !r.categoryKey) { <span class="rd-pill is-info is-plain">{{ 'd3.ride.tripFees.platform' | translate }}</span> }
+                    @else { <span class="rs-stack"><strong>{{ zoneName(r.zoneCode) }}</strong><span>{{ categoryName(r.categoryKey) }}</span></span> }
+                  </td>
+                  <td class="rm-end">
+                    <span class="rm-amount">{{ sar(r.cancelFeeHalalas) }}</span>
+                    <span class="rm-sub">{{ 'd3.ride.tripFees.freeFor' | translate: { n: r.cancelFreeMinutes } }}</span>
+                  </td>
+                  <td class="rm-end">
+                    <span class="rm-amount">{{ sar(r.waitPerMinuteHalalas) }}</span><span class="rd-muted"> / {{ 'd3.ride.tripFees.minute' | translate }}</span>
+                    <span class="rm-sub">{{ 'd3.ride.tripFees.waitRange' | translate: { free: r.waitFreeMinutes, max: r.waitMaxMinutes } }}</span>
+                  </td>
+                  <td class="rm-end"><span class="rm-amount">{{ r.driverSharePercent }}%</span></td>
+                  <td>
+                    <span class="rs-stack"><strong>{{ date(r.effectiveFromUtc) }}</strong>
+                      <span><span class="rd-pill" [class.is-ok]="r.isCurrent">{{ (r.isCurrent ? 'd3.ride.tripFees.running' : 'd3.ride.tripFees.previous') | translate }}</span></span>
+                    </span>
+                  </td>
+                  <td>{{ r.createdBy || '—' }}</td>
+                  @if (canManage()) {
+                    <td class="rm-end"><button type="button" class="rd-btn rd-btn-link rd-btn-sm" (click)="openForm(r)"><i-tabler name="copy" class="icon-16" aria-hidden="true"></i-tabler>{{ 'd3.ride.tripFees.newFrom' | translate }}</button></td>
+                  }
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      } @else {
+        <div class="rs-empty">
+          <span class="rs-empty-icon" aria-hidden="true"><i-tabler name="hourglass" class="icon-24"></i-tabler></span>
+          <strong>{{ 'd3.ride.tripFees.emptyTitle' | translate }}</strong>
+          <span>{{ 'd3.ride.tripFees.emptyText' | translate }}</span>
+        </div>
+      }
+      <div class="rs-foot"><span>{{ 'd3.ride.tripFees.footNote' | translate }}</span></div>
+    </section>
+  }
+</section>
+
+@if (open()) {
+  <div class="rd-scrim" (click)="close()"></div>
+  <div class="rd-dialog rm-dialog rtf-dialog" role="dialog" aria-modal="true" aria-labelledby="rtf-title" (keydown.escape)="close()">
+    <div class="rd-dialog-head">
+      <div class="rd-dialog-titles">
+        <h2 id="rtf-title">{{ 'd3.ride.tripFees.newVersion' | translate }}</h2>
+        <span class="rd-dialog-sub">{{ 'd3.ride.tripFees.formHint' | translate }}</span>
+      </div>
+      <button type="button" class="rd-icon-btn" (click)="close()" [attr.aria-label]="'d3.ride.money.close' | translate"><i-tabler name="x" class="icon-16" aria-hidden="true"></i-tabler></button>
+    </div>
+
+    <div class="rm-grid2">
+      <div class="rd-field">
+        <label for="rtf-zone">{{ 'd3.ride.tripFees.zone' | translate }}</label>
+        @if (zones().length) {
+          <div class="rm-input" [class.is-bad]="errors().zone"><select id="rtf-zone" class="rtf-select" [value]="zone()" (change)="zone.set($any($event.target).value)">
+            <option value="">{{ 'd3.ride.tripFees.allZones' | translate }}</option>
+            @for (o of zones(); track o.code) { <option [value]="o.code" [selected]="o.code === zone()">{{ optionName(o) }}</option> }
+          </select></div>
+        } @else {
+          <div class="rm-input" [class.is-bad]="errors().zone"><input id="rtf-zone" class="is-ltr" autocomplete="off" [placeholder]="'d3.ride.tripFees.allZones' | translate" [value]="zone()" (input)="zone.set($any($event.target).value.trim())"></div>
+        }
+        @if (errors().zone) { <span class="rd-err">{{ errors().zone }}</span> }
+      </div>
+      <div class="rd-field">
+        <label for="rtf-cat">{{ 'd3.ride.tripFees.category' | translate }}</label>
+        @if (categories().length) {
+          <div class="rm-input" [class.is-bad]="errors().category"><select id="rtf-cat" class="rtf-select" [value]="category()" (change)="category.set($any($event.target).value)">
+            <option value="">{{ 'd3.ride.tripFees.allCategories' | translate }}</option>
+            @for (o of categories(); track o.code) { <option [value]="o.code" [selected]="o.code === category()">{{ optionName(o) }}</option> }
+          </select></div>
+        } @else {
+          <div class="rm-input" [class.is-bad]="errors().category"><input id="rtf-cat" class="is-ltr" autocomplete="off" [placeholder]="'d3.ride.tripFees.allCategories' | translate" [value]="category()" (input)="category.set($any($event.target).value.trim())"></div>
+        }
+        @if (errors().category) { <span class="rd-err">{{ errors().category }}</span> }
+      </div>
+    </div>
+
+    <h3 class="rtf-sec">{{ 'd3.ride.tripFees.cancelSection' | translate }}</h3>
+    <div class="rm-grid2">
+      <div class="rd-field">
+        <label for="rtf-cancel">{{ 'd3.ride.tripFees.cancelFee' | translate }}</label>
+        <div class="rm-input" [class.is-bad]="errors().cancelFee"><input id="rtf-cancel" class="is-ltr" inputmode="decimal" placeholder="0.00" [value]="values().cancelFee" (input)="setValue('cancelFee', $any($event.target).value)"><span class="rm-unit"><app-ride-riyal></app-ride-riyal></span></div>
+        @if (errors().cancelFee) { <span class="rd-err">{{ errors().cancelFee }}</span> }
+      </div>
+      <div class="rd-field">
+        <label for="rtf-cfree">{{ 'd3.ride.tripFees.cancelFree' | translate }}</label>
+        <div class="rm-input" [class.is-bad]="errors().cancelFree"><input id="rtf-cfree" class="is-ltr" inputmode="numeric" placeholder="0" [value]="values().cancelFree" (input)="setValue('cancelFree', $any($event.target).value)"><span>{{ 'd3.ride.tripFees.minUnit' | translate }}</span></div>
+        @if (errors().cancelFree) { <span class="rd-err">{{ errors().cancelFree }}</span> }
+      </div>
+    </div>
+
+    <h3 class="rtf-sec">{{ 'd3.ride.tripFees.waitSection' | translate }}</h3>
+    <div class="rm-grid3">
+      <div class="rd-field">
+        <label for="rtf-wait">{{ 'd3.ride.tripFees.waitPer' | translate }}</label>
+        <div class="rm-input" [class.is-bad]="errors().waitPer"><input id="rtf-wait" class="is-ltr" inputmode="decimal" placeholder="0.00" [value]="values().waitPer" (input)="setValue('waitPer', $any($event.target).value)"><span class="rm-unit"><app-ride-riyal></app-ride-riyal></span></div>
+        @if (errors().waitPer) { <span class="rd-err">{{ errors().waitPer }}</span> }
+      </div>
+      <div class="rd-field">
+        <label for="rtf-wfree">{{ 'd3.ride.tripFees.waitFree' | translate }}</label>
+        <div class="rm-input" [class.is-bad]="errors().waitFree"><input id="rtf-wfree" class="is-ltr" inputmode="numeric" placeholder="0" [value]="values().waitFree" (input)="setValue('waitFree', $any($event.target).value)"><span>{{ 'd3.ride.tripFees.minUnit' | translate }}</span></div>
+        @if (errors().waitFree) { <span class="rd-err">{{ errors().waitFree }}</span> }
+      </div>
+      <div class="rd-field">
+        <label for="rtf-wmax">{{ 'd3.ride.tripFees.waitMax' | translate }}</label>
+        <div class="rm-input" [class.is-bad]="errors().waitMax"><input id="rtf-wmax" class="is-ltr" inputmode="numeric" placeholder="60" [value]="values().waitMax" (input)="setValue('waitMax', $any($event.target).value)"><span>{{ 'd3.ride.tripFees.minUnit' | translate }}</span></div>
+        @if (errors().waitMax) { <span class="rd-err">{{ errors().waitMax }}</span> }
+      </div>
+    </div>
+
+    <div class="rm-grid2">
+      <div class="rd-field">
+        <label for="rtf-share">{{ 'd3.ride.tripFees.share' | translate }}</label>
+        <div class="rm-input" [class.is-bad]="errors().share"><input id="rtf-share" class="is-ltr" inputmode="decimal" placeholder="60" [value]="values().share" (input)="setValue('share', $any($event.target).value)"><span>%</span></div>
+        @if (errors().share) { <span class="rd-err">{{ errors().share }}</span> } @else { <span class="rm-hint">{{ 'd3.ride.tripFees.shareHint' | translate }}</span> }
+      </div>
+      <div class="rd-field">
+        <label>{{ 'd3.ride.tripFees.start' | translate }}</label>
+        <div class="rm-segs rtf-start" role="radiogroup">
+          <button type="button" [attr.aria-pressed]="!startDay()" (click)="startDay.set(null)">{{ 'd3.ride.tripFees.now' | translate }}</button>
+          <button type="button" [attr.aria-pressed]="!!startDay()" [matMenuTriggerFor]="dayMenu" #dayTrigger="matMenuTrigger">
+            <i-tabler name="calendar" class="icon-14" aria-hidden="true"></i-tabler>{{ startDay() ? dayLabel(startDay()!) : ('d3.ride.tripFees.pickDay' | translate) }}
+          </button>
+        </div>
+        <mat-menu #dayMenu="matMenu" class="single-date-calendar-menu cardWithShadow">
+          <ng-template matMenuContent>
+            <app-single-date-calendar (click)="$event.stopPropagation()" [value]="startDay()" [minDate]="tomorrow()"
+                                      (dateSelected)="startDay.set($event); dayTrigger.closeMenu()"></app-single-date-calendar>
+          </ng-template>
+        </mat-menu>
+        @if (errors().start) { <span class="rd-err">{{ errors().start }}</span> } @else { <span class="rm-hint">{{ (startDay() ? 'd3.ride.tripFees.startHintDay' : 'd3.ride.tripFees.startHintNow') | translate }}</span> }
+      </div>
+    </div>
+
+    @if (formError()) { <p class="rd-alert"><i-tabler name="alert-triangle" class="icon-16" aria-hidden="true"></i-tabler>{{ formError() }}</p> }
+
+    <div class="rd-dialog-actions">
+      <button type="button" class="rd-btn rd-btn-ghost" (click)="close()" [disabled]="saving()">{{ 'd3.ride.money.cancel' | translate }}</button>
+      <button type="button" class="rd-btn" (click)="save()" [disabled]="saving()">
+        @if (saving()) { <span class="rd-spinner" aria-hidden="true"></span> }{{ 'd3.ride.tripFees.save' | translate }}
+      </button>
+    </div>
+  </div>
+}

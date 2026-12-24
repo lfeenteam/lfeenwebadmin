@@ -3,6 +3,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { A11yModule } from '@angular/cdk/a11y';
 import { ActivatedRoute, Router } from '@angular/router';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { AppPluralPipe } from 'src/app/pipes/app-plural.pipe';
 import { TablerIconsModule } from 'angular-tabler-icons';
 import { ToastrService } from 'ngx-toastr';
 import { Subscription } from 'rxjs';
@@ -50,7 +51,7 @@ interface EventView {
 @Component({
   selector: 'app-ride-safety-detail',
   standalone: true,
-  imports: [A11yModule, TranslateModule, TablerIconsModule, RideTripMapComponent, RideRiyalComponent],
+  imports: [A11yModule, TranslateModule, AppPluralPipe, TablerIconsModule, RideTripMapComponent, RideRiyalComponent],
   templateUrl: './ride-safety-detail.component.html',
   styleUrl: './ride-safety-detail.component.scss',
 })
@@ -381,7 +382,7 @@ export class RideSafetyDetailComponent implements OnInit {
 
   // ── View helpers ────────────────────────────────────────────────────────────
 
-  text(group: 'role' | 'status' | 'source' | 'outcome' | 'outcomeHint' | 'detail.actor', key: string | null): string {
+  text(group: 'role' | 'status' | 'source' | 'outcome' | 'outcomeHint' | 'detail.actor' | 'detail.actorLabel', key: string | null): string {
     return rideSafetyText(this.translate, group, key);
   }
 
@@ -436,7 +437,9 @@ export class RideSafetyDetailComponent implements OnInit {
       const t = this.translate.instant(id, { actor: actorName, ...params });
       return t !== id ? t : e.kind.replace(/_/g, ' ');
     };
-    const base = { actor: e.actor ? actorName : null, at: e.occurredAtUtc, quote: null as string | null, detail: null as string | null };
+    // The sentence takes the actor in its lower-case form ("The rider added…"); the actor tag
+    // beside it stands alone, so it takes the label form ("Rider", like "System").
+    const base = { actor: e.actor ? this.text('detail.actorLabel', e.actor) : null, at: e.occurredAtUtc, quote: null as string | null, detail: null as string | null };
     switch (e.kind) {
       case 'reported': return { ...base, title: title('reported'), icon: 'shield-exclamation', tone: 'red' };
       case 'pressed_again': return { ...base, title: title('pressed_again'), icon: 'repeat', tone: 'red' };

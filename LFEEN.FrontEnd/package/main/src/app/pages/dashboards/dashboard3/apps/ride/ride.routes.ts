@@ -20,9 +20,18 @@ import {
 import {
   RIDE_LIVE_LOCAL_DATA, RideLiveDriversApi, RideLiveDriversHttpService, RideLiveDriversLocalService,
 } from './services/ride-live-drivers.service';
+import { RIDE_FINANCE_LOCAL_DATA, RideFinanceApi, RideFinanceHttpService, RideFinanceLocalService } from './services/ride-finance.service';
+import { RideMoneyApi, RideMoneyHttpService } from './services/ride-money.service';
 
 /** Pages that have their own component; every other slug opens "coming soon". */
-const BUILT_PAGES = new Set(['dashboard', 'zones', 'captains', 'approvals', 'trips', 'pricing', 'sos', 'operations-map', 'support', 'lost-items', 'tickets']);
+const BUILT_PAGES = new Set([
+  'dashboard', 'zones', 'captains', 'approvals', 'trips', 'pricing', 'sos', 'operations-map', 'support', 'lost-items', 'tickets',
+  'finance', 'financial-reports',
+]);
+
+const rideFinanceProvider = { provide: RideFinanceApi, useClass: RIDE_FINANCE_LOCAL_DATA ? RideFinanceLocalService : RideFinanceHttpService };
+// The money box and the fee rules: the admin API relay only (api/admin/ride/…, TAS-3709).
+const rideMoneyProvider = { provide: RideMoneyApi, useClass: RideMoneyHttpService };
 
 /**
  * Lfeen Ride's pages, mounted under /:lang/d3/ride by app.routes.ts (one loadChildren
@@ -129,6 +138,14 @@ export const RIDE_ROUTES: Routes = [
     data: pageHeader('d3.ride.nav.pages.commission'),
   },
   {
+    // TAS-3685 (A-022): cancellation & waiting fees (RidePricing.View / .Manage), relay
+    // api/admin/ride/trip-fee-rules. Sidebar entry added after commission by withRideTripFees.
+    path: 'pricing/trip-fees',
+    loadComponent: () => import('./pages/trip-fees/ride-trip-fees.component').then((m) => m.RideTripFeesComponent),
+    providers: [rideMoneyProvider],
+    data: pageHeader('d3.ride.nav.pages.trip-fees'),
+  },
+  {
     // TAS-3596: trip prices (sidebar key ride-pricing): versions per zone and category.
     path: 'pricing',
     loadComponent: () => import('./pages/pricing/ride-pricing.component').then((m) => m.RidePricingComponent),
@@ -215,6 +232,38 @@ export const RIDE_ROUTES: Routes = [
           import('../../pages-d3/complaint-management/components/host-complaint-detail/host-complaint-detail.component')
             .then((m) => m.HostComplaintDetailComponent),
         data: { ...pageHeader('d3.ride.tickets.detailTitle'), showBack: true },
+      },
+    ],
+  },
+  {
+    // TAS-3724 (A-024): the finance overview (RideFinance.View, read only). Relay api/admin/ride/finance-dashboard.
+    path: 'finance',
+    loadComponent: () => import('./pages/finance/ride-finance.component').then((m) => m.RideFinanceComponent),
+    providers: [rideFinanceProvider],
+    data: pageHeader('d3.ride.nav.pages.finance', true),
+  },
+  {
+    // TAS-3724 (A-037): the four CSV reports (…/finance-dashboard/export/{kind}) and the fare by payment method.
+    path: 'financial-reports',
+    loadComponent: () => import('./pages/finance-reports/ride-finance-reports.component').then((m) => m.RideFinanceReportsComponent),
+    providers: [rideFinanceProvider],
+    data: pageHeader('d3.ride.nav.pages.financial-reports'),
+  },
+  {
+    // TAS-3709: «صندوق لفين رايد المالي» (RideFinance.View): captains' ledgers, riders' debts and debt
+    // limits as tabs (?tab=), and one captain's ledger (A-031). Both share one RideMoneyApi.
+    path: 'money',
+    providers: [rideMoneyProvider],
+    children: [
+      {
+        path: '',
+        loadComponent: () => import('./pages/money/ride-money.component').then((m) => m.RideMoneyComponent),
+        data: pageHeader('d3.ride.nav.pages.money'),
+      },
+      {
+        path: 'captains/:driverId',
+        loadComponent: () => import('./pages/money/ledger/ride-driver-ledger.component').then((m) => m.RideDriverLedgerComponent),
+        data: { ...pageHeader('d3.ride.money.ledger.pageTitle'), showBack: true },
       },
     ],
   },

@@ -125,7 +125,9 @@ $graphite: linear-gradient(135deg, #5a5853 0%, #34332f 45%, #1a1a19 100%);
     min-width: 0;
     font-size: 13px;
     color: var(--d3-ink-900);
-    &::placeholder { color: var(--d3-ink-500); }
+    // BUG-4666: the field sits on ink-100, where ink-500 is 4.29:1 light / 4.46:1 dark.
+    // ink-600 is 4.69:1 light and well above 4.5 dark (and on the ink-0 focus background).
+    &::placeholder { color: var(--d3-ink-600); }
   }
 }
 

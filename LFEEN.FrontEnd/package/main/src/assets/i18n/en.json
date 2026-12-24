@@ -1353,6 +1353,8 @@
           "zones": "Zones & categories",
           "pricing": "Pricing & commission",
           "commission": "Commission",
+          "money": "Lfeen Ride money box",
+          "trip-fees": "Cancellation & waiting fees",
           "fixed-price": "Fixed price & offers",
           "finance": "Finance overview",
           "payments": "Payments & refunds",
@@ -1746,9 +1748,9 @@
           }
         },
         "time": {
-          "minutes": "{{n}} min ago",
-          "hours": "{{n}} h ago",
-          "days": "{{n}} d ago"
+          "minutes": { "one": "1 min ago", "other": "{{count}} min ago" },
+          "hours": { "one": "1 hour ago", "other": "{{count}} hours ago" },
+          "days": { "one": "1 day ago", "other": "{{count}} days ago" }
         },
         "review": {
           "pageTitle": "Captain review",
@@ -2695,7 +2697,7 @@
         "listLabel": "SOS reports list",
         "atReport": "{{status}} when reported",
         "lastPress": "Last press {{time}}",
-        "pressesAria": "Button pressed {{n}} times",
+        "pressesAria": { "one": "Button pressed once", "other": "Button pressed {{count}} times" },
         "noLocation": "No location",
         "meters": "{{n}} m",
         "alerts": "Alerts: {{n}}",
@@ -2800,7 +2802,7 @@
           "title": "Report",
           "reportedAt": "Sent {{day}} {{time}}",
           "tripRef": "Trip #{{id}}",
-          "presses": "Button pressed {{n}} times",
+          "presses": { "one": "Button pressed once", "other": "Button pressed {{count}} times" },
           "waiting": "Waiting for acknowledgement",
           "ackedBy": "Acknowledged by {{name}}",
           "resolvedAs": "Closed · {{outcome}}",
@@ -2833,6 +2835,12 @@
           "actor": {
             "rider": "rider",
             "driver": "captain",
+            "system": "System",
+            "admin": "Lfeen team"
+          },
+          "actorLabel": {
+            "rider": "Rider",
+            "driver": "Captain",
             "system": "System",
             "admin": "Lfeen team"
           },
@@ -3182,6 +3190,10 @@
             "driverNet": "Captain's net",
             "charged": "Charged",
             "notCharged": "Not charged yet",
+            "notChargedCancelled": "Not charged (cancelled, no fee)",
+            "notChargedNoShow": "Not charged (rider no-show, no fee)",
+            "notChargedEnded": "Not charged (ended without completing)",
+            "endedUnchargedHint": "The trip ended without completing, so no fare was charged, no commission is due and the captain is owed nothing for it. The amount above is the fare estimated at request time.",
             "rule": "Commission rule",
             "notChargedHint": "The trip didn't complete, so no commission is charged yet. The rule fixed on it applies once it completes.",
             "beforeCommission": "This trip was requested before commissions were worked out, so it has no commission breakdown."
@@ -3191,7 +3203,9 @@
           "historyHint": "Oldest first",
           "noHistory": "No events recorded.",
           "offers": "Offers sent to captains",
-          "offersSummary": "{{n}} offers in {{waves}} waves",
+          "offersSummary": "{{offers}} in {{waves}}",
+          "offersCount": { "one": "1 offer", "other": "{{count}} offers" },
+          "wavesCount": { "one": "1 wave", "other": "{{count}} waves" },
           "offerCols": { "wave": "Wave", "driver": "Captain", "distance": "Distance to rider", "sent": "Sent → closed", "result": "Result" },
           "noOffers": "No offer was sent to a captain.",
           "fare": "Fare",
@@ -3579,6 +3593,535 @@
         },
         "notes": {
           "fixedOnTrip": "The commission is fixed on a trip when it's requested, so changing a rule doesn't change trips requested before. It's charged on completed trips only."
+        }
+      },
+      "money": {
+        "title": "Lfeen Ride money box",
+        "subtitle": "Captains' ledgers, riders' debts and debt limits",
+        "tabs": {
+          "captains": "Captains",
+          "debts": "Riders' debts",
+          "limits": "Debt limits"
+        },
+        "retry": "Try again",
+        "pager": "Pages",
+        "prev": "Previous page",
+        "next": "Next page",
+        "pageOf": "Page {{page}} of {{pages}}",
+        "owesLfeen": "Owes Lfeen",
+        "lfeenOwes": "Lfeen owes",
+        "settled": "No balance",
+        "flagged": "Under review",
+        "alreadyRecorded": "This was already recorded; nothing was added again.",
+        "paymentLink": "Payment link",
+        "openTrip": "Open the trip page",
+        "openTripRef": "Open trip #{{ref}}",
+        "amount": "Amount",
+        "reference": "Reference",
+        "optional": "(optional)",
+        "close": "Close",
+        "cancel": "Cancel",
+        "save": "Save",
+        "edit": "Edit",
+        "actions": "Actions",
+        "blocker": {
+          "forbidden": {
+            "title": "You don't have access to this page",
+            "text": "It needs the RideFinance.View permission. Contact your administrator."
+          },
+          "unavailable": {
+            "title": "Lfeen Ride is unavailable",
+            "text": "Couldn't reach the Lfeen Ride service. Try again shortly."
+          },
+          "notFound": {
+            "title": "Not found",
+            "text": "The link may be wrong."
+          },
+          "notRegistered": {
+            "title": "This captain hasn't started registration",
+            "text": "There is no captain profile for this account, so no ledger yet."
+          },
+          "error": {
+            "title": "Couldn't load the data",
+            "text": "Something went wrong. Try again."
+          }
+        },
+        "driverStatus": {
+          "ok": "Clear",
+          "warning": "Warning",
+          "cash_blocked": "Cash paused",
+          "online_blocked": "Blocked from going online"
+        },
+        "kind": {
+          "cash_trip_commission": "Cash trip commission",
+          "waiting_fee_share": "Lfeen's share of a waiting fee",
+          "rider_debt_paid": "Rider paid a debt",
+          "driver_payment": "Payment from the captain",
+          "adjustment": "Adjustment",
+          "card_trip_net": "Card trip net"
+        },
+        "debtStatus": {
+          "open": "Unpaid",
+          "disputed": "Under review",
+          "paid": "Paid",
+          "waived": "Waived"
+        },
+        "debtReason": {
+          "trip_balance": "Rest of a trip fare",
+          "cancellation_fee": "Cancellation fee",
+          "trip_fare": "Card trip fare"
+        },
+        "disputeReason": {
+          "paid_in_full": "Paid the full fare",
+          "wrong_amount": "Wrong amount",
+          "driver_late": "Captain was late",
+          "app_issue": "App problem"
+        },
+        "decisionDone": {
+          "uphold": "Debt upheld",
+          "waive": "Remainder waived",
+          "reduce": "Debt reduced"
+        },
+        "drivers": {
+          "filters": {
+            "label": "Captains filter",
+            "all": "All",
+            "debt": "Owing",
+            "blocked": "Paused",
+            "flagged": "Under review"
+          },
+          "listLabel": "Captains' ledgers",
+          "cols": {
+            "captain": "Captain",
+            "city": "City",
+            "balance": "Balance",
+            "oldestUnpaid": "Oldest unpaid",
+            "status": "Status",
+            "reports": "Unpaid reports",
+            "open": "Open ledger"
+          },
+          "openLedger": "Open {{name}}'s ledger",
+          "in30Days": "in 30 days",
+          "empty": {
+            "title": "No captains in this filter",
+            "text": "Choose another filter."
+          },
+          "order": "Most owing first.",
+          "flagNote": "\"Under review\" means 3 or more reports in 30 days of a rider who didn't pay or paid part. It is for review only and doesn't pause the captain."
+        },
+        "debts": {
+          "filters": {
+            "label": "Debt status",
+            "outstanding": "Outstanding",
+            "open": "Unpaid",
+            "disputed": "Under review",
+            "paid": "Paid",
+            "waived": "Waived",
+            "all": "All"
+          },
+          "listLabel": "Riders' debts",
+          "cols": {
+            "debt": "Debt",
+            "trip": "Trip",
+            "remaining": "Remaining",
+            "status": "Status"
+          },
+          "to": "to",
+          "of": "of {{amount}}",
+          "empty": {
+            "title": "No debts with this status",
+            "text": "Choose another status."
+          },
+          "orderOldest": "Oldest first, so old disputes are reviewed first.",
+          "orderNewest": "Newest first.",
+          "trip": "Trip",
+          "amount": "Amount",
+          "paidLabel": "Paid",
+          "remaining": "Remaining",
+          "fare": "Trip fare",
+          "cash": "Cash collected",
+          "tripEnded": "Trip ended",
+          "created": "Debt created",
+          "settled": "Closed",
+          "dispute": "Rider's dispute",
+          "payments": "Payments",
+          "decide": "Decide dispute",
+          "recordPayment": "Record payment",
+          "payTitle": "Record a payment from the rider",
+          "decideTitle": "Decide the dispute",
+          "remainingIs": "{{amount}} SAR remaining",
+          "payHint": "Up to the {{max}} SAR remaining. It goes to the captain's ledger; for a cancellation fee only their share.",
+          "referenceHint": "The same amount from the same staff member within 10 minutes counts as the same payment.",
+          "decision": {
+            "uphold": {
+              "title": "Uphold",
+              "text": "The amount is right and stays on the rider."
+            },
+            "reduce": {
+              "title": "Reduce",
+              "text": "To the full right amount, not the difference."
+            },
+            "waive": {
+              "title": "Waive",
+              "text": "Waives only what remains; the rider doesn't get back what they paid."
+            }
+          },
+          "rightAmount": "Right amount",
+          "reduceHint": "From {{min}} (paid) to less than {{max}} SAR.",
+          "internalNote": "Internal note",
+          "noteHint": "Required. The rider doesn't see it.",
+          "saveDecision": "Save decision",
+          "paid": "Recorded a {{amount}} SAR payment.",
+          "decided": {
+            "uphold": "Debt upheld.",
+            "waive": "Remainder waived.",
+            "reduce": "Debt reduced."
+          }
+        },
+        "limits": {
+          "platform": "Platform limit",
+          "isDefault": "Default values",
+          "isSet": "Set manually",
+          "first": "Cash trips pause at",
+          "second": "Going online blocked at",
+          "age": "Oldest debt allowed",
+          "days": "{{n}} days",
+          "warning": "The captain is warned from {{percent}}% of the first limit ({{amount}} SAR).",
+          "zones": "Zone limits",
+          "addZone": "Zone limit",
+          "zone": "Zone",
+          "reset": "Back to platform limit",
+          "resetConfirm": "Confirm",
+          "emptyTitle": "Every zone follows the platform limit",
+          "emptyText": "Add a limit for a zone that needs different values.",
+          "zoneTitle": "{{zone}} limit",
+          "formHint": "All three values are required.",
+          "zoneCode": "Zone code",
+          "pickZone": "Choose the city",
+          "allZonesSet": "Every city already has its own limit; edit it from the table.",
+          "firstHint": "0.01 to 100,000 SAR.",
+          "secondHint": "Not below the first limit.",
+          "dayUnit": "days",
+          "daysHint": "1 to 90 days.",
+          "saved": "Limit saved.",
+          "resetDone": "{{zone}} follows the platform limit again."
+        },
+        "ledger": {
+          "pageTitle": "Ledger details",
+          "title": "Captain's ledger",
+          "titleOf": "{{name}}'s ledger",
+          "subtitle": "Balance, limits and entries",
+          "adjustment": "Adjustment",
+          "payment": "Record payment",
+          "back": "Back to captains",
+          "summary": "Ledger summary",
+          "owes": "Captain owes",
+          "balance": "Balance",
+          "warnFrom": "Warning from {{amount}} SAR",
+          "orAge": "or a debt older than {{n}} days",
+          "oldest": "Oldest unpaid debt",
+          "blockedFrom": "Blocked from going online on {{date}}",
+          "noOldest": "No old debt",
+          "scaleAria": "Owes {{owes}} SAR; cash trips pause at {{first}}; going online is blocked at {{second}}",
+          "tickWarn": "Warning",
+          "tickCash": "Cash paused",
+          "tickOnline": "Online blocked",
+          "cashOn": "Cash trips allowed",
+          "cashOff": "Cash trips paused",
+          "onlineOn": "May go online",
+          "onlineOff": "Blocked from going online",
+          "reports": "Unpaid reports in 30 days: {{n}}",
+          "entries": "Entries",
+          "final": "Entries are final; a mistake is corrected with an adjustment",
+          "cols": {
+            "date": "Date",
+            "entry": "Entry",
+            "reference": "Reference",
+            "trip": "Trip",
+            "debit": "Debit (captain owes)",
+            "credit": "Credit (Lfeen owes)",
+            "by": "By"
+          },
+          "emptyTitle": "No entries yet",
+          "signNote": "Positive: Lfeen owes the captain. Negative: the captain owes Lfeen.",
+          "paymentTitle": "Record a payment from the captain",
+          "adjustmentTitle": "Adjustment",
+          "paymentSub": "Added to the captain's balance (+).",
+          "adjustmentSub": "To correct a mistake or return money. An entry can't be deleted once recorded.",
+          "direction": "Direction",
+          "onCaptain": "Captain owes (−)",
+          "forCaptain": "For the captain (+)",
+          "referenceHint": "Transfer or receipt number. Two payments of the same amount within 10 minutes with no different reference or note count as one.",
+          "noteOptional": "Note (optional)",
+          "reason": "Reason",
+          "noteHint": "Shown under the entry.",
+          "reasonHint": "Required; shown under the entry.",
+          "paymentSave": "Record payment",
+          "adjustmentSave": "Record adjustment",
+          "paymentDone": "Recorded a {{amount}} SAR payment.",
+          "adjustmentDone": "Recorded a {{amount}} SAR adjustment.",
+          "system": "System"
+        },
+        "errors": {
+          "unavailable": "Lfeen Ride is unavailable right now.",
+          "filterInvalid": "Invalid filter.",
+          "limitInvalid": "Invalid limit values. Check the limits and days.",
+          "zoneNotFound": "Zone not found.",
+          "categoryNotFound": "Category not found.",
+          "notRegistered": "This captain hasn't started registration.",
+          "amountInvalid": "Invalid amount.",
+          "noteRequired": "A note is required.",
+          "debtNotFound": "Debt not found.",
+          "debtAmountInvalid": "Invalid amount, or more than what remains.",
+          "notDisputed": "This debt is no longer disputed; a decision was already made.",
+          "belowPaid": "The debt can't go below what the rider paid.",
+          "feeValueInvalid": "A value is out of range.",
+          "effectiveFromInvalid": "The start can't be in the past.",
+          "versionConflict": "Another version was saved at the same moment. Try again.",
+          "forbidden": "You don't have permission for this.",
+          "notFound": "Not found.",
+          "conflict": "The data changed. Try again.",
+          "network": "Couldn't connect. Check the network and try again.",
+          "general": "Something went wrong. Try again.",
+          "amountRequired": "Enter an amount above zero, with at most two decimals.",
+          "overRemaining": "More than what remains ({{max}} SAR).",
+          "reduceRange": "Enter less than the current {{max}} SAR.",
+          "belowPaidLocal": "The rider paid {{paid}} SAR of this debt, so it can't go below that.",
+          "noteTooLong": "The note is longer than {{max}} characters.",
+          "adjustmentNote": "Enter the reason for the adjustment.",
+          "zoneRequired": "Enter the zone code in Latin letters.",
+          "firstRange": "0.01 to 100,000 SAR.",
+          "secondBelowFirst": "Not below the first limit, and up to 100,000 SAR.",
+          "daysRange": "1 to 90 days."
+        }
+      },
+      "tripFees": {
+        "title": "Cancellation & waiting fees",
+        "subtitle": "Every change is a new version; earlier versions are kept.",
+        "newVersion": "New version",
+        "blocker": {
+          "forbidden": {
+            "title": "You don't have access to fees",
+            "text": "It needs the RidePricing.View permission. Contact your administrator."
+          },
+          "unavailable": {
+            "title": "Lfeen Ride is unavailable",
+            "text": "Couldn't reach the Lfeen Ride service. Try again shortly."
+          },
+          "notFound": {
+            "title": "Not found",
+            "text": "The link may be wrong."
+          },
+          "notRegistered": {
+            "title": "This captain hasn't started registration",
+            "text": "There is no captain profile for this account, so no ledger yet."
+          },
+          "error": {
+            "title": "Couldn't load the data",
+            "text": "Something went wrong. Try again."
+          }
+        },
+        "pilotNote": "A scope with no rule has no fees at all. A trip keeps the rule running when it was requested.",
+        "current": "Running",
+        "allVersions": "All versions",
+        "cols": {
+          "scope": "Scope",
+          "cancelFee": "Cancellation fee",
+          "wait": "Waiting",
+          "share": "Captain's share",
+          "from": "Starts",
+          "by": "By"
+        },
+        "platform": "Whole platform",
+        "freeFor": "Free for {{n}} min",
+        "minute": "min",
+        "waitRange": "Free {{free}} min, up to {{max}} min",
+        "running": "Running",
+        "previous": "Previous",
+        "newFrom": "Copy",
+        "emptyTitle": "No fee rules",
+        "emptyText": "With no rule, no cancellation or waiting fee is charged.",
+        "footNote": "The cancellation fee starts after the free minutes from the captain's acceptance; none if the captain cancels.",
+        "formHint": "Replaces the running version of the same scope from its start.",
+        "zone": "Zone",
+        "category": "Category",
+        "allZones": "All zones",
+        "allCategories": "All categories",
+        "cancelSection": "Cancellation",
+        "cancelFee": "Cancellation fee",
+        "cancelFree": "Free minutes after acceptance",
+        "minUnit": "min",
+        "waitSection": "Waiting",
+        "waitPer": "Per minute",
+        "waitFree": "Free minutes",
+        "waitMax": "Most minutes charged",
+        "share": "Captain's share",
+        "shareHint": "Required, 0 to 100. The rest is Lfeen's.",
+        "start": "Starts",
+        "now": "Now",
+        "pickDay": "On a day",
+        "startHintNow": "Runs as soon as it is saved.",
+        "startHintDay": "Runs from midnight (Riyadh time) of that day.",
+        "save": "Save version",
+        "saved": "New version saved.",
+        "scheduled": "New version scheduled.",
+        "errors": {
+          "fee": "0 to {{max}} SAR.",
+          "minutes": "A whole number from 0 to {{max}}.",
+          "shareRequired": "The captain's share is required.",
+          "share": "0 to 100, with at most two decimals."
+        }
+      },
+      "finance": {
+        "localData": "Sample data",
+        "retry": "Try again",
+        "riyadh": "Riyadh time",
+        "periodLabel": "Period",
+        "toReports": "Reports & export",
+        "now": "Now",
+        "nowNote": "Open balances right now; they don't change with the period",
+        "inPeriod": "in the period",
+        "empty": "No completed trips in this period.",
+        "footnote": "A trip counts on the day it was completed (Riyadh time). Total fares aren't Lfeen's revenue; its revenue is the commission only.",
+        "generatedAt": "Updated at {{time}}",
+        "periods": { "today": "Today", "week": "Last 7 days", "month": "Last 30 days", "custom": "Custom range" },
+        "periodsShort": { "today": "Today", "week": "7 days", "month": "30 days", "custom": "Custom" },
+        "range": {
+          "today": "From midnight until {{time}}",
+          "from": "From",
+          "to": "To",
+          "included": "The last day is included",
+          "invalid": "Choose a start date and an end date.",
+          "order": "The start date is after the end date. Change one of them.",
+          "tooLong": "The range is longer than {{count}} days. Choose a shorter one."
+        },
+        "blocker": {
+          "unavailable": { "title": "Lfeen Ride isn't set up on this server", "text": "The admin panel isn't connected to the Ride service yet, so finance data can't be shown." },
+          "forbidden": { "title": "You can't view Ride finance", "text": "You need the permission below. Ask your system administrator if you need it." },
+          "error": { "title": "Couldn't load the finance data", "text": "Check your connection and try again." }
+        },
+        "errors": {
+          "unavailable": "Lfeen Ride isn't set up on this server.",
+          "filterInvalid": "The filter isn't valid. Check the dates, zone and category.",
+          "forbidden": "You can't view Ride finance.",
+          "network": "Couldn't reach the server. Check your connection and try again.",
+          "general": "Something went wrong. Try again."
+        },
+        "hero": {
+          "label": "Lfeen commission · actual revenue",
+          "caption": "Completed trips: {{trips}} · {{share}} of total fares",
+          "rate": "Average commission",
+          "rateBasis": "of fares before VAT",
+          "whereTitle": "Where the fares went",
+          "ofFare": "{{share}} of fares",
+          "parts": { "driverNet": "Captains' net", "commission": "Lfeen commission", "vat": "VAT" }
+        },
+        "attention": {
+          "driversOwing": "Captains who owe Lfeen: {{count}}",
+          "failedLinks": "Payment links not completed: {{count}}",
+          "riderDebts": "Open rider debts: {{count}}"
+        },
+        "methods": {
+          "title": "By payment method",
+          "hint": "Each method's share of fares",
+          "trips": "completed trips",
+          "total": "Total",
+          "cash": "Cash",
+          "transfer": "Transfer",
+          "card": "Card",
+          "cols": { "method": "Method", "trips": "Trips", "fare": "Fares", "commission": "Commission" },
+          "holder": { "captain": "Money is with the captain", "lfeen": "Money is with Lfeen" }
+        },
+        "payments": {
+          "title": "Payment links",
+          "hint": "Created in the period",
+          "paid": "Paid",
+          "pending": "Pending",
+          "failed": "Not completed",
+          "paidRate": "paid",
+          "count": "Links: {{count}}",
+          "failedNote": "\"Not completed\" covers failed, canceled and expired links."
+        },
+        "ledger": {
+          "title": "Captains' ledgers",
+          "export": "Export entries",
+          "net": "Net position",
+          "lfeenOwes": "Lfeen owes captains",
+          "driversOwe": "Captains owe Lfeen",
+          "balanced": "Balanced",
+          "owedBy": "Captains owe Lfeen",
+          "owedTo": "Lfeen owes captains",
+          "driversOwing": "Captains: {{count}}",
+          "driversOwed": "Captains: {{count}}",
+          "note": "What captains owe comes from the commission on cash and transfer trips; what Lfeen owes comes from captains' net on card trips."
+        },
+        "debts": {
+          "title": "Open rider debts",
+          "hint": "Open or disputed",
+          "count": "Count: {{count}}",
+          "none": "No open debts.",
+          "reasons": {
+            "trip_balance": { "name": "Fare balance", "hint": "The captain got less cash than the fare" },
+            "cancellation_fee": { "name": "Cancellation fee", "hint": "Canceled after the free minutes" },
+            "trip_fare": { "name": "Unpaid card fare", "hint": "A card trip whose payment didn't go through" }
+          }
+        },
+        "reports": {
+          "title": "Financial reports",
+          "subtitle": "Download the detailed data to review in Excel or share with accounting.",
+          "toOverview": "Finance overview",
+          "downloadAll": "Download all four files",
+          "zone": "Zone",
+          "allZones": "All zones",
+          "category": "Category",
+          "allCategories": "All categories",
+          "days": "Days: {{count}}",
+          "maxDays": "Up to {{count}} days",
+          "columns": "File columns",
+          "columnsCount": "Columns: {{count}}",
+          "paymentsZoneNote": "With a zone or category filter, captain debt links are left out because they aren't tied to a trip.",
+          "preparing": "Preparing",
+          "downloaded": "Downloaded",
+          "download": "Download CSV",
+          "chartTitle": "Fares by payment method",
+          "allZonesCategories": "All zones and categories",
+          "total": "Total",
+          "trips": "Trips: {{count}}",
+          "chartNote": "This chart follows the dates only; the zone and category filters apply to the downloaded files.",
+          "footnote": "The zone is the pricing zone the trip was quoted in. Amounts in the files are in halalas, and column headers follow the admin's language.",
+          "kinds": {
+            "trips": { "title": "Trips and their money split", "text": "Each completed trip with its fare, VAT, Lfeen commission and the captain's net.", "basis": "By completion date" },
+            "ledger": { "title": "Captain ledger entries", "text": "Every credit and debit in each captain's ledger, with its reference and who recorded it.", "basis": "By entry date" },
+            "rider-debts": { "title": "Rider debts", "text": "Debts opened in the period, in every status, with what's paid and what remains.", "basis": "By creation date" },
+            "payments": { "title": "Payment links", "text": "Links to settle captain and rider debts created in the period, and each one's status.", "basis": "By creation date" }
+          },
+          "cols": {
+            "trip_id": "Trip ID",
+            "completed_at_utc": "Completed at",
+            "category": "Category",
+            "payment_method": "Payment method",
+            "fare_halalas": "Fare",
+            "fare_excluding_vat_halalas": "Fare before VAT",
+            "vat_halalas": "VAT",
+            "commission_halalas": "Lfeen commission",
+            "driver_net_halalas": "Captain's net",
+            "driver_id": "Captain ID",
+            "kind": "Type",
+            "amount_halalas": "Amount",
+            "occurred_at_utc": "Entry time",
+            "reference": "Reference",
+            "note": "Note",
+            "created_by": "Recorded by",
+            "debt_id": "Debt ID",
+            "reason": "Reason",
+            "status": "Status",
+            "paid_halalas": "Paid",
+            "remaining_halalas": "Remaining",
+            "created_at_utc": "Created at",
+            "payment_id": "Payment ID",
+            "purpose": "Purpose",
+            "paid_at_utc": "Paid at"
+          }
         }
       }
     },
@@ -7559,9 +8102,9 @@
         "close": "Close",
         "noReasonYet": "No reason yet",
         "preview": "Photo preview",
-        "rulesSummary": "{{allowed}} allowed · {{blocked}} not allowed",
-        "allowed": "Allowed",
-        "notAllowed": "Not allowed",
+        "rulesSummary": "{{applied}} applied · {{notApplied}} not applied",
+        "applied": "Applied",
+        "notApplied": "Not applied",
         "licenseDetails": "Licence details",
         "licenseValidity": "Licence validity",
         "daysLeft": { "one": "1 day left", "other": "{{count}} days left" },
@@ -12112,7 +12655,7 @@
         "UnitReviewRequested": "Unit review",
         "MerchantRegistrationRequested": "Merchant registration",
         "SupportTicketCreated": "Support ticket",
-        "SupportTicketReplied": "Merchant ticket reply",
+        "SupportTicketReplied": "Support ticket reply",
         "ClientInquiryCreated": "Client inquiry",
         "ContactUsRequestCreated": "Contact us",
         "SubscriptionOrderCreated": "Subscription order",

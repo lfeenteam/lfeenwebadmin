@@ -136,6 +136,73 @@ describe('RideTripDetailComponent (TAS-3596)', () => {
     discardPeriodicTasks();
   }));
 
+  describe('money card (BUG-4662)', () => {
+    const charge = () => el().querySelector('.rtd-charged')?.textContent?.trim();
+    const breakdown = () => el().querySelector('.rtd-money');
+    const text = () => el().textContent ?? '';
+
+    it('a running trip: "not charged yet", the breakdown and the "applies once it completes" note stay', fakeAsync(() => {
+      setup('arriving');
+      expect(charge()).toBe('d3.ride.trips.detail.money.notCharged');
+      expect(breakdown()).not.toBeNull();
+      expect(text()).toContain('d3.ride.trips.detail.money.driverNet');
+      expect(text()).toContain('d3.ride.trips.detail.money.notChargedHint');
+      expect(el().querySelector('.rtd-ended-uncharged')).toBeNull();
+      discardPeriodicTasks();
+    }));
+
+    it('a completed, charged trip: "charged" and the full breakdown, no note', fakeAsync(() => {
+      setup('completed');
+      expect(charge()).toBe('d3.ride.trips.detail.money.charged');
+      expect(breakdown()).not.toBeNull();
+      expect(text()).toContain('d3.ride.trips.detail.money.driverNet');
+      expect(text()).not.toContain('d3.ride.trips.detail.money.notChargedHint');
+      discardPeriodicTasks();
+    }));
+
+    for (const [status, key] of [
+      ['cancelled', 'notChargedCancelled'],
+      ['no_show', 'notChargedNoShow'],
+      ['no_captain', 'notChargedEnded'],
+      ['expired', 'notChargedEnded'],
+    ] as const) {
+      it(`an uncharged ${status} trip: says why, hides the breakdown and the captain's net`, fakeAsync(() => {
+        setup(status);
+        expect(component.detail()!.money!.charged).toBeFalse();
+        expect(charge()).toBe(`d3.ride.trips.detail.money.${key}`);
+        expect(breakdown()).toBeNull();
+        expect(text()).not.toContain('d3.ride.trips.detail.money.driverNet');
+        expect(text()).not.toContain('d3.ride.trips.detail.money.notChargedHint');
+        expect(el().querySelector('.rtd-ended-uncharged')?.textContent).toContain('d3.ride.trips.detail.money.endedUnchargedHint');
+        discardPeriodicTasks();
+      }));
+    }
+
+    it('an ended trip that was charged anyway keeps "charged" and its breakdown', fakeAsync(() => {
+      setup('cancelled');
+      const d = component.detail()!;
+      component.detail.set({ ...d, money: { ...d.money!, charged: true } });
+      fixture.detectChanges();
+      expect(charge()).toBe('d3.ride.trips.detail.money.charged');
+      expect(breakdown()).not.toBeNull();
+      expect(el().querySelector('.rtd-ended-uncharged')).toBeNull();
+      discardPeriodicTasks();
+    }));
+
+    it('emergency end turns "not charged yet" into "ended without completing" and drops the breakdown', fakeAsync(() => {
+      setup('in_progress');
+      expect(charge()).toBe('d3.ride.trips.detail.money.notCharged');
+      component.openEnd();
+      component.onReasonInput('بلاغ من الراكب');
+      component.submitEnd();
+      settle();
+      expect(component.detail()!.trip.statusKey).toBe('emergency_ended');
+      expect(charge()).toBe('d3.ride.trips.detail.money.notChargedEnded');
+      expect(breakdown()).toBeNull();
+      discardPeriodicTasks();
+    }));
+  });
+
   it('a running trip refreshes on its own; a failed refresh keeps it on screen', fakeAsync(() => {
     setup('arriving');
     const get = spyOn(api, 'get').and.returnValue(throwError(() => new HttpErrorResponse({ status: 0 })));

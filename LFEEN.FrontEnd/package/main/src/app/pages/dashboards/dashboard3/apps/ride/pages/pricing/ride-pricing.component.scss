@@ -135,7 +135,8 @@
   &.is-on { background: $paper; color: $ink; font-weight: 900; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08); }
 }
 
-.rp-seg-count { color: $faint; font-weight: 700; font-variant-numeric: tabular-nums; }
+// BUG-4835: $sub, not $faint — $faint (#868682) is 4.46:1 on the dark tab, under AA for 13px.
+.rp-seg-count { color: $sub; font-weight: 700; font-variant-numeric: tabular-nums; }
 
 .rp-trip { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .rp-trip-label { color: $sub; font-size: 12.5px; font-weight: 700; }
@@ -244,7 +245,8 @@
   font-variant-numeric: tabular-nums;
 
   b { font-weight: 800; }
-  i { color: $faint; font-style: normal; }
+  // Angular drops the space between </b> and <i> in the template, so the gap comes from here ("5.00 فتح").
+  i { margin-inline-start: 0.3em; color: $faint; font-style: normal; }
   em { margin: 0 6px; color: var(--d3-ink-400); font-style: normal; }
 }
 

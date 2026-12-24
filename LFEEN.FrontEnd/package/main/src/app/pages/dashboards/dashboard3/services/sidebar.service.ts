@@ -7,7 +7,7 @@ import { SidebarGroup, SidebarItem } from '../interfaces/login.model';
 import { CoreService } from '../../../../services/core.service';
 import { PAGE_FLAGS } from '../../../../config/page-flags';
 import { SETTINGS_PERMISSIONS, hasSettingsPermission } from '../interfaces/platform-settings.model';
-import { PAGE_ACCESS, canAccessPage, canOpenWalletApprovals } from '../../../../guards/page-access';
+import { PAGE_ACCESS, canAccessPage, canOpenWalletApprovals, hasPermission } from '../../../../guards/page-access';
 import { PlatformScope, RIDE_PLATFORM_LOCAL, platformLanding, platformsEnabled, serverSendsPlatforms } from './platform.service';
 
 export interface NavItem {
@@ -29,7 +29,7 @@ export interface NavItem {
  * TAS-3677: Lfeen Ride's payload entries and their pages under /d3/ride. An entry missing
  * here has no page yet and stays hidden, like any unknown key.
  */
-const RIDE_ROUTES: Record<string, { link: string; icon: string }> = {
+const RIDE_ROUTES: Record<string, { link: string; icon: string; translationKey?: string }> = {
   'ride-dashboard':    { link: '/d3/ride/dashboard', icon: 'chart-bar' },
   'ride-trips':        { link: '/d3/ride/trips', icon: 'list' },
   'ride-live-drivers': { link: '/d3/ride/operations-map', icon: 'map-pin' },
@@ -40,6 +40,14 @@ const RIDE_ROUTES: Record<string, { link: string; icon: string }> = {
   'ride-commission':   { link: '/d3/ride/pricing/commission', icon: 'receipt-tax' },
   'ride-support':      { link: '/d3/ride/support', icon: 'message' },
   'ride-safety':       { link: '/d3/ride/sos', icon: 'shield-exclamation' },
+  // TAS-3724: added by withRideFinance until the payload sends them; mapped here once it does.
+  // The payload titles this entry «صندوق لفين رايد المالي», but its page here is the finance overview
+  // (A-024); the money box has its own entry (ride-money). So the overview's own name is shown.
+  'ride-finance':      { link: '/d3/ride/finance', icon: 'chart-bar', translationKey: 'd3.ride.nav.pages.finance' },
+  'ride-financial-reports': { link: '/d3/ride/financial-reports', icon: 'download' },
+  // TAS-3709 / TAS-3685: added by withRideMoney / withRideTripFees until the payload sends them.
+  'ride-money':        { link: '/d3/ride/money', icon: 'building-bank' },
+  'ride-trip-fees':    { link: '/d3/ride/pricing/trip-fees', icon: 'hourglass' },
 };
 
 /**
@@ -120,6 +128,95 @@ export function withRideCommission(item: NavItem, payloadHasIt: boolean): NavIte
       link: RIDE_ROUTES['ride-commission'].link,
     },
   ];
+}
+
+/**
+ * TAS-3724: the finance overview and its reports (/d3/ride/finance, /d3/ride/financial-reports) need
+ * RideFinance.View, which has no payload entry yet. For an admin who holds it (and sees Ride), they
+ * join a «المالية» section right after the pricing entries (commission included), as in the design.
+ * An entry the payload already sends is kept as it is; only the missing one is added beside it.
+ */
+export function withRideFinance(items: NavItem[], canView: boolean, lang: string): NavItem[] {
+  const keys = ['ride-finance', 'ride-financial-reports'] as const;
+  const missing = keys.filter(k => !items.some(i => i.key === k));
+  if (!canView || !missing.length || !items.some(i => i.platform === 'ride')) return items;
+
+  // Beside a finance entry the payload sent; else after commission / pricing; else after the last Ride entry.
+  const lastIndex = (pred: (i: NavItem) => boolean) => items.map(pred).lastIndexOf(true);
+  const anchorIndex = [
+    lastIndex(i => i.key === 'ride-finance' || i.key === 'ride-financial-reports'),
+    lastIndex(i => i.key === 'ride-commission'),
+    lastIndex(i => i.key === 'ride-pricing'),
+    lastIndex(i => i.platform === 'ride'),
+  ].find(i => i >= 0)!;
+  const anchor = items[anchorIndex];
+  const payloadHasOne = missing.length < keys.length;
+  const group: SidebarGroup | null = payloadHasOne || !anchor.group
+    ? anchor.group ?? null
+    : { key: 'ride-finance', title: lang === 'en' ? 'Finance' : 'المالية', order: anchor.group.order + 0.5, platform: 'ride' };
+
+  const added: NavItem[] = missing.map(key => ({
+    id: `fallback:${key}`,
+    key,
+    title: '',
+    translationKey: key === 'ride-finance' ? 'd3.ride.nav.pages.finance' : 'd3.ride.nav.pages.financial-reports',
+    icon: RIDE_ROUTES[key].icon,
+    link: RIDE_ROUTES[key].link,
+    group,
+    platform: 'ride' as const,
+  }));
+  return [...items.slice(0, anchorIndex + 1), ...added, ...items.slice(anchorIndex + 1)];
+}
+
+/**
+ * TAS-3709: «صندوق لفين رايد المالي» (/d3/ride/money) for RideFinance.View holders, right after the
+ * finance entries (withRideFinance runs first, so they are there) in their section. An entry the
+ * payload already sends under this key is kept as it is.
+ */
+export function withRideMoney(items: NavItem[], canView: boolean): NavItem[] {
+  if (!canView || items.some(i => i.key === 'ride-money') || !items.some(i => i.platform === 'ride')) return items;
+  const lastIndex = (pred: (i: NavItem) => boolean) => items.map(pred).lastIndexOf(true);
+  const anchorIndex = [
+    lastIndex(i => i.key === 'ride-finance' || i.key === 'ride-financial-reports'),
+    lastIndex(i => i.key === 'ride-commission' || i.key === 'ride-pricing'),
+    lastIndex(i => i.platform === 'ride'),
+  ].find(i => i >= 0)!;
+  const anchor = items[anchorIndex];
+  const added: NavItem = {
+    id: 'fallback:ride-money',
+    key: 'ride-money',
+    title: '',
+    translationKey: 'd3.ride.nav.pages.money',
+    icon: RIDE_ROUTES['ride-money'].icon,
+    link: RIDE_ROUTES['ride-money'].link,
+    group: anchor.group ?? null,
+    platform: 'ride',
+  };
+  return [...items.slice(0, anchorIndex + 1), added, ...items.slice(anchorIndex + 1)];
+}
+
+/**
+ * TAS-3685: «رسوم الإلغاء والانتظار» (/d3/ride/pricing/trip-fees) needs RidePricing.View, the pricing
+ * entry's own permission, so it joins that section after commission (or pricing). Nothing is added
+ * once the payload sends its own entry (ride-trip-fees).
+ */
+export function withRideTripFees(items: NavItem[]): NavItem[] {
+  if (items.some(i => i.key === 'ride-trip-fees')) return items;
+  const lastIndex = (pred: (i: NavItem) => boolean) => items.map(pred).lastIndexOf(true);
+  const anchorIndex = [lastIndex(i => i.key === 'ride-commission'), lastIndex(i => i.key === 'ride-pricing')].find(i => i >= 0);
+  if (anchorIndex === undefined) return items;
+  const anchor = items[anchorIndex];
+  const added: NavItem = {
+    ...anchor,
+    id: anchor.id ? `${anchor.id}:trip-fees` : undefined,
+    key: 'ride-trip-fees',
+    title: '',
+    translationKey: 'd3.ride.nav.pages.trip-fees',
+    icon: RIDE_ROUTES['ride-trip-fees'].icon,
+    link: RIDE_ROUTES['ride-trip-fees'].link,
+    children: undefined,
+  };
+  return [...items.slice(0, anchorIndex + 1), added, ...items.slice(anchorIndex + 1)];
 }
 
 /** The section the sidebar pins to its footer, next to the account card (per the design). */
@@ -263,6 +360,12 @@ export class SidebarService {
     // TAS-3687: «العمولة» sits after the pricing entry (same permission).
     const payloadHasCommission = items.some(i => i.key === 'ride-commission');
     items = items.flatMap(i => (i.key === 'ride-pricing' ? withRideCommission(i, payloadHasCommission) : [i]));
+    // TAS-3724: «لوحة المالية» and «التقارير المالية» for RideFinance.View holders.
+    items = withRideFinance(items, hasPermission(this.loginService.permissions(), 'RideFinance.View'), this.coreService.getLanguage() ?? 'ar');
+    // TAS-3685: «رسوم الإلغاء والانتظار» after commission (same permission as pricing).
+    items = withRideTripFees(items);
+    // TAS-3709: «صندوق لفين رايد المالي» after the finance entries, for RideFinance.View holders.
+    items = withRideMoney(items, hasPermission(this.loginService.permissions(), 'RideFinance.View'));
 
     // TAS-2711: the payload sorts entries into sections. Without any `group` the list
     // keeps its old flat shape (dividers, Control Center moved to the end).
@@ -535,10 +638,13 @@ export class SidebarService {
         const platform: PlatformScope = item.platform ?? parentPlatform ?? 'lfeen';
 
         if (RIDE_ROUTES[item.key]) {
+          const fixedName = RIDE_ROUTES[item.key].translationKey;
           return {
             id: item.id,
             key: item.key,
-            title: item.title || '',
+            // A page whose name the admin owns shows that name, not the payload's title.
+            title: fixedName ? '' : item.title || '',
+            ...(fixedName ? { translationKey: fixedName } : {}),
             icon: RIDE_ROUTES[item.key].icon,
             link: RIDE_ROUTES[item.key].link,
             group: item.group ?? null,

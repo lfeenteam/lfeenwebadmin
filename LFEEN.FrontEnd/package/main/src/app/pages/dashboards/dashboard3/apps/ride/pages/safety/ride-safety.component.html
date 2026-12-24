@@ -139,7 +139,7 @@
                       </span>
                     </td>
                     <td>
-                      <span class="rs-presses" [class.is-hot]="i.pressCount > 1" [attr.aria-label]="'d3.ride.safety.pressesAria' | translate: { n: i.pressCount }">×{{ i.pressCount }}</span>
+                      <span class="rs-presses" [class.is-hot]="i.pressCount > 1" [attr.aria-label]="'d3.ride.safety.pressesAria' | appPlural: i.pressCount">×{{ i.pressCount }}</span>
                     </td>
                     <td>
                       <span class="rs-loc" [class.is-weak]="i.locationSource === 'driver_last_point'">

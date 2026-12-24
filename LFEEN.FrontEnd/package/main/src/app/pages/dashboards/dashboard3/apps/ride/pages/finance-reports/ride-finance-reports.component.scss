@@ -1,0 +1,92 @@
+@use '../drivers/drivers-ui' as *;
+@use '../trips/trips-ui' as *;
+
+// TAS-3724 financial reports (A-037): filters, four report cards, the fare by payment method for the
+// same range. Black / white / grey only, like the overview (ink tokens, so dark mode follows).
+
+.rr { padding: 24px 20px 40px; color: $ink; }
+.rr-inner { display: flex; flex-direction: column; gap: 16px; max-width: 1240px; margin: 0 auto; }
+
+.rr-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px; }
+.rr-titles { display: flex; flex-direction: column; gap: 4px; }
+.rr-title-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.rr-title { margin: 0; font-size: 22px; font-weight: 900; }
+.rr-subtitle { margin: 0; color: $sub; font-size: 13px; }
+.rr-head-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.rr-perm { padding: 3px 10px; border-radius: 8px; background: $soft; color: $sub; font-size: 12px; font-weight: 700; direction: ltr; }
+
+.rr-filters { display: flex; flex-direction: column; gap: 10px; padding: 12px 14px; }
+.rr-filter-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.rr-arrow { color: $faint; }
+.rr-filter-sum { margin-inline-start: auto; color: $faint; font-size: 12px; }
+
+.rr-reports { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.rr-report {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  transition: border-color 160ms ease, box-shadow 160ms ease;
+
+  &.is-focused { border-color: $ink; box-shadow: 0 0 0 1px $ink; }
+}
+.rr-report-head { display: flex; align-items: flex-start; gap: 12px; }
+.rr-report-icon {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  background: $canvas;
+  color: $ink;
+  flex: none;
+
+  &.is-sm { width: 32px; height: 32px; border-radius: 10px; }
+}
+.rr-report-titles { display: flex; flex-direction: column; gap: 2px; min-width: 0; p { margin: 0; color: $sub; font-size: 12.5px; line-height: 1.65; } }
+.rr-tags { display: flex; flex-wrap: wrap; gap: 6px; }
+.rr-tag { padding: 1px 9px; border-radius: 999px; background: $soft; color: $sub; font-size: 11px; font-weight: 700; }
+.rr-columns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 10px;
+  border: 1px dashed $line-strong;
+  border-radius: 10px;
+
+  span { padding: 2px 8px; border-radius: 6px; background: $canvas; color: $sub; font-size: 11px; }
+}
+.rr-warn { display: flex; align-items: flex-start; gap: 6px; margin: 0; color: $sub; font-size: 11.5px; i-tabler { margin-top: 3px; } }
+.rr-report-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: auto; }
+.rr-file { flex: 1; min-width: 0; color: $faint; font-size: 11px; overflow-wrap: anywhere; }
+.rd-btn.is-done { background: $canvas; color: $ink; border-color: $line-strong; }
+
+.rr-chart { display: flex; flex-direction: column; gap: 14px; }
+.rr-chart-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.rr-hint { margin-inline-start: auto; color: $faint; font-size: 11.5px; }
+.rr-bars { display: flex; flex-direction: column; gap: 14px; transition: opacity 160ms ease; &.is-reloading { opacity: 0.55; } }
+.rr-total { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px; color: $sub; font-size: 12.5px; b { color: $ink; font-size: 17px; font-variant-numeric: tabular-nums; } }
+.rr-bar-row { display: flex; flex-direction: column; gap: 5px; }
+.rr-bar-head { display: flex; align-items: baseline; gap: 8px; font-size: 12.5px; b { margin-inline-start: auto; font-variant-numeric: tabular-nums; } }
+.rr-bar-meta { color: $faint; font-size: 11px; }
+.rr-bar-track { height: 10px; overflow: hidden; border-radius: 4px; background: $soft; }
+.rr-bar-fill { display: block; height: 100%; border-start-end-radius: 4px; border-end-end-radius: 4px; background: var(--part); }
+.rr-swatch { display: inline-block; width: 10px; height: 10px; border-radius: 3px; background: var(--part); }
+[data-method='cash'] { --part: var(--d3-ink-900); }
+[data-method='transfer'] { --part: var(--d3-ink-500); }
+[data-method='card'] { --part: var(--d3-ink-300); }
+.rr-muted { margin: 0; color: $sub; font-size: 12.5px; }
+.rr-note { display: flex; align-items: flex-start; gap: 6px; margin: 0; color: $faint; font-size: 11.5px; line-height: 1.7; i-tabler { margin-top: 3px; } }
+
+@media (max-width: 1000px) {
+  .rr-reports { grid-template-columns: 1fr; }
+}
+
+@media (max-width: 640px) {
+  .rr { padding: 16px 12px 32px; }
+  .rr-filter-sum { margin-inline-start: 0; width: 100%; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rr-report, .rr-bars { transition: none; }
+}

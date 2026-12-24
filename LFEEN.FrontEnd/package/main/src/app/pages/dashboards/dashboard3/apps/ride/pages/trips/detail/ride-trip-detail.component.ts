@@ -3,13 +3,14 @@ import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { A11yModule } from '@angular/cdk/a11y';
 import { ActivatedRoute, Router } from '@angular/router';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { AppPluralPipe } from 'src/app/pipes/app-plural.pipe';
 import { TablerIconsModule } from 'angular-tabler-icons';
 import { ToastrService } from 'ngx-toastr';
 import { Subscription } from 'rxjs';
 import { distinctUntilChanged, map } from 'rxjs/operators';
 import { hasPermission } from 'src/app/guards/page-access';
 import { LoginService } from '../../../../../services/login/login.service';
-import { RIDE_TRIP_LIVE_STATUSES, RIDE_TRIPS_RULES, RideTripDetail, RideTripEvent, RideTripOffer } from '../../../interfaces/ride-trips.model';
+import { RIDE_TRIP_LIVE_STATUSES, RIDE_TRIP_UNCOMPLETED_END_STATUSES, RIDE_TRIPS_RULES, RideTripDetail, RideTripEvent, RideTripOffer } from '../../../interfaces/ride-trips.model';
 import { RIDE_TRIPS_LOCAL_DATA, RideTripsApi, RideTripsListMemory, rideCategoryName } from '../../../services/ride-trips.service';
 import { parseRideTripsError } from '../../../utils/ride-trips-errors';
 import { riyadhToday } from '../../../utils/ride-trips-normalize';
@@ -40,7 +41,7 @@ const COPIED_MS = 2000;
 @Component({
   selector: 'app-ride-trip-detail',
   standalone: true,
-  imports: [A11yModule, TranslateModule, TablerIconsModule, RideTripMapComponent, RideRiyalComponent, RideTripChatComponent],
+  imports: [A11yModule, TranslateModule, AppPluralPipe, TablerIconsModule, RideTripMapComponent, RideRiyalComponent, RideTripChatComponent],
   templateUrl: './ride-trip-detail.component.html',
   styleUrl: './ride-trip-detail.component.scss',
 })
@@ -81,6 +82,24 @@ export class RideTripDetailComponent implements OnInit {
   /** The trip allows an emergency end but this admin may only view. */
   readonly viewOnly = computed(() => !!this.detail()?.canEndForEmergency && !this.canManage());
   readonly isLive = computed(() => RIDE_TRIP_LIVE_STATUSES.includes(this.detail()?.trip.statusKey ?? ''));
+  /**
+   * BUG-4662: the trip ended without completing and nothing was charged — it will never be, so
+   * the card doesn't say "not charged yet" and hides the breakdown (no captain's net is owed).
+   */
+  readonly endedUncharged = computed(() => {
+    const d = this.detail();
+    return !!d?.money && !d.money.charged && RIDE_TRIP_UNCOMPLETED_END_STATUSES.includes(d.trip.statusKey);
+  });
+  /** The money card's charge label: charged / not charged yet / not charged with why the trip ended. */
+  readonly chargeKey = computed(() => {
+    const d = this.detail();
+    if (d?.money?.charged) return 'd3.ride.trips.detail.money.charged';
+    if (!this.endedUncharged()) return 'd3.ride.trips.detail.money.notCharged';
+    const key = d!.trip.statusKey;
+    if (key === 'cancelled') return 'd3.ride.trips.detail.money.notChargedCancelled';
+    if (key === 'no_show') return 'd3.ride.trips.detail.money.notChargedNoShow';
+    return 'd3.ride.trips.detail.money.notChargedEnded';
+  });
   readonly shortId = computed(() => this.tripId().replace(/-/g, '').slice(0, 8).toUpperCase());
   readonly today = signal(riyadhToday());
 

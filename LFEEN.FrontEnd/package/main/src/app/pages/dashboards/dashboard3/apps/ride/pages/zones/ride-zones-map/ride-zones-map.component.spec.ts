@@ -14,7 +14,12 @@ const latLng = (lat: number, lng: number) => ({ lat: () => lat, lng: () => lng }
 
 class FakeBounds {
   parts: any[] = [];
-  union(b: any) { this.parts.push(b); return this; }
+  union(b: any) {
+    // Like Google: anything but bounds throws "InvalidValueError: not a LatLngBounds".
+    if (!b) throw new Error('InvalidValueError: not a LatLngBounds');
+    this.parts.push(b);
+    return this;
+  }
   contains() { return true; }
 }
 
@@ -36,7 +41,8 @@ class FakeMap {
 class FakeCircle {
   static all: FakeCircle[] = [];
   center: any = null;
-  radius = 0;
+  /** Like Google: a new Circle has no radius (undefined) until one is set. */
+  radius: number | undefined = undefined;
   constructor(opts: any = {}) { FakeCircle.all.push(this); this.setOptions(opts); }
   setOptions(o: any) {
     if (o.center) this.center = latLng(o.center.lat, o.center.lng);
@@ -48,7 +54,8 @@ class FakeCircle {
   setCenter(c: any) { this.center = latLng(c.lat, c.lng); }
   getRadius() { return this.radius; }
   setRadius(r: number) { this.radius = r; }
-  getBounds() { return { circle: this }; }
+  /** Like Google: null until the circle has both a centre and a radius. */
+  getBounds() { return this.center && this.radius != null ? { circle: this } : null; }
 }
 
 class FakeMarker {
@@ -116,6 +123,8 @@ describe('RideZonesMapComponent picker (BUG-4623)', () => {
 
   it('edit: opens on the edited zone circle, capped so a small zone still shows a ring', fakeAsync(() => {
     setup({ editingCode: 'jeddah', circle: JEDDAH });
+    // The circle is really drawn with the zone's radius (it used to stay without one).
+    expect(draft().radius).toBe(30_000);
     expect(lastFitIsDraft()).toBeTrue();
     FakeMap.last.zoom = 16; // what Google would pick for a tiny zone
     settle();

@@ -22,7 +22,8 @@ const TYPE_PRESENTATION: Record<string, TypePresentation> = {
   UnitReviewRequested:           { category: 'reviews',    icon: 'home',             severity: 'warning' },
   MerchantRegistrationRequested: { category: 'reviews',    icon: 'user-plus',        severity: 'warning' },
   SupportTicketCreated:          { category: 'inquiries',  icon: 'headset',          severity: 'info' },
-  // A merchant replied on their support ticket (referenceType SupportTicket) — BUG-3271.
+  // A merchant (HostApp) or captain (DriverApp) replied on their support ticket (referenceType
+  // SupportTicket) — BUG-3271. The item carries no source, so its label stays neutral (BUG-4767).
   SupportTicketReplied:          { category: 'inquiries',  icon: 'message-reply',    severity: 'info' },
   ClientInquiryCreated:         { category: 'inquiries',  icon: 'message-question', severity: 'info' },
   ContactUsRequestCreated:       { category: 'inquiries',  icon: 'mail',             severity: 'info' },

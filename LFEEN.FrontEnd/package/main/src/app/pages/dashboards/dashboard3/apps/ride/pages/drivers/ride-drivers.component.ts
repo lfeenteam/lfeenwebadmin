@@ -2,6 +2,7 @@ import { Component, DestroyRef, ElementRef, OnInit, computed, inject, signal } f
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, ParamMap, Params, Router } from '@angular/router';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { translatePlural } from 'src/app/pipes/app-plural.pipe';
 import { TablerIconsModule } from 'angular-tabler-icons';
 import { Subject, Subscription, of, timer } from 'rxjs';
 import { catchError, distinctUntilChanged, filter as rxFilter, map, switchMap } from 'rxjs/operators';
@@ -325,10 +326,11 @@ export class RideDriversComponent implements OnInit {
     const t = new Date(utc).getTime();
     if (Number.isNaN(t)) return '';
     const minutes = Math.max(0, Math.round((Date.now() - t) / 60000));
-    if (minutes < 60) return this.translate.instant('d3.ride.drivers.time.minutes', { n: Math.max(1, minutes) });
+    // Plural forms by count (قبل ساعة، قبل ساعتين، قبل 3 ساعات / 1 hour ago, 2 hours ago).
+    if (minutes < 60) return translatePlural(this.translate, 'd3.ride.drivers.time.minutes', Math.max(1, minutes));
     const hours = Math.round(minutes / 60);
-    if (hours < 48) return this.translate.instant('d3.ride.drivers.time.hours', { n: hours });
-    return this.translate.instant('d3.ride.drivers.time.days', { n: Math.round(hours / 24) });
+    if (hours < 48) return translatePlural(this.translate, 'd3.ride.drivers.time.hours', hours);
+    return translatePlural(this.translate, 'd3.ride.drivers.time.days', Math.round(hours / 24));
   }
 
   fullDate(utc: string | null): string {

@@ -1,0 +1,194 @@
+<section class="rr">
+  @if (blocked()) {
+    <div class="rd-card rd-blocker" role="alert">
+      <span class="rd-blocker-icon" [attr.data-tone]="blocked()" aria-hidden="true">
+        <i-tabler [name]="blocked() === 'unavailable' ? 'plug-connected-x' : 'lock'" class="icon-24"></i-tabler>
+      </span>
+      <h2>{{ 'd3.ride.finance.blocker.' + blocked() + '.title' | translate }}</h2>
+      <p>{{ 'd3.ride.finance.blocker.' + blocked() + '.text' | translate }}</p>
+      @if (blocked() === 'forbidden') { <span class="rr-perm">RideFinance.View</span> }
+    </div>
+  } @else {
+    <div class="rr-inner">
+      <!-- ═════ Header ═════ -->
+      <header class="rr-head">
+        <div class="rr-titles">
+          <div class="rr-title-row">
+            <h2 class="rr-title">{{ 'd3.ride.finance.reports.title' | translate }}</h2>
+            @if (localData) { <span class="rd-pill is-warn">{{ 'd3.ride.finance.localData' | translate }}</span> }
+          </div>
+          <p class="rr-subtitle">{{ 'd3.ride.finance.reports.subtitle' | translate }}</p>
+        </div>
+        <div class="rr-head-actions">
+          <a class="rd-btn rd-btn-ghost rd-btn-sm" routerLink="../finance">
+            <i-tabler name="chart-bar" class="icon-16" aria-hidden="true"></i-tabler>{{ 'd3.ride.finance.reports.toOverview' | translate }}
+          </a>
+          <button type="button" class="rd-btn rd-btn-sm" (click)="downloadAll()" [disabled]="downloadingAll() || !!rangeProblem()">
+            @if (downloadingAll()) { <span class="rd-spinner" aria-hidden="true"></span> } @else { <i-tabler name="download" class="icon-16" aria-hidden="true"></i-tabler> }
+            {{ 'd3.ride.finance.reports.downloadAll' | translate }}
+          </button>
+        </div>
+      </header>
+
+      <!-- ═════ Filters ═════ -->
+      <div class="rd-card rr-filters">
+        <div class="rr-filter-row">
+          <button type="button" class="rt-pill rt-pill-sm is-set" [attr.aria-invalid]="rangeProblem() ? 'true' : null" [matMenuTriggerFor]="fromMenu" #fromTrigger="matMenuTrigger">
+            <i-tabler name="calendar" class="icon-16" aria-hidden="true"></i-tabler>
+            <span class="rt-pill-caption">{{ 'd3.ride.finance.range.from' | translate }}</span>
+            <span class="rt-pill-value">{{ dayLabel(from()) }}</span>
+          </button>
+          <mat-menu #fromMenu="matMenu" class="single-date-calendar-menu cardWithShadow" yPosition="below">
+            <ng-template matMenuContent>
+              <app-single-date-calendar (click)="$event.stopPropagation()" [value]="from()" [maxDate]="to() || today()"
+                                        (dateSelected)="onDate('from', $event); fromTrigger.closeMenu()"></app-single-date-calendar>
+            </ng-template>
+          </mat-menu>
+          <span class="rr-arrow" aria-hidden="true">{{ isEnglish() ? '→' : '←' }}</span>
+          <button type="button" class="rt-pill rt-pill-sm is-set" [attr.aria-invalid]="rangeProblem() ? 'true' : null" [matMenuTriggerFor]="toMenu" #toTrigger="matMenuTrigger">
+            <i-tabler name="calendar" class="icon-16" aria-hidden="true"></i-tabler>
+            <span class="rt-pill-caption">{{ 'd3.ride.finance.range.to' | translate }}</span>
+            <span class="rt-pill-value">{{ dayLabel(to()) }}</span>
+          </button>
+          <mat-menu #toMenu="matMenu" class="single-date-calendar-menu cardWithShadow" yPosition="below">
+            <ng-template matMenuContent>
+              <app-single-date-calendar (click)="$event.stopPropagation()" [value]="to()" [minDate]="from()" [maxDate]="today()"
+                                        (dateSelected)="onDate('to', $event); toTrigger.closeMenu()"></app-single-date-calendar>
+            </ng-template>
+          </mat-menu>
+
+          @if (zones().length) {
+            <button type="button" class="rt-pill rt-pill-sm" [class.is-set]="!!zone()" [matMenuTriggerFor]="zoneMenu">
+              <span class="rt-pill-caption">{{ 'd3.ride.finance.reports.zone' | translate }}</span>
+              <span class="rt-pill-value">{{ zone() ? zoneName(zone()) : ('d3.ride.finance.reports.allZones' | translate) }}</span>
+              <i-tabler name="chevron-down" class="icon-14 rt-pill-caret" aria-hidden="true"></i-tabler>
+            </button>
+            <mat-menu #zoneMenu="matMenu" class="rt-menu-panel is-scroll">
+              <button mat-menu-item class="rt-menu-item" (click)="setZone(null)">
+                <span class="rt-menu-text">{{ 'd3.ride.finance.reports.allZones' | translate }}</span>
+                @if (!zone()) { <i-tabler name="check" class="icon-16" aria-hidden="true"></i-tabler> }
+              </button>
+              @for (z of zones(); track z.code) {
+                <button mat-menu-item class="rt-menu-item" (click)="setZone(z.code)">
+                  <span class="rt-menu-text">{{ zoneName(z.code) }}</span>
+                  @if (zone() === z.code) { <i-tabler name="check" class="icon-16" aria-hidden="true"></i-tabler> }
+                </button>
+              }
+            </mat-menu>
+          }
+
+          @if (categories().length) {
+            <button type="button" class="rt-pill rt-pill-sm" [class.is-set]="!!category()" [matMenuTriggerFor]="catMenu">
+              <span class="rt-pill-caption">{{ 'd3.ride.finance.reports.category' | translate }}</span>
+              <span class="rt-pill-value">{{ category() ? categoryName(category()) : ('d3.ride.finance.reports.allCategories' | translate) }}</span>
+              <i-tabler name="chevron-down" class="icon-14 rt-pill-caret" aria-hidden="true"></i-tabler>
+            </button>
+            <mat-menu #catMenu="matMenu" class="rt-menu-panel is-scroll">
+              <button mat-menu-item class="rt-menu-item" (click)="setCategory(null)">
+                <span class="rt-menu-text">{{ 'd3.ride.finance.reports.allCategories' | translate }}</span>
+                @if (!category()) { <i-tabler name="check" class="icon-16" aria-hidden="true"></i-tabler> }
+              </button>
+              @for (c of categories(); track c.code) {
+                <button mat-menu-item class="rt-menu-item" (click)="setCategory(c.code)">
+                  <span class="rt-menu-text">{{ categoryName(c.code) }}</span>
+                  @if (category() === c.code) { <i-tabler name="check" class="icon-16" aria-hidden="true"></i-tabler> }
+                </button>
+              }
+            </mat-menu>
+          }
+
+          <span class="rr-filter-sum">
+            @if (!rangeProblem()) { {{ 'd3.ride.finance.reports.days' | translate: { count: days() } }} · }{{ 'd3.ride.finance.reports.maxDays' | translate: { count: maxDays } }}
+          </span>
+        </div>
+
+        @if (rangeProblem()) {
+          <p class="rd-alert" role="alert">
+            <i-tabler name="alert-triangle" class="icon-16" aria-hidden="true"></i-tabler><span>{{ 'd3.ride.finance.range.' + rangeProblem() | translate: { count: maxDays } }}</span>
+          </p>
+        } @else if (filterError()) {
+          <p class="rd-alert" role="alert">
+            <i-tabler name="alert-triangle" class="icon-16" aria-hidden="true"></i-tabler><span>{{ filterError()!.message || (filterError()!.messageKey | translate) }}</span>
+          </p>
+        }
+      </div>
+
+      <!-- ═════ The four reports ═════ -->
+      <div class="rr-reports">
+        @for (r of reports; track r.kind) {
+          <article class="rd-card rr-report" [class.is-focused]="focused() === r.kind" [attr.aria-labelledby]="'rr-' + r.kind">
+            <div class="rr-report-head">
+              <span class="rr-report-icon"><i-tabler [name]="r.icon" class="icon-20" aria-hidden="true"></i-tabler></span>
+              <div class="rr-report-titles">
+                <h3 class="rd-card-title" [id]="'rr-' + r.kind">{{ 'd3.ride.finance.reports.kinds.' + r.kind + '.title' | translate }}</h3>
+                <p>{{ 'd3.ride.finance.reports.kinds.' + r.kind + '.text' | translate }}</p>
+              </div>
+            </div>
+            <div class="rr-tags">
+              <span class="rr-tag">{{ 'd3.ride.finance.reports.kinds.' + r.kind + '.basis' | translate }}</span>
+              <span class="rr-tag">{{ 'd3.ride.finance.reports.columnsCount' | translate: { count: r.columns.length } }}</span>
+            </div>
+            <div class="rr-columns" [attr.aria-label]="'d3.ride.finance.reports.columns' | translate">
+              @for (c of r.columns; track c) { <span>{{ 'd3.ride.finance.reports.cols.' + c | translate }}</span> }
+            </div>
+            @if (r.kind === 'payments' && hasZoneOrCategory()) {
+              <p class="rr-warn"><i-tabler name="info-circle" class="icon-14" aria-hidden="true"></i-tabler>{{ 'd3.ride.finance.reports.paymentsZoneNote' | translate }}</p>
+            }
+            <div class="rr-report-foot">
+              <span class="rr-file" dir="ltr">{{ fileNameOf(r.kind) }}</span>
+              <button type="button" class="rd-btn rd-btn-sm" [class.is-done]="stateOf(r.kind) === 'done'"
+                      (click)="download(r.kind)" [disabled]="stateOf(r.kind) === 'busy' || !!rangeProblem()">
+                @switch (stateOf(r.kind)) {
+                  @case ('busy') { <span class="rd-spinner" aria-hidden="true"></span>{{ 'd3.ride.finance.reports.preparing' | translate }} }
+                  @case ('done') { <i-tabler name="check" class="icon-16" aria-hidden="true"></i-tabler>{{ 'd3.ride.finance.reports.downloaded' | translate }} }
+                  @default { <i-tabler name="download" class="icon-16" aria-hidden="true"></i-tabler>{{ 'd3.ride.finance.reports.download' | translate }} }
+                }
+              </button>
+            </div>
+          </article>
+        }
+      </div>
+
+      <!-- ═════ Fare by payment method, same range ═════ -->
+      <div class="rd-card rr-chart">
+        <div class="rr-chart-head">
+          <span class="rr-report-icon is-sm"><i-tabler name="chart-bar" class="icon-16" aria-hidden="true"></i-tabler></span>
+          <h3 class="rd-card-title">{{ 'd3.ride.finance.reports.chartTitle' | translate }}</h3>
+          <span class="rr-hint">{{ dayLabel(from()) }} – {{ dayLabel(to()) }} · {{ 'd3.ride.finance.reports.allZonesCategories' | translate }}</span>
+        </div>
+        @if (summaryStatus() === 'loading' && !summary()) {
+          <div class="rr-bars" aria-hidden="true">
+            @for (s of [1, 2, 3]; track s) { <span class="rd-skel" style="height: 28px"></span> }
+          </div>
+        } @else if (summaryStatus() === 'error' && !summary()) {
+          <p class="rr-muted">{{ 'd3.ride.finance.errors.general' | translate }}
+            <button type="button" class="rd-btn rd-btn-sm rd-btn-link" (click)="loadSummary()">{{ 'd3.ride.finance.retry' | translate }}</button>
+          </p>
+        } @else if (summary()) {
+          <div class="rr-bars" [class.is-reloading]="summaryStatus() === 'loading'">
+            <div class="rr-total">
+              {{ 'd3.ride.finance.reports.total' | translate }} <b>{{ sar(summary()!.money.fareHalalas) }}</b><app-ride-riyal></app-ride-riyal>
+              <span>· {{ 'd3.ride.finance.reports.trips' | translate: { count: summary()!.money.completedTrips } }}</span>
+            </div>
+            @for (m of methodBars(); track m.paymentMethodKey) {
+              <div class="rr-bar-row">
+                <div class="rr-bar-head">
+                  <i class="rr-swatch" [attr.data-method]="m.paymentMethodKey" aria-hidden="true"></i>
+                  <span>{{ methodName(m.paymentMethodKey) }}</span>
+                  <span class="rr-bar-meta">{{ 'd3.ride.finance.reports.trips' | translate: { count: m.completedTrips } }} · {{ percentText(m.share) }}</span>
+                  <b>{{ sar(m.fareHalalas) }}</b>
+                </div>
+                <div class="rr-bar-track"><span class="rr-bar-fill" [attr.data-method]="m.paymentMethodKey" [style.width.%]="m.width"></span></div>
+              </div>
+            } @empty {
+              <p class="rr-muted">{{ 'd3.ride.finance.empty' | translate }}</p>
+            }
+          </div>
+        }
+        <p class="rr-note"><i-tabler name="info-circle" class="icon-14" aria-hidden="true"></i-tabler>{{ 'd3.ride.finance.reports.chartNote' | translate }}</p>
+      </div>
+
+      <p class="rr-note"><i-tabler name="info-circle" class="icon-14" aria-hidden="true"></i-tabler>{{ 'd3.ride.finance.reports.footnote' | translate }}</p>
+    </div>
+  }
+</section>

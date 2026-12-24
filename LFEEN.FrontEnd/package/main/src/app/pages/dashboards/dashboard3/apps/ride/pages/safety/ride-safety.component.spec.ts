@@ -1,7 +1,7 @@
 import { WritableSignal, signal } from '@angular/core';
 import { ComponentFixture, TestBed, discardPeriodicTasks, fakeAsync, tick } from '@angular/core/testing';
 import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
-import { TranslateModule } from '@ngx-translate/core';
+import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { TablerIconsModule } from 'angular-tabler-icons';
 import { ToastrService } from 'ngx-toastr';
 import { BehaviorSubject } from 'rxjs';
@@ -179,6 +179,33 @@ describe('RideSafetyDetailComponent: one report (TAS-3659)', () => {
     expect(component.incident()?.statusKey).toBe('resolved');
     expect(component.detail()?.resolutionNote).toBe('تواصلنا مع الراكبة وانتهت الحالة.');
     expect(component.showResolve()).toBeFalse();
+    discardPeriodicTasks();
+  }));
+
+  it('BUG-4664: the press count takes its plural form, and the actor tag starts with a capital in English', fakeAsync(() => {
+    setup('open');
+    const translate = TestBed.inject(TranslateService);
+    // As in src/assets/i18n/en.json.
+    translate.setTranslation('en', { d3: { ride: { safety: { detail: {
+      presses: { one: 'Button pressed once', other: 'Button pressed {{count}} times' },
+      event: { reported: 'The {{actor}} sent the report' },
+      actor: { rider: 'rider', driver: 'captain', system: 'System', admin: 'Lfeen team' },
+      actorLabel: { rider: 'Rider', driver: 'Captain', system: 'System', admin: 'Lfeen team' },
+    } } } } });
+    translate.use('en');
+    component.load();
+    tick(WAIT);
+    fixture.detectChanges();
+
+    const n = component.incident()!.pressCount;
+    expect(el().querySelector('.rsd-meta')?.textContent).toContain(n === 1 ? 'Button pressed once' : `Button pressed ${n} times`);
+    // The sentence keeps the lower-case word; the tag beside it is a label.
+    const steps = Array.from(el().querySelectorAll('.rsd-step'));
+    const reported = steps.find((s) => s.querySelector('strong')?.textContent?.includes('sent the report'))!;
+    expect(reported.querySelector('strong')?.textContent?.trim()).toMatch(/^The (rider|captain) sent the report$/);
+    const actors = steps.map((s) => s.querySelector('.rsd-actor')?.textContent?.trim()).filter((a): a is string => !!a);
+    expect(actors.length).toBeGreaterThan(0);
+    for (const a of actors) expect(['Rider', 'Captain', 'System', 'Lfeen team']).toContain(a);
     discardPeriodicTasks();
   }));
 

@@ -1,0 +1,56 @@
+@use '../../drivers/drivers-ui' as *;
+
+// TAS-3709 debt limits: three values of the platform limit, then the zones' own limits.
+
+:host { display: flex; flex-direction: column; gap: 16px; }
+
+.rml-head-actions, .rml-row-actions { display: inline-flex; align-items: center; gap: 8px; margin-inline-start: auto; }
+.rml-row-actions { justify-content: flex-end; }
+
+.rml-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+
+.rml-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 18px;
+
+  & + & { border-inline-start: 1px solid $line; }
+  > div { display: flex; flex-direction: column; gap: 4px; }
+  span { color: $sub; font-size: 12.5px; font-weight: 700; }
+  strong { font-size: 22px; font-weight: 900; }
+}
+
+.rml-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border: 1px solid $line;
+  border-radius: 12px;
+  background: $canvas;
+  color: $ink;
+
+  &.is-warn { border-color: $warn-line; background: $warn-soft; color: $warn; }
+  &.is-bad { border-color: $danger-line; background: $danger-soft; color: $danger; }
+}
+
+// TAS-3710: the city list of a new zone limit (same look as the fee rules' selects).
+.rml-select {
+  flex: 1;
+  min-width: 0;
+  height: 42px;
+  padding: 0 10px;
+  border: 0;
+  background: transparent;
+  color: $ink;
+  font: inherit;
+  font-size: 13.5px;
+  outline: none;
+}
+
+@media (max-width: 760px) {
+  .rml-grid { grid-template-columns: 1fr; }
+  .rml-item + .rml-item { border-inline-start: 0; border-top: 1px solid $line; }
+}

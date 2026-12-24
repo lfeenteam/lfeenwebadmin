@@ -153,7 +153,7 @@
             <div class="rtd-card-head rtd-pad">
               <h3 id="rtd-offers" class="rd-card-title">{{ 'd3.ride.trips.detail.offers' | translate }}</h3>
               @if (d.offers.length) {
-                <span class="rd-muted">{{ 'd3.ride.trips.detail.offersSummary' | translate: { n: d.offers.length, waves: offerWaves() } }}</span>
+                <span class="rd-muted">{{ 'd3.ride.trips.detail.offersSummary' | translate: { offers: ('d3.ride.trips.detail.offersCount' | appPlural: d.offers.length), waves: ('d3.ride.trips.detail.wavesCount' | appPlural: offerWaves()) } }}</span>
               }
             </div>
             @if (d.offers.length) {
@@ -194,7 +194,7 @@
             <div class="rtd-fare">
               <strong>{{ fare(d.money?.fareHalalas ?? d.trip.fareHalalas) }}<app-ride-riyal></app-ride-riyal></strong>
               @if (d.money) {
-                <span class="rtd-charged" [class.is-paid]="d.money.charged">{{ (d.money.charged ? 'd3.ride.trips.detail.money.charged' : 'd3.ride.trips.detail.money.notCharged') | translate }}</span>
+                <span class="rtd-charged" [class.is-paid]="d.money.charged">{{ chargeKey() | translate }}</span>
               }
             </div>
             <dl class="rtd-kv">
@@ -202,6 +202,10 @@
               <div><dt>{{ 'd3.ride.trips.detail.payment' | translate }}</dt><dd>{{ text('payment', d.trip.paymentMethod) }}</dd></div>
             </dl>
             @if (d.money; as m) {
+              @if (endedUncharged()) {
+                <!-- BUG-4662: ended without completing, never charged — no breakdown, nothing is owed -->
+                <p class="rd-muted rtd-money-note rtd-ended-uncharged">{{ 'd3.ride.trips.detail.money.endedUnchargedHint' | translate }}</p>
+              } @else {
               <dl class="rtd-kv rtd-money">
                 @if (m.fareExcludingVatHalalas !== null) { <div><dt>{{ 'd3.ride.trips.detail.money.beforeVat' | translate }}</dt><dd>{{ fare(m.fareExcludingVatHalalas) }}</dd></div> }
                 @if (m.vatHalalas !== null) { <div><dt>{{ 'd3.ride.trips.detail.money.vat' | translate }}</dt><dd>{{ fare(m.vatHalalas) }}</dd></div> }
@@ -222,6 +226,7 @@
               </dl>
               @if (!m.charged) {
                 <p class="rd-muted rtd-money-note">{{ 'd3.ride.trips.detail.money.notChargedHint' | translate }}</p>
+              }
               }
             } @else {
               <p class="rd-muted rtd-money-note">{{ 'd3.ride.trips.detail.money.beforeCommission' | translate }}</p>

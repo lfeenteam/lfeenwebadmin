@@ -1,0 +1,311 @@
+<section class="rf" [attr.aria-busy]="status() === 'loading'">
+  @if (status() === 'unavailable' || status() === 'forbidden' || status() === 'error') {
+    <div class="rd-card rd-blocker" role="alert">
+      <span class="rd-blocker-icon" [attr.data-tone]="status()" aria-hidden="true">
+        <i-tabler [name]="status() === 'unavailable' ? 'plug-connected-x' : status() === 'forbidden' ? 'lock' : 'alert-triangle'" class="icon-24"></i-tabler>
+      </span>
+      <h2>{{ 'd3.ride.finance.blocker.' + status() + '.title' | translate }}</h2>
+      <p>{{ 'd3.ride.finance.blocker.' + status() + '.text' | translate }}</p>
+      @if (status() === 'forbidden') {
+        <span class="rf-perm">RideFinance.View</span>
+      } @else {
+        <button type="button" class="rd-btn" (click)="retry()">
+          <i-tabler name="refresh" class="icon-16" aria-hidden="true"></i-tabler>{{ 'd3.ride.finance.retry' | translate }}
+        </button>
+      }
+    </div>
+  } @else {
+    <div class="rf-inner">
+      <!-- ═════ Header ═════ -->
+      <header class="rf-head">
+        <div class="rf-titles">
+          <div class="rf-title-row">
+            <h2 class="rf-title">{{ 'd3.ride.finance.periods.' + query().period | translate }}</h2>
+            @if (localData) { <span class="rd-pill is-warn">{{ 'd3.ride.finance.localData' | translate }}</span> }
+          </div>
+          <p class="rf-subtitle">
+            <i-tabler name="clock" class="icon-14" aria-hidden="true"></i-tabler>
+            <span>{{ rangeText() }}</span><span aria-hidden="true">·</span><span>{{ 'd3.ride.finance.riyadh' | translate }}</span>
+          </p>
+        </div>
+        <div class="rf-head-actions">
+          <div class="rf-seg" role="group" [attr.aria-label]="'d3.ride.finance.periodLabel' | translate">
+            @for (p of periods; track p) {
+              <button type="button" [attr.aria-pressed]="query().period === p" (click)="setPeriod(p)">{{ 'd3.ride.finance.periodsShort.' + p | translate }}</button>
+            }
+          </div>
+          <a class="rd-btn rd-btn-ghost rd-btn-sm" routerLink="../financial-reports">
+            <i-tabler name="download" class="icon-16" aria-hidden="true"></i-tabler>{{ 'd3.ride.finance.toReports' | translate }}
+          </a>
+        </div>
+      </header>
+
+      @if (query().period === 'custom') {
+        <div class="rf-custom">
+          <button type="button" class="rt-pill rt-date-pill rt-pill-sm" [class.is-set]="!!fromText()" [matMenuTriggerFor]="fromMenu" #fromTrigger="matMenuTrigger">
+            <i-tabler name="calendar" class="icon-16" aria-hidden="true"></i-tabler>
+            <span class="rt-pill-caption">{{ 'd3.ride.finance.range.from' | translate }}</span>
+            <span class="rt-pill-value">{{ fromText() ? dayLabel(fromText()) : '—' }}</span>
+          </button>
+          <mat-menu #fromMenu="matMenu" class="single-date-calendar-menu cardWithShadow" yPosition="below">
+            <ng-template matMenuContent>
+              <app-single-date-calendar (click)="$event.stopPropagation()" [value]="fromText() || null" [maxDate]="toText() || today()"
+                                        (dateSelected)="onCustomDate('from', $event); fromTrigger.closeMenu()"></app-single-date-calendar>
+            </ng-template>
+          </mat-menu>
+          <span class="rf-arrow" aria-hidden="true">{{ isEnglish() ? '→' : '←' }}</span>
+          <button type="button" class="rt-pill rt-date-pill rt-pill-sm" [class.is-set]="!!toText()" [matMenuTriggerFor]="toMenu" #toTrigger="matMenuTrigger">
+            <i-tabler name="calendar" class="icon-16" aria-hidden="true"></i-tabler>
+            <span class="rt-pill-caption">{{ 'd3.ride.finance.range.to' | translate }}</span>
+            <span class="rt-pill-value">{{ toText() ? dayLabel(toText()) : '—' }}</span>
+          </button>
+          <mat-menu #toMenu="matMenu" class="single-date-calendar-menu cardWithShadow" yPosition="below">
+            <ng-template matMenuContent>
+              <app-single-date-calendar (click)="$event.stopPropagation()" [value]="toText() || null" [minDate]="fromText() || null" [maxDate]="today()"
+                                        (dateSelected)="onCustomDate('to', $event); toTrigger.closeMenu()"></app-single-date-calendar>
+            </ng-template>
+          </mat-menu>
+          <span class="rd-muted">{{ 'd3.ride.finance.range.included' | translate }}</span>
+        </div>
+      }
+
+      @if (error()?.target === 'filter') {
+        <p class="rd-alert" role="alert">
+          <i-tabler name="alert-triangle" class="icon-16" aria-hidden="true"></i-tabler><span>{{ error()!.message || (error()!.messageKey | translate) }}</span>
+        </p>
+      }
+
+      @if (!data()) {
+        <!-- ═════ First load ═════ -->
+        <div class="rf-hero rf-skeleton" aria-hidden="true">
+          <span class="rd-skel" style="width: 40%; height: 44px"></span>
+          <span class="rd-skel" style="height: 40px"></span>
+        </div>
+        <div class="rf-grid-2" aria-hidden="true">
+          <div class="rd-card rf-skeleton"><span class="rd-skel" style="height: 150px; border-radius: 12px"></span></div>
+          <div class="rd-card rf-skeleton"><span class="rd-skel" style="height: 150px; border-radius: 12px"></span></div>
+        </div>
+      } @else {
+        <div class="rf-body" [class.is-reloading]="status() === 'loading'">
+          <!-- ═════ Headline: Lfeen's commission and where the fare went ═════ -->
+          <div class="rf-hero">
+            <div class="rf-hero-main">
+              <span class="rf-hero-label"><i-tabler name="cash" class="icon-16" aria-hidden="true"></i-tabler>{{ 'd3.ride.finance.hero.label' | translate }}</span>
+              <div class="rf-hero-value"><span>{{ sar(data()!.money.commissionHalalas) }}</span><app-ride-riyal></app-ride-riyal></div>
+              <p class="rf-hero-caption">
+                {{ 'd3.ride.finance.hero.caption' | translate: { trips: data()!.money.completedTrips, share: percentText(figures()!.commissionShare) } }}
+              </p>
+              <span class="rf-rate">
+                {{ 'd3.ride.finance.hero.rate' | translate }} <b>{{ percentText(figures()!.averageCommissionRate) }}</b> {{ 'd3.ride.finance.hero.rateBasis' | translate }}
+              </span>
+            </div>
+            <div class="rf-comp">
+              <div class="rf-comp-title">{{ 'd3.ride.finance.hero.whereTitle' | translate }} <b>{{ sar(data()!.money.fareHalalas) }}</b><app-ride-riyal></app-ride-riyal></div>
+              @if (isEmpty()) {
+                <p class="rf-empty">{{ 'd3.ride.finance.empty' | translate }}</p>
+              } @else {
+                <div class="rf-comp-bar" role="img" [attr.aria-label]="'d3.ride.finance.hero.whereTitle' | translate">
+                  @for (c of composition(); track c.key) {
+                    <span [attr.data-part]="c.key" [style.flex-grow]="c.halalas"
+                          [attr.title]="('d3.ride.finance.hero.parts.' + c.key | translate) + ' · ' + sar(c.halalas) + ' · ' + percentText(c.share)"></span>
+                  }
+                </div>
+              }
+              <div class="rf-comp-keys">
+                @for (c of composition(); track c.key) {
+                  <div>
+                    <span class="rf-key"><i class="rf-swatch" [attr.data-part]="c.key" aria-hidden="true"></i>{{ 'd3.ride.finance.hero.parts.' + c.key | translate }}</span>
+                    <b class="rf-key-value">{{ sar(c.halalas) }}</b>
+                    <span class="rf-key-share">{{ 'd3.ride.finance.hero.ofFare' | translate: { share: percentText(c.share) } }}</span>
+                  </div>
+                }
+              </div>
+            </div>
+          </div>
+
+          <!-- ═════ Needs attention ═════ -->
+          <div class="rf-attn">
+            <a class="rf-attn-item" routerLink="../financial-reports" [queryParams]="{ report: 'ledger' }">
+              <span class="rf-attn-icon"><i-tabler name="user" class="icon-16" aria-hidden="true"></i-tabler></span>
+              <span class="rf-attn-text">
+                <b>{{ 'd3.ride.finance.attention.driversOwing' | translate: { count: data()!.ledger.driversOwing } }}</b>
+                <span>{{ sar(data()!.ledger.owedByDriversHalalas) }} {{ 'd3.ride.currency' | translate }} · {{ 'd3.ride.finance.now' | translate }}</span>
+              </span>
+              <i-tabler name="chevron-left" class="icon-16 rf-attn-go rd-flip" aria-hidden="true"></i-tabler>
+            </a>
+            <a class="rf-attn-item" routerLink="../financial-reports" [queryParams]="{ report: 'payments' }">
+              <span class="rf-attn-icon"><i-tabler name="alert-triangle" class="icon-16" aria-hidden="true"></i-tabler></span>
+              <span class="rf-attn-text">
+                <b>{{ 'd3.ride.finance.attention.failedLinks' | translate: { count: data()!.electronicPayments.failedCount } }}</b>
+                <span>{{ sar(data()!.electronicPayments.failedHalalas) }} {{ 'd3.ride.currency' | translate }} · {{ 'd3.ride.finance.inPeriod' | translate }}</span>
+              </span>
+              <i-tabler name="chevron-left" class="icon-16 rf-attn-go rd-flip" aria-hidden="true"></i-tabler>
+            </a>
+            <a class="rf-attn-item" routerLink="../financial-reports" [queryParams]="{ report: 'rider-debts' }">
+              <span class="rf-attn-icon"><i-tabler name="receipt" class="icon-16" aria-hidden="true"></i-tabler></span>
+              <span class="rf-attn-text">
+                <b>{{ 'd3.ride.finance.attention.riderDebts' | translate: { count: data()!.riderDebts.openCount } }}</b>
+                <span>{{ sar(data()!.riderDebts.openAmountHalalas) }} {{ 'd3.ride.currency' | translate }} · {{ 'd3.ride.finance.now' | translate }}</span>
+              </span>
+              <i-tabler name="chevron-left" class="icon-16 rf-attn-go rd-flip" aria-hidden="true"></i-tabler>
+            </a>
+          </div>
+
+          <div class="rf-grid-2 is-wide">
+            <!-- ═════ By payment method ═════ -->
+            <div class="rd-card rf-card">
+              <div class="rf-card-head">
+                <span class="rf-card-icon"><i-tabler name="chart-pie" class="icon-16" aria-hidden="true"></i-tabler></span>
+                <h3 class="rd-card-title">{{ 'd3.ride.finance.methods.title' | translate }}</h3>
+                <span class="rf-hint">{{ 'd3.ride.finance.methods.hint' | translate }}</span>
+              </div>
+              <div class="rf-methods">
+                <div class="rf-donut">
+                  <svg viewBox="0 0 156 156" aria-hidden="true">
+                    <circle cx="78" cy="78" r="62" class="rf-track"></circle>
+                    @for (a of donut(); track a.key) {
+                      <circle cx="78" cy="78" r="62" class="rf-arc" [attr.data-method]="a.key" [attr.stroke-dasharray]="a.dash" [attr.stroke-dashoffset]="a.offset"><title>{{ a.title }}</title></circle>
+                    }
+                  </svg>
+                  <div class="rf-donut-center"><b>{{ data()!.money.completedTrips.toLocaleString('en-US') }}</b><span>{{ 'd3.ride.finance.methods.trips' | translate }}</span></div>
+                </div>
+                <table class="rf-table">
+                  <thead>
+                    <tr>
+                      <th scope="col">{{ 'd3.ride.finance.methods.cols.method' | translate }}</th>
+                      <th scope="col">{{ 'd3.ride.finance.methods.cols.trips' | translate }}</th>
+                      <th scope="col">{{ 'd3.ride.finance.methods.cols.fare' | translate }}</th>
+                      <th scope="col">{{ 'd3.ride.finance.methods.cols.commission' | translate }}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @for (m of methods(); track m.paymentMethodKey) {
+                      <tr>
+                        <td>
+                          <span class="rf-method"><i class="rf-swatch" [attr.data-method]="m.paymentMethodKey" aria-hidden="true"></i>{{ methodName(m.paymentMethodKey) }}<span class="rf-share">{{ percentText(m.share) }}</span></span>
+                          @if (m.holder) { <span class="rf-holder">{{ 'd3.ride.finance.methods.holder.' + m.holder | translate }}</span> }
+                        </td>
+                        <td>{{ m.completedTrips.toLocaleString('en-US') }}</td>
+                        <td>{{ sar(m.fareHalalas) }}</td>
+                        <td>{{ sar(m.commissionHalalas) }}</td>
+                      </tr>
+                    } @empty {
+                      <tr><td colspan="4" class="rf-empty-cell">{{ 'd3.ride.finance.empty' | translate }}</td></tr>
+                    }
+                  </tbody>
+                  @if (methods().length) {
+                    <tfoot>
+                      <tr>
+                        <td>{{ 'd3.ride.finance.methods.total' | translate }}</td>
+                        <td>{{ data()!.money.completedTrips.toLocaleString('en-US') }}</td>
+                        <td>{{ sar(data()!.money.fareHalalas) }}</td>
+                        <td>{{ sar(data()!.money.commissionHalalas) }}</td>
+                      </tr>
+                    </tfoot>
+                  }
+                </table>
+              </div>
+            </div>
+
+            <!-- ═════ Payment links of the period ═════ -->
+            <div class="rd-card rf-card">
+              <div class="rf-card-head">
+                <span class="rf-card-icon"><i-tabler name="link" class="icon-16" aria-hidden="true"></i-tabler></span>
+                <h3 class="rd-card-title">{{ 'd3.ride.finance.payments.title' | translate }}</h3>
+                <span class="rf-hint">{{ 'd3.ride.finance.payments.hint' | translate }}</span>
+              </div>
+              <div class="rf-links">
+                <div class="rf-ring">
+                  <svg viewBox="0 0 124 124" aria-hidden="true">
+                    <circle cx="62" cy="62" r="50" class="rf-track is-thin"></circle>
+                    @for (a of ring(); track a.key) {
+                      <circle cx="62" cy="62" r="50" class="rf-arc is-thin" [attr.data-status]="a.key" [attr.stroke-dasharray]="a.dash" [attr.stroke-dashoffset]="a.offset"><title>{{ a.title }}</title></circle>
+                    }
+                  </svg>
+                  <div class="rf-donut-center"><b>{{ percentText(figures()!.paidRate) }}</b><span>{{ 'd3.ride.finance.payments.paidRate' | translate }}</span></div>
+                </div>
+                <ul class="rf-link-list">
+                  @for (r of paymentRows(); track r.key) {
+                    <li>
+                      <span class="rf-status" [attr.data-status]="r.key"><i-tabler [name]="r.icon" class="icon-14" aria-hidden="true"></i-tabler>{{ 'd3.ride.finance.payments.' + r.key | translate }}</span>
+                      <span class="rf-link-amount"><b>{{ sar(r.amount) }}</b><span>{{ 'd3.ride.finance.payments.count' | translate: { count: r.count } }}</span></span>
+                    </li>
+                  }
+                </ul>
+              </div>
+              <p class="rf-note"><i-tabler name="info-circle" class="icon-14" aria-hidden="true"></i-tabler>{{ 'd3.ride.finance.payments.failedNote' | translate }}</p>
+            </div>
+          </div>
+
+          <!-- ═════ As of now ═════ -->
+          <div class="rf-now">
+            <span class="rf-now-tag"><i-tabler name="clock" class="icon-14" aria-hidden="true"></i-tabler>{{ 'd3.ride.finance.now' | translate }}</span>
+            <span>{{ 'd3.ride.finance.nowNote' | translate }}</span>
+          </div>
+
+          <div class="rf-grid-2">
+            <!-- Captains' ledgers -->
+            <div class="rd-card rf-card">
+              <div class="rf-card-head">
+                <span class="rf-card-icon"><i-tabler name="scale" class="icon-16" aria-hidden="true"></i-tabler></span>
+                <h3 class="rd-card-title">{{ 'd3.ride.finance.ledger.title' | translate }}</h3>
+                <a class="rd-btn rd-btn-ghost rd-btn-sm rf-card-action" routerLink="../financial-reports" [queryParams]="{ report: 'ledger' }">{{ 'd3.ride.finance.ledger.export' | translate }}</a>
+              </div>
+              <div class="rf-net">
+                <span class="rf-net-label">{{ 'd3.ride.finance.ledger.net' | translate }}</span>
+                <span class="rf-net-value">{{ sar(ledgerNet().abs) }}<app-ride-riyal></app-ride-riyal></span>
+                <span class="rf-net-tag">{{ 'd3.ride.finance.ledger.' + ledgerNet().key | translate }}</span>
+              </div>
+              <div class="rf-div">
+                <div class="rf-div-side is-by">
+                  <span class="rf-div-head">{{ 'd3.ride.finance.ledger.owedBy' | translate }}</span>
+                  <div class="rf-div-track"><span class="rf-div-bar" [style.width.%]="ledgerBars().by" [attr.title]="sar(data()!.ledger.owedByDriversHalalas)"></span></div>
+                  <span class="rf-div-value"><b>{{ sar(data()!.ledger.owedByDriversHalalas) }}</b><span>{{ 'd3.ride.finance.ledger.driversOwing' | translate: { count: data()!.ledger.driversOwing } }}</span></span>
+                </div>
+                <div class="rf-div-side is-to">
+                  <span class="rf-div-head">{{ 'd3.ride.finance.ledger.owedTo' | translate }}</span>
+                  <div class="rf-div-track"><span class="rf-div-bar" [style.width.%]="ledgerBars().to" [attr.title]="sar(data()!.ledger.owedToDriversHalalas)"></span></div>
+                  <span class="rf-div-value"><b>{{ sar(data()!.ledger.owedToDriversHalalas) }}</b><span>{{ 'd3.ride.finance.ledger.driversOwed' | translate: { count: data()!.ledger.driversOwed } }}</span></span>
+                </div>
+              </div>
+              <p class="rf-note"><i-tabler name="info-circle" class="icon-14" aria-hidden="true"></i-tabler>{{ 'd3.ride.finance.ledger.note' | translate }}</p>
+            </div>
+
+            <!-- Riders' open debts -->
+            <div class="rd-card rf-card">
+              <div class="rf-card-head">
+                <span class="rf-card-icon"><i-tabler name="receipt" class="icon-16" aria-hidden="true"></i-tabler></span>
+                <h3 class="rd-card-title">{{ 'd3.ride.finance.debts.title' | translate }}</h3>
+                <span class="rf-hint">{{ 'd3.ride.finance.debts.hint' | translate }}</span>
+              </div>
+              <div class="rf-debt-total">
+                <b>{{ sar(data()!.riderDebts.openAmountHalalas) }}<app-ride-riyal></app-ride-riyal></b>
+                <span class="rd-pill is-plain">{{ 'd3.ride.finance.debts.count' | translate: { count: data()!.riderDebts.openCount } }}</span>
+              </div>
+              <div class="rf-bars">
+                @for (r of debtBars(); track r.reasonKey) {
+                  <div class="rf-bar-row">
+                    <div class="rf-bar-head">
+                      <span>{{ reasonName(r.reasonKey) }}</span>
+                      <span class="rf-bar-count">{{ 'd3.ride.finance.debts.count' | translate: { count: r.count } }}</span>
+                      <b>{{ sar(r.amountHalalas) }}</b>
+                    </div>
+                    <div class="rf-bar-track"><span class="rf-bar-fill" [style.width.%]="r.width" [attr.title]="percentText(r.share)"></span></div>
+                    @if (reasonHint(r.reasonKey)) { <span class="rf-bar-hint">{{ reasonHint(r.reasonKey) }}</span> }
+                  </div>
+                } @empty {
+                  <p class="rf-empty">{{ 'd3.ride.finance.debts.none' | translate }}</p>
+                }
+              </div>
+            </div>
+          </div>
+
+          <p class="rf-note rf-foot">
+            <i-tabler name="info-circle" class="icon-14" aria-hidden="true"></i-tabler>
+            <span>{{ 'd3.ride.finance.footnote' | translate }}@if (generatedText()) { · {{ generatedText() }} }</span>
+          </p>
+        </div>
+      }
+    </div>
+  }
+</section>

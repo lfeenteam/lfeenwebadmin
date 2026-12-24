@@ -15,6 +15,12 @@ export type RideTripStatusKey = (typeof RIDE_TRIP_STATUSES)[number];
 /** Trips still running (the `live` group). */
 export const RIDE_TRIP_LIVE_STATUSES: readonly string[] = ['requested', 'searching', 'assigned', 'arriving', 'arrived', 'in_progress'];
 
+/**
+ * BUG-4662: statuses where the trip ended without completing. Uncharged, such a trip will never
+ * be charged, so the money card says so and hides the fare breakdown (nothing is owed).
+ */
+export const RIDE_TRIP_UNCOMPLETED_END_STATUSES: readonly string[] = ['no_captain', 'expired', 'cancelled', 'no_show', 'emergency_ended'];
+
 /** Statuses an emergency end is allowed from (a captain is attached). */
 export const RIDE_TRIP_EMERGENCY_STATUSES: readonly string[] = ['assigned', 'arriving', 'arrived', 'in_progress'];
 

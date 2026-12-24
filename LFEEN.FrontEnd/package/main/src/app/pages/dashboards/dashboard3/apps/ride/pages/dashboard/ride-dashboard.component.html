@@ -45,7 +45,7 @@
               <span class="ride-kpi-foot">{{ 'd3.ride.dashboard.kpis.noTripsInPeriod' | translate }}</span>
             } @else {
               <span class="ride-kpi-value" dir="ltr">
-                {{ card.value }}@if (card.key === 'lfeen_commission') {<small> {{ 'd3.ride.currency' | translate }}</small>}
+                {{ card.value }}@if (card.key === 'lfeen_commission') {<small><app-ride-riyal></app-ride-riyal></small>}
               </span>
               <span class="ride-kpi-foot">
                 @if (card.delta) {
@@ -151,7 +151,7 @@
                   <td>{{ t.driver?.name || '—' }}</td>
                   <!-- Negotiated fares aren't built yet: every trip is a fixed price for now. -->
                   <td><span class="ride-tag">{{ 'd3.ride.dashboard.trips.pricing.fixed' | translate }}</span></td>
-                  <td class="ride-num">{{ t.fare.toFixed(2) }} {{ 'd3.ride.currency' | translate }}</td>
+                  <td class="ride-num">{{ t.fare.toFixed(2) }}<app-ride-riyal></app-ride-riyal></td>
                   <td><span class="ride-chip" [attr.data-tone]="tripTone(t.statusKey)">{{ t.statusText }}</span></td>
                   <td class="ride-num" dir="ltr">{{ t.createdAtUtc | date: 'HH:mm' }}</td>
                 </tr>

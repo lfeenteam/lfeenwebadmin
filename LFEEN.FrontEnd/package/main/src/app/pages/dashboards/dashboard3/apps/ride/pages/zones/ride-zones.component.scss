@@ -1119,6 +1119,8 @@ i-tabler {
   font-size: 13.5px;
   transition: border-color 0.2s ease, box-shadow 0.2s ease;
 
+  // BUG-4666: no rule here left the browser default (#757575, 4.30:1 light / 4.19:1 dark on the search's canvas).
+  &::placeholder { color: $faint; }
   &:hover { border-color: $line-strong; }
   &:focus { outline: none; border-color: $ink; box-shadow: var(--d3-focus-ring); }
   &.is-bad { border-color: var(--d3-danger-text); background: var(--d3-red-50); }

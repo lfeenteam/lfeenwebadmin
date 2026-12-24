@@ -6,7 +6,7 @@ import { RIDE_SAFETY_RULES } from '../../interfaces/ride-safety.model';
 /** A fixed value in words (role, status, location source, outcome, driver reason, actor); the key itself when untranslated. */
 export function rideSafetyText(
   translate: TranslateService,
-  group: 'role' | 'status' | 'source' | 'outcome' | 'outcomeHint' | 'driverReason' | 'detail.actor',
+  group: 'role' | 'status' | 'source' | 'outcome' | 'outcomeHint' | 'driverReason' | 'detail.actor' | 'detail.actorLabel',
   key: string | null | undefined,
 ): string {
   if (!key) return '—';

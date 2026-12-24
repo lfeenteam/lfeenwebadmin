@@ -1,7 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed, discardPeriodicTasks, fakeAsync, flush, tick } from '@angular/core/testing';
 import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
-import { TranslateModule } from '@ngx-translate/core';
+import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { TablerIconsModule } from 'angular-tabler-icons';
 import { BehaviorSubject, of, throwError } from 'rxjs';
 import { delay, map } from 'rxjs/operators';
@@ -277,6 +277,40 @@ describe('RideDriversComponent (TAS-3518)', () => {
     expect(el().querySelector('.rd-blocker')).not.toBeNull();
     expect(el().querySelector('.rdl-cards')).toBeNull();
     flush();
+  }));
+
+  it('BUG-4664: the relative time takes the plural form of its number (ar and en)', fakeAsync(() => {
+    setup();
+    const translate = TestBed.inject(TranslateService);
+    // As in src/assets/i18n/ar.json and en.json.
+    translate.setTranslation('ar', { d3: { ride: { drivers: { time: {
+      minutes: { one: 'قبل دقيقة', two: 'قبل دقيقتين', few: 'قبل {{count}} دقائق', many: 'قبل {{count}} دقيقة', other: 'قبل {{count}} دقيقة' },
+      hours: { one: 'قبل ساعة', two: 'قبل ساعتين', few: 'قبل {{count}} ساعات', many: 'قبل {{count}} ساعة', other: 'قبل {{count}} ساعة' },
+      days: { one: 'قبل يوم', two: 'قبل يومين', few: 'قبل {{count}} أيام', many: 'قبل {{count}} يومًا', other: 'قبل {{count}} يوم' },
+    } } } } });
+    translate.setTranslation('en', { d3: { ride: { drivers: { time: {
+      minutes: { one: '1 min ago', other: '{{count}} min ago' },
+      hours: { one: '1 hour ago', other: '{{count}} hours ago' },
+      days: { one: '1 day ago', other: '{{count}} days ago' },
+    } } } } });
+    const before = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
+
+    translate.use('ar');
+    expect(component.ago(before(1))).toBe('قبل دقيقة');
+    expect(component.ago(before(5))).toBe('قبل 5 دقائق');
+    expect(component.ago(before(60))).toBe('قبل ساعة');
+    expect(component.ago(before(120))).toBe('قبل ساعتين');
+    expect(component.ago(before(180))).toBe('قبل 3 ساعات');
+    expect(component.ago(before(11 * 60))).toBe('قبل 11 ساعة');
+    expect(component.ago(before(48 * 60))).toBe('قبل يومين');
+    expect(component.ago(before(5 * 24 * 60))).toBe('قبل 5 أيام');
+
+    translate.use('en');
+    expect(component.ago(before(60))).toBe('1 hour ago');
+    expect(component.ago(before(120))).toBe('2 hours ago');
+    expect(component.ago(before(48 * 60))).toBe('2 days ago');
+    flush();
+    discardPeriodicTasks();
   }));
 
   it('shows the no-permission state on 403', fakeAsync(() => {

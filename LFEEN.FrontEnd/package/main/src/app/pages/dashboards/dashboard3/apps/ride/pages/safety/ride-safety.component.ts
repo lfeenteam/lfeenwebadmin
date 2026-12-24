@@ -2,6 +2,7 @@ import { Component, DestroyRef, OnInit, computed, effect, inject, signal, untrac
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Params, Router } from '@angular/router';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { AppPluralPipe } from 'src/app/pipes/app-plural.pipe';
 import { TablerIconsModule } from 'angular-tabler-icons';
 import { ToastrService } from 'ngx-toastr';
 import { Subscription } from 'rxjs';
@@ -38,7 +39,7 @@ export function readSafetyState(p: Params): { status: RideSafetyFilter; page: nu
 @Component({
   selector: 'app-ride-safety',
   standalone: true,
-  imports: [TranslateModule, TablerIconsModule],
+  imports: [TranslateModule, AppPluralPipe, TablerIconsModule],
   templateUrl: './ride-safety.component.html',
   styleUrl: './ride-safety.component.scss',
 })

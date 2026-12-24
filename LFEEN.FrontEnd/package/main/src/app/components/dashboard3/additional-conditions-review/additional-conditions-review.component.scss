@@ -95,7 +95,7 @@
 
   &--pending  { color: var(--d3-amber-700); background: var(--d3-amber-50); }
   &--update   { color: var(--d3-blue-700); background: var(--d3-blue-50); }
-  &--approved { color: var(--d3-emerald-600); background: var(--d3-emerald-50); }
+  &--approved { color: var(--d3-success-text); background: var(--d3-emerald-50); }
   &--rejected { color: var(--d3-danger-text); background: var(--d3-red-50); }
   &--muted    { color: var(--d3-ink-600); background: var(--d3-ink-100); }
   &--visible  { color: var(--d3-ink-900); background: var(--d3-ink-50); }

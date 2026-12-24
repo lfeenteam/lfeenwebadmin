@@ -1,0 +1,313 @@
+import { HttpErrorResponse } from '@angular/common/http';
+import { signal } from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
+import { TranslateModule } from '@ngx-translate/core';
+import { TablerIconsModule } from 'angular-tabler-icons';
+import { ToastrService } from 'ngx-toastr';
+import { BehaviorSubject, of, throwError } from 'rxjs';
+import { LoginService } from '../../../../services/login/login.service';
+import { RideDriverLedger, RideRiderDebt, RideRiderDebtList } from '../../interfaces/ride-money.model';
+import { RideMoneyApi, RideMoneyOptions } from '../../services/ride-money.service';
+import { RideMoneyDebtsComponent } from './debts/ride-money-debts.component';
+import { RideDriverLedgerComponent } from './ledger/ride-driver-ledger.component';
+import { RideMoneyDriversComponent } from './drivers/ride-money-drivers.component';
+import { RideMoneyLimitsComponent } from './limits/ride-money-limits.component';
+
+const debt = (o: Partial<RideRiderDebt> = {}): RideRiderDebt => ({
+  debtId: 'r1', tripId: 't1', statusKey: 'disputed', statusText: 'قيد المراجعة', reasonKey: 'cancellation_fee', reasonText: 'رسم إلغاء',
+  amountHalalas: 1000, paidHalalas: 400, remainingHalalas: 600, tripFareHalalas: null, cashCollectedHalalas: null,
+  pickupAddress: 'أ', dropoffAddress: 'ب', tripEndedAtUtc: null, disputeReasonKey: 'driver_late', createdAtUtc: '2026-12-18T07:12:00Z',
+  settledAtUtc: null, disputeNote: null, decision: null, payments: [], ...o,
+});
+const list = (d: RideRiderDebt): RideRiderDebtList => ({
+  items: [d], page: 1, pageSize: 20, totalCount: 1, hasMore: false,
+  counts: { outstanding: 1, open: 0, disputed: 1, paid: 0, waived: 0, all: 1 },
+});
+const ledger = (o: Partial<RideDriverLedger> = {}): RideDriverLedger => ({
+  debt: {
+    balanceHalalas: -4520, owesHalalas: 4520, statusKey: 'ok', statusText: null, firstLimitHalalas: 7500, secondLimitHalalas: 15000,
+    warningFromHalalas: 6000, maxDebtAgeDays: 7, oldestUnpaidAtUtc: null, onlineBlockedFromUtc: null, cashTripsAllowed: true,
+    mayBeOnline: true, unpaidReportsLast30Days: 0, isFlagged: false,
+  },
+  entries: { items: [], page: 1, pageSize: 20, totalCount: 0, hasMore: false },
+  alreadyRecorded: false,
+  ...o,
+});
+
+function makeApi() {
+  return jasmine.createSpyObj<RideMoneyApi>('RideMoneyApi', [
+    'drivers', 'ledger', 'addPayment', 'addAdjustment', 'riderDebts', 'riderDebt', 'payRiderDebt', 'decideRiderDebt',
+    'limits', 'savePlatformLimit', 'saveZoneLimit', 'removeZoneLimit', 'feeRules', 'createFeeRule', 'options',
+  ]);
+}
+
+describe('RideMoneyDebtsComponent (TAS-3709): payment and decision', () => {
+  let fixture: ComponentFixture<RideMoneyDebtsComponent>;
+  let api: jasmine.SpyObj<RideMoneyApi>;
+  let toastr: jasmine.SpyObj<ToastrService>;
+  const el = (): HTMLElement => fixture.nativeElement;
+
+  function setup(perms = ['RideFinance.View', 'RideFinance.Manage'], d = debt()) {
+    api = makeApi();
+    api.riderDebts.and.returnValue(of(list(d)));
+    api.riderDebt.and.returnValue(of(d));
+    toastr = jasmine.createSpyObj<ToastrService>('ToastrService', ['success', 'warning', 'info', 'error']);
+    TestBed.configureTestingModule({
+      imports: [RideMoneyDebtsComponent, TranslateModule.forRoot(), TablerIconsModule.pick({})],
+      providers: [
+        { provide: RideMoneyApi, useValue: api },
+        { provide: LoginService, useValue: { permissions: signal(perms) } },
+        { provide: ToastrService, useValue: toastr },
+        { provide: ActivatedRoute, useValue: { queryParamMap: new BehaviorSubject(convertToParamMap({ tab: 'debts' })) } },
+        { provide: Router, useValue: { navigate: jasmine.createSpy('navigate'), navigateByUrl: jasmine.createSpy('navigateByUrl'), url: '/ar/d3/ride/money' } },
+      ],
+    });
+    fixture = TestBed.createComponent(RideMoneyDebtsComponent);
+    fixture.detectChanges();
+  }
+
+  it('shows the counts on the tabs and the first debt beside the list', () => {
+    setup();
+    expect(api.riderDebts).toHaveBeenCalledWith('outstanding', 1, 20);
+    expect(el().querySelectorAll('.rmd-row').length).toBe(1);
+    expect(el().querySelector('.rmd-detail')).not.toBeNull();
+    expect(api.riderDebt).toHaveBeenCalledWith('r1');
+  });
+
+  it('refuses a reduction below what the rider paid without calling the API', () => {
+    setup();
+    const c = fixture.componentInstance;
+    c.openForm('decide');
+    c.pickDecision('reduce');
+    c.amount.set('3');
+    c.note.set('راجعنا السجل');
+    c.submitDecision();
+    expect(c.amountError()).toBe('d3.ride.money.errors.belowPaidLocal');
+    expect(api.decideRiderDebt).not.toHaveBeenCalled();
+  });
+
+  it('sends a reduction as the full right amount, and shows the server message of RIDER_DEBT_BELOW_PAID under the amount', () => {
+    setup();
+    const c = fixture.componentInstance;
+    api.decideRiderDebt.and.returnValue(throwError(() => new HttpErrorResponse({
+      status: 400, error: { errorCode: 'RIDER_DEBT_BELOW_PAID', message: 'دفع الراكب 10.00 ر.س من هذا الدين.', data: { paidHalalas: 1000 } },
+    })));
+    c.openForm('decide');
+    c.pickDecision('reduce');
+    c.amount.set('5');
+    c.note.set('n');
+    c.submitDecision();
+    expect(api.decideRiderDebt).toHaveBeenCalledWith('r1', { decision: 'reduce', amountHalalas: 500, note: 'n' });
+    expect(c.amountError()).toBe('دفع الراكب 10.00 ر.س من هذا الدين.');
+    expect(c.form()).toBe('decide');
+  });
+
+  it('upholds without an amount; the note is required', () => {
+    setup();
+    const c = fixture.componentInstance;
+    api.decideRiderDebt.and.returnValue(of({ debt: debt({ statusKey: 'open' }), alreadyRecorded: false }));
+    c.openForm('decide');
+    c.submitDecision();
+    expect(c.noteError()).toBe('d3.ride.money.errors.noteRequired');
+    c.note.set('صحيح');
+    c.submitDecision();
+    expect(api.decideRiderDebt).toHaveBeenCalledWith('r1', { decision: 'uphold', note: 'صحيح' });
+    expect(c.form()).toBeNull();
+    expect(toastr.success).toHaveBeenCalled();
+  });
+
+  it('refuses a payment above what remains', () => {
+    setup();
+    const c = fixture.componentInstance;
+    c.openForm('pay');
+    expect(c.amount()).toBe('6.00');
+    c.amount.set('7');
+    c.submitPayment();
+    expect(c.amountError()).toBe('d3.ride.money.errors.overRemaining');
+    expect(api.payRiderDebt).not.toHaveBeenCalled();
+  });
+
+  it('hides the buttons without RideFinance.Manage', () => {
+    setup(['RideFinance.View']);
+    expect(el().querySelector('.rmd-actions')).toBeNull();
+  });
+});
+
+const zonesOptions = {
+  zones: [
+    { code: 'riyadh', nameAr: 'الرياض', nameEn: 'Riyadh' },
+    { code: 'jeddah', nameAr: 'جدة', nameEn: 'Jeddah' },
+  ],
+  categories: [],
+};
+
+describe('RideMoneyDriversComponent (TAS-3710): city and oldest unpaid', () => {
+  let fixture: ComponentFixture<RideMoneyDriversComponent>;
+  let api: jasmine.SpyObj<RideMoneyApi>;
+
+  function setup(options: unknown = zonesOptions) {
+    api = makeApi();
+    api.drivers.and.returnValue(of({
+      items: [{
+        driverId: 'd1', name: 'أحمد', cityCode: 'riyadh', balanceHalalas: -522, owesHalalas: 522,
+        oldestUnpaidAtUtc: '2026-12-15T09:00:00Z', statusKey: 'ok', isFlagged: false, unpaidReportsLast30Days: 0,
+      }],
+      page: 1, pageSize: 20, totalCount: 1, hasMore: false,
+    }));
+    api.options.and.returnValue(options === 'fail' ? throwError(() => new HttpErrorResponse({ status: 403 })) : of(options as RideMoneyOptions));
+    TestBed.configureTestingModule({
+      imports: [RideMoneyDriversComponent, TranslateModule.forRoot(), TablerIconsModule.pick({})],
+      providers: [
+        { provide: RideMoneyApi, useValue: api },
+        { provide: ActivatedRoute, useValue: { queryParamMap: new BehaviorSubject(convertToParamMap({})) } },
+        { provide: Router, useValue: { navigate: jasmine.createSpy('navigate') } },
+      ],
+    });
+    fixture = TestBed.createComponent(RideMoneyDriversComponent);
+    fixture.detectChanges();
+  }
+
+  it('shows the city by name and the oldest unpaid date', () => {
+    setup();
+    const cells = Array.from(fixture.nativeElement.querySelectorAll('tbody tr td') as NodeListOf<HTMLElement>).map((td) => td.textContent!.trim());
+    expect(cells).toContain('الرياض');
+    expect(cells.some((c) => c.includes('2026'))).toBeTrue();
+  });
+
+  it('still opens without the zones list (shows the city code)', () => {
+    setup('fail');
+    expect(fixture.componentInstance.status()).toBe('ready');
+    expect(fixture.componentInstance.city('riyadh')).toBe('riyadh');
+  });
+});
+
+describe('RideMoneyLimitsComponent (TAS-3710): zone limit by city', () => {
+  let fixture: ComponentFixture<RideMoneyLimitsComponent>;
+  let api: jasmine.SpyObj<RideMoneyApi>;
+  const limits = {
+    platform: { firstLimitHalalas: 7500, secondLimitHalalas: 15000, maxDebtAgeDays: 7, isDefault: true, warningPercent: 80 },
+    zones: [{ zoneCode: 'jeddah', firstLimitHalalas: 5000, secondLimitHalalas: 10000, maxDebtAgeDays: 5 }],
+  };
+
+  function setup(options: unknown = zonesOptions) {
+    api = makeApi();
+    api.limits.and.returnValue(of(limits));
+    api.options.and.returnValue(options === 'fail' ? throwError(() => new HttpErrorResponse({ status: 403 })) : of(options as RideMoneyOptions));
+    api.saveZoneLimit.and.returnValue(of(limits));
+    TestBed.configureTestingModule({
+      imports: [RideMoneyLimitsComponent, TranslateModule.forRoot(), TablerIconsModule.pick({})],
+      providers: [
+        { provide: RideMoneyApi, useValue: api },
+        { provide: LoginService, useValue: { permissions: signal(['RideFinance.View', 'RideFinance.Manage']) } },
+        { provide: ToastrService, useValue: jasmine.createSpyObj<ToastrService>('ToastrService', ['success', 'error']) },
+      ],
+    });
+    fixture = TestBed.createComponent(RideMoneyLimitsComponent);
+    fixture.detectChanges();
+  }
+
+  it('lists only the cities without their own limit, and saves the chosen one', () => {
+    setup();
+    const c = fixture.componentInstance;
+    expect(c.freeZones().map((z) => z.code)).toEqual(['riyadh']);
+    c.edit('');
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('select#rml-zone')).not.toBeNull();
+    c.save();
+    expect(c.errors().zone).toBe('d3.ride.money.errors.zoneRequired');
+    expect(api.saveZoneLimit).not.toHaveBeenCalled();
+    c.zoneCode.set('riyadh');
+    c.save();
+    expect(api.saveZoneLimit).toHaveBeenCalledWith('riyadh', { firstLimitHalalas: 7500, secondLimitHalalas: 15000, maxDebtAgeDays: 7 });
+  });
+
+  it('shows the city name in the table', () => {
+    setup();
+    expect(fixture.nativeElement.querySelector('tbody').textContent).toContain('جدة');
+  });
+
+  it('falls back to typing the code without the zones list', () => {
+    setup('fail');
+    const c = fixture.componentInstance;
+    c.edit('');
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('input#rml-zone')).not.toBeNull();
+    expect(fixture.nativeElement.querySelector('select#rml-zone')).toBeNull();
+  });
+});
+
+describe('RideDriverLedgerComponent (TAS-3709): payment and adjustment', () => {
+  let fixture: ComponentFixture<RideDriverLedgerComponent>;
+  let api: jasmine.SpyObj<RideMoneyApi>;
+  let toastr: jasmine.SpyObj<ToastrService>;
+
+  function setup() {
+    api = makeApi();
+    api.ledger.and.returnValue(of(ledger()));
+    toastr = jasmine.createSpyObj<ToastrService>('ToastrService', ['success', 'warning', 'info', 'error']);
+    TestBed.configureTestingModule({
+      imports: [RideDriverLedgerComponent, TranslateModule.forRoot(), TablerIconsModule.pick({})],
+      providers: [
+        { provide: RideMoneyApi, useValue: api },
+        { provide: LoginService, useValue: { permissions: signal(['RideFinance.View', 'RideFinance.Manage']) } },
+        { provide: ToastrService, useValue: toastr },
+        { provide: ActivatedRoute, useValue: { paramMap: new BehaviorSubject(convertToParamMap({ driverId: 'd1' })) } },
+        { provide: Router, useValue: { navigateByUrl: jasmine.createSpy(), url: '/ar/d3/ride/money/captains/d1', getCurrentNavigation: () => null } },
+      ],
+    });
+    fixture = TestBed.createComponent(RideDriverLedgerComponent);
+    fixture.detectChanges();
+  }
+
+  it('loads the ledger of the captain in the URL', () => {
+    setup();
+    expect(api.ledger).toHaveBeenCalledWith('d1', 1, 20);
+    expect(fixture.nativeElement.querySelector('.rdl-hero')).not.toBeNull();
+  });
+
+  it('keeps the same requestId when a failed payment is sent again, and a new one for a new form', () => {
+    setup();
+    const c = fixture.componentInstance;
+    api.addPayment.and.returnValue(throwError(() => new HttpErrorResponse({ status: 0 })));
+    c.openForm('payment');
+    const id = c.requestId();
+    c.amount.set('150');
+    c.submit();
+    c.submit();
+    expect(api.addPayment.calls.count()).toBe(2);
+    expect(api.addPayment.calls.argsFor(0)[1].requestId).toBe(id);
+    expect(api.addPayment.calls.argsFor(1)[1].requestId).toBe(id);
+    expect(api.addPayment.calls.argsFor(0)[1]).toEqual({ amountHalalas: 15000, reference: null, note: null, requestId: id });
+    expect(c.form()).toBe('payment');
+    c.closeForm();
+    c.openForm('payment');
+    expect(c.requestId()).not.toBe(id);
+  });
+
+  it('says "already recorded" when the relay answers alreadyRecorded: true', () => {
+    setup();
+    const c = fixture.componentInstance;
+    api.addPayment.and.returnValue(of(ledger({ alreadyRecorded: true })));
+    c.openForm('payment');
+    c.amount.set('150');
+    c.submit();
+    expect(toastr.info).toHaveBeenCalledWith('d3.ride.money.alreadyRecorded');
+    expect(toastr.success).not.toHaveBeenCalled();
+  });
+
+  it('an adjustment needs a note, is never zero, and carries its sign', () => {
+    setup();
+    const c = fixture.componentInstance;
+    api.addAdjustment.and.returnValue(of(ledger()));
+    c.openForm('adjustment');
+    c.amount.set('0');
+    c.submit();
+    expect(c.amountError()).toBe('d3.ride.money.errors.amountRequired');
+    expect(c.noteError()).toBe('d3.ride.money.errors.adjustmentNote');
+    c.amount.set('5');
+    c.note.set('فرق عمولة');
+    c.submit();
+    expect(api.addAdjustment).toHaveBeenCalledWith('d1', jasmine.objectContaining({ amountHalalas: -500, note: 'فرق عمولة' }));
+  });
+});

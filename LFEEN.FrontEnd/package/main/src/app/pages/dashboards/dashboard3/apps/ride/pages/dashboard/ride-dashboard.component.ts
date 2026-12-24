@@ -11,6 +11,7 @@ import { RideDashboardService } from '../../services/ride-dashboard.service';
 import {
   RideAttentionItem, RideDashboard, RideDashboardPeriod, RideKpi, RideTripListItem,
 } from '../../interfaces/ride-dashboard.model';
+import { RideRiyalComponent } from '../../components/ride-riyal.component';
 
 type Tone = 'success' | 'danger' | 'warning' | 'info' | 'neutral';
 
@@ -46,7 +47,7 @@ interface ViewState {
 @Component({
   selector: 'app-ride-dashboard',
   standalone: true,
-  imports: [RouterLink, TranslateModule, TablerIconsModule, DatePipe],
+  imports: [RouterLink, TranslateModule, TablerIconsModule, DatePipe, RideRiyalComponent],
   templateUrl: './ride-dashboard.component.html',
   styleUrl: './ride-dashboard.component.scss',
 })
@@ -131,7 +132,10 @@ export class RideDashboardComponent {
       value =
         key === 'cancellation_rate'
           ? `${n.toLocaleString('en-US', { maximumFractionDigits: 1 })}%`
-          : n.toLocaleString('en-US', { maximumFractionDigits: key === 'lfeen_commission' ? 2 : 0 });
+          : key === 'lfeen_commission'
+            // TAS-3724: the commission comes in halalas (100 = 1 SAR); the card shows riyals.
+            ? (n / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+            : n.toLocaleString('en-US', { maximumFractionDigits: 0 });
     }
 
     let delta: string | null = null;

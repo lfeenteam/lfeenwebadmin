@@ -75,9 +75,93 @@ describe('RideDashboardComponent KPIs (BUG-4640)', () => {
     expect(c.pointsUnit).toBeTrue();
   });
 
+  // TAS-3724: the relay now sends the commission in halalas; the card shows riyals.
+  it('shows the commission in riyals (halalas ÷ 100) with its percent change', () => {
+    setup([kpi('lfeen_commission', 'ok', 740870, 12.5, 'percent')]);
+    const c = card('lfeen_commission');
+    expect(c.unsupported).toBeFalse();
+    expect(c.value).toBe('7,408.70');
+    expect(c.delta).toBe('+12.5%');
+    expect(c.deltaTone).toBe('success');
+    expect(cardEl(0).querySelector('.ride-kpi-value')?.textContent).toContain('7,408.70');
+  });
+
+  it('shows a zero commission as 0.00 and hides the change when the relay sends none', () => {
+    setup([kpi('lfeen_commission', 'ok', 0, null)]);
+    expect(card('lfeen_commission').value).toBe('0.00');
+    expect(card('lfeen_commission').delta).toBeNull();
+  });
+
   it('treats a missing KPI as unsupported', () => {
     setup([]);
     expect(card('cancellation_rate').unsupported).toBeTrue();
     expect(card('cancellation_rate').empty).toBeFalse();
+  });
+
+  it('shows the riyal sign (not "ر.س" text) after the commission', () => {
+    setup([kpi('lfeen_commission', 'ok', 82700, null)]);
+    const value = cardEl(0).querySelector('.ride-kpi-value')!;
+    expect(value.querySelector('app-ride-riyal')).not.toBeNull();
+    expect(value.textContent).not.toContain('ر.س');
+  });
+});
+
+/** BUG-4837: the "Trip completed" chip text uses the success text token; the fare shows the riyal sign. */
+describe('RideDashboardComponent latest trips (BUG-4837)', () => {
+  let fixture: ComponentFixture<RideDashboardComponent>;
+  const root = document.documentElement.style;
+
+  const trip = (tripId: string, statusKey: string, fare: number) => ({
+    tripId, statusKey, statusText: statusKey, isLive: false,
+    createdAtUtc: '2026-12-23T09:44:00Z', statusChangedAtUtc: '2026-12-23T09:44:00Z',
+    rider: { name: 'R' }, driver: { name: 'D' }, plateNumber: null, categoryKey: 'economy',
+    fareHalalas: Math.round(fare * 100), fare, paymentMethod: 'cash',
+    pickupAddress: null, dropoffAddress: null, endedBy: null, endReason: null,
+  }) as unknown as RideDashboard['recentTrips'][number];
+
+  beforeEach(() => {
+    // The d3 tokens are global CSS the test bed doesn't load: give the two greens distinct values.
+    root.setProperty('--d3-success', 'rgb(0, 153, 102)');
+    root.setProperty('--d3-success-soft', 'rgb(231, 248, 240)');
+    root.setProperty('--d3-success-text', 'rgb(4, 120, 87)');
+
+    const data = { ...dashboard([]), recentTrips: [trip('aaaaaaaa-1', 'completed', 32.87), trip('bbbbbbbb-2', 'no_show', 32.96)] };
+    TestBed.configureTestingModule({
+      imports: [RideDashboardComponent, TranslateModule.forRoot(), TablerIconsModule.pick({})],
+      providers: [provideRouter([]), { provide: RideDashboardService, useValue: { get: () => of(data) } }],
+    });
+    fixture = TestBed.createComponent(RideDashboardComponent);
+    fixture.detectChanges();
+  });
+
+  afterEach(() => {
+    root.removeProperty('--d3-success');
+    root.removeProperty('--d3-success-soft');
+    root.removeProperty('--d3-success-text');
+  });
+
+  const chips = () => Array.from(fixture.nativeElement.querySelectorAll('.ride-table .ride-chip')) as HTMLElement[];
+
+  it('paints the completed chip text with --d3-success-text on --d3-success-soft', () => {
+    const done = chips()[0];
+    expect(done.getAttribute('data-tone')).toBe('success');
+    const style = getComputedStyle(done);
+    expect(style.color).toBe('rgb(4, 120, 87)');
+    expect(style.backgroundColor).toBe('rgb(231, 248, 240)');
+  });
+
+  it('leaves the other statuses on their own tone', () => {
+    expect(chips()[1].getAttribute('data-tone')).toBe('neutral');
+    expect(getComputedStyle(chips()[1]).color).not.toBe('rgb(4, 120, 87)');
+  });
+
+  it('shows each fare with the riyal sign instead of "ر.س" text', () => {
+    const fares = Array.from(fixture.nativeElement.querySelectorAll('.ride-table td.ride-num:not([dir])')) as HTMLElement[];
+    expect(fares.length).toBe(2);
+    expect(fares[0].textContent).toContain('32.87');
+    fares.forEach((td) => {
+      expect(td.querySelector('app-ride-riyal')).not.toBeNull();
+      expect(td.textContent).not.toContain('ر.س');
+    });
   });
 });
