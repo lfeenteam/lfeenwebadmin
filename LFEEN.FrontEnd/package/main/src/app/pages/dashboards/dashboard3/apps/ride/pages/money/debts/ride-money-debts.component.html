@@ -35,7 +35,7 @@
               <button type="button" class="rmd-row" [class.is-sel]="d.debtId === selectedId()" [attr.aria-pressed]="d.debtId === selectedId()" (click)="choose(d)">
                 <span class="rmd-icon" aria-hidden="true"><i-tabler [name]="reasonIcon(d.reasonKey)" class="icon-18"></i-tabler></span>
                 <span class="rmd-mid">
-                  <span class="rmd-title"><strong>{{ reasonText(d) }}</strong><span class="rmd-when">{{ when(d.createdAtUtc) }}</span></span>
+                  <span class="rmd-title"><strong>{{ reasonText(d) }}</strong><span class="rmd-when">@if (d.riderName) {<bdi class="rmd-rider">{{ d.riderName }}</bdi> · }{{ when(d.createdAtUtc) }}</span></span>
                   <span class="rmd-route-line">{{ d.pickupAddress || '—' }}<i aria-hidden="true">←</i>{{ d.dropoffAddress || '—' }}</span>
                 </span>
                 <span class="rmd-end">
@@ -103,6 +103,7 @@
             <span class="rmd-dot is-end"></span><span>{{ d.dropoffAddress || '—' }}</span>
           </div>
           <dl class="rmd-kv">
+            @if (d.riderName) { <dt>{{ 'd3.ride.money.debts.rider' | translate }}</dt><dd class="rmd-rider-name"><bdi>{{ d.riderName }}</bdi></dd> }
             @if (d.tripFareHalalas !== null && d.tripFareHalalas > 0) {
               <dt>{{ 'd3.ride.money.debts.fare' | translate }}</dt><dd class="rm-amount">{{ sar(d.tripFareHalalas) }}</dd>
               <dt>{{ 'd3.ride.money.debts.cash' | translate }}</dt><dd class="rm-amount">{{ sar(d.cashCollectedHalalas) }}</dd>

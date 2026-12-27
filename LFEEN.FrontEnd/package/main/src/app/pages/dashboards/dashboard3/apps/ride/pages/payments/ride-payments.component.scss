@@ -1,0 +1,409 @@
+@use '../drivers/drivers-ui' as *;
+
+// TAS-3725: what the payments pages (list, details, reconciliation) add to the SOS list's look (cards,
+// tables, tabs, pager: ride-safety.component.scss) and the money box's (amounts, segments: _money-ui).
+// Amber marks money paid after its debt was settled (to refund); red a disagreement with Lfeen Payments.
+
+// ── List: filters ────────────────────────────────────────────────────────────
+.rp-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px;
+  border-bottom: 1px solid $line;
+}
+
+.rp-search {
+  display: flex;
+  flex: 1 1 260px;
+  align-items: center;
+  gap: 8px;
+  min-width: 220px;
+  height: 40px;
+  padding: 0 6px 0 12px;
+  border: 1px solid $line-strong;
+  border-radius: 12px;
+  background: $paper;
+  color: $faint;
+  transition: border-color 160ms ease, box-shadow 160ms ease;
+
+  &:focus-within { border-color: $ink; box-shadow: var(--d3-focus-ring); }
+
+  input {
+    flex: 1;
+    min-width: 0;
+    height: 100%;
+    border: 0;
+    background: transparent;
+    color: $ink;
+    font: inherit;
+    font-size: 13px;
+    outline: none;
+
+    &::placeholder { color: $faint; }
+    &::-webkit-search-cancel-button { display: none; }
+  }
+}
+
+:host-context([dir='ltr']) .rp-search { padding: 0 12px 0 6px; }
+
+.rp-search-clear { width: 28px; height: 28px; }
+
+.rp-range {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  color: $sub;
+  font-size: 12.5px;
+  font-weight: 700;
+
+  input {
+    height: 38px;
+    padding: 0 10px;
+    border: 1px solid $line-strong;
+    border-radius: 10px;
+    background: $paper;
+    color: $ink;
+    font: inherit;
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+
+    &:focus-visible { outline: none; border-color: $ink; box-shadow: var(--d3-focus-ring); }
+  }
+}
+
+.rp-filter-alert { margin: 10px 14px 0; }
+
+// ── List: table ──────────────────────────────────────────────────────────────
+.rp-table { min-width: 960px; }
+
+// The open arrow: a plain table cell (a flex <td> leaves the table layout and shifts its border).
+.rp-go-cell { width: 44px; text-align: end; white-space: nowrap; }
+.rs-table td.rp-go-cell { padding-inline: 8px 14px; }
+.rp-intent { font-weight: 700; color: $ink; }
+
+.rp-excess {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 4px;
+  margin-top: 3px;
+  color: $warn-text;
+  font-size: 11.5px;
+  font-weight: 800;
+  white-space: nowrap;
+
+  &.is-start { justify-content: flex-start; }
+}
+
+.rp-when {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.4;
+
+  strong { font-size: 12.5px; font-weight: 700; }
+  span { color: $faint; font-size: 11.5px; }
+}
+
+.rp-empty-icon { background: $soft; color: $sub; }
+
+// ── Details ──────────────────────────────────────────────────────────────────
+.rp-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 12px 16px;
+}
+
+.rp-head-titles { display: flex; flex: 1; flex-direction: column; gap: 4px; min-width: 260px; }
+
+.rp-head-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  font-size: 22px;
+  font-weight: 900;
+}
+
+.rp-head-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  color: $sub;
+  font-size: 12.5px;
+
+  .rp-dot { width: 3px; height: 3px; border-radius: 50%; background: $line-strong; }
+}
+
+.rp-head-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+
+.rp-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(280px, 360px);
+  gap: 16px;
+  align-items: start;
+}
+
+.rp-col { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+
+.rp-card { padding: 18px 20px; display: flex; flex-direction: column; gap: 14px; }
+
+.rp-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+
+  .rd-muted { font-size: 12px; }
+}
+
+.rp-figs {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  padding: 0;
+
+  > div {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 16px 20px;
+    border-inline-start: 1px solid $line;
+    min-width: 0;
+  }
+
+  > div:first-child { border-inline-start: 0; }
+
+  span { color: $faint; font-size: 12px; font-weight: 700; }
+  strong { font-size: 22px; font-weight: 900; line-height: 1.35; }
+  small { color: $sub; font-size: 11.5px; }
+  .is-warn { color: $warn; }
+}
+
+.rp-kv {
+  display: grid;
+  grid-template-columns: minmax(110px, 160px) minmax(0, 1fr);
+  margin: 0;
+
+  dt, dd { padding: 10px 0; border-top: 1px solid $line; }
+  dt:first-of-type, dd:first-of-type { border-top: 0; }
+  dt { color: $sub; font-size: 12.5px; }
+
+  dd {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 8px;
+    min-width: 0;
+    margin: 0;
+    font-size: 13px;
+    font-weight: 700;
+    overflow-wrap: anywhere;
+  }
+}
+
+.rp-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: $ink;
+  font: inherit;
+  font-weight: 800;
+  text-decoration: underline;
+  text-decoration-color: $line-strong;
+  text-underline-offset: 3px;
+  cursor: pointer;
+
+  &:hover { text-decoration-color: $ink; }
+  &:focus-visible { outline: none; box-shadow: var(--d3-focus-ring); border-radius: 4px; }
+}
+
+.rp-copy { width: 28px; height: 28px; }
+
+.rp-effect {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid $line;
+  border-radius: 14px;
+
+  strong { display: block; font-size: 13px; font-weight: 800; }
+  small { display: block; color: $sub; font-size: 12px; line-height: 1.6; }
+  .rd-btn { margin-inline-start: auto; }
+}
+
+.rp-effect-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: $soft;
+  color: $sub;
+
+  &.is-ok { background: $ok-soft; color: $ok; }
+  &.is-warn { background: $warn-soft; color: $warn; }
+}
+
+// Ride against Lfeen Payments: one row per fact, a red row where the two disagree.
+.rp-cmp {
+  width: 100%;
+  min-width: 420px;
+  border: 1px solid $line;
+  border-radius: 14px;
+  border-collapse: separate;
+  border-spacing: 0;
+  overflow: hidden;
+
+  th, td { padding: 10px 14px; border-top: 1px solid $line; text-align: start; vertical-align: middle; font-size: 13px; }
+  thead th { border-top: 0; background: $canvas; color: $sub; font-size: 11.5px; font-weight: 800; }
+  tbody th { width: 34%; color: $sub; font-weight: 600; }
+  td { font-weight: 700; }
+
+  tr.is-diff td, tr.is-diff th { background: $danger-soft; }
+  tr.is-diff th { color: $danger; font-weight: 800; }
+}
+
+.rp-match-fig {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 17px !important;
+  color: $sub;
+
+  &.is-ok { color: $ok-text; }
+  &.is-bad { color: $danger; }
+}
+
+.rp-verdict {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: $sub;
+  font-size: 12.5px;
+  font-weight: 800;
+
+  &.is-ok { color: $ok-text; }
+  &.is-bad { color: $danger; }
+}
+
+.rp-tl { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
+
+.rp-tl li {
+  position: relative;
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr);
+  gap: 12px;
+  padding-bottom: 18px;
+
+  &::before {
+    content: '';
+    position: absolute;
+    inset-inline-start: 11px;
+    top: 24px;
+    bottom: 0;
+    width: 2px;
+    background: $line;
+  }
+
+  &:last-child { padding-bottom: 0; }
+  &:last-child::before { display: none; }
+
+  strong { display: block; font-size: 13px; font-weight: 800; line-height: 1.5; }
+  small { color: $faint; font-size: 11.5px; }
+}
+
+.rp-tl-dot {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border: 1px solid $line;
+  border-radius: 50%;
+  background: $soft;
+  color: $sub;
+
+  &.is-ok { border-color: $ok-line; background: $ok-soft; color: $ok; }
+  &.is-warn { border-color: $warn-line; background: $warn-soft; color: $warn; }
+  &.is-bad { border-color: $danger-line; background: $danger-soft; color: $danger; }
+  &.is-wait { border: 2px dashed $line-strong; background: $paper; }
+}
+
+// ── Reconciliation ───────────────────────────────────────────────────────────
+.rp-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.rp-bar .rd-btn { margin-inline-start: auto; }
+
+.rp-verdict-card {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 16px;
+  padding: 18px 20px;
+  border: 1px solid $ok-line;
+  border-radius: 18px;
+  background: $ok-soft;
+
+  &.is-bad { border-color: $warn-line; background: $warn-soft; }
+
+  h3 { margin: 0; font-size: 17px; font-weight: 900; }
+  p { margin: 0; color: $sub; font-size: 12.5px; line-height: 1.7; }
+}
+
+.rp-verdict-icon {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 14px;
+  background: $paper;
+  color: $ok;
+
+  .is-bad & { color: $warn; }
+}
+
+.rp-verdict-meta { margin-inline-start: auto; color: $sub; font-size: 12px; text-align: end; }
+
+.rp-section-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  margin: 0;
+
+  h3 { margin: 0; font-size: 14.5px; font-weight: 900; }
+  span { color: $sub; font-size: 12px; }
+}
+
+.rp-recon-table { min-width: 860px; }
+
+// ── Narrow screens ───────────────────────────────────────────────────────────
+@media (max-width: 1100px) {
+  .rp-grid { grid-template-columns: minmax(0, 1fr); }
+  .rp-figs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .rp-figs > div:nth-child(3) { border-inline-start: 0; }
+  .rp-figs > div:nth-child(n + 3) { border-top: 1px solid $line; }
+}
+
+@media (max-width: 640px) {
+  .rp-figs { grid-template-columns: minmax(0, 1fr); }
+  .rp-figs > div { border-inline-start: 0; border-top: 1px solid $line; }
+  .rp-figs > div:first-child { border-top: 0; }
+  .rp-kv { grid-template-columns: minmax(0, 1fr); }
+  .rp-kv dd { border-top: 0; padding-top: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rp-search, .rp-link { transition: none; }
+}

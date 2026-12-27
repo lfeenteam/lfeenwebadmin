@@ -1,4 +1,6 @@
-import { Routes } from '@angular/router';
+import { CanActivateFn, Routes } from '@angular/router';
+import { permissionGuard } from '../../../../../guards/page-access.guard';
+import { hasPermission } from '../../../../../guards/page-access';
 import { RIDE_PAGE_SLUGS } from './ride-nav';
 import {
   RIDE_ZONES_LOCAL_DATA, RideZonesApi, RideZonesHttpService, RideZonesLocalService,
@@ -22,13 +24,15 @@ import {
 } from './services/ride-live-drivers.service';
 import { RIDE_FINANCE_LOCAL_DATA, RideFinanceApi, RideFinanceHttpService, RideFinanceLocalService } from './services/ride-finance.service';
 import { RideMoneyApi, RideMoneyHttpService } from './services/ride-money.service';
+import { RidePaymentsApi, RidePaymentsHttpService } from './services/ride-payments.service';
 import { RideTripMismatchApi, RideTripMismatchHttpService } from './services/ride-trip-mismatch.service';
 import { RideDriverTermsApi, RideDriverTermsHttpService } from './services/ride-driver-terms.service';
+import { RideRiderTermsApi, RideRiderTermsHttpService } from './services/ride-rider-terms.service';
 
 /** Pages that have their own component; every other slug opens "coming soon". */
 const BUILT_PAGES = new Set([
   'dashboard', 'zones', 'captains', 'approvals', 'trips', 'pricing', 'sos', 'operations-map', 'support', 'lost-items', 'tickets',
-  'finance', 'financial-reports',
+  'finance', 'financial-reports', 'payments', 'reconciliation',
 ]);
 
 const rideFinanceProvider = { provide: RideFinanceApi, useClass: RIDE_FINANCE_LOCAL_DATA ? RideFinanceLocalService : RideFinanceHttpService };
@@ -40,9 +44,31 @@ const rideMoneyProvider = { provide: RideMoneyApi, useClass: RideMoneyHttpServic
  * entry), so this file grows instead of app.routes.ts. The parent route already runs
  * authGuard and the `ride` page flag.
  *
- * The parent route also checks the admin has Lfeen Ride (ridePlatformGuard). The API answers
- * 403 to a page whose permission the admin lacks (e.g. the dashboard needs RideTrips.View).
+ * The parent route also checks the admin has Lfeen Ride (ridePlatformGuard). Each built page then
+ * checks its own view permission (rideViewGuard, RIDE_PAGE_PERMISSIONS, TAS-3892); the dashboard
+ * isn't guarded (Ride's landing page) and shows the API's 403 itself.
  */
+/**
+ * TAS-3892: the view permission each built page's API needs. A typed or bookmarked link to a page
+ * the admin lacks lands on the "no permission" page (BUG-2496) instead of opening and answering 403.
+ * Not guarded: the dashboard (Ride's landing page), tickets (Lfeen's api/tickets, its own
+ * permissions) and the "coming soon" pages (no API call).
+ */
+export const RIDE_PAGE_PERMISSIONS = {
+  zones: 'RideZones.View',
+  drivers: 'RideDrivers.View',
+  trips: 'RideTrips.View',
+  pricing: 'RidePricing.View',
+  sos: 'RideSafety.View',
+  support: 'RideSupport.View',
+  finance: 'RideFinance.View',
+} as const;
+
+/** Opens the page only with `permission`; with local sample data (no API, every admin manages) it always opens. */
+export function rideViewGuard(permission: string, localData = false): CanActivateFn {
+  return permissionGuard((perms) => localData || hasPermission(perms, permission));
+}
+
 const pageHeader = (titleKey: string, live = false) => ({
   header: 'page',
   titleKey,
@@ -67,6 +93,7 @@ export const RIDE_ROUTES: Routes = [
     // TAS-3541: service zones and vehicle categories (sidebar key ride-zones). Local sample data
     // while RIDE_ZONES_LOCAL_DATA is on; the admin API relay otherwise.
     path: 'zones',
+    canActivate: [rideViewGuard(RIDE_PAGE_PERMISSIONS.zones, RIDE_ZONES_LOCAL_DATA)],
     loadComponent: () =>
       import('./pages/zones/ride-zones.component').then((m) => m.RideZonesComponent),
     providers: [{ provide: RideZonesApi, useClass: RIDE_ZONES_LOCAL_DATA ? RideZonesLocalService : RideZonesHttpService }],
@@ -89,6 +116,7 @@ export const RIDE_ROUTES: Routes = [
     ],
     children: (['approvals', 'captains'] as const).map((view) => ({
       path: view,
+      canActivate: [rideViewGuard(RIDE_PAGE_PERMISSIONS.drivers, RIDE_DRIVERS_LOCAL_DATA)],
       children: [
         {
           path: '',
@@ -113,6 +141,7 @@ export const RIDE_ROUTES: Routes = [
     // RideDriverTermsApi; the admin API relay only (api/admin/ride/driver-terms). Its own path, not
     // under captains/, where the next segment is read as a captain id.
     path: 'captain-terms',
+    canActivate: [rideViewGuard(RIDE_PAGE_PERMISSIONS.drivers)],
     providers: [{ provide: RideDriverTermsApi, useClass: RideDriverTermsHttpService }],
     children: [
       {
@@ -142,9 +171,45 @@ export const RIDE_ROUTES: Routes = [
     ],
   },
   {
+    // TAS-3815: the rider terms of use (sidebar entry added after the trips by sidebar.service
+    // withRideRiderTerms). Same pages as the captain terms, with their own components and
+    // RideRiderTermsApi (api/admin/ride/rider-terms). The relay reads with RideTrips.View (riders
+    // have no permission group of their own) and writes with RideTrips.Manage.
+    path: 'rider-terms',
+    canActivate: [rideViewGuard(RIDE_PAGE_PERMISSIONS.trips)],
+    providers: [{ provide: RideRiderTermsApi, useClass: RideRiderTermsHttpService }],
+    children: [
+      {
+        path: '',
+        loadComponent: () => import('./pages/rider-terms/ride-rider-terms.component').then((m) => m.RideRiderTermsComponent),
+        data: pageHeader('d3.ride.nav.pages.rider-terms'),
+      },
+      {
+        // Before :version, so "new" isn't read as a version number.
+        path: 'new',
+        loadComponent: () =>
+          import('./pages/rider-terms/editor/ride-rider-terms-editor.component').then((m) => m.RideRiderTermsEditorComponent),
+        data: { ...pageHeader('d3.ride.riderTerms.editor.newTitle'), showBack: true },
+      },
+      {
+        path: ':version',
+        loadComponent: () =>
+          import('./pages/rider-terms/editor/ride-rider-terms-editor.component').then((m) => m.RideRiderTermsEditorComponent),
+        data: { ...pageHeader('d3.ride.nav.pages.rider-terms'), showBack: true },
+      },
+      {
+        path: ':version/acceptances',
+        loadComponent: () =>
+          import('./pages/rider-terms/acceptances/ride-rider-terms-acceptances.component').then((m) => m.RideRiderTermsAcceptancesComponent),
+        data: { ...pageHeader('d3.ride.riderTerms.acceptances'), showBack: true },
+      },
+    ],
+  },
+  {
     // TAS-3596: trips (sidebar key ride-trips): the list and one trip's page share one RideTripsApi.
     // TAS-3664: the trip chat and the reports on its messages share one RideTripChatApi.
     path: 'trips',
+    canActivate: [rideViewGuard(RIDE_PAGE_PERMISSIONS.trips, RIDE_TRIPS_LOCAL_DATA)],
     providers: [
       { provide: RideTripsApi, useClass: RIDE_TRIPS_LOCAL_DATA ? RideTripsLocalService : RideTripsHttpService },
       // The admin API relay only (TAS-3662).
@@ -173,6 +238,7 @@ export const RIDE_ROUTES: Routes = [
     // TAS-3687: Lfeen's commission (sidebar «العمولة», added after ride-pricing by sidebar.service
     // withRideCommission). Its own path under pricing, so the pricing route stays as it was.
     path: 'pricing/commission',
+    canActivate: [rideViewGuard(RIDE_PAGE_PERMISSIONS.pricing, RIDE_COMMISSION_LOCAL_DATA)],
     loadComponent: () => import('./pages/commission/ride-commission.component').then((m) => m.RideCommissionComponent),
     providers: [{ provide: RideCommissionApi, useClass: RIDE_COMMISSION_LOCAL_DATA ? RideCommissionLocalService : RideCommissionHttpService }],
     data: pageHeader('d3.ride.nav.pages.commission'),
@@ -181,6 +247,7 @@ export const RIDE_ROUTES: Routes = [
     // TAS-3685 (A-022): cancellation & waiting fees (RidePricing.View / .Manage), relay
     // api/admin/ride/trip-fee-rules. Sidebar entry added after commission by withRideTripFees.
     path: 'pricing/trip-fees',
+    canActivate: [rideViewGuard(RIDE_PAGE_PERMISSIONS.pricing)],
     loadComponent: () => import('./pages/trip-fees/ride-trip-fees.component').then((m) => m.RideTripFeesComponent),
     providers: [rideMoneyProvider],
     data: pageHeader('d3.ride.nav.pages.trip-fees'),
@@ -188,6 +255,7 @@ export const RIDE_ROUTES: Routes = [
   {
     // TAS-3596: trip prices (sidebar key ride-pricing): versions per zone and category.
     path: 'pricing',
+    canActivate: [rideViewGuard(RIDE_PAGE_PERMISSIONS.pricing, RIDE_PRICING_LOCAL_DATA)],
     loadComponent: () => import('./pages/pricing/ride-pricing.component').then((m) => m.RidePricingComponent),
     providers: [{ provide: RidePricingApi, useClass: RIDE_PRICING_LOCAL_DATA ? RidePricingLocalService : RidePricingHttpService }],
     data: pageHeader('d3.ride.nav.pages.pricing'),
@@ -196,6 +264,7 @@ export const RIDE_ROUTES: Routes = [
     // TAS-3659: SOS reports (sidebar key ride-safety). The list and one report's page share one
     // RideSafetyApi; the report's page also ends a trip for emergency through RideTripsApi.
     path: 'sos',
+    canActivate: [rideViewGuard(RIDE_PAGE_PERMISSIONS.sos, RIDE_SAFETY_LOCAL_DATA)],
     providers: [
       { provide: RideSafetyApi, useClass: RIDE_SAFETY_LOCAL_DATA ? RideSafetyLocalService : RideSafetyHttpService },
       { provide: RideTripsApi, useClass: RIDE_TRIPS_LOCAL_DATA ? RideTripsLocalService : RideTripsHttpService },
@@ -217,6 +286,8 @@ export const RIDE_ROUTES: Routes = [
     // TAS-3542: live operations map (sidebar key ride-live-drivers): working captains on the map.
     // Read only; a busy captain's trip comes from RideTripsApi.
     path: 'operations-map',
+    // drivers/live needs RideDrivers.View.
+    canActivate: [rideViewGuard(RIDE_PAGE_PERMISSIONS.drivers, RIDE_LIVE_LOCAL_DATA)],
     loadComponent: () => import('./pages/live-map/ride-live-map.component').then((m) => m.RideLiveMapComponent),
     providers: [
       { provide: RideLiveDriversApi, useClass: RIDE_LIVE_LOCAL_DATA ? RideLiveDriversLocalService : RideLiveDriversHttpService },
@@ -228,6 +299,7 @@ export const RIDE_ROUTES: Routes = [
     // TAS-3673: lost items & complaints after a trip (sidebar key ride-support). The list and one
     // case's page share one RideSupportApi; the case's page opens the trip's chat (RideTripChatApi).
     path: 'support',
+    canActivate: [rideViewGuard(RIDE_PAGE_PERMISSIONS.support, RIDE_SUPPORT_LOCAL_DATA)],
     providers: [
       { provide: RideSupportApi, useClass: RIDE_SUPPORT_LOCAL_DATA ? RideSupportLocalService : RideSupportHttpService },
       { provide: RideTripChatApi, useClass: RideTripChatHttpService },
@@ -280,6 +352,7 @@ export const RIDE_ROUTES: Routes = [
   {
     // TAS-3724 (A-024): the finance overview (RideFinance.View, read only). Relay api/admin/ride/finance-dashboard.
     path: 'finance',
+    canActivate: [rideViewGuard(RIDE_PAGE_PERMISSIONS.finance, RIDE_FINANCE_LOCAL_DATA)],
     loadComponent: () => import('./pages/finance/ride-finance.component').then((m) => m.RideFinanceComponent),
     providers: [rideFinanceProvider],
     data: pageHeader('d3.ride.nav.pages.finance', true),
@@ -287,14 +360,44 @@ export const RIDE_ROUTES: Routes = [
   {
     // TAS-3724 (A-037): the four CSV reports (…/finance-dashboard/export/{kind}) and the fare by payment method.
     path: 'financial-reports',
+    canActivate: [rideViewGuard(RIDE_PAGE_PERMISSIONS.finance, RIDE_FINANCE_LOCAL_DATA)],
     loadComponent: () => import('./pages/finance-reports/ride-finance-reports.component').then((m) => m.RideFinanceReportsComponent),
     providers: [rideFinanceProvider],
     data: pageHeader('d3.ride.nav.pages.financial-reports'),
   },
   {
+    // TAS-3725 (A-025 / A-026): electronic payment links through Lfeen Payments (RideFinance.View, read only).
+    // The list and one payment's page share one RidePaymentsApi; the admin API relay only (api/admin/ride/payments).
+    path: 'payments',
+    canActivate: [rideViewGuard(RIDE_PAGE_PERMISSIONS.finance)],
+    providers: [{ provide: RidePaymentsApi, useClass: RidePaymentsHttpService }],
+    children: [
+      {
+        path: '',
+        loadComponent: () => import('./pages/payments/ride-payments.component').then((m) => m.RidePaymentsComponent),
+        data: pageHeader('d3.ride.payments.title'),
+      },
+      {
+        path: ':paymentId',
+        loadComponent: () => import('./pages/payments/detail/ride-payment-detail.component').then((m) => m.RidePaymentDetailComponent),
+        data: { ...pageHeader('d3.ride.payments.detail.pageTitle'), showBack: true },
+      },
+    ],
+  },
+  {
+    // TAS-3725 (A-035): the daily reconciliation of Ride's payments against Lfeen Payments (read only).
+    path: 'reconciliation',
+    canActivate: [rideViewGuard(RIDE_PAGE_PERMISSIONS.finance)],
+    providers: [{ provide: RidePaymentsApi, useClass: RidePaymentsHttpService }],
+    loadComponent: () =>
+      import('./pages/payments/reconciliation/ride-payments-reconciliation.component').then((m) => m.RidePaymentsReconciliationComponent),
+    data: pageHeader('d3.ride.payments.recon.title'),
+  },
+  {
     // TAS-3709: «صندوق لفين رايد المالي» (RideFinance.View): captains' ledgers, riders' debts and debt
     // limits as tabs (?tab=), and one captain's ledger (A-031). Both share one RideMoneyApi.
     path: 'money',
+    canActivate: [rideViewGuard(RIDE_PAGE_PERMISSIONS.finance)],
     providers: [rideMoneyProvider],
     children: [
       {

@@ -60,8 +60,9 @@ const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 
 
 function debtWrite(raw: unknown): RideRiderDebtWrite {
   const r = isObj(raw) ? raw : {};
-  // The relay may answer with the debt itself, or wrap it ({ debt, alreadyRecorded }).
-  const debt = toRiderDebt(isObj(r['debt']) ? r['debt'] : r);
+  // The relay may answer with the debt itself, or wrap it ({ debt, riderName?, alreadyRecorded });
+  // toRiderDebt reads both (BUG-5056).
+  const debt = toRiderDebt(r);
   return { debt, alreadyRecorded: r['alreadyRecorded'] === true };
 }
 

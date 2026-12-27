@@ -84,32 +84,37 @@
 
       <div class="rdt-layout">
         <section class="rd-card rs-card">
-          <div class="rdt-tabs" role="tablist">
-            <button type="button" role="tab" class="rdt-tab" id="rdt-tab-ar" aria-controls="rdt-panel" [attr.aria-selected]="lang() === 'ar'" (click)="setLang('ar')">
-              {{ 'd3.ride.driverTerms.editor.arabic' | translate }}<span class="rdt-lang">AR</span>
-              @if (langHasError().ar) { <span class="rdt-dot" aria-hidden="true"></span> }
-            </button>
-            <button type="button" role="tab" class="rdt-tab" id="rdt-tab-en" aria-controls="rdt-panel" [attr.aria-selected]="lang() === 'en'" (click)="setLang('en')">
-              {{ 'd3.ride.driverTerms.editor.english' | translate }}<span class="rdt-lang">EN</span>
-              @if (langHasError().en) { <span class="rdt-dot" aria-hidden="true"></span> }
-            </button>
-          </div>
-
-          <div class="rdt-fields" id="rdt-panel" role="tabpanel" [attr.aria-labelledby]="'rdt-tab-' + lang()">
-            @for (f of tabFields(); track f) {
-              <div class="rd-field">
+          <!-- The page's language first; the other one opens under it on demand (like the rider terms). -->
+          <div class="rdt-fields">
+            @for (k of kinds; track k) {
+            <div class="rrt-group">
+            @for (f of fieldsOf(k); track f; let first = $first) {
+              <div class="rd-field" [class.rrt-secondary]="!first">
                 <label [for]="'rdt-' + f">{{ 'd3.ride.driverTerms.editor.fields.' + f | translate }}</label>
-                @if (f.startsWith('title')) {
-                  <input [id]="'rdt-' + f" class="rdt-input" autocomplete="off" [attr.dir]="f.endsWith('En') ? 'ltr' : 'rtl'"
-                         [class.is-bad]="!!errors()[f]" [readOnly]="readOnly()" [value]="values()[f]"
-                         [attr.aria-invalid]="errors()[f] ? 'true' : null"
-                         (input)="setValue(f, $any($event.target).value)">
-                } @else {
-                  <textarea [id]="'rdt-' + f" class="rd-textarea rdt-body" rows="14" [attr.dir]="f.endsWith('En') ? 'ltr' : 'rtl'"
-                            [class.is-bad]="!!errors()[f]" [readOnly]="readOnly()" [value]="values()[f]"
-                            [attr.aria-invalid]="errors()[f] ? 'true' : null"
-                            (input)="setValue(f, $any($event.target).value)"></textarea>
-                }
+                <!-- The other-language button sits inside the field, at its end (same direction as the field). -->
+                <div class="rrt-control" [class.has-toggle]="first && !readOnly()" [class.is-body]="k === 'body'"
+                     [attr.dir]="f.endsWith('En') ? 'ltr' : 'rtl'">
+                  @if (f.startsWith('title')) {
+                    <input [id]="'rdt-' + f" class="rdt-input" autocomplete="off" [attr.dir]="f.endsWith('En') ? 'ltr' : 'rtl'"
+                           [class.is-bad]="!!errors()[f]" [readOnly]="readOnly()" [value]="values()[f]"
+                           [attr.aria-invalid]="errors()[f] ? 'true' : null"
+                           (input)="setValue(f, $any($event.target).value)">
+                  } @else {
+                    <textarea [id]="'rdt-' + f" class="rd-textarea rdt-body" rows="14" [attr.dir]="f.endsWith('En') ? 'ltr' : 'rtl'"
+                              [class.is-bad]="!!errors()[f]" [readOnly]="readOnly()" [value]="values()[f]"
+                              [attr.aria-invalid]="errors()[f] ? 'true' : null"
+                              (input)="setValue(f, $any($event.target).value)"></textarea>
+                  }
+                  @if (first && !readOnly()) {
+                    <button type="button" class="rrt-lang-toggle" [class.is-on]="isOpen(k)" [attr.aria-expanded]="isOpen(k)"
+                            [attr.aria-controls]="'rdt-' + secondaryOf(k)" (click)="toggleSecondary(k)"
+                            [attr.aria-label]="('d3.ride.driverTerms.editor.fields.' + secondaryOf(k)) | translate">
+                      <i-tabler [name]="isOpen(k) ? 'minus' : 'plus'" class="icon-12" aria-hidden="true"></i-tabler>
+                      {{ 'd3.ride.driverTerms.editor.otherLang' | translate }}
+                      @if (!isOpen(k) && issues()[secondaryOf(k)]) { <span class="rrt-lang-dot" aria-hidden="true"></span> }
+                    </button>
+                  }
+                </div>
                 @if (!readOnly() || errors()[f]) {
                   <div class="rd-field-foot">
                     <span class="rd-err">{{ errors()[f] ?? '' }}</span>
@@ -119,6 +124,8 @@
                   </div>
                 }
               </div>
+            }
+            </div>
             }
             @if (formError()) { <p class="rd-alert rdt-form-error" role="alert"><i-tabler name="alert-triangle" class="icon-16" aria-hidden="true"></i-tabler>{{ formError() }}</p> }
           </div>

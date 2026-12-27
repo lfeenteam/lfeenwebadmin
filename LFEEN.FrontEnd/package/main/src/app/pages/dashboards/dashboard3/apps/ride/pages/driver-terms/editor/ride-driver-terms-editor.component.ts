@@ -23,15 +23,18 @@ import {
 } from '../ride-driver-terms-format';
 import { RideDriverTermsPublishDialogComponent } from '../publish/ride-driver-terms-publish-dialog.component';
 
-type Lang = 'ar' | 'en';
+/** A field pair: its Arabic and English halves. */
+type Kind = 'title' | 'body';
 const EMPTY: RideDriverTermsBody = { titleAr: '', titleEn: '', bodyAr: '', bodyEn: '' };
+const CLOSED: Record<Kind, boolean> = { title: false, body: false };
 
 /**
  * TAS-3736: one version of the captain terms (/d3/ride/captain-terms/:version), or a new draft
  * (/d3/ride/captain-terms/new, ?from=<version> starts it from that version's text).
  *
- * Arabic and English are two tabs (title + text each); all four are required (title ≤ 200,
- * text ≤ 50,000), checked here before the request. A draft is edited and saved (RideDrivers.Review),
+ * Each field shows the page's language; a small button inside it opens the other language under
+ * it (as on the rider terms). All four are required (title ≤ 200, text ≤ 50,000), checked here
+ * before the request; a missing other-language field opens by itself. A draft is edited and saved (RideDrivers.Review),
  * then published from "Before publishing" once all four are filled and saved. A published version
  * is read only: its text never changes; "New version from this text" starts a draft from it
  * (only while no draft exists: one draft at a time).
@@ -41,7 +44,7 @@ const EMPTY: RideDriverTermsBody = { titleAr: '', titleEn: '', bodyAr: '', bodyE
   standalone: true,
   imports: [TranslateModule, AppPluralPipe, TablerIconsModule, RideDriverTermsPublishDialogComponent],
   templateUrl: './ride-driver-terms-editor.component.html',
-  styleUrls: ['../../safety/ride-safety.component.scss', '../ride-driver-terms.component.scss'],
+  styleUrls: ['../../safety/ride-safety.component.scss', '../ride-driver-terms.component.scss', '../../rider-terms/ride-rider-terms.component.scss'],
 })
 export class RideDriverTermsEditorComponent implements OnInit {
   private api = inject(RideDriverTermsApi);
@@ -63,7 +66,9 @@ export class RideDriverTermsEditorComponent implements OnInit {
   readonly values = signal<RideDriverTermsBody>({ ...EMPTY });
   /** What the server holds now; "unsaved" compares the form against it. */
   readonly saved = signal<RideDriverTermsBody>({ ...EMPTY });
-  readonly lang = signal<Lang>('ar');
+  /** Whether each pair's other-language field is open. */
+  readonly secondaryOpen = signal<Record<Kind, boolean>>({ ...CLOSED });
+  readonly kinds: readonly Kind[] = ['title', 'body'];
   readonly errors = signal<Partial<Record<RideDriverTermsField, string>>>({});
   readonly formError = signal<string | null>(null);
   readonly saving = signal(false);
@@ -95,12 +100,6 @@ export class RideDriverTermsEditorComponent implements OnInit {
     ];
   });
   readonly readyToPublish = computed(() => this.checklist().every((c) => c.done));
-  /** The open tab's two fields. */
-  readonly tabFields = computed<RideDriverTermsField[]>(() => (this.lang() === 'ar' ? ['titleAr', 'bodyAr'] : ['titleEn', 'bodyEn']));
-  readonly langHasError = computed(() => {
-    const e = this.errors();
-    return { ar: !!(e.titleAr || e.bodyAr), en: !!(e.titleEn || e.bodyEn) };
-  });
 
   // ── Publish ─────────────────────────────────────────────────────────────────
   readonly publishOpen = signal(false);
@@ -114,7 +113,7 @@ export class RideDriverTermsEditorComponent implements OnInit {
     combineLatest([this.route.paramMap, this.route.queryParamMap])
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(() => {
-        this.lang.set('ar');
+        this.secondaryOpen.set({ ...CLOSED });
         this.publishOpen.set(false);
         this.load();
       });
@@ -164,6 +163,11 @@ export class RideDriverTermsEditorComponent implements OnInit {
           this.values.set(body);
           this.errors.set({});
           this.formError.set(null);
+          // The other language shows when it already has text (or the page is read only).
+          this.secondaryOpen.set({
+            title: this.readOnly() || !!body[this.secondaryOf('title')].trim(),
+            body: this.readOnly() || !!body[this.secondaryOf('body')].trim(),
+          });
           this.status.set('ready');
           this.loadStats();
         },
@@ -173,8 +177,33 @@ export class RideDriverTermsEditorComponent implements OnInit {
 
   // ── Form ────────────────────────────────────────────────────────────────────
 
-  setLang(l: Lang): void {
-    this.lang.set(l);
+  /** The page's language half of a pair (Arabic on /ar, English on /en). */
+  primaryOf(k: Kind): RideDriverTermsField {
+    return this.translate.currentLang === 'en' ? `${k}En` : `${k}Ar`;
+  }
+
+  /** The other half, opened on demand. */
+  secondaryOf(k: Kind): RideDriverTermsField {
+    return this.translate.currentLang === 'en' ? `${k}Ar` : `${k}En`;
+  }
+
+  isOpen(k: Kind): boolean {
+    return this.secondaryOpen()[k];
+  }
+
+  /** The fields a pair shows now: its page-language half, then the other when open. */
+  fieldsOf(k: Kind): RideDriverTermsField[] {
+    return this.isOpen(k) ? [this.primaryOf(k), this.secondaryOf(k)] : [this.primaryOf(k)];
+  }
+
+  toggleSecondary(k: Kind): void {
+    this.secondaryOpen.update((o) => ({ ...o, [k]: !o[k] }));
+  }
+
+  private openFor(fields: RideDriverTermsField[]): void {
+    const open = { ...this.secondaryOpen() };
+    for (const k of this.kinds) if (fields.includes(this.secondaryOf(k))) open[k] = true;
+    this.secondaryOpen.set(open);
   }
 
   setValue(f: RideDriverTermsField, v: string): void {
@@ -197,9 +226,8 @@ export class RideDriverTermsEditorComponent implements OnInit {
     const keys = Object.keys(issues) as RideDriverTermsField[];
     if (keys.length) {
       this.errors.set(Object.fromEntries(keys.map((k) => [k, this.issueText(issues[k]!)])));
-      // Show the language that has a problem when the open one has none.
-      const open = this.lang();
-      if (!keys.some((k) => k.endsWith(open === 'ar' ? 'Ar' : 'En'))) this.lang.set(open === 'ar' ? 'en' : 'ar');
+      // A problem in the other language opens that field, so it can be seen and fixed.
+      this.openFor(keys);
       this.focusFirstError();
       return;
     }
@@ -323,7 +351,7 @@ export class RideDriverTermsEditorComponent implements OnInit {
     return termsTime(this.translate, utc);
   }
 
-  /** The header's title in the page's language (not the editing tab's: that is lang()). */
+  /** The header's title in the page's language. */
   title(t: { titleAr: string; titleEn: string }): string {
     return termsTitle(this.translate, t);
   }
@@ -356,6 +384,8 @@ export class RideDriverTermsEditorComponent implements OnInit {
           this.detail.set(d);
           this.saved.set(this.bodyOf(d));
           this.values.set(this.bodyOf(d));
+          // Now read only: both languages show.
+          if (this.readOnly()) this.secondaryOpen.set({ title: true, body: true });
         },
         error: () => undefined,
       });

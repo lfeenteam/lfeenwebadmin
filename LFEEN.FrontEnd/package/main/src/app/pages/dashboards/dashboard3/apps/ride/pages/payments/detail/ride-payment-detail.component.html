@@ -1,0 +1,293 @@
+<section class="rs rm">
+  @if (status() === 'loading' && !payment()) {
+    <div class="rs-skeleton" aria-hidden="true"><span class="rd-skel rs-skel-card"></span><span class="rd-skel rs-skel-table"></span></div>
+  } @else if (status() !== 'ready' && status() !== 'loading') {
+    <div class="rd-card rd-blocker" role="alert">
+      <span class="rd-blocker-icon" [attr.data-tone]="status()" aria-hidden="true">
+        <i-tabler [name]="status() === 'forbidden' ? 'lock' : status() === 'unavailable' ? 'plug-connected-x' : 'alert-triangle'" class="icon-24"></i-tabler>
+      </span>
+      <h2>{{ (status() === 'notFound' ? 'd3.ride.payments.detail.notFound.title' : 'd3.ride.money.blocker.' + status() + '.title') | translate }}</h2>
+      <p>{{ (status() === 'notFound' ? 'd3.ride.payments.detail.notFound.text' : 'd3.ride.money.blocker.' + status() + '.text') | translate }}</p>
+      <div class="rp-head-actions">
+        @if (status() !== 'forbidden' && status() !== 'notFound') {
+          <button type="button" class="rd-btn" (click)="load()"><i-tabler name="refresh" class="icon-16" aria-hidden="true"></i-tabler>{{ 'd3.ride.money.retry' | translate }}</button>
+        }
+        <button type="button" class="rd-btn rd-btn-ghost" (click)="back()">{{ 'd3.ride.payments.detail.backToList' | translate }}</button>
+      </div>
+    </div>
+  } @else if (payment()) {
+    @let p = payment()!;
+
+    <!-- Head: what it is, its status, the id to copy; the actions. -->
+    <header class="rp-head">
+      <div class="rp-head-titles">
+        <h2 class="rp-head-title">
+          {{ (isDriverDebt() ? 'd3.ride.payments.detail.titleDriver' : 'd3.ride.payments.detail.titleRider') | translate }}
+          <span [class]="'rd-pill ' + tone(p.statusKey)">{{ statusText(p) }}</span>
+        </h2>
+        <div class="rp-head-meta">
+          @if (p.intentId) {
+            <span class="rm-mono">{{ p.intentId }}</span>
+            <button type="button" class="rd-icon-btn rp-copy" (click)="copy(p.intentId)" [attr.aria-label]="'d3.ride.payments.detail.copyIntent' | translate">
+              <i-tabler name="copy" class="icon-14" aria-hidden="true"></i-tabler>
+            </button>
+            <span class="rp-dot" aria-hidden="true"></span>
+          }
+          @if (p.payerName) { <bdi>{{ p.payerName }}</bdi><span class="rp-dot" aria-hidden="true"></span> }
+          <span>{{ when(p.createdAtUtc) }}</span>
+        </div>
+      </div>
+      <div class="rp-head-actions">
+        <button type="button" class="rd-btn rd-btn-ghost" (click)="refresh()" [disabled]="refreshing()">
+          @if (refreshing()) { <span class="rd-spinner is-dark" aria-hidden="true"></span> } @else { <i-tabler name="refresh" class="icon-16" aria-hidden="true"></i-tabler> }
+          {{ 'd3.ride.payments.detail.refresh' | translate }}
+        </button>
+        @if (canOpenLfeen()) {
+          <button type="button" class="rd-btn" (click)="openLfeen()"><i-tabler name="external-link" class="icon-16" aria-hidden="true"></i-tabler>{{ 'd3.ride.payments.detail.openLfeen' | translate }}</button>
+        }
+      </div>
+    </header>
+
+    @if (p.excessHalalas > 0) {
+      <p class="rd-alert is-warn" role="status">
+        <i-tabler name="coin" class="icon-16" aria-hidden="true"></i-tabler>
+        <span><strong>{{ 'd3.ride.payments.detail.excessTitle' | translate: { amount: sar(p.excessHalalas) } }}</strong> {{ 'd3.ride.payments.detail.excessText' | translate }}</span>
+      </p>
+    }
+    @if (matches() === false) {
+      <p class="rd-alert" role="status">
+        <i-tabler name="alert-triangle" class="icon-16" aria-hidden="true"></i-tabler>
+        <span><strong>{{ 'd3.ride.payments.detail.mismatchTitle' | translate }}</strong> {{ 'd3.ride.payments.detail.mismatchText' | translate }}</span>
+      </p>
+    }
+
+    <!-- Summary: the four answers an admin looks for first. -->
+    <section class="rd-card rp-figs" [attr.aria-label]="'d3.ride.payments.detail.figures' | translate">
+      <div>
+        <span>{{ 'd3.ride.payments.detail.requested' | translate }}</span>
+        <strong class="rm-money"><span class="rm-amount">{{ sar(p.amountHalalas) }}</span><app-ride-riyal></app-ride-riyal></strong>
+        <small>{{ purposeText(p.purposeKey) }}</small>
+      </div>
+      <div>
+        <span>{{ 'd3.ride.payments.detail.received' | translate }}</span>
+        @if (p.gateway; as g) {
+          <strong class="rm-money"><span class="rm-amount">{{ sar(g.amountReceivedHalalas) }}</span><app-ride-riyal></app-ride-riyal></strong>
+          <small>{{ ('d3.ride.payments.detail.receivedState.' + receivedState()) | translate }}</small>
+        } @else {
+          <strong>—</strong>
+          <small>{{ 'd3.ride.payments.detail.noGatewayShort' | translate }}</small>
+        }
+      </div>
+      <div>
+        <span>{{ 'd3.ride.payments.detail.excess' | translate }}</span>
+        <strong class="rm-money" [class.is-warn]="p.excessHalalas > 0"><span class="rm-amount">{{ sar(p.excessHalalas) }}</span><app-ride-riyal></app-ride-riyal></strong>
+        <small>{{ (p.excessHalalas > 0 ? 'd3.ride.payments.detail.excessOpen' : 'd3.ride.payments.detail.excessNone') | translate }}</small>
+      </div>
+      <div>
+        <span>{{ 'd3.ride.payments.detail.matchLabel' | translate }}</span>
+        <strong class="rp-match-fig" [class.is-ok]="matches() === true" [class.is-bad]="matches() === false">
+          <i-tabler [name]="matches() === true ? 'circle-check' : matches() === false ? 'alert-triangle' : 'plug-connected-x'" class="icon-20" aria-hidden="true"></i-tabler>
+          {{ ('d3.ride.payments.detail.matchState.' + matchKey()) | translate }}
+        </strong>
+        <small>{{ 'd3.ride.payments.detail.compareHint' | translate }}</small>
+      </div>
+    </section>
+
+    <div class="rp-grid">
+      <div class="rp-col">
+        <!-- What it pays toward: the debt / the captain, each opening its page. -->
+        <section class="rd-card rp-card">
+          <div class="rp-card-head"><h3 class="rd-card-title">{{ 'd3.ride.payments.detail.reference' | translate }}</h3></div>
+          <dl class="rp-kv">
+            @if (!isDriverDebt()) {
+              <dt>{{ 'd3.ride.payments.detail.riderDebt' | translate }}</dt>
+              <dd>
+                @if (p.riderDebtId) {
+                  <button type="button" class="rp-link" (click)="openDebt()">
+                    {{ 'd3.ride.payments.detail.debtRef' | translate: { ref: ref(p.riderDebtId) } }}<i-tabler name="external-link" class="icon-14" aria-hidden="true"></i-tabler>
+                  </button>
+                } @else { — }
+              </dd>
+            }
+            @if (p.driverId || p.driverName) {
+              <dt>{{ (isDriverDebt() ? 'd3.ride.payments.detail.captain' : 'd3.ride.payments.detail.tripCaptain') | translate }}</dt>
+              <dd>
+                @if (p.driverId) {
+                  <button type="button" class="rp-link" (click)="openLedger()">
+                    <bdi>{{ p.driverName || ref(p.driverId) }}</bdi><i-tabler name="external-link" class="icon-14" aria-hidden="true"></i-tabler>
+                  </button>
+                } @else { <bdi>{{ p.driverName }}</bdi> }
+              </dd>
+            }
+            <dt>{{ 'd3.ride.payments.detail.payer' | translate }}</dt>
+            <dd><bdi>{{ p.payerName || '—' }}</bdi></dd>
+          </dl>
+        </section>
+
+        <!-- Ride against Lfeen Payments, side by side, row by row. -->
+        <section class="rd-card rp-card">
+          <div class="rp-card-head">
+            <h3 class="rd-card-title">{{ 'd3.ride.payments.detail.compare' | translate }}</h3>
+            <span class="rd-muted">{{ 'd3.ride.payments.detail.compareHint' | translate }}</span>
+          </div>
+          @if (p.gateway; as g) {
+            <div class="rs-scroll">
+              <table class="rp-cmp">
+                <thead>
+                  <tr>
+                    <th scope="col"><span class="rd-sr">{{ 'd3.ride.payments.detail.field' | translate }}</span></th>
+                    <th scope="col">{{ 'd3.ride.payments.detail.inRide' | translate }}</th>
+                    <th scope="col">{{ 'd3.ride.payments.detail.atLfeen' | translate }}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr [class.is-diff]="statusDiffers()">
+                    <th scope="row">{{ 'd3.ride.payments.detail.rows.status' | translate }}</th>
+                    <td><span [class]="'rd-pill ' + tone(p.statusKey)">{{ statusText(p) }}</span></td>
+                    <td><span [class]="'rd-pill ' + gwTone(g.status)">{{ gatewayText(g.status) }}</span></td>
+                  </tr>
+                  <tr [class.is-diff]="g.amountHalalas !== p.amountHalalas">
+                    <th scope="row">{{ 'd3.ride.payments.detail.rows.requested' | translate }}</th>
+                    <td><span class="rm-money"><span class="rm-amount">{{ sar(p.amountHalalas) }}</span><app-ride-riyal></app-ride-riyal></span></td>
+                    <td><span class="rm-money"><span class="rm-amount">{{ sar(g.amountHalalas) }}</span><app-ride-riyal></app-ride-riyal></span></td>
+                  </tr>
+                  <tr [class.is-diff]="p.statusKey === 'paid' && g.amountReceivedHalalas !== p.amountHalalas">
+                    <th scope="row">{{ 'd3.ride.payments.detail.rows.received' | translate }}</th>
+                    <td>
+                      @if (p.statusKey === 'paid') {
+                        <span class="rm-money"><span class="rm-amount">{{ sar(p.amountHalalas) }}</span><app-ride-riyal></app-ride-riyal></span>
+                      } @else { <span class="rd-muted">{{ 'd3.ride.payments.detail.notPaid' | translate }}</span> }
+                    </td>
+                    <td><span class="rm-money"><span class="rm-amount">{{ sar(g.amountReceivedHalalas) }}</span><app-ride-riyal></app-ride-riyal></span></td>
+                  </tr>
+                  @if (p.paidAtUtc || g.paidAtUtc) {
+                    <tr>
+                      <th scope="row">{{ 'd3.ride.payments.detail.rows.paidAt' | translate }}</th>
+                      <td>{{ when(p.paidAtUtc) }}</td>
+                      <td>{{ when(g.paidAtUtc) }}</td>
+                    </tr>
+                  }
+                  @if (g.failureCode) {
+                    <tr>
+                      <th scope="row">{{ 'd3.ride.payments.detail.failureCode' | translate }}</th>
+                      <td>—</td>
+                      <td><span class="rm-mono">{{ g.failureCode }}</span></td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+            <p class="rp-verdict" [class.is-ok]="matches() === true" [class.is-bad]="matches() === false">
+              <i-tabler [name]="matches() ? 'circle-check' : 'alert-triangle'" class="icon-16" aria-hidden="true"></i-tabler>
+              {{ (matches() ? 'd3.ride.payments.detail.matchYes' : 'd3.ride.payments.detail.matchNo') | translate }}
+            </p>
+          } @else {
+            <div class="rp-effect">
+              <span class="rp-effect-icon" aria-hidden="true"><i-tabler name="plug-connected-x" class="icon-18"></i-tabler></span>
+              <div><strong>{{ 'd3.ride.payments.detail.noGateway' | translate }}</strong><small>{{ 'd3.ride.payments.detail.noGatewayText' | translate }}</small></div>
+            </div>
+          }
+        </section>
+
+        <!-- The link itself: only the dates it has. -->
+        <section class="rd-card rp-card">
+          <div class="rp-card-head"><h3 class="rd-card-title">{{ 'd3.ride.payments.detail.link' | translate }}</h3></div>
+          <dl class="rp-kv">
+            <dt>{{ 'd3.ride.payments.detail.intent' | translate }}</dt>
+            <dd><span class="rm-mono">{{ p.intentId || '—' }}</span></dd>
+            <dt>{{ 'd3.ride.payments.detail.createdAt' | translate }}</dt>
+            <dd>{{ when(p.createdAtUtc) }}</dd>
+            @if (p.expiresAtUtc) {
+              <dt>{{ 'd3.ride.payments.detail.expiresAt' | translate }}</dt>
+              <dd>{{ when(p.expiresAtUtc) }}</dd>
+            }
+            @if (p.paidAtUtc) {
+              <dt>{{ 'd3.ride.payments.detail.paidAt' | translate }}</dt>
+              <dd>{{ when(p.paidAtUtc) }}</dd>
+            }
+            @if (p.failureCode) {
+              <dt>{{ 'd3.ride.payments.detail.failureCode' | translate }}</dt>
+              <dd><span class="rm-mono">{{ p.failureCode }}</span></dd>
+            }
+            @if (p.lastCheckedAtUtc) {
+              <dt>{{ 'd3.ride.payments.detail.lastChecked' | translate }}</dt>
+              <dd>{{ when(p.lastCheckedAtUtc) }}</dd>
+            }
+          </dl>
+        </section>
+      </div>
+
+      <div class="rp-col">
+        <section class="rd-card rp-card">
+          <div class="rp-card-head"><h3 class="rd-card-title">{{ 'd3.ride.payments.detail.timeline' | translate }}</h3></div>
+          <ol class="rp-tl">
+            @for (s of timeline(); track $index) {
+              <li>
+                <span [class]="'rp-tl-dot ' + s.tone" aria-hidden="true"><i-tabler [name]="s.icon" class="icon-14"></i-tabler></span>
+                <div>
+                  <strong>{{ 'd3.ride.payments.detail.steps.' + s.titleKey | translate }}</strong>
+                  @if (s.at || s.noteKey) {
+                    <small>
+                      @if (s.at) { {{ when(s.at) }} }
+                      @if (s.noteKey) { @if (s.at) { · } {{ 'd3.ride.payments.detail.steps.' + s.noteKey | translate: s.noteParams }} }
+                    </small>
+                  }
+                </div>
+              </li>
+            }
+          </ol>
+        </section>
+
+        <!-- What it produced in Ride (a ledger entry / a debt payment), or why nothing. -->
+        <section class="rd-card rp-card">
+          <div class="rp-card-head">
+            <h3 class="rd-card-title">{{ 'd3.ride.payments.detail.effect' | translate }}</h3>
+          </div>
+          @if (p.statusKey !== 'paid') {
+            <div class="rp-effect">
+              <span class="rp-effect-icon" aria-hidden="true"><i-tabler [name]="p.statusKey === 'pending' ? 'clock' : 'book'" class="icon-18"></i-tabler></span>
+              <div>
+                <strong>{{ (p.statusKey === 'pending' ? 'd3.ride.payments.detail.noEffect' : 'd3.ride.payments.detail.noEffectClosed') | translate }}</strong>
+                <small>{{ (p.statusKey === 'pending' ? 'd3.ride.payments.detail.noEffectText' : 'd3.ride.payments.detail.noEffectClosedText') | translate }}</small>
+              </div>
+            </div>
+          } @else {
+            @if (p.riderDebtPaymentId) {
+              <div class="rp-effect">
+                <span class="rp-effect-icon is-ok" aria-hidden="true"><i-tabler name="receipt" class="icon-18"></i-tabler></span>
+                <div>
+                  <strong>{{ 'd3.ride.payments.detail.debtPayment' | translate }} <span class="rm-mono">#{{ ref(p.riderDebtPaymentId) }}</span></strong>
+                  <small>{{ 'd3.ride.payments.detail.debtPaymentText' | translate }}</small>
+                </div>
+                @if (p.riderDebtId) {
+                  <button type="button" class="rd-btn rd-btn-sm rd-btn-ghost" (click)="openDebt()">{{ 'd3.ride.payments.detail.openDebt' | translate }}</button>
+                }
+              </div>
+            }
+            @if (p.driverLedgerEntryId) {
+              <div class="rp-effect">
+                <span class="rp-effect-icon is-ok" aria-hidden="true"><i-tabler name="book" class="icon-18"></i-tabler></span>
+                <div>
+                  <strong>{{ (isDriverDebt() ? 'd3.ride.payments.detail.ledgerRepayment' : 'd3.ride.payments.detail.ledgerShare') | translate }} <span class="rm-mono">#{{ ref(p.driverLedgerEntryId) }}</span></strong>
+                  <small>{{ 'd3.ride.payments.detail.ledgerText' | translate: { name: p.driverName || '—' } }}</small>
+                </div>
+                @if (p.driverId) {
+                  <button type="button" class="rd-btn rd-btn-sm rd-btn-ghost" (click)="openLedger()">{{ 'd3.ride.payments.detail.openLedger' | translate }}</button>
+                }
+              </div>
+            }
+            @if (!p.riderDebtPaymentId && !p.driverLedgerEntryId) {
+              <div class="rp-effect">
+                <span class="rp-effect-icon is-warn" aria-hidden="true"><i-tabler name="alert-triangle" class="icon-18"></i-tabler></span>
+                <div>
+                  <strong>{{ 'd3.ride.payments.detail.noRecord' | translate }}</strong>
+                  <small>{{ (p.excessHalalas > 0 ? 'd3.ride.payments.detail.noRecordExcess' : 'd3.ride.payments.detail.noRecordText') | translate }}</small>
+                </div>
+              </div>
+            }
+          }
+        </section>
+      </div>
+    </div>
+  }
+</section>

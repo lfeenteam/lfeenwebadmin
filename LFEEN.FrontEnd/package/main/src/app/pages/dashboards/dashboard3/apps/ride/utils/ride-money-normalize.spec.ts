@@ -77,7 +77,8 @@ describe('ride-money-normalize (TAS-3709)', () => {
       counts: { outstanding: 5, disputed: 2 },
     });
     expect(l.items[0].reasonKey).toBe('trip_fare');
-    expect(l.counts).toEqual({ outstanding: 5, open: 0, disputed: 2, paid: 0, waived: 0, all: 0 });
+    // Counts the answer sends are kept; «الكل» it leaves out is the four statuses together (BUG-5056).
+    expect(l.counts).toEqual({ outstanding: 5, open: 0, disputed: 2, paid: 0, waived: 0, all: 2 });
     expect(debtPaidPart(l.items[0])).toBe(400);
     const d = toRiderDebt({
       debtId: 'r2', amountHalalas: 1000, remainingHalalas: 0,
@@ -86,6 +87,65 @@ describe('ride-money-normalize (TAS-3709)', () => {
     })!;
     expect(d.payments[0].method).toBe('payment_link');
     expect(d.decision?.decision).toBe('waive');
+  });
+
+  describe('BUG-5056: the relay\'s real answers (REL-0923)', () => {
+    const debtRow = {
+      debt: { debtId: '1dfb9b83-0000-4000-8000-000000000001', statusKey: 'disputed', statusText: 'اعتراضك قيد المراجعة', reasonKey: 'trip_balance',
+        amountHalalas: 1287, remainingHalalas: 1287, disputeReasonKey: 'paid_in_full' },
+      riderName: 'راكبة لفين التجريبية',
+    };
+
+    it('reads the debts inside `debts` with the rider\'s name, and derives «all» and «outstanding»', () => {
+      const l = toRiderDebtList({ counts: { disputed: 1, open: 0, paid: 0, waived: 0 }, debts: { items: [debtRow], totalCount: 1 } });
+      expect(l.items.length).toBe(1);
+      expect(l.totalCount).toBe(1);
+      expect(l.items[0]).toEqual(jasmine.objectContaining({
+        debtId: '1dfb9b83-0000-4000-8000-000000000001', riderName: 'راكبة لفين التجريبية', statusKey: 'disputed', amountHalalas: 1287, remainingHalalas: 1287,
+      }));
+      expect(l.counts).toEqual({ all: 1, outstanding: 1, open: 0, disputed: 1, paid: 0, waived: 0 });
+      const l2 = toRiderDebtList({ counts: { open: 3, disputed: 2, paid: 4, waived: 1 }, debts: { items: [] } });
+      expect(l2.counts.outstanding).toBe(5);
+      expect(l2.counts.all).toBe(10);
+    });
+
+    it('still reads the older flat answer (items at the top, debts not wrapped)', () => {
+      const l = toRiderDebtList({ items: [{ debtId: 'r1', amountHalalas: 500 }], totalCount: 1, counts: { open: 1 } });
+      expect(l.items[0].debtId).toBe('r1');
+      expect(l.items[0].riderName).toBeNull();
+      expect(l.counts.outstanding).toBe(1);
+    });
+
+    it('reads a wrapped debt\'s details, and a decision sent as decidedBy / decisionNote / decidedAtUtc', () => {
+      const d = toRiderDebt({ ...debtRow, decidedBy: 'Super Admin', decisionNote: 'راجعنا السجل', decidedAtUtc: '2026-12-24T10:00:00Z',
+        payments: [{ amountHalalas: 100, recordedBy: 'Super Admin' }] })!;
+      expect(d.debtId).toBe('1dfb9b83-0000-4000-8000-000000000001');
+      expect(d.riderName).toBe('راكبة لفين التجريبية');
+      expect(d.payments.length).toBe(1);
+      expect(d.decision).toEqual({ decision: null, note: 'راجعنا السجل', decidedBy: 'Super Admin', atUtc: '2026-12-24T10:00:00Z' });
+      // Undecided: no decision.
+      expect(toRiderDebt(debtRow)!.decision).toBeNull();
+    });
+
+    it('reads the ledger\'s captain name, city, reports, flag and who recorded each entry (createdBy)', () => {
+      const l = toDriverLedger({
+        driverName: 'كابتن لفين التجريبي', cityCode: 'riyadh',
+        debt: { balanceHalalas: 0, statusKey: 'ok', statusText: 'لا يوجد مبلغ يمنعك من العمل.' },
+        unpaidReportsLast30Days: 1, isFlagged: true,
+        entries: { items: [{ entryId: 'e1', kindKey: 'driver_payment', text: 'دفعة منك للفين', amountHalalas: 1000, createdBy: 'Super Admin' }], totalCount: 1 },
+      });
+      expect(l.driverName).toBe('كابتن لفين التجريبي');
+      expect(l.cityCode).toBe('riyadh');
+      expect(l.debt.unpaidReportsLast30Days).toBe(1);
+      expect(l.debt.isFlagged).toBeTrue();
+      expect(l.entries.items[0].recordedBy).toBe('Super Admin');
+      // An older answer: the count and flag inside `debt`, recordedBy on the entry.
+      const old = toDriverLedger({ debt: { unpaidReportsLast30Days: 2, isFlagged: true }, entries: { items: [{ amountHalalas: 1, recordedBy: 'lfeen-payments' }] } });
+      expect(old.driverName).toBeNull();
+      expect(old.debt.unpaidReportsLast30Days).toBe(2);
+      expect(old.debt.isFlagged).toBeTrue();
+      expect(old.entries.items[0].recordedBy).toBe('lfeen-payments');
+    });
   });
 
   it('reads the debt limits (zones sorted) and the fee rules', () => {

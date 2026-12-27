@@ -53,8 +53,15 @@ describe('RideMoneyHttpService (TAS-3709): the relay routes', () => {
     expect(list.request.params.get('status')).toBe('disputed');
     list.flush({ items: [], counts: {} });
 
-    api.riderDebt('r1').subscribe();
+    let detail: string | null | undefined;
+    api.riderDebt('r1').subscribe((d) => (detail = d?.debtId));
     http.expectOne(`${base}/rider-debts/r1`).flush({ debtId: 'r1' });
+    expect(detail).toBe('r1');
+    // BUG-5056: the details wrapped like a list row ({ debt, riderName }).
+    let rider: string | null | undefined;
+    api.riderDebt('r1').subscribe((d) => (rider = d?.riderName));
+    http.expectOne(`${base}/rider-debts/r1`).flush({ debt: { debtId: 'r1' }, riderName: 'سارة' });
+    expect(rider).toBe('سارة');
 
     let already = false;
     api.payRiderDebt('r1', { amountHalalas: 1000, reference: 'PAY-1' }).subscribe((w) => (already = w.alreadyRecorded));

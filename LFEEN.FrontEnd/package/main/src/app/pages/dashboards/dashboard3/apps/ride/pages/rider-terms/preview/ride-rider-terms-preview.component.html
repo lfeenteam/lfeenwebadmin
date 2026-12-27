@@ -1,0 +1,37 @@
+<div class="rrp">
+  <div class="rrp-head">
+    <div class="rrp-titles">
+      <strong>{{ 'd3.ride.riderTerms.editor.preview.title' | translate }}</strong>
+      <span>{{ 'd3.ride.riderTerms.editor.preview.approx' | translate }}</span>
+    </div>
+    <div class="rrp-seg" role="group" [attr.aria-label]="'d3.ride.riderTerms.editor.preview.langLabel' | translate">
+      <button type="button" class="rrp-seg-ar" [attr.aria-pressed]="lang() === 'ar'" (click)="setLang('ar')">AR</button>
+      <button type="button" class="rrp-seg-en" [attr.aria-pressed]="lang() === 'en'" (click)="setLang('en')">EN</button>
+    </div>
+  </div>
+
+  <div class="rrp-stage" aria-hidden="true">
+    <div class="rrp-phone">
+      <span class="rrp-btn rrp-power"></span>
+      <span class="rrp-btn rrp-vol1"></span>
+      <span class="rrp-btn rrp-vol2"></span>
+      <div class="rrp-screen" [attr.dir]="lang() === 'ar' ? 'rtl' : 'ltr'">
+        <span class="rrp-island"></span>
+        <div class="rrp-status" dir="ltr"><span>9:41</span><span class="rrp-ind"><i></i><i></i><i></i><b></b></span></div>
+        <div class="rrp-map"></div>
+        <div class="rrp-sheet">
+          <span class="rrp-grab"></span>
+          <span class="rrp-badge">{{ copy().badge }}</span>
+          <h5 class="rrp-title">{{ title() || copy().noTitle }}</h5>
+          <p class="rrp-lead">{{ copy().lead }}</p>
+          <div class="rrp-body" [class.is-empty]="!text()">{{ text() || copy().noBody }}</div>
+          <span class="rrp-agree"><span class="rrp-box">✓</span>{{ copy().agree }}</span>
+          <span class="rrp-cta">{{ copy().cta }}</span>
+        </div>
+        <span class="rrp-home"></span>
+      </div>
+    </div>
+  </div>
+
+  <p class="rrp-note">{{ 'd3.ride.riderTerms.editor.preview.note' | translate }}</p>
+</div>

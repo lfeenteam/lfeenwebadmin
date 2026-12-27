@@ -7,7 +7,10 @@ export interface RideKpi {
   key: RideKpiKey | string;
   /** `unsupported` = not available yet (show "not available yet", never 0). */
   availability: 'ok' | 'unsupported' | string;
-  /** With availability `ok`, null = nothing to measure in the period (e.g. cancellation rate with no trips): show "—". */
+  /**
+   * With availability `ok`, null = nothing to measure in the period (e.g. cancellation rate with no trips): show "—".
+   * `lfeen_commission` is in halalas (100 = 1 SAR, TAS-3724): divide by 100 before showing riyals (BUG-4696).
+   */
   value: number | null;
   /** null = no comparison (e.g. online captains, or an empty previous period). */
   change: number | null;

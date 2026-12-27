@@ -366,8 +366,9 @@ describe('RideDriverTermsEditorComponent: one version (TAS-3736)', () => {
     input.dispatchEvent(new Event('input'));
     fixture.detectChanges();
   };
-  const tab = (l: 'ar' | 'en') => {
-    el().querySelector<HTMLButtonElement>(`#rdt-tab-${l}`)!.click();
+  /** Opens the other-language field under each field (the button inside it). */
+  const openOther = () => {
+    el().querySelectorAll<HTMLButtonElement>('.rrt-lang-toggle:not(.is-on)').forEach((b) => b.click());
     fixture.detectChanges();
   };
 
@@ -389,8 +390,7 @@ describe('RideDriverTermsEditorComponent: one version (TAS-3736)', () => {
     setup({ version: '2' }, WRITE, {}, undefined, 'en');
     const sub = () => el().querySelector('.rs-sub bdi.rdt-title-text')!.textContent!.trim();
     expect(sub()).toBe('Terms 2');
-    tab('en');
-    tab('ar');
+    openOther();
     expect(sub()).toBe('Terms 2');
     TestBed.resetTestingModule();
     setup({ version: '2' }, WRITE, {}, undefined, 'ar');
@@ -427,18 +427,18 @@ describe('RideDriverTermsEditorComponent: one version (TAS-3736)', () => {
     el().querySelector<HTMLButtonElement>('.rdt-save')!.click();
     fixture.detectChanges();
     expect(api.create).not.toHaveBeenCalled();
-    // The Arabic side is fine, so the English tab opens with its errors and the dot.
-    expect(el().querySelector('#rdt-tab-en')!.getAttribute('aria-selected')).toBe('true');
-    expect(el().querySelector('#rdt-tab-en .rdt-dot')).not.toBeNull();
+    // The Arabic side is fine, so the English fields open under it with their errors.
+    expect(el().querySelectorAll('.rrt-lang-toggle.is-on').length).toBe(2);
     expect(el().querySelector('#rdt-titleEn')!.classList).toContain('is-bad');
-    expect(el().querySelectorAll('.rd-err')[0].textContent).toContain('d3.ride.driverTerms.errors.titleRequired');
+    expect(el().querySelector('#rdt-bodyEn')!.classList).toContain('is-bad');
+    expect(el().querySelector('#rdt-titleEn')!.closest('.rd-field')!.querySelector('.rd-err')!.textContent).toContain('d3.ride.driverTerms.errors.titleRequired');
   });
 
   it('a too-long title is refused before the request', () => {
     setup({}, WRITE, {}, (a) => a.list.and.returnValue(of([summary(2)])));
     type('#rdt-titleAr', 'ع'.repeat(201));
     type('#rdt-bodyAr', 'ن');
-    tab('en');
+    openOther();
     type('#rdt-titleEn', 'T');
     type('#rdt-bodyEn', 'B');
     el().querySelector<HTMLButtonElement>('.rdt-save')!.click();
@@ -451,7 +451,7 @@ describe('RideDriverTermsEditorComponent: one version (TAS-3736)', () => {
     setup({}, WRITE, {}, (a) => a.list.and.returnValue(of([summary(2)])));
     type('#rdt-titleAr', '  شروط الخدمة ');
     type('#rdt-bodyAr', 'أولًا\nثانيًا');
-    tab('en');
+    openOther();
     type('#rdt-titleEn', 'Terms');
     type('#rdt-bodyEn', 'First');
     el().querySelector<HTMLButtonElement>('.rdt-save')!.click();

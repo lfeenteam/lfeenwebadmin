@@ -73,13 +73,15 @@ export function rideTripTime(translate: TranslateService, utc: string | null, to
   const lang = locale(translate);
   const riyadhDay = new Date(t + 3 * 3600_000).toISOString().slice(0, 10);
   const yesterday = new Date(Date.parse(`${today}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
-  const time = new Intl.DateTimeFormat(lang, { hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Riyadh' }).format(d);
+  // TAS-3892: 12-hour clock in both languages. en-GB alone is 24-hour without a leading zero, so
+  // 01:01 showed as "1:01" next to "13:44" and read as 1 PM; Arabic already showed "1:01 ص".
+  const time = new Intl.DateTimeFormat(lang, { hour: 'numeric', minute: '2-digit', hour12: true, timeZone: 'Asia/Riyadh' }).format(d);
   const day = riyadhDay === today
     ? translate.instant('d3.ride.trips.time.today')
     : riyadhDay === yesterday
       ? translate.instant('d3.ride.trips.time.yesterday')
       : new Intl.DateTimeFormat(lang, { day: 'numeric', month: 'short', timeZone: 'Asia/Riyadh' }).format(d);
-  const full = new Intl.DateTimeFormat(lang, { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Riyadh' }).format(d);
+  const full = new Intl.DateTimeFormat(lang, { dateStyle: 'medium', timeStyle: 'short', hour12: true, timeZone: 'Asia/Riyadh' }).format(d);
   return { time, day, full };
 }
 

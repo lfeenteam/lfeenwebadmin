@@ -13,13 +13,17 @@ export function riderDebtTone(statusKey: string): 'is-ok' | 'is-warn' | 'is-bad'
   return statusKey === 'open' ? 'is-warn' : statusKey === 'disputed' ? 'is-info' : statusKey === 'paid' ? 'is-ok' : '';
 }
 
-/** A translated label, or the key itself when there is no translation (a new value from the server). */
+/**
+ * The admin's label for a key. BUG-5056: the server's text (`fallback`) is written for the captain or
+ * the rider, so it shows only for a key the admin has no translation for; then the key itself.
+ */
 export function moneyText(translate: TranslateService, group: string, key: string | null | undefined, fallback?: string | null): string {
-  if (fallback) return fallback;
-  if (!key) return '—';
-  const path = `d3.ride.money.${group}.${key}`;
-  const t = translate.instant(path);
-  return t && t !== path ? t : key;
+  if (key) {
+    const path = `d3.ride.money.${group}.${key}`;
+    const t = translate.instant(path);
+    if (t && t !== path) return t;
+  }
+  return fallback || key || '—';
 }
 
 /** Ledger entry icon and tone, by kind (and by sign for an adjustment). */

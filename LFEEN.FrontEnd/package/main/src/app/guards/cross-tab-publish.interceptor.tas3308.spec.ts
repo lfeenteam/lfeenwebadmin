@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { HTTP_INTERCEPTORS, HttpClient, provideHttpClient, withInterceptorsFromDi } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { CrossTabPublishInterceptor, crossTabEntityFor } from './cross-tab-publish.interceptor';
+import { CrossTabPublishInterceptor, crossTabEntityFor, crossTabMessageFor } from './cross-tab-publish.interceptor';
 import { CrossTabSyncService } from '../services/cross-tab-sync.service';
 
 const API = 'https://api.test';
@@ -20,6 +20,14 @@ describe('TAS-3308 — CrossTabPublishInterceptor', () => {
     expect(crossTabEntityFor('GET', `${API}/api/wallet/pending`)).toBeNull();
     expect(crossTabEntityFor('POST', `${API}/api/ticketsx`)).toBeNull();
     expect(crossTabEntityFor('POST', `${API}/api/units/1/approve`)).toBeNull();
+  });
+
+  it('a profile-changes review carries the account id; other entities send none', () => {
+    expect(crossTabMessageFor('POST', `${API}/api/accounts/ACC%201/profile-changes/bank/review`))
+      .toEqual({ entity: 'profile-changes', action: 'POST', id: 'ACC 1' });
+    expect(crossTabMessageFor('POST', `${API}/api/wallet/adjustments/9/approve`))
+      .toEqual({ entity: 'wallet', action: 'POST' });
+    expect(crossTabMessageFor('GET', `${API}/api/accounts/ACC/profile-changes`)).toBeNull();
   });
 
   describe('with HttpClient', () => {

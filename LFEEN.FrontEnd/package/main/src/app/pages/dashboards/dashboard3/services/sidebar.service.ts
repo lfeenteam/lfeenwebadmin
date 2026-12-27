@@ -48,8 +48,13 @@ const RIDE_ROUTES: Record<string, { link: string; icon: string; translationKey?:
   // TAS-3709 / TAS-3685: added by withRideMoney / withRideTripFees until the payload sends them.
   'ride-money':        { link: '/d3/ride/money', icon: 'building-bank' },
   'ride-trip-fees':    { link: '/d3/ride/pricing/trip-fees', icon: 'hourglass' },
+  // TAS-3725: added by withRidePayments until the payload sends them.
+  'ride-payments':       { link: '/d3/ride/payments', icon: 'credit-card', translationKey: 'd3.ride.payments.nav.list' },
+  'ride-reconciliation': { link: '/d3/ride/reconciliation', icon: 'scale', translationKey: 'd3.ride.payments.nav.reconciliation' },
   // TAS-3736: added by withRideDriverTerms until the payload sends it.
   'ride-driver-terms': { link: '/d3/ride/captain-terms', icon: 'file-certificate' },
+  // TAS-3815: added by withRideRiderTerms until the payload sends it.
+  'ride-rider-terms':  { link: '/d3/ride/rider-terms', icon: 'file-text' },
 };
 
 /**
@@ -198,6 +203,36 @@ export function withRideMoney(items: NavItem[], canView: boolean): NavItem[] {
 }
 
 /**
+ * TAS-3725: «المدفوعات الإلكترونية» (/d3/ride/payments) and «المطابقة اليومية» (/d3/ride/reconciliation) for
+ * RideFinance.View holders, right after the money box (withRideMoney runs first) in its section. An entry
+ * the payload already sends under its key is kept as it is; only the missing one is added.
+ */
+export function withRidePayments(items: NavItem[], canView: boolean): NavItem[] {
+  const keys = ['ride-payments', 'ride-reconciliation'] as const;
+  const missing = keys.filter(k => !items.some(i => i.key === k));
+  if (!canView || !missing.length || !items.some(i => i.platform === 'ride')) return items;
+  const lastIndex = (pred: (i: NavItem) => boolean) => items.map(pred).lastIndexOf(true);
+  const anchorIndex = [
+    lastIndex(i => i.key === 'ride-payments' || i.key === 'ride-reconciliation'),
+    lastIndex(i => i.key === 'ride-money'),
+    lastIndex(i => i.key === 'ride-finance' || i.key === 'ride-financial-reports'),
+    lastIndex(i => i.platform === 'ride'),
+  ].find(i => i >= 0)!;
+  const anchor = items[anchorIndex];
+  const added: NavItem[] = missing.map(key => ({
+    id: `fallback:${key}`,
+    key,
+    title: '',
+    translationKey: RIDE_ROUTES[key].translationKey,
+    icon: RIDE_ROUTES[key].icon,
+    link: RIDE_ROUTES[key].link,
+    group: anchor.group ?? null,
+    platform: 'ride' as const,
+  }));
+  return [...items.slice(0, anchorIndex + 1), ...added, ...items.slice(anchorIndex + 1)];
+}
+
+/**
  * TAS-3685: «رسوم الإلغاء والانتظار» (/d3/ride/pricing/trip-fees) needs RidePricing.View, the pricing
  * entry's own permission, so it joins that section after commission (or pricing). Nothing is added
  * once the payload sends its own entry (ride-trip-fees).
@@ -240,6 +275,29 @@ export function withRideDriverTerms(items: NavItem[]): NavItem[] {
     translationKey: 'd3.ride.nav.pages.captain-terms',
     icon: RIDE_ROUTES['ride-driver-terms'].icon,
     link: RIDE_ROUTES['ride-driver-terms'].link,
+    children: undefined,
+  };
+  return [...items.slice(0, anchorIndex + 1), added, ...items.slice(anchorIndex + 1)];
+}
+
+/**
+ * TAS-3815: «شروط استخدام الراكب» (/d3/ride/rider-terms) needs RideTrips.View, the trips entry's own
+ * permission, so it joins that section right after the trips (ride-trips). Nothing is added without
+ * a trips entry, or once the payload sends its own (ride-rider-terms).
+ */
+export function withRideRiderTerms(items: NavItem[]): NavItem[] {
+  if (items.some(i => i.key === 'ride-rider-terms')) return items;
+  const anchorIndex = items.map(i => i.key === 'ride-trips').lastIndexOf(true);
+  if (anchorIndex < 0) return items;
+  const anchor = items[anchorIndex];
+  const added: NavItem = {
+    ...anchor,
+    id: anchor.id ? `${anchor.id}:rider-terms` : undefined,
+    key: 'ride-rider-terms',
+    title: '',
+    translationKey: 'd3.ride.nav.pages.rider-terms',
+    icon: RIDE_ROUTES['ride-rider-terms'].icon,
+    link: RIDE_ROUTES['ride-rider-terms'].link,
     children: undefined,
   };
   return [...items.slice(0, anchorIndex + 1), added, ...items.slice(anchorIndex + 1)];
@@ -382,6 +440,8 @@ export class SidebarService {
     items = items.flatMap(i => (i.key === 'ride-drivers' ? splitRideDrivers(i) : [i]));
     // TAS-3736: «شروط خدمة الكابتن» right after the captains (same permission).
     items = withRideDriverTerms(items);
+    // TAS-3815: «شروط استخدام الراكب» right after the trips (same permission).
+    items = withRideRiderTerms(items);
     // TAS-3545: «دعم لفين رايد» (the captains' support tickets) sits before the support entry.
     const canReadTickets = canReadMerchantTickets(this.loginService.permissions());
     items = items.flatMap(i => (i.key === 'ride-support' ? withRideTickets(i, canReadTickets) : [i]));
@@ -394,6 +454,8 @@ export class SidebarService {
     items = withRideTripFees(items);
     // TAS-3709: «صندوق لفين رايد المالي» after the finance entries, for RideFinance.View holders.
     items = withRideMoney(items, hasPermission(this.loginService.permissions(), 'RideFinance.View'));
+    // TAS-3725: «المدفوعات الإلكترونية» and «المطابقة اليومية» after the money box (same permission).
+    items = withRidePayments(items, hasPermission(this.loginService.permissions(), 'RideFinance.View'));
 
     // TAS-2711: the payload sorts entries into sections. Without any `group` the list
     // keeps its old flat shape (dividers, Control Center moved to the end).

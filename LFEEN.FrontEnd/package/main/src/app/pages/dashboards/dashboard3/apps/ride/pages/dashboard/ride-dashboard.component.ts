@@ -56,6 +56,11 @@ export class RideDashboardComponent {
   private service = inject(RideDashboardService);
   private translate = inject(TranslateService);
 
+  /** The Arabic riyal sign goes on the left of the commission; English keeps "SAR" after it (same check as app-ride-riyal). */
+  riyalLeads(): boolean {
+    return this.translate.currentLang !== 'en';
+  }
+
   readonly periods: RideDashboardPeriod[] = ['today', 'week', 'month'];
   readonly period = signal<RideDashboardPeriod>('today');
   private reload = signal(0);

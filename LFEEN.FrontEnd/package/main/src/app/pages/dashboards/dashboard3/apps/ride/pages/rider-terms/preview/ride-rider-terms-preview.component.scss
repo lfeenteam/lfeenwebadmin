@@ -1,0 +1,163 @@
+@use '../../drivers/drivers-ui' as *;
+
+// TAS-3815: the rider app preview. A realistic phone (metal frame, side buttons, camera island,
+// a slight 3D tilt) with the app's consent sheet. The screen keeps the app's own light look in
+// both admin themes, so its colours are fixed on purpose.
+
+:host { display: block; }
+
+.rrp {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 16px;
+  border: 1px solid $line;
+  border-radius: 16px;
+  background: $paper;
+}
+
+.rrp-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; align-self: stretch; }
+.rrp-titles { display: flex; flex-direction: column; gap: 1px; }
+.rrp-titles strong { font-size: 13.5px; font-weight: 800; }
+.rrp-titles span { color: $faint; font-size: 11.5px; }
+
+.rrp-seg {
+  display: inline-flex;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 9px;
+  background: $soft;
+
+  button {
+    padding: 3px 9px;
+    border: 0;
+    border-radius: 7px;
+    background: transparent;
+    color: $sub;
+    font: inherit;
+    font-size: 11px;
+    font-weight: 800;
+    cursor: pointer;
+
+    &[aria-pressed='true'] { background: $paper; color: $ink; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12); }
+    &:focus-visible { outline: 2px solid $ink; outline-offset: 1px; }
+  }
+}
+
+// ── The device ───────────────────────────────────────────────────────────────
+.rrp-stage { padding: 8px 6px 16px; perspective: 1400px; }
+
+.rrp-phone {
+  position: relative;
+  width: 248px;
+  height: 520px;
+  padding: 10px;
+  border-radius: 46px;
+  background: linear-gradient(150deg, #4a4e55 0%, #1b1c1f 22%, #0d0e10 50%, #26282c 78%, #565a62 100%);
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.18),
+    inset 0 0 0 3px #08090a,
+    inset 0 2px 6px rgba(255, 255, 255, 0.12),
+    0 2px 0 #2a2c30,
+    0 40px 60px -28px rgba(0, 0, 0, 0.55),
+    0 18px 28px -16px rgba(0, 0, 0, 0.35);
+  transform: rotateY(-9deg) rotateX(3deg);
+  transform-style: preserve-3d;
+  transition: transform 500ms $ease;
+
+  &:hover { transform: rotateY(-3deg) rotateX(1deg); }
+}
+
+.rrp-btn { position: absolute; width: 4px; border-radius: 2px; background: linear-gradient(90deg, #1a1b1e, #4b4f56, #1a1b1e); }
+.rrp-power { right: -3px; top: 146px; height: 68px; }
+.rrp-vol1 { left: -3px; top: 116px; height: 42px; }
+.rrp-vol2 { left: -3px; top: 168px; height: 42px; }
+
+.rrp-screen {
+  position: relative;
+  height: 100%;
+  overflow: hidden;
+  border-radius: 37px;
+  background: #e9edf1;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.5);
+  color: #111;
+}
+
+.rrp-island { position: absolute; z-index: 3; top: 9px; left: 50%; width: 80px; height: 23px; border-radius: 14px; background: #000; transform: translateX(-50%); }
+
+.rrp-status {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 40px;
+  padding: 12px 22px 0;
+  font-family: -apple-system, 'Segoe UI', sans-serif;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.rrp-ind { display: inline-flex; align-items: flex-end; gap: 2px; }
+.rrp-ind i { width: 3px; border-radius: 1px; background: #111; }
+.rrp-ind i:nth-child(1) { height: 5px; }
+.rrp-ind i:nth-child(2) { height: 7px; }
+.rrp-ind i:nth-child(3) { height: 9px; }
+.rrp-ind b { width: 20px; height: 9px; margin-left: 4px; padding: 1px; border: 1.5px solid #111; border-radius: 3px; background: linear-gradient(90deg, #111 70%, transparent 70%); background-clip: content-box; }
+
+.rrp-map {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(circle at 70% 30%, rgba(22, 163, 74, 0.25) 0 6px, transparent 7px),
+    linear-gradient(115deg, transparent 47%, #fff 47% 50%, transparent 50%),
+    linear-gradient(25deg, transparent 60%, #fff 60% 62.5%, transparent 62.5%),
+    linear-gradient(160deg, transparent 30%, #f8fafc 30% 32%, transparent 32%),
+    #dfe5ea;
+}
+
+.rrp-sheet {
+  position: absolute;
+  z-index: 2;
+  inset: 88px 0 0;
+  display: grid;
+  grid-template-rows: auto auto auto auto minmax(0, 1fr) auto auto;
+  gap: 6px;
+  padding: 10px 15px 26px;
+  border-radius: 24px 24px 0 0;
+  background: #fff;
+  box-shadow: 0 -10px 30px rgba(0, 0, 0, 0.12);
+}
+
+.rrp-grab { justify-self: center; width: 36px; height: 4px; margin-bottom: 4px; border-radius: 2px; background: #d4d7dc; }
+.rrp-badge { justify-self: start; padding: 1px 8px; border-radius: 999px; background: #dcfce7; color: #166534; font-size: 9.5px; font-weight: 700; }
+.rrp-title { margin: 0; color: #111; font-size: 13.5px; font-weight: 800; line-height: 1.45; overflow-wrap: anywhere; }
+.rrp-lead { margin: 0; color: #6b7280; font-size: 10.5px; line-height: 1.5; }
+
+.rrp-body {
+  min-height: 0;
+  overflow: auto;
+  padding: 8px 10px;
+  border: 1px solid #eceef1;
+  border-radius: 10px;
+  background: #f6f7f9;
+  color: #374151;
+  font-size: 10.5px;
+  line-height: 1.75;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+
+  &.is-empty { display: grid; place-items: center; color: #9ca3af; font-style: italic; text-align: center; }
+}
+
+.rrp-agree { display: flex; align-items: center; gap: 7px; margin-top: 2px; color: #111; font-size: 10.5px; font-weight: 700; }
+.rrp-box { display: grid; flex: none; place-items: center; width: 15px; height: 15px; border-radius: 4px; background: #111; color: #fff; font-size: 9px; }
+.rrp-cta { display: block; padding: 10px; border-radius: 12px; background: #111; color: #fff; font-size: 12px; font-weight: 800; text-align: center; }
+.rrp-home { position: absolute; z-index: 4; bottom: 7px; left: 50%; width: 92px; height: 4px; border-radius: 2px; background: #111; transform: translateX(-50%); }
+
+.rrp-note { max-width: 34ch; margin: 0; color: $faint; font-size: 11.5px; line-height: 1.6; text-align: center; }
+
+@media (prefers-reduced-motion: reduce) {
+  .rrp-phone, .rrp-phone:hover { transform: rotateY(-9deg) rotateX(3deg); transition: none; }
+}

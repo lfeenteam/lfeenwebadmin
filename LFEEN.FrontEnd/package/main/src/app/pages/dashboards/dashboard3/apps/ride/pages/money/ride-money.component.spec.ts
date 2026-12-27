@@ -2,7 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
-import { TranslateModule } from '@ngx-translate/core';
+import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { TablerIconsModule } from 'angular-tabler-icons';
 import { ToastrService } from 'ngx-toastr';
 import { BehaviorSubject, of, throwError } from 'rxjs';
@@ -15,7 +15,7 @@ import { RideMoneyDriversComponent } from './drivers/ride-money-drivers.componen
 import { RideMoneyLimitsComponent } from './limits/ride-money-limits.component';
 
 const debt = (o: Partial<RideRiderDebt> = {}): RideRiderDebt => ({
-  debtId: 'r1', tripId: 't1', statusKey: 'disputed', statusText: 'قيد المراجعة', reasonKey: 'cancellation_fee', reasonText: 'رسم إلغاء',
+  debtId: 'r1', riderName: null, tripId: 't1', statusKey: 'disputed', statusText: 'قيد المراجعة', reasonKey: 'cancellation_fee', reasonText: 'رسم إلغاء',
   amountHalalas: 1000, paidHalalas: 400, remainingHalalas: 600, tripFareHalalas: null, cashCollectedHalalas: null,
   pickupAddress: 'أ', dropoffAddress: 'ب', tripEndedAtUtc: null, disputeReasonKey: 'driver_late', createdAtUtc: '2026-12-18T07:12:00Z',
   settledAtUtc: null, disputeNote: null, decision: null, payments: [], ...o,
@@ -25,6 +25,8 @@ const list = (d: RideRiderDebt): RideRiderDebtList => ({
   counts: { outstanding: 1, open: 0, disputed: 1, paid: 0, waived: 0, all: 1 },
 });
 const ledger = (o: Partial<RideDriverLedger> = {}): RideDriverLedger => ({
+  driverName: null,
+  cityCode: null,
   debt: {
     balanceHalalas: -4520, owesHalalas: 4520, statusKey: 'ok', statusText: null, firstLimitHalalas: 7500, secondLimitHalalas: 15000,
     warningFromHalalas: 6000, maxDebtAgeDays: 7, oldestUnpaidAtUtc: null, onlineBlockedFromUtc: null, cashTripsAllowed: true,
@@ -131,6 +133,35 @@ describe('RideMoneyDebtsComponent (TAS-3709): payment and decision', () => {
   it('hides the buttons without RideFinance.Manage', () => {
     setup(['RideFinance.View']);
     expect(el().querySelector('.rmd-actions')).toBeNull();
+  });
+
+  it('BUG-5056: shows the rider\'s name in the row and the details', () => {
+    setup(undefined, debt({ riderName: 'راكبة لفين التجريبية' }));
+    expect(el().querySelector('.rmd-row .rmd-rider')?.textContent).toBe('راكبة لفين التجريبية');
+    expect(el().querySelector('.rmd-detail .rmd-rider-name')?.textContent?.trim()).toBe('راكبة لفين التجريبية');
+  });
+
+  it('BUG-5056: a decision with no key (only who decided) still shows, as «decided», with who decided', () => {
+    setup(undefined, debt({ statusKey: 'open', decision: { decision: null, note: 'راجعنا', decidedBy: 'Super Admin', atUtc: '2026-12-24T10:00:00Z' } }));
+    const t = TestBed.inject(TranslateService);
+    t.setTranslation('ar', { d3: { ride: { money: { decisionDone: { decided: 'بُتّ في الاعتراض', waive: 'أُسقط المتبقي' } } } } });
+    t.use('ar');
+    expect(fixture.componentInstance.decisionText(null)).toBe('بُتّ في الاعتراض');
+    expect(fixture.componentInstance.decisionText('waive')).toBe('أُسقط المتبقي');
+    const text = el().querySelector('.rmd-detail')!.textContent!;
+    expect(text).toContain('Super Admin');
+    expect(text).toContain('راجعنا');
+  });
+
+  it('BUG-5056: the admin\'s labels win over the server\'s text written for the rider', () => {
+    setup();
+    const t = TestBed.inject(TranslateService);
+    t.setTranslation('ar', { d3: { ride: { money: { debtStatus: { disputed: 'قيد المراجعة (أدمن)' } } } } });
+    t.use('ar');
+    expect(fixture.componentInstance.statusText(debt({ statusText: 'اعتراضك قيد المراجعة' }))).toBe('قيد المراجعة (أدمن)');
+    // A key the admin has no label for still shows the server's text, then the key itself.
+    expect(fixture.componentInstance.statusText(debt({ statusKey: 'new_status', statusText: 'نص الخادم' }))).toBe('نص الخادم');
+    expect(fixture.componentInstance.statusText(debt({ statusKey: 'new_status', statusText: null }))).toBe('new_status');
   });
 });
 
@@ -242,9 +273,9 @@ describe('RideDriverLedgerComponent (TAS-3709): payment and adjustment', () => {
   let api: jasmine.SpyObj<RideMoneyApi>;
   let toastr: jasmine.SpyObj<ToastrService>;
 
-  function setup() {
+  function setup(l: RideDriverLedger = ledger()) {
     api = makeApi();
-    api.ledger.and.returnValue(of(ledger()));
+    api.ledger.and.returnValue(of(l));
     toastr = jasmine.createSpyObj<ToastrService>('ToastrService', ['success', 'warning', 'info', 'error']);
     TestBed.configureTestingModule({
       imports: [RideDriverLedgerComponent, TranslateModule.forRoot(), TablerIconsModule.pick({})],
@@ -264,6 +295,37 @@ describe('RideDriverLedgerComponent (TAS-3709): payment and adjustment', () => {
     setup();
     expect(api.ledger).toHaveBeenCalledWith('d1', 1, 20);
     expect(fixture.nativeElement.querySelector('.rdl-hero')).not.toBeNull();
+  });
+
+  it('BUG-5056: a link opened directly shows the captain\'s name, the reports count and who recorded each entry from the ledger', () => {
+    const base = ledger();
+    setup(ledger({
+      driverName: 'كابتن لفين التجريبي',
+      cityCode: 'riyadh',
+      debt: { ...base.debt, statusText: 'لا يوجد مبلغ يمنعك من العمل.', unpaidReportsLast30Days: 1 },
+      entries: {
+        items: [{ entryId: 'e1', kindKey: 'driver_payment', text: 'دفعة منك للفين', amountHalalas: 1000, tripId: null, occurredAtUtc: null, reference: null, note: null, recordedBy: 'Super Admin' }],
+        page: 1, pageSize: 20, totalCount: 1, hasMore: false,
+      },
+    }));
+    const el: HTMLElement = fixture.nativeElement;
+    expect(fixture.componentInstance.driverName()).toBe('كابتن لفين التجريبي');
+    expect(el.querySelector('.rs-title')!.textContent).toContain('d3.ride.money.ledger.titleOf');
+    expect(el.querySelector('.rdl-avatar')!.textContent!.trim()).not.toBe('؟');
+    // The captain's own text never shows to the admin.
+    expect(el.querySelector('.rs-sub')!.textContent).not.toContain('يمنعك');
+    expect(el.querySelector('tbody')!.textContent).toContain('Super Admin');
+    expect(el.querySelector('tbody')!.textContent).not.toContain('d3.ride.money.ledger.system');
+    expect(fixture.componentInstance.debt()!.unpaidReportsLast30Days).toBe(1);
+  });
+
+  it('BUG-5056: an entry\'s kind reads the admin\'s label, not the captain\'s text', () => {
+    setup();
+    const t = TestBed.inject(TranslateService);
+    t.setTranslation('ar', { d3: { ride: { money: { kind: { driver_payment: 'دفعة من الكابتن للفين' } } } } });
+    t.use('ar');
+    const e = { entryId: 'e1', kindKey: 'driver_payment', text: 'دفعة منك للفين', amountHalalas: 1000, tripId: null, occurredAtUtc: null, reference: null, note: null, recordedBy: null };
+    expect(fixture.componentInstance.kindText(e)).toBe('دفعة من الكابتن للفين');
   });
 
   it('keeps the same requestId when a failed payment is sent again, and a new one for a new form', () => {

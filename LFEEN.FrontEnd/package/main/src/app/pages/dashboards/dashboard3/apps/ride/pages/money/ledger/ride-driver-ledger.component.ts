@@ -68,10 +68,12 @@ export class RideDriverLedgerComponent implements OnInit {
 
   readonly noteMax = RIDE_MONEY_RULES.noteMax;
   readonly driverId = signal('');
-  /** From the list row (the ledger's answer has no name); empty when the link was opened directly. */
-  readonly driverName = signal<string>((this.router.getCurrentNavigation()?.extras.state?.['driverName'] as string) ?? history.state?.driverName ?? '');
+  /** The name the list row passed on navigating (shown before the ledger answers). */
+  private readonly navName = signal<string>((this.router.getCurrentNavigation()?.extras.state?.['driverName'] as string) ?? history.state?.driverName ?? '');
   readonly status = signal<RideMoneyPageStatus>('loading');
   readonly data = signal<RideDriverLedger | null>(null);
+  /** BUG-5056: the ledger's own `driverName`, so a link opened directly shows the name too. */
+  readonly driverName = computed(() => this.data()?.driverName || this.navName());
   readonly pageNo = signal(1);
   readonly today = signal(riyadhToday());
   /** The entry the last write added (highlighted once). */

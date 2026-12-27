@@ -10,7 +10,8 @@
             @if (d.isFlagged) { <span class="rd-pill is-info">{{ 'd3.ride.money.flagged' | translate }}</span> }
           }
         </div>
-        <p class="rs-sub">{{ debt()?.statusText || ('d3.ride.money.ledger.subtitle' | translate) }}</p>
+        <!-- BUG-5056: debt.statusText is written for the captain («…يمنعك…»); the admin sees the status pill instead. -->
+        <p class="rs-sub">{{ 'd3.ride.money.ledger.subtitle' | translate }}</p>
       </div>
     </div>
     @if (status() === 'ready' && canManage()) {

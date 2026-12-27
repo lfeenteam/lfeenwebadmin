@@ -45,7 +45,8 @@
               <span class="ride-kpi-foot">{{ 'd3.ride.dashboard.kpis.noTripsInPeriod' | translate }}</span>
             } @else {
               <span class="ride-kpi-value" dir="ltr">
-                {{ card.value }}@if (card.key === 'lfeen_commission') {<small><app-ride-riyal></app-ride-riyal></small>}
+                <!-- The Arabic riyal sign leads the amount (on its left); the English "SAR" stays after it. -->
+                @if (card.key === 'lfeen_commission' && riyalLeads()) {<small class="ride-kpi-cur is-lead"><app-ride-riyal></app-ride-riyal></small>}{{ card.value }}@if (card.key === 'lfeen_commission' && !riyalLeads()) {<small class="ride-kpi-cur"><app-ride-riyal></app-ride-riyal></small>}
               </span>
               <span class="ride-kpi-foot">
                 @if (card.delta) {

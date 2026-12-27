@@ -10,6 +10,7 @@ import { MatDialog } from '@angular/material/dialog';
 import { ToastrService } from 'ngx-toastr';
 import { ReviewConfirmDialogComponent } from '../../build-review/review-confirm-dialog/review-confirm-dialog.component';
 import { AccountProfileChangesService } from '../../../services/account-profile-changes.service';
+import { CrossTabSyncService } from 'src/app/services/cross-tab-sync.service';
 import { LoginService } from '../../../services/login/login.service';
 import {
   AccountProfile,
@@ -81,6 +82,7 @@ export class ProfileChangeReviewComponent implements OnInit {
   private toastr = inject(ToastrService);
   private dialog = inject(MatDialog);
   private destroyRef = inject(DestroyRef);
+  private crossTab = inject(CrossTabSyncService);
 
   readonly reasonMax = PROFILE_REJECTION_REASON_MAX;
   readonly canReview = computed(() => this.login.permissions().some(p => p.toLowerCase() === 'accounts.review'));
@@ -122,6 +124,23 @@ export class ProfileChangeReviewComponent implements OnInit {
     this.translate.onLangChange
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(() => this.load());
+
+    // TAS-3308: this account's changes were reviewed in another tab — reload them. Changes to
+    // other accounts are ignored. With a rejection reason typed (or a decision running), ask instead.
+    this.crossTab.watch({
+      entities: ['profile-changes'],
+      id: () => this.accountId,
+      reload: () => this.load(),
+      hasUnsavedChanges: () => this.hasWorkInProgress(),
+      destroyRef: this.destroyRef,
+    });
+  }
+
+  /** A reload now would lose what the admin is doing: a rejection reason, or a decision on its way. */
+  private hasWorkInProgress(): boolean {
+    return this.submitting !== null
+      || this.rejecting !== null
+      || Object.values(this.reasons).some(r => !!r?.trim());
   }
 
   load(): void {

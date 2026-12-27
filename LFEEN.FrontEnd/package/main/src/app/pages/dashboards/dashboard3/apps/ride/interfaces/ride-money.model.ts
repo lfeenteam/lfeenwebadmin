@@ -86,11 +86,14 @@ export interface RideLedgerEntry {
   occurredAtUtc: string | null;
   reference: string | null;
   note: string | null;
-  /** null = the system; 'lfeen-payments' = a payment link. */
+  /** The relay's `createdBy` (older answers: `recordedBy`). null = the system; 'lfeen-payments' = a payment link. */
   recordedBy: string | null;
 }
 
 export interface RideDriverLedger {
+  /** BUG-5056: the captain's name and city as the ledger's answer sends them (null when absent). */
+  driverName: string | null;
+  cityCode: string | null;
   debt: RideDriverDebt;
   entries: RideMoneyPage<RideLedgerEntry>;
   /** Only on a write's answer: the same request was already recorded (nothing new was added). */
@@ -129,6 +132,7 @@ export interface RideRiderDebtPayment {
 }
 
 export interface RideRiderDebtDecision {
+  /** uphold / waive / reduce; null when the relay sends only who decided, when and the note. */
   decision: string | null;
   note: string | null;
   decidedBy: string | null;
@@ -137,6 +141,8 @@ export interface RideRiderDebtDecision {
 
 export interface RideRiderDebt {
   debtId: string;
+  /** BUG-5056: from the row's wrapper ({ debt, riderName }); null when absent. */
+  riderName: string | null;
   tripId: string | null;
   statusKey: string;
   statusText: string | null;

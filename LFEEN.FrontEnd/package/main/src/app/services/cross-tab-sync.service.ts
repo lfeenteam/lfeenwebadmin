@@ -33,7 +33,18 @@ export interface CrossTabWatch {
   reload: () => void;
   /** True while a reload would throw away the admin's work: ask instead of reloading. */
   hasUnsavedChanges?: () => boolean;
+  /**
+   * A details page showing one record: changes to another record of the same entity are
+   * ignored. A message without an id still counts (it may be about this record).
+   */
+  id?: () => string | null | undefined;
   destroyRef: DestroyRef;
+}
+
+/** True when a message may be about the record `id` (no id on either side counts as a match). */
+export function crossTabMatchesId(message: CrossTabMessage, id: string | null | undefined): boolean {
+  if (!id || message.id === null || message.id === undefined || message.id === '') return true;
+  return String(message.id).toLowerCase() === id.toLowerCase();
 }
 
 /**
@@ -107,7 +118,10 @@ export class CrossTabSyncService {
       options.reload();
     };
     const sub = this.messages(options.entities)
-      .pipe(debounceTime(CROSS_TAB_DEBOUNCE_MS))
+      .pipe(
+        filter(m => crossTabMatchesId(m, options.id?.())),
+        debounceTime(CROSS_TAB_DEBOUNCE_MS)
+      )
       .subscribe(() => {
         if (isHidden()) {
           pending = true;

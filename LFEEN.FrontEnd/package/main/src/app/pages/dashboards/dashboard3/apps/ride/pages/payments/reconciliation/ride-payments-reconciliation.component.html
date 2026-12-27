@@ -1,0 +1,130 @@
+<section class="rs rm">
+    <header class="rs-head">
+      <div class="rs-titles">
+        <div class="rs-title-row">
+          <h2 class="rs-title">{{ 'd3.ride.payments.recon.title' | translate }}</h2>
+        </div>
+        <p class="rs-sub">{{ 'd3.ride.payments.recon.subtitle' | translate }}</p>
+      </div>
+    </header>
+
+    <div class="rp-bar">
+      <div class="rm-segs" role="group" [attr.aria-label]="'d3.ride.payments.periodLabel' | translate">
+        @for (p of periods; track p) {
+          <button type="button" [attr.aria-pressed]="period() === p" (click)="setPeriod(p)">{{ 'd3.ride.payments.recon.period.' + p | translate }}</button>
+        }
+      </div>
+      <button type="button" class="rd-btn rd-btn-ghost" (click)="load()" [disabled]="status() === 'loading'">
+        @if (status() === 'loading') { <span class="rd-spinner is-dark" aria-hidden="true"></span> } @else { <i-tabler name="refresh" class="icon-16" aria-hidden="true"></i-tabler> }
+        {{ 'd3.ride.payments.recon.rerun' | translate }}
+      </button>
+    </div>
+
+    @if (status() === 'loading' && !data()) {
+      <div class="rs-skeleton" aria-hidden="true"><span class="rd-skel rs-skel-card"></span><span class="rd-skel rs-skel-table"></span></div>
+    } @else if (status() !== 'ready' && status() !== 'loading') {
+      <div class="rd-card rd-blocker" role="alert">
+        <span class="rd-blocker-icon" [attr.data-tone]="status()" aria-hidden="true">
+          <i-tabler [name]="status() === 'forbidden' ? 'lock' : status() === 'unavailable' ? 'plug-connected-x' : 'alert-triangle'" class="icon-24"></i-tabler>
+        </span>
+        <h2>{{ 'd3.ride.money.blocker.' + status() + '.title' | translate }}</h2>
+        <p>{{ 'd3.ride.money.blocker.' + status() + '.text' | translate }}</p>
+        @if (status() !== 'forbidden') {
+          <button type="button" class="rd-btn" (click)="load()"><i-tabler name="refresh" class="icon-16" aria-hidden="true"></i-tabler>{{ 'd3.ride.money.retry' | translate }}</button>
+        }
+      </div>
+    } @else if (data()) {
+      @let d = data()!;
+      <section class="rp-verdict-card" [class.is-bad]="!d.healthy" role="status">
+        <span class="rp-verdict-icon" aria-hidden="true"><i-tabler [name]="d.healthy ? 'circle-check' : 'alert-triangle'" class="icon-24"></i-tabler></span>
+        <div>
+          <h3>{{ d.healthy ? ('d3.ride.payments.recon.healthy' | translate) : ('d3.ride.payments.recon.needsReview' | translate: { count: issueCount() }) }}</h3>
+          <p>{{ (d.healthy ? 'd3.ride.payments.recon.healthyText' : 'd3.ride.payments.recon.needsReviewText') | translate }}</p>
+        </div>
+        <div class="rp-verdict-meta">
+          {{ 'd3.ride.payments.recon.checkedAt' | translate: { time: checkedTime() } }}<br>
+          {{ 'd3.ride.payments.recon.checkedCount' | translate: { count: d.checkedCount } }}
+        </div>
+      </section>
+
+      @if (d.truncated) {
+        <p class="rd-alert is-warn" role="status"><i-tabler name="alert-triangle" class="icon-16" aria-hidden="true"></i-tabler>{{ 'd3.ride.payments.recon.truncated' | translate: { count: d.checkedCount } }}</p>
+      }
+
+      <div class="rs-kpis">
+        @for (g of groups; track g) {
+          <div class="rs-kpi" [class.is-danger]="g === 'mismatch' && byGroup()[g].length > 0" [class.is-warn]="g !== 'mismatch' && byGroup()[g].length > 0">
+            <div class="rs-kpi-top">
+              <span>{{ 'd3.ride.payments.recon.groups.' + g + '.title' | translate }}</span>
+              <span class="rs-kpi-icon" aria-hidden="true">
+                <i-tabler [name]="byGroup()[g].length ? (g === 'mismatch' ? 'arrows-exchange' : g === 'pending' ? 'clock' : 'coin') : 'check'" class="icon-16"></i-tabler>
+              </span>
+            </div>
+            <span class="rs-kpi-value">{{ byGroup()[g].length }}</span>
+            <span class="rs-kpi-hint">{{ 'd3.ride.payments.recon.groups.' + g + '.hint' | translate }}</span>
+          </div>
+        }
+      </div>
+
+      @for (g of groups; track g) {
+        @if (byGroup()[g].length) {
+          <section class="rd-card rs-card">
+            <div class="rs-card-head">
+              <div class="rp-section-title">
+                <h3>{{ 'd3.ride.payments.recon.groups.' + g + '.title' | translate }} <span class="rs-count" [class.is-red]="g === 'mismatch'">{{ byGroup()[g].length }}</span></h3>
+                <span>{{ 'd3.ride.payments.recon.groups.' + g + '.text' | translate }}</span>
+              </div>
+            </div>
+            <div class="rs-scroll">
+              <table class="rs-table rp-recon-table">
+                <thead>
+                  <tr>
+                    <th scope="col">{{ 'd3.ride.payments.recon.col.issue' | translate }}</th>
+                    <th scope="col">{{ 'd3.ride.payments.recon.col.payment' | translate }}</th>
+                    <th scope="col">{{ 'd3.ride.payments.recon.col.ride' | translate }}</th>
+                    <th scope="col">{{ 'd3.ride.payments.recon.col.lfeen' | translate }}</th>
+                    <th scope="col"><span class="rd-sr">{{ 'd3.ride.payments.open' | translate }}</span></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (i of byGroup()[g]; track i.paymentId + i.kind) {
+                    <tr tabindex="0" [class.is-open]="g === 'mismatch'" [class.is-acknowledged]="g !== 'mismatch'" (click)="open(i)" (keydown)="onRowKey($event, i)"
+                        [attr.aria-label]="'d3.ride.payments.openRow' | translate: { ref: ref(i.paymentId) }">
+                      <td>
+                        <strong>{{ issueText(i) }}</strong>
+                        @if (i.kind === 'excess_not_refunded' && i.excessHalalas) {
+                          <span class="rp-excess is-start">{{ 'd3.ride.payments.excessShort' | translate: { amount: sar(i.excessHalalas) } }}</span>
+                        }
+                      </td>
+                      <td><span class="rm-mono rp-intent">#{{ ref(i.paymentId) }}</span></td>
+                      <td>
+                        <span class="rs-stack">
+                          <span [class]="'rd-pill ' + tone(i.ourStatusKey)">{{ statusText(i.ourStatusKey) }}</span>
+                          <span class="rm-money"><span class="rm-amount">{{ sar(i.ourAmountHalalas) }}</span><app-ride-riyal></app-ride-riyal></span>
+                        </span>
+                      </td>
+                      <td>
+                        @if (i.gatewayStatus) {
+                          <span class="rs-stack">
+                            <span [class]="'rd-pill ' + gwTone(i.gatewayStatus)">{{ gatewayText(i.gatewayStatus) }}</span>
+                            @if (i.gatewayAmountHalalas !== null) {
+                              <span class="rm-money"><span class="rm-amount">{{ sar(i.gatewayAmountHalalas) }}</span><app-ride-riyal></app-ride-riyal></span>
+                            }
+                          </span>
+                        } @else {
+                          <span class="rd-muted">{{ (i.kind === 'status_mismatch' ? 'd3.ride.payments.recon.unknownAtLfeen' : 'd3.ride.payments.recon.notAsked') | translate }}</span>
+                        }
+                      </td>
+                      <td class="rp-go-cell"><i-tabler name="chevron-left" class="icon-16 rs-go rd-flip" aria-hidden="true"></i-tabler></td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          </section>
+        }
+      }
+
+      <p class="rd-alert is-info"><i-tabler name="lock" class="icon-16" aria-hidden="true"></i-tabler>{{ 'd3.ride.payments.recon.note' | translate }}</p>
+    }
+</section>

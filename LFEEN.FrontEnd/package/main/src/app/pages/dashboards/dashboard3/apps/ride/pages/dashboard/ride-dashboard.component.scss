@@ -183,6 +183,15 @@ i-tabler {
   color: var(--d3-text-3);
 }
 
+// The Arabic riyal sign on the left of the commission, a bit larger than the English "SAR".
+.ride-kpi-value small.is-lead {
+  font-size: 22px;
+}
+
+.ride-kpi-value small.is-lead app-ride-riyal {
+  margin-inline: 0 0.2em;
+}
+
 // Supported KPI with nothing to measure in the period (e.g. cancellation rate with no trips).
 .ride-kpi-empty {
   color: var(--d3-text-3);

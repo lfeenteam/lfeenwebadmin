@@ -254,6 +254,12 @@ describe('rating disputes: refusing waits for the rider\'s rating window (TAS-39
     expect(e.target).toBe('tooEarly');
     expect(e.apiMessage).toBe('الرفض متاح بعد انتهاء المهلة');
     expect(e.messageKey).toBe('d3.ride.support.disputes.errors.tooEarlyToRefuse');
+    // The same code under `code`, as some answers send it.
+    const viaCode = parseRideRatingDisputeError(new HttpErrorResponse({
+      status: 409, error: { success: false, code: 'TRIP_RATING_DISPUTE_NOTHING_TO_EXCLUDE', message: 'لا تقييم' },
+    }));
+    expect(viaCode.target).toBe('nothingToExclude');
+    expect(viaCode.errorCode).toBe('TRIP_RATING_DISPUTE_NOTHING_TO_EXCLUDE');
   });
 
   describe('the local source follows the same rules', () => {

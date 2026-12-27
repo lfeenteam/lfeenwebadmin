@@ -281,6 +281,32 @@ describe('RideRatingDisputeDetailComponent (TAS-3679)', () => {
     discardPeriodicTasks();
   }));
 
+  // TAS-3904 (Noor's review of REL-0980): after a 409 the decision note stays in the box.
+  for (const [label, body] of [
+    ['errorCode', { success: false, errorCode: 'TRIP_RATING_DISPUTE_TOO_EARLY_TO_REFUSE', message: 'الرفض متاح بعد انتهاء المهلة' }],
+    ['code', { success: false, code: 'TRIP_RATING_DISPUTE_TOO_EARLY_TO_REFUSE', message: 'الرفض متاح بعد انتهاء المهلة' }],
+    ['an unknown 409', { success: false, errorCode: 'SOMETHING_NEW', message: 'تعذّر تنفيذ القرار' }],
+  ] as const) {
+    it(`a 409 (${label}): the note stays in the box after the reload`, fakeAsync(() => {
+      setup((d) => d.ratingStars === null && !inWindow(d));
+      component.pick('refuse');
+      const box = el().querySelector<HTMLTextAreaElement>('#rrdd-note')!;
+      box.value = 'ملاحظة QA';
+      box.dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+      spyOn(api, 'decide').and.returnValue(throwError(() => new HttpErrorResponse({ status: 409, error: body })));
+      component.submit();
+      fixture.detectChanges();
+      tick(WAIT);
+      fixture.detectChanges();
+      expect(toastr.warning).toHaveBeenCalledWith(body.message);
+      expect(component.decision()).toBeNull();
+      expect(component.note()).toBe('ملاحظة QA');
+      expect(el().querySelector<HTMLTextAreaElement>('#rrdd-note')!.value).toBe('ملاحظة QA');
+      discardPeriodicTasks();
+    }));
+  }
+
   it('the window ends with the page open: read again once, and refusing turns on', fakeAsync(() => {
     setup((d) => d.ratingStars !== null && !d.ratingExclusionKey && inWindow(d));
     expect(component.detail()!.canRefuse).toBeFalse();

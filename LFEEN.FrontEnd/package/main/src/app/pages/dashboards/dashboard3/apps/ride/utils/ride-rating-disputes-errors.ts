@@ -38,7 +38,9 @@ export function parseRideRatingDisputeError(err: unknown): RideRatingDisputeErro
   const http = err instanceof HttpErrorResponse ? err : null;
   const status = http?.status ?? 0;
   const body: any = http?.error && typeof http.error === 'object' ? http.error : null;
-  const errorCode = typeof body?.errorCode === 'string' && body.errorCode ? body.errorCode : null;
+  // TAS-3904: the code may come as `errorCode` or `code` (as isStaleError reads it too).
+  const rawCode = body?.errorCode ?? body?.code;
+  const errorCode = typeof rawCode === 'string' && rawCode.trim() ? rawCode.trim().toUpperCase() : null;
   const raw = typeof body?.message === 'string' ? body.message.trim() : '';
   // A message that only repeats the code isn't words for the admin.
   const apiMessage = (status === 400 || status === 409) && raw && raw !== errorCode ? raw : null;

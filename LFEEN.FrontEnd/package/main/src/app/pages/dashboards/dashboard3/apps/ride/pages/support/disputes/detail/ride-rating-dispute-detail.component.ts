@@ -256,8 +256,12 @@ export class RideRatingDisputeDetailComponent implements OnInit {
             this.toastr.warning(message);
             this.load(true);
           } else if (e.target === 'decided') {
-            // Someone decided meanwhile: say so and show it as it is now.
-            this.resetDecision();
+            // Someone decided meanwhile (or an unknown 409): say so and show it as it is now. The
+            // note stays (TAS-3904): if the dispute is still open, the admin needn't retype it.
+            this.decision.set(null);
+            this.decisionError.set(null);
+            this.noteError.set(null);
+            this.formError.set(null);
             this.toastr.warning(message);
             this.load(true);
           } else if (e.target === 'notFound') {

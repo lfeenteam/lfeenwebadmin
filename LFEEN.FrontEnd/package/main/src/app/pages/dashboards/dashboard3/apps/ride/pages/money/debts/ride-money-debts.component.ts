@@ -304,8 +304,9 @@ export class RideMoneyDebtsComponent implements OnInit {
     return moneyText(this.translate, 'disputeReason', key);
   }
 
+  /** BUG-5056: a decision the relay sends without its key (only who, when and the note) reads «decided». */
   decisionText(key: string | null): string {
-    return moneyText(this.translate, 'decisionDone', key);
+    return moneyText(this.translate, 'decisionDone', key || 'decided');
   }
 
   paymentBy(method: string | null, by: string | null): string {

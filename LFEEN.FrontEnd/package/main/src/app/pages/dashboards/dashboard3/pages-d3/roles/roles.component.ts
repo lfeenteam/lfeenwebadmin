@@ -1,4 +1,6 @@
-import { Component, OnInit, OnDestroy, computed, inject } from '@angular/core';
+import { Component, DestroyRef, OnInit, OnDestroy, computed, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { CrossTabSyncService } from 'src/app/services/cross-tab-sync.service';
 import { isForbiddenError } from '../../utils/transport-error.util';
 import { Subscription, forkJoin } from 'rxjs';
 import { CommonModule } from '@angular/common';
@@ -43,6 +45,8 @@ interface RoleRow {
 export class RolesComponent implements OnInit, OnDestroy {
   private langSub!: Subscription;
   private perms = inject(PermissionService);
+  private crossTab = inject(CrossTabSyncService);
+  private destroyRef = inject(DestroyRef);
   /**
    * Each action needs its own permission: edit = Roles.Update, delete = Roles.Delete,
    * add = Roles.Create (the role and its permissions go in one request, BUG-4286).
@@ -184,6 +188,37 @@ export class RolesComponent implements OnInit, OnDestroy {
   ngOnInit(): void {
     this.langSub = this.translate.onLangChange.subscribe(() => this.loadData());
     this.loadData();
+    // TAS-3308: a role or department changed in another tab — refresh the list quietly.
+    // While a delete of this tab is running, ask instead (it reloads by itself when done).
+    this.crossTab.watch({
+      entities: ['roles'],
+      reload: () => this.refreshForOtherTab(),
+      hasUnsavedChanges: () => this.deletingId !== null,
+      destroyRef: this.destroyRef,
+    });
+  }
+
+  /**
+   * TAS-3308: the same requests as loadData, without the loader and keeping the department
+   * filter, the search and the page (the page steps back only when it no longer exists).
+   * A failed refresh keeps the list on screen as it is.
+   */
+  private refreshForOtherTab(): void {
+    if (this.isLoading || this.loadError) return;
+    forkJoin({
+      roles: this.departmentService.getAllRolesForDropdown(),
+      departments: this.departmentService.getAllDepartmentsForDropdown()
+    })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: ({ roles, departments }) => {
+          this.departments = departments;
+          this.allRoles = roles.map(role => this.toRow(role));
+          this.recomputeRoles();
+          this.currentPage = Math.min(this.currentPage, this.totalPages);
+        },
+        error: () => { /* keep the current list */ }
+      });
   }
 
   ngOnDestroy(): void {

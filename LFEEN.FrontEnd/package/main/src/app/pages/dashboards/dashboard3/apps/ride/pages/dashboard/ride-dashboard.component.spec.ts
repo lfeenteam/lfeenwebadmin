@@ -1,6 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { TranslateModule } from '@ngx-translate/core';
+import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { TablerIconsModule } from 'angular-tabler-icons';
 import { of } from 'rxjs';
 import { RideDashboard, RideKpi } from '../../interfaces/ride-dashboard.model';
@@ -22,11 +22,12 @@ function dashboard(kpis: RideKpi[]): RideDashboard {
 describe('RideDashboardComponent KPIs (BUG-4640)', () => {
   let fixture: ComponentFixture<RideDashboardComponent>;
 
-  function setup(kpis: RideKpi[]) {
+  function setup(kpis: RideKpi[], lang?: string) {
     TestBed.configureTestingModule({
       imports: [RideDashboardComponent, TranslateModule.forRoot(), TablerIconsModule.pick({})],
       providers: [provideRouter([]), { provide: RideDashboardService, useValue: { get: () => of(dashboard(kpis)) } }],
     });
+    if (lang) TestBed.inject(TranslateService).use(lang);
     fixture = TestBed.createComponent(RideDashboardComponent);
     fixture.detectChanges();
   }
@@ -92,6 +93,29 @@ describe('RideDashboardComponent KPIs (BUG-4640)', () => {
     expect(card('lfeen_commission').delta).toBeNull();
   });
 
+  // BUG-4696: the week/30-day cards showed the halalas as riyals ("5,303" / "18,417"), 100× the real commission.
+  it('shows the BUG-4696 week and 30-day commissions in riyals, not halalas', () => {
+    setup([kpi('lfeen_commission', 'ok', 5303, null)]);
+    expect(card('lfeen_commission').value).toBe('53.03');
+    expect(cardEl(0).querySelector('.ride-kpi-value')?.textContent).not.toContain('5,303');
+    TestBed.resetTestingModule();
+
+    setup([kpi('lfeen_commission', 'ok', 18417, null)]);
+    expect(card('lfeen_commission').value).toBe('184.17');
+    TestBed.resetTestingModule();
+
+    // Thousands keep the separator and two decimals: 141207 halalas = 1,412.07 SAR.
+    setup([kpi('lfeen_commission', 'ok', 141207, null)]);
+    expect(card('lfeen_commission').value).toBe('1,412.07');
+  });
+
+  it('leaves the count KPIs undivided next to the commission', () => {
+    setup([kpi('lfeen_commission', 'ok', 5303, null), kpi('completed_trips', 'ok', 9), kpi('online_captains', 'ok', 3)]);
+    expect(card('lfeen_commission').value).toBe('53.03');
+    expect(card('completed_trips').value).toBe('9');
+    expect(card('online_captains').value).toBe('3');
+  });
+
   it('treats a missing KPI as unsupported', () => {
     setup([]);
     expect(card('cancellation_rate').unsupported).toBeTrue();
@@ -103,6 +127,30 @@ describe('RideDashboardComponent KPIs (BUG-4640)', () => {
     const value = cardEl(0).querySelector('.ride-kpi-value')!;
     expect(value.querySelector('app-ride-riyal')).not.toBeNull();
     expect(value.textContent).not.toContain('ر.س');
+  });
+
+  it('puts the Arabic riyal sign on the left of the commission, larger', () => {
+    setup([kpi('lfeen_commission', 'ok', 2357, null)]);
+    const value = cardEl(0).querySelector('.ride-kpi-value') as HTMLElement;
+    expect(value.getAttribute('dir')).toBe('ltr');
+    const sign = value.querySelector('small.ride-kpi-cur') as HTMLElement;
+    expect(sign.classList).toContain('is-lead');
+    expect(value.firstElementChild).toBe(sign);
+    // In the ltr box the sign comes before the digits, so it sits on their left.
+    const range = document.createRange();
+    range.setStartAfter(sign);
+    range.setEndAfter(value.lastChild!);
+    expect(range.toString().trim()).toBe('23.57');
+    expect(parseFloat(getComputedStyle(sign).fontSize)).toBeGreaterThan(14);
+  });
+
+  it('keeps the English "SAR" after the commission at its usual size', () => {
+    setup([kpi('lfeen_commission', 'ok', 2357, null)], 'en');
+    const value = cardEl(0).querySelector('.ride-kpi-value') as HTMLElement;
+    const sign = value.querySelector('small.ride-kpi-cur') as HTMLElement;
+    expect(sign.classList).not.toContain('is-lead');
+    expect(value.lastElementChild).toBe(sign);
+    expect(value.textContent!.trim().startsWith('23.57')).toBeTrue();
   });
 });
 

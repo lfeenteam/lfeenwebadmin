@@ -57,6 +57,26 @@ describe('TAS-3308 — CrossTabSyncService', () => {
     expect(reload).toHaveBeenCalledTimes(1);
   }));
 
+  it('a details page ignores changes to another record of the same entity', fakeAsync(() => {
+    const reload = jasmine.createSpy('reload');
+    service.watch({ entities: ['profile-changes'], id: () => 'ACC-1', reload, destroyRef });
+    const receive = (id?: string) =>
+      (service as unknown as { receive(d: unknown): void }).receive({ entity: 'profile-changes', action: 'POST', id, tabId: 'other' });
+
+    receive('ACC-2');
+    tick(CROSS_TAB_DEBOUNCE_MS);
+    expect(reload).not.toHaveBeenCalled();
+
+    receive('acc-1');
+    tick(CROSS_TAB_DEBOUNCE_MS);
+    expect(reload).toHaveBeenCalledTimes(1);
+
+    // No id on the message: it may be about this record.
+    receive(undefined);
+    tick(CROSS_TAB_DEBOUNCE_MS);
+    expect(reload).toHaveBeenCalledTimes(2);
+  }));
+
   it("ignores the tab's own messages", fakeAsync(() => {
     const reload = jasmine.createSpy('reload');
     service.watch({ entities: ['wallet'], reload, destroyRef });

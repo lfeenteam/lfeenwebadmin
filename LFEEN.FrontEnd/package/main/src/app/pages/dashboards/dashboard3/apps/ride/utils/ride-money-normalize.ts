@@ -1,5 +1,5 @@
 import {
-  RIDE_RIDER_DEBT_FILTERS, RideDebtLimits, RideDriverDebt, RideDriverLedger, RideLedgerDriver, RideLedgerEntry, RideMoneyPage,
+  RideDebtLimits, RideDriverDebt, RideDriverLedger, RideLedgerDriver, RideLedgerEntry, RideMoneyPage,
   RideRiderDebt, RideRiderDebtCounts, RideRiderDebtDecision, RideRiderDebtList, RideRiderDebtPayment, RideTripFeeRule,
 } from '../interfaces/ride-money.model';
 
@@ -89,13 +89,24 @@ export function toLedgerEntry(raw: unknown): RideLedgerEntry | null {
     occurredAtUtc: str(r['occurredAtUtc']),
     reference: str(r['reference']),
     note: str(r['note']),
-    recordedBy: str(r['recordedBy']),
+    // BUG-5056: the relay names it createdBy; recordedBy is still read for an older answer.
+    recordedBy: str(r['createdBy']) ?? str(r['recordedBy']),
   };
 }
 
 export function toDriverLedger(raw: unknown): RideDriverLedger {
   const r = obj(raw) ?? {};
-  return { debt: toDriverDebt(r['debt']), entries: page(r['entries'], toLedgerEntry), alreadyRecorded: bool(r['alreadyRecorded']) };
+  const debt = toDriverDebt(r['debt']);
+  // BUG-5056: the reports count and the flag sit beside `debt` in the relay's answer (inside it in older ones).
+  if (num(r['unpaidReportsLast30Days']) !== null) debt.unpaidReportsLast30Days = Math.max(0, int(r['unpaidReportsLast30Days']));
+  if (typeof r['isFlagged'] === 'boolean') debt.isFlagged = r['isFlagged'];
+  return {
+    driverName: str(r['driverName']),
+    cityCode: str(r['cityCode']),
+    debt,
+    entries: page(r['entries'], toLedgerEntry),
+    alreadyRecorded: bool(r['alreadyRecorded']),
+  };
 }
 
 // ── Riders' debts ───────────────────────────────────────────────────────────
@@ -124,18 +135,29 @@ function toDecision(r: Raw): RideRiderDebtDecision | null {
     };
   }
   const key = str(r['decision']) ?? str(r['decisionKey']);
-  if (!key) return null;
-  return { decision: key, note: str(r['decisionNote']), decidedBy: str(r['decidedBy']), atUtc: str(r['decidedAtUtc']) };
+  const note = str(r['decisionNote']);
+  const decidedBy = str(r['decidedBy']);
+  const atUtc = str(r['decidedAtUtc']);
+  // BUG-5056: the relay sends decidedBy / decisionNote / decidedAtUtc, without a decision key.
+  if (!key && !note && !decidedBy && !atUtc) return null;
+  return { decision: key, note, decidedBy, atUtc };
 }
 
+/**
+ * BUG-5056: the relay wraps each debt with its rider ({ debt: {…}, riderName, … }); an older answer
+ * sent the debt's fields flat. The wrapper's own fields are read next to the debt's.
+ */
 export function toRiderDebt(raw: unknown): RideRiderDebt | null {
-  const r = obj(raw);
+  const outer = obj(raw);
+  const inner = obj(outer?.['debt']);
+  const r = inner && str(inner['debtId']) ? { ...outer, ...inner } : outer;
   const debtId = str(r?.['debtId']);
   if (!r || !debtId) return null;
   const amountHalalas = Math.max(0, int(r['amountHalalas']));
   const remainingHalalas = Math.max(0, int(r['remainingHalalas'], amountHalalas));
   return {
     debtId,
+    riderName: str(r['riderName']),
     tripId: str(r['tripId']),
     statusKey: str(r['statusKey']) ?? 'open',
     statusText: str(r['statusText']),
@@ -158,10 +180,29 @@ export function toRiderDebt(raw: unknown): RideRiderDebt | null {
   };
 }
 
+/**
+ * BUG-5056: the relay answers { counts: { open, disputed, paid, waived }, debts: { items, totalCount, … } }.
+ * «المستحقة» = open + disputed and «الكل» = the four together, unless the answer sends them itself.
+ */
 export function toRiderDebtList(raw: unknown): RideRiderDebtList {
-  const p = page(raw, toRiderDebt);
-  const c = obj(obj(raw)?.['counts']) ?? {};
-  const counts = Object.fromEntries(RIDE_RIDER_DEBT_FILTERS.map((k) => [k, Math.max(0, int(c[k]))])) as RideRiderDebtCounts;
+  const r = obj(raw);
+  const debts = r && (obj(r['debts']) || Array.isArray(r['debts'])) ? r['debts'] : raw;
+  const p = page(debts, toRiderDebt);
+  const c = obj(r?.['counts']) ?? {};
+  const n = (k: string) => Math.max(0, int(c[k]));
+  const has = (k: string) => num(c[k]) !== null;
+  const open = n('open');
+  const disputed = n('disputed');
+  const paid = n('paid');
+  const waived = n('waived');
+  const counts: RideRiderDebtCounts = {
+    all: has('all') ? n('all') : open + disputed + paid + waived,
+    outstanding: has('outstanding') ? n('outstanding') : open + disputed,
+    open,
+    disputed,
+    paid,
+    waived,
+  };
   return { ...p, counts };
 }
 

@@ -1,0 +1,225 @@
+@use '../drivers/drivers-ui' as *;
+
+// TAS-3815 rider terms of use: the overview's own parts (the counts on top and the versions
+// timeline with its actions), the editor's fields and the acceptances strip. Everything else
+// (rs-* layout, rd-* parts, rdt-* editor / dialog / table) comes from the SOS page and the captain
+// terms sheets, loaded before this one.
+
+// Counts only; the versions themselves show once, in the history.
+.rrt-kpis { margin-bottom: 16px; }
+
+.rrt-other {
+  overflow: hidden;
+  color: $faint;
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+// The row's actions, at its end (icon buttons; each names its version for screen readers).
+.rrt-acts { display: flex; align-items: center; justify-content: flex-end; gap: 6px; }
+.rrt-acts .rd-icon-btn { width: 34px; height: 34px; }
+.rrt-acts .rrt-publish-btn { border-color: #141414; background: #141414; color: #fff; }
+.rrt-acts .rrt-publish-btn:hover:not(:disabled) { background: #000; }
+
+// ── Versions timeline ────────────────────────────────────────────────────────
+.rrt-tl { margin: 0; padding: 4px 0; list-style: none; }
+
+.rrt-row {
+  position: relative;
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr) 120px 140px 90px auto;
+  gap: 14px;
+  align-items: center;
+  padding: 12px 18px;
+  cursor: pointer;
+  transition: background 160ms $ease;
+
+  & + & { border-top: 1px solid $line; }
+  &:hover { background: $canvas; }
+  &:hover .rs-go { color: $ink; }
+  &:focus-visible { outline: none; box-shadow: inset var(--d3-focus-ring); }
+
+  // The rail between the nodes.
+  &::before { content: ''; position: absolute; inset-block: 0; inset-inline-start: 31px; width: 2px; background: $line; }
+  &:first-child::before { top: 50%; }
+  &:last-child::before { bottom: 50%; }
+  &:only-child::before { display: none; }
+
+  > .rd-pill { justify-self: start; }
+}
+
+.rrt-node {
+  position: relative;
+  z-index: 1;
+  justify-self: center;
+  width: 12px;
+  height: 12px;
+  border: 2px solid $line-strong;
+  border-radius: 50%;
+  background: $paper;
+}
+
+.rrt-row[data-state='current'] .rrt-node { border-color: $ok; background: $ok; box-shadow: 0 0 0 4px $ok-soft; }
+.rrt-row[data-state='draft'] .rrt-node { border-style: dashed; border-color: $warn; }
+
+.rrt-row-main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.5;
+
+  strong { overflow: hidden; font-size: 13.5px; font-weight: 800; text-overflow: ellipsis; white-space: nowrap; }
+}
+
+.rrt-row[data-state='previous'] .rrt-row-main strong { color: $sub; }
+.rrt-row-v { color: $faint; font-size: 11.5px; font-weight: 800; }
+
+.rrt-meta {
+  display: flex;
+  flex-direction: column;
+  font-size: 13px;
+  line-height: 1.4;
+  font-variant-numeric: tabular-nums;
+
+  span { color: $faint; font-size: 11.5px; }
+}
+
+// ── First use ────────────────────────────────────────────────────────────────
+.rrt-steps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 180px));
+  gap: 12px;
+  margin: 8px 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: rrt-step;
+  text-align: start;
+
+  li {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 12px;
+    border: 1px solid $line;
+    border-radius: 12px;
+    background: $canvas;
+    counter-increment: rrt-step;
+
+    &::before {
+      content: counter(rrt-step);
+      display: grid;
+      place-items: center;
+      width: 22px;
+      height: 22px;
+      margin-bottom: 4px;
+      border-radius: 7px;
+      background: #141414;
+      color: #fff;
+      font-size: 11.5px;
+      font-weight: 800;
+    }
+  }
+
+  b { font-size: 13.5px; }
+  span { color: $faint; font-size: 12px; line-height: 1.6; }
+}
+
+// ── Acceptances ──────────────────────────────────────────────────────────────
+.rrt-acc-strip {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin-bottom: 14px;
+  padding: 0;
+
+  > div { display: flex; flex-direction: column; gap: 2px; padding: 14px 18px; }
+  > div + div { border-inline-start: 1px solid $line; }
+  span { color: $faint; font-size: 11.5px; font-weight: 700; }
+  strong { font-size: 15px; font-weight: 800; }
+  > div:first-child strong { font-size: 26px; font-weight: 900; font-variant-numeric: tabular-nums; }
+}
+
+// ── Editor fields ────────────────────────────────────────────────────────────
+// This sheet re-emits drivers-ui's .rd-textarea (resize: vertical) after the captain sheet's
+// .rdt-body (resize: none), so the corner came back; fixed height, a long text scrolls inside.
+.rd-textarea.rdt-body { resize: none; }
+
+.rrt-group { display: flex; flex-direction: column; gap: 10px; }
+.rrt-group + .rrt-group { padding-top: 6px; }
+
+// The field and its other-language button inside it, at the field's end (left in Arabic).
+.rrt-control {
+  position: relative;
+
+  > .rdt-input, > .rdt-body { width: 100%; }
+  &.has-toggle > .rdt-input, &.has-toggle > .rdt-body { padding-inline-end: 104px; }
+
+  > .rrt-lang-toggle {
+    position: absolute;
+    z-index: 1;
+    inset-inline-end: 10px;
+    top: 50%;
+    transform: translateY(-50%);
+  }
+
+  // A text area keeps the button at its top corner.
+  &.is-body > .rrt-lang-toggle { top: 10px; transform: none; }
+}
+
+.rrt-secondary > label { color: $faint; }
+.rrt-secondary { animation: rrt-enter 200ms $ease; }
+
+// The roles page's language pill (add-role .ar-lang-toggle).
+.rrt-lang-toggle {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  height: 22px;
+  padding: 0 8px;
+  border: 1px solid $line-strong;
+  border-radius: 999px;
+  background: $paper;
+  color: $sub;
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+  transition: background-color 0.26s ease, color 0.26s ease, border-color 0.26s ease;
+
+  &:hover { border-color: $ink; color: $ink; }
+  &:focus-visible { outline: 2px solid $ink; outline-offset: 2px; }
+  &.is-on { border-color: $ink; background: $ink; color: $paper; }
+
+  // icon-12 forces a 20px line-height; inside this 22px pill that pushes the glyph down.
+  i-tabler { display: inline-flex; align-items: center; justify-content: center; line-height: 1; }
+}
+
+// Still required to publish and not written yet.
+.rrt-lang-dot { width: 6px; height: 6px; border-radius: 50%; background: $warn; }
+
+@keyframes rrt-enter {
+  from { opacity: 0; transform: translateY(-4px); }
+  to { opacity: 1; transform: none; }
+}
+
+
+// ── Narrow screens ───────────────────────────────────────────────────────────
+@media (max-width: 860px) {
+  .rrt-row { grid-template-columns: 28px minmax(0, 1fr) auto; row-gap: 6px; }
+  .rrt-row > .rd-pill { grid-column: 3; grid-row: 1; }
+  .rrt-row > .rrt-meta { grid-column: 2; flex-direction: row; gap: 6px; align-items: baseline; }
+  .rrt-row > .rrt-acts { grid-column: 2 / -1; justify-content: flex-start; }
+}
+
+@media (max-width: 640px) {
+  .rrt-steps { grid-template-columns: minmax(0, 1fr); }
+  .rrt-acc-strip { grid-template-columns: minmax(0, 1fr); }
+  .rrt-acc-strip > div + div { border-inline-start: 0; border-top: 1px solid $line; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rrt-row, .rrt-lang-toggle { transition: none; }
+  .rrt-secondary { animation: none; }
+}
