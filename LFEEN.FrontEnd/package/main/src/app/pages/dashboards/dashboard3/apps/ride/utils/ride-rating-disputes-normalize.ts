@@ -68,6 +68,8 @@ export function toRatingDispute(raw: unknown): RideRatingDispute | null {
     decidedBy: pick(d, 'decidedByName', 'decidedBy'),
     ratingStars: toRatingStars(d['ratingStars']),
     ratingExclusionKey: key(d['ratingExclusionKey']),
+    refusableFromUtc: str(d['refusableFromUtc']),
+    awaitingRating: d['awaitingRating'] === true,
   };
 }
 
@@ -105,12 +107,17 @@ export function toDisputeDetail(raw: unknown, disputeId: string): RideRatingDisp
   const rating = trip?.rating && !trip.rating.skippedAtUtc ? trip.rating : null;
   if (dispute.ratingStars === null && rating) dispute.ratingStars = toRatingStars(rating.stars);
   if (!dispute.ratingExclusionKey && rating?.exclusionKey) dispute.ratingExclusionKey = rating.exclusionKey;
+  if (!dispute.refusableFromUtc) dispute.refusableFromUtc = str(r['refusableFromUtc']);
+  if (!dispute.awaitingRating && r['awaitingRating'] === true) dispute.awaitingRating = true;
   const canDecide = r['canDecide'] === true;
+  // TAS-3904: before Ride's deploy there is no canRefuse: refusing follows canDecide, as before.
+  const canRefuse = typeof r['canRefuse'] === 'boolean' ? r['canRefuse'] : canDecide;
   return {
     dispute,
     decisionNote: str(r['decisionNote']) ?? str(inner?.['decisionNote']),
     canDecide,
     canAccept: canDecide && r['canAccept'] === true,
+    canRefuse: canDecide && canRefuse,
     trip,
   };
 }

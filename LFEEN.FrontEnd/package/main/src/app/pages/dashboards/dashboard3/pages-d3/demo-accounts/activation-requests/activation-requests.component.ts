@@ -28,6 +28,7 @@ import {
   ActivationRequestDialogResult
 } from '../components/activation-request-dialog/activation-request-dialog.component';
 import { AppPluralPipe } from 'src/app/pipes/app-plural.pipe';
+import { CrossTabSyncService } from 'src/app/services/cross-tab-sync.service';
 
 const PAGE_SIZE = 20;
 /** Pages of 100 to scan when a notification opens a request that isn't on the current page. */
@@ -53,6 +54,7 @@ export class ActivationRequestsComponent implements OnInit {
   private readonly toastr = inject(ToastrService);
   private readonly service = inject(DemoAccountsService);
   private readonly login = inject(LoginService);
+  private readonly crossTab = inject(CrossTabSyncService);
 
   readonly canManage = computed(() =>
     this.login.permissions().some(p => p.toLowerCase() === DEMO_PERMISSIONS.manage)
@@ -100,6 +102,15 @@ export class ActivationRequestsComponent implements OnInit {
       this.status = status && ACTIVATION_STATUSES.includes(status) ? status : null;
       this.page = Number.isInteger(page) && page > 0 ? page : 1;
       this.load();
+    });
+
+    // TAS-3308: a request handled in another tab — reload the same status filter and page.
+    // With the details dialog open, ask instead of reloading under it.
+    this.crossTab.watch({
+      entities: ['activation-requests'],
+      reload: () => this.load(),
+      hasUnsavedChanges: () => this.dialogOpen,
+      destroyRef: this.destroyRef,
     });
   }
 

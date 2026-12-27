@@ -23,7 +23,9 @@ describe('BookingDetailDrawerComponent — hold info and guest counts (BUG-4181)
   const map = (p: Partial<BookingDetailApiItem>) => (component as any).mapDetail({ ...base, ...p });
 
   beforeEach(() => {
-    const statuses: Record<string, BookingStatus> = { OnHold: 'on_hold', Confirmed: 'confirmed' };
+    const statuses: Record<string, BookingStatus> = {
+      OnHold: 'on_hold', Confirmed: 'confirmed', AwaitingPreviousGuestCheckOut: 'awaiting_previous_checkout',
+    };
     TestBed.configureTestingModule({
       imports: [TranslateModule.forRoot()],
       providers: [
@@ -78,6 +80,17 @@ describe('BookingDetailDrawerComponent — hold info and guest counts (BUG-4181)
 
   it('not OnHold: no hold box even if the fields are sent', () => {
     expect(map({ displayStatusKey: 'Confirmed', holdExpiresAtUtc: '2026-12-16T10:10:00Z', holdKeptByPayment: true }).hold).toBeNull();
+  });
+
+  // BUG-4585: the unit is still occupied by an earlier guest.
+  it('AwaitingPreviousGuestCheckOut: own status and label, no hold box', () => {
+    TestBed.inject(TranslateService).setTranslation('en', {
+      d3: { bookings: { status: { awaitingPreviousCheckout: 'Awaiting Previous Guest Check-out' } } },
+    });
+    const v = map({ displayStatusKey: 'AwaitingPreviousGuestCheckOut', holdExpiresAtUtc: '2026-12-16T10:10:00Z' });
+    expect(v.status).toBe('awaiting_previous_checkout');
+    expect(v.hold).toBeNull();
+    expect(component.statusLabel(v.status)).toBe('Awaiting Previous Guest Check-out');
   });
 
   it('OnHold with neither field: no empty box', () => {

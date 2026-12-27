@@ -5,6 +5,7 @@ import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { TablerIconsModule } from 'angular-tabler-icons';
 import { ToastrService } from 'ngx-toastr';
 import { hasPermission } from 'src/app/guards/page-access';
+import { AppPluralPipe } from 'src/app/pipes/app-plural.pipe';
 import { LoginService } from '../../../../services/login/login.service';
 import { RideDriverTermsAcceptancesPage, RideDriverTermsSummary } from '../../interfaces/ride-driver-terms.model';
 import { RideDriverTermsApi } from '../../services/ride-driver-terms.service';
@@ -28,7 +29,7 @@ import { RideDriverTermsPublishDialogComponent } from './publish/ride-driver-ter
 @Component({
   selector: 'app-ride-driver-terms',
   standalone: true,
-  imports: [TranslateModule, TablerIconsModule, RideDriverTermsPublishDialogComponent],
+  imports: [TranslateModule, AppPluralPipe, TablerIconsModule, RideDriverTermsPublishDialogComponent],
   templateUrl: './ride-driver-terms.component.html',
   styleUrls: ['../safety/ride-safety.component.scss', './ride-driver-terms.component.scss'],
 })

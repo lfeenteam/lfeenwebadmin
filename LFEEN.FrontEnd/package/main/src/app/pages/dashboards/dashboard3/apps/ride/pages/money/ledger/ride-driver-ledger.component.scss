@@ -6,8 +6,10 @@
 .rdl-head { align-items: center; }
 // TAS-3710: payment / adjustment at the far end of the header (left in Arabic, right in English).
 .rdl-head > .rs-head-actions { margin-inline-start: auto; }
-// flex: 1 takes the rest of the row, so the actions end up at the far end even when they wrap.
-.rdl-who { display: flex; flex: 1; align-items: center; gap: 14px; min-width: 0; }
+// BUG-5057: a real basis (avatar 52 + gap 14 + .rs-titles min 240 ≈ 320) so the header wraps the
+// actions onto their own line when the row is too narrow (390). With `flex: 1` (basis 0) the row
+// never wrapped and the titles overflowed under the buttons. flex-grow still takes the rest of the row.
+.rdl-who { display: flex; flex: 1 1 320px; align-items: center; gap: 14px; min-width: 0; }
 .rdl-avatar { width: 52px; height: 52px; font-size: 16px; }
 
 .rdl-kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); }
@@ -66,8 +68,12 @@
   font-size: 11px;
   font-weight: 700;
 
-  span { position: absolute; transform: translateX(50%); white-space: nowrap; }
+  span { position: absolute; top: 0; transform: translateX(50%); white-space: nowrap; }
   .is-end { inset-inline-end: 0; transform: none; }
+
+  // BUG-5057: a label that would overlap another (measured, see ledgerTickRows) drops to a second line.
+  &.is-two { height: 34px; }
+  span.is-row2 { top: 16px; }
 }
 
 :host-context([dir='ltr']) .rdl-ticks span:not(.is-end) { transform: translateX(-50%); }

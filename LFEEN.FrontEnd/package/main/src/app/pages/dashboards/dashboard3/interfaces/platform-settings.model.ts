@@ -53,6 +53,16 @@ export interface PlatformGeneralSettings {
 /** The PUT body: the four values only, every time (full replace). */
 export type UpdatePlatformGeneralSettings = Pick<PlatformGeneralSettings, 'platformName' | 'platformUrl' | 'supportEmail' | 'timeZone'>;
 
+/** What is sent: the four values, plus the version check (TAS-3308). */
+export type UpdatePlatformGeneralSettingsRequest = UpdatePlatformGeneralSettings & {
+  /**
+   * TAS-3308: the updatedAt the form was loaded with, unchanged. The server refuses with
+   * 409 PLATFORM_SETTINGS_CONFLICT when the settings were saved since. Left out when the
+   * settings were never saved (updatedAt null): the first save has nothing to compare.
+   */
+  expectedUpdatedAt?: string;
+};
+
 /** GET/PUT /api/settings/review-reward — stay-review cashback, paid as wallet points. */
 export interface ReviewRewardSettings {
   /** Saved amount, kept while the reward is off. 0 only in older data that was turned off with 0. */

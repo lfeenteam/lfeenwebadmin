@@ -21,6 +21,7 @@ import { BanListingButtonComponent } from 'src/app/components/dashboard3/ban-lis
 import { formatLocalizedNumber } from 'src/app/utils/pagination.util';
 import { UnitLoadStateComponent } from 'src/app/components/dashboard3/unit-load-state/unit-load-state.component';
 import { classifyLoadError, LoadFailure } from '../../../utils/api-error.util';
+import { isStaleError } from 'src/app/guards/stale-state.util';
 import { REVIEW_FINAL_NOTES_MAX, reviewTextTooLongMessage } from '../../../interfaces/review-text-limits.model';
 import { AppPluralPipe } from 'src/app/pipes/app-plural.pipe';
 
@@ -441,6 +442,12 @@ export class UnitReviewComponent implements OnInit, OnDestroy {
   // decision in build-review.component.ts, so a missing-sections error (no
   // longer including "Services") surfaces the same way for units.
   private showFinalDecisionError(err: unknown): void {
+    // TAS-3308: decided by another admin/tab meanwhile — nothing was written. The shared message
+    // is shown; reload so the page shows the decision that was made.
+    if (isStaleError(err)) {
+      this.loadUnit();
+      return;
+    }
     const errorCode = (err as { error?: { code?: string; errorCode?: string } })?.error?.code
       ?? (err as { error?: { code?: string; errorCode?: string } })?.error?.errorCode;
     const keyByCode: Record<string, string> = {

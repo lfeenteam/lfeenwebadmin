@@ -25,6 +25,7 @@ import {
 } from '../../interfaces/platform-settings.model';
 import { ReviewConfirmDialogComponent } from '../build-review/review-confirm-dialog/review-confirm-dialog.component';
 import { HasUnsavedChanges } from 'src/app/guards/unsaved-changes.guard';
+import { isStaleError } from 'src/app/guards/stale-state.util';
 import { confirmLeaveUnsaved } from 'src/app/utils/confirm-leave-unsaved.util';
 import { NumericInputDirective } from '../../directives/numeric-input.directive';
 import { FieldErrorDirective } from '../../directives/field-error.directive';
@@ -328,8 +329,9 @@ export class PlatformSettingsComponent implements OnInit, OnDestroy, HasUnsavedC
     }
     this.fieldErrors = {};
     this.saving.set(true);
+    const loadedAt = this.generalUpdatedAt();
 
-    this.api.updateGeneral(body).subscribe({
+    this.api.updateGeneral(loadedAt ? { ...body, expectedUpdatedAt: loadedAt } : body).subscribe({
       next: res => {
         this.fillForm(res);
         this.saving.set(false);
@@ -337,6 +339,12 @@ export class PlatformSettingsComponent implements OnInit, OnDestroy, HasUnsavedC
       },
       error: (err: HttpErrorResponse) => {
         this.saving.set(false);
+        // TAS-3308: saved by another admin/tab since this form loaded — nothing was written.
+        // The shared message is shown; reload so the form shows what is saved now.
+        if (isStaleError(err)) {
+          this.loadGeneral();
+          return;
+        }
         const errors: { field?: string; message?: string }[] = Array.isArray(err.error?.errors) ? err.error.errors : [];
         const mapped: Partial<Record<GeneralField, string>> = {};
         for (const e of errors) {

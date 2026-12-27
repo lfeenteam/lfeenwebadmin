@@ -99,6 +99,13 @@
   "Menu 2": "Menu 2",
   "Disabled": "Disabled",
   "common": {
+    "staleState": {
+      "message": "This item was updated in another session, and the data has been reloaded."
+    },
+    "crossTabSync": {
+      "changedElsewhere": "This item was changed in another window. Do you want to reload?",
+      "reloadAction": "Click here to reload"
+    },
     "httpErrors": {
       "serviceBusy": "The service is busy right now. Please try again in a moment.",
       "networkUnstable": "Your internet connection seems unstable. Check it and try again.",
@@ -1692,7 +1699,10 @@
             "changed": "Last status change",
             "actions": "Actions"
           },
-          "trips": "{{n}} trips",
+          "trips": {
+            "one": "1 trip",
+            "other": "{{count}} trips"
+          },
           "docs": {
             "valid": "Valid",
             "expired": { "withDoc": "{{doc}} expired", "noDoc": "A document expired" },
@@ -1713,7 +1723,14 @@
             "expired": "Expired documents",
             "expiredNote": "Captains with an expired document",
             "pending": "Requests awaiting review",
-            "pendingNote": "{{renewals}} renewals · {{cars}} car requests"
+            "renewals": {
+              "one": "1 renewal",
+              "other": "{{count}} renewals"
+            },
+            "cars": {
+              "one": "1 car request",
+              "other": "{{count}} car requests"
+            }
           },
           "filters": {
             "zone": "Zone",
@@ -2438,6 +2455,8 @@
           "captainRole": "Captain",
           "notRated": "Not rated",
           "excludedShort": "Doesn't count · {{reason}}",
+          "awaitingRating": "Awaiting the rider's rating",
+          "awaitingRatingUntil": "Awaiting the rider's rating until {{date}}",
           "notDecided": "Not decided yet",
           "order": "Open first, oldest on top, then decided ones newest first.",
           "note": "Only support sees the rating here: the captain never sees the stars or who rated them, and the rider never learns of the dispute.",
@@ -2515,7 +2534,8 @@
             "decisionRequired": "Choose to accept or refuse the dispute.",
             "noteRequired": "Write a decision note.",
             "noteTooLong": "The note is longer than 1000 characters.",
-            "nothingToExclude": "This trip has no rating to leave out. Refuse the dispute.",
+            "nothingToExclude": "This trip has no rating to leave out yet.",
+            "tooEarlyToRefuse": "The dispute can't be refused before the rider's rating window ends.",
             "decided": "This dispute was already decided.",
             "filter": "The filter value is invalid.",
             "notFound": "Dispute not found.",
@@ -2532,6 +2552,7 @@
               "opened": "Captain sent the dispute",
               "review": "Support review",
               "waiting": "Waiting for a decision",
+              "awaitingRating": "Awaiting the rider's rating",
               "reviewed": "Done",
               "open": "Decision",
               "accepted": "Dispute accepted",
@@ -2545,7 +2566,9 @@
             "excludedAt": "Excluded {{when}}",
             "alreadyExcluded": "This rating already doesn't count, so accepting won't change the captain's average.",
             "notRated": "The rider didn't rate this trip",
-            "notRatedHint": "There is no rating to leave out, so accepting isn't possible. Refuse the dispute.",
+            "notRatedHint": "There is no rating to leave out, so accepting isn't possible. The rider can still rate until the rating window ends.",
+            "noDecisionYet": "No decision is possible now. Awaiting the rider's rating until {{date}}.",
+            "noDecisionYetNoDate": "No decision is possible now. Awaiting the rider's rating.",
             "notRatedDone": "This trip had no rating when the dispute was decided.",
             "dispute": "Captain's dispute",
             "captainNote": "Captain's note",
@@ -2557,6 +2580,8 @@
               "acceptOff": "Not available: there is no rating to leave out.",
               "refuse": "Refuse the dispute",
               "refuseHint": "The rating stays as it is and keeps counting.",
+              "refuseFrom": "Refusing is possible from {{date}}",
+              "refuseOff": "Refusing isn't possible yet: the rider's rating window hasn't ended.",
               "note": "Decision note",
               "notePlaceholder": "What did you find in the rating and the trip, and why did you decide this?",
               "noteHint": "Required. Internal; never sent to the captain.",
@@ -4144,7 +4169,7 @@
           "since": "Published on {{date}}",
           "noneHint": "No version is published yet",
           "accepted": "Accepted the version in force",
-          "ofApproved": "of {{n}} approved captains",
+          "ofApproved": { "one": "of 1 approved captain", "other": "of {{count}} approved captains" },
           "acceptedHint": "captains accepted this version",
           "pending": "Not accepted yet",
           "pendingHint": "Approved captains who can't go online until they accept"
@@ -4219,7 +4244,7 @@
             "saved": "Changes saved"
           },
           "publishHint": "Publishing asks every captain to accept before they next go online.",
-          "acceptedOf": "{{n}} of {{of}} approved captains",
+          "acceptedOf": { "one": "{{n}} of 1 approved captain", "other": "{{n}} of {{count}} approved captains" },
           "acceptedN": { "one": "1 captain accepted", "other": "{{count}} captains accepted" },
           "viewList": "View the list",
           "details": "Details",
@@ -4241,8 +4266,8 @@
           "draftNote": "This draft isn't published yet, so nobody is asked to accept it.",
           "percentLabel": "{{p}}% of approved captains accepted",
           "pending": "Not accepted yet",
-          "pendingHint": "of {{n}} approved captains; they can't go online until they accept",
-          "pendingHintOld": "of {{n}} approved captains, for this very version",
+          "pendingHint": { "one": "of 1 approved captain; they can't go online until they accept", "other": "of {{count}} approved captains; they can't go online until they accept" },
+          "pendingHintOld": { "one": "of 1 approved captain, for this very version", "other": "of {{count}} approved captains, for this very version" },
           "accepted": "Accepted",
           "acceptedHint": "this very version",
           "approved": "Approved captains",
@@ -5565,7 +5590,7 @@
         "downloadLogged": "Downloads are written on the request",
         "fileDeleted": "The file was deleted from the server",
         "info": "Details",
-        "account": "Account ID",
+        "account": "Account",
         "system": "Old system",
         "sent": "Sent",
         "readyAt": "Ready",
@@ -10334,6 +10359,7 @@
         "checkedIn": "Checked In",
         "awaitingCheckin": "Awaiting Check-in",
         "awaitingCheckout": "Awaiting Check-out",
+        "awaitingPreviousCheckout": "Awaiting Previous Guest Check-out",
         "completed": "Completed",
         "cancelled": "Cancelled",
         "pending": "Pending",

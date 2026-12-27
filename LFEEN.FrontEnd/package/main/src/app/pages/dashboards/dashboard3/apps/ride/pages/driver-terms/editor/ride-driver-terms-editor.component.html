@@ -172,7 +172,7 @@
                 }
                 <span class="rdt-ring-text">
                   @if (stats(); as s) {
-                    <strong>{{ 'd3.ride.driverTerms.editor.acceptedOf' | translate: { n: d.acceptedCount, of: s.approvedDriversCount } }}</strong>
+                    <strong>{{ 'd3.ride.driverTerms.editor.acceptedOf' | appPlural: s.approvedDriversCount : { n: d.acceptedCount } }}</strong>
                   } @else {
                     <strong>{{ 'd3.ride.driverTerms.editor.acceptedN' | appPlural: d.acceptedCount }}</strong>
                   }

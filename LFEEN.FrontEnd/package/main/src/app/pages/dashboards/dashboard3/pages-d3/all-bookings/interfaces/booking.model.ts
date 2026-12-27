@@ -5,6 +5,8 @@ export type BookingApiStatus =
   | 'NoShow'
   | 'Completed'
   | 'AwaitingCheckOut'
+  // Confirmed, but the unit still holds a guest who hasn't checked out (BUG-4585).
+  | 'AwaitingPreviousGuestCheckOut'
   | 'CheckedIn'
   | 'AwaitingCheckIn'
   | 'AwaitingCustomerAcknowledgement'
@@ -21,6 +23,7 @@ export type BookingStatus =
   | 'no_show'
   | 'completed'
   | 'awaiting_checkout'
+  | 'awaiting_previous_checkout'
   | 'checked_in'
   | 'awaiting_checkin'
   | 'awaiting_ack'

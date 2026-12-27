@@ -45,15 +45,19 @@ export class PlatformOffersService {
   create(value: OfferFormValue, banner?: File): Observable<number> {
     return this.http.post<number>(this.url, this.toFormData(value, banner));
   }
+  /**
+   * `version`: what the GET returned (TAS-3308). Without it the server saves without the
+   * check, as before; with an old one it answers 409 STALE_STATE and saves nothing.
+   */
   update(
     id: number,
     value: OfferFormValue,
     banner?: File,
+    version?: string | number | null,
   ): Observable<boolean> {
-    return this.http.put<boolean>(
-      `${this.url}/${id}`,
-      this.toFormData(value, banner),
-    );
+    const data = this.toFormData(value, banner);
+    if (version !== null && version !== undefined && version !== '') data.append('version', String(version));
+    return this.http.put<boolean>(`${this.url}/${id}`, data);
   }
   delete(id: number): Observable<boolean> {
     return this.http.delete<boolean>(`${this.url}/${id}`);

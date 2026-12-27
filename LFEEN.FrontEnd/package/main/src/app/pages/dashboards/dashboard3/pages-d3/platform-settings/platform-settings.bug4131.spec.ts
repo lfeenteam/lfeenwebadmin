@@ -97,6 +97,8 @@ describe('BUG-4131 — platform settings: fixed fields', () => {
         platformUrl: 'https://lfeen.com',
         supportEmail: 'support@lfeen.com',
         timeZone: 'Asia/Riyadh',
+        // TAS-3308: the version the form was loaded with.
+        expectedUpdatedAt: '2026-12-17T06:00:00Z',
       });
     });
 

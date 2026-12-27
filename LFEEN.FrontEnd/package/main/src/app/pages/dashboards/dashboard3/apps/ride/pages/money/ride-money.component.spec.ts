@@ -10,7 +10,7 @@ import { LoginService } from '../../../../services/login/login.service';
 import { RideDriverLedger, RideRiderDebt, RideRiderDebtList } from '../../interfaces/ride-money.model';
 import { RideMoneyApi, RideMoneyOptions } from '../../services/ride-money.service';
 import { RideMoneyDebtsComponent } from './debts/ride-money-debts.component';
-import { RideDriverLedgerComponent } from './ledger/ride-driver-ledger.component';
+import { RideDriverLedgerComponent, ledgerTickRows } from './ledger/ride-driver-ledger.component';
 import { RideMoneyDriversComponent } from './drivers/ride-money-drivers.component';
 import { RideMoneyLimitsComponent } from './limits/ride-money-limits.component';
 
@@ -309,5 +309,54 @@ describe('RideDriverLedgerComponent (TAS-3709): payment and adjustment', () => {
     c.note.set('فرق عمولة');
     c.submit();
     expect(api.addAdjustment).toHaveBeenCalledWith('d1', jasmine.objectContaining({ amountHalalas: -500, note: 'فرق عمولة' }));
+  });
+
+  it('BUG-5057: the header actions can wrap below the title, and the bar labels start on one line', () => {
+    setup();
+    const el: HTMLElement = fixture.nativeElement;
+    const head = el.querySelector('.rdl-head') as HTMLElement;
+    expect(getComputedStyle(head).flexWrap).toBe('wrap');
+    expect(getComputedStyle(el.querySelector('.rdl-who')!).flexBasis).toBe('320px');
+    expect(el.querySelector('.rdl-ticks.is-two')).toBeNull();
+    expect(el.querySelectorAll('.rdl-ticks .is-row2').length).toBe(0);
+  });
+
+  it('BUG-5057: an overlapping bar label is drawn on the second line', () => {
+    setup();
+    fixture.componentInstance.tickRows.set([1, 0, 0]);
+    fixture.detectChanges();
+    const spans = fixture.nativeElement.querySelectorAll('.rdl-ticks > span');
+    expect(fixture.nativeElement.querySelector('.rdl-ticks.is-two')).not.toBeNull();
+    expect(spans[0].classList).toContain('is-row2');
+    expect(spans[1].classList).not.toContain('is-row2');
+    expect(spans[2].classList).not.toContain('is-row2');
+  });
+});
+
+describe('ledgerTickRows (BUG-5057): limits bar labels never overlap', () => {
+  // Order: online blocked (far end), cash paused, warning — the measurements from the report.
+  it('ar 390: «تنبيه» over «توقف النقد» moves down', () => {
+    expect(ledgerTickRows([{ left: 20, right: 80 }, { left: 168, right: 223 }, { left: 212, right: 236 }])).toEqual([0, 0, 1]);
+  });
+
+  it('en 390: "Warning" over "Cash paused" moves down', () => {
+    expect(ledgerTickRows([{ left: 270, right: 350 }, { left: 165, right: 225 }, { left: 146, right: 187 }])).toEqual([0, 0, 1]);
+  });
+
+  it('labels closer than the gap count as overlapping', () => {
+    expect(ledgerTickRows([{ left: 0, right: 50 }, { left: 54, right: 90 }])).toEqual([0, 1]);
+    expect(ledgerTickRows([{ left: 0, right: 50 }, { left: 54, right: 90 }], 2)).toEqual([0, 0]);
+  });
+
+  it('wide screens: labels far apart all stay on the first line (nothing changes)', () => {
+    expect(ledgerTickRows([{ left: 1000, right: 1080 }, { left: 520, right: 580 }, { left: 410, right: 455 }])).toEqual([0, 0, 0]);
+  });
+
+  it('cash paused near the far end moves down, and warning stays up when it clears both', () => {
+    expect(ledgerTickRows([{ left: 270, right: 350 }, { left: 300, right: 360 }, { left: 100, right: 140 }])).toEqual([0, 1, 0]);
+  });
+
+  it('a label with no width (not rendered yet) stays on the first line', () => {
+    expect(ledgerTickRows([{ left: 0, right: 0 }, { left: 0, right: 0 }, { left: 0, right: 0 }])).toEqual([0, 0, 0]);
   });
 });

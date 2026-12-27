@@ -1,4 +1,5 @@
-import { Component, OnDestroy, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, OnDestroy, computed, inject, signal } from '@angular/core';
+import { CrossTabSyncService } from 'src/app/services/cross-tab-sync.service';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
@@ -46,6 +47,8 @@ export class ComplaintManagementComponent implements OnDestroy {
   private hub = inject(ClientSupportHubService);
   private toastr = inject(ToastrService);
   private login = inject(LoginService);
+  private crossTab = inject(CrossTabSyncService);
+  private destroyRef = inject(DestroyRef);
   /** BUG-2739 / BUG-4117: the "a reply assigns it to you" hint shows on the open tickets tabs only
    * to admins whose reply really does that — they can reply, and assign (host ticket) or claim
    * (client ticket) in that ticket's own module. */
@@ -307,6 +310,12 @@ export class ComplaintManagementComponent implements OnDestroy {
     this.watchLiveUpdates();
     this.watchHostPropertySearch();
     this.loadHostFilterSources();
+    // TAS-3308: a ticket changed in another tab — refresh the tab on screen, same filters and page.
+    this.crossTab.watch({
+      entities: ['complaints'],
+      reload: () => this.refreshForOtherTab(),
+      destroyRef: this.destroyRef,
+    });
 
     this.hostSearchSub = this.hostSearchSubject
       .pipe(debounceTime(400), distinctUntilChanged())
@@ -507,6 +516,13 @@ export class ComplaintManagementComponent implements OnDestroy {
   private refreshClientTicketsSilently(): void {
     if (this.activeTab() !== 'customers' || this.loading()) return;
     this.clientLoad$.next(true);
+  }
+
+  /** TAS-3308: the customers list refreshes silently; hosts/resolved reload with their filters and page. */
+  private refreshForOtherTab(): void {
+    const tab = this.activeTab();
+    if (tab === 'customers') this.refreshClientTicketsSilently();
+    else if ((tab === 'hosts' || tab === 'resolved') && !this.loading()) this.loadTabData(tab);
   }
 
   visibleComplaints = computed(() => {

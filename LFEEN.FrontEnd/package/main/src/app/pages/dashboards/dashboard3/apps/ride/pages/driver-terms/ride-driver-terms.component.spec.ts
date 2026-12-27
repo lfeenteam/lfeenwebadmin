@@ -1,6 +1,6 @@
 import { HttpErrorResponse, provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { signal } from '@angular/core';
+import { Type, signal } from '@angular/core';
 import { ComponentFixture, TestBed, fakeAsync, flush } from '@angular/core/testing';
 import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
@@ -616,6 +616,85 @@ describe('RideDriverTermsAcceptancesComponent (TAS-3736)', () => {
   it('an unknown version shows "not found"', () => {
     setup('9');
     expect(el().querySelector('.rd-blocker [data-tone="notFound"]')).not.toBeNull();
+  });
+});
+
+// ── BUG-5139: approved captains counted in their plural form ──────────────────
+
+describe('Captain terms: approved captains by count (BUG-5139)', () => {
+  // As in src/assets/i18n/ar.json and en.json.
+  const forms = (tail: string) => ({
+    one: `من كابتن واحد معتمد${tail}`, two: `من كابتنَين معتمدَين${tail}`, few: `من {{count}} كباتن معتمدين${tail}`,
+    many: `من {{count}} كابتنًا معتمدًا${tail}`, other: `من {{count}} كابتن معتمد${tail}`,
+  });
+  const AR = { d3: { ride: { driverTerms: {
+    kpi: { ofApproved: forms('') },
+    editor: { acceptedOf: {
+      one: '{{n}} من كابتن واحد معتمد', two: '{{n}} من كابتنَين معتمدَين', few: '{{n}} من {{count}} كباتن معتمدين',
+      many: '{{n}} من {{count}} كابتنًا معتمدًا', other: '{{n}} من {{count}} كابتن معتمد',
+    } },
+    acc: { pendingHint: forms('، ولا يستطيعون الاتصال حتى يوافقوا'), pendingHintOld: forms(' على هذه النسخة بالذات') },
+  } } } };
+  const EN = { d3: { ride: { driverTerms: {
+    kpi: { ofApproved: { one: 'of 1 approved captain', other: 'of {{count}} approved captains' } },
+    editor: { acceptedOf: { one: '{{n}} of 1 approved captain', other: '{{n}} of {{count}} approved captains' } },
+    acc: {
+      pendingHint: { one: "of 1 approved captain; they can't go online until they accept", other: "of {{count}} approved captains; they can't go online until they accept" },
+      pendingHintOld: { one: 'of 1 approved captain, for this very version', other: 'of {{count}} approved captains, for this very version' },
+    },
+  } } } };
+
+  // Approved captains → the Arabic words after "من".
+  const CASES: [number, string][] = [
+    [1, 'من كابتن واحد معتمد'],
+    [2, 'من كابتنَين معتمدَين'],
+    [9, 'من 9 كباتن معتمدين'],
+    [11, 'من 11 كابتنًا معتمدًا'],
+    [100, 'من 100 كابتن معتمد'],
+  ];
+
+  function mount<T>(cmp: Type<T>, approved: number, lang: 'ar' | 'en', url: string, params?: Record<string, string>) {
+    const api = fakeApi();
+    api.acceptances.and.returnValue(of(PAGE({ approvedDriversCount: approved })));
+    const ctx = baseProviders(api, READ, url);
+    TestBed.configureTestingModule({
+      imports: [cmp, TranslateModule.forRoot(), TablerIconsModule.pick({})],
+      providers: [...ctx.providers, ...(params ? [{ provide: ActivatedRoute, useValue: route(params) }] : [])],
+    });
+    const t = TestBed.inject(TranslateService);
+    t.setTranslation('ar', AR);
+    t.setTranslation('en', EN);
+    t.use(lang);
+    const fixture = TestBed.createComponent(cmp);
+    fixture.detectChanges();
+    return fixture.nativeElement as HTMLElement;
+  }
+  const text = (root: HTMLElement, sel: string) => root.querySelector(sel)!.textContent!.trim();
+
+  for (const [approved, words] of CASES) {
+    it(`/ar with ${approved} approved: the list card, the version ring and the acceptances say «${words}»`, () => {
+      expect(text(mount(RideDriverTermsComponent, approved, 'ar', BASE), '.rdt-kpi-value small')).toBe(words);
+      TestBed.resetTestingModule();
+      expect(text(mount(RideDriverTermsEditorComponent, approved, 'ar', `${BASE}/2`, { version: '2' }), '.rdt-ring-text strong'))
+        .toBe(`20 ${words}`);
+      TestBed.resetTestingModule();
+      expect(text(mount(RideDriverTermsAcceptancesComponent, approved, 'ar', `${BASE}/2/acceptances`, { version: '2' }), '.rdt-fig-pending small'))
+        .toBe(`${words}، ولا يستطيعون الاتصال حتى يوافقوا`);
+      TestBed.resetTestingModule();
+      expect(text(mount(RideDriverTermsAcceptancesComponent, approved, 'ar', `${BASE}/1/acceptances`, { version: '1' }), '.rdt-fig-pending small'))
+        .toBe(`${words} على هذه النسخة بالذات`);
+    });
+  }
+
+  it('/en takes one / other', () => {
+    expect(text(mount(RideDriverTermsComponent, 1, 'en', BASE), '.rdt-kpi-value small')).toBe('of 1 approved captain');
+    TestBed.resetTestingModule();
+    expect(text(mount(RideDriverTermsComponent, 9, 'en', BASE), '.rdt-kpi-value small')).toBe('of 9 approved captains');
+    TestBed.resetTestingModule();
+    expect(text(mount(RideDriverTermsEditorComponent, 9, 'en', `${BASE}/2`, { version: '2' }), '.rdt-ring-text strong')).toBe('20 of 9 approved captains');
+    TestBed.resetTestingModule();
+    expect(text(mount(RideDriverTermsAcceptancesComponent, 1, 'en', `${BASE}/2/acceptances`, { version: '2' }), '.rdt-fig-pending small'))
+      .toBe("of 1 approved captain; they can't go online until they accept");
   });
 });
 

@@ -56,6 +56,12 @@ const UNTABBED_PRESENTATION: Record<string, Omit<TypePresentation, 'category'>> 
   // A rider reported the car or captain didn't match the app (TAS-3734); the text says when it
   // suspended the captain.
   RideTripMismatchReported: { icon: 'car', severity: 'warning' },
+  // Lfeen Ride support notifications (TAS-3732, BUG-5126): a captain disputed a trip rating, a
+  // support case was opened or got a reply, a trip-chat message was reported.
+  RideRatingDisputeOpened: { icon: 'scale', severity: 'warning' },
+  RideSupportCaseOpened: { icon: 'headset', severity: 'info' },
+  RideSupportCaseReplied: { icon: 'message-reply', severity: 'info' },
+  RideChatReportOpened: { icon: 'message-exclamation', severity: 'warning' },
 };
 
 const DEFAULT_PRESENTATION = { icon: 'bell', severity: 'neutral' as NotificationSeverity };
@@ -139,6 +145,13 @@ const REFERENCE_ROUTES: Record<string, (id: string) => NotificationDestination> 
   // RideTripMismatchReported: referenceId = the report's id. There is no single-report endpoint, so
   // it opens the mismatch tab with that report marked (TAS-3734).
   TripMismatchReport:    id => ({ commands: ['ride', 'support'], queryParams: { tab: 'mismatch', report: id } }),
+  // RideRatingDisputeOpened: referenceId = the dispute's id — its page in Lfeen Ride (TAS-3732, BUG-5126).
+  TripRatingDispute:     id => ({ commands: ['ride', 'support', 'disputes', id] }),
+  // RideSupportCaseOpened / RideSupportCaseReplied: referenceId = the case id — its page (BUG-5126).
+  TripSupportCase:       id => ({ commands: ['ride', 'support', id] }),
+  // RideChatReportOpened: the reports tab has no single-report route, so it opens the list, which
+  // shows open reports by default (BUG-5126).
+  TripChatReport:        () => ({ commands: ['ride', 'trips', 'reports'] }),
   // DataMigrationRequestOpened: referenceId = the request's id — its detail page (TAS-3900, BUG-5127).
   DataMigrationRequest:  id => ({ commands: ['data-migration-requests', id] }),
 };

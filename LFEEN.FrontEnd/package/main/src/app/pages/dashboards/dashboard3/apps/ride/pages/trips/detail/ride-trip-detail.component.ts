@@ -217,9 +217,14 @@ export class RideTripDetailComponent implements OnInit {
     return version ? `${scope} · v${version}` : scope;
   }
 
-  /** The commission page, on the rules tab with this rule's versions open. */
+  /**
+   * The commission page, on the rules tab with this rule's versions open.
+   * BUG-5000: the ".." stay in ONE string. Angular reads ".." only in the first command; a second
+   * '..' command became a literal segment (trips/../pricing/commission), which no route matches,
+   * so the wildcard sent the admin to the error page. trips/:tripId → ../.. → ride.
+   */
   openCommissionRule(ruleId: string | null): void {
-    this.router.navigate(['..', '..', 'pricing', 'commission'], { relativeTo: this.route, queryParams: { tab: 'rules', rule: ruleId } });
+    this.router.navigate(['../../pricing/commission'], { relativeTo: this.route, queryParams: { tab: 'rules', rule: ruleId } });
   }
 
   // ── Chat (TAS-3664) ─────────────────────────────────────────────────────────

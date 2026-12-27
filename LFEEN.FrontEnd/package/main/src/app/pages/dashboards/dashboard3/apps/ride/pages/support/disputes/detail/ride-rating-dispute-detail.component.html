@@ -62,11 +62,13 @@
           <span class="rrdd-dot" aria-hidden="true"><i-tabler name="check" class="icon-14"></i-tabler></span>
           <span class="rrdd-step-text"><strong>{{ 'd3.ride.support.disputes.detail.steps.opened' | translate }}</strong><span>{{ when(x.openedAtUtc) }}</span></span>
         </li>
-        <li class="rrdd-step" [class.is-now]="d.canDecide" [class.is-done]="!d.canDecide">
-          <span class="rrdd-dot" aria-hidden="true"><i-tabler [name]="d.canDecide ? 'clock' : 'check'" class="icon-14"></i-tabler></span>
+        <li class="rrdd-step" [class.is-now]="isOpen()" [class.is-done]="!isOpen()">
+          <span class="rrdd-dot" aria-hidden="true"><i-tabler [name]="isOpen() ? 'clock' : 'check'" class="icon-14"></i-tabler></span>
           <span class="rrdd-step-text">
             <strong>{{ 'd3.ride.support.disputes.detail.steps.review' | translate }}</strong>
-            <span>{{ (d.canDecide ? 'd3.ride.support.disputes.detail.steps.waiting' : 'd3.ride.support.disputes.detail.steps.reviewed') | translate }}</span>
+            <span>{{ (!isOpen() ? 'd3.ride.support.disputes.detail.steps.reviewed'
+              : noDecisionYet() ? 'd3.ride.support.disputes.detail.steps.awaitingRating'
+              : 'd3.ride.support.disputes.detail.steps.waiting') | translate }}</span>
           </span>
         </li>
         <li class="rrdd-step" [class.is-accepted]="x.statusKey === 'accepted'" [class.is-done]="x.statusKey === 'refused'">
@@ -128,7 +130,7 @@
               <div class="rrdd-none">
                 <span class="rrdd-none-icon" aria-hidden="true"><i-tabler name="star" class="icon-20"></i-tabler></span>
                 <strong>{{ 'd3.ride.support.disputes.detail.notRated' | translate }}</strong>
-                <span class="rd-muted">{{ (d.canDecide ? 'd3.ride.support.disputes.detail.notRatedHint' : 'd3.ride.support.disputes.detail.notRatedDone') | translate }}</span>
+                <span class="rd-muted">{{ (isOpen() ? 'd3.ride.support.disputes.detail.notRatedHint' : 'd3.ride.support.disputes.detail.notRatedDone') | translate }}</span>
               </div>
             }
           </section>
@@ -199,12 +201,19 @@
                       <small>{{ (d.canAccept ? 'd3.ride.support.disputes.detail.decide.acceptHint' : 'd3.ride.support.disputes.detail.decide.acceptOff') | translate }}</small>
                     </span>
                   </label>
-                  <label class="rrdd-option is-refuse" [class.is-on]="decision() === 'refuse'">
-                    <input type="radio" name="rrdd-decision" value="refuse" [checked]="decision() === 'refuse'" (change)="pick('refuse')" [disabled]="deciding()">
+                  <label class="rrdd-option is-refuse" [class.is-on]="decision() === 'refuse'" [class.is-disabled]="!d.canRefuse">
+                    <input type="radio" name="rrdd-decision" value="refuse" [checked]="decision() === 'refuse'" (change)="pick('refuse')"
+                           [disabled]="!d.canRefuse || deciding()">
                     <span class="rrdd-radio" aria-hidden="true"></span>
                     <span class="rrdd-option-text">
                       <strong>{{ 'd3.ride.support.disputes.detail.decide.refuse' | translate }}</strong>
-                      <small>{{ 'd3.ride.support.disputes.detail.decide.refuseHint' | translate }}</small>
+                      @if (d.canRefuse) {
+                        <small>{{ 'd3.ride.support.disputes.detail.decide.refuseHint' | translate }}</small>
+                      } @else if (refusableFrom()) {
+                        <small class="rrdd-refuse-from">{{ 'd3.ride.support.disputes.detail.decide.refuseFrom' | translate: { date: refusableFrom() } }}</small>
+                      } @else {
+                        <small class="rrdd-refuse-from">{{ 'd3.ride.support.disputes.detail.decide.refuseOff' | translate }}</small>
+                      }
                     </span>
                   </label>
                   @if (decisionError(); as m) { <span id="rrdd-choice-err" class="rd-err" role="alert">{{ m }}</span> }
@@ -239,6 +248,19 @@
                   </div>
                 }
               </form>
+            </section>
+          } @else if (noDecisionYet()) {
+            <!-- TAS-3904: open, but the rider may still rate: neither accepting nor refusing yet. -->
+            <section class="rd-card rsd-card rrdd-wait" aria-labelledby="rrdd-wait-title">
+              <h3 id="rrdd-wait-title" class="rd-card-title">{{ 'd3.ride.support.disputes.detail.decide.title' | translate }}</h3>
+              <p class="rd-alert is-warn" role="status">
+                <i-tabler name="hourglass" class="icon-16" aria-hidden="true"></i-tabler>
+                @if (refusableFrom()) {
+                  {{ 'd3.ride.support.disputes.detail.noDecisionYet' | translate: { date: refusableFrom() } }}
+                } @else {
+                  {{ 'd3.ride.support.disputes.detail.noDecisionYetNoDate' | translate }}
+                }
+              </p>
             </section>
           } @else if (viewOnly()) {
             <section class="rd-card rsd-card" aria-labelledby="rrdd-viewonly">

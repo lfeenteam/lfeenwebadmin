@@ -1,4 +1,4 @@
-import { Component, DestroyRef, ElementRef, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, ElementRef, Injector, OnInit, afterNextRender, computed, effect, inject, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
@@ -21,6 +21,25 @@ import { rideSafetyInitials } from '../../safety/ride-safety-format';
 import { driverDebtTone, ledgerKindLook, moneyText, sar } from '../ride-money-format';
 
 type LedgerForm = 'payment' | 'adjustment' | null;
+type TickRow = 0 | 1;
+type TickBox = { left: number; right: number };
+
+/**
+ * BUG-5057: which line each limits-bar label sits on. Labels are placed in the order given; each one
+ * takes the first line unless it overlaps (or comes closer than `gap` px to) a label already on that
+ * line, then it goes to the second. A label with no width (not rendered) stays on the first line.
+ * Only the horizontal extent counts, so moving a label down never changes the answer.
+ */
+export function ledgerTickRows(boxes: TickBox[], gap = 8): TickRow[] {
+  const placed: (TickBox & { row: TickRow })[] = [];
+  return boxes.map((b) => {
+    if (!(b.right > b.left)) return 0;
+    const clash = placed.some((p) => p.row === 0 && b.left < p.right + gap && p.left < b.right + gap);
+    const row: TickRow = clash ? 1 : 0;
+    placed.push({ ...b, row });
+    return row;
+  });
+}
 
 /**
  * TAS-3709 (A-031): one captain's ledger (/d3/ride/money/captains/:driverId): the debt (balance,
@@ -72,6 +91,44 @@ export class RideDriverLedgerComponent implements OnInit {
     const pc = (v: number) => Math.min(100, Math.max(0, (v / d.secondLimitHalalas) * 100));
     return { owes: pc(d.owesHalalas), warn: pc(d.warningFromHalalas), first: pc(d.firstLimitHalalas) };
   });
+  /** BUG-5057: line of each bar label in DOM order (warning, cash paused, online blocked). */
+  readonly tickRows = signal<TickRow[]>([0, 0, 0]);
+  private readonly ticks = viewChild<ElementRef<HTMLElement>>('ticks');
+  private injector = inject(Injector);
+
+  constructor() {
+    // Measure the labels after they render, again when the limits move, and whenever the bar or a
+    // label changes size (screen width, language). Nothing changes when the labels don't overlap.
+    effect((onCleanup) => {
+      const el = this.ticks()?.nativeElement;
+      this.scale();
+      if (!el) return;
+      const once = afterNextRender(() => this.measureTicks(el), { injector: this.injector });
+      let ro: ResizeObserver | null = null;
+      if (typeof ResizeObserver !== 'undefined') {
+        ro = new ResizeObserver(() => this.measureTicks(el));
+        ro.observe(el);
+        el.querySelectorAll('span').forEach((s) => ro!.observe(s));
+      }
+      onCleanup(() => {
+        once.destroy();
+        ro?.disconnect();
+      });
+    });
+  }
+
+  private measureTicks(el: HTMLElement): void {
+    const spans = Array.from(el.querySelectorAll<HTMLElement>(':scope > span'));
+    if (spans.length !== 3) return;
+    const box = (s: HTMLElement): TickBox => {
+      const r = s.getBoundingClientRect();
+      return { left: r.left, right: r.right };
+    };
+    // The far end first (fixed), then cash paused, then warning: the warning label is the one that moves down.
+    const [end, cash, warn] = ledgerTickRows([box(spans[2]), box(spans[1]), box(spans[0])]);
+    const next: TickRow[] = [warn, cash, end];
+    if (next.some((r, i) => r !== this.tickRows()[i])) this.tickRows.set(next);
+  }
 
   // ── Forms ───────────────────────────────────────────────────────────────────
   readonly form = signal<LedgerForm>(null);

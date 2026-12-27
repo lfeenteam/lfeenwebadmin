@@ -237,6 +237,9 @@
 
 .rrdd-choice[aria-invalid='true'] .rrdd-option:not(.is-disabled) { border-color: $danger-line; }
 
+// TAS-3904: "refusing is possible from {date}" under the locked refuse option.
+.rrdd-option-text small.rrdd-refuse-from { color: $warn-text; font-weight: 700; }
+
 .rrdd-lock { display: inline-flex; align-items: center; gap: 4px; }
 
 .rrdd-submit { width: 100%; }

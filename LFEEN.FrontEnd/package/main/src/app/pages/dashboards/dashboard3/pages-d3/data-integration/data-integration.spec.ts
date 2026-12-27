@@ -36,6 +36,12 @@ describe('data integration model (TAS-3900)', () => {
     expect(r.events.map(e => e.action)).toEqual(['taken', 'requested']);
   });
 
+  it('TAS-3973: reads accountName when the relay sends it, null until then', () => {
+    expect(normalizeRequest({ ...REQUEST, accountName: 'شقق الريم' }).accountName).toBe('شقق الريم');
+    expect(normalizeRequest(REQUEST).accountName).toBeNull();
+    expect(normalizeRequest({ ...REQUEST, accountName: '  ' }).accountName).toBeNull();
+  });
+
   it('falls back to the enum name when statusKey is missing, and has no label until the server sends one', () => {
     const r = normalizeRequest({ ...REQUEST, statusKey: undefined, statusLabel: undefined, status: 'ReadyForHost' });
     expect(r.statusKey).toBe('ready_for_review');

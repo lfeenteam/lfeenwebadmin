@@ -68,7 +68,7 @@
               <span class="rdl-kpi-label">{{ 'd3.ride.drivers.board.sum.pending' | translate }}</span>
               <span class="rdl-kpi-icon is-blue" aria-hidden="true"><i-tabler name="clipboard-list" class="icon-18"></i-tabler></span>
               <strong class="rdl-kpi-value">{{ fmt((sm.renewalPending ?? 0) + (sm.vehicleChangePending ?? 0)) }}</strong>
-              <span class="rdl-kpi-note">{{ 'd3.ride.drivers.board.sum.pendingNote' | translate: { renewals: fmt(sm.renewalPending), cars: fmt(sm.vehicleChangePending) } }}</span>
+              <span class="rdl-kpi-note">{{ 'd3.ride.drivers.board.sum.renewals' | appPlural: sm.renewalPending }} · {{ 'd3.ride.drivers.board.sum.cars' | appPlural: sm.vehicleChangePending }}</span>
             </div>
           }
         </div>
@@ -296,7 +296,7 @@
                           <span class="rdl-stars"><i-tabler name="star-filled" class="icon-14" aria-hidden="true"></i-tabler>{{ rt }}</span>
                         }
                         @if (r.tripCount !== null) {
-                          <span class="rdl-meta">{{ 'd3.ride.drivers.board.trips' | translate: { n: fmt(r.tripCount) } }}</span>
+                          <span class="rdl-meta">{{ 'd3.ride.drivers.board.trips' | appPlural: r.tripCount }}</span>
                         }
                         @if (r.rating === null && r.tripCount === null) { — }
                       </td>

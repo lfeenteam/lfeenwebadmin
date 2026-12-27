@@ -1,5 +1,6 @@
 import { ChangeDetectorRef, Component, DestroyRef, ElementRef, OnInit, inject, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { CrossTabSyncService } from 'src/app/services/cross-tab-sync.service';
 import { CommonModule } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { MatDialog } from '@angular/material/dialog';
@@ -71,6 +72,7 @@ export class WalletApprovalsComponent implements OnInit {
   private toastr = inject(ToastrService);
   private service = inject(WalletService);
   private cdr = inject(ChangeDetectorRef);
+  private crossTab = inject(CrossTabSyncService);
 
   /** Where focus goes when the row that opened the dialog is gone or still locked (BUG-3882). */
   private listHeading = viewChild<ElementRef<HTMLElement>>('listHeading');
@@ -108,6 +110,14 @@ export class WalletApprovalsComponent implements OnInit {
 
   ngOnInit(): void {
     this.load();
+    // TAS-3308: an adjustment approved/rejected/added in another tab — reload the queue.
+    // While a decision of this tab is still running, ask instead (it reloads by itself when done).
+    this.crossTab.watch({
+      entities: ['wallet'],
+      reload: () => this.load(),
+      hasUnsavedChanges: () => this.busy.size > 0,
+      destroyRef: this.destroyRef,
+    });
   }
 
   get currentDir(): 'rtl' | 'ltr' {

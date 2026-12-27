@@ -162,6 +162,61 @@ describe('notification presentation — data migration requests (BUG-5127)', () 
   });
 });
 
+describe('notification presentation — Lfeen Ride support notifications (TAS-3732, BUG-5126)', () => {
+  const rideTypes = ['RideRatingDisputeOpened', 'RideSupportCaseOpened', 'RideSupportCaseReplied', 'RideChatReportOpened'];
+
+  it('gives each its own icon, not the grey default bell', () => {
+    expect(iconOf('RideRatingDisputeOpened')).toBe('scale');
+    expect(severityOf('RideRatingDisputeOpened')).toBe('warning');
+    expect(iconOf('RideSupportCaseOpened')).toBe('headset');
+    expect(severityOf('RideSupportCaseOpened')).toBe('info');
+    expect(iconOf('RideSupportCaseReplied')).toBe('message-reply');
+    expect(severityOf('RideSupportCaseReplied')).toBe('info');
+    expect(iconOf('RideChatReportOpened')).toBe('message-exclamation');
+    expect(severityOf('RideChatReportOpened')).toBe('warning');
+  });
+
+  it('keeps them out of every tab, so no tab\'s server filter changes', () => {
+    for (const type of rideTypes) {
+      expect(categoryOf(type)).toBeNull();
+      for (const category of ['complaints', 'reviews', 'inquiries', 'finance', 'system'] as const) {
+        expect(typesOf(category)).not.toContain(type);
+      }
+    }
+  });
+
+  it('opens a rating dispute on its page in Lfeen Ride', () => {
+    const item = notification({ type: 'RideRatingDisputeOpened', referenceType: 'TripRatingDispute', referenceId: '7091c98f' });
+    expect(routeFor(item)).toEqual({ commands: ['ride', 'support', 'disputes', '7091c98f'] });
+  });
+
+  it('opens a new support case and a reply on the case page', () => {
+    for (const type of ['RideSupportCaseOpened', 'RideSupportCaseReplied']) {
+      const item = notification({ type, referenceType: 'TripSupportCase', referenceId: 'case-1' });
+      expect(routeFor(item)).toEqual({ commands: ['ride', 'support', 'case-1'] });
+    }
+  });
+
+  it('opens a chat report on the trips reports tab', () => {
+    const item = notification({ type: 'RideChatReportOpened', referenceType: 'TripChatReport', referenceId: 'rep-1' });
+    expect(routeFor(item)).toEqual({ commands: ['ride', 'trips', 'reports'] });
+  });
+
+  it('leads every destination under /d3/ride, so the platform stays Lfeen Ride', () => {
+    const refs = ['TripRatingDispute', 'TripSupportCase', 'TripChatReport'];
+    for (const referenceType of refs) {
+      const dest = routeFor(notification({ type: 'RideSupportCaseOpened', referenceType, referenceId: 'x1' }));
+      expect(dest?.commands[0]).toBe('ride');
+    }
+  });
+
+  it('has no destination without a referenceId', () => {
+    for (const referenceType of ['TripRatingDispute', 'TripSupportCase', 'TripChatReport']) {
+      expect(routeFor(notification({ type: 'RideSupportCaseOpened', referenceType }))).toBeNull();
+    }
+  });
+});
+
 describe('relativeTime — Riyadh calendar days (BUG-2656)', () => {
   const at = (iso: string) => new Date(iso).getTime();
 

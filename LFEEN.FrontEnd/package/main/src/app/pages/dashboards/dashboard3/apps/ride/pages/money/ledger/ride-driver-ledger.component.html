@@ -73,10 +73,10 @@
             <span class="is-warn" [style.width.%]="s.first - s.warn"></span>
             <span class="is-bad" [style.width.%]="100 - s.first"></span>
           </div>
-          <div class="rdl-ticks">
-            <span [style.inset-inline-start.%]="s.warn">{{ 'd3.ride.money.ledger.tickWarn' | translate }}</span>
-            <span [style.inset-inline-start.%]="s.first">{{ 'd3.ride.money.ledger.tickCash' | translate }}</span>
-            <span class="is-end">{{ 'd3.ride.money.ledger.tickOnline' | translate }}</span>
+          <div #ticks class="rdl-ticks" [class.is-two]="tickRows().includes(1)">
+            <span [style.inset-inline-start.%]="s.warn" [class.is-row2]="tickRows()[0] === 1">{{ 'd3.ride.money.ledger.tickWarn' | translate }}</span>
+            <span [style.inset-inline-start.%]="s.first" [class.is-row2]="tickRows()[1] === 1">{{ 'd3.ride.money.ledger.tickCash' | translate }}</span>
+            <span class="is-end" [class.is-row2]="tickRows()[2] === 1">{{ 'd3.ride.money.ledger.tickOnline' | translate }}</span>
           </div>
         </div>
       }

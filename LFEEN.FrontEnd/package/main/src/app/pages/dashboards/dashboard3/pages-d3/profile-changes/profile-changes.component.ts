@@ -8,6 +8,7 @@ import { TablerIconsModule } from 'angular-tabler-icons';
 import { ToastrService } from 'ngx-toastr';
 import { AccountProfileChangesService } from '../../services/account-profile-changes.service';
 import { AccountProfileChangeListItem, ProfileSectionRoute } from '../../interfaces/account-profile-change.model';
+import { CrossTabSyncService } from 'src/app/services/cross-tab-sync.service';
 
 const PAGE_SIZE = 20;
 
@@ -33,6 +34,7 @@ export class ProfileChangesComponent implements OnInit {
   private translate = inject(TranslateService);
   private toastr = inject(ToastrService);
   private destroyRef = inject(DestroyRef);
+  private crossTab = inject(CrossTabSyncService);
 
   // Inside another page: drop the page padding.
   @Input() embedded = false;
@@ -59,6 +61,15 @@ export class ProfileChangesComponent implements OnInit {
       .subscribe(() => this.load());
 
     this.load();
+
+    // TAS-3308: a change reviewed in another tab — reload the same section filter. Once more
+    // pages were loaded ("load more"), a reload would drop them: ask instead.
+    this.crossTab.watch({
+      entities: ['profile-changes'],
+      reload: () => this.load(),
+      hasUnsavedChanges: () => this.pageNumber > 1,
+      destroyRef: this.destroyRef,
+    });
   }
 
   setFilter(filter: SectionFilter): void {

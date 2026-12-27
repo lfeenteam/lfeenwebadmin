@@ -31,6 +31,8 @@ import { SessionAwareToastrService } from './services/session-aware-toastr.servi
 import { AuthInterceptor } from './guards/auth.interceptor';
 import { ServiceBusyInterceptor } from './guards/service-busy.interceptor';
 import { SidebarCountsInterceptor } from './guards/sidebar-counts.interceptor';
+import { StaleStateInterceptor } from './guards/stale-state.interceptor';
+import { CrossTabPublishInterceptor } from './guards/cross-tab-publish.interceptor';
 import { ChunkLoadErrorHandler } from './guards/chunk-load-error.handler';
 import { ChunkLoadRecoveryService } from './guards/chunk-load-recovery.service';
 import { ParamAwareRouteReuseStrategy } from './guards/param-aware-route-reuse.strategy';
@@ -128,6 +130,18 @@ export const appConfig: ApplicationConfig = {
     {
       provide: HTTP_INTERCEPTORS,
       useClass: SidebarCountsInterceptor,
+      multi: true,
+    },
+    // TAS-3308: one message for 409 STALE_STATE (other 409s pass untouched)…
+    {
+      provide: HTTP_INTERCEPTORS,
+      useClass: StaleStateInterceptor,
+      multi: true,
+    },
+    // …and after a change succeeds, the other open tabs reload that data.
+    {
+      provide: HTTP_INTERCEPTORS,
+      useClass: CrossTabPublishInterceptor,
       multi: true,
     },
     provideAnimationsAsync(),

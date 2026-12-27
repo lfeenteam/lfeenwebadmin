@@ -100,6 +100,11 @@
                       } @else {
                         <span class="rrd-score is-none">{{ 'd3.ride.support.disputes.notRated' | translate }}</span>
                       }
+                      @if (d.awaitingRating && d.statusKey === 'open') {
+                        <span class="rrd-await" [attr.title]="d.refusableFromUtc ? ('d3.ride.support.disputes.awaitingRatingUntil' | translate: { date: time(d.refusableFromUtc).full }) : null">
+                          <i-tabler name="hourglass" class="icon-14" aria-hidden="true"></i-tabler>{{ 'd3.ride.support.disputes.awaitingRating' | translate }}
+                        </span>
+                      }
                       @if (d.ratingExclusionKey && d.statusKey === 'open') {
                         <span class="rrd-excl"><i-tabler name="ban" class="icon-14" aria-hidden="true"></i-tabler>{{ 'd3.ride.support.disputes.excludedShort' | translate: { reason: exclusion(d.ratingExclusionKey) } }}</span>
                       }

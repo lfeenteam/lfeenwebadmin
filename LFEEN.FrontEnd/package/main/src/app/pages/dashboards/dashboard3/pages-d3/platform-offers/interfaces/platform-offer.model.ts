@@ -118,6 +118,11 @@ export interface PlatformOfferDetail extends PlatformOfferListItem {
   exclusionPeriods: ExclusionPeriod[];
   customMessages: CustomMessage[];
   offerTerms: OfferTerm[];
+  /**
+   * TAS-3308: the offer's row version (base64). Sent back unchanged with the edit; the
+   * server refuses with 409 STALE_STATE when the offer was saved since. Missing on older builds.
+   */
+  version?: string | null;
 }
 export interface PlatformOfferListResponse {
   data: PlatformOfferListItem[];

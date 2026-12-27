@@ -12,7 +12,8 @@ import { DashboardLoadingComponent } from 'src/app/components/dashboard3/dashboa
 import { DashboardEmptyComponent } from 'src/app/components/dashboard3/dashboard-empty/dashboard-empty.component';
 import { DELETE_CONFIRM_A11Y, DeleteConfirmDialogComponent } from '../team-management/components/delete-confirm-dialog/delete-confirm-dialog.component';
 import { LoginService } from '../../services/login/login.service';
-import { CALL_SCRIPT_SCENARIOS, CallScript, scenarioDisplayName, scenarioHint } from './interfaces/call-script.model';
+import { CALL_SCRIPT_SCENARIOS, CallScript, callScriptVersionField, scenarioDisplayName, scenarioHint } from './interfaces/call-script.model';
+import { isStaleError } from 'src/app/guards/stale-state.util';
 import { isCallScriptNotFound, resolveCallScriptError } from './interfaces/call-script-error.util';
 import { CallScriptsService } from './services/call-scripts.service';
 import { CallScriptDialogComponent, CallScriptDialogResult, CallScriptFileState } from './components/call-script-dialog/call-script-dialog.component';
@@ -457,6 +458,8 @@ export class CallScriptsComponent implements OnInit {
     dialogRef.afterClosed().subscribe((saved?: CallScriptDialogResult) => {
       if (!saved) return;
       if (saved === 'notFound') { this.onScriptGone(); return; }
+      // TAS-3308: refused as stale — the shared message was shown, just bring the list up to date.
+      if (saved === 'stale') { this.load(); return; }
       this.toastr.success(this.translate.instant('d3.callScripts.toast.updateSuccess'));
       this.load();
     });
@@ -487,6 +490,7 @@ export class CallScriptsComponent implements OnInit {
         audioFileUrl: script.audioFileUrl,
         options: script.options,
         isActive: true,
+        ...callScriptVersionField(script),
       }).subscribe({
         next: () => {
           this.toastr.success(this.translate.instant('d3.callScripts.toast.activateSuccess'));
@@ -524,6 +528,8 @@ export class CallScriptsComponent implements OnInit {
   /** A version deleted elsewhere (BUG-4359) refreshes the list; any other failure keeps its message only. */
   private onActionError(err: unknown): void {
     if (isCallScriptNotFound(err)) { this.onScriptGone(); return; }
+    // TAS-3308: changed elsewhere — the shared message was shown; reload instead of a second toast.
+    if (isStaleError(err)) { this.load(); return; }
     this.toastr.error(resolveCallScriptError(err, this.translate));
   }
 

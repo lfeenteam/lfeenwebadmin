@@ -136,6 +136,16 @@ describe('RideTripDetailComponent (TAS-3596)', () => {
     discardPeriodicTasks();
   }));
 
+  it('the commission rule link opens the commission page on its rule, ".." in one string (BUG-5000)', fakeAsync(() => {
+    setup('completed');
+    component.openCommissionRule('rule-1');
+    expect(navigate).toHaveBeenCalledWith(['../../pricing/commission'], jasmine.objectContaining({
+      relativeTo: TestBed.inject(ActivatedRoute),
+      queryParams: { tab: 'rules', rule: 'rule-1' },
+    }));
+    discardPeriodicTasks();
+  }));
+
   describe('money card (BUG-4662)', () => {
     const charge = () => el().querySelector('.rtd-charged')?.textContent?.trim();
     const breakdown = () => el().querySelector('.rtd-money');

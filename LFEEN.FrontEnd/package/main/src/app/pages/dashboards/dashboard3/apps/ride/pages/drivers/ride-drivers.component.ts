@@ -2,7 +2,7 @@ import { Component, DestroyRef, ElementRef, OnInit, computed, inject, signal } f
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, ParamMap, Params, Router } from '@angular/router';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
-import { translatePlural } from 'src/app/pipes/app-plural.pipe';
+import { AppPluralPipe, translatePlural } from 'src/app/pipes/app-plural.pipe';
 import { TablerIconsModule } from 'angular-tabler-icons';
 import { MatMenuModule } from '@angular/material/menu';
 import { Subject, Subscription, of, timer } from 'rxjs';
@@ -79,7 +79,7 @@ const MIXED_STATUS: ReadonlySet<RideDriverFilter> = new Set(['all', 'renewal_pen
 @Component({
   selector: 'app-ride-drivers',
   standalone: true,
-  imports: [TranslateModule, TablerIconsModule, MatMenuModule],
+  imports: [TranslateModule, TablerIconsModule, MatMenuModule, AppPluralPipe],
   templateUrl: './ride-drivers.component.html',
   styleUrl: './ride-drivers.component.scss',
 })

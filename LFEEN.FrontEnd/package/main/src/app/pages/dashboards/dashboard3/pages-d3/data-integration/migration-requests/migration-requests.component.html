@@ -60,7 +60,14 @@
                 <tr class="is-link" tabindex="0" (click)="open(r)" (keydown.enter)="open(r)"
                     [attr.aria-label]="('d3.dataIntegration.requests.openAria' | translate) + ' ' + r.fileName">
                   <td class="di-num">{{ when(r.createdAtUtc) }}</td>
-                  <td><span class="di-mono">{{ r.accountId || '—' }}</span></td>
+                  <td>
+                    @if (r.accountName) {
+                      <b>{{ r.accountName }}</b>
+                      @if (r.accountId) { <div class="di-samples di-mono">{{ r.accountId }}</div> }
+                    } @else {
+                      <span class="di-mono">{{ r.accountId || '—' }}</span>
+                    }
+                  </td>
                   <td>
                     <b class="di-ltr">{{ r.fileName }}</b>
                     <div class="di-samples">{{ size(r) }}</div>

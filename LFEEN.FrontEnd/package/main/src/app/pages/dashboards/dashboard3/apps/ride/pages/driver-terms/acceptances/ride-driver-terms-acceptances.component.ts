@@ -4,6 +4,7 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { TablerIconsModule } from 'angular-tabler-icons';
 import { Subscription, combineLatest, forkJoin } from 'rxjs';
+import { AppPluralPipe } from 'src/app/pipes/app-plural.pipe';
 import {
   RIDE_DRIVER_TERMS_RULES, RideDriverTermsAcceptance, RideDriverTermsAcceptancesPage, RideDriverTermsDetail, RideDriverTermsSummary,
 } from '../../../interfaces/ride-driver-terms.model';
@@ -29,7 +30,7 @@ export function readTermsPage(v: unknown): number {
 @Component({
   selector: 'app-ride-driver-terms-acceptances',
   standalone: true,
-  imports: [TranslateModule, TablerIconsModule],
+  imports: [TranslateModule, AppPluralPipe, TablerIconsModule],
   templateUrl: './ride-driver-terms-acceptances.component.html',
   styleUrls: ['../../safety/ride-safety.component.scss', '../ride-driver-terms.component.scss'],
 })

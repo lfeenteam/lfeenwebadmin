@@ -1,4 +1,4 @@
-import { Component, OnInit, OnDestroy, computed, inject } from '@angular/core';
+import { Component, DestroyRef, OnInit, OnDestroy, computed, inject } from '@angular/core';
 import { Subject, Subscription, combineLatest, forkJoin, of } from 'rxjs';
 import { catchError, startWith, switchMap } from 'rxjs/operators';
 import { CommonModule } from '@angular/common';
@@ -21,6 +21,7 @@ import { roleCanDelete, roleCanEdit, roleLockMessageKey, roleLockReason } from '
 import { ADD_ROLE_PERMISSIONS } from 'src/app/guards/page-access';
 import { AppPluralPipe, translatePlural } from 'src/app/pipes/app-plural.pipe';
 import { DashboardEmptyComponent } from 'src/app/components/dashboard3/dashboard-empty/dashboard-empty.component';
+import { CrossTabSyncService } from 'src/app/services/cross-tab-sync.service';
 
 interface RoleRow {
   id: string;
@@ -80,7 +81,16 @@ export class PermissionsComponent implements OnInit, OnDestroy {
     private dialog: MatDialog,
     private toastr: ToastrService,
     private pageTitleOverride: PageTitleOverrideService
-  ) {}
+  ) {
+    // TAS-3308: a role (or the department) changed in another tab — reload this department.
+    // While a delete of this tab is running, ask instead (it reloads by itself when done).
+    inject(CrossTabSyncService).watch({
+      entities: ['roles'],
+      reload: () => this.reload$.next(),
+      hasUnsavedChanges: () => this.deletingId !== null,
+      destroyRef: inject(DestroyRef),
+    });
+  }
 
   get currentLang(): string {
     return this.translate.currentLang || 'ar';

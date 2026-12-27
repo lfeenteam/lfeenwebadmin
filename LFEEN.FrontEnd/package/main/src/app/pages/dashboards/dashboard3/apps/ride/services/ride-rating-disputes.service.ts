@@ -81,6 +81,10 @@ function ago(minutes: number): string {
   return new Date(Date.now() - minutes * 60_000).toISOString();
 }
 
+/** TAS-3904 (BUG-4889): the rider may rate up to 7 days after the trip ends; refusing waits for it. */
+const RATING_WINDOW_MIN = 7 * 24 * 60;
+const DAY_MIN = 24 * 60;
+
 interface LocalRecord {
   dispute: RideRatingDispute;
   decisionNote: string | null;
@@ -90,12 +94,22 @@ interface LocalRecord {
   excludedAtUtc: string | null;
 }
 
-function dispute(p: Partial<RideRatingDispute> & Pick<RideRatingDispute, 'disputeId' | 'tripId' | 'driverName' | 'reasonKey' | 'note'>): RideRatingDispute {
+/** `endedMinAgo`: when the trip ended, which sets refusableFromUtc (end + 7 days). */
+function dispute(
+  p: Partial<RideRatingDispute> & Pick<RideRatingDispute, 'disputeId' | 'tripId' | 'driverName' | 'reasonKey' | 'note'>,
+  endedMinAgo = 3150,
+): RideRatingDispute {
   return {
     driverUserId: null, reasonText: null, statusKey: 'open', statusText: null, openedAtUtc: ago(60),
     decidedAtUtc: null, decidedBy: null, ratingStars: null, ratingExclusionKey: null,
+    refusableFromUtc: ago(endedMinAgo - RATING_WINDOW_MIN), awaitingRating: false,
     ...p,
   };
+}
+
+/** Refusing is allowed once the rider's rating window ended. */
+function refusable(d: RideRatingDispute): boolean {
+  return !d.refusableFromUtc || Date.now() >= Date.parse(d.refusableFromUtc);
 }
 
 /** Local sample source (same rules and error codes as the relay), kept in memory. */
@@ -109,19 +123,29 @@ export class RideRatingDisputesLocalService extends RideRatingDisputesApi {
       }),
       decisionNote: null, rider: 'سارة المطيري', tags: ['rude', 'long_route'], comment: 'الكابتن لم يلتزم بالطريق.', excludedAtUtc: null,
     },
+    // Rated, the rating window over: accepting and refusing.
     {
       dispute: dispute({
         disputeId: '7b3d1f55-2c3d-4e4f-8a21-bb22cc33dd02', tripId: '21a07b11-3e2f-4a5b-9c8d-1f2e3d4c5b6a', driverName: 'فهد الشمري',
         reasonKey: 'outside_my_control', note: 'زحمة شديدة على طريق الملك فهد بسبب حادث.', openedAtUtc: ago(610), ratingStars: 2,
-      }),
+      }, 8 * DAY_MIN),
       decisionNote: null, rider: 'عبدالله القحطاني', tags: ['late'], comment: null, excludedAtUtc: null,
     },
+    // Not rated, the rating window over: refusing only.
     {
       dispute: dispute({
         disputeId: 'a40c8e19-3d4e-4f50-9b32-cc33dd44ee03', tripId: '2148f3a0-4f5e-4d6c-8b7a-2e3f4a5b6c7d', driverName: 'ماجد الدوسري',
         reasonKey: 'other', note: 'متوسطي انخفض بعد هذه الرحلة، مع أنها كانت هادئة.', openedAtUtc: ago(95),
-      }),
+      }, 9 * DAY_MIN),
       decisionNote: null, rider: 'لمى الغامدي', tags: [], comment: null, excludedAtUtc: null,
+    },
+    // TAS-3904: not rated, the rider can still rate: no decision now (awaiting the rider's rating).
+    {
+      dispute: dispute({
+        disputeId: '3f7b9d26-7182-4394-8f76-a07711880007', tripId: '2150d4b7-8d9e-4fa0-9b2c-6d7e8f901234', driverName: 'نايف القرني',
+        reasonKey: 'rider_behavior', note: 'الراكب طلب التوقف في مكان ممنوع، ورفضت.', openedAtUtc: ago(30),
+      }, 2 * DAY_MIN),
+      decisionNote: null, rider: 'نواف البقمي', tags: [], comment: null, excludedAtUtc: null,
     },
     {
       dispute: dispute({
@@ -143,7 +167,7 @@ export class RideRatingDisputesLocalService extends RideRatingDisputesApi {
         disputeId: 'c81f0d64-6071-4283-8e65-ff6600770006', tripId: '2144c3a6-7c8d-4e9f-8a1b-5c6d7e8f9012', driverName: 'سالم العامري',
         reasonKey: 'rider_behavior', note: 'أظن أن الراكبة قيّمتني تقييمًا منخفضًا.', openedAtUtc: ago(7300), ratingStars: 5,
         statusKey: 'refused', decidedAtUtc: ago(7000), decidedBy: 'منى العمري',
-      }),
+      }, 18 * DAY_MIN),
       decisionNote: 'التقييم خمس نجوم، فلا شيء يُستبعد.', rider: 'ريم الحربي', tags: [], comment: 'رحلة ممتازة.', excludedAtUtc: null,
     },
   ];
@@ -155,7 +179,7 @@ export class RideRatingDisputesLocalService extends RideRatingDisputesApi {
         open: (s) => s === 'open', accepted: (s) => s === 'accepted', refused: (s) => s === 'refused',
         decided: (s) => s !== 'open', all: () => true,
       };
-      const all = this.records.map((r) => r.dispute);
+      const all = this.records.map((r) => this.view(r.dispute));
       const items = sortRatingDisputes(all.filter((d) => keep[q.status](d.statusKey)));
       const open = all.filter((d) => d.statusKey === 'open');
       const start = (q.pageNumber - 1) * q.pageSize;
@@ -178,6 +202,21 @@ export class RideRatingDisputesLocalService extends RideRatingDisputesApi {
     });
   }
 
+  /**
+   * TAS-3904, tests and demos only: the rider rates now (the trip gets `stars`), as happens on the
+   * real relay while a dispute waits.
+   */
+  rateNow(disputeId: string, stars: number): void {
+    const r = this.find(disputeId);
+    if (r) r.dispute = { ...r.dispute, ratingStars: stars };
+  }
+
+  /** TAS-3904, tests and demos only: the rider's rating window ends now. */
+  endRatingWindow(disputeId: string): void {
+    const r = this.find(disputeId);
+    if (r) r.dispute = { ...r.dispute, refusableFromUtc: new Date(Date.now() - 1000).toISOString() };
+  }
+
   decide(disputeId: string, decision: RideRatingDecision, note: string): Observable<void> {
     return this.later(() => {
       const r = this.find(disputeId);
@@ -187,7 +226,10 @@ export class RideRatingDisputesLocalService extends RideRatingDisputesApi {
       if (text.length > RIDE_RATING_DISPUTE_RULES.noteMax) return fail(400, 'TRIP_RATING_DISPUTE_DECISION_NOTE_TOO_LONG', 'الملاحظة أطول من 1000 حرف.');
       if (r.dispute.statusKey !== 'open') return fail(409, 'TRIP_RATING_DISPUTE_DECIDED', 'تمّ البتّ في هذا الاعتراض من قبل.');
       if (decision === 'accept' && r.dispute.ratingStars === null) {
-        return fail(409, 'TRIP_RATING_DISPUTE_NOTHING_TO_EXCLUDE', 'لا يوجد تقييم لهذه الرحلة لاستبعاده. ارفض الاعتراض.');
+        return fail(409, 'TRIP_RATING_DISPUTE_NOTHING_TO_EXCLUDE', 'لا يوجد تقييم لهذه الرحلة لاستبعاده حتى الآن.');
+      }
+      if (decision === 'refuse' && !refusable(r.dispute)) {
+        return fail(409, 'TRIP_RATING_DISPUTE_TOO_EARLY_TO_REFUSE', 'لا يمكن رفض الاعتراض قبل انتهاء مهلة تقييم الراكب.');
       }
       const now = new Date().toISOString();
       const accepted = decision === 'accept';
@@ -205,8 +247,13 @@ export class RideRatingDisputesLocalService extends RideRatingDisputesApi {
     return this.records.find((r) => r.dispute.disputeId === id);
   }
 
+  /** The dispute as the relay sends it now: awaitingRating = open, not rated, still in the window. */
+  private view(d: RideRatingDispute): RideRatingDispute {
+    return { ...d, awaitingRating: d.statusKey === 'open' && d.ratingStars === null && !refusable(d) };
+  }
+
   private detail(r: LocalRecord): RideRatingDisputeDetail {
-    const d = r.dispute;
+    const d = this.view(r.dispute);
     const trip: RideTripDetail = {
       trip: {
         tripId: d.tripId, statusKey: 'completed', statusText: null, createdAtUtc: ago(3200), statusChangedAtUtc: ago(3150),
@@ -225,8 +272,11 @@ export class RideRatingDisputesLocalService extends RideRatingDisputesApi {
       },
       money: null,
     };
-    const canDecide = d.statusKey === 'open';
-    return { dispute: d, decisionNote: r.decisionNote, canDecide, canAccept: canDecide && d.ratingStars !== null, trip };
+    // TAS-3904: the relay's rules after BUG-4889.
+    const open = d.statusKey === 'open';
+    const canAccept = open && d.ratingStars !== null;
+    const canRefuse = open && refusable(d);
+    return { dispute: d, decisionNote: r.decisionNote, canDecide: canAccept || canRefuse, canAccept, canRefuse, trip };
   }
 
   private later<T>(fn: () => Observable<T>): Observable<T> {

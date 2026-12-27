@@ -12,6 +12,8 @@ import { CoreService } from 'src/app/services/core.service';
 import { CallScript, CallScriptScenarioType, scenarioDisplayName, scenarioHint } from '../../interfaces/call-script.model';
 import { CallScriptsService } from '../../services/call-scripts.service';
 import { isCallScriptNotFound, isLastActiveConfirmRequired, resolveCallScriptError } from '../../interfaces/call-script-error.util';
+import { isStaleError } from 'src/app/guards/stale-state.util';
+import { callScriptVersionField } from '../../interfaces/call-script.model';
 import { scrollToFirstError } from 'src/app/utils/scroll-to-error.util';
 import { toLatinDigits } from '../../../../utils/digits.util';
 import { RovingFocusDirective } from '../../../../directives/roving-focus.directive';
@@ -102,7 +104,7 @@ export interface CallScriptDialogData {
  * Returned via afterClosed(): the saved script once the API accepted the create/update, or
  * 'notFound' when the edited version was deleted meanwhile — the page then reloads its list (BUG-4359).
  */
-export type CallScriptDialogResult = CallScript | 'notFound';
+export type CallScriptDialogResult = CallScript | 'notFound' | 'stale';
 
 @Component({
   selector: 'app-call-script-dialog',
@@ -473,6 +475,7 @@ export class CallScriptDialogComponent {
       ? this.service.update(this.data.script.id, {
           audioFileUrl, options, isActive,
           ...(confirmLeaveScenarioWithoutScript ? { confirmLeaveScenarioWithoutScript: true } : {}),
+          ...callScriptVersionField(this.data.script),
         })
       : this.service.create({ scenarioType: value.scenarioType, audioFileUrl, options, isActive });
 
@@ -495,6 +498,13 @@ export class CallScriptDialogComponent {
         if (this.data.script && isCallScriptNotFound(err)) {
           this.stopPreview();
           this.dialogRef.close('notFound');
+          return;
+        }
+        // TAS-3308: saved elsewhere since this dialog opened — nothing was written. The shared
+        // message is shown; close so the page reloads the saved version (never resent).
+        if (this.data.script && isStaleError(err)) {
+          this.stopPreview();
+          this.dialogRef.close('stale');
           return;
         }
         this.serverError.set(resolveCallScriptError(err, this.translate));

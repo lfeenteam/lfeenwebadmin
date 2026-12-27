@@ -78,9 +78,23 @@ export class RideRatingDisputeDetailComponent implements OnInit {
   readonly canManage = computed(() => this.localData || hasPermission(this.login.permissions(), 'RideSupport.Manage'));
   readonly dispute = computed(() => this.detail()?.dispute ?? null);
   readonly trip = computed(() => this.detail()?.trip ?? null);
-  readonly showDecide = computed(() => !!this.detail()?.canDecide && this.canManage());
+  /**
+   * TAS-3904: the dispute is still open. Read from its status, not `canDecide`: since BUG-4889
+   * `canDecide` means "a decision is possible now", false while the rider can still rate.
+   */
+  readonly isOpen = computed(() => this.dispute()?.statusKey === 'open');
+  readonly showDecide = computed(() => this.isOpen() && !!this.detail()?.canDecide && this.canManage());
+  /** TAS-3904: open, but neither accepting nor refusing is possible yet (awaiting the rider's rating). */
+  readonly noDecisionYet = computed(() => this.isOpen() && !this.detail()?.canDecide);
   /** The dispute is still open, but this admin may only view it. */
-  readonly viewOnly = computed(() => !!this.detail()?.canDecide && !this.canManage());
+  readonly viewOnly = computed(() => this.isOpen() && !this.canManage());
+  /** TAS-3904: the first moment refusing is allowed, in Riyadh time ('' when the relay sends none). */
+  readonly refusableFrom = computed(() => {
+    this.lang();
+    this.today();
+    const utc = this.dispute()?.refusableFromUtc ?? null;
+    return utc ? this.time(utc).full : '';
+  });
   readonly ref = computed(() => shortRef(this.disputeId()));
   readonly tripId = computed(() => this.trip()?.trip.tripId || this.dispute()?.tripId || '');
   readonly tripRef = computed(() => shortRef(this.tripId()));
@@ -102,7 +116,7 @@ export class RideRatingDisputeDetailComponent implements OnInit {
     return rideRatingExclusionHint(this.translate, this.exclusionKey());
   });
   /** Already left out for another reason: accepting won't move the captain's average. */
-  readonly alreadyExcluded = computed(() => !!this.detail()?.canDecide && !!this.exclusionKey() && this.exclusionKey() !== 'dispute');
+  readonly alreadyExcluded = computed(() => this.isOpen() && !!this.exclusionKey() && this.exclusionKey() !== 'dispute');
 
   readonly vehicleText = computed(() => {
     const v = this.trip()?.trip.vehicle;
@@ -111,9 +125,14 @@ export class RideRatingDisputeDetailComponent implements OnInit {
   });
 
   private loadSub: Subscription | null = null;
+  /** TAS-3904: the refusableFromUtc already re-read for once it passed (one reload per moment). */
+  private reloadedFor: string | null = null;
 
   constructor() {
-    const tick = setInterval(() => this.now.set(Date.now()), 30_000);
+    const tick = setInterval(() => {
+      this.now.set(Date.now());
+      this.reloadWhenRefusable();
+    }, 30_000);
     this.destroyRef.onDestroy(() => clearInterval(tick));
   }
 
@@ -153,6 +172,8 @@ export class RideRatingDisputeDetailComponent implements OnInit {
           this.today.set(riyadhToday());
           // Accepting became impossible (e.g. the rating vanished): drop that choice.
           if (this.decision() === 'accept' && !d.canAccept) this.decision.set(null);
+          // TAS-3904: refusing isn't possible (yet): drop that choice too.
+          if (this.decision() === 'refuse' && !d.canRefuse) this.decision.set(null);
         },
         error: (err) => {
           this.refreshing.set(false);
@@ -183,6 +204,7 @@ export class RideRatingDisputeDetailComponent implements OnInit {
 
   pick(d: RideRatingDecision): void {
     if (d === 'accept' && !this.detail()?.canAccept) return;
+    if (d === 'refuse' && !this.detail()?.canRefuse) return;
     this.decision.set(d);
     this.decisionError.set(null);
     this.formError.set(null);
@@ -226,10 +248,12 @@ export class RideRatingDisputeDetailComponent implements OnInit {
           if (e.target === 'note') {
             this.noteError.set(message);
             this.focus('#rrdd-note');
-          } else if (e.target === 'nothingToExclude') {
-            // The trip has no rating to leave out: only refusing is left. Show it as it is now.
+          } else if (e.target === 'nothingToExclude' || e.target === 'tooEarly') {
+            // TAS-3904: no rating to leave out yet, or refusing before the rider's rating window
+            // ends. Never steer to refusing (the rider may still rate): show the server's words and
+            // the dispute as it is now. The note stays for the next try.
             this.decision.set(null);
-            this.decisionError.set(message);
+            this.toastr.warning(message);
             this.load(true);
           } else if (e.target === 'decided') {
             // Someone decided meanwhile: say so and show it as it is now.
@@ -296,6 +320,21 @@ export class RideRatingDisputeDetailComponent implements OnInit {
 
   fare(h: number | null | undefined): string {
     return h === null || h === undefined ? '—' : (h / 100).toFixed(2);
+  }
+
+  /**
+   * TAS-3904: refusing was off until refusableFromUtc; once that moment passes with the page open,
+   * read the dispute again (once) so the server's canRefuse turns it on.
+   */
+  private reloadWhenRefusable(): void {
+    const d = this.detail();
+    const from = d?.dispute.refusableFromUtc ?? null;
+    if (!d || !from || d.canRefuse || !this.isOpen() || this.reloadedFor === from) return;
+    if (this.status() !== 'ready' || this.refreshing() || this.deciding()) return;
+    const at = Date.parse(from);
+    if (!Number.isFinite(at) || Date.now() < at) return;
+    this.reloadedFor = from;
+    this.load(true);
   }
 
   private resetDecision(): void {

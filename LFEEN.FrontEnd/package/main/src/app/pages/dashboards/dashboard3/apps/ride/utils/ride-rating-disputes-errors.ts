@@ -3,13 +3,14 @@ import { TranslateService } from '@ngx-translate/core';
 
 /**
  * TAS-3679: where a rating-disputes relay error shows: under the decision's note, as "nothing to
- * exclude" (only refusing is possible), as "already decided" (the page reloads), as the "Ride
+ * exclude" / "too early to refuse" (TAS-3904: the server's words, then the page reloads), as
+ * "already decided" (the page reloads), as the "Ride
  * unavailable" / "no permission" / "not found" state, or as a message.
  *
  * The API's own message on a refusal (400 / 409) is preferred; the translation is the fallback.
  */
 export type RideRatingDisputeErrorTarget =
-  | 'note' | 'nothingToExclude' | 'decided' | 'filter' | 'general' | 'unavailable' | 'forbidden' | 'notFound';
+  | 'note' | 'nothingToExclude' | 'tooEarly' | 'decided' | 'filter' | 'general' | 'unavailable' | 'forbidden' | 'notFound';
 
 export interface RideRatingDisputeError {
   target: RideRatingDisputeErrorTarget;
@@ -26,6 +27,8 @@ const BY_CODE: Record<string, { target: RideRatingDisputeErrorTarget; key: strin
   TRIP_RATING_DISPUTE_DECISION_NOTE_REQUIRED: { target: 'note', key: 'noteRequired' },
   TRIP_RATING_DISPUTE_DECISION_NOTE_TOO_LONG: { target: 'note', key: 'noteTooLong' },
   TRIP_RATING_DISPUTE_NOTHING_TO_EXCLUDE: { target: 'nothingToExclude', key: 'nothingToExclude' },
+  // TAS-3904 (BUG-4889): refusing before the rider's rating window ends (refusableFromUtc).
+  TRIP_RATING_DISPUTE_TOO_EARLY_TO_REFUSE: { target: 'tooEarly', key: 'tooEarlyToRefuse' },
   TRIP_RATING_DISPUTE_DECIDED: { target: 'decided', key: 'decided' },
   TRIP_RATING_DISPUTE_FILTER_INVALID: { target: 'filter', key: 'filter' },
   TRIP_RATING_DISPUTE_NOT_FOUND: { target: 'notFound', key: 'notFound' },

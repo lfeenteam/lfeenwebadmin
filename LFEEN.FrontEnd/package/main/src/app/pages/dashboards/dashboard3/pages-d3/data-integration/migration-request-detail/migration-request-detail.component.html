@@ -32,6 +32,7 @@
           <span class="di-pill is-{{ r.statusKey }}">{{ statusText(r) }}</span>
         </h2>
         <p>
+          @if (r.accountName) { <b>{{ r.accountName }}</b> · }
           {{ 'd3.dataIntegration.detail.sentAt' | translate: { when: when(r.createdAtUtc) } }}
           @if (r.assignedTo) { · {{ 'd3.dataIntegration.detail.assignedTo' | translate: { name: r.assignedTo } }} }
         </p>
@@ -129,7 +130,14 @@
           <div class="di-card__body">
             <dl class="di-kv">
               <dt>{{ 'd3.dataIntegration.detail.account' | translate }}</dt>
-              <dd><span class="di-mono">{{ r.accountId || '—' }}</span></dd>
+              <dd>
+                @if (r.accountName) {
+                  {{ r.accountName }}
+                  @if (r.accountId) { <div class="di-samples di-mono">{{ r.accountId }}</div> }
+                } @else {
+                  <span class="di-mono">{{ r.accountId || '—' }}</span>
+                }
+              </dd>
               <dt>{{ 'd3.dataIntegration.detail.system' | translate }}</dt>
               <dd>{{ r.sourceSystem || ('d3.dataIntegration.requests.genericExcel' | translate) }}</dd>
               <dt>{{ 'd3.dataIntegration.detail.sent' | translate }}</dt>

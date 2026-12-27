@@ -1,4 +1,5 @@
-import { Component, HostListener, OnInit, OnDestroy, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, HostListener, OnInit, OnDestroy, computed, inject, signal } from '@angular/core';
+import { CrossTabSyncService } from 'src/app/services/cross-tab-sync.service';
 import { HasUnsavedChanges } from 'src/app/guards/unsaved-changes.guard';
 import { confirmLeaveUnsaved } from 'src/app/utils/confirm-leave-unsaved.util';
 import { CommonModule } from '@angular/common';
@@ -111,7 +112,16 @@ export class RolePermissionsComponent implements OnInit, OnDestroy, HasUnsavedCh
     private toastr: ToastrService,
     private pageTitleOverride: PageTitleOverrideService,
     private dialog: MatDialog
-  ) {}
+  ) {
+    // TAS-3308: the role changed in another tab — reload it (new stamp, so the next save isn't
+    // refused). With unticked/ticked changes not saved yet, or a save running, ask instead.
+    inject(CrossTabSyncService).watch({
+      entities: ['roles'],
+      reload: () => this.reload$.next(),
+      hasUnsavedChanges: () => this.hasUnsavedChanges() || this.isSaving,
+      destroyRef: inject(DestroyRef),
+    });
+  }
 
   get currentLang(): string {
     return this.translate.currentLang || 'ar';

@@ -7,7 +7,8 @@ import { MatDialog } from '@angular/material/dialog';
 import { TablerIconsModule } from 'angular-tabler-icons';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { ToastrService } from 'ngx-toastr';
-import { Observable } from 'rxjs';
+import { Observable, defer, of } from 'rxjs';
+import { finalize, tap } from 'rxjs/operators';
 import { DashboardEmptyComponent } from 'src/app/components/dashboard3/dashboard-empty/dashboard-empty.component';
 import { DashboardLoadingComponent } from 'src/app/components/dashboard3/dashboard-loading/dashboard-loading.component';
 import { hasPermission } from 'src/app/guards/page-access';
@@ -103,15 +104,16 @@ export class ImportProfileDetailComponent implements OnInit {
       icon: 'world',
       required: true,
       singleLine: true,
-      value: p.name,
+      // BUG-5138: the general name is the admin's own — never prefilled with the host's mapping name (his old
+      // system or file name), which would then show to every other host.
+      value: '',
       maxLength: PROFILE_NAME_MAX,
-    }).subscribe(name => {
-      if (!name) return;
-      this.run('promote', this.service.promote(p.id, name), 'd3.dataIntegration.toast.promoted', d => {
+      ...this.sentByDialog('promote', name => this.service.promote(p.id, name), d => {
+        this.toastr.success(this.translate.instant('d3.dataIntegration.toast.promoted'));
         // Promote creates (or replaces) the general row: open it.
         if (d.profile.id && d.profile.id !== this.id) this.router.navigate(['/', this.lang, 'd3', 'data-import-profiles', d.profile.id]);
-      });
-    });
+      }),
+    }).subscribe();
   }
 
   rename(): void {
@@ -128,10 +130,13 @@ export class ImportProfileDetailComponent implements OnInit {
       singleLine: true,
       value: p.name,
       maxLength: PROFILE_NAME_MAX,
-    }).subscribe(name => {
-      if (!name || name === p.name) return;
-      this.run('rename', this.service.update(p.id, { name }), 'd3.dataIntegration.toast.renamed');
-    });
+      ...this.sentByDialog(
+        'rename',
+        // The same name again: nothing to send.
+        name => (name === p.name ? of(this.detail as ImportProfileDetail) : this.service.update(p.id, { name })),
+        () => this.toastr.success(this.translate.instant('d3.dataIntegration.toast.renamed')),
+      ),
+    }).subscribe();
   }
 
   toggleActive(): void {
@@ -158,6 +163,36 @@ export class ImportProfileDetailComponent implements OnInit {
         if (err?.status === 409 || err?.status === 404) this.load();
       },
     });
+  }
+
+  /**
+   * Like the requests' notes (BUG-5081): the name is sent from its dialog, which stays open until the reply and keeps
+   * the text on a refusal (DATA_IMPORT_PROFILE_INVALID shown inside it). 404 / 409 (the mapping changed elsewhere):
+   * a retry can't help, so the dialog closes and the page reloads.
+   */
+  private sentByDialog(kind: Exclude<Busy, null>, call: (name: string) => Observable<ImportProfileDetail>,
+                       done: (d: ImportProfileDetail) => void): Pick<DataIntegrationNoteDialogData, 'submit' | 'closeOnError'> {
+    const gone = (err: unknown) => [404, 409].includes((err as HttpErrorResponse)?.status);
+    return {
+      submit: name => defer(() => {
+        this.busy = kind;
+        return call(name);
+      }).pipe(
+        tap({
+          next: d => {
+            if (d.profile.id === this.id) this.detail = d;
+            done(d);
+          },
+          error: (err: HttpErrorResponse) => {
+            if (!gone(err)) return;
+            this.toastr.error(dataIntegrationErrorMessage(err, this.translate, 'd3.dataIntegration.errors.actionFailed'));
+            this.load();
+          },
+        }),
+        finalize(() => { if (this.busy === kind) this.busy = null; }),
+      ),
+      closeOnError: gone,
+    };
   }
 
   private askName(data: DataIntegrationNoteDialogData): Observable<string | undefined> {

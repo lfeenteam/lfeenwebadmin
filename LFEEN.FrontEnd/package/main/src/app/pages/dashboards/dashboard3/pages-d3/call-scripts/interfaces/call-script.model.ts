@@ -1,4 +1,5 @@
 import { TranslateService } from '@ngx-translate/core';
+import { sendableVersion } from 'src/app/guards/stale-state.util';
 
 // Mirrors the /api/call-scripts payloads. Platform-wide (not merchant-scoped):
 // only two scenarios exist today, and multiple scripts can exist per scenario
@@ -29,6 +30,11 @@ export interface CallScript {
    * the fallback message). Optional: an older API build doesn't send it.
    */
   scenarioHasActiveScript?: boolean;
+  /**
+   * TAS-3308: the script's version, sent back unchanged with an edit; the server refuses with
+   * 409 STALE_STATE when the script was saved since. Missing on older builds.
+   */
+  version?: string | number | null;
 }
 
 export interface CreateCallScriptRequest {
@@ -48,6 +54,14 @@ export interface UpdateCallScriptRequest {
    * scenario — without it the API refuses with IVR_SCRIPT_LAST_ACTIVE_CONFIRM_REQUIRED.
    */
   confirmLeaveScenarioWithoutScript?: boolean;
+  /** TAS-3308: the loaded script's version; left out when unknown (the server then skips the check). */
+  version?: string | number;
+}
+
+/** `{ version }` for an update body when the loaded script has a usable one (TAS-3308), else `{}`. */
+export function callScriptVersionField(script: Pick<CallScript, 'version'>): { version?: string | number } {
+  const version = sendableVersion(script.version);
+  return version === null ? {} : { version };
 }
 
 // Fixed set per the API contract — there is no endpoint to discover scenarios

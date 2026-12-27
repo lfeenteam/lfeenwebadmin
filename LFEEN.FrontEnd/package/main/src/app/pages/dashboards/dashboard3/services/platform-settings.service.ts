@@ -7,7 +7,7 @@ import {
   PlatformGeneralSettings,
   PlatformNotificationSetting,
   ReviewRewardSettings,
-  UpdatePlatformGeneralSettings,
+  UpdatePlatformGeneralSettingsRequest,
   UpdateReviewReward,
   UserNotificationPreference,
 } from '../interfaces/platform-settings.model';
@@ -32,7 +32,7 @@ export class PlatformSettingsService {
     return this.http.get<PlatformGeneralSettings>(`${this.settingsUrl}/general`);
   }
 
-  updateGeneral(body: UpdatePlatformGeneralSettings): Observable<PlatformGeneralSettings> {
+  updateGeneral(body: UpdatePlatformGeneralSettingsRequest): Observable<PlatformGeneralSettings> {
     return this.http.put<PlatformGeneralSettings>(`${this.settingsUrl}/general`, body);
   }
 

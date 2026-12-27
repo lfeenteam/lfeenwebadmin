@@ -11,6 +11,7 @@ import { ReviewLocationComponent } from './review-location/review-location.compo
 import { ActivatedRoute, Router } from '@angular/router';
 import { BuildingReviewService } from '../../services/building-review.service';
 import { FORBIDDEN_ACTION_KEY } from '../../utils/api-error.util';
+import { isStaleError } from 'src/app/guards/stale-state.util';
 import { isForbiddenError } from '../../utils/transport-error.util';
 import { UnitsService } from '../../services/units.service';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
@@ -737,6 +738,12 @@ export class BuildReviewComponent implements OnInit, OnDestroy {
       },
       error: (err) => {
         this.isFinalSubmitting = false;
+        // TAS-3308: decided by another admin/tab meanwhile — nothing was written. The shared
+        // message is shown; reload so the page shows the decision that was made.
+        if (isStaleError(err)) {
+          this.loadProperty();
+          return;
+        }
         const errorCode = err?.error?.code ?? err?.error?.errorCode;
         const keyByCode: Record<string, string> = {
           ALREADY_APPROVED: 'd3.buildReview.finalDecision.errors.alreadyApproved',

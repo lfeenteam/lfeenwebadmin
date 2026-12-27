@@ -38,6 +38,7 @@ import {
 } from '../../../../interfaces/account-profile-change.model';
 import { PAGE_FLAGS } from 'src/app/config/page-flags';
 import { RovingFocusDirective } from '../../../../directives/roving-focus.directive';
+import { isStaleError } from 'src/app/guards/stale-state.util';
 
 /** Shown when the account was already accepted/rejected (ACCOUNT_NOT_PENDING_REVIEW) */
 const NOT_PENDING_KEY = 'd3.reviewAccount.decision.errors.notPending';
@@ -464,7 +465,9 @@ export class ReviewAccountComponent implements OnInit, OnDestroy {
       case 'ACCOUNT_NOT_SUBMITTED':      return 'd3.reviewAccount.decision.errors.notSubmitted';
       // BUG-3639: accepted/rejected meanwhile (another admin or a stale tab)
       case 'ACCOUNT_NOT_PENDING_REVIEW': return NOT_PENDING_KEY;
-      default:                           return null;
+      // TAS-3308: the same case caught by the server's guarded update (accept and reject at the
+      // same moment) — handled the same way: close, reload, no retry. The shared message is shown.
+      default:                           return isStaleError(err) ? NOT_PENDING_KEY : null;
     }
   }
 

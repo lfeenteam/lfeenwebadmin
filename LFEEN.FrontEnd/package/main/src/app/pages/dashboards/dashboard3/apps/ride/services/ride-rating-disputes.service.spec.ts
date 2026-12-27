@@ -208,3 +208,108 @@ describe('RideRatingDisputesLocalService (TAS-3679)', () => {
     expect(sorted.map((x) => x.disputeId)).toEqual(['old-open', 'new-open', 'new-decided', 'old-decided']);
   });
 });
+
+describe('rating disputes: refusing waits for the rider\'s rating window (TAS-3904 / BUG-4889)', () => {
+  const FROM = '2026-12-30T09:00:00Z';
+
+  it('reads refusableFromUtc and awaitingRating from the list\'s item', () => {
+    const d = toRatingDispute({ disputeId: 'd1', statusKey: 'open', refusableFromUtc: FROM, awaitingRating: true })!;
+    expect(d.refusableFromUtc).toBe(FROM);
+    expect(d.awaitingRating).toBeTrue();
+    // An older relay: no fields, nothing awaiting.
+    const old = toRatingDispute({ disputeId: 'd2', statusKey: 'open' })!;
+    expect(old.refusableFromUtc).toBeNull();
+    expect(old.awaitingRating).toBeFalse();
+  });
+
+  it('reads canRefuse from the details, with the dispute under `dispute`', () => {
+    const detail = toDisputeDetail({
+      dispute: { disputeId: 'd1', statusKey: 'open', ratingStars: 4, refusableFromUtc: FROM, awaitingRating: false },
+      canDecide: true, canAccept: true, canRefuse: false,
+    }, 'd1');
+    expect(detail.canDecide).toBeTrue();
+    expect(detail.canAccept).toBeTrue();
+    expect(detail.canRefuse).toBeFalse();
+    expect(detail.dispute.refusableFromUtc).toBe(FROM);
+  });
+
+  it('the four cases of the guide', () => {
+    const read = (canAccept: boolean, canRefuse: boolean) =>
+      toDisputeDetail({ disputeId: 'd', statusKey: 'open', canDecide: canAccept || canRefuse, canAccept, canRefuse }, 'd');
+    // no rating, before 7 days · rated, before · rated, after · no rating, after
+    expect([read(false, false), read(true, false), read(true, true), read(false, true)]
+      .map((x) => [x.canDecide, x.canAccept, x.canRefuse]))
+      .toEqual([[false, false, false], [true, true, false], [true, true, true], [true, false, true]]);
+  });
+
+  it('before Ride\'s deploy (no canRefuse): refusing follows canDecide, as before', () => {
+    expect(toDisputeDetail({ disputeId: 'd', statusKey: 'open', canDecide: true, canAccept: false }, 'd').canRefuse).toBeTrue();
+    expect(toDisputeDetail({ disputeId: 'd', statusKey: 'refused', canDecide: false }, 'd').canRefuse).toBeFalse();
+  });
+
+  it('TOO_EARLY_TO_REFUSE has its own place (not "already decided"), with the API\'s words', () => {
+    const e = parseRideRatingDisputeError(new HttpErrorResponse({
+      status: 409, error: { success: false, errorCode: 'TRIP_RATING_DISPUTE_TOO_EARLY_TO_REFUSE', message: 'الرفض متاح بعد انتهاء المهلة' },
+    }));
+    expect(e.target).toBe('tooEarly');
+    expect(e.apiMessage).toBe('الرفض متاح بعد انتهاء المهلة');
+    expect(e.messageKey).toBe('d3.ride.support.disputes.errors.tooEarlyToRefuse');
+  });
+
+  describe('the local source follows the same rules', () => {
+    let api: RideRatingDisputesLocalService;
+    beforeEach(() => (api = new RideRatingDisputesLocalService()));
+
+    function openItems() {
+      let p: RideRatingDisputePage | undefined;
+      api.list({ status: 'open', pageNumber: 1, pageSize: 20 }).subscribe((x) => (p = x));
+      tick(WAIT);
+      return p!.items;
+    }
+    function detailOf(id: string): RideRatingDisputeDetail {
+      let d: RideRatingDisputeDetail | undefined;
+      api.get(id).subscribe((x) => (d = x));
+      tick(WAIT);
+      return d!;
+    }
+    const refusableNow = (d: { refusableFromUtc: string | null }) => Date.now() >= Date.parse(d.refusableFromUtc!);
+
+    it('covers the four cases, and only "not rated, before 7 days" is awaiting', fakeAsync(() => {
+      const items = openItems();
+      const cases = items.map((d) => {
+        const x = detailOf(d.disputeId);
+        return { rated: d.ratingStars !== null, after: refusableNow(d), awaiting: d.awaitingRating, accept: x.canAccept, refuse: x.canRefuse, decide: x.canDecide };
+      });
+      const find = (rated: boolean, after: boolean) => cases.find((c) => c.rated === rated && c.after === after)!;
+      expect(find(false, false)).toEqual(jasmine.objectContaining({ awaiting: true, accept: false, refuse: false, decide: false }));
+      expect(find(true, false)).toEqual(jasmine.objectContaining({ awaiting: false, accept: true, refuse: false, decide: true }));
+      expect(find(true, true)).toEqual(jasmine.objectContaining({ awaiting: false, accept: true, refuse: true, decide: true }));
+      expect(find(false, true)).toEqual(jasmine.objectContaining({ awaiting: false, accept: false, refuse: true, decide: true }));
+    }));
+
+    it('refusing before refusableFromUtc → 409 TOO_EARLY_TO_REFUSE; once the window ends it works', fakeAsync(() => {
+      const early = openItems().find((d) => d.ratingStars !== null && !refusableNow(d))!;
+      let error: any;
+      api.decide(early.disputeId, 'refuse', 'لا يوجد ما يثبت').subscribe({ error: (e) => (error = e) });
+      tick(WAIT);
+      expect(error.status).toBe(409);
+      expect(error.error.errorCode).toBe('TRIP_RATING_DISPUTE_TOO_EARLY_TO_REFUSE');
+      expect(detailOf(early.disputeId).dispute.statusKey).toBe('open');
+
+      api.endRatingWindow(early.disputeId);
+      expect(detailOf(early.disputeId).canRefuse).toBeTrue();
+      let done = false;
+      api.decide(early.disputeId, 'refuse', 'لا يوجد ما يثبت').subscribe(() => (done = true));
+      tick(WAIT);
+      expect(done).toBeTrue();
+    }));
+
+    it('the rider rates while waiting: no longer awaiting, accepting opens, refusing stays off', fakeAsync(() => {
+      const waiting = openItems().find((d) => d.awaitingRating)!;
+      api.rateNow(waiting.disputeId, 1);
+      const d = detailOf(waiting.disputeId);
+      expect(d.dispute.awaitingRating).toBeFalse();
+      expect([d.canDecide, d.canAccept, d.canRefuse]).toEqual([true, true, false]);
+    }));
+  });
+});

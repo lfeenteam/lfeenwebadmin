@@ -42,6 +42,7 @@ import { MatSelect } from '@angular/material/select';
 import { MaterialModule } from 'src/app/material.module';
 import { CoreService } from 'src/app/services/core.service';
 import { extractApiErrorMessage, extractApiFieldErrors } from '../../utils/api-error.util';
+import { isStaleError, sendableVersion } from 'src/app/guards/stale-state.util';
 import { SingleDateCalendarComponent } from '../all-bookings/components/single-date-calendar/single-date-calendar.component';
 import { BookingUnitOption, PublishedUnitsPage } from '../all-bookings/interfaces/booking.model';
 import { PagedListState, PagedQuery } from '../../utils/paged-list-state';
@@ -182,6 +183,8 @@ export class PlatformOfferFormComponent implements OnInit, HasUnsavedChanges {
   days = OFFER_DAYS;
   /** BUG-3736: the expiration policy + total limit the edited offer came with. */
   private loadedExpiration: LoadedExpiration | null = null;
+  /** TAS-3308: the version the edited offer was loaded with, sent back with the save. */
+  private loadedVersion: string | number | null = null;
   form = this.fb.group(
     {
       internalNameAr: ['', [Validators.required, notBlankValidator, Validators.maxLength(OFFER_LIMITS.nameMax)]],
@@ -331,6 +334,7 @@ export class PlatformOfferFormComponent implements OnInit, HasUnsavedChanges {
             tap({
               next: (d) => {
                 this.patch(d);
+                this.loadedVersion = sendableVersion(d.version);
                 this.loading.set(false);
               },
               error: (e) => {
@@ -360,6 +364,7 @@ export class PlatformOfferFormComponent implements OnInit, HasUnsavedChanges {
   private resetFor(id: number | undefined) {
     this.id = id;
     this.loadedExpiration = null;
+    this.loadedVersion = null;
     this.loading.set(false);
     this.error.set('');
     this.notFound.set(false);
@@ -1168,6 +1173,13 @@ export class PlatformOfferFormComponent implements OnInit, HasUnsavedChanges {
         );
         return;
       }
+      // TAS-3308: saved from another tab/admin since this form loaded — nothing was written.
+      // The shared message is already shown; reload so the form shows the saved offer and
+      // the next save carries its new version (never resent automatically).
+      if (isStaleError(e)) {
+        this.reload$.next();
+        return;
+      }
       const { claimed, unclaimed } = this.applyServerFieldErrors(e);
       if (claimed) {
         this.revealErrors();
@@ -1187,7 +1199,7 @@ export class PlatformOfferFormComponent implements OnInit, HasUnsavedChanges {
     };
     if (id)
       this.service
-        .update(id, value, this.banner)
+        .update(id, value, this.banner, this.loadedVersion)
         .subscribe({ next: () => onDone(), error: onErr });
     else
       this.service

@@ -17,7 +17,8 @@ const BOOKING_STATUS_LABEL_KEY: Record<BookingStatus, string> = {
   no_show:           'd3.bookings.status.noShow',
   completed:         'd3.bookings.status.completed',
   awaiting_checkout: 'd3.bookings.status.awaitingCheckout',
-  checked_in:        'd3.bookings.status.checkedIn',
+  awaiting_previous_checkout: 'd3.bookings.status.awaitingPreviousCheckout',
+  checked_in:       'd3.bookings.status.checkedIn',
   awaiting_checkin:  'd3.bookings.status.awaitingCheckin',
   awaiting_ack:      'd3.bookings.status.awaitingAck',
   confirmed:         'd3.bookings.status.confirmed',
@@ -28,7 +29,10 @@ const BOOKING_STATUS_LABEL_KEY: Record<BookingStatus, string> = {
 };
 
 // Statuses where an admin may still move the booking to another unit or cancel it.
-const MODIFIABLE_STATUSES: ReadonlySet<BookingStatus> = new Set<BookingStatus>(['confirmed', 'on_hold']);
+// awaiting_previous_checkout is a confirmed booking whose unit is still occupied (it was
+// reported as Confirmed before BUG-4585), so it keeps the same actions.
+const MODIFIABLE_STATUSES: ReadonlySet<BookingStatus> =
+  new Set<BookingStatus>(['confirmed', 'awaiting_previous_checkout', 'on_hold']);
 
 @Injectable({ providedIn: 'root' })
 export class BookingService {
@@ -242,7 +246,7 @@ export class BookingService {
 
   private static readonly KNOWN_STATUSES: BookingStatus[] = [
     'blocked', 'cancelled', 'expired', 'no_show', 'completed', 'awaiting_checkout',
-    'checked_in', 'awaiting_checkin', 'awaiting_ack', 'confirmed', 'pending',
+    'awaiting_previous_checkout', 'checked_in', 'awaiting_checkin', 'awaiting_ack', 'confirmed', 'pending',
     'on_hold', 'unconfirmed', 'unknown',
   ];
 
@@ -258,6 +262,7 @@ export class BookingService {
       NoShow: 'no_show',
       Completed: 'completed',
       AwaitingCheckOut: 'awaiting_checkout',
+      AwaitingPreviousGuestCheckOut: 'awaiting_previous_checkout',
       CheckedIn: 'checked_in',
       AwaitingCheckIn: 'awaiting_checkin',
       AwaitingCustomerAcknowledgement: 'awaiting_ack',

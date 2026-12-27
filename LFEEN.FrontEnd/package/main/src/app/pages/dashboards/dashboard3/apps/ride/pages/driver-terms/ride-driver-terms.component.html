@@ -61,7 +61,7 @@
         <div class="rs-kpi">
           <div class="rs-kpi-top">{{ 'd3.ride.driverTerms.kpi.accepted' | translate }}<span class="rs-kpi-icon" aria-hidden="true"><i-tabler name="user-check" class="icon-16"></i-tabler></span></div>
           @if (current() && currentStats(); as s) {
-            <strong class="rs-kpi-value rdt-kpi-value">{{ current()!.acceptedCount }}<small>{{ 'd3.ride.driverTerms.kpi.ofApproved' | translate: { n: s.approvedDriversCount } }}</small></strong>
+            <strong class="rs-kpi-value rdt-kpi-value">{{ current()!.acceptedCount }}<small>{{ 'd3.ride.driverTerms.kpi.ofApproved' | appPlural: s.approvedDriversCount }}</small></strong>
             <span class="rdt-meter" aria-hidden="true"><i [style.width.%]="percent(current()!.acceptedCount, s.approvedDriversCount)"></i></span>
           } @else {
             <strong class="rs-kpi-value">{{ current()?.acceptedCount ?? '—' }}</strong>

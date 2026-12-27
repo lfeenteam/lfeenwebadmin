@@ -36,6 +36,23 @@
   i-tabler { color: $danger; }
 }
 
+// TAS-3904: "awaiting the rider's rating" (open, no decision possible yet).
+.rrd-await {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: 4px;
+  min-height: 22px;
+  padding: 0 8px;
+  border: 1px solid $warn-line;
+  border-radius: 6px;
+  background: $warn-soft;
+  color: $warn-text;
+  font-size: 11.5px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
 .rrd-status {
   display: inline-flex;
   align-items: center;

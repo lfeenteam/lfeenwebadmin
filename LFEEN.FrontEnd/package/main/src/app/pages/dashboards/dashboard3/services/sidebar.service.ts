@@ -658,7 +658,9 @@ export class SidebarService {
 
     // The payload's titles for these arrive mis-cased ("Esim", "Client Faq"), so the
     // frontend translation is used instead (TAS-1816).
-    const localTitleKeys = new Set(['esim', 'client-faq']);
+    // TAS-3900: the data integration entries show their pages' own titles (the payload sends «ربط أعمدة تكامل
+    // البيانات» / "Data Migration Requests"), so the menu and the page say the same.
+    const localTitleKeys = new Set(['esim', 'client-faq', 'data-migration-requests', 'data-import-profiles']);
     const titleFor = (item: SidebarItem): string =>
       localTitleKeys.has(item.key) ? '' : item.title || '';
 

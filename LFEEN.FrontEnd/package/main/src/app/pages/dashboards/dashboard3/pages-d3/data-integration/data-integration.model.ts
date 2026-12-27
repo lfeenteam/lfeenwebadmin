@@ -75,6 +75,9 @@ export interface MigrationEvent {
 export interface MigrationRequest {
   id: string;
   accountId: string | null;
+  /** TAS-3973: the account's trade name in the request's language (else the other one, else its reference);
+   *  null until the relay sends it — the screens then show accountId. */
+  accountName: string | null;
   status: string;
   statusKey: MigrationStatusKey;
   /** The status in the request's language (TAS-3855 update); shown when sent, statusKey drives the logic. */
@@ -127,6 +130,7 @@ export function normalizeRequest(raw: any): MigrationRequest {
   return {
     id: String(raw?.id ?? ''),
     accountId: str(raw?.accountId),
+    accountName: str(raw?.accountName),
     status: str(raw?.status) ?? '',
     statusKey,
     statusLabel: str(raw?.statusLabel),

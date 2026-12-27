@@ -463,6 +463,47 @@ describe('RideDriversComponent (TAS-3518)', () => {
     discardPeriodicTasks();
   }));
 
+  it('TAS-3849: trips and pending requests take the plural form of their count (ar / en)', fakeAsync(() => {
+    setup({}, (a) => {
+      spyOn(a, 'summary').and.returnValue(of({
+        statusCounts: { approved: 9 }, approvedThisMonth: 3, documentsExpiringIn30Days: 0, documentsExpiringIn7Days: 0,
+        documentsExpired: 0, vehicleChangePending: 0, renewalPending: 1,
+      }));
+      const real = a.list.bind(a);
+      spyOn(a, 'list').and.callFake((q) => real(q).pipe(map((p) => ({
+        ...p, items: p.items.map((r, i) => (i === 0 ? { ...r, rating: 4.8, tripCount: 8 } : i === 1 ? { ...r, rating: 3, tripCount: 1 } : r)),
+      }))));
+    }, 'captains');
+    const t = TestBed.inject(TranslateService);
+    t.setTranslation('ar', { d3: { ride: { drivers: { board: {
+      trips: { one: 'رحلة واحدة', two: 'رحلتان', few: '{{count}} رحلات', many: '{{count}} رحلة', other: '{{count}} رحلة' },
+      sum: {
+        renewals: { one: 'تجديد واحد', two: 'تجديدان', few: '{{count}} تجديدات', many: '{{count}} تجديدًا', other: '{{count}} تجديد' },
+        cars: { one: 'طلب سيارة واحد', two: 'طلبا سيارة', few: '{{count}} طلبات سيارة', many: '{{count}} طلب سيارة', other: '{{count}} طلب سيارة' },
+      },
+    } } } } });
+    t.setTranslation('en', { d3: { ride: { drivers: { board: {
+      trips: { one: '1 trip', other: '{{count}} trips' },
+      sum: { renewals: { one: '1 renewal', other: '{{count}} renewals' }, cars: { one: '1 car request', other: '{{count}} car requests' } },
+    } } } } });
+    const note = () => el().querySelectorAll('.rdl-kpis.is-summary .rdl-kpi-note');
+    const trips = (i: number) => rows()[i].querySelector('.rdl-rating .rdl-meta')?.textContent?.trim();
+
+    t.use('ar');
+    fixture.detectChanges();
+    expect(note()[note().length - 1].textContent?.trim()).toBe('تجديد واحد · 0 طلب سيارة');
+    expect(trips(0)).toBe('8 رحلات');
+    expect(trips(1)).toBe('رحلة واحدة');
+
+    t.use('en');
+    fixture.detectChanges();
+    expect(note()[note().length - 1].textContent?.trim()).toBe('1 renewal · 0 car requests');
+    expect(trips(0)).toBe('8 trips');
+    expect(trips(1)).toBe('1 trip');
+    flush();
+    discardPeriodicTasks();
+  }));
+
   it('TAS-3849: the documents badge reads the state and the nearest expiry', fakeAsync(() => {
     setup({}, undefined, 'captains');
     const t = TestBed.inject(TranslateService);

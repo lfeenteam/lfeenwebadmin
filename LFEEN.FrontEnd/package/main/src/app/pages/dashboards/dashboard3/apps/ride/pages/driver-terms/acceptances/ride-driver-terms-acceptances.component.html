@@ -51,7 +51,7 @@
               <div class="rdt-fig is-warn rdt-fig-pending">
                 <span>{{ 'd3.ride.driverTerms.acc.pending' | translate }}</span>
                 <b>{{ p.notAcceptedCount }}</b>
-                <small>{{ (state() === 'current' ? 'd3.ride.driverTerms.acc.pendingHint' : 'd3.ride.driverTerms.acc.pendingHintOld') | translate: { n: p.approvedDriversCount } }}</small>
+                <small>{{ (state() === 'current' ? 'd3.ride.driverTerms.acc.pendingHint' : 'd3.ride.driverTerms.acc.pendingHintOld') | appPlural: p.approvedDriversCount }}</small>
               </div>
               <div class="rdt-fig is-ok">
                 <span>{{ 'd3.ride.driverTerms.acc.accepted' | translate }}</span>

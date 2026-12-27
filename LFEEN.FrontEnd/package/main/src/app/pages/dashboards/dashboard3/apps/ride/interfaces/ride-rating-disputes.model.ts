@@ -53,6 +53,13 @@ export interface RideRatingDispute {
   ratingStars: number | null;
   /** Set when the rating already doesn't count, with the reason (RIDE_RATING_EXCLUSIONS). */
   ratingExclusionKey: string | null;
+  /**
+   * TAS-3904 (BUG-4889): the first moment refusing is allowed (UTC) = the trip's end + 7 days, the
+   * rider's rating window. null from a relay that doesn't send it yet.
+   */
+  refusableFromUtc: string | null;
+  /** TAS-3904: open, and the rider hasn't rated yet and still can: no decision is possible now. */
+  awaitingRating: boolean;
 }
 
 /** Counted over every dispute, whatever the filter. */
@@ -74,10 +81,18 @@ export interface RideRatingDisputeDetail {
   dispute: RideRatingDispute;
   /** Support's internal note once decided (never sent to the app). */
   decisionNote: string | null;
-  /** The dispute is still open: show the decision. */
+  /**
+   * TAS-3904: accepting or refusing is possible now (canAccept || canRefuse). An open dispute may
+   * have it false while the rider can still rate; whether it is open is `dispute.statusKey`.
+   */
   canDecide: boolean;
-  /** false when the trip has no rating: only refusing is possible. */
+  /** false when the trip has no rating (nothing to leave out). */
   canAccept: boolean;
+  /**
+   * TAS-3904: false before `refusableFromUtc`. A relay that doesn't send it yet (before Ride's
+   * deploy) is read as `canDecide`, the old behavior.
+   */
+  canRefuse: boolean;
   /** The trip as the trips page reads it, with the full rating; null when the relay sends none. */
   trip: RideTripDetail | null;
 }
